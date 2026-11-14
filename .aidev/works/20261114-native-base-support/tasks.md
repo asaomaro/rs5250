@@ -17,7 +17,7 @@ factoryを取得時に固定しない。内部lockをcallback/旧値Dropへ持�
       対象: 新規 `reference/base-support-oracle/generate.mjs`、`contracts/base-support/fixtures.json`、workのACS数値証拠。参照: research A1〜A6/F1〜F12、design契約採取
       依存: なし
       AC: AC1, AC2, AC3, AC4, AC5
-- [ ] T2: 装置属性と証跡フォントのpure APIを追加する
+- [x] T2: 装置属性と証跡フォントのpure APIを追加する
       対象: 新規 `crates/base/src/{device_env,evidence_fonts}.rs`、既存 `crates/base/src/lib.rs`、新規 `crates/base/tests/support_contracts.rs`。参照: research A2,A5,A6、design Pure設定
       依存: T1
       AC: AC1, AC4, AC5
