@@ -1,0 +1,16 @@
+[package]
+name = "ts5250-desktop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+build = "build.rs"
+
+[dependencies]
+tauri = "2.12.5"
+ts5250-desktop-runtime = { path = "../desktop-runtime" }
+serde_json.workspace = true
+ctrlc.workspace = true
+
+[build-dependencies]
+tauri-build = "2.7.4"

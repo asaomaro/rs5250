@@ -1,0 +1,63 @@
+{
+  "acs_zip": {
+    "sha256": "7f3e46aaf8656d1d1047faef0224a0fba21f447ec5f00c344a6fbb41e85a8a36",
+    "bytes": 155812050,
+    "path": "acs/IBMiAccess_v1r1.zip"
+  },
+  "acsbundle": {
+    "sha256": "c075f7ae709ef9259687d71fe00074f115e57d0fcb05ff5de31c9483d85eaba4",
+    "bytes": 147850997
+  },
+  "acshod2": {
+    "sha256": "0db33353452885e019718f5535fe58ba3030a1e3dc65755fd1ccedc56b3b07e6",
+    "bytes": 17463637
+  },
+  "cfr": {
+    "sha256": "f686e8f3ded377d7bc87d216a90e9e9512df4156e75b06c655a16648ae8765b2",
+    "bytes": 2162315
+  },
+  "public_manifest": {
+    "Implementation-Version": "5733-XJ1 Version 1 Release 1 Modification level 9 driver 6380",
+    "Main-Class": "com.ibm.iaccess.launch.AcsLaunchPad",
+    "Specification-Version": "1.1.9"
+  },
+  "decompiled_files": 14,
+  "local_downloads": [
+    {
+      "path": "acs/IBMiAccess_v1r1.zip",
+      "bytes": 155812050,
+      "sha256": "7f3e46aaf8656d1d1047faef0224a0fba21f447ec5f00c344a6fbb41e85a8a36",
+      "execution_verified": false
+    },
+    {
+      "path": "acs/IBMiAccess_v1r1_LinuxAP.zip",
+      "bytes": 5796323,
+      "sha256": "d92f3cf90534a65c5cb98916c8ce4130f3b47f180f67bdd63c2479c8d64592ca",
+      "execution_verified": false
+    },
+    {
+      "path": "acs/IBMiAccess_v1r1_PASE_AP.zip",
+      "bytes": 2081614,
+      "sha256": "89d486dcd8abf556f0a134baee5a3c793648a986d1d069ae69d00107f5edd246",
+      "execution_verified": false
+    },
+    {
+      "path": "acs/IBMiAccess_v1r1_WindowsAP_English.zip",
+      "bytes": 86829461,
+      "sha256": "adaa7fdb4392389287e6324ea599335127c88b1fa4506b18353727cb753be837",
+      "execution_verified": false
+    },
+    {
+      "path": "acs/IBMiAccess_v1r1_macOS_AP.zip",
+      "bytes": 3820067,
+      "sha256": "e49a2afd24f99f88e22df70907b2f725f93638ea24f4ab1a17ab5d32b012c97f",
+      "execution_verified": false
+    },
+    {
+      "path": "acs/acshllapi.exe",
+      "bytes": 2561728,
+      "sha256": "8c2bc2ec7337aa972df56f21f10dfb0918605af82ab0ae9419ef5478223fae3a",
+      "execution_verified": false
+    }
+  ]
+}

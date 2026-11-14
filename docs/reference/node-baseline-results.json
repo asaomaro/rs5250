@@ -1,0 +1,50 @@
+[
+  {
+    "kind": "node-only",
+    "run": 1,
+    "ready_s": null,
+    "rss_MiB_min": 41.5703125,
+    "rss_MiB_max": 41.5703125,
+    "pss_MiB_last": 13.3671875,
+    "private_MiB_last": 8.25,
+    "idle_cpu_pct_one_core": 0.0,
+    "sample_seconds": 10.05797272900054,
+    "total_cpu_s": 0.01
+  },
+  {
+    "kind": "node-only",
+    "run": 2,
+    "ready_s": null,
+    "rss_MiB_min": 41.52734375,
+    "rss_MiB_max": 41.52734375,
+    "pss_MiB_last": 13.3642578125,
+    "private_MiB_last": 8.25,
+    "idle_cpu_pct_one_core": 0.0,
+    "sample_seconds": 10.06204328000058,
+    "total_cpu_s": 0.01
+  },
+  {
+    "kind": "server",
+    "run": 1,
+    "ready_s": 0.7396491210001841,
+    "rss_MiB_min": 151.9375,
+    "rss_MiB_max": 151.9375,
+    "pss_MiB_last": 108.751953125,
+    "private_MiB_last": 98.99609375,
+    "idle_cpu_pct_one_core": 0.0,
+    "sample_seconds": 10.088531297000372,
+    "total_cpu_s": 0.66
+  },
+  {
+    "kind": "server",
+    "run": 2,
+    "ready_s": 0.3564625340004568,
+    "rss_MiB_min": 151.7578125,
+    "rss_MiB_max": 151.7578125,
+    "pss_MiB_last": 108.619140625,
+    "private_MiB_last": 98.87109375,
+    "idle_cpu_pct_one_core": 0.0,
+    "sample_seconds": 10.120691690999593,
+    "total_cpu_s": 0.48
+  }
+]

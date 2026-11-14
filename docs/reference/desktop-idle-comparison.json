@@ -1,0 +1,585 @@
+[
+  {
+    "at_utc": "2026-11-14T04:16:20.558822+00:00",
+    "source_commit": "c4b69ea4dd84aedf6a016b81a8656806d6867157",
+    "electron": "v32.3.3",
+    "node": "v26.13.1",
+    "tauri_build": "dev opt-level=0 debug=0",
+    "scope": "blank launcher only; direct process tree; shared portal/DBus excluded; no host connection",
+    "differences": [
+      "Electron default startup creates a fresh master key; Rust comparison startup does not",
+      "Electron release binary vs Tauri development build; not a production adoption decision"
+    ],
+    "raw_sha256": "3b000cea5d2c3fbd7a7ef1305fd5ce737a040d40fcbe2bafb0b42b65c0019dd9",
+    "runs": [
+      {
+        "kind": "electron",
+        "startup_s": 1.25832567299949,
+        "summary": {
+          "rss_sum_mib_median": 725.046875,
+          "pss_sum_mib_median": 412.416015625,
+          "cpu_pct_one_core": 0.09826357005790133,
+          "stable_processes": true,
+          "process_count": 8
+        },
+        "last_processes": {
+          "606602": {
+            "name": "electron",
+            "state": "S",
+            "parent": 606551,
+            "start_ticks": 1543076,
+            "cpu_s": 0.4,
+            "rss_mib": 145.3125,
+            "pss_mib": 83.875
+          },
+          "606606": {
+            "name": "electron",
+            "state": "S",
+            "parent": 606602,
+            "start_ticks": 1543078,
+            "cpu_s": 0.01,
+            "rss_mib": 49.8046875,
+            "pss_mib": 12.822265625
+          },
+          "606607": {
+            "name": "electron",
+            "state": "S",
+            "parent": 606602,
+            "start_ticks": 1543078,
+            "cpu_s": 0.01,
+            "rss_mib": 49.34765625,
+            "pss_mib": 11.0419921875
+          },
+          "606609": {
+            "name": "electron",
+            "state": "S",
+            "parent": 606607,
+            "start_ticks": 1543080,
+            "cpu_s": 0.0,
+            "rss_mib": 12.75390625,
+            "pss_mib": 3.7275390625
+          },
+          "606644": {
+            "name": "electron",
+            "state": "S",
+            "parent": 606602,
+            "start_ticks": 1543096,
+            "cpu_s": 0.11,
+            "rss_mib": 73.45703125,
+            "pss_mib": 28.025390625
+          },
+          "606660": {
+            "name": "node-MainThread",
+            "state": "S",
+            "parent": 606602,
+            "start_ticks": 1543099,
+            "cpu_s": 0.62,
+            "rss_mib": 154.73046875,
+            "pss_mib": 113.3486328125
+          },
+          "606726": {
+            "name": "electron",
+            "state": "S",
+            "parent": 606606,
+            "start_ticks": 1543106,
+            "cpu_s": 0.09,
+            "rss_mib": 118.5546875,
+            "pss_mib": 83.12109375
+          },
+          "606781": {
+            "name": "electron",
+            "state": "S",
+            "parent": 606609,
+            "start_ticks": 1543181,
+            "cpu_s": 0.19,
+            "rss_mib": 121.0859375,
+            "pss_mib": 76.509765625
+          }
+        },
+        "load1_min": 0.4169921875,
+        "load1_max": 0.5439453125
+      },
+      {
+        "kind": "tauri",
+        "startup_s": 1.0448179569993954,
+        "summary": {
+          "rss_sum_mib_median": 871.04296875,
+          "pss_sum_mib_median": 640.5908203125,
+          "cpu_pct_one_core": 0.29995631112332094,
+          "stable_processes": true,
+          "process_count": 4
+        },
+        "last_processes": {
+          "607162": {
+            "name": "ts5250-desktop",
+            "state": "S",
+            "parent": 606551,
+            "start_ticks": 1544528,
+            "cpu_s": 0.52,
+            "rss_mib": 232.11328125,
+            "pss_mib": 148.958984375
+          },
+          "607176": {
+            "name": "WebKitNetworkPr",
+            "state": "S",
+            "parent": 607162,
+            "start_ticks": 1544542,
+            "cpu_s": 0.06,
+            "rss_mib": 54.92578125,
+            "pss_mib": 23.828125
+          },
+          "607284": {
+            "name": "WebKitWebProces",
+            "state": "S",
+            "parent": 607162,
+            "start_ticks": 1544551,
+            "cpu_s": 2.64,
+            "rss_mib": 426.703125,
+            "pss_mib": 351.505859375
+          },
+          "607287": {
+            "name": "node-MainThread",
+            "state": "S",
+            "parent": 607162,
+            "start_ticks": 1544551,
+            "cpu_s": 0.64,
+            "rss_mib": 154.3359375,
+            "pss_mib": 113.0361328125
+          }
+        },
+        "load1_min": 0.4599609375,
+        "load1_max": 0.50341796875
+      },
+      {
+        "kind": "tauri",
+        "startup_s": 1.1898137509997468,
+        "summary": {
+          "rss_sum_mib_median": 856.18359375,
+          "pss_sum_mib_median": 625.419921875,
+          "cpu_pct_one_core": 0.19937830520799707,
+          "stable_processes": true,
+          "process_count": 4
+        },
+        "last_processes": {
+          "607752": {
+            "name": "ts5250-desktop",
+            "state": "S",
+            "parent": 606551,
+            "start_ticks": 1545946,
+            "cpu_s": 0.52,
+            "rss_mib": 232.69140625,
+            "pss_mib": 149.3955078125
+          },
+          "607766": {
+            "name": "WebKitNetworkPr",
+            "state": "S",
+            "parent": 607752,
+            "start_ticks": 1545953,
+            "cpu_s": 0.07,
+            "rss_mib": 55.046875,
+            "pss_mib": 23.87890625
+          },
+          "607875": {
+            "name": "WebKitWebProces",
+            "state": "S",
+            "parent": 607752,
+            "start_ticks": 1545964,
+            "cpu_s": 2.47,
+            "rss_mib": 410.75390625,
+            "pss_mib": 335.5048828125
+          },
+          "607878": {
+            "name": "node-MainThread",
+            "state": "S",
+            "parent": 607752,
+            "start_ticks": 1545965,
+            "cpu_s": 0.83,
+            "rss_mib": 154.8359375,
+            "pss_mib": 113.583984375
+          }
+        },
+        "load1_min": 0.64697265625,
+        "load1_max": 0.75537109375
+      },
+      {
+        "kind": "electron",
+        "startup_s": 0.82575593600086,
+        "summary": {
+          "rss_sum_mib_median": 725.65234375,
+          "pss_sum_mib_median": 412.3427734375,
+          "cpu_pct_one_core": 0.19495013970239103,
+          "stable_processes": true,
+          "process_count": 8
+        },
+        "last_processes": {
+          "608853": {
+            "name": "electron",
+            "state": "S",
+            "parent": 606551,
+            "start_ticks": 1547383,
+            "cpu_s": 0.41,
+            "rss_mib": 145.3046875,
+            "pss_mib": 83.3193359375
+          },
+          "608857": {
+            "name": "electron",
+            "state": "S",
+            "parent": 608853,
+            "start_ticks": 1547386,
+            "cpu_s": 0.01,
+            "rss_mib": 49.4296875,
+            "pss_mib": 12.8984375
+          },
+          "608858": {
+            "name": "electron",
+            "state": "S",
+            "parent": 608853,
+            "start_ticks": 1547386,
+            "cpu_s": 0.0,
+            "rss_mib": 49.96875,
+            "pss_mib": 11.2119140625
+          },
+          "608860": {
+            "name": "electron",
+            "state": "S",
+            "parent": 608858,
+            "start_ticks": 1547388,
+            "cpu_s": 0.0,
+            "rss_mib": 12.6953125,
+            "pss_mib": 3.7177734375
+          },
+          "608895": {
+            "name": "electron",
+            "state": "S",
+            "parent": 608853,
+            "start_ticks": 1547403,
+            "cpu_s": 0.08,
+            "rss_mib": 73.9609375,
+            "pss_mib": 28.826171875
+          },
+          "608911": {
+            "name": "node-MainThread",
+            "state": "S",
+            "parent": 608853,
+            "start_ticks": 1547406,
+            "cpu_s": 0.57,
+            "rss_mib": 153.9296875,
+            "pss_mib": 112.5537109375
+          },
+          "608977": {
+            "name": "electron",
+            "state": "S",
+            "parent": 608857,
+            "start_ticks": 1547413,
+            "cpu_s": 0.09,
+            "rss_mib": 118.9140625,
+            "pss_mib": 83.193359375
+          },
+          "609029": {
+            "name": "electron",
+            "state": "S",
+            "parent": 608860,
+            "start_ticks": 1547449,
+            "cpu_s": 0.16,
+            "rss_mib": 121.44921875,
+            "pss_mib": 76.6708984375
+          }
+        },
+        "load1_min": 0.72314453125,
+        "load1_max": 0.85546875
+      }
+    ]
+  },
+  {
+    "at_utc": "2026-11-14T04:23:27.518237+00:00",
+    "source_commit": "c4b69ea4dd84aedf6a016b81a8656806d6867157",
+    "electron": "v32.3.3",
+    "node": "v26.13.1",
+    "tauri_build": "release opt-level=3 debug=0",
+    "tauri_binary_sha256": "5da47da6f69ee2033c27085013404b2912ed1e607d7db7d5bb1cd8b53e1dda38",
+    "scope": "blank launcher only; direct process tree; shared portal/DBus/compositor and external GPU memory excluded; no host connection",
+    "differences": [
+      "Electron default startup creates a fresh master key; Rust comparison startup does not",
+      "Blank startup only; not a production adoption decision"
+    ],
+    "raw_sha256": "430bb953d3fd14f43a657c53a3010649a899cca879c4b0f40913ef58c5388ac2",
+    "runs": [
+      {
+        "kind": "electron",
+        "startup_s": 1.3426697889990464,
+        "summary": {
+          "rss_sum_mib_median": 725.9375,
+          "pss_sum_mib_median": 412.3681640625,
+          "cpu_pct_one_core": 0.19999721803868678,
+          "stable_processes": true,
+          "process_count": 8
+        },
+        "last_processes": {
+          "629292": {
+            "name": "electron",
+            "state": "S",
+            "parent": 629261,
+            "start_ticks": 1585765,
+            "cpu_s": 0.49,
+            "rss_mib": 145.51953125,
+            "pss_mib": 84.830078125
+          },
+          "629296": {
+            "name": "electron",
+            "state": "S",
+            "parent": 629292,
+            "start_ticks": 1585767,
+            "cpu_s": 0.01,
+            "rss_mib": 49.82421875,
+            "pss_mib": 12.6748046875
+          },
+          "629297": {
+            "name": "electron",
+            "state": "S",
+            "parent": 629292,
+            "start_ticks": 1585767,
+            "cpu_s": 0.01,
+            "rss_mib": 49.3203125,
+            "pss_mib": 10.984375
+          },
+          "629302": {
+            "name": "electron",
+            "state": "S",
+            "parent": 629297,
+            "start_ticks": 1585769,
+            "cpu_s": 0.0,
+            "rss_mib": 12.80859375,
+            "pss_mib": 3.7294921875
+          },
+          "629348": {
+            "name": "electron",
+            "state": "S",
+            "parent": 629292,
+            "start_ticks": 1585789,
+            "cpu_s": 0.1,
+            "rss_mib": 74.47265625,
+            "pss_mib": 28.21875
+          },
+          "629364": {
+            "name": "node-MainThread",
+            "state": "S",
+            "parent": 629292,
+            "start_ticks": 1585792,
+            "cpu_s": 0.68,
+            "rss_mib": 154.84375,
+            "pss_mib": 113.4619140625
+          },
+          "629430": {
+            "name": "electron",
+            "state": "S",
+            "parent": 629296,
+            "start_ticks": 1585801,
+            "cpu_s": 0.11,
+            "rss_mib": 118.9609375,
+            "pss_mib": 82.9228515625
+          },
+          "629483": {
+            "name": "electron",
+            "state": "S",
+            "parent": 629302,
+            "start_ticks": 1585875,
+            "cpu_s": 0.2,
+            "rss_mib": 120.1875,
+            "pss_mib": 75.60546875
+          }
+        },
+        "load1_min": 1.69384765625,
+        "load1_max": 1.9072265625
+      },
+      {
+        "kind": "tauri",
+        "startup_s": 1.0747112999997626,
+        "summary": {
+          "rss_sum_mib_median": 852.7265625,
+          "pss_sum_mib_median": 628.4091796875,
+          "cpu_pct_one_core": 0.2993797440284739,
+          "stable_processes": true,
+          "process_count": 4
+        },
+        "last_processes": {
+          "629803": {
+            "name": "ts5250-desktop",
+            "state": "S",
+            "parent": 629261,
+            "start_ticks": 1587208,
+            "cpu_s": 0.71,
+            "rss_mib": 228.46484375,
+            "pss_mib": 151.5654296875
+          },
+          "629838": {
+            "name": "WebKitNetworkPr",
+            "state": "S",
+            "parent": 629803,
+            "start_ticks": 1587218,
+            "cpu_s": 0.07,
+            "rss_mib": 55.04296875,
+            "pss_mib": 23.9140625
+          },
+          "629947": {
+            "name": "WebKitWebProces",
+            "state": "S",
+            "parent": 629803,
+            "start_ticks": 1587227,
+            "cpu_s": 2.4,
+            "rss_mib": 411.265625,
+            "pss_mib": 335.974609375
+          },
+          "629950": {
+            "name": "node-MainThread",
+            "state": "S",
+            "parent": 629803,
+            "start_ticks": 1587228,
+            "cpu_s": 0.69,
+            "rss_mib": 154.578125,
+            "pss_mib": 113.287109375
+          }
+        },
+        "load1_min": 2.69873046875,
+        "load1_max": 3.0
+      },
+      {
+        "kind": "tauri",
+        "startup_s": 1.104980070998863,
+        "summary": {
+          "rss_sum_mib_median": 850.70703125,
+          "pss_sum_mib_median": 620.30078125,
+          "cpu_pct_one_core": 0.3991792251612824,
+          "stable_processes": true,
+          "process_count": 4
+        },
+        "last_processes": {
+          "630441": {
+            "name": "ts5250-desktop",
+            "state": "S",
+            "parent": 629261,
+            "start_ticks": 1588631,
+            "cpu_s": 0.46,
+            "rss_mib": 227.66796875,
+            "pss_mib": 144.4560546875
+          },
+          "630455": {
+            "name": "WebKitNetworkPr",
+            "state": "S",
+            "parent": 630441,
+            "start_ticks": 1588638,
+            "cpu_s": 0.06,
+            "rss_mib": 54.73828125,
+            "pss_mib": 23.7685546875
+          },
+          "630565": {
+            "name": "WebKitWebProces",
+            "state": "S",
+            "parent": 630441,
+            "start_ticks": 1588647,
+            "cpu_s": 2.39,
+            "rss_mib": 410.99609375,
+            "pss_mib": 335.78125
+          },
+          "630568": {
+            "name": "node-MainThread",
+            "state": "S",
+            "parent": 630441,
+            "start_ticks": 1588647,
+            "cpu_s": 0.77,
+            "rss_mib": 154.3125,
+            "pss_mib": 113.009765625
+          }
+        },
+        "load1_min": 2.32763671875,
+        "load1_max": 2.482421875
+      },
+      {
+        "kind": "electron",
+        "startup_s": 0.8379085600008693,
+        "summary": {
+          "rss_sum_mib_median": 726.97265625,
+          "pss_sum_mib_median": 413.2138671875,
+          "cpu_pct_one_core": 0.0,
+          "stable_processes": true,
+          "process_count": 8
+        },
+        "last_processes": {
+          "631148": {
+            "name": "electron",
+            "state": "S",
+            "parent": 629261,
+            "start_ticks": 1590056,
+            "cpu_s": 0.42,
+            "rss_mib": 146.10546875,
+            "pss_mib": 84.3203125
+          },
+          "631152": {
+            "name": "electron",
+            "state": "S",
+            "parent": 631148,
+            "start_ticks": 1590058,
+            "cpu_s": 0.01,
+            "rss_mib": 49.83203125,
+            "pss_mib": 12.9677734375
+          },
+          "631153": {
+            "name": "electron",
+            "state": "S",
+            "parent": 631148,
+            "start_ticks": 1590058,
+            "cpu_s": 0.01,
+            "rss_mib": 50.453125,
+            "pss_mib": 11.3583984375
+          },
+          "631155": {
+            "name": "electron",
+            "state": "S",
+            "parent": 631153,
+            "start_ticks": 1590060,
+            "cpu_s": 0.0,
+            "rss_mib": 12.97265625,
+            "pss_mib": 3.7783203125
+          },
+          "631199": {
+            "name": "electron",
+            "state": "S",
+            "parent": 631148,
+            "start_ticks": 1590077,
+            "cpu_s": 0.09,
+            "rss_mib": 73.609375,
+            "pss_mib": 28.3203125
+          },
+          "631223": {
+            "name": "node-MainThread",
+            "state": "S",
+            "parent": 631148,
+            "start_ticks": 1590080,
+            "cpu_s": 0.57,
+            "rss_mib": 155.13671875,
+            "pss_mib": 113.7060546875
+          },
+          "631290": {
+            "name": "electron",
+            "state": "S",
+            "parent": 631152,
+            "start_ticks": 1590085,
+            "cpu_s": 0.08,
+            "rss_mib": 118.7265625,
+            "pss_mib": 83.1484375
+          },
+          "631323": {
+            "name": "electron",
+            "state": "S",
+            "parent": 631155,
+            "start_ticks": 1590123,
+            "cpu_s": 0.15,
+            "rss_mib": 120.13671875,
+            "pss_mib": 75.6650390625
+          }
+        },
+        "load1_min": 1.8115234375,
+        "load1_max": 2.14111328125
+      }
+    ]
+  }
+]

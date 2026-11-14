@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ts5250</title>
+<style>
+:root { color-scheme: light dark; --bg:#f6f7f8; --ink:#20252b; --muted:#57616a; --accent:#168148 }
+@media(prefers-color-scheme:dark) { :root { --bg:#111714; --ink:#e2ece6; --muted:#a0b4a7; --accent:#70d99b } }
+body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--ink); font:16px system-ui,sans-serif }
+main { max-width:40rem; padding:2rem; text-align:center }
+h1 { font-size:1.2rem } p { color:var(--muted); white-space:pre-wrap }
+.spinner { width:1.5rem; height:1.5rem; margin:1.5rem auto; border:3px solid var(--muted); border-top-color:var(--accent); border-radius:50%; animation:spin 1s linear infinite }
+@keyframes spin { to { transform:rotate(360deg) } }
+@media(prefers-reduced-motion:reduce) { .spinner { animation:none } }
+</style>
+<main><h1 id="heading">起動しています</h1><div class="spinner" aria-hidden="true"></div><p id="message" role="status">準備ができるまでお待ちください</p></main>
+</html>

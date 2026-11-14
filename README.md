@@ -1,0 +1,64 @@
+# ts5250-rust
+
+ts5250をRustへ移植し、Electron版をTauriのOS WebViewへ置き換えるプロジェクトです。**Tauri採用とNode.js依存の排除は確定方針です。** メモリ比較は採否の条件にしません。
+
+現在は、Rust HTTPサーバーとTauriが同じRustライブラリを使い、Node.jsを起動せず既存Vueの空ランチャーを表示する基盤を実装しています。端末接続・設定保存・ホストサーバー・認証・MCP等の移植はこれからです。対応していないAPIは404/501を返します。
+
+移行元は `../ts5250`、参照開始コミットは `c4b69ea4dd84aedf6a016b81a8656806d6867157` です。利用者の設定・秘密ファイルは取り込みません。
+
+## 起動
+
+Rust 1.100.0を使用します。LinuxのTauri開発にはGTK/WebKitGTKの開発パッケージとGUI表示環境が必要です。
+
+**現在はビルド済みVueのdistを一時的な入力として指定します。** 以下のRustビルドと起動にNode.jsは不要です。Vueのソースからのビルド／フロントエンド試験までNode.jsを排除する工程は未完了です。
+
+単独サーバー:
+
+```sh
+cargo run -p ts5250-server -- --web-root ../ts5250/packages/web-ui/dist
+```
+
+Tauri:
+
+```sh
+cargo run -p ts5250-desktop -- --web-root ../ts5250/packages/web-ui/dist
+```
+
+待受けは127.0.0.1、既定ポートはOS割当てです。固定する場合は `--port 3400` を指定します。サーバーは確定URLをstderrへ通知し、Ctrl+Cで終了します。Tauriはウィンドウを閉じると同一プロセスのサーバーも停止します。`--source-root`、`--data-dir`、`--node` は新しい起動経路では受理しません。
+
+設定読取は空状態に限定しています。「システムを追加」等を操作しても、書込や接続はまだ利用できません。静的資産は信頼されたローカルのdistだけを指定してください。更新の反映には再起動が必要です。
+
+## 検証
+
+```sh
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cargo build --workspace
+python3 scripts/native-smoke.py
+```
+
+smokeはLinux用で、子プロセスのPATHを `/no-node-runtime` に固定します。単独HTTP、初期API、Vueの実資産、nativeでの空状態表示、通常終了、window.close、起動直後の終了、資産不足の表示を検証します。GUIの無い環境では単独サーバーだけを検証できます。
+
+```sh
+python3 scripts/native-smoke.py --server-only
+```
+
+サーバーの取消は資産走査・最大64KiBの読込ごとに確認します。OSのfilesystem syscall自体の強制中断は保証しません。macOS/Windows、実ホスト接続、OS IME、印刷、保存、長時間運転の互換性は未確認です。
+
+## 調査と作業記録
+
+- [現在の要件](.aidev/works/20261114-native-server-foundation/requirements.md) / [調査](.aidev/works/20261114-native-server-foundation/research.md) / [設計](.aidev/works/20261114-native-server-foundation/design.md) / [進捗](.aidev/works/20261114-native-server-foundation/tasks.md)
+- [移行全体の計画](.aidev/works/20261114-rust-webview-migration/tasks.md) / [判断記録](.aidev/works/20261114-rust-webview-migration/decisions.md)
+- [現行Nodeサーバーの初期使用量](docs/reference/node-baseline.md) / [Electronと旧Tauri試作の比較](docs/reference/desktop-idle-comparison.md)
+- [旧Node比較コード](reference/node-prototype/README.md) — 独立workspaceの履歴資料です。製品workspace・通常smokeの依存に含みません
+- [開発規約](AGENTS.md)
+
+ACS配布物の置き場は `acs/` です。`acs/IBMiAccess_v1r1.zip` の `acsbundle.jar` → `plugins/emulator/acshod2.jar` を5250原典として参照します。IBMの配布物・展開／デコンパイル成果物はコミットしません。[参照台帳](docs/reference/acs-reference.json)にはファイル名・サイズ・SHA-256だけを記録します。
+
+この環境のaidev:
+
+```sh
+/workspaces/public_docs/docs/ClaudeCode/skills/aidev/aidev-docs/bin/aidev status
+/workspaces/public_docs/docs/ClaudeCode/skills/aidev/aidev-docs/bin/aidev verify --strict
+```

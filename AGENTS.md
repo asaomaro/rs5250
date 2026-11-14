@@ -1,0 +1,28 @@
+# ts5250-rust — 開発規約
+
+## 移行の基準
+
+- 移行元は `../ts5250`。出発点は `c4b69ea4dd84aedf6a016b81a8656806d6867157`。移行元を変更せず、このリポジトリで作業する
+- 移行元の `AGENTS.md` を原典確認・実機検証・ライセンス・認可・秘密管理・UI互換性の規範として読む。Node.js／TypeScript固有の実装規約は、その言語で残す資産に適用する。Rust側の構造・ツールチェーンはdesign以降で定める
+- ACSの実装と実機観測を優先する。ACSは要約で代用せず原典を開く。定数・バイト配置・手順という事実だけを持ち帰り、独占物のコードやコメントを写さない
+- ACSのローカル配布物は `acs/` に配置する。`acs/IBMiAccess_v1r1.zip` の `acsbundle.jar` → `plugins/emulator/acshod2.jar` が5250原典。配布物全体をGit追跡から除外し、展開・デコンパイル成果物はリポジトリ外scratchへ置く
+- 観測は複数回・別経路で確かめ、条件と未確認範囲を記す。移行元の挙動とACSが矛盾した場合は、移行元に無条件で合わせず証拠と判断を記録する
+- サーバー／デスクトップ／ブラウザー／CLI／VS Code／MCPの互換性を個別に扱う。TSの共有編集ロジックを、根拠なく別実装へ分裂させない
+
+## 安全と記録
+
+- `.env` は読まない。検証に必要な場合は実行プロセスへ `--env-file` 等で渡し、値を表示・複写しない。実機作業の前に移行元の `.env.verify` を読む
+- 接続先・ユーザー名・装置名・資格情報・暗号文・暗号鍵・実機画面を追跡対象へ入れない。既存利用者のファイルを自動でコピーしない
+- 認証・所有・信頼設定の境界はサーバー側で維持する。デスクトップへの置換を理由に認可を緩めない
+- MCP stdioのstdoutはプロトコル専用。診断ログはstderrへ出す
+- コメントは判断の理由を示し、関数の責務はRustでは `///`、TSではJSDocに書く。出所を付ける場合は移行元の該当条項も確認する
+
+## aidev
+
+- 作業は `.aidev/works/` で管理する。現在地は `.aidev/current`
+- 初期workは `full × autonomous`（2026-11-14のユーザー指示）。工程はrequirements → research → design → architecture（必要に応じて）→ tasks → coding → test → review → deliver
+- 承認・遷移・state更新はaidev CLI経由。ユーザーの承認を推測して記録しない
+- 要件確認前に製品の実装へ進まない。Tauri採用とNode.js排除は2026-11-14のユーザー指示で確定した。比較結果は記録するが、メモリ削減を採用のゲートにしない。製品起動にNodeを使わない
+- この環境のCLIは `/workspaces/public_docs/docs/ClaudeCode/skills/aidev/aidev-docs/bin/aidev`。リポジトリルートから実行する。他環境では導入済みハーネスのパスへ読み替える
+- ターン終了前に `aidev verify --strict` を実行する
+- 起動確認は `cargo build --workspace` 後の `aidev smoke`。Rust単独HTTPとLinux native Tauriで空のVue画面をNode無しPATHから起動・終了する。旧Node比較資産は `reference/node-prototype/` の独立workspaceに隔離し、製品から呼ばない。GUIの検証にはDISPLAYまたはWayland環境が必要。ホスト接続・OS IME・他OSの確認とは区別する

@@ -1,0 +1,87 @@
+# 作業計画: 段階移行と最初の比較基盤
+
+> 方針更新（2026-11-14、D14）: Tauri採用とNode.js排除はユーザー指示で確定。旧Nodeサイドカーと採否ゲートの記述は比較時の履歴であり、メモリ結果で後続移植を停止する判断は撤回した。Rustサーバー優先の現在作業は `20261114-native-server-foundation`。
+
+
+## 作業順序と依存関係
+
+まずT1〜T3でGUI非依存の比較基盤を作り、T4〜T6でnative engineの比較を行う。その採否を受けてT7以降へ進む。T4は開発パッケージ、T10以降のプロトコル移植は原典と実機の前提を別途確認する。
+
+移行先は独立リポジトリで既存コードが無いため、新規対象はarchitectureで定めた場所を示す。後続のプロトコル／配布タスクは着手前に該当領域の追加research/designを行い、検証可能な小タスクへ分解する。ここに列挙しただけで実装可能／完了とはみなさない。
+
+subtaskへ分割しない。外枠・契約・各プロトコルは独立して検証・着地できるseamを持つため、必要時は別workへ切り出す。現workの全体要件は残し、各成果物と未完了の対応を追跡する。
+
+## テスト方針
+
+- 初期Rust層: cargo fmt/clippy/test、実プロセスを使う起動・失敗・timeout・正常終了・親死亡・子死亡・既存data拒否・環境隔離の試験
+- smoke: ビルドしたCLIで移行元の空設定Nodeを起動し、healthとWeb UI取得、自分の子の終了まで確認する。ホスト接続は行わない
+- GUI: native WebView実体でIME/DBCS/キー/focus/印刷/保存を検証する。Chromiumの合成イベント試験だけで合格にしない
+- 移植: 合成fixtureによる旧新版の契約差分と、原典・実機の複数経路測定。認証3パターン、秘密の受理と露出を含める
+- 上流文書・実装各タスクを独立点検する。自前差分の無い測定やテスト実行だけのタスクはtaskcheck件数へ加えない
+
+## タスク一覧
+
+- [x] T1: Cargo workspace・toolchainと移行対象一覧を整備する
+      対象: 新規 `Cargo.toml` / `rust-toolchain.toml`、`docs/reference/migration-inventory.json`（research F1、architectureコンポーネント節）
+      依存: なし
+      AC: AC1, AC10
+- [x] T2: GUI非依存のsidecar所有ライブラリと寿命bootstrapを実装・単体検証する
+      対象: 新規 `crates/desktop-runtime` / `scripts/node-sidecar.mjs`（research A1〜A4、design起動ハンドシェイク／親死活監視）
+      依存: T1
+      AC: AC3, AC5, AC8
+- [x] T3: 比較CLIと実起動smoke・プロセス異常系試験を実装する
+      対象: 新規 `crates/desktop-probe` / `scripts/smoke.py` / `tests/`、`.aidev/config.yml`（research A3、design比較基盤CLI）
+      依存: T2
+      AC: AC3, AC5, AC8, AC-I1
+- [x] T4: Tauri候補の外枠を追加し、同一originの既存Vueをnative engineで表示する
+      対象: 新規 `crates/desktop` / `scripts/gui-smoke.py` / `tests/test_desktop.py`、共通引数の `desktop-runtime/arguments` とprobe接続、参照: 移行元 `electron/main.cjs` のcreateWindow/startServer（research A2）
+      依存: T3
+      AC: AC3, AC5, AC8, AC-I1
+- [ ] T5: OS別の端末操作・印刷・保存とGUI寿命を検証する
+      対象: 新規native試験、参照: 移行元 `ScreenGrid.vue` のcomposition処理 / `useKeymap.ts` / `PrinterPane.vue`（research A6/A7）
+      依存: T4
+      AC: AC5, AC6, AC-I1, AC-I2, AC-I3, AC-I4, AC-I5
+- [ ] T6: 全プロセスの反復計測と長時間運転を行い、採用済みTauriの実運用条件を記録する
+      対象: 新規比較計測基盤、`docs/reference/node-baseline.md`、design計測と採用条件
+      依存: T5, T6-1
+      AC: AC2, AC9
+- [x] T6-1: Linuxの空ランチャーでElectronとTauriの総プロセスメモリを予備比較する（採用判定はしない）
+      対象: 新規 `scripts/compare-idle.py` と計測記録（design計測と採用条件）
+      依存: T4
+      AC: AC2, AC9
+- [ ] T7: データ・秘密・Web storageの明示移行と復旧を設計・実装・検証する
+      対象: 新規移行層、参照: 移行元 `secret-crypto.ts` / `config-store.ts` / `macro-store.ts` / Web UIのstores（research A4/F7〜F9）
+      依存: T6
+      AC: AC4, AC8
+- [ ] T8: wireとTS公開APIの互換範囲を整理し、合成fixtureと契約を言語から独立させる
+      対象: 新規 `contracts/`、参照: 移行元 `ws-messages.ts` / `app.ts` / `mcp-tools.ts` / `hllapi-routes.ts` / server index（research A5/F3）
+      依存: T3, T6
+      AC: AC1, AC7, AC10
+- [ ] T9: base・EBCDIC・SCSのRust移植を領域別に追加設計し、互換検証する
+      対象: 未特定（既存起点は移行元 `packages/base` / `ebcdic` / `scs`。原典確認と移植粒度を確定してから小タスク化）
+      依存: T8
+      AC: AC7, AC10, AC11
+- [ ] T10: ACS原典と実機測定の入口を確保し、TN5250移植を追加設計・実装・検証する
+      対象: 未特定（research A8が未特定。既存起点は移行元 `packages/tn5250`）
+      依存: T9
+      AC: AC3, AC7, AC10, AC11, AC-I2, AC-I3, AC-I5
+- [ ] T11: hostserverの各サービスを追加設計し、Rustで契約・認可・実機互換を検証する
+      対象: 未特定（既存起点は移行元 `packages/hostserver/src/index.ts`。サービス別に追加分解）
+      依存: T9
+      AC: AC7, AC8, AC11
+- [ ] T12: TN3270・VTをそれぞれ追加設計し、Rustで既存契約を検証する
+      対象: 未特定（既存起点は移行元 `packages/tn3270` / `packages/vt`。プロトコルごとに追加分解）
+      依存: T8
+      AC: AC3, AC7, AC11
+- [ ] T13: GUI非依存のRustサーバーと全提供形態を接続し、認可・秘密・MCP等の互換を検証する
+      対象: 新規Rust server、参照: 移行元 `packages/server` / `packages/cli` / `packages/terminal` / `vscode-extension` / `crates/hllapi`（research F3/F4）
+      依存: T7, T10, T11, T12
+      AC: AC3, AC5, AC7, AC8, AC10
+- [ ] T14: OS/CPU別配布・ランタイム・インストール・旧版復帰を検証し、配布の受け入れ結果を記録する
+      対象: 未特定（Tauri選定と各OSで追加設計する。参照: 移行元electron/package.json / prepare-app.mjs、design計測と採用条件）
+      依存: T13
+      AC: AC2, AC3, AC4, AC5, AC6, AC9, AC-I1, AC-I2, AC-I3, AC-I4, AC-I5
+
+## リスク / 留意点
+
+T1〜T3を終えてもGUIもRustサーバーも完成していない。未完了タスクを残し、移行全体のcoding/test/deliverを承認しない。GUI開発パッケージ、ACS配置、実機識別子、Windows/macOSの検証前提は別途確認する。テスト未実行のOSを対応済みとしない。

@@ -1,0 +1,52 @@
+//! GUIとstandaloneの入力を共有し、Node起動オプションが製品へ戻るのを防ぐ。
+use crate::ServerOptions;
+use std::{collections::BTreeSet, ffi::OsString, path::PathBuf};
+
+pub struct ParsedArguments {
+    pub options: ServerOptions,
+    pub switches: BTreeSet<String>,
+}
+
+/// 必須の静的資産とport、呼出側が宣言した値無しswitchだけを受理する。
+pub fn parse(
+    input: impl IntoIterator<Item = OsString>,
+    switches: &[&str],
+) -> Result<ParsedArguments, &'static str> {
+    let mut input = input.into_iter();
+    let mut web_root = None;
+    let mut port = None;
+    let mut enabled = BTreeSet::new();
+    while let Some(flag) = input.next() {
+        match flag.to_str() {
+            Some("--web-root") if web_root.is_none() => {
+                let value = input.next().ok_or("静的資産の指定がありません")?;
+                if value.is_empty() || value.to_str().is_some_and(|s| s.starts_with("--")) {
+                    return Err("静的資産の指定がありません");
+                }
+                web_root = Some(PathBuf::from(value));
+            }
+            Some("--port") if port.is_none() => {
+                let value = input.next().ok_or("ポートの指定がありません")?;
+                let text = value.to_str().ok_or("ポートは0〜65535で指定してください")?;
+                if text.is_empty() || !text.bytes().all(|b| b.is_ascii_digit()) {
+                    return Err("ポートは0〜65535で指定してください");
+                }
+                port = Some(
+                    text.parse::<u16>()
+                        .map_err(|_| "ポートは0〜65535で指定してください")?,
+                );
+            }
+            Some(flag) if switches.contains(&flag) && !enabled.contains(flag) => {
+                enabled.insert(flag.to_owned());
+            }
+            _ => return Err("不明な引数または重複した指定があります"),
+        }
+    }
+    Ok(ParsedArguments {
+        options: ServerOptions {
+            web_root: web_root.ok_or("--web-rootを指定してください")?,
+            port: port.unwrap_or(0),
+        },
+        switches: enabled,
+    })
+}

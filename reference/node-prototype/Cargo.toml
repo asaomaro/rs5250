@@ -1,0 +1,19 @@
+[workspace]
+resolver = "3"
+members = ["crates/desktop-runtime", "crates/desktop-probe", "crates/desktop"]
+default-members = ["crates/desktop-probe"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "Apache-2.0"
+
+[workspace.dependencies]
+serde_json = "1.0"
+libc = "0.2"
+ctrlc = { version = "3.5", features = ["termination"] }
+
+# GTK/WebKitの開発ビルドでdebug情報のメモリ消費を抑える。性能比較はビルド条件を別途記録する。
+[profile.dev]
+debug = 0

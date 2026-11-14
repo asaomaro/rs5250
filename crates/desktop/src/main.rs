@@ -1,0 +1,290 @@
+//! WebViewと同一プロセスのRustサーバーを所有する。Nodeサイドカーは起動しない。
+//! GUIスレッドは起動待ちで止めず、workerからの画面操作をmain threadへ送る。
+mod policy;
+
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicBool, Ordering},
+};
+use std::{thread, time::Duration};
+use tauri::{
+    Manager, RunEvent, WebviewUrl, WebviewWindowBuilder,
+    webview::{NewWindowResponse, PageLoadEvent},
+};
+use ts5250_server::{RunningServer, ServerOptions};
+
+struct Session {
+    stopped: AtomicBool,
+    server: Mutex<Option<RunningServer>>,
+    origin: Mutex<Option<tauri::Url>>,
+    status_url: Mutex<Option<tauri::Url>>,
+    status: Mutex<String>,
+}
+
+impl Session {
+    /// serverのロックを待機中に保持せず、起動取消と通常終了の通知を共通にする。
+    fn stop(&self) {
+        let owned = {
+            let mut slot = self.server.lock().unwrap();
+            // readyの公開と取消を直列化し、取消成立後の新たなready通知を防ぐ。
+            self.stopped.store(true, Ordering::Relaxed);
+            slot.take()
+        };
+        if let Some(mut server) = owned {
+            server.shutdown();
+        }
+    }
+}
+
+/// status画面へ安全な固定メッセージを反映する。ログやホストの値をHTMLにしない。
+fn show_status(window: &tauri::WebviewWindow, message: &str, smoke: bool) {
+    let encoded = serde_json::to_string(message).unwrap();
+    // 更新と観測を同じevalで行い、表示失敗を成功イベントで覆い隠さない。
+    let report = if smoke {
+        "document.title='TS5250_PROBE:'+JSON.stringify({event:'status-visible'});"
+    } else {
+        ""
+    };
+    let script = format!(
+        r#"(() => {{
+        const heading=document.getElementById('heading');
+        const message=document.getElementById('message');
+        const spinner=document.querySelector('.spinner');
+        if(!heading || !message || !spinner) return;
+        const expected={encoded};
+        heading.textContent='起動状況'; message.textContent=expected; spinner.hidden=true;
+        if(heading.textContent==='起動状況' && message.textContent===expected && spinner.hidden && message.getBoundingClientRect().height>0) {{ {report} }}
+    }})()"#
+    );
+    let _ = window.eval(script);
+}
+
+/// 操作テスト時だけDOM描画をtitleイベントで観測する。native IPCの権限を増やさない。
+const DOM_PROBE: &str = r#"(() => {
+  let attempts=0;
+  const probe=async () => {
+    const empty=document.querySelector('.launcher .empty');
+    if(empty && empty.getBoundingClientRect().height>0) {
+      try {
+        const paths=['/api/me','/api/systems','/api/sessions-config'];
+        const replies=await Promise.all(paths.map(async path=>{
+          const response=await fetch(path,{signal:AbortSignal.timeout(2000)});
+          if(!response.ok) throw new Error('api');
+          return response.json();
+        }));
+        if(replies[0].enabled!==false || replies[1].editable!==false ||
+           !Array.isArray(replies[1].systems) || replies[1].systems.length!==0 ||
+           !Array.isArray(replies[2].sessions) || replies[2].sessions.length!==0) throw new Error('shape');
+        document.title='TS5250_PROBE:'+JSON.stringify({event:'webview-ready',launcher:true,initialApis:true,emptyVisible:true,origin:location.origin,webkit:navigator.userAgent.includes('AppleWebKit')});
+        return;
+      } catch {}
+    }
+    if(++attempts<100) setTimeout(probe,100);
+    else document.title='TS5250_PROBE:'+JSON.stringify({event:'webview-timeout'});
+  }; probe();
+})()"#;
+
+/// 重い起動を別スレッドに置き、UIへの要求は待たずにmain threadへ配送する。
+fn start_worker(
+    app: tauri::AppHandle,
+    session: Arc<Session>,
+    options: ServerOptions,
+    smoke: bool,
+) -> thread::JoinHandle<()> {
+    thread::spawn(move || {
+        if session.stopped.load(Ordering::Relaxed) {
+            return;
+        }
+        let result = RunningServer::start_cancellable(&options, &session.stopped);
+        match result {
+            Ok(server) => {
+                let url: tauri::Url = server.url().parse().unwrap();
+                let mut slot = session.server.lock().unwrap();
+                if session.stopped.load(Ordering::Relaxed) {
+                    drop(slot);
+                    drop(server);
+                    return;
+                }
+                *session.origin.lock().unwrap() = Some(url.clone());
+                *slot = Some(server);
+                if smoke {
+                    println!(
+                        "{}",
+                        serde_json::json!({"event":"server-ready","url":url.as_str()})
+                    );
+                }
+                drop(slot);
+                let handle = app.clone();
+                let ready_session = session.clone();
+                let _ = app.run_on_main_thread(move || {
+                    if ready_session.stopped.load(Ordering::Relaxed) {
+                        return;
+                    }
+                    if let Some(window) = handle.get_webview_window("main") {
+                        let _ = window.navigate(url);
+                    }
+                });
+                while !session.stopped.load(Ordering::Relaxed) {
+                    let dead = session
+                        .server
+                        .lock()
+                        .unwrap()
+                        .as_mut()
+                        .is_some_and(|server| server.is_finished());
+                    if dead {
+                        *session.status.lock().unwrap() =
+                            "サーバーが終了しました\nウィンドウを閉じて起動し直してください"
+                                .to_owned();
+                        let handle = app.clone();
+                        let status_url = session.status_url.lock().unwrap().clone();
+                        let _ = app.run_on_main_thread(move || {
+                            if let Some(window) = handle.get_webview_window("main") {
+                                // dataやログを含まない内蔵画面へ戻す。
+                                if let Some(url) = status_url {
+                                    let _ = window.navigate(url);
+                                }
+                            }
+                        });
+                        eprintln!("サーバーが終了しました");
+                        break;
+                    }
+                    thread::sleep(Duration::from_millis(50));
+                }
+            }
+            Err(failure) => {
+                if !session.stopped.load(Ordering::Relaxed) {
+                    *session.status.lock().unwrap() = failure.to_string();
+                    let message = failure.to_string();
+                    let handle = app.clone();
+                    let _ = app.run_on_main_thread(move || {
+                        if let Some(window) = handle.get_webview_window("main") {
+                            show_status(&window, &message, smoke);
+                        }
+                    });
+                    eprintln!("{failure}");
+                }
+            }
+        }
+    })
+}
+
+/// RustサーバーとGUIを起動する。利用者の設定や秘密ファイルは読み込まない。
+fn run() -> Result<(), Box<dyn std::error::Error>> {
+    let input: Vec<_> = std::env::args_os().skip(1).collect();
+    if input.len() == 1 && (input[0] == "--help" || input[0] == "-h") {
+        println!("使用法: ts5250-desktop --web-root <dist> [--port <0..65535>] [--smoke-test]");
+        return Ok(());
+    }
+    let parsed = ts5250_server::arguments::parse(input, &["--smoke-test", "--smoke-close"])?;
+    let smoke = parsed.switches.contains("--smoke-test");
+    let close_on_ready = parsed.switches.contains("--smoke-close");
+    if close_on_ready && !smoke {
+        return Err("--smoke-closeは--smoke-testと一緒に指定してください".into());
+    }
+    let session = Arc::new(Session {
+        stopped: AtomicBool::new(false),
+        server: Mutex::new(None),
+        origin: Mutex::new(None),
+        status_url: Mutex::new(None),
+        status: Mutex::new(String::new()),
+    });
+    let worker = Arc::new(Mutex::new(None));
+    let signal = Arc::new(AtomicBool::new(false));
+    let signal_handler = signal.clone();
+    ctrlc::set_handler(move || signal_handler.store(true, Ordering::Relaxed))?;
+    let setup_session = session.clone();
+    let worker_slot = worker.clone();
+    let signal_for_worker = signal.clone();
+    let app = tauri::Builder::default()
+        .setup(move |app| {
+            let nav_session = setup_session.clone();
+            let load_session = setup_session.clone();
+            let title_session = setup_session.clone();
+            let window=WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+                .title("ts5250")
+                .inner_size(1100.0, 760.0)
+                .incognito(true)
+                .devtools(false)
+                .disable_drag_drop_handler()
+                .on_navigation(move |url| {
+                    policy::allowed(url, nav_session.origin.lock().unwrap().as_ref())
+                })
+                // 外部リンクと印刷windowの製品対応はT5で個別に検証する。
+                .on_new_window(|_, _| NewWindowResponse::Deny)
+                .on_page_load(move |window, payload| {
+                    if payload.event() == PageLoadEvent::Finished {
+                        let is_server = load_session
+                            .origin
+                            .lock()
+                            .unwrap()
+                            .as_ref()
+                            .is_some_and(|url| payload.url().origin() == url.origin());
+                        if is_server && smoke {
+                            let _ = window.eval(DOM_PROBE);
+                        }
+                        if !is_server {
+                            let message = load_session.status.lock().unwrap().clone();
+                            if !message.is_empty() {
+                                show_status(&window, &message,smoke);
+                            }
+                        }
+                    }
+                })
+                .on_document_title_changed(move |window, title| {
+                    if !smoke || title.len()>=1024 { return; }
+                    let Some(record)=title.strip_prefix("TS5250_PROBE:") else { return; };
+                    let Ok(value)=serde_json::from_str::<serde_json::Value>(record) else { return; };
+                                // 観測するキーを限定し、文書が作った任意JSONはログへ写さない。
+                                let event=value.get("event").and_then(serde_json::Value::as_str);
+                                let expected=title_session.origin.lock().unwrap().clone();
+                                if event==Some("webview-ready") && value["launcher"]==true && value["initialApis"]==true && value["emptyVisible"]==true && expected.as_ref().is_some_and(|url| value["origin"]==url.origin().ascii_serialization()) {
+                                    println!("{}",serde_json::json!({"event":"webview-ready","launcher":true,"initialApis":true,"emptyVisible":true,"webkit":value["webkit"]==true}));
+                                    let _=window.set_title("ts5250");
+                                    if close_on_ready { let _=window.close(); }
+                                } else if matches!(event,Some("status-visible"|"webview-timeout")) {
+                                    println!("{}",serde_json::json!({"event":event.unwrap()}));
+                                }
+
+                })
+                .build()?;
+            *setup_session.status_url.lock().unwrap()=Some(window.url()?);
+            if smoke { println!("{}", serde_json::json!({"event":"window-ready"})); }
+            *worker_slot.lock().unwrap() = Some(start_worker(
+                app.handle().clone(),
+                setup_session.clone(),
+                parsed.options,
+                smoke,
+            ));
+            let handle = app.handle().clone();
+            let stopped = setup_session.clone();
+            thread::spawn(move || {
+                while !stopped.stopped.load(Ordering::Relaxed) {
+                    if signal_for_worker.load(Ordering::Relaxed) {
+                        handle.exit(0);
+                        break;
+                    }
+                    thread::sleep(Duration::from_millis(25));
+                }
+            });
+            Ok(())
+        })
+        .build(tauri::generate_context!())?;
+    app.run(move |_, event| {
+        if matches!(event, RunEvent::Exit) {
+            session.stop();
+            if let Some(worker) = worker.lock().unwrap().take() {
+                let _ = worker.join();
+            }
+            session.stop();
+        }
+    });
+    Ok(())
+}
+
+/// 失敗時にも生ログや環境値をstdoutへ展開しない。
+fn main() {
+    if let Err(error) = run() {
+        eprintln!("起動できませんでした: {error}");
+        std::process::exit(1);
+    }
+}

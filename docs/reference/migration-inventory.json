@@ -1,0 +1,237 @@
+{
+  "source_commit": "c4b69ea4dd84aedf6a016b81a8656806d6867157",
+  "packages": [
+    {
+      "path": "packages/base",
+      "name": "@ts5250/base",
+      "dependencies": {},
+      "exports": {
+        ".": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
+        }
+      },
+      "bin": {},
+      "test_files": 5
+    },
+    {
+      "path": "packages/cli",
+      "name": "@ts5250/cli",
+      "dependencies": {
+        "@modelcontextprotocol/sdk": "^1.29.0",
+        "@ts5250/server": "0.1.0",
+        "@ts5250/terminal": "0.1.0",
+        "@ts5250/tn5250": "0.1.0"
+      },
+      "exports": {},
+      "bin": {
+        "ts5250": "./dist/ts5250.js",
+        "ts5250ctl": "./dist/ts5250ctl.js"
+      },
+      "test_files": 2
+    },
+    {
+      "path": "packages/ebcdic",
+      "name": "@ts5250/ebcdic",
+      "dependencies": {},
+      "exports": {
+        ".": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
+        },
+        "./codec": {
+          "types": "./dist/codec.d.ts",
+          "default": "./dist/codec.js"
+        },
+        "./katakana": {
+          "types": "./dist/katakana.d.ts",
+          "default": "./dist/katakana.js"
+        },
+        "./catalog": {
+          "types": "./dist/catalog.d.ts",
+          "default": "./dist/catalog.js"
+        }
+      },
+      "bin": {},
+      "test_files": 10
+    },
+    {
+      "path": "packages/hostserver",
+      "name": "@ts5250/hostserver",
+      "dependencies": {
+        "@ts5250/base": "0.1.0",
+        "@ts5250/ebcdic": "0.1.0",
+        "@ts5250/scs": "0.1.0"
+      },
+      "exports": {
+        ".": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
+        }
+      },
+      "bin": {},
+      "test_files": 66
+    },
+    {
+      "path": "packages/scs",
+      "name": "@ts5250/scs",
+      "dependencies": {
+        "@ts5250/base": "0.1.0",
+        "@ts5250/ebcdic": "0.1.0"
+      },
+      "exports": {
+        ".": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
+        },
+        "./spool-html": {
+          "types": "./dist/spool-html.d.ts",
+          "default": "./dist/spool-html.js"
+        },
+        "./report-line": {
+          "types": "./dist/report-line.d.ts",
+          "default": "./dist/report-line.js"
+        }
+      },
+      "bin": {},
+      "test_files": 3
+    },
+    {
+      "path": "packages/server",
+      "name": "@ts5250/server",
+      "dependencies": {
+        "@hono/mcp": "^0.3.1",
+        "@hono/node-server": "^2.0.9",
+        "@hono/zod-validator": "^0.9.0",
+        "@modelcontextprotocol/sdk": "^1.29.0",
+        "@ts5250/base": "0.1.0",
+        "@ts5250/ebcdic": "0.1.0",
+        "@ts5250/hostserver": "0.1.0",
+        "@ts5250/scs": "0.1.0",
+        "@ts5250/tn3270": "0.1.0",
+        "@ts5250/tn5250": "0.1.0",
+        "@ts5250/vt": "0.1.0",
+        "fontkit": "^2.0.4",
+        "hono": "^4.12.30",
+        "pdfkit": "^0.19.1",
+        "pino": "^9.0.0",
+        "ws": "^8.21.1",
+        "zod": "^4.4.3"
+      },
+      "exports": {
+        ".": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
+        }
+      },
+      "bin": {
+        "as400-5250-server": "./dist/main.js"
+      },
+      "test_files": 115
+    },
+    {
+      "path": "packages/terminal",
+      "name": "@ts5250/terminal",
+      "dependencies": {
+        "@ts5250/base": "0.1.0",
+        "@ts5250/ebcdic": "0.1.0",
+        "@ts5250/tn5250": "0.1.0",
+        "ws": "^8.21.1"
+      },
+      "exports": {
+        ".": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
+        }
+      },
+      "bin": {
+        "ts5250-term": "./dist/transport/cli.js"
+      },
+      "test_files": 6
+    },
+    {
+      "path": "packages/tn3270",
+      "name": "@ts5250/tn3270",
+      "dependencies": {
+        "@ts5250/base": "0.1.0",
+        "@ts5250/ebcdic": "0.1.0"
+      },
+      "exports": {
+        ".": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
+        },
+        "./browser": {
+          "types": "./dist/browser.d.ts",
+          "default": "./dist/browser.js"
+        }
+      },
+      "bin": {},
+      "test_files": 33
+    },
+    {
+      "path": "packages/tn5250",
+      "name": "@ts5250/tn5250",
+      "dependencies": {
+        "@ts5250/base": "0.1.0",
+        "@ts5250/ebcdic": "0.1.0",
+        "@ts5250/scs": "0.1.0"
+      },
+      "exports": {
+        ".": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
+        },
+        "./browser": {
+          "types": "./dist/browser.d.ts",
+          "default": "./dist/browser.js"
+        },
+        "./edit/*": {
+          "types": "./dist/edit/*.d.ts",
+          "default": "./dist/edit/*.js"
+        }
+      },
+      "bin": {},
+      "test_files": 108
+    },
+    {
+      "path": "packages/vt",
+      "name": "@ts5250/vt",
+      "dependencies": {
+        "@ts5250/base": "0.1.0"
+      },
+      "exports": {
+        ".": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
+        },
+        "./browser": {
+          "types": "./dist/browser.d.ts",
+          "default": "./dist/browser.js"
+        }
+      },
+      "bin": {},
+      "test_files": 8
+    },
+    {
+      "path": "packages/web-ui",
+      "name": "@ts5250/web-ui",
+      "dependencies": {
+        "@ts5250/base": "0.1.0",
+        "@ts5250/ebcdic": "0.1.0",
+        "@ts5250/server": "0.1.0",
+        "@ts5250/tn5250": "0.1.0",
+        "vue": "^3.5.39"
+      },
+      "exports": {},
+      "bin": {},
+      "test_files": 238
+    }
+  ],
+  "other_entrypoints": [
+    "electron/main.cjs",
+    "vscode-extension/src/extension.ts",
+    "crates/hllapi/src/lib.rs",
+    "start.sh"
+  ]
+}

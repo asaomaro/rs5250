@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "ts5250",
+  "version": "0.1.0",
+  "identifier": "dev.ts5250.desktop.poc",
+  "build": { "frontendDist": "ui" },
+  "app": {
+    "windows": [],
+    "withGlobalTauri": false,
+    "security": { "capabilities": [] }
+  },
+  "bundle": { "active": false, "icon": ["icons/icon.png"] }
+}

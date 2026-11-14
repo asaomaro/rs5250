@@ -1,0 +1,4 @@
+# 新しい製品経路はRust単独HTTPとnative TauriをNode無しPATHで検証する
+smokeCommands:
+  - python3 scripts/native-smoke.py
+tracker: none
