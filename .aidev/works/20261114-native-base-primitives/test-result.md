@@ -54,3 +54,9 @@ Windowsは既存PowerShell helperとGUI smokeを実行。終了コード0。
 - Vueビルド系のNode排除は未完了。通常Rust build/testおよび製品起動のNode非依存と分ける
 
 test承認のpassed=48はLinux19+Windows18+smoke10+Windows helper1。再実行7件、境界fixture件数、build等のコマンド数を重ねて足さない。
+
+## ラウンド2: reviewのCSVカウンター幅修正後
+- Linux/Windowsでworkspace fmt、clippy（警告をerror）、offline/locked testを再実行しexit0。Linux19、Windows18テストが成功
+- 修正は純粋CSVの行カウンター型だけ。既存server/desktopはこのlibraryへまだ依存せず、I/O/GUI/資産/起動入口を変更していないため、起動確認は上の両OSの成功結果を引き継ぐ
+- このラウンドでも意図しないテスト失敗はない。i32を超える行数の巨大入力そのものは未実行。通常の物理行エラーfixtureは成功
+- ラウンド2のpassed=37は今回再実行したRust試験だけ。先行ラウンドのsmoke/helperを再実行した件数には含めない

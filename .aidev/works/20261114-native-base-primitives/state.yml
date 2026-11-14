@@ -1,10 +1,11 @@
 schema: 11
 slug: native-base-primitives
-current: coding
-approved: [requirements, research, design, tasks]
+current: deliver
+approved: [requirements, research, design, tasks, coding, test, review, deliver]
 mode: autonomous
 profile: full
 humanGates: []
 maxSendBacks: 3
 dependsOn: [20261114-native-server-foundation]
 harnessRev: 197e65302d9d
+harnessRevDelivered: 197e65302d9d
