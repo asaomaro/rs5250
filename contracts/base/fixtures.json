@@ -1,0 +1,7145 @@
+{
+  "schema_version": 1,
+  "source_commit": "c4b69ea4dd84aedf6a016b81a8656806d6867157",
+  "oracle_runtime": "v26.13.1",
+  "sources": {
+    "packages/base/src/errors.ts": "f8613c092052f8028e28fa621d402103876421ca2c9357c86d9f0537a6026bb9",
+    "packages/base/dist/errors.js": "e3d090cb88266d5baf4ca3def42070e8864ceec97db16f54475afea40d1986d2",
+    "packages/base/src/identifier.ts": "88a57b1c3ec3425b7df0c462b16dd911fc6a27b090b86b1d7801b368b0c45acd",
+    "packages/base/dist/identifier.js": "4cb38a878d14c320a6e15648d3cef42eb48212a1cac4b40f9871a4c97568a11e",
+    "packages/base/src/csv-parse.ts": "12aac5f3428c6806e189b3392c29ce98ec5e8bb094ddc96b8b3c275ae197fe6d",
+    "packages/base/dist/csv-parse.js": "4657ed32ca881b9d43a3c3788e507827c39e898b9aeff171d2d776bd354d69bb",
+    "packages/base/src/split-statements.ts": "6a3d4ad64256d937359fe1f8ee3b5142cf353364dd93e9624bc066d35c8ffcc2",
+    "packages/base/dist/split-statements.js": "d48370e1b36f9d0c560f66323bd76216893aadfc41fbbdcae9a3367e3ef1ce24",
+    "packages/base/src/east-asian-width.ts": "92b346b69f0d5859e821f3700a988b02f86839106d1fd44fd38c1b0371389b85",
+    "packages/base/dist/east-asian-width.js": "e3636dd3f32fb116c7541bf582c5487af6f3a93a3bfb6ae349de4864ec0631d7"
+  },
+  "error_codes": [
+    "CONNECT_FAILED",
+    "NEGOTIATION_TIMEOUT",
+    "TLS_CERT_INVALID",
+    "SESSION_CLOSED",
+    "SESSION_NOT_FOUND",
+    "SESSION_REJECTED",
+    "SESSION_LIMIT",
+    "UNAUTHENTICATED",
+    "FORBIDDEN",
+    "CONFIG_ERROR",
+    "FIELD_PROTECTED",
+    "FIELD_OVERFLOW",
+    "FIELD_TYPE",
+    "FIELD_NOT_FOUND",
+    "KEYBOARD_LOCKED",
+    "READ_ONLY_SESSION",
+    "SESSION_RESERVED",
+    "PROTOCOL_ERROR",
+    "HOST_SERVER_UNSUPPORTED",
+    "UNSUPPORTED_TYPE",
+    "SQL_ERROR",
+    "COMMAND_FAILED",
+    "NOT_FOUND",
+    "ACCESS_DENIED",
+    "ALREADY_EXISTS",
+    "RESOURCE_BUSY",
+    "NOT_EMPTY"
+  ],
+  "identifiers": [
+    {
+      "input": "",
+      "what": "識別子",
+      "valid": false,
+      "expected": {
+        "error": {
+          "code": "CONFIG_ERROR",
+          "message": "識別子として使えません: （英大文字・数字・_$#@ の 1〜10 文字）"
+        }
+      }
+    },
+    {
+      "input": "a",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "A"
+      }
+    },
+    {
+      "input": "  test_1  ",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "TEST_1"
+      }
+    },
+    {
+      "input": "1234567890",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "1234567890"
+      }
+    },
+    {
+      "input": "12345678901",
+      "what": "識別子",
+      "valid": false,
+      "expected": {
+        "error": {
+          "code": "CONFIG_ERROR",
+          "message": "識別子として使えません: 12345678901（英大文字・数字・_$#@ の 1〜10 文字）"
+        }
+      }
+    },
+    {
+      "input": "_$#@",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "_$#@"
+      }
+    },
+    {
+      "input": "1A",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "1A"
+      }
+    },
+    {
+      "input": "A B",
+      "what": "識別子",
+      "valid": false,
+      "expected": {
+        "error": {
+          "code": "CONFIG_ERROR",
+          "message": "識別子として使えません: A B（英大文字・数字・_$#@ の 1〜10 文字）"
+        }
+      }
+    },
+    {
+      "input": "A-B",
+      "what": "識別子",
+      "valid": false,
+      "expected": {
+        "error": {
+          "code": "CONFIG_ERROR",
+          "message": "識別子として使えません: A-B（英大文字・数字・_$#@ の 1〜10 文字）"
+        }
+      }
+    },
+    {
+      "input": "A.B",
+      "what": "識別子",
+      "valid": false,
+      "expected": {
+        "error": {
+          "code": "CONFIG_ERROR",
+          "message": "識別子として使えません: A.B（英大文字・数字・_$#@ の 1〜10 文字）"
+        }
+      }
+    },
+    {
+      "input": "名前",
+      "what": "識別子",
+      "valid": false,
+      "expected": {
+        "error": {
+          "code": "CONFIG_ERROR",
+          "message": "識別子として使えません: 名前（英大文字・数字・_$#@ の 1〜10 文字）"
+        }
+      }
+    },
+    {
+      "input": "ßﬃ",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "SSFFI"
+      }
+    },
+    {
+      "input": "ıſ",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "IS"
+      }
+    },
+    {
+      "input": "ａｂ",
+      "what": "識別子",
+      "valid": false,
+      "expected": {
+        "error": {
+          "code": "CONFIG_ERROR",
+          "message": "識別子として使えません: ａｂ（英大文字・数字・_$#@ の 1〜10 文字）"
+        }
+      }
+    },
+    {
+      "input": "😀",
+      "what": "識別子",
+      "valid": false,
+      "expected": {
+        "error": {
+          "code": "CONFIG_ERROR",
+          "message": "識別子として使えません: 😀（英大文字・数字・_$#@ の 1〜10 文字）"
+        }
+      }
+    },
+    {
+      "input": "﻿A﻿",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "A"
+      }
+    },
+    {
+      "input": "A",
+      "what": "識別子",
+      "valid": false,
+      "expected": {
+        "error": {
+          "code": "CONFIG_ERROR",
+          "message": "識別子として使えません: A（英大文字・数字・_$#@ の 1〜10 文字）"
+        }
+      }
+    },
+    {
+      "input": "​A",
+      "what": "識別子",
+      "valid": false,
+      "expected": {
+        "error": {
+          "code": "CONFIG_ERROR",
+          "message": "識別子として使えません: ​A（英大文字・数字・_$#@ の 1〜10 文字）"
+        }
+      }
+    },
+    {
+      "input": "\ta\t",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "A"
+      }
+    },
+    {
+      "input": "\na\n",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "A"
+      }
+    },
+    {
+      "input": "\u000ba\u000b",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "A"
+      }
+    },
+    {
+      "input": "\fa\f",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "A"
+      }
+    },
+    {
+      "input": "\ra\r",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "A"
+      }
+    },
+    {
+      "input": " a ",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "A"
+      }
+    },
+    {
+      "input": "a",
+      "what": "識別子",
+      "valid": false,
+      "expected": {
+        "error": {
+          "code": "CONFIG_ERROR",
+          "message": "識別子として使えません: a（英大文字・数字・_$#@ の 1〜10 文字）"
+        }
+      }
+    },
+    {
+      "input": " a ",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "A"
+      }
+    },
+    {
+      "input": " a ",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "A"
+      }
+    },
+    {
+      "input": "᠎a᠎",
+      "what": "識別子",
+      "valid": false,
+      "expected": {
+        "error": {
+          "code": "CONFIG_ERROR",
+          "message": "識別子として使えません: ᠎a᠎（英大文字・数字・_$#@ の 1〜10 文字）"
+        }
+      }
+    },
+    {
+      "input": " a ",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "A"
+      }
+    },
+    {
+      "input": " a ",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "A"
+      }
+    },
+    {
+      "input": " a ",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "A"
+      }
+    },
+    {
+      "input": " a ",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "A"
+      }
+    },
+    {
+      "input": " a ",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "A"
+      }
+    },
+    {
+      "input": " a ",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "A"
+      }
+    },
+    {
+      "input": " a ",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "A"
+      }
+    },
+    {
+      "input": " a ",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "A"
+      }
+    },
+    {
+      "input": " a ",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "A"
+      }
+    },
+    {
+      "input": " a ",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "A"
+      }
+    },
+    {
+      "input": " a ",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "A"
+      }
+    },
+    {
+      "input": "​a​",
+      "what": "識別子",
+      "valid": false,
+      "expected": {
+        "error": {
+          "code": "CONFIG_ERROR",
+          "message": "識別子として使えません: ​a​（英大文字・数字・_$#@ の 1〜10 文字）"
+        }
+      }
+    },
+    {
+      "input": " a ",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "A"
+      }
+    },
+    {
+      "input": " a ",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "A"
+      }
+    },
+    {
+      "input": " a ",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "A"
+      }
+    },
+    {
+      "input": " a ",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "A"
+      }
+    },
+    {
+      "input": "　a　",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "A"
+      }
+    },
+    {
+      "input": "﻿a﻿",
+      "what": "識別子",
+      "valid": true,
+      "expected": {
+        "ok": "A"
+      }
+    }
+  ],
+  "csv": [
+    {
+      "input": "",
+      "expected": {
+        "error": {
+          "code": "CONFIG_ERROR",
+          "message": "CSV が空です"
+        }
+      }
+    },
+    {
+      "input": "\n\r\n",
+      "expected": {
+        "error": {
+          "code": "CONFIG_ERROR",
+          "message": "CSV が空です"
+        }
+      }
+    },
+    {
+      "input": "﻿",
+      "expected": {
+        "error": {
+          "code": "CONFIG_ERROR",
+          "message": "CSV が空です"
+        }
+      }
+    },
+    {
+      "input": "﻿﻿a\n1",
+      "expected": {
+        "ok": {
+          "header": [
+            "﻿a"
+          ],
+          "rows": [
+            [
+              "1"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "input": "a,b\n1,2\n3,4",
+      "expected": {
+        "ok": {
+          "header": [
+            "a",
+            "b"
+          ],
+          "rows": [
+            [
+              "1",
+              "2"
+            ],
+            [
+              "3",
+              "4"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "input": "a\n1\n",
+      "expected": {
+        "ok": {
+          "header": [
+            "a"
+          ],
+          "rows": [
+            [
+              "1"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "input": "a,b\r\n1,2",
+      "expected": {
+        "ok": {
+          "header": [
+            "a",
+            "b"
+          ],
+          "rows": [
+            [
+              "1",
+              "2"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "input": "a,b\r1,2",
+      "expected": {
+        "ok": {
+          "header": [
+            "a",
+            "b"
+          ],
+          "rows": [
+            [
+              "1",
+              "2"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "input": "﻿a,b\n1,2",
+      "expected": {
+        "ok": {
+          "header": [
+            "a",
+            "b"
+          ],
+          "rows": [
+            [
+              "1",
+              "2"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "input": "a,b\n\"x,y\",z",
+      "expected": {
+        "ok": {
+          "header": [
+            "a",
+            "b"
+          ],
+          "rows": [
+            [
+              "x,y",
+              "z"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "input": "a,b\n\"1\n2\",3",
+      "expected": {
+        "ok": {
+          "header": [
+            "a",
+            "b"
+          ],
+          "rows": [
+            [
+              "1\n2",
+              "3"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "input": "a\n\"say \"\"hi\"\"\"",
+      "expected": {
+        "ok": {
+          "header": [
+            "a"
+          ],
+          "rows": [
+            [
+              "say \"hi\""
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "input": "a\n1\n\n2\n",
+      "expected": {
+        "ok": {
+          "header": [
+            "a"
+          ],
+          "rows": [
+            [
+              "1"
+            ],
+            [
+              "2"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "input": "a,b\n\"\",x",
+      "expected": {
+        "ok": {
+          "header": [
+            "a",
+            "b"
+          ],
+          "rows": [
+            [
+              "",
+              "x"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "input": "a\n\"\"\nx",
+      "expected": {
+        "ok": {
+          "header": [
+            "a"
+          ],
+          "rows": [
+            [
+              ""
+            ],
+            [
+              "x"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "input": "\"\"",
+      "expected": {
+        "ok": {
+          "header": [
+            ""
+          ],
+          "rows": []
+        }
+      }
+    },
+    {
+      "input": ",",
+      "expected": {
+        "ok": {
+          "header": [
+            "",
+            ""
+          ],
+          "rows": []
+        }
+      }
+    },
+    {
+      "input": ",\n,",
+      "expected": {
+        "ok": {
+          "header": [
+            "",
+            ""
+          ],
+          "rows": [
+            [
+              "",
+              ""
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "input": "a,b\n",
+      "expected": {
+        "ok": {
+          "header": [
+            "a",
+            "b"
+          ],
+          "rows": []
+        }
+      }
+    },
+    {
+      "input": "a,b,c\n1,2",
+      "expected": {
+        "ok": {
+          "header": [
+            "a",
+            "b",
+            "c"
+          ],
+          "rows": [
+            [
+              "1",
+              "2"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "input": "名前\n日本語😀",
+      "expected": {
+        "ok": {
+          "header": [
+            "名前"
+          ],
+          "rows": [
+            [
+              "日本語😀"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "input": "a\n\"x",
+      "expected": {
+        "error": {
+          "code": "CONFIG_ERROR",
+          "message": "CSV の引用符が閉じていません"
+        }
+      }
+    },
+    {
+      "input": "a\nab\"cd",
+      "expected": {
+        "error": {
+          "code": "CONFIG_ERROR",
+          "message": "CSV の 2 行目: 引用符は値の先頭にしか置けません"
+        }
+      }
+    },
+    {
+      "input": "a\n\"ab\"cd",
+      "expected": {
+        "error": {
+          "code": "CONFIG_ERROR",
+          "message": "CSV の 2 行目: 閉じ引用符の後に文字が続いています"
+        }
+      }
+    },
+    {
+      "input": "a\n1\n\nb\"c",
+      "expected": {
+        "error": {
+          "code": "CONFIG_ERROR",
+          "message": "CSV の 4 行目: 引用符は値の先頭にしか置けません"
+        }
+      }
+    },
+    {
+      "input": "a\r\n\r\nb\"c",
+      "expected": {
+        "error": {
+          "code": "CONFIG_ERROR",
+          "message": "CSV の 3 行目: 引用符は値の先頭にしか置けません"
+        }
+      }
+    },
+    {
+      "input": "a\n\"x\ny\"z",
+      "expected": {
+        "error": {
+          "code": "CONFIG_ERROR",
+          "message": "CSV の 3 行目: 閉じ引用符の後に文字が続いています"
+        }
+      }
+    },
+    {
+      "input": "a\n\"x\ry\"z",
+      "expected": {
+        "error": {
+          "code": "CONFIG_ERROR",
+          "message": "CSV の 2 行目: 閉じ引用符の後に文字が続いています"
+        }
+      }
+    },
+    {
+      "input": "a\n\"x\r\ny\"z",
+      "expected": {
+        "error": {
+          "code": "CONFIG_ERROR",
+          "message": "CSV の 3 行目: 閉じ引用符の後に文字が続いています"
+        }
+      }
+    },
+    {
+      "input": "a\n\"x\" ",
+      "expected": {
+        "error": {
+          "code": "CONFIG_ERROR",
+          "message": "CSV の 2 行目: 閉じ引用符の後に文字が続いています"
+        }
+      }
+    },
+    {
+      "input": "a,",
+      "expected": {
+        "ok": {
+          "header": [
+            "a",
+            ""
+          ],
+          "rows": []
+        }
+      }
+    }
+  ],
+  "sql": [
+    {
+      "input": "",
+      "expected": []
+    },
+    {
+      "input": " \n\t ",
+      "expected": []
+    },
+    {
+      "input": "-- note",
+      "expected": []
+    },
+    {
+      "input": "/* note */",
+      "expected": []
+    },
+    {
+      "input": ";;;",
+      "expected": []
+    },
+    {
+      "input": "SELECT 1; SELECT 2",
+      "expected": [
+        {
+          "sql": "SELECT 1",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 10
+        }
+      ]
+    },
+    {
+      "input": "SELECT 1; \n ",
+      "expected": [
+        {
+          "sql": "SELECT 1",
+          "offset": 0
+        }
+      ]
+    },
+    {
+      "input": "SELECT 1;; SELECT 2",
+      "expected": [
+        {
+          "sql": "SELECT 1",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 11
+        }
+      ]
+    },
+    {
+      "input": "SELECT 'It''s; ok'; SELECT 2",
+      "expected": [
+        {
+          "sql": "SELECT 'It''s; ok'",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 20
+        }
+      ]
+    },
+    {
+      "input": "SELECT \"MY;TABLE\"; SELECT 2",
+      "expected": [
+        {
+          "sql": "SELECT \"MY;TABLE\"",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 19
+        }
+      ]
+    },
+    {
+      "input": "SELECT 1 -- ; comment\nFROM T; SELECT 2",
+      "expected": [
+        {
+          "sql": "SELECT 1 -- ; comment\nFROM T",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 30
+        }
+      ]
+    },
+    {
+      "input": "SELECT 1 /* ; comment */ FROM T; SELECT 2",
+      "expected": [
+        {
+          "sql": "SELECT 1 /* ; comment */ FROM T",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 33
+        }
+      ]
+    },
+    {
+      "input": "SELECT '-- not ; comment'; SELECT 2",
+      "expected": [
+        {
+          "sql": "SELECT '-- not ; comment'",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 27
+        }
+      ]
+    },
+    {
+      "input": "SELECT 'abc; SELECT 2",
+      "expected": [
+        {
+          "sql": "SELECT 'abc; SELECT 2",
+          "offset": 0
+        }
+      ]
+    },
+    {
+      "input": "SELECT 1; /* unclosed ; SELECT 2",
+      "expected": [
+        {
+          "sql": "SELECT 1",
+          "offset": 0
+        }
+      ]
+    },
+    {
+      "input": "SELECT 1;\n  SELECT 2",
+      "expected": [
+        {
+          "sql": "SELECT 1",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 12
+        }
+      ]
+    },
+    {
+      "input": "SELECT 1\n FROM T\n;SELECT 2",
+      "expected": [
+        {
+          "sql": "SELECT 1\n FROM T",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 18
+        }
+      ]
+    },
+    {
+      "input": "SELECT '😀'; SELECT 2",
+      "expected": [
+        {
+          "sql": "SELECT '😀'",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 13
+        }
+      ]
+    },
+    {
+      "input": "﻿SELECT 1;﻿SELECT 2",
+      "expected": [
+        {
+          "sql": "SELECT 1",
+          "offset": 1
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 11
+        }
+      ]
+    },
+    {
+      "input": "BEGIN UPDATE T SET A=1; DELETE FROM T; END; SELECT 2",
+      "expected": [
+        {
+          "sql": "BEGIN UPDATE T SET A=1; DELETE FROM T; END",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 44
+        }
+      ]
+    },
+    {
+      "input": "BEGIN IF A>0 THEN SET B=CASE WHEN A=1 THEN 0 ELSE A END; END IF; WHILE A>0 DO SET A=A-1; END WHILE; END; SELECT 2",
+      "expected": [
+        {
+          "sql": "BEGIN IF A>0 THEN SET B=CASE WHEN A=1 THEN 0 ELSE A END; END IF; WHILE A>0 DO SET A=A-1; END WHILE; END",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 105
+        }
+      ]
+    },
+    {
+      "input": "BEGIN DECLARE C CURSOR FOR SELECT ID FROM T; DECLARE CONTINUE HANDLER FOR SQLEXCEPTION SET X=1; OPEN C; END; SELECT 2",
+      "expected": [
+        {
+          "sql": "BEGIN DECLARE C CURSOR FOR SELECT ID FROM T; DECLARE CONTINUE HANDLER FOR SQLEXCEPTION SET X=1; OPEN C; END",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 109
+        }
+      ]
+    },
+    {
+      "input": "BEGIN FOR R AS C CURSOR FOR SELECT ID FROM T DO INSERT INTO U VALUES(R.ID); END FOR; END; SELECT 2",
+      "expected": [
+        {
+          "sql": "BEGIN FOR R AS C CURSOR FOR SELECT ID FROM T DO INSERT INTO U VALUES(R.ID); END FOR; END",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 90
+        }
+      ]
+    },
+    {
+      "input": "CREATE TRIGGER G AFTER INSERT ON T REFERENCING NEW AS N FOR EACH ROW MODE DB2SQL BEGIN INSERT INTO L VALUES(N.ID); END; SELECT 2",
+      "expected": [
+        {
+          "sql": "CREATE TRIGGER G AFTER INSERT ON T REFERENCING NEW AS N FOR EACH ROW MODE DB2SQL BEGIN INSERT INTO L VALUES(N.ID); END",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 120
+        }
+      ]
+    },
+    {
+      "input": "SELECT CASE WHEN 1=1 THEN 'a' END FROM D; SELECT 2",
+      "expected": [
+        {
+          "sql": "SELECT CASE WHEN 1=1 THEN 'a' END FROM D",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 42
+        }
+      ]
+    },
+    {
+      "input": "END; SELECT 1; SELECT 2",
+      "expected": [
+        {
+          "sql": "END",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 1",
+          "offset": 5
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 15
+        }
+      ]
+    },
+    {
+      "input": "BEGIN LOOP SET A=1; END LOOP; REPEAT SET A=2; END REPEAT; END; SELECT 2",
+      "expected": [
+        {
+          "sql": "BEGIN LOOP SET A=1; END LOOP; REPEAT SET A=2; END REPEAT; END",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 63
+        }
+      ]
+    },
+    {
+      "input": "BEGIN SET A=1; END /* tail */ IF; SELECT 2",
+      "expected": [
+        {
+          "sql": "BEGIN SET A=1; END /* tail */ IF; SELECT 2",
+          "offset": 0
+        }
+      ]
+    },
+    {
+      "input": "BEGIN SET A=1; END -- tail\n IF; SELECT 2",
+      "expected": [
+        {
+          "sql": "BEGIN SET A=1; END -- tail\n IF; SELECT 2",
+          "offset": 0
+        }
+      ]
+    },
+    {
+      "input": "SELECT \"x\"\";y\"; SELECT 2",
+      "expected": [
+        {
+          "sql": "SELECT \"x\"\";y\"",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 16
+        }
+      ]
+    },
+    {
+      "input": "SELECT 1 -- CR only\r; SELECT 2",
+      "expected": [
+        {
+          "sql": "SELECT 1 -- CR only\r; SELECT 2",
+          "offset": 0
+        }
+      ]
+    },
+    {
+      "input": "/* */; SELECT 2",
+      "expected": [
+        {
+          "sql": "/* */",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 8
+        }
+      ]
+    },
+    {
+      "input": "SELECT X FOR /* gap */ UPDATE Y; SELECT 2",
+      "expected": [
+        {
+          "sql": "SELECT X FOR /* gap */ UPDATE Y",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 33
+        }
+      ]
+    },
+    {
+      "input": "SELECT X FOR /* gap */ READ Y; SELECT 2",
+      "expected": [
+        {
+          "sql": "SELECT X FOR /* gap */ READ Y",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 31
+        }
+      ]
+    },
+    {
+      "input": "SELECT X FOR /* gap */ FETCH Y; SELECT 2",
+      "expected": [
+        {
+          "sql": "SELECT X FOR /* gap */ FETCH Y",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 32
+        }
+      ]
+    },
+    {
+      "input": "SELECT X FOR /* gap */ BIT Y; SELECT 2",
+      "expected": [
+        {
+          "sql": "SELECT X FOR /* gap */ BIT Y",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 30
+        }
+      ]
+    },
+    {
+      "input": "SELECT X FOR /* gap */ SBCS Y; SELECT 2",
+      "expected": [
+        {
+          "sql": "SELECT X FOR /* gap */ SBCS Y",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 31
+        }
+      ]
+    },
+    {
+      "input": "SELECT X FOR /* gap */ MIXED Y; SELECT 2",
+      "expected": [
+        {
+          "sql": "SELECT X FOR /* gap */ MIXED Y",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 32
+        }
+      ]
+    },
+    {
+      "input": "SELECT X FOR /* gap */ GRAPHIC Y; SELECT 2",
+      "expected": [
+        {
+          "sql": "SELECT X FOR /* gap */ GRAPHIC Y",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 34
+        }
+      ]
+    },
+    {
+      "input": "SELECT X FOR /* gap */ DATA Y; SELECT 2",
+      "expected": [
+        {
+          "sql": "SELECT X FOR /* gap */ DATA Y",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 31
+        }
+      ]
+    },
+    {
+      "input": "SELECT X FOR /* gap */ EACH Y; SELECT 2",
+      "expected": [
+        {
+          "sql": "SELECT X FOR /* gap */ EACH Y",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 31
+        }
+      ]
+    },
+    {
+      "input": "SELECT X FOR /* gap */ SYSTEM Y; SELECT 2",
+      "expected": [
+        {
+          "sql": "SELECT X FOR /* gap */ SYSTEM Y",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 33
+        }
+      ]
+    },
+    {
+      "input": "SELECT X FOR /* gap */ SQLEXCEPTION Y; SELECT 2",
+      "expected": [
+        {
+          "sql": "SELECT X FOR /* gap */ SQLEXCEPTION Y",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 39
+        }
+      ]
+    },
+    {
+      "input": "SELECT X FOR /* gap */ SQLWARNING Y; SELECT 2",
+      "expected": [
+        {
+          "sql": "SELECT X FOR /* gap */ SQLWARNING Y",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 37
+        }
+      ]
+    },
+    {
+      "input": "SELECT X FOR /* gap */ SQLSTATE Y; SELECT 2",
+      "expected": [
+        {
+          "sql": "SELECT X FOR /* gap */ SQLSTATE Y",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 35
+        }
+      ]
+    },
+    {
+      "input": "SELECT X FOR /* gap */ NOT Y; SELECT 2",
+      "expected": [
+        {
+          "sql": "SELECT X FOR /* gap */ NOT Y",
+          "offset": 0
+        },
+        {
+          "sql": "SELECT 2",
+          "offset": 30
+        }
+      ]
+    }
+  ],
+  "summaries": [
+    {
+      "input": "",
+      "limit": null,
+      "expected": []
+    },
+    {
+      "input": "",
+      "limit": -100,
+      "expected": [
+        8230
+      ]
+    },
+    {
+      "input": "",
+      "limit": -2,
+      "expected": [
+        8230
+      ]
+    },
+    {
+      "input": "",
+      "limit": -1,
+      "expected": [
+        8230
+      ]
+    },
+    {
+      "input": "",
+      "limit": 0,
+      "expected": []
+    },
+    {
+      "input": "",
+      "limit": 1,
+      "expected": []
+    },
+    {
+      "input": "",
+      "limit": 2,
+      "expected": []
+    },
+    {
+      "input": "",
+      "limit": 3,
+      "expected": []
+    },
+    {
+      "input": "",
+      "limit": 8,
+      "expected": []
+    },
+    {
+      "input": "",
+      "limit": 10,
+      "expected": []
+    },
+    {
+      "input": "",
+      "limit": 30,
+      "expected": []
+    },
+    {
+      "input": "",
+      "limit": 100,
+      "expected": []
+    },
+    {
+      "input": " \n ",
+      "limit": null,
+      "expected": []
+    },
+    {
+      "input": " \n ",
+      "limit": -100,
+      "expected": [
+        8230
+      ]
+    },
+    {
+      "input": " \n ",
+      "limit": -2,
+      "expected": [
+        8230
+      ]
+    },
+    {
+      "input": " \n ",
+      "limit": -1,
+      "expected": [
+        8230
+      ]
+    },
+    {
+      "input": " \n ",
+      "limit": 0,
+      "expected": []
+    },
+    {
+      "input": " \n ",
+      "limit": 1,
+      "expected": []
+    },
+    {
+      "input": " \n ",
+      "limit": 2,
+      "expected": []
+    },
+    {
+      "input": " \n ",
+      "limit": 3,
+      "expected": []
+    },
+    {
+      "input": " \n ",
+      "limit": 8,
+      "expected": []
+    },
+    {
+      "input": " \n ",
+      "limit": 10,
+      "expected": []
+    },
+    {
+      "input": " \n ",
+      "limit": 30,
+      "expected": []
+    },
+    {
+      "input": " \n ",
+      "limit": 100,
+      "expected": []
+    },
+    {
+      "input": "SELECT   1\n FROM T",
+      "limit": null,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        49,
+        32,
+        70,
+        82,
+        79,
+        77,
+        32,
+        84
+      ]
+    },
+    {
+      "input": "SELECT   1\n FROM T",
+      "limit": -100,
+      "expected": [
+        8230
+      ]
+    },
+    {
+      "input": "SELECT   1\n FROM T",
+      "limit": -2,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        49,
+        32,
+        70,
+        82,
+        79,
+        8230
+      ]
+    },
+    {
+      "input": "SELECT   1\n FROM T",
+      "limit": -1,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        49,
+        32,
+        70,
+        82,
+        79,
+        77,
+        8230
+      ]
+    },
+    {
+      "input": "SELECT   1\n FROM T",
+      "limit": 0,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        49,
+        32,
+        70,
+        82,
+        79,
+        77,
+        32,
+        8230
+      ]
+    },
+    {
+      "input": "SELECT   1\n FROM T",
+      "limit": 1,
+      "expected": [
+        8230
+      ]
+    },
+    {
+      "input": "SELECT   1\n FROM T",
+      "limit": 2,
+      "expected": [
+        83,
+        8230
+      ]
+    },
+    {
+      "input": "SELECT   1\n FROM T",
+      "limit": 3,
+      "expected": [
+        83,
+        69,
+        8230
+      ]
+    },
+    {
+      "input": "SELECT   1\n FROM T",
+      "limit": 8,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        8230
+      ]
+    },
+    {
+      "input": "SELECT   1\n FROM T",
+      "limit": 10,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        49,
+        32,
+        8230
+      ]
+    },
+    {
+      "input": "SELECT   1\n FROM T",
+      "limit": 30,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        49,
+        32,
+        70,
+        82,
+        79,
+        77,
+        32,
+        84
+      ]
+    },
+    {
+      "input": "SELECT   1\n FROM T",
+      "limit": 100,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        49,
+        32,
+        70,
+        82,
+        79,
+        77,
+        32,
+        84
+      ]
+    },
+    {
+      "input": "-- memo\nSELECT A FROM T",
+      "limit": null,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        65,
+        32,
+        70,
+        82,
+        79,
+        77,
+        32,
+        84
+      ]
+    },
+    {
+      "input": "-- memo\nSELECT A FROM T",
+      "limit": -100,
+      "expected": [
+        8230
+      ]
+    },
+    {
+      "input": "-- memo\nSELECT A FROM T",
+      "limit": -2,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        65,
+        32,
+        70,
+        82,
+        79,
+        8230
+      ]
+    },
+    {
+      "input": "-- memo\nSELECT A FROM T",
+      "limit": -1,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        65,
+        32,
+        70,
+        82,
+        79,
+        77,
+        8230
+      ]
+    },
+    {
+      "input": "-- memo\nSELECT A FROM T",
+      "limit": 0,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        65,
+        32,
+        70,
+        82,
+        79,
+        77,
+        32,
+        8230
+      ]
+    },
+    {
+      "input": "-- memo\nSELECT A FROM T",
+      "limit": 1,
+      "expected": [
+        8230
+      ]
+    },
+    {
+      "input": "-- memo\nSELECT A FROM T",
+      "limit": 2,
+      "expected": [
+        83,
+        8230
+      ]
+    },
+    {
+      "input": "-- memo\nSELECT A FROM T",
+      "limit": 3,
+      "expected": [
+        83,
+        69,
+        8230
+      ]
+    },
+    {
+      "input": "-- memo\nSELECT A FROM T",
+      "limit": 8,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        8230
+      ]
+    },
+    {
+      "input": "-- memo\nSELECT A FROM T",
+      "limit": 10,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        65,
+        32,
+        8230
+      ]
+    },
+    {
+      "input": "-- memo\nSELECT A FROM T",
+      "limit": 30,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        65,
+        32,
+        70,
+        82,
+        79,
+        77,
+        32,
+        84
+      ]
+    },
+    {
+      "input": "-- memo\nSELECT A FROM T",
+      "limit": 100,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        65,
+        32,
+        70,
+        82,
+        79,
+        77,
+        32,
+        84
+      ]
+    },
+    {
+      "input": "/* memo */ SELECT B",
+      "limit": null,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        66
+      ]
+    },
+    {
+      "input": "/* memo */ SELECT B",
+      "limit": -100,
+      "expected": [
+        8230
+      ]
+    },
+    {
+      "input": "/* memo */ SELECT B",
+      "limit": -2,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        8230
+      ]
+    },
+    {
+      "input": "/* memo */ SELECT B",
+      "limit": -1,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        8230
+      ]
+    },
+    {
+      "input": "/* memo */ SELECT B",
+      "limit": 0,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        8230
+      ]
+    },
+    {
+      "input": "/* memo */ SELECT B",
+      "limit": 1,
+      "expected": [
+        8230
+      ]
+    },
+    {
+      "input": "/* memo */ SELECT B",
+      "limit": 2,
+      "expected": [
+        83,
+        8230
+      ]
+    },
+    {
+      "input": "/* memo */ SELECT B",
+      "limit": 3,
+      "expected": [
+        83,
+        69,
+        8230
+      ]
+    },
+    {
+      "input": "/* memo */ SELECT B",
+      "limit": 8,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        66
+      ]
+    },
+    {
+      "input": "/* memo */ SELECT B",
+      "limit": 10,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        66
+      ]
+    },
+    {
+      "input": "/* memo */ SELECT B",
+      "limit": 30,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        66
+      ]
+    },
+    {
+      "input": "/* memo */ SELECT B",
+      "limit": 100,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        66
+      ]
+    },
+    {
+      "input": "-- only",
+      "limit": null,
+      "expected": [
+        45,
+        45,
+        32,
+        111,
+        110,
+        108,
+        121
+      ]
+    },
+    {
+      "input": "-- only",
+      "limit": -100,
+      "expected": [
+        8230
+      ]
+    },
+    {
+      "input": "-- only",
+      "limit": -2,
+      "expected": [
+        45,
+        45,
+        32,
+        111,
+        8230
+      ]
+    },
+    {
+      "input": "-- only",
+      "limit": -1,
+      "expected": [
+        45,
+        45,
+        32,
+        111,
+        110,
+        8230
+      ]
+    },
+    {
+      "input": "-- only",
+      "limit": 0,
+      "expected": [
+        45,
+        45,
+        32,
+        111,
+        110,
+        108,
+        8230
+      ]
+    },
+    {
+      "input": "-- only",
+      "limit": 1,
+      "expected": [
+        8230
+      ]
+    },
+    {
+      "input": "-- only",
+      "limit": 2,
+      "expected": [
+        45,
+        8230
+      ]
+    },
+    {
+      "input": "-- only",
+      "limit": 3,
+      "expected": [
+        45,
+        45,
+        8230
+      ]
+    },
+    {
+      "input": "-- only",
+      "limit": 8,
+      "expected": [
+        45,
+        45,
+        32,
+        111,
+        110,
+        108,
+        121
+      ]
+    },
+    {
+      "input": "-- only",
+      "limit": 10,
+      "expected": [
+        45,
+        45,
+        32,
+        111,
+        110,
+        108,
+        121
+      ]
+    },
+    {
+      "input": "-- only",
+      "limit": 30,
+      "expected": [
+        45,
+        45,
+        32,
+        111,
+        110,
+        108,
+        121
+      ]
+    },
+    {
+      "input": "-- only",
+      "limit": 100,
+      "expected": [
+        45,
+        45,
+        32,
+        111,
+        110,
+        108,
+        121
+      ]
+    },
+    {
+      "input": "/* only */",
+      "limit": null,
+      "expected": [
+        47,
+        42,
+        32,
+        111,
+        110,
+        108,
+        121,
+        32,
+        42,
+        47
+      ]
+    },
+    {
+      "input": "/* only */",
+      "limit": -100,
+      "expected": [
+        8230
+      ]
+    },
+    {
+      "input": "/* only */",
+      "limit": -2,
+      "expected": [
+        47,
+        42,
+        32,
+        111,
+        110,
+        108,
+        121,
+        8230
+      ]
+    },
+    {
+      "input": "/* only */",
+      "limit": -1,
+      "expected": [
+        47,
+        42,
+        32,
+        111,
+        110,
+        108,
+        121,
+        32,
+        8230
+      ]
+    },
+    {
+      "input": "/* only */",
+      "limit": 0,
+      "expected": [
+        47,
+        42,
+        32,
+        111,
+        110,
+        108,
+        121,
+        32,
+        42,
+        8230
+      ]
+    },
+    {
+      "input": "/* only */",
+      "limit": 1,
+      "expected": [
+        8230
+      ]
+    },
+    {
+      "input": "/* only */",
+      "limit": 2,
+      "expected": [
+        47,
+        8230
+      ]
+    },
+    {
+      "input": "/* only */",
+      "limit": 3,
+      "expected": [
+        47,
+        42,
+        8230
+      ]
+    },
+    {
+      "input": "/* only */",
+      "limit": 8,
+      "expected": [
+        47,
+        42,
+        32,
+        111,
+        110,
+        108,
+        121,
+        8230
+      ]
+    },
+    {
+      "input": "/* only */",
+      "limit": 10,
+      "expected": [
+        47,
+        42,
+        32,
+        111,
+        110,
+        108,
+        121,
+        32,
+        42,
+        47
+      ]
+    },
+    {
+      "input": "/* only */",
+      "limit": 30,
+      "expected": [
+        47,
+        42,
+        32,
+        111,
+        110,
+        108,
+        121,
+        32,
+        42,
+        47
+      ]
+    },
+    {
+      "input": "/* only */",
+      "limit": 100,
+      "expected": [
+        47,
+        42,
+        32,
+        111,
+        110,
+        108,
+        121,
+        32,
+        42,
+        47
+      ]
+    },
+    {
+      "input": "/* unclosed",
+      "limit": null,
+      "expected": [
+        47,
+        42,
+        32,
+        117,
+        110,
+        99,
+        108,
+        111,
+        115,
+        101,
+        100
+      ]
+    },
+    {
+      "input": "/* unclosed",
+      "limit": -100,
+      "expected": [
+        8230
+      ]
+    },
+    {
+      "input": "/* unclosed",
+      "limit": -2,
+      "expected": [
+        47,
+        42,
+        32,
+        117,
+        110,
+        99,
+        108,
+        111,
+        8230
+      ]
+    },
+    {
+      "input": "/* unclosed",
+      "limit": -1,
+      "expected": [
+        47,
+        42,
+        32,
+        117,
+        110,
+        99,
+        108,
+        111,
+        115,
+        8230
+      ]
+    },
+    {
+      "input": "/* unclosed",
+      "limit": 0,
+      "expected": [
+        47,
+        42,
+        32,
+        117,
+        110,
+        99,
+        108,
+        111,
+        115,
+        101,
+        8230
+      ]
+    },
+    {
+      "input": "/* unclosed",
+      "limit": 1,
+      "expected": [
+        8230
+      ]
+    },
+    {
+      "input": "/* unclosed",
+      "limit": 2,
+      "expected": [
+        47,
+        8230
+      ]
+    },
+    {
+      "input": "/* unclosed",
+      "limit": 3,
+      "expected": [
+        47,
+        42,
+        8230
+      ]
+    },
+    {
+      "input": "/* unclosed",
+      "limit": 8,
+      "expected": [
+        47,
+        42,
+        32,
+        117,
+        110,
+        99,
+        108,
+        8230
+      ]
+    },
+    {
+      "input": "/* unclosed",
+      "limit": 10,
+      "expected": [
+        47,
+        42,
+        32,
+        117,
+        110,
+        99,
+        108,
+        111,
+        115,
+        8230
+      ]
+    },
+    {
+      "input": "/* unclosed",
+      "limit": 30,
+      "expected": [
+        47,
+        42,
+        32,
+        117,
+        110,
+        99,
+        108,
+        111,
+        115,
+        101,
+        100
+      ]
+    },
+    {
+      "input": "/* unclosed",
+      "limit": 100,
+      "expected": [
+        47,
+        42,
+        32,
+        117,
+        110,
+        99,
+        108,
+        111,
+        115,
+        101,
+        100
+      ]
+    },
+    {
+      "input": "-- x\n/* y */\n",
+      "limit": null,
+      "expected": [
+        45,
+        45,
+        32,
+        120,
+        32,
+        47,
+        42,
+        32,
+        121,
+        32,
+        42,
+        47
+      ]
+    },
+    {
+      "input": "-- x\n/* y */\n",
+      "limit": -100,
+      "expected": [
+        8230
+      ]
+    },
+    {
+      "input": "-- x\n/* y */\n",
+      "limit": -2,
+      "expected": [
+        45,
+        45,
+        32,
+        120,
+        32,
+        47,
+        42,
+        32,
+        121,
+        8230
+      ]
+    },
+    {
+      "input": "-- x\n/* y */\n",
+      "limit": -1,
+      "expected": [
+        45,
+        45,
+        32,
+        120,
+        32,
+        47,
+        42,
+        32,
+        121,
+        32,
+        8230
+      ]
+    },
+    {
+      "input": "-- x\n/* y */\n",
+      "limit": 0,
+      "expected": [
+        45,
+        45,
+        32,
+        120,
+        32,
+        47,
+        42,
+        32,
+        121,
+        32,
+        42,
+        8230
+      ]
+    },
+    {
+      "input": "-- x\n/* y */\n",
+      "limit": 1,
+      "expected": [
+        8230
+      ]
+    },
+    {
+      "input": "-- x\n/* y */\n",
+      "limit": 2,
+      "expected": [
+        45,
+        8230
+      ]
+    },
+    {
+      "input": "-- x\n/* y */\n",
+      "limit": 3,
+      "expected": [
+        45,
+        45,
+        8230
+      ]
+    },
+    {
+      "input": "-- x\n/* y */\n",
+      "limit": 8,
+      "expected": [
+        45,
+        45,
+        32,
+        120,
+        32,
+        47,
+        42,
+        8230
+      ]
+    },
+    {
+      "input": "-- x\n/* y */\n",
+      "limit": 10,
+      "expected": [
+        45,
+        45,
+        32,
+        120,
+        32,
+        47,
+        42,
+        32,
+        121,
+        8230
+      ]
+    },
+    {
+      "input": "-- x\n/* y */\n",
+      "limit": 30,
+      "expected": [
+        45,
+        45,
+        32,
+        120,
+        32,
+        47,
+        42,
+        32,
+        121,
+        32,
+        42,
+        47
+      ]
+    },
+    {
+      "input": "-- x\n/* y */\n",
+      "limit": 100,
+      "expected": [
+        45,
+        45,
+        32,
+        120,
+        32,
+        47,
+        42,
+        32,
+        121,
+        32,
+        42,
+        47
+      ]
+    },
+    {
+      "input": "😀X",
+      "limit": null,
+      "expected": [
+        55357,
+        56832,
+        88
+      ]
+    },
+    {
+      "input": "😀X",
+      "limit": -100,
+      "expected": [
+        8230
+      ]
+    },
+    {
+      "input": "😀X",
+      "limit": -2,
+      "expected": [
+        8230
+      ]
+    },
+    {
+      "input": "😀X",
+      "limit": -1,
+      "expected": [
+        55357,
+        8230
+      ]
+    },
+    {
+      "input": "😀X",
+      "limit": 0,
+      "expected": [
+        55357,
+        56832,
+        8230
+      ]
+    },
+    {
+      "input": "😀X",
+      "limit": 1,
+      "expected": [
+        8230
+      ]
+    },
+    {
+      "input": "😀X",
+      "limit": 2,
+      "expected": [
+        55357,
+        8230
+      ]
+    },
+    {
+      "input": "😀X",
+      "limit": 3,
+      "expected": [
+        55357,
+        56832,
+        88
+      ]
+    },
+    {
+      "input": "😀X",
+      "limit": 8,
+      "expected": [
+        55357,
+        56832,
+        88
+      ]
+    },
+    {
+      "input": "😀X",
+      "limit": 10,
+      "expected": [
+        55357,
+        56832,
+        88
+      ]
+    },
+    {
+      "input": "😀X",
+      "limit": 30,
+      "expected": [
+        55357,
+        56832,
+        88
+      ]
+    },
+    {
+      "input": "😀X",
+      "limit": 100,
+      "expected": [
+        55357,
+        56832,
+        88
+      ]
+    },
+    {
+      "input": "SELECT 1",
+      "limit": null,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        49
+      ]
+    },
+    {
+      "input": "SELECT 1",
+      "limit": -100,
+      "expected": [
+        8230
+      ]
+    },
+    {
+      "input": "SELECT 1",
+      "limit": -2,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        8230
+      ]
+    },
+    {
+      "input": "SELECT 1",
+      "limit": -1,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        8230
+      ]
+    },
+    {
+      "input": "SELECT 1",
+      "limit": 0,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        8230
+      ]
+    },
+    {
+      "input": "SELECT 1",
+      "limit": 1,
+      "expected": [
+        8230
+      ]
+    },
+    {
+      "input": "SELECT 1",
+      "limit": 2,
+      "expected": [
+        83,
+        8230
+      ]
+    },
+    {
+      "input": "SELECT 1",
+      "limit": 3,
+      "expected": [
+        83,
+        69,
+        8230
+      ]
+    },
+    {
+      "input": "SELECT 1",
+      "limit": 8,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        49
+      ]
+    },
+    {
+      "input": "SELECT 1",
+      "limit": 10,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        49
+      ]
+    },
+    {
+      "input": "SELECT 1",
+      "limit": 30,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        49
+      ]
+    },
+    {
+      "input": "SELECT 1",
+      "limit": 100,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        49
+      ]
+    },
+    {
+      "input": "﻿ SELECTX   Y",
+      "limit": null,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        133,
+        88,
+        32,
+        89
+      ]
+    },
+    {
+      "input": "﻿ SELECTX   Y",
+      "limit": -100,
+      "expected": [
+        8230
+      ]
+    },
+    {
+      "input": "﻿ SELECTX   Y",
+      "limit": -2,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        133,
+        8230
+      ]
+    },
+    {
+      "input": "﻿ SELECTX   Y",
+      "limit": -1,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        133,
+        88,
+        8230
+      ]
+    },
+    {
+      "input": "﻿ SELECTX   Y",
+      "limit": 0,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        133,
+        88,
+        32,
+        8230
+      ]
+    },
+    {
+      "input": "﻿ SELECTX   Y",
+      "limit": 1,
+      "expected": [
+        8230
+      ]
+    },
+    {
+      "input": "﻿ SELECTX   Y",
+      "limit": 2,
+      "expected": [
+        83,
+        8230
+      ]
+    },
+    {
+      "input": "﻿ SELECTX   Y",
+      "limit": 3,
+      "expected": [
+        83,
+        69,
+        8230
+      ]
+    },
+    {
+      "input": "﻿ SELECTX   Y",
+      "limit": 8,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        133,
+        8230
+      ]
+    },
+    {
+      "input": "﻿ SELECTX   Y",
+      "limit": 10,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        133,
+        88,
+        32,
+        89
+      ]
+    },
+    {
+      "input": "﻿ SELECTX   Y",
+      "limit": 30,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        133,
+        88,
+        32,
+        89
+      ]
+    },
+    {
+      "input": "﻿ SELECTX   Y",
+      "limit": 100,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        133,
+        88,
+        32,
+        89
+      ]
+    },
+    {
+      "input": "SELECT ABCDEFGHIJKLMNOPQRSTUVWXYZ FROM T",
+      "limit": null,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        8230
+      ]
+    },
+    {
+      "input": "SELECT ABCDEFGHIJKLMNOPQRSTUVWXYZ FROM T",
+      "limit": -100,
+      "expected": [
+        8230
+      ]
+    },
+    {
+      "input": "SELECT ABCDEFGHIJKLMNOPQRSTUVWXYZ FROM T",
+      "limit": -2,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        32,
+        70,
+        82,
+        79,
+        8230
+      ]
+    },
+    {
+      "input": "SELECT ABCDEFGHIJKLMNOPQRSTUVWXYZ FROM T",
+      "limit": -1,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        32,
+        70,
+        82,
+        79,
+        77,
+        8230
+      ]
+    },
+    {
+      "input": "SELECT ABCDEFGHIJKLMNOPQRSTUVWXYZ FROM T",
+      "limit": 0,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        32,
+        70,
+        82,
+        79,
+        77,
+        32,
+        8230
+      ]
+    },
+    {
+      "input": "SELECT ABCDEFGHIJKLMNOPQRSTUVWXYZ FROM T",
+      "limit": 1,
+      "expected": [
+        8230
+      ]
+    },
+    {
+      "input": "SELECT ABCDEFGHIJKLMNOPQRSTUVWXYZ FROM T",
+      "limit": 2,
+      "expected": [
+        83,
+        8230
+      ]
+    },
+    {
+      "input": "SELECT ABCDEFGHIJKLMNOPQRSTUVWXYZ FROM T",
+      "limit": 3,
+      "expected": [
+        83,
+        69,
+        8230
+      ]
+    },
+    {
+      "input": "SELECT ABCDEFGHIJKLMNOPQRSTUVWXYZ FROM T",
+      "limit": 8,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        8230
+      ]
+    },
+    {
+      "input": "SELECT ABCDEFGHIJKLMNOPQRSTUVWXYZ FROM T",
+      "limit": 10,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        65,
+        66,
+        8230
+      ]
+    },
+    {
+      "input": "SELECT ABCDEFGHIJKLMNOPQRSTUVWXYZ FROM T",
+      "limit": 30,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        8230
+      ]
+    },
+    {
+      "input": "SELECT ABCDEFGHIJKLMNOPQRSTUVWXYZ FROM T",
+      "limit": 100,
+      "expected": [
+        83,
+        69,
+        76,
+        69,
+        67,
+        84,
+        32,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        32,
+        70,
+        82,
+        79,
+        77,
+        32,
+        84
+      ]
+    }
+  ],
+  "widths": [
+    {
+      "input": "",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "A漢",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "漢A",
+      "expected": {
+        "full": true,
+        "certain": true
+      }
+    },
+    {
+      "input": "\u0000",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": " ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": " ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "¡",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "¢",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "£",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "¤",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "¥",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "¦",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "§",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "¨",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "©",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ª",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "«",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "¬",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "­",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "®",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "¯",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "°",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "´",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "µ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "¶",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "º",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "»",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "¼",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "¿",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "À",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "Å",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "Æ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ç",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ï",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ð",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ñ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ö",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "×",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ø",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ù",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ý",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "Þ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "á",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "â",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "å",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "æ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ç",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "è",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ê",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ë",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ì",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "í",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "î",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ï",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ð",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ñ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ò",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ó",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ô",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ö",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "÷",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ú",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "û",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ü",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ý",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "þ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ÿ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ā",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ā",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ă",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "Đ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "đ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ē",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ē",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ĕ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ě",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ě",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ĝ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ĥ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ħ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ħ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ĩ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ī",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ī",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ĭ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "İ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ı",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ĳ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ĵ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ķ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ĸ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ĺ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ľ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ŀ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ł",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ń",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ń",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ņ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ň",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ň",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ŋ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ō",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ō",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ŏ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ő",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "Œ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "œ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ŕ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ť",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ŧ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ŧ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ũ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ū",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ū",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ŭ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ǎ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ǎ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ǐ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ǐ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ǒ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ǒ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ǔ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ǔ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ǖ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ǖ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ǘ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ǘ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ǚ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ǚ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ǜ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ǜ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ǝ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ɐ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ɑ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ɒ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ɠ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ɡ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ɢ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "˃",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "˄",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "˅",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ˆ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ˇ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ˈ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ˉ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ˋ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ˌ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ˍ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ˎ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ˏ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ː",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ˑ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "˗",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "˘",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "˛",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "˜",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "˝",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "˞",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "˟",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ˠ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ΐ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "Α",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ρ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "΢",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "Σ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ω",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ϊ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ΰ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "α",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ρ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ς",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "σ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ω",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ϊ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ѐ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ё",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ђ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "Џ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "А",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "я",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ѐ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ё",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ђ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ჿ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ᄀ",
+      "expected": {
+        "full": true,
+        "certain": true
+      }
+    },
+    {
+      "input": "ᅟ",
+      "expected": {
+        "full": true,
+        "certain": true
+      }
+    },
+    {
+      "input": "ᅠ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "‏",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "‐",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "‑",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "‒",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "–",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "‖",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "‗",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "‘",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "’",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "‚",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "‛",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "“",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "”",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "„",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "‟",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "†",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "•",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "‣",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "․",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "‧",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": " ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": " ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "‰",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "‱",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "′",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "″",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "‴",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "‵",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "‶",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "›",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "※",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "‼",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "‽",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "‾",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "‿",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⁳",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⁴",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "⁵",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⁾",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ⁿ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "₀",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "₁",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "₄",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "₅",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "₫",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "€",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "₭",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ℂ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "℃",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "℄",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "℅",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "℆",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "℈",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "℉",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ℊ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ℒ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ℓ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "℔",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ℕ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "№",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "℗",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "℠",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "℡",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "™",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "℣",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "℥",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ω",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "℧",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "K",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "Å",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ℬ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⅒",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⅓",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "⅔",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "⅕",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⅚",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⅛",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "⅞",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "⅟",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ⅰ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ⅻ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ⅼ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "Ⅿ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ⅰ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ⅹ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ⅺ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ↈ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "↉",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "↊",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "↏",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "←",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "↙",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "↚",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "↷",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "↸",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "↹",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "↺",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⇑",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⇒",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "⇓",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⇔",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "⇕",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⇦",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⇧",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "⇨",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⇿",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "∀",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "∁",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "∂",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "∃",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "∄",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "∆",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "∇",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "∈",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "∉",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "∊",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "∋",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "∌",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "∎",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "∏",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "∐",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "∑",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "−",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "∔",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "∕",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "∖",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "∙",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "√",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "∛",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "∜",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "∝",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "∠",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "∡",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "∢",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "∣",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "∤",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "∥",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "∦",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "∧",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "∬",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "∭",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "∮",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "∯",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "∳",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "∴",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "∷",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "∸",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "∻",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "∼",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "∽",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "∾",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "≇",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "≈",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "≉",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "≋",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "≌",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "≍",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "≑",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "≒",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "≓",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "≟",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "≠",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "≡",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "≢",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "≣",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "≤",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "≧",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "≨",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "≩",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "≪",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "≫",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "≬",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "≭",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "≮",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "≯",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "≰",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⊁",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⊂",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "⊃",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "⊄",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⊅",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⊆",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "⊇",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "⊈",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⊔",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⊕",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "⊖",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⊘",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⊙",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "⊚",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⊤",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⊥",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "⊦",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⊾",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⊿",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "⋀",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⌑",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⌒",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "⌓",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⑟",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "①",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "ⓩ",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "⓪",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⓫",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "╋",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "╌",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "╏",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "═",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "╳",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "╴",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "╿",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "▀",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "▏",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "▐",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "░",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "▒",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "▕",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "▖",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "▟",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "■",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "□",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "▢",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "▣",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "▩",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "▪",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "▱",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "▲",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "△",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "▴",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "▵",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "▶",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "▷",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "▸",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "▻",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "▼",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "▽",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "▾",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "▿",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "◀",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "◁",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "◂",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "◅",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "◆",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "◈",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "◉",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "◊",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "○",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "◌",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "◍",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "◎",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "◑",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "◒",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "◡",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "◢",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "◥",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "◦",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "◮",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "◯",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "◰",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "☄",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "★",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "☆",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "☇",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "☈",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "☉",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "☊",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "☍",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "☎",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "☏",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "☐",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "☓",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "☔",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "☕",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "☖",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "☛",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "☜",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "☝",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "☞",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "☟",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "☿",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "♀",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "♁",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "♂",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "♃",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "♟",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "♠",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "♡",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "♢",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "♣",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "♥",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "♦",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "♧",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "♪",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "♫",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "♬",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "♭",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "♮",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "♯",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "♰",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "✼",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "✽",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "✾",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "❵",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "❶",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "❿",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "➀",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⹿",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "⺀",
+      "expected": {
+        "full": true,
+        "certain": true
+      }
+    },
+    {
+      "input": "　",
+      "expected": {
+        "full": true,
+        "certain": true
+      }
+    },
+    {
+      "input": "〾",
+      "expected": {
+        "full": true,
+        "certain": true
+      }
+    },
+    {
+      "input": "〿",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "぀",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "ぁ",
+      "expected": {
+        "full": true,
+        "certain": true
+      }
+    },
+    {
+      "input": "㏿",
+      "expected": {
+        "full": true,
+        "certain": true
+      }
+    },
+    {
+      "input": "㐀",
+      "expected": {
+        "full": true,
+        "certain": true
+      }
+    },
+    {
+      "input": "䶿",
+      "expected": {
+        "full": true,
+        "certain": true
+      }
+    },
+    {
+      "input": "䷀",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "䷿",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "一",
+      "expected": {
+        "full": true,
+        "certain": true
+      }
+    },
+    {
+      "input": "鿿",
+      "expected": {
+        "full": true,
+        "certain": true
+      }
+    },
+    {
+      "input": "ꀀ",
+      "expected": {
+        "full": false,
+        "certain": true
+      }
+    },
+    {
+      "input": "꓏",
+      "expected": {
+        "full": false,
+        "certain": true
+      }
+    },
+    {
+      "input": "ꓐ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "꯿",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "가",
+      "expected": {
+        "full": false,
+        "certain": true
+      }
+    },
+    {
+      "input": "힣",
+      "expected": {
+        "full": false,
+        "certain": true
+      }
+    },
+    {
+      "input": "힤",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "",
+      "expected": {
+        "full": true,
+        "certain": false
+      }
+    },
+    {
+      "input": "豈",
+      "expected": {
+        "full": true,
+        "certain": true
+      }
+    },
+    {
+      "input": "﫿",
+      "expected": {
+        "full": true,
+        "certain": true
+      }
+    },
+    {
+      "input": "ﬀ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "️",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "︐",
+      "expected": {
+        "full": false,
+        "certain": true
+      }
+    },
+    {
+      "input": "︙",
+      "expected": {
+        "full": false,
+        "certain": true
+      }
+    },
+    {
+      "input": "︚",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "︯",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "︰",
+      "expected": {
+        "full": false,
+        "certain": true
+      }
+    },
+    {
+      "input": "﹯",
+      "expected": {
+        "full": false,
+        "certain": true
+      }
+    },
+    {
+      "input": "ﹰ",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "﻿",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "＀",
+      "expected": {
+        "full": true,
+        "certain": true
+      }
+    },
+    {
+      "input": "｠",
+      "expected": {
+        "full": true,
+        "certain": true
+      }
+    },
+    {
+      "input": "｡",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "￟",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "￠",
+      "expected": {
+        "full": true,
+        "certain": true
+      }
+    },
+    {
+      "input": "￦",
+      "expected": {
+        "full": true,
+        "certain": true
+      }
+    },
+    {
+      "input": "￧",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "�",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "😀",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "𠀀",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    },
+    {
+      "input": "􏿿",
+      "expected": {
+        "full": false,
+        "certain": false
+      }
+    }
+  ]
+}
