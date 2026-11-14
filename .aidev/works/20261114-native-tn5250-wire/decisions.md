@@ -211,3 +211,19 @@
 - 決定: 通常replay driverはresolve/reject直前状態をcaller観測点として明示記録し、39観測点を件数で固定する。返したイベントはframe/順序/byteを加工せず比較し、Rust完了後のgetterとframe件数も別の直接試験を置く。closeのlogはcallerがtransportを閉じる操作としてdriverが記録する
 - 理由 / 代替案: Promiseと同期APIの異なる完了時点を同一視して製品の完了を遅延させたり、wireを旧値へ加工しない。caller側logを新しいWireEvent種類として製品へ足さない
 - 影響: 通常1,451 traceは対応する操作/観測点の互換試験であり、Node callback実行機構のRustへの再現という主張ではない。D26の隣接Send投影は独立goalだけに限定し、原版frame比較には適用しない
+
+
+## D28: 検証probeの成功JSONと固定失敗の出力先を明確にする
+
+- 背景: designはJSON stdin/outと書く一方、architectureの結果/失敗の文は両方stderrとも読めた。private実機wrapperが内容をmemory比較するには機械可読成功結果が必要である
+- 決定: 明示起動する検証exampleの成功は1JSONだけstdout、失敗は固定の内容なしstderrと非zeroで返す。入力/schema/出力予算の拒否ではstdoutを空にし、入力値やparser errorを転載しない。全入力/操作/全出力の上限は不変
+- 理由 / 代替案: 正常libraryの診断出力と検証commandの明示的なprotocol出力を混ぜない。全traceの巨大Valueを先に蓄えず、serialization前の予算とbounded出力writerで途中成功の露出も防ぐ
+- 影響: T8の試験用schema/失敗試験とprivate pipeのcontractを補足する。正常製品へJSON依存・network・secret読取・新しいMCP surfaceは追加しない
+
+
+## D29: probeはjobsと厳密なfamily schemaで検証操作を閉じる
+
+- 背景: design/architectureは入力/操作/出力上限と6familyを指定しているが具体JSON形はT8へ委ねている
+- 決定: rootは{jobs:[...]}、family=protocol/device/declaration/startup/nvt/engineを採用する。全jobs+device/engine stepsを合計65536以内にし、raw文字/byteは整数配列、unknown key/type/rangeを拒否。検証probeのlimitsは既定値以下への縮小だけとする。device start_indexもdesignの0..9、entropyはfiniteな0以上1未満へschemaを閉じる。engine tokenは内部保持し、JSON上は要求発生順の0-based indexだけ参照する
+- 理由 / 代替案: public型そのもののserializable tokenを導入せず、fixture用参照を明確に隔離する。libraryのtyped Errは正常な検証結果のerror object、schema/parser/入力・出力予算違反は全job拒否の固定stderr+exit1として区別する。巨大な全結果Valueを先にためず最終成功時だけbounded JSONをstdoutへ出す
+- 影響: T8の明示検証commandだけの閉じたschemaで、製品API/正常limits可変性/FFI方式を制限しない。未使用envに無効semanticを許すD24等のtyped API全入力域をprobeだけで複製したとは主張しない。実機wrapperは6family中engineだけをpipeで使い、response/record本文を出力・保存しない

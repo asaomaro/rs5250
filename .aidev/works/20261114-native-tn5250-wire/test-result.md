@@ -80,5 +80,15 @@
 - 作者4変異（片方向record成立、SB破棄、foreignをgenerationだけで受理、fatal feedを閉じない）を専用試験が拒否し、engine全byteを復旧後に全試験/format/clippyを再成功。ENV残headroomは確保/採番前に検査し、公開errorにはconfigured全call limitを返す
 - rootはnew engine/tests全体とprivate連携差分を直読。Linux compiled test binary8本をPATH=/no-node-runtimeだけで直接実行し同じ65試験が成功。独立taskcheckは0件。実socket/完全Session/暗号計算はこのpure engineの合格に含めない
 
+## T8: bounded JSON probe・両OS Nodeなし・live比較
+- 新wire_probeは6familyと閉じたjobs schema、raw UTF16/bytes、内部opaque tokenのindex参照、owned ordered eventsとcaller dispatchの破棄件数を提供。library typed errorと入力全体の固定拒否を区別する
+- stdin1MiB+1検出/全jobs+steps65,536/全出力8MiBを検査。巨大な全結果Valueは作らず、arrayの正確長とstringのcount passをserialization前に検査し、全job完了後の1JSONだけstdoutへ返す
+- Linux/Windowsで明示examples build後、全targets74試験（既存65＋黒箱8＋example unit1）が成功。rootのfmt/clippy all-targets/offline/locked・通常依存treeも成功。runtime依存にJSON/暗号/transportを追加していない
+- 両OS compiled test binary各10本をNode無しPATHから直接実行し同じ74試験が成功。黒箱8試験1回あたり128 child起動（成功11/固定拒否117）で、stdin exact/+1、全操作exact/+1、engine TTとNVTの2経路の出力超過、nested unknown/missing/type/range/負零/非finite/余分CLI args、UTF16孤立unit、seed/token/dispatch、決定性を検査。表示件数を分割/反復分のunique件数へ水増ししない
+- 7変異を検出しsourceを全byte復旧。内部array/stringの事前検査2変異はprivate unitのbuffer不変assert、外部stdin/op/output/dispatch/tokenの5変異は独立黒箱が検出。黒箱だけでallocatorの実測や確保前判定を証明したとは主張しない
+- taskcheck前の作者調整は無根拠start_index35をdesignの9へ訂正、試験作者のdeclaration行数期待7をpure ownerの6へ訂正。ENV追加DEVNAMEとは分離する。独立taskcheck round1は0件
+- rootはexample/CLI試験全体を直読し、private wrapperでfreeze済み両OS binaryと実ACSを実機受信へ当てた。2runとも受信6chunk/1,017byte/2record、原版/ACS/両Rustの8応答122byteがframe順・各byteで一致、Rust2recordも原版と全byte一致。匿名数値だけlive-evidenceへ追加し、T1の旧観測は保持
+- 実機は元reference TCPだけで接続、Rust/ACSは同じ受信chunkのpure replay。ログイン/ホスト資産の明示作成/変更なし。NVT event0なのでlive NVT、描画/完全Session/Windows直接TCP/host job CCSIDは未確認。型番/CCSIDはcaller申告条件として記録
+
 ## 未実施
-T8以降のprobe/文書同期、全workspaceの凍結後両OS回帰・native smoke・Node無しprobe、凍結後実機3者比較は未実施。最終testの合格をこの記録で先取りしない
+T9の文書/親同期、T10の全workspace凍結後両OS回帰・native smoke・再度の凍結後live比較、最終test/review/deliverは未実施。この記録を全移行完了へ読み替えない

@@ -17,5 +17,7 @@
 
 - T7 round1: 独立delegated点検はCHECK ok / FINDINGS 0。対象はduplex/SB engine、opaque token/認証待機/close/各予算と原版/独立goal試験、安全試験、D26/D27の比較境界。原典/ACS一次照合はrootが担当、T7実装作者と安全試験作者とは別context。両OS65試験・Linux compiled8本のNode無し実行が成功 [conv:-]
 
+- T8 round1: 独立delegated点検はCHECK ok / FINDINGS 0。対象はbounded JSON example/独立CLI試験とD28/D29のschema補足。原典/実機照合はroot所有、両OS74試験/compiled各10本のNode無し実行とprivate live replay2回も成功。黒箱試験作者とexample作者とは別context [conv:-]
+
 ## 最終レビュー
 未実施。taskcheckをwork全体の要件/価値適合の合格へ読み替えない

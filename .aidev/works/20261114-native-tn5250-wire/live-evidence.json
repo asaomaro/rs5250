@@ -29,5 +29,92 @@
   "contents_or_identifiers_saved": false,
   "host_assets_explicitly_created": false,
   "host_assets_explicitly_modified": false,
-  "scope_limit": "ACS bytes captured at Transport boundary; this is not a full ACS TCP/session or Rust comparison"
+  "scope_limit": "ACS bytes captured at Transport boundary; this is not a full ACS TCP/session or Rust comparison",
+  "t8_rust_replay": {
+    "scope": "live TCP in original reference, same received chunks replayed through actual ACS and Linux/Windows compiled Rust pure engines; contents stay only in memory/child pipes",
+    "configured_ccsid": 37,
+    "probe_sha256": "f80ee7afbaf47ffdb6cd7ed495861d04dba2b8fa11d3ee149c5554943be4f680",
+    "wrapper_sha256": "f6f8188e151aa510afc897a85f37724be1744bca46f62c2c1b952857bdc681f1",
+    "runs": [
+      {
+        "run": 1,
+        "configured_ccsid": 37,
+        "network_chunks": 6,
+        "received_bytes": 1017,
+        "records": 2,
+        "nvt_events": 0,
+        "original_response_messages": 8,
+        "acs_response_messages": 8,
+        "original_response_bytes": 122,
+        "acs_response_bytes": 122,
+        "acs_ordered_original_frames_equal": true,
+        "rust": {
+          "linux": {
+            "response_messages": 8,
+            "response_bytes": 122,
+            "records": 2,
+            "nvt_events": 0,
+            "ordered_original_frames_equal": true,
+            "original_record_bytes_equal": true,
+            "original_nvt_bytes_equal": true,
+            "node_free_path": true
+          },
+          "windows": {
+            "response_messages": 8,
+            "response_bytes": 122,
+            "records": 2,
+            "nvt_events": 0,
+            "ordered_original_frames_equal": true,
+            "original_record_bytes_equal": true,
+            "original_nvt_bytes_equal": true,
+            "node_free_path": true
+          }
+        },
+        "automatic_signon": false,
+        "contents_or_identifiers_saved": false,
+        "host_assets_explicitly_created": false,
+        "host_assets_explicitly_modified": false
+      },
+      {
+        "run": 2,
+        "configured_ccsid": 37,
+        "network_chunks": 6,
+        "received_bytes": 1017,
+        "records": 2,
+        "nvt_events": 0,
+        "original_response_messages": 8,
+        "acs_response_messages": 8,
+        "original_response_bytes": 122,
+        "acs_response_bytes": 122,
+        "acs_ordered_original_frames_equal": true,
+        "rust": {
+          "linux": {
+            "response_messages": 8,
+            "response_bytes": 122,
+            "records": 2,
+            "nvt_events": 0,
+            "ordered_original_frames_equal": true,
+            "original_record_bytes_equal": true,
+            "original_nvt_bytes_equal": true,
+            "node_free_path": true
+          },
+          "windows": {
+            "response_messages": 8,
+            "response_bytes": 122,
+            "records": 2,
+            "nvt_events": 0,
+            "ordered_original_frames_equal": true,
+            "original_record_bytes_equal": true,
+            "original_nvt_bytes_equal": true,
+            "node_free_path": true
+          }
+        },
+        "automatic_signon": false,
+        "contents_or_identifiers_saved": false,
+        "host_assets_explicitly_created": false,
+        "host_assets_explicitly_modified": false
+      }
+    ],
+    "scope_limit": "No host signon, rendered screen, full native socket/session, or live NVT data was exercised; client configured CCSID is not a measured host job CCSID"
+  }
 }

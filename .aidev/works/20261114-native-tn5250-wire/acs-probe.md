@@ -418,3 +418,86 @@ public class WireSbCutBatch {
  }
 }
 ```
+
+
+## T8: private live三者比較（Rustは両OS）
+
+ルートは移行先の.env.verifyを先に読み、秘密ファイルはNodeの--env-fileで渡すだけで表示/複写しない。下記outside wrapperは元Telnet transportだけでTCPへ接続し、最初のrecordで終了を要求する。同じchunkの残りも元実装が処理するため、今回2recordだった。raw受信/応答/recordはmemoryとchild stdin/stdout pipeのみ、結果はlive-evidenceの匿名件数/一致に限定する。Java WireReplayは上記自作harness、Rustはfreeze済みwire_probeを両OSで明示起動。Rust子のPATHにはNodeを含めない。表示交渉のreplayであり、Windows直接socket/認証/描画/host job CCSIDの測定へ読み替えない。
+
+T1は各5chunk、今回T8は各6chunkで、いずれも合計1,017byte/2record/8応答122byte。chunk件数を固定条件や新旧のbyte不一致と解釈せず、各runで実際に受信した分割をそのまま各coreへ渡した。NVT eventは0件なのでlive NVT実データの証拠にはしない。
+
+```javascript
+// Own private verification harness. Host bytes stay in memory/child pipes; only anonymous counts escape.
+import net from 'node:net';
+import {execFileSync} from 'node:child_process';
+import {TelnetLayer} from '/workspaces/ts5250/packages/tn5250/dist/telnet/telnet.js';
+
+const host=process.env.PUB400_HOST??process.env.AS400_HOST;
+const clean={PATH:'/no-node-runtime'};
+const java='/usr/bin/java';
+const powershell='/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe';
+const ps=String.raw`
+$ErrorActionPreference='Stop'
+$binary=Join-Path $env:LOCALAPPDATA 'ts5250-rust-verification\target\debug\examples\wire_probe.exe'
+$inputJson=[Console]::In.ReadToEnd()
+$env:PATH='C:\no-node-runtime'
+$inputJson | & $binary
+exit $LASTEXITCODE
+`;
+const runChild=(file,args,input)=>execFileSync(file,args,{input,env:clean,stdio:['pipe','pipe','pipe'],timeout:30000,maxBuffer:8388608});
+const eq=(a,b)=>a.length===b.length&&a.every((v,i)=>Buffer.from(v).equals(Buffer.from(b[i])));
+let stage='config';
+try {
+ if(!host)throw Error();
+ for(let run=1;run<=2;run++){
+  const chunks=[],writes=[],records=[],nvt=[];
+  let received=0;
+  stage='handshake';
+  await new Promise((resolve,reject)=>{
+   const socket=net.createConnection({host,port:23});
+   const timer=setTimeout(()=>{socket.destroy();reject(Error());},15000);
+   const transport={
+    send(data){const bytes=Buffer.from(data);writes.push(bytes);socket.write(bytes);},
+    close(){socket.end();},
+    onData(fn){socket.on('data',data=>{
+     received+=data.length;
+     if(received>1048576){socket.destroy();reject(Error());return;}
+     chunks.push(Buffer.from(data));fn(data);
+    });},
+    onClose(fn){socket.on('close',()=>fn('closed'));},
+    onError(fn){socket.on('error',fn);}
+   };
+   const layer=new TelnetLayer(transport,{terminalType:'IBM-3179-2',kbdType:'USB',codePage:37,charSet:697});
+   layer.onRecord(data=>{records.push(Buffer.from(data));if(records.length===1)socket.end();});
+   layer.onNvtText(data=>nvt.push(Buffer.from(data)));
+   layer.onClose(()=>{clearTimeout(timer);if(records.length)resolve();else reject(Error());});
+   layer.onError(()=>{clearTimeout(timer);reject(Error());});
+  });
+  stage='acs-replay';
+  const acsText=runChild(java,['-Djava.awt.headless=true','-cp','/tmp/ts5250-rust-acs-reference/acshod2.jar:/tmp/ts5250-rust-acs-reference/wire-reference','WireReplay'],chunks.map(c=>c.toString('hex')).join('\n')+'\n').toString();
+  const acs=[...acsText.matchAll(/^response=([0-9a-f]*)$/gm)].map(m=>Buffer.from(m[1],'hex'));
+  const job={jobs:[{family:'engine',options:{terminal_type:[...Buffer.from('IBM-3179-2')],kbd_type:[...Buffer.from('USB')],code_page:37,char_set:697,send_conf_rec:true},steps:chunks.map(c=>({op:'feed',bytes:[...c]}))}]};
+  const input=JSON.stringify(job);
+  const metrics={};
+  for(const os of ['linux','windows']){
+   stage=`rust-${os}`;
+   const raw=os==='linux'?runChild('/workspaces/ts5250-rust/target/debug/examples/wire_probe',[],input):runChild(powershell,['-NoProfile','-NonInteractive','-Command',ps],input);
+   const result=JSON.parse(raw.toString());
+   const steps=result.results[0].steps;
+   if(steps.length!==chunks.length||steps.some(s=>s.error||s.closed||s.discarded))throw Error();
+   const events=steps.flatMap(s=>s.events);
+   if(events.some(e=>!['send','record','nvt_text'].includes(e.kind)))throw Error();
+   const sends=events.filter(e=>e.kind==='send').map(e=>Buffer.from(e.bytes));
+   const rustRecords=events.filter(e=>e.kind==='record').map(e=>Buffer.from(e.bytes));
+   const rustNvt=events.filter(e=>e.kind==='nvt_text').map(e=>Buffer.from(e.bytes));
+   if(!eq(sends,writes)||!eq(rustRecords,records)||!eq(rustNvt,nvt))throw Error();
+   metrics[os]={response_messages:sends.length,response_bytes:Buffer.concat(sends).length,records:rustRecords.length,nvt_events:rustNvt.length,ordered_original_frames_equal:true,original_record_bytes_equal:true,original_nvt_bytes_equal:true,node_free_path:true};
+  }
+  if(!eq(acs,writes))throw Error();
+  process.stdout.write(JSON.stringify({run,configured_ccsid:37,network_chunks:chunks.length,received_bytes:received,records:records.length,nvt_events:nvt.length,original_response_messages:writes.length,acs_response_messages:acs.length,original_response_bytes:Buffer.concat(writes).length,acs_response_bytes:Buffer.concat(acs).length,acs_ordered_original_frames_equal:true,rust:metrics,automatic_signon:false,contents_or_identifiers_saved:false,host_assets_explicitly_created:false,host_assets_explicitly_modified:false})+'\n');
+ }
+} catch {
+ process.stdout.write(JSON.stringify({ok:false,stage})+'\n');
+ process.exitCode=1;
+}
+```

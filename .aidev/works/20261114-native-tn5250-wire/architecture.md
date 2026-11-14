@@ -106,7 +106,7 @@ ACS観測はrootの保存値/自作probeを根拠にし、option/state IDsはRus
 - 順序は保存契約/独立目標→crateと共通model/limits/text→bytes/GDS/定数/AID→装置/申告→startup/NVT→environment/auth準備→engine→検証example/Nodeなし/実機→docs/親同期→最終test。testだけの最後はtaskcheck分母にしない
 - 各taskの公開面と共有model変更を明示し、全task後にcrossを1回行う。失敗/修正があれば記録と有限回数を守る。最終reviewは別工程で全AC/価値/規約を確認する
 - JSON probeは1MiB+1でstdinを読み、操作は最大65536、outputは8MiBまで。operationはprotocol/device/declaration/startup/nvt/engineだけに閉じ、unknown property/type/number範囲を拒否する。engine操作はfeed/send_record/complete_auth/close/send_failed。tokenは試験内で採番した要求indexへ写し、本物のopaque tokenを内部に保持する
-- probeは全job出力予算をserialization前にも検査し、巨大JSON Valueを先に全trace分ためない。1件のJSON結果または固定の失敗をstderrへ出して終了する。実機をpipeで通すときはoutside wrapperが結果をmemory比較し、本文をログへ表示/保存しない
+- probeは全job出力予算をserialization前にも検査し、巨大JSON Valueを先に全trace分ためない。成功時は1件のJSON結果だけをstdoutへ出し、失敗時は固定の内容なしメッセージだけをstderrへ出して非zeroで終了する。失敗時の部分stdoutは返さない（D28）。実機をpipeで通すときはoutside wrapperが結果をmemory比較し、本文をログへ表示/保存しない
 - 新GUIは無いので既存smokeCommands2本と両Windows wrapperを回帰に使う。probeの明示起動/異常/決定性と全compiled試験をNodeなしPATHで追加確認する。examplesのbuild前提を維持する
 - mutationはlimit・token identity・closed/stash・mode下降・SB継続・ENV seed/prefix/provider・NVT signed/byte生成・GDS長さ/失敗offset等の意味を壊してassert失敗を確認し、sourceをbyte復旧してから進む
 - 親T10にこのsliceを追加し、完了しても画面/Session/transport/trace/最終UIを残す。現実の既存spoolやプリンター資産に触れず、実機は認証無し表示交渉の匿名数値だけを2回比較する

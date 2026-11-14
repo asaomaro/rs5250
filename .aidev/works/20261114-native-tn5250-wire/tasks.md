@@ -45,7 +45,7 @@
       対象: 新規 `src/telnet/engine.rs`、既存 `src/telnet/{mod,environment,options,device_name}.rs`、`src/{model,limits,text,lib}.rs`、`src/protocol/gds.rs`、`tests/telnet_contracts.rs` と必要tests/support。参照: research A1/F2〜F4、design feed/complete/events/token、D2/D3/D5/D6と独立目標
       依存: T6
       AC: AC1, AC2, AC4, AC5
-- [ ] T8: bounded Rust検証入口とNodeなし・実機比較経路を接続する
+- [x] T8: bounded Rust検証入口とNodeなし・実機比較経路を接続する
       対象: 新規 `examples/wire_probe.rs` と必要probe試験、本workの匿名live-evidence/検証記録、既存outside-repository実機比較script/自作WireReplay、必要なtests/support。参照: research A8/F9、architecture probe上限/schema/dispatch、design契約検証
       依存: T7
       AC: AC1, AC2, AC3, AC4, AC5, AC6
