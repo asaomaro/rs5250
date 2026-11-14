@@ -29,7 +29,7 @@
       対象: 新規 `crates/scs/src/decoder.rs`、既存src/lib.rs/model.rs/text.rs/budget.rs、新規 `crates/scs/tests/decoder_contracts.rs` と必要な `tests/support/`、新規 `examples/scs_decode_probe.rs`。参照: research A1,A5,A6、designジョブ/印字、D3,D4,D6〜D8,D10
       依存: T2
       AC: AC1, AC2, AC5
-- [ ] T4: report-lineのUTF16・桁・読み替えとpaint表示を実装する
+- [x] T4: report-lineのUTF16・桁・読み替えとpaint表示を実装する
       対象: 新規 `crates/scs/src/report_line.rs`、既存src/lib.rs/text.rs/model.rs、新規 `tests/report_contracts.rs` と必要tests/support。参照: research A2,A4,A6、design Pure report API/reading
       依存: T3
       AC: AC2, AC3, AC5

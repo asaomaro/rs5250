@@ -129,3 +129,11 @@
 - 決定: 行の最終非空白unitまでの長さを確保前に数え、出力するunitだけをconfigured limitへchecked課金する。put/縦線/cells/decorは全必要資源のensureを済ませてからstorageを確保する。原版の無確保な範囲外移動は保持し、実体化する行は固定32767と累積RowSlotsの両方を守る
 - 理由 / 代替案: 文字数0の結果を予算0で拒否せず、装飾不足を検出する前に疎な遠方行を確保しないため。終端まで一度joinしてからtrimする中間確保も不要になる
 - 影響: 空白/末尾空白/FF累積の境界試験、拒否後のrows.capacity==0のprivate試験、trim前課金とpreflight除去の変異を追加検証する。typed errorのlimitは実際の設定値または固定行上限を示す
+
+
+## D19: line_has_altのreadingは原版の型どおり必須にする
+
+- 背景: 原版lineHasAltはSbcsReading必須だが、JS実行時にはundefinedも渡せてelse側のLatinへ進む。T1はその17観測を既にjs_observationへ分けており、正規契約691件には含めていない
+- 決定: Rust line_has_altはSbcsReading必須、rawはOptionのままとする。report_line_segs/over_glyph_viewだけがOption<SbcsReading>で『読み替えなし』を表す。JSの型外呼出しの互換は親T13のFFI境界に残す
+- 理由 / 代替案: 同じOption::Noneへ関数ごとに『Latin』『読み替えなし』という意味を与えず、原版の公開型で閉じたRust APIを保つため。型外観測は捨てず保存する
+- 影響: T4の全original_replay691件は変更なく再生できる。原版のJS型外38件を通常Rust型へ無理に拡張しない
