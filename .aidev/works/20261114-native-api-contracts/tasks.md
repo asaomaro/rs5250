@@ -25,7 +25,7 @@
       対象: 新規 `reference/api-oracle/fixtures.mjs`、`contracts/api/fixtures.json`、共通 `generate.mjs`、全出力共通metadata/coverageの `contracts/api/{surfaces,ws-declarations}.json` 同期。参照: research A1〜A4/F5,F7,F8,F10,F11
       依存: T2
       AC: AC4, AC5
-- [ ] T4: 保存済み契約とRust初期APIをNodeなしで比較する
+- [x] T4: 保存済み契約とRust初期APIをNodeなしで比較する
       対象: `crates/server/tests/server.rs`、新規 `crates/server/tests/support/ws_contract.rs`、必要な `crates/server/Cargo.toml`/`Cargo.lock`。参照: research A6
       依存: T3
       AC: AC1, AC2, AC3, AC4, AC5

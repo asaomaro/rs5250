@@ -11,6 +11,37 @@ use std::{
 use tempfile::TempDir;
 use ts5250_server::{RunningServer, ServerError, ServerOptions, arguments};
 
+#[path = "support/ws_contract.rs"]
+mod ws_contract;
+
+#[test]
+fn initial_apis_match_saved_original_responses() {
+    let fixture = ws_contract::fixtures();
+    assert_eq!(fixture["bootstrap"].as_array().unwrap().len(), 5);
+    let root = dist();
+    let server = start(root.path());
+    for case in fixture["bootstrap"].as_array().unwrap() {
+        let reply = request(
+            &server,
+            case["request"]["method"].as_str().unwrap(),
+            case["request"]["path"].as_str().unwrap(),
+        );
+        assert_eq!(
+            reply.status as u64,
+            case["response"]["status"].as_u64().unwrap()
+        );
+        assert_eq!(
+            serde_json::from_slice::<Value>(&reply.body).unwrap(),
+            case["response"]["body"]
+        );
+        let media_type = |value: &str| value.split(';').next().unwrap().trim().to_ascii_lowercase();
+        assert_eq!(
+            media_type(&reply.headers["content-type"]),
+            media_type(case["response"]["content_type"].as_str().unwrap())
+        );
+    }
+}
+
 fn dist() -> TempDir {
     let root = tempfile::tempdir().unwrap();
     fs::write(
