@@ -1,0 +1,10 @@
+[package]
+name = "ts5250-ebcdic"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+# コードのApache通知と、生成したUnicodeデータの通知を共に保持する。
+license = "Apache-2.0 AND Unicode-3.0"
+
+[dev-dependencies]
+serde_json.workspace = true

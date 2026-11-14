@@ -17,7 +17,7 @@
       対象: 新規 `reference/ebcdic-oracle/generate.mjs`、`contracts/ebcdic/fixtures.json`、`scripts/generate-ebcdic-tables.py`、`crates/ebcdic/src/data/`、`licenses/Unicode-3.0.txt`、workのACS数値証拠。参照: research A1〜A5/F4〜F14、design表/契約採取
       依存: なし
       AC: AC1, AC2, AC3, AC4, AC5
-- [ ] T2: SBCSと混在DBCSのRust codecを追加する
+- [x] T2: SBCSと混在DBCSのRust codecを追加する
       対象: `Cargo.toml`、必要な`Cargo.lock`、新規 `crates/ebcdic/{Cargo.toml,src/lib.rs,src/tables.rs,src/codec.rs,tests/contracts.rs}`。参照: research A1,A6/F1〜F5、design文字とcodec
       依存: T1
       AC: AC1, AC2, AC5
