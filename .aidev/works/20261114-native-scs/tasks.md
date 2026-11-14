@@ -37,13 +37,17 @@
       対象: 新規 `crates/scs/src/spool_html.rs`、`crates/scs/assets/spool.css`、既存src/lib.rs/text.rs/budget.rs/model.rs/report_line.rs、新規 `tests/html_contracts.rs` と必要tests/support、`examples/scs_html_fixture.rs`。参照: research A3,A6、design HTML/操作、D5,D9,D11
       依存: T4
       AC: AC2, AC4, AC5, AC-I1, AC-I2, AC-I4, AC-I5
-- [ ] T6: Nodeなしの両native HTML操作・描画probeを追加して実行する
-      対象: 新規 `scripts/scs-html-native.py`、`scripts/scs-html-native.ps1`、必要な `scripts/scs-html-native-checks.ps1`、`.aidev/config.yml`。参照: research A8/F13,F14,F18、design検証/AC-I、既存native smokeの所有/回収方式
+- [x] T6: Nodeなしの両native HTML操作・描画probeを追加して実行する
+      対象: 新規 `scripts/scs-html-native.py`、`scripts/scs-html-native.ps1`、必要な `scripts/scs-html-native-checks.ps1`、共有 `scripts/scs-html-native-probe.js`、`crates/scs/examples/scs_html_fixture.rs` の合成ケース選択、`.aidev/config.yml`。参照: research A8/F13,F14,F18、design検証/AC-I、既存native smokeの所有/回収方式
       依存: T5
       AC: AC4, AC5, AC-I1, AC-I2, AC-I3, AC-I4, AC-I5
+- [ ] T6-1: SBCSのUnicode幅差で透明本文がscroll領域を広げる経路を閉じる
+      対象: `crates/scs/assets/spool.css`、必要な `src/spool_html.rs`、`tests/html_contracts.rs`、`examples/scs_html_fixture.rs`、共有 `scripts/scs-html-native-probe.js` と両native wrapper/検査の必要な対応。参照: D26のCCSID37/B5×200実測、既存semantic/paintの単独描画設計
+      依存: T6
+      AC: AC2, AC4, AC5, AC-I4, AC-I5
 - [ ] T7: 公開範囲・修正差・再採取と親T9の進捗を同期する
       対象: 新規 `contracts/scs/README.md`、`docs/reference/scs-compatibility.md`、README.md、親 `20261114-rust-webview-migration/{tasks,decisions}.md`、必要な検証前提文書。参照: research A7,A8、design全範囲/未確認
-      依存: T6
+      依存: T6-1
       AC: AC1, AC2, AC3, AC4, AC5, AC6, AC-I1, AC-I2, AC-I3, AC-I4, AC-I5
 - [ ] T8: test工程で最終両OS・Nodeなし・実機比較を行う
       対象: workspace fmt/clippy/test/buildとexamples、compiled契約、両OS native smoke/HTML probe、既存spool read-only比較、work test-result.mdと親の検証進捗

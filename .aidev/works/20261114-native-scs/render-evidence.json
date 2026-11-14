@@ -120,5 +120,57 @@
     "gtk_focus_gate": "present_with_time/Gdk focus/grab_focus and document.hasFocus before starting; every accepted state focused",
     "excluded_measurement": "one earlier GTK run lost document focus and was rejected; no product regression inferred from that run",
     "product_focus_fixed_matches_final_artifact_bytes": true
+  },
+  "sbcs_semantic_flow_observation": {
+    "scope": "additional synthetic root observation, valid CCSID37 byte181 repeated200, Node-free compiled Rust decode/render, actual GTK WebKit DOM and selection",
+    "configured_ccsid": 37,
+    "byte": 181,
+    "repeat": 200,
+    "decoded_cols": 200,
+    "paint_glyphs": 200,
+    "sheet_width_px": 1626,
+    "sheet_scroll_width_px": 3200,
+    "semantic_width_px": 3200,
+    "paper_client_width_px": 866,
+    "paper_scroll_width_px": 3226,
+    "ch_px": 8,
+    "line_height_px": 17.546875,
+    "selection_utf16_units": 200,
+    "status": "T6-1 pending correction and both-native validation"
+  },
+  "t6_paired_native": {
+    "scope": "same shared browser assertions on GTK WebKit and actual Windows Tauri/WebView2; synthetic inputs only",
+    "shared_probe_sha256": "94e0b666586b3e23c502bfa07a036406aa930c062224469582e2678c3b88bdc7",
+    "cases": {
+      "main": 28,
+      "raw-legacy": 21,
+      "raw-paint": 22
+    },
+    "steps_per_os": 71,
+    "font_candidates_per_reading": 7,
+    "readings_per_case": 2,
+    "both_native_keys_clicks_horizontal_wheel_trusted": true,
+    "both_document_focus_and_identity": true,
+    "both_legacy_wide_box_clip_and_reading": true,
+    "both_paint_position_scale_center_scroll_and_sheet_extent": true,
+    "both_blank_page": true,
+    "both_semantic_selection_text": true,
+    "os_clipboard_tested": false,
+    "print_validation": "actual stylesheet print media temporarily activated via CSSOM, computed all pages/breaks/header checked, then restored",
+    "os_printing_or_pdf_tested": false,
+    "windows_helper_checks": "PS5.1 parser/import dependency closure/shape/owned endpoint/bounded fake CDP/child environment/early exit and cleanup passed",
+    "node_available_to_children": false,
+    "profiles": "GTK ephemeral context and owned XDG directories; Windows owned child WebView2 profile",
+    "integrated_smoke": "2 commands passed after workspace build; existing five cases then SCS three cases",
+    "startup_focus_fix": "one pre-initialize blank native click if repeated owned-window raise/focus did not activate; after-step clicks forbidden",
+    "negative_checks": [
+      "native SVG scale corruption rejected paint_scale",
+      "native focus outline corruption rejected focus_outline",
+      "native reading control removal rejected reading_state",
+      "synthetic DOM key with correct checked state rejected trusted_key",
+      "Windows SECRET filtering omission rejected helper assertion and restored bytes"
+    ],
+    "negative_capture_note": "first Windows negative output had localized non-UTF8 error formatting; did not count as success; repeated with byte capture and verified intended assertion",
+    "remaining": "additional SBCS semantic flow observation is explicitly T6-1, not covered by these original three cases"
   }
 }

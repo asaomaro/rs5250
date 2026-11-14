@@ -169,3 +169,34 @@
 - 決定: report_line内のdisplayable_slice/wide/recodeをcrate内で共有し、既存public displayable_charは同じ判定から所有Vecを返す。HTMLのlegacy glyphは可視sliceを借用して直接escapeし、本文は小さなcodepointごとの共通report処理でexact出力量をchecked算定してから全行の区間を確保する
 - 理由 / 代替案: 表示規則をHTMLへ複製せず、入力unit数を単に上限扱いして安全な出力まで拒否したり、巨大clone後に予算を調べたりしないため。内部可視性は既に対象追加したreport_line.rsへ閉じ、外部APIを増やさない
 - 影響: T4の全691契約も再実行して既存意味を維持する。HTMLのescape/制御先頭/長い本文/小予算/累積を独立に検証し、T5点検へ内部helper差分も含める
+
+
+## D24: nativeケースを独立した合成artifactとして生成する
+
+- 背景: T5のmain artifactには通常行とpaintがあるが、旧形式glyphだけの行やraw-only単独帳票の操作露出を個別に実証できない。T6の必要ケースを作るには既存exampleの合成データ選択を増やす必要がある
+- 決定: exampleの既定出力と明示output pathを保ちつつ、任意の固定fixture名でmain/旧glyphだけ/raw paintだけを生成できるようにする。mainには旧形式との混在と白紙も含める。実機/利用者設定は一切使わない
+- 理由 / 代替案: browser側で期待markupを捏造せず、同じRust rendererの実出力を両nativeへ当てるため。raw-only checkboxと旧wide箱のclipは他の本文があるartifactだけでは立証できない
+- 影響: T6対象へexampleを追加し、対象不足1件としてwork累計unplanned_lookupsを3にする。CLIの正常/異常/決定性も検証し、T5の製品API自体は変えない
+
+## D25: paired native probeの判断と期待値を共有する
+
+- 背景: Linux PythonとWindows PowerShellが同じ帳票を操作する。元のpaired-artifact-sync条項は判断/データの複製を避けることを求めている。T5でwindowがblurした1測定は不成立で、activeElementだけではfocusの成立を示せなかった
+- 決定: scripts/scs-html-native-probe.jsに合成ケースの順序/期待値/DOM幾何・selection・print CSSの検査を置き、両OSのwrapperは所有process/windowとtrusted native key/clickの送信を担当する。測定JSはWebViewへだけ注入し、製品HTML/Nodeへは依存させない。開始前/各stepでdocument.hasFocusを検査する
+- 理由 / 代替案: 複製された判定の片側だけを直す事故を防ぎ、不成立のnativeイベントを製品欠陥や成功に混ぜないため。printは実stylesheetのmediaを検証時だけ有効化してcomputed styleを確認し、OS印刷/PDF/実紙の検証とは呼ばない
+- 影響: T6対象に共有JSを加え、両wrapperが同じaction count/fixture結果を返す。scriptのfocus setupと実native key/clickを区別し、Node無しPATH/子だけdebug/秘密除去/期限/回収を維持する
+
+
+## D26: 有効なSBCS幅差の実測を追加タスクで修正する
+
+- 背景: T6の予定3case/71stepは両OSで成功したが、rootの追加合成観測でCCSID37のB5（U+00A7）を200字並べた有効ジョブでは、glyphはstreamの1桁で描かれる一方、透明本文の.wが2桁のflowを残すことを確認した。GTK標準候補でnominal sheet1626pxに対しsemantic3200px/paper scroll3226px、選択文字列は200字だった
+- 決定: T6-1をT6とT7の間へ追加し、透明本文が可視paintより余分にscroll領域を広げないようにする。本文200字の選択値・可視glyph位置・行baselineを失わず、CSS候補を実nativeで比較してから採用する。既存T6の検証資産は先に1taskとしてcommitする
+- 理由 / 代替案: 透明本文から文字を削ったり表示glyphを本文のUnicode幅へ戻したりせず、本文と印字の役割を保ってflowだけを制限するため。元の3合成caseだけの成功でこの幅差まで検証済みとはしない
+- 影響: coding対象は原T1〜T7にT6-1が1件増え、coding完了数/独立taskcheckは8件になる。T8は引き続きtest工程のみ。既知のsemantic CSS/HTML/nativeアンカーへ新taskを立て、未確認の修正を成功として記録しない
+
+
+## D27: 連続smoke後のnative起動は開始前だけ実クリックで補強する
+
+- 背景: T6の両OS単独実行は全71stepが成功したが、aidev smokeで既存5起動/終了の直後にGTK probeを始める経路では、step-1のdocument.hasFocusが取得できず正しく失敗した。表示上のactiveElementだけでは合格にしなかった
+- 決定: 所有XidをXRaiseWindowで前面化し、開始前のfocus gateで通常の取得が数回続けて失敗したときだけ、所有WebViewの空白(5,5)へtrusted native clickを1回送る。initialize前のsetupとし、途中stepのactiveElementや操作counterを変えるクリックはしない
+- 理由 / 代替案: document.hasFocusを偽装せず実native経路で有効化し、単に長いsleepで失敗を隠さないため。後続の初期snapshotが全control初期値を確認するので、setupが利用者操作を先取りしないことも検査する
+- 影響: Linux wrapperだけを限定修正し、開始前1click/step0無clickの非GUI mockを確認した。修正後のaidev smokeは既存5caseとSCS3case/71stepの2commandとも成功。独立taskcheckのround2へ渡し、T6完了前に記録する
