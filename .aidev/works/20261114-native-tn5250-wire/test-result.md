@@ -40,5 +40,13 @@
 - rootは両OSfmt/clippy（all-targets/offline/locked/-D warnings）/crate test/通常依存を確認。Linux compiled binary4本をPATH=/no-node-runtimeで直接実行して20試験が成功。通常依存はbaseと固定ryu-jsのみ
 - 共有serde feature変更に伴いworkspace全体も回帰確認。Linux87試験/Windows86試験が成功。OS別既存試験数の違いをwireの差とは扱わない。独立taskcheckは0件
 
+## T5: NVT WTD・起動応答・コード語彙
+- Linux/Windowsでcrate全25試験が成功（新規5、既存20）。normal2,151例＝NVT1,552/連続1/startup parse563/語彙35を厳密件数付きで再生
+- ACS独立3,072caseは全出力byteと次cursorを比較。固定95byte表、signed remainder/truncとi32初期境界、両geometryの全byteを確認
+- geometry不正4組、InputBytes/NvtOutputBytesのexact±1・zero/default超過、失敗時cursor原子性、空入力/最小geometry、同walker事前計数を検証
+- startupは全切断長、CP037の$、先頭space/内部NUL保持・生末尾00/40除去、full fields両方が揃う条件、候補と既知code policy分離、29語彙の列挙順/成功3・prototype unknown・Debug秘匿を確認
+- 作者3変異（signed remainder、失敗時cursor先行更新、raw NUL末尾trim）を検出してsourceを完全復旧し再成功。rootは全newcode/testsと原版A3・ACS対応methodsを直読、独立taskcheck0件
+- rootの両OS fmt/clippy（all-targets/offline/locked/-D warnings）/test/依存treeが成功。Linux compiled binary5本をPATH=/no-node-runtimeで直接実行し同じ25試験が成功。codec consumer追加と同時に既存ebcdic依存だけを追加、Sessionの起動採否は実装していない
+
 ## 未実施
-T5以降のRust実装、両OS実装試験、Node無しprobe、凍結後実機3者比較は未実施。最終testの合格をこの記録で先取りしない
+T6以降のRust実装、両OS実装試験、Node無しprobe、凍結後実機3者比較は未実施。最終testの合格をこの記録で先取りしない

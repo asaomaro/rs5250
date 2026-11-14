@@ -33,7 +33,7 @@
       対象: root `Cargo.lock` と `crates/tn5250/Cargo.toml`、新規 `src/telnet/{mod,device_name}.rs`、`src/terminal_type.rs`、既存src/model.rs/limits.rs/text.rs/lib.rs、`tests/device_contracts.rs` と必要tests/support。参照: research A2/A5/F6/F7、design装置名/申告/entropy、独立ACS device12系列/宣言4組
       依存: T3
       AC: AC2, AC4, AC5
-- [ ] T5: NVT WTDとCP037起動応答・コード表を実装する
+- [x] T5: NVT WTDとCP037起動応答・コード表を実装する
       対象: root `Cargo.lock` と `crates/tn5250/Cargo.toml`、新規 `src/telnet/{nvt_text,startup}.rs`、既存src/telnet/mod.rs/model.rs/limits.rs/text.rs/lib.rs、`tests/startup_nvt_contracts.rs` と必要tests/support。参照: research A3/F5/F8、design NVT/startup、独立ACS NVT3072
       依存: T4
       AC: AC3, AC4, AC5

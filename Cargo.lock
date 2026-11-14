@@ -3909,6 +3909,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "ts5250-base",
+ "ts5250-ebcdic",
 ]
 
 [[package]]

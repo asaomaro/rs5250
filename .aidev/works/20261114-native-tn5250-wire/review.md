@@ -9,5 +9,7 @@
 
 - T4 round1: 独立delegated点検はCHECK ok / FINDINGS 0。対象は装置名/型番/申告・予算API補足・float精度設定と実測根拠。primary source/ACS実行はrootが担当。constructorでroom拒否、派生sessionの確保前検査も確認 [conv:-]
 
+- T5 round1: 独立delegated点検はCHECK ok / FINDINGS 0。対象はNVT共通walker/CP037起動応答/codec-free語彙とCargo・試験。原版/ACS一次照合はrootが担当。source参照名も実メソッド名へ作者訂正済み [conv:-]
+
 ## 最終レビュー
 未実施。taskcheckをwork全体の要件/価値適合の合格へ読み替えない
