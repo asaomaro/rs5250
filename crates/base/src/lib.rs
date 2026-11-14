@@ -4,3 +4,4 @@ pub mod errors;
 pub mod identifier;
 pub mod sql;
 mod whitespace;
+pub mod width;

@@ -29,7 +29,7 @@ ECMAScript空白、UTF-16単位、CSV物理行、独立した幅表を一般的�
       対象: 新規 `crates/base/src/sql.rs`、`crates/base/src/lib.rs`、`crates/base/tests/contracts.rs`。参照: research A4
       依存: T3
       AC: AC4, AC6
-- [ ] T5: 独立した幅判定と境界の契約試験を追加する
+- [x] T5: 独立した幅判定と境界の契約試験を追加する
       対象: 新規 `crates/base/src/width.rs`、`crates/base/src/lib.rs`、`crates/base/tests/contracts.rs`。参照: research A5
       依存: T4
       AC: AC5, AC6

@@ -5,3 +5,4 @@
 - T2 round1: 独立点検0件。offline契約試験3件、fmt/clippy通過。BOM空白を除く変異で識別子契約が失敗し、復旧後成功。実行時依存ゼロをcargo treeで確認
 - T3 round1: 独立点検0件。offline契約試験4件、fmt/clippy通過。CSV fixture31件に加え、seed5250、長さ0〜29、alphabet a/comma/quote/CR/LF/emoji/BOMの4096合成入力を原版compiled関数とscratch Rust runnerで比較して一致
 - T4 round1: 独立点検0件。offline契約試験6件、fmt/clippy通過。seed5251、予約語/引用/コメント/BOM/NEL/emojiを連結した4096入力の分割と7整数長の28672要約が原版に一致。孤立surrogateをU+FFFDへ変える変異で要約契約が失敗し、復旧後成功
+- T5 round1: 独立点検0件。offline契約試験7件、fmt/clippy通過。幅境界fixture540件が一致。certain判定をfull表へ置き換える変異で契約が失敗し、復旧後成功

@@ -108,3 +108,13 @@ fn sql_summaries_preserve_utf16() {
         vec![97, 98, 99]
     );
 }
+
+#[test]
+fn independent_width_tables_match_original() {
+    for case in fixtures()["widths"].as_array().unwrap() {
+        let input = case["input"].as_str().unwrap();
+        let actual = json!({"full":ts5250_base::width::is_full_width(input),
+            "certain":ts5250_base::width::is_certain_wide_glyph(input)});
+        assert_eq!(actual, case["expected"], "{input:?}");
+    }
+}
