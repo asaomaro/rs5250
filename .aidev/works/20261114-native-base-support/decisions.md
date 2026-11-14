@@ -36,3 +36,10 @@
 - 決定: T1〜T5を各local commit後に順に消化し、coding承認時のT6未チェックは許容する。T6はtest工程で完了する
 - 理由 / 代替案: タスク別履歴と独立点検を維持し、最終検証を実装完了と混同しないため
 - 影響: T6をtaskcheck件数へ足さず、test通過前のdeliverは行わない
+
+## D7: ローカル着地後もSCSへ連続して進む
+
+- 背景: 全6task、両OS試験/native起動と5観点/独立reviewを完了した。remote/既定ローカルbranchは存在せずtrackerはnone
+- 決定: タスクcommitの履歴を保持し、工程記録を追加local commitしてdeliverする。push/PRはユーザー指定どおり移行全体の最後にまとめる。次workはSCSの要件・原典調査から始める
+- 理由 / 代替案: 区切りで停止せず、途中の公開/移行全体の完了宣言を避けるため。remote/既定branch比較とticket検査は実施不能/対象外として省略した
+- 影響: T9-3だけ完了し、親T9と後続の全提供形態/移行/配布は未完了。共有寿命のwalkthroughを残す
