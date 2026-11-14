@@ -40,6 +40,8 @@ cargo test -p ts5250-base --offline
 
 base全体の移植は未完了です。logger、device-env、socket診断等は後続に残り、端末接続を提供するものではありません。
 
+[公開境界の契約baseline](contracts/api/README.md)には原版のHTTP登録、MCP schemas、WS宣言と合成応答を保存しています。`cargo test -p ts5250-server --offline --locked` でNodeなしに検証できます。Rustの実HTTPとの比較は初期5APIに限定し、全APIや実端末の互換性は未完了です。[範囲と後続担当](docs/reference/api-contract-coverage.md)を記録しています。
+
 ```sh
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings

@@ -165,3 +165,9 @@
 - 決定: T9-1を完了に更新する。D23で残していたOS最終確認は本記録の範囲で解消した
 - 理由・代替案: 実行時依存ゼロのlibraryとNodeなしの起動を両OSで確認したため。端末やIME/印刷等の合格へ拡張しない
 - 影響: T8/T9全体とT5全操作は未完了。baseのlogger/device-env等、wire契約、EBCDIC/SCSへ継続する
+
+## D25: 公開境界のbaselineを確定し、機能別の実行互換へ進む
+- 背景: `20261114-native-api-contracts` で実登録、SDK schemas、WS型閉包と合成応答を言語非依存JSONに保存し、出所と後続担当を確定した
+- 決定: T8を互換範囲の整理として完了する。各機能のpayload拡充、接続後の状態遷移、TS classメンバー、孤立surrogateのwire表現はT7/T9〜T14で続ける
+- 理由・代替案: 全機能の移植前に一覧の採取だけを全互換と呼ばず、機能実装とその契約拡充を同じ領域で検証するため。現在のRust実応答比較は初期5APIだけである
+- 影響: T9等へ進める。全体のcoding/test/deliver、Node排除の全工程は未完了。詳細対応表は `docs/reference/api-contract-coverage.md`

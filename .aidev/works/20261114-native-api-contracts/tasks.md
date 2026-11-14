@@ -29,7 +29,7 @@
       対象: `crates/server/tests/server.rs`、新規 `crates/server/tests/support/ws_contract.rs`、必要な `crates/server/Cargo.toml`/`Cargo.lock`。参照: research A6
       依存: T3
       AC: AC1, AC2, AC3, AC4, AC5
-- [ ] T5: 契約の適用範囲・再採取・後続担当と親進捗を同期する
+- [x] T5: 契約の適用範囲・再採取・後続担当と親進捗を同期する
       対象: 新規 `contracts/api/README.md`、`README.md`、親 `20261114-rust-webview-migration/{tasks.md,decisions.md}`、必要な `docs/reference/api-contract-coverage.md`。参照: design coverage/対象範囲
       依存: T4
       AC: AC1, AC3, AC5, AC6

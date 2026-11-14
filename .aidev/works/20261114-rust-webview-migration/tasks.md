@@ -63,10 +63,11 @@ subtaskへ分割しない。外枠・契約・各プロトコルは独立して�
       対象: 新規移行層、参照: 移行元 `secret-crypto.ts` / `config-store.ts` / `macro-store.ts` / Web UIのstores（research A4/F7〜F9）
       依存: T8
       AC: AC4, AC8
-- [ ] T8: wireとTS公開APIの互換範囲を整理し、合成fixtureと契約を言語から独立させる
+- [x] T8: wireとTS公開APIの互換範囲を整理し、合成fixtureと契約を言語から独立させる
       対象: 新規 `contracts/`、参照: 移行元 `ws-messages.ts` / `app.ts` / `mcp-tools.ts` / `hllapi-routes.ts` / server index（research A5/F3）
       依存: T3, T5-1
       AC: AC1, AC7, AC10
+      根拠: `20261114-native-api-contracts` と `docs/reference/api-contract-coverage.md`。公開境界のbaselineと後続担当を確定。全payload・classメンバー・実行互換はT7/T9〜T14へ残す
 - [x] T8-1: 共通エラー・識別子・純粋テキスト処理の言語非依存fixtureを確定する
       対象: 新規 `contracts/base/`、移行元 `packages/base/src/{errors,identifier,csv-parse,split-statements,east-asian-width}.ts` / 追加の内部索引調査
       依存: T5-1
