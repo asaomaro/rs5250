@@ -17,3 +17,21 @@
 - 決定: T1〜T3で出力を分け、T4で保存済み契約とRust初期APIを検証、T5でcoverageを同期する。T6はtest工程で消化し、coding承認時は未チェックを許す
 - 理由・代替案: 共通採取器を共有する小〜中規模の変更であり、subtaskを増やさず検証可能なタスクのコミットで刻む
 - 影響: 未対応のpayloadや実操作はcoverageに残る。workの完了と親T8全体の完了は、最終的な網羅範囲で区別して判断する
+
+## D4: 複数JSONの共通出所を同じ採取時点へ同期する
+- 背景: T2/T3でTypeCheckerや実行fixtureの参照ファイルが加わると、metadataのsource fingerprintsも増える
+- 決定: 全てを採った後でmetadataを確定し、同じsnapshot内の全JSONへ付ける。T2のsurfaces.jsonは共通metadata等の同期対象に含める
+- 理由・代替案: 同じ採取器から出たファイル間で出所が異なる状態を残さず、各タスクの差分範囲も先に明示する
+- 影響: T2は既存surfacesの採取内容を変えるタスクではない。fixtureの被覆記載は後続T3/T5で同期する
+
+## D5: 非整形式UTF-16のwire差を未対応として明記する
+- 背景: research F11でNode JSON.parseとRust serde_json::Valueの差を実行確認した
+- 決定: 通常の型witness payloadは整形式Unicodeとし、lone surrogateをlossy変換して期待値へ紛れ込ませない。T3ではraw JSON文字列で原版の受理を記録し、Rust wireの扱いをT13対応待ちへ残す
+- 理由・代替案: 孤立unitを含む値をRust Stringへ強制変換すると情報を失う。型の閉包が揃っただけで全てのJS文字列に互換と主張しない
+- 影響: 仕様の対象を勝手に狭めて差を消す判断ではない。差異を契約baseline/coverageに残し、製品互換を完了する前に対応する。ユーザー判断を今必要とする変更は行わない
+
+## D6: TypeCheckerが読んだ現代の宣言拡張子をmetadataへ追加する
+- 背景: T2の型閉包とvirtual source検査は通過したが、最後の宣言fingerprint採取でZod等の.d.cts/.d.mtsが既存の拡張子許可に弾かれた
+- 決定: metadataの許可へcts/mtsを追加する。秘密ファイル名/root外拒否/Windowsの環境変数保持は変えない
+- 理由・代替案: 出所の宣言を捨てて通すより、TypeScriptの実入力として明示的に記録する。新しいschema kindや実行機能は追加しない
+- 影響: T2対象にmetadata.mjsを追加した。想定した対象からの追加探索1件としてcodingのunplanned_lookupsへ記録する。二重baselineの共通metadataも再採取する

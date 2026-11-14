@@ -17,8 +17,8 @@
       対象: 新規 `reference/api-oracle/{generate,surfaces,metadata}.mjs`、`contracts/api/surfaces.json`。参照: research A1,A2,A4,A5
       依存: なし
       AC: AC1, AC3, AC5
-- [ ] T2: WS型閉包と宣言witnessを採取する
-      対象: 新規 `reference/api-oracle/ws-declarations.mjs`、`contracts/api/ws-declarations.json`、共通 `generate.mjs`。参照: research A3、design nodes/witnesses
+- [x] T2: WS型閉包と宣言witnessを採取する
+      対象: 新規 `reference/api-oracle/ws-declarations.mjs`、`contracts/api/ws-declarations.json`、共通 `generate.mjs`、`metadata.mjs` の宣言拡張子許可、共通metadataに依存する `contracts/api/surfaces.json` の同期。参照: research A3、design nodes/witnesses
       依存: T1
       AC: AC2, AC5
 - [ ] T3: 原版の安全なHTTP/WS/MCP/HLLAPI応答を合成fixtureへ採取する

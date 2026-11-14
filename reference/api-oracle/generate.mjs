@@ -3,6 +3,7 @@ import { lstat, mkdir, writeFile, realpath } from 'node:fs/promises';
 import { resolve, join, dirname, basename, relative, isAbsolute } from 'node:path';
 import { isolateEnvironment, createOracleContext } from './metadata.mjs';
 import { collectSurfaces } from './surfaces.mjs';
+import { collectWsDeclarations } from './ws-declarations.mjs';
 
 /** 既存baselineを上書きせず、失敗をstderrと終了statusだけで通知する。 */
 async function main() {
@@ -23,14 +24,22 @@ async function main() {
   if (outputRelative === '' || (!isAbsolute(outputRelative) && outputRelative !== '..' && !outputRelative.startsWith(`..${process.platform === 'win32' ? '\\' : '/'}`))) {
     throw new Error('output directory must be outside the original repository');
   }
-  // T2/T3は同じcontextで採取し、metadataを確定する前に結果へ追加する。
+  // 全採取後にmetadataを確定し、各JSONで同じ入力集合を示す。
   const surfaces = await collectSurfaces(context);
-  const files = new Map([['surfaces.json', { ...context.metadata(), ...surfaces }]]);
+  const ws = await collectWsDeclarations(context);
+  surfaces.coverage.ws = { observation: 'TypeChecker declarations and virtual assignment witnesses', status: 'declaration_only', runtime_handlers_executed: false };
+  surfaces.coverage.pending = surfaces.coverage.pending.filter(item => !item.startsWith('T2 '));
+  const metadata = context.metadata();
+  const files = new Map([
+    ['surfaces.json', { ...metadata, ...surfaces }],
+    ['ws-declarations.json', { ...metadata, ...ws }],
+  ]);
   const serialized = [...files].map(([name, value]) => [name, `${JSON.stringify(value, null, 2)}\n`]);
   // mkdirを最後に行うので、採取途中の失敗では出力先さえ作らない。
   await mkdir(output);
   for (const [name, text] of serialized) await writeFile(join(output, name), text, { flag: 'wx' });
   process.stderr.write(`surfaces: profiles=${surfaces.registration_profiles.length} routes=${surfaces.routes.length} mcp=${surfaces.mcp_tools.length} packages=${surfaces.packages.manifests.length}\n`);
+  process.stderr.write(`WS declarations: client=${ws.directions.client.variants.length} server=${ws.directions.server.variants.length} nodes=${Object.keys(ws.nodes).length} unsupported=${ws.unsupported.length} witnesses=${ws.witnesses.length}\n`);
 }
 
 main().catch(() => {

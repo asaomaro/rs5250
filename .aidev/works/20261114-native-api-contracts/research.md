@@ -16,6 +16,7 @@
 - F8: 主がメモリ内の合成admin/userとランダムAPI tokenを作り、buildApp.requestへ渡した。systemsはoff/adminで合成server設定が見え、一般ユーザーで空、未認証は401。admin usersはadmin200/user403/未認証401、authなしは未登録404。token/ハッシュ/環境変数/実ホストは出力しなかった。根拠: auth.ts::UserStore/SessionStore、config-store.ts::publicSystem、合成実行
 - F9: `server/src/index.ts` の値/型exportは、内部AST索引で51/94（classメンバー数ではない）。主もindex全文を開いた。パッケージのexports/binと名前付きexportを契約一覧へ採れる。TS公開関数のバイナリ互換をRustに暗黙で要求/廃止しない
 - F10: 既存 `test/app.test.ts`、`config-routes.test.ts` はメモリ/専用ファイルの合成構成、`mcp-output-schema.test.ts` はClient/InMemoryTransportでlistTools後にcallToolする。主が該当setupを直読した。MCPのoutput検証を有効にするにはlistToolsを先行させる必要がある（同テストの実行経路）
+- F11: 主の追加representation probeで、Node26.13.1のJSON.parseはescaped lone surrogateの文字列を受理してu16=55357を返し、Rustのserde_json::Valueは同じJSONを拒否した。scratch Rust/Nodeで実行し、base workのString::from_utf16による非整形式拒否の観測とも一致する。通常の整形式Unicode witnessを全JS文字列の互換証明に拡張しない。実handlerの応答はT3でraw JSON入力として採り、Rust wireでの扱いはT13へ残す
 
 ## 影響範囲
 参照専用の採取器、`contracts/api/`、Rust側の保存済み契約試験、親T8の対応表と進捗。既存製品の入口やGUIは変更しない。

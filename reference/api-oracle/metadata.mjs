@@ -31,7 +31,7 @@ export function createOracleContext(sourceRoot) {
     if (isAbsolute(rel) || rel === '..' || rel.startsWith('../') || rel.split('/').some(p => p.startsWith('.env'))) {
       throw new Error('oracle input must be repository code');
     }
-    if (!/\.(?:ts|js|mjs|cjs|json)$/.test(rel)) throw new Error('unsupported oracle input extension');
+    if (!/\.(?:ts|mts|cts|js|mjs|cjs|json)$/.test(rel)) throw new Error('unsupported oracle input extension');
     return { absolute, rel };
   }
 
