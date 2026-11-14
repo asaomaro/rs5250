@@ -213,3 +213,11 @@
 - 決定: T9-4とT9をpure libraryの範囲で完了し、SCS workをlocal deliver後に次のTN5250移植workへ進む。親全体のcoding/test/review/deliverは承認しない
 - 理由 / 代替案: 全ジョブdecoder/report/自己完結帳票と独立修正契約のseamが成立したため。紙/clipboard/IME/アプリUI/PrinterSession/TS FFI、未確認spool CCSIDを完了へ混ぜない
 - 影響: T10/T11の依存を満たす。T7/T10〜T14、OS操作・最終resource/長時間計測とNodeなしfrontend build/testは引き続き未完了。Mac実機なし、人間PRレビュー未実施、remoteなし、中間pushしない条件を継続する
+
+
+## D32: TN5250の既知pure wire領域をT10-1へ分け、全体未完了を維持する
+
+- 背景: native-tn5250-wire T1〜T8でcrate/保存原版契約/独立ACS・安全目標、byte/GDS/AID、装置名/申告、NVT/起動応答、ENV/duplex engine/opaque token/closeとbounded probeをタスク別local commitした。T8時点で両OS74試験/compiled各10本Nodeなし、実機受信2runの原版/ACS/両Rust8応答122byteとRust2recordの一致を確認した
+- 決定: pure wireをT10-1へ切り出す。child workのT10全workspace/native回帰・最終review/deliverまでT10-1を未完了に保つ。親T10の現状を過去の未特定という説明から、既知pure領域と未着手領域へ同期する
+- 理由 / 代替案: 元TCPから採った同じchunkのpure replayはWindows直接socket/完全Session/画面の実証ではない。ACSが捨てたIAC/UTF16の情報は明示補正し、原版5659という旧scope数とeffective literal5658＋override1を混ぜない。未実装screen/datastream/Session/transport/trace/PrinterSession/端末UIを済んだことにしない
+- 影響: T10全体、T7/T11〜T14、IME/DBCS編集/印刷/clipboard、全frontend build/testのNode排除と配布/最終resource計測は引き続き未完了。wire最終検証を終えたら次の領域へautonomousで続け、親全体のcoding/test/deliverは承認しない

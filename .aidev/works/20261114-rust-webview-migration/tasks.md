@@ -97,9 +97,14 @@ subtaskへ分割しない。外枠・契約・各プロトコルは独立して�
       依存: T8, T9-1, T9-2, T9-3, T9-4
       AC: AC7, AC10, AC11
       根拠: 各native workのtest-result/review。pure base/EBCDIC/SCSの範囲を完了し、各利用側への結線とJS提供形態はT10〜T13へ残す
-- [ ] T10: ACS原典と実機測定の入口を確保し、TN5250移植を追加設計・実装・検証する
-      対象: 未特定（research A8が未特定。既存起点は移行元 `packages/tn5250`）
+- [ ] T10-1: TN5250 wire・申告・起動応答・NVT変換のpure Rust領域を最終検証する
+      対象: `crates/tn5250`、`contracts/tn5250-wire`、`20261114-native-tn5250-wire`、`docs/reference/tn5250-wire-compatibility.md`
       依存: T9
+      AC: AC7, AC10, AC11
+      進捗: native-tn5250-wire T1〜T8をlocal commit済み。原版normal effective5,658＋明示補正、両OS74試験/compiled各10本のNodeなし、実機受信2runの原版/ACS/両Rust応答一致を確認。全workspace/native回帰・最終review/deliver待ちなので未完了を維持する
+- [ ] T10: ACS原典と実機測定に基づきTN5250全領域を追加設計・実装・検証する
+      対象: 既知pure領域はT10-1のcrate/契約。残るscreen/datastream/Session/transport/trace/PrinterSessionと端末UI結線は追加research/designで分解する（移行元 `packages/tn5250`）
+      依存: T9, T10-1
       AC: AC3, AC7, AC10, AC11, AC-I2, AC-I3, AC-I5
 - [ ] T11: hostserverの各サービスを追加設計し、Rustで契約・認可・実機互換を検証する
       対象: 未特定（既存起点は移行元 `packages/hostserver/src/index.ts`。サービス別に追加分解）

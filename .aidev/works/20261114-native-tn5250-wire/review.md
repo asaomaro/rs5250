@@ -19,5 +19,8 @@
 
 - T8 round1: 独立delegated点検はCHECK ok / FINDINGS 0。対象はbounded JSON example/独立CLI試験とD28/D29のschema補足。原典/実機照合はroot所有、両OS74試験/compiled各10本のNode無し実行とprivate live replay2回も成功。黒箱試験作者とexample作者とは別context [conv:-]
 
+- T9 round1: 独立delegated点検はCHECK ok / FINDINGS 0。対象は契約README/互換性文書/README/AGENTSと親T10-1未完了追加・親D32。rootはこの後、文字低byte/ENV escape/最終SBとLegacy先頭unitの説明を明確化しD30へ記録 [conv:-]
+- T9 round2: root文書明確化後の独立再点検はCHECK ok / FINDINGS 0。製品/API/固定fixtureは不変。rootも6family JSON例をNode無しcompiledへ当て、41相対linkとfixture19,250,258byte/SHA不変を確認。上限2/2で完了 [conv:-]
+
 ## 最終レビュー
 未実施。taskcheckをwork全体の要件/価値適合の合格へ読み替えない

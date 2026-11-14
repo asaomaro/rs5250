@@ -2,7 +2,7 @@
 
 ts5250をRustへ移植し、Electron版をTauriのOS WebViewへ置き換えるプロジェクトです。**Tauri採用とNode.js依存の排除は確定方針です。** メモリ比較は採否の条件にしません。
 
-現在は、Rust HTTPサーバーとTauriが同じRustライブラリを使い、Node.jsを起動せず既存Vueの空ランチャーを表示する基盤と、base/EBCDIC/SCSの純粋処理を実装しています。端末接続・設定保存・ホストサーバー・認証・MCP等の移植はこれからです。対応していないAPIは404/501を返します。
+現在は、Rust HTTPサーバーとTauriが同じRustライブラリを使い、Node.jsを起動せず既存Vueの空ランチャーを表示する基盤と、base/EBCDIC/SCSとTN5250 wireの純粋処理を実装しています。Rust端末の実接続・完全Session・GUI結線・設定保存・ホストサーバー・認証計算・MCP等の移植はこれからです。対応していないAPIは404/501を返します。
 
 移行元は `../ts5250`、参照開始コミットは `c4b69ea4dd84aedf6a016b81a8656806d6867157` です。利用者の設定・秘密ファイルは取り込みません。
 
@@ -45,7 +45,8 @@ cargo test -p ts5250-base --offline
 ```sh
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+cargo build -p ts5250-tn5250 --examples
+cargo test --workspace --all-targets
 cargo build --workspace
 cargo build -p ts5250-scs --examples
 python3 scripts/native-smoke.py
@@ -65,6 +66,8 @@ WindowsではWindows用Rust/MSVCからビルドし、PowerShellで検証しま�
 ```powershell
 cargo build --workspace --locked
 cargo build -p ts5250-scs --examples --locked
+cargo build -p ts5250-tn5250 --examples --locked
+cargo test -p ts5250-tn5250 --all-targets --locked
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows-smoke-checks.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows-smoke.ps1 -BinaryRoot .\target\debug -WebRoot ..\ts5250\packages\web-ui\dist
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/scs-html-native-checks.ps1
@@ -96,6 +99,17 @@ target/debug/examples/scs_html_fixture /tmp/scs-main.html
 [契約と再採取](contracts/scs/README.md) / [API・対応命令・限界・native検証手順](docs/reference/scs-compatibility.md)を記録しています。合成4ケース・84step/OSを実WebKitGTKと実Tauri/WebView2で確認しました。Linux SCS probeはsystem Pythonのgi/WebKit2 4.1とX11/Xtst・DISPLAYが必要です。GUI検証は直列実行し、focus取得失敗を合格扱いにしません。
 
 これは全ACS書式、OS clipboard、実印刷/PDF、IME、macOS、Rustのホスト取得/プリンター/UI結線の完了ではありません。SCS workの最終工程と親T9の完了は作業記録で別に判定します。
+
+## TN5250 wire
+
+`ts5250-tn5250`はTelnet/GDS・装置/端末申告・startup/NVT・ENVと認証待機を提供するpure crateです。socket・時計・暗号計算をcallerが持ち、owned eventを順にdispatchします。通常依存はbase/ebcdic/ryu-jsだけで、Nodeは不要です。
+
+```sh
+cargo build -p ts5250-tn5250 --examples --offline --locked
+cargo test -p ts5250-tn5250 --all-targets --offline --locked
+```
+
+exampleの事前buildが必須です。[契約と再採取](contracts/tn5250-wire/README.md) / [API・意図差・6family JSON例・Windows手順](docs/reference/tn5250-wire-compatibility.md)を記録しています。T8では両OS74試験とcompiled binary各10本のNodeなし実行を確認しました。実機受信の同一chunk再生でも応答/recordが一致しましたが、TCPは原版が担当し、Rustの直接接続・ログイン・描画は未確認です。画面/完全Session/transport/trace/プリンター/UI結線と親T10は未完了です。
 
 ## 調査と作業記録
 

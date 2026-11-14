@@ -34,3 +34,5 @@
 
 - SCS native HTML smokeはsystem `/usr/bin/python3` のgi/GTK3/WebKit2 4.1とX11/Xtst・DISPLAYを使う。Waylandだけで成功したと扱わない。WindowsはWindows用workspaceとexamplesを別buildし、`scripts/scs-html-native.ps1 -BinaryRoot <Windows debug領域>` で検証する。必要手順は `docs/reference/scs-compatibility.md`
 - 両OSのGUI probeは直列に実行する。`document.hasFocus` やtrusted native入力が成立しないrunをskip/passへ変えず、環境を整えて再実行する。SCSのDOM Selection/print CSS検証を、OS clipboard・実印刷/PDF・IME・アプリ結線の検証へ読み替えない
+
+- TN5250 wireの契約試験は `cargo build -p ts5250-tn5250 --examples --offline --locked` 後に `cargo test -p ts5250-tn5250 --all-targets --offline --locked`。workspace buildだけではwire_probeを生成しない。WindowsもWindows用成果物を同じtarget-dirで事前buildする。compiled probeのNodeなし実行はpure wire検証で、実socket/Session/認証/UIの合格へ読み替えない。手順は `docs/reference/tn5250-wire-compatibility.md`

@@ -227,3 +227,11 @@
 - 決定: rootは{jobs:[...]}、family=protocol/device/declaration/startup/nvt/engineを採用する。全jobs+device/engine stepsを合計65536以内にし、raw文字/byteは整数配列、unknown key/type/rangeを拒否。検証probeのlimitsは既定値以下への縮小だけとする。device start_indexもdesignの0..9、entropyはfiniteな0以上1未満へschemaを閉じる。engine tokenは内部保持し、JSON上は要求発生順の0-based indexだけ参照する
 - 理由 / 代替案: public型そのもののserializable tokenを導入せず、fixture用参照を明確に隔離する。libraryのtyped Errは正常な検証結果のerror object、schema/parser/入力・出力予算違反は全job拒否の固定stderr+exit1として区別する。巨大な全結果Valueを先にためず最終成功時だけbounded JSONをstdoutへ出す
 - 影響: T8の明示検証commandだけの閉じたschemaで、製品API/正常limits可変性/FFI方式を制限しない。未使用envに無効semanticを許すD24等のtyped API全入力域をprobeだけで複製したとは主張しない。実機wrapperは6family中engineだけをpipeで使い、response/record本文を出力・保存しない
+
+
+## D30: 公開文書と親台帳をpure wireの範囲に同期する
+
+- 背景: T8までの実装/両OS/実機replayを他の利用側が再実行でき、残る親T10と混同しない文書が必要である
+- 決定: contracts READMEと互換性文書に公開owner/limits/認証とdispatch/差分分類/再採取/Nodeなし・Windowsの手順を記す。親に未完了T10-1を追加し、最終test/review/deliverまで未完了を維持する。rootの文書読解で低byte化/ENV escape/最終IACという別段階をfield別に明記した
+- 理由 / 代替案: 通常fieldにもENV escapeするという曖昧な説明を避け、Legacy passwordの先頭codepoint unitという明示拡張を保持する。6,495独立case/36,358propertyは保存goal件数であり全件合格数へ置換しない。初回taskcheck0後のroot文書明確化を独立指摘件数へ混ぜない
+- 影響: 製品code/APIや固定fixtureに変更なし。T9は文書内6family例/内部リンク/再採取fingerprint/SHA/依存treeを検証し、最終workspace/native/liveのT10へ進む。親の全体coding/test/deliverは承認しない

@@ -49,7 +49,7 @@
       対象: 新規 `examples/wire_probe.rs` と必要probe試験、本workの匿名live-evidence/検証記録、既存outside-repository実機比較script/自作WireReplay、必要なtests/support。参照: research A8/F9、architecture probe上限/schema/dispatch、design契約検証
       依存: T7
       AC: AC1, AC2, AC3, AC4, AC5, AC6
-- [ ] T9: 公開範囲・意図した差・再採取と親T10の進捗を同期する
+- [x] T9: 公開範囲・意図した差・再採取と親T10の進捗を同期する
       対象: 新規 `contracts/tn5250-wire/README.md`、`docs/reference/tn5250-wire-compatibility.md`、README.md、親 `20261114-rust-webview-migration/{tasks,decisions}.md`、必要なAGENTS検証前提文書。参照: design/architecture全体とresearch A6/A8、全test記録
       依存: T8
       AC: AC1, AC2, AC3, AC4, AC5, AC6

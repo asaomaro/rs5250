@@ -90,5 +90,11 @@
 - rootはexample/CLI試験全体を直読し、private wrapperでfreeze済み両OS binaryと実ACSを実機受信へ当てた。2runとも受信6chunk/1,017byte/2record、原版/ACS/両Rustの8応答122byteがframe順・各byteで一致、Rust2recordも原版と全byte一致。匿名数値だけlive-evidenceへ追加し、T1の旧観測は保持
 - 実機は元reference TCPだけで接続、Rust/ACSは同じ受信chunkのpure replay。ログイン/ホスト資産の明示作成/変更なし。NVT event0なのでlive NVT、描画/完全Session/Windows直接TCP/host job CCSIDは未確認。型番/CCSIDはcaller申告条件として記録
 
+## T9: 文書・親同期
+- 契約README/公開APIと差分・6family例・再採取/Windows手順を追加し、root READMEとAGENTSのexamples事前build条件を同期。通常library/製品codeには変更なし
+- docs作者とrootがJSON例をNode無しcompiled probeへ当て6familyとknown結果/close後errorを確認。rootの相対link41件、fixture19,250,258byte/SHA不変も成功。作者は133source指紋記録・依存tree・buildを確認。Windows手順をこのdoc taskで新たに実行したとは主張せず、T8の実OS証拠へ接続
+- 親にT10-1を未完了で追加、T10の既知pure範囲と未着手領域を明記。最終workspace/native/test/review/deliver待ちを維持し、親全体を承認しない
+- 独立taskcheck2roundとも0件。rootはround1後にwire文字のfield別低byte/ENV escape/最終IACを明確化してD30へ記録、round2で再確認。root明確化を独立指摘件数へ混ぜない
+
 ## 未実施
-T9の文書/親同期、T10の全workspace凍結後両OS回帰・native smoke・再度の凍結後live比較、最終test/review/deliverは未実施。この記録を全移行完了へ読み替えない
+T10の全workspace凍結後両OS回帰・native smoke・再度の凍結後live比較、最終test/review/deliverは未実施。この記録を全移行完了へ読み替えない
