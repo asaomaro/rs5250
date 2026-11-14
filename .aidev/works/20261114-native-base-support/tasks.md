@@ -25,7 +25,7 @@ factoryを取得時に固定しない。内部lockをcallback/旧値Dropへ持�
       対象: 新規 `crates/base/src/tcp_keepalive.rs`、既存 `crates/base/src/{errors,lib}.rs`、`tests/support_contracts.rs`。参照: research A3,A4,A6/F4,F5,F12、design数値/メッセージ
       依存: T2
       AC: AC2, AC5
-- [ ] T4: 共有logger・live任意bindings・raw messageと寿命を実装する
+- [x] T4: 共有logger・live任意bindings・raw messageと寿命を実装する
       対象: 新規 `crates/base/src/log.rs`、既存 `crates/base/src/lib.rs`、新規 `crates/base/tests/log_contracts.rs` と必要な `tests/support/log_probe.rs`。参照: research A1,A6/F7〜F12、architecture全体
       依存: T3
       AC: AC3, AC5
