@@ -18,8 +18,17 @@
 
 - T7独立点検round1は0件。公開API/UTF16・全コマンドの解釈と同期消費・予算・修正差・再採取を文書化。108出所指紋と契約件数、46ローカルリンクとMarkdown構造を照合し、diff check成功。両OS4case/84stepの意味をDOM Selection/print CSSと限定し、macOS/OS印刷/IME/アプリ結線を未確認へ残す。親T9-4を未チェックで追加し、最終T8/test/review/deliver待ちと同期。examples buildと両GUI直列の前提をAGENTSへ反映。未計画探索work累計3
 
-- [should] cross round1: 両native wrapperとshared JSが4case集合を別々に列挙し、片側loopからcaseを落としてもそのwrapperが成功できた。T7-1を追加して共有manifestと完全集合・期待step検証へ集約する — 根拠: scripts/scs-html-native.py::main、scripts/scs-html-native.ps1::実行loop、scripts/scs-html-native-probe.js::initialize [conv:paired-artifact-sync!]
+- [should] cross round1: 両native wrapperとshared JSが4case集合を別々に列挙し、片側loopからcaseを落としてもそのwrapperが成功できた。T7-1を追加して共有manifestと完全集合・期待step検証へ集約する — 根拠: scripts/scs-html-native.py::main、scripts/scs-html-native.ps1::実行loop、scripts/scs-html-native-probe.js::initialize （移行元 .aidev/conventions/paired-artifact-sync.md の共有規則。移行先の登録idは無い） [conv:-]
 
 - T7-1独立点検round1は0件。単一case manifestを両wrapper/JSが読み、初期plan/summary/最終集合で期待stepと順序を検査。PS5.1 helperとPython純粋検査が不正shape/重複/空/非整数/省略結果を拒否しimmutable snapshotを確認。両native4case/84step再成功。rootが一時wrapperのloopだけから先頭caseを省く変異を実GTKで実行し、残3caseの成功後でもcase_coverageでexit1になることを確認した。製品source/HTMLは不変、diff check成功。未計画探索work累計3
 
 - cross round2は0件。T7-1の共有manifestからの実行と全結果検証で前指摘の片側脱落を解消したことを独立確認。codingの9タスクを承認し、T8をtest工程で消化する。未計画探索累計3
+
+## 最終レビュー round1
+- must: 0 / should: 0 / nit: 0。独立したコード点検は `719c9a4..c5cc5e8` とrequirements/design/decisions/test-resultを照合し、新しい正確性・保守性・内部契約の欠陥なし
+- rootの要件適合: coverage AC11/11/design11/11/tasks11/11、gap0。全job/状態/EOF、UTF16/optional、独立paint、report/HTML、typed異常/累積予算、Nodeなし/両OS/実機read-onlyの証拠が各ACへ対応。T6-1/T7-1を追加したがAC欠落なし
+- rootの価値適合: 利用者がNodeなしで全ジョブSCSを論理ページ/自己完結帳票へ変換でき、後続が同一model/libraryを使える。未結線hostserver/PrinterSession/UI、OS印刷/IMEや全移行の完了へ拡張していない
+- rootの規約適合: 原版を変更せず、共有幅/空白/fontを所有元から利用。ログstdout汚染なし、WarningSinkは既定無出力、秘密/実機識別子/本文/IBM独占表現を追跡しない。両OS集合は共通manifestへ修正済み
+- rootの原典確認: scratchのPrintSCS5250JPS::processSetFontSizeScaling/processSetPresentationControlCharacter、JPSState::getLineAdvance/setFontを生テキストで再読。SFSS len2横peekと縦reset、len3縦peek、SPCC値と倍率/行送りの独立がD17/D21および実装/合成・実ACS観測と整合する。新しい原典表現は転記しない
+- 既存のタスク点検指摘とcross指摘はcodingで修正済みで、review指摘数へ重ねない。T8最終試験に未解決失敗なし。人間のPRレビューは未実施
+- レビュー補助は作成する。35製品/契約/検証ファイルの差分と、job/FF/印字履歴/UTF16/予算/描画の非自明な境界を把握するため

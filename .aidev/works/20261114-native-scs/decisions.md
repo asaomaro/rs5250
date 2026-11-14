@@ -216,3 +216,19 @@
 - 決定: T7-1を追加し、ケース集合と期待step数を両wrapper/共有probeの共通資産から採り、集合の不整合を成功扱いにしない。製品HTMLは変えない
 - 理由 / 代替案: 個別case内の十分なassertだけではOS間の実行集合一致を保証できず、paired-artifact-syncのデータ共有原則に従うため
 - 影響: 修正を独立点検し、両native実操作と変異検出を行いlocal commit後、残るcross round2からT8へ進む。既知アンカー内の追加taskであり未計画探索累計3を維持する
+
+
+## D30: SCSをローカル着地し親の次領域へ継続する
+
+- 背景: 最終T8とreviewを通過し、各製品taskは既に独立commitで保存済み。remoteも別のlocal default branchも無く、既定branchへの着地比較やPR作成はできない
+- 決定: feature/native-server-foundationへ工程記録と親T9完了を同じlocal deliver commitに保存する。製品規模は本work開始前719c9a4からの非.aidev差分を累計計測する。中間push/PRを作らず、そのまま親T10の追加workへ進む
+- 理由 / 代替案: タスク別commit履歴を保持し最後にまとめてpushするユーザー指示と、各work完了では停止しない指示がaidev既定の終端に優先するため。既にdefaultへmergeされた事後記録ではないので本workの製品規模を計上する
+- 影響: 人間のPRレビューは未実施。macOS/実紙/OS clipboard/IME/アプリ結線/TS FFIは親に残し、親全体の完了承認は行わない。backlog directory/出自は無く、親tasks/decisionsを台帳として同期する
+
+
+## D31: 継承した原版条項と移行先の条項IDを区別する
+
+- 背景: review承認CLIがpaired-artifact-syncというidは移行先に未登録と警告した。指摘の共有規則そのものはAGENTSが継承する移行元条項を直読した根拠である
+- 決定: 内容と原版参照を残し、local集計タグはconv:-へ訂正する。未登録idの違反として効果集計へ混ぜない
+- 理由 / 代替案: 原版の条項registryを自動複写して移行先で検証済みにする根拠はなく、条項idはこのPJのregistryを指すため
+- 影響: 指摘件数・修正・独立点検・試験の結果は不変。工程記録の出所表現だけを修正する

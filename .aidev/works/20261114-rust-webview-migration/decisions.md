@@ -205,3 +205,11 @@
 - 決定: T9-4へ切り出し、native-scsの最終T8/test/review/deliverが終わるまではT9-4/T9を未完了に保つ。T9の対象は既知の3crate/契約へ更新し、歴史的な未特定という説明は現在の事実に合わせる
 - 理由 / 代替案: 型付きpure libraryと合成帳票の操作は実証できたが、未実施の最終workspace試験や実機凍結後比較まで済んだことにしないため。standalone HTMLのSelection/print CSSをOSclipboard/実紙/IMEやアプリ全体結線へ拡張しない
 - 影響: T9はT9-4を待つ。TN5250/hostserver/TN3270/VT/サーバー認可・MCP・HLLAPI・各frontend/Nodeなしfrontend build/TS FFI/配布と最終resource計測は引き続き未完了。SCSの再測定・未確認は `contracts/scs` とscs-compatibilityの記録へ同期する
+
+
+## D31: SCSの最終検証を終えpure libraryのT9を完了する
+
+- 背景: D30の最終待ちを解消し、native-scsのT8/c5cc5e8でLinux67/Windows66、両OS旧起動5caseとSCS4case/84step、全compiled14本/67試験のNodeなし実行、既存spool二重取得/原版Rust3page投影一致・ACSremaining0を確認。最終reviewはmust0/should0/nit0
+- 決定: T9-4とT9をpure libraryの範囲で完了し、SCS workをlocal deliver後に次のTN5250移植workへ進む。親全体のcoding/test/review/deliverは承認しない
+- 理由 / 代替案: 全ジョブdecoder/report/自己完結帳票と独立修正契約のseamが成立したため。紙/clipboard/IME/アプリUI/PrinterSession/TS FFI、未確認spool CCSIDを完了へ混ぜない
+- 影響: T10/T11の依存を満たす。T7/T10〜T14、OS操作・最終resource/長時間計測とNodeなしfrontend build/testは引き続き未完了。Mac実機なし、人間PRレビュー未実施、remoteなし、中間pushしない条件を継続する

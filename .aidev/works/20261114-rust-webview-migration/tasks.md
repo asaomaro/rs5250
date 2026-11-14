@@ -87,15 +87,16 @@ subtaskへ分割しない。外枠・契約・各プロトコルは独立して�
       依存: T9-2
       AC: AC7, AC10, AC11
       根拠: `20261114-native-base-support/test-result.md`。Linux45/Windows44試験と両OS smoke各5/Windows helper成功。アプリ監査/JS外部提供形態/SCS等は含めない
-- [ ] T9-4: SCS全ジョブ復号・印字履歴・自己完結帳票をRustで最終検証する
+- [x] T9-4: SCS全ジョブ復号・印字履歴・自己完結帳票をRustで最終検証する
       対象: `crates/scs`、`contracts/scs`、`20261114-native-scs`、両OS共有 `scripts/scs-html-native*` / 原版SCSとACSの印字・制御の事実
       依存: T8, T9-3
       AC: AC7, AC10, AC11
-      進捗: 実装・独立点検・各task commit、両OS base/EBCDIC/SCS50試験とSCS4case/84stepの実WebView確認まで成功。native-scsの最終T8/test/review/deliverは未完了なのでチェックを残す。OS印刷/IME/TS外部提供形態は含めない
-- [ ] T9: base・EBCDIC・SCSのRust移植を領域別に追加設計し、互換検証する
+      根拠: `20261114-native-scs/test-result.md` と最終review。Linux67/Windows66試験、両OS既存起動5caseと帳票4case/84step、全compiled14本/67試験のNodeなし実行、実機read-only二重取得/原版Rust3page一致・ACSremaining0。OS印刷/IME/アプリ結線/TS外部提供形態は含めない
+- [x] T9: base・EBCDIC・SCSのRust移植を領域別に追加設計し、互換検証する
       対象: `crates/base` / `ebcdic` / `scs` と各 `contracts/`、対応するnative-base-primitives/native-base-support/native-ebcdic/native-scsの検証記録。Rust型外のJS提供形態はT13へ残す
       依存: T8, T9-1, T9-2, T9-3, T9-4
       AC: AC7, AC10, AC11
+      根拠: 各native workのtest-result/review。pure base/EBCDIC/SCSの範囲を完了し、各利用側への結線とJS提供形態はT10〜T13へ残す
 - [ ] T10: ACS原典と実機測定の入口を確保し、TN5250移植を追加設計・実装・検証する
       対象: 未特定（research A8が未特定。既存起点は移行元 `packages/tn5250`）
       依存: T9
