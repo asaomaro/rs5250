@@ -21,7 +21,7 @@ factoryを取得時に固定しない。内部lockをcallback/旧値Dropへ持�
       対象: 新規 `crates/base/src/{device_env,evidence_fonts}.rs`、既存 `crates/base/src/lib.rs`、新規 `crates/base/tests/support_contracts.rs`。参照: research A2,A5,A6、design Pure設定
       依存: T1
       AC: AC1, AC4, AC5
-- [ ] T3: TCP値検証とstr/UTF16のsocket説明を追加する
+- [x] T3: TCP値検証とstr/UTF16のsocket説明を追加する
       対象: 新規 `crates/base/src/tcp_keepalive.rs`、既存 `crates/base/src/{errors,lib}.rs`、`tests/support_contracts.rs`。参照: research A3,A4,A6/F4,F5,F12、design数値/メッセージ
       依存: T2
       AC: AC2, AC5

@@ -1,5 +1,11 @@
 use serde_json::Value;
 use std::sync::OnceLock;
+use ts5250_base::errors::{
+    describe_socket_error, describe_socket_error_utf16, with_socket_hint, with_socket_hint_utf16,
+};
+use ts5250_base::tcp_keepalive::{
+    TCP_KEEPALIVE_DEFAULTS, TcpKeepAliveOptions, tcp_keep_alive_args,
+};
 use ts5250_base::{
     device_env::{KatakanaVariant, device_env_for},
     evidence_fonts::{EVIDENCE_FONTS, STD_MONO_STACK, evidence_font_index},
@@ -96,4 +102,134 @@ fn evidence_font_candidates_stacks_order_and_selection_match_original() {
             row["expected"].as_u64().unwrap()
         );
     }
+}
+
+#[test]
+fn socket_hints_keep_raw_units_and_exact_message_contents() {
+    let rows = fixture()["socket"]["cases"].as_array().unwrap();
+    assert_eq!(rows.len(), 126);
+    let mut replayed = 0;
+    for row in rows {
+        if row["scope"] == "js_runtime_only" {
+            continue;
+        }
+        assert_eq!(row["scope"], "rust_replay");
+        replayed += 1;
+        let code = match row["code"]["kind"].as_str().unwrap() {
+            "undefined" => None,
+            "string" => Some(units(&row["code"]["units"])),
+            other => panic!("unexpected code tag {other}"),
+        };
+        let message = units(&row["message_units"]);
+        let description = describe_socket_error_utf16(code.as_deref());
+        assert_eq!(
+            description.map(|s| s.encode_utf16().collect::<Vec<_>>()),
+            if row["description_units"].is_null() {
+                None
+            } else {
+                Some(units(&row["description_units"]))
+            }
+        );
+        assert_eq!(
+            with_socket_hint_utf16(&message, code.as_deref()),
+            units(&row["expected_units"])
+        );
+        // 整形式のときは便宜str入口も同じ結果。raw入口をlossy変換で代用しない。
+        if let (Ok(message), Ok(code)) = (
+            String::from_utf16(&message),
+            code.as_ref().map(|u| String::from_utf16(u)).transpose(),
+        ) {
+            assert_eq!(describe_socket_error(code.as_deref()), description);
+            assert_eq!(
+                with_socket_hint(&message, code.as_deref())
+                    .encode_utf16()
+                    .collect::<Vec<_>>(),
+                units(&row["expected_units"])
+            );
+        }
+    }
+    assert_eq!(replayed, 119);
+}
+
+fn number_tag(value: &Value) -> Option<f64> {
+    match value["kind"].as_str().unwrap() {
+        "undefined" => None,
+        "number" => Some(if let Some(n) = value["value"].as_f64() {
+            n
+        } else {
+            match value["special"].as_str().unwrap() {
+                "nan" => f64::NAN,
+                "positive_infinity" => f64::INFINITY,
+                "negative_infinity" => f64::NEG_INFINITY,
+                "negative_zero" => -0.0,
+                other => panic!("unexpected number special {other}"),
+            }
+        }),
+        other => panic!("unexpected number tag {other}"),
+    }
+}
+
+#[test]
+fn keepalive_preserves_defaults_finite_boundaries_and_rejection_priority() {
+    let observed = &fixture()["keepalive"];
+    assert_eq!(
+        u64::from(TCP_KEEPALIVE_DEFAULTS.initial_delay_ms()),
+        observed["defaults"]["initialDelayMs"].as_u64().unwrap()
+    );
+    assert_eq!(
+        u64::from(TCP_KEEPALIVE_DEFAULTS.interval_ms()),
+        observed["defaults"]["intervalMs"].as_u64().unwrap()
+    );
+    assert_eq!(
+        u64::from(TCP_KEEPALIVE_DEFAULTS.count()),
+        observed["defaults"]["count"].as_u64().unwrap()
+    );
+    let rows = observed["cases"].as_array().unwrap();
+    assert_eq!(rows.len(), 100);
+    let mut replayed = 0;
+    for row in rows {
+        if row["scope"] == "js_runtime_only" {
+            continue;
+        }
+        assert_eq!(row["scope"], "rust_replay");
+        replayed += 1;
+        let mut options = TcpKeepAliveOptions::default();
+        match row["input"]["kind"].as_str().unwrap() {
+            "undefined" => {}
+            "object" => {
+                for entry in row["input"]["entries"].as_array().unwrap() {
+                    match String::from_utf16(&units(&entry["key"])).unwrap().as_str() {
+                        "initialDelayMs" => options.initial_delay_ms = number_tag(&entry["value"]),
+                        "intervalMs" => options.interval_ms = number_tag(&entry["value"]),
+                        "count" => options.count = number_tag(&entry["value"]),
+                        other => panic!("unexpected field {other}"),
+                    }
+                }
+            }
+            other => panic!("unexpected options tag {other}"),
+        }
+        match tcp_keep_alive_args(options) {
+            Ok(args) => assert_eq!(
+                serde_json::json!([
+                    args.enabled(),
+                    args.initial_delay_ms(),
+                    args.interval_ms(),
+                    args.count()
+                ]),
+                row["outcome"]["ok"],
+                "{}",
+                row["id"]
+            ),
+            Err(error) => {
+                assert_eq!(row["outcome"]["error"]["name"], "RangeError");
+                assert_eq!(
+                    error.to_string().encode_utf16().collect::<Vec<_>>(),
+                    units(&row["outcome"]["error"]["message_units"]),
+                    "{}",
+                    row["id"]
+                );
+            }
+        }
+    }
+    assert_eq!(replayed, 75);
 }

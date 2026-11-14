@@ -5,5 +5,6 @@ pub mod errors;
 pub mod evidence_fonts;
 pub mod identifier;
 pub mod sql;
+pub mod tcp_keepalive;
 mod whitespace;
 pub mod width;

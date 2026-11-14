@@ -93,3 +93,72 @@ impl Error for As400Error {
             .map(|cause| cause.as_ref() as &(dyn Error + 'static))
     }
 }
+
+// 参照: 原版errors.ts::describeSocketError。未知のcodeへ推測の説明を足さない。
+const SOCKET_HINTS: &[(&str, &str)] = &[
+    (
+        "EHOSTUNREACH",
+        "接続先へ到達できません。ホストが停止しているか、経路が遮断されています",
+    ),
+    (
+        "ENETUNREACH",
+        "接続先へ到達できません。ホストが停止しているか、経路が遮断されています",
+    ),
+    (
+        "ETIMEDOUT",
+        "応答がありません。ホスト名・ポート番号と、ファイアウォールの許可を確認してください",
+    ),
+    (
+        "ECONNREFUSED",
+        "接続を拒否されました。そのポートでサーバーが動いていない可能性があります",
+    ),
+    (
+        "ENOTFOUND",
+        "ホスト名を解決できません。名前の綴りと DNS の設定を確認してください",
+    ),
+    (
+        "EAI_AGAIN",
+        "ホスト名を解決できません。名前の綴りと DNS の設定を確認してください",
+    ),
+    (
+        "ECONNRESET",
+        "接続が切断されました。TLS の要否（平文ポートに TLS で繋いでいないか）を確認してください",
+    ),
+    ("EPIPE", "接続が閉じられました"),
+];
+
+/// 完全一致したsocket codeにだけ、原因と確認先の説明を返す。
+pub fn describe_socket_error(code: Option<&str>) -> Option<&'static str> {
+    let code = code?;
+    SOCKET_HINTS
+        .iter()
+        .find(|(known, _)| *known == code)
+        .map(|(_, hint)| *hint)
+}
+
+/// 生UTF16 codeを同じ表で照合する。未知の孤立unitも別codeへ修復しない。
+pub fn describe_socket_error_utf16(code: Option<&[u16]>) -> Option<&'static str> {
+    let code = code?;
+    SOCKET_HINTS
+        .iter()
+        .find(|(known, _)| known.encode_utf16().eq(code.iter().copied()))
+        .map(|(_, hint)| *hint)
+}
+
+/// 既知の説明を元messageへ付ける。空messageや既存の説明も原版どおり保持する。
+pub fn with_socket_hint(message: &str, code: Option<&str>) -> String {
+    match describe_socket_error(code) {
+        Some(hint) => format!("{message} — {hint}"),
+        None => message.to_owned(),
+    }
+}
+
+/// 孤立surrogateを含む元messageを完全に保持して説明を付ける。
+pub fn with_socket_hint_utf16(message: &[u16], code: Option<&[u16]>) -> Vec<u16> {
+    let mut result = message.to_vec();
+    if let Some(hint) = describe_socket_error_utf16(code) {
+        result.extend(" — ".encode_utf16());
+        result.extend(hint.encode_utf16());
+    }
+    result
+}
