@@ -38,7 +38,7 @@ cargo test -p ts5250-base --offline
 
 依存crateを取得済みなら、この試験にNode.jsや移行元は不要です。SQLの `SqlStatement.offset` と要約長はUTF-16単位です。`summarize_sql` / `summarize_sql_with_limit` は `Vec<u16>` を返し、切詰めで孤立surrogateが生じても保持します。表示用に置換文字を許す場合だけ、利用側で `String::from_utf16_lossy` を選択してください。
 
-base全体の移植は未完了です。logger、device-env、socket診断等は後続に残り、端末接続を提供するものではありません。
+装置属性、keepalive値検証、socket診断、証跡フォント、共有ログもRustへ追加しました。[追加の契約](contracts/base-support/README.md)と[共有・文字表現の境界](docs/reference/base-support-compatibility.md)を記録しています。loggerは任意型のlive bindingsと生UTF16 messageを保持し、出力先の切替・再入を扱います。SCS・端末・hostserverとの結線は後続に残ります。
 
 [公開境界の契約baseline](contracts/api/README.md)には原版のHTTP登録、MCP schemas、WS宣言と合成応答を保存しています。`cargo test -p ts5250-server --offline --locked` でNodeなしに検証できます。Rustの実HTTPとの比較は初期5APIに限定し、全APIや実端末の互換性は未完了です。[範囲と後続担当](docs/reference/api-contract-coverage.md)を記録しています。
 

@@ -82,9 +82,14 @@ subtaskへ分割しない。外枠・契約・各プロトコルは独立して�
       依存: T8, T9-1
       AC: AC7, AC10, AC11
       根拠: `20261114-native-ebcdic/test-result.md`。Linux39/Windows38試験、両OS native smoke各5とWindows helper成功。SCS/base残り/実端末は含めない
+- [ ] T9-3: 残るbase共有ログ・設定・診断をRustで検証する
+      対象: `crates/base`、`contracts/base-support`、`20261114-native-base-support` / 原版baseの残るpure公開機能とACS装置属性
+      依存: T9-2
+      AC: AC7, AC10, AC11
+      根拠: 実装T1〜T4完了、両OS最終検証待ち。アプリ監査/JS外部提供形態/SCS等は含めない
 - [ ] T9: base・EBCDIC・SCSのRust移植を領域別に追加設計し、互換検証する
       対象: 未特定（既存起点は移行元 `packages/base` / `ebcdic` / `scs`。原典確認と移植粒度を確定してから小タスク化）
-      依存: T8, T9-1, T9-2
+      依存: T8, T9-1, T9-2, T9-3
       AC: AC7, AC10, AC11
 - [ ] T10: ACS原典と実機測定の入口を確保し、TN5250移植を追加設計・実装・検証する
       対象: 未特定（research A8が未特定。既存起点は移行元 `packages/tn5250`）

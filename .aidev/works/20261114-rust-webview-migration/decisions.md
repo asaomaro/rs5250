@@ -183,3 +183,10 @@
 - 決定: D26の最終確認待ちを解消してT9-2を完了する。T9全体はbase残り/SCSがあるため未完了のまま継続する
 - 理由 / 代替案: 実際の両OS結果を採用し、純粋変換と空ランチャー起動を実端末の成功へ拡張しないため
 - 影響: 次の領域へ自律継続。中間pushなし、タスク別履歴を保持する
+
+## D28: 残るbase共有機能をT9-3として追跡する
+
+- 背景: `20261114-native-base-support` T1〜T4で原版契約、装置/フォント、TCP/socket、共有loggerを実装・独立点検・タスク別commitした
+- 決定: T9-3へ分け、両OS最終検証前なので未完了を維持する。baseのfactory実体を一つにし、任意型live bindings/生UTF16/再入/旧Drop/thread/panicを検証する
+- 理由 / 代替案: String限定や初回factory固定では公開契約が失われる。pure層のruntime依存0を維持し、アプリ監査・transport I/Oをここへ混ぜない
+- 影響: T9全体はSCS等が未完了。JS identity/宣言外container/FFIとアプリ監査はT13、実端末結線や全Node排除は後続へ残す

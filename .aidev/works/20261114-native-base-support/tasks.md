@@ -29,7 +29,7 @@ factoryを取得時に固定しない。内部lockをcallback/旧値Dropへ持�
       対象: 新規 `crates/base/src/log.rs`、既存 `crates/base/src/lib.rs`、新規 `crates/base/tests/log_contracts.rs` と必要な `tests/support/log_probe.rs`。参照: research A1,A6/F7〜F12、architecture全体
       依存: T3
       AC: AC3, AC5
-- [ ] T5: 共有境界・再採取・親base進捗を同期する
+- [x] T5: 共有境界・再採取・親base進捗を同期する
       対象: 新規 `contracts/base-support/README.md`、`README.md`、必要な `docs/reference/base-support-compatibility.md`、親 `20261114-rust-webview-migration/{tasks,decisions}.md`。参照: design対象範囲/ドメイン、architecture tasks申し送り
       依存: T4
       AC: AC1, AC2, AC3, AC4, AC5, AC6
