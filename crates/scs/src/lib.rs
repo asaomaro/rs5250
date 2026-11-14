@@ -2,13 +2,17 @@
 mod decoder;
 pub mod model;
 pub mod report_line;
+pub mod spool_html;
 pub use decoder::{ScsDecoder, WarningSink};
 mod budget;
-// textのHTML escape/数値補間はT5 rendererで使用するためprivateのまま保持する。
-#[allow(dead_code)]
 mod text;
 
 pub use report_line::{
     GlyphView, ReportSeg, RuleLineStyle, RuleLook, SbcsReading, displayable_char, line_has_alt,
     over_glyph_view, report_line_segs, rule_look,
+};
+
+pub use spool_html::{
+    ShiftMarkView, SpoolHtmlMeta, SpoolHtmlStyle, SpoolSbcsToggle, render_spool_html,
+    render_spool_html_with_limits,
 };

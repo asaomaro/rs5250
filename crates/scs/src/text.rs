@@ -1,4 +1,5 @@
 //! 原版report-lineのfor-ofとSCSのJS末尾trim。孤立unitはscalarへ修復しない。
+#[cfg(test)]
 use ts5250_base::whitespace::is_js_whitespace;
 
 /// JSのfor-ofと同じ1 codepoint単位の、元sliceを返す。
@@ -34,6 +35,7 @@ pub(crate) fn code_point(point: &[u16]) -> Option<u32> {
     )
 }
 /// ECMAScript空白だけを行末から除去する。NELや孤立unitを落とさない。
+#[cfg(test)]
 pub(crate) fn trim_end(mut input: &[u16]) -> &[u16] {
     while input
         .last()

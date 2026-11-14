@@ -137,3 +137,35 @@
 - 決定: Rust line_has_altはSbcsReading必須、rawはOptionのままとする。report_line_segs/over_glyph_viewだけがOption<SbcsReading>で『読み替えなし』を表す。JSの型外呼出しの互換は親T13のFFI境界に残す
 - 理由 / 代替案: 同じOption::Noneへ関数ごとに『Latin』『読み替えなし』という意味を与えず、原版の公開型で閉じたRust APIを保つため。型外観測は捨てず保存する
 - 影響: T4の全original_replay691件は変更なく再生できる。原版のJS型外38件を通常Rust型へ無理に拡張しない
+
+
+## D20: T5の内部recode共有へ対象を1ファイル広げる
+
+- 背景: HTMLで巨大legacy glyphのalternate表示を作るとき、public over_glyph_viewを再度呼ぶと既に持つ巨大本文を再cloneしてから捨てる。architectureはrecode共用を定めていたが、T5の対象ファイル列挙にreport_line.rsが欠けていた
+- 決定: report_line::recodeをpub(crate)にして同じ表示規則をHTMLから共有し、T5で使うpaint viewの暫定dead_code許可も外す。外部公開APIは広げない。T5対象へreport_line.rsを追記する
+- 理由 / 代替案: 巨大文字列の不要な複製と表示規則の別実装を避けるため。必要な内部可視性調整は既存のautonomous許可範囲で進め、ユーザー確認は挟まない
+- 影響: T5の想定対象の漏れとしてcodingのunplanned_lookupsを1件計上する。serialのtask順/commit境界は変えず、独立点検にも追加の1行を含める
+
+
+## D21: 縦倍率で行送りの格子自体を変えないことをACSで再確認する
+
+- 背景: T5の複数行artifactで縦2倍字が次行へ重なり得るため、行の高さを倍率で拡張すべきかrootが一次資料を追加確認した。従来アンカーのJPSStateに加え、JPSLineFeed/JPSVerticalPositionをjavapで直接開いた
+- 決定: 各行のbaseline間隔は従来の格子を保ち、縦倍率はglyphのみに掛ける。紙の最下端だけはpaint extentと余白でlayoutへ予約する
+- 理由 / 代替案: 実ACSの相対改行はgetLineAdvanceを使い、setFontのheight scaleとは独立である。C1 NL C2とSFSS縦2倍 C1 NL C2は両方render_y60、後者のinkだけ下へ伸びた。行ごと拡張すると印字位置がACSと変わる
+- 影響: D9の構造を維持し、追加の原典探索1件をT5の未計画探索へ加える。work累計unplanned_lookupsはD20と合わせて2。acs-evidenceへ両入力の数値を保存し、独占コード/コメントは保存しない
+
+
+## D22: native radio移動後もフォーカス枠を維持するCSS fallbackを置く
+
+- 背景: rootが生成HTML初版をGTK WebKitで操作すると、ArrowRightでactiveElementは次のradioへ移るが、新しいradioの:focus-visibleはfalseとなりfont/pageの可視labelから枠が消えた。初期focusや同じradioに留まる操作ではtrueだった
+- 決定: focus-visible専用にせずfocusのfallbackでも対応する可視labelへoutlineを出す。cyclic font/SO・SIは次候補label、theme/reading/pageは自身のlabelへ結び付ける
+- 理由 / 代替案: 同じ実WebViewで測定copyだけを:focusに置き換える比較を行い、全12のfocused stateで可視labelのoutlineOffset2pxを維持できた。JSでmodalityを管理せず、mouse focusでも枠を表示する許容可能なCSS差として扱う
+- 影響: T5のfocus helperと独立期待値を更新する。T6正式probeではactiveElementだけで合格にせず、対応する可視labelのoutlineも検査する。初版のフォーカス枠を検証済みとしない
+
+
+## D23: HTMLの巨大文字列は借用とexact出力量の先行検査で扱う
+
+- 背景: D20のrecode共有に加え、legacy glyphの可視化や幅の判定でもpublic関数の所有Vecを毎回作ると、予算を拒否する前の巨大cloneが残る。本文はescape/alternate/spanにより入力unit数だけでは出力量が分からない
+- 決定: report_line内のdisplayable_slice/wide/recodeをcrate内で共有し、既存public displayable_charは同じ判定から所有Vecを返す。HTMLのlegacy glyphは可視sliceを借用して直接escapeし、本文は小さなcodepointごとの共通report処理でexact出力量をchecked算定してから全行の区間を確保する
+- 理由 / 代替案: 表示規則をHTMLへ複製せず、入力unit数を単に上限扱いして安全な出力まで拒否したり、巨大clone後に予算を調べたりしないため。内部可視性は既に対象追加したreport_line.rsへ閉じ、外部APIを増やさない
+- 影響: T4の全691契約も再実行して既存意味を維持する。HTMLのescape/制御先頭/長い本文/小予算/累積を独立に検証し、T5点検へ内部helper差分も含める

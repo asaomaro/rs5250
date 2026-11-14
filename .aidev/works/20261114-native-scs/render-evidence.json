@@ -59,5 +59,66 @@
       "visual_overflow_alone_extends_scroll": false
     },
     "pixel_identity_across_fonts_claimed": false
+  },
+  "t5_initial_linux": {
+    "scope": "unfrozen generated synthetic artifact; T6 repeats after freeze",
+    "product_script_count": 0,
+    "trusted_keys_checked": true,
+    "document_identity_preserved": true,
+    "font_candidates_visited": 7,
+    "glyph_center_and_paper_clip_checks": true,
+    "kana_raw_glyph_units_observed": [
+      65393,
+      65394
+    ],
+    "focus_visible_false_after_radio_arrow": [
+      "g1",
+      "g2",
+      "g3",
+      "g4",
+      "g5",
+      "g6",
+      "pg1"
+    ],
+    "focus_fallback_copy_checked_states": 12,
+    "focus_fallback_visible_label_outline_offset": "2px",
+    "root_corrected_initial_probe_assertion": "activeElement alone is insufficient; visible label outline must be asserted"
+  },
+  "t5_initial_windows": {
+    "scope": "unfrozen synthetic generated artifact on actual native Tauri/WebView2; full seven-font verification remains T6",
+    "child_path_node_removed": true,
+    "child_credentials_removed": true,
+    "debugging_enabled_in_test_child_only": true,
+    "app_marker_added_to_probe_copy_only": true,
+    "product_script_count": 0,
+    "document_identity_preserved": true,
+    "trusted_space_tab_arrow_keys": true,
+    "font_candidates_checked": [
+      0,
+      1
+    ],
+    "glyph_center_and_paper_clip_checks": true,
+    "radio_arrow_focus_visible": true,
+    "visible_focus_label_outline_offset": "2px",
+    "observed_engine_difference": "GTK radio-arrow focus-visible is false while WebView2 keeps it true; focus fallback required"
+  },
+  "t5_frozen_artifact": {
+    "scope": "generated fixed artifact; T6 still adds full paired automation and additional legacy/raw-only/print cases",
+    "gtk_states": 13,
+    "gtk_font_candidates": 7,
+    "webview2_states": 6,
+    "webview2_font_candidates": [
+      0,
+      1
+    ],
+    "both_zero_product_scripts": true,
+    "both_node_free": true,
+    "both_document_identity_preserved": true,
+    "both_trusted_keys": true,
+    "both_svg_center_and_paper_bounds": true,
+    "both_visible_focus_label_outline_offset": "2px",
+    "gtk_focus_gate": "present_with_time/Gdk focus/grab_focus and document.hasFocus before starting; every accepted state focused",
+    "excluded_measurement": "one earlier GTK run lost document focus and was rejected; no product regression inferred from that run",
+    "product_focus_fixed_matches_final_artifact_bytes": true
   }
 }

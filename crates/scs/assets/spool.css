@@ -1,0 +1,90 @@
+/* 原版Apache-2.0 packages/scs/src/spool-html.ts由来のCSS。字体/操作の追加は20261114-native-scs D9。 */
+
+:root{--bg:#f4f6f2;--fg:#1f2937;--card:#fff;--line:#d3d9cf;--muted:#5b6b61;
+--paper:#fff;--paper-edge:#c9d1c6;--ink:#101418}
+#t:checked ~ .page{--bg:#0b0f0d;--fg:#c9d6cd;--card:#111815;--line:#22302a;--muted:#8ba396;
+--paper:#12181a;--paper-edge:#26322c;--ink:#dbe5dd}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);
+font:13px/1.5 ui-sans-serif,system-ui,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif}
+.page{min-height:100vh;padding:16px;background:var(--bg);color:var(--fg)}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+h1{font-size:15px;margin:0}
+button,.btn{font:inherit;height:28px;padding:0 10px;display:inline-flex;align-items:center;
+background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:6px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+.meta{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:0 0 12px;
+font-size:12px;color:var(--muted)}
+.meta dt{white-space:nowrap}
+.meta dd{margin:0;word-break:break-all}
+.nav{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px;font-size:12px}
+.nav button.on{outline:2px solid var(--fg)}
+figure.pg{margin:0 0 12px}
+figcaption{font-size:12px;color:var(--muted);margin-bottom:6px}
+
+.paper{display:inline-block;max-width:100%;overflow-x:auto;background:var(--paper);
+border:1px solid var(--paper-edge);border-radius:4px;padding:12px 14px}
+.sheet{color:var(--ink);font-family:var(--sheet-mono);
+font-size:13px;line-height:1.35;white-space:pre}
+.ln{min-height:1.35em}
+
+.w{display:inline-block;width:2ch;overflow:hidden;vertical-align:top;text-align:left}
+[hidden]{display:none!important}
+
+@media print{
+  body{padding:0;background:#fff;color:#000}
+  header,.nav,.meta{display:none}
+  figure.pg{display:block!important;break-after:page;page-break-after:always}
+  figure.pg:last-child{break-after:auto;page-break-after:auto}
+  figcaption{display:none}
+  .paper{border:0;padding:0;overflow:visible}
+}
+
+.fw{display:none}
+.tg{position:absolute;width:1px;height:1px;opacity:0;margin:0;pointer-events:none}
+
+.btn>.st-on{display:none}
+
+.tv{display:inline-block;text-align:left;white-space:nowrap}
+.tv.theme{width:5.4em}
+.tv.sosi{width:3.2em}
+.tv.kana{width:2.4em}
+#t:checked ~ .page label[for=t]>.st-off,#k:checked ~ .page label[for=k]>.st-off{display:none}
+#t:checked ~ .page label[for=t]>.st-on,#k:checked ~ .page label[for=k]>.st-on{display:inline-block}
+
+.sw{display:none}
+#s0:checked ~ .page label[for=s1],
+#s1:checked ~ .page label[for=s2],
+#s2:checked ~ .page label[for=s0]{display:inline-flex}
+
+figure.pg{display:none}
+.nav label.jump.on{outline:2px solid var(--fg)}
+
+.sheet .vb{display:none}
+#k:checked ~ .page .sheet .va{display:none}
+#k:checked ~ .page .sheet .vb{display:inline}
+
+.ln{position:relative}
+.og{position:absolute;top:0;white-space:pre;pointer-events:none;user-select:none;-webkit-user-select:none;overflow:hidden}
+.hr{position:absolute;bottom:0;height:0;pointer-events:none;user-select:none}
+.vr{position:absolute;top:0;bottom:0;width:0;pointer-events:none;user-select:none}
+.so{display:none;position:absolute;top:0;width:1ch;margin-left:-.5ch;text-align:center;
+pointer-events:none;user-select:none;-webkit-user-select:none}
+#s1:checked ~ .page .so{display:inline-block;
+color:color-mix(in srgb,var(--ink) 30%,var(--paper))}
+#s2:checked ~ .page .so{display:inline-block;
+color:color-mix(in srgb,var(--ink) 65%,var(--paper))}
+
+/* paintのanchorは本文より前の0幅inline box。字体のbaseline/text-topを保つ。 */
+.paint-anchor{display:inline-block;width:0;height:0;position:relative;vertical-align:baseline;pointer-events:none;user-select:none;-webkit-user-select:none}
+.paint-anchor.top{vertical-align:text-top}
+.paint-anchor svg{position:absolute;left:0;top:0;height:1em;overflow:visible}
+.paint-anchor text{font:inherit;fill:currentColor}
+.semantic{color:transparent}
+.semantic::selection,.semantic *::selection{color:transparent;background:Highlight}
+.paper{padding:1em 2em 2em}
+
+.sheet .paint-anchor.va{display:inline-block}
+.sheet .paint-anchor.vb{display:none}
+#k:checked ~ .page .sheet .paint-anchor.va{display:none}
+#k:checked ~ .page .sheet .paint-anchor.vb{display:inline-block}

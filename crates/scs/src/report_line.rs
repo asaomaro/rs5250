@@ -40,13 +40,18 @@ pub struct RuleLook {
 
 /// 原版と同じく先頭codepointだけを検査する。その他のunitや孤立surrogateは修復しない。
 pub fn displayable_char(input: &[u16]) -> Vec<u16> {
+    displayable_slice(input).to_vec()
+}
+/// 判定/rendererは可視化を借用し、巨大glyphのtextを一時cloneしない。
+pub(crate) fn displayable_slice(input: &[u16]) -> &[u16] {
     match code_point(input) {
-        None | Some(0..=0x1f | 0x7f..=0x9f | 0xfffd) => vec![32],
-        _ => input.to_vec(),
+        None | Some(0..=0x1f | 0x7f..=0x9f | 0xfffd) => &[32],
+        _ => input,
     }
 }
+
 /// 幅の所有元へ先頭scalarだけを渡す。後続の孤立unitで先頭の幅を変えない。
-fn wide(input: &[u16]) -> bool {
+pub(crate) fn wide(input: &[u16]) -> bool {
     code_point(input)
         .and_then(char::from_u32)
         .is_some_and(|ch| {
@@ -55,7 +60,7 @@ fn wide(input: &[u16]) -> bool {
         })
 }
 /// 同じ可視化を全ての読み直しへ適用し、未定義字や制御字を描画へ漏らさない。
-fn recode(byte: u8, reading: SbcsReading) -> Vec<u16> {
+pub(crate) fn recode(byte: u8, reading: SbcsReading) -> Vec<u16> {
     displayable_char(&[match reading {
         SbcsReading::Kana => katakana_char(byte),
         SbcsReading::Latin => latin_char(byte),
@@ -141,8 +146,6 @@ pub fn over_glyph_view(glyph: &OverGlyph, alt: Option<SbcsReading>) -> GlyphView
     }
 }
 /// 印字時のcolumnsを使ってpaintを読み直す。Unicode幅からSBCS/DBCSを推測しない。
-// T5のrendererが使用するprivate入口。deadcode回避のために公開APIへしない。
-#[allow(dead_code)]
 pub(crate) fn paint_glyph_view(glyph: &PaintGlyph, alt: Option<SbcsReading>) -> GlyphView {
     let (text, wide) = glyph_text(&glyph.text, glyph.raw, alt, Some(glyph.columns));
     GlyphView {
