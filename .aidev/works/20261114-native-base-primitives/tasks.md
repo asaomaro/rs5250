@@ -17,7 +17,7 @@ ECMAScript空白、UTF-16単位、CSV物理行、独立した幅表を一般的�
       対象: 新規 `reference/base-oracle/generate.mjs`、`contracts/base/{fixtures.json,README.md}`。参照: research A1〜A5
       依存: なし
       AC: AC1, AC2, AC3, AC4, AC5, AC6
-- [ ] T2: base crateと共通エラー・識別子を追加する
+- [x] T2: base crateと共通エラー・識別子を追加する
       対象: `Cargo.toml`、`Cargo.lock`、新規 `crates/base/{Cargo.toml,src/lib.rs,src/errors.rs,src/identifier.rs,src/whitespace.rs,tests/contracts.rs}`。参照: research A1,A2,A6
       依存: T1
       AC: AC1, AC2, AC6

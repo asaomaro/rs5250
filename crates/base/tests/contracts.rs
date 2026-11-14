@@ -1,0 +1,61 @@
+use serde_json::{Value, json};
+use std::error::Error;
+use ts5250_base::{
+    errors::{As400Error, ErrorCode},
+    identifier::{assert_identifier, is_valid_identifier},
+};
+
+fn fixtures() -> Value {
+    serde_json::from_str(include_str!("../../../contracts/base/fixtures.json"))
+        .expect("valid contract fixture")
+}
+
+#[test]
+fn error_vocabulary_matches_original() {
+    let fixture = fixtures();
+    let codes = fixture["error_codes"].as_array().unwrap();
+    assert_eq!(ErrorCode::ALL.len(), codes.len());
+    for (code, expected) in ErrorCode::ALL.iter().zip(codes) {
+        assert_eq!(code.as_str(), expected.as_str().unwrap());
+        assert_eq!(ErrorCode::parse(code.as_str()), Some(*code));
+        assert_eq!(ErrorCode::parse(&code.as_str().to_lowercase()), None);
+    }
+    for unknown in ["", "UNKNOWN", " CONFIG_ERROR", "CONFIG_ERROR "] {
+        assert_eq!(ErrorCode::parse(unknown), None);
+    }
+}
+
+#[test]
+fn errors_preserve_message_and_cause() {
+    let plain = As400Error::new(ErrorCode::ConfigError, "設定を確認してください");
+    assert!(plain.source().is_none());
+    let error = plain.with_cause(std::io::Error::other("underlying failure"));
+    assert_eq!(error.code(), ErrorCode::ConfigError);
+    assert_eq!(error.message(), "設定を確認してください");
+    assert_eq!(error.to_string(), "設定を確認してください");
+    assert_eq!(error.source().unwrap().to_string(), "underlying failure");
+    assert!(
+        error
+            .source()
+            .unwrap()
+            .downcast_ref::<std::io::Error>()
+            .is_some()
+    );
+}
+
+#[test]
+fn identifiers_match_original() {
+    for case in fixtures()["identifiers"].as_array().unwrap() {
+        let input = case["input"].as_str().unwrap();
+        assert_eq!(
+            is_valid_identifier(input),
+            case["valid"].as_bool().unwrap(),
+            "{input:?}"
+        );
+        let actual = match assert_identifier(input, case["what"].as_str().unwrap()) {
+            Ok(value) => json!({"ok":value}),
+            Err(error) => json!({"error":{"code":error.code().as_str(),"message":error.message()}}),
+        };
+        assert_eq!(actual, case["expected"], "{input:?}");
+    }
+}
