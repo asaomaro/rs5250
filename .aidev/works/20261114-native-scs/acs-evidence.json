@@ -1,0 +1,380 @@
+{
+  "scope": "actual ACS core with synthetic bytes and no communication/print service invocation",
+  "jpsUse": true,
+  "paths": [
+    "PrintSCS5250JPS.processSCS and resulting JPSPrintableCharacters",
+    "JPSCommand.process into JPSState and BufferedImage"
+  ],
+  "cases": [
+    {
+      "id": "ff-byte",
+      "ccsid": 37,
+      "input": [
+        193,
+        255,
+        194
+      ],
+      "parser_units": [
+        65,
+        32,
+        66
+      ],
+      "render_x": 54,
+      "char_advance": 18,
+      "cells": 3
+    },
+    {
+      "id": "plain",
+      "ccsid": 37,
+      "input": [
+        193,
+        194
+      ],
+      "parser_units": [
+        65,
+        66
+      ],
+      "render_x": 36,
+      "char_advance": 18,
+      "cells": 2
+    },
+    {
+      "id": "horizontal-tab",
+      "ccsid": 37,
+      "input": [
+        193,
+        5,
+        194
+      ],
+      "parser_units": [
+        65,
+        32,
+        66
+      ],
+      "render_x": 54,
+      "char_advance": 18,
+      "cells": 3
+    },
+    {
+      "id": "backspace-noop",
+      "ccsid": 37,
+      "input": [
+        193,
+        22,
+        194
+      ],
+      "parser_units": [
+        65,
+        66
+      ],
+      "render_x": 36,
+      "char_advance": 18,
+      "cells": 2
+    }
+  ],
+  "excluded_probe": {
+    "condition": "jpsUse absent",
+    "reason": "CodePage chose non-JPS conversion; not valid evidence for JPS"
+  },
+  "live_reference": "live-evidence.json",
+  "additional_observations": {
+    "scaling": [
+      {
+        "id": "normal",
+        "input_hex": [
+          "c1"
+        ],
+        "output": [
+          "codepage=037 property=37",
+          "remaining=0",
+          "JPSPrintableCharacters units=0041,",
+          "render_x=18.0 render_y=30.0 char_advance=18.0",
+          "ink_min_x=3 ink_min_y=12 ink_max_x=16 ink_max_y=29 sx=1.0 sy=1.0"
+        ]
+      },
+      {
+        "id": "wide",
+        "input_hex": [
+          "2b",
+          "fd",
+          "04",
+          "02",
+          "20",
+          "10",
+          "c1"
+        ],
+        "output": [
+          "codepage=037 property=37",
+          "remaining=0",
+          "JPSFontSizeScaling",
+          "JPSPrintableCharacters units=0041,",
+          "render_x=36.0 render_y=30.0 char_advance=18.0",
+          "ink_min_x=5 ink_min_y=12 ink_max_x=32 ink_max_y=29 sx=2.0 sy=1.0"
+        ]
+      },
+      {
+        "id": "tall",
+        "input_hex": [
+          "2b",
+          "fd",
+          "04",
+          "02",
+          "10",
+          "20",
+          "c1"
+        ],
+        "output": [
+          "codepage=037 property=37",
+          "remaining=0",
+          "JPSFontSizeScaling",
+          "JPSPrintableCharacters units=0041,",
+          "render_x=18.0 render_y=30.0 char_advance=18.0",
+          "ink_min_x=3 ink_min_y=18 ink_max_x=15 ink_max_y=53 sx=1.0 sy=2.0"
+        ]
+      },
+      {
+        "id": "half-height",
+        "input_hex": [
+          "2b",
+          "fd",
+          "04",
+          "02",
+          "10",
+          "08",
+          "c1"
+        ],
+        "output": [
+          "codepage=037 property=37",
+          "remaining=0",
+          "JPSFontSizeScaling",
+          "JPSPrintableCharacters units=0041,",
+          "render_x=18.0 render_y=30.0 char_advance=18.0",
+          "ink_min_x=3 ink_min_y=21 ink_max_x=16 ink_max_y=29 sx=1.0 sy=0.5"
+        ]
+      },
+      {
+        "id": "half-width",
+        "input_hex": [
+          "2b",
+          "fd",
+          "04",
+          "02",
+          "08",
+          "10",
+          "c1"
+        ],
+        "output": [
+          "codepage=037 property=37",
+          "remaining=0",
+          "JPSFontSizeScaling",
+          "JPSPrintableCharacters units=0041,",
+          "render_x=9.0 render_y=30.0 char_advance=18.0",
+          "ink_min_x=2 ink_min_y=12 ink_max_x=7 ink_max_y=29 sx=0.5 sy=1.0"
+        ]
+      }
+    ],
+    "controls": [
+      {
+        "ccsid": 930,
+        "id": "dbcs-control-trail",
+        "hex": [
+          "0e",
+          "45",
+          "0c",
+          "c1",
+          "0f",
+          "0c"
+        ],
+        "exit": 0,
+        "output": [
+          "codepage=930 property=930",
+          "remaining=0",
+          "completed_pages=2 rendered_pages=2 commands=5 printable_units=0 pending_commands=1"
+        ]
+      },
+      {
+        "ccsid": 930,
+        "id": "dbcs-odd-before-newline",
+        "hex": [
+          "0e",
+          "45",
+          "15",
+          "0f",
+          "c1",
+          "0c"
+        ],
+        "exit": 0,
+        "output": [
+          "codepage=930 property=930",
+          "remaining=0",
+          "completed_pages=1 rendered_pages=1 commands=6 printable_units=1 pending_commands=1"
+        ]
+      },
+      {
+        "ccsid": 37,
+        "id": "sbcs-shift",
+        "hex": [
+          "0e",
+          "c1",
+          "c2",
+          "0f",
+          "c3",
+          "0c"
+        ],
+        "exit": 0,
+        "output": [
+          "codepage=037 property=37",
+          "remaining=0",
+          "completed_pages=1 rendered_pages=1 commands=4 printable_units=2 pending_commands=1"
+        ]
+      },
+      {
+        "ccsid": 37,
+        "id": "truncated-transparent",
+        "hex": [
+          "c1",
+          "35",
+          "04",
+          "c2",
+          "0c"
+        ],
+        "exit": 0,
+        "output": [
+          "codepage=037 property=37",
+          "remaining=4",
+          "completed_pages=0 rendered_pages=0 commands=0 printable_units=0 pending_commands=1"
+        ]
+      }
+    ],
+    "charset": [
+      {
+        "ccsid": 290,
+        "hex": [
+          "0e",
+          "45",
+          "79",
+          "0f",
+          "c3",
+          "0c"
+        ],
+        "output": [
+          "codepage=290 property=930",
+          "remaining=0",
+          "completed_page",
+          "JPSShiftOut",
+          "JPSPrintableCharacters units=6a5f,",
+          "JPSShiftIn",
+          "JPSPrintableCharacters units=0043,",
+          "JPSInitialize",
+          "render_x=0.0 render_y=30.0 char_advance=18.0",
+          "ink_min_x=800 ink_min_y=200 ink_max_x=-1 ink_max_y=-1 sx=1.0 sy=1.0"
+        ]
+      },
+      {
+        "ccsid": 290,
+        "hex": [
+          "c1",
+          "ff",
+          "c2"
+        ],
+        "output": [
+          "codepage=290 property=930",
+          "remaining=0",
+          "JPSPrintableCharacters units=0041,0020,0042,",
+          "render_x=54.0 render_y=30.0 char_advance=18.0",
+          "ink_min_x=3 ink_min_y=12 ink_max_x=50 ink_max_y=29 sx=1.0 sy=1.0"
+        ]
+      },
+      {
+        "ccsid": 37,
+        "hex": [
+          "0e",
+          "c1",
+          "c2",
+          "0f",
+          "c3",
+          "0c"
+        ],
+        "output": [
+          "codepage=037 property=37",
+          "remaining=0",
+          "completed_page",
+          "JPSShiftOut",
+          "JPSPrintableCharacters units=000e,",
+          "JPSShiftIn",
+          "JPSPrintableCharacters units=0043,",
+          "JPSInitialize",
+          "render_x=0.0 render_y=30.0 char_advance=18.0",
+          "ink_min_x=800 ink_min_y=200 ink_max_x=-1 ink_max_y=-1 sx=1.0 sy=1.0"
+        ]
+      },
+      {
+        "ccsid": 37,
+        "hex": [
+          "0e",
+          "c4",
+          "c5",
+          "0f",
+          "c3",
+          "0c"
+        ],
+        "output": [
+          "codepage=037 property=37",
+          "remaining=0",
+          "completed_page",
+          "JPSShiftOut",
+          "JPSPrintableCharacters units=000e,",
+          "JPSShiftIn",
+          "JPSPrintableCharacters units=0043,",
+          "JPSInitialize",
+          "render_x=0.0 render_y=30.0 char_advance=18.0",
+          "ink_min_x=800 ink_min_y=200 ink_max_x=-1 ink_max_y=-1 sx=1.0 sy=1.0"
+        ]
+      },
+      {
+        "ccsid": 37,
+        "hex": [
+          "0e",
+          "c6",
+          "c7",
+          "0f",
+          "c3",
+          "0c"
+        ],
+        "output": [
+          "codepage=037 property=37",
+          "remaining=0",
+          "completed_page",
+          "JPSShiftOut",
+          "JPSPrintableCharacters units=000e,",
+          "JPSShiftIn",
+          "JPSPrintableCharacters units=0043,",
+          "JPSInitialize",
+          "render_x=0.0 render_y=30.0 char_advance=18.0",
+          "ink_min_x=800 ink_min_y=200 ink_max_x=-1 ink_max_y=-1 sx=1.0 sy=1.0"
+        ]
+      }
+    ],
+    "tail_without_ff": {
+      "input": [
+        193
+      ],
+      "completed_pages": 0,
+      "next_page_result": 1,
+      "pending_commands": 1
+    },
+    "unmapped_1399": {
+      "input": [
+        14,
+        64,
+        65,
+        15,
+        12
+      ],
+      "printable_units": [
+        12539
+      ],
+      "note": "C1C2 is mapped in 1399; this pair was checked separately"
+    }
+  }
+}

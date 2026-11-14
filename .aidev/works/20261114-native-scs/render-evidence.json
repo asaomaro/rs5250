@@ -1,0 +1,63 @@
+{
+  "scope": "synthetic HTML, real native engines, no production JavaScript",
+  "keyboard": {
+    "engines": [
+      "Linux WebKitGTK 4.1",
+      "Windows Tauri WebView2"
+    ],
+    "sequence": [
+      "focus theme",
+      "Space checks theme and preserves focus",
+      "Tab enters checked font g0",
+      "Right selects and focuses g1",
+      "Tab enters checked page pg0",
+      "Right selects page pg1 and displays page2"
+    ],
+    "trusted_keydown": true,
+    "original_overlay_units": [
+      65393
+    ],
+    "original_host_units": [
+      97
+    ],
+    "first_gtk_test_widget_send_key_probe": "excluded because no key arrived in the DOM",
+    "windows_string_console_probe": "repeated with unit arrays to avoid console encoding changes"
+  },
+  "svg": {
+    "text_top_anchor_and_text_before_edge_for_scale_y_gt_1": "confirmed in both engines",
+    "baseline_anchor_for_scale_y_le_1": "confirmed in both engines",
+    "svg_viewport": "baseColumns ch x 1em, text x=50%, text-anchor=middle",
+    "linux_font": "40px monospace, 1ch24px",
+    "linux_scaled_centers": [
+      24,
+      48
+    ],
+    "windows_font": "40px monospace, 1ch20px",
+    "windows_glyph_rect_left_matches_cell": true,
+    "excluded_candidates": [
+      "WebKit SVG fill-box scaleY origin",
+      "WebKit percentage x with viewport height0",
+      "WebKit CSS x with viewport height0"
+    ],
+    "layout": {
+      "unexpanded_sheet": [
+        200,
+        54
+      ],
+      "expanded_sheet": [
+        280,
+        110
+      ],
+      "expanded_paper_client": [
+        210,
+        110
+      ],
+      "expanded_paper_scroll": [
+        280,
+        110
+      ],
+      "visual_overflow_alone_extends_scroll": false
+    },
+    "pixel_identity_across_fonts_claimed": false
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "scope": "original SCS and ACS core, existing live spool read only",
+  "configured_ccsid": 273,
+  "independent_spool_ccsid_verified": false,
+  "observations": {
+    "raw_bytes": 3589,
+    "two_reads_equal": true,
+    "original_pages": 3,
+    "original_repeat_equal": true,
+    "acs_parser_remaining": 0,
+    "acs_completed_pages": 3,
+    "acs_rendered_pages": 3,
+    "acs_commands": 291,
+    "acs_printable_utf16_units": 3147,
+    "acs_pending_commands": 1
+  },
+  "host_artifacts_created": false,
+  "host_artifacts_deleted": false,
+  "identifiers_or_contents_saved": false
+}

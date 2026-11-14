@@ -1,0 +1,99 @@
+# 決定記録
+
+## D1: 親T9の次の領域としてSCS全公開面を調査する
+
+- 背景: base/EBCDICとbase共有機能を完了し、親T9にはSCSが残る。ユーザーはタスクcommit後も停止しない継続を指定している
+- 決定: full × autonomousのnative-scsを起こし、原版のdecoder/report-line/spool-htmlをrequirements→researchから確定する。共有基盤workを依存に持つ
+- 理由 / 代替案: 未特定のSCSを既存知識だけで移植せず、ACS原典/観測、公開型と全状態・安全な実機手段を先に確認するため
+- 影響: まだ製品実装へ進まない。UI結線/実プリンター操作/hostserver取得等は後続のまま保持し、local commit単位で継続する。charterは本PJに存在しない
+
+## D2: 生成HTMLの操作も要件へ含める
+
+- 背景: rootが原版spool-htmlを直読し、生成HTMLにCSSだけのtheme/SO・SI/読み/font/ページ操作があることを確認した。最初の内部doccheckは0件だったが、この出力も操作部品に当たる
+- 決定: 原版を継承する相互作用AC-I1〜I5をrequirementsへ追加し、再度独立点検する。未確認の操作経路はresearch/testで実行確認する
+- 理由 / 代替案: アプリUIを対象外とするだけでは生成HTMLの使いやすさを検証から落としてしまうため。新しい操作方針をユーザーへ問わず既存の意味を引き継ぐ
+- 影響: researchでUI規範とNodeなしDOM/native検証手段を調べ、HTMLの自己完結性とフォーカス/キーボードも確認する
+
+## D3: 既知の倍率損失を原版互換として固定せず、追加の印字履歴を設計する
+
+- 背景: rootの原版実行と内部追跡で、SFSSの横2倍/縦倍率がLogicalPageに残らず、字形と末尾占有が復元不能と判明した。設計の事前対抗レビューもcellへのscale追加だけではstash/半桁/上書きの旧倍率を救えないと反証した
+- 決定: `lines/raw/shifts/decor` の既存本文契約を残しながら、scaled行の全印字を順序付きoptional paintとして持つ追加modelをdesignで具体化する。paintを採用する描画は旧glyphと二重描画しない。row全履歴を内部保持し、rawは各glyph自身、SBCS/DBCSの基礎占有幅と横/縦倍率・縦基準点・描画extentを失わない
+- 理由 / 代替案: 原版baselineだけを先に完成させ既知損失を後回しにする案Aより、構造を直す案BがACS優先に整合する。本文と描画の役割を分ければ、検索/コピーの既存値を保って失われた描画情報を保持できる
+- 影響: HTMLと後続の画面/PDFは同じpaint意味を使う。縦基準点はACSの実クラス/BufferedImageとnative CSS/SVGのprototypeで検証し、未確定のまま承認しない。全ACS書式をこのworkへ広げず、原版未対応は明記する
+
+## D4: 過去の0xFF無視を撤回し、原典と複数観測に従う
+
+- 背景: 原版scs.tsの0xFF無視はコメント自身が未確認と明記していた。rootのACS JPS parserはC1 FF C2から空白を含む3文字を返し、別JPS描画も3文字分進んだ。原版はAB/cols2となった
+- 決定: SBCS印字中の0xFFを無視する過去判断を新Rustでは採用せず、確認したJPSの空白1桁として扱う。raw byteは保持し、DBCS pairの中のFFとは別に扱う。元の結果もfixtureへ保存する
+- 理由 / 代替案: 未確認の古い判断より原典/複数実行が上位であり、無視は後続の字の位置を変えるため。jpsUse未指定だった初回probeは別変換経路なので根拠に使わない
+- 影響: 原版との意図した差を専用契約で検証する。ACSを紙に出した結果や全CCSID/全設定の一致とは主張せず、確認した設定を記す
+
+## D5: 原版HTMLの重ね字切替差を修正対象にする
+
+- 背景: rootが合成latin本文a/raw81と重ね字a/raw81を生成し、HTML出力・実WebKit・実WebView2で重ね字が初期状態から反対読みｱに固定されることを確認した
+- 決定: 本文と同じ現在選択に従って重ね字/paintのSBCSを読み直す描画を設計し、旧HTMLの結果を参照履歴として残す
+- 理由 / 代替案: 同じ論理ページを画面とHTMLで扱う目的に反し、rawを持つのに選択を反映しないため。原版HTMLのbyte一致を理由にこの差を正しい仕様としない
+- 影響: 原版HTMLとの比較は意図した変更箇所を分け、native操作で本文/重ね字/paintが一緒に切り替わることを確認する
+
+## D6: DBCS途中の制御を後続byteとして食わず、不完全命令を途中適用しない
+
+- 背景: 原版はDBCS先頭が40以上なら後続byteを無条件消費し、SO45/FF/C1/SI/FFから改ページを失う。rootの実ACSは同入力で空の2ページを確定し描画も2ページを認識した。TRN長さ4にbody2byteだけの入力はACSがremaining4で止まり未完TRNを適用しない
+- 決定: DBCS後続が40未満なら未完成の先頭だけを捨て、制御を次に解釈する。命令の必要byteが不足していればその命令を適用せず、処理済みの本文は保持して終了する
+- 理由 / 代替案: 破損入力で同期や改ページを失わず、実ACSのcheckLength/printable分割に従うため。原版の部分TRNや不完全SFSSの途中更新を正しい契約として持ち込まない
+- 影響: 原版結果とACS結果を別に保存し、全EOF位置・DBCS後続制御の回帰を加える。通常の有効な入力の契約とは区別する
+
+## D7: ACSが本文を捨てる確認済みの経路には合わせない
+
+- 背景: rootのACSコアはFFなしC1をpending commandに保持する一方、completed0/Printable.NO_SUCH_PAGE=1で描画対象にせず、close原典もpendingをpageへ積まない。SBCS37のSO内C1C2/C4C5/C6C7はどれも同じU+000Eへ写り、元の別々の文字を保持しない
+- 決定: FF後/FFなしの処理済み本文を末尾pageとして残す原版の方針を維持する。純SBCSの37/273ではSO/SIを無操作とし元のSBCS文字を保持する。DBCSがあるfamilyのSO/SIとは区別する
+- 理由 / 代替案: ACSと原版の単なる相違ではなく、異なる入力文字や末尾本文の情報が実コアで失われることを観測したため、AGENTSの情報損失例外を適用する。紙への実印刷を観測したと誤記しない
+- 影響: 例外を明示した合成fixtureとACSコア事実を残す。全ACS印刷書式や全設定の一致を主張しない
+
+## D8: SCSの290選択でもDBCSを読めるようにする
+
+- 背景: 正しいACS設定SESSION_CODE_PAGE930/codePageKey KEY_JAPAN_KATAKANAではCodePage.getCodePage=290となり、SO4579/SIから機(U+6A5F)を復号する。原版codec290はSBCSだけなのでSCSがこれを再現しない。rootは290/930のSBCS全256byteが同じことも確認した
+- 決定: SCSの290ではSBCSを290のまま、DBCS pairを930の表から扱う。ebcdicのpure290 codec自体は変えず、SCSのdevice文脈で組み合わせる。1027は原版の純SBCS入力として保持する
+- 理由 / 代替案: ACSの有効な設定を、現在のcodec構造を理由に拒まないため。裸のSESSION_CODE_PAGE1027/key USは有効ACS設定の根拠にならず、初回のそのprobe結果を1027の正典へ使わない
+- 影響: 290のSO/SIは原版との修正差。legacy aliasは引き続きcodec canonical化し、ACS UI設定としての支持とは区別する
+
+## D9: native SVGの実測条件を構造へ反映する
+
+- 背景: 両OS実WebViewで縦拡大のfont-top/baseline基準を測り、SVG fill-box方式と高さ0のpercentage中央はWebKitで成立しないと判明した。またvisual overflowだけではpaper scroll領域が増えない
+- 決定: sY>1はtext-top anchor/text-before-edge、sY<=1はbaseline anchor/alphabeticを使い、SVG viewportをbaseColumns ch×1emとしてx50%で中央に置く。印字extentを別に持ち、sheetのlayout幅/高さも確保する
+- 理由 / 代替案: JSにfont寸法を依存させず、両native engineで確認した規則を使うため。fontやエンジンの違いを固定pxや未実測のtransform-boxで埋めない
+- 影響: HTMLと後続consumerの描画仕様を共有する。native試験は全候補/基準点/extentとclipを確認し、全fontのpixel同一とは主張しない
+
+## D10: 日本語DBCSの未定義pair表示を実ACSへ合わせる
+
+- 背景: rootがCodePage::fakeDisplayDBCharの原典を確認し、未定義U+FFFDはJapan時U+30FBへ写すことを直読した。実JPS parserも930のSO C1C2 SIからU+30FBを返した。原版はcodecのU+FFFDをそのまま出し、report-lineで半角空白へ落としていた
+- 決定: SCSの日本語DBCS familyでpairの復号結果U+FFFDを表示用U+30FBへ変える。ebcdicの一般codec自体の戻り値は変えず、SCSの表示文脈で処理する
+- 理由 / 代替案: 原版のコメントや表示近似より実ACSの表示と2桁占有が上位であるため。DBCS途中制御の先頭廃棄（D6）は未定義の完全pairとは区別する
+- 影響: 未定義pairの原版値と修正後を契約で区別し、paintでも印字時columns2を保持する
+
+## D11: 対抗レビューの資源増幅とraw-only読み差を閉じる
+
+- 背景: 設計対抗レビューround1でshould2。glyph/cellだけでは縦罫線増幅やSO/SI/空行storageを課金できず、本文だけの読み差判定では半幅raw-only glyphを操作できない。rootも半幅a/raw81の原版HTMLにreading checkboxが無いことを実行確認した
+- 決定: deco record/row slotの明示累積予算と課金単位を追加し、掛算を含め確保前に検査する。読み差は本文、描くlegacy glyph、採用paintを含めて判定する
+- 理由 / 代替案: 『上限を守る』という方針だけでは実装できず、文字が無い入力でも確保が増えるため。対象がraw-onlyでも選択操作を露出する必要がある
+- 影響: 小予算の縦線/横線/mark/疎な行の反例と、raw-only glyph/paintの初期選択/同期を試験へ加え、設計を再点検する
+
+## D12: 共有空白と予算を一元化して構造設計へ進む
+
+- 背景: SCSの末尾trimもECMAScript空白であり、既存baseのprivate whitespaceと同じ集合を使う。decoder/rendererの資源とpaint/本文の協調は複数moduleをまたぐ
+- 決定: base whitespaceのmodule/関数だけをpublicにして集合は変更せず、SCSではprivate budget moduleを共有する。design承認後architectureを挟み、単一model/課金境界と描画経路を固める
+- 理由 / 代替案: 空白表や資源カウンタをdecoder/rendererごと複製せず、BOM/NEL・装飾増幅・本文とpaintの乖離を防ぐため。内部doccheck round2のnitは1decodeと1renderの累積単位を分けて解消した
+- 影響: research A4/A6にwhitespace/budgetを追記し、タスク対象を具体化する。設計対抗review round2は0件。外部一次資料はrootの確認だけに基づく
+
+## D13: SCS内のserial taskと最終testの境界を固定する
+
+- 背景: decoder/report/rendererは同じmodelとlib/fixtureを共有し、独立なsubtaskより段階commitが適する。検証用exampleもNodeなしで実機/HTMLを確認する入口になる
+- 決定: T1〜T7をタスク別に実装・独立点検・local commitし、T8だけtest工程で消化する。T8未チェックでcoding承認してよく、taskcheck分母には含めない。examplesはdecoderのstdin検証と固定合成HTML保存に限定する
+- 理由 / 代替案: 未検証のCLIやfake passed/ignored helperを増やさず、検証を再現可能な成果物へ接続し、タスク境界を混ぜないため
+- 影響: 新しいHTML検証をsmokeCommandsへ追加し、両OSでexamplesもbuildする。全体移行の完了とは区別し、T8成功前のSCS完了宣言はしない
+
+## D14: wide継続桁への再印字もpaintの対象にする
+
+- 背景: T1の原版契約にはwide継続桁の上書きがある。stashは継続の空cellをglyphにしないので、legacy decor.glyphsの有無だけでpaintを選ぶと印字区間の重なりを見落とす
+- 決定: paint判定の再印字は、その行の過去の最大印字右端より前へ来る印字を含める。描画区間の全履歴走査はせず最大右端で保守的に判定し、全履歴を順序通り保持する既存方針を具体化する
+- 理由 / 代替案: D3の『本文から印字を復元しない』構造を、旧decorが作られない上書きにも適用するため。偽陰性より少し多いpaint行を許し、二乗の履歴走査を避ける
+- 影響: designの必要行判定を明記し、継続桁上書きの独立契約/二重描画試験へ含める。task対象外の探索は行っていない

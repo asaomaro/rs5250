@@ -1,0 +1,2047 @@
+{
+  "schema_version": 1,
+  "scope": "independent native targets, never claimed as observations of the original implementation",
+  "evidence_work": "20261114-native-scs",
+  "evidence": [
+    "acs-evidence.json",
+    "live-evidence.json",
+    "design-counterreview.md"
+  ],
+  "value_model": "Actual test projection is a JSON array of jobs, each a page array. Text is raw UTF16 units; optional missing fields stay absent and missing array values are null. Paint columns/scales/origin are normalized to numeric widths/factors and baseline|font_top. Each JSON pointer is checked exactly; page counts are exact. Floating targets here use exactly representable halves/integers. Complete original outcomes remain in fixtures.json. A check with length instead of equal requires an exact array length. Numeric leaves compare IEEE numeric values, independent of JSON integer/float storage; all such targets are exact halves/integers.",
+  "cases": [
+    {
+      "id": "ff-space-37",
+      "ccsid": 37,
+      "jobs": [
+        [
+          193,
+          255,
+          194
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/rows",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/cols",
+          "equal": 3
+        },
+        {
+          "pointer": "/0/0/lines",
+          "equal": [
+            [
+              65,
+              32,
+              66
+            ]
+          ]
+        },
+        {
+          "pointer": "/0/0/raw",
+          "equal": [
+            [
+              193,
+              255,
+              194
+            ]
+          ]
+        }
+      ],
+      "decisions": [
+        "D4"
+      ]
+    },
+    {
+      "id": "ff-space-273",
+      "ccsid": 273,
+      "jobs": [
+        [
+          193,
+          255,
+          194
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/rows",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/cols",
+          "equal": 3
+        },
+        {
+          "pointer": "/0/0/lines",
+          "equal": [
+            [
+              65,
+              32,
+              66
+            ]
+          ]
+        },
+        {
+          "pointer": "/0/0/raw",
+          "equal": [
+            [
+              193,
+              255,
+              194
+            ]
+          ]
+        }
+      ],
+      "decisions": [
+        "D4"
+      ]
+    },
+    {
+      "id": "ff-space-290",
+      "ccsid": 290,
+      "jobs": [
+        [
+          193,
+          255,
+          194
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/rows",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/cols",
+          "equal": 3
+        },
+        {
+          "pointer": "/0/0/lines",
+          "equal": [
+            [
+              65,
+              32,
+              66
+            ]
+          ]
+        },
+        {
+          "pointer": "/0/0/raw",
+          "equal": [
+            [
+              193,
+              255,
+              194
+            ]
+          ]
+        }
+      ],
+      "decisions": [
+        "D4"
+      ]
+    },
+    {
+      "id": "ff-space-1027",
+      "ccsid": 1027,
+      "jobs": [
+        [
+          193,
+          255,
+          194
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/rows",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/cols",
+          "equal": 3
+        },
+        {
+          "pointer": "/0/0/lines",
+          "equal": [
+            [
+              65,
+              32,
+              66
+            ]
+          ]
+        },
+        {
+          "pointer": "/0/0/raw",
+          "equal": [
+            [
+              193,
+              255,
+              194
+            ]
+          ]
+        }
+      ],
+      "decisions": [
+        "D4"
+      ]
+    },
+    {
+      "id": "ff-space-930",
+      "ccsid": 930,
+      "jobs": [
+        [
+          193,
+          255,
+          194
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/rows",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/cols",
+          "equal": 3
+        },
+        {
+          "pointer": "/0/0/lines",
+          "equal": [
+            [
+              65,
+              32,
+              66
+            ]
+          ]
+        },
+        {
+          "pointer": "/0/0/raw",
+          "equal": [
+            [
+              193,
+              255,
+              194
+            ]
+          ]
+        }
+      ],
+      "decisions": [
+        "D4"
+      ]
+    },
+    {
+      "id": "ff-space-939",
+      "ccsid": 939,
+      "jobs": [
+        [
+          193,
+          255,
+          194
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/rows",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/cols",
+          "equal": 3
+        },
+        {
+          "pointer": "/0/0/lines",
+          "equal": [
+            [
+              65,
+              32,
+              66
+            ]
+          ]
+        },
+        {
+          "pointer": "/0/0/raw",
+          "equal": [
+            [
+              193,
+              255,
+              194
+            ]
+          ]
+        }
+      ],
+      "decisions": [
+        "D4"
+      ]
+    },
+    {
+      "id": "ff-space-1399",
+      "ccsid": 1399,
+      "jobs": [
+        [
+          193,
+          255,
+          194
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/rows",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/cols",
+          "equal": 3
+        },
+        {
+          "pointer": "/0/0/lines",
+          "equal": [
+            [
+              65,
+              32,
+              66
+            ]
+          ]
+        },
+        {
+          "pointer": "/0/0/raw",
+          "equal": [
+            [
+              193,
+              255,
+              194
+            ]
+          ]
+        }
+      ],
+      "decisions": [
+        "D4"
+      ]
+    },
+    {
+      "id": "ff-space-5026",
+      "ccsid": 5026,
+      "jobs": [
+        [
+          193,
+          255,
+          194
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/rows",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/cols",
+          "equal": 3
+        },
+        {
+          "pointer": "/0/0/lines",
+          "equal": [
+            [
+              65,
+              32,
+              66
+            ]
+          ]
+        },
+        {
+          "pointer": "/0/0/raw",
+          "equal": [
+            [
+              193,
+              255,
+              194
+            ]
+          ]
+        }
+      ],
+      "decisions": [
+        "D4"
+      ]
+    },
+    {
+      "id": "ff-space-5035",
+      "ccsid": 5035,
+      "jobs": [
+        [
+          193,
+          255,
+          194
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/rows",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/cols",
+          "equal": 3
+        },
+        {
+          "pointer": "/0/0/lines",
+          "equal": [
+            [
+              65,
+              32,
+              66
+            ]
+          ]
+        },
+        {
+          "pointer": "/0/0/raw",
+          "equal": [
+            [
+              193,
+              255,
+              194
+            ]
+          ]
+        }
+      ],
+      "decisions": [
+        "D4"
+      ]
+    },
+    {
+      "id": "ff-space-931",
+      "ccsid": 931,
+      "jobs": [
+        [
+          193,
+          255,
+          194
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/rows",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/cols",
+          "equal": 3
+        },
+        {
+          "pointer": "/0/0/lines",
+          "equal": [
+            [
+              65,
+              32,
+              66
+            ]
+          ]
+        },
+        {
+          "pointer": "/0/0/raw",
+          "equal": [
+            [
+              193,
+              255,
+              194
+            ]
+          ]
+        }
+      ],
+      "decisions": [
+        "D4"
+      ]
+    },
+    {
+      "id": "dbcs-control-trail",
+      "ccsid": 930,
+      "jobs": [
+        [
+          14,
+          69,
+          12,
+          193,
+          15,
+          12
+        ]
+      ],
+      "expected_page_counts": [
+        2
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/rows",
+          "equal": 0
+        },
+        {
+          "pointer": "/0/0/cols",
+          "equal": 0
+        },
+        {
+          "pointer": "/0/0/lines",
+          "equal": []
+        },
+        {
+          "pointer": "/0/1/rows",
+          "equal": 0
+        },
+        {
+          "pointer": "/0/1/lines",
+          "equal": []
+        }
+      ],
+      "decisions": [
+        "D6"
+      ]
+    },
+    {
+      "id": "dbcs-odd-before-newline",
+      "ccsid": 930,
+      "jobs": [
+        [
+          14,
+          69,
+          21,
+          15,
+          193,
+          12
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/rows",
+          "equal": 2
+        },
+        {
+          "pointer": "/0/0/cols",
+          "equal": 2
+        },
+        {
+          "pointer": "/0/0/lines",
+          "equal": [
+            [],
+            [
+              32,
+              65
+            ]
+          ]
+        },
+        {
+          "pointer": "/0/0/raw",
+          "equal": [
+            [],
+            [
+              null,
+              193
+            ]
+          ]
+        }
+      ],
+      "decisions": [
+        "D6"
+      ]
+    },
+    {
+      "id": "truncated-transparent",
+      "ccsid": 37,
+      "jobs": [
+        [
+          193,
+          53,
+          4,
+          194,
+          12
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/cols",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/lines",
+          "equal": [
+            [
+              65
+            ]
+          ]
+        },
+        {
+          "pointer": "/0/0/raw",
+          "equal": [
+            [
+              193
+            ]
+          ]
+        }
+      ],
+      "decisions": [
+        "D6",
+        "D7"
+      ]
+    },
+    {
+      "id": "unterminated-tail",
+      "ccsid": 37,
+      "jobs": [
+        [
+          193
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/rows",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/cols",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/lines",
+          "equal": [
+            [
+              65
+            ]
+          ]
+        }
+      ],
+      "decisions": [
+        "D7"
+      ]
+    },
+    {
+      "id": "sbcs-shifts-retain-information",
+      "ccsid": 37,
+      "jobs": [
+        [
+          14,
+          193,
+          194,
+          15,
+          195,
+          12
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/cols",
+          "equal": 3
+        },
+        {
+          "pointer": "/0/0/lines",
+          "equal": [
+            [
+              65,
+              66,
+              67
+            ]
+          ]
+        }
+      ],
+      "decisions": [
+        "D7"
+      ]
+    },
+    {
+      "id": "katakana-290-dbcs",
+      "ccsid": 290,
+      "jobs": [
+        [
+          14,
+          69,
+          121,
+          15,
+          195
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/cols",
+          "equal": 5
+        },
+        {
+          "pointer": "/0/0/lines",
+          "equal": [
+            [
+              32,
+              27231,
+              32,
+              67
+            ]
+          ]
+        },
+        {
+          "pointer": "/0/0/raw",
+          "equal": [
+            [
+              null,
+              null,
+              null,
+              null,
+              195
+            ]
+          ]
+        },
+        {
+          "pointer": "/0/0/shifts/0",
+          "equal": [
+            {
+              "col": 1,
+              "width": 1,
+              "kind": "so"
+            },
+            {
+              "col": 4,
+              "width": 1,
+              "kind": "si"
+            }
+          ]
+        }
+      ],
+      "decisions": [
+        "D8"
+      ]
+    },
+    {
+      "id": "japan-unmapped-pair-290",
+      "ccsid": 290,
+      "jobs": [
+        [
+          14,
+          193,
+          194,
+          15,
+          12
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/cols",
+          "equal": 3
+        },
+        {
+          "pointer": "/0/0/lines",
+          "equal": [
+            [
+              32,
+              12539
+            ]
+          ]
+        }
+      ],
+      "decisions": [
+        "D10"
+      ]
+    },
+    {
+      "id": "japan-unmapped-pair-930",
+      "ccsid": 930,
+      "jobs": [
+        [
+          14,
+          193,
+          194,
+          15,
+          12
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/cols",
+          "equal": 3
+        },
+        {
+          "pointer": "/0/0/lines",
+          "equal": [
+            [
+              32,
+              12539
+            ]
+          ]
+        }
+      ],
+      "decisions": [
+        "D10"
+      ]
+    },
+    {
+      "id": "japan-unmapped-pair-939",
+      "ccsid": 939,
+      "jobs": [
+        [
+          14,
+          193,
+          194,
+          15,
+          12
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/cols",
+          "equal": 3
+        },
+        {
+          "pointer": "/0/0/lines",
+          "equal": [
+            [
+              32,
+              12539
+            ]
+          ]
+        }
+      ],
+      "decisions": [
+        "D10"
+      ]
+    },
+    {
+      "id": "japan-unmapped-pair-1399",
+      "ccsid": 1399,
+      "jobs": [
+        [
+          14,
+          64,
+          65,
+          15,
+          12
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/cols",
+          "equal": 3
+        },
+        {
+          "pointer": "/0/0/lines",
+          "equal": [
+            [
+              32,
+              12539
+            ]
+          ]
+        }
+      ],
+      "decisions": [
+        "D10"
+      ],
+      "evidence_note": "C1C2 is mapped in 1399; use independently verified unmapped 4041 instead"
+    },
+    {
+      "id": "japan-unmapped-pair-5026",
+      "ccsid": 5026,
+      "jobs": [
+        [
+          14,
+          193,
+          194,
+          15,
+          12
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/cols",
+          "equal": 3
+        },
+        {
+          "pointer": "/0/0/lines",
+          "equal": [
+            [
+              32,
+              12539
+            ]
+          ]
+        }
+      ],
+      "decisions": [
+        "D10"
+      ]
+    },
+    {
+      "id": "japan-unmapped-pair-5035",
+      "ccsid": 5035,
+      "jobs": [
+        [
+          14,
+          193,
+          194,
+          15,
+          12
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/cols",
+          "equal": 3
+        },
+        {
+          "pointer": "/0/0/lines",
+          "equal": [
+            [
+              32,
+              12539
+            ]
+          ]
+        }
+      ],
+      "decisions": [
+        "D10"
+      ]
+    },
+    {
+      "id": "japan-unmapped-pair-931",
+      "ccsid": 931,
+      "jobs": [
+        [
+          14,
+          193,
+          194,
+          15,
+          12
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/cols",
+          "equal": 3
+        },
+        {
+          "pointer": "/0/0/lines",
+          "equal": [
+            [
+              32,
+              12539
+            ]
+          ]
+        }
+      ],
+      "decisions": [
+        "D10"
+      ]
+    },
+    {
+      "id": "double-width",
+      "ccsid": 37,
+      "jobs": [
+        [
+          43,
+          253,
+          4,
+          2,
+          32,
+          16,
+          193
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/rows",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/cols",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/text",
+          "equal": [
+            65
+          ]
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/x",
+          "equal": 0
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/columns",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/scale_x",
+          "equal": 2
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/scale_y",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/origin",
+          "equal": "baseline"
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/raw",
+          "equal": 193
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs",
+          "length": 1
+        }
+      ],
+      "decisions": [
+        "D3",
+        "D9"
+      ]
+    },
+    {
+      "id": "double-height",
+      "ccsid": 37,
+      "jobs": [
+        [
+          43,
+          253,
+          4,
+          2,
+          16,
+          32,
+          193
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/rows",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/cols",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/text",
+          "equal": [
+            65
+          ]
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/x",
+          "equal": 0
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/columns",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/scale_x",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/scale_y",
+          "equal": 2
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/origin",
+          "equal": "font_top"
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/raw",
+          "equal": 193
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs",
+          "length": 1
+        }
+      ],
+      "decisions": [
+        "D3",
+        "D9"
+      ]
+    },
+    {
+      "id": "double-both",
+      "ccsid": 37,
+      "jobs": [
+        [
+          43,
+          253,
+          4,
+          2,
+          32,
+          32,
+          193
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/rows",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/cols",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/text",
+          "equal": [
+            65
+          ]
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/x",
+          "equal": 0
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/columns",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/scale_x",
+          "equal": 2
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/scale_y",
+          "equal": 2
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/origin",
+          "equal": "font_top"
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/raw",
+          "equal": 193
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs",
+          "length": 1
+        }
+      ],
+      "decisions": [
+        "D3",
+        "D9"
+      ]
+    },
+    {
+      "id": "half-width",
+      "ccsid": 37,
+      "jobs": [
+        [
+          43,
+          253,
+          4,
+          2,
+          8,
+          16,
+          193
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/rows",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/cols",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/text",
+          "equal": [
+            65
+          ]
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/x",
+          "equal": 0
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/columns",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/scale_x",
+          "equal": 0.5
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/scale_y",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/origin",
+          "equal": "baseline"
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/raw",
+          "equal": 193
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs",
+          "length": 1
+        }
+      ],
+      "decisions": [
+        "D3",
+        "D9"
+      ]
+    },
+    {
+      "id": "half-height",
+      "ccsid": 37,
+      "jobs": [
+        [
+          43,
+          253,
+          4,
+          2,
+          16,
+          8,
+          193
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/rows",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/cols",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/text",
+          "equal": [
+            65
+          ]
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/x",
+          "equal": 0
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/columns",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/scale_x",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/scale_y",
+          "equal": 0.5
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/origin",
+          "equal": "baseline"
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/raw",
+          "equal": 193
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs",
+          "length": 1
+        }
+      ],
+      "decisions": [
+        "D3",
+        "D9"
+      ]
+    },
+    {
+      "id": "half-then-double-at-half-column",
+      "ccsid": 37,
+      "jobs": [
+        [
+          43,
+          253,
+          4,
+          2,
+          8,
+          16,
+          193,
+          43,
+          253,
+          4,
+          2,
+          32,
+          16,
+          194
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/lines",
+          "equal": [
+            []
+          ]
+        },
+        {
+          "pointer": "/0/0/cols",
+          "equal": 3
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/text",
+          "equal": [
+            65
+          ]
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/x",
+          "equal": 0
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/columns",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/scale_x",
+          "equal": 0.5
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/scale_y",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/origin",
+          "equal": "baseline"
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/raw",
+          "equal": 193
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/1/text",
+          "equal": [
+            66
+          ]
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/1/x",
+          "equal": 0.5
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/1/columns",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/1/scale_x",
+          "equal": 2
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/1/scale_y",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/1/origin",
+          "equal": "baseline"
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/1/raw",
+          "equal": 194
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs",
+          "length": 2
+        }
+      ],
+      "decisions": [
+        "D3",
+        "D9"
+      ]
+    },
+    {
+      "id": "double-then-overprint-normal",
+      "ccsid": 37,
+      "jobs": [
+        [
+          43,
+          253,
+          4,
+          2,
+          32,
+          16,
+          193,
+          13,
+          43,
+          253,
+          4,
+          2,
+          16,
+          16,
+          194
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/lines",
+          "equal": [
+            [
+              66
+            ]
+          ]
+        },
+        {
+          "pointer": "/0/0/cols",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/text",
+          "equal": [
+            65
+          ]
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/x",
+          "equal": 0
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/columns",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/scale_x",
+          "equal": 2
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/scale_y",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/origin",
+          "equal": "baseline"
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/raw",
+          "equal": 193
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/1/text",
+          "equal": [
+            66
+          ]
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/1/x",
+          "equal": 0
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/1/columns",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/1/scale_x",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/1/scale_y",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/1/origin",
+          "equal": "baseline"
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/1/raw",
+          "equal": 194
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs",
+          "length": 2
+        }
+      ],
+      "decisions": [
+        "D3"
+      ]
+    },
+    {
+      "id": "normal-then-overprint-double",
+      "ccsid": 37,
+      "jobs": [
+        [
+          193,
+          13,
+          43,
+          253,
+          4,
+          2,
+          32,
+          16,
+          194
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/lines",
+          "equal": [
+            [
+              66
+            ]
+          ]
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/text",
+          "equal": [
+            65
+          ]
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/x",
+          "equal": 0
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/columns",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/scale_x",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/scale_y",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/origin",
+          "equal": "baseline"
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/raw",
+          "equal": 193
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/1/text",
+          "equal": [
+            66
+          ]
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/1/x",
+          "equal": 0
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/1/columns",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/1/scale_x",
+          "equal": 2
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/1/scale_y",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/1/origin",
+          "equal": "baseline"
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/1/raw",
+          "equal": 194
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs",
+          "length": 2
+        }
+      ],
+      "decisions": [
+        "D3"
+      ]
+    },
+    {
+      "id": "half-wide-glyph",
+      "ccsid": 939,
+      "jobs": [
+        [
+          43,
+          253,
+          4,
+          2,
+          8,
+          16,
+          14,
+          69,
+          121,
+          15
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/cols",
+          "equal": 2
+        },
+        {
+          "pointer": "/0/0/lines",
+          "equal": [
+            []
+          ]
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/text",
+          "equal": [
+            27231
+          ]
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/x",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/columns",
+          "equal": 2
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/scale_x",
+          "equal": 0.5
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/scale_y",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/origin",
+          "equal": "baseline"
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs",
+          "length": 1
+        }
+      ],
+      "decisions": [
+        "D3",
+        "D9"
+      ]
+    },
+    {
+      "id": "raw-only-half-kana-reading",
+      "ccsid": 939,
+      "jobs": [
+        [
+          43,
+          253,
+          4,
+          2,
+          8,
+          16,
+          129
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/lines",
+          "equal": [
+            []
+          ]
+        },
+        {
+          "pointer": "/0/0/raw",
+          "equal": [
+            []
+          ]
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/text",
+          "equal": [
+            97
+          ]
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/x",
+          "equal": 0
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/columns",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/scale_x",
+          "equal": 0.5
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/scale_y",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/origin",
+          "equal": "baseline"
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/raw",
+          "equal": 129
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs",
+          "length": 1
+        }
+      ],
+      "decisions": [
+        "D3",
+        "D5",
+        "D11"
+      ]
+    },
+    {
+      "id": "scale-survives-ff",
+      "ccsid": 37,
+      "jobs": [
+        [
+          43,
+          253,
+          4,
+          2,
+          32,
+          32,
+          193,
+          12,
+          194
+        ]
+      ],
+      "expected_page_counts": [
+        2
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/text",
+          "equal": [
+            65
+          ]
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/x",
+          "equal": 0
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/columns",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/scale_x",
+          "equal": 2
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/scale_y",
+          "equal": 2
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/origin",
+          "equal": "font_top"
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/raw",
+          "equal": 193
+        },
+        {
+          "pointer": "/0/1/paint/0/glyphs/0/text",
+          "equal": [
+            66
+          ]
+        },
+        {
+          "pointer": "/0/1/paint/0/glyphs/0/x",
+          "equal": 0
+        },
+        {
+          "pointer": "/0/1/paint/0/glyphs/0/columns",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/1/paint/0/glyphs/0/scale_x",
+          "equal": 2
+        },
+        {
+          "pointer": "/0/1/paint/0/glyphs/0/scale_y",
+          "equal": 2
+        },
+        {
+          "pointer": "/0/1/paint/0/glyphs/0/origin",
+          "equal": "font_top"
+        },
+        {
+          "pointer": "/0/1/paint/0/glyphs/0/raw",
+          "equal": 194
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs",
+          "length": 1
+        },
+        {
+          "pointer": "/0/1/paint/0/glyphs",
+          "length": 1
+        }
+      ],
+      "decisions": [
+        "D3",
+        "D9"
+      ]
+    },
+    {
+      "id": "scale-resets-between-decode",
+      "ccsid": 37,
+      "jobs": [
+        [
+          43,
+          253,
+          4,
+          2,
+          32,
+          32,
+          193
+        ],
+        [
+          194
+        ]
+      ],
+      "expected_page_counts": [
+        1,
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/text",
+          "equal": [
+            65
+          ]
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/x",
+          "equal": 0
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/columns",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/scale_x",
+          "equal": 2
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/scale_y",
+          "equal": 2
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/origin",
+          "equal": "font_top"
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/raw",
+          "equal": 193
+        },
+        {
+          "pointer": "/1/0/lines",
+          "equal": [
+            [
+              66
+            ]
+          ]
+        },
+        {
+          "pointer": "/1/0/cols",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs",
+          "length": 1
+        }
+      ],
+      "decisions": [
+        "D3"
+      ]
+    },
+    {
+      "id": "sfss-len2-horizontal-peek",
+      "ccsid": 37,
+      "jobs": [
+        [
+          43,
+          253,
+          2,
+          2,
+          32,
+          193
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/text",
+          "equal": [
+            65
+          ]
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/x",
+          "equal": 0
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/columns",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/scale_x",
+          "equal": 2
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/scale_y",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/origin",
+          "equal": "baseline"
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/raw",
+          "equal": 193
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs",
+          "length": 1
+        }
+      ],
+      "decisions": [
+        "D3",
+        "D9"
+      ]
+    },
+    {
+      "id": "sfss-len3-vertical-peek",
+      "ccsid": 37,
+      "jobs": [
+        [
+          43,
+          253,
+          3,
+          2,
+          16,
+          32,
+          193
+        ]
+      ],
+      "expected_page_counts": [
+        1
+      ],
+      "checks": [
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/text",
+          "equal": [
+            65
+          ]
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/x",
+          "equal": 0
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/columns",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/scale_x",
+          "equal": 1
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/scale_y",
+          "equal": 2
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/origin",
+          "equal": "font_top"
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs/0/raw",
+          "equal": 193
+        },
+        {
+          "pointer": "/0/0/paint/0/glyphs",
+          "length": 1
+        }
+      ],
+      "decisions": [
+        "D3",
+        "D9"
+      ]
+    }
+  ]
+}
