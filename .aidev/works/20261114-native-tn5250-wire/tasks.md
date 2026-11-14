@@ -37,8 +37,8 @@
       対象: root `Cargo.lock` と `crates/tn5250/Cargo.toml`、新規 `src/telnet/{nvt_text,startup}.rs`、既存src/telnet/mod.rs/model.rs/limits.rs/text.rs/lib.rs、`tests/startup_nvt_contracts.rs` と必要tests/support。参照: research A3/F5/F8、design NVT/startup、独立ACS NVT3072
       依存: T4
       AC: AC3, AC4, AC5
-- [ ] T6: ENV要求/値評価と認証optionsの準備を実装する
-      対象: 新規 `src/telnet/{environment,options}.rs`、既存src/model.rs/limits.rs/text.rs/telnet/device_name.rs/telnet/mod.rs/lib.rs、`tests/environment_contracts.rs` と必要tests/support。参照: research A1/A2/F7、design ordered ENV/AuthMode/UTF16/D4/D7、architecture EnvPlan/VarDescriptor/PreparedOptions
+- [x] T6: ENV要求/値評価と認証optionsの準備を実装する
+      対象: `contracts/tn5250-wire/{corrections,scope-overrides,environment-targets}.json` の明示補正と本workの追加実測、新規 `src/telnet/{environment,options}.rs`、既存src/model.rs/limits.rs/text.rs/telnet/device_name.rs/telnet/mod.rs/lib.rs、`tests/environment_contracts.rs` と必要tests/support。参照: research A1/A2/F7、design ordered ENV/AuthMode/UTF16/D4/D7、architecture EnvPlan/VarDescriptor/PreparedOptions
       依存: T5
       AC: AC1, AC2, AC4, AC5
 - [ ] T7: duplex telnetと認証待機・close・mode境界のengineを実装する

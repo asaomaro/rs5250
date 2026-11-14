@@ -74,13 +74,7 @@ pub fn uppercase(
     limits: &WireLimits,
     device_i_dot: bool,
 ) -> Result<Utf16, WireError> {
-    limits.check(Resource::ConfigTextUnits, input.len())?;
-    let mut length = 0;
-    visit_uppercase(input, device_i_dot, |unit| {
-        let _ = unit;
-        length = limits.checked_add(Resource::ConfigTextUnits, length, 1)?;
-        Ok(())
-    })?;
+    let length = uppercase_length(input, limits, device_i_dot)?;
     let mut output = Vec::with_capacity(length);
     visit_uppercase(input, device_i_dot, |unit| {
         output.push(unit);
@@ -110,4 +104,19 @@ pub fn low8_codepoint_heads(
     let length = code_points(input).count();
     limits.check(output_resource, length)?;
     Ok(code_points(input).map(|point| point[0] as u8).collect())
+}
+
+/// uppercaseの出力unit数だけを無確保で検査し、複数設定の総量を先に確認できるようにする。
+pub fn uppercase_length(
+    input: &[u16],
+    limits: &WireLimits,
+    device_i_dot: bool,
+) -> Result<usize, WireError> {
+    limits.check(Resource::ConfigTextUnits, input.len())?;
+    let mut length = 0;
+    visit_uppercase(input, device_i_dot, |_| {
+        length = limits.checked_add(Resource::ConfigTextUnits, length, 1)?;
+        Ok(())
+    })?;
+    Ok(length)
 }

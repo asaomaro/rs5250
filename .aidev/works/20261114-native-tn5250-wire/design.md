@@ -67,7 +67,7 @@ protocol/telnet定数は原版の全export値を保存する。control-data/attr
 ### TelnetOptions / engine / event
 `TelnetOptions::new(terminal_type:Utf16)`にdevice_name/env/retry、kbd_type:Option<Utf16>、code_page/char_set:Option<u32>、user_vars、send_conf_rec:bool（既定true）、associated_printer:Option<Utf16>、`AuthMode`（既定None）を持つ。外部env/secret/fileをlibraryが読み込まない。
 
-`AuthMode::{None,Substitute{user:Utf16,password:Utf16},LegacyCleartext{user:Utf16,password:Utf16}}`。両authの入力は原版のJava trim/uppercase/ASCII-space除去・10/128unit条件で有効性を準備する。不正/空のbypassはNoAuthへしUSERも送らない。Substituteではpasswordを有効性判定後engineに保持せず、crypto callerは自分のpasswordを所有する。LegacyCleartextだけ元passwordを保持し、末尾ASCII spaceだけ落とし、原版codepoint先頭unitの低8bit化＋ENV escapeで送る（D4）。通常userVars/terminal/deviceはACSのUTF16 unit低8bitで送り、原版が補助文字の後半を落とす差は意図した修正へ記録する。関連printerは既に原版も全unit低8bitである。SECRET型/options/byte eventのDebugは値をredactする。
+`AuthMode::{None,Substitute{user:Utf16,password:Utf16},LegacyCleartext{user:Utf16,password:Utf16}}`。両authのUSERはJava trim→uppercase後に1..10unitで有効性を判定する（ACS実測によるD22補正）。内部spaceは除かない。passwordは末尾ASCII spaceだけを落とした値が空でないことと、Java trim長128unit以下という原版条件を使う。不正/空のbypassはNoAuthへしUSERも送らない。Substituteではpasswordを有効性判定後engineに保持せず、crypto callerは自分のpasswordを所有する。LegacyCleartextだけ元passwordを保持し、末尾ASCII spaceだけ落とし、原版codepoint先頭unitの低8bit化を明示拡張として維持する（D4）。ただしescapeは低8bit化後に行い、旧原版が高unitの00/FF aliasをescapeしなかった欠陥は合わせない（D22）。USERは両authとも全UTF16unit低8bit＋ENV escapeを使う。通常userVars/terminal/deviceはACSのUTF16 unit低8bitで送り、原版が補助文字の後半を落とす差は意図した修正へ記録する。関連printerは既に原版も全unit低8bitである。SECRET型/options/byte eventのDebugは値をredactする。
 
 `TelnetEngine::new(options,limits)->Result<Self>`、`feed(&mut self,&[u8])->Result<Vec<WireEvent>>`、`send_record(&self,&[u8])->Result<Vec<u8>>`、`complete_auth(&mut self,AuthToken,AuthOutcome)->Result<Vec<WireEvent>>`、close()/send_failed()/is_closed()/device_name()/can_retry_device_name()。send_failedとcloseはidempotentで全受信buffer/待機を閉じる。closedへのfeed/send/completeはClosed、event無し。
 
@@ -75,7 +75,7 @@ protocol/telnet定数は原版の全export値を保存する。control-data/attr
 
 `AuthToken`はprivateなengine固有`Arc<()>` identityと単調generation:u64。clone可、同一engine/現待機だけ一致。別engineや完了済tokenはStaleAuthで現待機を変更しない。generation overflowはtyped failureで閉じる。drop/close後の遅延tokenが別engineへ作用しない。JSON token/TS adapterは親T13へ残す。
 
-`AuthOutcome::{Ready{client_seed:[u8;8],substitute:Vec<u8>},Failed{client_seed:[u8;8]}}`。実時計/暗号乱数はcallerが用意し、failureでもplaintextへfallbackしない。opaque substituteは空も含むbyte列としてwire budget内で扱い、暗号形式/長さの可否は計算ownerが決める。seed無しのSENDもAuthRequest(None)としてcallerへ渡し、Failedのseedを明示取得する。待機中は同feed tail/別feedをstash、completeはISを先にeventへ置いてからstashを再生し、次の認証が出れば再び待つ。timeout/cancel/crypto同期throwはcallerがFailedかcloseで明示処理する。
+`AuthOutcome::{Ready{client_seed:[u8;8],substitute:Vec<u8>},Failed{client_seed:[u8;8]}}`。実時計/暗号乱数はcallerが用意し、failureでもplaintextへfallbackしない。FailedのIBMSUBSPWは既知rowのVALUE=1を残し値だけ空にする（D25）。opaque substituteは空も含むbyte列としてwire budget内で扱い、暗号形式/長さの可否は計算ownerが決める。seed無しのSENDもAuthRequest(None)としてcallerへ渡し、Failedのseedを明示取得する。待機中は同feed tail/別feedをstash、completeはISを先にeventへ置いてからstashを再生し、次の認証が出れば再び待つ。timeout/cancel/crypto同期throwはcallerがFailedかcloseで明示処理する。
 
 ## 振る舞いの詳細
 - optionは各方向のacceptを持ち、支持する0/1/3/24/25/39をD2の規則で応答する。重複DO/WILLへ重複返信しない。DONT/WONTでその方向を解除し、BINARY/EORのいずれかが両方向成立した時だけrecord。unsupportedはDO→WONT/WILL→DONT、拒否への拒否は出さない。初期のSGAの内部state番号は公開せず、ACS表のwire/モードを比較する
@@ -88,7 +88,7 @@ protocol/telnet定数は原版の全export値を保存する。control-data/attr
 ## 契約の保存と検証
 原版oracleは全pure入口とFakeTransportのordered logを合成入力で採る。src/dist/declaration/packageの指紋/commit/runtimeとtagged UTF16/f64/undefined/optionalを保存。採取は明示CLI、原版外の未作成先、環境限定、pure機能だけ。2回の新規採取とroot独立再採取で全byte比較。乱数/Promise完了は合成sourceで固定し、serializer失敗を原版例外へ誤分類しない。
 
-scopeはoriginal_replay / intentional_correction / js_observation。通常typedと、原版のbyte mask範囲外/未知prototype/任意container/JS callback・live参照の観測を分ける。原版goldenだけをRustの正解にしない。ACS観測の数値からD2/SB/mode/UTF16/ENV prefixとseed等の独立目標、資源/close/token/atomicityの独立目標を別保存する。旧modeに依存するケースは、prefixを正しく両方向合意した不変ケースと片方向差のケースを明確に分ける。
+scopeはoriginal_replay / intentional_correction / js_observation。凍結後に新事実で分類を改める場合は元snapshot/旧値を維持し、scope-overrides.jsonで明示する（D23）。通常typedと、原版のbyte mask範囲外/未知prototype/任意container/JS callback・live参照の観測を分ける。原版goldenだけをRustの正解にしない。ACS観測の数値からD2/SB/mode/UTF16/ENV prefixとseed等の独立目標、資源/close/token/atomicityの独立目標を別保存する。旧modeに依存するケースは、prefixを正しく両方向合意した不変ケースと片方向差のケースを明確に分ける。
 
 全256byte/option/AID、全単一cut・byte-by-byte、各途中EOF、重複/解除/SB中交渉、各auth成功/失敗/seed不足/連続要求・close・別engine token、provider回数、GDS各truncation/全flags/最大長、装置記号/周回/Unicode、NVT全byte/cursor、startup全code/名前境界を試験する。mode境界は空buffer/完全GDS/途中header・payload/複数完全GDS/後続再合意/もう一方が成立継続を全cutで固定し、raw設定は各rawが小さい総和超過/非要求/value併存/ちょうどと1超過を固定する。確保前限界はsource mutationで検出し、復旧して既存base/EBCDIC/SCSと両OS全体を実行する。
 
@@ -98,7 +98,7 @@ scopeはoriginal_replay / intentional_correction / js_observation。通常typed�
 ACSの独占表現を写さず、数値/手順だけから書く。上流/各task/横断を独立点検し、設計は対抗レビューへ出す。実credentials/host本文/識別子やIBM source/class/jarは追跡しない。Nodeはreferenceだけで、通常Rust build/test/productは呼ばない。Windows必須、macOS/実印刷/IMEとfullSession/hostserver/認可/FFIをこのsliceの完了に混ぜない。
 
 ## エラー処理 / 異常系
-GDS/readerの既存ProtocolErrorは優先/文言を保持。新size/geometry/entropy/不正pattern/token/closedはtyped error、secretをechoしない。authFailedは値なしSUBSPWと明示seed、plaintext fallback無し。feed中のsize/encoding/mode境界のProtocolError、および正しいtokenのcomplete再生中の同じerrorは致命的で、call中の部分成功を返さずengineをClosedへする。constructor/pure関数/send_recordの生成拒否は状態を変更しない。StaleAuthは現待機・stashを保持し、Closedへの操作も既存Closedを保持する。callerの実送信失敗はsend_failedで明示的に閉じ、timeout/cancelはcloseかAuthOutcome::Failedのどちらかをcallerが選ぶ。受信またはcompleteの致命的失敗ではcallerも通信路を閉じる。startupの非候補はNoneであり勝手に全GDSを拒否しない。
+GDS/readerの既存ProtocolErrorは優先/文言を保持。新size/geometry/entropy/不正pattern/token/closedはtyped error、secretをechoしない。authFailedはVALUE印付き空値SUBSPWと明示seed、plaintext fallback無し。feed中のsize/encoding/mode境界のProtocolError、および正しいtokenのcomplete再生中の同じerrorは致命的で、call中の部分成功を返さずengineをClosedへする。constructor/pure関数/send_recordの生成拒否は状態を変更しない。StaleAuthは現待機・stashを保持し、Closedへの操作も既存Closedを保持する。callerの実送信失敗はsend_failedで明示的に閉じ、timeout/cancelはcloseかAuthOutcome::Failedのどちらかをcallerが選ぶ。受信またはcompleteの致命的失敗ではcallerも通信路を閉じる。startupの非候補はNoneであり勝手に全GDSを拒否しない。
 
 ## 受け入れ基準との対応
 - AC1: research F1〜F4/F7の原版ordered log/全cutと、独立ACS option/frame/modeの合成入力でstate・順序・閉じ方を検証

@@ -81,6 +81,10 @@ struct Progress {
     exhausted: bool,
     plain_tries: u8,
 }
+pub(crate) struct DeviceNameCheckpoint {
+    progress: Progress,
+    last: Option<Utf16>,
+}
 /// 一接続の名前と採番進捗。can_retryは呼出制御情報で、nextそのものを禁止しない。
 pub struct DeviceNameGenerator {
     pattern: Utf16,
@@ -105,9 +109,19 @@ impl DeviceNameGenerator {
     /// 入力全文の総量を検査し、sessionは先頭2unitのsnapshotだけを保持する。
     pub fn new(
         pattern: Utf16,
+        env: DeviceNameEnv,
+        retry_plain: bool,
+        limits: WireLimits,
+    ) -> Result<Self, WireError> {
+        Self::with_reserved_units(pattern, env, retry_plain, limits, 0)
+    }
+    /// PreparedOptionsと同じ領域を二度保持せず、他の設定の占有量だけをheadroomから除く。
+    pub(crate) fn with_reserved_units(
+        pattern: Utf16,
         mut env: DeviceNameEnv,
         retry_plain: bool,
         limits: WireLimits,
+        reserved_units: usize,
     ) -> Result<Self, WireError> {
         if env.start_index > 9 {
             return Err(WireError::InvalidConfig {
@@ -140,7 +154,8 @@ impl DeviceNameGenerator {
         } else {
             first.len()
         };
-        let mut retained_units = pattern.len();
+        let mut retained_units =
+            limits.checked_add(Resource::ConfigTextUnits, reserved_units, pattern.len())?;
         for n in [
             session_len,
             env.computer.as_ref().map_or(0, Vec::len),
@@ -174,6 +189,22 @@ impl DeviceNameGenerator {
         let mut preview = result.progress;
         result.expand_internal(&mut preview, true)?;
         Ok(result)
+    }
+    /// この値は外部reservedも含む。optionsはgenerator所有分を別に再加算しない。
+    pub(crate) fn retained_text_units(&self) -> usize {
+        self.retained_units + self.last.as_ref().map_or(0, Vec::len)
+    }
+    /// 既に保持予算内にあるcurrentと小さな進捗だけを保存し、応答拒否で戻せるようにする。
+    pub(crate) fn checkpoint(&self) -> DeviceNameCheckpoint {
+        DeviceNameCheckpoint {
+            progress: self.progress,
+            last: self.last.clone(),
+        }
+    }
+    /// 外部へ失敗を返す前に同じ採番位置へ戻す。pattern/envの複製を伴わない。
+    pub(crate) fn restore(&mut self, checkpoint: DeviceNameCheckpoint) {
+        self.progress = checkpoint.progress;
+        self.last = checkpoint.last;
     }
     /// 最後に成功した名前を借用する。まだnextしていないときはNone。
     pub fn current(&self) -> Option<&[u16]> {

@@ -1,0 +1,198 @@
+{
+  "scope": "Synthetic actual ACS crypto-failure field serialization and original fallback, without host communication, real credentials or plaintext fallback",
+  "acs_primary": "NVT5250::insertVariable case21; public receive; ssoType4; missing synthetic seed triggers caught substitution exception",
+  "acs_jvm_runs": 2,
+  "acs_failure_paths": [
+    "missing serverSeed",
+    "missing clientSeed"
+  ],
+  "original_node_runs": 2,
+  "original_failure_paths": [
+    "missing server seed",
+    "rejected substitute promise"
+  ],
+  "runs_equal": true,
+  "cases": [
+    {
+      "id": "serverSeed",
+      "acs_response": [
+        255,
+        250,
+        39,
+        0,
+        3,
+        73,
+        66,
+        77,
+        83,
+        85,
+        66,
+        83,
+        80,
+        87,
+        1,
+        255,
+        240
+      ],
+      "native_payload": [
+        39,
+        0,
+        3,
+        73,
+        66,
+        77,
+        83,
+        85,
+        66,
+        83,
+        80,
+        87,
+        1
+      ],
+      "native_frame": [
+        255,
+        250,
+        39,
+        0,
+        3,
+        73,
+        66,
+        77,
+        83,
+        85,
+        66,
+        83,
+        80,
+        87,
+        1,
+        255,
+        240
+      ]
+    },
+    {
+      "id": "clientSeed",
+      "acs_response": [
+        255,
+        250,
+        39,
+        0,
+        3,
+        73,
+        66,
+        77,
+        83,
+        85,
+        66,
+        83,
+        80,
+        87,
+        1,
+        255,
+        240
+      ],
+      "native_payload": [
+        39,
+        0,
+        3,
+        73,
+        66,
+        77,
+        83,
+        85,
+        66,
+        83,
+        80,
+        87,
+        1
+      ],
+      "native_frame": [
+        255,
+        250,
+        39,
+        0,
+        3,
+        73,
+        66,
+        77,
+        83,
+        85,
+        66,
+        83,
+        80,
+        87,
+        1,
+        255,
+        240
+      ]
+    }
+  ],
+  "original": [
+    {
+      "variant": "missing-server-seed",
+      "frames": [
+        [
+          255,
+          250,
+          39,
+          0,
+          3,
+          73,
+          66,
+          77,
+          83,
+          85,
+          66,
+          83,
+          80,
+          87,
+          1,
+          255,
+          240
+        ]
+      ]
+    },
+    {
+      "variant": "rejected-substitute",
+      "frames": [
+        [
+          255,
+          250,
+          39,
+          0,
+          3,
+          73,
+          66,
+          77,
+          82,
+          83,
+          69,
+          69,
+          68,
+          1,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          3,
+          73,
+          66,
+          77,
+          83,
+          85,
+          66,
+          83,
+          80,
+          87,
+          1,
+          255,
+          240
+        ]
+      ]
+    }
+  ],
+  "required_rule": "Known IBMSUBSPW keeps VALUE byte1 even when value is empty. No substitute bytes and no cleartext fallback."
+}

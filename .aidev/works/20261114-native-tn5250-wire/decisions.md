@@ -27,7 +27,7 @@
 ## D4: cleartextを原版由来の明示拡張として残し、通常の暗号化経路と区別する
 
 - 背景: 原版TelnetOptionsはpasswordSubstitute無しでplaintextを送る。ACS GUIの通常bypassはencryptedで、合成ssoType3では非ASCIIのCipher/Charset paddingと?化が混じり、host認証を確認した値ではない（research F7）
-- 決定: Rustの既定は認証無し。認証はSubstituteとLegacyCleartextを明示enumで分け、通常callerはSubstituteを選ぶ。LegacyCleartextは原版のtrim/validation/env escaping/低byte化を保存する拡張で、ACSの通常機能やUnicode認証互換とは主張しない。実host比較では認証を行わない
+- 決定: Rustの既定は認証無し。認証はSubstituteとLegacyCleartextを明示enumで分け、通常callerはSubstituteを選ぶ。LegacyCleartextは~~原版のtrim/validation/env escaping/低byte化を保存する~~（D22でUSERのuppercase後length/全unitと低8bit後escapeを補正）passwordのcodepoint先頭unitという明示拡張で、ACSの通常機能やUnicode認証互換とは主張しない。実host比較では認証を行わない
 - 理由 / 代替案: ACSの暗号化をdefaultとする事実を、任意callbackの不在によるimplicit cleartextへ置き換えないため。一方、原版の明示的なcleartext機能を削除するユーザー指示は無い。Cipher/Charsetの情報損失を逐語模倣しない
 - 影響: 非ASCII cleartextのhost結果は未確認として残す。TS互換adapter/hostserver計算は親T11/T13の責務。設定・秘密値をログ/Debugへ露出しない
 
@@ -165,3 +165,33 @@
 - 決定: dev serde_jsonにfloat_roundtripを有効化する。元の小数が意味するIEEE bitsとstrict rangeを維持し、clamp/1未満の近似値へのgolden変更をしない。T8のdev JSON probeにも同じfeatureを適用する
 - 理由 / 代替案: rootもworkspaceと同じlocked serde_json1.0.154の隔離crateを作り、既定/feature有効をそれぞれ別process2回実行した。既定は3ff0000000000000、有効時は標準str::parseと同じ3fefffffffffffffだった。観測条件と自作harnessはjson-float-observationsへ保存
 - 影響: test/dev JSON入口の精度を明示し、normal runtimeはbase/ryu-jsのみのまま。全normal5,659件のtag往復とnative範囲検査を維持する。codingの未計画外部探索ではなくT4保存目標の予定内照合
+
+
+## D22: USERのuppercase後制限と低byte制御値の情報保持を実測に合わせる
+
+- 背景: actual ACSのconstructor/public receiveを別JVM2回、原版を別Node2回測った。5個sharp-sはuppercase後10unitで有効、6個は12unitとなりACSはNoAuthだが原版は送った。ACS insertUserは全UTF16unitをlow8へ写す一方、00/01/03/FFをrawで出した。旧TSも高unitのescape判定をlow8化前に行い、U3000等の00 aliasやU01FFのFF aliasをescapeしなかった
+- 決定: D4の原版validation/escapingをそのまま保つという範囲を取り消す。両authのUSERはJava trim→uppercase後に10unitを検査し、内部spaceは維持、全unit low8後にENV escapeする。Legacy passwordの先頭codepoint unitという明示拡張だけは維持し、こちらもlow8後にENV escape、最終SBでFF二重化する
+- 理由 / 代替案: USERの原版6sharp-s送信は実ACSの上限と食い違う。実受信側ACS2回でもUSER/Legacy passwordのraw FF alias frameは配送0、修正版は1だった。制御byteの値をdelimiterへ化けさせず、未知VAR USER名の最後を落とすACS側の挙動にも合わせない（D7の完全名保持）
+- 影響: USER15caseはactual source field/constructorという異なる段を区別して保存し、receiverはSB配送だけ・実ホスト認証未確認と明記。Legacy password5caseも旧値/独立targetを保存し、補助面の先頭unitという旧拡張は保つ。最初の自作protected handler長さ誤りは除外しpublic receiveで取り直した。ACSのproprietary CipherをRustへ写してはいない
+
+## D23: frozen原版の旧値を保ったまま分類を上書きし、誤った独立目標を訂正する
+
+- 背景: T6でenvironment-wire:74のUSER=U3000,u,U3000が旧wireのraw00を露呈した。旧scopeはoriginal_replayだった。またT1作成者がenv-edge-0のunknown IBMRSEED名範囲に含むbyte16を誤って独立goalから落としていたと検出した
+- 決定: 元fixtures/oracle/旧outcomeは一切変更せず、scope-overrides.jsonへ74だけeffective intentional_correctionを置く。actual nativeが旧値と異なり独立targetと同じという両assertで全79caseを維持する。独立correctionsのenv-edge-0は誤ったbyte16欠落を取り消し、元name範囲から16を保つ正しい1caseへ修正する
+- 理由 / 代替案: 未確認のままgoldenへ合わせたり、旧projectionへ加工してnormal一致と報告しない。rootも原版answerEnvSendを別Node2回直接実行し、修正後の全frameが一致すると確認した。8byte skipはscannerの次位置だけであり、既に走査したunknown name範囲を短くする規則ではない
+- 影響: source snapshot6428件/旧original5659件の観測は不変、effective literal比較は5658件＋新しい意図差1件。T1の6495独立case/check数は不変だがgoal1byteだけ訂正。既存UTF16 correction6scenarioも全てexplicit targetへ比較し、associated3は旧値一致・device/custom3は修正版と照合する。T6 targetへcontracts追加を明示し、unplanned_lookups=0
+
+## D24: inactiveなdevice envは量だけ検査して保持しない
+
+- 背景: device_name=Noneならgeneratorもdefault sessionも使わず、原版もdevice envのproviderを呼ばない
+- 決定: input全unitは先行検査するが、unused envはdropしstart/randomのsemantic検証はgeneratorを作る場合だけ共通ownerで行う。本体/生成器の所有を分けて同じ文字を二度課金せず、外部占有量を生成名のheadroomへ反映する
+- 理由 / 代替案: 使用しない設定を理由に無名DEVNAMEを拒否せず、逆に未要求の巨大入力を資源検査から免除しない。応答拒否はprivate checkpointを戻し、採番/currentを成功時だけ残す
+- 影響: 同じinactive/active境界を試験し、T7 engineはcallback無しでplan/providerを使う。最終SB framingはT7所有だがT6もFF二重化とframing overhead込みの自身のreply予算を検査する
+
+
+## D25: Failed SUBSPWはVALUE印を残すという実測でT1の誤goalを取り消す
+
+- 背景: rootの追加一次照合で、T1 goalのname-only SUBSPWとT6のVALUE省略がdesignの既知空値VALUE規則に反していると判明した。原版finish(null)もprefix/VALUEを残す。ACS insertVariableもprefixを先に書き、case21計算失敗で値だけ書かない
+- 決定: 旧goalの~~FailedはnameだけでVALUEを省く~~を破棄し、VALUE1付き空値へ訂正する。client seedの明示・plaintext fallback禁止・lifecycle規則は不変。Provider.has_valueの特例を撤去し、既知rowは一律VALUEを付ける
+- 理由 / 代替案: rootはactual ACS public receiveでserverSeed欠落/clientSeed欠落という2経路を別JVM2回測り、両方の完全frameがVALUE1付きだった。原版もserverSeed無し/Promise拒否の別2経路を別Node2回確認した。資料はacs-auth-failure-observationsと自作harnessで、実ホスト認証は行っていない
+- 影響: T1 correctionsはauth-failed-never-plaintextの1byteとdescriptionだけを訂正する。T6一次taskcheck0件・修正前両OS40試験成功は誤goalを見落としたため、それを最終合格にはしない。修正後に両OS・追加回帰・VALUE省略の正しい変異を確認し、独立taskcheck round2へ出す。作者が誤goalへ合わせた最初のmutationは妥当な回帰固定とは数え直さない

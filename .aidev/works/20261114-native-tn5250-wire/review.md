@@ -11,5 +11,9 @@
 
 - T5 round1: 独立delegated点検はCHECK ok / FINDINGS 0。対象はNVT共通walker/CP037起動応答/codec-free語彙とCargo・試験。原版/ACS一次照合はrootが担当。source参照名も実メソッド名へ作者訂正済み [conv:-]
 
+- T6 round1: 独立delegated点検はCHECK ok / FINDINGS 0。対象はoptions/environment/設定予算・secret型・追加数値とscope manifest。rootはその後の追加一次照合で旧Failed VALUE省略goalの誤りを発見しD25で訂正したため、round1と修正前OS40成功を最終合格の証拠にはしない [conv:-]
+- T6 root一次照合: T1 env-edge-0の16欠落、USER uppercase後の長さ/低byte alias、FailedのVALUE省略を実原典と合成再実行へ照らして訂正。作者/期待値の一致だけでは足りないためgoalを先に更新し、旧値を勝手に正規化して一致させないようmanifestで差を明示 [conv:-]
+- T6 round2: D25製品/goal修正・追加ACS失敗2経路・VALUE省略変異の検出後、独立delegated再点検はCHECK ok / FINDINGS 0。修正後の両OS41試験・Node無し実行も成功。点検回数は2/2、rootの一次検証所見を独立指摘件数へ混ぜない [conv:-]
+
 ## 最終レビュー
 未実施。taskcheckをwork全体の要件/価値適合の合格へ読み替えない

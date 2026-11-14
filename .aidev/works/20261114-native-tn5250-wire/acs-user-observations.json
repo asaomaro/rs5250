@@ -1,0 +1,1585 @@
+{
+  "scope": "Synthetic ACS core USER field and constructor validation vs original TS; no host communication or real credentials",
+  "conditions": {
+    "acs_package": true,
+    "acs_application_singleton": false,
+    "headless": true,
+    "session_type": 2,
+    "ccsid": 37,
+    "request": "actual receive of IAC SB NEW-ENVIRON SEND VAR USER IAC SE",
+    "serialized_stage": "normalized bypassSignonId injected; ssoType=3; only USER requested, password not serialized",
+    "constructor_stage": "actual ssoEnabled/properties normalization with synthetic Test123 cipher; raw cleartext not a Unicode host-auth proof"
+  },
+  "acs_runs": 2,
+  "original_runs": 2,
+  "receiver_runs": 2,
+  "runs_equal": true,
+  "receiver_scope": "actual ACS SB delivery only; not IBM i ENV parsing or authentication",
+  "cases": [
+    {
+      "id": "user-00",
+      "acs_observed": {
+        "stage": "serialized",
+        "user": [
+          85,
+          55357,
+          56832,
+          88
+        ],
+        "response": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          61,
+          0,
+          88,
+          255,
+          240
+        ]
+      },
+      "original_observed": {
+        "stage": "serialized",
+        "user": [
+          85,
+          55357,
+          56832,
+          88
+        ],
+        "response": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          61,
+          88,
+          255,
+          240
+        ]
+      },
+      "native_expected": {
+        "eligible": true,
+        "normalized_user": [
+          85,
+          55357,
+          56832,
+          88
+        ],
+        "payload": [
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          61,
+          2,
+          0,
+          88
+        ],
+        "framed": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          61,
+          2,
+          0,
+          88,
+          255,
+          240
+        ]
+      },
+      "target_origin": "ACS normalized-unit/eligibility facts plus explicit control/IAC and unknown-name preservation",
+      "receiver": {
+        "raw_acs_accepted": 1,
+        "native_frame_accepted": 1
+      }
+    },
+    {
+      "id": "user-01",
+      "acs_observed": {
+        "stage": "serialized",
+        "user": [
+          85,
+          55296,
+          88
+        ],
+        "response": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          0,
+          88,
+          255,
+          240
+        ]
+      },
+      "original_observed": {
+        "stage": "serialized",
+        "user": [
+          85,
+          55296,
+          88
+        ],
+        "response": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          0,
+          88,
+          255,
+          240
+        ]
+      },
+      "native_expected": {
+        "eligible": true,
+        "normalized_user": [
+          85,
+          55296,
+          88
+        ],
+        "payload": [
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          2,
+          0,
+          88
+        ],
+        "framed": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          2,
+          0,
+          88,
+          255,
+          240
+        ]
+      },
+      "target_origin": "ACS normalized-unit/eligibility facts plus explicit control/IAC and unknown-name preservation",
+      "receiver": {
+        "raw_acs_accepted": 1,
+        "native_frame_accepted": 1
+      }
+    },
+    {
+      "id": "user-02",
+      "acs_observed": {
+        "stage": "serialized",
+        "user": [
+          85,
+          56320,
+          88
+        ],
+        "response": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          0,
+          88,
+          255,
+          240
+        ]
+      },
+      "original_observed": {
+        "stage": "serialized",
+        "user": [
+          85,
+          56320,
+          88
+        ],
+        "response": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          0,
+          88,
+          255,
+          240
+        ]
+      },
+      "native_expected": {
+        "eligible": true,
+        "normalized_user": [
+          85,
+          56320,
+          88
+        ],
+        "payload": [
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          2,
+          0,
+          88
+        ],
+        "framed": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          2,
+          0,
+          88,
+          255,
+          240
+        ]
+      },
+      "target_origin": "ACS normalized-unit/eligibility facts plus explicit control/IAC and unknown-name preservation",
+      "receiver": {
+        "raw_acs_accepted": 1,
+        "native_frame_accepted": 1
+      }
+    },
+    {
+      "id": "user-03",
+      "acs_observed": {
+        "stage": "serialized",
+        "user": [
+          85,
+          1,
+          88
+        ],
+        "response": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          1,
+          88,
+          255,
+          240
+        ]
+      },
+      "original_observed": {
+        "stage": "serialized",
+        "user": [
+          85,
+          1,
+          88
+        ],
+        "response": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          2,
+          1,
+          88,
+          255,
+          240
+        ]
+      },
+      "native_expected": {
+        "eligible": true,
+        "normalized_user": [
+          85,
+          1,
+          88
+        ],
+        "payload": [
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          2,
+          1,
+          88
+        ],
+        "framed": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          2,
+          1,
+          88,
+          255,
+          240
+        ]
+      },
+      "target_origin": "ACS normalized-unit/eligibility facts plus explicit control/IAC and unknown-name preservation",
+      "receiver": {
+        "raw_acs_accepted": 1,
+        "native_frame_accepted": 1
+      }
+    },
+    {
+      "id": "user-04",
+      "acs_observed": {
+        "stage": "serialized",
+        "user": [
+          85,
+          3,
+          88
+        ],
+        "response": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          3,
+          88,
+          255,
+          240
+        ]
+      },
+      "original_observed": {
+        "stage": "serialized",
+        "user": [
+          85,
+          3,
+          88
+        ],
+        "response": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          2,
+          3,
+          88,
+          255,
+          240
+        ]
+      },
+      "native_expected": {
+        "eligible": true,
+        "normalized_user": [
+          85,
+          3,
+          88
+        ],
+        "payload": [
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          2,
+          3,
+          88
+        ],
+        "framed": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          2,
+          3,
+          88,
+          255,
+          240
+        ]
+      },
+      "target_origin": "ACS normalized-unit/eligibility facts plus explicit control/IAC and unknown-name preservation",
+      "receiver": {
+        "raw_acs_accepted": 1,
+        "native_frame_accepted": 1
+      }
+    },
+    {
+      "id": "user-05",
+      "acs_observed": {
+        "stage": "serialized",
+        "user": [
+          85,
+          65535,
+          88
+        ],
+        "response": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          255,
+          88,
+          255,
+          240
+        ]
+      },
+      "original_observed": {
+        "stage": "serialized",
+        "user": [
+          85,
+          65535,
+          88
+        ],
+        "response": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          255,
+          88,
+          255,
+          240
+        ]
+      },
+      "native_expected": {
+        "eligible": true,
+        "normalized_user": [
+          85,
+          65535,
+          88
+        ],
+        "payload": [
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          255,
+          88
+        ],
+        "framed": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          255,
+          255,
+          88,
+          255,
+          240
+        ]
+      },
+      "target_origin": "ACS normalized-unit/eligibility facts plus explicit control/IAC and unknown-name preservation",
+      "receiver": {
+        "raw_acs_accepted": 0,
+        "native_frame_accepted": 1
+      }
+    },
+    {
+      "id": "user-06",
+      "acs_observed": {
+        "stage": "serialized",
+        "user": [
+          85,
+          256,
+          88
+        ],
+        "response": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          0,
+          88,
+          255,
+          240
+        ]
+      },
+      "original_observed": {
+        "stage": "serialized",
+        "user": [
+          85,
+          256,
+          88
+        ],
+        "response": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          0,
+          88,
+          255,
+          240
+        ]
+      },
+      "native_expected": {
+        "eligible": true,
+        "normalized_user": [
+          85,
+          256,
+          88
+        ],
+        "payload": [
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          2,
+          0,
+          88
+        ],
+        "framed": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          2,
+          0,
+          88,
+          255,
+          240
+        ]
+      },
+      "target_origin": "ACS normalized-unit/eligibility facts plus explicit control/IAC and unknown-name preservation",
+      "receiver": {
+        "raw_acs_accepted": 1,
+        "native_frame_accepted": 1
+      }
+    },
+    {
+      "id": "user-07",
+      "acs_observed": {
+        "stage": "serialized",
+        "user": [
+          85,
+          32,
+          88
+        ],
+        "response": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          32,
+          88,
+          255,
+          240
+        ]
+      },
+      "original_observed": {
+        "stage": "serialized",
+        "user": [
+          85,
+          32,
+          88
+        ],
+        "response": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          32,
+          88,
+          255,
+          240
+        ]
+      },
+      "native_expected": {
+        "eligible": true,
+        "normalized_user": [
+          85,
+          32,
+          88
+        ],
+        "payload": [
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          32,
+          88
+        ],
+        "framed": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          32,
+          88,
+          255,
+          240
+        ]
+      },
+      "target_origin": "ACS normalized-unit/eligibility facts plus explicit control/IAC and unknown-name preservation",
+      "receiver": {
+        "raw_acs_accepted": 1,
+        "native_frame_accepted": 1
+      }
+    },
+    {
+      "id": "user-08",
+      "acs_observed": {
+        "stage": "constructor",
+        "user": [
+          117
+        ],
+        "normalized": [
+          85
+        ],
+        "auth_mode": 3,
+        "response": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          255,
+          240
+        ]
+      },
+      "original_observed": {
+        "stage": "constructor",
+        "user": [
+          117
+        ],
+        "response": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          255,
+          240
+        ]
+      },
+      "native_expected": {
+        "eligible": true,
+        "normalized_user": [
+          85
+        ],
+        "payload": [
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85
+        ],
+        "framed": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          255,
+          240
+        ]
+      },
+      "target_origin": "ACS normalized-unit/eligibility facts plus explicit control/IAC and unknown-name preservation",
+      "receiver": {
+        "raw_acs_accepted": 1,
+        "native_frame_accepted": 1
+      }
+    },
+    {
+      "id": "user-09",
+      "acs_observed": {
+        "stage": "constructor",
+        "user": [
+          32,
+          32,
+          117,
+          32,
+          32
+        ],
+        "normalized": [
+          85
+        ],
+        "auth_mode": 3,
+        "response": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          255,
+          240
+        ]
+      },
+      "original_observed": {
+        "stage": "constructor",
+        "user": [
+          32,
+          32,
+          117,
+          32,
+          32
+        ],
+        "response": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          255,
+          240
+        ]
+      },
+      "native_expected": {
+        "eligible": true,
+        "normalized_user": [
+          85
+        ],
+        "payload": [
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85
+        ],
+        "framed": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          255,
+          240
+        ]
+      },
+      "target_origin": "ACS normalized-unit/eligibility facts plus explicit control/IAC and unknown-name preservation",
+      "receiver": {
+        "raw_acs_accepted": 1,
+        "native_frame_accepted": 1
+      }
+    },
+    {
+      "id": "user-10",
+      "acs_observed": {
+        "stage": "constructor",
+        "user": [
+          117,
+          32,
+          120
+        ],
+        "normalized": [
+          85,
+          32,
+          88
+        ],
+        "auth_mode": 3,
+        "response": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          32,
+          88,
+          255,
+          240
+        ]
+      },
+      "original_observed": {
+        "stage": "constructor",
+        "user": [
+          117,
+          32,
+          120
+        ],
+        "response": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          32,
+          88,
+          255,
+          240
+        ]
+      },
+      "native_expected": {
+        "eligible": true,
+        "normalized_user": [
+          85,
+          32,
+          88
+        ],
+        "payload": [
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          32,
+          88
+        ],
+        "framed": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          85,
+          32,
+          88,
+          255,
+          240
+        ]
+      },
+      "target_origin": "ACS normalized-unit/eligibility facts plus explicit control/IAC and unknown-name preservation",
+      "receiver": {
+        "raw_acs_accepted": 1,
+        "native_frame_accepted": 1
+      }
+    },
+    {
+      "id": "user-11",
+      "acs_observed": {
+        "stage": "constructor",
+        "user": [
+          223,
+          223,
+          223,
+          223,
+          223
+        ],
+        "normalized": [
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83
+        ],
+        "auth_mode": 3,
+        "response": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          255,
+          240
+        ]
+      },
+      "original_observed": {
+        "stage": "constructor",
+        "user": [
+          223,
+          223,
+          223,
+          223,
+          223
+        ],
+        "response": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          255,
+          240
+        ]
+      },
+      "native_expected": {
+        "eligible": true,
+        "normalized_user": [
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83
+        ],
+        "payload": [
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83
+        ],
+        "framed": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          255,
+          240
+        ]
+      },
+      "target_origin": "ACS normalized-unit/eligibility facts plus explicit control/IAC and unknown-name preservation",
+      "receiver": {
+        "raw_acs_accepted": 1,
+        "native_frame_accepted": 1
+      }
+    },
+    {
+      "id": "user-12",
+      "acs_observed": {
+        "stage": "constructor",
+        "user": [
+          223,
+          223,
+          223,
+          223,
+          223,
+          223
+        ],
+        "normalized": [
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83
+        ],
+        "auth_mode": 0,
+        "response": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          255,
+          240
+        ]
+      },
+      "original_observed": {
+        "stage": "constructor",
+        "user": [
+          223,
+          223,
+          223,
+          223,
+          223,
+          223
+        ],
+        "response": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          255,
+          240
+        ]
+      },
+      "native_expected": {
+        "eligible": false,
+        "normalized_user": [
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83,
+          83
+        ],
+        "payload": [
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82
+        ],
+        "framed": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          255,
+          240
+        ]
+      },
+      "target_origin": "ACS normalized-unit/eligibility facts plus explicit control/IAC and unknown-name preservation",
+      "receiver": {
+        "raw_acs_accepted": 1,
+        "native_frame_accepted": 1
+      }
+    },
+    {
+      "id": "user-13",
+      "acs_observed": {
+        "stage": "constructor",
+        "user": [
+          97,
+          98,
+          99,
+          100,
+          101,
+          102,
+          103,
+          104,
+          105,
+          106,
+          107
+        ],
+        "normalized": [
+          65,
+          66,
+          67,
+          68,
+          69,
+          70,
+          71,
+          72,
+          73,
+          74,
+          75
+        ],
+        "auth_mode": 0,
+        "response": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          255,
+          240
+        ]
+      },
+      "original_observed": {
+        "stage": "constructor",
+        "user": [
+          97,
+          98,
+          99,
+          100,
+          101,
+          102,
+          103,
+          104,
+          105,
+          106,
+          107
+        ],
+        "response": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          255,
+          240
+        ]
+      },
+      "native_expected": {
+        "eligible": false,
+        "normalized_user": [
+          65,
+          66,
+          67,
+          68,
+          69,
+          70,
+          71,
+          72,
+          73,
+          74,
+          75
+        ],
+        "payload": [
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82
+        ],
+        "framed": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          255,
+          240
+        ]
+      },
+      "target_origin": "ACS normalized-unit/eligibility facts plus explicit control/IAC and unknown-name preservation",
+      "receiver": {
+        "raw_acs_accepted": 1,
+        "native_frame_accepted": 1
+      }
+    },
+    {
+      "id": "user-14",
+      "acs_observed": {
+        "stage": "constructor",
+        "user": [
+          12288,
+          117,
+          12288
+        ],
+        "normalized": [
+          12288,
+          85,
+          12288
+        ],
+        "auth_mode": 3,
+        "response": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          0,
+          85,
+          0,
+          255,
+          240
+        ]
+      },
+      "original_observed": {
+        "stage": "constructor",
+        "user": [
+          12288,
+          117,
+          12288
+        ],
+        "response": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          0,
+          85,
+          0,
+          255,
+          240
+        ]
+      },
+      "native_expected": {
+        "eligible": true,
+        "normalized_user": [
+          12288,
+          85,
+          12288
+        ],
+        "payload": [
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          2,
+          0,
+          85,
+          2,
+          0
+        ],
+        "framed": [
+          255,
+          250,
+          39,
+          0,
+          0,
+          85,
+          83,
+          69,
+          82,
+          1,
+          2,
+          0,
+          85,
+          2,
+          0,
+          255,
+          240
+        ]
+      },
+      "target_origin": "ACS normalized-unit/eligibility facts plus explicit control/IAC and unknown-name preservation",
+      "receiver": {
+        "raw_acs_accepted": 1,
+        "native_frame_accepted": 1
+      }
+    }
+  ],
+  "excluded_attempt": "Earlier own direct protected-handler call used an incorrect length; it is not these public-receive observations."
+}

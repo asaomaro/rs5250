@@ -324,3 +324,41 @@ public class DeviceMissingProbe {
  }
 }
 ```
+
+
+## T6追加: USERの単位・制御byte・uppercase後の長さ
+
+実receive入口でVAR USERを要求。serialized段は既に正規化した値をinjectし、constructor段はssoEnabled/propertiesを通す。各段を別JVM2回、原版を別Node2回、受信側ACSも別JVM2回。15caseの数値と独立native targetをacs-user-observationsへ保存。receiverはSB配送だけでホスト認証の検証ではない。最初の自作protected-handler呼出は長さ引数が誤り、public receiveへ改めたため採用しない。以下は自作harnessのみ。
+
+```java
+import java.util.*;import java.io.*;import java.lang.reflect.*;
+import com.ibm.eNetwork.ECL.*;import com.ibm.eNetwork.ECL.tn5250.*;import com.ibm.eNetwork.HOD.common.*;
+/** Synthetic USER serialization and constructor validation; never starts communication. */
+public class UserWireProbe {
+ static class Capture extends NVT5250 {ByteArrayOutputStream out=new ByteArrayOutputStream();Capture(ECLSession s){super("IBM-3179-2",s,s.GetPS(),null);}public void send(byte[] b,int n,boolean f){out.write(b,0,n);}void request(){byte[] b={(byte)255,(byte)250,39,1,0,85,83,69,82,(byte)255,(byte)240};receive(b,b.length);}}
+ static Field field(String name)throws Exception{Field f=NVT5250.class.getDeclaredField(name);f.setAccessible(true);return f;}
+ static Properties props(){Properties p=new Properties();p.setProperty(ECLSession.SESSION_HOST,"127.0.0.1");p.setProperty(ECLSession.SESSION_TYPE,"2");p.setProperty(ECLSession.SESSION_CODE_PAGE,"37");p.setProperty("codePageKey","KEY_US");return p;}
+ static String units(String v){if(v==null)return "null";StringJoiner j=new StringJoiner(",","[","]");for(int i=0;i<v.length();i++)j.add(Integer.toString(v.charAt(i)));return j.toString();}
+ static String bytes(byte[]v){StringJoiner j=new StringJoiner(",","[","]");for(byte b:v)j.add(Integer.toString(b&255));return j.toString();}
+ public static void main(String[]args)throws Exception{BaseEnvironment.setAcsPackage(true);StringJoiner all=new StringJoiner(",","[","]");
+  for(String user:new String[]{"U\ud83d\ude00X","U\ud800X","U\udc00X","U\u0001X","U\u0003X","U\uffffX","U\u0100X","U X"}){Capture c=new Capture(new ECLSession(props()));field("ssoType").set(c,3);field("bypassSignonId").set(c,user);c.request();all.add("{\"stage\":\"serialized\",\"user\":"+units(user)+",\"response\":"+bytes(c.out.toByteArray())+"}");}
+  for(String user:new String[]{"u","  u  ","u x","\u00df\u00df\u00df\u00df\u00df","\u00df\u00df\u00df\u00df\u00df\u00df","abcdefghijk","\u3000u\u3000"}){Properties p=props();p.setProperty("ssoEnabled","true");p.setProperty("ssoType","ssoBypassSignonClearText");p.setProperty("ssoBypassSignonUserid",user);p.setProperty("ssoBypassSignonPassword",new String(PasswordCipher.encrypt("Test123".toCharArray())));Capture c=new Capture(new ECLSession(p));c.request();all.add("{\"stage\":\"constructor\",\"user\":"+units(user)+",\"normalized\":"+units((String)field("bypassSignonId").get(c))+",\"auth_mode\":"+field("ssoType").get(c)+",\"response\":"+bytes(c.out.toByteArray())+"}");}
+  System.out.println("cases="+all);System.exit(0);}
+}
+```
+
+
+## T6追加: 代替password失敗時のVALUE印
+
+server/client seedを別々に欠落させる2経路をactual ACS core/public receiveで各別JVM2回測る。両方ともSUBSPWのVALUE=1を残し値は空。原版もseed無し/Promise拒否の2経路を別Node2回確認。actual IBM i認証や資格情報は使わない。stderrのsynthetic crypto exceptionはbyte観測へ混ぜない。結果はacs-auth-failure-observations。以下は自作harnessのみ。
+
+```java
+import java.util.*;import java.io.*;import java.lang.reflect.*;import com.ibm.eNetwork.ECL.*;import com.ibm.eNetwork.ECL.tn5250.*;import com.ibm.eNetwork.HOD.common.*;
+/** Own local core probe: provoke crypto failure by missing synthetic seed, never authenticate. */
+public class AuthFailedMarkerProbe {
+ static class Capture extends NVT5250{ByteArrayOutputStream out=new ByteArrayOutputStream();Capture(ECLSession s){super("IBM-3179-2",s,s.GetPS(),null);}public void send(byte[]b,int n,boolean f){out.write(b,0,n);}void request(){byte[] b={(byte)255,(byte)250,39,1,3,73,66,77,83,85,66,83,80,87,(byte)255,(byte)240};receive(b,b.length);}}
+ static void set(Capture c,String key,Object v)throws Exception{Field f=NVT5250.class.getDeclaredField(key);f.setAccessible(true);f.set(c,v);}
+ static String bytes(byte[]b){StringJoiner j=new StringJoiner(",","[","]");for(byte v:b)j.add(Integer.toString(v&255));return j.toString();}
+ public static void main(String[]args)throws Exception{BaseEnvironment.setAcsPackage(true);StringJoiner all=new StringJoiner(",","[","]");for(String missing:new String[]{"serverSeed","clientSeed"}){Properties p=new Properties();p.setProperty(ECLSession.SESSION_HOST,"127.0.0.1");p.setProperty(ECLSession.SESSION_TYPE,"2");p.setProperty(ECLSession.SESSION_CODE_PAGE,"37");p.setProperty("codePageKey","KEY_US");Capture c=new Capture(new ECLSession(p));set(c,"ssoType",4);set(c,"bypassSignonId","USER");set(c,"bypassSignonPw",new String(PasswordCipher.encrypt("Test123".toCharArray())));set(c,"passwordLevel",3);set(c,"serverSeed",new byte[]{1,2,3,4,5,6,7,8});set(c,"clientSeed",new byte[]{9,10,11,12,13,14,15,16});set(c,missing,null);c.request();all.add("{\"missing\":\""+missing+"\",\"response\":"+bytes(c.out.toByteArray())+"}");}System.out.println("cases="+all);System.exit(0);}
+}
+```

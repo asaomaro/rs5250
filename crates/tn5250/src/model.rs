@@ -144,3 +144,25 @@ impl Error for WireError {
         }
     }
 }
+
+/// caller所有のseed/計算結果。失敗も明示seedを持ち、plaintext fallbackを要求しない。
+pub enum AuthOutcome {
+    Ready {
+        client_seed: [u8; 8],
+        substitute: Vec<u8>,
+    },
+    Failed {
+        client_seed: [u8; 8],
+    },
+}
+impl fmt::Debug for AuthOutcome {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Ready { substitute, .. } => f
+                .debug_struct("Ready")
+                .field("substitute_bytes", &substitute.len())
+                .finish(),
+            Self::Failed { .. } => f.write_str("Failed"),
+        }
+    }
+}

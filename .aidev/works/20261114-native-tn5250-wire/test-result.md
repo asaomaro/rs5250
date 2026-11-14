@@ -48,5 +48,23 @@
 - 作者3変異（signed remainder、失敗時cursor先行更新、raw NUL末尾trim）を検出してsourceを完全復旧し再成功。rootは全newcode/testsと原版A3・ACS対応methodsを直読、独立taskcheck0件
 - rootの両OS fmt/clippy（all-targets/offline/locked/-D warnings）/test/依存treeが成功。Linux compiled binary5本をPATH=/no-node-runtimeで直接実行し同じ25試験が成功。codec consumer追加と同時に既存ebcdic依存だけを追加、Sessionの起動採否は実装していない
 
+## T6の追加一次観測/独立goal補正（製品合格とは別）
+- USER15caseをACS constructor/public receive別JVM2回・原版別Node2回、実受信側ACSも別JVM2回で確認。uppercase後USER12unitはACS NoAuth、内部space保持・全unit低8bitという事実を保存。raw FF aliasのSB配送0/修正版1を確認。実ホスト認証の検証ではない
+- Legacy password5caseも原版別Node2回と実ACS受信側別JVM2回で測り、00/FF aliasを低8bit後にescapeする独立targetを保存。sourceの先頭codepoint unitという拡張は維持し、Unicode passwordの実ホスト認証は未確認
+- environment-wire:74は78例のliteral parityと別に意図差として旧値/修正版の両方を検査するscope overrideを保存。元fixture SHA/6428観測は不変
+- T1 env-edge-0の誤goalだけbyte16を復元。rootの原版answerEnvSend別Node2回と修正後全frameが一致。ACS観測や他case/check数は変更していない
+- 既存intentional UTF16 environment6scenarioもexplicit full-frame targetを保存、associated3は旧値一致、device/custom3は全unitとIAC修正の差がある
+
+- 追加一次照合でFailed SUBSPWの誤goalを検出。actual ACSのseed欠落2経路×別JVM2回、原版の失敗2経路×別Node2回ともVALUE1付き空値。D25によりT1 goal/製品特例を訂正。修正前OS40試験とtaskcheck0件は、この規則の合格証拠とはしない
+
+## T6: ENV要求・認証設定の準備
+- D25修正後、Linux/Windowsでcrate全41試験が成功（新ENV16、既存25）。各OSのfmt/clippy all-targets（offline/locked、-D warnings）/test/通常依存treeもrootで再成功
+- 保存environment85例を全て実施。81例は旧値そのまま、4例（74と79〜81）は独立修正版との一致と旧値との不一致を検査。76〜78のassociated3例もsourceどおり比較し、UTF16という理由だけで比較から落とさない
+- USER15caseをLegacy/Substitute Ready/Substitute Failedの3経路で完全payload/frame比較。Legacy password5case、実ACS失敗2経路の空VALUE付きSUBSPWも比較。Failedにplaintext fallbackやVALUE省略を加えない
+- 既存の独立prefix/seed4、printer4、Unicode ENV6を製品ENV helperから生成して照合。terminal-type3caseはT7へ残す。認証を待つ前にDEVNAMEを評価せず、問い合わせ回数だけ採番する
+- 全入力/正規化後/実保持文字・raw/value双方・変数件数、未使用envの入力費用とdrop、response拒否時の採番/current復旧、framing overhead/FF doubling込みの予算、secret Debug/非保持を検査
+- 作者の境界変異を検出/復旧。旧誤goalを固定したVALUE省略の逆評価は無効とし、D25の正しいVALUE省略変異を新たに拒否する回帰へ置換。無関係の変異結果を修正後の意味へ数え替えない
+- Linux compiled test binary6本をPATH=/no-node-runtimeで直接実行し同じ41試験が成功。T7のengine/parser/token・非同期lifecycleは未実装であり、この合格には含めない
+
 ## 未実施
-T6以降のRust実装、両OS実装試験、Node無しprobe、凍結後実機3者比較は未実施。最終testの合格をこの記録で先取りしない
+T7以降のRust実装、両OS実装試験、Node無しprobe、凍結後実機3者比較は未実施。最終testの合格をこの記録で先取りしない
