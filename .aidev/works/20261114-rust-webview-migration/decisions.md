@@ -159,3 +159,9 @@
 - 決定: T8-1を完了とする。T9-1はコードとLinux契約試験が揃った段階では未完了とし、Windows/workspace/native smokeを通してから完了へ更新する
 - 理由・代替案: fixtureの確定とOS上の製品検証を混同しない。純粋baseができても全base、EBCDIC/SCS、wire契約や端末機能はまだ揃わない
 - 影響: T8/T9/T10以降は未完了。実行時依存ゼロと通常Rust試験のNode非依存を維持して、領域別のfull workへ続ける
+
+## D24: WindowsとLinuxの検証成功により純粋baseのsliceを完了する
+- 背景: `20261114-native-base-primitives/test-result.md` でLinux19/Windows18テスト、各OSのnative smoke5、Windows helperを実行して成功した
+- 決定: T9-1を完了に更新する。D23で残していたOS最終確認は本記録の範囲で解消した
+- 理由・代替案: 実行時依存ゼロのlibraryとNodeなしの起動を両OSで確認したため。端末やIME/印刷等の合格へ拡張しない
+- 影響: T8/T9全体とT5全操作は未完了。baseのlogger/device-env等、wire契約、EBCDIC/SCSへ継続する

@@ -37,7 +37,7 @@ ECMAScript空白、UTF-16単位、CSV物理行、独立した幅表を一般的�
       対象: `README.md`、親 `20261114-rust-webview-migration/{tasks.md,decisions.md}`。参照: design 対象範囲、research 影響範囲
       依存: T5
       AC: AC6, AC7
-- [ ] T7: test工程でLinux/Windowsの全検証と既存起動確認を実施する
+- [x] T7: test工程でLinux/Windowsの全検証と既存起動確認を実施する
       対象: 既存 `scripts/windows-smoke*.ps1`、`aidev smoke`、workspace cargo fmt/clippy/test。本workの `test-result.md`
       依存: T6
       AC: AC7
