@@ -33,7 +33,7 @@
       対象: 新規 `contracts/ebcdic/README.md`、`README.md`、必要な `docs/reference/ebcdic-compatibility.md`、親 `20261114-rust-webview-migration/{tasks,decisions}.md`。参照: research A5,A6、design対象範囲/ドメイン
       依存: T4
       AC: AC4, AC5, AC6
-- [ ] T6: test工程でLinux/Windows全体とNodeなし起動を検証する
+- [x] T6: test工程でLinux/Windows全体とNodeなし起動を検証する
       対象: workspace fmt/clippy/test/build、compiled契約試験、既存native smoke、work `test-result.md`
       依存: T5
       AC: AC6

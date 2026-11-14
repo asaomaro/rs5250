@@ -77,11 +77,11 @@ subtaskへ分割しない。外枠・契約・各プロトコルは独立して�
       依存: T8-1
       AC: AC7, AC10, AC11
       根拠: `20261114-native-base-primitives/test-result.md`。Linux19/Windows18テスト、両OSのnative smoke各5、base契約7が成功。全base/EBCDIC/SCSの完了ではない
-- [ ] T9-2: EBCDIC・純DBCS・CCSIDテキストをRustで検証する
+- [x] T9-2: EBCDIC・純DBCS・CCSIDテキストをRustで検証する
       対象: `crates/ebcdic`、`contracts/ebcdic`、`20261114-native-ebcdic` / 原版ebcdic全体とACS文字変換の事実
       依存: T8, T9-1
       AC: AC7, AC10, AC11
-      根拠: codec/textの契約15試験まで成功。両OS最終検証を終えてから完了へ更新する。SCS/base残り/実端末は含めない
+      根拠: `20261114-native-ebcdic/test-result.md`。Linux39/Windows38試験、両OS native smoke各5とWindows helper成功。SCS/base残り/実端末は含めない
 - [ ] T9: base・EBCDIC・SCSのRust移植を領域別に追加設計し、互換検証する
       対象: 未特定（既存起点は移行元 `packages/base` / `ebcdic` / `scs`。原典確認と移植粒度を確定してから小タスク化）
       依存: T8, T9-1, T9-2
