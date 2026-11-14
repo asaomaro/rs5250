@@ -68,6 +68,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows-smoke.ps1 -B
 
 Windows smokeは空設定のHTTPと実画面を使い、GUIはOSの閉じる操作またはTauriのcloseで正常終了を確認します。単独serverの停止は強制終了であり、WindowsでのCtrl+C正常終了を検証済みとは扱いません。[Windows検証記録](docs/reference/windows-native-verification.md)に、このWSL環境から使う専用Rust領域と実行方法を記しています。
 
+## EBCDIC文字変換
+
+`ts5250-ebcdic` はSBCS・混在/純DBCS・カタカナ表示・CCSID一覧とUTF/OEM/ShiftJISのテキスト変換を提供します。文字列APIはUTF16 unit配列を使い、Nodeなしで契約を検証できます。
+
+```sh
+cargo test -p ts5250-ebcdic --offline --locked
+```
+
+[契約と再採取](contracts/ebcdic/README.md) / [互換範囲と残り](docs/reference/ebcdic-compatibility.md)を記録しています。原版が切詰めていた303補助文字はACSの合成観測に従って保持します。これはRust端末の実ホスト接続や全ACS互換の完了ではありません。normal依存はencoding_rs、表はUnicode通知付きの生成済み数値です。
+
 ## 調査と作業記録
 
 - [現在の要件](.aidev/works/20261114-native-server-foundation/requirements.md) / [調査](.aidev/works/20261114-native-server-foundation/research.md) / [設計](.aidev/works/20261114-native-server-foundation/design.md) / [進捗](.aidev/works/20261114-native-server-foundation/tasks.md)
