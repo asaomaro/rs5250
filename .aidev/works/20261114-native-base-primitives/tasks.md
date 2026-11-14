@@ -43,3 +43,8 @@ ECMAScript空白、UTF-16単位、CSV物理行、独立した幅表を一般的�
       AC: AC7
 
 T7は新しい製品差分を作らずtest工程で消化する。coding承認時点では未チェックを許す（decisions D2）。
+
+- [x] T8: review指摘のCSV物理行カウンターを入力長と同じusizeにする
+      対象: `crates/base/src/csv.rs::parse_csv`、根拠: review ラウンド1
+      依存: T7
+      AC: AC3

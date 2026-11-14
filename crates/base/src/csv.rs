@@ -22,7 +22,8 @@ pub fn parse_csv(text: &str) -> Result<CsvParseResult, As400Error> {
     let mut field = String::new();
     let mut quoted = false;
     let mut row_had_quote = false;
-    let mut physical_line = 1;
+    // 入力長と同じ幅にする。既定i32のままだと空行の多い巨大入力で先に桁が尽きる。
+    let mut physical_line = 1_usize;
     while let Some(ch) = chars.next() {
         if quoted {
             if ch == '"' {
