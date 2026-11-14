@@ -2,4 +2,5 @@
 pub mod csv;
 pub mod errors;
 pub mod identifier;
+pub mod sql;
 mod whitespace;

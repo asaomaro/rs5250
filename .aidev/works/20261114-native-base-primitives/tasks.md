@@ -25,7 +25,7 @@ ECMAScript空白、UTF-16単位、CSV物理行、独立した幅表を一般的�
       対象: 新規 `crates/base/src/csv.rs`、`crates/base/src/lib.rs`、`crates/base/tests/contracts.rs`。参照: research A3
       依存: T2
       AC: AC3, AC6
-- [ ] T4: SQL分割とUTF-16要約の契約試験を追加する
+- [x] T4: SQL分割とUTF-16要約の契約試験を追加する
       対象: 新規 `crates/base/src/sql.rs`、`crates/base/src/lib.rs`、`crates/base/tests/contracts.rs`。参照: research A4
       依存: T3
       AC: AC4, AC6

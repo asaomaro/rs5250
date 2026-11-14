@@ -71,3 +71,40 @@ fn csv_matches_original() {
         assert_eq!(actual, case["expected"], "{input:?}");
     }
 }
+
+#[test]
+fn sql_splitting_matches_original() {
+    for case in fixtures()["sql"].as_array().unwrap() {
+        let input = case["input"].as_str().unwrap();
+        let actual: Vec<_> = ts5250_base::sql::split_sql_statements(input)
+            .into_iter()
+            .map(|s| json!({"sql":s.sql,"offset":s.offset}))
+            .collect();
+        assert_eq!(json!(actual), case["expected"], "{input:?}");
+    }
+}
+
+#[test]
+fn sql_summaries_preserve_utf16() {
+    for case in fixtures()["summaries"].as_array().unwrap() {
+        let input = case["input"].as_str().unwrap();
+        let actual = match case["limit"].as_i64() {
+            Some(limit) => ts5250_base::sql::summarize_sql_with_limit(input, limit),
+            None => ts5250_base::sql::summarize_sql(input),
+        };
+        assert_eq!(
+            json!(actual),
+            case["expected"],
+            "{input:?} limit={}",
+            case["limit"]
+        );
+    }
+    assert_eq!(
+        ts5250_base::sql::summarize_sql_with_limit("abc", i64::MIN),
+        vec![0x2026]
+    );
+    assert_eq!(
+        ts5250_base::sql::summarize_sql_with_limit("abc", i64::MAX),
+        vec![97, 98, 99]
+    );
+}
