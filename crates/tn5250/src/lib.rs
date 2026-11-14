@@ -1,0 +1,8 @@
+//! TN5250 wireの共有基盤。I/O・時刻・秘密計算は呼出側が所有する。
+//! 各純粋APIはraw UTF16と明示予算を使い、他crateの所有型を再輸出しない。
+pub mod limits;
+pub mod model;
+pub mod text;
+
+pub use limits::WireLimits;
+pub use model::{Bytes, Resource, UserVar, Utf16, WireError};

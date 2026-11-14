@@ -3902,6 +3902,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ts5250-tn5250"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "ts5250-base",
+]
+
+[[package]]
 name = "typeid"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -1,7 +1,7 @@
 # 仕様: TN5250 wireのpure Rust境界
 
 ## 概要
-新しい`ts5250-tn5250`にGDS/bytes/語彙・装置名・申告・起動応答/NVTとtelnet engineをまとめる。通常の依存はbase/ebcdicと既存固定版ryu-js（原版の数値suffix書式、D13）。受信はowned event列、認証はopaque token付き要求/完了で表現する。socket・TLS・時計・entropyの生成・代替パスワード計算はcallerが所有する。原版の互換契約とACS/安全性による意図した差は別保存する。
+新しい`ts5250-tn5250`にGDS/bytes/語彙・装置名・申告・起動応答/NVTとtelnet engineをまとめる。完成時の通常依存はbase/ebcdicと既存固定版ryu-js（原版の数値suffix書式、D13）。T2の基盤時点はbaseのみで、ryu-jsはT4、ebcdicはT5の実consumerと同時に追加する（D16）。受信はowned event列、認証はopaque token付き要求/完了で表現する。socket・TLS・時計・entropyの生成・代替パスワード計算はcallerが所有する。原版の互換契約とACS/安全性による意図した差は別保存する。
 
 ## 設計方針
 - 原版のTransport trait/Promiseを直訳せず、pure state machineの処理完了後にcallerがeventを順に扱う。外部codeを内部lock/可変borrow中に呼ばず、async runtimeを必須にしない（D3）
@@ -23,7 +23,7 @@
 ## インターフェース / データ構造
 
 ### 文字・byte・エラーと予算
-`Utf16=Vec<u16>`。孤立surrogateを暗黙にUSVへ直さない。内部text helperはJava trim、unit slice/JS型外の分類、codepoint反復、Unicode uppercase（surrogateは保持）と低8bit化を所有する。装置名はuppercase後にU+0130をIへ写す。全Unicodeの旧runtime間case表一致は主張せず、fixtureに含むASCII/日本語・Latin/補助面/孤立unitの意味を固定し、差が出れば独立記録する。
+`Utf16=Vec<u16>`。孤立surrogateを暗黙にUSVへ直さない。公開text helperはJava trim、unit slice/JS型外の分類、codepoint反復、Unicode uppercase（surrogateは保持）と低8bit化を所有する。装置名はuppercase後にU+0130をIへ写す。全Unicodeの旧runtime間case表一致は主張せず、fixtureに含むASCII/日本語・Latin/補助面/孤立unitの意味を固定し、差が出れば独立記録する。
 
 共通error codeはbase::ErrorCode/As400Errorから取り、tn5250から再輸出しない。`WireError`は`Base(As400Error)`、`LimitExceeded {resource,limit}`、`InvalidConfig {field:&'static str}`、`Closed`、`StaleAuth`を持ち、code()/Display/sourceを提供する。GDS/readerは原版PROTOCOL_ERRORの文言/優先/消費済offsetを保持する。limitはProtocolError、configはConfigError、closedはSessionClosedに対応。message/Debugへ秘密値・実record・入力名を挿入しない。
 

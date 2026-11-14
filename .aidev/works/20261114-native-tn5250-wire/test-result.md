@@ -12,5 +12,12 @@
 - token generation枯渇は有限public手順で到達できないため未解決目標として保存。T7のprivate test seamで確認する
 - ACSは実JVM2回の独立観測、source直読とprobe条件はresearch/acs-probeへ記録。実機匿名数値はlive-evidenceで、今回Rust未実装なのでRust比較は未実施
 
+## T2: 共通型・予算・raw UTF16
+- Linux/Windows MSVCの両方で新crateの6試験が全成功。保存済みuppercase21例をNodeなしで再生し、孤立surrogate・補助面・I-dot・展開上限も確認
+- rootは全workspace fmt、package all-targets clippy（offline/locked、-D warnings）、package testをLinux/Windowsで確認。Windows GUIはこのtaskの対象ではなく起動していない
+- Linuxのcompiled test binary2本をPATH=/no-node-runtimeだけの環境で直接実行し、同じ6試験が成功。通常依存treeはtn5250→baseのみ
+- 作者の隔離された4変異（overflow、複合課金の部分更新、孤立surrogate置換、uppercase1例脱落）は検出され、元sourceへ全byte復旧後に試験が再成功
+- rootは変更したmodel/limits/text/試験を直読し、logical上限10種類、zero/exact/+1/usize overflow、複合失敗時のcounter原子性、raw優先でも保持valueを免除しない集計、Debug秘匿を確認。独立taskcheckは0件
+
 ## 未実施
-T2以降のRust実装、両OS実装試験、Node無しprobe、凍結後実機3者比較は未実施。最終testの合格をこの記録で先取りしない
+T3以降のRust実装、両OS実装試験、Node無しprobe、凍結後実機3者比較は未実施。最終testの合格をこの記録で先取りしない

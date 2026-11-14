@@ -100,7 +100,7 @@
 - 背景: T1の既知アンカーA2 nextDeviceNameを直読し、末尾数字はNumberでbinary64へ変換し+1後にString化していると確認した。長い数字suffixも通常typed UTF16入力で、整数の厳密な繰上げとは結果が異なる
 - 決定: 固定版ryu-js=1.0.3をtn5250の通常依存に追加して原版ECMAScript数値書式を再現する。ASCII数字のbinary64 parse/+1・桁幅padを保持する。helperはWireLimitsで入力/出力unit数を検査してResultを返す
 - 理由 / 代替案: 同版は既存SCSで採用済みのpure Rust依存でありNodeを要求しない。型内入力をJS-onlyへ移したり任意精度整数に変えて互換差を隠さない
-- 影響: design/architectureの依存表現を更新し、T2で依存、T4でhelperを実装する。T1は長いsuffix/Infinity/改行境界の原版値を追加する。既知アンカーの読解でunplanned_lookups=0
+- 影響: design/architectureの依存表現を更新し、T4で依存とhelperを同時実装する（T2時点での未使用依存はD16により遅延）。T1は長いsuffix/Infinity/改行境界の原版値を追加する。既知アンカーの読解でunplanned_lookups=0
 
 
 ## D14: 原版例外と採取器故障を分離して契約分類を確定する
@@ -109,3 +109,19 @@
 - 決定: 復元はobserve外、投影/serializerは原版callのcatch後へ分ける。nested採取器故障もOracleFailureで貫通させる。通常u16境界を独立採取し、型内不正geometryと認証欠損は意図した差へ置く
 - 理由 / 代替案: 採取器故障を元実装の挙動に見せず、正常typed入力をJS-onlyへ移して比較量を減らさないため
 - 影響: 旧6,412件のoriginal outcomeは維持し、追加16件で6,428件へ再凍結。作者の2採取に加えroot別2採取/指紋/tag/別framing digest/CLI拒否と採取器2変異を確認。Rustの合格件数として数えない
+
+
+## D15: T2は利用可能な共通予算と文字APIだけを公開する
+
+- 背景: T2完了時点ではengine/認証ownerをまだ実装しないが、raw文字とchecked予算は後続pure helperとcallerからも独立して利用できる
+- 決定: limits::Budgetとtext helperを責務付きの公開pure APIとして整備する。AuthMode/Token/EventはT6/T7の実利用時に追加し、未使用のengine stubや広いdead_code抑制を置かない
+- 理由 / 代替案: 基盤taskを単独で利用・検証可能にしながら、未完成状態機械を先に公開しないため
+- 影響: designの内部textという表現を公開textへ訂正。T2の対象と依存関係は不変であり、各関数も明示limits/UTF16の保持を守る
+
+
+## D16: manifest依存は実consumerができるtaskで追加する
+
+- 背景: T2の共通型/文字/予算ではebcdicとryu-jsをまだ使わず、Rust1.100のunused_dependencies警告が出た
+- 決定: T2はbaseのみを依存とし、ryu-jsはT4のplain helper、ebcdicはT5のstartup codecと同時にmanifest/lockへ加える。T4/T5の対象へCargoファイルを明示する
+- 理由 / 代替案: 意味のないimportやdummy codec処理、警告抑制で未来の依存を既成事実にしない。完成時の構造/Node非依存は不変
+- 影響: T2の依存追加順を最小限訂正。T4/T5はこの時点で事前に対象を補足し、未計画探索ではない。unplanned_lookups=0

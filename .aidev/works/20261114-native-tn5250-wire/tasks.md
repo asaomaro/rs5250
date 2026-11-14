@@ -21,7 +21,7 @@
       対象: 新規 `reference/tn5250-wire-oracle/{generate,values}.mjs` と必要なcase記述、`contracts/tn5250-wire/{fixtures,corrections}.json`、本workのACS/原版境界/実機数値。参照: research A1〜A6/F1〜F9、既存reference採取器、design契約保存/D2〜D7
       依存: なし
       AC: AC1, AC2, AC3, AC4, AC5
-- [ ] T2: crate・公開model・raw UTF16・共通予算を作る
+- [x] T2: crate・公開model・raw UTF16・共通予算を作る
       対象: root Cargo.toml/Cargo.lock、新規 `crates/tn5250/{Cargo.toml,src/lib.rs,src/model.rs,src/limits.rs,src/text.rs}` と基礎tests。参照: research A7、design文字/byte/エラー/予算、architecture owner表
       依存: T1
       AC: AC4, AC5
@@ -30,11 +30,11 @@
       依存: T2
       AC: AC3, AC4, AC5
 - [ ] T4: 装置名の状態・端末型番とプリンター申告を実装する
-      対象: 新規 `src/telnet/{mod,device_name}.rs`、`src/terminal_type.rs`、既存src/model.rs/limits.rs/text.rs/lib.rs、`tests/device_contracts.rs` と必要tests/support。参照: research A2/A5/F6/F7、design装置名/申告/entropy、独立ACS device12系列/宣言4組
+      対象: root `Cargo.lock` と `crates/tn5250/Cargo.toml`、新規 `src/telnet/{mod,device_name}.rs`、`src/terminal_type.rs`、既存src/model.rs/limits.rs/text.rs/lib.rs、`tests/device_contracts.rs` と必要tests/support。参照: research A2/A5/F6/F7、design装置名/申告/entropy、独立ACS device12系列/宣言4組
       依存: T3
       AC: AC2, AC4, AC5
 - [ ] T5: NVT WTDとCP037起動応答・コード表を実装する
-      対象: 新規 `src/telnet/{nvt_text,startup}.rs`、既存src/telnet/mod.rs/model.rs/limits.rs/text.rs/lib.rs、`tests/startup_nvt_contracts.rs` と必要tests/support。参照: research A3/F5/F8、design NVT/startup、独立ACS NVT3072
+      対象: root `Cargo.lock` と `crates/tn5250/Cargo.toml`、新規 `src/telnet/{nvt_text,startup}.rs`、既存src/telnet/mod.rs/model.rs/limits.rs/text.rs/lib.rs、`tests/startup_nvt_contracts.rs` と必要tests/support。参照: research A3/F5/F8、design NVT/startup、独立ACS NVT3072
       依存: T4
       AC: AC3, AC4, AC5
 - [ ] T6: ENV要求/値評価と認証optionsの準備を実装する
