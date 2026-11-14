@@ -197,3 +197,11 @@
 - 決定: D28の最終確認待ちを解消してT9-3を完了する。SCSが残るT9全体は未完了のまま次workへ進む
 - 理由 / 代替案: pure baseの契約・共有寿命と実ランチャー回帰を確認した範囲に限って記録し、未結線の端末/監査やmacOSを完了に混ぜないため
 - 影響: SCSの追加requirements/research/designから継続する。JS外部提供形態/FFI、アプリ監査、実socket、全Node排除の残りは維持する
+
+
+## D30: SCSの実装範囲と最終検証待ちをT9-4へ分ける
+
+- 背景: `20261114-native-scs`で原版fixture/独立ACS目標/EOF全1132件、全ジョブdecoderとpaint、report、自己完結HTMLを実装し、T1〜T6/T6-1を独立点検・local commitした。両OSのbase/EBCDIC/SCS50試験、共有4case/84stepの実WebView、生成物Nodeなしを確認している
+- 決定: T9-4へ切り出し、native-scsの最終T8/test/review/deliverが終わるまではT9-4/T9を未完了に保つ。T9の対象は既知の3crate/契約へ更新し、歴史的な未特定という説明は現在の事実に合わせる
+- 理由 / 代替案: 型付きpure libraryと合成帳票の操作は実証できたが、未実施の最終workspace試験や実機凍結後比較まで済んだことにしないため。standalone HTMLのSelection/print CSSをOSclipboard/実紙/IMEやアプリ全体結線へ拡張しない
+- 影響: T9はT9-4を待つ。TN5250/hostserver/TN3270/VT/サーバー認可・MCP・HLLAPI・各frontend/Nodeなしfrontend build/TS FFI/配布と最終resource計測は引き続き未完了。SCSの再測定・未確認は `contracts/scs` とscs-compatibilityの記録へ同期する

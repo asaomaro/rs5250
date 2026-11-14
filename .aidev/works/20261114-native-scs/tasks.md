@@ -45,7 +45,7 @@
       対象: `crates/scs/assets/spool.css`、必要な `src/spool_html.rs`、`tests/html_contracts.rs`、`examples/scs_html_fixture.rs`、共有 `scripts/scs-html-native-probe.js` と両native wrapper/検査の必要な対応。参照: D26のCCSID37/B5×200実測、既存semantic/paintの単独描画設計
       依存: T6
       AC: AC2, AC4, AC5, AC-I4, AC-I5
-- [ ] T7: 公開範囲・修正差・再採取と親T9の進捗を同期する
+- [x] T7: 公開範囲・修正差・再採取と親T9の進捗を同期する
       対象: 新規 `contracts/scs/README.md`、`docs/reference/scs-compatibility.md`、README.md、親 `20261114-rust-webview-migration/{tasks,decisions}.md`、必要な検証前提文書。参照: research A7,A8、design全範囲/未確認
       依存: T6-1
       AC: AC1, AC2, AC3, AC4, AC5, AC6, AC-I1, AC-I2, AC-I3, AC-I4, AC-I5
