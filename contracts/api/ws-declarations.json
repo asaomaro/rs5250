@@ -8720,6 +8720,10 @@
     "witnesses": "TypeScript semantic diagnostics for synthetic JSON values; no default insertion",
     "runtime_handlers_executed": false,
     "host_observed": false,
-    "follow_up": "work:T3 runtime fixtures; parent:T10/T11/T12/T13 feature and server implementation"
+    "follow_up": "work:T3 runtime fixtures; parent:T10/T11/T12/T13 feature and server implementation",
+    "runtime_fixture_index": {
+      "source": "fixtures.json",
+      "scope": "separate runtime observations; declaration witnesses remain declaration-only"
+    }
   }
 }

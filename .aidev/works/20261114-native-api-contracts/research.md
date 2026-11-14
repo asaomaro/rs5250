@@ -17,6 +17,8 @@
 - F9: `server/src/index.ts` の値/型exportは、内部AST索引で51/94（classメンバー数ではない）。主もindex全文を開いた。パッケージのexports/binと名前付きexportを契約一覧へ採れる。TS公開関数のバイナリ互換をRustに暗黙で要求/廃止しない
 - F10: 既存 `test/app.test.ts`、`config-routes.test.ts` はメモリ/専用ファイルの合成構成、`mcp-output-schema.test.ts` はClient/InMemoryTransportでlistTools後にcallToolする。主が該当setupを直読した。MCPのoutput検証を有効にするにはlistToolsを先行させる必要がある（同テストの実行経路）
 - F11: 主の追加representation probeで、Node26.13.1のJSON.parseはescaped lone surrogateの文字列を受理してu16=55357を返し、Rustのserde_json::Valueは同じJSONを拒否した。scratch Rust/Nodeで実行し、base workのString::from_utf16による非整形式拒否の観測とも一致する。通常の整形式Unicode witnessを全JS文字列の互換証明に拡張しない。実handlerの応答はT3でraw JSON入力として採り、Rust wireでの扱いはT13へ残す
+- F12: 主が追加で `ws-field-ref.ts` 全文を開いた。parseFieldRefは正の整数またはstrict row/col、parseFieldIdは正のsafe integer。parseKeyFieldsは配列の容器だけを検査し、parseKeyFieldShapeはfieldとvalueキーの存在を返す（value:nullでもhasValue=true、value/secretRef併存をここでは拒否しない）。parseFieldValueが文字列を検査する。形の検査をWS全体の受理と混同しない
+- F13: MCP SDK1.29.0の不正引数/未知toolは、今回のClient.callToolで例外ではなくisError付きresultとして返った。主は実fixtureと `node_modules/@modelcontextprotocol/sdk/dist/esm/server/mcp.js::{setToolRequestHandlers,createToolError}` を開いて確認した。catchが通常errorをcontent text/isErrorへ包む（UrlElicitationRequiredは例外経路）。原版As400Errorのmissing sessionもstructuredContentを持たないerror result。SDK由来errorを一律RPC例外と推測しない
 
 ## 影響範囲
 参照専用の採取器、`contracts/api/`、Rust側の保存済み契約試験、親T8の対応表と進捗。既存製品の入口やGUIは変更しない。
@@ -34,6 +36,7 @@
 - A4: `hllapi-routes.ts::requestSchema`、hllapi.ts::dispatch/withConnection、hllapi-types.ts::HF/HRC — bridge
 - A5: `packages/*/package.json` exports/bin、server/src/index.ts — TS公開面
 - A6: 移行先 `crates/server/tests/server.rs`、crates/base/tests/contracts.rs、Cargo.toml — Nodeなしの契約試験
+- A7: codingで追加確認した `../ts5250/packages/server/src/ws-field-ref.ts::{parseFieldRef,parseKeyFieldShape,parseKeyFields,parseFieldId,parseFieldValue}` — 実行時の純粋な境界検査
 
 ## 実装時の注意
 - 実登録順と重複middlewareを保つ。Hono内部routes数を具体REST件数に読み替えない

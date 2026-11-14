@@ -21,8 +21,8 @@
       対象: 新規 `reference/api-oracle/ws-declarations.mjs`、`contracts/api/ws-declarations.json`、共通 `generate.mjs`、`metadata.mjs` の宣言拡張子許可、共通metadataに依存する `contracts/api/surfaces.json` の同期。参照: research A3、design nodes/witnesses
       依存: T1
       AC: AC2, AC5
-- [ ] T3: 原版の安全なHTTP/WS/MCP/HLLAPI応答を合成fixtureへ採取する
-      対象: 新規 `reference/api-oracle/fixtures.mjs`、`contracts/api/fixtures.json`、共通 `generate.mjs`。参照: research A1〜A4/F5,F7,F8,F10
+- [x] T3: 原版の安全なHTTP/WS/MCP/HLLAPI応答を合成fixtureへ採取する
+      対象: 新規 `reference/api-oracle/fixtures.mjs`、`contracts/api/fixtures.json`、共通 `generate.mjs`、全出力共通metadata/coverageの `contracts/api/{surfaces,ws-declarations}.json` 同期。参照: research A1〜A4/F5,F7,F8,F10,F11
       依存: T2
       AC: AC4, AC5
 - [ ] T4: 保存済み契約とRust初期APIをNodeなしで比較する

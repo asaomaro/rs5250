@@ -35,3 +35,9 @@
 - 決定: metadataの許可へcts/mtsを追加する。秘密ファイル名/root外拒否/Windowsの環境変数保持は変えない
 - 理由・代替案: 出所の宣言を捨てて通すより、TypeScriptの実入力として明示的に記録する。新しいschema kindや実行機能は追加しない
 - 影響: T2対象にmetadata.mjsを追加した。想定した対象からの追加探索1件としてcodingのunplanned_lookupsへ記録する。二重baselineの共通metadataも再採取する
+
+## D7: WSの実入力境界をhandler全体と別に採る
+- 背景: T2のfield番号はTS宣言上numberであり小数も許す一方、実行時にはws-field-ref.tsの整数検査がある。未openのWSだけではこの検査に到達しない
+- 決定: pure境界関数の合成観測を別分類で採り、container/entry/valueの検査範囲を区別する。値の存在とnullも区別する
+- 理由・代替案: 実sessionを作って検証位置を迂回するより、同じ実関数を純粋に観測する方がホスト不要の境界を明確にできる
+- 影響: T3で既存アンカーに足りなかったhelperを追加探索1件として記録する（D6と合計2）。製品の入力規則を変更せず、fixtureの根拠をresearch F12/A7へ追加する

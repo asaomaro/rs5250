@@ -20445,13 +20445,17 @@
       "status": "inventory_only"
     },
     "pending": [
-      "T3 synthetic runtime fixtures",
       "T4 Node-free saved-contract checks"
     ],
     "ws": {
       "observation": "TypeChecker declarations and virtual assignment witnesses",
       "status": "declaration_only",
       "runtime_handlers_executed": false
+    },
+    "runtime_fixtures": {
+      "status": "observed",
+      "source": "fixtures.json",
+      "scope": "representative synthetic cases only; see per-surface coverage and remaining gaps"
     }
   }
 }

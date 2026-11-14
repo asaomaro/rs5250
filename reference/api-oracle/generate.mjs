@@ -4,6 +4,7 @@ import { resolve, join, dirname, basename, relative, isAbsolute } from 'node:pat
 import { isolateEnvironment, createOracleContext } from './metadata.mjs';
 import { collectSurfaces } from './surfaces.mjs';
 import { collectWsDeclarations } from './ws-declarations.mjs';
+import { collectFixtures, withNetworkDenied } from './fixtures.mjs';
 
 /** 既存baselineを上書きせず、失敗をstderrと終了statusだけで通知する。 */
 async function main() {
@@ -25,14 +26,23 @@ async function main() {
     throw new Error('output directory must be outside the original repository');
   }
   // 全採取後にmetadataを確定し、各JSONで同じ入力集合を示す。
-  const surfaces = await collectSurfaces(context);
-  const ws = await collectWsDeclarations(context);
+  const { value: { surfaces, ws, fixtures }, network_guard } = await withNetworkDenied(async () => {
+    const surfaces = await collectSurfaces(context);
+    const ws = await collectWsDeclarations(context);
+    const fixtures = await collectFixtures(context, surfaces, ws);
+    return { surfaces, ws, fixtures };
+  });
+  fixtures.safety.network_guard = network_guard;
   surfaces.coverage.ws = { observation: 'TypeChecker declarations and virtual assignment witnesses', status: 'declaration_only', runtime_handlers_executed: false };
   surfaces.coverage.pending = surfaces.coverage.pending.filter(item => !item.startsWith('T2 '));
+  surfaces.coverage.runtime_fixtures = { status: 'observed', source: 'fixtures.json', scope: 'representative synthetic cases only; see per-surface coverage and remaining gaps' };
+  surfaces.coverage.pending = surfaces.coverage.pending.filter(item => !item.startsWith('T3 '));
+  ws.coverage.runtime_fixture_index = { source: 'fixtures.json', scope: 'separate runtime observations; declaration witnesses remain declaration-only' };
   const metadata = context.metadata();
   const files = new Map([
     ['surfaces.json', { ...metadata, ...surfaces }],
     ['ws-declarations.json', { ...metadata, ...ws }],
+    ['fixtures.json', { ...metadata, ...fixtures }],
   ]);
   const serialized = [...files].map(([name, value]) => [name, `${JSON.stringify(value, null, 2)}\n`]);
   // mkdirを最後に行うので、採取途中の失敗では出力先さえ作らない。
@@ -40,6 +50,7 @@ async function main() {
   for (const [name, text] of serialized) await writeFile(join(output, name), text, { flag: 'wx' });
   process.stderr.write(`surfaces: profiles=${surfaces.registration_profiles.length} routes=${surfaces.routes.length} mcp=${surfaces.mcp_tools.length} packages=${surfaces.packages.manifests.length}\n`);
   process.stderr.write(`WS declarations: client=${ws.directions.client.variants.length} server=${ws.directions.server.variants.length} nodes=${Object.keys(ws.nodes).length} unsupported=${ws.unsupported.length} witnesses=${ws.witnesses.length}\n`);
+  process.stderr.write(`runtime fixtures: bootstrap=${fixtures.bootstrap.length} http=${fixtures.http.cases.length} ws=${fixtures.ws.length} ws_boundaries=${fixtures.ws_boundaries.cases.length} mcp=${fixtures.mcp.cases.length} hllapi=${fixtures.hllapi.length} network_attempts=${network_guard.attempt_count}\n`);
 }
 
 main().catch(() => {
