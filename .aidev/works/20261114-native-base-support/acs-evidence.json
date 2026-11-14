@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "scope": "Synthetic ACS configuration; loopback session properties; StartCommunication not called",
+  "reference": {
+    "nested_jar": "plugins/emulator/acshod2.jar",
+    "sha256": "0db33353452885e019718f5535fe58ba3030a1e3dc65755fd1ccedc56b3b07e6",
+    "decompiler": "CFR0.152"
+  },
+  "read_methods": [
+    "CodePage(Properties,boolean)",
+    "CodePage.getHostCodePage_CharSet",
+    "CodePage.getKbdType",
+    "CodePage.codePagesMap32705250",
+    "NVT5250.getHostDeviceOptions"
+  ],
+  "measurements": [
+    {
+      "ccsid": 37,
+      "key": "KEY_US",
+      "raw_charset": 697,
+      "host_codepage": 37,
+      "kbd": "USB",
+      "nvt_charset": 697
+    },
+    {
+      "ccsid": 273,
+      "key": "KEY_GERMANY",
+      "raw_charset": 697,
+      "host_codepage": 273,
+      "kbd": "AGB",
+      "nvt_charset": 697
+    },
+    {
+      "ccsid": 930,
+      "key": "KEY_JAPAN_KATAKANA_EX",
+      "raw_charset": 1172,
+      "host_codepage": 290,
+      "kbd": "JKB",
+      "nvt_charset": 1172
+    },
+    {
+      "ccsid": 930,
+      "key": "KEY_JAPAN_KATAKANA",
+      "raw_charset": 332,
+      "host_codepage": 290,
+      "kbd": "JKB",
+      "nvt_charset": 332
+    },
+    {
+      "ccsid": 939,
+      "key": "KEY_JAPAN_ENGLISH_EX",
+      "raw_charset": 1172,
+      "host_codepage": 1027,
+      "kbd": "JPB",
+      "nvt_charset": 1172
+    },
+    {
+      "ccsid": 1399,
+      "key": "KEY_JAPAN_ENGLISH_EX_EURO",
+      "raw_charset": 65535,
+      "host_codepage": 1027,
+      "kbd": "JPE",
+      "nvt_charset": 32000
+    }
+  ],
+  "verification": "Separate CodePage instances and integrated ECLSession/NVT5250 constructors returned the recorded settings; kbd/codepage agree in both paths",
+  "unverified": [
+    "Legacy aliases 5026/5035/931 are not compared as valid ACS UI choices",
+    "Host acceptance of settings and all GUI defaults remain outside this synthetic probe"
+  ]
+}
