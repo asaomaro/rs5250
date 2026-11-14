@@ -1,0 +1,305 @@
+{
+  "assets": {
+    "ccsid300-decode-diff.bin": {
+      "bytes": 40,
+      "entries": 5,
+      "layout": "sorted unique key/value u32 little-endian records (8 bytes)",
+      "sha256": "ae552331c13b45264e48348f8219f31197827a50ef068237823b41664b06cdcd",
+      "source": "packages/ebcdic/src/ccsid300.ts"
+    },
+    "ccsid300-encode-diff.bin": {
+      "bytes": 80,
+      "entries": 10,
+      "layout": "sorted unique key/value u32 little-endian records (8 bytes)",
+      "sha256": "32c49b6959bf3bcea966fc6bf6811c5cdce8cafcaefccbef5e6a9e426a3b5c57",
+      "source": "packages/ebcdic/src/ccsid300.ts"
+    },
+    "ccsid819-decode.bin": {
+      "bytes": 512,
+      "entries": 256,
+      "layout": "u16 little-endian[256]",
+      "sha256": "0048a1d8df12622c52e110e4bd0b4da053b1e0be5ba70d92c0233763d1be53f9",
+      "source": "oracle fixture text.single_byte.819"
+    },
+    "ccsid819-encode.bin": {
+      "bytes": 2048,
+      "entries": 256,
+      "layout": "sorted unique key/value u32 little-endian records (8 bytes)",
+      "sha256": "a7cfc90fa41c4d661fdce91d45eb89d0ff9553e24429a8be140a8d7a459c7d11",
+      "source": "oracle fixture text.single_byte.819"
+    },
+    "cp1252-decode.bin": {
+      "bytes": 512,
+      "entries": 256,
+      "layout": "u16 little-endian[256]",
+      "sha256": "0048a1d8df12622c52e110e4bd0b4da053b1e0be5ba70d92c0233763d1be53f9",
+      "source": "packages/ebcdic/src/oem-tables.ts"
+    },
+    "cp1252-encode.bin": {
+      "bytes": 2048,
+      "entries": 256,
+      "layout": "sorted unique key/value u32 little-endian records (8 bytes)",
+      "sha256": "a7cfc90fa41c4d661fdce91d45eb89d0ff9553e24429a8be140a8d7a459c7d11",
+      "source": "packages/ebcdic/src/oem-tables.ts"
+    },
+    "cp437-decode.bin": {
+      "bytes": 512,
+      "entries": 256,
+      "layout": "u16 little-endian[256]",
+      "sha256": "91ff4744fc4354ad6de3f5fed84ea5b27c53552fbe8a06c5e5b22d50a6833ced",
+      "source": "packages/ebcdic/src/oem-tables.ts"
+    },
+    "cp437-encode.bin": {
+      "bytes": 2048,
+      "entries": 256,
+      "layout": "sorted unique key/value u32 little-endian records (8 bytes)",
+      "sha256": "d6893c33b3b13ef053b4ff5c921445ef478f65815596db26f6b1c87932bebdce",
+      "source": "packages/ebcdic/src/oem-tables.ts"
+    },
+    "cp850-decode.bin": {
+      "bytes": 512,
+      "entries": 256,
+      "layout": "u16 little-endian[256]",
+      "sha256": "5b6f4e0fba637b1dc992306d215419041a291d703cdc73f41d4dbb3e53d7ef31",
+      "source": "packages/ebcdic/src/oem-tables.ts"
+    },
+    "cp850-encode.bin": {
+      "bytes": 2048,
+      "entries": 256,
+      "layout": "sorted unique key/value u32 little-endian records (8 bytes)",
+      "sha256": "40574f84eae06b2eb055cebe8ed569e9d174140d0f7eec0850aad280a3d48273",
+      "source": "packages/ebcdic/src/oem-tables.ts"
+    },
+    "ibm1399-dbcs-decode.bin": {
+      "bytes": 176616,
+      "entries": 22077,
+      "layout": "sorted unique key/value u32 little-endian records (8 bytes)",
+      "sha256": "5122bfec0f1b2372c7ed887fe2c7c8a8109cc7df566de9e2856d711205773c2c",
+      "source": "tools/gen-tables/ucm/ibm-1399_P110-2003.ucm"
+    },
+    "ibm1399-dbcs-encode.bin": {
+      "bytes": 176664,
+      "entries": 22083,
+      "layout": "sorted unique key/value u32 little-endian records (8 bytes)",
+      "sha256": "fee789eae536b8fa96aebfb7452cf123b6d424f29464da5a6b135ef7a5cd8cfc",
+      "source": "tools/gen-tables/ucm/ibm-1399_P110-2003.ucm"
+    },
+    "ibm1399-sbcs-decode.bin": {
+      "bytes": 512,
+      "entries": 256,
+      "layout": "u16 little-endian[256]",
+      "sha256": "96f85ed822ee6d3f47644a55f1d999da7df9b4d4454541d539e0a1abc52dbbdf",
+      "source": "tools/gen-tables/ucm/ibm-1399_P110-2003.ucm"
+    },
+    "ibm1399-sbcs-encode.bin": {
+      "bytes": 1816,
+      "entries": 227,
+      "layout": "sorted unique key/value u32 little-endian records (8 bytes)",
+      "sha256": "f8483d0bfd6237d4dba984631eda12f3d46566e087d92ffc0cd2f0954256bc5b",
+      "source": "tools/gen-tables/ucm/ibm-1399_P110-2003.ucm"
+    },
+    "ibm273-sbcs-decode.bin": {
+      "bytes": 512,
+      "entries": 256,
+      "layout": "u16 little-endian[256]",
+      "sha256": "33793c651a0e9c479447895bdf002d810dec0a2072315a3a6016cda312d91c79",
+      "source": "tools/gen-tables/ucm/ibm-273_P100-1995.ucm"
+    },
+    "ibm273-sbcs-encode.bin": {
+      "bytes": 2816,
+      "entries": 352,
+      "layout": "sorted unique key/value u32 little-endian records (8 bytes)",
+      "sha256": "a7b1dcd23a0841fe7f4f14d748077c803ce479c6ed0b2d474231cba29af19ddf",
+      "source": "tools/gen-tables/ucm/ibm-273_P100-1995.ucm"
+    },
+    "ibm37-sbcs-decode.bin": {
+      "bytes": 512,
+      "entries": 256,
+      "layout": "u16 little-endian[256]",
+      "sha256": "937defe8fb088fcd11251966574ee28c98bdb5a57f527b793d318a3994bddb8f",
+      "source": "tools/gen-tables/ucm/ibm-37_P100-1999.ucm"
+    },
+    "ibm37-sbcs-encode.bin": {
+      "bytes": 2816,
+      "entries": 352,
+      "layout": "sorted unique key/value u32 little-endian records (8 bytes)",
+      "sha256": "18dfa7325a3d4175b5e543829f4a904748cdfd5242b326191da2525af07f058e",
+      "source": "tools/gen-tables/ucm/ibm-37_P100-1999.ucm"
+    },
+    "ibm930-dbcs-decode.bin": {
+      "bytes": 93080,
+      "entries": 11635,
+      "layout": "sorted unique key/value u32 little-endian records (8 bytes)",
+      "sha256": "874b23ce744dc94a7350e1dc1b9092e1365f839424c61e028633070909fac374",
+      "source": "tools/gen-tables/ucm/ibm-930_P120-1999.ucm"
+    },
+    "ibm930-dbcs-encode.bin": {
+      "bytes": 93440,
+      "entries": 11680,
+      "layout": "sorted unique key/value u32 little-endian records (8 bytes)",
+      "sha256": "a7ed03a08d3e38c407179586621272f10bf21c2d02681629b62f249d43e3adb6",
+      "source": "tools/gen-tables/ucm/ibm-930_P120-1999.ucm"
+    },
+    "ibm930-sbcs-decode.bin": {
+      "bytes": 512,
+      "entries": 256,
+      "layout": "u16 little-endian[256]",
+      "sha256": "c99a0cd71f941c0f26fecbf072722f1da3f53f3b51fa2ae63f597cf9e69a319a",
+      "source": "tools/gen-tables/ucm/ibm-930_P120-1999.ucm"
+    },
+    "ibm930-sbcs-encode.bin": {
+      "bytes": 1808,
+      "entries": 226,
+      "layout": "sorted unique key/value u32 little-endian records (8 bytes)",
+      "sha256": "ae190f22b6986ee8261cc4874ee2b36bb76d7a582d627eec41fc74b13a80fcfa",
+      "source": "tools/gen-tables/ucm/ibm-930_P120-1999.ucm"
+    },
+    "ibm939-dbcs-decode.bin": {
+      "bytes": 93080,
+      "entries": 11635,
+      "layout": "sorted unique key/value u32 little-endian records (8 bytes)",
+      "sha256": "874b23ce744dc94a7350e1dc1b9092e1365f839424c61e028633070909fac374",
+      "source": "tools/gen-tables/ucm/ibm-939_P120-1999.ucm"
+    },
+    "ibm939-dbcs-encode.bin": {
+      "bytes": 93440,
+      "entries": 11680,
+      "layout": "sorted unique key/value u32 little-endian records (8 bytes)",
+      "sha256": "a7ed03a08d3e38c407179586621272f10bf21c2d02681629b62f249d43e3adb6",
+      "source": "tools/gen-tables/ucm/ibm-939_P120-1999.ucm"
+    },
+    "ibm939-sbcs-decode.bin": {
+      "bytes": 512,
+      "entries": 256,
+      "layout": "u16 little-endian[256]",
+      "sha256": "ddb83eab2a6af3100cc383aa7c746ab43635eb621ae67dd7ded48995e799dbc3",
+      "source": "tools/gen-tables/ucm/ibm-939_P120-1999.ucm"
+    },
+    "ibm939-sbcs-encode.bin": {
+      "bytes": 1808,
+      "entries": 226,
+      "layout": "sorted unique key/value u32 little-endian records (8 bytes)",
+      "sha256": "5e8560a80be321abb8df1c2a4a2b5d8772636d32147c420a021bfd8db3d2507b",
+      "source": "tools/gen-tables/ucm/ibm-939_P120-1999.ucm"
+    }
+  },
+  "generator_sha256": "9f47caebc06642868621944ca3775e9e8ccb22bc005168382778c77f0867c77a",
+  "license": {
+    "name": "Unicode License V3",
+    "notice": "licenses/Unicode-3.0.txt",
+    "scope": "Unicode/ICU-derived mapping data; original project OEM and CCSID300 numeric facts retain their source attribution"
+  },
+  "oracle_input": {
+    "oracle_runtime": {
+      "icu": "78.3",
+      "node": "v26.13.1"
+    },
+    "sha256": "98ae6ac65a6c6f3bd2047070c1e44867a11ec11d1baf35bd8ed4014bd9bca9fe",
+    "source_commit": "c4b69ea4dd84aedf6a016b81a8656806d6867157"
+  },
+  "rules": {
+    "819_input": "explicit oracle observation only; no inferred Latin1 fallback",
+    "oem_and_819_duplicate_priority": "first byte wins",
+    "runtime_patches": "930/939 apply decode diff only; 300 applies decode and encode diffs; 1399/16684 remain unpatched",
+    "ucm_decode_flags": [
+      0,
+      3
+    ],
+    "ucm_duplicate_priority": "last source entry wins",
+    "ucm_encode_flags": [
+      0,
+      1
+    ]
+  },
+  "schema_version": 1,
+  "shared_data": {
+    "1027_sbcs": "ibm939-sbcs",
+    "16684_dbcs": "ibm1399-dbcs",
+    "290_sbcs": "ibm930-sbcs",
+    "5348": "cp1252"
+  },
+  "source_commit": "c4b69ea4dd84aedf6a016b81a8656806d6867157",
+  "sources": {
+    "packages/ebcdic/src/ccsid300.ts": "51f24680c7a25a119de00fb5cb1cf7a9e71fef62f1ddecd6022a347cae537a69",
+    "packages/ebcdic/src/oem-tables.ts": "51217b28ca1ffaedf99afb67cdb4a2e91de7d9087f467efbe24ddae6c45ab876",
+    "tools/gen-tables/ucm/LICENSE": "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96",
+    "tools/gen-tables/ucm/ibm-1399_P110-2003.ucm": "fd3739a75d7a368f632455bec2260e1585bd873faae57c564d19891e0948b4e2",
+    "tools/gen-tables/ucm/ibm-273_P100-1995.ucm": "64d89b4eabd7b77ae9bdef296998a8c7b31741e43541be0dfd6d0d72b9199a35",
+    "tools/gen-tables/ucm/ibm-37_P100-1999.ucm": "8ec1b7019dfdab88bc1b607486d928f2de0ace9fa7b5726056fe46c0ce167e15",
+    "tools/gen-tables/ucm/ibm-930_P120-1999.ucm": "673df398c7bcf1702cb60d2d38fdb062019da6f0c5096c4c2d80b5c974ebc770",
+    "tools/gen-tables/ucm/ibm-939_P120-1999.ucm": "7948f1d016c7965463cda5fdc7a6795c0b3936cbabbb740ec3eb848bb5cd7527"
+  },
+  "ucm": [
+    {
+      "code_set_name": "ibm-37_P100-1999",
+      "entries": 352,
+      "file": "tools/gen-tables/ucm/ibm-37_P100-1999.ucm",
+      "skipped_composite_count": 0,
+      "skipped_lines": [],
+      "sub_dbcs": null,
+      "sub_sbcs": 63
+    },
+    {
+      "code_set_name": "ibm-273_P100-1995",
+      "entries": 352,
+      "file": "tools/gen-tables/ucm/ibm-273_P100-1995.ucm",
+      "skipped_composite_count": 0,
+      "skipped_lines": [],
+      "sub_dbcs": null,
+      "sub_sbcs": 63
+    },
+    {
+      "code_set_name": "ibm-930_P120-1999",
+      "entries": 12015,
+      "file": "tools/gen-tables/ucm/ibm-930_P120-1999.ucm",
+      "skipped_composite_count": 0,
+      "skipped_lines": [],
+      "sub_dbcs": 65278,
+      "sub_sbcs": 63
+    },
+    {
+      "code_set_name": "ibm-939_P120-1999",
+      "entries": 12015,
+      "file": "tools/gen-tables/ucm/ibm-939_P120-1999.ucm",
+      "skipped_composite_count": 0,
+      "skipped_lines": [],
+      "sub_dbcs": 65278,
+      "sub_sbcs": 63
+    },
+    {
+      "code_set_name": "ibm-1399_P110-2003",
+      "entries": 22321,
+      "file": "tools/gen-tables/ucm/ibm-1399_P110-2003.ucm",
+      "skipped_composite_count": 25,
+      "skipped_lines": [
+        261,
+        448,
+        449,
+        455,
+        456,
+        458,
+        459,
+        510,
+        511,
+        561,
+        566,
+        2216,
+        2219,
+        2222,
+        2225,
+        2228,
+        2313,
+        2316,
+        2319,
+        2322,
+        2325,
+        2334,
+        2344,
+        2349,
+        2413
+      ],
+      "sub_dbcs": 65278,
+      "sub_sbcs": 63
+    }
+  ]
+}

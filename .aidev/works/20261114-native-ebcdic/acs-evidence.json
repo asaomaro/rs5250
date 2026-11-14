@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "scope": "Synthetic local ACS core conversion, no host connection or GUI default claim",
+  "reference": {
+    "nested_jar": "plugins/emulator/acshod2.jar",
+    "sha256": "0db33353452885e019718f5535fe58ba3030a1e3dc65755fd1ccedc56b3b07e6",
+    "decompiler": "CFR 0.152",
+    "java": "OpenJDK 21",
+    "source_expression_copied": false
+  },
+  "read_methods": [
+    "CodePage.loadConverter",
+    "CodePage.db2uni",
+    "Converter3252.convDB2UNI",
+    "HODByteToCharConverter.convertAll",
+    "ByteToCharDBCS_EBCDIC.convert",
+    "ByteToCharCp1399JIS2004.getUnicode"
+  ],
+  "inputs": {
+    "source_path": "tools/gen-tables/ucm/ibm-1399_P110-2003.ucm",
+    "sha256": "fd3739a75d7a368f632455bec2260e1585bd873faae57c564d19891e0948b4e2",
+    "independent_ucm_supplementary_count": 303
+  },
+  "settings": {
+    "SESSION_CODE_PAGE": "1399",
+    "SESSION_TYPE": "2",
+    "enableJIS2004": "true"
+  },
+  "measurements": {
+    "cases": 303,
+    "codepage_complete_codepoint_matches": 303,
+    "jis2004_converter_complete_codepoint_matches": 303
+  },
+  "examples": [
+    {
+      "pair": 45890,
+      "codepoint": 131083,
+      "acs_utf16": [
+        55360,
+        56331
+      ],
+      "original_decode_utf16": [
+        11
+      ]
+    },
+    {
+      "pair": 45894,
+      "codepoint": 131209,
+      "acs_utf16": [
+        55360,
+        56457
+      ],
+      "original_decode_utf16": [
+        137
+      ]
+    }
+  ],
+  "remaining": [
+    "Host terminal parser and GUI setting parity",
+    "Non-JIS2004 replacement display is a separate setting",
+    "Original pure codec tolerates malformed shifts; raw ACS converter has stricter rejection"
+  ],
+  "raw_converter_shift_observations": [
+    {
+      "input": [
+        14,
+        14,
+        65,
+        65,
+        15
+      ],
+      "acs_convert_all": "InternalError",
+      "original_decode": [
+        945
+      ]
+    },
+    {
+      "input": [
+        15
+      ],
+      "acs_convert_all": "InternalError",
+      "original_decode": []
+    },
+    {
+      "input": [
+        14,
+        65
+      ],
+      "acs_convert_all": "InternalError",
+      "original_decode": []
+    }
+  ]
+}
