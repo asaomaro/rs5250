@@ -1,9 +1,48 @@
 use serde_json::Value;
 use std::sync::OnceLock;
 use ts5250_ebcdic::{
-    Codec, CodecErrorKind, TEXT_CCSIDS, ccsid_label, codec_for_ccsid, is_katakana_290_invalid_char,
-    is_katakana_ccsid, is_pure_dbcs_ccsid, katakana_char, latin_char, pure_dbcs_codec_for_ccsid,
+    CcsidText, Codec, CodecError, CodecErrorKind, LineEnding, TEXT_CCSIDS, can_decode_ccsid,
+    can_encode_ccsid, ccsid_label, codec_for_ccsid, decode_ccsid_text, encode_ccsid_text,
+    is_ebcdic_ccsid, is_katakana_290_invalid_char, is_katakana_ccsid, is_pure_dbcs_ccsid,
+    katakana_char, latin_char, pure_dbcs_codec_for_ccsid,
 };
+
+fn newline_name(newline: LineEnding) -> &'static str {
+    match newline {
+        LineEnding::Lf => "lf",
+        LineEnding::Nel => "nel",
+    }
+}
+
+fn check_text_error(error: CodecError, outcome: &Value) {
+    let expected = &outcome["error"];
+    let kind = match error.kind {
+        CodecErrorKind::UnsupportedCcsid => "UnsupportedCcsid",
+        CodecErrorKind::DecodeOnly => "DecodeOnly",
+        CodecErrorKind::InvalidText => "InvalidText",
+        CodecErrorKind::UnsupportedPureDbcsCcsid => {
+            panic!("text factory must reject pure CCSID in the regular family")
+        }
+    };
+    assert_eq!(kind, expected["kind"].as_str().unwrap());
+    // fatalの意味は比較する。文言はfixture自身がNode/ICUの版に依存すると明記している。
+    if error.kind != CodecErrorKind::InvalidText {
+        assert_eq!(error.to_string(), expected["message"].as_str().unwrap());
+    }
+}
+
+fn check_text_decode(actual: Result<CcsidText, CodecError>, expected: &Value) {
+    match actual {
+        Ok(result) => {
+            assert_eq!(result.text, units(&expected["ok"]["units"]));
+            assert_eq!(
+                newline_name(result.newline),
+                expected["ok"]["newline"].as_str().unwrap()
+            );
+        }
+        Err(error) => check_text_error(error, expected),
+    }
+}
 
 fn fixture() -> &'static Value {
     static VALUE: OnceLock<Value> = OnceLock::new();
@@ -399,5 +438,97 @@ fn catalog_candidates_order_labels_and_writable_flags_match_original() {
             ccsid_label(row["ccsid"].as_u64().unwrap() as u32),
             row["label"].as_str().unwrap()
         );
+    }
+}
+
+#[test]
+fn text_capabilities_and_all_single_bytes_match_original() {
+    let observed = &fixture()["text"];
+    for row in observed["capabilities"].as_array().unwrap() {
+        let ccsid = row["ccsid"].as_u64().unwrap() as u32;
+        assert_eq!(can_decode_ccsid(ccsid), row["decode"].as_bool().unwrap());
+        assert_eq!(can_encode_ccsid(ccsid), row["encode"].as_bool().unwrap());
+        assert_eq!(is_ebcdic_ccsid(ccsid), row["ebcdic"].as_bool().unwrap());
+    }
+    for (ccsid, rows) in observed["single_byte"].as_object().unwrap() {
+        let ccsid = ccsid.parse::<u32>().unwrap();
+        assert_eq!(rows.as_array().unwrap().len(), 256);
+        for (byte, expected) in rows.as_array().unwrap().iter().enumerate() {
+            check_text_decode(decode_ccsid_text(ccsid, &[byte as u8]), expected);
+        }
+    }
+}
+
+#[test]
+fn text_decoding_preserves_fatal_bom_and_nel_boundaries() {
+    for row in fixture()["text"]["decode_cases"].as_array().unwrap() {
+        let ccsid = row["ccsid"].as_u64().unwrap() as u32;
+        check_text_decode(
+            decode_ccsid_text(ccsid, &bytes(&row["input"])),
+            &row["outcome"],
+        );
+    }
+}
+
+#[test]
+fn text_encoding_preserves_raw_utf16_substitution_and_newline_options() {
+    for row in fixture()["text"]["encode_cases"].as_array().unwrap() {
+        let ccsid = row["ccsid"].as_u64().unwrap() as u32;
+        let newline = match row["newline"].as_str().unwrap() {
+            "nel" => LineEnding::Nel,
+            "lf" | "omitted" => LineEnding::Lf,
+            _ => panic!("unexpected fixture newline"),
+        };
+        match encode_ccsid_text(ccsid, &units(&row["input"]), newline) {
+            Ok(result) => {
+                assert_eq!(
+                    result.bytes,
+                    bytes(&row["outcome"]["ok"]["bytes"]),
+                    "{ccsid} {:?}",
+                    row["input"]
+                );
+                assert_eq!(
+                    result.substituted as u64,
+                    row["outcome"]["ok"]["substituted"].as_u64().unwrap()
+                );
+            }
+            Err(error) => check_text_error(error, &row["outcome"]),
+        }
+    }
+}
+
+#[test]
+fn shift_jis_all_pairs_match_original_icu_contract() {
+    for ccsid in [932, 943] {
+        let observed = &fixture()["text"]["shift_jis"][ccsid.to_string()];
+        let rows = observed["pairs"].as_array().unwrap();
+        assert_eq!(rows.len(), 65536);
+        for (pair, expected) in rows.iter().enumerate() {
+            let input = (pair as u16).to_be_bytes();
+            let result = decode_ccsid_text(ccsid, &input);
+            if expected.is_null() {
+                assert_eq!(result.unwrap_err().kind, CodecErrorKind::InvalidText);
+            } else {
+                let result = result.unwrap();
+                assert_eq!(result.text, units(expected), "{ccsid} pair={pair:04X}");
+                assert_eq!(result.newline, LineEnding::Lf);
+            }
+        }
+    }
+}
+
+#[test]
+fn ebcdic_text_supplementary_characters_remain_complete_before_nel_detection() {
+    let rows = fixture()["supplementary_differences"].as_array().unwrap();
+    assert_eq!(rows.len(), 303);
+    for row in rows {
+        let pair = (row["pair"].as_u64().unwrap() as u16).to_be_bytes();
+        let result = decode_ccsid_text(1399, &[0x0e, pair[0], pair[1], 0x0f]).unwrap();
+        assert_eq!(result.text, units(&row["corrected_text_1399"]["units"]));
+        assert_eq!(
+            newline_name(result.newline),
+            row["corrected_text_1399"]["newline"].as_str().unwrap()
+        );
+        assert_ne!(result.text, units(&row["original_text_1399"]["units"]));
     }
 }

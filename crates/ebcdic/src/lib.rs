@@ -4,6 +4,7 @@ pub mod catalog;
 mod codec;
 pub mod katakana;
 mod tables;
+mod text;
 
 pub use catalog::{CcsidDescriptor, LineEnding, TEXT_CCSIDS, ccsid_label};
 pub use codec::{
@@ -11,3 +12,7 @@ pub use codec::{
     pure_dbcs_codec_for_ccsid,
 };
 pub use katakana::{is_katakana_290_invalid_char, is_katakana_ccsid, katakana_char, latin_char};
+pub use text::{
+    CcsidText, can_decode_ccsid, can_encode_ccsid, decode_ccsid_text, encode_ccsid_text,
+    is_ebcdic_ccsid,
+};

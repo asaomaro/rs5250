@@ -17,6 +17,8 @@ pub enum CodecErrorKind {
     UnsupportedCcsid,
     /// 純DBCS専用factoryへ、未登録または混在/SBCSのCCSIDを渡した。
     UnsupportedPureDbcsCcsid,
+    DecodeOnly,
+    InvalidText,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,6 +40,10 @@ impl fmt::Display for CodecError {
                 "unsupported pure DBCS CCSID {} (supported: 16684, 300)",
                 self.ccsid
             ),
+            CodecErrorKind::DecodeOnly => {
+                write!(f, "cannot encode to CCSID {} (decode only)", self.ccsid)
+            }
+            CodecErrorKind::InvalidText => write!(f, "invalid text for CCSID {}", self.ccsid),
         }
     }
 }

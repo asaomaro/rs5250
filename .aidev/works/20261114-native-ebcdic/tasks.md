@@ -25,8 +25,8 @@
       対象: `crates/ebcdic/src/{codec.rs,tables.rs,katakana.rs,catalog.rs,lib.rs}`、`crates/ebcdic/tests/contracts.rs`。参照: research A2,A3/F5,F6,F10、design300/katakana/catalog
       依存: T2
       AC: AC2, AC3, AC4, AC5
-- [ ] T4: CCSIDテキストとOEM・UTF・ShiftJISを追加する
-      対象: `crates/ebcdic/src/{text.rs,lib.rs,tables.rs}`、crate manifest/lock、`crates/ebcdic/tests/contracts.rs`。参照: research A4,A6/F11〜F14、designテキスト
+- [x] T4: CCSIDテキストとOEM・UTF・ShiftJISを追加する
+      対象: `crates/ebcdic/src/{text.rs,lib.rs,tables.rs,codec.rs}`、crate manifest/lock、`crates/ebcdic/tests/contracts.rs`。参照: research A4,A6/F11〜F14、designテキスト
       依存: T3
       AC: AC3, AC5
 - [ ] T5: 契約再採取・情報損失修正・親進捗の資料を同期する

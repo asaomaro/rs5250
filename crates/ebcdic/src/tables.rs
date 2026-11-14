@@ -113,3 +113,23 @@ dbcs!(
 
 pub(crate) const DECODE300: Mapping = Mapping::new(include_bytes!("data/ccsid300-decode-diff.bin"));
 pub(crate) const ENCODE300: Mapping = Mapping::new(include_bytes!("data/ccsid300-encode-diff.bin"));
+
+sbcs!(CP850, "data/cp850-decode.bin", "data/cp850-encode.bin");
+sbcs!(CP437, "data/cp437-decode.bin", "data/cp437-encode.bin");
+sbcs!(CP1252, "data/cp1252-decode.bin", "data/cp1252-encode.bin");
+sbcs!(
+    CCSID819,
+    "data/ccsid819-decode.bin",
+    "data/ccsid819-encode.bin"
+);
+
+/// OEMと原版819の数値表を得る。819はmetadataのNode/ICU観測に固定している。
+pub(crate) fn text_table(ccsid: u32) -> Option<&'static SbcsTable> {
+    match ccsid {
+        850 => Some(&CP850),
+        437 => Some(&CP437),
+        1252 | 5348 => Some(&CP1252),
+        819 => Some(&CCSID819),
+        _ => None,
+    }
+}
