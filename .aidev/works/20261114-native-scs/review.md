@@ -17,3 +17,7 @@
 - T6-1独立点検round1は0件。CCSID37/B5×200の有効ジョブからcols200/§200/200印字を確認し、透明本文のflowを制限。root実GTKのbefore/afterでsheet scroll3200→1626/paper3226→1652、line17.546875/SVG行内Y13/textY1/glyph200/selection200を不変確認。修正前の新caseは既存71step後にsemantic_sheet_overflowで失敗し、修正後は両OSで4case/84step（新case13step・1reading×7font、旧3caseは各2reading維持）を成功。幅制約だけを除いた生成artifactも同じnative assertionで再拒否し、sourceを変更せず回帰感度を確認した。Linuxの1runはWindows CLIと重なる条件で途中document_focusを失い不成立として除外、因果を断定せず完全直列で再実行し84step成功。Linux/Windows各50試験、fmt/clippy/examples build/pycompile/PShelper検査、workspace build、aidev smokeの既存5+SCS4caseも成功。本文のコピー検査はDOM SelectionでありOSclipboardとは呼ばない。外部APIと本文UTF16/印字座標は不変、未計画探索work累計3
 
 - T7独立点検round1は0件。公開API/UTF16・全コマンドの解釈と同期消費・予算・修正差・再採取を文書化。108出所指紋と契約件数、46ローカルリンクとMarkdown構造を照合し、diff check成功。両OS4case/84stepの意味をDOM Selection/print CSSと限定し、macOS/OS印刷/IME/アプリ結線を未確認へ残す。親T9-4を未チェックで追加し、最終T8/test/review/deliver待ちと同期。examples buildと両GUI直列の前提をAGENTSへ反映。未計画探索work累計3
+
+- [should] cross round1: 両native wrapperとshared JSが4case集合を別々に列挙し、片側loopからcaseを落としてもそのwrapperが成功できた。T7-1を追加して共有manifestと完全集合・期待step検証へ集約する — 根拠: scripts/scs-html-native.py::main、scripts/scs-html-native.ps1::実行loop、scripts/scs-html-native-probe.js::initialize [conv:paired-artifact-sync!]
+
+- T7-1独立点検round1は0件。単一case manifestを両wrapper/JSが読み、初期plan/summary/最終集合で期待stepと順序を検査。PS5.1 helperとPython純粋検査が不正shape/重複/空/非整数/省略結果を拒否しimmutable snapshotを確認。両native4case/84step再成功。rootが一時wrapperのloopだけから先頭caseを省く変異を実GTKで実行し、残3caseの成功後でもcase_coverageでexit1になることを確認した。製品source/HTMLは不変、diff check成功。未計画探索work累計3

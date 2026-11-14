@@ -215,5 +215,24 @@
     "excluded_run": "one Linux run overlapped Windows core CLI and lost document focus at raw-legacy step1; excluded, no proven causal attribution; serial full84 passed",
     "integrated_smoke": "workspace build and 2-command aidev smoke passed with original5 scenarios then all4 SCS cases",
     "shared_probe_sha256": "e752dfc085be9515ed78924a58440e98036352570e20513096d6cb2717558575"
+  },
+  "t7_1_shared_case_coverage": {
+    "manifest": "scripts/scs-html-native-cases.json",
+    "linux_cases": 4,
+    "linux_steps": 84,
+    "windows_cases": 4,
+    "windows_steps": 84,
+    "expected_steps_shared": true,
+    "result_collection_verified": true,
+    "public_html_changed": false,
+    "node_available_in_children": false,
+    "os_clipboard_or_print_verified": false,
+    "omitted_case_mutation": {
+      "engine": "WebKitGTK",
+      "change": "temporary wrapper skips first manifest case",
+      "expected_failure": "case_coverage",
+      "exit": 1,
+      "source_unchanged": true
+    }
   }
 }

@@ -27,6 +27,49 @@ foreach ($name in $helperNames) {
     if (-not $foundHelpers.ContainsKey($name)) { throw 'shared_helper_missing' }
 }
 
+# Validate the complete JSON schema and return immutable tuples for both execution and injection.
+function Convert-SCSManifest([string]$Text) {
+    Assert-Check ($Text.Length -le 65536) 'manifest_size'
+    # ASCII schema needs no JSON escapes; rejecting them makes duplicate-key counts unambiguous.
+    Assert-Check (-not $Text.Contains('\')) 'manifest_escape'
+    $value = ConvertFrom-Json -InputObject $Text
+    Assert-Check ($value -is [PSCustomObject]) 'manifest_shape'
+    Assert-Check ((@($value.PSObject.Properties.Name | Sort-Object) -join ',') -ceq 'cases,version') 'manifest_shape'
+    $version = Read-Property $value 'version'
+    Assert-Check (($version -is [int] -or $version -is [long]) -and $version -eq 1) 'manifest_shape'
+    $cases = Read-Property $value 'cases'
+    Assert-Check ($cases -is [Array] -and $cases.Count -ge 1 -and $cases.Count -le 32) 'manifest_cases'
+    $entries = [Collections.Generic.List[object]]::new()
+    $names = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($case in $cases) {
+        Assert-Check ($case -is [PSCustomObject]) 'manifest_case'
+        Assert-Check ((@($case.PSObject.Properties.Name | Sort-Object) -join ',') -ceq 'expectedSteps,name') 'manifest_case'
+        $name = Read-Property $case 'name'
+        $steps = Read-Property $case 'expectedSteps'
+        Assert-Check ($name -is [string] -and $name -cmatch '^[a-z][a-z0-9-]{0,31}$' -and $names.Add($name)) 'manifest_name'
+        Assert-Check (($steps -is [int] -or $steps -is [long]) -and $steps -ge 1 -and $steps -le 512) 'manifest_steps'
+        $entries.Add([Tuple]::Create([string]$name, [int]$steps))
+    }
+    foreach ($key in @('version', 'cases', 'name', 'expectedSteps')) {
+        $expected = if ($key -in @('version', 'cases')) { 1 } else { $cases.Count }
+        Assert-Check ([regex]::Matches($Text, ('"' + $key + '"\s*:')).Count -eq $expected) 'manifest_duplicate_key'
+    }
+    return ,([Array]::AsReadOnly([object[]]$entries.ToArray()))
+}
+
+# Reject incomplete, repeated, reordered, or shortened results before emitting success.
+function Assert-SCSResults($Cases, $Results) {
+    Assert-Check ($Results -is [Array] -and $Results.Count -eq $Cases.Count) 'case_coverage'
+    for ($index = 0; $index -lt $Cases.Count; $index++) {
+        $result = $Results[$index]
+        $ok = Read-Property $result 'ok'
+        $kind = Read-Property $result 'kind'
+        $steps = Read-Property $result 'steps'
+        $fonts = Read-Property $result 'fontCandidates'
+        Assert-Check ($ok -is [bool] -and $ok -and $kind -is [string] -and $kind -ceq $Cases[$index].Item1 -and ($steps -is [int] -or $steps -is [long]) -and $steps -eq $Cases[$index].Item2 -and ($fonts -is [int] -or $fonts -is [long]) -and $fonts -eq 7) 'case_coverage'
+    }
+}
+
 function Set-SCSChildEnvironment($StartInfo, [string]$Profile, [int]$DebugPort) {
     # T5's four credential/tool prefixes are retained; SCS additionally owns all WebView2 overrides.
     foreach ($name in @($StartInfo.EnvironmentVariables.Keys)) {
@@ -364,7 +407,7 @@ function Focus-SCSWindow($Connection) {
     Assert-Check $false 'native_document_focus_failed'
 }
 
-function Invoke-SCSFixture([string]$Kind, [string]$ProbeSource) {
+function Invoke-SCSFixture([string]$Kind, [int]$ExpectedSteps, [string]$ProbeSource) {
     $ownedRoot = New-SCSOwnedTemp
     $child = $null
     $generator = $null
@@ -400,7 +443,7 @@ function Invoke-SCSFixture([string]$Kind, [string]$ProbeSource) {
         Assert-Check ($injected -is [bool] -and $injected) 'shared_probe_injection_failed'
         $initial = Evaluate-SCSValue $connection ('window.__scsProbe.initialize(' + (ConvertTo-Json $Kind -Compress) + ')')
         $count = Read-Property $initial 'actionCount'
-        Assert-Check (($count -is [int] -or $count -is [long]) -and $count -gt 0 -and $count -le 512) 'invalid_action_count'
+        Assert-Check (($count -is [int] -or $count -is [long]) -and $count -eq $ExpectedSteps) 'invalid_action_count'
         for ($index = 0; $index -lt $count; $index++) {
             $script:Stage = $Kind + '-prepare-' + $index
             Focus-SCSWindow $connection
@@ -420,8 +463,8 @@ function Invoke-SCSFixture([string]$Kind, [string]$ProbeSource) {
         $fonts = Read-Property $summary 'fontCandidates'
         $summaryKind = Read-Property $summary 'kind'
         $summarySteps = Read-Property $summary 'steps'
-        Assert-Check ($ok -is [bool] -and $ok -and $summaryKind -is [string] -and $summaryKind -ceq $Kind -and ($summarySteps -is [int] -or $summarySteps -is [long]) -and $summarySteps -eq $count) 'invalid_probe_summary'
-        Assert-Check (($fonts -is [int] -or $fonts -is [long]) -and $fonts -gt 0 -and $fonts -le 32) 'invalid_probe_summary'
+        Assert-Check ($ok -is [bool] -and $ok -and $summaryKind -is [string] -and $summaryKind -ceq $Kind -and ($summarySteps -is [int] -or $summarySteps -is [long]) -and $summarySteps -eq $ExpectedSteps) 'invalid_probe_summary'
+        Assert-Check (($fonts -is [int] -or $fonts -is [long]) -and $fonts -eq 7) 'invalid_probe_summary'
         $socket.Dispose()
         $socket = $null
         $script:Stage = $Kind + '-close'
@@ -448,11 +491,19 @@ try {
     $probePath = Join-Path $PSScriptRoot 'scs-html-native-probe.js'
     Assert-Check ([IO.File]::Exists($probePath) -and ([IO.FileInfo]::new($probePath)).Length -le 1048576) 'shared_probe_missing_or_large'
     $probeSource = [IO.File]::ReadAllText($probePath, [Text.UTF8Encoding]::new($false, $true))
+    $manifestPath = Join-Path $PSScriptRoot 'scs-html-native-cases.json'
+    Assert-Check ([IO.File]::Exists($manifestPath) -and ([IO.FileInfo]::new($manifestPath)).Length -le 65536) 'manifest_missing_or_large'
+    $cases = Convert-SCSManifest ([IO.File]::ReadAllText($manifestPath, [Text.UTF8Encoding]::new($false, $true)))
+    $manifestJson = @{version = 1; cases = @($cases | ForEach-Object { @{name = $_.Item1; expectedSteps = $_.Item2} })} | ConvertTo-Json -Depth 4 -Compress
+    $probeSource = 'window.__scsProbeManifest=' + $manifestJson + ";`n" + $probeSource
     Initialize-SCSWindowApi
-    foreach ($kind in @('main', 'raw-legacy', 'raw-paint', 'width-mismatch')) {
-        $result = Invoke-SCSFixture $kind $probeSource
-        [Console]::Out.WriteLine(($result | ConvertTo-Json -Compress))
+    $results = [Collections.Generic.List[object]]::new()
+    foreach ($case in $cases) {
+        $results.Add((Invoke-SCSFixture $case.Item1 $case.Item2 $probeSource))
     }
+    Assert-SCSResults $cases ($results.ToArray())
+    foreach ($result in $results) { [Console]::Out.WriteLine(($result | ConvertTo-Json -Compress)) }
+
 } catch {
     [Console]::Error.WriteLine((@{event = 'scs-native-failed'; stage = $script:Stage; reason = $script:FailureCode} | ConvertTo-Json -Compress))
     exit 1

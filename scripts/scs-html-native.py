@@ -23,6 +23,50 @@ class Parser(argparse.ArgumentParser):
         raise ProbeFailure('arguments')
 
 
+def validate_manifest(value):
+    """実行集合と期待stepを単一manifestから取り、検査後はimmutableに保持する。"""
+    if type(value) is not dict or set(value) != {'version', 'cases'} or type(value['version']) is not int or value['version'] != 1:
+        raise ProbeFailure('manifest_shape')
+    cases = value['cases']
+    if type(cases) is not list or not 1 <= len(cases) <= 32:
+        raise ProbeFailure('manifest_cases')
+    result = []
+    for case in cases:
+        if type(case) is not dict or set(case) != {'name', 'expectedSteps'}:
+            raise ProbeFailure('manifest_case')
+        name, steps = case['name'], case['expectedSteps']
+        if type(name) is not str or not re.fullmatch('[a-z][a-z0-9-]{0,31}', name) or name in [entry[0] for entry in result]:
+            raise ProbeFailure('manifest_name')
+        if type(steps) is not int or not 1 <= steps <= 512:
+            raise ProbeFailure('manifest_steps')
+        result.append((name, steps))
+    return tuple(result)
+
+
+def manifest_object(cases):
+    """immutable集合をWebView注入用のJSON構造へ変換する。"""
+    return {'version': 1, 'cases': [{'name': name, 'expectedSteps': steps} for name, steps in cases]}
+
+
+def validate_results(cases, results):
+    """省略・重複・順序違い・step不足を成功結果として返さない。"""
+    if type(results) is not list or len(results) != len(cases):
+        raise ProbeFailure('case_coverage')
+    for (name, steps), result in zip(cases, results):
+        if type(result) is not dict or result.get('ok') is not True or result.get('kind') != name or type(result.get('steps')) is not int or result['steps'] != steps or type(result.get('fontCandidates')) is not int or result['fontCandidates'] != 7:
+            raise ProbeFailure('case_coverage')
+
+
+def unique_json_object(pairs):
+    """JSON parserの上書きで重複キーを隠さない。"""
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ProbeFailure('manifest_duplicate_key')
+        result[key] = value
+    return result
+
+
 def native_dependencies():
     """importとlib解決を先に終え、WebKit子の生成前に環境を限定できるようにする。"""
     global Gtk, Gdk, GdkX11, WebKit2, GLib
@@ -134,8 +178,9 @@ def isolate_environment(work):
 
 class NativeCase:
     """window/context/timerを所有し、失敗や期限でも閉じてから固定結果を返す。"""
-    def __init__(self, native, html, shared, kind, deadline):
+    def __init__(self, native, html, shared, kind, expected_steps, deadline):
         self.native, self.html, self.shared, self.kind, self.deadline = native, html, shared, kind, deadline
+        self.expected_steps = expected_steps
         self.stage, self.step, self.result, self.failure = 'load', -1, None, None
         self.finished, self.closing, self.loaded = False, False, False
         self.timer = None
@@ -228,7 +273,7 @@ class NativeCase:
         expression = '(function(){' + self.shared + ';return window.__scsProbe.initialize(' + json.dumps(self.kind) + ');})()'
         def initialized(value):
             count = value.get('actionCount') if isinstance(value, dict) else None
-            if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= 256:
+            if isinstance(count, bool) or not isinstance(count, int) or count != self.expected_steps:
                 self.fail('initialization_protocol')
             else:
                 self.action_count = count
@@ -270,7 +315,7 @@ class NativeCase:
         self.evaluate(f'window.__scsProbe.verify({self.step})', verified)
 
     def complete(self, value):
-        if not isinstance(value, dict) or value != {'ok': True, 'kind': self.kind, 'steps': self.action_count, 'fontCandidates': 7}:
+        if not isinstance(value, dict) or value != {'ok': True, 'kind': self.kind, 'steps': self.expected_steps, 'fontCandidates': 7}:
             self.fail('summary_protocol')
         else:
             self.result, self.finished = value, True
@@ -312,7 +357,15 @@ def main():
     binary, shared_path = args.fixture_binary.resolve(strict=True), args.probe_js.resolve(strict=True)
     if not binary.is_file() or not os.access(binary, os.X_OK) or not shared_path.is_file():
         raise ProbeFailure('arguments')
-    shared = shared_path.read_text(encoding='utf8')
+    manifest_path = Path(__file__).with_name('scs-html-native-cases.json')
+    if manifest_path.stat().st_size > 65536:
+        raise ProbeFailure('manifest_size')
+    manifest_text = manifest_path.read_text(encoding='utf8')
+    # PS5.1と同じASCII schema: escape不要の名前だけを受ける。
+    if '\\' in manifest_text:
+        raise ProbeFailure('manifest_escape')
+    cases = validate_manifest(json.loads(manifest_text, object_pairs_hook=unique_json_object))
+    shared = 'window.__scsProbeManifest=' + json.dumps(manifest_object(cases), separators=(',', ':')) + ';\n' + shared_path.read_text(encoding='utf8')
     native = native_dependencies()
     with tempfile.TemporaryDirectory(prefix='ts5250-scs-native-') as temporary:
         work = Path(temporary)
@@ -324,7 +377,7 @@ def main():
         results = []
         deadline = time.monotonic() + args.timeout
         try:
-            for kind in ('main', 'raw-legacy', 'raw-paint', 'width-mismatch'):
+            for kind, expected_steps in cases:
                 html = work / (kind + '.html')
                 try:
                     completed = subprocess.run([str(binary), str(html), kind], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={'PATH': '/no-node-runtime'}, timeout=min(10, max(0.1, deadline-time.monotonic())), check=False)
@@ -332,7 +385,7 @@ def main():
                     raise ProbeFailure('fixture_generation') from None
                 if completed.returncode or not html.is_file():
                     raise ProbeFailure('fixture_generation')
-                case = NativeCase(native, html, shared, kind, deadline)
+                case = NativeCase(native, html, shared, kind, expected_steps, deadline)
                 try:
                     results.append(case.run())
                 except ProbeFailure as error:
@@ -340,6 +393,7 @@ def main():
                     return 1
         finally:
             native.close()
+        validate_results(cases, results)
         print(json.dumps({'ok': True, 'cases': results}, separators=(',', ':')))
     return 0
 

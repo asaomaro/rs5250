@@ -208,3 +208,11 @@
 - 決定: semanticのcolor:transparentを保ち、display:inline-block/max-width:100%/overflow:hidden/vertical-align:topを加える。可視paintの座標/幅/倍率や本文の文字列は変えず、透明本文の余分なoverflowを親scrollへ伝えない
 - 理由 / 代替案: 本文を消す/字を狭いUnicodeへ置換する/可視glyphを誤った2桁へ戻すことなく、既存コピー値と行baselineを保ってflowだけを制限できることを実測したため。新native fourth caseは修正前にsemantic_sheet_overflowで正しく失敗した
 - 影響: T6-1でCSSと回帰/共通native caseを実装する。width-mismatchはSBCS37なのでカナ英の切替なし・7font候補の1readingで検証し、元の3case/71stepも維持する。採用後の全4case両OS確認を完了条件とする
+
+
+## D29: 両OSのnative検証集合を共有して片側だけのcase脱落を検出する
+
+- 背景: T7 commit後のcross点検で、4case集合がPython/PowerShell/共有JSに複製され、片側loopからcaseを落としてもそのwrapperが成功できるshould指摘を受けた
+- 決定: T7-1を追加し、ケース集合と期待step数を両wrapper/共有probeの共通資産から採り、集合の不整合を成功扱いにしない。製品HTMLは変えない
+- 理由 / 代替案: 個別case内の十分なassertだけではOS間の実行集合一致を保証できず、paired-artifact-syncのデータ共有原則に従うため
+- 影響: 修正を独立点検し、両native実操作と変異検出を行いlocal commit後、残るcross round2からT8へ進む。既知アンカー内の追加taskであり未計画探索累計3を維持する

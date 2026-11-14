@@ -50,6 +50,24 @@ function Expect-SCSRejected([ScriptBlock]$Action) {
     if (-not $rejected) { throw 'invalid_shape_accepted' }
 }
 
+# Both wrappers consume one manifest; omitted, repeated, and changed results must fail.
+$manifestText = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'scs-html-native-cases.json'))
+$cases = Convert-SCSManifest $manifestText
+Assert-Check ($cases.Count -gt 0 -and $cases.IsReadOnly) 'manifest_not_readonly'
+Expect-SCSRejected { $cases[0] = $cases[0] }
+$results = @($cases | ForEach-Object { [PSCustomObject]@{ok = $true; kind = $_.Item1; steps = $_.Item2; fontCandidates = 7} })
+Assert-SCSResults $cases $results
+Expect-SCSRejected { Assert-SCSResults $cases @($results | Select-Object -Skip 1) }
+Expect-SCSRejected { Assert-SCSResults $cases @($results + $results[0]) }
+$wrong = @($results | ForEach-Object { [PSCustomObject]@{ok = $true; kind = $_.kind; steps = $_.steps; fontCandidates = 7} })
+$wrong[0].steps++
+Expect-SCSRejected { Assert-SCSResults $cases $wrong }
+$singleton = Convert-SCSManifest '{"version":1,"cases":[{"name":"test","expectedSteps":1}]}'
+Assert-Check ($singleton.Count -eq 1 -and $singleton[0].Item1 -ceq 'test') 'manifest_singleton'
+foreach ($text in @('null', '[]', '{}', '{"version":true,"cases":[]}', '{"version":1,"cases":[]}', '{"version":1,"cases":{}}', '{"version":1,"cases":[null]}', '{"version":1,"cases":[{"name":"test","expectedSteps":true}]}', '{"version":1,"cases":[{"name":"test","expectedSteps":1.0}]}', '{"version":1,"cases":[{"name":"test","expectedSteps":0}]}', '{"version":1,"cases":[{"name":"test","expectedSteps":513}]}', '{"version":1,"cases":[{"name":"../test","expectedSteps":1}]}', '{"version":1,"cases":[{"name":"test","expectedSteps":1,"extra":1}]}', '{"version":1,"cases":[{"name":"test","expectedSteps":1},{"name":"test","expectedSteps":1}]}', '{"version":1,"version":1,"cases":[{"name":"test","expectedSteps":1}]}', '{"version":1,"cases":[{"name":"test","name":"test","expectedSteps":1}]}', '{"version":1,"cases":[{"name":"t\u0065st","expectedSteps":1}]}')) {
+    Expect-SCSRejected { Convert-SCSManifest $text }
+}
+
 $ownedUrl = 'http://127.0.0.1:12345/'
 $endpoint = 'ws://127.0.0.1:23456/devtools/page/test-1'
 foreach ($value in @($null, @(), @($endpoint), 12, $true, 'ws://localhost:23456/devtools/page/test-1', 'wss://127.0.0.1:23456/devtools/page/test-1', 'ws://user@127.0.0.1:23456/devtools/page/test-1', 'ws://127.0.0.1:23457/devtools/page/test-1', ($endpoint + '?token=x'), ($endpoint + '#fragment'))) {

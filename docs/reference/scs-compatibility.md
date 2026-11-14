@@ -143,6 +143,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/scs-html-native.ps1 
 | raw-paint | 22 | 2読みに各7候補、本文空・遠方paintと縦倍率 |
 | width-mismatch | 13 | SBCS37の1読み・7候補、200字の幅差 |
 
+ケース集合と期待step数は共有[manifest](../../scripts/scs-html-native-cases.json)を両wrapperとprobeから読み、初期計画・各summary・結果の完全集合を照合します。
+
 計84step/OSで、選択状態だけでなく実描画、glyph位置/倍率/中心/scroll領域、focus枠、読み替え、native wheel/click/キーを検査しています。「7候補」はCSSの選択候補であり、7書体すべてのインストールやfont間pixel一致を意味しません。
 
 選択文字列はDOM Selectionの値を確認し、OS clipboardは触っていません。printは実stylesheetのprint mediaを検証時だけCSSOMで有効化して、全ページ表示・区切り・header非表示と復元を確認したものです。物理印刷・PDF生成の検証ではありません。

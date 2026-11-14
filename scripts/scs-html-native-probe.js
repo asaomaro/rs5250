@@ -3,6 +3,19 @@
   'use strict';
   const fail = code => { throw new Error(code); };
   const check = (value, code) => { if (!value) fail(code); };
+  // Snapshot the harness manifest so page globals cannot change coverage after injection.
+  const sourceManifest=window.__scsProbeManifest;
+  const plain=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.getPrototypeOf(value)===Object.prototype;
+  check(plain(sourceManifest)&&sameKeys(sourceManifest,['version','cases'])&&sourceManifest.version===1,'manifest_shape');
+  function sameKeys(value,keys){return Object.keys(value).sort().join(',')===keys.sort().join(',');}
+  check(Array.isArray(sourceManifest.cases)&&sourceManifest.cases.length>0&&sourceManifest.cases.length<=32,'manifest_cases');
+  const names=new Set();
+  const manifest=Object.freeze(sourceManifest.cases.map(entry=>{
+    check(plain(entry)&&sameKeys(entry,['name','expectedSteps']),'manifest_case');
+    check(typeof entry.name==='string'&&/^[a-z][a-z0-9-]{0,31}$/.test(entry.name)&&!names.has(entry.name),'manifest_name');
+    check(Number.isSafeInteger(entry.expectedSteps)&&entry.expectedSteps>0&&entry.expectedSteps<=512,'manifest_steps');
+    names.add(entry.name);return Object.freeze({name:entry.name,expectedSteps:entry.expectedSteps});
+  }));
   const units = text => Array.from({length:text.length},(_,i)=>text.charCodeAt(i));
   const same = (a,b) => JSON.stringify(a)===JSON.stringify(b);
   const shown = element => {
@@ -169,13 +182,13 @@
   };
   window.__scsProbe={
     initialize(value) {
-      check(['main','raw-legacy','raw-paint','width-mismatch'].includes(value),'fixture_kind');kind=value;doc=document;identity={};window.__scsProbeDocument=identity;
+      check(manifest.some(entry=>entry.name===value),'fixture_kind');kind=value;doc=document;identity={};window.__scsProbeDocument=identity;
       keys=[];clicks=[];wheels=[];prepared=null;verified=0;checks={geometry:0,selection:0,print:0};fontVisits=[new Set(),new Set()];shiftColors={};
       state={theme:false,font:0,page:1,sosi:kind==='main'?1:null,reading:kind==='raw-legacy'};
       document.addEventListener('keydown',event=>keys.push({key:event.key,trusted:event.isTrusted}),true);
       document.addEventListener('click',event=>clicks.push({label:event.target.closest('label')?.htmlFor||'',trusted:event.isTrusted}),true);
       document.addEventListener('wheel',event=>wheels.push({x:event.deltaX,trusted:event.isTrusted}),true);
-      actions=plan();root();check(document.querySelectorAll('figure.pg').length===(kind==='main'?3:1),'page_count');
+      actions=plan();check(actions.length===manifest.find(entry=>entry.name===kind).expectedSteps,'manifest_step_mismatch');root();check(document.querySelectorAll('figure.pg').length===(kind==='main'?3:1),'page_count');
       return {actionCount:actions.length};
     },
     prepare(index) {

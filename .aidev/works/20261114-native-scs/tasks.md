@@ -49,7 +49,11 @@
       対象: 新規 `contracts/scs/README.md`、`docs/reference/scs-compatibility.md`、README.md、親 `20261114-rust-webview-migration/{tasks,decisions}.md`、必要な検証前提文書。参照: research A7,A8、design全範囲/未確認
       依存: T6-1
       AC: AC1, AC2, AC3, AC4, AC5, AC6, AC-I1, AC-I2, AC-I3, AC-I4, AC-I5
+- [x] T7-1: 両native probeの実行ケース集合を共有し片側の確認漏れを防ぐ
+      対象: scripts/scs-html-native.py / scs-html-native.ps1 / scs-html-native-probe.js / scs-html-native-checks.ps1、必要な共有case manifest、docs/reference/scs-compatibility.md。参照: cross round1、既存の各wrapper実行loopとshared JS initialize/summary
+      依存: T7
+      AC: AC5, AC6, AC-I1, AC-I2, AC-I3, AC-I4, AC-I5
 - [ ] T8: test工程で最終両OS・Nodeなし・実機比較を行う
       対象: workspace fmt/clippy/test/buildとexamples、compiled契約、両OS native smoke/HTML probe、既存spool read-only比較、work test-result.mdと親の検証進捗
-      依存: T7
+      依存: T7-1
       AC: AC1, AC2, AC4, AC5, AC6, AC-I1, AC-I2, AC-I3, AC-I4, AC-I5
