@@ -1,0 +1,111 @@
+# 決定記録
+
+## D1: 親T10の最初にwire境界を独立workで完了させる
+
+- 背景: ユーザーは全移行とNode排除をautonomousで継続し、各task commit後に止まらず次へ進むよう指示している。pure base/EBCDIC/SCSは0dfed57でlocal deliver済み
+- 決定: 次は親T10のうちtelnet/GDS/端末申告/起動と補助語彙をfull × autonomousで調査・設計・実装する。新しいUIを作らず、画面/完全Session/transport/traceは別の未完了として残す
+- 理由 / 代替案: 表示とプリンターの両方が利用する独立seamで、保存契約と交渉の観測を単独で検証できる。全TN5250を未特定のまま一度に逐語移植しない
+- 影響: 既存branchでtask別local commitを続ける。親T10自体はこのsliceだけで完了にせず、追加research/designと対抗レビューを行う。charterは存在しない。人間ゲートはユーザーの自律指示に従い置かない
+
+
+## D2: 交渉成立/解除とSB制御はACSへ寄せ、情報損失は独立例外にする
+
+- 背景: research F3の実ACS3070観測行と別DataStream経路で、原版の片方向成立・sticky flags・重複応答とECHO非対応が矛盾した。F4の265frameでは原版のSB全破棄も異なった
+- 決定: Rustは対応option各方向の合意を管理し、重複抑止/解除を実装、両方向BINARY/EORでrecordモードへ移る。SB途中NOP/EOR/SBは継続、途中option交渉も処理して戻る。原版コメント/過去の判断にあった同chunk未交渉EORだけraw扱いする例外も撤回し、NVTのchunk境界を保つ
+- 理由 / 代替案: ACSの直読と独立実測が上位。交渉無しreplayの都合はrawを推測する根拠にしない。replayの既知状態は後続の明示adapterで扱う
+- 例外: ACSが通常データ中のIAC GA/未知commandの直後のBを捨てる挙動は、GA/123双方とNOP対照で実測した情報損失。Rustは単独の未知IAC commandを消費するだけにして次のdataを保つ。期待値をACS全部コピーせず例外を修正目標へ明記する
+- 影響: 原版fixtureと独立ACS目標を別保存する。ACS state番号やコード表現を写さず、必要な二方向合意/未完SBという事実から自分のRust表現を設計する
+
+## D3: I/Oと実時間を所有しないイベント駆動のwire engineを選ぶ
+
+- 背景: 原版はTransport callback/Promise/Math.random/cryptoに依存し、認証待ちのclose後event、同期throwによるpause残留、NVT handler再入のbyte欠落を実測した
+- 決定: 純粋wire engineはfeed→所有event列、認証要求→明示tokenによる完了、close/send失敗/取消を入力にする。実socket/時計/乱数/代替パスワード計算はcallerが持つ。close/資源超過後は全buffer/待機を解放し、遅延完了や追加受信でeventを出さない
+- 理由 / 代替案: callbackを直訳してlock中に外部計算/送信を呼ぶ形は再入・所有・秘密の境界を複雑にする。owned eventを返せば処理完了後にcallerが順に送出できる。async runtimeをpure libraryへ強制しない
+- 影響: JS callback順序/live参照・任意number/shapeをRustの同一呼出表現とはしない。保存観測/FFIの後続へ残し、通常typedのbytes/順序/状態は比較する。否定・取消・資源・closeの明示差をdesign/独立目標で固定する
+
+
+## D4: cleartextを原版由来の明示拡張として残し、通常の暗号化経路と区別する
+
+- 背景: 原版TelnetOptionsはpasswordSubstitute無しでplaintextを送る。ACS GUIの通常bypassはencryptedで、合成ssoType3では非ASCIIのCipher/Charset paddingと?化が混じり、host認証を確認した値ではない（research F7）
+- 決定: Rustの既定は認証無し。認証はSubstituteとLegacyCleartextを明示enumで分け、通常callerはSubstituteを選ぶ。LegacyCleartextは原版のtrim/validation/env escaping/低byte化を保存する拡張で、ACSの通常機能やUnicode認証互換とは主張しない。実host比較では認証を行わない
+- 理由 / 代替案: ACSの暗号化をdefaultとする事実を、任意callbackの不在によるimplicit cleartextへ置き換えないため。一方、原版の明示的なcleartext機能を削除するユーザー指示は無い。Cipher/Charsetの情報損失を逐語模倣しない
+- 影響: 非ASCII cleartextのhost結果は未確認として残す。TS互換adapter/hostserver計算は親T11/T13の責務。設定・秘密値をログ/Debugへ露出しない
+
+
+## D5: 致命的な受信失敗と状態を保持する操作拒否を分ける
+
+- 背景: design独立点検round1で、末尾の全errorで閉じるという表現がStaleAuthの現待機保持と矛盾した
+- 決定: feed/正token complete内のsize・encoding failureだけを致命的とし、StaleAuth/純粋送信生成の拒否は現状態を保持する。実送信失敗はcallerのsend_failed、timeout/cancelはFailedまたはcloseで明示する
+- 理由 / 代替案: 別接続の古いtokenが正しい接続を閉じることも、実送信失敗後に受信だけ継続することも避けるため
+- 影響: designのエラー処理節を具体化し、各分類の不変条件を独立試験にする
+
+
+## D6: 交渉解除境界の所属とraw設定の総予算を確定する
+
+- 背景: 設計対抗レビューでshould2件。mode解除前のrecordが後続へ混ざる余地と、owned UserVar.rawの保持総量が未定義だった。rootがACSの実NVT/DS/PSで空/完全/途中headerを別JVM2回測り、途中の場合だけNVT Bが0字となる情報損失を確認した
+- 決定: record→NVTで全bufferが完全GDS列なら各Recordをcontrol返信より前に確定し、途中/不正ならProtocolErrorで閉じる。もう片方が成立していれば通常のrecord modeを維持する。raw設定は独立のmax_config_raw_bytes=1MiBで、全変数/value共存/非要求もconstructor受理前に数える
+- 理由 / 代替案: 既知modeで完全なGDSを保持できるのに捨てず、未完を新modeの本文/次recordへ混ぜたりACS同様に黙ってBを失わないため。caller-owned Vecの初期確保を予算で防いだという主張はしない
+- 影響: 双方に独立の境界試験を追加する。受信/complete内のmode ProtocolErrorはD5の致命的分類に入れる。対抗レビューの修正後再点検で確認する
+
+## D7: ENV seedと未知名suffixの情報保持例外を独立実測で裏づける
+
+- 背景: 原版はIBMRSEEDの8byteをまとめてskipし、他の変数名を完全一致にしている。rootの追加EnvironmentEdgesで、制御seed2例のphantom VARとprefix2例のsuffix欠落を実ACS別JVM2回で確認した
+- 決定: この2つの原版の情報保持策をRustにも残し、ACS一般則へ無条件に戻さない。原版観測とACS観測を別保存し、修正目標で出所を結ぶ
+- 理由 / 代替案: ACSが実際に情報を捨てる場合の例外に該当するため。正常な実機の2交渉系列ではいずれも全122byte一致した事実とも区別する
+- 影響: designのenvironment規則を明文化し、oracle/独立目標へ各反例を含める
+
+
+## D8: 上位構造を追加し、pure stateとcallerの責務を固定する
+
+- 背景: design doccheckはround1のエラー分類1件をD5で修正しround2は0件。ユーザー指定の対抗レビューはshould2件をD6で修正し再点検0件。複数module/状態機械/認証とI/Oの所有境界がある
+- 決定: designを承認しarchitectureを挟む。D6のmode境界は独立期待値であり、ACSがProtocolErrorを返したという主張にしない。実測はBの表示損失という証拠に限定する
+- 理由 / 代替案: tasks前に予算・状態・秘密・認証token・caller dispatchの所有を一度だけ上位構造で固定し、各実装taskで異なる解釈へ分かれないようにするため
+- 影響: 原版/ACS/新しい安全境界という3種類の出所を保持し、各taskのアンカーと独立点検を経てlocal commitする
+
+
+## D9: 10taskを直列消化し最終確認だけtestへ残す
+
+- 背景: 単一crateのmodel/limits/contractsを共有するwire sliceで、各段階を独立commitできる一方、並行だと公開型と期待値が競合する
+- 決定: subtask splitせずT1〜T9をcodingで直列に行う。T10は製品差分の無い最終両OS/Nodeなし/実機確認としてtest工程で消化し、coding承認時に未チェックで残す
+- 理由 / 代替案: 1taskの検証可能な変更を保ち、型を複製したり未完了の統合を完了へ混ぜないため
+- 影響: codingのtaskcheck分母はT1〜T9。全task後のcrossと最終test/review/deliverは別に行い、各task commit後も継続する
+
+
+## D10: 独立点検の作者修正とタスク対象表記を記録する
+
+- 背景: architecture doccheck start直後・委譲前にrootが図のNVT→ebcdic矢印をstartup→ebcdicへ38byte作者訂正した。点検者へ最新artifactを明示し、その内容に対して0件を受領したため、report時の差分注意は指摘を直してから件数を0へ変えたものではない
+- 決定: この経緯を明記してartifactの根拠を保つ。tasks独立点検round1のnit1（T7の.rsと次srcパスの連結）は正式report後に区切りを訂正し、再点検する
+- 理由 / 代替案: 自動注意を隠さず、作者の提出前訂正と独立点検の指摘を混同しないため
+- 影響: architectureの点検数/指摘数は実際の別context0件を保持。製品仕様・実装アンカー内容・依存・ACの変更は無い
+
+
+## D11: tasks点検上限で残った表記nitを修正し最終reviewへ引き継ぐ
+
+- 背景: tasks round2でrootの区切り訂正に伴うbacktick不対称nit1を受領した。2round上限に達したため再委譲を繰り返さない
+- 決定: 正式report後にT7対象行を最小限書き直し、全行のinline backtick対称とcoverage strictをrootで確認して承認へ進む
+- 理由 / 代替案: 対象/依存/ACは不変の表記修正であり、上限を避けて別id点検を起こさないため
+- 影響: tasks独立指摘は計nit2として記録。最終reviewで対象行の読解も確認する。製品未実装/未検証の完了へ読み替えない
+
+
+## D12: UTF16 wireとIAC escapeの情報保持を追加実測する
+
+- 背景: T1でterminal/device/associatedの補助文字・孤立unit・FFFFを実ACS別JVM2回測った。補助文字のwireは全UTF16unitの低byteで、原版terminal/deviceのfor-of先頭unitだけとは異なった。FFFFを含むACS返信はpayload FFがescapeされなかった
+- 決定: design通り通常fieldは全UTF16unitを低8bitへ写す一方、SB payloadのIAC二重化を行う。Raw FF返信を別の実ACS receiverへ当てるとsubneg受理0、FFを二重化した版では1になり、3field・別JVM2回で同じだった。このACSの情報損失には合わせない
+- 理由 / 代替案: ACSの文字反復という事実と、transportで情報が失われる欠陥を分離するため。LegacyCleartextの原版拡張とは別の通常fieldである
+- 影響: acs-utf16-wire-observationsへ数値と対照を保存し、T1独立目標へ対応する。新しい外部クラス探索ではなくresearch A1/A2の既知メソッドの予定された追加合成観測で、codingの未計画探索は0を維持する
+
+
+## D13: plain retryの数値suffixは原版のbinary64書式を保つ
+
+- 背景: T1の既知アンカーA2 nextDeviceNameを直読し、末尾数字はNumberでbinary64へ変換し+1後にString化していると確認した。長い数字suffixも通常typed UTF16入力で、整数の厳密な繰上げとは結果が異なる
+- 決定: 固定版ryu-js=1.0.3をtn5250の通常依存に追加して原版ECMAScript数値書式を再現する。ASCII数字のbinary64 parse/+1・桁幅padを保持する。helperはWireLimitsで入力/出力unit数を検査してResultを返す
+- 理由 / 代替案: 同版は既存SCSで採用済みのpure Rust依存でありNodeを要求しない。型内入力をJS-onlyへ移したり任意精度整数に変えて互換差を隠さない
+- 影響: design/architectureの依存表現を更新し、T2で依存、T4でhelperを実装する。T1は長いsuffix/Infinity/改行境界の原版値を追加する。既知アンカーの読解でunplanned_lookups=0
+
+
+## D14: 原版例外と採取器故障を分離して契約分類を確定する
+
+- 背景: rootのT1点検でrestore/projectが原版catchへ入る箇所と、+0/-0のincludes一致、mixed writerのu8範囲外、zero geometry、短seedの分類に誤りがあった
+- 決定: 復元はobserve外、投影/serializerは原版callのcatch後へ分ける。nested採取器故障もOracleFailureで貫通させる。通常u16境界を独立採取し、型内不正geometryと認証欠損は意図した差へ置く
+- 理由 / 代替案: 採取器故障を元実装の挙動に見せず、正常typed入力をJS-onlyへ移して比較量を減らさないため
+- 影響: 旧6,412件のoriginal outcomeは維持し、追加16件で6,428件へ再凍結。作者の2採取に加えroot別2採取/指紋/tag/別framing digest/CLI拒否と採取器2変異を確認。Rustの合格件数として数えない

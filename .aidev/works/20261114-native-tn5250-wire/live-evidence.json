@@ -1,0 +1,33 @@
+{
+  "scope": "original Telnet display negotiation against live host, replayed in actual ACS NVT5250 with no IO",
+  "configured_ccsid": 37,
+  "automatic_signon": false,
+  "runs": [
+    {
+      "run": 1,
+      "network_chunks": 5,
+      "received_bytes": 1017,
+      "records": 2,
+      "original_response_messages": 8,
+      "acs_response_messages": 8,
+      "response_bytes_equal": true,
+      "original_response_bytes": 122,
+      "acs_response_bytes": 122
+    },
+    {
+      "run": 2,
+      "network_chunks": 5,
+      "received_bytes": 1017,
+      "records": 2,
+      "original_response_messages": 8,
+      "acs_response_messages": 8,
+      "response_bytes_equal": true,
+      "original_response_bytes": 122,
+      "acs_response_bytes": 122
+    }
+  ],
+  "contents_or_identifiers_saved": false,
+  "host_assets_explicitly_created": false,
+  "host_assets_explicitly_modified": false,
+  "scope_limit": "ACS bytes captured at Transport boundary; this is not a full ACS TCP/session or Rust comparison"
+}
