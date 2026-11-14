@@ -22,6 +22,10 @@
 - 作業は `.aidev/works/` で管理する。現在地は `.aidev/current`
 - 初期workは `full × autonomous`（2026-11-14のユーザー指示）。工程はrequirements → research → design → architecture（必要に応じて）→ tasks → coding → test → review → deliver
 - 承認・遷移・state更新はaidev CLI経由。ユーザーの承認を推測して記録しない
+- 各実装タスクは、必要な検証・独立点検を終え、`tasks.md` と判断・点検記録を更新してからローカルコミットする。コミットの成功を確認してから次のタスクに着手する（2026-11-14のユーザー指示）
+- タスクのコミット前に `aidev verify --strict` と対象差分を確認し、そのタスクの実装・検証・工程記録だけを明示的にステージする。Conventional Commits形式で、コミット本文にworkとタスクIDを記す
+- 各タスクのローカルコミットは継続して許可されている。autonomous運用中にコミットごとの確認を挟まない。工程の承認・全体のtest/review/deliverはタスクのコミットと別に行う
+- リモートへのpushは最後にコミット履歴ごとまとめて行う。途中ではpushせず、タスク別の履歴を保持する
 - 要件確認前に製品の実装へ進まない。Tauri採用とNode.js排除は2026-11-14のユーザー指示で確定した。比較結果は記録するが、メモリ削減を採用のゲートにしない。製品起動にNodeを使わない
 - この環境のCLIは `/workspaces/public_docs/docs/ClaudeCode/skills/aidev/aidev-docs/bin/aidev`。リポジトリルートから実行する。他環境では導入済みハーネスのパスへ読み替える
 - ターン終了前に `aidev verify --strict` を実行する
