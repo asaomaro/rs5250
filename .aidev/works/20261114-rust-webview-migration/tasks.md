@@ -1,20 +1,22 @@
 # 作業計画: 段階移行と最初の比較基盤
 
-> 方針更新（2026-11-14、D14）: Tauri採用とNode.js排除はユーザー指示で確定。旧Nodeサイドカーと採否ゲートの記述は比較時の履歴であり、メモリ結果で後続移植を停止する判断は撤回した。Rustサーバー優先の現在作業は `20261114-native-server-foundation`。
+> 方針更新（2026-11-14、D14）: Tauri採用とNode.js排除はユーザー指示で確定。旧Nodeサイドカーと採否ゲートの記述は比較時の履歴であり、メモリ結果で後続移植を停止する判断は撤回した。最初のRustサーバー基盤は `20261114-native-server-foundation` で完了し、現在は本workの残作業へ進んでいる。
 
 
 ## 作業順序と依存関係
 
-まずT1〜T3でGUI非依存の比較基盤を作り、T4〜T6でnative engineの比較を行う。その採否を受けてT7以降へ進む。T4は開発パッケージ、T10以降のプロトコル移植は原典と実機の前提を別途確認する。
+T1〜T4の比較基盤は参照用へ隔離し、Rust server基盤とWindowsの空画面検証（T5-1）は完了した。Tauri採用は確定している。残る契約・純粋ロジック・プロトコル・サーバーを先に移植し、その実装を使ってT5の実端末操作、T6の計測、T14の配布確認へ進む。未実装の端末でGUIの全操作を合格にしない。
 
-移行先は独立リポジトリで既存コードが無いため、新規対象はarchitectureで定めた場所を示す。後続のプロトコル／配布タスクは着手前に該当領域の追加research/designを行い、検証可能な小タスクへ分解する。ここに列挙しただけで実装可能／完了とはみなさない。
+T8-1/T9-1は、広いwire整理と全base/EBCDIC/SCSの完了に先行できる共通語彙・純粋ロジックの独立sliceである。これらの完了をT8/T9全体の完了とはみなさない。各sliceは追加のfull workでrequirements/research/design/tasksを確定してから実装する。
+
+初期計画時は独立リポジトリに既存コードが無かったため、新規対象をarchitectureで示した。現在はRust serverとdesktopが存在する。後続のプロトコル／配布タスクは着手前に該当領域の追加research/designを行い、検証可能な小タスクへ分解する。ここに列挙しただけで実装可能／完了とはみなさない。
 
 subtaskへ分割しない。外枠・契約・各プロトコルは独立して検証・着地できるseamを持つため、必要時は別workへ切り出す。現workの全体要件は残し、各成果物と未完了の対応を追跡する。
 
 ## テスト方針
 
 - 初期Rust層: cargo fmt/clippy/test、実プロセスを使う起動・失敗・timeout・正常終了・親死亡・子死亡・既存data拒否・環境隔離の試験
-- smoke: ビルドしたCLIで移行元の空設定Nodeを起動し、healthとWeb UI取得、自分の子の終了まで確認する。ホスト接続は行わない
+- smoke: 製品のRust単独HTTPとnative TauriをNode無しPATHで起動し、初期API・空状態・所有listenerの終了を確認する。Windowsは専用の明示コマンドで検証する。旧Node比較はreference専用とする
 - GUI: native WebView実体でIME/DBCS/キー/focus/印刷/保存を検証する。Chromiumの合成イベント試験だけで合格にしない
 - 移植: 合成fixtureによる旧新版の契約差分と、原典・実機の複数経路測定。認証3パターン、秘密の受理と露出を含める
 - 上流文書・実装各タスクを独立点検する。自前差分の無い測定やテスト実行だけのタスクはtaskcheck件数へ加えない
@@ -39,7 +41,7 @@ subtaskへ分割しない。外枠・契約・各プロトコルは独立して�
       AC: AC3, AC5, AC8, AC-I1
 - [ ] T5: OS別の端末操作・印刷・保存とGUI寿命を検証する
       対象: 新規native試験、参照: 移行元 `ScreenGrid.vue` のcomposition処理 / `useKeymap.ts` / `PrinterPane.vue`（research A6/A7）
-      依存: T4
+      依存: T5-1, T13
       AC: AC5, AC6, AC-I1, AC-I2, AC-I3, AC-I4, AC-I5
 - [x] T5-1: WSLからWindowsネイティブのRust/Tauriビルド・空画面・正常終了と実機参照の入口を検証する
       対象: 新規 `scripts/windows-smoke.ps1` / `windows-smoke-checks.ps1`、desktopのWindows icon/resource、Windows検証記録、`verification-prerequisites.md` / ユーザー指定Windows環境、先行native-server-foundationの公開入口
@@ -59,15 +61,23 @@ subtaskへ分割しない。外枠・契約・各プロトコルは独立して�
       AC: AC2, AC9
 - [ ] T7: データ・秘密・Web storageの明示移行と復旧を設計・実装・検証する
       対象: 新規移行層、参照: 移行元 `secret-crypto.ts` / `config-store.ts` / `macro-store.ts` / Web UIのstores（research A4/F7〜F9）
-      依存: T6
+      依存: T8
       AC: AC4, AC8
 - [ ] T8: wireとTS公開APIの互換範囲を整理し、合成fixtureと契約を言語から独立させる
       対象: 新規 `contracts/`、参照: 移行元 `ws-messages.ts` / `app.ts` / `mcp-tools.ts` / `hllapi-routes.ts` / server index（research A5/F3）
-      依存: T3, T6
+      依存: T3, T5-1
       AC: AC1, AC7, AC10
+- [ ] T8-1: 共通エラー・識別子・純粋テキスト処理の言語非依存fixtureを確定する
+      対象: 新規 `contracts/base/`、移行元 `packages/base/src/{errors,identifier,csv-parse,split-statements,east-asian-width}.ts` / 追加の内部索引調査
+      依存: T5-1
+      AC: AC7, AC10, AC11
+- [ ] T9-1: baseの共通エラー・識別子・CSV・SQL分割・幅判定をRustで互換検証する
+      対象: 新規 `crates/base`、`contracts/base/` / T8-1のfixtureと移行元の同名純粋処理
+      依存: T8-1
+      AC: AC7, AC10, AC11
 - [ ] T9: base・EBCDIC・SCSのRust移植を領域別に追加設計し、互換検証する
       対象: 未特定（既存起点は移行元 `packages/base` / `ebcdic` / `scs`。原典確認と移植粒度を確定してから小タスク化）
-      依存: T8
+      依存: T8, T9-1
       AC: AC7, AC10, AC11
 - [ ] T10: ACS原典と実機測定の入口を確保し、TN5250移植を追加設計・実装・検証する
       対象: 未特定（research A8が未特定。既存起点は移行元 `packages/tn5250`）
@@ -87,7 +97,7 @@ subtaskへ分割しない。外枠・契約・各プロトコルは独立して�
       AC: AC3, AC5, AC7, AC8, AC10
 - [ ] T14: OS/CPU別配布・ランタイム・インストール・旧版復帰を検証し、配布の受け入れ結果を記録する
       対象: 未特定（Tauri選定と各OSで追加設計する。参照: 移行元electron/package.json / prepare-app.mjs、design計測と採用条件）
-      依存: T13
+      依存: T13, T5, T6
       AC: AC2, AC3, AC4, AC5, AC6, AC9, AC-I1, AC-I2, AC-I3, AC-I4, AC-I5
 
 ## リスク / 留意点

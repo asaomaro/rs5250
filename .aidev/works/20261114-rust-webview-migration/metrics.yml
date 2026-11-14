@@ -39,3 +39,8 @@ events:
   - { ts: 2026-11-14T06:48:42Z, phase: coding, event: taskcheck, metrics: { stage: start, task: T5-1, mode: delegated } }
   - { ts: 2026-11-14T06:50:35Z, phase: test, event: smoke, metrics: { result: pass, exit_code: 0, commands: 1 } }
   - { ts: 2026-11-14T06:52:06Z, phase: coding, event: taskcheck, metrics: { stage: report, task: T5-1, findings: 1 } }
+  - { ts: 2026-11-14T07:01:59Z, phase: tasks, event: sent_back, metrics: { by: unapprove } }
+  - { ts: 2026-11-14T07:01:59Z, phase: tasks, event: start }
+  - { ts: 2026-11-14T07:03:32Z, phase: tasks, event: doccheck, metrics: { stage: start, phase: tasks, mode: delegated, size: 8878 } }
+  - { ts: 2026-11-14T07:05:30Z, phase: tasks, event: doccheck, metrics: { stage: report, phase: tasks, findings: 1 } }
+  - { ts: 2026-11-14T07:05:31Z, phase: tasks, event: approved, metrics: { tasks_planned: 19, tasks_anchored: 14, doc_check_rounds: 2, doc_check_findings: 2, doc_check_mode: delegated, ac_total: 16, ac_covered: 16, tasks_no_ac: 0, tasks_ac_none: 0 } }

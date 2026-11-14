@@ -23,3 +23,7 @@
 - [should][conv:test-input-shape!] round1: PowerShellのRead-Propertyが配列を展開し、`enabled:[false]` や描画booleanの `[true]` をscalarとして受理する — 根拠: `scripts/windows-smoke.ps1::Read-Property` / 対応済: 配列型を保持し、形を振る独立helper試験を追加。修正前の失敗と修正後の合格を確認した
 - [should][conv:-] round2: 閉鎖済みloopbackでも1秒以内にConnectionRefusedが完了せず、厳密な閉鎖確認のhelperが失敗する — 根拠: `scripts/windows-smoke.ps1::Assert-ListenerClosed` / 対応済: timeoutを成功と扱わず、拒否待ち上限を5秒へ調整。実helperとnative GUI5シナリオが通過した
 - 最終確認: Windows/MSVC buildとRust11テスト・clippy、Windows helper、実Windows GUIを含む5シナリオがpass。Linux/WSL buildとRust12テスト、aidev smoke5シナリオもpass。Windows単独serverの停止は強制停止として記録し、全端末操作／印刷／保存を完了とはしない
+
+## 作業順序更新の文書点検
+
+- [should][conv:-] tasks round2: 冒頭に初期計画時の「コードが無い」「native-server-foundationが現在作業」という説明が残り、後続の完了済み記録と矛盾する / 対応済: 初期計画を過去形へ直し、Rust基盤完了後の残作業を現在地とした。依存・AC被覆はstrict coverageで確認した
