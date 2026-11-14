@@ -7,5 +7,7 @@
 
 - T3 round1: 独立delegated点検はCHECK ok / FINDINGS 0。対象はbytes/GDS/全定数/AIDと共有tagged試験補助。原典・ACS照合はrootが担当し、点検者には外部source照合を委譲していない [conv:-]
 
+- T4 round1: 独立delegated点検はCHECK ok / FINDINGS 0。対象は装置名/型番/申告・予算API補足・float精度設定と実測根拠。primary source/ACS実行はrootが担当。constructorでroom拒否、派生sessionの確保前検査も確認 [conv:-]
+
 ## 最終レビュー
 未実施。taskcheckをwork全体の要件/価値適合の合格へ読み替えない

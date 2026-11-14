@@ -27,5 +27,18 @@
 - 作者はpartial-u16、writer exact-limit、GDS最大長の3変異を対応する試験が拒否することを確認しsourceを全byte復旧。復旧後の全試験/clippy成功。独立taskcheckは0件
 - rootはA4/A5原版のbytes/gds/constants/telnet constants/aidとACS DS5250::tokenizeData/sendAid/sendAllを直接確認。ACSのflag2は応答種別で異なるというclass事実であり、新たな実機送信試験の結果とは主張しない
 
+## T4の追加観測（製品実装の合格ではない）
+- rootは既知A2/A5原版と実ACS AutoDeviceName5250のwalker、DS5250/DS5250Pの型番選択とNVT5250 printer変数表/insertVariableを直接確認
+- missing/空/合成providerとUnicode keywordの9case/27nameをACS別JVM2回・原版Node別process2回で採り、2実装・計4回の出力が完全一致。acs-device-missing-observationsとacs-probeの自作harnessへ保存。外部のホスト/OS identityは入力しない
+- 改行10/13/8232/8233が末尾/数字suffixの手前にある8caseを原版Node別process2回で採り、いずれも名前末尾へASCII2を追加。device-helper-boundary-observationsへsource指紋と保存。これは当PJのplain retry拡張でACS機能ではない
+
+## T4: 装置名・型番・プリンター申告
+- Linux/Windowsでcrate全20試験が成功（新規integration6/private単体1、既存13）。原版typed223例（device151、型番/申告72）をoperation別の厳密件数で再生。device内のdigest2例は各46,658名/UTF16 framing/retry境界の全巡回を検査
+- 保存ACS12系列×40名、追加missing/empty/Unicode9case×3名、改行8境界が一致。printer4組は生成した宣告表を試験側のwire投影で照合し、製品ENV要求処理の検証には読み替えない（T6待ち）
+- zero/極小/総入力/保持名の予算、constructor負room・entropy、next拒否時の採番/current原子性、None/空、Debug秘匿、HPT Some(empty)・raw trayを検証
+- 作者7変異（seed範囲、room座標、先行state更新、tray raw、JSON float parser、constructor preflight、数値書式）は全検出してsourceを全byte復旧。root precheckで派生sessionの総量検査をVec確保前へ移し、再成功
+- rootは両OSfmt/clippy（all-targets/offline/locked/-D warnings）/crate test/通常依存を確認。Linux compiled binary4本をPATH=/no-node-runtimeで直接実行して20試験が成功。通常依存はbaseと固定ryu-jsのみ
+- 共有serde feature変更に伴いworkspace全体も回帰確認。Linux87試験/Windows86試験が成功。OS別既存試験数の違いをwireの差とは扱わない。独立taskcheckは0件
+
 ## 未実施
-T4以降のRust実装、両OS実装試験、Node無しprobe、凍結後実機3者比較は未実施。最終testの合格をこの記録で先取りしない
+T5以降のRust実装、両OS実装試験、Node無しprobe、凍結後実機3者比較は未実施。最終testの合格をこの記録で先取りしない

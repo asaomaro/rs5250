@@ -1,0 +1,20 @@
+{
+  "scope": "Isolated Rust JSON decimal parse; no product configuration, host or credentials",
+  "serde_json_version": "1.0.154",
+  "input": "0.9999999999999999",
+  "direct_std_f64_expected_bits": "3fefffffffffffff",
+  "same_locked_version_as_workspace": true,
+  "separate_process_runs_per_mode": 2,
+  "runs_equal": true,
+  "runs": [
+    {
+      "default": "json=3ff0000000000000 direct=3fefffffffffffff less_than_one=false",
+      "accurate": "json=3fefffffffffffff direct=3fefffffffffffff less_than_one=true"
+    },
+    {
+      "default": "json=3ff0000000000000 direct=3fefffffffffffff less_than_one=false",
+      "accurate": "json=3fefffffffffffff direct=3fefffffffffffff less_than_one=true"
+    }
+  ],
+  "harness": "fn main(){let text=\"0.9999999999999999\";let parsed:serde_json::Value=serde_json::from_str(text).unwrap();let json=parsed.as_f64().unwrap();let direct=text.parse::<f64>().unwrap();println!(\"json={:016x} direct={:016x} less_than_one={}\",json.to_bits(),direct.to_bits(),json<1.0);}\n"
+}

@@ -1,0 +1,130 @@
+{
+  "scope": "original synthetic pure nextDeviceName: newline boundaries, not ACS feature or host measurement",
+  "source": "packages/tn5250/src/telnet/device-name.ts::nextDeviceName",
+  "source_sha256": "3ae3182eb21330551f083184d369f7edf272361c7ff81967fbfd85fe9a3e1142",
+  "independent_process_runs": 2,
+  "runs_equal": true,
+  "next_units_null_means": "original undefined",
+  "cases": [
+    {
+      "newline": 10,
+      "placement": "suffix",
+      "input_units": [
+        65,
+        49,
+        10
+      ],
+      "next_units": [
+        65,
+        49,
+        10,
+        50
+      ]
+    },
+    {
+      "newline": 10,
+      "placement": "prefix",
+      "input_units": [
+        65,
+        10,
+        49
+      ],
+      "next_units": [
+        65,
+        10,
+        49,
+        50
+      ]
+    },
+    {
+      "newline": 13,
+      "placement": "suffix",
+      "input_units": [
+        65,
+        49,
+        13
+      ],
+      "next_units": [
+        65,
+        49,
+        13,
+        50
+      ]
+    },
+    {
+      "newline": 13,
+      "placement": "prefix",
+      "input_units": [
+        65,
+        13,
+        49
+      ],
+      "next_units": [
+        65,
+        13,
+        49,
+        50
+      ]
+    },
+    {
+      "newline": 8232,
+      "placement": "suffix",
+      "input_units": [
+        65,
+        49,
+        8232
+      ],
+      "next_units": [
+        65,
+        49,
+        8232,
+        50
+      ]
+    },
+    {
+      "newline": 8232,
+      "placement": "prefix",
+      "input_units": [
+        65,
+        8232,
+        49
+      ],
+      "next_units": [
+        65,
+        8232,
+        49,
+        50
+      ]
+    },
+    {
+      "newline": 8233,
+      "placement": "suffix",
+      "input_units": [
+        65,
+        49,
+        8233
+      ],
+      "next_units": [
+        65,
+        49,
+        8233,
+        50
+      ]
+    },
+    {
+      "newline": 8233,
+      "placement": "prefix",
+      "input_units": [
+        65,
+        8233,
+        49
+      ],
+      "next_units": [
+        65,
+        8233,
+        49,
+        50
+      ]
+    }
+  ]
+}

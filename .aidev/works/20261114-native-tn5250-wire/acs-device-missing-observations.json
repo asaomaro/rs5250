@@ -1,0 +1,263 @@
+{
+  "scope": "Synthetic ACS AutoDeviceName5250 core vs original DeviceNameGenerator; no host communication or real identity input",
+  "acs_primary": "AutoDeviceName5250::getAutoDeviceName/getClientID",
+  "original_primary": "packages/tn5250/src/telnet/device-name.ts::DeviceNameGenerator",
+  "conditions": {
+    "acs_package": true,
+    "session_type": 2,
+    "session_units": [
+      97
+    ],
+    "ccsid": 37,
+    "provider_override": true,
+    "locale": "ROOT",
+    "postprocess": "uppercase; I-dot becomes I"
+  },
+  "independent_jvm_runs": 2,
+  "independent_node_runs": 2,
+  "runs_equal": true,
+  "original_equal": true,
+  "null_provider_means": "ACS null / original undefined / Rust None; [] is present empty value",
+  "cases": [
+    {
+      "pattern": [
+        38,
+        85,
+        83,
+        69,
+        82,
+        78
+      ],
+      "provider": null,
+      "names": [
+        [
+          38,
+          85,
+          83,
+          69,
+          82,
+          78
+        ],
+        [
+          38,
+          85,
+          83,
+          69,
+          82,
+          78
+        ],
+        [
+          38,
+          85,
+          83,
+          69,
+          82,
+          78
+        ]
+      ]
+    },
+    {
+      "pattern": [
+        38,
+        85,
+        83,
+        69,
+        82,
+        78
+      ],
+      "provider": [],
+      "names": [
+        [],
+        [],
+        []
+      ]
+    },
+    {
+      "pattern": [
+        38,
+        85,
+        83,
+        69,
+        82,
+        78
+      ],
+      "provider": [
+        83,
+        89,
+        78,
+        84,
+        72
+      ],
+      "names": [
+        [
+          83,
+          89,
+          78,
+          84,
+          72
+        ],
+        [
+          83,
+          89,
+          78,
+          84,
+          72
+        ],
+        [
+          83,
+          89,
+          78,
+          84,
+          72
+        ]
+      ]
+    },
+    {
+      "pattern": [
+        38,
+        117,
+        383,
+        101,
+        114,
+        110
+      ],
+      "provider": null,
+      "names": [
+        [
+          38,
+          85,
+          83,
+          69,
+          82,
+          78
+        ],
+        [
+          38,
+          85,
+          83,
+          69,
+          82,
+          78
+        ],
+        [
+          38,
+          85,
+          83,
+          69,
+          82,
+          78
+        ]
+      ]
+    },
+    {
+      "pattern": [
+        38,
+        117,
+        383,
+        101,
+        114,
+        110
+      ],
+      "provider": [],
+      "names": [
+        [],
+        [],
+        []
+      ]
+    },
+    {
+      "pattern": [
+        38,
+        117,
+        383,
+        101,
+        114,
+        110
+      ],
+      "provider": [
+        83,
+        89,
+        78,
+        84,
+        72
+      ],
+      "names": [
+        [
+          83,
+          89,
+          78,
+          84,
+          72
+        ],
+        [
+          83,
+          89,
+          78,
+          84,
+          72
+        ],
+        [
+          83,
+          89,
+          78,
+          84,
+          72
+        ]
+      ]
+    },
+    {
+      "pattern": [
+        38,
+        223,
+        223,
+        223,
+        223,
+        223
+      ],
+      "provider": null,
+      "names": [
+        [],
+        [],
+        []
+      ]
+    },
+    {
+      "pattern": [
+        38,
+        223,
+        223,
+        223,
+        223,
+        223
+      ],
+      "provider": [],
+      "names": [
+        [],
+        [],
+        []
+      ]
+    },
+    {
+      "pattern": [
+        38,
+        223,
+        223,
+        223,
+        223,
+        223
+      ],
+      "provider": [
+        83,
+        89,
+        78,
+        84,
+        72
+      ],
+      "names": [
+        [],
+        [],
+        []
+      ]
+    }
+  ]
+}

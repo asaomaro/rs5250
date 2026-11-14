@@ -133,3 +133,35 @@
 - 決定: 型変換は2^64未満の厳密整数/非負/非負零を先行検査する。JSON整数/floatの表現差だけIEEE bitで正規化して再帰比較し、raw UTF16・RLE構造・undefined・NaN payloadの区別を保つ
 - 理由 / 代替案: test harnessの暗黙castや値の正規化によって、製品の誤差をgolden一致に見せないため。比較対象を減らすことで高速化しない
 - 影響: 全normal5,659件と往復照合の意味を維持し、rootの両OS試験でも再成功。T3の製品再生はprotocol1,462/AID293件で、全wire製品の合格という意味ではない。unplanned_lookups=0
+
+
+## D18: T4の動的申告と採番にも予算の先行検査と失敗原子性を適用する
+
+- 背景: designのprinter_declarationには入力modelを保持する動的領域があるがlimits引数が無く、can_retryもbounded plain helperの拒否を表せる型が未指定だった
+- 決定: printer_declarationはlimitsを受けたResultとし、入力/出力tableの文字/raw/件数を確保前に確認する。can_retryもResult<bool>を返す。nextは出力/uppercase検査後にだけ小さな採番状態とlastを更新する
+- 理由 / 代替案: 型内の長いmodelを無上限に複製したり、予算拒否を名前の枯渇というfalseへ隠さない。採番だけ進めて失敗させず、同じ状態から再確認できるようにする
+- 影響: T4実装前に公開signature/構造を最小限補足。通常fixtureはResultの成功値と比較する。T6/T7 consumerはtyped errorを維持し、実機/ACSがこのRust予算errorを返したとは主張しない。unplanned_lookups=0
+
+
+## D19: T4の入力検査と派生名の実保持予算を分ける
+
+- 背景: generatorは入力pattern/envだけでなく、先頭2unitから作るsessionと最後の生成名も保持する。元session全文は先行検査後に保持を省ける
+- 決定: 入力全文のunit検査と、実際に保持するpattern/env/派生session/lastの総量を分け、破棄済全文を二重加算しない。nextの置換では既存lastから新lastへの差替え後の合計を検査する。必要なimplicit default session Aも保持するなら総量へ含める
+- 理由 / 代替案: 動的に保持する名前を上限外へ逃がさず、逆に保持しない入力を恒久費用にしない。極小budgetで既定値さえ入らない場合もtyped拒否として観測可能にする
+- 影響: T4の原子的next/Result getter方針を補足し、T6でoptionsとgeneratorの同じ所有領域を二度課金しない。max_config_text_unitsはlogical保持量でありallocator capacityの上限という主張ではない
+
+
+## D20: negative roomはconstructorで拒否しmissingと空を分離する
+
+- 背景: frozen correctionsのdevice_newは負roomの設定拒否をcreation境界で期待する。newだけ成功させてnew+nextへ試験操作を読み替えると、configuration failureとfeed中のfatal failureが混ざる
+- 決定: constructorで最初の展開に到達するroomを無確保の検証walkerで確認し、負roomをInvalidConfigで拒否する。将来lastの総量によるnext拒否はこのpreflightと別に保つ。providerのNoneとSome(empty)を混同しない
+- 理由 / 代替案: 保存済みの独立目標を実装都合で別操作へ置換しない。未知keywordのUnicode uppercaseも無確保で照合し、認識しない文字の展開量を余分な文字予算の拒否へ化けさせない
+- 影響: rootはACS実core別JVM2回と原版Node別process2回でUSERN/long-s keyword/5個sharp-s unknown × provider3種 × next3回が一致と確認した（追加9case/27name、既存frozen6,495caseには含めない）。原版helperの改行4種×配置2種も別process2回採り、いずれも入力末尾へ2追加を確認。T4試験の独立追加根拠とする
+
+
+## D21: 独立JSON目標はfloat_roundtripで元のbinary64へ戻す
+
+- 背景: ACS device目標の0.9999999999999999を既定serde_json parserが1.0として読み、正しいrange検査に拒否された。データや製品のrangeを緩める問題ではない
+- 決定: dev serde_jsonにfloat_roundtripを有効化する。元の小数が意味するIEEE bitsとstrict rangeを維持し、clamp/1未満の近似値へのgolden変更をしない。T8のdev JSON probeにも同じfeatureを適用する
+- 理由 / 代替案: rootもworkspaceと同じlocked serde_json1.0.154の隔離crateを作り、既定/feature有効をそれぞれ別process2回実行した。既定は3ff0000000000000、有効時は標準str::parseと同じ3fefffffffffffffだった。観測条件と自作harnessはjson-float-observationsへ保存
+- 影響: test/dev JSON入口の精度を明示し、normal runtimeはbase/ryu-jsのみのまま。全normal5,659件のtag往復とnative範囲検査を維持する。codingの未計画外部探索ではなくT4保存目標の予定内照合

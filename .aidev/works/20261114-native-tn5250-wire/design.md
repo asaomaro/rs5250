@@ -53,12 +53,12 @@
 
 protocol/telnet定数は原版の全export値を保存する。control-data/attribute helperはu8のtyped域で原版と比較。`AidKey`は37個の閉じたenum、parse/as_str/aid_code_of/aid_key_for_code。header専用3キーはcode None。`ScreenSize`は24x80/27x132、terminal_type_for/is_dbcs_ccsid/printer_terminal_type_forを提供する。DBCS集合6個はcodec可否と統合しない。
 
-`printer_declaration(ccsid:u32,transform_to:Option<&[u16]>)`は端末名とordered Vec<UserVar>。Some(empty)はHPTあり。modelはunderscore前まで、生tray ESC+NUL、値無しIBMFORMFEED、SBCSだけASCII899、既定queue/font/bufferを保持。UserVarはname:Utf16/value:Option<Utf16>/raw:Option<Vec<u8>>、raw優先・欠落と空を区別する。DEVNAMEと認証はこの関数で足さない。
+`printer_declaration(ccsid:u32,transform_to:Option<&[u16]>,limits:&WireLimits)->Result<PrinterDeclaration,WireError>`は端末名とordered Vec<UserVar>。Some(empty)はHPTあり。modelはunderscore前まで、生tray ESC+NUL、値無しIBMFORMFEED、SBCSだけASCII899、既定queue/font/bufferを保持。UserVarはname:Utf16/value:Option<Utf16>/raw:Option<Vec<u8>>、raw優先・欠落と空を区別する。DEVNAMEと認証はこの関数で足さない。入力と生成表の文字/raw/件数合計を確保前に検査する（D18）。
 
 ### 装置名 / NVT / startup
 `DeviceNameEnv`はowned snapshotのprinter/session/computer/user/start_indexと`collision_random:Option<f64>`。start_indexは0..9、randomは0以上1未満のfinite。2個以上の=ではcallerがentropyを供給し、欠落はconfig error。1個ならdefault0、Math.randomをlibraryへ持ち込まない。
 
-`DeviceNameGenerator::new(pattern:Utf16,env:DeviceNameEnv,retry_plain:bool,limits)`、current/can_retry/next。session先頭2unitはconstructor時、plain retry5回はcan_retryの制御情報としてnextと区別。初回seed/低位桁先行/枯渇/missing env/uppercase非切詰めを保存する。負roomはACSで例外を実測した不正patternなのでInvalidConfigとする。JSのenv live変更/乱数callbackの例外/宣言外numberは同一APIとせず保存観測へ残す。symbol判定/upper/nextPlainのpure helperも提供する。nextPlainの数字suffixは原版のbinary64変換・+1・ECMAScript数値書式と桁幅padを維持する（D13）。10unit超もtyped文字列であり整数任意精度への置換やJS-onlyへの分類で回避しない。upper/nextPlainはlimitsを受けて入力・結果unit数を確保前に検査し、Resultを返す。
+`DeviceNameGenerator::new(pattern:Utf16,env:DeviceNameEnv,retry_plain:bool,limits)`、currentは借用getter、can_retryはResult<bool>、nextはResult<Utf16>。次名の拒否では採番/枯渇/lastを変更しない（D18）。constructorは入力全文を先行検査し、実保持pattern/env/派生sessionと現在のlast（next成功時は新lastへ置換）のlogical unit合計も制限する（D19）。破棄済session全文は保持合計へ二重加算しない。session先頭2unitはconstructor時、plain retry5回はcan_retryの制御情報としてnextと区別。初回seed/低位桁先行/枯渇/missing env/uppercase非切詰めを保存する。負roomはACSで例外を実測した不正patternなのでInvalidConfigとする。JSのenv live変更/乱数callbackの例外/宣言外numberは同一APIとせず保存観測へ残す。symbol判定/upper/nextPlainのpure helperも提供する。nextPlainの数字suffixは原版のbinary64変換・+1・ECMAScript数値書式と桁幅padを維持する（D13）。10unit超もtyped文字列であり整数任意精度への置換やJS-onlyへの分類で回避しない。upper/nextPlainはlimitsを受けて入力・結果unit数を確保前に検査し、Resultを返す。
 
 `NvtCursor { pos:i32 }`、`nvt_text_to_wtd(input,&mut cursor,cols:u16,rows:u16,limits)->Result<Vec<u8>>`。cols/rowsは1..255、signed剰余/除算はJavaと同じ。ASCII固定95表、制御/行空白/先頭/末尾のbyteを保持。出力量と新cursorを先行計算してからmaterializeし、失敗時にcursorを更新しない。WTDを画面へ適用する層は作らない。
 
@@ -107,3 +107,5 @@ GDS/readerの既存ProtocolErrorは優先/文言を保持。新size/geometry/ent
 - AC4: F2の実測反例とF4/F10の資源unknownから独立limit/closed/stale token/取消/先行検査・cursor atomicityの期待値を作る
 - AC5: F10の既存採取方式/所有元を使い、保存fixture/指紋/2回採取と全compiled試験/JSON probeをNodeなしで実行
 - AC6: F9の同じ安全な実機系列を凍結後に原版/ACS/Rustで再比較し、A8の両OS build/全体試験/既存nativeを実行。親T10のsliceと残件を同期
+
+検証専用serde_jsonはfloat_roundtripを有効にし、保存されたfinite binary64入力を読み取り時に丸め変えない。原版tagのbit列と独立目標の小数はどちらも同じ値を再生する（D21）

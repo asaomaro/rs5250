@@ -298,3 +298,29 @@ public class IacFieldDecodeProbe {
  public static void main(String[]args)throws Exception{BaseEnvironment.setAcsPackage(true);Properties p=new Properties();p.setProperty(ECLSession.SESSION_HOST,"127.0.0.1");p.setProperty(ECLSession.SESSION_TYPE,"2");p.setProperty(ECLSession.SESSION_CODE_PAGE,"37");p.setProperty("codePageKey","KEY_US");BufferedReader input=new BufferedReader(new InputStreamReader(System.in));String line;int id=0;while((line=input.readLine())!=null){Receiver r=new Receiver(new ECLSession(p));byte[] b=new byte[line.length()/2];for(int i=0;i<b.length;i++)b[i]=(byte)Integer.parseInt(line.substring(2*i,2*i+2),16);r.receive(b,b.length);System.out.println("case={\"id\":"+(id++)+",\"accepted_subnegotiations\":"+r.accepted+"}");}System.exit(0);}
 }
 ```
+
+
+## T4追加: missing/empty/Unicode keyword
+
+自作providerでnull/空/合成値を供給し、通常USERN・long-sを含むkeyword・5個のsharp-sのunknown keywordを測る。別JVM2回、原版Node2回の9case×3nameが一致。実機/OSの利用者名・機械名を使わずloopback設定のcoreだけを呼ぶ。結果はacs-device-missing-observations.json。以下はIBMコードではなく自作harness。
+
+```java
+import java.util.*;
+import com.ibm.eNetwork.ECL.*;
+import com.ibm.eNetwork.ECL.tn5250.*;
+import com.ibm.eNetwork.HOD.common.BaseEnvironment;
+/** Own synthetic provider: no host communication, no local identity lookup. */
+public class DeviceMissingProbe {
+ static class Names extends AutoDeviceName5250 {
+  final String value;Names(ECLSession session,String v){super(session);value=v;}
+  public String getClientID(String key){return value;}
+ }
+ static String units(String value){StringJoiner j=new StringJoiner(",","[","]");for(int i=0;i<value.length();i++)j.add(Integer.toString(value.charAt(i)));return j.toString();}
+ public static void main(String[]args)throws Exception{
+  BaseEnvironment.setAcsPackage(true);Properties p=new Properties();p.setProperty(ECLSession.SESSION_HOST,"127.0.0.1");p.setProperty(ECLSession.SESSION_TYPE,"2");p.setProperty(ECLSession.SESSION_CODE_PAGE,"37");p.setProperty("codePageKey","KEY_US");p.setProperty(ECLSession.SESSION_NAME,"a");ECLSession session=new ECLSession(p);
+  StringJoiner all=new StringJoiner(",","[","]");
+  for(String pattern:new String[]{"&USERN","&u\u017fern","&\u00df\u00df\u00df\u00df\u00df"})for(String value:new String[]{null,"","SYNTH"}){Names names=new Names(session,value);StringJoiner outputs=new StringJoiner(",","[","]");for(int i=0;i<3;i++)outputs.add(units(names.getAutoDeviceName(pattern).toUpperCase(Locale.ROOT).replace('\u0130','I')));all.add("{\"pattern\":"+units(pattern)+",\"provider\":"+(value==null?"null":units(value))+",\"names\":"+outputs+"}");}
+  System.out.println(all.toString());System.exit(0);
+ }
+}
+```

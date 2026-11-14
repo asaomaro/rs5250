@@ -7,6 +7,8 @@ license.workspace = true
 
 [dependencies]
 ts5250-base = { path = "../base" }
+ryu-js = "=1.0.3"
 
 [dev-dependencies]
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+sha2 = "=0.10.9"

@@ -29,7 +29,7 @@
       対象: 新規 `src/protocol/{mod,bytes,gds,constants}.rs`、`src/aid_keys.rs`、既存src/lib.rs/model.rs/limits.rs/text.rs、`tests/protocol_contracts.rs` と必要tests/support。参照: research A4/A5/F8、design bytes/GDS/語彙、ACS sendAll/sendAid/negative事実
       依存: T2
       AC: AC3, AC4, AC5
-- [ ] T4: 装置名の状態・端末型番とプリンター申告を実装する
+- [x] T4: 装置名の状態・端末型番とプリンター申告を実装する
       対象: root `Cargo.lock` と `crates/tn5250/Cargo.toml`、新規 `src/telnet/{mod,device_name}.rs`、`src/terminal_type.rs`、既存src/model.rs/limits.rs/text.rs/lib.rs、`tests/device_contracts.rs` と必要tests/support。参照: research A2/A5/F6/F7、design装置名/申告/entropy、独立ACS device12系列/宣言4組
       依存: T3
       AC: AC2, AC4, AC5

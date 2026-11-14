@@ -38,7 +38,7 @@ flowchart TD
 | `src/limits.rs` | WireLimits、constructor集計、1callのevent/outgoing計数、retained bufferのchecked増分。上限の数値と単位はdesignを正典にする |
 | `src/text.rs` | raw UTF16 iterator/slice、Java trim、uppercaseとdevice I-dot、ACSのunit低8bitとLegacyCleartextのcodepoint先頭unit低8bit。孤立unitを修復しない |
 | `src/protocol/{mod,bytes,gds,constants}.rs` | 借用reader/checked writer、GDS解析と全header情報、構築/negative、定数。state/socket無し |
-| `src/telnet/device_name.rs` | immutable env snapshotとconnection-local naming進捗。entropyはcaller値。public helperの出所は原版/ACS観測。plain retryのbinary64数値文字列だけ既存固定版ryu-jsへ委ねる |
+| `src/telnet/device_name.rs` | immutable env snapshotとconnection-local naming進捗。entropyはcaller値。nextのpreview状態を出力検査成功後だけcommitし、can_retryの予算拒否もResultで返す。public helperの出所は原版/ACS観測。plain retryのbinary64数値文字列だけ既存固定版ryu-jsへ委ねる |
 | `src/terminal_type.rs` / `aid_keys.rs` | codec可否と別のDBCS集合、型番/4宣言、閉じた37キーと直接34code。UserVarはmodelを使う |
 | `src/telnet/{nvt_text,startup}.rs` | signed cursor/WTDの事前計算と生成、CP037起動候補/語彙。Sessionごとのstartup採用は持たない |
 | `src/telnet/environment.rs` | SENDの順序を表すrequest plan、seed抽出と8byte skip、名前一致、table descriptorsと必要時だけの値評価。device generator/typed optionsを参照 |
