@@ -200,3 +200,11 @@
 - 決定: 所有XidをXRaiseWindowで前面化し、開始前のfocus gateで通常の取得が数回続けて失敗したときだけ、所有WebViewの空白(5,5)へtrusted native clickを1回送る。initialize前のsetupとし、途中stepのactiveElementや操作counterを変えるクリックはしない
 - 理由 / 代替案: document.hasFocusを偽装せず実native経路で有効化し、単に長いsleepで失敗を隠さないため。後続の初期snapshotが全control初期値を確認するので、setupが利用者操作を先取りしないことも検査する
 - 影響: Linux wrapperだけを限定修正し、開始前1click/step0無clickの非GUI mockを確認した。修正後のaidev smokeは既存5caseとSCS3case/71stepの2commandとも成功。独立taskcheckのround2へ渡し、T6完了前に記録する
+
+
+## D28: 透明本文のflowだけをsheet内へ制限する
+
+- 背景: D26の200字SBCS入力を実GTKで比較した。追加CSS前はsheet幅1626/scroll3200、paper scroll3226だった。候補追加後はsheet幅1626/scroll1626、paper scroll1652へ収まり、line height17.546875、SVG baselineの行内Y13、glyph上端Y1、glyph200、SelectionのUTF16長200はすべて同じだった
+- 決定: semanticのcolor:transparentを保ち、display:inline-block/max-width:100%/overflow:hidden/vertical-align:topを加える。可視paintの座標/幅/倍率や本文の文字列は変えず、透明本文の余分なoverflowを親scrollへ伝えない
+- 理由 / 代替案: 本文を消す/字を狭いUnicodeへ置換する/可視glyphを誤った2桁へ戻すことなく、既存コピー値と行baselineを保ってflowだけを制限できることを実測したため。新native fourth caseは修正前にsemantic_sheet_overflowで正しく失敗した
+- 影響: T6-1でCSSと回帰/共通native caseを実装する。width-mismatchはSBCS37なのでカナ英の切替なし・7font候補の1readingで検証し、元の3case/71stepも維持する。採用後の全4case両OS確認を完了条件とする

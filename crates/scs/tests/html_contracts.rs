@@ -491,3 +491,45 @@ fn html_limits_are_cumulative_and_output_exact_without_cloning_giant_rejected_in
     .unwrap();
     assert_eq!(result, expected);
 }
+
+#[test]
+fn sbcs_unicode_width_mismatch_retains_all_semantic_units_and_stream_width() {
+    let pages = ScsDecoder::new(37).unwrap().decode(&[181; 200]).unwrap();
+    assert_eq!((pages[0].cols, pages[0].rows), (200, 1));
+    assert_eq!(pages[0].lines, [vec![167; 200]]);
+    let glyphs = &pages[0].paint.as_ref().unwrap()[0].as_ref().unwrap().glyphs;
+    assert_eq!(glyphs.len(), 200);
+    for (index, glyph) in glyphs.iter().enumerate() {
+        assert_eq!(glyph.text, [167]);
+        assert_eq!(glyph.x, index as f64);
+        assert_eq!(glyph.columns, GlyphColumns::Sbcs1);
+        assert_eq!(glyph.raw, Some(181));
+        assert_eq!(
+            (glyph.scale_x, glyph.scale_y, glyph.origin),
+            (
+                FontScale::Normal,
+                FontScale::Normal,
+                VerticalOrigin::Baseline
+            )
+        );
+    }
+    let html = rendered(
+        &pages,
+        &SpoolHtmlMeta::default(),
+        &SpoolHtmlStyle::default(),
+    );
+    assert_eq!(
+        region(&html, "<span class=\"semantic\">", "</div>")
+            .iter()
+            .filter(|u| **u == 167)
+            .count(),
+        200
+    );
+    assert_eq!(html.iter().filter(|u| **u == 167).count(), 400);
+    assert!(has(
+        &html,
+        ".semantic{color:transparent;display:inline-block;max-width:100%;overflow:hidden;vertical-align:top}"
+    ));
+    assert!(has(&html, "width:calc(200ch + 2em)"));
+    assert!(!has(&html, "id=\"k\""));
+}

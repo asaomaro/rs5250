@@ -41,7 +41,7 @@
       対象: 新規 `scripts/scs-html-native.py`、`scripts/scs-html-native.ps1`、必要な `scripts/scs-html-native-checks.ps1`、共有 `scripts/scs-html-native-probe.js`、`crates/scs/examples/scs_html_fixture.rs` の合成ケース選択、`.aidev/config.yml`。参照: research A8/F13,F14,F18、design検証/AC-I、既存native smokeの所有/回収方式
       依存: T5
       AC: AC4, AC5, AC-I1, AC-I2, AC-I3, AC-I4, AC-I5
-- [ ] T6-1: SBCSのUnicode幅差で透明本文がscroll領域を広げる経路を閉じる
+- [x] T6-1: SBCSのUnicode幅差で透明本文がscroll領域を広げる経路を閉じる
       対象: `crates/scs/assets/spool.css`、必要な `src/spool_html.rs`、`tests/html_contracts.rs`、`examples/scs_html_fixture.rs`、共有 `scripts/scs-html-native-probe.js` と両native wrapper/検査の必要な対応。参照: D26のCCSID37/B5×200実測、既存semantic/paintの単独描画設計
       依存: T6
       AC: AC2, AC4, AC5, AC-I4, AC-I5

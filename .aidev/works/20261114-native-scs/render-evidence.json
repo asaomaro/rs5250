@@ -136,7 +136,7 @@
     "ch_px": 8,
     "line_height_px": 17.546875,
     "selection_utf16_units": 200,
-    "status": "T6-1 pending correction and both-native validation"
+    "status": "fixed and validated by T6-1 on both native engines"
   },
   "t6_paired_native": {
     "scope": "same shared browser assertions on GTK WebKit and actual Windows Tauri/WebView2; synthetic inputs only",
@@ -172,5 +172,48 @@
     ],
     "negative_capture_note": "first Windows negative output had localized non-UTF8 error formatting; did not count as success; repeated with byte capture and verified intended assertion",
     "remaining": "additional SBCS semantic flow observation is explicitly T6-1, not covered by these original three cases"
+  },
+  "t6_1_semantic_flow": {
+    "scope": "valid CCSID37 byte181 repeated200, same generated Rust renderer output on both native engines",
+    "candidate_css": "display:inline-block;max-width:100%;overflow:hidden;vertical-align:top",
+    "gtk_before": {
+      "sheet_width": 1626,
+      "sheet_scroll": 3200,
+      "semantic_width": 3200,
+      "paper_scroll": 3226,
+      "line_height": 17.546875,
+      "svg_y_relative_to_row": 13,
+      "text_y_relative_to_row": 1,
+      "glyphs": 200,
+      "selected_units": 200
+    },
+    "gtk_after": {
+      "sheet_width": 1626,
+      "sheet_scroll": 1626,
+      "semantic_width": 1626,
+      "paper_scroll": 1652,
+      "line_height": 17.546875,
+      "svg_y_relative_to_row": 13,
+      "text_y_relative_to_row": 1,
+      "glyphs": 200,
+      "selected_units": 200
+    },
+    "native_cases_per_os": {
+      "main": 28,
+      "raw-legacy": 21,
+      "raw-paint": 22,
+      "width-mismatch": 13
+    },
+    "steps_per_os": 84,
+    "width_case_readings": 1,
+    "other_cases_readings": 2,
+    "font_candidates_each_reading": 7,
+    "both_native_engines_passed": true,
+    "regression_before_fix": "width-mismatch step0 semantic_sheet_overflow after original71 steps",
+    "regression_constraint_removed_again": "same actual native assertion rejected semantic_sheet_overflow; source files were not changed",
+    "copy_validation": "DOM Selection of full semantic text returns200 UTF16 units; no OS clipboard claim",
+    "excluded_run": "one Linux run overlapped Windows core CLI and lost document focus at raw-legacy step1; excluded, no proven causal attribution; serial full84 passed",
+    "integrated_smoke": "workspace build and 2-command aidev smoke passed with original5 scenarios then all4 SCS cases",
+    "shared_probe_sha256": "e752dfc085be9515ed78924a58440e98036352570e20513096d6cb2717558575"
   }
 }

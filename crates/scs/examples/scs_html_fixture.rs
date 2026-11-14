@@ -51,6 +51,10 @@ fn fixture(kind: &str) -> Result<(Vec<LogicalPage>, SpoolHtmlStyle), Box<dyn std
             pages.push(LogicalPage::default());
             pages
         }
+        "width-mismatch" => {
+            style = SpoolHtmlStyle::default();
+            ScsDecoder::new(37)?.decode(&[181; 200])?
+        }
         "raw-legacy" => {
             style.sbcs.as_mut().unwrap().initial = Some(SbcsReading::Kana);
             vec![LogicalPage {

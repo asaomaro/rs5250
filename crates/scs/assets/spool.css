@@ -80,7 +80,8 @@ color:color-mix(in srgb,var(--ink) 65%,var(--paper))}
 .paint-anchor.top{vertical-align:text-top}
 .paint-anchor svg{position:absolute;left:0;top:0;height:1em;overflow:visible}
 .paint-anchor text{font:inherit;fill:currentColor}
-.semantic{color:transparent}
+/* 20261114-native-scs D26: 選択本文を保ち、透明な全角箱の幅を紙の外へ伝播させない。 */
+.semantic{color:transparent;display:inline-block;max-width:100%;overflow:hidden;vertical-align:top}
 .semantic::selection,.semantic *::selection{color:transparent;background:Highlight}
 .paper{padding:1em 2em 2em}
 

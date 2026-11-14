@@ -449,7 +449,7 @@ try {
     Assert-Check ([IO.File]::Exists($probePath) -and ([IO.FileInfo]::new($probePath)).Length -le 1048576) 'shared_probe_missing_or_large'
     $probeSource = [IO.File]::ReadAllText($probePath, [Text.UTF8Encoding]::new($false, $true))
     Initialize-SCSWindowApi
-    foreach ($kind in @('main', 'raw-legacy', 'raw-paint')) {
+    foreach ($kind in @('main', 'raw-legacy', 'raw-paint', 'width-mismatch')) {
         $result = Invoke-SCSFixture $kind $probeSource
         [Console]::Out.WriteLine(($result | ConvertTo-Json -Compress))
     }

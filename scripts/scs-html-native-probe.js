@@ -33,6 +33,7 @@
   const glyph=(row,text,x,columns,sx,sy,top=false)=>({row,text,x,columns,sx,sy,top});
   const glyphs = () => {
     const a=state.reading?0xff71:97,b=state.reading?0xff72:98;
+    if(kind==='width-mismatch')return Array.from({length:200},(_,x)=>glyph(0,[167],x,1,1,1));
     if(kind==='raw-paint')return [glyph(0,[a],240,1,.5,2,true)];
     if(kind==='raw-legacy'||state.page===3)return [];
     if(state.page===2)return [glyph(1,[0x6a5f],1,2,2,.5)];
@@ -72,6 +73,14 @@
     }
     const lineHeight=parseFloat(getComputedStyle(sheet).lineHeight);
     for(let i=1;i<rows.length;i++)check(close(rows[i].getBoundingClientRect().top-rows[i-1].getBoundingClientRect().top,lineHeight),'line_grid_height');
+    if(kind==='width-mismatch') {
+      check(sheet.scrollWidth<=sheetRect.width+1.6,'semantic_sheet_overflow');
+      const style=getComputedStyle(paper),padding=parseFloat(style.paddingLeft)+parseFloat(style.paddingRight);
+      check(paper.scrollWidth<=sheetRect.width+padding+1.6,'semantic_paper_overflow');
+      check(close(rows[0].getBoundingClientRect().height,lineHeight),'semantic_row_height');
+      const ch=texts[0].closest('svg').getBoundingClientRect().width;
+      check(sheetRect.width>=200*ch,'semantic_typed_width');
+    }
     const old=Array.from(figure.querySelectorAll('.og')).filter(shown);
     const a=state.reading?0xff71:97;
     if(kind==='main'&&state.page===1) {
@@ -85,13 +94,14 @@
       check(copyGuard(old[0]),'legacy_copy_guard');
     }else check(old.length===0,'legacy_duplicate');
     if(kind==='main'&&state.page===3)check(rows.length===0&&texts.length===0&&old.length===0,'blank_page');
-    if((kind==='main'&&state.page===1)||kind==='raw-paint')check(paper.scrollWidth>paper.clientWidth,'horizontal_overflow');
+    if((kind==='main'&&state.page===1)||kind==='raw-paint'||kind==='width-mismatch')check(paper.scrollWidth>paper.clientWidth,'horizontal_overflow');
     checks.geometry++;
   };
   const selection = () => {
     const figure=currentFigure();let element,expected;
     if(kind==='main'&&state.page===1){element=figure.querySelectorAll('.semantic')[2];expected=[state.reading?0xff71:97,0x6a5f];}
     else if(kind==='raw-paint'){element=figure.querySelector('.semantic');expected=[];}
+    else if(kind==='width-mismatch'){element=figure.querySelector('.semantic');expected=Array(200).fill(167);}
     else if(kind==='raw-legacy'){element=figure.querySelector('.ln');expected=[];}
     else return;
     check(!!element,'semantic_element');
@@ -121,7 +131,8 @@
     check(document.getElementById(`pg${state.page-1}`).checked,'page_state');
     const visible=Array.from(document.querySelectorAll('figure.pg')).filter(shown);
     check(visible.length===1&&Number(visible[0].dataset.page)===state.page,'visible_page');
-    const reading=document.getElementById('k');check(!!reading&&reading.checked===state.reading,'reading_state');
+    const reading=document.getElementById('k');
+    if(kind==='width-mismatch')check(!reading,'reading_absence');else check(!!reading&&reading.checked===state.reading,'reading_state');
     if(kind==='main')check(document.getElementById(`s${state.sosi}`).checked,'shift_state');
     else check(document.querySelectorAll('input[name="s"]').length===0,'shift_absence');
     const colors=getComputedStyle(document.querySelector('.page')).backgroundColor.match(/[0-9.]+/g).slice(0,3).map(Number);
@@ -148,7 +159,7 @@
     if(kind==='main'){add('s1','key','ArrowRight',{sosi:2},'s2');add(null,'click',null,{sosi:0},'s0',{label:'s0'});add('s0','key','ArrowRight',{sosi:1},'s1');}
     const fonts=()=>{for(let i=0;i<6;i++)add(`g${i}`,'key','ArrowRight',{font:i+1},`g${i+1}`);add(null,'click',null,{font:0},'g0',{label:'g0'});};
     fonts();
-    add('k','key','Space',{reading:!state.reading},'k');fonts();add('k','key','Space',{reading:state.reading},'k');
+    if(kind!=='width-mismatch'){add('k','key','Space',{reading:!state.reading},'k');fonts();add('k','key','Space',{reading:state.reading},'k');}
     if(kind!=='raw-legacy')add(null,'wheel',null,{},null);
     if(kind==='main') {
       add('pg0','key','ArrowRight',{page:2},'pg1');add('pg1','key','ArrowRight',{page:3},'pg2');
@@ -158,7 +169,7 @@
   };
   window.__scsProbe={
     initialize(value) {
-      check(['main','raw-legacy','raw-paint'].includes(value),'fixture_kind');kind=value;doc=document;identity={};window.__scsProbeDocument=identity;
+      check(['main','raw-legacy','raw-paint','width-mismatch'].includes(value),'fixture_kind');kind=value;doc=document;identity={};window.__scsProbeDocument=identity;
       keys=[];clicks=[];wheels=[];prepared=null;verified=0;checks={geometry:0,selection:0,print:0};fontVisits=[new Set(),new Set()];shiftColors={};
       state={theme:false,font:0,page:1,sosi:kind==='main'?1:null,reading:kind==='raw-legacy'};
       document.addEventListener('keydown',event=>keys.push({key:event.key,trusted:event.isTrusted}),true);
@@ -187,6 +198,6 @@
       Object.assign(state,action.change);if(action.expectedFocus)focusOutline(action.expectedFocus);
       snapshot();if(action.print)print();verified++;prepared=null;return {ok:true,index};
     },
-    summary() {root();check(verified===actions.length&&checks.geometry===actions.length&&checks.print===1,'incomplete_steps');check(fontVisits.every(set=>set.size===7),'font_reading_coverage');return {ok:true,kind,steps:verified,fontCandidates:7};}
+    summary() {root();check(verified===actions.length&&checks.geometry===actions.length&&checks.print===1,'incomplete_steps');check(kind==='width-mismatch'?fontVisits[0].size===7&&fontVisits[1].size===0:fontVisits.every(set=>set.size===7),'font_reading_coverage');return {ok:true,kind,steps:verified,fontCandidates:7};}
   };
 })();

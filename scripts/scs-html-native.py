@@ -324,7 +324,7 @@ def main():
         results = []
         deadline = time.monotonic() + args.timeout
         try:
-            for kind in ('main', 'raw-legacy', 'raw-paint'):
+            for kind in ('main', 'raw-legacy', 'raw-paint', 'width-mismatch'):
                 html = work / (kind + '.html')
                 try:
                     completed = subprocess.run([str(binary), str(html), kind], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={'PATH': '/no-node-runtime'}, timeout=min(10, max(0.1, deadline-time.monotonic())), check=False)
