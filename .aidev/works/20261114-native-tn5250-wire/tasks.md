@@ -25,7 +25,7 @@
       対象: root Cargo.toml/Cargo.lock、新規 `crates/tn5250/{Cargo.toml,src/lib.rs,src/model.rs,src/limits.rs,src/text.rs}` と基礎tests。参照: research A7、design文字/byte/エラー/予算、architecture owner表
       依存: T1
       AC: AC4, AC5
-- [ ] T3: byte/GDS・定数とAID語彙を実装する
+- [x] T3: byte/GDS・定数とAID語彙を実装する
       対象: 新規 `src/protocol/{mod,bytes,gds,constants}.rs`、`src/aid_keys.rs`、既存src/lib.rs/model.rs/limits.rs/text.rs、`tests/protocol_contracts.rs` と必要tests/support。参照: research A4/A5/F8、design bytes/GDS/語彙、ACS sendAll/sendAid/negative事実
       依存: T2
       AC: AC3, AC4, AC5

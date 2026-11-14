@@ -125,3 +125,11 @@
 - 決定: T2はbaseのみを依存とし、ryu-jsはT4のplain helper、ebcdicはT5のstartup codecと同時にmanifest/lockへ加える。T4/T5の対象へCargoファイルを明示する
 - 理由 / 代替案: 意味のないimportやdummy codec処理、警告抑制で未来の依存を既成事実にしない。完成時の構造/Node非依存は不変
 - 影響: T2の依存追加順を最小限訂正。T4/T5はこの時点で事前に対象を補足し、未計画探索ではない。unplanned_lookups=0
+
+
+## D17: T3の試験補助は型外数値を拒否し保存bitを比較する
+
+- 背景: rootのT3点検でu64::MAXをf64化した上限比較が2^64を誤受理して飽和castする問題を発見した。全保存値の二重tag展開も比較に不要な全graph複製を生んでいた
+- 決定: 型変換は2^64未満の厳密整数/非負/非負零を先行検査する。JSON整数/floatの表現差だけIEEE bitで正規化して再帰比較し、raw UTF16・RLE構造・undefined・NaN payloadの区別を保つ
+- 理由 / 代替案: test harnessの暗黙castや値の正規化によって、製品の誤差をgolden一致に見せないため。比較対象を減らすことで高速化しない
+- 影響: 全normal5,659件と往復照合の意味を維持し、rootの両OS試験でも再成功。T3の製品再生はprotocol1,462/AID293件で、全wire製品の合格という意味ではない。unplanned_lookups=0

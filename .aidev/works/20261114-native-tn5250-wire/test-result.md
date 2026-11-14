@@ -19,5 +19,13 @@
 - 作者の隔離された4変異（overflow、複合課金の部分更新、孤立surrogate置換、uppercase1例脱落）は検出され、元sourceへ全byte復旧後に試験が再成功
 - rootは変更したmodel/limits/text/試験を直読し、logical上限10種類、zero/exact/+1/usize overflow、複合失敗時のcounter原子性、raw優先でも保持valueを免除しない集計、Debug秘匿を確認。独立taskcheckは0件
 
+## T3: byte/GDS・全定数・AID
+- Linux/Windows MSVCで全13試験（foundation6、protocol7）が成功。保存されたnormal protocol1,462件とAID293件（37名/全256byte）を全再生し、operation別の厳密件数を検査
+- 共有試験補助はnormal5,659件のargs/outcomeとraw UTF16/RLE/IEEE bit/own undefinedを往復照合。数値の範囲外/負零/2^64を型へ暗黙変換しない。JSONの整数/float表現差はIEEE bit比較に限定して扱い、余分なtag二重展開を除いた
+- rootは両OSのfmt/clippy（all-targets・offline/locked・-D warnings）/testと通常依存treeを確認。Linux compiled binary3本もPATH=/no-node-runtimeだけで直接実行し同じ13試験が成功
+- readerの1byte u16失敗消費/borrow/usize overflow、writerのzero/exact/+1と失敗原子性、GDS最大payload65525/超過65526・全header借用/Debug秘匿・既定flag2=0/negative形を確認
+- 作者はpartial-u16、writer exact-limit、GDS最大長の3変異を対応する試験が拒否することを確認しsourceを全byte復旧。復旧後の全試験/clippy成功。独立taskcheckは0件
+- rootはA4/A5原版のbytes/gds/constants/telnet constants/aidとACS DS5250::tokenizeData/sendAid/sendAllを直接確認。ACSのflag2は応答種別で異なるというclass事実であり、新たな実機送信試験の結果とは主張しない
+
 ## 未実施
-T3以降のRust実装、両OS実装試験、Node無しprobe、凍結後実機3者比較は未実施。最終testの合格をこの記録で先取りしない
+T4以降のRust実装、両OS実装試験、Node無しprobe、凍結後実機3者比較は未実施。最終testの合格をこの記録で先取りしない

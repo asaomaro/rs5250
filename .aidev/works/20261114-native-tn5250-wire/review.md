@@ -5,5 +5,7 @@
 
 - T2 round1: 独立delegated点検はCHECK ok / FINDINGS 0。対象はcrate/共有model/limits/text/testsとCargo、D15/D16の公開面/依存追加順の訂正。外部資料照合は行わせずrootが原典を確認 [conv:-]
 
+- T3 round1: 独立delegated点検はCHECK ok / FINDINGS 0。対象はbytes/GDS/全定数/AIDと共有tagged試験補助。原典・ACS照合はrootが担当し、点検者には外部source照合を委譲していない [conv:-]
+
 ## 最終レビュー
 未実施。taskcheckをwork全体の要件/価値適合の合格へ読み替えない
