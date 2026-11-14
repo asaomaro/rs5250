@@ -67,7 +67,7 @@ subtaskへ分割しない。外枠・契約・各プロトコルは独立して�
       対象: 新規 `contracts/`、参照: 移行元 `ws-messages.ts` / `app.ts` / `mcp-tools.ts` / `hllapi-routes.ts` / server index（research A5/F3）
       依存: T3, T5-1
       AC: AC1, AC7, AC10
-- [ ] T8-1: 共通エラー・識別子・純粋テキスト処理の言語非依存fixtureを確定する
+- [x] T8-1: 共通エラー・識別子・純粋テキスト処理の言語非依存fixtureを確定する
       対象: 新規 `contracts/base/`、移行元 `packages/base/src/{errors,identifier,csv-parse,split-statements,east-asian-width}.ts` / 追加の内部索引調査
       依存: T5-1
       AC: AC7, AC10, AC11
@@ -75,6 +75,7 @@ subtaskへ分割しない。外枠・契約・各プロトコルは独立して�
       対象: 新規 `crates/base`、`contracts/base/` / T8-1のfixtureと移行元の同名純粋処理
       依存: T8-1
       AC: AC7, AC10, AC11
+      進捗: `20261114-native-base-primitives` T1〜T5で実装とLinux契約試験が完了。Windowsとworkspace起動の最終確認を残す。全base/EBCDIC/SCSの完了ではない
 - [ ] T9: base・EBCDIC・SCSのRust移植を領域別に追加設計し、互換検証する
       対象: 未特定（既存起点は移行元 `packages/base` / `ebcdic` / `scs`。原典確認と移植粒度を確定してから小タスク化）
       依存: T8, T9-1

@@ -30,6 +30,16 @@ cargo run -p ts5250-desktop -- --web-root ../ts5250/packages/web-ui/dist
 
 ## 検証
 
+共通の純粋処理は `ts5250-base` にあります。共通エラー、識別子、CSV、SQL分割・要約、文字幅判定を実装し、[原版の合成契約fixture](contracts/base/README.md)と比較します。libraryの実行時依存はありません。
+
+```sh
+cargo test -p ts5250-base --offline
+```
+
+依存crateを取得済みなら、この試験にNode.jsや移行元は不要です。SQLの `SqlStatement.offset` と要約長はUTF-16単位です。`summarize_sql` / `summarize_sql_with_limit` は `Vec<u16>` を返し、切詰めで孤立surrogateが生じても保持します。表示用に置換文字を許す場合だけ、利用側で `String::from_utf16_lossy` を選択してください。
+
+base全体の移植は未完了です。logger、device-env、socket診断等は後続に残り、端末接続を提供するものではありません。
+
 ```sh
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings

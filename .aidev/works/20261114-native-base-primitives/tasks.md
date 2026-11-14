@@ -33,7 +33,7 @@ ECMAScript空白、UTF-16単位、CSV物理行、独立した幅表を一般的�
       対象: 新規 `crates/base/src/width.rs`、`crates/base/src/lib.rs`、`crates/base/tests/contracts.rs`。参照: research A5
       依存: T4
       AC: AC5, AC6
-- [ ] T6: 利用手順と親workへ部分完了範囲を同期する
+- [x] T6: 利用手順と親workへ部分完了範囲を同期する
       対象: `README.md`、親 `20261114-rust-webview-migration/{tasks.md,decisions.md}`。参照: design 対象範囲、research 影響範囲
       依存: T5
       AC: AC6, AC7
