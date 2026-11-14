@@ -235,3 +235,13 @@
 - 決定: contracts READMEと互換性文書に公開owner/limits/認証とdispatch/差分分類/再採取/Nodeなし・Windowsの手順を記す。親に未完了T10-1を追加し、最終test/review/deliverまで未完了を維持する。rootの文書読解で低byte化/ENV escape/最終IACという別段階をfield別に明記した
 - 理由 / 代替案: 通常fieldにもENV escapeするという曖昧な説明を避け、Legacy passwordの先頭codepoint unitという明示拡張を保持する。6,495独立case/36,358propertyは保存goal件数であり全件合格数へ置換しない。初回taskcheck0後のroot文書明確化を独立指摘件数へ混ぜない
 - 影響: 製品code/APIや固定fixtureに変更なし。T9は文書内6family例/内部リンク/再採取fingerprint/SHA/依存treeを検証し、最終workspace/native/liveのT10へ進む。親の全体coding/test/deliverは承認しない
+
+
+## D31: T10のWindows native focus失敗を未合格として保持し、入力desktopの復帰を待つ
+
+- 背景: round1の全workspace Linux141/Windows140・両OS compiled26本・Linux native5＋SCS4case/84step・Windows native5/helper2は成功したが、Windows SCS main-focusがnative_document_focus_failedで失敗した。raw出力をtest-resultへ先に保存し、test sent_back→coding承認取消→coding再開をCLIで記録した
+- 決定: rootは入力desktop/スクリーンセーバー状態をprimary Win32 APIで調べ、active sessionだが入力先Screen-saver、foreground無し、running=true/secure=falseを確認した。設定/製品/検証のassertは変更せず、通常desktopへの環境復帰が確認できるまでWindows SCSを未合格に保つ。コード不変のcoding完了とtest合格は別に扱い、testは保留のまま独立なlive測定を続ける
+- 理由 / 代替案: OpenInputDesktop/GetUserObjectInformationで入力先を読み、SPI_GETSCREENSAVERRUNNING/SECUREはGETだけを使った。native mouse move、専用threadの一時desktop切替と非secure Screen-saver上の可視windowへのWM_CLOSEでもDefaultへ戻らなかった。lock/セキュリティ設定の変更やassertの弱化、skip/passへの置換は行わない。rootはWindows側の解除操作をユーザーへ依頼した
+- 影響: T10/AC6は未完了、最終review/deliverも未実施。製品差分が無いため新しいcoding task/taskcheckを作らず、既存9task/crossの完了は維持する。外部APIの確認はtest環境調査であり実装アンカーの探索追加ではない。実装unplanned_lookups=0、test差し戻しは1回として記録する
+
+参考（rootが原文を確認）: [OpenInputDesktop](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-openinputdesktop)、[GetUserObjectInformationW](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getuserobjectinformationw)、[SystemParametersInfoW](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-systemparametersinfow)、[SetThreadDesktop](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setthreaddesktop)、[DefScreenSaverProc](https://learn.microsoft.com/en-us/windows/win32/api/scrnsave/nf-scrnsave-defscreensaverproc)

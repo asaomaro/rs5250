@@ -1,7 +1,7 @@
 schema: 11
 slug: native-tn5250-wire
-current: tasks
-approved: [requirements, research, design, architecture, tasks]
+current: coding
+approved: [requirements, research, design, architecture, tasks, coding]
 mode: autonomous
 profile: full
 humanGates: []

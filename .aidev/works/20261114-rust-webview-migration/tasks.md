@@ -101,7 +101,7 @@ subtaskへ分割しない。外枠・契約・各プロトコルは独立して�
       対象: `crates/tn5250`、`contracts/tn5250-wire`、`20261114-native-tn5250-wire`、`docs/reference/tn5250-wire-compatibility.md`
       依存: T9
       AC: AC7, AC10, AC11
-      進捗: native-tn5250-wire T1〜T8をlocal commit済み。原版normal effective5,658＋明示補正、両OS74試験/compiled各10本のNodeなし、実機受信2runの原版/ACS/両Rust応答一致を確認。全workspace/native回帰・最終review/deliver待ちなので未完了を維持する
+      進捗: native-tn5250-wire T1〜T8をlocal commit済み。原版normal effective5,658＋明示補正、両OS74試験/compiled各10本のNodeなし、実機受信2runの原版/ACS/両Rust応答一致を確認。T10時点で全workspace Linux141/Windows140・compiled各26本Nodeなし・Linux native9caseは成功。Windows SCS main-focusは入力desktopがScreen-saverのため失敗し、通常desktop復帰待ち。最終test/review/deliverまで未完了を維持する
 - [ ] T10: ACS原典と実機測定に基づきTN5250全領域を追加設計・実装・検証する
       対象: 既知pure領域はT10-1のcrate/契約。残るscreen/datastream/Session/transport/trace/PrinterSessionと端末UI結線は追加research/designで分解する（移行元 `packages/tn5250`）
       依存: T9, T10-1

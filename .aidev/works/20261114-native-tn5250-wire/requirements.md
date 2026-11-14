@@ -37,11 +37,11 @@ Nodeなしで受信断片からTN5250の交渉応答・NVTテキスト・完全�
 - Windows必須。WSLの成功をWindows実行やmacOS対応へ読み替えない
 
 ## 完了条件 (受け入れ基準)
-- [ ] AC1: 原版telnetの全option/制御/subnegotiationとchunk分割・NVT/完全レコード・送信/close/error/非同期境界を保存契約とACS根拠で検証できる
-- [ ] AC2: 装置名/再試行・表示/プリンター申告・NEW-ENVIRONの順序/byte/認証入力境界を比較し、純粋処理とI/O/秘密計算の責務を明示できる
-- [ ] AC3: GDS/byte処理/定数/AID、起動応答・NVTテキストの正常/拡張/未知/不完全入力とエラーを検証できる
-- [ ] AC4: 部分受信/サイズ/終了と再入等の状態・資源境界を明示し、異常で無制限確保・秘密露出・部分成功を起こさないことを試験できる
-- [ ] AC5: 合成fixtureの出所と再採取を記録し、通常Rust試験/compiled成果物がNodeなしで動き、共通libraryの依存方向を維持できる
+- [x] AC1: 原版telnetの全option/制御/subnegotiationとchunk分割・NVT/完全レコード・送信/close/error/非同期境界を保存契約とACS根拠で検証できる
+- [x] AC2: 装置名/再試行・表示/プリンター申告・NEW-ENVIRONの順序/byte/認証入力境界を比較し、純粋処理とI/O/秘密計算の責務を明示できる
+- [x] AC3: GDS/byte処理/定数/AID、起動応答・NVTテキストの正常/拡張/未知/不完全入力とエラーを検証できる
+- [x] AC4: 部分受信/サイズ/終了と再入等の状態・資源境界を明示し、異常で無制限確保・秘密露出・部分成功を起こさないことを試験できる
+- [x] AC5: 合成fixtureの出所と再採取を記録し、通常Rust試験/compiled成果物がNodeなしで動き、共通libraryの依存方向を維持できる
 - [ ] AC6: Linux/Windowsの全体試験/build/既存native smokeが成功し、安全な実機比較を複数観測で記録できる。親T10の達成範囲と後続を同期し、画面/完全session未実装を完了としない
 
 ## 未確定事項 / 確認したいこと

@@ -98,3 +98,80 @@
 
 ## 未実施
 T10の全workspace凍結後両OS回帰・native smoke・再度の凍結後live比較、最終test/review/deliverは未実施。この記録を全移行完了へ読み替えない
+
+
+## 失敗の証跡: T10 round1 Windows native focus
+
+全workspace/compiled/両OS初期起動は成功したが、Windows SCS nativeのmain-focusで実document focusを取得できずexit1。未合格のまま環境/実装経路を調査する。
+
+```text
+$ python3 /tmp/ts5250-scs-final-windows-native.py
+{"windows_smoke_helpers":true,"array_shapes":true,"origin_rejection":true,"argument_quoting":true}
+{"scenario":"standalone","stop":"forced","native_windows":true,"no_node_path":true}
+{"scenario":"native-close","stop":"normal","native_windows":true,"no_node_path":true}
+{"scenario":"window-close","stop":"normal","native_windows":true,"no_node_path":true}
+{"scenario":"early-close","stop":"normal","native_windows":true,"no_node_path":true}
+{"scenario":"missing-assets","stop":"normal","native_windows":true,"no_node_path":true}
+{"scs_windows_helpers":true,"invalid_shapes":true,"owned_endpoints":true,"bounded_cdp":true,"child_environment":true,"early_cleanup":true}
+{"stage":"main-focus","reason":"native_document_focus_failed","event":"scs-native-failed"}
+
+```
+
+
+## T10: 凍結後の全体検証（Windows入力desktop復帰待ち）
+
+| 検証 | 結果 |
+|---|---|
+| Linux workspace fmt/build/all-targets clippy/test | 141 passed / 0 failed / 0 ignored、26 binaries |
+| Windows MSVC workspace fmt/build/all-targets clippy/test | 140 passed / 0 failed / 0 ignored、26 binaries |
+| Linux compiled全26本・Node無しPATH | 同じ141試験が成功 |
+| Windows compiled全26本・Node無しPATH | 同じ140試験が成功 |
+| Linux native起動 | 5case成功 |
+| Linux SCS native | 4case / 84step成功 |
+| Windows native起動 | 5case成功 |
+| Windows helper collection | 2 collection成功 |
+| Windows SCS native | main-focus失敗1、残り3caseは未実行。4case全体が未合格 |
+| 凍結後live | 2runとも5chunk / 1,017byte / 2record、原版/ACS/両OS Rustの8frame / 122byte一致、Rust record一致 |
+
+workspace/compiledは同じ試験の再実行なので二重に合格件数を加算しない。各CLI8試験内の128子起動やnative84stepもunit件数へ加算しない。CPU側は製品コード不変のため成功結果を維持し、Windows SCSの実フォーカスを満たすまでT10を完了にしない。
+
+実行順はworkspace両OS→compiled両OS→Linux GUI終了→Windows GUI。GTK中にWindows CLIを重ねていない。明示examples buildはSCS/TN5250双方で行った。rootのoutside driversは各Cargo commandをoffline/locked・jobs2で実行した。
+
+### 受け入れ基準ごとの途中判定
+- AC1: pass — T7原版1,451trace、ACS option/frame/SB全値と分割/EOF、独立lifetime/close/送信の固定目標
+- AC2: pass — T4採番/申告、T6全85 ENVとsource scope補正、USER/Failedの追加一次観測、secret計算とpure ownerの分離
+- AC3: pass — T3/T5のGDS/reader/writer/定数/AID、startup/NVTの正常・境界・ACS目標
+- AC4: pass — T2/T4/T6/T7の各上限/原子性/所有/close/token/Debug、T8 bounded JSON/private prewrite変異と独立CLI
+- AC5: pass — 原版再採取2組/133指紋/immutable SHA、両OS全compiled26本のNode無し実行、通常依存ownerの維持
+- AC6: pending — Windows SCSの実document focusが未成立。全体test承認・T10チェック・最終review/deliverは保留
+
+### 起動確認（Linux、生出力）
+
+```text
+smoke: 20261114-native-tn5250-wire
+$ python3 scripts/native-smoke.py
+{"scenario": "standalone", "no_node_path": true, "http_contracts": true}
+{"scenario": "signal-exit", "native_gui": true, "no_node_path": true}
+{"scenario": "window-close", "native_gui": true, "no_node_path": true}
+{"scenario": "early-exit", "native_gui": true, "no_node_path": true}
+{"scenario": "missing-assets", "native_gui": true, "no_node_path": true}
+$ /usr/bin/python3 scripts/scs-html-native.py --fixture-binary target/debug/examples/scs_html_fixture
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+/workspaces/ts5250-rust/scripts/scs-html-native.py:234: DeprecationWarning: WebKit2.WebView.run_javascript is deprecated
+  self.view.run_javascript(script, None, completed, None)
+/workspaces/ts5250-rust/scripts/scs-html-native.py:227: DeprecationWarning: WebKit2.WebView.run_javascript_finish is deprecated
+  response = json.loads(view.run_javascript_finish(task).get_js_value().to_string())
+{"ok":true,"cases":[{"ok":true,"kind":"main","steps":28,"fontCandidates":7},{"ok":true,"kind":"raw-legacy","steps":21,"fontCandidates":7},{"ok":true,"kind":"raw-paint","steps":22,"fontCandidates":7},{"ok":true,"kind":"width-mismatch","steps":13,"fontCandidates":7}]}
+smoke: pass (exit 0, 2 本)
+```
+
+既存smokeCommands2本を維持する。追加wire_probeは明示的な検証exampleであり、6family実起動・CLI128 child/各OS・Node無し全compiledで直接検査した。新しい製品GUI/server入口ではないため、既存native起動commandへ別GUIを足していない。
+
+### Windows入力環境の調査
+
+read-onlyのOpenInputDesktop/GetUserObjectInformationはScreen-saver、GetForegroundWindowは無し。別経路のSPI GETでもrunning=true/secure=false、WTS connectionはactive。途中診断で成功時に残るGetLastError=203を一度表示したが、成功APIの結果ではないので根拠に使わず、以後成功時0/失敗時のみerrorを読むよう診断を訂正した。
+
+通常mouse moveと入力desktop上の専用thread mouse move、非secureの可視screensaver windowへのWM_CLOSEを試したが、Default復帰は確認できなかった。設定・desktop ACL・lockは変更せず、製品/テストassertも不変。ユーザーへ通常desktopの表示を依頼し、直近のread-only再確認もdefault=false/screensaver=true/foreground=falseだった。
+
+GUIの合格に必要な実入力状態が無いためpendingにしており、ユーザー承認待ちを仮定した技術判断ではない。復帰したら同じWindows SCS4caseを再検証する。macOS/実端末入力・IME/印刷/PDF/clipboard・全Session等の既存未確認も維持する。
