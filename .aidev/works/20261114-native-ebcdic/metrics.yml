@@ -34,3 +34,7 @@ events:
   - { ts: 2026-11-14T10:29:23Z, phase: test, event: start, metrics: { marks: 0 } }
   - { ts: 2026-11-14T10:30:11Z, phase: test, event: smoke, metrics: { result: pass, exit_code: 0, commands: 1 } }
   - { ts: 2026-11-14T10:32:05Z, phase: test, event: approved, metrics: { passed: 88, failed: 0 } }
+  - { ts: 2026-11-14T10:32:05Z, phase: review, event: start, metrics: { marks: 0 } }
+  - { ts: 2026-11-14T10:33:55Z, phase: review, event: approved, metrics: { must: 0, should: 0, nit: 0, ac_total: 6, ac_covered: 6, tasks_no_ac: 0, tasks_ac_none: 0 } }
+  - { ts: 2026-11-14T10:33:55Z, phase: deliver, event: start }
+  - { ts: 2026-11-14T10:34:09Z, phase: deliver, event: approved, metrics: { files_changed: 44, insertions: 2240, deletions: 26, remote: none } }
