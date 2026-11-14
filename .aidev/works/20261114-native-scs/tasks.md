@@ -21,7 +21,7 @@
       対象: 新規 `reference/scs-oracle/{generate,values}.mjs`、`contracts/scs/fixtures.json`、`contracts/scs/corrections.json`、workのACS/実機/描画証拠。参照: research A1〜A5,A7、design契約保存、D3〜D11
       依存: なし
       AC: AC1, AC2, AC3, AC4, AC5
-- [ ] T2: SCS crateと公開model・UTF16処理・共有予算を作る
+- [x] T2: SCS crateと公開model・UTF16処理・共有予算を作る
       対象: root Cargo.toml/Cargo.lock、新規 `crates/scs/{Cargo.toml,src/lib.rs,src/model.rs,src/text.rs,src/budget.rs}`、既存 `crates/base/src/{lib,whitespace}.rs`。参照: research A4,A6、design API/limits、architecture model/budget
       依存: T1
       AC: AC2, AC5

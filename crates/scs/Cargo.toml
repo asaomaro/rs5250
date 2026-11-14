@@ -1,0 +1,14 @@
+[package]
+name = "ts5250-scs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+ts5250-base = { path = "../base" }
+ts5250-ebcdic = { path = "../ebcdic" }
+ryu-js = "=1.0.3"
+
+[dev-dependencies]
+serde_json.workspace = true

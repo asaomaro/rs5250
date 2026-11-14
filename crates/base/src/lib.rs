@@ -7,5 +7,5 @@ pub mod identifier;
 pub mod log;
 pub mod sql;
 pub mod tcp_keepalive;
-mod whitespace;
+pub mod whitespace;
 pub mod width;

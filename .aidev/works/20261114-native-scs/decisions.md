@@ -97,3 +97,11 @@
 - 決定: paint判定の再印字は、その行の過去の最大印字右端より前へ来る印字を含める。描画区間の全履歴走査はせず最大右端で保守的に判定し、全履歴を順序通り保持する既存方針を具体化する
 - 理由 / 代替案: D3の『本文から印字を復元しない』構造を、旧decorが作られない上書きにも適用するため。偽陰性より少し多いpaint行を許し、二乗の履歴走査を避ける
 - 影響: designの必要行判定を明記し、継続桁上書きの独立契約/二重描画試験へ含める。task対象外の探索は行っていない
+
+
+## D15: 公開paintの妥当性をextent計算の入口で検証する
+
+- 背景: T2の公開modelは呼出側が直接組み立てられ、decoder由来に限らない。HTMLだけで検査するとpureなextent利用側との受理境界が分かれる
+- 決定: paint_extentはResultを返し、有限非負x、1code pointまたは孤立unitのtext、DBCS glyphにrawを付けないこと、行と本文/page.rowsの対応、scaleYとoriginの標準対応を検証する。scaleYがDoubleならFontTop、それ以外はBaselineとする。右端と行別scaleを返し、32767で描画末尾を切らない
+- 理由 / 代替案: designのInvalidPaintとD9の縦基準を共通入口で守り、後続HTMLや利用側が無効なpaintから別々の幾何を作らないため。paint無しのlegacy modelへ新しい数値制約は追加しない
+- 影響: T2のmodel検査と後続HTMLが同じ境界を使う。暫定的なprivate text/budgetの未使用警告は後続consumer待ちの理由を局所コメントに残し、公開APIをlint対策のため増やさない
