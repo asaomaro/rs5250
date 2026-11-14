@@ -1,5 +1,5 @@
-//! 参照: 原版codec.tsのSbcsCodec/DbcsCodec/codecForCcsid。
-//! byte/pairの数値表とUTF16文字列を分け、D2の補助文字切詰めを持ち込まない。
+//! 参照: 原版codec.tsのSbcsCodec/DbcsCodecとpure-dbcs.tsのPureDbcsCodec。
+//! byte/pairの数値表とUTF16文字列を分け、20261114-native-ebcdic D2の切詰めを持ち込まない。
 use crate::tables::{self, DbcsTable, SbcsTable};
 use std::fmt;
 
@@ -15,6 +15,8 @@ pub struct Encoded {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CodecErrorKind {
     UnsupportedCcsid,
+    /// 純DBCS専用factoryへ、未登録または混在/SBCSのCCSIDを渡した。
+    UnsupportedPureDbcsCcsid,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,6 +33,11 @@ impl fmt::Display for CodecError {
                 "unsupported CCSID {} (supported: 37, 273, 290, 1027, 930, 939, 1399, 931, 5035, 5026)",
                 self.ccsid
             ),
+            CodecErrorKind::UnsupportedPureDbcsCcsid => write!(
+                f,
+                "unsupported pure DBCS CCSID {} (supported: 16684, 300)",
+                self.ccsid
+            ),
         }
     }
 }
@@ -43,6 +50,10 @@ enum Kind {
         sbcs: &'static SbcsTable,
         dbcs: &'static DbcsTable,
         decode_300: bool,
+    },
+    Pure {
+        dbcs: &'static DbcsTable,
+        patch_300: bool,
     },
 }
 
@@ -84,6 +95,28 @@ pub fn codec_for_ccsid(ccsid: u32) -> Result<Codec, CodecError> {
     })
 }
 
+/// GRAPHIC列の純DBCS codecを得る。1399のDBCS部を共有し、300の差分だけ重ねる。
+pub fn pure_dbcs_codec_for_ccsid(ccsid: u32) -> Result<Codec, CodecError> {
+    if !is_pure_dbcs_ccsid(ccsid) {
+        return Err(CodecError {
+            kind: CodecErrorKind::UnsupportedPureDbcsCcsid,
+            ccsid,
+        });
+    }
+    Ok(Codec {
+        ccsid,
+        kind: Kind::Pure {
+            dbcs: &tables::DB1399,
+            patch_300: ccsid == 300,
+        },
+    })
+}
+
+/// 原版pureDbcsCodecForCcsidと同じ純DBCS集合を判定する。
+pub fn is_pure_dbcs_ccsid(ccsid: u32) -> bool {
+    matches!(ccsid, 16684 | 300)
+}
+
 fn mixed(sbcs: &'static SbcsTable, dbcs: &'static DbcsTable, decode_300: bool) -> Kind {
     Kind::Mixed {
         sbcs,
@@ -115,25 +148,27 @@ impl Codec {
         self.ccsid
     }
 
-    /// SO/SIを使う混在codecかを示す。
+    /// 混在または純DBCS codecかを示す。SO/SIの有無とは別の分類。
     pub fn is_dbcs(&self) -> bool {
-        matches!(self.kind, Kind::Mixed { .. })
+        !matches!(self.kind, Kind::Sbcs(_))
     }
 
-    /// SBCS部分を1byte復号する。SO/SI状態は持ち越さない。
+    /// SBCS部分を1byte復号する。SBCS部分を持たない純DBCSではFFFDを返す。
     pub fn decode_byte(&self, byte: u8) -> u32 {
         match self.kind {
             Kind::Sbcs(t) | Kind::Mixed { sbcs: t, .. } => t.decode(byte),
+            Kind::Pure { .. } => 0xfffd,
         }
     }
 
     /// DBCS pairを数値へ変換する。未知pairはFFFD、SBCS codecはNone。
     pub fn decode_dbcs_pair(&self, b1: u8, b2: u8) -> Option<u32> {
-        let Kind::Mixed {
-            dbcs, decode_300, ..
-        } = self.kind
-        else {
-            return None;
+        let (dbcs, decode_300) = match self.kind {
+            Kind::Sbcs(_) => return None,
+            Kind::Mixed {
+                dbcs, decode_300, ..
+            } => (dbcs, decode_300),
+            Kind::Pure { dbcs, patch_300 } => (dbcs, patch_300),
         };
         let pair = u32::from(u16::from_be_bytes([b1, b2]));
         Some(
@@ -154,6 +189,13 @@ impl Codec {
             Kind::Mixed { dbcs, .. } => {
                 dbcs.encode.get(cp).map(|pair| u16::try_from(pair).unwrap())
             }
+            Kind::Pure { dbcs, patch_300 } => (if patch_300 {
+                tables::ENCODE300.get(cp)
+            } else {
+                None
+            })
+            .or_else(|| dbcs.encode.get(cp))
+            .map(|pair| u16::try_from(pair).unwrap()),
         }
     }
 
@@ -161,6 +203,14 @@ impl Codec {
     pub fn decode(&self, bytes: &[u8]) -> Vec<u16> {
         if let Kind::Sbcs(table) = self.kind {
             return bytes.iter().map(|b| table.decode(*b) as u16).collect();
+        }
+        if let Kind::Pure { .. } = self.kind {
+            let mut out = Vec::new();
+            // 純DBCSはSO/SIもpairのdata。末尾の余りだけを切り捨てる原版契約。
+            for pair in bytes.as_chunks::<2>().0 {
+                append_code_point(&mut out, self.decode_dbcs_pair(pair[0], pair[1]).unwrap());
+            }
+            return out;
         }
         let mut out = Vec::new();
         let mut dbcs = false;
@@ -193,7 +243,7 @@ impl Codec {
         out
     }
 
-    /// 生UTF16を符号化する。SBCSはunit、混在DBCSはcode pointごとの置換を数える。
+    /// 生UTF16を符号化する。SBCSはunit、混在/純DBCSはcode pointごとの置換を数える。
     pub fn encode(&self, units: &[u16]) -> Encoded {
         if let Kind::Sbcs(table) = self.kind {
             let mut result = Encoded {
@@ -208,6 +258,20 @@ impl Codec {
                         result.substituted += 1;
                     }
                 }
+            }
+            return result;
+        }
+        if let Kind::Pure { .. } = self.kind {
+            let mut result = Encoded {
+                bytes: Vec::new(),
+                substituted: 0,
+            };
+            for cp in code_points(units) {
+                let pair = self.encode_dbcs_char(cp).unwrap_or_else(|| {
+                    result.substituted += 1;
+                    0xfefe
+                });
+                result.bytes.extend_from_slice(&pair.to_be_bytes());
             }
             return result;
         }

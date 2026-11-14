@@ -112,3 +112,4 @@ dbcs!(
 );
 
 pub(crate) const DECODE300: Mapping = Mapping::new(include_bytes!("data/ccsid300-decode-diff.bin"));
+pub(crate) const ENCODE300: Mapping = Mapping::new(include_bytes!("data/ccsid300-encode-diff.bin"));

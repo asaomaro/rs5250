@@ -21,7 +21,7 @@
       対象: `Cargo.toml`、必要な`Cargo.lock`、新規 `crates/ebcdic/{Cargo.toml,src/lib.rs,src/tables.rs,src/codec.rs,tests/contracts.rs}`。参照: research A1,A6/F1〜F5、design文字とcodec
       依存: T1
       AC: AC1, AC2, AC5
-- [ ] T3: 純DBCSと300補正・katakana/catalogを追加する
+- [x] T3: 純DBCSと300補正・katakana/catalogを追加する
       対象: `crates/ebcdic/src/{codec.rs,tables.rs,katakana.rs,catalog.rs,lib.rs}`、`crates/ebcdic/tests/contracts.rs`。参照: research A2,A3/F5,F6,F10、design300/katakana/catalog
       依存: T2
       AC: AC2, AC3, AC4, AC5
