@@ -33,7 +33,7 @@
       対象: 新規 `contracts/api/README.md`、`README.md`、親 `20261114-rust-webview-migration/{tasks.md,decisions.md}`、必要な `docs/reference/api-contract-coverage.md`。参照: design coverage/対象範囲
       依存: T4
       AC: AC1, AC3, AC5, AC6
-- [ ] T6: test工程で両OSの全体検証と起動影響を確認する
+- [x] T6: test工程で両OSの全体検証と起動影響を確認する
       対象: workspace fmt/clippy/test、既存 `aidev smoke`/Windows smoke、work `test-result.md`
       依存: T5
       AC: AC6
