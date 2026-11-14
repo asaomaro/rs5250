@@ -1,0 +1,19 @@
+{
+  "powershellVersion": "5.1.26100.9818",
+  "windowsApiVersion": "10.0.26200.0",
+  "architecture": "AMD64",
+  "rust": "1.100.0",
+  "visual_studio_installation_version": "16.11.36631.11",
+  "installed_webview2_version": "157.0.4341.46",
+  "build": "native Windows x86_64-pc-windows-msvc, locked debug workspace",
+  "rust_tests_passed": 11,
+  "rust_clippy": "pass with -D warnings",
+  "helper_shape_checks": "pass",
+  "node_runtime_path_available": false,
+  "standalone_stop_verified": "forced only",
+  "gui_normal_close_verified": true,
+  "gui_window_close_verified": true,
+  "gui_early_close_verified": true,
+  "gui_missing_assets_verified": true,
+  "scope": "empty launcher and local HTTP; terminal operations/printing/saving not yet verified"
+}

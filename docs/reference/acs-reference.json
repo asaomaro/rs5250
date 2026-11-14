@@ -21,7 +21,7 @@
     "Main-Class": "com.ibm.iaccess.launch.AcsLaunchPad",
     "Specification-Version": "1.1.9"
   },
-  "decompiled_files": 14,
+  "decompiled_files": 16,
   "local_downloads": [
     {
       "path": "acs/IBMiAccess_v1r1.zip",
@@ -59,5 +59,16 @@
       "sha256": "8c2bc2ec7337aa972df56f21f10dfb0918605af82ab0ae9419ef5478223fae3a",
       "execution_verified": false
     }
-  ]
+  ],
+  "headless_reference_check": {
+    "code_page": 37,
+    "code_page_key": "KEY_US",
+    "signon_step_completed": true,
+    "main_menu_marker": true,
+    "original_classes_inspected": [
+      "com.ibm.eNetwork.ECL.tn5250.NVT5250",
+      "com.ibm.eNetwork.HOD.common.CodePage"
+    ],
+    "facts_only": "KEY_US selects USB; omitted key produces an unspecified keyboard type; code/comments remain in external scratch"
+  }
 }

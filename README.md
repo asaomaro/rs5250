@@ -44,7 +44,17 @@ smokeはLinux用で、子プロセスのPATHを `/no-node-runtime` に固定し�
 python3 scripts/native-smoke.py --server-only
 ```
 
-サーバーの取消は資産走査・最大64KiBの読込ごとに確認します。OSのfilesystem syscall自体の強制中断は保証しません。macOS/Windows、実ホスト接続、OS IME、印刷、保存、長時間運転の互換性は未確認です。
+サーバーの取消は資産走査・最大64KiBの読込ごとに確認します。OSのfilesystem syscall自体の強制中断は保証しません。Windows x64でも空ランチャーの描画・終了を確認しました。macOS、Rust版の実ホスト接続、OS IME、印刷、保存、長時間運転の互換性は未確認です。
+
+WindowsではWindows用Rust/MSVCからビルドし、PowerShellで検証します。WSLからのLinux用ビルドとは別の成果物です。
+
+```powershell
+cargo build --workspace --locked
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows-smoke-checks.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows-smoke.ps1 -BinaryRoot .\target\debug -WebRoot ..\ts5250\packages\web-ui\dist
+```
+
+Windows smokeは空設定のHTTPと実画面を使い、GUIはOSの閉じる操作またはTauriのcloseで正常終了を確認します。単独serverの停止は強制終了であり、WindowsでのCtrl+C正常終了を検証済みとは扱いません。[Windows検証記録](docs/reference/windows-native-verification.md)に、このWSL環境から使う専用Rust領域と実行方法を記しています。
 
 ## 調査と作業記録
 

@@ -44,3 +44,12 @@ sudo apt install build-essential pkg-config libwebkit2gtk-4.1-dev libxdo-dev lib
 - 独立work `20261114-native-server-foundation` で、Rust単独HTTPと同一プロセスTauri接続を実装した。Nodeを呼べないPATHで初期3API・Vue資産・空状態描画・通常終了・window.close・早期終了・資産不足を確認。Rust12テスト、fmt/clippy通過（coding内の検証）
 - 比較試作はreference/node-prototype/の独立workspaceへ隔離。製品workspaceはserverとdesktopだけで、Nodeサイドカーへ依存しない
 - この更新は全移行のcoding/test/review/deliverを承認するものではない。TN5250等のプロトコル、設定移行・認証・各フロント・配布、OS IME・印刷・保存・他OS・長時間運転が残る。Vueビルド工程までのNode排除も未完了
+
+## 2026-11-14 追加更新: Windowsと実機参照
+
+- T5-2: ユーザー指定条件で元のts5250のSessionManagerによる接続・サインオン・Main Menu・サインオフを確認し、`bd6a998` へコミット済み。秘密や実機画面は追跡していない
+- T5-1: WSLからWindowsネイティブのRust/MSVC buildとRust11テスト・clippy、PowerShell helper、実画面5シナリオが合格。Linux側のbuild・Rust12テスト・smoke5シナリオも合格。Windows用iconの不足を直した。追加探索はこの既存Windows assetの確認1件
+- Windowsは必須と確定、macOSは実機未提供のため未検証候補として保持する。Linuxでの成功をWindowsの代替としていない
+- 移行先のignore済み.env.verifyとmode600の秘密設定を準備し、「識別子ファイルの所在が無い」という前提不足を解消した。実際の作業ライブラリや既存装置名は未確定で、推測していない
+- ACSのKEY_US未指定プローブは完了せず、指定を明示したプローブは成功した。原典のNVT5250/CodePageと元版・ACSの別経路で確認し、認証情報に問題があるという仮説を撤回した（D19/D20）
+- Windows単独serverの停止は今回強制停止だけ。OS IME・実端末操作・印刷／保存・長時間運転・配布はT5/T6/T14へ残る。T5-1/T5-2の完了を移行全体の承認と扱わない

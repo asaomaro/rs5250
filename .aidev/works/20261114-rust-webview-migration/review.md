@@ -17,3 +17,9 @@
 - 主エージェントが元のSessionManager.open／bypassSubstituteFor／closeAllと元のサインオン診断の実物を開いてから実行した。TLSなし、CCSID37、open呼出し1回、自動再接続false
 - 接続・サインオン・Main Menuとコマンド欄・SIGNOFF後のサインオン画面復帰を確認。CPFエラーなし、サインオフ応答のtimeoutなし。生ログはprivate領域だけに保持し、公開可能なboolとruntime fingerprintだけを記録した
 - 今回は新しい製品実装差分を作らない検証タスクであり、独立taskcheckの件数へ算入しない。原典／実機との照合は主エージェントが行い、他OSやRustプロトコルの合格へ一般化しない
+
+## T5-1: Windowsネイティブ検証のタスク点検
+
+- [should][conv:test-input-shape!] round1: PowerShellのRead-Propertyが配列を展開し、`enabled:[false]` や描画booleanの `[true]` をscalarとして受理する — 根拠: `scripts/windows-smoke.ps1::Read-Property` / 対応済: 配列型を保持し、形を振る独立helper試験を追加。修正前の失敗と修正後の合格を確認した
+- [should][conv:-] round2: 閉鎖済みloopbackでも1秒以内にConnectionRefusedが完了せず、厳密な閉鎖確認のhelperが失敗する — 根拠: `scripts/windows-smoke.ps1::Assert-ListenerClosed` / 対応済: timeoutを成功と扱わず、拒否待ち上限を5秒へ調整。実helperとnative GUI5シナリオが通過した
+- 最終確認: Windows/MSVC buildとRust11テスト・clippy、Windows helper、実Windows GUIを含む5シナリオがpass。Linux/WSL buildとRust12テスト、aidev smoke5シナリオもpass。Windows単独serverの停止は強制停止として記録し、全端末操作／印刷／保存を完了とはしない
