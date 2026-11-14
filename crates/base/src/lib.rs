@@ -1,4 +1,5 @@
 //! 共通のエラー語彙とI/Oを持たない処理。protocolやGUIへの依存を置かない。
+pub mod csv;
 pub mod errors;
 pub mod identifier;
 mod whitespace;

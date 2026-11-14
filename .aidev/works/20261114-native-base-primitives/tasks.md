@@ -21,7 +21,7 @@ ECMAScript空白、UTF-16単位、CSV物理行、独立した幅表を一般的�
       対象: `Cargo.toml`、`Cargo.lock`、新規 `crates/base/{Cargo.toml,src/lib.rs,src/errors.rs,src/identifier.rs,src/whitespace.rs,tests/contracts.rs}`。参照: research A1,A2,A6
       依存: T1
       AC: AC1, AC2, AC6
-- [ ] T3: CSV解析と異常系の契約試験を追加する
+- [x] T3: CSV解析と異常系の契約試験を追加する
       対象: 新規 `crates/base/src/csv.rs`、`crates/base/src/lib.rs`、`crates/base/tests/contracts.rs`。参照: research A3
       依存: T2
       AC: AC3, AC6

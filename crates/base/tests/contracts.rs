@@ -59,3 +59,15 @@ fn identifiers_match_original() {
         assert_eq!(actual, case["expected"], "{input:?}");
     }
 }
+
+#[test]
+fn csv_matches_original() {
+    for case in fixtures()["csv"].as_array().unwrap() {
+        let input = case["input"].as_str().unwrap();
+        let actual = match ts5250_base::csv::parse_csv(input) {
+            Ok(value) => json!({"ok":{"header":value.header,"rows":value.rows}}),
+            Err(error) => json!({"error":{"code":error.code().as_str(),"message":error.message()}}),
+        };
+        assert_eq!(actual, case["expected"], "{input:?}");
+    }
+}
