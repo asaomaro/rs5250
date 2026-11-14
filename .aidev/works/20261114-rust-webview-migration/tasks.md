@@ -41,6 +41,14 @@ subtaskへ分割しない。外枠・契約・各プロトコルは独立して�
       対象: 新規native試験、参照: 移行元 `ScreenGrid.vue` のcomposition処理 / `useKeymap.ts` / `PrinterPane.vue`（research A6/A7）
       依存: T4
       AC: AC5, AC6, AC-I1, AC-I2, AC-I3, AC-I4, AC-I5
+- [ ] T5-1: WSLからWindowsネイティブのRust/Tauriビルド・空画面・正常終了と実機参照の入口を検証する
+      対象: 新規 `scripts/windows-smoke.ps1`、Windows検証記録、`verification-prerequisites.md` / ユーザー指定Windows環境、先行native-server-foundationの公開入口
+      依存: T4
+      AC: AC3, AC5, AC8, AC11, AC-I1
+- [x] T5-2: ユーザー指定条件で元のts5250の接続・サインオン・メインメニュー・サインオフを確認する
+      対象: 移行元 `packages/server/dist/session-manager.js::SessionManager.open`、`docs/reference/original-connection-check.json` / ユーザーの追加検証依頼
+      依存: なし
+      AC: AC3, AC7, AC11
 - [ ] T6: 全プロセスの反復計測と長時間運転を行い、採用済みTauriの実運用条件を記録する
       対象: 新規比較計測基盤、`docs/reference/node-baseline.md`、design計測と採用条件
       依存: T5, T6-1

@@ -1,0 +1,19 @@
+{
+  "source_commit": "c4b69ea4dd84aedf6a016b81a8656806d6867157",
+  "implementation": "original SessionManager.open",
+  "node_version": "v26.13.1",
+  "tls": false,
+  "terminal_ccsid": 37,
+  "open_calls": 1,
+  "automatic_reconnect": false,
+  "connected": true,
+  "authenticated": true,
+  "main_menu": true,
+  "signoff_confirmed": true,
+  "cpf_codes": [],
+  "scope": "single reference connection; no browser GUI or Rust protocol validation",
+  "compiled_entry_sha256": {
+    "packages/server/dist/session-manager.js": "47deb63d3ea10a2ed196960e57e6ce3ebd6a7c1135fbdba65fce3e5cc46928ff",
+    "packages/tn5250/dist/session/session.js": "2f7c4ffd29668476d3a4bd3a8547b84217bf7e20c9c55d6e7cdb2a6a6edaad8c"
+  }
+}

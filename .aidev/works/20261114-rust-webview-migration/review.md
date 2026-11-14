@@ -11,3 +11,9 @@
 - [should][conv:-] T6-1 ラウンド2: 最初のsnapshotより前に親が落ちると子を見失う / 対応: 起動時から専用session/process groupを作り、観測前の親異常死も回収する。即時終了fixtureと回収を外す変異で確認した
 
 移行全体の正式なreview工程は未実施。上記はcoding内の各タスク点検であり、全体の承認ではない。
+
+## T5-2: 元実装の実機検証
+
+- 主エージェントが元のSessionManager.open／bypassSubstituteFor／closeAllと元のサインオン診断の実物を開いてから実行した。TLSなし、CCSID37、open呼出し1回、自動再接続false
+- 接続・サインオン・Main Menuとコマンド欄・SIGNOFF後のサインオン画面復帰を確認。CPFエラーなし、サインオフ応答のtimeoutなし。生ログはprivate領域だけに保持し、公開可能なboolとruntime fingerprintだけを記録した
+- 今回は新しい製品実装差分を作らない検証タスクであり、独立taskcheckの件数へ算入しない。原典／実機との照合は主エージェントが行い、他OSやRustプロトコルの合格へ一般化しない
