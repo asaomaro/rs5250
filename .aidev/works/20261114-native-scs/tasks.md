@@ -25,7 +25,7 @@
       対象: root Cargo.toml/Cargo.lock、新規 `crates/scs/{Cargo.toml,src/lib.rs,src/model.rs,src/text.rs,src/budget.rs}`、既存 `crates/base/src/{lib,whitespace}.rs`。参照: research A4,A6、design API/limits、architecture model/budget
       依存: T1
       AC: AC2, AC5
-- [ ] T3: 全ジョブdecoder・原版本文とpaint履歴・既知修正を実装する
+- [x] T3: 全ジョブdecoder・原版本文とpaint履歴・既知修正を実装する
       対象: 新規 `crates/scs/src/decoder.rs`、既存src/lib.rs/model.rs/text.rs/budget.rs、新規 `crates/scs/tests/decoder_contracts.rs` と必要な `tests/support/`、新規 `examples/scs_decode_probe.rs`。参照: research A1,A5,A6、designジョブ/印字、D3,D4,D6〜D8,D10
       依存: T2
       AC: AC1, AC2, AC5

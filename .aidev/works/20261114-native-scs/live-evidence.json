@@ -16,5 +16,26 @@
   },
   "host_artifacts_created": false,
   "host_artifacts_deleted": false,
-  "identifiers_or_contents_saved": false
+  "identifiers_or_contents_saved": false,
+  "native_decoder_initial_check": {
+    "task": "T3",
+    "configured_ccsid": 273,
+    "independent_spool_ccsid_verified": false,
+    "raw_bytes": 3589,
+    "two_reads_equal": true,
+    "original_pages": 3,
+    "rust_pages": 3,
+    "rust_repeat_equal": true,
+    "legacy_projection_equal": true,
+    "rust_child_path": "/no-node-runtime",
+    "child_credentials_removed": true,
+    "acs_parser_remaining": 0,
+    "acs_completed_pages": 3,
+    "acs_rendered_pages": 3,
+    "acs_commands": 291,
+    "acs_printable_utf16_units": 3147,
+    "acs_pending_commands": 1,
+    "contents_or_identifiers_saved": false,
+    "scope": "initial decoder check; final T8 repeats after source freeze"
+  }
 }

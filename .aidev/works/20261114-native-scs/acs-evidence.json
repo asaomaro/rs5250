@@ -70,6 +70,64 @@
       "render_x": 36,
       "char_advance": 18,
       "cells": 2
+    },
+    {
+      "id": "sfss-len2-does-not-peek-vertical",
+      "ccsid": 37,
+      "input": [
+        43,
+        253,
+        2,
+        2,
+        32,
+        32,
+        193
+      ],
+      "parser_units": [
+        65
+      ],
+      "render_x": 36,
+      "render_y": 30,
+      "char_advance": 18,
+      "scale_x": 2,
+      "scale_y": 1,
+      "verified_paths": [
+        "direct original processSetFontSizeScaling n>=3 condition",
+        "actual JPSCommand processing into JPSState"
+      ]
+    },
+    {
+      "id": "sfss-len2-resets-previous-vertical",
+      "ccsid": 37,
+      "input": [
+        43,
+        253,
+        4,
+        2,
+        16,
+        32,
+        193,
+        43,
+        253,
+        2,
+        2,
+        16,
+        32,
+        194
+      ],
+      "parser_units": [
+        65,
+        66
+      ],
+      "render_x": 36,
+      "render_y": 30,
+      "char_advance": 18,
+      "final_scale_x": 1,
+      "final_scale_y": 1,
+      "verified_paths": [
+        "direct original processSetFontSizeScaling default vertical value",
+        "actual two scale commands and two printable commands"
+      ]
     }
   ],
   "excluded_probe": {

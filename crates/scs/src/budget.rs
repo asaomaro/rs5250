@@ -27,6 +27,20 @@ impl Budget {
         self.used[resource as usize] += amount;
         Ok(())
     }
+    /// 複合記録の増分和を、configured limit付きの同じ境界で検査する。
+    pub(crate) fn sum(
+        &self,
+        resource: Resource,
+        left: usize,
+        right: usize,
+    ) -> Result<usize, ScsError> {
+        let amount = left.checked_add(right).ok_or(ScsError::LimitExceeded {
+            resource,
+            limit: self.limits.limit(resource),
+        })?;
+        self.ensure(resource, amount)?;
+        Ok(amount)
+    }
     /// 縦線の行数×本数等を、積のoverflowも含めて確保前に検査する。
     pub(crate) fn product(
         &self,
@@ -64,6 +78,13 @@ mod tests {
         job.charge(Resource::DecorRecords, count).unwrap();
         assert!(job.product(Resource::DecorRecords, 1, 1).is_err());
         assert!(job.product(Resource::DecorRecords, usize::MAX, 2).is_err());
+        assert_eq!(
+            job.sum(Resource::DecorRecords, usize::MAX, 1),
+            Err(ScsError::LimitExceeded {
+                resource: Resource::DecorRecords,
+                limit: 6
+            })
+        );
         let mut maximal = Budget::new(ScsLimits {
             max_input_bytes: usize::MAX,
             ..limits

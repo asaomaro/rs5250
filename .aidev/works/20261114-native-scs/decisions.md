@@ -105,3 +105,27 @@
 - 決定: paint_extentはResultを返し、有限非負x、1code pointまたは孤立unitのtext、DBCS glyphにrawを付けないこと、行と本文/page.rowsの対応、scaleYとoriginの標準対応を検証する。scaleYがDoubleならFontTop、それ以外はBaselineとする。右端と行別scaleを返し、32767で描画末尾を切らない
 - 理由 / 代替案: designのInvalidPaintとD9の縦基準を共通入口で守り、後続HTMLや利用側が無効なpaintから別々の幾何を作らないため。paint無しのlegacy modelへ新しい数値制約は追加しない
 - 影響: T2のmodel検査と後続HTMLが同じ境界を使う。暫定的なprivate text/budgetの未使用警告は後続consumer待ちの理由を局所コメントに残し、公開APIをlint対策のため増やさない
+
+
+## D16: EOFを一括除外せずACSの境界と次ジョブの状態で全件検証する
+
+- 背景: T3で原版fixtureのintentional_correction1183件中1132件が全commandのEOF切断であると確認した。修正差scopeを丸ごと除くと全EOFの受け入れ基準を実証できない
+- 決定: rootが実ACSへ全1132入力を別起動2回で当て、remainingLength/SPCCと確定prefixを別保存し、処理済み本文と次job sentinelの全page期待値へ接続する。通常試験はこの独立契約を再生しNode/ACSを起動しない
+- 理由 / 代替案: 原版の途中TRN適用やRust実装自身の判定を期待値の根拠へ循環させないため。ACSの6件のbounds例外は事実として残すがD6/D7の安全な末尾処理を覆さない
+- 影響: T3でeof-corrections.jsonとeof-probe.mdを追加し、元のfixtureも維持する。全1132件の本文/optional/次job状態を検証し、少数の既知差targetだけでEOF検証済みとはしない
+
+
+## D17: SFSS長さ2は縦peekを行わず通常の縦倍率へ戻す
+
+- 背景: T3のrootによる原典再照合で、SFSS長さ2では横byteだけを参照し縦は0を渡す実ACSの分岐を再確認した。初版Rustは長さ2でも次の縦候補byteを読み、20なら縦2倍へしていた。既存の横peek targetは次byteがC1なので通常倍率となり検出できなかった
+- 決定: 長さ2は横peekのみを必須とし縦はNormal、長さ3だけ縦もpeek、長さ4は両byteを消費する。直前の縦拡大も長さ2でNormalへ戻す
+- 理由 / 代替案: rootの実ACSでも2B FD 02 02 20 20 C1はsx2/sy1、先に縦2倍Aを打った後の長さ2に続くBはsx1/sy1で、過去のAの拡大は残ることを確認したため。既存期待値を変えるのでなく、誤った追加peekを区別する入力を足す
+- 影響: designの長さ別peek規則を具体化し、独立修正targetを37件236checksから39件262checksへ拡張する。初版の誤動作は採用せず、最終試験では新targetを含める
+
+
+## D18: 予算はtrim後の実出力と複合確保前の必要量に一致させる
+
+- 背景: T3のroot照合で、初版は末尾trim前のgrid長をOutputTextUnitsへ課金し、縦線展開では新規RowDecorの予算を調べる前に行storageを伸ばしていた
+- 決定: 行の最終非空白unitまでの長さを確保前に数え、出力するunitだけをconfigured limitへchecked課金する。put/縦線/cells/decorは全必要資源のensureを済ませてからstorageを確保する。原版の無確保な範囲外移動は保持し、実体化する行は固定32767と累積RowSlotsの両方を守る
+- 理由 / 代替案: 文字数0の結果を予算0で拒否せず、装飾不足を検出する前に疎な遠方行を確保しないため。終端まで一度joinしてからtrimする中間確保も不要になる
+- 影響: 空白/末尾空白/FF累積の境界試験、拒否後のrows.capacity==0のprivate試験、trim前課金とpreflight除去の変異を追加検証する。typed errorのlimitは実際の設定値または固定行上限を示す
