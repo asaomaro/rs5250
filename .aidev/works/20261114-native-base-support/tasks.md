@@ -33,7 +33,7 @@ factoryを取得時に固定しない。内部lockをcallback/旧値Dropへ持�
       対象: 新規 `contracts/base-support/README.md`、`README.md`、必要な `docs/reference/base-support-compatibility.md`、親 `20261114-rust-webview-migration/{tasks,decisions}.md`。参照: design対象範囲/ドメイン、architecture tasks申し送り
       依存: T4
       AC: AC1, AC2, AC3, AC4, AC5, AC6
-- [ ] T6: test工程で両OSとNodeなし起動の最終検証を行う
+- [x] T6: test工程で両OSとNodeなし起動の最終検証を行う
       対象: workspace fmt/clippy/test/build、compiled契約、既存native smoke、work `test-result.md`、親の検証進捗記録
       依存: T5
       AC: AC6

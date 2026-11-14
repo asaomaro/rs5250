@@ -38,12 +38,12 @@
 - Windows必須、macOS実機未確認を成功に含めない
 
 ## 完了条件 (受け入れ基準)
-- [ ] AC1: 装置属性の既定/変種/未知CCSIDを原版合成契約とACS原典・複数観測に照合でき、差異・未確認を明示する
-- [ ] AC2: keepalive境界/不正値、既知/未知socket説明と元message保持を原版の結果で検証できる
-- [ ] AC3: no-op、全level/debug、取得済みchildへの切替/reset、bindings保持、再入/thread安全を検証し、共有状態の複製を防ぐ
-- [ ] AC4: フォント全候補の順序/id/label/stackと既定選択が原版合成契約に一致する
-- [ ] AC5: 出所と再採取手順を持つfixtureを保存し、通常Rust試験がNode/原版を起動せず既存baseと追加機能を検証できる
-- [ ] AC6: Linux/Windowsの全体検証と必要な既存起動確認が成功し、親T9の達成範囲とSCS等の残りを同期している
+- [x] AC1: 装置属性の既定/変種/未知CCSIDを原版合成契約とACS原典・複数観測に照合でき、差異・未確認を明示する
+- [x] AC2: keepalive境界/不正値、既知/未知socket説明と元message保持を原版の結果で検証できる
+- [x] AC3: no-op、全level/debug、取得済みchildへの切替/reset、bindings保持、再入/thread安全を検証し、共有状態の複製を防ぐ
+- [x] AC4: フォント全候補の順序/id/label/stackと既定選択が原版合成契約に一致する
+- [x] AC5: 出所と再採取手順を持つfixtureを保存し、通常Rust試験がNode/原版を起動せず既存baseと追加機能を検証できる
+- [x] AC6: Linux/Windowsの全体検証と必要な既存起動確認が成功し、親T9の達成範囲とSCS等の残りを同期している
 
 ## 未確定事項 / 確認したいこと
 - Logger bindingsの実際の形とRustでの共有・再入の扱い、装置設定のACS対応、keepalive入力の数値境界をresearchで確定する
