@@ -21,3 +21,5 @@
 - [should] cross round1: 両native wrapperとshared JSが4case集合を別々に列挙し、片側loopからcaseを落としてもそのwrapperが成功できた。T7-1を追加して共有manifestと完全集合・期待step検証へ集約する — 根拠: scripts/scs-html-native.py::main、scripts/scs-html-native.ps1::実行loop、scripts/scs-html-native-probe.js::initialize [conv:paired-artifact-sync!]
 
 - T7-1独立点検round1は0件。単一case manifestを両wrapper/JSが読み、初期plan/summary/最終集合で期待stepと順序を検査。PS5.1 helperとPython純粋検査が不正shape/重複/空/非整数/省略結果を拒否しimmutable snapshotを確認。両native4case/84step再成功。rootが一時wrapperのloopだけから先頭caseを省く変異を実GTKで実行し、残3caseの成功後でもcase_coverageでexit1になることを確認した。製品source/HTMLは不変、diff check成功。未計画探索work累計3
+
+- cross round2は0件。T7-1の共有manifestからの実行と全結果検証で前指摘の片側脱落を解消したことを独立確認。codingの9タスクを承認し、T8をtest工程で消化する。未計画探索累計3

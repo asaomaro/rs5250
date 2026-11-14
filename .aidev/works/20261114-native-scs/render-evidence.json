@@ -234,5 +234,17 @@
       "exit": 1,
       "source_unchanged": true
     }
+  },
+  "t8_final": {
+    "source_freeze_commit": "088b08e",
+    "linux_native_cases": 4,
+    "linux_native_steps": 84,
+    "windows_native_cases": 4,
+    "windows_native_steps": 84,
+    "linux_existing_smoke_cases": 5,
+    "windows_existing_smoke_cases": 5,
+    "shared_manifest": true,
+    "gui_serialized": true,
+    "operating_system_clipboard_or_print_verified": false
   }
 }

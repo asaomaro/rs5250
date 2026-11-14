@@ -37,5 +37,34 @@
     "acs_pending_commands": 1,
     "contents_or_identifiers_saved": false,
     "scope": "initial decoder check; final T8 repeats after source freeze"
+  },
+  "native_decoder_final_check": {
+    "task": "T8",
+    "source_freeze_commit": "088b08e",
+    "configured_ccsid": 273,
+    "independent_spool_ccsid_verified": false,
+    "raw_bytes": 3589,
+    "two_reads_equal": true,
+    "original_pages": 3,
+    "original_repeat_equal": true,
+    "rust_pages": 3,
+    "rust_repeat_equal": true,
+    "legacy_projection_equal": true,
+    "rust_child_path": "/no-node-runtime",
+    "child_credentials_removed": true,
+    "acs": {
+      "codepage": 273,
+      "property": 273,
+      "remaining": 0,
+      "next_page_result": 1,
+      "completed_pages": 3,
+      "rendered_pages": 3,
+      "commands": 291,
+      "printable_units": 3147,
+      "pending_commands": 1
+    },
+    "host_artifacts_created": false,
+    "host_artifacts_deleted": false,
+    "contents_or_identifiers_saved": false
   }
 }
