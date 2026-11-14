@@ -456,6 +456,15 @@ impl PreparedOptions {
         plan: &EnvPlan,
         outcome: Option<&AuthOutcome>,
     ) -> Result<Bytes, WireError> {
+        self.answer_environment_budgeted(plan, outcome, self.limits.max_outgoing_bytes)
+    }
+    /// Engineの累積send残量を確保/採番前に反映し、通常設定の保持予算は変えない。
+    pub(crate) fn answer_environment_budgeted(
+        &mut self,
+        plan: &EnvPlan,
+        outcome: Option<&AuthOutcome>,
+        remaining: usize,
+    ) -> Result<Bytes, WireError> {
         self.limits
             .check(Resource::SubnegotiationBytes, plan.bytes.len())?;
         if self.auth_kind() == PreparedAuthKind::Substitute && outcome.is_none() {
@@ -463,7 +472,11 @@ impl PreparedOptions {
                 field: "authentication outcome",
             });
         }
-        let mut writer = Writer::new(self.limits, 4)?;
+        let reply_limits = WireLimits {
+            max_outgoing_bytes: remaining.min(self.limits.max_outgoing_bytes),
+            ..self.limits
+        };
+        let mut writer = Writer::new(reply_limits, 4)?;
         writer.raw(&[39, 0])?;
         let checkpoint = self.device.as_ref().map(|device| device.checkpoint());
         let result = render(

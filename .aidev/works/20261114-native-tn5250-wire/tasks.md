@@ -41,7 +41,7 @@
       対象: `contracts/tn5250-wire/{corrections,scope-overrides,environment-targets}.json` の明示補正と本workの追加実測、新規 `src/telnet/{environment,options}.rs`、既存src/model.rs/limits.rs/text.rs/telnet/device_name.rs/telnet/mod.rs/lib.rs、`tests/environment_contracts.rs` と必要tests/support。参照: research A1/A2/F7、design ordered ENV/AuthMode/UTF16/D4/D7、architecture EnvPlan/VarDescriptor/PreparedOptions
       依存: T5
       AC: AC1, AC2, AC4, AC5
-- [ ] T7: duplex telnetと認証待機・close・mode境界のengineを実装する
+- [x] T7: duplex telnetと認証待機・close・mode境界のengineを実装する
       対象: 新規 `src/telnet/engine.rs`、既存 `src/telnet/{mod,environment,options,device_name}.rs`、`src/{model,limits,text,lib}.rs`、`src/protocol/gds.rs`、`tests/telnet_contracts.rs` と必要tests/support。参照: research A1/F2〜F4、design feed/complete/events/token、D2/D3/D5/D6と独立目標
       依存: T6
       AC: AC1, AC2, AC4, AC5

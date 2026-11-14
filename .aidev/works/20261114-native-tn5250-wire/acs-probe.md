@@ -362,3 +362,59 @@ public class AuthFailedMarkerProbe {
  public static void main(String[]args)throws Exception{BaseEnvironment.setAcsPackage(true);StringJoiner all=new StringJoiner(",","[","]");for(String missing:new String[]{"serverSeed","clientSeed"}){Properties p=new Properties();p.setProperty(ECLSession.SESSION_HOST,"127.0.0.1");p.setProperty(ECLSession.SESSION_TYPE,"2");p.setProperty(ECLSession.SESSION_CODE_PAGE,"37");p.setProperty("codePageKey","KEY_US");Capture c=new Capture(new ECLSession(p));set(c,"ssoType",4);set(c,"bypassSignonId","USER");set(c,"bypassSignonPw",new String(PasswordCipher.encrypt("Test123".toCharArray())));set(c,"passwordLevel",3);set(c,"serverSeed",new byte[]{1,2,3,4,5,6,7,8});set(c,"clientSeed",new byte[]{9,10,11,12,13,14,15,16});set(c,missing,null);c.request();all.add("{\"missing\":\""+missing+"\",\"response\":"+bytes(c.out.toByteArray())+"}");}System.out.println("cases="+all);System.exit(0);}
 }
 ```
+
+
+## T7: SB内全256 commandの追試
+
+既存WireFrameBatchと同じ自作sink/先行duplex BINARYで全256値を観測した。別JVM2回の全出力が同じで、既存9行も全一致。出力はacs-sb-observations.jsonへ保存。unknown SB commandが続くoption byteを消費してSBへ戻ることを全値で確認した。standalone unknown IACの情報損失例外とは別の規則である。DS/画面や実ホストの観測ではない。通常build/testからJVMを起動しない。
+
+```java
+import java.util.*;import java.io.*;import com.ibm.eNetwork.ECL.*;import com.ibm.eNetwork.ECL.tn5250.*;import com.ibm.eNetwork.HOD.common.BaseEnvironment;
+/** Own malformed-control probe; observations are captured bytes and EOR events only. */
+public class WireSbBatch {
+ static class Capture extends NVT5250 {
+  ByteArrayOutputStream out=new ByteArrayOutputStream();List<String> events=new ArrayList<>();
+  Capture(ECLSession s){super("IBM-3179-2",s,s.GetPS(),null);}
+  public void send(byte[] b,int n,boolean f){out.write(b,0,n);}
+  protected void process_outbound(short[] b,int a,int n){StringBuilder x=new StringBuilder();for(int i=a;i<a+n;i++)x.append(String.format("%02x",b[i]&255));events.add("data:"+x);}
+  protected void process_EOR(boolean last){events.add("eor");}
+ }
+ static String hex(byte[] b){StringBuilder x=new StringBuilder();for(byte v:b)x.append(String.format("%02x",v&255));return x.toString();}
+ static byte[] bytes(int[] a){byte[] b=new byte[a.length];for(int i=0;i<a.length;i++)b[i]=(byte)a[i];return b;}
+ static void emit(Capture c,String id,int[] input){c.reset();byte[] prefix=bytes(new int[]{255,253,0,255,251,0});c.receive(prefix,prefix.length);c.out.reset();c.events.clear();String error="";try{byte[] b=bytes(input);c.receive(b,b.length);}catch(Throwable e){error=e.getClass().getSimpleName();}System.out.println("case={\"id\":\""+id+"\",\"input\":"+Arrays.toString(input)+",\"response\":\""+hex(c.out.toByteArray())+"\",\"events\":"+(c.events.isEmpty()?"[]":"[\""+String.join("\",\"",c.events)+"\"]")+",\"error\":\""+error+"\"}");}
+ public static void main(String[]args)throws Exception{
+  BaseEnvironment.setAcsPackage(true);Properties p=new Properties();p.setProperty(ECLSession.SESSION_HOST,"127.0.0.1");p.setProperty(ECLSession.SESSION_TYPE,"2");p.setProperty(ECLSession.SESSION_CODE_PAGE,"37");p.setProperty("codePageKey","KEY_US");Capture c=new Capture(new ECLSession(p));
+
+  for(int command=0;command<256;command++)emit(c,"sb-iac-"+command,new int[]{255,250,24,1,255,command,0,255,240});
+  System.exit(0);
+ }
+}
+```
+
+
+### WireSbCutBatch
+
+別経路として全9byte入力の切断点0..9を全256値に適用（2,560分割）し、別JVM2回の出力が完全一致。各rowのresponse/data/EOR/errorはunsplitと一致した。count/digestと全一致結果をacs-sb-observationsへ記録し、同じ結果を繰り返すだけのrowは重複保存しない。
+
+```java
+import java.util.*;import java.io.*;import com.ibm.eNetwork.ECL.*;import com.ibm.eNetwork.ECL.tn5250.*;import com.ibm.eNetwork.HOD.common.BaseEnvironment;
+/** Own malformed-control probe; observations are captured bytes and EOR events only. */
+public class WireSbCutBatch {
+ static class Capture extends NVT5250 {
+  ByteArrayOutputStream out=new ByteArrayOutputStream();List<String> events=new ArrayList<>();
+  Capture(ECLSession s){super("IBM-3179-2",s,s.GetPS(),null);}
+  public void send(byte[] b,int n,boolean f){out.write(b,0,n);}
+  protected void process_outbound(short[] b,int a,int n){StringBuilder x=new StringBuilder();for(int i=a;i<a+n;i++)x.append(String.format("%02x",b[i]&255));events.add("data:"+x);}
+  protected void process_EOR(boolean last){events.add("eor");}
+ }
+ static String hex(byte[] b){StringBuilder x=new StringBuilder();for(byte v:b)x.append(String.format("%02x",v&255));return x.toString();}
+ static byte[] bytes(int[] a){byte[] b=new byte[a.length];for(int i=0;i<a.length;i++)b[i]=(byte)a[i];return b;}
+ static void emit(Capture c,String id,int[] input,int cut){c.reset();byte[] prefix=bytes(new int[]{255,253,0,255,251,0});c.receive(prefix,prefix.length);c.out.reset();c.events.clear();String error="";try{byte[] b=bytes(input);c.receive(Arrays.copyOfRange(b,0,cut),cut);c.receive(Arrays.copyOfRange(b,cut,b.length),b.length-cut);}catch(Throwable e){error=e.getClass().getSimpleName();}System.out.println("case={\"id\":\""+id+"\",\"input\":"+Arrays.toString(input)+",\"response\":\""+hex(c.out.toByteArray())+"\",\"events\":"+(c.events.isEmpty()?"[]":"[\""+String.join("\",\"",c.events)+"\"]")+",\"error\":\""+error+"\"}");}
+ public static void main(String[]args)throws Exception{
+  BaseEnvironment.setAcsPackage(true);Properties p=new Properties();p.setProperty(ECLSession.SESSION_HOST,"127.0.0.1");p.setProperty(ECLSession.SESSION_TYPE,"2");p.setProperty(ECLSession.SESSION_CODE_PAGE,"37");p.setProperty("codePageKey","KEY_US");Capture c=new Capture(new ECLSession(p));
+
+  for(int command=0;command<256;command++)for(int cut=0;cut<=9;cut++)emit(c,"sb-iac-"+command+"-cut-"+cut,new int[]{255,250,24,1,255,command,0,255,240},cut);
+  System.exit(0);
+ }
+}
+```

@@ -195,3 +195,19 @@
 - 決定: 旧goalの~~FailedはnameだけでVALUEを省く~~を破棄し、VALUE1付き空値へ訂正する。client seedの明示・plaintext fallback禁止・lifecycle規則は不変。Provider.has_valueの特例を撤去し、既知rowは一律VALUEを付ける
 - 理由 / 代替案: rootはactual ACS public receiveでserverSeed欠落/clientSeed欠落という2経路を別JVM2回測り、両方の完全frameがVALUE1付きだった。原版もserverSeed無し/Promise拒否の別2経路を別Node2回確認した。資料はacs-auth-failure-observationsと自作harnessで、実ホスト認証は行っていない
 - 影響: T1 correctionsはauth-failed-never-plaintextの1byteとdescriptionだけを訂正する。T6一次taskcheck0件・修正前両OS40試験成功は誤goalを見落としたため、それを最終合格にはしない。修正後に両OS・追加回帰・VALUE省略の正しい変異を確認し、独立taskcheck round2へ出す。作者が誤goalへ合わせた最初のmutationは妥当な回帰固定とは数え直さない
+
+
+## D26: engineの初期装置名と比較時のSend境界を明示する
+
+- 背景: 原版TelnetLayer.deviceNameはlast未生成時に設定済みpatternを返す。T6 PreparedOptionsのgetterは生成済みlastだけであり、役割が違う。また独立安全goalの一部は隣接control返信を1つのSendへ束ねているが原版logはtransport.send単位である
+- 決定: PreparedOptionsのlast getterを変えずprivate configured-name参照を加え、engineではlast.or(configured)を返す。製品eventはframeごとに返し、event予算も実際の件数を数える。既存の独立goalに限り比較時に隣接Sendをcoalesceし、その投影を明記する
+- 理由 / 代替案: 初期装置名の通常replayを変更せず、下位型の意味も維持する。coalesceでdata/Record/Authを越えたりbytesを変えたりせず、原版ordered logはframeごとの無加工比較を保つ。投影を資源/event件数の検証の代わりにしない
+- 影響: T7 public getterの補足と試験比較の限定だけで、凍結snapshotの旧eventやscopeを変更しない。実event件数と予算は別の直接assertで確認する。予定内A1読解の明確化でunplanned_lookups=0
+
+
+## D27: 原版非同期logのcaller観測点とRust完了後状態を分けて検査する
+
+- 背景: 原版のPromise resolve/reject呼出し直後のgetterはmicrotask実行前を観測し、Rust complete_authの戻り時点とは異なる。原版transport-closeもpure engineが持つtransport実体の出力ではない
+- 決定: 通常replay driverはresolve/reject直前状態をcaller観測点として明示記録し、39観測点を件数で固定する。返したイベントはframe/順序/byteを加工せず比較し、Rust完了後のgetterとframe件数も別の直接試験を置く。closeのlogはcallerがtransportを閉じる操作としてdriverが記録する
+- 理由 / 代替案: Promiseと同期APIの異なる完了時点を同一視して製品の完了を遅延させたり、wireを旧値へ加工しない。caller側logを新しいWireEvent種類として製品へ足さない
+- 影響: 通常1,451 traceは対応する操作/観測点の互換試験であり、Node callback実行機構のRustへの再現という主張ではない。D26の隣接Send投影は独立goalだけに限定し、原版frame比較には適用しない

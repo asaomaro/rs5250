@@ -66,5 +66,19 @@
 - 作者の境界変異を検出/復旧。旧誤goalを固定したVALUE省略の逆評価は無効とし、D25の正しいVALUE省略変異を新たに拒否する回帰へ置換。無関係の変異結果を修正後の意味へ数え替えない
 - Linux compiled test binary6本をPATH=/no-node-runtimeで直接実行し同じ41試験が成功。T7のengine/parser/token・非同期lifecycleは未実装であり、この合格には含めない
 
+## T7の追加一次観測（製品合格とは別）
+- ACS Telnet.receiveへSB内command全256値を合成入力し、別JVM2回の完全出力が一致。既存9行も全一致。全切断点0..9の2,560分割も別JVM2回、unsplitと全response/data/EOR/error一致。自作sinkはDS適用前のdata/EORと送出bytesだけを記録し、実ネットワーク・認証・画面の成功とは主張しない
+- acs-sb-observations.jsonとacs-probeの自作harnessへ保存。unknown standalone IACの情報保持例外と、SB途中のoption byte消費は別規則として照合する
+
+## T7: duplex engine・認証待機・閉鎖・mode境界
+- rootのLinux/Windows MSVCでcrate全65試験が成功（private単体2、device6、安全14、ENV16、foundation6、protocol7、startup5、telnet9）。両OSのfmt/clippy all-targets（offline/locked、-D warnings）/test/通常依存treeも成功
+- 原版normal1,451 traceを送信frame/byte/順序の無加工比較で再生（feed1,476/send256/close62/resolve37/reject2の計1,833操作）。Promise完了前caller snapshot39を明示し、Rust complete後getterは別途直接検査。全原版通常再生のeffective合計は5,658、T6のscope override1件は独立補正として維持
+- 原版intentional659はsb-control559/option-duplex66/pre-neg-eor12/close-auth11/auth-missing-seed9/nvt-reentrant1/limits1を厳密集計し、旧値へ合わせず独立目標で該当意味を検査。659件すべての旧outcomeがRustと一致したという主張ではない。JS-only6も別分類のまま保持
+- 保存goal option3,070（保存checks28,678、分割variant15,350）、frame265（795、分割2,147/途中EOF1,882）、mode14（96）、継続2（8）、auth9（60）、resourceのengine部分15（51）、ENV4（4）、Unicode9（9）を実行。check数は保存goalのunique比較定義で、分割variant分を掛けて合計へ水増ししない。resourceの残りpure7件はT3/T5の独立境界へ対応する
+- actual ACS SB全256行もRustの分割variant2,816からreplyとpending data effectを比較。これはT1の6,495独立goal件数への追加集計ではない
+- 独立作者の安全14試験は実event件数・owned byte・closed/foreign/replay/drop後token・二連auth・各retained/percall予算・Debug秘匿を直接assert。generation overflowはprivate seamでProtocolError/閉鎖/全receiver容量0を確認し、T1 unresolved targetへ製品の公開書換APIを加えず解決
+- 作者4変異（片方向record成立、SB破棄、foreignをgenerationだけで受理、fatal feedを閉じない）を専用試験が拒否し、engine全byteを復旧後に全試験/format/clippyを再成功。ENV残headroomは確保/採番前に検査し、公開errorにはconfigured全call limitを返す
+- rootはnew engine/tests全体とprivate連携差分を直読。Linux compiled test binary8本をPATH=/no-node-runtimeだけで直接実行し同じ65試験が成功。独立taskcheckは0件。実socket/完全Session/暗号計算はこのpure engineの合格に含めない
+
 ## 未実施
-T7以降のRust実装、両OS実装試験、Node無しprobe、凍結後実機3者比較は未実施。最終testの合格をこの記録で先取りしない
+T8以降のprobe/文書同期、全workspaceの凍結後両OS回帰・native smoke・Node無しprobe、凍結後実機3者比較は未実施。最終testの合格をこの記録で先取りしない

@@ -206,6 +206,10 @@ impl DeviceNameGenerator {
         self.progress = checkpoint.progress;
         self.last = checkpoint.last;
     }
+    /// Engineの初回getterは採番前の設定patternを返す（D26）。
+    pub(crate) fn configured_pattern(&self) -> &[u16] {
+        &self.pattern
+    }
     /// 最後に成功した名前を借用する。まだnextしていないときはNone。
     pub fn current(&self) -> Option<&[u16]> {
         self.last.as_deref()

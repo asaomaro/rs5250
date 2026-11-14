@@ -280,6 +280,14 @@ impl PreparedOptions {
     pub fn device_name(&self) -> Option<&[u16]> {
         self.device.as_ref().and_then(DeviceNameGenerator::current)
     }
+    /// Engine専用の設定fallback。公開current-only getterの意味は変えない（D26）。
+    pub(crate) fn engine_device_name(&self) -> Option<&[u16]> {
+        self.device.as_ref().map(|device| {
+            device
+                .current()
+                .unwrap_or_else(|| device.configured_pattern())
+        })
+    }
     /// 設定したretry policyを保持し、bounded helperの拒否をfalseへ隠さない。
     pub fn can_retry_device_name(&self) -> Result<bool, WireError> {
         self.device

@@ -69,7 +69,7 @@ protocol/telnet定数は原版の全export値を保存する。control-data/attr
 
 `AuthMode::{None,Substitute{user:Utf16,password:Utf16},LegacyCleartext{user:Utf16,password:Utf16}}`。両authのUSERはJava trim→uppercase後に1..10unitで有効性を判定する（ACS実測によるD22補正）。内部spaceは除かない。passwordは末尾ASCII spaceだけを落とした値が空でないことと、Java trim長128unit以下という原版条件を使う。不正/空のbypassはNoAuthへしUSERも送らない。Substituteではpasswordを有効性判定後engineに保持せず、crypto callerは自分のpasswordを所有する。LegacyCleartextだけ元passwordを保持し、末尾ASCII spaceだけ落とし、原版codepoint先頭unitの低8bit化を明示拡張として維持する（D4）。ただしescapeは低8bit化後に行い、旧原版が高unitの00/FF aliasをescapeしなかった欠陥は合わせない（D22）。USERは両authとも全UTF16unit低8bit＋ENV escapeを使う。通常userVars/terminal/deviceはACSのUTF16 unit低8bitで送り、原版が補助文字の後半を落とす差は意図した修正へ記録する。関連printerは既に原版も全unit低8bitである。SECRET型/options/byte eventのDebugは値をredactする。
 
-`TelnetEngine::new(options,limits)->Result<Self>`、`feed(&mut self,&[u8])->Result<Vec<WireEvent>>`、`send_record(&self,&[u8])->Result<Vec<u8>>`、`complete_auth(&mut self,AuthToken,AuthOutcome)->Result<Vec<WireEvent>>`、close()/send_failed()/is_closed()/device_name()/can_retry_device_name()。send_failedとcloseはidempotentで全受信buffer/待機を閉じる。closedへのfeed/send/completeはClosed、event無し。
+`TelnetEngine::new(options,limits)->Result<Self>`、`feed(&mut self,&[u8])->Result<Vec<WireEvent>>`、`send_record(&self,&[u8])->Result<Vec<u8>>`、`complete_auth(&mut self,AuthToken,AuthOutcome)->Result<Vec<WireEvent>>`、close()/send_failed()/is_closed()/device_name()/can_retry_device_name()。device_nameは生成済みlast、未生成なら設定済みpatternを返す（D26）。下位PreparedOptionsのlast-only getterとは区別する。send_failedとcloseはidempotentで全受信buffer/待機を閉じる。closedへのfeed/send/completeはClosed、event無し。
 
 `WireEvent::{Send(Bytes),Record(Bytes),NvtText(Bytes),AuthRequest{token,server_seed:Option<[u8;8]>}}`。Bytesはowned Vec<u8>でas_slice/into_vec、Debugは長さだけ。eventも内容をredactし、通常libraryからlogを出さない。record/NVTは元byteをcopy/ownedとして渡し、caller inputの後変更で変わらない。
 
@@ -89,6 +89,10 @@ protocol/telnet定数は原版の全export値を保存する。control-data/attr
 原版oracleは全pure入口とFakeTransportのordered logを合成入力で採る。src/dist/declaration/packageの指紋/commit/runtimeとtagged UTF16/f64/undefined/optionalを保存。採取は明示CLI、原版外の未作成先、環境限定、pure機能だけ。2回の新規採取とroot独立再採取で全byte比較。乱数/Promise完了は合成sourceで固定し、serializer失敗を原版例外へ誤分類しない。
 
 scopeはoriginal_replay / intentional_correction / js_observation。凍結後に新事実で分類を改める場合は元snapshot/旧値を維持し、scope-overrides.jsonで明示する（D23）。通常typedと、原版のbyte mask範囲外/未知prototype/任意container/JS callback・live参照の観測を分ける。原版goldenだけをRustの正解にしない。ACS観測の数値からD2/SB/mode/UTF16/ENV prefixとseed等の独立目標、資源/close/token/atomicityの独立目標を別保存する。旧modeに依存するケースは、prefixを正しく両方向合意した不変ケースと片方向差のケースを明確に分ける。
+
+原版Promiseのresolve/reject直後getterはmicrotask前なのでdriverがそのcaller観測点を明示し、Rust complete_auth後状態も別途直接検査する（D27）。transport-close logもcaller操作であり製品WireEventではない。
+
+独立goalの一部が束ねた隣接Sendは比較時だけcoalesceする（D26）。原版logのframe比較と、製品が実際に返すevent件数/予算の直接assertには適用しない。
 
 全256byte/option/AID、全単一cut・byte-by-byte、各途中EOF、重複/解除/SB中交渉、各auth成功/失敗/seed不足/連続要求・close・別engine token、provider回数、GDS各truncation/全flags/最大長、装置記号/周回/Unicode、NVT全byte/cursor、startup全code/名前境界を試験する。mode境界は空buffer/完全GDS/途中header・payload/複数完全GDS/後続再合意/もう一方が成立継続を全cutで固定し、raw設定は各rawが小さい総和超過/非要求/value併存/ちょうどと1超過を固定する。確保前限界はsource mutationで検出し、復旧して既存base/EBCDIC/SCSと両OS全体を実行する。
 

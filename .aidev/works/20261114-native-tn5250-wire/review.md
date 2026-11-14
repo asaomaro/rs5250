@@ -15,5 +15,7 @@
 - T6 root一次照合: T1 env-edge-0の16欠落、USER uppercase後の長さ/低byte alias、FailedのVALUE省略を実原典と合成再実行へ照らして訂正。作者/期待値の一致だけでは足りないためgoalを先に更新し、旧値を勝手に正規化して一致させないようmanifestで差を明示 [conv:-]
 - T6 round2: D25製品/goal修正・追加ACS失敗2経路・VALUE省略変異の検出後、独立delegated再点検はCHECK ok / FINDINGS 0。修正後の両OS41試験・Node無し実行も成功。点検回数は2/2、rootの一次検証所見を独立指摘件数へ混ぜない [conv:-]
 
+- T7 round1: 独立delegated点検はCHECK ok / FINDINGS 0。対象はduplex/SB engine、opaque token/認証待機/close/各予算と原版/独立goal試験、安全試験、D26/D27の比較境界。原典/ACS一次照合はrootが担当、T7実装作者と安全試験作者とは別context。両OS65試験・Linux compiled8本のNode無し実行が成功 [conv:-]
+
 ## 最終レビュー
 未実施。taskcheckをwork全体の要件/価値適合の合格へ読み替えない

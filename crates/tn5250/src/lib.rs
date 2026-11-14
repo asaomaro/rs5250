@@ -9,4 +9,4 @@ pub mod terminal_type;
 pub mod text;
 
 pub use limits::WireLimits;
-pub use model::{Bytes, Resource, UserVar, Utf16, WireError};
+pub use model::{AuthOutcome, Bytes, Resource, UserVar, Utf16, WireError};
