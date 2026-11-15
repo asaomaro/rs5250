@@ -10,5 +10,7 @@
 
 - T2 round1: CHECK ok / FINDINGS0。count/emit/全予算/直接consumer/ScalarとWireUnit/列挙を別contextで点検。root一次修正D15/D16、6変異と全228再試験はD17/test-resultへ記録
 
+- T3 round1: CHECK ok / FINDINGS0。screen serializer/queued footer/current-only AID/予算/継続と文書を別contextで内部点検。root一次確認F41–45/D18–20を区別し、6変異後にsourceをbyte一致復帰して全native再試験
+
 ## 全体レビュー
 未実施。

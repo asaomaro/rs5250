@@ -3,7 +3,7 @@
 use super::{
     DisplayConfig,
     commands::Reader,
-    effects::{Effect, Effects, ReadKind},
+    effects::{Effect, Effects},
     error::{DisplayError, DisplayResource as D, UnsupportedFeature},
     frame::{Frame, PhysicalCell},
     limits::{DisplayLimits, Ledger},
@@ -414,15 +414,7 @@ pub(super) fn command(
         }
         0x72 | 0x83 => immediate(frame, command, config.ccsid, limits, ledger, effects),
         0x62 | 0x64 | 0x66 | 0x68 | 0x6a | 0x6c => {
-            let kind = match command {
-                0x62 => ReadKind::Screen,
-                0x64 => ReadKind::ScreenExtended,
-                0x66 => ReadKind::ScreenToPrint,
-                0x68 => ReadKind::ScreenToPrintExtended,
-                0x6a => ReadKind::ScreenToPrintGrid,
-                _ => ReadKind::ScreenToPrintExtendedGrid,
-            };
-            effects.push(Effect::ReadRequest(kind), limits, ledger)
+            super::reply::screen_read(frame, command, config.ccsid, limits, ledger, effects)
         }
         _ => Err(DisplayError::UnsupportedFeature(
             UnsupportedFeature::Command,

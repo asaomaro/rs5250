@@ -57,7 +57,7 @@ text/row_textは対象物理範囲をcount→emitしWorkはその2倍です。ro
 
 検索はqueryのUTF8 byte数を先行検査し、`query byte数 + 6m + 12n`の保守的な線形Workを補助配列確保前に予約します。mはquery scalar数。query/prefix/物理start ringをm要素で保持し、masked walkerでcount→emitします。結果件数をMatchesで検査してから出力Vecを確保します。
 
-datastreamの投影はcrate内の同じ検査coreへ共有Budgetを渡し、count/emitとScreen構築を累積課金します。公開`Screen::new`は独立したBudgetでこのcoreを使います。datastreamの`DisplayState::new`／`screen`は、全Nullの初期24×80を私有し、所有者と呼出側のScreenLimitsの各最小値で公開画面を作ります。queryは独立した有界処理です。`apply_record`はGDS制御・WCC・標準WTD/clear/roll/read intentを区間atomicに適用します。WEC後のWTDは`AwaitingMessageAck`として有効prefixを返し、`acknowledge_message`で同じrecordを累積予算のまま再開します。再開失敗は全stateをack前へ戻しfatal causeを返します。NLS/DBCS/Unicode overlayとboundedなnative自己保存/復元もdatastreamが所有します。field READ serializerと即時field返信はdatastreamにあり、screen READ・pending AID結線、editingとSessionは後続です。SBCSの表示は汎用codec値へdisplay固有の補正を掛け、rawを保持します。先頭07のACS情報破棄は[表示work D13](../../.aidev/works/20261115-native-display-datastream/decisions.md)の限定例外です。
+datastreamの投影はcrate内の同じ検査coreへ共有Budgetを渡し、count/emitとScreen構築を累積課金します。公開`Screen::new`は独立したBudgetでこのcoreを使います。datastreamの`DisplayState::new`／`screen`は、全Nullの初期24×80を私有し、所有者と呼出側のScreenLimitsの各最小値で公開画面を作ります。queryは独立した有界処理です。`apply_record`はGDS制御・WCC・標準WTD/clear/roll/READ返信を区間atomicに適用します。WEC後のWTDは`AwaitingMessageAck`として有効prefixを返し、`acknowledge_message`で同じrecordを累積予算のまま再開します。再開失敗は全stateをack前へ戻しfatal causeを返します。NLS/DBCS/Unicode overlayとboundedなnative自己保存/復元もdatastreamが所有します。field/screen READ serializerと即時返信・保留AID footerはdatastreamにあり、利用者入力AIDの公開dispatcher・editingとSessionは後続です。SBCSの表示は汎用codec値へdisplay固有の補正を掛け、rawを保持します。先頭07のACS情報破棄は[表示work D13](../../.aidev/works/20261115-native-display-datastream/decisions.md)の限定例外です。
 
 ## 静的文字検査と検算
 

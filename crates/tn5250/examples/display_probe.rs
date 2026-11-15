@@ -324,11 +324,10 @@ fn error(error: DisplayError) -> (&'static str, bool) {
         DisplayError::Limit { .. } => ("limit", false),
     }
 }
-/// Effect metadata counts actual owned outputs without serializing a send payload or future READ reply.
+/// Effect metadata counts actual owned outputs without serializing any private reply payload.
 fn effects(values: &[Effect]) -> Value {
     let mut send = 0;
     let mut send_bytes = 0;
-    let mut reads = 0;
     let mut queries = 0;
     let mut alarms = 0;
     let mut messages = 0;
@@ -339,14 +338,13 @@ fn effects(values: &[Effect]) -> Value {
                 send += 1;
                 send_bytes += bytes.as_slice().len();
             }
-            Effect::ReadRequest(_) => reads += 1,
             Effect::QueryRequest(_) => queries += 1,
             Effect::Alarm => alarms += 1,
             Effect::MessageWaiting(_) => messages += 1,
             Effect::ErrorMessage(_) => errors += 1,
         }
     }
-    json!({"send_records":send,"send_bytes":send_bytes,"read_requests":reads,"query_requests":queries,"alarms":alarms,"message_transitions":messages,"error_transitions":errors})
+    json!({"send_records":send,"send_bytes":send_bytes,"query_requests":queries,"alarms":alarms,"message_transitions":messages,"error_transitions":errors})
 }
 /// Startup belongs to Session; routing opcode0 out never counts it as successful display application.
 fn run(input: Input) -> Result<Vec<u8>> {

@@ -419,6 +419,10 @@ pub(super) fn plan<'a>(
         return Err(INVALID);
     }
     let pending_aid = c.byte()?;
+    // Only source-reachable direct AID bytes can enter the deferred sender (native-display-input F44/D19).
+    if pending_aid != 0 && crate::aid_keys::aid_key_for_code(pending_aid).is_none() {
+        return Err(INVALID);
+    }
     let pending_read = c.byte()?;
     if !matches!(pending_read, 0 | 6 | 7 | 9 | 0x42 | 0x52 | 0x82) {
         return Err(INVALID);

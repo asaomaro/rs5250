@@ -143,3 +143,31 @@ fn immediate_reply_preflights_resource_failure_before_output_allocations() {
         );
     }
 }
+
+/// A rejected screen reply counts its complete record before allocating private body, record or effect storage.
+#[test]
+fn screen_reply_capacity_rejection_allocates_only_existing_transaction_scratch() {
+    for limits in [
+        DisplayLimits {
+            max_effects: 0,
+            ..Default::default()
+        },
+        DisplayLimits {
+            max_reply_bytes: 1929,
+            ..Default::default()
+        },
+    ] {
+        let mut s = DisplayState::new(
+            DisplayConfig {
+                ccsid: 37,
+                alternate: ScreenSize::Size24x80,
+            },
+            limits,
+        )
+        .unwrap();
+        let record = build_record(2, &[4, 0x62], RecordOptions::default()).unwrap();
+        let (result, count) = counted(|| s.apply_record(&record));
+        assert!(matches!(result, Err(DisplayError::Limit { .. })));
+        assert_eq!(count, 1);
+    }
+}

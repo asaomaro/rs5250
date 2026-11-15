@@ -191,7 +191,7 @@ fn wcc_order_and_empty_immediate_command_context_are_explicit() {
         assert!(matches!(&applied.effects[..], [Effect::SendRecord(_)]));
     }
 }
-/// Pending field reads retain their state; immediate fields emit records while screen reads still carry intentions.
+/// Pending field reads retain their state; immediate field and screen reads emit actual records.
 #[test]
 fn pending_reads_and_immediate_lifetimes_are_distinct() {
     let mut s = state();
@@ -616,4 +616,32 @@ fn gds_prelude_is_not_replayed_and_output_privacy_is_shared() {
         })
     ));
     assert_eq!(s.frame.controls.read_imm, 0);
+}
+
+/// An unlock request on an already-unlocked keyboard must not survive to undo a later WCC1 lock.
+#[test]
+fn already_unlocked_wcc2_does_not_leave_a_same_record_unlock() {
+    for first_wcc2 in [0, 8] {
+        let mut s = state();
+        assert!(!s.frame.controls.keyboard_locked);
+        let a = s
+            .apply_record(&rec(&[4, 17, 0, first_wcc2, 4, 17, 32, 0]))
+            .unwrap();
+        assert!(a.status.locked);
+        assert!(s.frame.controls.keyboard_locked);
+        assert_eq!(s.frame.controls.pending_cc2 & 8, 0);
+        assert!(!s.frame.controls.unlock_pending);
+    }
+}
+/// A genuinely locked keyboard still accepts the same WCC2 unlock bit at the record footer.
+#[test]
+fn locked_keyboard_wcc2_unlock_is_preserved() {
+    let mut s = state();
+    s.apply_record(&rec(&[4, 64])).unwrap();
+    assert!(s.frame.controls.keyboard_locked);
+    let a = s.apply_record(&rec(&[4, 17, 0, 8])).unwrap();
+    assert!(!a.status.locked);
+    assert!(!s.frame.controls.keyboard_locked);
+    assert_eq!(s.frame.controls.pending_cc2 & 8, 8);
+    assert!(!s.frame.controls.unlock_pending);
 }

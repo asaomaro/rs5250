@@ -1,0 +1,65 @@
+{
+  "scope": "six temporary single-rule regressions, synthetic native tests only; final source restored byte-for-byte",
+  "rows": [
+    {
+      "mutation": "nls-tail",
+      "file": "crates/tn5250/src/datastream/reply.rs",
+      "test": "two_hundred_eighty_eight_measured_screen_records_preserve_eight_tail_exceptions",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "source_sha256": "01cd90602576c880acff3f42e5a3c701c741bc5a0cb15685bd9f75d9097eb288",
+      "restored": true
+    },
+    {
+      "mutation": "queued-cursor",
+      "file": "crates/tn5250/src/datastream/reply.rs",
+      "test": "two_hundred_forty_queued_aid_targets_match_body_and_footer_state",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "source_sha256": "01cd90602576c880acff3f42e5a3c701c741bc5a0cb15685bd9f75d9097eb288",
+      "restored": true
+    },
+    {
+      "mutation": "empty-footer",
+      "file": "crates/tn5250/src/datastream/apply.rs",
+      "test": "empty_screen_gds_records_preserve_queued_state_and_command_context",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "source_sha256": "34cc3c5a345e9561fa1c49da5d4a7be13a2991c8e141dbc5b15a97cc0a15c78e",
+      "restored": true
+    },
+    {
+      "mutation": "wcc-stale-unlock",
+      "file": "crates/tn5250/src/datastream/write.rs",
+      "test": "already_unlocked_wcc2_does_not_leave_a_same_record_unlock",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "source_sha256": "3cb5bc0cc617139066e9e3e3487bb53de147f51d1e27b14fd9d9b4d50f4398f2",
+      "restored": true
+    },
+    {
+      "mutation": "saved-aid-domain",
+      "file": "crates/tn5250/src/datastream/saved.rs",
+      "test": "direct_aid_prefix_rules_and_saved_byte_domain_are_closed",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "source_sha256": "da2a95aa29d63ec55faaf67992a539822693a451d4a1f32017eee412d2e1f1f9",
+      "restored": true
+    },
+    {
+      "mutation": "screen-effect-preflight",
+      "file": "crates/tn5250/src/datastream/effects.rs",
+      "test": "screen_reply_capacity_rejection_allocates_only_existing_transaction_scratch",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "source_sha256": "6bbd4574c2e55554c65d78b83fabbc8ca5c556df9ef7ede2699087e413396a30",
+      "restored": true
+    }
+  ]
+}

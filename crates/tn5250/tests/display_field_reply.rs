@@ -67,12 +67,6 @@ fn field_replies_are_emitted_at_immediate_points_before_later_writes() {
                 &[1, 3, 0, 193, 64, 194, 64][..]
             }
         );
-        assert!(
-            !applied
-                .effects
-                .iter()
-                .any(|e| matches!(e, Effect::ReadRequest(_)))
-        );
         assert!(matches!(
             applied
                 .screen

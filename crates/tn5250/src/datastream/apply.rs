@@ -345,6 +345,8 @@ impl DisplayState {
                 true
             }
             2 | 4 | 5 => true,
+            // DS5250::tokenizeData dispatches these screen opcodes only when a body exists.
+            8 | 13..=17 => !parsed.data.is_empty(),
             6 | 7 => {
                 frame.controls.read_imm = parsed.opcode;
                 super::reply::field_read(
@@ -434,6 +436,7 @@ impl DisplayState {
             blocked,
             Some(record),
             None,
+            commands && !direct_save,
         )
     }
     /// A failed acknowledgement never commits a restored row, tape offset or partially consumed counters.
@@ -509,6 +512,7 @@ impl DisplayState {
         {
             ledger.remove_aux(tape.len())?;
         }
+        let command_footer = tape.is_some();
         self.publish(
             Transaction {
                 frame,
@@ -520,6 +524,7 @@ impl DisplayState {
             blocked,
             None,
             tape,
+            command_footer,
         )
     }
     /// Prefixes do not flush deferred WCC effects or unlock. Complete output is preflighted before state commit.
@@ -529,6 +534,7 @@ impl DisplayState {
         blocked: Option<Wait>,
         record: Option<&[u8]>,
         tape: Option<Arc<[u8]>>,
+        command_footer: bool,
     ) -> Result<Applied, DisplayError> {
         let Transaction {
             mut frame,
@@ -538,6 +544,16 @@ impl DisplayState {
             mut partial,
         } = trial;
         if blocked.is_none() {
+            // Only processCommand owns checkPendingAid; no-op/message/direct-save and stand-alone ack do not dispatch it.
+            if command_footer {
+                super::reply::queued_aid(
+                    &mut frame,
+                    self.config.ccsid,
+                    &self.limits,
+                    &mut ledger,
+                    &mut effects,
+                )?;
+            }
             control::finish(&mut frame, &self.limits, &mut ledger, &mut effects)?;
             if let Some(body) = partial.take() {
                 ledger.remove_aux(body.len())?;

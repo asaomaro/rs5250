@@ -5,16 +5,6 @@ use super::{
 };
 use crate::model::Bytes;
 
-/// Screen READ intentions remain until their real serializer is connected; field READs already emit records.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ReadKind {
-    Screen,
-    ScreenExtended,
-    ScreenToPrint,
-    ScreenToPrintExtended,
-    ScreenToPrintGrid,
-    ScreenToPrintExtendedGrid,
-}
 /// Query identity is retained while Session owns eventual capability reply generation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum QueryKind {
@@ -26,7 +16,6 @@ pub enum QueryKind {
 #[derive(Debug)]
 pub enum Effect {
     SendRecord(Bytes),
-    ReadRequest(ReadKind),
     QueryRequest(QueryKind),
     Alarm,
     MessageWaiting(bool),

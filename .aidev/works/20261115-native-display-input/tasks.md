@@ -12,7 +12,7 @@ split判定はD12のとおりsubtask無し。下の依存順にrootが一件ず�
 
 ## リスク / 留意点
 - source dispatcher bool/keyProcessedはnative受理結果ではない。entry比較ではF33の除外範囲を使う
-- READは命令時点で生成。prefix/ackのreplyを再送しない。GDS13..17も現在native parserと同じUnsupported境界を持つ
+- READは命令時点で生成。prefix/ackのreplyを再送しない。GDS8/13..17も現在native parserと同じUnsupported境界を持つ
 - input Scalar Twoと受信WireUnit Four、legacy幅とUnicode幅、Host fallbackと真正UTF16返信を混同しない
 - runtime master/exitとFFW集合、Sysreq全frameとWEC subset、native partialと全global FFTの復元を区別する
 - Work/Working/Retained/Effects/ReplyBytesは同callで累積。exact-capacityのcount→emitを使い、allocation後の上限検査にしない
@@ -35,7 +35,7 @@ T10はLinux/Windows workspace全検証/compiled Nodeなし/probe/live RAM2回、
       依存: T1
       AC: AC1, AC3, AC4
       検証: numeric ReadReply/ReturnLength目標、all/master false/modified/SBA/signed/null/transparent/bypass、Unicode fullscalar/真正wireunit、maxReturn/宣言外sentinel/奇数不足/65535境界、ReplyBytes/Working/Work/effectとrollback/秘匿。private helperを直接試験し公開型の仮互換を作らない
-- [ ] T3: screen READと受信命令時点/pending Aid footerへ完全返信を結線する
+- [x] T3: screen READと受信命令時点/pending Aid footerへ完全返信を結線する
       対象: `crates/tn5250/src/datastream/reply.rs`, `apply.rs::apply_record/dispatch/publish`, `control.rs::command/immediate/finish`, `write.rs::preprocess/finalize`, `text.rs::translate`, `effects.rs::ReadKind/ReadRequest`（置換） / 根拠: F9/11/19/22/24/32、internal-anchors §4、architecture READ時点
       依存: T2
       AC: AC1, AC3, AC4

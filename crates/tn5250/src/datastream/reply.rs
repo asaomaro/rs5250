@@ -1,9 +1,10 @@
-//! Field READ facts: DS5250::sendAll and Field5250::getFieldContents/getFieldContentsByUnicode.
-//! native-display-input F14/F29/F37–F40/D15–D16 separate logical reply bytes from Telnet escaping and public masked text.
+//! READ facts: DS5250::sendAll/sendAid/checkPendingAid/processReadScreen/processReadScreenEA,
+//! processReadScreenToPrintWithGridline and extended grid formatter (F42); Field5250::getFieldContents/getFieldContentsByUnicode.
+//! native-display-input F14/F29/F37–F44/D15–D19 separate logical reply bytes from Telnet escaping and public masked text.
 use super::{
     effects::{Effect, Effects},
     error::{DisplayError, DisplayResource as D, UnsupportedFeature},
-    frame::{Frame, Translated},
+    frame::{Frame, NlsMarker, Translated},
     limits::{DisplayLimits, Ledger},
 };
 use crate::{
@@ -283,13 +284,7 @@ fn walk(
     sink: &mut impl Sink,
     ledger: &mut Ledger,
 ) -> Result<(), DisplayError> {
-    let cursor = frame.controls.cursor;
-    if cursor >= frame.geometry.len() {
-        return Err(DisplayError::InvalidFrame);
-    }
-    put(sink, (cursor / frame.geometry.cols() + 1) as u8, ledger)?;
-    put(sink, (cursor % frame.geometry.cols() + 1) as u8, ledger)?;
-    put(sink, aid, ledger)?;
+    prefix(frame, aid, sink, ledger)?;
     if matches!(family, Family::All) && !frame.controls.master_mdt {
         return Ok(());
     }
@@ -327,7 +322,189 @@ fn walk(
     }
     Ok(())
 }
-/// At each real READ point resolve the current trial, count without allocation, reserve all output owners, then emit once.
+/// Cursor coordinates are read at the reply point, before queued-AID WCC cursor movement.
+fn prefix(
+    frame: &Frame,
+    aid: u8,
+    sink: &mut impl Sink,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    let cursor = frame.controls.cursor;
+    if cursor >= frame.geometry.len() {
+        return Err(DisplayError::InvalidFrame);
+    }
+    put(sink, (cursor / frame.geometry.cols() + 1) as u8, ledger)?;
+    put(sink, (cursor % frame.geometry.cols() + 1) as u8, ledger)?;
+    put(sink, aid, ledger)
+}
+/// Direct special keys and SOH-masked Fn keys omit fields; Enter is not the Fn1 byte (F44/D19).
+fn prefix_only(aid: u8, pf: [u8; 3]) -> bool {
+    if matches!(aid, 0xbd | 0x6c | 0x6e | 0x6b | 0xf3 | 0xf6 | 0xf8) {
+        return true;
+    }
+    let index = match aid {
+        0x31..=0x3c => usize::from(aid - 0x31),
+        0xb1..=0xbc => 12 + usize::from(aid - 0xb1),
+        _ => return false,
+    };
+    pf[2 - index / 8] & (1 << (index % 8)) != 0
+}
+/// Both the queued footer and later input AIDs use one reply decision, never a second field serializer.
+pub(super) fn aid_reply(
+    frame: &mut Frame,
+    aid: u8,
+    ccsid: u32,
+    limits: &DisplayLimits,
+    ledger: &mut Ledger,
+    effects: &mut Effects,
+) -> Result<(), DisplayError> {
+    ledger.screen.charge(R::Work, 37)?;
+    if crate::aid_keys::aid_key_for_code(aid).is_none() {
+        return Err(DisplayError::ReplyCapacity);
+    }
+    let request = if prefix_only(aid, frame.controls.pf_keys) {
+        Request::Prefix(aid)
+    } else {
+        Request::Field(Family::of(frame.controls.pending_read)?, aid)
+    };
+    generate(frame, request, ccsid, limits, ledger, effects)?;
+    frame.controls.pending_read = 0;
+    frame.controls.read_pending = false;
+    Ok(())
+}
+/// Queue drain is after all commands but before WCC2; the entire trial rolls back on any later failure.
+pub(super) fn queued_aid(
+    frame: &mut Frame,
+    ccsid: u32,
+    limits: &DisplayLimits,
+    ledger: &mut Ledger,
+    effects: &mut Effects,
+) -> Result<(), DisplayError> {
+    if frame.controls.pending_aid != 0 && frame.controls.pending_read != 0 {
+        frame.controls.keyboard_locked = true;
+        aid_reply(
+            frame,
+            frame.controls.pending_aid,
+            ccsid,
+            limits,
+            ledger,
+            effects,
+        )?;
+        frame.controls.pending_aid = 0;
+        super::write::preprocess(frame, frame.controls.last_cc2, ledger)?;
+    }
+    Ok(())
+}
+/// One formatter identity chooses a real immutable visitor without retaining encoded screen/field copies.
+#[derive(Clone, Copy)]
+enum Request {
+    Field(Family, u8),
+    Screen(u8),
+    Prefix(u8),
+}
+/// Count and emit share the exact visitor, including measured row-header quirks (F41–F43/D18).
+fn visit(
+    frame: &Frame,
+    request: Request,
+    sink: &mut impl Sink,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    match request {
+        Request::Field(family, aid) => walk(frame, family, aid, sink, ledger),
+        Request::Screen(kind) => screen(frame, kind, sink, ledger),
+        Request::Prefix(aid) => prefix(frame, aid, sink, ledger),
+    }
+}
+/// NLS commands are logical bytes; the wire engine alone owns FF escaping and EOR.
+fn nls(sink: &mut impl Sink, marker: NlsMarker, ledger: &mut Ledger) -> Result<(), DisplayError> {
+    for byte in [
+        0x10,
+        0x05,
+        match marker {
+            NlsMarker::Begin => 0x81,
+            NlsMarker::End => 0x80,
+        },
+    ] {
+        put(sink, byte, ledger)?;
+    }
+    Ok(())
+}
+/// Each row scan charges inspection even when its trailing Null cells produce no bytes.
+fn screen(
+    frame: &Frame,
+    kind: u8,
+    sink: &mut impl Sink,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    let grid = matches!(kind, 0x6a | 0x6c);
+    let extended = matches!(kind, 0x64 | 0x68 | 0x6c);
+    if grid {
+        for _ in 0..5 {
+            put(sink, 0, ledger)?;
+        }
+    }
+    for (row, cells) in frame.cells.chunks_exact(frame.geometry.cols()).enumerate() {
+        let mut host_end = 0;
+        let mut preserved_end = 0;
+        let mut markers = 0usize;
+        if extended {
+            for (index, cell) in cells.iter().enumerate() {
+                ledger.screen.charge(R::Work, 1)?;
+                if cell.host != 0 {
+                    host_end = index + 1;
+                }
+                if cell.host != 0 || cell.nls.is_some() {
+                    preserved_end = index + 1;
+                }
+                if cell.nls.is_some() {
+                    markers += 1;
+                }
+            }
+        }
+        let last = row + 1 == frame.geometry.rows();
+        let emitted = if !extended || (grid && last) {
+            cells.len()
+        } else {
+            preserved_end
+        };
+        if grid {
+            put(
+                sink,
+                u8::try_from(row + 1).map_err(|_| DisplayError::ReplyCapacity)?,
+                ledger,
+            )?;
+            let length = if extended {
+                let trim = if last { host_end } else { preserved_end };
+                markers
+                    .checked_mul(3)
+                    .and_then(|n| trim.checked_add(n))
+                    .and_then(|n| n.checked_add(1))
+                    .ok_or(DisplayError::ReplyCapacity)?
+            } else {
+                cells.len()
+            };
+            word(sink, length, ledger)?;
+            word(sink, 0, ledger)?;
+        }
+        for cell in &cells[..emitted] {
+            if extended
+                && let Some(marker) = cell.nls
+                && (!grid || last || marker == NlsMarker::Begin)
+            {
+                nls(sink, marker, ledger)?;
+            }
+            put(sink, cell.host, ledger)?;
+            if extended && grid && !last && cell.nls == Some(NlsMarker::End) {
+                nls(sink, NlsMarker::End, ledger)?;
+            }
+        }
+        if extended {
+            put(sink, 0xff, ledger)?;
+        }
+    }
+    Ok(())
+}
+/// At each real field READ point resolve the trial and emit a complete, budgeted logical record.
 pub(super) fn field_read(
     frame: &mut Frame,
     kind: u8,
@@ -337,12 +514,45 @@ pub(super) fn field_read(
     ledger: &mut Ledger,
     effects: &mut Effects,
 ) -> Result<(), DisplayError> {
-    let family = Family::of(kind)?;
+    generate(
+        frame,
+        Request::Field(Family::of(kind)?, aid),
+        ccsid,
+        limits,
+        ledger,
+        effects,
+    )
+}
+/// Screen READs intentionally expose private protocol bytes only through an owned SendRecord.
+pub(super) fn screen_read(
+    frame: &mut Frame,
+    kind: u8,
+    ccsid: u32,
+    limits: &DisplayLimits,
+    ledger: &mut Ledger,
+    effects: &mut Effects,
+) -> Result<(), DisplayError> {
+    if !matches!(kind, 0x62 | 0x64 | 0x66 | 0x68 | 0x6a | 0x6c) {
+        return Err(DisplayError::UnsupportedFeature(
+            UnsupportedFeature::Command,
+        ));
+    }
+    generate(frame, Request::Screen(kind), ccsid, limits, ledger, effects)
+}
+/// Common preflight keeps both formatters allocation-free until all body/record/effect owners and work are reserved.
+fn generate(
+    frame: &mut Frame,
+    request: Request,
+    ccsid: u32,
+    limits: &DisplayLimits,
+    ledger: &mut Ledger,
+    effects: &mut Effects,
+) -> Result<(), DisplayError> {
     super::text::translate(frame, ccsid, ledger)?;
     super::write::finalize(frame, ledger)?;
     let before = ledger.screen.used(R::Work);
     let mut count = Count { len: 0, limits };
-    walk(frame, family, aid, &mut count, ledger)?;
+    visit(frame, request, &mut count, ledger)?;
     let work = ledger
         .screen
         .used(R::Work)
@@ -362,7 +572,7 @@ pub(super) fn field_read(
             bytes: Vec::with_capacity(len),
             len,
         };
-        walk(frame, family, aid, &mut emit, ledger)?;
+        visit(frame, request, &mut emit, ledger)?;
         if emit.bytes.len() != len {
             return Err(DisplayError::ReplyCapacity);
         }
@@ -970,3 +1180,7 @@ mod boundary_tests {
         ));
     }
 }
+
+#[cfg(test)]
+#[path = "reply_screen_tests.rs"]
+mod screen_tests;

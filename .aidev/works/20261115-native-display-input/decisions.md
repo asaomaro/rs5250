@@ -77,3 +77,19 @@ T2はfield serializerを実GDS6/7とinline72/83へ結線し、T3のscreen intent
 5つのsource numeric table（470行）はcrate fixtureを唯一の追跡ownerにし、work JSONは元raw観測digest/fixture参照/2JVM条件へ射影した。F14の再現record等、fixtureに無いmetadataはwork側に残した。射影前にrootがrowsと元shaを全件比較し、射影後のfixture digest/元digest/行数対応も機械確認した。normal Cargoに.aidev/ACS/Java/Node読取を要求しない。
 
 T2はLinux全228tests/24binaries、fmt/workspace build/examples/clippy0、独立差分点検findings0。6変異（Unicode要求clamp、plain max適用、derived exit退行、strict-next弱化、Scalar片割れ、effect検査遅延）を各対象試験がcompile error以外の1failで検出し、source byte一致復帰後に全228を再実行した。作者のunplanned lookupは0、T1からのwork累計は1のまま。正式test/Windows/liveは後続T10のまま。
+
+## D18: Screen READの論理本文と測定済みNLS保持例外
+F41–43に従い6screen READを実private ownerで生成する。raw Host=u8という現在の受理範囲ではprint高byte変換を捏造せず、neutral gridだけを構造化返信する。6Cの最終rowはSourceどおりfull colsとmarker-before、row length metadataもSourceのtrim由来を保つ。実peerの解釈を推測して書き換えない。
+
+一方6C非最終rowのNLS tailはSource自身が実planeの2markerを捨てると288行で確定したため、NativeはHostまたはNLS非zeroまでtrimを延ばし、全marker/Null spanを保持しrow lengthを実emitへ合わせる。8行を意図した差として明示する。SourceのliteralFF不完全escapeは実TransportのRAM書出しでも同じと確定した。Nativeは全logical payload/LLを既存wire ownerで一度escapeする。新NVT flag/GridPlane擬似配列/Java transport shimを製品へ入れない。
+
+## D19: queued AID footerを実consumerへ結ぶ
+F44のとおりcommand完了後、WCC2処理前にqueued replyを生成する。pendingAid/readが両nonzeroのときだけ、通常AIDのkeyboard lock→prefix-onlyまたはfield reply→pending_read/read_pending解除→pending_aid0→lastReadCC2 preprocess→既存control.finish/EORへ進む。reply cursorはpreprocess前の値。special header-only操作（Sysreq/Attn/TestRequest/error-help）はT8/T9の別producerであり、queued payloadの任意u8から捏造しない。
+
+current-only saved v2のpending_aidは0または既存AidKey::codeで表せる34直接byteへ閉じ、未知/header-only byteはInvalidSavedPayloadへする。旧形式/旧値の互換readerを増やさない。prefix-onlyの七Direct AID（Clear/PA1–3/Help/Print/RecordBackspace）とSOH PF判定はT8からも同じprivate helperを使う。
+
+## D20: command footerの所有と同record WCC2のunlock累積を原典へ合わせる
+F45に基づきGDS8を13..17と同じ通常命令入口へ追加し、これら6opcodeの空本文は命令context reset/queued footerを実行しない。GDS4の直接full Save、単独ack、Noop/Cancel/messageもprocessCommand footerの所有者ではない。再開する実tapeだけはfooterへ進む。Sourceの同record WCC2観測が既存native preprocessのOR40だけの実装を否定したため、自動cursor保持時はlocal8も落とす。lockedへの明示unlock経路は保持し、複数WTD順序回帰を追加する。既存判断を理由に誤った蓄積を残さない
+
+## D21: T3の検証と数値資産の単一所有
+Source screen288/queued240のfull rowsはcrate内fixtureへ一本化し、rootが射影前の全rowsと元artifact SHAを機械比較した。work側は測定条件/fixture参照/digestを保持する。F45の28追加観測はworkだけが所有し、回帰は数値から独立に構成した通常Rust試験で行う。通常テストに.aidev/ACS/Java/Node依存を持ち込まない。T3作者unplanned lookup0、work累計1。Linux全243/25binaries、独立点検0、6変異がcompile error以外で検出され全source byte一致復帰後に再試験。正式test/Windows/live/入力producerはT4以降へ残る

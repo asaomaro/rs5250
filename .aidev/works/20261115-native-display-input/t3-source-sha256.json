@@ -1,0 +1,22 @@
+{
+  "scope": "T3 product/test/docs source at final Linux verification; synthetic numeric fixtures only",
+  "files": {
+    "crates/tn5250/examples/display_probe.rs": "b44fcc310b545da24a715ad47498534eb369f4f284b7a8f784e67f53f943f395",
+    "crates/tn5250/src/datastream/apply.rs": "34cc3c5a345e9561fa1c49da5d4a7be13a2991c8e141dbc5b15a97cc0a15c78e",
+    "crates/tn5250/src/datastream/control.rs": "9bd4931371420e1b14f38aacb01dad07a8c53e96f2e70e966c9dd6f7f1070492",
+    "crates/tn5250/src/datastream/control_tests.rs": "d80e9505608bf2118bcae89f6c965f76844f8ec8d52a642db68bd6a347f4ea35",
+    "crates/tn5250/src/datastream/effects.rs": "6bbd4574c2e55554c65d78b83fabbc8ca5c556df9ef7ede2699087e413396a30",
+    "crates/tn5250/src/datastream/reply.rs": "01cd90602576c880acff3f42e5a3c701c741bc5a0cb15685bd9f75d9097eb288",
+    "crates/tn5250/src/datastream/saved.rs": "da2a95aa29d63ec55faaf67992a539822693a451d4a1f32017eee412d2e1f1f9",
+    "crates/tn5250/src/datastream/write.rs": "3cb5bc0cc617139066e9e3e3487bb53de147f51d1e27b14fd9d9b4d50f4398f2",
+    "crates/tn5250/tests/display_allocation.rs": "00cbaae0f7ec0d1e5b35cf547960e74215d892ba96b690164bd2bade4cde64c7",
+    "crates/tn5250/tests/display_field_reply.rs": "8eb89bb185d01fb12c9e2c6e4bf933aab973aa5abcf93321b392941a029fc3d4",
+    "crates/tn5250/tests/display_saved.rs": "d43bd906dc7f0132a2c366b5fc76cead3b8697ab46c3b62afbabd49adb8ae308",
+    "docs/reference/native-display-datastream.md": "51e97ff86ec35fdd5140b703bca54f253179639a2e7d4e1e9e4286c0307b010c",
+    "docs/reference/native-screen-model.md": "a3b56e9818533c390b1225936afd0dc57e35e9d9936498d3694c5dc119581635",
+    "crates/tn5250/src/datastream/reply_screen_tests.rs": "e3c999c9357a91947c7c24e6569319b202975edd251a7e921b67ee00045e330c",
+    "crates/tn5250/tests/data/display-queued-aid.json": "6dcd422398363a7c74e2c55d975a68d4aaa9b334e3df9cd7b7fc27772ae37055",
+    "crates/tn5250/tests/data/display-screen-read.json": "a533e66fe72add9f21898a7fba4036f4830b335e2aab260a2a5d3e30a41fbbc9",
+    "crates/tn5250/tests/display_screen_reply.rs": "0d3997256820f234aa811d0a1ff67a59a87db05b5ac60a54180f194269d98a32"
+  }
+}

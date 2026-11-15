@@ -1,0 +1,11 @@
+{
+  "scope": "unconnected synthetic Source 939 FullUnicode NVT=false; six READs x2 geometry x6 variants x2 entry x listener/RAM OutputStream; no communication",
+  "independent_jvm_runs": 2,
+  "rows_per_run": 288,
+  "equal_listener_outputstream_pairs": 144,
+  "native_information_preserving_cases": 8,
+  "normalization": "Remove quoting only at known LL-low byte, row terminator and grid-header-word boundaries using measured Host/NLS planes. Copy Source payload bytes verbatim; not a generic Telnet decoder. Native differs only for measured non-final grid-EA trailing NLS loss, preserving those two markers and null span.",
+  "numeric_fixture": "crates/tn5250/tests/data/display-screen-read.json",
+  "numeric_fixture_sha256": "a533e66fe72add9f21898a7fba4036f4830b335e2aab260a2a5d3e30a41fbbc9",
+  "original_observation_sha256": "c4bad6ed6e3fdee4be1b83ff4a4b14b825b61470a9bed2166e4bf438cb10b820"
+}

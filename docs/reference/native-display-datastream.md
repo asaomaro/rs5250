@@ -19,7 +19,7 @@ FieldSpecの宣言 `len` は秘匿範囲、`input_len` は現在の入力参照�
 
 標準WTD、SOH/RA/EA/TD/SBA/WEA/IC/MC/SF、確認済みDBCS field controls、CCSID-based WDSF Unicode、WCC、CU/CUALT/CF、ROLL、WECとack/continuation、native自己保存/復元を実装しています。未対応order・FCW・GUI/ENPTUI・HTML DDS・startup用misc/header等は固定の型付き拒否とし、未知入力を空画面や成功へ置換しません。opcode0では表示commandを実行せず、startup交渉自体は後続Sessionの責務です。
 
-field READ-all/modified serializerはlogical GDSを生成し、GDS6/7とinline72/83は命令時点で完全なfield返信を返します。pending READと利用者AIDの結線、screen READは後続です。残る `Effect::ReadRequest(ReadKind)` はscreen READ意図、`QueryRequest(QueryKind)` はcapability要求であり、その完全返信やprinter/session統合を実装済みとは意味しません。`SendRecord(Bytes)` はSave/Cancel等で実際に生成したGDSだけを所有し、debug表示は本文を含みません。ErrorMessageとMessageWaitingは別の状態です。
+field READ-all/modifiedと6種類のscreen READはlogical GDSを生成し、GDS6/7とinline72/83およびscreen READ命令時点の完全返信を返します。neutral gridのみが対象で、6Cの最終行は全幅本文とtrim由来header長を保持します。非最終行のNLS tailは実測された情報破棄を避けて保持します（native-display-input F41–43/D18）。GDS8/13–17は本文がある場合に同じ命令parserを使いincoming opcodeを返信へ保ちます。空本文ではcommand contextと保留AIDを変更せずfooterも実行しません。保留AIDは命令完了後・WCC2適用前のcursorで一度だけ返信し、その後WCC2を進めます（F44/D19）。入力AIDの公開dispatcherは後続です。`QueryRequest(QueryKind)`はcapability要求であり、その完全返信やprinter/session統合は後続です。`SendRecord(Bytes)`は実際に生成したGDSを所有し、debug表示は本文を含みません。ErrorMessageとMessageWaitingは別の状態です。
 
 `ContinuationFailed` は再開呼出し直前へrollbackした上で返すfatal dispositionです。callerはその状態を破棄してSessionを閉じます。Busy/NotAwaitingMessageとは区別します。
 
@@ -95,4 +95,4 @@ public Blank/hiddenをmaskし、bypassを含む**全field宣言範囲**をmask�
 
 ## 後続
 
-完全なREAD/編集/自己検算・mandatory完了、Session/transport、startup交渉、trace、PrinterSession、新端末UI/IME、未対応FCW/GUI/ENPTUI、実ホストがnative保存積荷をechoする操作は後続です。T8の両OS・compiled・既存native GUI・live RAM検証の最終結果は、当該workの正式検証記録で確定します。
+利用者AIDの公開入力/編集/自己検算・mandatory完了、Session/transport、startup交渉、trace、PrinterSession、新端末UI/IME、未対応FCW/GUI/ENPTUI、実ホストがnative保存積荷をechoする操作は後続です。T8の両OS・compiled・既存native GUI・live RAM検証の最終結果は、当該workの正式検証記録で確定します。

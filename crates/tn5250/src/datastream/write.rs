@@ -340,15 +340,20 @@ pub(super) fn orders(
     Ok(())
 }
 /// Deferred WCC2 merges retain cursor suppression and message-off precedence until actual command completion.
-fn preprocess(frame: &mut Frame, incoming: u8, ledger: &mut Ledger) -> Result<(), DisplayError> {
-    let local = incoming
-        | if !((!frame.controls.unlock_pending && frame.controls.keyboard_locked)
-            || frame.controls.keyboard_changed)
-        {
-            0x40
-        } else {
-            0
-        };
+pub(super) fn preprocess(
+    frame: &mut Frame,
+    incoming: u8,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    // DS5250::preprocessWCC2 suppresses unlock as well as cursor movement when the keyboard is already unlocked.
+    // Keeping bit8 here would incorrectly unlock a later WCC1 lock in the same command stream.
+    let local = if !((!frame.controls.unlock_pending && frame.controls.keyboard_locked)
+        || frame.controls.keyboard_changed)
+    {
+        (incoming | 0x40) & !8
+    } else {
+        incoming
+    };
     frame.controls.pending_cc2 |= local & 0x4f;
     if local & 2 != 0 && local & 1 == 0 {
         frame.controls.pending_cc2 &= !1;

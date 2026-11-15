@@ -1,0 +1,10 @@
+{
+  "scope": "unconnected synthetic 10 keys incl Enter/Clear and PF-byte boundaries x4 PF masks x3 READ x keyDown/processAIDCode; queued cursor3 before footer then IC cursor2 after cc2=8",
+  "independent_jvm_runs": 2,
+  "rows_per_run": 240,
+  "equal_entry_pairs": 120,
+  "comparison": "reply and pending/read/cursor/lock match; dispatcher-only keyProcessed excluded",
+  "numeric_fixture": "crates/tn5250/tests/data/display-queued-aid.json",
+  "numeric_fixture_sha256": "6dcd422398363a7c74e2c55d975a68d4aaa9b334e3df9cd7b7fc27772ae37055",
+  "original_observation_sha256": "ab6597420d67c45fcd3d0c991e53c4cca8e364980ce980a2c65f9b19fcfc849c"
+}

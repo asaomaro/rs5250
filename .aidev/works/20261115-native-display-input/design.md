@@ -121,7 +121,7 @@ FieldExit/Plus/Minusはmandatory-entry(33)/fill(20)/minus条件(22)/SOSI位置(1
 | GDS0x06/07 | 後続commandsの前にAID0で返信。GDS6のread_imm6と7のclear差を保持 |
 | 0x62/66 | active HostPlaneを平文返信。current host=u8なのでsource highbyte print変換の対象を偽造しない |
 | 0x64/68 | 各行末null/NLS無しをtrimし、NLS命令＋byte、logical rowFFを1個。最後の空行も行境界を返す |
-| 0x6A/6C | F19/F32のneutral grid用構造を同じlogical formatterで返す。未受理の非zero gridをsupportとしない |
+| 0x6A/6C | F19/F32/F41–43のneutral grid用構造を同じlogical formatterで返す。6Cの非最終rowのNLS tailは実測情報保持例外としてtrimを延長し、最終rowのfull-width/marker-before/trim由来lengthはSourceどおり保持する。未受理の非zero gridをsupportとしない |
 
 READはglobalField/input navigationと別の列挙。bypassを一律除外しない。current受理外continued/resequenceはUnsupportedで返信を生成しない。Unicodeはfield startからsemantic scalar/真正WireUnitを走査しtrailを重複emitせず、受信のFFFF fillerを除く。既定budgetは宣言byte長、maxReturnがあればその要求unit数を満たすまで実physical owner内を走査する。宣言末尾より先も読むF29の正常目標を保ち、実physical_lenを越えたらReplyCapacityでrollbackする。無制限の隠しcapacityや未所有セルを捏造しない（D15）。scalarの片割れ/収まらないnon-nullはReturnCapacity相当の固定DisplayErrorでrollbackし、無断trimしない。inbound真正WireUnitに既存unpaired unitがある場合はそのunitを保持し、利用者Scalarと混同しない。
 

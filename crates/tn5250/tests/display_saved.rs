@@ -3,7 +3,7 @@ use ts5250_tn5250::{
     datastream::{
         DisplayConfig, DisplayState,
         apply::Progress,
-        effects::{Effect, QueryKind, ReadKind},
+        effects::{Effect, QueryKind},
         error::{DisplayError, DisplayResource},
         limits::DisplayLimits,
     },
@@ -32,7 +32,12 @@ fn reply(effects: &[Effect]) -> Vec<u8> {
         .iter()
         .filter_map(|e| {
             if let Effect::SendRecord(b) = e {
-                Some(b.as_slice())
+                let data = parse_record(b.as_slice()).unwrap().data;
+                if data.starts_with(&[4, 18]) || data.starts_with(&[4, 19]) {
+                    Some(b.as_slice())
+                } else {
+                    None
+                }
             } else {
                 None
             }
@@ -112,7 +117,7 @@ fn full_save_restores_text_and_preserves_trailing_command() {
         applied
             .effects
             .iter()
-            .any(|e| matches!(e, Effect::ReadRequest(ReadKind::Screen)))
+            .any(|e| matches!(e, Effect::SendRecord(bytes) if parse_record(bytes.as_slice()).unwrap().data.len()==1920))
     );
 }
 /// A partial body has a real zero-length restore prefix; repeated saves retain only the last snapshot.
@@ -330,7 +335,7 @@ fn gds_save_direct_prefix_and_generic_partial_have_distinct_tail_semantics() {
         assert_eq!(
             a.effects
                 .iter()
-                .any(|e| matches!(e, Effect::ReadRequest(ReadKind::Screen))),
+                .any(|e| matches!(e, Effect::SendRecord(bytes) if parse_record(bytes.as_slice()).unwrap().data.len()==1920)),
             read
         );
     }
