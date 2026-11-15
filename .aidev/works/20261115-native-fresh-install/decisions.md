@@ -84,3 +84,9 @@
 - 決定: 資産入口はUTF8かつHTML doctypeを持つ入口として検証し、旧Vue markerは要求しない。製品自身のweb/画面とdesktop smokeの専用markerを使い、Windows SCS wrapperの旧追記とその説明を同時除去する。healthzはstatusだけを返し、存在しないsession数を捏造しない
 - 理由 / 代替案: 旧bootstrap受付を残して新画面だけ重ねる構造は不要。汎用静的snapshotの安全と、特定画面の描画完了の検証は別責務にする。path/上限/秘密/owned childの境界は維持
 - 影響: T5アンカーにassets.rsとWindows SCS wrapperの当該二行を補足する。追加探索1件（累計3）。fresh screen/terminalの機能実装を先取りしない
+
+## D15: cleanupをlocal deliverし、新native screenの設計へ続ける
+- 背景: 全6taskをlocal commitし、Linux125/Windows124とcompiled各26本、native回帰、aidev smoke、最終review0を確認した
+- 決定: 工程記録を同branchへlocal commitしてdeliverする。ユーザーの継続指示を優先し、work区切りで停止せず新native screenのrequirements/researchへ進む。中間push/PRを行わない
+- 理由 / 代替案: remote無し・branchはfeature/native-server-foundationのみで、default比較は取得不能として省く。tracker:none、backlog無し。task commitは同workの実装で、別workの既着地を重複計上する事後モードではない。規模は開始基点984a657から全task commit累積（.aidev除外）で数える
+- 影響: 親T10/全体rewriteは未完了。旧screen workの再開と旧型契約は不要。人間PRレビュー未実施、Mac/IME/OS印刷等の未確認を保持する。ユーザー確認を要する未解決事項は現在無し

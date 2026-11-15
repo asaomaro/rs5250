@@ -53,3 +53,8 @@ sudo apt install build-essential pkg-config libwebkit2gtk-4.1-dev libxdo-dev lib
 - 移行先のignore済み.env.verifyとmode600の秘密設定を準備し、「識別子ファイルの所在が無い」という前提不足を解消した。実際の作業ライブラリや既存装置名は未確定で、推測していない
 - ACSのKEY_US未指定プローブは完了せず、指定を明示したプローブは成功した。原典のNVT5250/CodePageと元版・ACSの別経路で確認し、認証情報に問題があるという仮説を撤回した（D19/D20）
 - Windows単独serverの停止は今回強制停止だけ。OS IME・実端末操作・印刷／保存・長時間運転・配布はT5/T6/T14へ残る。T5-1/T5-2の完了を移行全体の承認と扱わない
+
+## 現在地: 新規利用者向けnative整理完了（2026-11-15）
+`20261115-native-fresh-install`（task commits b678883/d8871d9/c0aced8/f54d0e6/c4290ed/ae832f8）で旧Node API/JS値/旧glyph/旧Vue bootstrap・dist依存と旧screen契約を撤去。Linux125/Windows124、compiled各26本Nodeなし、両OS起動5/SCS4case85step、最終review0。詳細は同work test-result/walkthrough。
+
+旧データ移行は本体要件から外し、必要時の別converterへ変更。旧screen-primitivesは中止、新native screen設計へ続く。親T10の完全画面/datastream/Session/transport/trace/printer、T7新規保存/T11hostserver/T12他端末/T13各提供形態/T5実操作/T6運用計測/T14配布は未完了。全体coding/test/deliverは承認しない。
