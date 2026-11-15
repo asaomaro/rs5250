@@ -1,0 +1,50 @@
+{
+  "code_head": "c4290ed",
+  "linux": {
+    "build": 0,
+    "fmt": 0,
+    "clippy": 0,
+    "all_targets": {
+      "passed": 125,
+      "failed": 0,
+      "ignored": 0
+    },
+    "compiled_no_node": {
+      "binaries": 26,
+      "passed": 125,
+      "failed": 0
+    },
+    "launcher_scenarios": 5,
+    "scs_cases": 4,
+    "scs_steps": 85,
+    "display": "dedicated userspace Xvfb 1600x1000x24"
+  },
+  "windows": {
+    "build": 0,
+    "fmt": 0,
+    "clippy": 0,
+    "all_targets": {
+      "passed": 124,
+      "failed": 0,
+      "ignored": 0
+    },
+    "compiled_no_node": {
+      "binaries": 26,
+      "passed": 124,
+      "failed": 0
+    },
+    "launcher_scenarios": 5,
+    "scs_cases": 4,
+    "scs_steps": 85,
+    "helpers": 2,
+    "engine": "native MSVC/WebView2",
+    "standalone_stop": "forced; GUI normal"
+  },
+  "notes": [
+    "Cargo counts exclude command-vector subcases and logger child scenarios",
+    "Unix-only symlink/special-file test explains OS difference",
+    "Compiled counts repeat the same Cargo assertions under no-Node PATH, not additional unique tests",
+    "GUI code verified at T5 and identical to c4290ed; full workspace build does not alter sources",
+    "No host changes, Mac/IME/OS clipboard/actual print or distribution completion claimed"
+  ]
+}

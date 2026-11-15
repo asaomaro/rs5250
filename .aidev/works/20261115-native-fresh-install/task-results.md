@@ -42,3 +42,10 @@
 - 最終native GUI: Linux専用Xvfbでlauncher5scenarioとSCS4case85step、Windows実WebView2でlauncher5scenarioとSCS4case85step全pass。Windows standalone停止はforcedで、GUI四種normal。Linuxはsignal-exit/window-close/early-exit/missing-assetsを含む。Node無し子PATHとowned listener停止を検査。Windows GUIログはscratch fresh-T5-windows-gui.log
 - 旧screen contracts約24MiBとoracle二ファイルを削除。親requirements/design/architecture/tasksのAC4/AC7/AC10/T7/T13/T14等とAGENTS/README/公開12文書を新規ユーザー向けへ同期。旧work decisionsに撤回と最新根拠を追記。旧screen workは中止を維持し、新native workを後続へ
 - 独立taskcheck T5 round1 CHECK ok/FINDINGS0。実端末/新規保存の本実装/認可/MCP/配布/IME/OS印刷の完成は主張せず、全体rewriteの未完了は親計画に保持する
+
+## T6: 全体凍結後の検証（2026-11-15）
+- code head c4290ed。Linux/Windows workspace build、両example事前build、fmt/clippy -D warnings、all-targets test成功。Cargo Linux125/Windows124、fail/ignored0。Unix限定symlink/special file検査が差1で、Windowsをskip/passへ変更していない
+- Cargo JSON artifact一覧から各OS26本のcompiled test実体を選び、Linux PATH=/no-node-runtime、Windows PATH=C:\no-node-runtimeで全実行。各125/124件再pass、26本に0test binaryも含む。新しいunique試験が249件増えたとは数えない
+- GUIとhelperはT5の最終同一codeで両OSlauncher各5/SCS各4case85step、Windows helper2種全pass。ここから製品sourceの変更無し。test工程でaidev smokeの生出力も記録する
+- task跨ぎcross独立点検round1 CHECK ok/FINDINGS0。T6は検証/引継ぎ記録だけで製品差分を作らないため独立taskcheckの分母へ加えない（coding手順5）。新native screenへの引継ぎはnative-screen-handoff.md
+- final-verification.jsonに範囲を記録。既存原典/実機証拠はcharset-evidence/wire-cleanup/scs-readingへ分離。Mac/OSIME/実印刷/clipboard/新製品Session/transport/設定/配布は未完了を保持し、cleanupの完成と全体rewriteを混同しない

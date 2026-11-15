@@ -33,7 +33,7 @@ ACS正典のbyte/unit/auth/特殊装置名、SCS history/罫線/読みを維持�
       対象: `crates/server/src/{lib.rs::handle,assets.rs}`, `crates/server/tests/{server.rs,support/ws_contract.rs}`, `crates/desktop/src/main.rs`の起動probe, `scripts/{native-smoke.py,windows-smoke.ps1,windows-smoke-checks.ps1}`, `scripts/scs-html-native.ps1`の旧Vue marker追記のみ（D14）, 新規`web/`静的assets, `contracts/tn5250-screen`, `reference/tn5250-screen-oracle`, `AGENTS.md`, `README.md`, `docs/reference/`, `.aidev/works/20261114-rust-webview-migration/{requirements,design,architecture,tasks,decisions}.md` と旧work decisions / 根拠: research A5/D1
       依存: T4
       AC: AC1, AC4, AC5
-- [ ] T6: 両OS全体・compiled Nodeなし・native回帰を検証し新native screen設計への引継ぎを確定する
+- [x] T6: 両OS全体・compiled Nodeなし・native回帰を検証し新native screen設計への引継ぎを確定する
       対象: workspace全体/tests/examples, `scripts/native-smoke.py`, SCS native wrappers/helper, 本work検証記録/公開手順と親T10後続計画 / 根拠: research A1–A5, architecture処理フロー
       依存: T5
       AC: AC1, AC2, AC3, AC4, AC5, AC6
