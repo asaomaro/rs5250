@@ -1,0 +1,176 @@
+{
+  "baseline_passed": true,
+  "baseline_log": "/tmp/ts5250-input-t6-mutation-baseline.log",
+  "baseline_sha256": {
+    "crates/tn5250/src/datastream/input/edit/dbcs.rs": "cb4fd6584d07269792eaff81efef7c7b4eb144f7e0502e012b13c949e028f6a0",
+    "crates/tn5250/src/datastream/input/edit.rs": "82788bc08df9bb0afa373072927e8a44ef9be49025eeb95118cadd97d13075a8"
+  },
+  "all_restored": true,
+  "results": [
+    {
+      "name": "only_pure_width_gate",
+      "path": "crates/tn5250/src/datastream/input/edit/dbcs.rs",
+      "exit": 101,
+      "compile_error": false,
+      "failed": 1,
+      "detected": true,
+      "restored": true,
+      "elapsed_seconds": 1.872,
+      "log": "/tmp/ts5250-input-t6-mutation-only_pure_width_gate.log"
+    },
+    {
+      "name": "either_type_commit_before_refusal",
+      "path": "crates/tn5250/src/datastream/input/edit/dbcs.rs",
+      "exit": 101,
+      "compile_error": false,
+      "failed": 1,
+      "detected": true,
+      "restored": true,
+      "elapsed_seconds": 2.173,
+      "log": "/tmp/ts5250-input-t6-mutation-either_type_commit_before_refusal.log"
+    },
+    {
+      "name": "pure_four_delta_delegate",
+      "path": "crates/tn5250/src/datastream/input/edit/dbcs.rs",
+      "exit": 101,
+      "compile_error": false,
+      "failed": 1,
+      "detected": true,
+      "restored": true,
+      "elapsed_seconds": 2.124,
+      "log": "/tmp/ts5250-input-t6-mutation-pure_four_delta_delegate.log"
+    },
+    {
+      "name": "combined_suffix_shift",
+      "path": "crates/tn5250/src/datastream/input/edit/dbcs.rs",
+      "exit": 101,
+      "compile_error": false,
+      "failed": 1,
+      "detected": true,
+      "restored": true,
+      "elapsed_seconds": 2.072,
+      "log": "/tmp/ts5250-input-t6-mutation-combined_suffix_shift.log"
+    },
+    {
+      "name": "open_narrow_pair_reservation",
+      "path": "crates/tn5250/src/datastream/input/edit/dbcs.rs",
+      "exit": 101,
+      "compile_error": false,
+      "failed": 1,
+      "detected": true,
+      "restored": true,
+      "elapsed_seconds": 1.922,
+      "log": "/tmp/ts5250-input-t6-mutation-open_narrow_pair_reservation.log"
+    },
+    {
+      "name": "open_closing_shift",
+      "path": "crates/tn5250/src/datastream/input/edit/dbcs.rs",
+      "exit": 101,
+      "compile_error": false,
+      "failed": 3,
+      "detected": true,
+      "restored": true,
+      "elapsed_seconds": 2.03,
+      "log": "/tmp/ts5250-input-t6-mutation-open_closing_shift.log"
+    },
+    {
+      "name": "delete_payload_role_mismatch",
+      "path": "crates/tn5250/src/datastream/input/edit/dbcs.rs",
+      "exit": 101,
+      "compile_error": false,
+      "failed": 1,
+      "detected": true,
+      "restored": true,
+      "elapsed_seconds": 2.076,
+      "log": "/tmp/ts5250-input-t6-mutation-delete_payload_role_mismatch.log"
+    },
+    {
+      "name": "delete_physical_nls",
+      "path": "crates/tn5250/src/datastream/input/edit/dbcs.rs",
+      "exit": 101,
+      "compile_error": false,
+      "failed": 2,
+      "detected": true,
+      "restored": true,
+      "elapsed_seconds": 2.132,
+      "log": "/tmp/ts5250-input-t6-mutation-delete_physical_nls.log"
+    },
+    {
+      "name": "null_tail_pair_format",
+      "path": "crates/tn5250/src/datastream/input/edit/dbcs.rs",
+      "exit": 101,
+      "compile_error": false,
+      "failed": 1,
+      "detected": true,
+      "restored": true,
+      "elapsed_seconds": 2.024,
+      "log": "/tmp/ts5250-input-t6-mutation-null_tail_pair_format.log"
+    },
+    {
+      "name": "only_reserved_last_slot",
+      "path": "crates/tn5250/src/datastream/input/edit/dbcs.rs",
+      "exit": 101,
+      "compile_error": false,
+      "failed": 1,
+      "detected": true,
+      "restored": true,
+      "elapsed_seconds": 2.128,
+      "log": "/tmp/ts5250-input-t6-mutation-only_reserved_last_slot.log"
+    },
+    {
+      "name": "default_inline_route",
+      "path": "crates/tn5250/src/datastream/input/edit/dbcs.rs",
+      "exit": 101,
+      "compile_error": false,
+      "failed": 1,
+      "detected": true,
+      "restored": true,
+      "elapsed_seconds": 2.275,
+      "log": "/tmp/ts5250-input-t6-mutation-default_inline_route.log"
+    },
+    {
+      "name": "fallback_bytes_are_not_roles",
+      "path": "crates/tn5250/src/datastream/input/edit/dbcs.rs",
+      "exit": 101,
+      "compile_error": false,
+      "failed": 1,
+      "detected": true,
+      "restored": true,
+      "elapsed_seconds": 2.178,
+      "log": "/tmp/ts5250-input-t6-mutation-fallback_bytes_are_not_roles.log"
+    },
+    {
+      "name": "working_before_buffer_copy",
+      "path": "crates/tn5250/src/datastream/input/edit.rs",
+      "exit": 101,
+      "compile_error": false,
+      "failed": 1,
+      "detected": true,
+      "restored": true,
+      "elapsed_seconds": 2.375,
+      "log": "/tmp/ts5250-input-t6-mutation-working_before_buffer_copy.log"
+    },
+    {
+      "name": "short_either_fit_domain",
+      "path": "crates/tn5250/src/datastream/input/edit/dbcs.rs",
+      "exit": 101,
+      "compile_error": false,
+      "failed": 1,
+      "detected": true,
+      "restored": true,
+      "elapsed_seconds": 2.173,
+      "log": "/tmp/ts5250-input-t6-mutation-short_either_fit_domain.log"
+    },
+    {
+      "name": "occupied_sosi_tail",
+      "path": "crates/tn5250/src/datastream/input/edit.rs",
+      "exit": 101,
+      "compile_error": false,
+      "failed": 1,
+      "detected": true,
+      "restored": true,
+      "elapsed_seconds": 2.492,
+      "log": "/tmp/ts5250-input-t6-mutation-occupied_sosi_tail.log"
+    }
+  ]
+}

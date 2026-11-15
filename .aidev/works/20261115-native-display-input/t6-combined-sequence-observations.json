@@ -1,0 +1,10 @@
+{
+  "fixture": "crates/tn5250/tests/data/display-edit-combined-sequence.json",
+  "rows": 64,
+  "sha256": "91e7407f072c3ade4cfbee647819c5b5faedc3700d8033e0975f5ab07c7594a6",
+  "two_jvm_equal": true,
+  "character_route_pairs": 32,
+  "character_route_semantic_mismatches_without_keyProcessed": 0,
+  "scope": "Offline synthetic sequence; not live/Session/GUI",
+  "source_jar_sha256": "0db33353452885e019718f5535fe58ba3030a1e3dc65755fd1ccedc56b3b07e6"
+}

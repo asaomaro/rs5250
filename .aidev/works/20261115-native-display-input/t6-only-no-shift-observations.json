@@ -1,0 +1,11 @@
+{
+  "fixture": "crates/tn5250/tests/data/display-edit-only-no-shift.json",
+  "rows": 12,
+  "sha256": "70a8eaaead96aa28288567517c0a11b94c5ac142a7e3d8deb41b8d50cd735049",
+  "two_jvm_equal": true,
+  "helper_route_pairs": 6,
+  "semantic_route_mismatches_without_keyProcessed": 0,
+  "source_exceptions": 0,
+  "source_jar_sha256": "0db33353452885e019718f5535fe58ba3030a1e3dc65755fd1ccedc56b3b07e6",
+  "scope": "Offline synthetic, not live/Session/GUI"
+}

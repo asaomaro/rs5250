@@ -1,0 +1,11 @@
+{
+  "fixture": "crates/tn5250/tests/data/display-edit-after-wide.json",
+  "rows": 256,
+  "sha256": "87c0836f4c5abac21ccb6f4ff98d7cd191f30291f3799acbc23c716c9b9e079d",
+  "two_jvm_equal": true,
+  "source_exceptions": 56,
+  "helper_route_pairs": 128,
+  "semantic_route_mismatches_without_keyProcessed": 0,
+  "scope": "offline synthetic, not live/Session/GUI",
+  "source_jar_sha256": "0db33353452885e019718f5535fe58ba3030a1e3dc65755fd1ccedc56b3b07e6"
+}

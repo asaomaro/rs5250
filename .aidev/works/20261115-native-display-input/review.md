@@ -19,3 +19,8 @@
 
 ## 全体レビュー
 未実施。
+
+- [must][conv:-] T6 R1 `input/edit/dbcs.rs:521/579`: DBCS独自上書きが受信Fourの2桁だけを更新しlow側pairを残す。Pure/Only/activeEither combined等で旧glyph全体の置換計画と回帰が必要 / 対応: 修正済（T6 R1・旧実装時の2試験失敗をroot確認し、R2は0件）
+- [must][conv:-] T6 R1 `input/edit/dbcs.rs:778/831`: preserve付きDeleteが移動元の意味/Unicode roleへ移動先旧DBCS roleを重ね、ordinary Onlyのnarrow/SOSI/pair混在を破断する。完全glyphのroleを整合して動かす必要 / 対応: 修正済（T6 R1・旧実装時の2試験失敗をroot確認し、R2は0件）
+
+- T6 R2: CHECK ok / FINDINGS 0。D33のR2後小guardとD34追加回帰は上限2回に従い60 reviewで再確認する。独立点検未実施の第三ラウンドを追加したとは扱わない

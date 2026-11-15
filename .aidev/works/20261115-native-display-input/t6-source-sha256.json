@@ -1,0 +1,8 @@
+{
+  "files": {
+    "crates/tn5250/src/datastream/input/edit.rs": "82788bc08df9bb0afa373072927e8a44ef9be49025eeb95118cadd97d13075a8",
+    "crates/tn5250/src/datastream/input/edit/dbcs.rs": "cb4fd6584d07269792eaff81efef7c7b4eb144f7e0502e012b13c949e028f6a0",
+    "crates/tn5250/src/datastream/input/edit_operation_tests.rs": "1d479de7aa3ff9d29a84e558f417ff5ca372ec839e9504d066c72fa60b729999"
+  },
+  "note": "Final tested source after all 15 mutations restored byte-exactly; T8 has five preexisting dead_code expects."
+}

@@ -637,9 +637,9 @@ fn editing_preflights_resources_and_redacts_outcomes_without_value_loss() {
     );
 }
 
-/// DBCS mode editing is explicitly delegated to T6 rather than silently pretending the ordinary-field algorithm supports it.
+/// Narrow Only input is rejected before codec work, and out-of-plane requests never partially mutate state.
 #[test]
-fn unsupported_dbcs_and_out_of_plane_positions_fail_without_partial_mutation() {
+fn dbcs_class_and_out_of_plane_positions_fail_without_partial_mutation() {
     let mut s = basic(false, 37, 8, 0x4000);
     let before = s.frame.cells.clone();
     s.frame.fields[0].spec.dbcs = DbcsType::Only;
@@ -651,7 +651,10 @@ fn unsupported_dbcs_and_out_of_plane_positions_fail_without_partial_mutation() {
             &s.limits,
             &mut Ledger::new(s.limits, 0).unwrap()
         ),
-        Err(DisplayError::UnsupportedFeature(_))
+        Ok(Outcome::Operator {
+            code: 96,
+            cursor: None
+        })
     ));
     assert!(s.frame.cells.iter().zip(before.iter()).all(|(a, b)| a == b));
     s.frame.fields[0].spec.dbcs = DbcsType::None;

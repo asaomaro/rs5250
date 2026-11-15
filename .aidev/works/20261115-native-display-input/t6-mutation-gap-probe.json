@@ -1,0 +1,24 @@
+{
+  "baseline_sha256": "9ad711bc82470b5c6baa7e469880c1a7183d1ec40a6452298ada0e8e90729af4",
+  "restored": true,
+  "results": [
+    {
+      "name": "combined_suffix_shift",
+      "exit": 0,
+      "compile_error": false,
+      "summaries": [
+        "test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 116 filtered out; finished in 0.74s"
+      ],
+      "log": "/tmp/ts5250-input-t6-gap-combined_suffix_shift.log"
+    },
+    {
+      "name": "open_narrow_pair_reservation",
+      "exit": 0,
+      "compile_error": false,
+      "summaries": [
+        "test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 116 filtered out; finished in 0.62s"
+      ],
+      "log": "/tmp/ts5250-input-t6-gap-open_narrow_pair_reservation.log"
+    }
+  ]
+}

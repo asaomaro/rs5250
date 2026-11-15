@@ -137,3 +137,40 @@ rootの追加unplanned lookup1はT4 character.rsのencode条件と汎用codec be
 T5独立点検round1のmust1で、重複するmodified Unicode欄の宣言全体Bufferを順に戻すと先行消去が後続の未変更suffixで復活する欠陥が判明した。public GDSだけでstart2/len12とstart4/len4を作る回帰を追加し、旧実装で実際に1failを確認してから修正した。借用状態で全selected field/両端glyph/資源/homeをpreflightし、Vec<(field,Span)>へ消去対象だけを計画する。commitは対象cellへnullを適用し、未変更suffixをコピーしない。NLS位置を保持する。
 
 round2のmust1では、欄startが受信Fourの中にあるとEraseField/Inputがlow側だけを消す左端不足が判明した。受信WDSFでFour2..6を欄start4に跨がせる回帰を追加して旧実装1failを確認し、左端glyphが宣言外へ出る場合は変更前Operator18へする。EraseEOFの既存拒否も同じ回帰で検査する。taskcheckは上限2roundに達したため追加roundを行わず、修正とred/green/変異の証跡を正式reviewへ渡す。既知指摘を放置したという意味ではない。
+
+## D30: DBCSとUnicodeの重複指定は実在する構造境界を保って編集する
+
+- 背景: T6の追加観測F64では、SFが受け付けるFCW82＋FCW90/91重複指定を独立したmodeとみなせない。Either＋Unicodeのwide入力はSOを失い、Only＋UnicodeのSI位置からのwide入力もSIを失う。後者はfixture mode1/pos3/op0/scalar19968/ccsid939で、beforecursor5、afterHost[14,0,0,69,65,0,0,0]、afterDBCS[SO,lead,trail,lead,trail,0,0,0]となり、正常なrunを保持しない（2JVM・2character経路一致）
+- 決定: D7の情報破壊を再現しない方針を適用し、重複欄のOnlyとactiveEitherは実在SO/SIの内側の完全glyphだけを編集する。Either活性化は現在のeffective endにSOSIを計画し、文字はSOの次へ置く。Pureは現在のbounded physical extent、OpenはUnicodeのfull scalar/返却上限を併用する。実在するOnly/activeEitherのSIをUnicode入力長に合わせて自動移動する機能は導入しない。gate96/97等を先に判定し、残りの構造/fit不足は18または返却容量エラーで変更前を保持する。失敗したEither切替はcursorも旧値を保つ
+- 理由 / 代替案: 通常モード単体のACS規則を維持しつつ、実測されたSOSI欠落・scalar片割れだけを防ぐ最小の局所方針。全組み合わせUnsupportedや成功noopにはしない。任意のSOSI全再構成やSI移動は変更範囲を広げ、未編集runも変えるため採らない。Unicode文字・readの既存所有範囲/返却容量の規則は変えない
+- 影響: T6のprivate plannerと差分試験・製品境界文書へ反映する。requires_exit時Only cursor保持は最後の完全pair先頭で、通常欄完了はT7へfield idを渡す。原典と同じ成功とD7による意図差を別々に数え、原典例外/破損は成功試験数へ読み替えない。design/architectureの既存D7・情報保持・局所plan方針を具体化する修正であり、上流doccheck上限を超えて追加往復しない。全体60 reviewで再点検する
+
+- D30の適用範囲の明確化（F67追加後）: 上記の「requires_exit時Only cursor保持」は**combined欄の構造保持例外**に限る。単独OnlyはF67のFA有無とinsert/overwrite別の実測に従い、insert完了でcursor=end+1となる挙動や、FA無しでSI上にcursorが止まりflag未成立となる挙動を一律に上書きしない
+
+## D31: combined Pureのwide入力は宣言内でUnicodeの動的占有を伸ばせる
+
+- 背景: D30の「Pureは現在のbounded physical extent」を書込全幅の固定上限と解釈すると、F69でSourceが正常に受け付ける第4wide入力を拒否してしまう。F69ではPure/Openの4入力が全宣言8桁の4完全pairとなり、情報欠落は無い
+- 決定: D30のPure境界は入力開始位置の現在owner/extent検査であり、新しいwide末尾まで旧extentに固定する意味ではない。T5と同じproposed Unicode occupationを使い、全scalarが新extent・宣言cap・返却budgetに収まる場合は伸長を許す。従前の「Pureも旧extent固定」とする解釈を破棄する。Only/activeEitherの実在SOSI固定境界は、実測した破損を防ぐD30の限定例外として維持する
+- 理由 / 代替案: 推測で固定長に制限せず、2JVM/2経路の連続入力測定へ合わせる。Pureに存在しないSOSI制限を導入しない。追加slotを無制限に使う方式も採らず、既存owner・Scalar・容量の契約を守る
+- 影響: T6 Pure executorと連続入力試験へ反映。最終入力後のSource wrapはT7の完了seamで扱い、T6単体の完全cursor一致とは主張しない。T6のDBCS局所plannerという対象は変わらない
+
+## D32: 編集はmetadataと実glyphを区別し、動くroleと固定NLSを混同しない
+
+- 背景: T6実装前提の全pair/SOSI必須検査は、F71のPure正常入力後paddingとF72のSOSI無し通常Onlyを拒否した。R1の独立点検はFourのlow unit残留と、移動先の旧DBCS roleによるglyph破断を指摘した。F73ではexplicit DBCS mode無しにもinline SOSIが届く
+- 決定: PureUnicodeは共有Unicode全glyph kernelを再利用し、通常Only/activeEitherのremoval ownerはmetadata start..effective_end-1、Field/Inputは先頭予約slotを除き、EOF/Deleteは実cursor/glyphから処理する。whole-glyph左右境界と実際の孤立roleを検査するが、all-Null値だけの特例や全range偶数という仮定を置かない。短いrunの片側だけを失わせる消去はD7の固定拒否として明示する。DBCS/Unicode roleは値と共に動かし、NLSだけを物理位置に固定する。Nulltailに完全なpairが収まる場合だけそのformatを復元し、単独Trailを戻さない
+- 理由 / 代替案: 受信FourはmetadataのUnicode有無を問わず単一glyphであり、2桁上書きで後半を残すことを許さない。Unicode Pure/Openは既存delta置換、combined Only/activeEitherはSIを固定した内側の左詰め・完全Nullpair補充を使う。通常None欄でも実ShiftOut/Inを持つinline runはT6局所処理へ接続するが、Unicode fallbackのhost14/15だけを構造とみなさない。Sourceの旧role残留と文字の情報損失を再現しない既存D7/D28/D30を具体化する
+- 影響: T6のSource直接対照124行、5CCSIDのD28拒否16行、2件のR1 red/greenとFour/role/NLS回帰へ反映。公開typed入力はT8、移動/自動完了はT7のまま。taskcheckの上限2回を守り、全体60 reviewで改めて点検する
+
+## D33: 有効な短いEither Unicode欄の切替不足はoperator18とする
+
+- 背景: R2の独立点検0件後、rootがSFで受理されるdeclared4/Unicode1200/Either欄の入力を点検した。現在のphysical inputは2桁のためSO＋完全glyph＋SIが入らず、activateの内部防御がInvalidFrameを返していた。公開入力予定契約のfit不足18と区別できていなかった
+- 決定: 型/文字classのgate後、Either活性化に必要な4物理桁が無い場合はoperator18を返し、cells/metadata/cursor/MDTを保持する。activateの防御自体は残す。rootが実SF受信から作る回帰の初回失敗Err(InvalidFrame)を確認後、事前guardを追加した
+- 理由 / 代替案: 宣言byte長と現在Unicode物理入力長は別であり、有効なhost欄を破損frame扱いしない。D30のSOSIを壊さないfit refusalを正しいdomainへ分類する最小修正
+- 影響: 新規試験は22件へ増加。R2後の小修正なので独立再点検を済ませたとは主張しない。T6はtaskcheck上限2回へ達しているため3回目を起動せず、変異でguard回帰検出と全試験を確認し、全体60 reviewへこの境界を引き継ぐ。ユーザー判断・仕様変更は不要
+
+## D34: 変異survivorを未検出のまま固定済みとせず、観測と回帰の範囲を分ける
+
+- 背景: T6のR2後、既存25相当未満の試験ではcombined Fourの後続値shift削除・Open挿入予約幅の変更を検出できず、初期15変異でもPure delegateとWorking計上がsurviveした。末尾対称Nullだけのfixture、Four用の二重guard、単独allocation上限だけの試験が理由だった
+- 決定: 実受信Four＋後続wide値/NLS固定の回帰、F63の挿入48受理＋4拒否目標、F75のPS直接seedによるOne→Two suffix保持、field bufferとnarrow codec scratchを同時保持する累積Working境界を追加する。変異前の25試験baseline成功を必須にし、不成立baselineで実行した一batchは無効として成功数から除外する
+- 理由 / 代替案: 新規試験が通るだけで固定済みとは言わない。初期survivor/無効batch/最終15変異を別artifactへ記録し、最終は全15をexit101・実試験失敗・compile error無しで検出、全sourceのbyte一致復帰を照合する。F75のSource WDSF到達性は未確認なのでPS直接seedの事実だけを使い、dispatcher一致へ読み替えない
+- 影響: T6の新規試験は25件、数値Source対照176行（挿入の追加52行を含む）。D28の16行とF75の4行は意図した情報保持差で別枠。R2後のD33 guardと追加試験は第三taskcheckを起動せず正式60 reviewへ渡す。既知の失敗は残さず、正式Windows/live/公開入力統合はT10へ残る

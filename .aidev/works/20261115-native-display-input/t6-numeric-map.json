@@ -1,0 +1,62 @@
+{
+  "total_rows": 9656,
+  "fixture_count": 9,
+  "single_owner": "crate test fixtures; work metadata has paths/counts/hashes only",
+  "scope": "synthetic offline facts, not native test-function count or live host/GUI results",
+  "items": [
+    {
+      "metadata": "t6-after-wide-observations.json",
+      "fixture": "crates/tn5250/tests/data/display-edit-after-wide.json",
+      "rows": 256,
+      "sha256": "87c0836f4c5abac21ccb6f4ff98d7cd191f30291f3799acbc23c716c9b9e079d"
+    },
+    {
+      "metadata": "t6-combined-observations.json",
+      "fixture": "crates/tn5250/tests/data/display-edit-combined.json",
+      "rows": 1024,
+      "sha256": "a0fd10c1d50cab37c43f6559ef0dc12b8686935b5a5c1763954f7b0d77a9b0e2"
+    },
+    {
+      "metadata": "t6-combined-sequence-observations.json",
+      "fixture": "crates/tn5250/tests/data/display-edit-combined-sequence.json",
+      "rows": 64,
+      "sha256": "91e7407f072c3ade4cfbee647819c5b5faedc3700d8033e0975f5ab07c7594a6"
+    },
+    {
+      "metadata": "t6-dbcs-observations.json",
+      "fixture": "crates/tn5250/tests/data/display-edit-dbcs.json",
+      "rows": 8192,
+      "sha256": "4d14e4e71266c9eaf6a6d7b4fb805cfce2fa23293c0a41096d662bec64ae14fd"
+    },
+    {
+      "metadata": "t6-default-inline-observations.json",
+      "fixture": "crates/tn5250/tests/data/display-edit-default-inline.json",
+      "rows": 16,
+      "sha256": "cf7679a77e0d0765dba0f6ab495e82cca1584f445ead3ce3c1dfb6487895ae22"
+    },
+    {
+      "metadata": "t6-five-codepages-observations.json",
+      "fixture": "crates/tn5250/tests/data/display-edit-five-codepages.json",
+      "rows": 80,
+      "sha256": "a7471316c70f23d0a488d637c13cfa4b16c5ae5e3b19a27b2ea7137f8adc3ff0"
+    },
+    {
+      "metadata": "t6-only-end-observations.json",
+      "fixture": "crates/tn5250/tests/data/display-edit-only-end.json",
+      "rows": 8,
+      "sha256": "14d6363b1cdb5e1c8a640722c7ff1289e393b4fc0979960586fff2dbb463fe2e"
+    },
+    {
+      "metadata": "t6-only-no-shift-observations.json",
+      "fixture": "crates/tn5250/tests/data/display-edit-only-no-shift.json",
+      "rows": 12,
+      "sha256": "70a8eaaead96aa28288567517c0a11b94c5ac142a7e3d8deb41b8d50cd735049"
+    },
+    {
+      "metadata": "t6-pure-width-loss-observations.json",
+      "fixture": "crates/tn5250/tests/data/display-edit-pure-width-loss.json",
+      "rows": 4,
+      "sha256": "cecf79b2aa77f8ebb3ec0dd0f68ec1271740b8b0364ec5eac1b1ea66abf86cb7"
+    }
+  ]
+}

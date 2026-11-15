@@ -1,0 +1,15 @@
+{
+  "fixture": "crates/tn5250/tests/data/display-edit-combined.json",
+  "sha256": "a0fd10c1d50cab37c43f6559ef0dc12b8686935b5a5c1763954f7b0d77a9b0e2",
+  "rows": 1024,
+  "source_exceptions": 164,
+  "two_jvm_equal": true,
+  "character_route_pairs": 256,
+  "character_route_semantic_mismatches_without_keyProcessed": 0,
+  "source_jar_sha256": "0db33353452885e019718f5535fe58ba3030a1e3dc65755fd1ccedc56b3b07e6",
+  "java": "21.0.13.0.3",
+  "network": "none; ECLSession never StartCommunication",
+  "scope": "Synthetic RAM-only PS input; not live host, GUI, Session or OS input",
+  "before_either_active_added_two_jvm_equal": true,
+  "all_prior_observation_fields_unchanged": true
+}

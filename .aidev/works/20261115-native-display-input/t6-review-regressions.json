@@ -1,0 +1,39 @@
+{
+  "checks": [
+    {
+      "name": "pure_growth_recovery",
+      "red_log": "/tmp/ts5250-input-t6-pure-red.log",
+      "red_exit": 101,
+      "red_failed": 1,
+      "compile_error": false,
+      "green": "final 293-pass all-targets run includes these unchanged regression tests"
+    },
+    {
+      "name": "review_r1_four_and_roles",
+      "red_log": "/tmp/ts5250-input-t6-review-r1-red.log",
+      "red_exit": 101,
+      "red_failed": 2,
+      "compile_error": false,
+      "green": "final 293-pass all-targets run includes these unchanged regression tests"
+    },
+    {
+      "name": "short_either_domain",
+      "red_log": "/tmp/ts5250-input-t6-short-red.log",
+      "red_exit": 101,
+      "red_failed": 1,
+      "compile_error": false,
+      "green": "final 293-pass all-targets run includes these unchanged regression tests"
+    }
+  ],
+  "independent_review_rounds": [
+    {
+      "round": 1,
+      "findings": 2
+    },
+    {
+      "round": 2,
+      "findings": 0
+    }
+  ],
+  "post_r2": "D33 tiny fit guard and D34 extra tests deferred to formal60 review under max2 taskcheck rounds"
+}

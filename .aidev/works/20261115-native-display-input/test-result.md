@@ -55,5 +55,16 @@ coding T1–T5の検証を完了。正式test工程/全work判定は未実施。
 - T1 field_exited/T4準備expectsを撤去。残るprivate Outcome/character/delete/Erase/eraseの5exact expectsはT8 dispatcher接続時に撤去する具体理由付き。DBCSモード編集はT6まで明示Unsupported、公開input stub無し
 - 作者unplanned lookup0、root追加1でwork累計3。正式Windows/live/全入力統合はT10と正式test/reviewへ残る
 
+
+## T6
+- 最終cargo test -p ts5250-tn5250 --all-targets --offline --locked: exit0、25 binaries/293 pass/0 fail/0 ignored（新規25試験・既存1件更新、/tmp/ts5250-input-t6-final-test.log）。fmt check/workspace build/tn5250・scs examples build/clippy -D warningsは最終全exit0（/tmp/ts5250-input-t6-{final-build,examples,scs-examples,final-clippy}.log）
+- Only/Pure/Either/Openのstaged編集・局所SOSI・挿入/削除/Backspace/消去とMDTを接続。NoModeの実inline shiftを含み、literal fallback byteだけを構造化しない。公開入力/通知/移動/auto-enterはT7–T9のseamのまま
+- 新数値fixtureは9ファイル/9656行をcrateへ単独所有、work metadataの全rows/hashをroot照合（t6-numeric-map.json）。この観測件数や2経路はnative試験関数数へ加算しない。NativeのSource対照は176行、別にD28拒否16行/F75 PS情報保持差4行。Source例外244行を成功目標にしない
+- F61–75の原典をrootが直読。通常OnlyのFA依存・insert/overwrite別cursor、NoSOIの予約slot、Unicode Pure growth、InlineSOSI、5実CCSID configを検証。Source WDSFで独立A/Bを作る初期probeとその失敗baselineは不成立として除外し、F75はPS primitive setupだけの証拠とする
+- 初回Onlyの過剰SOSI条件、Pure正常growth後の全pair条件、NoSOI all-Null限定をSource数値と追加回帰で修正。F71のroot red、R1の2red、D33の短欄Err(InvalidFrame) redは実compile後の失敗を確認し、setup作成時のcompile/testエラーは最終passへ含めない
+- 独立T6点検R1 must2（Four low側残留・Delete destination旧roleによるglyph破断）/R2 findings0。どちらもwhole-glyph/role移動回帰で修正。D33の短欄fit18とD34の追加回帰はR2後であり、上限2回のため60 reviewへ明示的に引き継ぐ
+- 最終15変異（型gate/早期Either flag/Pure delta/Four suffix/挿入予約/closing SI/DBrole移動/NLS/Nulltail pair/末尾予約/NoMode経路/fallback誤構造化/Working累積/短欄domain/SOSI vacancy）は全exit101・実失敗1〜3件・compile error0。baseline25pass必須、全source byte一致復帰を照合。t6-mutation-results.json。初期survivorと無効baseline batchは別artifactで残し、最終成功数に混ぜない
+- 残るdead_code expectは既存5件のみ（Outcome/character/delete/Erase/erase、T8接続時撤去）。新規expect/allowやNode/ACS/Javaを通常Cargoへ持ち込まない。author追加探索0/root4でwork累計7
+
 ## 未確認 / 後続
-T6–T10、正式test/review、Windows入力基盤/compiled input replay/live native比較は未完了。Session/socket/host受理/新UI/IME等はdesignの範囲外で親へ残る。
+T7–T10、正式test/review、Windows入力基盤/compiled input replay/live native比較は未完了。Session/socket/host受理/新UI/IME等はdesignの範囲外で親へ残る。

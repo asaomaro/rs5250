@@ -1,0 +1,11 @@
+{
+  "fixture": "crates/tn5250/tests/data/display-edit-five-codepages.json",
+  "rows": 80,
+  "sha256": "a7471316c70f23d0a488d637c13cfa4b16c5ae5e3b19a27b2ea7137f8adc3ff0",
+  "two_jvm_equal": true,
+  "helper_route_pairs": 40,
+  "semantic_route_mismatches_without_keyProcessed": 0,
+  "source_exceptions": 0,
+  "source_jar_sha256": "0db33353452885e019718f5535fe58ba3030a1e3dc65755fd1ccedc56b3b07e6",
+  "scope": "offline synthetic, not live/Session/GUI"
+}

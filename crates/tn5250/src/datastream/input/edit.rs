@@ -50,12 +50,20 @@ pub(in crate::datastream) fn glyph_span(
     position: usize,
     ledger: &mut Ledger,
 ) -> Result<Span, DisplayError> {
-    if position >= frame.cells.len() {
+    glyph_span_in(&frame.cells, position, ledger)
+}
+/// Field-local candidates use the same complete glyph predicate before any live state is committed.
+fn glyph_span_in(
+    cells: &[super::super::frame::PhysicalCell],
+    position: usize,
+    ledger: &mut Ledger,
+) -> Result<Span, DisplayError> {
+    if position >= cells.len() {
         return Err(DisplayError::InvalidAddress { offset: 0 });
     } // Four starts and pair predicates have a fixed conservative32-visit cost.
     ledger.screen.charge(R::Work, 32)?;
     for start in position.saturating_sub(3)..=position {
-        if four(frame, start) && position < start + 4 {
+        if four_cells(cells, start) && position < start + 4 {
             return Ok(Span {
                 start,
                 end: start + 4,
@@ -63,7 +71,7 @@ pub(in crate::datastream) fn glyph_span(
         }
     }
     for start in position.saturating_sub(1)..=position {
-        if pair(frame, start) && position < start + 2 {
+        if pair_cells(cells, start) && position < start + 2 {
             return Ok(Span {
                 start,
                 end: start + 2,
@@ -299,11 +307,9 @@ fn field_at(
     }
     Ok(None)
 }
-/// Basic T5 editing explicitly excludes DBCS mode changes and continued fields until their own operation implementations exist.
+/// Continued segments remain unsupported; DBCS local format is handled by the private T6 planner.
 fn supported(field: &super::super::frame::FrameField) -> Result<(), DisplayError> {
-    if field.spec.dbcs != crate::screen::field::DbcsType::None
-        || field.spec.continued != crate::screen::field::ContinuedSegment::None
-    {
+    if field.spec.continued != crate::screen::field::ContinuedSegment::None {
         return Err(DisplayError::UnsupportedFeature(
             super::super::error::UnsupportedFeature::FieldControl,
         ));
@@ -323,7 +329,10 @@ fn character_gate(
         field::Shift,
     };
     ledger.screen.charge(R::Work, 16)?;
-    if value.columns == Columns::Two && spec.unicode.is_none() {
+    if value.columns == Columns::Two
+        && spec.unicode.is_none()
+        && spec.dbcs == crate::screen::field::DbcsType::None
+    {
         return Ok(Some(97));
     }
     if spec.ffw.bypass() {
@@ -571,6 +580,12 @@ pub(in crate::datastream) fn character(
     };
     let field = frame.fields[id];
     supported(&field)?;
+    if (field.spec.dbcs != crate::screen::field::DbcsType::None
+        || dbcs::has_inline(frame, id, end, ledger)?)
+        && let Some(outcome) = dbcs::character(frame, id, end, ch, ccsid, limits, ledger)?
+    {
+        return Ok(outcome);
+    }
     let unicode = field.spec.unicode.is_some();
     let signed = field.spec.ffw.shift() == Shift::SignedNumeric;
     let Some(last) = end.checked_sub(1 + usize::from(signed)) else {
@@ -765,13 +780,10 @@ pub(in crate::datastream) fn delete(
     }
     let original = frame.controls.cursor;
     let position = if backspace {
-        let Some(previous) = original.checked_sub(1) else {
-            return Ok(Outcome::Operator {
-                code: 5,
-                cursor: None,
-            });
-        };
-        glyph_span(frame, previous, ledger)?.start
+        match dbcs::backspace_target(frame, original, ledger)? {
+            Ok(position) => position,
+            Err(code) => return Ok(Outcome::Operator { code, cursor: None }),
+        }
     } else {
         original
     };
@@ -794,6 +806,9 @@ pub(in crate::datastream) fn delete(
             code: 101,
             cursor: None,
         });
+    }
+    if let Some(outcome) = dbcs::delete(frame, id, position, end, limits, ledger)? {
+        return Ok(outcome);
     }
     let span = glyph_span(frame, position, ledger)?;
     let declared_end = field.spec.start + field.spec.len;
@@ -848,11 +863,30 @@ pub(in crate::datastream) fn erase(
         };
         let field = frame.fields[id];
         supported(&field)?;
+        if kind == Erase::Eof && dbcs::blocked_eof(frame, id) {
+            return Ok(Outcome::Operator {
+                code: 101,
+                cursor: None,
+            });
+        }
         if field.spec.ffw.bypass() {
             return Ok(Outcome::Operator {
                 code: 5,
                 cursor: None,
             });
+        }
+        if field.spec.dbcs != crate::screen::field::DbcsType::None
+            || dbcs::has_inline(frame, id, end, ledger)?
+        {
+            let plan = match dbcs::erasure(frame, id, end, kind, ledger)? {
+                Ok(plan) => plan,
+                Err(code) => return Ok(Outcome::Operator { code, cursor: None }),
+            };
+            let mut buffer = Buffer::new(frame, 0, frame.cells.len(), limits, ledger)?;
+            ledger.screen.charge(R::Work, plan.writes())?;
+            dbcs::apply_erasure(&mut buffer.cells, plan);
+            let cursor = frame.controls.cursor;
+            return commit_buffer(frame, id, buffer, cursor, false, limits, ledger);
         }
         let start = glyph_span(
             frame,
@@ -889,7 +923,7 @@ pub(in crate::datastream) fn erase(
     let bytes = limits.checked_product(
         super::super::error::DisplayResource::WorkingBytes,
         count,
-        size_of::<(usize, Span)>(),
+        size_of::<(usize, dbcs::Erasure)>(),
     )?;
     ledger.reserve(bytes)?;
     let mut spans = Vec::with_capacity(count);
@@ -901,23 +935,12 @@ pub(in crate::datastream) fn erase(
         }
         let end = field.spec.start
             + super::super::field::effective_input_len(frame, &field.spec, ledger)?;
-        let first = glyph_span(frame, field.spec.start, ledger)?;
-        let span = glyph_span(frame, end - 1, ledger)?;
-        let declared_end = field.spec.start + field.spec.len;
-        if first.start < field.spec.start || span.end > declared_end {
-            return Ok(Outcome::Operator {
-                code: 18,
-                cursor: None,
-            });
-        }
-        let target = Span {
-            start: field.spec.start,
-            end: end.max(span.end),
+        let plan = match dbcs::erasure(frame, id, end, Erase::Field, ledger)? {
+            Ok(plan) => plan,
+            Err(code) => return Ok(Outcome::Operator { code, cursor: None }),
         };
-        writes = limits
-            .screen
-            .checked_add(R::Work, writes, target.end - target.start)?;
-        spans.push((id, target));
+        writes = limits.screen.checked_add(R::Work, writes, plan.writes())?;
+        spans.push((id, plan));
     }
     if frame.controls.home >= frame.cells.len() {
         return Err(DisplayError::InvalidFrame);
@@ -931,10 +954,8 @@ pub(in crate::datastream) fn erase(
     )?;
     ledger.screen.charge(R::Work, writes)?;
     // Apply only planned removals: copying untouched declared suffixes could resurrect values in an overlapping field.
-    for (id, span) in spans {
-        for cell in &mut frame.cells[span.start..span.end] {
-            *cell = null_cell(*cell);
-        }
+    for (id, plan) in spans {
+        dbcs::apply_erasure(&mut frame.cells, plan);
         modified(frame, id);
     }
     frame.controls.cursor = frame.controls.home;
@@ -1145,3 +1166,5 @@ mod tests {
 #[cfg(test)]
 #[path = "edit_operation_tests.rs"]
 mod operation_tests;
+
+mod dbcs;

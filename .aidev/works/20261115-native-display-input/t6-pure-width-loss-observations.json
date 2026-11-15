@@ -1,0 +1,14 @@
+{
+  "fixture": "crates/tn5250/tests/data/display-edit-pure-width-loss.json",
+  "rows": 4,
+  "sha256": "cecf79b2aa77f8ebb3ec0dd0f68ec1271740b8b0364ec5eac1b1ea66abf86cb7",
+  "two_jvm_equal": true,
+  "helper_route_pairs": 2,
+  "semantic_route_mismatches_without_keyProcessed": 0,
+  "source_exceptions": 0,
+  "source_jar_sha256": "0db33353452885e019718f5535fe58ba3030a1e3dc65755fd1ccedc56b3b07e6",
+  "setup": "protected PS5250.putSBChar explicit A/B; before asserted65/66",
+  "not_verified": "Source WDSF dispatcher setup; discarded empty-state probes not counted",
+  "scope": "offline PS editing only,not live/Session/GUI",
+  "native_setup": "equivalent private PS glyph cells, not native WDSF initialization"
+}

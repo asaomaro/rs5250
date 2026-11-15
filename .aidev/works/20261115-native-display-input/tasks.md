@@ -50,8 +50,8 @@ T10はLinux/Windows workspace全検証/compiled Nodeなし/probe/live RAM2回、
       依存: T4
       AC: AC2, AC4
       検証: 受信と同じprivate stateから編集、first/second/four-span、mixed narrow/wide/supplementary、insert trailing空き/fit、wholecell role/属性保持、maxReturn追加拒否、hidden欄宣言/span秘匿、MDT/master/start0、失敗時旧text/型保持。source stale role/半surrogateとD7差を別fixtureへ記録
-- [ ] T6: Only/Pure/Either/OpenのDBCS編集と局所SOSI再配置を実装する
-      対象: `crates/tn5250/src/datastream/input/edit.rs`, `input/character.rs`, `frame.rs::DbcsRole/PhysicalCell`, `control.rs::erase_one`等shared primitive / 根拠: F16/20/23/28/30/31/34、architecture Open局所patch
+- [x] T6: Only/Pure/Either/OpenのDBCS編集と局所SOSI再配置を実装する
+      対象: `crates/tn5250/src/datastream/input/edit.rs`, `input/edit/dbcs.rs`（同ownerのprivate局所planner）、`input/character.rs`, `frame.rs::DbcsRole/PhysicalCell`, `control.rs::erase_one`等shared primitive / 根拠: F16/20/23/28/30/31/34、architecture Open局所patch
       依存: T5
       AC: AC2, AC4
       検証: 5CCSID/modeのentry目標、DBCS pair/SOSI/末尾/second slot、Either両方向切替/拒否前値保持、Open narrow↔wide/隣接run/insert/Delete/erase、PureとOnlyのspace/Null/dup、bounded failure/secret/retained。continued等未対応を明示拒否

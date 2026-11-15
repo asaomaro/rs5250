@@ -1,0 +1,10 @@
+{
+  "fixture": "crates/tn5250/tests/data/display-edit-only-end.json",
+  "rows": 8,
+  "sha256": "14d6363b1cdb5e1c8a640722c7ff1289e393b4fc0979960586fff2dbb463fe2e",
+  "two_jvm_equal": true,
+  "character_route_pairs": 4,
+  "character_route_semantic_mismatches_without_keyProcessed": 0,
+  "source_jar_sha256": "0db33353452885e019718f5535fe58ba3030a1e3dc65755fd1ccedc56b3b07e6",
+  "scope": "Offline synthetic Only field completion, not live/Session/GUI"
+}
