@@ -35,3 +35,15 @@
 - 決定: constructor Workを3n+3f+hidden範囲長合計+2Two、snapshotは2n+fとして前払い検査する。private/public ControlのDebugはbyteを出さず分類だけにする
 - 理由 / 代替案: allocation後にWork不足を知る経路を作らず、callback/外部counterを使わない。非表示前の構築inputの診断も本文/raw伏せという同じ規則で扱う
 - 影響: T3直接試験/変異/独立点検と両OS87試験で確認。T4もこのwalkerとcall-local予算を再利用し、別の秘匿判定を足さない
+
+## D7: FCW8800の存在状態をnative enumで保持する
+- 背景: T4のFFT再読/追加二JVM観測で、FCW8800はtarget=0でもisCursorProgressField=trueかつcursorProgressOnを有効にする。continued中間/末尾の逆進で標準listに無い現在欄を0番とみなし、target0の欄へ戻る結果が変わる。順方向のfallbackだけからzeroを未指定と判断していたT2/T3設計は不十分だった
+- 決定: progressはOption<usize>からProgression::{None,Sequential,To(usize)}へ変更する。Sequentialが明示FCW8800、Noneが未指定、To(0)は不正。reverse照会ではenabled状態とraw target0（None/Sequentialの両方）の意味を分ける。T4内でproducer/consumer/既存native試験を同時同期する
+- 理由 / 代替案: 実protocolの存在bitと値を別に保持するnative enumであり、旧JSのundefined/null互換ではない。新事実を過去決定より優先する。完全PS BacktabはSO直前再調整/例外が別にあるため、pure FFT用目標も別経路で二run取得した
+- 影響: ZeroProgressFactsのascendingでcursor49/69はdisabled29対enabled9、reverseでdisabled9対enabled89。ShiftFftFactsは全4種1920位置で再現、PSとの差8位置を混ぜない。designのdoccheck上限2を越えて追加roundを作らず、T4独立taskcheckと最終reviewへ変更規則全体を渡す
+
+## D8: 進行機能のglobal状態を欄の存在から導出しない
+- 背景: T4追加原典確認でcursorProgressOnは独立のFFT状態と分かった。rootはflagをreflection設定せず、実addFieldToFFT(8800)→clearFFT→通常/continued4欄を追加した。別JVM2回でclear後もflag=true、進行欄は0、cursor109のprevious=9を確認。欄から導出したfalseなら29になり、D7のpresenceだけでは不十分だった
+- 決定: D7の「欄の任意Progressionからglobal enabledを導出する」案を撤回する。ScreenへNavigationState{cursor_progress:bool}を独立して渡し保持する。newの引数を直接更新し、旧signature wrapper/自動補完は残さない。public snapshotにも安全なmetadataとして同状態をコピーする
+- 理由 / 代替案: ACSが独立した状態を持つならnative側もその構造を持つ。Field Progressionはper-field存在/targetとして引き続き必要で、globalflagとは別責務。clear処理自体は後続datastreamで実装する
+- 影響: T4でfield/model/既存試験/参照をpaired更新。ClearProgressFactsの数値とZeroProgressのenabled true/false全20ケースをnormal目標に含める。完全host/PS dispatcherの挙動と合成FFT stateの観測を混同しない。独立T4 taskcheckと最終reviewへ渡す

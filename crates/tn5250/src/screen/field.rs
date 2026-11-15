@@ -127,6 +127,14 @@ pub enum SelfCheck {
     Mod11,
 }
 
+/// Native progression preserves explicit target-zero presence (FCW8800, decisions D7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Progression {
+    None,
+    Sequential,
+    To(usize),
+}
+
 /// Native construction input contains only metadata; no duplicated field content or stored IDs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FieldSpec {
@@ -137,7 +145,7 @@ pub struct FieldSpec {
     pub dbcs: DbcsType,
     pub continued: ContinuedSegment,
     /// One-based index in the eventual screen's standard field list.
-    pub progress: Option<usize>,
+    pub progress: Progression,
     pub unicode: Option<UnicodeField>,
     pub self_check: Option<SelfCheck>,
 }
@@ -162,7 +170,7 @@ impl FieldSpec {
             || (matches!(self.dbcs, DbcsType::None | DbcsType::Open)
                 && self.self_check.is_some()
                 && self.len > 33)
-            || self.progress == Some(0)
+            || self.progress == Progression::To(0)
         {
             return Err(ScreenError::InvalidField);
         }

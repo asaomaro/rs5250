@@ -1,7 +1,7 @@
 //! Root-observed ACS numeric targets, independent of native metadata implementation.
 use ts5250_tn5250::screen::{
     attributes::DisplayAttribute,
-    field::{ContinuedSegment, DbcsType, Ffw, FieldSpec, SelfCheck},
+    field::{ContinuedSegment, DbcsType, Ffw, FieldSpec, Progression, SelfCheck},
     geometry::Geometry,
     limits::ScreenLimits,
 };
@@ -67,7 +67,7 @@ fn compound_field_lengths_match_actual_acs_validators() {
             attribute: DisplayAttribute::default(),
             dbcs,
             continued: ContinuedSegment::None,
-            progress: None,
+            progress: Progression::None,
             unicode: None,
             self_check,
         };

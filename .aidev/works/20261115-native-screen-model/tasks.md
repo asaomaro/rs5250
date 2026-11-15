@@ -28,8 +28,8 @@ Twoの片側hidden、重なり欄、DBCS/Unicode複合、非表示色情報、�
       対象: 新規 `screen/model.rs`, `screen/mod.rs`, `tests/screen_model.rs`, model整合に必要なfield/limits / 根拠: research F1–F4, design D2/D4, architecture PublicWalker
       依存: T2
       AC: AC1, AC2, AC5
-- [ ] T4: 欄位置/FFT参照・text/row_text・CS境界とphysical span検索を追加する
-      対象: 新規 `screen/{reference,search}.rs`, `screen/mod.rs`, modelのconsumer用内部borrow, `tests/screen_reference.rs`, `tests/data/screen-navigation.json` / 根拠: research F3/F5–F8、design参照/検索
+- [x] T4: 欄位置/FFT参照・text/row_text・CS境界とphysical span検索を追加する
+      対象: 新規 `screen/{reference,search}.rs`, `screen/mod.rs`, modelのconsumer用内部borrow, `screen/field.rs`のProgressionと既存field/model試験（D7のpaired修正）, `tests/screen_reference.rs`, `tests/data/screen-navigation.json` / 根拠: research F3/F5–F8、design参照/検索
       依存: T3
       AC: AC2, AC3, AC5
 - [ ] T5: ACS文字分類の数値表と静的文字規則/host byte検算を追加する

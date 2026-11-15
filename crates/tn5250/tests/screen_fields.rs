@@ -1,3 +1,4 @@
+use ts5250_tn5250::screen::field::Progression;
 use ts5250_tn5250::screen::{
     attributes::DisplayAttribute,
     error::ScreenError,
@@ -15,7 +16,7 @@ fn field(start: usize, len: usize) -> FieldSpec {
         attribute: DisplayAttribute::default(),
         dbcs: DbcsType::None,
         continued: ContinuedSegment::None,
-        progress: None,
+        progress: Progression::None,
         unicode: None,
         self_check: None,
     }
@@ -146,13 +147,18 @@ fn dbcs_signed_and_checksum_length_boundaries_are_explicit() {
 fn optional_metadata_has_native_absence_and_rejects_invalid_zero_values() {
     let g = Geometry::new(2, 40, &ScreenLimits::default()).unwrap();
     let mut f = field(0, 1);
-    for progress in [None, Some(1), Some(usize::MAX)] {
+    for progress in [
+        Progression::None,
+        Progression::Sequential,
+        Progression::To(1),
+        Progression::To(usize::MAX),
+    ] {
         f.progress = progress;
         assert_eq!(f.validate(&g), Ok(()));
     }
-    f.progress = Some(0);
+    f.progress = Progression::To(0);
     assert_eq!(f.validate(&g), Err(ScreenError::InvalidField));
-    f.progress = None;
+    f.progress = Progression::None;
     for (ccsid, max_return_bytes, valid) in [
         (0, None, false),
         (1200, Some(0), false),

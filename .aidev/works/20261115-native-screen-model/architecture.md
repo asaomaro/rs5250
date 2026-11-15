@@ -24,7 +24,7 @@ flowchart TB
 - geometry.rs: checked rows/cols/積、0起点変換、明示wrap。wire申告ScreenSizeと別責務
 - attributes.rs: raw32値/7色とflags。unknown拒否、hidden色保持例外
 - field.rs: FieldSpec/DBCS/continued/progress/Unicode/self-checkとFFW照会。純粋metadataで本文を持たない。範囲/長さ/progressの最終整合はScreen constructorがgeometry/全欄を使い検査
-- model.rs: RawGlyph/CellSpec、owned Screen/PublicScreenとPublicWalker。raw/cells/fieldsの所有、preflight、秘匿closure、safe Debugを集約。内部rawのborrowはpub(crate)以下に限る
+- model.rs: RawGlyph/CellSpec、owned Screen/PublicScreen・独立NavigationStateとPublicWalker。raw/cells/fieldsの所有、preflight、秘匿closure、safe Debugを集約。内部rawのborrowはpub(crate)以下に限る
 - reference.rs: Screenのtext/row_text・欄位置/FFT参照/列区切り。textはPublicWalkerを使う。CSは文字ではなくattribute/attribute-cell metadataだけを使う
 - search.rs: query scalar/prefix表の事前予算とphysical span付き検索。PublicWalker以外から本文を読まない
 - character_class.rs: ACSの観測済BMP range数値。出所/hash/JVM版を追える独立tableで、Java実装やコメントは写さない
@@ -34,7 +34,7 @@ flowchart TB
 ## インターフェース / データモデル
 Geometry/DisplayAttributeは検査済みprivate値。CellSpec/FieldSpecは構築入力であり、Screenへ渡す前にcallerが保持してもScreenのprivate stateへ後から影響しない。RawGlyphは固定小配列でcloneの費用が有限、文字/byteのDebug表示を行わない。
 
-Screenはcell/field定義順をそのまま所有する。constructorのpreflightはinputを借用して行い、失敗はScreenを返さず、元の外部mutable stateやcounterも変更しない。成功後のpublic setterを作らない。field_atは最初に合う宣言を返し、重なりを住所順の並べ替えで隠さない。
+Screenはcell/field定義順をそのまま所有する。cursor progressのglobal状態はNavigationStateとして独立に所有し、Field Progressionの存在から再計算しない（D8）。constructorのpreflightはinputを借用して行い、失敗はScreenを返さず、元の外部mutable stateやcounterも変更しない。成功後のpublic setterを作らない。field_atは最初に合う宣言を返し、重なりを住所順の並べ替えで隠さない。
 
 秘匿cacheはcell属性と全hidden欄範囲の和集合を作り、Two lead/Trailのどちらかがhiddenなら両方へ伝播する。これは保護の派生情報であり、旧glyph二重表現ではない。構築時の費用を課金し、後からstaleになるmutation経路を持たない。PublicWalkerは固定physical cellを1回ずつ返し、hiddenならBlank、visibleならtyped PublicContentを返す。text/search用semantic walkerはこの結果だけからGlyph1scalar/Two span2/Trail省略/control可視文字を生成する。
 

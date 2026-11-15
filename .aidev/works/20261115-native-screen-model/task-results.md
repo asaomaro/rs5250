@@ -20,3 +20,10 @@
 - hiddenは全cell属性/全重複欄の和集合をTwo/Trail両側へ閉じ、row/field境界でもsnapshotの両桁をBlankへ。visible/hidden共にDebugは本文/rawを出さず、無効Controlを含む全256値も分類だけへ伏せる。public fields borrowは本文を持たないmetadataのみ
 - constructorの全新規cache確保前にCells/Fields/RawBytes/unmasked UTF8/Workを検査。Workは実際の欄mask走査も含め3n+3f+hidden範囲長合計+2Two、snapshotは2n+f。出力前のmasked UTF8も検査し、失敗後の再成功/元Screen不変を直接試験
 - 5変異（span OR/hidden欄適用/raw課金/snapshot emit work/globalprogress）を検出・source byte完全復旧後に再pass。独立taskcheck T3 round1 CHECK ok/FINDINGS0。privacy用cacheはimmutable派生情報で、旧glyph等の二重保存ではない
+
+## T4: 画面参照・検索（2026-11-15）
+- FFT欄参照/進行・text/row_text・CS境界・overlap可能なscalar KMP検索を追加。共通masked walkerを使い、検索結果は物理start/exclusive end。query長のprefix/ringだけを持ち、Matches/emit Workの検査前に結果Vecを確保しない
+- actual ACSのFCW8800とclearFFT経路を二JVMで追加確認。D7でProgressionの未指定/Sequential/Toを分け、D8でNavigationState.cursor_progressを欄から独立保持。旧Option adapterや推論による互換入口は置かず、constructorと全呼出側を同時更新
+- 保存numeric目標は通常試験へ分離。受理する6layoutの23040方向比較、SO4種の15360比較、進行状態20ケース、検索48ケースに一致。拒否する2layoutを全位置比較の実績へ算入しない。完全PS keyboard dispatcherは未実装
+- Linux/Windows TN all-targets各95試験、fail0。Windows examples build/test/clippy exit0、Linux fmt/clippyは別途成功。Windows driver t4、ログ /tmp/ts5250-screen-t4-windows.log。数値比較件数をCargo95へ足さない
+- 5変異（欄からglobal推論、text emit Work、KMP overlap、Matches課金、Two span長）を検出しsource byte復旧後に再pass。独立taskcheck T4 round1 CHECK ok/FINDINGS0

@@ -21,24 +21,24 @@ research F1–F13とinternal-anchorsが根拠。特にACSはhost/text/DBCS面と
 ### 属性と欄
 - `DisplayAttribute`はvalidated raw byte20..3Fをprivate保持し、色・反転・下線・点滅・CS・nonDisplayを照会する。unknown byteをDEFAULTへfallbackしない。defaultは明示20
 - 7色とフラグはF4の数値表。hidden2F/37/3Fのhost指定色は保持する情報保持例外（実planeでgreenへ落ちることを二run確認）。nonDisplayはそのまま秘匿に使う。source表の表現は写さず数値と自分の式/表で実装する
-- `FieldSpec`は開始position、表示長、FFW、DisplayAttribute、DBCS種別（None/Only/Pure/Either/Open）、continued segment（None/First/Middle/Last）、progress先（standard-listの1起点番号、Noneなら無指定）、Unicode欄（CCSIDと最大返却byte（Option<u16>）、任意）、self-check（None/Mod10/Mod11）を持つ。文字本文を重複保持しない
+- `FieldSpec`は開始position、表示長、FFW、DisplayAttribute、DBCS種別（None/Only/Pure/Either/Open）、continued segment（None/First/Middle/Last）、progress（Progression::None=未指定、Sequential=FCW8800の存在、To(usize)=standard-listの1起点番号、To(0)は不正、D7）、Unicode欄（CCSIDと最大返却byte（Option<u16>）、任意）、self-check（None/Mod10/Mod11）を持つ。文字本文を重複保持しない
 - FFWは既存wire定数で解釈し、8shift種別・bypass/MDT/dup/auto-enter/field-exit/monocase/mandatory/adjustを照会する。未知reserved bitは元u16に保持し、独自JS enumやexport mapは作らない
-- 欄の開始+長さは画面内・長さ正。Only/Eitherは4以上偶数、Pureは2以上偶数、signedは2以上、None/Openのself-checkは33以下（Only/Pure/Eitherは前記DBCS長規則が優先、D5）。continuedは同一物理行。progress先はscrollbar無しのstandard list（None/Firstだけ）の有効番号。完全continued chain/ENPTUI/wordwrapのediting stateはこの型に捏造せず後続で追加する
+- 欄の開始+長さは画面内・長さ正。Only/Eitherは4以上偶数、Pureは2以上偶数、signedは2以上、None/Openのself-checkは33以下（Only/Pure/Eitherは前記DBCS長規則が優先、D5）。continuedは同一物理行。Toのprogress先はscrollbar無しのstandard list（continued None/Firstだけ）の有効番号。Sequentialはtarget0でも進行機能の存在を保持する。完全continued chain/ENPTUI/wordwrapのediting stateはこの型に捏造せず後続で追加する
 - 宣言順を維持し、並べ替えない。重なる欄を一律拒否せず、field_atは最初に範囲が合う定義を返す。秘匿は重なる全hidden欄の和集合とし、先の可視欄で隠し情報を露出させない。IDはこのScreen内の定義index。旧文字列idや旧保存ID解決を持たない
 
 ### cellと所有/公開境界
 - `CellSpec { content:CellContent, attribute:DisplayAttribute }`。CellContentはNull、Glyph{ch:char,columns:One|Two,raw:RawGlyph}、Trail、Attribute、ShiftOut、ShiftIn、Control(u8)。RawGlyphは1..4byteの固定長小配列+長さ、Debugは長さのみ。未知host文字は表示replacement charと元rawで情報を保てる。raw→textのcodec解釈は将来のproducerが所有し、modelはshapeを検査する
 - attribute cellはDisplayAttributeのrawに対応するもの。SO/SI/controlを文字の私用面や孤立surrogateへ埋めない。Controlのbyte集合は既存is_control_dataの05..0D/16..1Bと、Dup1C/FieldMark1E。00/0E/0F/属性20..3Fはそれぞれ専用variantだけで表す
 - Glyph Twoの直後にはTrailが必要、Trailは直前Twoと対応。行末から次行への隣接は可、最終screen端を超えるpairは拒否。One/Glyphの文字幅をUnicodeだけから推測しない。Null/Shift/Attribute/Controlは1物理桁
-- `Screen::new(geometry,cells:Vec<CellSpec>,fields:Vec<FieldSpec>,limits)`は借用preflightでcell数が積と一致、全metadata/shape/field範囲/progress/累積raw/text/workを検査してから所有する。rawとcellsはprivate、今後の同crateのdatastreamにだけ内部borrowを許す。Screen/CellSpec/FieldSpec/RawGlyph/errorのDebugに文字・raw・queryを出さない
-- `snapshot(&limits)->PublicScreen`は全cellの固定geometryと属性/欄metadataを持つがrawを持たない。hiddenはcell属性または含むいずれかの欄属性で決め、型を問わずBlankとして出す。Twoはlead/Trailのどちらかがhiddenなら両桁をhiddenにする（行/欄境界も同じ）。snapshot/text/searchが同じspan-awareな公開token walkerを使い、片側のchar/Trailだけが残らない。可視Glyphはcharとcolumns、Trail/Shift/Attribute/Controlはtyped metadata。公開scalarを作る前にmaskする。private rawを取り出すpublic escape hatchは作らない
+- `NavigationState { cursor_progress:bool }`は欄とは独立の進行global状態、default=false。`Screen::new(geometry,cells:Vec<CellSpec>,fields:Vec<FieldSpec>,navigation:NavigationState,limits)`は借用preflightでcell数が積と一致、全metadata/shape/field範囲/progress/累積raw/text/workを検査してから所有する。rawとcellsはprivate、今後の同crateのdatastreamにだけ内部borrowを許す。Screen/CellSpec/FieldSpec/RawGlyph/errorのDebugに文字・raw・queryを出さない
+- `snapshot(&limits)->PublicScreen`は全cellの固定geometryと属性/欄metadataを持つがrawを持たない。hiddenはcell属性または含むいずれかの欄属性で決め、型を問わずBlankとして出す。Twoはlead/Trailのどちらかがhiddenなら両桁をhiddenにする（行/欄境界も同じ）。snapshot/text/searchが同じspan-awareな公開token walkerを使い、片側のchar/Trailだけが残らない。可視Glyphはcharとcolumns、Trail/Shift/Attribute/Controlはtyped metadata。公開scalarを作る前にmaskする。snapshotはNavigationStateもmetadataとしてコピーする。private rawを取り出すpublic escape hatchは作らない
 
 ## 振る舞いの詳細
 ### 参照/テキスト/欄
-- `field_at(position) -> Option<FieldId>`、`field(id) -> Option<&FieldSpec>`はmetadataのみ。位置はchecked、ID不存在はNone
+- `field_at(position,&limits) -> Result<Option<FieldId>,ScreenError>`、`field(id) -> Option<&FieldSpec>`はmetadataのみ。位置はchecked、ID不存在はNone
 - `text(&limits)->String`と`row_text(row,&limits)->String`は公開semantic値。可視Glyphを1scalar、Trailを省略し、Null/Shift/Attribute/一般controlはspace（07だけ既存control_data_textに従いDEL）、Dupは'*'、FieldMarkは';'。hiddenは常にspace。trim/改行挿入はしない。row境界で跨ぐTwoはlead側に文字を出す。文字列byte/scalar長を物理位置と呼ばない
-- `next_input_start(position)`と`previous_input_start(position)`はFFTの参照で、完全Tab/Backtabではない。F6の定義順/bypass/continued/standard progressとSO開始+1（open除外）を実装。previousはFFTへcursor-1を渡す意味を安全なchecked/signed計算で表す。PSの直前SO再調整・mandatory/exit/selection・位置0のPS例外はこのAPIの効果に含めず、後続editingの責務とする。eligible無しはNone。参照対象が範囲外となる不整合はerror
-- `column_separators(row)->Vec<usize>`は0..colsの境界index。CSの各cell右端を出し、row先頭のcellが属性桁でなく前行末もCSなら左0を追加。重複無し。hiddenのCSもlayoutとして保持。実dot/line/pixel描画や色設定は後続UI
+- `next_input_start(position,&limits)`と`previous_input_start(position,&limits)`（いずれもResult<Option<usize>,ScreenError>）はFFTの参照で、完全Tab/Backtabではない。F6の定義順/bypass/continued/standard progressとSO開始+1（open除外）を実装。previousはFFTへcursor-1を渡す意味を安全なchecked/signed計算で表す。PSの直前SO再調整・mandatory/exit/selection・位置0のPS例外はこのAPIの効果に含めず、後続editingの責務とする。逆進のenabledは保持するNavigationState.cursor_progressを使い（欄から導出しない、D8）、現在欄がstandard list外ならその番号を0とする。incoming照合のtarget数値はNone/Sequentialとも0として扱う（D7）。eligible無しはNone。参照対象が範囲外となる不整合はerror
+- `column_separators(row,&limits)->Result<Vec<usize>,ScreenError>`は0..colsの境界index。CSの各cell右端を出し、row先頭のcellが属性桁でなく前行末もCSなら左0を追加。重複無し。hiddenのCSもlayoutとして保持。実dot/line/pixel描画や色設定は後続UI
 
 ### 検索
 - `find_text(query:&str, &limits)->Vec<TextMatch{start,end}>`。exact Unicode scalar比較、範囲は0起点物理startとexclusive end。空queryはerror。入力query byte→scalar count/出力量をpreflightし、KMP等の有界線形探索で重なる全matchを画面順に返す

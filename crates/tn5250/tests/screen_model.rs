@@ -1,3 +1,5 @@
+use ts5250_tn5250::screen::field::Progression;
+use ts5250_tn5250::screen::model::NavigationState;
 use ts5250_tn5250::screen::{
     attributes::DisplayAttribute,
     error::{ScreenError, ScreenResource as R},
@@ -35,7 +37,7 @@ fn field(start: usize, len: usize, hidden: bool) -> FieldSpec {
         attribute: attr(if hidden { 0x27 } else { 0x20 }),
         dbcs: DbcsType::None,
         continued: ContinuedSegment::None,
-        progress: None,
+        progress: Progression::None,
         unicode: None,
         self_check: None,
     }
@@ -47,6 +49,7 @@ fn screen(cells: Vec<CellSpec>, fields: Vec<FieldSpec>) -> Result<Screen, Screen
         Geometry::new(1, cells.len().max(1), &l).unwrap(),
         cells,
         fields,
+        NavigationState::default(),
         &l,
     )
 }
@@ -78,7 +81,7 @@ fn physical_columns_do_not_guess_unicode_width_and_pairs_can_cross_rows() {
         cell(C::Trail),
         glyph('A', Columns::One),
     ];
-    let s = Screen::new(g, cells, vec![], &l).unwrap();
+    let s = Screen::new(g, cells, vec![], NavigationState::default(), &l).unwrap();
     let public = s.snapshot(&l).unwrap();
     assert_eq!(s.geometry(), g);
     assert_eq!(public.geometry(), g);
@@ -132,7 +135,13 @@ fn malformed_planes_trails_and_control_domains_are_rejected() {
     let l = ScreenLimits::default();
     let g = Geometry::new(1, 2, &l).unwrap();
     assert!(matches!(
-        Screen::new(g, vec![cell(C::Null)], vec![], &l),
+        Screen::new(
+            g,
+            vec![cell(C::Null)],
+            vec![],
+            NavigationState::default(),
+            &l
+        ),
         Err(ScreenError::InvalidModel)
     ));
     for byte in 0..=u8::MAX {
@@ -207,7 +216,7 @@ fn two_span_privacy_closure_masks_lead_and_trail_for_every_source() {
                 cells[hidden_half].attribute = attr(0x37);
                 vec![]
             };
-            let p = Screen::new(g, cells, fields, &l)
+            let p = Screen::new(g, cells, fields, NavigationState::default(), &l)
                 .unwrap()
                 .snapshot(&l)
                 .unwrap();
@@ -229,24 +238,24 @@ fn field_validation_and_global_standard_progress_are_checked() {
     fields[0].continued = ContinuedSegment::First;
     fields[1].continued = ContinuedSegment::Middle;
     fields[2].continued = ContinuedSegment::Last;
-    fields[0].progress = Some(2);
+    fields[0].progress = Progression::To(2);
     fields[3].dbcs = DbcsType::Only;
     fields[3].unicode = Some(UnicodeField {
         ccsid: 1200,
         max_return_bytes: Some(8),
     });
     assert!(screen(vec![cell(C::Null); 4], fields.clone()).is_ok());
-    fields[0].progress = Some(3);
+    fields[0].progress = Progression::To(3);
     assert!(matches!(
         screen(vec![cell(C::Null); 4], fields.clone()),
         Err(ScreenError::InvalidField)
     ));
-    fields[0].progress = Some(0);
+    fields[0].progress = Progression::To(0);
     assert!(matches!(
         screen(vec![cell(C::Null); 4], fields.clone()),
         Err(ScreenError::InvalidField)
     ));
-    fields[0].progress = None;
+    fields[0].progress = Progression::None;
     fields[3].len = 3;
     assert!(matches!(
         screen(vec![cell(C::Null); 4], fields),
@@ -271,7 +280,16 @@ fn constructor_limits_are_exact_and_include_privacy_cache_work() {
         max_work: 12,
         ..l
     };
-    assert!(Screen::new(g, cells.clone(), fields.clone(), &exact).is_ok());
+    assert!(
+        Screen::new(
+            g,
+            cells.clone(),
+            fields.clone(),
+            NavigationState::default(),
+            &exact
+        )
+        .is_ok()
+    );
     for r in [R::Cells, R::Fields, R::RawBytes, R::TextBytes, R::Work] {
         let mut low = exact;
         match r {
@@ -283,7 +301,7 @@ fn constructor_limits_are_exact_and_include_privacy_cache_work() {
             _ => unreachable!(),
         };
         assert!(
-            matches!(Screen::new(g,cells.clone(),fields.clone(),&low),Err(ScreenError::Limit{resource,..}) if resource==r)
+            matches!(Screen::new(g,cells.clone(),fields.clone(), NavigationState::default(),&low),Err(ScreenError::Limit{resource,..}) if resource==r)
         );
     }
     let g = Geometry::new(1, 4, &l).unwrap();
@@ -299,12 +317,13 @@ fn constructor_limits_are_exact_and_include_privacy_cache_work() {
         max_work: 12,
         ..l
     };
-    assert!(Screen::new(g, cells.clone(), vec![], &exact).is_ok());
+    assert!(Screen::new(g, cells.clone(), vec![], NavigationState::default(), &exact).is_ok());
     assert!(matches!(
         Screen::new(
             g,
             cells,
             vec![],
+            NavigationState::default(),
             &ScreenLimits {
                 max_raw_bytes: 3,
                 ..exact
@@ -326,7 +345,7 @@ fn constructor_limits_are_exact_and_include_privacy_cache_work() {
             _ => unreachable!(),
         };
         assert!(
-            matches!(Screen::new(g,vec![cell(C::Null)],vec![],&z),Err(ScreenError::Limit{resource,..}) if resource==r)
+            matches!(Screen::new(g,vec![cell(C::Null)],vec![], NavigationState::default(),&z),Err(ScreenError::Limit{resource,..}) if resource==r)
         );
     }
 }

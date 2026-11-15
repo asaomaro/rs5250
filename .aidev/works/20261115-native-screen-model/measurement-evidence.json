@@ -41,6 +41,25 @@
       "flags_per_case": 11,
       "bytes": 773485,
       "sha256": "3c3290bb9c86aedbff8abf071a67bfb566f658e622982ac5703551cff8586582"
+    },
+    "ZeroProgressFacts": {
+      "separate_jvms": 2,
+      "equal": true,
+      "bytes": 413,
+      "sha256": "b35c16ad958a5b8943da3d02543e59a16727b043d73e4427a005b795259adc9d"
+    },
+    "ShiftFftFacts": {
+      "separate_jvms": 2,
+      "equal": true,
+      "bytes": 93594,
+      "sha256": "2c920711a68c513f2d9f0c74838efdaca517dbadcbb8b921979eaf11f6e47650"
+    },
+    "ClearProgressFacts": {
+      "separate_jvms": 2,
+      "equal": true,
+      "bytes": 137,
+      "sha256": "0e939526bab5ac11099755f177a07003f5d049db67c5e7201d934f3a00b39e8e",
+      "direct_flag_assignment": false
     }
   },
   "live_metadata": [

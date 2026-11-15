@@ -3,7 +3,7 @@
 use super::{
     attributes::DisplayAttribute,
     error::{ScreenError, ScreenResource as R},
-    field::{ContinuedSegment, FieldSpec},
+    field::{ContinuedSegment, FieldSpec, Progression},
     geometry::Geometry,
     limits::{Budget, ScreenLimits},
 };
@@ -143,9 +143,16 @@ pub struct PublicCell {
     pub attribute: DisplayAttribute,
 }
 
+/// Navigation state can survive field-table clearing; field definitions cannot reconstruct it (D8).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct NavigationState {
+    pub cursor_progress: bool,
+}
+
 /// An owned publication has no raw-bearing member and no mutable connection to the source screen.
 pub struct PublicScreen {
     geometry: Geometry,
+    navigation: NavigationState,
     cells: Vec<PublicCell>,
     fields: Vec<FieldSpec>,
 }
@@ -153,6 +160,10 @@ impl PublicScreen {
     /// Geometry continues to describe physical cells rather than scalar or UTF8 length.
     pub const fn geometry(&self) -> Geometry {
         self.geometry
+    }
+    /// Preserve native navigation state without reconstructing it from the remaining fields.
+    pub const fn navigation(&self) -> NavigationState {
+        self.navigation
     }
     /// Expose only the already-masked raw-free cell sequence.
     pub fn cells(&self) -> &[PublicCell] {
@@ -177,6 +188,7 @@ impl fmt::Debug for PublicScreen {
 /// Validated private storage is immutable; every public content path uses PublicWalker.
 pub struct Screen {
     geometry: Geometry,
+    navigation: NavigationState,
     cells: Vec<CellSpec>,
     fields: Vec<FieldSpec>,
     hidden: Vec<bool>,
@@ -197,6 +209,7 @@ impl Screen {
         geometry: Geometry,
         cells: Vec<CellSpec>,
         fields: Vec<FieldSpec>,
+        navigation: NavigationState,
         limits: &ScreenLimits,
     ) -> Result<Self, ScreenError> {
         if cells.len() != geometry.len() {
@@ -261,7 +274,7 @@ impl Screen {
         }
         for field in &fields {
             budget.charge(R::Work, 1)?;
-            if field.progress.is_some_and(|n| n > standard) {
+            if matches!(field.progress, Progression::To(n) if n > standard) {
                 return Err(ScreenError::InvalidField);
             }
         }
@@ -295,6 +308,7 @@ impl Screen {
         }
         Ok(Self {
             geometry,
+            navigation,
             cells,
             fields,
             hidden,
@@ -303,6 +317,10 @@ impl Screen {
     /// Expose checked physical dimensions without allowing mutation.
     pub const fn geometry(&self) -> Geometry {
         self.geometry
+    }
+    /// Return explicit state independently of any field's progression declaration.
+    pub const fn navigation(&self) -> NavigationState {
+        self.navigation
     }
     /// Declaration order is retained; no text or host-byte member is publicly borrowed.
     pub fn fields(&self) -> &[FieldSpec] {
@@ -322,15 +340,40 @@ impl Screen {
         budget.charge_all(&[(R::Work, self.cells.len()), (R::Work, self.fields.len())])?;
         Ok(PublicScreen {
             geometry: self.geometry,
+            navigation: self.navigation,
             cells: self.public_cells().collect(),
             fields: self.fields.clone(),
         })
+    }
+    /// Row consumers start directly at a checked physical range, without a free skipped-prefix scan.
+    pub(super) fn public_range(
+        &self,
+        start: usize,
+        end: usize,
+    ) -> impl Iterator<Item = PublicCell> + '_ {
+        PublicWalker {
+            screen: self,
+            position: start,
+            end,
+        }
+    }
+    /// Layout-only metadata does not reveal host text or bytes to reference consumers.
+    pub(super) fn is_shift_out(&self, position: usize) -> bool {
+        matches!(self.cells[position].content, CellContent::ShiftOut)
+    }
+    /// Column separators use layout attributes even when text is hidden.
+    pub(super) fn layout(&self, position: usize) -> (DisplayAttribute, bool) {
+        (
+            self.cells[position].attribute,
+            matches!(self.cells[position].content, CellContent::Attribute),
+        )
     }
     /// Future semantic consumers reuse this already-masked traversal rather than accessing private raw.
     pub(super) fn public_cells(&self) -> impl Iterator<Item = PublicCell> + '_ {
         PublicWalker {
             screen: self,
             position: 0,
+            end: self.cells.len(),
         }
     }
 }
@@ -339,11 +382,15 @@ impl Screen {
 struct PublicWalker<'a> {
     screen: &'a Screen,
     position: usize,
+    end: usize,
 }
 impl Iterator for PublicWalker<'_> {
     type Item = PublicCell;
     /// Mask before constructing any public glyph value; a hidden cell's original kind is not exposed.
     fn next(&mut self) -> Option<Self::Item> {
+        if self.position >= self.end {
+            return None;
+        }
         let cell = self.screen.cells.get(self.position)?;
         let content = if self.screen.hidden[self.position] {
             PublicContent::Blank
@@ -366,7 +413,7 @@ impl Iterator for PublicWalker<'_> {
     }
     /// Exact remaining physical count lets bounded snapshot emission allocate once.
     fn size_hint(&self) -> (usize, Option<usize>) {
-        let n = self.screen.cells.len() - self.position;
+        let n = self.end - self.position;
         (n, Some(n))
     }
 }
@@ -392,6 +439,7 @@ mod tests {
                 attribute: DisplayAttribute::new(0x27).unwrap(),
             }],
             vec![],
+            NavigationState::default(),
             &limits,
         )
         .unwrap();
