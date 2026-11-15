@@ -1,0 +1,73 @@
+{
+  "ok": true,
+  "runs": [
+    {
+      "metadata": {
+        "connected": true,
+        "nvt_mode": false,
+        "fields": 2,
+        "rows": 24,
+        "cols": 80,
+        "canary_in_local_frame": true,
+        "changed_field": true
+      },
+      "received_record_shapes": [
+        {
+          "bytes": 73,
+          "opcode": 0
+        },
+        {
+          "bytes": 883,
+          "opcode": 3
+        }
+      ],
+      "actual_connected_vs_unconnected_replay_reply_match": true,
+      "blocked_input_replies": 1,
+      "relay_counters": {
+        "forwarded_after_gate": 0,
+        "blocked_bytes": 19,
+        "forwarded_bytes": 122,
+        "forwarded_calls": 5,
+        "blocked_chunks": 1
+      },
+      "host_input_forwarded": false,
+      "all_post_gate_client_bytes_blocked": true,
+      "payload_or_reply_or_digest_persisted": false,
+      "native_input_implementation_tested": false
+    },
+    {
+      "metadata": {
+        "connected": true,
+        "nvt_mode": false,
+        "fields": 2,
+        "rows": 24,
+        "cols": 80,
+        "canary_in_local_frame": true,
+        "changed_field": true
+      },
+      "received_record_shapes": [
+        {
+          "bytes": 73,
+          "opcode": 0
+        },
+        {
+          "bytes": 883,
+          "opcode": 3
+        }
+      ],
+      "actual_connected_vs_unconnected_replay_reply_match": true,
+      "blocked_input_replies": 1,
+      "relay_counters": {
+        "forwarded_after_gate": 0,
+        "blocked_bytes": 19,
+        "forwarded_bytes": 122,
+        "forwarded_calls": 6,
+        "blocked_chunks": 1
+      },
+      "host_input_forwarded": false,
+      "all_post_gate_client_bytes_blocked": true,
+      "payload_or_reply_or_digest_persisted": false,
+      "native_input_implementation_tested": false
+    }
+  ]
+}
