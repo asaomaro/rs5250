@@ -72,7 +72,7 @@ fn compound_field_lengths_match_actual_acs_validators() {
             self_check,
         };
         assert_eq!(
-            field.validate(&geometry).is_ok(),
+            field.validate_for_creation(&geometry).is_ok(),
             row[4].as_bool().unwrap() && row[5].as_bool().unwrap(),
             "observed metadata {row}"
         );

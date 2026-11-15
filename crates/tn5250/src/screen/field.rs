@@ -150,15 +150,29 @@ pub struct FieldSpec {
     pub self_check: Option<SelfCheck>,
 }
 impl FieldSpec {
-    /// Check local geometry/length rules without inventing global progress targets or editing state.
-    pub fn validate(&self, geometry: &Geometry) -> Result<(), ScreenError> {
+    /// Retained metadata must remain representable and inside its plane, not satisfy fresh-field rules (20261115-native-display-datastream D4).
+    pub fn validate_shape(&self, geometry: &Geometry) -> Result<(), ScreenError> {
         let end = self
             .start
             .checked_add(self.len)
             .ok_or(ScreenError::InvalidField)?;
-        if self.len == 0 || self.start >= geometry.len() || end > geometry.len() {
+        if self.len == 0
+            || self.start >= geometry.len()
+            || end > geometry.len()
+            || self.progress == Progression::To(0)
+        {
             return Err(ScreenError::InvalidField);
         }
+        if let Some(unicode) = self.unicode
+            && (unicode.ccsid == 0 || unicode.max_return_bytes == Some(0))
+        {
+            return Err(ScreenError::InvalidField);
+        }
+        Ok(())
+    }
+    /// Fresh fields additionally obey ACS length and continued-row rules; later FFW updates may retain old lengths.
+    pub fn validate_for_creation(&self, geometry: &Geometry) -> Result<(), ScreenError> {
+        self.validate_shape(geometry)?;
         let valid_dbcs = match self.dbcs {
             DbcsType::Only | DbcsType::Either => self.len >= 4 && self.len.is_multiple_of(2),
             DbcsType::Pure => self.len >= 2 && self.len.is_multiple_of(2),
@@ -166,21 +180,15 @@ impl FieldSpec {
         };
         if !valid_dbcs
             || (self.ffw.shift() == Shift::SignedNumeric && self.len < 2)
-            // Field5250 length checks give DBCS geometry priority over checksum length (native-screen-model decisions D5).
+            // Field5250 length checks give DBCS geometry priority over checksum length (20261115-native-screen-model D5).
             || (matches!(self.dbcs, DbcsType::None | DbcsType::Open)
-                && self.self_check.is_some()
-                && self.len > 33)
-            || self.progress == Progression::To(0)
+                && self.self_check.is_some() && self.len > 33)
         {
             return Err(ScreenError::InvalidField);
         }
+        let end = self.start + self.len;
         if self.continued != ContinuedSegment::None
             && self.start / geometry.cols() != (end - 1) / geometry.cols()
-        {
-            return Err(ScreenError::InvalidField);
-        }
-        if let Some(unicode) = self.unicode
-            && (unicode.ccsid == 0 || unicode.max_return_bytes == Some(0))
         {
             return Err(ScreenError::InvalidField);
         }

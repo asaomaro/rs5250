@@ -53,3 +53,9 @@
 - 決定: fm=null/default accented=falseのcanonical unit幅をprivate numeric tableとして持ち、scalarへまとめる時にunit幅を合計する。Rustの一般Unicode幅へ置き換えない。SBCS GUIの任意FontMetricsでの幅選択は後続UIの未確認とする
 - 理由 / 代替案: 書込みsourceに幅byteは無く、現baseの文字幅だけではACSの54089 wide unit/補助文字Fourを再現できない。field encodingや公開StringにJava char互換層を作る方法は採らない
 - 影響: design/architectureに根拠とprivate ownerを補足。上流doccheck design max2は消化済みのため3回目を起動せず、T6実装taskcheckと最終reviewで追加の具体化を点検する
+
+## D10: 保持shapeからglobal progress走査を除去し、費用を2fへ合わせる
+- 背景: T2で現在のstandard-list数をconstructor制約にしないため、専用の全欄progress検査passが不要になる
+- 決定: 空になった走査を残さず撤去し、Screen constructor Workを3n+2f+hidden長合計+2×wide桁合計へ合わせる。実在するshape欄走査とhidden適用欄走査だけを数える
+- 理由 / 代替案: 古い予算定数を維持する目的の無意味な走査を持たない。maxWorkのexact/one-less試験と全consumer/docを同期する
+- 影響: T2でfield/create/retained/navのpaired試験と共に検証する。保存済み旧数値のfield length真理表自体は変更しない

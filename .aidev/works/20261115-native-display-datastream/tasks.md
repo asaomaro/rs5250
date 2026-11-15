@@ -20,7 +20,7 @@ design/architectureのprivate frame・共有ledger・immutable projectionを順�
       対象: `crates/tn5250/src/screen/model.rs::Columns/Screen::new/PublicWalker`, `reference.rs::text_range`, `search.rs::search_pass`, `validation.rs::check_character_rules`, `tests/screen_model.rs`, `screen_reference.rs`, `screen_validation.rs`、必要なfield/paired呼出側 / 根拠: research F12/F13/F20、design span、D3
       依存: なし
       AC: AC1, AC2, AC4
-- [ ] T2: 新規欄の作成検査と保持shape・未解決progressの参照を分ける
+- [x] T2: 新規欄の作成検査と保持shape・未解決progressの参照を分ける
       対象: `screen/field.rs::FieldSpec::validate`, `model.rs::Screen::new`, `reference.rs::next_input_start`, `tests/screen_fields.rs`, `screen_field_acs.rs`, `screen_model.rs`, `screen_reference.rs`と数値field/update目標 / 根拠: research F14、internal F6、D4
       依存: T1
       AC: AC1, AC2, AC4

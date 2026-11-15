@@ -73,17 +73,22 @@ impl Screen {
                 && let Progression::To(target) = field.progress
             {
                 let mut number = 0;
+                let mut resolved = false;
                 for (id, field) in self.fields().iter().enumerate() {
                     b.charge(R::Work, 1)?;
                     if standard(field) {
                         number += 1;
                         if number == target {
+                            resolved = true;
                             if !field.ffw.bypass() {
                                 return input_start(self, Some(id), &mut b);
                             }
                             break;
                         }
                     }
+                }
+                if !resolved {
+                    return Err(ScreenError::InvalidField);
                 }
             }
         }

@@ -226,9 +226,9 @@ fn two_span_privacy_closure_masks_lead_and_trail_for_every_source() {
     }
 }
 
-/// Global progress counts only standard-list segments and preserves valid Unicode/DBCS combinations.
+/// Retained shapes preserve future targets and field updates; only invalid representations are rejected.
 #[test]
-fn field_validation_and_global_standard_progress_are_checked() {
+fn retained_field_shapes_preserve_unresolved_standard_progress() {
     let mut fields = vec![
         field(0, 4, false),
         field(0, 4, false),
@@ -245,11 +245,8 @@ fn field_validation_and_global_standard_progress_are_checked() {
         max_return_bytes: Some(8),
     });
     assert!(screen(vec![cell(C::Null); 4], fields.clone()).is_ok());
-    fields[0].progress = Progression::To(3);
-    assert!(matches!(
-        screen(vec![cell(C::Null); 4], fields.clone()),
-        Err(ScreenError::InvalidField)
-    ));
+    fields[0].progress = Progression::To(255);
+    assert!(screen(vec![cell(C::Null); 4], fields.clone()).is_ok());
     fields[0].progress = Progression::To(0);
     assert!(matches!(
         screen(vec![cell(C::Null); 4], fields.clone()),
@@ -257,10 +254,7 @@ fn field_validation_and_global_standard_progress_are_checked() {
     ));
     fields[0].progress = Progression::None;
     fields[3].len = 3;
-    assert!(matches!(
-        screen(vec![cell(C::Null); 4], fields),
-        Err(ScreenError::InvalidField)
-    ));
+    assert!(screen(vec![cell(C::Null); 4], fields).is_ok());
 }
 
 /// Constructor accounting includes implicit host bytes and unmasked UTF8, even when publication hides them.
@@ -268,8 +262,8 @@ fn field_validation_and_global_standard_progress_are_checked() {
 fn constructor_limits_are_exact_and_include_privacy_cache_work() {
     let l = ScreenLimits::default();
     let g = Geometry::new(1, 2, &l).unwrap();
-    // Two scalar: raw2/text4, Trail: raw0/text0; field validation/progress/cache scans3, hidden range1.
-    // Cells validation2 + mask init2 + closure scan2 + span reads/writes4 + fields3 + hidden range1 =14.
+    // Two scalar: raw2/text4, Trail: raw0/text0; field validation/cache scans2, hidden range1.
+    // Cells validation2 + mask init2 + closure scan2 + span reads/writes4 + fields2 + hidden range1 =13.
     let cells = vec![glyph('𠀋', Columns::Two), cell(C::Trail)];
     let fields = vec![field(1, 1, true)];
     let exact = ScreenLimits {
@@ -277,7 +271,7 @@ fn constructor_limits_are_exact_and_include_privacy_cache_work() {
         max_fields: 1,
         max_raw_bytes: 2,
         max_text_bytes: 4,
-        max_work: 14,
+        max_work: 13,
         ..l
     };
     assert!(

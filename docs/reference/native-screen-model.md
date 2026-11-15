@@ -11,7 +11,7 @@
 | `Geometry::new(rows, cols, &limits)` | 正の寸法・checked積。位置・row・colは0起点の物理桁。`position`/`row_col`は範囲外を拒否し、`forward`/`backward`だけが一桁wrapする |
 | `DisplayAttribute::new(byte)` | 20..3Fだけを受理。7色、reverse/underline/blink/CS/nonDisplay。既定20、未知値fallback無し |
 | `FieldSpec` / `Ffw` | 定義順の開始位置・表示長・raw FFWと各flag、DBCS/continued/progression/Unicode/検算metadata。本文を重複保持しない |
-| `Screen::new(geometry, cells, fields, navigation, &limits)` | 型付きcellと欄を借用preflightしてから所有。geometryと個数、Two/Trail、control集合、欄範囲・長さ、progress全体参照を検査 |
+| `Screen::new(geometry, cells, fields, navigation, &limits)` | 型付きcellと欄を借用preflightしてから所有。geometryと個数、Two/Trail、control集合、保持欄の範囲・表現shapeを検査 |
 | `snapshot(&limits)` | raw無しの`PublicScreen`。geometry/navigation/欄metadataと秘匿済みcellsを所有 |
 | `field_at(position, &limits)` / `field(id)` | 最初に範囲が合う定義index / 欄metadata。不存在はNone、位置範囲外はerror |
 | `next_input_start` / `previous_input_start` | 位置とlimitsを受けるpure FFT参照。定義順・bypass・continued・進行先とSO開始を扱う。完全Tab/Backtabではない |
@@ -23,7 +23,9 @@ Glyphの`char`と`Columns::{One,Two,Four}`は独立です。補助文字も1scal
 
 4桁spanは[表示命令調査](../../.aidev/works/20261115-native-display-datastream/research.md)F13のUnicode書込実測に基づく拡張です。EBCDICのDBCS補助文字が常に4桁という意味ではなく、producerが占有を明示します。
 
-Progressionは`None`（未指定）、`Sequential`（明示FCW8800のtarget0）、`To(n)`（standard listの1起点番号、0不正）です。標準listはcontinued None/Firstを含み、bypassも番号を占めます。`NavigationState { cursor_progress }`は独立の状態で既定falseです。残る欄から導出しません。ACSでは進行欄追加後にFFTをclearしてもglobal状態が残る経路を観測したため、producerが明示して保持します（D7/D8）。
+Progressionは`None`（未指定）、`Sequential`（明示FCW8800のtarget0）、`To(n)`（standard listの1起点番号、0不正・未定義の将来先も保持可）です。標準listはcontinued None/Firstを含み、bypassも番号を占めます。`NavigationState { cursor_progress }`は独立の状態で既定falseです。残る欄から導出しません。ACSでは進行欄追加後にFFTをclearしてもglobal状態が残る経路を観測したため、producerが明示して保持します（D7/D8）。
+
+FieldSpecの`validate_shape`は正の長さ・plane範囲・表現整合を検査します。`validate_for_creation`は追加で新規欄のDBCS/signed/self-check長やcontinued同行を検査します。Screenは保持shapeだけを要求し、既存FFW更新後の短いsigned欄なども表せます。未定義のprogress先をforward参照した時点で、有限走査後にInvalidFieldを返します。新規作成の長さ真理表をすべての保持状態の条件にしていません（表示命令work D4/D10）。
 
 ## 秘匿と意味文字
 
@@ -47,7 +49,7 @@ cell属性と重なる**すべて**のhidden欄をORし、wide glyphのどこか
 
 値0も有効です。和・積はcheckedで、overflowもtyped limit errorです。callerが渡す初期Vecの確保は保証外ですが、内部cache/索引/出力の新規確保前に費用を検査します。失敗で部分snapshot/matchを返さず、immutable Screenと外部counterは変更しません。WireLimitsは別の通信資源で、画面へ流用しません。
 
-constructorのWorkは`3n + 3f + hidden欄の長さ合計 + 2×wide spanの桁数合計`、snapshotは`2n + f`です。nはcell数、fは欄数。constructorのrawはGlyphのraw長、構造cellは1byte、Trailは0。TextBytesは秘匿前のsemantic UTF8費用です。公開出力ではmasked値を改めて計数します。
+constructorのWorkは`3n + 2f + hidden欄の長さ合計 + 2×wide spanの桁数合計`、snapshotは`2n + f`です。nはcell数、fは欄数。constructorのrawはGlyphのraw長、構造cellは1byte、Trailは0。TextBytesは秘匿前のsemantic UTF8費用です。公開出力ではmasked値を改めて計数します。
 
 text/row_textは対象物理範囲をcount→emitしWorkはその2倍です。rowは直接rangeを走査し、prefixを無料でskipする処理はありません。欄参照/移動は同一call-local Budgetで各走査を課金します。CSはWork `2 + 2×cols`と出力件数を検査します。
 

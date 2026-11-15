@@ -96,13 +96,14 @@ fn build_state(
     .unwrap()
 }
 
-/// Valid layouts compare all positions/directions; out-of-standard progress is rejected, not clamped.
+/// Every retained layout is accepted; selecting an unresolved target produces a bounded typed failure.
 #[test]
 fn fft_declaration_order_and_progress_match_all_saved_acs_positions() {
     let data = facts();
     let l = ScreenLimits::default();
     let mut accepted = 0;
     let mut checks = 0;
+    let mut errors = 0;
     for layout in data["layouts"].as_array().unwrap() {
         let fields = layout_fields(&layout["fields"]);
         let result = Screen::new(
@@ -114,21 +115,22 @@ fn fft_declaration_order_and_progress_match_all_saved_acs_positions() {
             },
             &l,
         );
-        if !layout["native_model_accepted"].as_bool().unwrap() {
-            assert!(matches!(result, Err(ScreenError::InvalidField)));
-            continue;
-        }
         let s = result.unwrap();
         accepted += 1;
         assert_eq!(layout["positions"].as_array().unwrap().len(), 1920);
         for row in layout["positions"].as_array().unwrap() {
             let pos = row[0].as_u64().unwrap() as usize;
-            assert_eq!(
-                s.next_input_start(pos, &l).unwrap(),
-                Some(row[1].as_u64().unwrap() as usize),
-                "next layout{} pos{pos}",
-                layout["layout"]
-            );
+            if row[1].as_str() == Some("range_exception") {
+                assert_eq!(s.next_input_start(pos, &l), Err(ScreenError::InvalidField));
+                errors += 1;
+            } else {
+                assert_eq!(
+                    s.next_input_start(pos, &l).unwrap(),
+                    Some(row[1].as_u64().unwrap() as usize),
+                    "next layout{} pos{pos}",
+                    layout["layout"]
+                );
+            }
             assert_eq!(
                 s.previous_input_start(pos, &l).unwrap(),
                 Some(row[2].as_u64().unwrap() as usize),
@@ -138,8 +140,9 @@ fn fft_declaration_order_and_progress_match_all_saved_acs_positions() {
             checks += 2;
         }
     }
-    assert_eq!(accepted, 6);
-    assert_eq!(checks, 23040);
+    assert_eq!(accepted, 8);
+    assert_eq!(checks, 30720);
+    assert_eq!(errors, 8);
 }
 
 /// Pure FFT SO handling is tested separately from the PS dispatcher and its lookbehind exceptions.
@@ -551,4 +554,44 @@ fn four_column_search_and_row_text_use_the_full_physical_span() {
         s.find_text("    ", &l).unwrap(),
         [TextMatch { start: 1, end: 5 }]
     );
+}
+
+/// Unresolved targets remain queryable metadata; only selecting the target fails, with cumulative bounded work.
+#[test]
+fn retained_updates_and_unresolved_forward_progress_do_not_corrupt_publication() {
+    let l = ScreenLimits::default();
+    let mut f = field(0, 1);
+    f.ffw = Ffw::new(0x4700);
+    f.progress = Progression::To(255);
+    let s = build(
+        1,
+        3,
+        vec![glyph('1', Columns::One), cell(C::Null), cell(C::Null)],
+        vec![f],
+    );
+    assert_eq!(s.field(0), Some(&f));
+    assert_eq!(s.snapshot(&l).unwrap().fields(), [f]);
+    assert_eq!(s.text(&l).unwrap(), "1  ");
+    assert_eq!(
+        s.next_input_start(0, &ScreenLimits { max_work: 1, ..l }),
+        Err(ScreenError::Limit {
+            resource: R::Work,
+            limit: 1
+        })
+    );
+    assert_eq!(
+        s.next_input_start(0, &ScreenLimits { max_work: 2, ..l }),
+        Err(ScreenError::InvalidField)
+    );
+    assert_eq!(s.next_input_start(1, &l), Ok(Some(0)));
+    assert_eq!(s.previous_input_start(0, &l), Ok(Some(0)));
+    assert_eq!(s.next_input_start(0, &l), Err(ScreenError::InvalidField));
+    assert_eq!(s.snapshot(&l).unwrap().fields(), [f]);
+    let mut a = field(0, 1);
+    a.progress = Progression::To(2);
+    let mut b = field(1, 1);
+    b.ffw = Ffw::new(0x2000);
+    let s = build(1, 3, vec![cell(C::Null); 3], vec![a, b, field(2, 1)]);
+    assert_eq!(s.next_input_start(0, &l), Ok(Some(2)));
+    assert!(!format!("{s:?}").contains("Glyph"));
 }

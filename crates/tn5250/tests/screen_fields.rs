@@ -55,7 +55,7 @@ fn ffw_preserves_raw_and_interprets_all_modes_and_flags() {
 fn field_ranges_are_checked_without_wrap_or_overflow() {
     let g = Geometry::new(2, 40, &ScreenLimits::default()).unwrap();
     for (start, len) in [(0, 1), (79, 1), (0, 80), (39, 2)] {
-        assert_eq!(field(start, len).validate(&g), Ok(()));
+        assert_eq!(field(start, len).validate_for_creation(&g), Ok(()));
     }
     for (start, len) in [
         (0, 0),
@@ -66,7 +66,7 @@ fn field_ranges_are_checked_without_wrap_or_overflow() {
         (1, usize::MAX),
     ] {
         assert_eq!(
-            field(start, len).validate(&g),
+            field(start, len).validate_for_creation(&g),
             Err(ScreenError::InvalidField)
         );
     }
@@ -77,12 +77,12 @@ fn field_ranges_are_checked_without_wrap_or_overflow() {
     ] {
         let mut f = field(0, 40);
         f.continued = continued;
-        assert_eq!(f.validate(&g), Ok(()));
+        assert_eq!(f.validate_for_creation(&g), Ok(()));
         f.start = 40;
-        assert_eq!(f.validate(&g), Ok(()));
+        assert_eq!(f.validate_for_creation(&g), Ok(()));
         f.start = 39;
         f.len = 2;
-        assert_eq!(f.validate(&g), Err(ScreenError::InvalidField));
+        assert_eq!(f.validate_for_creation(&g), Err(ScreenError::InvalidField));
     }
 }
 
@@ -105,19 +105,19 @@ fn dbcs_signed_and_checksum_length_boundaries_are_explicit() {
                 DbcsType::Pure => len >= 2 && len % 2 == 0,
                 _ => true,
             };
-            assert_eq!(f.validate(&g).is_ok(), valid, "{dbcs:?} {len}");
+            assert_eq!(f.validate_for_creation(&g).is_ok(), valid, "{dbcs:?} {len}");
             f.unicode = Some(UnicodeField {
                 ccsid: 1200,
                 max_return_bytes: None,
             });
-            assert_eq!(f.validate(&g).is_ok(), valid);
+            assert_eq!(f.validate_for_creation(&g).is_ok(), valid);
         }
     }
     let mut f = field(0, 1);
     f.ffw = Ffw::new(0x700);
-    assert_eq!(f.validate(&g), Err(ScreenError::InvalidField));
+    assert_eq!(f.validate_for_creation(&g), Err(ScreenError::InvalidField));
     f.len = 2;
-    assert_eq!(f.validate(&g), Ok(()));
+    assert_eq!(f.validate_for_creation(&g), Ok(()));
     for kind in [SelfCheck::Mod10, SelfCheck::Mod11] {
         for dbcs in [
             DbcsType::None,
@@ -130,14 +130,14 @@ fn dbcs_signed_and_checksum_length_boundaries_are_explicit() {
             f.dbcs = dbcs;
             f.self_check = Some(kind);
             assert_eq!(
-                f.validate(&g).is_ok(),
+                f.validate_for_creation(&g).is_ok(),
                 matches!(dbcs, DbcsType::Only | DbcsType::Pure | DbcsType::Either)
             );
         }
         for len in [1, 2, 32, 33, 34, 40] {
             let mut f = field(0, len);
             f.self_check = Some(kind);
-            assert_eq!(f.validate(&g).is_ok(), len <= 33);
+            assert_eq!(f.validate_for_creation(&g).is_ok(), len <= 33);
         }
     }
 }
@@ -154,10 +154,10 @@ fn optional_metadata_has_native_absence_and_rejects_invalid_zero_values() {
         Progression::To(usize::MAX),
     ] {
         f.progress = progress;
-        assert_eq!(f.validate(&g), Ok(()));
+        assert_eq!(f.validate_for_creation(&g), Ok(()));
     }
     f.progress = Progression::To(0);
-    assert_eq!(f.validate(&g), Err(ScreenError::InvalidField));
+    assert_eq!(f.validate_for_creation(&g), Err(ScreenError::InvalidField));
     f.progress = Progression::None;
     for (ccsid, max_return_bytes, valid) in [
         (0, None, false),
@@ -170,9 +170,65 @@ fn optional_metadata_has_native_absence_and_rejects_invalid_zero_values() {
             ccsid,
             max_return_bytes,
         });
-        assert_eq!(f.validate(&g).is_ok(), valid);
+        assert_eq!(f.validate_for_creation(&g).is_ok(), valid);
     }
     let debug = format!("{f:?}");
     assert!(debug.contains("FieldSpec"));
     assert!(!debug.contains("String"));
+}
+
+/// Metadata retained after FFW changes is not a fresh creation request, but every shape still fits its plane.
+#[test]
+fn retained_shape_is_separate_from_fresh_field_creation() {
+    let g = Geometry::new(2, 40, &ScreenLimits::default()).unwrap();
+    let mut zero_target = field(0, 1);
+    zero_target.progress = Progression::To(0);
+    assert_eq!(
+        zero_target.validate_shape(&g),
+        Err(ScreenError::InvalidField)
+    );
+    let mut values = Vec::new();
+    let mut signed = field(0, 1);
+    signed.ffw = Ffw::new(0x4700);
+    signed.progress = Progression::To(255);
+    values.push(signed);
+    for dbcs in [DbcsType::Only, DbcsType::Pure, DbcsType::Either] {
+        let mut f = field(0, 1);
+        f.dbcs = dbcs;
+        values.push(f);
+    }
+    let mut checksum = field(0, 34);
+    checksum.self_check = Some(SelfCheck::Mod10);
+    values.push(checksum);
+    let mut continued = field(39, 2);
+    continued.continued = ContinuedSegment::Middle;
+    values.push(continued);
+    for f in values {
+        assert_eq!(f.validate_shape(&g), Ok(()));
+        assert_eq!(f.validate_for_creation(&g), Err(ScreenError::InvalidField));
+    }
+    for mut f in [
+        field(0, 0),
+        field(79, 2),
+        field(usize::MAX, 2),
+        field(1, usize::MAX),
+    ] {
+        assert_eq!(f.validate_shape(&g), Err(ScreenError::InvalidField));
+        f.progress = Progression::To(0);
+        assert_eq!(f.validate_shape(&g), Err(ScreenError::InvalidField));
+    }
+    for unicode in [
+        UnicodeField {
+            ccsid: 0,
+            max_return_bytes: None,
+        },
+        UnicodeField {
+            ccsid: 1200,
+            max_return_bytes: Some(0),
+        },
+    ] {
+        let mut f = field(0, 1);
+        f.unicode = Some(unicode);
+        assert_eq!(f.validate_shape(&g), Err(ScreenError::InvalidField));
+    }
 }

@@ -23,7 +23,7 @@ D3–D7に従う。wireのRecordは意味検証済みと見なさず、この層
 ### 画面spanと保持shape
 - `Columns`をOne/Two/Fourとし`count()->usize`を持たせる。4桁はUnicode補助文字の物理占有であり、文字列にsurrogate/余分なspaceを足さない。Glyphは1 scalar、後続`count-1`桁はTrail。最終plane端を跨ぐspanは拒否し、行跨ぎは可
 - spanのどこかがhiddenなら全桁をBlankへ閉じる。snapshot/text/searchは同じwalker。検索endはlead+count。row_textはlead側のrowだけにscalarを出す。constructor形検査はforwardな残Trail数で検査する
-- model Workは`3n+3f+hidden欄長合計+2×wide spanの桁数合計`。snapshotは従来`2n+f`。wideはTwo/Four。shape/費用/Debug/検索/文字formの全consumerと試験を同taskで変更する
+- model Workは`3n+2f+hidden欄長合計+2×wide spanの桁数合計`。snapshotは従来`2n+f`。wideはTwo/Four。shape/費用/Debug/検索/文字formの全consumerと試験を同taskで変更する
 - FieldSpecの`validate_shape(geometry)`は正の長さ/checked範囲、型の表現整合（To0、Unicode明示ccsid0/return Some0等）を検査する。保持stateを新規作成時のsigned/DBCS長さ等で拒否しない。`validate_for_creation`は従来270目標の新規作成規則を持ち、datastreamの新欄作成が呼ぶ
 - Screen constructorはshapeを使い、Toの現在standard-list数上限を要求しない。forward progressが未存在のtargetを実際に参照した場合はboundedなInvalidFieldを返す。targetが存在してbypassの場合のfallbackと、previousの有限比較は維持する
 - 静的CharacterFormのUnicodeはOne/Two/Four。Only/PureではTwo/Fourを要求し、全formで宣言spanが欄内に収まることを検査。Dbcs formは引き続き2桁、Sbcsは1桁。意味文字とencoding/物理占有を混同しない。max_return_bytesの全欄返却検査は後続READへ残す

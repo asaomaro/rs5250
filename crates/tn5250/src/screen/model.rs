@@ -4,7 +4,7 @@
 use super::{
     attributes::DisplayAttribute,
     error::{ScreenError, ScreenResource as R},
-    field::{ContinuedSegment, FieldSpec, Progression},
+    field::FieldSpec,
     geometry::Geometry,
     limits::{Budget, ScreenLimits},
 };
@@ -263,25 +263,12 @@ impl Screen {
             };
             budget.charge_all(&[(R::RawBytes, raw), (R::TextBytes, text)])?;
         }
-        let mut standard = 0;
         let mut hidden_work = 0;
         for field in &fields {
             budget.charge(R::Work, 1)?;
-            field.validate(&geometry)?;
-            if matches!(
-                field.continued,
-                ContinuedSegment::None | ContinuedSegment::First
-            ) {
-                standard += 1;
-            }
+            field.validate_shape(&geometry)?;
             if field.attribute.non_display() {
                 hidden_work = limits.checked_add(R::Work, hidden_work, field.len)?;
-            }
-        }
-        for field in &fields {
-            budget.charge(R::Work, 1)?;
-            if matches!(field.progress, Progression::To(n) if n > standard) {
-                return Err(ScreenError::InvalidField);
             }
         }
         // Cache initialization, every closure comparison and all wide-span reads/writes are reserved before allocation.
