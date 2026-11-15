@@ -44,7 +44,7 @@ design/architectureのprivate frame・共有ledger・immutable projectionを順�
       対象: 新規 `datastream/saved.rs`, apply/frame/control/limitsのinactive・dirty owner、query effectsと既存GDS builder呼出、native save/read/query/effects試験とnumeric save/control切出し / 根拠: research F9/F10/F19、internal F3、design保存subset/D6
       依存: T6
       AC: AC1, AC2, AC3, AC4
-- [ ] T8: 両OS全体・compiled/native・live RAM比較と公開/親引継ぎを確定する
+- [x] T8: 両OS全体・compiled/native・live RAM比較と公開/親引継ぎを確定する
       対象: workspace/tests、新規bounded `crates/tn5250/examples/display_probe.rs` 等の検証入口、既存native/Windows wrappers実行、新規 `docs/reference/native-display-datastream.md`, native-screen-model/README/AGENTS、親T10計画、work検証/後続記録 / 根拠: research F7/F8、architecture申し送り、design AC対応
       依存: T7
       AC: AC1, AC2, AC3, AC4, AC5, AC6

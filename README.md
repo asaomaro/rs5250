@@ -2,7 +2,7 @@
 
 RustとTauriのOS WebViewで、Node.jsを使わない端末製品を開発しています。**新規ユーザー向け**です。旧Node.js版のAPI・設定形式・TSライブラリとの互換層や初回移行処理は持ちません。必要なコンバータは別プログラムとして扱います。
 
-現在はRust HTTP/Tauriの起動基盤、base/EBCDIC/SCS、TN5250のpure wireとnative画面モデル・参照/静的入力検査を実装しています。端末の直接接続・完全命令適用/編集/Session・設定保存・ホストサーバー・認証計算・MCP等は未完成です。基盤画面に接続機能はありません。
+現在はRust HTTP/Tauriの起動基盤、base/EBCDIC/SCS、TN5250のpure wireとnative画面モデル・参照/静的入力検査、標準表示命令・DBCS/Unicode・native自己保存/復元を実装しています。端末の直接接続・完全命令適用/編集/Session・設定保存・ホストサーバー・認証計算・MCP等は未完成です。基盤画面に接続機能はありません。
 
 ## 起動
 
@@ -52,9 +52,9 @@ smokeは子プロセスをNode無しPATHで実行します。空の基盤画面�
 | base | SQLのUTF8 byte offset、String要約、immutableログcontextと共有sink、識別子/CSV/文字幅/診断 | [baseの境界](docs/reference/base-support-compatibility.md) |
 | ebcdic | raw wire codecとString保存API、ISO8859-1の819、独立したIBM932/943数値表 | [文字コード](docs/reference/ebcdic-compatibility.md) |
 | scs | String本文/HTML、char印字、意味文字対応raw、物理印字履歴/分数罫線、UTF8 byte予算 | [SCSの仕様とnative検査](docs/reference/scs-compatibility.md) |
-| tn5250 | Telnet/GDS、特殊装置名、startup/NVT、ENV/認証待機、owned event。checked画面/欄、秘匿snapshot、FFT参照/検索、静的文字規則/host byte検算 | [wireの境界](docs/reference/tn5250-wire-compatibility.md) / [native画面の境界](docs/reference/native-screen-model.md) |
+| tn5250 | Telnet/GDS、特殊装置名、startup/NVT、ENV/認証待機、owned event。checked画面/欄、秘匿snapshot、FFT参照/検索、静的文字規則/host byte検算、GDS表示命令・message継続・DBCS/Unicode・native保存/復元 | [wireの境界](docs/reference/tn5250-wire-compatibility.md) / [native画面の境界](docs/reference/native-screen-model.md) / [表示datastreamとRAM検証probe](docs/reference/native-display-datastream.md) |
 
-通常のCargo試験はNode・原版・ACSを起動しません。SCSの合成4ケース85操作はLinux GTK/WebKitの専用XvfbとWindows WebView2で確認済みです。これはOS印刷やアプリへのスプール結線の完了ではありません。各領域の最新検証は [native整理の記録](.aidev/works/20261115-native-fresh-install/task-results.md) を参照してください。
+通常のCargo試験はNode・原版・ACSを起動しません。SCSの合成4ケース85操作はLinux GTK/WebKitの専用XvfbとWindows WebView2で確認済みです。これはOS印刷やアプリへのスプール結線の完了ではありません。初期native整理の検証は [当時の記録](.aidev/works/20261115-native-fresh-install/task-results.md)、現在の表示層の境界は [native datastream](docs/reference/native-display-datastream.md) を参照してください。
 
 ## 開発と参照
 

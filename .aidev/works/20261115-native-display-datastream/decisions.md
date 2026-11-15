@@ -239,3 +239,17 @@
 - 決定: 完全なWSF長さ>=4という既存preflightを通った72は、長さ6だけflagを解釈し、それ以外はreply intent無しでpendingRead/read_pendingを解除する。unknown major/subtypeや不完全なoperandの拒否は維持する
 - 理由 / 代替案: 数値fixtureのサンプルをprotocolの全有効範囲と取り違えない。4/5/7/8/20/255で既存READが解除されreply effectが無いことを直接検証し、旧分岐へ戻す変異がassert失敗することを確認した
 - 影響: CLI report1後にrootが修正。taskcheckは2/2上限を守り3回目は起動しない。最後の小さい分岐修正は直接試験・変異・両OSで確認し、正式60 reviewへ引き継ぐ
+
+
+## D38: T8の比較probeは有界stdinと一時的な公開文字digestを使う
+- 背景: 同一実機GDSの適用をACSとnativeで比較するが、実画面や秘密・識別子をfixture/logへ残せない
+- 決定: 新規検証exampleはversion1 JSON・stdin最大1MiB・4096steps・record最大65535byte。startup opcode0は表示適用から明示的にroute除外する。公開snapshotを使い、全欄の宣言範囲（bypassを含む）とhiddenをspan閉包でマスクする。domain `ts5250-display-public-v1\0`、geometry各u16BE、各physical scalarのu32BEをSHA256へ渡す。sha2は既存lock版のdev依存だけとする
+- 理由 / 代替案: 実機入力/文字列/field値を引数や永続ファイルへ渡さずRAM内だけで比較する。liveではdigest自体も保存せず一致boolと安全metadataを記録する。原典側がSBCS/Oneであることを別に確認し、FFW/色/完全controlや未実装Sessionまで比較したと広げない
+- 影響: T8実装者がprobe/公開手順、rootが原典側comparator/実機/両OS/native検証を所有する。startup routeは成功apply件数に含めない
+
+
+## D39: live比較はcanonical ACS設定とactual host表示の範囲で判定する
+- 背景: T8初版観測はmetadata用ACS設定を流用してNullPointerExceptionとなり、比較を成立させられなかった
+- 決定: D21のFullUnicode=trueを明示し、ACS実値も検査して2接続を取り直す。同一incoming GDSを両OSへRAM経由で渡し、全入力欄masked公開文字digest/geometry/FFT件数を比較する。sourceのOne/未mask control無しとpositive非blankを別に確認する
+- 理由 / 代替案: 初期local buffer、例外run、startup route、単なる数値0を実表示合格に含めない。payloadとdigest自体は残さず一致boolだけ保存する
+- 影響: F62/安全receiptへ成功2runを記録。比較scopeは匿名SBCS表示の受信適用であり、完全Sessionや新UIの完了には広げない

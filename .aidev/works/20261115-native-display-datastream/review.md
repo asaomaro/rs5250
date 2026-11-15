@@ -26,3 +26,9 @@
 - T5: Cancelの固定byte列生成を既存GDS builderへ揃え、D15の所有元を一つにする
 
 - T5 round2: 指摘なし。WCC順序修正とroot補足のCancel/空GDS6・7/builder利用を含む最終差分で、rollback・所有・累積費用・固定診断を再点検
+
+- [nit][conv:-] docs/reference/native-display-datastream.md のstdout無し保証を最終I/Oまで広げていた / 対応: schema/処理/上限失敗に限定し、最終write失敗の部分出力と受信側exit/JSON検査を明記（T8・ラウンド1）
+
+T8ラウンド2: CHECK ok / FINDINGS 0。最終stdout失敗の保証範囲を訂正済み。Windows帳票GUIの環境競合は未合格・確認待ちとして保持し、T8チェック/commitと正式test/review/deliverはまだ実施しない。
+
+T8 Windows帳票GUI追記: ユーザー操作停止後の元スクリプトが4cases/85steps・trustedInput/documentFocus/noNodePath=trueで成功。T8検証待ちを解消し、実装変更なしでタスクcommitと後続工程へ進む。先行2runの環境失敗はt8-validation.mdに保持する。

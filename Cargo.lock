@@ -3862,7 +3862,9 @@ dependencies = [
 name = "ts5250-tn5250"
 version = "0.1.0"
 dependencies = [
+ "serde",
  "serde_json",
+ "sha2",
  "ts5250-base",
  "ts5250-ebcdic",
 ]

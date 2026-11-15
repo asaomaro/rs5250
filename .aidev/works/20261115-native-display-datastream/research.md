@@ -133,3 +133,5 @@ Q1–Q5の設計に必要な標準表示境界・物理4桁・作成/保持metad
 - 実機はGDS実受信とFFT/geometryに限る。新native適用後の同一受信の比較は実装後にRAM経由で行い、画面payloadをfixtureへ保存しない
 
 物理byte/UTF16 unit/Unicode scalar/UTF8 byte/物理spanを別に扱う。公的/保存用のJS互換unit配列を作らず、不可欠なwire UTF16はprivateな型として保持する。新private stateはwire更新に必要なraw/overlayと派生公開画面の責務を分け、単なる旧plane公開を移植しない。予算は命令/展開/保存/応答と画面費用を共有した上限内で検査し、atomicな更新を設計する
+
+- F62（T8）: root所有RAM proxyで同一匿名実機受信をACS FullUnicode=trueとLinux/Windowsのcompiled display_probeへ適用、独立した2接続で再確認。actual GDS startup73byte/opcode0を表示適用外へroute、display891byte/opcode3を1件適用。両回とも接続中の24×80/FFT2/HACL presentation57、非blank579、全入力欄宣言138桁masked。各OSのgeometry/field数/masked公開文字digestがACSと一致した。source側DBCS/UnicodeのOne範囲と未mask control無しを別検査し、このSBCS画面だけへ限定。payload/text/識別子/live digestは保存せず、`live-display-comparison.json` は安全metadataと一致boolだけ。初版観測は既存metadata用ACS設定のままでNullPointerExceptionとなり比較不成立、D21どおりFullUnicodeを明示・実値確認してから成功2runを取り直した。完全Session/READ送信/認証/入力/保存echo/IME/色・FFW全体の一致ではない

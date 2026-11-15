@@ -1,0 +1,50 @@
+[
+  {
+    "name": "all-declared-field-mask",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t8-probe-mutation-all-declared-field-mask.log",
+    "source_before_sha256": "3502a25334af1b63fed87368d9716e6f5a7f897002d52803a4d3c65d757ccff8",
+    "restored_exact": true
+  },
+  {
+    "name": "span-mask-closure",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t8-probe-mutation-span-mask-closure.log",
+    "source_before_sha256": "3502a25334af1b63fed87368d9716e6f5a7f897002d52803a4d3c65d757ccff8",
+    "restored_exact": true
+  },
+  {
+    "name": "digest-domain",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t8-probe-mutation-digest-domain.log",
+    "source_before_sha256": "3502a25334af1b63fed87368d9716e6f5a7f897002d52803a4d3c65d757ccff8",
+    "restored_exact": true
+  },
+  {
+    "name": "duplicate-key-rejection",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t8-probe-mutation-duplicate-key-rejection.log",
+    "source_before_sha256": "3502a25334af1b63fed87368d9716e6f5a7f897002d52803a4d3c65d757ccff8",
+    "restored_exact": true
+  },
+  {
+    "name": "startup-routing",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t8-probe-mutation-startup-routing.log",
+    "source_before_sha256": "3502a25334af1b63fed87368d9716e6f5a7f897002d52803a4d3c65d757ccff8",
+    "restored_exact": true
+  },
+  {
+    "name": "stdin-byte-plus-one",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t8-probe-mutation-stdin-byte-plus-one.log",
+    "source_before_sha256": "3502a25334af1b63fed87368d9716e6f5a7f897002d52803a4d3c65d757ccff8",
+    "restored_exact": true
+  }
+]

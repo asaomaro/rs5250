@@ -1,0 +1,135 @@
+{
+  "ok": true,
+  "runs": [
+    {
+      "metadata": {
+        "no_unmasked_control_data": true,
+        "one_columns_only": true,
+        "nonblank_unmasked_cells": 579,
+        "masked_cells": 138,
+        "full_unicode": true,
+        "connected": true,
+        "rows": 24,
+        "cols": 80,
+        "fields": 2,
+        "hacl_presentation_fields": 57,
+        "all_fields_in_bounds": true,
+        "all_coordinates_roundtrip": true,
+        "automatic_signon": false,
+        "host_input_sent": false
+      },
+      "received_record_shapes": [
+        {
+          "bytes": 73,
+          "gds": true,
+          "opcode": 0,
+          "header": 11,
+          "flag1": 96,
+          "flag2": 6,
+          "body_bytes": 62,
+          "esc_adjacencies": 0
+        },
+        {
+          "bytes": 891,
+          "gds": true,
+          "opcode": 3,
+          "header": 10,
+          "flag1": 0,
+          "flag2": 0,
+          "body_bytes": 881,
+          "esc_adjacencies": 6
+        }
+      ],
+      "native_comparisons": [
+        {
+          "platform": "linux",
+          "applied_records": 1,
+          "startup_routed_out": 1,
+          "geometry_match": true,
+          "field_count_match": true,
+          "masked_public_text_match": true,
+          "one_column_scope_confirmed": true,
+          "nonblank_host_content_confirmed": true
+        },
+        {
+          "platform": "windows",
+          "applied_records": 1,
+          "startup_routed_out": 1,
+          "geometry_match": true,
+          "field_count_match": true,
+          "masked_public_text_match": true,
+          "one_column_scope_confirmed": true,
+          "nonblank_host_content_confirmed": true
+        }
+      ],
+      "payload_persisted": false,
+      "screen_digest_persisted": false,
+      "host_input_sent": false
+    },
+    {
+      "metadata": {
+        "no_unmasked_control_data": true,
+        "one_columns_only": true,
+        "nonblank_unmasked_cells": 579,
+        "masked_cells": 138,
+        "full_unicode": true,
+        "connected": true,
+        "rows": 24,
+        "cols": 80,
+        "fields": 2,
+        "hacl_presentation_fields": 57,
+        "all_fields_in_bounds": true,
+        "all_coordinates_roundtrip": true,
+        "automatic_signon": false,
+        "host_input_sent": false
+      },
+      "received_record_shapes": [
+        {
+          "bytes": 73,
+          "gds": true,
+          "opcode": 0,
+          "header": 11,
+          "flag1": 96,
+          "flag2": 6,
+          "body_bytes": 62,
+          "esc_adjacencies": 0
+        },
+        {
+          "bytes": 891,
+          "gds": true,
+          "opcode": 3,
+          "header": 10,
+          "flag1": 0,
+          "flag2": 0,
+          "body_bytes": 881,
+          "esc_adjacencies": 6
+        }
+      ],
+      "native_comparisons": [
+        {
+          "platform": "linux",
+          "applied_records": 1,
+          "startup_routed_out": 1,
+          "geometry_match": true,
+          "field_count_match": true,
+          "masked_public_text_match": true,
+          "one_column_scope_confirmed": true,
+          "nonblank_host_content_confirmed": true
+        },
+        {
+          "platform": "windows",
+          "applied_records": 1,
+          "startup_routed_out": 1,
+          "geometry_match": true,
+          "field_count_match": true,
+          "masked_public_text_match": true,
+          "one_column_scope_confirmed": true,
+          "nonblank_host_content_confirmed": true
+        }
+      ],
+      "payload_persisted": false,
+      "screen_digest_persisted": false,
+      "host_input_sent": false
+    }
+  ]
+}

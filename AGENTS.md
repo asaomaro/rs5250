@@ -36,6 +36,6 @@
 - SCS native HTML smokeはsystem `/usr/bin/python3` のgi/GTK3/WebKit2 4.1とX11/Xtst・DISPLAYを使う。Waylandだけで成功したと扱わない。WindowsはWindows用workspaceとexamplesを別buildし、`scripts/scs-html-native.ps1 -BinaryRoot <Windows debug領域>` で検証する。必要手順は `docs/reference/scs-compatibility.md`
 - 両OSのGUI probeは直列に実行する。`document.hasFocus` やtrusted native入力が成立しないrunをskip/passへ変えず、環境を整えて再実行する。SCSのDOM Selection/print CSS検証を、OS clipboard・実印刷/PDF・IME・アプリ結線の検証へ読み替えない
 
-- TN5250 wireの契約試験は `cargo build -p ts5250-tn5250 --examples --offline --locked` 後に `cargo test -p ts5250-tn5250 --all-targets --offline --locked`。workspace buildだけではwire_probeを生成しない。WindowsもWindows用成果物を同じtarget-dirで事前buildする。compiled probeのNodeなし実行はpure wire検証で、実socket/Session/認証/UIの合格へ読み替えない。手順は `docs/reference/tn5250-wire-compatibility.md`
+- TN5250 wireの契約試験は `cargo build -p ts5250-tn5250 --examples --offline --locked` 後に `cargo test -p ts5250-tn5250 --all-targets --offline --locked`。workspace buildだけではwire_probe/display_probeを生成しない。WindowsもWindows用成果物を同じtarget-dirで事前buildする。compiled probeのNodeなし実行はpure wire/display検証で、実socket/Session/認証/UIの合格へ読み替えない。手順は `docs/reference/tn5250-wire-compatibility.md`
 
-- Native screenの単位・秘匿・Work/文字規則と再現手順は `docs/reference/native-screen-model.md`。画面試験の合格を完全PS dispatcher/命令適用/Session/実IMEへ広げない。Progressionと独立NavigationStateを混同せず、公開text/search/snapshotは同じspan秘匿walkerを使う
+- Native screenの単位・秘匿・Work/文字規則と再現手順は `docs/reference/native-screen-model.md`。画面試験の合格を完全PS dispatcher/Session/実IMEへ広げない。表示命令/保存/継続の対応境界とRAM-only display_probeは `docs/reference/native-display-datastream.md` を参照し、全field宣言範囲をmaskしたdigestもliveではRAM内だけに保持する。startup routeをdisplay適用成功へ数えない。Progressionと独立NavigationStateを混同せず、公開text/search/snapshotは同じspan秘匿walkerを使う

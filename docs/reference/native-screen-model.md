@@ -1,6 +1,6 @@
 # Native画面モデルと純粋な参照・入力検査
 
-`ts5250_tn5250::screen`は、物理桁とUnicode意味文字、privateなhost byteを分けるRustの画面基盤です。旧Node API・保存形式・sentinelの互換入口はありません。完全な5250命令適用、PS鍵盤dispatcher、editing、Session、transport、新UIへの結線は未実装です。
+`ts5250_tn5250::screen`は、物理桁とUnicode意味文字、privateなhost byteを分けるRustの画面基盤です。旧Node API・保存形式・sentinelの互換入口はありません。表示命令適用は[datastream層](native-display-datastream.md)が所有します。完全PS鍵盤dispatcher、editing、Session、transport、新UIへの結線は未実装です。
 
 ## 所有APIと単位
 
@@ -57,7 +57,7 @@ text/row_textは対象物理範囲をcount→emitしWorkはその2倍です。ro
 
 検索はqueryのUTF8 byte数を先行検査し、`query byte数 + 6m + 12n`の保守的な線形Workを補助配列確保前に予約します。mはquery scalar数。query/prefix/物理start ringをm要素で保持し、masked walkerでcount→emitします。結果件数をMatchesで検査してから出力Vecを確保します。
 
-datastreamの投影はcrate内の同じ検査coreへ共有Budgetを渡し、count/emitとScreen構築を累積課金します。公開`Screen::new`は独立したBudgetでこのcoreを使います。datastreamの`DisplayState::new`／`screen`は、全Nullの初期24×80を私有し、所有者と呼出側のScreenLimitsの各最小値で公開画面を作ります。queryは独立した有界処理です。`apply_record`はGDS制御・WCC・標準WTD/clear/roll/read intentを区間atomicに適用します。WEC後のWTDは`AwaitingMessageAck`として有効prefixを返し、`acknowledge_message`で同じrecordを累積予算のまま再開します。再開失敗は全stateをack前へ戻しfatal causeを返します。完全READ byte生成、NLS／Unicode overlay、保存形式とSessionは後続実装です。SBCSの表示は汎用codec値へdisplay固有の補正を掛け、rawを保持します。先頭07のACS情報破棄だけは[表示work D13](../../.aidev/works/20261115-native-display-datastream/decisions.md)の限定例外です。
+datastreamの投影はcrate内の同じ検査coreへ共有Budgetを渡し、count/emitとScreen構築を累積課金します。公開`Screen::new`は独立したBudgetでこのcoreを使います。datastreamの`DisplayState::new`／`screen`は、全Nullの初期24×80を私有し、所有者と呼出側のScreenLimitsの各最小値で公開画面を作ります。queryは独立した有界処理です。`apply_record`はGDS制御・WCC・標準WTD/clear/roll/read intentを区間atomicに適用します。WEC後のWTDは`AwaitingMessageAck`として有効prefixを返し、`acknowledge_message`で同じrecordを累積予算のまま再開します。再開失敗は全stateをack前へ戻しfatal causeを返します。NLS/DBCS/Unicode overlayとboundedなnative自己保存/復元もdatastreamが所有します。完全READ byte生成、editingとSessionは後続です。SBCSの表示は汎用codec値へdisplay固有の補正を掛け、rawを保持します。先頭07のACS情報破棄は[表示work D13](../../.aidev/works/20261115-native-display-datastream/decisions.md)の限定例外です。
 
 ## 静的文字検査と検算
 
@@ -84,4 +84,4 @@ cargo clippy -p ts5250-tn5250 --all-targets --offline --locked -- -D warnings
 cargo fmt --all -- --check
 ```
 
-Windowsも上のCargoコマンドをPowerShell等で実行します。Linuxバイナリを流用しません。全体とnative起動回帰は[README](../../README.md#検証)を参照してください。screen単体試験はGUI・socket・OS IME・実印刷を検証しません。次の責務は[datastream引継ぎ](../../.aidev/works/20261115-native-screen-model/native-datastream-handoff.md)に残しています。
+Windowsも上のCargoコマンドをPowerShell等で実行します。Linuxバイナリを流用しません。全体とnative起動回帰は[README](../../README.md#検証)を参照してください。screen単体試験はGUI・socket・OS IME・実印刷を検証しません。現在の実装範囲と後続責務は[表示datastreamの境界](native-display-datastream.md)を参照してください。以前のscreen単体workの[引継ぎ](../../.aidev/works/20261115-native-screen-model/native-datastream-handoff.md)は当時の工程記録です。

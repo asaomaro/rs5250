@@ -109,9 +109,14 @@ subtaskへ分割しない。外枠・契約・各プロトコルは独立して�
       依存: T10-1
       AC: AC7, AC10, AC11
       根拠: 20261115-native-screen-modelのtest-result/review、実装ae910f7..96f9e6d、統合67587f9。Linux159/Windows158全体試験・各32 compiled本Nodeなし再実行、各OS起動5/SCS4case85step、Windows helper2。pure FT比較38400・進行20・検索48・byte検算1410・BMP分類を確認。完全DS/editing/READ/Session等は親T10へ残す
+- [ ] T10-3: native表示datastream・有界な状態適用を検証する
+      対象: `crates/tn5250/src/datastream`、screenのOne/Two/Fourと保持欄、`20261115-native-display-datastream`、`docs/reference/native-display-datastream.md`
+      依存: T10-2
+      AC: AC7, AC10, AC11
+      状況: T1–T7をタスク別にローカルcommit済み。T8の全体/compiled/native/実機RAM比較と正式test/review/deliverを完了してから本項をチェックする。完全editing/READ返却/Session/transport/trace/PrinterSession/GUI拡張は親T10へ残す
 - [ ] T10: ACS原典と実機測定に基づきTN5250全領域を追加設計・実装・検証する
-      対象: 既知pure領域はT10-1のcrate/契約。native画面model/参照/静的文字規則はT10-2で完了。残るdatastream/完全editing/Session/transport/READ/trace/PrinterSessionと端末UI結線は追加research/designで分解する（旧screen-primitives workは中止、旧TS117member契約は継承しない）（移行元 `packages/tn5250`）
-      依存: T9, T10-1, T10-2
+      対象: 既知pure領域はT10-1のcrate/契約。native画面model/参照/静的文字規則はT10-2で完了。datastreamはT10-3で検証中。残る完全editing/Session/transport/READ/trace/PrinterSessionと端末UI結線は追加research/designで分解する（旧screen-primitives workは中止、旧TS117member契約は継承しない）（移行元 `packages/tn5250`）
+      依存: T9, T10-1, T10-2, T10-3
       AC: AC3, AC7, AC10, AC11, AC-I2, AC-I3, AC-I5
 - [ ] T11: hostserverの各サービスを追加設計し、Rustで契約・認可・実機互換を検証する
       対象: 未特定（既存起点は移行元 `packages/hostserver/src/index.ts`。サービス別に追加分解）

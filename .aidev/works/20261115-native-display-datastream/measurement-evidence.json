@@ -710,5 +710,21 @@
         "sha256": "e9ba45065f75b4272612858d4baeee076d1bc10d7dbab5fd4560d6ab7fe60cd3"
       }
     }
+  },
+  "live_native_comparison": {
+    "fact": "F62",
+    "artifact": "live-display-comparison.json",
+    "independent_connections": 2,
+    "native_platforms": [
+      "linux",
+      "windows"
+    ],
+    "same_incoming_gds": true,
+    "actual_host_fields": 2,
+    "rows": 24,
+    "cols": 80,
+    "payload_persisted": false,
+    "screen_digest_persisted": false,
+    "scope": "anonymous SBCS receive application; all declared fields masked; FullUnicode canonical; no signon/input/full Session"
   }
 }

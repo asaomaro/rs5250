@@ -10,4 +10,6 @@ ts5250-base = { path = "../base" }
 ts5250-ebcdic = { path = "../ebcdic" }
 
 [dev-dependencies]
+serde = "1.0"
+sha2 = "=0.10.9"
 serde_json = { workspace = true, features = ["float_roundtrip"] }

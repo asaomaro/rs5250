@@ -1,0 +1,51 @@
+{
+  "linux": {
+    "workspace_binaries": 39,
+    "workspace_passed": 265,
+    "workspace_failed": 0,
+    "fmt_build_scs_examples_display_examples_clippy": true,
+    "compiled_node_free_binaries": 39
+  },
+  "windows": {
+    "workspace_binaries": 39,
+    "workspace_passed": 264,
+    "workspace_failed": 0,
+    "fmt_build_scs_examples_display_examples_clippy": true,
+    "compiled_node_free_binaries": 39
+  },
+  "live": {
+    "artifact": "live-display-comparison.json",
+    "connections": 2,
+    "platform_comparisons": 4,
+    "passed": 4,
+    "payload_or_digest_persisted": false
+  },
+  "linux_native_gui": {
+    "launcher_cases": 5,
+    "scs_cases": 4,
+    "scs_steps": [
+      28,
+      22,
+      13,
+      22
+    ],
+    "passed": true
+  },
+  "windows_native_gui": {
+    "launcher_cases_passed": 5,
+    "helper_suites_passed": 2,
+    "scs_passed": true,
+    "scs_environment_failures": [
+      "main-focus/native_click_obstructed",
+      "main-focus/native_input_intervened"
+    ],
+    "scs_cases": 4,
+    "scs_steps": [
+      28,
+      22,
+      13,
+      22
+    ],
+    "resolution": "user quiet input window; original guards unchanged; trusted native input and document focus verified"
+  }
+}
