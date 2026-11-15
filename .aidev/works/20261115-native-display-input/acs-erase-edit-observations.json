@@ -1,0 +1,14 @@
+{
+  "scope": "synthetic Delete/Backspace/EraseEOF/EraseField/EraseInput and modified-selection matrix",
+  "independent_jvm_runs": 2,
+  "rows_per_run": 320,
+  "equal_entry_pairs": 160,
+  "source_sha256": "ad35bc40aaddd3eb40667e1b14050cf37cd9e123e379759bfa53bb0b46f7e5b3",
+  "fixture_sanity": "first field start2 confirmed everyrow; earlier erroneous attr-position fixture discarded before implementation",
+  "insert_mode": false,
+  "fixture_metadata": "Root expanded own observed construction: fields/initial body are numeric, not expected native output",
+  "numeric_fixture": "crates/tn5250/tests/data/display-edit-vectors.json",
+  "numeric_fixture_sha256": "d4af7f69556dbe6817c21bee5d12a4b1f75d3979e0ce249b2704acdf888a0411",
+  "numeric_fixture_family": "erase",
+  "original_observation_file_sha256": "b4883b7a917375161317a66668e96a64cc2c270b1c284006e54132ed6d78bfc2"
+}

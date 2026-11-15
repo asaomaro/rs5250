@@ -1,0 +1,13 @@
+{
+  "scope": "synthetic insert tail/cursor/glyph matrix",
+  "independent_jvm_runs": 2,
+  "rows_per_run": 96,
+  "equal_entry_pairs": 48,
+  "source_sha256": "a4f1ccf94e9d5a029491e69ec951461456fe1da2db9f9f25ab75d6aaf7142291",
+  "insert_mode": true,
+  "fixture_metadata": "Root expanded own observed construction: fields/initial body are numeric, not expected native output",
+  "numeric_fixture": "crates/tn5250/tests/data/display-edit-vectors.json",
+  "numeric_fixture_sha256": "d4af7f69556dbe6817c21bee5d12a4b1f75d3979e0ce249b2704acdf888a0411",
+  "numeric_fixture_family": "insert",
+  "original_observation_file_sha256": "fe5dbfa6bdf3dc1c8f31da056180cf7725379dc8c6bb9af753bf2f55764ca948"
+}

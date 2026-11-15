@@ -1,0 +1,13 @@
+{
+  "scope": "synthetic signed insert:ordinary/Unicode,tailNull/space/busy,signNull/minus,start/lastData/sign,narrow/NUL/space/minus/wideDigit,2entry",
+  "independent_jvm_runs": 2,
+  "rows_per_run": 360,
+  "equal_entry_pairs": 180,
+  "source_sha256": "22ea1a848472c8377f00a50654b238969869c384f33849bf08d8bbcfe3118e9b",
+  "insert_mode": true,
+  "fixture_metadata": "Root expanded own observed construction: fields/initial body are numeric, not expected native output",
+  "numeric_fixture": "crates/tn5250/tests/data/display-edit-vectors.json",
+  "numeric_fixture_sha256": "d4af7f69556dbe6817c21bee5d12a4b1f75d3979e0ce249b2704acdf888a0411",
+  "numeric_fixture_family": "signed-insert",
+  "original_observation_file_sha256": "4d91565371b7138b3918796703051eb2d6b7667e5a3a3ed1501ddda8dbaefe05"
+}

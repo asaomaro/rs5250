@@ -8,13 +8,6 @@ use crate::screen::{error::ScreenResource as R, field::DbcsType, model::Columns}
 use std::fmt;
 /// Encoding class retains private protocol bytes without a public raw-value adapter.
 #[derive(Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "native-display-input T4 character preparation; T5 applies prepared bytes"
-    )
-)]
 pub(super) enum Encoding {
     Sbcs(u8),
     Dbcs([u8; 2]),
@@ -32,13 +25,6 @@ impl fmt::Debug for Encoding {
 }
 /// One native scalar occupies at most Two; a received WireUnit pair remains Four in the separate span owner.
 #[derive(Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "native-display-input T4 character preparation; T5 consumes Prepared"
-    )
-)]
 pub(super) struct Prepared {
     pub(super) input: char,
     pub(super) display: char,
@@ -56,13 +42,6 @@ impl fmt::Debug for Prepared {
 }
 /// Classification is available before host encoding so field operator gates retain their source precedence.
 #[derive(Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "native-display-input T4 classification; T5 checks field gates before encode"
-    )
-)]
 pub(super) struct Candidate {
     pub(super) input: char,
     pub(super) display: char,
@@ -80,13 +59,6 @@ impl fmt::Debug for Candidate {
     }
 }
 /// Width precedes micro/monocase; source accented/default codepage conversion is identity for the five supported pages.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "native-display-input T4 immutable classification; T5 consumes classify"
-    )
-)]
 pub(super) fn classify(
     mut ch: char,
     field: &FrameField,
@@ -139,13 +111,6 @@ pub(super) fn classify(
     })
 }
 /// Encode only after the caller's character/field checks, so an ordinary-wide operator97 is not replaced by Encoding.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "native-display-input T4 immutable encoding; T5 consumes encode after field gates"
-    )
-)]
 pub(super) fn encode(value: Candidate, ledger: &mut Ledger) -> Result<Prepared, DisplayError> {
     // Fallback ranges and genuine codec maps have bounded searches; no input-sized walk or buffer is involved.
     ledger.screen.charge(R::Work, 64)?;
@@ -168,18 +133,24 @@ pub(super) fn encode(value: Candidate, ledger: &mut Ledger) -> Result<Prepared, 
     } else {
         let codec = ts5250_ebcdic::codec_for_ccsid(ccsid).map_err(|_| DisplayError::Encoding)?;
         if columns == Columns::Two {
-            Encoding::Dbcs(
-                codec
-                    .encode_dbcs_char(u32::from(ch))
-                    .ok_or(DisplayError::Encoding)?
-                    .to_be_bytes(),
-            )
+            let pair = codec
+                .encode_dbcs_char(u32::from(ch))
+                .ok_or(DisplayError::Encoding)?
+                .to_be_bytes();
+            if codec.decode_dbcs_pair(pair[0], pair[1]) != Some(u32::from(ch)) {
+                return Err(DisplayError::Encoding);
+            }
+            Encoding::Dbcs(pair)
         } else {
             // Existing codec returns a Vec; mixed encoding may reserve its initial8byte growth even though a valid narrow result is one byte.
             ledger.reserve(8)?;
             let mut units = [0; 2];
             let value = codec.encode(ch.encode_utf16(&mut units));
-            if value.substituted != 0 || value.bytes.len() != 1 {
+            // Best-fit aliases can report zero substitutions while losing the original scalar (native-display-input D28).
+            if value.substituted != 0
+                || value.bytes.len() != 1
+                || codec.decode_byte(value.bytes[0]) != u32::from(ch)
+            {
                 return Err(DisplayError::Encoding);
             }
             Encoding::Sbcs(value.bytes[0])
@@ -314,6 +285,15 @@ mod tests {
             Encoding::Sbcs(0x62)
         );
         for ccsid in [37, 273] {
+            for ch in ['Ａ', '３'] {
+                let codec = ts5250_ebcdic::codec_for_ccsid(ccsid).unwrap();
+                let mut units = [0; 2];
+                let aliased = codec.encode(ch.encode_utf16(&mut units));
+                assert_eq!(aliased.substituted, 0);
+                assert_eq!(aliased.bytes.len(), 1);
+                assert_ne!(codec.decode_byte(aliased.bytes[0]), u32::from(ch));
+                assert_eq!(prepared(ch, &f, ccsid).unwrap_err(), DisplayError::Encoding);
+            }
             assert_eq!(
                 prepared('一', &f, ccsid).unwrap_err(),
                 DisplayError::Encoding
@@ -331,6 +311,19 @@ mod tests {
         assert_eq!(plain.columns, Columns::Two);
         assert_eq!(plain.encoding, Encoding::Dbcs([0xb3, 0x42]));
         assert_eq!(plain.display, '𠀋');
+        for (ccsid, ch) in [(930, '—'), (939, '—'), (1399, '栅')] {
+            let codec = ts5250_ebcdic::codec_for_ccsid(ccsid).unwrap();
+            let pair = codec.encode_dbcs_char(u32::from(ch)).unwrap().to_be_bytes();
+            let canonical = codec.decode_dbcs_pair(pair[0], pair[1]).unwrap();
+            assert_ne!(canonical, u32::from(ch));
+            assert_eq!(prepared(ch, &f, ccsid).unwrap_err(), DisplayError::Encoding);
+            assert_eq!(
+                prepared(char::from_u32(canonical).unwrap(), &f, ccsid)
+                    .unwrap()
+                    .encoding,
+                Encoding::Dbcs(pair)
+            );
+        }
         for ccsid in [930, 939] {
             assert_eq!(
                 prepared('😀', &f, ccsid).unwrap_err(),

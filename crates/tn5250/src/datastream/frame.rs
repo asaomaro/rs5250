@@ -92,14 +92,6 @@ pub(super) struct Controls {
     pub(super) error_mode: bool,
     /// Input/read global state is not reconstructed from the current FFW collection (native-display-input F7/D9).
     pub(super) master_mdt: bool,
-    // T1 tests preserve this independent runtime state before T5 adds its first editing consumer.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "native-display-input T1 foundation; remove when T5 consumes field_exited"
-        )
-    )]
     pub(super) field_exited: bool,
     pub(super) error_help: bool,
     pub(super) opcode: u8,

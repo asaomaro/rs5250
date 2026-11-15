@@ -1,0 +1,13 @@
+{
+  "scope": "synthetic signed Delete/Backspace/EraseEOF/EraseField/EraseInput fullsign-inclusive range",
+  "independent_jvm_runs": 2,
+  "rows_per_run": 120,
+  "equal_entry_pairs": 60,
+  "source_sha256": "6f1c8fd86c459b7a73409b66497af4f3096d2ea08189d8e7552e013cba17bd1a",
+  "insert_mode": false,
+  "fixture_metadata": "Root expanded own observed construction: fields/initial body are numeric, not expected native output",
+  "numeric_fixture": "crates/tn5250/tests/data/display-edit-vectors.json",
+  "numeric_fixture_sha256": "d4af7f69556dbe6817c21bee5d12a4b1f75d3979e0ce249b2704acdf888a0411",
+  "numeric_fixture_family": "signed-erase",
+  "original_observation_file_sha256": "eee8fc2aa51abc4d8f7c07bd0fba721b477595b85dfac36b61c21c1977b5e9d7"
+}

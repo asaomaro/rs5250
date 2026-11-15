@@ -1,0 +1,13 @@
+{
+  "scope": "T5 product/test/docs and synthetic numeric fixtures after both review fixes, ten mutations and final Linux verification",
+  "files": {
+    "crates/tn5250/src/datastream/field.rs": "2140f802f79f86f1cf024137e9ea2084bd40484c92f8b74ceb5b6a9526413058",
+    "crates/tn5250/src/datastream/frame.rs": "ce868053afccb0666bb9c683a72a01a06747cbe8e1393de5212dd8cf341a2aa1",
+    "crates/tn5250/src/datastream/input/character.rs": "a8da44587739f8e76f5f3272e8663b1986b1efe1a52752ea7913cac8d1c2fcc7",
+    "crates/tn5250/src/datastream/input/edit.rs": "791b8ff3dbca88bdb22f7948d64bb871bcd998480c82873a835f84e58b26c592",
+    "docs/reference/native-display-datastream.md": "d209f90cd25f0143cc31c127ecdc69d8201372825f5d10a2cc6dec2b420ca1d4",
+    "crates/tn5250/src/datastream/input/edit_operation_tests.rs": "f543e716a7d318a37a89a6127f32dd09e420551a4fbb9b81918b2905fb45995a",
+    "crates/tn5250/tests/data/display-edit-nls.json": "1da37f9a095667356c7a86fee39bab29e6c36ea0ea8d99cffa52fbf91dc026a2",
+    "crates/tn5250/tests/data/display-edit-vectors.json": "d4af7f69556dbe6817c21bee5d12a4b1f75d3979e0ce249b2704acdf888a0411"
+  }
+}

@@ -21,6 +21,8 @@ FieldSpecの宣言 `len` は秘匿範囲、`input_len` は現在の入力参照�
 
 field READ-all/modifiedと6種類のscreen READはlogical GDSを生成し、GDS6/7とinline72/83およびscreen READ命令時点の完全返信を返します。neutral gridのみが対象で、6Cの最終行は全幅本文とtrim由来header長を保持します。非最終行のNLS tailは実測された情報破棄を避けて保持します（native-display-input F41–43/D18）。GDS8/13–17は本文がある場合に同じ命令parserを使いincoming opcodeを返信へ保ちます。空本文ではcommand contextと保留AIDを変更せずfooterも実行しません。保留AIDは命令完了後・WCC2適用前のcursorで一度だけ返信し、その後WCC2を進めます（F44/D19）。入力AIDの公開dispatcherは後続です。`QueryRequest(QueryKind)`はcapability要求であり、その完全返信やprinter/session統合は後続です。`SendRecord(Bytes)`は実際に生成したGDSを所有し、debug表示は本文を含みません。ErrorMessageとMessageWaitingは別の状態です。
 
+SBCS/Unicodeの上書き・挿入・Delete/Backspace・eraseはprivateな値操作kernelにあります。全glyphとUTF16を保持してからcommitし、Unicode入力は移動された意味のあるprefixも返却容量へ数えます。NLSはglyphではなく物理位置の書式として保ちます。これは公開input dispatcherや欄移動・mandatory完了・operator通知を結線済みという意味ではありません（native-display-input D25–D27）。
+
 `ContinuationFailed` は再開呼出し直前へrollbackした上で返すfatal dispositionです。callerはその状態を破棄してSessionを閉じます。Busy/NotAwaitingMessageとは区別します。
 
 ## 保存とgeometry

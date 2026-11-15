@@ -1,0 +1,14 @@
+{
+  "scope": "synthetic field gate matrix",
+  "independent_jvm_runs": 2,
+  "rows_per_run": 960,
+  "equal_entry_pairs": 480,
+  "source_sha256": "c8eb18ad322577811ffe78ed4f773074d186f4229b83f3606d8959858ea1d63f",
+  "fixture_sanity": "first field start2 confirmed everyrow; earlier erroneous attr-position fixture discarded before implementation",
+  "insert_mode": false,
+  "fixture_metadata": "Root expanded own observed construction: fields/initial body are numeric, not expected native output",
+  "numeric_fixture": "crates/tn5250/tests/data/display-edit-vectors.json",
+  "numeric_fixture_sha256": "d4af7f69556dbe6817c21bee5d12a4b1f75d3979e0ce249b2704acdf888a0411",
+  "numeric_fixture_family": "gates",
+  "original_observation_file_sha256": "937fff95d3a4206e4904bc4e85033b74cf7d4c64e15a1ca96bb9a13092955e96"
+}

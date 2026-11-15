@@ -2,12 +2,12 @@
 use super::super::{error::DisplayError, frame::Frame, limits::Ledger};
 use crate::screen::{error::ScreenResource as R, model::Columns};
 /// Only complete role/text correspondence forms a span; partial overwritten cells retain their independent values (20261115-native-display-datastream D25).
-pub(in crate::datastream) fn pair(frame: &Frame, index: usize) -> bool {
+fn pair_cells(cells: &[super::super::frame::PhysicalCell], index: usize) -> bool {
     use super::super::frame::{DbcsRole as D, UnicodeRole as U};
-    let Some(next) = frame.cells.get(index + 1) else {
+    let Some(next) = cells.get(index + 1) else {
         return false;
     };
-    let cell = frame.cells[index];
+    let cell = cells[index];
     cell.dbcs == D::Lead
         && next.dbcs == D::Trail
         && cell.translated == next.translated
@@ -18,19 +18,26 @@ pub(in crate::datastream) fn pair(frame: &Frame, index: usize) -> bool {
         )
 }
 /// A supplementary wire pair combines two complete unit pairs; a codec supplementary scalar remains a two-column glyph.
-pub(in crate::datastream) fn four(frame: &Frame, index: usize) -> bool {
+fn four_cells(cells: &[super::super::frame::PhysicalCell], index: usize) -> bool {
     use super::super::frame::{Translated as T, UnicodeRole as U};
-    if !pair(frame, index)
-        || !frame
-            .cells
+    if !pair_cells(cells, index)
+        || !cells
             .get(index + 2)
-            .is_some_and(|_| pair(frame, index + 2))
+            .is_some_and(|_| pair_cells(cells, index + 2))
     {
         return false;
     }
-    matches!((frame.cells[index].translated,frame.cells[index+2].translated,frame.cells[index].unicode,frame.cells[index+2].unicode),(T::WireUnit(high),T::WireUnit(low),Some(U::Lead),Some(U::Lead)) if(0xd800..=0xdbff).contains(&high)&&(0xdc00..=0xdfff).contains(&low))
+    matches!((cells[index].translated,cells[index+2].translated,cells[index].unicode,cells[index+2].unicode),(T::WireUnit(high),T::WireUnit(low),Some(U::Lead),Some(U::Lead)) if(0xd800..=0xdbff).contains(&high)&&(0xdc00..=0xdfff).contains(&low))
 }
 
+/// Projection and editing use one role/text predicate without reconstructing glyphs from Unicode display width.
+pub(in crate::datastream) fn pair(frame: &Frame, index: usize) -> bool {
+    pair_cells(&frame.cells, index)
+}
+/// Both owners preserve received Four spans separately from native ScalarTwo.
+pub(in crate::datastream) fn four(frame: &Frame, index: usize) -> bool {
+    four_cells(&frame.cells, index)
+}
 /// A half-open physical span carries locations only; no copied text or host payload can leak through its diagnostics.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::datastream) struct Span {
@@ -38,13 +45,6 @@ pub(in crate::datastream) struct Span {
     pub(in crate::datastream) end: usize,
 }
 /// The same complete Two/Four truth used by projection closes all positions inside a glyph, without wrapping the plane end.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "native-display-input T4 preparation; T5 editing consumes glyph_span"
-    )
-)]
 pub(in crate::datastream) fn glyph_span(
     frame: &Frame,
     position: usize,
@@ -77,26 +77,12 @@ pub(in crate::datastream) fn glyph_span(
 }
 /// A replacement plan identifies existing whole glyphs to remove and new scalar width, without changing any cell/control/MDT.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "native-display-input T4 immutable preparation; T5 owns application"
-    )
-)]
 pub(in crate::datastream) struct EditPlan {
     pub(in crate::datastream) replaced: Span,
     pub(in crate::datastream) columns: Columns,
 }
 impl EditPlan {
     /// The caller supplies its already-decided writable field extent; T4 does not impose future Unicode expansion or READ policy.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "native-display-input T4 preparation; T5 editing consumes replacement"
-        )
-    )]
     pub(in crate::datastream) fn replacement(
         frame: &Frame,
         allowed: Span,
@@ -138,6 +124,822 @@ impl EditPlan {
         }
         Ok(Self { replaced, columns })
     }
+}
+
+// Value buffers are field-local and short-lived; no permanent field text cache or public raw escape is introduced.
+/// Domain failures remain payload-free so T8 can attach the correct alarm/help notification after shared transaction checks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "native-display-input T5 editing; T8 dispatch consumes Outcome"
+    )
+)]
+pub(in crate::datastream) enum Outcome {
+    Accepted { completion: Option<usize> },
+    Operator { code: u8, cursor: Option<usize> },
+    Encoding,
+    ReturnCapacity,
+}
+/// Mutable candidate ownership is local to one field; diagnostics expose only count and never the cloned input cells.
+struct Buffer {
+    start: usize,
+    cells: Vec<super::super::frame::PhysicalCell>,
+}
+impl std::fmt::Debug for Buffer {
+    /// A temporary plan is as secret as the live private frame.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Buffer")
+            .field("cells", &self.cells.len())
+            .finish()
+    }
+}
+impl Buffer {
+    /// Count/charge the exact field slice before cloning, so resource rejection cannot allocate a secret-sized scratch.
+    fn new(
+        frame: &Frame,
+        start: usize,
+        end: usize,
+        limits: &super::super::limits::DisplayLimits,
+        ledger: &mut Ledger,
+    ) -> Result<Self, DisplayError> {
+        let source = frame
+            .cells
+            .get(start..end)
+            .ok_or(DisplayError::InvalidFrame)?;
+        let bytes = limits.checked_product(
+            super::super::error::DisplayResource::WorkingBytes,
+            source.len(),
+            size_of::<super::super::frame::PhysicalCell>(),
+        )?;
+        ledger.reserve(bytes)?;
+        ledger.screen.charge(R::Work, source.len())?;
+        Ok(Self {
+            start,
+            cells: source.to_vec(),
+        })
+    }
+    /// An erased glyph cannot leave Unicode/DBCS fragments; attribute propagation remains the existing display owner's responsibility.
+    fn clear(&mut self, start: usize, end: usize, ledger: &mut Ledger) -> Result<(), DisplayError> {
+        let range = self.range(start, end)?;
+        ledger.screen.charge(R::Work, range.len())?;
+        for cell in &mut self.cells[range] {
+            *cell = null_cell(*cell);
+        }
+        Ok(())
+    }
+    /// Glyph payload/roles move together; NLS is physical-position format and stays at each destination (native-display-input D27/F58).
+    fn left(
+        &mut self,
+        start: usize,
+        end: usize,
+        limit: usize,
+        ledger: &mut Ledger,
+    ) -> Result<(), DisplayError> {
+        let removed = self.range(start, end)?;
+        let remaining = self.range(end, limit)?;
+        let width = removed.len();
+        ledger.screen.charge(R::Work, remaining.len())?;
+        for (offset, source) in remaining.enumerate() {
+            let destination = removed.start + offset;
+            let nls = self.cells[destination].nls;
+            let mut value = self.cells[source];
+            value.nls = nls;
+            self.cells[destination] = value;
+        }
+        self.clear(limit - width, limit, ledger)
+    }
+    /// Tail-room checks happen before this primitive; a right shift cannot allocate or retain bytes beyond its bounded owner.
+    fn right(
+        &mut self,
+        start: usize,
+        amount: usize,
+        limit: usize,
+        ledger: &mut Ledger,
+    ) -> Result<(), DisplayError> {
+        let target = start
+            .checked_add(amount)
+            .ok_or(DisplayError::InvalidFrame)?;
+        let end = limit
+            .checked_sub(amount)
+            .ok_or(DisplayError::InvalidFrame)?;
+        let source = self.range(start, end)?;
+        self.range(target, limit)?;
+        ledger.screen.charge(R::Work, source.len())?;
+        for source in source.rev() {
+            let destination = source + amount;
+            let nls = self.cells[destination].nls;
+            let mut value = self.cells[source];
+            value.nls = nls;
+            self.cells[destination] = value;
+        }
+        self.clear(start, target, ledger)
+    }
+    /// Validate before subtracting a caller's physical positions into the owned field slice.
+    fn range(&self, start: usize, end: usize) -> Result<std::ops::Range<usize>, DisplayError> {
+        let start = start
+            .checked_sub(self.start)
+            .ok_or(DisplayError::InvalidFrame)?;
+        let end = end
+            .checked_sub(self.start)
+            .ok_or(DisplayError::InvalidFrame)?;
+        if start > end || end > self.cells.len() {
+            return Err(DisplayError::InvalidFrame);
+        }
+        Ok(start..end)
+    }
+}
+/// Nulling preserves display/NLS format but removes obsolete per-glyph metadata rather than leaking an old fragment (D27/F58).
+fn null_cell(old: super::super::frame::PhysicalCell) -> super::super::frame::PhysicalCell {
+    super::super::frame::PhysicalCell {
+        host: 0,
+        nls: old.nls,
+        dbcs: super::super::frame::DbcsRole::None,
+        unicode: None,
+        translated: super::super::frame::Translated::WireUnit(0),
+        input_mdt: false,
+        field_attribute: false,
+        marker: None,
+        attribute: old.attribute,
+    }
+}
+/// Source setMDT updates the global master even at start0, while repairing a physical bit only on the false-to-true field transition.
+fn modified(frame: &mut Frame, id: usize) {
+    let spec = &mut frame.fields[id].spec;
+    if !spec.ffw.modified() && spec.start > 0 {
+        frame.cells[spec.start - 1].input_mdt = true;
+    }
+    spec.ffw = crate::screen::field::Ffw::new(spec.ffw.raw() | 0x0800);
+    frame.controls.master_mdt = true;
+    if spec.ffw.requires_exit() {
+        frame.fields[id].exit_ready = false;
+    }
+}
+/// First declared input extent wins; declaration/privacy length and READ return length are separate policies.
+fn field_at(
+    frame: &Frame,
+    position: usize,
+    ledger: &mut Ledger,
+) -> Result<Option<(usize, usize)>, DisplayError> {
+    if position >= frame.cells.len() {
+        return Err(DisplayError::InvalidAddress { offset: 0 });
+    }
+    for (id, field) in frame.fields.iter().enumerate() {
+        ledger.screen.charge(R::Work, 1)?;
+        let len = super::super::field::effective_input_len(frame, &field.spec, ledger)?;
+        let end = field
+            .spec
+            .start
+            .checked_add(len)
+            .ok_or(DisplayError::InvalidFrame)?;
+        if position >= field.spec.start && position < end {
+            return Ok(Some((id, end)));
+        }
+    }
+    Ok(None)
+}
+/// Basic T5 editing explicitly excludes DBCS mode changes and continued fields until their own operation implementations exist.
+fn supported(field: &super::super::frame::FrameField) -> Result<(), DisplayError> {
+    if field.spec.dbcs != crate::screen::field::DbcsType::None
+        || field.spec.continued != crate::screen::field::ContinuedSegment::None
+    {
+        return Err(DisplayError::UnsupportedFeature(
+            super::super::error::UnsupportedFeature::FieldControl,
+        ));
+    }
+    Ok(())
+}
+/// Static field character checks use the shared numeric character vocabulary without the public checker's unrelated codec/return contract.
+fn character_gate(
+    spec: &crate::screen::field::FieldSpec,
+    position: usize,
+    end: usize,
+    value: &super::character::Candidate,
+    ledger: &mut Ledger,
+) -> Result<Option<u8>, DisplayError> {
+    use crate::screen::{
+        character_class::{is_alpha, is_digits, is_numeric},
+        field::Shift,
+    };
+    ledger.screen.charge(R::Work, 16)?;
+    if value.columns == Columns::Two && spec.unicode.is_none() {
+        return Ok(Some(97));
+    }
+    if spec.ffw.bypass() {
+        return Ok(Some(5));
+    }
+    let failure = match spec.ffw.shift() {
+        Shift::AlphaOnly if !is_alpha(value.input) => Some(8),
+        Shift::Io => Some(4),
+        Shift::DigitsOnly if !is_digits(value.input) => Some(36),
+        Shift::NumericOnly if !is_numeric(value.input) => Some(9),
+        Shift::SignedNumeric if position == end - 1 && value.input != '\0' => Some(17),
+        Shift::SignedNumeric
+            if position != end - 1 && value.input != '\0' && !is_digits(value.input) =>
+        {
+            Some(16)
+        }
+        _ => None,
+    };
+    Ok(failure)
+}
+
+/// Candidate bytes never call the receive translator: user edits already own their semantic scalar and synchronized roles.
+fn put_prepared(
+    buffer: &mut Buffer,
+    position: usize,
+    value: super::character::Prepared,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    use super::super::frame::{DbcsRole, Translated, UnicodeRole};
+    use super::character::Encoding;
+    let width = value.columns.count();
+    if width > 2 {
+        return Err(DisplayError::Encoding);
+    }
+    let end = position
+        .checked_add(width)
+        .ok_or(DisplayError::InvalidFrame)?;
+    let range = buffer.range(position, end)?;
+    ledger.screen.charge(R::Work, width)?;
+    let bytes = match value.encoding {
+        Encoding::Sbcs(byte) => [byte, 0],
+        Encoding::Dbcs(pair) | Encoding::Unicode(pair) => pair,
+    };
+    for (index, cell) in buffer.cells[range].iter_mut().enumerate() {
+        let mut next = null_cell(*cell);
+        next.host = bytes[index];
+        next.translated = if value.display == '\0' {
+            Translated::WireUnit(0)
+        } else {
+            Translated::Scalar(value.display)
+        };
+        if width == 2 {
+            next.dbcs = if index == 0 {
+                DbcsRole::Lead
+            } else {
+                DbcsRole::Trail
+            };
+        }
+        if matches!(value.encoding, Encoding::Unicode(_)) {
+            next.unicode = Some(if width == 1 {
+                UnicodeRole::One
+            } else if index == 0 {
+                UnicodeRole::Lead
+            } else {
+                UnicodeRole::Trail
+            });
+        }
+        *cell = next;
+    }
+    Ok(())
+}
+/// Preflight every final write/attribute pass before changing even one original cell or runtime flag.
+fn commit_buffer(
+    frame: &mut Frame,
+    id: usize,
+    buffer: Buffer,
+    cursor: usize,
+    completed: bool,
+    limits: &super::super::limits::DisplayLimits,
+    ledger: &mut Ledger,
+) -> Result<Outcome, DisplayError> {
+    let copy = buffer.cells.len();
+    let finalize = limits
+        .screen
+        .checked_add(R::Work, frame.cells.len(), frame.fields.len())?;
+    ledger
+        .screen
+        .ensure(R::Work, limits.screen.checked_add(R::Work, copy, finalize)?)?;
+    ledger.screen.charge(R::Work, copy)?;
+    let range = buffer.range(buffer.start, buffer.start + copy)?;
+    frame.cells[buffer.start..buffer.start + copy].copy_from_slice(&buffer.cells[range]);
+    modified(frame, id);
+    frame.controls.cursor = cursor;
+    let requires_exit = frame.fields[id].spec.ffw.requires_exit();
+    if completed && requires_exit {
+        frame.fields[id].exit_ready = true;
+        frame.controls.field_exited = true;
+    }
+    super::super::write::finalize(frame, ledger)?;
+    Ok(Outcome::Accepted {
+        completion: if completed && !requires_exit {
+            Some(id)
+        } else {
+            None
+        },
+    })
+}
+
+/// Unicode typing cannot silently lose any meaningful prefix or even a newly typed NUL scalar (native-display-input D25).
+fn return_fits(
+    buffer: &Buffer,
+    spec: &crate::screen::field::FieldSpec,
+    edited: usize,
+    scalar: char,
+    input_len: usize,
+    ledger: &mut Ledger,
+) -> Result<bool, DisplayError> {
+    use super::super::frame::Translated;
+    let bytes = spec.max_return_bytes.map_or(spec.len, usize::from);
+    if bytes >= 32768 {
+        return Ok(false);
+    }
+    let budget = bytes / 2;
+    let edited_offset = edited
+        .checked_sub(buffer.start)
+        .ok_or(DisplayError::InvalidFrame)?;
+    let limit = input_len.max(
+        edited_offset
+            .checked_add(scalar.len_utf16())
+            .ok_or(DisplayError::ReplyCapacity)?,
+    );
+    if limit > buffer.cells.len() {
+        return Ok(false);
+    }
+    let mut at = 0;
+    let mut units = 0usize;
+    let mut meaningful = 0;
+    let mut edited_end = None;
+    while at < limit {
+        ledger.screen.charge(R::Work, 32)?;
+        let cell = buffer.cells[at];
+        let value = cell.translated;
+        let format = cell.marker.is_some() || cell.field_attribute;
+        let width = if format {
+            1
+        } else if four_cells(&buffer.cells, at) {
+            4
+        } else if pair_cells(&buffer.cells, at) {
+            2
+        } else {
+            1
+        };
+        if buffer.start + at == edited {
+            edited_end = Some(
+                units
+                    .checked_add(scalar.len_utf16())
+                    .ok_or(DisplayError::ReplyCapacity)?,
+            );
+        }
+        let count = if format {
+            1
+        } else if width == 4 {
+            2
+        } else {
+            match value {
+                Translated::WireUnit(0xffff) => 0,
+                Translated::WireUnit(_) => 1,
+                Translated::Scalar(ch) => ch.len_utf16(),
+            }
+        };
+        units = units
+            .checked_add(count)
+            .ok_or(DisplayError::ReplyCapacity)?;
+        if !format
+            && match value {
+                Translated::WireUnit(unit) => unit != 0 && unit != 0xffff,
+                Translated::Scalar(ch) => ch != '\0',
+            }
+        {
+            meaningful = units;
+        }
+        at += width;
+    }
+    Ok(meaningful.max(edited_end.ok_or(DisplayError::InvalidFrame)?) <= budget)
+}
+/// Source room allows trailing Null/ASCII/fullwidth space, but never a SO/SI boundary or a partial glyph.
+fn empty_cell(cell: super::super::frame::PhysicalCell) -> bool {
+    use super::super::frame::{DbcsRole, Translated};
+    !matches!(cell.dbcs, DbcsRole::ShiftOut | DbcsRole::ShiftIn)
+        && match cell.translated {
+            Translated::Scalar(ch) => matches!(ch, '\0' | ' ' | '\u{3000}'),
+            Translated::WireUnit(unit) => matches!(unit, 0 | 32 | 0x3000),
+        }
+}
+/// Inspect complete tail glyphs before cloning or dropping any cell during insertion.
+fn tail_room(
+    frame: &Frame,
+    start: usize,
+    end: usize,
+    ledger: &mut Ledger,
+) -> Result<usize, DisplayError> {
+    let mut at = end;
+    while at > start {
+        let span = glyph_span(frame, at - 1, ledger)?;
+        if span.start < start || span.end > at {
+            return Ok(end - at);
+        }
+        ledger.screen.charge(R::Work, span.end - span.start)?;
+        if !frame.cells[span.start..span.end]
+            .iter()
+            .copied()
+            .all(empty_cell)
+        {
+            break;
+        }
+        at = span.start;
+    }
+    Ok(end - at)
+}
+/// Private character editing has no lock/help dispatcher or notification side effects; T8 owns those gates around this real value operation.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "native-display-input T5 operation; T8 dispatch calls character"
+    )
+)]
+pub(in crate::datastream) fn character(
+    frame: &mut Frame,
+    ch: char,
+    ccsid: u32,
+    limits: &super::super::limits::DisplayLimits,
+    ledger: &mut Ledger,
+) -> Result<Outcome, DisplayError> {
+    use crate::screen::field::Shift;
+    if frame.dirty.is_some() {
+        return Err(DisplayError::InvalidFrame);
+    }
+    let position = frame.controls.cursor;
+    let Some((id, end)) = field_at(frame, position, ledger)? else {
+        return Ok(Outcome::Operator {
+            code: 5,
+            cursor: None,
+        });
+    };
+    let field = frame.fields[id];
+    supported(&field)?;
+    let unicode = field.spec.unicode.is_some();
+    let signed = field.spec.ffw.shift() == Shift::SignedNumeric;
+    let Some(last) = end.checked_sub(1 + usize::from(signed)) else {
+        return Ok(Outcome::Operator {
+            code: 18,
+            cursor: None,
+        });
+    };
+    if unicode && signed && position > last {
+        return Ok(Outcome::Operator {
+            code: 5,
+            cursor: None,
+        });
+    }
+    if position == last && field.spec.ffw.requires_exit() && frame.controls.field_exited {
+        return Ok(Outcome::Operator {
+            code: 24,
+            cursor: None,
+        });
+    }
+    let value = super::character::classify(ch, &field, ccsid, ledger)?;
+    if let Some(code) = character_gate(&field.spec, position, end, &value, ledger)? {
+        return Ok(Outcome::Operator { code, cursor: None });
+    }
+    if frame.controls.insert_mode && position == end - 1 {
+        return Ok(Outcome::Operator {
+            code: 18,
+            cursor: None,
+        });
+    }
+    let declared_end = field
+        .spec
+        .start
+        .checked_add(field.spec.len)
+        .ok_or(DisplayError::InvalidFrame)?;
+    let sign = if signed {
+        Some(frame.cells[end - 1])
+    } else {
+        None
+    };
+    // Unicode glyph replacement may expand through the old sign, moving that complete cell rather than overwriting its value.
+    let allowed_end = if unicode {
+        declared_end
+    } else {
+        declared_end - usize::from(signed && position != end - 1)
+    };
+    let plan = match EditPlan::replacement(
+        frame,
+        Span {
+            start: field.spec.start,
+            end: allowed_end,
+        },
+        position,
+        value.columns,
+        ledger,
+    ) {
+        Ok(plan) => plan,
+        Err(DisplayError::InvalidAddress { .. }) => {
+            return Ok(Outcome::Operator {
+                code: 18,
+                cursor: None,
+            });
+        }
+        Err(error) => return Err(error),
+    };
+    let old = glyph_span(frame, position, ledger)?;
+    let width = plan.columns.count();
+    let start = old.start;
+    let mut owned_end = end;
+    let mut buffer = Buffer::new(frame, field.spec.start, declared_end, limits, ledger)?;
+    if frame.controls.insert_mode {
+        let mut data_end = end - usize::from(signed);
+        let room = tail_room(frame, start, data_end, ledger)?;
+        if room < width {
+            if !unicode || room == 0 {
+                return Ok(Outcome::Operator {
+                    code: 18,
+                    cursor: None,
+                });
+            }
+            let extended = data_end
+                .checked_add(width - room)
+                .ok_or(DisplayError::InvalidFrame)?;
+            let limit = declared_end - usize::from(signed);
+            if extended > limit {
+                return Ok(Outcome::Operator {
+                    code: 18,
+                    cursor: None,
+                });
+            }
+            ledger.screen.charge(R::Work, extended - data_end)?;
+            for at in data_end..extended {
+                if !(signed && at == end - 1) && !empty_cell(frame.cells[at]) {
+                    return Ok(Outcome::Operator {
+                        code: 18,
+                        cursor: None,
+                    });
+                }
+            }
+            if let Some(mut sign) = sign {
+                let at = extended - buffer.start;
+                sign.nls = buffer.cells[at].nls;
+                buffer.cells[at] = sign;
+            }
+            data_end = extended;
+        }
+        owned_end = owned_end.max(data_end + usize::from(signed));
+        buffer.right(start, width, data_end, ledger)?;
+    } else if unicode {
+        let old_width = old.end - old.start;
+        if width > old_width {
+            let delta = width - old_width;
+            let expanded = end.checked_add(delta).ok_or(DisplayError::InvalidFrame)?;
+            if expanded > declared_end {
+                return Ok(Outcome::Operator {
+                    code: 18,
+                    cursor: None,
+                });
+            }
+            buffer.right(old.end, delta, expanded, ledger)?;
+            owned_end = expanded;
+        } else if width < old_width {
+            buffer.left(start + width, old.end, end.max(old.end), ledger)?;
+            owned_end = end.max(old.end) - (old_width - width);
+        }
+        buffer.clear(start, start + width, ledger)?;
+    } else {
+        buffer.clear(plan.replaced.start, plan.replaced.end, ledger)?;
+    }
+    // ACS reserves insertion room before producing host bytes; keep operator18 ahead of a native Encoding refusal.
+    let prepared = match super::character::encode(value, ledger) {
+        Ok(value) => value,
+        Err(DisplayError::Encoding) => return Ok(Outcome::Encoding),
+        Err(error) => return Err(error),
+    };
+    put_prepared(&mut buffer, start, prepared, ledger)?;
+    let proposed = super::super::field::effective_input_len_from(
+        &field.spec,
+        |at| {
+            at.checked_sub(buffer.start)
+                .and_then(|i| buffer.cells.get(i))
+                .map(|c| c.translated)
+        },
+        ledger,
+    )?;
+    if unicode
+        && !return_fits(
+            &buffer,
+            &field.spec,
+            start,
+            prepared.input,
+            proposed.max(owned_end - field.spec.start),
+            ledger,
+        )?
+    {
+        return Ok(Outcome::ReturnCapacity);
+    }
+    // Source recomputes Unicode end after writing without repeating its earlier signed subtraction (F55/F56).
+    let proposed_last = field.spec.start + proposed - 1 - usize::from(signed && !unicode);
+    let next = start + width;
+    let full_sign_nul = !unicode && signed && position == end - 1;
+    let completed = !full_sign_nul && next > proposed_last;
+    let cursor = if frame.controls.insert_mode || full_sign_nul {
+        next
+    } else if completed {
+        proposed_last
+    } else {
+        next
+    };
+    if cursor >= frame.cells.len() {
+        return Err(DisplayError::InvalidAddress { offset: 0 });
+    }
+    commit_buffer(frame, id, buffer, cursor, completed, limits, ledger)
+}
+/// Delete/Backspace operate on the same whole glyph span, restoring the caller's cursor automatically on every rejection.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "native-display-input T5 operation; T8 dispatch calls delete"
+    )
+)]
+pub(in crate::datastream) fn delete(
+    frame: &mut Frame,
+    backspace: bool,
+    limits: &super::super::limits::DisplayLimits,
+    ledger: &mut Ledger,
+) -> Result<Outcome, DisplayError> {
+    use crate::screen::field::Shift;
+    if frame.dirty.is_some() {
+        return Err(DisplayError::InvalidFrame);
+    }
+    let original = frame.controls.cursor;
+    let position = if backspace {
+        let Some(previous) = original.checked_sub(1) else {
+            return Ok(Outcome::Operator {
+                code: 5,
+                cursor: None,
+            });
+        };
+        glyph_span(frame, previous, ledger)?.start
+    } else {
+        original
+    };
+    let Some((id, end)) = field_at(frame, position, ledger)? else {
+        return Ok(Outcome::Operator {
+            code: 5,
+            cursor: None,
+        });
+    };
+    let field = frame.fields[id];
+    supported(&field)?;
+    if field.spec.ffw.shift() == Shift::Io {
+        return Ok(Outcome::Operator {
+            code: 4,
+            cursor: None,
+        });
+    }
+    if field.spec.ffw.bypass() {
+        return Ok(Outcome::Operator {
+            code: 101,
+            cursor: None,
+        });
+    }
+    let span = glyph_span(frame, position, ledger)?;
+    let declared_end = field.spec.start + field.spec.len;
+    if span.start < field.spec.start || span.end > declared_end {
+        return Ok(Outcome::Operator {
+            code: 18,
+            cursor: None,
+        });
+    }
+    let logical_end = end.max(span.end);
+    let mut buffer = Buffer::new(frame, field.spec.start, declared_end, limits, ledger)?;
+    buffer.left(span.start, span.end, logical_end, ledger)?;
+    commit_buffer(frame, id, buffer, span.start, false, limits, ledger)
+}
+/// Erase distinctions remain explicit because Source gates/selection differ from Delete and character input.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "native-display-input T5 operation; T8 dispatch names erase scope"
+    )
+)]
+pub(in crate::datastream) enum Erase {
+    Eof,
+    Field,
+    Input,
+}
+/// Prepare all selected fields before applying any, so a late unsupported field or allocation failure cannot partially clear the trial.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "native-display-input T5 operation; T8 dispatch calls erase"
+    )
+)]
+pub(in crate::datastream) fn erase(
+    frame: &mut Frame,
+    kind: Erase,
+    limits: &super::super::limits::DisplayLimits,
+    ledger: &mut Ledger,
+) -> Result<Outcome, DisplayError> {
+    if frame.dirty.is_some() {
+        return Err(DisplayError::InvalidFrame);
+    }
+    if kind != Erase::Input {
+        let Some((id, end)) = field_at(frame, frame.controls.cursor, ledger)? else {
+            return Ok(Outcome::Operator {
+                code: 5,
+                cursor: None,
+            });
+        };
+        let field = frame.fields[id];
+        supported(&field)?;
+        if field.spec.ffw.bypass() {
+            return Ok(Outcome::Operator {
+                code: 5,
+                cursor: None,
+            });
+        }
+        let start = glyph_span(
+            frame,
+            if kind == Erase::Field {
+                field.spec.start
+            } else {
+                frame.controls.cursor
+            },
+            ledger,
+        )?
+        .start;
+        let end_span = glyph_span(frame, end - 1, ledger)?;
+        let target_end = end.max(end_span.end);
+        let declared_end = field.spec.start + field.spec.len;
+        if start < field.spec.start || target_end > declared_end {
+            return Ok(Outcome::Operator {
+                code: 18,
+                cursor: None,
+            });
+        }
+        let mut buffer = Buffer::new(frame, field.spec.start, declared_end, limits, ledger)?;
+        buffer.clear(start, target_end, ledger)?;
+        let cursor = frame.controls.cursor;
+        return commit_buffer(frame, id, buffer, cursor, false, limits, ledger);
+    }
+    let mut count = 0;
+    for field in &frame.fields {
+        ledger.screen.charge(R::Work, 1)?;
+        if !field.spec.ffw.bypass() && field.spec.ffw.modified() {
+            supported(field)?;
+            count += 1;
+        }
+    }
+    let bytes = limits.checked_product(
+        super::super::error::DisplayResource::WorkingBytes,
+        count,
+        size_of::<(usize, Span)>(),
+    )?;
+    ledger.reserve(bytes)?;
+    let mut spans = Vec::with_capacity(count);
+    let mut writes = 0;
+    for (id, field) in frame.fields.iter().enumerate() {
+        ledger.screen.charge(R::Work, 1)?;
+        if field.spec.ffw.bypass() || !field.spec.ffw.modified() {
+            continue;
+        }
+        let end = field.spec.start
+            + super::super::field::effective_input_len(frame, &field.spec, ledger)?;
+        let first = glyph_span(frame, field.spec.start, ledger)?;
+        let span = glyph_span(frame, end - 1, ledger)?;
+        let declared_end = field.spec.start + field.spec.len;
+        if first.start < field.spec.start || span.end > declared_end {
+            return Ok(Outcome::Operator {
+                code: 18,
+                cursor: None,
+            });
+        }
+        let target = Span {
+            start: field.spec.start,
+            end: end.max(span.end),
+        };
+        writes = limits
+            .screen
+            .checked_add(R::Work, writes, target.end - target.start)?;
+        spans.push((id, target));
+    }
+    if frame.controls.home >= frame.cells.len() {
+        return Err(DisplayError::InvalidFrame);
+    }
+    let final_work = limits
+        .screen
+        .checked_add(R::Work, frame.cells.len(), frame.fields.len())?;
+    ledger.screen.ensure(
+        R::Work,
+        limits.screen.checked_add(R::Work, writes, final_work)?,
+    )?;
+    ledger.screen.charge(R::Work, writes)?;
+    // Apply only planned removals: copying untouched declared suffixes could resurrect values in an overlapping field.
+    for (id, span) in spans {
+        for cell in &mut frame.cells[span.start..span.end] {
+            *cell = null_cell(*cell);
+        }
+        modified(frame, id);
+    }
+    frame.controls.cursor = frame.controls.home;
+    super::super::write::finalize(frame, ledger)?;
+    Ok(Outcome::Accepted { completion: None })
 }
 
 #[cfg(test)]
@@ -339,3 +1141,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "edit_operation_tests.rs"]
+mod operation_tests;

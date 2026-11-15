@@ -77,7 +77,7 @@ Pendingがあるinputはclone前Busy。ackではPending.ledgerをcloneし、aux�
 ### EditPlanと文字表現
 Planはmutable private stateを変更せず、対象field index、元cursor/typed form、変更span、シフト量、replacementの必要量、更新MDT/型/exitを固定する。単一scalarのUTF8/UTF16/codec候補はstackへ保持し、codecがVecを返す場合は最大owner出力量をreserveしてから呼ぶ。variable edit bufferが必要な場合は宣言span内のexact cell数を事前予約する。全欄textを二重保持する恒久cacheは作らない。
 
-spanはOne/Two/Fourという実roleから決め、利用者scalarのTwoと受信WireUnit pairのFourを区別する。Scalar(U+FFFF)とincoming filler WireUnit(0xFFFF)も別型のまま扱う。全cell移動で意味/Host/NLS/DBCS/Unicode/属性を同期する。old markerが上書きされる場合は既存attribute propagation helperを使い、shift後のfield spec境界とfield kind markerを再同期する。
+spanはOne/Two/Fourという実roleから決め、利用者scalarのTwoと受信WireUnit pairのFourを区別する。Scalar(U+FFFF)とincoming filler WireUnit(0xFFFF)も別型のまま扱う。全cell移動で意味/Host/DBCS/Unicode/属性を同期し、入力時のNLSだけはF58/D27に従い元の物理位置へ保持する。old markerが上書きされる場合は既存attribute propagation helperを使い、shift後のfield spec境界とfield kind markerを再同期する。
 
 Openの変換はSO/SI・現在glyph/隣接glyph・欄末尾の有限分類から局所patchを計画する。SBCS→DBCSは必要ならSO+pair+SI、隣接open runがある場合は不要な境界だけ除去/再配置する。DBCS→SBCSは残る左右runを閉じ/開き、削除で孤立trailを残さない。synthetic単文字matrixのhost bytes/cursorを目標にし、enumの幅だけ合わせて本文が異なる実装を合格にしない。
 

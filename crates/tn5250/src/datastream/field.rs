@@ -255,28 +255,42 @@ pub(super) fn effective_input_len(
     spec: &FieldSpec,
     ledger: &mut Ledger,
 ) -> Result<usize, DisplayError> {
+    effective_input_len_from(spec, |at| frame.cells.get(at).map(|c| c.translated), ledger)
+}
+/// Editing checks a proposed bounded slice through this same kernel before committing its cells.
+pub(super) fn effective_input_len_from(
+    spec: &FieldSpec,
+    mut translated: impl FnMut(usize) -> Option<super::frame::Translated>,
+    ledger: &mut Ledger,
+) -> Result<usize, DisplayError> {
     use super::frame::Translated;
     if spec.unicode.is_none() {
         return Ok(spec.len);
     }
     let mut at = spec.start;
     let mut narrow = 0;
-    for _ in 0..spec.len / 2 {
-        // One slot read plus a conservative bound of eight canonical-table visits.
+    let mut remaining = spec.len / 2;
+    while remaining > 0 {
+        // Full native ScalarTwo carries two UTF16 units in two physical cells (native-display-input D25).
         ledger.screen.charge(R::Work, 9)?;
-        let value = frame
-            .cells
-            .get(at)
-            .ok_or(DisplayError::InvalidFrame)?
-            .translated;
+        let value = translated(at).ok_or(DisplayError::InvalidFrame)?;
+        if let Translated::Scalar(ch) = value
+            && ch.len_utf16() == 2
+        {
+            if remaining >= 2 {
+                narrow += 2;
+            }
+            remaining = remaining.saturating_sub(2);
+            at = at.checked_add(2).ok_or(DisplayError::InvalidFrame)?;
+            continue;
+        }
+        remaining -= 1;
         let unit = match value {
             Translated::WireUnit(unit) => unit,
-            Translated::Scalar(ch) => {
-                let mut units = [0; 2];
-                ch.encode_utf16(&mut units)[0]
-            }
+            Translated::Scalar(ch) => ch as u16,
         };
-        if unit == 0xffff {
+        // Only a true received filler has this exception; ScalarFFFF is a meaningful value.
+        if matches!(value, Translated::WireUnit(0xffff)) {
             at += 1;
             continue;
         }

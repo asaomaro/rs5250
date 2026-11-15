@@ -1,0 +1,13 @@
+{
+  "scope": "synthetic signed overwrite, same360conditions asF55 signedinsert",
+  "independent_jvm_runs": 2,
+  "rows_per_run": 360,
+  "equal_entry_pairs": 180,
+  "source_sha256": "e76b9d67d257aa3febd5d4c03186b6a12b67d377d0565d7575b370b3b5406e9d",
+  "insert_mode": false,
+  "fixture_metadata": "Root expanded own observed construction: fields/initial body are numeric, not expected native output",
+  "numeric_fixture": "crates/tn5250/tests/data/display-edit-vectors.json",
+  "numeric_fixture_sha256": "d4af7f69556dbe6817c21bee5d12a4b1f75d3979e0ce249b2704acdf888a0411",
+  "numeric_fixture_family": "signed-overwrite",
+  "original_observation_file_sha256": "bc7bd0283170c76f112501c631d7e93534baca5534709aa83969fee98a5c57e8"
+}

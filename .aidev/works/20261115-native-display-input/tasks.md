@@ -45,7 +45,7 @@ T10はLinux/Windows workspace全検証/compiled Nodeなし/probe/live RAM2回、
       依存: T3
       AC: AC1, AC2, AC4
       検証: 全65536unitのwidth観測、1190uppercase pair、5CCSID/scalar/monocase/SPACE/controls、補助scalar Twoと受信Four、真正plain Encoding拒否/Unicode fallback、Typed Debug秘匿、planの非破壊性と費用。通常テストの原典依存無し
-- [ ] T5: SBCS/Unicode欄の上書き・挿入・削除・消去とMDTを実装する
+- [x] T5: SBCS/Unicode欄の上書き・挿入・削除・消去とMDTを実装する
       対象: `crates/tn5250/src/datastream/input/edit.rs`, `field.rs::effective_input_len`, `frame.rs::FrameField`, `write.rs::finalize`, `projection.rs` / 根拠: F15–17/29–31/34、architecture EditPlan/文字表現
       依存: T4
       AC: AC2, AC4

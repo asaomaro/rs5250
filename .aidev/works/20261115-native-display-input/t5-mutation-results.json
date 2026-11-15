@@ -1,0 +1,105 @@
+{
+  "scope": "ten temporary single-rule regressions, synthetic native tests only; final source restored byte-for-byte; two independent review regressions also verified red before fixes",
+  "rows": [
+    {
+      "mutation": "scalar-units",
+      "file": "crates/tn5250/src/datastream/field.rs",
+      "test": "native_scalar_two_wire_four_replacement_and_read_are_whole_glyph_operations",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "source_sha256": "2140f802f79f86f1cf024137e9ea2084bd40484c92f8b74ceb5b6a9526413058",
+      "restored": true
+    },
+    {
+      "mutation": "scalar-ffff",
+      "file": "crates/tn5250/src/datastream/field.rs",
+      "test": "scalar_ffff_and_overcapacity_existing_host_values_keep_native_identity",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "source_sha256": "2140f802f79f86f1cf024137e9ea2084bd40484c92f8b74ceb5b6a9526413058",
+      "restored": true
+    },
+    {
+      "mutation": "displaced-prefix",
+      "file": "crates/tn5250/src/datastream/input/edit.rs",
+      "test": "unicode_capacity_counts_displaced_prefix_and_new_nul_but_removal_can_recover",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "source_sha256": "791b8ff3dbca88bdb22f7948d64bb871bcd998480c82873a835f84e58b26c592",
+      "restored": true
+    },
+    {
+      "mutation": "nls-position",
+      "file": "crates/tn5250/src/datastream/input/edit.rs",
+      "test": "nls_format_stays_at_its_original_physical_positions_for_every_edit",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "source_sha256": "791b8ff3dbca88bdb22f7948d64bb871bcd998480c82873a835f84e58b26c592",
+      "restored": true
+    },
+    {
+      "mutation": "modified-selection",
+      "file": "crates/tn5250/src/datastream/input/edit.rs",
+      "test": "source_edit_vectors_cover_gates_values_sign_and_operation_specific_lifetimes",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "source_sha256": "791b8ff3dbca88bdb22f7948d64bb871bcd998480c82873a835f84e58b26c592",
+      "restored": true
+    },
+    {
+      "mutation": "preserved-sign",
+      "file": "crates/tn5250/src/datastream/input/edit.rs",
+      "test": "source_edit_vectors_cover_gates_values_sign_and_operation_specific_lifetimes",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "source_sha256": "791b8ff3dbca88bdb22f7948d64bb871bcd998480c82873a835f84e58b26c592",
+      "restored": true
+    },
+    {
+      "mutation": "sbcs-roundtrip",
+      "file": "crates/tn5250/src/datastream/input/character.rs",
+      "test": "plain_codec_is_genuine_and_full_scalar_while_unicode_fallback_preserves_semantics",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "source_sha256": "a8da44587739f8e76f5f3272e8663b1986b1efe1a52752ea7913cac8d1c2fcc7",
+      "restored": true
+    },
+    {
+      "mutation": "dbcs-roundtrip",
+      "file": "crates/tn5250/src/datastream/input/character.rs",
+      "test": "plain_codec_is_genuine_and_full_scalar_while_unicode_fallback_preserves_semantics",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "source_sha256": "a8da44587739f8e76f5f3272e8663b1986b1efe1a52752ea7913cac8d1c2fcc7",
+      "restored": true
+    },
+    {
+      "mutation": "erase-left-boundary",
+      "file": "crates/tn5250/src/datastream/input/edit.rs",
+      "test": "field_erase_refuses_a_left_boundary_inside_a_received_four_before_mutation",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "source_sha256": "791b8ff3dbca88bdb22f7948d64bb871bcd998480c82873a835f84e58b26c592",
+      "restored": true
+    },
+    {
+      "mutation": "physical-mdt",
+      "file": "crates/tn5250/src/datastream/input/edit.rs",
+      "test": "modification_runtime_exit_and_start_zero_are_not_reconstructed_from_ffw",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "source_sha256": "791b8ff3dbca88bdb22f7948d64bb871bcd998480c82873a835f84e58b26c592",
+      "restored": true
+    }
+  ]
+}

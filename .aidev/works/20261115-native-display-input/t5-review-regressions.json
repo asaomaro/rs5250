@@ -1,0 +1,23 @@
+{
+  "scope": "independent T5 findings; synthetic native public receive paths; red tests preceded fixes",
+  "rows": [
+    {
+      "finding": "overlap suffix resurrection",
+      "test": "erase_input_overlapping_unicode_fields_cannot_resurrect_cleared_values",
+      "before_exit": 101,
+      "before_failed_tests": 1,
+      "compile_error": false,
+      "red_log": "/tmp/ts5250-input-t5-overlap-red.log",
+      "fix": "plan/apply erase spans only; no unchanged snapshot suffix replay"
+    },
+    {
+      "finding": "left boundary splitting Four",
+      "test": "field_erase_refuses_a_left_boundary_inside_a_received_four_before_mutation",
+      "before_exit": 101,
+      "before_failed_tests": 1,
+      "compile_error": false,
+      "red_log": "/tmp/ts5250-input-t5-left-red.log",
+      "fix": "close both glyph endpoints; reject before any mutation when outside declaration"
+    }
+  ]
+}

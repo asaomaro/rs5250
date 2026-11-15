@@ -1,0 +1,11 @@
+{
+  "scope": "synthetic939Unicode field position NLS formatting across Delete/erase/narrow-wide overwrite/insert;2entry",
+  "independent_jvm_runs": 2,
+  "rows_per_run": 42,
+  "equal_entry_pairs": 21,
+  "source_sha256": "8475a98ea2495da9daa8cfb2dde87f61a1994c35e5f10971df094b4ec3592636",
+  "nls_unchanged_rows": 42,
+  "numeric_fixture": "crates/tn5250/tests/data/display-edit-nls.json",
+  "numeric_fixture_sha256": "1da37f9a095667356c7a86fee39bab29e6c36ea0ea8d99cffa52fbf91dc026a2",
+  "original_observation_file_sha256": "d6903800e9b427cc6e1563940909b51def625ea31a417c4dd5c2f59e48802b13"
+}

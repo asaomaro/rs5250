@@ -14,5 +14,8 @@
 
 - T4 round1/2: ともにCHECK ok / FINDINGS0。private classify/encode/span、共有projection、予算/秘匿/数値tableを内部点検。round2はrootがSource case240行を単一fixtureへまとめ、同じUnicode120目標を抽出する修正と全work metadata射影を再確認。外部一次照合F46–50はrootが実施
 
+- T5 round1: must1。重複欄のEraseInputで消去済みsuffixが復活。public GDS回帰の旧実装redを確認し、全Buffer再コピーから消去spanだけのplan/commitへ修正 — 根拠: input/edit.rs::erase、D29 [conv:-]
+- T5 round2: must1。欄startが受信Four内部のEraseField/Inputで片割れ消去。public WDSF回帰の旧実装redを確認し、左端が宣言外なら変更前Operator18へ修正。上限2roundのため修正後追加taskcheckは行わず正式reviewへ渡す — 根拠: input/edit.rs::erase、D29 [conv:-]
+
 ## 全体レビュー
 未実施。
