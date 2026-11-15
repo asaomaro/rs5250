@@ -283,16 +283,9 @@ fn clear_unit(
     clear_format(frame, ledger)?;
     limits.screen.check(R::RawBytes, geometry.len())?;
     limits.screen.check(R::TextBytes, geometry.len())?;
-    ledger.check_retained(geometry.len(), 0)?;
-    ledger.reserve(limits.checked_product(
-        D::WorkingBytes,
-        geometry.len(),
-        size_of::<PhysicalCell>(),
-    )?)?;
+    frame.resize_flat(geometry, 0, limits, ledger)?;
     ledger.screen.charge(R::Work, geometry.len())?;
-    frame.cells = vec![blank(); geometry.len()].into_boxed_slice();
-    frame.geometry = geometry;
-    frame.dirty = None;
+    frame.cells.fill(blank());
     frame.row1_default = DisplayAttribute::default();
     frame.cells[0] = PhysicalCell {
         host: 0x20,
@@ -495,7 +488,7 @@ fn write_error(
     frame.controls.write_address = start;
     frame.controls.row1_col0 = false;
     let bytes = limits.checked_product(D::WorkingBytes, cols, size_of::<PhysicalCell>())?;
-    ledger.add_aux(bytes, frame.cells.len(), frame.fields.len())?;
+    ledger.add_aux(bytes, frame.physical_len(), frame.fields.len())?;
     ledger.reserve(bytes)?;
     ledger.screen.charge(R::Work, cols)?;
     let saved = SavedMessage {

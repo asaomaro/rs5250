@@ -155,13 +155,16 @@ pub(super) fn translate(
     let Some((start, end)) = frame.dirty else {
         return Ok(());
     };
+    if start > end || end > frame.physical_len() {
+        return Err(DisplayError::InvalidFrame);
+    }
     let (mut sosi, mut nls, mut first, mut finish) = (false, false, false, false);
     let mut lead = 0;
     ledger
         .screen
         .charge(crate::screen::error::ScreenResource::Work, end - start)?;
     for i in start..end {
-        let cell = frame.cells[i];
+        let cell = frame.physical(i)?;
         if cell.nls == Some(N::Begin) || cell.unicode == Some(U::Lead) {
             if !sosi && !nls {
                 first = true;
@@ -172,7 +175,7 @@ pub(super) fn translate(
             let previous = i
                 .checked_sub(1)
                 .ok_or(DisplayError::InvalidAddress { offset: 0 })?;
-            if frame.cells[previous].dbcs == D::Lead {
+            if frame.physical(previous)?.dbcs == D::Lead {
                 nls = true;
                 finish = true;
             }
@@ -180,9 +183,9 @@ pub(super) fn translate(
         if cell.field_attribute || cell.input_mdt {
             if (sosi || nls) && !first {
                 let previous = i.checked_sub(1).ok_or(DisplayError::InvalidFrame)?;
-                frame.cells[previous].translated =
-                    T::Scalar(byte_text(ccsid, frame.cells[previous].host)?);
-                frame.cells[previous].dbcs = D::Broken;
+                frame.physical_mut(previous)?.translated =
+                    T::Scalar(byte_text(ccsid, frame.physical(previous)?.host)?);
+                frame.physical_mut(previous)?.dbcs = D::Broken;
             }
             sosi = false;
             first = true;
@@ -190,31 +193,32 @@ pub(super) fn translate(
         } else if cell.host == 14 {
             if (sosi || nls) && !first {
                 let previous = i.checked_sub(1).ok_or(DisplayError::InvalidFrame)?;
-                frame.cells[previous].translated =
-                    T::Scalar(byte_text(ccsid, frame.cells[previous].host)?);
-                frame.cells[previous].dbcs = D::Broken;
+                frame.physical_mut(previous)?.translated =
+                    T::Scalar(byte_text(ccsid, frame.physical(previous)?.host)?);
+                frame.physical_mut(previous)?.dbcs = D::Broken;
             }
             sosi = true;
             first = true;
-            frame.cells[i].translated = T::Scalar(' ');
-            frame.cells[i].dbcs = D::ShiftOut;
+            frame.physical_mut(i)?.translated = T::Scalar(' ');
+            frame.physical_mut(i)?.dbcs = D::ShiftOut;
         } else if cell.host == 15 {
             if (sosi || nls) && !first {
                 let previous = i.checked_sub(1).ok_or(DisplayError::InvalidFrame)?;
-                frame.cells[previous].translated = T::WireUnit(8);
+                frame.physical_mut(previous)?.translated = T::WireUnit(8);
             }
             sosi = false;
             first = true;
-            frame.cells[i].translated = T::Scalar(' ');
-            frame.cells[i].dbcs = D::ShiftIn;
+            frame.physical_mut(i)?.translated = T::Scalar(' ');
+            frame.physical_mut(i)?.dbcs = D::ShiftIn;
         } else if sosi || nls {
             if first {
                 lead = cell.host;
-                frame.cells[i].dbcs = D::Lead;
+                frame.physical_mut(i)?.dbcs = D::Lead;
                 first = false;
             } else {
                 let previous = i.checked_sub(1).ok_or(DisplayError::InvalidFrame)?;
-                if frame.cells[previous].unicode != Some(U::Lead) && cell.unicode != Some(U::Trail)
+                if frame.physical(previous)?.unicode != Some(U::Lead)
+                    && cell.unicode != Some(U::Trail)
                 {
                     ledger
                         .screen
@@ -227,16 +231,16 @@ pub(super) fn translate(
                     } else {
                         super::text_tables::dbcs(ccsid, pair)?
                     };
-                    frame.cells[previous].translated = T::Scalar(decoded);
-                    frame.cells[i].translated = T::Scalar(decoded);
+                    frame.physical_mut(previous)?.translated = T::Scalar(decoded);
+                    frame.physical_mut(i)?.translated = T::Scalar(decoded);
                 }
-                frame.cells[i].dbcs = D::Trail;
+                frame.physical_mut(i)?.dbcs = D::Trail;
                 first = true;
             }
         } else {
-            frame.cells[i].dbcs = D::None;
+            frame.physical_mut(i)?.dbcs = D::None;
             if cell.unicode != Some(U::One) {
-                frame.cells[i].translated = T::Scalar(byte_text(ccsid, cell.host)?);
+                frame.physical_mut(i)?.translated = T::Scalar(byte_text(ccsid, cell.host)?);
             }
         }
         if finish {

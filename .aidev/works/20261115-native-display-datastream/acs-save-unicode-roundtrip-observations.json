@@ -1,0 +1,1028 @@
+[
+  {
+    "ccsid": 37,
+    "mode": 0,
+    "zero_grid_initialized": true,
+    "exception": null,
+    "before": {
+      "HostPlane": [
+        64,
+        64,
+        64,
+        64
+      ],
+      "TextPlane": [
+        55360,
+        55360,
+        56331,
+        56331
+      ],
+      "UnicodePlane": [
+        145,
+        146,
+        145,
+        146
+      ],
+      "DBCSPlane": [
+        192,
+        128,
+        192,
+        128
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ColorPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ColorAttributesPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ExfieldPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8,
+      "sba": 0
+    },
+    "after": {
+      "HostPlane": [
+        64,
+        64,
+        64,
+        64
+      ],
+      "TextPlane": [
+        32,
+        32,
+        32,
+        32
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ColorPlane": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "ColorAttributesPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ExfieldPlane": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8,
+      "sba": 1916
+    }
+  },
+  {
+    "ccsid": 37,
+    "mode": 1,
+    "zero_grid_initialized": true,
+    "exception": null,
+    "before": {
+      "HostPlane": [
+        64,
+        64,
+        64,
+        64
+      ],
+      "TextPlane": [
+        55360,
+        55360,
+        56331,
+        56331
+      ],
+      "UnicodePlane": [
+        145,
+        146,
+        145,
+        146
+      ],
+      "DBCSPlane": [
+        192,
+        128,
+        192,
+        128
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ColorPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ColorAttributesPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ExfieldPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8,
+      "sba": 0
+    },
+    "after": {
+      "HostPlane": [
+        64,
+        64,
+        64,
+        64
+      ],
+      "TextPlane": [
+        32,
+        32,
+        32,
+        32
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ColorPlane": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "ColorAttributesPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ExfieldPlane": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8,
+      "sba": 1916
+    }
+  },
+  {
+    "ccsid": 37,
+    "mode": 2,
+    "zero_grid_initialized": true,
+    "exception": null,
+    "before": {
+      "HostPlane": [
+        193,
+        194,
+        0,
+        0
+      ],
+      "TextPlane": [
+        65,
+        66,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ColorPlane": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "ColorAttributesPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ExfieldPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 0,
+      "sba": 2
+    },
+    "after": {
+      "HostPlane": [
+        193,
+        194,
+        0,
+        0
+      ],
+      "TextPlane": [
+        65,
+        66,
+        32,
+        32
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ColorPlane": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "ColorAttributesPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ExfieldPlane": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8,
+      "sba": 0
+    }
+  },
+  {
+    "ccsid": 939,
+    "mode": 0,
+    "zero_grid_initialized": true,
+    "exception": null,
+    "before": {
+      "HostPlane": [
+        64,
+        64,
+        64,
+        64
+      ],
+      "TextPlane": [
+        55360,
+        55360,
+        56331,
+        56331
+      ],
+      "UnicodePlane": [
+        145,
+        146,
+        145,
+        146
+      ],
+      "DBCSPlane": [
+        192,
+        128,
+        192,
+        128
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ColorPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ColorAttributesPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ExfieldPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8,
+      "sba": 0
+    },
+    "after": {
+      "HostPlane": [
+        64,
+        64,
+        64,
+        64
+      ],
+      "TextPlane": [
+        32,
+        32,
+        32,
+        32
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        192,
+        128,
+        192,
+        128
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ColorPlane": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "ColorAttributesPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ExfieldPlane": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8,
+      "sba": 1916
+    }
+  },
+  {
+    "ccsid": 939,
+    "mode": 1,
+    "zero_grid_initialized": true,
+    "exception": null,
+    "before": {
+      "HostPlane": [
+        64,
+        64,
+        64,
+        64
+      ],
+      "TextPlane": [
+        55360,
+        55360,
+        56331,
+        56331
+      ],
+      "UnicodePlane": [
+        145,
+        146,
+        145,
+        146
+      ],
+      "DBCSPlane": [
+        192,
+        128,
+        192,
+        128
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ColorPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ColorAttributesPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ExfieldPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8,
+      "sba": 0
+    },
+    "after": {
+      "HostPlane": [
+        64,
+        64,
+        64,
+        64
+      ],
+      "TextPlane": [
+        32,
+        32,
+        32,
+        32
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        192,
+        128,
+        192,
+        128
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ColorPlane": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "ColorAttributesPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ExfieldPlane": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8,
+      "sba": 1916
+    }
+  },
+  {
+    "ccsid": 939,
+    "mode": 2,
+    "zero_grid_initialized": true,
+    "exception": null,
+    "before": {
+      "HostPlane": [
+        193,
+        194,
+        0,
+        0
+      ],
+      "TextPlane": [
+        65,
+        66,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ColorPlane": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "ColorAttributesPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ExfieldPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 0,
+      "sba": 2
+    },
+    "after": {
+      "HostPlane": [
+        193,
+        194,
+        0,
+        0
+      ],
+      "TextPlane": [
+        65,
+        66,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ColorPlane": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "ColorAttributesPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ExfieldPlane": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8,
+      "sba": 0
+    }
+  },
+  {
+    "ccsid": 1399,
+    "mode": 0,
+    "zero_grid_initialized": true,
+    "exception": null,
+    "before": {
+      "HostPlane": [
+        64,
+        64,
+        64,
+        64
+      ],
+      "TextPlane": [
+        55360,
+        55360,
+        56331,
+        56331
+      ],
+      "UnicodePlane": [
+        145,
+        146,
+        145,
+        146
+      ],
+      "DBCSPlane": [
+        192,
+        128,
+        192,
+        128
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ColorPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ColorAttributesPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ExfieldPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8,
+      "sba": 0
+    },
+    "after": {
+      "HostPlane": [
+        64,
+        64,
+        64,
+        64
+      ],
+      "TextPlane": [
+        32,
+        32,
+        32,
+        32
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        192,
+        128,
+        192,
+        128
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ColorPlane": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "ColorAttributesPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ExfieldPlane": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8,
+      "sba": 1916
+    }
+  },
+  {
+    "ccsid": 1399,
+    "mode": 1,
+    "zero_grid_initialized": true,
+    "exception": null,
+    "before": {
+      "HostPlane": [
+        64,
+        64,
+        64,
+        64
+      ],
+      "TextPlane": [
+        55360,
+        55360,
+        56331,
+        56331
+      ],
+      "UnicodePlane": [
+        145,
+        146,
+        145,
+        146
+      ],
+      "DBCSPlane": [
+        192,
+        128,
+        192,
+        128
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ColorPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ColorAttributesPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ExfieldPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8,
+      "sba": 0
+    },
+    "after": {
+      "HostPlane": [
+        64,
+        64,
+        64,
+        64
+      ],
+      "TextPlane": [
+        32,
+        32,
+        32,
+        32
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        192,
+        128,
+        192,
+        128
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ColorPlane": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "ColorAttributesPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ExfieldPlane": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8,
+      "sba": 1916
+    }
+  },
+  {
+    "ccsid": 1399,
+    "mode": 2,
+    "zero_grid_initialized": true,
+    "exception": null,
+    "before": {
+      "HostPlane": [
+        193,
+        194,
+        0,
+        0
+      ],
+      "TextPlane": [
+        65,
+        66,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ColorPlane": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "ColorAttributesPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ExfieldPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 0,
+      "sba": 2
+    },
+    "after": {
+      "HostPlane": [
+        193,
+        194,
+        0,
+        0
+      ],
+      "TextPlane": [
+        65,
+        66,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ColorPlane": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "ColorAttributesPlane": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ExfieldPlane": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8,
+      "sba": 0
+    }
+  }
+]

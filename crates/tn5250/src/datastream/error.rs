@@ -32,6 +32,7 @@ pub enum UnsupportedFeature {
 pub enum ContinuationFailure {
     Encoding,
     InvalidFrame,
+    InvalidSavedPayload,
     MalformedRecord,
     Truncated {
         offset: usize,
@@ -64,6 +65,7 @@ pub enum DisplayError {
     },
     Encoding,
     InvalidFrame,
+    InvalidSavedPayload,
     MalformedRecord,
     Truncated {
         offset: usize,
@@ -101,6 +103,7 @@ impl fmt::Display for DisplayError {
             }
             Self::Encoding => f.write_str("display encoding rejected"),
             Self::InvalidFrame => f.write_str("invalid display frame"),
+            Self::InvalidSavedPayload => f.write_str("invalid native saved display payload"),
             Self::MalformedRecord => f.write_str("malformed display record"),
             Self::Truncated { offset } => write!(f, "truncated display operand at {offset}"),
             Self::InvalidAddress { offset } => write!(f, "invalid display address at {offset}"),
@@ -124,6 +127,7 @@ impl DisplayError {
         let cause = match self {
             Self::Encoding => ContinuationFailure::Encoding,
             Self::InvalidFrame => ContinuationFailure::InvalidFrame,
+            Self::InvalidSavedPayload => ContinuationFailure::InvalidSavedPayload,
             Self::MalformedRecord => ContinuationFailure::MalformedRecord,
             Self::Truncated { offset } => ContinuationFailure::Truncated { offset },
             Self::InvalidAddress { offset } => ContinuationFailure::InvalidAddress { offset },

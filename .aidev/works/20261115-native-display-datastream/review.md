@@ -15,6 +15,12 @@
 - [must][conv:agents!] T6 round2: datastream/write.rs:242 WEA endがSBA=Sizeを末尾へ丸め受理する / 対応: 修正済、分岐前の上限検査を復帰。F53の2caseとatomic拒否試験、guard除去変異で検出し元byteへ復旧。max2到達のため第3回taskcheckは行わず、最終60 reviewへ変更を申し送る
 - T6 round2: 前round1の4修正がowner/寿命/費用へ接続されたことをfresh contextが確認。4修正以外の確実な指摘は上記WEA境界1件だけ。rootの最終guard修正後は直接試験・変異・両OSで確認する
 
+- [should][conv:-] T7 round1: saved.rs:382/D33 cross-config拒否の説明が生成元identity拒否まで含むように読めるが、実装はCCSID/復元先geometry上限のみ検査する / 対応: D36で契約を明確化、共通normal受理とunsupported alternate拒否の直接回帰を追加
+- [nit][conv:comment-provenance!] T7 round1: frame.rs:101 inactiveは翻訳されないというcommentがD34/実装に反する / 対応: 公開投影せずactual dirtyでは翻訳するという説明へ修正
+
+- [must][conv:-] T7 round2: apply.rs:282 WSF72 no-replyを5/7だけに限定してF55の正常4/8等を拒否する / 対応: 修正済、完全な長さ6以外はno-replyでREAD解除。4/5/7/8/20/255と既存READ待ちの直接回帰、旧分岐への変異で初回assert検出・byte復旧。max2到達のため第3回taskcheckは行わず、全workの60 reviewへ申し送る
+- T7 round2: D36の共有normal受理/unsupported geometry拒否とinactive comment修正は整合を確認。最終query長さ修正はrootの直接試験・変異・両OS検証で扱う
+
 ## rootの一次資料・所有元点検
 - T5: Cancelのread_pending flag解除と、空bodyのGDS6/7のprocessCommand文脈resetが不足していた。F36の原典に揃える。独立taskcheck round1の1件とは別のroot確認
 - T5: Cancelの固定byte列生成を既存GDS builderへ揃え、D15の所有元を一つにする

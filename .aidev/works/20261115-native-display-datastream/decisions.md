@@ -185,3 +185,57 @@
 - 決定: WEA value分岐前でSBA>=Sizeを固定InvalidAddressにする。実際のEA末尾→WEAendの2caseをatomic拒否の直接試験へ追加し、guardを除くと失敗する変異を初回検出・元byteへ復旧した。taskcheckはmax2を守り、第3回を起動しない
 - 理由 / 代替案: 上限に達したことを根拠に既知不具合を残さない。一方、回数を数えず同じ点検を無期限に繰り返さず、最後の小さいguard修正は直接検証と最終60 reviewへの明示申し送りで扱う
 - 影響: 修正後Linux166件とfmt/clippy/diffを確認。Windowsは同じ最終ソースを再検証する。T6完了後はローカルcommit成功を確認してT7へ進み、全workの正式test/reviewはT8後に残す
+
+
+## D30: message ackで保存前のUnicode占有を失わせない
+- 背景: T7のSave実装確認で、message用Save5250にはUnicode role退避が無く、FullUnicode SBCSのDBCS roleも保存されないことを直読した。F54で通常の4桁文字→短message→ackにより元のroleが失われることを二JVMで確認した
+- 決定: nativeは元PhysicalCell全体を戻すT6の契約を維持し、ACSが失うUnicode role（および37のDBCS role）まで捨てない。この経路のACS全内部plane一致という前提があれば撤回し、比較の限定例外を明示する
+- 理由 / 代替案: AGENTSの情報破棄例外を実測で裏づけた。元の真正wire unit/占有を覚えているのにmessageの一時表示で失わせる必要は無い。旧Java/Node保存readerを追加する話ではない
+- 影響: T6のmessage/Four-span復元試験はnative情報保持契約として正しい。T7のSave5250Netとは保存するplaneの範囲を混同しない。コードの移行・互換層は追加しない
+
+
+## D31: native v1は解決済みphysical snapshotを一形式で保存する
+- 背景: T7には安全な自己保存が必要で、Java object/Node形式互換は不要。live frameは未完のdirty翻訳と現在値を持ち、単にdirtyを捨てたり全frameを再翻訳したりするとT6の状態保持を壊す
+- 決定: BE固定header48byte（magic/version/header長/total長/CCSID/geometry/領域/field数/選択controls/reserved）、cell12byte、field17byteのnative v1だけを受理し、圧縮/旧reader/fallbackを持たない。reservedは0だけ。Scalarはvalid char、真正WireUnitはu16で孤立surrogateを保持。input_len/field.attributeは派生として復元後算出する
+- 理由 / 代替案: 保存時は実owner費用を先予約してsnapshot専用Frameをcloneし、そのactual dirtyだけtranslate、属性finalizeして数える。live frame/control/dirtyを触らない。Translatedは任意に捨てるcacheではなくcurrent protocol ownerで、保存物はその時点までを解決したphysical snapshotである
+- 影響: readerは全borrowed header/長さ/enum/field shape/flat-strided boundsをpreflightしてから予約/確保。~~full restoreは旧dirtyを破棄~~（D34により非保存inactiveの仕事も解決する）、partialはtrial current dirtyを解決してからsnapshot領域を重ねる。失敗は元state不変。pendingReadからread_pendingを再設定、extNLS/MC/latch/msg light等runtimeは非保存。cursorVisibleは現nativeにproducer/ownerが無く後続範囲で、stub boolを足さない。Source副作用との差を無条件で無視せず、公開意味・情報保持の限定差を実測/記録する
+
+
+## D32: 保存で失われるUnicode末尾とrow1defaultをnativeは保持する
+- 背景: F57で正常なsource自己保存でも末尾Unicodeがspace/role0へ失われ、start0の非表示属性もrow1defaultから失われることを二JVMで確認した。これは保存前の意味と属性の情報破棄である
+- 決定: native v1はcanonical snapshotの真正wire unit/現在translated/占有を保存し、row1defaultも保存して元の秘匿を保持する。末尾runの欠落やSBA1916への残留を模倣せず、復元したrow範囲の正しい末尾（plane末尾なら0）を使う。既知のACS全内部plane/SBA一致という主張はこの経路では行わない
+- 理由 / 代替案: AGENTSの情報破棄例外を実測した上で適用する。snapshot format自体はnative独自なので旧object readerやコード表現の逐語移植は不要
+- 影響: full/partialの末尾Four glyphとstart0 hiddenのnative直接roundtripを検証し、公開text/秘匿と省略しないwire identityを確認する。cursorVisible等の未実装ownerはこの例外を口実に追加しない
+
+## D33: inactive physical ownerをgeometry変化後も保持する
+- 背景: F58で、CU後の小さい画面の外にも旧セルが残りpartial restoreで再出現すると確定した。T5のactive配列だけを作り直す形は必要な状態を捨てていた
+- 決定: Frameに明示したinactive owned sliceを追加する。初期未訪問の外領域は暗黙Nullとし、既に存在するflat後半は縮小時に保持、拡張時にprefix/tailを戻す。activeはgeometryと同長で、public projectionはactiveだけ。inactiveはruntimeでありsaved payloadへ足さない。native v1のgeometryは同terminal configが自己生成出来る範囲へ閉じ、~~cross-config交換は未確認として拒否する~~（D36で生成元identityとgeometry上限を分離）
+- 理由 / 代替案: ACSに合わせられない理由を現構造のせいにせずownerを直す。field textの履歴コピーや旧Node互換planeではなく、現geometry外に存続するprotocol状態である
+- 影響: retained/working/scratchは実inactive長を含め、新ownerの確保前課金とresizeの移動/置換を検査する。frame/control/ledgerとpaired試験をT7対象へ追加し、実装アンカーの不足によるlookup合計は5
+
+## D34: inactiveへ達するdirtyも正しい時点で解決する
+- 背景: F59/F60で、CU後やfull normal restore後にもinactiveへの未処理翻訳が残ると確定した。D31の『fullなら旧dirtyを捨ててよい』は非保存runtime ownerの出現で広すぎる
+- 決定: dirtyのboundsはactive＋実inactiveのphysical capacityを扱い、翻訳はflat accessorで両方へ届く。CUはpending区間を保ち、clear後のEOR時に解決する。restoreはtrialのcurrent actual dirtyを解決してからsnapshot領域を上書きし、新しいdirtyを残さない。full active保存でも非保存inactiveの仕事を黙って捨てない
+- 理由 / 代替案: clear前変換は境界1919のSOをまだ見て別の意味へ変換するため不可。無条件全plane走査やinactive領域の公開も行わない
+- 影響: D31をこの点だけ補正し、before/after EOR4caseとfull restore runtime4caseをnative回帰へ切る。Scope変更は本T7内であり、次taskへ先行しない
+
+
+## D35: 復元したglobal欄定義の再初期化も実operationとして接続する
+- 背景: T7初版はmetadata decodeだけで、Source SaveNet.restoreSavedFFT→FFT.setRestoredFFTの接点が抜けていた。F61でpartial物理領域外のOnly/Pure欄もMDT/marker/SOSI/NLS/pair/終端属性が再構築されることを確定した
+- 決定: 全復元fieldを定義順に再構築し、SFと共通のkind/pair初期化を使う。marker位置はfield.start-1のcurrent hostを保持し、host0等を有効属性byteへ捏造しない。physical MDTは旧lowbit保持＋saved FFW modifiedならOR、falseでも無条件clearしない。start0ではこのmarker branchをskipする。Only/Pure範囲は動的end、終端補充位置はmaxReturn優先/無ければ宣言lenと分ける
+- 理由 / 代替案: これはsourceの明示的な欄format復元処理であり、D32の情報保持例外を広げて省略しない。物理領域外のcurrent dataを一切変えないというT7初版の説明はこのglobal operationの範囲では撤回する
+- 影響: frame/field/savedのshared helperと4case回帰、MDT/終端/Only-Pureの重要分岐を変異で検証する。193件成功は接続前として保持し、最終Linux/Windowsとtaskcheckは修正後に行う。正式T7 taskcheck枠はこの一次確認時点では未開始
+
+
+## D36: 生成元configのidentityと復元先geometry上限を区別する
+- 背景: T7 round1がD33のcross-config拒否という広すぎる説明と実装の差をshould1、inactiveは翻訳されないという古いcommentをnit1で報告した。v1 headerはCCSID/保存geometryを持つが生成元alternateを識別しない
+- 決定: 契約はCCSID一致と復元先configが扱えるgeometryへの制限とする。両configで扱えるnormal24はalternate設定が異なっていても受理し、保存geometry27をalternate24の復元先へは拒否する。生成元config identity拒否や未実装のorigin fieldを後付けしない。ACSの異なるterminal config間相互運用の確認済みとは呼ばない
+- 理由 / 代替案: Native v1という一つの現在形式のshape契約であり、旧版互換/移行層ではない。実装と説明を明確に合わせ、normalの両方向受理とunsupported alternate拒否をnative直接回帰へ追加する。inactiveは公開投影されずactual dirtyなら翻訳されるとcommentを訂正する
+- 影響: T7 round1の2指摘を記録し、実動作の変更はせず1新規境界試験と文書/commentを追加する。修正後に両OS/round2を確認する
+
+
+## D37: Query72の正常no-reply分岐を測定fixtureの長さだけへ限定しない
+- 背景: T7 round2はmust1。F55の原典はlength!=6でno-replyだが、実装は測定した5/7だけを列挙して正常4/8等を拒否していた
+- 決定: 完全なWSF長さ>=4という既存preflightを通った72は、長さ6だけflagを解釈し、それ以外はreply intent無しでpendingRead/read_pendingを解除する。unknown major/subtypeや不完全なoperandの拒否は維持する
+- 理由 / 代替案: 数値fixtureのサンプルをprotocolの全有効範囲と取り違えない。4/5/7/8/20/255で既存READが解除されreply effectが無いことを直接検証し、旧分岐へ戻す変異がassert失敗することを確認した
+- 影響: CLI report1後にrootが修正。taskcheckは2/2上限を守り3回目は起動しない。最後の小さい分岐修正は直接試験・変異・両OSで確認し、正式60 reviewへ引き継ぐ

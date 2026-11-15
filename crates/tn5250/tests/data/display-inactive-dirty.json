@@ -1,0 +1,254 @@
+{
+  "source": "Root two-JVM synthetic CU inactive dirty observations; source read F59",
+  "sha256": "37438571136a0fd25d4ea34fe55d546786ec0e4e4478756df1771f4aface22b3",
+  "cases": [
+    {
+      "ccsid": 37,
+      "start": 1919,
+      "rows": 24,
+      "cols": 80,
+      "before_eor": {
+        "HostPlane": [
+          0,
+          65,
+          66,
+          15
+        ],
+        "TextPlane": [
+          0,
+          32,
+          226,
+          32
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "dirtyStart": 1919,
+        "dirtyEnd": 1923
+      },
+      "after_eor": {
+        "HostPlane": [
+          0,
+          65,
+          66,
+          15
+        ],
+        "TextPlane": [
+          32,
+          32,
+          226,
+          32
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          16
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "dirtyStart": -1,
+        "dirtyEnd": 0
+      }
+    },
+    {
+      "ccsid": 37,
+      "start": 2000,
+      "rows": 24,
+      "cols": 80,
+      "before_eor": {
+        "HostPlane": [
+          14,
+          65,
+          66,
+          15
+        ],
+        "TextPlane": [
+          32,
+          32,
+          226,
+          32
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "dirtyStart": 2000,
+        "dirtyEnd": 2004
+      },
+      "after_eor": {
+        "HostPlane": [
+          14,
+          65,
+          66,
+          15
+        ],
+        "TextPlane": [
+          32,
+          14,
+          14,
+          32
+        ],
+        "DBCSPlane": [
+          32,
+          192,
+          128,
+          16
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "dirtyStart": -1,
+        "dirtyEnd": 0
+      }
+    },
+    {
+      "ccsid": 273,
+      "start": 1919,
+      "rows": 24,
+      "cols": 80,
+      "before_eor": {
+        "HostPlane": [
+          0,
+          65,
+          66,
+          15
+        ],
+        "TextPlane": [
+          0,
+          32,
+          226,
+          32
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "dirtyStart": 1919,
+        "dirtyEnd": 1923
+      },
+      "after_eor": {
+        "HostPlane": [
+          0,
+          65,
+          66,
+          15
+        ],
+        "TextPlane": [
+          32,
+          32,
+          226,
+          32
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          16
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "dirtyStart": -1,
+        "dirtyEnd": 0
+      }
+    },
+    {
+      "ccsid": 273,
+      "start": 2000,
+      "rows": 24,
+      "cols": 80,
+      "before_eor": {
+        "HostPlane": [
+          14,
+          65,
+          66,
+          15
+        ],
+        "TextPlane": [
+          32,
+          32,
+          226,
+          32
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "dirtyStart": 2000,
+        "dirtyEnd": 2004
+      },
+      "after_eor": {
+        "HostPlane": [
+          14,
+          65,
+          66,
+          15
+        ],
+        "TextPlane": [
+          32,
+          14,
+          14,
+          32
+        ],
+        "DBCSPlane": [
+          32,
+          192,
+          128,
+          16
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "dirtyStart": -1,
+        "dirtyEnd": 0
+      }
+    }
+  ]
+}

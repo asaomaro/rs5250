@@ -1,0 +1,317 @@
+[
+  {
+    "ccsid": 37,
+    "planes": [
+      {
+        "name": "HostPlane",
+        "equal": true,
+        "before_slots": [
+          64,
+          64,
+          64,
+          64,
+          0,
+          0
+        ],
+        "after_slots": [
+          64,
+          64,
+          64,
+          64,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "TextPlane",
+        "equal": true,
+        "before_slots": [
+          55360,
+          55360,
+          56331,
+          56331,
+          0,
+          0
+        ],
+        "after_slots": [
+          55360,
+          55360,
+          56331,
+          56331,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "UnicodePlane",
+        "equal": false,
+        "before_slots": [
+          145,
+          146,
+          145,
+          146,
+          0,
+          0
+        ],
+        "after_slots": [
+          0,
+          146,
+          145,
+          146,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "DBCSPlane",
+        "equal": false,
+        "before_slots": [
+          192,
+          128,
+          192,
+          128,
+          0,
+          0
+        ],
+        "after_slots": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "NLSPlane",
+        "equal": true,
+        "before_slots": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "after_slots": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  {
+    "ccsid": 939,
+    "planes": [
+      {
+        "name": "HostPlane",
+        "equal": true,
+        "before_slots": [
+          64,
+          64,
+          64,
+          64,
+          0,
+          0
+        ],
+        "after_slots": [
+          64,
+          64,
+          64,
+          64,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "TextPlane",
+        "equal": true,
+        "before_slots": [
+          55360,
+          55360,
+          56331,
+          56331,
+          32,
+          32
+        ],
+        "after_slots": [
+          55360,
+          55360,
+          56331,
+          56331,
+          32,
+          32
+        ]
+      },
+      {
+        "name": "UnicodePlane",
+        "equal": false,
+        "before_slots": [
+          145,
+          146,
+          145,
+          146,
+          0,
+          0
+        ],
+        "after_slots": [
+          0,
+          146,
+          145,
+          146,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "DBCSPlane",
+        "equal": true,
+        "before_slots": [
+          192,
+          128,
+          192,
+          128,
+          0,
+          0
+        ],
+        "after_slots": [
+          192,
+          128,
+          192,
+          128,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "NLSPlane",
+        "equal": true,
+        "before_slots": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "after_slots": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  {
+    "ccsid": 1399,
+    "planes": [
+      {
+        "name": "HostPlane",
+        "equal": true,
+        "before_slots": [
+          64,
+          64,
+          64,
+          64,
+          0,
+          0
+        ],
+        "after_slots": [
+          64,
+          64,
+          64,
+          64,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "TextPlane",
+        "equal": true,
+        "before_slots": [
+          55360,
+          55360,
+          56331,
+          56331,
+          32,
+          32
+        ],
+        "after_slots": [
+          55360,
+          55360,
+          56331,
+          56331,
+          32,
+          32
+        ]
+      },
+      {
+        "name": "UnicodePlane",
+        "equal": false,
+        "before_slots": [
+          145,
+          146,
+          145,
+          146,
+          0,
+          0
+        ],
+        "after_slots": [
+          0,
+          146,
+          145,
+          146,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "DBCSPlane",
+        "equal": true,
+        "before_slots": [
+          192,
+          128,
+          192,
+          128,
+          0,
+          0
+        ],
+        "after_slots": [
+          192,
+          128,
+          192,
+          128,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "NLSPlane",
+        "equal": true,
+        "before_slots": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "after_slots": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  }
+]

@@ -106,7 +106,7 @@ impl Ledger {
             retained_aux: 0,
         })
     }
-    /// Proposed retained auxiliaries are message cells and one shared continuation tape, not temporary allocations.
+    /// Proposed retained auxiliaries are message cells, one deferred saved response and one shared tape, not temporary allocations.
     pub(super) fn set_aux(&mut self, bytes: usize) {
         self.retained_aux = bytes;
     }
@@ -134,7 +134,7 @@ impl Ledger {
             .ok_or(DisplayError::InvalidFrame)?;
         Ok(())
     }
-    /// Include currently retained message/tape ownership before any frame-array growth.
+    /// Include retained message/saved-response/tape ownership before any frame-array growth.
     pub(super) fn check_retained(
         &self,
         cells: usize,

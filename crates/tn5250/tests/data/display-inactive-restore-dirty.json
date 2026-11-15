@@ -1,0 +1,134 @@
+{
+  "source": "F60/D34 root-owned two-JVM numeric final inactive state after a full normal self-restore; source replay dirty intermediates are not native targets",
+  "sha256": "cd4b6a11619f5fe61d8d2d486474d0b8933b46f1f8a975bc1484fe2a889e3da7",
+  "cases": [
+    {
+      "ccsid": 37,
+      "start": 1919,
+      "after_eor": {
+        "HostPlane": [
+          0,
+          65,
+          66,
+          15
+        ],
+        "TextPlane": [
+          32,
+          32,
+          226,
+          32
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          16
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "dirtyStart": -1,
+        "dirtyEnd": 0
+      }
+    },
+    {
+      "ccsid": 37,
+      "start": 2000,
+      "after_eor": {
+        "HostPlane": [
+          14,
+          65,
+          66,
+          15
+        ],
+        "TextPlane": [
+          32,
+          14,
+          14,
+          32
+        ],
+        "DBCSPlane": [
+          32,
+          192,
+          128,
+          16
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "dirtyStart": -1,
+        "dirtyEnd": 0
+      }
+    },
+    {
+      "ccsid": 273,
+      "start": 1919,
+      "after_eor": {
+        "HostPlane": [
+          0,
+          65,
+          66,
+          15
+        ],
+        "TextPlane": [
+          32,
+          32,
+          226,
+          32
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          16
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "dirtyStart": -1,
+        "dirtyEnd": 0
+      }
+    },
+    {
+      "ccsid": 273,
+      "start": 2000,
+      "after_eor": {
+        "HostPlane": [
+          14,
+          65,
+          66,
+          15
+        ],
+        "TextPlane": [
+          32,
+          14,
+          14,
+          32
+        ],
+        "DBCSPlane": [
+          32,
+          192,
+          128,
+          16
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "dirtyStart": -1,
+        "dirtyEnd": 0
+      }
+    }
+  ]
+}

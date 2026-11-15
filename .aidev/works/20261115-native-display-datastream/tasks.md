@@ -40,8 +40,8 @@ design/architectureのprivate frame・共有ledger・immutable projectionを順�
       対象: 新規 `datastream/{text,unicode_width}.rs`, write/field/frame/projection/control、screen field/reference/validationと全paired consumer、native text/span/UTF16/partial overwrite/短WEC試験、numeric text/width切出し / 根拠: research F11–F13/F20、internal F7、D3/D9
       依存: T5
       AC: AC1, AC2, AC4
-- [ ] T7: native自身のbounded保存/復元と型付きresponse effectsを完成する
-      対象: 新規 `datastream/saved.rs`, apply/frame/limitsと既存GDS builder呼出、native save/read/query/effects試験とnumeric save/control切出し / 根拠: research F9/F10/F19、internal F3、design保存subset/D6
+- [x] T7: native自身のbounded保存/復元と型付きresponse effectsを完成する
+      対象: 新規 `datastream/saved.rs`, apply/frame/control/limitsのinactive・dirty owner、query effectsと既存GDS builder呼出、native save/read/query/effects試験とnumeric save/control切出し / 根拠: research F9/F10/F19、internal F3、design保存subset/D6
       依存: T6
       AC: AC1, AC2, AC3, AC4
 - [ ] T8: 両OS全体・compiled/native・live RAM比較と公開/親引継ぎを確定する

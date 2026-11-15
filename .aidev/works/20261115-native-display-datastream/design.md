@@ -48,9 +48,9 @@ D3–D7に従う。wireのRecordは意味検証済みと見なさず、この層
 ### Byte費用の定義
 retained/workingはRSSではなく、次の論理owned量を制御する。allocator余白/control block内部量は含めず、個数上限で別に有限化する。可変frame cell/field/message配列は長さが明示されたowned sliceとして扱い、論理lenを超える予備capacityを保持しない。
 
-- `R(state) = size_of::<DisplayState>() + n*size_of::<PhysicalCell>() + f*size_of::<FrameField>() + m*size_of::<PhysicalCell>() + t`。n/fはframe配列長、mは保存message領域長、tはprivate continuation tape長。固定header/Option/controlはDisplayState内のsize_ofに一度だけ含む。private shared tapeは同一owner中1回だけ数える
+- `R(state) = size_of::<DisplayState>() + (n+v)*size_of::<PhysicalCell>() + f*size_of::<FrameField>() + m*size_of::<PhysicalCell>() + t + p`。n/fはactive frame配列長、vは実inactive配列長、mは保存message領域長、tはprivate continuation tape長、pは保留partial response body長。固定header/Option/controlはDisplayState内のsize_ofに一度だけ含む。private shared tapeは同一owner中1回だけ数える
 - 保持上限は構築/各正常commitの前に`R(new_state)`を検査する。以前のcallerが所有するApplied/Screen/入力sliceはstate retainedへ足さず、現在の呼出しで新しく作る分はworkingへ含める
-- Working counterは試行区間の開始時に`R(original_state)`で始め、各新しいallocation/owned固定header予約を**単調加算**する。drop/moveで差し引かない。scratchは固定state headerとn/f/m配列を加算し、immutable tapeを共有cloneするだけならtを再加算しない。新しいtapeを複写する場合はそのtを加算する
+- Working counterは試行区間の開始時に`R(original_state)`で始め、各新しいallocation/owned固定header予約を**単調加算**する。drop/moveで差し引かない。scratchは固定state headerとn/v/f/m配列を加算し、immutable tapeを共有cloneするだけならtを再加算しない。新しいtapeを複写する場合はそのtを加算する
 - projection/Applied予約は`size_of::<Applied>() + n*size_of::<CellSpec>() + f*size_of::<FieldSpec>() + n*size_of::<bool>()`。Applied内のScreen headerを二重計上しない。この予約がcells/fields/hidden配列を一括で賄い、constructor内で同じallocationを再課金しない。Work走査は別にすべて課金する
 - effects配列の新規確保は要素数×size_of::<Effect>()、各SendRecordや保存writer temporaryはそのowned byte長を加算する。GDS wrappingで別bufferを作るならpayloadとrecord双方を加算する。moveだけの所有移転や同じbufferの返却で再課金しない
 - resize/appendなど既存配列を置換する時は、新配列の全長を確保前に加算する。古い配列は既に開始量/前予約に入っており、解放してもWorkingを返さない。全add/productはchecked。上限ちょうど/一つ不足/共有tapeの再開/元とscratchと結果が同時所有されるケースを境界試験する
@@ -95,13 +95,13 @@ ackは保存されたmessage領域/controlをF16どおりに戻し、pending rea
 continuationは元試行の累積input/command/effects/Workと同じlimitsを保持し、ackで予算をresetしない。複数回の正常suspendも累積上限内。保留tape/本文/元frameをDebugへ出さない。
 
 ### Native保存
-native magic/version/宣言byte長を持つ一つのbinary形式とし、現在versionだけを受理する。旧Java/Node型やJSON fallbackは無い。writerはサイズcount→emit、readerは入力/宣言長/geometry/field数/overlay/span/enum値/保存領域を確保前検査する。無制限inflate/deserializeや外部command実行をしない。
+native magic/version/宣言byte長を持つ一つのbinary形式とし、現在versionだけを受理する。D31のBE header48/cell12/field17の固定式を用い、CCSID一致と復元先configが扱えるgeometry（生成元alternate identityは識別しない）と全reserved/enumをpreflightする。旧Java/Node型やJSON fallbackは無い。writerはサイズcount→emit、readerは入力/宣言長/geometry/field数/overlay/span/enum値/保存領域を確保前検査する。無制限inflate/deserializeや外部command実行をしない。
 
-保存するのは物理領域、欄/独立navigation、geometry、cursor/home/insert/lock/pending read/aid/SOH/IC等の選択subset。messageをclearしてから保存する。RuntimeControlsを丸ごとserializeせず、MC/last-read-CC/read-latch/msg light等の現在contextは保存対象にしない。full restoreはwrite address0、partialは最後の保存rowの書込末尾（F19では91）とし、元SBAを復元しない。
+保存するのは、予算付きsnapshot専用cloneのactual dirtyだけを解決して属性finalizeしたphysical領域、欄/独立navigation、geometry、row1default、cursor/home/insert/lock/pending read/aid/SOH/IC等の選択subset。liveのFrame/control/dirtyは保存のために変えない。messageをclearしてから保存する。RuntimeControlsを丸ごとserializeせず、MC/last-read-CC/read-latch/msg light等の現在contextは保存対象にしない。full restoreはwrite address0、partialは最後の保存rowの書込末尾（F19では91）とし、元SBAを復元しない。
 
-partialは原典の有効領域条件で選択し、指定がfull保存へfallbackする原典の経路は明示して扱う。保存field tableはgeometry全体のmetadata、復元する物理領域は明示範囲。field/controlのshape検査は作成規則ではなく保持規則を使う。
+partialはF56の個別guardで選択し、guard外はfull保存へfallbackする。採用時のwidthはoperand+6、各row-strided flat spanがplane内なら行を跨ぐ形も受理し、col+width<=colsという追加制約を作らない。保存field tableはgeometry全体のmetadata、復元する物理領域は明示範囲。geometry差で領域外をNullへ捨てず、active/inactiveのflat内容を保持してsaved領域を重ねる。inactiveはruntimeで非保存、公開はactiveだけ。dirtyはphysical capacity内のactual区間を扱い、restoreではcurrent actual dirtyをtrial内で解決してからsnapshotを重ねる（D33/D34）。global field metadata decode後、F61/D35の定義順marker/MDT/Only-Pure等の初期化と終端default補充を行う。このoperationはpartial物理領域外にも届く。field/controlのshape検査は作成規則ではなく保持規則を使う。
 
-~~Save/CancelのSendRecordを一律CLIENT_FLAG2で構築する~~という表現をD15/F33で訂正し、SaveはCLIENT_FLAG2、Cancelはflag2=0を既存GDS builderへ明示し、Telnet escape/EORは既存wire callerに一度だけ任せる。RESTORE12/13はnative frame長だけを消費し、その後のREAD等を別commandとして残す（D6の限定情報保持例外）。保存opaque bytesをHTTP/ログ/公開Screenへ混ぜない。
+~~Save/CancelのSendRecordを一律CLIENT_FLAG2で構築する~~という表現をD15/F33で訂正し、SaveはCLIENT_FLAG2、Cancelはflag2=0を既存GDS builderへ明示し、Telnet escape/EORは既存wire callerに一度だけ任せる。RESTORE12/13はnative frame長だけを消費し、その後のREAD等を別commandとして残す（D6の限定情報保持例外）。保存opaque bytesをHTTP/ログ/公開Screenへ混ぜない。partial slotは最後の1つをEORへ遅延し、置換/再開copyも同じ単調Workingへ課金する。Sourceが失うmessage Unicode/保存末尾Unicode/row1defaultはF54/F57で裏づけたD30/D32の情報保持例外とする。
 
 ## ドメイン固有の考慮
 原典はrootが開き、実測は複数回/別経路で確認する。vendor code/comment/object bytesをリポジトリへ移さず、numericだけをテスト目標へ切り出す。4桁/欄更新の新事実を過去の設計より優先する。保存済みJS型に戻すことで構造差を隠さない。

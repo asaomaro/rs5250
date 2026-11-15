@@ -1,4 +1,4 @@
-//! SF facts: ACS DS5250.processWriteToDisplay / FFT5250.checkNewField; 20261115-native-display-datastream F14/F25.
+//! SF/restore facts: ACS DS5250.processWriteToDisplay / FFT5250.checkNewField/setRestoredFFT; native-display-datastream F14/F25/F61/D35.
 //! Retained fields can preserve an old length; new metadata is not reapplied to a reused definition.
 use super::{
     commands::Reader,
@@ -169,7 +169,7 @@ pub(super) fn start_field(
             }
             .into());
         }
-        ledger.check_retained(frame.cells.len(), count)?;
+        ledger.check_retained(frame.physical_len(), count)?;
         ledger.reserve(limits.checked_product(
             D::WorkingBytes,
             count,
@@ -198,55 +198,19 @@ pub(super) fn start_field(
         frame.cells[0].input_mdt = false;
         frame.cells[0].field_attribute = false;
     } else {
-        let at = frame.controls.write_address;
-        let old_mdt = frame.cells[at].input_mdt && preserve_plane;
-        let old = frame.cells[at];
-        if old.dbcs != super::frame::DbcsRole::None {
-            super::text::track(frame, 0, frame.cells.len() - 1)?;
-        }
-        frame.cells[at] = PhysicalCell {
-            host: attribute.raw(),
-            unicode: old.unicode,
-            translated: super::frame::Translated::Scalar(' '),
-            nls: old.nls,
-            dbcs: super::frame::DbcsRole::None,
-            input_mdt: old_mdt,
-            field_attribute: true,
-            marker: Some(attribute),
-            attribute,
-        };
+        set_marker(
+            frame,
+            frame.controls.write_address,
+            attribute.raw(),
+            preserve_plane,
+            ledger,
+        )?;
     }
     let kind = selected.map_or(dbcs, |(id, _)| frame.fields[id].spec.dbcs);
     let id = selected.map_or(frame.fields.len() - 1, |(id, _)| id);
-    let initialized_len = effective_input_len(frame, &frame.fields[id].spec, ledger)?;
-    let retained_start = frame.fields[id].spec.start;
-    match kind {
-        DbcsType::Only => {
-            super::text::put_shift(frame, retained_start, 14, ledger)?;
-            super::text::put_shift(frame, retained_start + initialized_len - 1, 15, ledger)?;
-            super::text::set_pairs(
-                frame,
-                retained_start + 1,
-                initialized_len.saturating_sub(2),
-                ledger,
-            )?;
-        }
-        DbcsType::Pure => {
-            frame.cells[retained_start].nls = Some(super::frame::NlsMarker::Begin);
-            frame.cells[retained_start + initialized_len - 1].nls =
-                Some(super::frame::NlsMarker::End);
-            super::text::set_pairs(frame, retained_start, initialized_len, ledger)?;
-        }
-        _ => (),
-    }
+    initialize_dbcs(frame, id, ledger)?;
     if start > 0 {
-        frame.cells[start - 1].dbcs = match kind {
-            DbcsType::Only => super::frame::DbcsRole::FieldOnly,
-            DbcsType::Pure => super::frame::DbcsRole::FieldPure,
-            DbcsType::Either => super::frame::DbcsRole::FieldEither,
-            DbcsType::Open => super::frame::DbcsRole::FieldOpen,
-            DbcsType::None => super::frame::DbcsRole::None,
-        };
+        frame.cells[start - 1].dbcs = field_role(kind);
     }
     if start > 0 {
         let final_ffw = if let Some((id, _)) = selected {
@@ -267,22 +231,13 @@ pub(super) fn start_field(
         && !frame.cells[terminator].field_attribute
         && !frame.cells[terminator].input_mdt
     {
-        let attr = DisplayAttribute::default();
-        let old = frame.cells[terminator];
-        if old.dbcs != super::frame::DbcsRole::None {
-            super::text::track(frame, 0, frame.cells.len() - 1)?;
-        }
-        frame.cells[terminator] = PhysicalCell {
-            host: attr.raw(),
-            unicode: old.unicode,
-            translated: super::frame::Translated::Scalar(' '),
-            nls: old.nls,
-            dbcs: super::frame::DbcsRole::None,
-            input_mdt: false,
-            field_attribute: true,
-            marker: Some(attr),
-            attribute: attr,
-        };
+        set_marker(
+            frame,
+            terminator,
+            DisplayAttribute::default().raw(),
+            false,
+            ledger,
+        )?;
     }
     start
         .checked_add(declared)
@@ -337,4 +292,239 @@ pub(super) fn projected_field(
     let mut field = *spec;
     field.input_len = effective_input_len(frame, spec, ledger)?;
     Ok(field)
+}
+
+/// Attribute delimiters carry a flag even when their retained host byte is not an attribute code (restoreFFT D35).
+fn set_marker(
+    frame: &mut Frame,
+    at: usize,
+    host: u8,
+    preserve_mdt: bool,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    let old = *frame.cells.get(at).ok_or(DisplayError::InvalidFrame)?;
+    ledger.screen.charge(R::Work, 1)?;
+    if old.dbcs != super::frame::DbcsRole::None {
+        super::text::track(frame, 0, frame.cells.len() - 1)?;
+    }
+    let marker = DisplayAttribute::new(host).ok();
+    frame.cells[at] = PhysicalCell {
+        host,
+        unicode: old.unicode,
+        translated: super::frame::Translated::Scalar(' '),
+        nls: old.nls,
+        dbcs: super::frame::DbcsRole::None,
+        input_mdt: preserve_mdt && old.input_mdt,
+        field_attribute: true,
+        marker,
+        attribute: marker.unwrap_or(old.attribute),
+    };
+    Ok(())
+}
+/// SF and restored FFT use the same retained field's current input extent, never the incoming declaration.
+fn initialize_dbcs(frame: &mut Frame, id: usize, ledger: &mut Ledger) -> Result<(), DisplayError> {
+    let field = frame.fields[id].spec;
+    let len = effective_input_len(frame, &field, ledger)?;
+    match field.dbcs {
+        DbcsType::Only => {
+            super::text::put_shift(frame, field.start, 14, ledger)?;
+            super::text::put_shift(frame, field.start + len - 1, 15, ledger)?;
+            super::text::set_pairs(frame, field.start + 1, len.saturating_sub(2), ledger)?;
+        }
+        DbcsType::Pure => {
+            ledger.screen.charge(R::Work, 2)?;
+            frame.cells[field.start].nls = Some(super::frame::NlsMarker::Begin);
+            frame.cells[field.start + len - 1].nls = Some(super::frame::NlsMarker::End);
+            super::text::set_pairs(frame, field.start, len, ledger)?;
+        }
+        _ => (),
+    }
+    Ok(())
+}
+/// A marker identifies field form independently of its current pair or shift occupation.
+fn field_role(kind: DbcsType) -> super::frame::DbcsRole {
+    use super::frame::DbcsRole as Role;
+    match kind {
+        DbcsType::Only => Role::FieldOnly,
+        DbcsType::Pure => Role::FieldPure,
+        DbcsType::Either => Role::FieldEither,
+        DbcsType::Open => Role::FieldOpen,
+        DbcsType::None => Role::None,
+    }
+}
+/// Restoring a global format table is an operation on all fields, including fields outside a partial physical snapshot.
+pub(super) fn restore_fields(frame: &mut Frame, ledger: &mut Ledger) -> Result<(), DisplayError> {
+    for id in 0..frame.fields.len() {
+        ledger.screen.charge(R::Work, 1)?;
+        let spec = frame.fields[id].spec;
+        if spec.start == 0 {
+            if frame.cells[0].field_attribute
+                || frame.cells[0].input_mdt
+                || frame.cells[0].marker.is_some()
+            {
+                frame.cells[0].marker = None;
+                frame.cells[0].field_attribute = false;
+                frame.cells[0].input_mdt = false;
+            }
+        } else {
+            let at = spec.start - 1;
+            set_marker(frame, at, frame.cells[at].host, true, ledger)?;
+            frame.cells[at].dbcs = field_role(spec.dbcs);
+            if spec.ffw.raw() & 0x0800 != 0 {
+                frame.cells[at].input_mdt = true;
+            }
+        }
+        initialize_dbcs(frame, id, ledger)?;
+        let length = spec.max_return_bytes.map_or(spec.len, usize::from);
+        let target = spec
+            .start
+            .checked_add(length)
+            .ok_or(DisplayError::InvalidFrame)?;
+        if target < frame.cells.len()
+            && !frame.cells[target].field_attribute
+            && !frame.cells[target].input_mdt
+            && frame.cells[target].marker.is_none()
+        {
+            let mut occupied = false;
+            for field in &frame.fields {
+                ledger.screen.charge(R::Work, 1)?;
+                let len = effective_input_len(frame, &field.spec, ledger)?;
+                if target + 1 >= field.spec.start && target + 1 - field.spec.start < len {
+                    occupied = true;
+                    break;
+                }
+            }
+            if !occupied {
+                set_marker(
+                    frame,
+                    target,
+                    DisplayAttribute::default().raw(),
+                    false,
+                    ledger,
+                )?;
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod restore_tests {
+    use super::*;
+    use crate::{
+        datastream::{DisplayConfig, DisplayState},
+        terminal_type::ScreenSize,
+    };
+    /// A direct native field declaration avoids encoding one implementation's expected answer into a source fixture.
+    fn spec(start: usize, len: usize) -> FieldSpec {
+        FieldSpec {
+            start,
+            len,
+            input_len: len,
+            ffw: Ffw::new(0x4000),
+            attribute: DisplayAttribute::default(),
+            dbcs: DbcsType::None,
+            continued: ContinuedSegment::None,
+            progress: Progression::None,
+            unicode: None,
+            max_return_bytes: None,
+            self_check: None,
+        }
+    }
+    /// Restored max-return controls only the terminator position, while existing low MDT survives an unmodified saved FFW.
+    #[test]
+    fn restored_terminators_use_return_length_and_preserve_independent_mdt() {
+        let limits = DisplayLimits::default();
+        let mut state = DisplayState::new(
+            DisplayConfig {
+                ccsid: 939,
+                alternate: ScreenSize::Size24x80,
+            },
+            limits,
+        )
+        .unwrap();
+        let mut field = spec(10, 6);
+        field.max_return_bytes = Some(12);
+        state.frame.fields = vec![FrameField {
+            spec: field,
+            either_active: false,
+        }]
+        .into_boxed_slice();
+        state.frame.cells[9].input_mdt = true;
+        let mut l = Ledger::new(limits, 0).unwrap();
+        restore_fields(&mut state.frame, &mut l).unwrap();
+        assert!(state.frame.cells[9].input_mdt && state.frame.cells[9].field_attribute);
+        assert_eq!(state.frame.cells[9].host, 0);
+        assert!(state.frame.cells[9].marker.is_none());
+        assert!(state.frame.cells[16].marker.is_none());
+        assert_eq!(state.frame.cells[22].host, 32);
+        assert!(state.frame.cells[22].marker.is_some());
+    }
+    /// A following field or existing physical delimiter suppresses a default terminator even when the host byte is zero.
+    #[test]
+    fn restored_terminator_does_not_overwrite_adjacent_field_or_existing_physical_flag() {
+        let limits = DisplayLimits::default();
+        for flag in [false, true] {
+            let mut state = DisplayState::new(
+                DisplayConfig {
+                    ccsid: 939,
+                    alternate: ScreenSize::Size24x80,
+                },
+                limits,
+            )
+            .unwrap();
+            let mut fields = vec![FrameField {
+                spec: spec(10, 6),
+                either_active: false,
+            }];
+            if flag {
+                state.frame.cells[16].field_attribute = true;
+            } else {
+                fields.push(FrameField {
+                    spec: spec(17, 2),
+                    either_active: false,
+                });
+            }
+            state.frame.fields = fields.into_boxed_slice();
+            let mut l = Ledger::new(limits, 0).unwrap();
+            restore_fields(&mut state.frame, &mut l).unwrap();
+            assert_eq!(state.frame.cells[16].host, 0);
+            assert!(state.frame.cells[16].marker.is_none());
+        }
+    }
+    /// Start-zero is a real special case: no underflowed marker/MDT or guessed host attribute is inserted.
+    #[test]
+    fn restored_start_zero_clears_only_physical_flags_and_preserves_saved_row_default() {
+        let limits = DisplayLimits::default();
+        let mut state = DisplayState::new(
+            DisplayConfig {
+                ccsid: 939,
+                alternate: ScreenSize::Size24x80,
+            },
+            limits,
+        )
+        .unwrap();
+        let attr = DisplayAttribute::new(39).unwrap();
+        state.frame.row1_default = attr;
+        state.frame.cells[0].host = 39;
+        state.frame.cells[0].marker = Some(attr);
+        state.frame.cells[0].field_attribute = true;
+        state.frame.cells[0].input_mdt = true;
+        let mut field = spec(0, 4);
+        field.ffw = Ffw::new(0x4800);
+        state.frame.fields = vec![FrameField {
+            spec: field,
+            either_active: false,
+        }]
+        .into_boxed_slice();
+        let mut l = Ledger::new(limits, 0).unwrap();
+        restore_fields(&mut state.frame, &mut l).unwrap();
+        assert_eq!(state.frame.cells[0].host, 39);
+        assert!(
+            !state.frame.cells[0].field_attribute
+                && !state.frame.cells[0].input_mdt
+                && state.frame.cells[0].marker.is_none()
+        );
+        assert!(state.frame.row1_default.non_display());
+    }
 }

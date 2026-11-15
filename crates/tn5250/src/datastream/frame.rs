@@ -98,23 +98,98 @@ pub(super) struct Frame {
     /// WEA segment state persists independently of NLS markers and survives clear commands (F50).
     pub(super) ext_nls_active: bool,
     pub(super) cells: Box<[PhysicalCell]>,
+    /// Visited flat cells survive CU shrink without public projection; pending flat translation still reaches them (D33/D34).
+    pub(super) inactive: Box<[PhysicalCell]>,
     pub(super) fields: Box<[FrameField]>,
     pub(super) navigation: NavigationState,
     pub(super) row1_default: DisplayAttribute,
     pub(super) controls: Controls,
 }
 impl Frame {
+    /// Both bounded slices are real private storage; only the active slice belongs to public geometry.
+    pub(super) fn physical_len(&self) -> usize {
+        self.cells.len() + self.inactive.len()
+    }
+    /// Deferred translation may finish in a visited inactive tail after CU shrinks the logical plane.
+    pub(super) fn physical(&self, at: usize) -> Result<PhysicalCell, DisplayError> {
+        self.cells
+            .get(at)
+            .or_else(|| {
+                at.checked_sub(self.cells.len())
+                    .and_then(|tail| self.inactive.get(tail))
+            })
+            .copied()
+            .ok_or(DisplayError::InvalidFrame)
+    }
+    /// A flat mutable lookup keeps inactive ownership private and never wraps into the active plane.
+    pub(super) fn physical_mut(&mut self, at: usize) -> Result<&mut PhysicalCell, DisplayError> {
+        let active = self.cells.len();
+        if at < active {
+            self.cells.get_mut(at)
+        } else {
+            at.checked_sub(active)
+                .and_then(|tail| self.inactive.get_mut(tail))
+        }
+        .ok_or(DisplayError::InvalidFrame)
+    }
+    /// Preserve visited flat storage during size changes; previously unvisited cells have the actual initial Null value.
+    pub(super) fn resize_flat(
+        &mut self,
+        geometry: Geometry,
+        field_count: usize,
+        limits: &DisplayLimits,
+        ledger: &mut Ledger,
+    ) -> Result<(), DisplayError> {
+        if geometry == self.geometry {
+            return Ok(());
+        }
+        let count = self.physical_len().max(geometry.len());
+        ledger.check_retained(count, field_count)?;
+        ledger.reserve(limits.checked_product(
+            D::WorkingBytes,
+            count,
+            size_of::<PhysicalCell>(),
+        )?)?;
+        ledger
+            .screen
+            .charge(crate::screen::error::ScreenResource::Work, count)?;
+        let null = PhysicalCell {
+            host: 0,
+            nls: None,
+            dbcs: DbcsRole::None,
+            unicode: None,
+            translated: Translated::WireUnit(0),
+            input_mdt: false,
+            field_attribute: false,
+            marker: None,
+            attribute: DisplayAttribute::default(),
+        };
+        let mut source = self.cells.iter().chain(self.inactive.iter()).copied();
+        let mut active = Vec::with_capacity(geometry.len());
+        for _ in 0..geometry.len() {
+            active.push(source.next().unwrap_or(null));
+        }
+        let tail_count = count - geometry.len();
+        let mut inactive = Vec::with_capacity(tail_count);
+        for _ in 0..tail_count {
+            inactive.push(source.next().unwrap_or(null));
+        }
+        self.cells = active.into_boxed_slice();
+        self.inactive = inactive.into_boxed_slice();
+        self.geometry = geometry;
+        Ok(())
+    }
     /// Reserve the entire scratch owner and all clone work before duplicating private arrays.
     pub(super) fn scratch(
         &self,
         limits: &DisplayLimits,
         ledger: &mut Ledger,
     ) -> Result<Self, DisplayError> {
-        let retained = retained_bytes(limits, self.cells.len(), self.fields.len())?;
+        let retained = retained_bytes(limits, self.physical_len(), self.fields.len())?;
         ledger.reserve(retained)?;
         let work = limits.screen.checked_add(
             crate::screen::error::ScreenResource::Work,
-            self.cells.len(),
+            self.physical_len(),
             self.fields.len(),
         )?;
         ledger
@@ -125,6 +200,7 @@ impl Frame {
             dirty: self.dirty,
             ext_nls_active: self.ext_nls_active,
             cells: self.cells.to_vec().into_boxed_slice(),
+            inactive: self.inactive.to_vec().into_boxed_slice(),
             fields: self.fields.to_vec().into_boxed_slice(),
             navigation: self.navigation,
             row1_default: self.row1_default,
@@ -170,6 +246,7 @@ impl Frame {
             dirty: None,
             ext_nls_active: false,
             cells,
+            inactive: Box::new([]),
             fields: Box::new([]),
             navigation: NavigationState::default(),
             row1_default,

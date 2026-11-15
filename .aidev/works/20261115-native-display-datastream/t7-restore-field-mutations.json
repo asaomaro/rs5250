@@ -1,0 +1,58 @@
+[
+  {
+    "name": "global-restore-fft-operation",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t7-mutation-global-restore-fft-operation.log",
+    "source_before_sha256": "c38cd449b8c371eebd20a26a41f0bb10c9b7a4044b350661ff66ff10c8f9bb14",
+    "restored_exact": true
+  },
+  {
+    "name": "restore-only-pure-init",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t7-mutation-restore-only-pure-init.log",
+    "source_before_sha256": "8116323c1314342a7b4ee4b8e996e943fac6020f191e24aeb75e2263bccda5f6",
+    "restored_exact": true
+  },
+  {
+    "name": "restore-raw-delimiter",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t7-mutation-restore-raw-delimiter.log",
+    "source_before_sha256": "8116323c1314342a7b4ee4b8e996e943fac6020f191e24aeb75e2263bccda5f6",
+    "restored_exact": true
+  },
+  {
+    "name": "restore-mdt-lowbit",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t7-mutation-restore-mdt-lowbit.log",
+    "source_before_sha256": "8116323c1314342a7b4ee4b8e996e943fac6020f191e24aeb75e2263bccda5f6",
+    "restored_exact": true
+  },
+  {
+    "name": "restore-return-length",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t7-mutation-restore-return-length.log",
+    "source_before_sha256": "8116323c1314342a7b4ee4b8e996e943fac6020f191e24aeb75e2263bccda5f6",
+    "restored_exact": true
+  },
+  {
+    "name": "restore-following-field-guard",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t7-mutation-restore-following-field-guard.log",
+    "source_before_sha256": "8116323c1314342a7b4ee4b8e996e943fac6020f191e24aeb75e2263bccda5f6",
+    "restored_exact": true
+  },
+  {
+    "name": "restore-start-zero-guard",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t7-mutation-restore-start-zero-guard.log",
+    "source_before_sha256": "8116323c1314342a7b4ee4b8e996e943fac6020f191e24aeb75e2263bccda5f6",
+    "restored_exact": true
+  }
+]

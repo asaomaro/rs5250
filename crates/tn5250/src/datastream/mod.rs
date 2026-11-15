@@ -11,6 +11,7 @@ mod field;
 mod frame;
 pub mod limits;
 mod projection;
+mod saved;
 mod text;
 mod text_tables;
 #[cfg(test)]
@@ -55,7 +56,7 @@ impl DisplayState {
     fn owned_bytes(&self) -> Result<usize, DisplayError> {
         let mut bytes = frame::retained_bytes(
             &self.limits,
-            self.frame.cells.len(),
+            self.frame.physical_len(),
             self.frame.fields.len(),
         )?;
         if let Some(message) = &self.message {
@@ -69,7 +70,11 @@ impl DisplayState {
             bytes = self.limits.checked_add(
                 DisplayResource::RetainedBytes,
                 bytes,
-                pending.tape.len(),
+                pending
+                    .tape
+                    .len()
+                    .checked_add(pending.partial.as_ref().map_or(0, |body| body.len()))
+                    .ok_or(DisplayError::InvalidFrame)?,
             )?;
         }
         Ok(bytes)

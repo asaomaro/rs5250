@@ -1,0 +1,146 @@
+[
+  {
+    "name": "saved-ccsid-binding",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t7-mutation-saved-ccsid-binding.log",
+    "source_before_sha256": "e89914c145af64d15a5eb54cc141d24c08dc30dd3808bc5d2d7aafc5e26eb5f4",
+    "restored_exact": true
+  },
+  {
+    "name": "snapshot-pending-translation",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t7-mutation-snapshot-pending-translation.log",
+    "source_before_sha256": "e89914c145af64d15a5eb54cc141d24c08dc30dd3808bc5d2d7aafc5e26eb5f4",
+    "restored_exact": true
+  },
+  {
+    "name": "either-active-state",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t7-mutation-either-active-state.log",
+    "source_before_sha256": "e89914c145af64d15a5eb54cc141d24c08dc30dd3808bc5d2d7aafc5e26eb5f4",
+    "restored_exact": true
+  },
+  {
+    "name": "full-sba-transition",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t7-mutation-full-sba-transition.log",
+    "source_before_sha256": "e89914c145af64d15a5eb54cc141d24c08dc30dd3808bc5d2d7aafc5e26eb5f4",
+    "restored_exact": true
+  },
+  {
+    "name": "decoded-array-before-preflight",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t7-mutation-decoded-array-before-preflight.log",
+    "source_before_sha256": "89853d2836afbb0f6a8906a17b956add81423d19b0bca8d488d19e12f659f9f7",
+    "restored_exact": true
+  },
+  {
+    "name": "partial-slot-footer",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t7-mutation-partial-slot-footer.log",
+    "source_before_sha256": "89853d2836afbb0f6a8906a17b956add81423d19b0bca8d488d19e12f659f9f7",
+    "restored_exact": true
+  },
+  {
+    "name": "defined-query-no-reply",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t7-mutation-defined-query-no-reply.log",
+    "source_before_sha256": "89853d2836afbb0f6a8906a17b956add81423d19b0bca8d488d19e12f659f9f7",
+    "restored_exact": true
+  },
+  {
+    "name": "runtime-latch-not-saved",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t7-mutation-runtime-latch-not-saved.log",
+    "source_before_sha256": "e89914c145af64d15a5eb54cc141d24c08dc30dd3808bc5d2d7aafc5e26eb5f4",
+    "restored_exact": true
+  },
+  {
+    "name": "partial-retained-owner",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t7-mutation-partial-retained-owner.log",
+    "source_before_sha256": "89853d2836afbb0f6a8906a17b956add81423d19b0bca8d488d19e12f659f9f7",
+    "restored_exact": true
+  },
+  {
+    "name": "inactive-tail-retention",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t7-mutation-inactive-tail-retention.log",
+    "source_before_sha256": "39f5693bac2af3c3738827229cc80c5ecea30176aafa083a85ceba6862f7cc93",
+    "restored_exact": true
+  },
+  {
+    "name": "inactive-working-reservation",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t7-mutation-inactive-working-reservation.log",
+    "source_before_sha256": "39f5693bac2af3c3738827229cc80c5ecea30176aafa083a85ceba6862f7cc93",
+    "restored_exact": true
+  },
+  {
+    "name": "cu-dirty-retention",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t7-mutation-cu-dirty-retention.log",
+    "source_before_sha256": "a26a79b355bb845a6f838adb9a2b8b6a215568650757086d371f2fde1bd0866f",
+    "restored_exact": true
+  },
+  {
+    "name": "translation-flat-capacity",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t7-mutation-translation-flat-capacity.log",
+    "source_before_sha256": "0f641259c4faf74855992b0122f84a922fabb717ad4d5b959a8f7b286b743aff",
+    "restored_exact": true
+  },
+  {
+    "name": "restore-inactive-pending-state",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t7-mutation-restore-inactive-pending-state.log",
+    "source_before_sha256": "83d03018467dfaeab2b69a2495fa7a7f663c8ef75d35d59f770bce4123ebeb30",
+    "restored_exact": true
+  },
+  {
+    "name": "gds4-generic-tail",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t7-mutation-gds4-generic-tail.log",
+    "source_before_sha256": "c7504c996861c7430f4c3dc5c0f2c314b226c4a13927ac61197cf6f121b4265b",
+    "restored_exact": true
+  },
+  {
+    "name": "direct-save-context-reset",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t7-mutation-direct-save-context-reset.log",
+    "source_before_sha256": "c7504c996861c7430f4c3dc5c0f2c314b226c4a13927ac61197cf6f121b4265b",
+    "restored_exact": true
+  },
+  {
+    "name": "partial-end-modulo",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t7-mutation-partial-end-modulo.log",
+    "source_before_sha256": "cb9ee171dcac74522ce7415a4b4538235eed3ddb3327f9cf043b20521f1ef5bd",
+    "restored_exact": true
+  },
+  {
+    "name": "saved-row1-privacy",
+    "detected": true,
+    "exit": 101,
+    "log": "/tmp/ts5250-display-t7-mutation-saved-row1-privacy.log",
+    "source_before_sha256": "cb9ee171dcac74522ce7415a4b4538235eed3ddb3327f9cf043b20521f1ef5bd",
+    "restored_exact": true
+  }
+]

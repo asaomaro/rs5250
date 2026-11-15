@@ -8,7 +8,7 @@ use super::{
     error::{DisplayError, DisplayResource as D, UnsupportedFeature},
     frame::Frame,
     limits::Ledger,
-    projection, write,
+    projection, saved, write,
 };
 use crate::{model::Bytes, protocol::gds, screen::model::Screen};
 use std::sync::Arc;
@@ -47,6 +47,7 @@ struct Trial {
     message: Option<SavedMessage>,
     ledger: Ledger,
     effects: Effects,
+    partial: Option<Box<[u8]>>,
 }
 /// Already-read WCC operands avoid charging one blocked command twice; Arc clones never duplicate tape bytes.
 pub(super) struct Pending {
@@ -54,6 +55,7 @@ pub(super) struct Pending {
     offset: usize,
     wcc: (u8, u8),
     ledger: Ledger,
+    pub(super) partial: Option<Box<[u8]>>,
 }
 /// Runner state uses borrowed owners so every nested helper shares one resource history.
 struct Run<'a> {
@@ -61,6 +63,8 @@ struct Run<'a> {
     message: &'a mut Option<SavedMessage>,
     ledger: &'a mut Ledger,
     effects: &'a mut Effects,
+    partial: &'a mut Option<Box<[u8]>>,
+    save_only: bool,
     config: super::DisplayConfig,
     limits: &'a super::limits::DisplayLimits,
 }
@@ -74,7 +78,17 @@ impl Run<'_> {
             }
             let command = reader.byte(self.ledger)?;
             self.ledger.command()?;
-            if command == 0x11 {
+            if self.save_only && !matches!(command, 2 | 3) {
+                return Err(DisplayError::UnsupportedFeature(
+                    UnsupportedFeature::Command,
+                ));
+            }
+            if matches!(command, 2 | 3 | 0x12 | 0x13 | 0xf3) {
+                self.saved_command(command, reader)?;
+                if self.save_only {
+                    return Ok(None);
+                }
+            } else if command == 0x11 {
                 let cc1 = reader.byte(self.ledger)?;
                 let cc2 = reader.byte(self.ledger)?;
                 if self.message.is_some() {
@@ -110,6 +124,189 @@ impl Run<'_> {
         Ok(None)
     }
 }
+/// The existing GDS builder owns header validity; all prospective reply storage is reserved before it allocates.
+fn saved_reply(
+    opcode: u8,
+    body: &[u8],
+    limits: &super::limits::DisplayLimits,
+    ledger: &mut Ledger,
+    effects: &mut Effects,
+) -> Result<(), DisplayError> {
+    let count = body
+        .len()
+        .checked_add(10)
+        .filter(|n| *n <= 65535)
+        .ok_or(DisplayError::InvalidSavedPayload)?;
+    ledger.reserve(count)?;
+    ledger
+        .screen
+        .charge(crate::screen::error::ScreenResource::Work, body.len())?;
+    let bytes = gds::build_record(
+        opcode,
+        body,
+        gds::RecordOptions {
+            flag2: 0x80,
+            ..Default::default()
+        },
+    )
+    .map_err(|_| DisplayError::InvalidSavedPayload)?;
+    effects.push(Effect::SendRecord(Bytes::new(bytes)), limits, ledger)
+}
+impl Run<'_> {
+    /// Save snapshots selected physical ownership; restore validates its entire native frame before materializing arrays.
+    fn saved_command(&mut self, command: u8, reader: &mut Reader<'_>) -> Result<(), DisplayError> {
+        match command {
+            2 | 3 => {
+                let region = if command == 3 {
+                    let b = reader.bytes(5, self.ledger)?;
+                    saved::Region::partial(self.frame, [b[0], b[1], b[2], b[3], b[4]])?
+                } else {
+                    saved::Region::full(self.frame)
+                };
+                if self.message.is_some() {
+                    control::acknowledge(
+                        self.frame,
+                        self.message,
+                        self.limits,
+                        self.ledger,
+                        self.effects,
+                    )?;
+                }
+                if command == 3 {
+                    control::finish(self.frame, self.limits, self.ledger, self.effects)?;
+                }
+                let payload =
+                    saved::encode(self.frame, region, self.config, self.limits, self.ledger)?;
+                let prefix = if command == 3 { 8 } else { 2 };
+                let len = payload
+                    .len()
+                    .checked_add(prefix)
+                    .ok_or(DisplayError::InvalidSavedPayload)?;
+                if command == 3 && payload.len() > usize::from(u16::MAX) {
+                    return Err(DisplayError::InvalidSavedPayload);
+                }
+                if command == 3 {
+                    if let Some(old) = self.partial.take() {
+                        self.ledger.remove_aux(old.len())?;
+                    }
+                    self.ledger
+                        .add_aux(len, self.frame.physical_len(), self.frame.fields.len())?;
+                }
+                self.ledger.reserve(len)?;
+                self.ledger
+                    .screen
+                    .charge(crate::screen::error::ScreenResource::Work, len)?;
+                let mut body = Vec::with_capacity(len);
+                if command == 3 {
+                    body.extend_from_slice(&[4, 0x13, 0, 0, 4, 0x13]);
+                    body.extend_from_slice(&(payload.len() as u16).to_be_bytes());
+                } else {
+                    body.extend_from_slice(&[4, 0x12]);
+                }
+                body.extend_from_slice(&payload);
+                if command == 3 {
+                    *self.partial = Some(body.into_boxed_slice());
+                } else {
+                    saved_reply(
+                        self.frame.controls.opcode,
+                        &body,
+                        self.limits,
+                        self.ledger,
+                        self.effects,
+                    )?;
+                }
+            }
+            0x12 | 0x13 => {
+                let outer = if command == 0x13 {
+                    Some(usize::from(reader.word(self.ledger)?))
+                } else {
+                    None
+                };
+                if outer == Some(0) {
+                    return Ok(());
+                }
+                let bytes = reader.window(outer.unwrap_or(reader.remaining()))?;
+                let plan = saved::plan(bytes, self.config, self.limits, self.ledger)?;
+                let total = plan.total;
+                if outer.is_some_and(|n| n != total) {
+                    return Err(DisplayError::InvalidSavedPayload);
+                }
+                if self.message.is_some() && plan.geometry != self.frame.geometry {
+                    return Err(DisplayError::UnsupportedFeature(
+                        UnsupportedFeature::NestedMessage,
+                    ));
+                }
+                self.ledger.check_retained(
+                    self.frame.physical_len().max(plan.geometry.len()),
+                    plan.field_count,
+                )?;
+                let decoded = saved::decode(plan, self.limits, self.ledger)?;
+                saved::restore(decoded, self.frame, self.config, self.limits, self.ledger)?;
+                reader.advance(total)?;
+            }
+            0xf3 => {
+                let at = reader.offset();
+                let length = usize::from(reader.word(self.ledger)?);
+                if length < 4 {
+                    return Err(DisplayError::InvalidOrder { offset: at });
+                }
+                let data = reader.bytes(length - 2, self.ledger)?;
+                if data[0] != 0xd9 {
+                    return Err(DisplayError::UnsupportedFeature(
+                        UnsupportedFeature::Command,
+                    ));
+                }
+                use super::effects::QueryKind;
+                let query = match data[1] {
+                    0x70 => {
+                        let mode = *data.get(2).ok_or(DisplayError::Truncated { offset: at })?;
+                        if mode == 0 {
+                            Some(QueryKind::DeviceCapabilities)
+                        } else {
+                            None
+                        }
+                    }
+                    0x71 => None,
+                    0x72 => {
+                        if length == 6 {
+                            if data[2] & 0x80 != 0 {
+                                return Err(DisplayError::UnsupportedFeature(
+                                    UnsupportedFeature::Command,
+                                ));
+                            }
+                            Some(if data[2] & 0x40 != 0 && data[3] == 0 {
+                                QueryKind::Unicode
+                            } else {
+                                QueryKind::CharsetSummary
+                            })
+                        } else {
+                            // DS5250 query72 only replies for length six; other complete lengths still clear READ (F55).
+                            None
+                        }
+                    }
+                    _ => {
+                        return Err(DisplayError::UnsupportedFeature(
+                            UnsupportedFeature::Command,
+                        ));
+                    }
+                };
+                self.frame.controls.pending_read = 0;
+                self.frame.controls.read_pending = false;
+                if let Some(kind) = query {
+                    self.effects
+                        .push(Effect::QueryRequest(kind), self.limits, self.ledger)?;
+                }
+            }
+            _ => {
+                return Err(DisplayError::UnsupportedFeature(
+                    UnsupportedFeature::Command,
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
 impl DisplayState {
     /// New records cannot replace a suspended tape. Any rejected new transaction preserves all original state.
     pub fn apply_record(&mut self, record: &[u8]) -> Result<Applied, DisplayError> {
@@ -141,6 +338,7 @@ impl DisplayState {
             .map(|m| m.scratch(&self.limits, &mut ledger))
             .transpose()?;
         let mut effects = Effects::new();
+        let mut partial = None;
         let previous_opcode = frame.controls.opcode;
         frame.controls.opcode = parsed.opcode;
         let commands = match parsed.opcode {
@@ -160,7 +358,7 @@ impl DisplayState {
                 frame.controls.pending_read = 9;
                 true
             }
-            2 | 5 => true,
+            2 | 4 | 5 => true,
             6 | 7 => {
                 frame.controls.read_imm = parsed.opcode;
                 effects.push(
@@ -206,10 +404,14 @@ impl DisplayState {
             }
             _ => return Err(DisplayError::UnsupportedFeature(UnsupportedFeature::Opcode)),
         };
+        let direct_save =
+            parsed.opcode == 4 && parsed.data.len() >= 4 && parsed.data.starts_with(&[4, 2]);
         let blocked = if commands {
-            frame.controls.keyboard_changed = false;
-            frame.controls.pending_cc2 = 0;
-            frame.controls.preprocessed = false;
+            if !direct_save {
+                frame.controls.keyboard_changed = false;
+                frame.controls.pending_cc2 = 0;
+                frame.controls.preprocessed = false;
+            }
             let base = record.len() - parsed.data.len();
             let mut reader = Reader::new(parsed.data, base);
             if matches!(parsed.opcode, 2 | 5) {
@@ -225,6 +427,8 @@ impl DisplayState {
                 message: &mut message,
                 ledger: &mut ledger,
                 effects: &mut effects,
+                partial: &mut partial,
+                save_only: direct_save,
                 config: self.config,
                 limits: &self.limits,
             }
@@ -238,6 +442,7 @@ impl DisplayState {
                 message,
                 ledger,
                 effects,
+                partial,
             },
             blocked,
             Some(record),
@@ -278,6 +483,18 @@ impl DisplayState {
             .as_ref()
             .map(|m| m.scratch(&self.limits, &mut ledger))
             .transpose()?;
+        let mut partial = self
+            .pending
+            .as_ref()
+            .and_then(|p| p.partial.as_ref())
+            .map(|body| {
+                ledger.reserve(body.len())?;
+                ledger
+                    .screen
+                    .charge(crate::screen::error::ScreenResource::Work, body.len())?;
+                Ok::<_, DisplayError>(body.to_vec().into_boxed_slice())
+            })
+            .transpose()?;
         let mut effects = Effects::new();
         control::acknowledge(
             &mut frame,
@@ -303,6 +520,8 @@ impl DisplayState {
                 message: &mut message,
                 ledger: &mut ledger,
                 effects: &mut effects,
+                partial: &mut partial,
+                save_only: false,
                 config: self.config,
                 limits: &self.limits,
             }
@@ -321,6 +540,7 @@ impl DisplayState {
                 message,
                 ledger,
                 effects,
+                partial,
             },
             blocked,
             None,
@@ -340,9 +560,20 @@ impl DisplayState {
             message,
             mut ledger,
             mut effects,
+            mut partial,
         } = trial;
         if blocked.is_none() {
             control::finish(&mut frame, &self.limits, &mut ledger, &mut effects)?;
+            if let Some(body) = partial.take() {
+                ledger.remove_aux(body.len())?;
+                saved_reply(
+                    frame.controls.opcode,
+                    &body,
+                    &self.limits,
+                    &mut ledger,
+                    &mut effects,
+                )?;
+            }
         }
         if blocked.is_none() {
             super::text::translate(&mut frame, self.config.ccsid, &mut ledger)?;
@@ -353,7 +584,7 @@ impl DisplayState {
                 Some(tape)
             } else {
                 let record = record.ok_or(DisplayError::InvalidFrame)?;
-                ledger.add_aux(record.len(), frame.cells.len(), frame.fields.len())?;
+                ledger.add_aux(record.len(), frame.physical_len(), frame.fields.len())?;
                 ledger.reserve(record.len())?;
                 ledger
                     .screen
@@ -363,7 +594,7 @@ impl DisplayState {
         } else {
             None
         };
-        ledger.check_retained(frame.cells.len(), frame.fields.len())?;
+        ledger.check_retained(frame.physical_len(), frame.fields.len())?;
         ledger.reserve(size_of::<Applied>() - size_of::<Screen>())?;
         let screen = projection::project(&frame, &self.limits, &mut ledger)?;
         if blocked.is_none() {
@@ -380,6 +611,7 @@ impl DisplayState {
                 offset,
                 wcc,
                 ledger,
+                partial,
             })
         } else {
             None
@@ -826,5 +1058,256 @@ mod literal_boundary_tests {
             }
         }
         assert_eq!((pass, refused), (6, 3));
+    }
+}
+
+#[cfg(test)]
+mod saved_geometry_tests {
+    use super::*;
+    use crate::{
+        datastream::{
+            DisplayConfig,
+            frame::{DbcsRole, Translated},
+            limits::DisplayLimits,
+        },
+        terminal_type::ScreenSize,
+    };
+    /// CU retains the exact pending interval; EOR must translate the real flat tail after the SO at 1919 may have been cleared.
+    #[test]
+    fn inactive_tail_dirty_timing_matches_four_independent_numeric_cases() {
+        let data: serde_json::Value =
+            serde_json::from_str(include_str!("../../tests/data/display-inactive-dirty.json"))
+                .unwrap();
+        let cases = data["cases"].as_array().unwrap();
+        assert_eq!(cases.len(), 4);
+        for row in cases {
+            let config = DisplayConfig {
+                ccsid: row["ccsid"].as_u64().unwrap() as u32,
+                alternate: ScreenSize::Size27x132,
+            };
+            let limits = DisplayLimits::default();
+            let mut state = DisplayState::new(config, limits).unwrap();
+            let start = row["start"].as_u64().unwrap() as usize;
+            let body = [
+                4,
+                0x20,
+                0,
+                4,
+                17,
+                0,
+                0,
+                17,
+                (start / 132 + 1) as u8,
+                (start % 132 + 1) as u8,
+                14,
+                65,
+                66,
+                15,
+                4,
+                0x40,
+            ];
+            let mut reader = Reader::new(&body, 0);
+            let mut ledger = Ledger::new(limits, 0).unwrap();
+            let mut effects = Effects::new();
+            let mut partial = None;
+            Run {
+                frame: &mut state.frame,
+                message: &mut state.message,
+                ledger: &mut ledger,
+                effects: &mut effects,
+                partial: &mut partial,
+                save_only: false,
+                config,
+                limits: &limits,
+            }
+            .commands(&mut reader)
+            .unwrap();
+            for (phase, translate) in [("before_eor", false), ("after_eor", true)] {
+                if translate {
+                    super::super::text::translate(&mut state.frame, config.ccsid, &mut ledger)
+                        .unwrap();
+                }
+                let expected = &row[phase];
+                for offset in 0..4 {
+                    let c = state.frame.physical(start + offset).unwrap();
+                    assert_eq!(
+                        u64::from(c.host),
+                        expected["HostPlane"][offset].as_u64().unwrap()
+                    );
+                    let text = match c.translated {
+                        Translated::Scalar(ch) => u32::from(ch),
+                        Translated::WireUnit(unit) => u32::from(unit),
+                    };
+                    assert_eq!(
+                        u64::from(text),
+                        expected["TextPlane"][offset].as_u64().unwrap(),
+                        "{} {start} {offset} {phase}",
+                        config.ccsid
+                    );
+                    let role = match c.dbcs {
+                        DbcsRole::None => 0,
+                        DbcsRole::Lead => 192,
+                        DbcsRole::Trail => 128,
+                        DbcsRole::ShiftOut => 32,
+                        DbcsRole::ShiftIn => 16,
+                        _ => panic!("unexpected role"),
+                    };
+                    assert_eq!(role, expected["DBCSPlane"][offset].as_u64().unwrap());
+                }
+                let dirty = state.frame.dirty;
+                assert_eq!(
+                    dirty.map(|x| x.0 as i64).unwrap_or(-1),
+                    expected["dirtyStart"].as_i64().unwrap()
+                );
+                assert_eq!(
+                    dirty.map_or(0, |x| x.1),
+                    expected["dirtyEnd"].as_u64().unwrap() as usize
+                );
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod direct_save_context_tests {
+    use super::*;
+    use crate::{
+        datastream::{DisplayConfig, limits::DisplayLimits},
+        terminal_type::ScreenSize,
+    };
+    /// The GDS4 direct prefix bypasses processCommand reset; short full and partial save take the ordinary command path.
+    #[test]
+    fn direct_save_preserves_context_but_generic_save_resets_it() {
+        let mut state = DisplayState::new(
+            DisplayConfig {
+                ccsid: 37,
+                alternate: ScreenSize::Size24x80,
+            },
+            DisplayLimits::default(),
+        )
+        .unwrap();
+        state
+            .apply_record(
+                &gds::build_record(2, &[4, 17, 32, 7, 193], gds::RecordOptions::default()).unwrap(),
+            )
+            .unwrap();
+        assert_eq!(state.frame.controls.pending_cc2 & 7, 7);
+        assert!(state.frame.controls.keyboard_changed);
+        state
+            .apply_record(
+                &gds::build_record(4, &[4, 2, 4, 0x62], gds::RecordOptions::default()).unwrap(),
+            )
+            .unwrap();
+        assert_eq!(state.frame.controls.pending_cc2 & 7, 7);
+        assert!(state.frame.controls.keyboard_changed);
+        state
+            .apply_record(&gds::build_record(4, &[4, 2], gds::RecordOptions::default()).unwrap())
+            .unwrap();
+        assert_eq!(state.frame.controls.pending_cc2, 0);
+        assert!(!state.frame.controls.keyboard_changed);
+    }
+}
+
+#[cfg(test)]
+mod inactive_restore_facts {
+    use super::*;
+    use crate::{
+        datastream::{
+            DisplayConfig,
+            frame::{DbcsRole, Translated},
+            limits::DisplayLimits,
+        },
+        terminal_type::ScreenSize,
+    };
+    /// Native direct restore resolves the actual interval before copying, preserving all four observed final tail states without source row replay.
+    #[test]
+    fn full_normal_restore_preserves_four_numeric_inactive_dirty_results() {
+        let data: serde_json::Value = serde_json::from_str(include_str!(
+            "../../tests/data/display-inactive-restore-dirty.json"
+        ))
+        .unwrap();
+        let rows = data["cases"].as_array().unwrap();
+        assert_eq!(rows.len(), 4);
+        for row in rows {
+            let config = DisplayConfig {
+                ccsid: row["ccsid"].as_u64().unwrap() as u32,
+                alternate: ScreenSize::Size27x132,
+            };
+            let limits = DisplayLimits::default();
+            let mut state = DisplayState::new(config, limits).unwrap();
+            let saved = state
+                .apply_record(
+                    &gds::build_record(2, &[4, 2], gds::RecordOptions::default()).unwrap(),
+                )
+                .unwrap();
+            let saved = saved
+                .effects
+                .iter()
+                .find_map(|e| {
+                    if let Effect::SendRecord(bytes) = e {
+                        Some(bytes.as_slice())
+                    } else {
+                        None
+                    }
+                })
+                .unwrap();
+            let restore = gds::parse_record(saved).unwrap().data;
+            let start = row["start"].as_u64().unwrap() as usize;
+            let mut body = vec![
+                4,
+                0x20,
+                0,
+                4,
+                17,
+                0,
+                0,
+                17,
+                (start / 132 + 1) as u8,
+                (start % 132 + 1) as u8,
+                14,
+                65,
+                66,
+                15,
+                4,
+                0x40,
+            ];
+            body.extend_from_slice(restore);
+            state
+                .apply_record(&gds::build_record(2, &body, gds::RecordOptions::default()).unwrap())
+                .unwrap();
+            let expected = &row["after_eor"];
+            for offset in 0..4 {
+                let cell = state.frame.physical(start + offset).unwrap();
+                assert_eq!(
+                    u64::from(cell.host),
+                    expected["HostPlane"][offset].as_u64().unwrap()
+                );
+                let value = match cell.translated {
+                    Translated::Scalar(ch) => u32::from(ch),
+                    Translated::WireUnit(unit) => u32::from(unit),
+                };
+                if start + offset < state.frame.geometry.len() {
+                    // Native saved Null remains a typed Null; the source's row replay normalizes its display cache to space.
+                    assert_eq!(cell.host, 0);
+                    assert!(matches!(cell.translated, Translated::WireUnit(0)));
+                    assert_eq!(expected["TextPlane"][offset], 32);
+                } else {
+                    assert_eq!(
+                        u64::from(value),
+                        expected["TextPlane"][offset].as_u64().unwrap()
+                    );
+                }
+                let role = match cell.dbcs {
+                    DbcsRole::None => 0,
+                    DbcsRole::Lead => 192,
+                    DbcsRole::Trail => 128,
+                    DbcsRole::ShiftOut => 32,
+                    DbcsRole::ShiftIn => 16,
+                    _ => panic!("unexpected role"),
+                };
+                assert_eq!(role, expected["DBCSPlane"][offset].as_u64().unwrap());
+            }
+            assert_eq!(state.frame.dirty, None);
+        }
     }
 }

@@ -99,6 +99,19 @@
 
 - F53: WEA endのSBA0特例でも、PS.writeExtAttributeの入口はcurrSBA>=Sizeを先に拒否する。rootが939/1399のEA最終→SBA1920→WEA05/end128を実GDSと独立padded経路で比較し、例外無し・sense268763434・SBA1920で一致した（acs-wea-past-end-observations）。Sizeの位置を末尾セルへ丸めて成功にしない。SBA0のactive wrapとSBA=Sizeの拒否は別条件である
 
+- F54: T7でrootがSave5250とSave5250Netを読み分けた。message用Save5250はUnicode roleを保存せず、DBCS/NLSもDBCSsessionでだけ保存する。37/939/1399の最終rowに4桁補助文字→短WEC A→public clearErrorModeを実GDS二JVMで測定し全一致（acs-message-unicode-ack-observations）。Host/Textは戻るが全3CCSIDで先頭Unicode145が0へ失われ、37はDBCS192/128も全0へ失われる。T6のnative message ackが全PhysicalCellを戻すことをACS全plane一致とは呼ばない。D30の限定情報保持例外として元のwire identity/占有をnativeは保持する
+
+- F55: rootがDS.processWSFを直読し、37/939×13形の26caseを実GDS二JVMで確認した（acs-query-control-observations、全一致・例外0）。WSF F3はBE16宣言長に自身2byteを含み、major D9/subtypeを読む。70は少なくともmode1byteを持ち、mode0だけdevice query reply、mode非zeroはno-reply。extra byteがあってもmode0は返信する。71はsource明示no-replyで長さ分消費後のpendingRead0/readPendingfalseのみ。72は長さ6のときflag80でsense268763410、flag40かつ次byte0ならUnicode query、それ以外はcharset summary。長さ6以外の72はno-replyとなる。正常reply headerはopcode3/flag2=80、nativeは型付きrequestを保持し完全capability生成はSessionへ残す。no-replyは将来の未実装成功stubではなくsource-definedなcontrol更新として扱い、unknown major/subtypeの無視へ一般化しない
+
+- F56: rootがpartial saveの14境界を実GDS二JVMで観測し、当該instance自身が生成した正常積荷だけをRAM内で読み、その領域metadataを取得した（acs-save-region-observations、全一致、extent越境2例だけsource配列例外）。保存物/圧縮byte列はファイルへ残していない。個別guard外はfull領域へfallbackし、guard内でもcol73/width79/depth1又は2のflat row跨ぎは成功する。col+width<=colsという二次元制約をnativeへ追加しない。各row-strided spanのplane内checked境界を検査し、plane越境だけ固定拒否へ閉じる。fallbackでもpartial request framing、実full領域の復元SBAは0となる
+
+- F57: rootが正常な自己生成Save/restoreのUnicode末尾とrow1defaultを37/939/1399×full/partial/hidden-start0の9case二JVMで確認した（acs-save-unicode-roundtrip-observations、全一致・例外0）。DBCS sourceの無関係なnull-grid経路を避けるためzero gridを事前初期化し、実罫線は描かない。最終row col77のU2000Bはfull/partial復元後にTextの4unitがspace、Unicode roleが0へ失われ、SBA1916に残る。restoreNetPlanes bytecode183..292はrow末尾のUnicode bufferをflushしていない。start0/attr27のrow1defaultはCU後復元しても元のext0でなく8、Exfieldも0→8となる。D32でこの限定情報破棄をnativeへ写さない。opaque物体/圧縮byteはRAM内の同instance自身の正常生成物だけで、ファイルへ保存していない
+- F58: 本来のPS_SIZE5設定を使いactual DSのalt constructor metadataをpassive Captureへ保持して、24↔27のpartial restoreを二JVMで確認した（acs-partial-geometry-observations、全一致・sense0）。saved24→current27→restore24で非保存flat500/1800のB/Cは保持され、saved27→CU24→restore27では同B/Cに加えinactive flat2000の旧Aも保持される。ECLPS.setSize bytecodeはdims/modelのみ更新、clearScreenは各planeのSize個だけをzeroにする。CUは先にlogical geometryを変え、oldfieldのflat属性更新を行い、active領域をclearする。以前の「小さいgeometryへ変えたら後半を捨ててよい」という仮定をD33で破棄する。異なるterminal config間のsnapshot交換はこの観測の対象外
+- F59: 縮小後のdirtyはinactiveへ残る。37/273×start1919/2000の4caseを二JVM確認（acs-inactive-dirty-observations、全一致）。一recordでalt SOSI書込→CU24、before EORはdirty1919..1923又は2000..2004を保持し、EORでinactive Text/DBCSも変換される。1919はSOだけactive clearで消えてtailはSBCS、2000はSOも残りDBCSとなる。clear前の変換やdirty破棄ではこの差が出ない
+- F60: full saved normalの復元もinactive runtimeを上書きしない。正常な自分のnormal保存をRAM内で作り、alt SOSI→CU24→そのfull restoreを一recordで行う4case（37/273×1919/2000）を二JVM確認（acs-inactive-restore-dirty-observations、全一致）。復元後もEORでinactive Text/DBCSがF59と同じ結果になる。nativeはfull saved activeだけを理由に、非保存inactiveへ関わるpending仕事まで捨てない（D34）
+
+- F61: rootがSaveNet.restoreSavedFFT→FFT.setRestoredFFTの必須接点を939/1399×Only/Pureの4case二JVMで確認した（acs-partial-field-restore-observations、全一致・sense0）。partial領域はrow1..2/width11、saved fieldはstart322/end327/FFW4800で完全に領域外。CU後そこへA/Bを書いてrestoreすると、Onlyは先頭/末尾がSO/SIへ戻り、PureはNLSbegin/endとpair roleを構成する。field前のMDT等flagと終端default attrも再構築される。global metadataをdecodeするだけでは足りない。原典setRestoredFFTの終端位置はstart+getLengthで、getLengthはmaxReturnがあればその値、なければ宣言len。getEndPosの動的長と混同しない。row replay由来のprivate Null→spaceは既知F10/D31の表現差として公開spaceの同値と分ける
+
 ## 影響範囲
 既存wire ownedイベントとscreen private model/field/limits、ebcdicのraw codec。実物の内部アンカーは別担当が調査中。元Node API/JSON形は維持対象ではない
 

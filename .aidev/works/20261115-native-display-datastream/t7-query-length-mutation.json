@@ -1,0 +1,8 @@
+{
+  "name": "query72-non-six-lengths-are-no-reply",
+  "detected": true,
+  "exit": 101,
+  "assert_failure": true,
+  "restored_exact": true,
+  "restored_sha256": "aa5c214e9d997d1c57e13649582e4fb742e4552acaf34c3345e5504fbf66ba89"
+}

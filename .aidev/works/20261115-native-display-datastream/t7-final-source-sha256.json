@@ -1,0 +1,21 @@
+{
+  "crates/tn5250/src/datastream/apply.rs": "aa5c214e9d997d1c57e13649582e4fb742e4552acaf34c3345e5504fbf66ba89",
+  "crates/tn5250/src/datastream/control.rs": "a26a79b355bb845a6f838adb9a2b8b6a215568650757086d371f2fde1bd0866f",
+  "crates/tn5250/src/datastream/effects.rs": "22ea97eb6a6d5a8bddd8911d5681715c6d9a8a945e6fa00970a1c487645d433c",
+  "crates/tn5250/src/datastream/error.rs": "61a55990cfc468acefdf9ee24694cc267e6109dea5f2cefa309e85ba35738e50",
+  "crates/tn5250/src/datastream/field.rs": "8116323c1314342a7b4ee4b8e996e943fac6020f191e24aeb75e2263bccda5f6",
+  "crates/tn5250/src/datastream/frame.rs": "f0418964bbe47021ff84bddf2ab23ca7ee496b5dbeca6e53a31e0725dcc224df",
+  "crates/tn5250/src/datastream/limits.rs": "1c47e195ca44608c344accad187d53352fd3cb2709a283a229527879b29d0d67",
+  "crates/tn5250/src/datastream/mod.rs": "9be952151c35ce9b56f67282fecffcd9b1c258cdf3cf34f09db6cc7053a147ca",
+  "crates/tn5250/src/datastream/saved.rs": "22a7a49fdb0c1751caf904d141260257966520a86c041c9b31674a1adcfb17ca",
+  "crates/tn5250/src/datastream/text.rs": "0f641259c4faf74855992b0122f84a922fabb717ad4d5b959a8f7b286b743aff",
+  "crates/tn5250/tests/display_allocation.rs": "0563cca7b1394b603a27aa728d39d385a9502e052c9d451dbaa7e60046d29042",
+  "crates/tn5250/tests/display_saved.rs": "87a097af59624b82ef0abc149f09c57205df2a641185ffc527280f9a50156537",
+  "crates/tn5250/tests/display_write.rs": "13ab23112a39e96e7d37c1a4ab00acd6dc953117f9bf7115cc0c907bafecac35",
+  "crates/tn5250/tests/data/display-query.json": "227c89791566a12126145a51a77e490dd37784d074b6077972180be02b5cdfc3",
+  "crates/tn5250/tests/data/display-inactive-dirty.json": "1b8ff53849d658e56df5cbb23314719ea990ea663f93f910ad81a0c711a96690",
+  "crates/tn5250/tests/data/display-save-information-loss.json": "886512983d163211541176c266fbd08d38f26d37bed38455ad8c2b4cdd9ed997",
+  "crates/tn5250/tests/data/display-inactive-restore-dirty.json": "eb75fb3818e4b5881f7663058bf357fed382e22999fdea17a8bf94dbc32334c1",
+  "crates/tn5250/tests/data/display-save-regions.json": "592f80b10b0d6406cb1232474a07ce1bf56808fcf2d17f29c0b1e7ccab297d25",
+  "crates/tn5250/tests/data/display-restore-fields.json": "597d767545592f01f290ae47bee6e05903e942651041f2b84ea9bdb421459727"
+}

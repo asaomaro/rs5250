@@ -187,22 +187,15 @@ fn refused_records_preserve_source_state_and_do_not_return_partial_screen() {
         ));
         assert_eq!(text(&s), before);
     }
-    for (opcode, opts) in [
-        (4, RecordOptions::default()),
-        (
-            2,
-            RecordOptions {
-                flag2: 128,
-                ..Default::default()
-            },
-        ),
-    ] {
-        assert!(matches!(
-            s.apply_record(&build_record(opcode, &[4, 17, 0, 0], opts).unwrap()),
-            Err(DisplayError::UnsupportedFeature(_))
-        ));
-        assert_eq!(text(&s), before);
-    }
+    let opts = RecordOptions {
+        flag2: 128,
+        ..Default::default()
+    };
+    assert!(matches!(
+        s.apply_record(&build_record(2, &[4, 17, 0, 0], opts).unwrap()),
+        Err(DisplayError::UnsupportedFeature(_))
+    ));
+    assert_eq!(text(&s), before);
 }
 
 /// Input, command, FCW, field and shared Work limits reject before committing a new screen.

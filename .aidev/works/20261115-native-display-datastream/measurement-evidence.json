@@ -518,6 +518,72 @@
       "equal_planes_sba_sense_exception": true,
       "source_sense": 268763434,
       "sha256": "f42b81f566439aea9b8899bbcaec1c114b1d3472d87b3586a797ead14b54e9c8"
+    },
+    "MessageUnicodeAckFacts": {
+      "cases": 3,
+      "separate_jvms": 2,
+      "equal": true,
+      "route": "actual GDS WDSF at last row -> short WEC -> public clearErrorMode, PS/DS EOR",
+      "synthetic_only": true,
+      "sha256": "9052140bfcb1c3d4bb2f2511c07b983ce5de6b6e5b34d145cf55d1cc8a97105e"
+    },
+    "QueryControlFacts": {
+      "cases": 26,
+      "separate_jvms": 2,
+      "equal": true,
+      "route": "actual GDS Read42 then WSF in one record, no transport",
+      "reply_shape": "captured transport byte-array length/opcode/flag2 only, no reply content",
+      "sha256": "4f5e5747a5fd816e4ad30badc6616f0779c181de7ea4535dbdf346ce9de40f7b"
+    },
+    "SaveRegionFacts": {
+      "cases": 14,
+      "separate_jvms": 2,
+      "equal": true,
+      "exceptions": 2,
+      "route": "actual GDS partial save; inspect only valid self-generated snapshot in RAM",
+      "vendor_payload_persisted": false,
+      "sha256": "1d5844900043b9978f6af21ec5b5cfd8959d58e71fc698d6fc9ea5fa723ec49d"
+    },
+    "save-unicode-roundtrip": {
+      "cases": 9,
+      "separate_jvms": 2,
+      "equal": true,
+      "synthetic_unconnected": true,
+      "vendor_payload_persisted": false,
+      "sha256": "c7daf1c01e1d2f094828678b06c8371aa1d64ea5cf264d73d0ab1c97d7fdb7f7"
+    },
+    "partial-geometry": {
+      "cases": 2,
+      "separate_jvms": 2,
+      "equal": true,
+      "synthetic_unconnected": true,
+      "vendor_payload_persisted": false,
+      "sha256": "4326fc02c45601e7e2b2ce58f50eb9c235e3eed2aa6c9bac39fed716d6ec682b"
+    },
+    "inactive-dirty": {
+      "cases": 4,
+      "separate_jvms": 2,
+      "equal": true,
+      "synthetic_unconnected": true,
+      "vendor_payload_persisted": false,
+      "sha256": "37438571136a0fd25d4ea34fe55d546786ec0e4e4478756df1771f4aface22b3"
+    },
+    "inactive-restore-dirty": {
+      "cases": 4,
+      "separate_jvms": 2,
+      "equal": true,
+      "synthetic_unconnected": true,
+      "vendor_payload_persisted": false,
+      "sha256": "006945146363d9c8492358a1b83b1f0bd7d119ad6d3465d388095f5a54d5dc16"
+    },
+    "PartialFieldRestoreFacts": {
+      "cases": 4,
+      "separate_jvms": 2,
+      "equal": true,
+      "source_sense": 0,
+      "route": "valid same-instance partial snapshot region outside Only/Pure field, CU/current write, restore",
+      "vendor_payload_persisted": false,
+      "sha256": "316241d7cc7961ec77142903cd0831fbd1cc55325926c7dae243f7d9459b13c6"
     }
   },
   "corrections": [

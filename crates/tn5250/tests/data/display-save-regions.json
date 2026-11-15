@@ -1,0 +1,234 @@
+{
+  "source": "F56 root-owned two-JVM normal self-save region metadata; vendor payloads omitted",
+  "source_sha256": "d6330e6ea1ed5e0fbb8db53ee5533116c8c77a097f4c9b9e5b62893a3ca33073",
+  "cases": [
+    {
+      "case": 0,
+      "operands": [
+        1,
+        1,
+        0,
+        2,
+        5
+      ],
+      "exception": null,
+      "sent": 1,
+      "SaveStartRow": 1,
+      "SaveStartCol": 1,
+      "SaveWidth": 11,
+      "SaveDepth": 2,
+      "SaveScreenSize": 1920
+    },
+    {
+      "case": 1,
+      "operands": [
+        21,
+        1,
+        0,
+        1,
+        5
+      ],
+      "exception": null,
+      "sent": 1,
+      "SaveStartRow": 21,
+      "SaveStartCol": 1,
+      "SaveWidth": 11,
+      "SaveDepth": 1,
+      "SaveScreenSize": 1920
+    },
+    {
+      "case": 2,
+      "operands": [
+        22,
+        1,
+        0,
+        1,
+        5
+      ],
+      "exception": null,
+      "sent": 1,
+      "SaveStartRow": 1,
+      "SaveStartCol": 1,
+      "SaveWidth": 80,
+      "SaveDepth": 24,
+      "SaveScreenSize": 1920
+    },
+    {
+      "case": 3,
+      "operands": [
+        1,
+        1,
+        0,
+        21,
+        5
+      ],
+      "exception": null,
+      "sent": 1,
+      "SaveStartRow": 1,
+      "SaveStartCol": 1,
+      "SaveWidth": 11,
+      "SaveDepth": 21,
+      "SaveScreenSize": 1920
+    },
+    {
+      "case": 4,
+      "operands": [
+        1,
+        1,
+        0,
+        22,
+        5
+      ],
+      "exception": null,
+      "sent": 1,
+      "SaveStartRow": 1,
+      "SaveStartCol": 1,
+      "SaveWidth": 80,
+      "SaveDepth": 24,
+      "SaveScreenSize": 1920
+    },
+    {
+      "case": 5,
+      "operands": [
+        1,
+        73,
+        0,
+        1,
+        1
+      ],
+      "exception": null,
+      "sent": 1,
+      "SaveStartRow": 1,
+      "SaveStartCol": 73,
+      "SaveWidth": 7,
+      "SaveDepth": 1,
+      "SaveScreenSize": 1920
+    },
+    {
+      "case": 6,
+      "operands": [
+        1,
+        74,
+        0,
+        1,
+        1
+      ],
+      "exception": null,
+      "sent": 1,
+      "SaveStartRow": 1,
+      "SaveStartCol": 1,
+      "SaveWidth": 80,
+      "SaveDepth": 24,
+      "SaveScreenSize": 1920
+    },
+    {
+      "case": 7,
+      "operands": [
+        1,
+        1,
+        0,
+        1,
+        73
+      ],
+      "exception": null,
+      "sent": 1,
+      "SaveStartRow": 1,
+      "SaveStartCol": 1,
+      "SaveWidth": 79,
+      "SaveDepth": 1,
+      "SaveScreenSize": 1920
+    },
+    {
+      "case": 8,
+      "operands": [
+        1,
+        1,
+        0,
+        1,
+        74
+      ],
+      "exception": null,
+      "sent": 1,
+      "SaveStartRow": 1,
+      "SaveStartCol": 1,
+      "SaveWidth": 80,
+      "SaveDepth": 24,
+      "SaveScreenSize": 1920
+    },
+    {
+      "case": 9,
+      "operands": [
+        1,
+        1,
+        0,
+        0,
+        5
+      ],
+      "exception": null,
+      "sent": 1,
+      "SaveStartRow": 1,
+      "SaveStartCol": 1,
+      "SaveWidth": 80,
+      "SaveDepth": 24,
+      "SaveScreenSize": 1920
+    },
+    {
+      "case": 10,
+      "operands": [
+        21,
+        1,
+        0,
+        21,
+        5
+      ],
+      "exception": "ArrayIndexOutOfBoundsException",
+      "sent": 0
+    },
+    {
+      "case": 11,
+      "operands": [
+        1,
+        73,
+        0,
+        1,
+        73
+      ],
+      "exception": null,
+      "sent": 1,
+      "SaveStartRow": 1,
+      "SaveStartCol": 73,
+      "SaveWidth": 79,
+      "SaveDepth": 1,
+      "SaveScreenSize": 1920
+    },
+    {
+      "case": 12,
+      "operands": [
+        21,
+        73,
+        0,
+        4,
+        73
+      ],
+      "exception": "ArrayIndexOutOfBoundsException",
+      "sent": 0
+    },
+    {
+      "case": 13,
+      "operands": [
+        1,
+        73,
+        0,
+        2,
+        73
+      ],
+      "exception": null,
+      "sent": 1,
+      "SaveStartRow": 1,
+      "SaveStartCol": 73,
+      "SaveWidth": 79,
+      "SaveDepth": 2,
+      "SaveScreenSize": 1920
+    }
+  ]
+}

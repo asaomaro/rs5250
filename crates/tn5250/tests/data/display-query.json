@@ -1,0 +1,240 @@
+{
+  "source": "ACS root-owned two-JVM numeric query observations; reply byte generation is later Session scope",
+  "source_sha256": "dd43e6e3a23d6d214537d245abf602d235fe9cca368b3618c3abff0e54a3b7b0",
+  "cases": [
+    {
+      "id": "device_37",
+      "input_hex": "0442000004f30005d97000",
+      "ccsid": 37,
+      "full_unicode": true,
+      "pending_read": 0,
+      "sentCount": 1,
+      "sense_code": 0
+    },
+    {
+      "id": "device_mode1_37",
+      "input_hex": "0442000004f30005d97001",
+      "ccsid": 37,
+      "full_unicode": true,
+      "pending_read": 0,
+      "sentCount": 0,
+      "sense_code": 0
+    },
+    {
+      "id": "device_extra_37",
+      "input_hex": "0442000004f30006d9700000",
+      "ccsid": 37,
+      "full_unicode": true,
+      "pending_read": 0,
+      "sentCount": 1,
+      "sense_code": 0
+    },
+    {
+      "id": "query71_37",
+      "input_hex": "0442000004f30004d971",
+      "ccsid": 37,
+      "full_unicode": true,
+      "pending_read": 0,
+      "sentCount": 0,
+      "sense_code": 0
+    },
+    {
+      "id": "query71_extra_37",
+      "input_hex": "0442000004f30005d971ff",
+      "ccsid": 37,
+      "full_unicode": true,
+      "pending_read": 0,
+      "sentCount": 0,
+      "sense_code": 0
+    },
+    {
+      "id": "charset_37",
+      "input_hex": "0442000004f30006d9720000",
+      "ccsid": 37,
+      "full_unicode": true,
+      "pending_read": 0,
+      "sentCount": 1,
+      "sense_code": 0
+    },
+    {
+      "id": "unicode_37",
+      "input_hex": "0442000004f30006d9724000",
+      "ccsid": 37,
+      "full_unicode": true,
+      "pending_read": 0,
+      "sentCount": 1,
+      "sense_code": 0
+    },
+    {
+      "id": "unicode_other_37",
+      "input_hex": "0442000004f30006d9724100",
+      "ccsid": 37,
+      "full_unicode": true,
+      "pending_read": 0,
+      "sentCount": 1,
+      "sense_code": 0
+    },
+    {
+      "id": "charset_parameter_37",
+      "input_hex": "0442000004f30006d9724001",
+      "ccsid": 37,
+      "full_unicode": true,
+      "pending_read": 0,
+      "sentCount": 1,
+      "sense_code": 0
+    },
+    {
+      "id": "charset_other_37",
+      "input_hex": "0442000004f30006d9722000",
+      "ccsid": 37,
+      "full_unicode": true,
+      "pending_read": 0,
+      "sentCount": 1,
+      "sense_code": 0
+    },
+    {
+      "id": "invalid_response_flag_37",
+      "input_hex": "0442000004f30006d9728000",
+      "ccsid": 37,
+      "full_unicode": true,
+      "pending_read": 0,
+      "sentCount": 1,
+      "sense_code": 268763410
+    },
+    {
+      "id": "query72_short_37",
+      "input_hex": "0442000004f30005d97200",
+      "ccsid": 37,
+      "full_unicode": true,
+      "pending_read": 0,
+      "sentCount": 0,
+      "sense_code": 0
+    },
+    {
+      "id": "query72_extra_37",
+      "input_hex": "0442000004f30007d972000000",
+      "ccsid": 37,
+      "full_unicode": true,
+      "pending_read": 0,
+      "sentCount": 0,
+      "sense_code": 0
+    },
+    {
+      "id": "device_939",
+      "input_hex": "0442000004f30005d97000",
+      "ccsid": 939,
+      "full_unicode": true,
+      "pending_read": 0,
+      "sentCount": 1,
+      "sense_code": 0
+    },
+    {
+      "id": "device_mode1_939",
+      "input_hex": "0442000004f30005d97001",
+      "ccsid": 939,
+      "full_unicode": true,
+      "pending_read": 0,
+      "sentCount": 0,
+      "sense_code": 0
+    },
+    {
+      "id": "device_extra_939",
+      "input_hex": "0442000004f30006d9700000",
+      "ccsid": 939,
+      "full_unicode": true,
+      "pending_read": 0,
+      "sentCount": 1,
+      "sense_code": 0
+    },
+    {
+      "id": "query71_939",
+      "input_hex": "0442000004f30004d971",
+      "ccsid": 939,
+      "full_unicode": true,
+      "pending_read": 0,
+      "sentCount": 0,
+      "sense_code": 0
+    },
+    {
+      "id": "query71_extra_939",
+      "input_hex": "0442000004f30005d971ff",
+      "ccsid": 939,
+      "full_unicode": true,
+      "pending_read": 0,
+      "sentCount": 0,
+      "sense_code": 0
+    },
+    {
+      "id": "charset_939",
+      "input_hex": "0442000004f30006d9720000",
+      "ccsid": 939,
+      "full_unicode": true,
+      "pending_read": 0,
+      "sentCount": 1,
+      "sense_code": 0
+    },
+    {
+      "id": "unicode_939",
+      "input_hex": "0442000004f30006d9724000",
+      "ccsid": 939,
+      "full_unicode": true,
+      "pending_read": 0,
+      "sentCount": 1,
+      "sense_code": 0
+    },
+    {
+      "id": "unicode_other_939",
+      "input_hex": "0442000004f30006d9724100",
+      "ccsid": 939,
+      "full_unicode": true,
+      "pending_read": 0,
+      "sentCount": 1,
+      "sense_code": 0
+    },
+    {
+      "id": "charset_parameter_939",
+      "input_hex": "0442000004f30006d9724001",
+      "ccsid": 939,
+      "full_unicode": true,
+      "pending_read": 0,
+      "sentCount": 1,
+      "sense_code": 0
+    },
+    {
+      "id": "charset_other_939",
+      "input_hex": "0442000004f30006d9722000",
+      "ccsid": 939,
+      "full_unicode": true,
+      "pending_read": 0,
+      "sentCount": 1,
+      "sense_code": 0
+    },
+    {
+      "id": "invalid_response_flag_939",
+      "input_hex": "0442000004f30006d9728000",
+      "ccsid": 939,
+      "full_unicode": true,
+      "pending_read": 0,
+      "sentCount": 1,
+      "sense_code": 268763410
+    },
+    {
+      "id": "query72_short_939",
+      "input_hex": "0442000004f30005d97200",
+      "ccsid": 939,
+      "full_unicode": true,
+      "pending_read": 0,
+      "sentCount": 0,
+      "sense_code": 0
+    },
+    {
+      "id": "query72_extra_939",
+      "input_hex": "0442000004f30007d972000000",
+      "ccsid": 939,
+      "full_unicode": true,
+      "pending_read": 0,
+      "sentCount": 0,
+      "sense_code": 0
+    }
+  ]
+}

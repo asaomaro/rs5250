@@ -19,11 +19,19 @@ pub enum ReadKind {
     GdsImmediate,
     GdsImmediateAlternate,
 }
+/// Query identity is retained while Session owns eventual capability reply generation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QueryKind {
+    DeviceCapabilities,
+    Unicode,
+    CharsetSummary,
+}
 /// Only actually executed protocol operations create these effects.
 #[derive(Debug)]
 pub enum Effect {
     SendRecord(Bytes),
     ReadRequest(ReadKind),
+    QueryRequest(QueryKind),
     Alarm,
     MessageWaiting(bool),
     ErrorMessage(bool),

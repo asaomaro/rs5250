@@ -74,3 +74,41 @@ fn malformed_headers_allocate_nothing_and_truncated_operands_only_clone_the_boun
         );
     }
 }
+
+/// Borrowed native-frame validation may clone only the existing transaction scratch, never attacker-sized decode arrays.
+#[test]
+fn malformed_saved_payload_is_fully_preflighted_before_decoded_arrays() {
+    use ts5250_tn5250::{datastream::effects::Effect, protocol::gds::parse_record};
+    let mut s = DisplayState::new(
+        DisplayConfig {
+            ccsid: 37,
+            alternate: ScreenSize::Size24x80,
+        },
+        DisplayLimits::default(),
+    )
+    .unwrap();
+    let saved = s
+        .apply_record(&build_record(2, &[4, 2], RecordOptions::default()).unwrap())
+        .unwrap();
+    let bytes = saved
+        .effects
+        .iter()
+        .find_map(|e| {
+            if let Effect::SendRecord(b) = e {
+                Some(b.as_slice())
+            } else {
+                None
+            }
+        })
+        .unwrap();
+    let mut body = parse_record(bytes).unwrap().data.to_vec();
+    let final_tag = 2 + 48 + 1919 * 12 + 7;
+    body[final_tag] = 255;
+    let record = build_record(5, &body, RecordOptions::default()).unwrap();
+    let (result, count) = counted(|| s.apply_record(&record));
+    assert_eq!(result.unwrap_err(), DisplayError::InvalidSavedPayload);
+    assert_eq!(
+        count, 1,
+        "only the existing exact-length physical scratch, no decoded array"
+    );
+}

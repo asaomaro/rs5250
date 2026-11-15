@@ -1,0 +1,48 @@
+[
+  {
+    "savedAlt": 0,
+    "savedRows": 24,
+    "savedCols": 80,
+    "beforeRows": 27,
+    "beforeCols": 132,
+    "afterRows": 24,
+    "afterCols": 80,
+    "before_slots_0_500_1800_2000": [
+      32,
+      194,
+      195,
+      0
+    ],
+    "after_slots_0_500_1800_2000": [
+      193,
+      194,
+      195,
+      0
+    ],
+    "sba": 91,
+    "sense": 0
+  },
+  {
+    "savedAlt": 1,
+    "savedRows": 27,
+    "savedCols": 132,
+    "beforeRows": 24,
+    "beforeCols": 80,
+    "afterRows": 27,
+    "afterCols": 132,
+    "before_slots_0_500_1800_2000": [
+      32,
+      194,
+      195,
+      193
+    ],
+    "after_slots_0_500_1800_2000": [
+      193,
+      194,
+      195,
+      193
+    ],
+    "sba": 143,
+    "sense": 0
+  }
+]
