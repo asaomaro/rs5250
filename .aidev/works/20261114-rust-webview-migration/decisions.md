@@ -221,3 +221,11 @@
 - 決定: pure wireをT10-1へ切り出す。child workのT10全workspace/native回帰・最終review/deliverまでT10-1を未完了に保つ。親T10の現状を過去の未特定という説明から、既知pure領域と未着手領域へ同期する
 - 理由 / 代替案: 元TCPから採った同じchunkのpure replayはWindows直接socket/完全Session/画面の実証ではない。ACSが捨てたIAC/UTF16の情報は明示補正し、原版5659という旧scope数とeffective literal5658＋override1を混ぜない。未実装screen/datastream/Session/transport/trace/PrinterSession/端末UIを済んだことにしない
 - 影響: T10全体、T7/T11〜T14、IME/DBCS編集/印刷/clipboard、全frontend build/testのNode排除と配布/最終resource計測は引き続き未完了。wire最終検証を終えたら次の領域へautonomousで続け、親全体のcoding/test/deliverは承認しない
+
+
+## D33: TN5250 pure wire sliceの完了を親T10-1だけへ反映する
+
+- 背景: `20261114-native-tn5250-wire`の全task・両OS最終test302項目・review指摘0が完了した。途中のWindows入力desktop/測定基準/前面化の問題も検証条件を緩めず解消した
+- 決定: T10-1を完了とし、親T10は未完了を維持する。次は画面model/datastreamとそれに続くSession等を追加research/designで分解する
+- 理由 / 代替案: 原版effective5,658比較・独立ACS目標・凍結後実機2runはpure wireの証拠であり、Rustの直接TCPや実端末操作ではない。古いD32/tasksのWindows待ちは当時の記録として残すが現在の保留条件にはしない
+- 影響: 完了根拠はwire workのtest-result/review/walkthroughとa519139。親全体のcoding/test/review/deliver、T5実端末/T6実運用計測/T7移行/T11〜14は未承認。中間pushせず次workへ続ける

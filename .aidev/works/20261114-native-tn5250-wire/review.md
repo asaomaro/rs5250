@@ -30,6 +30,16 @@
 - T9-2 round1: CHECK ok / FINDINGS 0。owned PID/HWND・client hit・held button・部分挿入UP・利用者入力時のcursor復元拒否を独立点検。mockの所有hit省略/部分UP省略変異を検出し復旧。親のWindows実GUIを直列で2回実行し各5launcher/2helper/4case84step成功。既存focus/trusted条件は不変 [conv:-]
 
 ## 最終レビュー
-未実施。taskcheckをwork全体の要件/価値適合の合格へ読み替えない
+### round1
+
+must=0 / should=0 / nit=0。独立reviewもCHECK ok / FINDINGS 0。taskcheckとは別に全workを確認した。
+
+- 要件適合: coverage AC6件すべてdesign/tasksあり、gap0/no_ac0。AC1〜3は原版とACS根拠を分離した公開wire/pure実装、AC4はtyped上限・閉鎖・opaque token・Debug、AC5はimmutable fixtureとcompiled Nodeなし、AC6は最終両OS302項目と匿名live2runの記録で確認
+- 価値適合: 表示/プリンター後続が同一TelnetEngineを利用でき、Node/crypto/socketをpure crateへ持ち込まない。画面や完全Sessionを未完のまま明示し、親全体を閉じない
+- 正確性: rootはengine feed/complete/close/send/待機・降下GDS検査、予算とowned error/bytes、bounded probe prewrite/schemaを再読。各taskの原典確認/独立goal/変異と最終試験を照合。独立reviewもclose/token/予算/probe/文書を点検
+- 規約適合: rootによる原典直読の記録、独占表現を持ち込まない境界、秘密/本文非保存、他crateから直接import、両GUI直列/厳密focus・trusted、local task commitを確認
+- 保守性: protocol/telnet/model/limitsと公開ownerを分離し、auth計算/I/Oをcallerへ残す。補正とJS観測をsnapshotへ隠して混ぜず、互換文書から再実行可能
+
+macOS・実socket/TLS/完全session/画面/UI/IME/印刷などの対象外はtest-result/互換文書からdeliverへ引き継ぐ。複数責務と複雑な状態遷移を持つためwalkthrough.mdを作成する。
 
 - cross round2: CHECK ok / FINDINGS 0。追加T9-1/T9-2を含むshared ruler/両controller/manifest・初期入力と既存focus/trusted/実行順・親の未結線範囲の横断整合を独立点検。個別taskの件数には含めない [conv:-]

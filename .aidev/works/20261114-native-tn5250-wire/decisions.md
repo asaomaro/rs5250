@@ -263,3 +263,11 @@
 - 影響: 製品Tauri/UI/Rust coreを変更せず、Windows検証controllerとguard試験だけを追加する。shared probeのtrusted event/OS foreground/document focusの条件を維持し、全4case84step・guard/失敗経路・独立点検・local commit後にT10へ戻る。元mainverify11の具体codeは未確定のまま記録する
 
 root確認: [SendInput](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-sendinput)、[SetWindowPos](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos)、[WindowFromPoint](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-windowfrompoint)、[ClientToScreen](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-clienttoscreen)
+
+
+## D34: local-onlyでwire workを着地し全体の残作業へ続ける
+
+- 背景: 最終test302項目成功・review指摘0・walkthroughが揃い、親T10-1へ完了根拠を同期できる
+- 決定: task別local commitを保持したまま工程記録をlocal commitする。ユーザー指示に従い中間push/PRを行わず、個別workの完了で停止しない
+- 理由 / 代替案: remote無し、ローカルbranchはfeature/native-server-foundationのみでdefault比較は取得不能のため省略。tracker:noneでticket検査は対象外、backlogディレクトリ無し。タスクの途中commitは同workの実装であり、別workによる既着地の事後計上ではない。変更規模はwork開始基点0dfed57から全task commit累積で数え、.aidevを除外する
+- 影響: 親T10-1だけ完了、完全Session/画面/transport/trace/PrinterSession/UIは未完了。macOS実機・IME/印刷等の穴はtest-result/互換文書へ保持。次workのrequirements/researchへ直ちに進む

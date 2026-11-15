@@ -97,11 +97,11 @@ subtaskへ分割しない。外枠・契約・各プロトコルは独立して�
       依存: T8, T9-1, T9-2, T9-3, T9-4
       AC: AC7, AC10, AC11
       根拠: 各native workのtest-result/review。pure base/EBCDIC/SCSの範囲を完了し、各利用側への結線とJS提供形態はT10〜T13へ残す
-- [ ] T10-1: TN5250 wire・申告・起動応答・NVT変換のpure Rust領域を最終検証する
+- [x] T10-1: TN5250 wire・申告・起動応答・NVT変換のpure Rust領域を最終検証する
       対象: `crates/tn5250`、`contracts/tn5250-wire`、`20261114-native-tn5250-wire`、`docs/reference/tn5250-wire-compatibility.md`
       依存: T9
       AC: AC7, AC10, AC11
-      進捗: native-tn5250-wire T1〜T8をlocal commit済み。原版normal effective5,658＋明示補正、両OS74試験/compiled各10本のNodeなし、実機受信2runの原版/ACS/両Rust応答一致を確認。T10時点で全workspace Linux141/Windows140・compiled各26本Nodeなし・Linux native9caseは成功。Windows SCS main-focusは入力desktopがScreen-saverのため失敗し、通常desktop復帰待ち。最終test/review/deliverまで未完了を維持する
+      根拠: `20261114-native-tn5250-wire/test-result.md` / `review.md` と実装0dfed57..9736e49、最終test a519139。pure wireの原版effective5,658＋明示補正、Linux141/Windows140試験・両OS compiled26本Nodeなし、各OS起動5/SCS4case84step・Windows helper2、匿名実機2runの原版/ACS/両Rust応答一致を確認。test集計302成功/0失敗・最終review指摘0。完全画面/Session/transport/trace/PrinterSession/UI未実装は親T10へ残す
 - [ ] T10: ACS原典と実機測定に基づきTN5250全領域を追加設計・実装・検証する
       対象: 既知pure領域はT10-1のcrate/契約。残るscreen/datastream/Session/transport/trace/PrinterSessionと端末UI結線は追加research/designで分解する（移行元 `packages/tn5250`）
       依存: T9, T10-1
