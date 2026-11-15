@@ -37,3 +37,5 @@
 - 両OSのGUI probeは直列に実行する。`document.hasFocus` やtrusted native入力が成立しないrunをskip/passへ変えず、環境を整えて再実行する。SCSのDOM Selection/print CSS検証を、OS clipboard・実印刷/PDF・IME・アプリ結線の検証へ読み替えない
 
 - TN5250 wireの契約試験は `cargo build -p ts5250-tn5250 --examples --offline --locked` 後に `cargo test -p ts5250-tn5250 --all-targets --offline --locked`。workspace buildだけではwire_probeを生成しない。WindowsもWindows用成果物を同じtarget-dirで事前buildする。compiled probeのNodeなし実行はpure wire検証で、実socket/Session/認証/UIの合格へ読み替えない。手順は `docs/reference/tn5250-wire-compatibility.md`
+
+- Native screenの単位・秘匿・Work/文字規則と再現手順は `docs/reference/native-screen-model.md`。画面試験の合格を完全PS dispatcher/命令適用/Session/実IMEへ広げない。Progressionと独立NavigationStateを混同せず、公開text/search/snapshotは同じspan秘匿walkerを使う

@@ -35,3 +35,9 @@
 - Linux/Windows TN all-targets各101試験、fail0。両OSfmt/clippyとWindowsexamples build成功。Windows driver t5と /tmp/ts5250-screen-t5-windows.log。6新試験を分類/数値件数と別に集計
 - 6変異（符号+の受理、Two幅overflow、SBCS置換許可、nibble>9扱い、M10引9欠落、checksumWork欠落）を検出しbyte復旧後再pass。独立taskcheck T5 round1 CHECK ok/FINDINGS0
 - 作者の初回自作codec期待（290がlower-a非対応）は実codecと食い違い、製品を変えずdotless-ı/37による無変換境界試験へ訂正。主張は静的判定であり実キー配置/IME/ホスト送信の合格ではない
+
+## T6: 全体検証と後続への引継ぎ（2026-11-15）
+- 両OSでworkspace fmt/build、SCS/TN examples build、workspace all-targets clippy -D warningsを成功。Cargo全体Linux159/Windows158、fail0/ignore0。既存Unix専用symlinkで差1。各32 compiled test executableをPATHからNode除外して直接再実行し159/158成功（再実行を317へ足さない）
+- Linuxはuserspace Xvfbの専用X11画面でaidev smoke2commands成功、起動5case/SCS4case85step。終了後にWindows WebView2を直列実行し起動5/SCS4case85step/helper2成功。focus/trusted/所有境界のguardは維持。GUI結果は新screenの実端末編集/IME/印刷結線の証明にはしない
+- 公開native-screen-model.md、README/AGENTSとnative-datastream-handoffを同期。親T10は未完了、完全DS/editing/READ/Session/transport/trace/PrinterSession/新UI、max_return_bytes返却検査等へ残す。通常試験はACS/Java/Node/元repo無し
+- test-result.mdへAC1–AC6対応と実smoke生出力、数値目標と試験本数の区別、未検証範囲を記録。macOS実機、OS IME/clipboard、実印刷/PDF、長時間運転は未確認

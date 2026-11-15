@@ -36,7 +36,7 @@ Twoの片側hidden、重なり欄、DBCS/Unicode複合、非表示色情報、�
       対象: 新規 `screen/{character_class,validation}.rs`, `screen/mod.rs`, `tests/screen_validation.rs`, `tests/data/screen-validation.json`, `tests/data/screen-checksum.json`（root実byte観測F14） / 根拠: research F9–F12, acs-numeric-observations, design静的入力規則
       依存: T4
       AC: AC2, AC4, AC5
-- [ ] T6: 両OS全体・compiled Nodeなし・native回帰を検証し公開手順と親の残りを同期する
+- [x] T6: 両OS全体・compiled Nodeなし・native回帰を検証し公開手順と親の残りを同期する
       対象: workspace全体/tests、既存 `scripts/native-smoke.py`/SCS/Windows wrappersの実行、新規`docs/reference/native-screen-model.md`, README/AGENTS、親T10計画、work検証/引継ぎ記録 / 根拠: research A5, architecture tasks申し送り
       依存: T5
       AC: AC1, AC2, AC3, AC4, AC5, AC6
