@@ -89,6 +89,7 @@ Ignoredも実際の結果を明示し、成功した文字入力として数え�
 - 既存fieldを動的input範囲で探索し、欄外error5/bypass error5/I-O error4、shift別文字種/signed sign slotを確認する。数値error9、alpha8、digits36、signed16/17等は既存静的語彙と原典を対応させる。入力ごとのplain符号化はsession codecの置換0を要求する
 - 幅はF28の実測legacy判定とUnicode canonicalを分離。non-Unicode補助scalarは全UTF16を調べ、native codecが真正DBCSで表現できる場合だけTwoで入力する。37/273のsource例外はnative panic目標にしない
 - Unicode欄はnonzero FCW CCSIDというsource分類で、replyはUTF16BE。fieldCCSID値をUTF16以外のencode_ccsid_textへ機械的に渡さない。BMP narrow One/wide Two、補助scalar Two。受信WireUnitsがFourという既存規則を変更しない
+- Unicode入力のHost fallbackはF47–49のuni2sb/uni2db/補助pairの入力専用数値tableから取り、WDSF受信fallbackを流用しない。実測converter例外はfixed Encodingで拒否し、glyphの片割れやpanicを生成しない
 - case変換はsource順の限定codepage変換、monocaseかつnarrow/非microに1unit uppercase。F21の1190pairを数値factとして使い、String.to_uppercaseによる展開をしない。非monocase930の小文字を勝手に大文字にしない
 - Only/Pureはwideのみ。Eitherは先頭位置でだけSBCS↔DBCSを切替え、必要SOSIと内部nullを作る。switch前に文字/codec/fit/returnを検査し、拒否で元欄を消さない。Openは局所SOSI runの挿入/閉鎖/隣接runの結合・残りspace処理をplanにし、影響外cellを変更しない
 - private EditPlanは上書き/挿入/削除/消去対象spanと必要空きを決める。physical trailを単独文字と扱わず、UTF16片割れやSOSI不整合が残る変更をしない。移動/コピーは対応する全PhysicalCellを保ち、書換後にfield marker/effective属性を同期する。Unicode roleだけ古い位置へ残すsource差はD7で修正する

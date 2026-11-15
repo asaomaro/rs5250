@@ -30,7 +30,7 @@ flowchart TD
 | `datastream/transaction.rs`（private、新設） | TrialのFrame/message/Sysreq/Effects/Ledgerを所有、元retained計算/clone・aux費用・最終projectionとcommit補助。Pendingのtape/累積Ledgerは既存apply owner |
 | `datastream/input/edit.rs` | field所属、上書き/挿入/削除/消去、局所EditPlan、SBCS/DBCS/Unicode物理span操作。private Frameのみを変更 |
 | `datastream/input/character.rs` | session codecの真正表現、Unicode legacy fallback、legacy/Unicode幅、monocase。public static checkerの丸呼びはしない |
-| `datastream/input/tables.rs` | F21/F28のimmutable numeric uppercase/legacy幅。既存canonical unicode_widthを共有し、同じtableの複製を避ける |
+| `datastream/input/tables.rs` | F21/F28/F47–49のimmutable numeric uppercase/legacy幅/入力専用Host fallback。既存canonical unicode_widthを共有し、同じtableの複製を避ける |
 | `datastream/input/navigation.rs` | 方向/Tab/BackTab/Home/End/Newline/MoveTo、欄離脱とexit flag。既存screen navigationのpure primitiveをshared budget版へ抽出して使う |
 | `datastream/input/validation.rs` | mandatory-fill/entry/right-adjust/Mod10/11/sign/dup/auto-enterの実操作前検査。screen文字種/checksum primitiveの同一ownerを使用 |
 | `datastream/input/aid.rs` | typed AidKey→通常pending/READ/SOH-PF/special header、operator rejection/error-help/Reset、Sysreq送出 |

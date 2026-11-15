@@ -1,0 +1,18 @@
+{
+  "scope": "synthetic micro Greek mu versus micro sign, ordinary/Unicode, normal/monocase,5CCSID,twoentry; no communication",
+  "independent_jvm_runs": 2,
+  "rows_per_run": 80,
+  "equal_entry_pairs": 40,
+  "source_sha256": "0487d2e68ed4d65c553bb1129120d3042dcf3bbebd4e057fab16acbcf1aba664",
+  "has_micro_symbol": {
+    "37": true,
+    "273": true,
+    "930": false,
+    "939": false,
+    "1399": false
+  },
+  "numeric_fixture": "crates/tn5250/tests/data/display-character-case.json",
+  "numeric_fixture_sha256": "38c3851dd0974cd211fb4859b086965327cee9f5d4d2ee191d311839ae340671",
+  "numeric_fixture_source_filter": "acs-micro-input-observations.json",
+  "original_observation_file_sha256": "48329d4e4bbe2d4db5f67d5af036628807301709ef396690aef0c35bdf9ad9f9"
+}

@@ -13,35 +13,7 @@ use crate::{
     },
 };
 
-/// Only complete role/text correspondence forms a span; partial overwritten cells retain their independent values (D25).
-fn pair(frame: &Frame, index: usize) -> bool {
-    use super::frame::{DbcsRole as D, UnicodeRole as U};
-    let Some(next) = frame.cells.get(index + 1) else {
-        return false;
-    };
-    let cell = frame.cells[index];
-    cell.dbcs == D::Lead
-        && next.dbcs == D::Trail
-        && cell.translated == next.translated
-        && matches!(
-            (cell.unicode, next.unicode),
-            (Some(U::Lead), Some(U::Trail))
-                | (None | Some(U::EncodedByte), None | Some(U::EncodedByte))
-        )
-}
-/// A supplementary wire pair combines two complete unit pairs; a codec supplementary scalar remains a two-column glyph.
-fn four(frame: &Frame, index: usize) -> bool {
-    use super::frame::{Translated as T, UnicodeRole as U};
-    if !pair(frame, index)
-        || !frame
-            .cells
-            .get(index + 2)
-            .is_some_and(|_| pair(frame, index + 2))
-    {
-        return false;
-    }
-    matches!((frame.cells[index].translated,frame.cells[index+2].translated,frame.cells[index].unicode,frame.cells[index+2].unicode),(T::WireUnit(high),T::WireUnit(low),Some(U::Lead),Some(U::Lead)) if(0xd800..=0xdbff).contains(&high)&&(0xdc00..=0xdfff).contains(&low))
-}
+use super::input::edit::{four, pair};
 /// Current translated values are private; lone wire units are replaced only at the public scalar boundary.
 fn scalar(value: super::frame::Translated) -> char {
     match value {

@@ -12,5 +12,7 @@
 
 - T3 round1: CHECK ok / FINDINGS0。screen serializer/queued footer/current-only AID/予算/継続と文書を別contextで内部点検。root一次確認F41–45/D18–20を区別し、6変異後にsourceをbyte一致復帰して全native再試験
 
+- T4 round1/2: ともにCHECK ok / FINDINGS0。private classify/encode/span、共有projection、予算/秘匿/数値tableを内部点検。round2はrootがSource case240行を単一fixtureへまとめ、同じUnicode120目標を抽出する修正と全work metadata射影を再確認。外部一次照合F46–50はrootが実施
+
 ## 全体レビュー
 未実施。

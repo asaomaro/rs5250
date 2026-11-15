@@ -1,7 +1,7 @@
 # 検証記録: native欄入力とREAD応答
 
 ## 現在の判定
-coding T1/T2/T3の検証を完了。正式test工程/全work判定は未実施。Linuxでの基盤検証をWindows/実ホスト/新UI/全入力完成へ広げない。
+coding T1/T2/T3/T4の検証を完了。正式test工程/全work判定は未実施。Linuxでの基盤検証をWindows/実ホスト/新UI/全入力完成へ広げない。
 
 ## T1
 - Rust fmt check: exit0
@@ -33,5 +33,15 @@ coding T1/T2/T3の検証を完了。正式test工程/全work判定は未実施�
 - root初回clippyはcollapsible_ifで失敗。等価なlet-chainへ直し再検査。scratch初期化例外はF45へ記録し合格へ含めない
 - 独立T3差分点検round1/findings0。6変異（NLS trim/queued cursor/empty footer/WCC stale unlock/saved AID/effect preflight遅延）は各exit101/1fail/compile error無し。全source byte一致復帰後、全243を再実行。t3-mutation-results.json
 
+## T4
+- fmt check/workspace build/tn5250 examples build/clippy -D warnings: 全exit0（/tmp/ts5250-input-t4-{build,examples,clippy}.log）
+- 最終cargo test -p ts5250-tn5250 --all-targets --offline --locked: exit0、25 binaries/256 pass/0 fail/0 ignored（13新規試験。/tmp/ts5250-input-t4-final-test.log）
+- 全10組×65536unitの幅、全65536unitの1unit uppercase/1190変化、narrowとwide各5×65536unit、補助5×1048576scalarの数値目標を通常Cargoで照合。Source例外sentinelはEncoding目標。追加のcase240行からUnicode120目標を同じfixtureで抽出。観測件数とnative試験関数数を混ぜない
+- RootはF46–49原典を開き、2JVM一致とF50の実Unicode field328行を別consumerとして照合。初版scratch/検査の例外・全正常assertion失敗はresearchに記録し成功へ含めない
+- Spanはprojectionと共有し、入力Scalar Two/受信WireUnit Four、行跨ぎ/末尾/破断pair、span両端とphysical allowed範囲/非破壊planを検証。Fieldの動的input_len/実編集は今回変更していない
+- 独立T4点検round1/2ともfindings0。8変異（legacy幅/uppercase identity/wide monocase/input fallback/補助scalar/Four span/codec Working/Either space）を各exit101/1fail/compile error無しで検出。全sourceをbyte一致復帰して全256再試験。t4-mutation-results.json
+- Runtime16数値binは計847424byte（t4-numeric-map.json）。これはファイル長でありRSSの主張ではない。数値fixture/Source metadataの単一所有と元digestをrootが照合
+- temporary expectは未使用private character型/classify/encodeとglyph_span/EditPlanだけに限定しT5で実consumer追加時に撤去。test/fmt/build/clippyにwarning無し。公開input成功stubは無し
+
 ## 未確認 / 後続
-T4–T10、正式test/review、Windows入力基盤/compiled input replay/live native比較は未完了。Session/socket/host受理/新UI/IME等はdesignの範囲外で親へ残る。
+T5–T10、正式test/review、Windows入力基盤/compiled input replay/live native比較は未完了。Session/socket/host受理/新UI/IME等はdesignの範囲外で親へ残る。

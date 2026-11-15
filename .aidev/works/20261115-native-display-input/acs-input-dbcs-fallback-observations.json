@@ -1,0 +1,9 @@
+{
+  "scope": "CodePage.uni2db all65536 BMP units per5CCSID; -2 denotes U000E or isolated surrogate exception; actual U000E input bypasses converter; no communication; differs from WDSF fallback",
+  "independent_jvm_runs": 2,
+  "units_per_ccsid": 65536,
+  "source_sha256": "d75559a55ea92a293ec81690362ee62af32f26f19fe94fa9a8650e4118379d0e",
+  "numeric_fixture": "crates/tn5250/tests/data/display-input-dbcs-fallback.json",
+  "numeric_fixture_sha256": "a8e18ccf039ba2c5383334385a3008ec1fbcef9f3fa61810b963fc8dc45dce13",
+  "original_observation_file_sha256": "89270099a7006a3aa5e5a3d43bb092673e8cec813beba661a5f28a790098c6cc"
+}

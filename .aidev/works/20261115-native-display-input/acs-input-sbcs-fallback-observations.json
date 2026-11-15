@@ -1,0 +1,9 @@
+{
+  "scope": "ACS CodePage.uni2sb all65536 units per5CCSID; -2 marks ArrayIndexOutOfBoundsException on isolated surrogate units, not normal scalar target; no communication",
+  "independent_jvm_runs": 2,
+  "units_per_ccsid": 65536,
+  "source_sha256": "35626c54b40eca0a69ba42632a29f9956759ae2dfb484bbff82c83a2eb4a4f09",
+  "numeric_fixture": "crates/tn5250/tests/data/display-input-sbcs-fallback.json",
+  "numeric_fixture_sha256": "37f2ecf7aed424124178a1fb5274e70205c885456b0eda220ccd131817f2b2e9",
+  "original_observation_file_sha256": "c3c196ab1d8b4a9e8dbab7e89464cc3fdf49bf5f399d2b32705fcb81cec3077b"
+}

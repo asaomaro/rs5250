@@ -1,0 +1,84 @@
+{
+  "runtime_binaries": [
+    {
+      "path": "crates/tn5250/src/datastream/input/dbcs-fallback-1399.bin",
+      "bytes": 210888,
+      "sha256": "561e710dd0e57e1e336e80fe75051c4e0257faf22559b71d901b7efa840b2d89"
+    },
+    {
+      "path": "crates/tn5250/src/datastream/input/dbcs-fallback-273.bin",
+      "bytes": 2072,
+      "sha256": "63a005cf729465b46ba1f8071199d840c94192f5cd290df3c6ebc96e9bc0dfea"
+    },
+    {
+      "path": "crates/tn5250/src/datastream/input/dbcs-fallback-37.bin",
+      "bytes": 2072,
+      "sha256": "e0394c0917c0a9075c380d46dd09c372924035fb6bb4dadaa2e7dfe30cfd9d7d"
+    },
+    {
+      "path": "crates/tn5250/src/datastream/input/dbcs-fallback-930.bin",
+      "bytes": 148336,
+      "sha256": "7eb39b64ae0e90cfa869e9f1ea990b44e9cc77adb5864f7e51ad9c1256a54b38"
+    },
+    {
+      "path": "crates/tn5250/src/datastream/input/dbcs-fallback-939.bin",
+      "bytes": 148336,
+      "sha256": "a6c62c9ed45c331720d13686e03052a5597263d479c33811412f954dad718985"
+    },
+    {
+      "path": "crates/tn5250/src/datastream/input/sbcs-fallback-1399.bin",
+      "bytes": 1440,
+      "sha256": "8645bffc0050c3768d3eb0eb460152a268fae421508c41b9be1cb3bde0f08c29"
+    },
+    {
+      "path": "crates/tn5250/src/datastream/input/sbcs-fallback-273.bin",
+      "bytes": 1554,
+      "sha256": "97448a911a19e8c45d16c8eb6c495668b136314f4fd8df08c9c2ce997cbb5b5a"
+    },
+    {
+      "path": "crates/tn5250/src/datastream/input/sbcs-fallback-37.bin",
+      "bytes": 1554,
+      "sha256": "cdb03ffc71b1e369c7c13b0b56e1c4b9cd50cfdec38adf7f687cc155a41fc161"
+    },
+    {
+      "path": "crates/tn5250/src/datastream/input/sbcs-fallback-930.bin",
+      "bytes": 1494,
+      "sha256": "4595e5f8a961691085751380aefa8e6b2fa9eb38931c685e26b5c47f2942ac78"
+    },
+    {
+      "path": "crates/tn5250/src/datastream/input/sbcs-fallback-939.bin",
+      "bytes": 1494,
+      "sha256": "ee9ebcf037f75095e16b91ad95b9352f59484fa739ad2ad0393f8024c931a895"
+    },
+    {
+      "path": "crates/tn5250/src/datastream/input/supplementary-fallback-1399.bin",
+      "bytes": 323376,
+      "sha256": "f1bfc7f797568941a4062a76756a215d7da91528331753bc5dcceb13658c9286"
+    },
+    {
+      "path": "crates/tn5250/src/datastream/input/supplementary-fallback-273.bin",
+      "bytes": 12,
+      "sha256": "b3c32a5115193cd4433b221bf9c6c759fef6fab6f1e3646c71aa96c279ba83b4"
+    },
+    {
+      "path": "crates/tn5250/src/datastream/input/supplementary-fallback-37.bin",
+      "bytes": 12,
+      "sha256": "b3c32a5115193cd4433b221bf9c6c759fef6fab6f1e3646c71aa96c279ba83b4"
+    },
+    {
+      "path": "crates/tn5250/src/datastream/input/supplementary-fallback-930.bin",
+      "bytes": 12,
+      "sha256": "f3f2a0cb7a80d7c88cc13dac4882c2e97bfb42ac8b7f36824f431531490e6e5e"
+    },
+    {
+      "path": "crates/tn5250/src/datastream/input/supplementary-fallback-939.bin",
+      "bytes": 12,
+      "sha256": "f3f2a0cb7a80d7c88cc13dac4882c2e97bfb42ac8b7f36824f431531490e6e5e"
+    },
+    {
+      "path": "crates/tn5250/src/datastream/input/unit-upper.bin",
+      "bytes": 4760,
+      "sha256": "d98e2d86b30fe70908588cbc6f50629b2415a91da6709a561abac8773e029ea8"
+    }
+  ]
+}

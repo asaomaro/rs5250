@@ -1,0 +1,32 @@
+{
+  "scope": "T4 product/test sources and synthetic numeric facts at final Linux verification",
+  "files": {
+    "crates/tn5250/src/datastream/input.rs": "9450d2b2ee64520b664532c320f42ddb6e80d5eb6e596da43e9434b612725292",
+    "crates/tn5250/src/datastream/projection.rs": "999a071405f26b58172e9b5b9cd18b155ccc5f869c132c620ea30b2c10e1dc64",
+    "crates/tn5250/src/datastream/input/character.rs": "cc11ab2962108fac9332a876122b3e1fa55991521843397081e09601f50dda3e",
+    "crates/tn5250/src/datastream/input/dbcs-fallback-1399.bin": "561e710dd0e57e1e336e80fe75051c4e0257faf22559b71d901b7efa840b2d89",
+    "crates/tn5250/src/datastream/input/dbcs-fallback-273.bin": "63a005cf729465b46ba1f8071199d840c94192f5cd290df3c6ebc96e9bc0dfea",
+    "crates/tn5250/src/datastream/input/dbcs-fallback-37.bin": "e0394c0917c0a9075c380d46dd09c372924035fb6bb4dadaa2e7dfe30cfd9d7d",
+    "crates/tn5250/src/datastream/input/dbcs-fallback-930.bin": "7eb39b64ae0e90cfa869e9f1ea990b44e9cc77adb5864f7e51ad9c1256a54b38",
+    "crates/tn5250/src/datastream/input/dbcs-fallback-939.bin": "a6c62c9ed45c331720d13686e03052a5597263d479c33811412f954dad718985",
+    "crates/tn5250/src/datastream/input/edit.rs": "c92e5dce7b3a343b6e373939d8cbd5395891e4d1e704a73611a773e54d626dc7",
+    "crates/tn5250/src/datastream/input/sbcs-fallback-1399.bin": "8645bffc0050c3768d3eb0eb460152a268fae421508c41b9be1cb3bde0f08c29",
+    "crates/tn5250/src/datastream/input/sbcs-fallback-273.bin": "97448a911a19e8c45d16c8eb6c495668b136314f4fd8df08c9c2ce997cbb5b5a",
+    "crates/tn5250/src/datastream/input/sbcs-fallback-37.bin": "cdb03ffc71b1e369c7c13b0b56e1c4b9cd50cfdec38adf7f687cc155a41fc161",
+    "crates/tn5250/src/datastream/input/sbcs-fallback-930.bin": "4595e5f8a961691085751380aefa8e6b2fa9eb38931c685e26b5c47f2942ac78",
+    "crates/tn5250/src/datastream/input/sbcs-fallback-939.bin": "ee9ebcf037f75095e16b91ad95b9352f59484fa739ad2ad0393f8024c931a895",
+    "crates/tn5250/src/datastream/input/supplementary-fallback-1399.bin": "f1bfc7f797568941a4062a76756a215d7da91528331753bc5dcceb13658c9286",
+    "crates/tn5250/src/datastream/input/supplementary-fallback-273.bin": "b3c32a5115193cd4433b221bf9c6c759fef6fab6f1e3646c71aa96c279ba83b4",
+    "crates/tn5250/src/datastream/input/supplementary-fallback-37.bin": "b3c32a5115193cd4433b221bf9c6c759fef6fab6f1e3646c71aa96c279ba83b4",
+    "crates/tn5250/src/datastream/input/supplementary-fallback-930.bin": "f3f2a0cb7a80d7c88cc13dac4882c2e97bfb42ac8b7f36824f431531490e6e5e",
+    "crates/tn5250/src/datastream/input/supplementary-fallback-939.bin": "f3f2a0cb7a80d7c88cc13dac4882c2e97bfb42ac8b7f36824f431531490e6e5e",
+    "crates/tn5250/src/datastream/input/tables.rs": "7e7be604f12ebcd9f7667b5c5119619c57d631c07065e6c5442222b2a6191fc0",
+    "crates/tn5250/src/datastream/input/unit-upper.bin": "d98e2d86b30fe70908588cbc6f50629b2415a91da6709a561abac8773e029ea8",
+    "crates/tn5250/tests/data/display-character-case.json": "38c3851dd0974cd211fb4859b086965327cee9f5d4d2ee191d311839ae340671",
+    "crates/tn5250/tests/data/display-character-upper.json": "af4bc9867cdbbcc951764bb359841288bc435df930a425aa60586f9e5f033cf7",
+    "crates/tn5250/tests/data/display-character-width.json": "f0574e8cbece0e86ae5cea6cb8b2cab74f3c7748f19a996e469a6ae63f25f1c6",
+    "crates/tn5250/tests/data/display-input-dbcs-fallback.json": "a8e18ccf039ba2c5383334385a3008ec1fbcef9f3fa61810b963fc8dc45dce13",
+    "crates/tn5250/tests/data/display-input-sbcs-fallback.json": "37f2ecf7aed424124178a1fb5274e70205c885456b0eda220ccd131817f2b2e9",
+    "crates/tn5250/tests/data/display-input-supplementary-fallback.json": "6347df30d6bf30cce378a36cdf32edbf9c27fd45aac40c934c449d8dac6685e5"
+  }
+}

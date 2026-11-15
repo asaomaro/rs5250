@@ -24,3 +24,8 @@ impl InputStatus {
         }
     }
 }
+
+// Private preparation shares physical span truth with publication; it does not expose an accepted input stub.
+mod character;
+pub(super) mod edit;
+mod tables;

@@ -1,0 +1,85 @@
+{
+  "scope": "eight temporary single-rule regressions, synthetic native tests only; final source restored byte-for-byte",
+  "rows": [
+    {
+      "mutation": "legacy-width",
+      "file": "crates/tn5250/src/datastream/input/tables.rs",
+      "test": "all_measured_unit_widths_match_legacy_and_shared_canonical_owners",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "source_sha256": "7e7be604f12ebcd9f7667b5c5119619c57d631c07065e6c5442222b2a6191fc0",
+      "restored": true
+    },
+    {
+      "mutation": "upper-identity",
+      "file": "crates/tn5250/src/datastream/input/tables.rs",
+      "test": "all_upper_units_match_exact_sparse1190facts",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "source_sha256": "7e7be604f12ebcd9f7667b5c5119619c57d631c07065e6c5442222b2a6191fc0",
+      "restored": true
+    },
+    {
+      "mutation": "wide-monocase",
+      "file": "crates/tn5250/src/datastream/input/character.rs",
+      "test": "unicode_monocase_and_micro_targets_match_numeric_input_facts",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "source_sha256": "cc11ab2962108fac9332a876122b3e1fa55991521843397081e09601f50dda3e",
+      "restored": true
+    },
+    {
+      "mutation": "input-fallback",
+      "file": "crates/tn5250/src/datastream/input/character.rs",
+      "test": "unicode_monocase_and_micro_targets_match_numeric_input_facts",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "source_sha256": "cc11ab2962108fac9332a876122b3e1fa55991521843397081e09601f50dda3e",
+      "restored": true
+    },
+    {
+      "mutation": "full-supplementary",
+      "file": "crates/tn5250/src/datastream/input/tables.rs",
+      "test": "all_supplementary_input_fallbacks_match_numeric_ranges",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "source_sha256": "7e7be604f12ebcd9f7667b5c5119619c57d631c07065e6c5442222b2a6191fc0",
+      "restored": true
+    },
+    {
+      "mutation": "four-span",
+      "file": "crates/tn5250/src/datastream/input/edit.rs",
+      "test": "scalar_two_wire_four_and_public_projection_use_identical_complete_spans",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "source_sha256": "c92e5dce7b3a343b6e373939d8cbd5395891e4d1e704a73611a773e54d626dc7",
+      "restored": true
+    },
+    {
+      "mutation": "codec-working",
+      "file": "crates/tn5250/src/datastream/input/character.rs",
+      "test": "preparation_limits_privacy_and_nonmutation_are_explicit",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "source_sha256": "cc11ab2962108fac9332a876122b3e1fa55991521843397081e09601f50dda3e",
+      "restored": true
+    },
+    {
+      "mutation": "either-space",
+      "file": "crates/tn5250/src/datastream/input/character.rs",
+      "test": "field_space_uses_actual_either_state_and_semantic_controls_are_separate",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "source_sha256": "cc11ab2962108fac9332a876122b3e1fa55991521843397081e09601f50dda3e",
+      "restored": true
+    }
+  ]
+}

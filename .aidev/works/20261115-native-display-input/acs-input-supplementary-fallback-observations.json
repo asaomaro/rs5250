@@ -1,0 +1,9 @@
+{
+  "scope": "CodePage.uni2db(low,high) all1048576 supplementary scalars per5CCSID; -2 marks observed source converter exception1399/U10000E; no communication",
+  "independent_jvm_runs": 2,
+  "scalars_per_ccsid": 1048576,
+  "source_sha256": "629fe91644b165c88319feb2dde1ba71fb1650121b3031ac054eb547878d0da7",
+  "numeric_fixture": "crates/tn5250/tests/data/display-input-supplementary-fallback.json",
+  "numeric_fixture_sha256": "6347df30d6bf30cce378a36cdf32edbf9c27fd45aac40c934c449d8dac6685e5",
+  "original_observation_file_sha256": "ed787482cd1eadf36f1b46dd59aca22b85b0a928036fef47dadfa2c783fb82a1"
+}

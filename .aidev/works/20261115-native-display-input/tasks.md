@@ -40,7 +40,7 @@ T10はLinux/Windows workspace全検証/compiled Nodeなし/probe/live RAM2回、
       依存: T2
       AC: AC1, AC3, AC4
       検証: 6screen READ/neutral grid/normal+alternate/NLS/literalFF、READ→WTD→READ、GDS6/7前処理/latch差、13..17 header、後段失敗/投影失敗、WEC suspend/ack prefix再送無し。完全対応後に旧intent型を撤去しwire escape一度を確認
-- [ ] T4: scalar入力の幅・case・codec・span planを数値目標から実装する
+- [x] T4: scalar入力の幅・case・codec・span planを数値目標から実装する
       対象: `crates/tn5250/src/datastream/input/character.rs`, `input/tables.rs`, `input/edit.rs`（新規）、`unicode_width.rs`（共有）、`screen/character_class.rs`/`validation.rs`の必要primitive、`frame.rs::PhysicalCell` / 根拠: F16/17/20/21/23/28–31、architecture EditPlan
       依存: T3
       AC: AC1, AC2, AC4

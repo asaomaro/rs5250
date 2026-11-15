@@ -93,3 +93,15 @@ F45に基づきGDS8を13..17と同じ通常命令入口へ追加し、これら6
 
 ## D21: T3の検証と数値資産の単一所有
 Source screen288/queued240のfull rowsはcrate内fixtureへ一本化し、rootが射影前の全rowsと元artifact SHAを機械比較した。work側は測定条件/fixture参照/digestを保持する。F45の28追加観測はworkだけが所有し、回帰は数値から独立に構成した通常Rust試験で行う。通常テストに.aidev/ACS/Java/Node依存を持ち込まない。T3作者unplanned lookup0、work累計1。Linux全243/25binaries、独立点検0、6変異がcompile error以外で検出され全source byte一致復帰後に再試験。正式test/Windows/live/入力producerはT4以降へ残る
+
+## D22: 入力のHost fallbackは受信表示tableから分ける
+F46–49の原典と全unit/scalar観測により、Unicode入力のnarrow uni2sb、wide uni2db、補助pair overloadを入力専用の数値ownerで実装する。既存WDSF fallback tableを流用する案は値が異なるため採らない。µ正規化/monocaseの順序はF46を採り、未指定のaccents/特殊codepage設定を捏造しない。canonical幅とfield制約、真正plain codecは別責務のまま。1399/U10000Eなど実測Source converter例外は固定Encodingで拒否し、panicや片割れを成功目標にしない。データの数値intervalだけを持ち込み、ACSコード/表現は写さない
+
+T4のF47–49によるfallbackの具体化をdesign/architectureへ同期した。既存design/architectureのdoccheckは2round上限に達しているため追加roundを捏造せず、T4内部task点検と正式reviewへ申し送る。外部原典照合はrootが実施し、内部点検へ代替させない
+
+## D23: T4の分類/符号化seamと共有span、単一数値所有
+T4はprivate classifyで幅/case/micro/semanticを計画し、呼出元が欄のoperator gateを挟んでからencodeする。実gate/編集/公開inputはT5以降。prefixだけの成功を作らない。projectionのpair/Fourを同じprivate span ownerへ移し、静的checkerとは別の不変条件として共有した。allowed physical範囲の決定はcallerに委ね、動的Unicode input_lenはまだ変えていない。
+
+Source caseは160monocase+80microのfull rowsを唯一のcrate fixtureへまとめ、従来のUnicode120期待への射影を全件比較してからtestで同じ120を抽出するようにした。width/upper/3fallback全表もrows/元file SHAを比較してwork側をmetadataへ射影。Source表現は持ち込まず観測数値だけを記録し、通常Cargoは.aidev/ACS/Java/Node非依存。runtime binの対応SHA/長はrootが再計算した。
+
+T4のunplanned lookup1はliteral対象外projectionを実consumerとして読んだ分で、work累計2へ更新する。両task点検0、全256/25binariesと8変異で確認。暫定expectはT5に撤去する具体項目を付し、広いallow/module抑止を置かない。T5着手はT4 local commitとclean確認後に限る
