@@ -46,3 +46,15 @@ round1でmaster復元ORのstart0条件にshould1件。D9/仕様を最小修正�
 
 ## D12: 直列10タスク、subtask階層は増やさない
 単一private Frame/Transaction/READ/AIDの内部責務が相互依存し、独立deliverできる別seamが無い。researchで当初大きく見えた一括inputを10検証単位に分け、通常tasksと段階commitを採る。subtask familyの追加は見送る（迷えば分割しない規約）。各taskは同じcoreを触るため、並行mutationせず、task独立点検→strict→local commit→clean確認後に次へ進む。最終T10に両OS/live/probe/docsの統合検証を置き、その後formal test/reviewを実施する。
+
+## D13: field_exitedをmessage ackでリセットしない
+T1現物確認でarchitecture復元表の「field_exited/error_help/... → ack/error解除false」が曖昧だと判明した。~~message/errorがあるとfield_exitedもfalseへ戻す~~という解釈を撤回する。rootがPS5250.clearErrorMode:884–891/restoreScreenInfo:3714–3764を直読し、fieldExited代入が無いことを確認した。ack/CU/clearFMT/initではfield_exitedを保持し、cooperative ackはerror_mode/error_helpだけ解除する。論理Resetのdispatcherでのfield_exited更新はT8の別経路である。表を最小修正し、T1で保持回帰を検証する。architecture点検2回目で修正箇所の内部整合を再確認する。
+
+## D14: T1実装検証と現在だけの基盤state
+T1は共有Transaction/Status、runtimeと保存v2、ReplyBytesの既存Cancel/Save生成境界を実装した。初回compileのconst Ord::min非対応をconst ifへ直し、既存malformed fixtureのversion2（現在は正常）をversion1拒否へ同期した。rootがpartial範囲外X/current master、Save ReplyBytes exact/one-lessの検証を補足した際、private TranslatedにDebugが無いためassert_eqをmatchesへ変えた。秘密を持つ型へDebugを追加して解決しない。
+
+field_exitedはT1で保存しないruntimeとしてclone/ack/clearの保持を検証するが、実編集consumerはT5で追加する。not(test)だけの狭いexpect(dead_code)を1fieldへ置き、T5でconsumerを作ったら必ず撤去する。consumer追加後はunfulfilled期待が警告になるため、無期限のallowにはしない。Sysreq ownerや入力成功stubは未作成のまま。
+
+Source F36の数値row/initial_recordはcrate内fixtureを唯一の追跡ownerとし、workの観測JSONは元観測digest/fixture参照/2JVM条件へ射影した。rootは射影前に両source raw run、fixture行/初期record、元digestを機械比較した。通常Cargo試験は.aidev/ACS/Java/Nodeへ依存しない。
+
+unplanned_lookups=1: display_probe.rsの網羅error matchが追加ReplyCapacityへ追従する必要があった。T1作者はCargo/CLIを実行せずfreeze後、rootが全検証/4変異を直列実行し、独立T1点検はfindings0。T2着手はT1のlocal commit/clean確認後だけとする。

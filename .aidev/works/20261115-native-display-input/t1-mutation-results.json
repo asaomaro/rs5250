@@ -1,0 +1,45 @@
+{
+  "scope": "four temporary single-rule regressions, synthetic native unit tests only; final source restored byte-for-byte",
+  "rows": [
+    {
+      "mutation": "saved-version",
+      "file": "crates/tn5250/src/datastream/saved.rs",
+      "test": "saved_v2_flags_roundtrip_and_old_reserved_bits_fail_atomically",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "original_source_sha256": "66cecfa82be2b4a30f0a559ce12d2b7c671bc43003f76a6380dc44c8672881ee",
+      "restored": true
+    },
+    {
+      "mutation": "master-merge",
+      "file": "crates/tn5250/src/datastream/saved.rs",
+      "test": "saved_master_merges_current_saved_and_normal_restored_modified",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "original_source_sha256": "66cecfa82be2b4a30f0a559ce12d2b7c671bc43003f76a6380dc44c8672881ee",
+      "restored": true
+    },
+    {
+      "mutation": "ack-field-exited",
+      "file": "crates/tn5250/src/datastream/control.rs",
+      "test": "runtime_state_is_not_rederived_from_ffw_or_reset_by_keyboard_helpers",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "original_source_sha256": "a3aa24aeda1161a3e313c66f227b7368e7e17ef7de8e7110eec68e8165bd50c8",
+      "restored": true
+    },
+    {
+      "mutation": "reply-limit",
+      "file": "crates/tn5250/src/datastream/apply.rs",
+      "test": "reply_bytes_zero_exact_overflow_and_fatal_capacity_are_distinct",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "original_source_sha256": "6da3ebe57688fa44f9dcc27d7f1ebbdb269280da334eac398b4b27f5b4bc7292",
+      "restored": true
+    }
+  ]
+}

@@ -181,6 +181,7 @@ pub(super) fn start_field(
         fields.push(FrameField {
             spec,
             either_active: false,
+            exit_ready: false,
         });
         frame.fields = fields.into_boxed_slice();
         if progress != Progression::None {
@@ -220,6 +221,10 @@ pub(super) fn start_field(
         };
         if final_ffw & 0x0800 != 0 {
             frame.cells[start - 1].input_mdt = true;
+            frame.controls.master_mdt = true;
+            if frame.fields[id].spec.ffw.field_exit_required() {
+                frame.fields[id].exit_ready = true;
+            }
         }
     }
     frame.controls.write_address = start;
@@ -372,6 +377,7 @@ pub(super) fn restore_fields(frame: &mut Frame, ledger: &mut Ledger) -> Result<(
             frame.cells[at].dbcs = field_role(spec.dbcs);
             if spec.ffw.raw() & 0x0800 != 0 {
                 frame.cells[at].input_mdt = true;
+                frame.controls.master_mdt = true;
             }
         }
         initialize_dbcs(frame, id, ledger)?;
@@ -448,6 +454,7 @@ mod restore_tests {
         state.frame.fields = vec![FrameField {
             spec: field,
             either_active: false,
+            exit_ready: false,
         }]
         .into_boxed_slice();
         state.frame.cells[9].input_mdt = true;
@@ -476,6 +483,7 @@ mod restore_tests {
             let mut fields = vec![FrameField {
                 spec: spec(10, 6),
                 either_active: false,
+                exit_ready: false,
             }];
             if flag {
                 state.frame.cells[16].field_attribute = true;
@@ -483,6 +491,7 @@ mod restore_tests {
                 fields.push(FrameField {
                     spec: spec(17, 2),
                     either_active: false,
+                    exit_ready: false,
                 });
             }
             state.frame.fields = fields.into_boxed_slice();
@@ -515,6 +524,7 @@ mod restore_tests {
         state.frame.fields = vec![FrameField {
             spec: field,
             either_active: false,
+            exit_ready: false,
         }]
         .into_boxed_slice();
         let mut l = Ledger::new(limits, 0).unwrap();

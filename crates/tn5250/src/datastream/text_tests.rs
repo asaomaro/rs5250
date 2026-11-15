@@ -510,6 +510,7 @@ fn codec_supplementary_scalar_is_two_columns_and_wire_span_privacy_closes_all_fo
     .unwrap();
     s.frame.fields = vec![super::frame::FrameField {
         either_active: false,
+        exit_ready: false,
         spec: FieldSpec {
             start: 3,
             len: 1,

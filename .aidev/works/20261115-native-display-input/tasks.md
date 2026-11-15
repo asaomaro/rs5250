@@ -25,7 +25,7 @@ taskごとは対象tn5250のunit/integrationとfmt/build/examples/clippyを必�
 T10はLinux/Windows workspace全検証/compiled Nodeなし/probe/live RAM2回、既存launcher/SCS native回帰を実行し、その結果とsource fingerprintをtest工程で照合する。正式testはT10の最終sourceと同一なら十分新しい結果を再利用し、根拠/時刻/差分を明記する。新変更/失敗/未解決があれば対応箇所を再実行する。binary数/case数/step数/2経路を混ぜてpass数を水増ししない。実UI/IME/host受理は今回未確認のまま後続へ残す。
 
 ## タスク
-- [ ] T1: 共有transaction・入力status/予算とruntime状態・current-only保存v2の基盤を整える
+- [x] T1: 共有transaction・入力status/予算とruntime状態・current-only保存v2の基盤を整える
       対象: `crates/tn5250/src/datastream/mod.rs::DisplayState`, `apply.rs::Trial/publish`, `frame.rs::Controls/FrameField/retained_bytes`, `control.rs::clear_format/reset_mdt`, `field.rs::start_field/restore_fields`, `saved.rs::Selected/plan/encode/restore`, `limits.rs::Ledger`, `transaction.rs`（新規）、既存display docs/試験 / 根拠: internal-anchors §1/3/6/9、F7/13/24–27、architecture 共通transaction/現行native保存
       依存: なし
       AC: AC1, AC4

@@ -11,6 +11,8 @@ pub struct DisplayLimits {
     pub max_field_controls: usize,
     pub max_effects: usize,
     pub max_saved_bytes: usize,
+    /// Complete logical GDS size, including its header; zero is an explicit bound.
+    pub max_reply_bytes: usize,
     pub max_retained_bytes: usize,
     pub max_working_bytes: usize,
 }
@@ -24,6 +26,7 @@ impl Default for DisplayLimits {
             max_field_controls: 128,
             max_effects: 4096,
             max_saved_bytes: 60000,
+            max_reply_bytes: 65535,
             max_retained_bytes: 2 * 1024 * 1024,
             max_working_bytes: 4 * 1024 * 1024,
         }
@@ -38,6 +41,13 @@ impl DisplayLimits {
             DisplayResource::FieldControls => self.max_field_controls,
             DisplayResource::Effects => self.max_effects,
             DisplayResource::SavedBytes => self.max_saved_bytes,
+            DisplayResource::ReplyBytes => {
+                if self.max_reply_bytes < 65535 {
+                    self.max_reply_bytes
+                } else {
+                    65535
+                }
+            }
             DisplayResource::RetainedBytes => self.max_retained_bytes,
             DisplayResource::WorkingBytes => self.max_working_bytes,
         }

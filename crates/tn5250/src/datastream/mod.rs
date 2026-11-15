@@ -9,6 +9,7 @@ pub mod effects;
 pub mod error;
 mod field;
 mod frame;
+pub mod input;
 pub mod limits;
 mod projection;
 mod saved;
@@ -16,6 +17,7 @@ mod text;
 mod text_tables;
 #[cfg(test)]
 mod text_tests;
+mod transaction;
 mod unicode_width;
 mod write;
 use crate::{
@@ -52,6 +54,10 @@ impl std::fmt::Debug for DisplayState {
     }
 }
 impl DisplayState {
+    /// Expose fixed keyboard metadata at the same committed point as screen(), without reading field content.
+    pub fn input_status(&self) -> input::InputStatus {
+        input::InputStatus::from_frame(&self.frame)
+    }
     /// Count each live retained owner once; caller-owned results never become hidden state.
     fn owned_bytes(&self) -> Result<usize, DisplayError> {
         let mut bytes = frame::retained_bytes(
@@ -258,6 +264,7 @@ mod tests {
         let mut state = state;
         state.frame.fields = vec![FrameField {
             either_active: false,
+            exit_ready: false,
             spec: FieldSpec {
                 start: 0,
                 len: 1,

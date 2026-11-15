@@ -7,8 +7,11 @@ use super::{
     effects::{Effect, Effects, ReadKind},
     error::{DisplayError, DisplayResource as D, UnsupportedFeature},
     frame::Frame,
+    input::InputStatus,
     limits::Ledger,
-    projection, saved, write,
+    saved,
+    transaction::Transaction,
+    write,
 };
 use crate::{model::Bytes, protocol::gds, screen::model::Screen};
 use std::sync::Arc;
@@ -24,6 +27,7 @@ pub struct Applied {
     pub screen: Screen,
     pub effects: Box<[Effect]>,
     pub progress: Progress,
+    pub status: InputStatus,
 }
 impl std::fmt::Debug for Applied {
     /// Screen and byte effects have redacted diagnostics; no continuation payload is exposed.
@@ -32,6 +36,7 @@ impl std::fmt::Debug for Applied {
             .field("screen", &self.screen)
             .field("effects", &self.effects)
             .field("progress", &self.progress)
+            .field("status", &self.status)
             .finish()
     }
 }
@@ -40,14 +45,6 @@ impl std::fmt::Debug for Applied {
 struct Wait {
     offset: usize,
     wcc: (u8, u8),
-}
-/// Owned scratch and output reservations commit together after publication succeeds.
-struct Trial {
-    frame: Frame,
-    message: Option<SavedMessage>,
-    ledger: Ledger,
-    effects: Effects,
-    partial: Option<Box<[u8]>>,
 }
 /// Already-read WCC operands avoid charging one blocked command twice; Arc clones never duplicate tape bytes.
 pub(super) struct Pending {
@@ -132,11 +129,7 @@ fn saved_reply(
     ledger: &mut Ledger,
     effects: &mut Effects,
 ) -> Result<(), DisplayError> {
-    let count = body
-        .len()
-        .checked_add(10)
-        .filter(|n| *n <= 65535)
-        .ok_or(DisplayError::InvalidSavedPayload)?;
+    let count = limits.checked_add(D::ReplyBytes, body.len(), 10)?;
     ledger.reserve(count)?;
     ledger
         .screen
@@ -325,20 +318,13 @@ impl DisplayState {
                 UnsupportedFeature::RecordHeader,
             ));
         }
-        let original = self.owned_bytes()?;
-        let mut ledger = Ledger::new(self.limits, original)?;
-        ledger.input(record.len())?;
-        if let Some(message) = &self.message {
-            ledger.set_aux(message.bytes(&self.limits)?);
-        }
-        let mut frame = self.frame.scratch(&self.limits, &mut ledger)?;
-        let mut message = self
-            .message
-            .as_ref()
-            .map(|m| m.scratch(&self.limits, &mut ledger))
-            .transpose()?;
-        let mut effects = Effects::new();
-        let mut partial = None;
+        let Transaction {
+            mut frame,
+            mut message,
+            mut ledger,
+            mut effects,
+            mut partial,
+        } = Transaction::begin(self, record.len())?;
         let previous_opcode = frame.controls.opcode;
         frame.controls.opcode = parsed.opcode;
         let commands = match parsed.opcode {
@@ -378,6 +364,7 @@ impl DisplayState {
             10 => {
                 frame.controls.pending_read = 0;
                 frame.controls.read_pending = false;
+                self.limits.check(D::ReplyBytes, 10)?;
                 ledger.reserve(10)?;
                 let bytes = gds::build_record(
                     10,
@@ -437,7 +424,7 @@ impl DisplayState {
             None
         };
         self.publish(
-            Trial {
+            Transaction {
                 frame,
                 message,
                 ledger,
@@ -465,7 +452,7 @@ impl DisplayState {
     }
     /// Keep the original continuation untouched until restore, execution, output and all limits succeed together.
     fn acknowledge_inner(&mut self) -> Result<Applied, DisplayError> {
-        let mut ledger = if let Some(pending) = &self.pending {
+        let ledger = if let Some(pending) = &self.pending {
             pending.ledger.clone()
         } else {
             let mut ledger = Ledger::new(self.limits, self.owned_bytes()?)?;
@@ -477,25 +464,13 @@ impl DisplayState {
             );
             ledger
         };
-        let mut frame = self.frame.scratch(&self.limits, &mut ledger)?;
-        let mut message = self
-            .message
-            .as_ref()
-            .map(|m| m.scratch(&self.limits, &mut ledger))
-            .transpose()?;
-        let mut partial = self
-            .pending
-            .as_ref()
-            .and_then(|p| p.partial.as_ref())
-            .map(|body| {
-                ledger.reserve(body.len())?;
-                ledger
-                    .screen
-                    .charge(crate::screen::error::ScreenResource::Work, body.len())?;
-                Ok::<_, DisplayError>(body.to_vec().into_boxed_slice())
-            })
-            .transpose()?;
-        let mut effects = Effects::new();
+        let Transaction {
+            mut frame,
+            mut message,
+            mut ledger,
+            mut effects,
+            mut partial,
+        } = Transaction::with_ledger(self, ledger)?;
         control::acknowledge(
             &mut frame,
             &mut message,
@@ -535,7 +510,7 @@ impl DisplayState {
             ledger.remove_aux(tape.len())?;
         }
         self.publish(
-            Trial {
+            Transaction {
                 frame,
                 message,
                 ledger,
@@ -550,12 +525,12 @@ impl DisplayState {
     /// Prefixes do not flush deferred WCC effects or unlock. Complete output is preflighted before state commit.
     fn publish(
         &mut self,
-        trial: Trial,
+        trial: Transaction,
         blocked: Option<Wait>,
         record: Option<&[u8]>,
         tape: Option<Arc<[u8]>>,
     ) -> Result<Applied, DisplayError> {
-        let Trial {
+        let Transaction {
             mut frame,
             message,
             mut ledger,
@@ -594,12 +569,25 @@ impl DisplayState {
         } else {
             None
         };
-        ledger.check_retained(frame.physical_len(), frame.fields.len())?;
-        ledger.reserve(size_of::<Applied>() - size_of::<Screen>())?;
-        let screen = projection::project(&frame, &self.limits, &mut ledger)?;
+        let mut trial = Transaction {
+            frame,
+            message,
+            ledger,
+            effects,
+            partial,
+        };
+        let screen = trial.project(&self.limits)?;
         if blocked.is_none() {
-            control::end_of_record(&mut frame);
+            control::end_of_record(&mut trial.frame);
         }
+        let status = trial.status();
+        let Transaction {
+            frame,
+            message,
+            ledger,
+            effects,
+            partial,
+        } = trial;
         let progress = if blocked.is_some() {
             Progress::AwaitingMessageAck
         } else {
@@ -623,6 +611,7 @@ impl DisplayState {
             screen,
             effects: effects.into_boxed(),
             progress,
+            status,
         })
     }
 }

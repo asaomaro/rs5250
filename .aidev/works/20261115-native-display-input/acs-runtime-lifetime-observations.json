@@ -1,0 +1,11 @@
+{
+  "scope": "unconnected synthetic session37/NVT=false; field_exited established by public setter vs actual four-character fill, modified explicit-exit field; WCC1 eight groups/CU/ClearFMT",
+  "independent_jvm_runs": 2,
+  "rows_per_run": 20,
+  "matching_entry_pairs": 10,
+  "operations": "0..7 opcode2 body[4,17,operation<<5,0]; 8 body[4,64]; 9 body[4,80]. End each record. Route0 public setAwaitingFieldExitRequiredKey(true),cursor5; route1 keyDown A four times. Only listed safe state compared, not Host contents.",
+  "numeric_fixture": "crates/tn5250/tests/data/display-input-runtime.json",
+  "numeric_fixture_sha256": "100a6ea6d60edcd89af6a7c5cbc5461537d0707a448aed9a6cd7ce4a5de5d8fe",
+  "original_observation_sha256": "8a07c2b59a3d9cb2d7de908bbb735cb4441f4d4cda7b8110d7109452dea579ff",
+  "sharing": "Numeric rows and initial record have one tracked owner in the standalone crate fixture; metadata retains the original two-JVM observation digest. Root compared both raw source runs and fixture rows before this projection."
+}

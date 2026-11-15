@@ -62,6 +62,8 @@ pub(super) struct FrameField {
     pub(super) spec: FieldSpec,
     /// Entering an Either field with SO/SI is retained input state, not reconstructible from later host bytes (F50).
     pub(super) either_active: bool,
+    /// Runtime field completion is retained independently of declarative FFW bits (native-display-input D9).
+    pub(super) exit_ready: bool,
 }
 /// Only controls currently implemented by WTD/orders are retained; complete keyboard handling is separate.
 #[derive(Debug, Clone, Copy)]
@@ -85,9 +87,21 @@ pub(super) struct Controls {
     pub(super) read_imm: u8,
     pub(super) last_cc1: u8,
     pub(super) last_cc2: u8,
-    pub(super) aid: u8,
+    pub(super) pending_aid: u8,
     pub(super) message_waiting: bool,
     pub(super) error_mode: bool,
+    /// Input/read global state is not reconstructed from the current FFW collection (native-display-input F7/D9).
+    pub(super) master_mdt: bool,
+    // T1 tests preserve this independent runtime state before T5 adds its first editing consumer.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "native-display-input T1 foundation; remove when T5 consumes field_exited"
+        )
+    )]
+    pub(super) field_exited: bool,
+    pub(super) error_help: bool,
     pub(super) opcode: u8,
     pub(super) preprocessed: bool,
 }
@@ -270,9 +284,12 @@ impl Frame {
                 read_imm: 0,
                 last_cc1: 0,
                 last_cc2: 0,
-                aid: 0,
+                pending_aid: 0,
                 message_waiting: false,
                 error_mode: false,
+                master_mdt: false,
+                field_exited: false,
+                error_help: false,
                 opcode: 0,
                 preprocessed: false,
             },

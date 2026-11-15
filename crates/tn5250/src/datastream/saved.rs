@@ -1,4 +1,4 @@
-//! Native v1 save frames are independent of ACS Java objects and former Node representations (design D6).
+//! Native v2 is current-only (native-display-input D9/architecture); native-display-datastream D6 describes the prior native save boundary.
 //! DS5250::processSaveScreen/processCommand and Save5250Net::restoreNetPlanes/restoreNetNulls select state; this module owns its own bounded 48/12/17 binary layout.
 use super::{
     DisplayConfig,
@@ -122,7 +122,8 @@ pub(super) struct Selected {
     pub(super) home: usize,
     pub(super) ic: Option<usize>,
     pub(super) message_row: usize,
-    pub(super) aid: u8,
+    pub(super) pending_aid: u8,
+    pub(super) master_mdt: bool,
     pub(super) pending_read: u8,
     pub(super) pf: [u8; 3],
     pub(super) row1: DisplayAttribute,
@@ -328,7 +329,7 @@ fn field_read(c: &mut Cursor<'_>, geometry: Geometry) -> Result<FrameField, Disp
         _ => return Err(INVALID),
     };
     let active = c.byte()?;
-    if active > 1 || (active == 1 && dbcs != DbcsType::Either) {
+    if active & !3 != 0 || (active & 1 != 0 && dbcs != DbcsType::Either) {
         return Err(INVALID);
     }
     let spec = FieldSpec {
@@ -347,7 +348,8 @@ fn field_read(c: &mut Cursor<'_>, geometry: Geometry) -> Result<FrameField, Disp
     spec.validate_shape(&geometry).map_err(|_| INVALID)?;
     Ok(FrameField {
         spec,
-        either_active: active == 1,
+        either_active: active & 1 != 0,
+        exit_ready: active & 2 != 0,
     })
 }
 /// Whole-payload validation precedes all decoded array allocations; a trailing command remains borrowed by the dispatcher.
@@ -358,7 +360,7 @@ pub(super) fn plan<'a>(
     ledger: &mut Ledger,
 ) -> Result<Plan<'a>, DisplayError> {
     let mut c = Cursor { bytes, at: 0 };
-    if c.bytes(4)? != MAGIC || c.byte()? != 1 {
+    if c.bytes(4)? != MAGIC || c.byte()? != 2 {
         return Err(INVALID);
     }
     let full = match c.byte()? {
@@ -401,7 +403,7 @@ pub(super) fn plan<'a>(
         return Err(INVALID);
     }
     let flags = c.word()?;
-    if flags & !15 != 0 {
+    if flags & !31 != 0 {
         return Err(INVALID);
     }
     let cursor = usize::from(c.word()?);
@@ -416,7 +418,7 @@ pub(super) fn plan<'a>(
     {
         return Err(INVALID);
     }
-    let aid = c.byte()?;
+    let pending_aid = c.byte()?;
     let pending_read = c.byte()?;
     if !matches!(pending_read, 0 | 6 | 7 | 9 | 0x42 | 0x52 | 0x82) {
         return Err(INVALID);
@@ -431,7 +433,8 @@ pub(super) fn plan<'a>(
         home,
         ic: (ic != u16::MAX).then_some(usize::from(ic)),
         message_row,
-        aid,
+        pending_aid,
+        master_mdt: flags & 16 != 0,
         pending_read,
         pf,
         row1,
@@ -571,7 +574,7 @@ fn field_write(e: &mut Emit, f: &FrameField) -> Result<(), DisplayError> {
         Some(SelfCheck::Mod10) => 1,
         Some(SelfCheck::Mod11) => 2,
     })?;
-    e.byte(u8::from(f.either_active))
+    e.byte(u8::from(f.either_active) | (u8::from(f.exit_ready) << 1))
 }
 /// Resolve only pending translation on a budgeted snapshot, preserving the live protocol owner (D31).
 pub(super) fn encode(
@@ -590,7 +593,7 @@ pub(super) fn encode(
     ledger.screen.charge(R::Work, total)?;
     let mut e = Emit::new(total);
     e.bytes(MAGIC)?;
-    e.byte(1)?;
+    e.byte(2)?;
     e.byte(u8::from(!region.full))?;
     e.word(HEADER)?;
     e.dword(u32::try_from(total).map_err(|_| INVALID)?)?;
@@ -606,13 +609,14 @@ pub(super) fn encode(
     let flags = u16::from(c.insert_mode)
         | u16::from(c.keyboard_locked && !c.unlock_pending) << 1
         | u16::from(c.cursor_move_input) << 2
-        | u16::from(frame.navigation.cursor_progress) << 3;
+        | u16::from(frame.navigation.cursor_progress) << 3
+        | u16::from(c.master_mdt) << 4;
     e.word(usize::from(flags))?;
     e.word(c.cursor)?;
     e.word(c.home)?;
     e.word(c.ic.unwrap_or(usize::from(u16::MAX)))?;
     e.word(c.message_row)?;
-    e.byte(c.aid)?;
+    e.byte(c.pending_aid)?;
     e.byte(c.pending_read)?;
     e.bytes(&c.pf_keys)?;
     e.byte(frame.row1_default.raw())?;
@@ -662,7 +666,8 @@ pub(super) fn restore(
     c.home = s.home;
     c.ic = s.ic;
     c.message_row = s.message_row;
-    c.aid = s.aid;
+    c.pending_aid = s.pending_aid;
+    c.master_mdt |= s.master_mdt;
     c.pending_read = s.pending_read;
     c.read_pending = s.pending_read != 0;
     c.pf_keys = s.pf;
@@ -735,7 +740,7 @@ mod tests {
         f.controls.ic = Some(70);
         f.controls.insert_mode = true;
         f.controls.pending_read = 0x42;
-        f.controls.aid = 0xf1;
+        f.controls.pending_aid = 0xf1;
         f.controls.keyboard_locked = true;
         f.controls.unlock_pending = true;
         f.controls.pf_keys = [129, 64, 2];
@@ -769,7 +774,10 @@ mod tests {
         );
         let c = &target.frame.controls;
         assert_eq!((c.cursor, c.home, c.ic), (71, 63, Some(70)));
-        assert_eq!((c.pending_read, c.read_pending, c.aid), (0x42, true, 0xf1));
+        assert_eq!(
+            (c.pending_read, c.read_pending, c.pending_aid),
+            (0x42, true, 0xf1)
+        );
         assert!(c.insert_mode);
         assert!(!c.keyboard_locked);
         assert_eq!(c.mc, Some(500));
@@ -797,7 +805,7 @@ mod tests {
         }
         for (at, value) in [
             (0, 0),
-            (4, 2),
+            (4, 3),
             (5, 2),
             (7, 49),
             (15, 38),
@@ -1034,6 +1042,7 @@ mod ownership_tests {
         state.frame.fields = vec![FrameField {
             spec,
             either_active: true,
+            exit_ready: false,
         }]
         .into_boxed_slice();
         let mut l = Ledger::new(limits, 0).unwrap();

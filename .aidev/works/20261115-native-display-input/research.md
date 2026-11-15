@@ -60,6 +60,8 @@
 - F34: rootがPS5250.moveCursorWithMandFillCheck:1630/performRightAdjustFill:1658/performMandatoryEnterFieldCheck:2551/reserveRoomForInsert:4838とField5250.checkMandatoryFillField:636/checkModulusField:720を直読した。欄離脱時はmandatory-fill→modulusの順で、失敗は元欄startへcursorを戻す。insert roomは末尾Null/space/全角spaceを数え、SOSIは空きに数えず、Unicode length enforcedではwide2桁に末尾空き1桁でも1桁伸ばす場合がある。right-adjustはsignedのsignを除外、Only/Either-activeのSOSIを除外し、末尾Null数だけ右へ移して埋める。移動するplaneにはUnicodeが含まれずF30同種の情報整合例外に注意する。これらの事実は一般テキストエディタの仕様で代替しない
 - F35: rootがFFT5250.firstInputField/nextInputField:229–275/firstModifiedField/nextModifiedField:277–337/checkMandatoryFieldCheck:339–362を直読した。READ列挙とカーソルのnonbypass列挙は別で、READはbypassを一律skipしない。resequence無しはFFTの位置順で先頭から、継続の第2以降はnextでskip。resequence有りはfirstResequence/nextResequenceの経路を使うがcurrent nativeが受理するdeclarationの範囲と分ける。global mandatory-entryはbypassを除く未modified必須欄がありmasterMDT=trueのときだけ先頭違反startを返す。source start0は戻り値0という「違反無し」sentinelに衝突するため、この境界のnative目標は明示的に検査する必要がある
 
+- F36（T1追加確認）: 欄完了待ちstateをpublic setterと実4文字入力の別経路で成立させ、WCC1の8group/CU/ClearFMT計20行を2JVMで測定（`acs-runtime-lifetime-observations.json`）。10組のmaster/field_exited/error-help/pendingAid/field数が一致し、全20行でfield_exited=trueを維持した。masterはgroup0/1/4でtrue、2/3/5/6/7とCU/CFでfalse。これはfield_exitedのack/CU/init時点での保持判断（D13）を補強する。message ack自体の実操作はこのmatrixに含まず、原典restoreScreenInfo/clearErrorModeの直読で保持subsetを確認している
+
 ## 影響範囲
 現物nativeのdatastream private Frame/controls/欄、Screen参照/静的検査、wireのGDS/AID/BytesとEBCDIC owner、予算/継続/保存に跨ぐ。新UI/HTTP/Session/socketは今回完成させない。内部のfile:lineは `internal-anchors.md` に記録した。
 

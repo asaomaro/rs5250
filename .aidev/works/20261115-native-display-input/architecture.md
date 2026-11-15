@@ -63,7 +63,7 @@ Controlsに独立master_mdt/field_exited/error_help/error_during_sysreqと保存
 | master_mdt | current OR snapshot.master | 現在のまま | current OR saved OR(start>0の復元modified欄) |
 | exit_ready | snapshot fields | 現在fields | payload fields |
 | pending_read/pending_aid | currentのまま（source type3 subset） | 保存pending_read=42だけ42/Aid0へ復帰 | payload subset |
-| field_exited/error_help/opcode/latch/PF | sourceの各解除/既存subsetを明示して現在へ作用 | ack/error解除はfalse、opcode/PF/latchは現在 | ネット保存subsetに無いものは現在 |
+| field_exited/error_help/opcode/latch/PF | sourceの各解除/既存subsetを明示して現在へ作用 | field_exited/opcode/PF/latchは現在保持。cooperative ackはerror_mode/error_helpだけfalse | ネット保存subsetに無いものは現在 |
 
 Sysreqを開いた直後はsnapshotが一つ、現在Frameは一時FFT/blank message rowを持つ。通常WTD/READはoverlayを使い、CU/WEC/Reset/Enter/他Aidによる解除はowner helperを通る。messageかpendingが残る状態から新Sysreqを重ねることは固定UnsupportedFeature::NestedMessage/Busyでrollbackする。Sysreq中WECは先にsnapshotを戻してからmessage保存するので二重snapshotにならない。
 

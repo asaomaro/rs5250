@@ -171,7 +171,7 @@ fn malformed_native_payload_and_saved_bound_leave_state_unchanged() {
     s.apply_record(&record(2, &[4, 17, 0, 0, 0xc1])).unwrap();
     let bytes = reply(&s.apply_record(&record(2, &[4, 2])).unwrap().effects);
     let mut body = parse_record(&bytes).unwrap().data.to_vec();
-    body[6] = 2;
+    body[6] = 1;
     let before = text(&s);
     assert_eq!(
         s.apply_record(&record(5, &body)).unwrap_err(),

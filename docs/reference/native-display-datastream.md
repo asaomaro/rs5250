@@ -8,7 +8,8 @@
 - `apply_record(&[u8]) -> Result<Applied, DisplayError>` はGDS headerを含む1 recordを受け取ります。TelnetのIAC/EOR処理はwire層の責務です
 - `acknowledge_message()` はmessage復元と保留record再開を同じtransactionで行います。自動ackや再試行はしません
 - `screen(&ScreenLimits)` はcallerとownerの各上限の小さい方で、状態を進めずimmutableな `Screen` を返します
-- `Applied` は `screen`、owned `effects`、`Progress::{Complete, AwaitingMessageAck}` を持ちます。通常の失敗は試行前の状態を保持します。正常なsuspendは有効prefixをcommitします
+- `input_status()` はcursor/locked/insert/awaiting_help/sysreqの固定metadataを無割当で返します。T1時点ではSysreq ownerと入力操作APIは未実装です
+- `Applied` は `screen`、owned `effects`、`Progress::{Complete, AwaitingMessageAck}` と同時点の `InputStatus` を持ちます。通常の失敗は試行前の状態を保持します。正常なsuspendは有効prefixをcommitします
 
 座標・宣言len・`input_len` は0起点の物理桁です。文字列はRust `String`、公開Glyphはscalarと `Columns::{One, Two, Four}` です。UTF8 byte位置や一般Unicode幅と混同しません。privateには現在の翻訳値、真正なwire u16、DBCS/NLS role、dirty区間を別に保持します。部分上書きで破断したspanは、独立した表示値を消さずOneへ分けます。
 
@@ -24,7 +25,7 @@ FieldSpecの宣言 `len` は秘匿範囲、`input_len` は現在の入力参照�
 
 ## 保存とgeometry
 
-native v1はmagic/version/長さとCCSIDを検査する独自のbounded binaryです。旧形式のfallback、inflate、自動移行、外部実行はありません。全体を借用preflightしてから配列を確保します。保存時はmessageを解除し、snapshotのactual dirtyだけ解決します。現在のlive ownerをsnapshot作成のために変更しません。
+native v2はmagic/version/長さとCCSIDを検査する独自のbounded binaryです。 current-onlyでversion2だけを受理します。headerのmaster bitとfield runtime exit-readyを保持し、masterはcurrent OR saved OR通常startの復元modified欄でmergeします。旧形式のfallback、inflate、自動移行、外部実行はありません。全体を借用preflightしてから配列を確保します。保存時はmessageを解除し、snapshotのactual dirtyだけ解決します。現在のlive ownerをsnapshot作成のために変更しません。
 
 保存するのはphysical領域、global field table/navigation、選択されたcursor/home/insert/lock/read/AID/SOH/IC等です。MC、即時READ latch、msg light、外部NLS runtime、continuationを丸ごと保存しません。partialのglobal field復元は物理領域外にも及び、Only/Pure初期化、raw hostと独立したdelimiter/MDT、返却長を考慮した終端を再構築します。
 
@@ -43,6 +44,7 @@ ACSの正常な自己復元で末尾Four/Unicode unitやrow1defaultの非表示�
 | field controls/SF | 128 |
 | effects | 4096 |
 | native saved payload bytes | 60000 |
+| complete reply bytes（header込み） | 65535 |
 | retained bytes | 2 MiB |
 | working bytes | 4 MiB |
 | Screen cells/fields | 16384 / 1024 |

@@ -1,0 +1,22 @@
+{
+  "base": "3da87a9",
+  "scope": "T1 changed product/docs/fixture files after final validation; no live payload hashes",
+  "files": {
+    "crates/tn5250/examples/display_probe.rs": "c968d54fcbba831afd97b47ee86621df9af2df334533d3367b2c4e9a3f975bac",
+    "crates/tn5250/src/datastream/apply.rs": "6da3ebe57688fa44f9dcc27d7f1ebbdb269280da334eac398b4b27f5b4bc7292",
+    "crates/tn5250/src/datastream/control.rs": "a3aa24aeda1161a3e313c66f227b7368e7e17ef7de8e7110eec68e8165bd50c8",
+    "crates/tn5250/src/datastream/error.rs": "2f2195207c62275b267a27329b70f02afa77e002f84b4369aff0a70d07c1b1ad",
+    "crates/tn5250/src/datastream/field.rs": "9c3cafa5957e80020a2e0d57696ac3aebe4eafa259fb00288332026cf8f8d541",
+    "crates/tn5250/src/datastream/frame.rs": "7564f28318e6bda8df7d5abb4050576ce9cec92655bba396d0b93cfbbef2f2cb",
+    "crates/tn5250/src/datastream/input.rs": "c6cfae6d24abfc5599f343a9d13d8d217f67776781963b876137faa25d1041f9",
+    "crates/tn5250/src/datastream/limits.rs": "71f14195c61608f282eb1d9c63ec5d08536bff069fc22078f8c6a432c5cc2a07",
+    "crates/tn5250/src/datastream/mod.rs": "5bfe8d750e34e0bb4ff2c14d829264ba5e0bb234b834c9826f270e8b0fbca1d9",
+    "crates/tn5250/src/datastream/saved.rs": "66cecfa82be2b4a30f0a559ce12d2b7c671bc43003f76a6380dc44c8672881ee",
+    "crates/tn5250/src/datastream/text_tests.rs": "b23556c8ab34b8d1584abb559bb7a4973ba2ed6fef0207701b8767620f8e7074",
+    "crates/tn5250/src/datastream/transaction.rs": "de10ee1c2d74f71cd8bb4b06c9af068a513a286a41208922cc52fdaaee92c5f8",
+    "crates/tn5250/src/datastream/write.rs": "a82d4d6569b1978ae02bc8ea42fbb25e433cdbbdb5471a91a93b5066498004b2",
+    "crates/tn5250/tests/data/display-input-runtime.json": "100a6ea6d60edcd89af6a7c5cbc5461537d0707a448aed9a6cd7ce4a5de5d8fe",
+    "crates/tn5250/tests/display_saved.rs": "bf38c41b7e3aa6449418c895bc44b287188a5765643728d82f1cb1da0ef752b3",
+    "docs/reference/native-display-datastream.md": "4fdaa1ab0ad4099d94843153d9b1a23da29835eb73a76ba906f49e9b24ec11cc"
+  }
+}

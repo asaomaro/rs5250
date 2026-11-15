@@ -311,6 +311,7 @@ fn error(error: DisplayError) -> (&'static str, bool) {
         DisplayError::Busy => ("busy", false),
         DisplayError::NotAwaitingMessage => ("not_awaiting_message", false),
         DisplayError::Encoding => ("encoding", false),
+        DisplayError::ReplyCapacity => ("reply_capacity", false),
         DisplayError::InvalidFrame => ("invalid_frame", false),
         DisplayError::InvalidSavedPayload => ("invalid_saved_payload", false),
         DisplayError::MalformedRecord => ("malformed_record", false),

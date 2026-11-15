@@ -62,6 +62,10 @@ impl SavedMessage {
 }
 /// FFW and physical MDT bits can differ after overwrites/reuse; reset follows physical truth.
 fn reset_mdt(frame: &mut Frame, all: bool, ledger: &mut Ledger) -> Result<(), DisplayError> {
+    if frame.fields.is_empty() {
+        return Ok(());
+    }
+    frame.controls.master_mdt = false;
     for field in &mut frame.fields {
         ledger.screen.charge(R::Work, 1)?;
         if all || !field.spec.ffw.bypass() {
@@ -71,6 +75,7 @@ fn reset_mdt(frame: &mut Frame, all: bool, ledger: &mut Ledger) -> Result<(), Di
                 field.spec.ffw = Ffw::new(field.spec.ffw.raw() & !0x0800);
             }
         }
+        frame.controls.master_mdt |= field.spec.ffw.modified();
     }
     Ok(())
 }
@@ -122,6 +127,7 @@ pub(super) fn erase_one(
         frame.cells[at] = cell;
     }
     if modified {
+        frame.controls.master_mdt = true;
         if !spec.ffw.modified() && spec.start > 0 {
             frame.cells[spec.start - 1].input_mdt = true;
         }
@@ -167,7 +173,7 @@ pub(super) fn wcc1(frame: &mut Frame, byte: u8, ledger: &mut Ledger) -> Result<(
     }
     if byte >> 5 != 0 {
         frame.controls.keyboard_locked = true;
-        frame.controls.aid = 0;
+        frame.controls.pending_aid = 0;
     }
     Ok(())
 }
@@ -209,6 +215,7 @@ pub(super) fn end_of_record(frame: &mut Frame) {
 }
 /// CF preserves physical markers, low MDT bits, row-one default and independent global progression.
 pub(super) fn clear_format(frame: &mut Frame, ledger: &mut Ledger) -> Result<(), DisplayError> {
+    frame.controls.master_mdt = false;
     for field in &frame.fields {
         ledger.screen.charge(R::Work, 1)?;
         if field.spec.start > 0 {
@@ -247,11 +254,12 @@ pub(super) fn acknowledge(
     ledger.screen.charge(R::Work, saved.cells.len())?;
     frame.cells[saved.position..end].copy_from_slice(&saved.cells);
     frame.controls.error_mode = false;
+    frame.controls.error_help = false;
     frame.controls.home = saved.home;
     if saved.pending_read == 0x42 {
         frame.controls.pending_read = 0x42;
         frame.controls.read_pending = true;
-        frame.controls.aid = 0;
+        frame.controls.pending_aid = 0;
     }
     ledger.remove_aux(saved.bytes(limits)?)?;
     *message = None;
@@ -280,6 +288,8 @@ fn clear_unit(
         }
         acknowledge(frame, message, limits, ledger, effects)?;
     }
+    frame.controls.error_mode = false;
+    frame.controls.error_help = false;
     clear_format(frame, ledger)?;
     limits.screen.check(R::RawBytes, geometry.len())?;
     limits.screen.check(R::TextBytes, geometry.len())?;
@@ -484,6 +494,7 @@ fn write_error(
     let old_sba = frame.controls.write_address;
     let saved_read = frame.controls.pending_read;
     frame.controls.error_mode = true;
+    frame.controls.error_help = false;
     write::init_keyboard(frame);
     frame.controls.write_address = start;
     frame.controls.row1_col0 = false;

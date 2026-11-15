@@ -10,6 +10,7 @@ pub enum DisplayResource {
     FieldControls,
     Effects,
     SavedBytes,
+    ReplyBytes,
     RetainedBytes,
     WorkingBytes,
 }
@@ -31,6 +32,7 @@ pub enum UnsupportedFeature {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ContinuationFailure {
     Encoding,
+    ReplyCapacity,
     InvalidFrame,
     InvalidSavedPayload,
     MalformedRecord,
@@ -64,6 +66,7 @@ pub enum DisplayError {
         cause: ContinuationFailure,
     },
     Encoding,
+    ReplyCapacity,
     InvalidFrame,
     InvalidSavedPayload,
     MalformedRecord,
@@ -102,6 +105,7 @@ impl fmt::Display for DisplayError {
                 write!(f, "fatal display continuation failure: {cause:?}")
             }
             Self::Encoding => f.write_str("display encoding rejected"),
+            Self::ReplyCapacity => f.write_str("display reply capacity exceeded"),
             Self::InvalidFrame => f.write_str("invalid display frame"),
             Self::InvalidSavedPayload => f.write_str("invalid native saved display payload"),
             Self::MalformedRecord => f.write_str("malformed display record"),
@@ -126,6 +130,7 @@ impl DisplayError {
     pub(super) fn fatal_continuation(self) -> Self {
         let cause = match self {
             Self::Encoding => ContinuationFailure::Encoding,
+            Self::ReplyCapacity => ContinuationFailure::ReplyCapacity,
             Self::InvalidFrame => ContinuationFailure::InvalidFrame,
             Self::InvalidSavedPayload => ContinuationFailure::InvalidSavedPayload,
             Self::MalformedRecord => ContinuationFailure::MalformedRecord,
