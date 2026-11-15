@@ -65002,5 +65002,13 @@
         ]
       ]
     }
-  ]
+  ],
+  "entry_comparison": {
+    "equal": "host/text/DBCS/Unicode/cursor/master/field/error-help/pending and captured reply bytes; source exceptions compared separately",
+    "excluded_state_keys": [
+      "keyProcessed"
+    ],
+    "pairs_with_dispatcher_only_keyProcessed_difference": 110,
+    "reason": "outer dispatcher marks an accepted key; direct helper does not own that dispatcher flag"
+  }
 }

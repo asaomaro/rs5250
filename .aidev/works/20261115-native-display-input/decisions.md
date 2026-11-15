@@ -19,3 +19,9 @@
 - 決定: 実接続ACSがactual host表示を得た後、proxy lock下で以後のclient→hostを遮断し、ACK後だけローカル入力を許す。同一受信を未接続ACSへRAM再生した返信と比較し、2接続で再確認する。全upstream send callをmeterしpost-gate転送0/pre-gate正byte/blocked正byteを検査する
 - 理由 / 代替案: actual条件と合成だけの条件を混同せず、hostへの入力/サインオン/資産変更をせずに生成された返信を実測できる。payload/返信/hashはRAMのみで、安全metadata/一致boolだけを残す
 - 影響: F18の二経路/2接続を記録。Rust比較と実host受理は未確認のまま。実装後に同じRAM検証でnativeを比較する。source Supplementary unit欠落等の新規情報保持差は事実を残しdesignで具体化する
+
+## D4: 測定目標と内部フラグ・fixtureの訂正
+内部点検の指摘に従い、F13のexit flag条件をmodifiedかつfieldExitRequiredへ限定した。F16/F20/F21のentry間一致はdispatcher専有keyProcessedを除くことをartifactにも記録した。全state一致という包括的解釈は撤回する。READ timing/保存matrixの手順とAID source key名も補足した（F33）。これは設計承認ではなくresearchの事実記録の訂正である。
+
+## D5: 原典に存在する情報破棄を実装目標と混ぜない
+F17/F23/F26–F32で補助scalar片割れ・変換不能plainの置換・snapshotのrole喪失・編集でのstale role・拒否時の既存値消去・maxReturnの欄外走査・literalFF未escapeを観測した。これらの情報破棄とraw過大長source例外は、そのままnativeの成功目標にしない。具体的なnative契約は次のdesignで定め、ACSとの一致と意図した差を試験で分ける。新規current-only製品として旧Nodeや旧native保存readerの互換を追加しない。
