@@ -20,8 +20,8 @@ Twoの片側hidden、重なり欄、DBCS/Unicode複合、非表示色情報、�
       対象: 新規 `crates/tn5250/src/screen/{mod,error,limits,geometry,attributes}.rs`, `src/lib.rs`, `tests/screen_primitives.rs` / 根拠: research A1/A2/F3/F4, architecture基礎module
       依存: なし
       AC: AC1, AC2, AC5
-- [ ] T2: native欄metadata/FFWと構造検査を追加する
-      対象: 新規 `screen/field.rs`, `screen/mod.rs`, `tests/screen_fields.rs` / 根拠: research F2/F6/F10/F12, design属性と欄
+- [x] T2: native欄metadata/FFWと構造検査を追加する
+      対象: 新規 `screen/field.rs`, `screen/mod.rs`, `tests/screen_fields.rs`, `tests/screen_field_acs.rs`, `tests/data/screen-field-*`（root追加ACS数値、D5） / 根拠: research F2/F6/F10/F12, design属性と欄
       依存: T1
       AC: AC1, AC2, AC4, AC5
 - [ ] T3: typed cell/owned Screen・span秘匿closureと公開snapshot walkerを追加する

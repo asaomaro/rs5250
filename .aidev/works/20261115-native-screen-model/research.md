@@ -18,7 +18,7 @@ Q4: 秘密と不整合/費用の境界、現在のRustへの接点は何か。
 - F9（Q3）: Field5250のalphaはJava char upper/lowerとspace/comma/minus/dot、numericはdigitとspace/comma/minus/dot/plus、digitsはdigitとNUL。実全65536 charの許容数2812/375/371。別経路のPS.checkSBCSFieldでも3mode各65536を呼び、直接Field判定との差0を2JVMで確認。原典Field:676–702、PS:3273–3308、ScreenFacts/InputFactsの数値
 - F10（Q3）: signed-numericはnumeric-onlyと同じ文字集合ではない。PSでは通常数字/NULのみ、最終符号桁は既定NULのみ、明示sign入力許可時はspace/minus/NUL。protectedとIOのkeyboard拒否も文字種とは別。72signed case＋3gate caseを二run観測（InputFacts）。根拠PS:3273–3333。旧TSのtrim/current文字免除をACSの同判定と呼ぶ根拠は無い。complete keyboard/貼付/編集状態の検証は後続
 - F11（Q3）: Field5250 checkModulusFieldはhost planeの欄範囲とsignedの末尾除外を使い、下位nibbleを法10/11で検算する。9超のnibbleは0、全nibbleが0なら通す。JS trimしたStringがkernelではない。1400合成raw unit（2法×700）を再実行し二JVM一致。根拠Field:720–791、ScreenFacts.self_check。新native仕様で何を検算するかはdesignへ
-- F12（Q1/Q3）: DBCS only/either表示長は4以上偶数、pureは2以上偶数、signed長1不可、自己検算は長さ33以下、continued/wrap/進行には追加条件がある。only/pureはSBCSを許さず、eitherは現在modeと入力位置で切替えも行う。根拠Field checkFieldLength/checkFieldValidity(:255–278/:794–828)、PS checkDBCSField(:3228–3270)。本sliceの静的検証と完全編集状態を区別する必要がある
+- F12（Q1/Q3）: DBCS only/either表示長は4以上偶数、pureは2以上偶数、signed長1不可、自己検算33以下の制限はNone/Openで、Only/Pure/EitherのDBCS長条件が先に適用される（T2で270組合せの実ACS別JVM二runを追加しD5で訂正）、continued/wrap/進行には追加条件がある。only/pureはSBCSを許さず、eitherは現在modeと入力位置で切替えも行う。根拠Field checkFieldLength/checkFieldValidity(:255–278/:794–828)、PS checkDBCSField(:3228–3270)。本sliceの静的検証と完全編集状態を区別する必要がある
 - F13（実機/Q1）: 秘密は--env-fileで実行プロセスへ渡すだけとし、ACSへはhostだけを環境で渡した。ECLSession.SESSION_SSO_ENABLED_DEFAULT=falseもactual javap -constantsで確認した。実ACSでanonymous接続を別JVM2回、初めてfieldが見えた画面は24×80・field1・全field範囲内・全1920座標の往復一致。ログイン/キー入力/host object操作は無し。本文/識別子は保存せず、匿名数値だけmeasurement-evidence.jsonへ保存。初期metadataであり、signon/menu表示や全host書式を確認したとはしない
 
 ## 影響範囲

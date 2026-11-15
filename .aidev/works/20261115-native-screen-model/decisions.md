@@ -23,3 +23,9 @@
 - 決定: 両桁の秘匿をORし、全公開経路で同じspan-aware walkerを使う。非UnicodeとUnicodeのform許容を別に明文化し、Unicode Only/PureはUnicode formのTwoを要求する。静的幅とwire encodingは独立に扱う
 - 理由 / 代替案: 安全のためにrawを失わせず、公開文字を作る前にglyph全体をmaskする。ACSのUnicode欄とDBCS種別を構造都合で一律禁止せず、型の組合せを正しく表す
 - 影響: model/公開text/searchの共通guardと境界試験を必須にする。rootもControlの有効集合と07のDEL表示を既存constants実体から補足した。実装に進む前にdesign第二roundを点検する
+
+## D5: 実ACSの長さ規則を再測定し、自己検算の一律33制限を破棄する
+- 背景: T2のroot再測定で270組合せを別JVM2回検査し、Only/Pure/EitherのDBCS長さ条件がself-check上限より優先される事実を確認。Only+M10の34桁はcheckFieldLength/checkFieldValidityともtrueだった。以前F12/designの一律33以下は原典の条件順を読み落としていた
+- 決定: self-check33上限はNone/Openだけへ修正し、DBCS3種は各最低/偶数長を優先する。後続self_check_hostは非空byte列をRawBytes/Work予算内で検算し、一律33制限を持たない。Unicode返却byte上限は実2octetを表すOption<u16>にする
+- 理由 / 代替案: 過去の設計より原典/実測が上位。長いDBCS自己検算を構造都合で拒否しない。Field/Screenの表示範囲・予算は別に維持し、検算の総和は法内で累積してoverflowを避ける
+- 影響: research/design/T2実装と直接目標を同期。旧blanket33変異を検出。design独立点検は上限2round実施済みのため3roundを作らず、変更規則はT2独立taskcheckと最終reviewへ渡す。数値証拠はmeasurement-evidenceのFieldMetadataFacts。FFW全65536の11flagも二runで追加確認した

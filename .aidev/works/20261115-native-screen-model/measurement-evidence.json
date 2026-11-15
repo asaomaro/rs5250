@@ -32,6 +32,15 @@
       "equal": true,
       "bytes": 789,
       "sha256": "2f339145287ce1419c73f14f7e539778fc262e1ae9f17470e29e27c7b0a7fb89"
+    },
+    "FieldMetadataFacts": {
+      "separate_jvms": 2,
+      "equal": true,
+      "length_cases": 270,
+      "ffw_flag_cases": 65536,
+      "flags_per_case": 11,
+      "bytes": 773485,
+      "sha256": "3c3290bb9c86aedbff8abf071a67bfb566f658e622982ac5703551cff8586582"
     }
   },
   "live_metadata": [

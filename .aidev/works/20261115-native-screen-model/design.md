@@ -21,9 +21,9 @@ research F1–F13とinternal-anchorsが根拠。特にACSはhost/text/DBCS面と
 ### 属性と欄
 - `DisplayAttribute`はvalidated raw byte20..3Fをprivate保持し、色・反転・下線・点滅・CS・nonDisplayを照会する。unknown byteをDEFAULTへfallbackしない。defaultは明示20
 - 7色とフラグはF4の数値表。hidden2F/37/3Fのhost指定色は保持する情報保持例外（実planeでgreenへ落ちることを二run確認）。nonDisplayはそのまま秘匿に使う。source表の表現は写さず数値と自分の式/表で実装する
-- `FieldSpec`は開始position、表示長、FFW、DisplayAttribute、DBCS種別（None/Only/Pure/Either/Open）、continued segment（None/First/Middle/Last）、progress先（standard-listの1起点番号、Noneなら無指定）、Unicode欄（CCSIDと最大返却byte、任意）、self-check（None/Mod10/Mod11）を持つ。文字本文を重複保持しない
+- `FieldSpec`は開始position、表示長、FFW、DisplayAttribute、DBCS種別（None/Only/Pure/Either/Open）、continued segment（None/First/Middle/Last）、progress先（standard-listの1起点番号、Noneなら無指定）、Unicode欄（CCSIDと最大返却byte（Option<u16>）、任意）、self-check（None/Mod10/Mod11）を持つ。文字本文を重複保持しない
 - FFWは既存wire定数で解釈し、8shift種別・bypass/MDT/dup/auto-enter/field-exit/monocase/mandatory/adjustを照会する。未知reserved bitは元u16に保持し、独自JS enumやexport mapは作らない
-- 欄の開始+長さは画面内・長さ正。Only/Eitherは4以上偶数、Pureは2以上偶数、signedは2以上、self-checkは33以下。continuedは同一物理行。progress先はscrollbar無しのstandard list（None/Firstだけ）の有効番号。完全continued chain/ENPTUI/wordwrapのediting stateはこの型に捏造せず後続で追加する
+- 欄の開始+長さは画面内・長さ正。Only/Eitherは4以上偶数、Pureは2以上偶数、signedは2以上、None/Openのself-checkは33以下（Only/Pure/Eitherは前記DBCS長規則が優先、D5）。continuedは同一物理行。progress先はscrollbar無しのstandard list（None/Firstだけ）の有効番号。完全continued chain/ENPTUI/wordwrapのediting stateはこの型に捏造せず後続で追加する
 - 宣言順を維持し、並べ替えない。重なる欄を一律拒否せず、field_atは最初に範囲が合う定義を返す。秘匿は重なる全hidden欄の和集合とし、先の可視欄で隠し情報を露出させない。IDはこのScreen内の定義index。旧文字列idや旧保存ID解決を持たない
 
 ### cellと所有/公開境界
@@ -51,7 +51,7 @@ research F1–F13とinternal-anchorsが根拠。特にACSはhost/text/DBCS面と
 - signedはF10の位置/符号policyを適用（本体部はdigit/NUL、末尾は既定NUL、Allowではspace/minus/NUL）。trim/host現在文字免除/暗黙monocase変換はしない
 - 非Unicode欄ではNoneはSbcsだけ、Only/PureはDbcsだけ、Either/OpenはSbcs/Dbcsを静的に許容する。Unicode欄ではUnicode formだけを受け、Only/Pureならcolumns Twoを要求し、None/Either/OpenではOne/Twoとも許容する（encodingと物理幅を混同しない）。eitherの現在mode切替・欄消去・SO/SI挿入/残り桁は後続。Dbcsはlower codecのencode_dbcs_charがSome、Sbcsは1scalarをstack UTF16へ渡しlower Codec::encodeの置換0かつ1byte、Unicodeは欄CCSIDのencode_ccsid_textをLineEnding::Lfで1charだけ使い置換0を要求する。field Unicodeとsession codepageを取り違えない。未知CCSID/置換は安全なtyped error
 - Unicode formは宣言したcolumns分が表示範囲に入ることを検査。Dbcsも少なくとも2桁分が入ることを検査。ただしshift挿入・continuedへの分割・挿入/上書き・reserved sign位置など完全editingは行わない。変換出力は1scalar最大の小bufferのみで全入力をencoded列へ蓄積しない
-- `self_check_host(bytes:&[u8], kind, &limits)->Result<bool,ScreenError>`はtrim無しのhost byteを受け、長さ1..33（0はerror）。F11のnibble手順で検算し、1byteはtrue。signedの予約末尾はcallerが除外した範囲を渡す。これはString/JS unitの互換入口ではない
+- `self_check_host(bytes:&[u8], kind, &limits)->Result<bool,ScreenError>`はtrim無しのhost byteを受け、長さ1以上かつRawBytes/Work予算内（0はerror、DBCS欄では33を超えるため一律33上限を置かない、D5）。F11のnibble手順で検算し、総和は法内へ逐次還元してoverflowを避ける。1byteはtrue。signedの予約末尾はcallerが除外した範囲を渡す。これはString/JS unitの互換入口ではない
 
 ## ドメイン固有の考慮
 属性色の例外以外はACS事実を優先。完全keyboardでなく参照/静的規則というscopeを明示する。実機F13は初期metadataだけで全画面/実編集の証拠へ広げない。原典code/commentはrepoへ入れず、実測数値と手順から独立に記述する。

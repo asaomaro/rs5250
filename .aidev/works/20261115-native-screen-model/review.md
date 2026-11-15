@@ -2,3 +2,4 @@
 
 ## タスク点検ログ
 - T1 round1: 指摘なし。screen基礎型/予算/geometry/32属性とnative直接試験を独立点検
+- T2 round1: 指摘なし。D5一次証拠による規則訂正・native欄型/11flag・全数値目標と安全境界を独立点検
