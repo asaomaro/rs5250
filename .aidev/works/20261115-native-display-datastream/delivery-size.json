@@ -1,0 +1,8 @@
+{
+  "base_commit": "b757937",
+  "scope": "work implementation; excludes .aidev; includes task commits and final comment correction",
+  "files_changed": 86,
+  "insertions": 35135,
+  "deletions": 188,
+  "binary_files": 10
+}

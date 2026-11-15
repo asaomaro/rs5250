@@ -253,3 +253,23 @@
 - 決定: D21のFullUnicode=trueを明示し、ACS実値も検査して2接続を取り直す。同一incoming GDSを両OSへRAM経由で渡し、全入力欄masked公開文字digest/geometry/FFT件数を比較する。sourceのOne/未mask control無しとpositive非blankを別に確認する
 - 理由 / 代替案: 初期local buffer、例外run、startup route、単なる数値0を実表示合格に含めない。payloadとdigest自体は残さず一致boolだけ保存する
 - 影響: F62/安全receiptへ成功2runを記録。比較scopeは匿名SBCS表示の受信適用であり、完全Sessionや新UIの完了には広げない
+
+
+## D40: 正式testでは固定ソースの最終検証を件数の重複なく照合する
+- 背景: T8自身のACが両OS全体/compiled/native/live検証であり、その直後に同じソースで正式testへ進む
+- 決定: test開始後に19+4 hashとcommitから実装不変、全ログの件数/exit/ignored、6ACとscopeを再検査し、T8の最終実行結果を採用する。T8での実行時刻をtest工程へ遡及して記録しない。コードが変われば影響に応じて再実行する
+- 理由 / 代替案: 同じ成功試験を無理由に再実行せず、compiled/step/変異を新規passとして水増ししない。553の内訳をtest-resultへ明記し、T8観測・GUI失敗の生出力も残す
+- 影響: test-result/ACを更新し、承認後に正式reviewへ進む。全移行や実Session/UIを完了としない
+
+
+## D41: タスク別commit済みのwork全体をdeliverの実装規模として測る
+- 背景: ユーザー指示で各実装タスクをlocal commitしており、deliver直前のstageだけには実装全体が残らない
+- 決定: workの実装基点b757937から最終treeまでのGit差分を取り、.aidevを除いてfiles/insertions/deletionsを数える。task commitは保持し、全移行が完了するまでpushしない
+- 理由 / 代替案: 最終stageだけを0件と測ると本workの実装が台帳から消える。既定branchへ着地済みの事後記録ではなく、ユーザー承認済みfeature上の新規実装である
+- 影響: deliver時に同一baseの機械集計を記録し、remote無し・人間レビュー未実施を記す。完了後も親の残taskへ継続する
+
+## D42: 正式reviewのnitは動作不変の責務コメントだけを訂正する
+- 背景: control dispatcherのT5時点のコメントがT7実装後も保存応答を後続と説明していた
+- 決定: applyが保存返信/query intentとcontinuation所有をまとめる分担へ1行訂正する。コメントを除くテキスト一致を機械確認した
+- 理由 / 代替案: must/shouldや動作変更はなくcoding差し戻しは不要。T7/T8のhashは当時検証したsourceの記録として維持し、最終hashを別に残す
+- 影響: 正式review nit1を解消済みと記録。全試験/GUI/実機を根拠なく反復せず、最終diff/strictとhashを検査してdeliverへ進む

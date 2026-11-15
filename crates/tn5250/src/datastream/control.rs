@@ -374,7 +374,7 @@ fn immediate(
     }
     Ok(())
 }
-/// Dispatch only implemented controls; saved-frame/query payload generation remains a later real feature.
+/// Dispatch controls; apply keeps saved replies and query intents with their continuation ownership.
 pub(super) fn command(
     command: u8,
     reader: &mut Reader<'_>,

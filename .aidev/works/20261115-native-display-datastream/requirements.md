@@ -35,12 +35,12 @@
 Rust 1.100.0、pure処理にNode/socket/GUIを入れない。原典照合・実機はroot専管、ACSのコード/コメントを写さず事実から独立に記述する。新規利用者方針を維持し、各taskの検証/独立点検/local commit成功後に次へ。full×autonomous、設計は別コンテキストで対抗点検する。Windows必須。通常試験にACS/Java/Node/元repoを要求しない。
 
 ## 完了条件 (受け入れ基準)
-- [ ] AC1: 標準表示command/orderの実装対象と拡張/後続の境界を原典と数値観測に辿れ、旧Node契約を維持するための入口を持たない
-- [ ] AC2: 受理する命令列の文字/欄/属性/座標・保持状態がACSの明示した目標と一致し、既存native画面基盤で安全に参照できる
-- [ ] AC3: clear/roll/save/restore等の状態効果と入力待ち/応答要求を明示し、対応範囲の複合列を直接native試験とACS観測で検証できる
-- [ ] AC4: 切断/不正/未対応/過大命令に有界に失敗し、失敗原子性・source不変・費用検査・非表示情報の安全な公開/診断を検証できる
-- [ ] AC5: 匿名実機のread-only受信データを秘密や実画面を残さず複数観測で確認し、適用結果の範囲と未確認を区別できる
-- [ ] AC6: Linux/Windowsのbuild/test/compiled Nodeなし/必要native回帰に成功し、完全editing/READ応答/Session等の後続へ具体的な実装境界を渡せる
+- [x] AC1: 標準表示command/orderの実装対象と拡張/後続の境界を原典と数値観測に辿れ、旧Node契約を維持するための入口を持たない
+- [x] AC2: 受理する命令列の文字/欄/属性/座標・保持状態がACSの明示した目標と一致し、既存native画面基盤で安全に参照できる
+- [x] AC3: clear/roll/save/restore等の状態効果と入力待ち/応答要求を明示し、対応範囲の複合列を直接native試験とACS観測で検証できる
+- [x] AC4: 切断/不正/未対応/過大命令に有界に失敗し、失敗原子性・source不変・費用検査・非表示情報の安全な公開/診断を検証できる
+- [x] AC5: 匿名実機のread-only受信データを秘密や実画面を残さず複数観測で確認し、適用結果の範囲と未確認を区別できる
+- [x] AC6: Linux/Windowsのbuild/test/compiled Nodeなし/必要native回帰に成功し、完全editing/READ応答/Session等の後続へ具体的な実装境界を渡せる
 
 ## 未確定事項 / 確認したいこと
 標準command/orderの全入力境界と適用順、WCC/欄/DBCS/Unicode/進行state、複数commandの単位、save/restoreとread要求の寿命、拡張の境界、atomic更新/予算/応答の所有をresearch/designで確定する。新UIは作らない。ユーザーの決定を要する未解決事項は現在無し。

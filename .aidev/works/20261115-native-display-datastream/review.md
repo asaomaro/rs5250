@@ -32,3 +32,16 @@
 T8ラウンド2: CHECK ok / FINDINGS 0。最終stdout失敗の保証範囲を訂正済み。Windows帳票GUIの環境競合は未合格・確認待ちとして保持し、T8チェック/commitと正式test/review/deliverはまだ実施しない。
 
 T8 Windows帳票GUI追記: ユーザー操作停止後の元スクリプトが4cases/85steps・trustedInput/documentFocus/noNodePath=trueで成功。T8検証待ちを解消し、実装変更なしでタスクcommitと後続工程へ進む。先行2runの環境失敗はt8-validation.mdに保持する。
+
+
+## 全task cross点検
+CHECK ok / FINDINGS 0（round1）。共有ledger/projectionと継続partial、active/inactive dirty、欄入力範囲とspan/秘匿の横断不変条件を別コンテキストで確認した。
+
+## ラウンド1（正式review）
+- [nit][conv:comment-provenance!] crates/tn5250/src/datastream/control.rs:377 保存応答を後続機能とした古い責務説明 / 対応: applyが保存返信/query intentとcontinuation所有をまとめる分担へ訂正。コメント以外のbyte列は不変を確認
+
+正式独立reviewはmust0/should0/nit1、未解消指摘0。タスク点検の指摘を正式ラウンド件数へ再掲しない。rootは要件/価値/規約/一次根拠を別に確認した。6ACの被覆gap0で、ネイティブな表示適用を後続Sessionへ渡せる状態になり、旧API/初回移行を導入していない。正常NOOPとstartupの役割も原典DS5250.tokenizeDataのopcode0 NOOP分岐を再読して確認し、startup交渉を実装済みとはしない。Root専管の一次照合はF1–F62、未確認と限定情報保持差はresearch/design/decisions/test-resultへ残す。
+
+差分が大きくprivate所有/投影/継続/保存を跨ぐため、レビューガイドwalkthrough.mdを作成する。実装動作の変更が無く、T8の合格済みソースへコメント1行だけ訂正したため、既存の全体試験・実機・GUIを再実行して件数を増やさない。
+
+規約タグの出所注記: AGENTS/コメント出所条項は移行元から適用している。現repoにconvention catalogが無いためapprove reviewのCLIはagents/comment-provenanceを未登録として注意を出すが、指摘自体と適用元は残す。現repoの条項効果集計が成立したとは主張しない。strictは成功した。

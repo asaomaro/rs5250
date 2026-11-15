@@ -235,3 +235,10 @@
 - 決定: 過去のD25/D28等の旧JS公開型維持・Any/live logger・初期空API維持、旧設定/storage移行、TS外部提供互換の要求を撤回する。T7は新規設定と秘密の安全な保存、T13はnative連携、T14は新規配布とデータ保全に改定する
 - 理由 / 代替案: 最新ユーザー指示が旧互換判断より優先する。ACS/実機のwire・端末操作・印刷と認可/秘密の機能は維持するが、旧TSのshape/member/表記や旧ファイル受付は製品要件ではない。必要なコンバータは本体と別に将来設計し、今回は作らない
 - 影響: requirements/design/architecture/tasksとAGENTSを同期。native-fresh-installでbase/charset/TN/SCSをnative型へ変更し、旧Vue bootstrapと元repo dist依存・未使用screen契約/oracleを撤去。旧screen-primitivesは中止し、新native screenから全体T10へ継続する。旧workの検証件数は当時の事実として保持し、現在APIの合格へ流用しない
+
+
+## D35: native表示datastreamをT10-3として完了し後続の入力/READへ進む
+- 背景: `20261115-native-display-datastream`の8taskを個別local commitし、Linux265/Windows264、各39 compiled本Nodeなし、両OS起動5/SCS4case85step・Windows helper2、実機2接続×両OSの同一受信比較が成功した
+- 決定: T10-3の標準表示適用と有界なnative保存/応答意図を完了する。正式reviewはnit1コメント訂正済み・must/should0、全task cross0。親T10全体は未完了とし、入力編集/完全READ/Session等の追加workへ自律継続する
+- 理由 / 代替案: actual受信表示の合格は完全な端末操作/認証/新UIの合格ではない。宣言範囲とinput_len、wire単位とscalar、live/private/public、予算/継続と情報保持例外を明確にして後続へ渡せるseamができた
+- 影響: 根拠は子work test-result/review/walkthroughと861a6bf..f83b613、最終source manifest。親T5/T6/T7/T10全体/T11–T14、Mac実機と人間レビューは未完了/対象外を維持。remote無し、中間push無しで次workへ進む
