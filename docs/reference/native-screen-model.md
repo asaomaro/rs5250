@@ -21,7 +21,7 @@
 
 Glyphの`char`と`Columns::{One,Two}`は独立です。補助文字も1scalarで、Unicode幅から物理占有を推測しません。Twoの次にTrailが必要で、行跨ぎは許可、最終screen端からのpair wrapは拒否します。`RawGlyph::new`は1..4byteだけを固定小配列へ保持し、Screenから取り出すpublic raw getterはありません。
 
-Progressionは`None`（未指定）、`Sequential`（明示FCW8800のtarget0）、`To(n)`（standard listの1起点番号、0不正）です。標準listはcontinued None/Firstを含み、bypassも番号を占めます。`NavigationState { cursor_progress }`は独立の状態で既定falseです。残る欄から導出しません。ACSでは進行欄追加後にFFTをclearしてもglobal状態が残るため、producerが明示して保持します（D7/D8）。
+Progressionは`None`（未指定）、`Sequential`（明示FCW8800のtarget0）、`To(n)`（standard listの1起点番号、0不正）です。標準listはcontinued None/Firstを含み、bypassも番号を占めます。`NavigationState { cursor_progress }`は独立の状態で既定falseです。残る欄から導出しません。ACSでは進行欄追加後にFFTをclearしてもglobal状態が残る経路を観測したため、producerが明示して保持します（D7/D8）。
 
 ## 秘匿と意味文字
 

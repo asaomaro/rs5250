@@ -7,7 +7,7 @@
 - 後続の5250 datastream適用がGeometry、typed CellSpec/FieldSpec、NavigationStateを作る。意味文字はchar、物理占有はColumns、host bytesはRawGlyphに分離する。未定義文字でもrawを保持してreplacement scalarを選べる。Unicode幅・UTF8 byte位置からTwoやTrailを推測しない
 - attribute/SO/SI/controlは専用variantで表し、文字列へsentinelを埋めない。未知controlを通常spaceへ勝手に変換しない。Two/Trailの形と最後のplane端を検査する
 - Screenのprivate raw/cellsをpublicへ取り出す入口を作らない。新しいtext/search/snapshot consumerは共通masked walkerを通す。hiddenは重なる全欄とcellのOR、Two全spanへ閉じる
-- 進行先はProgressionで存在と値を保持する。NavigationState.cursor_progressはclearFFT後にも残る独立状態なので、残存欄から導出せず、実命令の寿命に沿ってproducerが渡す。clear/restore自体は本work未実装
+- 進行先はProgressionで存在と値を保持する。NavigationState.cursor_progressは観測したclearFFT経路の後にも残る独立状態なので、残存欄から導出せず、実命令の寿命に沿ってproducerが渡す。clear/restore自体は本work未実装
 - 順序・重なり欄を一般的なソート/拒否で潰さない。FFW reserved bitや情報保持色も落とさない。古いNode型・保存ID・JSON形のadapterは追加しない
 
 ## 未実装の責務

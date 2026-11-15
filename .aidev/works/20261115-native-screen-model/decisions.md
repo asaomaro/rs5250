@@ -53,3 +53,9 @@
 - 決定: UnicodeField.max_return_bytesはmetadataとして維持し、今回の静的validatorでは総返却量も1scalar単独の最大返却量も判定しない。欄全体の生成時の検査は後続完全editing/READへ残す
 - 理由 / 代替案: 1scalar符号化長と欄全体返却の実機挙動を同一視する追加規則は未確認。field-wide上限を失わせず、現在の合格範囲を拡張しない
 - 影響: designの静的範囲とT6引継ぎに明記。旧形式の互換入口を作る判断ではない
+
+## D10: native screenをlocal deliverし、命令処理へ継続する
+- 背景: 6taskを別々にlocal commitし、両OS全体159/158、compiled32本ずつ、native回帰、生smoke、独立最終reviewを完了した
+- 決定: 作業branchへ工程記録と台帳をlocal commitする。ユーザーの継続指示を優先してwork境界で止まらず、次のnative datastreamのrequirements/researchへ進む。途中push/PRを行わない
+- 理由 / 代替案: remote無し、branchはfeature/native-server-foundationのみ。比較可能なdefault branchが無いためdefaultへの既着地比較は取得不能として省く。tracker:none/backlog無し。同workの段階task commitであり別workの既着地を再計上する事後モードではないため、開始e5f986dから全task commit累積で製品規模を測る（.aidev除外）
+- 影響: 親T10-2のみ完了、T10全体は未完了。人間PRレビュー未実施。native GUIの合格を新端末入力/印刷等へ広げず、未確認をhandoffに保持。現在ユーザー判断を要する事案無し

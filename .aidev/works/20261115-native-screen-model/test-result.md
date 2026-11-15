@@ -1,6 +1,7 @@
 # テスト結果: native画面モデル・参照・静的文字規則
 
 ## 実行したもの
+T6とtestは同じ67587f9の製品差分を対象とする。T6で収集した最終実行と生smokeを本testゲートの証跡として照合し、製品変更のない反復実行で本数を増やさない
 - `cargo fmt --all --check`、`cargo build --workspace --locked --offline -j 2`、SCS/TN5250の `cargo build -p <crate> --examples --locked --offline -j 2`、`cargo clippy --workspace --all-targets --locked --offline -j 2 -- -D warnings` — Linux/Windows両方成功
 - `cargo test --workspace --all-targets --locked --offline -j 2` — Linux159 passed / Windows158 passed、各0 failed / 0 ignored。差1は既存Unix専用symlink試験。合格集計317はこの両OSのCargo実行だけとし、以下の再実行/GUI/数値件数を混ぜない
 - 同じCargoの `--no-run --message-format=json` から各OS32 test executableを抽出し、PATHからNodeを除外して直接起動 — Linux159 / Windows158再成功。別実行として保持し317へ重複加算しない

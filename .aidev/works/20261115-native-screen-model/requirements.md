@@ -36,12 +36,12 @@
 ACS原典をrootが開き事実だけを持ち帰る。既存researchは索引であり再読を省かない。実機観測は複数経路/複数run、未確認は埋めない。Node/runtime I/OやGUIをpure層に入れない。full×autonomous、上流文書/各実装taskを独立点検、必要検証とlocal commit成功後に次へ。Windows必須、macOS未確認。work終了後も親の未完了へ継続する。
 
 ## 完了条件 (受け入れ基準)
-- [ ] AC1: 画面・欄・属性・文字/物理桁のnative境界を定義し、旧TS型/member/JS値/移行の互換条件を持たないことをコード・通常試験で示せる
-- [ ] AC2: 属性とDBCS/shift/欄の意味をACS原典・複数観測に辿れ、情報損失例外と未確認を区別できる
-- [ ] AC3: 座標/境界/折返し・検索/欄位置/移動先/区切り情報が、明示した範囲のnative目標と一致する
-- [ ] AC4: 入力の欄規則・Unicode文字分類・CCSID可否を直接検証し、表現不能や不正入力を黙殺しない
-- [ ] AC5: 不整合/過大model・非表示情報の公開・診断/失敗時の部分変更を防ぐ試験が成功する
-- [ ] AC6: 両OS build/test/compiled Nodeなしと必要なnative回帰が成功し、完全datastream/Session等の残りへ実装可能な境界を引き継げる
+- [x] AC1: 画面・欄・属性・文字/物理桁のnative境界を定義し、旧TS型/member/JS値/移行の互換条件を持たないことをコード・通常試験で示せる
+- [x] AC2: 属性とDBCS/shift/欄の意味をACS原典・複数観測に辿れ、情報損失例外と未確認を区別できる
+- [x] AC3: 座標/境界/折返し・検索/欄位置/移動先/区切り情報が、明示した範囲のnative目標と一致する
+- [x] AC4: 入力の欄規則・Unicode文字分類・CCSID可否を直接検証し、表現不能や不正入力を黙殺しない
+- [x] AC5: 不整合/過大model・非表示情報の公開・診断/失敗時の部分変更を防ぐ試験が成功する
+- [x] AC6: 両OS build/test/compiled Nodeなしと必要なnative回帰が成功し、完全datastream/Session等の残りへ実装可能な境界を引き継げる
 
 ## 未確定事項 / 確認したいこと
 native画面modelの所有/公開形式、必要な参照操作、UnicodeとDBCSの対応、ACSの欄分類/移動状態、境界/上限をresearch/designで確定する。新UIは対象外のため対話操作の要件は追加しない。ユーザーへの確認が必要な事案は現在無し。
