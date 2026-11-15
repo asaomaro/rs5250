@@ -58,6 +58,21 @@
     const style=getComputedStyle(label);
     check(style.outlineStyle!=='none'&&parseFloat(style.outlineWidth)>=2&&parseFloat(style.outlineOffset)>=2,'focus_outline');
   };
+  /** Measure a complete Nch expression in the inherited font (20261114-native-tn5250-wire D32).
+   * Multiplying a rounded 1ch SVG width accumulates error at distant positions.
+   * Keep the independent ruler out of flow and remove it even when measurement fails. */
+  const cssWidthInCh = (parent,columns) => {
+    check(Number.isFinite(columns)&&columns>=0,'css_ch_input');
+    const ruler=document.createElement('span');
+    ruler.setAttribute('aria-hidden','true');
+    ruler.style.cssText='position:fixed;visibility:hidden;pointer-events:none;display:block;left:0;top:0;height:0;padding:0;border:0;margin:0;min-width:0;max-width:none;font:inherit';
+    ruler.style.width=`${columns}ch`;
+    try {
+      parent.appendChild(ruler);
+      const width=ruler.getBoundingClientRect().width;
+      check(Number.isFinite(width)&&width>=0,'css_ch_ruler');return width;
+    } finally {ruler.remove();}
+  };
   const geometry = () => {
     const figure=currentFigure(),paper=figure.querySelector('.paper'),sheet=figure.querySelector('.sheet');
     const rows=Array.from(figure.querySelectorAll('.ln'));
@@ -73,15 +88,14 @@
       check(text.getAttribute('dominant-baseline')===(spec.top?'text-before-edge':'alphabetic'),'paint_baseline');
       check(getComputedStyle(anchor).verticalAlign===(spec.top?'text-top':'baseline'),'paint_vertical_align');
       const rect=text.getBoundingClientRect(),viewport=svg.getBoundingClientRect(),box=text.getBBox(),rowRect=rows[spec.row].getBoundingClientRect();
-      const ch=viewport.width/spec.columns;
-      check(ch>0&&viewport.height>0,'svg_viewport');
-      check(close(anchor.getBoundingClientRect().x-rowRect.x,spec.x*ch),'paint_position');
+      check(viewport.width>0&&viewport.height>0,'svg_viewport');
+      check(close(anchor.getBoundingClientRect().x-rowRect.x,cssWidthInCh(rows[spec.row],spec.x)),'paint_position');
       check(close((rect.left+rect.right)/2,viewport.left+viewport.width*spec.sx/2),'paint_center');
       check(close(rect.top,viewport.top+box.y*spec.sy)&&close(rect.height,box.height*spec.sy),'paint_vertical_geometry');
       check(spec.top?box.y>=-1.6:box.y<0,'paint_vertical_origin');
       const left=paperRect.left+paper.clientLeft-paper.scrollLeft,top=paperRect.top+paper.clientTop-paper.scrollTop;
       check(rect.left>=left-1.6&&rect.right<=left+paper.scrollWidth+1.6&&rect.top>=top-1.6&&rect.bottom<=top+paper.scrollHeight+1.6,'paint_scroll_bounds');
-      check(sheetRect.width>=(spec.x+spec.columns*spec.sx)*ch-1.6,'paint_layout_extent');
+      check(sheetRect.width>=cssWidthInCh(rows[spec.row],spec.x+spec.columns*spec.sx)-1.6,'paint_layout_extent');
       check(sheetRect.bottom>=rect.bottom-1.6,'paint_layout_height');
     }
     const lineHeight=parseFloat(getComputedStyle(sheet).lineHeight);
@@ -91,8 +105,7 @@
       const style=getComputedStyle(paper),padding=parseFloat(style.paddingLeft)+parseFloat(style.paddingRight);
       check(paper.scrollWidth<=sheetRect.width+padding+1.6,'semantic_paper_overflow');
       check(close(rows[0].getBoundingClientRect().height,lineHeight),'semantic_row_height');
-      const ch=texts[0].closest('svg').getBoundingClientRect().width;
-      check(sheetRect.width>=200*ch,'semantic_typed_width');
+      check(sheetRect.width>=cssWidthInCh(rows[0],200),'semantic_typed_width');
     }
     const old=Array.from(figure.querySelectorAll('.og')).filter(shown);
     const a=state.reading?0xff71:97;

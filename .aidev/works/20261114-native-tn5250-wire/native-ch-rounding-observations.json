@@ -1,0 +1,62 @@
+{
+  "scope": "synthetic raw-paint fixture in Windows WebView2; no host data",
+  "runs": 2,
+  "independent_paths": [
+    "1000ch reference span",
+    "240ch reference span",
+    "canvas zero advance"
+  ],
+  "measurement": {
+    "diagnostic": "paint_position",
+    "actual_x": 1715.390625,
+    "svg_width": 7.140625,
+    "expected_x": 1713.75,
+    "reference_ch": 7.1474609375,
+    "reference_x": 1715.390625,
+    "direct_240ch": 1715.390625,
+    "canvas_zero_advance": 7.1474609375,
+    "font_size": "13px",
+    "dpr": 2,
+    "font_status": "loaded"
+  },
+  "rejected_inference": "one SVG viewport of 1ch is already layout-rounded; multiplying it by240 is not a precision-preserving position reference",
+  "product_change_needed": false,
+  "observations": [
+    {
+      "diagnostic": "paint_position",
+      "actual_x": 1715.390625,
+      "svg_width": 7.140625,
+      "expected_x": 1713.75,
+      "reference_ch": 7.1474609375,
+      "reference_x": 1715.390625,
+      "font_size": "13px",
+      "dpr": 2,
+      "font_status": "loaded"
+    },
+    {
+      "diagnostic": "paint_position",
+      "actual_x": 1715.390625,
+      "svg_width": 7.140625,
+      "expected_x": 1713.75,
+      "reference_ch": 7.1474609375,
+      "reference_x": 1715.390625,
+      "direct_240ch": 1715.390625,
+      "canvas_zero_advance": 7.1474609375,
+      "font_size": "13px",
+      "dpr": 2,
+      "font_status": "loaded"
+    }
+  ],
+  "fixed_probe_sha256": "c36b4c6f3e7635e34399b927d3e09120919375b31a2c5d0e45c469d605edf314",
+  "mutations": [
+    {
+      "kind": "actual_anchor_plus_3px",
+      "linux_detected": true,
+      "windows_detected": true
+    },
+    {
+      "kind": "rounded_1ch_times_x",
+      "windows_detected": true
+    }
+  ]
+}

@@ -53,7 +53,11 @@
       対象: 新規 `contracts/tn5250-wire/README.md`、`docs/reference/tn5250-wire-compatibility.md`、README.md、親 `20261114-rust-webview-migration/{tasks,decisions}.md`、必要なAGENTS検証前提文書。参照: design/architecture全体とresearch A6/A8、全test記録
       依存: T8
       AC: AC1, AC2, AC3, AC4, AC5, AC6
+- [x] T9-1: native帳票検証のch基準測定を量子化誤差から分離する
+      対象: `scripts/scs-html-native-probe.js`、本workの数値観測/検証記録。参照: research A8、Windows raw-paintの240ch実座標と独立CSS/Canvas測定
+      依存: T9
+      AC: AC4, AC6
 - [ ] T10: test工程で凍結後の両OS・全Nodeなし・実機比較を行う
       対象: workspace fmt/clippy/test/buildと全examples、全compiled契約/JSONprobe、既存両OS native smoke/SCS HTML probe、認証無し表示交渉比較2回、本work test-result.mdと親検証進捗
-      依存: T9
+      依存: T9-1
       AC: AC1, AC2, AC3, AC4, AC5, AC6

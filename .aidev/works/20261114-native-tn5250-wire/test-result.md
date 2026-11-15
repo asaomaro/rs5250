@@ -175,3 +175,29 @@ read-onlyのOpenInputDesktop/GetUserObjectInformationはScreen-saver、GetForegr
 通常mouse moveと入力desktop上の専用thread mouse move、非secureの可視screensaver windowへのWM_CLOSEを試したが、Default復帰は確認できなかった。設定・desktop ACL・lockは変更せず、製品/テストassertも不変。ユーザーへ通常desktopの表示を依頼し、直近のread-only再確認もdefault=false/screensaver=true/foreground=falseだった。
 
 GUIの合格に必要な実入力状態が無いためpendingにしており、ユーザー承認待ちを仮定した技術判断ではない。復帰したら同じWindows SCS4caseを再検証する。macOS/実端末入力・IME/印刷/PDF/clipboard・全Session等の既存未確認も維持する。
+
+
+## 失敗の証跡: T10 round2 Windows main-verify-11
+
+ユーザーの解除済み返信後、read-only queryでdefault=true/screensaver=false/foreground=trueを確認して同じWindows nativeを実行。main-focusは通過したがmain-verify-11でshared_probe_exception、exit1。原因を調査する。
+
+```text
+$ python3 /tmp/ts5250-scs-final-windows-native.py
+{"windows_smoke_helpers":true,"array_shapes":true,"origin_rejection":true,"argument_quoting":true}
+{"scenario":"standalone","stop":"forced","native_windows":true,"no_node_path":true}
+{"scenario":"native-close","stop":"normal","native_windows":true,"no_node_path":true}
+{"scenario":"window-close","stop":"normal","native_windows":true,"no_node_path":true}
+{"scenario":"early-close","stop":"normal","native_windows":true,"no_node_path":true}
+{"scenario":"missing-assets","stop":"normal","native_windows":true,"no_node_path":true}
+{"scs_windows_helpers":true,"invalid_shapes":true,"owned_endpoints":true,"bounded_cdp":true,"child_environment":true,"early_cleanup":true}
+{"stage":"main-verify-11","reason":"shared_probe_exception","event":"scs-native-failed"}
+
+```
+
+
+## T9-1: ch参照の測定修正と変異
+- rootのWindows2runでactual240ch=1715.390625、丸め済み1ch SVG幅7.140625の240倍は1713.75。別の1000ch reference/240ch reference/Canvas zero advanceが全て7.1474609375の字送りと一致。数値をnative-ch-rounding-observationsへ保存
+- shared probeはfixed/hiddenでfontを継承する独立rulerからNchを直接測り、位置/paint領域/semantic幅の3箇所へ統一。center/縦位置/scrollと許容1.6は変更しない。常時最大1要素でfinally除去
+- 修正後の両OS4case/84stepは各一度全成功。WindowsではtrustedInput/documentFocus/noNodePathもtrue。実anchorを3pxずらす変異は両OSpaint_positionが拒否し、旧丸め式復元の変異もWindowsが拒否。いずれもsourceをSHA c36b4c6f3e7635e34399b927d3e09120919375b31a2c5d0e45c469d605edf314へ全byte復旧
+- 復旧後Linuxのaidev smoke2command/起動5case＋帳票4case84stepも成功。Windows復旧後のfull wrapperはmain-verify-10で例外となり、outside静的コード診断では別runのmain-verify-19がdocument_focus、さらにforeground取得の一時不成立を観測した。最初のmain-verify-11の具体codeは未確定であり、paint_positionと同一原因とは断定しない
+- 位置参照の修正は製品HTMLを動かさず誤基準だけを直したもの。Windowsの実フォーカス安定化は別の追跡対象とし、T10/AC6の全体合格はまだ保留する

@@ -245,3 +245,11 @@
 - 影響: T10/AC6は未完了、最終review/deliverも未実施。製品差分が無いため新しいcoding task/taskcheckを作らず、既存9task/crossの完了は維持する。外部APIの確認はtest環境調査であり実装アンカーの探索追加ではない。実装unplanned_lookups=0、test差し戻しは1回として記録する
 
 参考（rootが原文を確認）: [OpenInputDesktop](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-openinputdesktop)、[GetUserObjectInformationW](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getuserobjectinformationw)、[SystemParametersInfoW](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-systemparametersinfow)、[SetThreadDesktop](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setthreaddesktop)、[DefScreenSaverProc](https://learn.microsoft.com/en-us/windows/win32/api/scrnsave/nf-scrnsave-defscreensaverproc)
+
+
+## D32: 丸め済み1ch viewportの乗算をnative検証の座標正典にしない
+
+- 背景: Windows default desktop復帰後にmain-verify-11で例外を観測。outside診断ではforegroundの一時不成立もあり、GUI実行中の別tool操作を避けて再測定したところraw-paint-verify-0のpaint_positionを再現した。x240の実座標1715.390625に対し、丸め済みSVG幅7.140625の240倍は1713.75、差1.640625で許容1.6を超えた
+- 決定: T9-1を追加し、位置/桁領域の期待幅を独立したCSS ch基準要素から直接測る。実viewportに依存する中心/縦位置の測定は維持し、許容値を広げない。基準要素は非表示/flow外で測定直後finallyで除去する
+- 理由 / 代替案: 別runの1000ch span/240ch span/Canvas zero advanceが7.1474609375という同じ字送りを与え、240ch実座標と完全一致した。製品HTMLのleft:240chは正しく、丸め済み1ch DOM幅の乗算が誤基準だった。単一taskの既存確認では見えなかったDPR2環境の測定系欠陥で、glyphを動かして既存assertへ合わせない
+- 影響: shared probeだけを修正し両OS4case/84stepと実位置ずれ変異を検証・独立点検・local commitしてからT10へ戻る。T10 round2の失敗と診断試行は残し、全体testは未合格を維持する。既知A8のnative検証対象へ追加taskを明記し、実装unplanned_lookups=0を維持する

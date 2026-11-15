@@ -25,5 +25,7 @@
 ## 横断点検
 - cross round1: CHECK ok / FINDINGS 0。config/retained/percallのowner、UTF16/ENV/final SB、申告/遅延provider、認証token/待機/stash/close/dispatch、GDS/mode下降とfatal event原子性、fixture/override/goals/probe/docsのタスク横断不変条件を独立delegated点検。個別taskの件数には含めない [conv:-]
 
+- T9-1 round1: CHECK ok / FINDINGS 0。直接Nch rulerの独立計測/最大1要素/finally除去と3比較への統一を点検。許容値や製品HTMLは不変。両OSの実anchor3px変異とWindows旧式変異を検出・全byte復旧。Windowsの残るforeground/document focus不成立はT10全体未合格として別追跡 [conv:-]
+
 ## 最終レビュー
 未実施。taskcheckをwork全体の要件/価値適合の合格へ読み替えない
