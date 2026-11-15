@@ -1,171 +1,63 @@
 mod support;
-use serde_json::{Value, json};
-use std::collections::BTreeMap;
-use support::{assert_outcome, bytes, cases, observe, restore, size, undefined};
+use serde_json::Value;
+use support::{bytes, size};
 use ts5250_tn5250::model::AuthOutcome;
 use ts5250_tn5250::telnet::environment::{EnvPlan, EnvVar, answer_env_send, server_seed_of};
 use ts5250_tn5250::telnet::options::{AuthMode, PreparedAuthKind, PreparedOptions, TelnetOptions};
 use ts5250_tn5250::{Resource, UserVar, WireError, WireLimits};
-fn utf16(v: &Value) -> Vec<u16> {
-    v.as_str().map_or_else(
-        || {
-            v["$utf16"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|n| u16::try_from(n.as_u64().unwrap()).unwrap())
-                .collect()
-        },
-        |s| s.encode_utf16().collect(),
-    )
-}
-fn opt(v: &Value) -> Option<Vec<u16>> {
-    (!v.is_null() && v.get("$undefined").is_none()).then(|| utf16(v))
-}
-fn string(v: &[u16]) -> Value {
-    String::from_utf16(v).map_or_else(|_| json!({"$utf16":v}), |s| json!(s))
-}
-fn u(s: &str) -> Vec<u16> {
-    s.encode_utf16().collect()
+fn u(text: &str) -> Vec<u16> {
+    text.encode_utf16().collect()
 }
 fn plan(request: Vec<u8>) -> EnvPlan {
     EnvPlan::new(request, &WireLimits::default()).unwrap()
 }
-/// 固定された完全SB観測だけをpure APIへ写す。Telnet受信state/分割/asyncはT7が検証する。
+/// Remove transport framing only from complete independently saved SB wire vectors.
 fn unframe(wire: &[u8]) -> Vec<u8> {
     assert!(wire.starts_with(&[255, 250]) && wire.ends_with(&[255, 240]));
-    let mut out = vec![];
-    let mut i = 2;
-    while i < wire.len() - 2 {
-        let b = wire[i];
-        out.push(b);
-        i += 1;
-        if b == 255 {
-            assert_eq!(wire[i], 255);
-            i += 1;
+    let mut result = Vec::new();
+    let mut at = 2;
+    while at < wire.len() - 2 {
+        let byte = wire[at];
+        result.push(byte);
+        at += 1;
+        if byte == 255 {
+            assert_eq!(wire[at], 255);
+            at += 1;
         }
     }
-    out
+    result
 }
 fn frame(payload: &[u8]) -> Vec<u8> {
-    let mut out = vec![255, 250];
-    for b in payload {
-        out.push(*b);
-        if *b == 255 {
-            out.push(*b);
+    let mut result = vec![255, 250];
+    for &byte in payload {
+        result.push(byte);
+        if byte == 255 {
+            result.push(byte);
         }
     }
-    out.extend([255, 240]);
-    out
-}
-fn options(v: &Value) -> TelnetOptions {
-    let mut options =
-        TelnetOptions::new(v.get("terminalType").map_or_else(|| u("IBM-3179-2"), utf16));
-    options.device_name = opt(&v["deviceName"]);
-    options.kbd_type = opt(&v["kbdType"]);
-    options.code_page = v.get("codePage").map(|v| u32::try_from(size(v)).unwrap());
-    options.char_set = v.get("charSet").map(|v| u32::try_from(size(v)).unwrap());
-    options.associated_printer = opt(&v["associatedPrinter"]);
-    options.send_conf_rec = v["sendConfRec"].as_bool().unwrap_or(true);
-    if v.get("user").is_some() || v.get("password").is_some() {
-        options.auth = AuthMode::LegacyCleartext {
-            user: opt(&v["user"]).unwrap_or_default(),
-            password: opt(&v["password"]).unwrap_or_default(),
-        };
-    }
-    if let Some(vars) = v["userVars"].as_array() {
-        options.user_vars = vars
-            .iter()
-            .map(|var| UserVar {
-                name: utf16(&var["name"]),
-                value: opt(&var["value"]),
-                raw: var.get("raw").map(bytes),
-            })
-            .collect();
-    }
-    options
-}
-fn execute(case: &Value) -> Result<Value, WireError> {
-    let args = restore(&case["args"]);
-    if case["operation"] == "answerEnvSend" {
-        let mut request = vec![39, 1];
-        request.extend(bytes(&args["request"]));
-        let table = args["table"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|v| EnvVar {
-                name: utf16(&v["name"]),
-                value: bytes(&v["value"]),
-            })
-            .collect::<Vec<_>>();
-        let user = if args["user"].get("$undefined").is_some() {
-            None
-        } else {
-            Some(bytes(&args["user"]))
-        };
-        let answer = answer_env_send(
-            &plan(request),
-            &table,
-            user.as_deref(),
-            &WireLimits::default(),
-        )?;
-        Ok(json!({"bytes":answer.bytes.as_slice(),"evaluated":answer.evaluated}))
-    } else {
-        let mut prepared = PreparedOptions::new(options(&args["options"]), WireLimits::default())?;
-        let operations = args["operations"].as_array().unwrap();
-        assert_eq!(operations.len(), 1);
-        assert_eq!(operations[0]["op"], "feed");
-        let response =
-            prepared.answer_environment(&plan(unframe(&bytes(&operations[0]["bytes"]))), None)?;
-        let wire = frame(response.as_slice());
-        Ok(
-            json!({"events":[{"step":0,"kind":"send","bytes":wire}],"results":[{"step":0,"outcome":observe(Ok(json!({"deviceName":prepared.device_name().map_or_else(undefined,string),"canRetry":prepared.can_retry_device_name()?})))}],"pending":0,"unhandled":[]}),
-        )
-    }
+    result.extend([255, 240]);
+    result
 }
 #[test]
-fn complete_environment_observations_match_pure_api_with_exact_inventory() {
-    let mut inventory = BTreeMap::new();
-    let mut excluded = 0;
-    for case in cases("environment") {
-        if case["scope"] != "original_replay" {
-            assert_eq!(case["scope"], "intentional_correction");
-            excluded += 1;
-            continue;
-        }
-        *inventory
-            .entry(case["operation"].as_str().unwrap())
-            .or_insert(0) += 1;
-        if case["id"] == "environment-wire:74" {
-            let actual = execute(case).unwrap();
-            assert!(!support::same_value(
-                &observe(Ok(actual.clone())),
-                &case["outcome"]
-            ));
-            let overrides: Value = serde_json::from_str(include_str!(
-                "../../../contracts/tn5250-wire/scope-overrides.json"
-            ))
-            .unwrap();
-            let targets = overrides["overrides"].as_array().unwrap();
-            assert_eq!(targets.len(), 1);
-            assert_eq!(targets[0]["id"], case["id"]);
-            let native = bytes(&targets[0]["native_expected_send_bytes"]);
-            let expected = json!({"events":[{"step":0,"kind":"send","bytes":native}],"results":[{"step":0,"outcome":observe(Ok(json!({"deviceName":undefined(),"canRetry":false})))}],"pending":0,"unhandled":[]});
-            assert!(support::same_value(&actual, &expected));
-        } else {
-            assert_outcome(
-                execute(case),
-                &case["outcome"],
-                case["id"].as_str().unwrap(),
-            );
-        }
+fn code_page_and_charset_emit_unsigned_decimal_without_exponent_formatting() {
+    for value in [0, 37, 697, u32::MAX] {
+        let mut options = TelnetOptions::new(u("T"));
+        options.send_conf_rec = false;
+        options.code_page = Some(value);
+        options.char_set = Some(value);
+        let mut prepared = PreparedOptions::new(options, WireLimits::default()).unwrap();
+        let req = plan([&[39, 1, 3][..], b"CODEPAGE", &[3], b"CHARSET"].concat());
+        let response = prepared.answer_environment(&req, None).unwrap();
+        let mut expected = vec![39, 0, 3];
+        expected.extend(b"CODEPAGE");
+        expected.push(1);
+        expected.extend(value.to_string().as_bytes());
+        expected.push(3);
+        expected.extend(b"CHARSET");
+        expected.push(1);
+        expected.extend(value.to_string().as_bytes());
+        assert_eq!(response.as_slice(), expected);
     }
-    assert_eq!(
-        inventory,
-        BTreeMap::from([("answerEnvSend", 40), ("telnet_sequence", 39)])
-    );
-    assert_eq!(excluded, 6);
 }
 #[test]
 fn independent_prefix_seed_printer_and_unicode_targets_keep_information() {
@@ -411,21 +303,6 @@ fn explicit_auth_modes_do_not_retain_or_fallback_to_substitute_passwords() {
             kind
         );
     }
-    let mut input = TelnetOptions::new(u("T"));
-    input.send_conf_rec = false;
-    input.auth = AuthMode::LegacyCleartext {
-        user: u("u"),
-        password: vec![65, 0xd83d, 0xde00, 0x100, 32],
-    };
-    let mut legacy = PreparedOptions::new(input, limits).unwrap();
-    let response = legacy.answer_environment(&request, None).unwrap();
-    let at = response
-        .as_slice()
-        .windows(sub.len())
-        .position(|w| w == sub)
-        .unwrap()
-        + sub.len();
-    assert_eq!(&response.as_slice()[at..at + 6], &[1, 65, 0x3d, 2, 0, 3]);
 }
 #[test]
 fn input_and_retained_totals_include_raw_shadowed_values_and_normalized_auth() {
@@ -495,17 +372,6 @@ fn input_and_retained_totals_include_raw_shadowed_values_and_normalized_auth() {
             .unwrap()
             .retained_text_units(),
         2
-    );
-    let mut legacy = TelnetOptions::new(u("T"));
-    legacy.auth = AuthMode::LegacyCleartext {
-        user: u("u"),
-        password: vec![65; 100],
-    };
-    assert_eq!(
-        PreparedOptions::new(legacy, limits)
-            .unwrap()
-            .retained_text_units(),
-        102
     );
     let mut expanded = TelnetOptions::new(u("T"));
     expanded.auth = AuthMode::Substitute {
@@ -727,7 +593,7 @@ fn authentication_wait_does_not_prefetch_device_and_empty_substitute_has_value()
     assert_eq!(prepared.device_name(), Some(&u("D0")[..]));
 }
 #[test]
-fn independent_user_targets_apply_to_legacy_and_both_substitute_outcomes() {
+fn independent_user_targets_apply_to_both_substitute_outcomes() {
     let evidence: Value = serde_json::from_str(include_str!(
         "../../../.aidev/works/20261114-native-tn5250-wire/acs-user-observations.json"
     ))
@@ -749,19 +615,12 @@ fn independent_user_targets_apply_to_legacy_and_both_substitute_outcomes() {
             .iter()
             .map(|n| u16::try_from(n.as_u64().unwrap()).unwrap())
             .collect::<Vec<_>>();
-        for mode in 0..3 {
+        for mode in 1..=2 {
             let mut input = TelnetOptions::new(u("T"));
             input.send_conf_rec = false;
-            input.auth = if mode == 0 {
-                AuthMode::LegacyCleartext {
-                    user: raw.clone(),
-                    password: u("Test123"),
-                }
-            } else {
-                AuthMode::Substitute {
-                    user: raw.clone(),
-                    password: u("Test123"),
-                }
+            input.auth = AuthMode::Substitute {
+                user: raw.clone(),
+                password: u("Test123"),
             };
             let mut prepared = PreparedOptions::new(input, WireLimits::default()).unwrap();
             assert_eq!(
@@ -774,7 +633,6 @@ fn independent_user_targets_apply_to_legacy_and_both_substitute_outcomes() {
                 .answer_environment(
                     &request,
                     match mode {
-                        0 => None,
                         1 => Some(&ready),
                         _ => Some(&failed),
                     },
@@ -792,67 +650,6 @@ fn independent_user_targets_apply_to_legacy_and_both_substitute_outcomes() {
             );
         }
     }
-}
-#[test]
-fn override_manifest_pins_the_immutable_source_and_rejected_old_user_frame() {
-    use sha2::{Digest, Sha256};
-    let manifest: Value = serde_json::from_str(include_str!(
-        "../../../contracts/tn5250-wire/scope-overrides.json"
-    ))
-    .unwrap();
-    assert_eq!(manifest["schema_version"], 1);
-    assert_eq!(
-        manifest["source_fixture"]["sha256"],
-        format!(
-            "{:x}",
-            Sha256::digest(include_bytes!(
-                "../../../contracts/tn5250-wire/fixtures.json"
-            ))
-        )
-    );
-    let list = manifest["overrides"].as_array().unwrap();
-    assert_eq!(list.len(), 1);
-    let entry = &list[0];
-    assert_eq!(entry["family"], "environment");
-    assert_eq!(entry["original_scope"], "original_replay");
-    assert_eq!(entry["effective_scope"], "intentional_correction");
-    assert_eq!(entry["correction_group"], "auth-user-wire");
-    assert_eq!(
-        entry["source"]["sha256"],
-        format!(
-            "{:x}",
-            Sha256::digest(include_bytes!(
-                "../../../.aidev/works/20261114-native-tn5250-wire/acs-user-observations.json"
-            ))
-        )
-    );
-    let evidence: Value = serde_json::from_str(include_str!(
-        "../../../.aidev/works/20261114-native-tn5250-wire/acs-user-observations.json"
-    ))
-    .unwrap();
-    assert_eq!(
-        evidence["cases"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|c| c["id"] == entry["source"]["case_id"])
-            .count(),
-        1
-    );
-    let source = cases("environment")
-        .iter()
-        .find(|c| c["id"] == entry["id"])
-        .unwrap();
-    assert_eq!(source["scope"], entry["original_scope"]);
-    let original = restore(&source["outcome"]["ok"]);
-    assert_eq!(
-        bytes(&original["events"][0]["bytes"]),
-        bytes(&entry["saved_original_send_bytes"])
-    );
-    assert_ne!(
-        entry["saved_original_send_bytes"],
-        entry["native_expected_send_bytes"]
-    );
 }
 #[test]
 fn all_substitute_bytes_escape_only_env_controls_and_then_telnet_iac() {
@@ -886,78 +683,6 @@ fn all_substitute_bytes_escape_only_env_controls_and_then_telnet_iac() {
     assert_eq!(escaped.iter().filter(|b| **b == 255).count(), 4);
 }
 #[test]
-fn originally_classified_unicode_associated_scenarios_replay_without_omission() {
-    let ids = [
-        "environment-wire:76",
-        "environment-wire:77",
-        "environment-wire:78",
-    ];
-    let mut checked = vec![];
-    for case in cases("environment") {
-        if !ids.contains(&case["id"].as_str().unwrap()) {
-            continue;
-        }
-        assert_eq!(case["scope"], "intentional_correction");
-        assert_outcome(
-            execute(case),
-            &case["outcome"],
-            case["id"].as_str().unwrap(),
-        );
-        checked.push(case["id"].as_str().unwrap());
-    }
-    assert_eq!(checked, ids);
-}
-#[test]
-fn all_saved_unicode_environment_scenarios_have_explicit_full_frame_targets() {
-    use sha2::{Digest, Sha256};
-    let targets: Value = serde_json::from_str(include_str!(
-        "../../../contracts/tn5250-wire/environment-targets.json"
-    ))
-    .unwrap();
-    assert_eq!(targets["schema_version"], 1);
-    assert_eq!(
-        targets["source_fixture"]["sha256"],
-        format!(
-            "{:x}",
-            Sha256::digest(include_bytes!(
-                "../../../contracts/tn5250-wire/fixtures.json"
-            ))
-        )
-    );
-    let targets = targets["cases"].as_array().unwrap();
-    assert_eq!(targets.len(), 6);
-    let mut preserved = 0;
-    let mut corrected = 0;
-    for target in targets {
-        let source = cases("environment")
-            .iter()
-            .find(|c| c["id"] == target["id"])
-            .unwrap();
-        assert_eq!(source["scope"], "intentional_correction");
-        assert_eq!(source["correction_group"], "utf16-wire");
-        let original = restore(&source["outcome"]["ok"]);
-        assert_eq!(
-            bytes(&original["events"][0]["bytes"]),
-            bytes(&target["saved_original_send_bytes"])
-        );
-        let actual = execute(source).unwrap();
-        assert_eq!(
-            bytes(&actual["events"][0]["bytes"]),
-            bytes(&target["native_expected_send_bytes"])
-        );
-        if target["actual_change_from_original"] == true {
-            corrected += 1;
-            assert!(!support::same_value(&actual, &original));
-            let expected = json!({"events":[{"step":0,"kind":"send","bytes":target["native_expected_send_bytes"]}],"results":[{"step":0,"outcome":observe(Ok(json!({"deviceName":"D😀","canRetry":false})))}],"pending":0,"unhandled":[]});
-            assert!(support::same_value(&actual, &expected));
-        } else {
-            preserved += 1;
-            assert!(support::same_value(&actual, &original));
-        }
-    }
-    assert_eq!((preserved, corrected), (3, 3));
-}
-#[test]
 fn unused_device_environment_is_charged_as_input_but_not_semantically_evaluated() {
     let limits = WireLimits::default();
     let mut unused = TelnetOptions::new(u("T"));
@@ -988,46 +713,6 @@ fn unused_device_environment_is_charged_as_input_but_not_semantically_evaluated(
             limit: 2
         })
     ));
-}
-#[test]
-fn legacy_password_alias_targets_escape_after_low8_while_preserving_head_only_extension() {
-    let evidence: Value = serde_json::from_str(include_str!(
-        "../../../.aidev/works/20261114-native-tn5250-wire/legacy-password-alias-observations.json"
-    ))
-    .unwrap();
-    let cases = evidence["cases"].as_array().unwrap();
-    assert_eq!(cases.len(), 5);
-    let request = plan([&[39, 1, 3][..], b"IBMSUBSPW"].concat());
-    let mut changed = 0;
-    let mut preserved = 0;
-    for case in cases {
-        let password = case["password_units"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|n| u16::try_from(n.as_u64().unwrap()).unwrap())
-            .collect();
-        let mut input = TelnetOptions::new(u("T"));
-        input.send_conf_rec = false;
-        input.auth = AuthMode::LegacyCleartext {
-            user: u("u"),
-            password,
-        };
-        let mut prepared = PreparedOptions::new(input, WireLimits::default()).unwrap();
-        assert_eq!(prepared.auth_kind(), PreparedAuthKind::LegacyCleartext);
-        let result = prepared.answer_environment(&request, None).unwrap();
-        assert_eq!(result.as_slice(), bytes(&case["native_payload"]));
-        let actual = frame(result.as_slice());
-        assert_eq!(actual, bytes(&case["native_frame"]));
-        if case["changes_original"] == true {
-            changed += 1;
-            assert_ne!(actual, bytes(&case["original_frame"]));
-        } else {
-            preserved += 1;
-            assert_eq!(actual, bytes(&case["original_frame"]));
-        }
-    }
-    assert_eq!((changed, preserved), (3, 2));
 }
 #[test]
 fn failed_substitute_keeps_the_value_marker_and_no_substitute_bytes() {

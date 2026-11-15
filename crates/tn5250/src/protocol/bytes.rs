@@ -1,6 +1,6 @@
 //! Original anchor: packages/tn5250/src/protocol/bytes.ts::ByteReader/ByteWriter.
 //! Saved byte-reader/writer facts: contracts/tn5250-wire protocol cases.
-//! A two-byte read preserves its first successful consumption on EOF; bulk reads stay atomic.
+//! 20261115-native-fresh-install D2: fixed-width and bulk reads reject atomically.
 use crate::{Resource, WireError};
 use std::fmt;
 use ts5250_base::errors::{As400Error, ErrorCode};
@@ -20,7 +20,7 @@ impl<'a> ByteReader<'a> {
     pub fn new(data: &'a [u8]) -> Self {
         Self { data, offset: 0 }
     }
-    /// Preserve consumed-byte position, including partial u16 failure.
+    /// Report successfully consumed bytes; refused reads never advance.
     pub fn offset(&self) -> usize {
         self.offset
     }
@@ -57,11 +57,10 @@ impl<'a> ByteReader<'a> {
         self.offset += 1;
         Ok(value)
     }
-    /// Consume sequentially: a missing low byte leaves the high byte consumed (saved contract).
+    /// Read BE only after the entire width is available, so failure preserves the cursor.
     pub fn u16(&mut self) -> Result<u16, WireError> {
-        let high = self.u8()?;
-        let low = self.u8()?;
-        Ok(u16::from_be_bytes([high, low]))
+        let bytes = self.bytes(2)?;
+        Ok(u16::from_be_bytes([bytes[0], bytes[1]]))
     }
     /// Borrow a complete range or leave the reader unchanged when insufficient.
     pub fn bytes(&mut self, n: usize) -> Result<&'a [u8], WireError> {

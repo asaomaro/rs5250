@@ -1,0 +1,93 @@
+{
+  "kind": "local actual ACS core/NVT; no sockets or host authentication",
+  "independent_JVM_runs": 2,
+  "runs_identical": true,
+  "cases": [
+    {
+      "synthetic_fixed_name": "TERM",
+      "core_repeated_calls_per_JVM": 5,
+      "NVT_repeated_calls_per_JVM": 5,
+      "generated_frame": [
+        255,
+        250,
+        39,
+        0,
+        3,
+        68,
+        69,
+        86,
+        78,
+        65,
+        77,
+        69,
+        1,
+        84,
+        69,
+        82,
+        77,
+        255,
+        240
+      ]
+    },
+    {
+      "synthetic_fixed_name": "DEV9",
+      "core_repeated_calls_per_JVM": 5,
+      "NVT_repeated_calls_per_JVM": 5,
+      "generated_frame": [
+        255,
+        250,
+        39,
+        0,
+        3,
+        68,
+        69,
+        86,
+        78,
+        65,
+        77,
+        69,
+        1,
+        68,
+        69,
+        86,
+        57,
+        255,
+        240
+      ]
+    },
+    {
+      "synthetic_fixed_name": "DEV99",
+      "core_repeated_calls_per_JVM": 5,
+      "NVT_repeated_calls_per_JVM": 5,
+      "generated_frame": [
+        255,
+        250,
+        39,
+        0,
+        3,
+        68,
+        69,
+        86,
+        78,
+        65,
+        77,
+        69,
+        1,
+        68,
+        69,
+        86,
+        57,
+        57,
+        255,
+        240
+      ]
+    }
+  ],
+  "native_compiled_linux_PATH_no_Node": {
+    "fixed_names": 3,
+    "repeated_DEVNAME_replies_each": 5,
+    "actual_ACS_frames_equal": true,
+    "initial_current_name_is_none": true,
+    "retired_option_and_auth_kind_rejected_without_stdout": true
+  }
+}

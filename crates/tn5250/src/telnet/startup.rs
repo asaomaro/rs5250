@@ -61,7 +61,7 @@ pub fn parse_startup_response(record: &[u8]) -> Option<StartupResponse> {
     })
 }
 
-/// Ordered code vocabulary uses UTF16 comparison and never follows JavaScript prototype properties.
+/// Code vocabulary uses exact UTF16 comparison; iteration order is not an API contract.
 /// This owner does not import or initialize any codec.
 pub mod codes {
     macro_rules! entries {
@@ -104,7 +104,7 @@ pub mod codes {
     /// The shared successful-session vocabulary is separate from candidate detection.
     pub const STARTUP_SUCCESS_CODES: &[&[u16]] =
         &[&[73, 57, 48, 49], &[73, 57, 48, 50], &[73, 57, 48, 54]];
-    /// Keep the saved numeric-first JavaScript enumeration order, without allocating an owned list.
+    /// Enumerate the known code set without promising a particular order.
     pub fn known_startup_codes() -> &'static [&'static [u16]] {
         KNOWN
     }

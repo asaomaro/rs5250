@@ -161,15 +161,10 @@ impl Writer {
     fn byte(&mut self, byte: u8) -> Result<(), WireError> {
         self.raw(&[byte])
     }
-    fn units(&mut self, units: &[u16], escape: bool, legacy: bool) -> Result<(), WireError> {
-        if legacy {
-            for point in crate::text::code_points(units) {
-                self.auth_byte(point[0] as u8, escape)?;
-            }
-        } else {
-            for unit in units {
-                self.auth_byte(*unit as u8, escape)?;
-            }
+    /// ACS field文字は全unitのlow8を送り、制御escapeは変換後に行う。
+    fn units(&mut self, units: &[u16], escape: bool) -> Result<(), WireError> {
+        for unit in units {
+            self.auth_byte(*unit as u8, escape)?;
         }
         Ok(())
     }
@@ -383,22 +378,20 @@ impl Provider for PreparedProvider<'_> {
         self.options.auth.user().is_some()
     }
     fn user(&self, writer: &mut Writer) -> Result<(), WireError> {
-        writer.units(self.options.auth.user().unwrap_or_default(), true, false)
+        writer.units(self.options.auth.user().unwrap_or_default(), true)
     }
     fn value(&mut self, index: usize, writer: &mut Writer) -> Result<(), WireError> {
         match self.descriptor(index) {
             Descriptor::Device => {
                 if let Some(device) = &mut self.options.device {
-                    writer.units(&device.next()?, false, false)
+                    writer.units(&device.next()?, false)
                 } else {
                     Ok(())
                 }
             }
-            Descriptor::Kbd => writer.units(
-                self.options.kbd_type.as_deref().unwrap_or_default(),
-                false,
-                false,
-            ),
+            Descriptor::Kbd => {
+                writer.units(self.options.kbd_type.as_deref().unwrap_or_default(), false)
+            }
             Descriptor::CodePage | Descriptor::CharSet => {
                 let n = if matches!(self.descriptor(index), Descriptor::CodePage) {
                     self.options.code_page
@@ -406,21 +399,17 @@ impl Provider for PreparedProvider<'_> {
                     self.options.char_set
                 }
                 .unwrap_or(0);
-                let mut buffer = ryu_js::Buffer::new();
-                writer.raw(buffer.format(f64::from(n)).as_bytes())
+                writer.raw(n.to_string().as_bytes())
             }
             Descriptor::Custom(i) => {
                 let var = &self.options.user_vars[i];
                 if let Some(raw) = &var.raw {
                     writer.raw(raw)
                 } else {
-                    writer.units(var.value.as_deref().unwrap_or_default(), false, false)
+                    writer.units(var.value.as_deref().unwrap_or_default(), false)
                 }
             }
             Descriptor::Substitute => match (&self.options.auth, self.outcome) {
-                (PreparedAuth::LegacyCleartext { password, .. }, _) => {
-                    writer.units(password, true, true)
-                }
                 (PreparedAuth::Substitute { .. }, Some(AuthOutcome::Ready { substitute, .. })) => {
                     writer.escaped(substitute)
                 }
@@ -442,7 +431,6 @@ impl Provider for PreparedProvider<'_> {
                     .associated_printer
                     .as_deref()
                     .unwrap_or_default(),
-                false,
                 false,
             ),
         }

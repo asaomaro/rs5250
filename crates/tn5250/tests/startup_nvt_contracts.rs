@@ -1,169 +1,51 @@
 mod support;
-use serde_json::{Value, json};
-use std::collections::BTreeMap;
-use support::{assert_outcome, bytes, cases, restore, undefined, word};
+use serde_json::Value;
+use std::collections::HashSet;
+use support::{bytes, word};
 use ts5250_tn5250::telnet::{
     nvt_text::{NvtCursor, nvt_text_to_wtd},
     startup::{self, StartupResponse, codes},
 };
 use ts5250_tn5250::{Resource, WireError, WireLimits};
-
-/// Only exact signed i32 values enter the typed cursor; JS nonfinite/fractional observations stay separate.
 fn signed(value: &Value) -> i32 {
-    let n = value.as_f64().unwrap();
-    assert!(
-        n.is_finite()
-            && !(n == 0.0 && n.is_sign_negative())
-            && n.fract() == 0.0
-            && n >= f64::from(i32::MIN)
-            && n <= f64::from(i32::MAX)
-    );
-    n as i32
+    i32::try_from(value.as_i64().unwrap()).unwrap()
 }
-/// Preserve raw units when a test value cannot be represented by a well-formed Rust string.
-fn utf16(value: &Value) -> Vec<u16> {
-    value
-        .as_str()
-        .map(|s| s.encode_utf16().collect())
-        .unwrap_or_else(|| {
-            value["$utf16"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(word)
-                .collect()
-        })
-}
-/// Tests project UTF16 explicitly instead of replacing isolated units with U+FFFD.
-fn string(value: &[u16]) -> Value {
-    String::from_utf16(value).map_or_else(|_| json!({"$utf16":value}), |s| json!(s))
-}
-/// Candidate parse projection does not impose either display or printer acceptance policy.
-fn response(value: Option<StartupResponse>) -> Value {
-    value.map_or_else(undefined,|value|json!({"code":string(&value.code),"system":string(&value.system),"device":string(&value.device)}))
-}
-
 #[test]
-fn replay_all_normal_nvt_startup_cases_with_exact_inventory() {
-    let mut counts = BTreeMap::new();
-    for case in cases("nvt_startup") {
-        if case["scope"] != "original_replay" {
-            continue;
-        }
-        let operation = case["operation"].as_str().unwrap();
-        *counts.entry(operation).or_insert(0usize) += 1;
-        let args = restore(&case["args"]);
-        let result = match operation {
-            "nvt" => {
-                let mut cursor = NvtCursor {
-                    pos: signed(&args["pos"]),
-                };
-                nvt_text_to_wtd(
-                    &bytes(&args["bytes"]),
-                    &mut cursor,
-                    word(&args["cols"]),
-                    word(&args["rows"]),
-                    &WireLimits::default(),
-                )
-                .map(|output| json!({"bytes":output,"cursor":cursor.pos}))
-            }
-            "nvt_sequence" => {
-                let mut cursor = NvtCursor::default();
-                let values: Result<Vec<_>, _> = args
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .map(|input| {
-                        nvt_text_to_wtd(&bytes(input), &mut cursor, 80, 24, &WireLimits::default())
-                            .map(|output| json!({"bytes":output,"cursor":cursor.pos}))
-                    })
-                    .collect();
-                values.map(|values| json!(values))
-            }
-            "parseStartupResponse" => Ok(response(startup::parse_startup_response(&bytes(&args)))),
-            _ => panic!("unhandled normal startup/NVT operation"),
-        };
-        assert_outcome(result, &case["outcome"], case["id"].as_str().unwrap());
+fn startup_vocabulary_is_a_unique_code_set_with_three_successes() {
+    let names: HashSet<_> = codes::known_startup_codes()
+        .iter()
+        .map(|code| String::from_utf16(code).unwrap())
+        .collect();
+    assert_eq!(names.len(), 29);
+    assert_eq!(names.len(), codes::known_startup_codes().len());
+    for code in codes::known_startup_codes() {
+        assert!(codes::is_known_startup_code(code));
     }
+    let successes: HashSet<_> = codes::STARTUP_SUCCESS_CODES
+        .iter()
+        .map(|code| String::from_utf16(code).unwrap())
+        .collect();
     assert_eq!(
-        counts,
-        BTreeMap::from([
-            ("nvt", 1552),
-            ("nvt_sequence", 1),
-            ("parseStartupResponse", 563)
-        ])
+        successes,
+        HashSet::from(["I901".to_owned(), "I902".to_owned(), "I906".to_owned()])
     );
-}
-
-#[test]
-fn ordered_code_vocabulary_and_every_saved_meaning_match() {
-    let mut counts = BTreeMap::new();
-    for case in cases("vocabulary") {
-        let operation = case["operation"].as_str().unwrap();
-        if !matches!(
-            operation,
-            "knownStartupCodes" | "STARTUP_SUCCESS_CODES" | "startupCode"
-        ) || case["scope"] != "original_replay"
-        {
-            continue;
-        }
-        *counts.entry(operation).or_insert(0usize) += 1;
-        let args = restore(&case["args"]);
-        let value = match operation {
-            "knownStartupCodes" => json!(
-                codes::known_startup_codes()
-                    .iter()
-                    .map(|code| string(code))
-                    .collect::<Vec<_>>()
-            ),
-            "STARTUP_SUCCESS_CODES" => json!(
-                codes::STARTUP_SUCCESS_CODES
-                    .iter()
-                    .map(|code| string(code))
-                    .collect::<Vec<_>>()
-            ),
-            "startupCode" => {
-                let code = utf16(&args[0]);
-                json!({"meaning":codes::startup_code_meaning(&code),"known":codes::is_known_startup_code(&code),"success":codes::is_success_startup_code(&code)})
-            }
-            _ => unreachable!(),
-        };
-        assert_outcome(Ok(value), &case["outcome"], case["id"].as_str().unwrap());
-    }
-    assert_eq!(
-        counts,
-        BTreeMap::from([
-            ("knownStartupCodes", 1),
-            ("STARTUP_SUCCESS_CODES", 1),
-            ("startupCode", 33)
-        ])
-    );
-    assert_eq!(codes::known_startup_codes().len(), 29);
-    assert_eq!(codes::STARTUP_SUCCESS_CODES.len(), 3);
-    for name in [
-        "constructor",
-        "toString",
-        "hasOwnProperty",
-        "__proto__",
-        "i902",
-        " I902",
-        "",
-    ] {
+    for name in &names {
         let raw: Vec<_> = name.encode_utf16().collect();
-        assert!(!codes::is_known_startup_code(&raw));
-        assert!(!codes::is_success_startup_code(&raw));
         assert_eq!(
-            codes::startup_code_meaning(&raw),
-            "unknown startup response"
+            codes::is_success_startup_code(&raw),
+            successes.contains(name)
         );
     }
-    assert!(!codes::is_known_startup_code(&[0xd800]));
-    assert_eq!(
-        codes::startup_code_meaning(&[0xdc00]),
-        "unknown startup response"
-    );
+    for raw in [
+        vec![],
+        vec![0xd800],
+        vec![73, 57, 57, 57],
+        "unknown".encode_utf16().collect(),
+    ] {
+        assert!(!codes::is_known_startup_code(&raw));
+        assert!(!codes::is_success_startup_code(&raw));
+    }
 }
-
 #[test]
 fn all_3072_independent_acs_nvt_outputs_and_cursors_match() {
     let corrections: Value = serde_json::from_str(include_str!(
@@ -209,16 +91,6 @@ fn limit(error: WireError, expected: Resource, expected_limit: usize) {
 }
 #[test]
 fn invalid_geometry_and_both_budgets_preserve_cursor_on_every_rejection() {
-    for invalid in [
-        json!(-0.0),
-        json!(0.5),
-        json!(2147483648.0),
-        json!(-2147483649.0),
-    ] {
-        assert!(std::panic::catch_unwind(|| signed(&invalid)).is_err());
-    }
-    assert_eq!(signed(&json!(i32::MIN)), i32::MIN);
-    assert_eq!(signed(&json!(i32::MAX)), i32::MAX);
     for (cols, rows) in [(0, 24), (80, 0), (256, 24), (80, 256)] {
         let mut cursor = NvtCursor { pos: 7 };
         assert!(matches!(

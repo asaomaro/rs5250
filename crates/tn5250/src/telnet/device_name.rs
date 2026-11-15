@@ -1,5 +1,5 @@
 //! 原版telnet/device-name.tsの装置名手順をraw UTF16で保持する。
-//! 20261114-native-tn5250-wire D13/D18: binary64 suffixと採番失敗の原子性を分けない。
+//! 20261115-native-fresh-install D2: 固定名は変更せず、ACS特殊記号の採番と失敗原子性を保持する。
 use crate::limits::Budget;
 use crate::text::uppercase;
 use crate::{Resource, Utf16, WireError, WireLimits};
@@ -25,61 +25,16 @@ impl fmt::Debug for DeviceNameEnv {
             .finish()
     }
 }
-/// 特殊記号の有無を検査する。keywordの一致判定や展開は行わない。
-pub fn has_device_name_symbols(pattern: &[u16]) -> bool {
-    pattern
-        .iter()
-        .any(|unit| matches!(unit, 37 | 42 | 61 | 43 | 38))
-}
 /// 装置名のuppercaseとI-dot正規化。入力と結果のunit数を確保前に検査する。
 pub fn upper_device_name(input: &[u16], limits: &WireLimits) -> Result<Utf16, WireError> {
     uppercase(input, limits, true)
 }
-/// plain retryの末尾ASCII数字をbinary64で進める。改行をdotへ吸収しない原版のregex境界。
-pub fn next_device_name(input: &[u16], limits: &WireLimits) -> Result<Option<Utf16>, WireError> {
-    limits.check(Resource::ConfigTextUnits, input.len())?;
-    let numeric = !input.iter().any(|u| matches!(u, 10 | 13 | 0x2028 | 0x2029))
-        && input.last().is_some_and(|u| (48..=57).contains(u));
-    if numeric {
-        let split = input
-            .iter()
-            .rposition(|u| !(48..=57).contains(u))
-            .map_or(0, |i| i + 1);
-        let digits = &input[split..];
-        // ASCIIのみの変換であり、孤立unitを含むprefixをUSVへ修復しない。
-        let ascii: String = digits.iter().map(|u| char::from(*u as u8)).collect();
-        let number = ascii.parse::<f64>().map_err(|_| WireError::InvalidConfig {
-            field: "numeric suffix",
-        })? + 1.0;
-        let mut buffer = ryu_js::Buffer::new();
-        let next = buffer.format(number);
-        if next.len() > digits.len() {
-            return Ok(None);
-        }
-        limits.check(Resource::ConfigTextUnits, input.len())?;
-        let mut output = Vec::with_capacity(input.len());
-        output.extend_from_slice(&input[..split]);
-        output.resize(split + digits.len() - next.len(), 48);
-        output.extend(next.encode_utf16());
-        Ok(Some(output))
-    } else if input.len() < 10 {
-        let length = limits.checked_add(Resource::ConfigTextUnits, input.len(), 1)?;
-        let mut output = Vec::with_capacity(length);
-        output.extend_from_slice(input);
-        output.push(50);
-        Ok(Some(output))
-    } else {
-        Ok(None)
-    }
-}
-
 #[derive(Clone, Copy, Default)]
 struct Progress {
     collision: i32,
     start: i32,
     seeded: bool,
     exhausted: bool,
-    plain_tries: u8,
 }
 pub(crate) struct DeviceNameCheckpoint {
     progress: Progress,
@@ -90,7 +45,6 @@ pub struct DeviceNameGenerator {
     pattern: Utf16,
     env: DeviceNameEnv,
     session: Utf16,
-    retry_plain: bool,
     limits: WireLimits,
     retained_units: usize,
     progress: Progress,
@@ -107,19 +61,13 @@ impl fmt::Debug for DeviceNameGenerator {
 }
 impl DeviceNameGenerator {
     /// 入力全文の総量を検査し、sessionは先頭2unitのsnapshotだけを保持する。
-    pub fn new(
-        pattern: Utf16,
-        env: DeviceNameEnv,
-        retry_plain: bool,
-        limits: WireLimits,
-    ) -> Result<Self, WireError> {
-        Self::with_reserved_units(pattern, env, retry_plain, limits, 0)
+    pub fn new(pattern: Utf16, env: DeviceNameEnv, limits: WireLimits) -> Result<Self, WireError> {
+        Self::with_reserved_units(pattern, env, limits, 0)
     }
     /// PreparedOptionsと同じ領域を二度保持せず、他の設定の占有量だけをheadroomから除く。
     pub(crate) fn with_reserved_units(
         pattern: Utf16,
         mut env: DeviceNameEnv,
-        retry_plain: bool,
         limits: WireLimits,
         reserved_units: usize,
     ) -> Result<Self, WireError> {
@@ -163,7 +111,7 @@ impl DeviceNameGenerator {
         ] {
             retained_units = limits.checked_add(Resource::ConfigTextUnits, retained_units, n)?;
         }
-        // default/prefixを足す派生sessionも、保持総量を通した後だけ確保する（D18/D19）。
+        // default/prefixを足す派生sessionも、保持総量を通した後だけ確保する（20261114-native-tn5250-wire D18/D19）。
         let session: Utf16 = if first.is_empty() {
             vec![65]
         } else if session_len > first.len() {
@@ -179,7 +127,6 @@ impl DeviceNameGenerator {
             pattern,
             env,
             session,
-            retry_plain,
             limits,
             retained_units,
             progress,
@@ -206,34 +153,13 @@ impl DeviceNameGenerator {
         self.progress = checkpoint.progress;
         self.last = checkpoint.last;
     }
-    /// Engineの初回getterは採番前の設定patternを返す（D26）。
-    pub(crate) fn configured_pattern(&self) -> &[u16] {
-        &self.pattern
-    }
     /// 最後に成功した名前を借用する。まだnextしていないときはNone。
     pub fn current(&self) -> Option<&[u16]> {
         self.last.as_deref()
     }
-    /// 名前を進めず再試行の可否を返す。plain候補の予算拒否はfalseへ隠さない。
-    pub fn can_retry(&self) -> Result<bool, WireError> {
-        if self.progress.exhausted {
-            return Ok(false);
-        }
-        if self.pattern.contains(&61) {
-            return Ok(true);
-        }
-        if !self.retry_plain
-            || has_device_name_symbols(&self.pattern)
-            || self.progress.plain_tries >= 5
-        {
-            return Ok(false);
-        }
-        match &self.last {
-            Some(last) => self
-                .name_result(next_device_name(last, &self.name_limits()))
-                .map(|v| v.is_some()),
-            None => Ok(false),
-        }
+    /// 特殊採番が継続できるかを返す。固定名の末尾は変更しない。
+    pub fn can_retry(&self) -> bool {
+        !self.progress.exhausted && self.pattern.contains(&61)
     }
     /// 候補の展開/uppercase/総保持量を確認した後だけ進捗とcurrentを更新する。
     #[expect(
@@ -268,6 +194,7 @@ impl DeviceNameGenerator {
             other => other,
         })
     }
+    /// 同じ展開walkerで設定の可否を事前確認し、成功後だけ採番を反映する。
     fn expand_internal<'a>(
         &'a self,
         progress: &mut Progress,
@@ -280,15 +207,6 @@ impl DeviceNameGenerator {
             .count();
         let has_amp = self.pattern.contains(&38);
         if remaining == 0 && !has_amp {
-            if let Some(last) = self.last.as_ref().filter(|_| self.retry_plain) {
-                if let Some(candidate) =
-                    self.name_result(next_device_name(last, &self.name_limits()))?
-                {
-                    progress.plain_tries = progress.plain_tries.saturating_add(1);
-                    return Ok(Cow::Owned(candidate));
-                }
-                return Ok(Cow::Borrowed(last));
-            }
             return Ok(Cow::Borrowed(&self.pattern));
         }
         let equals = self.pattern.iter().filter(|u| **u == 61).count();
@@ -446,7 +364,6 @@ mod tests {
                 collision_random: Some(0.5),
                 ..DeviceNameEnv::default()
             },
-            false,
             WireLimits {
                 max_config_text_units: 11,
                 ..WireLimits::default()
@@ -465,7 +382,6 @@ mod tests {
             assert_eq!(generator.progress.start, 0);
             assert!(!generator.progress.seeded);
             assert!(!generator.progress.exhausted);
-            assert_eq!(generator.progress.plain_tries, 0);
             assert_eq!(generator.current(), None);
         }
     }

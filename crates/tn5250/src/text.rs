@@ -1,25 +1,6 @@
 //! 20261114-native-tn5250-wire designのraw UTF16処理。
-//! 単unit/JS codepoint先頭unitを区別し、孤立surrogateとJava trimの集合を修復しない。
+//! ACSのunit低byte化とJava trimを保持し、孤立unitを暗黙に修復しない。
 use crate::{Resource, Utf16, WireError, WireLimits};
-
-/// JS for-ofと同じ、1 codepointまたは孤立unitの元sliceを順に借用する。
-pub fn code_points(mut input: &[u16]) -> impl Iterator<Item = &[u16]> {
-    std::iter::from_fn(move || {
-        let first = *input.first()?;
-        let length = if (0xd800..=0xdbff).contains(&first)
-            && input
-                .get(1)
-                .is_some_and(|lo| (0xdc00..=0xdfff).contains(lo))
-        {
-            2
-        } else {
-            1
-        };
-        let (point, rest) = input.split_at(length);
-        input = rest;
-        Some(point)
-    })
-}
 
 /// Java String.trimのunit<=0020だけを両端から除き、NBSP/NEL等を残す。
 pub fn java_trim(mut input: &[u16]) -> &[u16] {
@@ -32,7 +13,7 @@ pub fn java_trim(mut input: &[u16]) -> &[u16] {
     input
 }
 
-/// LegacyCleartextの末尾ASCII spaceだけを除き、TABや先頭spaceを残す。
+/// Substituteの有効性判定で末尾ASCII spaceだけを除き、TABや先頭spaceを残す。
 pub fn trim_end_ascii_spaces(mut input: &[u16]) -> &[u16] {
     while input.last() == Some(&0x20) {
         input = &input[..input.len() - 1];
@@ -92,18 +73,6 @@ pub fn low8_units(
     limits.check(Resource::ConfigTextUnits, input.len())?;
     limits.check(output_resource, input.len())?;
     Ok(input.iter().map(|unit| *unit as u8).collect())
-}
-
-/// 原版LegacyCleartext用。補助文字の後半unitを使わない既存の明示拡張を維持する。
-pub fn low8_codepoint_heads(
-    input: &[u16],
-    limits: &WireLimits,
-    output_resource: Resource,
-) -> Result<Vec<u8>, WireError> {
-    limits.check(Resource::ConfigTextUnits, input.len())?;
-    let length = code_points(input).count();
-    limits.check(output_resource, length)?;
-    Ok(code_points(input).map(|point| point[0] as u8).collect())
 }
 
 /// uppercaseの出力unit数だけを無確保で検査し、複数設定の総量を先に確認できるようにする。

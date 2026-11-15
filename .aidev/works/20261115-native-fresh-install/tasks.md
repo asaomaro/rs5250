@@ -21,8 +21,8 @@ ACS正典のbyte/unit/auth/特殊装置名、SCS history/罫線/読みを維持�
       対象: `crates/ebcdic/src/{text,tables,codec,catalog}.rs`, `data/metadata.json`, Cargo manifest/lock, `scripts/generate-ebcdic-tables.py`, `tests/contracts.rs`, Unicode notice / 根拠: research A2 F4–F7
       依存: T1
       AC: AC2, AC4, AC5
-- [ ] T3: TNの旧retry/平文拡張/JS表記/観測adapterを除きnative wire試験へ更新する
-      対象: `crates/tn5250/src/telnet/{device_name,environment,options,engine,startup}.rs`, `text.rs`, `protocol/bytes.rs`, examples/tests, Cargo manifest/lock / 根拠: research A3, base-wire-audit
+- [x] T3: TNの旧retry/平文拡張/JS表記/観測adapterを除きnative wire試験へ更新する
+      対象: `crates/tn5250/src/telnet/{device_name,environment,options,engine,startup}.rs`, `text.rs`, `protocol/{bytes,constants,gds}.rs`（constantsは比較map、gdsは説明のみ）, examples/tests, Cargo manifest/lock / 根拠: research A3, base-wire-audit
       依存: T2
       AC: AC2, AC4, AC5
 - [ ] T4: SCS旧glyph二重表現を撤去し全consumer・通常試験・両OS GUI資産を同期する

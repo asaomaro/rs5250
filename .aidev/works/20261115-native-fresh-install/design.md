@@ -26,7 +26,7 @@ base/ebcdic/scs/tn5250/server、通常test/examples、SCS共有GUI harness、tab
 - 保存用text APIはString/&strとし不正UTF16配列を受ける入口を持たない（coding D7）。UTFbyte decodeは不正をInvalidTextで拒否しlossy補修しない。lower codecのunmappableは一Unicode scalarにつき一置換（不正unitは各一置換）に統一。wire上のUTF16/DBCS状態は維持
 - `can_encode_ccsid`は932/943もtrue、旧DecodeOnly errorを削除。encoding_rs依存を除く。生成器は旧Node oracleを必須入力にせず、数値資料とhash/方向/noticeを記録する。既存EBCDIC/OEM/300差分の実mappingは変更理由がないので維持
 ### TN
-- DeviceNameGeneratorからretry_plain引数/状態/next_device_name/helperを除去。固定名は固定名のままでretry=false。special token採番とentropyは維持。装置getterは生成成功後のcurrentだけ
+- DeviceNameGeneratorからretry_plain引数/状態/next_device_name/helperを除去。固定名は固定名のままでretry=false。失敗しないcan_retry照会はboolで返す（D10）。special token採番とentropyは維持。装置getterは生成成功後のcurrentだけ
 - AuthModeはNone/Substitute。LegacyCleartextとhead-low8、retry_device_name optionを除去。closed JSON probeもこれらを拒否。コードページu32は整数10進。startup一覧は集合として定義しJS列挙順を保証しない
 - ByteReader::u16は2byte不足ならoffset不変。正常BE/GDS範囲検査を維持
 ### SCS

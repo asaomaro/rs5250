@@ -1,13 +1,6 @@
 //! Original anchors: packages/tn5250/src/protocol/constants.ts and telnet/constants.ts exports.
 //! Numeric facts saved by the original oracle; names do not imply implemented screen commands.
-//! Nested modules own each value and EXPORTS permits complete named comparisons without serde.
-
-/// A named numeric export or a named group of numeric exports.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum NumericExport {
-    Value(u16),
-    Map(&'static [(&'static str, u16)]),
-}
+//! 20261115-native-fresh-install D9: typed constants remain; comparison-only export reflection is removed.
 
 /// AID wire vocabulary.
 pub mod aid {
@@ -381,20 +374,8 @@ pub mod order {
 }
 /// Numeric UNMAPPABLE wire value.
 pub const UNMAPPABLE: u8 = 0x1f;
-/// All exports, including every nested named value.
-pub const EXPORTS: &[(&str, NumericExport)] = &[
-    ("AID", NumericExport::Map(aid::ALL)),
-    ("COMMAND", NumericExport::Map(command::ALL)),
-    ("ESC", NumericExport::Value(ESC as u16)),
-    ("FFW", NumericExport::Map(ffw::ALL)),
-    ("GDS_TYPE", NumericExport::Value(GDS_TYPE)),
-    ("HDR_FLAG", NumericExport::Map(hdr_flag::ALL)),
-    ("OPCODE", NumericExport::Map(opcode::ALL)),
-    ("ORDER", NumericExport::Map(order::ALL)),
-    ("UNMAPPABLE", NumericExport::Value(UNMAPPABLE as u16)),
-];
 
-/// Telnet facts stay here until the later engine owns receive state.
+/// Telnet wire values are shared by framing and the engine.
 pub mod telnet {
     /// CMD wire vocabulary.
     pub mod cmd {
@@ -462,26 +443,9 @@ pub mod telnet {
     pub const TT_IS: u8 = 0x0;
     /// Numeric TT_SEND wire value.
     pub const TT_SEND: u8 = 0x1;
-    /// All exports, including every nested named value.
-    pub const EXPORTS: &[(&str, super::NumericExport)] = &[
-        ("CMD", super::NumericExport::Map(cmd::ALL)),
-        ("ENV_ESC", super::NumericExport::Value(ENV_ESC as u16)),
-        ("ENV_IS", super::NumericExport::Value(ENV_IS as u16)),
-        ("ENV_SEND", super::NumericExport::Value(ENV_SEND as u16)),
-        (
-            "ENV_USERVAR",
-            super::NumericExport::Value(ENV_USERVAR as u16),
-        ),
-        ("ENV_VALUE", super::NumericExport::Value(ENV_VALUE as u16)),
-        ("ENV_VAR", super::NumericExport::Value(ENV_VAR as u16)),
-        ("IAC", super::NumericExport::Value(IAC as u16)),
-        ("OPT", super::NumericExport::Map(opt::ALL)),
-        ("TT_IS", super::NumericExport::Value(TT_IS as u16)),
-        ("TT_SEND", super::NumericExport::Value(TT_SEND as u16)),
-    ];
 }
 
-/// Only the saved control-data ranges participate; SO/SI/NUL remain separate bytes.
+/// Control-data ranges exclude SO/SI/NUL, which have separate byte meanings.
 pub const fn is_control_data(byte: u8) -> bool {
     matches!(byte,0x05..=0x0d|0x16..=0x1b)
 }

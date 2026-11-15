@@ -1,23 +1,19 @@
 //! 参照: 原版packages/tn5250/src/telnet/telnet.ts::TelnetOptions/handleSubnegotiation。
 //! ACS NVT5250::getHostDeviceOptionsのUSER正規化は20261114-native-tn5250-wire D22に従う。
 //! 設定の入力量と実保持量を分け、認証秘密を必要な経路だけへ残す。
-//! 20261114-native-tn5250-wire D4/D18/D19: cleartextは明示指定で、device領域を二重課金しない。
+//! 20261115-native-fresh-install D2: 認証はNone/Substituteのみ。device領域を二重課金しない。
 use super::device_name::{DeviceNameEnv, DeviceNameGenerator};
 use crate::limits::Budget;
 use crate::text::{java_trim, trim_end_ascii_spaces, uppercase, uppercase_length};
 use crate::{Resource, UserVar, Utf16, WireError, WireLimits};
 use std::fmt;
 
-/// callback不在を暗黙のcleartext選択にしない認証入力。
+/// 認証は外部でsubstituteを計算する明示経路だけを受理する。
 #[derive(Default)]
 pub enum AuthMode {
     #[default]
     None,
     Substitute {
-        user: Utf16,
-        password: Utf16,
-    },
-    LegacyCleartext {
         user: Utf16,
         password: Utf16,
     },
@@ -27,7 +23,6 @@ impl fmt::Debug for AuthMode {
         match self {
             Self::None => f.write_str("None"),
             Self::Substitute { .. } => f.write_str("Substitute { .. }"),
-            Self::LegacyCleartext { .. } => f.write_str("LegacyCleartext { .. }"),
         }
     }
 }
@@ -36,7 +31,6 @@ pub struct TelnetOptions {
     pub terminal_type: Utf16,
     pub device_name: Option<Utf16>,
     pub device_env: DeviceNameEnv,
-    pub retry_device_name: bool,
     pub kbd_type: Option<Utf16>,
     pub code_page: Option<u32>,
     pub char_set: Option<u32>,
@@ -52,7 +46,6 @@ impl TelnetOptions {
             terminal_type,
             device_name: None,
             device_env: DeviceNameEnv::default(),
-            retry_device_name: false,
             kbd_type: None,
             code_page: None,
             char_set: None,
@@ -77,32 +70,28 @@ impl fmt::Debug for TelnetOptions {
 pub enum PreparedAuthKind {
     None,
     Substitute,
-    LegacyCleartext,
 }
 pub(crate) enum PreparedAuth {
     None,
     Substitute { user: Utf16 },
-    LegacyCleartext { user: Utf16, password: Utf16 },
 }
 impl PreparedAuth {
     pub(crate) fn user(&self) -> Option<&[u16]> {
         match self {
             Self::None => None,
-            Self::Substitute { user } | Self::LegacyCleartext { user, .. } => Some(user),
+            Self::Substitute { user } => Some(user),
         }
     }
     fn kind(&self) -> PreparedAuthKind {
         match self {
             Self::None => PreparedAuthKind::None,
             Self::Substitute { .. } => PreparedAuthKind::Substitute,
-            Self::LegacyCleartext { .. } => PreparedAuthKind::LegacyCleartext,
         }
     }
 }
 struct AuthShape<'a> {
     kind: PreparedAuthKind,
     user: &'a [u16],
-    password: &'a [u16],
     user_len: usize,
 }
 impl<'a> AuthShape<'a> {
@@ -111,11 +100,6 @@ impl<'a> AuthShape<'a> {
             AuthMode::None => (PreparedAuthKind::None, &[][..], &[][..]),
             AuthMode::Substitute { user, password } => (
                 PreparedAuthKind::Substitute,
-                user.as_slice(),
-                password.as_slice(),
-            ),
-            AuthMode::LegacyCleartext { user, password } => (
-                PreparedAuthKind::LegacyCleartext,
                 user.as_slice(),
                 password.as_slice(),
             ),
@@ -130,7 +114,6 @@ impl<'a> AuthShape<'a> {
             return Ok(Self {
                 kind: PreparedAuthKind::None,
                 user: &[],
-                password: &[],
                 user_len: 0,
             });
         }
@@ -145,33 +128,20 @@ impl<'a> AuthShape<'a> {
             return Ok(Self {
                 kind: PreparedAuthKind::None,
                 user: &[],
-                password: &[],
                 user_len: 0,
             });
         }
         Ok(Self {
             kind,
             user,
-            password: retained_password,
             user_len,
         })
-    }
-    fn password_units(&self) -> usize {
-        if self.kind == PreparedAuthKind::LegacyCleartext {
-            self.password.len()
-        } else {
-            0
-        }
     }
     fn prepare(self, limits: &WireLimits) -> Result<PreparedAuth, WireError> {
         match self.kind {
             PreparedAuthKind::None => Ok(PreparedAuth::None),
             PreparedAuthKind::Substitute => Ok(PreparedAuth::Substitute {
                 user: uppercase(self.user, limits, false)?,
-            }),
-            PreparedAuthKind::LegacyCleartext => Ok(PreparedAuth::LegacyCleartext {
-                user: uppercase(self.user, limits, false)?,
-                password: self.password.to_vec(),
             }),
         }
     }
@@ -211,8 +181,7 @@ impl PreparedOptions {
         }
         match &options.auth {
             AuthMode::None => {}
-            AuthMode::Substitute { user, password }
-            | AuthMode::LegacyCleartext { user, password } => input.charge_all(&[
+            AuthMode::Substitute { user, password } => input.charge_all(&[
                 (Resource::ConfigTextUnits, user.len()),
                 (Resource::ConfigTextUnits, password.len()),
             ])?,
@@ -233,7 +202,6 @@ impl PreparedOptions {
                 0
             },
             auth.user_len,
-            auth.password_units(),
         ] {
             retained.charge(Resource::ConfigTextUnits, length)?;
         }
@@ -242,7 +210,6 @@ impl PreparedOptions {
             Some(DeviceNameGenerator::with_reserved_units(
                 pattern,
                 options.device_env,
-                options.retry_device_name,
                 limits,
                 retained_without_device,
             )?)
@@ -280,19 +247,11 @@ impl PreparedOptions {
     pub fn device_name(&self) -> Option<&[u16]> {
         self.device.as_ref().and_then(DeviceNameGenerator::current)
     }
-    /// Engine専用の設定fallback。公開current-only getterの意味は変えない（D26）。
-    pub(crate) fn engine_device_name(&self) -> Option<&[u16]> {
-        self.device.as_ref().map(|device| {
-            device
-                .current()
-                .unwrap_or_else(|| device.configured_pattern())
-        })
-    }
-    /// 設定したretry policyを保持し、bounded helperの拒否をfalseへ隠さない。
-    pub fn can_retry_device_name(&self) -> Result<bool, WireError> {
+    /// 特殊装置名の採番可否を問い合わせる。固定名は再試行候補を生成しない。
+    pub fn can_retry_device_name(&self) -> bool {
         self.device
             .as_ref()
-            .map_or(Ok(false), DeviceNameGenerator::can_retry)
+            .is_some_and(DeviceNameGenerator::can_retry)
     }
     /// deviceのreservedに含まれる通常設定を再加算せず、実保持総量を返す。
     pub fn retained_text_units(&self) -> usize {

@@ -1,9 +1,7 @@
 use std::error::Error;
 use ts5250_base::errors::{As400Error, ErrorCode};
 use ts5250_tn5250::limits::Budget;
-use ts5250_tn5250::text::{
-    code_points, java_trim, low8_codepoint_heads, low8_units, trim_end_ascii_spaces, uppercase,
-};
+use ts5250_tn5250::text::{java_trim, low8_units, trim_end_ascii_spaces, uppercase};
 use ts5250_tn5250::{Bytes, Resource, UserVar, WireError, WireLimits};
 
 fn units(value: &str) -> Vec<u16> {
@@ -166,22 +164,8 @@ fn raw_utf16_trim_uppercase_and_byte_paths_keep_distinct_semantics() {
     assert_eq!(trim_end_ascii_spaces(&[32, 65, 9, 32]), &[32, 65, 9]);
     let mixed = [65, 0xd83d, 0xde00, 0xd800, 0xdc00, 0xdc00, 66];
     assert_eq!(
-        code_points(&mixed).collect::<Vec<_>>(),
-        [
-            &[65][..],
-            &[0xd83d, 0xde00],
-            &[0xd800, 0xdc00],
-            &[0xdc00],
-            &[66]
-        ]
-    );
-    assert_eq!(
         low8_units(&mixed, &limits, Resource::OutgoingBytes).unwrap(),
         [65, 0x3d, 0, 0, 0, 0, 66]
-    );
-    assert_eq!(
-        low8_codepoint_heads(&mixed, &limits, Resource::OutgoingBytes).unwrap(),
-        [65, 0x3d, 0, 0, 66]
     );
     let original = [0xd800, 0x00df, 0xfb03, 0x0130, 0xd801, 0xdc28, 0xdc00];
     assert_eq!(
@@ -209,42 +193,6 @@ fn raw_utf16_trim_uppercase_and_byte_paths_keep_distinct_semantics() {
     let mut byte_limit = limits;
     byte_limit.max_outgoing_bytes = 1;
     assert!(low8_units(&[0xd83d, 0xde00], &byte_limit, Resource::OutgoingBytes).is_err());
-    assert_eq!(
-        low8_codepoint_heads(&[0xd83d, 0xde00], &byte_limit, Resource::OutgoingBytes).unwrap(),
-        [0x3d]
-    );
-}
-
-#[test]
-fn saved_typed_uppercase_values_match_without_node_or_lossy_conversion() {
-    let fixture: serde_json::Value =
-        serde_json::from_str(include_str!("../../../contracts/tn5250-wire/fixtures.json")).unwrap();
-    let mut checked = 0;
-    for case in fixture["device"]["cases"].as_array().unwrap() {
-        if case["operation"] != "upperDeviceName" || case["scope"] != "original_replay" {
-            continue;
-        }
-        let input = case["args"]["items"][0]["units"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|n| u16::try_from(n.as_u64().unwrap()).unwrap())
-            .collect::<Vec<_>>();
-        let expected = case["outcome"]["ok"]["units"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|n| u16::try_from(n.as_u64().unwrap()).unwrap())
-            .collect::<Vec<_>>();
-        assert_eq!(
-            uppercase(&input, &WireLimits::default(), true).unwrap(),
-            expected,
-            "{}",
-            case["id"]
-        );
-        checked += 1;
-    }
-    assert_eq!(checked, 21, "typed upperDeviceName fixture coverage");
 }
 
 #[test]

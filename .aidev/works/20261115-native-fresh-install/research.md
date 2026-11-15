@@ -16,6 +16,10 @@
 - F8: SCS `RowDecor.glyphs/OverGlyph` とnative `PaintGlyph` は二重表現でHTMLに旧glyph fallbackがある。通常bodyのpaint=Noneはdecoder自身も生成するので、それを旧入力と誤認して削除しない。lines/rawは読み取り用、h/vは実DGL罫線、paintは重ね順・物理幅を持つ。内部詳細は `scs-audit.md`。fractional座標/scaleは実機意味を持つがNaN/InfとJS exponent書式は不要
 - F9: UTF16は全面的にJS互換とは言えない。CCSID1200系のwire、EBCDIC変換、ACS ENVのUTF16-unit低8bitは必要。公開text入口で不正surrogateを拒否し、低層の物理unit列とは区別する
 
+- F10（T3追調査）: ACS NVT5250.getHostDeviceOptionsはssoType3の明示cleartextも持つ。F3の旧Legacy拡張とACSのmode自体は別物。rootが原典を再読しD8に採否を記録した。TLSを使わない条件と認証方式を混同しない
+
+- F11（T3追実測）: 実ACS AutoDeviceName直接呼出とNVT5250 DEVNAME生成の二経路で、合成固定名TERM/DEV9/DEV99を各5回、別JVM2run観測。全て名前不変、各NVT frameは繰返し/二run同一。実socket/実host認証はしない。root scratch PlainDeviceFacts.javaとwire-cleanup-evidence.jsonが根拠
+
 ## 影響範囲
 base/ebcdic/scs/tn5250/serverのnormal tests・examples、SCS共有JS probe/cases/Linux+Windows wrappers、Cargo依存とtable provenance、親workのAC4/T7/T13およびAGENTS。screen旧契約資産は未使用で旧公開型117memberの維持を目的にしており撤退対象。wire corpus等の実byte例はACS検証済のdomain vectorとして使えるが旧API/JS結果の一致だけを合格理由にしない
 

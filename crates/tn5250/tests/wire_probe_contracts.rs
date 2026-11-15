@@ -241,6 +241,7 @@ fn engine_tokens_auth_completion_and_dispatch_shutdown_are_explicit() {
     let job = json!({"family":"engine","options":{"terminal_type":[84],"device_name":[68,61],"send_conf_rec":false,"auth":{"kind":"substitute","user":[85],"password":[80]}},"steps":[{"op":"feed","bytes":[255,250,39,1,3,255,240,65]},{"op":"complete_auth","token":0,"outcome":{"kind":"failed","client_seed":[0,0,0,0,0,0,0,0]}},{"op":"complete_auth","token":0,"outcome":{"kind":"failed","client_seed":[0,0,0,0,0,0,0,0]}}]});
     let output = success(json!({"jobs":[job]}));
     let steps = &output["results"][0]["steps"];
+    assert_eq!(steps[0]["device_name"], Value::Null);
     assert_eq!(
         steps[0]["events"][0],
         json!({"kind":"auth_request","token":0,"server_seed":null})
@@ -516,4 +517,47 @@ fn json_numeric_utf16_preserves_lone_units_and_low8_iac_escaping() {
         output["results"][1]["steps"][0]["events"],
         json!([{"kind":"send","bytes":[255,250,24,0,0,255,255,255,240]}])
     );
+}
+
+#[test]
+fn removed_retry_and_plaintext_settings_are_rejected_even_when_well_typed() {
+    for retry in [false, true] {
+        reject(
+            json!({"jobs":[protocol(),{"family":"device","pattern":[65],"retry":retry,"steps":[]}]}),
+        );
+        reject(
+            json!({"jobs":[protocol(),{"family":"engine","options":{"terminal_type":[84],"retry_device_name":retry},"steps":[]}]}),
+        );
+    }
+    reject(
+        json!({"jobs":[protocol(),{"family":"engine","options":{"terminal_type":[84],"auth":{"kind":"legacy_cleartext","user":[85],"password":[80]}},"steps":[]}]}),
+    );
+}
+
+#[test]
+fn compiled_fixed_device_declarations_stay_identical_across_requests() {
+    // Root's wire-cleanup-evidence.json measures these synthetic names through both ACS paths.
+    let request = vec![255, 250, 39, 1, 3, 68, 69, 86, 78, 65, 77, 69, 255, 240];
+    let names = ["TERM", "DEV9", "DEV99"];
+    let jobs:Vec<_>=names.iter().map(|name| {
+        let mut steps=vec![json!({"op":"feed","bytes":[]})];
+        steps.extend((0..5).map(|_|json!({"op":"feed","bytes":request})));
+        json!({"family":"engine","options":{"terminal_type":[84],"device_name":name.encode_utf16().collect::<Vec<_>>(),"send_conf_rec":false},"steps":steps})
+    }).collect();
+    let output = success(json!({"jobs":jobs}));
+    for (index, name) in names.iter().enumerate() {
+        let steps = output["results"][index]["steps"].as_array().unwrap();
+        assert_eq!(steps[0]["device_name"], Value::Null);
+        let mut expected = vec![255, 250, 39, 0, 3, 68, 69, 86, 78, 65, 77, 69, 1];
+        expected.extend(name.as_bytes());
+        expected.extend([255, 240]);
+        for step in &steps[1..] {
+            assert_eq!(step["events"], json!([{"kind":"send","bytes":expected}]));
+            assert_eq!(
+                step["device_name"],
+                json!(name.encode_utf16().collect::<Vec<_>>())
+            );
+            assert_eq!(step["closed"], false);
+        }
+    }
 }

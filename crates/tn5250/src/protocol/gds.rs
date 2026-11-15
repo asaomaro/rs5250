@@ -10,7 +10,7 @@ use super::{
 use crate::{Resource, WireError};
 use std::fmt;
 
-/// Legacy five decoded flag bits; unrecognized bits remain separately available on ParsedRecord.
+/// Five recognized header flags; ParsedRecord also preserves all received raw flag bits.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct RecordHeaderFlags {
     pub err: bool,
@@ -20,7 +20,7 @@ pub struct RecordHeaderFlags {
     pub hlp: bool,
 }
 impl RecordHeaderFlags {
-    /// Decode only legacy bits while ParsedRecord separately retains all original bits.
+    /// Decode recognized flags without discarding unknown bits from the parsed record.
     fn from_byte(value: u8) -> Self {
         Self {
             err: value & hdr_flag::ERR != 0,
@@ -59,7 +59,7 @@ impl fmt::Debug for ParsedRecord<'_> {
             .finish()
     }
 }
-/// Parse length before type/header details to preserve original error priority and messages.
+/// Validate LL before the remaining header so field reads stay within a complete record.
 pub fn parse_record(record: &[u8]) -> Result<ParsedRecord<'_>, WireError> {
     let mut reader = ByteReader::new(record);
     let ll = reader.u16()?;

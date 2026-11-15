@@ -1,7 +1,7 @@
 mod support;
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, VecDeque};
-use support::{bytes, cases, observe, restore, same_value, size, undefined, word};
+use std::collections::BTreeMap;
+use support::{bytes, size, word};
 use ts5250_tn5250::telnet::{
     device_name::DeviceNameEnv,
     engine::{AuthToken, TelnetEngine, WireEvent},
@@ -13,97 +13,50 @@ fn u(text: &str) -> Vec<u16> {
     text.encode_utf16().collect()
 }
 fn text(value: &Value) -> Vec<u16> {
-    if let Some(values) = value.as_array() {
-        values.iter().map(word).collect()
-    } else {
-        value.as_str().map_or_else(
-            || {
-                value["$utf16"]
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .map(word)
-                    .collect()
-            },
-            u,
-        )
-    }
-}
-fn string(value: &[u16]) -> Value {
-    String::from_utf16(value).map_or_else(|_| json!({"$utf16":value}), |s| json!(s))
+    value.as_array().unwrap().iter().map(word).collect()
 }
 fn optional(value: &Value) -> Option<Vec<u16>> {
-    (!value.is_null() && value.get("$undefined").is_none()).then(|| text(value))
+    (!value.is_null()).then(|| text(value))
 }
-fn field<'a>(value: &'a Value, camel: &str, snake: &str) -> &'a Value {
-    value
-        .get(camel)
-        .or_else(|| value.get(snake))
-        .unwrap_or(&Value::Null)
-}
-/// Read only synthetic options; auth selection is explicit for both old callback and typed goals.
-fn options(value: &Value, substitute: bool) -> TelnetOptions {
-    let mut out = TelnetOptions::new(
-        optional(field(value, "terminalType", "terminal_type")).unwrap_or_else(|| u("IBM-3179-2")),
-    );
-    out.device_name = optional(field(value, "deviceName", "device_name"));
-    out.kbd_type = optional(field(value, "kbdType", "kbd_type"));
-    out.code_page = field(value, "codePage", "code_page")
-        .as_f64()
-        .map(|_| u32::try_from(size(field(value, "codePage", "code_page"))).unwrap());
-    out.char_set = field(value, "charSet", "char_set")
-        .as_f64()
-        .map(|_| u32::try_from(size(field(value, "charSet", "char_set"))).unwrap());
-    out.send_conf_rec = field(value, "sendConfRec", "send_conf_rec")
-        .as_bool()
-        .unwrap_or(true);
-    out.associated_printer = optional(field(value, "associatedPrinter", "associated_printer"));
-    out.retry_device_name = field(value, "deviceNameRetry", "retry_device_name")
-        .as_bool()
-        .unwrap_or(false);
-    let env = field(value, "deviceNameEnv", "device_env");
+/// Independent target data uses native snake_case settings, never old callbacks or aliases.
+fn options(value: &Value) -> TelnetOptions {
+    let mut out =
+        TelnetOptions::new(optional(&value["terminal_type"]).unwrap_or_else(|| u("IBM-3179-2")));
+    out.device_name = optional(&value["device_name"]);
+    out.kbd_type = optional(&value["kbd_type"]);
+    out.code_page = value["code_page"]
+        .as_u64()
+        .map(|v| u32::try_from(v).unwrap());
+    out.char_set = value["char_set"]
+        .as_u64()
+        .map(|v| u32::try_from(v).unwrap());
+    out.send_conf_rec = value["send_conf_rec"].as_bool().unwrap_or(true);
+    out.associated_printer = optional(&value["associated_printer"]);
+    let env = &value["device_env"];
     out.device_env = DeviceNameEnv {
         printer: env["printer"].as_bool().unwrap_or(false),
-        session: optional(field(env, "sessionName", "session")),
-        computer: optional(field(env, "computerName", "computer")),
-        user: optional(field(env, "userName", "user")),
-        start_index: field(env, "startIndex", "start_index")
-            .as_f64()
-            .map_or(0, |_| {
-                u8::try_from(size(field(env, "startIndex", "start_index"))).unwrap()
-            }),
-        collision_random: field(env, "random", "collision_random").as_f64(),
+        session: optional(&env["session"]),
+        computer: optional(&env["computer"]),
+        user: optional(&env["user"]),
+        start_index: env["start_index"]
+            .as_u64()
+            .map_or(0, |n| u8::try_from(n).unwrap()),
+        collision_random: env["collision_random"].as_f64(),
     };
-    if let Some(vars) = field(value, "userVars", "user_vars").as_array() {
+    if let Some(vars) = value["user_vars"].as_array() {
         out.user_vars = vars
             .iter()
             .map(|var| UserVar {
                 name: text(&var["name"]),
                 value: optional(&var["value"]),
-                raw: var
-                    .get("raw")
-                    .filter(|v| !v.is_null() && v.get("$undefined").is_none())
-                    .map(bytes),
+                raw: var.get("raw").filter(|v| !v.is_null()).map(bytes),
             })
             .collect();
     }
-    if value.get("user").is_some() || value.get("password").is_some() {
-        let user = optional(&value["user"]).unwrap_or_default();
-        let password = optional(&value["password"]).unwrap_or_default();
-        out.auth = if substitute {
-            AuthMode::Substitute { user, password }
-        } else {
-            AuthMode::LegacyCleartext { user, password }
-        };
-    }
-    if let Some(kind) = value["auth"]["kind"].as_str() {
-        let user = value["auth"].get("user").map_or_else(Vec::new, text);
-        let password = value["auth"].get("password").map_or_else(Vec::new, text);
-        out.auth = match kind {
-            "None" => AuthMode::None,
-            "Substitute" => AuthMode::Substitute { user, password },
-            "LegacyCleartext" => AuthMode::LegacyCleartext { user, password },
-            _ => panic!("unknown synthetic auth"),
+    if value["auth"]["kind"] == "Substitute" {
+        out.auth = AuthMode::Substitute {
+            user: text(&value["auth"]["user"]),
+            password: text(&value["auth"]["password"]),
         };
     }
     out
@@ -130,144 +83,6 @@ fn ready() -> AuthOutcome {
         client_seed: [0, 1, 2, 3, 255, 5, 6, 7],
         substitute: vec![255, 0, 1, 2, 3, 90],
     }
-}
-fn state(engine: &TelnetEngine) -> Result<Value, WireError> {
-    Ok(
-        json!({"deviceName":engine.device_name().map_or_else(undefined,string),"canRetry":engine.can_retry_device_name()?}),
-    )
-}
-/// Original logs retain each transport.send frame; no coalescing or byte rewriting is used here.
-fn source_events(
-    input: Vec<WireEvent>,
-    step: usize,
-    events: &mut Vec<Value>,
-    tokens: &mut VecDeque<AuthToken>,
-) {
-    for event in input {
-        events.push(match event {
-            WireEvent::Send(bytes) => json!({"step":step,"kind":"send","bytes":bytes.as_slice()}),
-            WireEvent::Record(bytes) => {
-                json!({"step":step,"kind":"record","bytes":bytes.as_slice()})
-            }
-            WireEvent::NvtText(bytes) => json!({"step":step,"kind":"nvt","bytes":bytes.as_slice()}),
-            WireEvent::AuthRequest { token, server_seed } => {
-                tokens.push_back(token);
-                json!({"step":step,"kind":"auth-request","seed":server_seed.unwrap().to_vec()})
-            }
-        });
-    }
-}
-/// Promise resolve returns before its microtask mutates naming. Snapshot that caller point explicitly;
-/// Rust complete_auth's after-call state is asserted separately, rather than replacing any output event.
-fn replay_source(
-    case: &Value,
-    operations: &mut BTreeMap<String, usize>,
-    snapshots: &mut usize,
-) -> Value {
-    let args = restore(&case["args"]);
-    let mut engine = TelnetEngine::new(
-        options(&args["options"], args.get("auth").is_some()),
-        WireLimits::default(),
-    )
-    .unwrap();
-    let mut events = vec![];
-    let mut results = vec![];
-    let mut tokens = VecDeque::new();
-    for (step, operation) in args["operations"].as_array().unwrap().iter().enumerate() {
-        let op = operation["op"].as_str().unwrap();
-        *operations.entry(op.to_owned()).or_default() += 1;
-        let result = match op {
-            "feed" => engine.feed(&bytes(&operation["bytes"])).map(|output| {
-                source_events(output, step, &mut events, &mut tokens);
-            }),
-            "send" => engine
-                .send_record(&bytes(&operation["bytes"]))
-                .map(|output| {
-                    events.push(json!({"step":step,"kind":"send","bytes":output}));
-                }),
-            "close" => {
-                engine.close();
-                events.push(json!({"step":step,"kind":"transport-close"}));
-                Ok(())
-            }
-            "resolve" | "reject" => {
-                let before = state(&engine);
-                *snapshots += 1;
-                let token = tokens.pop_front().unwrap();
-                let outcome = if op == "resolve" {
-                    ready()
-                } else {
-                    AuthOutcome::Failed {
-                        client_seed: [3, 20, 37, 54, 71, 88, 105, 122],
-                    }
-                };
-                let output = engine.complete_auth(token, outcome).unwrap();
-                source_events(output, step, &mut events, &mut tokens);
-                results.push(json!({"step":step,"outcome":observe(before)}));
-                continue;
-            }
-            _ => panic!("unexpected normal source operation"),
-        };
-        results.push(json!({"step":step,"outcome":observe(result.and_then(|()|state(&engine)))}));
-    }
-    json!({"events":events,"results":results,"unhandled":[],"pending":tokens.len()})
-}
-#[test]
-fn every_1451_normal_source_trace_retains_frame_boundaries_and_microtask_snapshot_points() {
-    let mut count = 0;
-    let mut snapshots = 0;
-    let mut operations = BTreeMap::new();
-    let mut excluded = BTreeMap::new();
-    let mut correction_groups = BTreeMap::new();
-    for case in cases("telnet") {
-        if case["scope"] != "original_replay" {
-            if case["scope"] == "intentional_correction" {
-                *correction_groups
-                    .entry(case["correction_group"].as_str().unwrap())
-                    .or_insert(0usize) += 1;
-            }
-            *excluded
-                .entry(case["scope"].as_str().unwrap())
-                .or_insert(0usize) += 1;
-            continue;
-        }
-        let actual = observe(Ok(replay_source(case, &mut operations, &mut snapshots)));
-        assert!(
-            same_value(&actual, &case["outcome"]),
-            "source {}",
-            case["id"]
-        );
-        count += 1;
-    }
-    assert_eq!(count, 1451);
-    assert_eq!(
-        excluded,
-        BTreeMap::from([("intentional_correction", 659), ("js_observation", 6)])
-    );
-    // Old outcomes remain saved; these families compare against independent goals below instead.
-    assert_eq!(
-        correction_groups,
-        BTreeMap::from([
-            ("sb-control", 559),
-            ("option-duplex", 66),
-            ("pre-neg-eor", 12),
-            ("close-auth", 11),
-            ("auth-missing-seed", 9),
-            ("nvt-reentrant", 1),
-            ("limits", 1)
-        ])
-    );
-    assert_eq!(snapshots, 39);
-    assert_eq!(
-        operations,
-        BTreeMap::from([
-            ("feed".to_owned(), 1476),
-            ("send".to_owned(), 256),
-            ("close".to_owned(), 62),
-            ("resolve".to_owned(), 37),
-            ("reject".to_owned(), 2)
-        ])
-    );
 }
 fn engine() -> TelnetEngine {
     TelnetEngine::new(TelnetOptions::new(u("IBM-3179-2")), WireLimits::default()).unwrap()
@@ -553,8 +368,7 @@ fn run_steps(case: &Value) {
         match op {
             "new" => {
                 selected = step["engine"].as_str().unwrap_or("a").to_owned();
-                let result =
-                    TelnetEngine::new(options(&step["options"], false), limits(&step["limits"]));
+                let result = TelnetEngine::new(options(&step["options"]), limits(&step["limits"]));
                 match result {
                     Ok(engine) => {
                         engines.insert(selected.clone(), engine);
@@ -680,10 +494,11 @@ fn independent_mode_auth_frame_and_engine_resource_steps_keep_order_and_fatal_at
 fn complete_auth_returns_updated_getter_and_retains_frame_count_semantics() {
     let opts = options(
         &json!({"device_name":[68,61],"auth":{"kind":"Substitute","user":[85],"password":[80]}}),
-        false,
     );
     let mut engine = TelnetEngine::new(opts, WireLimits::default()).unwrap();
-    assert_eq!(engine.device_name(), Some(&[68, 61][..]));
+    assert_eq!(engine.device_name(), None);
+    assert!(engine.can_retry_device_name());
+    assert_eq!(engine.device_name(), None);
     let events = engine.feed(&[255, 250, 39, 1, 3, 255, 240]).unwrap();
     let token = match &events[0] {
         WireEvent::AuthRequest { token, .. } => token.clone(),
@@ -691,6 +506,7 @@ fn complete_auth_returns_updated_getter_and_retains_frame_count_semantics() {
     };
     engine.complete_auth(token, ready()).unwrap();
     assert_eq!(engine.device_name(), Some(&[68, 48][..]));
+    assert!(engine.can_retry_device_name());
     let events = engine.feed(PREFIX).unwrap();
     assert_eq!(events.len(), 2);
     assert!(
@@ -729,7 +545,7 @@ fn independent_env_and_unicode_targets_survive_full_engine_framing() {
         for case in family["cases"].as_array().unwrap() {
             let input = &case["input"];
             let (opts, request) = if id == "environment_information_preservation" {
-                let opts = options(&input["options"], false);
+                let opts = options(&input["options"]);
                 let mut request = vec![255, 250];
                 for byte in bytes(&input["environment_request"]) {
                     request.push(byte);

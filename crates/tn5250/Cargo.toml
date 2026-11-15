@@ -8,8 +8,6 @@ license.workspace = true
 [dependencies]
 ts5250-base = { path = "../base" }
 ts5250-ebcdic = { path = "../ebcdic" }
-ryu-js = "=1.0.3"
 
 [dev-dependencies]
 serde_json = { workspace = true, features = ["float_roundtrip"] }
-sha2 = "=0.10.9"

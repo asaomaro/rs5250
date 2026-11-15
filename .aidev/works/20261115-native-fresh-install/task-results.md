@@ -17,3 +17,11 @@
 - 最終形の変異3種（819を旧Windows1252へ戻す、末尾DBCS byte黙殺、MBCS未定義文字の出力黙殺）を実assertionが検出、全sourceをbyte完全復旧して最終13件再pass。D7前のlossy-unit変異は最終形の件数に含めない
 - taskcheck round1/round2とも独立CHECK ok/FINDINGS0。第二roundはString APIへの規則変更を再点検したもの
 - encoding_rsと不要な三つのtransitive entryをlockから撤去。旧819生成表も撤去。全体GUI/実機機能の合格はまだ主張せずT6/後続workへ
+
+## T3: native TN wire（2026-11-15）
+- Linux/Windows: examples事前build＋all-targets67件fail0（unit2/device6/engine-safety14/ENV12/foundation5/protocol5/startup-NVT4/telnet8/compiled-probe10/example1）。両OS clippy -D warnings/fmtも成功。Windows driver `/tmp/ts5250-fresh-tn-windows.py`、cache fresh-tn-wire-*。
+- 旧source fixture/tag/RLE/Promise観測点/旧API完全inventory依存をnormal testsから撤去。独立option3070/frame265/SB256/NVT3072とdevice/ENV/Unicode/auth/mode/各cut/budget/lifetimeのdomain検査は保持。これらのvector件数をcargo試験件数へ足さない
+- rootはACS AutoDeviceName/実NVTの固定名を二経路×5反復×別JVM2runで観測し、全不変を確認。新compiled wire_probeをNode無しPATHで実行し、3名各5応答がその実ACS生成frameと同一、生成前getter None、旧option/auth種別がstdout無しで拒否されることを確認。根拠wire-cleanup-evidence.json、scratch `/tmp/ts5250-fresh-T3-probe.py`
+- 変異4種（u16 partial advance、固定suffix付加、初期getterへのconfigured fallback、旧平文alias受付）を試験が検出し全source byte復旧、example再build後に最終67件pass。独立taskcheck T3 round1はCHECK ok/FINDINGS0
+- can_retry照会はbool、実named constants/domain lists保持、比較専用NumericExport/EXPORTS撤去、不要ryu-js/sha2 crate依存除去。SCSにryu-js、desktop依存にsha2があるためlock全体から消えたとは主張しない
+- ACSに明示cleartext自体が無いとは主張せずD8に採否を記録。実socket/host認証/Session/UIはこのtaskでは未検証

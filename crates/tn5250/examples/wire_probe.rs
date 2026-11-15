@@ -290,15 +290,11 @@ fn auth(value: Option<&Value>) -> Result<AuthMode> {
             object(value, &["kind"])?;
             Ok(AuthMode::None)
         }
-        "substitute" | "legacy_cleartext" => {
+        "substitute" => {
             let map = object(value, &["kind", "user", "password"])?;
             let user = units(map, "user")?;
             let password = units(map, "password")?;
-            Ok(if kind == "substitute" {
-                AuthMode::Substitute { user, password }
-            } else {
-                AuthMode::LegacyCleartext { user, password }
-            })
+            Ok(AuthMode::Substitute { user, password })
         }
         _ => Err(()),
     }
@@ -311,7 +307,6 @@ fn options(value: &Value) -> Result<TelnetOptions> {
             "terminal_type",
             "device_name",
             "device_env",
-            "retry_device_name",
             "kbd_type",
             "code_page",
             "char_set",
@@ -324,7 +319,6 @@ fn options(value: &Value) -> Result<TelnetOptions> {
     let mut result = TelnetOptions::new(units(map, "terminal_type")?);
     result.device_name = optional_units(map, "device_name")?;
     result.device_env = environment(map.get("device_env"))?;
-    result.retry_device_name = boolean(map, "retry_device_name", false)?;
     result.kbd_type = optional_units(map, "kbd_type")?;
     result.code_page = optional_u32(map, "code_page")?;
     result.char_set = optional_u32(map, "char_set")?;
@@ -438,13 +432,9 @@ fn protocol(value: &Value, out: &mut Output) -> Result<()> {
 }
 /// Execute a bounded sequence on one generator, preserving retry/current distinctions.
 fn device(value: &Value, out: &mut Output) -> Result<()> {
-    let map = object(
-        value,
-        &["family", "pattern", "env", "retry", "steps", "limits"],
-    )?;
+    let map = object(value, &["family", "pattern", "env", "steps", "limits"])?;
     let pattern = units(map, "pattern")?;
     let env = environment(map.get("env"))?;
-    let retry = boolean(map, "retry", false)?;
     let limits = limits(map)?;
     let steps = array(map, "steps")?;
     // Validate even steps after a constructor failure, so errors do not open a schema bypass.
@@ -454,7 +444,7 @@ fn device(value: &Value, out: &mut Output) -> Result<()> {
             return Err(());
         }
     }
-    let mut device = match DeviceNameGenerator::new(pattern, env, retry, limits) {
+    let mut device = match DeviceNameGenerator::new(pattern, env, limits) {
         Ok(value) => value,
         Err(error) => return out.error(error),
     };
@@ -477,14 +467,11 @@ fn device(value: &Value, out: &mut Output) -> Result<()> {
                 out.units(device.current())?;
                 out.raw("}")?;
             }
-            "can_retry" => match device.can_retry() {
-                Ok(value) => {
-                    out.raw("{\"can_retry\":")?;
-                    out.boolean(value)?;
-                    out.raw("}")?;
-                }
-                Err(error) => out.error(error)?,
-            },
+            "can_retry" => {
+                out.raw("{\"can_retry\":")?;
+                out.boolean(device.can_retry())?;
+                out.raw("}")?;
+            }
             _ => return Err(()),
         }
     }

@@ -42,3 +42,21 @@
 - 決定: CcsidText.textはString、encode_ccsid_textは&strを受ける。D6の保存encodeで不正unitを検査する案を撤回し、型で不可能にする。decodeの不正UTFbyte検査とlower CodecのrawUTF16は維持。旧array adapter/overloadは作らない
 - 理由 / 代替案: 旧型を残して毎回Stringへ検査/変換するより、新規Rust製品の文字列を直接受ける方が小さく、無意味な旧互換入口も持たない。未定義scalarの置換countは維持し、文字情報を黙殺しない
 - 影響: T2 src/normal tests/capability consumerとscratch probeを新APIへ揃え、taskcheck第二roundで新API全体を再点検。旧lossy-unit変異は最終APIで入力自体が表現不能となるので最終mutation合格数に混ぜず、byte変換/末尾保持/置換の変異を最終形へ再実行する
+
+## D8: 旧Legacy拡張の撤去を、ACSの機能不存在と混同しない
+- 背景: rootはACS NVT5250.getHostDeviceOptions/insertVariable/insertUserとAutoDeviceName5250原典を再読した。ACSに明示ssoType3（cleartext）自体は存在する。以前wire D4もこの事実を記録済で、削除対象のLegacyCleartextはpasswordのcodepoint先頭unit等を保持した旧TS拡張だった
+- 決定: 新規native製品のこのwire APIはNone/Substituteとし、旧Legacy/head-low8の互換受付は撤去する。ACSがcleartext機能を持たないとは主張しない。認証無しからの通常5250 signonと代替認証の機能は維持する
+- 理由 / 代替案: 旧拡張を実ACSと同じ機能と呼んで残す理由は新規ユーザー方針で無くなった。将来明示cleartextが必要になればACSの実wireに基づく独立機能として設計し、旧API互換adapterは作らない。現在の実ホスト要件でそのmodeが必要とは確認されていない
+- 影響: T3説明/試験から「ACSに平文が無い」という誤断定を排除。TLS無しという接続条件と、password substitute方式の有無は別軸であり混同しない。原典の式/コードは写さない
+
+## D9: 旧TS named-export照合のためだけの公開反射mapも撤去する
+- 背景: T3でnormal旧inventory比較を外した結果、protocol/constants.rsのNumericExportと二つのEXPORTS map、sha2 test依存のconsumerが無くなった。rootのcrate内検索でも同map以外の参照は無い
+- 決定: 比較専用enum/mapと不要dev-depをT3で除去する。実protocolのnamed constants、必要なdomain listと変換関数は保持
+- 理由 / 代替案: 旧TSの全export名を列挙するためだけのAPIを、新規Rust製品に残す用途は無い。定数そのものの意味・値を削ることとは分ける
+- 影響: T3対象にconstants.rsを補足。taskcheckでは実定数の値/公開関数を誤って巻き込んでいないか点検する。追加探索1件（本work累計2）として記録
+
+## D10: 失敗しなくなった再試行判定をboolにする
+- 背景: plain suffix retry撤去後のcan_retry/can_retry_device_nameはexhaustedと特殊'='の有無しか調べず、旧budget error経路が無くなった
+- 決定: Generator/PreparedOptions/Engineの判定をboolへ直接変更し、example/testsも同期。旧Result<bool, WireError>を保持するadapterは置かない
+- 理由 / 代替案: 失敗しない照会をfallibleな旧形で残す目的は、新規Rust製品には無い。next生成の実budget/validation errorと照会を分ける
+- 影響: wire/採番/stateは不変。新native型として独立taskcheckで点検する。研究snapshotの旧候補signatureより現在のdesign/決定を優先する

@@ -118,12 +118,12 @@ impl TelnetEngine {
             pending: None,
         })
     }
-    /// Preserve configured-name visibility until the first successful provider evaluation.
+    /// Expose only a successfully generated name; configured patterns are not current devices.
     pub fn device_name(&self) -> Option<&[u16]> {
-        self.options.engine_device_name()
+        self.options.device_name()
     }
     /// Query the shared bounded naming policy without advancing it.
-    pub fn can_retry_device_name(&self) -> Result<bool, WireError> {
+    pub fn can_retry_device_name(&self) -> bool {
         self.options.can_retry_device_name()
     }
     /// Report terminal state; no later feed/send/completion can reopen it.

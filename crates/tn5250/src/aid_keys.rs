@@ -13,7 +13,7 @@ macro_rules! aid_keys {
             pub const ALL:[Self;37]=[$(Self::$variant),+];
             /// Accept exact public names only.
             pub fn parse(value:&str)->Option<Self> {match value {$($name=>Some(Self::$variant),)+_=>None}}
-            /// Return the original public spelling without allocating.
+            /// Return the key name without allocating.
             pub const fn as_str(self)->&'static str {match self {$(Self::$variant=>$name),+}}
             /// Return no byte for a header-only request.
             pub const fn code(self)->Option<u8> {match self {$(Self::$variant=>$code),+}}
