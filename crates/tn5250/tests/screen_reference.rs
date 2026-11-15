@@ -511,3 +511,44 @@ fn retained_navigation_state_survives_absent_progress_fields() {
         assert_eq!(s.previous_input_start(109, &l).unwrap(), Some(expected));
     }
 }
+
+/// Four-column matches retain physical ends while row text emits the scalar only in the lead row.
+#[test]
+fn four_column_search_and_row_text_use_the_full_physical_span() {
+    let l = ScreenLimits::default();
+    let cells = vec![
+        glyph('a', Columns::One),
+        glyph('𠀋', Columns::Four),
+        cell(C::Trail),
+        cell(C::Trail),
+        cell(C::Trail),
+        glyph('b', Columns::One),
+    ];
+    let s = build(2, 3, cells.clone(), vec![]);
+    assert_eq!(s.text(&l).unwrap(), "a𠀋b");
+    assert_eq!(s.row_text(0, &l).unwrap(), "a𠀋");
+    assert_eq!(s.row_text(1, &l).unwrap(), "b");
+    assert_eq!(
+        s.find_text("𠀋", &l).unwrap(),
+        [TextMatch { start: 1, end: 5 }]
+    );
+    assert_eq!(
+        s.find_text("𠀋b", &l).unwrap(),
+        [TextMatch { start: 1, end: 6 }]
+    );
+    assert_eq!(
+        s.find_text("a𠀋", &l).unwrap(),
+        [TextMatch { start: 0, end: 5 }]
+    );
+    let mut cells = cells;
+    cells[4].attribute = DisplayAttribute::new(0x3f).unwrap();
+    let s = build(2, 3, cells, vec![]);
+    assert_eq!(s.text(&l).unwrap(), "a    b");
+    assert_eq!(s.row_text(0, &l).unwrap(), "a  ");
+    assert_eq!(s.row_text(1, &l).unwrap(), "  b");
+    assert!(s.find_text("𠀋", &l).unwrap().is_empty());
+    assert_eq!(
+        s.find_text("    ", &l).unwrap(),
+        [TextMatch { start: 1, end: 5 }]
+    );
+}

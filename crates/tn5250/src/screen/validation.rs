@@ -65,12 +65,12 @@ pub fn check_character_rules(
         CharacterForm::Dbcs => Columns::Two,
         CharacterForm::Unicode { columns } => columns,
     };
-    if columns == Columns::Two && field.len - relative_slot < 2 {
+    if field.len - relative_slot < columns.count() {
         return Err(ScreenError::InvalidPosition);
     }
     match (field.unicode, form) {
         (Some(unicode), CharacterForm::Unicode { columns }) => {
-            if matches!(field.dbcs, DbcsType::Only | DbcsType::Pure) && columns != Columns::Two {
+            if matches!(field.dbcs, DbcsType::Only | DbcsType::Pure) && columns == Columns::One {
                 return Err(ScreenError::DbcsRequired);
             }
             // One scalar is encoded through a stack UTF8 buffer; no input-sized encoded sequence is retained.

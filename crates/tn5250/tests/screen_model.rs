@@ -269,7 +269,7 @@ fn constructor_limits_are_exact_and_include_privacy_cache_work() {
     let l = ScreenLimits::default();
     let g = Geometry::new(1, 2, &l).unwrap();
     // Two scalar: raw2/text4, Trail: raw0/text0; field validation/progress/cache scans3, hidden range1.
-    // Cells validation2 + mask init2 + closure scan2 + pair writes2 + fields3 + hidden range1 =12.
+    // Cells validation2 + mask init2 + closure scan2 + span reads/writes4 + fields3 + hidden range1 =14.
     let cells = vec![glyph('𠀋', Columns::Two), cell(C::Trail)];
     let fields = vec![field(1, 1, true)];
     let exact = ScreenLimits {
@@ -277,7 +277,7 @@ fn constructor_limits_are_exact_and_include_privacy_cache_work() {
         max_fields: 1,
         max_raw_bytes: 2,
         max_text_bytes: 4,
-        max_work: 12,
+        max_work: 14,
         ..l
     };
     assert!(
@@ -435,4 +435,116 @@ fn all_model_debug_is_body_free() {
         .snapshot(&ScreenLimits::default())
         .unwrap();
     assert_eq!(hidden.cells()[0].content, P::Blank);
+}
+
+/// Four physical slots hold one scalar and exactly three continuation slots, even across a row boundary.
+#[test]
+fn four_column_shapes_privacy_and_exact_work_are_preserved() {
+    let l = ScreenLimits::default();
+    assert_eq!(
+        [
+            Columns::One.count(),
+            Columns::Two.count(),
+            Columns::Four.count()
+        ],
+        [1, 2, 4]
+    );
+    let g = Geometry::new(2, 3, &l).unwrap();
+    let cells = vec![
+        cell(C::Null),
+        glyph('𠀋', Columns::Four),
+        cell(C::Trail),
+        cell(C::Trail),
+        cell(C::Trail),
+        cell(C::Null),
+    ];
+    for hidden in 1..=4 {
+        for by_field in [false, true] {
+            let mut input = cells.clone();
+            let fields = if by_field {
+                vec![field(0, 6, false), field(hidden, 1, true)]
+            } else {
+                input[hidden].attribute = attr(0x27);
+                vec![]
+            };
+            let s = Screen::new(g, input, fields, NavigationState::default(), &l).unwrap();
+            let public = s.snapshot(&l).unwrap();
+            for slot in &public.cells()[1..5] {
+                assert_eq!(slot.content, P::Blank);
+            }
+            assert_eq!(s.text(&l).unwrap(), "      ");
+            assert!(!format!("{public:?}").contains('𠀋'));
+        }
+    }
+    let full = vec![
+        glyph('𠀋', Columns::Four),
+        cell(C::Trail),
+        cell(C::Trail),
+        cell(C::Trail),
+    ];
+    let g = Geometry::new(1, 4, &l).unwrap();
+    let exact = ScreenLimits {
+        max_cells: 4,
+        max_raw_bytes: 2,
+        max_text_bytes: 4,
+        max_work: 20,
+        ..l
+    };
+    let s = Screen::new(g, full.clone(), vec![], NavigationState::default(), &exact).unwrap();
+    assert_eq!(
+        s.snapshot(&l).unwrap().cells()[0].content,
+        P::Glyph {
+            ch: '𠀋',
+            columns: Columns::Four
+        }
+    );
+    assert!(matches!(
+        Screen::new(
+            g,
+            full.clone(),
+            vec![],
+            NavigationState::default(),
+            &ScreenLimits {
+                max_work: 19,
+                ..exact
+            }
+        ),
+        Err(ScreenError::Limit {
+            resource: R::Work,
+            ..
+        })
+    ));
+    for end in 0..3 {
+        let mut malformed = full.clone();
+        malformed[end + 1] = cell(C::Null);
+        assert!(matches!(
+            Screen::new(g, malformed, vec![], NavigationState::default(), &l),
+            Err(ScreenError::InvalidModel)
+        ));
+    }
+    assert!(matches!(
+        screen(full[..3].to_vec(), vec![]),
+        Err(ScreenError::InvalidModel)
+    ));
+    let mut extra = full;
+    extra.push(cell(C::Trail));
+    assert!(matches!(
+        screen(extra, vec![]),
+        Err(ScreenError::InvalidModel)
+    ));
+    let mut end_wrap = vec![
+        cell(C::Trail),
+        cell(C::Trail),
+        cell(C::Trail),
+        glyph('𠀋', Columns::Four),
+    ];
+    assert!(matches!(
+        Screen::new(g, end_wrap.clone(), vec![], NavigationState::default(), &l),
+        Err(ScreenError::InvalidModel)
+    ));
+    end_wrap[..3].fill(cell(C::Null));
+    assert!(matches!(
+        Screen::new(g, end_wrap, vec![], NavigationState::default(), &l),
+        Err(ScreenError::InvalidModel)
+    ));
 }

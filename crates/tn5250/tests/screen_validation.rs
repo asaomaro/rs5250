@@ -410,3 +410,66 @@ fn checksum_boundary_costs_nibbles_and_failure_reuse() {
         Ok(false)
     );
 }
+
+/// Unicode Four is physical metadata, allowed in Only/Pure, and all four slots must fit the field.
+#[test]
+fn four_column_unicode_forms_require_all_physical_slots() {
+    for dbcs in [
+        DbcsType::None,
+        DbcsType::Only,
+        DbcsType::Pure,
+        DbcsType::Either,
+        DbcsType::Open,
+    ] {
+        let mut f = field(0);
+        f.dbcs = dbcs;
+        f.unicode = Some(UnicodeField {
+            ccsid: 1200,
+            max_return_bytes: None,
+        });
+        for slot in [0, 4] {
+            assert_eq!(
+                check_character_rules(
+                    &f,
+                    slot,
+                    '𠀋',
+                    F::Unicode {
+                        columns: Columns::Four
+                    },
+                    37,
+                    SignPolicy::Reserved
+                ),
+                Ok(())
+            );
+        }
+        for slot in [5, 6, 7] {
+            assert_eq!(
+                check_character_rules(
+                    &f,
+                    slot,
+                    '𠀋',
+                    F::Unicode {
+                        columns: Columns::Four
+                    },
+                    37,
+                    SignPolicy::Reserved
+                ),
+                Err(ScreenError::InvalidPosition)
+            );
+        }
+        f.unicode = None;
+        assert_eq!(
+            check_character_rules(
+                &f,
+                0,
+                '𠀋',
+                F::Unicode {
+                    columns: Columns::Four
+                },
+                37,
+                SignPolicy::Reserved
+            ),
+            Err(ScreenError::Encoding)
+        );
+    }
+}

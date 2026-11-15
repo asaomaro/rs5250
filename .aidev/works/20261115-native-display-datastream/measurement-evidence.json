@@ -159,6 +159,104 @@
       "wcc1_values": 256,
       "wcc2_values": 256,
       "attribute_values": 32
+    },
+    "SaveFacts": {
+      "cases": 4,
+      "separate_jvms": 2,
+      "equal": true,
+      "bytes": 3567,
+      "sha256": "eda55b3cba2e36bb70bec2d44b37623b29442e533971702b9e641a162c296990",
+      "scope": "only self-produced valid ACS full/partial save; no serialized/compressed payload printed or persisted in tracked data; RLE numeric outcomes only"
+    },
+    "DisplayFacts-text-final": {
+      "cases": 60,
+      "separate_jvms": 2,
+      "equal": true,
+      "bytes": 39635,
+      "sha256": "d7a58e1134b0bece7e83941bd0652e94c121045d2a9b62b5406cfa2775f31bf4",
+      "ccsids": [
+        37,
+        939,
+        1399
+      ],
+      "unicode_enabled_explicitly": true,
+      "scope": "fullUnicode only u cases; source return/planes include three bounded ArrayIndexOutOfBounds edge exceptions, not native successes"
+    },
+    "UnicodeSpanFacts": {
+      "cases": 3,
+      "separate_jvms": 2,
+      "equal": true,
+      "bytes": 289,
+      "sha256": "92a55c2d1b6eb90a5af085f7305f8281b899866ec7f948c0f754e8d6e89091e6",
+      "route": "PS.writeStringByUnicode direct; distinct from WDSF transport order",
+      "after_pair": 4,
+      "after_following_A": 5
+    },
+    "DisplayFacts-field-update": {
+      "cases": 5,
+      "separate_jvms": 2,
+      "equal": true,
+      "bytes": 3567,
+      "sha256": "cc66aea0997aab1aea57f079573aa7d0f054c86407e92fe8ac8997d48123193f",
+      "scope": "existing field reuse/len retention/one-byte signed update/future progress/raw0FFW"
+    },
+    "DisplayFacts-wcc-mdt": {
+      "cases": 256,
+      "separate_jvms": 2,
+      "equal": true,
+      "bytes": 200451,
+      "sha256": "e9ba45065f75b4272612858d4baeee076d1bc10d7dbab5fd4560d6ab7fe60cd3",
+      "ffw": [
+        18432,
+        26624
+      ],
+      "note": "Original572 matrix used4008/6000, not MDT; separate complete MDT matrix uses4800/6800"
+    },
+    "MessageFacts": {
+      "cases": 6,
+      "separate_jvms": 2,
+      "equal": true,
+      "bytes": 7851,
+      "sha256": "46715c226096647e0b5a7bd153cebaa0862b8f0717efaef00a8abb753ef24591",
+      "scope": "actual clearErrorMode; Capture bound to PS/session; synthetic only, no communication"
+    },
+    "MessageBlockingFacts": {
+      "cases": 1,
+      "separate_jvms": 2,
+      "equal": true,
+      "bytes": 383,
+      "sha256": "8edda0ea166e6e134ba479b830597581b9945027d71286c70f52c5c20b136a50",
+      "scope": "actual clearErrorMode; Capture bound to PS/session; synthetic only, no communication"
+    },
+    "DisplaySizeFacts": {
+      "rows": 8,
+      "separate_jvms": 2,
+      "equal": true,
+      "bytes": 156,
+      "sha256": "492781f1c080718e91043028dbc7b6064f9bdeea8dca72c93e22ae52aad43fa3",
+      "route": "PS.GetDS session-owned actual DS, PS_SIZE2/5; initial/alternate/alternate/clear"
+    },
+    "SaveControlFacts": {
+      "cases": 4,
+      "separate_jvms": 2,
+      "equal": true,
+      "bytes": 5069,
+      "sha256": "f9a24fa38f919b9b42158b2300e197a57f5df7d7c2fe5812e9a0d889a2a3ca67",
+      "scope": "expanded control/SBA observation; no private serialized bytes output"
+    },
+    "UnicodeWidthFacts": {
+      "ccsids": [
+        37,
+        939,
+        1399
+      ],
+      "units_per_ccsid": 65536,
+      "separate_jvms": 2,
+      "equal": true,
+      "bytes": 4968,
+      "sha256": "db861c704e806bfd06671a3117fecfe486fed96ac2654cd286048bfc00d82303",
+      "routes": "actual PS.writeStringByUnicode unit advance vs CodePage.IsDBCSChar with PS fm/codePage/accent arguments; all differences0",
+      "mode": "fm null; actual default accented value recorded; non-DBCS GUI FontMetrics mode not verified"
     }
   },
   "corrections": [
@@ -166,7 +264,8 @@
     "CFR decompiled processWriteErrorCode omits mandatory processWriteToDisplay call at bytecode offset281 and moves call into extended branch; javap bytecode plus both actual runs take precedence",
     "Matrix labels initially masked two author input errors: missing04 before trailing read42 and EA length3 instead of2. Corrected bytes then reran full572 twice; final targets use corrected inputs only",
     "Initial matrix finalized PS only; Telnet.process_EOR bytecode shows PS then DS endOfRecord. Final572 two JVMs include both and keyboardLocked; prior phase is intermediate not final unlock result",
-    "Earlier screen-model F13 and initial live proxy wait used HACL presentation field count>0, which can be the local default buffer before any GDS. Retired that receipt claim; final wait uses actual FFT input fields>0, live connected check, and proxy GDS receipt. HACL57 is presentation attribute fields, distinct from FFT2 input fields. No payload persisted"
+    "Earlier screen-model F13 and initial live proxy wait used HACL presentation field count>0, which can be the local default buffer before any GDS. Retired that receipt claim; final wait uses actual FFT input fields>0, live connected check, and proxy GDS receipt. HACL57 is presentation attribute fields, distinct from FFT2 input fields. No payload persisted",
+    "DisplaySize harness initially called absent Session.GetDS; compiler failed, no measurements. Corrected to public PS.GetDS, compiled then executed final two runs"
   ],
   "live_received_metadata": [
     {
@@ -243,5 +342,42 @@
       "payload_persisted": false,
       "host_input_sent": false
     }
-  ]
+  ],
+  "capture_binding_recheck": {
+    "description": "Capture now explicitly bound to PS.aDS and session DS; recheck all common observed fields before using message acknowledge path",
+    "groups": {
+      "matrix": {
+        "cases": 572,
+        "separate_jvms": 2,
+        "equal": true,
+        "prior_common_fields_changed": [],
+        "bytes": 444671,
+        "sha256": "fb7f78d71512e2e56aeaac1c76a1990d846158e02a32c9489d68c53a080fc6c4"
+      },
+      "text": {
+        "cases": 60,
+        "separate_jvms": 2,
+        "equal": true,
+        "prior_common_fields_changed": [],
+        "bytes": 39635,
+        "sha256": "d7a58e1134b0bece7e83941bd0652e94c121045d2a9b62b5406cfa2775f31bf4"
+      },
+      "field-update": {
+        "cases": 5,
+        "separate_jvms": 2,
+        "equal": true,
+        "prior_common_fields_changed": [],
+        "bytes": 3567,
+        "sha256": "cc66aea0997aab1aea57f079573aa7d0f054c86407e92fe8ac8997d48123193f"
+      },
+      "wcc-mdt": {
+        "cases": 256,
+        "separate_jvms": 2,
+        "equal": true,
+        "prior_common_fields_changed": [],
+        "bytes": 200451,
+        "sha256": "e9ba45065f75b4272612858d4baeee076d1bc10d7dbab5fd4560d6ab7fe60cd3"
+      }
+    }
+  }
 }

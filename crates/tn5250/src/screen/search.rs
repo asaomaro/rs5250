@@ -3,7 +3,7 @@
 use super::{
     error::{ScreenError, ScreenResource as R},
     limits::{Budget, ScreenLimits},
-    model::{Columns, PublicContent, Screen},
+    model::{PublicContent, Screen},
 };
 
 /// Match coordinates are physical start and exclusive end, never UTF8 offsets.
@@ -78,10 +78,7 @@ impl Screen {
             if matched == m {
                 let end = position
                     + match cell.content {
-                        PublicContent::Glyph {
-                            columns: Columns::Two,
-                            ..
-                        } => 2,
+                        PublicContent::Glyph { columns, .. } => columns.count(),
                         _ => 1,
                     };
                 emit(TextMatch {

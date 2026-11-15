@@ -19,15 +19,17 @@
 | `column_separators(row, &limits)` | 0..colsの境界index。隠しCSも保持。描画pixelの一致は保証しない |
 | `find_text(query, &limits)` | exact scalar KMP。重なる全matchを画面順で返す。`TextMatch { start, end }`は物理startとexclusive end。行跨ぎ可、画面末尾wrap無し。空query拒否、casefold無し |
 
-Glyphの`char`と`Columns::{One,Two}`は独立です。補助文字も1scalarで、Unicode幅から物理占有を推測しません。Twoの次にTrailが必要で、行跨ぎは許可、最終screen端からのpair wrapは拒否します。`RawGlyph::new`は1..4byteだけを固定小配列へ保持し、Screenから取り出すpublic raw getterはありません。
+Glyphの`char`と`Columns::{One,Two,Four}`は独立です。補助文字も1scalarで、Unicode幅から物理占有を推測しません。Two/Fourの次にそれぞれ1/3桁のTrailが必要で、行跨ぎは許可、最終screen端からのpair wrapは拒否します。`RawGlyph::new`は1..4byteだけを固定小配列へ保持し、Screenから取り出すpublic raw getterはありません。
+
+4桁spanは[表示命令調査](../../.aidev/works/20261115-native-display-datastream/research.md)F13のUnicode書込実測に基づく拡張です。EBCDICのDBCS補助文字が常に4桁という意味ではなく、producerが占有を明示します。
 
 Progressionは`None`（未指定）、`Sequential`（明示FCW8800のtarget0）、`To(n)`（standard listの1起点番号、0不正）です。標準listはcontinued None/Firstを含み、bypassも番号を占めます。`NavigationState { cursor_progress }`は独立の状態で既定falseです。残る欄から導出しません。ACSでは進行欄追加後にFFTをclearしてもglobal状態が残る経路を観測したため、producerが明示して保持します（D7/D8）。
 
 ## 秘匿と意味文字
 
-cell属性と重なる**すべて**のhidden欄をORし、Twoのどちらか一桁がhiddenならlead/Trailの両方を隠します。公開walkerはhiddenを元の型にかかわらずBlankへ置換し、snapshot/text/searchが同じ判定を使います。private rawは失わせません。Debugはvisibleな本文もrawも出しません。エラーも固定分類とresource/limitだけを持ちます。
+cell属性と重なる**すべて**のhidden欄をORし、wide glyphのどこか一桁がhiddenならlead/全Trailを隠します。公開walkerはhiddenを元の型にかかわらずBlankへ置換し、snapshot/text/searchが同じ判定を使います。private rawは失わせません。Debugはvisibleな本文もrawも出しません。エラーも固定分類とresource/limitだけを持ちます。
 
-可視Glyphは1scalar、Trailは意味文字を作りません。Null/SO/SI/Attribute/一般controlはspace、07はDEL、1Cは`*`、1Eは`;`です。hiddenは各物理桁がspaceになり、hidden Twoは2spaceです。row跨ぎTwoの文字はlead側のrowへ出ます。
+可視Glyphは1scalar、Trailは意味文字を作りません。Null/SO/SI/Attribute/一般controlはspace、07はDEL、1Cは`*`、1Eは`;`です。hiddenは各物理桁がspaceになり、hidden Twoは2space、Fourは4spaceです。row跨ぎwide glyphの文字はlead側のrowへ出ます。
 
 非表示属性27/2F/37/3Fのうち2F赤・37黄・3F青は、ACSがgreenへ減らす前のhost色情報を保持します。privacyのnonDisplayは変えません。この情報保持例外を旧フラグの復元へ一般化しません。
 
@@ -45,7 +47,7 @@ cell属性と重なる**すべて**のhidden欄をORし、Twoのどちらか一�
 
 値0も有効です。和・積はcheckedで、overflowもtyped limit errorです。callerが渡す初期Vecの確保は保証外ですが、内部cache/索引/出力の新規確保前に費用を検査します。失敗で部分snapshot/matchを返さず、immutable Screenと外部counterは変更しません。WireLimitsは別の通信資源で、画面へ流用しません。
 
-constructorのWorkは`3n + 3f + hidden欄の長さ合計 + 2×Two数`、snapshotは`2n + f`です。nはcell数、fは欄数。constructorのrawはGlyphのraw長、構造cellは1byte、Trailは0。TextBytesは秘匿前のsemantic UTF8費用です。公開出力ではmasked値を改めて計数します。
+constructorのWorkは`3n + 3f + hidden欄の長さ合計 + 2×wide spanの桁数合計`、snapshotは`2n + f`です。nはcell数、fは欄数。constructorのrawはGlyphのraw長、構造cellは1byte、Trailは0。TextBytesは秘匿前のsemantic UTF8費用です。公開出力ではmasked値を改めて計数します。
 
 text/row_textは対象物理範囲をcount→emitしWorkはその2倍です。rowは直接rangeを走査し、prefixを無料でskipする処理はありません。欄参照/移動は同一call-local Budgetで各走査を課金します。CSはWork `2 + 2×cols`と出力件数を検査します。
 
@@ -53,7 +55,7 @@ text/row_textは対象物理範囲をcount→emitしWorkはその2倍です。ro
 
 ## 静的文字検査と検算
 
-`validation::check_character_rules(field, relative_slot, ch, form, session_ccsid, sign_policy)`は1scalarの位置・文字種・form・encodingを検査します。`CharacterForm`はSbcs/Dbcs/Unicode{columns}、`SignPolicy`はReserved/Allowです。bypassとIOは別の拒否分類です。Only/PureのDBCS必須とUnicode formのTwo必須、残り物理桁、codecの置換/符号化可否を分けます。未知CCSIDは拒否します。implicit uppercase、trim、現在文字の免除はありません。
+`validation::check_character_rules(field, relative_slot, ch, form, session_ccsid, sign_policy)`は1scalarの位置・文字種・form・encodingを検査します。`CharacterForm`はSbcs/Dbcs/Unicode{columns}、`SignPolicy`はReserved/Allowです。bypassとIOは別の拒否分類です。Only/PureのDBCS必須とUnicode formのTwo/Four必須、残り物理桁、codecの置換/符号化可否を分けます。未知CCSIDは拒否します。implicit uppercase、trim、現在文字の免除はありません。
 
 BMP分類は観測したACS/JVMの数値rangeを固定し、Rust Unicode版へ置き換えません。alpha/numeric/digitsは2812/375/371。signed本文はdigit/NUL、末尾符号桁は既定NULだけ、Allowではspace/minus/NULです。数値分類に通ってもsession codecで表現できなければ拒否します。
 

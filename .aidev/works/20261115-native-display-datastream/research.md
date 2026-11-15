@@ -1,4 +1,4 @@
-# 調査: native表示datastream（進行中）
+# 調査: native表示datastream
 
 ## 調査の問い
 - Q1: 標準command/orderの入力境界、適用順、byte消費/状態/応答は何か
@@ -23,10 +23,30 @@
 - F9: DS5250.processSaveScreen/RestoreScreen/readNetSavedScreenとSave5250Net.saveInformation/writeNetSavedScreen/restoreNetNulls/restoreNetPlanesをroot直読。ACSの保存積荷はJava serializationをdeflateしたもので、host/文字/NLS/DBCS/Unicode/FFT/進行・pending read/aid/lock/cursor等を含む。これはwireの標準文字列ではない。RustでACSのserializationを読み書きすべきとは未確定で、新規製品の保存形式とhost側の返却契約を設計前に分ける。ACSのinflateにはサイズを増やすwhileがあり、任意の壊れた圧縮列を実コアへfuzzしない。正常な自身の保存/復元のみ測る。nativeは入力/展開/保持を必ず有界にする
 - 記録訂正の内部レビュー: 別コンテキストがD2/F7/F8と過去research/evidence/検証/公開文書の同期を点検しCHECK ok/FINDINGS0。一次資料/host照合はrootのみ、coding taskcheckの件数には入れない
 
+- F10: 自身が生成した正常なfull/partial保存を実ACSへ戻す4case（各tail READ52無し/有り）を二JVMで実行し数値一致。private保存積荷は出力せず、前後7plane/stateのRLEだけを保存。full保存では末尾READ52を足してもpendingReadは保存時42のまま、partial保存では末尾READ52が適用され82になる。fullの積荷が残りrecord全部として消費される経路と、partialの明示lengthの差を区別する。TextPlaneはfullで最終行80桁、partialで5桁がNUL→spaceとなる差を観測したがHostPlane等は同じ。これをhost側の積荷契約や全restore経路へ一般化しない
+
+- F11: DS.processWSFOrderとENPTUI5250.processWSFOrder/processWriteData/processCCSIDbasedWriteDataをroot直読。WDSF15のmajor length/ID D9/subtype54のflags40はCCSID13488/17584/1200のBE16 unit列をPS.writeStringByUnicodeへ渡す。GUI構築と同じextension classにあり、Unicode表示だけでもこの経路が要る。flags80の既存欄データ/continued分割やGUI/window/grid全体の境界はまだ未確定
+- F12: CCSID37/939/1399のSOSI/欄DBCS4種/WEA/Unicode等60caseを二JVMで測定。Unicode u caseは明示property有効、全plane/DS flags/消費/stateを数値保存。3件のplane末尾DBCS越境はACS ArrayIndexOutOfBoundsでありnative成功へ数えない。normal文字とrow跨ぎ/最後のplane端を分ける
+- F13: 補助文字U+2000BをUnicode WDSFで受けるとTextPlaneはhigh×2/low×2、DBCS flagsはlead/trail×2、SBAが4進み、その後Aは4起点に置かれる。別経路のpublic PS.writeStringByUnicode([high,low])でもCCSID37/939/1399すべてSBA4→A後5を別JVM二回確認した。単一scalarでも物理span4を保持する必要があり、既存Columnsの1/2限定は十分でない。Rustで孤立surrogateや旧JS sentinelをpublic charへ持ち込む解決はしない。現modelのままASCIIspace等を足して幅を偽装しない
+
+- F14: FFT5250.addFieldToFFT/checkNewFieldとField5250.setFFW/checkFieldLengthをroot直読し、既存欄更新5caseを二JVM測定。SFの同一位置は旧欄FFWだけを更新し旧長を保持、既存欄より前の位置でも後方の既存欄を再利用する経路がある。長さ1の既存欄をsigned FFw4700へ更新してもsense0・start=end82で残る。新規欄の長さ検査と、保持済み状態の構造不変条件は同一ではない。先の原典checkFieldLength真理表は新規作成判定として維持し、全状態がその規則を常に満たすとは言わない。future progress255もsense0で受理する。oldmodelの強いcreation/global-target制約を、正常な段階更新の投影へそのまま適用しない
+
+- F15: PS5250.resetMDTFields/clearNonbypassFields/eraseField_WorkとField5250.setMDT/resetMDTをroot直読。MDTは0800で、先の572matrixのFFW4008/6000はMDT無しだったため、それをmodified欄の検証と呼ばない。別にFFW4800/6800（入力/バイパス両方MDT有り）のWCC1全256を二JVMで採取した。新旧状態の両matrixでreset/eraseの条件差を評価する
+
+- F16: WEC後のpublic clearErrorModeをread42/52/82×IC有無の6caseで二JVM測定。エラー行1840→ack後-1、pending_readは42の場合だけ元66へ戻り、52/82は0のまま。WECにICがあればcursor1849がack後も保持される。PS.clearErrorMode/restoreMsgLinePosition/restoreScreenInfoをroot直読した
+- F17: WEC後に次WTDをowned workerで実行すると実際にWAITINGとなり、main側のclearErrorMode後に完了（5byte消費）する経路を二JVM確認。DS.checkContentionのwhile/waitと対応する。pure native APIを無限waitにせず、メッセージack待ちを明示する状態/結果が必要。CaptureをPS.aDS/sessionへ明示bindし直し、以前の572/60/5/256 caseの共通数値が変わらないことも全再測定で確認した
+
+- F18: PS_SIZE2/5の実session-owned DS（Capture置換無し）で初期/alternate/alternate/clearを二JVM測定。model5も初期24×80、alternateは27×132、ClearUnitで24×80へ戻る。model2は常に24×80。DS constructorは元model/sizeをaltへ保存してからnormalサイズへするので、通常のCapture再構築はalt専用観測には使わない。PS.GetDSの実instanceで確認した
+
+- F19: save数値観測をSBA/home/insert/cursor-visible/read-latch/last-CC/MC/SOHへ拡張して同じ4caseを二JVMで確認。full restoreのSBAは86→0、partialは86→91であり、元write addressをそのまま復元しない。Source Save5250Netはcursor/home/insert/lock/pending read/aid/geometry/SOH/IC/FFT/planesを保存する一方、currentSBA/MC/last-read-CC/read_imm/msgWaitingなどは保存対象に無い。native保存の対象をRuntimeControls丸ごとコピーとして定義しない
+
+- F20: rootがCodePage.IsDBCSCharの実overloadを直読。PS呼出しはwidth=trueでwtwidth経路を使うが、SBCS+非null FontMetricsのGUI時は実glyph幅を比べる経路もある。headlessのfm=nullでPS.writeStringByUnicodeを全65536unit×CCSID37/939/1399、同じPS引数を使うIsDBCSCharとの別経路比較を二JVMで実施し差0、wideRangesは3CCSIDで同一。数値表をacs-unicode-width-observationsに保存。nativeのcanonical幅はこのnumeric kernelを用い、Rust一般Unicode幅へ置き換えない。SBCS GUIの任意FontMetrics時の配置同等は未確認として後続UIへ残す。surrogateはprivate wire unitとして測り、意味scalarへまとめる際にunit幅を加算する
+
 ## 影響範囲
 既存wire ownedイベントとscreen private model/field/limits、ebcdicのraw codec。実物の内部アンカーは別担当が調査中。元Node API/JSON形は維持対象ではない
 
 ## 実現性 / リスク
+型1/2桁上限と欄作成条件を見直す必要がある（D3/D4）。標準表示、Unicode text subset、native自身の保存/復元と応答要求の保持に範囲を閉じ、未対応extensionは具体的な型で拒否する方針をdesignで選ぶ。旧Java serialization/旧Node保存形式のreaderを作る根拠は無い。hostがnative保存積荷を返す実相互運用はSession/実操作が出来てから確認する対象で、このworkのACS自己保存測定をhost仕様の証明へ広げない
 CFRが呼出そのものを欠落させる実例が見つかったため、非自明な経路はbytecodeと実コア観測を重ねる。画面に未知値を空白/既定へ埋めない。切断時のACS例外を安全なRust失敗へ写す方針と、正常命令の意味を混同しない
 
 ## 実装アンカー
@@ -36,4 +56,10 @@ CFRが呼出そのものを欠落させる実例が見つかったため、非�
 外部/ACS/実機はroot専管。秘密envを読まず、実画面/資格情報を追跡へ持ち帰らない。合成測定は未接続placeholderで、sendはcapture subclassで遮断。通常試験へJava/ACS依存を持ち込まない
 
 ## design への申し送り
-調査継続中。Q2/Q3の全状態とQ4/Q5が未解決でありdesignをまだ確定しない
+Q1–Q5の設計に必要な標準表示境界・物理4桁・作成/保持metadataの差・WCC/read/error待ち・初期実受信と内部Rust接点をF1–F18/数値資料へ固定した。次の未確認は対象外/後続境界として設計へ明示する。
+- 完全ENPTUI GUI/window/選択/スクロールバー/罫線/HTML DDS/マウス、複雑なwordwrap/continued編集は後続T10。未対応を無視して成功にせず、対応feature表をdesignへ置く
+- READ応答の全byte生成/入力操作の完了、socket/TLS/認証/Sessionは後続。今回の応答要求/入力待ち型を完成した送信と呼ばない
+- ACS/旧Nodeのopaque保存形式との互換は作らない。新native保存の相互運用と実操作のhost echoはSession検証へ引継ぎ、通常試験ではnative自身のbounded保存/復元と既存ACSのstate効果を比較する
+- 実機はGDS実受信とFFT/geometryに限る。新native適用後の同一受信の比較は実装後にRAM経由で行い、画面payloadをfixtureへ保存しない
+
+物理byte/UTF16 unit/Unicode scalar/UTF8 byte/物理spanを別に扱う。公的/保存用のJS互換unit配列を作らず、不可欠なwire UTF16はprivateな型として保持する。新private stateはwire更新に必要なraw/overlayと派生公開画面の責務を分け、単なる旧plane公開を移植しない。予算は命令/展開/保存/応答と画面費用を共有した上限内で検査し、atomicな更新を設計する

@@ -1,5 +1,6 @@
 //! Native screen ownership separates host bytes, Unicode scalars and physical columns.
-//! D2/D4: privacy is the union of all hidden sources, closed over Two/Trail spans before publication.
+//! 20261115-native-screen-model D2/D4: hidden sources form a union before publication.
+//! 20261115-native-display-datastream D3/D5: close that union over every physical glyph/Trail span.
 use super::{
     attributes::DisplayAttribute,
     error::{ScreenError, ScreenResource as R},
@@ -15,6 +16,17 @@ use std::fmt;
 pub enum Columns {
     One,
     Two,
+    Four,
+}
+impl Columns {
+    /// Return physical occupancy without inferring width from the semantic scalar (20261115-native-display-datastream D3).
+    pub const fn count(self) -> usize {
+        match self {
+            Self::One => 1,
+            Self::Two => 2,
+            Self::Four => 4,
+        }
+    }
 }
 
 /// A tiny owned input value preserves unknown host encodings without exposing them in diagnostics.
@@ -217,43 +229,37 @@ impl Screen {
         }
         let mut budget = Budget::new(*limits);
         budget.charge_all(&[(R::Cells, cells.len()), (R::Fields, fields.len())])?;
-        let mut twos = 0;
+        let mut wide_columns = 0;
+        let mut remaining_trails = 0;
         for (index, cell) in cells.iter().enumerate() {
             budget.charge(R::Work, 1)?;
-            let (raw, text) = match cell.content {
-                CellContent::Glyph { ch, columns, raw } => {
-                    if columns == Columns::Two {
-                        if !matches!(
-                            cells.get(index + 1).map(|c| c.content),
-                            Some(CellContent::Trail)
-                        ) {
-                            return Err(ScreenError::InvalidModel);
-                        }
-                        twos += 1;
-                    }
-                    (raw.len(), ch.len_utf8())
-                }
-                CellContent::Trail => {
-                    if !matches!(
-                        index
-                            .checked_sub(1)
-                            .and_then(|i| cells.get(i))
-                            .map(|c| c.content),
-                        Some(CellContent::Glyph {
-                            columns: Columns::Two,
-                            ..
-                        })
-                    ) {
-                        return Err(ScreenError::InvalidModel);
-                    }
-                    (0, 0)
-                }
-                CellContent::Control(byte)
-                    if !is_control_data(byte) && !matches!(byte, 0x1c | 0x1e) =>
-                {
+            let (raw, text) = if remaining_trails > 0 {
+                if !matches!(cell.content, CellContent::Trail) {
                     return Err(ScreenError::InvalidModel);
                 }
-                _ => (1, 1),
+                remaining_trails -= 1;
+                (0, 0)
+            } else {
+                match cell.content {
+                    CellContent::Glyph { ch, columns, raw } => {
+                        let span = columns.count();
+                        if span > cells.len() - index {
+                            return Err(ScreenError::InvalidModel);
+                        }
+                        remaining_trails = span - 1;
+                        if span > 1 {
+                            wide_columns += span;
+                        }
+                        (raw.len(), ch.len_utf8())
+                    }
+                    CellContent::Trail => return Err(ScreenError::InvalidModel),
+                    CellContent::Control(byte)
+                        if !is_control_data(byte) && !matches!(byte, 0x1c | 0x1e) =>
+                    {
+                        return Err(ScreenError::InvalidModel);
+                    }
+                    _ => (1, 1),
+                }
             };
             budget.charge_all(&[(R::RawBytes, raw), (R::TextBytes, text)])?;
         }
@@ -278,12 +284,12 @@ impl Screen {
                 return Err(ScreenError::InvalidField);
             }
         }
-        // Cache initialization, every closure comparison and both pair writes are reserved before allocation.
+        // Cache initialization, every closure comparison and all wide-span reads/writes are reserved before allocation.
         let cache_work = limits.checked_product(R::Work, cells.len(), 2)?;
-        let pair_work = limits.checked_product(R::Work, twos, 2)?;
+        let span_work = limits.checked_product(R::Work, wide_columns, 2)?;
         budget.charge_all(&[
             (R::Work, cache_work),
-            (R::Work, pair_work),
+            (R::Work, span_work),
             (R::Work, hidden_work),
             (R::Work, fields.len()),
         ])?;
@@ -294,16 +300,12 @@ impl Screen {
             }
         }
         for (index, cell) in cells.iter().enumerate() {
-            if matches!(
-                cell.content,
-                CellContent::Glyph {
-                    columns: Columns::Two,
-                    ..
-                }
-            ) {
-                let mask = hidden[index] || hidden[index + 1];
-                hidden[index] = mask;
-                hidden[index + 1] = mask;
+            if let CellContent::Glyph { columns, .. } = cell.content
+                && columns.count() > 1
+            {
+                let end = index + columns.count();
+                let mask = hidden[index..end].iter().any(|&value| value);
+                hidden[index..end].fill(mask);
             }
         }
         Ok(Self {
