@@ -339,6 +339,33 @@
       "sha256": "0a2520acb3fc816c0dd0aac8f9b2c5e72b403484e2ceaf4c950fd4bb9c656ce1",
       "scope": "fresh session-owned PS single byte direct write, independent CodePage.sb2uni numeric route; codepage1027 vendor converter warnings make that requested codepage unverified, not parity target",
       "conditions": "headless; no Cargo during runs; no latency/RSS claim; isolated own numeric PrintStream after vendor stdout warnings invalidated initial JSON"
+    },
+    "GdsControlFacts": {
+      "cases": 17,
+      "separate_jvms": 2,
+      "equal": true,
+      "raw_sha256": "425241bc0ca1679bfff2a5e1e81a4ca27135a5c7c8c2afb01e857146806579b4",
+      "artifact_sha256": "425241bc0ca1679bfff2a5e1e81a4ca27135a5c7c8c2afb01e857146806579b4",
+      "scope": "synthetic disconnected ACS only; numeric metadata/planes; no vendor code or host screen",
+      "conditions": "no Cargo during final runs; no latency/RSS claim"
+    },
+    "MdtLifecycleFacts": {
+      "cases": 14,
+      "separate_jvms": 2,
+      "equal": true,
+      "raw_sha256": "2cc1d3062991f4fa52072ed6a741234cc01b2f94c87981e528f31172b4bd481c",
+      "artifact_sha256": "5d669ea5e8ce623d7e909410cacb4150e07b2b1533c2754a9a9492069d4ea4ec",
+      "scope": "synthetic disconnected ACS only; numeric metadata/planes; no vendor code or host screen",
+      "conditions": "no Cargo during final runs; no latency/RSS claim"
+    },
+    "MessageRegionFacts": {
+      "cases": 10,
+      "separate_jvms": 2,
+      "equal": true,
+      "raw_sha256": "a5223bd926837aa6c6344a1d4aaebf076f8f869fefeec0b61c443c0922e42e18",
+      "artifact_sha256": "a5223bd926837aa6c6344a1d4aaebf076f8f869fefeec0b61c443c0922e42e18",
+      "scope": "synthetic disconnected ACS only; numeric metadata/planes; no vendor code or host screen",
+      "conditions": "no Cargo during final runs; no latency/RSS claim"
     }
   },
   "corrections": [

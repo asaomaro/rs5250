@@ -15,6 +15,26 @@ impl<'a> Reader<'a> {
             base,
         }
     }
+    /// A bounded child parser borrows a window while sharing the operation ledger.
+    pub(super) fn window(&self, len: usize) -> Result<&'a [u8], DisplayError> {
+        if len > self.inner.remaining() {
+            return Err(DisplayError::Truncated {
+                offset: self.offset(),
+            });
+        }
+        Ok(self.inner.peek_up_to(len))
+    }
+    /// Commit a child parser's already-charged cursor advance without double charging its byte reads.
+    pub(super) fn advance(&mut self, len: usize) -> Result<(), DisplayError> {
+        if len > self.inner.remaining() {
+            return Err(DisplayError::Truncated {
+                offset: self.offset(),
+            });
+        }
+        self.inner.skip(len).map_err(|_| DisplayError::Truncated {
+            offset: self.offset(),
+        })
+    }
     /// Source offset is safe metadata, independent of the actual host operands.
     pub(super) fn offset(&self) -> usize {
         self.base + self.inner.offset()
@@ -26,14 +46,36 @@ impl<'a> Reader<'a> {
     /// Inspect a command boundary with explicit cumulative comparison work.
     pub(super) fn peek(&self, ledger: &mut Ledger) -> Result<u8, DisplayError> {
         ledger.screen.charge(R::Work, 1)?;
+        if self.inner.remaining() == 0 {
+            return Err(DisplayError::Truncated {
+                offset: self.offset(),
+            });
+        }
         self.inner.peek().map_err(|_| DisplayError::Truncated {
             offset: self.offset(),
         })
+    }
+    /// Recognize a blocking WTD before consuming its command or charging it a second time on resume.
+    pub(super) fn peek_at(&self, ahead: usize, ledger: &mut Ledger) -> Result<u8, DisplayError> {
+        ledger.screen.charge(R::Work, 1)?;
+        if ahead >= self.inner.remaining() {
+            return Err(DisplayError::Truncated {
+                offset: self.offset(),
+            });
+        }
+        self.inner
+            .peek_at(ahead)
+            .map_err(|_| DisplayError::Truncated {
+                offset: self.offset(),
+            })
     }
     /// Refuse incomplete operands without advancing the underlying atomic reader.
     pub(super) fn byte(&mut self, ledger: &mut Ledger) -> Result<u8, DisplayError> {
         ledger.screen.charge(R::Work, 1)?;
         let at = self.offset();
+        if self.inner.remaining() == 0 {
+            return Err(DisplayError::Truncated { offset: at });
+        }
         self.inner
             .u8()
             .map_err(|_| DisplayError::Truncated { offset: at })
@@ -42,6 +84,9 @@ impl<'a> Reader<'a> {
     pub(super) fn word(&mut self, ledger: &mut Ledger) -> Result<u16, DisplayError> {
         ledger.screen.charge(R::Work, 2)?;
         let at = self.offset();
+        if self.inner.remaining() < 2 {
+            return Err(DisplayError::Truncated { offset: at });
+        }
         self.inner
             .u16()
             .map_err(|_| DisplayError::Truncated { offset: at })
@@ -67,6 +112,9 @@ impl<'a> Reader<'a> {
     ) -> Result<&'a [u8], DisplayError> {
         ledger.screen.charge(R::Work, len)?;
         let at = self.offset();
+        if self.inner.remaining() < len {
+            return Err(DisplayError::Truncated { offset: at });
+        }
         self.inner
             .bytes(len)
             .map_err(|_| DisplayError::Truncated { offset: at })

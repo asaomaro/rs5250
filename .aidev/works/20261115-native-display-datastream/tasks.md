@@ -32,8 +32,8 @@ design/architectureのprivate frame・共有ledger・immutable projectionを順�
       対象: 新規 `datastream/{commands,write,field,apply}.rs`, `protocol/gds.rs`の共有noalloc core（D14）、frame/projection、native WTD/field試験と `tests/data/display-*` 数値切出し / 根拠: research F1/F2/F5/F14/F18、internal F3/F4、design対応表
       依存: T3
       AC: AC1, AC2, AC4
-- [ ] T5: GDS/control・WCC/clear/roll/read・message ack/continuationを実装する
-      対象: `datastream/apply.rs`, `frame.rs`, `limits.rs`, `commands.rs`、必要なら `datastream/control.rs`、native control/message/rollback/ledger試験、numeric WCC/MDT/message/size切出し / 根拠: research F4/F6/F15–F18、design D7/D8、architecture sequence
+- [x] T5: GDS/control・WCC/clear/roll/read・message ack/continuationを実装する
+      対象: `datastream/apply.rs`, `frame.rs`, `limits.rs`, `commands.rs`, `screen/limits.rs`の投影個数区切り（D17）・Reader固定診断（D18）、必要なら `datastream/control.rs`、native control/message/rollback/ledger試験、numeric WCC/MDT/message/size切出し / 根拠: research F4/F6/F15–F18、design D7/D8、architecture sequence
       依存: T4
       AC: AC1, AC2, AC3, AC4
 - [ ] T6: DBCS/NLSとUnicode WDSF・canonical幅を実装する

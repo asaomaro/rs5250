@@ -43,8 +43,21 @@ pub(super) fn put(frame: &mut Frame, byte: u8, ledger: &mut Ledger) -> Result<()
         None
     };
     let at = frame.controls.write_address;
+    let mut preserve_mdt = false;
+    if marker.is_some() {
+        for field in &frame.fields {
+            ledger.screen.charge(R::Work, 1)?;
+            if at + 1 >= field.spec.start && at + 1 < field.spec.start + field.spec.len {
+                preserve_mdt = true;
+                break;
+            }
+        }
+    }
+    let input_mdt = preserve_mdt && frame.cells[at].input_mdt;
     frame.cells[at] = PhysicalCell {
         host: byte,
+        input_mdt,
+        field_attribute: marker.is_some(),
         marker,
         attribute: frame.cells[at].attribute,
     };
@@ -79,16 +92,25 @@ pub(super) fn wtd(
     limits: &DisplayLimits,
     ledger: &mut Ledger,
     ccsid: u32,
+    wcc1: u8,
+    wcc2: u8,
 ) -> Result<(), DisplayError> {
-    let wcc1 = reader.byte(ledger)?;
-    let wcc2 = reader.byte(ledger)?;
-    if wcc1 != 0 || wcc2 != 0 {
-        return Err(DisplayError::UnsupportedFeature(
-            UnsupportedFeature::WriteControl,
-        ));
-    }
+    super::control::wcc1(frame, wcc1, ledger)?;
     frame.controls.write_address = 0;
     frame.controls.row1_col0 = false;
+    orders(reader, frame, limits, ledger, ccsid, false)?;
+    preprocess(frame, wcc2, ledger)?;
+    Ok(())
+}
+/// Error text shares real order parsing while IC's cursor effect is immediate only in error mode.
+pub(super) fn orders(
+    reader: &mut Reader<'_>,
+    frame: &mut Frame,
+    limits: &DisplayLimits,
+    ledger: &mut Ledger,
+    ccsid: u32,
+    error_context: bool,
+) -> Result<(), DisplayError> {
     let mut next_attribute = None;
     while reader.remaining() > 0 {
         let byte = reader.peek(ledger)?;
@@ -165,7 +187,11 @@ pub(super) fn wtd(
                 if order == 0x13 {
                     frame.controls.ic = Some(address);
                     frame.controls.mc = None;
-                    frame.controls.home = address;
+                    if error_context {
+                        frame.controls.cursor = address;
+                    } else {
+                        frame.controls.home = address;
+                    }
                 } else {
                     frame.controls.mc = Some(address);
                 }
@@ -202,19 +228,23 @@ pub(super) fn wtd(
             }
         }
     }
-    preprocess_zero(frame, ledger)?;
     Ok(())
 }
-/// Zero-WCC preprocessing still controls default cursor movement; nonzero WCC remains a later task.
-fn preprocess_zero(frame: &mut Frame, ledger: &mut Ledger) -> Result<(), DisplayError> {
-    let local = if !((!frame.controls.unlock_pending && frame.controls.keyboard_locked)
-        || frame.controls.keyboard_changed)
-    {
-        0x40
-    } else {
-        0
-    };
-    frame.controls.pending_cc2 |= local;
+/// Deferred WCC2 merges retain cursor suppression and message-off precedence until actual command completion.
+fn preprocess(frame: &mut Frame, incoming: u8, ledger: &mut Ledger) -> Result<(), DisplayError> {
+    let local = incoming
+        | if !((!frame.controls.unlock_pending && frame.controls.keyboard_locked)
+            || frame.controls.keyboard_changed)
+        {
+            0x40
+        } else {
+            0
+        };
+    frame.controls.pending_cc2 |= local & 0x4f;
+    if local & 2 != 0 && local & 1 == 0 {
+        frame.controls.pending_cc2 &= !1;
+    }
+    frame.controls.preprocessed = true;
     if local & 0x40 == 0 {
         frame.controls.pending_cc2 &= !0x40;
     }
@@ -242,7 +272,10 @@ fn preprocess_zero(frame: &mut Frame, ledger: &mut Ledger) -> Result<(), Display
 }
 /// Actual initKeyboard effects are needed by zero-WCC SF/SOH, without implementing keyboard editing.
 pub(super) fn init_keyboard(frame: &mut Frame) {
-    frame.controls.keyboard_locked = true;
+    frame.controls.keyboard_locked = !frame.controls.error_mode;
+    frame.controls.pending_read = 0;
+    frame.controls.read_pending = false;
+    frame.controls.aid = 0;
     frame.controls.keyboard_changed = true;
     frame.controls.insert_mode = false;
     frame.controls.unlock_pending = false;
@@ -264,17 +297,13 @@ fn soh(
             UnsupportedFeature::StartOfHeader,
         ));
     }
-    frame.fields = Box::new([]);
+    super::control::clear_format(frame, ledger)?;
     frame.controls.cursor_move_input = data[0] & 0x10 != 0;
     frame.controls.pf_keys = if len == 7 {
         [data[4], data[5], data[6]]
     } else {
         [0; 3]
     };
-    frame.controls.ic = None;
-    frame.controls.mc = None;
-    frame.controls.message_row = frame.geometry.rows();
-    init_keyboard(frame);
     if len > 3 && data[3] > 0 && usize::from(data[3]) <= frame.geometry.rows() {
         frame.controls.message_row = usize::from(data[3]);
     }
@@ -313,6 +342,8 @@ fn erase(
         for cell in &mut frame.cells[frame.controls.write_address..=target] {
             *cell = PhysicalCell {
                 host: 0,
+                input_mdt: false,
+                field_attribute: false,
                 marker: None,
                 attribute: DisplayAttribute::default(),
             };

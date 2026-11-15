@@ -117,8 +117,6 @@ fn fcw_metadata_and_stage_boundaries_are_explicit() {
     ));
     assert_eq!(text(&s), before);
     let unsupported: Vec<Vec<u8>> = vec![
-        vec![4, 64],
-        vec![4, 17, 0, 8, 193],
         vec![4, 17, 0, 0, 21],
         vec![4, 17, 0, 0, 18, 5, 129],
         vec![4, 17, 0, 0, 29, 64, 0, 128, 0, 32, 0, 4],
@@ -170,7 +168,7 @@ fn refused_records_preserve_source_state_and_do_not_return_partial_screen() {
         vec![4, 17, 0, 0, 193, 17, 1],
         vec![4, 17, 0, 0, 193, 16, 0, 4, 194],
         vec![4, 17, 0, 0, 193, 29, 64],
-        vec![4, 17, 0, 0, 193, 4, 64],
+        vec![4, 17, 0, 0, 193, 4, 255],
     ] {
         let bytes = record(&body);
         let original = bytes.clone();
@@ -191,7 +189,7 @@ fn refused_records_preserve_source_state_and_do_not_return_partial_screen() {
         assert_eq!(text(&s), before);
     }
     for (opcode, opts) in [
-        (3, RecordOptions::default()),
+        (4, RecordOptions::default()),
         (
             2,
             RecordOptions {

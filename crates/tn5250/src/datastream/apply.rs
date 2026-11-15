@@ -1,84 +1,394 @@
-//! Complete record application is a scratch transaction; unsupported commands publish no prefix result.
+//! One private scratch owns each transaction; cooperative waits retain one tape and cumulative ledger.
+//! DS5250 processCommand/preprocessWCC2 and PS5250 message ownership facts: 20261115-native-display-datastream D7/D8/D15–D18.
 use super::{
     DisplayState,
     commands::Reader,
+    control::{self, Context, SavedMessage},
+    effects::{Effect, Effects, ReadKind},
     error::{DisplayError, DisplayResource as D, UnsupportedFeature},
-    frame::retained_bytes,
+    frame::Frame,
     limits::Ledger,
     projection, write,
 };
-use crate::{protocol::gds, screen::model::Screen};
+use crate::{model::Bytes, protocol::gds, screen::model::Screen};
+use std::sync::Arc;
 
-/// Current WTD application returns an owned immutable screen; future effects are added with real control support.
+/// A message wait commits a valid prefix without pretending the rest of the record was applied.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Progress {
+    Complete,
+    AwaitingMessageAck,
+}
+/// Owned output and actual effects are independent of the private continuation tape.
 pub struct Applied {
     pub screen: Screen,
+    pub effects: Box<[Effect]>,
+    pub progress: Progress,
 }
 impl std::fmt::Debug for Applied {
-    /// Diagnostics retain only the same safe screen metadata as a normal projection.
+    /// Screen and byte effects have redacted diagnostics; no continuation payload is exposed.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Applied")
             .field("screen", &self.screen)
+            .field("effects", &self.effects)
+            .field("progress", &self.progress)
             .finish()
     }
 }
+/// One blocked command records safe structural metadata, never a duplicated command identifier.
+#[derive(Clone, Copy)]
+struct Wait {
+    offset: usize,
+    wcc: (u8, u8),
+}
+/// Owned scratch and output reservations commit together after publication succeeds.
+struct Trial {
+    frame: Frame,
+    message: Option<SavedMessage>,
+    ledger: Ledger,
+    effects: Effects,
+}
+/// Already-read WCC operands avoid charging one blocked command twice; Arc clones never duplicate tape bytes.
+pub(super) struct Pending {
+    pub(super) tape: Arc<[u8]>,
+    offset: usize,
+    wcc: (u8, u8),
+    ledger: Ledger,
+}
+/// Runner state uses borrowed owners so every nested helper shares one resource history.
+struct Run<'a> {
+    frame: &'a mut Frame,
+    message: &'a mut Option<SavedMessage>,
+    ledger: &'a mut Ledger,
+    effects: &'a mut Effects,
+    config: super::DisplayConfig,
+    limits: &'a super::limits::DisplayLimits,
+}
+impl Run<'_> {
+    /// Read both WCC bytes before contention, but defer all WCC effects until acknowledgement.
+    fn commands(&mut self, reader: &mut Reader<'_>) -> Result<Option<Wait>, DisplayError> {
+        while reader.remaining() > 0 {
+            let offset = reader.offset();
+            if reader.byte(self.ledger)? != 4 {
+                return Err(DisplayError::InvalidOrder { offset });
+            }
+            let command = reader.byte(self.ledger)?;
+            self.ledger.command()?;
+            if command == 0x11 {
+                let cc1 = reader.byte(self.ledger)?;
+                let cc2 = reader.byte(self.ledger)?;
+                if self.message.is_some() {
+                    return Ok(Some(Wait {
+                        offset: reader.offset(),
+                        wcc: (cc1, cc2),
+                    }));
+                }
+                write::wtd(
+                    reader,
+                    self.frame,
+                    self.limits,
+                    self.ledger,
+                    self.config.ccsid,
+                    cc1,
+                    cc2,
+                )?;
+            } else {
+                control::command(
+                    command,
+                    reader,
+                    &mut Context {
+                        frame: self.frame,
+                        message: self.message,
+                        config: self.config,
+                        limits: self.limits,
+                        ledger: self.ledger,
+                        effects: self.effects,
+                    },
+                )?;
+            }
+        }
+        Ok(None)
+    }
+}
 impl DisplayState {
-    /// Apply supported WTD records atomically; no new state is committed until projection and all budgets succeed.
+    /// New records cannot replace a suspended tape. Any rejected new transaction preserves all original state.
     pub fn apply_record(&mut self, record: &[u8]) -> Result<Applied, DisplayError> {
+        if self.pending.is_some() {
+            return Err(DisplayError::Busy);
+        }
         self.limits.check(D::InputBytes, record.len())?;
         let parsed = gds::parse_record_core(record).map_err(|_| DisplayError::MalformedRecord)?;
-        if parsed.flag2 != 0 || parsed.raw_flag1 != 0 {
+        if parsed.flag2 != 0 || parsed.reserved.iter().any(|&b| b != 0) {
             return Err(DisplayError::UnsupportedFeature(
                 UnsupportedFeature::RecordHeader,
             ));
         }
-        if parsed.opcode != 2 {
-            return Err(DisplayError::UnsupportedFeature(UnsupportedFeature::Opcode));
+        if parsed.raw_flag1 & !0x18 != 0 {
+            return Err(DisplayError::UnsupportedFeature(
+                UnsupportedFeature::RecordHeader,
+            ));
         }
-        let original = retained_bytes(
-            &self.limits,
-            self.frame.cells.len(),
-            self.frame.fields.len(),
-        )?;
+        let original = self.owned_bytes()?;
         let mut ledger = Ledger::new(self.limits, original)?;
-        let mut scratch = self.frame.scratch(&self.limits, &mut ledger)?;
-        scratch.controls.keyboard_changed = false;
-        scratch.controls.pending_cc2 = 0;
-        let base = record.len() - parsed.data.len();
-        let mut reader = Reader::new(parsed.data, base);
-        while reader.remaining() > 0 && reader.peek(&mut ledger)? != 4 {
-            reader.byte(&mut ledger)?;
+        ledger.input(record.len())?;
+        if let Some(message) = &self.message {
+            ledger.set_aux(message.bytes(&self.limits)?);
         }
-        if reader.remaining() == 0 {
-            return Err(DisplayError::MalformedRecord);
+        let mut frame = self.frame.scratch(&self.limits, &mut ledger)?;
+        let mut message = self
+            .message
+            .as_ref()
+            .map(|m| m.scratch(&self.limits, &mut ledger))
+            .transpose()?;
+        let mut effects = Effects::new();
+        let previous_opcode = frame.controls.opcode;
+        frame.controls.opcode = parsed.opcode;
+        let commands = match parsed.opcode {
+            0 => false,
+            1 | 3 => {
+                frame.controls.read_imm = 0;
+                frame.controls.pending_read = if parsed.raw_flag1 & 0x10 == 0 {
+                    6
+                } else if parsed.raw_flag1 & 8 != 0 {
+                    7
+                } else {
+                    9
+                };
+                true
+            }
+            9 => {
+                frame.controls.pending_read = 9;
+                true
+            }
+            2 | 5 => true,
+            6 | 7 => {
+                frame.controls.read_imm = parsed.opcode;
+                effects.push(
+                    Effect::ReadRequest(if parsed.opcode == 6 {
+                        ReadKind::GdsImmediate
+                    } else {
+                        ReadKind::GdsImmediateAlternate
+                    }),
+                    &self.limits,
+                    &mut ledger,
+                )?;
+                if parsed.opcode == 7 {
+                    frame.controls.read_imm = 0;
+                }
+                true
+            }
+            10 => {
+                frame.controls.pending_read = 0;
+                frame.controls.read_pending = false;
+                ledger.reserve(10)?;
+                let bytes = gds::build_record(
+                    10,
+                    &[],
+                    gds::RecordOptions {
+                        flag2: 0,
+                        ..Default::default()
+                    },
+                )
+                .map_err(|_| DisplayError::MalformedRecord)?;
+                effects.push(
+                    Effect::SendRecord(Bytes::new(bytes)),
+                    &self.limits,
+                    &mut ledger,
+                )?;
+                false
+            }
+            11 | 12 => {
+                let on = parsed.opcode == 11;
+                frame.controls.message_waiting = on;
+                frame.controls.opcode = previous_opcode;
+                effects.push(Effect::MessageWaiting(on), &self.limits, &mut ledger)?;
+                false
+            }
+            _ => return Err(DisplayError::UnsupportedFeature(UnsupportedFeature::Opcode)),
+        };
+        let blocked = if commands {
+            frame.controls.keyboard_changed = false;
+            frame.controls.pending_cc2 = 0;
+            frame.controls.preprocessed = false;
+            let base = record.len() - parsed.data.len();
+            let mut reader = Reader::new(parsed.data, base);
+            if matches!(parsed.opcode, 2 | 5) {
+                while reader.remaining() > 0 && reader.peek(&mut ledger)? != 4 {
+                    reader.byte(&mut ledger)?;
+                }
+                if reader.remaining() == 0 {
+                    return Err(DisplayError::MalformedRecord);
+                }
+            }
+            Run {
+                frame: &mut frame,
+                message: &mut message,
+                ledger: &mut ledger,
+                effects: &mut effects,
+                config: self.config,
+                limits: &self.limits,
+            }
+            .commands(&mut reader)?
+        } else {
+            None
+        };
+        self.publish(
+            Trial {
+                frame,
+                message,
+                ledger,
+                effects,
+            },
+            blocked,
+            Some(record),
+            None,
+        )
+    }
+    /// A failed acknowledgement never commits a restored row, tape offset or partially consumed counters.
+    /// ContinuationFailed is a fatal disposition for the Session caller; it must not retry the same tape.
+    pub fn acknowledge_message(&mut self) -> Result<Applied, DisplayError> {
+        if self.message.is_none() {
+            return Err(DisplayError::NotAwaitingMessage);
         }
-        while reader.remaining() > 0 {
-            let offset = reader.offset();
-            if reader.byte(&mut ledger)? != 4 {
-                return Err(DisplayError::InvalidOrder { offset });
-            }
-            let command = reader.byte(&mut ledger)?;
-            ledger.command()?;
-            if command != 0x11 {
-                return Err(DisplayError::UnsupportedFeature(
-                    UnsupportedFeature::Command,
-                ));
-            }
+        let resumed = self.pending.is_some();
+        let result = self.acknowledge_inner();
+        if resumed {
+            result.map_err(DisplayError::fatal_continuation)
+        } else {
+            result
+        }
+    }
+    /// Keep the original continuation untouched until restore, execution, output and all limits succeed together.
+    fn acknowledge_inner(&mut self) -> Result<Applied, DisplayError> {
+        let mut ledger = if let Some(pending) = &self.pending {
+            pending.ledger.clone()
+        } else {
+            let mut ledger = Ledger::new(self.limits, self.owned_bytes()?)?;
+            ledger.set_aux(
+                self.message
+                    .as_ref()
+                    .ok_or(DisplayError::NotAwaitingMessage)?
+                    .bytes(&self.limits)?,
+            );
+            ledger
+        };
+        let mut frame = self.frame.scratch(&self.limits, &mut ledger)?;
+        let mut message = self
+            .message
+            .as_ref()
+            .map(|m| m.scratch(&self.limits, &mut ledger))
+            .transpose()?;
+        let mut effects = Effects::new();
+        control::acknowledge(
+            &mut frame,
+            &mut message,
+            &self.limits,
+            &mut ledger,
+            &mut effects,
+        )?;
+        let tape = self.pending.as_ref().map(|p| Arc::clone(&p.tape));
+        let blocked = if let Some(pending) = &self.pending {
+            let mut reader = Reader::new(&pending.tape[pending.offset..], pending.offset);
             write::wtd(
                 &mut reader,
-                &mut scratch,
+                &mut frame,
                 &self.limits,
                 &mut ledger,
                 self.config.ccsid,
+                pending.wcc.0,
+                pending.wcc.1,
             )?;
+            Run {
+                frame: &mut frame,
+                message: &mut message,
+                ledger: &mut ledger,
+                effects: &mut effects,
+                config: self.config,
+                limits: &self.limits,
+            }
+            .commands(&mut reader)?
+        } else {
+            None
+        };
+        if blocked.is_none()
+            && let Some(tape) = &tape
+        {
+            ledger.remove_aux(tape.len())?;
         }
-        write::finalize(&mut scratch, &mut ledger)?;
-        retained_bytes(&self.limits, scratch.cells.len(), scratch.fields.len())?;
-        // The projection reservation covers Screen's header; Applied currently contains exactly that header.
-        let extra = size_of::<Applied>() - size_of::<Screen>();
-        ledger.reserve(extra)?;
-        let screen = projection::project(&scratch, self.config, &self.limits, &mut ledger)?;
-        self.frame = scratch;
-        Ok(Applied { screen })
+        self.publish(
+            Trial {
+                frame,
+                message,
+                ledger,
+                effects,
+            },
+            blocked,
+            None,
+            tape,
+        )
+    }
+    /// Prefixes do not flush deferred WCC effects or unlock. Complete output is preflighted before state commit.
+    fn publish(
+        &mut self,
+        trial: Trial,
+        blocked: Option<Wait>,
+        record: Option<&[u8]>,
+        tape: Option<Arc<[u8]>>,
+    ) -> Result<Applied, DisplayError> {
+        let Trial {
+            mut frame,
+            message,
+            mut ledger,
+            mut effects,
+        } = trial;
+        if blocked.is_none() {
+            control::finish(&mut frame, &self.limits, &mut ledger, &mut effects)?;
+        }
+        write::finalize(&mut frame, &mut ledger)?;
+        let tape = if blocked.is_some() {
+            if let Some(tape) = tape {
+                Some(tape)
+            } else {
+                let record = record.ok_or(DisplayError::InvalidFrame)?;
+                ledger.add_aux(record.len(), frame.cells.len(), frame.fields.len())?;
+                ledger.reserve(record.len())?;
+                ledger
+                    .screen
+                    .charge(crate::screen::error::ScreenResource::Work, record.len())?;
+                Some(Arc::<[u8]>::from(record))
+            }
+        } else {
+            None
+        };
+        ledger.check_retained(frame.cells.len(), frame.fields.len())?;
+        ledger.reserve(size_of::<Applied>() - size_of::<Screen>())?;
+        let screen = projection::project(&frame, self.config, &self.limits, &mut ledger)?;
+        if blocked.is_none() {
+            control::end_of_record(&mut frame);
+        }
+        let progress = if blocked.is_some() {
+            Progress::AwaitingMessageAck
+        } else {
+            Progress::Complete
+        };
+        let pending = if let Some(Wait { offset, wcc }) = blocked {
+            Some(Pending {
+                tape: tape.ok_or(DisplayError::InvalidFrame)?,
+                offset,
+                wcc,
+                ledger,
+            })
+        } else {
+            None
+        };
+        self.frame = frame;
+        self.message = message;
+        self.pending = pending;
+        Ok(Applied {
+            screen,
+            effects: effects.into_boxed(),
+            progress,
+        })
     }
 }
 

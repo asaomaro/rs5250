@@ -3,7 +3,7 @@
 use super::{
     commands::Reader,
     error::{DisplayError, DisplayResource as D, UnsupportedFeature},
-    frame::{Frame, FrameField, PhysicalCell, retained_bytes},
+    frame::{Frame, FrameField, PhysicalCell},
     limits::{DisplayLimits, Ledger},
 };
 use crate::{
@@ -98,6 +98,11 @@ pub(super) fn start_field(
     if start >= frame.cells.len() {
         return Err(DisplayError::InvalidField { offset });
     }
+    ledger.screen.charge(R::Work, frame.fields.len())?;
+    let preserve_plane = frame
+        .fields
+        .iter()
+        .any(|f| start >= f.spec.start && start - f.spec.start < f.spec.len);
     let mut selected = None;
     for (id, field) in frame.fields.iter().enumerate() {
         ledger.screen.charge(R::Work, 1)?;
@@ -158,7 +163,7 @@ pub(super) fn start_field(
             }
             .into());
         }
-        retained_bytes(limits, frame.cells.len(), count)?;
+        ledger.check_retained(frame.cells.len(), count)?;
         ledger.reserve(limits.checked_product(
             D::WorkingBytes,
             count,
@@ -180,23 +185,44 @@ pub(super) fn start_field(
     ledger.screen.charge(R::Work, 2)?;
     if frame.controls.row1_col0 {
         frame.row1_default = attribute;
+        frame.cells[0].marker = None;
+        frame.cells[0].input_mdt = false;
+        frame.cells[0].field_attribute = false;
     } else {
         let at = frame.controls.write_address;
+        let old_mdt = frame.cells[at].input_mdt && preserve_plane;
         frame.cells[at] = PhysicalCell {
             host: attribute.raw(),
+            input_mdt: old_mdt,
+            field_attribute: true,
             marker: Some(attribute),
             attribute,
         };
+    }
+    if start > 0 {
+        let final_ffw = if let Some((id, _)) = selected {
+            frame.fields[id].spec.ffw.raw()
+        } else {
+            ffw
+        };
+        if final_ffw & 0x0800 != 0 {
+            frame.cells[start - 1].input_mdt = true;
+        }
     }
     frame.controls.write_address = start;
     frame.controls.row1_col0 = false;
     let terminator = start
         .checked_add(actual_len)
         .ok_or(DisplayError::InvalidField { offset })?;
-    if terminator < frame.cells.len() && frame.cells[terminator].marker.is_none() {
+    if terminator < frame.cells.len()
+        && !frame.cells[terminator].field_attribute
+        && !frame.cells[terminator].input_mdt
+    {
         let attr = DisplayAttribute::default();
         frame.cells[terminator] = PhysicalCell {
             host: attr.raw(),
+            input_mdt: false,
+            field_attribute: true,
             marker: Some(attr),
             attribute: attr,
         };

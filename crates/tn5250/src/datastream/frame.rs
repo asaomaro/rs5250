@@ -10,9 +10,11 @@ use crate::screen::{
 };
 
 /// A marker's host identity and effective display attribute are distinct protocol facts.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) struct PhysicalCell {
     pub(super) host: u8,
+    pub(super) input_mdt: bool,
+    pub(super) field_attribute: bool,
     pub(super) marker: Option<DisplayAttribute>,
     pub(super) attribute: DisplayAttribute,
 }
@@ -38,6 +40,16 @@ pub(super) struct Controls {
     pub(super) pending_cc2: u8,
     pub(super) home: usize,
     pub(super) insert_mode: bool,
+    pub(super) pending_read: u8,
+    pub(super) read_pending: bool,
+    pub(super) read_imm: u8,
+    pub(super) last_cc1: u8,
+    pub(super) last_cc2: u8,
+    pub(super) aid: u8,
+    pub(super) message_waiting: bool,
+    pub(super) error_mode: bool,
+    pub(super) opcode: u8,
+    pub(super) preprocessed: bool,
 }
 /// Exact-length owned slices avoid retaining hidden spare capacity in physical state.
 pub(super) struct Frame {
@@ -96,6 +108,8 @@ impl Frame {
         let cells = vec![
             PhysicalCell {
                 host: 0,
+                input_mdt: false,
+                field_attribute: false,
                 marker: None,
                 attribute: row1_default
             };
@@ -123,6 +137,16 @@ impl Frame {
                 pending_cc2: 0,
                 home: 0,
                 insert_mode: false,
+                pending_read: 0,
+                read_pending: false,
+                read_imm: 0,
+                last_cc1: 0,
+                last_cc2: 0,
+                aid: 0,
+                message_waiting: false,
+                error_mode: false,
+                opcode: 0,
+                preprocessed: false,
             },
         })
     }

@@ -99,7 +99,7 @@ native magic/version/宣言byte長を持つ一つのbinary形式とし、現在v
 
 partialは原典の有効領域条件で選択し、指定がfull保存へfallbackする原典の経路は明示して扱う。保存field tableはgeometry全体のmetadata、復元する物理領域は明示範囲。field/controlのshape検査は作成規則ではなく保持規則を使う。
 
-SendRecordは既存GDS builderと明示CLIENT_FLAG2で構築し、Telnet escape/EORは既存wire callerに一度だけ任せる。RESTORE12/13はnative frame長だけを消費し、その後のREAD等を別commandとして残す（D6の限定情報保持例外）。保存opaque bytesをHTTP/ログ/公開Screenへ混ぜない。
+~~Save/CancelのSendRecordを一律CLIENT_FLAG2で構築する~~という表現をD15/F33で訂正し、SaveはCLIENT_FLAG2、Cancelはflag2=0を既存GDS builderへ明示し、Telnet escape/EORは既存wire callerに一度だけ任せる。RESTORE12/13はnative frame長だけを消費し、その後のREAD等を別commandとして残す（D6の限定情報保持例外）。保存opaque bytesをHTTP/ログ/公開Screenへ混ぜない。
 
 ## ドメイン固有の考慮
 原典はrootが開き、実測は複数回/別経路で確認する。vendor code/comment/object bytesをリポジトリへ移さず、numericだけをテスト目標へ切り出す。4桁/欄更新の新事実を過去の設計より優先する。保存済みJS型に戻すことで構造差を隠さない。

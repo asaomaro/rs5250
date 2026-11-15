@@ -59,6 +59,7 @@ pub(super) fn project(
     limits: &DisplayLimits,
     ledger: &mut Ledger,
 ) -> Result<Screen, DisplayError> {
+    ledger.screen.begin_projection();
     let codec = codec_for_ccsid(config.ccsid).map_err(|_| DisplayError::Encoding)?;
     if frame.cells.len() != frame.geometry.len() {
         return Err(DisplayError::InvalidFrame);

@@ -1,7 +1,11 @@
-//! Pure display-state ownership; constructor and read-only projection are available before command application.
+//! Private native display ownership; atomic record application and cooperative message acknowledgement share one ledger.
 //! No socket, callbacks, environment or GUI access occurs here.
 pub mod apply;
 mod commands;
+mod control;
+#[cfg(test)]
+mod control_tests;
+pub mod effects;
 pub mod error;
 mod field;
 mod frame;
@@ -22,11 +26,13 @@ pub struct DisplayConfig {
     pub ccsid: u32,
     pub alternate: ScreenSize,
 }
-/// Private physical owner; no mutation or unimplemented apply success is exposed by this foundation.
+/// Private physical owner; bounded public outputs cannot expose or mutate host bytes/message tapes.
 pub struct DisplayState {
     config: DisplayConfig,
     limits: DisplayLimits,
     frame: Frame,
+    message: Option<control::SavedMessage>,
+    pending: Option<apply::Pending>,
 }
 impl std::fmt::Debug for DisplayState {
     /// Body and host bytes never participate in automatic diagnostics.
@@ -40,6 +46,29 @@ impl std::fmt::Debug for DisplayState {
     }
 }
 impl DisplayState {
+    /// Count each live retained owner once; caller-owned results never become hidden state.
+    fn owned_bytes(&self) -> Result<usize, DisplayError> {
+        let mut bytes = frame::retained_bytes(
+            &self.limits,
+            self.frame.cells.len(),
+            self.frame.fields.len(),
+        )?;
+        if let Some(message) = &self.message {
+            bytes = self.limits.checked_add(
+                DisplayResource::RetainedBytes,
+                bytes,
+                message.bytes(&self.limits)?,
+            )?;
+        }
+        if let Some(pending) = &self.pending {
+            bytes = self.limits.checked_add(
+                DisplayResource::RetainedBytes,
+                bytes,
+                pending.tape.len(),
+            )?;
+        }
+        Ok(bytes)
+    }
     /// Create bounded normal geometry with actual initial all-zero host state, not an implicit CLEAR.
     pub fn new(config: DisplayConfig, limits: DisplayLimits) -> Result<Self, DisplayError> {
         ts5250_ebcdic::codec_for_ccsid(config.ccsid).map_err(|_| DisplayError::Encoding)?;
@@ -49,17 +78,15 @@ impl DisplayState {
             config,
             limits,
             frame,
+            message: None,
+            pending: None,
         })
     }
     /// Publish an immutable screen under the owner's and caller's minimum screen limits.
     pub fn screen(&self, caller: &ScreenLimits) -> Result<Screen, DisplayError> {
         let mut limits = self.limits;
         limits.screen = screen_min(limits.screen, *caller);
-        let retained = frame::retained_bytes(
-            &self.limits,
-            self.frame.cells.len(),
-            self.frame.fields.len(),
-        )?;
+        let retained = self.owned_bytes()?;
         self.limits
             .check(DisplayResource::RetainedBytes, retained)?;
         let mut ledger = Ledger::new(limits, retained)?;

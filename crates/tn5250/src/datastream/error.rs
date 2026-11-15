@@ -25,10 +25,43 @@ pub enum UnsupportedFeature {
     FieldControl,
     ExtendedAttribute,
     StartOfHeader,
+    NestedMessage,
+}
+/// A finite nonrecursive cause preserves failure metadata when a continuation must be discarded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ContinuationFailure {
+    Encoding,
+    InvalidFrame,
+    MalformedRecord,
+    Truncated {
+        offset: usize,
+    },
+    InvalidAddress {
+        offset: usize,
+    },
+    InvalidOrder {
+        offset: usize,
+    },
+    InvalidField {
+        offset: usize,
+    },
+    UnsupportedFeature(UnsupportedFeature),
+    Screen(ScreenError),
+    Limit {
+        resource: DisplayResource,
+        limit: usize,
+    },
+    Busy,
+    NotAwaitingMessage,
 }
 /// Fixed payload-free failures are safe to report from future private frame operations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DisplayError {
+    Busy,
+    NotAwaitingMessage,
+    ContinuationFailed {
+        cause: ContinuationFailure,
+    },
     Encoding,
     InvalidFrame,
     MalformedRecord,
@@ -61,6 +94,11 @@ impl fmt::Display for DisplayError {
     /// Only fixed categories and numeric bounds reach formatted diagnostics.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Busy => f.write_str("display is awaiting message acknowledgement"),
+            Self::NotAwaitingMessage => f.write_str("display has no message to acknowledge"),
+            Self::ContinuationFailed { cause } => {
+                write!(f, "fatal display continuation failure: {cause:?}")
+            }
             Self::Encoding => f.write_str("display encoding rejected"),
             Self::InvalidFrame => f.write_str("invalid display frame"),
             Self::MalformedRecord => f.write_str("malformed display record"),
@@ -79,3 +117,25 @@ impl fmt::Display for DisplayError {
     }
 }
 impl std::error::Error for DisplayError {}
+
+impl DisplayError {
+    /// Tag failed ack/resume without heap allocation or a recursive error object.
+    pub(super) fn fatal_continuation(self) -> Self {
+        let cause = match self {
+            Self::Encoding => ContinuationFailure::Encoding,
+            Self::InvalidFrame => ContinuationFailure::InvalidFrame,
+            Self::MalformedRecord => ContinuationFailure::MalformedRecord,
+            Self::Truncated { offset } => ContinuationFailure::Truncated { offset },
+            Self::InvalidAddress { offset } => ContinuationFailure::InvalidAddress { offset },
+            Self::InvalidOrder { offset } => ContinuationFailure::InvalidOrder { offset },
+            Self::InvalidField { offset } => ContinuationFailure::InvalidField { offset },
+            Self::UnsupportedFeature(v) => ContinuationFailure::UnsupportedFeature(v),
+            Self::Screen(v) => ContinuationFailure::Screen(v),
+            Self::Limit { resource, limit } => ContinuationFailure::Limit { resource, limit },
+            Self::Busy => ContinuationFailure::Busy,
+            Self::NotAwaitingMessage => ContinuationFailure::NotAwaitingMessage,
+            Self::ContinuationFailed { cause } => cause,
+        };
+        Self::ContinuationFailed { cause }
+    }
+}

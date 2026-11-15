@@ -23,10 +23,21 @@
 
 ## T4: 標準WTDの区間atomic適用（2026-11-15）
 - 完全GDS opcode2/flags0とWCC0のWTDを実適用。SOH/RA/EA/TD/SBA/IC/MC/SF、新規/再利用欄・終端属性、zero-WCCのlock/cursor/home、current effective属性へのfield同期を追加。Appliedはowned Screenのみ、T5で実装するeffects/progressのstubは無い。WEA/NLS/DBCS producer/nonzeroWCC/他制御は具体的にUnsupported
-- 全確保前working予約とscratch transaction、count/emit/Screenの共有Work、失敗後のframe/control/counter不変を検証。GDSはshared noalloc coreを既存wire入口とDisplayで使い、動的診断allocationをDisplayで作らない（D14、unplanned lookup1）
+- frame/outputの確保前working予約とscratch transaction、count/emit/Screenの共有Work、失敗後のframe/control/counter不変を検証。operand失敗診断の一時allocationはT5で判明した残件（D18）であり、この時点のnoalloc合格範囲をそこまで広げない。GDSはshared noalloc coreを既存wire入口とDisplayで使い、動的診断allocationをDisplayで作らない（D14、unplanned lookup1）
 - 根拠はF23–F31。SBCS表示はdecoded scalarのcontrol/NBSP/C1/FFFD補正、raw1C/1E特例。先頭07のraw保持は5CCSIDでACSと差があり、mixed3のDEL保持も情報保持例外。D13で過去T3のcodec char直接表示前提を破棄した
 - 通常数値1395行=initial WTD44+field5+boundary21+control36+plane-end9+全byte1280（重複inputは各artifactの観測行として計数）。1378受理/17 typed拒否。全byteは1274受理、PS text直接一致1271+mixed先頭07情報保持差3、Host07差5、mixedSO/SI未対応6を明示assert。ACS配列例外はnativeのatomic InvalidAddressへ対応
 - 新12試験（private7/integration5）、作者scoped67、最終対象25成功。最終sourceでroot Linux/Windows TN all-targets各127試験fail0、Windows examples/clippy成功、fmt/clippy/strict成功。ログ /tmp/ts5250-display-t4-linux-final.log と /tmp/ts5250-display-t4-windows-final-summary.log
 - 9変異（forward reuseのFFW更新、field旧hidden維持、literalrun越境guard欠落、pending40clear欠落、GDS typeguard欠落、scratch working予約欠落、NBSP正規化欠落、独立max-return黙殺、SF nextAddr0をSome0保持）を最終assertで検出・byte完全復旧。GDS typeguardの初回は別の不正headerで拒否されmissしたため、LL/他header正常のtypeだけ不正caseを追加して再検出。初回全検出とはしない
 - 独立taskcheck T4 round1 CHECK ok/FINDINGS0。初回freeze報告後に作者がSF0-sentinelを最終補正したため、点検者へ通知し最新差分を確認、root両OSを取り直した。先行runを最終sourceの合格へ読み替えない
 - SOH bidi/自動画面反転/resequence/短extended5/6、CCSID無し独立max-return、290表示mode/1027 converterは明示した後続。完全READ/Session/GUI/実機echoの完成を主張しない
+
+## T5: WCC/controlと協調的message継続（2026-11-15）
+- GDS noop/invite/output/restore/immediate/read-MDT/cancel/msg light、WCC全bit、CU/CUALT/CF/ROLL/READ intent、WEC21/22・ackを追加。Appliedはowned Screen/effects/Progress、Effect ErrorMessageとMsgWaitingを区別する。実READ bytes/Save/query replyはT7/後続で、成功stubは無い
+- MDT metadataとphysical MDT/field flagsを別に保持。通常attr再書込・literal上書き・CF・before-start SF・start0の非一致をF34の14caseに揃えた。messageはflat COLS範囲、clampした保存/書込位置とsubset復元を使い、nested WEC/active message中geometry変更は明示したtyped拒否
+- continuationは一つのArc tape＋既読WCC/offset＋Ledgerを所有。prefix commitはdeferred WCC effects/EOR unlockを実行せず、ack失敗時はmessage/frame/tape/counterの全状態を維持する。fatal ContinuationFailedは固定型causeで、自動retryしない。再suspendでtapeを複製せず、新headerを再実行しない
+- Work/Working/input/commands/effectsは同じrecordで累積。projection出力のCells/Fields/Raw/Textだけを明示区切り、Workはresetしない。owned状態とscratch/message/effects/出力/tapeの予約、exact/one-less、複数wait、失敗時不変を確認（D17）
+- 保存numeric824行=WCC512+control9+MDT256+lifecycle14+GDS17+message6+非空region10。明示したnested/geometry境界をACS成功へ偽装せずtyped拒否とし、既存T4の未実装期待を実動作へ更新した
+- 新13試験（unit12＋allocation専用integration1）。最終Linux/Windows TN all-targets各140試験fail0、両OSclippy/Windows examples成功、fmt/strict/diff-check成功。rootログ /tmp/ts5250-display-t5-linux-final.log と /tmp/ts5250-display-t5-windows-final-summary.log。先行139試験のrunは修正前で最終合格へ加算しない
+- 9初回変異（Work reset、suspend時WCCflush、累積effects reset、累積commands reset、tape再複製、ack失敗message消失、physical MDT無視、clamp保存/書込位置分離、Reader byte guard除去）を全検出。点検修正後4変異（Alarm先行、Cancel read_pending残留、空immediate文脈未初期化、Cancel flag2=80）も全検出・byte完全復旧。初回miss無し
+- 専用integrationのTLS global allocator計測は、malformed GDS3入力0alloc、truncated WCC/SBA/TD/SOH4入力はscratch cell配列1allocのみ。Reader guard除去は同じTruncated型でも余計な動的診断allocationを検出して失敗。logical WorkingとRSS/allocator余白を混同せず、T4の診断残件を修正した（D18）
+- 独立taskcheck round1 must1（MW/Alarm順）、round2 CHECK ok/FINDINGS0。root一次点検のCancel flagと空GDS文脈、既存builder利用も同期。Cancelはflag2=0、Saveは後続flag2=80。残るNLS/Unicode/保存/完全READ/Session/新UIへ進む

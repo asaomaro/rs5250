@@ -86,3 +86,28 @@
 - 決定: protocol/gds.rsにnoallocで固定errorを返すcrate内coreを作り、既存native wire入口とDisplayで共有する。Displayは動的WireErrorを生成せず固定診断へ変換する。通常data/TDはrun全長を先行検査し、越境はatomic InvalidAddress、正しい終端のmoduloとEA非moduloを区別する
 - 理由 / 代替案: headerの検査規則を二重実装しない。既存native診断の整形はその公開入口の責務で、旧Node互換のためではない。ACSの配列例外をpanic/部分commitとして再現しない
 - 影響: T4対象にprotocol/gds.rsを追加しtaskcheckで同じ差分として確認する。実装アンカーの不足によるunplanned lookup1をcoding承認時に記録する。rootが原典を開き、通常試験は数値だけを使う
+
+
+## D15: Cancel応答をflag2=0へ訂正する
+- 背景: designのSendRecord節がSave/Cancelを一律CLIENT_FLAG2と書いていたが、sourceとF33の二runでCancel10のflag2=0を確認した
+- 決定: 「CancelにもCLIENT_FLAG2を付ける」という過去の表現を破棄する。Saveは80、Cancelは0をbuilderへ明示し、Telnet escape/EORはcallerへ一度だけ任せる
+- 理由 / 代替案: 既存wire helperの定数はcaller policyであり、ACSの実際の応答を上書きする既定値ではない
+- 影響: T5 CancelとT7 Saveを別のexact header試験で固定する。通常GDS parser/flags APIを旧Node互換へ戻す変更ではない
+
+## D16: メッセージ表示のack要否を公開effectsで示す
+- 背景: WECだけでrecordが完了してもerrorは残りack出来る。Progressはcontinuationの停止状態であり、MsgWaitingライトとも異なる
+- 決定: Effect::ErrorMessage(bool)を追加し、WEC開始true/ack・CU解除falseを実際のcallerへ伝える。CFでは保持。nested WECとerror中のgeometry変更は現在の単一保存領域で黙って処理せず明示したtyped失敗とする
+- 理由 / 代替案: ack要否を知る実機能のための公開情報で、test-only getter/stubではない。F35のACS例外/保存残留をnativeのpanic/部分commitへ移さない
+- 影響: continuationはProgress AwaitingMessageAck、単独WECはComplete＋ErrorMessage(true)となる。後続Session/UIでReset等へ結線する
+
+## D17: 投影の出力個数上限とrecord通しの累積Workを分ける
+- 背景: 同一recordのsuspend/ackが複数のowned Screenを順に返す時、同じCells/Textを加算し続けると出力1個の上限とrecord累積費用を混同する
+- 決定: Ledger/limits/Work/Working/input/commands/effectsはcontinuationで継承する。一つのprojection開始時にScreen BudgetのCells/Fields/RawBytes/TextBytesだけを明示resetし、その出力の費用を一度課金する。Work/Query/Matchesを無目的にresetしない
+- 理由 / 代替案: 過去に返したScreenの新規予約はWorkingに既に含まれ、解放で返さない。各出力の個数を足してgeometry上限として扱わない。helperごとのfresh Workへ戻す方式も使わない
+- 影響: T5対象にscreen/limits.rsのcrate内begin_projectionを追加する。公開任意reset APIは作らず、maxCells1920で複数suspend可かつ累積Work/Workingが増える直接試験と変異を行う。追加owner調整のunplanned lookupを本work合計2として記録する
+
+## D18: operand Readerの動的診断一時allocationも除く
+- 背景: T4でGDSはnoalloc coreへ移したが、operand Readerが不足時に既存ByteReaderの動的WireErrorを作ってから捨てる経路を残した。T4の「全確保前」を失敗診断まで含む主張は広すぎた
+- 決定: T5でReaderが不足幅を固定metadataだけで先行検査し、既存ByteReaderは成功経路のみ使う。T4のframe/output予約・検証結果は維持し、失敗診断についての不備はこの訂正として残す
+- 理由 / 代替案: 小さい一時Stringでも厳密Working契約から無言で除外しない。operandのbyte配置やerror優先を変えるための互換処理ではない
+- 影響: 切断されたoperandの拒否がprivate payload-free診断で閉じることを直接試験/変異で確認する

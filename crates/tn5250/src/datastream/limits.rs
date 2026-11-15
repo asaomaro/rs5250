@@ -82,11 +82,15 @@ impl DisplayLimits {
 }
 
 /// One operation's monotonic allocation reservations and shared cumulative screen Work.
+#[derive(Debug, Clone)]
 pub(super) struct Ledger {
     limits: DisplayLimits,
     pub(super) screen: Budget,
     working: usize,
     commands: usize,
+    effects: usize,
+    input: usize,
+    retained_aux: usize,
 }
 impl Ledger {
     /// Start at original retained ownership for a query, or zero for initial construction.
@@ -97,7 +101,62 @@ impl Ledger {
             screen: Budget::new(limits.screen),
             working: original,
             commands: 0,
+            effects: 0,
+            input: 0,
+            retained_aux: 0,
         })
+    }
+    /// Proposed retained auxiliaries are message cells and one shared continuation tape, not temporary allocations.
+    pub(super) fn set_aux(&mut self, bytes: usize) {
+        self.retained_aux = bytes;
+    }
+    /// Reserve prospective message/tape ownership without treating allocation lifetime as a refund.
+    pub(super) fn add_aux(
+        &mut self,
+        bytes: usize,
+        cells: usize,
+        fields: usize,
+    ) -> Result<(), DisplayError> {
+        let next =
+            self.limits
+                .checked_add(DisplayResource::RetainedBytes, self.retained_aux, bytes)?;
+        let base = super::frame::retained_bytes(&self.limits, cells, fields)?;
+        self.limits
+            .checked_add(DisplayResource::RetainedBytes, base, next)?;
+        self.retained_aux = next;
+        Ok(())
+    }
+    /// Removed retained ownership does not subtract from monotonic Working.
+    pub(super) fn remove_aux(&mut self, bytes: usize) -> Result<(), DisplayError> {
+        self.retained_aux = self
+            .retained_aux
+            .checked_sub(bytes)
+            .ok_or(DisplayError::InvalidFrame)?;
+        Ok(())
+    }
+    /// Include currently retained message/tape ownership before any frame-array growth.
+    pub(super) fn check_retained(
+        &self,
+        cells: usize,
+        fields: usize,
+    ) -> Result<usize, DisplayError> {
+        let base = super::frame::retained_bytes(&self.limits, cells, fields)?;
+        self.limits
+            .checked_add(DisplayResource::RetainedBytes, base, self.retained_aux)
+    }
+    /// A retained continuation never resets accepted input bytes or its original record limit.
+    pub(super) fn input(&mut self, bytes: usize) -> Result<(), DisplayError> {
+        self.input = self
+            .limits
+            .checked_add(DisplayResource::InputBytes, self.input, bytes)?;
+        Ok(())
+    }
+    /// Count effects across successful suspend prefixes and all subsequent acknowledgement calls.
+    pub(super) fn effect(&mut self) -> Result<(), DisplayError> {
+        self.effects = self
+            .limits
+            .checked_add(DisplayResource::Effects, self.effects, 1)?;
+        Ok(())
     }
     /// Commands and orders share one finite operation counter within the record.
     pub(super) fn command(&mut self) -> Result<(), DisplayError> {

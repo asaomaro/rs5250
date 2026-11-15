@@ -1,0 +1,473 @@
+//! DS5250 WCC/clear/roll/read and PS5250 message-save/ack facts, 20261115-native-display-datastream research F16–F18/F32–F36.
+//! All operations run on a private scratch with one ledger; source waits become cooperative progress.
+use super::{
+    DisplayConfig,
+    commands::Reader,
+    effects::{Effect, Effects, ReadKind},
+    error::{DisplayError, DisplayResource as D, UnsupportedFeature},
+    frame::{Frame, PhysicalCell},
+    limits::{DisplayLimits, Ledger},
+    write,
+};
+use crate::{
+    screen::{
+        attributes::DisplayAttribute, error::ScreenResource as R, field::Ffw, geometry::Geometry,
+    },
+    terminal_type::ScreenSize,
+};
+
+/// One command borrows the same scratch owner and ledger; nested helpers never create fresh budgets.
+pub(super) struct Context<'a> {
+    pub(super) frame: &'a mut Frame,
+    pub(super) message: &'a mut Option<SavedMessage>,
+    pub(super) config: DisplayConfig,
+    pub(super) limits: &'a DisplayLimits,
+    pub(super) ledger: &'a mut Ledger,
+    pub(super) effects: &'a mut Effects,
+}
+
+/// Only the actual message subset is saved: physical columns, home and the old pending read kind.
+pub(super) struct SavedMessage {
+    pub(super) position: usize,
+    pub(super) cells: Box<[PhysicalCell]>,
+    home: usize,
+    pending_read: u8,
+}
+impl SavedMessage {
+    /// Message arrays are independently cloned for ack rollback; scalar headers live inside DisplayState.
+    pub(super) fn scratch(
+        &self,
+        limits: &DisplayLimits,
+        ledger: &mut Ledger,
+    ) -> Result<Self, DisplayError> {
+        let bytes =
+            limits.checked_product(D::WorkingBytes, self.cells.len(), size_of::<PhysicalCell>())?;
+        ledger.reserve(bytes)?;
+        ledger.screen.charge(R::Work, self.cells.len())?;
+        Ok(Self {
+            position: self.position,
+            cells: self.cells.to_vec().into_boxed_slice(),
+            home: self.home,
+            pending_read: self.pending_read,
+        })
+    }
+    /// Logical ownership excludes allocator overhead and is counted once per retained message.
+    pub(super) fn bytes(&self, limits: &DisplayLimits) -> Result<usize, DisplayError> {
+        limits.checked_product(
+            D::RetainedBytes,
+            self.cells.len(),
+            size_of::<PhysicalCell>(),
+        )
+    }
+}
+/// FFW and physical MDT bits can differ after overwrites/reuse; reset follows physical truth.
+fn reset_mdt(frame: &mut Frame, all: bool, ledger: &mut Ledger) -> Result<(), DisplayError> {
+    for field in &mut frame.fields {
+        ledger.screen.charge(R::Work, 1)?;
+        if all || !field.spec.ffw.bypass() {
+            let at = field.spec.start.saturating_sub(1);
+            if frame.cells[at].input_mdt {
+                frame.cells[at].input_mdt = false;
+                field.spec.ffw = Ffw::new(field.spec.ffw.raw() & !0x0800);
+            }
+        }
+    }
+    Ok(())
+}
+/// Erasing sets metadata MDT, but only a false-to-true transition repairs the physical bit for start>0.
+fn erase_fields(
+    frame: &mut Frame,
+    only_mdt: bool,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    for field in &mut frame.fields {
+        ledger.screen.charge(R::Work, 1)?;
+        if field.spec.ffw.bypass() || (only_mdt && !field.spec.ffw.modified()) {
+            continue;
+        }
+        ledger.screen.charge(R::Work, field.spec.len)?;
+        for cell in &mut frame.cells[field.spec.start..field.spec.start + field.spec.len] {
+            *cell = blank();
+        }
+        if !field.spec.ffw.modified() && field.spec.start > 0 {
+            frame.cells[field.spec.start - 1].input_mdt = true;
+        }
+        field.spec.ffw = Ffw::new(field.spec.ffw.raw() | 0x0800);
+    }
+    Ok(())
+}
+/// Ordinary clear cells carry no rendering marker or residual FieldPlane state.
+fn blank() -> PhysicalCell {
+    PhysicalCell {
+        host: 0,
+        marker: None,
+        attribute: DisplayAttribute::default(),
+        input_mdt: false,
+        field_attribute: false,
+    }
+}
+/// WCC1's group semantics intentionally differ from initKeyboard's broader state reset.
+pub(super) fn wcc1(frame: &mut Frame, byte: u8, ledger: &mut Ledger) -> Result<(), DisplayError> {
+    frame.controls.keyboard_changed = true;
+    match byte >> 5 {
+        0 => frame.controls.keyboard_changed = false,
+        1 => (),
+        2 => reset_mdt(frame, false, ledger)?,
+        3 => reset_mdt(frame, true, ledger)?,
+        4 => erase_fields(frame, true, ledger)?,
+        5 => {
+            erase_fields(frame, false, ledger)?;
+            reset_mdt(frame, false, ledger)?;
+        }
+        6 => {
+            erase_fields(frame, true, ledger)?;
+            reset_mdt(frame, false, ledger)?;
+        }
+        _ => {
+            erase_fields(frame, false, ledger)?;
+            reset_mdt(frame, true, ledger)?;
+        }
+    }
+    if byte >> 5 != 0 {
+        frame.controls.keyboard_locked = true;
+        frame.controls.aid = 0;
+    }
+    Ok(())
+}
+/// WCC effects remain deferred while a following WTD is blocked; they flush only at command-stream completion.
+pub(super) fn finish(
+    frame: &mut Frame,
+    limits: &DisplayLimits,
+    ledger: &mut Ledger,
+    effects: &mut Effects,
+) -> Result<(), DisplayError> {
+    if !frame.controls.preprocessed {
+        return Ok(());
+    }
+    let bits = frame.controls.pending_cc2;
+    if bits & 8 != 0 && !frame.controls.error_mode {
+        frame.controls.unlock_pending = true;
+    }
+    if bits & 2 != 0 {
+        frame.controls.message_waiting = false;
+        effects.push(Effect::MessageWaiting(false), limits, ledger)?;
+    }
+    if bits & 1 != 0 {
+        frame.controls.message_waiting = true;
+        effects.push(Effect::MessageWaiting(true), limits, ledger)?;
+    }
+    // DS5250::processWCC2 publishes the two light transitions before the audible alarm.
+    if bits & 4 != 0 {
+        effects.push(Effect::Alarm, limits, ledger)?;
+    }
+    frame.controls.preprocessed = false;
+    Ok(())
+}
+/// DS EOR unlock follows PS-equivalent attribute finalization and cannot occur at a suspended prefix.
+pub(super) fn end_of_record(frame: &mut Frame) {
+    if frame.controls.unlock_pending {
+        frame.controls.keyboard_locked = false;
+        frame.controls.unlock_pending = false;
+    }
+}
+/// CF preserves physical markers, low MDT bits, row-one default and independent global progression.
+pub(super) fn clear_format(frame: &mut Frame, ledger: &mut Ledger) -> Result<(), DisplayError> {
+    for field in &frame.fields {
+        ledger.screen.charge(R::Work, 1)?;
+        if field.spec.start > 0 {
+            let cell = &mut frame.cells[field.spec.start - 1];
+            if cell.field_attribute || cell.input_mdt {
+                cell.field_attribute = true;
+            }
+        }
+    }
+    frame.fields = Box::new([]);
+    frame.controls.ic = None;
+    frame.controls.mc = None;
+    frame.controls.home = 0;
+    frame.controls.pf_keys = [0; 3];
+    frame.controls.message_row = frame.geometry.rows();
+    frame.controls.cursor_move_input = false;
+    write::init_keyboard(frame);
+    Ok(())
+}
+/// Restore only the measured message subset; cursor/lock/insert/fields/IC/MC remain current.
+pub(super) fn acknowledge(
+    frame: &mut Frame,
+    message: &mut Option<SavedMessage>,
+    limits: &DisplayLimits,
+    ledger: &mut Ledger,
+    effects: &mut Effects,
+) -> Result<(), DisplayError> {
+    let saved = message.as_ref().ok_or(DisplayError::NotAwaitingMessage)?;
+    let end = saved
+        .position
+        .checked_add(saved.cells.len())
+        .ok_or(DisplayError::InvalidFrame)?;
+    if end > frame.cells.len() {
+        return Err(DisplayError::InvalidAddress { offset: 0 });
+    }
+    ledger.screen.charge(R::Work, saved.cells.len())?;
+    frame.cells[saved.position..end].copy_from_slice(&saved.cells);
+    frame.controls.error_mode = false;
+    frame.controls.home = saved.home;
+    if saved.pending_read == 0x42 {
+        frame.controls.pending_read = 0x42;
+        frame.controls.read_pending = true;
+        frame.controls.aid = 0;
+    }
+    ledger.remove_aux(saved.bytes(limits)?)?;
+    *message = None;
+    effects.push(Effect::ErrorMessage(false), limits, ledger)?;
+    Ok(())
+}
+/// CU restores the saved region before clearing; any active-message geometry change is outside the supported contract (D16).
+fn clear_unit(
+    frame: &mut Frame,
+    message: &mut Option<SavedMessage>,
+    alternate: bool,
+    config: DisplayConfig,
+    limits: &DisplayLimits,
+    ledger: &mut Ledger,
+    effects: &mut Effects,
+) -> Result<(), DisplayError> {
+    let (rows, cols) = if alternate && config.alternate == ScreenSize::Size27x132 {
+        (27, 132)
+    } else {
+        (24, 80)
+    };
+    let geometry = Geometry::new(rows, cols, &limits.screen)?;
+    if message.is_some() {
+        if geometry != frame.geometry {
+            return Err(DisplayError::InvalidAddress { offset: 0 });
+        }
+        acknowledge(frame, message, limits, ledger, effects)?;
+    }
+    clear_format(frame, ledger)?;
+    limits.screen.check(R::RawBytes, geometry.len())?;
+    limits.screen.check(R::TextBytes, geometry.len())?;
+    ledger.check_retained(geometry.len(), 0)?;
+    ledger.reserve(limits.checked_product(
+        D::WorkingBytes,
+        geometry.len(),
+        size_of::<PhysicalCell>(),
+    )?)?;
+    ledger.screen.charge(R::Work, geometry.len())?;
+    frame.cells = vec![blank(); geometry.len()].into_boxed_slice();
+    frame.geometry = geometry;
+    frame.row1_default = DisplayAttribute::default();
+    frame.cells[0] = PhysicalCell {
+        host: 0x20,
+        marker: Some(frame.row1_default),
+        attribute: frame.row1_default,
+        input_mdt: false,
+        field_attribute: true,
+    };
+    frame.controls.write_address = 1;
+    frame.controls.cursor = 1;
+    frame.controls.row1_col0 = false;
+    frame.controls.message_row = rows;
+    Ok(())
+}
+/// ROLL copies overlapping physical rows without clearing the vacated part or moving field metadata.
+fn roll(
+    reader: &mut Reader<'_>,
+    frame: &mut Frame,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    let offset = reader.offset();
+    let flags = reader.byte(ledger)?;
+    let top = usize::from(reader.byte(ledger)?);
+    let bottom = usize::from(reader.byte(ledger)?);
+    let count = usize::from(flags & 31);
+    if top == 0 || bottom > frame.geometry.rows() || bottom <= top || count > bottom - top {
+        return Err(DisplayError::InvalidAddress { offset });
+    }
+    if count == 0 {
+        return Ok(());
+    }
+    let start = (top - 1) * frame.geometry.cols();
+    let end = bottom * frame.geometry.cols();
+    let shift = count * frame.geometry.cols();
+    ledger.screen.charge(R::Work, end - start - shift)?;
+    if flags & 0x80 == 0 {
+        frame.cells.copy_within(start + shift..end, start);
+    } else {
+        frame.cells.copy_within(start..end - shift, start + shift);
+    }
+    Ok(())
+}
+/// Immediate alternate READs clear their latch through the actual send path; normal immediate READ remains latched.
+fn immediate(
+    frame: &mut Frame,
+    command: u8,
+    limits: &DisplayLimits,
+    ledger: &mut Ledger,
+    effects: &mut Effects,
+) -> Result<(), DisplayError> {
+    if frame.controls.read_imm == 0 {
+        frame.controls.read_imm = command;
+        effects.push(
+            Effect::ReadRequest(if command == 0x72 {
+                ReadKind::Immediate
+            } else {
+                ReadKind::ImmediateAlternate
+            }),
+            limits,
+            ledger,
+        )?;
+        if command == 0x83 {
+            frame.controls.read_imm = 0;
+        }
+    }
+    Ok(())
+}
+/// Dispatch only implemented controls; saved-frame/query payload generation remains a later real feature.
+pub(super) fn command(
+    command: u8,
+    reader: &mut Reader<'_>,
+    context: &mut Context<'_>,
+) -> Result<(), DisplayError> {
+    if matches!(command, 0x21 | 0x22) {
+        return write_error(reader, command == 0x22, context);
+    }
+    let Context {
+        frame,
+        message,
+        config,
+        limits,
+        ledger,
+        effects,
+    } = context;
+    match command {
+        0x40 => clear_unit(frame, message, false, *config, limits, ledger, effects),
+        0x20 => {
+            let offset = reader.offset();
+            if reader.byte(ledger)? != 0 {
+                return Err(DisplayError::InvalidOrder { offset });
+            }
+            clear_unit(frame, message, true, *config, limits, ledger, effects)
+        }
+        0x50 => clear_format(frame, ledger),
+        0x23 => roll(reader, frame, ledger),
+        0x42 | 0x52 | 0x82 => {
+            frame.controls.last_cc1 = reader.byte(ledger)?;
+            frame.controls.last_cc2 = reader.byte(ledger)?;
+            frame.controls.pending_read = command;
+            frame.controls.read_pending = true;
+            Ok(())
+        }
+        0x72 | 0x83 => immediate(frame, command, limits, ledger, effects),
+        0x62 | 0x64 | 0x66 | 0x68 | 0x6a | 0x6c => {
+            let kind = match command {
+                0x62 => ReadKind::Screen,
+                0x64 => ReadKind::ScreenExtended,
+                0x66 => ReadKind::ScreenToPrint,
+                0x68 => ReadKind::ScreenToPrintExtended,
+                0x6a => ReadKind::ScreenToPrintGrid,
+                _ => ReadKind::ScreenToPrintExtendedGrid,
+            };
+            effects.push(Effect::ReadRequest(kind), limits, ledger)
+        }
+        _ => Err(DisplayError::UnsupportedFeature(
+            UnsupportedFeature::Command,
+        )),
+    }
+}
+/// The source's error diagnostic probe skips optional IC/attribute, then reads four bytes unless it sees ESC.
+fn validate_error_probe(reader: &Reader<'_>, ledger: &mut Ledger) -> Result<(), DisplayError> {
+    let mut ahead = 0;
+    if reader.peek_at(0, ledger)? == 0x13 {
+        reader.peek_at(2, ledger)?;
+        ahead = 3;
+    }
+    let byte = reader.peek_at(ahead, ledger)?;
+    if (0x20..=0x3f).contains(&byte) {
+        ahead += 1;
+    }
+    if reader.peek_at(ahead, ledger)? != 4 {
+        for i in 0..4 {
+            reader.peek_at(ahead + i, ledger)?;
+        }
+    }
+    Ok(())
+}
+/// A single saved row is the explicit supported message model; nested saves are refused rather than overwritten.
+fn write_error(
+    reader: &mut Reader<'_>,
+    extended: bool,
+    context: &mut Context<'_>,
+) -> Result<(), DisplayError> {
+    let Context {
+        frame,
+        message,
+        config,
+        limits,
+        ledger,
+        effects,
+    } = context;
+    if message.is_some() {
+        return Err(DisplayError::UnsupportedFeature(
+            UnsupportedFeature::NestedMessage,
+        ));
+    }
+    let offset = reader.offset();
+    let cols = frame.geometry.cols();
+    let base = (frame.controls.message_row - 1) * cols;
+    let (mut start, end, count) = if extended {
+        let first = usize::from(reader.byte(ledger)?);
+        let last = usize::from(reader.byte(ledger)?);
+        if first == 0 || last < first || last > cols {
+            return Err(DisplayError::InvalidAddress { offset });
+        }
+        (base + first - 1, base + last - 1, Some(last - first + 1))
+    } else {
+        (base, base + cols, None)
+    };
+    validate_error_probe(reader, ledger)?;
+    let leading_ic = reader.peek(ledger)? == 0x13;
+    if start
+        .checked_add(cols)
+        .is_none_or(|end| end > frame.cells.len())
+    {
+        start = frame.cells.len() - cols;
+    }
+    write::finalize(frame, ledger)?;
+    let old_sba = frame.controls.write_address;
+    let saved_read = frame.controls.pending_read;
+    frame.controls.error_mode = true;
+    write::init_keyboard(frame);
+    frame.controls.write_address = start;
+    frame.controls.row1_col0 = false;
+    let bytes = limits.checked_product(D::WorkingBytes, cols, size_of::<PhysicalCell>())?;
+    ledger.add_aux(bytes, frame.cells.len(), frame.fields.len())?;
+    ledger.reserve(bytes)?;
+    ledger.screen.charge(R::Work, cols)?;
+    let saved = SavedMessage {
+        position: start,
+        cells: frame.cells[start..start + cols].to_vec().into_boxed_slice(),
+        home: frame.controls.home,
+        pending_read: saved_read,
+    };
+    if end < start || end > frame.cells.len() {
+        return Err(DisplayError::InvalidAddress { offset });
+    }
+    ledger.screen.charge(R::Work, end - start)?;
+    frame.cells[start..end].fill(blank());
+    if let Some(count) = count {
+        let count = count + usize::from(leading_ic) * 3;
+        let at = reader.offset();
+        let mut child = Reader::new(reader.window(count)?, at);
+        write::orders(&mut child, frame, limits, ledger, config.ccsid, true)?;
+        reader.advance(child.offset() - at)?;
+        while reader.remaining() > 0 && reader.peek(ledger)? != 4 {
+            reader.byte(ledger)?;
+        }
+    } else {
+        write::orders(reader, frame, limits, ledger, config.ccsid, true)?;
+    }
+    frame.controls.write_address = old_sba;
+    **message = Some(saved);
+    effects.push(Effect::ErrorMessage(true), limits, ledger)?;
+    Ok(())
+}

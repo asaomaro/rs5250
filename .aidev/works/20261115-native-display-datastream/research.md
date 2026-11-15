@@ -61,6 +61,13 @@
 
 - F31: F30の全byte比較でmixed930/939/1399は先頭07のTextもspaceになると判明した（37/273はDEL、独立CodePage07は全5CCSIDでDEL）。rootがPS.processTranslate/translatePlaneを直読し、mixedは書換済みHost20を再翻訳する経路と確認。D13の「DEL表示はACSに一致」という主張を37/273へ限定し、mixed3はraw07と意味DELの両方を捨てるACSへの限定情報保持例外とする。その他byte/位置へ例外を広げない
 
+- F32: rootがWEC/ackのDS・PS・Save5250を再直読しbytecodeも照合。PS.saveMsgLinePositionはMsgLinePosとSBAを開始位置へ設定してからsaveScreenInfo、次に消去する（bytecode offset0..33）。CFRはこの代入を後のfor初期化へ移しており、その順で読むと負index保存を誤推測する。DS.processWriteErrorCodeの通常WTD呼出し欠落と同じく、bytecodeと実コア結果を上位にする。保存はCOLS長のflat物理領域/home/旧pending readで、cursor/lock/insert/field tableはackで戻さない。code4byteの先読みはoptional IC3/attr1の後、次がESCでなければwhole record内4byteを要求する。本文1byteだけの配列例外をnativeへ持ち込まない
+- F33: GDScontrol17caseを二JVM確認（acs-gds-control-observations）。invite1/3のflag1 00/08/10/18でpending6/6/9/7、read_imm0。9はpending9にしてlatchを保つ。GDS6は即時intent後latch6、7は0となる。source sendAllは7/83時にread_immを0へ戻し、72は保持する。Cancel10はpending0、返却shapeはLL10/opcode10/flags1=0/flag2=0/body0。既存builderのCLIENT_FLAG2は一律規則ではない。noop/message-light/cancelはprocessCommandの文脈初期化を呼ばない。受信DSparams/misc startup等は別の明示境界とする
+- F34: MDT lifecycle14caseを二JVM確認（acs-mdt-lifecycle-observations）。FFW0800とphysical FieldPlaneのMDTbitは独立。CFはordinary flagを足しMDTbitを残す。exact reuseでFFW4800→4000でもphysical bitは残る。literal上書き後のresetはFFW4800を消さない。start0はsetMDTがphysical bitを立てず、WCC1のerase+reset後でもFFW4800を保つ経路がある。before-start reuseのMDT OR位置はincoming SBAで、旧field.start-1でない。SBA1,0 SFは旧cell0のFieldPlaneが非zeroなら消し、Host20/27を保持する。これを描画markerとMDT/他field flagの別状態として表す
+- F35: 非空の3行を持つmessage region10caseを二JVM確認（acs-message-region-observations）。row23のcol5/75は1764/1834から80セルを保存し行を跨ぐ。row24ではcol5/75も保存位置と書込SBAの両方を1840へclampし、ackは同じ位置へ80セルを戻す。CFはerror/messageを保持し、CUは解除する。model5のCUALTがmessage中にgeometryを変えるとACS配列例外となり部分状態が残る。nativeはatomic typed失敗へ限定する。nested WECは前のmessageを上書き保存してackで古いerror表示を戻し、元の保存が残る。このworkの単一領域契約では明示Unsupportedにし、暗黙の上書きへしない
+
+- F36: T5 freeze後にrootがDS.processWCC2/processPassthruを再照合。WCC2の外部効果はMWoff2→MWon1→Alarm4で、先のpacketのbit列挙順を実行順と読めない。Cancelはpending_read0だけでなくPS read-pending flagもfalseにする。GDS6/7はbodyが空でもprocessCommandを呼ぶためrecord文脈をresetする。これらはroot提供のsource factsとして独立点検へ渡し、WCC effect順をmust1で受けた。builderによるCancel構築もD15の単一ownerへ揃える
+
 ## 影響範囲
 既存wire ownedイベントとscreen private model/field/limits、ebcdicのraw codec。実物の内部アンカーは別担当が調査中。元Node API/JSON形は維持対象ではない
 

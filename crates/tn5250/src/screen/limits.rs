@@ -92,6 +92,17 @@ impl Budget {
             used: [0; 7],
         }
     }
+    /// A new owned projection has its own shape/text maxima; cumulative record Work is never reset (D17).
+    pub(crate) fn begin_projection(&mut self) {
+        for resource in [
+            ScreenResource::Cells,
+            ScreenResource::Fields,
+            ScreenResource::RawBytes,
+            ScreenResource::TextBytes,
+        ] {
+            self.used[resource as usize] = 0;
+        }
+    }
     /// Inspect current cost without exposing any input data.
     pub const fn used(&self, resource: ScreenResource) -> usize {
         self.used[resource as usize]
