@@ -5,3 +5,17 @@ events:
   - { ts: 2026-11-15T14:00:13Z, phase: requirements, event: approved, metrics: { doc_check_rounds: 1, doc_check_findings: 0, doc_check_mode: delegated } }
   - { ts: 2026-11-15T14:00:13Z, phase: research, event: start }
   - { ts: 2026-11-15T15:25:28Z, phase: research, event: approved }
+  - { ts: 2026-11-15T15:26:01Z, phase: design, event: start }
+  - { ts: 2026-11-15T15:31:35Z, phase: design, event: doccheck, metrics: { stage: start, phase: design, mode: delegated, size: 22229 } }
+  - { ts: 2026-11-15T15:34:20Z, phase: design, event: doccheck, metrics: { stage: report, phase: design, findings: 1 } }
+  - { ts: 2026-11-15T15:34:20Z, phase: design, event: doccheck, metrics: { stage: start, phase: design, mode: delegated, size: 22425 } }
+  - { ts: 2026-11-15T15:35:00Z, phase: design, event: doccheck, metrics: { stage: report, phase: design, findings: 0 } }
+  - { ts: 2026-11-15T15:35:00Z, phase: design, event: approved, metrics: { doc_check_rounds: 2, doc_check_findings: 1, doc_check_mode: delegated } }
+  - { ts: 2026-11-15T15:35:00Z, phase: architecture, event: start }
+  - { ts: 2026-11-15T15:37:27Z, phase: architecture, event: doccheck, metrics: { stage: start, phase: architecture, mode: delegated, size: 16233 } }
+  - { ts: 2026-11-15T15:38:40Z, phase: architecture, event: doccheck, metrics: { stage: report, phase: architecture, findings: 0 } }
+  - { ts: 2026-11-15T15:38:40Z, phase: architecture, event: approved, metrics: { doc_check_rounds: 1, doc_check_findings: 0, doc_check_mode: delegated } }
+  - { ts: 2026-11-15T15:38:40Z, phase: tasks, event: start }
+  - { ts: 2026-11-15T15:40:20Z, phase: tasks, event: doccheck, metrics: { stage: start, phase: tasks, mode: delegated, size: 10737 } }
+  - { ts: 2026-11-15T15:41:38Z, phase: tasks, event: doccheck, metrics: { stage: report, phase: tasks, findings: 0 } }
+  - { ts: 2026-11-15T15:41:38Z, phase: tasks, event: approved, metrics: { tasks_planned: 10, tasks_anchored: 10, doc_check_rounds: 1, doc_check_findings: 0, doc_check_mode: delegated, ac_total: 6, ac_covered: 6, tasks_no_ac: 0, tasks_ac_none: 0 } }

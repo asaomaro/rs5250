@@ -1,7 +1,7 @@
 schema: 11
 slug: native-display-input
-current: research
-approved: [requirements, research]
+current: tasks
+approved: [requirements, research, design, architecture, tasks]
 mode: autonomous
 profile: full
 humanGates: []

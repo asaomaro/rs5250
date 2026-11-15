@@ -25,3 +25,24 @@
 
 ## D5: 原典に存在する情報破棄を実装目標と混ぜない
 F17/F23/F26–F32で補助scalar片割れ・変換不能plainの置換・snapshotのrole喪失・編集でのstale role・拒否時の既存値消去・maxReturnの欄外走査・literalFF未escapeを観測した。これらの情報破棄とraw過大長source例外は、そのままnativeの成功目標にしない。具体的なnative契約は次のdesignで定め、ACSとの一致と意図した差を試験で分ける。新規current-only製品として旧Nodeや旧native保存readerの互換を追加しない。
+
+## D6: 入力とREADは既存private Frame ownerへ統合する
+public Screenをmutable化する案/最後のScreenから返信を再構成する案を退ける。F11/F22で返信時点が最終画面より前、F12で公開画面が秘匿済みと確定した。DisplayStateのtyped一操作入口を採り、受信/ackと同じ予算・private trial・projection後commitを使う。採否はdesignのautonomous approveでまとめて記録する。
+
+## D7: 実測された情報破棄に対するnative規則
+Scalarの全UTF16unitと全PhysicalCell/spanを保持する。plain欄で不可逆な代替byteになる文字は操作拒否、Unicode欄は本来UTF16を返しlegacy HostPlane fallbackとは分ける。拒否時にEither型変換で元値を消さず、通常のerror-help/通知とcursorは規則に従いcommitする。返却はfield宣言範囲からのみ読取り、maxReturnはbyte上限として適用しscalarを分断する上限/過大意味長は明示エラーにする。F17/F23/F26–F32を根拠とする。ACSの範囲外読取/片surrogate返信/役割残骸を残す案は退ける。
+
+## D8: 対象を標準欄と現在受理するnative表示に限定する
+対応CCSID37/273/930/939/1399、通常/Only/Pure/Either/Open/Unicode、標準編集/移動/欄完了/既存37AidKey、READ-all/modified/即時/6画面READを対象とする。gridは現在受理するneutral ownerの応答だけで、nonzero grid/continued/wordwrap/Bidi/hex/hostprint/GUI拡張は明示Unsupportedと親への後続にする。完成度を全T10/旧Node互換と混同しない。新UI/Session/transport/IMEは別workのまま。
+
+## D9: 新規native保存はcurrent-only v2へ更新する
+runtime exit flagとmasterMDTをnative snapshotへ持たせる。旧v1 reader/互換adapter/自動変換は足さず、version不一致は固定InvalidSavedPayload。復元masterはcurrent OR saved OR（start>0の復元modified欄）とし、F27のstart0/full保存の情報欠落とpartial範囲外現在入力の損失を防ぐ。fieldExited/error-help/Sysreq/一時入力結果はネット保存subsetへ無条件追加せずruntimeに残す。具体layoutはarchitectureで固定する。
+
+## D10: design独立点検のstart0明確化
+round1でmaster復元ORのstart0条件にshould1件。D9/仕様を最小修正し、sourceの非zero属性位置に対応する復元modified欄だけが自動trueへ寄与すると明記した。start0利用者編集の保全は保存master=trueで行う。start0のFFW modifiedだけからmaster=trueへ作り直す案は採らない。round2で内部整合を再点検する。
+
+## D11: 共有trialと明示restore subset
+入力専用の独立Frameやfield text cacheを作らず、受信/ack/inputが使うprivate transactionのauxを一つへまとめる。Sysreq snapshotはframeの全cell/fieldsを保持するが、復帰controlsは測定済みsubsetを明示し、current master/errorHelp/opcode等を丸ごと上書きしない。新replyはcount→exact emit→既存GDS builder、Telnet escapeはwire ownerに限定する。構造/割当境界はarchitectureの自動承認で確定する。
+
+## D12: 直列10タスク、subtask階層は増やさない
+単一private Frame/Transaction/READ/AIDの内部責務が相互依存し、独立deliverできる別seamが無い。researchで当初大きく見えた一括inputを10検証単位に分け、通常tasksと段階commitを採る。subtask familyの追加は見送る（迷えば分割しない規約）。各taskは同じcoreを触るため、並行mutationせず、task独立点検→strict→local commit→clean確認後に次へ進む。最終T10に両OS/live/probe/docsの統合検証を置き、その後formal test/reviewを実施する。
