@@ -1,6 +1,4 @@
-//! 原版report-lineのfor-ofとSCSのJS末尾trim。孤立unitはscalarへ修復しない。
-#[cfg(test)]
-use ts5250_base::whitespace::is_js_whitespace;
+//! SCS内部のUTF16境界操作。孤立unitを置換して印字情報を失わせない。
 
 /// JSのfor-ofと同じ1 codepoint単位の、元sliceを返す。
 pub(crate) fn code_points(mut input: &[u16]) -> impl Iterator<Item = &[u16]> {
@@ -34,12 +32,12 @@ pub(crate) fn code_point(point: &[u16]) -> Option<u32> {
         },
     )
 }
-/// ECMAScript空白だけを行末から除去する。NELや孤立unitを落とさない。
+/// Unicode空白を行末から除去する。BOMや孤立unitは本文として保持する。
 #[cfg(test)]
 pub(crate) fn trim_end(mut input: &[u16]) -> &[u16] {
     while input
         .last()
-        .is_some_and(|u| char::from_u32(u32::from(*u)).is_some_and(is_js_whitespace))
+        .is_some_and(|u| char::from_u32(u32::from(*u)).is_some_and(char::is_whitespace))
     {
         input = &input[..input.len() - 1];
     }
@@ -79,7 +77,22 @@ mod tests {
             .collect()
     }
     #[test]
-    fn js_iteration_and_trim_match_saved_primitives_without_loss() {
+    fn native_trailing_whitespace_keeps_bom_and_raw_units() {
+        for (input, expected) in [
+            (vec![65, 0x85], vec![65]),
+            (vec![65, 0x3000, 0xa0, 9, 10], vec![65]),
+            (vec![65, 0xfeff], vec![65, 0xfeff]),
+            (vec![0x85, 65, 0x85], vec![0x85, 65]),
+            (vec![65, 0xd800, 0x85], vec![65, 0xd800]),
+            (vec![0xd83d, 0xde00, 32], vec![0xd83d, 0xde00]),
+            (vec![0x85], vec![]),
+            (vec![], vec![]),
+        ] {
+            assert_eq!(trim_end(&input), expected);
+        }
+    }
+    #[test]
+    fn iteration_and_number_primitives_keep_raw_units() {
         let fixture: Value =
             serde_json::from_str(include_str!("../../../contracts/scs/fixtures.json")).unwrap();
         for case in fixture["primitives"]["cases"].as_array().unwrap() {
@@ -96,12 +109,6 @@ mod tests {
                 "{}",
                 case["id"]
             );
-            assert_eq!(trim_end(&input), units(&case["trim_end_units"]));
-            let start = input
-                .iter()
-                .position(|u| !char::from_u32(u32::from(*u)).is_some_and(is_js_whitespace))
-                .unwrap_or(input.len());
-            assert_eq!(trim_end(&input[start..]), units(&case["trim_units"]));
         }
         assert_eq!(code_point(&[0xd83d, 0xde00]), Some(0x1f600));
         assert_eq!(code_point(&[0xd800]), Some(0xd800));

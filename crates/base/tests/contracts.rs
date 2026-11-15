@@ -1,39 +1,22 @@
-use serde_json::{Value, json};
-use std::error::Error;
+use std::{collections::HashSet, error::Error};
 use ts5250_base::{
     errors::{As400Error, ErrorCode},
     identifier::{assert_identifier, is_valid_identifier},
+    sql::{split_sql_statements, summarize_sql, summarize_sql_with_limit},
 };
 
-fn fixtures() -> Value {
-    serde_json::from_str(include_str!("../../../contracts/base/fixtures.json"))
-        .expect("valid contract fixture")
-}
-
 #[test]
-fn error_vocabulary_matches_original() {
-    let fixture = fixtures();
-    let codes = fixture["error_codes"].as_array().unwrap();
-    assert_eq!(ErrorCode::ALL.len(), codes.len());
-    for (code, expected) in ErrorCode::ALL.iter().zip(codes) {
-        assert_eq!(code.as_str(), expected.as_str().unwrap());
-        assert_eq!(ErrorCode::parse(code.as_str()), Some(*code));
-        assert_eq!(ErrorCode::parse(&code.as_str().to_lowercase()), None);
+fn error_codes_are_distinct_and_causes_remain_available() {
+    let mut names = HashSet::new();
+    for &code in ErrorCode::ALL {
+        assert!(names.insert(code.as_str()));
+        assert_eq!(ErrorCode::parse(code.as_str()), Some(code));
     }
-    for unknown in ["", "UNKNOWN", " CONFIG_ERROR", "CONFIG_ERROR "] {
-        assert_eq!(ErrorCode::parse(unknown), None);
-    }
-}
-
-#[test]
-fn errors_preserve_message_and_cause() {
-    let plain = As400Error::new(ErrorCode::ConfigError, "設定を確認してください");
-    assert!(plain.source().is_none());
-    let error = plain.with_cause(std::io::Error::other("underlying failure"));
-    assert_eq!(error.code(), ErrorCode::ConfigError);
-    assert_eq!(error.message(), "設定を確認してください");
-    assert_eq!(error.to_string(), "設定を確認してください");
-    assert_eq!(error.source().unwrap().to_string(), "underlying failure");
+    assert_eq!(ErrorCode::parse("not-a-code"), None);
+    let error = As400Error::new(ErrorCode::ConnectFailed, "connection failed")
+        .with_cause(std::io::Error::other("synthetic cause"));
+    assert_eq!(error.code(), ErrorCode::ConnectFailed);
+    assert_eq!(error.message(), "connection failed");
     assert!(
         error
             .source()
@@ -44,77 +27,144 @@ fn errors_preserve_message_and_cause() {
 }
 
 #[test]
-fn identifiers_match_original() {
-    for case in fixtures()["identifiers"].as_array().unwrap() {
-        let input = case["input"].as_str().unwrap();
+fn identifiers_use_native_unicode_trim_and_ascii_object_names() {
+    for (input, expected) in [
+        (" testlib ", "TESTLIB"),
+        ("\u{85}a_$#@9\u{85}", "A_$#@9"),
+        ("123", "123"),
+        ("abcdefghij", "ABCDEFGHIJ"),
+    ] {
+        assert!(is_valid_identifier(input));
+        assert_eq!(assert_identifier(input, "library").unwrap(), expected);
+    }
+    for invalid in [
+        "",
+        " ",
+        "abcdefghijk",
+        "a-b",
+        "日本",
+        "a;DROP",
+        "\u{feff}ABC",
+    ] {
+        assert!(!is_valid_identifier(invalid));
         assert_eq!(
-            is_valid_identifier(input),
-            case["valid"].as_bool().unwrap(),
-            "{input:?}"
-        );
-        let actual = match assert_identifier(input, case["what"].as_str().unwrap()) {
-            Ok(value) => json!({"ok":value}),
-            Err(error) => json!({"error":{"code":error.code().as_str(),"message":error.message()}}),
-        };
-        assert_eq!(actual, case["expected"], "{input:?}");
-    }
-}
-
-#[test]
-fn csv_matches_original() {
-    for case in fixtures()["csv"].as_array().unwrap() {
-        let input = case["input"].as_str().unwrap();
-        let actual = match ts5250_base::csv::parse_csv(input) {
-            Ok(value) => json!({"ok":{"header":value.header,"rows":value.rows}}),
-            Err(error) => json!({"error":{"code":error.code().as_str(),"message":error.message()}}),
-        };
-        assert_eq!(actual, case["expected"], "{input:?}");
-    }
-}
-
-#[test]
-fn sql_splitting_matches_original() {
-    for case in fixtures()["sql"].as_array().unwrap() {
-        let input = case["input"].as_str().unwrap();
-        let actual: Vec<_> = ts5250_base::sql::split_sql_statements(input)
-            .into_iter()
-            .map(|s| json!({"sql":s.sql,"offset":s.offset}))
-            .collect();
-        assert_eq!(json!(actual), case["expected"], "{input:?}");
-    }
-}
-
-#[test]
-fn sql_summaries_preserve_utf16() {
-    for case in fixtures()["summaries"].as_array().unwrap() {
-        let input = case["input"].as_str().unwrap();
-        let actual = match case["limit"].as_i64() {
-            Some(limit) => ts5250_base::sql::summarize_sql_with_limit(input, limit),
-            None => ts5250_base::sql::summarize_sql(input),
-        };
-        assert_eq!(
-            json!(actual),
-            case["expected"],
-            "{input:?} limit={}",
-            case["limit"]
+            assert_identifier(invalid, "library").unwrap_err().code(),
+            ErrorCode::ConfigError
         );
     }
-    assert_eq!(
-        ts5250_base::sql::summarize_sql_with_limit("abc", i64::MIN),
-        vec![0x2026]
-    );
-    assert_eq!(
-        ts5250_base::sql::summarize_sql_with_limit("abc", i64::MAX),
-        vec![97, 98, 99]
-    );
 }
 
 #[test]
-fn independent_width_tables_match_original() {
-    for case in fixtures()["widths"].as_array().unwrap() {
-        let input = case["input"].as_str().unwrap();
-        let actual = json!({"full":ts5250_base::width::is_full_width(input),
-            "certain":ts5250_base::width::is_certain_wide_glyph(input)});
-        assert_eq!(actual, case["expected"], "{input:?}");
+fn csv_preserves_quotes_unicode_empty_fields_and_physical_rows() {
+    let value =
+        ts5250_base::csv::parse_csv("name,note\r\n日本,\"A,\"\"B\"\"\nC\"\r\n\r\n\"\",\r\n")
+            .unwrap();
+    assert_eq!(value.header, ["name", "note"]);
+    assert_eq!(value.rows, [vec!["日本", "A,\"B\"\nC"], vec!["", ""]]);
+    assert_eq!(ts5250_base::csv::parse_csv("\"\"\n").unwrap().header, [""]);
+    for invalid in ["", "\n\r\n", "a\n\"unclosed"] {
+        assert_eq!(
+            ts5250_base::csv::parse_csv(invalid).unwrap_err().code(),
+            ErrorCode::ConfigError
+        );
     }
+}
+
+#[test]
+fn sql_offsets_slice_original_utf8_and_keep_statement_contents() {
+    let source = "\u{85} SELECT '日本😀;'; \n -- 説明\n SELECT \"表;名\"; SELECT 'it''s;ok';";
+    let values = split_sql_statements(source);
+    assert_eq!(
+        values.iter().map(|v| v.sql.as_str()).collect::<Vec<_>>(),
+        [
+            "SELECT '日本😀;'",
+            "-- 説明\n SELECT \"表;名\"",
+            "SELECT 'it''s;ok'"
+        ]
+    );
+    for value in values {
+        assert!(source.is_char_boundary(value.byte_offset));
+        assert!(source[value.byte_offset..].starts_with(&value.sql));
+        assert_eq!(source.find(&value.sql), Some(value.byte_offset));
+    }
+    assert_eq!(split_sql_statements("😀; 日")[1].byte_offset, "😀; ".len());
+    assert!(split_sql_statements("; -- comment\n ; /* comment */ ;\u{85}").is_empty());
+    assert_eq!(
+        split_sql_statements("SELECT 'unterminated;still one").len(),
+        1
+    );
+    assert_eq!(split_sql_statements("SELECT 1 /* unterminated; ").len(), 1);
+}
+
+#[test]
+fn sql_blocks_skip_comment_words_and_consume_end_tails() {
+    for block in [
+        "BEGIN IF 1=1 THEN VALUES 1; END /* IF comment */ IF; END",
+        "BEGIN CASE WHEN 1=1 THEN VALUES 1; END /* CASE */ CASE; END",
+        "BEGIN WHILE 1=1 DO VALUES 1; END WHILE; END",
+        "BEGIN FOR row AS SELECT 1 DO VALUES 1; END FOR; END",
+    ] {
+        let input = format!("{block}; SELECT 2;");
+        let parts = split_sql_statements(&input);
+        assert_eq!(
+            parts.iter().map(|v| v.sql.as_str()).collect::<Vec<_>>(),
+            [block, "SELECT 2"],
+            "{block}"
+        );
+    }
+    for identifier in ["日本IF", "éCASE", "column\u{301}FOR", "日本WHILE"] {
+        let input = format!("SELECT {identifier} FROM T; SELECT 2;");
+        assert_eq!(split_sql_statements(&input).len(), 2, "{identifier}");
+    }
+    for statement in [
+        "SELECT * FROM t FOR UPDATE",
+        "DECLARE c CURSOR FOR SELECT 1",
+        "DECLARE x CHAR(3) FOR SBCS DATA",
+    ] {
+        let input = format!("{statement}; SELECT 2");
+        assert_eq!(split_sql_statements(&input).len(), 2, "{statement}");
+    }
+}
+
+#[test]
+fn sql_summaries_bound_unicode_scalars_including_ellipsis() {
+    assert_eq!(
+        summarize_sql(" -- comment\n /* note */ SELECT\t日本😀 \u{85}FROM t "),
+        "SELECT 日本😀 FROM t"
+    );
+    assert_eq!(summarize_sql("-- comment only"), "");
+    assert_eq!(summarize_sql(" /* incomplete"), "");
+    let normalized = "日😀e\u{301} table";
+    for limit in 0..=normalized.chars().count() + 2 {
+        let summary = summarize_sql_with_limit(normalized, limit);
+        assert!(summary.chars().count() <= limit);
+        if limit == 0 {
+            assert!(summary.is_empty());
+        } else if limit < normalized.chars().count() {
+            let expected: String = normalized.chars().take(limit - 1).chain(['…']).collect();
+            assert_eq!(summary, expected);
+        } else {
+            assert_eq!(summary, normalized);
+        }
+    }
+    assert_eq!(summarize_sql_with_limit("😀", 1), "😀");
+    assert_eq!(summarize_sql_with_limit("😀日", 1), "…");
+    assert_eq!(summarize_sql_with_limit("日本", usize::MAX), "日本");
+    assert_eq!(summarize_sql_with_limit("\u{85} x \u{85}", 1), "x");
+}
+
+#[test]
+fn width_classification_handles_terminal_and_supplementary_characters() {
+    use ts5250_base::width::{is_certain_wide_glyph, is_full_width};
+    for text in ["日", "Ａ"] {
+        assert!(is_full_width(text), "{text}");
+    }
+    for text in ["", "A", "ｱ"] {
+        assert!(!is_full_width(text), "{text}");
+    }
+    assert!(is_certain_wide_glyph("日"));
+    assert!(!is_full_width("가"));
+    assert!(is_certain_wide_glyph("가"));
+    assert!(!is_full_width("\u{2000b}"));
+    assert!(!is_certain_wide_glyph("A"));
 }

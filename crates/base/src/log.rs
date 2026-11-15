@@ -1,235 +1,116 @@
-//! 参照: 原版packages/base/src/log.ts。I/O先を選ばない共通のログ出口。
-//! 20261114-native-base-support architectureに従い、guardはcallbackや旧値Dropへ渡さない。
-use std::any::Any;
-use std::borrow::Cow;
+//! 20261115-native-fresh-install D2: immutable文字列contextと、一つの任意sinkだけを共有する。
+//! callbackと古いsinkのDropをlock外へ出し、ログ処理からの再入を妨げない。
 use std::collections::BTreeMap;
 use std::sync::{Arc, LazyLock, RwLock};
 
-pub type BindingValue = Arc<dyn Any + Send + Sync>;
-
-/// 型と共有identityを保持するlive map。cloneは同じmapを参照する。
-#[derive(Clone, Default)]
-pub struct LogBindings {
-    values: Arc<RwLock<BTreeMap<String, BindingValue>>>,
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum LogLevel {
+    Debug,
+    Info,
+    Warn,
+    Error,
 }
 
-impl LogBindings {
-    /// 任意の所有値を追加する。返した旧値のDropもmapのguard外になる。
-    pub fn insert<T: Any + Send + Sync>(
-        &self,
-        key: impl Into<String>,
-        value: T,
-    ) -> Option<BindingValue> {
-        let key = key.into();
-        let value: BindingValue = Arc::new(value);
-        {
-            let mut values = self.values.write().unwrap_or_else(|e| e.into_inner());
-            values.insert(key, value)
+/// contextは値のsnapshot。追加は親やcloneを変更せず新しいcontextを作る。
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct LogContext {
+    values: Arc<BTreeMap<String, String>>,
+}
+
+impl LogContext {
+    /// 構造化した文字列値を所有する。任意型やlive参照を受理しない。
+    pub fn new(values: BTreeMap<String, String>) -> Self {
+        Self {
+            values: Arc::new(values),
         }
     }
-
-    /// 値handleを取得する。型不一致時のArc解放もguardを外してから行う。
-    pub fn get<T: Any + Send + Sync>(&self, key: &str) -> Option<Arc<T>> {
-        let value = {
-            let values = self.values.read().unwrap_or_else(|e| e.into_inner());
-            values.get(key).cloned()
-        };
-        value.and_then(|value| value.downcast::<T>().ok())
+    /// 子の追加値で同名keyだけを上書きし、元のsnapshotを保持する。
+    pub fn with(&self, key: impl Into<String>, value: impl Into<String>) -> Self {
+        let mut values = (*self.values).clone();
+        values.insert(key.into(), value.into());
+        Self::new(values)
     }
-
-    /// 削除した値を返す。値のDropから同じmapへ再入してよい。
-    pub fn remove(&self, key: &str) -> Option<BindingValue> {
-        {
-            let mut values = self.values.write().unwrap_or_else(|e| e.into_inner());
-            values.remove(key)
-        }
-    }
-
-    /// mapの対応関係とArcを一組で取得する。opaque値の内部状態は凍結しない。
-    pub fn snapshot(&self) -> BTreeMap<String, BindingValue> {
-        let values = self.values.read().unwrap_or_else(|e| e.into_inner());
-        values.clone()
+    /// sinkが必要な値を明示参照する。contextを変更する入口は公開しない。
+    pub fn values(&self) -> &BTreeMap<String, String> {
+        &self.values
     }
 }
 
-/// call期間だけ借用するmessage。孤立UTF16 unitも置換せずに渡す。
-#[derive(Debug, Clone, Copy)]
-pub enum LogMessage<'a> {
-    Text(&'a str),
-    Utf16(&'a [u16]),
+/// 実際の出力/flushは利用側の責務。messageは整形式の&strに統一する。
+pub trait LogSink: Send + Sync {
+    /// 指定levelの出力可否を返す。利用者コードは共有lockを保持せず実行される。
+    fn enabled(&self, level: LogLevel) -> bool;
+    /// 有効なmessageと不変contextを受け取る。出力先はsinkが所有する。
+    fn log(&self, level: LogLevel, context: &LogContext, message: &str);
 }
 
-impl<'a> LogMessage<'a> {
-    /// 保存や比較に使う完全なunit列を得る。生sliceはコピーしない。
-    pub fn to_utf16(self) -> Cow<'a, [u16]> {
-        match self {
-            Self::Text(text) => Cow::Owned(text.encode_utf16().collect()),
-            Self::Utf16(units) => Cow::Borrowed(units),
-        }
-    }
+static SINK: RwLock<Option<Arc<dyn LogSink>>> = RwLock::new(None);
+
+/// 既存loggerも以降のcallから同じ共有sinkを使う。
+pub fn set_log_sink(sink: Arc<dyn LogSink>) {
+    replace_sink(Some(sink));
 }
 
-/// 出力とdebug判定は利用側が実装する。baseは出力先やflushを所有しない。
-pub trait CoreLogger: Send + Sync {
-    fn debug(&self, message: LogMessage<'_>);
-    fn info(&self, message: LogMessage<'_>);
-    fn warn(&self, message: LogMessage<'_>);
-    fn error(&self, message: LogMessage<'_>);
-    fn is_debug_enabled(&self) -> bool;
-}
-
-pub type LoggerFactory = dyn Fn(&LogBindings) -> Arc<dyn CoreLogger> + Send + Sync + 'static;
-
-static FACTORY: RwLock<Option<Arc<LoggerFactory>>> = RwLock::new(None);
-
-/// 既存handleも以後のcallで新factoryを使う。開始済みcallのsnapshotは変えない。
-pub fn set_log_sink(factory: Arc<LoggerFactory>) {
-    replace_factory(Some(factory));
-}
-
-/// 既定の無出力/debug=falseに戻す。handleやbindingsは破棄しない。
+/// sink無しは無出力、全level無効。既存contextは変更しない。
 pub fn reset_log_sink() {
-    replace_factory(None);
+    replace_sink(None);
 }
 
-/// 旧factoryの解放は、そのDropがset/resetへ再入してもよい位置で行う。
-fn replace_factory(next: Option<Arc<LoggerFactory>>) {
+/// 古いsinkのDropも利用者コードなので、write guardを持ったまま実行しない。
+fn replace_sink(next: Option<Arc<dyn LogSink>>) {
     let old = {
-        let mut current = FACTORY.write().unwrap_or_else(|e| e.into_inner());
+        let mut current = SINK.write().unwrap_or_else(|poison| poison.into_inner());
         std::mem::replace(&mut *current, next)
     };
     drop(old);
 }
 
-#[derive(Clone)]
-pub struct ChildLogger {
-    bindings: LogBindings,
+/// 有効判定/出力の間も同じsinkを保ち、両callbackをread guard外へ出す。
+fn current_sink() -> Option<Arc<dyn LogSink>> {
+    SINK.read()
+        .unwrap_or_else(|poison| poison.into_inner())
+        .clone()
 }
 
-/// 生成時にfactoryを呼ばず、bindingsのlive handleだけを保持する。
-pub fn child_log(bindings: LogBindings) -> ChildLogger {
-    ChildLogger { bindings }
+#[derive(Clone, Default)]
+pub struct Logger {
+    context: LogContext,
 }
 
-pub static LOG: LazyLock<ChildLogger> = LazyLock::new(|| child_log(LogBindings::default()));
+/// 不変contextを持つloggerを生成する。sinkの呼出しや出力は行わない。
+pub fn child_log(context: LogContext) -> Logger {
+    Logger { context }
+}
 
-impl ChildLogger {
-    /// factory/backendのArcをcall完了まで保ち、内部guardはuser codeより先に解放する。
-    fn with_logger<R>(&self, noop: R, call: impl FnOnce(&dyn CoreLogger) -> R) -> R {
-        let factory = {
-            let current = FACTORY.read().unwrap_or_else(|e| e.into_inner());
-            current.clone()
-        };
-        match factory {
-            Some(factory) => {
-                let logger = factory(&self.bindings);
-                call(logger.as_ref())
-            }
-            None => noop,
+pub static LOG: LazyLock<Logger> = LazyLock::new(Logger::default);
+
+impl Logger {
+    /// 利用者が遅いmessage生成を避けるために現在のsinkを問い合わせる。
+    pub fn enabled(&self, level: LogLevel) -> bool {
+        current_sink().is_some_and(|sink| sink.enabled(level))
+    }
+    /// 同一snapshotのsinkが有効なときだけ出力し、途中のsink切替とは混ぜない。
+    pub fn log(&self, level: LogLevel, message: &str) {
+        if let Some(sink) = current_sink()
+            && sink.enabled(level)
+        {
+            sink.log(level, &self.context, message);
         }
     }
-
-    /// 整形式Unicodeのdebug messageを渡す。enable queryは自動追加しない。
+    /// debug levelで整形式messageを渡す。
     pub fn debug(&self, message: &str) {
-        CoreLogger::debug(self, LogMessage::Text(message));
+        self.log(LogLevel::Debug, message);
     }
-
-    /// 生UTF16のdebug messageをそのまま渡す。
-    pub fn debug_utf16(&self, message: &[u16]) {
-        CoreLogger::debug(self, LogMessage::Utf16(message));
-    }
-
-    /// 整形式Unicodeのinfo messageを渡す。
+    /// info levelで整形式messageを渡す。
     pub fn info(&self, message: &str) {
-        CoreLogger::info(self, LogMessage::Text(message));
+        self.log(LogLevel::Info, message);
     }
-
-    /// 生UTF16のinfo messageをそのまま渡す。
-    pub fn info_utf16(&self, message: &[u16]) {
-        CoreLogger::info(self, LogMessage::Utf16(message));
-    }
-
-    /// 整形式Unicodeのwarn messageを渡す。
+    /// warn levelで整形式messageを渡す。
     pub fn warn(&self, message: &str) {
-        CoreLogger::warn(self, LogMessage::Text(message));
+        self.log(LogLevel::Warn, message);
     }
-
-    /// 生UTF16のwarn messageをそのまま渡す。
-    pub fn warn_utf16(&self, message: &[u16]) {
-        CoreLogger::warn(self, LogMessage::Utf16(message));
-    }
-
-    /// 整形式Unicodeのerror messageを渡す。
+    /// error levelで整形式messageを渡す。
     pub fn error(&self, message: &str) {
-        CoreLogger::error(self, LogMessage::Text(message));
-    }
-
-    /// 生UTF16のerror messageをそのまま渡す。
-    pub fn error_utf16(&self, message: &[u16]) {
-        CoreLogger::error(self, LogMessage::Utf16(message));
-    }
-
-    /// 現factoryのdebug判定を一度だけ問い合わせる。
-    pub fn is_debug_enabled(&self) -> bool {
-        CoreLogger::is_debug_enabled(self)
-    }
-}
-
-impl CoreLogger for ChildLogger {
-    fn debug(&self, message: LogMessage<'_>) {
-        self.with_logger((), |logger| logger.debug(message));
-    }
-    fn info(&self, message: LogMessage<'_>) {
-        self.with_logger((), |logger| logger.info(message));
-    }
-    fn warn(&self, message: LogMessage<'_>) {
-        self.with_logger((), |logger| logger.warn(message));
-    }
-    fn error(&self, message: LogMessage<'_>) {
-        self.with_logger((), |logger| logger.error(message));
-    }
-    fn is_debug_enabled(&self) -> bool {
-        self.with_logger(false, |logger| logger.is_debug_enabled())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    struct Enabled;
-    impl CoreLogger for Enabled {
-        fn debug(&self, _: LogMessage<'_>) {}
-        fn info(&self, _: LogMessage<'_>) {}
-        fn warn(&self, _: LogMessage<'_>) {}
-        fn error(&self, _: LogMessage<'_>) {}
-        fn is_debug_enabled(&self) -> bool {
-            true
-        }
-    }
-
-    #[test]
-    fn private_poisoned_cells_recover_values_and_factory() {
-        let bindings = LogBindings::default();
-        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let mut values = bindings.values.write().unwrap();
-            values.insert("before".into(), Arc::new(7_u32));
-            panic!("synthetic binding poison");
-        }));
-        assert!(bindings.values.is_poisoned());
-        assert_eq!(*bindings.get::<u32>("before").unwrap(), 7);
-        bindings.insert("after", 9_u32);
-        assert_eq!(*bindings.get::<u32>("after").unwrap(), 9);
-        assert!(bindings.snapshot().contains_key("before"));
-        assert!(bindings.remove("before").is_some());
-        let _ = std::panic::catch_unwind(|| {
-            let _guard = FACTORY.write().unwrap();
-            panic!("synthetic factory poison");
-        });
-        assert!(FACTORY.is_poisoned());
-        set_log_sink(Arc::new(|_| -> Arc<dyn CoreLogger> { Arc::new(Enabled) }));
-        assert!(LOG.is_debug_enabled());
-        reset_log_sink();
-        assert!(!LOG.is_debug_enabled());
+        self.log(LogLevel::Error, message);
     }
 }

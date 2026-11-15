@@ -1,15 +1,12 @@
 //! 原版 `packages/base/src/identifier.ts::assertIdentifier` の正規化と検証。
-use crate::{
-    errors::{As400Error, ErrorCode},
-    whitespace::is_js_whitespace,
-};
+use crate::errors::{As400Error, ErrorCode};
 
-/// 原版と同じ空白除去・大文字化を済ませた候補を作る。
+/// Unicode空白除去・大文字化を済ませた候補を作る。
 fn normalize(value: &str) -> String {
-    value.trim_matches(is_js_whitespace).to_uppercase()
+    value.trim().to_uppercase()
 }
 
-/// SQLへ渡せるASCII許容集合と長さを検査する。先頭の数字も原版どおり許す。
+/// SQLへ渡せるASCII許容集合と長さを検査する。先頭の数字も許す。
 fn valid(value: &str) -> bool {
     (1..=10).contains(&value.len())
         && value

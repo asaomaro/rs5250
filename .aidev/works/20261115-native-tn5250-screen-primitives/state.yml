@@ -8,3 +8,5 @@ humanGates: []
 maxSendBacks: 3
 dependsOn: [20261114-native-tn5250-wire]
 harnessRev: 197e65302d9d
+status: abandoned
+abandonedReason: 新規ユーザー向けへ要件変更。旧Node API・文字列表現・全member互換を要求する設計を撤回し、画面機能はRust向けに再設計する

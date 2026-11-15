@@ -136,29 +136,10 @@ pub fn describe_socket_error(code: Option<&str>) -> Option<&'static str> {
         .map(|(_, hint)| *hint)
 }
 
-/// 生UTF16 codeを同じ表で照合する。未知の孤立unitも別codeへ修復しない。
-pub fn describe_socket_error_utf16(code: Option<&[u16]>) -> Option<&'static str> {
-    let code = code?;
-    SOCKET_HINTS
-        .iter()
-        .find(|(known, _)| known.encode_utf16().eq(code.iter().copied()))
-        .map(|(_, hint)| *hint)
-}
-
 /// 既知の説明を元messageへ付ける。空messageや既存の説明も原版どおり保持する。
 pub fn with_socket_hint(message: &str, code: Option<&str>) -> String {
     match describe_socket_error(code) {
         Some(hint) => format!("{message} — {hint}"),
         None => message.to_owned(),
     }
-}
-
-/// 孤立surrogateを含む元messageを完全に保持して説明を付ける。
-pub fn with_socket_hint_utf16(message: &[u16], code: Option<&[u16]>) -> Vec<u16> {
-    let mut result = message.to_vec();
-    if let Some(hint) = describe_socket_error_utf16(code) {
-        result.extend(" — ".encode_utf16());
-        result.extend(hint.encode_utf16());
-    }
-    result
 }

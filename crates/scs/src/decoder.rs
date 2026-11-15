@@ -157,9 +157,7 @@ fn line_units(grid: &[Option<Vec<u16>>]) -> impl Iterator<Item = u16> + '_ {
 fn line_len(grid: &[Option<Vec<u16>>]) -> usize {
     line_units(grid)
         .enumerate()
-        .filter(|(_, u)| {
-            !char::from_u32(u32::from(*u)).is_some_and(ts5250_base::whitespace::is_js_whitespace)
-        })
+        .filter(|(_, u)| !char::from_u32(u32::from(*u)).is_some_and(char::is_whitespace))
         .map(|(i, _)| i + 1)
         .last()
         .unwrap_or(0)
