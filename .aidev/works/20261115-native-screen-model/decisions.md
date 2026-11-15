@@ -47,3 +47,9 @@
 - 決定: D7の「欄の任意Progressionからglobal enabledを導出する」案を撤回する。ScreenへNavigationState{cursor_progress:bool}を独立して渡し保持する。newの引数を直接更新し、旧signature wrapper/自動補完は残さない。public snapshotにも安全なmetadataとして同状態をコピーする
 - 理由 / 代替案: ACSが独立した状態を持つならnative側もその構造を持つ。Field Progressionはper-field存在/targetとして引き続き必要で、globalflagとは別責務。clear処理自体は後続datastreamで実装する
 - 影響: T4でfield/model/既存試験/参照をpaired更新。ClearProgressFactsの数値とZeroProgressのenabled true/false全20ケースをnormal目標に含める。完全host/PS dispatcherの挙動と合成FFT stateの観測を混同しない。独立T4 taskcheckと最終reviewへ渡す
+
+## D9: 静的文字検査と欄全体の返却byte制約を分ける
+- 背景: T5は1scalarの文字種/form/encoding/physical幅を検査するが、欄全体の現在本文やREAD生成を受け取らない
+- 決定: UnicodeField.max_return_bytesはmetadataとして維持し、今回の静的validatorでは総返却量も1scalar単独の最大返却量も判定しない。欄全体の生成時の検査は後続完全editing/READへ残す
+- 理由 / 代替案: 1scalar符号化長と欄全体返却の実機挙動を同一視する追加規則は未確認。field-wide上限を失わせず、現在の合格範囲を拡張しない
+- 影響: designの静的範囲とT6引継ぎに明記。旧形式の互換入口を作る判断ではない

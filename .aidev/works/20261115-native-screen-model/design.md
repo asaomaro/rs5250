@@ -50,7 +50,7 @@ research F1–F13とinternal-anchorsが根拠。特にACSはhost/text/DBCS面と
 - bypassとIOはtyping規則で拒否。alpha/numeric/digitsはF9の実ACS char-kernelの数値rangesを固定し、JDK版/ACS jar/hashを記録する。非BMPはこの3分類には該当せず、他shiftはscalarとしてcodec可否を調べる。Rust Unicode版へ黙って置換しない
 - signedはF10の位置/符号policyを適用（本体部はdigit/NUL、末尾は既定NUL、Allowではspace/minus/NUL）。trim/host現在文字免除/暗黙monocase変換はしない
 - 非Unicode欄ではNoneはSbcsだけ、Only/PureはDbcsだけ、Either/OpenはSbcs/Dbcsを静的に許容する。Unicode欄ではUnicode formだけを受け、Only/Pureならcolumns Twoを要求し、None/Either/OpenではOne/Twoとも許容する（encodingと物理幅を混同しない）。eitherの現在mode切替・欄消去・SO/SI挿入/残り桁は後続。Dbcsはlower codecのencode_dbcs_charがSome、Sbcsは1scalarをstack UTF16へ渡しlower Codec::encodeの置換0かつ1byte、Unicodeは欄CCSIDのencode_ccsid_textをLineEnding::Lfで1charだけ使い置換0を要求する。field Unicodeとsession codepageを取り違えない。未知CCSID/置換は安全なtyped error
-- Unicode formは宣言したcolumns分が表示範囲に入ることを検査。Dbcsも少なくとも2桁分が入ることを検査。ただしshift挿入・continuedへの分割・挿入/上書き・reserved sign位置など完全editingは行わない。変換出力は1scalar最大の小bufferのみで全入力をencoded列へ蓄積しない
+- Unicode formは宣言したcolumns分が表示範囲に入ることを検査。Dbcsも少なくとも2桁分が入ることを検査。ただしshift挿入・continuedへの分割・挿入/上書き・reserved sign位置など完全editingは行わない。変換出力は1scalar最大の小bufferのみで全入力をencoded列へ蓄積しない。UnicodeField.max_return_bytesは欄全体返却のmetadataとして保持し、この静的validatorでは総返却量やREAD生成を検査しない（D9）
 - `self_check_host(bytes:&[u8], kind, &limits)->Result<bool,ScreenError>`はtrim無しのhost byteを受け、長さ1以上かつRawBytes/Work予算内（0はerror、DBCS欄では33を超えるため一律33上限を置かない、D5）。F11のnibble手順で検算し、総和は法内へ逐次還元してoverflowを避ける。1byteはtrue。signedの予約末尾はcallerが除外した範囲を渡す。これはString/JS unitの互換入口ではない
 
 ## ドメイン固有の考慮

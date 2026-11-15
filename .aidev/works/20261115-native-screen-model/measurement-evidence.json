@@ -60,6 +60,16 @@
       "bytes": 137,
       "sha256": "0e939526bab5ac11099755f177a07003f5d049db67c5e7201d934f3a00b39e8e",
       "direct_flag_assignment": false
+    },
+    "ByteChecksumFacts": {
+      "separate_jvms": 2,
+      "equal": true,
+      "byte_cases": 1410,
+      "first_1400_equal_prior_low_byte_projection": true,
+      "bytes": 82919,
+      "sha256": "27a206cbbc0935edd6253b7abb8b8cb6b4df5e45977d8e73cd53fb77ea4baa84",
+      "long_field_fcw": "8220 pure; full FCW list passed",
+      "one_byte": "actual legal Field5250 length1 checkModulusField, no direct lower-kernel call"
     }
   },
   "live_metadata": [
@@ -90,6 +100,8 @@
     "Initial javac executable absent; use installed jdk.compiler module, no installation",
     "Initial search setup changed only PS5250 DBCSsession shadow; final sets both PS5250/ECLPS flags. Shift navigation final equals earlier single-flag results",
     "Search/shift class recompilation initially saw flattened ECLPS.class at classpath root; moved decompile input to separate scratch directory before final observations",
-    "Live data is first screen metadata with field count >0, not signon/menu verification"
+    "Live data is first screen metadata with field count >0, not signon/menu verification",
+    "ByteChecksum scratch first long-field setup used an unrecognized FCW and only one FCW count; corrected to 8220 pure and full list before final two-run observations",
+    "Initial extra one-byte observation incorrectly called lower modulusCheck and returned false; source checkFieldLength allows length1. Final two runs use actual length1 Field/checkModulusField and both true; all1410 retained only from corrected runs"
   ]
 }

@@ -32,8 +32,8 @@ Twoの片側hidden、重なり欄、DBCS/Unicode複合、非表示色情報、�
       対象: 新規 `screen/{reference,search}.rs`, `screen/mod.rs`, modelのconsumer用内部borrow, `screen/field.rs`のProgressionと既存field/model試験（D7のpaired修正）, `tests/screen_reference.rs`, `tests/data/screen-navigation.json` / 根拠: research F3/F5–F8、design参照/検索
       依存: T3
       AC: AC2, AC3, AC5
-- [ ] T5: ACS文字分類の数値表と静的文字規則/host byte検算を追加する
-      対象: 新規 `screen/{character_class,validation}.rs`, `screen/mod.rs`, `tests/screen_validation.rs`, `tests/data/screen-validation.json` / 根拠: research F9–F12, acs-numeric-observations, design静的入力規則
+- [x] T5: ACS文字分類の数値表と静的文字規則/host byte検算を追加する
+      対象: 新規 `screen/{character_class,validation}.rs`, `screen/mod.rs`, `tests/screen_validation.rs`, `tests/data/screen-validation.json`, `tests/data/screen-checksum.json`（root実byte観測F14） / 根拠: research F9–F12, acs-numeric-observations, design静的入力規則
       依存: T4
       AC: AC2, AC4, AC5
 - [ ] T6: 両OS全体・compiled Nodeなし・native回帰を検証し公開手順と親の残りを同期する

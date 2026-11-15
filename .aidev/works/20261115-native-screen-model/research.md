@@ -41,3 +41,5 @@ screen内容/query/host rawをDebug/Displayへ含めない。As400Error自体は
 
 ## design への申し送り
 新native型の所有、typed control/continuation、field静的情報と編集状態、query単位・秘匿・量/走査上限を確定する。署名数字/DBCS eitherの完全editingをこのpure sliceで成功したとはしない。非表示色の情報保持例外は全32実plane観測の証拠を示す。旧JS sentinel/全member/trim/offsetへ無条件に合わせない。UIは対象外であり、見た目/実キー/IMEの成功は後続へ残す。
+
+- F14 (T5): Field5250.checkModulusFieldへ実際の0..255 byteをchar単位で渡し1410件を別JVM二回観測。最初の1400件は従来u16数値のlow byte射影とも同結果、追加は各kindの1/2/34/64/256桁。長欄はFCW8220 pureを全FCW数と共に渡す。1byteも実際の合法な長さ1FieldのcheckModulusFieldで観測しtrue。初回にlower modulusCheckへ直接渡した誤観測falseを破棄し、全1410を再度二JVMで採取。scratchの初回FCW/count誤りは訂正後に再観測。通常numericはscreen-checksum.json、実装/Java sourceを持ち込まない

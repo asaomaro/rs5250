@@ -27,3 +27,11 @@
 - 保存numeric目標は通常試験へ分離。受理する6layoutの23040方向比較、SO4種の15360比較、進行状態20ケース、検索48ケースに一致。拒否する2layoutを全位置比較の実績へ算入しない。完全PS keyboard dispatcherは未実装
 - Linux/Windows TN all-targets各95試験、fail0。Windows examples build/test/clippy exit0、Linux fmt/clippyは別途成功。Windows driver t4、ログ /tmp/ts5250-screen-t4-windows.log。数値比較件数をCargo95へ足さない
 - 5変異（欄からglobal推論、text emit Work、KMP overlap、Matches課金、Two span長）を検出しsource byte復旧後に再pass。独立taskcheck T4 round1 CHECK ok/FINDINGS0
+
+## T5: 静的文字規則とhost byte検算（2026-11-15）
+- ACS/JVM21.0.13.0.3のBMP分類をnumeric rangesから独立実装。各分類63488 valid scalarを全照合しalpha2812/numeric375/digits371を確認。source signed72観測はtyped charとして66件実行、孤立surrogate6件はRust char型の対象外と明示し、gates3件を確認
+- FFW/relative slot/form/物理幅/符号policyとCCSID可否を別々に検査。純DBCS300/16684は所有codec factoryを直接使用。暗黙大文字化/trim/host現在文字免除を置かず、Unicodeは欄CCSIDをLfで1scalarのみ符号化。欄全体のmax_return_bytes/完全editingはD9の未実装範囲
+- root actual ACS byte1410目標を別JVM二run採取、長さ1も実際のField.checkModulusFieldで確認。scratchのFCW/count/直接lower呼出誤りは最終採取前に訂正してresearch/evidenceに記録。通常testへnumericだけを保存し全件一致、long256/exact-1/zero/失敗後再利用も確認
+- Linux/Windows TN all-targets各101試験、fail0。両OSfmt/clippyとWindowsexamples build成功。Windows driver t5と /tmp/ts5250-screen-t5-windows.log。6新試験を分類/数値件数と別に集計
+- 6変異（符号+の受理、Two幅overflow、SBCS置換許可、nibble>9扱い、M10引9欠落、checksumWork欠落）を検出しbyte復旧後再pass。独立taskcheck T5 round1 CHECK ok/FINDINGS0
+- 作者の初回自作codec期待（290がlower-a非対応）は実codecと食い違い、製品を変えずdotless-ı/37による無変換境界試験へ訂正。主張は静的判定であり実キー配置/IME/ホスト送信の合格ではない
