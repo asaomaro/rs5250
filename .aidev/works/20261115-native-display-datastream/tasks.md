@@ -24,7 +24,7 @@ design/architectureのprivate frame・共有ledger・immutable projectionを順�
       対象: `screen/field.rs::FieldSpec::validate`, `model.rs::Screen::new`, `reference.rs::next_input_start`, `tests/screen_fields.rs`, `screen_field_acs.rs`, `screen_model.rs`, `screen_reference.rs`と数値field/update目標 / 根拠: research F14、internal F6、D4
       依存: T1
       AC: AC1, AC2, AC4
-- [ ] T3: datastream専用error/limits・private frameと有界projectionを作る
+- [x] T3: datastream専用error/limits・private frameと有界projectionを作る
       対象: 新規 `crates/tn5250/src/datastream/{mod,error,limits,frame,projection}.rs`, `lib.rs`, `screen/model.rs` crate内shared Budget core、native frame/ledger/projection試験 / 根拠: internal F1/F3/F5/F7/F8、architecture各owner、design費用/所有
       依存: T2
       AC: AC1, AC2, AC4

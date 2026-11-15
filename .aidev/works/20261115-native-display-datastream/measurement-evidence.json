@@ -257,6 +257,24 @@
       "sha256": "db861c704e806bfd06671a3117fecfe486fed96ac2654cd286048bfc00d82303",
       "routes": "actual PS.writeStringByUnicode unit advance vs CodePage.IsDBCSChar with PS fm/codePage/accent arguments; all differences0",
       "mode": "fm null; actual default accented value recorded; non-DBCS GUI FontMetrics mode not verified"
+    },
+    "InitialDisplayFacts": {
+      "cases": 6,
+      "separate_jvms": 2,
+      "equal": true,
+      "bytes": 1541,
+      "sha256": "ece745a5c1ed2b854ad97bf5afb11c633bb7f4bfd69c2fcf8cd6b7252d85d77a",
+      "scope": "session-owned PS before/after CU; no Capture; bytecode constructor/createPlanes independent check",
+      "conditions": "headless Java21; no socket start; no Cargo build/test during runs; load average 0.41/0.76/1.03; no latency/RSS claim"
+    },
+    "SavePreludeFacts": {
+      "cases": 8,
+      "separate_jvms": 2,
+      "equal": true,
+      "bytes": 923,
+      "sha256": "0f7492ea01d4a44026bc6e1123c2c12efdf28c2946ee58a487ad882621957aa3",
+      "scope": "GDS opcode4 vs command direct; WTD plus full/partial Save same record; self-produced saved object only RAM, no serialized bytes emitted",
+      "conditions": "headless Java21; no socket start; no Cargo build/test during runs; load average 0.41/0.76/1.03; no latency/RSS claim"
     }
   },
   "corrections": [

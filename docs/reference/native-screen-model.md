@@ -11,7 +11,7 @@
 | `Geometry::new(rows, cols, &limits)` | 正の寸法・checked積。位置・row・colは0起点の物理桁。`position`/`row_col`は範囲外を拒否し、`forward`/`backward`だけが一桁wrapする |
 | `DisplayAttribute::new(byte)` | 20..3Fだけを受理。7色、reverse/underline/blink/CS/nonDisplay。既定20、未知値fallback無し |
 | `FieldSpec` / `Ffw` | 定義順の開始位置・表示長・raw FFWと各flag、DBCS/continued/progression/Unicode/検算metadata。本文を重複保持しない |
-| `Screen::new(geometry, cells, fields, navigation, &limits)` | 型付きcellと欄を借用preflightしてから所有。geometryと個数、Two/Trail、control集合、保持欄の範囲・表現shapeを検査 |
+| `Screen::new(geometry, cells, fields, navigation, &limits)` | 型付きcellと欄を借用preflightしてから所有。geometryと個数、One/Two/FourとTrail、control集合、保持欄の範囲・表現shapeを検査 |
 | `snapshot(&limits)` | raw無しの`PublicScreen`。geometry/navigation/欄metadataと秘匿済みcellsを所有 |
 | `field_at(position, &limits)` / `field(id)` | 最初に範囲が合う定義index / 欄metadata。不存在はNone、位置範囲外はerror |
 | `next_input_start` / `previous_input_start` | 位置とlimitsを受けるpure FFT参照。定義順・bypass・continued・進行先とSO開始を扱う。完全Tab/Backtabではない |
@@ -54,6 +54,8 @@ constructorのWorkは`3n + 2f + hidden欄の長さ合計 + 2×wide spanの桁数
 text/row_textは対象物理範囲をcount→emitしWorkはその2倍です。rowは直接rangeを走査し、prefixを無料でskipする処理はありません。欄参照/移動は同一call-local Budgetで各走査を課金します。CSはWork `2 + 2×cols`と出力件数を検査します。
 
 検索はqueryのUTF8 byte数を先行検査し、`query byte数 + 6m + 12n`の保守的な線形Workを補助配列確保前に予約します。mはquery scalar数。query/prefix/物理start ringをm要素で保持し、masked walkerでcount→emitします。結果件数をMatchesで検査してから出力Vecを確保します。
+
+datastreamの投影はcrate内の同じ検査coreへ共有Budgetを渡し、count/emitとScreen構築を累積課金します。公開`Screen::new`は独立したBudgetでこのcoreを使います。datastreamの`DisplayState::new`／`screen`は、全Nullの初期24×80を私有し、所有者と呼出側のScreenLimitsの各最小値で公開画面を作ります。queryは独立した有界処理です。命令適用・NLS／Unicode overlayは後続実装です。
 
 ## 静的文字検査と検算
 

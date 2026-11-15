@@ -42,6 +42,10 @@
 
 - F20: rootがCodePage.IsDBCSCharの実overloadを直読。PS呼出しはwidth=trueでwtwidth経路を使うが、SBCS+非null FontMetricsのGUI時は実glyph幅を比べる経路もある。headlessのfm=nullでPS.writeStringByUnicodeを全65536unit×CCSID37/939/1399、同じPS引数を使うIsDBCSCharとの別経路比較を二JVMで実施し差0、wideRangesは3CCSIDで同一。数値表をacs-unicode-width-observationsに保存。nativeのcanonical幅はこのnumeric kernelを用い、Rust一般Unicode幅へ置き換えない。SBCS GUIの任意FontMetrics時の配置同等は未確認として後続UIへ残す。surrogateはprivate wire unitとして測り、意味scalarへまとめる際にunit幅を加算する
 
+- F21: rootが未接続の実session-owned PSをCCSID37/939/1399で構築し、CU前後を二JVMで比較（acs-initial-observations、6case一致）。初期のhost/text/field/Unicode/DBCS面は全Null、cursor/SBA0、欄0、keyboard unlocked。CU後は先頭host/text32・field224、cursor/SBA1、lockedとなる。ECLPS constructorのcursor/lock初期化とcreatePlanesのzero配列生成bytecodeも確認。constructorをCUで代用しない。初期ColorPlane0はhost属性値ではなく、native既定属性20の初期表示色同等性は主張しない
+
+- F22: rootがSave→restoreの自己生成積荷だけをRAM保持し、同record WTD+full/partial Saveと、GDS opcode4のbody2/4/6byteを二JVMで比較（acs-save-prelude-observations、8case一致）。WTD unlock+full Saveはrecord終了後unlockedでもrestoreするとlocked、partialはrestore後もunlocked。DS.processCommandのpartialだけpending WCC2確定→SaveとSave5250Netのlock保存条件に対応する。opcode4のbody040204520008では後続READ52を適用せずpending66を保ち、command直呼出しでは82へ変わる。body04020000の4byteゼロpaddingもSave応答1を出す。GDS token return0は消費byte数の主張に使わない。送信payload/Java objectは記録しない
+
 ## 影響範囲
 既存wire ownedイベントとscreen private model/field/limits、ebcdicのraw codec。実物の内部アンカーは別担当が調査中。元Node API/JSON形は維持対象ではない
 

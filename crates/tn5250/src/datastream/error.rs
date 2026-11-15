@@ -1,0 +1,55 @@
+//! Display diagnostics carry only categories and public bounds, never host text or byte operands.
+use crate::screen::error::ScreenError;
+use std::fmt;
+
+/// Display-owned allocation and protocol costs are separate from wire buffering and Screen resources.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DisplayResource {
+    InputBytes,
+    Commands,
+    FieldControls,
+    Effects,
+    SavedBytes,
+    RetainedBytes,
+    WorkingBytes,
+}
+/// Unsupported contexts remain explicit rather than projecting a fictitious SBCS result.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UnsupportedFeature {
+    DbcsProjection,
+}
+/// Fixed payload-free failures are safe to report from future private frame operations.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DisplayError {
+    Encoding,
+    InvalidFrame,
+    UnsupportedFeature(UnsupportedFeature),
+    Screen(ScreenError),
+    Limit {
+        resource: DisplayResource,
+        limit: usize,
+    },
+}
+impl From<ScreenError> for DisplayError {
+    /// Keep the screen owner's fixed vocabulary without wrapping dynamic causes.
+    fn from(value: ScreenError) -> Self {
+        Self::Screen(value)
+    }
+}
+impl fmt::Display for DisplayError {
+    /// Only fixed categories and numeric bounds reach formatted diagnostics.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Encoding => f.write_str("display encoding rejected"),
+            Self::InvalidFrame => f.write_str("invalid display frame"),
+            Self::UnsupportedFeature(feature) => {
+                write!(f, "unsupported display feature: {feature:?}")
+            }
+            Self::Screen(error) => write!(f, "display screen: {error}"),
+            Self::Limit { resource, limit } => {
+                write!(f, "display {resource:?} limit exceeded ({limit})")
+            }
+        }
+    }
+}
+impl std::error::Error for DisplayError {}

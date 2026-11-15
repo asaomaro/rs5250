@@ -59,3 +59,10 @@
 - 決定: 空になった走査を残さず撤去し、Screen constructor Workを3n+2f+hidden長合計+2×wide桁合計へ合わせる。実在するshape欄走査とhidden適用欄走査だけを数える
 - 理由 / 代替案: 古い予算定数を維持する目的の無意味な走査を持たない。maxWorkのexact/one-less試験と全consumer/docを同期する
 - 影響: T2でfield/create/retained/navのpaired試験と共に検証する。保存済み旧数値のfield length真理表自体は変更しない
+
+
+## D11: constructorは未受信の空frameとし、必要なownerだけを段階追加する
+- 背景: T3の初期画面候補はCU後のmarkerを含んでいたが、F21で未受信constructorは全Nullと確認した。まだ適用入口/Applied/overlay producerは実装しない
+- 決定: constructorはnormal24×80の全Null・欄無しとする。初期のpublic attribute20はnative既定で、ACS初期ColorPlane0との色同等性を主張しない。T3 query費用はScreen headerとcells/fields/hidden、Applied ownerが成立するT4でApply出力費用のheaderへ拡張する。NLS/Unicode役割はproducerを追加するT6で導入する
+- 理由 / 代替案: CUはhost命令による状態遷移であり、未受信時に実行したことにしない。未使用variant/stub/allowで未来の機能が完成したように置かない
+- 影響: 設計の最終API/所有契約は維持し、T3段階の動くconstructor/queryだけを点検する。F22のSave prelude/lock数値はT5/T7の具体試験へ使う

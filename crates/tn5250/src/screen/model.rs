@@ -224,10 +224,22 @@ impl Screen {
         navigation: NavigationState,
         limits: &ScreenLimits,
     ) -> Result<Self, ScreenError> {
+        let mut budget = Budget::new(*limits);
+        Self::with_budget(geometry, cells, fields, navigation, limits, &mut budget)
+    }
+    /// Datastream projection shares cumulative Work; failed construction commits no partial counter changes.
+    pub(crate) fn with_budget(
+        geometry: Geometry,
+        cells: Vec<CellSpec>,
+        fields: Vec<FieldSpec>,
+        navigation: NavigationState,
+        limits: &ScreenLimits,
+        shared: &mut Budget,
+    ) -> Result<Self, ScreenError> {
         if cells.len() != geometry.len() {
             return Err(ScreenError::InvalidModel);
         }
-        let mut budget = Budget::new(*limits);
+        let mut budget = shared.clone();
         budget.charge_all(&[(R::Cells, cells.len()), (R::Fields, fields.len())])?;
         let mut wide_columns = 0;
         let mut remaining_trails = 0;
@@ -295,6 +307,7 @@ impl Screen {
                 hidden[index..end].fill(mask);
             }
         }
+        *shared = budget;
         Ok(Self {
             geometry,
             navigation,
@@ -441,5 +454,38 @@ mod tests {
         };
         assert_eq!(retained.bytes, [0xde, 0xad, 0xbe, 0xef]);
         assert_eq!(retained.len(), 4);
+    }
+}
+
+#[cfg(test)]
+mod shared_budget_tests {
+    use super::*;
+
+    /// Projection work remains charged on success, and failed construction commits no partial ledger update.
+    #[test]
+    fn construction_preserves_existing_work_and_is_counter_atomic() {
+        for (limit, succeeds) in [(6, true), (5, false)] {
+            let limits = ScreenLimits {
+                max_work: limit,
+                ..ScreenLimits::default()
+            };
+            let geometry = Geometry::new(1, 1, &limits).unwrap();
+            let mut budget = Budget::new(limits);
+            budget.charge(R::Work, 3).unwrap();
+            let result = Screen::with_budget(
+                geometry,
+                vec![CellSpec {
+                    content: CellContent::Null,
+                    attribute: DisplayAttribute::default(),
+                }],
+                vec![],
+                NavigationState::default(),
+                &limits,
+                &mut budget,
+            );
+            assert_eq!(result.is_ok(), succeeds);
+            assert_eq!(budget.used(R::Work), if succeeds { 6 } else { 3 });
+            assert_eq!(budget.used(R::RawBytes), usize::from(succeeds));
+        }
     }
 }
