@@ -81,7 +81,7 @@ spanはOne/Two/Fourという実roleから決め、利用者scalarのTwoと受信
 
 Openの変換はSO/SI・現在glyph/隣接glyph・欄末尾の有限分類から局所patchを計画する。SBCS→DBCSは必要ならSO+pair+SI、隣接open runがある場合は不要な境界だけ除去/再配置する。DBCS→SBCSは残る左右runを閉じ/開き、削除で孤立trailを残さない。synthetic単文字matrixのhost bytes/cursorを目標にし、enumの幅だけ合わせて本文が異なる実装を合格にしない。
 
-Unicode欄では編集後semantic UTF16をcountし、default宣言byte長またはmaxReturnの上限を超える追加/部分scalarを拒否する。READ countは全宣言spanを見てnon-null情報が収まらない場合ReplyCapacity、収まるなら必要unitをemitし不足分をnullで埋める。all→space/modified trim等のruleはreplyの責務。legacy Host fallbackは公開glyph/Unicode replyの入力源ではない。nonUnicode plainは真正codec表現以外をEncoding拒否する。
+Unicode欄では編集後semantic UTF16をcountし、default宣言byte長またはmaxReturnの上限を超える追加/部分scalarを拒否する。READ countはfield startから要求unit数を満たすまで実physical所有内を走査する（F29/F37/D15）。宣言末尾より先の正常値も返し、実所有外や1Scalarの片割れになる要求はReplyCapacityにする。nonUnicodeはmaxReturnを無視して宣言Host長を返す。all→space/modified trim等のruleはreplyの責務。legacy Host fallbackは公開glyph/Unicode replyの入力源ではない。nonUnicode plainは真正codec表現以外をEncoding拒否する。
 
 ### 完全READ count / emit
 `ReplyPlan`はkind、必要body/record byte数、対象fieldの有界列挙情報だけ。本文text/rawのprivate cacheは持たない。countとemitは同じvisitor/ルール関数を使い、emit時も境界をcheckedで再確認する。raw field/screenはFrameから読む。GDS builderに渡すbody allocationと生成record allocationを同時Workingへ予約し、返却でBytesへmoveする。

@@ -1,0 +1,972 @@
+//! Field READ facts: DS5250::sendAll and Field5250::getFieldContents/getFieldContentsByUnicode.
+//! native-display-input F14/F29/F37–F40/D15–D16 separate logical reply bytes from Telnet escaping and public masked text.
+use super::{
+    effects::{Effect, Effects},
+    error::{DisplayError, DisplayResource as D, UnsupportedFeature},
+    frame::{Frame, Translated},
+    limits::{DisplayLimits, Ledger},
+};
+use crate::{
+    model::Bytes,
+    protocol::gds,
+    screen::{
+        error::ScreenResource as R,
+        field::{ContinuedSegment, FieldSpec, Shift},
+    },
+};
+
+/// The request family controls selection and transforms without inventing a public raw formatting API.
+#[derive(Clone, Copy)]
+enum Family {
+    All,
+    Modified { cooked: bool },
+}
+impl Family {
+    /// The same field payload supports pending/AID consumers later, while current immediate consumers already use it.
+    fn of(kind: u8) -> Result<Self, DisplayError> {
+        match kind {
+            6 | 0x42 | 0x72 => Ok(Self::All),
+            7 | 9 | 0x52 | 0x82 | 0x83 => Ok(Self::Modified {
+                cooked: matches!(kind, 9 | 0x52),
+            }),
+            _ => Err(DisplayError::UnsupportedFeature(
+                UnsupportedFeature::Command,
+            )),
+        }
+    }
+    /// SBA and trailing-null trimming belong only to modified replies.
+    fn modified(self) -> bool {
+        matches!(self, Self::Modified { .. })
+    }
+    /// These families normalize internal nulls and non-Unicode signed data.
+    fn cooked(self) -> bool {
+        matches!(self, Self::All | Self::Modified { cooked: true })
+    }
+}
+/// Both passes run the same immutable byte visitor, with no retained field text or encoded cache.
+trait Sink {
+    fn byte(&mut self, value: u8) -> Result<(), DisplayError>;
+}
+/// Count includes the future GDS header before any reply allocation can occur.
+struct Count<'a> {
+    len: usize,
+    limits: &'a DisplayLimits,
+}
+impl Sink for Count<'_> {
+    /// A count exceeding the configured or wire hard bound is a resource failure, not a semantic truncation.
+    fn byte(&mut self, _: u8) -> Result<(), DisplayError> {
+        let next = self.len.checked_add(1).ok_or(DisplayError::Limit {
+            resource: D::ReplyBytes,
+            limit: self.limits.limit(D::ReplyBytes),
+        })?;
+        self.limits.checked_add(D::ReplyBytes, next, 10)?;
+        self.len = next;
+        Ok(())
+    }
+}
+/// Exact output capacity is established before allocation and checked again at every emit.
+struct Emit {
+    bytes: Vec<u8>,
+    len: usize,
+}
+impl Sink for Emit {
+    /// Count/emit disagreement cannot silently grow a private reply buffer.
+    fn byte(&mut self, value: u8) -> Result<(), DisplayError> {
+        if self.bytes.len() >= self.len {
+            return Err(DisplayError::ReplyCapacity);
+        }
+        self.bytes.push(value);
+        Ok(())
+    }
+}
+/// Charge identical byte-emission work in both passes, including headers, SBA and TD metadata.
+fn put(sink: &mut impl Sink, value: u8, ledger: &mut Ledger) -> Result<(), DisplayError> {
+    ledger.screen.charge(R::Work, 1)?;
+    sink.byte(value)
+}
+/// Protocol words are big-endian; lengths never narrow before their bounded count is known.
+fn word(sink: &mut impl Sink, value: usize, ledger: &mut Ledger) -> Result<(), DisplayError> {
+    let bytes = u16::try_from(value)
+        .map_err(|_| DisplayError::ReplyCapacity)?
+        .to_be_bytes();
+    put(sink, bytes[0], ledger)?;
+    put(sink, bytes[1], ledger)
+}
+/// Public scalar input and genuine received wire units remain distinct throughout Unicode return walking.
+struct Units {
+    at: usize,
+    left: usize,
+    low: Option<u16>,
+}
+impl Units {
+    /// Native source limits reject signed-short overflow instead of reproducing source exceptions/empty loss.
+    fn new(spec: &FieldSpec) -> Result<Self, DisplayError> {
+        let bytes = spec.max_return_bytes.map_or(spec.len, usize::from);
+        if bytes >= 32768 {
+            return Err(DisplayError::ReplyCapacity);
+        }
+        Ok(Self {
+            at: spec.start,
+            left: bytes / 2,
+            low: None,
+        })
+    }
+    /// Walk actual physical ownership, not the public span walker or a declaration-clamped text copy (D15).
+    fn next(&mut self, frame: &Frame, ledger: &mut Ledger) -> Result<Option<u16>, DisplayError> {
+        if self.left == 0 {
+            return Ok(None);
+        }
+        if let Some(low) = self.low.take() {
+            self.left -= 1;
+            return Ok(Some(low));
+        }
+        loop {
+            ledger.screen.charge(R::Work, 9)?;
+            let cell = frame
+                .physical(self.at)
+                .map_err(|_| DisplayError::ReplyCapacity)?;
+            let (value, step) = match cell.translated {
+                Translated::WireUnit(0xffff) => {
+                    self.at = self.at.checked_add(1).ok_or(DisplayError::ReplyCapacity)?;
+                    continue;
+                }
+                Translated::WireUnit(unit) => (unit, super::unicode_width::count(unit)),
+                Translated::Scalar(ch) => {
+                    let mut units = [0; 2];
+                    let encoded = ch.encode_utf16(&mut units);
+                    if encoded.len() == 2 {
+                        if self.left < 2 {
+                            return Err(DisplayError::ReplyCapacity);
+                        }
+                        self.low = Some(encoded[1]);
+                        (encoded[0], 2)
+                    } else {
+                        (encoded[0], super::unicode_width::count(encoded[0]))
+                    }
+                }
+            };
+            self.at = self
+                .at
+                .checked_add(step)
+                .ok_or(DisplayError::ReplyCapacity)?;
+            self.left -= 1;
+            return Ok(Some(value));
+        }
+    }
+}
+/// Unicode trimming inspects complete requested units before emitting any TD or transformed bytes.
+fn unicode(
+    frame: &Frame,
+    spec: &FieldSpec,
+    family: Family,
+    sink: &mut impl Sink,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    let mut scan = Units::new(spec)?;
+    let requested = scan.left;
+    let mut last = 0;
+    let mut count = 0;
+    while let Some(unit) = scan.next(frame, ledger)? {
+        count += 1;
+        if unit != 0 {
+            last = count;
+        }
+    }
+    let len = if family.modified() { last } else { requested };
+    if family.modified() && len > 0 {
+        put(sink, 0x10, ledger)?;
+        word(
+            sink,
+            len.checked_mul(2).ok_or(DisplayError::ReplyCapacity)?,
+            ledger,
+        )?;
+    }
+    let mut units = Units::new(spec)?;
+    for _ in 0..len {
+        let unit = units
+            .next(frame, ledger)?
+            .ok_or(DisplayError::ReplyCapacity)?;
+        word(
+            sink,
+            usize::from(if unit == 0 && family.cooked() {
+                32
+            } else {
+                unit
+            }),
+            ledger,
+        )?;
+    }
+    Ok(())
+}
+/// Plain fields use declared Host bytes regardless of FCW maxReturn; sign processing follows trim order (F37).
+fn plain(
+    frame: &Frame,
+    spec: &FieldSpec,
+    family: Family,
+    sink: &mut impl Sink,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    let mut len = spec.len;
+    if family.modified() {
+        while len > 0 {
+            ledger.screen.charge(R::Work, 1)?;
+            if frame.physical(spec.start + len - 1)?.host != 0 {
+                break;
+            }
+            len -= 1;
+        }
+    }
+    let signed = family.cooked()
+        && spec.ffw.shift() == Shift::SignedNumeric
+        && (!family.modified() || len == spec.len);
+    let mut negative = false;
+    if signed && len > 0 {
+        ledger.screen.charge(R::Work, 1)?;
+        negative = frame.physical(spec.start + len - 1)?.host == 0x60;
+        if negative && len == 1 {
+            return Err(DisplayError::ReplyCapacity);
+        }
+        len -= 1;
+    }
+    for index in 0..len {
+        ledger.screen.charge(R::Work, 1)?;
+        let mut byte = frame.physical(spec.start + index)?.host;
+        if negative && index + 1 == len {
+            byte = (byte & 15) | 0xd0;
+        }
+        if byte == 0 && family.cooked() {
+            byte = 0x40;
+        }
+        put(sink, byte, ledger)?;
+    }
+    Ok(())
+}
+/// Selected fields retain unsupported metadata boundaries rather than pretending transparent/continued/resequence support.
+fn field(
+    frame: &Frame,
+    spec: &FieldSpec,
+    family: Family,
+    sink: &mut impl Sink,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    if spec.continued != ContinuedSegment::None {
+        return Err(DisplayError::UnsupportedFeature(
+            UnsupportedFeature::FieldControl,
+        ));
+    }
+    if family.modified() {
+        put(sink, 0x11, ledger)?;
+        put(
+            sink,
+            u8::try_from(spec.start / frame.geometry.cols() + 1)
+                .map_err(|_| DisplayError::ReplyCapacity)?,
+            ledger,
+        )?;
+        put(
+            sink,
+            u8::try_from(spec.start % frame.geometry.cols() + 1)
+                .map_err(|_| DisplayError::ReplyCapacity)?,
+            ledger,
+        )?;
+    }
+    if spec.unicode.is_some() {
+        unicode(frame, spec, family, sink, ledger)
+    } else {
+        plain(frame, spec, family, sink, ledger)
+    }
+}
+/// Vector first/strictly-increasing-next preserves the source enumeration even for unordered retained fields.
+fn walk(
+    frame: &Frame,
+    family: Family,
+    aid: u8,
+    sink: &mut impl Sink,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    let cursor = frame.controls.cursor;
+    if cursor >= frame.geometry.len() {
+        return Err(DisplayError::InvalidFrame);
+    }
+    put(sink, (cursor / frame.geometry.cols() + 1) as u8, ledger)?;
+    put(sink, (cursor % frame.geometry.cols() + 1) as u8, ledger)?;
+    put(sink, aid, ledger)?;
+    if matches!(family, Family::All) && !frame.controls.master_mdt {
+        return Ok(());
+    }
+    let Some(first) = frame.fields.first() else {
+        return Ok(());
+    };
+    ledger.screen.charge(R::Work, 1)?;
+    let mut selected = if !family.modified() || first.spec.ffw.modified() {
+        Some(0)
+    } else {
+        None
+    };
+    let mut previous = first.spec.start;
+    if selected.is_none() {
+        for (id, entry) in frame.fields.iter().enumerate() {
+            ledger.screen.charge(R::Work, 1)?;
+            if entry.spec.start > previous && entry.spec.ffw.modified() {
+                selected = Some(id);
+                break;
+            }
+        }
+    }
+    while let Some(id) = selected {
+        let spec = &frame.fields[id].spec;
+        field(frame, spec, family, sink, ledger)?;
+        previous = spec.start;
+        selected = None;
+        for (id, entry) in frame.fields.iter().enumerate() {
+            ledger.screen.charge(R::Work, 1)?;
+            if entry.spec.start > previous && (!family.modified() || entry.spec.ffw.modified()) {
+                selected = Some(id);
+                break;
+            }
+        }
+    }
+    Ok(())
+}
+/// At each real READ point resolve the current trial, count without allocation, reserve all output owners, then emit once.
+pub(super) fn field_read(
+    frame: &mut Frame,
+    kind: u8,
+    aid: u8,
+    ccsid: u32,
+    limits: &DisplayLimits,
+    ledger: &mut Ledger,
+    effects: &mut Effects,
+) -> Result<(), DisplayError> {
+    let family = Family::of(kind)?;
+    super::text::translate(frame, ccsid, ledger)?;
+    super::write::finalize(frame, ledger)?;
+    let before = ledger.screen.used(R::Work);
+    let mut count = Count { len: 0, limits };
+    walk(frame, family, aid, &mut count, ledger)?;
+    let work = ledger
+        .screen
+        .used(R::Work)
+        .checked_sub(before)
+        .ok_or(DisplayError::InvalidFrame)?;
+    let len = count.len;
+    let record = limits.checked_add(D::ReplyBytes, len, 10)?;
+    ledger
+        .screen
+        .ensure(R::Work, limits.screen.checked_add(R::Work, work, record)?)?;
+    ledger.screen.charge(R::Work, record)?;
+    ledger.reserve(len)?;
+    ledger.reserve(record)?;
+    effects.push_generated(limits, ledger, |ledger| {
+        ledger.screen.ensure(R::Work, work)?;
+        let mut emit = Emit {
+            bytes: Vec::with_capacity(len),
+            len,
+        };
+        walk(frame, family, aid, &mut emit, ledger)?;
+        if emit.bytes.len() != len {
+            return Err(DisplayError::ReplyCapacity);
+        }
+        let record = gds::build_record(
+            frame.controls.opcode,
+            &emit.bytes,
+            gds::RecordOptions {
+                flag2: 0x80,
+                ..Default::default()
+            },
+        )
+        .map_err(|_| DisplayError::ReplyCapacity)?;
+        Ok(Effect::SendRecord(Bytes::new(record)))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        datastream::{DisplayConfig, DisplayState, frame::FrameField},
+        screen::{
+            attributes::DisplayAttribute,
+            field::{ContinuedSegment, DbcsType, Ffw, Progression, UnicodeField},
+        },
+        terminal_type::ScreenSize,
+    };
+    /// Native synthetic owners contain only the known numeric sample; no expected reply is used to create input state.
+    pub(super) fn state(ccsid: u32) -> DisplayState {
+        DisplayState::new(
+            DisplayConfig {
+                ccsid,
+                alternate: ScreenSize::Size24x80,
+            },
+            DisplayLimits::default(),
+        )
+        .unwrap()
+    }
+    /// Retained shape is sufficient; input extent and declared return size remain distinct.
+    pub(super) fn spec(
+        start: usize,
+        len: usize,
+        ffw: u16,
+        unicode: bool,
+        max: Option<u16>,
+    ) -> FieldSpec {
+        FieldSpec {
+            start,
+            len,
+            input_len: len,
+            ffw: Ffw::new(ffw),
+            attribute: DisplayAttribute::default(),
+            dbcs: DbcsType::None,
+            continued: ContinuedSegment::None,
+            progress: Progression::None,
+            unicode: unicode.then_some(UnicodeField { ccsid: 1200 }),
+            max_return_bytes: max,
+            self_check: None,
+        }
+    }
+    /// Load only numeric before-state data; no raw getter is added to the public API for test convenience.
+    pub(super) fn sample(s: &mut DisplayState, row: &serde_json::Value) {
+        s.frame.controls.cursor = row["cursor"].as_u64().unwrap() as usize;
+        s.frame.controls.master_mdt = row["masterMDT"].as_bool().unwrap();
+        s.frame.controls.opcode = 2;
+        for i in 0..row["HostPlane"].as_array().unwrap().len() {
+            s.frame.cells[i].host = row["HostPlane"][i].as_u64().unwrap() as u8;
+            let value = row["TextPlane"][i].as_u64().unwrap() as u16;
+            s.frame.cells[i].translated = if row["UnicodePlane"][i] != 0 || value == 0 {
+                Translated::WireUnit(value)
+            } else {
+                Translated::Scalar(char::from_u32(u32::from(value)).unwrap())
+            };
+        }
+    }
+    /// Capture packets are synthetic transport-boundary observations; strip EOR/escape once before comparing logical bodies.
+    pub(super) fn expected_body(row: &serde_json::Value) -> Vec<u8> {
+        let packet: Vec<u8> = row["sent"][0]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_u64().unwrap() as u8)
+            .collect();
+        assert_eq!(&packet[packet.len() - 2..], &[255, 239]);
+        let mut logical = Vec::new();
+        let mut i = 0;
+        while i < packet.len() - 2 {
+            logical.push(packet[i]);
+            if packet[i] == 255 && packet.get(i + 1) == Some(&255) {
+                i += 1;
+            }
+            i += 1;
+        }
+        gds::parse_record(&logical).unwrap().data.to_vec()
+    }
+    /// Move the only owned reply into a test buffer without inspecting private body through Screen.
+    pub(super) fn body(effects: Effects) -> Vec<u8> {
+        let values = effects.into_boxed();
+        assert_eq!(values.len(), 1);
+        let Effect::SendRecord(bytes) = &values[0] else {
+            panic!("expected real field reply")
+        };
+        gds::parse_record(bytes.as_slice()).unwrap().data.to_vec()
+    }
+    /// F14's variant2 declaration is12, not its sampled dynamic end7; field2 host30..33 is explicitly given by root.
+    #[test]
+    fn forty_eight_source_field_reply_bodies_match_all_families() {
+        let data: serde_json::Value =
+            serde_json::from_str(include_str!("../../tests/data/display-field-read.json")).unwrap();
+        let rows = data["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 48);
+        for row in rows {
+            let mut s = state(37);
+            sample(&mut s, &row["before"]);
+            let variant = row["variant"].as_u64().unwrap();
+            let ffw = row["before"]["fields"][0][2].as_u64().unwrap() as u16;
+            let fields = vec![
+                FrameField {
+                    spec: spec(
+                        2,
+                        if variant == 2 { 12 } else { 4 },
+                        ffw,
+                        variant == 2,
+                        None,
+                    ),
+                    either_active: false,
+                    exit_ready: variant == 1,
+                },
+                FrameField {
+                    spec: spec(30, 4, 0x4000, false, None),
+                    either_active: false,
+                    exit_ready: false,
+                },
+            ];
+            s.frame.fields = fields.into_boxed_slice();
+            s.frame.cells[30].host = 195;
+            s.frame.cells[30].translated = Translated::Scalar('C');
+            let kind = row["kind"].as_u64().unwrap() as u8;
+            let aid = if matches!(kind, 6 | 7 | 0x72 | 0x83) {
+                0
+            } else {
+                0xf1
+            };
+            let mut l = Ledger::new(s.limits, 0).unwrap();
+            let mut effects = Effects::new();
+            field_read(&mut s.frame, kind, aid, 37, &s.limits, &mut l, &mut effects).unwrap();
+            assert_eq!(
+                body(effects),
+                expected_body(row),
+                "variant {variant} kind {kind}"
+            );
+        }
+    }
+    /// F29/F37 separate Unicode requested unit count from plain declared Host bytes, including out-of-declaration sentinel Z.
+    #[test]
+    fn unicode_and_plain_return_length_numeric_matrices_are_distinct() {
+        let mut counts = [0, 0, 0];
+        for (source, unicode) in [
+            (
+                include_str!("../../tests/data/display-unicode-return.json"),
+                true,
+            ),
+            (
+                include_str!("../../tests/data/display-plain-return.json"),
+                false,
+            ),
+        ] {
+            let data: serde_json::Value = serde_json::from_str(source).unwrap();
+            for row in data["rows"].as_array().unwrap() {
+                let ccsid = row["ccsid"].as_u64().unwrap() as u32;
+                let mut s = state(ccsid);
+                sample(&mut s, &row["state"]);
+                let max = row["max_return"].as_u64().unwrap() as u16;
+                let mut field = spec(2, 6, 0x4800, unicode, (max != 0).then_some(max));
+                if unicode {
+                    field.unicode = Some(UnicodeField {
+                        ccsid: row["field_ccsid"].as_u64().unwrap() as u16,
+                    });
+                }
+                s.frame.fields = vec![FrameField {
+                    spec: field,
+                    either_active: false,
+                    exit_ready: false,
+                }]
+                .into_boxed_slice();
+                let mut l = Ledger::new(s.limits, 0).unwrap();
+                let mut effects = Effects::new();
+                let result = field_read(
+                    &mut s.frame,
+                    0x72,
+                    0,
+                    ccsid,
+                    &s.limits,
+                    &mut l,
+                    &mut effects,
+                );
+                if unicode && max >= 32768 {
+                    assert_eq!(result.unwrap_err(), DisplayError::ReplyCapacity);
+                    counts[2] += 1;
+                } else {
+                    result.unwrap();
+                    assert_eq!(body(effects), expected_body(row));
+                    counts[usize::from(!unicode)] += 1;
+                }
+            }
+        }
+        assert_eq!(counts, [84, 90, 24]);
+    }
+    /// Scalar supplementary values are atomic; true wire units and U+FFFF scalar/filler retain their separate identities.
+    #[test]
+    fn unicode_semantic_units_capacity_filler_and_physical_bounds_are_explicit() {
+        let mut s = state(1399);
+        s.frame.controls.master_mdt = true;
+        s.frame.fields = vec![FrameField {
+            spec: spec(2, 4, 0x4800, true, Some(4)),
+            either_active: false,
+            exit_ready: false,
+        }]
+        .into_boxed_slice();
+        s.frame.cells[2].translated = Translated::Scalar('𠀋');
+        let mut l = Ledger::new(s.limits, 0).unwrap();
+        let mut e = Effects::new();
+        field_read(&mut s.frame, 0x72, 0, 1399, &s.limits, &mut l, &mut e).unwrap();
+        assert_eq!(&body(e)[3..], &[216, 64, 220, 11]);
+        s.frame.fields[0].spec.max_return_bytes = Some(2);
+        let mut e = Effects::new();
+        assert_eq!(
+            field_read(
+                &mut s.frame,
+                0x72,
+                0,
+                1399,
+                &s.limits,
+                &mut Ledger::new(s.limits, 0).unwrap(),
+                &mut e
+            )
+            .unwrap_err(),
+            DisplayError::ReplyCapacity
+        );
+        s.frame.cells[2].translated = Translated::WireUnit(0xd840);
+        let mut e = Effects::new();
+        field_read(
+            &mut s.frame,
+            0x72,
+            0,
+            1399,
+            &s.limits,
+            &mut Ledger::new(s.limits, 0).unwrap(),
+            &mut e,
+        )
+        .unwrap();
+        assert_eq!(&body(e)[3..], &[216, 64]);
+        s.frame.cells[2].translated = Translated::WireUnit(0xffff);
+        s.frame.cells[3].translated = Translated::Scalar('\u{ffff}');
+        let mut e = Effects::new();
+        field_read(
+            &mut s.frame,
+            0x72,
+            0,
+            1399,
+            &s.limits,
+            &mut Ledger::new(s.limits, 0).unwrap(),
+            &mut e,
+        )
+        .unwrap();
+        assert_eq!(&body(e)[3..], &[255, 255]);
+        s.frame.fields[0].spec = spec(1919, 1, 0x4800, true, Some(4));
+        let mut e = Effects::new();
+        assert_eq!(
+            field_read(
+                &mut s.frame,
+                0x72,
+                0,
+                1399,
+                &s.limits,
+                &mut Ledger::new(s.limits, 0).unwrap(),
+                &mut e
+            )
+            .unwrap_err(),
+            DisplayError::ReplyCapacity
+        );
+    }
+    /// Signed/right-adjusted modified SF uses the semantic exit requirement, not just its explicit bit (F38).
+    #[test]
+    fn modified_signed_and_right_adjusted_sf_initialize_exit_ready() {
+        for ffw in [0x4f00u16, 0x4805, 0x4806] {
+            let mut s = state(37);
+            let body = [
+                4,
+                17,
+                0,
+                8,
+                17,
+                1,
+                2,
+                29,
+                (ffw >> 8) as u8,
+                ffw as u8,
+                32,
+                0,
+                4,
+            ];
+            s.apply_record(&gds::build_record(2, &body, gds::RecordOptions::default()).unwrap())
+                .unwrap();
+            assert!(s.frame.fields[0].exit_ready);
+            assert!(s.frame.controls.master_mdt);
+        }
+    }
+}
+
+#[cfg(test)]
+mod boundary_tests {
+    use super::tests::{body, expected_body, sample, spec, state};
+    use super::*;
+    use crate::{datastream::frame::FrameField, screen::error::ScreenError};
+    /// Source Vector first/next semantics preserve bypass data and intentionally differ from sorting unordered retained fields.
+    #[test]
+    fn sixty_four_numeric_vector_orders_keep_source_first_and_next() {
+        let data: serde_json::Value =
+            serde_json::from_str(include_str!("../../tests/data/display-read-order.json")).unwrap();
+        let rows = data["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 64);
+        for row in rows {
+            let mut s = state(37);
+            sample(&mut s, &row["before"]);
+            let fields: Vec<_> = row["before"]["fields"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| FrameField {
+                    spec: spec(
+                        v[0].as_u64().unwrap() as usize,
+                        1,
+                        v[2].as_u64().unwrap() as u16,
+                        false,
+                        None,
+                    ),
+                    either_active: false,
+                    exit_ready: false,
+                })
+                .collect();
+            s.frame.fields = fields.into_boxed_slice();
+            for (at, byte) in [(2, 193), (10, 194), (18, 195), (26, 196)] {
+                s.frame.cells[at].host = byte;
+            }
+            let kind = row["kind"].as_u64().unwrap() as u8;
+            let aid = if matches!(kind, 6 | 7 | 0x72 | 0x83) {
+                0
+            } else {
+                0xf1
+            };
+            let mut e = Effects::new();
+            field_read(
+                &mut s.frame,
+                kind,
+                aid,
+                37,
+                &s.limits,
+                &mut Ledger::new(s.limits, 0).unwrap(),
+                &mut e,
+            )
+            .unwrap();
+            assert_eq!(body(e), expected_body(row));
+        }
+    }
+    /// Signed trim order includes non-digit overpunch and the retained one-slot shape; source negative-one-slot exceptions become capacity errors.
+    #[test]
+    fn one_hundred_sixty_signed_numeric_targets_cover_trim_and_overpunch() {
+        let data: serde_json::Value =
+            serde_json::from_str(include_str!("../../tests/data/display-signed-read.json"))
+                .unwrap();
+        let rows = data["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 160);
+        let mut counts = [0, 0];
+        for row in rows {
+            let mut s = state(37);
+            s.frame.controls.cursor = 2;
+            s.frame.controls.master_mdt = true;
+            s.frame.controls.opcode = 2;
+            let host = row["host"].as_array().unwrap();
+            s.frame.fields = vec![FrameField {
+                spec: spec(2, host.len(), 0x4f00, false, None),
+                either_active: false,
+                exit_ready: true,
+            }]
+            .into_boxed_slice();
+            for (i, v) in host.iter().enumerate() {
+                s.frame.cells[2 + i].host = v.as_u64().unwrap() as u8;
+            }
+            let kind = row["kind"].as_u64().unwrap() as u8;
+            let aid = if matches!(kind, 6 | 7 | 0x72 | 0x83) {
+                0
+            } else {
+                0xf1
+            };
+            let mut e = Effects::new();
+            let result = field_read(
+                &mut s.frame,
+                kind,
+                aid,
+                37,
+                &s.limits,
+                &mut Ledger::new(s.limits, 0).unwrap(),
+                &mut e,
+            );
+            if row["exception"].is_null() {
+                result.unwrap();
+                assert_eq!(body(e), expected_body(row));
+                counts[0] += 1;
+            } else {
+                assert_eq!(result.unwrap_err(), DisplayError::ReplyCapacity);
+                counts[1] += 1;
+            }
+        }
+        assert_eq!(counts, [150, 10]);
+    }
+    /// Exact shared costs account for both body and GDS buffers plus the real effect array, before any output allocation.
+    #[test]
+    fn reply_work_working_effects_and_record_limits_are_independent() {
+        let defaults = DisplayLimits::default();
+        let size = 3 + 13 + size_of::<Effect>();
+        for resource in [D::ReplyBytes, D::WorkingBytes] {
+            for exact in [false, true] {
+                let mut limits = defaults;
+                match resource {
+                    D::ReplyBytes => limits.max_reply_bytes = if exact { 13 } else { 12 },
+                    D::WorkingBytes => {
+                        limits.max_working_bytes = if exact { size } else { size - 1 }
+                    }
+                    _ => unreachable!(),
+                };
+                let mut s = state(37);
+                let mut e = Effects::new();
+                let result = field_read(
+                    &mut s.frame,
+                    0x72,
+                    0,
+                    37,
+                    &limits,
+                    &mut Ledger::new(limits, 0).unwrap(),
+                    &mut e,
+                );
+                assert_eq!(result.is_ok(), exact);
+                if !exact {
+                    assert!(matches!(result,Err(DisplayError::Limit{resource:r,..})if r==resource));
+                }
+            }
+        }
+        for max in [1939, 1940] {
+            let mut s = state(37);
+            let limits = DisplayLimits {
+                screen: crate::screen::limits::ScreenLimits {
+                    max_work: max,
+                    ..defaults.screen
+                },
+                ..defaults
+            };
+            let mut e = Effects::new();
+            let result = field_read(
+                &mut s.frame,
+                0x72,
+                0,
+                37,
+                &limits,
+                &mut Ledger::new(limits, 0).unwrap(),
+                &mut e,
+            );
+            assert_eq!(result.is_ok(), max == 1940);
+            if max == 1939 {
+                assert!(matches!(
+                    result,
+                    Err(DisplayError::Screen(ScreenError::Limit {
+                        resource: R::Work,
+                        ..
+                    }))
+                ));
+            }
+        }
+        let mut s = state(37);
+        let limits = DisplayLimits {
+            max_effects: 0,
+            ..defaults
+        };
+        assert!(matches!(
+            field_read(
+                &mut s.frame,
+                0x72,
+                0,
+                37,
+                &limits,
+                &mut Ledger::new(limits, 0).unwrap(),
+                &mut Effects::new()
+            ),
+            Err(DisplayError::Limit {
+                resource: D::Effects,
+                ..
+            })
+        ));
+    }
+    /// Logical LL=65535 is accepted without Telnet framing; one additional body byte is rejected during count.
+    #[test]
+    fn complete_reply_wire_hard_limit_is_exact_and_never_truncates_fields() {
+        for extra in [0, 1] {
+            let mut s = state(37);
+            s.frame.controls.master_mdt = true;
+            s.frame.fields = (0..37)
+                .map(|start| FrameField {
+                    spec: spec(
+                        start,
+                        if start == 36 { 722 + extra } else { 1800 },
+                        0x4000,
+                        false,
+                        None,
+                    ),
+                    either_active: false,
+                    exit_ready: false,
+                })
+                .collect::<Vec<_>>()
+                .into_boxed_slice();
+            let mut e = Effects::new();
+            let result = field_read(
+                &mut s.frame,
+                0x72,
+                0,
+                37,
+                &s.limits,
+                &mut Ledger::new(s.limits, 0).unwrap(),
+                &mut e,
+            );
+            if extra == 0 {
+                result.unwrap();
+                let values = e.into_boxed();
+                let Effect::SendRecord(bytes) = &values[0] else {
+                    panic!("record required")
+                };
+                assert_eq!(bytes.as_slice().len(), 65535);
+                assert_eq!(&bytes.as_slice()[..2], &[255, 255]);
+                assert_eq!(
+                    gds::parse_record(bytes.as_slice()).unwrap().data.len(),
+                    65525
+                );
+            } else {
+                assert!(matches!(
+                    result,
+                    Err(DisplayError::Limit {
+                        resource: D::ReplyBytes,
+                        ..
+                    })
+                ));
+            }
+        }
+    }
+    /// All/master=false is prefix-only; selected continued metadata stays an explicit unsupported boundary.
+    #[test]
+    fn empty_master_zero_unicode_and_unsupported_continued_do_not_invent_payload() {
+        let mut s = state(37);
+        s.frame.fields = vec![FrameField {
+            spec: spec(2, 4, 0x4800, true, Some(1)),
+            either_active: false,
+            exit_ready: false,
+        }]
+        .into_boxed_slice();
+        for master in [false, true] {
+            s.frame.controls.master_mdt = master;
+            let mut e = Effects::new();
+            field_read(
+                &mut s.frame,
+                0x72,
+                0,
+                37,
+                &s.limits,
+                &mut Ledger::new(s.limits, 0).unwrap(),
+                &mut e,
+            )
+            .unwrap();
+            assert_eq!(body(e), [1, 1, 0]);
+        }
+        let mut e = Effects::new();
+        field_read(
+            &mut s.frame,
+            0x83,
+            0,
+            37,
+            &s.limits,
+            &mut Ledger::new(s.limits, 0).unwrap(),
+            &mut e,
+        )
+        .unwrap();
+        assert_eq!(body(e), [1, 1, 0, 17, 1, 3]);
+        s.frame.fields[0].spec.continued = ContinuedSegment::First;
+        let mut e = Effects::new();
+        assert!(matches!(
+            field_read(
+                &mut s.frame,
+                0x83,
+                0,
+                37,
+                &s.limits,
+                &mut Ledger::new(s.limits, 0).unwrap(),
+                &mut e
+            ),
+            Err(DisplayError::UnsupportedFeature(
+                UnsupportedFeature::FieldControl
+            ))
+        ));
+    }
+}

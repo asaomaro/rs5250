@@ -363,21 +363,14 @@ fn roll(
 fn immediate(
     frame: &mut Frame,
     command: u8,
+    ccsid: u32,
     limits: &DisplayLimits,
     ledger: &mut Ledger,
     effects: &mut Effects,
 ) -> Result<(), DisplayError> {
     if frame.controls.read_imm == 0 {
         frame.controls.read_imm = command;
-        effects.push(
-            Effect::ReadRequest(if command == 0x72 {
-                ReadKind::Immediate
-            } else {
-                ReadKind::ImmediateAlternate
-            }),
-            limits,
-            ledger,
-        )?;
+        super::reply::field_read(frame, command, 0, ccsid, limits, ledger, effects)?;
         if command == 0x83 {
             frame.controls.read_imm = 0;
         }
@@ -419,7 +412,7 @@ pub(super) fn command(
             frame.controls.read_pending = true;
             Ok(())
         }
-        0x72 | 0x83 => immediate(frame, command, limits, ledger, effects),
+        0x72 | 0x83 => immediate(frame, command, config.ccsid, limits, ledger, effects),
         0x62 | 0x64 | 0x66 | 0x68 | 0x6a | 0x6c => {
             let kind = match command {
                 0x62 => ReadKind::Screen,

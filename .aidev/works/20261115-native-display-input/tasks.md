@@ -30,7 +30,7 @@ T10はLinux/Windows workspace全検証/compiled Nodeなし/probe/live RAM2回、
       依存: なし
       AC: AC1, AC4
       検証: 既存表示/保存/継続の回帰、status同時点、v2 flags/exit/master、start0/partial範囲外・malformed current-only、exact/one-less/overflow/clone前拒否。まだinput成功stubを公開しない
-- [ ] T2: field READ-all/modified/即時の完全logical返信serializerを実装する
+- [x] T2: field READ-all/modified/即時の完全logical返信serializerを実装する
       対象: `crates/tn5250/src/datastream/reply.rs`（新規）、`effects.rs::Effect/Effects`, `protocol/gds.rs::build_record`（利用）、`model.rs::Bytes`（利用）、`screen/field.rs::FieldSpec` / 根拠: F5–8/14/17/23/29/35、architecture 完全READ count/emit
       依存: T1
       AC: AC1, AC3, AC4

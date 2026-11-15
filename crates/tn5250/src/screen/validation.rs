@@ -26,7 +26,7 @@ pub enum SignPolicy {
 }
 
 /// Check one scalar's static rules and representability, without claiming a complete editing operation.
-/// Field-wide max_return_bytes and aggregate encoded lengths belong to future editing/READ handling.
+/// Unicode READ owns max_return_bytes; this single-character rule does not enforce aggregate return length.
 pub fn check_character_rules(
     field: &FieldSpec,
     relative_slot: usize,

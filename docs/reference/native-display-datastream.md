@@ -13,13 +13,13 @@
 
 座標・宣言len・`input_len` は0起点の物理桁です。文字列はRust `String`、公開Glyphはscalarと `Columns::{One, Two, Four}` です。UTF8 byte位置や一般Unicode幅と混同しません。privateには現在の翻訳値、真正なwire u16、DBCS/NLS role、dirty区間を別に保持します。部分上書きで破断したspanは、独立した表示値を消さずOneへ分けます。
 
-FieldSpecの宣言 `len` は秘匿範囲、`input_len` は現在の入力参照範囲です。Unicode欄の入力範囲は現在の翻訳値から導きます。独立した `max_return_bytes` の欄全体返却検査は後続READ実装の責務です。
+FieldSpecの宣言 `len` は秘匿範囲、`input_len` は現在の入力参照範囲です。Unicode欄の入力範囲は現在の翻訳値から導きます。`max_return_bytes` はUnicode READの要求byte数で、既定は宣言byte長/2 unit、指定時は指定byte長/2 unitをprivate physical owner内から返します。宣言末尾より先も読み、実owner外やScalarの片割れはReplyCapacityです。non-Unicode READは宣言Host長を使い、この値を無視します。
 
 ## 対応範囲
 
 標準WTD、SOH/RA/EA/TD/SBA/WEA/IC/MC/SF、確認済みDBCS field controls、CCSID-based WDSF Unicode、WCC、CU/CUALT/CF、ROLL、WECとack/continuation、native自己保存/復元を実装しています。未対応order・FCW・GUI/ENPTUI・HTML DDS・startup用misc/header等は固定の型付き拒否とし、未知入力を空画面や成功へ置換しません。opcode0では表示commandを実行せず、startup交渉自体は後続Sessionの責務です。
 
-`Effect::ReadRequest(ReadKind)` と `QueryRequest(QueryKind)` は後続Sessionへの要求です。完全なREAD返信、MDT返却、capability reply生成、printer/session統合を実装済みとは意味しません。`SendRecord(Bytes)` はSave/Cancel等で実際に生成したGDSだけを所有し、debug表示は本文を含みません。ErrorMessageとMessageWaitingは別の状態です。
+field READ-all/modified serializerはlogical GDSを生成し、GDS6/7とinline72/83は命令時点で完全なfield返信を返します。pending READと利用者AIDの結線、screen READは後続です。残る `Effect::ReadRequest(ReadKind)` はscreen READ意図、`QueryRequest(QueryKind)` はcapability要求であり、その完全返信やprinter/session統合を実装済みとは意味しません。`SendRecord(Bytes)` はSave/Cancel等で実際に生成したGDSだけを所有し、debug表示は本文を含みません。ErrorMessageとMessageWaitingは別の状態です。
 
 `ContinuationFailed` は再開呼出し直前へrollbackした上で返すfatal dispositionです。callerはその状態を破棄してSessionを閉じます。Busy/NotAwaitingMessageとは区別します。
 

@@ -1,0 +1,65 @@
+{
+  "scope": "six temporary single-rule regressions, synthetic native tests only; final source restored byte-for-byte",
+  "rows": [
+    {
+      "mutation": "unicode-request",
+      "file": "crates/tn5250/src/datastream/reply.rs",
+      "test": "unicode_and_plain_return_length_numeric_matrices_are_distinct",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "source_sha256": "760733dcec44b7f160557b4ab5609d3ae882d2f67a14b449f31a1e7714107ff1",
+      "restored": true
+    },
+    {
+      "mutation": "plain-max",
+      "file": "crates/tn5250/src/datastream/reply.rs",
+      "test": "unicode_and_plain_return_length_numeric_matrices_are_distinct",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "source_sha256": "760733dcec44b7f160557b4ab5609d3ae882d2f67a14b449f31a1e7714107ff1",
+      "restored": true
+    },
+    {
+      "mutation": "derived-exit",
+      "file": "crates/tn5250/src/datastream/field.rs",
+      "test": "modified_signed_and_right_adjusted_sf_initialize_exit_ready",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "source_sha256": "243ce20e7a733595011074eef3990050c0ad1e139ac0c9254f8513663b3bfa65",
+      "restored": true
+    },
+    {
+      "mutation": "strict-next",
+      "file": "crates/tn5250/src/datastream/reply.rs",
+      "test": "sixty_four_numeric_vector_orders_keep_source_first_and_next",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "source_sha256": "760733dcec44b7f160557b4ab5609d3ae882d2f67a14b449f31a1e7714107ff1",
+      "restored": true
+    },
+    {
+      "mutation": "scalar-atomic",
+      "file": "crates/tn5250/src/datastream/reply.rs",
+      "test": "unicode_semantic_units_capacity_filler_and_physical_bounds_are_explicit",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "source_sha256": "760733dcec44b7f160557b4ab5609d3ae882d2f67a14b449f31a1e7714107ff1",
+      "restored": true
+    },
+    {
+      "mutation": "effect-preflight",
+      "file": "crates/tn5250/src/datastream/effects.rs",
+      "test": "immediate_reply_preflights_resource_failure_before_output_allocations",
+      "exit": 101,
+      "failed_tests": 1,
+      "compile_error": false,
+      "source_sha256": "fb63b80fac43e45c379fb154d55985d39e978213a9b5273ac259d0591b278c6b",
+      "restored": true
+    }
+  ]
+}

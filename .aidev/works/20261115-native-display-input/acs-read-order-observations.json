@@ -1,0 +1,11 @@
+{
+  "scope": "synthetic four-field table with modified bypass A and BCD; normal/reversed/swapped/reversed first-unmodified Vector order x8 READ x2 entry paths; artificial retained order, not ordinary SF creation",
+  "independent_jvm_runs": 2,
+  "rows_per_run": 64,
+  "matching_body_exception_pairs": 32,
+  "comparison": "Compare body after 10-byte header and before capture EOR; source header opcode differs for direct vs GDS6/7 and is not claimed equal",
+  "numeric_fixture": "crates/tn5250/tests/data/display-read-order.json",
+  "numeric_fixture_sha256": "5bdb1f5c967d82319f9a5f928c01dfe1611385f893d8ef6e94870620755f60a7",
+  "original_observation_sha256": "cdfe7128150688abe17bd4d6b8198408601dd9aad40725a2c790d5c5170c32e2",
+  "sharing": "Numeric rows have one tracked owner in the standalone crate fixture. Root compared rows and the original observation digest before this projection; normal tests do not load .aidev or reference programs."
+}

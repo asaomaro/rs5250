@@ -1,0 +1,10 @@
+{
+  "scope": "synthetic 5CCSID x nine FCW92/93 maxima x direct sendAll/READ72; FCW90/91 absent, ordinary field length6 ABCDEF and outside sentinel Z",
+  "independent_jvm_runs": 2,
+  "rows_per_run": 90,
+  "matching_entry_pairs": 45,
+  "numeric_fixture": "crates/tn5250/tests/data/display-plain-return.json",
+  "numeric_fixture_sha256": "72c08476ac61109d97ded1a464bc4109c2eab93c65c66c498a3ccb278a18bbf1",
+  "original_observation_sha256": "a52fa0f58b9a49b78baa0e1a12d301ef3cdc913f59b9de568c02a99362d84eb1",
+  "sharing": "Numeric rows have one tracked owner in the standalone crate fixture. Root compared rows and the original observation digest before this projection; normal tests do not load .aidev or reference programs."
+}

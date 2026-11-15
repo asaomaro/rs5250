@@ -148,7 +148,7 @@ pub struct FieldSpec {
     /// One-based index in the eventual screen's standard field list.
     pub progress: Progression,
     pub unicode: Option<UnicodeField>,
-    /// FCW92/93 constrains complete READ return bytes independently of Unicode declaration.
+    /// FCW92/93 selects Unicode READ return bytes; plain Host-field READ ignores it (native-display-input F37/D15).
     pub max_return_bytes: Option<u16>,
     pub self_check: Option<SelfCheck>,
 }

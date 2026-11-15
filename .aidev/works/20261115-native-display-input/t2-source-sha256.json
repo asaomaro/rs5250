@@ -1,0 +1,24 @@
+{
+  "base": "3f8bf56",
+  "scope": "T2 changed product/docs/numeric fixtures after final validation; no live payload hashes",
+  "files": {
+    "crates/tn5250/src/datastream/apply.rs": "cc2a617cd7665f7d7fe4481eb6399109166a6ddaffb35783ea2aa32dab1e5b9c",
+    "crates/tn5250/src/datastream/control.rs": "f76fc223eba5a7bc911d72625eec6a329150bed4cf2a655afbef0e6e7e8540b1",
+    "crates/tn5250/src/datastream/control_tests.rs": "9a77c67cc86533338d0503a0c40e574df341a79f4a434b17f4f09b9b4015abd5",
+    "crates/tn5250/src/datastream/effects.rs": "fb63b80fac43e45c379fb154d55985d39e978213a9b5273ac259d0591b278c6b",
+    "crates/tn5250/src/datastream/field.rs": "243ce20e7a733595011074eef3990050c0ad1e139ac0c9254f8513663b3bfa65",
+    "crates/tn5250/src/datastream/mod.rs": "85c18aa13087eb72dbea00c2d7f252c179b9742af4a40845c6704e5f1e7e0648",
+    "crates/tn5250/src/datastream/reply.rs": "760733dcec44b7f160557b4ab5609d3ae882d2f67a14b449f31a1e7714107ff1",
+    "crates/tn5250/src/screen/field.rs": "4f5d47ca47dadc2591bc6e54a289725c130ea18b3338229e06c1ef8e250aecc8",
+    "crates/tn5250/src/screen/validation.rs": "09763dea421502ebd009a165535346df0ae3f219793c7cd47d5cf87a59c41f58",
+    "crates/tn5250/tests/data/display-field-read.json": "177cfbae2a7896148964dea04f90b62b96fb1e358da9e0f065ffec60a762f2ad",
+    "crates/tn5250/tests/data/display-plain-return.json": "72c08476ac61109d97ded1a464bc4109c2eab93c65c66c498a3ccb278a18bbf1",
+    "crates/tn5250/tests/data/display-read-order.json": "5bdb1f5c967d82319f9a5f928c01dfe1611385f893d8ef6e94870620755f60a7",
+    "crates/tn5250/tests/data/display-signed-read.json": "e110537cdd87883b3ee80fa3aebeeaa971167376cc1b735e41a81ecb3d848d10",
+    "crates/tn5250/tests/data/display-unicode-return.json": "44baa26d45ce4ffeca1f99f56a5bfa27e0163aa46a583d7ba84454d17b5b4dfc",
+    "crates/tn5250/tests/display_allocation.rs": "87204645a2b1a0bff07de211b5c6bafd29bb7b8cfb2798c7c9ec2c3ab275915e",
+    "crates/tn5250/tests/display_field_reply.rs": "4245917b49c5e04f1487936c727eab653e638e29dabfe3e7f2807a4d0e3233a0",
+    "docs/reference/native-display-datastream.md": "abde62655729f3301c7c420786877482be5f9a465d960ecc5ac1592bf8b81fc5",
+    "docs/reference/native-screen-model.md": "18d0a2e1e04fa97f568ebcc67fb8ec25c24c4749d61866ee0ccef0b555b837a3"
+  }
+}

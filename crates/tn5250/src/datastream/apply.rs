@@ -4,7 +4,7 @@ use super::{
     DisplayState,
     commands::Reader,
     control::{self, Context, SavedMessage},
-    effects::{Effect, Effects, ReadKind},
+    effects::{Effect, Effects},
     error::{DisplayError, DisplayResource as D, UnsupportedFeature},
     frame::Frame,
     input::InputStatus,
@@ -347,14 +347,14 @@ impl DisplayState {
             2 | 4 | 5 => true,
             6 | 7 => {
                 frame.controls.read_imm = parsed.opcode;
-                effects.push(
-                    Effect::ReadRequest(if parsed.opcode == 6 {
-                        ReadKind::GdsImmediate
-                    } else {
-                        ReadKind::GdsImmediateAlternate
-                    }),
+                super::reply::field_read(
+                    &mut frame,
+                    parsed.opcode,
+                    0,
+                    self.config.ccsid,
                     &self.limits,
                     &mut ledger,
+                    &mut effects,
                 )?;
                 if parsed.opcode == 7 {
                     frame.controls.read_imm = 0;

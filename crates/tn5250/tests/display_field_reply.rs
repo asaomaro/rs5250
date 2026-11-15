@@ -1,0 +1,141 @@
+//! Real immediate field consumers return logical GDS at their command point; no network or source process is involved.
+use ts5250_tn5250::{
+    datastream::{
+        DisplayConfig, DisplayState, effects::Effect, error::DisplayError, limits::DisplayLimits,
+    },
+    protocol::gds::{RecordOptions, build_record, parse_record},
+    screen::{limits::ScreenLimits, model::PublicContent},
+    terminal_type::ScreenSize,
+};
+/// Production parsing creates the initial modified non-Unicode field and cursor.
+fn state() -> DisplayState {
+    let mut s = DisplayState::new(
+        DisplayConfig {
+            ccsid: 37,
+            alternate: ScreenSize::Size24x80,
+        },
+        DisplayLimits::default(),
+    )
+    .unwrap();
+    s.apply_record(&record(
+        2,
+        &[
+            4, 64, 4, 17, 0, 8, 17, 1, 2, 29, 72, 0, 32, 0, 4, 193, 0, 194, 0, 19, 1, 3,
+        ],
+    ))
+    .unwrap();
+    s
+}
+/// GDS wrapping is the wire owner's operation, not a test's handwritten header.
+fn record(op: u8, body: &[u8]) -> Vec<u8> {
+    build_record(op, body, RecordOptions::default()).unwrap()
+}
+/// Observe only deliberately returned synthetic wire bytes; Screen never exposes private raw data.
+fn replies(effects: &[Effect]) -> Vec<Vec<u8>> {
+    effects
+        .iter()
+        .filter_map(|e| {
+            if let Effect::SendRecord(bytes) = e {
+                Some(bytes.as_slice().to_vec())
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+/// GDS6/7 and inline72/83 are real consumers, before later WTD changes the final published screen.
+#[test]
+fn field_replies_are_emitted_at_immediate_points_before_later_writes() {
+    for (op, command) in [(6, None), (7, None), (2, Some(0x72)), (2, Some(0x83))] {
+        let mut s = state();
+        let mut body = Vec::new();
+        if let Some(command) = command {
+            body.extend_from_slice(&[4, command]);
+        }
+        body.extend_from_slice(&[4, 17, 0, 0, 17, 1, 3, 195]);
+        let applied = s.apply_record(&record(op, &body)).unwrap();
+        let packets = replies(&applied.effects);
+        assert_eq!(packets.len(), 1);
+        let parsed = parse_record(&packets[0]).unwrap();
+        assert_eq!(parsed.opcode, op);
+        assert_eq!(parsed.flag2, 128);
+        assert_eq!(
+            parsed.data,
+            if matches!(op, 7) || command == Some(0x83) {
+                &[1, 3, 0, 17, 1, 3, 193, 0, 194][..]
+            } else {
+                &[1, 3, 0, 193, 64, 194, 64][..]
+            }
+        );
+        assert!(
+            !applied
+                .effects
+                .iter()
+                .any(|e| matches!(e, Effect::ReadRequest(_)))
+        );
+        assert!(matches!(
+            applied
+                .screen
+                .snapshot(&ScreenLimits::default())
+                .unwrap()
+                .cells()[2]
+                .content,
+            PublicContent::Glyph { ch: 'C', .. }
+        ));
+        let debug = format!("{applied:?}");
+        assert!(!debug.contains("ABC"));
+    }
+}
+/// Normal immediate stays latched, alternate immediate clears through its actual reply path.
+#[test]
+fn immediate_latches_control_real_record_count() {
+    for (command, expected) in [(0x72, 1), (0x83, 2)] {
+        let mut s = state();
+        let a = s
+            .apply_record(&record(2, &[4, command, 4, command]))
+            .unwrap();
+        assert_eq!(replies(&a.effects).len(), expected);
+    }
+}
+/// Unsupported metadata after an earlier reply causes the entire uncommitted result/latch/state to roll back.
+#[test]
+fn later_unsupported_fcw_discards_uncommitted_reply_and_latch() {
+    for fcw in [0x80, 0x84, 0x86] {
+        let mut s = state();
+        let before = s
+            .screen(&ScreenLimits::default())
+            .unwrap()
+            .text(&ScreenLimits::default())
+            .unwrap();
+        let result = s.apply_record(&record(
+            2,
+            &[4, 0x72, 4, 17, 0, 0, 29, 64, 0, fcw, 0, 32, 0, 4],
+        ));
+        assert!(matches!(result, Err(DisplayError::UnsupportedFeature(_))));
+        assert_eq!(
+            s.screen(&ScreenLimits::default())
+                .unwrap()
+                .text(&ScreenLimits::default())
+                .unwrap(),
+            before
+        );
+        let a = s.apply_record(&record(2, &[4, 0x72])).unwrap();
+        assert_eq!(replies(&a.effects).len(), 1);
+    }
+}
+/// Logical payload and header FF stay unescaped; the Telnet owner is still the only escape/EOR writer.
+#[test]
+fn field_reply_contains_exact_logical_ff_without_telnet_suffix() {
+    let mut s = state();
+    s.apply_record(&record(2, &[4, 17, 0, 0, 17, 1, 3, 16, 0, 1, 255]))
+        .unwrap();
+    let a = s.apply_record(&record(2, &[4, 0x72])).unwrap();
+    let packets = replies(&a.effects);
+    let parsed = parse_record(&packets[0]).unwrap();
+    assert_eq!(parsed.data[3], 255);
+    assert_eq!(
+        packets[0].len(),
+        usize::from(u16::from_be_bytes([packets[0][0], packets[0][1]]))
+    );
+    assert!(!packets[0].ends_with(&[255, 239]));
+}

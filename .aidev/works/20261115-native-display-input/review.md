@@ -8,5 +8,7 @@
 ## タスク点検ログ
 - T1 round1: CHECK ok / FINDINGS0。共通transaction/runtime/保存v2/予算/秘匿と対資産を別contextで点検。rootの追加一次確認D13とF36、4変異/全native再試験を併記。
 
+- T2 round1: CHECK ok / FINDINGS0。count/emit/全予算/直接consumer/ScalarとWireUnit/列挙を別contextで点検。root一次修正D15/D16、6変異と全228再試験はD17/test-resultへ記録
+
 ## 全体レビュー
 未実施。

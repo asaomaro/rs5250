@@ -5,19 +5,15 @@ use super::{
 };
 use crate::model::Bytes;
 
-/// Immediate READ families retain their distinct command/GDS identities; full reply bytes are not fabricated.
+/// Screen READ intentions remain until their real serializer is connected; field READs already emit records.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReadKind {
-    Immediate,
-    ImmediateAlternate,
     Screen,
     ScreenExtended,
     ScreenToPrint,
     ScreenToPrintExtended,
     ScreenToPrintGrid,
     ScreenToPrintExtendedGrid,
-    GdsImmediate,
-    GdsImmediateAlternate,
 }
 /// Query identity is retained while Session owns eventual capability reply generation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,6 +50,15 @@ impl Effects {
         limits: &DisplayLimits,
         ledger: &mut Ledger,
     ) -> Result<(), DisplayError> {
+        self.push_generated(limits, ledger, |_| Ok(value))
+    }
+    /// Reserve the effect slot/count before a producer allocates private reply bytes.
+    pub(super) fn push_generated(
+        &mut self,
+        limits: &DisplayLimits,
+        ledger: &mut Ledger,
+        produce: impl FnOnce(&mut Ledger) -> Result<Effect, DisplayError>,
+    ) -> Result<(), DisplayError> {
         ledger.effect()?;
         let count = self
             .values
@@ -67,6 +72,7 @@ impl Effects {
         ledger
             .screen
             .charge(crate::screen::error::ScreenResource::Work, count)?;
+        let value = produce(ledger)?;
         let mut values = Vec::with_capacity(count);
         values.extend(std::mem::replace(&mut self.values, Box::new([])).into_vec());
         values.push(value);

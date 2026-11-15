@@ -1,0 +1,12 @@
+{
+  "scope": "synthetic 10 signed Host cases including retained one-slot field x8 READ families x direct/command+Aid; no communication",
+  "independent_jvm_runs": 2,
+  "rows_per_run": 160,
+  "matching_body_exception_pairs": 80,
+  "comparison": "Compare body after 10-byte header and before capture EOR; source header opcode differs for direct vs GDS6/7 and is not claimed equal",
+  "source_exception_rows": 10,
+  "numeric_fixture": "crates/tn5250/tests/data/display-signed-read.json",
+  "numeric_fixture_sha256": "e110537cdd87883b3ee80fa3aebeeaa971167376cc1b735e41a81ecb3d848d10",
+  "original_observation_sha256": "9ce2566dccdc8f56e43f925071a339c6dbdbcff613513795020ed970acef33f7",
+  "sharing": "Numeric rows have one tracked owner in the standalone crate fixture. Root compared rows and the original observation digest before this projection; normal tests do not load .aidev or reference programs."
+}

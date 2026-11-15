@@ -57,7 +57,7 @@ text/row_textは対象物理範囲をcount→emitしWorkはその2倍です。ro
 
 検索はqueryのUTF8 byte数を先行検査し、`query byte数 + 6m + 12n`の保守的な線形Workを補助配列確保前に予約します。mはquery scalar数。query/prefix/物理start ringをm要素で保持し、masked walkerでcount→emitします。結果件数をMatchesで検査してから出力Vecを確保します。
 
-datastreamの投影はcrate内の同じ検査coreへ共有Budgetを渡し、count/emitとScreen構築を累積課金します。公開`Screen::new`は独立したBudgetでこのcoreを使います。datastreamの`DisplayState::new`／`screen`は、全Nullの初期24×80を私有し、所有者と呼出側のScreenLimitsの各最小値で公開画面を作ります。queryは独立した有界処理です。`apply_record`はGDS制御・WCC・標準WTD/clear/roll/read intentを区間atomicに適用します。WEC後のWTDは`AwaitingMessageAck`として有効prefixを返し、`acknowledge_message`で同じrecordを累積予算のまま再開します。再開失敗は全stateをack前へ戻しfatal causeを返します。NLS/DBCS/Unicode overlayとboundedなnative自己保存/復元もdatastreamが所有します。完全READ byte生成、editingとSessionは後続です。SBCSの表示は汎用codec値へdisplay固有の補正を掛け、rawを保持します。先頭07のACS情報破棄は[表示work D13](../../.aidev/works/20261115-native-display-datastream/decisions.md)の限定例外です。
+datastreamの投影はcrate内の同じ検査coreへ共有Budgetを渡し、count/emitとScreen構築を累積課金します。公開`Screen::new`は独立したBudgetでこのcoreを使います。datastreamの`DisplayState::new`／`screen`は、全Nullの初期24×80を私有し、所有者と呼出側のScreenLimitsの各最小値で公開画面を作ります。queryは独立した有界処理です。`apply_record`はGDS制御・WCC・標準WTD/clear/roll/read intentを区間atomicに適用します。WEC後のWTDは`AwaitingMessageAck`として有効prefixを返し、`acknowledge_message`で同じrecordを累積予算のまま再開します。再開失敗は全stateをack前へ戻しfatal causeを返します。NLS/DBCS/Unicode overlayとboundedなnative自己保存/復元もdatastreamが所有します。field READ serializerと即時field返信はdatastreamにあり、screen READ・pending AID結線、editingとSessionは後続です。SBCSの表示は汎用codec値へdisplay固有の補正を掛け、rawを保持します。先頭07のACS情報破棄は[表示work D13](../../.aidev/works/20261115-native-display-datastream/decisions.md)の限定例外です。
 
 ## 静的文字検査と検算
 
@@ -65,7 +65,7 @@ datastreamの投影はcrate内の同じ検査coreへ共有Budgetを渡し、coun
 
 BMP分類は観測したACS/JVMの数値rangeを固定し、Rust Unicode版へ置き換えません。alpha/numeric/digitsは2812/375/371。signed本文はdigit/NUL、末尾符号桁は既定NULだけ、Allowではspace/minus/NULです。数値分類に通ってもsession codecで表現できなければ拒否します。
 
-Unicode欄は自身のCCSIDで1scalarを符号化します。`FieldSpec.max_return_bytes`はUnicode宣言と独立に保存する欄全体metadataであり、現validatorは総返却量も単一scalarの返却上限も検査しません。完全editing/READでの検査が残ります（D9）。成功を実keypress/貼付/挿入/削除/mandatory完了の保証として扱わないでください。
+Unicode欄は自身のCCSIDで1scalarを符号化します。`FieldSpec.max_return_bytes`はUnicode宣言と独立に保存する欄全体metadataであり、現validatorは総返却量も単一scalarの返却上限も検査しません。field READでのUnicode要求長/実owner境界はdatastreamが検査し、plain READはこの値を無視します（native-display-input D15）。完全editingでの検査は後続です。成功を実keypress/貼付/挿入/削除/mandatory完了の保証として扱わないでください。
 
 `self_check_host(bytes, kind, &limits)`は非空host byteの下位nibbleを検算し、9超を0として扱います。RawBytes/Workに各入力長を課金します。1byteはtrue、DBCS欄で長い入力が有効なため一律33byte制限はありません。signed予約末尾を除いた範囲はcallerが渡します。Stringやtrim済み数字のAPIではありません。
 

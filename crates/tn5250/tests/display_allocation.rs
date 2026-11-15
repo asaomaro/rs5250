@@ -112,3 +112,34 @@ fn malformed_saved_payload_is_fully_preflighted_before_decoded_arrays() {
         "only the existing exact-length physical scratch, no decoded array"
     );
 }
+
+/// Effect and complete-record limits reject a real immediate reply after scratch only, before any body/GDS/effect buffer exists.
+#[test]
+fn immediate_reply_preflights_resource_failure_before_output_allocations() {
+    for limits in [
+        DisplayLimits {
+            max_effects: 0,
+            ..Default::default()
+        },
+        DisplayLimits {
+            max_reply_bytes: 12,
+            ..Default::default()
+        },
+    ] {
+        let mut s = DisplayState::new(
+            DisplayConfig {
+                ccsid: 37,
+                alternate: ScreenSize::Size24x80,
+            },
+            limits,
+        )
+        .unwrap();
+        let record = build_record(6, &[], RecordOptions::default()).unwrap();
+        let (result, count) = counted(|| s.apply_record(&record));
+        assert!(matches!(result, Err(DisplayError::Limit { .. })));
+        assert_eq!(
+            count, 1,
+            "only bounded transaction physical scratch may allocate"
+        );
+    }
+}

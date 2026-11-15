@@ -188,10 +188,10 @@ fn wcc_order_and_empty_immediate_command_context_are_explicit() {
         assert!(!s.frame.controls.keyboard_changed);
         assert_eq!(s.frame.controls.pending_cc2, 0);
         assert!(!s.frame.controls.preprocessed);
-        assert!(matches!(&applied.effects[..], [Effect::ReadRequest(_)]));
+        assert!(matches!(&applied.effects[..], [Effect::SendRecord(_)]));
     }
 }
-/// Read markers carry no fabricated host reply; only immediate/screen commands produce ordered intentions.
+/// Pending field reads retain their state; immediate fields emit records while screen reads still carry intentions.
 #[test]
 fn pending_reads_and_immediate_lifetimes_are_distinct() {
     let mut s = state();
@@ -596,10 +596,7 @@ fn gds_prelude_is_not_replayed_and_output_privacy_is_shared() {
     let a = s.apply_record(&record).unwrap();
     assert!(matches!(
         &a.effects[..],
-        [
-            Effect::ReadRequest(super::effects::ReadKind::GdsImmediate),
-            Effect::ErrorMessage(true)
-        ]
+        [Effect::SendRecord(_), Effect::ErrorMessage(true)]
     ));
     assert_eq!(a.progress, Progress::AwaitingMessageAck);
     let debug = format!("{s:?}{a:?}");

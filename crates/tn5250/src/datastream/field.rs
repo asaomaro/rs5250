@@ -222,7 +222,7 @@ pub(super) fn start_field(
         if final_ffw & 0x0800 != 0 {
             frame.cells[start - 1].input_mdt = true;
             frame.controls.master_mdt = true;
-            if frame.fields[id].spec.ffw.field_exit_required() {
+            if frame.fields[id].spec.ffw.requires_exit() {
                 frame.fields[id].exit_ready = true;
             }
         }

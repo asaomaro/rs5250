@@ -1,0 +1,8957 @@
+{
+  "source": "acs-read-order-observations.json",
+  "source_sha256": "cdfe7128150688abe17bd4d6b8198408601dd9aad40725a2c790d5c5170c32e2",
+  "scope": "synthetic four-field table with modified bypass A and BCD; normal/reversed/swapped/reversed first-unmodified Vector order x8 READ x2 entry paths; artificial retained order, not ordinary SF creation",
+  "rows": [
+    {
+      "variant": 0,
+      "kind": 6,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          17,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          0,
+          193,
+          194,
+          195,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 0,
+      "kind": 6,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          17,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          6,
+          1,
+          3,
+          0,
+          193,
+          194,
+          195,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 0,
+      "kind": 7,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          29,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          0,
+          17,
+          1,
+          3,
+          193,
+          17,
+          1,
+          11,
+          194,
+          17,
+          1,
+          19,
+          195,
+          17,
+          1,
+          27,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 0,
+      "kind": 7,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          29,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          7,
+          1,
+          3,
+          0,
+          17,
+          1,
+          3,
+          193,
+          17,
+          1,
+          11,
+          194,
+          17,
+          1,
+          19,
+          195,
+          17,
+          1,
+          27,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 0,
+      "kind": 9,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          29,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          241,
+          17,
+          1,
+          3,
+          193,
+          17,
+          1,
+          11,
+          194,
+          17,
+          1,
+          19,
+          195,
+          17,
+          1,
+          27,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 0,
+      "kind": 9,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          29,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          9,
+          1,
+          3,
+          241,
+          17,
+          1,
+          3,
+          193,
+          17,
+          1,
+          11,
+          194,
+          17,
+          1,
+          19,
+          195,
+          17,
+          1,
+          27,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 0,
+      "kind": 66,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          17,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          241,
+          193,
+          194,
+          195,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 0,
+      "kind": 66,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          17,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          241,
+          193,
+          194,
+          195,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 0,
+      "kind": 82,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          29,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          241,
+          17,
+          1,
+          3,
+          193,
+          17,
+          1,
+          11,
+          194,
+          17,
+          1,
+          19,
+          195,
+          17,
+          1,
+          27,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 0,
+      "kind": 82,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          29,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          241,
+          17,
+          1,
+          3,
+          193,
+          17,
+          1,
+          11,
+          194,
+          17,
+          1,
+          19,
+          195,
+          17,
+          1,
+          27,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 0,
+      "kind": 114,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          17,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          0,
+          193,
+          194,
+          195,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 0,
+      "kind": 114,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          17,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          0,
+          193,
+          194,
+          195,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 0,
+      "kind": 130,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          29,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          241,
+          17,
+          1,
+          3,
+          193,
+          17,
+          1,
+          11,
+          194,
+          17,
+          1,
+          19,
+          195,
+          17,
+          1,
+          27,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 0,
+      "kind": 130,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          29,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          241,
+          17,
+          1,
+          3,
+          193,
+          17,
+          1,
+          11,
+          194,
+          17,
+          1,
+          19,
+          195,
+          17,
+          1,
+          27,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 0,
+      "kind": 131,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          29,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          0,
+          17,
+          1,
+          3,
+          193,
+          17,
+          1,
+          11,
+          194,
+          17,
+          1,
+          19,
+          195,
+          17,
+          1,
+          27,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 0,
+      "kind": 131,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          29,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          0,
+          17,
+          1,
+          3,
+          193,
+          17,
+          1,
+          11,
+          194,
+          17,
+          1,
+          19,
+          195,
+          17,
+          1,
+          27,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 1,
+      "kind": 6,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          14,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          0,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 1,
+      "kind": 6,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          14,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          6,
+          1,
+          3,
+          0,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 1,
+      "kind": 7,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          17,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          0,
+          17,
+          1,
+          27,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 1,
+      "kind": 7,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          17,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          7,
+          1,
+          3,
+          0,
+          17,
+          1,
+          27,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 1,
+      "kind": 9,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          17,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          241,
+          17,
+          1,
+          27,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 1,
+      "kind": 9,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          17,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          9,
+          1,
+          3,
+          241,
+          17,
+          1,
+          27,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 1,
+      "kind": 66,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          14,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          241,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 1,
+      "kind": 66,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          14,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          241,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 1,
+      "kind": 82,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          17,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          241,
+          17,
+          1,
+          27,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 1,
+      "kind": 82,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          17,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          241,
+          17,
+          1,
+          27,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 1,
+      "kind": 114,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          14,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          0,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 1,
+      "kind": 114,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          14,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          0,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 1,
+      "kind": 130,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          17,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          241,
+          17,
+          1,
+          27,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 1,
+      "kind": 130,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          17,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          241,
+          17,
+          1,
+          27,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 1,
+      "kind": 131,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          17,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          0,
+          17,
+          1,
+          27,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 1,
+      "kind": 131,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            18432,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          17,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          0,
+          17,
+          1,
+          27,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 2,
+      "kind": 6,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          16,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          0,
+          194,
+          195,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 2,
+      "kind": 6,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          16,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          6,
+          1,
+          3,
+          0,
+          194,
+          195,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 2,
+      "kind": 7,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          25,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          0,
+          17,
+          1,
+          11,
+          194,
+          17,
+          1,
+          19,
+          195,
+          17,
+          1,
+          27,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 2,
+      "kind": 7,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          25,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          7,
+          1,
+          3,
+          0,
+          17,
+          1,
+          11,
+          194,
+          17,
+          1,
+          19,
+          195,
+          17,
+          1,
+          27,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 2,
+      "kind": 9,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          25,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          241,
+          17,
+          1,
+          11,
+          194,
+          17,
+          1,
+          19,
+          195,
+          17,
+          1,
+          27,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 2,
+      "kind": 9,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          25,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          9,
+          1,
+          3,
+          241,
+          17,
+          1,
+          11,
+          194,
+          17,
+          1,
+          19,
+          195,
+          17,
+          1,
+          27,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 2,
+      "kind": 66,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          16,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          241,
+          194,
+          195,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 2,
+      "kind": 66,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          16,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          241,
+          194,
+          195,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 2,
+      "kind": 82,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          25,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          241,
+          17,
+          1,
+          11,
+          194,
+          17,
+          1,
+          19,
+          195,
+          17,
+          1,
+          27,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 2,
+      "kind": 82,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          25,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          241,
+          17,
+          1,
+          11,
+          194,
+          17,
+          1,
+          19,
+          195,
+          17,
+          1,
+          27,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 2,
+      "kind": 114,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          16,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          0,
+          194,
+          195,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 2,
+      "kind": 114,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          16,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          0,
+          194,
+          195,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 2,
+      "kind": 130,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          25,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          241,
+          17,
+          1,
+          11,
+          194,
+          17,
+          1,
+          19,
+          195,
+          17,
+          1,
+          27,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 2,
+      "kind": 130,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          25,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          241,
+          17,
+          1,
+          11,
+          194,
+          17,
+          1,
+          19,
+          195,
+          17,
+          1,
+          27,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 2,
+      "kind": 131,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          25,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          0,
+          17,
+          1,
+          11,
+          194,
+          17,
+          1,
+          19,
+          195,
+          17,
+          1,
+          27,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 2,
+      "kind": 131,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            26,
+            26,
+            18432,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          25,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          0,
+          17,
+          1,
+          11,
+          194,
+          17,
+          1,
+          19,
+          195,
+          17,
+          1,
+          27,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 3,
+      "kind": 6,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            16384,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          14,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          0,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 3,
+      "kind": 6,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            16384,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          14,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          6,
+          1,
+          3,
+          0,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 3,
+      "kind": 7,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            16384,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          13,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          0,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 3,
+      "kind": 7,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            16384,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          13,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          7,
+          1,
+          3,
+          0,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 3,
+      "kind": 9,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            16384,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          13,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          241,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 3,
+      "kind": 9,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            16384,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          13,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          9,
+          1,
+          3,
+          241,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 3,
+      "kind": 66,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            16384,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          14,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          241,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 3,
+      "kind": 66,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            16384,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          14,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          241,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 3,
+      "kind": 82,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            16384,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          13,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          241,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 3,
+      "kind": 82,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            16384,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          13,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          241,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 3,
+      "kind": 114,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            16384,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          14,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          0,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 3,
+      "kind": 114,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            16384,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          14,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          0,
+          196,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 3,
+      "kind": 130,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            16384,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          13,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          241,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 3,
+      "kind": 130,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            16384,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          13,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          241,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 3,
+      "kind": 131,
+      "route": 0,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            16384,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          13,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          0,
+          255,
+          239
+        ]
+      ]
+    },
+    {
+      "variant": 3,
+      "kind": 131,
+      "route": 1,
+      "before": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          194,
+          32
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          66,
+          32
+        ],
+        "FieldPlane": [
+          224,
+          225,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0,
+          193,
+          0,
+          224
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 0,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            26,
+            26,
+            16384,
+            false
+          ],
+          [
+            18,
+            18,
+            18432,
+            false
+          ],
+          [
+            10,
+            10,
+            18432,
+            false
+          ],
+          [
+            2,
+            2,
+            26624,
+            false
+          ]
+        ]
+      },
+      "sent": [
+        [
+          0,
+          13,
+          18,
+          160,
+          0,
+          0,
+          4,
+          0,
+          128,
+          2,
+          1,
+          3,
+          0,
+          255,
+          239
+        ]
+      ]
+    }
+  ]
+}

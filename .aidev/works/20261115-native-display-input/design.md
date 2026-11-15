@@ -94,7 +94,7 @@ Ignoredも実際の結果を明示し、成功した文字入力として数え�
 - private EditPlanは上書き/挿入/削除/消去対象spanと必要空きを決める。physical trailを単独文字と扱わず、UTF16片割れやSOSI不整合が残る変更をしない。移動/コピーは対応する全PhysicalCellを保ち、書換後にfield marker/effective属性を同期する。Unicode roleだけ古い位置へ残すsource差はD7で修正する
 - insertは末尾Null/space/U+3000の空きを使い、SOSIは空き扱いしない。欄末尾から先へ可視文字を押し出さない。Unicodeの動的input_lenは宣言内で再計算し、wide展開は宣言領域を越えない。fit不足はoperator18。上書きnarrow↔wideと第2物理桁編集はglyph/span全体へ閉じ、scalarの片割れを残さない
 - 編集でFFW MDT、物理MDT、独立masterを対応箇所で更新する。start0はphysical前置属性が存在しないが、利用者による変更でmaster=trueになる。read-only snapshotからMDTを再推測しない
-- maxReturnを持つ欄は編集後の返却semantic全体が上限に収まるかcountしてから適用する。raw null/spaceの扱いとtrimはREAD種別ごとに別。追加文字が返信時に失われる編集はReturnCapacityで拒否する
+- Unicode欄は返却要求unit数に追加scalarの全UTF16が収まるかcountしてから適用する。nonUnicode欄のREADはsourceと同じくmaxReturnを無視する（F37/D15）。raw null/spaceの扱いとtrimはREAD種別ごとに別。追加文字が返信時に失われる編集はReturnCapacityで拒否する
 
 ### 移動・消去・欄完了
 Tab/BackTab/方向/Home/End/Newline/MoveToは既存native navigation/Progressionと実roleを使う。欄離脱時はmandatory-fill→modulus、失敗時は元欄startへcursor/error20/21。単なるcaret移動とfield完了は分ける。Homeはhomeと同位置ならRecordBackspace AIDのsource規則に従う。
@@ -115,20 +115,20 @@ FieldExit/Plus/Minusはmandatory-entry(33)/fill(20)/minus条件(22)/SOSI位置(1
 
 | family | 欄の選択 / 本文 |
 |---|---|
-| 0x06/42/72 | master=trueなら全standard欄、SBA無しで連結。Nullはspace。signed非Unicodeはsignを除き負digit overpunch |
-| 0x07/09/52/82/83 | modified欄をFFT順にSBA付き。末尾Null除去。09/52だけ内部Null→space/sign除去と負overpunch、他は内部Null/sign維持。UnicodeはTD＋UTF16BE byte長＋本文 |
+| 0x06/42/72 | master=trueならF40の先頭/strict-greaterチェーンの欄をSBA無しで連結。Nullはspace。signed非Unicodeはsignを除き負digit overpunch |
+| 0x07/09/52/82/83 | modified欄をF40のFFT先頭/strict-greater列挙でSBA付き。末尾Null除去。09/52だけ内部Null→space/sign除去と負overpunch、他は内部Null/sign維持。UnicodeはTD＋UTF16BE byte長＋本文 |
 | 0x72/83 | 実command地点でAID0の即時返信。latch差はF22に一致 |
 | GDS0x06/07 | 後続commandsの前にAID0で返信。GDS6のread_imm6と7のclear差を保持 |
 | 0x62/66 | active HostPlaneを平文返信。current host=u8なのでsource highbyte print変換の対象を偽造しない |
 | 0x64/68 | 各行末null/NLS無しをtrimし、NLS命令＋byte、logical rowFFを1個。最後の空行も行境界を返す |
 | 0x6A/6C | F19/F32のneutral grid用構造を同じlogical formatterで返す。未受理の非zero gridをsupportとしない |
 
-READはglobalField/input navigationと別の列挙。bypassを一律除外しない。current受理外continued/resequenceはUnsupportedで返信を生成しない。Unicodeは宣言spanからsemantic scalar/真正WireUnitを走査しtrailを重複emitせず、受信のFFFF fillerを除く。既定budgetは宣言byte長、maxReturnがあればその上限にcountするが、宣言外へ進まない。宣言全域に満たない残りunitはNull（allならspace）で埋める。scalarの片割れ/収まらないnon-nullはReturnCapacity相当の固定DisplayErrorでrollbackし、無断trimしない。inbound真正WireUnitに既存unpaired unitがある場合はそのunitを保持し、利用者Scalarと混同しない。
+READはglobalField/input navigationと別の列挙。bypassを一律除外しない。current受理外continued/resequenceはUnsupportedで返信を生成しない。Unicodeはfield startからsemantic scalar/真正WireUnitを走査しtrailを重複emitせず、受信のFFFF fillerを除く。既定budgetは宣言byte長、maxReturnがあればその要求unit数を満たすまで実physical owner内を走査する。宣言末尾より先も読むF29の正常目標を保ち、実physical_lenを越えたらReplyCapacityでrollbackする。無制限の隠しcapacityや未所有セルを捏造しない（D15）。scalarの片割れ/収まらないnon-nullはReturnCapacity相当の固定DisplayErrorでrollbackし、無断trimしない。inbound真正WireUnitに既存unpaired unitがある場合はそのunitを保持し、利用者Scalarと混同しない。
 
 GDS opcode13..17も原典F22と同様に対応commandへ渡す。全commandを無条件成功にせず同じparserでunsupported判定する。READ→WTD→READは2つの異なるstateからの返信。message wait/resumeで既に出したprefix返信を再送しない。
 
 ### 状態寿命・保存
-masterは初期/CU/clearFormatでfalse、通常modified SF（start0を除く）/利用者変更でtrue、MDT resetは残存modifiedへ再計算（empty tableでは保つ）。exact SFのunmodified化だけでfalseへ戻さない。runtime exit_readyはfield生成/reuse/保存で独立保持し、FFW宣言bitから毎回導出しない。
+masterは初期/CU/clearFormatでfalse、通常modified SF（start0を除く）/利用者変更でtrue、MDT resetは残存modifiedへ再計算（empty tableでは保つ）。exact SFのunmodified化だけでfalseへ戻さない。runtime exit_readyはstart>0/modified/derived requires_exitで初期true（F38/D16）、field生成/reuse/保存で独立保持し、FFW宣言bitから毎回導出しない。
 
 ネット保存はnative current-only v2。既存48/12/17構造の具体的な拡張bit/layoutをarchitectureで固定し、size計算/validator/count/emit/restoreを同時変更する。旧v1を受理する分岐・migration flagは無し。保存runtime exit flagをrestoreし、masterは`現在master OR 保存master OR（start>0の復元modified欄がある）`へmergeする。start0 modified欄だけでは自動でtrueにせず、start0での利用者入力はsaved master=trueで保持する。partialでは範囲外cells/current masterを保持し、global fieldsは既存native subset規則どおりsnapshotへ戻す。field_exited/error_help/Sysreq自体をネット保存へ入れない。
 
