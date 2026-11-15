@@ -201,3 +201,8 @@ $ python3 /tmp/ts5250-scs-final-windows-native.py
 - 修正後の両OS4case/84stepは各一度全成功。WindowsではtrustedInput/documentFocus/noNodePathもtrue。実anchorを3pxずらす変異は両OSpaint_positionが拒否し、旧丸め式復元の変異もWindowsが拒否。いずれもsourceをSHA c36b4c6f3e7635e34399b927d3e09120919375b31a2c5d0e45c469d605edf314へ全byte復旧
 - 復旧後Linuxのaidev smoke2command/起動5case＋帳票4case84stepも成功。Windows復旧後のfull wrapperはmain-verify-10で例外となり、outside静的コード診断では別runのmain-verify-19がdocument_focus、さらにforeground取得の一時不成立を観測した。最初のmain-verify-11の具体codeは未確定であり、paint_positionと同一原因とは断定しない
 - 位置参照の修正は製品HTMLを動かさず誤基準だけを直したもの。Windowsの実フォーカス安定化は別の追跡対象とし、T10/AC6の全体合格はまだ保留する
+
+
+## T9-2 coding検証: owned window初期入力
+
+PS5.1構文/C# INPUTサイズとmock guard suite成功。所有hit guardと部分挿入UP cleanupを除く2変異は意図したassertで失敗し、全sourceを復旧。rootはWindows実GUIを他GUIと直列で2回実行し、各runでlauncher5/helper2/SCS4case84step（main28、raw-legacy21、raw-paint22、width-mismatch13）成功。既存foreground/document.hasFocus/trusted入力条件は変更していない。rawログは一時領域 `/tmp/ts5250-wire-activation-windows-{1,2}.log`。利用者の途中入力があればcursor復元を行わず、OS hit判定から入力挿入までのスケジューリング間隔は残る。元main-verify-11の具体例外codeは未確定のまま保持する。これはcoding中の確認でありT10 test工程の最終承認は別に行う。

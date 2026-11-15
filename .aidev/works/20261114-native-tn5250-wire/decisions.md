@@ -253,3 +253,13 @@
 - 決定: T9-1を追加し、位置/桁領域の期待幅を独立したCSS ch基準要素から直接測る。実viewportに依存する中心/縦位置の測定は維持し、許容値を広げない。基準要素は非表示/flow外で測定直後finallyで除去する
 - 理由 / 代替案: 別runの1000ch span/240ch span/Canvas zero advanceが7.1474609375という同じ字送りを与え、240ch実座標と完全一致した。製品HTMLのleft:240chは正しく、丸め済み1ch DOM幅の乗算が誤基準だった。単一taskの既存確認では見えなかったDPR2環境の測定系欠陥で、glyphを動かして既存assertへ合わせない
 - 影響: shared probeだけを修正し両OS4case/84stepと実位置ずれ変異を検証・独立点検・local commitしてからT10へ戻る。T10 round2の失敗と診断試行は残し、全体testは未合格を維持する。既知A8のnative検証対象へ追加taskを明記し、実装unplanned_lookups=0を維持する
+
+
+## D33: Windows controllerの前面化をowned windowへの初期native入力で検証する
+
+- 背景: default desktop復帰後も、SetForegroundWindow成功0/foreground owned0なのにdocument.hasFocus trueの診断を観測した。別runはdocument_focusで失敗し、現foreground process typeはbrowserだった。OS前面化には制約があり、Page.bringToFrontとdocumentだけでは実入力先を保証できない
+- 決定: T9-2でfixture最初の一度、所有PID/既知HWND/クライアント内の空白/WindowFromPointのroot一致を確かめたnative mouse down/upを試す。SendInputの正常挿入数と既存のOS foreground/document focusを検査し、入力対象が所有windowでなければ拒否する。OS設定変更やfocus判定緩和は行わない
+- 理由 / 代替案: 異なるforeground processや画面タイトル/本文を記録せず、実入力先そのものを検査する。カーソルはfixtureが終わり、利用者が途中で動かしていない場合だけ元へ戻す。ボタン押下中は開始せず、部分挿入では解放を試み、外部windowへクリックしない
+- 影響: 製品Tauri/UI/Rust coreを変更せず、Windows検証controllerとguard試験だけを追加する。shared probeのtrusted event/OS foreground/document focusの条件を維持し、全4case84step・guard/失敗経路・独立点検・local commit後にT10へ戻る。元mainverify11の具体codeは未確定のまま記録する
+
+root確認: [SendInput](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-sendinput)、[SetWindowPos](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos)、[WindowFromPoint](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-windowfrompoint)、[ClientToScreen](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-clienttoscreen)

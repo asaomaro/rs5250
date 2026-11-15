@@ -27,5 +27,7 @@
 
 - T9-1 round1: CHECK ok / FINDINGS 0。直接Nch rulerの独立計測/最大1要素/finally除去と3比較への統一を点検。許容値や製品HTMLは不変。両OSの実anchor3px変異とWindows旧式変異を検出・全byte復旧。Windowsの残るforeground/document focus不成立はT10全体未合格として別追跡 [conv:-]
 
+- T9-2 round1: CHECK ok / FINDINGS 0。owned PID/HWND・client hit・held button・部分挿入UP・利用者入力時のcursor復元拒否を独立点検。mockの所有hit省略/部分UP省略変異を検出し復旧。親のWindows実GUIを直列で2回実行し各5launcher/2helper/4case84step成功。既存focus/trusted条件は不変 [conv:-]
+
 ## 最終レビュー
 未実施。taskcheckをwork全体の要件/価値適合の合格へ読み替えない

@@ -380,13 +380,148 @@ function Initialize-SCSWindowApi {
 using System;
 using System.Runtime.InteropServices;
 namespace Ts5250 {
+  [StructLayout(LayoutKind.Sequential)] public struct SCSPoint { public int X, Y; }
+  [StructLayout(LayoutKind.Sequential)] public struct SCSRect { public int Left, Top, Right, Bottom; }
+  [StructLayout(LayoutKind.Sequential)] public struct SCSMouseInput {
+    public int dx, dy; public uint mouseData, flags, time; public UIntPtr extra;
+  }
+  [StructLayout(LayoutKind.Sequential)] public struct SCSInput { public uint type; public SCSMouseInput mouse; }
+  [StructLayout(LayoutKind.Sequential)] public struct SCSLastInput { public uint size, time; }
   public static class SCSNativeWindow {
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr handle);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr handle, int command);
+    [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr handle, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr handle, out uint pid);
+    [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr handle, out SCSRect rect);
+    [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr handle, ref SCSPoint point);
+    [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(SCSPoint point);
+    [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr handle, uint flags);
+    [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")] public static extern bool GetCursorPos(out SCSPoint point);
+    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] public static extern bool GetLastInputInfo(ref SCSLastInput info);
+    [DllImport("user32.dll")] public static extern uint SendInput(uint count, SCSInput[] inputs, int size);
+    // D33: mouse-only INPUT retains native union alignment on both supported pointer widths.
+    public static int InputSize() { return Marshal.SizeOf(typeof(SCSInput)); }
+    public static uint Mouse(uint flags) {
+      SCSInput input = new SCSInput(); input.mouse.flags = flags;
+      return SendInput(1, new SCSInput[] {input}, InputSize());
+    }
+    public static uint Click() {
+      SCSInput down = new SCSInput(), up = new SCSInput(); down.mouse.flags = 2; up.mouse.flags = 4;
+      return SendInput(2, new SCSInput[] {down, up}, InputSize());
+    }
+
   }
 }
 '@
+    Assert-Check ([Ts5250.SCSNativeWindow]::InputSize() -eq $(if ([IntPtr]::Size -eq 8) {40} else {28})) 'native_input_layout_failed'
+}
+
+# D33: isolate native calls so guard and failure cleanup tests never inject real input.
+function New-SCSInputApi {
+    $api = [PSCustomObject]@{}
+    Add-Member -InputObject $api -MemberType ScriptMethod -Name Raise -Value { param($Handle)
+        [void][Ts5250.SCSNativeWindow]::ShowWindow($Handle, 9)
+        return [Ts5250.SCSNativeWindow]::SetWindowPos($Handle, [IntPtr]::Zero, 0, 0, 0, 0, 83)
+    }
+    Add-Member -InputObject $api -MemberType ScriptMethod -Name Owner -Value { param($Handle)
+        $ownerId = [uint32]0
+        [void][Ts5250.SCSNativeWindow]::GetWindowThreadProcessId($Handle, [ref]$ownerId)
+        return $ownerId
+    }
+    Add-Member -InputObject $api -MemberType ScriptMethod -Name Point -Value { param($Handle)
+        $rect = New-Object Ts5250.SCSRect
+        Assert-Check ([Ts5250.SCSNativeWindow]::GetClientRect($Handle, [ref]$rect)) 'native_client_rect_failed'
+        Assert-Check ($rect.Right -gt 8 -and $rect.Bottom -gt 8) 'native_client_too_small'
+        $point = New-Object Ts5250.SCSPoint
+        $point.X = 8; $point.Y = 8
+        Assert-Check ([Ts5250.SCSNativeWindow]::ClientToScreen($Handle, [ref]$point)) 'native_client_point_failed'
+        return $point
+    }
+    Add-Member -InputObject $api -MemberType ScriptMethod -Name Hit -Value { param($Point)
+        return [Ts5250.SCSNativeWindow]::GetAncestor([Ts5250.SCSNativeWindow]::WindowFromPoint($Point), 2)
+    }
+    Add-Member -InputObject $api -MemberType ScriptMethod -Name Released -Value {
+        foreach ($key in @(1, 2, 4, 5, 6)) {
+            if (([int][Ts5250.SCSNativeWindow]::GetAsyncKeyState($key) -band 32768) -ne 0) { return $false }
+        }
+        return $true
+    }
+    Add-Member -InputObject $api -MemberType ScriptMethod -Name Cursor -Value {
+        $point = New-Object Ts5250.SCSPoint
+        Assert-Check ([Ts5250.SCSNativeWindow]::GetCursorPos([ref]$point)) 'native_cursor_read_failed'
+        return $point
+    }
+    Add-Member -InputObject $api -MemberType ScriptMethod -Name Move -Value { param($Point)
+        return [Ts5250.SCSNativeWindow]::SetCursorPos($Point.X, $Point.Y)
+    }
+    Add-Member -InputObject $api -MemberType ScriptMethod -Name Stamp -Value {
+        $info = New-Object Ts5250.SCSLastInput
+        $info.size = [Runtime.InteropServices.Marshal]::SizeOf($info)
+        Assert-Check ([Ts5250.SCSNativeWindow]::GetLastInputInfo([ref]$info)) 'native_input_stamp_failed'
+        return $info.time
+    }
+    Add-Member -InputObject $api -MemberType ScriptMethod -Name Click -Value { return [Ts5250.SCSNativeWindow]::Click() }
+    Add-Member -InputObject $api -MemberType ScriptMethod -Name Release -Value { return [Ts5250.SCSNativeWindow]::Mouse(4) }
+    return $api
+}
+
+# Ownership and hit testing are repeated immediately before input, after positioning the cursor.
+function Assert-SCSClickTarget($Child, [IntPtr]$Handle, $Point, $Api) {
+    Assert-Check (-not $Child.Process.HasExited) 'owned_process_exited'
+    $Child.Process.Refresh()
+    Assert-Check ($Handle -ne [IntPtr]::Zero -and $Child.Process.MainWindowHandle -eq $Handle) 'native_click_handle_changed'
+    Assert-Check ($Api.Owner($Handle) -eq $Child.Process.Id) 'native_click_foreign_owner'
+    Assert-Check ($Api.Hit($Point) -eq $Handle) 'native_click_obstructed'
+    Assert-Check ($Api.Released()) 'native_mouse_button_held'
+}
+
+# Only the initial activation uses OS input, before shared JS trusted-event listeners exist.
+function Start-SCSInputLease($Child, $Api) {
+    $Child.Process.Refresh()
+    $handle = $Child.Process.MainWindowHandle
+    Assert-Check ($handle -ne [IntPtr]::Zero -and -not $Child.Process.HasExited) 'native_click_window_missing'
+    Assert-Check ($Api.Owner($handle) -eq $Child.Process.Id) 'native_click_foreign_owner'
+    Assert-Check ($Api.Released()) 'native_mouse_button_held'
+    Assert-Check ($Api.Raise($handle)) 'native_window_raise_failed'
+    $point = $Api.Point($handle)
+    Assert-SCSClickTarget $Child $handle $point $Api
+    $lease = [PSCustomObject]@{Api = $Api; Original = $Api.Cursor(); Point = $point; Stamp = $Api.Stamp(); Moved = $false}
+    $accepted = $false
+    try {
+        Assert-Check ($Api.Move($point)) 'native_cursor_move_failed'
+        $lease.Moved = $true
+        Assert-SCSClickTarget $Child $handle $point $Api
+        $positioned = $Api.Cursor()
+        Assert-Check ($positioned.X -eq $point.X -and $positioned.Y -eq $point.Y) 'native_cursor_position_changed'
+        Assert-Check ($Api.Stamp() -eq $lease.Stamp) 'native_input_intervened'
+        $sent = [uint32]0
+        try {
+            $sent = $Api.Click()
+            Assert-Check ($sent -eq 2) 'native_click_partial'
+        } finally {
+            # A partial/throwing insertion can leave LEFTDOWN queued; always attempt matching UP.
+            if ($sent -ne 2) { Assert-Check ($Api.Release() -eq 1) 'native_mouse_release_failed' }
+        }
+        $lease.Stamp = $Api.Stamp()
+        $accepted = $true
+        return $lease
+    } finally {
+        if (-not $accepted) { Complete-SCSInputLease $lease }
+    }
+}
+
+# Restore only while the cursor and last OS-input timestamp still belong to this fixture.
+function Complete-SCSInputLease($Lease) {
+    if ($null -eq $Lease -or -not $Lease.Moved) { return }
+    $current = $Lease.Api.Cursor()
+    if ($current.X -eq $Lease.Point.X -and $current.Y -eq $Lease.Point.Y -and
+        $Lease.Api.Stamp() -eq $Lease.Stamp -and $Lease.Api.Released()) {
+        Assert-Check ($Lease.Api.Move($Lease.Original)) 'native_cursor_restore_failed'
+    }
+    $Lease.Moved = $false
 }
 
 function Focus-SCSWindow($Connection) {
@@ -413,6 +548,7 @@ function Invoke-SCSFixture([string]$Kind, [int]$ExpectedSteps, [string]$ProbeSou
     $generator = $null
     $socket = $null
     $released = $false
+    $inputLease = $null
     try {
         $script:Stage = $Kind + '-fixture'
         $generated = Join-Path $ownedRoot 'generated.html'
@@ -431,6 +567,7 @@ function Invoke-SCSFixture([string]$Kind, [int]$ExpectedSteps, [string]$ProbeSou
         $script:Stage = $Kind + '-launch'
         $child = Start-SCSProcess (Join-Path $BinaryRoot 'ts5250-desktop.exe') @('--web-root', $webRoot, '--smoke-test') $profile $port
         $ready = Wait-Event $child 'server-ready'
+        [void](Wait-Event $child 'window-ready')
         $target = Wait-SCSCDPTarget $child $ready.url $port
         $socket = [Net.WebSockets.ClientWebSocket]::new()
         $connection = [PSCustomObject]@{Socket = $socket; Child = $child; NextId = 0}
@@ -438,6 +575,7 @@ function Invoke-SCSFixture([string]$Kind, [int]$ExpectedSteps, [string]$ProbeSou
         $cancel = [Threading.CancellationTokenSource]::new(5000)
         try { [void](Wait-SCSAsync ($socket.ConnectAsync($target.Endpoint, $cancel.Token)) $clock 5000 'cdp_connect_timeout') } finally {$cancel.Cancel(); $cancel.Dispose()}
         $script:Stage = $Kind + '-focus'
+        $inputLease = Start-SCSInputLease $child (New-SCSInputApi)
         Focus-SCSWindow $connection
         $injected = Evaluate-SCSValue $connection ($ProbeSource + "`n;true")
         Assert-Check ($injected -is [bool] -and $injected) 'shared_probe_injection_failed'
@@ -471,13 +609,15 @@ function Invoke-SCSFixture([string]$Kind, [int]$ExpectedSteps, [string]$ProbeSou
         Close-OwnedWindow $child
         return [PSCustomObject]@{engine = 'native-webview2'; kind = $Kind; steps = $count; fontCandidates = $fonts; ok = $true; trustedInput = $true; documentFocus = $true; noNodePath = $true}
     } finally {
-        if ($null -ne $socket) { $socket.Dispose() }
-        try {
-            Complete-SCSProcess $generator
-            Complete-SCSProcess $child
-            $released = $true
-        } finally {
-            if ($released) { Remove-SCSOwnedTemp $ownedRoot }
+        try { Complete-SCSInputLease $inputLease } finally {
+            if ($null -ne $socket) { $socket.Dispose() }
+            try {
+                Complete-SCSProcess $generator
+                Complete-SCSProcess $child
+                $released = $true
+            } finally {
+                if ($released) { Remove-SCSOwnedTemp $ownedRoot }
+            }
         }
     }
 }

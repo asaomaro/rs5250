@@ -50,6 +50,99 @@ function Expect-SCSRejected([ScriptBlock]$Action) {
     if (-not $rejected) { throw 'invalid_shape_accepted' }
 }
 
+# D33 mocks expose ownership/obstruction/button/partial-send paths without Win32 input.
+function New-SCSInputFixture {
+    $process = [PSCustomObject]@{HasExited = $false; MainWindowHandle = [IntPtr]123; Id = 456}
+    Add-Member -InputObject $process -MemberType ScriptMethod -Name Refresh -Value {}
+    $api = [PSCustomObject]@{
+        OwnerId = 456; HitHandle = [IntPtr]123; ButtonsUp = $true; RaiseOk = $true
+        CursorPoint = [PSCustomObject]@{X = 30; Y = 40}; InputStamp = [uint32]10
+        Sent = 2; ClickThrows = $false; ReleaseSent = 1; Clicks = 0; Releases = 0; Moves = 0
+        MoveOk = $true; ObstructAfterMove = $false; InterveneAfterMove = $false; ClipMove = $false
+    }
+    Add-Member -InputObject $api -MemberType ScriptMethod -Name Owner -Value {param($Handle) return $this.OwnerId}
+    Add-Member -InputObject $api -MemberType ScriptMethod -Name Raise -Value {param($Handle) return $this.RaiseOk}
+    Add-Member -InputObject $api -MemberType ScriptMethod -Name Point -Value {param($Handle) return [PSCustomObject]@{X = 8; Y = 8}}
+    Add-Member -InputObject $api -MemberType ScriptMethod -Name Hit -Value {param($Point) return $this.HitHandle}
+    Add-Member -InputObject $api -MemberType ScriptMethod -Name Released -Value {return $this.ButtonsUp}
+    Add-Member -InputObject $api -MemberType ScriptMethod -Name Cursor -Value {return $this.CursorPoint}
+    Add-Member -InputObject $api -MemberType ScriptMethod -Name Stamp -Value {return $this.InputStamp}
+    Add-Member -InputObject $api -MemberType ScriptMethod -Name Move -Value {param($Point)
+        $this.Moves++
+        if ($this.MoveOk) { $this.CursorPoint = $Point }
+        if ($this.ClipMove) { $this.CursorPoint = [PSCustomObject]@{X = 9; Y = 9} }
+        if ($this.ObstructAfterMove) { $this.HitHandle = [IntPtr]999 }
+        if ($this.InterveneAfterMove) { $this.InputStamp++ }
+        return $this.MoveOk
+    }
+    Add-Member -InputObject $api -MemberType ScriptMethod -Name Click -Value {
+        $this.Clicks++
+        if ($this.ClickThrows) {throw 'synthetic_insert_failure'}
+        $this.InputStamp++
+        return $this.Sent
+    }
+    Add-Member -InputObject $api -MemberType ScriptMethod -Name Release -Value {$this.Releases++; $this.InputStamp++; return $this.ReleaseSent}
+    return [PSCustomObject]@{Child = [PSCustomObject]@{Process = $process}; Api = $api}
+}
+Assert-Check ([Ts5250.SCSNativeWindow]::InputSize() -eq $(if ([IntPtr]::Size -eq 8) {40} else {28})) 'native_input_size'
+$fixture = New-SCSInputFixture
+$lease = Start-SCSInputLease $fixture.Child $fixture.Api
+Assert-Check ($fixture.Api.Clicks -eq 1 -and $fixture.Api.Releases -eq 0 -and $fixture.Api.Moves -eq 1) 'initial_native_click_count'
+Complete-SCSInputLease $lease
+Complete-SCSInputLease $lease
+Assert-Check ($fixture.Api.Moves -eq 2 -and $fixture.Api.CursorPoint.X -eq 30 -and $fixture.Api.CursorPoint.Y -eq 40) 'cursor_lease_restore'
+foreach ($change in @('cursor', 'stamp', 'buttons')) {
+    $fixture = New-SCSInputFixture
+    $lease = Start-SCSInputLease $fixture.Child $fixture.Api
+    if ($change -ceq 'cursor') { $fixture.Api.CursorPoint = [PSCustomObject]@{X = 50; Y = 60} } elseif ($change -ceq 'stamp') { $fixture.Api.InputStamp++ } else { $fixture.Api.ButtonsUp = $false }
+    Complete-SCSInputLease $lease
+    Assert-Check ($fixture.Api.Moves -eq 1) 'user_input_cursor_was_restored'
+}
+foreach ($guard in @('owner', 'hit', 'buttons', 'raise', 'exited', 'handle', 'obstruct-after-move', 'input-after-move', 'clipped', 'move')) {
+    $fixture = New-SCSInputFixture
+    switch ($guard) {
+        'owner' {$fixture.Api.OwnerId = 999}
+        'hit' {$fixture.Api.HitHandle = [IntPtr]999}
+        'buttons' {$fixture.Api.ButtonsUp = $false}
+        'raise' {$fixture.Api.RaiseOk = $false}
+        'exited' {$fixture.Child.Process.HasExited = $true}
+        'handle' {$fixture.Child.Process.MainWindowHandle = [IntPtr]::Zero}
+        'obstruct-after-move' {$fixture.Api.ObstructAfterMove = $true}
+        'input-after-move' {$fixture.Api.InterveneAfterMove = $true}
+        'clipped' {$fixture.Api.ClipMove = $true}
+        'move' {$fixture.Api.MoveOk = $false}
+    }
+    Expect-SCSRejected { Start-SCSInputLease $fixture.Child $fixture.Api }
+    Assert-Check ($fixture.Api.Clicks -eq 0 -and $fixture.Api.Releases -eq 0) 'guard_injected_native_input'
+}
+foreach ($failure in @('zero', 'partial', 'throw', 'release')) {
+    $fixture = New-SCSInputFixture
+    $fixture.Api.Sent = $(if ($failure -ceq 'zero') {0} else {1})
+    if ($failure -ceq 'throw') {$fixture.Api.ClickThrows = $true}
+    if ($failure -ceq 'release') {$fixture.Api.ReleaseSent = 0}
+    Expect-SCSRejected { Start-SCSInputLease $fixture.Child $fixture.Api }
+    Assert-Check ($fixture.Api.Clicks -eq 1 -and $fixture.Api.Releases -eq 1) 'partial_input_release_missing'
+}
+# Guard failure before injection restores only if no external input took ownership.
+$fixture = New-SCSInputFixture
+$fixture.Api.ObstructAfterMove = $true
+Expect-SCSRejected { Start-SCSInputLease $fixture.Child $fixture.Api }
+Assert-Check ($fixture.Api.Moves -eq 2 -and $fixture.Api.CursorPoint.X -eq 30) 'pre_input_cursor_cleanup'
+$fixture = New-SCSInputFixture
+$fixture.Api.InterveneAfterMove = $true
+Expect-SCSRejected { Start-SCSInputLease $fixture.Child $fixture.Api }
+Assert-Check ($fixture.Api.Moves -eq 1) 'intervening_input_cleanup_overrode_user'
+
+# The activation precedes shared listener injection and occurs only once, outside the action loop.
+$activationCalls = @($ownAst.FindAll({param($node) $node -is [Management.Automation.Language.CommandAst] -and $node.GetCommandName() -ceq 'Start-SCSInputLease'}, $true))
+$injectionCalls = @($ownAst.FindAll({param($node) $node -is [Management.Automation.Language.CommandAst] -and $node.GetCommandName() -ceq 'Evaluate-SCSValue' -and $node.Extent.Text.Contains('$ProbeSource')}, $true))
+Assert-Check ($activationCalls.Count -eq 1 -and $injectionCalls.Count -eq 1 -and $activationCalls[0].Extent.StartOffset -lt $injectionCalls[0].Extent.StartOffset) 'initial_activation_order'
+$loopParent = $activationCalls[0].Parent
+while ($null -ne $loopParent) {
+    Assert-Check (-not ($loopParent -is [Management.Automation.Language.LoopStatementAst])) 'activation_inside_action_loop'
+    $loopParent = $loopParent.Parent
+}
+
 # Both wrappers consume one manifest; omitted, repeated, and changed results must fail.
 $manifestText = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'scs-html-native-cases.json'))
 $cases = Convert-SCSManifest $manifestText
@@ -209,4 +302,4 @@ try {
 } finally { Complete-SCSProcess $actualChild }
 Assert-Check ($cleanupClock.Elapsed.TotalSeconds -lt 6) 'owned_child_cleanup_was_unbounded'
 Expect-SCSRejected { [void](Start-SCSProcess (Join-Path ([IO.Path]::GetTempPath()) ('missing-scs-' + [Guid]::NewGuid().ToString('N') + '.exe')) @()) }
-[Console]::Out.WriteLine('{"scs_windows_helpers":true,"invalid_shapes":true,"owned_endpoints":true,"bounded_cdp":true,"child_environment":true,"early_cleanup":true}')
+[Console]::Out.WriteLine('{"scs_windows_helpers":true,"invalid_shapes":true,"owned_endpoints":true,"bounded_cdp":true,"child_environment":true,"early_cleanup":true,"initial_input_guards":true}')
