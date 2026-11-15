@@ -42,7 +42,7 @@ Nodeなしで受信断片からTN5250の交渉応答・NVTテキスト・完全�
 - [x] AC3: GDS/byte処理/定数/AID、起動応答・NVTテキストの正常/拡張/未知/不完全入力とエラーを検証できる
 - [x] AC4: 部分受信/サイズ/終了と再入等の状態・資源境界を明示し、異常で無制限確保・秘密露出・部分成功を起こさないことを試験できる
 - [x] AC5: 合成fixtureの出所と再採取を記録し、通常Rust試験/compiled成果物がNodeなしで動き、共通libraryの依存方向を維持できる
-- [ ] AC6: Linux/Windowsの全体試験/build/既存native smokeが成功し、安全な実機比較を複数観測で記録できる。親T10の達成範囲と後続を同期し、画面/完全session未実装を完了としない
+- [x] AC6: Linux/Windowsの全体試験/build/既存native smokeが成功し、安全な実機比較を複数観測で記録できる。親T10の達成範囲と後続を同期し、画面/完全session未実装を完了としない
 
 ## 未確定事項 / 確認したいこと
 - 原版telnetの非同期代替パスワード/close/再入、装置名のUnicode/番号、GDS長さoverflowや共有view、NVT/起動応答の実際の契約をresearchで確定する

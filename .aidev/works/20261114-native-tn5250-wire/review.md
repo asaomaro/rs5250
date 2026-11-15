@@ -31,3 +31,5 @@
 
 ## 最終レビュー
 未実施。taskcheckをwork全体の要件/価値適合の合格へ読み替えない
+
+- cross round2: CHECK ok / FINDINGS 0。追加T9-1/T9-2を含むshared ruler/両controller/manifest・初期入力と既存focus/trusted/実行順・親の未結線範囲の横断整合を独立点検。個別taskの件数には含めない [conv:-]

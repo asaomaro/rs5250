@@ -206,3 +206,61 @@ $ python3 /tmp/ts5250-scs-final-windows-native.py
 ## T9-2 coding検証: owned window初期入力
 
 PS5.1構文/C# INPUTサイズとmock guard suite成功。所有hit guardと部分挿入UP cleanupを除く2変異は意図したassertで失敗し、全sourceを復旧。rootはWindows実GUIを他GUIと直列で2回実行し、各runでlauncher5/helper2/SCS4case84step（main28、raw-legacy21、raw-paint22、width-mismatch13）成功。既存foreground/document.hasFocus/trusted入力条件は変更していない。rawログは一時領域 `/tmp/ts5250-wire-activation-windows-{1,2}.log`。利用者の途中入力があればcursor復元を行わず、OS hit判定から入力挿入までのスケジューリング間隔は残る。元main-verify-11の具体例外codeは未確定のまま保持する。これはcoding中の確認でありT10 test工程の最終承認は別に行う。
+
+
+## T10 round3: 最終判定
+
+9736e49でcontrollerを凍結しcross round2指摘0後、coding再承認→test開始を記録。製品Rustと契約/JSON probeに変更がないため、round1の両OS全workspace fmt/build/examples/all-targets clippy/testとcompiled実行、凍結後live2runを有効な証拠として保持し、影響範囲である両OS GUI smokeを直列で再実行した。
+
+- Linux141/Windows140 unit・契約試験、両OS各26本のcompiled成果物はNodeなしで成功
+- Linux/Windows各5起動シナリオ、各4帳票case84step、Windows helper2 collectionが成功
+- 凍結後実機の同一受信断片に対する原版/ACS/両OS Rustの8frame122byteとRust2recordが2runとも一致
+- 集計302 passed / 0 failed。内訳281 unit＋起動10＋帳票8＋Windows helper2＋実機比較1 scenario（2run）。再実行・子process数・各step数を加算しない
+- AC1〜AC6: pass。AC6のWindows focus保留は本roundで解消。過去round1/2の失敗生出力は履歴として保持し、元main-verify-11の原因が確定したとはしない
+- このroundでは失敗が発生していない
+
+### 起動確認 round3（生出力）
+
+#### Linux aidev smoke
+
+```text
+smoke: 20261114-native-tn5250-wire
+$ python3 scripts/native-smoke.py
+{"scenario": "standalone", "no_node_path": true, "http_contracts": true}
+{"scenario": "signal-exit", "native_gui": true, "no_node_path": true}
+{"scenario": "window-close", "native_gui": true, "no_node_path": true}
+{"scenario": "early-exit", "native_gui": true, "no_node_path": true}
+{"scenario": "missing-assets", "native_gui": true, "no_node_path": true}
+$ /usr/bin/python3 scripts/scs-html-native.py --fixture-binary target/debug/examples/scs_html_fixture
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+/workspaces/ts5250-rust/scripts/scs-html-native.py:234: DeprecationWarning: WebKit2.WebView.run_javascript is deprecated
+  self.view.run_javascript(script, None, completed, None)
+/workspaces/ts5250-rust/scripts/scs-html-native.py:227: DeprecationWarning: WebKit2.WebView.run_javascript_finish is deprecated
+  response = json.loads(view.run_javascript_finish(task).get_js_value().to_string())
+{"ok":true,"cases":[{"ok":true,"kind":"main","steps":28,"fontCandidates":7},{"ok":true,"kind":"raw-legacy","steps":21,"fontCandidates":7},{"ok":true,"kind":"raw-paint","steps":22,"fontCandidates":7},{"ok":true,"kind":"width-mismatch","steps":13,"fontCandidates":7}]}
+smoke: pass (exit 0, 2 本)
+
+```
+
+#### Windows native wrapper
+
+```text
+{"windows_smoke_helpers":true,"array_shapes":true,"origin_rejection":true,"argument_quoting":true}
+{"scenario":"standalone","stop":"forced","native_windows":true,"no_node_path":true}
+{"scenario":"native-close","stop":"normal","native_windows":true,"no_node_path":true}
+{"scenario":"window-close","stop":"normal","native_windows":true,"no_node_path":true}
+{"scenario":"early-close","stop":"normal","native_windows":true,"no_node_path":true}
+{"scenario":"missing-assets","stop":"normal","native_windows":true,"no_node_path":true}
+{"scs_windows_helpers":true,"invalid_shapes":true,"owned_endpoints":true,"bounded_cdp":true,"child_environment":true,"early_cleanup":true,"initial_input_guards":true}
+{"engine":"native-webview2","kind":"main","steps":28,"fontCandidates":7,"ok":true,"trustedInput":true,"documentFocus":true,"noNodePath":true}
+{"engine":"native-webview2","kind":"raw-legacy","steps":21,"fontCandidates":7,"ok":true,"trustedInput":true,"documentFocus":true,"noNodePath":true}
+{"engine":"native-webview2","kind":"raw-paint","steps":22,"fontCandidates":7,"ok":true,"trustedInput":true,"documentFocus":true,"noNodePath":true}
+{"engine":"native-webview2","kind":"width-mismatch","steps":13,"fontCandidates":7,"ok":true,"trustedInput":true,"documentFocus":true,"noNodePath":true}
+
+
+```
+
+### 未検証の穴
+
+macOS実機は無し。実socket/TLS/keepaliveの製品接続、完全Session/画面/編集/trace/PrinterSession/UI結線、実ホスト認証/IME/OS clipboard/実印刷/PDFはこのpure wire sliceの対象外で、親T10以降へ残す。今回の実機は表示交渉のみで、configured CCSIDをホストjobの測定値へ読み替えない。通常製品にはNodeを呼ぶ経路を追加していないが、旧Vue assetsの参照と全体フロントエンドbuild/testのNode排除は親の未完了事項である。

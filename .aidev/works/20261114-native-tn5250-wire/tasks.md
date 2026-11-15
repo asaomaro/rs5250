@@ -61,7 +61,7 @@
       対象: `scripts/scs-html-native.ps1` / `scripts/scs-html-native-checks.ps1` と本workの検証記録。参照: research A8、D33、Win32 SendInput/WindowFromPoint/ClientToScreenのroot確認
       依存: T9-1
       AC: AC4, AC6
-- [ ] T10: test工程で凍結後の両OS・全Nodeなし・実機比較を行う
+- [x] T10: test工程で凍結後の両OS・全Nodeなし・実機比較を行う
       対象: workspace fmt/clippy/test/buildと全examples、全compiled契約/JSONprobe、既存両OS native smoke/SCS HTML probe、認証無し表示交渉比較2回、本work test-result.mdと親検証進捗
       依存: T9-2
       AC: AC1, AC2, AC3, AC4, AC5, AC6
