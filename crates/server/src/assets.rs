@@ -14,7 +14,6 @@ const MAX_FILES: usize = 4096;
 const MAX_DEPTH: usize = 16;
 const ROOT_FILES: &[&str] = &[
     "index.html",
-    "embed.html",
     "favicon.ico",
     "favicon.svg",
     "apple-touch-icon.png",
@@ -65,7 +64,12 @@ impl Snapshot {
             .ok_or(ServerError::InvalidAssets)?;
         let text = std::str::from_utf8(&index.bytes).map_err(|_| ServerError::InvalidAssets)?;
         check_cancelled(cancelled)?;
-        if !has_vue_root(text) {
+        // 20261115-native-fresh-install D5: server accepts standard HTML independently of any UI/framework DOM marker.
+        if !text
+            .trim_start()
+            .get(..15)
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case("<!doctype html>"))
+        {
             return Err(ServerError::InvalidAssets);
         }
         check_cancelled(cancelled)?;
@@ -85,35 +89,6 @@ impl Snapshot {
     pub fn get(&self, path: &str) -> Option<&Asset> {
         self.0.get(if path == "/" { "/index.html" } else { path })
     }
-}
-
-/// コメント中の文字列ではなく、実際のdiv入口を確認する（既存Vueのindex.html形式）。
-fn has_vue_root(text: &str) -> bool {
-    let mut remaining = text;
-    while let Some(start) = remaining.find('<') {
-        remaining = &remaining[start..];
-        if remaining.starts_with("<!--") {
-            let Some(end) = remaining.find("-->") else {
-                return false;
-            };
-            remaining = &remaining[end + 3..];
-            continue;
-        }
-        let Some(end) = remaining.find('>') else {
-            return false;
-        };
-        let tag = &remaining[..end];
-        if tag.strip_prefix("<div").is_some_and(|attrs| {
-            attrs.starts_with(char::is_whitespace)
-                && attrs
-                    .split_whitespace()
-                    .any(|attr| attr == "id=\"app\"" || attr == "id='app'")
-        }) {
-            return true;
-        }
-        remaining = &remaining[end + 1..];
-    }
-    false
 }
 
 /// root自体と途中のsymlinkも拒否し、資産の出所を明示指定の通常directoryに限定する。

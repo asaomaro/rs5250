@@ -78,3 +78,9 @@
 - 決定: Linuxは専用userspace Xvfbで同じtrusted入力/focus検査を行う。罫線はauthored幅を厳密に検査し、computed幅は正値かつ1device pixel未満の丸めだけを許容する。線種/位置/selection検査は維持
 - 理由 / 代替案: focus失敗をskip/passへ変えない。CSS pixelの値をdevice pixel丸めと混同して完全一致させない。Windowsの安全なassertion IDと固定数値診断も保持し、ページ本文やstackは出さない
 - 影響: 両engineを最終共有JSで4case/85step再実行してpass。共有WSLgや実印刷の未確認範囲はtask-resultsへ明記
+
+## D14: 旧Vueの資産識別とWindows SCS追加markerもT5で除去する
+- 背景: T5コード読解でserverの資産検査がdiv#appに依存し、Windows SCS wrapperも受理させるため同markerをHTMLへ追記していた（Linuxは直接WebKitへ読み込み、追記無し）。旧空APIだけでなく資産の受付にも旧Vue専用処理があった
+- 決定: 資産入口はUTF8かつHTML doctypeを持つ入口として検証し、旧Vue markerは要求しない。製品自身のweb/画面とdesktop smokeの専用markerを使い、Windows SCS wrapperの旧追記とその説明を同時除去する。healthzはstatusだけを返し、存在しないsession数を捏造しない
+- 理由 / 代替案: 旧bootstrap受付を残して新画面だけ重ねる構造は不要。汎用静的snapshotの安全と、特定画面の描画完了の検証は別責務にする。path/上限/秘密/owned childの境界は維持
+- 影響: T5アンカーにassets.rsとWindows SCS wrapperの当該二行を補足する。追加探索1件（累計3）。fresh screen/terminalの機能実装を先取りしない

@@ -1,30 +1,25 @@
-# Rust文字変換の互換範囲
+# 文字コードのnative API
 
-原版 `packages/ebcdic` のpure関数を `crates/ebcdic` へ移植しています。出所・数値表・合成契約は `contracts/ebcdic/README.md`、一次資料確認は `20261114-native-ebcdic/research.md` にあります。
+`ts5250-ebcdic`はI/O・設定・ロガーを持たず、runtime依存はありません。文字表の出所は[契約・数値資料](../../contracts/ebcdic/README.md)、今回の確認範囲は[fresh-install T2](../../.aidev/works/20261115-native-fresh-install/task-results.md)にあります。
 
-| 領域 | 対応 |
+| 入口 | 表現・対応 |
 |---|---|
-| 通常codec | SBCS37/273/290/1027、混在930/939/1399、alias931/5035→939、5026→930 |
-| 純DBCS | 16684と300。1399 DBCS表を共有し、300のdecode5/encode10差分だけを適用 |
-| 表示 | katakana/latin、カタカナCCSID判定、290の8字集合、catalog13候補 |
-| テキスト | EBCDIC通常codec、819、OEM850/437/1252/5348、UTF8、UTF16 BE/LE別名、decode専用932/943 |
+| `codec_for_ccsid` | SBCS37/273/290/1027、混在930/939/1399、alias931/5035→939、5026→930 |
+| `pure_dbcs_codec_for_ccsid` | 16684/300。300の固有mapping差分を保持 |
+| `Codec::decode/encode` | protocol用のraw UTF16。補助文字を切り詰めず、unmappableは一scalar一置換。不正unitは各一置換 |
+| `decode_ccsid_text` | `CcsidText { text: String, newline: LineEnding }`を返す保存用API |
+| `encode_ccsid_text` | `&str`を受け、`Encoded { bytes, substituted }`を返す |
+| catalog / katakana | 候補一覧と実codec能力は別。SBCS読替え・290の拒否文字判定を提供 |
 
-公開文字表現は生UTF16 unitです。SBCS/OEMのencodeはunitごと、混在/純DBCSは有効な対をcode pointへまとめて置換数を数えます。UTF16 encodeは生unitを保持し、UTF8 encodeは原版TextEncoderと同じUSV変換を行います。UTF decodeはfatal、対応BOMだけを除去し、opposite BOMでendianを変えません。NELの優勢判定と書戻しはEBCDICだけです。InvalidTextは意味で比較し、engine固有の文言はfixtureの版情報と一緒に保持します。
+保存用textは通常EBCDIC、819、OEM850/437/1252/5348、UTF8、指定endianのUTF16別名、IBM932/943を扱います。819はbyteとU+0000〜00FFのidentityです。932/943は別々のIBM UCM数値表で読み書きでき、singlebyteを先に調べ、不完全・未定義byte列は`InvalidText`で拒否します。encode未定義scalarはUCMのFCFCへ置換しcountを増やします。
 
-## 原版から明示的に修正した情報損失
+UTF decodeは不正を拒否し、対応するBOMだけを除去します。反対向きBOMによるendian自動判別やlossy補修はしません。EBCDICだけはNELがLFより多い場合に改行をLFへ正規化し、書戻し時に`LineEnding::Nel`を選べます。保存用APIに旧UTF16配列受付はありません。
 
-原版1399/16684/300の文字列decodeは303補助文字を下位16bitへ切詰めます。Rust版は表の完全なcode pointをUTF16対へ展開します。例: B342はU+2000B、UTF16 D840 DC0Bであり、旧出力000Bへ切詰めません。
+```sh
+cargo test -p ts5250-ebcdic --all-targets --offline --locked
+cargo clippy -p ts5250-ebcdic --all-targets --offline --locked -- -D warnings
+```
 
-根拠はworkのacs-evidence.json/acs-probe.md。ACS CodePageの1399/JIS2004有効設定と、別経路のJIS2004 converterで303/303がUnicode表と一致しました。IBM実装のコード/コメントは持ち帰らず、数値と設定・手順だけを記録しています。全303件の旧出力と修正出力を試験で区別します。
+T2のLinux/Windows各13試験は成功しました。819/932/943の全single/pairと有効BMPを数値目標へ照合し、943は実ICUとのdecode差0、encodeのICU空出力66例をnativeでは明示置換する方針です。932の実ホスト/ACS経由、端末入力・IMEは未確認です。1399等の303補助文字保持は独立数値資料で検証します。
 
-## 原版ICUと標準候補の差
-
-Node26.13.1/ICU78.3の819は全256byteがWindows1252表と一致します。単純Latin1として再生成しません。ShiftJISはencoding_rs0.8.44のstrict decode後に制御001A→001C、001C→007F、007F→001Aを補正し、U+0080を拒否することで原版と全pair一致を確認しました。追加のseed5252・4096連結列でも差0でした。これは保存を提供する変換ではなく、932/943の読取り専用契約です。
-
-## 検証範囲と残り
-
-契約15試験は原版の全byte/pair、encode CP、合成入力に基づきます。UCM1399の25合成行は原版と同様に未対応としてmetadataへ保持しています。ACSのJIS2004無効設定、raw converterの不正shift拒否、実画面parserの回復は別の観測で、端末全設定/実機の互換を合格にはしていません。カタカナのAPL等の設定例外は呼出し側の責務です。
-
-TSのclass/table型をRustの型でバイナリ互換とみなさず、外部TS提供形態の詳細は親T13へ残します。実ホスト、IME、画面編集、SCS、baseの残り、全フロントエンドのNode排除は未完了です。通常Rust試験は参照Nodeを呼びません。
-
-crate自身のコード/dataはApache-2.0 AND Unicode-3.0です。normal依存encoding_rs0.8.44は(Apache-2.0 OR MIT) AND BSD-3-Clauseで、配布の依存通知は親T14でも確認します。現在のcrateはI/O/ロガー/設定を持ちません。
+旧Nodeの819=Windows1252、932/943の読取り専用WHATWG表、encoding_rsによる補正経路は撤去済みです。旧観測は履歴資料であり、現在のtext APIや結果の合格基準ではありません。コード/dataの通知は[Unicode](../../licenses/Unicode-3.0.txt)と[icu-data](../../licenses/Unicode-icu-data-3.0.txt)、同梱metadataにあります。

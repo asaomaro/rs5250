@@ -3,7 +3,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string]$BinaryRoot,
-    [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string]$WebRoot
+    [ValidateNotNullOrEmpty()][string]$WebRoot = (Join-Path (Split-Path $PSScriptRoot -Parent) 'web')
 )
 
 Set-StrictMode -Version Latest
@@ -131,7 +131,7 @@ function Pump-Events($Child) {
                 }
                 'webview-ready' {
                     $record = [PSCustomObject]@{ event = 'webview-ready' }
-                    foreach ($key in @('launcher', 'initialApis', 'emptyVisible')) {
+                    foreach ($key in @('foundation', 'health', 'noticeVisible')) {
                         $value = Read-Property $candidate $key
                         Add-Member -InputObject $record -NotePropertyName $key -NotePropertyValue ($value -is [bool] -and $value)
                     }
@@ -236,29 +236,21 @@ function Assert-Keys($Value, [string[]]$Keys) {
     Assert-Check (($actual -join '|') -ceq (($Keys | Sort-Object) -join '|')) 'json_shape_mismatch'
 }
 
-function Assert-FalseProperty($Value, [string]$Name) {
-    $property = Read-Property $Value $Name
-    Assert-Check ($property -is [bool] -and -not $property) 'json_shape_mismatch'
+# Probe and health booleans/containers must not accept singleton arrays or truthy values.
+function Assert-Health($Value) {
+    Assert-Check ($Value -is [PSCustomObject]) 'health_shape_mismatch'
+    Assert-Keys $Value @('status')
+    $status = Read-Property $Value 'status'
+    Assert-Check ($status -is [string] -and $status -ceq 'ok') 'health_shape_mismatch'
 }
 
 function Verify-Http([string]$Url) {
     $health = Read-JsonResponse (Invoke-OwnedRequest $Url '/healthz') 200
-    Assert-Keys $health @('status', 'sessions')
-    Assert-Check ($health.status -ceq 'ok' -and $health.sessions -is [ValueType] -and $health.sessions -isnot [bool] -and $health.sessions -eq 0) 'health_shape_mismatch'
-    $me = Read-JsonResponse (Invoke-OwnedRequest $Url '/api/me') 200
-    Assert-Keys $me @('enabled')
-    Assert-FalseProperty $me 'enabled'
-    foreach ($item in @(@{ Path = '/api/systems'; Key = 'systems' }, @{ Path = '/api/sessions-config'; Key = 'sessions' })) {
-        $value = Read-JsonResponse (Invoke-OwnedRequest $Url $item.Path) 200
-        Assert-Keys $value @($item.Key, 'editable')
-        Assert-FalseProperty $value 'editable'
-        $array = $value.PSObject.Properties[$item.Key].Value
-        Assert-Check ($array -is [Array] -and $array.Count -eq 0) 'empty_config_shape_mismatch'
-    }
+    Assert-Health $health
     $rootResponse = Invoke-OwnedRequest $Url '/'
     Assert-Check ($rootResponse.Status -eq 200 -and $rootResponse.Headers['content-type'].StartsWith('text/html') -and $rootResponse.Headers['cache-control'] -eq 'no-cache') 'html_contract_mismatch'
     $html = [Text.Encoding]::UTF8.GetString($rootResponse.Body)
-    Assert-Check ($html.Contains('id="app"')) 'vue_root_missing'
+    Assert-Check ($html.Contains('id="foundation"')) 'foundation_root_missing'
     $scriptPattern = @'
 <script\b[^>]*\bsrc\s*=\s*["']([^"']+)["']
 '@
@@ -280,7 +272,7 @@ function Verify-Http([string]$Url) {
             $paths.Add($href.Groups[1].Value)
         }
     }
-    Assert-Check ($paths.Count -gt 0) 'vue_assets_missing'
+    Assert-Check ($paths.Count -gt 0) 'foundation_assets_missing'
     foreach ($path in $paths) {
         Assert-Check ($path.StartsWith('/assets/')) 'unexpected_asset_origin'
         $asset = Invoke-OwnedRequest $Url $path
@@ -288,7 +280,11 @@ function Verify-Http([string]$Url) {
     }
     foreach ($item in @(
         @{ Method = 'GET'; Path = '/api/unknown'; Status = 404 },
-        @{ Method = 'POST'; Path = '/api/systems'; Status = 501 },
+        @{ Method = 'POST'; Path = '/api/systems'; Status = 404 },
+        @{ Method = 'GET'; Path = '/api/me'; Status = 404 },
+        @{ Method = 'GET'; Path = '/api/systems'; Status = 404 },
+        @{ Method = 'GET'; Path = '/api/sessions-config'; Status = 404 },
+        @{ Method = 'GET'; Path = '/api/version'; Status = 404 },
         @{ Method = 'GET'; Path = '/ws'; Status = 501 },
         @{ Method = 'GET'; Path = '/assets/missing.js'; Status = 404 },
         @{ Method = 'GET'; Path = '/assets/%2e%2e/.env'; Status = 400 }
@@ -387,8 +383,7 @@ try {
                 $ready = Wait-Event $child 'server-ready'
                 if ($mode -eq 'native-close') { Verify-Http $ready.url }
                 $rendered = Wait-Event $child 'webview-ready'
-                Assert-Check ($rendered.launcher -and $rendered.initialApis -and $rendered.emptyVisible) 'initial_render_mismatch'
-                # The AppleWebKit UA token is also present in Chromium; do not use it as renderer proof.
+                Assert-Check ($rendered.foundation -and $rendered.health -and $rendered.noticeVisible) 'initial_render_mismatch'
                 if ($mode -eq 'window-close') { Wait-OwnedExit $child $true } else { Close-OwnedWindow $child }
             }
             Write-Result $mode 'normal'

@@ -34,3 +34,11 @@
 - 途中失敗も保持: WebKitの罫線copy guard不備をwebkit prefixで修正。共有WSLgはfocus不成立で2run失敗、専用X11へ切替。Windows initial-input guardは1run介入検知でabort、guardを変更せず再実行。WebView2 DPR1.5で3px doubleのcomputed幅2.66667を実測し、authored幅厳密＋1device pixel未満の丸め検査へ変更。最終両engine再pass
 - core変異は7種（raw消去/history/preflight/finite/UTF8/fraction/escape）とraw対応修正4種を検出してbyte復旧。初期preflight変異は単一runで生存したため多数segmentケースを追加して検出、最終試験を再pass。独立taskcheck round1 nit1（signedの責務doc）修正、round2 CHECK ok/FINDINGS0
 - 実ホスト接続、OS clipboard、紙/PDF実出力、IME、アプリ本体へのスプール結線は未確認。後続native機能検証へ残す
+
+## T5: 新規画面とnative起動境界（2026-11-15）
+- 稼働する旧Vue bootstrap API四本と旧WS型witnessを撤去。healthzはstatusのみ、旧/api/*は404、WS/MCP入口は501。旧Vue div#app資産判定をUTF8/doctype入口検査へ替え、Windows SCS wrapperのmarker追記も除去
+- repo内web/のHTML/CSS/JSでhealth・準備案内・system/light/darkを表示。fake端末操作や旧storage import無し。desktop/readiness/両OSlauncher/helperをfoundation/health/noticeVisibleへ同期。通常build/run/testが旧repo distへ依存しない
+- Linux server/desktop14試験、Windows13試験pass（差1はUnix限定symlink/special file検査）。両OSbuild/clippy、fmt成功。途中clippyのsingleton health loop指摘を素直な単一assertへ修正して再pass。Python固定event/資産抽出helperとWindows launcher/SCS両helperもpass
+- 最終native GUI: Linux専用Xvfbでlauncher5scenarioとSCS4case85step、Windows実WebView2でlauncher5scenarioとSCS4case85step全pass。Windows standalone停止はforcedで、GUI四種normal。Linuxはsignal-exit/window-close/early-exit/missing-assetsを含む。Node無し子PATHとowned listener停止を検査。Windows GUIログはscratch fresh-T5-windows-gui.log
+- 旧screen contracts約24MiBとoracle二ファイルを削除。親requirements/design/architecture/tasksのAC4/AC7/AC10/T7/T13/T14等とAGENTS/README/公開12文書を新規ユーザー向けへ同期。旧work decisionsに撤回と最新根拠を追記。旧screen workは中止を維持し、新native workを後続へ
+- 独立taskcheck T5 round1 CHECK ok/FINDINGS0。実端末/新規保存の本実装/認可/MCP/配布/IME/OS印刷の完成は主張せず、全体rewriteの未完了は親計画に保持する

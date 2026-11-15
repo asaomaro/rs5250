@@ -1,51 +1,35 @@
-# Windowsネイティブ検証
+# Windows nativeのbuildと検証
 
-WSL上のLinuxビルドとは別に、Windows用Rust 1.100.0 / MSVCで実行ファイルをビルドし、Windows PowerShellからネイティブ起動した。環境と合格範囲は [metadata](windows-native-verification.json) に記録する。
+Linux/WSLとは別にWindows用Rust/MSVCとWebView2でbuild・実行します。repo内`web/`が静的foundationの入力で、旧Vue dist・旧repo・Node buildは不要です。新規ユーザー向け仕様と段階別結果は[fresh-install task-results](../../.aidev/works/20261115-native-fresh-install/task-results.md)を参照してください。
 
-## ビルドと実行
-
-Windows PowerShellから通常のWindows用Rustで `cargo build --workspace --locked` を実行する。この環境ではユーザーの既存PATHを変更せず、専用のユーザー領域を用意した。
+## Windows PowerShell
 
 ```powershell
-$verificationRoot = Join-Path $env:LOCALAPPDATA 'ts5250-rust-verification'
-$env:CARGO_HOME = Join-Path $verificationRoot 'cargo'
-$env:RUSTUP_HOME = Join-Path $verificationRoot 'rustup'
-Set-Location '\\wsl.localhost\Ubuntu\workspaces\ts5250-rust'
-& (Join-Path $env:CARGO_HOME 'bin\cargo.exe') build --workspace --locked --jobs 2 --target-dir (Join-Path $verificationRoot 'target')
-& (Join-Path $env:CARGO_HOME 'bin\cargo.exe') test --workspace --locked --target-dir (Join-Path $verificationRoot 'target')
-& (Join-Path $env:CARGO_HOME 'bin\cargo.exe') clippy --workspace --all-targets --locked --target-dir (Join-Path $verificationRoot 'target') -- -D warnings
-& .\scripts\windows-smoke-checks.ps1
-& .\scripts\windows-smoke.ps1 -BinaryRoot (Join-Path $verificationRoot 'target\debug') -WebRoot '\\wsl.localhost\Ubuntu\workspaces\ts5250\packages\web-ui\dist'
+Set-Location '<Windowsから参照できるts5250-rust root>'
+cargo build --workspace --offline --locked
+cargo build -p ts5250-tn5250 -p ts5250-scs --examples --offline --locked
+cargo test --workspace --all-targets --offline --locked
+cargo clippy --workspace --all-targets --offline --locked -- -D warnings
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows-smoke-checks.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows-smoke.ps1 -BinaryRoot .\target\debug -WebRoot .\web
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/scs-html-native-checks.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/scs-html-native.ps1 -BinaryRoot .\target\debug
 ```
 
-上の環境変数はこのPowerShellプロセス内だけに設定する。システムPATHは書き換えない。WSLのディストリビューション名と配置場所は実環境に合わせて指定する。Windows helperは既存ビルドの明示パスを必要とするため、Linux用の既定aidev smokeへ無条件には追加していない。Windows用の検証は上記の別コマンドとして実際に実行した。
+初回の依存取得は事前に必要です。`--offline`は取得済みcacheを前提とします。専用`--target-dir`を使う場合はbuild/test/examplesと全`-BinaryRoot`を同じ領域へ揃えてください。Linux用binaryをWindowsの検証へ使いません。システムPATHを変更する手順ではありません。
 
-## 結果
+launcherは明示`--web-root web`で起動できます。HTTPは`/healthz`と静的配信のfoundationで、旧`/api/*`は404です。native smokeはowned childの起動・正常/早期window close・assets不足・loopback待受け終了を検査します。現在の画面はhealth・準備案内とsystem/light/dark選択であり、実端末は未結線です。
 
-- Windows native build: pass。初回は実行ファイルresourceの `icons/icon.ico` 不足で失敗したため、既存Electronの同一ブランド資産を追加した。bundle無効でもWindows resourceは必要だった
-- Windows Rust tests: 11 passed / 0 failed。Unix用symlink試験はcfg(unix)のためWindowsではコンパイル対象外。Windowsのreparse point等を網羅的に検証したとは扱わない
-- Windows clippy: pass、警告0
-- helper: pass。booleanと配列／null／数値／文字列／object、event名の容れ物、引用符、開いたlistenerと閉じたlistenerを検証。配列保持の修正前には `invalid_shape_was_accepted` で失敗することを確認した
-- Linux/WSLの変更後buildとRust12テスト: pass。aidev smokeの5シナリオもpass
+## 確認済み範囲
 
-Windows smokeの各結果:
+fresh-install T1〜T4ではWindowsのbase12・charset13・TN67・SCS19試験が成功しています。これらは段階別package件数で、全workspaceの最終合格数ではありません。
 
-```json
-{"scenario":"standalone","stop":"forced","native_windows":true,"no_node_path":true}
-{"scenario":"native-close","stop":"normal","native_windows":true,"no_node_path":true}
-{"scenario":"window-close","stop":"normal","native_windows":true,"no_node_path":true}
-{"scenario":"early-close","stop":"normal","native_windows":true,"no_node_path":true}
-{"scenario":"missing-assets","stop":"normal","native_windows":true,"no_node_path":true}
-```
+SCSの最終GUIはWindows WebView2 DPR1.5、Linux GTK/WebKitは専用userspace Xvfb上で、各4case/85stepが成功しました。Unicode補助文字・読み替え・semantic Selection・7font候補・paint・罫線・trusted入力・focus・print CSSを検査します。[SCS手順](scs-compatibility.md)を参照してください。両OSのGUIは直列実行し、foreground/input desktopやdocument focusが成立しないrunを成功へ変更しません。
 
-子プロセスのPATHを存在しない専用パスに固定し、資格情報の環境変数を渡さず検証した。API形状と空状態のDOMを確認し、終了後はloopbackの明示的なConnectionRefusedで待受けの閉鎖を確認する。Windowsの拒否応答待ちを1秒にするとhelperが失敗したため、timeoutを成功に戻さず有限の上限を5秒へ調整した。
+子プロセスのNodeなしPATH・秘密環境の除外、所有profile/window/processの後始末をharnessで検査します。WebView2 debuggingは検証用子のloopbackだけで、通常製品の既定にはしません。
 
-## ACSと元実装の参照経路
+## 履歴と未確認
 
-元ts5250のサーバー／TN5250ライブラリはユーザー指定条件でサインオン・メインメニュー・サインオフに成功した（[記録](original-connection-check.json)）。ACS原典のNVT5250とCodePageをscratchで確認し、参照プローブのCCSID37とKEY_USを明示すると、ACS側もサインオンとメインメニュー表示に成功した。
+[旧Windows metadata](windows-native-verification.json)は初期launcher時点の11試験等を記録した履歴で、現在のAPI・assets・件数の契約ではありません。元実装やACSの過去接続結果をRust端末の成功へ読み替えません。
 
-最初のキー設定未指定プローブは完了を確認できなかった。この失敗だけから認証情報を不正と判断しない。キーボード種別の省略と明示を同等の比較条件として扱わない。IBMのコード・コメント・実機画面はこの記録に含めない。
-
-## 未確認
-
-Windowsでの実端末入力・OS IME・印刷・保存・クリップボード・長時間運転・配布物は未確認。Windows serverの正常Ctrl+C停止も今回の強制終了試験には含まれない。T5全体の完了を示すものではなく、後続のRustプロトコル／サーバー実装後に再検証する。
+実端末入力・IME・OS clipboard・紙/PDF実出力・保存・長時間運転・配布物・macOSは未確認です。fresh-install全体の最終build/native結果はworkのtest工程で別途記録します。

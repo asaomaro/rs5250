@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ja" data-theme="system">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>ts5250</title>
+  <link rel="stylesheet" href="/assets/app.css">
+  <script type="module" src="/assets/app.js"></script>
+</head>
+<body>
+  <main id="foundation" data-ready="false">
+    <header>
+      <p class="brand">ts5250</p>
+      <label class="theme-picker" for="theme">表示テーマ
+        <select id="theme">
+          <option value="system">システムに合わせる</option>
+          <option value="light">ライト</option>
+          <option value="dark">ダーク</option>
+        </select>
+      </label>
+    </header>
+    <section class="panel" aria-labelledby="foundation-heading">
+      <p class="eyebrow">Rust版</p>
+      <h1 id="foundation-heading">起動の基盤を準備しています</h1>
+      <p id="foundation-status" role="status" aria-live="polite">サーバーの状態を確認しています</p>
+      <p id="foundation-note">端末接続と設定保存は準備中です</p>
+    </section>
+  </main>
+</body>
+</html>

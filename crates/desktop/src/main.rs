@@ -61,23 +61,25 @@ fn show_status(window: &tauri::WebviewWindow, message: &str, smoke: bool) {
 
 /// 操作テスト時だけDOM描画をtitleイベントで観測する。native IPCの権限を増やさない。
 const DOM_PROBE: &str = r#"(() => {
+  if(!document.getElementById('foundation')) return;
   let attempts=0;
   const probe=async () => {
-    const empty=document.querySelector('.launcher .empty');
-    if(empty && empty.getBoundingClientRect().height>0) {
+    const root=document.getElementById('foundation');
+    const status=document.getElementById('foundation-status');
+    const notice=document.getElementById('foundation-note');
+    if(root && root.dataset.ready==='true' && status && notice &&
+       status.getBoundingClientRect().height>0 && notice.getBoundingClientRect().height>0 &&
+       status.textContent.trim() && notice.textContent.trim()) {
+      const controller=new AbortController();
+      const timeout=setTimeout(()=>controller.abort(),2000);
       try {
-        const paths=['/api/me','/api/systems','/api/sessions-config'];
-        const replies=await Promise.all(paths.map(async path=>{
-          const response=await fetch(path,{signal:AbortSignal.timeout(2000)});
-          if(!response.ok) throw new Error('api');
-          return response.json();
-        }));
-        if(replies[0].enabled!==false || replies[1].editable!==false ||
-           !Array.isArray(replies[1].systems) || replies[1].systems.length!==0 ||
-           !Array.isArray(replies[2].sessions) || replies[2].sessions.length!==0) throw new Error('shape');
-        document.title='TS5250_PROBE:'+JSON.stringify({event:'webview-ready',launcher:true,initialApis:true,emptyVisible:true,origin:location.origin,webkit:navigator.userAgent.includes('AppleWebKit')});
+        const response=await fetch('/healthz',{signal:controller.signal,cache:'no-store'});
+        const health=await response.json();
+        if(!response.ok || !health || typeof health!=='object' || Array.isArray(health) ||
+           Object.keys(health).length!==1 || health.status!=='ok') throw new Error('health');
+        document.title='TS5250_PROBE:'+JSON.stringify({event:'webview-ready',foundation:true,health:true,noticeVisible:true,origin:location.origin});
         return;
-      } catch {}
+      } catch {} finally {clearTimeout(timeout);}
     }
     if(++attempts<100) setTimeout(probe,100);
     else document.title='TS5250_PROBE:'+JSON.stringify({event:'webview-timeout'});
@@ -172,7 +174,9 @@ fn start_worker(
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let input: Vec<_> = std::env::args_os().skip(1).collect();
     if input.len() == 1 && (input[0] == "--help" || input[0] == "-h") {
-        println!("使用法: ts5250-desktop --web-root <dist> [--port <0..65535>] [--smoke-test]");
+        println!(
+            "使用法: ts5250-desktop --web-root <web-directory> [--port <0..65535>] [--smoke-test]"
+        );
         return Ok(());
     }
     let parsed = ts5250_server::arguments::parse(input, &["--smoke-test", "--smoke-close"])?;
@@ -237,8 +241,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                                 // 観測するキーを限定し、文書が作った任意JSONはログへ写さない。
                                 let event=value.get("event").and_then(serde_json::Value::as_str);
                                 let expected=title_session.origin.lock().unwrap().clone();
-                                if event==Some("webview-ready") && value["launcher"]==true && value["initialApis"]==true && value["emptyVisible"]==true && expected.as_ref().is_some_and(|url| value["origin"]==url.origin().ascii_serialization()) {
-                                    println!("{}",serde_json::json!({"event":"webview-ready","launcher":true,"initialApis":true,"emptyVisible":true,"webkit":value["webkit"]==true}));
+                                if event==Some("webview-ready") && value["foundation"]==true && value["health"]==true && value["noticeVisible"]==true && expected.as_ref().is_some_and(|url| value["origin"]==url.origin().ascii_serialization()) {
+                                    println!("{}",serde_json::json!({"event":"webview-ready","foundation":true,"health":true,"noticeVisible":true}));
                                     let _=window.set_title("ts5250");
                                     if close_on_ready { let _=window.close(); }
                                 } else if matches!(event,Some("status-visible"|"webview-timeout")) {

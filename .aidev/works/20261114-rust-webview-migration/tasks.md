@@ -3,6 +3,8 @@
 > 方針更新（2026-11-14、D14）: Tauri採用とNode.js排除はユーザー指示で確定。旧Nodeサイドカーと採否ゲートの記述は比較時の履歴であり、メモリ結果で後続移植を停止する判断は撤回した。最初のRustサーバー基盤は `20261114-native-server-foundation` で完了し、現在は本workの残作業へ進んでいる。
 
 
+> 新規方針（2026-11-15、D34）: 旧Node互換・本体内移行を撤回。T7/T13/T14と受け入れ基準をnative製品へ更新した。完了済み項目の当時計測は履歴であり、現行API契約ではない。最新整理は `20261115-native-fresh-install`。
+
 ## 作業順序と依存関係
 
 T1〜T4の比較基盤は参照用へ隔離し、Rust server基盤とWindowsの空画面検証（T5-1）は完了した。Tauri採用は確定している。残る契約・純粋ロジック・プロトコル・サーバーを先に移植し、その実装を使ってT5の実端末操作、T6の計測、T14の配布確認へ進む。未実装の端末でGUIの全操作を合格にしない。
@@ -16,9 +18,9 @@ subtaskへ分割しない。外枠・契約・各プロトコルは独立して�
 ## テスト方針
 
 - 初期Rust層: cargo fmt/clippy/test、実プロセスを使う起動・失敗・timeout・正常終了・親死亡・子死亡・既存data拒否・環境隔離の試験
-- smoke: 製品のRust単独HTTPとnative TauriをNode無しPATHで起動し、初期API・空状態・所有listenerの終了を確認する。Windowsは専用の明示コマンドで検証する。旧Node比較はreference専用とする
+- smoke: 製品のRust単独HTTPとnative TauriをNode無しPATHで起動し、healthz・新規基盤画面・所有listenerの終了を確認する。Windowsは専用の明示コマンドで検証する。旧Node比較はreference専用とする
 - GUI: native WebView実体でIME/DBCS/キー/focus/印刷/保存を検証する。Chromiumの合成イベント試験だけで合格にしない
-- 移植: 合成fixtureによる旧新版の契約差分と、原典・実機の複数経路測定。認証3パターン、秘密の受理と露出を含める
+- 移植: native直接期待と、原典・実機の複数経路測定。認証3パターン、秘密の受理と露出を含める
 - 上流文書・実装各タスクを独立点検する。自前差分の無い測定やテスト実行だけのタスクはtaskcheck件数へ加えない
 
 ## タスク一覧
@@ -59,8 +61,8 @@ subtaskへ分割しない。外枠・契約・各プロトコルは独立して�
       対象: 新規 `scripts/compare-idle.py` と計測記録（design計測と採用条件）
       依存: T4
       AC: AC2, AC9
-- [ ] T7: データ・秘密・Web storageの明示移行と復旧を設計・実装・検証する
-      対象: 新規移行層、参照: 移行元 `secret-crypto.ts` / `config-store.ts` / `macro-store.ts` / Web UIのstores（research A4/F7〜F9）
+- [ ] T7: 新規設定・秘密・永続状態の保存と失敗原子性を設計・実装・検証する
+      対象: 新規native設定store（旧形式読込/初回移行無し）、参照: 移行元 `secret-crypto.ts` / `config-store.ts` / `macro-store.ts` / Web UIのstores（research A4/F7〜F9）
       依存: T8
       AC: AC4, AC8
 - [x] T8: wireとTS公開APIの互換範囲を整理し、合成fixtureと契約を言語から独立させる
@@ -91,19 +93,19 @@ subtaskへ分割しない。外枠・契約・各プロトコルは独立して�
       対象: `crates/scs`、`contracts/scs`、`20261114-native-scs`、両OS共有 `scripts/scs-html-native*` / 原版SCSとACSの印字・制御の事実
       依存: T8, T9-3
       AC: AC7, AC10, AC11
-      根拠: `20261114-native-scs/test-result.md` と最終review。Linux67/Windows66試験、両OS既存起動5caseと帳票4case/84step、全compiled14本/67試験のNodeなし実行、実機read-only二重取得/原版Rust3page一致・ACSremaining0。OS印刷/IME/アプリ結線/TS外部提供形態は含めない
+      根拠: `20261114-native-scs/test-result.md` と最終review。Linux67/Windows66試験、両OS既存起動5caseと帳票4case/84step、全compiled14本/67試験のNodeなし実行、実機read-only二重取得/原版Rust3page一致・ACSremaining0。OS印刷/IME/アプリ結線/native frontend結線は含めない
 - [x] T9: base・EBCDIC・SCSのRust移植を領域別に追加設計し、互換検証する
-      対象: `crates/base` / `ebcdic` / `scs` と各 `contracts/`、対応するnative-base-primitives/native-base-support/native-ebcdic/native-scsの検証記録。Rust型外のJS提供形態はT13へ残す
+      対象: `crates/base` / `ebcdic` / `scs` と各 `contracts/`、対応するnative-base-primitives/native-base-support/native-ebcdic/native-scsの検証記録。各frontendのnative結線はT13へ残す
       依存: T8, T9-1, T9-2, T9-3, T9-4
       AC: AC7, AC10, AC11
-      根拠: 各native workのtest-result/review。pure base/EBCDIC/SCSの範囲を完了し、各利用側への結線とJS提供形態はT10〜T13へ残す
+      根拠: 各native workのtest-result/review。pure base/EBCDIC/SCSの範囲を完了し、各利用側へのnative結線はT10〜T13へ残す
 - [x] T10-1: TN5250 wire・申告・起動応答・NVT変換のpure Rust領域を最終検証する
       対象: `crates/tn5250`、`contracts/tn5250-wire`、`20261114-native-tn5250-wire`、`docs/reference/tn5250-wire-compatibility.md`
       依存: T9
       AC: AC7, AC10, AC11
       根拠: `20261114-native-tn5250-wire/test-result.md` / `review.md` と実装0dfed57..9736e49、最終test a519139。pure wireの原版effective5,658＋明示補正、Linux141/Windows140試験・両OS compiled26本Nodeなし、各OS起動5/SCS4case84step・Windows helper2、匿名実機2runの原版/ACS/両Rust応答一致を確認。test集計302成功/0失敗・最終review指摘0。完全画面/Session/transport/trace/PrinterSession/UI未実装は親T10へ残す
 - [ ] T10: ACS原典と実機測定に基づきTN5250全領域を追加設計・実装・検証する
-      対象: 既知pure領域はT10-1のcrate/契約。残るscreen/datastream/Session/transport/trace/PrinterSessionと端末UI結線は追加research/designで分解する（移行元 `packages/tn5250`）
+      対象: 既知pure領域はT10-1のcrate/契約。残る新native screen/datastream/Session/transport/trace/PrinterSessionと端末UI結線は追加research/designで分解する（旧screen-primitives workは中止、旧TS117member契約は継承しない）（移行元 `packages/tn5250`）
       依存: T9, T10-1
       AC: AC3, AC7, AC10, AC11, AC-I2, AC-I3, AC-I5
 - [ ] T11: hostserverの各サービスを追加設計し、Rustで契約・認可・実機互換を検証する
@@ -114,11 +116,11 @@ subtaskへ分割しない。外枠・契約・各プロトコルは独立して�
       対象: 未特定（既存起点は移行元 `packages/tn3270` / `packages/vt`。プロトコルごとに追加分解）
       依存: T8
       AC: AC3, AC7, AC11
-- [ ] T13: GUI非依存のRustサーバーと全提供形態を接続し、認可・秘密・MCP等の互換を検証する
+- [ ] T13: GUI非依存のRustサーバーと全提供形態をnative APIで接続し、認可・秘密・MCP等を検証する
       対象: 新規Rust server、参照: 移行元 `packages/server` / `packages/cli` / `packages/terminal` / `vscode-extension` / `crates/hllapi`（research F3/F4）
       依存: T7, T10, T11, T12
       AC: AC3, AC5, AC7, AC8, AC10
-- [ ] T14: OS/CPU別配布・ランタイム・インストール・旧版復帰を検証し、配布の受け入れ結果を記録する
+- [ ] T14: OS/CPU別配布・ランタイム・新規インストール・新製品データ保全を検証し、配布の受け入れ結果を記録する
       対象: 未特定（Tauri選定と各OSで追加設計する。参照: 移行元electron/package.json / prepare-app.mjs、design計測と採用条件）
       依存: T13, T5, T6
       AC: AC2, AC3, AC4, AC5, AC6, AC9, AC-I1, AC-I2, AC-I3, AC-I4, AC-I5

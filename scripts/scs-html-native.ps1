@@ -581,8 +581,7 @@ function Invoke-SCSFixture([string]$Kind, [int]$ExpectedSteps, [string]$ProbeSou
         $html = [IO.File]::ReadAllText($generated, [Text.UTF8Encoding]::new($false, $true))
         $webRoot = Join-Path $ownedRoot 'web'
         [void][IO.Directory]::CreateDirectory($webRoot)
-        # This marker belongs to the temporary server copy, never the renderer's generated artifact.
-        [IO.File]::WriteAllText((Join-Path $webRoot 'index.html'), ($html + '<div id="app"></div>'), [Text.UTF8Encoding]::new($false))
+        [IO.File]::WriteAllText((Join-Path $webRoot 'index.html'), $html, [Text.UTF8Encoding]::new($false))
         $port = Get-CDPCandidatePort
         $profile = Join-Path $ownedRoot 'profile'
         $script:Stage = $Kind + '-launch'

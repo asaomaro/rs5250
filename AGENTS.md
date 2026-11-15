@@ -1,13 +1,14 @@
 # ts5250-rust — 開発規約
 
-## 移行の基準
+## 新規製品の基準
 
 - 移行元は `../ts5250`。出発点は `c4b69ea4dd84aedf6a016b81a8656806d6867157`。移行元を変更せず、このリポジトリで作業する
-- 移行元の `AGENTS.md` を原典確認・実機検証・ライセンス・認可・秘密管理・UI互換性の規範として読む。Node.js／TypeScript固有の実装規約は、その言語で残す資産に適用する。Rust側の構造・ツールチェーンはdesign以降で定める
+- 移行元の `AGENTS.md` を原典確認・実機検証・ライセンス・認可・秘密管理・端末操作の規範として読む。Node.js／TypeScript固有の実装規約は、その言語で残す資産に適用する。Rust側の構造・ツールチェーンはdesign以降で定める
 - ACSの実装と実機観測を優先する。ACSは要約で代用せず原典を開く。定数・バイト配置・手順という事実だけを持ち帰り、独占物のコードやコメントを写さない
 - ACSのローカル配布物は `acs/` に配置する。`acs/IBMiAccess_v1r1.zip` の `acsbundle.jar` → `plugins/emulator/acshod2.jar` が5250原典。配布物全体をGit追跡から除外し、展開・デコンパイル成果物はリポジトリ外scratchへ置く
 - 観測は複数回・別経路で確かめ、条件と未確認範囲を記す。移行元の挙動とACSが矛盾した場合は、移行元に無条件で合わせず証拠と判断を記録する
-- サーバー／デスクトップ／ブラウザー／CLI／VS Code／MCPの互換性を個別に扱う。TSの共有編集ロジックを、根拠なく別実装へ分裂させない
+- 新規ユーザー向けのRust製品を作る。旧Node.jsの公開API・設定形式・JS値表現・TSライブラリの互換層、初回移行、自動変換を本体へ持たない。必要になったコンバータは別プログラムとして設計する（2026-11-15ユーザー指示）
+- サーバー／デスクトップ／ブラウザー／CLI／VS Code／MCPの提供機能はnative契約で個別に設計する。共有する端末編集規則はRust側を所有元とし、旧TS型や画面構造の維持を目的にしない
 
 ## 安全と記録
 
@@ -30,7 +31,7 @@
 - 要件確認前に製品の実装へ進まない。Tauri採用とNode.js排除は2026-11-14のユーザー指示で確定した。比較結果は記録するが、メモリ削減を採用のゲートにしない。製品起動にNodeを使わない
 - この環境のCLIは `/workspaces/public_docs/docs/ClaudeCode/skills/aidev/aidev-docs/bin/aidev`。リポジトリルートから実行する。他環境では導入済みハーネスのパスへ読み替える
 - ターン終了前に `aidev verify --strict` を実行する
-- 起動確認は `cargo build --workspace` と `cargo build -p ts5250-scs --examples` 後の `aidev smoke`。workspace buildだけでは検証用exampleは生成されない。Rust単独HTTPとLinux native Tauriで空のVue画面をNode無しPATHから起動・終了する。旧Node比較資産は `reference/node-prototype/` の独立workspaceに隔離し、製品から呼ばない。GUIの検証にはDISPLAYまたはWayland環境が必要。ホスト接続・OS IME・他OSの確認とは区別する
+- 起動確認は `cargo build --workspace` と `cargo build -p ts5250-scs --examples` 後の `aidev smoke`。workspace buildだけでは検証用exampleは生成されない。Rust単独HTTPとLinux native Tauriでrepo内 `web/` の基盤画面をNode無しPATHから起動・終了する。旧Node比較資産は `reference/node-prototype/` の独立workspaceに隔離し、製品から呼ばない。GUIの検証には表示環境が必要。共有WSLgでfocusが維持できない場合はXvfbの専用X11画面を使い、条件を記録する。ホスト接続・OS IME・他OSの確認とは区別する
 
 - SCS native HTML smokeはsystem `/usr/bin/python3` のgi/GTK3/WebKit2 4.1とX11/Xtst・DISPLAYを使う。Waylandだけで成功したと扱わない。WindowsはWindows用workspaceとexamplesを別buildし、`scripts/scs-html-native.ps1 -BinaryRoot <Windows debug領域>` で検証する。必要手順は `docs/reference/scs-compatibility.md`
 - 両OSのGUI probeは直列に実行する。`document.hasFocus` やtrusted native入力が成立しないrunをskip/passへ変えず、環境を整えて再実行する。SCSのDOM Selection/print CSS検証を、OS clipboard・実印刷/PDF・IME・アプリ結線の検証へ読み替えない

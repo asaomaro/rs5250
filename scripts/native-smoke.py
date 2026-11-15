@@ -43,9 +43,16 @@ class Process:
             elif line.startswith('{') and len(line) < 1024:
                 try:
                     candidate = json.loads(line)
-                    if candidate.get('event') in {'window-ready', 'server-ready',
-                                                  'webview-ready', 'status-visible', 'webview-timeout'}:
-                        record = candidate
+                    if isinstance(candidate, dict) and isinstance(candidate.get('event'), str):
+                        event = candidate['event']
+                        if event in {'window-ready', 'status-visible', 'webview-timeout'}:
+                            record = {'event': event}
+                        elif event == 'webview-ready':
+                            record = {'event': event, **{key: candidate.get(key) is True
+                                      for key in ('foundation', 'health', 'noticeVisible')}}
+                        elif event == 'server-ready' and isinstance(candidate.get('url'), str):
+                            endpoint(candidate['url'])
+                            record = {'event': event, 'url': candidate['url']}
                 except (ValueError, AttributeError):
                     pass
             if record is not None and len(self.records) < 64:
@@ -117,7 +124,7 @@ def request(url, path, method='GET'):
 
 
 class AssetReferences(HTMLParser):
-    """既存のHTMLが参照する実際のscriptとstylesheetも取り出す。"""
+    """HTMLが参照する実際のscriptとstylesheetも取り出す。"""
     def __init__(self):
         super().__init__()
         self.paths = []
@@ -131,28 +138,24 @@ class AssetReferences(HTMLParser):
 
 
 def verify_http(url):
-    """API形状、実Vue asset、API/SPA境界を同じ実行instanceへ検証する。"""
-    for path, expected in [
-        ('/healthz', {'status': 'ok', 'sessions': 0}),
-        ('/api/me', {'enabled': False}),
-        ('/api/systems', {'systems': [], 'editable': False}),
-        ('/api/sessions-config', {'sessions': [], 'editable': False}),
-    ]:
-        status, headers, body = request(url, path)
-        assert status == 200 and json.loads(body) == expected
-        assert headers['content-type'] == 'application/json'
+    """新しいhealthと同梱資産、未知APIの境界を同じinstanceで検証する。"""
+    status, headers, body = request(url, '/healthz')
+    assert status == 200 and json.loads(body) == {'status': 'ok'}
+    assert headers['content-type'] == 'application/json'
     status, headers, html = request(url, '/')
-    assert status == 200 and b'id="app"' in html
+    assert status == 200 and b'id="foundation"' in html
     assert headers['cache-control'] == 'no-cache'
     parser = AssetReferences()
     parser.feed(html.decode('utf-8'))
-    assert parser.paths, '既存Vueの参照資産がありません'
+    assert parser.paths, '参照資産がありません'
     for path in parser.paths:
         assert path.startswith('/assets/')
         status, headers, body = request(url, path)
         assert status == 200 and body and 'text/html' not in headers['content-type']
     for method, path, expected in [
-        ('GET', '/api/unknown', 404), ('POST', '/api/systems', 501),
+        ('GET', '/api/unknown', 404), ('POST', '/api/systems', 404),
+        ('GET', '/api/me', 404), ('GET', '/api/systems', 404),
+        ('GET', '/api/sessions-config', 404), ('GET', '/api/version', 404),
         ('GET', '/ws', 501), ('GET', '/assets/missing.js', 404),
         ('GET', '/assets/%2e%2e/.env', 400),
     ]:
@@ -190,7 +193,7 @@ def desktop(web_root, mode):
             if mode != 'window-close':
                 verify_http(ready['url'])
             rendered = child.event('webview-ready')
-            assert all(rendered.get(key) is True for key in ('launcher', 'initialApis', 'emptyVisible', 'webkit'))
+            assert all(rendered.get(key) is True for key in ('foundation', 'health', 'noticeVisible'))
             child.finish(terminate=mode != 'window-close')
         return {'scenario': mode, 'native_gui': True, 'no_node_path': True}
     finally:
@@ -201,7 +204,7 @@ def main():
     if not os.sys.platform.startswith('linux'):
         raise SystemExit('このsmokeはLinux用です。他OSの検証は未実施です')
     parser = argparse.ArgumentParser()
-    parser.add_argument('--web-root', type=Path, default=ROOT.parent / 'ts5250/packages/web-ui/dist')
+    parser.add_argument('--web-root', type=Path, default=ROOT / 'web')
     parser.add_argument('--server-only', action='store_true')
     args = parser.parse_args()
     print(json.dumps(standalone(args.web_root)), flush=True)

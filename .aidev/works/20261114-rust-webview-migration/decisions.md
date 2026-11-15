@@ -188,7 +188,7 @@
 
 - 背景: `20261114-native-base-support` T1〜T4で原版契約、装置/フォント、TCP/socket、共有loggerを実装・独立点検・タスク別commitした
 - 決定: T9-3へ分け、両OS最終検証前なので未完了を維持する。baseのfactory実体を一つにし、任意型live bindings/生UTF16/再入/旧Drop/thread/panicを検証する
-- 理由 / 代替案: String限定や初回factory固定では公開契約が失われる。pure層のruntime依存0を維持し、アプリ監査・transport I/Oをここへ混ぜない
+- 理由 / 代替案: ~~String限定や初回factory固定では公開契約が失われる~~（D34で撤回）。pure層のruntime依存0を維持し、アプリ監査・transport I/Oをここへ混ぜない
 - 影響: T9全体はSCS等が未完了。JS identity/宣言外container/FFIとアプリ監査はT13、実端末結線や全Node排除は後続へ残す
 
 ## D29: base共有機能の両OS最終検証を完了する
@@ -229,3 +229,9 @@
 - 決定: T10-1を完了とし、親T10は未完了を維持する。次は画面model/datastreamとそれに続くSession等を追加research/designで分解する
 - 理由 / 代替案: 原版effective5,658比較・独立ACS目標・凍結後実機2runはpure wireの証拠であり、Rustの直接TCPや実端末操作ではない。古いD32/tasksのWindows待ちは当時の記録として残すが現在の保留条件にはしない
 - 影響: 完了根拠はwire workのtest-result/review/walkthroughとa519139。親全体のcoding/test/review/deliver、T5実端末/T6実運用計測/T7移行/T11〜14は未承認。中間pushせず次workへ続ける
+
+## D34: 新規利用者向けに旧Node互換と本体内移行を撤回する
+- 背景: ユーザーが2026-11-15「互換性や移行の為の処理は不要、別コンバートプログラムで済む」「完全に新規の利用ユーザー向けで構わない」と明示した
+- 決定: 過去のD25/D28等の旧JS公開型維持・Any/live logger・初期空API維持、旧設定/storage移行、TS外部提供互換の要求を撤回する。T7は新規設定と秘密の安全な保存、T13はnative連携、T14は新規配布とデータ保全に改定する
+- 理由 / 代替案: 最新ユーザー指示が旧互換判断より優先する。ACS/実機のwire・端末操作・印刷と認可/秘密の機能は維持するが、旧TSのshape/member/表記や旧ファイル受付は製品要件ではない。必要なコンバータは本体と別に将来設計し、今回は作らない
+- 影響: requirements/design/architecture/tasksとAGENTSを同期。native-fresh-installでbase/charset/TN/SCSをnative型へ変更し、旧Vue bootstrapと元repo dist依存・未使用screen契約/oracleを撤去。旧screen-primitivesは中止し、新native screenから全体T10へ継続する。旧workの検証件数は当時の事実として保持し、現在APIの合格へ流用しない

@@ -1,4 +1,4 @@
-//! 空ランチャー向けの最初のRust app層。protocol・設定・認証の実装完了とは区別する。
+//! 新規利用者向け静的foundation。端末・設定・認証の実装完了とは区別する。
 //! snapshotは起動時だけ読み、HTTPは同一プロセスのruntimeが所有する（spec: native-server-foundation）。
 pub mod arguments;
 mod assets;
@@ -189,14 +189,7 @@ async fn handle(State(snapshot): State<Snapshot>, method: Method, uri: Uri) -> R
     };
     let head = method == Method::HEAD;
     let read = method == Method::GET || head;
-    let api = match path.as_str() {
-        "/healthz" => Some(json!({"status":"ok", "sessions":0})),
-        "/api/me" => Some(json!({"enabled":false})),
-        "/api/systems" => Some(json!({"systems":[], "editable":false})),
-        "/api/sessions-config" => Some(json!({"sessions":[], "editable":false})),
-        "/api/version" => Some(json!({"name":"as400-5250", "version":env!("CARGO_PKG_VERSION")})),
-        _ => None,
-    };
+    let api = (path == "/healthz").then(|| json!({"status":"ok"}));
     let mut response = if let Some(value) = api {
         if read {
             Json(value).into_response()
@@ -207,8 +200,6 @@ async fn handle(State(snapshot): State<Snapshot>, method: Method, uri: Uri) -> R
         || path.starts_with("/ws/")
         || path == "/mcp"
         || path.starts_with("/mcp/")
-        || path.starts_with("/api/systems/")
-        || path.starts_with("/api/sessions-config/")
     {
         unsupported()
     } else if path == "/api" || path.starts_with("/api/") {
@@ -270,7 +261,7 @@ fn unsupported() -> Response {
     json_error(
         StatusCode::NOT_IMPLEMENTED,
         "NOT_IMPLEMENTED",
-        "この機能はまだ移植されていません",
+        "この機能はまだ利用できません",
     )
 }
 

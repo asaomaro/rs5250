@@ -11,7 +11,7 @@
 ## D2: UTF16とScreenViewの検査を共有し、wireの既存予算を変更しない
 
 - 背景: 原版は孤立surrogateのsentinel/UTF16検索offsetを使い、snapshotの全optionalと欠けたcellsも参照helperに入る。既存WireLimitsは通信寿命の契約である
-- 決定: 共有raw modelとimmutable借用ScreenView、独立ScreenLimits/ScreenErrorをscreen領域へ追加する。UTF16/codec/errorは既存所有元を使い、view構築時にモデルの総量/秘匿を検査する
+- 決定（撤回、D8）: ~~共有raw modelとimmutable借用ScreenView、独立ScreenLimits/ScreenErrorをscreen領域へ追加する。UTF16/codec/errorは既存所有元を使い、view構築時にモデルの総量/秘匿を検査する~~
 - 理由 / 代替案: String化は情報を失い、WireLimits拡張はwireの公開面を無用に変える。全functionに異なる検証を散らさず、viewのborrow中に元snapshotを変更できない構造で費用と安全性を共有する
 - 影響: 全20型/117memberの対応表とtyped/JS観測の分類をT1/T2で固定。完全buffer/端末結線は作らない
 
@@ -52,3 +52,9 @@
 - 決定: goalにinternal_next_exception_positionsを保存し、pure helperの保持位置への投影とactual APIの例外を明確に分ける。research F4の全一致表現も投影を明記する
 - 理由 / 代替案: 例外文字列へ+1を行うと不正なgoalになる。完全dispatcherの結果は未測定なので数値応答へ捏造せず、元のraw観測を保存したまま独立に検査する
 - 影響: T1凍結前の目標を訂正し、後続の保存値試験は全navigation goalの型と例外位置8件も検査する。将来Sessionの検証へ未確認を引き継ぐ
+
+## D8: 旧TS型・参照helper互換を目的とする本workを中止する
+- 背景: ユーザーは2026-11-15、旧Node互換・本体内移行を不要とし、新規利用者向けでよいと明示した
+- 決定: D2の旧型/117member/JS観測面の維持を撤回し、本workを再開しない。未使用screen契約/oracleをnative-fresh-install T5で撤去する
+- 理由 / 代替案: ユーザーの新方針が過去互換判断に優先する。ACS属性や入力判定の実測は調査記録として残すが、新native screen仕様は原典を再度開いて設計する
+- 影響: T1の過去commitは履歴に残る。後続は新native screen workとし、旧snapshot自動変換/TS型adapterを持ち込まない。親T10は未完了のまま

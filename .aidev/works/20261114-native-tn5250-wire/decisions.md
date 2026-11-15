@@ -271,3 +271,9 @@ root確認: [SendInput](https://learn.microsoft.com/en-us/windows/win32/api/winu
 - 決定: task別local commitを保持したまま工程記録をlocal commitする。ユーザー指示に従い中間push/PRを行わず、個別workの完了で停止しない
 - 理由 / 代替案: remote無し、ローカルbranchはfeature/native-server-foundationのみでdefault比較は取得不能のため省略。tracker:noneでticket検査は対象外、backlogディレクトリ無し。タスクの途中commitは同workの実装であり、別workによる既着地の事後計上ではない。変更規模はwork開始基点0dfed57から全task commit累積で数え、.aidevを除外する
 - 影響: 親T10-1だけ完了、完全Session/画面/transport/trace/PrinterSession/UIは未完了。macOS実機・IME/印刷等の穴はtest-result/互換文書へ保持。次workのrequirements/researchへ直ちに進む
+
+## D35: 旧Node互換の採用判断を新規ユーザー方針で置き換える
+- 背景: 2026-11-15ユーザー指示で、旧Node版互換・本体内移行は不要、新規利用者向けでよいと確定した
+- 決定: 本workの旧公開API/JS型/保存形式/旧Vue bootstrapへの一致を要求した判断は撤回する。最新native仕様と検証は `20261115-native-fresh-install` のdesign/decisions/task-resultsを参照する
+- 理由 / 代替案: 最新のユーザー方針が過去判断に優先する。ACS/実機のwire・文字変換・印字と安全の事実は維持するが、旧表現を受理するadapterや自動移行を本体へ残す根拠にはしない
+- 影響: ここまでの検証件数と観測は当時の履歴として残す。現行API/通常試験/GUIの合格をこの旧件数だけで主張しない。必要なconverterは別プログラムであり今回は作らない

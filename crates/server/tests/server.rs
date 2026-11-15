@@ -11,42 +11,11 @@ use std::{
 use tempfile::TempDir;
 use ts5250_server::{RunningServer, ServerError, ServerOptions, arguments};
 
-#[path = "support/ws_contract.rs"]
-mod ws_contract;
-
-#[test]
-fn initial_apis_match_saved_original_responses() {
-    let fixture = ws_contract::fixtures();
-    assert_eq!(fixture["bootstrap"].as_array().unwrap().len(), 5);
-    let root = dist();
-    let server = start(root.path());
-    for case in fixture["bootstrap"].as_array().unwrap() {
-        let reply = request(
-            &server,
-            case["request"]["method"].as_str().unwrap(),
-            case["request"]["path"].as_str().unwrap(),
-        );
-        assert_eq!(
-            reply.status as u64,
-            case["response"]["status"].as_u64().unwrap()
-        );
-        assert_eq!(
-            serde_json::from_slice::<Value>(&reply.body).unwrap(),
-            case["response"]["body"]
-        );
-        let media_type = |value: &str| value.split(';').next().unwrap().trim().to_ascii_lowercase();
-        assert_eq!(
-            media_type(&reply.headers["content-type"]),
-            media_type(case["response"]["content_type"].as_str().unwrap())
-        );
-    }
-}
-
 fn dist() -> TempDir {
     let root = tempfile::tempdir().unwrap();
     fs::write(
         root.path().join("index.html"),
-        "<!doctype html><div id=\"app\"></div>",
+        "<!doctype html><main id=\"foundation\"></main>",
     )
     .unwrap();
     fs::create_dir(root.path().join("assets")).unwrap();
@@ -57,7 +26,6 @@ fn dist() -> TempDir {
     .unwrap();
     fs::write(root.path().join("assets/main.css"), "body{color:inherit}").unwrap();
     fs::write(root.path().join("assets/font.woff2"), [1, 2, 3]).unwrap();
-    fs::write(root.path().join("embed.html"), "<div id=\"app\"></div>").unwrap();
     fs::write(root.path().join("favicon.svg"), "<svg/>").unwrap();
     // 許可root外／hidden資産が自動配信されないことを合成値で確認する。
     fs::write(root.path().join(".env"), "SYNTHETIC=do-not-serve").unwrap();
@@ -128,43 +96,30 @@ fn request(server: &RunningServer, method: &str, path: &str) -> Reply {
 }
 
 #[test]
-fn initial_api_contracts_and_static_mime_are_real_http() {
+fn health_and_static_assets_are_real_http_without_legacy_bootstrap() {
     let root = dist();
     let server = start(root.path());
     assert!(server.url().starts_with("http://127.0.0.1:"));
-    for (path, expected) in [
-        ("/healthz", json!({"status":"ok","sessions":0})),
-        ("/api/me", json!({"enabled":false})),
-        ("/api/systems", json!({"systems":[],"editable":false})),
-        (
-            "/api/sessions-config",
-            json!({"sessions":[],"editable":false}),
-        ),
-        (
-            "/api/version",
-            json!({"name":"as400-5250","version":env!("CARGO_PKG_VERSION")}),
-        ),
-    ] {
-        let reply = request(&server, "GET", path);
-        assert_eq!(reply.status, 200, "{path}");
-        assert_eq!(reply.headers["content-type"], "application/json");
-        assert_eq!(reply.headers["x-content-type-options"], "nosniff");
-        assert_eq!(
-            serde_json::from_slice::<Value>(&reply.body).unwrap(),
-            expected
-        );
-        let head = request(&server, "HEAD", path);
-        assert_eq!(head.status, 200);
-        assert!(head.body.is_empty());
-        assert_eq!(
-            head.headers["content-length"],
-            reply.headers["content-length"]
-        );
-    }
+    let path = "/healthz";
+    let expected = json!({"status":"ok"});
+    let reply = request(&server, "GET", path);
+    assert_eq!(reply.status, 200, "{path}");
+    assert_eq!(reply.headers["content-type"], "application/json");
+    assert_eq!(reply.headers["x-content-type-options"], "nosniff");
+    assert_eq!(
+        serde_json::from_slice::<Value>(&reply.body).unwrap(),
+        expected
+    );
+    let head = request(&server, "HEAD", path);
+    assert_eq!(head.status, 200);
+    assert!(head.body.is_empty());
+    assert_eq!(
+        head.headers["content-length"],
+        reply.headers["content-length"]
+    );
     for (path, mime) in [
         ("/", "text/html; charset=utf-8"),
         ("/index.html", "text/html; charset=utf-8"),
-        ("/embed.html", "text/html; charset=utf-8"),
         ("/favicon.svg", "image/svg+xml"),
         ("/assets/main.js", "text/javascript; charset=utf-8"),
         ("/assets/main.css", "text/css; charset=utf-8"),
@@ -207,21 +162,35 @@ fn unsupported_routes_and_unsafe_paths_do_not_fall_through_to_html() {
         );
         assert!(!String::from_utf8_lossy(&reply.body).contains("SYNTHETIC"));
     }
-    for (method, path) in [
-        ("POST", "/api/systems"),
-        ("DELETE", "/api/systems/own:test"),
-        ("PUT", "/api/sessions-config/srv:test"),
-        ("POST", "/api/me"),
-        ("POST", "/healthz"),
-        ("GET", "/ws"),
-        ("POST", "/mcp"),
-    ] {
+    for (method, path) in [("POST", "/healthz"), ("GET", "/ws"), ("POST", "/mcp")] {
         let reply = request(&server, method, path);
         assert_eq!(reply.status, 501, "{method} {path}");
         assert_eq!(
             serde_json::from_slice::<Value>(&reply.body).unwrap()["code"],
             "NOT_IMPLEMENTED"
         );
+    }
+    for path in [
+        "/api/me",
+        "/api/systems",
+        "/api/sessions-config",
+        "/api/version",
+        "/api/systems/anything",
+        "/api/sessions-config/anything",
+    ] {
+        for method in ["GET", "HEAD", "POST", "PUT", "DELETE"] {
+            let reply = request(&server, method, path);
+            assert_eq!(reply.status, 404, "{method} {path}");
+            assert_eq!(reply.headers["content-type"], "application/json");
+            if method == "HEAD" {
+                assert!(reply.body.is_empty());
+            } else {
+                assert_eq!(
+                    serde_json::from_slice::<Value>(&reply.body).unwrap()["code"],
+                    "NOT_FOUND"
+                );
+            }
+        }
     }
     assert_eq!(request(&server, "POST", "/assets/main.js").status, 405);
     for path in [
@@ -273,7 +242,7 @@ fn invalid_assets_and_occupied_listener_are_fixed_errors() {
     assert!(!error.to_string().contains("sensitive"));
     fs::write(
         root.path().join("index.html"),
-        "<!-- <div id=\"app\"></div> -->",
+        "<!-- <main id=\"foundation\"></main> -->",
     )
     .unwrap();
     assert_eq!(
@@ -523,4 +492,49 @@ fn common_parser_rejects_unknown_duplicate_missing_and_invalid_options() {
             .is_err()
         );
     }
+}
+
+#[test]
+fn generic_utf8_html_needs_no_framework_marker_and_invalid_roots_are_rejected() {
+    let root = tempfile::tempdir().unwrap();
+    let html = "<!DOCTYPE html><html lang=\"ja\"><body><p>独立したHTML</p></body></html>";
+    fs::write(root.path().join("index.html"), html).unwrap();
+    let server = start(root.path());
+    assert_eq!(request(&server, "GET", "/").body, html.as_bytes());
+    drop(server);
+    for invalid in [
+        vec![],
+        vec![255],
+        b"   \n".to_vec(),
+        b"<!-- comment only -->".to_vec(),
+    ] {
+        fs::write(root.path().join("index.html"), invalid).unwrap();
+        assert_eq!(
+            RunningServer::start(&ServerOptions {
+                web_root: root.path().to_owned(),
+                port: 0
+            })
+            .err()
+            .unwrap(),
+            ServerError::InvalidAssets
+        );
+    }
+}
+
+#[test]
+fn repo_foundation_assets_are_served_directly_without_a_frontend_build() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web");
+    let server = start(&root);
+    let index = request(&server, "GET", "/");
+    let html = String::from_utf8(index.body).unwrap();
+    assert!(html.contains("id=\"foundation\"") && html.contains("id=\"foundation-note\""));
+    for asset in ["/assets/app.js", "/assets/app.css"] {
+        let reply = request(&server, "GET", asset);
+        assert_eq!(reply.status, 200);
+        assert!(!reply.body.is_empty());
+    }
+    assert_eq!(
+        serde_json::from_slice::<Value>(&request(&server, "GET", "/healthz").body).unwrap(),
+        json!({"status":"ok"})
+    );
 }

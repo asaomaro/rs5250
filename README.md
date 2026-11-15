@@ -1,128 +1,71 @@
 # ts5250-rust
 
-ts5250をRustへ移植し、Electron版をTauriのOS WebViewへ置き換えるプロジェクトです。**Tauri採用とNode.js依存の排除は確定方針です。** メモリ比較は採否の条件にしません。
+RustとTauriのOS WebViewで、Node.jsを使わない端末製品を開発しています。**新規ユーザー向け**です。旧Node.js版のAPI・設定形式・TSライブラリとの互換層や初回移行処理は持ちません。必要なコンバータは別プログラムとして扱います。
 
-現在は、Rust HTTPサーバーとTauriが同じRustライブラリを使い、Node.jsを起動せず既存Vueの空ランチャーを表示する基盤と、base/EBCDIC/SCSとTN5250 wireの純粋処理を実装しています。Rust端末の実接続・完全Session・GUI結線・設定保存・ホストサーバー・認証計算・MCP等の移植はこれからです。対応していないAPIは404/501を返します。
-
-移行元は `../ts5250`、参照開始コミットは `c4b69ea4dd84aedf6a016b81a8656806d6867157` です。利用者の設定・秘密ファイルは取り込みません。
+現在はRust HTTP/Tauriの起動基盤、base/EBCDIC/SCS、TN5250のpure wireを実装しています。端末の直接接続・画面/完全Session・設定保存・ホストサーバー・認証計算・MCP等は未完成です。基盤画面に接続機能はありません。
 
 ## 起動
 
-Rust 1.100.0を使用します。LinuxのTauri開発にはGTK/WebKitGTKの開発パッケージとGUI表示環境が必要です。
-
-**現在はビルド済みVueのdistを一時的な入力として指定します。** 以下のRustビルドと起動にNode.jsは不要です。Vueのソースからのビルド／フロントエンド試験までNode.jsを排除する工程は未完了です。
-
-単独サーバー:
+Rust 1.100.0を使用します。LinuxのTauri開発にはGTK/WebKitGTK開発パッケージと表示環境、WindowsにはMSVCとWebView2が必要です。静的画面はこのリポジトリの `web/` にあり、Node.jsや元リポジトリのビルドは不要です。
 
 ```sh
-cargo run -p ts5250-server -- --web-root ../ts5250/packages/web-ui/dist
+cargo run -p ts5250-server -- --web-root web
+cargo run -p ts5250-desktop -- --web-root web
 ```
 
-Tauri:
+サーバーは127.0.0.1のOS割当てポートを使い、URLをstderrへ通知します。固定する場合は `--port 3400` を指定します。単独サーバーはCtrl+C、Tauriはウィンドウを閉じて終了します。静的資産は信頼されたローカルのものだけを指定し、更新後は再起動してください。
 
-```sh
-cargo run -p ts5250-desktop -- --web-root ../ts5250/packages/web-ui/dist
-```
-
-待受けは127.0.0.1、既定ポートはOS割当てです。固定する場合は `--port 3400` を指定します。サーバーは確定URLをstderrへ通知し、Ctrl+Cで終了します。Tauriはウィンドウを閉じると同一プロセスのサーバーも停止します。`--source-root`、`--data-dir`、`--node` は新しい起動経路では受理しません。
-
-設定読取は空状態に限定しています。「システムを追加」等を操作しても、書込や接続はまだ利用できません。静的資産は信頼されたローカルのdistだけを指定してください。更新の反映には再起動が必要です。
+`GET /healthz` は `{ "status": "ok" }` を返します。未実装のAPIは404、WS/MCP入口は501です。旧版の空設定APIは提供しません。設定・秘密を元リポジトリから読み込む処理もありません。
 
 ## 検証
 
-共通の純粋処理は `ts5250-base` にあります。共通エラー、識別子、CSV、SQL分割・要約、文字幅判定を実装し、[原版の合成契約fixture](contracts/base/README.md)と比較します。libraryの実行時依存はありません。
-
 ```sh
-cargo test -p ts5250-base --offline
-```
-
-依存crateを取得済みなら、この試験にNode.jsや移行元は不要です。SQLの `SqlStatement.offset` と要約長はUTF-16単位です。`summarize_sql` / `summarize_sql_with_limit` は `Vec<u16>` を返し、切詰めで孤立surrogateが生じても保持します。表示用に置換文字を許す場合だけ、利用側で `String::from_utf16_lossy` を選択してください。
-
-装置属性、keepalive値検証、socket診断、証跡フォント、共有ログもRustへ追加しました。[追加の契約](contracts/base-support/README.md)と[共有・文字表現の境界](docs/reference/base-support-compatibility.md)を記録しています。loggerは任意型のlive bindingsと生UTF16 messageを保持し、出力先の切替・再入を扱います。SCSは幅・空白・フォントを所有元から使います。端末・hostserverやアプリとの結線は後続に残ります。
-
-[公開境界の契約baseline](contracts/api/README.md)には原版のHTTP登録、MCP schemas、WS宣言と合成応答を保存しています。`cargo test -p ts5250-server --offline --locked` でNodeなしに検証できます。Rustの実HTTPとの比較は初期5APIに限定し、全APIや実端末の互換性は未完了です。[範囲と後続担当](docs/reference/api-contract-coverage.md)を記録しています。
-
-```sh
-cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo build -p ts5250-tn5250 --examples
-cargo test --workspace --all-targets
-cargo build --workspace
-cargo build -p ts5250-scs --examples
+cargo fmt --all -- --check
+cargo build --workspace --locked
+cargo build -p ts5250-scs -p ts5250-tn5250 --examples --locked
+cargo test --workspace --all-targets --locked
+cargo clippy --workspace --all-targets --locked -- -D warnings
 python3 scripts/native-smoke.py
 /usr/bin/python3 scripts/scs-html-native.py --fixture-binary target/debug/examples/scs_html_fixture
 ```
 
-上のsmokeはLinux用です。SCSのexampleはworkspace buildだけでは生成されません。aidev smokeも両buildを済ませてから実行し、既存smokeとSCS nativeを直列に検証します。子プロセスのPATHを `/no-node-runtime` に固定します。単独HTTP、初期API、Vueの実資産、nativeでの空状態表示、通常終了、window.close、起動直後の終了、資産不足の表示を検証します。GUIの無い環境では単独サーバーだけを検証できます。
+LinuxのSCS操作試験はsystem Pythonのgi/GTK3/WebKit2 4.1とX11/Xtstを使います。GUI試験は直列に実行してください。WSLの共有画面でフォーカスが維持できない場合は、`xvfb-run -a -s '-screen 0 1600x1000x24 -nolisten tcp' <検証コマンド>` のように専用X11画面を使います。GUIが無い場合は `python3 scripts/native-smoke.py --server-only` で単独HTTPだけを確認できます。
 
-```sh
-python3 scripts/native-smoke.py --server-only
-```
-
-サーバーの取消は資産走査・最大64KiBの読込ごとに確認します。OSのfilesystem syscall自体の強制中断は保証しません。Windows x64でも空ランチャーの描画・終了を確認しました。macOS、Rust版の実ホスト接続、OS IME、印刷、保存、長時間運転の互換性は未確認です。
-
-WindowsではWindows用Rust/MSVCからビルドし、PowerShellで検証します。WSLからのLinux用ビルドとは別の成果物です。
+WindowsはWindows用に別ビルドします。
 
 ```powershell
 cargo build --workspace --locked
-cargo build -p ts5250-scs --examples --locked
-cargo build -p ts5250-tn5250 --examples --locked
-cargo test -p ts5250-tn5250 --all-targets --locked
+cargo build -p ts5250-scs -p ts5250-tn5250 --examples --locked
+cargo test --workspace --all-targets --locked
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows-smoke-checks.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows-smoke.ps1 -BinaryRoot .\target\debug -WebRoot ..\ts5250\packages\web-ui\dist
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows-smoke.ps1 -BinaryRoot .\target\debug
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/scs-html-native-checks.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/scs-html-native.ps1 -BinaryRoot .\target\debug
 ```
 
-Windows smokeは空設定のHTTPと実画面を使い、GUIはOSの閉じる操作またはTauriのcloseで正常終了を確認します。単独serverの停止は強制終了であり、WindowsでのCtrl+C正常終了を検証済みとは扱いません。[Windows検証記録](docs/reference/windows-native-verification.md)に、このWSL環境から使う専用Rust領域と実行方法を記しています。
+smokeは子プロセスをNode無しPATHで実行します。空の基盤画面と終了検査を、実端末接続の合格には数えません。macOS実機、OS IME、実印刷/PDF、OS clipboard、長時間運転は未確認です。
 
-## EBCDIC文字変換
+## 実装済みのpure処理
 
-`ts5250-ebcdic` はSBCS・混在/純DBCS・カタカナ表示・CCSID一覧とUTF/OEM/ShiftJISのテキスト変換を提供します。文字列APIはUTF16 unit配列を使い、Nodeなしで契約を検証できます。
+| crate | 現在の仕様 | 検証範囲と手順 |
+|---|---|---|
+| base | SQLのUTF8 byte offset、String要約、immutableログcontextと共有sink、識別子/CSV/文字幅/診断 | [baseの境界](docs/reference/base-support-compatibility.md) |
+| ebcdic | raw wire codecとString保存API、ISO8859-1の819、独立したIBM932/943数値表 | [文字コード](docs/reference/ebcdic-compatibility.md) |
+| scs | String本文/HTML、char印字、意味文字対応raw、物理印字履歴/分数罫線、UTF8 byte予算 | [SCSの仕様とnative検査](docs/reference/scs-compatibility.md) |
+| tn5250 | Telnet/GDS、特殊装置名、startup/NVT、ENV/認証待機、owned event。socket/暗号計算はcallerの責務 | [wireの境界](docs/reference/tn5250-wire-compatibility.md) |
 
-```sh
-cargo test -p ts5250-ebcdic --offline --locked
-```
+通常のCargo試験はNode・原版・ACSを起動しません。SCSの合成4ケース85操作はLinux GTK/WebKitの専用XvfbとWindows WebView2で確認済みです。これはOS印刷やアプリへのスプール結線の完了ではありません。各領域の最新検証は [native整理の記録](.aidev/works/20261115-native-fresh-install/task-results.md) を参照してください。
 
-[契約と再採取](contracts/ebcdic/README.md) / [互換範囲と残り](docs/reference/ebcdic-compatibility.md)を記録しています。原版が切詰めていた303補助文字はACSの合成観測に従って保持します。これはRust端末の実ホスト接続や全ACS互換の完了ではありません。normal依存はencoding_rs、表はUnicode通知付きの生成済み数値です。
+## 開発と参照
 
-## SCSと帳票HTML
+- [全体計画](.aidev/works/20261114-rust-webview-migration/tasks.md) / [現行の新規ユーザー方針](.aidev/works/20261115-native-fresh-install/requirements.md)
+- [Windowsの検証環境](docs/reference/windows-native-verification.md) / [開発規約](AGENTS.md)
+- [当初Nodeの使用量](docs/reference/node-baseline.md) / [当初Electron比較](docs/reference/desktop-idle-comparison.md) は履歴資料です。現在の新製品の消費量ではありません
+- `reference/` の旧Node比較ツールは調査履歴で、通常ビルドから呼びません。`contracts/` の一部の数値変換表・独立wire目標はnative試験でも使います。旧JS型や公開API全一致は製品契約にしません
 
-`ts5250-scs`は全ジョブSCSの復号、論理ページ/印字履歴、report-lineと自己完結HTMLを提供します。文字とHTMLはraw UTF16を保持し、通常Rust試験はNode・原版・ACSを起動しません。runtime直接依存はbase/ebcdic/ryu-jsです。
+原版 `../ts5250` は読取専用の調査対象です。ACS配布物はignore済みの `acs/` に置き、`acsbundle.jar` 内の `plugins/emulator/acshod2.jar` を原典として確認します。IBMのコードやコメントは写さず、展開・デコンパイル成果物をコミットしません。
 
-```sh
-cargo test -p ts5250-scs --offline --locked
-cargo build -p ts5250-scs --examples --offline --locked
-target/debug/examples/scs_html_fixture /tmp/scs-main.html
-```
-
-[契約と再採取](contracts/scs/README.md) / [API・対応命令・限界・native検証手順](docs/reference/scs-compatibility.md)を記録しています。合成4ケース・84step/OSを実WebKitGTKと実Tauri/WebView2で確認しました。Linux SCS probeはsystem Pythonのgi/WebKit2 4.1とX11/Xtst・DISPLAYが必要です。GUI検証は直列実行し、focus取得失敗を合格扱いにしません。
-
-これは全ACS書式、OS clipboard、実印刷/PDF、IME、macOS、Rustのホスト取得/プリンター/UI結線の完了ではありません。SCS workの最終工程と親T9の完了は作業記録で別に判定します。
-
-## TN5250 wire
-
-`ts5250-tn5250`はTelnet/GDS・装置/端末申告・startup/NVT・ENVと認証待機を提供するpure crateです。socket・時計・暗号計算をcallerが持ち、owned eventを順にdispatchします。通常依存はbase/ebcdic/ryu-jsだけで、Nodeは不要です。
-
-```sh
-cargo build -p ts5250-tn5250 --examples --offline --locked
-cargo test -p ts5250-tn5250 --all-targets --offline --locked
-```
-
-exampleの事前buildが必須です。[契約と再採取](contracts/tn5250-wire/README.md) / [API・意図差・6family JSON例・Windows手順](docs/reference/tn5250-wire-compatibility.md)を記録しています。T8では両OS74試験とcompiled binary各10本のNodeなし実行を確認しました。実機受信の同一chunk再生でも応答/recordが一致しましたが、TCPは原版が担当し、Rustの直接接続・ログイン・描画は未確認です。画面/完全Session/transport/trace/プリンター/UI結線と親T10は未完了です。
-
-## 調査と作業記録
-
-- [サーバー基盤の要件](.aidev/works/20261114-native-server-foundation/requirements.md) / [調査](.aidev/works/20261114-native-server-foundation/research.md) / [設計](.aidev/works/20261114-native-server-foundation/design.md) / [進捗](.aidev/works/20261114-native-server-foundation/tasks.md)
-- [SCSの要件](.aidev/works/20261114-native-scs/requirements.md) / [調査](.aidev/works/20261114-native-scs/research.md) / [設計](.aidev/works/20261114-native-scs/design.md) / [進捗](.aidev/works/20261114-native-scs/tasks.md)
-- [移行全体の計画](.aidev/works/20261114-rust-webview-migration/tasks.md) / [判断記録](.aidev/works/20261114-rust-webview-migration/decisions.md)
-- [現行Nodeサーバーの初期使用量](docs/reference/node-baseline.md) / [Electronと旧Tauri試作の比較](docs/reference/desktop-idle-comparison.md)
-- [旧Node比較コード](reference/node-prototype/README.md) — 独立workspaceの履歴資料です。製品workspace・通常smokeの依存に含みません
-- [開発規約](AGENTS.md)
-
-ACS配布物の置き場は `acs/` です。`acs/IBMiAccess_v1r1.zip` の `acsbundle.jar` → `plugins/emulator/acshod2.jar` を5250原典として参照します。IBMの配布物・展開／デコンパイル成果物はコミットしません。[参照台帳](docs/reference/acs-reference.json)にはファイル名・サイズ・SHA-256だけを記録します。
-
-この環境のaidev:
+タスクごとに検証・独立点検・ローカルコミットを行い、全体完成まで続けます。途中pushはしません。この環境のaidev CLI:
 
 ```sh
 /workspaces/public_docs/docs/ClaudeCode/skills/aidev/aidev-docs/bin/aidev status
