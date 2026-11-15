@@ -1,0 +1,67 @@
+{
+  "scope": "ACS installed core synthetic observations; separate anonymous live metadata, not full terminal validation",
+  "acs_jar_sha256": "0db33353452885e019718f5535fe58ba3030a1e3dc65755fd1ccedc56b3b07e6",
+  "jvm": "openjdk version \"21.0.13.0.3\" 2026-10-24",
+  "runs": {
+    "ScreenFacts": {
+      "separate_jvms": 2,
+      "equal": true,
+      "bytes": 131894,
+      "sha256": "ab12b6310cacde551c67bc2862b2f73448c4a10e4dbab4213067f4859d10ece0"
+    },
+    "NavigationFacts": {
+      "separate_jvms": 2,
+      "equal": true,
+      "bytes": 176129,
+      "sha256": "e9464195b054779b5713fa3955a02f4fac3c97d5ed48a2c97c8c8c340c7619e5"
+    },
+    "ShiftNavigationFacts": {
+      "separate_jvms": 2,
+      "equal": true,
+      "bytes": 93655,
+      "sha256": "6f1f04317ec7c07e3a4b422e07881b5a67262870f0a034c7d1ca391da2d103d1"
+    },
+    "InputFacts": {
+      "separate_jvms": 2,
+      "equal": true,
+      "bytes": 1720,
+      "sha256": "d628055fc13996cc5a995388705c9bff8180aff2b8b09f0c335da46789e33db2"
+    },
+    "SearchFacts": {
+      "separate_jvms": 2,
+      "equal": true,
+      "bytes": 789,
+      "sha256": "2f339145287ce1419c73f14f7e539778fc262e1ae9f17470e29e27c7b0a7fb89"
+    }
+  },
+  "live_metadata": [
+    {
+      "run": 1,
+      "connected": true,
+      "rows": 24,
+      "cols": 80,
+      "fields": 1,
+      "all_fields_in_bounds": true,
+      "all_coordinates_roundtrip": true,
+      "automatic_signon": false,
+      "host_input_sent": false
+    },
+    {
+      "run": 2,
+      "connected": true,
+      "rows": 24,
+      "cols": 80,
+      "fields": 1,
+      "all_fields_in_bounds": true,
+      "all_coordinates_roundtrip": true,
+      "automatic_signon": false,
+      "host_input_sent": false
+    }
+  ],
+  "corrections": [
+    "Initial javac executable absent; use installed jdk.compiler module, no installation",
+    "Initial search setup changed only PS5250 DBCSsession shadow; final sets both PS5250/ECLPS flags. Shift navigation final equals earlier single-flag results",
+    "Search/shift class recompilation initially saw flattened ECLPS.class at classpath root; moved decompile input to separate scratch directory before final observations",
+    "Live data is first screen metadata with field count >0, not signon/menu verification"
+  ]
+}

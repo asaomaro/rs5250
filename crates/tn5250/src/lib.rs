@@ -4,6 +4,7 @@ pub mod aid_keys;
 pub mod limits;
 pub mod model;
 pub mod protocol;
+pub mod screen;
 pub mod telnet;
 pub mod terminal_type;
 pub mod text;
