@@ -1,0 +1,247 @@
+{
+  "acs_jar_sha256": "0db33353452885e019718f5535fe58ba3030a1e3dc65755fd1ccedc56b3b07e6",
+  "scope": "synthetic unconnected ECLSession/PS5250/DS5250, no host input or vendor source retained",
+  "runs": {
+    "DisplayFacts-initial": {
+      "cases": 20,
+      "separate_jvms": 2,
+      "equal": true,
+      "bytes": 469416,
+      "sha256": "69e78630655b08192ca7c23d861e7a7a9c92bb4bb602eca0a5ecb857b8bf1d9b",
+      "input_notes": "all cases baseline actual ClearUnit; codepage37; capture subclass prevents outbound transport"
+    },
+    "DisplayFacts-eor": {
+      "cases": 20,
+      "separate_jvms": 2,
+      "equal": true,
+      "bytes": 469416,
+      "sha256": "e29b7408791115450927e241e4b864459a8fbb58cbd0b8c9b0713815444a7631",
+      "finalized_by": "actual PS5250.endOfRecord after commands",
+      "differences_from_initial_phase": [
+        [
+          "clear",
+          [
+            "ColorPlane"
+          ]
+        ],
+        [
+          "clearalt",
+          [
+            "ColorPlane"
+          ]
+        ],
+        [
+          "fmt",
+          [
+            "ColorPlane"
+          ]
+        ],
+        [
+          "wtd_empty",
+          [
+            "ColorPlane"
+          ]
+        ],
+        [
+          "wtd_text",
+          [
+            "ColorPlane"
+          ]
+        ],
+        [
+          "wtd_sba",
+          [
+            "ColorPlane"
+          ]
+        ],
+        [
+          "wtd_ic",
+          [
+            "ColorPlane"
+          ]
+        ],
+        [
+          "wtd_mc",
+          [
+            "ColorPlane"
+          ]
+        ],
+        [
+          "read42",
+          [
+            "ColorPlane"
+          ]
+        ],
+        [
+          "read52",
+          [
+            "ColorPlane"
+          ]
+        ],
+        [
+          "read82",
+          [
+            "ColorPlane"
+          ]
+        ],
+        [
+          "sf",
+          [
+            "ColorPlane"
+          ]
+        ],
+        [
+          "sfhidden",
+          [
+            "ColorPlane"
+          ]
+        ],
+        [
+          "repeat",
+          [
+            "ColorPlane"
+          ]
+        ],
+        [
+          "td",
+          [
+            "ColorPlane"
+          ]
+        ],
+        [
+          "clearalt_bad",
+          [
+            "ColorPlane"
+          ]
+        ],
+        [
+          "unknown",
+          [
+            "ColorPlane"
+          ]
+        ],
+        [
+          "wec",
+          [
+            "ColorPlane"
+          ]
+        ],
+        [
+          "wecext",
+          [
+            "ColorPlane"
+          ]
+        ]
+      ]
+    },
+    "DisplayFacts-matrix-ps-phase": {
+      "cases": 572,
+      "separate_jvms": 2,
+      "equal": true,
+      "bytes": 410089,
+      "sha256": "6f28c708df4f859f7c6fd9d40379792c7d262df26393fd9b16bea0a885837967",
+      "wcc1_values": 256,
+      "wcc2_values": 256,
+      "attribute_values": 32,
+      "plane_encoding": "RLE count/value, finalized actual PS.endOfRecord",
+      "exceptions": {
+        "None": 572
+      }
+    },
+    "DisplayFacts-matrix-final": {
+      "cases": 572,
+      "separate_jvms": 2,
+      "equal": true,
+      "bytes": 422935,
+      "sha256": "75d566ae6db4f7e741f510caeefe5b74b2de00b4e2af90fbe62554157694fd58",
+      "plane_encoding": "RLE count/value",
+      "finalization": "PS.endOfRecord then DS.endOfRecord, matching Telnet.process_EOR bytecode order",
+      "wcc1_values": 256,
+      "wcc2_values": 256,
+      "attribute_values": 32
+    }
+  },
+  "corrections": [
+    "First harness javac rejected package-private getFFW; replaced numeric private field observation, no product changes",
+    "CFR decompiled processWriteErrorCode omits mandatory processWriteToDisplay call at bytecode offset281 and moves call into extended branch; javap bytecode plus both actual runs take precedence",
+    "Matrix labels initially masked two author input errors: missing04 before trailing read42 and EA length3 instead of2. Corrected bytes then reran full572 twice; final targets use corrected inputs only",
+    "Initial matrix finalized PS only; Telnet.process_EOR bytecode shows PS then DS endOfRecord. Final572 two JVMs include both and keyboardLocked; prior phase is intermediate not final unlock result",
+    "Earlier screen-model F13 and initial live proxy wait used HACL presentation field count>0, which can be the local default buffer before any GDS. Retired that receipt claim; final wait uses actual FFT input fields>0, live connected check, and proxy GDS receipt. HACL57 is presentation attribute fields, distinct from FFT2 input fields. No payload persisted"
+  ],
+  "live_received_metadata": [
+    {
+      "metadata": {
+        "connected": true,
+        "rows": 24,
+        "cols": 80,
+        "fields": 2,
+        "hacl_presentation_fields": 57,
+        "all_fields_in_bounds": true,
+        "all_coordinates_roundtrip": true,
+        "automatic_signon": false,
+        "host_input_sent": false
+      },
+      "received_record_shapes": [
+        {
+          "bytes": 73,
+          "gds": true,
+          "opcode": 0,
+          "header": 11,
+          "flag1": 96,
+          "flag2": 6,
+          "body_bytes": 62,
+          "esc_adjacencies": 0
+        },
+        {
+          "bytes": 891,
+          "gds": true,
+          "opcode": 3,
+          "header": 10,
+          "flag1": 0,
+          "flag2": 0,
+          "body_bytes": 881,
+          "esc_adjacencies": 6
+        }
+      ],
+      "payload_persisted": false,
+      "host_input_sent": false
+    },
+    {
+      "metadata": {
+        "connected": true,
+        "rows": 24,
+        "cols": 80,
+        "fields": 2,
+        "hacl_presentation_fields": 57,
+        "all_fields_in_bounds": true,
+        "all_coordinates_roundtrip": true,
+        "automatic_signon": false,
+        "host_input_sent": false
+      },
+      "received_record_shapes": [
+        {
+          "bytes": 73,
+          "gds": true,
+          "opcode": 0,
+          "header": 11,
+          "flag1": 96,
+          "flag2": 6,
+          "body_bytes": 62,
+          "esc_adjacencies": 0
+        },
+        {
+          "bytes": 891,
+          "gds": true,
+          "opcode": 3,
+          "header": 10,
+          "flag1": 0,
+          "flag2": 0,
+          "body_bytes": 881,
+          "esc_adjacencies": 6
+        }
+      ],
+      "payload_persisted": false,
+      "host_input_sent": false
+    }
+  ]
+}

@@ -10,7 +10,7 @@
 - validation.rsは1scalarの静的判定であり、完全な入力操作ではない。CCSIDとform/幅/文字種を分け、host byte検算をString変換やtrimへ通さない。max_return_bytesの欄全体返却検査はD9として後続へ残す
 
 ## 検証の読み方
-[test-result.md](test-result.md)のCargo159/158、各32本Nodeなし再実行、native起動5/SCS4ケース85操作は別の母集団。通常試験のnumeric目標はACS/Java/Nodeを起動せず、元となる原典読解/複数JVM/匿名実機metadataはresearch/measurement-evidenceに残す。signed72観測中66scalarだけをRustで実行し、孤立surrogate6を型外と明示する。
+[test-result.md](test-result.md)のCargo159/158、各32本Nodeなし再実行、native起動5/SCS4ケース85操作は別の母集団。通常試験のnumeric目標はACS/Java/Nodeを起動せず、元となる原典読解/複数JVM/接続直後buffer metadata（GDS受信未確認、D11）はresearch/measurement-evidenceに残す。signed72観測中66scalarだけをRustで実行し、孤立surrogate6を型外と明示する。
 
 ## 未確認 / 次の責務
 完全datastream/editing/READ/Session/transport/trace/PrinterSession/新UI、OS IME/clipboard/実印刷/PDF、macOS実機、長時間運転は完成していない。詳細は[native-datastream-handoff.md](native-datastream-handoff.md)。親T10を完了扱いにせず次のworkへ継続する。

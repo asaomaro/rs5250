@@ -103,5 +103,6 @@
     "Live data is first screen metadata with field count >0, not signon/menu verification",
     "ByteChecksum scratch first long-field setup used an unrecognized FCW and only one FCW count; corrected to 8220 pure and full list before final two-run observations",
     "Initial extra one-byte observation incorrectly called lower modulusCheck and returned false; source checkFieldLength allows length1. Final two runs use actual length1 Field/checkModulusField and both true; all1410 retained only from corrected runs"
-  ]
+  ],
+  "live_metadata_status": "Historical local ACS buffer after connect; GDS receipt not verified. Do not treat field1 as host display. Superseded by 20261115-native-display-datastream F7/F8/D2, which observes GDS and FFT2 separately from HACL57."
 }

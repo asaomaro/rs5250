@@ -65,7 +65,7 @@ Unicode欄は自身のCCSIDで1scalarを符号化します。`max_return_bytes`�
 
 原典・実測の条件、ACS/JVM/hash、二runの検査と訂正履歴は[research](../../.aidev/works/20261115-native-screen-model/research.md)、[measurement evidence](../../.aidev/works/20261115-native-screen-model/measurement-evidence.json)、[decisions](../../.aidev/works/20261115-native-screen-model/decisions.md)にあります。通常試験は`tests/data/screen-*`の数値だけを読み、ACS/Java/Node/元repoを起動しません。
 
-32属性、65536 FFW、270欄長、valid BMP scalar63488×3、FFT/検索、1410host byte検算を固定しています。signed観測72件は66 scalarを実行し、孤立surrogate6件をRust char型外として区別します。host観測はanonymous初期metadataの2runであり、実ログイン/全host書式や編集の合格ではありません。
+32属性、65536 FFW、270欄長、valid BMP scalar63488×3、FFT/検索、1410host byte検算を固定しています。signed観測72件は66 scalarを実行し、孤立surrogate6件をRust char型外として区別します。当時の匿名2runは接続直後のACS buffer metadataで、GDS受信未確認のためhost表示到達の証拠にはしません（前work D11）。実受信を伴う後続の再観測は[native表示調査](../../.aidev/works/20261115-native-display-datastream/research.md)のF7/F8にあります。実ログイン/全host書式や編集は未確認です。
 
 Linux/WindowsともRust 1.100.0の各OS用toolchainと成果物で、repo rootから実行します。wireの既存CLI試験がcompiled exampleを使うため、先にexamplesをbuildします。
 

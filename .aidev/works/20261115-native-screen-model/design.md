@@ -61,7 +61,7 @@ ScreenErrorはInvalidGeometry/InvalidPosition/InvalidAttribute/InvalidModel/Inva
 
 ## 受け入れ基準との対応
 - AC1: 入力はF1–F3と新規user方針。typed model/constructorと旧shape無しの直接native試験で確認
-- AC2: 入力はACS32属性/3分類ranges/FFT/DBCSの二run数値とF13匿名host metadata。実観測と情報保持例外/未確認をdocsへ対応付ける
+- AC2: 入力はACS32属性/3分類ranges/FFT/DBCSの二run数値とF13接続直後buffer metadata（GDS受信未確認、D11）。実観測と情報保持例外/未確認をdocsへ対応付ける
 - AC3: 入力はF3/F6–F8のgeometry/FFT/synthetic search目標、独立nativeの補助文字・overlap・hidden・継続桁ケース。純粋参照と完全dispatcherを分けて検証
 - AC4: 入力はF9–F12のranges/署名数字72/保護IO3/検算1400と既存codec。明示位置/form/policyの静的規則をnative試験、補助文字/CCSID違いを直接試験
 - AC5: 入力は不整合/過大/隠し/Debug/境界の合成native値。出力前の上限・失敗不変を試験し重要guardは変異で確認

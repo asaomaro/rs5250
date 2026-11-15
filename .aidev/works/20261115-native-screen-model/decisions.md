@@ -59,3 +59,8 @@
 - 決定: 作業branchへ工程記録と台帳をlocal commitする。ユーザーの継続指示を優先してwork境界で止まらず、次のnative datastreamのrequirements/researchへ進む。途中push/PRを行わない
 - 理由 / 代替案: remote無し、branchはfeature/native-server-foundationのみ。比較可能なdefault branchが無いためdefaultへの既着地比較は取得不能として省く。tracker:none/backlog無し。同workの段階task commitであり別workの既着地を再計上する事後モードではないため、開始e5f986dから全task commit累積で製品規模を測る（.aidev除外）
 - 影響: 親T10-2のみ完了、T10全体は未完了。人間PRレビュー未実施。native GUIの合格を新端末入力/印刷等へ広げず、未確認をhandoffに保持。現在ユーザー判断を要する事案無し
+
+## D11: 後続の実受信観測によりF13のhost表示由来の主張を撤回する
+- 背景/証拠: 20261115-native-display-datastream D2/F7/F8で、旧HACL count>0待機がGDS0/local1欄でも成立することと、実受信後のFFT2/HACL57を確認した
+- 決定: 当workのfield1は当時の初期buffer数値として残し、host初期画面到達の証拠には使わない。research/evidence/test-result/公開手順を同期する
+- 影響: Cargo159/158、合成ACS数値/native実装、static scopeは変更無し。限定した新しい実受信観測は後続workが所有し、当workへ後付けの実機合格を計上しない

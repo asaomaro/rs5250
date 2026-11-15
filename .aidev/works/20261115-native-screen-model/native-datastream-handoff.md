@@ -30,4 +30,4 @@ Screenはimmutable owned modelであり、命令適用時のcopy-on-write/トラ
 
 本workの条件とhashはresearch/measurement-evidence、D5/D7/D8/D9にある。規則の条件順や独立stateは初回設計から実測で訂正しているため、次も現在の原典を優先する。実機で確定できる事項は複数回・別経路で測り、未確認を埋めない。秘密envや実画面を記録へ持ち帰らない。
 
-現観測はanonymous初期metadata、pure FFT、static char-kernel、合成数値である。全host書式・実編集・認証・PS dispatcher・OS IME・macOS実機・長時間運転は未確認として残る。
+当時の接続直後buffer metadataはGDS受信未確認（D11）。その他の現観測はpure FFT、static char-kernel、合成数値である。全host書式・実編集・認証・PS dispatcher・OS IME・macOS実機・長時間運転は未確認として残る。

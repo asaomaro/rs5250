@@ -10,7 +10,7 @@ T6とtestは同じ67587f9の製品差分を対象とする。T6で収集した�
 
 ## 受け入れ基準ごとの判定
 - AC1: pass — checked Geometry/FieldSpec/typed cell/owned Screenとnative直接試験。旧JS型/JSONreader/移行入口無し
-- AC2: pass（明示範囲）— rootがACS原典を開き、32属性/全65536FFW11predicate/270length/FT参照/char分類/byte検算を複数JVMで観測。通常試験はnumericだけを使用。hidden色3値はACSの情報損失として保持する例外。匿名実機は24×80/欄bounds/1920座標の初期metadataのみ
+- AC2: pass（明示範囲）— rootがACS原典を開き、32属性/全65536FFW11predicate/270length/FT参照/char分類/byte検算を複数JVMで観測。通常試験はnumericだけを使用。hidden色3値はACSの情報損失として保持する例外。当時の匿名接続直後bufferは24×80/欄bounds/1920座標のmetadataのみでGDS受信未確認。host表示到達の証拠から除外（後続native-display-datastream D2）
 - AC3: pass — 6layoutの23040方向比較＋SO4種の15360比較、独立進行状態20ケース、保存検索48ケースとnative補助文字/overlap/Two/跨行/秘匿/CS/range試験。拒否layout2種は全位置比較実績へ含めない。FT参照と完全PS keyboard dispatcherを分ける
 - AC4: pass（静的範囲）— 各分類63488 valid BMP scalar、counts2812/375/371、signed66 scalar＋型外surrogate6明示、gates3、実host byte1410。FFW/符号/DBCS/Unicode/CCSID/physical幅を検査し暗黙変換無し。未知CCSID/置換/失敗は固定分類
 - AC5: pass — overlapping hidden欄/Two両側closureをsnapshot/text/searchの共通walkerで適用。Debug/失敗は本文/raw/queryを出さない。checked算術、全確保前のinput/output費用、query/prefix/ring/Matches/emit Work、失敗後再成功とimmutable sourceを試験。重要guardの検出力はtask-resultsの変異記録を参照
@@ -61,5 +61,5 @@ Windows（Windows用workspace build済み成果物、WebView2、Nodeなし）の
 ## 未検証の穴（skip / 環境不足）
 - 新screenを使う完全datastream/PS editing/READ/Session/socket/認証/trace/PrinterSession、新端末UIは今回対象外。静的合格を実キー配置やホスト送信の成功と扱わない
 - UnicodeField.max_return_bytesはmetadataであり、欄全体の返却長は後続editing/READで検査する（D9）
-- 実機は匿名初期metadataのみ。signon/menu/実入力をこのworkの証明へ足さない。OS IME、実印刷/PDF、OS clipboard、長時間運転、macOS実機は未検証
+- 当時は接続直後のACS buffer metadataのみを観測し、host GDS受信は未確認。signon/menu/実入力をこのworkの証明へ足さない。OS IME、実印刷/PDF、OS clipboard、長時間運転、macOS実機は未検証
 - 今回新CLI/HTTP/GUI入口を追加しないpure library workのためsmokeCommandsは増やさず、既存製品基盤/SCS回帰を検査する
