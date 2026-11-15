@@ -1,32 +1,34 @@
-//! 参照: 原版ccsid-text.tsのdecode/encodeCcsidTextとnormalizeNel。
-//! UTF16の生unit、EBCDIC限定の改行変換、ICUのShiftJIS差を別々に扱う。
+//! Nativeテキスト変換。819のACS直接対応とIBM932/943の数値表を使う。
+//! 20261115-native-fresh-install D2/D7: 保存用文字列はRust String、raw wire型とは分ける。
 use crate::{CodecError, CodecErrorKind, Encoded, LineEnding, codec_for_ccsid, tables};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CcsidText {
-    pub text: Vec<u16>,
+    pub text: String,
     pub newline: LineEnding,
 }
 
-/// EBCDIC文字列入口が対応する集合を返す。純DBCS専用factoryとは別の契約。
+/// EBCDICの混在/SBCS文字列として使えるCCSIDかを返す。
 pub fn is_ebcdic_ccsid(ccsid: u32) -> bool {
     codec_for_ccsid(ccsid).is_ok()
 }
 
-/// 保存用テキストの復号可否を返す。catalogのUI候補だけには限定しない。
+/// catalog候補と切り離して、実装済の復号形式を返す。
 pub fn can_decode_ccsid(ccsid: u32) -> bool {
-    tables::text_table(ccsid).is_some()
+    ccsid == 819
+        || tables::text_table(ccsid).is_some()
         || ccsid == 1208
         || utf16_little_endian(ccsid).is_some()
-        || matches!(ccsid, 932 | 943)
+        || tables::mbcs_table(ccsid).is_some()
         || is_ebcdic_ccsid(ccsid)
 }
 
-/// 読取り専用ShiftJISを保存先として許可しない。
+/// 対応する全形式にnative符号化表がある。
 pub fn can_encode_ccsid(ccsid: u32) -> bool {
-    !matches!(ccsid, 932 | 943) && can_decode_ccsid(ccsid)
+    can_decode_ccsid(ccsid)
 }
 
+/// 指定CCSIDのbyte順を守り、逆BOMを見ても自動判別しない。
 fn utf16_little_endian(ccsid: u32) -> Option<bool> {
     match ccsid {
         1200 | 13488 | 17584 => Some(false),
@@ -35,6 +37,7 @@ fn utf16_little_endian(ccsid: u32) -> Option<bool> {
     }
 }
 
+/// 不正textを、呼出し側が接続/設定errorと区別できる形へする。
 fn invalid(ccsid: u32) -> CodecError {
     CodecError {
         kind: CodecErrorKind::InvalidText,
@@ -42,21 +45,24 @@ fn invalid(ccsid: u32) -> CodecError {
     }
 }
 
-/// 不正なUTF/ShiftJISを拒否して復号する。NELの正規化はEBCDICだけへ適用する。
+/// 不正UTF/MBCSを拒否し、EBCDICだけにNELの読み取り正規化を適用する。
 pub fn decode_ccsid_text(ccsid: u32, bytes: &[u8]) -> Result<CcsidText, CodecError> {
-    let text = if let Some(table) = tables::text_table(ccsid) {
-        bytes.iter().map(|b| table.decode(*b) as u16).collect()
+    let text = if ccsid == 819 {
+        bytes.iter().map(|&byte| char::from(byte)).collect()
+    } else if let Some(table) = tables::text_table(ccsid) {
+        bytes
+            .iter()
+            .map(|b| char::from_u32(table.decode(*b)).expect("validated mapping scalar"))
+            .collect()
     } else if ccsid == 1208 {
         let bytes = bytes.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(bytes);
         std::str::from_utf8(bytes)
             .map_err(|_| invalid(ccsid))?
-            .encode_utf16()
-            .collect()
+            .to_owned()
     } else if let Some(little) = utf16_little_endian(ccsid) {
         if !bytes.len().is_multiple_of(2) {
             return Err(invalid(ccsid));
         }
-        // 対応BOMだけを除く。opposite BOMで指定endianを切替えると原版と違う結果になる。
         let bom = if little { [0xff, 0xfe] } else { [0xfe, 0xff] };
         let bytes = bytes.strip_prefix(&bom).unwrap_or(bytes);
         let units: Vec<_> = bytes
@@ -71,29 +77,30 @@ pub fn decode_ccsid_text(ccsid: u32, bytes: &[u8]) -> Result<CcsidText, CodecErr
                 }
             })
             .collect();
-        if char::decode_utf16(units.iter().copied()).any(|c| c.is_err()) {
-            return Err(invalid(ccsid));
+        String::from_utf16(&units).map_err(|_| invalid(ccsid))?
+    } else if let Some(table) = tables::mbcs_table(ccsid) {
+        let mut text = String::new();
+        let mut at = 0;
+        while at < bytes.len() {
+            let single = table.decode.get(0x10000 | u32::from(bytes[at]));
+            let cp = if let Some(cp) = single {
+                at += 1;
+                cp
+            } else {
+                let second = bytes.get(at + 1).ok_or_else(|| invalid(ccsid))?;
+                let key = 0x20000 | u32::from(u16::from_be_bytes([bytes[at], *second]));
+                let cp = table.decode.get(key).ok_or_else(|| invalid(ccsid))?;
+                at += 2;
+                cp
+            };
+            text.push(char::from_u32(cp).expect("validated mapping scalar"));
         }
-        units
-    } else if matches!(ccsid, 932 | 943) {
-        let decoded = encoding_rs::SHIFT_JIS
-            .decode_without_bom_handling_and_without_replacement(bytes)
-            .ok_or_else(|| invalid(ccsid))?;
-        // 20261114-native-ebcdic D6: 全pair実測で確定した原版ICU78.3との差。
-        if decoded.contains('\u{80}') {
-            return Err(invalid(ccsid));
-        }
-        decoded
-            .encode_utf16()
-            .map(|u| match u {
-                0x1a => 0x1c,
-                0x1c => 0x7f,
-                0x7f => 0x1a,
-                other => other,
-            })
-            .collect()
+        text
     } else {
-        return Ok(normalize_nel(codec_for_ccsid(ccsid)?.decode(bytes)));
+        let units = codec_for_ccsid(ccsid)?.decode(bytes);
+        return Ok(normalize_nel(
+            String::from_utf16(&units).expect("codec emits valid Unicode"),
+        ));
     };
     Ok(CcsidText {
         text,
@@ -101,82 +108,103 @@ pub fn decode_ccsid_text(ccsid: u32, bytes: &[u8]) -> Result<CcsidText, CodecErr
     })
 }
 
-/// 生UTF16を指定CCSIDへ保存する。UTF16はunitを保ち、UTF8だけ原版TextEncoder同様に修復する。
+/// Rust文字列を保存する。未対応scalarは一文字一置換として必ず数える。
 pub fn encode_ccsid_text(
     ccsid: u32,
-    text: &[u16],
+    text: &str,
     newline: LineEnding,
 ) -> Result<Encoded, CodecError> {
-    if let Some(table) = tables::text_table(ccsid) {
+    if ccsid == 819 || tables::text_table(ccsid).is_some() {
         let mut result = Encoded {
-            bytes: Vec::with_capacity(text.len()),
+            bytes: Vec::new(),
             substituted: 0,
         };
-        for &unit in text {
-            match table.encode.get(u32::from(unit)) {
-                Some(byte) => result.bytes.push(byte as u8),
-                None => {
-                    result.bytes.push(0x1a);
-                    result.substituted += 1;
-                }
+        for ch in text.chars() {
+            let byte = if ccsid == 819 {
+                u8::try_from(u32::from(ch)).ok()
+            } else {
+                tables::text_table(ccsid)
+                    .unwrap()
+                    .encode
+                    .get(u32::from(ch))
+                    .map(|b| b as u8)
+            };
+            if let Some(byte) = byte {
+                result.bytes.push(byte);
+            } else {
+                result.bytes.push(0x1a);
+                result.substituted += 1;
             }
         }
         return Ok(result);
     }
     if ccsid == 1208 {
-        // USVString化の置換を再現する。原版はこの経路のsubstitutedを常に0とする。
         return Ok(Encoded {
-            bytes: String::from_utf16_lossy(text).into_bytes(),
+            bytes: text.as_bytes().to_vec(),
             substituted: 0,
         });
     }
     if let Some(little) = utf16_little_endian(ccsid) {
-        let bytes = text
-            .iter()
-            .flat_map(|u| {
-                if little {
-                    u.to_le_bytes()
-                } else {
-                    u.to_be_bytes()
-                }
-            })
-            .collect();
         return Ok(Encoded {
-            bytes,
+            bytes: text
+                .encode_utf16()
+                .flat_map(|u| {
+                    if little {
+                        u.to_le_bytes()
+                    } else {
+                        u.to_be_bytes()
+                    }
+                })
+                .collect(),
             substituted: 0,
         });
     }
-    if matches!(ccsid, 932 | 943) {
-        return Err(CodecError {
-            kind: CodecErrorKind::DecodeOnly,
-            ccsid,
-        });
-    }
-    let codec = codec_for_ccsid(ccsid)?;
-    Ok(if newline == LineEnding::Nel {
-        codec.encode(
-            &text
-                .iter()
-                .map(|u| if *u == 10 { 0x85 } else { *u })
-                .collect::<Vec<_>>(),
-        )
-    } else {
-        codec.encode(text)
-    })
-}
-
-fn normalize_nel(mut text: Vec<u16>) -> CcsidText {
-    let nel = text.iter().filter(|u| **u == 0x85).count();
-    let lf = text.iter().filter(|u| **u == 10).count();
-    let newline = if nel > lf {
-        for unit in &mut text {
-            if *unit == 0x85 {
-                *unit = 10;
+    if let Some(table) = tables::mbcs_table(ccsid) {
+        let mut result = Encoded {
+            bytes: Vec::new(),
+            substituted: 0,
+        };
+        for ch in text.chars() {
+            if let Some(packed) = table.encode.get(u32::from(ch)) {
+                if packed >> 16 == 2 {
+                    result.bytes.push((packed >> 8) as u8);
+                }
+                result.bytes.push(packed as u8);
+            } else {
+                // 両IBM UCMの既定subchar。flag2/subchar1を正常mappingへ混ぜない（D6）。
+                result.bytes.extend_from_slice(&[0xfc, 0xfc]);
+                result.substituted += 1;
             }
         }
-        LineEnding::Nel
+        return Ok(result);
+    }
+    let codec = codec_for_ccsid(ccsid)?;
+    let units: Vec<_> = text
+        .encode_utf16()
+        .map(|unit| {
+            if newline == LineEnding::Nel && unit == 10 {
+                0x85
+            } else {
+                unit
+            }
+        })
+        .collect();
+    Ok(codec.encode(&units))
+}
+
+/// EBCDICの改行候補を比較し、優勢なNELだけをLFへ揃える。
+fn normalize_nel(text: String) -> CcsidText {
+    let nel = text.chars().filter(|&ch| ch == '\u{85}').count();
+    let lf = text.chars().filter(|&ch| ch == '\n').count();
+    if nel > lf {
+        CcsidText {
+            text: text.replace('\u{85}', "\n"),
+            newline: LineEnding::Nel,
+        }
     } else {
-        LineEnding::Lf
-    };
-    CcsidText { text, newline }
+        CcsidText {
+            text,
+            newline: LineEnding::Lf,
+        }
+    }
 }

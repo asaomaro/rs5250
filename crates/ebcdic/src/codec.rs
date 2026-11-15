@@ -17,7 +17,6 @@ pub enum CodecErrorKind {
     UnsupportedCcsid,
     /// 純DBCS専用factoryへ、未登録または混在/SBCSのCCSIDを渡した。
     UnsupportedPureDbcsCcsid,
-    DecodeOnly,
     InvalidText,
 }
 
@@ -40,9 +39,6 @@ impl fmt::Display for CodecError {
                 "unsupported pure DBCS CCSID {} (supported: 16684, 300)",
                 self.ccsid
             ),
-            CodecErrorKind::DecodeOnly => {
-                write!(f, "cannot encode to CCSID {} (decode only)", self.ccsid)
-            }
             CodecErrorKind::InvalidText => write!(f, "invalid text for CCSID {}", self.ccsid),
         }
     }
@@ -205,16 +201,19 @@ impl Codec {
         }
     }
 
-    /// 呼出しごとに状態を初期化して復号する。原版pure codecの寛容な不正入力処理を保持する。
+    /// 一callで完結する復号。不完全な末尾pairもFFFDで可視化し、情報を黙殺しない。
     pub fn decode(&self, bytes: &[u8]) -> Vec<u16> {
         if let Kind::Sbcs(table) = self.kind {
             return bytes.iter().map(|b| table.decode(*b) as u16).collect();
         }
         if let Kind::Pure { .. } = self.kind {
             let mut out = Vec::new();
-            // 純DBCSはSO/SIもpairのdata。末尾の余りだけを切り捨てる原版契約。
+            // 純DBCSはSO/SIもpairのdata。chunk境界の保持は上位stream decoderの責務。
             for pair in bytes.as_chunks::<2>().0 {
                 append_code_point(&mut out, self.decode_dbcs_pair(pair[0], pair[1]).unwrap());
+            }
+            if !bytes.len().is_multiple_of(2) {
+                out.push(0xfffd);
             }
             return out;
         }
@@ -237,10 +236,11 @@ impl Codec {
             }
             if dbcs {
                 let Some(&b2) = bytes.get(pos) else {
+                    out.push(0xfffd);
                     break;
                 };
                 pos += 1;
-                // pair後半のSO/SIはdata。先頭位置でだけshiftを解釈する原版の契約。
+                // pair後半のSO/SIはdata。先頭位置でだけshiftを解釈する。
                 append_code_point(&mut out, self.decode_dbcs_pair(b, b2).unwrap());
             } else {
                 out.push(self.decode_byte(b) as u16);
@@ -249,15 +249,15 @@ impl Codec {
         out
     }
 
-    /// 生UTF16を符号化する。SBCSはunit、混在/純DBCSはcode pointごとの置換を数える。
+    /// UTF16を符号化し、どのcodecでも一scalar（不正unitは各一つ）ごとに置換を数える。
     pub fn encode(&self, units: &[u16]) -> Encoded {
         if let Kind::Sbcs(table) = self.kind {
             let mut result = Encoded {
                 bytes: Vec::with_capacity(units.len()),
                 substituted: 0,
             };
-            for &unit in units {
-                match table.encode.get(u32::from(unit)) {
+            for cp in code_points(units) {
+                match table.encode.get(cp) {
                     Some(b) => result.bytes.push(b as u8),
                     None => {
                         result.bytes.push(0x3f);

@@ -1,0 +1,41 @@
+{
+  "819": {
+    "decode_sequences": 65792,
+    "independent_numeric_decode_differences": 0,
+    "independent_numeric_encode_differences": 0,
+    "two_native_runs_identical": true,
+    "encode_BMP_matrix_slots": 65536,
+    "valid_BMP_scalar_encode_calls_per_run": 63488,
+    "surrogate_slots_excluded_by_String_type": 2048,
+    "String_API_matches_independent_numeric_targets": true,
+    "final_String_API_runs": 2,
+    "all_unmappable_BMP_scalars_have_nonempty_counted_substitution": true
+  },
+  "932": {
+    "decode_sequences": 65792,
+    "independent_numeric_decode_differences": 0,
+    "independent_numeric_encode_differences": 0,
+    "two_native_runs_identical": true,
+    "encode_BMP_matrix_slots": 65536,
+    "valid_BMP_scalar_encode_calls_per_run": 63488,
+    "surrogate_slots_excluded_by_String_type": 2048,
+    "String_API_matches_independent_numeric_targets": true,
+    "final_String_API_runs": 2,
+    "all_unmappable_BMP_scalars_have_nonempty_counted_substitution": true
+  },
+  "943": {
+    "decode_sequences": 65792,
+    "independent_numeric_decode_differences": 0,
+    "independent_numeric_encode_differences": 0,
+    "two_native_runs_identical": true,
+    "ICU74_2_decode_differences": 0,
+    "ICU_encode_differences": 66,
+    "ICU_encode_difference_kind": "ICU silently emits empty bytes for default-ignorable input; native encodes explicit FCFC with substituted=1",
+    "encode_BMP_matrix_slots": 65536,
+    "valid_BMP_scalar_encode_calls_per_run": 63488,
+    "surrogate_slots_excluded_by_String_type": 2048,
+    "String_API_matches_independent_numeric_targets": true,
+    "final_String_API_runs": 2,
+    "all_unmappable_BMP_scalars_have_nonempty_counted_substitution": true
+  }
+}

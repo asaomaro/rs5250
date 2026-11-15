@@ -117,19 +117,36 @@ pub(crate) const ENCODE300: Mapping = Mapping::new(include_bytes!("data/ccsid300
 sbcs!(CP850, "data/cp850-decode.bin", "data/cp850-encode.bin");
 sbcs!(CP437, "data/cp437-decode.bin", "data/cp437-encode.bin");
 sbcs!(CP1252, "data/cp1252-decode.bin", "data/cp1252-encode.bin");
-sbcs!(
-    CCSID819,
-    "data/ccsid819-decode.bin",
-    "data/ccsid819-encode.bin"
-);
-
-/// OEMと原版819の数値表を得る。819はmetadataのNode/ICU観測に固定している。
+/// OEMの数値表を得る。819はISO8859_1の直接対応としてtext層で扱う。
 pub(crate) fn text_table(ccsid: u32) -> Option<&'static SbcsTable> {
     match ccsid {
         850 => Some(&CP850),
         437 => Some(&CP437),
         1252 | 5348 => Some(&CP1252),
-        819 => Some(&CCSID819),
+        _ => None,
+    }
+}
+
+/// IBM MBCSのbyte長を含むkeyを使い、単byteとpairを曖昧にしない。
+pub(crate) struct MbcsTable {
+    pub(crate) decode: Mapping,
+    pub(crate) encode: Mapping,
+}
+
+pub(crate) static IBM932: MbcsTable = MbcsTable {
+    decode: Mapping::new(include_bytes!("data/ibm932-mbcs-decode.bin")),
+    encode: Mapping::new(include_bytes!("data/ibm932-mbcs-encode.bin")),
+};
+pub(crate) static IBM943: MbcsTable = MbcsTable {
+    decode: Mapping::new(include_bytes!("data/ibm943-mbcs-decode.bin")),
+    encode: Mapping::new(include_bytes!("data/ibm943-mbcs-encode.bin")),
+};
+
+/// CCSIDごとのIBM表を選び、Microsoft/WHATWGの近似表へ丸めない。
+pub(crate) fn mbcs_table(ccsid: u32) -> Option<&'static MbcsTable> {
+    match ccsid {
+        932 => Some(&IBM932),
+        943 => Some(&IBM943),
         _ => None,
     }
 }

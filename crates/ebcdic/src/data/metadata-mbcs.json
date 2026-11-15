@@ -1,0 +1,68 @@
+{
+  "assets": {
+    "ibm932-mbcs-decode.bin": {
+      "bytes": 74728,
+      "entries": 9341,
+      "layout": "sorted u32 LE key/value; byte sequence = length<<16 | big-endian bytes",
+      "sha256": "6a18a838186a9fec7eb616b9f790d11f108374fd9deeaa58ce54ab3891ce846c",
+      "source": "https://raw.githubusercontent.com/unicode-org/icu-data/main/charset/data/ucm/ibm-932_P120-1999.ucm"
+    },
+    "ibm932-mbcs-encode.bin": {
+      "bytes": 75280,
+      "entries": 9410,
+      "layout": "sorted u32 LE key/value; byte sequence = length<<16 | big-endian bytes",
+      "sha256": "ff6fc1437f76bd74eaf0d175c8a996d3901656ab751e95ac2b2c7ab7d1b409a4",
+      "source": "https://raw.githubusercontent.com/unicode-org/icu-data/main/charset/data/ucm/ibm-932_P120-1999.ucm"
+    },
+    "ibm943-mbcs-decode.bin": {
+      "bytes": 78360,
+      "entries": 9795,
+      "layout": "sorted u32 LE key/value; byte sequence = length<<16 | big-endian bytes",
+      "sha256": "a12937a3aeed32171181cf4ff8757f812a356ed0ccda95860836ed6732b99054",
+      "source": "https://raw.githubusercontent.com/unicode-org/icu-data/main/charset/data/ucm/ibm-943_P130-1999.ucm"
+    },
+    "ibm943-mbcs-encode.bin": {
+      "bytes": 75536,
+      "entries": 9442,
+      "layout": "sorted u32 LE key/value; byte sequence = length<<16 | big-endian bytes",
+      "sha256": "29578d6ca4c590596e25301895bfa9b7e6d5fbc0500247e9aadf7083c7ac9d0b",
+      "source": "https://raw.githubusercontent.com/unicode-org/icu-data/main/charset/data/ucm/ibm-943_P130-1999.ucm"
+    }
+  },
+  "generator_sha256": "da58342ea0399d64348b86b34e71faf0e6cbd6cef4d77c0d8f8d91cfc6a73f51",
+  "license": {
+    "name": "Unicode License V3",
+    "notice": "licenses/Unicode-icu-data-3.0.txt"
+  },
+  "rules": {
+    "decode_flags": [
+      0,
+      3
+    ],
+    "encode_flags": [
+      0,
+      1
+    ],
+    "encode_priority": "roundtrip before fallback",
+    "flag2": "substitution-only; not a mapping"
+  },
+  "schema_version": 1,
+  "sources": {
+    "932": {
+      "entries": 9525,
+      "file": "ibm-932_P120-1999.ucm",
+      "sha256": "97ebd47dc1e2d61ed563ce7f1739ffb20ad5737618d5726aff859b9aafa69d6c",
+      "subchar": "fcfc",
+      "subchar1": "7f",
+      "url": "https://raw.githubusercontent.com/unicode-org/icu-data/main/charset/data/ucm/ibm-932_P120-1999.ucm"
+    },
+    "943": {
+      "entries": 9960,
+      "file": "ibm-943_P130-1999.ucm",
+      "sha256": "14773a8df800465dbc98249b1e6cc91377b40ee849dcb978e937937515e4ac61",
+      "subchar": "fcfc",
+      "subchar1": "7f",
+      "url": "https://raw.githubusercontent.com/unicode-org/icu-data/main/charset/data/ucm/ibm-943_P130-1999.ucm"
+    }
+  }
+}

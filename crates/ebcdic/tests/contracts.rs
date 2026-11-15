@@ -1,534 +1,472 @@
+//! Native charset contracts (20261115-native-fresh-install D2/D7/research F4-F9).
+//! Only numeric EBCDIC mapping data are reused; Node text outcomes/API shapes are not expectations.
 use serde_json::Value;
-use std::sync::OnceLock;
+use std::{
+    collections::{BTreeMap, HashSet},
+    sync::OnceLock,
+};
 use ts5250_ebcdic::{
-    CcsidText, Codec, CodecError, CodecErrorKind, LineEnding, TEXT_CCSIDS, can_decode_ccsid,
-    can_encode_ccsid, ccsid_label, codec_for_ccsid, decode_ccsid_text, encode_ccsid_text,
-    is_ebcdic_ccsid, is_katakana_290_invalid_char, is_katakana_ccsid, is_pure_dbcs_ccsid,
-    katakana_char, latin_char, pure_dbcs_codec_for_ccsid,
+    CodecErrorKind, LineEnding, TEXT_CCSIDS, can_decode_ccsid, can_encode_ccsid, ccsid_label,
+    codec_for_ccsid, decode_ccsid_text, encode_ccsid_text, is_ebcdic_ccsid,
+    is_katakana_290_invalid_char, is_katakana_ccsid, is_pure_dbcs_ccsid, katakana_char, latin_char,
+    pure_dbcs_codec_for_ccsid,
 };
 
-fn newline_name(newline: LineEnding) -> &'static str {
-    match newline {
-        LineEnding::Lf => "lf",
-        LineEnding::Nel => "nel",
-    }
-}
-
-fn check_text_error(error: CodecError, outcome: &Value) {
-    let expected = &outcome["error"];
-    let kind = match error.kind {
-        CodecErrorKind::UnsupportedCcsid => "UnsupportedCcsid",
-        CodecErrorKind::DecodeOnly => "DecodeOnly",
-        CodecErrorKind::InvalidText => "InvalidText",
-        CodecErrorKind::UnsupportedPureDbcsCcsid => {
-            panic!("text factory must reject pure CCSID in the regular family")
-        }
-    };
-    assert_eq!(kind, expected["kind"].as_str().unwrap());
-    // fatalの意味は比較する。文言はfixture自身がNode/ICUの版に依存すると明記している。
-    if error.kind != CodecErrorKind::InvalidText {
-        assert_eq!(error.to_string(), expected["message"].as_str().unwrap());
-    }
-}
-
-fn check_text_decode(actual: Result<CcsidText, CodecError>, expected: &Value) {
-    match actual {
-        Ok(result) => {
-            assert_eq!(result.text, units(&expected["ok"]["units"]));
-            assert_eq!(
-                newline_name(result.newline),
-                expected["ok"]["newline"].as_str().unwrap()
-            );
-        }
-        Err(error) => check_text_error(error, expected),
-    }
-}
-
-fn fixture() -> &'static Value {
-    static VALUE: OnceLock<Value> = OnceLock::new();
-    VALUE.get_or_init(|| {
+/// Numeric tables/pair vectors were independently confirmed before this work; unrelated observations are unused.
+fn numeric_data() -> &'static Value {
+    static DATA: OnceLock<Value> = OnceLock::new();
+    DATA.get_or_init(|| {
         serde_json::from_str(include_str!("../../../contracts/ebcdic/fixtures.json")).unwrap()
     })
 }
 
-fn units(value: &Value) -> Vec<u16> {
-    value
-        .as_array()
+/// Checked conversion preserves the byte domain of saved numeric vectors.
+fn byte(value: &Value) -> u8 {
+    u8::try_from(value.as_u64().unwrap()).unwrap()
+}
+/// Checked conversion preserves the Unicode scalar domain of numeric mappings.
+fn point(value: &Value) -> u32 {
+    u32::try_from(value.as_u64().unwrap()).unwrap()
+}
+/// Scalars become full UTF16 without truncating supplementary characters.
+fn scalar(cp: u32) -> Vec<u16> {
+    char::from_u32(cp)
         .unwrap()
-        .iter()
-        .map(|n| u16::try_from(n.as_u64().unwrap()).unwrap())
-        .collect()
+        .encode_utf16(&mut [0; 2])
+        .to_vec()
+}
+/// Only lower protocol Codec/kana tests use raw UTF16 units; saving text uses &str directly.
+fn u(text: &str) -> Vec<u16> {
+    text.encode_utf16().collect()
 }
 
-fn bytes(value: &Value) -> Vec<u8> {
-    value
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|n| u8::try_from(n.as_u64().unwrap()).unwrap())
-        .collect()
-}
-
-fn check_encodings(codec: Codec, observed: &Value) {
-    for row in observed["encode_codepoints"].as_array().unwrap() {
-        let cp = u32::try_from(row[0].as_u64().unwrap()).unwrap();
-        let input: Vec<_> = char::from_u32(cp)
-            .unwrap()
-            .encode_utf16(&mut [0; 2])
-            .to_vec();
-        let result = codec.encode(&input);
-        assert_eq!(result.bytes, bytes(&row[1]), "{} U+{cp:X}", codec.ccsid());
-        assert_eq!(result.substituted as u64, row[2].as_u64().unwrap());
+#[test]
+fn regular_and_pure_factories_support_protocol_ccsids_and_reject_wrong_families() {
+    for (requested, canonical, dbcs) in [
+        (37, 37, false),
+        (273, 273, false),
+        (290, 290, false),
+        (1027, 1027, false),
+        (930, 930, true),
+        (5026, 930, true),
+        (939, 939, true),
+        (931, 939, true),
+        (5035, 939, true),
+        (1399, 1399, true),
+    ] {
+        let codec = codec_for_ccsid(requested).unwrap();
+        assert_eq!(codec.ccsid(), canonical);
+        assert_eq!(codec.is_dbcs(), dbcs);
+        assert!(is_ebcdic_ccsid(requested));
     }
-    for row in observed["encode_cases"].as_array().unwrap() {
-        let result = codec.encode(&units(&row["input"]));
+    for ccsid in [16684, 300] {
+        assert!(is_pure_dbcs_ccsid(ccsid));
+        let codec = pure_dbcs_codec_for_ccsid(ccsid).unwrap();
+        assert_eq!(codec.ccsid(), ccsid);
+        assert!(codec.is_dbcs());
         assert_eq!(
-            result.bytes,
-            bytes(&row["expected"]["bytes"]),
-            "{} {:?}",
-            codec.ccsid(),
-            row["input"]
+            codec_for_ccsid(ccsid).unwrap_err().kind,
+            CodecErrorKind::UnsupportedCcsid
         );
-        assert_eq!(
-            result.substituted as u64,
-            row["expected"]["substituted"].as_u64().unwrap()
-        );
+    }
+    for ccsid in [0, 37, 930, 939, 1399, 1208, u32::MAX] {
+        assert!(!is_pure_dbcs_ccsid(ccsid));
+        let error = pure_dbcs_codec_for_ccsid(ccsid).unwrap_err();
+        assert_eq!(error.kind, CodecErrorKind::UnsupportedPureDbcsCcsid);
+        assert_eq!(error.ccsid, ccsid);
+    }
+    for ccsid in [0, 932, 943, 819, u32::MAX] {
+        let error = codec_for_ccsid(ccsid).unwrap_err();
+        assert_eq!(error.kind, CodecErrorKind::UnsupportedCcsid);
+        assert_eq!(error.ccsid, ccsid);
     }
 }
 
 #[test]
-fn factories_keep_canonical_aliases_and_unknown_rejection() {
-    for row in fixture()["factory_results"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|r| r["family"] == "codec")
-    {
-        let ccsid = row["requested"].as_u64().unwrap() as u32;
-        let expected = &row["outcome"];
-        match codec_for_ccsid(ccsid) {
-            Ok(codec) => {
-                assert_eq!(
-                    codec.ccsid() as u64,
-                    expected["ok"]["ccsid"].as_u64().unwrap()
-                );
-                assert_eq!(
-                    codec.is_dbcs(),
-                    expected["ok"]["is_dbcs"].as_bool().unwrap()
-                );
-                assert_eq!(
-                    format!("codec:{}", codec.ccsid()),
-                    expected["ok"]["observations_ref"].as_str().unwrap()
-                );
-            }
-            Err(error) => {
-                assert_eq!(error.kind, CodecErrorKind::UnsupportedCcsid);
-                assert_eq!(
-                    error.to_string(),
-                    expected["error"]["message"].as_str().unwrap()
-                );
-            }
-        }
-    }
-}
-
-#[test]
-fn sbcs_all_bytes_and_encode_fallbacks_match_original() {
-    for ccsid in [37, 273, 290, 1027] {
+fn sbcs_numeric_decode_and_encode_maps_are_preserved() {
+    for (ccsid, table) in [(37, "37"), (273, "273"), (290, "930"), (1027, "939")] {
         let codec = codec_for_ccsid(ccsid).unwrap();
-        let observed = &fixture()["codecs"][format!("codec:{ccsid}")];
-        for b in 0..=255u8 {
-            assert_eq!(
-                codec.decode_byte(b) as u64,
-                observed["decode_byte"][usize::from(b)].as_u64().unwrap()
-            );
-            assert_eq!(codec.decode(&[b]), vec![codec.decode_byte(b) as u16]);
+        let data = &numeric_data()["tables"][table]["sbcs"];
+        for value in 0..=255u8 {
+            let cp = point(&data["decode"][usize::from(value)]);
+            assert_eq!(codec.decode_byte(value), cp, "{ccsid} {value:02X}");
+            assert_eq!(codec.decode(&[value]), scalar(cp));
+        }
+        for entry in data["encode"].as_array().unwrap() {
+            let encoded = codec.encode(&scalar(point(&entry[0])));
+            assert_eq!(encoded.bytes, [byte(&entry[1])]);
+            assert_eq!(encoded.substituted, 0);
         }
         assert_eq!(codec.decode_dbcs_pair(0x42, 0x60), None);
         assert_eq!(codec.encode_dbcs_char(0x6f22), None);
-        for row in observed["decode_cases"].as_array().unwrap() {
-            assert_eq!(
-                codec.decode(&bytes(&row["input"])),
-                units(&row["original_units"])
-            );
-        }
-        check_encodings(codec, observed);
     }
 }
 
 #[test]
-fn mixed_all_pairs_encoding_and_shifts_match_original() {
-    for ccsid in [930, 939, 1399] {
-        let codec = codec_for_ccsid(ccsid).unwrap();
-        let observed = &fixture()["codecs"][format!("codec:{ccsid}")];
-        assert_eq!(observed["decode_pairs"].as_array().unwrap().len(), 65536);
-        for b in 0..=255u8 {
+fn every_dbcs_pair_uses_full_scalar_mapping_and_independent_encode_tables() {
+    for (ccsid, pure, name) in [
+        (930, false, "codec:930"),
+        (939, false, "codec:939"),
+        (1399, false, "codec:1399"),
+        (16684, true, "pure:16684"),
+        (300, true, "pure:300"),
+    ] {
+        let codec = if pure {
+            pure_dbcs_codec_for_ccsid(ccsid)
+        } else {
+            codec_for_ccsid(ccsid)
+        }
+        .unwrap();
+        let pairs = &numeric_data()["codecs"][name]["decode_pairs"];
+        for pair in 0..=u16::MAX {
+            let [first, second] = pair.to_be_bytes();
+            let expected = point(&pairs[usize::from(pair)]);
             assert_eq!(
-                codec.decode_byte(b) as u64,
-                observed["decode_byte"][usize::from(b)].as_u64().unwrap()
+                codec.decode_dbcs_pair(first, second),
+                Some(expected),
+                "{name} {pair:04X}"
             );
-        }
-        for pair in 0..=65535u16 {
-            let [b1, b2] = pair.to_be_bytes();
-            assert_eq!(
-                u64::from(codec.decode_dbcs_pair(b1, b2).unwrap()),
-                observed["decode_pairs"][usize::from(pair)]
-                    .as_u64()
-                    .unwrap()
-            );
-        }
-        for row in observed["encode_dbcs"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .chain(observed["dbcs_lookup_cases"].as_array().unwrap())
-        {
-            let got = codec.encode_dbcs_char(row[0].as_u64().unwrap() as u32);
-            assert_eq!(got.map(u64::from), row[1].as_u64());
-        }
-        for row in observed["decode_cases"].as_array().unwrap() {
-            assert_eq!(
-                codec.decode(&bytes(&row["input"])),
-                units(&row["original_units"]),
-                "{ccsid} {:?}",
-                row["input"]
-            );
-        }
-        check_encodings(codec, observed);
-    }
-}
-
-#[test]
-fn mixed_supplementary_decode_keeps_all_303_code_points() {
-    let rows = fixture()["supplementary_differences"].as_array().unwrap();
-    assert_eq!(rows.len(), 303);
-    let codec = codec_for_ccsid(1399).unwrap();
-    for row in rows {
-        let observation = row["observations"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|r| r["codec"] == "codec:1399")
-            .unwrap();
-        let result = codec.decode(&bytes(&observation["input"]));
-        assert_eq!(result, units(&row["corrected_units"]));
-        assert_ne!(result, units(&observation["original_units"]));
-        assert_eq!(result.len(), 2);
-        assert_eq!(
-            char::decode_utf16(result).next().unwrap().unwrap() as u32,
-            row["code_point"].as_u64().unwrap() as u32
-        );
-        let encoded = codec.encode(&units(&row["corrected_units"]));
-        assert_eq!(encoded.bytes, bytes(&observation["input"]));
-        assert_eq!(encoded.substituted, 0);
-    }
-}
-
-#[test]
-fn pure_factory_rejects_other_families_and_matches_predicate() {
-    for row in fixture()["factory_results"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|r| r["family"] == "pure")
-    {
-        let ccsid = row["requested"].as_u64().unwrap() as u32;
-        let expected = &row["outcome"];
-        assert_eq!(is_pure_dbcs_ccsid(ccsid), expected.get("ok").is_some());
-        match pure_dbcs_codec_for_ccsid(ccsid) {
-            Ok(codec) => {
-                assert_eq!(
-                    u64::from(codec.ccsid()),
-                    expected["ok"]["ccsid"].as_u64().unwrap()
-                );
-                assert_eq!(
-                    codec.is_dbcs(),
-                    expected["ok"]["is_dbcs"].as_bool().unwrap()
-                );
-                assert_eq!(
-                    format!("pure:{}", codec.ccsid()),
-                    expected["ok"]["observations_ref"].as_str().unwrap()
-                );
-            }
-            Err(error) => {
-                assert_eq!(error.kind, CodecErrorKind::UnsupportedPureDbcsCcsid);
-                assert_eq!(error.ccsid, ccsid);
-                assert_eq!(
-                    error.to_string(),
-                    expected["error"]["message"].as_str().unwrap()
-                );
+            if pure {
+                assert_eq!(codec.decode(&[first, second]), scalar(expected));
             }
         }
-    }
-}
-
-#[test]
-fn pure_all_pairs_encoding_and_incomplete_inputs_match_contract() {
-    for ccsid in [16684, 300] {
-        let codec = pure_dbcs_codec_for_ccsid(ccsid).unwrap();
-        let observed = &fixture()["codecs"][format!("pure:{ccsid}")];
-        assert_eq!(observed["decode_pairs"].as_array().unwrap().len(), 65536);
-        for byte in 0..=255u8 {
-            assert_eq!(
-                u64::from(codec.decode_byte(byte)),
-                observed["decode_byte"][usize::from(byte)].as_u64().unwrap()
-            );
-        }
-        for pair in 0..=65535u16 {
-            let [b1, b2] = pair.to_be_bytes();
-            let cp = observed["decode_pairs"][usize::from(pair)]
-                .as_u64()
-                .unwrap() as u32;
-            assert_eq!(codec.decode_dbcs_pair(b1, b2), Some(cp));
-            // 表の完全CPを使う。旧版との差は20261114-native-ebcdic D2に基づく。
-            let expected = char::from_u32(cp)
-                .unwrap()
-                .encode_utf16(&mut [0; 2])
-                .to_vec();
-            assert_eq!(codec.decode(&[b1, b2]), expected, "{ccsid} {pair:04X}");
-        }
-        for row in observed["encode_dbcs"]
+        let table = match ccsid {
+            930 => "930",
+            939 => "939",
+            _ => "1399",
+        };
+        let mut expected: BTreeMap<u32, u16> = numeric_data()["tables"][table]["dbcs"]["encode"]
             .as_array()
             .unwrap()
             .iter()
-            .chain(observed["dbcs_lookup_cases"].as_array().unwrap())
-        {
-            assert_eq!(
-                codec
-                    .encode_dbcs_char(row[0].as_u64().unwrap() as u32)
-                    .map(u64::from),
-                row[1].as_u64()
-            );
-        }
-        for row in observed["decode_cases"].as_array().unwrap() {
-            assert_eq!(
-                codec.decode(&bytes(&row["input"])),
-                units(&row["original_units"]),
-                "{ccsid} {:?}",
-                row["input"]
-            );
-        }
-        check_encodings(codec, observed);
-    }
-}
-
-#[test]
-fn pure_supplementary_decode_keeps_all_303_code_points() {
-    let rows = fixture()["supplementary_differences"].as_array().unwrap();
-    assert_eq!(rows.len(), 303);
-    for ccsid in [16684, 300] {
-        let codec = pure_dbcs_codec_for_ccsid(ccsid).unwrap();
-        for row in rows {
-            let id = format!("pure:{ccsid}");
-            let observed = row["observations"]
+            .map(|row| {
+                (
+                    point(&row[0]),
+                    u16::try_from(row[1].as_u64().unwrap()).unwrap(),
+                )
+            })
+            .collect();
+        if ccsid == 300 {
+            for row in numeric_data()["ccsid300_differences"]["encode"]
                 .as_array()
                 .unwrap()
-                .iter()
-                .find(|r| r["codec"] == id)
-                .unwrap();
-            let result = codec.decode(&bytes(&observed["input"]));
-            assert_eq!(result, units(&row["corrected_units"]));
-            assert_ne!(result, units(&observed["original_units"]));
-            assert_eq!(result.len(), 2);
-            assert_eq!(
-                char::decode_utf16(result).next().unwrap().unwrap() as u32,
-                row["code_point"].as_u64().unwrap() as u32
-            );
-            let encoded = codec.encode(&units(&row["corrected_units"]));
-            assert_eq!(encoded.bytes, bytes(&observed["input"]));
-            assert_eq!(encoded.substituted, 0);
+            {
+                expected.insert(
+                    point(&row[0]),
+                    u16::try_from(row[1].as_u64().unwrap()).unwrap(),
+                );
+            }
+        }
+        for (cp, pair) in expected {
+            assert_eq!(codec.encode_dbcs_char(cp), Some(pair), "{name} U+{cp:X}");
         }
     }
 }
 
 #[test]
-fn pure_300_overlays_do_not_change_shared_1399_or_16684() {
-    let patched = pure_dbcs_codec_for_ccsid(300).unwrap();
-    let diff = &fixture()["ccsid300_differences"];
-    assert_eq!(diff["decode"].as_array().unwrap().len(), 5);
-    assert_eq!(diff["encode"].as_array().unwrap().len(), 10);
-    for row in diff["decode"].as_array().unwrap() {
-        let pair = row[0].as_u64().unwrap() as u16;
-        let [b1, b2] = pair.to_be_bytes();
-        assert_eq!(
-            patched.decode_dbcs_pair(b1, b2).map(u64::from),
-            row[1].as_u64()
-        );
-    }
-    for row in diff["encode"].as_array().unwrap() {
-        assert_eq!(
-            patched
-                .encode_dbcs_char(row[0].as_u64().unwrap() as u32)
-                .map(u64::from),
-            row[1].as_u64()
-        );
-    }
-    let pure = pure_dbcs_codec_for_ccsid(16684).unwrap();
-    let mixed = codec_for_ccsid(1399).unwrap();
-    for pair in 0..=65535u16 {
-        let [b1, b2] = pair.to_be_bytes();
-        let expected = fixture()["codecs"]["pure:16684"]["decode_pairs"][usize::from(pair)]
-            .as_u64()
-            .unwrap();
-        assert_eq!(pure.decode_dbcs_pair(b1, b2).map(u64::from), Some(expected));
-        assert_eq!(
-            mixed.decode_dbcs_pair(b1, b2).map(u64::from),
-            Some(expected)
-        );
-    }
-    for row in fixture()["tables"]["1399"]["dbcs"]["encode"]
+fn supplementary_dbcs_characters_roundtrip_without_unit_truncation() {
+    for row in numeric_data()["supplementary_differences"]
         .as_array()
         .unwrap()
     {
-        let cp = row[0].as_u64().unwrap() as u32;
-        assert_eq!(pure.encode_dbcs_char(cp).map(u64::from), row[1].as_u64());
-        assert_eq!(mixed.encode_dbcs_char(cp).map(u64::from), row[1].as_u64());
-    }
-}
-
-#[test]
-fn katakana_and_latin_all_bytes_and_exact_invalid_strings_match_original() {
-    let observed = &fixture()["katakana"];
-    assert_eq!(observed["chars"].as_array().unwrap().len(), 256);
-    assert_eq!(observed["latin"].as_array().unwrap().len(), 256);
-    for byte in 0..=255u8 {
-        assert_eq!(
-            vec![katakana_char(byte)],
-            units(&observed["chars"][usize::from(byte)])
-        );
-        assert_eq!(
-            vec![latin_char(byte)],
-            units(&observed["latin"][usize::from(byte)])
-        );
-    }
-    for row in observed["ccsids"].as_array().unwrap() {
-        assert_eq!(
-            is_katakana_ccsid(row["ccsid"].as_u64().map(|v| v as u32)),
-            row["expected"].as_bool().unwrap()
-        );
-    }
-    for row in observed["invalid"].as_array().unwrap() {
-        assert_eq!(
-            is_katakana_290_invalid_char(&units(&row["input"])),
-            row["expected"].as_bool().unwrap(),
-            "{:?}",
-            row["input"]
-        );
-    }
-}
-
-#[test]
-fn catalog_candidates_order_labels_and_writable_flags_match_original() {
-    let observed = &fixture()["catalog"];
-    assert_eq!(TEXT_CCSIDS.len(), 13);
-    assert_eq!(
-        TEXT_CCSIDS.len(),
-        observed["entries"].as_array().unwrap().len()
-    );
-    for (descriptor, row) in TEXT_CCSIDS
-        .iter()
-        .zip(observed["entries"].as_array().unwrap())
-    {
-        assert_eq!(u64::from(descriptor.ccsid), row["ccsid"].as_u64().unwrap());
-        assert_eq!(descriptor.label, row["label"].as_str().unwrap());
-        assert_eq!(descriptor.writable, row["writable"].as_bool().unwrap());
-    }
-    for row in observed["labels"].as_array().unwrap() {
-        assert_eq!(
-            ccsid_label(row["ccsid"].as_u64().unwrap() as u32),
-            row["label"].as_str().unwrap()
-        );
-    }
-}
-
-#[test]
-fn text_capabilities_and_all_single_bytes_match_original() {
-    let observed = &fixture()["text"];
-    for row in observed["capabilities"].as_array().unwrap() {
-        let ccsid = row["ccsid"].as_u64().unwrap() as u32;
-        assert_eq!(can_decode_ccsid(ccsid), row["decode"].as_bool().unwrap());
-        assert_eq!(can_encode_ccsid(ccsid), row["encode"].as_bool().unwrap());
-        assert_eq!(is_ebcdic_ccsid(ccsid), row["ebcdic"].as_bool().unwrap());
-    }
-    for (ccsid, rows) in observed["single_byte"].as_object().unwrap() {
-        let ccsid = ccsid.parse::<u32>().unwrap();
-        assert_eq!(rows.as_array().unwrap().len(), 256);
-        for (byte, expected) in rows.as_array().unwrap().iter().enumerate() {
-            check_text_decode(decode_ccsid_text(ccsid, &[byte as u8]), expected);
-        }
-    }
-}
-
-#[test]
-fn text_decoding_preserves_fatal_bom_and_nel_boundaries() {
-    for row in fixture()["text"]["decode_cases"].as_array().unwrap() {
-        let ccsid = row["ccsid"].as_u64().unwrap() as u32;
-        check_text_decode(
-            decode_ccsid_text(ccsid, &bytes(&row["input"])),
-            &row["outcome"],
-        );
-    }
-}
-
-#[test]
-fn text_encoding_preserves_raw_utf16_substitution_and_newline_options() {
-    for row in fixture()["text"]["encode_cases"].as_array().unwrap() {
-        let ccsid = row["ccsid"].as_u64().unwrap() as u32;
-        let newline = match row["newline"].as_str().unwrap() {
-            "nel" => LineEnding::Nel,
-            "lf" | "omitted" => LineEnding::Lf,
-            _ => panic!("unexpected fixture newline"),
-        };
-        match encode_ccsid_text(ccsid, &units(&row["input"]), newline) {
-            Ok(result) => {
-                assert_eq!(
-                    result.bytes,
-                    bytes(&row["outcome"]["ok"]["bytes"]),
-                    "{ccsid} {:?}",
-                    row["input"]
-                );
-                assert_eq!(
-                    result.substituted as u64,
-                    row["outcome"]["ok"]["substituted"].as_u64().unwrap()
-                );
-            }
-            Err(error) => check_text_error(error, &row["outcome"]),
-        }
-    }
-}
-
-#[test]
-fn shift_jis_all_pairs_match_original_icu_contract() {
-    for ccsid in [932, 943] {
-        let observed = &fixture()["text"]["shift_jis"][ccsid.to_string()];
-        let rows = observed["pairs"].as_array().unwrap();
-        assert_eq!(rows.len(), 65536);
-        for (pair, expected) in rows.iter().enumerate() {
-            let input = (pair as u16).to_be_bytes();
-            let result = decode_ccsid_text(ccsid, &input);
-            if expected.is_null() {
-                assert_eq!(result.unwrap_err().kind, CodecErrorKind::InvalidText);
+        let cp = point(&row["code_point"]);
+        assert!(cp > 0xffff);
+        let units = scalar(cp);
+        let pair = u16::try_from(row["pair"].as_u64().unwrap())
+            .unwrap()
+            .to_be_bytes();
+        for codec in [
+            codec_for_ccsid(1399).unwrap(),
+            pure_dbcs_codec_for_ccsid(16684).unwrap(),
+            pure_dbcs_codec_for_ccsid(300).unwrap(),
+        ] {
+            let input = if codec.ccsid() == 1399 {
+                vec![0x0e, pair[0], pair[1], 0x0f]
             } else {
-                let result = result.unwrap();
-                assert_eq!(result.text, units(expected), "{ccsid} pair={pair:04X}");
-                assert_eq!(result.newline, LineEnding::Lf);
-            }
+                pair.to_vec()
+            };
+            assert_eq!(codec.decode(&input), units);
+            let encoded = codec.encode(&units);
+            assert_eq!(encoded.bytes, input);
+            assert_eq!(encoded.substituted, 0);
         }
+        assert_eq!(
+            decode_ccsid_text(1399, &[0x0e, pair[0], pair[1], 0x0f])
+                .unwrap()
+                .text,
+            char::from_u32(cp).unwrap().to_string()
+        );
     }
 }
 
 #[test]
-fn ebcdic_text_supplementary_characters_remain_complete_before_nel_detection() {
-    let rows = fixture()["supplementary_differences"].as_array().unwrap();
-    assert_eq!(rows.len(), 303);
-    for row in rows {
-        let pair = (row["pair"].as_u64().unwrap() as u16).to_be_bytes();
-        let result = decode_ccsid_text(1399, &[0x0e, pair[0], pair[1], 0x0f]).unwrap();
-        assert_eq!(result.text, units(&row["corrected_text_1399"]["units"]));
+fn mixed_shift_state_and_incomplete_pairs_preserve_processed_text() {
+    for ccsid in [930, 939, 1399] {
+        let codec = codec_for_ccsid(ccsid).unwrap();
+        let pair = codec.encode_dbcs_char(0x6f22).unwrap().to_be_bytes();
+        let expected = [u("A"), scalar(0x6f22), u("B")].concat();
+        let encoded = codec.encode(&expected);
+        assert_eq!(encoded.bytes, [0xc1, 0x0e, pair[0], pair[1], 0x0f, 0xc2]);
+        assert_eq!(encoded.substituted, 0);
         assert_eq!(
-            newline_name(result.newline),
-            row["corrected_text_1399"]["newline"].as_str().unwrap()
+            codec.decode(&[0xc1, 0x0e, pair[0], pair[1], 0x0f, 0xc2]),
+            expected
         );
-        assert_ne!(result.text, units(&row["original_text_1399"]["units"]));
+        // A trailing lead byte is visible replacement data, never silently discarded.
+        assert_eq!(
+            codec.decode(&[0xc1, 0x0e, pair[0]]),
+            [u("A"), vec![0xfffd]].concat()
+        );
+        assert_eq!(codec.decode(&[0xc2]), u("B"));
+        assert_eq!(codec.decode(&[]), Vec::<u16>::new());
     }
+    for ccsid in [16684, 300] {
+        let codec = pure_dbcs_codec_for_ccsid(ccsid).unwrap();
+        let pair = codec.encode_dbcs_char(0x6f22).unwrap().to_be_bytes();
+        assert_eq!(
+            codec.decode(&[pair[0], pair[1], 0x42]),
+            [scalar(0x6f22), vec![0xfffd]].concat()
+        );
+        assert_eq!(codec.decode(&[0x42]), [0xfffd]);
+        assert!(codec.decode(&[]).is_empty());
+    }
+}
+
+#[test]
+fn lower_codec_counts_one_substitution_per_unmapped_scalar_or_invalid_unit() {
+    let supplementary = scalar(0x10ffff);
+    for ccsid in [37, 273, 290, 1027, 930, 939, 1399] {
+        let codec = codec_for_ccsid(ccsid).unwrap();
+        assert_eq!(codec.encode(&supplementary).bytes, [0x3f]);
+        assert_eq!(codec.encode(&supplementary).substituted, 1);
+        for units in [
+            vec![0xd800],
+            vec![0xdc00],
+            vec![0xd800, 0xd800],
+            vec![0xd800, 65, 0xdc00],
+        ] {
+            let invalid = char::decode_utf16(units.iter().copied())
+                .filter(Result::is_err)
+                .count();
+            assert_eq!(codec.encode(&units).substituted, invalid);
+        }
+    }
+    for ccsid in [16684, 300] {
+        let codec = pure_dbcs_codec_for_ccsid(ccsid).unwrap();
+        assert_eq!(codec.encode(&supplementary).bytes, [0xfe, 0xfe]);
+        assert_eq!(codec.encode(&supplementary).substituted, 1);
+        assert_eq!(codec.encode(&[0xdbff, 0xdfff, 0xd800]).substituted, 2);
+    }
+}
+
+#[test]
+fn katakana_and_latin_readings_use_distinct_sbcs_planes() {
+    let kana = codec_for_ccsid(290).unwrap();
+    let latin = codec_for_ccsid(1027).unwrap();
+    for value in 0..=255u8 {
+        assert_eq!(u32::from(katakana_char(value)), kana.decode_byte(value));
+        assert_eq!(u32::from(latin_char(value)), latin.decode_byte(value));
+    }
+    assert_ne!(katakana_char(0x81), latin_char(0x81));
+    assert!(is_katakana_ccsid(Some(930)) && is_katakana_ccsid(Some(5026)));
+    assert!(!is_katakana_ccsid(None));
+    assert!(!is_katakana_ccsid(Some(939)));
+    for value in ["[", "]", "^", "`", "{", "}", "~", "¢"] {
+        assert!(is_katakana_290_invalid_char(&u(value)));
+        assert!(!is_katakana_290_invalid_char(&u(&format!("{value}A"))));
+    }
+    for value in ["", "A", "日本", "😀"] {
+        assert!(!is_katakana_290_invalid_char(&u(value)));
+    }
+}
+
+#[test]
+fn text_catalog_has_unique_supported_writable_candidates_without_order_contract() {
+    let mut ids = HashSet::new();
+    for descriptor in TEXT_CCSIDS {
+        assert!(ids.insert(descriptor.ccsid));
+        assert!(!descriptor.label.is_empty());
+        assert!(can_decode_ccsid(descriptor.ccsid));
+        assert_eq!(can_encode_ccsid(descriptor.ccsid), descriptor.writable);
+        assert!(!ccsid_label(descriptor.ccsid).is_empty());
+    }
+    for ccsid in [819, 932, 943, 1208, 1200] {
+        assert!(ids.contains(&ccsid));
+        assert!(can_encode_ccsid(ccsid));
+    }
+    for ccsid in [0, u32::MAX] {
+        assert!(!can_decode_ccsid(ccsid));
+        assert!(!can_encode_ccsid(ccsid));
+        assert_eq!(
+            decode_ccsid_text(ccsid, &[]).unwrap_err().kind,
+            CodecErrorKind::UnsupportedCcsid
+        );
+        assert_eq!(
+            encode_ccsid_text(ccsid, "", LineEnding::Lf)
+                .unwrap_err()
+                .kind,
+            CodecErrorKind::UnsupportedCcsid
+        );
+    }
+}
+
+#[test]
+fn latin1_text_maps_all_bytes_to_identical_unicode_values() {
+    let bytes: Vec<_> = (0..=255u8).collect();
+    let expected: String = (0..=255u8).map(char::from).collect();
+    let decoded = decode_ccsid_text(819, &bytes).unwrap();
+    assert_eq!(decoded.text, expected);
+    assert_eq!(decoded.newline, LineEnding::Lf);
+    let encoded = encode_ccsid_text(819, &expected, LineEnding::Nel).unwrap();
+    assert_eq!(encoded.bytes, bytes);
+    assert_eq!(encoded.substituted, 0);
+    for ccsid in [819, 850, 437, 1252, 5348] {
+        let unmapped = encode_ccsid_text(ccsid, "😀", LineEnding::Lf).unwrap();
+        assert_eq!(unmapped.substituted, 1);
+        assert_eq!(unmapped.bytes.len(), 1);
+    }
+}
+
+#[test]
+fn text_encoders_accept_native_strings_in_every_encoding_family() {
+    // String excludes unpaired surrogates; no raw-unit compatibility entry point is required.
+    for ccsid in [
+        37, 930, 1399, 819, 850, 437, 1252, 5348, 932, 943, 1208, 1200, 1202, 13488, 13490, 17584,
+    ] {
+        let encoded = encode_ccsid_text(ccsid, "A", LineEnding::Lf).unwrap();
+        assert_eq!(encoded.substituted, 0);
+        assert_eq!(decode_ccsid_text(ccsid, &encoded.bytes).unwrap().text, "A");
+        let empty = encode_ccsid_text(ccsid, "", LineEnding::Lf).unwrap();
+        assert_eq!(empty.substituted, 0);
+        assert!(empty.bytes.is_empty());
+        assert!(decode_ccsid_text(ccsid, &[]).unwrap().text.is_empty());
+    }
+}
+
+#[test]
+fn utf_text_roundtrips_bom_endianness_and_supplementary_scalars() {
+    let text = "A日本😀\n";
+    for ccsid in [1208, 1200, 1202, 13488, 13490, 17584] {
+        let encoded = encode_ccsid_text(ccsid, text, LineEnding::Lf).unwrap();
+        assert_eq!(encoded.substituted, 0);
+        assert_eq!(decode_ccsid_text(ccsid, &encoded.bytes).unwrap().text, text);
+    }
+    assert_eq!(
+        decode_ccsid_text(1208, &[0xef, 0xbb, 0xbf, 65])
+            .unwrap()
+            .text,
+        "A"
+    );
+    assert_eq!(
+        decode_ccsid_text(1200, &[0xfe, 0xff, 0, 65]).unwrap().text,
+        "A"
+    );
+    assert_eq!(
+        decode_ccsid_text(1202, &[0xff, 0xfe, 65, 0]).unwrap().text,
+        "A"
+    );
+    assert_eq!(
+        encode_ccsid_text(1200, "A😀", LineEnding::Lf)
+            .unwrap()
+            .bytes,
+        [0, 65, 0xd8, 0x3d, 0xde, 0]
+    );
+    assert_eq!(
+        encode_ccsid_text(1202, "A😀", LineEnding::Lf)
+            .unwrap()
+            .bytes,
+        [65, 0, 0x3d, 0xd8, 0, 0xde]
+    );
+    for bytes in [vec![0x80], vec![0xc0, 0x80], vec![0xf0, 0x9f]] {
+        assert_eq!(
+            decode_ccsid_text(1208, &bytes).unwrap_err().kind,
+            CodecErrorKind::InvalidText
+        );
+    }
+    for (ccsid, bytes) in [
+        (1200, vec![0]),
+        (1200, vec![0xd8, 0]),
+        (1202, vec![0, 0xdc]),
+        (1200, vec![0xd8, 0, 0, 65]),
+    ] {
+        assert_eq!(
+            decode_ccsid_text(ccsid, &bytes).unwrap_err().kind,
+            CodecErrorKind::InvalidText
+        );
+    }
+}
+
+#[test]
+fn nel_normalization_is_ebcdic_only_and_retains_the_selected_newline_style() {
+    for ccsid in [37, 930, 939, 1399] {
+        let original = "A\nB\n";
+        let bytes = encode_ccsid_text(ccsid, original, LineEnding::Nel)
+            .unwrap()
+            .bytes;
+        let decoded = decode_ccsid_text(ccsid, &bytes).unwrap();
+        assert_eq!(decoded.text, original);
+        assert_eq!(decoded.newline, LineEnding::Nel);
+        let bytes = encode_ccsid_text(ccsid, original, LineEnding::Lf)
+            .unwrap()
+            .bytes;
+        let decoded = decode_ccsid_text(ccsid, &bytes).unwrap();
+        assert_eq!(decoded.text, original);
+        assert_eq!(decoded.newline, LineEnding::Lf);
+    }
+    for ccsid in [819, 1208, 1200] {
+        let original = "A\u{85}B\n";
+        let bytes = encode_ccsid_text(ccsid, original, LineEnding::Nel)
+            .unwrap()
+            .bytes;
+        let decoded = decode_ccsid_text(ccsid, &bytes).unwrap();
+        assert_eq!(decoded.text, original);
+        assert_eq!(decoded.newline, LineEnding::Lf);
+    }
+}
+
+#[test]
+fn ibm_932_and_943_keep_distinct_mapping_and_preferred_encode_vectors() {
+    // research F5/F6: IBM numeric facts, not WHATWG/Node ShiftJIS expectations.
+    for ccsid in [932, 943] {
+        for (bytes, expected) in [
+            (&[0x1a][..], "\u{1c}"),
+            (&[0x1c][..], "\u{7f}"),
+            (&[0x7f][..], "\u{1a}"),
+            (&[0x5c][..], "¥"),
+        ] {
+            assert_eq!(decode_ccsid_text(ccsid, bytes).unwrap().text, expected);
+        }
+        assert_eq!(
+            encode_ccsid_text(ccsid, "¥", LineEnding::Lf).unwrap().bytes,
+            [0x5c]
+        );
+        assert_eq!(
+            decode_ccsid_text(ccsid, &[0x81]).unwrap_err().kind,
+            CodecErrorKind::InvalidText
+        );
+        for unmapped in ["\u{10ffff}", "\u{34f}"] {
+            // D7: an unmapped scalar, including ICU's empty-output case, must remain visible as replacement.
+            let replacement = encode_ccsid_text(ccsid, unmapped, LineEnding::Lf).unwrap();
+            assert_eq!(replacement.bytes, [0xfc, 0xfc]);
+            assert_eq!(replacement.substituted, 1);
+        }
+        let replacements =
+            encode_ccsid_text(ccsid, "\u{10ffff}\u{10fffe}", LineEnding::Lf).unwrap();
+        assert_eq!(replacements.bytes, [0xfc, 0xfc, 0xfc, 0xfc]);
+        assert_eq!(replacements.substituted, 2);
+    }
+    assert_eq!(decode_ccsid_text(932, &[0xfe]).unwrap().text, "\\");
+    assert_eq!(
+        encode_ccsid_text(932, "\\", LineEnding::Lf).unwrap().bytes,
+        [0xfe]
+    );
+    assert_eq!(decode_ccsid_text(943, &[0x81, 0x60]).unwrap().text, "〜");
+    assert_eq!(decode_ccsid_text(943, &[0xfa, 0x4a]).unwrap().text, "Ⅰ");
+    let preferred = encode_ccsid_text(943, "Ⅰ", LineEnding::Lf).unwrap();
+    assert_eq!(preferred.bytes, [0xfa, 0x4a]);
+    assert_eq!(preferred.substituted, 0);
+    // UCM |2 is not a valid encode mapping: a backslash must not silently become SUB.
+    let backslash = encode_ccsid_text(943, "\\", LineEnding::Lf).unwrap();
+    assert_eq!(backslash.bytes, [0xfc, 0xfc]);
+    assert_eq!(backslash.substituted, 1);
 }

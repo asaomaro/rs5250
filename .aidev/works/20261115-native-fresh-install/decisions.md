@@ -30,3 +30,15 @@
 - 決定: T5でこれら旧bootstrap handlerを削除し、新規の小さな製品foundation資産をrepo内へ置く。healthz/静的配信と未実装境界だけでNodeなし起動を検査する。新機能UI/APIは後続。designの「暫定で旧bootstrapを残す」は撤回する
 - 理由 / 代替案: 名前だけ新UI用と読み替えて旧API応答を残すのはユーザーの不要互換削除指示に反する。元repo未buildでも新規利用者が起動できる構造が必要
 - 影響: T5対象にserver::handle、desktop起動probe、Linux/Windows launcher smoke/helper、fresh assetsを追加。旧WSwitness撤去と同taskでpaired変更。設計の補正を独立点検へ出す。T1の実装範囲は変わらない
+
+## D6: native変換の不正入力と置換を明示する
+- 背景: T2読解でlower Codec::decodeも旧版に合わせて不完全DBCSの末尾byteを黙って捨てていた。943 UCMの|2はroundtrip/fallbackではなくsubchar1用で、正常な変換表へ混ぜられない
+- 決定: lower便利decodeは不完全pairをFFFDで可視化する。~~text保存encodeは不正UTF16をInvalidText~~（保存入口の旧unit型はD7で撤回）。正常scalarのunmappableは一scalar一置換。932/943の未定義encodeはUCM既定subchar FCFCで置換/count1に統一し、|2を正常mappingへ採用しない。元の空出力やサロゲート単位の二重置換へ合わせない
+- 理由 / 代替案: 不正な末尾を黙殺すると情報を失う。低層codecの既存返却型Vecは維持し可視置換、textのResult境界では構文不正をerrorにする。subchar1も明示資料へ記録するが、正常decode/encode表の事実と置換policyを区別する
+- 影響: T2 native testsとcodec docへ反映。正常SO/SI/pair mappingは変えない。上位stream parserのchunk維持とは別の、一callで完結する便利decodeの仕様である
+
+## D7: 保存用text APIはStringにし、旧unit配列の入口を残さない
+- 背景: T2全consumer再確認でCcsidText/encode_ccsid_textはnormal tests以外に利用者が無い。保存用textのVecu16/&[u16]型は旧TS shape由来で、必要なraw wire型とは別だった
+- 決定: CcsidText.textはString、encode_ccsid_textは&strを受ける。D6の保存encodeで不正unitを検査する案を撤回し、型で不可能にする。decodeの不正UTFbyte検査とlower CodecのrawUTF16は維持。旧array adapter/overloadは作らない
+- 理由 / 代替案: 旧型を残して毎回Stringへ検査/変換するより、新規Rust製品の文字列を直接受ける方が小さく、無意味な旧互換入口も持たない。未定義scalarの置換countは維持し、文字情報を黙殺しない
+- 影響: T2 src/normal tests/capability consumerとscratch probeを新APIへ揃え、taskcheck第二roundで新API全体を再点検。旧lossy-unit変異は最終APIで入力自体が表現不能となるので最終mutation合格数に混ぜず、byte変換/末尾保持/置換の変異を最終形へ再実行する

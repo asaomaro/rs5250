@@ -23,7 +23,7 @@ base/ebcdic/scs/tn5250/server、通常test/examples、SCS共有GUI harness、tab
 ### charset
 - CCSID819は各byteを同じUnicodeへ、encode U0000–00FFのみ（他は置換）。Node由来819表を撤去
 - 932/943は各UCMからdecode/encode数値表を生成。decode flags0/3、encode0/1、roundtrip優先。singlebyteを先に判定、未定義/不完全pairはInvalidText。ASCIIを推測補完しない。encodeは未定義scalarをUCM subcharで置換しcountを増す。空文字への黙殺はしない
-- text保存入口は不正UTF16をInvalidTextで拒否。UTF8をlossy補修しない。lower codecのunmappableは一Unicode scalarにつき一置換（不正unitは各一置換）に統一。wire上のUTF16/DBCS状態は維持
+- 保存用text APIはString/&strとし不正UTF16配列を受ける入口を持たない（coding D7）。UTFbyte decodeは不正をInvalidTextで拒否しlossy補修しない。lower codecのunmappableは一Unicode scalarにつき一置換（不正unitは各一置換）に統一。wire上のUTF16/DBCS状態は維持
 - `can_encode_ccsid`は932/943もtrue、旧DecodeOnly errorを削除。encoding_rs依存を除く。生成器は旧Node oracleを必須入力にせず、数値資料とhash/方向/noticeを記録する。既存EBCDIC/OEM/300差分の実mappingは変更理由がないので維持
 ### TN
 - DeviceNameGeneratorからretry_plain引数/状態/next_device_name/helperを除去。固定名は固定名のままでretry=false。special token採番とentropyは維持。装置getterは生成成功後のcurrentだけ
@@ -46,7 +46,7 @@ base/ebcdic/scs/tn5250/server、通常test/examples、SCS共有GUI harness、tab
 ACSと実機が正典。userの新規ユーザー方針が過去TS互換要件に優先する。正常なCCSID alias、DBCS、substitute auth、特殊装置名、SCS物理幅/重ね/罫線/読みは維持。認可/秘密境界・stderr/noNode・原典表現を写さない規約を守る。
 
 ## エラー処理 / 異常系
-Unicode/未定義byteは明確なInvalidText、unmappable encodeは置換count。NaN/Infはmodel/HTML error。旧入力は本体で変換せず新schemaで拒否。失敗時cursor/token/device/history/出力の既存原子性とbudgetを維持。秘密は診断/fixtureへ入れない。
+不正なUTF/未定義MBCS byteは明確なInvalidText、unmappable encodeは置換count。NaN/Infはmodel/HTML error。旧入力は本体で変換せず新schemaで拒否。失敗時cursor/token/device/history/出力の既存原子性とbudgetを維持。秘密は診断/fixtureへ入れない。
 
 ## 受け入れ基準との対応
 - AC1: ユーザー指示を入力に親計画/規約の旧移行/API維持を撤回し、別converter方針へ統一

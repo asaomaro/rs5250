@@ -17,8 +17,8 @@ ACS正典のbyte/unit/auth/特殊装置名、SCS history/罫線/読みを維持�
       対象: `crates/base/src/{sql,log,errors,identifier,whitespace}.rs`, `lib.rs`, `tests/`, `crates/scs/src/{text,decoder}.rs`のwhitespace呼出のみ / 根拠: research A1, base-wire-audit; coding D4
       依存: なし
       AC: AC2, AC4, AC5
-- [ ] T2: 819とIBM932/943をnative変換へ直しJS文字列依存・旧生成条件を除去する
-      対象: `crates/ebcdic/src/{text,tables,codec}.rs`, `data/metadata.json`, Cargo manifest/lock, `scripts/generate-ebcdic-tables.py`, `tests/contracts.rs`, Unicode notice / 根拠: research A2 F4–F7
+- [x] T2: 819とIBM932/943をnative変換へ直しJS文字列依存・旧生成条件を除去する
+      対象: `crates/ebcdic/src/{text,tables,codec,catalog}.rs`, `data/metadata.json`, Cargo manifest/lock, `scripts/generate-ebcdic-tables.py`, `tests/contracts.rs`, Unicode notice / 根拠: research A2 F4–F7
       依存: T1
       AC: AC2, AC4, AC5
 - [ ] T3: TNの旧retry/平文拡張/JS表記/観測adapterを除きnative wire試験へ更新する

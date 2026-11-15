@@ -14,20 +14,6 @@
       "sha256": "32c49b6959bf3bcea966fc6bf6811c5cdce8cafcaefccbef5e6a9e426a3b5c57",
       "source": "packages/ebcdic/src/ccsid300.ts"
     },
-    "ccsid819-decode.bin": {
-      "bytes": 512,
-      "entries": 256,
-      "layout": "u16 little-endian[256]",
-      "sha256": "0048a1d8df12622c52e110e4bd0b4da053b1e0be5ba70d92c0233763d1be53f9",
-      "source": "oracle fixture text.single_byte.819"
-    },
-    "ccsid819-encode.bin": {
-      "bytes": 2048,
-      "entries": 256,
-      "layout": "sorted unique key/value u32 little-endian records (8 bytes)",
-      "sha256": "a7cfc90fa41c4d661fdce91d45eb89d0ff9553e24429a8be140a8d7a459c7d11",
-      "source": "oracle fixture text.single_byte.819"
-    },
     "cp1252-decode.bin": {
       "bytes": 512,
       "entries": 256,
@@ -183,23 +169,21 @@
       "source": "tools/gen-tables/ucm/ibm-939_P120-1999.ucm"
     }
   },
-  "generator_sha256": "9f47caebc06642868621944ca3775e9e8ccb22bc005168382778c77f0867c77a",
   "license": {
     "name": "Unicode License V3",
     "notice": "licenses/Unicode-3.0.txt",
     "scope": "Unicode/ICU-derived mapping data; original project OEM and CCSID300 numeric facts retain their source attribution"
   },
-  "oracle_input": {
-    "oracle_runtime": {
-      "icu": "78.3",
-      "node": "v26.13.1"
-    },
-    "sha256": "98ae6ac65a6c6f3bd2047070c1e44867a11ec11d1baf35bd8ed4014bd9bca9fe",
-    "source_commit": "c4b69ea4dd84aedf6a016b81a8656806d6867157"
+  "native_text": {
+    "819": "ISO8859_1 identity, no generated data",
+    "932_943": "metadata-mbcs.json",
+    "supersedes": "Node/ICU TextDecoder 819 and shared WHATWG Shift_JIS adapter; 20261115-native-fresh-install D2/D6"
   },
+  "original_generator_revision": "b678883:scripts/generate-ebcdic-tables.py",
+  "original_generator_sha256": "9f47caebc06642868621944ca3775e9e8ccb22bc005168382778c77f0867c77a",
+  "provenance_scope": "Unchanged EBCDIC/OEM/CCSID300 numeric assets; native text additions use metadata-mbcs.json. No build/runtime source-repository dependency.",
   "rules": {
-    "819_input": "explicit oracle observation only; no inferred Latin1 fallback",
-    "oem_and_819_duplicate_priority": "first byte wins",
+    "oem_duplicate_priority": "first byte wins",
     "runtime_patches": "930/939 apply decode diff only; 300 applies decode and encode diffs; 1399/16684 remain unpatched",
     "ucm_decode_flags": [
       0,

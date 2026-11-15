@@ -76,9 +76,14 @@ pub const TEXT_CCSIDS: &[CcsidDescriptor] = &[
         writable: true,
     },
     CcsidDescriptor {
+        ccsid: 932,
+        label: "932 (IBM 日本語 Shift_JIS)",
+        writable: true,
+    },
+    CcsidDescriptor {
         ccsid: 943,
-        label: "943 (Shift_JIS)",
-        writable: false,
+        label: "943 (IBM 日本語 Shift_JIS)",
+        writable: true,
     },
 ];
 
