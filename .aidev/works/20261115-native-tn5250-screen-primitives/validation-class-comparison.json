@@ -1,0 +1,1635 @@
+{
+  "scope": "actual ACS char predicates plus existing automation preprocessing and codec; not keyboard/host validation",
+  "cases": [
+    {
+      "ccsid": 37,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        65
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 37,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        233
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 37,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        201
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 37,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        65345
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 37,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        65313
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 37,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        945
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 37,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        1040
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 37,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        49
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 37,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        65297
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 37,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        1633
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 37,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        55349,
+        57304
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 37,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        0
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 37,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        9
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 37,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        160
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 37,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        12288
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 37,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        65
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 37,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        233
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 37,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        201
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 37,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        65345
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 37,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        65313
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 37,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        945
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 37,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        1040
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 37,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        49
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 37,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        65297
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 37,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        1633
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 37,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        55349,
+        57304
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 37,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        0
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 37,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        9
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 37,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        160
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 37,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        12288
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 37,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        65
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 37,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        233
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 37,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        201
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 37,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        65345
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 37,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        65313
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 37,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        945
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 37,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        1040
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 37,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        49
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 37,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        65297
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 37,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        1633
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 37,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        55349,
+        57304
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 37,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        0
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 37,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        9
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 37,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        160
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 37,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        12288
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 939,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        65
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 939,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        233
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 939,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        201
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 939,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        65345
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 939,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        65313
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 939,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        945
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 939,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        1040
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 939,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        49
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 939,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        65297
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 939,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        1633
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 939,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        55349,
+        57304
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 939,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        0
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 939,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        9
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 939,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        160
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 939,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        12288
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 939,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        65
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 939,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        233
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 939,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        201
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 939,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        65345
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 939,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        65313
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 939,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        945
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 939,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        1040
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 939,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        49
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 939,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        65297
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 939,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        1633
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 939,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        55349,
+        57304
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 939,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        0
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 939,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        9
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 939,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        160
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 939,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        12288
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 939,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        65
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 939,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        233
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 939,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        201
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 939,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        65345
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 939,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        65313
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 939,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        945
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 939,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        1040
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 939,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        49
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 939,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        65297
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 939,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        1633
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 939,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        55349,
+        57304
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 939,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        0
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 939,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        9
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 939,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        160
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 939,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        12288
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 1399,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        65
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 1399,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        233
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 1399,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        201
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 1399,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        65345
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 1399,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        65313
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 1399,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        945
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 1399,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        1040
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 1399,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        49
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 1399,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        65297
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 1399,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        1633
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 1399,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        55349,
+        57304
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 1399,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        0
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 1399,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        9
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 1399,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        160
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 1399,
+      "class": "alpha",
+      "ffw": 16640,
+      "units": [
+        12288
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 1399,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        65
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 1399,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        233
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 1399,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        201
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 1399,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        65345
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 1399,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        65313
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 1399,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        945
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 1399,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        1040
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 1399,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        49
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 1399,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        65297
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 1399,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        1633
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 1399,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        55349,
+        57304
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 1399,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        0
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 1399,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        9
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 1399,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        160
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 1399,
+      "class": "numeric",
+      "ffw": 17152,
+      "units": [
+        12288
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 1399,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        65
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 1399,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        233
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 1399,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        201
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 1399,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        65345
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 1399,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        65313
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 1399,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        945
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 1399,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        1040
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": true,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 1399,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        49
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 1399,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        65297
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 1399,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        1633
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": true,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 1399,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        55349,
+        57304
+      ],
+      "original_accepts": false,
+      "acs_class_accepts": false,
+      "codec_maps": false,
+      "target_accepts": false
+    },
+    {
+      "ccsid": 1399,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        0
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 1399,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        9
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 1399,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        160
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    },
+    {
+      "ccsid": 1399,
+      "class": "digits",
+      "ffw": 17664,
+      "units": [
+        12288
+      ],
+      "original_accepts": true,
+      "acs_class_accepts": true,
+      "codec_maps": true,
+      "target_accepts": true
+    }
+  ],
+  "original_runs": 2
+}

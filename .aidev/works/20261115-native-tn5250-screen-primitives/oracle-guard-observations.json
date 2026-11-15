@@ -1,0 +1,28 @@
+{
+  "rejections": [
+    "missing",
+    "one",
+    "extra",
+    "existing",
+    "inside",
+    "source-alias",
+    "parent-alias",
+    "load-model",
+    "field-projection",
+    "foreign-field",
+    "column-preparation",
+    "restore",
+    "serialize",
+    "coverage",
+    "coverage-args",
+    "tag-roundtrip"
+  ],
+  "count": 16,
+  "canary_unchanged": true,
+  "original_output_absent": true,
+  "mutation_outputs_absent": true,
+  "production_source_sha256": {
+    "generate.mjs": "1c52e6fb53d5361c990f2d59d632f5a9f1e28ee2eeebc83b7caf482a7dd10582",
+    "cases.mjs": "49382aa2d7974a1a19b8c8bfbb6f1e71d7ab290879b49f763d9a64d315be7fd9"
+  }
+}

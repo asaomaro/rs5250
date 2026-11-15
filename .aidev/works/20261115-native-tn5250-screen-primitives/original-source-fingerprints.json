@@ -1,0 +1,105 @@
+{
+  "source_commit": "c4b69ea4dd84aedf6a016b81a8656806d6867157",
+  "files": [
+    {
+      "path": "packages/tn5250/src/screen/types.ts",
+      "bytes": 21310,
+      "sha256": "31d81743097e57e32770fc1c22c89ab2c7bce3851e09b647413b4cda588faff4"
+    },
+    {
+      "path": "packages/tn5250/dist/screen/types.js",
+      "bytes": 189,
+      "sha256": "a522bab51f34ce91477a1692958062f76c2246c4511e324d50dae23433c081af"
+    },
+    {
+      "path": "packages/tn5250/src/screen/attributes.ts",
+      "bytes": 3341,
+      "sha256": "aaf5e0b36a0ce0638802ed838d022382423619ada384ac3700759831aca3d5c9"
+    },
+    {
+      "path": "packages/tn5250/dist/screen/attributes.js",
+      "bytes": 3065,
+      "sha256": "c73db7c5e83dace97c723c4126de250ddd7a420179984463f9010750df381565"
+    },
+    {
+      "path": "packages/tn5250/src/screen/attr-sentinel.ts",
+      "bytes": 8744,
+      "sha256": "cd27b908c158972be08d9b2a4fea5fed88a677075c862049f212a413376bfdb7"
+    },
+    {
+      "path": "packages/tn5250/dist/screen/attr-sentinel.js",
+      "bytes": 8577,
+      "sha256": "84161d51e2ee4246827e1af46643fcf732b2c63c6fc9fef96eac179f134baf68"
+    },
+    {
+      "path": "packages/tn5250/src/screen/search.ts",
+      "bytes": 18969,
+      "sha256": "3cca66152860ac9fa566065fae2105048249bb628c8b87864c1e9286478b4ec0"
+    },
+    {
+      "path": "packages/tn5250/dist/screen/search.js",
+      "bytes": 16751,
+      "sha256": "6f0f9799e4ae00baf5904750fb132f8b0c67f9d8443c887e0b48de8a6d79f6a8"
+    },
+    {
+      "path": "packages/tn5250/src/screen/field-validate.ts",
+      "bytes": 10959,
+      "sha256": "421db98c66cdc2dedcd0753d3d3d935e423b8685719b94db373461a38aaf4e97"
+    },
+    {
+      "path": "packages/tn5250/dist/screen/field-validate.js",
+      "bytes": 10846,
+      "sha256": "5dbb31b3bf332d5940cf0879ede8921689e975efc71b2546f047ee89a612618a"
+    },
+    {
+      "path": "packages/tn5250/src/screen/column-separator.ts",
+      "bytes": 2072,
+      "sha256": "a2603a9df63edfbfdf0c28461ce0bdf38926c531ab40d12b056f28a93c28b86a"
+    },
+    {
+      "path": "packages/tn5250/dist/screen/column-separator.js",
+      "bytes": 1252,
+      "sha256": "8c83f354da1d27ad568e0de584c3c891afbc3eae08afb697f762664f8914505b"
+    },
+    {
+      "path": "packages/tn5250/src/screen/buffer.ts",
+      "bytes": 110842,
+      "sha256": "0bcf4c78d228abd874ab329ca756dca32646a008acd411c8ac0aaa554bb170ef"
+    },
+    {
+      "path": "packages/tn5250/dist/screen/buffer.js",
+      "bytes": 106684,
+      "sha256": "ca530ccd058bb53090633100f8f8a46174e81c5079282b239a97540f6f1107ef"
+    },
+    {
+      "path": "packages/tn5250/src/browser.ts",
+      "bytes": 5178,
+      "sha256": "5995a6feebc15160f094238c36255e3b1189519f293a4299424f4b562a9c902a"
+    },
+    {
+      "path": "packages/tn5250/dist/browser.js",
+      "bytes": 4893,
+      "sha256": "d6e1cff57be9561eaedefdf428345c41e8674cde1e6f51168fa4e0a3ea83d6c0"
+    },
+    {
+      "path": "packages/tn5250/src/index.ts",
+      "bytes": 3578,
+      "sha256": "7dfb5eb6156639f0deddeac04f47adcfd9b92fb6f1a7de89ebddbcb62be0b78c"
+    },
+    {
+      "path": "packages/tn5250/dist/index.js",
+      "bytes": 2279,
+      "sha256": "756a53de6ef6c4eb73b3c8caf282c934943faf1a17a0f71851fe8cd0c907bcc0"
+    },
+    {
+      "path": "packages/tn5250/src/protocol/constants.ts",
+      "bytes": 10705,
+      "sha256": "17685601e1c162920ea897d7291b0fc1a4fbd96c36a9cee22082b6f506d84303"
+    },
+    {
+      "path": "packages/tn5250/dist/protocol/constants.js",
+      "bytes": 10973,
+      "sha256": "af6e6baea58c94ca6a682c9e513d80133d3ac871844815118be8baa87ee4cd3d"
+    }
+  ]
+}

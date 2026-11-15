@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "source_fixture_sha256": "4a07f7f633fb68b4e91b0ab7d069321c60c4f3e57cf4ba9d6ef49fcb73a0b722",
+  "fixture_bytes": 23175134,
+  "cases": 36052,
+  "models": 33,
+  "groups": {
+    "attributes": 265,
+    "sentinels": 867,
+    "positions": 125,
+    "navigation": 23453,
+    "search": 2158,
+    "validation": 8659,
+    "columns": 525
+  },
+  "scopes": {
+    "original_replay": 34561,
+    "js_observation": 51,
+    "intentional_correction": 1440
+  },
+  "operations": {
+    "attributes": {
+      "decode_attribute": 264,
+      "attribute_identity": 1
+    },
+    "sentinels": {
+      "sentinel_byte": 256,
+      "keep_markers": 256,
+      "strip_sentinels": 262,
+      "point_helpers": 34,
+      "split_roundtrip": 22,
+      "split_tail": 1,
+      "sentinelByte": 4,
+      "attrSentinelByte": 4,
+      "splitLeadChar": 4,
+      "rawSentinel": 6,
+      "attrSentinel": 6,
+      "keepNarrow": 6,
+      "keepWide": 6
+    },
+    "positions": {
+      "screen_length": 7,
+      "pos_to_row_col": 45,
+      "row_col_to_pos": 73
+    },
+    "navigation": {
+      "navigation_at": 23139,
+      "progression_at": 123,
+      "field_info": 55,
+      "field_by_id": 136
+    },
+    "search": {
+      "screen_text": 16,
+      "find_all_text": 252,
+      "field_in_row_with": 1008,
+      "field_after_label": 882
+    },
+    "validation": {
+      "validate_field_content": 6628,
+      "is_dbcs_only": 5,
+      "self_check_digit_ok": 2026
+    },
+    "columns": {
+      "column_separator_runs": 525
+    }
+  },
+  "correction_groups": {
+    "geometry-safety": 2,
+    "diagnostic-redaction": 36,
+    "snapshot-privacy": 2,
+    "unicode-shift-class": 1400
+  },
+  "targets": {
+    "attributes": 32,
+    "sentinel_bytes": 256,
+    "keep_markers": 256,
+    "acs_classifier_units_per_kind": 65536,
+    "acs_classifier_allowed": [
+      2812,
+      375,
+      371
+    ],
+    "prepared_selfcheck": 1400,
+    "navigation_positions": 13440,
+    "navigation_internal_next_exceptions": 8,
+    "shift_positions": 7680,
+    "shift_backward_exclusions": 4,
+    "unicode_targets": 1400,
+    "unicode_outcomes_changed": 225,
+    "unicode_new_accepts": 98,
+    "unicode_later_error": 127,
+    "unicode_old_equal": 1175,
+    "column_runs": 525,
+    "privacy_rejections": 2,
+    "geometry_rejections": 2,
+    "ambiguous_projection": 36
+  },
+  "target_count_note": "Stored goal/input counts are not product passing tests; classifier units, navigation positions and multiple direction checks are separate units.",
+  "type_inventory": {
+    "declarations": 20,
+    "interfaces": 13,
+    "aliases": 7,
+    "members": 117
+  },
+  "source_fingerprints": 127,
+  "collection_modules": {
+    "generate.mjs": "1c52e6fb53d5361c990f2d59d632f5a9f1e28ee2eeebc83b7caf482a7dd10582",
+    "cases.mjs": "49382aa2d7974a1a19b8c8bfbb6f1e71d7ab290879b49f763d9a64d315be7fd9"
+  },
+  "known_limits": {
+    "reversed_fft": "ACS table was populated through reflection; host construction and definition order are unverified. Layout7 has1919 differing positions; retain source helper order as pure query, not full keyboard parity.",
+    "shift_origin": "Actual PS Backtab at zero-based0 throws with controlled DBCS flag; full dispatcher/host behavior unverified. Pure query preserves original wrap; four cases excluded from ACS backward comparison.",
+    "raw_selfcheck": "Do not compare raw ACS field directly to JS-trimmed public value; both raw/prepared results retained.",
+    "runtime": "ACS classes use actual installed Java21 BMP Character predicates; do not silently replace with Rust Unicode tables.",
+    "progression_stuck": "Eight next-position results are internal ACS range exceptions projected to original helper retaining the input position. This is not a measurement of the full dispatcher cursor result."
+  }
+}
