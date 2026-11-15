@@ -11,6 +11,11 @@ mod field;
 mod frame;
 pub mod limits;
 mod projection;
+mod text;
+mod text_tables;
+#[cfg(test)]
+mod text_tests;
+mod unicode_width;
 mod write;
 use crate::{
     screen::{limits::ScreenLimits, model::Screen},
@@ -71,6 +76,9 @@ impl DisplayState {
     }
     /// Create bounded normal geometry with actual initial all-zero host state, not an implicit CLEAR.
     pub fn new(config: DisplayConfig, limits: DisplayLimits) -> Result<Self, DisplayError> {
+        if !text_tables::supports(config.ccsid) {
+            return Err(DisplayError::Encoding);
+        }
         ts5250_ebcdic::codec_for_ccsid(config.ccsid).map_err(|_| DisplayError::Encoding)?;
         let mut ledger = Ledger::new(limits, 0)?;
         let frame = Frame::new(&limits, &mut ledger)?;
@@ -90,7 +98,7 @@ impl DisplayState {
         self.limits
             .check(DisplayResource::RetainedBytes, retained)?;
         let mut ledger = Ledger::new(limits, retained)?;
-        projection::project(&self.frame, self.config, &limits, &mut ledger)
+        projection::project(&self.frame, &limits, &mut ledger)
     }
 }
 
@@ -177,33 +185,30 @@ mod tests {
         assert_eq!(state.frame.fields.len(), 0);
     }
 
-    /// SBCS SO/SI retain literal host identities but display spaces; mixed DBCS is never silently reinterpreted.
+    /// The private translated owner is exercised through real runs rather than by mutating host bytes alone.
     #[test]
-    fn physical_projection_preserves_host_bytes_and_rejects_unsupported_contexts() {
+    fn physical_projection_preserves_host_bytes_and_translated_shift_structure() {
         let limits = DisplayLimits::default();
-        let mut state = DisplayState::new(config(37), limits).unwrap();
-        state.frame.cells[0].host = 0x0e;
-        state.frame.cells[1].host = 0x0f;
-        state.frame.cells[2].host = 0xc1;
-        let screen = state.screen(&limits.screen).unwrap();
-        let public = screen.snapshot(&limits.screen).unwrap();
-        for (i, ch) in [(0, ' '), (1, ' '), (2, 'A')] {
-            assert!(
-                matches!(public.cells()[i].content,PublicContent::Glyph{ch:value,..} if value==ch)
-            );
-        }
-        assert_eq!(state.frame.cells[2].host, 0xc1);
-        assert!(!format!("{state:?}").contains("193"));
-        for ccsid in [939, 1399] {
+        for ccsid in [37, 939, 1399] {
             let mut state = DisplayState::new(config(ccsid), limits).unwrap();
-            state.frame.cells[0].host = 0x0e;
+            let record = crate::protocol::gds::build_record(
+                2,
+                &[4, 17, 0, 0, 14, 15, 193],
+                crate::protocol::gds::RecordOptions::default(),
+            )
+            .unwrap();
+            let screen = state.apply_record(&record).unwrap().screen;
+            let public = screen.snapshot(&limits.screen).unwrap();
+            assert_eq!(public.cells()[0].content, PublicContent::ShiftOut);
+            assert_eq!(public.cells()[1].content, PublicContent::ShiftIn);
             assert!(matches!(
-                state.screen(&limits.screen),
-                Err(DisplayError::UnsupportedFeature(
-                    error::UnsupportedFeature::DbcsProjection
-                ))
+                public.cells()[2].content,
+                PublicContent::Glyph { ch: 'A', .. }
             ));
+            assert_eq!(state.frame.cells[2].host, 193);
+            assert!(!format!("{state:?}").contains("193"));
         }
+        let mut state = DisplayState::new(config(37), limits).unwrap();
         state.frame.cells[0].marker = Some(DisplayAttribute::new(0x27).unwrap());
         assert!(matches!(
             state.screen(&limits.screen),
@@ -247,15 +252,18 @@ mod tests {
         assert!(state.screen(&limits.screen).is_ok());
         let mut state = state;
         state.frame.fields = vec![FrameField {
+            either_active: false,
             spec: FieldSpec {
                 start: 0,
                 len: 1,
+                input_len: 1,
                 ffw: Ffw::new(0),
                 attribute: DisplayAttribute::new(0x27).unwrap(),
                 dbcs: DbcsType::None,
                 continued: ContinuedSegment::None,
                 progress: Progression::To(255),
                 unicode: None,
+                max_return_bytes: None,
                 self_check: None,
             },
         }]
@@ -272,7 +280,7 @@ mod tests {
                 ..
             }))
         ));
-        assert_eq!(size_of::<FrameField>(), size_of::<FieldSpec>());
+        // Private field state also owns Either activation; its size is accounted as FrameField, not public metadata.
         assert!(size_of::<PhysicalCell>() > 0);
     }
 

@@ -61,12 +61,43 @@
 
 - F31: F30の全byte比較でmixed930/939/1399は先頭07のTextもspaceになると判明した（37/273はDEL、独立CodePage07は全5CCSIDでDEL）。rootがPS.processTranslate/translatePlaneを直読し、mixedは書換済みHost20を再翻訳する経路と確認。D13の「DEL表示はACSに一致」という主張を37/273へ限定し、mixed3はraw07と意味DELの両方を捨てるACSへの限定情報保持例外とする。その他byte/位置へ例外を広げない
 
-- F32: rootがWEC/ackのDS・PS・Save5250を再直読しbytecodeも照合。PS.saveMsgLinePositionはMsgLinePosとSBAを開始位置へ設定してからsaveScreenInfo、次に消去する（bytecode offset0..33）。CFRはこの代入を後のfor初期化へ移しており、その順で読むと負index保存を誤推測する。DS.processWriteErrorCodeの通常WTD呼出し欠落と同じく、bytecodeと実コア結果を上位にする。保存はCOLS長のflat物理領域/home/旧pending readで、cursor/lock/insert/field tableはackで戻さない。code4byteの先読みはoptional IC3/attr1の後、次がESCでなければwhole record内4byteを要求する。本文1byteだけの配列例外をnativeへ持ち込まない
+- F32: rootがWEC/ackのDS・PS・Save5250を再直読しbytecodeも照合。PS.saveMsgLinePositionはMsgLinePosとSBAを開始位置へ設定してからsaveScreenInfo、次に消去する（bytecode offset0..33）。CFRはこの代入を後のfor初期化へ移しており、その順で読むと負index保存を誤推測する。DS.processWriteErrorCodeの通常WTD呼出し欠落と同じく、bytecodeと実コア結果を上位にする。保存はCOLS長のflat物理領域/home/旧pending readで、cursor/lock/insert/field tableはackで戻さない。~~code4byteの先読みはoptional IC3/attr1の後、次がESCでなければwhole record内4byteを要求する。本文1byteだけの配列例外をnativeへ持ち込まない~~（F37/F40・D22により撤回。exact配列観測器の制限を実受信の制約と誤認していた）
 - F33: GDScontrol17caseを二JVM確認（acs-gds-control-observations）。invite1/3のflag1 00/08/10/18でpending6/6/9/7、read_imm0。9はpending9にしてlatchを保つ。GDS6は即時intent後latch6、7は0となる。source sendAllは7/83時にread_immを0へ戻し、72は保持する。Cancel10はpending0、返却shapeはLL10/opcode10/flags1=0/flag2=0/body0。既存builderのCLIENT_FLAG2は一律規則ではない。noop/message-light/cancelはprocessCommandの文脈初期化を呼ばない。受信DSparams/misc startup等は別の明示境界とする
 - F34: MDT lifecycle14caseを二JVM確認（acs-mdt-lifecycle-observations）。FFW0800とphysical FieldPlaneのMDTbitは独立。CFはordinary flagを足しMDTbitを残す。exact reuseでFFW4800→4000でもphysical bitは残る。literal上書き後のresetはFFW4800を消さない。start0はsetMDTがphysical bitを立てず、WCC1のerase+reset後でもFFW4800を保つ経路がある。before-start reuseのMDT OR位置はincoming SBAで、旧field.start-1でない。SBA1,0 SFは旧cell0のFieldPlaneが非zeroなら消し、Host20/27を保持する。これを描画markerとMDT/他field flagの別状態として表す
 - F35: 非空の3行を持つmessage region10caseを二JVM確認（acs-message-region-observations）。row23のcol5/75は1764/1834から80セルを保存し行を跨ぐ。row24ではcol5/75も保存位置と書込SBAの両方を1840へclampし、ackは同じ位置へ80セルを戻す。CFはerror/messageを保持し、CUは解除する。model5のCUALTがmessage中にgeometryを変えるとACS配列例外となり部分状態が残る。nativeはatomic typed失敗へ限定する。nested WECは前のmessageを上書き保存してackで古いerror表示を戻し、元の保存が残る。このworkの単一領域契約では明示Unsupportedにし、暗黙の上書きへしない
 
 - F36: T5 freeze後にrootがDS.processWCC2/processPassthruを再照合。WCC2の外部効果はMWoff2→MWon1→Alarm4で、先のpacketのbit列挙順を実行順と読めない。Cancelはpending_read0だけでなくPS read-pending flagもfalseにする。GDS6/7はbodyが空でもprocessCommandを呼ぶためrecord文脈をresetする。これらはroot提供のsource factsとして独立点検へ渡し、WCC effect順をmust1で受けた。builderによるCancel構築もD15の単一ownerへ揃える
+
+
+- F37: T6の部分上書き171caseで、直接processCommandへexact長配列を渡すと38caseが先読み配列例外となった。実GDS tokenizeData経路は内部savebuffを使い、171caseを二JVMで取り直すと例外0。別のpadded command経路でも二run、Host/Text/Field/DBCS/Unicode・欄・SBA・sense・例外の差0だった。追跡acs-unicode-partial-observationsは実GDS結果である。tokenizerReturnを命令消費長とは主張しない
+- F38: Unicode fallbackはPS.addUnicodeCharとCodePage変換の実手順を二JVM、37/273/930/939/1399の全65536unitで確認した。surrogateは4040、000Eは0E00、通常変換の先頭6Fは4040へ置換される。numeric fallbackRangesと各14点の独立PS sampleを保存した。generic codecのfallbackを代用しない。追加alias測定はvendor converter初期化に失敗したため未確認のまま対象から除外した
+- F39: 表示DBCS変換を全65536pair×5CCSIDで二JVM確認し、acs-dbcs-display-observationsへ連続範囲の数値だけを保存した。補助文字は実際のhigh/low overloadを組み合わせ、unpaired値をscalarとして偽らない。930/939/1399の0F0E/0F0Fはsource例外で表の-1とsourceExceptionsへ区別しており、正常scalarへ埋めない。1399には補助面scalarの範囲303個がある。1C1C/1E1EのPS個別処理はこの表とは別である。FullUnicodeのSOSI処理はSBCS37/273も対象になる
+- F40: 実GDSで通常WECの本文0..4byteと拡張WECの1桁指定/本文0..4byteを37/939で二JVM観測（計20case、全一致）。通常本文1..4byteはsense0でAを表示し、0byteだけsense268763425。拡張は全例外無しで0byte時はpaddingのspaceが表示される。nativeでは実本文を欠く入力をtyped拒否する一方、1..3byteの正当な本文を4byte未満という理由で拒否しない。F32のunused errortext先読み主張をD22で破棄する
+- F41: Field5250のUnicode入力終了位置は宣言長の半分だけ現在Textを辿り、FFFFは1桁進行、canonical wideは2桁、narrowは1桁進行かつ終了位置を1縮める。宣言長8の空/Latin欄は入力長4、混在例は7となり、消去すると4へ戻る。max return byte数はこの式へ入らない。秘匿は宣言長、入力lookup/eraseは動的入力範囲を使う
+
+
+- F42: rootがPS.processTranslate/translatePlane/trackDBCSUpdatePos/addChar/addUnicodeChar/setExtendedAttributeを再直読。翻訳は全frameでなくdirty半開区間で、呼出後に未設定へ戻る。通常addCharは書込範囲を登録し、DBCSsessionでSO/SIや既存DBCS/Field roleへ触ると[0,Size-1)も登録、DBCSsessionでは直後に翻訳する。WEA05は[current,Size)を登録し末尾を含む。Unicode書込はTextを直接更新し、書込後のDBCS/Fieldが非zeroなら[0,Size-1)を登録する。wide自身がDBCS roleを作るためDBCSsessionのfresh wideも対象となる。narrowは既存DBCS roleを消さない。先の「既存roleへの接触時だけ」という要約を原典2273以降の事後走査に従って訂正する。endOfRecordは常に翻訳を呼ぶがattribute伝播だけの呼出は翻訳しない。末尾Textが0の例とspaceの例の差は一律全画面scanのoff-by-one補正で潰せない
+
+- F43: dirty区間と翻訳済み値のrecord境界保持を、実GDS2record連続×30case（5CCSID、SOSIの片側上書き/Unicode漢字の片側上書き/EA/補助文字の部分上書き）で二JVM確認した。例外0/sense非zero0、全結果一致。各record後PS/DS endOfRecordを呼ぶ。数値はacs-text-sequence-observationsへ保存し、1recordに命令をまとめた比較だけで保持状態の正しさを主張しない
+
+- F44: SF Only/PureのPS.addFieldToFFT本体、putSO/SI/putSBChar、setDBCS12にはdirty登録/翻訳実行が無い。先行/終端属性更新が既存DBCS roleへ触れた場合の登録は別である。WDSF odd本文1/2/3byte×3CCSIDを実GDSと独立padded経路の計9caseで比較し、planes/SBA/sense/例外は一致、例外0/sense非zero0。奇数の最終byteは消費されるがTextへ現れず、2byteと3byteの結果が同じだった（acs-odd-unicode-observations）。nativeはD24で情報損失を伴う受理に合わせず固定失敗へ閉じる
+
+- F45: FullUnicode=true条件の通常1byte表示を5CCSID×256byteで二JVM再観測した（acs-full-unicode-byte-observations、全一致、例外0）。先頭07は37/273でもHost20/Textspaceへ変わる。F31の「mixedだけ」の限定はFullUnicode無効時の条件付き観測で、新canonicalでは全5CCSIDに先頭07の情報破棄がある。D13のnative raw07/DEL保持という限定例外を維持し、全条件でACS完全一致とは書かない。独立sb2uniは07→DELなので失われた意味を同じ計測内で確認出来る
+
+- F46: 短い通常WEC本文1..3byteへ属性又は先頭ICを付けた場合も、37/939で計18case二JVM一致・例外0/sense非zero0を確認した。公開native短message回帰の表示位置期待をこの実GDS結果で照合した（acs-short-message-prefix-observations）。ackの元画面復元と真の切断拒否はnative直接試験で別に検証する
+
+- F47: SF Only/Pureの初期化終端はPS.addFieldToFFTでgetEndPosを使うためUnicode併用時も動的入力終端となる。別の終端attributeはgetDisplayLengthで宣言長を使う。37/939/1399×None/Only/Pure/Either/Open×空/Latin4unit/漢字2unitの45caseを実GDS二JVMで確認し全一致・例外0/sense非zero0（acs-unicode-field-mode-observations、NLSも取得）。宣言len8の空欄end4と漢字end6、939 Pure+LatinのNLSにより変換後end6となる差を保存した
+
+- F48: 部分上書きnumericのwide_roll_37差を受けrootがPS.processRoll両方向を再直読した。Host/Text/Field/styleは移動するがDBCS/NLSはDBCSsessionでのみ移動し、FullUnicodeだけの37/273では移動先の値を保持する。Unicode roleは全modeで非移動、dirty登録/翻訳も無い。FullUnicodeを全条件のDBCSsession代替とみなさない
+
+- F49: rootがPS.setDBCS12 bytecode48..62を確認し、対象桁数が奇数なら末尾の未完Leadを8へ置換することを確定した。宣言len6/10のUnicode欄では入力長3/5となりOnly内側/Pure全体が奇数になる。939/1399×Only/Pure×len6/10の8caseを実GDS二JVM確認し全一致・例外0/sense非zero0、末尾role8が見えた（acs-unicode-odd-field-span-observations）。宣言長が偶数という作成制約で現在の入力occupationも偶数と推測しない
+
+- F50: T6独立点検の候補を受け、rootがPS.writeExtAttribute/addCharとField5250のEitherFieldDBCSOnを再直読。extNLS activeはPSが独立boolで保持し、WEA129でtrue、128でfalse、WEA0では変更しない。原典内の代入箇所は初期false/WEA129/128のみで、CU/CFで独立flagをresetする代入は無い。通常byte runはNLS129の位置に書くと、extNLS inactiveかつrun-start欄がPureでなければbegin markerを消す。WEA128のSBA0はactive時だけplane末尾へwrap、inactiveなら原典は負index例外。Either欄は開始位置へのSOだけでなくSI書込でもactive=trueになり、後で先頭byteを上書きしても値は保持される。eraseはこのboolを使い、現在の先頭host==SOで代用しない。939/1399×6経路の12caseを実GDS二JVMで一致確認（acs-retained-text-control-observations、extNlsActiveと欄tupleの4番目EitherActiveも取得）。inactiveのSBA0/end二例はsource例外でnative typed失敗へ閉じる
+- F51: SF前方reuseの初期化位置を939/1399×Only/Pureの4case、各2record・二JVMで確認した（acs-forward-field-text-observations、全一致・例外0/sense非zero0）。既存欄start82/end87の前方incoming start2からreuseしてもSO/SI又はNLSの初期化は旧start82/end87へ行われる。incoming attributeは新しい物理位置へ書くことと、欄の初期化範囲は分ける。F14/F47をこの具体的な経路で補強する
+
+- F52: empty WDSFもPS.addUnicodeChar末尾のSBA moduloへ到達する。rootが37/939/1399のEA最終桁でSBA1920→空UTF16 WDSF→通常Aを実GDS/独立padded経路で比較、Host/Text/SBA/sense/例外が一致し、例外0/sense非zero0でAがcell0・SBA1となる（acs-empty-unicode-end-observations）。空本文を無条件no-opとして位置の正規化まで飛ばさない
+
+- F53: WEA endのSBA0特例でも、PS.writeExtAttributeの入口はcurrSBA>=Sizeを先に拒否する。rootが939/1399のEA最終→SBA1920→WEA05/end128を実GDSと独立padded経路で比較し、例外無し・sense268763434・SBA1920で一致した（acs-wea-past-end-observations）。Sizeの位置を末尾セルへ丸めて成功にしない。SBA0のactive wrapとSBA=Sizeの拒否は別条件である
 
 ## 影響範囲
 既存wire ownedイベントとscreen private model/field/limits、ebcdicのraw codec。実物の内部アンカーは別担当が調査中。元Node API/JSON形は維持対象ではない

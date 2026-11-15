@@ -1,7 +1,7 @@
 use ts5250_tn5250::{
     datastream::{
         DisplayConfig, DisplayState,
-        error::{DisplayError, DisplayResource as D, UnsupportedFeature},
+        error::{DisplayError, DisplayResource as D},
         limits::DisplayLimits,
     },
     protocol::gds::{RecordOptions, build_record},
@@ -106,19 +106,16 @@ fn fcw_metadata_and_stage_boundaries_are_explicit() {
     let f = &a.screen.fields()[0];
     assert_eq!(f.progress, Progression::Sequential);
     assert_eq!(f.unicode.unwrap().ccsid, 1200);
-    assert_eq!(f.unicode.unwrap().max_return_bytes, Some(8));
+    assert_eq!(f.max_return_bytes, Some(8));
     assert_eq!(f.self_check, Some(SelfCheck::Mod10));
-    let before = text(&s);
-    assert!(matches!(
-        s.apply_record(&record(&[4, 17, 0, 0, 29, 64, 0, 146, 0, 147, 8, 32, 0, 4])),
-        Err(DisplayError::UnsupportedFeature(
-            UnsupportedFeature::FieldControl
-        ))
-    ));
-    assert_eq!(text(&s), before);
+    let mut independent = state(l);
+    let a = independent
+        .apply_record(&record(&[4, 17, 0, 0, 29, 64, 0, 146, 0, 147, 8, 32, 0, 4]))
+        .unwrap();
+    assert_eq!(a.screen.fields()[0].unicode, None);
+    assert_eq!(a.screen.fields()[0].max_return_bytes, Some(8));
     let unsupported: Vec<Vec<u8>> = vec![
-        vec![4, 17, 0, 0, 21],
-        vec![4, 17, 0, 0, 18, 5, 129],
+        vec![4, 17, 0, 0, 18, 6, 129],
         vec![4, 17, 0, 0, 29, 64, 0, 128, 0, 32, 0, 4],
         vec![4, 17, 0, 0, 1, 1, 128],
     ];
@@ -138,12 +135,13 @@ fn fcw_metadata_and_stage_boundaries_are_explicit() {
         l,
     )
     .unwrap();
-    assert!(matches!(
-        s.apply_record(&record(&[4, 17, 0, 0, 29, 64, 0, 130, 0, 32, 0, 4])),
-        Err(DisplayError::UnsupportedFeature(
-            UnsupportedFeature::DbcsProjection
-        ))
-    ));
+    let applied = s
+        .apply_record(&record(&[4, 17, 0, 0, 29, 64, 0, 130, 0, 32, 0, 4]))
+        .unwrap();
+    assert_eq!(
+        applied.screen.fields()[0].dbcs,
+        ts5250_tn5250::screen::field::DbcsType::Only
+    );
 }
 
 /// Malformed headers, complete-but-truncated operands, invalid positions and unsupported tails roll back the whole call.
@@ -169,6 +167,7 @@ fn refused_records_preserve_source_state_and_do_not_return_partial_screen() {
         vec![4, 17, 0, 0, 193, 16, 0, 4, 194],
         vec![4, 17, 0, 0, 193, 29, 64],
         vec![4, 17, 0, 0, 193, 4, 255],
+        vec![4, 17, 0, 0, 21],
     ] {
         let bytes = record(&body);
         let original = bytes.clone();
@@ -215,7 +214,7 @@ fn write_limits_have_exact_boundaries_and_atomic_failures() {
         max_input_bytes: bytes.len(),
         max_commands: 1,
         screen: ScreenLimits {
-            max_work: 13448,
+            max_work: 13449,
             ..l.screen
         },
         ..l
@@ -233,7 +232,7 @@ fn write_limits_have_exact_boundaries_and_atomic_failures() {
         },
         DisplayLimits {
             screen: ScreenLimits {
-                max_work: 13447,
+                max_work: 13448,
                 ..l.screen
             },
             ..exact

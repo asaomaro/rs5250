@@ -1,0 +1,77 @@
+[
+  {
+    "name": "canonical-surrogate-width",
+    "detected": true,
+    "exit": 101
+  },
+  {
+    "name": "dirty-interval-must-not-be-full-frame",
+    "detected": true,
+    "exit": 101
+  },
+  {
+    "name": "unicode-narrow-keeps-old-role",
+    "detected": false,
+    "exit": 0
+  },
+  {
+    "name": "encoded-run-needs-metadata",
+    "detected": true,
+    "exit": 101
+  },
+  {
+    "name": "nls-begin-priority",
+    "detected": true,
+    "exit": 101
+  },
+  {
+    "name": "odd-initial-pair-role",
+    "detected": true,
+    "exit": 101
+  },
+  {
+    "name": "dynamic-input-extent",
+    "detected": true,
+    "exit": 101
+  },
+  {
+    "name": "roll-does-not-copy-unicode-role",
+    "detected": true,
+    "exit": 101
+  },
+  {
+    "name": "unfinished-lead-keeps-current-text",
+    "detected": true,
+    "exit": 101
+  },
+  {
+    "name": "short-wec-does-not-read-unused-four-bytes",
+    "detected": true,
+    "exit": 101
+  },
+  {
+    "name": "privacy-uses-declared-length",
+    "detected": true,
+    "exit": 101
+  },
+  {
+    "name": "unicode-output-reserves-before-allocation",
+    "detected": true,
+    "exit": 101
+  },
+  {
+    "name": "orphan-role-cannot-swallow-next-value",
+    "detected": true,
+    "exit": 101
+  },
+  {
+    "name": "dbcs-source-exceptions-are-typed",
+    "detected": true,
+    "exit": 101
+  },
+  {
+    "name": "static-fit-uses-current-input-extent",
+    "detected": false,
+    "exit": 0
+  }
+]

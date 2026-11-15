@@ -113,11 +113,10 @@ pub enum ContinuedSegment {
     Last,
 }
 
-/// Unicode encoding and optional return-byte constraint are independent of display length.
+/// Unicode field encoding is independent of the optional native return-byte constraint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UnicodeField {
     pub ccsid: u16,
-    pub max_return_bytes: Option<u16>,
 }
 
 /// Host-byte checksum selection carries no text or mutable checksum state.
@@ -140,6 +139,8 @@ pub enum Progression {
 pub struct FieldSpec {
     pub start: usize,
     pub len: usize,
+    /// Current input occupation is separate from the immutable declared display length.
+    pub input_len: usize,
     pub ffw: Ffw,
     pub attribute: DisplayAttribute,
     pub dbcs: DbcsType,
@@ -147,6 +148,8 @@ pub struct FieldSpec {
     /// One-based index in the eventual screen's standard field list.
     pub progress: Progression,
     pub unicode: Option<UnicodeField>,
+    /// FCW92/93 constrains complete READ return bytes independently of Unicode declaration.
+    pub max_return_bytes: Option<u16>,
     pub self_check: Option<SelfCheck>,
 }
 impl FieldSpec {
@@ -156,7 +159,9 @@ impl FieldSpec {
             .start
             .checked_add(self.len)
             .ok_or(ScreenError::InvalidField)?;
-        if self.len == 0
+        if self.input_len == 0
+            || self.input_len > self.len
+            || self.len == 0
             || self.start >= geometry.len()
             || end > geometry.len()
             || self.progress == Progression::To(0)
@@ -164,8 +169,11 @@ impl FieldSpec {
             return Err(ScreenError::InvalidField);
         }
         if let Some(unicode) = self.unicode
-            && (unicode.ccsid == 0 || unicode.max_return_bytes == Some(0))
+            && unicode.ccsid == 0
         {
+            return Err(ScreenError::InvalidField);
+        }
+        if self.max_return_bytes == Some(0) {
             return Err(ScreenError::InvalidField);
         }
         Ok(())

@@ -1,0 +1,12 @@
+[
+  {
+    "name": "unicode-narrow-keeps-old-role",
+    "detected": true,
+    "exit": 101
+  },
+  {
+    "name": "static-fit-uses-current-input-extent",
+    "detected": true,
+    "exit": 101
+  }
+]

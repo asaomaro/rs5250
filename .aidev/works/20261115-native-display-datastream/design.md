@@ -24,12 +24,14 @@ D3–D7に従う。wireのRecordは意味検証済みと見なさず、この層
 - `Columns`をOne/Two/Fourとし`count()->usize`を持たせる。4桁はUnicode補助文字の物理占有であり、文字列にsurrogate/余分なspaceを足さない。Glyphは1 scalar、後続`count-1`桁はTrail。最終plane端を跨ぐspanは拒否し、行跨ぎは可
 - spanのどこかがhiddenなら全桁をBlankへ閉じる。snapshot/text/searchは同じwalker。検索endはlead+count。row_textはlead側のrowだけにscalarを出す。constructor形検査はforwardな残Trail数で検査する
 - model Workは`3n+2f+hidden欄長合計+2×wide spanの桁数合計`。snapshotは従来`2n+f`。wideはTwo/Four。shape/費用/Debug/検索/文字formの全consumerと試験を同taskで変更する
-- FieldSpecの`validate_shape(geometry)`は正の長さ/checked範囲、型の表現整合（To0、Unicode明示ccsid0/return Some0等）を検査する。保持stateを新規作成時のsigned/DBCS長さ等で拒否しない。`validate_for_creation`は従来270目標の新規作成規則を持ち、datastreamの新欄作成が呼ぶ
+- FieldSpecの`validate_shape(geometry)`は正の宣言len/checked範囲と正のinput_len<=len、型の表現整合（To0、Unicode明示ccsid0、独立max_return_bytesのSome0等）を検査する。保持stateを新規作成時のsigned/DBCS長さ等で拒否しない。`validate_for_creation`は従来270目標の新規作成規則を持ち、datastreamの新欄作成が呼ぶ
 - Screen constructorはshapeを使い、Toの現在standard-list数上限を要求しない。forward progressが未存在のtargetを実際に参照した場合はboundedなInvalidFieldを返す。targetが存在してbypassの場合のfallbackと、previousの有限比較は維持する
-- 静的CharacterFormのUnicodeはOne/Two/Four。Only/PureではTwo/Fourを要求し、全formで宣言spanが欄内に収まることを検査。Dbcs formは引き続き2桁、Sbcsは1桁。意味文字とencoding/物理占有を混同しない。max_return_bytesの全欄返却検査は後続READへ残す
+- 静的CharacterFormのUnicodeはOne/Two/Four。Only/PureではTwo/Fourを要求し、全formで入力spanが現在のinput_len内に収まることを検査（D20）。宣言lenは秘匿範囲と保存metadataへ残す。Dbcs formは引き続き2桁、Sbcsは1桁。意味文字とencoding/物理占有を混同しない。max_return_bytesの全欄返却検査は後続READへ残す
+
+- UnicodeFieldはCCSIDだけ、max_return_bytesはFieldSpecの独立した返却上限で、旧配置のaccessorは持たない（D19）。private fieldの現在入力範囲は翻訳値から同じBudgetで導き、公開FieldSpec.input_lenへ写す。秘匿は宣言len全域、eraseの範囲は操作開始時の現在入力範囲とする（D20）
 
 ### 公開入口と所有
-- `DisplayConfig { ccsid:u32, alternate:ScreenSize }`。初期normalは24×80、alternateは申告modelの24×80/27×132。未対応codepageをconstructorで安全に拒否する
+- `DisplayConfig { ccsid:u32, alternate:ScreenSize }`。初期normalは24×80、alternateは申告modelの24×80/27×132。新規nativeはFullUnicode有効のcanonical経路を使い、表示変換を確認済みの37/273/930/939/1399を受理する。その他はconstructorで安全に拒否し、未検証aliasへ同等性を広げない（D21）
 - `DisplayLimits { screen:ScreenLimits, max_input_bytes, max_commands, max_field_controls, max_effects, max_saved_bytes, max_retained_bytes, max_working_bytes }`。構築時に値を固定し、途中で拡大しない。既定はinput65535、commands4096、field-controls128/欄、effects4096、saved60000、retained2MiB、working4MiB。Workはscreen.max_workの同一累積counterを共有する。0も有効
 - `DisplayState::new(config,limits) -> Result<Self,DisplayError>`、`apply_record(&mut self, bytes:&[u8]) -> Result<Applied,DisplayError>`、`acknowledge_message(&mut self) -> Result<Applied,DisplayError>`、`screen(&self,&ScreenLimits)->Result<Screen,DisplayError>`
 - `Applied`はowned Screen、owned effects、`Progress::{Complete,AwaitingMessageAck}`を持つ。Debugは件数/種別だけ。Screenのprivate rawは外へ出せない
@@ -37,9 +39,9 @@ D3–D7に従う。wireのRecordは意味検証済みと見なさず、この層
 - ReadKindはcommand即時72/83、screen62/64/66/68/6A/6C、GDS即時6/7等を区別する。pending read42/52/82とimplicit invite6/7/9はcontrolに区別して保持する
 
 ### Private frameと投影
-- Frameはgeometry、物理cell列、定義順のfield metadata、row1col0 default attributeとcontrolを所有する。物理cellはhost byte、attribute marker、NLS begin/end、必要なUnicode wire-unit overlay/roleを型で分ける。Unicode overlayのu16は真正なwire単位で、公開String/JS互換値ではない
+- Frameはgeometry、物理cell列、定義順のfield metadata、row1col0 default attributeとcontrolを所有する。物理cellはhost byte、attribute marker、NLS begin/end、必要なUnicode wire-unit overlay/role、現在の翻訳済み値を型で分ける。Frameのdirty半開区間を実際の書込/翻訳タイミングで更新し、一律全frameの再翻訳で未変更セルを変えない（D23）。Unicode overlayのu16は真正なwire単位で、公開String/JS互換値ではない
 - Unicode占有はF20のfm=null/default accented=falseで観測したcanonical unit-width kernelを用い、scalarのUTF16 unit幅を合計する。一般Unicode幅やbyte長から推測しない。SBCS GUIの任意FontMetricsモードは未確認で後続UIへ残す
-- partial overwriteに必要なhost fallbackとUnicode overlayを失わない。semantic Screenからhost bytesを逆算しない。未知文字はrawを保持しreplacement scalarで表せる。二つのsurrogateをまとめて1 scalar・Four spanとし、孤立unitはrawを保ったreplacement scalar・観測した占有で表す
+- partial overwriteに必要なhost fallbackとUnicode overlayを失わない。semantic Screenからhost bytesを逆算しない。未知文字はrawを保持しreplacement scalarで表せる。完全なphysical pair二組のsurrogateだけを1 scalar・Four spanとし、孤立unitはrawを保ったreplacement scalar・観測した占有で表す。部分上書きでrole/翻訳値の対応が崩れたcellはOneへ分けて隣の独立した値をTrailへ捨てない（D25）
 - Frameに常駐のScreen cacheは持たず、apply結果/query時に共通projection walkerでScreenを作る。projectionは一度countしてinput/UTF8/raw/fieldsとWorkを検査し、emit Workも予約してからVecを作る。constructorへ渡す間のFrameはimmutableで同じwalkerを再利用する
 - public Screen::newはfresh budgetを作る既存入口、crate内の構築coreは渡された同一Screen Budgetを使えるようにする。別のunchecked public constructorや互換wrapperを作らない。projection前走査は上限checkだけを行いText等を二重課金せず、実走査Workはすべて課金する
 
@@ -105,6 +107,8 @@ partialは原典の有効領域条件で選択し、指定がfull保存へfallba
 原典はrootが開き、実測は複数回/別経路で確認する。vendor code/comment/object bytesをリポジトリへ移さず、numericだけをテスト目標へ切り出す。4桁/欄更新の新事実を過去の設計より優先する。保存済みJS型に戻すことで構造差を隠さない。
 
 ## エラー処理 / 異常系
+奇数byteのUTF16本文は余りを捨てて受理せず固定typed失敗にする（F44/D24）。短WECの正当な本文をunused errortextの4byte先読みのために拒否しない（F40/D22）。
+
 固定分類MalformedRecord/Truncated/InvalidAddress/InvalidOrder/InvalidField/UnsupportedFeature/InvalidSavedPayload/Busy/NotAwaitingMessage/Encoding/Limit等。offset/resource/limit/senseの安全metadataのみ、本文/raw/UTF16値/host message/query/動的cause文字列を持たない。ACS ArrayIndexOutOfBounds等をRust panicや部分公開にしない。通常errorは試行区間不変、suspendは正常状態として扱う。startup/host-negative等の通信処理を表示成功へ偽装しない。
 
 ## 受け入れ基準との対応

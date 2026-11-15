@@ -366,6 +366,158 @@
       "artifact_sha256": "a5223bd926837aa6c6344a1d4aaebf076f8f869fefeec0b61c443c0922e42e18",
       "scope": "synthetic disconnected ACS only; numeric metadata/planes; no vendor code or host screen",
       "conditions": "no Cargo during final runs; no latency/RSS claim"
+    },
+    "UnicodeFallbackFacts": {
+      "ccsids": [
+        37,
+        273,
+        930,
+        939,
+        1399
+      ],
+      "units_per_ccsid": 65536,
+      "separate_jvms": 2,
+      "equal": true,
+      "sha256": "72b150663359f090257726da32b6db99b7ee781d4fd61c0fb41130fccd0a31b6",
+      "scope": "actual PS unit fallback steps; surrogate4040/000E0E00 bypass helper, other CodePage.uni2db thenfirst6F replacement; independent PS samples14 perccsid",
+      "conditions": "headless FullUnicode enabled, no Cargo during runs; no timing/RSS claim"
+    },
+    "UnicodePartialRecordFacts": {
+      "cases": 171,
+      "separate_jvms": 2,
+      "equal": true,
+      "artifact_sha256": "99a41b99fd180bd085e0a2a44d70c6ed4fe5822f6bc0f049c0acc6766b247a43",
+      "scope": "real tokenizeData completeGDS2, initialallNull, FullUnicode true, independent padded processCommand two runs all observed planes/fields/SBA/sense/exception equal",
+      "exceptions": 0,
+      "conditions": "no Cargo during runs; no timing/RSS claim"
+    },
+    "DbcsDisplayFacts": {
+      "ccsids": [
+        37,
+        273,
+        930,
+        939,
+        1399
+      ],
+      "pairs_per_ccsid": 65536,
+      "separate_jvms": 2,
+      "equal": true,
+      "sha256": "bc3059887a5b07a362383e29a8b3cb37fcbd6784f9ac0e305e3e7846c615c4f8",
+      "scope": "CodePage.db2uni display conversion; combines valid supplementary high/low using actual overload; parser1C1C/1E1E overrides separate",
+      "conditions": "headless FullUnicode enabled, no Cargo during runs; no timing/RSS claim"
+    },
+    "ShortWecRecordFacts": {
+      "cases": 20,
+      "separate_jvms": 2,
+      "equal": true,
+      "source_route": "GDS tokenizeData + PS/DS endOfRecord",
+      "full_unicode": true,
+      "sha256": "30560c1e301aa08dac0d216d555fd755a709c3530206a26e24100f9623f67b7f",
+      "correction": "unused 4-byte errortext peek is not a logical payload length constraint; supersedes F32 exact-array premise"
+    },
+    "TextSequenceRecordFacts": {
+      "cases": 30,
+      "records_per_case": 2,
+      "separate_jvms": 2,
+      "equal": true,
+      "exceptions": 0,
+      "nonzero_sense": 0,
+      "source_route": "actual GDS tokenizeData, PS/DS endOfRecord after each record",
+      "sha256": "a366be384afe2bffa8ce42db48d6e3adeb3659989123ddac2f3890f6ff26571f"
+    },
+    "OddUnicodeDataFacts": {
+      "cases": 9,
+      "routes": [
+        "GDS tokenizeData",
+        "independent padded processCommand"
+      ],
+      "equal_observed_planes_sba_sense_exception": true,
+      "exceptions": 0,
+      "nonzero_sense": 0,
+      "sha256": "801f83018c857af25b005efdc5c6624e7a0c22c7f7188b50e724626431477778",
+      "information_loss": "odd final byte consumed without becoming a text unit; native rejects odd data length"
+    },
+    "FullUnicodeByteFacts": {
+      "cases": 1280,
+      "separate_jvms": 2,
+      "equal": true,
+      "full_unicode": true,
+      "route": "PS writeString/endOfRecord and independent CodePage sb2uni",
+      "sha256": "51a37e6d1d38f0b7ec963efcc46991ea66e9fc52659d85d7e4b5fb9c1d20aa60"
+    },
+    "ShortMessagePrefixFacts": {
+      "cases": 18,
+      "separate_jvms": 2,
+      "equal": true,
+      "exceptions": 0,
+      "nonzero_sense": 0,
+      "prefixes": [
+        "none",
+        "attribute",
+        "leading IC"
+      ],
+      "body_lengths": [
+        1,
+        2,
+        3
+      ],
+      "route": "actual GDS tokenizeData and PS/DS endOfRecord",
+      "sha256": "b1416ec3a9c2eb2070c006faea6dd9cbbf9cb10f6ba975f28dd08eead7f41801"
+    },
+    "UnicodeFieldModeFacts": {
+      "cases": 45,
+      "separate_jvms": 2,
+      "equal": true,
+      "exceptions": 0,
+      "nonzero_sense": 0,
+      "route": "actual GDS tokenizeData, PS/DS endOfRecord",
+      "sha256": "63b32714fa0d4c588cd17c6f872f4d1b167ba51de73a343d2dab6731c901be2b"
+    },
+    "UnicodeOddFieldSpanFacts": {
+      "cases": 8,
+      "separate_jvms": 2,
+      "equal": true,
+      "exceptions": 0,
+      "nonzero_sense": 0,
+      "independent_confirmation": "PS.setDBCS12 bytecode offsets48..62 replace final unpaired role with8",
+      "sha256": "ceb64dee38f7793e9b06913040aa19c9353ea1d70889fa70243d5f158defcbe5"
+    },
+    "retained-text-control": {
+      "cases": 12,
+      "separate_jvms": 2,
+      "equal": true,
+      "route": "actual GDS tokenizeData, PS/DS endOfRecord after each record",
+      "exceptions": 2,
+      "sha256": "418a19c41beeb73749a5594af2c579e94dde11f04c3c4f638fdfd0c127457e72"
+    },
+    "forward-field-text": {
+      "cases": 4,
+      "separate_jvms": 2,
+      "equal": true,
+      "route": "actual GDS tokenizeData, PS/DS endOfRecord after each record",
+      "exceptions": 0,
+      "sha256": "914ed59c168b07a938dc41e1e510c0ee9be37656f93425fd7f6d741ad3ed5802"
+    },
+    "EmptyUnicodeEndFacts": {
+      "cases": 3,
+      "routes": [
+        "actual GDS tokenizeData",
+        "independent padded processCommand"
+      ],
+      "equal_planes_sba_sense_exception": true,
+      "exceptions": 0,
+      "nonzero_sense": 0,
+      "sha256": "0473107ebbce6b9f2c86a2bbe6fb3883bde9c589d87588725d11acab94437b03"
+    },
+    "WeaPastEndFacts": {
+      "cases": 2,
+      "routes": [
+        "actual GDS tokenizeData",
+        "independent padded processCommand"
+      ],
+      "equal_planes_sba_sense_exception": true,
+      "source_sense": 268763434,
+      "sha256": "f42b81f566439aea9b8899bbcaec1c114b1d3472d87b3586a797ead14b54e9c8"
     }
   },
   "corrections": [
@@ -376,7 +528,9 @@
     "Earlier screen-model F13 and initial live proxy wait used HACL presentation field count>0, which can be the local default buffer before any GDS. Retired that receipt claim; final wait uses actual FFT input fields>0, live connected check, and proxy GDS receipt. HACL57 is presentation attribute fields, distinct from FFT2 input fields. No payload persisted",
     "DisplaySize harness initially called absent Session.GetDS; compiler failed, no measurements. Corrected to public PS.GetDS, compiled then executed final two runs",
     "First initial-command numeric run overlapped unrelated-repository Cargo test and was discarded per measurement-sanity; final two matrix/field runs taken after Cargo ended, both equal",
-    "DisplayByteFacts initial JSON invalidated by vendor warnings for requested codepage1027. Reran twice using isolated own numeric PrintStream, no filtering of measurements; 1027 conversion remains explicitly unverified, not canonical target."
+    "DisplayByteFacts initial JSON invalidated by vendor warnings for requested codepage1027. Reran twice using isolated own numeric PrintStream, no filtering of measurements; 1027 conversion remains explicitly unverified, not canonical target.",
+    "Unicode partial first exact-array processCommand171 had38 exceptions from lookahead outside caller array. Full GDS tokenizer route171 twice and padded direct route twice agree with0 exceptions; exact-array failures are harness-only and not canonical transport targets.",
+    "Initial all-unit fallback helper loop called unused special-unit paths and aborted; expanded alias run then failed vendor converter initialization. Neither incomplete JSON is canonical. Final five canonical pages use actual PS special branches and complete equal two runs; aliases remain unverified."
   ],
   "live_received_metadata": [
     {

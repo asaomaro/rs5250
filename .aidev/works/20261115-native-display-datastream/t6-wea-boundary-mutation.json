@@ -1,0 +1,7 @@
+{
+  "name": "wea-end-exclusive-plane-guard",
+  "detected": true,
+  "exit": 101,
+  "restored_byte_identical": true,
+  "restored_sha256": "5c563e3fc99296ba875186caa263c0b96223d6202672329d862be07227a5010f"
+}

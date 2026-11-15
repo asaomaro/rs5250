@@ -36,8 +36,8 @@ design/architectureのprivate frame・共有ledger・immutable projectionを順�
       対象: `datastream/apply.rs`, `frame.rs`, `limits.rs`, `commands.rs`, `screen/limits.rs`の投影個数区切り（D17）・Reader固定診断（D18）、必要なら `datastream/control.rs`、native control/message/rollback/ledger試験、numeric WCC/MDT/message/size切出し / 根拠: research F4/F6/F15–F18、design D7/D8、architecture sequence
       依存: T4
       AC: AC1, AC2, AC3, AC4
-- [ ] T6: DBCS/NLSとUnicode WDSF・canonical幅を実装する
-      対象: 新規 `datastream/{text,unicode_width}.rs`, write/field/frame/projection、native text/span/UTF16/partial overwrite試験、numeric text/width切出し / 根拠: research F11–F13/F20、internal F7、D3/D9
+- [x] T6: DBCS/NLSとUnicode WDSF・canonical幅を実装する
+      対象: 新規 `datastream/{text,unicode_width}.rs`, write/field/frame/projection/control、screen field/reference/validationと全paired consumer、native text/span/UTF16/partial overwrite/短WEC試験、numeric text/width切出し / 根拠: research F11–F13/F20、internal F7、D3/D9
       依存: T5
       AC: AC1, AC2, AC4
 - [ ] T7: native自身のbounded保存/復元と型付きresponse effectsを完成する

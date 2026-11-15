@@ -9,10 +9,48 @@ use crate::screen::{
     attributes::DisplayAttribute, field::FieldSpec, geometry::Geometry, model::NavigationState,
 };
 
+/// Unit roles describe physical occupation without storing surrogate values in the public scalar model.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum UnicodeRole {
+    One,
+    Lead,
+    Trail,
+    EncodedByte,
+}
+/// Explicit NLS boundaries are independent of SO/SI bytes and Unicode unit roles.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum NlsMarker {
+    Begin,
+    End,
+}
+/// Field-kind markers and current pair/shift occupation are closed native classes, not unvalidated plane bytes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum DbcsRole {
+    None,
+    Lead,
+    Trail,
+    Broken,
+    FieldOnly,
+    FieldPure,
+    FieldEither,
+    FieldOpen,
+    ShiftOut,
+    ShiftIn,
+}
+/// Translation is irreversible for an unfinished pair; current display values cannot be reconstructed from host bytes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Translated {
+    Scalar(char),
+    WireUnit(u16),
+}
 /// A marker's host identity and effective display attribute are distinct protocol facts.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) struct PhysicalCell {
     pub(super) host: u8,
+    pub(super) nls: Option<NlsMarker>,
+    pub(super) dbcs: DbcsRole,
+    pub(super) unicode: Option<UnicodeRole>,
+    pub(super) translated: Translated,
     pub(super) input_mdt: bool,
     pub(super) field_attribute: bool,
     pub(super) marker: Option<DisplayAttribute>,
@@ -22,6 +60,8 @@ pub(super) struct PhysicalCell {
 #[derive(Clone, Copy)]
 pub(super) struct FrameField {
     pub(super) spec: FieldSpec,
+    /// Entering an Either field with SO/SI is retained input state, not reconstructible from later host bytes (F50).
+    pub(super) either_active: bool,
 }
 /// Only controls currently implemented by WTD/orders are retained; complete keyboard handling is separate.
 #[derive(Debug, Clone, Copy)]
@@ -54,6 +94,9 @@ pub(super) struct Controls {
 /// Exact-length owned slices avoid retaining hidden spare capacity in physical state.
 pub(super) struct Frame {
     pub(super) geometry: Geometry,
+    pub(super) dirty: Option<(usize, usize)>,
+    /// WEA segment state persists independently of NLS markers and survives clear commands (F50).
+    pub(super) ext_nls_active: bool,
     pub(super) cells: Box<[PhysicalCell]>,
     pub(super) fields: Box<[FrameField]>,
     pub(super) navigation: NavigationState,
@@ -79,6 +122,8 @@ impl Frame {
             .charge(crate::screen::error::ScreenResource::Work, work)?;
         Ok(Self {
             geometry: self.geometry,
+            dirty: self.dirty,
+            ext_nls_active: self.ext_nls_active,
             cells: self.cells.to_vec().into_boxed_slice(),
             fields: self.fields.to_vec().into_boxed_slice(),
             navigation: self.navigation,
@@ -108,6 +153,10 @@ impl Frame {
         let cells = vec![
             PhysicalCell {
                 host: 0,
+                unicode: None,
+                nls: None,
+                dbcs: DbcsRole::None,
+                translated: Translated::WireUnit(0),
                 input_mdt: false,
                 field_attribute: false,
                 marker: None,
@@ -118,6 +167,8 @@ impl Frame {
         .into_boxed_slice();
         Ok(Self {
             geometry,
+            dirty: None,
+            ext_nls_active: false,
             cells,
             fields: Box::new([]),
             navigation: NavigationState::default(),

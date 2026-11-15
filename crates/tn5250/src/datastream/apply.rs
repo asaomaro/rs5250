@@ -344,6 +344,9 @@ impl DisplayState {
         if blocked.is_none() {
             control::finish(&mut frame, &self.limits, &mut ledger, &mut effects)?;
         }
+        if blocked.is_none() {
+            super::text::translate(&mut frame, self.config.ccsid, &mut ledger)?;
+        }
         write::finalize(&mut frame, &mut ledger)?;
         let tape = if blocked.is_some() {
             if let Some(tape) = tape {
@@ -362,7 +365,7 @@ impl DisplayState {
         };
         ledger.check_retained(frame.cells.len(), frame.fields.len())?;
         ledger.reserve(size_of::<Applied>() - size_of::<Screen>())?;
-        let screen = projection::project(&frame, self.config, &self.limits, &mut ledger)?;
+        let screen = projection::project(&frame, &self.limits, &mut ledger)?;
         if blocked.is_none() {
             control::end_of_record(&mut frame);
         }
@@ -823,90 +826,5 @@ mod literal_boundary_tests {
             }
         }
         assert_eq!((pass, refused), (6, 3));
-    }
-}
-
-#[cfg(test)]
-mod codepage_tests {
-    use super::*;
-    use crate::{
-        datastream::{DisplayConfig, limits::DisplayLimits},
-        protocol::gds::{RecordOptions, build_record},
-        terminal_type::ScreenSize,
-    };
-    use serde_json::Value;
-    /// Actual display normalization is checked across every byte on verified code pages, separately from codec tables.
-    #[test]
-    fn all_verified_display_bytes_match_numeric_text_and_preserve_native_raw_identity() {
-        let data: Value =
-            serde_json::from_str(include_str!("../../tests/data/display-bytes.json")).unwrap();
-        let mut accepted = 0;
-        let mut deferred = 0;
-        let mut retained = 0;
-        assert_eq!(data["codepages"].as_array().unwrap().len(), 5);
-        for cp in data["codepages"].as_array().unwrap() {
-            let ccsid = cp["ccsid"].as_u64().unwrap() as u32;
-            assert_eq!(cp["rows"].as_array().unwrap().len(), 256);
-            for (index, row) in cp["rows"].as_array().unwrap().iter().enumerate() {
-                let byte = row[0].as_u64().unwrap() as u8;
-                assert_eq!(usize::from(byte), index);
-                assert!(row[5].is_null());
-                let limits = DisplayLimits::default();
-                let mut state = DisplayState::new(
-                    DisplayConfig {
-                        ccsid,
-                        alternate: ScreenSize::Size24x80,
-                    },
-                    limits,
-                )
-                .unwrap();
-                let result = state.apply_record(
-                    &build_record(2, &[4, 17, 0, 0, 16, 0, 1, byte], RecordOptions::default())
-                        .unwrap(),
-                );
-                if matches!(ccsid, 930 | 939 | 1399) && matches!(byte, 14 | 15) {
-                    assert!(matches!(
-                        result,
-                        Err(DisplayError::UnsupportedFeature(
-                            UnsupportedFeature::DbcsProjection
-                        ))
-                    ));
-                    deferred += 1;
-                    continue;
-                }
-                let applied =
-                    result.unwrap_or_else(|error| panic!("ccsid{ccsid} byte{byte}: {error}"));
-                let actual_ch = applied
-                    .screen
-                    .text(&limits.screen)
-                    .unwrap()
-                    .chars()
-                    .next()
-                    .unwrap() as u32;
-                if byte == 7 && matches!(ccsid, 930 | 939 | 1399) {
-                    assert_eq!(row[2], 32); // Actual PS loses the DEL after its Host0 rewrite and retranslation.
-                    assert_eq!(row[4], 127); // Independent CodePage preserves the original raw07 meaning.
-                    assert_eq!(actual_ch, 127); // D13 preserves both host07 and DEL, exactly this measured exception.
-                } else {
-                    assert_eq!(
-                        actual_ch,
-                        row[2].as_u64().unwrap() as u32,
-                        "ccsid{ccsid} byte{byte}"
-                    );
-                }
-                if byte == 7 {
-                    assert_eq!(row[1], 32);
-                    assert_eq!(state.frame.cells[0].host, 7);
-                    retained += 1;
-                } else {
-                    assert_eq!(
-                        u64::from(state.frame.cells[0].host),
-                        row[1].as_u64().unwrap()
-                    );
-                }
-                accepted += 1;
-            }
-        }
-        assert_eq!((accepted, deferred, retained), (1274, 6, 5));
     }
 }

@@ -111,3 +111,77 @@
 - 決定: T5でReaderが不足幅を固定metadataだけで先行検査し、既存ByteReaderは成功経路のみ使う。T4のframe/output予約・検証結果は維持し、失敗診断についての不備はこの訂正として残す
 - 理由 / 代替案: 小さい一時Stringでも厳密Working契約から無言で除外しない。operandのbyte配置やerror優先を変えるための互換処理ではない
 - 影響: 切断されたoperandの拒否がprivate payload-free診断で閉じることを直接試験/変異で確認する
+
+
+## D19: Unicode欄の返却上限を文字コード指定から独立させる
+- 背景: T6で原典の欄metadataを再確認し、最大返却byte数はUnicode指定そのものと別の状態と判明した
+- 決定: max_return_bytesをFieldSpecに直接置き、UnicodeFieldはCCSIDだけを所有する。未指定と正の上限を区別し、旧配置のaccessorは残さない
+- 理由 / 代替案: 元Node型の都合による抱合せを新規native契約へ持たない。完全READ生成が未実装の段階で静的1文字検査を完全な欄返却byte検証と呼ばない
+- 影響: 全consumerと試験を直接更新する。T6の追加探索で本workのunplanned lookupは3
+
+## D20: 宣言長と現在の入力範囲を分け、翻訳済み値から範囲を導く
+- 背景: 原典Field5250のUnicode終了位置は現在の表示値で短縮され、宣言長8でも空/Latinで入力長4、混在例で7となる。pending DBCS先頭byteは前の翻訳値を一時保持する
+- 決定: native FieldSpecに正のinput_lenを持ち、declared len以下を検査する。参照/移動/入力可否はinput_len、秘匿は宣言len全域を使う。private翻訳値を現在表示の所有元とし、消去時にゼロ化する。lookup/erase/projectionは同じBudgetで実状態から範囲を算出し、cacheを真理にしない
+- 理由 / 代替案: raw byteだけから毎回同じglyphが出るという仮定はpending翻訳に反する。これはプロトコルに必要な状態で、旧JS表現の互換planeではない。DBCS補助scalarは幅2、wire UTF16各unitが2幅の組は4幅として保持する
+- 影響: T6対象へscreen field/reference/validationとpaired消費側を追加する。追加探索によりunplanned lookupは本work合計4。欄全体のREAD/編集は後続
+
+## D21: native表示はFullUnicodeを有効としたcanonical経路を使う
+- 背景: PS5250の翻訳はDBCS sessionだけでなくFullUnicode有効時にも実行される。旧GUI設定の移植を目的に表示分岐を増やす必要は無い
+- 決定: 新規native表示はFullUnicodeを常時有効の意味として設計し、37/273を含むSOSIを処理する。canonical幅はD9のまま。表示DBCS/fallbackは測定済み37/273/930/939/1399を使い、未検証のaliasへ同等性を広げない
+- 理由 / 代替案: Unicode受理だけを有効にして翻訳を旧SBCS経路へ残すと、実際のPSと異なる状態を作る。任意font metricsやcustom translationはこのworkの同等性対象外
+- 影響: native直接期待はFullUnicode条件を明記する。以前の無効条件の測定は条件付きの履歴として保持し、新条件の期待値へ無言で流用しない
+
+## D22: exact短配列の例外をwire上の入力制約とみなした判断を破棄する
+- 背景: F37の実GDS経路と独立padded経路の一致により、直接processCommandへ渡した短い配列の先読み例外は観測器由来と判明した。短WECは実GDSで正常表示される
+- 決定: F32の「unused errortext取得にwhole record内4byteが必要」という断定を撤回する。nativeは実際に必要な命令/本文の境界だけを検査し、unused errortextのために正当な短い本文を拒否しない。vendor内部paddingやunused buffer自体を再現しない
+- 理由 / 代替案: 原典の実受信経路と複数測定を過去決定より優先する。ゼロ本文の拡張WECでpaddingを画面文字にする挙動まで安全なnative境界へ取り込む必要はない
+- 影響: T5 controlの過剰検査をT6で訂正し、正常短WECと本当の切断を分けて回帰試験する。従来のatomic/ledger/message保存契約は維持する
+
+
+## D23: 翻訳の更新区間と実行タイミングを保持する
+- 背景: T6 numericに末尾Textの差があり、F42で実際の翻訳対象がdirty半開区間と判明した。全frameの再翻訳は既存pending値や未変更セルを変える
+- 決定: private frameは翻訳の更新区間を保持し、書込/WEA/Unicodeなどの実更新と各翻訳時点に合わせて登録・消費する。原典のSize-1を含まない範囲とSizeを含む範囲を区別する。訳済み表示値は現在の状態であり不要な履歴を複製しない
+- 理由 / 代替案: 末尾1セルだけのpatchや常時全frame scanでは複数書込と途中翻訳の状態遷移を表せない。過去の全frame走査という要約より直読した区間契約を優先する
+- 影響: private所有/Work課金と保存復元T7の対象stateを点検する。既存F37部分上書きとWEA/SOSIの異なる終端を回帰検証する
+
+
+## D24: 奇数byteのUnicode本文を情報を捨てて受理しない
+- 背景: ENPTUI5250.processCCSIDbasedWriteDataは本文byte数/2のunitだけを作り、全byteを消費する。F44の二経路測定で奇数の余りbyteが表示にも次命令にも現れないと確認した
+- 決定: nativeのUTF16 WDSFは偶数byteのみ受理し、奇数はpayloadを含まない固定typed失敗としてatomic拒否する。誤ったcode unitへの補完や未使用byteの黙殺をしない
+- 理由 / 代替案: ACSの情報破棄へ合わせない例外は実測を要し、今回はF44で確認済み。wire unit自体のunpaired surrogate保持とは別問題である
+- 影響: T6切断/不正本文の試験へ明示し、ACSとの同等性表ではこの相違を隠さない
+
+
+## D25: 崩れた物理spanを別の文字まで巻き込んで結合しない
+- 背景: F37/F43の部分上書きで、元のUnicode leadと隣の新しい通常文字の翻訳値が同時に残る。lead flagだけでTwoへ結合すると新しい文字をTrailへ落とし、情報を消す
+- 決定: roleと翻訳値の対応が完全な組だけTwo、完全なhigh組/low組だけFourへまとめる。孤立Lead/Trail/Brokenは各physical cellの現在値をOneとして公開する。孤立wire surrogateは公開replacementとしprivate wire unitを保持、scalarとして成立する補助文字は切り詰めない。raw byteはそのglyphが占有する物理cell分だけに対応させる
+- 理由 / 代替案: 一般Unicode文字幅で物理occupationを捏造しない。描画重なりのGUI同等性は後続確認だが、immutable公開モデルで隣の独立した値を捨てないことはこの段階で閉じる
+- 影響: projection/hidden walkerとpartial overwrite数値の対応をT6で検証し、秘匿対象の宣言長全域はD20のまま維持する
+
+
+## D26: T6で確定したnative契約を設計文書へ同期する
+- 背景: D19–D25の実装時の原典/数値照合で、独立した返却上限・動的入力長・現在翻訳値・dirty区間・部分spanの具体契約が確定した
+- 決定: design/architectureの該当段落だけを更新し、現実装と矛盾する宣言長による入力fitや無条件span結合の説明を残さない。確認済み5CCSIDと未対応aliasの境界も明示する
+- 理由 / 代替案: 既承認の文書を現実装の意味と異なるまま維持しない。上流designのdoccheck上限2は消化済みで3回目を起動せず、T6 taskcheckと最終reviewへこの具体化を含める
+- 影響: source/テスト/ACの対象領域は本T6内で、T7を先行実装する変更は無い。T6完了前に独立点検を受ける
+
+
+## D27: T6の独立点検4件を原典/実測に従って修正する
+- 背景: T6 round1はmust4件を報告した。初回Linux/Windows160件成功でも前方reuse、独立NLS/Either状態、emptyの位置正規化は検証範囲から抜けていた。rootがF50–F52の追加測定と直読で候補を確定し、CLIへ4件reportしてから修正を委譲した
+- 決定: init範囲はretained field startを使い、extNLS activeとEither activeをそれぞれ実際のownerに保持する。現在host値から独立状態を推測しない。empty Unicode書込も終了時SBAを正規化する。source例外になるinactive end/SBA0はnative固定失敗にする
+- 理由 / 代替案: 初回試験数の多さを根拠に原典/実測に反する実装を残さない。既存のprivate state/ledger契約内に必要な状態を追加し、単なるテスト専用getterや旧形式互換を足さない
+- 影響: 19caseの追加数値、失敗時状態保持、重要分岐の変異を加えLinux/Windowsを再検証する。160件の結果は修正前として保持し、修正後結果と混同しない。T6 taskcheckはround2まで、T7はT6 commit成功後
+
+
+## D28: 欄ownerの同サイズ要求を現在必要な状態に合わせて破棄する
+- 背景: D27でEither activeが先頭host値と独立した必要stateと確定した。旧T3試験のFrameFieldとFieldSpecが同sizeという実装形assertは、private stateを追加すると64対56となり失敗する
+- 決定: 旧サイズ等値assertを撤去し、実際のsize_of FrameFieldに基づくretained/workingのexact/one-less検査を維持する。FieldSpecへprivate Either flagを押し出したり、必要stateを削って古いサイズへ合わせたりしない
+- 理由 / 代替案: 原典/実測が過去のレイアウト上の仮定より上位。複製したfield textや将来用word袋を足すのではなく、現消去に使う1つの独立boolを必要ownerへ置く変更である
+- 影響: 修正後の予算は現ownerサイズで再検証し、T6 round2で状態と費用の両方を点検する
+
+
+## D29: T6点検上限後のWEA上限guardを直接検証して閉じる
+- 背景: T6 round2は前4修正を確認し、WEA endのSBA=Size拒否が修正時に抜けたことをmust1で報告した。rootはF53で二経路測定を行いCLI report1の後に修正した
+- 決定: WEA value分岐前でSBA>=Sizeを固定InvalidAddressにする。実際のEA末尾→WEAendの2caseをatomic拒否の直接試験へ追加し、guardを除くと失敗する変異を初回検出・元byteへ復旧した。taskcheckはmax2を守り、第3回を起動しない
+- 理由 / 代替案: 上限に達したことを根拠に既知不具合を残さない。一方、回数を数えず同じ点検を無期限に繰り返さず、最後の小さいguard修正は直接検証と最終60 reviewへの明示申し送りで扱う
+- 影響: 修正後Linux166件とfmt/clippy/diffを確認。Windowsは同じ最終ソースを再検証する。T6完了後はローカルcommit成功を確認してT7へ進み、全workの正式test/reviewはT8後に残す

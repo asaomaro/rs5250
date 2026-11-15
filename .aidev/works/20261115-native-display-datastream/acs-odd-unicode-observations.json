@@ -1,0 +1,695 @@
+[
+  {
+    "id": "odd_37_1",
+    "tokenizerReturn": 0,
+    "exception": null,
+    "rows": 24,
+    "cols": 80,
+    "cursor": 0,
+    "sba": 0,
+    "dbcsSession": false,
+    "unicodeDS": true,
+    "keyboardLocked": false,
+    "sense_code": 0,
+    "pending_read": 0,
+    "read_imm": 0,
+    "lastReadCCbyte1": 0,
+    "lastReadCCbyte2": 0,
+    "pendingCCbyte2": 64,
+    "isPrepwcc2": false,
+    "WTD_IC_addr": -1,
+    "WTD_MC_addr": -1,
+    "WCC2_unlock_pending": false,
+    "SOH_msgline_num": 24,
+    "HostPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "TextPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "FieldPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "ColorPlane": [
+      [
+        1920,
+        2
+      ]
+    ],
+    "ColorAttributesPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "DBCSPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "UnicodePlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "fields": [],
+    "ccsid": 37,
+    "input_hex": "04110000150009d954400034b0ff",
+    "full_unicode": true
+  },
+  {
+    "id": "odd_37_2",
+    "tokenizerReturn": 0,
+    "exception": null,
+    "rows": 24,
+    "cols": 80,
+    "cursor": 0,
+    "sba": 1,
+    "dbcsSession": false,
+    "unicodeDS": true,
+    "keyboardLocked": false,
+    "sense_code": 0,
+    "pending_read": 0,
+    "read_imm": 0,
+    "lastReadCCbyte1": 0,
+    "lastReadCCbyte2": 0,
+    "pendingCCbyte2": 64,
+    "isPrepwcc2": false,
+    "WTD_IC_addr": -1,
+    "WTD_MC_addr": -1,
+    "WCC2_unlock_pending": false,
+    "SOH_msgline_num": 24,
+    "HostPlane": [
+      [
+        1,
+        193
+      ],
+      [
+        1919,
+        0
+      ]
+    ],
+    "TextPlane": [
+      [
+        1,
+        65
+      ],
+      [
+        1919,
+        0
+      ]
+    ],
+    "FieldPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "ColorPlane": [
+      [
+        1920,
+        2
+      ]
+    ],
+    "ColorAttributesPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "DBCSPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "UnicodePlane": [
+      [
+        1,
+        144
+      ],
+      [
+        1919,
+        0
+      ]
+    ],
+    "fields": [],
+    "ccsid": 37,
+    "input_hex": "0411000015000ad954400034b00041",
+    "full_unicode": true
+  },
+  {
+    "id": "odd_37_3",
+    "tokenizerReturn": 0,
+    "exception": null,
+    "rows": 24,
+    "cols": 80,
+    "cursor": 0,
+    "sba": 1,
+    "dbcsSession": false,
+    "unicodeDS": true,
+    "keyboardLocked": false,
+    "sense_code": 0,
+    "pending_read": 0,
+    "read_imm": 0,
+    "lastReadCCbyte1": 0,
+    "lastReadCCbyte2": 0,
+    "pendingCCbyte2": 64,
+    "isPrepwcc2": false,
+    "WTD_IC_addr": -1,
+    "WTD_MC_addr": -1,
+    "WCC2_unlock_pending": false,
+    "SOH_msgline_num": 24,
+    "HostPlane": [
+      [
+        1,
+        193
+      ],
+      [
+        1919,
+        0
+      ]
+    ],
+    "TextPlane": [
+      [
+        1,
+        65
+      ],
+      [
+        1919,
+        0
+      ]
+    ],
+    "FieldPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "ColorPlane": [
+      [
+        1920,
+        2
+      ]
+    ],
+    "ColorAttributesPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "DBCSPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "UnicodePlane": [
+      [
+        1,
+        144
+      ],
+      [
+        1919,
+        0
+      ]
+    ],
+    "fields": [],
+    "ccsid": 37,
+    "input_hex": "0411000015000bd954400034b00041ff",
+    "full_unicode": true
+  },
+  {
+    "id": "odd_939_1",
+    "tokenizerReturn": 0,
+    "exception": null,
+    "rows": 24,
+    "cols": 80,
+    "cursor": 0,
+    "sba": 0,
+    "dbcsSession": true,
+    "unicodeDS": true,
+    "keyboardLocked": false,
+    "sense_code": 0,
+    "pending_read": 0,
+    "read_imm": 0,
+    "lastReadCCbyte1": 0,
+    "lastReadCCbyte2": 0,
+    "pendingCCbyte2": 64,
+    "isPrepwcc2": false,
+    "WTD_IC_addr": -1,
+    "WTD_MC_addr": -1,
+    "WCC2_unlock_pending": false,
+    "SOH_msgline_num": 24,
+    "HostPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "TextPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "FieldPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "ColorPlane": [
+      [
+        1920,
+        2
+      ]
+    ],
+    "ColorAttributesPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "DBCSPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "UnicodePlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "fields": [],
+    "ccsid": 939,
+    "input_hex": "04110000150009d954400034b0ff",
+    "full_unicode": true
+  },
+  {
+    "id": "odd_939_2",
+    "tokenizerReturn": 0,
+    "exception": null,
+    "rows": 24,
+    "cols": 80,
+    "cursor": 0,
+    "sba": 1,
+    "dbcsSession": true,
+    "unicodeDS": true,
+    "keyboardLocked": false,
+    "sense_code": 0,
+    "pending_read": 0,
+    "read_imm": 0,
+    "lastReadCCbyte1": 0,
+    "lastReadCCbyte2": 0,
+    "pendingCCbyte2": 64,
+    "isPrepwcc2": false,
+    "WTD_IC_addr": -1,
+    "WTD_MC_addr": -1,
+    "WCC2_unlock_pending": false,
+    "SOH_msgline_num": 24,
+    "HostPlane": [
+      [
+        1,
+        193
+      ],
+      [
+        1919,
+        0
+      ]
+    ],
+    "TextPlane": [
+      [
+        1,
+        65
+      ],
+      [
+        1919,
+        0
+      ]
+    ],
+    "FieldPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "ColorPlane": [
+      [
+        1920,
+        2
+      ]
+    ],
+    "ColorAttributesPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "DBCSPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "UnicodePlane": [
+      [
+        1,
+        144
+      ],
+      [
+        1919,
+        0
+      ]
+    ],
+    "fields": [],
+    "ccsid": 939,
+    "input_hex": "0411000015000ad954400034b00041",
+    "full_unicode": true
+  },
+  {
+    "id": "odd_939_3",
+    "tokenizerReturn": 0,
+    "exception": null,
+    "rows": 24,
+    "cols": 80,
+    "cursor": 0,
+    "sba": 1,
+    "dbcsSession": true,
+    "unicodeDS": true,
+    "keyboardLocked": false,
+    "sense_code": 0,
+    "pending_read": 0,
+    "read_imm": 0,
+    "lastReadCCbyte1": 0,
+    "lastReadCCbyte2": 0,
+    "pendingCCbyte2": 64,
+    "isPrepwcc2": false,
+    "WTD_IC_addr": -1,
+    "WTD_MC_addr": -1,
+    "WCC2_unlock_pending": false,
+    "SOH_msgline_num": 24,
+    "HostPlane": [
+      [
+        1,
+        193
+      ],
+      [
+        1919,
+        0
+      ]
+    ],
+    "TextPlane": [
+      [
+        1,
+        65
+      ],
+      [
+        1919,
+        0
+      ]
+    ],
+    "FieldPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "ColorPlane": [
+      [
+        1920,
+        2
+      ]
+    ],
+    "ColorAttributesPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "DBCSPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "UnicodePlane": [
+      [
+        1,
+        144
+      ],
+      [
+        1919,
+        0
+      ]
+    ],
+    "fields": [],
+    "ccsid": 939,
+    "input_hex": "0411000015000bd954400034b00041ff",
+    "full_unicode": true
+  },
+  {
+    "id": "odd_1399_1",
+    "tokenizerReturn": 0,
+    "exception": null,
+    "rows": 24,
+    "cols": 80,
+    "cursor": 0,
+    "sba": 0,
+    "dbcsSession": true,
+    "unicodeDS": true,
+    "keyboardLocked": false,
+    "sense_code": 0,
+    "pending_read": 0,
+    "read_imm": 0,
+    "lastReadCCbyte1": 0,
+    "lastReadCCbyte2": 0,
+    "pendingCCbyte2": 64,
+    "isPrepwcc2": false,
+    "WTD_IC_addr": -1,
+    "WTD_MC_addr": -1,
+    "WCC2_unlock_pending": false,
+    "SOH_msgline_num": 24,
+    "HostPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "TextPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "FieldPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "ColorPlane": [
+      [
+        1920,
+        2
+      ]
+    ],
+    "ColorAttributesPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "DBCSPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "UnicodePlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "fields": [],
+    "ccsid": 1399,
+    "input_hex": "04110000150009d954400034b0ff",
+    "full_unicode": true
+  },
+  {
+    "id": "odd_1399_2",
+    "tokenizerReturn": 0,
+    "exception": null,
+    "rows": 24,
+    "cols": 80,
+    "cursor": 0,
+    "sba": 1,
+    "dbcsSession": true,
+    "unicodeDS": true,
+    "keyboardLocked": false,
+    "sense_code": 0,
+    "pending_read": 0,
+    "read_imm": 0,
+    "lastReadCCbyte1": 0,
+    "lastReadCCbyte2": 0,
+    "pendingCCbyte2": 64,
+    "isPrepwcc2": false,
+    "WTD_IC_addr": -1,
+    "WTD_MC_addr": -1,
+    "WCC2_unlock_pending": false,
+    "SOH_msgline_num": 24,
+    "HostPlane": [
+      [
+        1,
+        193
+      ],
+      [
+        1919,
+        0
+      ]
+    ],
+    "TextPlane": [
+      [
+        1,
+        65
+      ],
+      [
+        1919,
+        0
+      ]
+    ],
+    "FieldPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "ColorPlane": [
+      [
+        1920,
+        2
+      ]
+    ],
+    "ColorAttributesPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "DBCSPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "UnicodePlane": [
+      [
+        1,
+        144
+      ],
+      [
+        1919,
+        0
+      ]
+    ],
+    "fields": [],
+    "ccsid": 1399,
+    "input_hex": "0411000015000ad954400034b00041",
+    "full_unicode": true
+  },
+  {
+    "id": "odd_1399_3",
+    "tokenizerReturn": 0,
+    "exception": null,
+    "rows": 24,
+    "cols": 80,
+    "cursor": 0,
+    "sba": 1,
+    "dbcsSession": true,
+    "unicodeDS": true,
+    "keyboardLocked": false,
+    "sense_code": 0,
+    "pending_read": 0,
+    "read_imm": 0,
+    "lastReadCCbyte1": 0,
+    "lastReadCCbyte2": 0,
+    "pendingCCbyte2": 64,
+    "isPrepwcc2": false,
+    "WTD_IC_addr": -1,
+    "WTD_MC_addr": -1,
+    "WCC2_unlock_pending": false,
+    "SOH_msgline_num": 24,
+    "HostPlane": [
+      [
+        1,
+        193
+      ],
+      [
+        1919,
+        0
+      ]
+    ],
+    "TextPlane": [
+      [
+        1,
+        65
+      ],
+      [
+        1919,
+        0
+      ]
+    ],
+    "FieldPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "ColorPlane": [
+      [
+        1920,
+        2
+      ]
+    ],
+    "ColorAttributesPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "DBCSPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "UnicodePlane": [
+      [
+        1,
+        144
+      ],
+      [
+        1919,
+        0
+      ]
+    ],
+    "fields": [],
+    "ccsid": 1399,
+    "input_hex": "0411000015000bd954400034b00041ff",
+    "full_unicode": true
+  }
+]

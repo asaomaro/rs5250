@@ -80,19 +80,52 @@ fn erase_fields(
     only_mdt: bool,
     ledger: &mut Ledger,
 ) -> Result<(), DisplayError> {
-    for field in &mut frame.fields {
+    for id in 0..frame.fields.len() {
         ledger.screen.charge(R::Work, 1)?;
-        if field.spec.ffw.bypass() || (only_mdt && !field.spec.ffw.modified()) {
-            continue;
+        if !frame.fields[id].spec.ffw.bypass()
+            && (!only_mdt || frame.fields[id].spec.ffw.modified())
+        {
+            erase_one(frame, id, true, ledger)?;
         }
-        ledger.screen.charge(R::Work, field.spec.len)?;
-        for cell in &mut frame.cells[field.spec.start..field.spec.start + field.spec.len] {
-            *cell = blank();
+    }
+    Ok(())
+}
+/// Erasing uses one current input extent, preserves Unicode/NLS roles and never retains erased translated text.
+pub(super) fn erase_one(
+    frame: &mut Frame,
+    id: usize,
+    modified: bool,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    use crate::screen::field::DbcsType;
+    let spec = frame.fields[id].spec;
+    if spec.ffw.bypass() {
+        return Ok(());
+    }
+    let len = super::field::effective_input_len(frame, &spec, ledger)?;
+    let shifted = spec.dbcs == DbcsType::Only
+        || (spec.dbcs == DbcsType::Either && frame.fields[id].either_active);
+    let (start, end) = if shifted {
+        (spec.start + 1, spec.start + len - 1)
+    } else {
+        (spec.start, spec.start + len)
+    };
+    ledger.screen.charge(R::Work, end.saturating_sub(start))?;
+    for at in start..end {
+        let old = frame.cells[at];
+        let mut cell = blank();
+        cell.unicode = old.unicode;
+        cell.nls = old.nls;
+        if shifted || spec.dbcs == DbcsType::Pure {
+            cell.dbcs = old.dbcs;
         }
-        if !field.spec.ffw.modified() && field.spec.start > 0 {
-            frame.cells[field.spec.start - 1].input_mdt = true;
+        frame.cells[at] = cell;
+    }
+    if modified {
+        if !spec.ffw.modified() && spec.start > 0 {
+            frame.cells[spec.start - 1].input_mdt = true;
         }
-        field.spec.ffw = Ffw::new(field.spec.ffw.raw() | 0x0800);
+        frame.fields[id].spec.ffw = Ffw::new(spec.ffw.raw() | 0x0800);
     }
     Ok(())
 }
@@ -100,6 +133,10 @@ fn erase_fields(
 fn blank() -> PhysicalCell {
     PhysicalCell {
         host: 0,
+        unicode: None,
+        nls: None,
+        dbcs: super::frame::DbcsRole::None,
+        translated: super::frame::Translated::WireUnit(0),
         marker: None,
         attribute: DisplayAttribute::default(),
         input_mdt: false,
@@ -255,9 +292,14 @@ fn clear_unit(
     ledger.screen.charge(R::Work, geometry.len())?;
     frame.cells = vec![blank(); geometry.len()].into_boxed_slice();
     frame.geometry = geometry;
+    frame.dirty = None;
     frame.row1_default = DisplayAttribute::default();
     frame.cells[0] = PhysicalCell {
         host: 0x20,
+        unicode: None,
+        nls: None,
+        dbcs: super::frame::DbcsRole::None,
+        translated: super::frame::Translated::Scalar(' '),
         marker: Some(frame.row1_default),
         attribute: frame.row1_default,
         input_mdt: false,
@@ -274,6 +316,7 @@ fn roll(
     reader: &mut Reader<'_>,
     frame: &mut Frame,
     ledger: &mut Ledger,
+    ccsid: u32,
 ) -> Result<(), DisplayError> {
     let offset = reader.offset();
     let flags = reader.byte(ledger)?;
@@ -291,9 +334,25 @@ fn roll(
     let shift = count * frame.geometry.cols();
     ledger.screen.charge(R::Work, end - start - shift)?;
     if flags & 0x80 == 0 {
-        frame.cells.copy_within(start + shift..end, start);
+        for at in start..end - shift {
+            let old = frame.cells[at];
+            frame.cells[at] = frame.cells[at + shift];
+            frame.cells[at].unicode = old.unicode;
+            if !crate::terminal_type::is_dbcs_ccsid(ccsid) {
+                frame.cells[at].dbcs = old.dbcs;
+                frame.cells[at].nls = old.nls;
+            }
+        }
     } else {
-        frame.cells.copy_within(start..end - shift, start + shift);
+        for at in (start + shift..end).rev() {
+            let old = frame.cells[at];
+            frame.cells[at] = frame.cells[at - shift];
+            frame.cells[at].unicode = old.unicode;
+            if !crate::terminal_type::is_dbcs_ccsid(ccsid) {
+                frame.cells[at].dbcs = old.dbcs;
+                frame.cells[at].nls = old.nls;
+            }
+        }
     }
     Ok(())
 }
@@ -349,7 +408,7 @@ pub(super) fn command(
             clear_unit(frame, message, true, *config, limits, ledger, effects)
         }
         0x50 => clear_format(frame, ledger),
-        0x23 => roll(reader, frame, ledger),
+        0x23 => roll(reader, frame, ledger, config.ccsid),
         0x42 | 0x52 | 0x82 => {
             frame.controls.last_cc1 = reader.byte(ledger)?;
             frame.controls.last_cc2 = reader.byte(ledger)?;
@@ -374,7 +433,7 @@ pub(super) fn command(
         )),
     }
 }
-/// The source's error diagnostic probe skips optional IC/attribute, then reads four bytes unless it sees ESC.
+/// Only real IC/attribute/payload boundaries are checked; unused vendor errortext padding is not an input requirement (D22).
 fn validate_error_probe(reader: &Reader<'_>, ledger: &mut Ledger) -> Result<(), DisplayError> {
     let mut ahead = 0;
     if reader.peek_at(0, ledger)? == 0x13 {
@@ -385,11 +444,7 @@ fn validate_error_probe(reader: &Reader<'_>, ledger: &mut Ledger) -> Result<(), 
     if (0x20..=0x3f).contains(&byte) {
         ahead += 1;
     }
-    if reader.peek_at(ahead, ledger)? != 4 {
-        for i in 0..4 {
-            reader.peek_at(ahead + i, ledger)?;
-        }
-    }
+    reader.peek_at(ahead, ledger)?;
     Ok(())
 }
 /// A single saved row is the explicit supported message model; nested saves are refused rather than overwritten.
@@ -453,7 +508,11 @@ fn write_error(
         return Err(DisplayError::InvalidAddress { offset });
     }
     ledger.screen.charge(R::Work, end - start)?;
-    frame.cells[start..end].fill(blank());
+    for cell in &mut frame.cells[start..end] {
+        let unicode = cell.unicode;
+        *cell = blank();
+        cell.unicode = unicode;
+    }
     if let Some(count) = count {
         let count = count + usize::from(leading_ic) * 3;
         let at = reader.offset();

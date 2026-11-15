@@ -63,12 +63,14 @@ fn compound_field_lengths_match_actual_acs_validators() {
         let field = FieldSpec {
             start: 9,
             len: row[3].as_u64().unwrap() as usize,
+            input_len: row[3].as_u64().unwrap() as usize,
             ffw: Ffw::new(row[1].as_u64().unwrap() as u16),
             attribute: DisplayAttribute::default(),
             dbcs,
             continued: ContinuedSegment::None,
             progress: Progression::None,
             unicode: None,
+            max_return_bytes: None,
             self_check,
         };
         assert_eq!(

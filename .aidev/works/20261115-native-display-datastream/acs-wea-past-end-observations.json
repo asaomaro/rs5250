@@ -1,0 +1,140 @@
+[
+  {
+    "id": "wea_past_end_939",
+    "tokenizerReturn": 22,
+    "exception": null,
+    "rows": 24,
+    "cols": 80,
+    "cursor": 0,
+    "sba": 1920,
+    "dbcsSession": true,
+    "unicodeDS": true,
+    "keyboardLocked": false,
+    "sense_code": 268763434,
+    "pending_read": 0,
+    "read_imm": 0,
+    "lastReadCCbyte1": 0,
+    "lastReadCCbyte2": 0,
+    "pendingCCbyte2": 64,
+    "isPrepwcc2": false,
+    "WTD_IC_addr": -1,
+    "WTD_MC_addr": -1,
+    "WCC2_unlock_pending": false,
+    "SOH_msgline_num": 24,
+    "HostPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "TextPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "FieldPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "ColorPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "ColorAttributesPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "DBCSPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "UnicodePlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "fields": [],
+    "input_hex": "041100000318500200120580",
+    "ccsid": 939,
+    "full_unicode": true
+  },
+  {
+    "id": "wea_past_end_1399",
+    "tokenizerReturn": 22,
+    "exception": null,
+    "rows": 24,
+    "cols": 80,
+    "cursor": 0,
+    "sba": 1920,
+    "dbcsSession": true,
+    "unicodeDS": true,
+    "keyboardLocked": false,
+    "sense_code": 268763434,
+    "pending_read": 0,
+    "read_imm": 0,
+    "lastReadCCbyte1": 0,
+    "lastReadCCbyte2": 0,
+    "pendingCCbyte2": 64,
+    "isPrepwcc2": false,
+    "WTD_IC_addr": -1,
+    "WTD_MC_addr": -1,
+    "WCC2_unlock_pending": false,
+    "SOH_msgline_num": 24,
+    "HostPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "TextPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "FieldPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "ColorPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "ColorAttributesPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "DBCSPlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "UnicodePlane": [
+      [
+        1920,
+        0
+      ]
+    ],
+    "fields": [],
+    "input_hex": "041100000318500200120580",
+    "ccsid": 1399,
+    "full_unicode": true
+  }
+]

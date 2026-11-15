@@ -35,7 +35,10 @@ pub fn check_character_rules(
     session_ccsid: u32,
     sign_policy: SignPolicy,
 ) -> Result<(), ScreenError> {
-    if relative_slot >= field.len {
+    if field.input_len == 0 || field.input_len > field.len {
+        return Err(ScreenError::InvalidField);
+    }
+    if relative_slot >= field.input_len {
         return Err(ScreenError::InvalidPosition);
     }
     if field.ffw.bypass() {
@@ -49,7 +52,7 @@ pub fn check_character_rules(
         Shift::NumericOnly => is_numeric(ch),
         Shift::DigitsOnly => is_digits(ch),
         Shift::SignedNumeric => {
-            if relative_slot == field.len - 1 {
+            if relative_slot == field.input_len - 1 {
                 ch == '\0' || (sign_policy == SignPolicy::Allow && matches!(ch, ' ' | '-'))
             } else {
                 is_digits(ch)
@@ -65,7 +68,7 @@ pub fn check_character_rules(
         CharacterForm::Dbcs => Columns::Two,
         CharacterForm::Unicode { columns } => columns,
     };
-    if field.len - relative_slot < columns.count() {
+    if field.input_len - relative_slot < columns.count() {
         return Err(ScreenError::InvalidPosition);
     }
     match (field.unicode, form) {

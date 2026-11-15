@@ -18,12 +18,14 @@ fn field(ffw: u16) -> FieldSpec {
     FieldSpec {
         start: 9,
         len: 8,
+        input_len: 8,
         ffw: Ffw::new(ffw),
         attribute: DisplayAttribute::default(),
         dbcs: DbcsType::None,
         continued: ContinuedSegment::None,
         progress: Progression::None,
         unicode: None,
+        max_return_bytes: None,
         self_check: None,
     }
 }
@@ -77,10 +79,8 @@ fn saved_signed_and_keyboard_gates_match_static_rules() {
             continue;
         };
         let mut f = field(0x700);
-        f.unicode = Some(UnicodeField {
-            ccsid: 1208,
-            max_return_bytes: None,
-        });
+        f.unicode = Some(UnicodeField { ccsid: 1208 });
+        f.max_return_bytes = None;
         let policy = if row[0].as_bool().unwrap() {
             SignPolicy::Allow
         } else {
@@ -193,10 +193,8 @@ fn dbcs_unicode_forms_and_physical_boundaries_are_checked() {
             ),
             Err(ScreenError::Encoding)
         );
-        f.unicode = Some(UnicodeField {
-            ccsid: 1200,
-            max_return_bytes: Some(1),
-        });
+        f.unicode = Some(UnicodeField { ccsid: 1200 });
+        f.max_return_bytes = Some(1);
         assert_eq!(
             check_character_rules(
                 &f,
@@ -271,10 +269,8 @@ fn dbcs_unicode_forms_and_physical_boundaries_are_checked() {
         check_character_rules(&f, 0, '😀', F::Dbcs, 939, SignPolicy::Reserved),
         Err(ScreenError::Encoding)
     );
-    f.unicode = Some(UnicodeField {
-        ccsid: 819,
-        max_return_bytes: None,
-    });
+    f.unicode = Some(UnicodeField { ccsid: 819 });
+    f.max_return_bytes = None;
     assert_eq!(
         check_character_rules(
             &f,
@@ -288,10 +284,8 @@ fn dbcs_unicode_forms_and_physical_boundaries_are_checked() {
         ),
         Err(ScreenError::Encoding)
     );
-    f.unicode = Some(UnicodeField {
-        ccsid: u16::MAX,
-        max_return_bytes: None,
-    });
+    f.unicode = Some(UnicodeField { ccsid: u16::MAX });
+    f.max_return_bytes = None;
     assert_eq!(
         check_character_rules(
             &f,
@@ -423,10 +417,8 @@ fn four_column_unicode_forms_require_all_physical_slots() {
     ] {
         let mut f = field(0);
         f.dbcs = dbcs;
-        f.unicode = Some(UnicodeField {
-            ccsid: 1200,
-            max_return_bytes: None,
-        });
+        f.unicode = Some(UnicodeField { ccsid: 1200 });
+        f.max_return_bytes = None;
         for slot in [0, 4] {
             assert_eq!(
                 check_character_rules(
@@ -472,4 +464,65 @@ fn four_column_unicode_forms_require_all_physical_slots() {
             Err(ScreenError::Encoding)
         );
     }
+}
+
+/// Scalar fit uses current input occupation, not a larger immutable display declaration or return-byte setting.
+#[test]
+fn static_fit_respects_current_input_extent() {
+    let mut f = field(0);
+    f.input_len = 4;
+    f.max_return_bytes = Some(1);
+    assert_eq!(
+        check_character_rules(&f, 3, 'A', F::Sbcs, 37, SignPolicy::Reserved),
+        Ok(())
+    );
+    assert_eq!(
+        check_character_rules(&f, 4, 'A', F::Sbcs, 37, SignPolicy::Reserved),
+        Err(ScreenError::InvalidPosition)
+    );
+    assert_eq!(
+        check_character_rules(&f, 5, 'A', F::Sbcs, 37, SignPolicy::Reserved),
+        Err(ScreenError::InvalidPosition)
+    );
+    f.unicode = Some(UnicodeField { ccsid: 1200 });
+    assert_eq!(
+        check_character_rules(
+            &f,
+            1,
+            '𠀋',
+            F::Unicode {
+                columns: Columns::Four
+            },
+            37,
+            SignPolicy::Reserved
+        ),
+        Err(ScreenError::InvalidPosition)
+    );
+    assert_eq!(
+        check_character_rules(
+            &f,
+            0,
+            '𠀋',
+            F::Unicode {
+                columns: Columns::Four
+            },
+            37,
+            SignPolicy::Reserved
+        ),
+        Ok(())
+    );
+    f.input_len = 9;
+    assert_eq!(
+        check_character_rules(
+            &f,
+            0,
+            'A',
+            F::Unicode {
+                columns: Columns::One
+            },
+            37,
+            SignPolicy::Reserved
+        ),
+        Err(ScreenError::InvalidField)
+    );
 }

@@ -37,13 +37,14 @@ flowchart TB
 - datastream/write.rs: SOH/RA/EA/TD/SBA/IC/MC/WEAとWTD/WCC更新。未知orderをASCII文字へfallbackしないが、TD内の通常data/attribute/制御byteは原典の区別に従う
 - datastream/unicode_width.rs: F20の118 numeric rangesによるprivate wire u16-unit幅。全65536unit/54089 wideを検査し、model/baseへ逆依存させない。SBCS GUIの任意font metricsモードは後続
 - datastream/text.rs: EBCDIC owner codec、SOSI/NLS/Unicode overlayの物理更新・投影補助、WDSF D954のCCSID-based text。wire u16 unitはprivateで、public charへ孤立surrogateを出さない
+- datastream/text_tables.rs/data: 5 canonical CCSIDのdisplay pair/fallbackの数値lookup。generic codecのfallbackを表示へ流用せず、静的表とbounded lookupで動的変換bufferを作らない（F38/F39/D21）
 - datastream/saved.rs: NativeSavedFrame一形式、count→emit、strict bounded読取り/復元、GDS save responseの生成。選択subsetと復元SBAを原典/数値目標で固定する
 - datastream/apply.rs: opcode prelude、区間transaction、WEC/ack/roll/clear/read state/effects、EOR確定、private continuation。parser/helperから外部callbackを呼ばない
 
 ## インターフェース / データモデル
-DisplayStateは固定config/limits、Frame/Controls、任意のsaved message領域、任意のPendingを所有する。Frame/controlの可変状態はこのownerだけが持つ。FrameFieldはFieldSpecの保持metadataと、今回実際に必要なprotocol状態に限定し、将来用の任意word袋や旧TS field cloneを作らない。
+DisplayStateは固定config/limits、Frame/Controls、任意のsaved message領域、任意のPendingを所有する。Frame/controlの可変状態はこのownerだけが持つ。外部NLS segmentのactiveはFrame、Either欄のactiveは各FrameFieldへ保持し、現在のhost byteから推測しない（D27）。FrameFieldはFieldSpecの保持metadataと、今回実際に必要なprotocol状態に限定し、将来用の任意word袋や旧TS field cloneを作らない。
 
-PhysicalCellはhost byte/attribute marker/NLS/Unicode overlayを型で表す。Unicode wire単位とfallbackのphysical bytesが同時に必要な場合も、public/privateの真実を混同しない。projectionはsemantic scalarと明示spanにまとめ、RawGlyphは対応するphysical host bytesを保持する。受信Unicodeのwire unitsはprivate overlayに残し、保存/将来READで失わない。
+PhysicalCellはhost byte/attribute marker/NLS/DBCS role/Unicode roleと現在のTranslated値を型で表す。pending pairが古い翻訳値を一時保持するため、hostからの単純な再計算だけでは足りない。消去では現在値をゼロ化し、不要な履歴を別に持たない。Frameはdirty半開区間を所有し、実際の更新時点でだけ翻訳する（D20/D23）。Unicode wire単位とfallbackのphysical bytesが同時に必要な場合も、public/privateの真実を混同しない。projectionはsemantic scalarと明示spanにまとめ、RawGlyphは対応するphysical host bytesを保持する。受信Unicodeのwire unitsはprivate overlayに残し、保存/将来READで失わない。
 
 ControlsはRuntimeControlsとSavedControlsの責務を分ける。NativeSavedFrameが保存するのはgeometry/物理領域/欄/navとcursor/home/insert/lock/pendingRead/AID/SOH/IC等のsubsetであり、MC/lastReadCC/readImmediateLatch/msgWaiting/continuationを全コピーしない。restoreのSBAはfull0/partial領域書込末尾。詳細はdesignとF19へ戻る。
 

@@ -25,6 +25,8 @@ Glyphの`char`と`Columns::{One,Two,Four}`は独立です。補助文字も1scal
 
 Progressionは`None`（未指定）、`Sequential`（明示FCW8800のtarget0）、`To(n)`（standard listの1起点番号、0不正・未定義の将来先も保持可）です。標準listはcontinued None/Firstを含み、bypassも番号を占めます。`NavigationState { cursor_progress }`は独立の状態で既定falseです。残る欄から導出しません。ACSでは進行欄追加後にFFTをclearしてもglobal状態が残る経路を観測したため、producerが明示して保持します（D7/D8）。
 
+FieldSpecの`len`は宣言された物理display長、必須の`input_len`はproducerが確定した現在の入力範囲長です。秘匿は`len`全域を対象とし、入力欄参照と静的fit検査は`input_len`を使います。Unicode producerは現在のtranslated値から入力範囲を算出し、宣言長を上書きしません。
+
 FieldSpecの`validate_shape`は正の長さ・plane範囲・表現整合を検査します。`validate_for_creation`は追加で新規欄のDBCS/signed/self-check長やcontinued同行を検査します。Screenは保持shapeだけを要求し、既存FFW更新後の短いsigned欄なども表せます。未定義のprogress先をforward参照した時点で、有限走査後にInvalidFieldを返します。新規作成の長さ真理表をすべての保持状態の条件にしていません（表示命令work D4/D10）。
 
 ## 秘匿と意味文字
@@ -63,7 +65,7 @@ datastreamの投影はcrate内の同じ検査coreへ共有Budgetを渡し、coun
 
 BMP分類は観測したACS/JVMの数値rangeを固定し、Rust Unicode版へ置き換えません。alpha/numeric/digitsは2812/375/371。signed本文はdigit/NUL、末尾符号桁は既定NULだけ、Allowではspace/minus/NULです。数値分類に通ってもsession codecで表現できなければ拒否します。
 
-Unicode欄は自身のCCSIDで1scalarを符号化します。`max_return_bytes`は保存する欄全体metadataであり、現validatorは総返却量も単一scalarの返却上限も検査しません。完全editing/READでの検査が残ります（D9）。成功を実keypress/貼付/挿入/削除/mandatory完了の保証として扱わないでください。
+Unicode欄は自身のCCSIDで1scalarを符号化します。`FieldSpec.max_return_bytes`はUnicode宣言と独立に保存する欄全体metadataであり、現validatorは総返却量も単一scalarの返却上限も検査しません。完全editing/READでの検査が残ります（D9）。成功を実keypress/貼付/挿入/削除/mandatory完了の保証として扱わないでください。
 
 `self_check_host(bytes, kind, &limits)`は非空host byteの下位nibbleを検算し、9超を0として扱います。RawBytes/Workに各入力長を課金します。1byteはtrue、DBCS欄で長い入力が有効なため一律33byte制限はありません。signed予約末尾を除いた範囲はcallerが渡します。Stringやtrim済み数字のAPIではありません。
 

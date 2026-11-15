@@ -12,12 +12,14 @@ fn field(start: usize, len: usize) -> FieldSpec {
     FieldSpec {
         start,
         len,
+        input_len: len,
         ffw: Ffw::new(0),
         attribute: DisplayAttribute::default(),
         dbcs: DbcsType::None,
         continued: ContinuedSegment::None,
         progress: Progression::None,
         unicode: None,
+        max_return_bytes: None,
         self_check: None,
     }
 }
@@ -82,6 +84,7 @@ fn field_ranges_are_checked_without_wrap_or_overflow() {
         assert_eq!(f.validate_for_creation(&g), Ok(()));
         f.start = 39;
         f.len = 2;
+        f.input_len = 2;
         assert_eq!(f.validate_for_creation(&g), Err(ScreenError::InvalidField));
     }
 }
@@ -106,10 +109,8 @@ fn dbcs_signed_and_checksum_length_boundaries_are_explicit() {
                 _ => true,
             };
             assert_eq!(f.validate_for_creation(&g).is_ok(), valid, "{dbcs:?} {len}");
-            f.unicode = Some(UnicodeField {
-                ccsid: 1200,
-                max_return_bytes: None,
-            });
+            f.unicode = Some(UnicodeField { ccsid: 1200 });
+            f.max_return_bytes = None;
             assert_eq!(f.validate_for_creation(&g).is_ok(), valid);
         }
     }
@@ -117,6 +118,7 @@ fn dbcs_signed_and_checksum_length_boundaries_are_explicit() {
     f.ffw = Ffw::new(0x700);
     assert_eq!(f.validate_for_creation(&g), Err(ScreenError::InvalidField));
     f.len = 2;
+    f.input_len = 2;
     assert_eq!(f.validate_for_creation(&g), Ok(()));
     for kind in [SelfCheck::Mod10, SelfCheck::Mod11] {
         for dbcs in [
@@ -166,10 +168,8 @@ fn optional_metadata_has_native_absence_and_rejects_invalid_zero_values() {
         (1200, Some(1), true),
         (u16::MAX, Some(u16::MAX), true),
     ] {
-        f.unicode = Some(UnicodeField {
-            ccsid,
-            max_return_bytes,
-        });
+        f.unicode = Some(UnicodeField { ccsid });
+        f.max_return_bytes = max_return_bytes;
         assert_eq!(f.validate_for_creation(&g).is_ok(), valid);
     }
     let debug = format!("{f:?}");
@@ -217,18 +217,34 @@ fn retained_shape_is_separate_from_fresh_field_creation() {
         f.progress = Progression::To(0);
         assert_eq!(f.validate_shape(&g), Err(ScreenError::InvalidField));
     }
-    for unicode in [
-        UnicodeField {
-            ccsid: 0,
-            max_return_bytes: None,
-        },
-        UnicodeField {
-            ccsid: 1200,
-            max_return_bytes: Some(0),
-        },
+    for (unicode, max_return_bytes) in [
+        (Some(UnicodeField { ccsid: 0 }), None),
+        (Some(UnicodeField { ccsid: 1200 }), Some(0)),
+        (None, Some(0)),
     ] {
         let mut f = field(0, 1);
-        f.unicode = Some(unicode);
+        f.unicode = unicode;
+        f.max_return_bytes = max_return_bytes;
         assert_eq!(f.validate_shape(&g), Err(ScreenError::InvalidField));
+    }
+}
+
+/// A current extent is explicit bounded metadata, never an optional sentinel for a full declared range.
+#[test]
+fn current_input_extent_is_positive_and_inside_the_declared_field() {
+    let l = ScreenLimits::default();
+    let g = Geometry::new(1, 80, &l).unwrap();
+    for (extent, valid) in [
+        (0, false),
+        (1, true),
+        (4, true),
+        (8, true),
+        (9, false),
+        (usize::MAX, false),
+    ] {
+        let mut f = field(0, 8);
+        f.input_len = extent;
+        assert_eq!(f.validate_shape(&g).is_ok(), valid);
+        assert_eq!(f.len, 8);
     }
 }

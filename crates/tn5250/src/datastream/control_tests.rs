@@ -377,7 +377,7 @@ fn repeated_waits_reuse_tape_but_do_not_reset_work_commands_or_effects() {
 #[test]
 fn message_boundaries_refuse_nested_truncated_and_geometry_changes() {
     let mut s = state();
-    for body in [vec![4, 33, 193], vec![4, 34, 1, 1, 193]] {
+    for body in [vec![4, 33], vec![4, 34, 1, 1]] {
         assert!(matches!(
             s.apply_record(&rec(&body)),
             Err(DisplayError::Truncated { .. })
@@ -564,7 +564,7 @@ fn continuation_work_and_working_limits_preserve_the_waiting_state() {
     assert!(s.frame.cells == old.into_boxed_slice());
     assert!(s.pending.is_some());
     let mut s = state();
-    s.limits.max_working_bytes = 80000;
+    s.limits.max_working_bytes = super::frame::retained_bytes(&s.limits, 1920, 0).unwrap() * 3;
     assert_eq!(
         s.apply_record(&bytes).unwrap().progress,
         Progress::AwaitingMessageAck

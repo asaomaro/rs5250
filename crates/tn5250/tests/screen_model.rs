@@ -33,12 +33,14 @@ fn field(start: usize, len: usize, hidden: bool) -> FieldSpec {
     FieldSpec {
         start,
         len,
+        input_len: len,
         ffw: Ffw::new(0),
         attribute: attr(if hidden { 0x27 } else { 0x20 }),
         dbcs: DbcsType::None,
         continued: ContinuedSegment::None,
         progress: Progression::None,
         unicode: None,
+        max_return_bytes: None,
         self_check: None,
     }
 }
@@ -240,10 +242,8 @@ fn retained_field_shapes_preserve_unresolved_standard_progress() {
     fields[2].continued = ContinuedSegment::Last;
     fields[0].progress = Progression::To(2);
     fields[3].dbcs = DbcsType::Only;
-    fields[3].unicode = Some(UnicodeField {
-        ccsid: 1200,
-        max_return_bytes: Some(8),
-    });
+    fields[3].unicode = Some(UnicodeField { ccsid: 1200 });
+    fields[3].max_return_bytes = Some(8);
     assert!(screen(vec![cell(C::Null); 4], fields.clone()).is_ok());
     fields[0].progress = Progression::To(255);
     assert!(screen(vec![cell(C::Null); 4], fields.clone()).is_ok());
@@ -254,6 +254,7 @@ fn retained_field_shapes_preserve_unresolved_standard_progress() {
     ));
     fields[0].progress = Progression::None;
     fields[3].len = 3;
+    fields[3].input_len = 3;
     assert!(screen(vec![cell(C::Null); 4], fields).is_ok());
 }
 

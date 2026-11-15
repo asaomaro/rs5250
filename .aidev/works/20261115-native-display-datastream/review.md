@@ -7,6 +7,14 @@
 - T4 round1: 指摘なし。WTD/SF/位置/属性、zero-WCCのIC/MC制御、noalloc共有GDS core、run境界、atomic費用とD13の限定例外を独立点検。点検開始後の作者最終0-sentinel補正を含む差分で確認
 - T5 round1: [must] WCC2複合effectsがAlarm→MWoff→MWonで、原典MWoff→MWon→Alarmと逆。root一次資料確認F36を渡した独立点検がcontrol.rsを指摘。MWoff→MWon→Alarmへ修正し、直接assertと変異を追加。round2で解決を確認 [conv:-]
 
+- [must][conv:agents!] T6 round1: datastream/field.rs:218 前方reuseのOnly/Pure初期化がincoming startへ向き、retained start82/end87でなくstart2を変える / 対応: 修正済（T6 round1）、F51で原典/二JVM確認
+- [must][conv:agents!] T6 round1: datastream/write.rs:88/230 extNLS active ownerが無く、終了後のbegin消去とinactive SBA0/end拒否を誤る / 対応: 修正済（T6 round1）、F50の実測でactive/inactive差を確認
+- [must][conv:agents!] T6 round1: datastream/control.rs:106 Either-activeを先頭SOで代用し、SI又は先頭上書き後の状態を失う / 対応: 修正済（T6 round1）、F50の独立boolと消去後の先頭保持を確認
+- [must][conv:agents!] T6 round1: datastream/text.rs:301/314 emptyWDSFが最終SBA moduloを飛ばし、EA末尾後の正当な次文字を拒否する / 対応: 修正済（T6 round1）、F52の二経路で確認
+
+- [must][conv:agents!] T6 round2: datastream/write.rs:242 WEA endがSBA=Sizeを末尾へ丸め受理する / 対応: 修正済、分岐前の上限検査を復帰。F53の2caseとatomic拒否試験、guard除去変異で検出し元byteへ復旧。max2到達のため第3回taskcheckは行わず、最終60 reviewへ変更を申し送る
+- T6 round2: 前round1の4修正がowner/寿命/費用へ接続されたことをfresh contextが確認。4修正以外の確実な指摘は上記WEA境界1件だけ。rootの最終guard修正後は直接試験・変異・両OSで確認する
+
 ## rootの一次資料・所有元点検
 - T5: Cancelのread_pending flag解除と、空bodyのGDS6/7のprocessCommand文脈resetが不足していた。F36の原典に揃える。独立taskcheck round1の1件とは別のroot確認
 - T5: Cancelの固定byte列生成を既存GDS builderへ揃え、D15の所有元を一つにする

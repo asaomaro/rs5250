@@ -34,12 +34,14 @@ fn field(start: usize, len: usize) -> FieldSpec {
     FieldSpec {
         start,
         len,
+        input_len: len,
         ffw: Ffw::new(0),
         attribute: DisplayAttribute::default(),
         dbcs: DbcsType::None,
         continued: ContinuedSegment::None,
         progress: Progression::None,
         unicode: None,
+        max_return_bytes: None,
         self_check: None,
     }
 }
@@ -594,4 +596,21 @@ fn retained_updates_and_unresolved_forward_progress_do_not_corrupt_publication()
     let s = build(1, 3, vec![cell(C::Null); 3], vec![a, b, field(2, 1)]);
     assert_eq!(s.next_input_start(0, &l), Ok(Some(2)));
     assert!(!format!("{s:?}").contains("Glyph"));
+}
+
+/// Input lookup ends at the producer's current extent while every declared hidden column stays private.
+#[test]
+fn current_input_extent_does_not_shrink_declared_privacy() {
+    let limits = ScreenLimits::default();
+    let mut f = field(0, 8);
+    f.input_len = 4;
+    f.attribute = DisplayAttribute::new(0x27).unwrap();
+    let s = build(1, 8, vec![glyph('秘', Columns::One); 8], vec![f]);
+    assert_eq!(s.field_at(3, &limits), Ok(Some(0)));
+    assert_eq!(s.field_at(4, &limits), Ok(None));
+    assert_eq!(s.field(0).unwrap().len, 8);
+    assert_eq!(s.field(0).unwrap().input_len, 4);
+    assert_eq!(s.text(&limits).unwrap(), "        ");
+    assert!(s.find_text("秘", &limits).unwrap().is_empty());
+    assert_eq!(s.snapshot(&limits).unwrap().fields()[0].input_len, 4);
 }

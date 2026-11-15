@@ -1,0 +1,47 @@
+[
+  {
+    "name": "forward-reuse-retained-start",
+    "detected": true,
+    "exit": 101
+  },
+  {
+    "name": "nls-inactive-marker-clearing",
+    "detected": true,
+    "exit": 101
+  },
+  {
+    "name": "nls-inactive-end-cannot-wrap",
+    "detected": true,
+    "exit": 101
+  },
+  {
+    "name": "nls-clear-does-not-reset-ownership",
+    "detected": true,
+    "exit": 101
+  },
+  {
+    "name": "cf-does-not-reset-nls-ownership",
+    "detected": true,
+    "exit": 101
+  },
+  {
+    "name": "either-active-not-host-inference",
+    "detected": true,
+    "exit": 101
+  },
+  {
+    "name": "either-si-also-activates",
+    "detected": true,
+    "exit": 101
+  },
+  {
+    "name": "empty-unicode-modulo",
+    "detected": true,
+    "exit": 101
+  },
+  {
+    "name": "wea-end-wrap-empty-dirty",
+    "detected": true,
+    "exit": 101
+  }
+]

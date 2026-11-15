@@ -22,7 +22,7 @@ fn field_at(
 ) -> Result<Option<usize>, ScreenError> {
     for (id, field) in screen.fields().iter().enumerate() {
         budget.charge(R::Work, 1)?;
-        if position >= field.start && position - field.start < field.len {
+        if position >= field.start && position - field.start < field.input_len {
             return Ok(Some(id));
         }
     }

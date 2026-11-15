@@ -40,12 +40,21 @@ pub(super) fn start_field(
             let low = control as u8;
             match high {
                 0x82 => {
-                    if is_dbcs_ccsid(ccsid) {
-                        return Err(DisplayError::UnsupportedFeature(
-                            UnsupportedFeature::DbcsProjection,
-                        ));
-                    }
-                    dbcs = DbcsType::None;
+                    dbcs = if is_dbcs_ccsid(ccsid) {
+                        match low {
+                            0 => DbcsType::Only,
+                            0x20 => DbcsType::Pure,
+                            0x40 => DbcsType::Either,
+                            0x80 => DbcsType::Open,
+                            _ => {
+                                return Err(DisplayError::UnsupportedFeature(
+                                    UnsupportedFeature::FieldControl,
+                                ));
+                            }
+                        }
+                    } else {
+                        DbcsType::None
+                    };
                 }
                 0x88 => {
                     progress = if low == 0 {
@@ -77,12 +86,6 @@ pub(super) fn start_field(
             }
         }
     }
-    // The current public model ties return length to Unicode; independent non-Unicode limits await T6.
-    if ccsid_value == 0 && max_return != 0 {
-        return Err(DisplayError::UnsupportedFeature(
-            UnsupportedFeature::FieldControl,
-        ));
-    }
     let attribute = DisplayAttribute::new(reader.byte(ledger)?)
         .map_err(|_| DisplayError::InvalidField { offset })?;
     let declared = usize::from(reader.word(ledger)?);
@@ -98,11 +101,15 @@ pub(super) fn start_field(
     if start >= frame.cells.len() {
         return Err(DisplayError::InvalidField { offset });
     }
-    ledger.screen.charge(R::Work, frame.fields.len())?;
-    let preserve_plane = frame
-        .fields
-        .iter()
-        .any(|f| start >= f.spec.start && start - f.spec.start < f.spec.len);
+    let mut preserve_plane = false;
+    for field in &frame.fields {
+        ledger.screen.charge(R::Work, 1)?;
+        let len = effective_input_len(frame, &field.spec, ledger)?;
+        if start >= field.spec.start && start - field.spec.start < len {
+            preserve_plane = true;
+            break;
+        }
+    }
     let mut selected = None;
     for (id, field) in frame.fields.iter().enumerate() {
         ledger.screen.charge(R::Work, 1)?;
@@ -129,6 +136,7 @@ pub(super) fn start_field(
         let spec = FieldSpec {
             start,
             len: declared,
+            input_len: declared,
             ffw: Ffw::new(ffw),
             attribute,
             dbcs,
@@ -137,14 +145,12 @@ pub(super) fn start_field(
             unicode: if ccsid_value == 0 {
                 None
             } else {
-                Some(UnicodeField {
-                    ccsid: ccsid_value,
-                    max_return_bytes: if max_return == 0 {
-                        None
-                    } else {
-                        Some(max_return)
-                    },
-                })
+                Some(UnicodeField { ccsid: ccsid_value })
+            },
+            max_return_bytes: if max_return == 0 {
+                None
+            } else {
+                Some(max_return)
             },
             self_check,
         };
@@ -172,7 +178,10 @@ pub(super) fn start_field(
         ledger.screen.charge(R::Work, count)?;
         let mut fields = Vec::with_capacity(count);
         fields.extend_from_slice(&frame.fields);
-        fields.push(FrameField { spec });
+        fields.push(FrameField {
+            spec,
+            either_active: false,
+        });
         frame.fields = fields.into_boxed_slice();
         if progress != Progression::None {
             frame.navigation.cursor_progress = true;
@@ -191,12 +200,52 @@ pub(super) fn start_field(
     } else {
         let at = frame.controls.write_address;
         let old_mdt = frame.cells[at].input_mdt && preserve_plane;
+        let old = frame.cells[at];
+        if old.dbcs != super::frame::DbcsRole::None {
+            super::text::track(frame, 0, frame.cells.len() - 1)?;
+        }
         frame.cells[at] = PhysicalCell {
             host: attribute.raw(),
+            unicode: old.unicode,
+            translated: super::frame::Translated::Scalar(' '),
+            nls: old.nls,
+            dbcs: super::frame::DbcsRole::None,
             input_mdt: old_mdt,
             field_attribute: true,
             marker: Some(attribute),
             attribute,
+        };
+    }
+    let kind = selected.map_or(dbcs, |(id, _)| frame.fields[id].spec.dbcs);
+    let id = selected.map_or(frame.fields.len() - 1, |(id, _)| id);
+    let initialized_len = effective_input_len(frame, &frame.fields[id].spec, ledger)?;
+    let retained_start = frame.fields[id].spec.start;
+    match kind {
+        DbcsType::Only => {
+            super::text::put_shift(frame, retained_start, 14, ledger)?;
+            super::text::put_shift(frame, retained_start + initialized_len - 1, 15, ledger)?;
+            super::text::set_pairs(
+                frame,
+                retained_start + 1,
+                initialized_len.saturating_sub(2),
+                ledger,
+            )?;
+        }
+        DbcsType::Pure => {
+            frame.cells[retained_start].nls = Some(super::frame::NlsMarker::Begin);
+            frame.cells[retained_start + initialized_len - 1].nls =
+                Some(super::frame::NlsMarker::End);
+            super::text::set_pairs(frame, retained_start, initialized_len, ledger)?;
+        }
+        _ => (),
+    }
+    if start > 0 {
+        frame.cells[start - 1].dbcs = match kind {
+            DbcsType::Only => super::frame::DbcsRole::FieldOnly,
+            DbcsType::Pure => super::frame::DbcsRole::FieldPure,
+            DbcsType::Either => super::frame::DbcsRole::FieldEither,
+            DbcsType::Open => super::frame::DbcsRole::FieldOpen,
+            DbcsType::None => super::frame::DbcsRole::None,
         };
     }
     if start > 0 {
@@ -219,8 +268,16 @@ pub(super) fn start_field(
         && !frame.cells[terminator].input_mdt
     {
         let attr = DisplayAttribute::default();
+        let old = frame.cells[terminator];
+        if old.dbcs != super::frame::DbcsRole::None {
+            super::text::track(frame, 0, frame.cells.len() - 1)?;
+        }
         frame.cells[terminator] = PhysicalCell {
             host: attr.raw(),
+            unicode: old.unicode,
+            translated: super::frame::Translated::Scalar(' '),
+            nls: old.nls,
+            dbcs: super::frame::DbcsRole::None,
             input_mdt: false,
             field_attribute: true,
             marker: Some(attr),
@@ -230,4 +287,54 @@ pub(super) fn start_field(
     start
         .checked_add(declared)
         .ok_or(DisplayError::InvalidField { offset })
+}
+
+/// Unicode input occupation depends on current translated slots, while declared display length remains immutable (D20).
+pub(super) fn effective_input_len(
+    frame: &Frame,
+    spec: &FieldSpec,
+    ledger: &mut Ledger,
+) -> Result<usize, DisplayError> {
+    use super::frame::Translated;
+    if spec.unicode.is_none() {
+        return Ok(spec.len);
+    }
+    let mut at = spec.start;
+    let mut narrow = 0;
+    for _ in 0..spec.len / 2 {
+        // One slot read plus a conservative bound of eight canonical-table visits.
+        ledger.screen.charge(R::Work, 9)?;
+        let value = frame
+            .cells
+            .get(at)
+            .ok_or(DisplayError::InvalidFrame)?
+            .translated;
+        let unit = match value {
+            Translated::WireUnit(unit) => unit,
+            Translated::Scalar(ch) => {
+                let mut units = [0; 2];
+                ch.encode_utf16(&mut units)[0]
+            }
+        };
+        if unit == 0xffff {
+            at += 1;
+            continue;
+        }
+        let width = super::unicode_width::count(unit);
+        if width == 1 {
+            narrow += 1;
+        }
+        at += width;
+    }
+    Ok(spec.len - narrow)
+}
+/// Public metadata is a bounded current projection, never a cached input-extent authority for private writes.
+pub(super) fn projected_field(
+    frame: &Frame,
+    spec: &FieldSpec,
+    ledger: &mut Ledger,
+) -> Result<FieldSpec, DisplayError> {
+    let mut field = *spec;
+    field.input_len = effective_input_len(frame, spec, ledger)?;
+    Ok(field)
 }
