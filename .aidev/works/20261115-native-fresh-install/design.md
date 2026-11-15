@@ -31,7 +31,7 @@ base/ebcdic/scs/tn5250/server、通常test/examples、SCS共有GUI harness、tab
 - ByteReader::u16は2byte不足ならoffset不変。正常BE/GDS範囲検査を維持
 ### SCS
 - OverGlyph/RowDecor.glyphs、over_glyph_view/GlyphViewの旧公開形、旧glyph renderer/CSSを除去。paint用text helperは必要最小のprivate責務へ
-- lines/raw/shifts、h/v、通常body+optional paintを保持。historyは後続の重ねに備え常時記録。native gridのrawは現在のSBCS字だけに付与しwide置換時に古いrawを消す。過去印字rawはpaintから失わない
+- linesはString、paint textはchar、HTML出力はString、HTML予算はUTF8 byte（D11）。旧UTF16配列/tag/lossy出口を持たずraw byte/物理columnsとは区別する。公開rawは各semantic scalarへのSBCS byte、private grid/rawとpaintは物理columns（D12）。shifts、h/v、通常body+optional paintを保持。historyは後続の重ねに備え常時記録。native gridのrawは現在のSBCS字だけに付与しwide置換時に古いrawを消す。過去印字rawはpaintから失わない
 - finite fractional座標を保持。x/scaleの非負要件は既存paint検査に従い、signed罫線は負も許容する。すべての公開描画数値のNaN/InfをHTML生成前に拒否。ryu-jsをnative formatterに替え、負0は0。normal fractionの文字列化を保持
 - 不要なRuleLook.pt/GlyphView公開値を除去。nativeのPaintExtent.row_scalesは今回の旧互換削除理由に該当せず維持
 - budgetは実history/罫線/shift/semantic text/HTMLに課金、旧glyph課金を除去しても上限検査を弱めない

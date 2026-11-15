@@ -16,7 +16,7 @@
     check(Number.isSafeInteger(entry.expectedSteps)&&entry.expectedSteps>0&&entry.expectedSteps<=512,'manifest_steps');
     names.add(entry.name);return Object.freeze({name:entry.name,expectedSteps:entry.expectedSteps});
   }));
-  const units = text => Array.from({length:text.length},(_,i)=>text.charCodeAt(i));
+  const points = text => Array.from(text,ch=>ch.codePointAt(0));
   const same = (a,b) => JSON.stringify(a)===JSON.stringify(b);
   const shown = element => {
     for(let node=element;node&&node.nodeType===1;node=node.parentElement) {
@@ -24,11 +24,6 @@
       if(style.display==='none'||style.visibility==='hidden')return false;
     }
     return true;
-  };
-  const visibleText = element => {
-    let value='';
-    const walk=node=>{if(node.nodeType===3){value+=node.data;return;}if(node.nodeType===1&&shown(node))for(const child of node.childNodes)walk(child);};
-    walk(element);return value;
   };
   const close=(a,b)=>Math.abs(a-b)<=1.6;
   const copyGuard=element=>{const style=getComputedStyle(element);return (style.userSelect||style.webkitUserSelect||style.getPropertyValue('-webkit-user-select'))==='none';};
@@ -47,8 +42,9 @@
   const glyphs = () => {
     const a=state.reading?0xff71:97,b=state.reading?0xff72:98;
     if(kind==='width-mismatch')return Array.from({length:200},(_,x)=>glyph(0,[167],x,1,1,1));
-    if(kind==='raw-paint')return [glyph(0,[a],240,1,.5,2,true)];
-    if(kind==='raw-legacy'||state.page===3)return [];
+    if(kind==='reading-width')return [glyph(0,[state.reading?118:167],0,1,1,1),glyph(0,[a],1,1,1,1),glyph(0,[b],2,1,1,1)];
+    if(kind==='raw-paint')return [glyph(0,[a],240,1,.5,2,true),glyph(0,[0x2000b],242,2,1,1)];
+    if(state.page===3)return [];
     if(state.page===2)return [glyph(1,[0x6a5f],1,2,2,.5)];
     return [glyph(1,[65],0,1,2,2,true),glyph(1,[66],2,1,2,2,true),glyph(2,[a],0,1,.5,1),glyph(2,[b],.5,1,.5,1),glyph(3,[0x6a5f],1,2,1,1),glyph(3,[a],0,1,1,1)];
   };
@@ -81,7 +77,7 @@
     const paperRect=paper.getBoundingClientRect(),sheetRect=sheet.getBoundingClientRect();
     for(let i=0;i<expected.length;i++) {
       const spec=expected[i],text=texts[i],svg=text.closest('svg'),anchor=svg.closest('.paint-anchor');
-      check(same(units(text.textContent),spec.text),'paint_text');
+      check(same(points(text.textContent),spec.text),'paint_text');
       check(anchor.getAttribute('aria-hidden')==='true'&&copyGuard(anchor),'paint_copy_guard');
       check(text.parentElement.getAttribute('transform')===`scale(${spec.sx},${spec.sy})`,'paint_scale');
       check(text.getAttribute('text-anchor')==='middle'&&text.getAttribute('x')==='50%','paint_anchor');
@@ -107,20 +103,27 @@
       check(close(rows[0].getBoundingClientRect().height,lineHeight),'semantic_row_height');
       check(sheetRect.width>=cssWidthInCh(rows[0],200),'semantic_typed_width');
     }
-    const old=Array.from(figure.querySelectorAll('.og')).filter(shown);
-    const a=state.reading?0xff71:97;
+    const horizontal=Array.from(figure.querySelectorAll('.hr')),vertical=Array.from(figure.querySelectorAll('.vr'));
     if(kind==='main'&&state.page===1) {
-      check(old.length===2,'legacy_count');check(same(units(visibleText(old[0])),[0x6f22])&&same(units(visibleText(old[1])),[a]),'legacy_reading');
-      check(old[0].style.width==='2ch'&&getComputedStyle(old[0]).transform!=='none','legacy_wide_box');
-      const box=old[0].getBoundingClientRect();
-      const range=document.createRange();range.selectNodeContents(old[0]);const ink=range.getBoundingClientRect();
-      check(ink.left>=box.left-1.6&&ink.right<=box.right+1.6,'legacy_wide_clip');
-    }else if(kind==='raw-legacy') {
-      check(old.length===1&&same(units(visibleText(old[0])),[a]),'legacy_raw_only');
-      check(copyGuard(old[0]),'legacy_copy_guard');
-    }else check(old.length===0,'legacy_duplicate');
-    if(kind==='main'&&state.page===3)check(rows.length===0&&texts.length===0&&old.length===0,'blank_page');
-    if((kind==='main'&&state.page===1)||kind==='raw-paint'||kind==='width-mismatch')check(paper.scrollWidth>paper.clientWidth,'horizontal_overflow');
+      check(horizontal.length===1&&vertical.length===1,'rule_count');
+      const h=horizontal[0],v=vertical[0],hs=getComputedStyle(h),vs=getComputedStyle(v);
+      check(shown(h)&&shown(v),'rule_visible');
+      check(copyGuard(h),'horizontal_rule_copy_guard');
+      check(copyGuard(v),'vertical_rule_copy_guard');
+      // WebView2 at 150% reports 3px as 2.66667px: validate the authored width
+      // exactly, then allow only one device pixel of rasterization rounding.
+      const borderWidth=(authored,computed,expected)=>parseFloat(authored)===expected&&
+        parseFloat(computed)>0&&Math.abs(parseFloat(computed)-expected)<1/devicePixelRatio+0.00001;
+      check(hs.borderBottomStyle==='dotted'&&borderWidth(h.style.borderBottomWidth,hs.borderBottomWidth,2),'horizontal_rule_style');
+      check(vs.borderLeftStyle==='double'&&borderWidth(v.style.borderLeftWidth,vs.borderLeftWidth,3),'vertical_rule_style');
+      const row=rows[0],rr=row.getBoundingClientRect(),hr=h.getBoundingClientRect(),vr=v.getBoundingClientRect();
+      check(close(hr.x-rr.x,cssWidthInCh(row,1.5))&&close(hr.width,cssWidthInCh(row,3)),'horizontal_rule_geometry');
+      check(close(hr.bottom,rr.bottom),'horizontal_rule_baseline');
+      check(close(vr.x-rr.x,cssWidthInCh(row,.5))&&close(vr.top,rr.top)&&close(vr.bottom,rr.bottom),'vertical_rule_geometry');
+      checks.rules++;
+    }else check(horizontal.length===0&&vertical.length===0,'rule_absence');
+    if(kind==='main'&&state.page===3)check(rows.length===0&&texts.length===0,'blank_page');
+    if((kind==='main'&&state.page===1)||kind==='raw-paint'||kind==='width-mismatch'||kind==='reading-width')check(paper.scrollWidth>paper.clientWidth,'horizontal_overflow');
     checks.geometry++;
   };
   const selection = () => {
@@ -128,11 +131,11 @@
     if(kind==='main'&&state.page===1){element=figure.querySelectorAll('.semantic')[2];expected=[state.reading?0xff71:97,0x6a5f];}
     else if(kind==='raw-paint'){element=figure.querySelector('.semantic');expected=[];}
     else if(kind==='width-mismatch'){element=figure.querySelector('.semantic');expected=Array(200).fill(167);}
-    else if(kind==='raw-legacy'){element=figure.querySelector('.ln');expected=[];}
+    else if(kind==='reading-width'){element=figure.querySelector('.semantic');expected=state.reading?[118,0xff71,0xff72]:[167,97,98];}
     else return;
     check(!!element,'semantic_element');
     const range=document.createRange();range.selectNodeContents(element);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
-    try{check(same(units(selection.toString()),expected),'semantic_selection');}finally{selection.removeAllRanges();}
+    try{check(same(points(selection.toString()),expected),'semantic_selection');}finally{selection.removeAllRanges();}
     checks.selection++;
   };
   const print = () => {
@@ -186,7 +189,7 @@
     const fonts=()=>{for(let i=0;i<6;i++)add(`g${i}`,'key','ArrowRight',{font:i+1},`g${i+1}`);add(null,'click',null,{font:0},'g0',{label:'g0'});};
     fonts();
     if(kind!=='width-mismatch'){add('k','key','Space',{reading:!state.reading},'k');fonts();add('k','key','Space',{reading:state.reading},'k');}
-    if(kind!=='raw-legacy')add(null,'wheel',null,{},null);
+    add(null,'wheel',null,{},null);
     if(kind==='main') {
       add('pg0','key','ArrowRight',{page:2},'pg1');add('pg1','key','ArrowRight',{page:3},'pg2');
       add(null,'click',null,{page:1},'pg0',{label:'pg0'});
@@ -196,8 +199,8 @@
   window.__scsProbe={
     initialize(value) {
       check(manifest.some(entry=>entry.name===value),'fixture_kind');kind=value;doc=document;identity={};window.__scsProbeDocument=identity;
-      keys=[];clicks=[];wheels=[];prepared=null;verified=0;checks={geometry:0,selection:0,print:0};fontVisits=[new Set(),new Set()];shiftColors={};
-      state={theme:false,font:0,page:1,sosi:kind==='main'?1:null,reading:kind==='raw-legacy'};
+      keys=[];clicks=[];wheels=[];prepared=null;verified=0;checks={geometry:0,selection:0,print:0,rules:0};fontVisits=[new Set(),new Set()];shiftColors={};
+      state={theme:false,font:0,page:1,sosi:kind==='main'?1:null,reading:false};
       document.addEventListener('keydown',event=>keys.push({key:event.key,trusted:event.isTrusted}),true);
       document.addEventListener('click',event=>clicks.push({label:event.target.closest('label')?.htmlFor||'',trusted:event.isTrusted}),true);
       document.addEventListener('wheel',event=>wheels.push({x:event.deltaX,trusted:event.isTrusted}),true);
@@ -224,6 +227,6 @@
       Object.assign(state,action.change);if(action.expectedFocus)focusOutline(action.expectedFocus);
       snapshot();if(action.print)print();verified++;prepared=null;return {ok:true,index};
     },
-    summary() {root();check(verified===actions.length&&checks.geometry===actions.length&&checks.print===1,'incomplete_steps');check(kind==='width-mismatch'?fontVisits[0].size===7&&fontVisits[1].size===0:fontVisits.every(set=>set.size===7),'font_reading_coverage');return {ok:true,kind,steps:verified,fontCandidates:7};}
+    summary() {root();check(verified===actions.length&&checks.geometry===actions.length&&checks.print===1,'incomplete_steps');check(kind!=='main'||checks.rules>0,'rule_coverage');check(kind==='width-mismatch'?fontVisits[0].size===7&&fontVisits[1].size===0:fontVisits.every(set=>set.size===7),'font_reading_coverage');return {ok:true,kind,steps:verified,fontCandidates:7};}
   };
 })();

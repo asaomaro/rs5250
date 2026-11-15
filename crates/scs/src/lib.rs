@@ -8,8 +8,8 @@ mod budget;
 mod text;
 
 pub use report_line::{
-    GlyphView, ReportSeg, RuleLineStyle, RuleLook, SbcsReading, displayable_char, line_has_alt,
-    over_glyph_view, report_line_segs, rule_look,
+    ReportSeg, RuleLineStyle, RuleLook, SbcsReading, displayable_char, line_has_alt,
+    report_line_segs, rule_look,
 };
 
 pub use spool_html::{

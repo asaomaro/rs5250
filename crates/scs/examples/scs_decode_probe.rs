@@ -17,7 +17,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .take(64 * 1024 * 1024 + 1)
         .read_to_end(&mut bytes)?;
     let pages = ScsDecoder::new(ccsid)?.decode(&bytes)?;
-    let projected: Vec<_> = pages.iter().map(|p| projection::page(p, true)).collect();
+    let projected: Vec<_> = pages.iter().map(projection::page).collect();
     serde_json::to_writer(std::io::stdout().lock(), &projected)?;
     std::io::stdout().write_all(b"\n")?;
     Ok(())

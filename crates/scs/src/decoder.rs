@@ -76,7 +76,7 @@ impl ScsDecoder {
 }
 #[derive(Default)]
 struct Row {
-    grid: Vec<Option<Vec<u16>>>,
+    grid: Vec<Option<String>>,
     raw: Vec<Option<u8>>,
     shifts: Vec<ShiftMark>,
     decor: Option<RowDecor>,
@@ -105,15 +105,12 @@ struct Job<'a> {
     v_start: u64,
     can_clear: bool,
 }
-/// codecのscalarを完全なUTF16へ写す。補助文字を単unitへ切り詰めない。
-fn units(cp: u32) -> Vec<u16> {
-    let mut buf = [0; 2];
-    char::from_u32(cp)
-        .expect("codec returns Unicode code point")
-        .encode_utf16(&mut buf)
-        .to_vec()
+/// 組込みcodecの数値表はUnicode scalarを返す。印字modelへUTF16単位を持ち込まない。
+fn scalar(cp: u32) -> char {
+    char::from_u32(cp).expect("built-in codec maps to Unicode scalar")
 }
-/// SCSの2byte値を符号付きとして解釈し、負の位置/設定を保持する。
+
+/// SCSの相対距離は符号付きBEで読み、負の罫線座標を無符号へ丸めない。
 fn signed(hi: u8, lo: u8) -> i16 {
     i16::from_be_bytes([hi, lo])
 }
@@ -148,19 +145,22 @@ fn char_width(distance: i16) -> f64 {
         _ => 4.235294117647059,
     }
 }
-/// gridの継続cellを増字せず、未指定cellだけ半角空白にする。
-fn line_units(grid: &[Option<Vec<u16>>]) -> impl Iterator<Item = u16> + '_ {
+/// 継続cellは空、未指定cellだけspace。String位置と物理columnを混同しない。
+fn line_chars(grid: &[Option<String>]) -> impl Iterator<Item = char> + '_ {
     grid.iter()
-        .flat_map(|cell| cell.as_deref().unwrap_or(&[32]).iter().copied())
+        .flat_map(|cell| cell.as_deref().unwrap_or(" ").chars())
 }
-/// JS trim後の長さを確保前に求め、落とす末尾空白へ出力予算を課さない。
-fn line_len(grid: &[Option<Vec<u16>>]) -> usize {
-    line_units(grid)
-        .enumerate()
-        .filter(|(_, u)| !char::from_u32(u32::from(*u)).is_some_and(char::is_whitespace))
-        .map(|(i, _)| i + 1)
-        .last()
-        .unwrap_or(0)
+/// 末尾空白を除いたUTF8 byte数を確保前に計数する。
+fn line_len(grid: &[Option<String>]) -> usize {
+    let mut total = 0;
+    let mut end = 0;
+    for ch in line_chars(grid) {
+        total += ch.len_utf8();
+        if !ch.is_whitespace() {
+            end = total;
+        }
+    }
+    end
 }
 impl Job<'_> {
     /// 行の変更だけが縦線flushを可能にする。CRや同じ行へのPPでは立てない。
@@ -218,39 +218,17 @@ impl Job<'_> {
         Ok(())
     }
     /// 複合印字で必要になる全予算を、row/history/gridの最初の確保より先に確認する。
-    fn preflight_put(&self, text: &[u16], wide: bool) -> Result<(), ScsError> {
+    fn preflight_put(&self, wide: bool) -> Result<(), ScsError> {
         let row = self.row as usize;
         self.ensure_row(row)?;
         self.budget.ensure(Resource::RecordedGlyphs, 1)?;
-        let overlay = self.scale_x == FontScale::Half || self.col.fract() != 0.0;
-        let mut records = 0;
-        if overlay {
-            records = usize::from(text != [32] && text != [0x3000]);
-        } else {
-            let col = self.col as usize;
-            let end = col + usize::from(wide);
+        if self.scale_x != FontScale::Half && self.col.fract() == 0.0 {
+            let end = self.col as usize + usize::from(wide);
             let old = self.rows.get(row - 1).map_or(0, |r| r.grid.len());
             self.budget
                 .ensure(Resource::MaterializedCells, end.saturating_sub(old))?;
-            let blank = if wide { text == [0x3000] } else { text == [32] };
-            if !(blank && (self.occupied(row, col) || (wide && self.occupied(row, col + 1)))) {
-                for at in col..=col + usize::from(wide) {
-                    if self
-                        .rows
-                        .get(row - 1)
-                        .and_then(|r| r.grid.get(at - 1))
-                        .and_then(Option::as_ref)
-                        .is_some_and(|t| !t.is_empty() && t.as_slice() != [32])
-                    {
-                        records += 1;
-                    }
-                }
-            }
         }
-        if records > 0 && self.rows.get(row - 1).is_none_or(|r| r.decor.is_none()) {
-            records += 1;
-        }
-        self.budget.ensure(Resource::DecorRecords, records)
+        Ok(())
     }
     /// 全角継続の空文字も占有とみなし、空白で全角の片側を消さない。
     fn occupied(&self, row: usize, col: usize) -> bool {
@@ -258,35 +236,12 @@ impl Job<'_> {
             .get(row - 1)
             .and_then(|r| r.grid.get(col - 1))
             .and_then(Option::as_ref)
-            .is_some_and(|t| t.as_slice() != [32])
-    }
-    /// 本文を後の字へ更新する前に、旧glyphだけをlegacy重ね層へ残す。
-    fn stash(&mut self, row: usize, col: usize) -> Result<(), ScsError> {
-        let Some(text) = self
-            .rows
-            .get(row - 1)
-            .and_then(|r| r.grid.get(col - 1))
-            .and_then(Option::as_ref)
-        else {
-            return Ok(());
-        };
-        if text.is_empty() || text.as_slice() == [32] {
-            return Ok(());
-        }
-        self.budget.charge(Resource::DecorRecords, 1)?;
-        let glyph = OverGlyph {
-            x: (col - 1) as f64,
-            text: text.clone(),
-            scale: 1.0,
-            raw: self.rows[row - 1].raw.get(col - 1).copied().flatten(),
-        };
-        self.decor(row)?.glyphs.get_or_insert_default().push(glyph);
-        Ok(())
+            .is_some_and(|t| t != " ")
     }
     /// 本文の情報損失に依存せず、全印字を最初から順序付きで保持する。
     fn record(
         &mut self,
-        text: Vec<u16>,
+        text: char,
         columns: GlyphColumns,
         raw: Option<u8>,
     ) -> Result<(), ScsError> {
@@ -295,14 +250,26 @@ impl Job<'_> {
         self.row_slot(row)?;
         let x = self.col - 1.0;
         let end = x + f64::from(columns.as_u8()) * self.scale_x.as_f64();
-        let shown = String::from_utf16(&text).expect("codec emits complete scalar");
-        let display_width = if ts5250_base::width::is_full_width(&shown) {
+        let mut utf8 = [0; 4];
+        let shown = text.encode_utf8(&mut utf8);
+        let display_width = if ts5250_base::width::is_full_width(shown) {
             2
         } else {
             1
         };
+        // A reading can change glyph width even when the configured codec's glyph is narrow (20261115-native-fresh-install D12).
+        let reading_width_differs = columns == GlyphColumns::Sbcs1
+            && raw.is_some_and(|byte| {
+                [
+                    crate::report_line::SbcsReading::Latin,
+                    crate::report_line::SbcsReading::Kana,
+                ]
+                .into_iter()
+                .any(|reading| crate::report_line::wide(crate::report_line::recode(byte, reading)))
+            });
         let r = &mut self.rows[row - 1];
-        r.paint |= self.scale_x != FontScale::Normal
+        r.paint |= reading_width_differs
+            || self.scale_x != FontScale::Normal
             || self.scale_y != FontScale::Normal
             || self.col.fract() != 0.0
             || x < r.right
@@ -324,7 +291,7 @@ impl Job<'_> {
         Ok(())
     }
     /// 通常/全角の印字を共通処理し、historyと原版gridの更新を分裂させない。
-    fn put(&mut self, text: Vec<u16>, wide: bool, raw: Option<u8>) -> Result<(), ScsError> {
+    fn put(&mut self, text: char, wide: bool, raw: Option<u8>) -> Result<(), ScsError> {
         if self.row < 1
             || self.row > MAX as u64
             || self.col < 1.0
@@ -334,9 +301,9 @@ impl Job<'_> {
         }
         let width = if wide { 2.0 } else { 1.0 };
         let row = self.row as usize;
-        self.preflight_put(&text, wide)?;
+        self.preflight_put(wide)?;
         self.record(
-            text.clone(),
+            text,
             if wide {
                 GlyphColumns::Dbcs2
             } else {
@@ -345,20 +312,6 @@ impl Job<'_> {
             raw,
         )?;
         if self.scale_x == FontScale::Half || self.col.fract() != 0.0 {
-            if text.as_slice() != [32] && text.as_slice() != [0x3000] {
-                self.budget.charge(Resource::DecorRecords, 1)?;
-                let glyph = OverGlyph {
-                    x: self.col - 1.0,
-                    text,
-                    scale: if self.scale_x == FontScale::Half {
-                        0.5
-                    } else {
-                        1.0
-                    },
-                    raw,
-                };
-                self.decor(row)?.glyphs.get_or_insert_default().push(glyph);
-            }
             self.max_row = self.max_row.max(row);
             self.max_col = self
                 .max_col
@@ -367,21 +320,21 @@ impl Job<'_> {
             let col = self.col as usize;
             self.cells(row, col + usize::from(wide))?;
             let blank = if wide {
-                text.as_slice() == [0x3000]
+                text == '\u{3000}'
             } else {
-                text.as_slice() == [32]
+                text == ' '
             };
             if !(blank && (self.occupied(row, col) || (wide && self.occupied(row, col + 1)))) {
-                self.stash(row, col)?;
+                self.rows[row - 1].grid[col - 1] = Some(text.to_string());
+                let r = &mut self.rows[row - 1];
                 if wide {
-                    self.stash(row, col + 1)?;
-                }
-                self.rows[row - 1].grid[col - 1] = Some(text);
-                if wide {
-                    // 原版のraw残留はlegacy契約として維持する。paintは独自の印字rawを持つ。
-                    self.rows[row - 1].grid[col] = Some(vec![]);
+                    r.grid[col] = Some(String::new());
+                    for at in [col - 1, col] {
+                        if let Some(slot) = r.raw.get_mut(at) {
+                            *slot = None;
+                        }
+                    }
                 } else {
-                    let r = &mut self.rows[row - 1];
                     if r.raw.len() < col {
                         r.raw.resize(col, None);
                     }
@@ -431,18 +384,12 @@ impl Job<'_> {
             // 先にunit予算を検査し、join/paintコピーの確保前に拒否する。
             let line_len = line_len(&row.grid);
             let glyph_units = row
-                .decor
+                .history
                 .iter()
-                .flat_map(|d| d.glyphs.iter().flatten())
-                .map(|g| g.text.len())
-                .chain(
-                    row.history
-                        .iter()
-                        .filter(|_| row.paint)
-                        .map(|g| g.text.len()),
-                );
+                .filter(|_| row.paint)
+                .map(|g| g.text.len_utf8());
             for count in std::iter::once(line_len).chain(glyph_units) {
-                self.budget.charge(Resource::OutputTextUnits, count)?;
+                self.budget.charge(Resource::OutputTextBytes, count)?;
             }
         }
         let rows = std::mem::take(&mut self.rows);
@@ -453,9 +400,29 @@ impl Job<'_> {
         let mut paint = Vec::with_capacity(self.max_row);
         for row in rows.into_iter().take(self.max_row) {
             let length = line_len(&row.grid);
-            let line = line_units(&row.grid).take(length).collect();
+            let mut remaining = length;
+            let mut line = String::with_capacity(length);
+            let mut semantic_raw = Vec::new();
+            // Public metadata follows Unicode scalar ordinal, while the private grid remains physical.
+            // Continuations emit no character or raw item; the UTF8 length was checked above.
+            let physical_raw = &row.raw;
+            let chars = row.grid.iter().enumerate().flat_map(|(col, cell)| {
+                cell.as_deref()
+                    .unwrap_or(" ")
+                    .chars()
+                    .map(move |ch| (ch, physical_raw.get(col).copied().flatten()))
+            });
+            for (ch, raw_byte) in chars {
+                let bytes = ch.len_utf8();
+                if remaining < bytes {
+                    break;
+                }
+                remaining -= bytes;
+                line.push(ch);
+                semantic_raw.push(raw_byte);
+            }
             lines.push(line);
-            raw.push(row.raw);
+            raw.push(semantic_raw);
             shifts.push(row.shifts);
             decor.push(row.decor);
             paint.push(if row.paint {
@@ -707,7 +674,7 @@ impl Job<'_> {
                     }
                     i += 1;
                     let cp = self.pair.unwrap().decode_dbcs_pair(b, trail).unwrap();
-                    self.put(units(if cp == 0xfffd { 0x30fb } else { cp }), true, None)?;
+                    self.put(scalar(if cp == 0xfffd { 0x30fb } else { cp }), true, None)?;
                     continue;
                 }
             }
@@ -739,7 +706,7 @@ impl Job<'_> {
                             if value == 64 {
                                 self.col += self.scale_x.as_f64();
                             } else {
-                                self.put(vec![45], false, None)?;
+                                self.put('-', false, None)?;
                             }
                         }
                     }
@@ -783,7 +750,7 @@ impl Job<'_> {
                 }
                 15 if self.pair.is_some() => self.shift(ShiftKind::Si)?,
                 64..=255 => self.put(
-                    units(if b == 255 {
+                    scalar(if b == 255 {
                         32
                     } else {
                         self.codec.decode_byte(b)
@@ -843,7 +810,7 @@ mod tests {
         let mut job = decoder.start_job(0).unwrap();
         job.row = 32767;
         assert!(matches!(
-            job.put(vec![65], false, Some(193)),
+            job.put('A', false, Some(193)),
             Err(ScsError::LimitExceeded {
                 resource: Resource::MaterializedCells,
                 limit: 0
@@ -853,7 +820,7 @@ mod tests {
         let mut decoder = ScsDecoder::with_limits(
             939,
             ScsLimits {
-                max_decor_records: 0,
+                max_recorded_glyphs: 0,
                 ..ScsLimits::default()
             },
         )
@@ -862,9 +829,9 @@ mod tests {
         job.row = 32767;
         job.scale_x = FontScale::Half;
         assert!(matches!(
-            job.put(vec![65], false, Some(193)),
+            job.put('A', false, Some(193)),
             Err(ScsError::LimitExceeded {
-                resource: Resource::DecorRecords,
+                resource: Resource::RecordedGlyphs,
                 limit: 0
             })
         ));

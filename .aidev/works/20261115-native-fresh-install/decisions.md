@@ -60,3 +60,21 @@
 - 決定: Generator/PreparedOptions/Engineの判定をboolへ直接変更し、example/testsも同期。旧Result<bool, WireError>を保持するadapterは置かない
 - 理由 / 代替案: 失敗しない照会をfallibleな旧形で残す目的は、新規Rust製品には無い。next生成の実budget/validation errorと照会を分ける
 - 影響: wire/採番/stateは不変。新native型として独立taskcheckで点検する。研究snapshotの旧候補signatureより現在のdesign/決定を優先する
+
+## D11: SCSの意味文字とHTMLもnative型にする
+- 背景: D7と同じくSCSのsemantic lines/paint text/HTMLは旧JS文字列のためのUTF16配列と孤立unit保持helperを持つ。decoderが実byteから得る値は検証済Unicode scalarであり、raw byte/DBCS状態は別に保持できる
+- 決定: LogicalPageの意味本文はString、1glyphのtextはchar、HTML出力はStringとし、旧unit配列の公開入口/復元tag/lossy出口を作らない。raw byte/物理columns/履歴/罫線は維持し、必要なrawUTF16 codecの境界からだけ明示変換する。HTML予算はUTF8 byteにする。OverGlyph/decor.glyphs/旧fallbackは撤去
+- 理由 / 代替案: raw wire型を根拠に、意味本文とHTMLまで旧JS形で保持する必要はない。型で1scalar/整形式を保証して不要な不正unit検査・JS-tag受付を減らす。通常body+optional paintという機能上の二形は維持する
+- 影響: T4のcore/tests/examples/projection/共有GUIを同taskで更新する。raw metadataの並びは物理columnを保ち、文字列のUTF8 byte位置と混同しない。paintは印字順、本文はcopy値という別責務を失わせない。実機/独立ACS数値目標は変更しない。GUI実測はrootが両OS直列で行う
+
+## D12: rawをsemantic charへ対応させ、幅推測による読み替えずれを修正する
+- 背景: agentの幅不一致境界の指摘をrootが実Rust関数で再現した。ScsDecoder37 [B5,81,82]の本文§abをKanaへ読むと実値[167,65394,98]、byteごとの正しい読替え[118,65393,65394]と食い違う。旧charactersはwideなら読替えずcolumnを2進め、phys rawを誤って次文字へ結び付けていた。scratch fresh-scs-reading-proofが根拠、hostからの観測ではなくlocal実装の再現である
+- 決定: private grid/rawは物理colのまま、公開LogicalPage.rawは意味文字列の各Unicode scalarに対応するSBCS rawへflush時に正規化する。continuationは出力文字を持たず、末尾trim分もrawへ出さない。public rawを旧物理形式から自動変換する入口は設けない。walkerはchar ordinalで読む。rawSomeの文字をUnicode幅だけでDBCS扱いしない
+- 理由 / 代替案: 新しい意味Stringの読み替えにはcharへの対応が必要で、旧物理raw配列を公開型の互換のために残す理由はない。paint historyは物理x/columns/rawを別に保持するため印字情報は失わない。さらにLatin/Kanaいずれかの幅がSBCS1と違う場合もpaint化し、読替え時だけの幅差を物理幅へ固定する
+- 影響: D11の「rawを物理columnとして公開し続ける」解釈を撤回（privateは維持）。新native rawのrow/char整合をpreflight検査、混在/重ね/補助文字の直接目標を追加。旧corpusの物理raw形を新API期待へ推測変換せず、実命令/本文/印字/rules期待を保ち、rawの新仕様は直接試験で確かめる。GUIへreading-widthケースを追加し、表示とsemantic copyの両読みに実測を加える
+
+## D13: GUI測定条件を分離し、device pixel丸めだけを許容する
+- 背景: Linux共有WSLgでdocument focusが維持されず失敗。Windows実WebView2 DPR1.5ではauthored 3px doubleがcomputed 2.66667pxとなった（横2px dottedは2px）
+- 決定: Linuxは専用userspace Xvfbで同じtrusted入力/focus検査を行う。罫線はauthored幅を厳密に検査し、computed幅は正値かつ1device pixel未満の丸めだけを許容する。線種/位置/selection検査は維持
+- 理由 / 代替案: focus失敗をskip/passへ変えない。CSS pixelの値をdevice pixel丸めと混同して完全一致させない。Windowsの安全なassertion IDと固定数値診断も保持し、ページ本文やstackは出さない
+- 影響: 両engineを最終共有JSで4case/85step再実行してpass。共有WSLgや実印刷の未確認範囲はtask-resultsへ明記

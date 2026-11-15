@@ -25,7 +25,7 @@ ACS正典のbyte/unit/auth/特殊装置名、SCS history/罫線/読みを維持�
       対象: `crates/tn5250/src/telnet/{device_name,environment,options,engine,startup}.rs`, `text.rs`, `protocol/{bytes,constants,gds}.rs`（constantsは比較map、gdsは説明のみ）, examples/tests, Cargo manifest/lock / 根拠: research A3, base-wire-audit
       依存: T2
       AC: AC2, AC4, AC5
-- [ ] T4: SCS旧glyph二重表現を撤去し全consumer・通常試験・両OS GUI資産を同期する
+- [x] T4: SCS旧glyph二重表現を撤去し全consumer・通常試験・両OS GUI資産を同期する
       対象: `crates/scs/src/{model,decoder,report_line,spool_html,text}.rs`, `lib.rs`, assets/examples/tests, `scripts/scs-html-native*`, Cargo manifest/lock / 根拠: research A4, scs-audit
       依存: T3
       AC: AC2, AC3, AC4, AC5

@@ -321,9 +321,30 @@ function Invoke-SCSCDP($Connection, [string]$Method, [hashtable]$Parameters, [in
     } finally { $cancel.Cancel(); $cancel.Dispose() }
 }
 
+function Get-SCSExceptionCode($Details) {
+    # Keep the shared assertion ID, never the browser stack or page-derived text.
+    if ($Details -isnot [PSCustomObject]) { return 'shared_probe_exception' }
+    $exception = Read-Property $Details 'exception'
+    if ($exception -isnot [PSCustomObject]) { return 'shared_probe_exception' }
+    $description = Read-Property $exception 'description'
+    if ($description -isnot [string]) { return 'shared_probe_exception' }
+    $match = [regex]::Match($description, '^Error: ([a-z_]{1,64})(?:\r?\n|$)')
+    if ($match.Success) { return $match.Groups[1].Value }
+    return 'shared_probe_exception'
+}
+
 function Evaluate-SCSValue($Connection, [string]$Expression) {
     $response = Invoke-SCSCDP $Connection 'Runtime.evaluate' @{expression = $Expression; returnByValue = $true; awaitPromise = $true}
-    Assert-Check ($null -eq (Read-Property $response 'exceptionDetails')) 'shared_probe_exception'
+    $exception = Read-Property $response 'exceptionDetails'
+    if ($null -ne $exception) {
+        $code = Get-SCSExceptionCode $exception
+        if ($code -cin @('horizontal_rule_style', 'vertical_rule_style')) {
+            # These fixed numeric measurements contain no page text or exception stack.
+            $measure = Invoke-SCSCDP $Connection 'Runtime.evaluate' @{expression = "(()=>{const h=document.querySelector('.hr'),v=document.querySelector('.vr');return {dpr:devicePixelRatio,hAuthored:parseFloat(h.style.borderBottomWidth),vAuthored:parseFloat(v.style.borderLeftWidth),hComputed:parseFloat(getComputedStyle(h).borderBottomWidth),vComputed:parseFloat(getComputedStyle(v).borderLeftWidth),hDotted:getComputedStyle(h).borderBottomStyle==='dotted',vDouble:getComputedStyle(v).borderLeftStyle==='double'}})()"; returnByValue = $true}
+            [Console]::Error.WriteLine((@{event = 'scs-rule-metrics'; values = (Read-Property (Read-Property $measure 'result') 'value')} | ConvertTo-Json -Depth 4 -Compress))
+        }
+        Assert-Check $false $code
+    }
     $remote = Read-Property $response 'result'
     Assert-Check ($remote -is [PSCustomObject]) 'invalid_evaluation_result'
     return ,(Read-Property $remote 'value')

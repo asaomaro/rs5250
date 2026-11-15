@@ -25,3 +25,12 @@
 - 変異4種（u16 partial advance、固定suffix付加、初期getterへのconfigured fallback、旧平文alias受付）を試験が検出し全source byte復旧、example再build後に最終67件pass。独立taskcheck T3 round1はCHECK ok/FINDINGS0
 - can_retry照会はbool、実named constants/domain lists保持、比較専用NumericExport/EXPORTS撤去、不要ryu-js/sha2 crate依存除去。SCSにryu-js、desktop依存にsha2があるためlock全体から消えたとは主張しない
 - ACSに明示cleartext自体が無いとは主張せずD8に採否を記録。実socket/host認証/Session/UIはこのtaskでは未検証
+
+## T4: native SCS（2026-11-15）
+- Linux/Windows MSVC: examples build、all-targets19件（unit3/decoder7/HTML7/report2）、fail0。両OS clippy -D warnings、Linux workspace fmt成功。通常試験から旧glyph/tag/JS表記の照合を撤去、独立command247/EOF1132の意味目標を保持（vector数をcargo件数へ足さない）
+- LogicalPage.linesとHTMLはString、paint textはchar、公開rawはsemantic scalar対応。OverGlyph/decor.glyphs/旧描画fallback/GlyphView/RuleLook.pt/ryu-jsを撤去。private grid、全印字history、optional paint、SBCS raw、符号付き分数罫線、有限値/累積UTF8予算は維持
+- rootの別compiled実関数probeで37/939/1399の読替えを再現し修正後2run一致。scs-reading-evidence.json参照。1399の初期期待でSO/SI空白を落とした誤りは最終目標で訂正。930 B5の幅推測も採用せず、全byte確認のA0/A1を境界試験へ使用
+- native GUI最終: Linux GTK/WebKitとWindows WebView2で各4case/85step pass。Unicode補助文字・読替えの可視/selection・7font・paint位置/scale/起点・h/v罫線・print CSS・空ページ・trusted入力/document focusを検査。Windows helperもpass。Linuxはuserspace Xvfb専用X11（Ubuntu xvfb 2:21.1.12-1ubuntu1.9、sudo/system install無し）であり、共有WSLg desktopの合格へ読み替えない
+- 途中失敗も保持: WebKitの罫線copy guard不備をwebkit prefixで修正。共有WSLgはfocus不成立で2run失敗、専用X11へ切替。Windows initial-input guardは1run介入検知でabort、guardを変更せず再実行。WebView2 DPR1.5で3px doubleのcomputed幅2.66667を実測し、authored幅厳密＋1device pixel未満の丸め検査へ変更。最終両engine再pass
+- core変異は7種（raw消去/history/preflight/finite/UTF8/fraction/escape）とraw対応修正4種を検出してbyte復旧。初期preflight変異は単一runで生存したため多数segmentケースを追加して検出、最終試験を再pass。独立taskcheck round1 nit1（signedの責務doc）修正、round2 CHECK ok/FINDINGS0
+- 実ホスト接続、OS clipboard、紙/PDF実出力、IME、アプリ本体へのスプール結線は未確認。後続native機能検証へ残す

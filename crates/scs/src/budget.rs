@@ -13,6 +13,10 @@ impl Budget {
             used: [0; 8],
         }
     }
+    /// エラーに含める設定値を同じ所有元から参照する。
+    pub(crate) fn limit(&self, resource: Resource) -> usize {
+        self.limits.limit(resource)
+    }
     /// 確保前に必要増分を検査する。失敗しても既存課金は変えない。
     pub(crate) fn ensure(&self, resource: Resource, amount: usize) -> Result<(), ScsError> {
         let limit = self.limits.limit(resource);
@@ -102,8 +106,8 @@ mod tests {
             Resource::RecordedGlyphs,
             Resource::DecorRecords,
             Resource::RowSlots,
-            Resource::OutputTextUnits,
-            Resource::HtmlUnits,
+            Resource::OutputTextBytes,
+            Resource::HtmlBytes,
         ] {
             let limit = limits.limit(resource);
             let mut budget = Budget::new(limits);

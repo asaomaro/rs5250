@@ -1,0 +1,127 @@
+{
+  "scope": "local native SCS only; no host observation",
+  "runs": 2,
+  "no_node_path": "/usr/bin:/bin",
+  "cases": [
+    {
+      "ccsid": 37,
+      "input": [
+        181,
+        129,
+        130
+      ],
+      "semantic": [
+        167,
+        97,
+        98
+      ],
+      "before": [
+        167,
+        65394,
+        98
+      ],
+      "after": [
+        118,
+        65393,
+        65394
+      ],
+      "expected": [
+        118,
+        65393,
+        65394
+      ]
+    },
+    {
+      "ccsid": 939,
+      "input": [
+        160,
+        129,
+        130
+      ],
+      "semantic": [
+        8254,
+        97,
+        98
+      ],
+      "before": [
+        8254,
+        65394,
+        98
+      ],
+      "after": [
+        126,
+        65393,
+        65394
+      ],
+      "expected": [
+        126,
+        65393,
+        65394
+      ]
+    },
+    {
+      "ccsid": 1399,
+      "input": [
+        14,
+        179,
+        66,
+        15,
+        129
+      ],
+      "semantic": [
+        32,
+        131083,
+        32,
+        97
+      ],
+      "before": [
+        32,
+        131083,
+        32,
+        97
+      ],
+      "after": [
+        32,
+        131083,
+        32,
+        65393
+      ],
+      "expected": [
+        32,
+        131083,
+        32,
+        65393
+      ]
+    }
+  ],
+  "corrections": [
+    "Initial 1399 expected omitted default SPCC SO/SI spaces; corrected explicitly before final runs",
+    "930 B5 is narrow in both readings; actual alternate-width bytes are A0/A1"
+  ],
+  "gui": {
+    "linux": {
+      "engine": "GTK WebKit2 4.1",
+      "display": "dedicated userspace Xvfb 1600x1000x24",
+      "cases": 4,
+      "steps": 85,
+      "passed": true
+    },
+    "windows": {
+      "engine": "native WebView2",
+      "dpr": 1.5,
+      "cases": 4,
+      "steps": 85,
+      "passed": true,
+      "trusted_input": true,
+      "document_focus": true,
+      "no_node_path": true
+    },
+    "border_measurement": {
+      "authored_horizontal_px": 2,
+      "computed_horizontal_px": 2,
+      "authored_vertical_px": 3,
+      "computed_vertical_px": 2.66667,
+      "vertical_double": true
+    }
+  }
+}

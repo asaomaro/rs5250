@@ -3,17 +3,17 @@
 use crate::budget::Budget;
 use crate::model::*;
 use crate::report_line::{self, ReportSeg, RuleLineStyle, SbcsReading};
-use crate::text::{eq_ascii, escaped, number};
+use crate::text::{escaped_len, number};
 use ts5250_base::evidence_fonts::EVIDENCE_FONTS;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SpoolHtmlMeta {
-    pub captured_at: Option<Vec<u16>>,
-    pub session_id: Option<Vec<u16>>,
-    pub host: Option<Vec<u16>>,
-    pub spool_id: Option<Vec<u16>>,
-    pub title: Option<Vec<u16>>,
-    pub note: Option<Vec<u16>>,
+    pub captured_at: Option<String>,
+    pub session_id: Option<String>,
+    pub host: Option<String>,
+    pub spool_id: Option<String>,
+    pub title: Option<String>,
+    pub note: Option<String>,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShiftMarkView {
@@ -30,44 +30,46 @@ pub struct SpoolSbcsToggle {
 pub struct SpoolHtmlStyle {
     pub shift_marks: Option<ShiftMarkView>,
     pub sbcs: Option<SpoolSbcsToggle>,
-    pub font: Option<Vec<u16>>,
+    pub font: Option<String>,
 }
 struct Writer {
-    out: Vec<u16>,
+    out: String,
     budget: Budget,
 }
 impl Writer {
-    /// 全appendを同じ累積予算へ通し、UTF16を修復せずに返す。
-    fn raw(&mut self, text: &[u16]) -> Result<(), ScsError> {
-        self.budget.charge(Resource::HtmlUnits, text.len())?;
-        self.out.extend_from_slice(text);
-        Ok(())
-    }
-    /// 静的/数値ASCIIも、出力単位の確保前検査を省略しない。
+    /// 全UTF8 appendの増分を確保前に検査する。
     fn push(&mut self, text: &str) -> Result<(), ScsError> {
-        self.budget
-            .charge(Resource::HtmlUnits, text.encode_utf16().count())?;
-        self.out.extend(text.encode_utf16());
+        self.budget.charge(Resource::HtmlBytes, text.len())?;
+        self.out.push_str(text);
         Ok(())
     }
-    /// 文字値は本文/属性共通escape。孤立unitも置換しない。
-    fn esc(&mut self, text: &[u16]) -> Result<(), ScsError> {
-        for unit in escaped(text) {
-            self.raw(&[unit])?;
+    /// Escape後の全byte数を先行検査し、部分escapeの大確保をしない。
+    fn esc(&mut self, text: &str) -> Result<(), ScsError> {
+        let length = escaped_len(text).ok_or(ScsError::LimitExceeded {
+            resource: Resource::HtmlBytes,
+            limit: self.budget.limit(Resource::HtmlBytes),
+        })?;
+        self.budget.ensure(Resource::HtmlBytes, length)?;
+        for ch in text.chars() {
+            let mut utf8 = [0; 4];
+            self.push(match ch {
+                '&' => "&amp;",
+                '<' => "&lt;",
+                '>' => "&gt;",
+                '"' => "&quot;",
+                '\'' => "&#39;",
+                _ => ch.encode_utf8(&mut utf8),
+            })?;
         }
         Ok(())
     }
-    /// 巨大本文をreport関数がcloneする前に、必ず必要な出力量を先行検査する。
-    fn text_budget(&self, units: usize) -> Result<(), ScsError> {
-        self.budget.ensure(Resource::HtmlUnits, units)
-    }
 }
-/// 外部資産/時計/JSを使わず、指定値だけからraw UTF16 HTMLを作る。
+/// 外部資産/時計/JSを使わず、指定値だけからUTF8 HTMLを作る。
 pub fn render_spool_html(
     pages: &[LogicalPage],
     meta: &SpoolHtmlMeta,
     style: &SpoolHtmlStyle,
-) -> Result<Vec<u16>, ScsError> {
+) -> Result<String, ScsError> {
     render_spool_html_with_limits(pages, meta, style, ScsLimits::default())
 }
 /// 描画入力と出力へ独立した1render全体の累積予算を適用する。
@@ -76,16 +78,16 @@ pub fn render_spool_html_with_limits(
     meta: &SpoolHtmlMeta,
     style: &SpoolHtmlStyle,
     limits: ScsLimits,
-) -> Result<Vec<u16>, ScsError> {
+) -> Result<String, ScsError> {
     let mut w = Writer {
-        out: vec![],
+        out: String::new(),
         budget: Budget::new(limits),
     };
     let original_page_count = pages.len();
     let placeholder = LogicalPage {
         rows: 1,
         cols: 1,
-        lines: vec![vec![]],
+        lines: vec![String::new()],
         ..LogicalPage::default()
     };
     let pages = if pages.is_empty() {
@@ -95,10 +97,7 @@ pub fn render_spool_html_with_limits(
     };
     w.budget.charge(Resource::Pages, pages.len())?;
     preflight(&mut w, pages)?;
-    let title = meta
-        .title
-        .as_deref()
-        .unwrap_or(&[53, 50, 53, 48, 32, 0x30b9, 0x30d7, 0x30fc, 0x30eb]);
+    let title = meta.title.as_deref().unwrap_or("5250 スプール");
     let alt = style.sbcs.map(|s| other(s.host));
     let reading = if let Some(alt) = alt {
         has_alt(pages, alt)
@@ -111,11 +110,7 @@ pub fn render_spool_html_with_limits(
     let font = style
         .font
         .as_ref()
-        .and_then(|id| {
-            EVIDENCE_FONTS
-                .iter()
-                .position(|f| f.id.len() == id.len() && eq_ascii(id, f.id))
-        })
+        .and_then(|id| EVIDENCE_FONTS.iter().position(|f| f.id == id.as_str()))
         .unwrap_or(0);
     w.push("<!DOCTYPE html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>")?;
     w.esc(title)?;
@@ -184,7 +179,7 @@ pub fn render_spool_html_with_limits(
             "<label class=\"btn fw\" for=\"g{}\">フォント: ",
             (i + 1) % EVIDENCE_FONTS.len()
         ))?;
-        w.esc(&font.label.encode_utf16().collect::<Vec<_>>())?;
+        w.esc(font.label)?;
         w.push("</label>")?;
     }
     w.push("</header><dl class=\"meta\">")?;
@@ -200,11 +195,7 @@ pub fn render_spool_html_with_limits(
     }
     // 空入力の表示placeholderは1枚だが、元のページ数は0として記録する。
     let count = original_page_count;
-    meta_row(
-        &mut w,
-        "ページ数",
-        &count.to_string().encode_utf16().collect::<Vec<_>>(),
-    )?;
+    meta_row(&mut w, "ページ数", &count.to_string())?;
     if let Some(note) = meta.note.as_ref().filter(|v| !v.is_empty()) {
         meta_row(&mut w, "注記", note)?;
     }
@@ -244,93 +235,86 @@ fn preflight(w: &mut Writer, pages: &[LogicalPage]) -> Result<(), ScsError> {
         .max()
         .unwrap();
         w.budget.charge(Resource::RowSlots, rows)?;
-        for row in p.shifts.iter().flatten() {
-            w.budget.charge(Resource::DecorRecords, row.len())?;
+        if let Some(raw) = &p.raw
+            && (raw.len() != p.lines.len()
+                || raw
+                    .iter()
+                    .zip(&p.lines)
+                    .any(|(raw, line)| raw.len() != line.chars().count()))
+        {
+            return Err(ScsError::InvalidModel {
+                reason: "semantic raw must match row and Unicode scalar counts",
+            });
         }
-        for d in p.decor.iter().flatten().flatten() {
-            w.budget.charge(Resource::DecorRecords, 1)?;
-            for n in [
-                d.glyphs.as_ref().map_or(0, Vec::len),
-                d.h.as_ref().map_or(0, Vec::len),
-                d.v.as_ref().map_or(0, Vec::len),
-            ] {
-                w.budget.charge(Resource::DecorRecords, n)?;
+        for marks in p.shifts.iter().flatten() {
+            w.budget.charge(Resource::DecorRecords, marks.len())?;
+            for mark in marks {
+                finite(mark.col)?;
             }
         }
-        for (index, line) in p.lines.iter().enumerate() {
-            w.text_budget(line.len())?;
-            if let Some(row) = p
-                .paint
-                .as_ref()
-                .and_then(|r| r.get(index))
-                .and_then(Option::as_ref)
-            {
+        for decor in p.decor.iter().flatten().flatten() {
+            w.budget.charge(Resource::DecorRecords, 1)?;
+            for rules in [
+                &decor.h.as_ref().map_or(0, Vec::len),
+                &decor.v.as_ref().map_or(0, Vec::len),
+            ] {
+                w.budget.charge(Resource::DecorRecords, *rules)?;
+            }
+            for rule in decor.h.iter().flatten() {
+                finite(rule.x1)?;
+                finite(rule.x2)?;
+                finite(rule.x2 - rule.x1)?;
+            }
+            for rule in decor.v.iter().flatten() {
+                finite(rule.x)?;
+            }
+        }
+        for line in &p.lines {
+            w.budget.charge(Resource::OutputTextBytes, line.len())?;
+        }
+        for row in p.paint.iter().flatten().flatten() {
+            w.budget
+                .charge(Resource::RecordedGlyphs, row.glyphs.len())?;
+            for glyph in &row.glyphs {
                 w.budget
-                    .charge(Resource::RecordedGlyphs, row.glyphs.len())?;
-                for g in &row.glyphs {
-                    w.text_budget(g.text.len())?;
-                }
-            } else if let Some(gs) = p
-                .decor
-                .as_ref()
-                .and_then(|r| r.get(index))
-                .and_then(Option::as_ref)
-                .and_then(|d| d.glyphs.as_ref())
-            {
-                w.budget.charge(Resource::RecordedGlyphs, gs.len())?;
-                for g in gs {
-                    w.text_budget(display_len(&g.text))?;
-                }
+                    .charge(Resource::OutputTextBytes, glyph.text.len_utf8())?;
             }
         }
         paint_extent(p)?;
     }
     Ok(())
 }
-/// 空/制御先頭なら全体が空白1つになる原版の可視化を、cloneせず長さ判定する。
-fn display_len(text: &[u16]) -> usize {
-    visible_slice(text).len()
+/// Signed罫線を許容しつつNaN/Infや演算overflowはHTMLへ渡さない。
+fn finite(value: f64) -> Result<(), ScsError> {
+    if value.is_finite() {
+        Ok(())
+    } else {
+        Err(ScsError::InvalidPaint {
+            reason: "non-finite drawing number",
+        })
+    }
 }
-/// 判定だけではcloneせず、先頭制御字を空白へ置いた可視値を借用する。
-fn visible_slice(text: &[u16]) -> &[u16] {
-    report_line::displayable_slice(text)
-}
-
-/// 表示するglyphだけを調べ、raw-only行でも操作部品を隠さない。
+/// 通常本文とpaintのどちらにもraw-only読替えがあり得る。
 fn has_alt(pages: &[LogicalPage], alt: SbcsReading) -> bool {
     pages.iter().any(|p| {
         p.lines.iter().enumerate().any(|(r, line)| {
-            let raw = p.raw.as_ref().and_then(|v| v.get(r)).map(Vec::as_slice);
-            if report_line::line_has_alt(line, raw, alt) {
-                return true;
-            }
-            if let Some(row) = p
+            report_line::line_has_alt(
+                line,
+                p.raw.as_ref().and_then(|v| v.get(r)).map(Vec::as_slice),
+                alt,
+            ) || p
                 .paint
                 .as_ref()
-                .and_then(|v| v.get(r))
+                .and_then(|rows| rows.get(r))
                 .and_then(Option::as_ref)
-            {
-                row.glyphs.iter().any(|g| {
-                    g.columns == GlyphColumns::Sbcs1
-                        && g.raw
-                            .is_some_and(|b| report_line::recode(b, alt) != visible_slice(&g.text))
-                })
-            } else {
-                p.decor
-                    .as_ref()
-                    .and_then(|v| v.get(r))
-                    .and_then(Option::as_ref)
-                    .and_then(|d| d.glyphs.as_ref())
-                    .is_some_and(|gs| {
-                        gs.iter().any(|g| {
-                            let wide = report_line::wide(visible_slice(&g.text));
-                            !wide
-                                && g.raw.is_some_and(|b| {
-                                    report_line::recode(b, alt) != visible_slice(&g.text)
-                                })
-                        })
+                .is_some_and(|row| {
+                    row.glyphs.iter().any(|g| {
+                        g.columns == GlyphColumns::Sbcs1
+                            && g.raw.is_some_and(|b| {
+                                report_line::recode(b, alt) != report_line::displayable_char(g.text)
+                            })
                     })
-            }
+                })
         })
     })
 }
@@ -385,7 +369,7 @@ fn toggle(
     w.push(&format!("<label class=\"btn\" for=\"{id}\">{prefix}<span class=\"st-off tv {kind}\">{off}</span><span class=\"st-on tv {kind}\">{on}</span></label>"))
 }
 /// metadataは空値を呼出側で除き、本文/属性と同じescapeへ通す。
-fn meta_row(w: &mut Writer, label: &str, value: &[u16]) -> Result<(), ScsError> {
+fn meta_row(w: &mut Writer, label: &str, value: &str) -> Result<(), ScsError> {
     w.push(&format!("<dt>{label}</dt><dd>"))?;
     w.esc(value)?;
     w.push("</dd>")
@@ -447,11 +431,6 @@ fn figure(
             }
         }
         if let Some(decor) = decor {
-            if paint.is_none() {
-                for glyph in decor.glyphs.iter().flatten() {
-                    legacy_glyph(w, glyph, alt)?;
-                }
-            }
             rules(w, decor)?;
         }
         w.push("</div>")?;
@@ -461,45 +440,37 @@ fn figure(
 /// 長い行も小さなcodepoint単位の既存report結果で測り、全行cloneの前に実出力量を検査する。
 fn measure_body(
     w: &Writer,
-    line: &[u16],
+    line: &str,
     raw: &[Option<u8>],
     alt: Option<SbcsReading>,
 ) -> Result<(), ScsError> {
     let mut count = 0;
     let mut active = None;
-    let mut col = 0;
-    for point in crate::text::code_points(line) {
-        for segment in report_line::report_line_segs(point, &[raw.get(col).copied().flatten()], alt)
-        {
-            let amount = match segment {
-                ReportSeg::Wide { text } => {
-                    active = None;
-                    col += 2;
-                    "<span class=\"w\"></span>".len() + escaped(&text).count()
-                }
-                ReportSeg::Text { text, alt } => {
-                    let diff = alt.is_some();
-                    let wrapper = if active != Some(diff) && diff {
-                        "<span class=\"va\"></span><span class=\"vb\"></span>".len()
-                    } else {
-                        0
-                    };
-                    active = Some(diff);
-                    col += 1;
-                    wrapper
-                        + escaped(&text).count()
-                        + alt.as_ref().map_or(0, |a| escaped(a).count())
-                }
+    for (ch, alternate, wide) in report_line::characters(line, raw, alt) {
+        let mut utf8 = [0; 4];
+        let amount = if wide {
+            active = None;
+            "<span class=\"w\"></span>".len() + escaped_len(ch.encode_utf8(&mut utf8)).unwrap()
+        } else {
+            let diff = alternate.is_some();
+            let wrapper = if active != Some(diff) && diff {
+                "<span class=\"va\"></span><span class=\"vb\"></span>".len()
+            } else {
+                0
             };
-            count = w.budget.sum(Resource::HtmlUnits, count, amount)?;
-        }
+            active = Some(diff);
+            wrapper
+                + escaped_len(ch.encode_utf8(&mut utf8)).unwrap()
+                + alternate.map_or(0, |ch| escaped_len(ch.encode_utf8(&mut utf8)).unwrap())
+        };
+        count = w.budget.sum(Resource::HtmlBytes, count, amount)?;
     }
     Ok(())
 }
 /// report-lineと同じsegmentationを使い、本文の選択/検索文字列を維持する。
 fn body(
     w: &mut Writer,
-    line: &[u16],
+    line: &str,
     raw: &[Option<u8>],
     alt: Option<SbcsReading>,
 ) -> Result<(), ScsError> {
@@ -526,75 +497,28 @@ fn body(
     }
     Ok(())
 }
-/// raw付きglyphは現在読みと反対読みの両方を持たせ、片方だけCSSで描く。
-fn glyph_content(
-    w: &mut Writer,
-    text: &[u16],
-    raw: Option<u8>,
-    narrow: bool,
-    alt: Option<SbcsReading>,
-) -> Result<(), ScsError> {
-    let alternate = match (narrow, raw, alt) {
-        (true, Some(byte), Some(reading)) => Some(report_line::recode(byte, reading)),
-        _ => None,
-    };
-    if let Some(other) = alternate.filter(|a| a != text) {
-        w.push("<span class=\"va\">")?;
-        w.esc(text)?;
-        w.push("</span><span class=\"vb\">")?;
-        w.esc(&other)?;
-        w.push("</span>")?;
-    } else {
-        w.esc(text)?;
-    }
-    Ok(())
-}
-/// legacyの全角箱は基礎2chにし、scaleXを二重に箱幅へ掛けない。
-fn legacy_glyph(w: &mut Writer, g: &OverGlyph, alt: Option<SbcsReading>) -> Result<(), ScsError> {
-    let text = visible_slice(&g.text);
-    let wide = report_line::wide(text);
-
-    w.push(&format!(
-        "<span class=\"og\" style=\"left:{}ch;",
-        number(g.x)
-    ))?;
-    if wide {
-        w.push("width:2ch;")?;
-    }
-    if g.scale != 1.0 {
-        w.push(&format!(
-            "transform:scaleX({});transform-origin:0 0;",
-            number(g.scale)
-        ))?;
-    }
-    w.push("\">")?;
-    glyph_content(w, text, g.raw, !wide, alt)?;
-    w.push("</span>")
-}
-/// 0幅anchorは本文より前へ置き、全glyphのflow起点を行左端に保つ。
+/// 0幅anchorとstream columnsで字形を置き、semantic本文と二重に見せない。
 fn paint_glyph(w: &mut Writer, g: &PaintGlyph, alt: Option<SbcsReading>) -> Result<(), ScsError> {
-    w.text_budget(g.text.len())?;
-    let view = report_line::paint_glyph_view(g, None);
+    let text = report_line::displayable_char(g.text);
     let alternate = match (g.columns, g.raw, alt) {
         (GlyphColumns::Sbcs1, Some(byte), Some(reading)) => {
-            Some(report_line::recode(byte, reading))
+            Some(report_line::recode(byte, reading)).filter(|other| *other != text)
         }
         _ => None,
     };
-    let variants = if let Some(alt) = alternate.filter(|a| *a != view.text) {
-        vec![(Some("va"), view.text), (Some("vb"), alt)]
-    } else {
-        vec![(None, view.text)]
-    };
-    for (class, text) in variants {
+    let first_class = alternate.map(|_| "va");
+    for (class, text) in
+        std::iter::once((first_class, text)).chain(alternate.map(|text| (Some("vb"), text)))
+    {
         let top = g.origin == VerticalOrigin::FontTop;
         w.push(&format!("<span class=\"paint-anchor{}{}\" aria-hidden=\"true\" style=\"left:{}ch\"><svg xmlns=\"http://www.w3.org/2000/svg\" style=\"width:{}ch\"><g transform=\"scale({},{})\"><text x=\"50%\" y=\"0\" text-anchor=\"middle\" dominant-baseline=\"{}\">",if top{" top"}else{""},class.map_or(String::new(),|s|format!(" {s}")),number(g.x),g.columns.as_u8(),number(g.scale_x.as_f64()),number(g.scale_y.as_f64()),if top{"text-before-edge"}else{"alphabetic"}))?;
-        w.esc(&text)?;
+        let mut utf8 = [0; 4];
+        w.esc(text.encode_utf8(&mut utf8))?;
         w.push("</text></g></svg></span>")?;
     }
     Ok(())
 }
-/// 罫線はpaint/legacy共通で字形の後ろに重ね、印字文字へ混ぜない。
+/// 罫線は字形の後ろへ重ね、コピーする印字文字へ混ぜない。
 fn rules(w: &mut Writer, d: &RowDecor) -> Result<(), ScsError> {
     for r in d.h.iter().flatten() {
         let look = report_line::rule_look(&r.style);
@@ -639,31 +563,49 @@ fn shift(w: &mut Writer, m: &ShiftMark) -> Result<(), ScsError> {
 mod tests {
     use super::*;
     #[test]
-    fn escaped_body_budget_is_measured_before_whole_line_copy_or_output_allocation() {
+    fn body_expansion_is_rejected_before_segment_or_output_storage() {
         let mut writer = Writer {
-            out: vec![],
+            out: String::new(),
             budget: Budget::new(ScsLimits {
-                max_html_units: 4096,
+                max_html_bytes: 4096,
                 ..ScsLimits::default()
             }),
         };
-        // 入力長は予算内でも、escape後は5倍。全行のreport Vecを作る前に止める。
         assert_eq!(
-            body(&mut writer, &vec![38; 4096], &[], None),
+            body(&mut writer, &"&".repeat(4096), &[], None),
             Err(ScsError::LimitExceeded {
-                resource: Resource::HtmlUnits,
+                resource: Resource::HtmlBytes,
                 limit: 4096
             })
         );
         assert_eq!(writer.out.capacity(), 0);
-        let mut writer = Writer {
-            out: vec![],
+        // Wide characters create separate output segments: escape-only checks cannot preflight the line.
+        let mut wide_writer = Writer {
+            out: String::new(),
             budget: Budget::new(ScsLimits {
-                max_html_units: 4,
+                max_html_bytes: 4096,
                 ..ScsLimits::default()
             }),
         };
-        assert!(body(&mut writer, &[97], &[Some(129)], Some(SbcsReading::Kana)).is_err());
+        assert!(body(&mut wide_writer, &"機".repeat(4096), &[], None).is_err());
+        assert_eq!(wide_writer.out.capacity(), 0);
+        let mut writer = Writer {
+            out: String::new(),
+            budget: Budget::new(ScsLimits {
+                max_html_bytes: 4,
+                ..ScsLimits::default()
+            }),
+        };
+        assert!(body(&mut writer, "a", &[Some(129)], Some(SbcsReading::Kana)).is_err());
+        assert_eq!(writer.out.capacity(), 0);
+        let mut writer = Writer {
+            out: String::new(),
+            budget: Budget::new(ScsLimits {
+                max_html_bytes: 4,
+                ..ScsLimits::default()
+            }),
+        };
+        assert!(writer.esc("<&").is_err());
         assert_eq!(writer.out.capacity(), 0);
     }
 }

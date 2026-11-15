@@ -32,7 +32,7 @@ reference旧比較資産は通常build/test/runtimeの入力にしない。初�
 - SQL byte_offset/要約String/usizeとlogger immutable contextはdesignの新API。利用者callbackとold sink Dropをlock外に置く
 - UTF16はwire/dataの必要箇所に限定して保持。保存用textはString/&strで正規Unicodeを型保証、UTFbyte decodeの不正を拒否し旧unit配列adapterは持たない（D7）
 - 819は直接identity、932/943は別table。decode不正はerror、encode未定義は一scalar一置換。既存EBCDIC lower codecもこのcount単位に整理
-- SCS通常flowとpaintの二形は機能上必要。semantic lines/rawはコピーの真実、paintは印字履歴の真実。RowDecorはh/vだけ。historyは後のpaint有効化に備え保持する
+- SCS意味本文/HTMLはString、paint文字はchar、HTML予算はUTF8 byte（D11）。公開rawはsemantic scalar対応、private grid/rawとpaint.columnsは物理配置でありUTF8 byte offsetではない（D12）。通常flowとpaintの二形は機能上必要。semantic lines/rawはコピーの真実、paintは印字履歴の真実。RowDecorはh/vだけ。historyは後のpaint有効化に備え保持する
 - 描画入力の有限値をpreflightで検査する。罫線signed座標をpaintの非負x検査と混同しない
 
 ## 処理フロー / シーケンス

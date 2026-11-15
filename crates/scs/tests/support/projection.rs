@@ -1,28 +1,12 @@
+//! Explicit native verification JSON; no old shape, tags, unit arrays, or migration reader.
 use serde_json::{Value, json};
 use ts5250_scs::model::*;
-/// 契約/example共通の値投影。optional欠落をnullや空配列へ修復しない。
-pub fn page(page: &LogicalPage, paint: bool) -> Value {
-    let mut value = json!({"rows":page.rows,"cols":page.cols,"lines":page.lines});
-    if let Some(raw) = &page.raw {
-        value["raw"] = json!(raw);
-    }
-    if let Some(shifts) = &page.shifts {
-        value["shifts"]=json!(shifts.iter().map(|r|r.iter().map(|m|json!({"col":m.col,"width":m.width,"kind":match m.kind{ShiftKind::So=>"so",ShiftKind::Si=>"si"}})).collect::<Vec<_>>()).collect::<Vec<_>>());
-    }
-    if let Some(decor) = &page.decor {
-        value["decor"]=json!(decor.iter().map(|row|row.as_ref().map(|r|{
-        let mut v=json!({});
-        if let Some(gs)=&r.glyphs{v["glyphs"]=json!(gs.iter().map(|g|{let mut v=json!({"x":g.x,"text":g.text,"scale":g.scale});if let Some(raw)=g.raw{v["raw"]=json!(raw);}v}).collect::<Vec<_>>());}
-        if let Some(h)=&r.h{v["h"]=json!(h.iter().map(|r|json!({"x1":r.x1,"x2":r.x2,"dotted":r.style.dotted,"weight":weight(r.style.weight)})).collect::<Vec<_>>());}
-        if let Some(vr)=&r.v{v["v"]=json!(vr.iter().map(|r|json!({"x":r.x,"dotted":r.style.dotted,"weight":weight(r.style.weight)})).collect::<Vec<_>>());}v
-    })).collect::<Vec<_>>());
-    }
-    if paint && let Some(rows) = &page.paint {
-        value["paint"]=json!(rows.iter().map(|r|r.as_ref().map(|r|json!({"glyphs":r.glyphs.iter().map(|g|{
-        let mut v=json!({"x":g.x,"text":g.text,"columns":g.columns.as_u8(),"scale_x":g.scale_x.as_f64(),"scale_y":g.scale_y.as_f64(),"origin":match g.origin{VerticalOrigin::Baseline=>"baseline",VerticalOrigin::FontTop=>"font_top"}});if let Some(raw)=g.raw{v["raw"]=json!(raw);}v
-    }).collect::<Vec<_>>()}))).collect::<Vec<_>>());
-    }
-    value
+/// Preserve String/char as JSON Unicode text and physical raw/columns as numeric metadata.
+pub fn page(page: &LogicalPage) -> Value {
+    json!({"rows":page.rows,"cols":page.cols,"lines":page.lines,"raw":page.raw,
+        "shifts":page.shifts.as_ref().map(|rows|rows.iter().map(|row|row.iter().map(|m|json!({"col":m.col,"width":m.width,"kind":match m.kind{ShiftKind::So=>"so",ShiftKind::Si=>"si"}})).collect::<Vec<_>>()).collect::<Vec<_>>()),
+        "decor":page.decor.as_ref().map(|rows|rows.iter().map(|r|r.as_ref().map(|r|json!({"h":r.h.as_ref().map(|v|v.iter().map(|h|json!({"x1":h.x1,"x2":h.x2,"dotted":h.style.dotted,"weight":weight(h.style.weight)})).collect::<Vec<_>>()),"v":r.v.as_ref().map(|v|v.iter().map(|v|json!({"x":v.x,"dotted":v.style.dotted,"weight":weight(v.style.weight)})).collect::<Vec<_>>())}))).collect::<Vec<_>>()),
+        "paint":page.paint.as_ref().map(|rows|rows.iter().map(|r|r.as_ref().map(|r|json!({"glyphs":r.glyphs.iter().map(|g|json!({"x":g.x,"text":g.text,"raw":g.raw,"columns":g.columns.as_u8(),"scale_x":g.scale_x.as_f64(),"scale_y":g.scale_y.as_f64(),"origin":match g.origin{VerticalOrigin::Baseline=>"baseline",VerticalOrigin::FontTop=>"font_top"}})).collect::<Vec<_>>()}))).collect::<Vec<_>>())})
 }
 fn weight(weight: RuleWeight) -> &'static str {
     match weight {

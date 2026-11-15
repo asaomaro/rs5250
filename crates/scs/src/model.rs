@@ -1,4 +1,4 @@
-//! 原版packages/scs/src/scs.tsの本文型と、20261114-native-scs D3の印字履歴。
+//! Native SCS本文と印字履歴。文字はString/char、座標は物理columns（20261115-native-fresh-install D11）。
 //! 本文extentと字形extentは別物であり、paintから本文を逆算しない。
 use std::fmt;
 use ts5250_ebcdic::CodecError;
@@ -7,7 +7,8 @@ use ts5250_ebcdic::CodecError;
 pub struct LogicalPage {
     pub rows: u32,
     pub cols: u32,
-    pub lines: Vec<Vec<u16>>,
+    pub lines: Vec<String>,
+    /// SBCS byte per semantic Unicode scalar; never a UTF8 offset or physical column index.
     pub raw: Option<Vec<Vec<Option<u8>>>>,
     pub shifts: Option<Vec<Vec<ShiftMark>>>,
     pub decor: Option<Vec<Option<RowDecor>>>,
@@ -23,13 +24,6 @@ pub struct ShiftMark {
     pub col: f64,
     pub width: u8,
     pub kind: ShiftKind,
-}
-#[derive(Debug, Clone, PartialEq)]
-pub struct OverGlyph {
-    pub x: f64,
-    pub text: Vec<u16>,
-    pub scale: f64,
-    pub raw: Option<u8>,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RuleWeight {
@@ -55,7 +49,6 @@ pub struct VRule {
 }
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct RowDecor {
-    pub glyphs: Option<Vec<OverGlyph>>,
     pub h: Option<Vec<HRule>>,
     pub v: Option<Vec<VRule>>,
 }
@@ -97,7 +90,7 @@ pub enum VerticalOrigin {
 #[derive(Debug, Clone, PartialEq)]
 pub struct PaintGlyph {
     pub x: f64,
-    pub text: Vec<u16>,
+    pub text: char,
     pub raw: Option<u8>,
     pub columns: GlyphColumns,
     pub scale_x: FontScale,
@@ -118,7 +111,7 @@ pub struct PaintExtent {
     pub row_scales: Vec<f64>,
 }
 
-/// 新paintだけを検証してextentを得る。legacyの数値域や本文型は修復しない。
+/// Native paintの幾何を検査し、本文とは独立のextentを得る。
 /// 呼出側は入力の行数/字数予算を先に検査し、出力Vecを確保する前の境界を所有する。
 pub fn paint_extent(page: &LogicalPage) -> Result<PaintExtent, ScsError> {
     let Some(rows) = &page.paint else {
@@ -132,14 +125,8 @@ pub fn paint_extent(page: &LogicalPage) -> Result<PaintExtent, ScsError> {
     // 全値を検証してから出力を確保し、不正な末尾で大きな中間Vecを作らない。
     for row in rows.iter().flatten() {
         for glyph in &row.glyphs {
-            let text_ok = match glyph.text.as_slice() {
-                [_] => true,
-                [hi, lo] => (0xd800..=0xdbff).contains(hi) && (0xdc00..=0xdfff).contains(lo),
-                _ => false,
-            };
             if !glyph.x.is_finite()
                 || glyph.x < 0.0
-                || !text_ok
                 || (glyph.columns == GlyphColumns::Dbcs2 && glyph.raw.is_some())
                 || (glyph.origin == VerticalOrigin::FontTop) != (glyph.scale_y == FontScale::Double)
             {
@@ -179,13 +166,14 @@ pub enum Resource {
     RecordedGlyphs,
     DecorRecords,
     RowSlots,
-    OutputTextUnits,
-    HtmlUnits,
+    OutputTextBytes,
+    HtmlBytes,
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ScsError {
     Codec(CodecError),
     LimitExceeded { resource: Resource, limit: usize },
+    InvalidModel { reason: &'static str },
     InvalidPaint { reason: &'static str },
 }
 impl From<CodecError> for ScsError {
@@ -200,6 +188,7 @@ impl fmt::Display for ScsError {
             Self::LimitExceeded { resource, limit } => {
                 write!(f, "SCS {resource:?} limit exceeded ({limit})")
             }
+            Self::InvalidModel { reason } => write!(f, "invalid SCS model: {reason}"),
             Self::InvalidPaint { reason } => write!(f, "invalid SCS paint: {reason}"),
         }
     }
@@ -220,8 +209,8 @@ pub struct ScsLimits {
     pub max_recorded_glyphs: usize,
     pub max_decor_records: usize,
     pub max_row_slots: usize,
-    pub max_output_text_units: usize,
-    pub max_html_units: usize,
+    pub max_output_text_bytes: usize,
+    pub max_html_bytes: usize,
 }
 impl Default for ScsLimits {
     fn default() -> Self {
@@ -232,8 +221,8 @@ impl Default for ScsLimits {
             max_recorded_glyphs: 1048576,
             max_decor_records: 1048576,
             max_row_slots: 262144,
-            max_output_text_units: 16777216,
-            max_html_units: 33554432,
+            max_output_text_bytes: 16777216,
+            max_html_bytes: 33554432,
         }
     }
 }
@@ -246,149 +235,8 @@ impl ScsLimits {
             Resource::RecordedGlyphs => self.max_recorded_glyphs,
             Resource::DecorRecords => self.max_decor_records,
             Resource::RowSlots => self.max_row_slots,
-            Resource::OutputTextUnits => self.max_output_text_units,
-            Resource::HtmlUnits => self.max_html_units,
+            Resource::OutputTextBytes => self.max_output_text_bytes,
+            Resource::HtmlBytes => self.max_html_bytes,
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::error::Error;
-    fn glyph() -> PaintGlyph {
-        PaintGlyph {
-            x: 32766.0,
-            text: vec![0xd83d, 0xde00],
-            raw: None,
-            columns: GlyphColumns::Dbcs2,
-            scale_x: FontScale::Double,
-            scale_y: FontScale::Double,
-            origin: VerticalOrigin::FontTop,
-        }
-    }
-    fn page(glyph: PaintGlyph) -> LogicalPage {
-        LogicalPage {
-            rows: 2,
-            cols: 1,
-            lines: vec![vec![], vec![]],
-            paint: Some(vec![
-                Some(PaintRow {
-                    glyphs: vec![glyph],
-                }),
-                None,
-            ]),
-            ..LogicalPage::default()
-        }
-    }
-    #[test]
-    fn paint_extent_preserves_base_width_raw_units_and_optional_rows() {
-        let mut page = page(glyph());
-        let extent = paint_extent(&page).unwrap();
-        assert_eq!(extent.right, 32770.0);
-        assert_eq!(extent.row_scales, [2.0, 1.0]);
-        assert_eq!(page.cols, 1);
-        let glyph = &mut page.paint.as_mut().unwrap()[0].as_mut().unwrap().glyphs[0];
-        glyph.text = vec![0xd800];
-        glyph.columns = GlyphColumns::Sbcs1;
-        glyph.raw = Some(129);
-        glyph.scale_y = FontScale::Half;
-        glyph.origin = VerticalOrigin::Baseline;
-        assert_eq!(paint_extent(&page).unwrap().row_scales, [0.5, 1.0]);
-        page.paint = None;
-        assert_eq!(paint_extent(&page).unwrap(), PaintExtent::default());
-        // 公開旧値のNaN/Infやraw未指定/空配列は、新paintの制約へ巻き込まない。
-        page.decor = Some(vec![Some(RowDecor {
-            glyphs: Some(vec![OverGlyph {
-                x: f64::NAN,
-                text: vec![0xdc00],
-                scale: f64::INFINITY,
-                raw: None,
-            }]),
-            h: Some(vec![]),
-            v: None,
-        })]);
-        assert!(paint_extent(&page).is_ok());
-        let mut empty = LogicalPage::default();
-        let original = empty.clone();
-        empty.raw = Some(vec![]);
-        assert_ne!(empty, original);
-        empty.raw = None;
-        empty.paint = Some(vec![]);
-        assert_ne!(empty, original);
-        assert_eq!(paint_extent(&empty).unwrap(), PaintExtent::default());
-        for scale in [FontScale::Half, FontScale::Normal, FontScale::Double] {
-            assert!(scale.as_f64() > 0.0);
-        }
-    }
-    #[test]
-    fn invalid_paint_is_rejected_without_repairing_legacy_values() {
-        for x in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, -0.5] {
-            let mut g = glyph();
-            g.x = x;
-            assert!(matches!(
-                paint_extent(&page(g)),
-                Err(ScsError::InvalidPaint { .. })
-            ));
-        }
-        for text in [
-            vec![],
-            vec![65, 66],
-            vec![0xd800, 65],
-            vec![0xdc00, 0xd800],
-            vec![0xd800, 0xdc00, 65],
-        ] {
-            let mut g = glyph();
-            g.text = text;
-            assert!(paint_extent(&page(g)).is_err());
-        }
-        let mut g = glyph();
-        g.raw = Some(1);
-        assert!(paint_extent(&page(g)).is_err());
-        let mut g = glyph();
-        g.origin = VerticalOrigin::Baseline;
-        assert!(paint_extent(&page(g)).is_err());
-        let mut p = page(glyph());
-        p.rows = 1;
-        assert!(paint_extent(&p).is_err());
-        p.rows = 2;
-        p.lines.truncate(1);
-        assert!(paint_extent(&p).is_err());
-        let mut g = glyph();
-        g.x = -0.0;
-        assert!(paint_extent(&page(g)).is_ok());
-    }
-    #[test]
-    fn codec_error_keeps_cause_and_default_limits_match_the_contract() {
-        let source = ts5250_ebcdic::codec_for_ccsid(0).unwrap_err();
-        let error = ScsError::from(source);
-        assert_eq!(
-            error.source().unwrap().downcast_ref::<CodecError>(),
-            Some(&source)
-        );
-        assert_eq!(error.to_string(), source.to_string());
-        let limits = ScsLimits::default();
-        assert_eq!(
-            [
-                limits.max_input_bytes,
-                limits.max_pages,
-                limits.max_materialized_cells,
-                limits.max_recorded_glyphs,
-                limits.max_decor_records,
-                limits.max_row_slots,
-                limits.max_output_text_units,
-                limits.max_html_units
-            ],
-            [
-                67108864, 4096, 4194304, 1048576, 1048576, 262144, 16777216, 33554432
-            ]
-        );
-        assert!(
-            ScsError::InvalidPaint {
-                reason: "synthetic"
-            }
-            .source()
-            .is_none()
-        );
     }
 }

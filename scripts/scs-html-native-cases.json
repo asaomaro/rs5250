@@ -1,9 +1,21 @@
 {
   "version": 1,
   "cases": [
-    {"name": "main", "expectedSteps": 28},
-    {"name": "raw-legacy", "expectedSteps": 21},
-    {"name": "raw-paint", "expectedSteps": 22},
-    {"name": "width-mismatch", "expectedSteps": 13}
+    {
+      "name": "main",
+      "expectedSteps": 28
+    },
+    {
+      "name": "raw-paint",
+      "expectedSteps": 22
+    },
+    {
+      "name": "width-mismatch",
+      "expectedSteps": 13
+    },
+    {
+      "name": "reading-width",
+      "expectedSteps": 22
+    }
   ]
 }

@@ -65,9 +65,8 @@ figure.pg{display:none}
 #k:checked ~ .page .sheet .vb{display:inline}
 
 .ln{position:relative}
-.og{position:absolute;top:0;white-space:pre;pointer-events:none;user-select:none;-webkit-user-select:none;overflow:hidden}
-.hr{position:absolute;bottom:0;height:0;pointer-events:none;user-select:none}
-.vr{position:absolute;top:0;bottom:0;width:0;pointer-events:none;user-select:none}
+.hr{position:absolute;bottom:0;height:0;pointer-events:none;user-select:none;-webkit-user-select:none}
+.vr{position:absolute;top:0;bottom:0;width:0;pointer-events:none;user-select:none;-webkit-user-select:none}
 .so{display:none;position:absolute;top:0;width:1ch;margin-left:-.5ch;text-align:center;
 pointer-events:none;user-select:none;-webkit-user-select:none}
 #s1:checked ~ .page .so{display:inline-block;

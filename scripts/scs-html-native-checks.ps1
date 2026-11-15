@@ -144,6 +144,11 @@ while ($null -ne $loopParent) {
 }
 
 # Both wrappers consume one manifest; omitted, repeated, and changed results must fail.
+$safeException = [PSCustomObject]@{exception = [PSCustomObject]@{description = "Error: paint_position`n    at synthetic"}}
+Assert-Check ((Get-SCSExceptionCode $safeException) -ceq 'paint_position') 'shared_assertion_id_lost'
+foreach ($value in @($null, @(), 'Error: paint_position', [PSCustomObject]@{}, [PSCustomObject]@{exception = @()}, [PSCustomObject]@{exception = [PSCustomObject]@{description = 7}}, [PSCustomObject]@{exception = [PSCustomObject]@{description = 'Error: arbitrary page text'}}, [PSCustomObject]@{exception = [PSCustomObject]@{description = 'TypeError: synthetic'}})) {
+    Assert-Check ((Get-SCSExceptionCode $value) -ceq 'shared_probe_exception') 'browser_exception_content_exposed'
+}
 $manifestText = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'scs-html-native-cases.json'))
 $cases = Convert-SCSManifest $manifestText
 Assert-Check ($cases.Count -gt 0 -and $cases.IsReadOnly) 'manifest_not_readonly'

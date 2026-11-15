@@ -1,9 +1,9 @@
-//! native検証用の固定合成artifact。保存段だけ明示的にUSV/UTF8化する。
+//! Native検証用の固定合成artifact。StringをUTF8のまま保存する。
 use ts5250_scs::{
     SbcsReading, ScsDecoder, ShiftMarkView, SpoolHtmlMeta, SpoolHtmlStyle, SpoolSbcsToggle,
     model::*, render_spool_html,
 };
-/// 同じrendererへ、通常/旧glyphのみ/paintのみの独立した入力を渡す（D24）。
+/// 通常body、paintのみ、stream幅差を同じnative rendererへ渡す。
 fn fixture(kind: &str) -> Result<(Vec<LogicalPage>, SpoolHtmlStyle), Box<dyn std::error::Error>> {
     let mut style = SpoolHtmlStyle {
         shift_marks: Some(ShiftMarkView::Dim),
@@ -22,71 +22,69 @@ fn fixture(kind: &str) -> Result<(Vec<LogicalPage>, SpoolHtmlStyle), Box<dyn std
                 0x79, 0x0f, 0x0c,
             ];
             let mut pages = ScsDecoder::new(939)?.decode(&bytes)?;
-            // paintの無い旧形式行を混ぜ、wide箱の幅補正とraw読みを独立に観測する。
             pages[0].cols = 240;
-            pages[0].lines.push(vec![]);
-            pages[0].rows += 1;
-            pages[0].raw.as_mut().unwrap().push(vec![]);
-            pages[0].shifts.as_mut().unwrap().push(vec![]);
-            pages[0].paint.as_mut().unwrap().push(None);
             let decor = pages[0].decor.get_or_insert_with(|| vec![None; 4]);
-            decor.resize(4, None);
-            decor.push(Some(RowDecor {
-                glyphs: Some(vec![
-                    OverGlyph {
-                        x: 2.0,
-                        text: "漢".encode_utf16().collect(),
-                        scale: 0.5,
-                        raw: None,
+            decor[0] = Some(RowDecor {
+                h: Some(vec![HRule {
+                    x1: 1.5,
+                    x2: 4.5,
+                    style: RuleStyle {
+                        dotted: true,
+                        weight: RuleWeight::Bold,
                     },
-                    OverGlyph {
-                        x: 0.0,
-                        text: vec![97],
-                        scale: 1.0,
-                        raw: Some(129),
+                }]),
+                v: Some(vec![VRule {
+                    x: 0.5,
+                    style: RuleStyle {
+                        dotted: false,
+                        weight: RuleWeight::Pair,
                     },
-                ]),
-                ..RowDecor::default()
-            }));
+                }]),
+            });
             pages.push(LogicalPage::default());
+            pages
+        }
+        "reading-width" => {
+            style = SpoolHtmlStyle {
+                sbcs: Some(SpoolSbcsToggle {
+                    host: SbcsReading::Latin,
+                    initial: None,
+                }),
+                ..SpoolHtmlStyle::default()
+            };
+            let mut pages = ScsDecoder::new(37)?.decode(&[0xb5, 0x81, 0x82])?;
+            pages[0].cols = 240;
             pages
         }
         "width-mismatch" => {
             style = SpoolHtmlStyle::default();
             ScsDecoder::new(37)?.decode(&[181; 200])?
         }
-        "raw-legacy" => {
-            style.sbcs.as_mut().unwrap().initial = Some(SbcsReading::Kana);
-            vec![LogicalPage {
-                rows: 1,
-                cols: 1,
-                lines: vec![vec![]],
-                decor: Some(vec![Some(RowDecor {
-                    glyphs: Some(vec![OverGlyph {
-                        x: 0.0,
-                        text: vec![97],
-                        scale: 0.5,
-                        raw: Some(129),
-                    }]),
-                    ..RowDecor::default()
-                })]),
-                ..LogicalPage::default()
-            }]
-        }
         "raw-paint" => vec![LogicalPage {
             rows: 1,
             cols: 1,
-            lines: vec![vec![]],
+            lines: vec![String::new()],
             paint: Some(vec![Some(PaintRow {
-                glyphs: vec![PaintGlyph {
-                    x: 240.0,
-                    text: vec![97],
-                    raw: Some(129),
-                    columns: GlyphColumns::Sbcs1,
-                    scale_x: FontScale::Half,
-                    scale_y: FontScale::Double,
-                    origin: VerticalOrigin::FontTop,
-                }],
+                glyphs: vec![
+                    PaintGlyph {
+                        x: 240.0,
+                        text: 'a',
+                        raw: Some(129),
+                        columns: GlyphColumns::Sbcs1,
+                        scale_x: FontScale::Half,
+                        scale_y: FontScale::Double,
+                        origin: VerticalOrigin::FontTop,
+                    },
+                    PaintGlyph {
+                        x: 242.0,
+                        text: '\u{2000b}',
+                        raw: None,
+                        columns: GlyphColumns::Dbcs2,
+                        scale_x: FontScale::Normal,
+                        scale_y: FontScale::Normal,
+                        origin: VerticalOrigin::Baseline,
+                    },
+                ],
             })]),
             ..LogicalPage::default()
         }],
@@ -109,12 +107,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     let (pages, style) = fixture(kind)?;
     let meta = SpoolHtmlMeta {
-        title: Some("SCS 合成描画".encode_utf16().collect()),
-        note: Some("synthetic only".encode_utf16().collect()),
+        title: Some("SCS 合成描画".to_owned()),
+        note: Some("synthetic only".to_owned()),
         ..SpoolHtmlMeta::default()
     };
-    let units = render_spool_html(&pages, &meta, &style)?;
-    std::fs::write(output, String::from_utf16_lossy(&units))?;
+    let html = render_spool_html(&pages, &meta, &style)?;
+    std::fs::write(output, html)?;
     Ok(())
 }
 fn main() {
