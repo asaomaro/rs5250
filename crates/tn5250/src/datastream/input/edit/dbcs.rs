@@ -778,7 +778,7 @@ pub(super) fn backspace_target(
     Ok(Ok(previous))
 }
 /// The same actual structural boundary guards writing, deletion and erasure; no later incidental run substitutes for the field start.
-fn bounds(
+pub(super) fn bounds(
     frame: &Frame,
     id: usize,
     end: usize,

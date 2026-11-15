@@ -55,7 +55,7 @@ T10はLinux/Windows workspace全検証/compiled Nodeなし/probe/live RAM2回、
       依存: T5
       AC: AC2, AC4
       検証: 5CCSID/modeのentry目標、DBCS pair/SOSI/末尾/second slot、Either両方向切替/拒否前値保持、Open narrow↔wide/隣接run/insert/Delete/erase、PureとOnlyのspace/Null/dup、bounded failure/secret/retained。continued等未対応を明示拒否
-- [ ] T7: 欄移動・完了・mandatory/adjust/checksum/auto-enterの共通規則を実装する
+- [x] T7: 欄移動・完了・mandatory/adjust/checksum/auto-enterの共通規則を実装する
       対象: `crates/tn5250/src/datastream/input/navigation.rs`, `input/validation.rs`（新規）、`screen/reference.rs`/`screen/validation.rs`のbudget共有primitive、`frame.rs::Controls/FrameField` / 根拠: F10/15/24/27/34/35、internal-anchors §2/3、architecture モジュール
       依存: T6
       AC: AC2, AC4

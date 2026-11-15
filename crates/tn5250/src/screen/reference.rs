@@ -1,4 +1,4 @@
-//! ACS FFT5250 next/previous and ECLPS text/ScreenText boundary facts, research F5–F8 and D7.
+//! ACS FFT5250 next/previous and ECLPS text/ScreenText boundary facts, 20261115-native-screen-model research F5–F8/D7.
 //! These are pure references: no PS keyboard side effects, SO lookbehind or implicit cursor exception.
 use super::{
     error::{ScreenError, ScreenResource as R},
@@ -42,6 +42,109 @@ fn input_start(
     screen.geometry().row_col(start)?;
     Ok(Some(start))
 }
+/// Forward selection is shared by readonly Screen references and mutable-frame input; every scan uses the caller's existing Work ledger.
+pub(crate) fn next_field_with<'a>(
+    count: usize,
+    field: impl Fn(usize) -> &'a FieldSpec,
+    current: Option<usize>,
+    position: usize,
+    b: &mut Budget,
+) -> Result<Option<usize>, ScreenError> {
+    if let Some(current) = current {
+        let current = field(current);
+        if !current.ffw.bypass()
+            && let Progression::To(target) = current.progress
+        {
+            let mut number = 0;
+            let mut resolved = false;
+            for id in 0..count {
+                b.charge(R::Work, 1)?;
+                let candidate = field(id);
+                if standard(candidate) {
+                    number += 1;
+                    if number == target {
+                        resolved = true;
+                        if !candidate.ffw.bypass() {
+                            return Ok(Some(id));
+                        }
+                        break;
+                    }
+                }
+            }
+            if !resolved {
+                return Err(ScreenError::InvalidField);
+            }
+        }
+    }
+    for id in 0..count {
+        b.charge(R::Work, 1)?;
+        let candidate = field(id);
+        if candidate.start > position && !candidate.ffw.bypass() && standard(candidate) {
+            return Ok(Some(id));
+        }
+    }
+    for id in 0..count {
+        b.charge(R::Work, 1)?;
+        if !field(id).ffw.bypass() {
+            return Ok(Some(id));
+        }
+    }
+    Ok(None)
+}
+/// Reverse selection keeps declaration order and explicit global progress state; it does not perform PS cursor side effects.
+pub(crate) fn previous_field_with<'a>(
+    count: usize,
+    field: impl Fn(usize) -> &'a FieldSpec,
+    current: Option<usize>,
+    position: usize,
+    cursor_progress: bool,
+    b: &mut Budget,
+) -> Result<Option<usize>, ScreenError> {
+    if cursor_progress
+        && let Some(current) = current
+        && field(current).start == position
+    {
+        let mut wanted = 0;
+        let mut number = 0;
+        for id in 0..count {
+            b.charge(R::Work, 1)?;
+            if standard(field(id)) {
+                number += 1;
+                if id == current {
+                    wanted = number;
+                }
+            }
+        }
+        for id in 0..count {
+            b.charge(R::Work, 1)?;
+            let candidate = field(id);
+            let target = match candidate.progress {
+                Progression::To(n) => n,
+                _ => 0,
+            };
+            if standard(candidate) && !candidate.ffw.bypass() && target == wanted {
+                return Ok(Some(id));
+            }
+        }
+    }
+    let mut suffix = false;
+    for id in (0..count).rev() {
+        b.charge(R::Work, 1)?;
+        let candidate = field(id);
+        suffix |= candidate.start < position;
+        if suffix && !candidate.ffw.bypass() && standard(candidate) {
+            return Ok(Some(id));
+        }
+    }
+    for id in (0..count).rev() {
+        b.charge(R::Work, 1)?;
+        let candidate = field(id);
+        if !candidate.ffw.bypass() && standard(candidate) {
+            return Ok(Some(id));
+        }
+    }
+    Ok(None)
+}
 impl Screen {
     /// Return the first declared containing field; an invalid physical position is not a missing field.
     pub fn field_at(
@@ -67,44 +170,15 @@ impl Screen {
         self.geometry().row_col(position)?;
         let mut b = Budget::new(*limits);
         b.charge(R::Fields, self.fields().len())?;
-        if let Some(current) = field_at(self, position, &mut b)? {
-            let field = &self.fields()[current];
-            if !field.ffw.bypass()
-                && let Progression::To(target) = field.progress
-            {
-                let mut number = 0;
-                let mut resolved = false;
-                for (id, field) in self.fields().iter().enumerate() {
-                    b.charge(R::Work, 1)?;
-                    if standard(field) {
-                        number += 1;
-                        if number == target {
-                            resolved = true;
-                            if !field.ffw.bypass() {
-                                return input_start(self, Some(id), &mut b);
-                            }
-                            break;
-                        }
-                    }
-                }
-                if !resolved {
-                    return Err(ScreenError::InvalidField);
-                }
-            }
-        }
-        for (id, field) in self.fields().iter().enumerate() {
-            b.charge(R::Work, 1)?;
-            if field.start > position && !field.ffw.bypass() && standard(field) {
-                return input_start(self, Some(id), &mut b);
-            }
-        }
-        for (id, field) in self.fields().iter().enumerate() {
-            b.charge(R::Work, 1)?;
-            if !field.ffw.bypass() {
-                return input_start(self, Some(id), &mut b);
-            }
-        }
-        Ok(None)
+        let current = field_at(self, position, &mut b)?;
+        let selected = next_field_with(
+            self.fields().len(),
+            |id| &self.fields()[id],
+            current,
+            position,
+            &mut b,
+        )?;
+        input_start(self, selected, &mut b)
     }
     /// Resolve incoming progress only at the current start; ordinary reverse scanning keeps definition order.
     pub fn previous_input_start(
@@ -115,47 +189,20 @@ impl Screen {
         self.geometry().row_col(position)?;
         let mut b = Budget::new(*limits);
         b.charge(R::Fields, self.fields().len())?;
-        if self.navigation().cursor_progress
-            && let Some(current) = field_at(self, position, &mut b)?
-            && self.fields()[current].start == position
-        {
-            let mut wanted = 0;
-            let mut number = 0;
-            for (id, field) in self.fields().iter().enumerate() {
-                b.charge(R::Work, 1)?;
-                if standard(field) {
-                    number += 1;
-                    if id == current {
-                        wanted = number;
-                    }
-                }
-            }
-            for (id, field) in self.fields().iter().enumerate() {
-                b.charge(R::Work, 1)?;
-                let target = match field.progress {
-                    Progression::To(n) => n,
-                    _ => 0,
-                };
-                if standard(field) && !field.ffw.bypass() && target == wanted {
-                    return input_start(self, Some(id), &mut b);
-                }
-            }
-        }
-        let mut suffix = false;
-        for (id, field) in self.fields().iter().enumerate().rev() {
-            b.charge(R::Work, 1)?;
-            suffix |= field.start < position;
-            if suffix && !field.ffw.bypass() && standard(field) {
-                return input_start(self, Some(id), &mut b);
-            }
-        }
-        for (id, field) in self.fields().iter().enumerate().rev() {
-            b.charge(R::Work, 1)?;
-            if !field.ffw.bypass() && standard(field) {
-                return input_start(self, Some(id), &mut b);
-            }
-        }
-        Ok(None)
+        let current = if self.navigation().cursor_progress {
+            field_at(self, position, &mut b)?
+        } else {
+            None
+        };
+        let selected = previous_field_with(
+            self.fields().len(),
+            |id| &self.fields()[id],
+            current,
+            position,
+            self.navigation().cursor_progress,
+            &mut b,
+        )?;
+        input_start(self, selected, &mut b)
     }
     /// Return masked semantic text without trim, line separators or host-byte interpretation.
     pub fn text(&self, limits: &ScreenLimits) -> Result<String, ScreenError> {

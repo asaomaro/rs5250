@@ -310,6 +310,8 @@ fn clear_unit(
     };
     frame.controls.write_address = 1;
     frame.controls.cursor = 1;
+    // clearScreen resets the vertical desired-column hint; CF/IC/native saved restore do not (native-display-input D36/F82).
+    frame.controls.vertical_hint = None;
     frame.controls.row1_col0 = false;
     frame.controls.message_row = rows;
     Ok(())

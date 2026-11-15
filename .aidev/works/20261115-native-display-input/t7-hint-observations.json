@@ -1,0 +1,10 @@
+{
+  "fixture": "crates/tn5250/tests/data/display-navigation-hint.json",
+  "rows": 28,
+  "sha256": "c5d799135fd6b9a078c143a3ac7830c56621a3a86f83940acba27c3ad1cd1b94",
+  "two_jvm_equal": true,
+  "distinct_key_helper_pairs": 5,
+  "other_operations": "same route repeated; CU/ClearScreen and IC/SetCursorPosition provide related separate paths",
+  "source_exceptions": 0,
+  "scope": "Offline synthetic hint83; save changes hint to163 before restore"
+}

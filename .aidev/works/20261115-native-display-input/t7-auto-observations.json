@@ -1,0 +1,8 @@
+{
+  "fixture": "crates/tn5250/tests/data/display-auto-enter.json",
+  "rows": 120,
+  "sha256": "d899bd1c6b9dfb6485941e4f2f7f49f2e5840c551818f11153dfef0d681f325b",
+  "two_jvm_equal": true,
+  "source_exceptions": 0,
+  "scope": "F81 setup, ffw OR0080, RAM Capture send buffers; no socket/host/Session"
+}

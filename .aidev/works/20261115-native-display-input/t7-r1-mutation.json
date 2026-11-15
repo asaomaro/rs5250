@@ -1,0 +1,9 @@
+{
+  "name": "T7 R1 left glyph closure",
+  "baseline_passed": true,
+  "exit_code": 101,
+  "runtime_detected": true,
+  "compile_errors": false,
+  "byte_restored": true,
+  "log": "/tmp/ts5250-input-t7-r1-valid-red.log"
+}

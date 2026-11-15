@@ -1,0 +1,9 @@
+{
+  "fixture": "crates/tn5250/tests/data/display-restored-navigation-hint.json",
+  "rows": 16,
+  "sha256": "9cdc662a7fd4f24cad280570c5a6973f5db06b823f089bd6fc2e3aa6891e83ce",
+  "two_jvm_equal": true,
+  "source_valid_targets": 12,
+  "source_outside_active_geometry": 4,
+  "scope": "Own generated SaveNet snapshot only in RAM, direct geometry vs network restore; keyDown/helper; never persists opaque bytes"
+}

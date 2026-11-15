@@ -1,0 +1,290 @@
+[
+  {
+    "cp": 37,
+    "route": 0,
+    "network_restore": false,
+    "before": {
+      "hint": 3000,
+      "cursor": 4,
+      "size": 1920
+    },
+    "after": {
+      "hint": 3000,
+      "cursor": 84,
+      "size": 1920,
+      "sense": 0
+    },
+    "key": 1005,
+    "outside_active_geometry": false
+  },
+  {
+    "cp": 37,
+    "route": 0,
+    "network_restore": true,
+    "before": {
+      "hint": 3000,
+      "cursor": 2,
+      "size": 1920
+    },
+    "after": {
+      "hint": 3000,
+      "cursor": 82,
+      "size": 1920,
+      "sense": 0
+    },
+    "key": 1005,
+    "outside_active_geometry": false
+  },
+  {
+    "cp": 37,
+    "route": 1,
+    "network_restore": false,
+    "before": {
+      "hint": 3000,
+      "cursor": 4,
+      "size": 1920
+    },
+    "after": {
+      "hint": 3000,
+      "cursor": 84,
+      "size": 1920,
+      "sense": 0
+    },
+    "key": 1005,
+    "outside_active_geometry": false
+  },
+  {
+    "cp": 37,
+    "route": 1,
+    "network_restore": true,
+    "before": {
+      "hint": 3000,
+      "cursor": 2,
+      "size": 1920
+    },
+    "after": {
+      "hint": 3000,
+      "cursor": 82,
+      "size": 1920,
+      "sense": 0
+    },
+    "key": 1005,
+    "outside_active_geometry": false
+  },
+  {
+    "cp": 939,
+    "route": 0,
+    "network_restore": false,
+    "before": {
+      "hint": 3000,
+      "cursor": 4,
+      "size": 1920
+    },
+    "after": {
+      "hint": 0,
+      "cursor": 40,
+      "size": 1920,
+      "sense": 0
+    },
+    "key": 1005,
+    "outside_active_geometry": false
+  },
+  {
+    "cp": 939,
+    "route": 0,
+    "network_restore": true,
+    "before": {
+      "hint": 3000,
+      "cursor": 2,
+      "size": 1920
+    },
+    "after": {
+      "hint": 0,
+      "cursor": 40,
+      "size": 1920,
+      "sense": 0
+    },
+    "key": 1005,
+    "outside_active_geometry": false
+  },
+  {
+    "cp": 939,
+    "route": 1,
+    "network_restore": false,
+    "before": {
+      "hint": 3000,
+      "cursor": 4,
+      "size": 1920
+    },
+    "after": {
+      "hint": 0,
+      "cursor": 40,
+      "size": 1920,
+      "sense": 0
+    },
+    "key": 1005,
+    "outside_active_geometry": false
+  },
+  {
+    "cp": 939,
+    "route": 1,
+    "network_restore": true,
+    "before": {
+      "hint": 3000,
+      "cursor": 2,
+      "size": 1920
+    },
+    "after": {
+      "hint": 0,
+      "cursor": 40,
+      "size": 1920,
+      "sense": 0
+    },
+    "key": 1005,
+    "outside_active_geometry": false
+  },
+  {
+    "cp": 37,
+    "route": 0,
+    "network_restore": false,
+    "before": {
+      "hint": 3000,
+      "cursor": 4,
+      "size": 1920
+    },
+    "after": {
+      "hint": 3000,
+      "cursor": 1844,
+      "size": 1920,
+      "sense": 0
+    },
+    "key": 1004,
+    "outside_active_geometry": false
+  },
+  {
+    "cp": 37,
+    "route": 0,
+    "network_restore": true,
+    "before": {
+      "hint": 3000,
+      "cursor": 2,
+      "size": 1920
+    },
+    "after": {
+      "hint": 3000,
+      "cursor": 1842,
+      "size": 1920,
+      "sense": 0
+    },
+    "key": 1004,
+    "outside_active_geometry": false
+  },
+  {
+    "cp": 37,
+    "route": 1,
+    "network_restore": false,
+    "before": {
+      "hint": 3000,
+      "cursor": 4,
+      "size": 1920
+    },
+    "after": {
+      "hint": 3000,
+      "cursor": 1844,
+      "size": 1920,
+      "sense": 0
+    },
+    "key": 1004,
+    "outside_active_geometry": false
+  },
+  {
+    "cp": 37,
+    "route": 1,
+    "network_restore": true,
+    "before": {
+      "hint": 3000,
+      "cursor": 2,
+      "size": 1920
+    },
+    "after": {
+      "hint": 3000,
+      "cursor": 1842,
+      "size": 1920,
+      "sense": 0
+    },
+    "key": 1004,
+    "outside_active_geometry": false
+  },
+  {
+    "cp": 939,
+    "route": 0,
+    "network_restore": false,
+    "before": {
+      "hint": 3000,
+      "cursor": 4,
+      "size": 1920
+    },
+    "after": {
+      "hint": 0,
+      "cursor": 2920,
+      "size": 1920,
+      "sense": 0
+    },
+    "key": 1004,
+    "outside_active_geometry": true
+  },
+  {
+    "cp": 939,
+    "route": 0,
+    "network_restore": true,
+    "before": {
+      "hint": 3000,
+      "cursor": 2,
+      "size": 1920
+    },
+    "after": {
+      "hint": 0,
+      "cursor": 2920,
+      "size": 1920,
+      "sense": 0
+    },
+    "key": 1004,
+    "outside_active_geometry": true
+  },
+  {
+    "cp": 939,
+    "route": 1,
+    "network_restore": false,
+    "before": {
+      "hint": 3000,
+      "cursor": 4,
+      "size": 1920
+    },
+    "after": {
+      "hint": 0,
+      "cursor": 2920,
+      "size": 1920,
+      "sense": 0
+    },
+    "key": 1004,
+    "outside_active_geometry": true
+  },
+  {
+    "cp": 939,
+    "route": 1,
+    "network_restore": true,
+    "before": {
+      "hint": 3000,
+      "cursor": 2,
+      "size": 1920
+    },
+    "after": {
+      "hint": 0,
+      "cursor": 2920,
+      "size": 1920,
+      "sense": 0
+    },
+    "key": 1004,
+    "outside_active_geometry": true
+  }
+]

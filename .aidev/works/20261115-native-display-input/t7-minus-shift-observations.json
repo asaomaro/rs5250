@@ -1,0 +1,7 @@
+{
+  "fixture": "crates/tn5250/tests/data/display-minus-numeric-shift.json",
+  "rows": 2,
+  "sha256": "1beda105b9efb51e742a8c18b98c9340849c10a7dafb5c59b12a539b7cb3d6f5",
+  "two_jvm_equal": true,
+  "scope": "F81 setup FFW4200; NumericShift Minus is rejected"
+}

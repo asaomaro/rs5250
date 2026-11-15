@@ -1,5 +1,5 @@
-//! Fixed input metadata is available before any keyboard operation is implemented (native-display-input T1).
-//! Character actions/dispatch are added by their real consumers; this module contains no accepted no-op input.
+//! Public status is secret-free; private edit→completion/navigation retains accepted values on domain rejection (native-display-input D35).
+//! T8 owns public dispatch and AID/error transport effects; private operations here do not claim those later responsibilities.
 use super::frame::Frame;
 
 /// A committed keyboard/caret view carries no field values, host bytes or pending input text.
@@ -29,3 +29,6 @@ impl InputStatus {
 mod character;
 pub(super) mod edit;
 mod tables;
+
+mod navigation;
+mod validation;

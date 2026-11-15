@@ -1,0 +1,7 @@
+{
+  "fixture": "crates/tn5250/tests/data/display-explicit-mandatory-fill.json",
+  "rows": 10,
+  "sha256": "c06f007c06f8c608dc119e6711101a07c8eb44a5acd38fde833b9de6b589b306",
+  "two_jvm_equal": true,
+  "scope": "Offline PS FFW4807 modified partial; explicit completion failure cursor"
+}

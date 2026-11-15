@@ -1,0 +1,7 @@
+{
+  "fixture": "crates/tn5250/tests/data/display-character-auto-enter.json",
+  "rows": 32,
+  "sha256": "263b59a0b0e8ef00d392d3283e88aba54a69779333bd504cd9c87ed9368417a5",
+  "two_jvm_equal": true,
+  "scope": "Offline synthetic PS final Character then captured RAM AID; insert gate retained, no host"
+}

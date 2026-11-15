@@ -1,0 +1,16 @@
+[
+  {
+    "fixture": "crates/tn5250/tests/data/display-end-navigation.json",
+    "rows": 4,
+    "sha256": "0ec332d230c8d2616626bbb617f1b2f97ffdbf25b22aea6de255fb81fde0d9da",
+    "two_jvm_equal": true,
+    "scope": "Offline synthetic PS; not live/Session/GUI"
+  },
+  {
+    "fixture": "crates/tn5250/tests/data/display-vertical-navigation.json",
+    "rows": 8,
+    "sha256": "5e62cc71f9b0146efbd8488dcf9d06e51eea4eb05396680ad34583332a4bb97f",
+    "two_jvm_equal": true,
+    "scope": "Offline synthetic PS; not live/Session/GUI"
+  }
+]

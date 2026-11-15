@@ -1,0 +1,8 @@
+{
+  "fixture": "crates/tn5250/tests/data/display-wide-dup.json",
+  "rows": 64,
+  "sha256": "73b130b14fec3685628157b05a93376f8f6ea6c138a7dddb0a101a91efcfaf44",
+  "two_jvm_equal": true,
+  "source_exceptions": 0,
+  "scope": "Offline synthetic PS seeded U4E00 then Dup; Unicode malformed overlap not native pass goal"
+}

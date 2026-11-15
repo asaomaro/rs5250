@@ -1,0 +1,8 @@
+{
+  "fixture": "crates/tn5250/tests/data/display-newline-navigation.json",
+  "rows": 24,
+  "sha256": "d267be3faf54927ecb43ab07c444b17b4c9979fa7b3645358767b91504ce0adb",
+  "two_jvm_equal": true,
+  "route_pairs": 12,
+  "scope": "Offline synthetic PS next-row selection. scenario5 seeds U4E00 at79 before origin4"
+}

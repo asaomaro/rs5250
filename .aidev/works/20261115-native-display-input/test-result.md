@@ -66,5 +66,15 @@ coding T1–T5の検証を完了。正式test工程/全work判定は未実施。
 - 最終15変異（型gate/早期Either flag/Pure delta/Four suffix/挿入予約/closing SI/DBrole移動/NLS/Nulltail pair/末尾予約/NoMode経路/fallback誤構造化/Working累積/短欄domain/SOSI vacancy）は全exit101・実失敗1〜3件・compile error0。baseline25pass必須、全source byte一致復帰を照合。t6-mutation-results.json。初期survivorと無効baseline batchは別artifactで残し、最終成功数に混ぜない
 - 残るdead_code expectは既存5件のみ（Outcome/character/delete/Erase/erase、T8接続時撤去）。新規expect/allowやNode/ACS/Javaを通常Cargoへ持ち込まない。author追加探索0/root4でwork累計7
 
+## T7
+- 最終25 binaries /316pass /0fail /0ignored /警告0（23新規試験、/tmp/ts5250-input-t7-final-test.log）。fmt/diff check、workspace build、tn5250・scs examples build、workspace全target clippy -D warningsは全exit0（/tmp/ts5250-input-t7-final-{build,examples,scs-examples,clippy}.log）
+- 欄移動/完了/mandatory/符号/右寄せ/checksum/Dup/FMとauto-enter意図をprivate同ownerへ統合。共有readonly reference/checksumの規則は一つのbudget coreを使う。公開input/AID send/lock/error-helpはT8、SysreqはT9、両OS/liveはT10へ残す
+- 数値観測17ファイル784行をcrateへ単独所有し、rootがpath/rows/hashを照合。直接590行、pre-AID手順4行、glyph保全8行、Source範囲外4行を分ける（t7-numeric-map.json）。観測・経路・step数を316passへ加算しない
+- F76–F94の一次照合と2JVM測定はroot。Rejectedでも先行受理文字/EOFを保持するD35、hintのsave/CU/CF/方向D36/D39、Unicode奇数fill/role保全D37/D38、AID段階分離D40、動的Dup owner D41を反映。Source opaque snapshotはRAMだけ、Node/ACS/Javaを通常Cargoや製品へ入れない
+- R1 must1（right-adjust左端Four分断）を有効Nulltail fixtureと移動前閉包検査で修正。R2 findings0。setup不足の初期redは除外、t7-r1-mutation.jsonに有効baseline→runtime failure/compile0/byte復帰を記録
+- 一時変異16件は全runtime failure/compile0/byte一致復帰。初回CU clear survivorは専用CF/IC保持・両CU clear試験を追加して検出。初回履歴t7-mutation-first-run.json、最終t7-mutation-results.json。matcher不一致の停止は未変更で、検出件数へ加えない
+- 一次点検でHome/BackTab/End、stale hint、Character insert-AID cursor/ready、explicit fill20cursor、Open macro書込位置/Unicode Dupの幅を補正。初回/中間の失敗と境界はt7-verification.md、後続consumerへの注意はt7-handoff.md
+- exact dead_code expectsは既存5＋T8 consumerを待つKey/character/keyの3件、広いallow無し。追加探索root9/author2、T7計11・work累計18（t7-lookups.md）
+
 ## 未確認 / 後続
-T7–T10、正式test/review、Windows入力基盤/compiled input replay/live native比較は未完了。Session/socket/host受理/新UI/IME等はdesignの範囲外で親へ残る。
+T8–T10、正式test/review、Windows入力基盤/compiled input replay/live native比較は未完了。Session/socket/host受理/新UI/IME等はdesignの範囲外で親へ残る。

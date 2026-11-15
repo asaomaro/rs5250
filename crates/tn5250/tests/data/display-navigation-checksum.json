@@ -1,0 +1,386 @@
+[
+  {
+    "modulus": 10,
+    "sample": 0,
+    "route": 0,
+    "host": [
+      250,
+      255,
+      254
+    ],
+    "accepted": true
+  },
+  {
+    "modulus": 10,
+    "sample": 0,
+    "route": 1,
+    "host": [
+      250,
+      255,
+      254
+    ],
+    "accepted": true
+  },
+  {
+    "modulus": 10,
+    "sample": 1,
+    "route": 0,
+    "host": [
+      241,
+      244,
+      240
+    ],
+    "accepted": false
+  },
+  {
+    "modulus": 10,
+    "sample": 1,
+    "route": 1,
+    "host": [
+      241,
+      244,
+      240
+    ],
+    "accepted": false
+  },
+  {
+    "modulus": 10,
+    "sample": 2,
+    "route": 0,
+    "host": [
+      241,
+      242,
+      243
+    ],
+    "accepted": false
+  },
+  {
+    "modulus": 10,
+    "sample": 2,
+    "route": 1,
+    "host": [
+      241,
+      242,
+      243
+    ],
+    "accepted": false
+  },
+  {
+    "modulus": 10,
+    "sample": 3,
+    "route": 0,
+    "host": [
+      0,
+      0,
+      0
+    ],
+    "accepted": true
+  },
+  {
+    "modulus": 10,
+    "sample": 3,
+    "route": 1,
+    "host": [
+      0,
+      0,
+      0
+    ],
+    "accepted": true
+  },
+  {
+    "modulus": 10,
+    "sample": 4,
+    "route": 0,
+    "host": [
+      250
+    ],
+    "accepted": true
+  },
+  {
+    "modulus": 10,
+    "sample": 4,
+    "route": 1,
+    "host": [
+      250
+    ],
+    "accepted": true
+  },
+  {
+    "modulus": 10,
+    "sample": 5,
+    "route": 0,
+    "host": [
+      255,
+      240
+    ],
+    "accepted": true
+  },
+  {
+    "modulus": 10,
+    "sample": 5,
+    "route": 1,
+    "host": [
+      255,
+      240
+    ],
+    "accepted": true
+  },
+  {
+    "modulus": 10,
+    "sample": 6,
+    "route": 0,
+    "host": [
+      241,
+      0,
+      254
+    ],
+    "accepted": false
+  },
+  {
+    "modulus": 10,
+    "sample": 6,
+    "route": 1,
+    "host": [
+      241,
+      0,
+      254
+    ],
+    "accepted": false
+  },
+  {
+    "modulus": 10,
+    "sample": 7,
+    "route": 0,
+    "host": [
+      249,
+      249,
+      249
+    ],
+    "accepted": false
+  },
+  {
+    "modulus": 10,
+    "sample": 7,
+    "route": 1,
+    "host": [
+      249,
+      249,
+      249
+    ],
+    "accepted": false
+  },
+  {
+    "modulus": 10,
+    "sample": 8,
+    "route": 0,
+    "host": [
+      241,
+      244,
+      241
+    ],
+    "accepted": true
+  },
+  {
+    "modulus": 10,
+    "sample": 8,
+    "route": 1,
+    "host": [
+      241,
+      244,
+      241
+    ],
+    "accepted": true
+  },
+  {
+    "modulus": 11,
+    "sample": 0,
+    "route": 0,
+    "host": [
+      250,
+      255,
+      254
+    ],
+    "accepted": true
+  },
+  {
+    "modulus": 11,
+    "sample": 0,
+    "route": 1,
+    "host": [
+      250,
+      255,
+      254
+    ],
+    "accepted": true
+  },
+  {
+    "modulus": 11,
+    "sample": 1,
+    "route": 0,
+    "host": [
+      241,
+      244,
+      240
+    ],
+    "accepted": true
+  },
+  {
+    "modulus": 11,
+    "sample": 1,
+    "route": 1,
+    "host": [
+      241,
+      244,
+      240
+    ],
+    "accepted": true
+  },
+  {
+    "modulus": 11,
+    "sample": 2,
+    "route": 0,
+    "host": [
+      241,
+      242,
+      243
+    ],
+    "accepted": false
+  },
+  {
+    "modulus": 11,
+    "sample": 2,
+    "route": 1,
+    "host": [
+      241,
+      242,
+      243
+    ],
+    "accepted": false
+  },
+  {
+    "modulus": 11,
+    "sample": 3,
+    "route": 0,
+    "host": [
+      0,
+      0,
+      0
+    ],
+    "accepted": true
+  },
+  {
+    "modulus": 11,
+    "sample": 3,
+    "route": 1,
+    "host": [
+      0,
+      0,
+      0
+    ],
+    "accepted": true
+  },
+  {
+    "modulus": 11,
+    "sample": 4,
+    "route": 0,
+    "host": [
+      250
+    ],
+    "accepted": true
+  },
+  {
+    "modulus": 11,
+    "sample": 4,
+    "route": 1,
+    "host": [
+      250
+    ],
+    "accepted": true
+  },
+  {
+    "modulus": 11,
+    "sample": 5,
+    "route": 0,
+    "host": [
+      255,
+      240
+    ],
+    "accepted": true
+  },
+  {
+    "modulus": 11,
+    "sample": 5,
+    "route": 1,
+    "host": [
+      255,
+      240
+    ],
+    "accepted": true
+  },
+  {
+    "modulus": 11,
+    "sample": 6,
+    "route": 0,
+    "host": [
+      241,
+      0,
+      254
+    ],
+    "accepted": false
+  },
+  {
+    "modulus": 11,
+    "sample": 6,
+    "route": 1,
+    "host": [
+      241,
+      0,
+      254
+    ],
+    "accepted": false
+  },
+  {
+    "modulus": 11,
+    "sample": 7,
+    "route": 0,
+    "host": [
+      249,
+      249,
+      249
+    ],
+    "accepted": false
+  },
+  {
+    "modulus": 11,
+    "sample": 7,
+    "route": 1,
+    "host": [
+      249,
+      249,
+      249
+    ],
+    "accepted": false
+  },
+  {
+    "modulus": 11,
+    "sample": 8,
+    "route": 0,
+    "host": [
+      241,
+      244,
+      241
+    ],
+    "accepted": false
+  },
+  {
+    "modulus": 11,
+    "sample": 8,
+    "route": 1,
+    "host": [
+      241,
+      244,
+      241
+    ],
+    "accepted": false
+  }
+]

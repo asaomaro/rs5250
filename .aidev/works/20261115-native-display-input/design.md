@@ -59,6 +59,8 @@ pub fn input(&mut self, action: InputAction) -> Result<InputApplied, DisplayErro
 pub fn input_status(&self) -> InputStatus;
 ```
 
+`Rejected`は最終suboperationの拒否を表す。文字受理後の自動欄移動がmandatory/modulusで拒否された場合は受理済み文字/MDTを保持し、InputApplied.appliedにcursor/error更新を含める（F76/D35）。資源・投影等のErrはtransaction全rollbackであり、このdomain拒否と混同しない。
+
 MoveToはzero-based row/column、active geometry内のみ。ホストSBAのrow1col0特例を利用者のcursor APIへ持ち込まない。Cursorはflat zero-basedの非秘密位置。InputKeyは対象範囲の論理操作を列挙し、任意u32/Java番号を受け付けない。数値key対応はprobe内のsynthetic観測用だけである。
 
 InputActionのDebugはCharacterの値を伏せ、MoveTo位置/論理キー名だけを許す。InputApplied/Applied/Statusは安全なDebugだけを持つ。入力値・Host/Text・返信bodyをDisplayErrorへ入れない。公開raw getter、mutable Screen、text setterを追加しない。
@@ -80,7 +82,7 @@ Workは入力欄探索/幅判定/全てのcount/emit/シフト/検査/投影を�
 1. pending continuation中は固定Busy。新入力を旧tapeへ混ぜない。SessionがResetをmessage ackへ割当てるかは後続契約である
 2. 入力長/操作数/位置を借用状態でpreflight。元retainedを計算し単一Ledgerを開始。private状態/必要auxをscratchへclone
 3. lock→help→error gate。locked中はInsert切替/Sysreq/Attentionを許す。Resetはerror_mode時だけlock gateを通す。help中はReset/方向キーのみ解除して進み、それ以外はIgnored(AwaitingHelp)。通常locked拒否はIgnored(Locked)
-4. 操作をplan/validateし、正常ならscratchへ適用。Operator拒否は元の入力値/型/role/MDTを維持した状態に、sourceで観測したcursor/error-help効果だけを適用する（D7）。局所plan失敗で既存Either欄を消さない
+4. 操作をplan/validateし、正常ならscratchへ適用。~~Operator拒否は元の入力値/型/role/MDTを維持した状態に、sourceで観測したcursor/error-help効果だけを適用する~~という全操作共通の解釈はF76/D35で訂正する。文字そのもののplan拒否は旧値/型/role/MDTを保持する（D7）。文字受理後の完了・離脱拒否は、その受理済みcandidateを保持してcursor/error-helpを適用する（D35）。局所plan失敗で既存Either欄を消さない
 5. reply/effectとmasked Screen/statusを同一Ledgerで生成し、全成功時commit。資源/不正/未対応/投影失敗は元Frame/aux/keyboard/pendingを維持しErr。後続送信失敗でのcloseはSession/wireの責務
 
 Ignoredも実際の結果を明示し、成功した文字入力として数えない。operator拒否は`Rejected(Operator(code))`とerror-help要求GDS（flag1=1/flag2=0/opcode0/body[0,code]）を返す。error_help=true/error_mode=false。Encoding/ReturnCapacity拒否は値を保持しAlarmを返すlocal拒否で、実測していないhost error番号を創作しない。
@@ -140,7 +142,7 @@ GUIは今回新設しない。Linux/Windows compiled probeはNode無しPATHか�
 
 ## エラー処理 / 異常系
 - Err: Busy/位置不正/不正保存/予算/未対応/意味返信容量超過/内部不整合。すべてcall前の私有状態とauxを保持。ContinuationFailedは既存fatal分類を維持
-- Domain rejection: Operatorは規定通知/cursor/helpだけcommit。Encoding/ReturnCapacityは値を保持するlocal明示拒否。いずれも入力文字/候補Hostをerrorへ入れない
+- Domain rejection: Operatorは規定通知/cursor/helpをcommitし、先行して受理した文字があればそのcandidateを保持する（D35）。文字planのEncoding/ReturnCapacityは値を保持するlocal明示拒否。いずれも入力文字/候補Hostをerrorへ入れない
 - Expected gates: Locked/AwaitingHelpをIgnoredとして返す。未対応キー/拡張をIgnoredへ変えない
 - 全算術/array/span/encode/GDS長をchecked。source固定4000/200bytebufferのpanicを移植しない。強制上限不足は割当前に拒否する
 - 辞書/uppercase/幅tableはimmutableな数値fact。mutable logger singletonや旧Node依存を増やさない

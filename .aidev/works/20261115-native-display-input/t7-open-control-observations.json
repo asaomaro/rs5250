@@ -1,0 +1,7 @@
+{
+  "fixture": "crates/tn5250/tests/data/display-open-control-start.json",
+  "rows": 32,
+  "sha256": "7538ec681b439bf06f92bcab638eae4b8797709ec3e805479a85ea4139539711",
+  "two_jvm_equal": true,
+  "scope": "Offline Open field, explicit allowed cursor; Unicode seeded FM role loss kept as observation"
+}

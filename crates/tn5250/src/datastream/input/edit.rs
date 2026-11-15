@@ -149,11 +149,12 @@ pub(in crate::datastream) enum Outcome {
     Operator { code: u8, cursor: Option<usize> },
     Encoding,
     ReturnCapacity,
+    Aid(crate::aid_keys::AidKey),
 }
 /// Mutable candidate ownership is local to one field; diagnostics expose only count and never the cloned input cells.
-struct Buffer {
-    start: usize,
-    cells: Vec<super::super::frame::PhysicalCell>,
+pub(super) struct Buffer {
+    pub(super) start: usize,
+    pub(super) cells: Vec<super::super::frame::PhysicalCell>,
 }
 impl std::fmt::Debug for Buffer {
     /// A temporary plan is as secret as the live private frame.
@@ -165,7 +166,7 @@ impl std::fmt::Debug for Buffer {
 }
 impl Buffer {
     /// Count/charge the exact field slice before cloning, so resource rejection cannot allocate a secret-sized scratch.
-    fn new(
+    pub(super) fn new(
         frame: &Frame,
         start: usize,
         end: usize,
@@ -189,7 +190,12 @@ impl Buffer {
         })
     }
     /// An erased glyph cannot leave Unicode/DBCS fragments; attribute propagation remains the existing display owner's responsibility.
-    fn clear(&mut self, start: usize, end: usize, ledger: &mut Ledger) -> Result<(), DisplayError> {
+    pub(super) fn clear(
+        &mut self,
+        start: usize,
+        end: usize,
+        ledger: &mut Ledger,
+    ) -> Result<(), DisplayError> {
         let range = self.range(start, end)?;
         ledger.screen.charge(R::Work, range.len())?;
         for cell in &mut self.cells[range] {
@@ -198,7 +204,7 @@ impl Buffer {
         Ok(())
     }
     /// Glyph payload/roles move together; NLS is physical-position format and stays at each destination (native-display-input D27/F58).
-    fn left(
+    pub(super) fn left(
         &mut self,
         start: usize,
         end: usize,
@@ -219,7 +225,7 @@ impl Buffer {
         self.clear(limit - width, limit, ledger)
     }
     /// Tail-room checks happen before this primitive; a right shift cannot allocate or retain bytes beyond its bounded owner.
-    fn right(
+    pub(super) fn right(
         &mut self,
         start: usize,
         amount: usize,
@@ -245,7 +251,11 @@ impl Buffer {
         self.clear(start, target, ledger)
     }
     /// Validate before subtracting a caller's physical positions into the owned field slice.
-    fn range(&self, start: usize, end: usize) -> Result<std::ops::Range<usize>, DisplayError> {
+    pub(super) fn range(
+        &self,
+        start: usize,
+        end: usize,
+    ) -> Result<std::ops::Range<usize>, DisplayError> {
         let start = start
             .checked_sub(self.start)
             .ok_or(DisplayError::InvalidFrame)?;
@@ -259,7 +269,9 @@ impl Buffer {
     }
 }
 /// Nulling preserves display/NLS format but removes obsolete per-glyph metadata rather than leaking an old fragment (D27/F58).
-fn null_cell(old: super::super::frame::PhysicalCell) -> super::super::frame::PhysicalCell {
+pub(super) fn null_cell(
+    old: super::super::frame::PhysicalCell,
+) -> super::super::frame::PhysicalCell {
     super::super::frame::PhysicalCell {
         host: 0,
         nls: old.nls,
@@ -273,7 +285,7 @@ fn null_cell(old: super::super::frame::PhysicalCell) -> super::super::frame::Phy
     }
 }
 /// Source setMDT updates the global master even at start0, while repairing a physical bit only on the false-to-true field transition.
-fn modified(frame: &mut Frame, id: usize) {
+pub(super) fn modified(frame: &mut Frame, id: usize) {
     let spec = &mut frame.fields[id].spec;
     if !spec.ffw.modified() && spec.start > 0 {
         frame.cells[spec.start - 1].input_mdt = true;
@@ -285,7 +297,7 @@ fn modified(frame: &mut Frame, id: usize) {
     }
 }
 /// First declared input extent wins; declaration/privacy length and READ return length are separate policies.
-fn field_at(
+pub(super) fn field_at(
     frame: &Frame,
     position: usize,
     ledger: &mut Ledger,
@@ -308,7 +320,7 @@ fn field_at(
     Ok(None)
 }
 /// Continued segments remain unsupported; DBCS local format is handled by the private T6 planner.
-fn supported(field: &super::super::frame::FrameField) -> Result<(), DisplayError> {
+pub(super) fn supported(field: &super::super::frame::FrameField) -> Result<(), DisplayError> {
     if field.spec.continued != crate::screen::field::ContinuedSegment::None {
         return Err(DisplayError::UnsupportedFeature(
             super::super::error::UnsupportedFeature::FieldControl,
@@ -355,7 +367,7 @@ fn character_gate(
 }
 
 /// Candidate bytes never call the receive translator: user edits already own their semantic scalar and synchronized roles.
-fn put_prepared(
+pub(super) fn put_prepared(
     buffer: &mut Buffer,
     position: usize,
     value: super::character::Prepared,
@@ -414,16 +426,7 @@ fn commit_buffer(
     limits: &super::super::limits::DisplayLimits,
     ledger: &mut Ledger,
 ) -> Result<Outcome, DisplayError> {
-    let copy = buffer.cells.len();
-    let finalize = limits
-        .screen
-        .checked_add(R::Work, frame.cells.len(), frame.fields.len())?;
-    ledger
-        .screen
-        .ensure(R::Work, limits.screen.checked_add(R::Work, copy, finalize)?)?;
-    ledger.screen.charge(R::Work, copy)?;
-    let range = buffer.range(buffer.start, buffer.start + copy)?;
-    frame.cells[buffer.start..buffer.start + copy].copy_from_slice(&buffer.cells[range]);
+    commit_cells(frame, &buffer, limits, ledger)?;
     modified(frame, id);
     frame.controls.cursor = cursor;
     let requires_exit = frame.fields[id].spec.ffw.requires_exit();
@@ -441,8 +444,60 @@ fn commit_buffer(
     })
 }
 
+/// One owner preflights copy plus finalization before any live payload changes, for editing and no-MDT validation transforms alike.
+fn commit_cells(
+    frame: &mut Frame,
+    buffer: &Buffer,
+    limits: &super::super::limits::DisplayLimits,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    let copy = buffer.cells.len();
+    let finalize = limits
+        .screen
+        .checked_add(R::Work, frame.cells.len(), frame.fields.len())?;
+    ledger
+        .screen
+        .ensure(R::Work, limits.screen.checked_add(R::Work, copy, finalize)?)?;
+    ledger.screen.charge(R::Work, copy)?;
+    let range = buffer.range(buffer.start, buffer.start + copy)?;
+    frame.cells[buffer.start..buffer.start + copy].copy_from_slice(&buffer.cells[range]);
+    Ok(())
+}
+/// Right-adjust and sign cleanup do not set MDT; callers retain the existing master/physical/runtime flags (Source F78/F81).
+pub(super) fn commit_unmodified(
+    frame: &mut Frame,
+    buffer: Buffer,
+    limits: &super::super::limits::DisplayLimits,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    commit_cells(frame, &buffer, limits, ledger)?;
+    super::super::write::finalize(frame, ledger)
+}
+/// All field-format consumers share the same actual combined boundary; ordinary Only/Either additionally reserve their first metadata slot.
+pub(super) fn data_span(
+    frame: &Frame,
+    id: usize,
+    ledger: &mut Ledger,
+) -> Result<Result<Span, u8>, DisplayError> {
+    use crate::screen::field::DbcsType;
+    let field = frame.fields.get(id).ok_or(DisplayError::InvalidFrame)?;
+    let end =
+        field.spec.start + super::super::field::effective_input_len(frame, &field.spec, ledger)?;
+    let mut span = match dbcs::bounds(frame, id, end, ledger)? {
+        Ok(span) => span,
+        Err(code) => return Ok(Err(code)),
+    };
+    if field.spec.unicode.is_none()
+        && (field.spec.dbcs == DbcsType::Only
+            || (field.spec.dbcs == DbcsType::Either && field.either_active))
+    {
+        span.start += 1;
+    }
+    Ok(Ok(span))
+}
+
 /// Unicode typing cannot silently lose any meaningful prefix or even a newly typed NUL scalar (native-display-input D25).
-fn return_fits(
+pub(super) fn return_fits(
     buffer: &Buffer,
     spec: &crate::screen::field::FieldSpec,
     edited: usize,

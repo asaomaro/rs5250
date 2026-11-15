@@ -1,0 +1,8 @@
+{
+  "fixture": "crates/tn5250/tests/data/display-field-exit.json",
+  "rows": 120,
+  "sha256": "a86d8c3c93e7cca006721f9ac9bb21d24116a5dfce9e116bb6d9a051f13f5126",
+  "two_jvm_equal": true,
+  "source_exceptions": 0,
+  "scope": "Offline synthetic PS keyDown versus helper; footer fieldExited/keyProcessed differences retained"
+}

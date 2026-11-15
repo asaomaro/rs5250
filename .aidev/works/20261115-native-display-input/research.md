@@ -157,3 +157,112 @@ F3だけで全入力の拒否/atomic性を決めない。F1–F35の観測と以
 
 - F75 setup補足: PureのWDSF投入を試みたprobeではA/Bが独立glyphとなる期待初期状態が成立せず、その経路の原因・到達性は未確認とした。初期状態不成立のprobeと、その不成立testをbaselineにした変異batchは無効として除外した。PS直接seed経路だけをF75の証拠とし、全変異の前に25試験baseline成功を必須化する
 - T6追加探索最終集計: ECLPS role判定1、DS5250 WSF extension loader1、短欄のscreen FieldSpec creation検査1、WDSF初期状態のtext producer検査1。root計4、author0、先行work内累計3と合算してunplanned_lookups=7。途中記録の累計4/5は当該時点の値であり、この最終集計へ同期する
+
+### T7 原典と追加観測
+- F76: rootはPS5250.moveCursorWithMandFillCheck:1630、processCharKeyStroke:690–823、Field5250.checkMandatoryFillField/isAllNulls/isFieldFull:636–670とcheckModulus:720–779を再読。Charのwrite/MDTの後で自動次欄移動のmandatory→modulusを検査する。12行（6状態×keyDown/helper）を2JVM再現、6経路組もkeyProcessed以外一致。mandatory初欄start2/len3の[A,0,0]末尾4へB入力は[A,0,B]/MDT・master=trueを保持しcursor2へ戻りoperator20、[A,C,0]なら全埋まりcursor8へ進む。Mod10の[1,2,0]に3を入力した場合も[1,2,3]を保持しcursor2/operator21。Rejectは文字入力全体のrollbackではない。Tabではmodified partialが20、unmodified partialとmodified allNullは離脱可能、Tab失敗でも元欄exit_ready=trueになる。`display-move-acceptance.json` / `t7-move-acceptance-observations.json`
+- F77: rootはPS5250.processCursorMove:3772/processTab:3816/Home:3907/Backtab:3942/Newline:4005/EndField:4490を原典で直読。Leftでfield_exited=trueかつ欄内ならflagをfalseにして移動しない。通常方向移動は上下または端からの左右で元欄exit_readyを立ててからmandatory検査。Tabは元欄flag、Backtab/Newlineは選択先の欄flagを立てる（移動拒否時のcursor復帰とも区別）。Home同位置はRecordBackspace AID経路、他位置はhomeのSOを飛ばしてguard。Endは現在行内のfield.getEndPositionを使いmandatory離脱guardを呼ばない。flags/footerやnoFFTでのsource例外をpure readonly navigationで代用しない
+- F78: rootはPS5250.processDupFM:4040/processFieldPlusMinusAndExit:4142/performRightAdjustFill:1658を直読。FM63698はHost1E、Dup63699はHost1Cを欄末尾まで、Only/Pure/Either-activeでは専用wide control経路。Openは先頭（先頭SOの次）だけ許可し、FFW許可無し/位置違いは25。FieldMinus63695/Plus63696/Exit63697はIO4→mandatory-entry33→fill20→minus種別22、ExitでOnly/先頭SOのEitherのSOSI位置は101。field_exited=falseならEOF消去、exit_ready=falseなら右寄せとruntime flag更新、signed minusは末尾'-'、plus/exitはsign消去、NumericOnly minusは末尾low nibble+D0。移動はguard helperを呼ばず、auto-enterはAID intentへ渡す。Unicode roleを動かさないSource右寄せの情報破壊は既存D7の非目標
+
+## F79: End と上下移動の位置（T7 追加観測）
+
+- 原典 PS5250.processEndField / Field5250.getEndPosition と ECLPS.moveCursor を直読し、独立 JVM 2 回・keyDown と個別 helper の 2 経路で確認した。数値 fixture の所在・件数・hash は `t7-cursor-observations.json`。オフライン合成画面であり実機・Session・GUI の確認ではない
+- End は行末で切らず宣言末まで検索する。start=2 length=90、位置85に A、cursor=3 では86へ移動した。Unicode start=2 length=8、dynamic end=5、位置9に H を置いた場合は9へ移動した。mandatory modified 欄でもこの End は離脱検証を呼ばない
+- Unicode wide を82/83に置き origin=3 から Down/Down/Up/Up。CCSID37/273 は83,163,83,3（hint は全て0）、939/1399 は82,163,82,3（hint は83,0,83,0）。移動開始位置が Unicode 欄外の場合、非DBCS session は着地点の Trail を補正しない
+- End 4行、vertical 8行を各2 JVMで一致確認。helper の keyProcessed は呼出し経路に依存するため一般化しない
+
+## F80: checksum の既存 kernel と editor 境界
+
+- Field5250.checkModulusField/modulusCheck を直読し、mod10/11 ×9 vector ×直接 checker / PS 離脱 guard の36行を独立 JVM2回で照合、全一致。fixture は `t7-checksum-observations.json` 参照
+- [FA,FF,FE] は両方通過、[F1,F4,F0] はmod11のみ通過、[F1,F2,F3] は両方拒否。長さ1の[FA]は両方通過。全Null、invalid低nibbleを含む場合も数値 fixtureへ記録した
+- 既存の静的 kernel の clamp/complement 算術は保持する。editor の外側は長さ1以下を通過させる。MDTなしやallNullを理由に checker 呼出しを省略しない。実機の確認ではない
+
+## F81: Field Plus/Minus/Exit と Dup/FM の SBCS 観測
+
+- PS5250.processFieldPlusMinusAndExit / performRightAdjustFill / processDupFM を直読。12 FFW ×5 key ×2 route の120行を独立JVM2回で一致確認、例外0。セットアップは fixture のinitial_bodyに保持。メタデータは `t7-field-exit-observations.json`
+- start2 length4 の [1,2,Null,Null]、cursor4。blank fill は [space,space,1,2]、zero fill は [0,0,1,2]。Signed Minus は [space,1,2,-]、Signed Plus/Exit は [space,1,2,Null]。NumericOnly Minus は末尾HostをD0にし、既定TextはCCSID37の U007Dになる
+- Dup/FM enableなしは拒否、FFW5000ではFMがHost1E/Text003Bを1セル、Dupは残りをHost1C/Text002Aにして次欄へ進む。keyDown の fieldExited footer とhelper直呼び出し差はそのまま保持する
+- mandatory entryは未修正または先頭で33。mandatory fillは未修正なら許可、Signedの明示exitには例外がある。checksumは明示exitで再検証しない。DBCS/Unicodeの操作をこのSBCS観測から外挿しない
+
+## F82: 上下の希望位置 hint の寿命
+
+- ECLPS の setCursorPosition / SetCursorPos / setCursor / clearScreen / setSize の bytecode、PS5250 の各移動と Save5250 の構築・restore、DS5250 のCU/CF/IC処理を直読した。合成hint83を使った14操作×2 run slotの28行、独立JVM2回で一致し例外0。Home/End/Newline/CharacterAutoNext/Tabの5操作はkeyDown/helperの別経路、残りは同経路反復であり別経路と数えない
+- Home/End/Newline/CharacterAutoNext、protected位置設定、direct geometry changeは83を保持。public SetCursorPosとsetCursorは0。clearScreen/CUも0。CFは83。IC+READの未完了経路ではcursor4のままhint83を保持した。IC活性化後のカーソル変化はこの経路で未確認。DSの原典はsetInsertCursor/setCursorPositionを呼びhintをclearしない。ECLPS.setCursorが0にすることをDS ICの挙動へ読み替えない
+- Save時83、現状態163に変更後restoreしても163。Save5250にhintは保存されない。nativeのprivate Controlsへoptional hintを置き、save snapshotに追加しない。CUではclear、CF/IC/復元では現在値を維持し、NativeSave v2の形式を変えない
+- 数値データと条件は `t7-hint-observations.json`。実機の確認ではない
+
+## F83: DBCS / Unicode の明示 exit・FM
+
+- F78原典に対しCCSID939/1399 × Only/Pure/Either/Open ×Unicode無/有 ×blankfill無/有 ×Plus/Exit/FM ×keyDown/helper の192行を独立JVM2回で一致、例外0。各initial_body適用後にU4E00をkeyDownで投入し、その直後のcursorで操作。fixture/shaは `t7-wide-exit-observations.json`
+- 通常Only/activeEitherのblankfillはSO/SIを残し内部をU3000の組で埋め右寄せ。Pureは欄全体を組で埋める。Openのblankfillは無効。FMはOnly/Pure/activeEitherではHost1EのpairとText FF1B。Openは先頭条件を外れており25となる
+- UnicodeとOnly/Eitherが重なったSourceのright-adjustはUnicodePlaneを移動せず、物理片割れを残すケースが再現した。Pure Unicodeでも右寄せ後の末尾U4E00が1セルだけになる。これらは数値観測として保存し、D7/D30/D32のwhole-glyph保持を破棄するnative一致目標にはしない
+- このmatrixにはDupとMinusを含めず、未測定の組合せを合格と扱わない。Source FMが動的endから次欄へ出ることとnativeの固定SI保全による拒否を区別して後続reviewに示す
+
+## F84: wide Dup の追加観測
+
+- F83と同じ初期条件でキーDupだけを追加、Unicode無32行/有32行、各2JVM一致、例外0。`t7-wide-dup-observations.json`参照
+- 通常Only/activeEitherはSO/SI内の残りをHost1C1C/TextFF0Aのpairで埋め、Pureは残り全域を同pairで埋める。次欄cursor12、元欄exit_ready=true。Openは先頭条件を外れるので25、既存値とcursorを保つ
+- Unicodeの重複role/片割れを含むSource状態はD37に従い保全例外として扱い、exact-match目標へ混ぜない。autoEnterはこのfixtureに含まない
+
+## F85: DBCS zero fill は blank fill と同じwide space
+
+- F83のblank FFW5006をzero FFW5005へ変更しPlus/Exitを確認。CCSID939/1399 ×4mode ×Unicode無/有 ×2key ×2routeの64行を独立JVM2回一致、例外0。4planeは対応するF83 blankと全行一致
+- Only/Pure/activeEitherはzero指定でもU3000 pair（Host4040）を用い、Openは右寄せしない。FFWの違いそのものとMDTは同一と扱わない。Unicodeの破損観測はD37保全例外のまま。メタデータ `t7-wide-zero-observations.json`
+
+## F86: auto-enter のAID受け渡し
+
+- F81のFFWへ0080を足し、同120行を独立JVM2回確認、例外0。Captureの送信byteも合成RAM内で捕捉。`t7-auto-observations.json`参照。ネットワーク接続やホストの受理ではない
+- 成功したPlus/Exit、Signed Minus、enabled DupはcursorをdynamicEndへ置きEnter（F1）の返信を生成して施錠する。enabled FMは1セル進み未完了なら返信なし・未施錠。失敗Minus22、非enabled Dup/FM25はerror packetを生成する
+- T7 private helperはここでAid Enter意図を返すだけとし、返信/施錠/error packetはT8の同一dispatcherへ一元化する。通常欄の次欄cursorとauto-enter後のend cursorを取り違えない
+
+## F87: Newline の選択先と失敗後のready
+
+- PS5250.processNewlineとFFT5250.nextNonByPassInputFieldPosを再読。CCSID37/939 ×6scenario ×keyDown/helperの24行を独立JVM2回で一致確認。`t7-newline-observations.json`参照
+- 次row=80が同一欄内ならmandatory modified partialでも80へ移動してその欄ready=true。別欄start82なら82を選ぶ。元欄mandatory partialで離脱失敗するとcursor2/error20へ戻るが、selected欄82のreadyはtrueとなり元欄readyはfalse
+- 最終rowの1919からは先に数値をmoduloせず、FFTの後続検索から先頭欄2へwrapする。欄が無ければ元cursor4へ戻り成功処理済み。次row80がUnicode wideのTrailなら、CCSID37/939とも81へ補正してその欄を選ぶ（移動開始位置は欄外4）
+- Host/role述語のみSizeでwrapすることと、FFTのraw数値比較を混同しない。希望位置hintはこの操作自体ではclearしない。Sourceのloopに不適切なcycleがあってもnativeは累積Workを保ち無限に回さない
+
+## F88: NumericShift は Minus の許可対象ではない
+
+- Field5250.isNumericShiftField/isNumericOnlyField/isSignedNumericFieldとPSのMinus gateを直読。FFW0700 bitsの0200/0300/0700を区別する。許可はNumericOnlyとSignedだけで、NumericShiftは22
+- F81のFFWを4200へ変え、MinusのkeyDown/helper2行を独立JVM2回で一致確認。Hostとcursor4は保持、error_help=true。メタデータ `t7-minus-shift-observations.json`。error番号22は原典の分岐から確認し、fixtureのhelpフラグだけから番号を推定していない
+
+## F89: 初回native診断で見つかったHome/BackTab/Endの境界
+
+- rootの原典再読でHomeの元欄ready設定、Home/BackTabのDBCSsession gate、End欄外の選択処理不足を見つけた。PS5250該当3methodを再読し、20行のkeyDown/helperを独立JVM2回で追認した。`t7-caret-boundary-observations.json`
+- home7・HostSO7・origin9ではCCSID37は7、939は8へ移動し、元欄ready=true。origin8からBackTabでは37は8・同欄ready、939は前欄2へ移動し前欄readyとなる。Homeは同homeでAIDだけを発行する枝にはready設定を含まない
+- Endは欄外origin5から次欄82の文字末83、origin1900から先頭欄の文字末3へ移動する。欄無しはorigin5のままでerror-helpなし。欄外をoperator5へ置き換えない
+- 初回native試験はcompile成功、lib154件中153pass/1fail、integrationは未実行で停止した。1failはmandatory entry33がMinus22より先行するSource規則を期待値が取り違えていた。これをnative製品の合格とせず、修正後に再実行する
+
+### F89補足: BackTab の二重減算を避ける内部契約
+
+Source PSはSO lookbehind後のn-1をFFT.previousへ渡す。一方nativeの共有previous_field_withはcandidate.start < position、progress時はcurrent.start == positionで判定し、減算前cursorを入力とする。SourceFFTのcandidate.start <= argument、current lookup(argument+1)と同値であり、nativeにn-1を再度渡してはいけない。これはSourceの別引数や省略引数という意味ではない。rootがscreen/reference.rsの実物とSourceFFTを再読しF89観測と照合した。
+
+## F90: 大画面由来hintを通常画面へ復元した後の方向キー
+
+- F82は同一geometryのSave5250局所復元だったため、Save5250Net.restoreNetNulls/restoreNetPlanesとDS restore入口もrootが直読した。網羅していたと読み替えない
+- 自分で生成したSource network保存をRAMだけで復元。保存時hint83→大画面で3000→通常1920へ復元しても3000。direct geometry変更を別経路とし、各keyDown/helper、CCSID37/939、Up/Downの16行を2JVMで一致確認。opaque snapshot bytesは出力も永続化もしていない。メタデータ `t7-restored-hint-observations.json`
+- 非wide CC37はhintを使わず触らない。origin4/2からDown84/82、Up1844/1842、hint3000のまま。wide CC939はDown40/hint0。単なる(origin+cols)%Sizeではなく、origin>=lastRowStartならorigin%colsとなる
+- wide UpはSource cursor2920/hint0となり、activeSize1920を越えた。12行の有効な結果と4行の範囲外Source結果を分ける。nativeでは範囲外cursorを公開・commitせず固定InvalidAddressでtransaction rollbackする。Sourceが範囲外へ出ることを通常成功目標にしない
+
+## F91: Character auto-enter も明示完了と別に確認する
+
+- F86は明示キーのauto-enterだけだったため、PS5250.processCharKeyStrokeのinsert/overwrite両branchをrootが直読し32行を2JVMで一致確認。CCSID37/939のplain/Unicode、939のOnly/Pure/Either/Open。seedとinitial_bodyをfixtureへ保存。`t7-character-auto-observations.json`
+- normal Plain最終1文字はcursor5、UnicodeのABC後一はcursor6でAID。どちらもinsertは今回の最終位置で拒否しAIDなし。DBCS4modeはinsert/overwriteとも最終wide後cursor9でAID、insert時元欄ready=true、overwriteはfalse
+- T5/6の非auto欄の最終cursor/exit_flagを変更する根拠にはせず、T7のauto-enter受け渡しで本結果を検査する。F86にも正確なinitial_bodyを追加したが観測結果は変えていない
+
+## F92: 明示exitのmandatory fill失敗は先頭へ戻す
+
+- F81にはFFW4807のmodified partial明示キーが無かったため、rootがSource processFieldPlusMinusAndExitを再読して10行を2JVM/keyDown-helperで追認。FieldMinus/Plus/Exitは20を通知しcursor4→2、値保持。enable無しFM/Dupは25でcursor4のまま。メタデータ `t7-explicit-mandatory-observations.json`
+- Sourceの20枝はcursor=field.start、DBCS sessionかつ開始cellのDBCS roleがShiftOut(32)のときだけ+1。Hostbyte14だけでは判定しない。通常離脱guardのcursor補正と同一視しない
+
+## F93: auto-enter要求とAID自身の検証を混同しない
+
+- rootがPS5250.processAID/processAIDCode(541–626)を直読。F86 scenario8 FFW4087のPlus/Exit（4行）は明示完了がEOFを受理してEnterを要求した後、AID側のmandatory fill再検証で20・cursor2になる。T7 private helperのAid Enter/cursor5とSource最終cursor2を直接同一視しない
+- T7ではこの4行をpre-AID意図として扱い、実際のerror packetとcursor2はT8へ渡す。残るSource after-state一致目標と、この原典手順に基づく途中時点の目標を分ける
+- Dup/FMの完了では、autoEnterならAIDへ渡し、非auto時だけ元欄readyをtrueにする。F86はこの差を含む。Character insertでのautoEnterはfield end cursorとready=trueを要求する（F91）、非auto欄のT5/6規則へ一般化しない
+
+## F94: Openの許可先頭でのDup/FMは書込先とcaretが異なる
+
+- Source processDupFMのn3（書込先）とcursorをrootが再読。F83/84ではOpenの先頭外で25になる行しか無かったため、許可位置を32行・2JVM/keyDown-helperで追認。CCSID939/1399、Unicode無/有、empty/seed一、FM/Dup。`t7-open-control-observations.json`
+- HostSOがstart2にあるOpenでは操作cursorは3だが、書込先はfield start2。FMはHost1Eを2へ書き、元cursor+1の4へ進む。後続のwide pairを残す。Dupはfield start2から末尾までHost1Cで埋め次欄へ進む。先頭SOを誤って残すnative planはwireの制御位置を変える
+- Unicode seed一のFMはSourceが片割れroleを残す。D7/D37のnative whole-glyph置換を維持し、この4行を通常Sourceのplane完全一致へ混ぜない。他の28行と区別する

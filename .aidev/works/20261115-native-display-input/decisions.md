@@ -174,3 +174,52 @@ round2のmust1では、欄startが受信Fourの中にあるとEraseField/Input�
 - 決定: 実受信Four＋後続wide値/NLS固定の回帰、F63の挿入48受理＋4拒否目標、F75のPS直接seedによるOne→Two suffix保持、field bufferとnarrow codec scratchを同時保持する累積Working境界を追加する。変異前の25試験baseline成功を必須にし、不成立baselineで実行した一batchは無効として成功数から除外する
 - 理由 / 代替案: 新規試験が通るだけで固定済みとは言わない。初期survivor/無効batch/最終15変異を別artifactへ記録し、最終は全15をexit101・実試験失敗・compile error無しで検出、全sourceのbyte一致復帰を照合する。F75のSource WDSF到達性は未確認なのでPS直接seedの事実だけを使い、dispatcher一致へ読み替えない
 - 影響: T6の新規試験は25件、数値Source対照176行（挿入の追加52行を含む）。D28の16行とF75の4行は意図した情報保持差で別枠。R2後のD33 guardと追加試験は第三taskcheckを起動せず正式60 reviewへ渡す。既知の失敗は残さず、正式Windows/live/公開入力統合はT10へ残る
+
+## D35: 文字受理後の離脱拒否は受理済み文字を保持してoperator結果をcommitする
+
+- 背景: F76の12行実測で、文字commit後のmandatory/modulus離脱拒否は値/MDTを保持しcursor/errorだけ戻す。入力lexical/type拒否の旧値保持と同一のrollback規則にはできない
+- 決定: T7は編集phaseと後続movement/完了phaseのoperator拒否を分ける。既存Outcome::Operatorで最終拒否を通知できるが、T5/6で受理済みの候補frameを古いframeへ戻さない。T8 InputOutcome::Rejectedは最終suboperation拒否を表し、InputApplied.appliedの更新frameを必ず使う。資源/投影/返信等DisplayErrorのErrは従来どおりtransaction全rollbackとする
+- 理由 / 代替案: Sourceの実測に反する『Rejectedならすべて旧値へ戻す』という解釈を破棄する。新しい状態袋やLegacy bool互換を足さず、既存のdomain resultとfallible errorの区別で表現する
+- 影響: T7 finish_character/leave guardの直接試験とT8公開統合で[A,0,B]保持/cursor2/operator20、[1,2,3]保持/operator21を検証する。design/architectureへ判定意味を明記し、上流doccheck上限を超える再往復はせずtaskcheck/正式60reviewで再点検する
+
+## D36: 希望列 hint は live Controls にだけ置く
+
+- 背景: DBCS上下移動で希望位置を保持する必要があるが、snapshotへ無条件追加するとACSのrestoreと異なる
+- 決定: Controlsのoptional hintとして所有し、左右/Tab/BackTab/public MoveTo/CUでclearする。Home/End/Newline/自動次欄/CF/IC/restoreでは保持。saveへ格納せずNativeSave v2を変えない
+- 理由 / 代替案: F79/F82 の原典直読と複数観測。hintは画面セルや保存画面の状態ではなく現在の操作の文脈である。全cursor変更でclearする案は観測に反する
+- 影響: T7内部移動とT8 footer/T9受信への接続で同じControls ownerを使う。原子的なErrのrollback対象には含む
+
+## D37: 明示 exit の右寄せも glyph と各planeを一緒に移す
+
+- 背景: F83でSourceのUnicode right-adjustが片割れ・古いUnicode roleを残すことを2回×2経路で再現した
+- 決定: 右寄せの範囲・埋め文字・Null末尾判定は原典を基準にするが、payload/Host/DBCS/Unicode/属性はwhole-glyphとして移す。NLSは宛先物理位置に残す。固定SO/SIへ跨ぐ場合はD7/D30の拒否を維持する
+- 理由 / 代替案: 原典に合わせてUnicode情報を失わせる案はAGENTSの情報損失例外およびD7に反する。Sourceの観測値そのものは修正せず残す
+- 影響: T7の例外目標はSourceとの完全一致件数と分離し、formal reviewでglyph保全と容量の境界を確認する
+
+## D38: Pure Unicode 右寄せの奇数幅prefixは通常spaceとwide spaceで満たす
+
+- 背景: F83のSourceは奇数幅prefixへU3000 pairを繰り返すと末尾の既存wide glyphを分断する。D37の保全実装には有効なprefix表現が必要
+- 決定: Pure Unicodeのblankfill領域が奇数幅なら先頭1セルを通常U0020、残りをU3000 pairとして埋め、既存whole glyphを右端へ保持する。zero fillもDBCSモードの原典fill選択に従う。これはnativeの表現方針で、ACSの出力として観測したという主張ではない
+- 理由 / 代替案: F71/F75でPure Unicodeの通常One表現は有効。Host40を全prefixに置きblankfillを満たし、Nullの埋め残しとglyph分断を避けられる。出力容量は既存のsemantic/maxReturn判定を必ず通す
+- 影響: Only/activeEitherの固定SO/SI内pair要件へ一般化しない。通常Oneはcanonical文字producerを用い、Unicode/DBCS roleを手作業で捏造しない
+
+## D39: 保存後hintは有効な履歴だが範囲外cursorはcommitしない
+
+- 背景: F90で大画面のhint3000が通常画面へ保存復元後も残り、非wide方向はそれを使わず保持、wide Downは40へ復帰し、wide Upだけ2920というactive geometry外の値を作ると確認した
+- 決定: D36のhint保持を維持し、wide/非wideの分岐とDownのrow wrapをSourceへ合わせる。hint自体がactiveSizeを超えただけではInvalidFrameとしない。Upの計算結果がactive geometry外なら固定InvalidAddressで拒否してtransactionをrollbackする
+- 理由 / 代替案: hintは保存から戻った現在の操作履歴であり不正frameではない。一方native公開cursorとprojectionはactive geometry内を不変条件とする。Sourceの範囲外値を成功としてcommitする案、非wideでもhintを適用する案は採らない
+- 影響: 有効Source目標12行と範囲外4行を分離し、native save roundtrip/方向の回帰に含める。Source snapshotは製品のreaderや互換形式には取り込まない
+
+## D40: T7の完了意図とT8のAID拒否を別時点の検証にする
+
+- 背景: F86はAIDまで実行したSource状態を持つが、T7 helperはEnter要求まで。F93でAID側の再検証だけが拒否する4行を確定した
+- 決定: T7の途中時点Aid意図とT8の最終Rejected/packet/cursorを分離し、Source最終値へ合わせるためのAID検証をT7へ複製しない。F91のCharacter最終cursor/insert-readyはT7で確定する
+- 理由 / 代替案: 一か所のAID dispatcherというarchitectureを維持し、比較時点の不一致を製品不具合と誤判定しない。初回auto testのPlain setup位置不足も修正し、setup失敗を製品redと数えない
+- 影響: T8にF86 scenario8 Plus/Exit4行のmandatory20/cursor2/error通知を申し送る。R1 whole-glyph左端の有効red/greenはt7-r1-mutation.jsonへ分け、setup不足の初期ログを加算しない
+
+## D41: Unicode Dupの最終幅は既存owner内のcandidateから求める
+
+- 背景: F94のOpen Unicodeはwide→narrow controlでextentが縮み、F84のPure Unicodeはwide controlで宣言幅へ広がる。編集前のdata.endを固定すると前者がReturnCapacity、後者が途中終了になる
+- 決定: nonstructural Unicode Dupだけ既存Buffer内へbounded prospective control列を置き、同じeffective_input_len_fromで最終extentを決める。新extentより後の旧input tailはwhole-glyph末尾までNullにし、両owner外の宣言suffixは旧cellsへ戻す。固定SO/SIは従来の境界を保つ
+- 理由 / 代替案: 新しいstate袋やsourceの逐次live書換えを増やさず、NLSの物理位置・返却上限・累積Work/Workingを維持する。SourceのUnicode FM片割れはD7のwhole-glyph置換へ閉じる。Openのmacro書込先はfield.start、caret進行とは区別する
+- 影響: F94の直接28行/情報保持4行、F84のPure Unicode正常8行を検証。sourceが捨てる情報をnative一致目標へ追加せず、owner外の値を破棄しない

@@ -70,6 +70,8 @@ pub(super) struct FrameField {
 pub(super) struct Controls {
     pub(super) write_address: usize,
     pub(super) cursor: usize,
+    /// Vertical caret movement remembers its unadjusted physical column when the visible landing cell is a DBCS trail (20261115-native-display-input F77).
+    pub(super) vertical_hint: Option<usize>,
     pub(super) ic: Option<usize>,
     pub(super) mc: Option<usize>,
     pub(super) message_row: usize,
@@ -259,6 +261,7 @@ impl Frame {
             controls: Controls {
                 write_address: 0,
                 cursor: 0,
+                vertical_hint: None,
                 ic: None,
                 mc: None,
                 message_row: 24,

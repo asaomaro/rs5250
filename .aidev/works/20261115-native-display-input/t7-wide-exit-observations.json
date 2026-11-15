@@ -1,0 +1,8 @@
+{
+  "fixture": "crates/tn5250/tests/data/display-wide-field-exit.json",
+  "rows": 192,
+  "sha256": "053af849eab369233bb5ef061a87cf4ed8959d94b1c00867dddfd53735b8d738",
+  "two_jvm_equal": true,
+  "source_exceptions": 0,
+  "scope": "Offline synthetic PS, seeded U4E00 via keyDown; Unicode plane-loss rows are observations not native pass goals"
+}

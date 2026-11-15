@@ -4,7 +4,7 @@ use super::{
     character_class::{is_alpha, is_digits, is_numeric},
     error::{ScreenError, ScreenResource as R},
     field::{DbcsType, FieldSpec, SelfCheck, Shift},
-    limits::ScreenLimits,
+    limits::{Budget, ScreenLimits},
     model::Columns,
 };
 use ts5250_ebcdic::{
@@ -130,13 +130,24 @@ pub fn self_check_host(
     limits: &ScreenLimits,
 ) -> Result<bool, ScreenError> {
     limits.check(R::RawBytes, bytes.len())?;
-    limits.check(R::Work, bytes.len())?;
-    if bytes.is_empty() {
+    let mut budget = Budget::new(*limits);
+    self_check_with(bytes.iter().copied(), kind, &mut budget)
+}
+/// Host iterators avoid allocating a second field buffer; the input caller supplies its existing cumulative Work budget.
+pub(crate) fn self_check_with(
+    mut bytes: impl DoubleEndedIterator<Item = u8> + ExactSizeIterator,
+    kind: SelfCheck,
+    budget: &mut Budget,
+) -> Result<bool, ScreenError> {
+    budget.charge(R::Work, bytes.len())?;
+    if bytes.len() == 0 {
         return Err(ScreenError::InvalidChecksumInput);
     }
     if bytes.len() == 1 {
         return Ok(true);
     }
+    let check = bytes.next_back().ok_or(ScreenError::InvalidChecksumInput)? & 15;
+    let check = if check > 9 { 0 } else { check };
     let modulus = match kind {
         SelfCheck::Mod10 => 10,
         SelfCheck::Mod11 => 11,
@@ -144,7 +155,7 @@ pub fn self_check_host(
     let mut sum = 0u8;
     let mut weight = 2u8;
     let mut all_zero = true;
-    for &byte in bytes[..bytes.len() - 1].iter().rev() {
+    for byte in bytes.rev() {
         let digit = byte & 15;
         let digit = if digit > 9 { 0 } else { digit };
         all_zero &= digit == 0;
@@ -164,8 +175,6 @@ pub fn self_check_host(
             }
         };
     }
-    let check = bytes[bytes.len() - 1] & 15;
-    let check = if check > 9 { 0 } else { check };
     all_zero &= check == 0;
     Ok(all_zero || (modulus - sum) % modulus == check)
 }

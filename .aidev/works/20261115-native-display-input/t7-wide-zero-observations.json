@@ -1,0 +1,9 @@
+{
+  "fixture": "crates/tn5250/tests/data/display-wide-zero-exit.json",
+  "rows": 64,
+  "sha256": "766d5cc730c53952a664450b406dd8b5eae04ae54ee7b982395b1c322f14cebb",
+  "two_jvm_equal": true,
+  "source_exceptions": 0,
+  "blank_zero_plane_mismatches": 0,
+  "scope": "Offline synthetic PS with FFW5005; otherwise F83 setup; Source-corrupt Unicode rows separate"
+}

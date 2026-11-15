@@ -17,6 +17,10 @@
 - T5 round1: must1。重複欄のEraseInputで消去済みsuffixが復活。public GDS回帰の旧実装redを確認し、全Buffer再コピーから消去spanだけのplan/commitへ修正 — 根拠: input/edit.rs::erase、D29 [conv:-]
 - T5 round2: must1。欄startが受信Four内部のEraseField/Inputで片割れ消去。public WDSF回帰の旧実装redを確認し、左端が宣言外なら変更前Operator18へ修正。上限2roundのため修正後追加taskcheckは行わず正式reviewへ渡す — 根拠: input/edit.rs::erase、D29 [conv:-]
 
+- [must][conv:-] T7 R1 `input/validation.rs:218/261`: 右寄せの移動元左端が受信Fourの途中でもprefixを移動し、欄外に残る前半と分断する / 対応: 修正済（T7 R1・実EOFでNulltailを作る有効baseline後、検査を外した変異で1 runtime fail/compile error0、byte一致復帰。初期のHost0/表示space fixtureによる失敗は検出件数へ加算しない）
+
+- T7 R2: CHECK ok / FINDINGS 0。D35–D41とF76–F94、bounded dynamic Dup、glyph閉包、hint/保存/累積予算・全private操作の内部整合を点検。root一次照合とnative/変異は独立点検へ混ぜない
+
 ## 全体レビュー
 未実施。
 

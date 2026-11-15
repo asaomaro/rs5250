@@ -1,0 +1,7 @@
+{
+  "fixture": "crates/tn5250/tests/data/display-caret-boundary.json",
+  "rows": 20,
+  "sha256": "3fdd57c3cbfa2832c4fe0565843ba24f3c45179d038e8a8bb47e9064da50617d",
+  "two_jvm_equal": true,
+  "scope": "Offline PS Home/BackTab HostSO branch and outside End; keyDown/helper"
+}

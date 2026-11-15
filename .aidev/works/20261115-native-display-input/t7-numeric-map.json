@@ -1,0 +1,96 @@
+{
+  "fixtures": [
+    {
+      "fixture": "crates/tn5250/tests/data/display-auto-enter.json",
+      "rows": 120,
+      "sha256": "d899bd1c6b9dfb6485941e4f2f7f49f2e5840c551818f11153dfef0d681f325b"
+    },
+    {
+      "fixture": "crates/tn5250/tests/data/display-caret-boundary.json",
+      "rows": 20,
+      "sha256": "3fdd57c3cbfa2832c4fe0565843ba24f3c45179d038e8a8bb47e9064da50617d"
+    },
+    {
+      "fixture": "crates/tn5250/tests/data/display-character-auto-enter.json",
+      "rows": 32,
+      "sha256": "263b59a0b0e8ef00d392d3283e88aba54a69779333bd504cd9c87ed9368417a5"
+    },
+    {
+      "fixture": "crates/tn5250/tests/data/display-navigation-checksum.json",
+      "rows": 36,
+      "sha256": "1c9b1bf4d234d9d498cd1fb17ef47f94f396975b6cb6a799e451a54a834d5bee"
+    },
+    {
+      "fixture": "crates/tn5250/tests/data/display-end-navigation.json",
+      "rows": 4,
+      "sha256": "0ec332d230c8d2616626bbb617f1b2f97ffdbf25b22aea6de255fb81fde0d9da"
+    },
+    {
+      "fixture": "crates/tn5250/tests/data/display-vertical-navigation.json",
+      "rows": 8,
+      "sha256": "5e62cc71f9b0146efbd8488dcf9d06e51eea4eb05396680ad34583332a4bb97f"
+    },
+    {
+      "fixture": "crates/tn5250/tests/data/display-explicit-mandatory-fill.json",
+      "rows": 10,
+      "sha256": "c06f007c06f8c608dc119e6711101a07c8eb44a5acd38fde833b9de6b589b306"
+    },
+    {
+      "fixture": "crates/tn5250/tests/data/display-field-exit.json",
+      "rows": 120,
+      "sha256": "a86d8c3c93e7cca006721f9ac9bb21d24116a5dfce9e116bb6d9a051f13f5126"
+    },
+    {
+      "fixture": "crates/tn5250/tests/data/display-navigation-hint.json",
+      "rows": 28,
+      "sha256": "c5d799135fd6b9a078c143a3ac7830c56621a3a86f83940acba27c3ad1cd1b94"
+    },
+    {
+      "fixture": "crates/tn5250/tests/data/display-minus-numeric-shift.json",
+      "rows": 2,
+      "sha256": "1beda105b9efb51e742a8c18b98c9340849c10a7dafb5c59b12a539b7cb3d6f5"
+    },
+    {
+      "fixture": "crates/tn5250/tests/data/display-move-acceptance.json",
+      "rows": 12,
+      "sha256": "2c1a0c661a23e4575eb575ba4790891a5c0566f70288f99401434fcdc12dcbab"
+    },
+    {
+      "fixture": "crates/tn5250/tests/data/display-newline-navigation.json",
+      "rows": 24,
+      "sha256": "d267be3faf54927ecb43ab07c444b17b4c9979fa7b3645358767b91504ce0adb"
+    },
+    {
+      "fixture": "crates/tn5250/tests/data/display-open-control-start.json",
+      "rows": 32,
+      "sha256": "7538ec681b439bf06f92bcab638eae4b8797709ec3e805479a85ea4139539711"
+    },
+    {
+      "fixture": "crates/tn5250/tests/data/display-restored-navigation-hint.json",
+      "rows": 16,
+      "sha256": "9cdc662a7fd4f24cad280570c5a6973f5db06b823f089bd6fc2e3aa6891e83ce"
+    },
+    {
+      "fixture": "crates/tn5250/tests/data/display-wide-dup.json",
+      "rows": 64,
+      "sha256": "73b130b14fec3685628157b05a93376f8f6ea6c138a7dddb0a101a91efcfaf44"
+    },
+    {
+      "fixture": "crates/tn5250/tests/data/display-wide-field-exit.json",
+      "rows": 192,
+      "sha256": "053af849eab369233bb5ef061a87cf4ed8959d94b1c00867dddfd53735b8d738"
+    },
+    {
+      "fixture": "crates/tn5250/tests/data/display-wide-zero-exit.json",
+      "rows": 64,
+      "sha256": "766d5cc730c53952a664450b406dd8b5eae04ae54ee7b982395b1c322f14cebb"
+    }
+  ],
+  "files": 17,
+  "observation_rows": 784,
+  "source_direct_goal_rows": 590,
+  "pre_aid_handoff_rows": 4,
+  "native_glyph_preservation_rows": 8,
+  "source_outside_geometry_rows": 4,
+  "scope": "Observation rows, goal rows and Rust tests are separate counts; not live/Session/UI"
+}

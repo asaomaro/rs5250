@@ -1,0 +1,9 @@
+{
+  "fixture": "crates/tn5250/tests/data/display-navigation-checksum.json",
+  "rows": 36,
+  "sha256": "1c9b1bf4d234d9d498cd1fb17ef47f94f396975b6cb6a799e451a54a834d5bee",
+  "two_jvm_equal": true,
+  "route_pairs": 18,
+  "route_mismatches": 0,
+  "scope": "Offline Field5250 direct versus PS move guard; not live"
+}
