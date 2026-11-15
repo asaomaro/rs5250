@@ -1,9 +1,13 @@
 //! Pure display-state ownership; constructor and read-only projection are available before command application.
 //! No socket, callbacks, environment or GUI access occurs here.
+pub mod apply;
+mod commands;
 pub mod error;
+mod field;
 mod frame;
 pub mod limits;
 mod projection;
+mod write;
 use crate::{
     screen::{limits::ScreenLimits, model::Screen},
     terminal_type::ScreenSize,
@@ -31,6 +35,7 @@ impl std::fmt::Debug for DisplayState {
             .field("geometry", &self.frame.geometry)
             .field("fields", &self.frame.fields.len())
             .field("row1_default", &self.frame.row1_default)
+            .field("controls", &self.frame.controls)
             .finish()
     }
 }
@@ -145,7 +150,7 @@ mod tests {
         assert_eq!(state.frame.fields.len(), 0);
     }
 
-    /// SBCS SO/SI are literal codec characters; unsupported mixed DBCS control is never silently reinterpreted.
+    /// SBCS SO/SI retain literal host identities but display spaces; mixed DBCS is never silently reinterpreted.
     #[test]
     fn physical_projection_preserves_host_bytes_and_rejects_unsupported_contexts() {
         let limits = DisplayLimits::default();
@@ -155,7 +160,7 @@ mod tests {
         state.frame.cells[2].host = 0xc1;
         let screen = state.screen(&limits.screen).unwrap();
         let public = screen.snapshot(&limits.screen).unwrap();
-        for (i, ch) in [(0, '\u{e}'), (1, '\u{f}'), (2, 'A')] {
+        for (i, ch) in [(0, ' '), (1, ' '), (2, 'A')] {
             assert!(
                 matches!(public.cells()[i].content,PublicContent::Glyph{ch:value,..} if value==ch)
             );

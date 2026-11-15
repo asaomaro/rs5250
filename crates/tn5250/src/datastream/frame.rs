@@ -21,6 +21,24 @@ pub(super) struct PhysicalCell {
 pub(super) struct FrameField {
     pub(super) spec: FieldSpec,
 }
+/// Only controls currently implemented by WTD/orders are retained; complete keyboard handling is separate.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Controls {
+    pub(super) write_address: usize,
+    pub(super) cursor: usize,
+    pub(super) ic: Option<usize>,
+    pub(super) mc: Option<usize>,
+    pub(super) message_row: usize,
+    pub(super) row1_col0: bool,
+    pub(super) cursor_move_input: bool,
+    pub(super) pf_keys: [u8; 3],
+    pub(super) keyboard_locked: bool,
+    pub(super) keyboard_changed: bool,
+    pub(super) unlock_pending: bool,
+    pub(super) pending_cc2: u8,
+    pub(super) home: usize,
+    pub(super) insert_mode: bool,
+}
 /// Exact-length owned slices avoid retaining hidden spare capacity in physical state.
 pub(super) struct Frame {
     pub(super) geometry: Geometry,
@@ -28,8 +46,34 @@ pub(super) struct Frame {
     pub(super) fields: Box<[FrameField]>,
     pub(super) navigation: NavigationState,
     pub(super) row1_default: DisplayAttribute,
+    pub(super) controls: Controls,
 }
 impl Frame {
+    /// Reserve the entire scratch owner and all clone work before duplicating private arrays.
+    pub(super) fn scratch(
+        &self,
+        limits: &DisplayLimits,
+        ledger: &mut Ledger,
+    ) -> Result<Self, DisplayError> {
+        let retained = retained_bytes(limits, self.cells.len(), self.fields.len())?;
+        ledger.reserve(retained)?;
+        let work = limits.screen.checked_add(
+            crate::screen::error::ScreenResource::Work,
+            self.cells.len(),
+            self.fields.len(),
+        )?;
+        ledger
+            .screen
+            .charge(crate::screen::error::ScreenResource::Work, work)?;
+        Ok(Self {
+            geometry: self.geometry,
+            cells: self.cells.to_vec().into_boxed_slice(),
+            fields: self.fields.to_vec().into_boxed_slice(),
+            navigation: self.navigation,
+            row1_default: self.row1_default,
+            controls: self.controls,
+        })
+    }
     /// Constructor observations are all-zero planes, not the different explicit CLEAR result (D11).
     pub(super) fn new(limits: &DisplayLimits, ledger: &mut Ledger) -> Result<Self, DisplayError> {
         let geometry = Geometry::new(24, 80, &limits.screen)?;
@@ -64,6 +108,22 @@ impl Frame {
             fields: Box::new([]),
             navigation: NavigationState::default(),
             row1_default,
+            controls: Controls {
+                write_address: 0,
+                cursor: 0,
+                ic: None,
+                mc: None,
+                message_row: 24,
+                row1_col0: false,
+                cursor_move_input: false,
+                pf_keys: [0; 3],
+                keyboard_locked: false,
+                keyboard_changed: false,
+                unlock_pending: false,
+                pending_cc2: 0,
+                home: 0,
+                insert_mode: false,
+            },
         })
     }
 }

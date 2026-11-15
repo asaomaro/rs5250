@@ -55,7 +55,7 @@ text/row_textは対象物理範囲をcount→emitしWorkはその2倍です。ro
 
 検索はqueryのUTF8 byte数を先行検査し、`query byte数 + 6m + 12n`の保守的な線形Workを補助配列確保前に予約します。mはquery scalar数。query/prefix/物理start ringをm要素で保持し、masked walkerでcount→emitします。結果件数をMatchesで検査してから出力Vecを確保します。
 
-datastreamの投影はcrate内の同じ検査coreへ共有Budgetを渡し、count/emitとScreen構築を累積課金します。公開`Screen::new`は独立したBudgetでこのcoreを使います。datastreamの`DisplayState::new`／`screen`は、全Nullの初期24×80を私有し、所有者と呼出側のScreenLimitsの各最小値で公開画面を作ります。queryは独立した有界処理です。命令適用・NLS／Unicode overlayは後続実装です。
+datastreamの投影はcrate内の同じ検査coreへ共有Budgetを渡し、count/emitとScreen構築を累積課金します。公開`Screen::new`は独立したBudgetでこのcoreを使います。datastreamの`DisplayState::new`／`screen`は、全Nullの初期24×80を私有し、所有者と呼出側のScreenLimitsの各最小値で公開画面を作ります。queryは独立した有界処理です。`apply_record`は完全GDSのopcode2・flags0・WCC0と標準WTDを区間atomicに適用します。非zero WCC、他制御、NLS／Unicode overlayは後続実装です。SBCSの表示は汎用codec値へdisplay固有の補正を掛け、rawを保持します。先頭07のACS情報破棄だけは[表示work D13](../../.aidev/works/20261115-native-display-datastream/decisions.md)の限定例外です。
 
 ## 静的文字検査と検算
 

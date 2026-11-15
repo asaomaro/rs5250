@@ -15,6 +15,14 @@ use crate::{
 };
 use ts5250_ebcdic::{Codec, codec_for_ccsid};
 
+/// CodePage::sb2uni/fakeDisplaySBChar display facts keep control/NBSP/replacement normalization in one owner.
+fn display_char(decoded: u32) -> char {
+    match decoded {
+        31 => '\u{2588}',
+        0..=30 | 128..=160 | 0xfffd => ' ',
+        _ => char::from_u32(decoded).unwrap_or(' '),
+    }
+}
 /// Decode only supported current physical shapes; mixed SO/SI must await the real DBCS producer.
 fn project_cell(frame: &Frame, index: usize, codec: Codec) -> Result<CellSpec, DisplayError> {
     let cell = frame.cells[index];
@@ -33,7 +41,8 @@ fn project_cell(frame: &Frame, index: usize, codec: Codec) -> Result<CellSpec, D
         CellContent::Control(cell.host)
     } else {
         CellContent::Glyph {
-            ch: char::from_u32(codec.decode_byte(cell.host)).unwrap_or(char::REPLACEMENT_CHARACTER),
+            // PS display normalization applies to decoded scalars, not only low raw bytes (D13).
+            ch: display_char(codec.decode_byte(cell.host)),
             columns: Columns::One,
             raw: RawGlyph::new(&[cell.host])?,
         }

@@ -17,12 +17,33 @@ pub enum DisplayResource {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UnsupportedFeature {
     DbcsProjection,
+    Opcode,
+    RecordHeader,
+    Command,
+    Order,
+    WriteControl,
+    FieldControl,
+    ExtendedAttribute,
+    StartOfHeader,
 }
 /// Fixed payload-free failures are safe to report from future private frame operations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DisplayError {
     Encoding,
     InvalidFrame,
+    MalformedRecord,
+    Truncated {
+        offset: usize,
+    },
+    InvalidAddress {
+        offset: usize,
+    },
+    InvalidOrder {
+        offset: usize,
+    },
+    InvalidField {
+        offset: usize,
+    },
     UnsupportedFeature(UnsupportedFeature),
     Screen(ScreenError),
     Limit {
@@ -42,6 +63,11 @@ impl fmt::Display for DisplayError {
         match self {
             Self::Encoding => f.write_str("display encoding rejected"),
             Self::InvalidFrame => f.write_str("invalid display frame"),
+            Self::MalformedRecord => f.write_str("malformed display record"),
+            Self::Truncated { offset } => write!(f, "truncated display operand at {offset}"),
+            Self::InvalidAddress { offset } => write!(f, "invalid display address at {offset}"),
+            Self::InvalidOrder { offset } => write!(f, "invalid display order at {offset}"),
+            Self::InvalidField { offset } => write!(f, "invalid display field at {offset}"),
             Self::UnsupportedFeature(feature) => {
                 write!(f, "unsupported display feature: {feature:?}")
             }

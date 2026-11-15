@@ -56,7 +56,7 @@ retained/workingはRSSではなく、次の論理owned量を制御する。alloc
 
 ## 振る舞いの詳細
 ### GDSとtransaction
-- 入力byte数を検査してから既存parse_recordへ渡す。LL/type/可変header不正は固定MalformedRecord。既存WireErrorの動的messageを新診断へ転記しない
+- 入力byte数を検査してから既存parse_recordへ渡す。LL/type/可変header不正は固定MalformedRecord。共有noalloc GDS coreを使い、既存WireErrorの動的messageを生成/転記しない（D14）
 - NOOP/startup recordは表示命令として解釈しない。startupの通信確立/診断は後続Sessionの責務。output-only2/restore5は有限scanで最初のESCへ進み、無ければ不正。invite1/3、read-MDT9、即時6/7、cancel10、message-light11/12のcontrol効果を原典順で適用する
 - 各試行区間で元frame/controlを借用preflightし、working allocationを予約してscratchをcloneする。callback/I/O無しに命令を適用し、shape/投影/全予算確認後にcommit。通常errorはscratch/effectsを破棄し元stateを変えない
 - 未対応command/order/FCWは具体的なUnsupportedFeatureを返す。unknownを通常text/空画面/成功へ変えない。ACSがunknownをskipする箇所も対応外として明示し、全面同等と呼ばない
@@ -67,7 +67,7 @@ retained/workingはRSSではなく、次の論理owned量を制御する。alloc
 | CU40/CUALT20/CF50 | geometry/row1default/欄/keyboard/IC/MC/SOH/read stateを原典順で更新。CUALT operand0のみ。保持global navigationは欄から導出しない | ENPTUI構築物の寿命 |
 | WTD11 | WCC1→order/データ→WCC2前処理、record終端でWCC2/投影→unlock | 完全keyboard dispatcher |
 | SOH01/RA02/EA03/TD10/SBA11/WEA12/IC13/MC14/SF1D | checked長さ/座標/展開/欄/属性/NLS。RAはinclusive・逆向き拒否。EAの次位置、TD内ESCとattribute値も原典どおり解釈 | DBCS legacy grid特殊列は明示未対応 |
-| SF controls | raw FFW、DBCS82系、progress88、Unicode90..93、self-check B1のmetadataを適用。既存欄reuseはFFWだけ/旧長保持。新規作成規則と順を分ける | resequence/transparent/wordwrap/continued/HiLight/pointer等は特定してUnsupported。旧modelにcontinued metadataがあることをDS対応済みとしない |
+| SF controls | raw FFW、DBCS82系、progress88、Unicode90..93、self-check B1のmetadataを適用。既存exact startはFFWだけ更新、定義順の後方欄reuseはFFWも保持し、両方とも旧長を保持。新規作成規則と順を分ける | resequence/transparent/wordwrap/continued/HiLight/pointer等は特定してUnsupported。旧modelにcontinued metadataがあることをDS対応済みとしない |
 | WDSF15 | major長/ID D9/sub54・CCSID based flags40のUnicode text（13488/17584/1200） | flags80の既存欄/continued編集、GUI/window/選択/scrollbar/grid/PMB全体 |
 | WEC21/22 | error mode、保存領域、error text/IC、read退避、ackと後続WTD待ち | 利用者向けReset/Help/Fキーの結線 |
 | ROLL23 | 指定領域の物理状態を方向に応じ移動。vacated部分を独自に0へ埋めない | GUI/gridの別plane |
@@ -79,9 +79,9 @@ retained/workingはRSSではなく、次の論理owned量を制御する。alloc
 CFW対応外を受けた実機/合成入力が見つかったら、黙って範囲を広げずrootが原典を確認して追加task/decisionへ反映する。親T10はこのwork後も未完了。
 
 ### 欄と属性
-SFはattribute位置+1を開始とする。SBA(1,0)の特別経路はrow1col0 defaultを使いstart0欄を表せる。属性はmarkerとeffective属性を分け、後続markerまたはplane末尾まで伝播する。hidden色保持の既存例外は維持する。
+SFはattribute位置+1を開始とする。SBA(1,0)の特別経路はrow1col0 defaultを使いstart0欄を表せる。属性はmarkerとeffective属性を分け、後続markerまたはplane末尾まで伝播する。SBCS低位controlの表示mappingと先頭07の限定情報保持例外はF28/D13、run末尾のmoduloと越境拒否はF29/D14に従う。hidden色保持の既存例外は維持する。
 
-新規欄は作成規則と範囲を検査する。既存同一start、または原典の後方既存欄reuseは新長/FCWで再作成せずFFWだけを更新する。未解決progress先も保持可能とし、参照時に安全に失敗できる。clearの独立state寿命をF18/D4のraw field有無から推測しない。
+新規欄は作成規則と範囲を検査する。既存同一startはFFWだけを更新する。定義順の後方既存欄reuseはFFWも更新しない。いずれも新長/FCWで再作成せず旧長を保持する（F25でF14の広い表現を具体化）。FieldSpec.attributeは実欄startのcurrent effective物理属性へ同期し、incoming attrや旧hiddenを無条件に保持しない。未解決progress先も保持可能とし、参照時に安全に失敗できる。clearの独立state寿命をF18/D4のraw field有無から推測しない。
 
 ### WCCとmessage待ち
 WCC1の8群はMDT有無双方の観測を使う。MDT bit0800を取り違えず、reset対象のbypass差とclear対象を原典どおりに分ける。WCC2はmask4Fとcursor/IC/MC、alarm/msg light/unlockを集約し、PS相当の投影後にDS相当のunlockを確定する。read latchのrecordごとの寿命を一律resetしない。

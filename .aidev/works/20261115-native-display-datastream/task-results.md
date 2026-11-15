@@ -20,3 +20,13 @@
 - 新9試験（private5＋integration4）、作者scoped50成功。root Linux/Windows TN all-targets各115試験fail0、Windows examples/clippy成功、作者fmt/clippy成功。rootログ /tmp/ts5250-display-t3-linux.log と /tmp/ts5250-display-t3-windows-summary.log
 - 5変異（shared Work reset、query元retained費用欠落、callerのownerlimit拡大、mixed SO/SI fallback、初期をCU化）を全て検出しbyte完全復旧。初回miss無し。独立taskcheck T3 round1 CHECK ok/FINDINGS0
 - rootがF22のSave/GDS前置き・同record lock差も二JVMの合成観測で記録した。payloadはRAMだけ、数値8caseをT5/T7へ引き継ぐ。初期ColorPlane0とnative default属性20の表示色同等性は主張しない（D11）
+
+## T4: 標準WTDの区間atomic適用（2026-11-15）
+- 完全GDS opcode2/flags0とWCC0のWTDを実適用。SOH/RA/EA/TD/SBA/IC/MC/SF、新規/再利用欄・終端属性、zero-WCCのlock/cursor/home、current effective属性へのfield同期を追加。Appliedはowned Screenのみ、T5で実装するeffects/progressのstubは無い。WEA/NLS/DBCS producer/nonzeroWCC/他制御は具体的にUnsupported
+- 全確保前working予約とscratch transaction、count/emit/Screenの共有Work、失敗後のframe/control/counter不変を検証。GDSはshared noalloc coreを既存wire入口とDisplayで使い、動的診断allocationをDisplayで作らない（D14、unplanned lookup1）
+- 根拠はF23–F31。SBCS表示はdecoded scalarのcontrol/NBSP/C1/FFFD補正、raw1C/1E特例。先頭07のraw保持は5CCSIDでACSと差があり、mixed3のDEL保持も情報保持例外。D13で過去T3のcodec char直接表示前提を破棄した
+- 通常数値1395行=initial WTD44+field5+boundary21+control36+plane-end9+全byte1280（重複inputは各artifactの観測行として計数）。1378受理/17 typed拒否。全byteは1274受理、PS text直接一致1271+mixed先頭07情報保持差3、Host07差5、mixedSO/SI未対応6を明示assert。ACS配列例外はnativeのatomic InvalidAddressへ対応
+- 新12試験（private7/integration5）、作者scoped67、最終対象25成功。最終sourceでroot Linux/Windows TN all-targets各127試験fail0、Windows examples/clippy成功、fmt/clippy/strict成功。ログ /tmp/ts5250-display-t4-linux-final.log と /tmp/ts5250-display-t4-windows-final-summary.log
+- 9変異（forward reuseのFFW更新、field旧hidden維持、literalrun越境guard欠落、pending40clear欠落、GDS typeguard欠落、scratch working予約欠落、NBSP正規化欠落、独立max-return黙殺、SF nextAddr0をSome0保持）を最終assertで検出・byte完全復旧。GDS typeguardの初回は別の不正headerで拒否されmissしたため、LL/他header正常のtypeだけ不正caseを追加して再検出。初回全検出とはしない
+- 独立taskcheck T4 round1 CHECK ok/FINDINGS0。初回freeze報告後に作者がSF0-sentinelを最終補正したため、点検者へ通知し最新差分を確認、root両OSを取り直した。先行runを最終sourceの合格へ読み替えない
+- SOH bidi/自動画面反転/resequence/短extended5/6、CCSID無し独立max-return、290表示mode/1027 converterは明示した後続。完全READ/Session/GUI/実機echoの完成を主張しない

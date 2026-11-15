@@ -28,8 +28,8 @@ design/architectureのprivate frame・共有ledger・immutable projectionを順�
       対象: 新規 `crates/tn5250/src/datastream/{mod,error,limits,frame,projection}.rs`, `lib.rs`, `screen/model.rs` crate内shared Budget core、native frame/ledger/projection試験 / 根拠: internal F1/F3/F5/F7/F8、architecture各owner、design費用/所有
       依存: T2
       AC: AC1, AC2, AC4
-- [ ] T4: 標準WTD/byte/order/SFと属性・位置の適用を実装する
-      対象: 新規 `datastream/{commands,write,field,apply}.rs`, frame/projection、native WTD/field試験と `tests/data/display-*` 数値切出し / 根拠: research F1/F2/F5/F14/F18、internal F3/F4、design対応表
+- [x] T4: 標準WTD/byte/order/SFと属性・位置の適用を実装する
+      対象: 新規 `datastream/{commands,write,field,apply}.rs`, `protocol/gds.rs`の共有noalloc core（D14）、frame/projection、native WTD/field試験と `tests/data/display-*` 数値切出し / 根拠: research F1/F2/F5/F14/F18、internal F3/F4、design対応表
       依存: T3
       AC: AC1, AC2, AC4
 - [ ] T5: GDS/control・WCC/clear/roll/read・message ack/continuationを実装する

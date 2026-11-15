@@ -66,3 +66,23 @@
 - 決定: constructorはnormal24×80の全Null・欄無しとする。初期のpublic attribute20はnative既定で、ACS初期ColorPlane0との色同等性を主張しない。T3 query費用はScreen headerとcells/fields/hidden、Applied ownerが成立するT4でApply出力費用のheaderへ拡張する。NLS/Unicode役割はproducerを追加するT6で導入する
 - 理由 / 代替案: CUはhost命令による状態遷移であり、未受信時に実行したことにしない。未使用variant/stub/allowで未来の機能が完成したように置かない
 - 影響: 設計の最終API/所有契約は維持し、T3段階の動くconstructor/queryだけを点検する。F22のSave prelude/lock数値はT5/T7の具体試験へ使う
+
+
+## D12: T4は動作するWTD seamを公開し、制御とNLSは実装時に追加する
+- 背景: T3はconstructor/queryだけで、T5のWCC/制御やT6のNLSはまだ無い。一括で未実装入口を公開すると成功の範囲が分からなくなる
+- 決定: T4のapply_recordは完全GDSのopcode2と標準WTDの実適用を追加する。zero WCCのcursor/keyboard依存はF27の実前処理を含み、非zero WCC、WEA/NLS、他opcode/commandは具体的なUnsupportedとする。Appliedは現時点でowned Screenだけを持ち、Effect/Progressは実使用するT5で追加する。出力予約headerはsize_of Appliedへ進める
+- 理由 / 代替案: no-opで将来制御を受理しない。SOHのbidi/自動画面反転/非zero resequenceなど別機能の未実装は明示して拒否し、対応表へ残す。cursorMoveInputはFCW cursor_progressと異なるcontrolとして保持する
+- 影響: T4の数値比較はF23の未受信initial条件を使う。最終designのWCC/NLS/他制御はT5/T6で完成させる。新規製品のAPIであり旧Node互換ではない
+
+
+## D13: SBCS表示controlの実測を優先し、先頭07の情報破棄だけを例外にする
+- 背景: T3はSBCS SO/SIをcodec charとして公開したが、F28でACSは表示spaceと判明した。先頭07もHost20/TextDELという非可逆な処理だった
+- 決定: T3の「SBCS表示に汎用codec charを常に使える」前提を破棄し、display固有control mappingをT4で適用する。F30で確認したdecoded scalar単位のNBSP/C0/C1/FFFD等の表示補正を共通helperへ集約する。SO/SIをDBCS shiftとして誤分類せずrawを保持してspaceへ投影する。先頭07だけはnative raw07を維持し、ACSと同じDELを表示する
+- 理由 / 代替案: 原典と二JVM実測がT3の過去決定より上位。先頭07を20へ捨てると元byte情報を失うことを実測したため、AGENTSの情報保持例外をこの位置/byteだけに適用する。専用の旧形式adapterや無目的なplane複製は作らない
+- 影響: 旧T3 glyph U000E/U000F期待を訂正し、control36caseを通常数値試験へ切る。HostPlane完全一致の主張は先頭07例外を明示し、textはmixed3の先頭07を除くPS一致と、独立CodePageのDEL一致を別に確認する。00はnative Nullの構造を保ちtextはspaceとする
+
+## D14: GDS構造検査の単一coreと、run単位の安全な境界を使う
+- 背景: 既存parse_recordの動的WireError診断は厳密Working予約前にallocationする。F29では物理plane末尾のwrapが1byteごとでなくwriteString run単位と判明した
+- 決定: protocol/gds.rsにnoallocで固定errorを返すcrate内coreを作り、既存native wire入口とDisplayで共有する。Displayは動的WireErrorを生成せず固定診断へ変換する。通常data/TDはrun全長を先行検査し、越境はatomic InvalidAddress、正しい終端のmoduloとEA非moduloを区別する
+- 理由 / 代替案: headerの検査規則を二重実装しない。既存native診断の整形はその公開入口の責務で、旧Node互換のためではない。ACSの配列例外をpanic/部分commitとして再現しない
+- 影響: T4対象にprotocol/gds.rsを追加しtaskcheckで同じ差分として確認する。実装アンカーの不足によるunplanned lookup1をcoding承認時に記録する。rootが原典を開き、通常試験は数値だけを使う

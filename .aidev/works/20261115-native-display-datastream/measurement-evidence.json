@@ -275,6 +275,70 @@
       "sha256": "0f7492ea01d4a44026bc6e1123c2c12efdf28c2946ee58a487ad882621957aa3",
       "scope": "GDS opcode4 vs command direct; WTD plus full/partial Save same record; self-produced saved object only RAM, no serialized bytes emitted",
       "conditions": "headless Java21; no socket start; no Cargo build/test during runs; load average 0.41/0.76/1.03; no latency/RSS claim"
+    },
+    "InitialCommandFacts-matrix": {
+      "cases": 572,
+      "separate_jvms": 2,
+      "equal": true,
+      "raw_bytes": 444520,
+      "raw_sha256": "d2c0497b358ada4e82cc0d412d95090740e54214af524a0d5c3e41c87f609089",
+      "artifact_sha256": "3dc9964323dd9f2b1f5def5da2e3cbee119d40cda185ef7cd47e9439ec50076c",
+      "scope": "own DisplayFacts variant omits forced CU; identical existing matrix/field-update input; synthetic disconnected Capture, PS then DS EOR",
+      "conditions": "No Cargo build/test during final two runs; load average2.50/1.40/1.13; no latency/RSS claim"
+    },
+    "InitialCommandFacts-field": {
+      "cases": 5,
+      "separate_jvms": 2,
+      "equal": true,
+      "raw_bytes": 3508,
+      "raw_sha256": "02cc406e61ad43e42793a2d4501f7254817b8ec71d862cf604856aebeed7b320",
+      "artifact_sha256": "da9cb24b7af9877b2b39fed9d3eeab5a22e4b5b5ba224cd2ae5cf64eeb247f3f",
+      "scope": "own DisplayFacts variant omits forced CU; identical existing matrix/field-update input; synthetic disconnected Capture, PS then DS EOR",
+      "conditions": "No Cargo build/test during final two runs; load average2.50/1.40/1.13; no latency/RSS claim"
+    },
+    "OrderBoundaryFacts": {
+      "cases": 21,
+      "separate_jvms": 2,
+      "equal": true,
+      "raw_sha256": "54ef84cefb26fece59b57055c7b696c03d3ddcd7fb900ceb8ecc9e33bdf4d763",
+      "artifact_sha256": "0f7d0334f9b6912ac394c7763a6e6fc6a0e90dbb1f2de58ee4b3c2c5bc84e2b7",
+      "scope": "synthetic initial allNull; SOH1..7 and masks, exact/before hidden SF, SBA1,0, EA selectors; no real host data",
+      "conditions": "headless; no Cargo during run; load1.10/1.36/1.18; no latency/RSS claim"
+    },
+    "ControlByteFacts": {
+      "cases": 36,
+      "separate_jvms": 2,
+      "equal": true,
+      "raw_sha256": "4812a5f2708818e0dbf8ee5b85d3a78ba0f25ed4a4ff3c5e120f9c4b6646bcf6",
+      "artifact_sha256": "8acec0d61b25faf5b2836772109e9af9c20e2e9c51764a339256973f6554d505",
+      "scope": "own synthetic initialallNull; numeric controls/lastplane only; no realhost payload",
+      "conditions": "no Cargo during runs; no latency/RSS claim"
+    },
+    "PlaneEndFacts": {
+      "cases": 9,
+      "separate_jvms": 2,
+      "equal": true,
+      "raw_sha256": "03e3c1f9940228996010db83843ab8eaffec4b6cfdb58029b6ad0aa6e4d1aba0",
+      "artifact_sha256": "c931ff63071dc68b463b20b74a4d68b087be0d5da5d85872f83fcbbb6b114195",
+      "scope": "own synthetic initialallNull; numeric controls/lastplane only; no realhost payload",
+      "conditions": "no Cargo during runs; no latency/RSS claim"
+    },
+    "DisplayByteFacts": {
+      "ccsids": [
+        37,
+        273,
+        290,
+        1027,
+        930,
+        939,
+        1399
+      ],
+      "bytes_per_ccsid": 256,
+      "separate_jvms": 2,
+      "equal": true,
+      "sha256": "0a2520acb3fc816c0dd0aac8f9b2c5e72b403484e2ceaf4c950fd4bb9c656ce1",
+      "scope": "fresh session-owned PS single byte direct write, independent CodePage.sb2uni numeric route; codepage1027 vendor converter warnings make that requested codepage unverified, not parity target",
+      "conditions": "headless; no Cargo during runs; no latency/RSS claim; isolated own numeric PrintStream after vendor stdout warnings invalidated initial JSON"
     }
   },
   "corrections": [
@@ -283,7 +347,9 @@
     "Matrix labels initially masked two author input errors: missing04 before trailing read42 and EA length3 instead of2. Corrected bytes then reran full572 twice; final targets use corrected inputs only",
     "Initial matrix finalized PS only; Telnet.process_EOR bytecode shows PS then DS endOfRecord. Final572 two JVMs include both and keyboardLocked; prior phase is intermediate not final unlock result",
     "Earlier screen-model F13 and initial live proxy wait used HACL presentation field count>0, which can be the local default buffer before any GDS. Retired that receipt claim; final wait uses actual FFT input fields>0, live connected check, and proxy GDS receipt. HACL57 is presentation attribute fields, distinct from FFT2 input fields. No payload persisted",
-    "DisplaySize harness initially called absent Session.GetDS; compiler failed, no measurements. Corrected to public PS.GetDS, compiled then executed final two runs"
+    "DisplaySize harness initially called absent Session.GetDS; compiler failed, no measurements. Corrected to public PS.GetDS, compiled then executed final two runs",
+    "First initial-command numeric run overlapped unrelated-repository Cargo test and was discarded per measurement-sanity; final two matrix/field runs taken after Cargo ended, both equal",
+    "DisplayByteFacts initial JSON invalidated by vendor warnings for requested codepage1027. Reran twice using isolated own numeric PrintStream, no filtering of measurements; 1027 conversion remains explicitly unverified, not canonical target."
   ],
   "live_received_metadata": [
     {

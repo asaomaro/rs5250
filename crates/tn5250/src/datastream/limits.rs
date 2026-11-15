@@ -86,6 +86,7 @@ pub(super) struct Ledger {
     limits: DisplayLimits,
     pub(super) screen: Budget,
     working: usize,
+    commands: usize,
 }
 impl Ledger {
     /// Start at original retained ownership for a query, or zero for initial construction.
@@ -95,7 +96,15 @@ impl Ledger {
             limits,
             screen: Budget::new(limits.screen),
             working: original,
+            commands: 0,
         })
+    }
+    /// Commands and orders share one finite operation counter within the record.
+    pub(super) fn command(&mut self) -> Result<(), DisplayError> {
+        self.commands = self
+            .limits
+            .checked_add(DisplayResource::Commands, self.commands, 1)?;
+        Ok(())
     }
     /// Never refund dropped/moved buffers within the same operation (D8).
     pub(super) fn reserve(&mut self, bytes: usize) -> Result<(), DisplayError> {
