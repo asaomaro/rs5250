@@ -13,3 +13,10 @@
 - Linux/Windows TN all-targets各77件（従来71+新field4+root独立数値2）、fail0。両OS examples事前build/clippy、fmt成功。Windows scratch driver t2-finalとcache native-screen-t2-final-*。root新testのchunks_exact lintをas_chunksへ直し、最終両OS再pass
 - 範囲/短DBCS/continued跨行/progress0の4変異と旧blanket33への戻しを作者が検出・byte復旧。rootもeffective-exitを明示bitだけへ戻す変異を独立ACS65536targetが検出し完全byte復旧、最終全77試験pass
 - Unicode返却byte上限はOption<u16>、未指定None/Some0拒否。未知CCSIDはmetadataとして保持し実encoding可否は後続validatorが判定。独立taskcheck T2 round1 CHECK ok/FINDINGS0。root数値vector件数をCargo77へ足さず、実キー/完全DS/Sessionの完成へ読み替えない
+
+## T3: private画面と秘匿済みsnapshot（2026-11-15）
+- RawGlyph1..4byte、typed cell/physical columns、immutable owned Screen、private raw/全欄metadata、masked PublicWalkerとraw無しPublicScreenを追加。意味文字/物理桁を分け、private raw保持を内部assertで確認
+- Linux/Windows TN all-targets各87試験（T2から新model integration9+内部raw1）、fail0。両OSexamples build/clippy、fmt/diffcheck成功。Windows driver t3とcache native-screen-t3-*。新UI/Session/I/O追加無し
+- hiddenは全cell属性/全重複欄の和集合をTwo/Trail両側へ閉じ、row/field境界でもsnapshotの両桁をBlankへ。visible/hidden共にDebugは本文/rawを出さず、無効Controlを含む全256値も分類だけへ伏せる。public fields borrowは本文を持たないmetadataのみ
+- constructorの全新規cache確保前にCells/Fields/RawBytes/unmasked UTF8/Workを検査。Workは実際の欄mask走査も含め3n+3f+hidden範囲長合計+2Two、snapshotは2n+f。出力前のmasked UTF8も検査し、失敗後の再成功/元Screen不変を直接試験
+- 5変異（span OR/hidden欄適用/raw課金/snapshot emit work/globalprogress）を検出・source byte完全復旧後に再pass。独立taskcheck T3 round1 CHECK ok/FINDINGS0。privacy用cacheはimmutable派生情報で、旧glyph等の二重保存ではない

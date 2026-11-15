@@ -4,3 +4,4 @@ pub mod error;
 pub mod field;
 pub mod geometry;
 pub mod limits;
+pub mod model;

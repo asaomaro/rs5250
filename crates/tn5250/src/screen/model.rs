@@ -1,0 +1,408 @@
+//! Native screen ownership separates host bytes, Unicode scalars and physical columns.
+//! D2/D4: privacy is the union of all hidden sources, closed over Two/Trail spans before publication.
+use super::{
+    attributes::DisplayAttribute,
+    error::{ScreenError, ScreenResource as R},
+    field::{ContinuedSegment, FieldSpec},
+    geometry::Geometry,
+    limits::{Budget, ScreenLimits},
+};
+use crate::protocol::constants::{control_data_text, is_control_data};
+use std::fmt;
+
+/// Physical occupancy is supplied by the producer, never guessed from Unicode width.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Columns {
+    One,
+    Two,
+}
+
+/// A tiny owned input value preserves unknown host encodings without exposing them in diagnostics.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct RawGlyph {
+    bytes: [u8; 4],
+    len: u8,
+}
+impl RawGlyph {
+    /// Reject invalid sizes before copying; every valid glyph carries one to four host bytes.
+    pub fn new(bytes: &[u8]) -> Result<Self, ScreenError> {
+        if bytes.is_empty() || bytes.len() > 4 {
+            return Err(ScreenError::InvalidModel);
+        }
+        let mut stored = [0; 4];
+        stored[..bytes.len()].copy_from_slice(bytes);
+        Ok(Self {
+            bytes: stored,
+            len: bytes.len() as u8,
+        })
+    }
+    /// Inspect only the logical byte cost; the owned Screen has no public raw getter.
+    pub const fn len(&self) -> usize {
+        self.len as usize
+    }
+    /// Construction excludes empty host encodings.
+    pub const fn is_empty(&self) -> bool {
+        false
+    }
+}
+impl fmt::Debug for RawGlyph {
+    /// Debug must not turn an input byte sequence into an accidental trace.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("RawGlyph").field("len", &self.len).finish()
+    }
+}
+
+/// Typed structures avoid embedding host controls or continuation sentinels in semantic strings.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum CellContent {
+    Null,
+    Glyph {
+        ch: char,
+        columns: Columns,
+        raw: RawGlyph,
+    },
+    Trail,
+    Attribute,
+    ShiftOut,
+    ShiftIn,
+    Control(u8),
+}
+impl fmt::Debug for CellContent {
+    /// Show structural metadata only; even visible input characters can later belong to hidden fields.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Glyph { columns, raw, .. } => f
+                .debug_struct("Glyph")
+                .field("columns", columns)
+                .field("raw", raw)
+                .finish(),
+            Self::Null => f.write_str("Null"),
+            Self::Trail => f.write_str("Trail"),
+            Self::Attribute => f.write_str("Attribute"),
+            Self::ShiftOut => f.write_str("ShiftOut"),
+            Self::ShiftIn => f.write_str("ShiftIn"),
+            Self::Control(_) => f.write_str("Control"),
+        }
+    }
+}
+
+/// Construction metadata may be copied by a caller but cannot mutate an accepted screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CellSpec {
+    pub content: CellContent,
+    pub attribute: DisplayAttribute,
+}
+
+/// Public content is already masked and contains no host bytes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum PublicContent {
+    Blank,
+    Null,
+    Glyph { ch: char, columns: Columns },
+    Trail,
+    Attribute,
+    ShiftOut,
+    ShiftIn,
+    Control(u8),
+}
+impl fmt::Debug for PublicContent {
+    /// Public getters permit characters; automatic diagnostics deliberately do not copy them.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Glyph { columns, .. } => {
+                f.debug_struct("Glyph").field("columns", columns).finish()
+            }
+            Self::Blank => f.write_str("Blank"),
+            Self::Null => f.write_str("Null"),
+            Self::Trail => f.write_str("Trail"),
+            Self::Attribute => f.write_str("Attribute"),
+            Self::ShiftOut => f.write_str("ShiftOut"),
+            Self::ShiftIn => f.write_str("ShiftIn"),
+            Self::Control(_) => f.write_str("Control"),
+        }
+    }
+}
+impl PublicContent {
+    /// Count semantic UTF8 cost without allocating text or conflating it with physical cells.
+    pub(super) const fn semantic(self) -> Option<char> {
+        match self {
+            Self::Glyph { ch, .. } => Some(ch),
+            Self::Trail => None,
+            Self::Control(0x1c) => Some('*'),
+            Self::Control(0x1e) => Some(';'),
+            Self::Control(byte) => Some(control_data_text(byte)),
+            _ => Some(' '),
+        }
+    }
+}
+
+/// A snapshot cell retains layout metadata after hidden content has become Blank.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PublicCell {
+    pub content: PublicContent,
+    pub attribute: DisplayAttribute,
+}
+
+/// An owned publication has no raw-bearing member and no mutable connection to the source screen.
+pub struct PublicScreen {
+    geometry: Geometry,
+    cells: Vec<PublicCell>,
+    fields: Vec<FieldSpec>,
+}
+impl PublicScreen {
+    /// Geometry continues to describe physical cells rather than scalar or UTF8 length.
+    pub const fn geometry(&self) -> Geometry {
+        self.geometry
+    }
+    /// Expose only the already-masked raw-free cell sequence.
+    pub fn cells(&self) -> &[PublicCell] {
+        &self.cells
+    }
+    /// Field metadata contains no duplicated content or host bytes.
+    pub fn fields(&self) -> &[FieldSpec] {
+        &self.fields
+    }
+}
+impl fmt::Debug for PublicScreen {
+    /// Counts are useful diagnostics; the entire visible body is intentionally omitted.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PublicScreen")
+            .field("geometry", &self.geometry)
+            .field("cells", &self.cells.len())
+            .field("fields", &self.fields.len())
+            .finish()
+    }
+}
+
+/// Validated private storage is immutable; every public content path uses PublicWalker.
+pub struct Screen {
+    geometry: Geometry,
+    cells: Vec<CellSpec>,
+    fields: Vec<FieldSpec>,
+    hidden: Vec<bool>,
+}
+impl fmt::Debug for Screen {
+    /// Hidden host data must not escape merely because an owner logs its screen object.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Screen")
+            .field("geometry", &self.geometry)
+            .field("cells", &self.cells.len())
+            .field("fields", &self.fields.len())
+            .finish()
+    }
+}
+impl Screen {
+    /// Borrow-preflight all shape and cumulative costs before allocating the privacy cache.
+    pub fn new(
+        geometry: Geometry,
+        cells: Vec<CellSpec>,
+        fields: Vec<FieldSpec>,
+        limits: &ScreenLimits,
+    ) -> Result<Self, ScreenError> {
+        if cells.len() != geometry.len() {
+            return Err(ScreenError::InvalidModel);
+        }
+        let mut budget = Budget::new(*limits);
+        budget.charge_all(&[(R::Cells, cells.len()), (R::Fields, fields.len())])?;
+        let mut twos = 0;
+        for (index, cell) in cells.iter().enumerate() {
+            budget.charge(R::Work, 1)?;
+            let (raw, text) = match cell.content {
+                CellContent::Glyph { ch, columns, raw } => {
+                    if columns == Columns::Two {
+                        if !matches!(
+                            cells.get(index + 1).map(|c| c.content),
+                            Some(CellContent::Trail)
+                        ) {
+                            return Err(ScreenError::InvalidModel);
+                        }
+                        twos += 1;
+                    }
+                    (raw.len(), ch.len_utf8())
+                }
+                CellContent::Trail => {
+                    if !matches!(
+                        index
+                            .checked_sub(1)
+                            .and_then(|i| cells.get(i))
+                            .map(|c| c.content),
+                        Some(CellContent::Glyph {
+                            columns: Columns::Two,
+                            ..
+                        })
+                    ) {
+                        return Err(ScreenError::InvalidModel);
+                    }
+                    (0, 0)
+                }
+                CellContent::Control(byte)
+                    if !is_control_data(byte) && !matches!(byte, 0x1c | 0x1e) =>
+                {
+                    return Err(ScreenError::InvalidModel);
+                }
+                _ => (1, 1),
+            };
+            budget.charge_all(&[(R::RawBytes, raw), (R::TextBytes, text)])?;
+        }
+        let mut standard = 0;
+        let mut hidden_work = 0;
+        for field in &fields {
+            budget.charge(R::Work, 1)?;
+            field.validate(&geometry)?;
+            if matches!(
+                field.continued,
+                ContinuedSegment::None | ContinuedSegment::First
+            ) {
+                standard += 1;
+            }
+            if field.attribute.non_display() {
+                hidden_work = limits.checked_add(R::Work, hidden_work, field.len)?;
+            }
+        }
+        for field in &fields {
+            budget.charge(R::Work, 1)?;
+            if field.progress.is_some_and(|n| n > standard) {
+                return Err(ScreenError::InvalidField);
+            }
+        }
+        // Cache initialization, every closure comparison and both pair writes are reserved before allocation.
+        let cache_work = limits.checked_product(R::Work, cells.len(), 2)?;
+        let pair_work = limits.checked_product(R::Work, twos, 2)?;
+        budget.charge_all(&[
+            (R::Work, cache_work),
+            (R::Work, pair_work),
+            (R::Work, hidden_work),
+            (R::Work, fields.len()),
+        ])?;
+        let mut hidden: Vec<bool> = cells.iter().map(|c| c.attribute.non_display()).collect();
+        for field in &fields {
+            if field.attribute.non_display() {
+                hidden[field.start..field.start + field.len].fill(true);
+            }
+        }
+        for (index, cell) in cells.iter().enumerate() {
+            if matches!(
+                cell.content,
+                CellContent::Glyph {
+                    columns: Columns::Two,
+                    ..
+                }
+            ) {
+                let mask = hidden[index] || hidden[index + 1];
+                hidden[index] = mask;
+                hidden[index + 1] = mask;
+            }
+        }
+        Ok(Self {
+            geometry,
+            cells,
+            fields,
+            hidden,
+        })
+    }
+    /// Expose checked physical dimensions without allowing mutation.
+    pub const fn geometry(&self) -> Geometry {
+        self.geometry
+    }
+    /// Declaration order is retained; no text or host-byte member is publicly borrowed.
+    pub fn fields(&self) -> &[FieldSpec] {
+        &self.fields
+    }
+    /// Publish through the shared mask before counting text costs or allocating output buffers.
+    pub fn snapshot(&self, limits: &ScreenLimits) -> Result<PublicScreen, ScreenError> {
+        let mut budget = Budget::new(*limits);
+        budget.charge_all(&[(R::Cells, self.cells.len()), (R::Fields, self.fields.len())])?;
+        for cell in self.public_cells() {
+            budget.charge(R::Work, 1)?;
+            if let Some(ch) = cell.content.semantic() {
+                budget.charge(R::TextBytes, ch.len_utf8())?;
+            }
+        }
+        // Emission and metadata copy work is reserved before either output Vec is allocated.
+        budget.charge_all(&[(R::Work, self.cells.len()), (R::Work, self.fields.len())])?;
+        Ok(PublicScreen {
+            geometry: self.geometry,
+            cells: self.public_cells().collect(),
+            fields: self.fields.clone(),
+        })
+    }
+    /// Future semantic consumers reuse this already-masked traversal rather than accessing private raw.
+    pub(super) fn public_cells(&self) -> impl Iterator<Item = PublicCell> + '_ {
+        PublicWalker {
+            screen: self,
+            position: 0,
+        }
+    }
+}
+
+/// A single content gate ensures hidden Trail and lead cells cannot take different public paths.
+struct PublicWalker<'a> {
+    screen: &'a Screen,
+    position: usize,
+}
+impl Iterator for PublicWalker<'_> {
+    type Item = PublicCell;
+    /// Mask before constructing any public glyph value; a hidden cell's original kind is not exposed.
+    fn next(&mut self) -> Option<Self::Item> {
+        let cell = self.screen.cells.get(self.position)?;
+        let content = if self.screen.hidden[self.position] {
+            PublicContent::Blank
+        } else {
+            match cell.content {
+                CellContent::Glyph { ch, columns, .. } => PublicContent::Glyph { ch, columns },
+                CellContent::Null => PublicContent::Null,
+                CellContent::Trail => PublicContent::Trail,
+                CellContent::Attribute => PublicContent::Attribute,
+                CellContent::ShiftOut => PublicContent::ShiftOut,
+                CellContent::ShiftIn => PublicContent::ShiftIn,
+                CellContent::Control(byte) => PublicContent::Control(byte),
+            }
+        };
+        self.position += 1;
+        Some(PublicCell {
+            content,
+            attribute: cell.attribute,
+        })
+    }
+    /// Exact remaining physical count lets bounded snapshot emission allocate once.
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        let n = self.screen.cells.len() - self.position;
+        (n, Some(n))
+    }
+}
+impl ExactSizeIterator for PublicWalker<'_> {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Privacy changes publication only; a later datastream still needs the original owned bytes.
+    #[test]
+    fn private_host_bytes_survive_hidden_publication() {
+        let limits = ScreenLimits::default();
+        let raw = RawGlyph::new(&[0xde, 0xad, 0xbe, 0xef]).unwrap();
+        let screen = Screen::new(
+            Geometry::new(1, 1, &limits).unwrap(),
+            vec![CellSpec {
+                content: CellContent::Glyph {
+                    ch: '秘',
+                    columns: Columns::One,
+                    raw,
+                },
+                attribute: DisplayAttribute::new(0x27).unwrap(),
+            }],
+            vec![],
+            &limits,
+        )
+        .unwrap();
+        assert_eq!(
+            screen.snapshot(&limits).unwrap().cells()[0].content,
+            PublicContent::Blank
+        );
+        let CellContent::Glyph { raw: retained, .. } = screen.cells[0].content else {
+            panic!("glyph shape changed");
+        };
+        assert_eq!(retained.bytes, [0xde, 0xad, 0xbe, 0xef]);
+        assert_eq!(retained.len(), 4);
+    }
+}

@@ -24,7 +24,7 @@ Twoの片側hidden、重なり欄、DBCS/Unicode複合、非表示色情報、�
       対象: 新規 `screen/field.rs`, `screen/mod.rs`, `tests/screen_fields.rs`, `tests/screen_field_acs.rs`, `tests/data/screen-field-*`（root追加ACS数値、D5） / 根拠: research F2/F6/F10/F12, design属性と欄
       依存: T1
       AC: AC1, AC2, AC4, AC5
-- [ ] T3: typed cell/owned Screen・span秘匿closureと公開snapshot walkerを追加する
+- [x] T3: typed cell/owned Screen・span秘匿closureと公開snapshot walkerを追加する
       対象: 新規 `screen/model.rs`, `screen/mod.rs`, `tests/screen_model.rs`, model整合に必要なfield/limits / 根拠: research F1–F4, design D2/D4, architecture PublicWalker
       依存: T2
       AC: AC1, AC2, AC5

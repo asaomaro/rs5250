@@ -29,3 +29,9 @@
 - 決定: self-check33上限はNone/Openだけへ修正し、DBCS3種は各最低/偶数長を優先する。後続self_check_hostは非空byte列をRawBytes/Work予算内で検算し、一律33制限を持たない。Unicode返却byte上限は実2octetを表すOption<u16>にする
 - 理由 / 代替案: 過去の設計より原典/実測が上位。長いDBCS自己検算を構造都合で拒否しない。Field/Screenの表示範囲・予算は別に維持し、検算の総和は法内で累積してoverflowを避ける
 - 影響: research/design/T2実装と直接目標を同期。旧blanket33変異を検出。design独立点検は上限2round実施済みのため3roundを作らず、変更規則はT2独立taskcheckと最終reviewへ渡す。数値証拠はmeasurement-evidenceのFieldMetadataFacts。FFW全65536の11flagも二runで追加確認した
+
+## D6: 実際の全走査をWorkへ計上し、Control診断も値を伏せる
+- 背景: T3ではfield検証/progress/hidden適用の3走査があり、cacheの初期化/closureとTwo書込も確保前に予算を予約する必要がある。Control inputはScreen構築前には任意u8を保持し得る
+- 決定: constructor Workを3n+3f+hidden範囲長合計+2Two、snapshotは2n+fとして前払い検査する。private/public ControlのDebugはbyteを出さず分類だけにする
+- 理由 / 代替案: allocation後にWork不足を知る経路を作らず、callback/外部counterを使わない。非表示前の構築inputの診断も本文/raw伏せという同じ規則で扱う
+- 影響: T3直接試験/変異/独立点検と両OS87試験で確認。T4もこのwalkerとcall-local予算を再利用し、別の秘匿判定を足さない
