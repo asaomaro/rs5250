@@ -23,3 +23,20 @@
 - 証拠: verification/t1-{linux,windows}.json。両OSのclient18binary/154件、同じcompiled testsのNode無し再実行154件が各0失敗。Linux pure/workspace checkと両OSclippy/examples成功。通常と再実行は合算しない
 - 補強: 本体変更後の全154件行列に続き、handoff testだけを要求値の大小両方向へ拡張し両OSで1件再実行（WindowsはNode無しも1件）。mutation10種を全て行動失敗で検出し復元、Linux connection12件と6service認証1件が復元後成功。fmt成功。内部独立点検R1/R2は各0件
 - 限界/引継ぎ: 本taskはnative業務接続/GUIの証明ではない。T3でeffective capをpure preflightへも適用し、2itemのtemporary expectを撤去する。Windows OS由来write stallは未確認のまま
+
+## D5: serviceのprefixと結果の区別を明示する
+- 原典: rootが実ACS bundled RemoteCommandImplRemote::runServiceProgram、ServiceProgramCall::run、ProgramParameterを開き、error/return Output専用とsigned VRM閾値/248/7/all-referenceを再確認した。独自scratch helperを2fresh JVMで実行し36条件が一致した（verification/t2-source-service-abi.json）。low-level wrapperの観測でありpublic VRM admissionの実行証明ではない
+- Null: Source default nullのpass type1をnativeへ暗黙持込せず、明示Reference2で計測し直した。DS>=6はformat2、Source DS5だけ強制1。nativeは既決の通りDS<6 nullをUnsupportedとする。通常testにJava/vendorを必須化しない
+- 結果: host RC!=0はraw CallReplyに残し業務値なし。RC0でも未知envelope/不正mapping/幅はrawを保持したtyped失敗とする。API bytesAvailable!=0ではAPI領域の数値を保持してreturned値なし。API成功時のみVoidまたはinteger/errnoを解釈する。provided/available/errnoの値から未規定の業務成功を推定しない
+- 影響: pure PreparedService/ServiceReplyPlanが通常PreparedRequest/CallReplyを利用し、後続clientは同じ単一期限内で解釈する。prefix/name/procedureの秘密はcloneせず所有移譲し、metadataの容量も呼出し予算へ算入する
+
+## D6: T2初回検証の停止点と補強を残す
+- 観測: 初回Linux pure18binary/113件は0失敗/0ignored。続くpureclippyがconstant chunks_exact_mutの1件で停止した。compiler/testの失敗と混ぜず、as_chunks_mut::<4>()へ直して再検証する。root原典geometry照合はSource36条件のうちnative32一致/DS5 Null4拒否であり実通信の証明ではない
+- 補強: rootの差分読解で、return formatの通常試験がenumへのTryFromを検査する一方、wire_value期待値を同じproducerから取っていた。wire0/3と容量4/8を定数で直接検証してからmutationを行う。独立点検とは別のroot検証であり、その件数へ混ぜない
+- 影響: Source.freezeを維持して独立R1結果を先に記録し、その後上記だけを直す。設計/公開scopeは変えず、初回失敗を成功結果へ上書きしない
+
+## D7: T2 pure ABIとraw keeperを検証して着地する
+- 実装/所有: PreparedServiceのinto_partsはServiceReplyPlan/BindableRequestをnoallocでmoveし、ServiceReplyPlanが通常ReplyPlanを単一所有する。ProcedureName/入力をmoveし、固定targetとuser名のjob codec/7prefix/全引数/metadata/frame/論理量/累積保持量を新規heap確保前に検査する。typed解釈はzeroizing stack23+8で行い、失敗してもCallReplyを保持する
+- 証拠: verification/t2-{linux,windows}.json。両OSともpure18binary/113件、client19binary/162件、Node無しcompiled client19binary/162件が各0失敗/0ignored。両構成clippy/examples、Linux fmt/pure/workspace check成功。pureはclientに内包され、Node無しも同じ試験の再実行なので合算しない
+- 反証/点検: t2-mutations.jsonの12種を全て行動試験の失敗で検出し、原文復元後program_service8件が成功。wire0/3・容量4/8、Output専用、空引数alignment、Reference、capability、API拒否、errno、幅、user output mapping、固定target先行拒否を対象とした。独立R1/R2は各0件。初回clippy停止/root試験補強はD6/t2-initial-checkに別記した
+- 限界/引継ぎ: これはpure ABI契約でありnative業務接続/GUI/全consumerの証明ではない。T3/T4で同じ認証済みsocket/guard/単一期限へ結線し、後続親統合で実機を検証する。Windows OS由来write stallとmac実機は未確認のまま

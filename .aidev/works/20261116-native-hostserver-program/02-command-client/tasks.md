@@ -28,7 +28,7 @@ Linux/Windows各pure/client package試験・clippy・workspace型検査、compil
       対象: `crates/hostserver/src/client/{bootstrap,connection,error}.rs` `bootstrap::connect`/`Connection`/`FramedConnection`/`frame::receive`/tests — research A2/A3、architecture C10、子01 D12/D15
       依存: なし
       AC: AC1, AC5, AC6
-- [ ] T2: pure `program::service` でQZRUCLSPのnative plan/結果を実装する。7prefix/Output error8/return4or8/16byte alignment/ReferenceとValue32/VRM別引数制限とnullを先行検査し、通常PreparedRequestとCallReplyへ接続する。API拒否/errno/typed失敗時もrawを保持する
+- [x] T2: pure `program::service` でQZRUCLSPのnative plan/結果を実装する。7prefix/Output error8/return4or8/16byte alignment/ReferenceとValue32/VRM別引数制限とnullを先行検査し、通常PreparedRequestとCallReplyへ接続する。API拒否/errno/typed失敗時もrawを保持する
       対象: 新規`crates/hostserver/src/program/service.rs`、既存`program::{names,values,wire}`/tests — research F8..F10/N3/L6、実`RemoteCommandImplRemote::runServiceProgram`/`ServiceProgramCall::run`、architecture C5
       依存: なし
       AC: AC1, AC2, AC3, AC6

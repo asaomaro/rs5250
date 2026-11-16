@@ -1,0 +1,24 @@
+{
+  "linux_pure": {
+    "binaries": 18,
+    "passed": 113,
+    "failed": 0,
+    "ignored": 0
+  },
+  "next_stage": {
+    "stage": "pure_clippy",
+    "exit": 101,
+    "diagnostics": 1,
+    "lint": "clippy::chunks_exact_to_as_chunks",
+    "location": "program/service.rs formats loop",
+    "fix": "as_chunks_mut::<4>().0.iter_mut()"
+  },
+  "root_test_strengthening": "direct literal assertions for wire0/3 and output4/8; independent checks recorded separately",
+  "source_geometry": {
+    "conditions": 36,
+    "matches_native_assertions": 32,
+    "old_ds_null_unsupported": 4,
+    "fresh_jvm_runs": 2,
+    "live": false
+  }
+}

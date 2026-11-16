@@ -1,0 +1,11 @@
+{
+  "source_restored": true,
+  "restored_linux_program_service": {
+    "passed": 8,
+    "failed": 0,
+    "ignored": 0
+  },
+  "independent_taskcheck_rounds": 2,
+  "independent_findings": 0,
+  "scope": "pure native service ABI and results only; business/socket/UI verification remains later"
+}

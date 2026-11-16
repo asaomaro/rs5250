@@ -109,6 +109,10 @@ impl ProcedureName {
             ccsid,
         })
     }
+    /// Transfer an already validated procedure into its ABI input without duplicating secret bytes.
+    pub(super) fn into_bytes(self) -> SecretBytes {
+        self.bytes
+    }
     /// Borrow the complete terminated encoding explicitly.
     pub fn expose(&self) -> &[u8] {
         self.bytes.expose()

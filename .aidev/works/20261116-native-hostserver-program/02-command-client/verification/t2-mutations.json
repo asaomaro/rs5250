@@ -1,0 +1,80 @@
+{
+  "planned": 12,
+  "detected": 12,
+  "source_restored": true,
+  "scope": "one reversible production mutation at a time; compile errors do not count",
+  "results": [
+    {
+      "mutation": "integer_wire_one",
+      "test": "native_return_formats_reject_the_old_integer_one_alias",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "integer_capacity_four",
+      "test": "native_return_formats_reject_the_old_integer_one_alias",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "align_empty_prefix",
+      "test": "thirty_six_abi_geometries_have_32_native_matches_and_four_old_ds_null_rejections",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "error_is_input",
+      "test": "thirty_six_abi_geometries_have_32_native_matches_and_four_old_ds_null_rejections",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "reference_format_one",
+      "test": "thirty_six_abi_geometries_have_32_native_matches_and_four_old_ds_null_rejections",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "skip_service_admission",
+      "test": "service_vrm_value32_reference_and_total_wrapper_caps_are_checked_before_allocating",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "api_refusal_inverted",
+      "test": "integer_errno_api_refusal_host_refusal_and_void_are_distinct_raw_kept_results",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "errno_uses_integer",
+      "test": "integer_errno_api_refusal_host_refusal_and_void_are_distinct_raw_kept_results",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "error_width_ignored",
+      "test": "malformed_typed_prefixes_keep_raw_and_do_not_publish_partial_values",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "user_output_prefix_exposed",
+      "test": "user_outputs_keep_original_indices_after_wrapper_prefixes_and_reuse_same_reply_plan",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "target_late_admission",
+      "test": "service_storage_metadata_frame_and_logical_caps_are_preflighted_together",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "mapping_prefix_wrong",
+      "test": "integer_errno_api_refusal_host_refusal_and_void_are_distinct_raw_kept_results",
+      "exit": 101,
+      "behavioral_test_failed": true
+    }
+  ]
+}

@@ -5,6 +5,7 @@ pub mod limits;
 pub mod messages;
 pub mod names;
 pub mod rle;
+pub mod service;
 pub mod values;
 pub mod wire;
 use crate::secret::SecretBytes;

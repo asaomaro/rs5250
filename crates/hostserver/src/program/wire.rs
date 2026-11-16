@@ -326,6 +326,16 @@ fn record_plan(parameter: &Parameter, ds: u16, limits: &ProgramLimits) -> Result
         compressed: false,
     })
 }
+/// Reuse the request owner's compression/trim decision during higher-level ABI preflight.
+pub(super) fn parameter_record_length(
+    parameter: &Parameter,
+    ds: u16,
+    limits: &ProgramLimits,
+) -> Result<usize> {
+    12usize
+        .checked_add(record_plan(parameter, ds, limits)?.body)
+        .ok_or_else(|| ErrorKind::Overflow.into())
+}
 /// Borrow only an explicitly input-bearing parameter; output and null contribute no data bytes.
 fn parameter_input(parameter: &Parameter) -> &[u8] {
     match parameter {
@@ -334,7 +344,7 @@ fn parameter_input(parameter: &Parameter) -> &[u8] {
     }
 }
 /// Encode ten complete bytes without truncation or implicit Unicode normalization.
-fn encoded_name(codec: StrictCodec, text: &str) -> Result<Zeroizing<[u8; 10]>> {
+pub(super) fn encoded_name(codec: StrictCodec, text: &str) -> Result<Zeroizing<[u8; 10]>> {
     let length = codec.encoded_len(text).map_err(text_error)?;
     let remaining = 10usize.checked_sub(length).ok_or(ErrorKind::InvalidName)?;
     let mut space = Zeroizing::new([0u8; 8]);
