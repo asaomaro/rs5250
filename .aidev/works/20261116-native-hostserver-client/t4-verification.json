@@ -1,0 +1,187 @@
+{
+  "scope": "T4 synthetic loopback auth and independent numeric source facts; no live authentication success claim",
+  "linux": {
+    "scope": "hostserver T4 current source; client and no-default are distinct feature configurations, not disjoint test totals",
+    "stages": [
+      {
+        "stage": "fmt",
+        "exit": 0
+      },
+      {
+        "stage": "client_examples",
+        "exit": 0
+      },
+      {
+        "stage": "client_test",
+        "exit": 0,
+        "binaries": 10,
+        "passed": 81,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "client_clippy",
+        "exit": 0
+      },
+      {
+        "stage": "pure_examples",
+        "exit": 0
+      },
+      {
+        "stage": "pure_test",
+        "exit": 0,
+        "binaries": 10,
+        "passed": 54,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "workspace_check",
+        "exit": 0
+      },
+      {
+        "stage": "pure_tree",
+        "exit": 0,
+        "io_dependency_names_absent": true
+      }
+    ]
+  },
+  "windows": {
+    "stages": [
+      [
+        "fetch",
+        "0"
+      ],
+      [
+        "examples",
+        "0"
+      ],
+      [
+        "clippy",
+        "0"
+      ],
+      [
+        "test",
+        "0"
+      ]
+    ],
+    "ordinary": {
+      "binaries": 10,
+      "passed": 81,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free": {
+      "binaries": 10,
+      "passed": 81,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free_executables": 10
+  },
+  "linux_node_free": {
+    "scope": "compiled hostserver client feature tests, isolated empty PATH; same tests replayed, not additional coverage",
+    "executables": 10,
+    "passed": 81,
+    "failed": 0,
+    "ignored": 0,
+    "rows": [
+      {
+        "binary": "client_auth-15a81926dd0a6182",
+        "exit": 0,
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "handshake_request_contracts-4887fbd64cc889e3",
+        "exit": 0,
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "hostserver_probe-5890803fc5298585",
+        "exit": 0,
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "client_attributes-93487012e3f592a1",
+        "exit": 0,
+        "passed": 7,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "portmap-9f35df6596cf83fa",
+        "exit": 0,
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "ts5250_hostserver-acc2cb128fabdaff",
+        "exit": 0,
+        "passed": 16,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "probe_contracts-cecc6607b4959aba",
+        "exit": 0,
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "handshake_reply_contracts-d6aa58a50ba950bd",
+        "exit": 0,
+        "passed": 11,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "wire_contracts-eefb2cecc89e87b1",
+        "exit": 0,
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "auth_contracts-f22c12696278f71f",
+        "exit": 0,
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      }
+    ]
+  },
+  "mutations": {
+    "receipt": "t4-mutation-results.json",
+    "runtime_detected": 12,
+    "compile_failures": 0,
+    "restored_bytes": true
+  },
+  "unconfirmed": [
+    "live native host authentication",
+    "live TLS",
+    "macOS hardware",
+    "native OS-origin partial writes on Windows"
+  ],
+  "source_sha256": {
+    "Cargo.lock": "d2020b94dd56d96a20515cc566659257d48ffe9998ff721dec822b2894b1d51a",
+    "crates/hostserver/Cargo.toml": "2ad413c879e6a89275748612777793fb9db235e01361defea4c99e1765517a81",
+    "crates/hostserver/src/client/connection.rs": "9f127c61243d376c0618b9e1af1f5278c5c71ebb5fcc1b9c2b09cf1d4787f7c0",
+    "crates/hostserver/src/client/dns.rs": "e29a42886de7bc1fba5313a588a9eb7ff1acdacf4d225ef717f2afe79481cc7c",
+    "crates/hostserver/src/client/frame.rs": "d157d03e67828d9a9795772a653e4bf580be4371627abbf094993db29c456776",
+    "crates/hostserver/src/client/mod.rs": "62cd289ff5855d0a0c7e981208a075acdb0d79129c20f93913f790c0cc630671",
+    "crates/hostserver/src/client/error.rs": "755e2f2dc5a1e3f785f0fe7c678e29da3ff6df7a81c7d72d5c65204426afd394",
+    "crates/hostserver/src/client/bootstrap.rs": "e48a2e049d69630f94fa68e1a2a350a0152bfa53a0e82b1064264e69fbdb1894",
+    "crates/hostserver/src/client/config.rs": "56dcf0bab5bfbacd9cce4f50c80f921b3f6e599d85dd8147d9f87555fa87b11c",
+    "crates/hostserver/src/client/transport.rs": "0d2eb6b67b5a73674c44db75aa63d18c471b4a9dcdea926cbd66d2338a386594",
+    "crates/hostserver/tests/client_auth.rs": "b4764893da362056a3d0ce3d9647ade1f9d087acf37b90c4e51d2a412902cfb8",
+    "crates/hostserver/tests/client_attributes.rs": "cb293e92d2a6aa8204a28bdbe977086512aab2cd5bb3965086153151b2dec22f"
+  }
+}

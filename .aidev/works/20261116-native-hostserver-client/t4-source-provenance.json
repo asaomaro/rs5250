@@ -1,0 +1,18 @@
+{
+  "scope": "synthetic source facts only; no live host or credentials",
+  "reference": "ACS bundled jt400 21.0.6",
+  "fresh_jvms_per_probe": 2,
+  "endjob_services": 4,
+  "factor_rows_per_jvm": 48,
+  "data_owners": [
+    {
+      "owner": "crates/hostserver/tests/data/client_close_correlation.json",
+      "sha256": "13da452525a1947b0ba2c7aec8412a44245a96f35d4319eb43336cc19abe3402"
+    },
+    {
+      "owner": "crates/hostserver/tests/data/client_factor_capability.json",
+      "sha256": "c1876a59a329721d6b5f431733776126bae85e37d9197b91c0d0cc8de887cb29"
+    }
+  ],
+  "note": "rows/repetitions are observations, not Rust test counts; old work-file locations superseded during T4"
+}

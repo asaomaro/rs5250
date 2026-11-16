@@ -47,3 +47,6 @@ events:
   - { ts: 2026-11-16T14:34:03Z, phase: tasks, event: doccheck, metrics: { stage: start, phase: tasks, mode: delegated, size: 7392 } }
   - { ts: 2026-11-16T14:35:18Z, phase: tasks, event: doccheck, metrics: { stage: report, phase: tasks, findings: 0 } }
   - { ts: 2026-11-16T14:35:18Z, phase: tasks, event: approved, metrics: { tasks_planned: 7, tasks_anchored: 7, doc_check_rounds: 2, doc_check_findings: 0, doc_check_mode: delegated, ac_total: 6, ac_covered: 6, tasks_no_ac: 0, tasks_ac_none: 0 } }
+  - { ts: 2026-11-16T14:35:19Z, phase: coding, event: start }
+  - { ts: 2026-11-16T14:55:14Z, phase: coding, event: taskcheck, metrics: { stage: start, task: T4, mode: delegated } }
+  - { ts: 2026-11-16T14:56:19Z, phase: coding, event: taskcheck, metrics: { stage: report, task: T4, findings: 0 } }

@@ -274,6 +274,22 @@ fn index(target: Target) -> usize {
 fn invalid() -> ClientError {
     ClientError::new(K::InvalidConfig, Phase::Prepare, Delivery::NotSent)
 }
+/// Prepare discards its readiness bytes; bootstrap always requests another fresh seed (20261116-native-hostserver-client D22/D24).
+pub(crate) fn entropy(phase: Phase, delivery: Delivery) -> Result<crate::auth::Seed, ClientError> {
+    entropy_with(phase, delivery, |bytes| {
+        getrandom::fill(bytes).map_err(|_| ())
+    })
+}
+/// Own the buffer before invoking an RNG, including a partially written failure result.
+fn entropy_with(
+    phase: Phase,
+    delivery: Delivery,
+    fill: impl FnOnce(&mut [u8]) -> Result<(), ()>,
+) -> Result<crate::auth::Seed, ClientError> {
+    let mut bytes = zeroize::Zeroizing::new([0u8; 8]);
+    fill(&mut bytes[..]).map_err(|_| ClientError::new(K::Entropy, phase, delivery))?;
+    Ok(crate::auth::Seed::new(*bytes))
+}
 /// Absolute monotonic deadline; stage limits cannot extend an overall conversation.
 #[derive(Clone, Copy)]
 pub(crate) struct Deadline(tokio::time::Instant);
@@ -345,5 +361,28 @@ mod tests {
                 .unwrap(),
             0
         );
+    }
+    /// Controlled input makes failure classification and one fresh allocation per call observable without weakening production RNG.
+    #[test]
+    fn entropy_failure_is_fixed_and_success_is_not_cached() {
+        let error = entropy_with(Phase::Prepare, Delivery::NotSent, |bytes| {
+            bytes.fill(0x5a);
+            Err(())
+        })
+        .unwrap_err();
+        assert_eq!(error.kind(), K::Entropy);
+        assert_eq!(error.phase(), Phase::Prepare);
+        assert_eq!(error.delivery(), Delivery::NotSent);
+        assert!(!format!("{error:?}").contains("5a"));
+        let calls = std::cell::Cell::new(0u8);
+        let fill = |bytes: &mut [u8]| {
+            calls.set(calls.get() + 1);
+            bytes.fill(calls.get());
+            Ok(())
+        };
+        let first = entropy_with(Phase::Seed, Delivery::NotSent, fill).unwrap();
+        let second = entropy_with(Phase::Seed, Delivery::NotSent, fill).unwrap();
+        assert_eq!(calls.get(), 2);
+        assert!(first.expose() != second.expose());
     }
 }

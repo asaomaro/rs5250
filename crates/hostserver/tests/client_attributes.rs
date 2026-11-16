@@ -31,7 +31,7 @@ async fn request(stream: &mut (impl AsyncRead + Unpin)) -> Vec<u8> {
     stream.read_exact(&mut bytes[20..]).await.unwrap();
     bytes
 }
-/// Independently check raw attribute0 then EndJob1, including its empty template and no reply exchange.
+/// Independently check raw attribute0 then EndJob0, including its empty template and no reply exchange.
 async fn conversation(stream: &mut (impl AsyncRead + AsyncWrite + Unpin)) {
     let attr = request(stream).await;
     assert!(attr[6..8] == [224, 9] && attr[12..16] == [0, 0, 0, 0]);
@@ -41,7 +41,7 @@ async fn conversation(stream: &mut (impl AsyncRead + AsyncWrite + Unpin)) {
         tokio::task::yield_now().await;
     }
     let close = request(stream).await;
-    assert!(close.len() == 20 && close[12..20] == [0, 0, 0, 1, 0, 0, 112, 6]);
+    assert!(close.len() == 20 && close[12..20] == [0, 0, 0, 0, 0, 0, 112, 6]);
     // The peer deliberately sends no EndJob acknowledgement.
     let mut byte = [0; 1];
     assert_eq!(

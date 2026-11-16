@@ -30,7 +30,7 @@
       依存: T2
       AC: AC2, AC3, AC4, AC5
       検証: default/client機能、Client::prepare/attributesをloopback TCP/mapper/TLSで完結。絶対名DNSのUDP/TCPとscope cleanup、明示port mapper bypass、CA/name拒否/timeout/no fallback、fragment/header上限before body/EOF/corr、当初EndJob1（F11/D21で撤回、T4でraw0へ訂正）のno-ack close。caller runtimeで内部runtime/spawn cleanup無し。future Drop/失敗後closed、秘密error非露出。未使用skeleton/stub/dead_code抑制を作らない
-- [ ] T4: sign-onと6service seed/start認証、所有Connectionを実装する
+- [x] T4: sign-onと6service seed/start認証、所有Connectionを実装する
       対象: `src/client/{bootstrap,connection,mod,error,transport,config}.rs`, `Cargo.toml`/`Cargo.lock`, `tests/client_auth.rs`, 既存`tests/client_attributes.rs`, t4-close/factor数値のtests/data単一owner化、H0 `auth::password_substitute`, `handshake::encode_*/decode_*` / 根拠: research F4/F5/F9/A2/A3、design bootstrap、architecture credential consumer
       依存: T3
       AC: AC1, AC2, AC3, AC4, AC5

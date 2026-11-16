@@ -4328,6 +4328,7 @@ name = "ts5250-hostserver"
 version = "0.1.0"
 dependencies = [
  "des",
+ "getrandom 0.4.3",
  "hickory-resolver",
  "hmac",
  "pbkdf2",

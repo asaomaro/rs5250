@@ -155,3 +155,15 @@
 - 決定: T4の対象にpeer固定のtransport、RNG準備のconfig/Cargo、旧匿名試験の相関訂正、数値fixture単一owner化を明示する。依存とACは変えず7task構成を維持する
 - 理由 / 代替案: 誤った終了1を別未処理backlogへ隠さず、最初のclient-auth実consumerのtaskで直す。既存commitは書換えない
 - 影響: tasks再点検/strict/再承認後、上流訂正をlocal checkpointしてclean確認しT4へ進む。coding追加探索累計7
+
+## D27: 選択peerは明示accessorだけに公開する
+- 背景: T4 Connectionがselected peerを所有し、authorからunused fieldを作らずcallerが調べる用途の確認があった
+- 決定: service()とpeer_ip()->IpAddrを安全な型付き識別情報の明示accessorとして提供する。Debug/Display/errorや自動Serializeへは出さない（Serializeを実装しない）。実closeのためだけの冗長なpeer再照合は追加しない
+- 理由 / 代替案: DNSから実際に選んだ接続先を利用側が能動的に診断できる。既存designのselected-peer所有の範囲であり、未実装business操作や旧API互換入口ではない
+- 影響: 公開手順/通常試験でexplicit exposureとimplicit redactionを区別する。数値fixtureはtests/dataへ移しworkのt4-source-provenanceへ単一owner/hashを残した。追加探索無し累計7
+
+## D28: T4の認証consumerと原典で訂正した終了規則を両OSで検証する
+- 背景: sign-on/全6serviceの認証、fresh乱数、peer固定、raw0終了を実装した。内部authorのpeer accessor照会1件を予定外探索へ保守的に加算し累計8とする
+- 決定: F11の数値をtests/dataの単一ownerへ移し、元workには来歴/hashだけを保持する。公開loopback8/private4の追加で全81試験、pure54試験。Windowsの同81試験とNode無しreplayは成功した。Sourceの48条件/4終了行は試験件数へ加算しない
+- 理由 / 代替案: KDFで初めて判明するDES非適合passwordはローカルInvalidConfig/Authenticate/NotSentとし、受信InvalidFrameへ混同しない。秘密はsend完了後、reply待機前にdropする。getrandom readinessは同期prepareで消去し、接続seedとして使い回さない
+- 影響: T4固有の12変異は全てcompile後のruntime失敗で検出しbyte復元した。実機認証はT7、通常試験は合成loopbackだけ。正式test/reviewは未実施

@@ -126,3 +126,17 @@ pub(crate) fn codec(error: crate::error::Error, phase: Phase, delivery: Delivery
     };
     ClientError::new(kind, phase, delivery)
 }
+
+/// Local credential admission is not evidence of a malformed received frame.
+pub(crate) fn authentication(error: crate::error::Error, phase: Phase) -> ClientError {
+    use crate::error::ErrorKind as E;
+    let kind = match error.kind() {
+        E::AllocationFailed => ClientErrorKind::Allocation,
+        E::UnsupportedLevel | E::UnsupportedFactor | E::UnsupportedService => {
+            ClientErrorKind::UnsupportedCapability
+        }
+        E::FrameLimit | E::ParameterLimit | E::DiagnosticLimit => ClientErrorKind::Limit,
+        _ => ClientErrorKind::InvalidConfig,
+    };
+    ClientError::new(kind, phase, Delivery::NotSent)
+}

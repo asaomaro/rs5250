@@ -75,6 +75,98 @@ impl FramedConnection {
         })
     }
 }
+impl FramedConnection {
+    /// EndJob is a fresh raw-zero request, not a normal-correlation exchange (20261116-native-hostserver-client F11/D24).
+    pub(crate) async fn close(
+        &mut self,
+        service: Option<crate::handshake::CloseService>,
+        deadline: Deadline,
+    ) -> Result<(), ClientError> {
+        if let Some(service) = service {
+            let limits = self.limits;
+            self.begin_raw(
+                0,
+                |correlation| crate::handshake::encode_close(service, correlation, limits),
+                deadline,
+                Phase::Close,
+            )
+            .await?
+            .shutdown()
+            .await
+        } else {
+            let mut stream = self
+                .stream
+                .take()
+                .ok_or_else(|| ClientError::new(K::Closed, Phase::Close, Delivery::NotSent))?;
+            deadline
+                .run(Phase::Close, Delivery::NotSent, async {
+                    stream
+                        .shutdown()
+                        .await
+                        .map_err(|e| io_error(e, Phase::Close, Delivery::NotSent))
+                })
+                .await
+        }
+    }
+}
+/// An authenticated service owns its stream and reply; neither credentials nor an RNG seed are retained.
+pub struct Connection {
+    framed: FramedConnection,
+    service: crate::handshake::Service,
+    peer: std::net::IpAddr,
+    metadata: crate::handshake::StartServiceReply,
+    close_timeout: std::time::Duration,
+}
+impl Connection {
+    /// Only a successful bootstrap can construct a public connection.
+    pub(crate) fn new(
+        framed: FramedConnection,
+        service: crate::handshake::Service,
+        peer: std::net::IpAddr,
+        metadata: crate::handshake::StartServiceReply,
+        close_timeout: std::time::Duration,
+    ) -> Self {
+        Self {
+            framed,
+            service,
+            peer,
+            metadata,
+            close_timeout,
+        }
+    }
+    /// Explicitly borrow the already validated reply; implicit formatting never exposes its identifiers.
+    pub fn metadata(&self) -> &crate::handshake::StartServiceReply {
+        &self.metadata
+    }
+    /// Inspect the typed service without revealing connection identifiers.
+    pub const fn service(&self) -> crate::handshake::Service {
+        self.service
+    }
+    /// Explicitly inspect the selected address; it is never included in Debug, errors or automatic serialization.
+    pub const fn peer_ip(&self) -> std::net::IpAddr {
+        self.peer
+    }
+    /// Consume the connection for bounded local close, without claiming that the remote job acknowledged termination.
+    pub async fn close(mut self) -> Result<(), ClientError> {
+        use crate::handshake::{CloseService, Service};
+        let service = match self.service {
+            Service::Central => Some(CloseService::Central),
+            Service::Database => Some(CloseService::Database),
+            Service::Command => Some(CloseService::Command),
+            Service::File | Service::Print | Service::DataQueue => None,
+        };
+        self.framed
+            .close(service, Deadline::after(self.close_timeout))
+            .await
+            .map_err(|e| e.at_least(Delivery::ReplyReceived))
+    }
+}
+impl std::fmt::Debug for Connection {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Connection { redacted }")
+    }
+}
+
 pub(crate) struct Exchange<'a> {
     owner: &'a mut FramedConnection,
     stream: Option<Stream>,

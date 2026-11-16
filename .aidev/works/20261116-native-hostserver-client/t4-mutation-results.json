@@ -1,0 +1,99 @@
+{
+  "platform": "linux-wsl",
+  "scope": "T4 new rules; one mutation at a time; synthetic loopback and private deterministic seams only",
+  "mutations": [
+    {
+      "mutation": "endjob_raw_zero",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "signed_version",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "capability_indicator_or",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "capability_version_boundary",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "signon_factor_admission",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "general_factor_admission",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "local_credential_error",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "rng_failure_propagation",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "rng_output_not_fixed",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "prepare_readiness_required",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "tls_original_name",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "unconfirmed_endjob_not_emitted",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    }
+  ],
+  "restored_bytes": true,
+  "source_sha256": {
+    "bootstrap.rs": "e48a2e049d69630f94fa68e1a2a350a0152bfa53a0e82b1064264e69fbdb1894",
+    "connection.rs": "9f127c61243d376c0618b9e1af1f5278c5c71ebb5fcc1b9c2b09cf1d4787f7c0",
+    "config.rs": "56dcf0bab5bfbacd9cce4f50c80f921b3f6e599d85dd8147d9f87555fa87b11c",
+    "error.rs": "755e2f2dc5a1e3f785f0fe7c678e29da3ff6df7a81c7d72d5c65204426afd394",
+    "mod.rs": "62cd289ff5855d0a0c7e981208a075acdb0d79129c20f93913f790c0cc630671",
+    "transport.rs": "0d2eb6b67b5a73674c44db75aa63d18c471b4a9dcdea926cbd66d2338a386594"
+  }
+}

@@ -87,13 +87,18 @@ impl AsyncWrite for Stream {
         }
     }
 }
+/// Chosen peer stays explicit so a later service bootstrap cannot silently rerun DNS selection.
+pub(crate) struct Opened {
+    pub(crate) stream: Stream,
+    pub(crate) peer: IpAddr,
+}
 /// Drop every failed candidate, selecting another only before any TCP connection has been established.
 pub(crate) async fn open(
     config: &ClientConfig,
     dns: Option<&Prepared>,
     target: Target,
     overall: Deadline,
-) -> Result<Stream, ClientError> {
+) -> Result<Opened, ClientError> {
     let addresses = if let Some(ip) = config.host.ip() {
         vec![ip]
     } else {
@@ -101,6 +106,24 @@ pub(crate) async fn open(
             .resolve(&config.host, overall.stage(config.timeouts.dns()))
             .await?
     };
+    open_addresses(config, &addresses, target, overall).await
+}
+/// A service conversation must keep the sign-on peer even when its port is discovered independently.
+pub(crate) async fn open_pinned(
+    config: &ClientConfig,
+    peer: IpAddr,
+    target: Target,
+    overall: Deadline,
+) -> Result<Opened, ClientError> {
+    open_addresses(config, &[peer], target, overall).await
+}
+/// The shared selection/security path gives pinned and first-contact sockets identical admission rules.
+async fn open_addresses(
+    config: &ClientConfig,
+    addresses: &[IpAddr],
+    target: Target,
+    overall: Deadline,
+) -> Result<Opened, ClientError> {
     let selection = config.selection(target);
     let first_port = match selection {
         PortSelection::Discover => config.mapper_port,
@@ -112,7 +135,7 @@ pub(crate) async fn open(
         Phase::Tcp
     };
     let (first, ip) = first_tcp(
-        &addresses,
+        addresses,
         first_port.get(),
         overall.stage(config.timeouts.tcp()),
         phase,
@@ -158,7 +181,10 @@ pub(crate) async fn open(
         first
     };
     match &config.security {
-        Security::Plaintext => Ok(Stream::Plain(socket)),
+        Security::Plaintext => Ok(Opened {
+            stream: Stream::Plain(socket),
+            peer: ip,
+        }),
         Security::Tls(tls) => {
             let name = rustls::pki_types::ServerName::try_from(config.host.name().to_owned())
                 .map_err(|_| ClientError::new(K::InvalidConfig, Phase::Tls, Delivery::NotSent))?;
@@ -174,7 +200,10 @@ pub(crate) async fn open(
                         .map_err(|_| ClientError::new(K::Tls, Phase::Tls, Delivery::NotSent))
                 })
                 .await?;
-            Ok(Stream::Tls(Box::new(stream)))
+            Ok(Opened {
+                stream: Stream::Tls(Box::new(stream)),
+                peer: ip,
+            })
         }
     }
 }
@@ -218,4 +247,95 @@ pub(crate) fn io_error(error: io::Error, phase: Phase, delivery: Delivery) -> Cl
         _ => K::Connect,
     };
     ClientError::new(kind, phase, delivery)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::client::{Host, TlsTrust};
+    use std::{num::NonZeroU16, sync::Arc, time::Duration};
+    /// Pinned transport does not consult the configured hostname, but TLS still verifies that original name.
+    #[tokio::test]
+    async fn pinned_peer_bypasses_dns_without_replacing_tls_verification_name() {
+        for name in [
+            "no-resolution.example.test",
+            "localhost",
+            "wrong.example.test",
+        ] {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let port = listener.local_addr().unwrap().port();
+            let plain = name == "no-resolution.example.test";
+            let allowed = name != "wrong.example.test";
+            let peer = tokio::spawn(async move {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                if plain {
+                    let mut byte = [0; 1];
+                    assert_eq!(socket.read(&mut byte).await.unwrap(), 0);
+                } else {
+                    let tls = rustls::ServerConfig::builder_with_provider(Arc::new(
+                        rustls::crypto::ring::default_provider(),
+                    ))
+                    .with_safe_default_protocol_versions()
+                    .unwrap()
+                    .with_no_client_auth()
+                    .with_single_cert(
+                        vec![rustls::pki_types::CertificateDer::from(
+                            include_bytes!("../../tests/data/client_tls/server.der").to_vec(),
+                        )],
+                        rustls::pki_types::PrivateKeyDer::try_from(
+                            include_bytes!("../../tests/data/client_tls/server-key.der").to_vec(),
+                        )
+                        .unwrap(),
+                    )
+                    .unwrap();
+                    let result = tokio_rustls::TlsAcceptor::from(Arc::new(tls))
+                        .accept(socket)
+                        .await;
+                    if allowed {
+                        let mut socket = result.unwrap();
+                        let mut byte = [0; 1];
+                        let result = socket.read(&mut byte).await;
+                        assert!(matches!(result, Ok(0)) || result.is_err());
+                    } else {
+                        assert!(result.is_err());
+                    }
+                }
+            });
+            let cfg = if plain {
+                ClientConfig::plaintext(Host::new(name).unwrap())
+            } else {
+                ClientConfig::tls(
+                    Host::new(name).unwrap(),
+                    TlsTrust::from_der(&[
+                        include_bytes!("../../tests/data/client_tls/ca.der").to_vec()
+                    ])
+                    .unwrap(),
+                )
+                .unwrap()
+            }
+            .with_signon_port(PortSelection::Explicit(NonZeroU16::new(port).unwrap()));
+            let ip = IpAddr::V4(std::net::Ipv4Addr::LOCALHOST);
+            let result = open_pinned(
+                &cfg,
+                ip,
+                Target::Signon,
+                Deadline::after(Duration::from_secs(3)),
+            )
+            .await;
+            if allowed {
+                let opened = result.unwrap();
+                assert_eq!(opened.peer, ip);
+                drop(opened);
+            } else {
+                match result {
+                    Err(error) => assert_eq!(error.kind(), K::Tls),
+                    Ok(_) => panic!("original TLS name was ignored"),
+                }
+            }
+            tokio::time::timeout(Duration::from_secs(3), peer)
+                .await
+                .unwrap()
+                .unwrap();
+        }
+    }
 }
