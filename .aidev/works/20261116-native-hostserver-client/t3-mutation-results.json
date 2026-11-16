@@ -1,0 +1,113 @@
+{
+  "platform": "linux-wsl",
+  "scope": "sequential loopback, explicit cfg(test) write stall and decoder delay; one mutation at a time",
+  "mutations": [
+    {
+      "mutation": "dns_scope_abort",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "dns_task_admission",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "frame_count_admission",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "aggregate_byte_admission",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "overall_deadline_not_extended",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "pre_body_frame_limit",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "correlation_classification",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "tls_is_not_plaintext",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "write_attempt_delivery",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "valid_ca_count_boundary",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "post_decode_handshake_deadline",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "dns_limit_result_precedence",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "deadline_future_success_postcheck",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "cancelled_read_must_take_lease",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    }
+  ],
+  "restored_bytes": true,
+  "source_sha256": {
+    "config.rs": "368ddffde4bdca697cdf7a89f32d62f2d1b122e749d8742c9175ad254c427a90",
+    "dns.rs": "e29a42886de7bc1fba5313a588a9eb7ff1acdacf4d225ef717f2afe79481cc7c",
+    "frame.rs": "d157d03e67828d9a9795772a653e4bf580be4371627abbf094993db29c456776",
+    "connection.rs": "215d50169ee6ffc59195128454379ddb380751be83ce409153480e902cde912b",
+    "bootstrap.rs": "fcac189fa8a49a175d7f4b0da47ee9792bbe340a07e6b7337c923ddf537e1398",
+    "transport.rs": "63b3164d475fad9a1ec6a8489804f0cb8933ce6420bdd9399e2bbea1e98357d3"
+  }
+}

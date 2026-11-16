@@ -25,7 +25,7 @@
       依存: T1
       AC: AC1, AC2, AC4, AC5
       検証: raw ASCII名/-sと全6service/sign-on、5byte/+BE signed32/short/不正lead/range、default feature off。数値fixtureは単一ownerへ移しprovenanceを残す。誤ったprefix/range等の変異で検出
-- [ ] T3: scoped DNS・検証TLS・bounded frameを匿名attributesの実consumerへ結ぶ
+- [x] T3: scoped DNS・検証TLS・bounded frameを匿名attributesの実consumerへ結ぶ
       対象: `crates/hostserver/Cargo.toml`, `Cargo.lock`, `src/lib.rs`, 新規`src/client/{mod,config,error,dns,transport,frame,connection,bootstrap}.rs`, `tests/client_attributes.rs`, 合成TLS fixture / 根拠: research F6/F8/F10/A1/A3/A4、design API/探索/所有、architecture匿名属性sequence
       依存: T2
       AC: AC2, AC3, AC4, AC5

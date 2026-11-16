@@ -1,0 +1,42 @@
+{
+  "scope": "synthetic loopback test certificates; leaf private keys intentionally public test fixtures; never product credentials",
+  "generator": "OpenSSL 3.0.13; EC P-256; SHA256; own temporary CA, no vendor or live host material",
+  "certificate_checks": {
+    "server": [
+      "notBefore=Jan  1 00:00:00 2020 GMT",
+      "notAfter=Jan  1 00:00:00 2046 GMT",
+      "X509v3 Subject Alternative Name: ",
+      "    IP Address:127.0.0.1, DNS:localhost"
+    ],
+    "wrong-name": [
+      "notBefore=Jan  1 00:00:00 2020 GMT",
+      "notAfter=Jan  1 00:00:00 2046 GMT",
+      "X509v3 Subject Alternative Name: ",
+      "    IP Address:127.0.0.2"
+    ],
+    "expired": [
+      "notBefore=Jan  1 00:00:00 2020 GMT",
+      "notAfter=Jan  1 00:00:00 2021 GMT",
+      "X509v3 Subject Alternative Name: ",
+      "    IP Address:127.0.0.1, DNS:localhost"
+    ]
+  },
+  "files": {
+    "ca.der": "bbf84ae8c15f8ced0e6dcb64f5aab4c626c87f3bb1790e331f69c5d3dfe5ff98",
+    "expired-key.der": "07fb759196b450b483c6a10c23878ae427bf743d0de35d405540cffbb4a85754",
+    "expired.der": "d00e7ed384920211c193e95eb1b8897b4da3c9bffc1787455539b5842b582ea0",
+    "other-ca.der": "c9b52e1e7920bad8c01e3b776a66571f2ca6020ec8d68c710566d731602d76bd",
+    "server-key.der": "94b0955f0c3f89ba146b3a50be41233eb41ea90c34c7696297a45e990cd2beb8",
+    "server.der": "657323df2e97fcee0e367021695555193e400469da3dc9c343327888201f710b",
+    "wrong-name-key.der": "49d5b10d73d64f74d4f9405bc979d19556d0eaea2e61fa9783cbed34897527b9",
+    "wrong-name.der": "68fe159924e9b3b09c536e335f706b12392b201ab1248de66d670d5254286d1f"
+  },
+  "openssl_fixture_preflight": {
+    "normal_ip": 0,
+    "normal_dns": 0,
+    "wrong_ip": 2,
+    "untrusted_ca": 2,
+    "expired": 2,
+    "scope": "fixture-only; no product/rustls acceptance claim"
+  }
+}

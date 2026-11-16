@@ -59,3 +59,63 @@
 - 決定: 合成数値をworkからtests/data/port_mapper.jsonへ移し、workにはhash/来歴だけを残す。Nativeはexact5bytes/+と1..65535を受理し、Sourceの後段socketでの拒否をparser直後へ寄せる。DDM4request行はhandoff観測として残すがNative Targetに加えない
 - 理由 / 代替案: 不正portを未定義のsocketへ渡さず、同じfixtureをwork/通常試験で二重管理しない。source32/52行・2経路/2JVMをNative test件数へ加算しない
 - 影響: Sourceとの差は意図したnative入力検証で、成功wireの相違ではない。fixtureには合成数値だけが含まれ、vendor表現/実機値/秘密を含まない
+
+## D11: T3の依存API確認とTLS検証の保証範囲
+- 背景: rootが固定版rustlsのRootCertStore::add/builder_with_provider/with_root_certificates/set_buffer_limit、tokio-rustls::connect_with、Hickory Resolver/config/RuntimeProvider/Spawnを現物直読した
+- 決定: rootの確認済APIを内部authorへ渡し、T3では実使用する4依存をoptional clientへ追加する。乱数getrandomは実consumerが生まれるT4で追加する。TLSはrustlsの名前/鎖/時刻検証、明示Ring、64KiB outgoing capを使う
+- 理由 / 代替案: with_root_certificatesは失効CRL/OCSP検査を設定しないと公式sourceに明記されており、保証を広げない。CA構築でmalformedを無視せず、上位が明示したtrust anchorを使う。任意verifier/OS trust/env自動探索は無し
+- 影響: 公開手順へ失効照会を行わない範囲を記す。全Cargo/fmt/lock更新はauthorの編集終了後にrootが逐次行う。authorはregistry/原典を読まない
+
+## D12: mapperとservice TCPのstage所有を分離する
+- 背景: T3内部authorの保存済productionをrootが事前に読み、mapper交換用timeoutのfuture内に次のservice TCP接続が含まれていることを見つけた。これでは残ったmapper期限がTCPへ掛かり、失敗phaseもMapperへ上書きし得る
+- 決定: mapper stageは検証済portを返すところまでとし、mapper socket drop後に別のTCP stage期限で接続する。rootの指摘をauthorへ返し、終了後の通常試験/独立点検で全体を確認する
+- 理由 / 代替案: overall期限は共有するが、stage間の残時間やエラーを別段階に帰属させない。動的なTCP黒穴測定はこの時点では未実施で、code読解と通常loopback観点を混同しない
+- 影響: design内のstage契約に戻す修正でscopeは増やさない。これはroot事前点検でありtaskcheck findingsへ足さない
+
+## D13: T3の初期両OS試験と、期限・送信状態の反証を追加する
+- 背景: rootの最初のcheckはUDP inherent methodとDnsUdpSocket traitの同名解決でcompile失敗し、UFCSへ修正して成功した。初期Linux/Windows各66試験/9compiled Node-free binariesは成功。rootがDNSのtimeout経路、overall対stage期限、write開始前後の状態を追加点検した
+- 決定: DNS実UDP/TCPのsuccess/Dropに期限超過も追加、公開TCP試験でoverall100msがstage2秒を制限することをpeerの解放期限で確認する。送信future未pollとwrite試行済みを区別するflagでDeliveryを補正し、実TCP backpressureのpartial write試験を追加する。CA枚数の境界は有効な同一root256/257枚で隔離する
+- 理由 / 代替案: mapper/TLS/部分応答だけの試験でoverallや送信状態が証明されたとは扱わない。close後のローカルOptionだけでなく実peer EOF/残socket数と不確実な送信状態を確認する
+- 影響: 現在の追加試験は13（Rust test数、分岐/replayは加算無し）。最終的な両OS確認/反証はこの変更後に実行する。author追加API照会2件をunplanned_lookupsへ加え累計3とする。freeze後author編集無しも確認した
+
+## D14: Windowsで成立しなかったbackpressure条件を作り直す
+- 背景: T3追加partial-write試験はLinuxで成立したがWindowsでは32MiBのwriteが完了し、unit9pass/1fail（unexpected complete write）になった。通常bufferで部分送信になるという試験側の前提が誤っていた
+- 決定: rootがTokio1.54.1 TcpSocket::set_send_buffer_size/set_recv_buffer_size/getter/bind/listenを直読し、試験の両端をconnect前に4KiB要求で設定、実値がframeより小さいことを確認する。peerは最初の1byteを観測してから残りを読まず待ち、取消後にdrainする
+- 理由 / 代替案: Windowsの実測をLinuxの類推で上書きしない。送信完了をPossiblySent timeoutへ偽装せず、fault条件自体を作り直して確かめる。追加依存/製品socket設定の変更は不要
+- 影響: 初期失敗をsafe receiptに保持。通常default socketで常にbackpressureが生じるとは主張しない。修正条件はこれから両OSで再検証し、必要な反証も再実施する
+
+## D15: 実測で反証されたD14のOS backpressure方針を撤回し、故障注入を明示する
+- 背景: D14の両端buffer設定後もWindowsは32MiB writeを完了し、同じunexpected complete writeでunit9pass/1failとなった。OSのbuffer機構の原因は未確認。設定成功とwrite停滞を同一視できない
+- 決定: ~~D14の実socket buffer調整で両OSの部分writeを作る方針~~を撤回する。test-only Stream::WriteStallは実TcpStreamへ8byteまでwriteした後だけPendingを返し、共通frame/lease経路がtimeout/PossiblySent/実peer EOFになることを確認する。productionではcompileしない
+- 理由 / 代替案: 故障注入が作る経路を実OSの通常挙動と偽らない（measurement-sanity）。通常TCP/TLS/期限/取消の実socket試験は別に維持する。より大きな無制限frameを送ってOS bufferを埋める方法は採らない
+- 影響: fixture初期失敗2回をsafe receiptへ保持。試験の32MiB確保/Socket option操作は撤去し追加依存無し。OS由来partial writeのWindows実観測は未確認、注入partial writeとsocket寿命は両OSでこれから検証する。意味あるmutationを新条件で再実施する
+
+## D16: 故障注入とnative検証を分けてT3の点検へ進む
+- 背景: D15の8byte故障注入でLinux/Windowsの全67試験と同9compiled Node-free実行が成功した。通常native TCP/TLS試験も保持し、最終11mutationは全runtime検出/復元した
+- 決定: t3-verificationへfeature別・OS別・replay別の母集団とsource hashを保存し、R1 mutation/初期Windows失敗は歴史として別保持する。pure normal dependency treeにI/O依存が無いことも確認する
+- 理由 / 代替案: 旧fixtureでのLinux partial writeと両OSの注入partial writeを同じ事実にしない。native実機認証/TLS/macや後続service完成をこの試験から推測しない
+- 影響: T3実装の独立点検へ進む。socket2/Tokio socket/Mio Windowsの予定外調査3を加えcoding unplanned_lookups累計6。sourceは以後点検結果を受けるまでfreezeする
+
+## D17: T3点検のstage-decode期限指摘を修正する
+- 背景: taskcheck R1 should1。frame受信はhandshake期限内でも、同期decode後はoverallだけを確認していたため短いstage期限を越えた成功を受け入れ得た
+- 決定: 一度作ったhandshake絶対期限を受信とchecked_decodeへ渡し、H0 decodeの前後に同じ期限を確認する。同期処理を強制中断するとは言わず、帰ってきた後の期限超過を成功として返さない
+- 理由 / 代替案: Tokio timeoutだけでは非yieldの同期処理後の期限を検査できない。private checked_decodeは実consumerが利用し、制御したdecoder遅延でpost-guardを検証する
+- 影響: raw replyは期限超過でdrop、exchange/socketも失敗経路でdrop。追加の1試験とguard除去変異、両OS/Node-free再実行後R2点検する。追加探索は無し、累計6
+
+## D18: DNSのsticky task上限を最終結果にも反映する
+- 背景: R1修正後のroot内部確認で、lookup枝がErrならmap_err?で先にResolveを返し、その後のlimited検査へ到達しないことを確認した。task上限が同時に立っていれば上限拒否の分類を失い得る
+- 決定: LookupScope::finishでclosedへの遷移・abort・sticky limit読取を同じlock内で確定し、limitが立っていた場合は依存のResolve等よりLimitを優先する。Dropも同じidempotent closeを使う
+- 理由 / 代替案: selectのどちらの枝が完了したかで資源上限の拒否分類を変えない。直接の上限試験は実pending tasksを8つ持ち、上限到達後のResolve結果がLimitになることとtask消滅を確認する
+- 影響: 新しい公開API/依存/試験件数は増やさない。guardを除いた変異とscope両OS試験で再確認する。root発見なのでtaskcheck指摘件数へ足さず、追加探索は無し
+
+## D19: T3点検R2のTLS期限を共通wait ownerで修正する
+- 背景: taskcheck R2 should1。TLS最終pollの同期検証がstage期限を越えてReady(Ok)になるとtimeout_atだけでは成功を返し得た。R1のH0 decode guardと同じ非yield問題が共通waitにも残っていた
+- 決定: Deadline::runはtimeout_atから成功値を得た後も同じ絶対期限を確認し、超過なら所有結果をdropしてTimeoutを返す。TLS/TCP/frame等の利用側へ同じ契約を適用し、実TcpStreamを遅れて返す制御futureで破棄/peer EOFを回帰検証する
+- 理由 / 代替案: TLSだけに局所guardを重ねず、共通ownerの成功返却で期限を閉じる。同期CPUを中断する主張はしない。送信のattempt flagはTimeoutのDeliveryを適切に補正する
+- 影響: 1試験追加とpost-success guard除去変異、両OS/Node-freeを再確認する。taskcheckは上限2roundへ達したためR3を起動せず、対応と証拠を正式60reviewへ引継ぐ。追加探索無し累計6
+
+## D20: T3の2指摘修正を検証しlocal commitして次taskへ進む
+- 背景: R1/R2各should1を修正し、Linux/Windows各69試験と同9compiled Node-freeが成功した。14mutationはLinuxで全runtime検出/復元、pure feature offも54試験/I/O通常依存無しで成功
+- 決定: 上限に従いtaskcheck R3を起動せず、指摘・修正・実証を正式reviewへ渡す。T3をlocal commitしcleanを確認してT4認証へ進む
+- 理由 / 代替案: 指摘0と偽らず2指摘を履歴に残す。正式test/reviewは未実施で、task通過をwork/移行全体の完了へ広げない
+- 影響: T3は匿名loopback consumerまで。credential/service auth、実機Native I/O/TLS/mac、後続businessは未確認。途中push無し、追加探索累計6

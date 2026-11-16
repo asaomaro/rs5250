@@ -1,0 +1,28 @@
+{
+  "scope": "initial synthetic backpressure fixture; not a live host or credential attempt",
+  "platform": "windows-msvc",
+  "stages": {
+    "fetch": 0,
+    "examples": 0,
+    "clippy": 0,
+    "unit_test": 101
+  },
+  "unit_results": {
+    "passed": 9,
+    "failed": 1,
+    "ignored": 0
+  },
+  "failure": "unexpected complete write: default loopback buffers admitted 32MiB despite application not reading",
+  "interpretation": "the fixture did not establish backpressure; this does not show a product timeout or delivery failure",
+  "next_condition": "set both native TCP buffer options before connect and observe at least one peer byte before drainage",
+  "second_attempt": {
+    "requested_native_send_buffer": 4096,
+    "requested_native_receive_buffer": 4096,
+    "getters_below_frame_size": true,
+    "unit_passed": 9,
+    "unit_failed": 1,
+    "failure": "unexpected complete write",
+    "native_buffer_mechanism": "unconfirmed"
+  },
+  "superseded_by": "D15 explicit cfg(test) fault adapter; not native backpressure observation"
+}

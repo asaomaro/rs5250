@@ -1,0 +1,10 @@
+{
+  "platform": "linux-wsl",
+  "scope": "controlled decoder delay, not actual host parsing performance",
+  "mutation": "remove post-decode handshake deadline check",
+  "exit": 101,
+  "runtime_detected": true,
+  "compile_failure": false,
+  "restored_bytes": true,
+  "source_sha256": "fcac189fa8a49a175d7f4b0da47ee9792bbe340a07e6b7337c923ddf537e1398"
+}

@@ -8,3 +8,6 @@ pub mod limits;
 pub mod portmap;
 pub mod secret;
 pub mod wire;
+
+#[cfg(feature = "client")]
+pub mod client;

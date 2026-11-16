@@ -1,0 +1,203 @@
+{
+  "scope": "T3 after taskcheck R1 correction: anonymous loopback client; no credential or live product I/O success claim",
+  "linux": {
+    "scope": "hostserver T3 current source; client and no-default are distinct feature configurations, not disjoint test totals",
+    "stages": [
+      {
+        "stage": "fmt",
+        "exit": 0
+      },
+      {
+        "stage": "client_examples",
+        "exit": 0
+      },
+      {
+        "stage": "client_test",
+        "exit": 0,
+        "binaries": 9,
+        "passed": 68,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "client_clippy",
+        "exit": 0
+      },
+      {
+        "stage": "pure_examples",
+        "exit": 0
+      },
+      {
+        "stage": "pure_test",
+        "exit": 0,
+        "binaries": 9,
+        "passed": 54,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "workspace_check",
+        "exit": 0
+      },
+      {
+        "stage": "pure_tree",
+        "exit": 0,
+        "io_dependency_names_absent": true
+      }
+    ]
+  },
+  "windows": {
+    "stages": [
+      [
+        "fetch",
+        "0"
+      ],
+      [
+        "examples",
+        "0"
+      ],
+      [
+        "clippy",
+        "0"
+      ],
+      [
+        "test",
+        "0"
+      ]
+    ],
+    "ordinary": {
+      "binaries": 9,
+      "passed": 68,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free": {
+      "binaries": 9,
+      "passed": 68,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free_executables": 9
+  },
+  "linux_node_free": {
+    "scope": "compiled hostserver client feature tests, isolated empty PATH; same tests replayed, not additional coverage",
+    "executables": 9,
+    "passed": 68,
+    "failed": 0,
+    "ignored": 0,
+    "rows": [
+      {
+        "binary": "portmap-471ab000b56293b1",
+        "exit": 0,
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "client_attributes-61eefbe45c978ee4",
+        "exit": 0,
+        "passed": 7,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "hostserver_probe-6770e9ab1ffa8192",
+        "exit": 0,
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "auth_contracts-7203a4a7ba05e50f",
+        "exit": 0,
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "probe_contracts-835285db05eb5e58",
+        "exit": 0,
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "wire_contracts-8af5580e756ee52e",
+        "exit": 0,
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "ts5250_hostserver-94a693c9bf74f6ad",
+        "exit": 0,
+        "passed": 11,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "handshake_request_contracts-9cb005614a0fd0fc",
+        "exit": 0,
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "handshake_reply_contracts-b3bd0f1c5afb3f69",
+        "exit": 0,
+        "passed": 11,
+        "failed": 0,
+        "ignored": 0
+      }
+    ]
+  },
+  "partial_write": "explicit cfg(test) adapter permits eight real TCP bytes then returns Pending; native Windows backpressure not established",
+  "mutations": {
+    "platform": "linux-wsl",
+    "final_cases": 13,
+    "runtime_detected": 13,
+    "compile_failures": 0,
+    "source_restored": true,
+    "receipt": "t3-mutation-results.json",
+    "historical_rounds": [
+      "t3-mutation-results-r1.json",
+      "t3-mutation-results-r2.json"
+    ],
+    "standalone_stage_guard": "t3-stage-deadline-mutation.json; subset, not additional unique coverage"
+  },
+  "source_sha256": {
+    "Cargo.lock": "9710ba78c852b29d133ae2b64042b55b040dc2c715203df9d6fb870ecc96cd97",
+    "crates/hostserver/Cargo.toml": "c30c5d1cf7979290618995700b49223e4194a7f6d23b965d6b31888325cc24ca",
+    "crates/hostserver/src/lib.rs": "f074277bc31152d7e202fe511f670d0c939e37048e7fdb531410be606d4573f0",
+    "crates/hostserver/src/client/bootstrap.rs": "fcac189fa8a49a175d7f4b0da47ee9792bbe340a07e6b7337c923ddf537e1398",
+    "crates/hostserver/src/client/config.rs": "cfa859ec5c16ebad51cd430d18b520ea923e335ef4ca618fba9e747f67c57dc1",
+    "crates/hostserver/src/client/connection.rs": "215d50169ee6ffc59195128454379ddb380751be83ce409153480e902cde912b",
+    "crates/hostserver/src/client/dns.rs": "e29a42886de7bc1fba5313a588a9eb7ff1acdacf4d225ef717f2afe79481cc7c",
+    "crates/hostserver/src/client/error.rs": "328d6376316ed087e9ba88a6cb8e462fa3973885e1c85553c491f21b9f8ebe14",
+    "crates/hostserver/src/client/frame.rs": "d157d03e67828d9a9795772a653e4bf580be4371627abbf094993db29c456776",
+    "crates/hostserver/src/client/mod.rs": "191f5222ef00fababbe65a8545a6dccb3482b325b8a05b3579b50659d590e1dd",
+    "crates/hostserver/src/client/transport.rs": "63b3164d475fad9a1ec6a8489804f0cb8933ce6420bdd9399e2bbea1e98357d3",
+    "crates/hostserver/tests/client_attributes.rs": "d7897f8f40ade50e6870f4054412ea53830d79971c5b8483de497127a71f5d41",
+    "crates/hostserver/tests/data/client_tls/README.md": "0d57a744425a3ad058bba958fbb0d571b16dd2ac5c798ec7614c83a9e8790b2a",
+    "crates/hostserver/tests/data/client_tls/ca.der": "bbf84ae8c15f8ced0e6dcb64f5aab4c626c87f3bb1790e331f69c5d3dfe5ff98",
+    "crates/hostserver/tests/data/client_tls/expired-key.der": "07fb759196b450b483c6a10c23878ae427bf743d0de35d405540cffbb4a85754",
+    "crates/hostserver/tests/data/client_tls/expired.der": "d00e7ed384920211c193e95eb1b8897b4da3c9bffc1787455539b5842b582ea0",
+    "crates/hostserver/tests/data/client_tls/other-ca.der": "c9b52e1e7920bad8c01e3b776a66571f2ca6020ec8d68c710566d731602d76bd",
+    "crates/hostserver/tests/data/client_tls/server-key.der": "94b0955f0c3f89ba146b3a50be41233eb41ea90c34c7696297a45e990cd2beb8",
+    "crates/hostserver/tests/data/client_tls/server.der": "657323df2e97fcee0e367021695555193e400469da3dc9c343327888201f710b",
+    "crates/hostserver/tests/data/client_tls/wrong-name-key.der": "49d5b10d73d64f74d4f9405bc979d19556d0eaea2e61fa9783cbed34897527b9",
+    "crates/hostserver/tests/data/client_tls/wrong-name.der": "68fe159924e9b3b09c536e335f706b12392b201ab1248de66d670d5254286d1f"
+  },
+  "unconfirmed": [
+    "live host anonymous native client",
+    "signon/service authentication until T4/T7",
+    "live TLS",
+    "macOS hardware",
+    "native OS-origin partial writes on Windows"
+  ],
+  "taskcheck": {
+    "r1_findings": 1,
+    "r1_status": "fixed with post-decode stage guard and controlled-delay regression",
+    "r2": "pending"
+  }
+}

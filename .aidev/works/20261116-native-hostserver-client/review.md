@@ -4,3 +4,7 @@
 T1 R1/R2: 正確性・規約適合の独立点検は指摘0。公開手順への同期はrootの追加探索で行いD9に記録した。正式reviewは未実施。
 
 T2 R1: pure mapper/fixture移動の正確性・規約適合点検は指摘0。
+
+- [should][conv:-] T3 R1 `client/bootstrap.rs::attributes`: 同期decode後にhandshake stageの期限を失っていた / 対応: 修正済: checked_decode前後の同一絶対期限、制御遅延回帰、guard除去変異、両OS各68試験/Node-freeを確認（D17）
+
+- [should][conv:-] T3 R2 `client/config.rs::Deadline::run` / `transport.rs` TLS stage: 非yieldの最終pollが期限後に成功し得た / 対応: 修正済: 共通run成功後の同一期限確認、遅い成功結果の実socket破棄回帰/guard除去変異、両OS各69試験とNode-freeで確認（D19）。上限2roundのためR3無し、正式reviewへ引継ぎ
