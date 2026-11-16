@@ -1,0 +1,30 @@
+{
+  "verified_utc": "2026-11-16T10:52:13.263363+00:00",
+  "implementation_head": "472546f9bc2478276fd940597c81ac5a34e8cf0d",
+  "windows_msvc": true,
+  "script_modified": false,
+  "launcher_scenarios": 5,
+  "scs_cases": 4,
+  "scs_steps": 85,
+  "trusted_input": true,
+  "document_focus": true,
+  "no_node_path": true,
+  "exit": 0,
+  "script_sha256": "3d7664e5d36d676ad128c72e145d28425af825ac140b468084225f1ae1faae0d",
+  "output_file": "t10-windows-native-output.txt",
+  "prior_attempts": [
+    {
+      "stage": "main-focus",
+      "reason": "native_click_obstructed"
+    },
+    {
+      "stage": "reading-width-verify-16",
+      "reason": "document_focus"
+    },
+    {
+      "stage": "main-focus",
+      "reason": "native_cursor_position_changed"
+    }
+  ],
+  "scope": "Synthetic SCS rendering/input and native launcher regression. No terminal UI/IME/clipboard/real printing/host acceptance claim. Diagnostic-only pass excluded from final counts."
+}

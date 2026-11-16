@@ -1,4 +1,4 @@
-# T10検証（Windows GUIタイミング確認待ち）
+# T10検証（最終Windows native回帰完了）
 
 T9 commit3d7373e/clean後に着手。T10実装はprobe/契約試験2fileの11追加試験、reference4docs。code追加探索0、docsは指定範囲とpublic型/schemaだけ。旧Node/TS互換・初回移行なし。
 
@@ -45,3 +45,13 @@ $ python3 /tmp/ts5250-input-t10-wake-desktop.py
 ```
 
 Default threadからScreen-saver input desktopへの通常のwakeもアクセス拒否。ユーザーの「難しければ他の作業」指示によりD52でcheckpoint commit後に独立hostserverへ切替。T10/AC6/正式工程は未完、要件もguardも変更しない。
+
+## ロック解除後の最終確認（D53、現行判定）
+
+ユーザーの解除連絡後はDefault input desktopとカーソル取得可能を確認。最初の元scriptはmain-focus/native_click_obstructed、次はreading-width-verify-16/document_focus、SCS単独はmain-focus/native_cursor_position_changedで停止した。診断出力を足したscratch scriptの4case成功は正式結果に数えない。元script/ガードに変更無し。
+
+ユーザーの「今から操作しません」直後の元GUI-only wrapperはexit0。Windows native launcher5case、SCS WebView2全4case（28/22/13/22=85step、各7font candidate）がtrustedInput/documentFocus/noNodePathすべてtrueで成功。安全な生出力t10-windows-native-output.txt、条件とhashはt10-windows-native-verification.json。先の環境失敗を削除せず、最終成功と区別する。
+
+checkpoint1713dc8以後、TN5250/SCS/screen/desktop/webとGUI script群の製品差分0。t10-source-sha256の製品/公開reference全9件とLinux smoke対象33件のhash一致。親tasks.mdだけは独立hostserver作業の進捗更新によりhashが変わった（製品差分ではない）。既存424/423・42binaryの最終T10検証は維持し、H0 workの同一TN実装を含む新しいworkspace全検証474/473・49binaryも補助根拠として再利用する。H0追加50を入力機能の新規試験へ加算しない。実機2接続RAM比較と96AID各OS replayは製品不変により再利用、機密を再取得/保存しない。
+
+T10 R2/cross R2は既に上限2回/未解消0、コード変更が無いため第3回を起動しない。正式60 reviewはこれから別contextとrootの全体観点で行う。T10/必要AC6を完了とし、task完了commit後に正式coding/test/review/deliverを進める。

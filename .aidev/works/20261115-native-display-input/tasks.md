@@ -70,7 +70,7 @@ T10はLinux/Windows workspace全検証/compiled Nodeなし/probe/live RAM2回、
       依存: T8
       AC: AC1, AC2, AC3, AC4
       検証: 開始/X/Enter、Reset/他Aid、normal/alternate/BMP/補助Unicode/fullrole、current master保持、CU/WEC先行解除、overlayへのWTD/READ、通常message BusyとSysreq WTDの理由付き待機/同trial再開、current/Snapshot/Detached host table alias、nativeSaved v2のactual physical bound、3表nonDisplay union、full/inactive/FFT/selected controls/lockの復帰、retained/working exactとallocation failure rollback。ここで全公開対象のUnsupported placeholderを解消しscope外だけ残す
-- [ ] T10: bounded compiled probe/数値fixture/手順を整備し、両OS・実機RAM比較と統合回帰を完了する
+- [x] T10: bounded compiled probe/数値fixture/手順を整備し、両OS・実機RAM比較と統合回帰を完了する
       対象: `crates/tn5250/examples/display_probe.rs`, `crates/tn5250/tests/`合成fixture/契約試験、`docs/reference/native-display-input.md`（新規）、既存native display/wire/screen docs、cross D51の`control.rs::reset_mdt/erase_one`・`input/sysreq_tests.rs`・`tests/data/display-inactive-wcc.json`、`.aidev/works/20261114-rust-webview-migration/tasks.md`後続境界、当work測定/判定記録 / 根拠: F18/全観測・internal-anchors §7、architecture tasks申し送り
       依存: T9
       AC: AC1, AC2, AC3, AC4, AC5, AC6

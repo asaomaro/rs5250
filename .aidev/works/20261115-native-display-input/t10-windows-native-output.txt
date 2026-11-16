@@ -1,0 +1,9 @@
+{"scenario":"standalone","stop":"forced","native_windows":true,"no_node_path":true}
+{"scenario":"native-close","stop":"normal","native_windows":true,"no_node_path":true}
+{"scenario":"window-close","stop":"normal","native_windows":true,"no_node_path":true}
+{"scenario":"early-close","stop":"normal","native_windows":true,"no_node_path":true}
+{"scenario":"missing-assets","stop":"normal","native_windows":true,"no_node_path":true}
+{"engine":"native-webview2","kind":"main","steps":28,"fontCandidates":7,"ok":true,"trustedInput":true,"documentFocus":true,"noNodePath":true}
+{"engine":"native-webview2","kind":"raw-paint","steps":22,"fontCandidates":7,"ok":true,"trustedInput":true,"documentFocus":true,"noNodePath":true}
+{"engine":"native-webview2","kind":"width-mismatch","steps":13,"fontCandidates":7,"ok":true,"trustedInput":true,"documentFocus":true,"noNodePath":true}
+{"engine":"native-webview2","kind":"reading-width","steps":22,"fontCandidates":7,"ok":true,"trustedInput":true,"documentFocus":true,"noNodePath":true}

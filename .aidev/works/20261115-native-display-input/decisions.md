@@ -309,3 +309,9 @@ rootがSaveOwner fixture mode1をsave前true→restorefalseと説明したが、
 - 決定: T10/AC6/正式coding-test-review-deliverを未完のまま保持し、現在のレビュー/純粋検証済み実装をcheckpoint commitしてclean化する。T10を完了と見せず、依存しない親T11 hostserverのaidev工程へ進む。ユーザーの今回の切替指示を、通常の「task全検証→完了commit→次task」の進行からこの一時退避を行う根拠とする
 - 理由 / 代替案: WindowsGUI成功/skipに読み替える、要件を緩める、未確認を親へ黙って移して本workをdeliverする判断はしない。T10を再開した時点で元のguards付きSCSを実行し、成功後にT10完了commitと正式工程へ進む。hostserverは完了済みbase/ebcdic/scsに依存し、display-input deliverを前提にしない
 - 影響: native-display-inputはrequirements〜tasks承認済み/coding途中のまま、parent T10-4も未チェック。新規独立workからこの保留を辿れるよう記録する。途中push無し
+
+## D53: ロック解除後の元Windowsガード付き検証成功でT10を再開・完了する
+- 背景: D52のScreen-saver/error5はユーザーの解除で解消。その後の元script3runは遮蔽/フォーカス/座標guardで停止し、診断scriptの成功も正式合格へ数えなかった
+- 決定: ユーザーの新quiet宣言直後に元GUI-only wrapperを実行し、exit0/起動5/SCS4case85step/trusted input/document focus/Node無しを確認した。guard・製品codeは変更しない。T10を完了し正式工程へ進む
+- 理由 / 代替案: 失敗したrunをskip/passへ変えず、実操作が成立した元scriptの成功を条件にする。既存純粋/実機検証はsource不変をhashとdiffで確認して再利用する
+- 影響: Windows実操作の保留は解消。実端末UI/IME/clipboard/実印刷/host受理/Session等は依然対象外。T10/crossの上限済み点検は増やさず、追加の結果記録を正式reviewへ渡す。H1の要件checkpoint472546f後cleanから本taskを再開し、完了後も全体作業を継続する
