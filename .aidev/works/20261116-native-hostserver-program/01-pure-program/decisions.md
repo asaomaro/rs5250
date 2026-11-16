@@ -110,3 +110,9 @@
 - 点検/計測: authorと別contextのT5 taskcheck R1/R2は各CHECK ok/FINDINGS0。追加一次の不足lookupはD13属性意味1＋D14legacy根拠1、coding累計5。内部author予定外探索0とは別に記録する。根拠はverification/t5-*、親design/decisionsの撤回を含む
 - 境界: 純粋な返信/診断の合格でありnativeのbusiness実接続/GUIや全親ACの合格ではない。Interpretation::Supportedはwire envelopeの解釈可否であり、後続clientの接続再利用の保証ではない。次子のC9はSource processReturnCodeに基づくfatal/未知RCの接続状態も別に判断する必要がある。短い属性拒否形は未確認、既知36byte契約を維持する
 - 次: 全6taskのcross点検→子の正式test/review→02-command-clientへ自動前進。子完了後もparent統合test/reviewを残す
+
+## D16: pure sliceの正式test/reviewを通し次の子へ進む
+- cross R1はCHECK ok/FINDINGS0。codingを6task/unplanned lookup5で承認し、taskチェック6件/指摘1件/delegatedはCLIが記録した。初期planned5を改変しない
+- 正式testは既実行の同一source行列を採用し、119 source/assetsと8 include入力をsnapshot化した。共有ebcdicはT6から差分無し。Linux最終workspace build/SCS examplesと専用Xvfb aidev smoke2本が成功し、正式test passed131/failed0を記録した。client/OS/Node再実行とSource条件を水増ししない
+- root5観点＋独立正式R1はmust0/should0/nit0。全parent ACの完了ではなくpure sliceの通過。複数ownerの大差分のためレビュー補助を追加した
+- review承認でCLI cursorを子02へ進め、parent tasks T1を同期する。子deliverは作らない。local metadata commit成功/clean後、停止せず子02 tasksへ進む

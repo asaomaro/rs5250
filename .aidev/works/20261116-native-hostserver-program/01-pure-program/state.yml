@@ -1,8 +1,8 @@
 schema: 11
 slug: 01-pure-program
 parent: 20261116-native-hostserver-program
-current: tasks
-approved: [tasks]
+current: review
+approved: [tasks, coding, test, review]
 mode: autonomous
 profile: full
 humanGates: []

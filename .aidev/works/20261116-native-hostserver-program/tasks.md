@@ -20,7 +20,7 @@ Source数値表は当親researchが単一の起点。追跡fixtureは合成入�
 
 ## タスク（子scopeの正典）
 
-- [ ] T1: 01-pure-program — strict text、純粋な名前/能力/予算/秘密値/63桁数値、RLE、要求/返信/全message codecを実装・通常検証・reviewする。公開async consumerやXML parserを先に作らない
+- [x] T1: 01-pure-program — strict text、純粋な名前/能力/予算/秘密値/63桁数値、RLE、要求/返信/全message codecを実装・通常検証・reviewする。公開async consumerやXML parserを先に作らない
       対象: `crates/ebcdic/src/codec.rs` `Codec`/新規strict、`crates/hostserver/src/{wire,secret}.rs`/新規program基礎module — research A1/A4/A5/A6/A8、architecture C1..C4
       依存: なし
       AC: AC1, AC3, AC6
