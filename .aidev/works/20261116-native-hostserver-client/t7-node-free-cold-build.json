@@ -1,0 +1,16 @@
+{
+  "scope": "fresh hostserver client examples build, not full GUI/workspace cold build",
+  "linux": {
+    "scope": "fresh hostserver client examples build, separate target; not a full GUI/workspace cold build",
+    "node_npm_npx_unavailable": true,
+    "fresh_target": true,
+    "exit": 0
+  },
+  "windows": {
+    "fresh_target": true,
+    "node_npm_npx_unavailable": true,
+    "exit": 0,
+    "tool_path": "Rust toolchain, MSVC tools, Windows System32 only",
+    "source": "root scratch invocation; assertion for all three commands before build"
+  }
+}

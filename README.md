@@ -2,7 +2,7 @@
 
 RustとTauriのOS WebViewで、Node.jsを使わない端末製品を開発しています。**新規ユーザー向け**です。旧Node.js版のAPI・設定形式・TSライブラリとの互換層や初回移行処理は持ちません。必要なコンバータは別プログラムとして扱います。
 
-現在はRust HTTP/Tauriの起動基盤、base/EBCDIC/SCS、TN5250のpure wireとnative画面モデル・参照/静的入力検査、標準表示命令・DBCS/Unicode・native自己保存/復元を実装しています。端末の直接接続・完全命令適用/編集/Session・設定保存・ホストサーバー・認証計算・MCP等は未完成です。基盤画面に接続機能はありません。
+現在はRust HTTP/Tauriの起動基盤、base/EBCDIC/SCS、TN5250のpure wire・native画面/表示/入力、ホストサーバーのpure認証と任意client featureを実装しています。clientはsign-onと6サービスの認証付き接続、検証TLS・明示平文、期限・取消・正常終了を扱います。端末Session・SQL/IFS等の業務操作・設定保存・HTTP/MCPとの結線は後続です。基盤画面に接続機能はありません。
 
 ## 起動
 
@@ -22,7 +22,7 @@ cargo run -p ts5250-desktop -- --web-root web
 ```sh
 cargo fmt --all -- --check
 cargo build --workspace --locked
-cargo build -p ts5250-scs -p ts5250-tn5250 --examples --locked
+cargo build -p ts5250-scs -p ts5250-tn5250 -p ts5250-hostserver --examples --locked
 cargo test --workspace --all-targets --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 python3 scripts/native-smoke.py
@@ -35,7 +35,7 @@ WindowsはWindows用に別ビルドします。
 
 ```powershell
 cargo build --workspace --locked
-cargo build -p ts5250-scs -p ts5250-tn5250 --examples --locked
+cargo build -p ts5250-scs -p ts5250-tn5250 -p ts5250-hostserver --examples --locked
 cargo test --workspace --all-targets --locked
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows-smoke-checks.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows-smoke.ps1 -BinaryRoot .\target\debug
@@ -45,7 +45,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/scs-html-native.ps1 
 
 smokeは子プロセスをNode無しPATHで実行します。空の基盤画面と終了検査を、実端末接続の合格には数えません。macOS実機、OS IME、実印刷/PDF、OS clipboard、長時間運転は未確認です。
 
-## 実装済みのpure処理
+## 実装済みのライブラリ処理
 
 | crate | 現在の仕様 | 検証範囲と手順 |
 |---|---|---|
@@ -53,8 +53,16 @@ smokeは子プロセスをNode無しPATHで実行します。空の基盤画面�
 | ebcdic | raw wire codecとString保存API、ISO8859-1の819、独立したIBM932/943数値表 | [文字コード](docs/reference/ebcdic-compatibility.md) |
 | scs | String本文/HTML、char印字、意味文字対応raw、物理印字履歴/分数罫線、UTF8 byte予算 | [SCSの仕様とnative検査](docs/reference/scs-compatibility.md) |
 | tn5250 | Telnet/GDS、特殊装置名、startup/NVT、ENV/認証待機、owned event。checked画面/欄、秘匿snapshot、FFT参照/検索、静的文字規則/host byte検算、GDS表示命令・message継続・DBCS/Unicode・native保存/復元 | [wireの境界](docs/reference/tn5250-wire-compatibility.md) / [native画面の境界](docs/reference/native-screen-model.md) / [表示datastreamとRAM検証probe](docs/reference/native-display-datastream.md) |
+| hostserver | pure frame/認証handshake/暗号計算、任意client featureのDNS/TCP/TLS・sign-on・6サービス接続と終了 | [pureコア](docs/reference/native-hostserver-auth-core.md) / [native clientと検証probe](docs/reference/native-hostserver-client.md) |
 
 通常のCargo試験はNode・原版・ACSを起動しません。SCSの合成4ケース85操作はLinux GTK/WebKitの専用XvfbとWindows WebView2で確認済みです。これはOS印刷やアプリへのスプール結線の完了ではありません。初期native整理の検証は [当時の記録](.aidev/works/20261115-native-fresh-install/task-results.md)、現在の表示層の境界は [native datastream](docs/reference/native-display-datastream.md) を参照してください。
+
+任意client featureは次で検証します。認証付き接続はライブラリと検証probeから利用でき、業務操作のAPIやGUI結線は後続です。
+
+```sh
+cargo build -p ts5250-hostserver --features client --examples --locked
+cargo test -p ts5250-hostserver --features client --all-targets --locked
+```
 
 ## 開発と参照
 

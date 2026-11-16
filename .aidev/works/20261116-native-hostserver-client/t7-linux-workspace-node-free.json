@@ -1,0 +1,336 @@
+{
+  "os": "linux",
+  "scope": "same compiled test artifacts rerun with isolated PATH; not additional test cases",
+  "node_free_test_binaries": [
+    {
+      "binary": "contracts-10e9d1d7949ef140",
+      "passed": 7,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "support_contracts-68b4d766863341e6",
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "ts5250_base-a19da8178651052f",
+      "passed": 0,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "log_contracts-a44e9ad7cce6658f",
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "ts5250_desktop-a034227c5ae364fd",
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "contracts-4d17a4de1d0b44cb",
+      "passed": 13,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "ts5250_ebcdic-77f5ad1fc9821244",
+      "passed": 0,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "client_auth-02e96545d6c9f938",
+      "passed": 8,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "client_probe-1691df1711fe5f05",
+      "passed": 6,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "handshake_reply_contracts-16e9eb2ce91ba38c",
+      "passed": 12,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "wire_contracts-2c9ed899b47c2a79",
+      "passed": 8,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "hostserver_client_probe-4b53fc5a4645f674",
+      "passed": 3,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "auth_contracts-4f4846c9c0630016",
+      "passed": 8,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "handshake_request_contracts-61039601dc6a3b4a",
+      "passed": 8,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "portmap-70e13c8afc2ba029",
+      "passed": 4,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "probe_contracts-8c4e8806b869f5fa",
+      "passed": 8,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "hostserver_probe-a23d96171f8b5996",
+      "passed": 3,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "client_failures-b71bce344e4dcc33",
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "ts5250_hostserver-cca46a993b14b525",
+      "passed": 22,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "client_attributes-de1b8de1091db532",
+      "passed": 7,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "report_contracts-6f1ce64fa8f97c41",
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "scs_html_fixture-87b62c14476f8203",
+      "passed": 0,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "ts5250_scs-909a86aba32c83d7",
+      "passed": 3,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "html_contracts-be0de410a4794b9d",
+      "passed": 7,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "decoder_contracts-d7563e463c9fcc91",
+      "passed": 7,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "scs_decode_probe-f536e9690d130042",
+      "passed": 0,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "ts5250_server-78b1b81e28b6c78c",
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "ts5250_server-c38758aa43530162",
+      "passed": 0,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "server-e9f3089cb7923fcc",
+      "passed": 12,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "display_probe_contracts-10c34c2e9b4e732d",
+      "passed": 11,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "environment_contracts-210ef6d0b3b899bc",
+      "passed": 12,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "screen_validation-29b0b3d451e9d032",
+      "passed": 8,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "screen_reference-29d556def100cf81",
+      "passed": 11,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "display_short_message-2ecd126b159ba435",
+      "passed": 4,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "display_input-315a7f8b4b30caf0",
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "screen_fields-4c5e9d99a5deb659",
+      "passed": 6,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "display_saved-50f2c118e8576fe5",
+      "passed": 12,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "engine_safety-55c8150d35325e32",
+      "passed": 14,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "foundation-596dd54cf565d3ae",
+      "passed": 5,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "protocol_contracts-606fa9b77f958384",
+      "passed": 5,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "startup_nvt_contracts-6a61f086a1feedb9",
+      "passed": 4,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "wire_probe_contracts-8e4d0f9725af7821",
+      "passed": 10,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "display_write-997cad9ee86cc5b4",
+      "passed": 5,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "wire_probe-9c61bc8b1dd1e47e",
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "device_contracts-9d7ae681decacdec",
+      "passed": 6,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "screen_field_acs-a76051d1ecadc073",
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "telnet_contracts-ad260fb342371019",
+      "passed": 8,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "ts5250_tn5250-b2762e60c479aa16",
+      "passed": 204,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "display_probe-bc227b3d65b7b8aa",
+      "passed": 8,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "screen_model-be47ce9e7a9f8ae2",
+      "passed": 10,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "display_foundation-bf16166a57936a7c",
+      "passed": 4,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "display_allocation-c2125945831cb18a",
+      "passed": 4,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "display_screen_reply-ca8684c128846fe2",
+      "passed": 5,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "display_field_reply-e9e75cf3a711369f",
+      "passed": 4,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "binary": "screen_primitives-f3f7e3359bd443d7",
+      "passed": 4,
+      "failed": 0,
+      "ignored": 0
+    }
+  ]
+}

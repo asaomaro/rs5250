@@ -221,3 +221,10 @@
 - 決定: Linux/Windows各99試験と同13 compiled成果物のNode無しreplay、pure55、fmt/clippy/workspace checkを確認。新規Rust試験は1件で33数値条件を消費し、既存全5level公開signon試験へ3CPの8byteを組み込んだ。6変異は全runtime検出/byte復元。T8 R1独立点検は指摘0
 - 理由 / 代替案: 33fixture行と2freshJVM/2実接続は観測条件で、試験数へ足さない。元owner内のpointer一致でtail copy/切捨てを避け、redacted表示を維持した。尾部の意味は未確認のまま
 - 影響: T8をlocal commitしてからT7へ戻り、Source/Linux/Windowsの実機2反復と全workspace/起動検証を再実施する。T7の初期失敗と修正前workspace合格は歴史として保持し、最終実機成功へ置換しない
+
+## D38: T7の修正後検証を全体行列と実機3経路2反復で確定する
+- 背景: T8を3399fcfでcommit/clean確認後、T7へ戻った。修正前の実機失敗/2proxy観測/初期workspace合格は別receiptで履歴を保持した
+- 決定: 全workspace default/clientはLinux480/524、Windows479/523、両OShost no-default55が成功。client行列の同55成果物をNode無しPATHで再実行し同じ件数。Node/npm/npx無しPATH＋新targetでhostserver client examplesを両OSでcold build成功。通常CargoにACS/Java/Node/実機を使わない
+- 理由 / 代替案: rootがACS同梱JTOpenのvalidateSignon/connectService、Native Linux/Windowsを各2反復し、単独signon＋全6service認証/start/正常local closeが全成功。これはavailability/正常local終了の一致でraw wire同一性やremote job終了ackではない。秘密/実本文/seed/date/digestはRAMのみ、receiptは閉じたbool/分類だけ
+- 影響: Linux専用Xvfbのaidev smoke（launcher5、SCS4case85step/7fonts）とWindows launcher5/helper checksが成功。Windows初回はrootのExecutionPolicy引数不足、次は未設定LASTEXITCODEによるhelperだけでの早期終了でlauncher未実行だったため成功へ数えず、process限定の手順指定と別process実行に直し5結果を検査した。OS policy変更無し。GUIのclipboard/実印刷/IME/host UI、実機TLS/mac、date尾部意味は未確認
+- 補足: Source public validateSignon/connectServiceの追加照合1を保守的に予定外探索へ数えcoding累計12。T7ではREADME/AGENTS/公開client手順とpure guideを現行の任意I/O境界へ同期し、親T3のチェックは正式deliver後だけ行う。T7 taskcheck/正式test/reviewはこれから実施する

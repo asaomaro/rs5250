@@ -1,0 +1,40 @@
+{
+  "scope": "current Windows launcher regression only; not a rerun of SCS trusted native input",
+  "platform": "windows",
+  "helper_schema_checks_passed": true,
+  "launcher_exit": 0,
+  "scenarios": [
+    {
+      "scenario": "standalone",
+      "stop": "forced",
+      "native_windows": true,
+      "no_node_path": true
+    },
+    {
+      "scenario": "native-close",
+      "stop": "normal",
+      "native_windows": true,
+      "no_node_path": true
+    },
+    {
+      "scenario": "window-close",
+      "stop": "normal",
+      "native_windows": true,
+      "no_node_path": true
+    },
+    {
+      "scenario": "early-close",
+      "stop": "normal",
+      "native_windows": true,
+      "no_node_path": true
+    },
+    {
+      "scenario": "missing-assets",
+      "stop": "normal",
+      "native_windows": true,
+      "no_node_path": true
+    }
+  ],
+  "admission": "README process-only ExecutionPolicy Bypass, OS policy unchanged",
+  "note": "Standalone Windows stop is forced; not evidence of graceful Ctrl+C. All four owned GUI scenarios close normally."
+}

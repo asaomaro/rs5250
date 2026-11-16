@@ -1,0 +1,58 @@
+{
+  "scope": "full workspace default and hostserver client feature matrices, overlapping tests not summed as unique coverage",
+  "stages": [
+    {
+      "stage": "fmt",
+      "exit": 0
+    },
+    {
+      "stage": "default_build",
+      "exit": 0
+    },
+    {
+      "stage": "default_examples",
+      "exit": 0
+    },
+    {
+      "stage": "default_clippy",
+      "exit": 0
+    },
+    {
+      "stage": "default_test",
+      "exit": 0,
+      "binaries": 54,
+      "passed": 480,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "client_build",
+      "exit": 0
+    },
+    {
+      "stage": "client_examples",
+      "exit": 0
+    },
+    {
+      "stage": "client_clippy",
+      "exit": 0
+    },
+    {
+      "stage": "client_test",
+      "exit": 0,
+      "binaries": 55,
+      "passed": 524,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "host_no_default",
+      "exit": 0,
+      "binaries": 12,
+      "passed": 55,
+      "failed": 0,
+      "ignored": 0
+    }
+  ],
+  "source_revision": "3399fcf"
+}

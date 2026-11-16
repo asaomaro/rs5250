@@ -50,7 +50,7 @@
       依存: T6
       AC: AC1, AC2, AC3, AC4, AC5, AC6
       検証: 全3CPで0..6拒否/7,8,9,16の33Source数値条件、先頭component一致、expose全尾部保持、redacted/lifetime、既存invalid-width試験の誤仮定訂正、public verify_signonの8byte日付reply、両OS/pure/client/Node無し、意味ある変異、独立点検後local commit。実機の尾部値/意味を推測・保存せず、実機再確認はT7へ戻す
-- [ ] T7: 両OSと安全実機の検証、公開手順・親への引継ぎを完成する
+- [x] T7: 両OSと安全実機の検証、公開手順・親への引継ぎを完成する
       対象: 新規`docs/reference/native-hostserver-client.md`, README/AGENTS関連手順、workのsafe receipts/verification、必要な両OS検証script / 根拠: design AC6、research F9/F10、architecture tasks申し送り
       依存: T8
       AC: AC1, AC2, AC3, AC4, AC5, AC6

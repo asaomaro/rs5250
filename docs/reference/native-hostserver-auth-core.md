@@ -1,6 +1,6 @@
 # Native hostserver認証コア
 
-`ts5250-hostserver`は、共通フレーム、パスワード代替値の計算、認証handshakeの要求・返答を扱うpure Rustライブラリです。接続管理、TLS、資格情報の取得・保存は後続clientが担当します。
+`ts5250-hostserver`は、共通フレーム、パスワード代替値の計算、認証handshakeの要求・返答を扱うpure Rustライブラリです。接続管理とTLSは任意の[`client` feature](native-hostserver-client.md)が担当します。資格情報の取得・保存は上位の責務です。
 
 ## APIと所有
 
@@ -131,4 +131,4 @@ packageはLinux/Windows各50testとNode無しPATHの7test binaryで確認しま�
 
 Source成功数をnative成功数へ配賦しません。数値ownerは通常test dataで、原典コードや実機payloadを同梱しません。pure計算/codecの成功を実接続・host認証・TLS・GUI・macOSの成功へ読み替えません。
 
-接続先、TLS/証明書検証、entropy、correlation、stream分割受信、期限/再試行、資格情報取得、host RCの扱いと追加factorの能力確認は後続clientが所有します。seed失敗variant、日付/期限のhost上の意味、実認証と各service操作は未確認です。
+接続先、TLS/証明書検証、entropy、correlation、stream分割受信、期限/取消、host RCと追加factorの能力確認は任意clientが所有します。資格情報の取得・保存、各serviceの業務操作は上位/後続の責務です。このpure構成単独の試験を実接続の合格へ広げず、接続検証はclientの手順と証跡を参照してください。seed失敗variantの実機、日付/期限と未知尾部のhost上の意味は未確認です。

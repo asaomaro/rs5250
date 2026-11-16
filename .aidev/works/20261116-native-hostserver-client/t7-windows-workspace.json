@@ -1,0 +1,77 @@
+{
+  "scope": "full workspace default/client configurations; same client compiled artifacts replayed, overlapping counts not summed",
+  "stages": [
+    [
+      "fetch",
+      "0"
+    ],
+    [
+      "fmt",
+      "0"
+    ],
+    [
+      "default_build",
+      "0"
+    ],
+    [
+      "default_examples",
+      "0"
+    ],
+    [
+      "default_clippy",
+      "0"
+    ],
+    [
+      "default_test",
+      "0"
+    ],
+    [
+      "client_build",
+      "0"
+    ],
+    [
+      "client_examples",
+      "0"
+    ],
+    [
+      "client_clippy",
+      "0"
+    ],
+    [
+      "client_test",
+      "0"
+    ],
+    [
+      "host_no_default",
+      "0"
+    ]
+  ],
+  "test_matrices": {
+    "default_test": {
+      "binaries": 54,
+      "passed": 479,
+      "failed": 0,
+      "ignored": 0
+    },
+    "client_test": {
+      "binaries": 55,
+      "passed": 523,
+      "failed": 0,
+      "ignored": 0
+    },
+    "host_no_default": {
+      "binaries": 12,
+      "passed": 55,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "node_free": {
+    "binaries": 55,
+    "passed": 523,
+    "failed": 0,
+    "ignored": 0
+  },
+  "node_free_executables": 55,
+  "source_revision": "3399fcf"
+}

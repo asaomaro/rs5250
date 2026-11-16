@@ -41,3 +41,7 @@
 - Hostserver認証コアの契約試験は `cargo build -p ts5250-hostserver --examples --offline --locked` 後に `cargo test -p ts5250-hostserver --all-targets --offline --locked`。Windowsも同じtarget-dirへWindows用exampleを事前buildする。probeは秘密本文/seed/substitute/digestを出力せず、受信側は終了codeと完全JSONを検査する。pure codec/計算を実接続・host認証/TLSの成功へ広げない。手順は `docs/reference/native-hostserver-auth-core.md`
 
 - Native screenの単位・秘匿・Work/文字規則と再現手順は `docs/reference/native-screen-model.md`。画面試験の合格を完全PS dispatcher/Session/実IMEへ広げない。表示命令/保存/継続の対応境界とRAM-only display_probeは `docs/reference/native-display-datastream.md` を参照し、全field宣言範囲をmaskしたdigestもliveではRAM内だけに保持する。startup routeをdisplay適用成功へ数えない。Progressionと独立NavigationStateを混同せず、公開text/search/snapshotは同じspan秘匿walkerを使う
+
+- Native hostserver clientは任意`client` feature。`cargo build -p ts5250-hostserver --features client --examples --offline --locked`後に`cargo test -p ts5250-hostserver --features client --all-targets --offline --locked`。workspaceのclient行列は`--features ts5250-hostserver/client`。default/pureにはI/O依存を強制しない。Windowsも同じfeature/target-dirへexampleを事前buildする。公開手順は`docs/reference/native-hostserver-client.md`
+- `Client::prepare`は同期DNS設定/OS RNG readiness、network期限は各async APIが所有する。CAは明示入力、名前/鎖/時刻検証を無効にする入口や平文fallbackを追加しない。正常closeはlocal完了でありremote job終了ackではない。probeの全stdin型検証・出力容量予約を接続前に行う
+- Sign-on日付CP1106/1107/1108は最低7byte prefix＋未知尾部（client F12/D35）。exact7やexact8へ制限せず全rangeを保持し、RawDateの明示borrow以外へ本文を出さない。尾部の意味は未確認。実機成功を省略/推測した試験で置換しない

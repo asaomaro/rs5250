@@ -1,0 +1,57 @@
+{
+  "scope": "T7 final full-workspace and bounded auth/connect/close validation; source at3399fcf, documentation changes only",
+  "linux_matrix": "t7-linux-workspace.json",
+  "windows_matrix": "t7-windows-workspace.json",
+  "linux_compiled_replay": "t7-linux-workspace-node-free.json",
+  "node_free_cold_build": "t7-node-free-cold-build.json",
+  "live": "t7-live-verification.json",
+  "smoke": [
+    "t7-linux-smoke.json",
+    "t7-windows-smoke.json"
+  ],
+  "historical_failures": [
+    "t7-live-initial-failure.json",
+    "t7-signon-structure.json",
+    "t7-linux-workspace-initial.json",
+    "t7-windows-smoke-initial-admission.json"
+  ],
+  "no_credentials_or_raw_live_payloads": true,
+  "formal_test_review_deliver": "pending",
+  "unconfirmed": [
+    "live TLS",
+    "macOS hardware",
+    "date tail meaning",
+    "Windows OS-origin partial writes",
+    "OS IME/clipboard/real printing/PDF/long operation",
+    "business operations and new UI integration"
+  ],
+  "source_sha256": {
+    "Cargo.lock": "d2020b94dd56d96a20515cc566659257d48ffe9998ff721dec822b2894b1d51a",
+    "crates/hostserver/Cargo.toml": "15dc6741d747b2d11a99c029f10b2e16fe8ae644159156f8bdd30f72a83c6444",
+    "crates/hostserver/src/wire.rs": "9988b9f67d0aecab0c7433c98addaf0e63343d9200479be3281ec4f7794f8385",
+    "crates/hostserver/src/portmap.rs": "682ba6fa50ddce9da46ea3b28dde888bbab45c9503639578513dd616e3f96992",
+    "crates/hostserver/src/limits.rs": "972ac6cb8c845049863f09e52e295a82f33b01db71b7afab8293b58318910825",
+    "crates/hostserver/src/lib.rs": "f074277bc31152d7e202fe511f670d0c939e37048e7fdb531410be606d4573f0",
+    "crates/hostserver/src/error.rs": "ce3812cbf978b15c1207dd43447789541cc1576447ab02b3cda6a37d347ae52f",
+    "crates/hostserver/src/secret.rs": "2cf94d4c20fa8c98ccab3da4a046fc3e35e0979213f5b841539549fdecf210c1",
+    "crates/hostserver/src/handshake/reply.rs": "74ffdda1b0d1b8db01cd79a6f97095d514e54ec24f27a11a0ee195d2cde9b936",
+    "crates/hostserver/src/handshake/mod.rs": "6a833f38f0c98ed8a9234ff6f1cad4d93ab157fcc87335f35d7e391509f28d5a",
+    "crates/hostserver/src/handshake/request.rs": "fc010432183909c8cb0371650e0e426ec4a0589f8a96b4c726eed3848d0fde02",
+    "crates/hostserver/src/handshake/diagnostic.rs": "1caf048f2abca5c9c5fb6fbb2f95ca7046a3b278986d83be8f903f43190f7881",
+    "crates/hostserver/src/client/connection.rs": "168736dd00a7e8d68e20d49b23a86b1fc0584a5e45b16b9761c5e9431579f8c3",
+    "crates/hostserver/src/client/dns.rs": "e29a42886de7bc1fba5313a588a9eb7ff1acdacf4d225ef717f2afe79481cc7c",
+    "crates/hostserver/src/client/frame.rs": "ca5c10c25a8cb63ef1a56793a22f0b4897a88cbfbe1e3b1df646312c35e9fac2",
+    "crates/hostserver/src/client/mod.rs": "62cd289ff5855d0a0c7e981208a075acdb0d79129c20f93913f790c0cc630671",
+    "crates/hostserver/src/client/error.rs": "755e2f2dc5a1e3f785f0fe7c678e29da3ff6df7a81c7d72d5c65204426afd394",
+    "crates/hostserver/src/client/bootstrap.rs": "e48a2e049d69630f94fa68e1a2a350a0152bfa53a0e82b1064264e69fbdb1894",
+    "crates/hostserver/src/client/config.rs": "56dcf0bab5bfbacd9cce4f50c80f921b3f6e599d85dd8147d9f87555fa87b11c",
+    "crates/hostserver/src/client/transport.rs": "0d2eb6b67b5a73674c44db75aa63d18c471b4a9dcdea926cbd66d2338a386594",
+    "crates/hostserver/src/auth/des.rs": "88bb6156db3407c85b253f7a940ce9359111222b10eaa6a97178f3a3324b68c9",
+    "crates/hostserver/src/auth/mod.rs": "83f497346cfdefbf8887263c7f2202789b0bc4fcb9e9cfe5c3f03e4a77bfb10e",
+    "crates/hostserver/src/auth/sha.rs": "49138cb5199904f05ce642acf76f289a5d25cb24d2a8721c6f3ea7d45f6bdf04",
+    "crates/hostserver/src/auth/substitute.rs": "dd57e71548e059c285201de72c620365922a9112174a047ed1177a3a4fdd8bbb",
+    "crates/hostserver/src/auth/conversion.rs": "1f6bf68d49ae8a55f8cdec2ebca663fb1df659edf46e106e51b9e2ac2976cd19",
+    "crates/hostserver/src/auth/credentials.rs": "3d7578e54a9dcc2de809600388318ad7bcdb8b2e5cbf5e6b4f69936e329fcc1a",
+    "crates/hostserver/examples/hostserver_client_probe.rs": "9ec0122494eb4f07e3d4f1d6a3d799b6eb64aae8bfe819d346c08a78ae6fa507"
+  }
+}

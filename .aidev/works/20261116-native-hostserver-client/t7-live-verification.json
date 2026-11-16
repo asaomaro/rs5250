@@ -1,0 +1,311 @@
+{
+  "schema": 1,
+  "scope": "connection/authentication/normal local close only; no business operation; plaintext explicit; live input and raw output retained only in process memory",
+  "runs": [
+    {
+      "repetition": 1,
+      "source": {
+        "exit_code": 0,
+        "expected_rows": 7,
+        "rows": [
+          {
+            "kind": "verify_signon",
+            "ok": true
+          },
+          {
+            "kind": "connect",
+            "service": "central",
+            "ok": true,
+            "local_closed": true
+          },
+          {
+            "kind": "connect",
+            "service": "file",
+            "ok": true,
+            "local_closed": true
+          },
+          {
+            "kind": "connect",
+            "service": "print",
+            "ok": true,
+            "local_closed": true
+          },
+          {
+            "kind": "connect",
+            "service": "database",
+            "ok": true,
+            "local_closed": true
+          },
+          {
+            "kind": "connect",
+            "service": "data_queue",
+            "ok": true,
+            "local_closed": true
+          },
+          {
+            "kind": "connect",
+            "service": "command",
+            "ok": true,
+            "local_closed": true
+          }
+        ],
+        "ok": true
+      },
+      "native": [
+        {
+          "platform": "linux",
+          "exit_code": 0,
+          "expected_rows": 7,
+          "rows": [
+            {
+              "kind": "verify_signon",
+              "ok": true,
+              "closed": true
+            },
+            {
+              "kind": "connect",
+              "service": "central",
+              "ok": true,
+              "closed": true
+            },
+            {
+              "kind": "connect",
+              "service": "file",
+              "ok": true,
+              "closed": true
+            },
+            {
+              "kind": "connect",
+              "service": "print",
+              "ok": true,
+              "closed": true
+            },
+            {
+              "kind": "connect",
+              "service": "database",
+              "ok": true,
+              "closed": true
+            },
+            {
+              "kind": "connect",
+              "service": "data_queue",
+              "ok": true,
+              "closed": true
+            },
+            {
+              "kind": "connect",
+              "service": "command",
+              "ok": true,
+              "closed": true
+            }
+          ],
+          "ok": true
+        },
+        {
+          "platform": "windows",
+          "exit_code": 0,
+          "expected_rows": 7,
+          "rows": [
+            {
+              "kind": "verify_signon",
+              "ok": true,
+              "closed": true
+            },
+            {
+              "kind": "connect",
+              "service": "central",
+              "ok": true,
+              "closed": true
+            },
+            {
+              "kind": "connect",
+              "service": "file",
+              "ok": true,
+              "closed": true
+            },
+            {
+              "kind": "connect",
+              "service": "print",
+              "ok": true,
+              "closed": true
+            },
+            {
+              "kind": "connect",
+              "service": "database",
+              "ok": true,
+              "closed": true
+            },
+            {
+              "kind": "connect",
+              "service": "data_queue",
+              "ok": true,
+              "closed": true
+            },
+            {
+              "kind": "connect",
+              "service": "command",
+              "ok": true,
+              "closed": true
+            }
+          ],
+          "ok": true
+        }
+      ],
+      "availability_agrees": true
+    },
+    {
+      "repetition": 2,
+      "source": {
+        "exit_code": 0,
+        "expected_rows": 7,
+        "rows": [
+          {
+            "kind": "verify_signon",
+            "ok": true
+          },
+          {
+            "kind": "connect",
+            "service": "central",
+            "ok": true,
+            "local_closed": true
+          },
+          {
+            "kind": "connect",
+            "service": "file",
+            "ok": true,
+            "local_closed": true
+          },
+          {
+            "kind": "connect",
+            "service": "print",
+            "ok": true,
+            "local_closed": true
+          },
+          {
+            "kind": "connect",
+            "service": "database",
+            "ok": true,
+            "local_closed": true
+          },
+          {
+            "kind": "connect",
+            "service": "data_queue",
+            "ok": true,
+            "local_closed": true
+          },
+          {
+            "kind": "connect",
+            "service": "command",
+            "ok": true,
+            "local_closed": true
+          }
+        ],
+        "ok": true
+      },
+      "native": [
+        {
+          "platform": "linux",
+          "exit_code": 0,
+          "expected_rows": 7,
+          "rows": [
+            {
+              "kind": "verify_signon",
+              "ok": true,
+              "closed": true
+            },
+            {
+              "kind": "connect",
+              "service": "central",
+              "ok": true,
+              "closed": true
+            },
+            {
+              "kind": "connect",
+              "service": "file",
+              "ok": true,
+              "closed": true
+            },
+            {
+              "kind": "connect",
+              "service": "print",
+              "ok": true,
+              "closed": true
+            },
+            {
+              "kind": "connect",
+              "service": "database",
+              "ok": true,
+              "closed": true
+            },
+            {
+              "kind": "connect",
+              "service": "data_queue",
+              "ok": true,
+              "closed": true
+            },
+            {
+              "kind": "connect",
+              "service": "command",
+              "ok": true,
+              "closed": true
+            }
+          ],
+          "ok": true
+        },
+        {
+          "platform": "windows",
+          "exit_code": 0,
+          "expected_rows": 7,
+          "rows": [
+            {
+              "kind": "verify_signon",
+              "ok": true,
+              "closed": true
+            },
+            {
+              "kind": "connect",
+              "service": "central",
+              "ok": true,
+              "closed": true
+            },
+            {
+              "kind": "connect",
+              "service": "file",
+              "ok": true,
+              "closed": true
+            },
+            {
+              "kind": "connect",
+              "service": "print",
+              "ok": true,
+              "closed": true
+            },
+            {
+              "kind": "connect",
+              "service": "database",
+              "ok": true,
+              "closed": true
+            },
+            {
+              "kind": "connect",
+              "service": "data_queue",
+              "ok": true,
+              "closed": true
+            },
+            {
+              "kind": "connect",
+              "service": "command",
+              "ok": true,
+              "closed": true
+            }
+          ],
+          "ok": true
+        }
+      ],
+      "availability_agrees": true
+    }
+  ],
+  "all_expected_routes_passed": true,
+  "source_revision": "3399fcf",
+  "interpretation": "Availability and normal local close agree across high-level ACS bundled JTOpen and native Linux/Windows. This is not a raw wire equality or remote job termination acknowledgement claim."
+}

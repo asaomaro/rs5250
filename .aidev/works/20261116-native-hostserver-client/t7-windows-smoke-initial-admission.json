@@ -1,0 +1,7 @@
+{
+  "scope": "launcher verification admission, scripts never started; not a product runtime failure",
+  "exit": 1,
+  "reason": "missing process ExecutionPolicy argument for unsigned repository script on UNC",
+  "correction": "retry with README process-only -ExecutionPolicy Bypass; no OS policy change",
+  "second_attempt": "Helper checks passed, but an unset LASTEXITCODE check exited the wrapper before launcher; not counted as launcher pass. Final launcher ran in separate process and all five rows verified."
+}

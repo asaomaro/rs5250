@@ -1,0 +1,52 @@
+{
+  "scope": "current default launcher and static SCS regression only; no live host screen/UI integration claim",
+  "platform": "linux-wsl",
+  "owned_xvfb": true,
+  "aidev_smoke_exit": 0,
+  "commands": 2,
+  "launcher": {
+    "no_node_child_path": true,
+    "scenarios": [
+      "standalone",
+      "signal-exit",
+      "window-close",
+      "early-exit",
+      "missing-assets"
+    ],
+    "all_passed": true
+  },
+  "scs": {
+    "no_node_child_path": true,
+    "cases": [
+      {
+        "kind": "main",
+        "steps": 28,
+        "font_candidates": 7
+      },
+      {
+        "kind": "raw-paint",
+        "steps": 22,
+        "font_candidates": 7
+      },
+      {
+        "kind": "width-mismatch",
+        "steps": 13,
+        "font_candidates": 7
+      },
+      {
+        "kind": "reading-width",
+        "steps": 22,
+        "font_candidates": 7
+      }
+    ],
+    "total_steps": 85,
+    "all_passed": true
+  },
+  "unconfirmed": [
+    "OS clipboard",
+    "real printing/PDF",
+    "OS IME",
+    "live host UI integration",
+    "macOS hardware"
+  ]
+}

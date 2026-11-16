@@ -16,3 +16,5 @@ T5 R1: 追加8試験と構造説明の同期の正確性・規約適合は指摘
 T6 R1: strict compiled probe/秘密所有/事前検証/出力予約と6blackbox＋3private試験の独立点検は指摘0。両OS98/pure54、同13成果物のNode無しreplay、8変異を確認。実機と正式工程は後続。
 
 T8 R1: 原典/実機で反証されたdate exact7の訂正、最低7prefix/全尾部借用、33数値条件/全5level consumerの独立点検は指摘0。両OS99/pure55/同13成果物Node無しと6変異を確認。実機再確認/正式reviewはT7以降。
+
+T7 R1: 公開手順/現行提供範囲と両OS・live・Node無し・起動検証receiptの独立点検は指摘0。正式test/review/deliverと親チェックは後続。実機本文/秘密は追跡せず、初期失敗を保持した。
