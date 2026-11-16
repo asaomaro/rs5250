@@ -14,16 +14,7 @@ impl ObjectName {
     /// Admit the native ASCII object-name grammar without normalization.
     pub fn new(name: &str) -> Result<Self> {
         let b = name.as_bytes();
-        let head = |v: u8| v.is_ascii_uppercase() || b"$#@".contains(&v);
-        if b.is_empty()
-            || b.len() > 10
-            || !head(b[0])
-            || !b[1..]
-                .iter()
-                .all(|&v| head(v) || v.is_ascii_digit() || v == b'_')
-        {
-            return Err(ErrorKind::InvalidName.into());
-        }
+        validate_object_name(name)?;
         let mut bytes = Vec::new();
         bytes
             .try_reserve_exact(b.len())
@@ -37,6 +28,21 @@ impl ObjectName {
     pub fn expose(&self) -> &str {
         std::str::from_utf8(self.bytes.expose()).expect("validated ASCII")
     }
+}
+/// Validate borrowed object metadata without creating an additional secret owner.
+pub(crate) fn validate_object_name(name: &str) -> Result<()> {
+    let b = name.as_bytes();
+    let head = |v: u8| v.is_ascii_uppercase() || b"$#@".contains(&v);
+    if b.is_empty()
+        || b.len() > 10
+        || !head(b[0])
+        || !b[1..]
+            .iter()
+            .all(|&v| head(v) || v.is_ascii_digit() || v == b'_')
+    {
+        return Err(ErrorKind::InvalidName.into());
+    }
+    Ok(())
 }
 /// Library selectors remain distinct from literal object names.
 pub enum Library {

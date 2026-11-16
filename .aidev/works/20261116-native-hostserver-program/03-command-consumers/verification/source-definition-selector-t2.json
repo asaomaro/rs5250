@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "scope": "ACS bundled Command.getXML and direct QCDRCMDD with explicit library-list selector; closed library representation enum only; all XML remains RAM only",
+  "runs": [
+    {
+      "repetition": 1,
+      "exit_code": 0,
+      "rows": [
+        {
+          "kind": "definition_library_selector",
+          "ok": true,
+          "source_direct_equal": true,
+          "command_name_equal": true,
+          "library_representation": "double_underscore_token"
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "repetition": 2,
+      "exit_code": 0,
+      "rows": [
+        {
+          "kind": "definition_library_selector",
+          "ok": true,
+          "source_direct_equal": true,
+          "command_name_equal": true,
+          "library_representation": "double_underscore_token"
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ],
+      "ok": true
+    }
+  ],
+  "all_passed": true
+}

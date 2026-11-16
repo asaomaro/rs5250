@@ -75,7 +75,7 @@ QZRUCLSPの7prefixとuser parametersを通常program codecへ渡す。Native戻�
 
 ### command definition / 構築 / 再利用
 
-QCDRCMDDのDEST0100/CMDD0100だけをnative構築対象にする。共有IFS出力や追加CHOICE実行を伴うCMDD0200を黙って使わない。最初receiver8、availableをchecked加算+8したサイズで2回目、returned bytesをoffset8からUTF8として取り出す（L7）。各サイズ/返却region/UTF8/終端を検査し、定義の変化で再度足りなければChangedDefinitionを返す。自動の3回目を行わない。
+QCDRCMDDのDEST0100/CMDD0100だけをnative構築対象にする。~~共有IFS出力や追加CHOICE実行を伴うCMDD0200を黙って使わない~~（CMDD0100ならCHOICE呼出しを避けられるという含意は子03 D8の観測/公式記述で撤回）。DEST0200/CMDD0200や追加のCHOICE要求をnativeから暗黙送信しない。ただしCMDD0100でもserver APIが定義先のCHOICEPGMを呼び得るため、定義取得自体は無副作用を保証しない明示操作とし、取消後のremote完了不明を保つ。最初receiver8、availableをchecked加算+8したサイズで2回目、returned bytesをoffset8からUTF8として取り出す（L7）。各サイズ/返却region/UTF8/終端を検査し、定義の変化で再度足りなければChangedDefinitionを返す。自動の3回目を行わない。
 
 `CommandDefinition`はraw XMLとCmd/Parm/Qual/Elemのtree、Min/Max/Len/Type/Rstd/SpcVal/Value/CASE/小数指定等の既知metadata、未知metadataを保持する。未知の型/構造/validation条件があるnodeは`build`の明示Unsupported対象で、受理したように補完しない。構築に関係しないPrompt等はraw保存できる。DTDは使わず、単一root/Cmd/必須attributeと名前/数値/重複を検査する。
 

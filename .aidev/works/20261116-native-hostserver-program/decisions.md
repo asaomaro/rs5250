@@ -67,3 +67,8 @@
 - 証拠: 02-command-clientのT1..T5各local commit、cross0、正式testの両OS package/client185と同一Node無し、公開文書型検査、正式Linux起動2本、root5観点＋独立正式R1の0指摘。CLI review承認で子03へcursorが進んだ
 - 決定: 親tasks T2だけを完了へ同期し、子03は同じOperationGuard/絶対期限/予算/raw keeper/接続dispositionを消費する。C6/C7の定義/CL/queueは未実装なので次のtasksへ進む
 - 限界: 本親の全AC/安全live/全workspace・Windows launcher/最終handoffと外側hostserver T4は未完了。mac/Windows OS-origin stall未確認を維持し、子合格で埋めない。途中push/PRなし、子deliverなし
+
+## D12: CMDD0100の無副作用という含意を撤回する
+- 証拠: 子03 D8/verification/source-definition-schema-t2.json。rootが標準4commandの実ACS getXML（refreshXML(true)→CMDD0100）とdirect CMDD0100を2fresh接続で比較し全一致、ChoicePgmText/ChoicePgmValuesを返す実例を確認した。IBM公式QCDRCMDD Usage NotesもCHOICE(*PGM)ならAPIが選択肢programを呼ぶと記している
+- 訂正: ~~CMDD0200を避ければCHOICEPGM呼出しを避けられる~~というdesignの含意を撤回する。nativeの追加要求/IFS出力/拡張format禁止は維持し、server API自身の呼出し可能性と取消時完了不明を公開契約へ明記する。実際のCHOICE呼出し回数/副作用を実測したという主張はしない
+- 影響: 対応API/2往復/guard/予算/scopeは変えない。取得は明示操作であり、勝手なbackground preloadや再送を増やさない。新しいuser判断は必要なく、原典/実測を過去の含意より優先して子03 T2/T5/公開文書へ引き継ぐ

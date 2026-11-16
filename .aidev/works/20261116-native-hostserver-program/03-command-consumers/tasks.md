@@ -27,8 +27,8 @@
       対象: 新規`crates/hostserver/src/program/xml.rs`、`program/{mod,error,limits}.rs`、`crates/hostserver/Cargo.toml`/`Cargo.lock`、新規XML tests。quick-xml0.42.0/default-features=[]の既存lockを使用 — research P1、architecture C6/C8/XML所有、子D1/D3
       依存: なし
       AC: AC1, AC3, AC6
-- [ ] T2: CDML CommandDefinitionのraw/tree/既知metadataを実装する。QcdCLCmd/Cmd/Parm/Qual/ElemとSpcVal/SngVal/Values/Valueを処理し、名前/数値/必須属性/keyword重複/構造を検査する。未知metadata/検証条件を保持し、parse可能とbuild対応可能を分ける
-      対象: 新規`crates/hostserver/src/program/definition.rs`とtests、`program::xml` — research F11/L7、architecture C6、子verification/source-definition-schema.json・D3
+- [x] T2: CDML CommandDefinitionのraw/tree/既知metadataを実装する。QcdCLCmd/Cmd/Parm/Qual/ElemとSpcVal/SngVal/Values/Valueを処理し、名前/数値/必須属性/keyword重複/構造を検査する。未知metadata/検証条件を保持し、parse可能とbuild対応可能を分ける
+      対象: 新規`crates/hostserver/src/program/definition.rs`とtests、`program::xml`、既存`program::names`の借用validator抽出（子D9のanchor補足） — research F11/L7、architecture C6、子verification/source-definition-schema.json・D3
       依存: T1
       AC: AC1, AC3, AC6
 - [ ] T3: 消去所有ClValueと型付きCL builderを実装する。Text/Name/Special/Integer/Decimal/Qualified/List/Elements、引用apostrophe二重化、完全修飾target/定義keyword順序、必須/重複/繰返し/既知制約/長さ/CASE/小数を検査する。未知の検証条件/型はUnsupported、raw syntax/allowUnknown無し、既定省略はhostへ任せる

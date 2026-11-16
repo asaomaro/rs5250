@@ -1,0 +1,8 @@
+{
+  "scope": "Initial T2 Linux matrix before root source-selector correction; failure is not a success",
+  "stage": "pure_clippy",
+  "exit": 101,
+  "classification": "clippy::collapsible_if",
+  "fixed_before_final_matrix": true,
+  "source_runtime_failure_claimed": false
+}

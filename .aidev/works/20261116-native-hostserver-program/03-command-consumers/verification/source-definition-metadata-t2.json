@@ -1,0 +1,435 @@
+{
+  "schema": 1,
+  "scope": "Actual ACS Command.getXML CMDD0100 and direct QCDRCMDD for five standard commands, two fresh connections; type-length structural pairs only; no claim that definition retrieval has no server-side CHOICEPGM effects",
+  "runs": [
+    {
+      "repetition": 1,
+      "exit_code": 0,
+      "rows": [
+        {
+          "kind": "schema_names",
+          "ok": true,
+          "compared": 5,
+          "attributes": {
+            "ChoicePgmText": [
+              "Text"
+            ],
+            "ChoicePgmValues": [],
+            "Cmd": [
+              "CCSID",
+              "ChgCmdExit",
+              "CmdLib",
+              "CmdName",
+              "ExecBatch",
+              "HlpID",
+              "HlpPnlGrp",
+              "HlpPnlGrpLib",
+              "MaxPos",
+              "MsgF",
+              "MsgFLib",
+              "Prompt",
+              "RtvCmdExit"
+            ],
+            "Dep": [
+              "CmpVal",
+              "CtlKwd",
+              "CtlKwdRel",
+              "MsgID",
+              "NbrTrue",
+              "NbrTrueRel"
+            ],
+            "DepParm": [
+              "CmpVal",
+              "Kwd",
+              "Rel"
+            ],
+            "Elem": [
+              "AlwUnprt",
+              "AlwVar",
+              "Choice",
+              "Dft",
+              "DspInput",
+              "Expr",
+              "Full",
+              "Len",
+              "Max",
+              "Min",
+              "Prompt",
+              "RangeMaxVal",
+              "RangeMinVal",
+              "Rel",
+              "RelVal",
+              "Rstd",
+              "Type"
+            ],
+            "Parm": [
+              "AlwUnprt",
+              "AlwVar",
+              "Choice",
+              "ChoiceLib",
+              "ChoicePgm",
+              "Dft",
+              "DspInput",
+              "Expr",
+              "Full",
+              "KeyParm",
+              "Kwd",
+              "Len",
+              "Max",
+              "Min",
+              "PmtCtl",
+              "PosNbr",
+              "Prompt",
+              "RangeMaxVal",
+              "RangeMinVal",
+              "Rel",
+              "RelVal",
+              "Rstd",
+              "Type"
+            ],
+            "QcdCLCmd": [
+              "DTDVersion"
+            ],
+            "Qual": [
+              "AlwUnprt",
+              "AlwVar",
+              "Choice",
+              "Dft",
+              "DspInput",
+              "Expr",
+              "Full",
+              "Len",
+              "Max",
+              "Min",
+              "Prompt",
+              "Rstd",
+              "Type"
+            ],
+            "SngVal": [],
+            "SpcVal": [],
+            "Value": [
+              "MapTo",
+              "Val"
+            ],
+            "Values": []
+          },
+          "edges": [
+            "ChoicePgmValues/Value",
+            "Cmd/Dep",
+            "Cmd/Parm",
+            "Dep/DepParm",
+            "Elem/Elem",
+            "Elem/Qual",
+            "Elem/SpcVal",
+            "Elem/Values",
+            "Parm/ChoicePgmText",
+            "Parm/ChoicePgmValues",
+            "Parm/Elem",
+            "Parm/Qual",
+            "Parm/SngVal",
+            "Parm/SpcVal",
+            "Parm/Values",
+            "QcdCLCmd/Cmd",
+            "Qual/SpcVal",
+            "SngVal/Value",
+            "SpcVal/Value",
+            "Values/Value"
+          ],
+          "closed_metadata_values": {
+            "CHAR.Len": [
+              "1",
+              "10",
+              "255",
+              "30",
+              "4",
+              "50",
+              "5000",
+              "512",
+              "7",
+              "8"
+            ],
+            "DEC.Len": [
+              "3.1",
+              "4.1",
+              "5.3",
+              "6.3",
+              "7.4"
+            ],
+            "Len": [
+              "1",
+              "10",
+              "255",
+              "3.1",
+              "30",
+              "4",
+              "4.1",
+              "5.3",
+              "50",
+              "5000",
+              "512",
+              "6.3",
+              "7",
+              "7.4",
+              "8"
+            ],
+            "Max": [
+              "1",
+              "10",
+              "12",
+              "122",
+              "4",
+              "50"
+            ],
+            "Min": [
+              "0",
+              "1"
+            ],
+            "NAME.Len": [
+              "10",
+              "4",
+              "8"
+            ],
+            "PNAME.Len": [
+              "5000"
+            ],
+            "Rstd": [
+              "NO",
+              "YES"
+            ],
+            "Type": [
+              "CHAR",
+              "DATE",
+              "DEC",
+              "ELEM",
+              "INT2",
+              "INT4",
+              "NAME",
+              "PNAME",
+              "QUAL"
+            ]
+          }
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "repetition": 2,
+      "exit_code": 0,
+      "rows": [
+        {
+          "kind": "schema_names",
+          "ok": true,
+          "compared": 5,
+          "attributes": {
+            "ChoicePgmText": [
+              "Text"
+            ],
+            "ChoicePgmValues": [],
+            "Cmd": [
+              "CCSID",
+              "ChgCmdExit",
+              "CmdLib",
+              "CmdName",
+              "ExecBatch",
+              "HlpID",
+              "HlpPnlGrp",
+              "HlpPnlGrpLib",
+              "MaxPos",
+              "MsgF",
+              "MsgFLib",
+              "Prompt",
+              "RtvCmdExit"
+            ],
+            "Dep": [
+              "CmpVal",
+              "CtlKwd",
+              "CtlKwdRel",
+              "MsgID",
+              "NbrTrue",
+              "NbrTrueRel"
+            ],
+            "DepParm": [
+              "CmpVal",
+              "Kwd",
+              "Rel"
+            ],
+            "Elem": [
+              "AlwUnprt",
+              "AlwVar",
+              "Choice",
+              "Dft",
+              "DspInput",
+              "Expr",
+              "Full",
+              "Len",
+              "Max",
+              "Min",
+              "Prompt",
+              "RangeMaxVal",
+              "RangeMinVal",
+              "Rel",
+              "RelVal",
+              "Rstd",
+              "Type"
+            ],
+            "Parm": [
+              "AlwUnprt",
+              "AlwVar",
+              "Choice",
+              "ChoiceLib",
+              "ChoicePgm",
+              "Dft",
+              "DspInput",
+              "Expr",
+              "Full",
+              "KeyParm",
+              "Kwd",
+              "Len",
+              "Max",
+              "Min",
+              "PmtCtl",
+              "PosNbr",
+              "Prompt",
+              "RangeMaxVal",
+              "RangeMinVal",
+              "Rel",
+              "RelVal",
+              "Rstd",
+              "Type"
+            ],
+            "QcdCLCmd": [
+              "DTDVersion"
+            ],
+            "Qual": [
+              "AlwUnprt",
+              "AlwVar",
+              "Choice",
+              "Dft",
+              "DspInput",
+              "Expr",
+              "Full",
+              "Len",
+              "Max",
+              "Min",
+              "Prompt",
+              "Rstd",
+              "Type"
+            ],
+            "SngVal": [],
+            "SpcVal": [],
+            "Value": [
+              "MapTo",
+              "Val"
+            ],
+            "Values": []
+          },
+          "edges": [
+            "ChoicePgmValues/Value",
+            "Cmd/Dep",
+            "Cmd/Parm",
+            "Dep/DepParm",
+            "Elem/Elem",
+            "Elem/Qual",
+            "Elem/SpcVal",
+            "Elem/Values",
+            "Parm/ChoicePgmText",
+            "Parm/ChoicePgmValues",
+            "Parm/Elem",
+            "Parm/Qual",
+            "Parm/SngVal",
+            "Parm/SpcVal",
+            "Parm/Values",
+            "QcdCLCmd/Cmd",
+            "Qual/SpcVal",
+            "SngVal/Value",
+            "SpcVal/Value",
+            "Values/Value"
+          ],
+          "closed_metadata_values": {
+            "CHAR.Len": [
+              "1",
+              "10",
+              "255",
+              "30",
+              "4",
+              "50",
+              "5000",
+              "512",
+              "7",
+              "8"
+            ],
+            "DEC.Len": [
+              "3.1",
+              "4.1",
+              "5.3",
+              "6.3",
+              "7.4"
+            ],
+            "Len": [
+              "1",
+              "10",
+              "255",
+              "3.1",
+              "30",
+              "4",
+              "4.1",
+              "5.3",
+              "50",
+              "5000",
+              "512",
+              "6.3",
+              "7",
+              "7.4",
+              "8"
+            ],
+            "Max": [
+              "1",
+              "10",
+              "12",
+              "122",
+              "4",
+              "50"
+            ],
+            "Min": [
+              "0",
+              "1"
+            ],
+            "NAME.Len": [
+              "10",
+              "4",
+              "8"
+            ],
+            "PNAME.Len": [
+              "5000"
+            ],
+            "Rstd": [
+              "NO",
+              "YES"
+            ],
+            "Type": [
+              "CHAR",
+              "DATE",
+              "DEC",
+              "ELEM",
+              "INT2",
+              "INT4",
+              "NAME",
+              "PNAME",
+              "QUAL"
+            ]
+          }
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ],
+      "ok": true
+    }
+  ],
+  "all_passed": true
+}

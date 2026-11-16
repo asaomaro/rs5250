@@ -1,0 +1,55 @@
+{
+  "scope": "03-command-consumers T2 CDML definition; ordinary and replay are the same compiled tests, not disjoint totals",
+  "stages": [
+    {
+      "stage": "pure_examples",
+      "exit": 0
+    },
+    {
+      "stage": "pure",
+      "exit": 0,
+      "binaries": 23,
+      "passed": 136,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "pure_clippy",
+      "exit": 0
+    },
+    {
+      "stage": "fmt",
+      "exit": 0
+    },
+    {
+      "stage": "examples",
+      "exit": 0
+    },
+    {
+      "stage": "client",
+      "exit": 0,
+      "binaries": 24,
+      "passed": 208,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "clippy",
+      "exit": 0
+    },
+    {
+      "stage": "pure_check",
+      "exit": 0
+    },
+    {
+      "stage": "workspace_check",
+      "exit": 0
+    }
+  ],
+  "node_free": {
+    "executables": 24,
+    "passed": 208,
+    "failed": 0,
+    "ignored": 0
+  }
+}

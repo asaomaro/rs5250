@@ -1,0 +1,136 @@
+{
+  "planned": 15,
+  "detected": 15,
+  "source_restored": true,
+  "scope": "One reversible program definition/name invariant at a time; compiler failures do not count",
+  "results": [
+    {
+      "mutation": "typed_descriptor_budget_removed",
+      "file": "definition.rs",
+      "test_binary": "program_definition",
+      "test": "typed_arena_cost_is_additional_exact_and_semantic_failure_precedes_allocation_charge",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "temporary_keyword_budget_removed",
+      "file": "definition.rs",
+      "test_binary": "program_definition",
+      "test": "typed_arena_cost_is_additional_exact_and_semantic_failure_precedes_allocation_charge",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "duplicate_keywords_accepted",
+      "file": "definition.rs",
+      "test_binary": "program_definition",
+      "test": "required_attributes_duplicate_keywords_and_native_names_reject_without_normalization",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "unknown_type_silently_character",
+      "file": "definition.rs",
+      "test_binary": "program_definition",
+      "test": "unknown_types_structures_namespaces_and_validation_are_retained_without_support_claims",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "opaque_subtree_uses_familiar_tags",
+      "file": "definition.rs",
+      "test_binary": "program_definition_oracles",
+      "test": "familiar_names_inside_unknown_metadata_do_not_acquire_definition_authority",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "missing_value_attribute_accepted",
+      "file": "definition.rs",
+      "test_binary": "program_definition",
+      "test": "known_structure_requires_one_direct_command_and_value_attribute_but_keeps_empty_values",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "minimum_over_maximum_accepted",
+      "file": "definition.rs",
+      "test_binary": "program_definition",
+      "test": "numeric_metadata_is_exact_checked_and_minimum_maximum_consistent",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "numeric_plus_sign_accepted",
+      "file": "definition.rs",
+      "test_binary": "program_definition",
+      "test": "numeric_metadata_is_exact_checked_and_minimum_maximum_consistent",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "decimal_scale_dropped",
+      "file": "definition.rs",
+      "test_binary": "program_definition",
+      "test": "nested_tree_known_metadata_and_values_preserve_host_order_and_original_owner",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "missing_numeric_defaults_invented",
+      "file": "definition.rs",
+      "test_binary": "program_definition",
+      "test": "optional_metadata_stays_absent_and_known_type_does_not_require_unobserved_lengths",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "library_list_treated_as_literal",
+      "file": "definition.rs",
+      "test_binary": "program_definition_oracles",
+      "test": "actual_cdml_library_list_spelling_is_retained_and_typed_as_a_selector",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "source_library_list_token_rejected",
+      "file": "definition.rs",
+      "test_binary": "program_definition_oracles",
+      "test": "actual_cdml_library_list_spelling_is_retained_and_typed_as_a_selector",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "native_name_lowercase_allowed",
+      "file": "names.rs",
+      "test_binary": "program_definition",
+      "test": "required_attributes_duplicate_keywords_and_native_names_reject_without_normalization",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "known_topology_unrestricted",
+      "file": "definition.rs",
+      "test_binary": "program_definition",
+      "test": "known_structure_requires_one_direct_command_and_value_attribute_but_keeps_empty_values",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "unknown_validation_marked_informational",
+      "file": "definition.rs",
+      "test_binary": "program_definition",
+      "test": "unknown_types_structures_namespaces_and_validation_are_retained_without_support_claims",
+      "exit": 101,
+      "behavioral_test_failed": true
+    }
+  ],
+  "restored_tests": {
+    "definition": 9,
+    "independent_oracles": 2,
+    "shared_program_values": 13,
+    "failed": 0,
+    "ignored": 0,
+    "fmt_check_exit": 0
+  }
+}

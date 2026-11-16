@@ -45,3 +45,39 @@
 - 決定: Documentはraw SecretBytes、index/range node/attribute arena、単一semantic SecretBytesを所有する。固定stack32/attribute range64で先に全syntax/dimension/展開を数え、raw+metadata+semanticのTotalBytesを課金してからnative領域を確保する。同じwalkerでemitし、UTF8 scalar一時領域も消去する。XML bytes/nodes/depth/expandedは文書、attributesはelement単位、Totalは渡されたBudgetの累積を検査する
 - 理由・代替案: 生XMLをStringへcloneする案、quick-xmlの汎用unescapeが作る通常Stringを保持する案は採らない。原文の秘密値/未知metadataはraw内、semantic値だけ別消去領域へ置く。quick-xml内部copy/allocator/caller/OS/registerは保証外と明記する
 - 影響: rootのoffline checkは既存lockへhostserver→quick-xmlの辺1行だけ追加し、package更新無し。通常8+独立oracle4の12test追加。Linux/Windowsともpure125/client197/compiled Node無し197、clippy・examples合格。Linuxworkspace client check/fmtとpure依存treeも成功、quick-xmlの通常依存はmemchrだけ。13変異を全てbehavioral failureで検出、source復元後8+4/fmt再成功。独立T1 R1は0件。codingの追加一次lookupはD5の1、失敗/未確認はD6のまま保持する。親のnative live/PCML/GUI統合を完了にしない
+
+## D8: T2の追加構造観測とCHOICEの過去前提を訂正する
+- 背景: T1は5b0dabdで検証/独立点検/strict/local commitとcleanを確認した。T2のLen/DEC metadataを推測で決めないためrootが標準4commandへ観測を拡張した（T2 unplanned lookup 1、coding累計2）。実ACS Command.getXML→refreshXML(true)と直接CMDD0100 size/fullを2fresh接続でRAM内比較し全一致
+- 決定: source-definition-schema-t2.jsonへ安全な構造/閉じたmetadataだけ追加し、Lenの3.1/4.1/5.3等の表記、DEC/DATE/PNAMEの存在、Elem/Elem・Elem/Qual、ChoicePgmText/ChoicePgmValuesを保持対象へ反映する。DEC以外の未知型・未知検証条件はraw保存し、build対応を勝手に増やさない
+- 理由・代替案: CMDD0100でもChoicePgmText/ChoicePgmValuesが実際に返った。IBM公式QCDRCMDD Usage NotesはCHOICE(*PGM)のprogram呼出しをAPIの挙動として記し、0100を例外にしていない。CMDD0200を避ければ無副作用という含意は撤回し親D12/designを同期した。出所: https://www.ibm.com/docs/en/i/7.6.0?topic=q-retrieve-command-definition-qcdrcmdd 。実際の呼出し数/副作用をtapや計数で実測したわけではない
+- 影響: nativeはCMDD0100の明示取得と2往復だけ。追加CHOICE要求/外部XML探索/IFS出力/暗黙retry/background取得無し、同じguard/取消/完了不明を維持する。定義取得をpure/無副作用とは説明しない。D6のDTD抽出はfile CCSIDに基づく変換/roundtrip確認を加えたscratch再試行でも同phase失敗で未確認のまま、grammarの根拠へ昇格しない
+
+## D9: metadata欠落を補完せず、名前の単一validatorを使う
+- 背景: T2 authorの具体化時、INT2/INT4にもLen必須か・Caseのexact属性名/値は何かが確定していなかった。rootは標準5commandのACS/direct二経路×2freshを追加観測し、source-definition-metadata-t2.jsonへType×Lenだけを記録した。DECは3.1/4.1/5.3/6.3/7.4、CHAR/NAME/PNAMEは整数Lenを持ち、今回INT2/INT4/DATEにはLenを観測しなかった。Case/CASEも今回未観測
+- 決定: CmdName/CmdLib、Parm Kwd/Type、Qual/Elem Typeをnative treeの最低識別として必須にし、CCSID/Min/Max/LenはOptionで保持する。present known値は厳格に検査するが、省略時の値は創作しない。Caseのexact綴り/値は未確認のまま未知metadataとして保持し、必要なbuildはUnsupportedへ送れるようにする
+- 理由・代替案: leaf全てへLen必須/既定値を押し付ける案は実例に反する。名前検査は既存ObjectName::newのpredicateをpub(crate)借用validatorへ最小抽出し、definitionから複製せず使う。rootがnames.rs現物を再読し追加箇所を承認、T2対象を補足した
+- 影響: 借用validatorのための追加探索をT2で1件追加（T2合計2、coding累計3）。public ObjectName挙動/所有/grammarは変えず既存名前回帰も検証する。Caseの未確認を「省略ならUPPER」等で埋めず、T3で既知metadataとhostが担う制約の境界を明示する
+
+## D10: Lenの構文情報を型固有の許容範囲と混同しない
+- 背景: T2の初案はgeneric Lenへunits>0/scale<=unitsをparse条件としていたが、この意味は全ての未知Typeの属性へ一般化できない
+- 決定: generic descriptorはu32/digits.scaleという構文・overflowを検査して保持し、型固有の範囲はT3のbuild admissionへ分ける。未知TypeのLen表現もrawへ保持し、解釈できないものは既知widthに見せない。Case/CASEの綴り/値はD9のまま未確認
+- 理由・代替案: 将来型にLen0等が来たとき既知char/decimalの規則を押し付けると未知metadataを失う。parse成功は型/CL対応の宣言ではない。source DTD抽出の追加診断では標準file CCSID437・SAXParseException/parse_declarations・close成功を確認したが、byte-stream XML decoderでの再試行でも失敗し、宣言内容/原因は未確認のまま採用しない
+- 影響: rootの内部読解でkeywordの全node反復による二次時間も見つけ、bounded numeric indexとsort/隣接比較へ変更するようauthorへ戻した。追加領域は確保前に課金し、name/value文字列を複製しない。これはtaskcheck前のauthor/root実装調整であり独立指摘件数には混ぜない
+
+## D11: CmdLibはliteral名前だけではない
+- 背景: T2 author freeze後、rootはlibrary-list selectorの返却形を実機へ確認した。実ACS QSYSObjectPathName(*LIBL)/Command.getXMLとdirect CMDD0100の二経路を2fresh接続でRAM内比較し全一致、CmdLibは__LIBLだった。source-definition-selector-t2.jsonへ閉じたenumだけを記録した
+- 決定: ~~D9のCmdLibも必ずnative literal名として検査する~~という適用を撤回し、正典で確認した__LIBLだけをCommandLibraryKind::LibraryListへ分類する。literalには既存borrow validatorを適用し、raw spellingは変更しない。後続builderはkindから*LIBLを構文として生成し、__LIBLをliteral名として送らない
+- 理由・代替案: Source tokenを拒否する案、underscore名を一般的に許す案、raw文字列を上書きする案はいずれも採らない。通常ObjectNameのgrammarを緩めず、protocol表現とnative型を分ける。*CURLIBでのCDML返却形は今回未確認であり、未観測の別名を創作して受け入れない
+- 影響: rootが初回Linux検証後に最小修正と独立selector oracle1testを追加した。初回はpure成功後、clippy collapsible_if1で停止した事実を保持し、修正後に行列を再実行する。T2の追加lookupはselector表現1を加えて3、coding累計4。これはtaskcheck前のroot一次照合であり独立指摘へ加算しない
+
+## D12: 未知subtree内の既知綴りへ権限を与えない
+- 背景: rootの内部点検で、未知metadataの下にCmd/Parm/Valueという綴りがあると通常の必須属性検査やcommand数へ昇格する経路を見つけた
+- 決定: 未知ancestorを持つelementはtyped分類でもUnknownとしてrawへ残し、文字textはTextのまま保持する。direct root Cmdとその既知構造だけを解釈し、opaque内の同名keywordを通常scopeへ加えない。元XMLと未知属性は失わない
+- 理由・代替案: 未来metadataを現行commandへ誤認する案、未知subtreeの内容を捨てる案を採らない。ancestor検査は既に検査済みdepth32内で無確保、重複keywordの全node反復には戻さない
+- 影響: root独立oracleへ、必須属性の無いCmd/Parm/Valueを含む未知subtreeの保持と通常command/keyword不変を追加した。これは内部設計整合の修正で一次追加探索はなく、coding累計4を維持。変更後の両OS行列を最終結果とする
+
+## D13: T2の検証と後続CLへの境界を確定する
+- 背景: 内部authorの通常9testにroot oracle2を加え、metadata/名前/selector/unknown scopeの所有を確認した。rootはT1のsource XML ownerを再利用し、name predicateは単一関数へ抽出した
+- 決定: Linux/Windowsはpure136/client208、同24 compiled Node無し208、両構成examples/clippy、Linux fmt/pure/workspace client checkを成功とする。独立T2 R1は0件。15変異をbehavioral failureで全検出し、2source復元後にdefinition9/oracle2/shared values13/fmtを再成功した
+- 理由・代替案: 初回clippy失敗を成功へ混ぜずt2-initial-check.jsonへ保持した。追加arenaと一時keyword indexだけをBudgetへ課金し、Document/raw/semanticを複製しない。numeric不正/既知topologyは追加領域確保前に拒否し、duplicate判定の一時indexは先課金・refund無しと明示する
+- 影響: raw/tree/数値metadataのparse成功はCL対応・全host validationの成功ではない。T3は全既知/未知構造とvalidation metadataを必ず点検し、Case/CASEの未確認、DATE/PNAME等のbuild対応、Min/Max/Len欠落・型固有範囲を黙って補完しない。CmdLib selectorはkindで生成し、*CURLIBの返却形は未確認。T4/T5のRPC/guard/cacheと親のnative live/統合はまだ完了でない
