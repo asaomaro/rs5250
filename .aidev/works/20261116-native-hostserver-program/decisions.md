@@ -50,3 +50,10 @@
 - 決定: ReadyCommandをtakeするOperationGuardを設け、全内部呼出し/最終期限検査後だけ返す。Input(ProgramError)/Conversation(ClientError)を分け、PreparedRequestをlease前に完全予約・相関bindだけをH1factoryで行う
 - 代替案: FramedConnectionのfactoryを一般化する案、全preflight errorをClosedとする案、各Exchange後にpublic clientへ先に返す案は採らない。既存ReplyReceivedを保持しCompletedHostの意味は結果metadataへ限定する
 - 影響: architecture R1独立内部点検0。後続consumerはguard/deadlineを複製せず共有し、cross/正式reviewで取消・raw/typed・cacheを再確認する
+
+
+## D9: 大規模で共同検証が必要な変更を5 subtaskへ分ける
+- 背景: tasksの3層決定木/protocol-subtaskを読み、値/codec、所有client、複数consumer、PCML、検証入口のproducer→consumer境界がある一方、親T4の完了は共通guardと全consumerの結合検証を要すると判断した
+- 決定: 01-pure-program→02-command-client→03-command-consumers→04-pcml→05-verification-assetsのscopeを親tasksで凍結し、子はtasks/coding/test/reviewのみ行う。親は統合test/review/local deliverを所有する
+- 代替案: 全体を一つのcoding/reviewへ詰める案は変更量が大きく漸進reviewの価値を失う。独立workへrequirements/designを複製する案は共有plan/guard契約を分断する。子の再分割はしない
+- 影響: 各子の依存は前の子review。taskごとの検証/独立点検/local commitは従来どおり。子完了後も止まらず次の子へ進み、親T4/移行全体へ継続する。途中push/PR無し
