@@ -19,10 +19,13 @@ use ts5250_hostserver::{
     handshake::Service,
     limits::WireLimits,
     program::{
-        Parameter,
+        Parameter, PassMode,
         error::ErrorKind as P,
         limits::{ProgramLimits, Resource},
-        names::{Library, ObjectName, ProgramName, QualifiedObject},
+        names::{
+            Library, ObjectName, ProcedureName, ProgramName, QualifiedObject, ServiceProgramName,
+        },
+        service::{ServiceOptions, ServiceReturn},
         wire::{Interpretation, MessageOption},
     },
     secret::SecretBytes,
@@ -538,4 +541,258 @@ async fn unpolled_command_future_erases_text_without_leasing_or_consuming_a_coun
         .unwrap();
     client.close().await.unwrap();
     task.await.unwrap();
+}
+
+/// Typed service names and procedure encoding are owned before the asynchronous consumer starts.
+fn service_name() -> ServiceProgramName {
+    ServiceProgramName::new(QualifiedObject::new(
+        Library::Name(ObjectName::new("LIB").unwrap()),
+        ObjectName::new("SRV").unwrap(),
+    ))
+}
+/// This synthetic CCSID choice is explicit and never taken from an environment variable.
+fn procedure() -> ProcedureName {
+    ProcedureName::new(
+        "proc",
+        37,
+        &mut ts5250_hostserver::program::limits::Budget::new(ProgramLimits::default()),
+    )
+    .unwrap()
+}
+/// Inspect request ABI dimensions through independent numeric offsets; no production request parser is reused.
+fn service_records(raw: &[u8]) -> Vec<(usize, u16, Vec<u8>)> {
+    let mut records = Vec::new();
+    let mut at = 43;
+    while at < raw.len() {
+        let ll = u32::from_be_bytes(raw[at..at + 4].try_into().unwrap()) as usize;
+        let max = u32::from_be_bytes(raw[at + 6..at + 10].try_into().unwrap()) as usize;
+        let usage = u16::from_be_bytes(raw[at + 10..at + 12].try_into().unwrap());
+        records.push((max, usage, raw[at + 12..at + ll].to_vec()));
+        at += ll;
+    }
+    assert_eq!(at, raw.len());
+    records
+}
+
+#[tokio::test]
+async fn service_values_api_refusal_short_unused_return_and_typed_failure_share_the_same_guard() {
+    let (mut client, mut peer) =
+        opened(11, 37, 0, WireLimits::default(), CommandOptions::default()).await;
+    let bad_records = [output(8, &[0; 8]), output(4, &[1, 2, 3, 4])].concat();
+    let bad_raw = terminal(0x8003, 0, 2, &bad_records, 4);
+    let expected_bad = bad_raw.clone();
+    let task = tokio::spawn(async move {
+        let req = request(&mut peer, 0x1003, 2).await;
+        assert!(req[41..43] == [0, 9]);
+        let r = service_records(&req);
+        assert_eq!(r.len(), 9);
+        assert_eq!((r[5].0, r[5].1), (15, 22));
+        assert!(r[5].2.is_empty());
+        assert_eq!((r[6].0, r[6].1), (8, 22));
+        assert!(r[6].2.is_empty());
+        assert!(r[3].2 == [0, 0, 0, 1, 0, 0, 0, 2]);
+        let mut returned = (-7i32).to_be_bytes().to_vec();
+        returned.extend_from_slice(&11i32.to_be_bytes());
+        let records = [
+            output(15, &[0; 15]),
+            output(8, &returned),
+            output(3, &[8, 9, 10]),
+        ]
+        .concat();
+        peer.write_all(&terminal(0x8003, 0, 3, &records, 2))
+            .await
+            .unwrap();
+        request(&mut peer, 0x1003, 3).await;
+        let records = [output(8, &[0, 0, 0, 0, 0, 0, 0, 8]), output(0, &[])].concat();
+        peer.write_all(&terminal(0x8003, 0, 2, &records, 3))
+            .await
+            .unwrap();
+        request(&mut peer, 0x1003, 4).await;
+        peer.write_all(&bad_raw).await.unwrap();
+        request(&mut peer, 0x1002, 5).await;
+        peer.write_all(&terminal(0x8002, 0, 0, &[], 5))
+            .await
+            .unwrap();
+        request(&mut peer, 0x1004, 0).await;
+        closed(&mut peer).await;
+    });
+    let parameters = vec![
+        Parameter::input(SecretBytes::new(vec![0, 0, 0, 3])),
+        Parameter::output(3).unwrap(),
+    ];
+    let result = client
+        .call_service(
+            service_name(),
+            procedure(),
+            parameters,
+            &[PassMode::Value32, PassMode::Reference],
+            ServiceOptions {
+                returns: ServiceReturn::IntegerWithErrno,
+                align: true,
+                messages: MessageOption::All,
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(result.disposition(), ReplyDisposition::Ready);
+    assert_eq!(result.delivery(), Delivery::ReplyReceived);
+    let values = result.reply().value_result().unwrap().unwrap();
+    assert_eq!(values.returned().unwrap().integer(), Some(-7));
+    assert_eq!(values.returned().unwrap().errno(), Some(11));
+    assert!(!values.api_rejected());
+    let user = result.reply().user_output(0).unwrap();
+    assert_eq!(user.argument_index(), 8);
+    assert_eq!(user.requested_capacity(), 3);
+    let mut bytes = [0; 3];
+    user.copy_into(&mut bytes).unwrap();
+    assert!(bytes == [8, 9, 10]);
+    assert_eq!(
+        format!("{result:?} {result}"),
+        "ServiceOperationReply { redacted } ServiceOperationReply { redacted }"
+    );
+    let options = ServiceOptions {
+        returns: ServiceReturn::IntegerWithErrno,
+        ..ServiceOptions::default()
+    };
+    let result = client
+        .call_service(service_name(), procedure(), vec![], &[], options)
+        .await
+        .unwrap();
+    let values = result.reply().value_result().unwrap().unwrap();
+    assert!(values.api_rejected());
+    assert_eq!(values.api_bytes_available(), 8);
+    assert!(values.returned().is_none());
+    assert_eq!(result.disposition(), ReplyDisposition::Ready);
+    let result = client
+        .call_service(service_name(), procedure(), vec![], &[], options)
+        .await
+        .unwrap();
+    assert_eq!(
+        result.reply().value_result().unwrap_err().kind(),
+        P::InvalidWidth
+    );
+    assert!(result.reply().reply().expose_raw() == expected_bad);
+    assert_eq!(result.disposition(), ReplyDisposition::Ready);
+    assert!(!client.is_closed());
+    let (kept, disposition) = result.into_parts();
+    assert_eq!(disposition, ReplyDisposition::Ready);
+    assert_eq!(kept.reply().return_code(), 0);
+    client
+        .run_command(String::new(), MessageOption::None)
+        .await
+        .unwrap();
+    client.close().await.unwrap();
+    task.await.unwrap();
+}
+
+#[tokio::test]
+async fn service_value32_and_old_ds_null_preflight_preserve_socket_and_normal_counter() {
+    for ds in [5, 11] {
+        let (mut client, mut peer) =
+            opened(ds, 37, 0, WireLimits::default(), CommandOptions::default()).await;
+        let (parameter, mode, kind) = if ds == 5 {
+            (
+                Parameter::Null,
+                PassMode::Reference,
+                P::UnsupportedCapability,
+            )
+        } else {
+            (
+                Parameter::input(SecretBytes::new(vec![1, 2, 3])),
+                PassMode::Value32,
+                P::InvalidPassMode,
+            )
+        };
+        let error = client
+            .call_service(
+                service_name(),
+                procedure(),
+                vec![parameter],
+                &[mode],
+                ServiceOptions::default(),
+            )
+            .await
+            .unwrap_err();
+        assert!(matches!(error,OperationError::Input(e)if e.kind()==kind));
+        assert!(!client.is_closed());
+        let task = tokio::spawn(async move {
+            request(&mut peer, 0x1003, 2).await;
+            let records = [output(8, &[0; 8]), output(4, &[0; 4])].concat();
+            peer.write_all(&terminal(0x8003, 0, 2, &records, 2))
+                .await
+                .unwrap();
+            request(&mut peer, 0x1004, 0).await;
+            closed(&mut peer).await;
+        });
+        let result = client
+            .call_service(
+                service_name(),
+                procedure(),
+                vec![],
+                &[],
+                ServiceOptions::default(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(result.disposition(), ReplyDisposition::Ready);
+        assert!(
+            result
+                .reply()
+                .value_result()
+                .unwrap()
+                .unwrap()
+                .returned()
+                .is_some()
+        );
+        client.close().await.unwrap();
+        task.await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn service_host_refusal_and_fatal_return_raw_without_inventing_an_api_result() {
+    for rc in [1024, 257] {
+        let (mut client, mut peer) =
+            opened(11, 37, 0, WireLimits::default(), CommandOptions::default()).await;
+        let raw = terminal(0x9003, rc, 0, &[], 2);
+        let expected = raw.clone();
+        let task = tokio::spawn(async move {
+            request(&mut peer, 0x1003, 2).await;
+            peer.write_all(&raw).await.unwrap();
+            if rc == 1024 {
+                request(&mut peer, 0x1002, 3).await;
+                peer.write_all(&terminal(0x8002, 0, 0, &[], 3))
+                    .await
+                    .unwrap();
+                request(&mut peer, 0x1004, 0).await;
+            }
+            closed(&mut peer).await;
+        });
+        let result = client
+            .call_service(
+                service_name(),
+                procedure(),
+                vec![],
+                &[],
+                ServiceOptions::default(),
+            )
+            .await
+            .unwrap();
+        assert!(result.reply().reply().expose_raw() == expected);
+        assert!(result.reply().value_result().unwrap().is_none());
+        assert_eq!(result.delivery(), Delivery::ReplyReceived);
+        if rc == 1024 {
+            assert_eq!(result.disposition(), ReplyDisposition::Ready);
+            assert!(!client.is_closed());
+            client
+                .run_command(String::new(), MessageOption::None)
+                .await
+                .unwrap();
+            client.close().await.unwrap();
+        } else {
+            assert_eq!(result.disposition(), ReplyDisposition::Closed);
+            assert!(client.is_closed());
+        }
+        task.await.unwrap();
+    }
 }

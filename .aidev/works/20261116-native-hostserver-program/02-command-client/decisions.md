@@ -73,3 +73,9 @@
 - 反証: t3-mutations.jsonの15種が全て行動失敗で検出され原文復元済み。認証version/effectivecap/入力error分類/未poll消去/RC771と未知/unknown tail/raw属性保持/decode失敗delivery/期限とguard/二つのexplicit closeを対象とした。復元後client内部28＋公開peer8が成功。試験用allocatorは対象の生存するinitialized prefixだけを解放直前に観測し、製品には含めない
 - 点検/履歴: R1must1→D11の修正→R2指摘0。初回175成功も誤期待値の履歴として保持し、root追加testのimport漏れE0433も分けて記録。rootの予定外探索は既存close deliveryの1回、author内部探索0。本子の累計unplanned_lookupsは現時点1
 - 限界: 実機で全RC/異常wireを観測したわけではなく、RC制御フローはactual ACS直読、通常試験はsynthetic peerである。native business/GUI/全consumerは後続/親統合。Windows OS由来write stallとmac実機は未確認。T4は同じguard/期限の内側でServiceReplyPlanの型解釈まで完了させる
+
+## D13: serviceを同じguardの型解釈まで結線する
+- 実装: call_serviceはnative typed入力とServiceOptionsからT2のplanをprepareし、同じOperationGuardが既存ReplyPlanをborrowして共通executeへ渡す。pure planをconsumeする型解釈/postdeadlineの後だけfinishする。ServiceOperationReplyはServiceReply/raw/value_resultとReady/Closed、ReplyReceivedを別に保持し、API拒否/errno/整数から業務成功を推定しない。PhaseはProgramを再利用し新probe/再認証/socket/IASP/retryを足さない
+- 証拠: t4-linux/windows.jsonで両OS pure19binary/113件、client20binary/179件、Node無しcompiled client20binary/179件が各0失敗/0ignored。両構成clippy/examplesとLinux fmt/pure/workspace check成功。4追加試験は既存helpersを再利用したpublic peer3/private typed deadline1。既存内包/同一再実行は合算しない
+- 反証: t4-mutations.jsonの8種が全て行動失敗で検出され原文復元済み。入力error分類/options維持/受信状態/期限再設定の禁止/型解釈前のguard返却禁止/typedErrのReadyとraw保持/fatalClosedを対象にした。復元後guard5/公開peer11が成功。独立R1は0指摘、予定外内部探索0、本子累計lookup1を維持する
+- 限界: private CPU遅延は同期限と実peer EOFを観測するもので、OSによる即時CPU中断の証明ではない。通常業務の実ホストは親統合に残す。T5で横断失敗/公開手順を整え、その後cross/正式test/reviewへ進む

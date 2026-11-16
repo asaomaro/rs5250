@@ -10,10 +10,11 @@ use super::{
 use crate::{
     handshake::{CloseService, StartServiceReply},
     program::{
-        HostCapabilities, Parameter,
+        HostCapabilities, Parameter, PassMode,
         error::{ErrorKind as P, ProgramError, Result as ProgramResult},
         limits::{Budget, ProgramLimits, Resource},
-        names::ProgramName,
+        names::{ProcedureName, ProgramName, ServiceProgramName},
+        service::{self, ServiceOptions, ServiceReply},
         wire::{
             self, AttributeStatus, AttributesReply, BindableRequest, CallReply, Interpretation,
             MessageOption, Nlv, PreparedRequest, ReplyPlan,
@@ -151,6 +152,29 @@ impl OperationReply {
     }
     /// Transfer raw and connection disposition without allocation.
     pub fn into_parts(self) -> (CallReply, ReplyDisposition) {
+        (self.reply, self.disposition)
+    }
+}
+/// A service's raw/typed result and conversation disposition are independent of business success.
+pub struct ServiceOperationReply {
+    reply: ServiceReply,
+    disposition: ReplyDisposition,
+}
+impl ServiceOperationReply {
+    /// Borrow raw keeper and exact typed interpretation, including any local typed failure.
+    pub fn reply(&self) -> &ServiceReply {
+        &self.reply
+    }
+    /// Inspect reuse policy separately from API refusal, errno or an integer return value.
+    pub const fn disposition(&self) -> ReplyDisposition {
+        self.disposition
+    }
+    /// Typed failure cannot erase the fact that a valid terminal host frame was interpreted.
+    pub const fn delivery(&self) -> Delivery {
+        Delivery::ReplyReceived
+    }
+    /// Move raw/typed results and disposition out without cloning secret contents.
+    pub fn into_parts(self) -> (ServiceReply, ReplyDisposition) {
         (self.reply, self.disposition)
     }
 }
@@ -337,6 +361,40 @@ impl CommandClient {
         self.execute(prepared.map_err(OperationError::Input)?, deadline, phase)
             .await
     }
+    /// Prepare the QZRUCLSP wrapper before leasing, then keep typed interpretation inside the same operation guard.
+    pub async fn call_service(
+        &mut self,
+        name: ServiceProgramName,
+        procedure: ProcedureName,
+        parameters: Vec<Parameter>,
+        modes: &[PassMode],
+        service_options: ServiceOptions,
+    ) -> Result<ServiceOperationReply, OperationError> {
+        let phase = Phase::Program;
+        let (deadline, options, capabilities) = self.start(phase)?;
+        let prepared = capabilities
+            .ok_or_else(|| ProgramError::new(P::UnsupportedCcsid))
+            .and_then(|caps| {
+                service::prepare_service(
+                    name,
+                    procedure,
+                    parameters,
+                    modes,
+                    caps,
+                    service_options,
+                    &mut Budget::new(options.limits),
+                )
+            });
+        self.after_preflight(deadline, phase)?;
+        let (plan, frame) = prepared.map_err(OperationError::Input)?.into_parts();
+        let mut guard = OperationGuard::take(&mut self.ready, phase)?;
+        let operation = guard
+            .execute(frame, plan.program_reply_plan(), deadline, phase)
+            .await?;
+        finish_service(guard, operation, deadline, phase, move |raw| {
+            plan.decode(raw)
+        })
+    }
     /// Consume the owner for the original bounded EndJob0/no-ack close contract.
     pub async fn close(mut self) -> Result<(), ClientError> {
         let mut ready = self
@@ -458,12 +516,35 @@ impl<'a> OperationGuard<'a> {
         Ok(())
     }
 }
+/// Keep synchronous typed work inside the socket guard and the same absolute deadline.
+/// The closure is the real decoder; private tests can model a late CPU result without a public hook.
+fn finish_service(
+    guard: OperationGuard<'_>,
+    operation: OperationReply,
+    deadline: Deadline,
+    phase: Phase,
+    interpret: impl FnOnce(CallReply) -> ServiceReply,
+) -> Result<ServiceOperationReply, OperationError> {
+    deadline.check(phase, Delivery::ReplyReceived)?;
+    let (raw, disposition) = operation.into_parts();
+    let reply = interpret(raw);
+    deadline.check(phase, Delivery::ReplyReceived)?;
+    if disposition == ReplyDisposition::Ready {
+        guard.finish(deadline, phase)?;
+    }
+    Ok(ServiceOperationReply { reply, disposition })
+}
 /// RC support is separate from envelope validation; unknown codes are never guessed reusable.
 fn reusable(rc: u16) -> bool {
     matches!(rc, 0 | 256 | 260..=264 | 771 | 1024 | 1025 | 1280 | 1281)
 }
 macro_rules! redacted {($($name:ty),*)=>{$(impl fmt::Debug for $name{fn fmt(&self,f:&mut fmt::Formatter<'_>)->fmt::Result{f.write_str(concat!(stringify!($name)," { redacted }"))}}impl fmt::Display for $name{fn fmt(&self,f:&mut fmt::Formatter<'_>)->fmt::Result{f.write_str(concat!(stringify!($name)," { redacted }"))}})*};}
-redacted!(CommandClient, CommandMetadata, OperationReply);
+redacted!(
+    CommandClient,
+    CommandMetadata,
+    OperationReply,
+    ServiceOperationReply
+);
 
 #[cfg(test)]
 mod tests {
@@ -628,5 +709,81 @@ mod tests {
         assert_eq!(error.kind(), K::Closed);
         assert_eq!(error.phase(), Phase::Close);
         assert_eq!(error.delivery(), Delivery::NotSent);
+    }
+
+    #[tokio::test]
+    async fn service_typed_interpretation_cannot_restore_ready_after_its_deadline() {
+        use crate::program::{
+            names::{Library, ObjectName, ProcedureName, QualifiedObject, ServiceProgramName},
+            service::ServiceReturn,
+        };
+        let (mut client, mut peer) = ready_fixture().await;
+        let name = ServiceProgramName::new(QualifiedObject::new(
+            Library::Current,
+            ObjectName::new("SRV").unwrap(),
+        ));
+        let procedure =
+            ProcedureName::new("proc", 37, &mut Budget::new(ProgramLimits::default())).unwrap();
+        let options = ServiceOptions {
+            returns: ServiceReturn::IntegerWithErrno,
+            ..ServiceOptions::default()
+        };
+        let (plan, _) = service::prepare_service(
+            name,
+            procedure,
+            vec![],
+            &[],
+            HostCapabilities {
+                version: 0x70501,
+                data_stream_level: 11,
+                job_ccsid: 37,
+            },
+            options,
+            &mut Budget::new(ProgramLimits::default()),
+        )
+        .unwrap()
+        .into_parts();
+        let mut data = 8u32.to_be_bytes().to_vec();
+        data.extend_from_slice(&12u16.to_be_bytes());
+        data.extend_from_slice(&[0; 8]);
+        let raw = encode_frame(
+            HeaderFields {
+                attributes: 0,
+                server_id: 0xE008,
+                instance: 0,
+                correlation: 1,
+                request_id: 0x8003,
+            },
+            &[0, 0, 0, 2],
+            &[(0x1103, data.as_slice()), (0x1103, data.as_slice())],
+            WireLimits::default(),
+        )
+        .unwrap();
+        let call = wire::decode_call(
+            raw,
+            1,
+            plan.program_reply_plan(),
+            &mut Budget::new(ProgramLimits::default()),
+        )
+        .unwrap();
+        let operation = OperationReply {
+            reply: call,
+            disposition: ReplyDisposition::Ready,
+        };
+        let guard = OperationGuard::take(&mut client.ready, Phase::Program).unwrap();
+        let interpreted = std::cell::Cell::new(false);
+        let deadline = Deadline::after(Duration::from_millis(100));
+        let result = finish_service(guard, operation, deadline, Phase::Program, |raw| {
+            interpreted.set(true);
+            // Model a synchronous decoder finishing late; this is not a claim of immediate CPU preemption.
+            std::thread::sleep(Duration::from_millis(130));
+            plan.decode(raw)
+        });
+        assert!(interpreted.get());
+        assert!(
+            matches!(result.unwrap_err(),OperationError::Conversation(e)if e.kind()==K::Timeout&&e.delivery()==Delivery::ReplyReceived)
+        );
+        assert!(client.is_closed());
+        peer_closed(&mut peer).await;
     }
 }

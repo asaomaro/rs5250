@@ -1,0 +1,14 @@
+{
+  "source_restored": true,
+  "linux_after_restoration": {
+    "command_guard_unit_passed": 5,
+    "public_command_service_peer_passed": 11,
+    "failed": 0,
+    "ignored": 0
+  },
+  "independent_taskcheck": {
+    "rounds": 1,
+    "findings": 0
+  },
+  "scope": "same socket service consumer and synchronous typed deadline; no live business/GUI or OS preemption claim"
+}

@@ -1,0 +1,64 @@
+{
+  "planned": 8,
+  "detected": 8,
+  "source_restored": true,
+  "scope": "one reversible production mutation at a time; compile errors do not count",
+  "results": [
+    {
+      "mutation": "input_error_is_conversation",
+      "binary": "peer",
+      "test": "service_value32_and_old_ds_null_preflight_preserve_socket_and_normal_counter",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "service_options_discarded",
+      "binary": "peer",
+      "test": "service_values_api_refusal_short_unused_return_and_typed_failure_share_the_same_guard",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "receipt_downgraded",
+      "binary": "peer",
+      "test": "service_values_api_refusal_short_unused_return_and_typed_failure_share_the_same_guard",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "typed_deadline_renewed",
+      "binary": "lib",
+      "test": "client::command::tests::service_typed_interpretation_cannot_restore_ready_after_its_deadline",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "guard_restored_before_typed_work",
+      "binary": "lib",
+      "test": "client::command::tests::service_typed_interpretation_cannot_restore_ready_after_its_deadline",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "typed_failure_closes_healthy_wire",
+      "binary": "peer",
+      "test": "service_values_api_refusal_short_unused_return_and_typed_failure_share_the_same_guard",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "typed_failure_loses_raw",
+      "binary": "peer",
+      "test": "service_values_api_refusal_short_unused_return_and_typed_failure_share_the_same_guard",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "fatal_service_restores_ready",
+      "binary": "peer",
+      "test": "service_host_refusal_and_fatal_return_raw_without_inventing_an_api_result",
+      "exit": 101,
+      "behavioral_test_failed": true
+    }
+  ]
+}

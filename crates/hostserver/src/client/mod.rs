@@ -10,7 +10,7 @@ mod transport;
 
 pub use command::{
     CommandClient, CommandMetadata, CommandOptions, OpenError, OperationError, OperationReply,
-    ReplyDisposition,
+    ReplyDisposition, ServiceOperationReply,
 };
 pub use config::{ClientConfig, Host, PortSelection, Timeouts, TlsTrust};
 pub use connection::Connection;

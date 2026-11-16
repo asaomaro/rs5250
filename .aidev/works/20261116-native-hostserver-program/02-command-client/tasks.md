@@ -36,7 +36,7 @@ Linux/Windows各pure/client package試験・clippy・workspace型検査、compil
       対象: 新規`crates/hostserver/src/client/command.rs`、既存`client::{mod,error,config,connection}`/tests、既存`examples/hostserver_client_probe.rs::phase_name`の対になるformatter、子01`program::wire` — architecture C9/C10/guard、子01 D13..D15、実`RemoteCommandImplRemote::processReturnCode`
       依存: T1
       AC: AC1, AC2, AC3, AC5, AC6
-- [ ] T4: call_serviceを共通operation/executeへ結線し、API error/戻り/errnoとraw保持の型解釈を同じguard/deadline内で完了する。別socket/認証/暗黙IASP変更/再試行を行わず、service固有の業務成功を推測しない
+- [x] T4: call_serviceを共通operation/executeへ結線し、API error/戻り/errnoとraw保持の型解釈を同じguard/deadline内で完了する。別socket/認証/暗黙IASP変更/再試行を行わず、service固有の業務成功を推測しない
       対象: `client::command`/`program::service`/tests — architecture C5/C9、research F9/F10/L6、親design service/期限と所有
       依存: T2, T3
       AC: AC1, AC2, AC3, AC5, AC6

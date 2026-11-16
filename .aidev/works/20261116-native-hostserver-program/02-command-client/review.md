@@ -8,3 +8,5 @@ T2: delegated R1/R2ともCHECK: ok / FINDINGS: 0。rootはABI配置/secret所有
 - [must][conv:-] crates/hostserver/src/client/command.rs:224（CommandClient::open / OperationGuard::execute）の属性open/executeがdecode成功前と失敗時からReplyReceivedを返す。親architectureの「terminal replyを解釈できた」契約と矛盾 / 対応: 修正済（T3 R1）。decode成功前/失敗時はPossiblySentへ訂正し、malformed/予算超過のpeer期待値を補強。R2はCHECK: ok / FINDINGS: 0
 
 T3 root検証: 両OS pure113/client175/Node無し175、clippy/examples、Linux workspace/fmt成功。15mutationを行動失敗で検出し復元、client内部28/公開peer8が成功。原典RC制御フローはsource-returncodesへ、実機未確認の範囲はD12へ分離した
+
+T4: delegated R1 CHECK: ok / FINDINGS: 0。rootが同一guard/borrowed ReplyPlan/typed raw keeper/期限/PhaseProgramの差分を確認。両OS179とNode無し179、8mutation検出・復元後guard5/公開peer11成功。型解釈だけの失敗をtransport errorや業務成功へ混同しない
