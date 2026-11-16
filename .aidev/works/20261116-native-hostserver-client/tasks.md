@@ -15,8 +15,8 @@
 各taskは限定fmt/build/clippy/意味ある回帰と独立taskcheck後commit。必要な変異はruntime失敗を確認しbyte復元する。通常CargoはACS/Java/Node/実機不要。最終taskでLinux/Windowsのworkspace、compiled Node-free、安全live別経路/反復と必要起動を実施。正式test/reviewでは6ACとtaskをまたぐ不変条件を再確認する。
 
 ## タスク
-- [ ] T1: 未使用の旧Node keepalive入力とsocket文字列hint APIを削除する
-      対象: `crates/base/src/tcp_keepalive.rs`, `crates/base/src/lib.rs`, `crates/base/src/errors.rs::describe_socket_error/with_socket_hint`, `crates/base/tests/support_contracts.rs` / 根拠: design D5相当節、decisions D5、base-support D8
+- [x] T1: 未使用の旧Node keepalive入力とsocket文字列hint APIを削除する
+      対象: `crates/base/src/tcp_keepalive.rs`, `crates/base/src/lib.rs`, `crates/base/src/errors.rs::describe_socket_error/with_socket_hint`, `crates/base/tests/support_contracts.rs`, `docs/reference/base-support-compatibility.md` / 根拠: design D5相当節、decisions D5、base-support D8
       依存: なし
       AC: AC1, AC5
       検証: 全crates参照無し、base試験/clippy、workspace check。alias/converter/別adapterを追加しない。他のnative error語彙/端末device宣言を削らない

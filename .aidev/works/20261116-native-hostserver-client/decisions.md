@@ -47,3 +47,9 @@
 - 決定: 小さな既存API削除/mapperを先行し、匿名client→認証→異常系証明→probe→両OS/live/手順の7taskを各local commitする。subtask分割は採らず、個々に通常試験/独立点検を行う
 - 理由 / 代替案: transportを途中で未使用private skeletonにせず、匿名attributesという実consumerと一緒に成立させる。TLSや取消を後でまとめて未検証にするのではなく、T3基本経路・T5追加反証に分ける
 - 影響: T7までcoding内で完結し、正式test/review/deliverはその後に別途実施。全体完了まで停止/途中push無し
+
+## D9: T1の削除に現行公開手順を同期する
+- 背景: T1の4code filesのtaskcheck R1は0。rootの公開文書走査でbase-support-compatibility.mdが削除APIを現行提供として記載していた（初期task対象外、追加探索1）
+- 決定: 同taskの対象へこの公開手順を加え、提供一覧/2APIの説明を削除して現行記録へ結ぶ。過去workの試験記録は改変しない。拡張した全差分をR2で点検する
+- 理由 / 代替案: 実装から削除した入口を現行利用手順に残さず、利用者を存在しないAPIへ誘導しない
+- 影響: 仕様/AC/依存順は不変、coding unplanned_lookupsは累計1。R1の0をroot発見件数で書き換えない
