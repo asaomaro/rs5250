@@ -40,7 +40,7 @@ Linux/Windows各pure/client package試験・clippy・workspace型検査、compil
       対象: `client::command`/`program::service`/tests — architecture C5/C9、research F9/F10/L6、親design service/期限と所有
       依存: T2, T3
       AC: AC1, AC2, AC3, AC5, AC6
-- [ ] T5: attrs/command/program/serviceを跨ぐpeer失敗/取消/期限/部分I/O/余分または古いreply/相関枯渇/secret/正常拒否後再利用を回帰化し、consumerの公開手順と後続guard/deadline/受信prefix責務を文書化する。新probe/definition/queue/PCMLを先取りしない
+- [x] T5: attrs/command/program/serviceを跨ぐpeer失敗/取消/期限/部分I/O/余分または古いreply/相関枯渇/secret/正常拒否後再利用を回帰化し、consumerの公開手順と後続guard/deadline/受信prefix責務を文書化する。新probe/definition/queue/PCMLを先取りしない
       対象: `crates/hostserver/tests/client_command*.rs`、`client::command` private cfg(test) seamが必要な場合のみ、`docs/reference/native-hostserver-client.md`/`native-program-values.md` — architecture C9とtasks申し送り、子01 test-result未検証の穴
       依存: T4
       AC: AC1, AC2, AC3, AC5, AC6

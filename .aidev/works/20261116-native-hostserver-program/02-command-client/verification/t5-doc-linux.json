@@ -1,0 +1,15 @@
+{
+  "platform": "linux",
+  "code_blocks": 1,
+  "method": "external Cargo consumer containing actual documentation Rust fragment",
+  "library_feature": "client",
+  "cargo_check_offline_exit": 0,
+  "cargo_check_offline_locked_exit": 0,
+  "executed": false,
+  "initial_direct_rustc_attempts": {
+    "count": 2,
+    "exit": 1,
+    "error": "E0463; manual artifact linking not validated"
+  },
+  "scope": "actual public snippet type checks with Cargo-resolved dependency graph; no host operation or GUI is run"
+}

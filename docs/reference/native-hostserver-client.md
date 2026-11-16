@@ -11,7 +11,9 @@
 | `Client::attributes` | 資格情報を使わない属性取得と正常close |
 | `Client::verify_signon` | 所有Credentials/任意factorで認証し、所有SignonReplyを返してclose |
 | `Client::connect` | Central/File/Print/Database/DataQueue/Commandのseed/start認証から単独所有Connectionを返す |
-| `Connection` | 返答metadata、service、明示peer参照、消費する`close`。Clone/公開汎用byte送信は提供しない |
+| `Connection` | 返答metadata、認証version、service、明示peer参照、消費する`close`。Clone/公開汎用byte送信は提供しない |
+| `CommandClient::open` | Command用Connectionを消費し、同じ認証済みsocketで属性交換する |
+| `CommandClient::run_command` / `call_program` / `call_service` | preflight、通常counter、単一会話guard、完全なterminal返信と型解釈を一つの期限で扱う |
 
 TLSは`TlsTrust::from_der`へ明示CAを渡し、元hostの名前/IP SAN・鎖・時刻をrustlsで検証します。CRL/OCSPの失効照会は設定していません。検証off/custom verifier/平文fallback/OS trustや秘密設定の自動探索はありません。最初のpeer IPを属性/mapper/service間で固定し、TLS検証名は元hostを維持します。
 
@@ -24,6 +26,52 @@ futureや応答途中のreadだけをdropした場合もsocketを破棄し、途
 Credentials/factor/substituteは送信後、reply待機前に破棄します。reply/Connection/errorのDebug/Displayは秘匿表示、本文は明示borrowだけです。caller/暗号依存/OSの全copy消去は保証しません。sign-onの日付3CPは最低7byte prefixと未知尾部を保持します。
 
 DDM専用bootstrap、HOSTCNN、token方式、SQL/IFS等の業務操作、HTTP/MCP/永続設定/新UI結線は後続の別責務です。接続成功で上位の認証・所有・信頼設定の境界を迂回しません。
+
+## 認証済みCommand接続の利用
+
+`Client::connect(Service::Command, ...)`が返した`Connection`を`CommandClient::open(connection, options)`へ移します。別serviceを渡すと、その接続を閉じて失敗します。再認証・別socket・暗黙のIASP変更を行いません。通常の新規接続では属性が相関1、最初の業務要求が2となり、既存counterをcheckedで進めます。終了要求は通常counterを消費しないraw0です。
+
+`CommandOptions`は`ProgramLimits`、NLV、1回の操作の期限を持ちます。既定期限は30秒、指定できる範囲は0より大きく24時間以下です。open時にprogramのFrameBytesを`min(認証済みtransport上限, program上限)`へ下げ、要求の事前検査と受信prefix検査の双方で使います。H1の通信量予算とprogramの論理容量・保持予算は別です。大きい出力容量を指定しても、ホスト返信が受信上限に収まる保証はありません。
+
+未対応のjob CCSIDでも属性raw/metadataを保持し、`conversion_supported=false`、`capabilities=None`を参照できます。業務操作は`Input(UnsupportedCcsid)`で送信前に拒否し、接続は維持します。暗黙のCCSID置換やfallbackをしません。`metadata()`と`limits()`はReadyの間だけ参照でき、closed後はNoneです。
+
+| 結果 | 接続と応答の扱い |
+|---|---|
+| `open`の`OpenError` | 入力Connectionを消費して閉じる。属性を解釈できた場合は`attributes()`でraw keeperを参照できる |
+| `OperationError::Input(ProgramError)` | その操作では送信もcounter消費も行わず、既存接続を変更しない |
+| `OperationError::Conversation(ClientError)` | 期限、I/O、構造不正、相関違い、会話開始後の限度超過などで閉じる。自動再送しない |
+| `OperationReply` / `ServiceOperationReply` | 有効terminalのrawを保持する。`disposition()`がReadyかClosedかを別に確認する |
+
+RC0/256/260..264/771/1024/1025/1280/1281かつ既知のenvelopeだけを再利用します。771/1025はACSでは例外を返しても切断しないcodeです。native APIはJavaの例外表現を持ち込まず、raw/RCと再利用可否を返します。fatal/未知RCや保持可能なUnsupportedはraw付きClosed結果です。`Interpretation::Supported`だけでは再利用を決めません。
+
+送信試行後は`PossiblySent`、terminalの構造解釈に成功した後だけ`ReplyReceived`です。frame全体を読んでもdecodeが失敗した場合は`PossiblySent`のままです。`ReplyReceived`やRC0は、procedure固有の成功・副作用の取消・remote job終了を意味しません。明示`Connection::close`と`CommandClient::close`の失敗はclose自身のdeliveryを保持し、過去の認証/業務応答を引き継ぎません。どちらもlocal終了でACKを待ちません。
+
+次の断片の`connection`は認証済みCommand接続、`command`は呼出し側が選んだowned Stringです。RCは`result.reply().return_code()`で参照し、業務上の扱いは呼出し側が決めます。raw本文や診断は明示borrowだけで参照し、ログへ自動で書きません。
+
+```rust
+use ts5250_hostserver::{
+    client::{CommandClient, CommandOptions, ReplyDisposition},
+    program::wire::MessageOption,
+};
+
+let mut client = CommandClient::open(connection, CommandOptions::default()).await?;
+let result = client.run_command(command, MessageOption::All).await?;
+let close_result = if result.disposition() == ReplyDisposition::Ready {
+    Some(client.close().await)
+} else {
+    None
+};
+// 業務応答と終了結果を別々に保持し、close失敗でも応答を捨てない
+(result, close_result)
+```
+
+`call_program`は`ProgramName`と`Vec<Parameter>`、`call_service`は`ServiceProgramName`、明示CCSIDの`ProcedureName`、引数、`&[PassMode]`、`ServiceOptions`を受けます。serviceはpureなQZRUCLSP planを同じ通常program ownerへ渡します。[値・ABI・rawの契約](native-program-values.md)を参照してください。
+
+`ServiceOperationReply::reply().value_result()`は、host RC非zeroならOk(None)、API拒否ならOk(Some(values))で`values.api_rejected()==true`かつ`returned()==None`、型解釈失敗ならErrです。元のrawは残ります。APIが拒否しなかった場合の整数とerrnoは別々の値で、errnoや整数0から業務成功を推定しません。有効wire上の型解釈失敗だけなら、期限内に限りReadyを維持できます。
+
+各public操作はpreflight前に絶対期限を一つ作り、送受信・同期decode・型解釈・最後のReady復帰まで共有します。guardのdropでlocal socketを閉じます。同期CPU処理の即時中断は保証しませんが、その処理が遅れて完了しても期限後にReadyへ戻しません。owned command文字列は`run_command`呼出し時に消去ownerへ入り、未pollのfuture破棄や早期拒否でも消去します。callerが持つ別コピーは保証外です。
+
+1要求1terminalで、余分な返信を継続返信として収集しません。古い相関の余分なframeを次の要求のreadで検出した場合、その次の要求は既に送信され得ます。閉じた後に成功・未実行を推定したり、自動で同じ要求を再送したりしません。定義XML/CL、message queue、PCML、HTTP/MCP/設定/UIへの結線はこのconsumerとは別の責務です。
 
 ## 検証用client probe（schema v1）
 
@@ -89,6 +137,8 @@ API失敗は固定`error`、`phase`、`delivery`、`closed:true`、`host_return_
 
 host・peer・user/job・日付・診断本文・資格情報・seed・frame・substitute・digestは出力しません。秘密配列・stdin・UTF16変換は消去ownerで保持し、配列拡張時も旧allocationを消去します。serde内部、caller、OS、暗号依存内部の全copy消去は保証しません。
 
+以下のT6/T7/T8はH1認証client時点の履歴で、上のCommandClientの試験件数とは別です。
+
 T6の通常試験はLinux/Windowsで各98件（追加はprivate3/blackbox6）、同じ13成果物をNode無しPATHから再実行して成功しました。pure構成は54件でI/O依存を持ちません。8変異をcompile後のruntime失敗で検出し、コードとexampleを復元しました。T6独立点検は指摘0です。証跡は `.aidev/works/20261116-native-hostserver-client/t6-verification.json`。正式test/review・全workspace・live検証は後続工程で行います。実機TLS・macOS・業務操作・GUIの成功を主張するものではありません。
 
 ## 統合検証と後続への引継ぎ
@@ -110,6 +160,6 @@ Linux専用XvfbでHTTP/Tauri起動5scenarioとSCS4case85step/7font候補、Windo
 
 初期Native signonは日付CPのexact7検査で失敗しました。Source原典、本文を残さない2実接続の構造観測、2fresh JVMの33合成条件で訂正し、T8の回帰・変異を通してから上記の実機確認をやり直しています。初期失敗は消していません。
 
-証跡はworkの`t7-verification.json`、`t7-live-verification.json`、各OS matrix/smoke receiptとT3〜T8の個別変異記録です。正式testは6AC pass、正式reviewはmust/should/nitとも0で通過しました（test-result.md/review.md/walkthrough.md）。親T3はlocal deliver時に同期し、途中push/PRは行いません。後続serviceはcrate内の所有frame/exchangeとこの認証済みConnectionを実consumerへ結び、bootstrapやtransportを複製しません。DDM専用bootstrap/HOSTCNN/token/業務操作、新UI・HTTP/MCP・設定保存は後続です。
+証跡はworkの`t7-verification.json`、`t7-live-verification.json`、各OS matrix/smoke receiptとT3〜T8の個別変異記録です。正式testは6AC pass、正式reviewはmust/should/nitとも0で通過しました（test-result.md/review.md/walkthrough.md）。親T3はlocal deliver時に同期し、途中push/PRは行いません。後続serviceはcrate内の所有frame/exchangeとこの認証済みConnectionを実consumerへ結び、bootstrapやtransportを複製しません。DDM専用bootstrap/HOSTCNN/token/SQL・IFS、新UI・HTTP/MCP・設定保存は後続です。Command/program/serviceの現行consumerは上の節を参照してください。
 
 実機TLS、macOS実機、date尾部の意味、WindowsでOS自体が発生させるpartial-writeの実観測、OS IME/clipboard/実印刷/PDF/長時間運転は未確認です。T3のpartial-writeは明示したtest-only adapterによる故障注入で、native OS現象として数えません。

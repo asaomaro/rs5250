@@ -1,0 +1,24 @@
+{
+  "linux_matrix": {
+    "pure_passed": 113,
+    "client_passed": 185,
+    "node_free_client_passed": 185,
+    "failed": 0,
+    "ignored": 0
+  },
+  "windows_first_client_run": {
+    "earlier_complete_test_binaries_passed": 4,
+    "command_peer_passed": 14,
+    "command_peer_failed": 1,
+    "failure": "queued extra reply test assumed next request could always be fully read before connection reset",
+    "observed_windows_socket_code": 10054,
+    "product_code_changed": false
+  },
+  "doc_example_first_compile": {
+    "library_build_exit": 0,
+    "rustc_exit": 1,
+    "error": "E0463",
+    "problem": "direct compiler command used assumed standard dependency directory; actual artifact directories are elsewhere",
+    "public_snippet_not_yet_verified": true
+  }
+}

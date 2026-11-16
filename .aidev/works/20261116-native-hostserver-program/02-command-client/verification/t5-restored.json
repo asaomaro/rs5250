@@ -1,0 +1,18 @@
+{
+  "source_restored": true,
+  "linux_after_restoration": {
+    "client_unit_passed": 31,
+    "public_command_service_peer_passed": 15,
+    "failed": 0,
+    "ignored": 0
+  },
+  "independent_taskcheck": {
+    "rounds": 2,
+    "findings": 0
+  },
+  "limits": [
+    "write stall is eight real TCP bytes then injected Pending, not OS-origin Windows backpressure",
+    "queued stale route permits peer receipt loss on reset; separate late stale route confirms next request before releasing old correlation",
+    "documentation example type checked but not executed against a host"
+  ]
+}

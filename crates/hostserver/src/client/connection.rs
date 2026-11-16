@@ -55,6 +55,19 @@ impl FramedConnection {
             }
         }
     }
+    /// Test only: place the existing counter at a checked boundary without changing production construction.
+    #[cfg(test)]
+    pub(crate) fn test_set_next_correlation(&mut self, next: u32) {
+        self.next = next;
+    }
+    /// Test only: reuse the existing eight-byte writer stall with this owner's actual selected TCP socket.
+    #[cfg(test)]
+    pub(crate) fn test_stall_write_after(&mut self, remaining: usize) {
+        self.stream = self.stream.take().map(|stream| match stream {
+            Stream::Plain(stream) => Stream::WriteStall { stream, remaining },
+            _ => panic!("test requires a plain loopback socket"),
+        });
+    }
     /// Bootstrap uses a protocol-fixed correlation without consuming the normal counter.
     pub(crate) async fn begin_raw(
         &mut self,

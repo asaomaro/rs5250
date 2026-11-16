@@ -10,3 +10,5 @@ T2: delegated R1/R2ともCHECK: ok / FINDINGS: 0。rootはABI配置/secret所有
 T3 root検証: 両OS pure113/client175/Node無し175、clippy/examples、Linux workspace/fmt成功。15mutationを行動失敗で検出し復元、client内部28/公開peer8が成功。原典RC制御フローはsource-returncodesへ、実機未確認の範囲はD12へ分離した
 
 T4: delegated R1 CHECK: ok / FINDINGS: 0。rootが同一guard/borrowed ReplyPlan/typed raw keeper/期限/PhaseProgramの差分を確認。両OS179とNode無し179、8mutation検出・復元後guard5/公開peer11成功。型解釈だけの失敗をtransport errorや業務成功へ混同しない
+
+T5: delegated R1/R2は各CHECK: ok / FINDINGS: 0。rootはWindows初回queued testの受信仮定を破棄し、queued/確認済みlateの二経路へ修正。文書のRust例を両OS外部Cargo consumerで型検査。7mutation検出/原文復元後client31/公開peer15成功。Windows OS-origin stallや実ホスト業務の未確認を埋めない

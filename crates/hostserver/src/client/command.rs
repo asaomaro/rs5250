@@ -786,4 +786,101 @@ mod tests {
         assert!(client.is_closed());
         peer_closed(&mut peer).await;
     }
+
+    #[tokio::test]
+    async fn exhausted_normal_counter_closes_each_public_path_before_any_request_bytes() {
+        for kind in 0..3 {
+            let (mut client, mut peer) = ready_fixture().await;
+            let ready = client.ready.as_mut().unwrap();
+            ready.options = ready
+                .options
+                .with_timeout(Duration::from_millis(100))
+                .unwrap();
+            ready.framed.test_set_next_correlation(u32::MAX);
+            let error = match kind {
+                0 => client
+                    .run_command("A".into(), MessageOption::None)
+                    .await
+                    .err()
+                    .unwrap(),
+                1 => client
+                    .call_program(
+                        crate::program::names::ProgramName::new(
+                            crate::program::names::QualifiedObject::new(
+                                crate::program::names::Library::Current,
+                                crate::program::names::ObjectName::new("PGM").unwrap(),
+                            ),
+                        ),
+                        vec![],
+                        MessageOption::None,
+                    )
+                    .await
+                    .err()
+                    .unwrap(),
+                _ => client
+                    .call_service(
+                        crate::program::names::ServiceProgramName::new(
+                            crate::program::names::QualifiedObject::new(
+                                crate::program::names::Library::Current,
+                                crate::program::names::ObjectName::new("SRV").unwrap(),
+                            ),
+                        ),
+                        crate::program::names::ProcedureName::new(
+                            "proc",
+                            37,
+                            &mut Budget::new(ProgramLimits::default()),
+                        )
+                        .unwrap(),
+                        vec![],
+                        &[],
+                        ServiceOptions::default(),
+                    )
+                    .await
+                    .err()
+                    .unwrap(),
+            };
+            assert!(
+                matches!(error,OperationError::Conversation(e)if e.kind()==K::Limit&&e.delivery()==Delivery::NotSent)
+            );
+            assert!(client.is_closed());
+            // The existing framing counter test additionally observes that its request factory was not called.
+            peer_closed(&mut peer).await;
+        }
+    }
+    #[tokio::test]
+    async fn command_guard_injected_eight_byte_write_stall_is_possibly_sent_and_closed() {
+        let (mut client, mut peer) = ready_fixture().await;
+        let ready = client.ready.as_mut().unwrap();
+        ready.options = ready
+            .options
+            .with_timeout(Duration::from_millis(100))
+            .unwrap();
+        ready.framed.test_stall_write_after(8);
+        let task = tokio::spawn(async move {
+            let mut count = 0usize;
+            let mut bytes = [0u8; 64];
+            tokio::time::timeout(Duration::from_secs(2), async {
+                loop {
+                    let n = peer.read(&mut bytes).await.unwrap();
+                    if n == 0 {
+                        break;
+                    }
+                    count += n;
+                }
+            })
+            .await
+            .unwrap();
+            assert_eq!(count, 8);
+        });
+        // This is explicit Pending injection after eight real TCP bytes, not an OS-origin backpressure observation.
+        let error = client
+            .run_command("A".into(), MessageOption::None)
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(error,OperationError::Conversation(e)if e.kind()==K::Timeout&&e.delivery()==Delivery::PossiblySent)
+        );
+        assert!(client.is_closed());
+        task.await.unwrap();
+    }
 }

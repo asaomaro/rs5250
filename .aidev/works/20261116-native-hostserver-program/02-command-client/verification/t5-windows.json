@@ -1,0 +1,47 @@
+{
+  "stages": [
+    [
+      "pureexamples",
+      "0"
+    ],
+    [
+      "pureclippy",
+      "0"
+    ],
+    [
+      "pure",
+      "0"
+    ],
+    [
+      "examples",
+      "0"
+    ],
+    [
+      "clippy",
+      "0"
+    ],
+    [
+      "client",
+      "0"
+    ]
+  ],
+  "pure": {
+    "binaries": 19,
+    "passed": 113,
+    "failed": 0,
+    "ignored": 0
+  },
+  "client": {
+    "binaries": 20,
+    "passed": 185,
+    "failed": 0,
+    "ignored": 0
+  },
+  "node_free": {
+    "binaries": 20,
+    "passed": 185,
+    "failed": 0,
+    "ignored": 0
+  },
+  "node_free_executables": 20
+}

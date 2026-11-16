@@ -1,0 +1,55 @@
+{
+  "scope": "02-command-client T5 cross-failure contracts; ordinary and replay are the same compiled tests, not disjoint totals",
+  "stages": [
+    {
+      "stage": "pure_examples",
+      "exit": 0
+    },
+    {
+      "stage": "pure",
+      "exit": 0,
+      "binaries": 19,
+      "passed": 113,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "pure_clippy",
+      "exit": 0
+    },
+    {
+      "stage": "fmt",
+      "exit": 0
+    },
+    {
+      "stage": "examples",
+      "exit": 0
+    },
+    {
+      "stage": "client",
+      "exit": 0,
+      "binaries": 20,
+      "passed": 185,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "clippy",
+      "exit": 0
+    },
+    {
+      "stage": "pure_check",
+      "exit": 0
+    },
+    {
+      "stage": "workspace_check",
+      "exit": 0
+    }
+  ],
+  "node_free": {
+    "executables": 20,
+    "passed": 185,
+    "failed": 0,
+    "ignored": 0
+  }
+}

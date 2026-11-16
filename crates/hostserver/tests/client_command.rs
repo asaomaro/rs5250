@@ -796,3 +796,227 @@ async fn service_host_refusal_and_fatal_return_raw_without_inventing_an_api_resu
         task.await.unwrap();
     }
 }
+
+#[tokio::test]
+async fn attribute_self_deadline_after_partial_header_or_body_returns_timeout_not_outer_cancel() {
+    for cut in [10, 22] {
+        let (connection, mut peer) = authenticated(WireLimits::default()).await;
+        let task = tokio::spawn(async move {
+            request(&mut peer, 0x1001, 1).await;
+            let raw = attributes(0, 37, 11);
+            peer.write_all(&raw[..cut]).await.unwrap();
+            closed(&mut peer).await;
+        });
+        let options = CommandOptions::default()
+            .with_timeout(Duration::from_millis(100))
+            .unwrap();
+        let result = tokio::time::timeout(
+            Duration::from_secs(3),
+            CommandClient::open(connection, options),
+        )
+        .await
+        .expect("the client's own deadline must finish first");
+        let error = result.unwrap_err();
+        assert_eq!(error.error().kind(), K::Timeout);
+        assert_eq!(error.error().phase(), Phase::CommandAttributes);
+        assert_eq!(error.error().delivery(), Delivery::PossiblySent);
+        assert!(error.attributes().is_none());
+        task.await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn public_program_and_service_partial_reply_eof_close_without_retry_or_parsed_reply_claim() {
+    for service in [false, true] {
+        for cut in [10, 22] {
+            let (mut client, mut peer) =
+                opened(11, 37, 0, WireLimits::default(), CommandOptions::default()).await;
+            let task = tokio::spawn(async move {
+                request(&mut peer, 0x1003, 2).await;
+                let records = if service {
+                    [output(8, &[0; 8]), output(4, &[0; 4])].concat()
+                } else {
+                    output(2, &[1, 2])
+                };
+                let raw = terminal(0x8003, 0, if service { 2 } else { 1 }, &records, 2);
+                peer.write_all(&raw[..cut]).await.unwrap();
+                peer.shutdown().await.unwrap();
+                closed(&mut peer).await;
+            });
+            let error = if service {
+                client
+                    .call_service(
+                        service_name(),
+                        procedure(),
+                        vec![],
+                        &[],
+                        ServiceOptions::default(),
+                    )
+                    .await
+                    .err()
+                    .unwrap()
+            } else {
+                client
+                    .call_program(
+                        program_name(),
+                        vec![Parameter::output(2).unwrap()],
+                        MessageOption::None,
+                    )
+                    .await
+                    .err()
+                    .unwrap()
+            };
+            assert!(
+                matches!(error,OperationError::Conversation(e)if e.kind()==K::UnexpectedEof&&e.phase()==Phase::Program&&e.delivery()==Delivery::PossiblySent)
+            );
+            assert!(client.is_closed());
+            assert!(client.metadata().is_none());
+            task.await.unwrap();
+        }
+    }
+}
+
+#[tokio::test]
+async fn queued_extra_old_reply_is_detected_after_the_next_explicit_request_may_have_been_sent() {
+    for queued in [true, false] {
+        let (mut client, mut peer) =
+            opened(11, 37, 0, WireLimits::default(), CommandOptions::default()).await;
+        let task = tokio::spawn(async move {
+            request(&mut peer, 0x1002, 2).await;
+            let mut frames = terminal(0x8002, 0, 0, &[], 2);
+            if queued {
+                frames.extend_from_slice(&terminal(0x8002, 0, 0, &[], 2));
+            }
+            peer.write_all(&frames).await.unwrap();
+            if queued {
+                // Closing with the old frame's unread tail can reset TCP and discard an in-flight next request.
+                // Bound any observed prefix without claiming that write success established peer receipt.
+                let mut received = Vec::new();
+                let mut bytes = [0u8; 64];
+                tokio::time::timeout(Duration::from_secs(3), async {
+                    loop {
+                        match peer.read(&mut bytes).await {
+                            Ok(0) => break,
+                            Ok(n) => {
+                                received.extend_from_slice(&bytes[..n]);
+                                assert!(received.len() <= 55);
+                            }
+                            Err(error)
+                                if matches!(
+                                    error.kind(),
+                                    std::io::ErrorKind::ConnectionReset
+                                        | std::io::ErrorKind::ConnectionAborted
+                                        | std::io::ErrorKind::NotConnected
+                                ) =>
+                            {
+                                break;
+                            }
+                            Err(_) => panic!("unexpected peer read failure"),
+                        }
+                    }
+                })
+                .await
+                .unwrap();
+                if received.len() >= 20 {
+                    assert_eq!(u32::from_be_bytes(received[..4].try_into().unwrap()), 55);
+                    assert_eq!(u32::from_be_bytes(received[12..16].try_into().unwrap()), 3);
+                    assert_eq!(
+                        u16::from_be_bytes(received[18..20].try_into().unwrap()),
+                        0x1003
+                    );
+                }
+            } else {
+                // This independent route confirms the next request before releasing the stale correlation.
+                request(&mut peer, 0x1003, 3).await;
+                peer.write_all(&terminal(0x8002, 0, 0, &[], 2))
+                    .await
+                    .unwrap();
+                closed(&mut peer).await;
+            }
+        });
+        let first = client
+            .run_command(String::new(), MessageOption::None)
+            .await
+            .unwrap();
+        assert_eq!(first.disposition(), ReplyDisposition::Ready);
+        assert!(!client.is_closed());
+        let error = client
+            .call_program(
+                program_name(),
+                vec![Parameter::output(2).unwrap()],
+                MessageOption::None,
+            )
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(error,OperationError::Conversation(e)if e.kind()==K::CorrelationMismatch&&e.phase()==Phase::Program&&e.delivery()==Delivery::PossiblySent)
+        );
+        assert!(client.is_closed());
+        task.await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn owned_command_text_is_erased_on_closed_missing_capability_and_strict_preflight_refusal() {
+    for case in 0..3 {
+        let (mut client, mut peer) = opened(
+            if case == 2 { 9 } else { 11 },
+            if case == 1 { 65535 } else { 37 },
+            0,
+            WireLimits::default(),
+            CommandOptions::default(),
+        )
+        .await;
+        let task = tokio::spawn(async move {
+            if case == 0 {
+                request(&mut peer, 0x1002, 2).await;
+                peer.write_all(&terminal(0x8002, 257, 0, &[], 2))
+                    .await
+                    .unwrap();
+            } else {
+                request(&mut peer, 0x1004, 0).await;
+            }
+            closed(&mut peer).await;
+        });
+        if case == 0 {
+            assert_eq!(
+                client
+                    .run_command(String::new(), MessageOption::None)
+                    .await
+                    .unwrap()
+                    .disposition(),
+                ReplyDisposition::Closed
+            );
+        }
+        let text = if case == 2 {
+            format!("{}😀", "X".repeat(19))
+        } else {
+            String::from_utf8(vec![b'X'; 23]).unwrap()
+        };
+        ERASE.with(|watch| watch.set((text.as_ptr() as usize, text.len(), false)));
+        let error = client
+            .run_command(text, MessageOption::None)
+            .await
+            .unwrap_err();
+        let erased = ERASE.with(|watch| {
+            let erased = watch.get().2;
+            watch.set((0, 0, false));
+            erased
+        });
+        assert!(erased, "early refusal case {case}");
+        if case == 0 {
+            assert!(matches!(error,OperationError::Conversation(e)if e.kind()==K::Closed));
+            assert!(client.is_closed());
+        } else {
+            let kind = if case == 1 {
+                P::UnsupportedCcsid
+            } else {
+                P::InvalidText
+            };
+            assert!(matches!(error,OperationError::Input(e)if e.kind()==kind));
+            assert!(!client.is_closed());
+            client.close().await.unwrap();
+        }
+        task.await.unwrap();
+    }
+}

@@ -1,0 +1,10 @@
+{
+  "platform": "windows-native-msvc",
+  "code_blocks": 1,
+  "method": "external Cargo consumer containing actual documentation Rust fragment",
+  "library_feature": "client",
+  "cargo_check_offline_exit": 0,
+  "cargo_check_offline_locked_exit": 0,
+  "executed": false,
+  "scope": "actual public snippet type checks with Cargo-resolved dependency graph; no host operation or GUI is run"
+}

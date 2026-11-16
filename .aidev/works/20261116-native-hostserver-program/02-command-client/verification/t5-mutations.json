@@ -1,0 +1,57 @@
+{
+  "planned": 7,
+  "detected": 7,
+  "source_restored": true,
+  "scope": "one reversible production invariant mutation at a time; compile errors do not count",
+  "results": [
+    {
+      "mutation": "stale_corr_check_removed",
+      "binary": "peer",
+      "test": "queued_extra_old_reply_is_detected_after_the_next_explicit_request_may_have_been_sent",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "partial_reply_eof_completed",
+      "binary": "peer",
+      "test": "public_program_and_service_partial_reply_eof_close_without_retry_or_parsed_reply_claim",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "receive_deadline_restarted",
+      "binary": "peer",
+      "test": "attribute_self_deadline_after_partial_header_or_body_returns_timeout_not_outer_cancel",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "counter_wraps",
+      "binary": "lib",
+      "test": "client::command::tests::exhausted_normal_counter_closes_each_public_path_before_any_request_bytes",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "write_attempt_not_marked",
+      "binary": "lib",
+      "test": "client::command::tests::command_guard_injected_eight_byte_write_stall_is_possibly_sent_and_closed",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "early_refusal_drops_plain_text",
+      "binary": "peer",
+      "test": "owned_command_text_is_erased_on_closed_missing_capability_and_strict_preflight_refusal",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "failed_guard_restores_owner",
+      "binary": "lib",
+      "test": "client::command::tests::command_guard_injected_eight_byte_write_stall_is_possibly_sent_and_closed",
+      "exit": 101,
+      "behavioral_test_failed": true
+    }
+  ]
+}

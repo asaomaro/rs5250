@@ -79,3 +79,11 @@
 - 証拠: t4-linux/windows.jsonで両OS pure19binary/113件、client20binary/179件、Node無しcompiled client20binary/179件が各0失敗/0ignored。両構成clippy/examplesとLinux fmt/pure/workspace check成功。4追加試験は既存helpersを再利用したpublic peer3/private typed deadline1。既存内包/同一再実行は合算しない
 - 反証: t4-mutations.jsonの8種が全て行動失敗で検出され原文復元済み。入力error分類/options維持/受信状態/期限再設定の禁止/型解釈前のguard返却禁止/typedErrのReadyとraw保持/fatalClosedを対象にした。復元後guard5/公開peer11が成功。独立R1は0指摘、予定外内部探索0、本子累計lookup1を維持する
 - 限界: private CPU遅延は同期限と実peer EOFを観測するもので、OSによる即時CPU中断の証明ではない。通常業務の実ホストは親統合に残す。T5で横断失敗/公開手順を整え、その後cross/正式test/reviewへ進む
+
+## D14: T5の追加経路とOS上の観測限界を分ける
+- 実装: 新6試験（public4/private2）とcfg(test)の最小helper2つを追加。production規則/公開入口は変更せず、既存の期限/相関/guard/消去を公開command/program/service経路で反証する。二つの公開手順を現行consumer、7prefix、raw/error/disposition、予算と期限へ同期した
+- 初回失敗: Windowsのqueued旧返信testはpeerが次要求を必ず読めると仮定し、10054で1件失敗した。未読tailを残してclientが閉じる際、in-flight要求のpeer到達を主張できない。queued経路は最大55byteの観測prefixとEOF/resetを検査し、別のlate経路は次要求を確実に読んでから古い相関を返す二経路へ修正した。product規則は変更していない。初回記録はt5-initial-checks.json、修正後R2は0指摘
+- 文書例: 手動rustc外部リンクを2回試したがE0463で成功しなかった。依存artifact配置の推測をやめ、実際のRust断片を外部Cargo consumerでLinux/Windows各offline/locked checkし成功した。これは型検査であり実行/接続証明ではない。temporary manifest/lockだけを使い、productのCargo.lockを変えていない
+- 最終行列: t5-linux/windows.jsonで両OS pure19binary/113件、client20binary/185件、Node無しcompiled client20binary/185件が各0失敗/0ignored。両構成clippy/examplesとLinux fmt/pure/workspace check成功。内包/再実行は合算しない。t5-mutationsの7種は全て行動失敗で検出され原文復元済み。復元後client内部31/公開peer15が成功
+- 反証の範囲: 旧相関、partial EOFのdelivery、receive期限の再設定、counter wrap、write attempt、早期文字消去、失敗guardの誤復帰を対象とした。counter factory未到達は既存H1のCell観測回帰と組み合わせる。8bytes＋Pendingは既存test-only注入で、Windows OS由来stallへ読み替えない。実機/GUI/定義/PCML/remote job終了ackはこの試験の合格に含めない
+- 工程: T5独立R1/R2とも0。本子のunplanned_lookupsは1（T3 close再調査）のまま、author内部追加探索0。全taskのlocal commit後にcross/正式test/reviewを実施する
