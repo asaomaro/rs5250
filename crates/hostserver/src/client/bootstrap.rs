@@ -214,6 +214,7 @@ pub(crate) async fn connect(
         service,
         peer,
         metadata,
+        version,
         config.timeouts.close(),
     ))
 }

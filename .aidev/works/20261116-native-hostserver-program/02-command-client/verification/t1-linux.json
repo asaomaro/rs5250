@@ -1,0 +1,39 @@
+{
+  "scope": "02-command-client T1 authenticated handoff and lower receive cap; ordinary and replay are the same compiled tests, not disjoint totals",
+  "stages": [
+    {
+      "stage": "fmt",
+      "exit": 0
+    },
+    {
+      "stage": "examples",
+      "exit": 0
+    },
+    {
+      "stage": "client",
+      "exit": 0,
+      "binaries": 18,
+      "passed": 154,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "clippy",
+      "exit": 0
+    },
+    {
+      "stage": "pure_check",
+      "exit": 0
+    },
+    {
+      "stage": "workspace_check",
+      "exit": 0
+    }
+  ],
+  "node_free": {
+    "executables": 18,
+    "passed": 154,
+    "failed": 0,
+    "ignored": 0
+  }
+}

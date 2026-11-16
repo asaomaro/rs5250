@@ -24,6 +24,37 @@ impl FramedConnection {
             limits,
         }
     }
+    /// Lower prefix admission without raising caller policy or changing unrelated wire capacities.
+    /// Invalid policy consumes the socket before reporting the existing closed-error contract.
+    pub(crate) fn lower_frame_limit(
+        &mut self,
+        requested: usize,
+        phase: Phase,
+    ) -> Result<usize, ClientError> {
+        if requested < 20 {
+            self.stream.take();
+            return Err(ClientError::new(K::InvalidConfig, phase, Delivery::NotSent));
+        }
+        if self.stream.is_none() {
+            return Err(ClientError::new(K::Closed, phase, Delivery::NotSent));
+        }
+        let effective = self.limits.max_frame_bytes().min(requested);
+        let limits = WireLimits::new(
+            effective,
+            self.limits.max_parameters(),
+            self.limits.max_diagnostics(),
+        );
+        match limits {
+            Ok(limits) => {
+                self.limits = limits;
+                Ok(effective)
+            }
+            Err(_) => {
+                self.stream.take();
+                Err(ClientError::new(K::InvalidConfig, phase, Delivery::NotSent))
+            }
+        }
+    }
     /// Bootstrap uses a protocol-fixed correlation without consuming the normal counter.
     pub(crate) async fn begin_raw(
         &mut self,
@@ -115,6 +146,7 @@ pub struct Connection {
     service: crate::handshake::Service,
     peer: std::net::IpAddr,
     metadata: crate::handshake::StartServiceReply,
+    authenticated_version: u32,
     close_timeout: std::time::Duration,
 }
 impl Connection {
@@ -124,6 +156,7 @@ impl Connection {
         service: crate::handshake::Service,
         peer: std::net::IpAddr,
         metadata: crate::handshake::StartServiceReply,
+        authenticated_version: u32,
         close_timeout: std::time::Duration,
     ) -> Self {
         Self {
@@ -131,6 +164,7 @@ impl Connection {
             service,
             peer,
             metadata,
+            authenticated_version,
             close_timeout,
         }
     }
@@ -145,6 +179,36 @@ impl Connection {
     /// Explicitly inspect the selected address; it is never included in Debug, errors or automatic serialization.
     pub const fn peer_ip(&self) -> std::net::IpAddr {
         self.peer
+    }
+    /// Explicitly inspect the exact version required during authentication; implicit formatting stays redacted.
+    pub const fn authenticated_version(&self) -> u32 {
+        self.authenticated_version
+    }
+    /// Consume only a Command connection; failure drops its real socket instead of returning a live closed-error.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "20261116-native-hostserver-program child02 T3 supplies the CommandClient consumer"
+        )
+    )]
+    pub(crate) fn into_command_parts(
+        mut self,
+        requested_frame_cap: usize,
+        phase: Phase,
+    ) -> Result<CommandParts, ClientError> {
+        if self.service != crate::handshake::Service::Command {
+            return Err(ClientError::new(K::InvalidConfig, phase, Delivery::NotSent));
+        }
+        let effective_frame_cap = self.framed.lower_frame_limit(requested_frame_cap, phase)?;
+        Ok(CommandParts {
+            framed: self.framed,
+            authenticated_version: self.authenticated_version,
+            metadata: self.metadata,
+            peer: self.peer,
+            close_timeout: self.close_timeout,
+            effective_frame_cap,
+        })
     }
     /// Consume the connection for bounded local close, without claiming that the remote job acknowledged termination.
     pub async fn close(mut self) -> Result<(), ClientError> {
@@ -164,6 +228,29 @@ impl Connection {
 impl std::fmt::Debug for Connection {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("Connection { redacted }")
+    }
+}
+
+/// A crate-private ownership handoff has no raw socket accessor and cannot authenticate again.
+/// Producer and receiver share the effective cap so a later input refusal can precede leasing (architecture C10).
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "20261116-native-hostserver-program child02 T3 consumes these CommandClient assets"
+    )
+)]
+pub(crate) struct CommandParts {
+    pub(crate) framed: FramedConnection,
+    pub(crate) authenticated_version: u32,
+    pub(crate) metadata: crate::handshake::StartServiceReply,
+    pub(crate) peer: std::net::IpAddr,
+    pub(crate) close_timeout: std::time::Duration,
+    pub(crate) effective_frame_cap: usize,
+}
+impl std::fmt::Debug for CommandParts {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("CommandParts { redacted }")
     }
 }
 
@@ -589,5 +676,268 @@ mod tests {
         assert_eq!(exchange.finish().unwrap_err().kind(), K::Closed);
         assert!(connection.stream.is_none());
         task.await.unwrap();
+    }
+
+    /// Construct validated synthetic start metadata; no authentication or raw-socket API is added for tests.
+    fn handoff_metadata(service: crate::handshake::Service) -> crate::handshake::StartServiceReply {
+        let mut job = 37u32.to_be_bytes().to_vec();
+        job.extend_from_slice(&[193, 194]);
+        let raw = crate::wire::encode_frame(
+            crate::wire::HeaderFields {
+                attributes: 0,
+                server_id: service.server_id(),
+                instance: 0,
+                correlation: 0,
+                request_id: 0xf002,
+            },
+            &[0; 4],
+            &[(0x111f, job.as_slice())],
+            WireLimits::default(),
+        )
+        .unwrap();
+        crate::handshake::decode_start_service(raw, service, 0, WireLimits::default()).unwrap()
+    }
+    /// Wrap an already selected loopback socket so consuming-transfer failures can be measured at its peer.
+    fn handoff_connection(
+        stream: TcpStream,
+        service: crate::handshake::Service,
+        version: u32,
+    ) -> Connection {
+        Connection::new(
+            FramedConnection::new(
+                Stream::Plain(stream),
+                service.server_id(),
+                WireLimits::new(128, 7, 3).unwrap(),
+            ),
+            service,
+            std::net::Ipv4Addr::LOCALHOST.into(),
+            handoff_metadata(service),
+            version,
+            Duration::from_secs(2),
+        )
+    }
+    /// A generic transport frame checks correlation ownership without assuming command-service body semantics.
+    fn command_transport_request(correlation: u32) -> Result<SecretBytes, crate::error::Error> {
+        crate::wire::encode_frame(
+            crate::wire::HeaderFields {
+                attributes: 0,
+                server_id: 0xe008,
+                instance: 0,
+                correlation,
+                request_id: 0x1001,
+            },
+            &[],
+            &[],
+            WireLimits::default(),
+        )
+    }
+    #[tokio::test]
+    async fn command_handoff_keeps_version_assets_and_counter_and_close_is_still_raw_zero() {
+        for (next, requested, effective) in [(1, 64, 64), (7, 4096, 128)] {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let client = TcpStream::connect(listener.local_addr().unwrap())
+                .await
+                .unwrap();
+            let (mut peer, _) = listener.accept().await.unwrap();
+            let task = tokio::spawn(async move {
+                for correlation in [next, next + 1] {
+                    let request = read_request(&mut peer, correlation).await;
+                    assert!(request[6..8] == [0xe0, 8]);
+                    let mut response = reply(correlation, &[]);
+                    response[6..8].copy_from_slice(&[0xe0, 8]);
+                    peer.write_all(&response).await.unwrap();
+                }
+                let close = read_request(&mut peer, 0).await;
+                assert_eq!(close.len(), 20);
+                assert!(close[18..20] == [0x10, 4]);
+                peer_closed(&mut peer).await;
+            });
+            let mut connection =
+                handoff_connection(client, crate::handshake::Service::Command, 0x89abcdef);
+            connection.framed.next = next;
+            assert_eq!(connection.authenticated_version(), 0x89abcdef);
+            assert_eq!(format!("{connection:?}"), "Connection { redacted }");
+            let mut parts = connection
+                .into_command_parts(requested, Phase::Exchange)
+                .unwrap();
+            assert_eq!(format!("{parts:?}"), "CommandParts { redacted }");
+            assert_eq!(parts.authenticated_version, 0x89abcdef);
+            assert_eq!(
+                parts.peer,
+                std::net::IpAddr::from(std::net::Ipv4Addr::LOCALHOST)
+            );
+            assert_eq!(parts.close_timeout, Duration::from_secs(2));
+            assert!(parts.metadata.job().unwrap().expose() == [193, 194]);
+            assert_eq!(parts.effective_frame_cap, effective);
+            assert_eq!(
+                parts.framed.limits,
+                WireLimits::new(effective, 7, 3).unwrap()
+            );
+            assert_eq!(parts.framed.next, next);
+            for expected in [next, next + 1] {
+                let mut exchange = parts
+                    .framed
+                    .begin_exchange(
+                        command_transport_request,
+                        Deadline::after(Duration::from_secs(3)),
+                        Phase::Exchange,
+                    )
+                    .await
+                    .unwrap();
+                let frame = exchange.next_frame().await.unwrap();
+                assert!(frame.expose()[12..16] == expected.to_be_bytes());
+                exchange.finish().unwrap();
+            }
+            parts
+                .framed
+                .close(
+                    Some(crate::handshake::CloseService::Command),
+                    Deadline::after(parts.close_timeout),
+                )
+                .await
+                .unwrap();
+            assert_eq!(parts.framed.next, next + 2);
+            assert!(parts.framed.stream.is_none());
+            task.await.unwrap();
+        }
+    }
+    #[tokio::test]
+    async fn wrong_service_handoff_consumes_each_socket_without_sending_endjob_or_retry() {
+        use crate::handshake::Service;
+        for service in [
+            Service::Central,
+            Service::File,
+            Service::Print,
+            Service::Database,
+            Service::DataQueue,
+        ] {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let client = TcpStream::connect(listener.local_addr().unwrap())
+                .await
+                .unwrap();
+            let (mut peer, _) = listener.accept().await.unwrap();
+            let connection = handoff_connection(client, service, 0x70501);
+            let error = connection
+                .into_command_parts(64, Phase::Exchange)
+                .unwrap_err();
+            assert_eq!(error.kind(), K::InvalidConfig);
+            assert_eq!(error.phase(), Phase::Exchange);
+            assert_eq!(error.delivery(), Delivery::NotSent);
+            assert_eq!(
+                error.connection_state(),
+                super::super::error::ConnectionState::Closed
+            );
+            peer_closed(&mut peer).await;
+        }
+    }
+    #[tokio::test]
+    async fn lower_frame_cap_preserves_other_caps_never_raises_and_accepts_header_minimum() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let client = TcpStream::connect(listener.local_addr().unwrap())
+            .await
+            .unwrap();
+        let (mut peer, _) = listener.accept().await.unwrap();
+        let mut framed = FramedConnection::new(
+            Stream::Plain(client),
+            0xe008,
+            WireLimits::new(128, 7, 3).unwrap(),
+        );
+        assert_eq!(framed.lower_frame_limit(64, Phase::Exchange).unwrap(), 64);
+        assert_eq!(framed.lower_frame_limit(4096, Phase::Exchange).unwrap(), 64);
+        assert_eq!(framed.limits, WireLimits::new(64, 7, 3).unwrap());
+        assert_eq!(framed.lower_frame_limit(20, Phase::Exchange).unwrap(), 20);
+        assert_eq!(
+            framed
+                .lower_frame_limit(usize::MAX, Phase::Exchange)
+                .unwrap(),
+            20
+        );
+        assert_eq!(framed.limits, WireLimits::new(20, 7, 3).unwrap());
+        assert_eq!(framed.next, 1);
+        assert!(framed.stream.is_some());
+        drop(framed);
+        peer_closed(&mut peer).await;
+    }
+    #[tokio::test]
+    async fn invalid_lower_bound_closes_before_returning_a_closed_error_in_both_owners() {
+        for limit in [0, 19] {
+            for handoff in [false, true] {
+                let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+                let client = TcpStream::connect(listener.local_addr().unwrap())
+                    .await
+                    .unwrap();
+                let (mut peer, _) = listener.accept().await.unwrap();
+                let mut connection =
+                    handoff_connection(client, crate::handshake::Service::Command, 0x70501);
+                let error = if handoff {
+                    connection
+                        .into_command_parts(limit, Phase::Exchange)
+                        .unwrap_err()
+                } else {
+                    let error = connection
+                        .framed
+                        .lower_frame_limit(limit, Phase::Exchange)
+                        .unwrap_err();
+                    assert!(connection.framed.stream.is_none());
+                    assert_eq!(
+                        connection
+                            .framed
+                            .lower_frame_limit(64, Phase::Exchange)
+                            .unwrap_err()
+                            .kind(),
+                        K::Closed
+                    );
+                    error
+                };
+                assert_eq!(error.kind(), K::InvalidConfig);
+                assert_eq!(error.delivery(), Delivery::NotSent);
+                peer_closed(&mut peer).await;
+            }
+        }
+    }
+    #[tokio::test]
+    async fn lowered_frame_prefix_rejects_oversize_before_waiting_for_any_body() {
+        for advertised in [40u32, 41] {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let client = TcpStream::connect(listener.local_addr().unwrap())
+                .await
+                .unwrap();
+            let (mut peer, _) = listener.accept().await.unwrap();
+            let task = tokio::spawn(async move {
+                read_request(&mut peer, 1).await;
+                let mut response = reply(1, &[]);
+                response[..4].copy_from_slice(&advertised.to_be_bytes());
+                peer.write_all(&response).await.unwrap();
+                if advertised == 40 {
+                    peer.write_all(&[0xA5; 20]).await.unwrap();
+                }
+                // Oversize sends no body; a timeout would expose failure to reject the prefix first.
+                peer_closed(&mut peer).await;
+            });
+            let limits = WireLimits::new(128, 7, 3).unwrap();
+            let mut framed = FramedConnection::new(Stream::Plain(client), 0xe009, limits);
+            assert_eq!(framed.lower_frame_limit(40, Phase::Exchange).unwrap(), 40);
+            let mut exchange = framed
+                .begin_exchange(
+                    |c| encode_signon_attributes(None, c, limits),
+                    Deadline::after(Duration::from_secs(2)),
+                    Phase::Exchange,
+                )
+                .await
+                .unwrap();
+            if advertised == 40 {
+                assert_eq!(exchange.next_frame().await.unwrap().len(), 40);
+                exchange.finish().unwrap();
+                assert!(framed.stream.is_some());
+                drop(framed);
+            } else {
+                let error = exchange.next_frame().await.unwrap_err();
+                assert_eq!(error.kind(), K::Limit);
+                assert_eq!(error.delivery(), Delivery::PossiblySent);
+                assert_eq!(exchange.finish().unwrap_err().kind(), K::Closed);
+                assert!(framed.stream.is_none());
+            }
+            task.await.unwrap();
+        }
     }
 }

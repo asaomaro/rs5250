@@ -1,0 +1,78 @@
+{
+  "planned": 10,
+  "detected": 10,
+  "source_restored": true,
+  "scope": "one reversible production mutation at a time; compile errors do not count",
+  "results": [
+    {
+      "mutation": "bootstrap_version_lost",
+      "binary": "client_auth",
+      "test": "all_six_services_use_pinned_seed_start_zero_and_confirmed_close_contracts",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "getter_wrong_version",
+      "binary": "client_auth",
+      "test": "all_six_services_use_pinned_seed_start_zero_and_confirmed_close_contracts",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "handoff_version_lost",
+      "binary": "lib",
+      "test": "client::connection::tests::command_handoff_keeps_version_assets_and_counter_and_close_is_still_raw_zero",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "cap_can_raise",
+      "binary": "lib",
+      "test": "client::connection::tests::lower_frame_cap_preserves_other_caps_never_raises_and_accepts_header_minimum",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "cap_not_installed",
+      "binary": "lib",
+      "test": "client::connection::tests::lowered_frame_prefix_rejects_oversize_before_waiting_for_any_body",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "wrong_service_accepted",
+      "binary": "lib",
+      "test": "client::connection::tests::wrong_service_handoff_consumes_each_socket_without_sending_endjob_or_retry",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "invalid_limit_keeps_socket",
+      "binary": "lib",
+      "test": "client::connection::tests::invalid_lower_bound_closes_before_returning_a_closed_error_in_both_owners",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "counter_reset_on_handoff",
+      "binary": "lib",
+      "test": "client::connection::tests::command_handoff_keeps_version_assets_and_counter_and_close_is_still_raw_zero",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "effective_reports_requested",
+      "binary": "lib",
+      "test": "client::connection::tests::command_handoff_keeps_version_assets_and_counter_and_close_is_still_raw_zero",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "other_caps_lost",
+      "binary": "lib",
+      "test": "client::connection::tests::lower_frame_cap_preserves_other_caps_never_raises_and_accepts_header_minimum",
+      "exit": 101,
+      "behavioral_test_failed": true
+    }
+  ]
+}

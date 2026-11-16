@@ -347,6 +347,7 @@ async fn all_six_services_use_pinned_seed_start_zero_and_confirmed_close_contrac
             .await
             .unwrap();
         assert_eq!(connection.service(), service);
+        assert_eq!(connection.authenticated_version(), 0x00070501);
         assert_eq!(connection.peer_ip(), Ipv4Addr::LOCALHOST);
         assert!(connection.metadata().job().unwrap().expose() == [193, 194]);
         assert_eq!(format!("{connection:?}"), "Connection { redacted }");

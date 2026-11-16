@@ -1,0 +1,28 @@
+{
+  "scope": "same production as full154 matrix; only handoff test expanded to cover both effective-cap directions",
+  "expanded_handoff": {
+    "linux": {
+      "passed": 1,
+      "failed": 0
+    },
+    "windows": {
+      "passed": 1,
+      "failed": 0,
+      "node_free_passed": 1
+    }
+  },
+  "post_mutation_restored_linux": {
+    "connection_module_passed": 12,
+    "authentication_six_services_test_passed": 1,
+    "failed": 0
+  },
+  "fmt_exit": 0,
+  "independent_taskcheck": {
+    "rounds": 2,
+    "findings": 0
+  },
+  "limitations": [
+    "No new live business operation or GUI claim",
+    "Windows OS-origin partial-write stall remains unconfirmed; injected coverage is separate"
+  ]
+}

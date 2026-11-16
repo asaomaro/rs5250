@@ -24,7 +24,7 @@ Linux/Windows各pure/client package試験・clippy・workspace型検査、compil
 
 ## タスク
 
-- [ ] T1: 認証で取得したVRMをConnectionへ保持し、redacted getterとcrate内のCommand専用所有移譲を追加する。program受信frame capをH1上限以下へ下げ、正常counter/EndJob raw0・元のcodec/認証/close契約を変えない
+- [x] T1: 認証で取得したVRMをConnectionへ保持し、redacted getterとcrate内のCommand専用所有移譲を追加する。program受信frame capをH1上限以下へ下げ、正常counter/EndJob raw0・元のcodec/認証/close契約を変えない
       対象: `crates/hostserver/src/client/{bootstrap,connection,error}.rs` `bootstrap::connect`/`Connection`/`FramedConnection`/`frame::receive`/tests — research A2/A3、architecture C10、子01 D12/D15
       依存: なし
       AC: AC1, AC5, AC6
