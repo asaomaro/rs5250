@@ -1,0 +1,129 @@
+{
+  "scope": "actual ACS own authenticated command connection; modified attributes and read-only CHKOBJ of standard object only; raw/credentials/identifiers RAM only",
+  "runs": [
+    {
+      "mode": "unsupported_client_ccsid",
+      "repetition": 1,
+      "exit_code": 0,
+      "modified_requests": 1,
+      "framing_valid": true,
+      "helper": [
+        {
+          "source_command_completed": true,
+          "local_closed": true
+        }
+      ],
+      "frames": [
+        {
+          "id": 32769,
+          "length": 36,
+          "template": 16,
+          "correlation": 1,
+          "return_code": 260,
+          "server_ccsid": 273,
+          "server_ds_level": 11
+        },
+        {
+          "id": 32770,
+          "length": 24,
+          "template": 4,
+          "correlation": 2,
+          "return_code": 0
+        }
+      ]
+    },
+    {
+      "mode": "unsupported_client_ccsid",
+      "repetition": 2,
+      "exit_code": 0,
+      "modified_requests": 1,
+      "framing_valid": true,
+      "helper": [
+        {
+          "source_command_completed": true,
+          "local_closed": true
+        }
+      ],
+      "frames": [
+        {
+          "id": 32769,
+          "length": 36,
+          "template": 16,
+          "correlation": 1,
+          "return_code": 260,
+          "server_ccsid": 273,
+          "server_ds_level": 11
+        },
+        {
+          "id": 32770,
+          "length": 24,
+          "template": 4,
+          "correlation": 2,
+          "return_code": 0
+        }
+      ]
+    },
+    {
+      "mode": "unavailable_nlv",
+      "repetition": 1,
+      "exit_code": 0,
+      "modified_requests": 1,
+      "framing_valid": true,
+      "helper": [
+        {
+          "source_command_completed": true,
+          "local_closed": true
+        }
+      ],
+      "frames": [
+        {
+          "id": 32769,
+          "length": 36,
+          "template": 16,
+          "correlation": 1,
+          "return_code": 262,
+          "server_ccsid": 273,
+          "server_ds_level": 11
+        },
+        {
+          "id": 32770,
+          "length": 24,
+          "template": 4,
+          "correlation": 2,
+          "return_code": 0
+        }
+      ]
+    },
+    {
+      "mode": "unavailable_nlv",
+      "repetition": 2,
+      "exit_code": 0,
+      "modified_requests": 1,
+      "framing_valid": true,
+      "helper": [
+        {
+          "source_command_completed": true,
+          "local_closed": true
+        }
+      ],
+      "frames": [
+        {
+          "id": 32769,
+          "length": 36,
+          "template": 16,
+          "correlation": 1,
+          "return_code": 262,
+          "server_ccsid": 273,
+          "server_ds_level": 11
+        },
+        {
+          "id": 32770,
+          "length": 24,
+          "template": 4,
+          "correlation": 2,
+          "return_code": 0
+        }
+      ]
+    }
+  ]
+}

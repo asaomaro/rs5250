@@ -1,0 +1,13 @@
+{
+  "scope": "initial validation before compiler/lint corrections",
+  "compiler_failure": "E0277 in new test slice comparison",
+  "compiler_errors": 1,
+  "clippy_failure_exit": 101,
+  "clippy_diagnostics": [
+    "manual_range_patterns",
+    "needless_range_loop",
+    "needless_range_loop"
+  ],
+  "correction": "borrow RHS slice, use fatal-code range, advance output metadata iterator only in output branch while scanning all record ordinals",
+  "not_taskcheck_findings": true
+}

@@ -385,3 +385,509 @@ fn prepared(
         },
     }
 }
+
+// Reply envelopes borrow content from one raw owner. Expanded RLE is the only eager content copy.
+use super::{
+    messages,
+    values::{Value, ValueType},
+};
+use crate::{limits::WireLimits, wire::Header};
+use std::ops::Range;
+/// Unknown CP/usage/tail is retained but never reported as a completely interpreted value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Interpretation {
+    Supported,
+    Unsupported,
+}
+/// Attribute warnings are accepted Source outcomes, distinct from fatal negotiation refusal.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AttributeStatus {
+    Accepted,
+    Warning,
+    Fatal,
+    Unsupported,
+}
+/// Classify only return codes whose negotiation meaning was established by the Source owner.
+fn attribute_status(code: u16) -> AttributeStatus {
+    match code {
+        0 => AttributeStatus::Accepted,
+        256 | 260 | 261 | 262 | 263 | 264 => AttributeStatus::Warning,
+        257..=259 => AttributeStatus::Fatal,
+        _ => AttributeStatus::Unsupported,
+    }
+}
+/// Command-server attributes preserve unknown prefix bytes and tails in their raw owner.
+pub struct AttributesReply {
+    raw: SecretBytes,
+    header: Header,
+    return_code: u16,
+    ccsid: Option<u32>,
+    ds: Option<u16>,
+    conversion_supported: bool,
+}
+impl AttributesReply {
+    /// Inspect fixed header metadata without formatting the body.
+    pub const fn header(&self) -> Header {
+        self.header
+    }
+    /// Retain the exact host return code, including accepted warnings.
+    pub const fn return_code(&self) -> u16 {
+        self.return_code
+    }
+    /// Inspect accepted warnings separately from known fatal or unknown codes.
+    pub fn status(&self) -> AttributeStatus {
+        attribute_status(self.return_code)
+    }
+    /// Keep accepted raw encoding metadata; converter support is a separate check.
+    pub const fn job_ccsid(&self) -> Option<u32> {
+        self.ccsid
+    }
+    /// Keep absent or rejected capability metadata absent.
+    pub const fn data_stream_level(&self) -> Option<u16> {
+        self.ds
+    }
+    /// Report converter admission separately from opaque host CCSID metadata.
+    pub const fn conversion_supported(&self) -> bool {
+        self.conversion_supported
+    }
+    /// Combine separately authenticated version with validated command attributes explicitly.
+    pub fn capabilities(&self, version: u32) -> Option<HostCapabilities> {
+        if !self.conversion_supported {
+            return None;
+        }
+        Some(HostCapabilities {
+            version,
+            data_stream_level: self.ds?,
+            job_ccsid: self.ccsid?,
+        })
+    }
+    /// Borrow the original bytes without normalizing unknown attributes.
+    pub fn expose_raw(&self) -> &[u8] {
+        self.raw.expose()
+    }
+    /// Borrow the eight prefix bytes whose meaning has not been established.
+    pub fn expose_unknown_prefix(&self) -> &[u8] {
+        &self.raw.expose()[26..34]
+    }
+    /// Borrow additional response content without guessing its structure.
+    pub fn expose_tail(&self) -> &[u8] {
+        &self.raw.expose()[36..]
+    }
+}
+/// Decode one exact attribute reply. Use a fresh reply budget: it charges transferred raw once, not request storage.
+pub fn decode_attributes(
+    raw: SecretBytes,
+    correlation: u32,
+    budget: &mut Budget,
+) -> Result<AttributesReply> {
+    let header = reply_header(raw.expose(), correlation, budget.limits())?;
+    if header.request_id() != 0x8001 {
+        return Err(ErrorKind::UnexpectedReply.into());
+    }
+    if header.template_length() < 16 || raw.len() < 36 {
+        return Err(ErrorKind::InvalidFrame.into());
+    }
+    let return_code = be16(raw.expose(), 20)?;
+    let (ccsid, ds) = if matches!(
+        attribute_status(return_code),
+        AttributeStatus::Accepted | AttributeStatus::Warning
+    ) {
+        let ccsid = be32(raw.expose(), 22)?;
+        (Some(ccsid), Some(be16(raw.expose(), 34)?))
+    } else {
+        (None, None)
+    };
+    budget.charge(Resource::TotalBytes, raw.len())?;
+    let conversion_supported = ccsid.is_some_and(|v| StrictCodec::new(v).is_ok());
+    Ok(AttributesReply {
+        raw,
+        header,
+        return_code,
+        ccsid,
+        ds,
+        conversion_supported,
+    })
+}
+struct OutputDescriptor {
+    record: Range<usize>,
+    body: Range<usize>,
+    declared: Option<usize>,
+    usage: Option<u16>,
+    actual: Option<usize>,
+    mapping: OutputArgument,
+    expanded: Option<SecretBytes>,
+    interpretation: Interpretation,
+}
+/// Terminal reply retains raw even when a later explicit typed conversion fails.
+pub struct CallReply {
+    raw: SecretBytes,
+    header: Header,
+    return_code: u16,
+    outputs: Vec<OutputDescriptor>,
+    messages: Vec<messages::Descriptor>,
+    tail: Range<usize>,
+    interpretation: Interpretation,
+}
+impl CallReply {
+    /// Inspect only transport-independent fixed header metadata.
+    pub const fn header(&self) -> Header {
+        self.header
+    }
+    /// Return the host RC without converting a rejection to a transport/parse error.
+    pub const fn return_code(&self) -> u16 {
+        self.return_code
+    }
+    /// Inspect whether every known envelope was interpreted completely.
+    pub const fn interpretation(&self) -> Interpretation {
+        self.interpretation
+    }
+    /// Borrow the complete original terminal frame explicitly.
+    pub fn expose_raw(&self) -> &[u8] {
+        self.raw.expose()
+    }
+    /// Borrow bytes following the declared records, rather than silently discarding them.
+    pub fn expose_tail(&self) -> &[u8] {
+        &self.raw.expose()[self.tail.clone()]
+    }
+    /// Borrow a validated output by output ordinal; its argument index is separate metadata.
+    pub fn output(&self, index: usize) -> Option<Output<'_>> {
+        Some(Output {
+            raw: self.raw.expose(),
+            descriptor: self.outputs.get(index)?,
+        })
+    }
+    /// Inspect the number of actual returned output records.
+    pub fn output_count(&self) -> usize {
+        self.outputs.len()
+    }
+    /// Iterate validated diagnostics without copying content.
+    pub fn messages(&self) -> messages::Messages<'_> {
+        messages::Messages::new(self.raw.expose(), &self.messages)
+    }
+    /// Convert one output by exact type while keeping this original reply available on every local error.
+    pub fn decode_output(
+        &self,
+        index: usize,
+        kind: ValueType,
+        budget: &mut Budget,
+    ) -> Result<Value> {
+        self.output(index)
+            .ok_or(ErrorKind::InvalidParameter)?
+            .decode(kind, budget)
+    }
+}
+/// One output keeps request capacity, declaration and actual expansion distinct.
+pub struct Output<'a> {
+    raw: &'a [u8],
+    descriptor: &'a OutputDescriptor,
+}
+impl Output<'_> {
+    /// Identify the original argument rather than treating output ordinal as argument index.
+    pub fn argument_index(&self) -> usize {
+        self.descriptor.mapping.index
+    }
+    /// Inspect the caller's original output capacity, not wire max(input,output).
+    pub fn requested_capacity(&self) -> usize {
+        self.descriptor.mapping.requested_capacity
+    }
+    /// Unknown CPs do not invent a declaration.
+    pub fn declared_len(&self) -> Option<usize> {
+        self.descriptor.declared
+    }
+    /// Unknown CPs do not invent a usage code.
+    pub fn usage(&self) -> Option<u16> {
+        self.descriptor.usage
+    }
+    /// Unknown usage has no guessed decoded length.
+    pub fn actual_len(&self) -> Option<usize> {
+        self.descriptor.actual
+    }
+    /// Inspect whether this record can be materialized safely.
+    pub fn interpretation(&self) -> Interpretation {
+        self.descriptor.interpretation
+    }
+    /// Borrow the original LL/CP record including its wire representation.
+    pub fn expose_record(&self) -> &[u8] {
+        &self.raw[self.descriptor.record.clone()]
+    }
+    /// Borrow original body bytes, without confusing RLE bytes with expanded contents.
+    pub fn expose_body(&self) -> &[u8] {
+        &self.raw[self.descriptor.body.clone()]
+    }
+    /// Copy an interpreted output only after exact capacity admission; suffix outside the value is unchanged.
+    pub fn copy_into(&self, out: &mut [u8]) -> Result<usize> {
+        let length = self.descriptor.actual.ok_or(ErrorKind::Unsupported)?;
+        if out.len() < length {
+            return Err(ErrorKind::OutputTooSmall.into());
+        }
+        if let Some(expanded) = &self.descriptor.expanded {
+            out[..length].copy_from_slice(expanded.expose());
+        } else {
+            let body = self.expose_body();
+            out[..body.len()].copy_from_slice(body);
+            out[body.len()..length].fill(0);
+        }
+        Ok(length)
+    }
+    /// Explicitly allocate a full value, including logical zero suffix, under a caller-supplied budget.
+    pub fn materialize(&self, budget: &mut Budget) -> Result<SecretBytes> {
+        let n = self.descriptor.actual.ok_or(ErrorKind::Unsupported)?;
+        let mut out = budget.bytes(n)?;
+        self.copy_into(&mut out)?;
+        Ok(SecretBytes::new(std::mem::take(&mut *out)))
+    }
+    /// Validate exact dimensions before creating any optional materialization temporary.
+    pub fn decode(&self, kind: ValueType, budget: &mut Budget) -> Result<Value> {
+        let actual = self.descriptor.actual.ok_or(ErrorKind::Unsupported)?;
+        if kind.width()? != actual {
+            return Err(ErrorKind::InvalidWidth.into());
+        }
+        if let Some(expanded) = &self.descriptor.expanded {
+            kind.decode(expanded.expose(), budget)
+        } else if self.descriptor.body.len() == actual {
+            kind.decode(self.expose_body(), budget)
+        } else {
+            let full = self.materialize(budget)?;
+            kind.decode(full.expose(), budget)
+        }
+    }
+}
+/// Parse all records and reserve all retained assets before publishing any output or diagnostic.
+/// A fresh reply budget accounts for transferred raw plus descriptors and RLE allocation exactly once.
+pub fn decode_call(
+    raw: SecretBytes,
+    correlation: u32,
+    plan: &ReplyPlan,
+    budget: &mut Budget,
+) -> Result<CallReply> {
+    let header = reply_header(raw.expose(), correlation, budget.limits())?;
+    let id = header.request_id();
+    match plan.kind {
+        ReplyKind::Command if id == 0x8002 => {}
+        ReplyKind::Program if id == 0x8003 || id == 0x9003 => {}
+        _ => return Err(ErrorKind::UnexpectedReply.into()),
+    }
+    if header.template_length() != 4 || raw.len() < 24 {
+        return Err(ErrorKind::InvalidFrame.into());
+    }
+    budget
+        .limits()
+        .check(Resource::Arguments, plan.parameter_count)?;
+    let return_code = be16(raw.expose(), 20)?;
+    let count = usize::from(be16(raw.expose(), 22)?);
+    let output_mode = plan.kind == ReplyKind::Program && return_code == 0;
+    if output_mode && id != 0x8003 {
+        return Err(ErrorKind::UnexpectedReply.into());
+    }
+    if output_mode {
+        if count != plan.outputs.len() {
+            return Err(ErrorKind::InvalidRecord.into());
+        }
+    } else {
+        budget.limits().check(Resource::Messages, count)?;
+    }
+    let mut at = 24usize;
+    let mut logical = 0usize;
+    let mut expanded = 0usize;
+    let mut interpretation = Interpretation::Supported;
+    // The record count may describe diagnostics; advance output metadata only in the output branch.
+    let mut output_mapping = plan.outputs.iter();
+    for _ in 0..count {
+        let record = record_range(raw.expose(), at)?;
+        at = record.end;
+        if output_mode {
+            let desc = scan_output(
+                raw.expose(),
+                record,
+                *output_mapping.next().ok_or(ErrorKind::InvalidRecord)?,
+                budget.limits(),
+            )?;
+            if desc.interpretation == Interpretation::Unsupported {
+                interpretation = Interpretation::Unsupported;
+            }
+            logical = logical
+                .checked_add(desc.actual.unwrap_or(0))
+                .ok_or(ErrorKind::Overflow)?;
+            if matches!(desc.usage, Some(22 | 23)) {
+                expanded = expanded
+                    .checked_add(desc.actual.unwrap_or(0))
+                    .ok_or(ErrorKind::Overflow)?;
+            }
+        } else {
+            let desc = messages::scan(raw.expose(), record, budget.limits())?;
+            if messages::interpretation(&desc) == Interpretation::Unsupported {
+                interpretation = Interpretation::Unsupported;
+            }
+        }
+    }
+    budget.limits().check(Resource::TotalBytes, logical)?;
+    let tail = at..raw.len();
+    if !tail.is_empty() {
+        interpretation = Interpretation::Unsupported;
+    }
+    let descriptor_size = if output_mode {
+        std::mem::size_of::<OutputDescriptor>()
+    } else {
+        std::mem::size_of::<messages::Descriptor>()
+    };
+    let metadata = count
+        .checked_mul(descriptor_size)
+        .ok_or(ErrorKind::Overflow)?;
+    let base = raw.len().checked_add(metadata).ok_or(ErrorKind::Overflow)?;
+    let retained = base.checked_add(expanded).ok_or(ErrorKind::Overflow)?;
+    // Pre-admit expansion too, then existing byte allocations consume only their individual shares below.
+    let total = budget
+        .used(Resource::TotalBytes)
+        .checked_add(retained)
+        .ok_or(ErrorKind::Overflow)?;
+    budget.limits().check(Resource::TotalBytes, total)?;
+    budget.charge(Resource::TotalBytes, base)?;
+    let mut outputs = Vec::new();
+    let mut diagnostics = Vec::new();
+    if output_mode {
+        outputs
+            .try_reserve_exact(count)
+            .map_err(|_| ErrorKind::AllocationFailed)?;
+    } else {
+        diagnostics
+            .try_reserve_exact(count)
+            .map_err(|_| ErrorKind::AllocationFailed)?;
+    }
+    let mut at = 24;
+    // The record count may describe diagnostics; advance output metadata only in the output branch.
+    let mut output_mapping = plan.outputs.iter();
+    for _ in 0..count {
+        let record = record_range(raw.expose(), at)?;
+        at = record.end;
+        if output_mode {
+            let mut desc = scan_output(
+                raw.expose(),
+                record,
+                *output_mapping.next().ok_or(ErrorKind::InvalidRecord)?,
+                budget.limits(),
+            )?;
+            if matches!(desc.usage, Some(22 | 23)) {
+                desc.expanded = Some(rle::decompress_owned(
+                    &raw.expose()[desc.body.clone()],
+                    budget,
+                )?);
+            }
+            outputs.push(desc);
+        } else {
+            diagnostics.push(messages::scan(raw.expose(), record, budget.limits())?);
+        }
+    }
+    Ok(CallReply {
+        raw,
+        header,
+        return_code,
+        outputs,
+        messages: diagnostics,
+        tail,
+        interpretation,
+    })
+}
+/// Inspect one output without allocating or using declaration/request size as a decompression hint.
+fn scan_output(
+    raw: &[u8],
+    record: Range<usize>,
+    mapping: OutputArgument,
+    limits: &ProgramLimits,
+) -> Result<OutputDescriptor> {
+    let cp = be16(raw, record.start + 4)?;
+    let mut d = OutputDescriptor {
+        record: record.clone(),
+        body: record.start + 6..record.end,
+        declared: None,
+        usage: None,
+        actual: None,
+        mapping,
+        expanded: None,
+        interpretation: Interpretation::Unsupported,
+    };
+    if cp != 0x1103 {
+        return Ok(d);
+    }
+    if record.len() < 12 {
+        return Err(ErrorKind::InvalidRecord.into());
+    }
+    let declared =
+        usize::try_from(be32(raw, record.start + 6)?).map_err(|_| ErrorKind::Overflow)?;
+    let usage = be16(raw, record.start + 10)?;
+    d.declared = Some(declared);
+    d.usage = Some(usage);
+    d.body = record.start + 12..record.end;
+    match usage {
+        12 | 13 => {
+            if d.body.len() > declared {
+                return Err(ErrorKind::InvalidRecord.into());
+            }
+            limits.check(Resource::ArgumentBytes, declared)?;
+            d.actual = Some(declared);
+            d.interpretation = Interpretation::Supported;
+        }
+        22 | 23 => {
+            d.actual = Some(rle::decompressed_len(&raw[d.body.clone()], limits)?);
+            d.interpretation = Interpretation::Supported;
+        }
+        _ => {}
+    }
+    Ok(d)
+}
+/// Validate inclusive LL without reinterpreting unknown CPs.
+fn record_range(raw: &[u8], at: usize) -> Result<Range<usize>> {
+    let len = usize::try_from(be32(raw, at)?).map_err(|_| ErrorKind::Overflow)?;
+    if len < 6 {
+        return Err(ErrorKind::InvalidRecord.into());
+    }
+    let end = at.checked_add(len).ok_or(ErrorKind::Overflow)?;
+    if end > raw.len() {
+        return Err(ErrorKind::InvalidRecord.into());
+    }
+    Ok(at..end)
+}
+/// Keep header errors fixed and reject mismatched conversations before parsing any body.
+fn reply_header(raw: &[u8], correlation: u32, limits: &ProgramLimits) -> Result<Header> {
+    limits.check(Resource::FrameBytes, raw.len())?;
+    let wire_limits = WireLimits::new(limits.get(Resource::FrameBytes), 4096, 64)
+        .map_err(|_| ErrorKind::InvalidFrame)?;
+    let header = Header::decode_prefix(raw, wire_limits).map_err(|_| ErrorKind::InvalidFrame)?;
+    if header.total_length() as usize != raw.len() {
+        return Err(ErrorKind::InvalidFrame.into());
+    }
+    if header.server_id() != 0xE008 || header.correlation() != correlation {
+        return Err(ErrorKind::UnexpectedReply.into());
+    }
+    Ok(header)
+}
+/// Read fixed BE fields only after checked slice admission.
+fn be16(raw: &[u8], at: usize) -> Result<u16> {
+    let end = at.checked_add(2).ok_or(ErrorKind::Overflow)?;
+    Ok(u16::from_be_bytes(
+        raw.get(at..end)
+            .ok_or(ErrorKind::InvalidRecord)?
+            .try_into()
+            .expect("checked numeric width"),
+    ))
+}
+/// Read fixed BE fields only after checked slice admission.
+fn be32(raw: &[u8], at: usize) -> Result<u32> {
+    let end = at.checked_add(4).ok_or(ErrorKind::Overflow)?;
+    Ok(u32::from_be_bytes(
+        raw.get(at..end)
+            .ok_or(ErrorKind::InvalidRecord)?
+            .try_into()
+            .expect("checked numeric width"),
+    ))
+}
+redacted!(AttributesReply, CallReply);
+impl fmt::Debug for Output<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Output { redacted }")
+    }
+}
+impl fmt::Display for Output<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Output { redacted }")
+    }
+}

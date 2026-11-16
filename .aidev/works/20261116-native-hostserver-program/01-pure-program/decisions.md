@@ -84,3 +84,29 @@
 - 所有/保証: Systemへ変更無しで委譲するtest専用allocatorは対象threadだけを計測し、bindとmetadata移動0allocation、lateinvalid時frame0allocationを確認した。productionにunsafeやallocation hookを追加しない。caller/OSコピーの消去保証へ広げない
 - 点検: authorと別contextのT4 taskcheck R1はCHECK ok/FINDINGS0。rootのQSYS selector追加lookup1によりcoding累計unplanned lookupは3。内部authorの予定外探索0と区別する。子の正式test/review、実接続/GUIは未実施
 - 次: T5 terminal返信/診断のraw ownerと範囲検査。後続clientは受信frameの16MiB上限もprefix時に適用する必要があり、pure要求/返信の成功だけでH1 transportの32MiB受信上限が自動的に下がったと扱わない
+
+## D13: 属性の非zero RCを一律拒否とする過去判断を破棄する
+- 背景/証拠: rootが属性短返信の未確認点を調べ、実ACSへproxy経由でown接続のclient CCSIDをu32MAX、NLVを0000へ変更した。各2fresh接続でRC260/262、length36/template16、同じ接続の標準object CHKOBJ成功を確認し、local closeした（verification/t5-attribute-warning-live-source.json）。実資格情報/識別子/本文はRAMのみ
+- 原典: 実RemoteCommandImplRemote.processReturnCode全switchを追加で開くと、0/256/260/261/262/263/264はreturnして継続、257/258/259はdisconnect+errorだった。rootが先に持っていた『非zero attrs RCはすべて拒否』はこの事実と矛盾する
+- 破棄/決定: 親designの該当断定を取り消し線で撤回し、属性だけaccepted-with-warningを型で持つ。raw RCを保持し、known warningをhost拒否へ丸めない。未知RCは継続成功と推測しない。command/programの業務成否をこの属性warning分類で上書きしない
+- 未確認: 今回の2経路はともに36byteで、短い属性refusalの実在は確認していない。引き続きminimum36/template>=16の既知契約を使い、fatal RC経路は別に測る。全warning値の実機再現や全host版の確認へ広げない
+- 工程/計測: 親requirements scopeを増やす変更ではなく、実測上位原則に従うcoding中の事実訂正である。正式test/reviewは訂正後のdesignを入力とする。属性意味の不足を追加lookup1として数え、coding累計4（T4まで3）にする。T5の内部authorの予定外探索0と混ぜない
+
+- D13追補: own接続のversion0経路も2freshで測り、RC259/36byte/template16、Sourceが後続commandを実行せずcloseすることを確認した（t5-attribute-fatal-live-source.json）。別のrequest template13変更はhost RC0でcommandが成功したので、これをfatal再現と数えない。短い拒否形は依然未確認。受信の既知prefix検査をhostが同じ強さで行うと一般化しない
+
+## D14: legacy CPと可変長message fieldを原典/実機で確定する
+- 訂正: rootが初めに述べた『F7がlegacy CP1102を直接確定している』は過剰な断定だった。実parseMessagesはlow byte6/7以外をblind legacy fallbackするだけで、F7単体は1102の根拠にならない。未確認へ戻してから次の実測で確定した
+- 実機: rootはACSに属性replyのadvertised DS6/10を与え、read-onlyな標準CHKOBJへのunknown keyword拒否を各2freshで出させた。DS6/option0はCP1102/2messages/旧固定領域exact、DS10/option3はCP1106/2messages/7field領域exactだった。Source高位parserも正常に2messagesを返してlocal closeした。t5-message-format-live-source.jsonに数値だけを保存した。native成功や古いhost実機の再現とは別である
+- 原典/合成: 実RemoteCommand.parseMessagesとAS400ImplRemote.parseMessageを開き直し、8個のfictional/synthetic messageを2fresh JVMで確認した（t5-program-message-source.json）。CP1106/7のID3/file2/library0も受理された。L10の観測幅7/10/10を全string fieldの規範とせず、宣言された範囲と数値/型prefixの必要幅を検査する。余分tailはraw+Unsupported、未知CPをblind legacyへ偽装しない
+- CCSID: 実CP1106のtext/substitution CCSIDは65535でもSourceが正常に読んだ。Sourceはjob converterで文字を読み、このmetadata値を受理条件にしない。nativeはeager文字化せずopaque metadataとrawを保持し、未知message CCSIDを理由に全replyを落とさない。job/date/userも自動公開しない
+- 資源: MessageFields64は1message内、Messages256はterminal内。reply専用Budgetへ移譲raw/descriptor/RLE保持資産を1回計上し、要求側やH1通信量のBudgetと混同しない。明示materializeの新領域は別課金する。logical zero suffixを勝手に実コピーへ変えない
+- 計測: legacy discriminatorの根拠不足を追加lookup1として記録し、coding累計5（D13属性意味の4までと別）。単純な宣言長fieldのSourceアンカー内確認は増やさない。内部author予定外探索0と区別する
+
+## D15: T5 raw keeperと診断/属性を検証してcommitする
+- 実装: AttributesReply/CallReply/Output/Messageはraw ownerと検査済rangeを持ち、CCSID/RC/宣言/実長/要求容量を別に保持する。未知job CCSIDはmetadata/rawを残しcapabilities None、診断CCSID65535はopaqueなまま受理。uncompressedはlogical zero suffix、RLEはactual長の消去所有。型幅/変換失敗でもCallReplyを保持する
+- 結果: Linux/Windows native MSVCともhostserver pure105/client149、failed0/ignored0。各pure17 binaryのNode無し105件は同じtestの再実行、構成間を足さない。Linux fmt/clippy/workspace client型検査、Windows clippy成功。19新testがSource output24/message8、独立範囲/予算/owner/unknown/warning/実幅境界を確認する
+- 初期失敗: 新testのslice比較E0277が1件、clippyがrange1/ordinal loop2件を検出した。RHS borrowと同値rangeへ修正、loopはmessage数をoutput iterator件数へ置換せず、全recordを走査してoutput branchだけmapping iteratorを進める形へした。初期記録を残し、compiler/lint件数を独立taskcheckへ混ぜない
+- 反証: opaque診断CCSIDの誤拒否、field capのcall累積化、相関無視、出力数、未知usage、RLE実長、非圧縮宣言超過、zero値、warning誤分類、未知encodingのReady化、raw未課金、RLE先行予算、logical総量、CCSID位置、legacy偽装、field/message cap、tail、type/数値prefix幅/unknown flagの21変更を実行失敗で検出した。compile errorは数えず全復元後19件を再実行した
+- 点検/計測: authorと別contextのT5 taskcheck R1/R2は各CHECK ok/FINDINGS0。追加一次の不足lookupはD13属性意味1＋D14legacy根拠1、coding累計5。内部author予定外探索0とは別に記録する。根拠はverification/t5-*、親design/decisionsの撤回を含む
+- 境界: 純粋な返信/診断の合格でありnativeのbusiness実接続/GUIや全親ACの合格ではない。Interpretation::Supportedはwire envelopeの解釈可否であり、後続clientの接続再利用の保証ではない。次子のC9はSource processReturnCodeに基づくfatal/未知RCの接続状態も別に判断する必要がある。短い属性拒否形は未確認、既知36byte契約を維持する
+- 次: 全6taskのcross点検→子の正式test/review→02-command-clientへ自動前進。子完了後もparent統合test/reviewを残す

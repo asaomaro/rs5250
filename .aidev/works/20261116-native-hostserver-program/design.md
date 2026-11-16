@@ -49,7 +49,7 @@ strict textはprogram値を対象に新規入口をebcdicへ置く。UTF8/UTF16�
 
 ### wire / 返信
 
-属性requestはclientCCSID13488、version1、予約u16=0、明示NLV4桁（既定2924）。未知の予約fieldを別能力の指定と推測しない。replyはminimum36/template16、数値fieldを読んで全rawと未知tailを保持する。RC!=0はhost拒否。jobCCSIDの対応可否を検査する。
+属性requestはclientCCSID13488、version1、予約u16=0、明示NLV4桁（既定2924）。未知の予約fieldを別能力の指定と推測しない。replyはminimum36/template16、数値fieldを読んで全rawと未知tailを保持する。~~RC!=0はhost拒否。~~ 後続の実ACS/実機確認（子01 D13）により、属性RC256/260/261/262/263/264は警告として継続可能と訂正した。raw RCと警告分類を保持し、これ以外の非zeroを成功へ補完しない。jobCCSIDの対応可否を検査する。
 
 message optionはAll/None/Lastのtyped enumを0/1/2に対応させ、research F6のDS変換を適用する。command textはDS>=10でUTF16BE(CCSID1200)・CP1104、それ以前はstrict jobCCSID・CP1101。program名/libraryはjobCCSIDの10byte空白詰め。引数要求は原典のCP1103/usage/zero省略/RLEを使用し、選んだwire形式を後から変えない。
 

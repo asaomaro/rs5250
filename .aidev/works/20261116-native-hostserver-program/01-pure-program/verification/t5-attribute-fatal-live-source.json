@@ -1,0 +1,115 @@
+{
+  "scope": "actual ACS own authenticated command connection; modified attributes and read-only CHKOBJ of standard object only; raw/credentials/identifiers RAM only",
+  "runs": [
+    {
+      "mode": "invalid_client_version",
+      "repetition": 1,
+      "exit_code": 0,
+      "modified_requests": 1,
+      "framing_valid": true,
+      "helper": [
+        {
+          "source_command_completed": false,
+          "local_closed": true
+        }
+      ],
+      "frames": [
+        {
+          "id": 32769,
+          "length": 36,
+          "template": 16,
+          "correlation": 1,
+          "return_code": 259,
+          "server_ccsid": 273,
+          "server_ds_level": 11
+        }
+      ]
+    },
+    {
+      "mode": "invalid_client_version",
+      "repetition": 2,
+      "exit_code": 0,
+      "modified_requests": 1,
+      "framing_valid": true,
+      "helper": [
+        {
+          "source_command_completed": false,
+          "local_closed": true
+        }
+      ],
+      "frames": [
+        {
+          "id": 32769,
+          "length": 36,
+          "template": 16,
+          "correlation": 1,
+          "return_code": 259,
+          "server_ccsid": 273,
+          "server_ds_level": 11
+        }
+      ]
+    },
+    {
+      "mode": "invalid_template",
+      "repetition": 1,
+      "exit_code": 0,
+      "modified_requests": 1,
+      "framing_valid": true,
+      "helper": [
+        {
+          "source_command_completed": true,
+          "local_closed": true
+        }
+      ],
+      "frames": [
+        {
+          "id": 32769,
+          "length": 36,
+          "template": 16,
+          "correlation": 1,
+          "return_code": 0,
+          "server_ccsid": 273,
+          "server_ds_level": 11
+        },
+        {
+          "id": 32770,
+          "length": 24,
+          "template": 4,
+          "correlation": 2,
+          "return_code": 0
+        }
+      ]
+    },
+    {
+      "mode": "invalid_template",
+      "repetition": 2,
+      "exit_code": 0,
+      "modified_requests": 1,
+      "framing_valid": true,
+      "helper": [
+        {
+          "source_command_completed": true,
+          "local_closed": true
+        }
+      ],
+      "frames": [
+        {
+          "id": 32769,
+          "length": 36,
+          "template": 16,
+          "correlation": 1,
+          "return_code": 0,
+          "server_ccsid": 273,
+          "server_ds_level": 11
+        },
+        {
+          "id": 32770,
+          "length": 24,
+          "template": 4,
+          "correlation": 2,
+          "return_code": 0
+        }
+      ]
+    }
+  ]
+}

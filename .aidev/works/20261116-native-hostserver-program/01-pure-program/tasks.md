@@ -34,7 +34,7 @@
       対象: 新規`crates/hostserver/src/program/wire.rs`、既存`wire.rs::encode_frame`/tests/data — 親research A1/F1..F6/N1/L8、architecture C3/一回の通信要求
       依存: T3
       AC: AC1, AC3, AC6
-- [ ] T5: 属性/command/program terminal返信と旧固定/CP1106/26field CP1107診断のraw owner/rangeを実装する。出力数・要求対応・RLE実長・未知metadata・不正構造/幅/予算を検証する
+- [x] T5: 属性/command/program terminal返信と旧固定/CP1106/26field CP1107診断のraw owner/rangeを実装する。出力数・要求対応・RLE実長・未知metadata・不正構造/幅/予算を検証する
       対象: 新規`crates/hostserver/src/program/{wire,messages}.rs`/tests/data、既存`handshake/diagnostic.rs`（envelopeの参照のみ） — 親research A4/F2/F6/F7/N5/L8/L10、architecture C3/rawとtyped
       依存: T4
       AC: AC1, AC3, AC6

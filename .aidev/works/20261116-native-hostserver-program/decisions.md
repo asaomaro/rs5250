@@ -57,3 +57,8 @@
 - 決定: 01-pure-program→02-command-client→03-command-consumers→04-pcml→05-verification-assetsのscopeを親tasksで凍結し、子はtasks/coding/test/reviewのみ行う。親は統合test/review/local deliverを所有する
 - 代替案: 全体を一つのcoding/reviewへ詰める案は変更量が大きく漸進reviewの価値を失う。独立workへrequirements/designを複製する案は共有plan/guard契約を分断する。子の再分割はしない
 - 影響: 各子の依存は前の子review。taskごとの検証/独立点検/local commitは従来どおり。子完了後も止まらず次の子へ進み、親T4/移行全体へ継続する。途中push/PR無し
+
+## D10: 子codingの原典/実測で属性RC一律拒否を撤回する
+- 証拠: 子01 D13/verification/t5-attribute-warning-live-source.json。実ACSのown接続を2経路×2freshで測り、属性RC260/262でも同一接続のread-only commandが成功した。rootは実processReturnCode全switchも開き直した
+- 訂正: ~~属性RC!=0はすべてhost拒否~~を破棄し、0/256/260/261/262/263/264を成功/警告として扱いrawを保持する。未知RCを継続成功へ補完しない。親designを取り消し線と子D13参照で同期した
+- 影響: requirementsの範囲は変えず、後続CommandClientはこの属性分類を使う。command/programの業務成功を警告の分類で上書きしない。実機未再現のwarningや短い拒否形は未確認として子の記録へ辿る

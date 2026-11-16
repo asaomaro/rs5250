@@ -1,0 +1,39 @@
+{
+  "scope": "01-pure-program T5 raw replies and diagnostics; ordinary and replay are the same compiled tests, not disjoint totals",
+  "stages": [
+    {
+      "stage": "fmt",
+      "exit": 0
+    },
+    {
+      "stage": "test",
+      "exit": 0,
+      "binaries": 17,
+      "passed": 105,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "client",
+      "exit": 0,
+      "binaries": 18,
+      "passed": 149,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "clippy",
+      "exit": 0
+    },
+    {
+      "stage": "workspace_check",
+      "exit": 0
+    }
+  ],
+  "node_free": {
+    "executables": 17,
+    "passed": 105,
+    "failed": 0,
+    "ignored": 0
+  }
+}

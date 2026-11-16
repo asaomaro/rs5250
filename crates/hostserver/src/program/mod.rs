@@ -2,6 +2,7 @@
 //! Capabilities follow ACS ProgramCall/ServiceProgramCall facts (20261116-native-hostserver-program F8/F20).
 pub mod error;
 pub mod limits;
+pub mod messages;
 pub mod names;
 pub mod rle;
 pub mod values;

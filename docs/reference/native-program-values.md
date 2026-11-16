@@ -33,3 +33,15 @@ Decimalは最大63桁の十進digit列とscaleを消去所有し、f64やi128へ
 FrameBytesはframe単体の上限です。logicalな全入力/出力容量の上限と、同Budget内の実owned frame/metadata確保の累積TotalBytesは分けて検査します。既にそのBudgetで確保した値の課金は残るため、各capの最大値を組み合わせて常に受理できる保証ではありません。borrowed入力を新たな確保として二重課金しません。nativeが確保するframeとmetadataは送信前に予算へ課金します。
 
 この段階の要求構築の成功は、接続・認証・ホストの業務成功を意味しません。通常clientへの結線と返信解釈は後続工程です。
+
+## 返信と診断の所有
+
+`decode_attributes` はraw属性返信を保持し、RC0の成功、256/260..264の警告、257..259の既知fatal、未知RCを分けます。実ACS/実機ではRC260/262でも同じ接続の処理が続き、RC259は切断されました。非zeroを一律拒否へ丸めません。短い拒否形は未確認で、既知の36byte/template16 prefixを検査します。
+
+`decode_call` は1要求1terminal frameを扱い、requestのReplyPlanと相関/種別/件数/範囲を検査します。raw、要求出力容量、宣言長、実展開長は別に保持します。非圧縮の末尾zeroは論理suffixで保持し、RLEだけは実長で消去所有します。型の幅不一致や変換失敗でも元のCallReplyを参照でき、業務callをやり直す必要はありません。
+
+診断は実機で確認したCP1102の旧固定形式とCP1106/1107を扱います。宣言長付きstringを観測例の7/10byte等へ一律制限せず、数値prefixと範囲を検査します。未知CP/usage/余分tailはrawとUnsupportedを保持します。messageのCCSID65535もopaqueなmetadataとして保持し、text/job/date/userを自動で文字化・公開しません。
+
+返信は新しいreply用Budgetへrawの所有移譲を1回計上し、descriptorとRLE展開を追加します。H1の通信量予算や送信済み要求のBudgetとは別です。message field capは1message内、message count capはterminal全体です。`copy_into`や明示materialize/typed decodeも部分公開と追加確保を区別して検査します。
+
+構造が正しい属性でもjob CCSIDが未対応ならraw/metadataを保持し、`conversion_supported`はfalse、`capabilities`はNoneになります。`Interpretation::Supported`はwire envelopeの解釈可否で、接続の再利用可否を保証しません。後続clientはfatal/未知RCを別に判断します。

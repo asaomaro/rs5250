@@ -1,0 +1,237 @@
+{
+  "scope": "actual ACS own command job, forced advertised DS6/DS10 routes; read-only CHKOBJ deliberate unknown keyword only; raw/credentials/identifiers RAM only",
+  "runs": [
+    {
+      "forced_ds": 6,
+      "repetition": 1,
+      "ok": true,
+      "exit_code": 0,
+      "attribute_overrides": 1,
+      "helper": [
+        {
+          "source_command_completed": false,
+          "returned_normally": true,
+          "message_count": 2,
+          "local_closed": true
+        }
+      ],
+      "requests": [
+        {
+          "id": 4098,
+          "length": 78,
+          "option": 0
+        }
+      ],
+      "frames": [
+        {
+          "id": 32770,
+          "length": 199,
+          "template": 4,
+          "correlation": 2,
+          "return_code": 1024,
+          "count": 2,
+          "records": [
+            {
+              "length": 94,
+              "code_point": 4354,
+              "substitution_bytes": 14,
+              "text_bytes": 39,
+              "exact_legacy_region": true
+            },
+            {
+              "length": 81,
+              "code_point": 4354,
+              "substitution_bytes": 10,
+              "text_bytes": 30,
+              "exact_legacy_region": true
+            }
+          ],
+          "exact_record_region": true
+        }
+      ]
+    },
+    {
+      "forced_ds": 6,
+      "repetition": 2,
+      "ok": true,
+      "exit_code": 0,
+      "attribute_overrides": 1,
+      "helper": [
+        {
+          "source_command_completed": false,
+          "returned_normally": true,
+          "message_count": 2,
+          "local_closed": true
+        }
+      ],
+      "requests": [
+        {
+          "id": 4098,
+          "length": 78,
+          "option": 0
+        }
+      ],
+      "frames": [
+        {
+          "id": 32770,
+          "length": 199,
+          "template": 4,
+          "correlation": 2,
+          "return_code": 1024,
+          "count": 2,
+          "records": [
+            {
+              "length": 94,
+              "code_point": 4354,
+              "substitution_bytes": 14,
+              "text_bytes": 39,
+              "exact_legacy_region": true
+            },
+            {
+              "length": 81,
+              "code_point": 4354,
+              "substitution_bytes": 10,
+              "text_bytes": 30,
+              "exact_legacy_region": true
+            }
+          ],
+          "exact_record_region": true
+        }
+      ]
+    },
+    {
+      "forced_ds": 10,
+      "repetition": 1,
+      "ok": true,
+      "exit_code": 0,
+      "attribute_overrides": 1,
+      "helper": [
+        {
+          "source_command_completed": false,
+          "returned_normally": true,
+          "message_count": 2,
+          "local_closed": true
+        }
+      ],
+      "requests": [
+        {
+          "id": 4098,
+          "length": 133,
+          "option": 3
+        }
+      ],
+      "frames": [
+        {
+          "id": 32770,
+          "length": 723,
+          "template": 4,
+          "correlation": 2,
+          "return_code": 1024,
+          "count": 2,
+          "records": [
+            {
+              "length": 300,
+              "code_point": 4358,
+              "text_ccsid": 65535,
+              "substitution_ccsid": 65535,
+              "field_lengths": [
+                2,
+                7,
+                10,
+                10,
+                39,
+                14,
+                174
+              ],
+              "exact_known_region": true
+            },
+            {
+              "length": 399,
+              "code_point": 4358,
+              "text_ccsid": 65535,
+              "substitution_ccsid": 65535,
+              "field_lengths": [
+                2,
+                7,
+                10,
+                10,
+                30,
+                10,
+                286
+              ],
+              "exact_known_region": true
+            }
+          ],
+          "exact_record_region": true
+        }
+      ]
+    },
+    {
+      "forced_ds": 10,
+      "repetition": 2,
+      "ok": true,
+      "exit_code": 0,
+      "attribute_overrides": 1,
+      "helper": [
+        {
+          "source_command_completed": false,
+          "returned_normally": true,
+          "message_count": 2,
+          "local_closed": true
+        }
+      ],
+      "requests": [
+        {
+          "id": 4098,
+          "length": 133,
+          "option": 3
+        }
+      ],
+      "frames": [
+        {
+          "id": 32770,
+          "length": 723,
+          "template": 4,
+          "correlation": 2,
+          "return_code": 1024,
+          "count": 2,
+          "records": [
+            {
+              "length": 300,
+              "code_point": 4358,
+              "text_ccsid": 65535,
+              "substitution_ccsid": 65535,
+              "field_lengths": [
+                2,
+                7,
+                10,
+                10,
+                39,
+                14,
+                174
+              ],
+              "exact_known_region": true
+            },
+            {
+              "length": 399,
+              "code_point": 4358,
+              "text_ccsid": 65535,
+              "substitution_ccsid": 65535,
+              "field_lengths": [
+                2,
+                7,
+                10,
+                10,
+                30,
+                10,
+                286
+              ],
+              "exact_known_region": true
+            }
+          ],
+          "exact_record_region": true
+        }
+      ]
+    }
+  ]
+}

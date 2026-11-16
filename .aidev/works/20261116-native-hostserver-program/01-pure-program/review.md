@@ -13,3 +13,5 @@
 - T3 R1: CHECK ok / FINDINGS 0（delegated）。pure RLE/予算/atomic count→emit、内部数値oracleと文書のT3差分を点検した
 
 - T4 R1: CHECK ok / FINDINGS 0（delegated）。pure要求のpreflight/予算/secret所有、Source内部数値oracle、0allocation bindとtest専用allocator、文書のT4差分を点検した
+
+- T5 R1/R2: 各CHECK ok / FINDINGS 0（delegated）。raw所有/range/予算/unknown/属性警告と原典事実の文書同期を点検。R2はroot compiler/lint修正後のordinal/mapping両passも確認した。compiler/lint指摘をtaskcheck件数に混ぜない
