@@ -17,3 +17,16 @@
 - 決定: 親T4のcommand/メッセージの機能範囲として要件へ明示し、Source/原典で詳細と副作用をresearchする。旧NodeのAPI/値/Config表現は継承しない
 - 理由 / 代替案: 返信メッセージのdecodeだけでmessage受信を実装済みとせず、command定義/安全構築を置き去りにしない。受信の除去/既読化は副作用であり、名前からreadonlyと推測しない
 - 影響: requirementsへ差し戻しR2で内部点検する。7ACのIDと目的は不変、AC1/AC2の対象を具体化。native codingはまだ開始しない。PCML/command定義を別socket serviceにしない
+
+
+## D4: message受信の誤ったAPI分類を原典で訂正する
+- 背景: requirements R2の「program message受信」はrootが機能名から分類を取り違えた。旧索引message-receiveの実対象はQMHRCVM。実ACS MessageQueue.receiveもQMHRCVM、IBM公式はこれを非program message queueと定義し、QMHRCVPMとは明確に区別する（research F15）。過去の用語を根拠に別APIを追加しない
+- 決定: ~~program message受信を対象とする~~ → 非program message queue受信（QMHRCVM）へ用語を訂正する。元の選択/待ち/既読/除去の機能と7ACは維持する。program callの返信診断とqueue受信は別物のまま
+- 点検上限: requirements doccheckはR1/R2を消化済み。訂正後の3回目はCLI上限に従って実施せず、同工程のゼロ指摘を再計上しない。訂正差分とresearch F15の対応はdesignの独立内部点検と正式reviewへ申し送る（protocol-check上限時fallback）
+- 影響: QMHRCVPMを要求範囲へ増やさない。原典読取・公式調査の既読分は両APIを混同しないための証拠。製品コードは未着手
+
+
+## D5: queue REMOVE後のkey一致を誤った試験前提として破棄する
+- 背景: own QTEMP liveのSource高位REMOVEは正常に本文を返しqueueを空にするが、keyが受信前と異なる。3つのpayload長・2fresh接続で再観測した（research L4/L5）。keyの値/意味は記録/推測しない
+- 決定: ~~REMOVE後のkeyは受信前と一致すべき~~という試験条件を撤回する。除去後keyの無効、返却本文とqueue状態、cleanupの成立を検証する。FIRSTはSource高位receiveでは未許可なのでdirect program API経路で測る
+- 影響: 先行失敗receiptは残す。Source失敗をnative成功として扱わず、後続nativeの結果型でkeyの有効性と生データ保存を区別する

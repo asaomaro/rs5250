@@ -1,0 +1,121 @@
+{
+  "schema": 1,
+  "scope": "actual ACS bundled Source; QMHRCVM own QTEMP queue only; absence/create/same-job/send/SAME/OLD/FIRST/REMOVE/wait/delete/absence; Source high-level and direct program; raw data RAM only; native not implemented",
+  "runs": [
+    {
+      "repetition": 1,
+      "exit_code": 0,
+      "rows": [
+        {
+          "kind": "queue_cycle",
+          "ok": true,
+          "message_bytes": 3,
+          "returned": 179,
+          "available": 179,
+          "same_preserved": true,
+          "old_hidden_from_any": true,
+          "first_sees_old": true,
+          "remove_empty": true,
+          "remove_key_equal": false,
+          "remove_key_zero": false
+        },
+        {
+          "kind": "queue_cycle",
+          "ok": true,
+          "message_bytes": 10,
+          "returned": 186,
+          "available": 186,
+          "same_preserved": true,
+          "old_hidden_from_any": true,
+          "first_sees_old": true,
+          "remove_empty": true,
+          "remove_key_equal": false,
+          "remove_key_zero": false
+        },
+        {
+          "kind": "queue_cycle",
+          "ok": true,
+          "message_bytes": 40,
+          "returned": 216,
+          "available": 216,
+          "same_preserved": true,
+          "old_hidden_from_any": true,
+          "first_sees_old": true,
+          "remove_empty": true,
+          "remove_key_equal": false,
+          "remove_key_zero": false
+        },
+        {
+          "kind": "wait",
+          "ok": true,
+          "requested_seconds": 1,
+          "at_least_900ms": true,
+          "below_6000ms": true
+        },
+        {
+          "kind": "owned_cleanup",
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "repetition": 2,
+      "exit_code": 0,
+      "rows": [
+        {
+          "kind": "queue_cycle",
+          "ok": true,
+          "message_bytes": 3,
+          "returned": 179,
+          "available": 179,
+          "same_preserved": true,
+          "old_hidden_from_any": true,
+          "first_sees_old": true,
+          "remove_empty": true,
+          "remove_key_equal": false,
+          "remove_key_zero": false
+        },
+        {
+          "kind": "queue_cycle",
+          "ok": true,
+          "message_bytes": 10,
+          "returned": 186,
+          "available": 186,
+          "same_preserved": true,
+          "old_hidden_from_any": true,
+          "first_sees_old": true,
+          "remove_empty": true,
+          "remove_key_equal": false,
+          "remove_key_zero": false
+        },
+        {
+          "kind": "queue_cycle",
+          "ok": true,
+          "message_bytes": 40,
+          "returned": 216,
+          "available": 216,
+          "same_preserved": true,
+          "old_hidden_from_any": true,
+          "first_sees_old": true,
+          "remove_empty": true,
+          "remove_key_equal": false,
+          "remove_key_zero": false
+        },
+        {
+          "kind": "wait",
+          "ok": true,
+          "requested_seconds": 1,
+          "at_least_900ms": true,
+          "below_6000ms": true
+        },
+        {
+          "kind": "owned_cleanup",
+          "ok": true
+        }
+      ],
+      "ok": true
+    }
+  ],
+  "all_passed": true
+}

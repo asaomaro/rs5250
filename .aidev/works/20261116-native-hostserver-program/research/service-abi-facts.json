@@ -1,0 +1,516 @@
+{
+  "provenance": {
+    "source": "actual ACS bundled jt400 21.0.6 RemoteCommandImplRemote.runServiceProgram",
+    "helper": "own scratch ServiceAbiFacts subclass; open/runProgram overridden to capture synthetic arguments; no socket",
+    "fresh_jvm_runs": 2,
+    "equal": true,
+    "live": false,
+    "limit": "low-level wrapper only; public host-VRM admission not exercised"
+  },
+  "observations": [
+    {
+      "ds": 5,
+      "return_format": 0,
+      "align": false,
+      "count": 0,
+      "target": true,
+      "parameters": 7,
+      "prefix_bytes": 45,
+      "error_bytes": 8,
+      "return_bytes": 4,
+      "types": []
+    },
+    {
+      "ds": 5,
+      "return_format": 0,
+      "align": false,
+      "count": 1,
+      "target": true,
+      "parameters": 8,
+      "prefix_bytes": 49,
+      "error_bytes": 8,
+      "return_bytes": 4,
+      "types": [
+        1
+      ]
+    },
+    {
+      "ds": 5,
+      "return_format": 0,
+      "align": false,
+      "count": 3,
+      "target": true,
+      "parameters": 10,
+      "prefix_bytes": 57,
+      "error_bytes": 8,
+      "return_bytes": 4,
+      "types": [
+        1,
+        2,
+        1
+      ]
+    },
+    {
+      "ds": 5,
+      "return_format": 0,
+      "align": true,
+      "count": 0,
+      "target": true,
+      "parameters": 7,
+      "prefix_bytes": 45,
+      "error_bytes": 8,
+      "return_bytes": 4,
+      "types": []
+    },
+    {
+      "ds": 5,
+      "return_format": 0,
+      "align": true,
+      "count": 1,
+      "target": true,
+      "parameters": 8,
+      "prefix_bytes": 64,
+      "error_bytes": 23,
+      "return_bytes": 4,
+      "types": [
+        1
+      ]
+    },
+    {
+      "ds": 5,
+      "return_format": 0,
+      "align": true,
+      "count": 3,
+      "target": true,
+      "parameters": 10,
+      "prefix_bytes": 64,
+      "error_bytes": 15,
+      "return_bytes": 4,
+      "types": [
+        1,
+        2,
+        1
+      ]
+    },
+    {
+      "ds": 5,
+      "return_format": 3,
+      "align": false,
+      "count": 0,
+      "target": true,
+      "parameters": 7,
+      "prefix_bytes": 49,
+      "error_bytes": 8,
+      "return_bytes": 8,
+      "types": []
+    },
+    {
+      "ds": 5,
+      "return_format": 3,
+      "align": false,
+      "count": 1,
+      "target": true,
+      "parameters": 8,
+      "prefix_bytes": 53,
+      "error_bytes": 8,
+      "return_bytes": 8,
+      "types": [
+        1
+      ]
+    },
+    {
+      "ds": 5,
+      "return_format": 3,
+      "align": false,
+      "count": 3,
+      "target": true,
+      "parameters": 10,
+      "prefix_bytes": 61,
+      "error_bytes": 8,
+      "return_bytes": 8,
+      "types": [
+        1,
+        2,
+        1
+      ]
+    },
+    {
+      "ds": 5,
+      "return_format": 3,
+      "align": true,
+      "count": 0,
+      "target": true,
+      "parameters": 7,
+      "prefix_bytes": 49,
+      "error_bytes": 8,
+      "return_bytes": 8,
+      "types": []
+    },
+    {
+      "ds": 5,
+      "return_format": 3,
+      "align": true,
+      "count": 1,
+      "target": true,
+      "parameters": 8,
+      "prefix_bytes": 64,
+      "error_bytes": 19,
+      "return_bytes": 8,
+      "types": [
+        1
+      ]
+    },
+    {
+      "ds": 5,
+      "return_format": 3,
+      "align": true,
+      "count": 3,
+      "target": true,
+      "parameters": 10,
+      "prefix_bytes": 64,
+      "error_bytes": 11,
+      "return_bytes": 8,
+      "types": [
+        1,
+        2,
+        1
+      ]
+    },
+    {
+      "ds": 6,
+      "return_format": 0,
+      "align": false,
+      "count": 0,
+      "target": true,
+      "parameters": 7,
+      "prefix_bytes": 45,
+      "error_bytes": 8,
+      "return_bytes": 4,
+      "types": []
+    },
+    {
+      "ds": 6,
+      "return_format": 0,
+      "align": false,
+      "count": 1,
+      "target": true,
+      "parameters": 8,
+      "prefix_bytes": 49,
+      "error_bytes": 8,
+      "return_bytes": 4,
+      "types": [
+        1
+      ]
+    },
+    {
+      "ds": 6,
+      "return_format": 0,
+      "align": false,
+      "count": 3,
+      "target": true,
+      "parameters": 10,
+      "prefix_bytes": 57,
+      "error_bytes": 8,
+      "return_bytes": 4,
+      "types": [
+        1,
+        2,
+        1
+      ]
+    },
+    {
+      "ds": 6,
+      "return_format": 0,
+      "align": true,
+      "count": 0,
+      "target": true,
+      "parameters": 7,
+      "prefix_bytes": 45,
+      "error_bytes": 8,
+      "return_bytes": 4,
+      "types": []
+    },
+    {
+      "ds": 6,
+      "return_format": 0,
+      "align": true,
+      "count": 1,
+      "target": true,
+      "parameters": 8,
+      "prefix_bytes": 64,
+      "error_bytes": 23,
+      "return_bytes": 4,
+      "types": [
+        1
+      ]
+    },
+    {
+      "ds": 6,
+      "return_format": 0,
+      "align": true,
+      "count": 3,
+      "target": true,
+      "parameters": 10,
+      "prefix_bytes": 64,
+      "error_bytes": 15,
+      "return_bytes": 4,
+      "types": [
+        1,
+        2,
+        1
+      ]
+    },
+    {
+      "ds": 6,
+      "return_format": 3,
+      "align": false,
+      "count": 0,
+      "target": true,
+      "parameters": 7,
+      "prefix_bytes": 49,
+      "error_bytes": 8,
+      "return_bytes": 8,
+      "types": []
+    },
+    {
+      "ds": 6,
+      "return_format": 3,
+      "align": false,
+      "count": 1,
+      "target": true,
+      "parameters": 8,
+      "prefix_bytes": 53,
+      "error_bytes": 8,
+      "return_bytes": 8,
+      "types": [
+        1
+      ]
+    },
+    {
+      "ds": 6,
+      "return_format": 3,
+      "align": false,
+      "count": 3,
+      "target": true,
+      "parameters": 10,
+      "prefix_bytes": 61,
+      "error_bytes": 8,
+      "return_bytes": 8,
+      "types": [
+        1,
+        2,
+        1
+      ]
+    },
+    {
+      "ds": 6,
+      "return_format": 3,
+      "align": true,
+      "count": 0,
+      "target": true,
+      "parameters": 7,
+      "prefix_bytes": 49,
+      "error_bytes": 8,
+      "return_bytes": 8,
+      "types": []
+    },
+    {
+      "ds": 6,
+      "return_format": 3,
+      "align": true,
+      "count": 1,
+      "target": true,
+      "parameters": 8,
+      "prefix_bytes": 64,
+      "error_bytes": 19,
+      "return_bytes": 8,
+      "types": [
+        1
+      ]
+    },
+    {
+      "ds": 6,
+      "return_format": 3,
+      "align": true,
+      "count": 3,
+      "target": true,
+      "parameters": 10,
+      "prefix_bytes": 64,
+      "error_bytes": 11,
+      "return_bytes": 8,
+      "types": [
+        1,
+        2,
+        1
+      ]
+    },
+    {
+      "ds": 11,
+      "return_format": 0,
+      "align": false,
+      "count": 0,
+      "target": true,
+      "parameters": 7,
+      "prefix_bytes": 45,
+      "error_bytes": 8,
+      "return_bytes": 4,
+      "types": []
+    },
+    {
+      "ds": 11,
+      "return_format": 0,
+      "align": false,
+      "count": 1,
+      "target": true,
+      "parameters": 8,
+      "prefix_bytes": 49,
+      "error_bytes": 8,
+      "return_bytes": 4,
+      "types": [
+        1
+      ]
+    },
+    {
+      "ds": 11,
+      "return_format": 0,
+      "align": false,
+      "count": 3,
+      "target": true,
+      "parameters": 10,
+      "prefix_bytes": 57,
+      "error_bytes": 8,
+      "return_bytes": 4,
+      "types": [
+        1,
+        2,
+        1
+      ]
+    },
+    {
+      "ds": 11,
+      "return_format": 0,
+      "align": true,
+      "count": 0,
+      "target": true,
+      "parameters": 7,
+      "prefix_bytes": 45,
+      "error_bytes": 8,
+      "return_bytes": 4,
+      "types": []
+    },
+    {
+      "ds": 11,
+      "return_format": 0,
+      "align": true,
+      "count": 1,
+      "target": true,
+      "parameters": 8,
+      "prefix_bytes": 64,
+      "error_bytes": 23,
+      "return_bytes": 4,
+      "types": [
+        1
+      ]
+    },
+    {
+      "ds": 11,
+      "return_format": 0,
+      "align": true,
+      "count": 3,
+      "target": true,
+      "parameters": 10,
+      "prefix_bytes": 64,
+      "error_bytes": 15,
+      "return_bytes": 4,
+      "types": [
+        1,
+        2,
+        1
+      ]
+    },
+    {
+      "ds": 11,
+      "return_format": 3,
+      "align": false,
+      "count": 0,
+      "target": true,
+      "parameters": 7,
+      "prefix_bytes": 49,
+      "error_bytes": 8,
+      "return_bytes": 8,
+      "types": []
+    },
+    {
+      "ds": 11,
+      "return_format": 3,
+      "align": false,
+      "count": 1,
+      "target": true,
+      "parameters": 8,
+      "prefix_bytes": 53,
+      "error_bytes": 8,
+      "return_bytes": 8,
+      "types": [
+        1
+      ]
+    },
+    {
+      "ds": 11,
+      "return_format": 3,
+      "align": false,
+      "count": 3,
+      "target": true,
+      "parameters": 10,
+      "prefix_bytes": 61,
+      "error_bytes": 8,
+      "return_bytes": 8,
+      "types": [
+        1,
+        2,
+        1
+      ]
+    },
+    {
+      "ds": 11,
+      "return_format": 3,
+      "align": true,
+      "count": 0,
+      "target": true,
+      "parameters": 7,
+      "prefix_bytes": 49,
+      "error_bytes": 8,
+      "return_bytes": 8,
+      "types": []
+    },
+    {
+      "ds": 11,
+      "return_format": 3,
+      "align": true,
+      "count": 1,
+      "target": true,
+      "parameters": 8,
+      "prefix_bytes": 64,
+      "error_bytes": 19,
+      "return_bytes": 8,
+      "types": [
+        1
+      ]
+    },
+    {
+      "ds": 11,
+      "return_format": 3,
+      "align": true,
+      "count": 3,
+      "target": true,
+      "parameters": 10,
+      "prefix_bytes": 64,
+      "error_bytes": 11,
+      "return_bytes": 8,
+      "types": [
+        1,
+        2,
+        1
+      ]
+    }
+  ]
+}

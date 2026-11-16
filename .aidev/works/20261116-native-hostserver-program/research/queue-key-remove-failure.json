@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "scope": "actual ACS bundled Source; QMHRCVM own QTEMP queue only; absence/create/same-job/send/SAME/OLD/FIRST/REMOVE/wait/delete/absence; Source high-level and direct program; raw data RAM only; native not implemented",
+  "runs": [
+    {
+      "repetition": 1,
+      "exit_code": 1,
+      "rows": [
+        {
+          "kind": "failure",
+          "phase": "removed_matches",
+          "ok": false
+        },
+        {
+          "kind": "owned_cleanup",
+          "ok": true
+        }
+      ],
+      "ok": false
+    }
+  ]
+}

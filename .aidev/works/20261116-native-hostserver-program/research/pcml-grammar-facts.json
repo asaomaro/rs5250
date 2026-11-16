@@ -1,0 +1,257 @@
+{
+  "provenance": {
+    "source": "actual ACS bundled jt400 21.0.6 ProgramCallDocument source-PCML constructor",
+    "helper": "scratch PcmlGrammarFacts; own synthetic XML; null AS400; no callProgram/socket",
+    "strict_parse_property": true,
+    "fresh_jvm_runs": 2,
+    "equal": true,
+    "live": false,
+    "limit": "parse admission only; no layout/execute claim"
+  },
+  "observations": [
+    {
+      "case": "int_0",
+      "accepted": false
+    },
+    {
+      "case": "int_1",
+      "accepted": false
+    },
+    {
+      "case": "int_2",
+      "accepted": true
+    },
+    {
+      "case": "int_4",
+      "accepted": true
+    },
+    {
+      "case": "int_8",
+      "accepted": true
+    },
+    {
+      "case": "int_31",
+      "accepted": false
+    },
+    {
+      "case": "int_32",
+      "accepted": false
+    },
+    {
+      "case": "packed_0",
+      "accepted": false
+    },
+    {
+      "case": "packed_1",
+      "accepted": true
+    },
+    {
+      "case": "packed_2",
+      "accepted": true
+    },
+    {
+      "case": "packed_4",
+      "accepted": true
+    },
+    {
+      "case": "packed_8",
+      "accepted": true
+    },
+    {
+      "case": "packed_31",
+      "accepted": true
+    },
+    {
+      "case": "packed_32",
+      "accepted": false
+    },
+    {
+      "case": "zoned_0",
+      "accepted": false
+    },
+    {
+      "case": "zoned_1",
+      "accepted": true
+    },
+    {
+      "case": "zoned_2",
+      "accepted": true
+    },
+    {
+      "case": "zoned_4",
+      "accepted": true
+    },
+    {
+      "case": "zoned_8",
+      "accepted": true
+    },
+    {
+      "case": "zoned_31",
+      "accepted": true
+    },
+    {
+      "case": "zoned_32",
+      "accepted": false
+    },
+    {
+      "case": "float_0",
+      "accepted": false
+    },
+    {
+      "case": "float_1",
+      "accepted": false
+    },
+    {
+      "case": "float_2",
+      "accepted": false
+    },
+    {
+      "case": "float_4",
+      "accepted": true
+    },
+    {
+      "case": "float_8",
+      "accepted": true
+    },
+    {
+      "case": "float_31",
+      "accepted": false
+    },
+    {
+      "case": "float_32",
+      "accepted": false
+    },
+    {
+      "case": "char_0",
+      "accepted": true
+    },
+    {
+      "case": "char_1",
+      "accepted": true
+    },
+    {
+      "case": "char_2",
+      "accepted": true
+    },
+    {
+      "case": "char_4",
+      "accepted": true
+    },
+    {
+      "case": "char_8",
+      "accepted": true
+    },
+    {
+      "case": "char_31",
+      "accepted": true
+    },
+    {
+      "case": "char_32",
+      "accepted": true
+    },
+    {
+      "case": "byte_0",
+      "accepted": true
+    },
+    {
+      "case": "byte_1",
+      "accepted": true
+    },
+    {
+      "case": "byte_2",
+      "accepted": true
+    },
+    {
+      "case": "byte_4",
+      "accepted": true
+    },
+    {
+      "case": "byte_8",
+      "accepted": true
+    },
+    {
+      "case": "byte_31",
+      "accepted": true
+    },
+    {
+      "case": "byte_32",
+      "accepted": true
+    },
+    {
+      "case": "varchar_0",
+      "accepted": true
+    },
+    {
+      "case": "varchar_1",
+      "accepted": true
+    },
+    {
+      "case": "varchar_2",
+      "accepted": true
+    },
+    {
+      "case": "varchar_4",
+      "accepted": true
+    },
+    {
+      "case": "varchar_8",
+      "accepted": true
+    },
+    {
+      "case": "varchar_31",
+      "accepted": true
+    },
+    {
+      "case": "varchar_32",
+      "accepted": true
+    },
+    {
+      "case": "extra_0",
+      "accepted": true
+    },
+    {
+      "case": "extra_1",
+      "accepted": false
+    },
+    {
+      "case": "extra_2",
+      "accepted": false
+    },
+    {
+      "case": "extra_3",
+      "accepted": true
+    },
+    {
+      "case": "extra_4",
+      "accepted": false
+    },
+    {
+      "case": "extra_5",
+      "accepted": true
+    },
+    {
+      "case": "extra_6",
+      "accepted": false
+    },
+    {
+      "case": "extra_7",
+      "accepted": true
+    },
+    {
+      "case": "extra_8",
+      "accepted": false
+    },
+    {
+      "case": "extra_9",
+      "accepted": false
+    },
+    {
+      "case": "extra_10",
+      "accepted": true
+    },
+    {
+      "case": "extra_11",
+      "accepted": false
+    }
+  ]
+}

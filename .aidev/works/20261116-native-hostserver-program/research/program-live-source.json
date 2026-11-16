@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "scope": "actual ACS bundled Source; read-only QUSRJOBI own job/direct and PCML; CHKOBJ existence check and built-in command definition; raw data RAM only; native not implemented",
+  "runs": [
+    {
+      "repetition": 1,
+      "exit_code": 0,
+      "rows": [
+        {
+          "kind": "program",
+          "ok": true,
+          "returned": 86,
+          "available": 86
+        },
+        {
+          "kind": "command",
+          "ok": true
+        },
+        {
+          "kind": "same_job",
+          "ok": true
+        },
+        {
+          "kind": "pcml_program",
+          "ok": true,
+          "output_bytes": 128
+        },
+        {
+          "kind": "definition",
+          "ok": true,
+          "xml_units": 5538
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "repetition": 2,
+      "exit_code": 0,
+      "rows": [
+        {
+          "kind": "program",
+          "ok": true,
+          "returned": 86,
+          "available": 86
+        },
+        {
+          "kind": "command",
+          "ok": true
+        },
+        {
+          "kind": "same_job",
+          "ok": true
+        },
+        {
+          "kind": "pcml_program",
+          "ok": true,
+          "output_bytes": 128
+        },
+        {
+          "kind": "definition",
+          "ok": true,
+          "xml_units": 5538
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ],
+      "ok": true
+    }
+  ],
+  "all_passed": true
+}
