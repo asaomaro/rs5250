@@ -1,0 +1,19 @@
+{
+  "scope": "local deliver validation for native-hostserver-client, implementation size excludes .aidev and includes all task commits since coding baseline24a4fd0",
+  "implementation_size": {
+    "files_changed": 42,
+    "insertions": 8124,
+    "deletions": 257
+  },
+  "staged_secret_scan": {
+    "changed_blobs": 92,
+    "matches": 0,
+    "values": "env-file process memory only; never persisted or printed"
+  },
+  "remote_configured": false,
+  "local_default_branch_exists": false,
+  "tracker": "none",
+  "backlog_directory_exists": false,
+  "intermediate_push_or_pr": false,
+  "parent_updated": "20261116-native-hostserver/tasks.md T3 only"
+}

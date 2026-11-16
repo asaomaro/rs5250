@@ -38,12 +38,12 @@
 Rust 1.100.0、新規native公開API、純粋処理へsocket/TLS/runtime依存を強制しない。通信はI/O境界に隔離する。ACSを正典とし、事実だけ独立に書き起こす。実機は複数回・別経路でrootが検証し、未確認を明示する。通常Cargo試験はNode/ACS/Java/実機不要。TLS相手検証を既定とし平文は明示、接続設定をenvや旧ファイルから自動探索しない。TLSの具体的なtrust source・runtime・取消機構・APIはresearch/designで選ぶ。Windows必須、WSL/LinuxとWindows成果物を別検証し、mac実機は無い。host固有名詞と秘密はignore済みprocess入力に留める。taskごとの検証・独立点検・strict/local commit後に次へ進み、正式test/review/deliverを別工程で実施する。
 
 ## 完了条件 (受け入れ基準)
-- [ ] AC1: 接続/探索/認証/終了と通常service・DDM等の境界が原典・観測へ辿れ、新規native APIと後続責務が明確で旧互換入口が無い
-- [ ] AC2: 対象serviceについて明示port/探索と対応する認証を利用でき、TLS相手検証・明示平文・拒否/未対応を通常試験と確認可能な実機検証で区別できる
-- [ ] AC3: DNS/TCP/TLS/部分frame/応答/操作の期限・取消・終了が有界に収束し、失敗後の再利用可否と送信前/完了不明を検証でき、自動再送が無い
-- [ ] AC4: 不正/過大/相関違い/切断/host拒否/資源不足を明示し、秘密の非露出・保持寿命・予算とcleanupの保証/限界を回帰で確認できる
-- [ ] AC5: 後続serviceの実consumerが共通接続・frame/認証ownerを利用でき、pure/I/Oの依存境界とDDM等への引継ぎを型と通常試験で確認できる
-- [ ] AC6: Linux/Windowsのbuild/test/compiled Nodeなし・必要起動回帰と安全な実機確認が成功し、TLS等の実機未確認・mac未確認を明示し、親T3へ具体的な実装/手順/証跡を渡せる
+- [x] AC1: 接続/探索/認証/終了と通常service・DDM等の境界が原典・観測へ辿れ、新規native APIと後続責務が明確で旧互換入口が無い
+- [x] AC2: 対象serviceについて明示port/探索と対応する認証を利用でき、TLS相手検証・明示平文・拒否/未対応を通常試験と確認可能な実機検証で区別できる
+- [x] AC3: DNS/TCP/TLS/部分frame/応答/操作の期限・取消・終了が有界に収束し、失敗後の再利用可否と送信前/完了不明を検証でき、自動再送が無い
+- [x] AC4: 不正/過大/相関違い/切断/host拒否/資源不足を明示し、秘密の非露出・保持寿命・予算とcleanupの保証/限界を回帰で確認できる
+- [x] AC5: 後続serviceの実consumerが共通接続・frame/認証ownerを利用でき、pure/I/Oの依存境界とDDM等への引継ぎを型と通常試験で確認できる
+- [x] AC6: Linux/Windowsのbuild/test/compiled Nodeなし・必要起動回帰と安全な実機確認が成功し、TLS等の実機未確認・mac未確認を明示し、親T3へ具体的な実装/手順/証跡を渡せる
 
 ## 未確定事項 / 確認したいこと
 原典のport探索wire/既定・TLSサービス名・bootstrap差・closeの応答要否、I/O runtime/TLS依存とtrust source、DNS取消/期限の保証、接続/要求の所有と取消後状態、乱数/相関/対向能力・追加factorの扱い、再現可能な通常transport試験とsafe live範囲をresearchで確定する。ユーザーの追加判断が必須な事案は現時点では無い。新UIを作るworkではない。

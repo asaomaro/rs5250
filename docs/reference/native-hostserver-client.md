@@ -110,6 +110,6 @@ Linux専用XvfbでHTTP/Tauri起動5scenarioとSCS4case85step/7font候補、Windo
 
 初期Native signonは日付CPのexact7検査で失敗しました。Source原典、本文を残さない2実接続の構造観測、2fresh JVMの33合成条件で訂正し、T8の回帰・変異を通してから上記の実機確認をやり直しています。初期失敗は消していません。
 
-証跡はworkの`t7-verification.json`、`t7-live-verification.json`、各OS matrix/smoke receiptとT3〜T8の個別変異記録です。正式test/review/deliverは別工程で行い、親T3のチェックはdeliver時に同期します。後続serviceはcrate内の所有frame/exchangeとこの認証済みConnectionを実consumerへ結び、bootstrapやtransportを複製しません。DDM専用bootstrap/HOSTCNN/token/業務操作、新UI・HTTP/MCP・設定保存は後続です。
+証跡はworkの`t7-verification.json`、`t7-live-verification.json`、各OS matrix/smoke receiptとT3〜T8の個別変異記録です。正式testは6AC pass、正式reviewはmust/should/nitとも0で通過しました（test-result.md/review.md/walkthrough.md）。親T3はlocal deliver時に同期し、途中push/PRは行いません。後続serviceはcrate内の所有frame/exchangeとこの認証済みConnectionを実consumerへ結び、bootstrapやtransportを複製しません。DDM専用bootstrap/HOSTCNN/token/業務操作、新UI・HTTP/MCP・設定保存は後続です。
 
 実機TLS、macOS実機、date尾部の意味、WindowsでOS自体が発生させるpartial-writeの実観測、OS IME/clipboard/実印刷/PDF/長時間運転は未確認です。T3のpartial-writeは明示したtest-only adapterによる故障注入で、native OS現象として数えません。

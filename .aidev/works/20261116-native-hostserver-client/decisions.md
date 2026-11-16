@@ -228,3 +228,15 @@
 - 理由 / 代替案: rootがACS同梱JTOpenのvalidateSignon/connectService、Native Linux/Windowsを各2反復し、単独signon＋全6service認証/start/正常local closeが全成功。これはavailability/正常local終了の一致でraw wire同一性やremote job終了ackではない。秘密/実本文/seed/date/digestはRAMのみ、receiptは閉じたbool/分類だけ
 - 影響: Linux専用Xvfbのaidev smoke（launcher5、SCS4case85step/7fonts）とWindows launcher5/helper checksが成功。Windows初回はrootのExecutionPolicy引数不足、次は未設定LASTEXITCODEによるhelperだけでの早期終了でlauncher未実行だったため成功へ数えず、process限定の手順指定と別process実行に直し5結果を検査した。OS policy変更無し。GUIのclipboard/実印刷/IME/host UI、実機TLS/mac、date尾部意味は未確認
 - 補足: Source public validateSignon/connectServiceの追加照合1を保守的に予定外探索へ数えcoding累計12。T7ではREADME/AGENTS/公開client手順とpure guideを現行の任意I/O境界へ同期し、親T3のチェックは正式deliver後だけ行う。T7 taskcheck/正式test/reviewはこれから実施する
+
+## D39: 正式test/reviewを実装taskの検証と分けて通す
+- 背景: 各task/crossは点検済みだが、正式な6ACの判定と5観点reviewが必要だった
+- 決定: T7の全source SHA一致で直前の両OS行列を正式testへ採用し、required smokeをtest start後に再実行した。passed1047はLinux524＋Windows523の実行回数だけで、replay/default/pure/liveを加算しない。6ACを全passとし制約をtest-result.mdへ列挙した
+- 理由 / 代替案: 任意client probeを既定smokeCommandsへ足すとdefault検証へclient buildを強制するため、明示featureのblackbox/両OS/実機で起動・終了を確認する方針をtest-resultへ明記した。自動runnerのignore0と実機TLS/mac等の未確認を混同しない
+- 影響: rootの要件/価値/正確性/規約/保守性点検と別context2体の正式R1補助はいずれも指摘0。T3解消済み2shouldは再計上しない。coverage6/6 gap0、複雑度によりwalkthroughを作成してdeliverへ進む
+
+## D40: ユーザー指定のローカル着地と親T3同期を行って次へ続ける
+- 背景: remoteは未設定、local既定branchも存在せずfeature/native-server-foundationだけである。既定branch比較は取得できず、その検査を省いた。tracker none/backlog刻印無し/backlog directory無し。すべての実装taskは本branchへ段階commit済みである
+- 決定: 当workは正式review済みのlocal deliverとして記録/親T3/handoffを同じcommitへ含める。途中push/PR/自動mergeは行わず、ユーザーの全体完了時のまとめpush方針を維持する。統合先への反映済みとは推測しない
+- 理由 / 代替案: タスクcommitを既着地のpost-factと扱って規模0にせず、work開始前24a4fd0を基点として全実装taskをまとめた最終差分を測る。各taskでdeliver規模は計上していない。userの継続指示がskillのPR作成/停止既定より優先する
+- 影響: 8taskとformal test/reviewを完了したH1の親T3だけをチェックする。native-hostserver親workと全体T11は未完了のまま。local commit/clean確認後、次の先頭未完了T4 native-hostserver-programを独立full×autonomousで開始する

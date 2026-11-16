@@ -39,7 +39,8 @@ T1は資料/JSON/数値件数/AC・依存/秘密混入/原典索引/未確認の
   AC: AC1, AC2, AC3, AC5, AC7
   完了: admission/秘密/対応level計算/sign-on codec/不正と費用、合成probeをLinux/Windowsで検証して独立work deliver。raw Source計算やfixture件数をnative成功へ配賦しない
 
-- [ ] T3: hostserverの実client/port/sign-on/TCP/TLS/closeを提供する（`native-hostserver-client`）
+- [x] T3: hostserverの実client/port/sign-on/TCP/TLS/closeを提供する（`native-hostserver-client`）
+  実作業: `20261116-native-hostserver-client`。T1–T8を03244f5〜71e63afで段階commitしformal test/review/local deliver。package client99/pure55、workspace Linux480/524（default/client）・Windows479/523、同55成果物Node無し・fresh target client build・3経路2反復の単独signon＋全6認証/start/normal local closeを確認。根拠: 同workのtest-result.md/t7-live-verification.json、docs/reference/native-hostserver-client.md。H0の日付exact7仮定は3399fcf/F12/D35で原典/実機に基づき訂正。実機TLS/mac/date尾部意味、業務/新UIは未確認/後続
   対象: 未特定（client/transport。research F4/F7/F11/F13/F20、architecture I/O境界）
   依存: T2
   AC: AC2, AC3, AC4, AC5, AC6, AC7
