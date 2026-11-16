@@ -17,3 +17,9 @@ Decimalは最大63桁の十進digit列とscaleを消去所有し、f64やi128へ
 `ProgramLimits` はnative上限から下げられる予算です。hostの規格上限とは別です。予約前のchecked計算と累積Budgetを使い、限界を超える量を先に拒否します。errorは固定分類で、入力値や外部error本文を保持しません。
 
 原典と根拠はwork `20261116-native-hostserver-program` のresearch F8/F20/N6、子 `01-pure-program` のD7と数値観測を参照してください。合成値の試験は実ホスト業務・接続・GUIの合格を示しません。
+
+## RLEのcountとemit
+
+`program::rle` は借用inputとplain総長から仮想zero suffixを参照して圧縮します。escapeは27、同じ2byte patternが5回以上続く場合に反復recordを使い、最大65535回で区切ります。短くならなければ圧縮候補を返しません。途中の非反復部分もpair単位で進み、escapeの後に位相が変わることがあります。1024byteの採用閾値やwire usageは要求作成側の責務です。
+
+展開は構造を全検査して実長を数えてからemitします。空compressedや不完全recordは拒否し、zero-count repeatは長さ0として受理します。宣言長は実長と異なり得るため、このpure codecは宣言長を受け取りません。caller sliceへの失敗時部分書込みを防ぎ、owned版はBudgetで累積容量を検査して消去所有bufferを返します。

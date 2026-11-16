@@ -1,0 +1,35 @@
+{
+  "stages": [
+    [
+      "clippy",
+      "0"
+    ],
+    [
+      "test",
+      "0"
+    ],
+    [
+      "client",
+      "0"
+    ]
+  ],
+  "default": {
+    "binaries": 14,
+    "passed": 75,
+    "failed": 0,
+    "ignored": 0
+  },
+  "client": {
+    "binaries": 15,
+    "passed": 119,
+    "failed": 0,
+    "ignored": 0
+  },
+  "node_free": {
+    "binaries": 14,
+    "passed": 75,
+    "failed": 0,
+    "ignored": 0
+  },
+  "node_free_executables": 14
+}

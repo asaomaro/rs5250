@@ -55,3 +55,16 @@
 - 反証: endian、正負sign、31桁誤制限、zero scale、precision余分桁、procedure NUL、lowercase名前、service閾値、旧DS null、Value32幅、無制限budget、短いcaller出力の13変更を実行失敗で検出。compile errorは数えず全source復元後program_values13件を再実行した。receiptはverification/t2-*
 - 点検: authorと別contextのT2 taskcheck R1/R2は共にCHECK ok/FINDINGS0。rootのclippy2件はtaskcheck指摘と混ぜない。T2の予定外探索0、coding累計のunplanned lookupは2のまま。正式child test/reviewとparent統合検証は未完了
 - 次: T3 RLEのcount/emitと仮想zero suffix。実接続/GUI/業務callを本T2の成功で代行しない
+
+## D9: RLEは宣言長と切り離し、pair走査のACS事実でcount/emitする
+- 原典: rootが実DataStreamCompressionのcompress/decompress全メソッドとRCCallProgram request/replyを開き直した。escape27二重化、escapeを含まないpair>=5反復、count65535で分割、非反復でも2byteずつ進む。圧縮前のplain最大領域を作らず、入力＋仮想zero suffixを参照する
+- 追加観測: 新helper/2fresh JVMでdecode12case×declared4種=48、encode5を確認した（verification/t3-rle-edge-source.json）。Sourceは空compressed、不完全escape/repeatを拒否し、count0 repeatは展開0、count1は2byte、repeat後半のescapeもdataとして受ける。先頭literal1byteでpair位相が変わる例は圧縮不能、先頭escapeの例はescape処理後に反復を検出する
+- 決定: native count/emitは構造全体と実展開予算を検査してからcaller出力へ書く。declared lengthをcodec引数にせず、宣言・要求・実長の別管理はT5返信ownerで行う。空compressedは拒否、zero-countは受理する。1024byte閾値と最終wire usage選択はT4で適用する
+- 範囲: T3のplannedアンカー内の追加確認でunplanned lookupは増やさない。helperは合成入力だけで、live/業務通信を行っていない。実装/検証は継続中
+
+## D10: T3 RLEのcount/emitと仮想paddingを検証してcommitする
+- 実装: 新規rleの6 pure関数でborrowed count/emitとBudget付き消去所有を分離した。入力＋仮想zero suffixを走査し、短くなる候補のみ採用、count全検査後にemitする。declared長をAPIへ持たず、count0の合法streamとemptyの不正streamを区別した
+- 結果: Linux/Windows native MSVCともhostserver pure75/client119、failed0/ignored0（構成間は重複）。各pure14 binaryのNode無し75件は同じtestの再実行。Linux fmt/clippy/workspace client型検査とWindows clippy成功。7つの新testは既存6 RLEと追加53edge、12 reply/24 request数値例、独立境界を使い、条件数をunit件数へ足さない
+- 反証: pair閾値、最大count、escape二重化、pair位相、仮想suffix値、count endian、zero-count拒否、late malformed部分出力、展開予算、非短縮採用、非採用時出力変更、pattern後半escape誤解釈の12変更を実行失敗で検出した。compile errorは数えず、全復元後program_rle7件を再実行した。verification/t3-*に記録
+- 点検: authorと別contextのT3 taskcheck R1はCHECK ok/FINDINGS0。予定外探索0、coding累計unplanned lookupは2のまま。全pure programの正式test/reviewはT4/T5後に行う
+- 次: T4の属性/command/program要求とPreparedRequest。閾値1024/usage/zero trim/correlation bindはそこで実装し、このpure RLEの成功を通信や業務callの合格へ広げない

@@ -1,0 +1,375 @@
+{
+  "provenance": {
+    "source": "actual ACS bundled jt40021.0.6 DataStreamCompression; methods opened by root",
+    "fresh_jvm_runs": 2,
+    "equal": true,
+    "scope": "own synthetic RLE/bytes only; no network"
+  },
+  "observations": {
+    "decode": [
+      {
+        "case": 0,
+        "declared": 0,
+        "synthetic_input": "",
+        "accepted": false,
+        "decoded": ""
+      },
+      {
+        "case": 0,
+        "declared": 1,
+        "synthetic_input": "",
+        "accepted": false,
+        "decoded": ""
+      },
+      {
+        "case": 0,
+        "declared": 8,
+        "synthetic_input": "",
+        "accepted": false,
+        "decoded": ""
+      },
+      {
+        "case": 0,
+        "declared": 20,
+        "synthetic_input": "",
+        "accepted": false,
+        "decoded": ""
+      },
+      {
+        "case": 1,
+        "declared": 0,
+        "synthetic_input": "1b",
+        "accepted": false,
+        "decoded": ""
+      },
+      {
+        "case": 1,
+        "declared": 1,
+        "synthetic_input": "1b",
+        "accepted": false,
+        "decoded": ""
+      },
+      {
+        "case": 1,
+        "declared": 8,
+        "synthetic_input": "1b",
+        "accepted": false,
+        "decoded": ""
+      },
+      {
+        "case": 1,
+        "declared": 20,
+        "synthetic_input": "1b",
+        "accepted": false,
+        "decoded": ""
+      },
+      {
+        "case": 2,
+        "declared": 0,
+        "synthetic_input": "1b1b",
+        "accepted": true,
+        "decoded": "1b"
+      },
+      {
+        "case": 2,
+        "declared": 1,
+        "synthetic_input": "1b1b",
+        "accepted": true,
+        "decoded": "1b"
+      },
+      {
+        "case": 2,
+        "declared": 8,
+        "synthetic_input": "1b1b",
+        "accepted": true,
+        "decoded": "1b"
+      },
+      {
+        "case": 2,
+        "declared": 20,
+        "synthetic_input": "1b1b",
+        "accepted": true,
+        "decoded": "1b"
+      },
+      {
+        "case": 3,
+        "declared": 0,
+        "synthetic_input": "1b01",
+        "accepted": false,
+        "decoded": ""
+      },
+      {
+        "case": 3,
+        "declared": 1,
+        "synthetic_input": "1b01",
+        "accepted": false,
+        "decoded": ""
+      },
+      {
+        "case": 3,
+        "declared": 8,
+        "synthetic_input": "1b01",
+        "accepted": false,
+        "decoded": ""
+      },
+      {
+        "case": 3,
+        "declared": 20,
+        "synthetic_input": "1b01",
+        "accepted": false,
+        "decoded": ""
+      },
+      {
+        "case": 4,
+        "declared": 0,
+        "synthetic_input": "1b0102",
+        "accepted": false,
+        "decoded": ""
+      },
+      {
+        "case": 4,
+        "declared": 1,
+        "synthetic_input": "1b0102",
+        "accepted": false,
+        "decoded": ""
+      },
+      {
+        "case": 4,
+        "declared": 8,
+        "synthetic_input": "1b0102",
+        "accepted": false,
+        "decoded": ""
+      },
+      {
+        "case": 4,
+        "declared": 20,
+        "synthetic_input": "1b0102",
+        "accepted": false,
+        "decoded": ""
+      },
+      {
+        "case": 5,
+        "declared": 0,
+        "synthetic_input": "1b010200",
+        "accepted": false,
+        "decoded": ""
+      },
+      {
+        "case": 5,
+        "declared": 1,
+        "synthetic_input": "1b010200",
+        "accepted": false,
+        "decoded": ""
+      },
+      {
+        "case": 5,
+        "declared": 8,
+        "synthetic_input": "1b010200",
+        "accepted": false,
+        "decoded": ""
+      },
+      {
+        "case": 5,
+        "declared": 20,
+        "synthetic_input": "1b010200",
+        "accepted": false,
+        "decoded": ""
+      },
+      {
+        "case": 6,
+        "declared": 0,
+        "synthetic_input": "1b01020000",
+        "accepted": true,
+        "decoded": ""
+      },
+      {
+        "case": 6,
+        "declared": 1,
+        "synthetic_input": "1b01020000",
+        "accepted": true,
+        "decoded": ""
+      },
+      {
+        "case": 6,
+        "declared": 8,
+        "synthetic_input": "1b01020000",
+        "accepted": true,
+        "decoded": ""
+      },
+      {
+        "case": 6,
+        "declared": 20,
+        "synthetic_input": "1b01020000",
+        "accepted": true,
+        "decoded": ""
+      },
+      {
+        "case": 7,
+        "declared": 0,
+        "synthetic_input": "1b01020001",
+        "accepted": true,
+        "decoded": "0102"
+      },
+      {
+        "case": 7,
+        "declared": 1,
+        "synthetic_input": "1b01020001",
+        "accepted": true,
+        "decoded": "0102"
+      },
+      {
+        "case": 7,
+        "declared": 8,
+        "synthetic_input": "1b01020001",
+        "accepted": true,
+        "decoded": "0102"
+      },
+      {
+        "case": 7,
+        "declared": 20,
+        "synthetic_input": "1b01020001",
+        "accepted": true,
+        "decoded": "0102"
+      },
+      {
+        "case": 8,
+        "declared": 0,
+        "synthetic_input": "1b011b0002",
+        "accepted": true,
+        "decoded": "011b011b"
+      },
+      {
+        "case": 8,
+        "declared": 1,
+        "synthetic_input": "1b011b0002",
+        "accepted": true,
+        "decoded": "011b011b"
+      },
+      {
+        "case": 8,
+        "declared": 8,
+        "synthetic_input": "1b011b0002",
+        "accepted": true,
+        "decoded": "011b011b"
+      },
+      {
+        "case": 8,
+        "declared": 20,
+        "synthetic_input": "1b011b0002",
+        "accepted": true,
+        "decoded": "011b011b"
+      },
+      {
+        "case": 9,
+        "declared": 0,
+        "synthetic_input": "1b1b010002",
+        "accepted": true,
+        "decoded": "1b010002"
+      },
+      {
+        "case": 9,
+        "declared": 1,
+        "synthetic_input": "1b1b010002",
+        "accepted": true,
+        "decoded": "1b010002"
+      },
+      {
+        "case": 9,
+        "declared": 8,
+        "synthetic_input": "1b1b010002",
+        "accepted": true,
+        "decoded": "1b010002"
+      },
+      {
+        "case": 9,
+        "declared": 20,
+        "synthetic_input": "1b1b010002",
+        "accepted": true,
+        "decoded": "1b010002"
+      },
+      {
+        "case": 10,
+        "declared": 0,
+        "synthetic_input": "011b1b02",
+        "accepted": true,
+        "decoded": "011b02"
+      },
+      {
+        "case": 10,
+        "declared": 1,
+        "synthetic_input": "011b1b02",
+        "accepted": true,
+        "decoded": "011b02"
+      },
+      {
+        "case": 10,
+        "declared": 8,
+        "synthetic_input": "011b1b02",
+        "accepted": true,
+        "decoded": "011b02"
+      },
+      {
+        "case": 10,
+        "declared": 20,
+        "synthetic_input": "011b1b02",
+        "accepted": true,
+        "decoded": "011b02"
+      },
+      {
+        "case": 11,
+        "declared": 0,
+        "synthetic_input": "1b00000005",
+        "accepted": true,
+        "decoded": "00000000000000000000"
+      },
+      {
+        "case": 11,
+        "declared": 1,
+        "synthetic_input": "1b00000005",
+        "accepted": true,
+        "decoded": "00000000000000000000"
+      },
+      {
+        "case": 11,
+        "declared": 8,
+        "synthetic_input": "1b00000005",
+        "accepted": true,
+        "decoded": "00000000000000000000"
+      },
+      {
+        "case": 11,
+        "declared": 20,
+        "synthetic_input": "1b00000005",
+        "accepted": true,
+        "decoded": "00000000000000000000"
+      }
+    ],
+    "encode": [
+      {
+        "case": 0,
+        "synthetic_input": "010201020102010201021b",
+        "compressed": "1b010200051b1b"
+      },
+      {
+        "case": 1,
+        "synthetic_input": "0901020102010201020102",
+        "compressed": "/"
+      },
+      {
+        "case": 2,
+        "synthetic_input": "1b01020102010201020102",
+        "compressed": "1b1b1b01020005"
+      },
+      {
+        "case": 3,
+        "synthetic_input": "011b011b011b011b011b",
+        "compressed": "/"
+      },
+      {
+        "case": 4,
+        "synthetic_input": "0102010201020102010200",
+        "compressed": "1b0102000500"
+      }
+    ]
+  }
+}

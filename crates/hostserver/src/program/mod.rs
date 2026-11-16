@@ -3,6 +3,7 @@
 pub mod error;
 pub mod limits;
 pub mod names;
+pub mod rle;
 pub mod values;
 use crate::secret::SecretBytes;
 use error::{ErrorKind, Result};

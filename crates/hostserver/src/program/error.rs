@@ -18,6 +18,7 @@ pub enum ErrorKind {
     UnsupportedCapability,
     InvalidParameter,
     InvalidPassMode,
+    InvalidCompression,
     OutputTooSmall,
 }
 impl ErrorKind {
@@ -39,6 +40,7 @@ impl ErrorKind {
             Self::UnsupportedCapability => "unsupported_capability",
             Self::InvalidParameter => "invalid_parameter",
             Self::InvalidPassMode => "invalid_pass_mode",
+            Self::InvalidCompression => "invalid_compression",
             Self::OutputTooSmall => "output_too_small",
         }
     }

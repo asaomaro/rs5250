@@ -1,0 +1,80 @@
+{
+  "planned": 12,
+  "detected": 12,
+  "source_restored": true,
+  "scope": "one reversible production mutation at a time; compile errors do not count",
+  "results": [
+    {
+      "mutation": "pair_threshold_four",
+      "test": "measured_pair_threshold_and_u16_splits_match_six_independent_targets",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "split_max_65534",
+      "test": "measured_pair_threshold_and_u16_splits_match_six_independent_targets",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "escape_not_doubled",
+      "test": "measured_escape_alignment_zero_count_and_declared_hints_are_distinct",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "pair_phase_sliding",
+      "test": "measured_escape_alignment_zero_count_and_declared_hints_are_distinct",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "suffix_nonzero",
+      "test": "virtual_zero_suffix_uses_logical_pair_boundaries_without_a_plain_allocation",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "count_little_endian",
+      "test": "measured_escape_alignment_zero_count_and_declared_hints_are_distinct",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "zero_count_refused",
+      "test": "measured_escape_alignment_zero_count_and_declared_hints_are_distinct",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "late_decode_partial",
+      "test": "malformed_late_tokens_and_capacity_failures_never_change_output",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "expansion_unbounded",
+      "test": "actual_expansion_and_cumulative_budget_are_admitted_before_allocation_or_emit",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "non_shorter_selected",
+      "test": "measured_pair_threshold_and_u16_splits_match_six_independent_targets",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "none_overwrites_output",
+      "test": "malformed_late_tokens_and_capacity_failures_never_change_output",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "second_escape_as_control",
+      "test": "measured_escape_alignment_zero_count_and_declared_hints_are_distinct",
+      "exit": 101,
+      "behavioral_test_failed": true
+    }
+  ]
+}

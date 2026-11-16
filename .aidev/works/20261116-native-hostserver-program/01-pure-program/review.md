@@ -9,3 +9,5 @@
 - T6 R2: CHECK ok / FINDINGS 0（delegated）。意図した表示差と元の観測を同時assertする修正を含むT6差分を再点検した
 
 - T2 R1/R2: 各CHECK ok / FINDINGS 0（delegated）。pure値/名前/能力/引数/予算と文書のT2差分を点検した。R2はclippy由来の等価な構文修正後。rootのcompiler/lint診断を独立点検の件数へ含めない
+
+- T3 R1: CHECK ok / FINDINGS 0（delegated）。pure RLE/予算/atomic count→emit、内部数値oracleと文書のT3差分を点検した

@@ -26,7 +26,7 @@
       対象: `crates/hostserver/src/{lib,secret,limits,error}.rs`/新規`program::{mod,error,limits,names,values}`/Cargo.toml/tests — 親research A1/A6/F8/F20/N6、architecture C2/C4
       依存: T1, T6
       AC: AC1, AC3, AC6
-- [ ] T3: 2byte-pattern RLEのcount/emit・入力+仮想zero suffix圧縮を追加する。予算/escape/repeat/count上限と宣言長/実長の分離を数値表と異常回帰で固定する
+- [x] T3: 2byte-pattern RLEのcount/emit・入力+仮想zero suffix圧縮を追加する。予算/escape/repeat/count上限と宣言長/実長の分離を数値表と異常回帰で固定する
       対象: 新規`crates/hostserver/src/program/rle.rs`/tests/data — 親research F5/N1/N2/N5、architecture C3
       依存: T2
       AC: AC1, AC3, AC6
