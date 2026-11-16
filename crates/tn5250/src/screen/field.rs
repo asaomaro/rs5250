@@ -155,6 +155,10 @@ pub struct FieldSpec {
 impl FieldSpec {
     /// Retained metadata must remain representable and inside its plane, not satisfy fresh-field rules (20261115-native-display-datastream D4).
     pub fn validate_shape(&self, geometry: &Geometry) -> Result<(), ScreenError> {
+        self.validate_physical_shape(geometry.len())
+    }
+    /// Datastream global tables may refer to visited inactive cells; creation and public Screen remain geometry-bounded.
+    pub(crate) fn validate_physical_shape(&self, physical: usize) -> Result<(), ScreenError> {
         let end = self
             .start
             .checked_add(self.len)
@@ -162,8 +166,8 @@ impl FieldSpec {
         if self.input_len == 0
             || self.input_len > self.len
             || self.len == 0
-            || self.start >= geometry.len()
-            || end > geometry.len()
+            || self.start >= physical
+            || end > physical
             || self.progress == Progression::To(0)
         {
             return Err(ScreenError::InvalidField);

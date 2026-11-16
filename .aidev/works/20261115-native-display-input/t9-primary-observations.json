@@ -1,0 +1,116 @@
+{
+  "source_jar_sha256": "0db33353452885e019718f5535fe58ba3030a1e3dc65755fd1ccedc56b3b07e6",
+  "fixtures": [
+    {
+      "fixture": "crates/tn5250/tests/data/display-sysreq-contention.json",
+      "rows": 2,
+      "repeat_equal": true,
+      "sha256": "bf2553738f7489566f04f24db9fb67acabcda368d685e418132d1f1f23084fca"
+    },
+    {
+      "fixture": "crates/tn5250/tests/data/display-sysreq-lifecycle.json",
+      "rows": 152,
+      "repeat_equal": true,
+      "sha256": "f6f48c4e67dfed3d4372fca46ed62103aaf9b5b5e4eb627063157db5f0605331"
+    },
+    {
+      "fixture": "crates/tn5250/tests/data/display-sysreq-detached.json",
+      "rows": 24,
+      "repeat_equal": true,
+      "sha256": "6a2dcbad30c4620e80cdd595c8721918facc5264dd59baa83d092704c86bd608"
+    },
+    {
+      "fixture": "crates/tn5250/tests/data/display-sysreq-geometry.json",
+      "rows": 8,
+      "repeat_equal": true,
+      "sha256": "297bc281c6979db8b917ed4e0446f15c4afc7f1e4f6e200d85b8fb59fa1e746e"
+    }
+  ],
+  "new_source_rows": 186,
+  "scope": "Synthetic unconnected ACS core, two fresh JVM repetitions. No credentials, actual host, speed/latency, GUI or operating-system claim. Source-owned serialized saves used only in RAM and never written to fixtures.",
+  "routes": "contention compares GDS vs direct processCommand WTD on owned bounded worker. Lifecycle/detached/geometry route means host command entry, keys always keyDown; old roundtrip12 separately compares keyDown/direct input helpers. Full source conditions differ from a claim of two UI/host paths.",
+  "initial_body": [
+    4,
+    17,
+    0,
+    8,
+    1,
+    1,
+    16,
+    17,
+    1,
+    2,
+    29,
+    64,
+    0,
+    32,
+    0,
+    4,
+    193,
+    194,
+    0,
+    0,
+    17,
+    1,
+    12,
+    29,
+    64,
+    0,
+    32,
+    0,
+    3,
+    195,
+    0,
+    0,
+    19,
+    1,
+    4,
+    4,
+    66,
+    0,
+    0
+  ],
+  "lifecycle": {
+    "geometry": "CU [4,64] or CUALT[4,32,0] before initial_body; configured alternate27x132, actual Source DS alt model copied from original Source DS when constructing own capture",
+    "setup": "toggle insert from false to true, optional lock, synthetic hint83; keyDown SysReq. Unless scenario15, type X; scenario16 skips one position then Y. Case14 before insert/lock/open takes an owned self-save in RAM.",
+    "cases": [
+      "repeat SysReq",
+      "Reset",
+      "Enter with X",
+      "F1 error6",
+      "Attn error6",
+      "TestRequest error6",
+      "Help error6",
+      "CU",
+      "CUALT",
+      "WEC0001",
+      "CF",
+      "READ52 pending",
+      "immediate READ72 without operands",
+      "save active Sysreq (only count recorded; opaque bytes omitted)",
+      "restore before-open self-save",
+      "empty Enter",
+      "X Null Y then Enter",
+      "cursor0 then invalid characterA operator5",
+      "host WEC then SysReq (clears previous normal message)"
+    ],
+    "post_steps": "If mode remains active, public Reset is attempted and captured. If still active+locked, host WEC0001 is applied and post_host_wec captured. Source CF lock-gated Reset is not silently treated as restoring."
+  },
+  "detached": {
+    "setup": "self-save initial2/12 format in RAM, CF+WTD with SOH16, blank old positions1..4/11..13, declare new field22 len3 DEF and IC1,23 READ42. Toggle insert/optional lock, open SysReq/typeX, restore old2/12 self-save, finish Reset/Enter/F1. Then READ72, CF, WEC.",
+    "finish_keys": [
+      63740,
+      10,
+      1008
+    ],
+    "observable": "PS restores field22. Reset/F1 leave DS2/12 and READ7spaces; Enter sends AB, synchronizes DS22 and READ DEF. CF targets resolved DS table."
+  },
+  "geometry": {
+    "setup": "self-save a3byte field2 ABC under network geometry in RAM. Switch to origin geometry, declare field2 DEF and last-row field at base+1 len3 GHI, cursor2. Sysreq X, restore network self-save, Reset.",
+    "exceptions": "normal-origin -> alternate-current Reset gives Source AIOOB; alternate-origin -> normal-current retains geometry24 and loses saved inactiveG to typedX. These are not normal native parity targets."
+  },
+  "contention": {
+    "setup": "normal initial field2 len4 AB00, IC1,3 READ42. key SysReq; bounded worker applies WTD [4,17,0,8,194]. Main waits max2s for WAITING or completion, then key X and Enter; join max2s. Source finalHost0=B, sysreqfalse, flag4 X sent.",
+    "exception_policy": "No worker timeout/exception was accepted as a measurement."
+  }
+}

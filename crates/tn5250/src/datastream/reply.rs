@@ -283,12 +283,14 @@ fn walk(
     aid: u8,
     sink: &mut impl Sink,
     ledger: &mut Ledger,
+    aux: &super::transaction::Aux,
 ) -> Result<(), DisplayError> {
     prefix(frame, aid, sink, ledger)?;
+    let fields = aux.host_fields(frame)?;
     if matches!(family, Family::All) && !frame.controls.master_mdt {
         return Ok(());
     }
-    let Some(first) = frame.fields.first() else {
+    let Some(first) = fields.first() else {
         return Ok(());
     };
     ledger.screen.charge(R::Work, 1)?;
@@ -299,7 +301,7 @@ fn walk(
     };
     let mut previous = first.spec.start;
     if selected.is_none() {
-        for (id, entry) in frame.fields.iter().enumerate() {
+        for (id, entry) in fields.iter().enumerate() {
             ledger.screen.charge(R::Work, 1)?;
             if entry.spec.start > previous && entry.spec.ffw.modified() {
                 selected = Some(id);
@@ -308,11 +310,11 @@ fn walk(
         }
     }
     while let Some(id) = selected {
-        let spec = &frame.fields[id].spec;
+        let spec = &fields[id].spec;
         field(frame, spec, family, sink, ledger)?;
         previous = spec.start;
         selected = None;
-        for (id, entry) in frame.fields.iter().enumerate() {
+        for (id, entry) in fields.iter().enumerate() {
             ledger.screen.charge(R::Work, 1)?;
             if entry.spec.start > previous && (!family.modified() || entry.spec.ffw.modified()) {
                 selected = Some(id);
@@ -361,6 +363,7 @@ pub(super) fn aid_reply(
     limits: &DisplayLimits,
     ledger: &mut Ledger,
     effects: &mut Effects,
+    aux: &super::transaction::Aux,
 ) -> Result<(), DisplayError> {
     ledger.screen.charge(R::Work, 37)?;
     if crate::aid_keys::aid_key_for_code(aid).is_none() {
@@ -371,7 +374,7 @@ pub(super) fn aid_reply(
     } else {
         Request::Field(Family::of(frame.controls.pending_read)?, aid)
     };
-    generate(frame, request, ccsid, limits, ledger, effects)?;
+    generate(frame, request, ccsid, limits, ledger, effects, aux)?;
     frame.controls.pending_read = 0;
     frame.controls.read_pending = false;
     Ok(())
@@ -383,6 +386,7 @@ pub(super) fn queued_aid(
     limits: &DisplayLimits,
     ledger: &mut Ledger,
     effects: &mut Effects,
+    aux: &super::transaction::Aux,
 ) -> Result<(), DisplayError> {
     if frame.controls.pending_aid != 0 && frame.controls.pending_read != 0 {
         frame.controls.keyboard_locked = true;
@@ -393,6 +397,7 @@ pub(super) fn queued_aid(
             limits,
             ledger,
             effects,
+            aux,
         )?;
         frame.controls.pending_aid = 0;
         super::write::preprocess(frame, frame.controls.last_cc2, ledger)?;
@@ -412,9 +417,10 @@ fn visit(
     request: Request,
     sink: &mut impl Sink,
     ledger: &mut Ledger,
+    aux: &super::transaction::Aux,
 ) -> Result<(), DisplayError> {
     match request {
-        Request::Field(family, aid) => walk(frame, family, aid, sink, ledger),
+        Request::Field(family, aid) => walk(frame, family, aid, sink, ledger, aux),
         Request::Screen(kind) => screen(frame, kind, sink, ledger),
         Request::Prefix(aid) => prefix(frame, aid, sink, ledger),
     }
@@ -513,11 +519,12 @@ pub(super) fn field_read(
     frame: &mut Frame,
     kind: u8,
     aid: u8,
-    ccsid: u32,
+    source: (u32, &super::transaction::Aux),
     limits: &DisplayLimits,
     ledger: &mut Ledger,
     effects: &mut Effects,
 ) -> Result<(), DisplayError> {
+    let (ccsid, aux) = source;
     generate(
         frame,
         Request::Field(Family::of(kind)?, aid),
@@ -525,6 +532,7 @@ pub(super) fn field_read(
         limits,
         ledger,
         effects,
+        aux,
     )
 }
 /// Screen READs intentionally expose private protocol bytes only through an owned SendRecord.
@@ -535,13 +543,22 @@ pub(super) fn screen_read(
     limits: &DisplayLimits,
     ledger: &mut Ledger,
     effects: &mut Effects,
+    aux: &super::transaction::Aux,
 ) -> Result<(), DisplayError> {
     if !matches!(kind, 0x62 | 0x64 | 0x66 | 0x68 | 0x6a | 0x6c) {
         return Err(DisplayError::UnsupportedFeature(
             UnsupportedFeature::Command,
         ));
     }
-    generate(frame, Request::Screen(kind), ccsid, limits, ledger, effects)
+    generate(
+        frame,
+        Request::Screen(kind),
+        ccsid,
+        limits,
+        ledger,
+        effects,
+        aux,
+    )
 }
 /// Common preflight keeps both formatters allocation-free until all body/record/effect owners and work are reserved.
 fn generate(
@@ -551,12 +568,13 @@ fn generate(
     limits: &DisplayLimits,
     ledger: &mut Ledger,
     effects: &mut Effects,
+    aux: &super::transaction::Aux,
 ) -> Result<(), DisplayError> {
     super::text::translate(frame, ccsid, ledger)?;
     super::write::finalize(frame, ledger)?;
     let before = ledger.screen.used(R::Work);
     let mut count = Count { len: 0, limits };
-    visit(frame, request, &mut count, ledger)?;
+    visit(frame, request, &mut count, ledger, aux)?;
     let work = ledger
         .screen
         .used(R::Work)
@@ -576,7 +594,7 @@ fn generate(
             bytes: Vec::with_capacity(len),
             len,
         };
-        visit(frame, request, &mut emit, ledger)?;
+        visit(frame, request, &mut emit, ledger, aux)?;
         if emit.bytes.len() != len {
             return Err(DisplayError::ReplyCapacity);
         }
@@ -722,7 +740,16 @@ mod tests {
             };
             let mut l = Ledger::new(s.limits, 0).unwrap();
             let mut effects = Effects::new();
-            field_read(&mut s.frame, kind, aid, 37, &s.limits, &mut l, &mut effects).unwrap();
+            field_read(
+                &mut s.frame,
+                kind,
+                aid,
+                (37, &crate::datastream::transaction::Aux::default()),
+                &s.limits,
+                &mut l,
+                &mut effects,
+            )
+            .unwrap();
             assert_eq!(
                 body(effects),
                 expected_body(row),
@@ -768,7 +795,7 @@ mod tests {
                     &mut s.frame,
                     0x72,
                     0,
-                    ccsid,
+                    (ccsid, &crate::datastream::transaction::Aux::default()),
                     &s.limits,
                     &mut l,
                     &mut effects,
@@ -799,7 +826,16 @@ mod tests {
         s.frame.cells[2].translated = Translated::Scalar('𠀋');
         let mut l = Ledger::new(s.limits, 0).unwrap();
         let mut e = Effects::new();
-        field_read(&mut s.frame, 0x72, 0, 1399, &s.limits, &mut l, &mut e).unwrap();
+        field_read(
+            &mut s.frame,
+            0x72,
+            0,
+            (1399, &crate::datastream::transaction::Aux::default()),
+            &s.limits,
+            &mut l,
+            &mut e,
+        )
+        .unwrap();
         assert_eq!(&body(e)[3..], &[216, 64, 220, 11]);
         s.frame.fields[0].spec.max_return_bytes = Some(2);
         let mut e = Effects::new();
@@ -808,7 +844,7 @@ mod tests {
                 &mut s.frame,
                 0x72,
                 0,
-                1399,
+                (1399, &crate::datastream::transaction::Aux::default()),
                 &s.limits,
                 &mut Ledger::new(s.limits, 0).unwrap(),
                 &mut e
@@ -822,7 +858,7 @@ mod tests {
             &mut s.frame,
             0x72,
             0,
-            1399,
+            (1399, &crate::datastream::transaction::Aux::default()),
             &s.limits,
             &mut Ledger::new(s.limits, 0).unwrap(),
             &mut e,
@@ -836,7 +872,7 @@ mod tests {
             &mut s.frame,
             0x72,
             0,
-            1399,
+            (1399, &crate::datastream::transaction::Aux::default()),
             &s.limits,
             &mut Ledger::new(s.limits, 0).unwrap(),
             &mut e,
@@ -850,7 +886,7 @@ mod tests {
                 &mut s.frame,
                 0x72,
                 0,
-                1399,
+                (1399, &crate::datastream::transaction::Aux::default()),
                 &s.limits,
                 &mut Ledger::new(s.limits, 0).unwrap(),
                 &mut e
@@ -933,7 +969,7 @@ mod boundary_tests {
                 &mut s.frame,
                 kind,
                 aid,
-                37,
+                (37, &crate::datastream::transaction::Aux::default()),
                 &s.limits,
                 &mut Ledger::new(s.limits, 0).unwrap(),
                 &mut e,
@@ -977,7 +1013,7 @@ mod boundary_tests {
                 &mut s.frame,
                 kind,
                 aid,
-                37,
+                (37, &crate::datastream::transaction::Aux::default()),
                 &s.limits,
                 &mut Ledger::new(s.limits, 0).unwrap(),
                 &mut e,
@@ -1014,7 +1050,7 @@ mod boundary_tests {
                     &mut s.frame,
                     0x72,
                     0,
-                    37,
+                    (37, &crate::datastream::transaction::Aux::default()),
                     &limits,
                     &mut Ledger::new(limits, 0).unwrap(),
                     &mut e,
@@ -1039,7 +1075,7 @@ mod boundary_tests {
                 &mut s.frame,
                 0x72,
                 0,
-                37,
+                (37, &crate::datastream::transaction::Aux::default()),
                 &limits,
                 &mut Ledger::new(limits, 0).unwrap(),
                 &mut e,
@@ -1065,7 +1101,7 @@ mod boundary_tests {
                 &mut s.frame,
                 0x72,
                 0,
-                37,
+                (37, &crate::datastream::transaction::Aux::default()),
                 &limits,
                 &mut Ledger::new(limits, 0).unwrap(),
                 &mut Effects::new()
@@ -1101,7 +1137,7 @@ mod boundary_tests {
                 &mut s.frame,
                 0x72,
                 0,
-                37,
+                (37, &crate::datastream::transaction::Aux::default()),
                 &s.limits,
                 &mut Ledger::new(s.limits, 0).unwrap(),
                 &mut e,
@@ -1146,7 +1182,7 @@ mod boundary_tests {
                 &mut s.frame,
                 0x72,
                 0,
-                37,
+                (37, &crate::datastream::transaction::Aux::default()),
                 &s.limits,
                 &mut Ledger::new(s.limits, 0).unwrap(),
                 &mut e,
@@ -1159,7 +1195,7 @@ mod boundary_tests {
             &mut s.frame,
             0x83,
             0,
-            37,
+            (37, &crate::datastream::transaction::Aux::default()),
             &s.limits,
             &mut Ledger::new(s.limits, 0).unwrap(),
             &mut e,
@@ -1173,7 +1209,7 @@ mod boundary_tests {
                 &mut s.frame,
                 0x83,
                 0,
-                37,
+                (37, &crate::datastream::transaction::Aux::default()),
                 &s.limits,
                 &mut Ledger::new(s.limits, 0).unwrap(),
                 &mut e

@@ -28,7 +28,8 @@ impl Default for DisplayLimits {
             max_saved_bytes: 60000,
             max_reply_bytes: 65535,
             max_retained_bytes: 2 * 1024 * 1024,
-            max_working_bytes: 4 * 1024 * 1024,
+            // A suspended 27x132 Sysreq keeps one cumulative ledger through 130 inputs (native-display-input D50).
+            max_working_bytes: 32 * 1024 * 1024,
         }
     }
 }
@@ -115,6 +116,19 @@ impl Ledger {
             input: 0,
             retained_aux: 0,
         })
+    }
+    /// Internal owners use the same immutable limits when reconciling actual retained auxiliaries.
+    pub(super) fn limits(&self) -> DisplayLimits {
+        self.limits
+    }
+    /// Synthetic verification reads only cumulative resource metadata, never protocol bytes or field values.
+    #[cfg(test)]
+    pub(in crate::datastream) fn usage(&self) -> (usize, usize, usize) {
+        (
+            self.working,
+            self.screen.used(crate::screen::error::ScreenResource::Work),
+            self.input,
+        )
     }
     /// Proposed retained auxiliaries are message cells, one deferred saved response and one shared tape, not temporary allocations.
     pub(super) fn set_aux(&mut self, bytes: usize) {

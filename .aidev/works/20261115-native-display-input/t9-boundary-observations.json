@@ -1,0 +1,9 @@
+{
+  "fixture": "crates/tn5250/tests/data/display-sysreq-boundary.json",
+  "rows": 24,
+  "repeat_equal": true,
+  "sha256": "46c15722b574074684f4acd4c56b855e5b775b7891269086616f1f7f5725351e",
+  "scope": "Synthetic unconnected 2geometry x2CCSID(37/939) x3messageRow(1,2,last) x2key/helper routes; two fresh JVM. No credentials, timing, host or GUI claim.",
+  "setup": "CU/CUALT selects geometry, initial_body in row includes SOH4 message-row. Source Sysreq key/helper then Reset key/helper. Positions are row-relative offsets, before/overlay/after sample same5slots.",
+  "primary": "PS5250.addFieldToFFT3595-3615 increments SBA then writes attribute20 at start+displayLength when insideSize/empty/notborder. Blank Sysreq row always satisfies under supported neutral-grid scope."
+}

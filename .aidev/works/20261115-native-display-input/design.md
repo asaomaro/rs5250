@@ -73,13 +73,13 @@ Frame controlsへ`master_mdt`/`field_exited`/`error_help`/Sysreq関連の必要�
 Sysreqは`DisplayState`が`Option<SysreqSnapshot>`を一つ持つ。Snapshotはactive+実inactiveのPhysicalCell、global fieldsとnavigation、geometry、home/cursor/insert/lockの選択subsetを所有する。ネット保存やWECのSavedMessageとは異なるowner。二重Sysreqは二つ目を作らず、message/pendingとの重なりを黙ってoverwriteしない。受信/ack/inputすべてのtrial/retained/working計上へ結線する。
 
 ### 予算
-DisplayLimitsへ`max_reply_bytes`（既定65535、header込み、hard上限も65535）/DisplayResource::ReplyBytesを追加する。0をdefaultへ読み替えない。既存InputBytesはCharacter UTF8 byte数、Commandsは1入力操作を消費する。キーの操作でもCommands=0ならclone前に拒否する。
+DisplayLimitsへ`max_reply_bytes`（既定65535、header込み、hard上限も65535）/DisplayResource::ReplyBytesを追加する。0をdefaultへ読み替えない。D50により累積Working既定は32 MiB（27x132の正常130文字を同一pending予算で完走）。明示0/小上限とcounter非返却は維持する。既存InputBytesはCharacter UTF8 byte数、Commandsは1入力操作を消費する。キーの操作でもCommands=0ならclone前に拒否する。
 
 Workは入力欄探索/幅判定/全てのcount/emit/シフト/検査/投影を累積する。Workingは元retained＋trial Frame/message/Sysreq clone＋EditPlan/codec結果/返信/header/effect置換/投影の同時所有をreserve前検査する。drop後も同一callの予約を返さない。Retainedはcommit後に残るFrame+message+pending tape/partial+Sysreq snapshotを一度ずつ数える。入力結果/effects/Screenはcaller所有として次callのretainedへ入れない。
 
 ## 振る舞いの詳細
 ### 一操作の試行
-1. pending continuation中は固定Busy。新入力を旧tapeへ混ぜない。SessionがResetをmessage ackへ割当てるかは後続契約である
+1. ~~全pending continuation中は固定Busy~~という一般化はF102/D46で撤回。通常messageは固定Busy、Sysreq待機WTDだけは既存累積Ledgerで入力し、解除後に同trialで続きを再開する。typed入力を旧tapeへ連結せず、header/WCC/既読command/effectを再処理しない
 2. 入力長/操作数/位置を借用状態でpreflight。元retainedを計算し単一Ledgerを開始。private状態/必要auxをscratchへclone
 3. lock→help→error gate。locked中はInsert切替/Sysreq/Attentionを許す。Resetはerror_mode時だけlock gateを通す。help中はReset/方向キーのみ解除して進み、それ以外はIgnored(AwaitingHelp)。通常locked拒否はIgnored(Locked)。error_mode中の文字/編集抑止はIgnored(HostError)+Alarmとし、他actionはHelpを除きmessageを解除して続ける（F95/D42）
 4. 操作をplan/validateし、正常ならscratchへ適用。~~Operator拒否は元の入力値/型/role/MDTを維持した状態に、sourceで観測したcursor/error-help効果だけを適用する~~という全操作共通の解釈はF76/D35で訂正する。文字そのもののplan拒否は旧値/型/role/MDTを保持する（D7）。文字受理後の完了・離脱拒否は、その受理済みcandidateを保持してcursor/error-helpを適用する（D35）。局所plan失敗で既存Either欄を消さない
@@ -109,9 +109,9 @@ FieldExit/Plus/Minusはmandatory-entry(33)/fill(20)/minus条件(22)/SOSI位置(1
 ### AID・Sysreq・error
 - 既存AidKeyのexact byteを使う。F1–F24/PageUp/PageDown/Enterは欄完了検査、SOH-PF maskはglobal mandatory7の通知だけを免除し、先行helperのcursor/processed更新とcurrent欄の検査は保持する。AID32はsigned/right-zero/right-blank未完了に限定し、explicit exit bit単独を含めない（F101/D45）。一部special Aidはcursor/AIDのみ。Clear/PA/Help/Print/RecordBackspace、Attention/TestRequestのheaderはF25とDS.sendAidを目標にする
 - 通常AIDはREAD無しならpending_aidへ保持しlock。READ有りならそのkindの完全返信を生成してpending_read/read_pendingを解除する。F24のfooterはpendingAidをflushした後にWCC2を進め、READ以降のcommandを返信元にしない
-- error_mode中Helpはerror-help packetを作る。WECのIC/属性を除いた自身の命令payloadの先頭最大4byteはprivate message保存とは別の固定4byteへ保持し、不足は0で補い、先頭ESCでは旧値を保つ。後続commandを盲読せず、公開応答/Debug/savev2には出さない（F96/D43）。Reset/方向はsourceのerror解除と保存message subset復帰を行う。cooperative continuationがあるときは上記Busy/ack契約を優先し、復帰subsetを黙って変更しない
+- error_mode中Helpはerror-help packetを作る。WECのIC/属性を除いた自身の命令payloadの先頭最大4byteはprivate message保存とは別の固定4byteへ保持し、不足は0で補い、先頭ESCでは旧値を保つ。後続commandを盲読せず、公開応答/Debug/savev2には出さない（F96/D43）。Reset/方向はsourceのerror解除と保存message subset復帰を行う。cooperative continuationがあるときはD46のMessage/Sysreq理由別契約を優先し、復帰subsetを黙って変更しない
 - Sysreqは全frame snapshotを一つ確保後message rowに一時入力欄を作りunlock。Enterは末尾null除去/内部null→spaceのSysreq bodyをflag1=4/opcode0で送り、元frame/FFT/cursor/home/insert/lockを復元する。Resetは送らず復元。他Aidは元画面を復元してoperator6/error-helpへ進む
-- Sysreq中の新CU/WECは原典の順にSysreqを戻してから処理。通常WTD/READは一時frameを対象とする。Sysreq/通常messageの重なりでsnapshotを上書きしない。全復帰でPhysicalCellを保存しsourceのUnicode role喪失を再現しない
+- Sysreq中の新CU/WECは原典の順にSysreqを戻してから処理。~~通常WTD/READは一時frameを即時対象とする~~という初期判断はF102–F104で撤回。WTDはSysreq解除まで待機し、READは現在physical＋resolved DS host formatを使う。Sysreq/通常messageの重なりでsnapshotを上書きしない。全復帰でPhysicalCellを保存しsourceのUnicode role喪失を再現しない
 
 ### READ返信
 原則pure logical GDS（IAC二重化/EOR無し）をEffect::SendRecord(Bytes)へ返す。kindごとにcountしてmax_reply_bytes/working/work/effectを検査後、exact-capacityでemitする。GDS headerにはincoming opcode/flag2=0x80を保ち、field返信はcursor row/column（1-based）+AIDを先行する。special flag1返信はopcode0。header/dataにFFがあってもTelnet ownerで一度escapeする。
@@ -164,3 +164,8 @@ mandatory/mode/hidden/span/MDT/途中READ/WCC/保存partial/Sysreq/continue/予�
 
 ## 複雑度の自己評価
 私有state/編集/READ/保存/継続/予算の境界を跨ぐためarchitectureを実施する。state復元subset、shared trial、exact binary layout、count/emitの割当責務を確定し、tasksを直列の意味ある検証単位へ分解する。これだけで全移行や親T10を完了にしない。
+
+
+### T9で原典/実測により訂正した所有境界
+
+F102–F106/D46–D49を現行仕様とする。ProgressはAwaitingSystemRequestResponseを追加し、Sysreq待機入力だけ累積transactionへ参加する。FormatTable(fields/navigation/cursorMove)とHostFormat三態を使い、PS編集表とDS返信表の参照関係を維持する。Sysreq復帰はcurrent geometryを維持して実physicalをspliceし、新tailを捏造しない。current/snapshot/Detachedの非表示宣言を投影へunionし、active外metadataはprivateに保持する。nativeSaved v2は復元先の実physicalを根拠にglobal metadataを検査し、未訪問tailを要求する復元は拒否する。

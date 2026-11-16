@@ -58,7 +58,7 @@ ACSの正常な自己復元で末尾Four/Unicode unitやrow1defaultの非表示�
 | native saved payload bytes | 60000 |
 | complete reply bytes（header込み） | 65535 |
 | retained bytes | 2 MiB |
-| working bytes | 4 MiB |
+| working bytes | 32 MiB |
 | Screen cells/fields | 16384 / 1024 |
 | Screen raw bytes/text bytes/query bytes/matches | 65536 / 65536 / 16384 / 16384 |
 | shared Work | 8388608 |

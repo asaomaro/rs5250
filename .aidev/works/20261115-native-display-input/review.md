@@ -23,6 +23,10 @@
 
 - T8 R1/R2: ともにCHECK ok / FINDINGS0。公開単一transaction、gate/processed/SOH footer、AID/queue/完全返信、ErrorText/Reset、予算/秘匿と数値fixtureを別contextで点検。R1後のroot一次訂正F101/D45と変異coverage補強もR2で点検。Source実測/394テスト/14変異は独立点検の件数へ加算しない
 
+- [must][conv:-] T9 R1 `input/dispatch.rs::DisplayState::input`: pending Sysreqの座標/単call予算preflightまでContinuationFailedへ変換した。形検査とper-call limitを候補開始前/致命変換外へ移動。新回帰で座標InvalidPosition、InputBytes0、Commands0の元分類・pending counters/status保持・その後X/Enter成功を確認。rootが旧実装red→修正greenを確認済み
+
+- T9 R2: CHECK ok / FINDINGS0。R1 preflight修正/後続再開、D46–D50/18新試験と13変異補強を含むT9差分の正確性/規約適合を別contextで点検。全体要件/実機/WindowsはT10と正式工程へ残す
+
 ## 全体レビュー
 未実施。
 

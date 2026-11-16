@@ -255,7 +255,11 @@ pub(super) fn effective_input_len(
     spec: &FieldSpec,
     ledger: &mut Ledger,
 ) -> Result<usize, DisplayError> {
-    effective_input_len_from(spec, |at| frame.cells.get(at).map(|c| c.translated), ledger)
+    effective_input_len_from(
+        spec,
+        |at| frame.physical(at).ok().map(|c| c.translated),
+        ledger,
+    )
 }
 /// Editing checks a proposed bounded slice through this same kernel before committing its cells.
 pub(super) fn effective_input_len_from(
@@ -321,13 +325,13 @@ fn set_marker(
     preserve_mdt: bool,
     ledger: &mut Ledger,
 ) -> Result<(), DisplayError> {
-    let old = *frame.cells.get(at).ok_or(DisplayError::InvalidFrame)?;
+    let old = frame.physical(at)?;
     ledger.screen.charge(R::Work, 1)?;
     if old.dbcs != super::frame::DbcsRole::None {
         super::text::track(frame, 0, frame.cells.len() - 1)?;
     }
     let marker = DisplayAttribute::new(host).ok();
-    frame.cells[at] = PhysicalCell {
+    *frame.physical_mut(at)? = PhysicalCell {
         host,
         unicode: old.unicode,
         translated: super::frame::Translated::Scalar(' '),
@@ -352,8 +356,8 @@ fn initialize_dbcs(frame: &mut Frame, id: usize, ledger: &mut Ledger) -> Result<
         }
         DbcsType::Pure => {
             ledger.screen.charge(R::Work, 2)?;
-            frame.cells[field.start].nls = Some(super::frame::NlsMarker::Begin);
-            frame.cells[field.start + len - 1].nls = Some(super::frame::NlsMarker::End);
+            frame.physical_mut(field.start)?.nls = Some(super::frame::NlsMarker::Begin);
+            frame.physical_mut(field.start + len - 1)?.nls = Some(super::frame::NlsMarker::End);
             super::text::set_pairs(frame, field.start, len, ledger)?;
         }
         _ => (),
@@ -387,10 +391,10 @@ pub(super) fn restore_fields(frame: &mut Frame, ledger: &mut Ledger) -> Result<(
             }
         } else {
             let at = spec.start - 1;
-            set_marker(frame, at, frame.cells[at].host, true, ledger)?;
-            frame.cells[at].dbcs = field_role(spec.dbcs);
+            set_marker(frame, at, frame.physical(at)?.host, true, ledger)?;
+            frame.physical_mut(at)?.dbcs = field_role(spec.dbcs);
             if spec.ffw.raw() & 0x0800 != 0 {
-                frame.cells[at].input_mdt = true;
+                frame.physical_mut(at)?.input_mdt = true;
                 frame.controls.master_mdt = true;
             }
         }

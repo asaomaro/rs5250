@@ -312,7 +312,7 @@ fn continuation_is_owned_busy_atomic_and_does_not_flush_deferred_wcc() {
             Err(DisplayError::Truncated { .. })
         ));
         assert!(s.pending.is_none());
-        assert!(s.message.is_some());
+        assert!(s.aux.message.is_some());
     }
 }
 /// Multiple waits share one tape and cumulative limits while output Cells remains a per-projection bound.
@@ -349,7 +349,7 @@ fn repeated_waits_reuse_tape_but_do_not_reset_work_commands_or_effects() {
     assert!(matches!(error, DisplayError::ContinuationFailed { .. }));
     assert!(s.frame.cells == before.into_boxed_slice());
     assert_eq!(s.pending.as_ref().unwrap().tape.as_ptr(), before_offset);
-    assert!(s.message.is_some());
+    assert!(s.aux.message.is_some());
     let mut s = state();
     s.limits.max_commands = 3;
     s.apply_record(&bytes).unwrap();
@@ -362,7 +362,7 @@ fn repeated_waits_reuse_tape_but_do_not_reset_work_commands_or_effects() {
             }
         })
     ));
-    assert!(s.message.is_some());
+    assert!(s.aux.message.is_some());
     let mut s = state();
     s.limits.max_commands = 0;
     assert!(matches!(
@@ -382,7 +382,7 @@ fn message_boundaries_refuse_nested_truncated_and_geometry_changes() {
             s.apply_record(&rec(&body)),
             Err(DisplayError::Truncated { .. })
         ));
-        assert!(s.message.is_none());
+        assert!(s.aux.message.is_none());
     }
     s.apply_record(&rec(&[4, 33, 240, 240, 240, 241])).unwrap();
     assert!(matches!(
@@ -397,11 +397,11 @@ fn message_boundaries_refuse_nested_truncated_and_geometry_changes() {
         Err(DisplayError::InvalidAddress { .. })
     ));
     assert_eq!(s.frame.cells.len(), 1920);
-    assert!(s.message.is_some());
+    assert!(s.aux.message.is_some());
     s.apply_record(&rec(&[4, 80])).unwrap();
-    assert!(s.message.is_some());
+    assert!(s.aux.message.is_some());
     s.apply_record(&rec(&[4, 64])).unwrap();
-    assert!(s.message.is_none());
+    assert!(s.aux.message.is_none());
 }
 
 /// Flat saved regions cross rows; last-row starts clamp both writes and restore to the same position.
@@ -428,7 +428,7 @@ fn saved_nonempty_message_regions_and_control_lifetimes() {
         assert!(matches!(&a.effects[..], [Effect::ErrorMessage(true)]));
         let m = &row["message"];
         assert_eq!(
-            s.message.as_ref().unwrap().position,
+            s.aux.message.as_ref().unwrap().position,
             m["messagePosition"].as_u64().unwrap() as usize
         );
         assert_eq!(s.frame.controls.home, 82);
@@ -447,11 +447,11 @@ fn saved_nonempty_message_regions_and_control_lifetimes() {
             0 => (),
             1 => {
                 s.apply_record(&rec(&[4, 80])).unwrap();
-                assert!(s.message.is_some());
+                assert!(s.aux.message.is_some());
             }
             2 => {
                 s.apply_record(&rec(&[4, 64])).unwrap();
-                assert!(s.message.is_none());
+                assert!(s.aux.message.is_none());
                 continue;
             }
             3 => {
@@ -580,7 +580,7 @@ fn continuation_work_and_working_limits_preserve_the_waiting_state() {
         })
     ));
     assert!(s.frame.cells == old.into_boxed_slice());
-    assert!(s.message.is_some());
+    assert!(s.aux.message.is_some());
 }
 
 /// A read-immediate GDS prelude emits once before a message wait and never repeats on ack/resume.

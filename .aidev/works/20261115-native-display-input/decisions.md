@@ -254,3 +254,43 @@ round2のmust1では、欄startが受信Fourの中にあるとEraseField/Input�
 - 決定: AID ownerの32条件はmodifiedかつsigned/right-zero/right-blank、未ready/未field_exited/非auto_enterへ限定する。explicit field-exit bit単独を追加しない。共通Ffw helperと入力完了側の責務は保持する
 - 理由 / 代替案: 同じ「exit」という語でも判定範囲を同一視せず、Sourceの実条件を正典にする。PF/prefix AIDはcurrent検査を免除しない。Node互換や新規製品設定は追加しない
 - 影響: T8 AID/40数値契約/変異のPA current検査、design/researchへ同期。初回mutの実coverage穴はzero-padding以前値/受理後projection rollbackも独立試験で補強し、無効な先頭ESC変異は実際に到達する空owned保持分岐へ差し替える
+
+
+## D46: Sysreq待機WTDだけは入力と同じ累積transactionで再開する
+
+- 背景: F102の原典/2fresh×2host入口で、WTDがSysreq解除を待ち、その間X/Enterを受理してから再開すると確定。旧「WTDはoverlayを即時対象」「全pending入力Busy」はこの事実に反するため破棄する
+- 決定: private Wait/PendingへMessage/Sysreq理由を持ち、ProgressへAwaitingSystemRequestResponseを追加する。通常Message pendingと新recordは既存Busy。Sysreq pendingだけはInputBytes/Commands/Work/Working/Effectsを既存Ledgerへ累積してoverlay入力を受ける。snapshot解除前は同じArc/tapeoffset/既読WCC/partialを保持、解除後だけ同trialで旧WTDと後続commandを再開する
+- 理由 / 代替案: 新入力byteを旧tapeへ連結せず、header/prelude/WCC既読/command課金や過去effectsを再実行しない。caller側の再送・別queue・別transactionで解決するとeffect重複や順序逆転を招く。Sysreq待機の試行開始後のErrは既存固定ContinuationFailedで候補全rollback、形/通常Busy preflightは既存分類を保持する
+- 影響: apply/ack/inputの再開核、status/progress、予算/retained、probe exhaustiveness、T9 taskcheck/正式reviewへ反映。上流doccheck既定2roundを超えて再依頼せず、一次で誤りを確定してcoding内で規則訂正を記録する。これは旧Node互換や新ユーザー設定の追加ではない
+
+## D47: PS inputとDS host formatのaliasを一意native ownerで表す
+
+- 背景: F103/F104はSysreq/CF/READ/NetRestore/PS-only復帰でDS≠PSの実出力差を確定した。Frame.fieldsを無条件に共有/同期する初期構造では再現しない
+- 決定: FormatTableはfields/navigation/cursor_move_inputをまとめ、HostFormatはCurrent/SysreqSnapshot/Detached(FormatTable)の三態。aliasは借用で表し、表は一度だけ所有する。openはCurrent→Snapshot、CF/SOHはresolved DS表、SF/WCC1/editor/projection metadataはcurrentPS表。NetRestore/CU/WEC/Enter senderの明示箇所だけDS同期し、PS-only復帰で必要な旧current表はDetachedへmoveする
+- 理由 / 代替案: Rc/ID arena/古い本文cacheや複製表を増やさず、既存snapshot/current/必要時Detachedの実配列を一度だけcount/cloneする。READのcount/emitは同じborrowed host tableと現在physicalを使う。senderの一時Frame swapは使わない。未対応nonzero resequenceは今回拡張せず常0という既存範囲を保つ
+- 影響: Frame/transaction Aux/control/write/field/reply/saved/inputのpaired ownerと予算/秘匿を同期。ErrorTextはlive Controlsのまま、native save v2へSysreq/HostFormat状態を追加しない
+
+## D48: Sysreq復帰はcurrent geometryと実physical ownershipを守る
+
+- 背景: F105はcurrent geometry維持・inactive G損失・growth時Source例外を確定。snapshot Frame丸ごとの置換はcurrent geometryと新visited tailを失うので撤回する
+- 決定: 復帰はcurrent geometryを保ち、snapshotの全実physical prefixを戻して、その外のcurrent visited tailを保持するbounded splice。geometry縮小で外へ出たglobal metadataは実physical boundでprivateに保持、公開metadataは全宣言がactive内の欄だけ、非表示範囲はactiveへclip。active外caret/書込の拒否は緩めない
+- 理由 / 代替案: Source inactive情報欠落だけをD7原則で修正し、未訪問tailをNullで捏造しない。normal snapshot→alternate currentの通常復帰はSource例外対応としてInvalidAddress/atomic rollback。CU/CUALTは先にSysreqを戻して指定target geometryをclearする限定回復で、一般復帰へ黙って拡げない
+- 影響: field shapeはpublic Geometry契約を変えずprivate physical-bound核を共有。native save v2の48/12/17形式は維持し、global metadataは復元後に実在するmax(destination physical,payload active)でborrowed検査する。inactive本文を追加せず、未訪問fresh1920 ownerへinactive欄を要求するpayloadはInvalidSavedPayload。文脈依存のself-saveを架空の独立portable snapshotと称さない
+
+## D49: retained formatの非表示宣言を現在の投影へunionする
+
+- 背景: SysreqでPS表をoverlayに置換しても元physicalが残るので、retained original/Detached宣言を無視すると非表示値を公開し得る。rootの「公開Screen全欄mask」という発言はprobeとの混同であり、現物はnonDisplay規則だった
+- 決定: currentPS/snapshot/Detachedの現在実在するnonDisplay宣言をborrowでunionし、active clipとwhole-glyph閉包をcount/emit/全publicationへ共通適用する。開始時範囲をCF後も永久保持する新履歴taint/Range袋は作らない。CFで廃止された宣言は既存契約どおり参照しない
+- 理由 / 代替案: 既存nonDisplayとcurrent属性という境界を具体化し、旧NodeやUI互換のための新stateを足さない。probeの全宣言digest maskは別責務で、T10で観測側が既に受け取ったpre-Sysreq metadataを有界保持してunionする。raw getterを追加しない
+- 影響: DisplayState.screen/receive/input/ackのpaired投影、全snapshot/span canary、予算境界をT9で検証。probe全欄unionの未実装をT9完了と混同しない
+
+### F108記録訂正（既存D9自体は変更しない）
+
+rootがSaveOwner fixture mode1をsave前true→restorefalseと説明したが、実際のsource recipeはXをseedせず、before/after_save/after_restoreは全てfalseだった。author照会後にfixture全modeを再確認して当説明を撤回し、research/metadataへ取消記録を同期した。Source数値を変更せず、この12行に存在しないmaster差をparity除外へ加算しない。D9のnative保存Master保持という一般契約は別の既存根拠に依拠し、当誤説明を根拠にしない。
+
+## D50: 累積Workingの既定を32 MiBへ引き上げる
+
+- 背景: F109の正常な27x132上書き130文字を同じpending Ledgerで実行すると、旧4 MiBは19文字目（zero-based18）でWorkingBytesを超える。拒否直前はWorking4,074,715、Work681,853、InputBytes33。明示128 MiBで130文字直後/Enter前はWorking27,262,747、Work4,746,897、InputBytes145だった。これはsynthetic内部カウンタでRSS/最大同時常駐量や速度の実測ではない
+- 決定: DisplayLimits既定max_working_bytesを32 MiBにする。32 MiBで130文字＋Enter＋同record再開まで成功する契約を要求する。明示的小上限・0は引き続き有効で、累積counterのreset/refundや上限無視は導入しない
+- 理由 / 代替案: 旧4 MiBではSource正常操作を完了できない。pending解除まで同じ予算で原子性を守るD46は維持し、測定された通常130文字を包む有限な2の冪を選んだ。任意geometry/無制限回数の成功やRSS32 MiBを保証する判断ではない
+- 影響: limits既定とnative display手順の上限表を同期。T9の正常130文字・明示128 MiB・小上限rollbackを検証し、独立taskcheckで規則変更を点検する。Work/Retained等の既定は変更しない

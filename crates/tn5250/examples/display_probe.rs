@@ -380,6 +380,8 @@ fn run(input: Input) -> Result<Vec<u8>> {
                         json!(match applied.progress {
                             Progress::Complete => "complete",
                             Progress::AwaitingMessageAck => "awaiting_message_ack",
+                            Progress::AwaitingSystemRequestResponse =>
+                                "awaiting_system_request_response",
                         }),
                     );
                     map.insert("effects".into(), effects(&applied.effects));

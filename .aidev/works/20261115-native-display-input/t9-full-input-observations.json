@@ -1,0 +1,10 @@
+{
+  "fixture": "crates/tn5250/tests/data/display-sysreq-full-input.json",
+  "cases": 4,
+  "steps": 520,
+  "repeat_equal": true,
+  "sha256": "b7dd6378657a672323d9324682cb8924721a12b7ff0846c3fa0a0291d76463f0",
+  "scope": "Synthetic alternate27x132, ccsid37, overwrite/insert xGDS/direct background WTD, two fresh JVM. Four sequence cases have130steps each, not520 test passes. No communication, credentials or performance claim.",
+  "setup": "Configured alt model5, CUALT; WTD [4,17,0,8,17,1,2,29,64,0,32,0,4,193,194,0,0,19,1,3,4,66,0,0]. Optional insert toggle, Sysreq key. Owned worker WTD [4,17,0,8,194] waits; main types130 A then Enter; bounded2s wait/join.",
+  "expected": "Overwrite130 accepted, cursor wraps3433, Sysreq true until Enter; flag4 body130 C1 bytes. Insert reaches operator18 at position129, restores snapshot and leaves Help true; later Enter is suppressed. Saved cursor/input2 and physical B after background WTD are measured."
+}

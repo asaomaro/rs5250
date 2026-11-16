@@ -1,0 +1,7370 @@
+[
+  {
+    "geometry": 0,
+    "ccsid": 37,
+    "row": 1,
+    "route": 0,
+    "initial_body": [
+      4,
+      17,
+      0,
+      8,
+      1,
+      4,
+      16,
+      0,
+      0,
+      1,
+      17,
+      1,
+      2,
+      29,
+      64,
+      0,
+      32,
+      0,
+      4,
+      193,
+      194,
+      0,
+      0,
+      19,
+      1,
+      3,
+      4,
+      66,
+      0,
+      0
+    ],
+    "positions": [
+      0,
+      1,
+      77,
+      78,
+      79
+    ],
+    "before": {
+      "HostPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        224,
+        192,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "overlay": {
+      "HostPlane": [
+        52,
+        0,
+        0,
+        0,
+        32
+      ],
+      "TextPlane": [
+        32,
+        0,
+        0,
+        0,
+        32
+      ],
+      "FieldPlane": [
+        192,
+        0,
+        0,
+        0,
+        224
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "control": {
+      "base": {
+        "HostPlane": [
+          52,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "TextPlane": [
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "FieldPlane": [
+          192,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 1,
+        "locked": false,
+        "masterMDT": false,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": true,
+        "pending_read": 66,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            1,
+            78,
+            16384,
+            false
+          ]
+        ]
+      },
+      "rows": 24,
+      "cols": 80,
+      "sysreq_mode": true,
+      "error_during_sysreq_mode": false,
+      "SaveErrorDuringSysreqKeyboardLocked": false,
+      "homePos": 1,
+      "insertMode": false,
+      "currSBA": 6,
+      "prevcursorSBA": 0,
+      "MsgLinePos": 0,
+      "SOH_msgline_num": 1,
+      "WTD_IC_addr": 2,
+      "WTD_MC_addr": -1,
+      "SOH_Byte5": 0,
+      "SOH_Byte6": 0,
+      "SOH_Byte7": 0,
+      "ds_ps_same_fft": false,
+      "message_host": [
+        52,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "after": {
+      "HostPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        224,
+        192,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    }
+  },
+  {
+    "geometry": 0,
+    "ccsid": 37,
+    "row": 1,
+    "route": 1,
+    "initial_body": [
+      4,
+      17,
+      0,
+      8,
+      1,
+      4,
+      16,
+      0,
+      0,
+      1,
+      17,
+      1,
+      2,
+      29,
+      64,
+      0,
+      32,
+      0,
+      4,
+      193,
+      194,
+      0,
+      0,
+      19,
+      1,
+      3,
+      4,
+      66,
+      0,
+      0
+    ],
+    "positions": [
+      0,
+      1,
+      77,
+      78,
+      79
+    ],
+    "before": {
+      "HostPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        224,
+        192,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "overlay": {
+      "HostPlane": [
+        52,
+        0,
+        0,
+        0,
+        32
+      ],
+      "TextPlane": [
+        32,
+        0,
+        0,
+        0,
+        32
+      ],
+      "FieldPlane": [
+        192,
+        0,
+        0,
+        0,
+        224
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "control": {
+      "base": {
+        "HostPlane": [
+          52,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "TextPlane": [
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "FieldPlane": [
+          192,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 1,
+        "locked": false,
+        "masterMDT": false,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": true,
+        "pending_read": 66,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            1,
+            78,
+            16384,
+            false
+          ]
+        ]
+      },
+      "rows": 24,
+      "cols": 80,
+      "sysreq_mode": true,
+      "error_during_sysreq_mode": false,
+      "SaveErrorDuringSysreqKeyboardLocked": false,
+      "homePos": 1,
+      "insertMode": false,
+      "currSBA": 6,
+      "prevcursorSBA": 0,
+      "MsgLinePos": 0,
+      "SOH_msgline_num": 1,
+      "WTD_IC_addr": 2,
+      "WTD_MC_addr": -1,
+      "SOH_Byte5": 0,
+      "SOH_Byte6": 0,
+      "SOH_Byte7": 0,
+      "ds_ps_same_fft": false,
+      "message_host": [
+        52,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "after": {
+      "HostPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        224,
+        192,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    }
+  },
+  {
+    "geometry": 0,
+    "ccsid": 37,
+    "row": 2,
+    "route": 0,
+    "initial_body": [
+      4,
+      17,
+      0,
+      8,
+      1,
+      4,
+      16,
+      0,
+      0,
+      2,
+      17,
+      1,
+      2,
+      29,
+      64,
+      0,
+      32,
+      0,
+      4,
+      193,
+      194,
+      0,
+      0,
+      19,
+      1,
+      3,
+      4,
+      66,
+      0,
+      0
+    ],
+    "positions": [
+      0,
+      1,
+      77,
+      78,
+      79
+    ],
+    "before": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "overlay": {
+      "HostPlane": [
+        52,
+        0,
+        0,
+        0,
+        32
+      ],
+      "TextPlane": [
+        32,
+        0,
+        0,
+        0,
+        32
+      ],
+      "FieldPlane": [
+        192,
+        0,
+        0,
+        0,
+        224
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "control": {
+      "base": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          194,
+          0,
+          0,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          66,
+          32,
+          32,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "FieldPlane": [
+          224,
+          192,
+          0,
+          0,
+          0,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 81,
+        "locked": false,
+        "masterMDT": false,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": true,
+        "pending_read": 66,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            81,
+            158,
+            16384,
+            false
+          ]
+        ]
+      },
+      "rows": 24,
+      "cols": 80,
+      "sysreq_mode": true,
+      "error_during_sysreq_mode": false,
+      "SaveErrorDuringSysreqKeyboardLocked": false,
+      "homePos": 81,
+      "insertMode": false,
+      "currSBA": 6,
+      "prevcursorSBA": 0,
+      "MsgLinePos": 80,
+      "SOH_msgline_num": 2,
+      "WTD_IC_addr": 2,
+      "WTD_MC_addr": -1,
+      "SOH_Byte5": 0,
+      "SOH_Byte6": 0,
+      "SOH_Byte7": 0,
+      "ds_ps_same_fft": false,
+      "message_host": [
+        52,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "after": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    }
+  },
+  {
+    "geometry": 0,
+    "ccsid": 37,
+    "row": 2,
+    "route": 1,
+    "initial_body": [
+      4,
+      17,
+      0,
+      8,
+      1,
+      4,
+      16,
+      0,
+      0,
+      2,
+      17,
+      1,
+      2,
+      29,
+      64,
+      0,
+      32,
+      0,
+      4,
+      193,
+      194,
+      0,
+      0,
+      19,
+      1,
+      3,
+      4,
+      66,
+      0,
+      0
+    ],
+    "positions": [
+      0,
+      1,
+      77,
+      78,
+      79
+    ],
+    "before": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "overlay": {
+      "HostPlane": [
+        52,
+        0,
+        0,
+        0,
+        32
+      ],
+      "TextPlane": [
+        32,
+        0,
+        0,
+        0,
+        32
+      ],
+      "FieldPlane": [
+        192,
+        0,
+        0,
+        0,
+        224
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "control": {
+      "base": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          194,
+          0,
+          0,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          66,
+          32,
+          32,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "FieldPlane": [
+          224,
+          192,
+          0,
+          0,
+          0,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 81,
+        "locked": false,
+        "masterMDT": false,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": true,
+        "pending_read": 66,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            81,
+            158,
+            16384,
+            false
+          ]
+        ]
+      },
+      "rows": 24,
+      "cols": 80,
+      "sysreq_mode": true,
+      "error_during_sysreq_mode": false,
+      "SaveErrorDuringSysreqKeyboardLocked": false,
+      "homePos": 81,
+      "insertMode": false,
+      "currSBA": 6,
+      "prevcursorSBA": 0,
+      "MsgLinePos": 80,
+      "SOH_msgline_num": 2,
+      "WTD_IC_addr": 2,
+      "WTD_MC_addr": -1,
+      "SOH_Byte5": 0,
+      "SOH_Byte6": 0,
+      "SOH_Byte7": 0,
+      "ds_ps_same_fft": false,
+      "message_host": [
+        52,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "after": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    }
+  },
+  {
+    "geometry": 0,
+    "ccsid": 37,
+    "row": 24,
+    "route": 0,
+    "initial_body": [
+      4,
+      17,
+      0,
+      8,
+      1,
+      4,
+      16,
+      0,
+      0,
+      24,
+      17,
+      1,
+      2,
+      29,
+      64,
+      0,
+      32,
+      0,
+      4,
+      193,
+      194,
+      0,
+      0,
+      19,
+      1,
+      3,
+      4,
+      66,
+      0,
+      0
+    ],
+    "positions": [
+      0,
+      1,
+      77,
+      78,
+      79
+    ],
+    "before": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "overlay": {
+      "HostPlane": [
+        52,
+        0,
+        0,
+        0,
+        32
+      ],
+      "TextPlane": [
+        32,
+        0,
+        0,
+        0,
+        32
+      ],
+      "FieldPlane": [
+        192,
+        0,
+        0,
+        0,
+        224
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "control": {
+      "base": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          194,
+          0,
+          0,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          66,
+          32,
+          32,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "FieldPlane": [
+          224,
+          192,
+          0,
+          0,
+          0,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 1841,
+        "locked": false,
+        "masterMDT": false,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": true,
+        "pending_read": 66,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            1841,
+            1918,
+            16384,
+            false
+          ]
+        ]
+      },
+      "rows": 24,
+      "cols": 80,
+      "sysreq_mode": true,
+      "error_during_sysreq_mode": false,
+      "SaveErrorDuringSysreqKeyboardLocked": false,
+      "homePos": 1841,
+      "insertMode": false,
+      "currSBA": 6,
+      "prevcursorSBA": 0,
+      "MsgLinePos": 1840,
+      "SOH_msgline_num": 24,
+      "WTD_IC_addr": 2,
+      "WTD_MC_addr": -1,
+      "SOH_Byte5": 0,
+      "SOH_Byte6": 0,
+      "SOH_Byte7": 0,
+      "ds_ps_same_fft": false,
+      "message_host": [
+        52,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "after": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    }
+  },
+  {
+    "geometry": 0,
+    "ccsid": 37,
+    "row": 24,
+    "route": 1,
+    "initial_body": [
+      4,
+      17,
+      0,
+      8,
+      1,
+      4,
+      16,
+      0,
+      0,
+      24,
+      17,
+      1,
+      2,
+      29,
+      64,
+      0,
+      32,
+      0,
+      4,
+      193,
+      194,
+      0,
+      0,
+      19,
+      1,
+      3,
+      4,
+      66,
+      0,
+      0
+    ],
+    "positions": [
+      0,
+      1,
+      77,
+      78,
+      79
+    ],
+    "before": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "overlay": {
+      "HostPlane": [
+        52,
+        0,
+        0,
+        0,
+        32
+      ],
+      "TextPlane": [
+        32,
+        0,
+        0,
+        0,
+        32
+      ],
+      "FieldPlane": [
+        192,
+        0,
+        0,
+        0,
+        224
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "control": {
+      "base": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          194,
+          0,
+          0,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          66,
+          32,
+          32,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "FieldPlane": [
+          224,
+          192,
+          0,
+          0,
+          0,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 1841,
+        "locked": false,
+        "masterMDT": false,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": true,
+        "pending_read": 66,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            1841,
+            1918,
+            16384,
+            false
+          ]
+        ]
+      },
+      "rows": 24,
+      "cols": 80,
+      "sysreq_mode": true,
+      "error_during_sysreq_mode": false,
+      "SaveErrorDuringSysreqKeyboardLocked": false,
+      "homePos": 1841,
+      "insertMode": false,
+      "currSBA": 6,
+      "prevcursorSBA": 0,
+      "MsgLinePos": 1840,
+      "SOH_msgline_num": 24,
+      "WTD_IC_addr": 2,
+      "WTD_MC_addr": -1,
+      "SOH_Byte5": 0,
+      "SOH_Byte6": 0,
+      "SOH_Byte7": 0,
+      "ds_ps_same_fft": false,
+      "message_host": [
+        52,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "after": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    }
+  },
+  {
+    "geometry": 0,
+    "ccsid": 939,
+    "row": 1,
+    "route": 0,
+    "initial_body": [
+      4,
+      17,
+      0,
+      8,
+      1,
+      4,
+      16,
+      0,
+      0,
+      1,
+      17,
+      1,
+      2,
+      29,
+      64,
+      0,
+      32,
+      0,
+      4,
+      193,
+      194,
+      0,
+      0,
+      19,
+      1,
+      3,
+      4,
+      66,
+      0,
+      0
+    ],
+    "positions": [
+      0,
+      1,
+      77,
+      78,
+      79
+    ],
+    "before": {
+      "HostPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        224,
+        192,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "overlay": {
+      "HostPlane": [
+        52,
+        0,
+        0,
+        0,
+        32
+      ],
+      "TextPlane": [
+        32,
+        0,
+        0,
+        0,
+        32
+      ],
+      "FieldPlane": [
+        192,
+        0,
+        0,
+        0,
+        224
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "control": {
+      "base": {
+        "HostPlane": [
+          52,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "TextPlane": [
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "FieldPlane": [
+          192,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 1,
+        "locked": false,
+        "masterMDT": false,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": true,
+        "pending_read": 66,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            1,
+            78,
+            16384,
+            false
+          ]
+        ]
+      },
+      "rows": 24,
+      "cols": 80,
+      "sysreq_mode": true,
+      "error_during_sysreq_mode": false,
+      "SaveErrorDuringSysreqKeyboardLocked": false,
+      "homePos": 1,
+      "insertMode": false,
+      "currSBA": 6,
+      "prevcursorSBA": 0,
+      "MsgLinePos": 0,
+      "SOH_msgline_num": 1,
+      "WTD_IC_addr": 2,
+      "WTD_MC_addr": -1,
+      "SOH_Byte5": 0,
+      "SOH_Byte6": 0,
+      "SOH_Byte7": 0,
+      "ds_ps_same_fft": false,
+      "message_host": [
+        52,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "after": {
+      "HostPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        224,
+        192,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    }
+  },
+  {
+    "geometry": 0,
+    "ccsid": 939,
+    "row": 1,
+    "route": 1,
+    "initial_body": [
+      4,
+      17,
+      0,
+      8,
+      1,
+      4,
+      16,
+      0,
+      0,
+      1,
+      17,
+      1,
+      2,
+      29,
+      64,
+      0,
+      32,
+      0,
+      4,
+      193,
+      194,
+      0,
+      0,
+      19,
+      1,
+      3,
+      4,
+      66,
+      0,
+      0
+    ],
+    "positions": [
+      0,
+      1,
+      77,
+      78,
+      79
+    ],
+    "before": {
+      "HostPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        224,
+        192,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "overlay": {
+      "HostPlane": [
+        52,
+        0,
+        0,
+        0,
+        32
+      ],
+      "TextPlane": [
+        32,
+        0,
+        0,
+        0,
+        32
+      ],
+      "FieldPlane": [
+        192,
+        0,
+        0,
+        0,
+        224
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "control": {
+      "base": {
+        "HostPlane": [
+          52,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "TextPlane": [
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "FieldPlane": [
+          192,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 1,
+        "locked": false,
+        "masterMDT": false,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": true,
+        "pending_read": 66,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            1,
+            78,
+            16384,
+            false
+          ]
+        ]
+      },
+      "rows": 24,
+      "cols": 80,
+      "sysreq_mode": true,
+      "error_during_sysreq_mode": false,
+      "SaveErrorDuringSysreqKeyboardLocked": false,
+      "homePos": 1,
+      "insertMode": false,
+      "currSBA": 6,
+      "prevcursorSBA": 0,
+      "MsgLinePos": 0,
+      "SOH_msgline_num": 1,
+      "WTD_IC_addr": 2,
+      "WTD_MC_addr": -1,
+      "SOH_Byte5": 0,
+      "SOH_Byte6": 0,
+      "SOH_Byte7": 0,
+      "ds_ps_same_fft": false,
+      "message_host": [
+        52,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "after": {
+      "HostPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        224,
+        192,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    }
+  },
+  {
+    "geometry": 0,
+    "ccsid": 939,
+    "row": 2,
+    "route": 0,
+    "initial_body": [
+      4,
+      17,
+      0,
+      8,
+      1,
+      4,
+      16,
+      0,
+      0,
+      2,
+      17,
+      1,
+      2,
+      29,
+      64,
+      0,
+      32,
+      0,
+      4,
+      193,
+      194,
+      0,
+      0,
+      19,
+      1,
+      3,
+      4,
+      66,
+      0,
+      0
+    ],
+    "positions": [
+      0,
+      1,
+      77,
+      78,
+      79
+    ],
+    "before": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "overlay": {
+      "HostPlane": [
+        52,
+        0,
+        0,
+        0,
+        32
+      ],
+      "TextPlane": [
+        32,
+        0,
+        0,
+        0,
+        32
+      ],
+      "FieldPlane": [
+        192,
+        0,
+        0,
+        0,
+        224
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "control": {
+      "base": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          194,
+          0,
+          0,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          66,
+          32,
+          32,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "FieldPlane": [
+          224,
+          192,
+          0,
+          0,
+          0,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 81,
+        "locked": false,
+        "masterMDT": false,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": true,
+        "pending_read": 66,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            81,
+            158,
+            16384,
+            false
+          ]
+        ]
+      },
+      "rows": 24,
+      "cols": 80,
+      "sysreq_mode": true,
+      "error_during_sysreq_mode": false,
+      "SaveErrorDuringSysreqKeyboardLocked": false,
+      "homePos": 81,
+      "insertMode": false,
+      "currSBA": 6,
+      "prevcursorSBA": 0,
+      "MsgLinePos": 80,
+      "SOH_msgline_num": 2,
+      "WTD_IC_addr": 2,
+      "WTD_MC_addr": -1,
+      "SOH_Byte5": 0,
+      "SOH_Byte6": 0,
+      "SOH_Byte7": 0,
+      "ds_ps_same_fft": false,
+      "message_host": [
+        52,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "after": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    }
+  },
+  {
+    "geometry": 0,
+    "ccsid": 939,
+    "row": 2,
+    "route": 1,
+    "initial_body": [
+      4,
+      17,
+      0,
+      8,
+      1,
+      4,
+      16,
+      0,
+      0,
+      2,
+      17,
+      1,
+      2,
+      29,
+      64,
+      0,
+      32,
+      0,
+      4,
+      193,
+      194,
+      0,
+      0,
+      19,
+      1,
+      3,
+      4,
+      66,
+      0,
+      0
+    ],
+    "positions": [
+      0,
+      1,
+      77,
+      78,
+      79
+    ],
+    "before": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "overlay": {
+      "HostPlane": [
+        52,
+        0,
+        0,
+        0,
+        32
+      ],
+      "TextPlane": [
+        32,
+        0,
+        0,
+        0,
+        32
+      ],
+      "FieldPlane": [
+        192,
+        0,
+        0,
+        0,
+        224
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "control": {
+      "base": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          194,
+          0,
+          0,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          66,
+          32,
+          32,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "FieldPlane": [
+          224,
+          192,
+          0,
+          0,
+          0,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 81,
+        "locked": false,
+        "masterMDT": false,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": true,
+        "pending_read": 66,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            81,
+            158,
+            16384,
+            false
+          ]
+        ]
+      },
+      "rows": 24,
+      "cols": 80,
+      "sysreq_mode": true,
+      "error_during_sysreq_mode": false,
+      "SaveErrorDuringSysreqKeyboardLocked": false,
+      "homePos": 81,
+      "insertMode": false,
+      "currSBA": 6,
+      "prevcursorSBA": 0,
+      "MsgLinePos": 80,
+      "SOH_msgline_num": 2,
+      "WTD_IC_addr": 2,
+      "WTD_MC_addr": -1,
+      "SOH_Byte5": 0,
+      "SOH_Byte6": 0,
+      "SOH_Byte7": 0,
+      "ds_ps_same_fft": false,
+      "message_host": [
+        52,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "after": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    }
+  },
+  {
+    "geometry": 0,
+    "ccsid": 939,
+    "row": 24,
+    "route": 0,
+    "initial_body": [
+      4,
+      17,
+      0,
+      8,
+      1,
+      4,
+      16,
+      0,
+      0,
+      24,
+      17,
+      1,
+      2,
+      29,
+      64,
+      0,
+      32,
+      0,
+      4,
+      193,
+      194,
+      0,
+      0,
+      19,
+      1,
+      3,
+      4,
+      66,
+      0,
+      0
+    ],
+    "positions": [
+      0,
+      1,
+      77,
+      78,
+      79
+    ],
+    "before": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "overlay": {
+      "HostPlane": [
+        52,
+        0,
+        0,
+        0,
+        32
+      ],
+      "TextPlane": [
+        32,
+        0,
+        0,
+        0,
+        32
+      ],
+      "FieldPlane": [
+        192,
+        0,
+        0,
+        0,
+        224
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "control": {
+      "base": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          194,
+          0,
+          0,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          66,
+          32,
+          32,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "FieldPlane": [
+          224,
+          192,
+          0,
+          0,
+          0,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 1841,
+        "locked": false,
+        "masterMDT": false,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": true,
+        "pending_read": 66,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            1841,
+            1918,
+            16384,
+            false
+          ]
+        ]
+      },
+      "rows": 24,
+      "cols": 80,
+      "sysreq_mode": true,
+      "error_during_sysreq_mode": false,
+      "SaveErrorDuringSysreqKeyboardLocked": false,
+      "homePos": 1841,
+      "insertMode": false,
+      "currSBA": 6,
+      "prevcursorSBA": 0,
+      "MsgLinePos": 1840,
+      "SOH_msgline_num": 24,
+      "WTD_IC_addr": 2,
+      "WTD_MC_addr": -1,
+      "SOH_Byte5": 0,
+      "SOH_Byte6": 0,
+      "SOH_Byte7": 0,
+      "ds_ps_same_fft": false,
+      "message_host": [
+        52,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "after": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    }
+  },
+  {
+    "geometry": 0,
+    "ccsid": 939,
+    "row": 24,
+    "route": 1,
+    "initial_body": [
+      4,
+      17,
+      0,
+      8,
+      1,
+      4,
+      16,
+      0,
+      0,
+      24,
+      17,
+      1,
+      2,
+      29,
+      64,
+      0,
+      32,
+      0,
+      4,
+      193,
+      194,
+      0,
+      0,
+      19,
+      1,
+      3,
+      4,
+      66,
+      0,
+      0
+    ],
+    "positions": [
+      0,
+      1,
+      77,
+      78,
+      79
+    ],
+    "before": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "overlay": {
+      "HostPlane": [
+        52,
+        0,
+        0,
+        0,
+        32
+      ],
+      "TextPlane": [
+        32,
+        0,
+        0,
+        0,
+        32
+      ],
+      "FieldPlane": [
+        192,
+        0,
+        0,
+        0,
+        224
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "control": {
+      "base": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          194,
+          0,
+          0,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          66,
+          32,
+          32,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "FieldPlane": [
+          224,
+          192,
+          0,
+          0,
+          0,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 1841,
+        "locked": false,
+        "masterMDT": false,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": true,
+        "pending_read": 66,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            1841,
+            1918,
+            16384,
+            false
+          ]
+        ]
+      },
+      "rows": 24,
+      "cols": 80,
+      "sysreq_mode": true,
+      "error_during_sysreq_mode": false,
+      "SaveErrorDuringSysreqKeyboardLocked": false,
+      "homePos": 1841,
+      "insertMode": false,
+      "currSBA": 6,
+      "prevcursorSBA": 0,
+      "MsgLinePos": 1840,
+      "SOH_msgline_num": 24,
+      "WTD_IC_addr": 2,
+      "WTD_MC_addr": -1,
+      "SOH_Byte5": 0,
+      "SOH_Byte6": 0,
+      "SOH_Byte7": 0,
+      "ds_ps_same_fft": false,
+      "message_host": [
+        52,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "after": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    }
+  },
+  {
+    "geometry": 1,
+    "ccsid": 37,
+    "row": 1,
+    "route": 0,
+    "initial_body": [
+      4,
+      17,
+      0,
+      8,
+      1,
+      4,
+      16,
+      0,
+      0,
+      1,
+      17,
+      1,
+      2,
+      29,
+      64,
+      0,
+      32,
+      0,
+      4,
+      193,
+      194,
+      0,
+      0,
+      19,
+      1,
+      3,
+      4,
+      66,
+      0,
+      0
+    ],
+    "positions": [
+      0,
+      1,
+      129,
+      130,
+      131
+    ],
+    "before": {
+      "HostPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        224,
+        192,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "overlay": {
+      "HostPlane": [
+        52,
+        0,
+        0,
+        0,
+        32
+      ],
+      "TextPlane": [
+        32,
+        0,
+        0,
+        0,
+        32
+      ],
+      "FieldPlane": [
+        192,
+        0,
+        0,
+        0,
+        224
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "control": {
+      "base": {
+        "HostPlane": [
+          52,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "TextPlane": [
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "FieldPlane": [
+          192,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 1,
+        "locked": false,
+        "masterMDT": false,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": true,
+        "pending_read": 66,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            1,
+            130,
+            16384,
+            false
+          ]
+        ]
+      },
+      "rows": 27,
+      "cols": 132,
+      "sysreq_mode": true,
+      "error_during_sysreq_mode": false,
+      "SaveErrorDuringSysreqKeyboardLocked": false,
+      "homePos": 1,
+      "insertMode": false,
+      "currSBA": 6,
+      "prevcursorSBA": 0,
+      "MsgLinePos": 0,
+      "SOH_msgline_num": 1,
+      "WTD_IC_addr": 2,
+      "WTD_MC_addr": -1,
+      "SOH_Byte5": 0,
+      "SOH_Byte6": 0,
+      "SOH_Byte7": 0,
+      "ds_ps_same_fft": false,
+      "message_host": [
+        52,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "after": {
+      "HostPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        224,
+        192,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    }
+  },
+  {
+    "geometry": 1,
+    "ccsid": 37,
+    "row": 1,
+    "route": 1,
+    "initial_body": [
+      4,
+      17,
+      0,
+      8,
+      1,
+      4,
+      16,
+      0,
+      0,
+      1,
+      17,
+      1,
+      2,
+      29,
+      64,
+      0,
+      32,
+      0,
+      4,
+      193,
+      194,
+      0,
+      0,
+      19,
+      1,
+      3,
+      4,
+      66,
+      0,
+      0
+    ],
+    "positions": [
+      0,
+      1,
+      129,
+      130,
+      131
+    ],
+    "before": {
+      "HostPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        224,
+        192,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "overlay": {
+      "HostPlane": [
+        52,
+        0,
+        0,
+        0,
+        32
+      ],
+      "TextPlane": [
+        32,
+        0,
+        0,
+        0,
+        32
+      ],
+      "FieldPlane": [
+        192,
+        0,
+        0,
+        0,
+        224
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "control": {
+      "base": {
+        "HostPlane": [
+          52,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "TextPlane": [
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "FieldPlane": [
+          192,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 1,
+        "locked": false,
+        "masterMDT": false,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": true,
+        "pending_read": 66,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            1,
+            130,
+            16384,
+            false
+          ]
+        ]
+      },
+      "rows": 27,
+      "cols": 132,
+      "sysreq_mode": true,
+      "error_during_sysreq_mode": false,
+      "SaveErrorDuringSysreqKeyboardLocked": false,
+      "homePos": 1,
+      "insertMode": false,
+      "currSBA": 6,
+      "prevcursorSBA": 0,
+      "MsgLinePos": 0,
+      "SOH_msgline_num": 1,
+      "WTD_IC_addr": 2,
+      "WTD_MC_addr": -1,
+      "SOH_Byte5": 0,
+      "SOH_Byte6": 0,
+      "SOH_Byte7": 0,
+      "ds_ps_same_fft": false,
+      "message_host": [
+        52,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "after": {
+      "HostPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        224,
+        192,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    }
+  },
+  {
+    "geometry": 1,
+    "ccsid": 37,
+    "row": 2,
+    "route": 0,
+    "initial_body": [
+      4,
+      17,
+      0,
+      8,
+      1,
+      4,
+      16,
+      0,
+      0,
+      2,
+      17,
+      1,
+      2,
+      29,
+      64,
+      0,
+      32,
+      0,
+      4,
+      193,
+      194,
+      0,
+      0,
+      19,
+      1,
+      3,
+      4,
+      66,
+      0,
+      0
+    ],
+    "positions": [
+      0,
+      1,
+      129,
+      130,
+      131
+    ],
+    "before": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "overlay": {
+      "HostPlane": [
+        52,
+        0,
+        0,
+        0,
+        32
+      ],
+      "TextPlane": [
+        32,
+        0,
+        0,
+        0,
+        32
+      ],
+      "FieldPlane": [
+        192,
+        0,
+        0,
+        0,
+        224
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "control": {
+      "base": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          194,
+          0,
+          0,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          66,
+          32,
+          32,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "FieldPlane": [
+          224,
+          192,
+          0,
+          0,
+          0,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 133,
+        "locked": false,
+        "masterMDT": false,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": true,
+        "pending_read": 66,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            133,
+            262,
+            16384,
+            false
+          ]
+        ]
+      },
+      "rows": 27,
+      "cols": 132,
+      "sysreq_mode": true,
+      "error_during_sysreq_mode": false,
+      "SaveErrorDuringSysreqKeyboardLocked": false,
+      "homePos": 133,
+      "insertMode": false,
+      "currSBA": 6,
+      "prevcursorSBA": 0,
+      "MsgLinePos": 132,
+      "SOH_msgline_num": 2,
+      "WTD_IC_addr": 2,
+      "WTD_MC_addr": -1,
+      "SOH_Byte5": 0,
+      "SOH_Byte6": 0,
+      "SOH_Byte7": 0,
+      "ds_ps_same_fft": false,
+      "message_host": [
+        52,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "after": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    }
+  },
+  {
+    "geometry": 1,
+    "ccsid": 37,
+    "row": 2,
+    "route": 1,
+    "initial_body": [
+      4,
+      17,
+      0,
+      8,
+      1,
+      4,
+      16,
+      0,
+      0,
+      2,
+      17,
+      1,
+      2,
+      29,
+      64,
+      0,
+      32,
+      0,
+      4,
+      193,
+      194,
+      0,
+      0,
+      19,
+      1,
+      3,
+      4,
+      66,
+      0,
+      0
+    ],
+    "positions": [
+      0,
+      1,
+      129,
+      130,
+      131
+    ],
+    "before": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "overlay": {
+      "HostPlane": [
+        52,
+        0,
+        0,
+        0,
+        32
+      ],
+      "TextPlane": [
+        32,
+        0,
+        0,
+        0,
+        32
+      ],
+      "FieldPlane": [
+        192,
+        0,
+        0,
+        0,
+        224
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "control": {
+      "base": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          194,
+          0,
+          0,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          66,
+          32,
+          32,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "FieldPlane": [
+          224,
+          192,
+          0,
+          0,
+          0,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 133,
+        "locked": false,
+        "masterMDT": false,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": true,
+        "pending_read": 66,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            133,
+            262,
+            16384,
+            false
+          ]
+        ]
+      },
+      "rows": 27,
+      "cols": 132,
+      "sysreq_mode": true,
+      "error_during_sysreq_mode": false,
+      "SaveErrorDuringSysreqKeyboardLocked": false,
+      "homePos": 133,
+      "insertMode": false,
+      "currSBA": 6,
+      "prevcursorSBA": 0,
+      "MsgLinePos": 132,
+      "SOH_msgline_num": 2,
+      "WTD_IC_addr": 2,
+      "WTD_MC_addr": -1,
+      "SOH_Byte5": 0,
+      "SOH_Byte6": 0,
+      "SOH_Byte7": 0,
+      "ds_ps_same_fft": false,
+      "message_host": [
+        52,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "after": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    }
+  },
+  {
+    "geometry": 1,
+    "ccsid": 37,
+    "row": 27,
+    "route": 0,
+    "initial_body": [
+      4,
+      17,
+      0,
+      8,
+      1,
+      4,
+      16,
+      0,
+      0,
+      27,
+      17,
+      1,
+      2,
+      29,
+      64,
+      0,
+      32,
+      0,
+      4,
+      193,
+      194,
+      0,
+      0,
+      19,
+      1,
+      3,
+      4,
+      66,
+      0,
+      0
+    ],
+    "positions": [
+      0,
+      1,
+      129,
+      130,
+      131
+    ],
+    "before": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "overlay": {
+      "HostPlane": [
+        52,
+        0,
+        0,
+        0,
+        32
+      ],
+      "TextPlane": [
+        32,
+        0,
+        0,
+        0,
+        32
+      ],
+      "FieldPlane": [
+        192,
+        0,
+        0,
+        0,
+        224
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "control": {
+      "base": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          194,
+          0,
+          0,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          66,
+          32,
+          32,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "FieldPlane": [
+          224,
+          192,
+          0,
+          0,
+          0,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 3433,
+        "locked": false,
+        "masterMDT": false,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": true,
+        "pending_read": 66,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            3433,
+            3562,
+            16384,
+            false
+          ]
+        ]
+      },
+      "rows": 27,
+      "cols": 132,
+      "sysreq_mode": true,
+      "error_during_sysreq_mode": false,
+      "SaveErrorDuringSysreqKeyboardLocked": false,
+      "homePos": 3433,
+      "insertMode": false,
+      "currSBA": 6,
+      "prevcursorSBA": 0,
+      "MsgLinePos": 3432,
+      "SOH_msgline_num": 27,
+      "WTD_IC_addr": 2,
+      "WTD_MC_addr": -1,
+      "SOH_Byte5": 0,
+      "SOH_Byte6": 0,
+      "SOH_Byte7": 0,
+      "ds_ps_same_fft": false,
+      "message_host": [
+        52,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "after": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    }
+  },
+  {
+    "geometry": 1,
+    "ccsid": 37,
+    "row": 27,
+    "route": 1,
+    "initial_body": [
+      4,
+      17,
+      0,
+      8,
+      1,
+      4,
+      16,
+      0,
+      0,
+      27,
+      17,
+      1,
+      2,
+      29,
+      64,
+      0,
+      32,
+      0,
+      4,
+      193,
+      194,
+      0,
+      0,
+      19,
+      1,
+      3,
+      4,
+      66,
+      0,
+      0
+    ],
+    "positions": [
+      0,
+      1,
+      129,
+      130,
+      131
+    ],
+    "before": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "overlay": {
+      "HostPlane": [
+        52,
+        0,
+        0,
+        0,
+        32
+      ],
+      "TextPlane": [
+        32,
+        0,
+        0,
+        0,
+        32
+      ],
+      "FieldPlane": [
+        192,
+        0,
+        0,
+        0,
+        224
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "control": {
+      "base": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          194,
+          0,
+          0,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          66,
+          32,
+          32,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "FieldPlane": [
+          224,
+          192,
+          0,
+          0,
+          0,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 3433,
+        "locked": false,
+        "masterMDT": false,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": true,
+        "pending_read": 66,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            3433,
+            3562,
+            16384,
+            false
+          ]
+        ]
+      },
+      "rows": 27,
+      "cols": 132,
+      "sysreq_mode": true,
+      "error_during_sysreq_mode": false,
+      "SaveErrorDuringSysreqKeyboardLocked": false,
+      "homePos": 3433,
+      "insertMode": false,
+      "currSBA": 6,
+      "prevcursorSBA": 0,
+      "MsgLinePos": 3432,
+      "SOH_msgline_num": 27,
+      "WTD_IC_addr": 2,
+      "WTD_MC_addr": -1,
+      "SOH_Byte5": 0,
+      "SOH_Byte6": 0,
+      "SOH_Byte7": 0,
+      "ds_ps_same_fft": false,
+      "message_host": [
+        52,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "after": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    }
+  },
+  {
+    "geometry": 1,
+    "ccsid": 939,
+    "row": 1,
+    "route": 0,
+    "initial_body": [
+      4,
+      17,
+      0,
+      8,
+      1,
+      4,
+      16,
+      0,
+      0,
+      1,
+      17,
+      1,
+      2,
+      29,
+      64,
+      0,
+      32,
+      0,
+      4,
+      193,
+      194,
+      0,
+      0,
+      19,
+      1,
+      3,
+      4,
+      66,
+      0,
+      0
+    ],
+    "positions": [
+      0,
+      1,
+      129,
+      130,
+      131
+    ],
+    "before": {
+      "HostPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        224,
+        192,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "overlay": {
+      "HostPlane": [
+        52,
+        0,
+        0,
+        0,
+        32
+      ],
+      "TextPlane": [
+        32,
+        0,
+        0,
+        0,
+        32
+      ],
+      "FieldPlane": [
+        192,
+        0,
+        0,
+        0,
+        224
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "control": {
+      "base": {
+        "HostPlane": [
+          52,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "TextPlane": [
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "FieldPlane": [
+          192,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 1,
+        "locked": false,
+        "masterMDT": false,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": true,
+        "pending_read": 66,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            1,
+            130,
+            16384,
+            false
+          ]
+        ]
+      },
+      "rows": 27,
+      "cols": 132,
+      "sysreq_mode": true,
+      "error_during_sysreq_mode": false,
+      "SaveErrorDuringSysreqKeyboardLocked": false,
+      "homePos": 1,
+      "insertMode": false,
+      "currSBA": 6,
+      "prevcursorSBA": 0,
+      "MsgLinePos": 0,
+      "SOH_msgline_num": 1,
+      "WTD_IC_addr": 2,
+      "WTD_MC_addr": -1,
+      "SOH_Byte5": 0,
+      "SOH_Byte6": 0,
+      "SOH_Byte7": 0,
+      "ds_ps_same_fft": false,
+      "message_host": [
+        52,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "after": {
+      "HostPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        224,
+        192,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    }
+  },
+  {
+    "geometry": 1,
+    "ccsid": 939,
+    "row": 1,
+    "route": 1,
+    "initial_body": [
+      4,
+      17,
+      0,
+      8,
+      1,
+      4,
+      16,
+      0,
+      0,
+      1,
+      17,
+      1,
+      2,
+      29,
+      64,
+      0,
+      32,
+      0,
+      4,
+      193,
+      194,
+      0,
+      0,
+      19,
+      1,
+      3,
+      4,
+      66,
+      0,
+      0
+    ],
+    "positions": [
+      0,
+      1,
+      129,
+      130,
+      131
+    ],
+    "before": {
+      "HostPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        224,
+        192,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "overlay": {
+      "HostPlane": [
+        52,
+        0,
+        0,
+        0,
+        32
+      ],
+      "TextPlane": [
+        32,
+        0,
+        0,
+        0,
+        32
+      ],
+      "FieldPlane": [
+        192,
+        0,
+        0,
+        0,
+        224
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "control": {
+      "base": {
+        "HostPlane": [
+          52,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "TextPlane": [
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "FieldPlane": [
+          192,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 1,
+        "locked": false,
+        "masterMDT": false,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": true,
+        "pending_read": 66,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            1,
+            130,
+            16384,
+            false
+          ]
+        ]
+      },
+      "rows": 27,
+      "cols": 132,
+      "sysreq_mode": true,
+      "error_during_sysreq_mode": false,
+      "SaveErrorDuringSysreqKeyboardLocked": false,
+      "homePos": 1,
+      "insertMode": false,
+      "currSBA": 6,
+      "prevcursorSBA": 0,
+      "MsgLinePos": 0,
+      "SOH_msgline_num": 1,
+      "WTD_IC_addr": 2,
+      "WTD_MC_addr": -1,
+      "SOH_Byte5": 0,
+      "SOH_Byte6": 0,
+      "SOH_Byte7": 0,
+      "ds_ps_same_fft": false,
+      "message_host": [
+        52,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "after": {
+      "HostPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        32,
+        32,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        224,
+        192,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    }
+  },
+  {
+    "geometry": 1,
+    "ccsid": 939,
+    "row": 2,
+    "route": 0,
+    "initial_body": [
+      4,
+      17,
+      0,
+      8,
+      1,
+      4,
+      16,
+      0,
+      0,
+      2,
+      17,
+      1,
+      2,
+      29,
+      64,
+      0,
+      32,
+      0,
+      4,
+      193,
+      194,
+      0,
+      0,
+      19,
+      1,
+      3,
+      4,
+      66,
+      0,
+      0
+    ],
+    "positions": [
+      0,
+      1,
+      129,
+      130,
+      131
+    ],
+    "before": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "overlay": {
+      "HostPlane": [
+        52,
+        0,
+        0,
+        0,
+        32
+      ],
+      "TextPlane": [
+        32,
+        0,
+        0,
+        0,
+        32
+      ],
+      "FieldPlane": [
+        192,
+        0,
+        0,
+        0,
+        224
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "control": {
+      "base": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          194,
+          0,
+          0,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          66,
+          32,
+          32,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "FieldPlane": [
+          224,
+          192,
+          0,
+          0,
+          0,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 133,
+        "locked": false,
+        "masterMDT": false,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": true,
+        "pending_read": 66,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            133,
+            262,
+            16384,
+            false
+          ]
+        ]
+      },
+      "rows": 27,
+      "cols": 132,
+      "sysreq_mode": true,
+      "error_during_sysreq_mode": false,
+      "SaveErrorDuringSysreqKeyboardLocked": false,
+      "homePos": 133,
+      "insertMode": false,
+      "currSBA": 6,
+      "prevcursorSBA": 0,
+      "MsgLinePos": 132,
+      "SOH_msgline_num": 2,
+      "WTD_IC_addr": 2,
+      "WTD_MC_addr": -1,
+      "SOH_Byte5": 0,
+      "SOH_Byte6": 0,
+      "SOH_Byte7": 0,
+      "ds_ps_same_fft": false,
+      "message_host": [
+        52,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "after": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    }
+  },
+  {
+    "geometry": 1,
+    "ccsid": 939,
+    "row": 2,
+    "route": 1,
+    "initial_body": [
+      4,
+      17,
+      0,
+      8,
+      1,
+      4,
+      16,
+      0,
+      0,
+      2,
+      17,
+      1,
+      2,
+      29,
+      64,
+      0,
+      32,
+      0,
+      4,
+      193,
+      194,
+      0,
+      0,
+      19,
+      1,
+      3,
+      4,
+      66,
+      0,
+      0
+    ],
+    "positions": [
+      0,
+      1,
+      129,
+      130,
+      131
+    ],
+    "before": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "overlay": {
+      "HostPlane": [
+        52,
+        0,
+        0,
+        0,
+        32
+      ],
+      "TextPlane": [
+        32,
+        0,
+        0,
+        0,
+        32
+      ],
+      "FieldPlane": [
+        192,
+        0,
+        0,
+        0,
+        224
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "control": {
+      "base": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          194,
+          0,
+          0,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          66,
+          32,
+          32,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "FieldPlane": [
+          224,
+          192,
+          0,
+          0,
+          0,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 133,
+        "locked": false,
+        "masterMDT": false,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": true,
+        "pending_read": 66,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            133,
+            262,
+            16384,
+            false
+          ]
+        ]
+      },
+      "rows": 27,
+      "cols": 132,
+      "sysreq_mode": true,
+      "error_during_sysreq_mode": false,
+      "SaveErrorDuringSysreqKeyboardLocked": false,
+      "homePos": 133,
+      "insertMode": false,
+      "currSBA": 6,
+      "prevcursorSBA": 0,
+      "MsgLinePos": 132,
+      "SOH_msgline_num": 2,
+      "WTD_IC_addr": 2,
+      "WTD_MC_addr": -1,
+      "SOH_Byte5": 0,
+      "SOH_Byte6": 0,
+      "SOH_Byte7": 0,
+      "ds_ps_same_fft": false,
+      "message_host": [
+        52,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "after": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    }
+  },
+  {
+    "geometry": 1,
+    "ccsid": 939,
+    "row": 27,
+    "route": 0,
+    "initial_body": [
+      4,
+      17,
+      0,
+      8,
+      1,
+      4,
+      16,
+      0,
+      0,
+      27,
+      17,
+      1,
+      2,
+      29,
+      64,
+      0,
+      32,
+      0,
+      4,
+      193,
+      194,
+      0,
+      0,
+      19,
+      1,
+      3,
+      4,
+      66,
+      0,
+      0
+    ],
+    "positions": [
+      0,
+      1,
+      129,
+      130,
+      131
+    ],
+    "before": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "overlay": {
+      "HostPlane": [
+        52,
+        0,
+        0,
+        0,
+        32
+      ],
+      "TextPlane": [
+        32,
+        0,
+        0,
+        0,
+        32
+      ],
+      "FieldPlane": [
+        192,
+        0,
+        0,
+        0,
+        224
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "control": {
+      "base": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          194,
+          0,
+          0,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          66,
+          32,
+          32,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "FieldPlane": [
+          224,
+          192,
+          0,
+          0,
+          0,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 3433,
+        "locked": false,
+        "masterMDT": false,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": true,
+        "pending_read": 66,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            3433,
+            3562,
+            16384,
+            false
+          ]
+        ]
+      },
+      "rows": 27,
+      "cols": 132,
+      "sysreq_mode": true,
+      "error_during_sysreq_mode": false,
+      "SaveErrorDuringSysreqKeyboardLocked": false,
+      "homePos": 3433,
+      "insertMode": false,
+      "currSBA": 6,
+      "prevcursorSBA": 0,
+      "MsgLinePos": 3432,
+      "SOH_msgline_num": 27,
+      "WTD_IC_addr": 2,
+      "WTD_MC_addr": -1,
+      "SOH_Byte5": 0,
+      "SOH_Byte6": 0,
+      "SOH_Byte7": 0,
+      "ds_ps_same_fft": false,
+      "message_host": [
+        52,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "after": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    }
+  },
+  {
+    "geometry": 1,
+    "ccsid": 939,
+    "row": 27,
+    "route": 1,
+    "initial_body": [
+      4,
+      17,
+      0,
+      8,
+      1,
+      4,
+      16,
+      0,
+      0,
+      27,
+      17,
+      1,
+      2,
+      29,
+      64,
+      0,
+      32,
+      0,
+      4,
+      193,
+      194,
+      0,
+      0,
+      19,
+      1,
+      3,
+      4,
+      66,
+      0,
+      0
+    ],
+    "positions": [
+      0,
+      1,
+      129,
+      130,
+      131
+    ],
+    "before": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "overlay": {
+      "HostPlane": [
+        52,
+        0,
+        0,
+        0,
+        32
+      ],
+      "TextPlane": [
+        32,
+        0,
+        0,
+        0,
+        32
+      ],
+      "FieldPlane": [
+        192,
+        0,
+        0,
+        0,
+        224
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    },
+    "control": {
+      "base": {
+        "HostPlane": [
+          32,
+          32,
+          193,
+          194,
+          0,
+          0,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "TextPlane": [
+          32,
+          32,
+          65,
+          66,
+          32,
+          32,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "FieldPlane": [
+          224,
+          192,
+          0,
+          0,
+          0,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 3433,
+        "locked": false,
+        "masterMDT": false,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": true,
+        "pending_read": 66,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            3433,
+            3562,
+            16384,
+            false
+          ]
+        ]
+      },
+      "rows": 27,
+      "cols": 132,
+      "sysreq_mode": true,
+      "error_during_sysreq_mode": false,
+      "SaveErrorDuringSysreqKeyboardLocked": false,
+      "homePos": 3433,
+      "insertMode": false,
+      "currSBA": 6,
+      "prevcursorSBA": 0,
+      "MsgLinePos": 3432,
+      "SOH_msgline_num": 27,
+      "WTD_IC_addr": 2,
+      "WTD_MC_addr": -1,
+      "SOH_Byte5": 0,
+      "SOH_Byte6": 0,
+      "SOH_Byte7": 0,
+      "ds_ps_same_fft": false,
+      "message_host": [
+        52,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "after": {
+      "HostPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "TextPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "FieldPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "DBCSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "UnicodePlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "NLSPlane": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "row1col0color": 2,
+      "row1col0attrcolor": 0,
+      "row1col0ext": 8
+    }
+  }
+]

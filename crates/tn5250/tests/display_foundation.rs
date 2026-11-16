@@ -55,7 +55,7 @@ fn display_limits_defaults_exact_zero_and_overflow() {
     ];
     assert_eq!(
         resources.map(|r| l.limit(r)),
-        [65535, 4096, 128, 4096, 60000, 2097152, 4194304]
+        [65535, 4096, 128, 4096, 60000, 2097152, 33554432]
     );
     for r in resources {
         let n = l.limit(r);

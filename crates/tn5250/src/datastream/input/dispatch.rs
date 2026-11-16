@@ -45,10 +45,10 @@ fn clear_error(
     trial: &mut Transaction,
     limits: &super::super::limits::DisplayLimits,
 ) -> Result<(), DisplayError> {
-    if trial.message.is_some() {
+    if trial.aux.message.is_some() {
         control::acknowledge(
             &mut trial.frame,
-            &mut trial.message,
+            &mut trial.aux.message,
             limits,
             &mut trial.ledger,
             &mut trial.effects,
@@ -200,7 +200,11 @@ fn footer(trial: &mut Transaction, action: A, processed: bool) -> Result<(), Dis
 impl DisplayState {
     /// Apply one native action atomically; even ignored actions publish a bounded, privacy-masked snapshot.
     pub fn input(&mut self, action: A) -> Result<InputApplied, DisplayError> {
-        if self.pending.is_some() {
+        let continuing = self
+            .pending
+            .as_ref()
+            .is_some_and(|p| p.reason == super::super::apply::WaitReason::Sysreq);
+        if self.pending.is_some() && !continuing {
             return Err(DisplayError::Busy);
         }
         let input_bytes = match action {
@@ -213,8 +217,22 @@ impl DisplayState {
         if let A::MoveTo { row, column } = action {
             self.frame.geometry.position(row, column)?;
         }
-        let mut trial = Transaction::begin(self, input_bytes)?;
-        trial.ledger.command()?;
+        // Rejected call shape never started a trial and must not turn a healthy wait fatal (native-display-input D46).
+        let result = self.input_inner(action, continuing, input_bytes);
+        if continuing {
+            result.map_err(DisplayError::fatal_continuation)
+        } else {
+            result
+        }
+    }
+    /// Only this inner candidate mutates input state; the outer capability gate preserves ordinary message Busy.
+    fn input_inner(
+        &mut self,
+        action: A,
+        continuing: bool,
+        input_bytes: usize,
+    ) -> Result<InputApplied, DisplayError> {
+        let mut trial = self.input_transaction(input_bytes)?;
         trial
             .ledger
             .reserve(size_of::<InputApplied>() - size_of::<Applied>())?;
@@ -298,6 +316,18 @@ impl DisplayState {
                             trial.frame.controls.insert_mode = false;
                             trial.frame.controls.keyboard_locked = false;
                             clear_error(&mut trial, &self.limits)?;
+                            super::sysreq::restore(
+                                &mut trial.frame,
+                                &mut trial.aux,
+                                false,
+                                false,
+                                &self.limits,
+                                &mut trial.ledger,
+                                self.config.ccsid,
+                            )?;
+                            if let Some(locked) = trial.frame.controls.error_during_sysreq.take() {
+                                trial.frame.controls.keyboard_locked = locked;
+                            }
                             (edit::Outcome::Accepted { completion: None }, true)
                         }
                         A::Key(K::Delete | K::Backspace) => {
@@ -387,7 +417,7 @@ impl DisplayState {
                         if let Some(cursor) = cursor {
                             trial.frame.controls.cursor = cursor;
                         }
-                        aid::operator(&mut trial, code, &self.limits)?;
+                        aid::operator(&mut trial, code, self.config.ccsid, &self.limits)?;
                         InputOutcome::Rejected(InputRejection::Operator(code))
                     }
                     edit::Outcome::Encoding | edit::Outcome::ReturnCapacity => {
@@ -409,11 +439,17 @@ impl DisplayState {
                 outcome
             }
         };
+        if continuing {
+            return Ok(InputApplied {
+                applied: self.finish_sysreq_input(trial)?,
+                outcome,
+            });
+        }
         let screen = trial.project(&self.limits)?;
         let status = trial.status();
         let effects = trial.effects.into_boxed();
         self.frame = trial.frame;
-        self.message = trial.message;
+        self.aux = trial.aux;
         Ok(InputApplied {
             applied: Applied {
                 screen,

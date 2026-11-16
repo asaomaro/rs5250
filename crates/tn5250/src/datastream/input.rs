@@ -81,6 +81,7 @@ pub struct InputApplied {
 
 mod aid;
 mod dispatch;
+pub(super) mod sysreq;
 
 /// A committed keyboard/caret view carries no field values, host bytes or pending input text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -93,14 +94,13 @@ pub struct InputStatus {
 }
 impl InputStatus {
     /// Status is derived from its protocol owner, never inferred from visible screen text.
-    pub(super) fn from_frame(frame: &Frame) -> Self {
+    pub(super) fn from_frame(frame: &Frame, sysreq: bool) -> Self {
         Self {
             cursor: frame.controls.cursor,
             locked: frame.controls.keyboard_locked,
             insert: frame.controls.insert_mode,
             awaiting_help: frame.controls.error_help,
-            // No Sysreq owner or producer exists in T1; T9 will derive this from the actual snapshot owner.
-            sysreq: false,
+            sysreq,
         }
     }
 }
@@ -115,3 +115,6 @@ mod validation;
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod sysreq_tests;

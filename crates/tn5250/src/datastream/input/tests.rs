@@ -2,7 +2,7 @@
 use super::super::{
     DisplayConfig, DisplayState,
     effects::Effect,
-    error::{DisplayError, DisplayResource, UnsupportedFeature},
+    error::{DisplayError, DisplayResource},
     limits::DisplayLimits,
 };
 use super::*;
@@ -86,13 +86,10 @@ fn every_aid_has_actual_queue_or_header_and_sysreq_is_explicit() {
         let before = s.input_status();
         let result = s.input(InputAction::Aid(key));
         if key == AidKey::SysReq {
-            assert!(matches!(
-                result,
-                Err(DisplayError::UnsupportedFeature(
-                    UnsupportedFeature::SystemRequest
-                ))
-            ));
-            assert_eq!(s.input_status(), before);
+            let a = result.unwrap();
+            assert!(a.applied.status.sysreq);
+            assert!(sent(&a).is_empty());
+            assert_ne!(s.input_status().cursor, before.cursor);
             continue;
         }
         let a = result.unwrap();
@@ -163,7 +160,7 @@ fn lock_help_and_host_error_gates_preserve_early_return_state() {
     assert!(s.input_status().locked);
     let mut s = state(0x4000, 0);
     s.apply_record(&record(&[4, 0x21, 0xf0])).unwrap();
-    assert!(s.message.is_some());
+    assert!(s.aux.message.is_some());
     assert!(s.pending.is_none());
     s.frame.controls.field_exited = true;
     let a = s.input(InputAction::Character('A')).unwrap();
@@ -176,7 +173,7 @@ fn lock_help_and_host_error_gates_preserve_early_return_state() {
     assert!(
         !s.frame.controls.error_mode && !s.frame.controls.error_help && !s.input_status().locked
     );
-    assert!(s.message.is_none());
+    assert!(s.aux.message.is_none());
 }
 /// Operator help without a saved message can be released by Reset/arrows; other keys do not dispatch.
 #[test]
@@ -194,7 +191,7 @@ fn operator_help_release_has_no_notawaiting_error_and_noncharacters_clear_field_
             a.outcome,
             InputOutcome::Rejected(InputRejection::Operator(9))
         );
-        assert!(s.message.is_none());
+        assert!(s.aux.message.is_none());
         s.frame.controls.field_exited = true;
         let blocked = s.input(InputAction::Key(InputKey::ToggleInsert)).unwrap();
         assert_eq!(

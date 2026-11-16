@@ -75,6 +75,7 @@ fn two_hundred_eighty_eight_measured_screen_records_preserve_eight_tail_exceptio
             &s.limits,
             &mut Ledger::new(s.limits, 0).unwrap(),
             &mut effects,
+            &crate::datastream::transaction::Aux::default(),
         )
         .unwrap();
         let values = effects.into_boxed();
@@ -131,6 +132,7 @@ fn screen_record_exact_capacity_and_cumulative_resources_are_independent() {
             &limits,
             &mut Ledger::new(limits, 0).unwrap(),
             &mut effects,
+            &crate::datastream::transaction::Aux::default(),
         );
         assert_eq!(result.is_ok(), exact);
         if !exact {
@@ -159,6 +161,7 @@ fn screen_record_exact_capacity_and_cumulative_resources_are_independent() {
             &limits,
             &mut Ledger::new(limits, 0).unwrap(),
             &mut effects,
+            &crate::datastream::transaction::Aux::default(),
         );
         assert_eq!(result.is_ok(), exact);
         if !exact {
@@ -182,6 +185,7 @@ fn screen_record_exact_capacity_and_cumulative_resources_are_independent() {
             &limits,
             &mut Ledger::new(limits, 0).unwrap(),
             &mut effects,
+            &crate::datastream::transaction::Aux::default(),
         );
         assert_eq!(result.is_ok(), max == 7691);
     }
@@ -192,9 +196,26 @@ fn screen_record_exact_capacity_and_cumulative_resources_are_independent() {
     };
     let mut ledger = Ledger::new(limits, 0).unwrap();
     let mut effects = Effects::new();
-    screen_read(&mut s.frame, 0x62, 939, &limits, &mut ledger, &mut effects).unwrap();
+    screen_read(
+        &mut s.frame,
+        0x62,
+        939,
+        &limits,
+        &mut ledger,
+        &mut effects,
+        &crate::datastream::transaction::Aux::default(),
+    )
+    .unwrap();
     assert!(matches!(
-        screen_read(&mut s.frame, 0x62, 939, &limits, &mut ledger, &mut effects),
+        screen_read(
+            &mut s.frame,
+            0x62,
+            939,
+            &limits,
+            &mut ledger,
+            &mut effects,
+            &crate::datastream::transaction::Aux::default()
+        ),
         Err(DisplayError::Limit {
             resource: D::Effects,
             ..
@@ -210,6 +231,7 @@ fn screen_record_exact_capacity_and_cumulative_resources_are_independent() {
         &s.limits,
         &mut ledger,
         &mut effects,
+        &crate::datastream::transaction::Aux::default(),
     )
     .unwrap();
     let first = ledger.screen.used(R::Work);
@@ -220,6 +242,7 @@ fn screen_record_exact_capacity_and_cumulative_resources_are_independent() {
         &s.limits,
         &mut ledger,
         &mut effects,
+        &crate::datastream::transaction::Aux::default(),
     )
     .unwrap();
     assert_eq!(ledger.screen.used(R::Work), first * 2 + 1);
@@ -302,6 +325,7 @@ fn direct_aid_prefix_rules_and_saved_byte_domain_are_closed() {
                 &s.limits,
                 &mut Ledger::new(s.limits, 0).unwrap(),
                 &mut e,
+                &crate::datastream::transaction::Aux::default(),
             )
             .unwrap();
             let body = super::tests::body(e);
@@ -345,6 +369,7 @@ fn direct_aid_prefix_rules_and_saved_byte_domain_are_closed() {
             s.config,
             &s.limits,
             &mut Ledger::new(s.limits, 0).unwrap(),
+            s.frame.physical_len(),
         );
         assert_eq!(
             result.is_ok(),

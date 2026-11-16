@@ -1,0 +1,14 @@
+{
+  "fixture": "crates/tn5250/tests/data/display-sysreq-save-owner.json",
+  "rows": 12,
+  "repeat_equal": true,
+  "sha256": "db4d3f0d0d414f4f08319fa6dbf937be29ef337b9ced402764131d0c6c953804",
+  "scope": "Synthetic 2geometry x3mode x2host-entry; two fresh JVM. Source saved opaque objects stay in local RAM only; fixture contains control facts, no serialized objects.",
+  "modes": [
+    "active Sysreq: PSoverlay1 vsDSoriginal2, self-save then CU+restore ->PSoverlay1, sysreqfalse",
+    "Detached after NetRestore+Reset: PS22 vsDS2/12, self-save then CU+restore ->PS22",
+    "ordinary Current2/12 table positive control"
+  ],
+  "setup": "Initial configured normal/alternate with original2/12 format per lifecycle. Detached mode performs own original save, CF then field22 DEF, Sysreq, restore original2/12 and Reset. Active mode opens Sysreq then typesX. Current mode remains ordinary. Target save and restore use route0GDS/1direct, common setup GDS opcode2.",
+  "exceptions": "Correction: this mode1 fixture never typesX before NetRestore; before/after-save/after-restore masterMDT are all false. Earlier root explanation of true-to-false was incorrect and is retracted. Native D9 master preservation is a separate contract, not an exception in these12rows."
+}

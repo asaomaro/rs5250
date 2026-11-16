@@ -3,7 +3,7 @@
 use super::super::{
     DisplayConfig,
     effects::Effect,
-    error::{DisplayError, DisplayResource, UnsupportedFeature},
+    error::{DisplayError, DisplayResource},
     limits::DisplayLimits,
     reply,
     transaction::Transaction,
@@ -32,6 +32,7 @@ pub(super) fn header(
             ledger.screen.charge(ScreenResource::Work, length)?;
             let flags = RecordHeaderFlags {
                 atn: flag == 0x40,
+                srq: flag == 4,
                 trq: flag == 2,
                 hlp: flag == 1,
                 ..Default::default()
@@ -45,8 +46,18 @@ pub(super) fn header(
 pub(super) fn operator(
     trial: &mut Transaction,
     code: u8,
+    ccsid: u32,
     limits: &DisplayLimits,
 ) -> Result<(), DisplayError> {
+    super::sysreq::restore(
+        &mut trial.frame,
+        &mut trial.aux,
+        false,
+        false,
+        limits,
+        &mut trial.ledger,
+        ccsid,
+    )?;
     trial.frame.controls.error_mode = false;
     trial.frame.controls.error_help = true;
     header(trial, 1, &[0, code], limits)
@@ -59,8 +70,30 @@ pub(super) fn send(
     limits: &DisplayLimits,
 ) -> Result<(edit::Outcome, bool), DisplayError> {
     if key == AidKey::SysReq {
-        return Err(DisplayError::UnsupportedFeature(
-            UnsupportedFeature::SystemRequest,
+        super::sysreq::open(trial, limits)?;
+        return Ok((edit::Outcome::Accepted { completion: None }, true));
+    }
+    if trial.aux.sysreq.is_some() {
+        if key == AidKey::Enter {
+            super::sysreq::enter(trial, limits, config.ccsid)?;
+            return Ok((edit::Outcome::Accepted { completion: None }, false));
+        }
+        super::sysreq::restore(
+            &mut trial.frame,
+            &mut trial.aux,
+            false,
+            false,
+            limits,
+            &mut trial.ledger,
+            config.ccsid,
+        )?;
+        trial.frame.controls.error_during_sysreq = Some(trial.frame.controls.keyboard_locked);
+        return Ok((
+            edit::Outcome::Operator {
+                code: 6,
+                cursor: None,
+            },
+            false,
         ));
     }
     if key == AidKey::Attn {
@@ -141,6 +174,7 @@ pub(super) fn send(
             limits,
             &mut trial.ledger,
             &mut trial.effects,
+            &trial.aux,
         )?;
     }
     Ok((edit::Outcome::Accepted { completion: None }, processed))

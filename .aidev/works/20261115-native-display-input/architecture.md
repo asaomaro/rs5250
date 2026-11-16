@@ -53,19 +53,19 @@ Designのtyped型を使い、InputKeyは`Left/Right/Up/Down/Tab/BackTab/Home/End
 ### private Frame / Aux
 Controlsに独立master_mdt/field_exited/error_help/error_during_sysreqと保存lockを置き、aidをpending_aidへrename。FrameFieldはspec/either_active/exit_ready。WECのerror先頭4byteは独立`ErrorText([u8;4])` wrapperで、derive Debugにpayloadを含めない。必要時だけ存在する値はOptionにし、zeroをpresence sentinelへ流用しない。
 
-`Aux`はOption<SavedMessage>とOption<SysreqSnapshot>とerror textをまとめるprivate ownerとする。Pendingは従来同様DisplayState側が一つ所有する。SysreqSnapshotは`Frame`の全cell/実inactive/globalfields/navとhome/cursor/insert/lockを保持するが、復帰は次表のsubsetを明示してmoveする。restoreしないControlsをsnapshotから一括代入しない。
+~~Auxへerror textもまとめる~~初期案はT8/D43で採らず、ErrorTextはlive Controlsに固定保持する。`Aux`はmessage/sysreq/host formatのprivate ownerとする。Pendingは従来同様DisplayState側が一つ所有する。SysreqSnapshotは`Frame`の全cell/実inactive/globalfields/navとhome/cursor/insert/lockを保持するが、復帰は次表のsubsetを明示してmoveする。restoreしないControlsをsnapshotから一括代入しない。
 
 | 状態 | Sysreq復帰 | WEC ack/Reset | Nativeネット復元 |
 |---|---|---|---|
 | physical cells / roles | snapshot active+inactiveを復帰 | 保存したmessage regionだけ | 保存regionだけ、範囲外現在cellは保持 |
-| geometry/globalfields/nav | snapshotへ復帰 | 現在のまま | payload geometry/globalfields/nav |
+| geometry/globalfields/nav | current geometry維持、選択snapshot表を復帰（D47/D48） | 現在のまま | payload geometry/globalfields/nav |
 | cursor/home/insert/lock | snapshot subset | 既存messageのhomeのみ、cursor/insert/lockは現在 | 既存Selected subset |
 | master_mdt | current OR snapshot.master | 現在のまま | current OR saved OR(start>0の復元modified欄) |
 | exit_ready | snapshot fields | 現在fields | payload fields |
 | pending_read/pending_aid | currentのまま（source type3 subset） | 保存pending_read=42だけ42/Aid0へ復帰 | payload subset |
 | field_exited/error_help/opcode/latch/PF | sourceの各解除/既存subsetを明示して現在へ作用 | field_exited/opcode/PF/latchは現在保持。cooperative ackはerror_mode/error_helpだけfalse | ネット保存subsetに無いものは現在 |
 
-Sysreqを開いた直後はsnapshotが一つ、現在Frameは一時FFT/blank message rowを持つ。通常WTD/READはoverlayを使い、CU/WEC/Reset/Enter/他Aidによる解除はowner helperを通る。messageかpendingが残る状態から新Sysreqを重ねることは固定UnsupportedFeature::NestedMessage/Busyでrollbackする。Sysreq中WECは先にsnapshotを戻してからmessage保存するので二重snapshotにならない。
+Sysreqを開いた直後はsnapshotが一つ、現在Frameは一時FFT/blank message rowを持つ。~~通常WTD/READはoverlayを即時使う~~という判断はF102–F104で撤回し、WTDは理由付き待機、READはDS表＋現在physicalを使い、CU/WEC/Reset/Enter/他Aidによる解除はowner helperを通る。messageかpendingが残る状態から新Sysreqを重ねることは固定UnsupportedFeature::NestedMessage/Busyでrollbackする。Sysreq中WECは先にsnapshotを戻してからmessage保存するので二重snapshotにならない。
 
 ### 共通transactionとcommit
 TransactionはFrame/Auxを候補所有しLedger/Effectsを持つ。受信はinput GDS prelude→command→WCC footer→翻訳/finalize→投影、ackはsaved subset復帰→残commandを同じLedgerで再開、inputはgate→plan→edit/Aid→attribute finalize→投影である。
@@ -148,3 +148,13 @@ Sourceの値を失うケースを「幅が違ってもたぶん同じ」で処�
 構造上の順序は共有trial/Status/予算 → 新runtime/保存v2 → field READ → screen READ/受信時点 → 文字基盤/標準編集 → 移動/完了/検査 → AID/error → Sysreq/横断寿命 → probe/docs/両OS/live確認。循環するfield READとAIDはprivate helperで結び、未公開のplaceholderを最終成果として残さない。
 
 各taskの中間状態はbuild/test可能にし、未実装の公開inputをAccepted空効果として置かない。task開始時に受け入れる入力を明示Unsupportedから実装へ進めるか、全inputが揃うtaskで初めて公開する。task別local commit後だけ次へ進み、全task後にcross/test/reviewを実施する。親T10へ残すのはSession/transport/trace/PrinterSession/UIと明記したcontinued/wordwrap/nonzero grid等。今回の完了を移行全体完了へ拡大しない。
+
+
+## T9確定補足（旧判断より優先）
+
+- D46: private Wait/Pending reason Message/Sysreq、Progress::AwaitingSystemRequestResponse、既存累積Ledgerによる入力/同trial再開。通常Busyを全体に緩めない
+- D47: FormatTableとHostFormat Current/SysreqSnapshot/Detached。host CF/SOH/READとPS SF/WCC1/editor/projectionを区別、明示sync箇所だけownerを同期
+- D48: current geometry/既存新tailを保持するphysical splice、private physical-bound validation/public fully-active metadata、context-bound v2 self-save。Source例外/inactive情報欠落は通常parityと分ける
+- D49: 実在する3表のnonDisplay unionとactive clip/whole-glyph。probe全宣言digestはT10観測側metadata保持で別実装
+
+- D50: Working既定32 MiB、27x132の130文字/Enter/同trial再開を同一累積Ledgerで完走。RSSとは異なり、明示小上限/0を保持する

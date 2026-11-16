@@ -19,7 +19,7 @@ use crate::{
 /// One command borrows the same scratch owner and ledger; nested helpers never create fresh budgets.
 pub(super) struct Context<'a> {
     pub(super) frame: &'a mut Frame,
-    pub(super) message: &'a mut Option<SavedMessage>,
+    pub(super) aux: &'a mut super::transaction::Aux,
     pub(super) config: DisplayConfig,
     pub(super) limits: &'a DisplayLimits,
     pub(super) ledger: &'a mut Ledger,
@@ -176,7 +176,7 @@ pub(super) fn erase_one(
     Ok(())
 }
 /// Ordinary clear cells carry no rendering marker or residual FieldPlane state.
-fn blank() -> PhysicalCell {
+pub(super) fn blank() -> PhysicalCell {
     PhysicalCell {
         host: 0,
         unicode: None,
@@ -254,24 +254,71 @@ pub(super) fn end_of_record(frame: &mut Frame) {
     }
 }
 /// CF preserves physical markers, low MDT bits, row-one default and independent global progression.
-pub(super) fn clear_format(frame: &mut Frame, ledger: &mut Ledger) -> Result<(), DisplayError> {
-    frame.controls.master_mdt = false;
-    for field in &frame.fields {
+/// CF/SOH mutate the DS-selected table; its alias may belong to the saved PS or a detached host format.
+pub(super) fn clear_format(
+    frame: &mut Frame,
+    aux: &mut super::transaction::Aux,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    use super::transaction::HostFormat;
+    let previous = aux.bytes(&ledger.limits())?;
+    let current = matches!(aux.host, HostFormat::Current);
+    let mut table = if current {
+        frame.take_format()
+    } else {
+        match &mut aux.host {
+            HostFormat::Snapshot => aux
+                .sysreq
+                .as_mut()
+                .ok_or(DisplayError::InvalidFrame)?
+                .frame
+                .take_format(),
+            HostFormat::Detached(f) => std::mem::replace(
+                f,
+                super::frame::FormatTable {
+                    fields: Box::new([]),
+                    navigation: Default::default(),
+                    cursor_move_input: false,
+                },
+            ),
+            HostFormat::Current => return Err(DisplayError::InvalidFrame),
+        }
+    };
+    for field in &table.fields {
         ledger.screen.charge(R::Work, 1)?;
         if field.spec.start > 0 {
-            let cell = &mut frame.cells[field.spec.start - 1];
+            let cell = frame.physical_mut(field.spec.start - 1)?;
             if cell.field_attribute || cell.input_mdt {
                 cell.field_attribute = true;
             }
         }
     }
-    frame.fields = Box::new([]);
+    table.fields = Box::new([]);
+    table.cursor_move_input = false;
+    if current {
+        frame.put_format(table);
+    } else {
+        match &mut aux.host {
+            HostFormat::Snapshot => aux
+                .sysreq
+                .as_mut()
+                .ok_or(DisplayError::InvalidFrame)?
+                .frame
+                .put_format(table),
+            HostFormat::Detached(f) => *f = table,
+            HostFormat::Current => return Err(DisplayError::InvalidFrame),
+        }
+    }
+    let remaining = aux.bytes(&ledger.limits())?;
+    if previous > remaining {
+        ledger.remove_aux(previous - remaining)?;
+    }
+    frame.controls.master_mdt = false;
     frame.controls.ic = None;
     frame.controls.mc = None;
     frame.controls.home = 0;
     frame.controls.pf_keys = [0; 3];
     frame.controls.message_row = frame.geometry.rows();
-    frame.controls.cursor_move_input = false;
     write::init_keyboard(frame);
     Ok(())
 }
@@ -309,13 +356,15 @@ pub(super) fn acknowledge(
 /// CU restores the saved region before clearing; any active-message geometry change is outside the supported contract (D16).
 fn clear_unit(
     frame: &mut Frame,
-    message: &mut Option<SavedMessage>,
+    aux: &mut super::transaction::Aux,
     alternate: bool,
     config: DisplayConfig,
     limits: &DisplayLimits,
     ledger: &mut Ledger,
     effects: &mut Effects,
 ) -> Result<(), DisplayError> {
+    super::input::sysreq::restore(frame, aux, true, true, limits, ledger, config.ccsid)?;
+    let message = &mut aux.message;
     let (rows, cols) = if alternate && config.alternate == ScreenSize::Size27x132 {
         (27, 132)
     } else {
@@ -330,7 +379,7 @@ fn clear_unit(
     }
     frame.controls.error_mode = false;
     frame.controls.error_help = false;
-    clear_format(frame, ledger)?;
+    clear_format(frame, aux, ledger)?;
     limits.screen.check(R::RawBytes, geometry.len())?;
     limits.screen.check(R::TextBytes, geometry.len())?;
     frame.resize_flat(geometry, 0, limits, ledger)?;
@@ -409,10 +458,11 @@ fn immediate(
     limits: &DisplayLimits,
     ledger: &mut Ledger,
     effects: &mut Effects,
+    aux: &super::transaction::Aux,
 ) -> Result<(), DisplayError> {
     if frame.controls.read_imm == 0 {
         frame.controls.read_imm = command;
-        super::reply::field_read(frame, command, 0, ccsid, limits, ledger, effects)?;
+        super::reply::field_read(frame, command, 0, (ccsid, aux), limits, ledger, effects)?;
         if command == 0x83 {
             frame.controls.read_imm = 0;
         }
@@ -430,22 +480,22 @@ pub(super) fn command(
     }
     let Context {
         frame,
-        message,
+        aux,
         config,
         limits,
         ledger,
         effects,
     } = context;
     match command {
-        0x40 => clear_unit(frame, message, false, *config, limits, ledger, effects),
+        0x40 => clear_unit(frame, aux, false, *config, limits, ledger, effects),
         0x20 => {
             let offset = reader.offset();
             if reader.byte(ledger)? != 0 {
                 return Err(DisplayError::InvalidOrder { offset });
             }
-            clear_unit(frame, message, true, *config, limits, ledger, effects)
+            clear_unit(frame, aux, true, *config, limits, ledger, effects)
         }
-        0x50 => clear_format(frame, ledger),
+        0x50 => clear_format(frame, aux, ledger),
         0x23 => roll(reader, frame, ledger, config.ccsid),
         0x42 | 0x52 | 0x82 => {
             frame.controls.last_cc1 = reader.byte(ledger)?;
@@ -454,9 +504,9 @@ pub(super) fn command(
             frame.controls.read_pending = true;
             Ok(())
         }
-        0x72 | 0x83 => immediate(frame, command, config.ccsid, limits, ledger, effects),
+        0x72 | 0x83 => immediate(frame, command, config.ccsid, limits, ledger, effects, aux),
         0x62 | 0x64 | 0x66 | 0x68 | 0x6a | 0x6c => {
-            super::reply::screen_read(frame, command, config.ccsid, limits, ledger, effects)
+            super::reply::screen_read(frame, command, config.ccsid, limits, ledger, effects, aux)
         }
         _ => Err(DisplayError::UnsupportedFeature(
             UnsupportedFeature::Command,
@@ -485,13 +535,14 @@ fn write_error(
 ) -> Result<(), DisplayError> {
     let Context {
         frame,
-        message,
+        aux,
         config,
         limits,
         ledger,
         effects,
     } = context;
-    if message.is_some() {
+    super::input::sysreq::restore(frame, aux, true, false, limits, ledger, config.ccsid)?;
+    if aux.message.is_some() {
         return Err(DisplayError::UnsupportedFeature(
             UnsupportedFeature::NestedMessage,
         ));
@@ -550,13 +601,13 @@ fn write_error(
         let count = count + usize::from(leading_ic) * 3;
         let at = reader.offset();
         let mut child = Reader::new(reader.window(count)?, at);
-        write::orders(&mut child, frame, limits, ledger, config.ccsid, true)?;
+        write::orders(&mut child, frame, limits, ledger, config.ccsid, true, aux)?;
         reader.advance(child.offset() - at)?;
         while reader.remaining() > 0 && reader.peek(ledger)? != 4 {
             reader.byte(ledger)?;
         }
     } else {
-        write::orders(reader, frame, limits, ledger, config.ccsid, true)?;
+        write::orders(reader, frame, limits, ledger, config.ccsid, true, aux)?;
     }
     let consumed = reader
         .offset()
@@ -567,7 +618,7 @@ fn write_error(
         .error_text
         .capture(&owned[..consumed], ledger)?;
     frame.controls.write_address = old_sba;
-    **message = Some(saved);
+    aux.message = Some(saved);
     effects.push(Effect::ErrorMessage(true), limits, ledger)?;
     Ok(())
 }

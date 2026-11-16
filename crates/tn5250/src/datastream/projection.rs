@@ -99,6 +99,7 @@ fn project_cell(frame: &Frame, index: usize) -> Result<CellSpec, DisplayError> {
 /// Count borrowed input costs, reserve output and emission before materializing any screen arrays.
 pub(super) fn project(
     frame: &Frame,
+    aux: &super::transaction::Aux,
     limits: &DisplayLimits,
     ledger: &mut Ledger,
 ) -> Result<Screen, DisplayError> {
@@ -107,7 +108,22 @@ pub(super) fn project(
         return Err(DisplayError::InvalidFrame);
     }
     limits.screen.check(R::Cells, frame.cells.len())?;
-    limits.screen.check(R::Fields, frame.fields.len())?;
+    let mut active_fields = 0;
+    for field in &frame.fields {
+        ledger.screen.charge(R::Work, 1)?;
+        field.spec.validate_physical_shape(frame.physical_len())?;
+        if field
+            .spec
+            .start
+            .checked_add(field.spec.len)
+            .is_some_and(|end| end <= frame.cells.len())
+        {
+            active_fields += 1;
+            super::field::projected_field(frame, &field.spec, ledger)?
+                .validate_shape(&frame.geometry)?;
+        }
+    }
+    limits.screen.check(R::Fields, active_fields)?;
     let mut raw = 0;
     let mut text = 0;
     let mut wide_work = 0;
@@ -129,11 +145,6 @@ pub(super) fn project(
         raw = limits.screen.checked_add(R::RawBytes, raw, r)?;
         text = limits.screen.checked_add(R::TextBytes, text, t)?;
     }
-    for field in &frame.fields {
-        ledger.screen.charge(R::Work, 1)?;
-        super::field::projected_field(frame, &field.spec, ledger)?
-            .validate_shape(&frame.geometry)?;
-    }
     // Constructor has n validation + n cache + n closure visits and two field visits; reserve them now too.
     let emission = limits
         .screen
@@ -143,15 +154,13 @@ pub(super) fn project(
         limits
             .screen
             .checked_product(R::Work, frame.cells.len(), 3)?,
-        limits
-            .screen
-            .checked_product(R::Work, frame.fields.len(), 2)?,
+        limits.screen.checked_product(R::Work, active_fields, 2)?,
     )?;
     let mut hidden = 0;
     let mut extent_work = 0;
     for field in &frame.fields {
         ledger.screen.charge(R::Work, 1)?;
-        if field.spec.unicode.is_some() {
+        if field.spec.start + field.spec.len <= frame.cells.len() && field.spec.unicode.is_some() {
             extent_work = limits.screen.checked_add(
                 R::Work,
                 extent_work,
@@ -160,7 +169,9 @@ pub(super) fn project(
                     .checked_product(R::Work, field.spec.len / 2, 9)?,
             )?;
         }
-        if field.spec.attribute.non_display() {
+        if field.spec.start + field.spec.len <= frame.cells.len()
+            && field.spec.attribute.non_display()
+        {
             hidden = limits.screen.checked_add(R::Work, hidden, field.spec.len)?;
         }
     }
@@ -177,11 +188,25 @@ pub(super) fn project(
             )?,
         )?,
     )?;
-    ledger.screen.ensure(R::Work, future)?;
+    let mut mask_future = 0;
+    for range in aux.hidden_ranges(frame, active_fields != frame.fields.len()) {
+        ledger.screen.charge(R::Work, 1)?;
+        mask_future = limits.screen.checked_add(
+            R::Work,
+            mask_future,
+            range
+                .len()
+                .checked_add(2)
+                .ok_or(DisplayError::InvalidFrame)?,
+        )?;
+    }
+    ledger.screen.ensure(
+        R::Work,
+        limits.screen.checked_add(R::Work, future, mask_future)?,
+    )?;
     let physical =
         limits.checked_product(D::WorkingBytes, frame.cells.len(), size_of::<CellSpec>())?;
-    let fields =
-        limits.checked_product(D::WorkingBytes, frame.fields.len(), size_of::<FieldSpec>())?;
+    let fields = limits.checked_product(D::WorkingBytes, active_fields, size_of::<FieldSpec>())?;
     let mask = limits.checked_product(D::WorkingBytes, frame.cells.len(), size_of::<bool>())?;
     let arrays = limits.checked_add(
         D::WorkingBytes,
@@ -197,15 +222,17 @@ pub(super) fn project(
     let fields = frame
         .fields
         .iter()
+        .filter(|f| f.spec.start + f.spec.len <= frame.cells.len())
         .map(|f| super::field::projected_field(frame, &f.spec, ledger))
         .collect::<Result<Vec<_>, _>>()?;
-    Screen::with_budget(
+    Screen::with_budget_masks(
         frame.geometry,
         cells,
         fields,
         frame.navigation,
         &limits.screen,
         &mut ledger.screen,
+        aux.hidden_ranges(frame, active_fields != frame.fields.len()),
     )
     .map_err(DisplayError::from)
 }

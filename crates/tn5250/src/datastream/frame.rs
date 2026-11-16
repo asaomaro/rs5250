@@ -96,10 +96,41 @@ pub(super) struct Controls {
     pub(super) master_mdt: bool,
     pub(super) field_exited: bool,
     pub(super) error_help: bool,
+    /// A rejected AID during Sysreq temporarily releases the saved lock until Reset restores it.
+    pub(super) error_during_sysreq: Option<bool>,
     /// WEC's private identifier survives message/Reset/save lifecycle independently (native-display-input D43).
     pub(super) error_text: super::control::ErrorText,
     pub(super) opcode: u8,
     pub(super) preprocessed: bool,
+}
+/// Detached host formats retain only their real table metadata, never a second copy of text.
+pub(super) struct FormatTable {
+    pub(super) fields: Box<[FrameField]>,
+    pub(super) navigation: NavigationState,
+    pub(super) cursor_move_input: bool,
+}
+impl FormatTable {
+    /// Table arrays have no hidden capacity and fixed headers already belong to their enclosing owner.
+    pub(super) fn bytes(&self, limits: &DisplayLimits) -> Result<usize, DisplayError> {
+        limits.checked_product(D::RetainedBytes, self.fields.len(), size_of::<FrameField>())
+    }
+    /// A cumulative transaction reserves the entire actual table before copying its entries.
+    pub(super) fn scratch(
+        &self,
+        limits: &DisplayLimits,
+        ledger: &mut Ledger,
+    ) -> Result<Self, DisplayError> {
+        ledger.reserve(self.bytes(limits)?)?;
+        ledger.screen.charge(
+            crate::screen::error::ScreenResource::Work,
+            self.fields.len(),
+        )?;
+        Ok(Self {
+            fields: self.fields.to_vec().into_boxed_slice(),
+            navigation: self.navigation,
+            cursor_move_input: self.cursor_move_input,
+        })
+    }
 }
 /// Exact-length owned slices avoid retaining hidden spare capacity in physical state.
 pub(super) struct Frame {
@@ -195,16 +226,44 @@ impl Frame {
         limits: &DisplayLimits,
         ledger: &mut Ledger,
     ) -> Result<Self, DisplayError> {
-        let retained = retained_bytes(limits, self.physical_len(), self.fields.len())?;
-        ledger.reserve(retained)?;
-        let work = limits.screen.checked_add(
-            crate::screen::error::ScreenResource::Work,
+        ledger.reserve(size_of::<DisplayState>())?;
+        self.scratch_contents(limits, ledger)
+    }
+    /// A standalone canonical save clone owns a Frame header, unlike a nested inline Sysreq snapshot or a whole transaction.
+    pub(super) fn scratch_standalone(
+        &self,
+        limits: &DisplayLimits,
+        ledger: &mut Ledger,
+    ) -> Result<Self, DisplayError> {
+        ledger.reserve(size_of::<Self>())?;
+        self.scratch_contents(limits, ledger)
+    }
+    /// Fixed snapshot headers live inline in Aux; only these three owned slices are additional allocation cost.
+    pub(super) fn arrays_bytes(&self, limits: &DisplayLimits) -> Result<usize, DisplayError> {
+        let cells = limits.checked_product(
+            D::RetainedBytes,
             self.physical_len(),
-            self.fields.len(),
+            size_of::<PhysicalCell>(),
         )?;
-        ledger
-            .screen
-            .charge(crate::screen::error::ScreenResource::Work, work)?;
+        limits.checked_add(
+            D::RetainedBytes,
+            cells,
+            limits.checked_product(D::RetainedBytes, self.fields.len(), size_of::<FrameField>())?,
+        )
+    }
+    /// Copy a real nested frame without charging a second DisplayState header.
+    pub(super) fn scratch_contents(
+        &self,
+        limits: &DisplayLimits,
+        ledger: &mut Ledger,
+    ) -> Result<Self, DisplayError> {
+        ledger.reserve(self.arrays_bytes(limits)?)?;
+        ledger.screen.charge(
+            crate::screen::error::ScreenResource::Work,
+            self.physical_len()
+                .checked_add(self.fields.len())
+                .ok_or(DisplayError::InvalidFrame)?,
+        )?;
         Ok(Self {
             geometry: self.geometry,
             dirty: self.dirty,
@@ -216,6 +275,20 @@ impl Frame {
             row1_default: self.row1_default,
             controls: self.controls,
         })
+    }
+    /// Moving the current PS table preserves DS alias identity without allocating another copy.
+    pub(super) fn take_format(&mut self) -> FormatTable {
+        FormatTable {
+            fields: std::mem::replace(&mut self.fields, Box::new([])),
+            navigation: self.navigation,
+            cursor_move_input: self.controls.cursor_move_input,
+        }
+    }
+    /// Rebinding PS changes only table-owned metadata, never unrelated DS runtime.
+    pub(super) fn put_format(&mut self, table: FormatTable) {
+        self.fields = table.fields;
+        self.navigation = table.navigation;
+        self.controls.cursor_move_input = table.cursor_move_input;
     }
     /// Constructor observations are all-zero planes, not the different explicit CLEAR result (D11).
     pub(super) fn new(limits: &DisplayLimits, ledger: &mut Ledger) -> Result<Self, DisplayError> {
@@ -287,6 +360,7 @@ impl Frame {
                 master_mdt: false,
                 field_exited: false,
                 error_help: false,
+                error_during_sysreq: None,
                 error_text: super::control::ErrorText::default(),
                 opcode: 0,
                 preprocessed: false,

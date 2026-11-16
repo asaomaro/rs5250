@@ -128,7 +128,12 @@ pub(super) fn finalize(frame: &mut Frame, ledger: &mut Ledger) -> Result<(), Dis
     }
     ledger.screen.charge(R::Work, frame.fields.len())?;
     for field in &mut frame.fields {
-        field.spec.attribute = frame.cells[field.spec.start].attribute;
+        field.spec.attribute = frame
+            .cells
+            .get(field.spec.start)
+            .or_else(|| frame.inactive.get(field.spec.start - frame.cells.len()))
+            .ok_or(DisplayError::InvalidFrame)?
+            .attribute;
     }
     Ok(())
 }
@@ -139,14 +144,14 @@ pub(super) fn wtd(
     limits: &DisplayLimits,
     ledger: &mut Ledger,
     ccsid: u32,
-    wcc1: u8,
-    wcc2: u8,
+    wcc: (u8, u8),
+    aux: &mut super::transaction::Aux,
 ) -> Result<(), DisplayError> {
-    super::control::wcc1(frame, wcc1, ledger)?;
+    super::control::wcc1(frame, wcc.0, ledger)?;
     frame.controls.write_address = 0;
     frame.controls.row1_col0 = false;
-    orders(reader, frame, limits, ledger, ccsid, false)?;
-    preprocess(frame, wcc2, ledger)?;
+    orders(reader, frame, limits, ledger, ccsid, false, aux)?;
+    preprocess(frame, wcc.1, ledger)?;
     Ok(())
 }
 /// Error text shares real order parsing while IC's cursor effect is immediate only in error mode.
@@ -157,6 +162,7 @@ pub(super) fn orders(
     ledger: &mut Ledger,
     ccsid: u32,
     error_context: bool,
+    aux: &mut super::transaction::Aux,
 ) -> Result<(), DisplayError> {
     let mut next_attribute = None;
     while reader.remaining() > 0 {
@@ -169,7 +175,7 @@ pub(super) fn orders(
         match order {
             0x01 => {
                 ledger.command()?;
-                soh(reader, frame, ledger)?;
+                soh(reader, frame, ledger, aux)?;
             }
             0x02 => {
                 ledger.command()?;
@@ -399,6 +405,7 @@ fn soh(
     reader: &mut Reader<'_>,
     frame: &mut Frame,
     ledger: &mut Ledger,
+    aux: &mut super::transaction::Aux,
 ) -> Result<(), DisplayError> {
     let at = reader.offset();
     let len = usize::from(reader.byte(ledger)?);
@@ -411,8 +418,8 @@ fn soh(
             UnsupportedFeature::StartOfHeader,
         ));
     }
-    super::control::clear_format(frame, ledger)?;
-    frame.controls.cursor_move_input = data[0] & 0x10 != 0;
+    super::control::clear_format(frame, aux, ledger)?;
+    aux.set_host_cursor_input(frame, data[0] & 0x10 != 0)?;
     frame.controls.pf_keys = if len == 7 {
         [data[4], data[5], data[6]]
     } else {

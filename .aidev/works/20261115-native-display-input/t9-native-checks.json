@@ -1,0 +1,24 @@
+{
+  "test": {
+    "binaries": 42,
+    "passed": 412,
+    "failed": 0,
+    "ignored": 0,
+    "warnings": 0
+  },
+  "new_sysreq_tests": 18,
+  "mutation_cases": 13,
+  "all_mutations_runtime_detected": true,
+  "mutation_compile_errors": 0,
+  "source_bytes_restored": true,
+  "preflight_old_to_new_test": {
+    "before": "runtime_failed",
+    "after": "passed"
+  },
+  "all_final_stages": "workspace build, tn5250 examples, SCS examples, workspace all-target test, clippy -D warnings, fmt --check, diff --check all exit zero",
+  "taskcheck": {
+    "round1_findings": 1,
+    "round2_findings": 0,
+    "round1_fixed": true
+  }
+}

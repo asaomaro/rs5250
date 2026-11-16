@@ -40,7 +40,7 @@ pub struct DisplayState {
     config: DisplayConfig,
     limits: DisplayLimits,
     frame: Frame,
-    message: Option<control::SavedMessage>,
+    aux: transaction::Aux,
     pending: Option<apply::Pending>,
 }
 impl std::fmt::Debug for DisplayState {
@@ -57,7 +57,7 @@ impl std::fmt::Debug for DisplayState {
 impl DisplayState {
     /// Expose fixed keyboard metadata at the same committed point as screen(), without reading field content.
     pub fn input_status(&self) -> input::InputStatus {
-        input::InputStatus::from_frame(&self.frame)
+        input::InputStatus::from_frame(&self.frame, self.aux.sysreq.is_some())
     }
     /// Count each live retained owner once; caller-owned results never become hidden state.
     fn owned_bytes(&self) -> Result<usize, DisplayError> {
@@ -66,13 +66,11 @@ impl DisplayState {
             self.frame.physical_len(),
             self.frame.fields.len(),
         )?;
-        if let Some(message) = &self.message {
-            bytes = self.limits.checked_add(
-                DisplayResource::RetainedBytes,
-                bytes,
-                message.bytes(&self.limits)?,
-            )?;
-        }
+        bytes = self.limits.checked_add(
+            DisplayResource::RetainedBytes,
+            bytes,
+            self.aux.bytes(&self.limits)?,
+        )?;
         if let Some(pending) = &self.pending {
             bytes = self.limits.checked_add(
                 DisplayResource::RetainedBytes,
@@ -98,7 +96,7 @@ impl DisplayState {
             config,
             limits,
             frame,
-            message: None,
+            aux: transaction::Aux::default(),
             pending: None,
         })
     }
@@ -110,7 +108,7 @@ impl DisplayState {
         self.limits
             .check(DisplayResource::RetainedBytes, retained)?;
         let mut ledger = Ledger::new(limits, retained)?;
-        projection::project(&self.frame, &limits, &mut ledger)
+        projection::project(&self.frame, &self.aux, &limits, &mut ledger)
     }
 }
 

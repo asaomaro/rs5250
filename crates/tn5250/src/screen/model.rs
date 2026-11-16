@@ -236,6 +236,26 @@ impl Screen {
         limits: &ScreenLimits,
         shared: &mut Budget,
     ) -> Result<Self, ScreenError> {
+        Self::with_budget_masks(
+            geometry,
+            cells,
+            fields,
+            navigation,
+            limits,
+            shared,
+            std::iter::empty(),
+        )
+    }
+    /// Borrowed additional declaration masks share the cache and span closure with ordinary hidden fields.
+    pub(crate) fn with_budget_masks(
+        geometry: Geometry,
+        cells: Vec<CellSpec>,
+        fields: Vec<FieldSpec>,
+        navigation: NavigationState,
+        limits: &ScreenLimits,
+        shared: &mut Budget,
+        ranges: impl Clone + Iterator<Item = std::ops::Range<usize>>,
+    ) -> Result<Self, ScreenError> {
         if cells.len() != geometry.len() {
             return Err(ScreenError::InvalidModel);
         }
@@ -292,7 +312,22 @@ impl Screen {
             (R::Work, hidden_work),
             (R::Work, fields.len()),
         ])?;
+        for range in ranges.clone() {
+            if range.start > range.end || range.end > cells.len() {
+                return Err(ScreenError::InvalidModel);
+            }
+            budget.charge(
+                R::Work,
+                range
+                    .len()
+                    .checked_add(2)
+                    .ok_or(ScreenError::InvalidModel)?,
+            )?;
+        }
         let mut hidden: Vec<bool> = cells.iter().map(|c| c.attribute.non_display()).collect();
+        for range in ranges {
+            hidden[range].fill(true);
+        }
         for field in &fields {
             if field.attribute.non_display() {
                 hidden[field.start..field.start + field.len].fill(true);

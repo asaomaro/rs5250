@@ -140,6 +140,7 @@ pub(super) struct Plan<'a> {
     pub(super) field_count: usize,
     pub(super) total: usize,
     data: &'a [u8],
+    physical_bound: usize,
 }
 /// Decode arrays become candidate scratch ownership only after the whole borrowed payload is valid.
 pub(super) struct Decoded {
@@ -293,7 +294,7 @@ fn cell_read(c: &mut Cursor<'_>) -> Result<PhysicalCell, DisplayError> {
     })
 }
 /// Field caches are rebuilt after restore; only declaration and actual Either activation are serialized.
-fn field_read(c: &mut Cursor<'_>, geometry: Geometry) -> Result<FrameField, DisplayError> {
+fn field_read(c: &mut Cursor<'_>, physical: usize) -> Result<FrameField, DisplayError> {
     let start = usize::from(c.word()?);
     let len = usize::from(c.word()?);
     let ffw = Ffw::new(c.word()?);
@@ -345,7 +346,8 @@ fn field_read(c: &mut Cursor<'_>, geometry: Geometry) -> Result<FrameField, Disp
         max_return_bytes: (max_return != 0).then_some(max_return),
         self_check,
     };
-    spec.validate_shape(&geometry).map_err(|_| INVALID)?;
+    spec.validate_physical_shape(physical)
+        .map_err(|_| INVALID)?;
     Ok(FrameField {
         spec,
         either_active: active & 1 != 0,
@@ -358,6 +360,7 @@ pub(super) fn plan<'a>(
     config: DisplayConfig,
     limits: &DisplayLimits,
     ledger: &mut Ledger,
+    available_physical: usize,
 ) -> Result<Plan<'a>, DisplayError> {
     let mut c = Cursor { bytes, at: 0 };
     if c.bytes(4)? != MAGIC || c.byte()? != 2 {
@@ -386,6 +389,7 @@ pub(super) fn plan<'a>(
         return Err(INVALID);
     }
     let geometry = Geometry::new(rows, cols, &limits.screen)?;
+    let physical_bound = available_physical.max(geometry.len());
     let region = Region {
         row: usize::from(c.word()?),
         col: usize::from(c.word()?),
@@ -454,7 +458,7 @@ pub(super) fn plan<'a>(
         cell_read(&mut c)?;
     }
     for _ in 0..field_count {
-        field_read(&mut c, geometry)?;
+        field_read(&mut c, physical_bound)?;
     }
     if c.at != total {
         return Err(INVALID);
@@ -466,6 +470,7 @@ pub(super) fn plan<'a>(
         field_count,
         total,
         data: &bytes[..total],
+        physical_bound,
     })
 }
 /// Decode repeats only the validated immutable bytes after reserving the actual two owned arrays.
@@ -494,7 +499,7 @@ pub(super) fn decode(
     }
     let mut fields = Vec::with_capacity(plan.field_count);
     for _ in 0..plan.field_count {
-        fields.push(field_read(&mut c, plan.geometry)?);
+        fields.push(field_read(&mut c, plan.physical_bound)?);
     }
     Ok(Decoded {
         geometry: plan.geometry,
@@ -590,7 +595,7 @@ pub(super) fn encode(
 ) -> Result<Box<[u8]>, DisplayError> {
     region.validate(frame.geometry)?;
     let total = size(region, frame.fields.len(), limits)?;
-    let mut snapshot = frame.scratch(limits, ledger)?;
+    let mut snapshot = frame.scratch_standalone(limits, ledger)?;
     super::text::translate(&mut snapshot, config.ccsid, ledger)?;
     super::write::finalize(&mut snapshot, ledger)?;
     ledger.reserve(total)?;
@@ -764,7 +769,7 @@ mod tests {
         target.frame.controls.message_waiting = true;
         target.frame.ext_nls_active = true;
         let mut l = ledger();
-        let p = plan(&bytes, target.config, &target.limits, &mut l).unwrap();
+        let p = plan(&bytes, target.config, &target.limits, &mut l, 0).unwrap();
         assert_eq!(p.total, bytes.len());
         let d = decode(p, &target.limits, &mut l).unwrap();
         restore(d, &mut target.frame, target.config, &target.limits, &mut l).unwrap();
@@ -803,7 +808,7 @@ mod tests {
         .unwrap();
         for cut in 0..bytes.len() {
             assert!(
-                plan(&bytes[..cut], s.config, &s.limits, &mut ledger()).is_err(),
+                plan(&bytes[..cut], s.config, &s.limits, &mut ledger(), 0).is_err(),
                 "cut {cut}"
             );
         }
@@ -824,13 +829,13 @@ mod tests {
             let mut bad = bytes.to_vec();
             bad[at] = value;
             assert!(
-                plan(&bad, s.config, &s.limits, &mut ledger()).is_err(),
+                plan(&bad, s.config, &s.limits, &mut ledger(), 0).is_err(),
                 "at {at}"
             );
         }
         let mut bad = bytes.to_vec();
         bad[56..60].copy_from_slice(&0x110000u32.to_be_bytes());
-        assert!(plan(&bad, s.config, &s.limits, &mut ledger()).is_err());
+        assert!(plan(&bad, s.config, &s.limits, &mut ledger(), 0).is_err());
     }
     /// SavedBytes zero/exact/one-less is a native payload bound, independent of GDS wrapping.
     #[test]
@@ -859,7 +864,7 @@ mod tests {
             assert_eq!(s.frame.dirty, Some((0, 1)));
             if let Ok(bytes) = result {
                 let mut l = ledger();
-                let p = plan(&bytes, s.config, &limits, &mut l).unwrap();
+                let p = plan(&bytes, s.config, &limits, &mut l, 0).unwrap();
                 let d = decode(p, &limits, &mut l).unwrap();
                 assert!(matches!(d.cells[0].translated, Translated::Scalar('A')));
             }
@@ -880,7 +885,7 @@ mod tests {
         target.frame.cells[500].translated = Translated::Scalar('B');
         let mut l = ledger();
         let d = decode(
-            plan(&bytes, s.config, &s.limits, &mut l).unwrap(),
+            plan(&bytes, s.config, &s.limits, &mut l, 0).unwrap(),
             &s.limits,
             &mut l,
         )
@@ -1060,7 +1065,7 @@ mod ownership_tests {
         .unwrap();
         assert_eq!(bytes.len(), 48 + 1920 * 12 + 17);
         let d = decode(
-            plan(&bytes, config, &limits, &mut l).unwrap(),
+            plan(&bytes, config, &limits, &mut l, 0).unwrap(),
             &limits,
             &mut l,
         )
@@ -1083,7 +1088,16 @@ mod ownership_tests {
         ] {
             let mut bad = bytes.to_vec();
             bad[at] = 255;
-            assert!(plan(&bad, config, &limits, &mut Ledger::new(limits, 0).unwrap()).is_err());
+            assert!(
+                plan(
+                    &bad,
+                    config,
+                    &limits,
+                    &mut Ledger::new(limits, 0).unwrap(),
+                    0
+                )
+                .is_err()
+            );
         }
     }
     /// Snapshot ownership is reserved in addition to payload bytes, with exact and one-less limits.
@@ -1096,7 +1110,8 @@ mod ownership_tests {
         let defaults = DisplayLimits::default();
         let source = DisplayState::new(config, defaults).unwrap();
         let payload = 48 + 1920 * 12;
-        let exact = super::super::frame::retained_bytes(&defaults, 1920, 0).unwrap() + payload;
+        // A standalone canonical clone owns a Frame header, while the enclosing receive transaction separately owns its DisplayState header.
+        let exact = size_of::<Frame>() + source.frame.arrays_bytes(&defaults).unwrap() + payload;
         for (max, ok) in [(exact, true), (exact - 1, false)] {
             let limits = DisplayLimits {
                 max_working_bytes: max,
@@ -1121,7 +1136,7 @@ mod ownership_tests {
         current.frame.cells[501].translated = Translated::Scalar('Z');
         current.frame.dirty = Some((500, 501));
         let d = decode(
-            plan(&bytes, config, &defaults, &mut l).unwrap(),
+            plan(&bytes, config, &defaults, &mut l, 0).unwrap(),
             &defaults,
             &mut l,
         )
@@ -1184,7 +1199,7 @@ mod retained_tests {
                 state.acknowledge_message().unwrap();
                 assert!(state.pending.is_none());
             } else {
-                assert!(state.message.is_none() && state.pending.is_none());
+                assert!(state.aux.message.is_none() && state.pending.is_none());
                 assert!(state.frame.cells.iter().all(|cell| cell.host == 0));
             }
         }
@@ -1286,7 +1301,7 @@ mod inactive_owner_tests {
         }
         state.frame.dirty = Some((2000, 2004));
         let d = decode(
-            plan(&bytes, config, &defaults, &mut l).unwrap(),
+            plan(&bytes, config, &defaults, &mut l, 0).unwrap(),
             &defaults,
             &mut l,
         )

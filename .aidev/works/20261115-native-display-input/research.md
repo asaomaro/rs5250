@@ -324,3 +324,56 @@ Source PSはSO lookbehind後のn-1をFFT.previousへ渡す。一方nativeの共�
 - modified mandatory fill/rightzero/explicit exit-only/Mod10 invalidの4欄×PA1/PA2/PA3/Print/SOH-PF F1の5Aid×keyDown/processAIDCodeの2経路＝40行をfresh JVM2回で取得し一致。各rowの実受信initial_bodyとseed Character1でexit_ready=falseにしてからAIDを測った。最初のseed無し試行はhost宣言がready=trueで32を識別できなかったため破棄した
 - mandatoryは20、rightzero未完了は32、Mod10は21。explicit exit-onlyはready=falseでも正常prefix返信。SOH-PF F1とPA/Printのprefix-only性はcurrent検査の免除ではない。数値値の所有元は`display-aid-current-checks.json`、条件/hashは`t8-aid-current-checks-observations.json`
 - native Source契約を先に実行して赤を確認（`/tmp/ts5250-input-t8-aid-current-red.log`）。AID ownerだけ条件をSourceへ限定して修正し、共通Ffw::requires_exit()や編集規則は変えない。296行に40行を加えT8新規Source観測累計336行。実機/Session/GUI/速度の合格ではない
+
+
+### F102: Sysreq中のWTDは待機し、入力X/Enterの後に続行する
+
+- rootがDS5250.checkContention3282–3299、PS.saveMsgLinePosition3653を現物直読。SysreqもMsgLinePosを保持するのでWTDは背景で待つ。自作bounded workerでGDS/direct processCommandの2経路×fresh JVM2回を測り、2行が完全一致。待機中keyDown X/Enterは受理され、flag4/op0/bodyE7送信→Sysreq解除→WTDのB書込が続行した
+- `display-sysreq-contention.json`が値の所有元。worker待機/終了timeoutは測定成功に数えない。旧designの固定Pending inputBusyと「WTDはoverlay」の組合せをD46で撤回する。通常message待ちの入力Busyを緩める根拠ではない
+
+### F103: Sysreq lifecycle152行と二つのformat owner
+
+- 原典PS.processSysreq3890/saveScreenInfo3676/restoreScreenInfo3714/clearSysreq877/clearErrorDuring898/processReset4032、DS.CU1435/CF1460/WEC1515/sendAid2580/restoreNet2831、Save5250 constructors/restoreをrootが直読。Source normal/alternate×lock2×host-entry2×19scenario＝152行をfresh JVM2回で一致確認。キーは両方keyDown、host commandのGDS/direct経路であり二つのキー入口と誤記しない
+- openはmessage row全幅をblank、旧global FFTとplanesをtype3退避してPS FFTだけ新設、FFW4000/attr34/len(cols-2)/start(base+1)の一時欄、cursor/homeをそこへ、unlock、insert/pendingREAD/Aid/SBA/DS flagsはlive保持。再Sysreqは新snapshotを作らずno-op。Resetはsuper.reset→error→Sysreq→errorDuringの順で、snapshotのinsert/lockが戻るためReset後insert=true/locked=trueも正しい
+- ordinary他Aid（Attn/TestRequest/Helpを含む）はSysreq復帰→復帰lockをerrorDuringへ保存→operator6。欄外文字operator5はSysreqを復帰するがerrorDuringを新設しない。WEC→Sysreqは通常error messageを先に解除してから一時欄を作る。単にmessage Someで一律NestedMessageへしてはいけない
+- DS側host FFTとPS側input FFTはSysreq開始で別になる。CFはDS FFTをclearしPS overlayを残してlockする。Resetはlock gateで抑止され、続くhost WECで復帰したfields0からsnapshotとDSのalias更新を確認した。READ72はPS cursorをprefixにし、元DS2欄のA/BとCを返す。READ52はpendingだけ変更。SaveはSysreqを解除せずoverlayを保存し、opaque objectはRAM以外へ出していない
+- CU outer callerはgeometry変更を先に行うためnormal→alternateでは保存配列copyのAIOOBを起こす（4行）。nativeはD48の限定回復/拒否を使い、これを通常一致目標にしない。通常CU/WECはSysreq復帰後にglobal操作をする
+
+### F104: NetRestore後のPS-only復帰はDetached host formatを残す
+
+- 元2/12欄をRAM自己保存→元画面を22欄DEFへ→Sysreq X→旧2/12欄をNetRestore→Reset/Enter/F1の24行をfresh JVM2回、host GDS/directで確認。Reset/F1後PSは22欄、DSは2/12欄のままなのでREAD72は7spaces。Enterは復元済current PS先頭欄のABをflag4送信し、PS復帰後DSも22欄へ同期するのでREAD72はDEF
+- CFはDetachedの時PS22欄を残し、Currentの時PS22欄も消す。DS=PSの自動同期をWTD完了やResetへ追加してはならない。DS代入箇所はCU1437/WEC1519/Sysreq sender2602・2626/NetRestore2850、CFはnull時初期化だけ。Sourceの参照関係をnative一意ownerと借用viewへ変換する（D47）
+- SOHはDS表をclearしてcursorMove/resequenceを設定、SFはPS表へ追加、WCC1 reset/eraseはPS表を使う。WCC2 caretはPS表、scope外ENPTUIだけDS表を参照。根拠はDS1601–1631/1952–1989/2219–2334とPS.addFieldToFFT。current physical＋resolved DS metadataをcount/emit双方へ渡し、古いsnapshot本文をREADしない
+
+### F105: 異geometry Sysreq復帰の有効subsetとSource情報欠落
+
+- origin geometry2×network geometry2×host-entry2の8行をfresh JVM2回一致確認。Source Resetはcurrent network geometryを維持する。alt→normalではglobal欄3433を戻すがactive1920だけcopyするため、元G(199)がSysreq X(231)へ失われる。normal→altはcopy AIOOB例外となる
+- nativeはcurrent geometryを維持しつつsnapshotの実physicalを復帰し、新しく訪問したsnapshot外tailは現在値を保持する（D48）。inactive Gを保持するのは情報欠落を模倣しない明示例外で、Source完全一致へ混ぜない。正常な同geometryのHost/Textと既存F26のUnicode role欠落例外も区別する
+
+### F106: Sysreq senderは送信時点のPS先頭欄のraw Hostを使う
+
+- rootがDS.sendAid2600–2630、FFT.firstInputField229、Field.getFieldContents333/getLength293を現物直読。senderはPS現在表へ同期し、firstResequence=0の対応範囲ではtable先頭欄（bypass除外なし）の宣言Host配列を取る。getLengthはnonzero maxReturn指定があればそれ、既定は宣言len。末尾Nullだけtrim、内部Nullは40、spaceはtrimしない。Unicode再符号化/field READ formatterや古いmessage-row IDを使わない
+- flag1=4/flag2=0/op0、送信後にSysreq snapshot subsetを戻しDSをPSへ再同期、PS endOfRecordだけ実行しDS WCC/EORを勝手に追加しない。current pendingREAD/Aidはtype3復帰で保持。maxReturnが配列より大きい等のSource array例外はnative ReplyCapacity/atomic rollbackで防ぎ、Sourceの200byte仮bufferを製品の隠れた上限へしない
+- 私有row1 default/DS IC/MC/PF/message-row/read-imm/opcode/hint/NLS runtimeはSource Save5250の保存fieldに無くlive保持。FFTのnavigation/cursorMoveは表ownerへ付随する。dirtyはnative派生metadataとして復帰prefixと保持tailの実データへ整合させる。非表示は既存ScreenのnonDisplay規則、probeだけが全宣言欄をmaskする区別を現物確認した
+- 新規観測はF102 2＋F103 152＋F104 24＋F105 8＝186行。旧F26の12行は別で、全てSource観測件数でありnative pass数ではない。実機・速度・GUIの合格ではない
+
+
+### F107: Sysreq欄の最後colも通常SFと同じ20終端marker
+
+- authorから未観測境界を照会され、rootがPS.addFieldToFFT3595–3615を直読。start+getDisplayLengthがinside/empty/notborderなら20属性を書き、Sysreqのblank rowでは最後colがそれに当たる
+- normal/alternate×37/939×message row1/2/last×keyDown/direct helperの24行をfresh JVM2回で一致。先頭Host34/FieldPlane192、末尾Host20/FieldPlane224、間の欄slotsはNull。row1も同じで、row1col0 defaultのcolor2/attrcolor0/ext8は変わらない。原典事実はSourceのneutral grid条件に限定する
+- 値は`display-sysreq-boundary.json`単一所有、条件/hashは`t9-boundary-observations.json`。T9新規Source観測は186＋24＝210行、旧roundtrip12とnative pass件数へ加算しない
+
+
+### F108: native saveの欄ownerはPS current、DS host formatではない
+
+- authorの照会を受けrootがSave5250Net.saveInformation85–104とDS.processSaveScreen2752ffを再読。SaveFFT/cursor/home/insertはPS current、pendingRead/Aid/PF/msgrow/ICはDS、lockはDS unlock_pendingならfalseというsubset。error_modeだけ解除しSysreq自体は保存/解除しない
+- normal/alternate×active Sysreq/Detached/Current×GDS/directの12行をfresh JVM2回一致確認。RAM自己save→CU→restoreで、activeはoverlay1欄、DetachedはPS22欄、Currentは元2欄が戻り、全てsysreq modeはfalse。DS表をencodeする案を否定する実測で、native v2 encodeのPS currentを維持する
+- 値は`display-sysreq-save-owner.json`、条件/hashは`t9-save-owner-observations.json`。~~当fixture mode1でsave前true→restorefalse~~というrootの初期説明は値の確認で撤回した。F108 mode1はXをseedしていないためfalse→falseである。D9の保存Master保持は別契約として検証し、この12行に存在しない差を加算しない。opaque objectを永続化していない。T9新規Sourceは210＋12＝222行、旧roundtrip12とnative試験数は別
+
+
+### F109: 標準130文字overwriteは完走し、insertは最終slotで18拒否
+
+- native初回で130文字の待機契約が失敗したため、rootがACS alternate27×132/37のoverwrite・insert×GDS/direct WTD workerの4連続caseをfresh JVM2回で取得、130step/各caseが完全一致した。workerはSysreq activeで待ち、mainが130個のAを入力してEnter、最大2秒の待機/joinを検査した。通信・速度測定はしていない
+- overwriteは130stepすべて受理し、最後cursor3433へwrap、Sysreqを維持してEnterでflag4/body130bytes（EOR込み142bytes）。insertはposition129でoperator18/processedfalseとなりSysreqを戻し、Help trueなので後のEnterを抑止する。既存native insert拒否をSourceでも正しいとする判断はこの実測後に確定した
+- 値は`display-sysreq-full-input.json`、条件/hashは`t9-full-input-observations.json`。4case/520stepsであって520 native passではない。T9の新規は単発222行＋4連続case、旧roundtrip12は別計数。既定Working4MiBの不足はnativeの実資源テストで別途確定する

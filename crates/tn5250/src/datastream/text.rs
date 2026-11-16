@@ -351,17 +351,11 @@ pub(super) fn put_shift(
     ledger: &mut super::limits::Ledger,
 ) -> Result<(), super::error::DisplayError> {
     use super::frame::{DbcsRole, Translated, UnicodeRole};
-    let unicode = frame
-        .cells
-        .get(at)
-        .ok_or(super::error::DisplayError::InvalidFrame)?
-        .unicode
-        .is_some()
-        || encoded_run(frame, at, ledger)?;
+    let unicode = frame.physical(at)?.unicode.is_some() || encoded_run(frame, at, ledger)?;
     ledger
         .screen
         .charge(crate::screen::error::ScreenResource::Work, 1)?;
-    let cell = &mut frame.cells[at];
+    let cell = frame.physical_mut(at)?;
     cell.host = host;
     cell.translated = Translated::Scalar(' ');
     cell.unicode = unicode.then_some(UnicodeRole::One);
@@ -388,19 +382,18 @@ pub(super) fn set_pairs(
     let end = start
         .checked_add(len)
         .ok_or(super::error::DisplayError::InvalidFrame)?;
-    let cells = frame
-        .cells
-        .get_mut(start..end)
-        .ok_or(super::error::DisplayError::InvalidFrame)?;
-    for (i, cell) in cells.iter_mut().enumerate() {
-        cell.dbcs = if i % 2 == 0 {
+    if end > frame.physical_len() {
+        return Err(super::error::DisplayError::InvalidFrame);
+    }
+    for i in 0..len {
+        frame.physical_mut(start + i)?.dbcs = if i % 2 == 0 {
             super::frame::DbcsRole::Lead
         } else {
             super::frame::DbcsRole::Trail
         };
     }
     if !len.is_multiple_of(2) {
-        frame.cells[end - 1].dbcs = super::frame::DbcsRole::Broken;
+        frame.physical_mut(end - 1)?.dbcs = super::frame::DbcsRole::Broken;
     }
     Ok(())
 }

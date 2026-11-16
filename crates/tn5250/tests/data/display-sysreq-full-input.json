@@ -1,0 +1,5522 @@
+[
+  {
+    "insert": 0,
+    "route": 0,
+    "waiting": true,
+    "steps": [
+      {
+        "position": 0,
+        "result": true,
+        "cursor": 3434,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 1,
+        "result": true,
+        "cursor": 3435,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 2,
+        "result": true,
+        "cursor": 3436,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 3,
+        "result": true,
+        "cursor": 3437,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 4,
+        "result": true,
+        "cursor": 3438,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 5,
+        "result": true,
+        "cursor": 3439,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 6,
+        "result": true,
+        "cursor": 3440,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 7,
+        "result": true,
+        "cursor": 3441,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 8,
+        "result": true,
+        "cursor": 3442,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 9,
+        "result": true,
+        "cursor": 3443,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 10,
+        "result": true,
+        "cursor": 3444,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 11,
+        "result": true,
+        "cursor": 3445,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 12,
+        "result": true,
+        "cursor": 3446,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 13,
+        "result": true,
+        "cursor": 3447,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 14,
+        "result": true,
+        "cursor": 3448,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 15,
+        "result": true,
+        "cursor": 3449,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 16,
+        "result": true,
+        "cursor": 3450,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 17,
+        "result": true,
+        "cursor": 3451,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 18,
+        "result": true,
+        "cursor": 3452,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 19,
+        "result": true,
+        "cursor": 3453,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 20,
+        "result": true,
+        "cursor": 3454,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 21,
+        "result": true,
+        "cursor": 3455,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 22,
+        "result": true,
+        "cursor": 3456,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 23,
+        "result": true,
+        "cursor": 3457,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 24,
+        "result": true,
+        "cursor": 3458,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 25,
+        "result": true,
+        "cursor": 3459,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 26,
+        "result": true,
+        "cursor": 3460,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 27,
+        "result": true,
+        "cursor": 3461,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 28,
+        "result": true,
+        "cursor": 3462,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 29,
+        "result": true,
+        "cursor": 3463,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 30,
+        "result": true,
+        "cursor": 3464,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 31,
+        "result": true,
+        "cursor": 3465,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 32,
+        "result": true,
+        "cursor": 3466,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 33,
+        "result": true,
+        "cursor": 3467,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 34,
+        "result": true,
+        "cursor": 3468,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 35,
+        "result": true,
+        "cursor": 3469,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 36,
+        "result": true,
+        "cursor": 3470,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 37,
+        "result": true,
+        "cursor": 3471,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 38,
+        "result": true,
+        "cursor": 3472,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 39,
+        "result": true,
+        "cursor": 3473,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 40,
+        "result": true,
+        "cursor": 3474,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 41,
+        "result": true,
+        "cursor": 3475,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 42,
+        "result": true,
+        "cursor": 3476,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 43,
+        "result": true,
+        "cursor": 3477,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 44,
+        "result": true,
+        "cursor": 3478,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 45,
+        "result": true,
+        "cursor": 3479,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 46,
+        "result": true,
+        "cursor": 3480,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 47,
+        "result": true,
+        "cursor": 3481,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 48,
+        "result": true,
+        "cursor": 3482,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 49,
+        "result": true,
+        "cursor": 3483,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 50,
+        "result": true,
+        "cursor": 3484,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 51,
+        "result": true,
+        "cursor": 3485,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 52,
+        "result": true,
+        "cursor": 3486,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 53,
+        "result": true,
+        "cursor": 3487,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 54,
+        "result": true,
+        "cursor": 3488,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 55,
+        "result": true,
+        "cursor": 3489,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 56,
+        "result": true,
+        "cursor": 3490,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 57,
+        "result": true,
+        "cursor": 3491,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 58,
+        "result": true,
+        "cursor": 3492,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 59,
+        "result": true,
+        "cursor": 3493,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 60,
+        "result": true,
+        "cursor": 3494,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 61,
+        "result": true,
+        "cursor": 3495,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 62,
+        "result": true,
+        "cursor": 3496,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 63,
+        "result": true,
+        "cursor": 3497,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 64,
+        "result": true,
+        "cursor": 3498,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 65,
+        "result": true,
+        "cursor": 3499,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 66,
+        "result": true,
+        "cursor": 3500,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 67,
+        "result": true,
+        "cursor": 3501,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 68,
+        "result": true,
+        "cursor": 3502,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 69,
+        "result": true,
+        "cursor": 3503,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 70,
+        "result": true,
+        "cursor": 3504,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 71,
+        "result": true,
+        "cursor": 3505,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 72,
+        "result": true,
+        "cursor": 3506,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 73,
+        "result": true,
+        "cursor": 3507,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 74,
+        "result": true,
+        "cursor": 3508,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 75,
+        "result": true,
+        "cursor": 3509,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 76,
+        "result": true,
+        "cursor": 3510,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 77,
+        "result": true,
+        "cursor": 3511,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 78,
+        "result": true,
+        "cursor": 3512,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 79,
+        "result": true,
+        "cursor": 3513,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 80,
+        "result": true,
+        "cursor": 3514,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 81,
+        "result": true,
+        "cursor": 3515,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 82,
+        "result": true,
+        "cursor": 3516,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 83,
+        "result": true,
+        "cursor": 3517,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 84,
+        "result": true,
+        "cursor": 3518,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 85,
+        "result": true,
+        "cursor": 3519,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 86,
+        "result": true,
+        "cursor": 3520,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 87,
+        "result": true,
+        "cursor": 3521,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 88,
+        "result": true,
+        "cursor": 3522,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 89,
+        "result": true,
+        "cursor": 3523,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 90,
+        "result": true,
+        "cursor": 3524,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 91,
+        "result": true,
+        "cursor": 3525,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 92,
+        "result": true,
+        "cursor": 3526,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 93,
+        "result": true,
+        "cursor": 3527,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 94,
+        "result": true,
+        "cursor": 3528,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 95,
+        "result": true,
+        "cursor": 3529,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 96,
+        "result": true,
+        "cursor": 3530,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 97,
+        "result": true,
+        "cursor": 3531,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 98,
+        "result": true,
+        "cursor": 3532,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 99,
+        "result": true,
+        "cursor": 3533,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 100,
+        "result": true,
+        "cursor": 3534,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 101,
+        "result": true,
+        "cursor": 3535,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 102,
+        "result": true,
+        "cursor": 3536,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 103,
+        "result": true,
+        "cursor": 3537,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 104,
+        "result": true,
+        "cursor": 3538,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 105,
+        "result": true,
+        "cursor": 3539,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 106,
+        "result": true,
+        "cursor": 3540,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 107,
+        "result": true,
+        "cursor": 3541,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 108,
+        "result": true,
+        "cursor": 3542,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 109,
+        "result": true,
+        "cursor": 3543,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 110,
+        "result": true,
+        "cursor": 3544,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 111,
+        "result": true,
+        "cursor": 3545,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 112,
+        "result": true,
+        "cursor": 3546,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 113,
+        "result": true,
+        "cursor": 3547,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 114,
+        "result": true,
+        "cursor": 3548,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 115,
+        "result": true,
+        "cursor": 3549,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 116,
+        "result": true,
+        "cursor": 3550,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 117,
+        "result": true,
+        "cursor": 3551,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 118,
+        "result": true,
+        "cursor": 3552,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 119,
+        "result": true,
+        "cursor": 3553,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 120,
+        "result": true,
+        "cursor": 3554,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 121,
+        "result": true,
+        "cursor": 3555,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 122,
+        "result": true,
+        "cursor": 3556,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 123,
+        "result": true,
+        "cursor": 3557,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 124,
+        "result": true,
+        "cursor": 3558,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 125,
+        "result": true,
+        "cursor": 3559,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 126,
+        "result": true,
+        "cursor": 3560,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 127,
+        "result": true,
+        "cursor": 3561,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 128,
+        "result": true,
+        "cursor": 3562,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 129,
+        "result": true,
+        "cursor": 3433,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      }
+    ],
+    "after": {
+      "base": {
+        "HostPlane": [
+          194,
+          32,
+          193,
+          194,
+          0,
+          0,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "TextPlane": [
+          66,
+          32,
+          65,
+          66,
+          32,
+          32,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "FieldPlane": [
+          0,
+          192,
+          0,
+          0,
+          0,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 66,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            2,
+            5,
+            16384,
+            false
+          ]
+        ]
+      },
+      "rows": 27,
+      "cols": 132,
+      "sysreq_mode": false,
+      "error_during_sysreq_mode": false,
+      "SaveErrorDuringSysreqKeyboardLocked": false,
+      "homePos": 2,
+      "insertMode": false,
+      "currSBA": 1,
+      "prevcursorSBA": 0,
+      "MsgLinePos": -1,
+      "SOH_msgline_num": 27,
+      "WTD_IC_addr": 2,
+      "WTD_MC_addr": -1,
+      "SOH_Byte5": 0,
+      "SOH_Byte6": 0,
+      "SOH_Byte7": 0,
+      "ds_ps_same_fft": true,
+      "message_host": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "sent": [
+      [
+        0,
+        140,
+        18,
+        160,
+        0,
+        0,
+        4,
+        4,
+        0,
+        0,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        255,
+        239
+      ]
+    ]
+  },
+  {
+    "insert": 0,
+    "route": 1,
+    "waiting": true,
+    "steps": [
+      {
+        "position": 0,
+        "result": true,
+        "cursor": 3434,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 1,
+        "result": true,
+        "cursor": 3435,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 2,
+        "result": true,
+        "cursor": 3436,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 3,
+        "result": true,
+        "cursor": 3437,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 4,
+        "result": true,
+        "cursor": 3438,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 5,
+        "result": true,
+        "cursor": 3439,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 6,
+        "result": true,
+        "cursor": 3440,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 7,
+        "result": true,
+        "cursor": 3441,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 8,
+        "result": true,
+        "cursor": 3442,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 9,
+        "result": true,
+        "cursor": 3443,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 10,
+        "result": true,
+        "cursor": 3444,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 11,
+        "result": true,
+        "cursor": 3445,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 12,
+        "result": true,
+        "cursor": 3446,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 13,
+        "result": true,
+        "cursor": 3447,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 14,
+        "result": true,
+        "cursor": 3448,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 15,
+        "result": true,
+        "cursor": 3449,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 16,
+        "result": true,
+        "cursor": 3450,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 17,
+        "result": true,
+        "cursor": 3451,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 18,
+        "result": true,
+        "cursor": 3452,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 19,
+        "result": true,
+        "cursor": 3453,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 20,
+        "result": true,
+        "cursor": 3454,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 21,
+        "result": true,
+        "cursor": 3455,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 22,
+        "result": true,
+        "cursor": 3456,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 23,
+        "result": true,
+        "cursor": 3457,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 24,
+        "result": true,
+        "cursor": 3458,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 25,
+        "result": true,
+        "cursor": 3459,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 26,
+        "result": true,
+        "cursor": 3460,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 27,
+        "result": true,
+        "cursor": 3461,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 28,
+        "result": true,
+        "cursor": 3462,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 29,
+        "result": true,
+        "cursor": 3463,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 30,
+        "result": true,
+        "cursor": 3464,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 31,
+        "result": true,
+        "cursor": 3465,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 32,
+        "result": true,
+        "cursor": 3466,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 33,
+        "result": true,
+        "cursor": 3467,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 34,
+        "result": true,
+        "cursor": 3468,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 35,
+        "result": true,
+        "cursor": 3469,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 36,
+        "result": true,
+        "cursor": 3470,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 37,
+        "result": true,
+        "cursor": 3471,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 38,
+        "result": true,
+        "cursor": 3472,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 39,
+        "result": true,
+        "cursor": 3473,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 40,
+        "result": true,
+        "cursor": 3474,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 41,
+        "result": true,
+        "cursor": 3475,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 42,
+        "result": true,
+        "cursor": 3476,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 43,
+        "result": true,
+        "cursor": 3477,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 44,
+        "result": true,
+        "cursor": 3478,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 45,
+        "result": true,
+        "cursor": 3479,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 46,
+        "result": true,
+        "cursor": 3480,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 47,
+        "result": true,
+        "cursor": 3481,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 48,
+        "result": true,
+        "cursor": 3482,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 49,
+        "result": true,
+        "cursor": 3483,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 50,
+        "result": true,
+        "cursor": 3484,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 51,
+        "result": true,
+        "cursor": 3485,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 52,
+        "result": true,
+        "cursor": 3486,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 53,
+        "result": true,
+        "cursor": 3487,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 54,
+        "result": true,
+        "cursor": 3488,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 55,
+        "result": true,
+        "cursor": 3489,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 56,
+        "result": true,
+        "cursor": 3490,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 57,
+        "result": true,
+        "cursor": 3491,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 58,
+        "result": true,
+        "cursor": 3492,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 59,
+        "result": true,
+        "cursor": 3493,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 60,
+        "result": true,
+        "cursor": 3494,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 61,
+        "result": true,
+        "cursor": 3495,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 62,
+        "result": true,
+        "cursor": 3496,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 63,
+        "result": true,
+        "cursor": 3497,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 64,
+        "result": true,
+        "cursor": 3498,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 65,
+        "result": true,
+        "cursor": 3499,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 66,
+        "result": true,
+        "cursor": 3500,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 67,
+        "result": true,
+        "cursor": 3501,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 68,
+        "result": true,
+        "cursor": 3502,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 69,
+        "result": true,
+        "cursor": 3503,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 70,
+        "result": true,
+        "cursor": 3504,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 71,
+        "result": true,
+        "cursor": 3505,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 72,
+        "result": true,
+        "cursor": 3506,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 73,
+        "result": true,
+        "cursor": 3507,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 74,
+        "result": true,
+        "cursor": 3508,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 75,
+        "result": true,
+        "cursor": 3509,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 76,
+        "result": true,
+        "cursor": 3510,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 77,
+        "result": true,
+        "cursor": 3511,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 78,
+        "result": true,
+        "cursor": 3512,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 79,
+        "result": true,
+        "cursor": 3513,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 80,
+        "result": true,
+        "cursor": 3514,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 81,
+        "result": true,
+        "cursor": 3515,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 82,
+        "result": true,
+        "cursor": 3516,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 83,
+        "result": true,
+        "cursor": 3517,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 84,
+        "result": true,
+        "cursor": 3518,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 85,
+        "result": true,
+        "cursor": 3519,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 86,
+        "result": true,
+        "cursor": 3520,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 87,
+        "result": true,
+        "cursor": 3521,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 88,
+        "result": true,
+        "cursor": 3522,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 89,
+        "result": true,
+        "cursor": 3523,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 90,
+        "result": true,
+        "cursor": 3524,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 91,
+        "result": true,
+        "cursor": 3525,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 92,
+        "result": true,
+        "cursor": 3526,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 93,
+        "result": true,
+        "cursor": 3527,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 94,
+        "result": true,
+        "cursor": 3528,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 95,
+        "result": true,
+        "cursor": 3529,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 96,
+        "result": true,
+        "cursor": 3530,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 97,
+        "result": true,
+        "cursor": 3531,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 98,
+        "result": true,
+        "cursor": 3532,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 99,
+        "result": true,
+        "cursor": 3533,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 100,
+        "result": true,
+        "cursor": 3534,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 101,
+        "result": true,
+        "cursor": 3535,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 102,
+        "result": true,
+        "cursor": 3536,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 103,
+        "result": true,
+        "cursor": 3537,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 104,
+        "result": true,
+        "cursor": 3538,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 105,
+        "result": true,
+        "cursor": 3539,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 106,
+        "result": true,
+        "cursor": 3540,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 107,
+        "result": true,
+        "cursor": 3541,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 108,
+        "result": true,
+        "cursor": 3542,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 109,
+        "result": true,
+        "cursor": 3543,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 110,
+        "result": true,
+        "cursor": 3544,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 111,
+        "result": true,
+        "cursor": 3545,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 112,
+        "result": true,
+        "cursor": 3546,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 113,
+        "result": true,
+        "cursor": 3547,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 114,
+        "result": true,
+        "cursor": 3548,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 115,
+        "result": true,
+        "cursor": 3549,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 116,
+        "result": true,
+        "cursor": 3550,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 117,
+        "result": true,
+        "cursor": 3551,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 118,
+        "result": true,
+        "cursor": 3552,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 119,
+        "result": true,
+        "cursor": 3553,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 120,
+        "result": true,
+        "cursor": 3554,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 121,
+        "result": true,
+        "cursor": 3555,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 122,
+        "result": true,
+        "cursor": 3556,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 123,
+        "result": true,
+        "cursor": 3557,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 124,
+        "result": true,
+        "cursor": 3558,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 125,
+        "result": true,
+        "cursor": 3559,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 126,
+        "result": true,
+        "cursor": 3560,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 127,
+        "result": true,
+        "cursor": 3561,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 128,
+        "result": true,
+        "cursor": 3562,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 129,
+        "result": true,
+        "cursor": 3433,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      }
+    ],
+    "after": {
+      "base": {
+        "HostPlane": [
+          194,
+          32,
+          193,
+          194,
+          0,
+          0,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "TextPlane": [
+          66,
+          32,
+          65,
+          66,
+          32,
+          32,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "FieldPlane": [
+          0,
+          192,
+          0,
+          0,
+          0,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": false,
+        "keyProcessed": false,
+        "pending_read": 66,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            2,
+            5,
+            16384,
+            false
+          ]
+        ]
+      },
+      "rows": 27,
+      "cols": 132,
+      "sysreq_mode": false,
+      "error_during_sysreq_mode": false,
+      "SaveErrorDuringSysreqKeyboardLocked": false,
+      "homePos": 2,
+      "insertMode": false,
+      "currSBA": 1,
+      "prevcursorSBA": 0,
+      "MsgLinePos": -1,
+      "SOH_msgline_num": 27,
+      "WTD_IC_addr": 2,
+      "WTD_MC_addr": -1,
+      "SOH_Byte5": 0,
+      "SOH_Byte6": 0,
+      "SOH_Byte7": 0,
+      "ds_ps_same_fft": true,
+      "message_host": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "sent": [
+      [
+        0,
+        140,
+        18,
+        160,
+        0,
+        0,
+        4,
+        4,
+        0,
+        0,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        193,
+        255,
+        239
+      ]
+    ]
+  },
+  {
+    "insert": 1,
+    "route": 0,
+    "waiting": true,
+    "steps": [
+      {
+        "position": 0,
+        "result": true,
+        "cursor": 3434,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 1,
+        "result": true,
+        "cursor": 3435,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 2,
+        "result": true,
+        "cursor": 3436,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 3,
+        "result": true,
+        "cursor": 3437,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 4,
+        "result": true,
+        "cursor": 3438,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 5,
+        "result": true,
+        "cursor": 3439,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 6,
+        "result": true,
+        "cursor": 3440,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 7,
+        "result": true,
+        "cursor": 3441,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 8,
+        "result": true,
+        "cursor": 3442,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 9,
+        "result": true,
+        "cursor": 3443,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 10,
+        "result": true,
+        "cursor": 3444,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 11,
+        "result": true,
+        "cursor": 3445,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 12,
+        "result": true,
+        "cursor": 3446,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 13,
+        "result": true,
+        "cursor": 3447,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 14,
+        "result": true,
+        "cursor": 3448,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 15,
+        "result": true,
+        "cursor": 3449,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 16,
+        "result": true,
+        "cursor": 3450,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 17,
+        "result": true,
+        "cursor": 3451,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 18,
+        "result": true,
+        "cursor": 3452,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 19,
+        "result": true,
+        "cursor": 3453,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 20,
+        "result": true,
+        "cursor": 3454,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 21,
+        "result": true,
+        "cursor": 3455,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 22,
+        "result": true,
+        "cursor": 3456,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 23,
+        "result": true,
+        "cursor": 3457,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 24,
+        "result": true,
+        "cursor": 3458,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 25,
+        "result": true,
+        "cursor": 3459,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 26,
+        "result": true,
+        "cursor": 3460,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 27,
+        "result": true,
+        "cursor": 3461,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 28,
+        "result": true,
+        "cursor": 3462,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 29,
+        "result": true,
+        "cursor": 3463,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 30,
+        "result": true,
+        "cursor": 3464,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 31,
+        "result": true,
+        "cursor": 3465,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 32,
+        "result": true,
+        "cursor": 3466,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 33,
+        "result": true,
+        "cursor": 3467,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 34,
+        "result": true,
+        "cursor": 3468,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 35,
+        "result": true,
+        "cursor": 3469,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 36,
+        "result": true,
+        "cursor": 3470,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 37,
+        "result": true,
+        "cursor": 3471,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 38,
+        "result": true,
+        "cursor": 3472,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 39,
+        "result": true,
+        "cursor": 3473,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 40,
+        "result": true,
+        "cursor": 3474,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 41,
+        "result": true,
+        "cursor": 3475,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 42,
+        "result": true,
+        "cursor": 3476,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 43,
+        "result": true,
+        "cursor": 3477,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 44,
+        "result": true,
+        "cursor": 3478,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 45,
+        "result": true,
+        "cursor": 3479,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 46,
+        "result": true,
+        "cursor": 3480,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 47,
+        "result": true,
+        "cursor": 3481,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 48,
+        "result": true,
+        "cursor": 3482,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 49,
+        "result": true,
+        "cursor": 3483,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 50,
+        "result": true,
+        "cursor": 3484,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 51,
+        "result": true,
+        "cursor": 3485,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 52,
+        "result": true,
+        "cursor": 3486,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 53,
+        "result": true,
+        "cursor": 3487,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 54,
+        "result": true,
+        "cursor": 3488,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 55,
+        "result": true,
+        "cursor": 3489,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 56,
+        "result": true,
+        "cursor": 3490,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 57,
+        "result": true,
+        "cursor": 3491,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 58,
+        "result": true,
+        "cursor": 3492,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 59,
+        "result": true,
+        "cursor": 3493,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 60,
+        "result": true,
+        "cursor": 3494,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 61,
+        "result": true,
+        "cursor": 3495,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 62,
+        "result": true,
+        "cursor": 3496,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 63,
+        "result": true,
+        "cursor": 3497,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 64,
+        "result": true,
+        "cursor": 3498,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 65,
+        "result": true,
+        "cursor": 3499,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 66,
+        "result": true,
+        "cursor": 3500,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 67,
+        "result": true,
+        "cursor": 3501,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 68,
+        "result": true,
+        "cursor": 3502,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 69,
+        "result": true,
+        "cursor": 3503,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 70,
+        "result": true,
+        "cursor": 3504,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 71,
+        "result": true,
+        "cursor": 3505,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 72,
+        "result": true,
+        "cursor": 3506,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 73,
+        "result": true,
+        "cursor": 3507,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 74,
+        "result": true,
+        "cursor": 3508,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 75,
+        "result": true,
+        "cursor": 3509,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 76,
+        "result": true,
+        "cursor": 3510,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 77,
+        "result": true,
+        "cursor": 3511,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 78,
+        "result": true,
+        "cursor": 3512,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 79,
+        "result": true,
+        "cursor": 3513,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 80,
+        "result": true,
+        "cursor": 3514,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 81,
+        "result": true,
+        "cursor": 3515,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 82,
+        "result": true,
+        "cursor": 3516,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 83,
+        "result": true,
+        "cursor": 3517,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 84,
+        "result": true,
+        "cursor": 3518,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 85,
+        "result": true,
+        "cursor": 3519,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 86,
+        "result": true,
+        "cursor": 3520,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 87,
+        "result": true,
+        "cursor": 3521,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 88,
+        "result": true,
+        "cursor": 3522,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 89,
+        "result": true,
+        "cursor": 3523,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 90,
+        "result": true,
+        "cursor": 3524,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 91,
+        "result": true,
+        "cursor": 3525,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 92,
+        "result": true,
+        "cursor": 3526,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 93,
+        "result": true,
+        "cursor": 3527,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 94,
+        "result": true,
+        "cursor": 3528,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 95,
+        "result": true,
+        "cursor": 3529,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 96,
+        "result": true,
+        "cursor": 3530,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 97,
+        "result": true,
+        "cursor": 3531,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 98,
+        "result": true,
+        "cursor": 3532,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 99,
+        "result": true,
+        "cursor": 3533,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 100,
+        "result": true,
+        "cursor": 3534,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 101,
+        "result": true,
+        "cursor": 3535,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 102,
+        "result": true,
+        "cursor": 3536,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 103,
+        "result": true,
+        "cursor": 3537,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 104,
+        "result": true,
+        "cursor": 3538,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 105,
+        "result": true,
+        "cursor": 3539,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 106,
+        "result": true,
+        "cursor": 3540,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 107,
+        "result": true,
+        "cursor": 3541,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 108,
+        "result": true,
+        "cursor": 3542,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 109,
+        "result": true,
+        "cursor": 3543,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 110,
+        "result": true,
+        "cursor": 3544,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 111,
+        "result": true,
+        "cursor": 3545,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 112,
+        "result": true,
+        "cursor": 3546,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 113,
+        "result": true,
+        "cursor": 3547,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 114,
+        "result": true,
+        "cursor": 3548,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 115,
+        "result": true,
+        "cursor": 3549,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 116,
+        "result": true,
+        "cursor": 3550,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 117,
+        "result": true,
+        "cursor": 3551,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 118,
+        "result": true,
+        "cursor": 3552,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 119,
+        "result": true,
+        "cursor": 3553,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 120,
+        "result": true,
+        "cursor": 3554,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 121,
+        "result": true,
+        "cursor": 3555,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 122,
+        "result": true,
+        "cursor": 3556,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 123,
+        "result": true,
+        "cursor": 3557,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 124,
+        "result": true,
+        "cursor": 3558,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 125,
+        "result": true,
+        "cursor": 3559,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 126,
+        "result": true,
+        "cursor": 3560,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 127,
+        "result": true,
+        "cursor": 3561,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 128,
+        "result": true,
+        "cursor": 3562,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 129,
+        "result": true,
+        "cursor": 2,
+        "sysreq": false,
+        "help": true,
+        "processed": false,
+        "sent_count": 1
+      }
+    ],
+    "after": {
+      "base": {
+        "HostPlane": [
+          194,
+          32,
+          193,
+          194,
+          0,
+          0,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "TextPlane": [
+          66,
+          32,
+          65,
+          66,
+          32,
+          32,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "FieldPlane": [
+          0,
+          192,
+          0,
+          0,
+          0,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": true,
+        "keyProcessed": false,
+        "pending_read": 66,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            2,
+            5,
+            16384,
+            false
+          ]
+        ]
+      },
+      "rows": 27,
+      "cols": 132,
+      "sysreq_mode": false,
+      "error_during_sysreq_mode": false,
+      "SaveErrorDuringSysreqKeyboardLocked": false,
+      "homePos": 2,
+      "insertMode": true,
+      "currSBA": 1,
+      "prevcursorSBA": 0,
+      "MsgLinePos": -1,
+      "SOH_msgline_num": 27,
+      "WTD_IC_addr": 2,
+      "WTD_MC_addr": -1,
+      "SOH_Byte5": 0,
+      "SOH_Byte6": 0,
+      "SOH_Byte7": 0,
+      "ds_ps_same_fft": true,
+      "message_host": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "sent": [
+      [
+        0,
+        12,
+        18,
+        160,
+        0,
+        0,
+        4,
+        1,
+        0,
+        0,
+        0,
+        18,
+        255,
+        239
+      ]
+    ]
+  },
+  {
+    "insert": 1,
+    "route": 1,
+    "waiting": true,
+    "steps": [
+      {
+        "position": 0,
+        "result": true,
+        "cursor": 3434,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 1,
+        "result": true,
+        "cursor": 3435,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 2,
+        "result": true,
+        "cursor": 3436,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 3,
+        "result": true,
+        "cursor": 3437,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 4,
+        "result": true,
+        "cursor": 3438,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 5,
+        "result": true,
+        "cursor": 3439,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 6,
+        "result": true,
+        "cursor": 3440,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 7,
+        "result": true,
+        "cursor": 3441,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 8,
+        "result": true,
+        "cursor": 3442,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 9,
+        "result": true,
+        "cursor": 3443,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 10,
+        "result": true,
+        "cursor": 3444,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 11,
+        "result": true,
+        "cursor": 3445,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 12,
+        "result": true,
+        "cursor": 3446,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 13,
+        "result": true,
+        "cursor": 3447,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 14,
+        "result": true,
+        "cursor": 3448,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 15,
+        "result": true,
+        "cursor": 3449,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 16,
+        "result": true,
+        "cursor": 3450,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 17,
+        "result": true,
+        "cursor": 3451,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 18,
+        "result": true,
+        "cursor": 3452,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 19,
+        "result": true,
+        "cursor": 3453,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 20,
+        "result": true,
+        "cursor": 3454,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 21,
+        "result": true,
+        "cursor": 3455,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 22,
+        "result": true,
+        "cursor": 3456,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 23,
+        "result": true,
+        "cursor": 3457,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 24,
+        "result": true,
+        "cursor": 3458,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 25,
+        "result": true,
+        "cursor": 3459,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 26,
+        "result": true,
+        "cursor": 3460,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 27,
+        "result": true,
+        "cursor": 3461,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 28,
+        "result": true,
+        "cursor": 3462,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 29,
+        "result": true,
+        "cursor": 3463,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 30,
+        "result": true,
+        "cursor": 3464,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 31,
+        "result": true,
+        "cursor": 3465,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 32,
+        "result": true,
+        "cursor": 3466,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 33,
+        "result": true,
+        "cursor": 3467,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 34,
+        "result": true,
+        "cursor": 3468,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 35,
+        "result": true,
+        "cursor": 3469,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 36,
+        "result": true,
+        "cursor": 3470,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 37,
+        "result": true,
+        "cursor": 3471,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 38,
+        "result": true,
+        "cursor": 3472,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 39,
+        "result": true,
+        "cursor": 3473,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 40,
+        "result": true,
+        "cursor": 3474,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 41,
+        "result": true,
+        "cursor": 3475,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 42,
+        "result": true,
+        "cursor": 3476,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 43,
+        "result": true,
+        "cursor": 3477,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 44,
+        "result": true,
+        "cursor": 3478,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 45,
+        "result": true,
+        "cursor": 3479,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 46,
+        "result": true,
+        "cursor": 3480,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 47,
+        "result": true,
+        "cursor": 3481,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 48,
+        "result": true,
+        "cursor": 3482,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 49,
+        "result": true,
+        "cursor": 3483,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 50,
+        "result": true,
+        "cursor": 3484,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 51,
+        "result": true,
+        "cursor": 3485,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 52,
+        "result": true,
+        "cursor": 3486,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 53,
+        "result": true,
+        "cursor": 3487,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 54,
+        "result": true,
+        "cursor": 3488,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 55,
+        "result": true,
+        "cursor": 3489,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 56,
+        "result": true,
+        "cursor": 3490,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 57,
+        "result": true,
+        "cursor": 3491,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 58,
+        "result": true,
+        "cursor": 3492,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 59,
+        "result": true,
+        "cursor": 3493,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 60,
+        "result": true,
+        "cursor": 3494,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 61,
+        "result": true,
+        "cursor": 3495,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 62,
+        "result": true,
+        "cursor": 3496,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 63,
+        "result": true,
+        "cursor": 3497,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 64,
+        "result": true,
+        "cursor": 3498,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 65,
+        "result": true,
+        "cursor": 3499,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 66,
+        "result": true,
+        "cursor": 3500,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 67,
+        "result": true,
+        "cursor": 3501,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 68,
+        "result": true,
+        "cursor": 3502,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 69,
+        "result": true,
+        "cursor": 3503,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 70,
+        "result": true,
+        "cursor": 3504,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 71,
+        "result": true,
+        "cursor": 3505,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 72,
+        "result": true,
+        "cursor": 3506,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 73,
+        "result": true,
+        "cursor": 3507,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 74,
+        "result": true,
+        "cursor": 3508,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 75,
+        "result": true,
+        "cursor": 3509,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 76,
+        "result": true,
+        "cursor": 3510,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 77,
+        "result": true,
+        "cursor": 3511,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 78,
+        "result": true,
+        "cursor": 3512,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 79,
+        "result": true,
+        "cursor": 3513,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 80,
+        "result": true,
+        "cursor": 3514,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 81,
+        "result": true,
+        "cursor": 3515,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 82,
+        "result": true,
+        "cursor": 3516,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 83,
+        "result": true,
+        "cursor": 3517,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 84,
+        "result": true,
+        "cursor": 3518,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 85,
+        "result": true,
+        "cursor": 3519,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 86,
+        "result": true,
+        "cursor": 3520,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 87,
+        "result": true,
+        "cursor": 3521,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 88,
+        "result": true,
+        "cursor": 3522,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 89,
+        "result": true,
+        "cursor": 3523,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 90,
+        "result": true,
+        "cursor": 3524,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 91,
+        "result": true,
+        "cursor": 3525,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 92,
+        "result": true,
+        "cursor": 3526,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 93,
+        "result": true,
+        "cursor": 3527,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 94,
+        "result": true,
+        "cursor": 3528,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 95,
+        "result": true,
+        "cursor": 3529,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 96,
+        "result": true,
+        "cursor": 3530,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 97,
+        "result": true,
+        "cursor": 3531,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 98,
+        "result": true,
+        "cursor": 3532,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 99,
+        "result": true,
+        "cursor": 3533,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 100,
+        "result": true,
+        "cursor": 3534,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 101,
+        "result": true,
+        "cursor": 3535,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 102,
+        "result": true,
+        "cursor": 3536,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 103,
+        "result": true,
+        "cursor": 3537,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 104,
+        "result": true,
+        "cursor": 3538,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 105,
+        "result": true,
+        "cursor": 3539,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 106,
+        "result": true,
+        "cursor": 3540,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 107,
+        "result": true,
+        "cursor": 3541,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 108,
+        "result": true,
+        "cursor": 3542,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 109,
+        "result": true,
+        "cursor": 3543,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 110,
+        "result": true,
+        "cursor": 3544,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 111,
+        "result": true,
+        "cursor": 3545,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 112,
+        "result": true,
+        "cursor": 3546,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 113,
+        "result": true,
+        "cursor": 3547,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 114,
+        "result": true,
+        "cursor": 3548,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 115,
+        "result": true,
+        "cursor": 3549,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 116,
+        "result": true,
+        "cursor": 3550,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 117,
+        "result": true,
+        "cursor": 3551,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 118,
+        "result": true,
+        "cursor": 3552,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 119,
+        "result": true,
+        "cursor": 3553,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 120,
+        "result": true,
+        "cursor": 3554,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 121,
+        "result": true,
+        "cursor": 3555,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 122,
+        "result": true,
+        "cursor": 3556,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 123,
+        "result": true,
+        "cursor": 3557,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 124,
+        "result": true,
+        "cursor": 3558,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 125,
+        "result": true,
+        "cursor": 3559,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 126,
+        "result": true,
+        "cursor": 3560,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 127,
+        "result": true,
+        "cursor": 3561,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 128,
+        "result": true,
+        "cursor": 3562,
+        "sysreq": true,
+        "help": false,
+        "processed": true,
+        "sent_count": 0
+      },
+      {
+        "position": 129,
+        "result": true,
+        "cursor": 2,
+        "sysreq": false,
+        "help": true,
+        "processed": false,
+        "sent_count": 1
+      }
+    ],
+    "after": {
+      "base": {
+        "HostPlane": [
+          194,
+          32,
+          193,
+          194,
+          0,
+          0,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "TextPlane": [
+          66,
+          32,
+          65,
+          66,
+          32,
+          32,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "FieldPlane": [
+          0,
+          192,
+          0,
+          0,
+          0,
+          0,
+          224,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "DBCSPlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "UnicodePlane": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "nvt_mode": false,
+        "implementation": "com.ibm.eNetwork.ECL.tn5250.PSNVT5250",
+        "cursor": 2,
+        "locked": false,
+        "masterMDT": true,
+        "fieldExited": false,
+        "error_mode": false,
+        "error_help_mode": true,
+        "keyProcessed": false,
+        "pending_read": 66,
+        "read_imm": 0,
+        "pending_aid": 0,
+        "fields": [
+          [
+            2,
+            5,
+            16384,
+            false
+          ]
+        ]
+      },
+      "rows": 27,
+      "cols": 132,
+      "sysreq_mode": false,
+      "error_during_sysreq_mode": false,
+      "SaveErrorDuringSysreqKeyboardLocked": false,
+      "homePos": 2,
+      "insertMode": true,
+      "currSBA": 1,
+      "prevcursorSBA": 0,
+      "MsgLinePos": -1,
+      "SOH_msgline_num": 27,
+      "WTD_IC_addr": 2,
+      "WTD_MC_addr": -1,
+      "SOH_Byte5": 0,
+      "SOH_Byte6": 0,
+      "SOH_Byte7": 0,
+      "ds_ps_same_fft": true,
+      "message_host": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "sent": [
+      [
+        0,
+        12,
+        18,
+        160,
+        0,
+        0,
+        4,
+        1,
+        0,
+        0,
+        0,
+        18,
+        255,
+        239
+      ]
+    ]
+  }
+]

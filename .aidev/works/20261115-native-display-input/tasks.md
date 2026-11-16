@@ -65,11 +65,11 @@ T10はLinux/Windows workspace全検証/compiled Nodeなし/probe/live RAM2回、
       依存: T7
       AC: AC1, AC2, AC3, AC4
       検証: 公開typed API→private edit→masked Applied/status、Ignored/Rejected/Err区別、lock/help/Reset/方向、37AidKey/各pendingREAD/queuedfooter/SOH-PF、operator error packetとWEC error文字4byte非公開、送信/投影失敗rollback/continuation Busy。SysReqはT9まで明示Unsupportedで空成功にしない
-- [ ] T9: Sysreq snapshot/overlay/復帰と受信CU/WEC・保存・継続の横断状態寿命を完成する
-      対象: `crates/tn5250/src/datastream/input/sysreq.rs`（新規）、`input/aid.rs`, `transaction.rs::Aux`, `mod.rs::owned_bytes`, `control.rs::clear_unit/write_error`, `apply.rs::publish/acknowledge_message`, `saved.rs::restore` / 根拠: F24/26/27/30、architecture Aux/復元表/予算
+- [x] T9: Sysreq snapshot/overlay/復帰とhost format・受信CU/WEC・保存・理由付き継続の横断状態寿命を完成する
+      対象: `crates/tn5250/src/datastream/input/sysreq.rs`（新規）、`input/aid.rs`, `transaction.rs::Aux`, `mod.rs::owned_bytes`, `control.rs::clear_unit/write_error`, `apply.rs::publish/acknowledge_message`, `saved.rs::restore`, `reply.rs`/`field.rs`/`projection.rs`のborrowed formatとphysical-bound核、`screen/field.rs`のprivate shape核、`tests/display_foundation.rs`の既定上限契約/既存display上限表、probe Progress exhaustiveness / 根拠: F24/26/27/30/F102–F106、D46–D49、architecture Aux/復元表/予算
       依存: T8
       AC: AC1, AC2, AC3, AC4
-      検証: 開始/X/Enter、Reset/他Aid、normal/alternate/BMP/補助Unicode/fullrole、current master保持、CU/WEC先行解除、overlayへのWTD/READ、nested message/Busy、full/inactive/FFT/selected controls/lockの復帰、retained/working exactとallocation failure rollback。ここで全公開対象のUnsupported placeholderを解消しscope外だけ残す
+      検証: 開始/X/Enter、Reset/他Aid、normal/alternate/BMP/補助Unicode/fullrole、current master保持、CU/WEC先行解除、overlayへのWTD/READ、通常message BusyとSysreq WTDの理由付き待機/同trial再開、current/Snapshot/Detached host table alias、nativeSaved v2のactual physical bound、3表nonDisplay union、full/inactive/FFT/selected controls/lockの復帰、retained/working exactとallocation failure rollback。ここで全公開対象のUnsupported placeholderを解消しscope外だけ残す
 - [ ] T10: bounded compiled probe/数値fixture/手順を整備し、両OS・実機RAM比較と統合回帰を完了する
       対象: `crates/tn5250/examples/display_probe.rs`, `crates/tn5250/tests/`合成fixture/契約試験、`docs/reference/native-display-input.md`（新規）、既存native display/wire/screen docs、`.aidev/works/20261114-rust-webview-migration/tasks.md`後続境界、当work測定/判定記録 / 根拠: F18/全観測・internal-anchors §7、architecture tasks申し送り
       依存: T9

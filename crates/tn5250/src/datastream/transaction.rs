@@ -1,5 +1,5 @@
 //! The existing receive/ack candidates share one actual ownership and allocation boundary (native-display-input D11).
-//! Future input reuses this transaction; no Sysreq placeholder or duplicate text buffer is retained here.
+//! Receive, acknowledgement and interactive Sysreq input share concrete Frame/Aux owners without a duplicate text buffer.
 use super::{
     DisplayState,
     apply::Applied,
@@ -13,10 +13,167 @@ use super::{
 };
 use crate::screen::{error::ScreenResource, model::Screen};
 
+/// DS can share the PS table, share the Sysreq snapshot table, or retain an actually detached table.
+#[derive(Default)]
+pub(super) enum HostFormat {
+    #[default]
+    Current,
+    Snapshot,
+    Detached(super::frame::FormatTable),
+}
+/// Only actual auxiliary owners live here; error text remains live DS state inside Controls.
+#[derive(Default)]
+pub(super) struct Aux {
+    pub(super) message: Option<SavedMessage>,
+    pub(super) sysreq: Option<super::input::sysreq::Snapshot>,
+    pub(super) host: HostFormat,
+}
+impl Aux {
+    /// Each separately owned array is counted once; aliases add no fictitious table copies.
+    pub(super) fn bytes(&self, limits: &DisplayLimits) -> Result<usize, DisplayError> {
+        let mut bytes = 0;
+        if let Some(m) = &self.message {
+            bytes = limits.checked_add(
+                super::error::DisplayResource::RetainedBytes,
+                bytes,
+                m.bytes(limits)?,
+            )?;
+        }
+        if let Some(s) = &self.sysreq {
+            bytes = limits.checked_add(
+                super::error::DisplayResource::RetainedBytes,
+                bytes,
+                s.frame.arrays_bytes(limits)?,
+            )?;
+        }
+        if let HostFormat::Detached(f) = &self.host {
+            bytes = limits.checked_add(
+                super::error::DisplayResource::RetainedBytes,
+                bytes,
+                f.bytes(limits)?,
+            )?;
+        }
+        Ok(bytes)
+    }
+    /// The same cumulative ledger accounts every nested clone before an allocation occurs.
+    pub(super) fn scratch(
+        &self,
+        limits: &DisplayLimits,
+        ledger: &mut Ledger,
+    ) -> Result<Self, DisplayError> {
+        let message = self
+            .message
+            .as_ref()
+            .map(|m| m.scratch(limits, ledger))
+            .transpose()?;
+        let sysreq = self
+            .sysreq
+            .as_ref()
+            .map(|s| s.scratch(limits, ledger))
+            .transpose()?;
+        let host = match &self.host {
+            HostFormat::Current => HostFormat::Current,
+            HostFormat::Snapshot => HostFormat::Snapshot,
+            HostFormat::Detached(f) => HostFormat::Detached(f.scratch(limits, ledger)?),
+        };
+        Ok(Self {
+            message,
+            sysreq,
+            host,
+        })
+    }
+    /// READ borrows the DS-selected format while obtaining all contents from current physical storage.
+    pub(super) fn host_fields<'a>(
+        &'a self,
+        frame: &'a Frame,
+    ) -> Result<&'a [super::frame::FrameField], DisplayError> {
+        Ok(match &self.host {
+            HostFormat::Current => &frame.fields,
+            HostFormat::Snapshot => {
+                &self
+                    .sysreq
+                    .as_ref()
+                    .ok_or(DisplayError::InvalidFrame)?
+                    .frame
+                    .fields
+            }
+            HostFormat::Detached(f) => &f.fields,
+        })
+    }
+    /// SOH flag updates follow DS table identity, even while PS points elsewhere.
+    pub(super) fn set_host_cursor_input(
+        &mut self,
+        frame: &mut Frame,
+        value: bool,
+    ) -> Result<(), DisplayError> {
+        match &mut self.host {
+            HostFormat::Current => frame.controls.cursor_move_input = value,
+            HostFormat::Snapshot => {
+                self.sysreq
+                    .as_mut()
+                    .ok_or(DisplayError::InvalidFrame)?
+                    .frame
+                    .controls
+                    .cursor_move_input = value
+            }
+            HostFormat::Detached(f) => f.cursor_move_input = value,
+        }
+        Ok(())
+    }
+    /// Every current table declaration is visited without allocating a range cache; removed declarations do not become historical taint.
+    pub(super) fn hidden_ranges<'a>(
+        &'a self,
+        frame: &'a Frame,
+        include_inactive: bool,
+    ) -> impl Clone + Iterator<Item = std::ops::Range<usize>> + 'a {
+        // Fully active current fields already enter Screen's normal declaration mask; only clipped private fields need a second source.
+        let current = if include_inactive {
+            &frame.fields[..]
+        } else {
+            &[][..]
+        };
+        let snapshot = self.sysreq.as_ref().map_or(&[][..], |s| &s.frame.fields);
+        let detached = match &self.host {
+            HostFormat::Detached(f) => &f.fields[..],
+            _ => &[][..],
+        };
+        [current, snapshot, detached]
+            .into_iter()
+            .enumerate()
+            .flat_map(move |(owner, fields)| {
+                fields.iter().map(move |f| {
+                    if !f.spec.attribute.non_display()
+                        || (owner == 0 && f.spec.start + f.spec.len <= frame.cells.len())
+                    {
+                        return 0..0;
+                    }
+                    let start = f.spec.start.min(frame.cells.len());
+                    let end = f
+                        .spec
+                        .start
+                        .saturating_add(f.spec.len)
+                        .min(frame.cells.len());
+                    start..end
+                })
+            })
+    }
+    /// Explicit source rebindings release only actual detached ownership, without refunding Working.
+    pub(super) fn synchronize(
+        &mut self,
+        limits: &DisplayLimits,
+        ledger: &mut Ledger,
+    ) -> Result<(), DisplayError> {
+        if let HostFormat::Detached(f) = &self.host {
+            ledger.remove_aux(f.bytes(limits)?)?;
+        }
+        self.host = HostFormat::Current;
+        Ok(())
+    }
+}
 /// Candidate owners are committed together only after all effects and masked publication succeed.
 pub(super) struct Transaction {
     pub(super) frame: Frame,
-    pub(super) message: Option<SavedMessage>,
+    pub(super) aux: Aux,
     pub(super) ledger: Ledger,
     pub(super) effects: Effects,
     pub(super) partial: Option<Box<[u8]>>,
@@ -26,9 +183,7 @@ impl Transaction {
     pub(super) fn begin(state: &DisplayState, input_bytes: usize) -> Result<Self, DisplayError> {
         let mut ledger = Ledger::new(state.limits, state.owned_bytes()?)?;
         ledger.input(input_bytes)?;
-        if let Some(message) = &state.message {
-            ledger.set_aux(message.bytes(&state.limits)?);
-        }
+        ledger.set_aux(state.aux.bytes(&state.limits)?);
         Self::with_ledger(state, ledger)
     }
     /// Ack uses its existing cumulative ledger while cloning all current dynamic candidate owners before mutation.
@@ -37,11 +192,7 @@ impl Transaction {
         mut ledger: Ledger,
     ) -> Result<Self, DisplayError> {
         let frame = state.frame.scratch(&state.limits, &mut ledger)?;
-        let message = state
-            .message
-            .as_ref()
-            .map(|m| m.scratch(&state.limits, &mut ledger))
-            .transpose()?;
+        let aux = state.aux.scratch(&state.limits, &mut ledger)?;
         let partial = state
             .pending
             .as_ref()
@@ -54,7 +205,7 @@ impl Transaction {
             .transpose()?;
         Ok(Self {
             frame,
-            message,
+            aux,
             ledger,
             effects: Effects::new(),
             partial,
@@ -62,15 +213,18 @@ impl Transaction {
     }
     /// One shared final projection accounts for the exact Applied header and immutable public arrays.
     pub(super) fn project(&mut self, limits: &DisplayLimits) -> Result<Screen, DisplayError> {
+        if self.frame.controls.cursor >= self.frame.geometry.len() {
+            return Err(DisplayError::InvalidAddress { offset: 0 });
+        }
         self.ledger
             .check_retained(self.frame.physical_len(), self.frame.fields.len())?;
         self.ledger
             .reserve(size_of::<Applied>() - size_of::<Screen>())?;
-        projection::project(&self.frame, limits, &mut self.ledger)
+        projection::project(&self.frame, &self.aux, limits, &mut self.ledger)
     }
     /// Read status after the caller's record/input-specific footer, without performing another projection.
     pub(super) fn status(&self) -> InputStatus {
-        InputStatus::from_frame(&self.frame)
+        InputStatus::from_frame(&self.frame, self.aux.sysreq.is_some())
     }
 }
 

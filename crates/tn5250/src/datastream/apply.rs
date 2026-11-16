@@ -3,7 +3,7 @@
 use super::{
     DisplayState,
     commands::Reader,
-    control::{self, Context, SavedMessage},
+    control::{self, Context},
     effects::{Effect, Effects},
     error::{DisplayError, DisplayResource as D, UnsupportedFeature},
     frame::Frame,
@@ -21,6 +21,7 @@ use std::sync::Arc;
 pub enum Progress {
     Complete,
     AwaitingMessageAck,
+    AwaitingSystemRequestResponse,
 }
 /// Owned output and actual effects are independent of the private continuation tape.
 pub struct Applied {
@@ -40,24 +41,39 @@ impl std::fmt::Debug for Applied {
             .finish()
     }
 }
+/// Message acknowledgements and interactive Sysreq responses are distinct continuation capabilities.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum WaitReason {
+    Message,
+    Sysreq,
+}
 /// One blocked command records safe structural metadata, never a duplicated command identifier.
 #[derive(Clone, Copy)]
 struct Wait {
+    reason: WaitReason,
     offset: usize,
     wcc: (u8, u8),
 }
 /// Already-read WCC operands avoid charging one blocked command twice; Arc clones never duplicate tape bytes.
 pub(super) struct Pending {
+    pub(super) reason: WaitReason,
     pub(super) tape: Arc<[u8]>,
     offset: usize,
     wcc: (u8, u8),
     ledger: Ledger,
     pub(super) partial: Option<Box<[u8]>>,
 }
+#[cfg(test)]
+impl Pending {
+    /// Budget measurement must not expose the immutable continuation payload or restart its counters.
+    pub(in crate::datastream) fn usage(&self) -> (usize, usize, usize) {
+        self.ledger.usage()
+    }
+}
 /// Runner state uses borrowed owners so every nested helper shares one resource history.
 struct Run<'a> {
     frame: &'a mut Frame,
-    message: &'a mut Option<SavedMessage>,
+    aux: &'a mut super::transaction::Aux,
     ledger: &'a mut Ledger,
     effects: &'a mut Effects,
     partial: &'a mut Option<Box<[u8]>>,
@@ -88,8 +104,13 @@ impl Run<'_> {
             } else if command == 0x11 {
                 let cc1 = reader.byte(self.ledger)?;
                 let cc2 = reader.byte(self.ledger)?;
-                if self.message.is_some() {
+                if self.aux.message.is_some() || self.aux.sysreq.is_some() {
                     return Ok(Some(Wait {
+                        reason: if self.aux.message.is_some() {
+                            WaitReason::Message
+                        } else {
+                            WaitReason::Sysreq
+                        },
                         offset: reader.offset(),
                         wcc: (cc1, cc2),
                     }));
@@ -100,8 +121,8 @@ impl Run<'_> {
                     self.limits,
                     self.ledger,
                     self.config.ccsid,
-                    cc1,
-                    cc2,
+                    (cc1, cc2),
+                    self.aux,
                 )?;
             } else {
                 control::command(
@@ -109,7 +130,7 @@ impl Run<'_> {
                     reader,
                     &mut Context {
                         frame: self.frame,
-                        message: self.message,
+                        aux: self.aux,
                         config: self.config,
                         limits: self.limits,
                         ledger: self.ledger,
@@ -156,10 +177,10 @@ impl Run<'_> {
                 } else {
                     saved::Region::full(self.frame)
                 };
-                if self.message.is_some() {
+                if self.aux.message.is_some() {
                     control::acknowledge(
                         self.frame,
-                        self.message,
+                        &mut self.aux.message,
                         self.limits,
                         self.ledger,
                         self.effects,
@@ -219,12 +240,18 @@ impl Run<'_> {
                     return Ok(());
                 }
                 let bytes = reader.window(outer.unwrap_or(reader.remaining()))?;
-                let plan = saved::plan(bytes, self.config, self.limits, self.ledger)?;
+                let plan = saved::plan(
+                    bytes,
+                    self.config,
+                    self.limits,
+                    self.ledger,
+                    self.frame.physical_len(),
+                )?;
                 let total = plan.total;
                 if outer.is_some_and(|n| n != total) {
                     return Err(DisplayError::InvalidSavedPayload);
                 }
-                if self.message.is_some() && plan.geometry != self.frame.geometry {
+                if self.aux.message.is_some() && plan.geometry != self.frame.geometry {
                     return Err(DisplayError::UnsupportedFeature(
                         UnsupportedFeature::NestedMessage,
                     ));
@@ -235,6 +262,7 @@ impl Run<'_> {
                 )?;
                 let decoded = saved::decode(plan, self.limits, self.ledger)?;
                 saved::restore(decoded, self.frame, self.config, self.limits, self.ledger)?;
+                self.aux.synchronize(self.limits, self.ledger)?;
                 reader.advance(total)?;
             }
             0xf3 => {
@@ -301,6 +329,83 @@ impl Run<'_> {
 }
 
 impl DisplayState {
+    /// Interactive Sysreq keys share the suspended record's cumulative budget; ordinary inputs start a new ledger.
+    pub(super) fn input_transaction(&self, bytes: usize) -> Result<Transaction, DisplayError> {
+        let mut ledger = if let Some(p) = &self.pending {
+            p.ledger.clone()
+        } else {
+            let mut l = Ledger::new(self.limits, self.owned_bytes()?)?;
+            l.set_aux(self.aux.bytes(&self.limits)?);
+            l
+        };
+        ledger.input(bytes)?;
+        ledger.command()?;
+        Transaction::with_ledger(self, ledger)
+    }
+    /// Resume already-read WCC operands exactly once without replaying GDS prelude or processCommand reset.
+    fn resume_trial(&self, trial: &mut Transaction) -> Result<Option<Wait>, DisplayError> {
+        let pending = self.pending.as_ref().ok_or(DisplayError::InvalidFrame)?;
+        if trial.aux.message.is_some() || trial.aux.sysreq.is_some() {
+            return Ok(Some(Wait {
+                offset: pending.offset,
+                wcc: pending.wcc,
+                reason: if trial.aux.message.is_some() {
+                    WaitReason::Message
+                } else {
+                    WaitReason::Sysreq
+                },
+            }));
+        }
+        let mut reader = Reader::new(&pending.tape[pending.offset..], pending.offset);
+        write::wtd(
+            &mut reader,
+            &mut trial.frame,
+            &self.limits,
+            &mut trial.ledger,
+            self.config.ccsid,
+            (pending.wcc.0, pending.wcc.1),
+            &mut trial.aux,
+        )?;
+        Run {
+            frame: &mut trial.frame,
+            aux: &mut trial.aux,
+            ledger: &mut trial.ledger,
+            effects: &mut trial.effects,
+            partial: &mut trial.partial,
+            save_only: false,
+            config: self.config,
+            limits: &self.limits,
+        }
+        .commands(&mut reader)
+    }
+    /// An input while Sysreq waits either publishes another overlay prefix or releases the same immutable tape.
+    pub(super) fn finish_sysreq_input(
+        &mut self,
+        mut trial: Transaction,
+    ) -> Result<Applied, DisplayError> {
+        let tape = Arc::clone(
+            &self
+                .pending
+                .as_ref()
+                .ok_or(DisplayError::InvalidFrame)?
+                .tape,
+        );
+        let released = trial.aux.sysreq.is_none();
+        let blocked = if released {
+            self.resume_trial(&mut trial)?
+        } else {
+            let p = self.pending.as_ref().ok_or(DisplayError::InvalidFrame)?;
+            Some(Wait {
+                offset: p.offset,
+                wcc: p.wcc,
+                reason: WaitReason::Sysreq,
+            })
+        };
+        if blocked.is_none() {
+            trial.ledger.remove_aux(tape.len())?;
+        }
+        self.publish(trial, blocked, None, Some(tape), released)
+    }
     /// New records cannot replace a suspended tape. Any rejected new transaction preserves all original state.
     pub fn apply_record(&mut self, record: &[u8]) -> Result<Applied, DisplayError> {
         if self.pending.is_some() {
@@ -320,7 +425,7 @@ impl DisplayState {
         }
         let Transaction {
             mut frame,
-            mut message,
+            mut aux,
             mut ledger,
             mut effects,
             mut partial,
@@ -353,7 +458,7 @@ impl DisplayState {
                     &mut frame,
                     parsed.opcode,
                     0,
-                    self.config.ccsid,
+                    (self.config.ccsid, &aux),
                     &self.limits,
                     &mut ledger,
                     &mut effects,
@@ -413,7 +518,7 @@ impl DisplayState {
             }
             Run {
                 frame: &mut frame,
-                message: &mut message,
+                aux: &mut aux,
                 ledger: &mut ledger,
                 effects: &mut effects,
                 partial: &mut partial,
@@ -428,7 +533,7 @@ impl DisplayState {
         self.publish(
             Transaction {
                 frame,
-                message,
+                aux,
                 ledger,
                 effects,
                 partial,
@@ -442,7 +547,7 @@ impl DisplayState {
     /// A failed acknowledgement never commits a restored row, tape offset or partially consumed counters.
     /// ContinuationFailed is a fatal disposition for the Session caller; it must not retry the same tape.
     pub fn acknowledge_message(&mut self) -> Result<Applied, DisplayError> {
-        if self.message.is_none() {
+        if self.aux.message.is_none() {
             return Err(DisplayError::NotAwaitingMessage);
         }
         let resumed = self.pending.is_some();
@@ -459,54 +564,43 @@ impl DisplayState {
             pending.ledger.clone()
         } else {
             let mut ledger = Ledger::new(self.limits, self.owned_bytes()?)?;
-            ledger.set_aux(
-                self.message
-                    .as_ref()
-                    .ok_or(DisplayError::NotAwaitingMessage)?
-                    .bytes(&self.limits)?,
-            );
+            ledger.set_aux(self.aux.bytes(&self.limits)?);
             ledger
         };
         let Transaction {
             mut frame,
-            mut message,
+            mut aux,
             mut ledger,
             mut effects,
-            mut partial,
+            partial,
         } = Transaction::with_ledger(self, ledger)?;
         control::acknowledge(
             &mut frame,
-            &mut message,
+            &mut aux.message,
             &self.limits,
             &mut ledger,
             &mut effects,
         )?;
         let tape = self.pending.as_ref().map(|p| Arc::clone(&p.tape));
-        let blocked = if let Some(pending) = &self.pending {
-            let mut reader = Reader::new(&pending.tape[pending.offset..], pending.offset);
-            write::wtd(
-                &mut reader,
-                &mut frame,
-                &self.limits,
-                &mut ledger,
-                self.config.ccsid,
-                pending.wcc.0,
-                pending.wcc.1,
-            )?;
-            Run {
-                frame: &mut frame,
-                message: &mut message,
-                ledger: &mut ledger,
-                effects: &mut effects,
-                partial: &mut partial,
-                save_only: false,
-                config: self.config,
-                limits: &self.limits,
-            }
-            .commands(&mut reader)?
+        let mut trial = Transaction {
+            frame,
+            aux,
+            ledger,
+            effects,
+            partial,
+        };
+        let blocked = if tape.is_some() {
+            self.resume_trial(&mut trial)?
         } else {
             None
         };
+        let Transaction {
+            frame,
+            aux,
+            mut ledger,
+            effects,
+            partial,
+        } = trial;
         if blocked.is_none()
             && let Some(tape) = &tape
         {
@@ -516,7 +610,7 @@ impl DisplayState {
         self.publish(
             Transaction {
                 frame,
-                message,
+                aux,
                 ledger,
                 effects,
                 partial,
@@ -538,7 +632,7 @@ impl DisplayState {
     ) -> Result<Applied, DisplayError> {
         let Transaction {
             mut frame,
-            message,
+            aux,
             mut ledger,
             mut effects,
             mut partial,
@@ -552,6 +646,7 @@ impl DisplayState {
                     &self.limits,
                     &mut ledger,
                     &mut effects,
+                    &aux,
                 )?;
             }
             control::finish(&mut frame, &self.limits, &mut ledger, &mut effects)?;
@@ -587,7 +682,7 @@ impl DisplayState {
         };
         let mut trial = Transaction {
             frame,
-            message,
+            aux,
             ledger,
             effects,
             partial,
@@ -599,18 +694,24 @@ impl DisplayState {
         let status = trial.status();
         let Transaction {
             frame,
-            message,
+            aux,
             ledger,
             effects,
             partial,
         } = trial;
-        let progress = if blocked.is_some() {
-            Progress::AwaitingMessageAck
-        } else {
-            Progress::Complete
+        let progress = match blocked.map(|w| w.reason) {
+            Some(WaitReason::Message) => Progress::AwaitingMessageAck,
+            Some(WaitReason::Sysreq) => Progress::AwaitingSystemRequestResponse,
+            None => Progress::Complete,
         };
-        let pending = if let Some(Wait { offset, wcc }) = blocked {
+        let pending = if let Some(Wait {
+            offset,
+            wcc,
+            reason,
+        }) = blocked
+        {
             Some(Pending {
+                reason,
                 tape: tape.ok_or(DisplayError::InvalidFrame)?,
                 offset,
                 wcc,
@@ -621,7 +722,7 @@ impl DisplayState {
             None
         };
         self.frame = frame;
-        self.message = message;
+        self.aux = aux;
         self.pending = pending;
         Ok(Applied {
             screen,
@@ -1117,7 +1218,7 @@ mod saved_geometry_tests {
             let mut partial = None;
             Run {
                 frame: &mut state.frame,
-                message: &mut state.message,
+                aux: &mut state.aux,
                 ledger: &mut ledger,
                 effects: &mut effects,
                 partial: &mut partial,

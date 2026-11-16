@@ -1,0 +1,45 @@
+{
+  "cases": [
+    {
+      "name": "overlay_terminator",
+      "path": "crates/tn5250/src/datastream/input/sysreq.rs",
+      "test_filter": "twenty_four_boundary_observations_include_the_last_column_terminator",
+      "baseline_passed": true,
+      "baseline_log": "/tmp/ts5250-input-t9-mutation-overlay_terminator-baseline.log",
+      "exit_code": 101,
+      "compile_errors": false,
+      "runtime_detected": true,
+      "byte_restored": true,
+      "log": "/tmp/ts5250-input-t9-mutation-overlay_terminator.log",
+      "sha256": "c20efb3ced2d5447592aab6a0dc1c54e18b2da0d73f3c282fe837fa6c49b435d"
+    },
+    {
+      "name": "snapshot_host_alias",
+      "path": "crates/tn5250/src/datastream/input/sysreq.rs",
+      "test_filter": "all_twenty_four_detached_read_and_cf_targets_use_current_physical",
+      "baseline_passed": true,
+      "baseline_log": "/tmp/ts5250-input-t9-mutation-snapshot_host_alias-baseline.log",
+      "exit_code": 0,
+      "compile_errors": false,
+      "runtime_detected": false,
+      "byte_restored": true,
+      "log": "/tmp/ts5250-input-t9-mutation-snapshot_host_alias.log",
+      "sha256": "c20efb3ced2d5447592aab6a0dc1c54e18b2da0d73f3c282fe837fa6c49b435d"
+    },
+    {
+      "name": "inactive_prefix",
+      "path": "crates/tn5250/src/datastream/input/sysreq.rs",
+      "test_filter": "geometry_restoration_keeps_inactive_information_and_rejects_source_growth_exception",
+      "baseline_passed": true,
+      "baseline_log": "/tmp/ts5250-input-t9-mutation-inactive_prefix-baseline.log",
+      "exit_code": 0,
+      "compile_errors": false,
+      "runtime_detected": false,
+      "byte_restored": true,
+      "log": "/tmp/ts5250-input-t9-mutation-inactive_prefix.log",
+      "sha256": "c20efb3ced2d5447592aab6a0dc1c54e18b2da0d73f3c282fe837fa6c49b435d"
+    }
+  ],
+  "completed": false,
+  "all_detected": false
+}
