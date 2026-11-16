@@ -1,7 +1,7 @@
 # 検証記録: native欄入力とREAD応答
 
 ## 現在の判定
-正式testラウンド1はAC1–AC6合格だったが、review R1のglobal消去panicで承認取消。現行はcoding T11で修正/再検証待ち。以下のT1–T7はcoding時の履歴であり、現行判定は末尾の正式test節を参照。pure入力基盤の合格をSession/新端末UI/host受理の完成へ広げない。
+正式testラウンド1はAC1–AC6合格だったが、review R1のglobal消去panicで承認取消。現行はT11修正後の正式testラウンド2で全6AC合格。review R2は別工程。以下のT1–T7はcoding時の履歴であり、現行判定は末尾の正式test節を参照。pure入力基盤の合格をSession/新端末UI/host受理の完成へ広げない。
 
 ## T1
 - Rust fmt check: exit0
@@ -152,4 +152,69 @@ failures:
 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 201 filtered out; finished in 0.01s
 
 error: test failed, to rerun pass `-p ts5250-tn5250 --lib`
+```
+
+## 正式testラウンド2（8e295f3）
+T11を局所commit/clean後、最終hashとACを照合。code/reference全5hashはT11検証と同一。T11のLinux477/Windows476・各49binary、全build/examples/fmt/clippy、両OScompiled Node無し各49、96SourceAID目標各OS一致、最終live2接続RAM比較/gate後0を再利用する。詳細t11-final-verification.json/t11-verification.md。953はOS別通常実行477+476であり、Node無し再実行/Source8行2JVM/4mode/2経路/step数を加算しない。ランナーskip/ignored0。
+
+- AC1: pass — 正式R1の対象/原典/新規native API境界を維持、D54/D55/F112でglobal消去と現欄編集の所有範囲を補正。旧互換入口無し
+- AC2: pass — 従前の編集/移動/完了/DBCS/Unicodeに加え、公開4modeの非zero消去、inactive保持、現欄active境界、MDT/予約slotを直接確認
+- AC3: pass — 完全READ/返信のpublic数値目標/96AID各OS/実機2接続のlogical比較を修正後に再確認。logical生成をhost受理へ広げない
+- AC4: pass — global全欄先行plan/予算、whole-glyph Four跨ぎ/後方破断拒否の非変更、physical MDT/NLSとcurrent buffer範囲を回帰。T11の7意味変異すべてruntime検出/compile0/bytes復帰。taskcheck R1由来のField/Eof panicもroot red→green/R2独立0
+- AC5: pass — 修正後の最終成果物による2独立接続のactualACS/replay/両OS比較一致、gate後転送0、本文/返信/digestを追跡せず安全metadataだけ。t11-live-comparison.json
+- AC6: pass — 両OS全検証/Node無し/必要起動回帰と手順・親後続の境界。全11task・taskcheck11件、crossは既存2round/修正済み。T11による横断変更は正式review R2でも点検する
+
+### 失敗の証跡
+正式testラウンド2では失敗は発生していない。正式review R1とtaskcheck T11 R1のred/修正は下のcoding履歴で区別する。最終runと意図的意味破損を混ぜない。
+
+### T11 R1の現欄buffer再現（coding履歴）
+```
+$ cargo test -p ts5250-tn5250 --lib global_erasure_closes_four --offline --locked
+   Compiling ts5250-tn5250 v0.1.0 (/workspaces/ts5250-rust/crates/tn5250)
+    Finished `test` profile [unoptimized] target(s) in 1.44s
+     Running unittests src/lib.rs (target/debug/build/ts5250-tn5250/cae9e2783815719c/out/ts5250_tn5250-cae9e2783815719c)
+
+running 1 test
+test datastream::input::edit::tests::global_erasure_closes_four_across_active_inactive_without_widening_caret_spans ... FAILED
+
+failures:
+
+---- datastream::input::edit::tests::global_erasure_closes_four_across_active_inactive_without_widening_caret_spans stdout ----
+
+thread 'datastream::input::edit::tests::global_erasure_closes_four_across_active_inactive_without_widening_caret_spans' (1822101) panicked at crates/tn5250/src/datastream/input/edit/dbcs.rs:1131:32:
+range end index 1922 out of range for slice of length 1920
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    datastream::input::edit::tests::global_erasure_closes_four_across_active_inactive_without_widening_caret_spans
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 203 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p ts5250-tn5250 --lib`
+```
+修正後同試験成功、4mode公開回帰と全workspaceも成功。T11実装後のlib204passと後続477/476を別機能数へ加算しない。
+
+### 未検証の穴（現行）
+必要Windows native回帰の保留は解消。対象外のSession/transport/TLS/PrinterSession/trace/完全capability・未対応拡張/新端末UI/実IME・clipboard・実印刷/PDF/macOS実機は引き続き親T10へ残す。hostへの返信実送信/受理/実認証の検証ではない。
+
+### 起動確認（正式R2 smoke）
+
+現行成果物を専用Xvfb :193/X11/software rendererで再実行、exit0。Windows GUIは製品/検証依存33hash不変を確認してquiet成功receiptを再利用。生出力:
+
+```
+smoke: 20261115-native-display-input
+$ python3 scripts/native-smoke.py
+{"scenario": "standalone", "no_node_path": true, "http_contracts": true}
+{"scenario": "signal-exit", "native_gui": true, "no_node_path": true}
+{"scenario": "window-close", "native_gui": true, "no_node_path": true}
+{"scenario": "early-exit", "native_gui": true, "no_node_path": true}
+{"scenario": "missing-assets", "native_gui": true, "no_node_path": true}
+$ /usr/bin/python3 scripts/scs-html-native.py --fixture-binary target/debug/examples/scs_html_fixture
+/workspaces/ts5250-rust/scripts/scs-html-native.py:234: DeprecationWarning: WebKit2.WebView.run_javascript is deprecated
+  self.view.run_javascript(script, None, completed, None)
+/workspaces/ts5250-rust/scripts/scs-html-native.py:227: DeprecationWarning: WebKit2.WebView.run_javascript_finish is deprecated
+  response = json.loads(view.run_javascript_finish(task).get_js_value().to_string())
+{"ok":true,"cases":[{"ok":true,"kind":"main","steps":28,"fontCandidates":7},{"ok":true,"kind":"raw-paint","steps":22,"fontCandidates":7},{"ok":true,"kind":"width-mismatch","steps":13,"fontCandidates":7},{"ok":true,"kind":"reading-width","steps":22,"fontCandidates":7}]}
+smoke: pass (exit 0, 2 本)
 ```

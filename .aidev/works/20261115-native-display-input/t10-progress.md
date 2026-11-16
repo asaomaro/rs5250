@@ -9,3 +9,7 @@ T10完了commit/clean→coding承認(10done,lookups36)→正式test/review/deliv
 正式test R1後に独立review must1（global EraseInputのinactive Unicode欄panic）。D54/T11を追加しcoding/test承認取消、rootが有効public操作で実panicを再現。WindowsGUI解除/quiet成功は維持するが、全workは未完・親T10-4も未チェックのまま。
 
 T11補正を最終検証済み: Linux477/Windows476各49binary/Node無し、96AID各OS、live2接続RAM一致/gate後0、7変異検出・独立T11 R2 0。次は修正taskのcommit/clean→coding11done/lookups38承認→正式test/review R2。親T10-4はdeliverまで未チェック。
+
+## 現行: 全11taskと正式test/reviewを完了しlocal deliver
+
+T11=8e295f3、正式test R2 953 OS実行/失敗0/skip0、正式review通算must1解消/R2 0。親T10-4を完了同期。全体T10/移行は未完、次はH1 research。上の「修正中」は当時の履歴であり現行状態ではない。

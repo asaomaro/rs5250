@@ -327,3 +327,9 @@ rootがSaveOwner fixture mode1をsave前true→restorefalseと説明したが、
 - 決定: 現欄消去は宣言末尾をchecked加算してactive buffer内であることを計画前に検査し、外なら固定InvalidAddress/元状態保持とする。全欄消去だけはglobal physical計画/適用を使う。各消去経路の所有境界を明示する
 - 理由 / 代替案: active-onlyの操作を黙ってinactiveまで編集可能に広げない。切り詰めてFourを破断しない。global消去の読取核は共有しつつ、buffer適用側が所有範囲を保証する。これはnative操作/安全契約で、ACSの同じ範囲外現欄操作の成功を測定したという主張ではない
 - 影響: T11内でField/Eof両方のErr/全glyph保持とInput成功を同一回帰で検査。公開4mode補強の初回はinactive cursor保存の既知InvalidAddressを踏んだsetupだったため、Sysreq前にpublic MoveToでactiveへ戻して有効化し、正常4mode成功を確認。初期setupを製品の新欠陥や意味破損検出へ数えない。追加lookupは作者1/root1をT11で数え、work累計38
+
+## D56: 入力workの正式着地と実装規模を他workから分離する
+- 背景: 全11taskをlocal commit済み、正式test R2は477+476=953 OS実行/失敗0/skip0、正式review通算must1を修正しR2未解消0。中断中に独立H0/H1のcommitが同じbranchへ入っている
+- 決定: 通常deliverとして本workと親T10-4を同期し、既存task commitを保持して最終工程記録をlocal commitする。実装規模は3da87a9→1713dc8の本work製品124pathを選び、同pathの3da87a9→8e295f3を計測する。124files/710260insert/476delete（binary16、行数の大半は合成数値fixture）で.aidevと独立H0/H1を除外する
+- 理由 / 代替案: task commitはaidev内で実施しており、defaultへの既着地とは見なさない。remote/別local default/外部tracker/backlogが存在しないためその比較/PR/消込は行えない。人間PRレビューは未実施。親が統合時に本workの実装規模を二重計上しないよう参照で渡す
+- 影響: 親T10-4は完了、親T10/全移行は未完。次は要件承認済みH1のresearchへ戻る。途中push無し。approve reviewの条項registry警告は移行元の適用条項paired-artifact-syncとprotocol予約agentsをlocal registryが持たないためで、架空の新条項を作らず履歴タグを保持する。verify --strict自体はexit0/OK

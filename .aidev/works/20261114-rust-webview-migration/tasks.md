@@ -114,13 +114,13 @@ subtaskへ分割しない。外枠・契約・各プロトコルは独立して�
       依存: T10-2
       AC: AC7, AC10, AC11
       根拠: `20261115-native-display-datastream/test-result.md`・`review.md`、実装861a6bf..f83b613。Linux265/Windows264試験、各39 compiled本Nodeなし、各OS起動5/SCS4cases85steps、Windows helper2、actual受信2接続×両OS比較一致。正式reviewはnit1修正・未解消0。完全editing/READ返却/Session/transport/trace/PrinterSession/GUI拡張は親T10へ残す
-- [ ] T10-4: 標準native欄入力・完全READ返信・Sysreqを検証する
+- [x] T10-4: 標準native欄入力・完全READ返信・Sysreqを検証する
       対象: `crates/tn5250/src/datastream/input`/`reply.rs`/共有transaction・保存・投影、`20261115-native-display-input`、`docs/reference/native-display-input.md`
       依存: T10-3
       AC: AC7, AC10, AC11
-      根拠: 上記workのT1–T9を局所commit済み、T10/cross最終検証と正式test/review/deliverは進行中。ここはまだ未チェック。標準pure入力/READと、Session/transport/完全capability応答/trace/PrinterSession/未対応拡張/新UI・実IMEを分ける
+      根拠: `20261115-native-display-input/test-result.md`・`review.md`・`deliver.md`、実装3f8bf56〜1713dc8/修正8e295f3・Windows回帰f45b4de。正式test R2はworkspace Linux477/Windows476各49binary（hostserver既存50を含む）、両OS49compiled Node無し、96AID各OS、actualACS/replay/native実機RAM2接続一致/gate後0、起動5/SCS4case85step両OS、正式review must1修正/R2未解消0。全11task local commitを保持。標準pure入力/READは完了し、Session/transport/完全capability応答/trace/PrinterSession/未対応拡張/新UI・実IMEは親T10へ残す
 - [ ] T10: ACS原典と実機測定に基づきTN5250全領域を追加設計・実装・検証する
-      対象: 既知pure領域はT10-1のcrate/契約。native画面model/参照/静的文字規則はT10-2で完了。標準datastream適用はT10-3で完了。標準pure editing/完全READ返却はT10-4で最終検証中。完了後も残るSession/transport/TLS/完全capability応答/trace/PrinterSession/未対応GUI拡張と新端末UI結線は追加research/designで分解する（旧screen-primitives workは中止、旧TS117member契約は継承しない）（移行元 `packages/tn5250`）
+      対象: 既知pure領域はT10-1のcrate/契約。native画面model/参照/静的文字規則はT10-2で完了。標準datastream適用はT10-3で完了。標準pure editing/完全READ返却はT10-4で完了。残るSession/transport/TLS/完全capability応答/trace/PrinterSession/未対応GUI拡張と新端末UI結線は追加research/designで分解する（旧screen-primitives workは中止、旧TS117member契約は継承しない）（移行元 `packages/tn5250`）
       依存: T9, T10-1, T10-2, T10-3, T10-4
       AC: AC3, AC7, AC10, AC11, AC-I2, AC-I3, AC-I5
 - [ ] T11: hostserverの各サービスを追加設計し、Rustで契約・認可・実機互換を検証する

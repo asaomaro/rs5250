@@ -52,3 +52,10 @@
 - [must][conv:agents!] T11 R1 `input/edit.rs:942/946` / `edit/dbcs.rs:1131`: global physical化した消去計画が通常Field/Eofにも流れ、跨ぎglyphのplanがactive bufferを越えてpanicし得る。通常編集のactive境界を適用前に検査する。対応: T11内で有効回帰を追加し修正後R2点検
 
 - T11 R2: CHECK ok / FINDINGS0。active宣言境界guard、Field/Eof拒否/全値保持とInput成功、4mode公開非zero回帰を含む同task差分を別contextで再点検。R1は修正済み。正式review R2は別工程
+
+## ラウンド2（正式review）
+独立補助はCHECK ok/FINDINGS0。R1のglobal inactive消去panicは8e295f3/D54で解消、T11 taskcheck R1由来の現欄buffer越境もD55のguard/有効Four回帰で解消。R2はR1解消とT11差分の新must/shouldに限定し、未解消0。正式通算must1/should0/nit0（coding taskcheck11件/findings7、cross1は別母集団）。
+
+rootは5観点を併用した。要件: coverage6/6・11task/AC無し0、各ACは正式test R2の実施根拠へ対応。価値: 後続Session/UIが文字編集/READを再実装せず同じpure ownerから利用できる。正確性: original/候補/commit、domain部分受理とErr rollback、READ命令時点、Sysreq continuation/所有/保存・非表示union、T11 physical/active境界を確認。規約: 原典はroot専管・事実独立記述、safe numeric fixtureの通常試験、秘密/実画面非追跡、新規native/current-only保存・Node不要を維持。保守性: role/spanとcount/emit・Frame/Aux/ledgerの共通核を維持し、T11もpredicate/単cell消去を複製しない。
+
+レビュー補助walkthroughは複数責務と複雑な継続/状態を持つ大きな差分のため作成する。組込みreview toolは無いためgeneric5観点と独立read-only補助を併用。人間のPRレビューは未実施、remote無しでlocal branchに着地させる。
