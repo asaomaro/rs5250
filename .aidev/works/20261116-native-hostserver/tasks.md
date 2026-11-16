@@ -18,7 +18,7 @@ design H0–H9は単独で検証・デリバリできる低結合の単位なの
 - 詳細wire/値/副作用は担当workのresearch/design承認前に実装しない。原典/実機はroot専管
 - secrets/実データ/実wire/digest/vendor sourceは追跡しない。通常試験は合成fixtureでJava/ACS/Node/実機不要
 - DDMは一般host frame/bootstrapを継承しない。spool/QGY/SQL workflowの共有ownerを複製しない
-- 新しい必須判断が無ければcommit後も止まらず次へ。途中push無し。WindowsGUI保留は前workに残す
+- 新しい必須判断が無ければcommit後も止まらず次へ。途中push無し。~~WindowsGUI保留は前workに残す~~（当時の状態。display-inputの6c911e4で解消し、H1 T7でもWindows launcher5を確認済み。過去の保留/失敗記録は同workに保持）
 
 ## テスト方針
 
