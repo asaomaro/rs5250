@@ -23,7 +23,7 @@
 
 ## タスク
 
-- [ ] T1: bounded共通XML readerを実装する。UTF8/単一root/終端/禁止control/属性重複/不一致/DTD・外部entity・未知entity・非UTF8宣言を検査し、既知/numeric参照はcount後に消去領域へemitする。node/depth/attribute/展開byte上限とraw range所有、secret非露出を反証する
+- [x] T1: bounded共通XML readerを実装する。UTF8/単一root/終端/禁止control/属性重複/不一致/DTD・外部entity・未知entity・非UTF8宣言を検査し、既知/numeric参照はcount後に消去領域へemitする。node/depth/attribute/展開byte上限とraw range所有、secret非露出を反証する
       対象: 新規`crates/hostserver/src/program/xml.rs`、`program/{mod,error,limits}.rs`、`crates/hostserver/Cargo.toml`/`Cargo.lock`、新規XML tests。quick-xml0.42.0/default-features=[]の既存lockを使用 — research P1、architecture C6/C8/XML所有、子D1/D3
       依存: なし
       AC: AC1, AC3, AC6

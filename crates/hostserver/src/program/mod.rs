@@ -8,6 +8,7 @@ pub mod rle;
 pub mod service;
 pub mod values;
 pub mod wire;
+pub mod xml;
 use crate::secret::SecretBytes;
 use error::{ErrorKind, Result};
 use limits::{ProgramLimits, Resource};

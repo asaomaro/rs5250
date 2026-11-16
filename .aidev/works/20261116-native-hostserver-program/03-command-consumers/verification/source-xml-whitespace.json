@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "scope": "Root own synthetic XML only; JDK SAX and actual ACS bundled ProgramCallDocument SOURCE_PCML; no network or host data",
+  "runs": [
+    {"repetition": 1, "exit_code": 0, "acs_pcml_attribute_equal": true, "jdk_literal_attribute_whitespace_normalized": true, "jdk_literal_text_eol_normalized": true, "character_references_preserved": true},
+    {"repetition": 2, "exit_code": 0, "acs_pcml_attribute_equal": true, "jdk_literal_attribute_whitespace_normalized": true, "jdk_literal_text_eol_normalized": true, "character_references_preserved": true}
+  ],
+  "limits": "Text-body EOL is observed through JDK SAX only. No claim of ACS PCML body value or native parser success. Vendor source and input text are not included."
+}

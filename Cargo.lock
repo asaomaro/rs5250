@@ -4332,6 +4332,7 @@ dependencies = [
  "hickory-resolver",
  "hmac",
  "pbkdf2",
+ "quick-xml",
  "rustls",
  "serde",
  "serde_json",

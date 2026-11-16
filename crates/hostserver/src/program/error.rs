@@ -3,6 +3,8 @@ use std::{error::Error as StdError, fmt};
 /// Stable classifications for preflight, allocation and exact value conversion.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ErrorKind {
+    InvalidXml,
+    UnsupportedXml,
     InvalidFrame,
     UnexpectedReply,
     InvalidRecord,
@@ -30,6 +32,8 @@ impl ErrorKind {
     /// Return a fixed machine-readable code without caller data.
     pub const fn code(self) -> &'static str {
         match self {
+            Self::InvalidXml => "invalid_xml",
+            Self::UnsupportedXml => "unsupported_xml",
             Self::InvalidFrame => "invalid_frame",
             Self::UnexpectedReply => "unexpected_reply",
             Self::InvalidRecord => "invalid_record",

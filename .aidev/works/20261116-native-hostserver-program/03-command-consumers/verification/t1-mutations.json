@@ -1,0 +1,106 @@
+{
+  "planned": 13,
+  "detected": 13,
+  "source_restored": true,
+  "scope": "One reversible production guard mutation at a time; compilation failures are not detections; external resources remain inaccessible",
+  "results": [
+    {
+      "mutation": "xml_bytes_admission_removed",
+      "test_binary": "program_xml",
+      "test": "xml_byte_node_and_root_based_depth_limits_are_exact_and_lower_only",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "xml_nodes_admission_removed",
+      "test_binary": "program_xml",
+      "test": "xml_byte_node_and_root_based_depth_limits_are_exact_and_lower_only",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "xml_depth_lower_limit_removed",
+      "test_binary": "program_xml",
+      "test": "xml_byte_node_and_root_based_depth_limits_are_exact_and_lower_only",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "xml_attributes_lower_limit_removed",
+      "test_binary": "program_xml",
+      "test": "attributes_are_limited_per_element_and_expansion_counts_utf8_bytes",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "expanded_value_admission_removed",
+      "test_binary": "program_xml",
+      "test": "attributes_are_limited_per_element_and_expansion_counts_utf8_bytes",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "retained_storage_accounting_removed",
+      "test_binary": "program_xml",
+      "test": "total_storage_admits_raw_metadata_and_semantic_owner_before_reserve",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "second_root_accepted",
+      "test_binary": "program_xml",
+      "test": "hostile_structure_duplicate_attributes_and_disallowed_constructs_have_fixed_errors",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "attribute_duplicates_accepted",
+      "test_binary": "program_xml",
+      "test": "hostile_structure_duplicate_attributes_and_disallowed_constructs_have_fixed_errors",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "attribute_separator_ignored",
+      "test_binary": "program_xml_oracles",
+      "test": "attributes_and_declaration_require_xml_separators_and_order",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "literal_cr_normalization_omitted",
+      "test_binary": "program_xml_oracles",
+      "test": "xml_semantic_whitespace_matches_independent_source_literals_and_retains_original",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "non_utf8_declaration_accepted",
+      "test_binary": "program_xml",
+      "test": "hostile_structure_duplicate_attributes_and_disallowed_constructs_have_fixed_errors",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "doctype_accepted",
+      "test_binary": "program_xml",
+      "test": "hostile_structure_duplicate_attributes_and_disallowed_constructs_have_fixed_errors",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "numeric_forbidden_control_accepted",
+      "test_binary": "program_xml",
+      "test": "forbidden_literal_and_referenced_controls_never_enter_native_values",
+      "exit": 101,
+      "behavioral_test_failed": true
+    }
+  ],
+  "restored_tests": {
+    "ordinary_xml": 8,
+    "independent_oracles": 4,
+    "failed": 0,
+    "ignored": 0,
+    "fmt_check_exit": 0
+  }
+}

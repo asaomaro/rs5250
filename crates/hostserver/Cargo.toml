@@ -10,6 +10,7 @@ default = []
 client = ["dep:tokio", "dep:rustls", "dep:tokio-rustls", "dep:hickory-resolver", "dep:getrandom"]
 
 [dependencies]
+quick-xml = { version = "=0.42.0", default-features = false }
 ts5250-ebcdic = { path = "../ebcdic" }
 getrandom = { version = "=0.4.3", optional = true }
 tokio = { version = "=1.54.1", optional = true, features = ["net", "time", "io-util", "rt", "sync", "macros"] }

@@ -24,3 +24,24 @@
 - 決定: key指定（Bytes4/Beginning）の場合はNoWaitだけを受理する。Next/PreviousのBeginningは明示zero4を送り、Absentの空白4と混同しない。固定176内の127/131は非整列i32、144/148はCCSID、152/156・160/164・168/172は各returned/availableとして保持する
 - 理由・代替案: key指定時のwaitを暗黙無視させるとcallerが依頼した待ちを提供したように見える。Sourceの簡略高位decodeだけでは省略されるfieldがあるため、公式の配置事実も使い全rawを残す
 - 影響: Source既定error初期値Input4zero/Output8はD1を維持する。参考: https://www.ibm.com/docs/ja/i/7.4.0?topic=ssw_ibm_i_74%2Fapis%2FQmhrcvm.html （Wait time / RCVM0200 Format）。実機のkey/action/wait既存2反復は親research L4/L5、今回追加の全組合せは通常合成peerで検証する
+
+## D5: XMLの原文保持とsemantic空白処理を分ける
+- 背景: T1の読解中にliteral whitespaceとcharacter referenceの区別が未具体化だと分かった。アンカーP1だけでは意味が閉じず、rootがXML1.0原文と実ACS PcmlSAXParserのSAX使用を追加確認した（coding unplanned lookup 1）
+- 決定: raw XMLは変更せず、decoded attributeはXML1.0のCDATA属性としてliteral TAB/LF/CRをspace、CRLFを一つのspaceへ正規化する。decoded textはliteral CRLF/CRをLFへ。numeric referenceのTAB/LF/CRはその文字を保持し、trim/collapseやNEL変換を加えない。count/emitは同じ規則を使う
+- 理由・代替案: rawどおりのattribute値をsemanticへ渡す案ではSAXを使うACSと異なる。rootがown synthetic入力をJDK SAXと実ACS ProgramCallDocument(SOURCE_PCML)へ与え、属性期待値一致を2fresh JVMで確認した。text EOLはJDK SAXだけの観測でありACS body値公開の合格にしない
+- 影響: XML normalizationとstrict CCSID textのlossless規則を混同しない。出所: https://www.w3.org/TR/xml/#sec-line-ends と https://www.w3.org/TR/xml/#AVNormalize 、実ACS PcmlSAXParser constructor/startElement。verification/source-xml-whitespace.jsonは合成入力のbooleanのみ
+
+## D6: 追加DTD読取の未確認を残す
+- 背景: QCDRCMDD公式が示す標準public DTDパスをACS IFSFileInputStreamでread-only参照し、宣言名だけの抽出を試みた
+- 決定: 初回の抽出は失敗、phaseだけを加えた再実行ではread通過後のparse_declarations失敗/接続local close成功を確認した。完全DTD本文はRAM外へ出していない。DTDの宣言内容/失敗原因は未確認とし、D3の成功した実CDML構造観測を置き換えない
+- 理由・代替案: 読めたbytesがあることを正しいencoding/grammarの解析成功と推測しない。失敗時の外部error本文を記録しない
+- 影響: T1通常試験やACS whitespace合成観測はこのDTDへ依存しない。T2で未知metadataを推測実装せず必要時にrootが確認する。native IFS実装/実行成功として数えない
+
+### D6追加観測
+- scratch SAXのEntityResolver2四引数入口も同じRAM resolverへ結んで再実行したが、parse_declarations失敗/local close成功のままだった。DTD宣言や原因を推測して採用しない。変更はscratch observerだけで製品コードには無い
+
+## D7: T1の所有・二段階検査と両OS検証を確定する
+- 背景: T1のみ内部authorへ委譲し、rootが独立oracle4test・一次事実照合・全実行を所有した。authorはCargo/fmt/工程/台帳/commitを実行していない
+- 決定: Documentはraw SecretBytes、index/range node/attribute arena、単一semantic SecretBytesを所有する。固定stack32/attribute range64で先に全syntax/dimension/展開を数え、raw+metadata+semanticのTotalBytesを課金してからnative領域を確保する。同じwalkerでemitし、UTF8 scalar一時領域も消去する。XML bytes/nodes/depth/expandedは文書、attributesはelement単位、Totalは渡されたBudgetの累積を検査する
+- 理由・代替案: 生XMLをStringへcloneする案、quick-xmlの汎用unescapeが作る通常Stringを保持する案は採らない。原文の秘密値/未知metadataはraw内、semantic値だけ別消去領域へ置く。quick-xml内部copy/allocator/caller/OS/registerは保証外と明記する
+- 影響: rootのoffline checkは既存lockへhostserver→quick-xmlの辺1行だけ追加し、package更新無し。通常8+独立oracle4の12test追加。Linux/Windowsともpure125/client197/compiled Node無し197、clippy・examples合格。Linuxworkspace client check/fmtとpure依存treeも成功、quick-xmlの通常依存はmemchrだけ。13変異を全てbehavioral failureで検出、source復元後8+4/fmt再成功。独立T1 R1は0件。codingの追加一次lookupはD5の1、失敗/未確認はD6のまま保持する。親のnative live/PCML/GUI統合を完了にしない
