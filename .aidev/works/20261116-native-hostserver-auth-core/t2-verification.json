@@ -1,0 +1,127 @@
+{
+  "task": "T2",
+  "linux": {
+    "fmt": true,
+    "clippy_warnings_denied": true,
+    "tests_passed": 20,
+    "new_tests": 12,
+    "failed": 0,
+    "ignored": 0,
+    "node_free_test_binaries": 3
+  },
+  "windows": {
+    "native_msvc": true,
+    "build": true,
+    "fmt": true,
+    "clippy_warnings_denied": true,
+    "tests_passed": 20,
+    "new_tests": 12,
+    "failed": 0,
+    "ignored": 0,
+    "node_free_test_binaries": 3
+  },
+  "authentication_765_native_outcomes": {
+    "exact_substitute_matches": 357,
+    "invalid_user": 170,
+    "invalid_password": 210,
+    "all_trim_rejected": 28
+  },
+  "boundary_600_native_outcomes": {
+    "exact_substitute_matches": 168,
+    "invalid_user": 300,
+    "password_length_rejected": 30,
+    "des_password_rejected": 102
+  },
+  "internal_numeric_targets": {
+    "raw_des": 484,
+    "converter_units_per_mode": 65536,
+    "converter_modes": 2,
+    "valid_bmp_scalars": 63488,
+    "accepted_user_bmp_scalars": 115,
+    "private_salt_matches": 105,
+    "private_reference_primitive_token_matches": 15
+  },
+  "mutations": {
+    "mutations": [
+      {
+        "mutation": "des-carry",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "des-fold",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "des-key-shift",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "normalized-expansion-bound",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "password-byte-vs-unit-bound",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "factor-limit-plus-one",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "sha-exact-trim",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "sha-password-endian",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "salt-surrogate-replacement",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "kdf-fixed-round",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "kdf-password-encoding",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "substitute-debug-exposure",
+        "runtime_caught": true,
+        "compile_rejection": false
+      }
+    ],
+    "source_bytes_restored": true
+  },
+  "mutation_initial_corrections": [
+    "11-unit normalized boundary initially missing; regression extended before successful final run",
+    "KDF mutation initially aimed at a private salt/reference-primitive test; retargeted to public substitute matrix"
+  ],
+  "source_sha256": {
+    "crates/hostserver/src/auth/conversion.rs": "1f6bf68d49ae8a55f8cdec2ebca663fb1df659edf46e106e51b9e2ac2976cd19",
+    "crates/hostserver/src/auth/credentials.rs": "3d7578e54a9dcc2de809600388318ad7bcdb8b2e5cbf5e6b4f69936e329fcc1a",
+    "crates/hostserver/src/auth/des.rs": "88bb6156db3407c85b253f7a940ce9359111222b10eaa6a97178f3a3324b68c9",
+    "crates/hostserver/src/auth/mod.rs": "83f497346cfdefbf8887263c7f2202789b0bc4fcb9e9cfe5c3f03e4a77bfb10e",
+    "crates/hostserver/src/auth/sha.rs": "49138cb5199904f05ce642acf76f289a5d25cb24d2a8721c6f3ea7d45f6bdf04",
+    "crates/hostserver/src/auth/substitute.rs": "dd57e71548e059c285201de72c620365922a9112174a047ed1177a3a4fdd8bbb",
+    "crates/hostserver/src/lib.rs": "2cca91e3149adb2d37c3ed2346cee1dd5116e1ff17645aa4c02c3135a1f1de71",
+    "crates/hostserver/tests/auth_contracts.rs": "0fdd203ffd6a71e4b58faf96081bb53543278b04c2ac580d51a9d4a3f58614c1",
+    "crates/hostserver/Cargo.toml": "43208d3c0a024d5b0e0947b8d67e5a2ef1d710370b6ea9425d0744b5ebeb8bd0",
+    "Cargo.lock": "d97e96f9c5be09498b0db150672c6c92922ed2e2c912e0f78cf3f7571f8df6d9",
+    "crates/hostserver/tests/data/acs-auth-boundaries.json": "74f3c6c42088fb81c24ca35817d09e5a89bd86881161374f93618d86dfb88a37"
+  },
+  "scope": "Pure explicit-input credential preparation and protocol substitute calculation; numeric rows are inside tests, node-free executions repeat the same cases. No socket, live authentication, TLS, GUI or macOS claim."
+}

@@ -44,3 +44,34 @@
 - 決定: encode中からZeroizingを使い成功時だけSecretBytesへ所有transferする。コード対照だけの22行テストを、秘密を含む実際の不正LL/過大frameから固定error/非露出/原因無しを確認する回帰へ置換した。通常testは8件で、Source59frameは1件の内部対象
 - 理由・代替案: 自前中間bufferも所有/消去下へ置き、実装tableの同義反復を避ける。数値目標と意味破損7件で挙動を検証する
 - 影響: Linux/Windowsとも8test/Node無し2binary/format/clippy成功、mutationは全件runtime捕捉/compile0/byte復元、独立T1点検0を確認。実認証や全内部copy消去は主張しない
+
+
+## D7: cryptoのfeatureと入力所有の費用境界を明示する
+
+- 背景: T2ではpinned APIの型/traitをrootが現物で再確認した。Password/Factorが所有Stringを受け取るため、不正な大容量入力の消去費用と固定KDFの費用を混同できない
+- 決定: DES0.9はBlockCipherEncrypt/KeyInit、SHA0.11はDigest、PBKDF2 0.13はhmac featureのbytes関数を使う。HMAC direct dependencyはPBKDF2のtransitive版固定とzeroize feature明示のために置く。無関係な未使用path依存は足さない
+- 理由・代替案: 確認済みの公開API/必要featureを使い、旧crate版の記憶で書かない。受理後の計算は128unit/10022roundで有限だが、既にcallerが確保した不正StringのDrop/消去はそのcapacityに比例する。O(1)や全copy消去を保証しない
+- 影響: probe/実I/O callerは外部入力のbyte上限も持つ。T2は認証固有型/計算を実装し、実認証/接続/TLSへ成功を昇格しない
+
+
+## D8: 観測765の固定合成seedをprovenanceへ補う
+
+- 背景: T2作者が765行のfixtureにclient/server seed欄が無いと指摘した。rootが元の独自観測helper AuthenticationFactsの固定入力を再確認した
+- 決定: 認証観測metadataへ合成client1..8/server8..1/sequence1と準備条件を明記した。要求観測metadataにも合成user/factor/認証byte列の条件を補い、時刻seedのzero-normalizeと区別した。numeric ownerの内容/hashは変更しない
+- 理由・代替案: seedを記憶や出力から補完せず、再現可能な独立入力として持つ。これは合成値であり、実機seed/資格情報の保存ではない
+- 影響: T2のアンカー不足による追加照会としてunplanned lookup1を記録。Source成功とnative357候補等の件数を混同せず、実装後に実際の経路で検証する
+
+
+## D9: 長いKDF keyとtrimしない空白の独立目標を補う
+
+- 背景: T2の128unit/補助scalar/trim境界は予定範囲だが、旧765のpasswordは短く、HMAC blockより長いUTF8 keyやTAB/NBSP等が独立目標に無かった
+- 決定: rootが同じ既知原典helperへpublic password setterも通す600合成caseを2JVMで観測し、全正常224を独立Pythonで照合した。ASCII128/129unit、補助scalar128/130unit、TAB/LF/CR/NBSP/各space、digit DES9/10、alias/正規化後超過等を含む。Source numeric/hashと条件を単一ownerへ追加した
+- 理由・代替案: 短いkeyの一致から長いkeyや広いtrimを推測せず、予定の境界を原典/独立計算の目標で検証する。private helperだけの上限緩和をpublic admissionと混同しない
+- 影響: native正常168は採否からの候補で、実装試験で実数を確認する。rootは追加の実機操作/原典表現の転用をしない。既存7fixture/hashは不変
+
+## D10: T2の境界回帰と変異の対象経路を補正する
+
+- 背景: rootの意味破損試験で、正規化後の上限を11へ緩める変異は当初の12unit超過例だけでは捕捉されなかった。またKDF回数の変異に対してsalt/helperとreference primitiveだけを見る私有testを選ぶと、productionのlevel4経路を通らなかった
+- 決定: 公開UserIdの負例へ正規化後ちょうど11unitになる合成入力を追加し、回数/encodingの変異は既存の公開password_substitute数値matrixへ当てる。12種すべての最終runでruntime failure/compile rejection0とsource byte復元を確認した
+- 理由・代替案: 観測した未捕捉を隠さず、欠けた境界と検証器の対象選択を分けて補正する。固定roundを私有test内の同じ呼出しで対照するだけでは本体の退行を捉えない
+- 影響: public integration8/private4/既存wire8という通常test数は不変。Windowsのas_chunks lintも修正し、最終の両OS検証を改めて実施する。D8/D9の候補件数は通常経路で765行が357一致/170user拒否/210password拒否/28全trim拒否、600行が168一致/300user拒否/30長さ拒否/102DES拒否となることを確認した。実host認証は未検証

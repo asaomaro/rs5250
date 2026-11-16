@@ -1,6 +1,7 @@
 //! Pure host-server framing. I/O, credential calculation, and service semantics have separate owners.
 #![forbid(unsafe_code)]
 
+pub mod auth;
 pub mod error;
 pub mod limits;
 pub mod secret;

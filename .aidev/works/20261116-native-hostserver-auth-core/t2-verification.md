@@ -1,0 +1,13 @@
+# T2 検証
+
+UserId/Password/Credentials/PasswordLevel/Seed/AdditionalFactor/Substituteと、level0–4のprotocol計算を公開した。文字規則・post-normalization長さ・DESのunit uppercase・SHA1限定reverse/末尾3unit trim・level4のUTF8/PBKDF2固定round/内部salt切出しを個別に扱う。callerがseedを明示し、entropy/接続/設定探索を持たない。
+
+LinuxとWindows MSVCで各20test（T1既存8、新規private4/public8）、失敗0/ignored0。fmt/clippy警告拒否、Windows buildが成功し、各OSのcompiled test binary3本をNode無しPATHから再実行して同じ20caseが成功した。再実行やfixture行数を別test数へ加算しない。Windows初回lintのchunks_exact指摘はas_chunksへ修正した。
+
+公開API経由で765行は357数値一致/170user拒否/210password拒否/28全trim拒否、追加600行は168数値一致/300user拒否/30長さ拒否/102DES拒否だった。Source成功408/224とnative成功357/168を混同しない。raw DES484、converter両mode各65536unit、public BMP scalar63488（受理115）、salt105、reference PBKDF2 token15は通常test内の対象である。private token試験はprimitiveへの独立数値照合で、production level4の最終計算は公開matrixが確認する。
+
+12種の意味破損をrootが直列に注入し、最終runはすべてruntime failure、compile rejection0、source bytes復元を確認した。DES carry/fold/key、正規化後長さ、UTF16/UTF8上限、factor上限、限定trim、SHA endian、salt surrogate、KDF回数/encoding、substitute Debugを対象とした。当初の11unit境界不足とKDF変異の対象test選択不足はD10へ記録し、補正後の捕捉を確認した。
+
+crypto版とzeroize featureはD3/D7とmanifest/lockで固定した。自前bufferはZeroizing/明示消去/所有transferで保持し、username正規化も1回reserveで自前の再確保を避ける。caller既存copy・依存内部の全一時値・レジスタ/OS/以前の確保分の完全消去は保証しない。不正所有Stringの消去費用はcallerが既に確保したcapacityに比例し、外部callerはbyte上限も必要である。unsafeで解放後を観測したとは主張しない。
+
+T2検証はpure計算だけで、socket/実host認証/TLS/GUI/macを未確認から成功へ変えない。安全な件数/各source hashはt2-verification.json。実資格情報や実seed/derived digestは追跡していない。正式test/review/deliverは後続task完了後に実施する。

@@ -39,6 +39,75 @@
     "repeat_equal": true,
     "scope": "Synthetic central seed/start, negotiated-factor constructor and four known close request constructors. Time seed20..28 explicitly zero-normalized. No host authentication or native pass claim.",
     "fixture": "crates/hostserver/tests/data/acs-more-messages.json",
-    "fixture_path_base": "repository"
+    "fixture_path_base": "repository",
+    "synthetic_inputs": {
+      "user_utf16_units": [
+        85,
+        83,
+        69,
+        82
+      ],
+      "password_authentication_scheme": 0,
+      "authentication_bytes_pattern": "For length n, unsigned bytes1 through n",
+      "factor_utf8_bytes": [
+        65,
+        66
+      ],
+      "seed_exchange_time_seed": "Constructor-generated20..28 bytes explicitly zero-normalized"
+    }
+  },
+  "acs-auth-boundaries.json": {
+    "fixture": "crates/hostserver/tests/data/acs-auth-boundaries.json",
+    "fixture_path_base": "repository",
+    "sha256": "74f3c6c42088fb81c24ca35817d09e5a89bd86881161374f93618d86dfb88a37",
+    "rows": 600,
+    "fresh_jvms": 2,
+    "repeat_equal": true,
+    "scope": "Synthetic public user and password setters before private getPassword; 128/129 UTF16, non-BMP128/130, non-trim whitespace, numeric DES and alias/expanded user boundaries. No host communication, real credentials or native pass claim.",
+    "source_outcomes": {
+      "AS400SecurityException": 316,
+      "ExtendedIllegalArgumentException": 60,
+      "success": 224
+    },
+    "independent_python_matches_per_level": {
+      "0": 4,
+      "1": 4,
+      "2": 72,
+      "3": 72,
+      "4": 72
+    },
+    "synthetic_inputs": {
+      "client_seed": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "server_seed": [
+        8,
+        7,
+        6,
+        5,
+        4,
+        3,
+        2,
+        1
+      ],
+      "sequence_be64": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "user_and_password_units": "In fixture. Public password setter is called after user normalization and before private vault/helper."
+    }
   }
 }

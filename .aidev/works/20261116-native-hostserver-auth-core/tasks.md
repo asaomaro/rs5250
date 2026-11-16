@@ -27,7 +27,7 @@ pure contractをproducer→consumer順に段階実装する。新規crateで責�
   AC: AC1, AC4, AC5, AC6
   完了: header先行/全長/LL-CP/checked encode/個数・費用/不正全cut/秘密非露出/clearと公開API利用を検証し、source fixture単一移動・hash/参照同期を点検してcommit。fake auth/handshake APIを作らない
 
-- [ ] T2: validated credentialsとlevel0–4の計算を実装する
+- [x] T2: validated credentialsとlevel0–4の計算を実装する
   対象: crates/hostserver/src/auth/{mod,credentials,conversion,substitute,des,sha}.rs、Cargo.lock/crypto依存、tests/auth_contracts.rs、tests/dataの単位/765/484/user-preparation（research F2–F5/F9/F12、design計算、D2/D3）
   依存: T1
   AC: AC2, AC4, AC5, AC6

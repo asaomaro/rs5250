@@ -15,5 +15,39 @@
   "independent_python_utf8_pbkdf2_salt_sha512_matches": 120,
   "wrong_utf16_pbkdf2_candidate_matches": 8,
   "wrong_candidate_note": "Eight all-NUL HMAC keys are zero-padding-equivalent, so those cases cannot distinguish input encoding. Other112 SHA512 cases distinguish UTF8 from UTF16BE.",
-  "fixture_path_base": "repository"
+  "fixture_path_base": "repository",
+  "synthetic_inputs": {
+    "client_seed": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "server_seed": [
+      8,
+      7,
+      6,
+      5,
+      4,
+      3,
+      2,
+      1
+    ],
+    "sequence_be64": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+    ],
+    "public_user_preparation": "AS400.setUserId then resolveUserId; synthetic values are in fixture units",
+    "password_vault": "synthetic PasswordVault(char[]) before private getPassword"
+  }
 }

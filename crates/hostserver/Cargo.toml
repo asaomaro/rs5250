@@ -7,6 +7,12 @@ license.workspace = true
 
 [dependencies]
 zeroize = { version = "=1.9.1", default-features = false, features = ["alloc"] }
+des = { version = "=0.9.0", features = ["zeroize"] }
+sha1 = { version = "=0.11.0", default-features = false, features = ["zeroize"] }
+sha2 = { version = "=0.11.1", default-features = false, features = ["zeroize"] }
+# PBKDF2のHMAC側にも消去featureを明示し、transitive版を固定する（20261116-native-hostserver-auth-core D3）。
+hmac = { version = "=0.13.0", features = ["zeroize"] }
+pbkdf2 = { version = "=0.13.0", default-features = false, features = ["hmac"] }
 
 [dev-dependencies]
 serde_json.workspace = true

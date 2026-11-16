@@ -5,5 +5,30 @@
   "repeat_equal": true,
   "sha256": "9fb9a51d13bde773e627fa41e4e8dd9b926b01543d093d0f09688db5646f6801",
   "scope": "Synthetic bundled jt400 exchange-attribute, seed-exchange, signon-info and start-service request constructors; fake inputs only, no communication or real credentials. Message kind1 time-seed range20..28 is explicitly zero-normalized, not an observed random value.",
-  "fixture_path_base": "repository"
+  "fixture_path_base": "repository",
+  "synthetic_inputs": {
+    "user_utf16_units": [
+      85,
+      83,
+      69,
+      82
+    ],
+    "attributes_request_client_seed": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "password_authentication_scheme": 0,
+    "authentication_bytes_pattern": "For length n, unsigned bytes 1 through n",
+    "factor_utf8_bytes": [
+      65,
+      66
+    ],
+    "seed_exchange_time_seed": "Constructor-generated20..28 bytes explicitly zero-normalized"
+  }
 }
