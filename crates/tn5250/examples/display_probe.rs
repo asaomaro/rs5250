@@ -4,8 +4,13 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 use std::io::{self, Read, Write};
 use ts5250_tn5250::{
+    aid_keys::AidKey,
     datastream::{
-        DisplayConfig, DisplayState, apply::Progress, effects::Effect, error::DisplayError,
+        DisplayConfig, DisplayState,
+        apply::Progress,
+        effects::Effect,
+        error::DisplayError,
+        input::{InputAction, InputBlock, InputKey, InputOutcome, InputRejection, InputStatus},
         limits::DisplayLimits,
     },
     protocol::gds,
@@ -19,12 +24,15 @@ const INPUT_LIMIT: usize = 1_048_576;
 const OUTPUT_LIMIT: usize = 8_388_608;
 const STEP_LIMIT: usize = 4096;
 const RECORD_LIMIT: usize = 65535;
+const REPLY_DOMAIN: &[u8] = b"ts5250-display-reply-v1\0";
+const FIELD_LIMIT: usize = 1024;
 const DOMAIN: &[u8] = b"ts5250-display-public-v1\0";
 type Result<T> = std::result::Result<T, ()>;
 /// Only explicitly supplied records and acknowledgements may advance the pure display owner.
 enum Step {
     Record(Vec<u8>),
     Ack,
+    Input(InputAction),
 }
 /// Parsed configuration cannot carry a file, endpoint, credential, label or output path.
 struct Input {
@@ -127,6 +135,136 @@ impl<'de> serde::Deserialize<'de> for Strict {
         deserializer.deserialize_any(Visitor)
     }
 }
+/// Probe names are closed native logical keys, with no browser/Java keycode or case aliases.
+fn key_name(key: InputKey) -> &'static str {
+    use InputKey::*;
+    match key {
+        Left => "left",
+        Right => "right",
+        Up => "up",
+        Down => "down",
+        Tab => "tab",
+        BackTab => "back_tab",
+        Home => "home",
+        End => "end",
+        Newline => "newline",
+        ToggleInsert => "toggle_insert",
+        Backspace => "backspace",
+        Delete => "delete",
+        EraseEof => "erase_eof",
+        EraseInput => "erase_input",
+        EraseField => "erase_field",
+        FieldExit => "field_exit",
+        FieldPlus => "field_plus",
+        FieldMinus => "field_minus",
+        Dup => "dup",
+        FieldMark => "field_mark",
+        Reset => "reset",
+    }
+}
+const KEYS: [InputKey; 21] = [
+    InputKey::Left,
+    InputKey::Right,
+    InputKey::Up,
+    InputKey::Down,
+    InputKey::Tab,
+    InputKey::BackTab,
+    InputKey::Home,
+    InputKey::End,
+    InputKey::Newline,
+    InputKey::ToggleInsert,
+    InputKey::Backspace,
+    InputKey::Delete,
+    InputKey::EraseEof,
+    InputKey::EraseInput,
+    InputKey::EraseField,
+    InputKey::FieldExit,
+    InputKey::FieldPlus,
+    InputKey::FieldMinus,
+    InputKey::Dup,
+    InputKey::FieldMark,
+    InputKey::Reset,
+];
+/// Header-only and ordinary AIDs retain the existing typed owner; these strings belong only to this verification schema.
+fn aid_name(key: AidKey) -> &'static str {
+    use AidKey::*;
+    match key {
+        Enter => "enter",
+        F1 => "f1",
+        F2 => "f2",
+        F3 => "f3",
+        F4 => "f4",
+        F5 => "f5",
+        F6 => "f6",
+        F7 => "f7",
+        F8 => "f8",
+        F9 => "f9",
+        F10 => "f10",
+        F11 => "f11",
+        F12 => "f12",
+        F13 => "f13",
+        F14 => "f14",
+        F15 => "f15",
+        F16 => "f16",
+        F17 => "f17",
+        F18 => "f18",
+        F19 => "f19",
+        F20 => "f20",
+        F21 => "f21",
+        F22 => "f22",
+        F23 => "f23",
+        F24 => "f24",
+        PageUp => "page_up",
+        PageDown => "page_down",
+        Clear => "clear",
+        Help => "help",
+        Print => "print",
+        RecordBackspace => "record_backspace",
+        PA1 => "pa1",
+        PA2 => "pa2",
+        PA3 => "pa3",
+        SysReq => "sysreq",
+        Attn => "attn",
+        TestRequest => "test_request",
+    }
+}
+/// Exactly one scalar is one action; expanding a string into multiple keys would bypass the step/transaction boundary.
+fn action(value: &Value) -> Result<InputAction> {
+    let map = object(value, &["character", "key", "aid", "move_to"])?;
+    if map.len() != 1 {
+        return Err(());
+    }
+    if let Some(v) = map.get("character") {
+        let mut chars = v.as_str().ok_or(())?.chars();
+        let ch = chars.next().ok_or(())?;
+        if chars.next().is_some() {
+            return Err(());
+        }
+        Ok(InputAction::Character(ch))
+    } else if let Some(v) = map.get("key") {
+        let name = v.as_str().ok_or(())?;
+        KEYS.into_iter()
+            .find(|&key| key_name(key) == name)
+            .map(InputAction::Key)
+            .ok_or(())
+    } else if let Some(v) = map.get("aid") {
+        let name = v.as_str().ok_or(())?;
+        AidKey::ALL
+            .into_iter()
+            .find(|&key| aid_name(key) == name)
+            .map(InputAction::Aid)
+            .ok_or(())
+    } else {
+        let pos = object(map.get("move_to").ok_or(())?, &["row", "column"])?;
+        if pos.len() != 2 {
+            return Err(());
+        }
+        Ok(InputAction::MoveTo {
+            row: integer(pos.get("row"), 26)? as usize,
+            column: integer(pos.get("column"), 131)? as usize,
+        })
+    }
+}
 /// Validate the complete bounded operation list before a single library operation or output emission.
 fn parse(bytes: &[u8]) -> Result<Input> {
     let mut deserializer = serde_json::Deserializer::from_slice(bytes);
@@ -153,7 +291,7 @@ fn parse(bytes: &[u8]) -> Result<Input> {
         .ok_or(())?;
     let mut steps = Vec::with_capacity(values.len());
     for value in values {
-        let map = object(value, &["record", "ack"])?;
+        let map = object(value, &["record", "ack", "input"])?;
         if map.len() != 1 {
             return Err(());
         }
@@ -167,6 +305,8 @@ fn parse(bytes: &[u8]) -> Result<Input> {
                 bytes.push(integer(Some(value), 255)? as u8);
             }
             steps.push(Step::Record(bytes));
+        } else if let Some(value) = map.get("input") {
+            steps.push(Step::Input(action(value)?));
         } else if map.get("ack") == Some(&Value::Bool(true)) {
             steps.push(Step::Ack);
         } else {
@@ -226,7 +366,7 @@ impl Output {
     }
 }
 /// Canonicalization uses public ownership only; no raw bytes or private display plane is read.
-fn summary(screen: &Screen) -> Result<Value> {
+fn summary(screen: &Screen, retained: &[std::ops::Range<usize>]) -> Result<Value> {
     let snapshot = screen.snapshot(&ScreenLimits::default()).map_err(|_| ())?;
     let cells = snapshot.cells();
     let mut mask: Vec<bool> = cells
@@ -240,6 +380,14 @@ fn summary(screen: &Screen) -> Result<Value> {
             .filter(|&end| end <= mask.len())
             .ok_or(())?;
         mask.get_mut(field.start..end).ok_or(())?.fill(true);
+    }
+    for range in retained {
+        let start = range.start.min(mask.len());
+        let end = range.end.min(mask.len());
+        if start > end {
+            return Err(());
+        }
+        mask[start..end].fill(true);
     }
     let mut one = true;
     for (at, cell) in cells.iter().enumerate() {
@@ -304,6 +452,46 @@ fn summary(screen: &Screen) -> Result<Value> {
         json!({"rows":geometry.rows(),"cols":geometry.cols(),"field_count":snapshot.fields().len(),"masked_cells":masked,"one_columns_only":one,"nonblank_unmasked_cells":nonblank,"text_digest":hex}),
     )
 }
+/// Only already-public declaration metadata is retained during one active Sysreq mode (native-display-input D49).
+fn declarations(screen: &Screen) -> Result<Vec<std::ops::Range<usize>>> {
+    if screen.fields().len() > FIELD_LIMIT {
+        return Err(());
+    }
+    screen
+        .fields()
+        .iter()
+        .map(|f| f.start.checked_add(f.len).map(|end| f.start..end).ok_or(()))
+        .collect()
+}
+/// Status has fixed safe booleans/coordinates and never includes fields, host bytes or pending input values.
+fn status(value: InputStatus) -> Value {
+    json!({"cursor":value.cursor,"locked":value.locked,"insert":value.insert,"awaiting_help":value.awaiting_help,"sysreq":value.sysreq})
+}
+/// Domain refusal is independent of a successful transaction; no submitted character or debug string is serialized.
+fn outcome(value: InputOutcome) -> Value {
+    match value {
+        InputOutcome::Accepted => json!({"kind":"accepted"}),
+        InputOutcome::Ignored(reason) => {
+            json!({"kind":"ignored","reason":match reason{InputBlock::Locked=>"locked",InputBlock::AwaitingHelp=>"awaiting_help",InputBlock::HostError=>"host_error"}})
+        }
+        InputOutcome::Rejected(InputRejection::Operator(code)) => {
+            json!({"kind":"rejected","reason":"operator","operator":code})
+        }
+        InputOutcome::Rejected(InputRejection::Encoding) => {
+            json!({"kind":"rejected","reason":"encoding"})
+        }
+        InputOutcome::Rejected(InputRejection::ReturnCapacity) => {
+            json!({"kind":"rejected","reason":"return_capacity"})
+        }
+    }
+}
+/// Each logical record hash has its own domain, with header/LL/payload included and no Telnet escaping or EOR.
+fn reply_digest(bytes: &[u8]) -> String {
+    let mut hash = Sha256::new();
+    hash.update(REPLY_DOMAIN);
+    hash.update(bytes);
+    format!("{:x}", hash.finalize())
+}
 /// Errors reveal only a fixed classification, never formatting an operand, body, unit, query or dynamic cause.
 fn error(error: DisplayError) -> (&'static str, bool) {
     match error {
@@ -326,6 +514,7 @@ fn error(error: DisplayError) -> (&'static str, bool) {
 }
 /// Effect metadata counts actual owned outputs without serializing any private reply payload.
 fn effects(values: &[Effect]) -> Value {
+    let mut reply_digests = Vec::new();
     let mut send = 0;
     let mut send_bytes = 0;
     let mut queries = 0;
@@ -335,6 +524,7 @@ fn effects(values: &[Effect]) -> Value {
     for value in values {
         match value {
             Effect::SendRecord(bytes) => {
+                reply_digests.push(reply_digest(bytes.as_slice()));
                 send += 1;
                 send_bytes += bytes.as_slice().len();
             }
@@ -344,7 +534,7 @@ fn effects(values: &[Effect]) -> Value {
             Effect::ErrorMessage(_) => errors += 1,
         }
     }
-    json!({"send_records":send,"send_bytes":send_bytes,"query_requests":queries,"alarms":alarms,"message_transitions":messages,"error_transitions":errors})
+    json!({"reply_digests":reply_digests,"send_records":send,"send_bytes":send_bytes,"query_requests":queries,"alarms":alarms,"message_transitions":messages,"error_transitions":errors})
 }
 /// Startup belongs to Session; routing opcode0 out never counts it as successful display application.
 fn run(input: Input) -> Result<Vec<u8>> {
@@ -352,6 +542,7 @@ fn run(input: Input) -> Result<Vec<u8>> {
     let mut out = Output(Vec::new());
     out.raw(b"{\"version\":1,\"ok\":true,\"results\":[")?;
     let mut closed = false;
+    let mut retained: Option<Vec<std::ops::Range<usize>>> = None;
     for (index, step) in input.steps.into_iter().enumerate() {
         if index != 0 {
             out.raw(b",")?;
@@ -359,19 +550,38 @@ fn run(input: Input) -> Result<Vec<u8>> {
         let value = if closed {
             json!({"index":index,"status":"closed"})
         } else {
+            let candidate = if matches!(step, Step::Input(InputAction::Aid(AidKey::SysReq)))
+                && !state.input_status().sysreq
+            {
+                Some(declarations(
+                    &state.screen(&ScreenLimits::default()).map_err(|_| ())?,
+                )?)
+            } else {
+                None
+            };
             let result = match step {
                 Step::Record(bytes) => match gds::parse_record(&bytes) {
                     Ok(record) if record.opcode == 0 => {
                         out.value(&json!({"index":index,"status":"startup","route":"startup"}))?;
                         continue;
                     }
-                    _ => state.apply_record(&bytes),
+                    _ => state.apply_record(&bytes).map(|applied| (applied, None)),
                 },
-                Step::Ack => state.acknowledge_message(),
+                Step::Ack => state.acknowledge_message().map(|applied| (applied, None)),
+                Step::Input(action) => state
+                    .input(action)
+                    .map(|result| (result.applied, Some(result.outcome))),
             };
             match result {
-                Ok(applied) => {
-                    let mut value = summary(&applied.screen)?;
+                Ok((applied, input_outcome)) => {
+                    if applied.status.sysreq {
+                        if retained.is_none() {
+                            retained = Some(candidate.ok_or(())?);
+                        }
+                    } else {
+                        retained = None;
+                    }
+                    let mut value = summary(&applied.screen, retained.as_deref().unwrap_or(&[]))?;
                     let map = value.as_object_mut().ok_or(())?;
                     map.insert("index".into(), json!(index));
                     map.insert("status".into(), json!("applied"));
@@ -385,11 +595,18 @@ fn run(input: Input) -> Result<Vec<u8>> {
                         }),
                     );
                     map.insert("effects".into(), effects(&applied.effects));
+                    map.insert("input_status".into(), status(applied.status));
+                    if let Some(result) = input_outcome {
+                        map.insert("input_outcome".into(), outcome(result));
+                    }
                     value
                 }
                 Err(cause) => {
                     let (kind, fatal) = error(cause);
                     closed = fatal;
+                    if fatal {
+                        retained = None;
+                    }
                     json!({"index":index,"status":if fatal{"fatal"}else{"error"},"error":kind})
                 }
             }
@@ -495,7 +712,7 @@ mod tests {
             &limits,
         )
         .unwrap();
-        let result = summary(&screen).unwrap();
+        let result = summary(&screen, &[]).unwrap();
         assert_eq!(
             result["text_digest"],
             "b9893cd496e81779b8e7eb51a9f513f7086f5ec475e4997a06b4117022f0a5bd"
@@ -547,5 +764,197 @@ mod tests {
         assert_eq!(out["results"][0]["status"], "startup");
         assert!(out["results"][0].get("text_digest").is_none());
         assert_eq!(out["results"][1]["status"], "error");
+    }
+    /// All native key/AID names are exact schema contracts; the scalar parser accepts supplementary characters without splitting UTF16.
+    #[test]
+    fn input_vocabulary_maps_all_keys_and_aids_without_aliases() {
+        use InputKey::*;
+        let keys = [
+            ("left", Left),
+            ("right", Right),
+            ("up", Up),
+            ("down", Down),
+            ("tab", Tab),
+            ("back_tab", BackTab),
+            ("home", Home),
+            ("end", End),
+            ("newline", Newline),
+            ("toggle_insert", ToggleInsert),
+            ("backspace", Backspace),
+            ("delete", Delete),
+            ("erase_eof", EraseEof),
+            ("erase_input", EraseInput),
+            ("erase_field", EraseField),
+            ("field_exit", FieldExit),
+            ("field_plus", FieldPlus),
+            ("field_minus", FieldMinus),
+            ("dup", Dup),
+            ("field_mark", FieldMark),
+            ("reset", Reset),
+        ];
+        for (name, key) in keys {
+            assert_eq!(action(&json!({"key":name})).unwrap(), InputAction::Key(key));
+        }
+        let names = [
+            "enter",
+            "f1",
+            "f2",
+            "f3",
+            "f4",
+            "f5",
+            "f6",
+            "f7",
+            "f8",
+            "f9",
+            "f10",
+            "f11",
+            "f12",
+            "f13",
+            "f14",
+            "f15",
+            "f16",
+            "f17",
+            "f18",
+            "f19",
+            "f20",
+            "f21",
+            "f22",
+            "f23",
+            "f24",
+            "page_up",
+            "page_down",
+            "clear",
+            "help",
+            "print",
+            "record_backspace",
+            "pa1",
+            "pa2",
+            "pa3",
+            "sysreq",
+            "attn",
+            "test_request",
+        ];
+        assert_eq!(names.len(), AidKey::ALL.len());
+        for (name, key) in names.into_iter().zip(AidKey::ALL) {
+            assert_eq!(action(&json!({"aid":name})).unwrap(), InputAction::Aid(key));
+        }
+        for ch in ['X', '𠀋', '\0'] {
+            assert_eq!(
+                action(&json!({"character":ch.to_string()})).unwrap(),
+                InputAction::Character(ch)
+            );
+        }
+        assert_eq!(
+            action(&json!({"move_to":{"row":26,"column":131}})).unwrap(),
+            InputAction::MoveTo {
+                row: 26,
+                column: 131
+            }
+        );
+        for v in [
+            json!({"character":""}),
+            json!({"character":"XY"}),
+            json!({"character":"e\u{301}"}),
+            json!({"key":"Reset"}),
+            json!({"aid":"Enter"}),
+            json!({"move_to":{"row":27,"column":0}}),
+        ] {
+            assert!(action(&v).is_err());
+        }
+    }
+    /// The fixed vector was computed independently with Python hashlib, and includes the complete GDS header but no EOR.
+    #[test]
+    fn reply_domain_hashes_complete_records_and_keeps_effect_order() {
+        let a = vec![0, 10, 18, 160, 0, 0, 4, 64, 0, 0];
+        assert_eq!(
+            reply_digest(&a),
+            "d7cf6e47565566761abf773302f33cc49cf1613a5974c40d3fca6e5c4904cb02"
+        );
+        let mut b = a.clone();
+        b[7] = 2;
+        let result = effects(&[
+            Effect::SendRecord(a.clone().into()),
+            Effect::Alarm,
+            Effect::SendRecord(b.clone().into()),
+            Effect::SendRecord(a.into()),
+        ]);
+        assert_eq!(result["send_records"], 3);
+        assert_eq!(result["send_bytes"], 30);
+        assert_eq!(result["alarms"], 1);
+        assert_eq!(
+            result["reply_digests"],
+            json!([
+                "d7cf6e47565566761abf773302f33cc49cf1613a5974c40d3fca6e5c4904cb02",
+                reply_digest(&b),
+                "d7cf6e47565566761abf773302f33cc49cf1613a5974c40d3fca6e5c4904cb02"
+            ])
+        );
+    }
+    /// A retained pre-Sysreq declaration touching one trail masks the entire current Four before digesting physical cells.
+    #[test]
+    fn retained_ranges_clip_to_active_geometry_and_close_current_four() {
+        let limits = ScreenLimits::default();
+        let attr = DisplayAttribute::default();
+        let mut cells = vec![
+            CellSpec {
+                content: CellContent::Null,
+                attribute: attr
+            };
+            8
+        ];
+        cells[0].content = CellContent::Glyph {
+            ch: 'A',
+            columns: Columns::One,
+            raw: RawGlyph::new(&[193]).unwrap(),
+        };
+        cells[1].content = CellContent::Glyph {
+            ch: '𠀋',
+            columns: Columns::Four,
+            raw: RawGlyph::new(&[193]).unwrap(),
+        };
+        for c in &mut cells[2..5] {
+            c.content = CellContent::Trail;
+        }
+        let screen = Screen::new(
+            Geometry::new(1, 8, &limits).unwrap(),
+            cells,
+            vec![],
+            NavigationState::default(),
+            &limits,
+        )
+        .unwrap();
+        let result = summary(&screen, &[3..4, 100..200]).unwrap();
+        assert_eq!(result["masked_cells"], 4);
+        assert_eq!(result["nonblank_unmasked_cells"], 1);
+        assert_eq!(
+            result["text_digest"],
+            "02baef80942a0c4810a0debe7f83aa89b070c8ecc43a7e0113f84cc57c3624bd"
+        );
+        assert_eq!(
+            summary(&screen, &[6..usize::MAX]).unwrap()["masked_cells"],
+            2
+        );
+    }
+    /// Observation metadata is bounded even when a standalone public Screen was constructed with larger caller limits.
+    #[test]
+    fn retained_declarations_have_an_exact_field_count_bound() {
+        let limits = ScreenLimits {
+            max_fields: FIELD_LIMIT + 1,
+            ..ScreenLimits::default()
+        };
+        for (count, ok) in [(FIELD_LIMIT, true), (FIELD_LIMIT + 1, false)] {
+            let screen = Screen::new(
+                Geometry::new(1, 1, &limits).unwrap(),
+                vec![CellSpec {
+                    content: CellContent::Null,
+                    attribute: DisplayAttribute::default(),
+                }],
+                vec![field(0); count],
+                NavigationState::default(),
+                &limits,
+            )
+            .unwrap();
+            assert_eq!(declarations(&screen).is_ok(), ok);
+        }
     }
 }

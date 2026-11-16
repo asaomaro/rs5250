@@ -1,0 +1,70 @@
+{
+  "windows_first": {
+    "binaries": 42,
+    "passed": 422,
+    "failed": 0,
+    "ignored": 0,
+    "all_six_stages_exit_zero": true,
+    "node_free_compiled_binaries": 42
+  },
+  "linux_first": {
+    "binaries": 42,
+    "passed": 423,
+    "failed": 0,
+    "ignored": 0,
+    "warnings": 0
+  },
+  "live": {
+    "independent_connections": 2,
+    "platform_comparisons": 4,
+    "after_gate_forwarded_bytes": 0,
+    "final_source_repeat_after_cross": true
+  },
+  "synthetic_compiled_aid_targets_per_platform": 96,
+  "source_routes_not_independent_native_paths": true,
+  "status": "D52 checkpoint, T10/AC6/formal phases unfinished; switch to independent hostserver per user instruction",
+  "linux_final": {
+    "binaries": 42,
+    "passed": 424,
+    "failed": 0,
+    "ignored": 0,
+    "warnings": 0,
+    "all_six_stages_exit_zero": true,
+    "node_free_compiled_binaries": 42
+  },
+  "mutations": {
+    "cases": 9,
+    "runtime_detected": 9,
+    "compile_errors": 0,
+    "byte_restored": true,
+    "cross_cases": 4,
+    "cross_runtime_detected": 4,
+    "total_cases": 13
+  },
+  "taskcheck_r1_findings": 0,
+  "windows_final": {
+    "binaries": 42,
+    "passed": 423,
+    "failed": 0,
+    "ignored": 0,
+    "all_six_stages_exit_zero": true,
+    "node_free_compiled_binaries": 42
+  },
+  "added_tests": {
+    "probe": 11,
+    "cross": 1
+  },
+  "taskcheck_r2_findings": 0,
+  "cross": {
+    "round1_findings": 1,
+    "fixed": true,
+    "round2_findings": 0
+  },
+  "windows_helper_suites_passed": 2,
+  "windows_launcher_cases_passed": 5,
+  "windows_scs": {
+    "status": "not verified: input desktop Screen-saver, cursor error5",
+    "attempts": 2,
+    "wake_input_events": 0
+  }
+}

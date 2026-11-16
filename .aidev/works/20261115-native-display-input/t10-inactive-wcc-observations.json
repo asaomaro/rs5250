@@ -1,0 +1,7 @@
+{
+  "fixture": "crates/tn5250/tests/data/display-inactive-wcc.json",
+  "rows": 14,
+  "repeat_equal": true,
+  "sha256": "e842598ec12851b18f92e8f571ad6adb5c29b18a85659454ac6f3e43b9aee74e",
+  "scope": "Synthetic unconnected Source alt snapshot -> normal NetRestore -> Reset, followed by WCC1 groups1..7 x GDS/direct entry; two fresh JVM repetitions. All old fields initially unmodified. Source inactive X loss is D48, not a native preservation target. No vendor serialized save bytes, real host, UI or performance claim."
+}

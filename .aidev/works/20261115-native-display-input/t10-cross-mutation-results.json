@@ -1,0 +1,41 @@
+{
+  "cases": [
+    {
+      "name": "inactive_reset",
+      "exit_code": 101,
+      "runtime_detected": true,
+      "compile_errors": false,
+      "byte_restored": true,
+      "sha256": "c6c46e02e290da42cff65e8b006a869dd0667fefc830a3f2f3e955664351c183",
+      "log": "/tmp/ts5250-input-t10-cross-mutation-inactive_reset.log"
+    },
+    {
+      "name": "inactive_erase_read",
+      "exit_code": 101,
+      "runtime_detected": true,
+      "compile_errors": false,
+      "byte_restored": true,
+      "sha256": "c6c46e02e290da42cff65e8b006a869dd0667fefc830a3f2f3e955664351c183",
+      "log": "/tmp/ts5250-input-t10-cross-mutation-inactive_erase_read.log"
+    },
+    {
+      "name": "inactive_erase_write",
+      "exit_code": 101,
+      "runtime_detected": true,
+      "compile_errors": false,
+      "byte_restored": true,
+      "sha256": "c6c46e02e290da42cff65e8b006a869dd0667fefc830a3f2f3e955664351c183",
+      "log": "/tmp/ts5250-input-t10-cross-mutation-inactive_erase_write.log"
+    },
+    {
+      "name": "inactive_erase_mdt",
+      "exit_code": 101,
+      "runtime_detected": true,
+      "compile_errors": false,
+      "byte_restored": true,
+      "sha256": "c6c46e02e290da42cff65e8b006a869dd0667fefc830a3f2f3e955664351c183",
+      "log": "/tmp/ts5250-input-t10-cross-mutation-inactive_erase_mdt.log"
+    }
+  ],
+  "all_detected": true
+}

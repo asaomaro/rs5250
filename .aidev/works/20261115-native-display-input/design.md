@@ -169,3 +169,5 @@ mandatory/mode/hidden/span/MDT/途中READ/WCC/保存partial/Sysreq/continue/予�
 ### T9で原典/実測により訂正した所有境界
 
 F102–F106/D46–D49を現行仕様とする。ProgressはAwaitingSystemRequestResponseを追加し、Sysreq待機入力だけ累積transactionへ参加する。FormatTable(fields/navigation/cursorMove)とHostFormat三態を使い、PS編集表とDS返信表の参照関係を維持する。Sysreq復帰はcurrent geometryを維持して実physicalをspliceし、新tailを捏造しない。current/snapshot/Detachedの非表示宣言を投影へunionし、active外metadataはprivateに保持する。nativeSaved v2は復元先の実physicalを根拠にglobal metadataを検査し、未訪問tailを要求する復元は拒否する。
+
+D51（cross補足）: WCC1のMDT reset/erase消費側もglobal欄の実physical ownerをchecked参照し、active外metadataを保持した状態でpanicしない。active caret/write境界と各WCCgroupの意味/費用は変更しない

@@ -294,3 +294,18 @@ rootがSaveOwner fixture mode1をsave前true→restorefalseと説明したが、
 - 決定: DisplayLimits既定max_working_bytesを32 MiBにする。32 MiBで130文字＋Enter＋同record再開まで成功する契約を要求する。明示的小上限・0は引き続き有効で、累積counterのreset/refundや上限無視は導入しない
 - 理由 / 代替案: 旧4 MiBではSource正常操作を完了できない。pending解除まで同じ予算で原子性を守るD46は維持し、測定された通常130文字を包む有限な2の冪を選んだ。任意geometry/無制限回数の成功やRSS32 MiBを保証する判断ではない
 - 影響: limits既定とnative display手順の上限表を同期。T9の正常130文字・明示128 MiB・小上限rollbackを検証し、独立taskcheckで規則変更を点検する。Work/Retained等の既定は変更しない
+
+## D51: WCCの欄MDTリセットと消去も実physical ownerを使う
+
+- 背景: cross R1 must1はT9でglobal欄をinactiveへ保持可能にしたのに、既存reset_mdt/erase_oneがactive cellsを直接参照するpaired漏れを指摘した。rootはpublic alt→Sysreq→normal restore→Reset→WTD WCC1=64でactive1920/index3432のpanicを再現。F111でSource実plane/global欄処理も確認した
+- 決定: reset_mdtのphysical MDT参照/更新、erase_oneの本文cell/MDT更新はFrame::physical/physical_mutのchecked核へ統一する。FFW/physical/masterと各WCCgroupの既存規則、active caret/write境界は変えない
+- 理由 / 代替案: global metadataを捨てる/activeへ切り詰めるとD48の情報保持を壊す。inputのactive位置検査/hostflat metadataと同じ所有核を各消費へ適用する。WCCの意味や費用を再設計せず既存RWork課金も維持する
+- 影響: cross対象はcontrolとT9 geometry/input回帰のtask跨ぎ。新1試験内でmodified有無×8groupsの16native組合せを確認し、Source未modified14行は別計数/情報差を区別する。oldpanic→newpass、reset/erase双方の退行変異、両OS/実機最終再確認とcross R2を実施する
+
+## D52: Windowsの入力desktopが利用不能の間は未完検証を残し、独立領域へ進む
+
+- 背景: ユーザーの再開許可後、Windows native起動5caseは成功したが、SCSは2runともmain-focus/native_cursor_read_failedで実操作開始前に停止。実WinAPIでthread desktop=Default/input desktop=Screen-saver/GetCursorPos false(error5)/foreground無しを確認した
+- 試行: ユーザーは「あなたが解除出来るか試して。難しければ他の作業を進めて」と指示。無害な相対マウス1eventをSendInputで送る解除を試したがevents0/error5、入力先もScreen-saverのまま。資格情報の入力/ロック迂回/権限昇格/guard弱化は行っていない
+- 決定: T10/AC6/正式coding-test-review-deliverを未完のまま保持し、現在のレビュー/純粋検証済み実装をcheckpoint commitしてclean化する。T10を完了と見せず、依存しない親T11 hostserverのaidev工程へ進む。ユーザーの今回の切替指示を、通常の「task全検証→完了commit→次task」の進行からこの一時退避を行う根拠とする
+- 理由 / 代替案: WindowsGUI成功/skipに読み替える、要件を緩める、未確認を親へ黙って移して本workをdeliverする判断はしない。T10を再開した時点で元のguards付きSCSを実行し、成功後にT10完了commitと正式工程へ進む。hostserverは完了済みbase/ebcdic/scsに依存し、display-input deliverを前提にしない
+- 影響: native-display-inputはrequirements〜tasks承認済み/coding途中のまま、parent T10-4も未チェック。新規独立workからこの保留を辿れるよう記録する。途中push無し

@@ -158,3 +158,5 @@ Sourceの値を失うケースを「幅が違ってもたぶん同じ」で処�
 - D49: 実在する3表のnonDisplay unionとactive clip/whole-glyph。probe全宣言digestはT10観測側metadata保持で別実装
 
 - D50: Working既定32 MiB、27x132の130文字/Enter/同trial再開を同一累積Ledgerで完走。RSSとは異なり、明示小上限/0を保持する
+
+- D51: reset_mdt/erase_oneの本文/physical MDTもFrame::physical/physical_mutへ統一し、T9のglobal inactive ownerと既存WCCconsumerを同期する。active caret/query境界は別に維持する

@@ -569,6 +569,84 @@ fn normal_snapshot_restores_its_previously_visited_inactive_prefix() {
     assert_eq!(s.frame.physical(at).unwrap().host, 193);
     assert!(!s.input_status().sysreq);
 }
+/// WCC consumers must visit the same actual physical owner as fields restored outside the active geometry.
+#[test]
+fn wcc_groups_reset_and_erase_retained_inactive_fields_without_panicking() {
+    let source: Value = serde_json::from_str(include_str!(
+        "../../../tests/data/display-inactive-wcc.json"
+    ))
+    .unwrap();
+    assert_eq!(source.as_array().unwrap().len(), 14);
+    for modified in [false, true] {
+        for group in 0..8u8 {
+            let mut s = state(false, false);
+            let normal = save(&mut s);
+            s.apply_record(&record(&[4, 32, 0])).unwrap();
+            let ffw = if modified { 72 } else { 64 };
+            s.apply_record(&record(&[
+                4, 17, 0, 8, 17, 1, 2, 29, ffw, 0, 32, 0, 3, 196, 197, 198, 17, 27, 1, 29, ffw, 0,
+                32, 0, 3, 199, 200, 201, 19, 1, 3,
+            ]))
+            .unwrap();
+            let tail = 26 * 132 + 1;
+            s.input(InputAction::Aid(AidKey::SysReq)).unwrap();
+            s.input(InputAction::Character('X')).unwrap();
+            s.apply_record(&record(&normal)).unwrap();
+            s.input(InputAction::Key(InputKey::Reset)).unwrap();
+            assert_eq!(s.frame.geometry.rows(), 24);
+            assert_eq!(s.frame.physical(tail).unwrap().host, 199);
+            s.apply_record(&record(&[4, 17, group << 5, 0])).unwrap();
+            let erased = group >= 4 && (modified || matches!(group, 5 | 7));
+            let reset = matches!(group, 2 | 3 | 5 | 6 | 7);
+            let field = s
+                .frame
+                .fields
+                .iter()
+                .find(|f| f.spec.start == tail)
+                .unwrap();
+            assert_eq!(
+                s.frame.physical(tail).unwrap().host,
+                if erased { 0 } else { 199 },
+                "group={group} modified={modified}"
+            );
+            assert_eq!(field.spec.ffw.modified(), !reset && (modified || erased));
+            assert_eq!(
+                s.frame.physical(tail - 1).unwrap().input_mdt,
+                !reset && (modified || erased)
+            );
+            if !modified && group != 0 {
+                for observed in source
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter(|v| v["wcc"] == u64::from(group << 5))
+                {
+                    assert_eq!(observed["rows"], 24);
+                    assert_eq!(observed["physical"], 3564);
+                    assert!(observed["before_reset_exception"].is_null());
+                    // F111/D48: Source lost G to X before WCC; compare erasure and metadata while native keeps the saved G.
+                    assert_eq!(observed["after_tail"] == 0, erased);
+                    assert_eq!(
+                        observed["after_wcc"]["base"]["fields"][1][2]
+                            .as_u64()
+                            .unwrap(),
+                        u64::from(field.spec.ffw.raw())
+                    );
+                }
+            }
+            if reset {
+                assert!(!s.frame.controls.master_mdt);
+            }
+            assert!(
+                s.screen(&ScreenLimits::default())
+                    .unwrap()
+                    .fields()
+                    .iter()
+                    .all(|f| f.start + f.len <= 1920)
+            );
+        }
+    }
+}
 /// All publication paths share snapshot/overlay/detached declaration masks and the public whole-glyph closure.
 #[test]
 fn snapshot_and_detached_formats_mask_values_without_a_public_raw_escape() {

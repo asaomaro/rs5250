@@ -377,3 +377,15 @@ Source PSはSO lookbehind後のn-1をFFT.previousへ渡す。一方nativeの共�
 - native初回で130文字の待機契約が失敗したため、rootがACS alternate27×132/37のoverwrite・insert×GDS/direct WTD workerの4連続caseをfresh JVM2回で取得、130step/各caseが完全一致した。workerはSysreq activeで待ち、mainが130個のAを入力してEnter、最大2秒の待機/joinを検査した。通信・速度測定はしていない
 - overwriteは130stepすべて受理し、最後cursor3433へwrap、Sysreqを維持してEnterでflag4/body130bytes（EOR込み142bytes）。insertはposition129でoperator18/processedfalseとなりSysreqを戻し、Help trueなので後のEnterを抑止する。既存native insert拒否をSourceでも正しいとする判断はこの実測後に確定した
 - 値は`display-sysreq-full-input.json`、条件/hashは`t9-full-input-observations.json`。4case/520stepsであって520 native passではない。T9の新規は単発222行＋4連続case、旧roundtrip12は別計数。既定Working4MiBの不足はnativeの実資源テストで別途確定する
+
+## F110（T10）: ACS actual/replayと両OS native入力を実機2接続でRAM比較
+
+root所有のgate付きproxyで、匿名24x80/FFT2/NVTfalseの実接続を2回取得。各回startup73byte/opcode0とdisplay883byte/opcode3を未接続ACS、Linux/Windows compiled display_probeへRAM適用した。転送gateを同じlock下で閉じてGOを返してから、最初の非bypass欄へMoveTo・canary X・Enterを操作。実ACSのCanary HostPlane/欄MDTを確認し、未接続ACS replayの全logical返信とactual遮断返信が一致。両nativeはgeometry/field数、非blank unmasked host内容、入力前後の全欄mask公開scalar digest、全logical返信digest、最終cursorが実ACSと一致した。Source側DBCS/UnicodeのOne範囲/非mask control無しを別検査し、このSBCS/One画面の比較へ限定する
+
+両回pre-gate転送122byte、post-gate19byte/1replyを遮断。全upstream送信callの計測でgate後転送0。送信call数6/8はTCP分割差で別protocol件数ではない。native probeはPATHにNodeを置かず実行。env loaderだけはscratchの参照測定用で製品/通常試験から呼ばない。Sourceセッション/source reply/temp bytes/digestはRAM pipe以外へ保存せず、t10-live-comparison.jsonは構造metadataと一致boolだけ。ホスト受理/サインオン/Session/TLS/実UI/IMEの合格ではない。F18のnative未実装という当時の境界をこの限定local入力比較で更新する
+
+## F111（T10 cross）: WCC1はactive外へ残ったglobal欄の実planeも処理する
+
+rootはPS5250.resetMDTFields/clearNonbypassFields/eraseField_WorkとDS5250.processWCC1を再直読し、WCC消費側がglobal FFTのstart/endを実planeへ用いると確認。alt snapshot→normal NetRestore→Reset（F105のSource inactive情報欠落でtail GがXになる）へWCC1 group1..7を加えた14行を、GDS/direct2入口・freshJVM2回一致で測定した。geometry24x80のまま実HostPlane3564を持ち、例外0。未modified欄はgroup5/7だけtailをNullへ消し、他groupはX231を保つ。nativeはD48でG199を保持するので、非消去時の値差を通常parityへ混ぜない。これは実機/host受理/GUI測定ではない。numeric ownerはdisplay-inactive-wcc.json、hash/条件はt10-inactive-wcc-observations.json
+
+F110最終source再確認: D51修正後に両OS再buildし、追加2接続でも同じ比較が全一致。最終2runは各pre122/post遮断19byte1reply/gate後転送0、送信call6/6。初回2runの6/8と混同せず、t10-live-before-cross-comparison.jsonを履歴として分離、正式最終評価はt10-live-comparison.jsonの2runを使う。双方ともpayload/画面/返信/digestはRAMのみ

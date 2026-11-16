@@ -106,16 +106,19 @@ fn reset_mdt(frame: &mut Frame, all: bool, ledger: &mut Ledger) -> Result<(), Di
         return Ok(());
     }
     frame.controls.master_mdt = false;
-    for field in &mut frame.fields {
+    // Restored global fields may live in the visited inactive tail (native-display-input D48/D51).
+    for id in 0..frame.fields.len() {
         ledger.screen.charge(R::Work, 1)?;
-        if all || !field.spec.ffw.bypass() {
-            let at = field.spec.start.saturating_sub(1);
-            if frame.cells[at].input_mdt {
-                frame.cells[at].input_mdt = false;
-                field.spec.ffw = Ffw::new(field.spec.ffw.raw() & !0x0800);
+        let spec = frame.fields[id].spec;
+        if all || !spec.ffw.bypass() {
+            let at = spec.start.saturating_sub(1);
+            let cell = frame.physical_mut(at)?;
+            if cell.input_mdt {
+                cell.input_mdt = false;
+                frame.fields[id].spec.ffw = Ffw::new(spec.ffw.raw() & !0x0800);
             }
         }
-        frame.controls.master_mdt |= field.spec.ffw.modified();
+        frame.controls.master_mdt |= frame.fields[id].spec.ffw.modified();
     }
     Ok(())
 }
@@ -157,19 +160,19 @@ pub(super) fn erase_one(
     };
     ledger.screen.charge(R::Work, end.saturating_sub(start))?;
     for at in start..end {
-        let old = frame.cells[at];
+        let old = frame.physical(at)?;
         let mut cell = blank();
         cell.unicode = old.unicode;
         cell.nls = old.nls;
         if shifted || spec.dbcs == DbcsType::Pure {
             cell.dbcs = old.dbcs;
         }
-        frame.cells[at] = cell;
+        *frame.physical_mut(at)? = cell;
     }
     if modified {
         frame.controls.master_mdt = true;
         if !spec.ffw.modified() && spec.start > 0 {
-            frame.cells[spec.start - 1].input_mdt = true;
+            frame.physical_mut(spec.start - 1)?.input_mdt = true;
         }
         frame.fields[id].spec.ffw = Ffw::new(spec.ffw.raw() | 0x0800);
     }

@@ -1,0 +1,12 @@
+{
+  "crates/tn5250/examples/display_probe.rs": "42d8a729ab8eed30b641e1ae9ce1f760301ec9133d4840bdad8017b3b1942d4a",
+  "crates/tn5250/tests/display_probe_contracts.rs": "3e9c0da4a79ae20288b6bce6928392f943748545311fe0553a2531ecad8d9a1c",
+  "crates/tn5250/src/datastream/control.rs": "c6c46e02e290da42cff65e8b006a869dd0667fefc830a3f2f3e955664351c183",
+  "crates/tn5250/src/datastream/input/sysreq_tests.rs": "a6906f368dc62a9cb1309e4c9b0fe8307aa438ed22618bdccfe832b24fc4fdc2",
+  "crates/tn5250/tests/data/display-inactive-wcc.json": "e842598ec12851b18f92e8f571ad6adb5c29b18a85659454ac6f3e43b9aee74e",
+  "docs/reference/native-display-input.md": "193fc985c670623f8c8c3a515dfee7bd7fb2bd44999e850230e9185b1efb7e5f",
+  "docs/reference/native-display-datastream.md": "a1eb675b6a324a96f3f952945f8cb68f1c9a12eb2d0a1c72fb8d38596336f9b8",
+  "docs/reference/native-screen-model.md": "1e65bc68341759d9d08a6e84d0422c4c68570d53af8b07dcacd03e88a78f5ee3",
+  "docs/reference/tn5250-wire-compatibility.md": "9a5abaf3628ede4515dfd139e7144f647c4d32b2f0bea0737132651d3c77ee3f",
+  ".aidev/works/20261114-rust-webview-migration/tasks.md": "27d763519b2bca36c06335d3ba7eaf69967f98e5d151b07dc06e06ab505d7aa6"
+}

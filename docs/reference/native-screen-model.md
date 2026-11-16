@@ -1,6 +1,6 @@
 # Native画面モデルと純粋な参照・入力検査
 
-`ts5250_tn5250::screen`は、物理桁とUnicode意味文字、privateなhost byteを分けるRustの画面基盤です。旧Node API・保存形式・sentinelの互換入口はありません。表示命令適用は[datastream層](native-display-datastream.md)が所有します。完全PS鍵盤dispatcher、editing、Session、transport、新UIへの結線は未実装です。
+`ts5250_tn5250::screen`は、物理桁とUnicode意味文字、privateなhost byteを分けるRustの画面基盤です。旧Node API・保存形式・sentinelの互換入口はありません。表示命令適用は[datastream層](native-display-datastream.md)が所有します。標準欄の論理鍵盤dispatcher・editing・完全READは[入力層](native-display-input.md)が所有します。Session、transport、新UIへの結線は後続です。
 
 ## 所有APIと単位
 
@@ -14,7 +14,7 @@
 | `Screen::new(geometry, cells, fields, navigation, &limits)` | 型付きcellと欄を借用preflightしてから所有。geometryと個数、One/Two/FourとTrail、control集合、保持欄の範囲・表現shapeを検査 |
 | `snapshot(&limits)` | raw無しの`PublicScreen`。geometry/navigation/欄metadataと秘匿済みcellsを所有 |
 | `field_at(position, &limits)` / `field(id)` | 最初に範囲が合う定義index / 欄metadata。不存在はNone、位置範囲外はerror |
-| `next_input_start` / `previous_input_start` | 位置とlimitsを受けるpure FFT参照。定義順・bypass・continued・進行先とSO開始を扱う。完全Tab/Backtabではない |
+| `next_input_start` / `previous_input_start` | 位置とlimitsを受けるpure FFT参照。定義順・bypass・continued・進行先とSO開始を扱う。このreadonly入口だけでは完全Tab/Backtabにならない |
 | `text(&limits)` / `row_text(row, &limits)` | Stringの意味文字。trimも改行挿入もしない。UTF8 byte/scalar順を物理位置と混同しない |
 | `column_separators(row, &limits)` | 0..colsの境界index。隠しCSも保持。描画pixelの一致は保証しない |
 | `find_text(query, &limits)` | exact scalar KMP。重なる全matchを画面順で返す。`TextMatch { start, end }`は物理startとexclusive end。行跨ぎ可、画面末尾wrap無し。空query拒否、casefold無し |
@@ -31,7 +31,7 @@ FieldSpecの`validate_shape`は正の長さ・plane範囲・表現整合を検�
 
 ## 秘匿と意味文字
 
-cell属性と重なる**すべて**のhidden欄をORし、wide glyphのどこか一桁がhiddenならlead/全Trailを隠します。公開walkerはhiddenを元の型にかかわらずBlankへ置換し、snapshot/text/searchが同じ判定を使います。private rawは失わせません。Debugはvisibleな本文もrawも出しません。エラーも固定分類とresource/limitだけを持ちます。
+cell属性と重なる**すべて**のhidden欄をORし、wide glyphのどこか一桁がhiddenならlead/全Trailを隠します。公開walkerはhiddenを元の型にかかわらずBlankへ置換し、snapshot/text/searchが同じ判定を使います。private rawは失わせません。datastream producerではcurrent入力表・Sysreq snapshot・Detached表に実在するnonDisplay宣言もactiveへclipしてunionします。CFで廃止された宣言を永久taintとして保持する規則ではありません。probeだけが使う全欄宣言マスクと区別します。Debugはvisibleな本文もrawも出しません。エラーも固定分類とresource/limitだけを持ちます。
 
 可視Glyphは1scalar、Trailは意味文字を作りません。Null/SO/SI/Attribute/一般controlはspace、07はDEL、1Cは`*`、1Eは`;`です。hiddenは各物理桁がspaceになり、hidden Twoは2space、Fourは4spaceです。row跨ぎwide glyphの文字はlead側のrowへ出ます。
 
@@ -57,7 +57,7 @@ text/row_textは対象物理範囲をcount→emitしWorkはその2倍です。ro
 
 検索はqueryのUTF8 byte数を先行検査し、`query byte数 + 6m + 12n`の保守的な線形Workを補助配列確保前に予約します。mはquery scalar数。query/prefix/物理start ringをm要素で保持し、masked walkerでcount→emitします。結果件数をMatchesで検査してから出力Vecを確保します。
 
-datastreamの投影はcrate内の同じ検査coreへ共有Budgetを渡し、count/emitとScreen構築を累積課金します。公開`Screen::new`は独立したBudgetでこのcoreを使います。datastreamの`DisplayState::new`／`screen`は、全Nullの初期24×80を私有し、所有者と呼出側のScreenLimitsの各最小値で公開画面を作ります。queryは独立した有界処理です。`apply_record`はGDS制御・WCC・標準WTD/clear/roll/READ返信を区間atomicに適用します。WEC後のWTDは`AwaitingMessageAck`として有効prefixを返し、`acknowledge_message`で同じrecordを累積予算のまま再開します。再開失敗は全stateをack前へ戻しfatal causeを返します。NLS/DBCS/Unicode overlayとboundedなnative自己保存/復元もdatastreamが所有します。field/screen READ serializerと即時返信・保留AID footerはdatastreamにあり、利用者入力AIDの公開dispatcher・editingとSessionは後続です。SBCSの表示は汎用codec値へdisplay固有の補正を掛け、rawを保持します。先頭07のACS情報破棄は[表示work D13](../../.aidev/works/20261115-native-display-datastream/decisions.md)の限定例外です。
+datastreamの投影はcrate内の同じ検査coreへ共有Budgetを渡し、count/emitとScreen構築を累積課金します。公開`Screen::new`は独立したBudgetでこのcoreを使います。datastreamの`DisplayState::new`／`screen`は、全Nullの初期24×80を私有し、所有者と呼出側のScreenLimitsの各最小値で公開画面を作ります。queryは独立した有界処理です。`apply_record`はGDS制御・WCC・標準WTD/clear/roll/READ返信を区間atomicに適用します。WEC後のWTDは`AwaitingMessageAck`として有効prefixを返し、`acknowledge_message`で同じrecordを累積予算のまま再開します。再開失敗は全stateをack前へ戻しfatal causeを返します。NLS/DBCS/Unicode overlayとboundedなnative自己保存/復元もdatastreamが所有します。field/screen READ serializer、即時返信・保留AID footerと利用者入力AIDの公開dispatcher・標準editingはdatastreamにあります。通常message継続の入力Busyと、Sysreq待機WTDだけが受ける累積入力/再開は別の契約です。入力用PS表と返信用DS表を一意owner/借用viewで区別し、retained表の非表示宣言も投影へunionします。Session/UIは後続です。SBCSの表示は汎用codec値へdisplay固有の補正を掛け、rawを保持します。先頭07のACS情報破棄は[表示work D13](../../.aidev/works/20261115-native-display-datastream/decisions.md)の限定例外です。
 
 ## 静的文字検査と検算
 
@@ -65,7 +65,7 @@ datastreamの投影はcrate内の同じ検査coreへ共有Budgetを渡し、coun
 
 BMP分類は観測したACS/JVMの数値rangeを固定し、Rust Unicode版へ置き換えません。alpha/numeric/digitsは2812/375/371。signed本文はdigit/NUL、末尾符号桁は既定NULだけ、Allowではspace/minus/NULです。数値分類に通ってもsession codecで表現できなければ拒否します。
 
-Unicode欄は自身のCCSIDで1scalarを符号化します。`FieldSpec.max_return_bytes`はUnicode宣言と独立に保存する欄全体metadataであり、現validatorは総返却量も単一scalarの返却上限も検査しません。field READでのUnicode要求長/実owner境界はdatastreamが検査し、plain READはこの値を無視します（native-display-input D15）。完全editingでの検査は後続です。成功を実keypress/貼付/挿入/削除/mandatory完了の保証として扱わないでください。
+Unicode欄は自身のCCSIDで1scalarを符号化します。`FieldSpec.max_return_bytes`はUnicode宣言と独立に保存する欄全体metadataであり、現validatorは総返却量も単一scalarの返却上限も検査しません。field READでのUnicode要求長/実owner境界はdatastreamが検査し、plain READはこの値を無視します（native-display-input D15）。このstatic checkerの成功は完全editorの受理結果ではありません。[入力層](native-display-input.md)が現在値・物理role・返却要求量・完了検査を同じtransactionで扱います。static入口の成功を実keypress/貼付/IMEの保証として扱わないでください。
 
 `self_check_host(bytes, kind, &limits)`は非空host byteの下位nibbleを検算し、9超を0として扱います。RawBytes/Workに各入力長を課金します。1byteはtrue、DBCS欄で長い入力が有効なため一律33byte制限はありません。signed予約末尾を除いた範囲はcallerが渡します。Stringやtrim済み数字のAPIではありません。
 
@@ -73,7 +73,7 @@ Unicode欄は自身のCCSIDで1scalarを符号化します。`FieldSpec.max_retu
 
 原典・実測の条件、ACS/JVM/hash、二runの検査と訂正履歴は[research](../../.aidev/works/20261115-native-screen-model/research.md)、[measurement evidence](../../.aidev/works/20261115-native-screen-model/measurement-evidence.json)、[decisions](../../.aidev/works/20261115-native-screen-model/decisions.md)にあります。通常試験は`tests/data/screen-*`の数値だけを読み、ACS/Java/Node/元repoを起動しません。
 
-32属性、65536 FFW、270欄長、valid BMP scalar63488×3、FFT/検索、1410host byte検算を固定しています。signed観測72件は66 scalarを実行し、孤立surrogate6件をRust char型外として区別します。当時の匿名2runは接続直後のACS buffer metadataで、GDS受信未確認のためhost表示到達の証拠にはしません（前work D11）。実受信を伴う後続の再観測は[native表示調査](../../.aidev/works/20261115-native-display-datastream/research.md)のF7/F8にあります。実ログイン/全host書式や編集は未確認です。
+32属性、65536 FFW、270欄長、valid BMP scalar63488×3、FFT/検索、1410host byte検算を固定しています。signed観測72件は66 scalarを実行し、孤立surrogate6件をRust char型外として区別します。当時の匿名2runは接続直後のACS buffer metadataで、GDS受信未確認のためhost表示到達の証拠にはしません（前work D11）。実受信を伴う後続の再観測は[native表示調査](../../.aidev/works/20261115-native-display-datastream/research.md)のF7/F8にあります。実ログイン/全host書式/実UIでの編集の合格ではありません。pure標準編集の後続数値検証は[native入力work](../../.aidev/works/20261115-native-display-input/research.md)へ分けています。
 
 Linux/WindowsともRust 1.100.0の各OS用toolchainと成果物で、repo rootから実行します。wireの既存CLI試験がcompiled exampleを使うため、先にexamplesをbuildします。
 

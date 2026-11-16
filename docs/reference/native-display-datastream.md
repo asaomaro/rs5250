@@ -8,8 +8,8 @@
 - `apply_record(&[u8]) -> Result<Applied, DisplayError>` はGDS headerを含む1 recordを受け取ります。TelnetのIAC/EOR処理はwire層の責務です
 - `acknowledge_message()` はmessage復元と保留record再開を同じtransactionで行います。自動ackや再試行はしません
 - `screen(&ScreenLimits)` はcallerとownerの各上限の小さい方で、状態を進めずimmutableな `Screen` を返します
-- `input_status()` はcursor/locked/insert/awaiting_help/sysreqの固定metadataを無割当で返します。T1時点ではSysreq ownerと入力操作APIは未実装です
-- `Applied` は `screen`、owned `effects`、`Progress::{Complete, AwaitingMessageAck}` と同時点の `InputStatus` を持ちます。通常の失敗は試行前の状態を保持します。正常なsuspendは有効prefixをcommitします
+- `input_status()` はcursor/locked/insert/awaiting_help/sysreqの固定metadataを無割当で返します。`input(InputAction)` による論理編集/AIDと完全READ・Sysreqの契約は[入力層](native-display-input.md)を参照してください
+- `Applied` は `screen`、owned `effects`、`Progress::{Complete, AwaitingMessageAck, AwaitingSystemRequestResponse}` と同時点の `InputStatus` を持ちます。通常の失敗は試行前の状態を保持します。正常なsuspendは有効prefixをcommitします
 
 座標・宣言len・`input_len` は0起点の物理桁です。文字列はRust `String`、公開Glyphはscalarと `Columns::{One, Two, Four}` です。UTF8 byte位置や一般Unicode幅と混同しません。privateには現在の翻訳値、真正なwire u16、DBCS/NLS role、dirty区間を別に保持します。部分上書きで破断したspanは、独立した表示値を消さずOneへ分けます。
 
@@ -29,11 +29,11 @@ SBCS/UnicodeとOnly/Pure/Either/Openの上書き・挿入・Delete/Backspace・e
 
 `Accepted`は操作の完了、`Ignored`はkeyboard lock・Help待ち・host error表示による抑止、`Rejected`はoperator検査または符号化/返却容量の拒否です。operator拒否は固定番号を含むHelp要求を返し、HostError抑止と符号化/容量拒否はAlarmを返します。入力値や返信本文はDebugやエラーへ含めません。
 
-文字を受理した後で自動欄移動やAID検査に失敗した場合は、受理済み文字とMDTを保持したまま`Rejected`になり得ます。資源・返信生成・投影等の`Err`は操作全体をrollbackします。継続recordを保持中の入力はBusyで、messageの明示ack/replayを迂回しません。
+文字を受理した後で自動欄移動やAID検査に失敗した場合は、受理済み文字とMDTを保持したまま`Rejected`になり得ます。資源・返信生成・投影等の`Err`は操作全体をrollbackします。通常message待ちの継続recordに対する入力はBusyです。Sysreq待機WTDだけは `AwaitingSystemRequestResponse` として入力を同じ累積Ledgerで受け、Sysreq解除後に同trialで再開します。過去のprefix返信や既読WCCを再実行しません（入力work D46）。
 
-Reset・方向キーによるHelp解除は保存messageのsubset復元を使います。Resetはinsertを解除しますが、cursorやmaster MDTを初期化しません。WECのHelp用4byteはmessageとは別のprivate ownerで、IC/属性を除いたその命令のpayloadだけを読み、不足分をゼロで補います。公開応答・Debug・native saveへ保存しません。SOH-PFはglobal mandatory entryのoperator7だけを免除し、先行cursor移動を保持します。位置0の違反は有効な位置として扱います。AID送信時のerror32はsigned/right-zero/right-blank未完了だけで、明示Field Exit指定だけの欄は拒否しません（F95–F101、D42–D45）。
+Reset・方向キーによるHelp解除は保存messageのsubset復元を使います。通常Resetはinsertを解除しますが、cursorやmaster MDTを初期化しません。Sysreqのlock gateで抑止されるResetは復帰せず、復帰する場合もsnapshotのinsert/lockが戻るため最終trueがあり得ます。WECのHelp用4byteはmessageとは別のprivate ownerで、IC/属性を除いたその命令のpayloadだけを読み、不足分をゼロで補います。公開応答・Debug・native saveへ保存しません。SOH-PFはglobal mandatory entryのoperator7だけを免除し、先行cursor移動を保持します。位置0の違反は有効な位置として扱います。AID送信時のerror32はsigned/right-zero/right-blank未完了だけで、明示Field Exit指定だけの欄は拒否しません（F95–F101、D42–D45）。
 
-この入力層はソケット送信やhost受理、OSのIME・clipboard、UIのキー割当を検証したものではありません。SysReqはT9で専用ownerと復帰規則を完成させるまで明示Unsupportedです。
+この入力層はソケット送信やhost受理、OSのIME・clipboard、UIのキー割当を検証したものではありません。Sysreq snapshot/待機/復帰と入力用PS表・返信用DS表の所有は[入力層のSysreq契約](native-display-input.md#sysreqと継続)を使います。READはresolved host表と現在physical、native保存の欄はcurrent入力表を使い、無条件の表同期をしません。
 
 ## 保存とgeometry
 
@@ -43,7 +43,7 @@ native v2はmagic/version/長さとCCSIDを検査する独自のbounded binary�
 
 partialの各row-strided chunkはflat plane内を検査します。col+widthが行を跨ぐだけでは拒否しません。個別guard外のfull fallbackでもpartial response framingを保持します。full復元SBAは0、partialは最後のchunk末尾で、plane末尾は0です。
 
-geometry縮小後の訪問済みtailはprivate inactive sliceへ保持します。CUは選択したactive領域だけを消去し、dirtyはinactiveへ残り得ます。公開Screenはactiveだけを扱い、retained/working/scratchは実inactive長も計上します。未訪問tailは初期Nullです。異なるterminal configuration間のsnapshot交換は未確認で、native自身が生成できないgeometryは拒否します。
+geometry縮小後の訪問済みtailはprivate inactive sliceへ保持します。CUは選択したactive領域だけを消去し、dirtyはinactiveへ残り得ます。公開Screenはactiveだけを扱い、retained/working/scratchは実inactive長も計上します。未訪問tailは初期Nullです。Sysreq復帰後にactive外のglobal欄metadataをprivate実physical boundへ保持する場合も、公開metadataは宣言全域がactive内の欄だけです。native v2は復元先の実physicalを根拠にglobal metadataを検査し、未訪問tailを要求する復元を拒否します。異なるterminal configuration間で任意に運べるportable snapshotとはしません。
 
 ACSの正常な自己復元で末尾Four/Unicode unitやrow1defaultの非表示情報が失われる事実をrootが二JVMで確認しました。nativeはこの限定情報破棄を模倣しません。全内部planeやsourceのobject形式との同一性を主張するものではありません。根拠はwork `20261115-native-display-datastream` のF57/D32、F58–F61/D33–D35です。
 
@@ -63,7 +63,7 @@ ACSの正常な自己復元で末尾Four/Unicode unitやrow1defaultの非表示�
 | Screen raw bytes/text bytes/query bytes/matches | 65536 / 65536 / 16384 / 16384 |
 | shared Work | 8388608 |
 
-新規field tableはさらに600欄を上限とします。0も有効で、既定値へ置換しません。retained/workingはRSSではなく論理owned量です。Workingはdropで返さず、継続recordのinput/commands/effects/Workと同様にackを跨いで累積します。各projectionの出力個数上限だけはその出力ごとに検査します。
+新規field tableはさらに600欄を上限とします。0も有効で、既定値へ置換しません。retained/workingはRSSではなく論理owned量です。Workingはdropで返さず、継続recordのinput/commands/effects/Workと同様にackやSysreq待機中の入力を跨いで累積します。32 MiBは通常27×132/130文字の継続操作に合わせた論理累積上限であり、RSS32 MiBの保証ではありません（入力work D50）。各projectionの出力個数上限だけはその出力ごとに検査します。
 
 ## RAM-only display_probe
 
@@ -83,11 +83,11 @@ Windowsではnative Windows Rust環境から同じCargoコマンドを実行し�
 {"version":1,"ccsid":37,"alternate":2,"steps":[{"record":[0,15,18,160,0,0,4,0,0,2,4,17,0,0,193]}]}
 ```
 
-`alternate` は2または5、operationは `record:[u8...]` または `ack:true` の一方だけです。opcode0はSession向けstartupとして明示routeし、display適用成功に数えません。GDS自体が不正ならstartup-shaped inputでも拒否します。
+`alternate` は2または5、operationは `record:[u8...]`、`ack:true`、`input:{...}` のいずれか一つだけです。typed character/key/AID/move_toの厳密JSONは[入力probe手順](native-display-input.md#厳密なjson入力)を参照してください。opcode0はSession向けstartupとして明示routeし、display適用成功に数えません。GDS自体が不正ならstartup-shaped inputでも拒否します。
 
 出力は `{"version":1,"ok":true,"results":[...]}` です。`ok:true` はschema処理成功を表し、全record適用や比較合格を意味しません。各結果は以下です。
 
-- `status:"applied"`: index/progress、rows/cols/field_count/masked_cells、one_columns_only、nonblank_unmasked_cells、text_digest、effectsの件数/Send合計長だけ
+- `status:"applied"`: index/progress、rows/cols/field_count/masked_cells、one_columns_only、nonblank_unmasked_cells、text_digest、effectsの件数/Send合計長/返信digest、5項目input_status。input stepには固定分類のinput_outcomeも付きます
 - `status:"startup"`: index/routeのみ。digestは出しません
 - `status:"error"`: indexと固定error分類。`status:"fatal"` の後はcaller側を閉じ、残stepは `status:"closed"` です
 
@@ -101,10 +101,10 @@ SHA256へ以下を順に渡し、小文字hex64桁だけを返します。
 2. rows、colsを各u16 big-endian
 3. 全physical cellを順に1個ずつu32 big-endian
 
-public Blank/hiddenをmaskし、bypassを含む**全field宣言範囲**をmaskします。maskがTwo/Fourの一部へ掛かれば全spanへ閉じます。masked cellはU+0020、未masked Glyphはそのscalar、Trail/Null/Attribute/ShiftはU+0020です。Control07はDEL、1Cは `*`、1Eは `;`、他ControlはU+0020です。色、FFW、raw、field metadata自体はdigestへ入れません。
+public Blank/hiddenをmaskし、bypassを含む**全field宣言範囲**をmaskします。maskがTwo/Fourの一部へ掛かれば全spanへ閉じます。masked cellはU+0020、未masked Glyphはそのscalar、Trail/Null/Attribute/ShiftはU+0020です。Control07はDEL、1Cは `*`、1Eは `;`、他ControlはU+0020です。色、FFW、raw、field metadata自体はdigestへ入れません。active Sysreq中は開始前に受け取った最大1024件のpublic宣言もgeometryへclipしてunionし、全spanをマスクします。CF後もactive Sysreq中は観測用宣言を保持し、mode終了後に破棄します。private/inactive欄の完全inventoryを公開したとは意味しません。reply_digestsは別domainで完全logical GDSをhashし、liveでは両digestをRAMだけに保持します。
 
 `one_columns_only` はpublic snapshotにTwo/Four/Trailが無いことです。hiddenは既にBlankなのでprivate幅の証明ではありません。live SBCS/One比較ではACS側でも対象範囲を別途確認します。`nonblank_unmasked_cells` は最終scalar列の非U+0020数で、初期空画面だけの一致を実表示証拠へ読み替えません。geometry/field_countとdigestの適用範囲を合わせて比較します。
 
 ## 後続
 
-利用者AIDの公開入力/編集/自己検算・mandatory完了、Session/transport、startup交渉、trace、PrinterSession、新端末UI/IME、未対応FCW/GUI/ENPTUI、実ホストがnative保存積荷をechoする操作は後続です。T8の両OS・compiled・既存native GUI・live RAM検証の最終結果は、当該workの正式検証記録で確定します。
+利用者AIDの公開入力・標準欄編集・自己検算/mandatory完了と完全READは[入力層](native-display-input.md)にあります。Session/transport、startup/capability交渉、trace、PrinterSession、新端末UI/IME、未対応FCW/GUI/ENPTUI、実ホストがnative保存積荷をechoする操作は後続です。各workの両OS・compiled・既存native GUI・live RAM検証の合格範囲は正式検証記録で確定します。

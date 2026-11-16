@@ -1,0 +1,114 @@
+{
+  "cases": [
+    {
+      "name": "reply_domain",
+      "target": "example",
+      "test_filter": "reply_domain_hashes_complete_records_and_keeps_effect_order",
+      "baseline_passed": true,
+      "exit_code": 101,
+      "compile_errors": false,
+      "runtime_detected": true,
+      "byte_restored": true,
+      "sha256": "42d8a729ab8eed30b641e1ae9ce1f760301ec9133d4840bdad8017b3b1942d4a",
+      "log": "/tmp/ts5250-input-t10-mutation-reply_domain.log"
+    },
+    {
+      "name": "reply_order_duplicates",
+      "target": "example",
+      "test_filter": "reply_domain_hashes_complete_records_and_keeps_effect_order",
+      "baseline_passed": true,
+      "exit_code": 101,
+      "compile_errors": false,
+      "runtime_detected": true,
+      "byte_restored": true,
+      "sha256": "42d8a729ab8eed30b641e1ae9ce1f760301ec9133d4840bdad8017b3b1942d4a",
+      "log": "/tmp/ts5250-input-t10-mutation-reply_order_duplicates.log"
+    },
+    {
+      "name": "one_scalar",
+      "target": "compiled blackbox",
+      "test_filter": "input_shape_matrix_rejects_unknown_mixed_duplicate_and_non_scalar_values",
+      "baseline_passed": true,
+      "exit_code": 101,
+      "compile_errors": false,
+      "runtime_detected": true,
+      "byte_restored": true,
+      "sha256": "42d8a729ab8eed30b641e1ae9ce1f760301ec9133d4840bdad8017b3b1942d4a",
+      "log": "/tmp/ts5250-input-t10-mutation-one_scalar.log"
+    },
+    {
+      "name": "retained_union",
+      "target": "compiled blackbox",
+      "test_filter": "sysreq_digest_unions_preexisting_fields_without_permanent_taint",
+      "baseline_passed": true,
+      "exit_code": 101,
+      "compile_errors": false,
+      "runtime_detected": true,
+      "byte_restored": true,
+      "sha256": "42d8a729ab8eed30b641e1ae9ce1f760301ec9133d4840bdad8017b3b1942d4a",
+      "log": "/tmp/ts5250-input-t10-mutation-retained_union.log"
+    },
+    {
+      "name": "retained_scope_release",
+      "target": "compiled blackbox",
+      "test_filter": "sysreq_digest_unions_preexisting_fields_without_permanent_taint",
+      "baseline_passed": true,
+      "exit_code": 101,
+      "compile_errors": false,
+      "runtime_detected": true,
+      "byte_restored": true,
+      "sha256": "42d8a729ab8eed30b641e1ae9ce1f760301ec9133d4840bdad8017b3b1942d4a",
+      "log": "/tmp/ts5250-input-t10-mutation-retained_scope_release.log"
+    },
+    {
+      "name": "repeat_sysreq_preserves_original",
+      "target": "compiled blackbox",
+      "test_filter": "sysreq_digest_unions_preexisting_fields_without_permanent_taint",
+      "baseline_passed": true,
+      "exit_code": 101,
+      "compile_errors": false,
+      "runtime_detected": true,
+      "byte_restored": true,
+      "sha256": "42d8a729ab8eed30b641e1ae9ce1f760301ec9133d4840bdad8017b3b1942d4a",
+      "log": "/tmp/ts5250-input-t10-mutation-repeat_sysreq_preserves_original.log"
+    },
+    {
+      "name": "ignored_outcome",
+      "target": "compiled blackbox",
+      "test_filter": "input_receipts_expose_only_safe_outcome_status_and_reply_hash",
+      "baseline_passed": true,
+      "exit_code": 101,
+      "compile_errors": false,
+      "runtime_detected": true,
+      "byte_restored": true,
+      "sha256": "42d8a729ab8eed30b641e1ae9ce1f760301ec9133d4840bdad8017b3b1942d4a",
+      "log": "/tmp/ts5250-input-t10-mutation-ignored_outcome.log"
+    },
+    {
+      "name": "fatal_close",
+      "target": "compiled blackbox",
+      "test_filter": "continuation_input_ack_and_fatal_disposition_are_fixed_metadata",
+      "baseline_passed": true,
+      "exit_code": 101,
+      "compile_errors": false,
+      "runtime_detected": true,
+      "byte_restored": true,
+      "sha256": "42d8a729ab8eed30b641e1ae9ce1f760301ec9133d4840bdad8017b3b1942d4a",
+      "log": "/tmp/ts5250-input-t10-mutation-fatal_close.log"
+    },
+    {
+      "name": "declared_range_bound",
+      "target": "example",
+      "test_filter": "retained_declarations_have_an_exact_field_count_bound",
+      "baseline_passed": true,
+      "exit_code": 101,
+      "compile_errors": false,
+      "runtime_detected": true,
+      "byte_restored": true,
+      "sha256": "42d8a729ab8eed30b641e1ae9ce1f760301ec9133d4840bdad8017b3b1942d4a",
+      "log": "/tmp/ts5250-input-t10-mutation-declared_range_bound.log"
+    }
+  ],
+  "completed": true,
+  "all_detected": true
+}

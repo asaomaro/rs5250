@@ -27,6 +27,13 @@
 
 - T9 R2: CHECK ok / FINDINGS0。R1 preflight修正/後続再開、D46–D50/18新試験と13変異補強を含むT9差分の正確性/規約適合を別contextで点検。全体要件/実機/WindowsはT10と正式工程へ残す
 
+- T10 R1: CHECK ok / FINDINGS0。strict先行schema/typed入力/outcome-status/logical replydigest/active Sysreqの全宣言maskと4referenceの内部整合を別contextで点検。9変異runtime検出/compile0/元bytes復帰はrootが別途確認。WindowsGUIのタイミング確認は未解消
+
+- [must][conv:paired-artifact-sync!] cross R1 `control.rs::reset_mdt/erase_one`: T9が保持するinactive global欄をactive配列へ直接参照してpanicする。rootがpublic16組合せ回帰で旧panic→新pass、Source14行/2JVM2入口のF111を確認し、本文/physical MDT消費をchecked physical核へ同期。4退行変異を別記録で検出する
+
+- T10 R2: CHECK ok / FINDINGS0。cross修正のcontrol/回帰/F111と親T10-4境界を含む最終task差分を点検
+- cross R2: CHECK ok / FINDINGS0。checked physical消費側の同期、全taskのFrame/Aux/予算/保存/入力/READ/秘匿のtask間不変条件を再点検。正式60 reviewの代替ではない
+
 ## 全体レビュー
 未実施。
 
