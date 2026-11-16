@@ -71,3 +71,6 @@ flowchart TD
 
 ## F11による再設計の申し送り
 Sourceのfresh EndJobはraw0で、D6のclose連番を採用しない。prepareが保持するのは設定だけで、OS entropyの初期化確認値は破棄する。同期準備/固定CPU/OS schedulingの強制停止は保証しない。private RNG注入は通常検証だけに閉じ、public APIへseed overrideや時刻fallbackを設けない。H0のpure encode/decode/計算は同じownerを使い、T4でT3の匿名終了試験も0へ訂正する。
+
+## F12: date prefixと未知尾部のowner
+RawDateは元から同一reply ownerのrangeを借りるため、新たな尾部buffer/cloneを作らない。signon decoderがCPごとの最低7byteを確認し、range全体を保持する。component getterは先頭7byte、exposeは全rangeを借用する。呼出側へ所有権/Serialize/可変sliceを渡さず、ownerの消去とredacted表示を維持する。33条件のpure消費とpublic clientの8byte replyをT8で確認し、H1 bootstrap/transportの規則は変えない。

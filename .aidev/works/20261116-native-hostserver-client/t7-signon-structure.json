@@ -1,0 +1,195 @@
+{
+  "scope": "numeric frame/CP widths only; payloads, seeds, dates, identifiers discarded from RAM",
+  "results": [
+    {
+      "repetition": 1,
+      "exit_code": 1,
+      "peers": 1,
+      "classification": {
+        "ok": false,
+        "error": "invalid_frame",
+        "phase": "authenticate",
+        "delivery": "possibly_sent"
+      },
+      "server_frames": [
+        {
+          "length": 94,
+          "server": 57353,
+          "correlation": 0,
+          "template_length": 4,
+          "reply": 61443,
+          "return_code": 0,
+          "parameters": [
+            {
+              "code_point": 4353,
+              "data_length": 4
+            },
+            {
+              "code_point": 4354,
+              "data_length": 2
+            },
+            {
+              "code_point": 4355,
+              "data_length": 8
+            },
+            {
+              "code_point": 4377,
+              "data_length": 1
+            },
+            {
+              "code_point": 4383,
+              "data_length": 25
+            }
+          ],
+          "exact_parameter_region": true
+        },
+        {
+          "length": 143,
+          "server": 57353,
+          "correlation": 1,
+          "template_length": 4,
+          "reply": 61444,
+          "return_code": 0,
+          "parameters": [
+            {
+              "code_point": 4358,
+              "data_length": 8
+            },
+            {
+              "code_point": 4359,
+              "data_length": 8
+            },
+            {
+              "code_point": 4360,
+              "data_length": 8
+            },
+            {
+              "code_point": 4361,
+              "data_length": 2
+            },
+            {
+              "code_point": 4362,
+              "data_length": 2
+            },
+            {
+              "code_point": 4366,
+              "data_length": 1
+            },
+            {
+              "code_point": 4396,
+              "data_length": 4
+            },
+            {
+              "code_point": 4372,
+              "data_length": 4
+            },
+            {
+              "code_point": 4378,
+              "data_length": 20
+            },
+            {
+              "code_point": 4394,
+              "data_length": 2
+            }
+          ],
+          "exact_parameter_region": true
+        }
+      ]
+    },
+    {
+      "repetition": 2,
+      "exit_code": 1,
+      "peers": 1,
+      "classification": {
+        "ok": false,
+        "error": "invalid_frame",
+        "phase": "authenticate",
+        "delivery": "possibly_sent"
+      },
+      "server_frames": [
+        {
+          "length": 94,
+          "server": 57353,
+          "correlation": 0,
+          "template_length": 4,
+          "reply": 61443,
+          "return_code": 0,
+          "parameters": [
+            {
+              "code_point": 4353,
+              "data_length": 4
+            },
+            {
+              "code_point": 4354,
+              "data_length": 2
+            },
+            {
+              "code_point": 4355,
+              "data_length": 8
+            },
+            {
+              "code_point": 4377,
+              "data_length": 1
+            },
+            {
+              "code_point": 4383,
+              "data_length": 25
+            }
+          ],
+          "exact_parameter_region": true
+        },
+        {
+          "length": 143,
+          "server": 57353,
+          "correlation": 1,
+          "template_length": 4,
+          "reply": 61444,
+          "return_code": 0,
+          "parameters": [
+            {
+              "code_point": 4358,
+              "data_length": 8
+            },
+            {
+              "code_point": 4359,
+              "data_length": 8
+            },
+            {
+              "code_point": 4360,
+              "data_length": 8
+            },
+            {
+              "code_point": 4361,
+              "data_length": 2
+            },
+            {
+              "code_point": 4362,
+              "data_length": 2
+            },
+            {
+              "code_point": 4366,
+              "data_length": 1
+            },
+            {
+              "code_point": 4396,
+              "data_length": 4
+            },
+            {
+              "code_point": 4372,
+              "data_length": 4
+            },
+            {
+              "code_point": 4378,
+              "data_length": 20
+            },
+            {
+              "code_point": 4394,
+              "data_length": 2
+            }
+          ],
+          "exact_parameter_region": true
+        }
+      ]
+    }
+  ]
+}

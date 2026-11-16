@@ -97,3 +97,12 @@ DNS/暗号計算/TLS trust初期化を単にasync wrapperへ入れ、取消で�
 - H0 Error/secret/limitsとclient-specific stage・execution state、返答・診断の明示所有/保持上限、取消後closeとcleanup結果を定める
 - 旧API/保存/JS値互換を足さず、通常testは合成・ACS/Java/Node不要。Source数値ownerはcoding時に通常test dataへ一本化し、work側はprovenance/hash参照にする
 - 全feature組合せ/両OS/compiled Node無し、TLS mock・注入/変異と安全live、公開手順・親T3へのhandoffを意味あるtaskへ分ける。実機認証とTLS/macの成功を現段階で主張しない
+
+## F12: 実機sign-on日付CPは8byteであり、Sourceは7byte prefixだけを読み尾部を許す
+- 問い: Sourceの認証が成功する一方、Native verify_signonだけInvalidFrameになる理由は何か
+- root観測: T7初回はSource全7操作成功、Nativeはverify_signon失敗/全6general成功。元receiptをt7-live-initial-failure.jsonへ保持。独自loopback透過proxyで新規2接続を観測し、どちらもF004/RC0/correlation1/template4、CP1106/1107/1108のdata length各8だった。本文/日付/seed/identifierはRAMのみで保存せず、numeric構造だけt7-signon-structure.jsonへ残した
+- 原典直読: 実ACS同梱SignonInfoRep::getDate/findCPはLLでCPを進め、year@data0..2/month@2/day@3/hour@4/minute@5/second@6を読む。date CPをexact7に制限していない。AS400::validateSignon/connectServiceもrootが現物直読し、Source成功が実password認証を含むことを確認した
+- 合成確認: 自作DateWidthFactsを実jarへ当て、CP3種×length0..6/7/8/9/16の33条件を2fresh JVMで反復し一致。孤立CPでは0..6拒否、7/8/9/16受理・prefix成分一致。数値の単一ownerはcrates/hostserver/tests/data/signon_date_widths.json。初期helperのdata_直親誤認によるreflection失敗は観測から除外し、既存hierarchy探索へ直してから2成功runを採用した
+- 現状の誤り: handshake/reply.rs::signonが3date CPへwidth(data,7)を要求し、正当な実replyを拒否する。H0 designのexact7という解釈は原典/実機より下位で撤回する
+- 未確認: 8byte目以降の意味/単位は確定していない。zero値/予約欄と推測しない。Sourceが読まない尾部を保持する契約はdesignで決める
+- 実装アンカー: crates/hostserver/src/handshake/reply.rs::{RawDate,signon,date_1106,date_1107,date_1108}、tests/handshake_reply_contracts.rs::every_known_singleton_rejects_duplicates_and_invalid_width_in_its_own_scope、tests/client_auth.rs::every_password_level_verifies_via_normal_one_and_fresh_endjob_zero

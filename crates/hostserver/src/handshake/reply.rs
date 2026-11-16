@@ -134,7 +134,11 @@ impl fmt::Display for EncodedText<'_> {
 pub struct RawDate<'a> {
     bytes: &'a [u8],
 }
-impl RawDate<'_> {
+impl<'a> RawDate<'a> {
+    /// Borrow the complete received payload; only the first seven bytes have confirmed component semantics.
+    pub fn expose(&self) -> &'a [u8] {
+        self.bytes
+    }
     /// Preserve the raw two-byte year.
     pub fn year(&self) -> u16 {
         u16::from_be_bytes([self.bytes[0], self.bytes[1]])
@@ -309,19 +313,19 @@ impl SignonReply {
     pub fn warning(&self) -> Option<i32> {
         self.fields.warning
     }
-    /// Borrow the seven-byte raw date carried by CP1106.
+    /// Borrow the complete raw date payload (at least seven bytes) carried by CP1106.
     pub fn date_1106(&self) -> Option<RawDate<'_>> {
         self.fields.date_1106.as_ref().map(|r| RawDate {
             bytes: self.core.data(r),
         })
     }
-    /// Borrow the seven-byte raw date carried by CP1107.
+    /// Borrow the complete raw date payload (at least seven bytes) carried by CP1107.
     pub fn date_1107(&self) -> Option<RawDate<'_>> {
         self.fields.date_1107.as_ref().map(|r| RawDate {
             bytes: self.core.data(r),
         })
     }
-    /// Borrow the seven-byte raw date carried by CP1108.
+    /// Borrow the complete raw date payload (at least seven bytes) carried by CP1108.
     pub fn date_1108(&self) -> Option<RawDate<'_>> {
         self.fields.date_1108.as_ref().map(|r| RawDate {
             bytes: self.core.data(r),
@@ -434,6 +438,13 @@ fn seed_fields(view: &FrameView<'_>, _: ReplyStatus) -> Result<Option<bool>, Err
     }
     Ok(value)
 }
+/// Source reads a seven-byte prefix without constraining the tail; preserve the entire owner range (20261116-native-hostserver-client F12/D35).
+fn date_range(parameter: Parameter<'_>) -> Result<Range<usize>, Error> {
+    if parameter.expose_data().len() < 7 {
+        return Err(Error::new(ErrorKind::InvalidField));
+    }
+    range(parameter)
+}
 fn signon(view: &FrameView<'_>, _: ReplyStatus) -> Result<SignonFields, Error> {
     let mut fields = SignonFields::default();
     let mut seen = 0;
@@ -451,18 +462,15 @@ fn signon(view: &FrameView<'_>, _: ReplyStatus) -> Result<SignonFields, Error> {
             }
             0x1106 => {
                 claim(&mut seen, 4)?;
-                width(data, 7)?;
-                fields.date_1106 = Some(range(p)?);
+                fields.date_1106 = Some(date_range(p)?);
             }
             0x1107 => {
                 claim(&mut seen, 8)?;
-                width(data, 7)?;
-                fields.date_1107 = Some(range(p)?);
+                fields.date_1107 = Some(date_range(p)?);
             }
             0x1108 => {
                 claim(&mut seen, 16)?;
-                width(data, 7)?;
-                fields.date_1108 = Some(range(p)?);
+                fields.date_1108 = Some(date_range(p)?);
             }
             0x112c => {
                 claim(&mut seen, 32)?;

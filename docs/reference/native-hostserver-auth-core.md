@@ -36,6 +36,8 @@ fn attributes_request(correlation: u32) -> Result<SecretBytes, Error> {
 
 属性のpassword level等は欠落を`Option`で保持します。未知raw値は`PasswordLevel::try_from`で検査します。日付はraw component、診断・user/jobはCCSIDとraw bytesを保持し、暦補正・復号・trimを自動では行いません。一般serviceのstartで追加factor対応が未確認/false、またはsign-on server levelが18未満なら、factorを省略せず拒否します。
 
+sign-onの日付CP1106/1107/1108は最低7byteです。先頭のyear/u16とmonth/day/hour/minute/secondをraw componentとして読み、後続byteも同じ返答ownerに保持します。`RawDate::expose()`は尾部を含む全payloadの明示借用です。尾部の意味は未確認で、自動変換や切捨ては行いません。実機の8byte日付とACSのprefix読取に基づき、以前のexact7検査を訂正しました（client work F12/D35）。
+
 ## 入力と費用
 
 `WireLimits::new(max_frame_bytes, max_parameters, max_diagnostics)`のframe範囲は20..=u32::MAXです。既定は32MiB・4096parameter・64diagnostic、個数0は拒否容量です。encoderは長さ/個数を確保前に検査し、返答も本文を検査してからdescriptorを確保します。これはframe単位の上限で、接続全体の受信量・時間・再試行を制限したものではありません。

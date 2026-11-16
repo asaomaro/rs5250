@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "scope": "connection/authentication/normal local close only; no business operation; plaintext explicit; live input and raw output retained only in process memory",
+  "runs": [
+    {
+      "repetition": 1,
+      "source": {
+        "exit_code": 0,
+        "expected_rows": 7,
+        "rows": [
+          {
+            "kind": "verify_signon",
+            "ok": true
+          },
+          {
+            "kind": "connect",
+            "service": "central",
+            "ok": true,
+            "local_closed": true
+          },
+          {
+            "kind": "connect",
+            "service": "file",
+            "ok": true,
+            "local_closed": true
+          },
+          {
+            "kind": "connect",
+            "service": "print",
+            "ok": true,
+            "local_closed": true
+          },
+          {
+            "kind": "connect",
+            "service": "database",
+            "ok": true,
+            "local_closed": true
+          },
+          {
+            "kind": "connect",
+            "service": "data_queue",
+            "ok": true,
+            "local_closed": true
+          },
+          {
+            "kind": "connect",
+            "service": "command",
+            "ok": true,
+            "local_closed": true
+          }
+        ],
+        "ok": true
+      },
+      "native": [
+        {
+          "platform": "linux",
+          "exit_code": 1,
+          "expected_rows": 7,
+          "rows": [
+            {
+              "kind": "verify_signon",
+              "ok": false,
+              "closed": true,
+              "error": "invalid_frame",
+              "phase": "authenticate",
+              "delivery": "possibly_sent",
+              "host_return_code": null
+            },
+            {
+              "kind": "connect",
+              "service": "central",
+              "ok": true,
+              "closed": true
+            },
+            {
+              "kind": "connect",
+              "service": "file",
+              "ok": true,
+              "closed": true
+            },
+            {
+              "kind": "connect",
+              "service": "print",
+              "ok": true,
+              "closed": true
+            },
+            {
+              "kind": "connect",
+              "service": "database",
+              "ok": true,
+              "closed": true
+            },
+            {
+              "kind": "connect",
+              "service": "data_queue",
+              "ok": true,
+              "closed": true
+            },
+            {
+              "kind": "connect",
+              "service": "command",
+              "ok": true,
+              "closed": true
+            }
+          ],
+          "ok": false
+        }
+      ]
+    }
+  ]
+}

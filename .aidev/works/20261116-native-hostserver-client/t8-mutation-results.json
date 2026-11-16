@@ -1,0 +1,50 @@
+{
+  "scope": "T8 minimum date prefix, tail preservation, all CP admission and redaction; synthetic numeric source matrix",
+  "platform": "linux-wsl",
+  "mutations": [
+    {
+      "mutation": "old_exact_seven_rejected",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "short_prefix_must_reject",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "tail_must_not_be_truncated",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "last_signon_must_validate_prefix",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "expiration_must_validate_prefix",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "raw_date_debug_must_be_redacted",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    }
+  ],
+  "restored_bytes": true,
+  "source_sha256": "74ffdda1b0d1b8db01cd79a6f97095d514e54ec24f27a11a0ee195d2cde9b936"
+}

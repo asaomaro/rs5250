@@ -1,0 +1,205 @@
+{
+  "scope": "T8 date prefix correction, one additional Rust test consumes 33 synthetic rows; public five-level consumer extended without increasing test count",
+  "linux": {
+    "scope": "hostserver T8 current source; client and no-default are distinct feature configurations, not disjoint test totals",
+    "stages": [
+      {
+        "stage": "fmt",
+        "exit": 0
+      },
+      {
+        "stage": "client_examples",
+        "exit": 0
+      },
+      {
+        "stage": "client_test",
+        "exit": 0,
+        "binaries": 13,
+        "passed": 99,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "client_clippy",
+        "exit": 0
+      },
+      {
+        "stage": "pure_examples",
+        "exit": 0
+      },
+      {
+        "stage": "pure_test",
+        "exit": 0,
+        "binaries": 12,
+        "passed": 55,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "workspace_check",
+        "exit": 0
+      },
+      {
+        "stage": "pure_tree",
+        "exit": 0,
+        "io_dependency_names_absent": true
+      }
+    ]
+  },
+  "windows": {
+    "stages": [
+      [
+        "fetch",
+        "0"
+      ],
+      [
+        "examples",
+        "0"
+      ],
+      [
+        "clippy",
+        "0"
+      ],
+      [
+        "test",
+        "0"
+      ]
+    ],
+    "ordinary": {
+      "binaries": 13,
+      "passed": 99,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free": {
+      "binaries": 13,
+      "passed": 99,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free_executables": 13
+  },
+  "linux_node_free": {
+    "scope": "compiled hostserver client feature tests, isolated empty PATH; same tests replayed, not additional coverage",
+    "executables": 13,
+    "passed": 99,
+    "failed": 0,
+    "ignored": 0,
+    "rows": [
+      {
+        "binary": "client_auth-15a81926dd0a6182",
+        "exit": 0,
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "handshake_request_contracts-4887fbd64cc889e3",
+        "exit": 0,
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "hostserver_probe-5890803fc5298585",
+        "exit": 0,
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "hostserver_client_probe-86bf93ce79b42666",
+        "exit": 0,
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "client_attributes-93487012e3f592a1",
+        "exit": 0,
+        "passed": 7,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "portmap-9f35df6596cf83fa",
+        "exit": 0,
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "ts5250_hostserver-acc2cb128fabdaff",
+        "exit": 0,
+        "passed": 22,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "client_probe-af50acd4af85d997",
+        "exit": 0,
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "probe_contracts-cecc6607b4959aba",
+        "exit": 0,
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "handshake_reply_contracts-d6aa58a50ba950bd",
+        "exit": 0,
+        "passed": 12,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "wire_contracts-eefb2cecc89e87b1",
+        "exit": 0,
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "auth_contracts-f22c12696278f71f",
+        "exit": 0,
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "client_failures-ff8c3f684fbf9ea9",
+        "exit": 0,
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0
+      }
+    ]
+  },
+  "mutations": {
+    "receipt": "t8-mutation-results.json",
+    "runtime_detected": 6,
+    "compile_failures": 0,
+    "restored_bytes": true
+  },
+  "taskcheck": {
+    "round": 1,
+    "findings": 0
+  },
+  "unconfirmed": [
+    "meaning of date tail",
+    "post-fix live verification pending T7",
+    "live TLS",
+    "macOS hardware",
+    "formal test/review/deliver"
+  ],
+  "source_sha256": {
+    "crates/hostserver/src/handshake/reply.rs": "74ffdda1b0d1b8db01cd79a6f97095d514e54ec24f27a11a0ee195d2cde9b936",
+    "crates/hostserver/tests/handshake_reply_contracts.rs": "49348651c28766c8ab639a49e998aa39e442eb51f570465f9ea92a24ed59ad28",
+    "crates/hostserver/tests/client_auth.rs": "d30f21a842eabadf8d999d1f2c8cb76c15be0d105b1d0635efe0101a081a751e",
+    "crates/hostserver/tests/data/signon_date_widths.json": "c8f0da190d4b28af29d9b13a0fe78e53ac505374476a027fe4df15a82ba650b6"
+  }
+}

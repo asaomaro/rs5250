@@ -81,7 +81,7 @@ crateのmoduleを`error`/`limits`/`secret`/`wire`/`auth`/`handshake`に分け、
 
 known singleton CPの重複は拒否、unknown CPは元frameに保持しiteratorから全数参照できる。属性はCP1101/version4byte、1102/server level2byte、1103/seed8byte、1119/raw password level1byte、112E/MFA0/1を読む。成功属性はversion/levelを必須とし、seed/password level/MFAの欠落はOptionで保ち、auth計算時に必要なら明示不足errorへする。未知password levelはraw値を保持し、PasswordLevelへの変換で拒否する。host失敗時に成功用必須属性を要求しない。
 
-sign-onはCCSID1114/u32、user1104（CCSID4byte+最大10byte）、日付1106/1107/1108（7byte）、warning112C/i32、job111F（CCSID4byte+raw bytes）等を保持する。startはuser/job等を保持する。日付はyear/u16+month/day/hour/minute/secondのraw componentで、GregorianCalendarの繰越や未知のzero-date意味を推測して正規化しない。calendar/expirationの意味と実機確認はclient workへ渡す。
+sign-onはCCSID1114/u32、user1104（CCSID4byte+最大10byte）、日付1106/1107/1108（~~exact7byte~~、20261116-native-hostserver-client F12/D35の原典/実機観測により最低7byte prefix＋未知尾部保持へ訂正）、warning112C/i32、job111F（CCSID4byte+raw bytes）等を保持する。startはuser/job等を保持する。日付はyear/u16+month/day/hour/minute/secondのraw componentで、GregorianCalendarの繰越や未知のzero-date意味を推測して正規化しない。calendar/expirationの意味と実機確認はclient workへ渡す。
 
 診断はcount112A/u16と繰返し112Bを対応させ、count欠落/不一致/超過を拒否する。message内のtextCCSID/u32、substitutionCCSID/u32、severity/u16、その後7個のu32 length付きfield（type/id/file/library/text/substitution/help）をcheckedに走査し、message LLと末尾一致を検査する。typeは2byteの生表現を保持し、数値にする場合も有効桁を検査する。文字列に勝手に復号せずraw bytesとCCSID/metadataを保持する。unknown CPの本文、診断、user/jobの一般Debug/Display/serde露出はない。
 

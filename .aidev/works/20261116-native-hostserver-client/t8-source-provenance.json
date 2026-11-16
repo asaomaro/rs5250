@@ -1,0 +1,10 @@
+{
+  "reference": "ACS bundled jt400 21.0.6 SignonInfoRep::getDate/findCP",
+  "fresh_jvms": 2,
+  "synthetic_rows_per_jvm": 33,
+  "live_structure_repetitions": 2,
+  "data_owner": "crates/hostserver/tests/data/signon_date_widths.json",
+  "sha256": "c8f0da190d4b28af29d9b13a0fe78e53ac505374476a027fe4df15a82ba650b6",
+  "excluded_initial_helper_failure": "reflection field owner lookup; corrected before two accepted JVM observations",
+  "unconfirmed": "meaning of trailing bytes; no live date or raw payload retained"
+}

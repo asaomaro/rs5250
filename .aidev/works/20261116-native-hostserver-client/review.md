@@ -14,3 +14,5 @@ T4 R1: 認証/Connection/RNG/終了訂正と数値owner移動の独立点検は�
 T5 R1: 追加8試験と構造説明の同期の正確性・規約適合は指摘0。6変異をruntime検出して復元。本体の規則変更無し、正式reviewは未実施。
 
 T6 R1: strict compiled probe/秘密所有/事前検証/出力予約と6blackbox＋3private試験の独立点検は指摘0。両OS98/pure54、同13成果物のNode無しreplay、8変異を確認。実機と正式工程は後続。
+
+T8 R1: 原典/実機で反証されたdate exact7の訂正、最低7prefix/全尾部借用、33数値条件/全5level consumerの独立点検は指摘0。両OS99/pure55/同13成果物Node無しと6変異を確認。実機再確認/正式reviewはT7以降。

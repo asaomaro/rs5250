@@ -203,3 +203,21 @@
 - 決定: 最終Linux/Windows各98試験、同13 compiled成果物のNode無しreplay、pure54、fmt/clippy/workspace checkを確認した。8変異は全runtime検出/byte復元/元example再build。独立T6 R1は指摘0
 - 理由 / 代替案: 各OSのreplayは同じ試験の再実行で追加coverageとして加算しない。schema上限は独立したliteral境界で検査し、正常loopback consumer・型拒否・host拒否/timeout・TLSを区別する
 - 影響: 実機認証はまだ未確認でT7へ進む。通常試験はACS/Java/Node/外部hostを使わず、公開docのT6実施状態を更新した。正式test/review/deliverは別に行う
+
+## D35: T7実機で覆ったH0の日付exact7仮定を撤回する
+- 背景: 原典認証成功とNative全6service成功に対し、単独signonはInvalidFrame。F12の2接続観測で日付3CPが8byte、Source直読/2JVM33合成条件で7byte以上のprefix読取と確定した。T3/T4の修正箇所には由来せず、H0の以前からのexact7検証が原因である
+- 決定: ~~H0のdate CPはexact7byte~~を撤回し、最低7byteのprefixと未知尾部を所有したまま保持するnative契約へ訂正する。新規RawDate::exposeは全payloadを明示借用し、既存component getterは先頭7byteだけ読む。Debug/Displayはredactedのまま。尾部の意味は未確認
+- 理由 / 代替案: 実replyの末尾1byteを切り捨てたり、8byteだけを特例受理しない。Sourceがprefixだけ読む事実へ合わせ、安全なCP領域内の最低長検査を維持する。旧形式互換/初回移行ではなく、現行hostが返す正当wireの受理である
+- 影響: research/design/architecture/tasksへ差し戻す。新T8をT6後/T7完了前に追加し、pure codec/公開consumer/両OS/変異/独立点検/local commitを先に完了する。H0の誤った現行事実主張を取り消し線で同期、過去試験数/完了は履歴として保存する。予定外core探索1を加えcoding累計11。最初の失敗を成功で上書きしない
+
+## D36: F12再承認では消費済み上流点検枠を増やさず正式reviewへ渡す
+- 背景: design/architecture/tasksのdoccheckは各2roundを既に実施済み。F12に対する再startはCLI exit4となる
+- 決定: protocol-checkの上限fallbackに従い追加の委譲/架空0件記録を作らず、rootの内部一貫性/6AC coverage確認で再承認する。33数値条件/2実観測の事実を根拠に最小のcodec訂正T8を追加する
+- 理由 / 代替案: 上流round上限を変更せず、T8の独立taskcheckと正式reviewで新規則全体を点検する。疑問は尾部意味が未確認である点に限り、情報を保持して推測を避ける
+- 影響: coding差し戻し2回目、旧修正由来ではないH0仮定を訂正する。未完了のT7を成功扱いせずT8後へ依存させ、計画8task/6ACとなる
+
+## D37: T8を最小長・尾部保持・実consumerの回帰で確定する
+- 背景: 実機で判明した8byte日付とSourceのprefix規則に合わせ、3date CPの受理条件を訂正した
+- 決定: Linux/Windows各99試験と同13 compiled成果物のNode無しreplay、pure55、fmt/clippy/workspace checkを確認。新規Rust試験は1件で33数値条件を消費し、既存全5level公開signon試験へ3CPの8byteを組み込んだ。6変異は全runtime検出/byte復元。T8 R1独立点検は指摘0
+- 理由 / 代替案: 33fixture行と2freshJVM/2実接続は観測条件で、試験数へ足さない。元owner内のpointer一致でtail copy/切捨てを避け、redacted表示を維持した。尾部の意味は未確認のまま
+- 影響: T8をlocal commitしてからT7へ戻り、Source/Linux/Windowsの実機2反復と全workspace/起動検証を再実施する。T7の初期失敗と修正前workspace合格は歴史として保持し、最終実機成功へ置換しない

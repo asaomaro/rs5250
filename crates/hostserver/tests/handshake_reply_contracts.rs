@@ -334,7 +334,7 @@ fn every_known_singleton_rejects_duplicates_and_invalid_width_in_its_own_scope()
                 decode(kind, synthetic(kind, &[(cp, short)]), WireLimits::default()),
                 ErrorKind::InvalidField,
             );
-            if !matches!(cp, 0x1104 | 0x111f) {
+            if !matches!(cp, 0x1104 | 0x111f | 0x1106 | 0x1107 | 0x1108) {
                 let mut long = value;
                 long.push(0);
                 reject(
@@ -767,4 +767,66 @@ fn observed_diagnostic_regions_preserve_raw_padding_unknown_cp_and_all_four_mess
         }
     }
     assert_eq!(messages, 4);
+}
+
+/// Source supplies 33 independent width outcomes; tail bytes remain raw and are never interpreted as a calendar field.
+#[test]
+fn source_date_widths_preserve_full_borrowed_payload_and_redact_all_components() {
+    let observations: Value =
+        serde_json::from_str(include_str!("data/signon_date_widths.json")).unwrap();
+    let rows = observations["facts"].as_array().unwrap();
+    assert_eq!(rows.len(), 33);
+    let (mut accepted, mut rejected) = (0, 0);
+    for row in rows {
+        let cp = u16::try_from(row["code_point"].as_u64().unwrap()).unwrap();
+        let payload: Vec<u8> = row["synthetic_payload"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| u8::try_from(v.as_u64().unwrap()).unwrap())
+            .collect();
+        assert_eq!(
+            payload.len(),
+            usize::try_from(row["data_length"].as_u64().unwrap()).unwrap()
+        );
+        let bytes = frame(0xe009, 0xf004, &[0; 4], &[(cp, payload.as_slice())]);
+        let pointer = bytes.as_ptr();
+        let result = handshake::decode_signon(raw(bytes), CORRELATION, WireLimits::default());
+        if !row["source_accepts"].as_bool().unwrap() {
+            reject(result, ErrorKind::InvalidField);
+            rejected += 1;
+            continue;
+        }
+        assert_eq!(row["prefix_components_match"].as_bool(), Some(true));
+        let reply = result.unwrap();
+        let date = match cp {
+            0x1106 => reply.date_1106(),
+            0x1107 => reply.date_1107(),
+            0x1108 => reply.date_1108(),
+            _ => panic!("unknown date fixture CP"),
+        }
+        .unwrap();
+        assert_eq!(
+            (
+                date.year(),
+                date.month(),
+                date.day(),
+                date.hour(),
+                date.minute(),
+                date.second()
+            ),
+            (2024, 12, 31, 23, 59, 58)
+        );
+        assert!(date.expose() == payload.as_slice());
+        // Header20 + RC4 + LL/CP6: expose borrows the original allocation rather than copying or dropping tail bytes.
+        assert!(std::ptr::eq(
+            date.expose().as_ptr(),
+            pointer.wrapping_add(30)
+        ));
+        assert_eq!(format!("{date:?}"), "RawDate { redacted }");
+        assert_eq!(format!("{date}"), "RawDate { redacted }");
+        assert_eq!(format!("{reply:?}"), "SignonReply { redacted }");
+        accepted += 1;
+    }
+    assert_eq!((accepted, rejected), (12, 21));
 }

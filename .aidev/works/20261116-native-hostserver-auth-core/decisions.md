@@ -95,7 +95,7 @@
 - 背景: rootが診断Debugをraw text bytesの数値列へ変えると、当初の文字sentinelだけの試験は成功してしまうことをruntimeで確認した。文字列断片が無いことだけでは、同じ秘密の数値表現を除外できない
 - 決定: reply/encoded identifier/raw date/diagnostic/unknown iteratorのDebug/Displayを許可された固定表示と完全一致で検証し、診断iteratorとgeneric Parameterは許可された件数/CP/長さmetadataのみを照合する。残り3replyのDisplayも確認する
 - 理由・代替案: sentinelを数個追加するだけにせず、許可する出力の範囲を固定する。通常case数は11のままで、診断/identifierの数値Debug変異もruntime failureになることを確認した
-- 影響: T4の16意味破損は全件runtime捕捉/compile rejection0/source bytes復元。rootは2箇所のclone lintをfrom_refへ、日付のコメントを7成分ではなく7byteへ修正し、再借用のexpectがimmutable ownerの検証済み不変条件であることも明文化した。Source/secretの完全消去や実認証/実GUIを保証する主張は加えない
+- 影響: T4の16意味破損は全件runtime捕捉/compile rejection0/source bytes復元。rootは2箇所のclone lintをfrom_refへ、~~日付のコメントを7成分ではなく7byteへ修正し~~（exact7の解釈は20261116-native-hostserver-client F12/D35で撤回）、再借用のexpectがimmutable ownerの検証済み不変条件であることも明文化した。Source/secretの完全消去や実認証/実GUIを保証する主張は加えない
 
 ## D14: T5の秘密配列はschema visitorから直接消去可能ownerへ読む
 

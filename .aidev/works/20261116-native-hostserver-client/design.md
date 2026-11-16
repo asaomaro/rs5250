@@ -111,3 +111,7 @@ Explicit port/IPでは対応段階を省略する。図は接続の所有状態�
 - AC4: 入力は合成不正header/CP/corr/RC/過大設定、秘密canaryとallocation admission。H0予算/try_reserve/fixed error/消去寿命とcloseを検査し、OS/依存内部bufferの保証限界を残す
 - AC5: 入力は既存pure H0型と新Client bootstrap/close実consumer。default-off featureとcrate内Exchangeを型/依存走査で確認し、DDM等は後続ownerへ引継ぐ。未実装business APIは公開しない
 - AC6: 入力は通常Cargo/compiled binaries/安全probeとrootのlive process入力。両OS結果/反復をsafe receiptに残し起動回帰と親T3手順へ結び、実機TLS/mac未確認を明記する
+
+## F12によるsign-on日付codecの訂正
+H0 designのexact7仮定は撤回する（research F12、decisions D35）。CP1106/1107/1108は最低7byteを要求し、year/u16＋month/day/hour/minute/secondのprefix getterを維持する。8byte以上の尾部も同じSecretBytes owner内のrangeで保持し、RawDate::expose()は全payloadを明示借用する。尾部の意味/単位を推測せず、切捨て/自動変換/8byteだけの特例受理を設けない。Debug/Display/non-Serializeは従来の秘匿方針を維持する。0..6byteと重複は引き続き拒否する。7byte受理はSourceで確認した現在のwire規則であり旧API互換処理ではない。
+新T8でpure codecの33数値条件とtail保持、3CP全ての短い入力拒否、public verify_signonの8byte reply、両OSとNode無し、意味ある変異を検証してlocal commitする。その後T7の実機/全体検証を再開する。6ACと対象service/認証方式は不変。

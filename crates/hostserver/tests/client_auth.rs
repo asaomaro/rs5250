@@ -211,7 +211,13 @@ async fn every_password_level_verifies_via_normal_one_and_fresh_endjob_zero() {
                     0xf004,
                     1,
                     &[0; 4],
-                    &[(0x1114, 37u32.to_be_bytes().to_vec()), (0x1104, user)],
+                    &[
+                        (0x1114, 37u32.to_be_bytes().to_vec()),
+                        (0x1104, user),
+                        (0x1106, vec![7, 232, 12, 31, 23, 59, 58, 0xa7]),
+                        (0x1107, vec![0, 0, 0, 0, 0, 0, 0, 0xa8]),
+                        (0x1108, vec![255, 255, 255, 0, 60, 255, 255, 0xa9]),
+                    ],
                 ))
                 .await
                 .unwrap();
@@ -223,6 +229,29 @@ async fn every_password_level_verifies_via_normal_one_and_fresh_endjob_zero() {
             .await
             .unwrap();
         assert_eq!(result.server_ccsid(), Some(37));
+        let first = result.date_1106().unwrap();
+        assert!(first.expose() == [7, 232, 12, 31, 23, 59, 58, 0xa7]);
+        assert_eq!(
+            (
+                first.year(),
+                first.month(),
+                first.day(),
+                first.hour(),
+                first.minute(),
+                first.second()
+            ),
+            (2024, 12, 31, 23, 59, 58)
+        );
+        let zero = result.date_1107().unwrap();
+        assert!(zero.expose() == [0, 0, 0, 0, 0, 0, 0, 0xa8]);
+        assert_eq!(zero.year(), 0);
+        let unusual = result.date_1108().unwrap();
+        assert!(unusual.expose() == [255, 255, 255, 0, 60, 255, 255, 0xa9]);
+        assert_eq!(
+            (unusual.year(), unusual.hour(), unusual.second()),
+            (65535, 60, 255)
+        );
+        assert_eq!(format!("{first:?}"), "RawDate { redacted }");
         assert_eq!(result.user().unwrap().ccsid(), 37);
         assert!(result.user().unwrap().expose() == [193, 194]);
         assert_eq!(format!("{result:?}"), "SignonReply { redacted }");

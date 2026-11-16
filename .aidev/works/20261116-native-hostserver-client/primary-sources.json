@@ -44,5 +44,17 @@
     ],
     "note": "source facts and synthetic numbers only; implementation correction planned T4",
     "numeric_provenance": "t4-source-provenance.json"
+  },
+  "t8_reopened_research": {
+    "classes_reopened": [
+      "SignonInfoRep::getDate/findCP",
+      "SignonInfoReq",
+      "AS400::validateSignon/connectService",
+      "AS400ImplRemote::connect"
+    ],
+    "numeric_observations": "crates/hostserver/tests/data/signon_date_widths.json",
+    "live_structure_only": "t7-signon-structure.json",
+    "provenance": "t8-source-provenance.json",
+    "note": "minimum seven-byte prefix; trailing meaning unknown; no live payload retained"
   }
 }
