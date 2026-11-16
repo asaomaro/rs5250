@@ -124,3 +124,10 @@
 - 決定: LinuxはRust/linker等だけの明示tool PATH、WindowsはRust/MSVC/system toolsだけのPATHでnode/npm未解決を確認し、両OSとも空の別targetでhostserver package/examplesをoffline/locked buildしてexit0を得た
 - 理由・代替案: システムのNodeを削除せず、作業固有の子環境で依存の有無を検証する。Windows初回は検証wrapperのPowerShell StopがCargoの進捗stderrを例外扱いしたため、その条件を修正し、Cargo残留0と新たな空targetを確認して取り直した。これは製品のcompile失敗ではない
 - 影響: package fresh buildの条件をintegration receiptへ追加し、全workspaceのcold buildや実認証の成功へ広げない。cross R1は0件で、追加検証後もRust source/製品assetsは変更していない
+
+## D18: task別履歴を保ったlocal deliverとして上位T2を同期する
+
+- 背景: 6taskをaidev内で検証/独立点検/strict/local commitしてきた。formal test/reviewも通過したが、remoteと既定branchは無く、local branchは既存feature/native-server-foundationのみ。trackerはnone、backlog directory/刻印も無い
+- 決定: userの中間push禁止/全task継続を優先し、H0のdeliver記録と上位T2完了だけを追加local commitする。PR/pushや既定branchへの既着地比較は利用可能な対象が無いので実施しない。次は上位T3の独立full workへ進む
+- 理由・代替案: 6taskはゲート外の既着地ではなく、このworkのcoding内で依頼どおりcommitした履歴である。規模は開始点0989df0からのH0実装/公開文書差分（.aidev除外）36file/6571insert/9deleteで一度計上し、record-only staged差分を0として実装規模を消さない
+- 影響: 上位統合workは後続にこの実装規模を重複計上しない。Windows入力GUI/親移行全体は未完了のまま。実接続/認証/TLS/業務操作の未確認をnative-hostserver-client以降へ渡し、後から必要になるremote情報の確認を今の独立作業の停止条件にしない

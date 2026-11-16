@@ -54,12 +54,12 @@ full×autonomous、上流独立点検、task単位の必要試験・点検・str
 
 ## 完了条件 (受け入れ基準)
 
-- [ ] AC1: 新規nativeの共通header/LL-CPとsign-on/seed/start/既知closeのpure利用入口が、合成要求/返答から検証でき、Node/TS互換入口が無い
-- [ ] AC2: credential admission/単位/情報保持とpassword-level0/1・2/3・4の計算が、原典の複数観測と独立計算に対応し、境界/未知level/不足入力を明示扱いできる
-- [ ] AC3: 返答の属性/host結果/必要diagnosticsを区別でき、parameter順序/欠落/重複/未知/長さと追加要素の契約が明示され、偽の成功/切捨て/方式降格を作らない
-- [ ] AC4: 外部由来bytes/文字/長さ/個数/分割/過大/異常に、有限費用でpanic/越境/無制限確保なしに対応できることを通常回帰と境界・失敗注入で確認する
-- [ ] AC5: credentials/substitute/seed/frame/host診断の一般Debug/Display/ログ/serde非露出、所有bufferの消去範囲/限界とコピー境界を、sentinel・失敗経路と依存現物の根拠で検証する
-- [ ] AC6: Linux/Windowsでbuild/test/compiled probeがNode無しで成功し、原典/fixture/実装/未確認を追跡でき、後続clientと統合workへ具体的なnative契約を渡せる
+- [x] AC1: 新規nativeの共通header/LL-CPとsign-on/seed/start/既知closeのpure利用入口が、合成要求/返答から検証でき、Node/TS互換入口が無い
+- [x] AC2: credential admission/単位/情報保持とpassword-level0/1・2/3・4の計算が、原典の複数観測と独立計算に対応し、境界/未知level/不足入力を明示扱いできる
+- [x] AC3: 返答の属性/host結果/必要diagnosticsを区別でき、parameter順序/欠落/重複/未知/長さと追加要素の契約が明示され、偽の成功/切捨て/方式降格を作らない
+- [x] AC4: 外部由来bytes/文字/長さ/個数/分割/過大/異常に、有限費用でpanic/越境/無制限確保なしに対応できることを通常回帰と境界・失敗注入で確認する
+- [x] AC5: credentials/substitute/seed/frame/host診断の一般Debug/Display/ログ/serde非露出、所有bufferの消去範囲/限界とコピー境界を、sentinel・失敗経路と依存現物の根拠で検証する
+- [x] AC6: Linux/Windowsでbuild/test/compiled probeがNode無しで成功し、原典/fixture/実装/未確認を追跡でき、後続clientと統合workへ具体的なnative契約を渡せる
 
 ## 未確定事項 / 確認したいこと
 

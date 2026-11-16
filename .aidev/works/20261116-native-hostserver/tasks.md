@@ -32,8 +32,8 @@ T1は資料/JSON/数値件数/AC・依存/秘密混入/原典索引/未確認の
   AC: AC1, AC5, AC6
   完了: 上流独立点検、JSON/観測件数と秘密境界・未確認・coverageの確認、task差分点検を終えlocal commit。実装成功は主張しない
 
-- [ ] T2: 認証・共通pure codecをnativeで提供する（`native-hostserver-auth-core`）
-  実作業: `20261116-native-hostserver-auth-core`。T1–T6の実装/公開手順、両OSの全workspace・Node無し検証とcross点検を完了。正式test/review/deliver前のため本taskは未完了
+- [x] T2: 認証・共通pure codecをnativeで提供する（`native-hostserver-auth-core`）
+  実作業: `20261116-native-hostserver-auth-core`。T1–T6は6eb0069〜cb875b0、formal test/review/local deliverを同workのstate/test-result/deliver記録で確認。package各50、workspace Linux474/Windows473、Node無し・空target package build、独立点検を完了。実接続/認証/TLSはT3へ引き渡す
   対象: 未特定（新規crate/auth/wireの詳細は独立full workで確定。起点はresearch F4–F13、service-anchorsの共通/認証）
   依存: T1
   AC: AC1, AC2, AC3, AC5, AC7
