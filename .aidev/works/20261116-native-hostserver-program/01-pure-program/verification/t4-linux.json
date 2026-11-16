@@ -1,0 +1,39 @@
+{
+  "scope": "01-pure-program T4 prepared requests; ordinary and replay are the same compiled tests, not disjoint totals",
+  "stages": [
+    {
+      "stage": "fmt",
+      "exit": 0
+    },
+    {
+      "stage": "test",
+      "exit": 0,
+      "binaries": 15,
+      "passed": 86,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "client",
+      "exit": 0,
+      "binaries": 16,
+      "passed": 130,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "clippy",
+      "exit": 0
+    },
+    {
+      "stage": "workspace_check",
+      "exit": 0
+    }
+  ],
+  "node_free": {
+    "executables": 15,
+    "passed": 86,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -30,7 +30,7 @@
       対象: 新規`crates/hostserver/src/program/rle.rs`/tests/data — 親research F5/N1/N2/N5、architecture C3
       依存: T2
       AC: AC1, AC3, AC6
-- [ ] T4: 属性/command/programのtyped要求とPreparedRequestを実装する。能力/名前/全引数を先行検査/予約してemitし、通常相関bindはalloc無しにする。message option/usage/null/zero省略/圧縮を原典数値表で検証する
+- [x] T4: 属性/command/programのtyped要求とPreparedRequestを実装する。能力/名前/全引数を先行検査/予約してemitし、通常相関bindはalloc無しにする。message option/usage/null/zero省略/圧縮を原典数値表で検証する
       対象: 新規`crates/hostserver/src/program/wire.rs`、既存`wire.rs::encode_frame`/tests/data — 親research A1/F1..F6/N1/L8、architecture C3/一回の通信要求
       依存: T3
       AC: AC1, AC3, AC6

@@ -1,0 +1,7 @@
+{
+  "scope": "restored request production source; program_requests binary",
+  "passed": 11,
+  "failed": 0,
+  "ignored": 0,
+  "source_restored": true
+}

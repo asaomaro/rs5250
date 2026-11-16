@@ -5,6 +5,7 @@ pub mod limits;
 pub mod names;
 pub mod rle;
 pub mod values;
+pub mod wire;
 use crate::secret::SecretBytes;
 use error::{ErrorKind, Result};
 use limits::{ProgramLimits, Resource};

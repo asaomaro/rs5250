@@ -68,3 +68,19 @@
 - 反証: pair閾値、最大count、escape二重化、pair位相、仮想suffix値、count endian、zero-count拒否、late malformed部分出力、展開予算、非短縮採用、非採用時出力変更、pattern後半escape誤解釈の12変更を実行失敗で検出した。compile errorは数えず、全復元後program_rle7件を再実行した。verification/t3-*に記録
 - 点検: authorと別contextのT3 taskcheck R1はCHECK ok/FINDINGS0。予定外探索0、coding累計unplanned lookupは2のまま。全pure programの正式test/reviewはT4/T5後に行う
 - 次: T4の属性/command/program要求とPreparedRequest。閾値1024/usage/zero trim/correlation bindはそこで実装し、このpure RLEの成功を通信や業務callの合格へ広げない
+
+## D11: T4要求は通常headerと未bind相関を持ち、metadataを先に分離できる
+- 原典: rootが実ACS RCExchangeAttributesRequestDataStream/RCRunCommandRequestDataStream/RCCallProgramRequestDataStreamを再読した。属性は34byte、client CCSID13488/NLV4桁/version1/予約0。commandはDS>=10でCP1104+CCSID1200、それ以前CP1101。programのmaxはinput/output容量の大きい方で、outputはusage22、非outputの圧縮閾値はmax>1024、未採用時は元inputの末尾zeroだけを省略する
+- 追加観測: own typed text helper/2fresh JVMで属性1/command45条件を確認した（verification/t4-request-text-source.json）。46 frame全てheader attributes/instance/correlation初期0。空text、ASCII、非BMP/BOM/NELを含むDS>=10 textを合成入力として使い、既存raw3byte constructor oracleと混同しない
+- 名前確認: LibraryList/Currentのwire tokenの根拠がアンカーに不足していたため、実QSYSObjectPathNameのpath解析とProgramCall.setProgramを追加で開いた。pathの%LIBL%/%CURLIB%は*LIBL/*CURLIBへ戻り、getLibraryNameを通常program要求へ渡す。nativeはpath APIを持たず用途付きLibraryを直接符号化する。追加lookup1、coding累計3として記録する
+- 決定: 完全frameの検査/予約/emitをlease前に終え、PreparedRequest::into_partsでreply metadataとbindable frameを所有移動で分ける。bindは相関4byteだけをpatchしてSecretBytesへ移す。H1 factoryやraw socket公開を変更しない。実装/検証は継続中
+
+- T4資源の具体化: logicalな引数input/output合計と、同Budget内の実frame/metadata確保の累積は別に検査する。frameはper-argument8MiBを適用せずFrameBytes16MiBを使い、checked(frame bytes + output metadata storage)をTotalBytesへ先課金する。同Budgetの先行owned値確保の課金は残るので、cap最大値の全組合せを受理する保証ではない。borrowed元inputを新allocationとして再課金しない
+
+## D12: T4のpreflightと完成frameの所有移動を検証してcommitする
+- 実装: 属性/command/program要求、MessageOption/Nlv、PreparedRequest/BindableRequest/ReplyPlanを追加した。入力/名前/寸法/能力/全budgetを送信前に検査し、完成frameとoutput metadataだけを保持する。相関bindは4byte patch+所有移動だけ。metadataはrequested出力容量をwire maxとは別に持つ
+- 結果: Linux/Windows native MSVCともhostserver pure86/client130、failed0/ignored0。各pure15 binaryのNode無し86件は同じtestの再実行であり構成間を足さない。Linux fmt/clippy/workspace client型検査とWindows clippy成功。新規11testはSource属性1/typedcommand45/旧rawcommand15とprogram168（162一致、旧DS Null6明示拒否）、独立境界を確認する
+- 反証: option DS11、inout DS5、属性CCSID、command DS/CP、output/null usage、RLE閾値、zero省略、wire最大長、bind endian/heap、lateinvalid heap、frame8MiB誤制限、metadata課金、library token、UTF16 unit count、requested容量との混同の18変更を実行失敗で検出した。compile errorは数えず全source復元後program_requests11件を再実行した。verification/t4-*に記録
+- 所有/保証: Systemへ変更無しで委譲するtest専用allocatorは対象threadだけを計測し、bindとmetadata移動0allocation、lateinvalid時frame0allocationを確認した。productionにunsafeやallocation hookを追加しない。caller/OSコピーの消去保証へ広げない
+- 点検: authorと別contextのT4 taskcheck R1はCHECK ok/FINDINGS0。rootのQSYS selector追加lookup1によりcoding累計unplanned lookupは3。内部authorの予定外探索0と区別する。子の正式test/review、実接続/GUIは未実施
+- 次: T5 terminal返信/診断のraw ownerと範囲検査。後続clientは受信frameの16MiB上限もprefix時に適用する必要があり、pure要求/返信の成功だけでH1 transportの32MiB受信上限が自動的に下がったと扱わない

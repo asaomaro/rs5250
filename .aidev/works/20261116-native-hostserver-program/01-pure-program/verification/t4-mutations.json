@@ -1,0 +1,116 @@
+{
+  "planned": 18,
+  "detected": 18,
+  "source_restored": true,
+  "scope": "one reversible production mutation at a time; compile errors do not count",
+  "results": [
+    {
+      "mutation": "option_ds11_threshold",
+      "test": "source_attributes_and_45_typed_commands_match_complete_numeric_frames",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "inout_ds5_transition",
+      "test": "source_168_program_records_preserve_usage_compression_and_explicit_null_policy",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "attribute_wrong_ccsid",
+      "test": "source_attributes_and_45_typed_commands_match_complete_numeric_frames",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "command_ds11_threshold",
+      "test": "source_attributes_and_45_typed_commands_match_complete_numeric_frames",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "command_wrong_cp",
+      "test": "source_attributes_and_45_typed_commands_match_complete_numeric_frames",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "output_wrong_usage",
+      "test": "source_168_program_records_preserve_usage_compression_and_explicit_null_policy",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "null_as_empty_input",
+      "test": "source_168_program_records_preserve_usage_compression_and_explicit_null_policy",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "rle_threshold_inclusive",
+      "test": "source_168_program_records_preserve_usage_compression_and_explicit_null_policy",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "keep_zero_suffix",
+      "test": "source_168_program_records_preserve_usage_compression_and_explicit_null_policy",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "wire_max_ignores_input",
+      "test": "reply_mapping_retains_requested_capacity_instead_of_wire_maximum",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "bind_endian",
+      "test": "bind_and_metadata_handoff_allocate_nothing_and_format_no_secret",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "bind_heap_allocation",
+      "test": "bind_and_metadata_handoff_allocate_nothing_and_format_no_secret",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "late_invalid_heap",
+      "test": "maximum_argument_count_and_late_invalid_preflight_do_not_allocate_a_frame",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "frame_eight_mib_limit",
+      "test": "complete_frame_can_exceed_per_argument_eight_mib_without_a_full_body_copy",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "metadata_cost_ignored",
+      "test": "frame_and_metadata_costs_have_distinct_exact_limits_and_cumulative_ownership",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "wrong_library_selector",
+      "test": "independent_headers_library_selectors_and_nlv_have_exact_positions",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "utf16_count_scalar",
+      "test": "command_utf16_unit_cap_and_encoding_boundaries_are_exact",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "reply_uses_wire_max",
+      "test": "reply_mapping_retains_requested_capacity_instead_of_wire_maximum",
+      "exit": 101,
+      "behavioral_test_failed": true
+    }
+  ]
+}
