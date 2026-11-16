@@ -1,0 +1,317 @@
+{
+  "schema": 1,
+  "scope": "ACS bundled Command.getXML and direct QCDRCMDD; standard command schema names and closed structural metadata only; all XML remains RAM only",
+  "runs": [
+    {
+      "repetition": 1,
+      "exit_code": 0,
+      "rows": [
+        {
+          "kind": "schema_names",
+          "ok": true,
+          "compared": 3,
+          "attributes": {
+            "Cmd": [
+              "CCSID",
+              "ChgCmdExit",
+              "CmdLib",
+              "CmdName",
+              "ExecBatch",
+              "HlpID",
+              "HlpPnlGrp",
+              "HlpPnlGrpLib",
+              "MaxPos",
+              "MsgF",
+              "MsgFLib",
+              "Prompt",
+              "RtvCmdExit"
+            ],
+            "Dep": [
+              "CmpVal",
+              "CtlKwd",
+              "CtlKwdRel",
+              "MsgID",
+              "NbrTrue",
+              "NbrTrueRel"
+            ],
+            "DepParm": [
+              "CmpVal",
+              "Kwd",
+              "Rel"
+            ],
+            "Elem": [
+              "AlwUnprt",
+              "AlwVar",
+              "Choice",
+              "Dft",
+              "DspInput",
+              "Expr",
+              "Full",
+              "Max",
+              "Min",
+              "Prompt",
+              "Rel",
+              "RelVal",
+              "Rstd",
+              "Type"
+            ],
+            "Parm": [
+              "AlwUnprt",
+              "AlwVar",
+              "Choice",
+              "Dft",
+              "DspInput",
+              "Expr",
+              "Full",
+              "KeyParm",
+              "Kwd",
+              "Len",
+              "Max",
+              "Min",
+              "PmtCtl",
+              "PosNbr",
+              "Prompt",
+              "RangeMaxVal",
+              "RangeMinVal",
+              "Rstd",
+              "Type"
+            ],
+            "QcdCLCmd": [
+              "DTDVersion"
+            ],
+            "Qual": [
+              "AlwUnprt",
+              "AlwVar",
+              "Choice",
+              "Dft",
+              "DspInput",
+              "Expr",
+              "Full",
+              "Len",
+              "Max",
+              "Min",
+              "Prompt",
+              "Rstd",
+              "Type"
+            ],
+            "SngVal": [],
+            "SpcVal": [],
+            "Value": [
+              "MapTo",
+              "Val"
+            ],
+            "Values": []
+          },
+          "edges": [
+            "Cmd/Dep",
+            "Cmd/Parm",
+            "Dep/DepParm",
+            "Elem/SpcVal",
+            "Parm/Elem",
+            "Parm/Qual",
+            "Parm/SngVal",
+            "Parm/SpcVal",
+            "Parm/Values",
+            "QcdCLCmd/Cmd",
+            "Qual/SpcVal",
+            "SngVal/Value",
+            "SpcVal/Value",
+            "Values/Value"
+          ],
+          "closed_metadata_values": {
+            "Len": [
+              "1",
+              "10",
+              "4",
+              "50",
+              "512",
+              "7"
+            ],
+            "Max": [
+              "1",
+              "10",
+              "50"
+            ],
+            "Min": [
+              "0",
+              "1"
+            ],
+            "Rstd": [
+              "NO",
+              "YES"
+            ],
+            "Type": [
+              "CHAR",
+              "ELEM",
+              "INT2",
+              "INT4",
+              "NAME",
+              "QUAL"
+            ]
+          }
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "repetition": 2,
+      "exit_code": 0,
+      "rows": [
+        {
+          "kind": "schema_names",
+          "ok": true,
+          "compared": 3,
+          "attributes": {
+            "Cmd": [
+              "CCSID",
+              "ChgCmdExit",
+              "CmdLib",
+              "CmdName",
+              "ExecBatch",
+              "HlpID",
+              "HlpPnlGrp",
+              "HlpPnlGrpLib",
+              "MaxPos",
+              "MsgF",
+              "MsgFLib",
+              "Prompt",
+              "RtvCmdExit"
+            ],
+            "Dep": [
+              "CmpVal",
+              "CtlKwd",
+              "CtlKwdRel",
+              "MsgID",
+              "NbrTrue",
+              "NbrTrueRel"
+            ],
+            "DepParm": [
+              "CmpVal",
+              "Kwd",
+              "Rel"
+            ],
+            "Elem": [
+              "AlwUnprt",
+              "AlwVar",
+              "Choice",
+              "Dft",
+              "DspInput",
+              "Expr",
+              "Full",
+              "Max",
+              "Min",
+              "Prompt",
+              "Rel",
+              "RelVal",
+              "Rstd",
+              "Type"
+            ],
+            "Parm": [
+              "AlwUnprt",
+              "AlwVar",
+              "Choice",
+              "Dft",
+              "DspInput",
+              "Expr",
+              "Full",
+              "KeyParm",
+              "Kwd",
+              "Len",
+              "Max",
+              "Min",
+              "PmtCtl",
+              "PosNbr",
+              "Prompt",
+              "RangeMaxVal",
+              "RangeMinVal",
+              "Rstd",
+              "Type"
+            ],
+            "QcdCLCmd": [
+              "DTDVersion"
+            ],
+            "Qual": [
+              "AlwUnprt",
+              "AlwVar",
+              "Choice",
+              "Dft",
+              "DspInput",
+              "Expr",
+              "Full",
+              "Len",
+              "Max",
+              "Min",
+              "Prompt",
+              "Rstd",
+              "Type"
+            ],
+            "SngVal": [],
+            "SpcVal": [],
+            "Value": [
+              "MapTo",
+              "Val"
+            ],
+            "Values": []
+          },
+          "edges": [
+            "Cmd/Dep",
+            "Cmd/Parm",
+            "Dep/DepParm",
+            "Elem/SpcVal",
+            "Parm/Elem",
+            "Parm/Qual",
+            "Parm/SngVal",
+            "Parm/SpcVal",
+            "Parm/Values",
+            "QcdCLCmd/Cmd",
+            "Qual/SpcVal",
+            "SngVal/Value",
+            "SpcVal/Value",
+            "Values/Value"
+          ],
+          "closed_metadata_values": {
+            "Len": [
+              "1",
+              "10",
+              "4",
+              "50",
+              "512",
+              "7"
+            ],
+            "Max": [
+              "1",
+              "10",
+              "50"
+            ],
+            "Min": [
+              "0",
+              "1"
+            ],
+            "Rstd": [
+              "NO",
+              "YES"
+            ],
+            "Type": [
+              "CHAR",
+              "ELEM",
+              "INT2",
+              "INT4",
+              "NAME",
+              "QUAL"
+            ]
+          }
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ],
+      "ok": true
+    }
+  ],
+  "all_passed": true
+}
