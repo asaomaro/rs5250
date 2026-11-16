@@ -1,0 +1,125 @@
+{
+  "schema": 1,
+  "scope": "actual ACS bundled Source; read-only standard command definitions, Source Command.getXML and direct QCDRCMDD size/full calls; XML kept in RAM only; raw data RAM only; native not implemented",
+  "runs": [
+    {
+      "repetition": 1,
+      "exit_code": 0,
+      "rows": [
+        {
+          "kind": "definition_routes",
+          "ok": true,
+          "first_returned": 0,
+          "available": 5546,
+          "returned": 5538,
+          "region_bytes": 5554,
+          "source_equal": true,
+          "doctype_present": false,
+          "cmd_count": 1,
+          "parm_count": 4,
+          "qual_count": 2,
+          "elem_count": 0,
+          "spcval_count": 3,
+          "value_count": 112
+        },
+        {
+          "kind": "definition_routes",
+          "ok": true,
+          "first_returned": 0,
+          "available": 3842,
+          "returned": 3834,
+          "region_bytes": 3850,
+          "source_equal": true,
+          "doctype_present": false,
+          "cmd_count": 1,
+          "parm_count": 8,
+          "qual_count": 2,
+          "elem_count": 3,
+          "spcval_count": 8,
+          "value_count": 17
+        },
+        {
+          "kind": "definition_routes",
+          "ok": true,
+          "first_returned": 0,
+          "available": 3466,
+          "returned": 3458,
+          "region_bytes": 3474,
+          "source_equal": true,
+          "doctype_present": false,
+          "cmd_count": 1,
+          "parm_count": 6,
+          "qual_count": 4,
+          "elem_count": 0,
+          "spcval_count": 6,
+          "value_count": 14
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "repetition": 2,
+      "exit_code": 0,
+      "rows": [
+        {
+          "kind": "definition_routes",
+          "ok": true,
+          "first_returned": 0,
+          "available": 5546,
+          "returned": 5538,
+          "region_bytes": 5554,
+          "source_equal": true,
+          "doctype_present": false,
+          "cmd_count": 1,
+          "parm_count": 4,
+          "qual_count": 2,
+          "elem_count": 0,
+          "spcval_count": 3,
+          "value_count": 112
+        },
+        {
+          "kind": "definition_routes",
+          "ok": true,
+          "first_returned": 0,
+          "available": 3842,
+          "returned": 3834,
+          "region_bytes": 3850,
+          "source_equal": true,
+          "doctype_present": false,
+          "cmd_count": 1,
+          "parm_count": 8,
+          "qual_count": 2,
+          "elem_count": 3,
+          "spcval_count": 8,
+          "value_count": 17
+        },
+        {
+          "kind": "definition_routes",
+          "ok": true,
+          "first_returned": 0,
+          "available": 3466,
+          "returned": 3458,
+          "region_bytes": 3474,
+          "source_equal": true,
+          "doctype_present": false,
+          "cmd_count": 1,
+          "parm_count": 6,
+          "qual_count": 4,
+          "elem_count": 0,
+          "spcval_count": 6,
+          "value_count": 14
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ],
+      "ok": true
+    }
+  ],
+  "all_passed": true
+}

@@ -1,0 +1,781 @@
+{
+  "provenance": {
+    "source": "actual ACS bundled jt400 21.0.6 AS400PackedDecimal/AS400ZonedDecimal/AS400Float4",
+    "helper": "scratch ProgramValueFacts; own synthetic values only",
+    "fresh_jvm_runs": 2,
+    "equal": true,
+    "live": false
+  },
+  "observations": {
+    "decimals": [
+      {
+        "packed": true,
+        "digits": 1,
+        "scale": 0,
+        "synthetic_value": "0",
+        "accepted": true,
+        "wire": "0f",
+        "roundtrip": "0"
+      },
+      {
+        "packed": true,
+        "digits": 1,
+        "scale": 0,
+        "synthetic_value": "1",
+        "accepted": true,
+        "wire": "1f",
+        "roundtrip": "1"
+      },
+      {
+        "packed": true,
+        "digits": 1,
+        "scale": 0,
+        "synthetic_value": "-1",
+        "accepted": true,
+        "wire": "1d",
+        "roundtrip": "-1"
+      },
+      {
+        "packed": true,
+        "digits": 1,
+        "scale": 0,
+        "synthetic_value": "12.30",
+        "accepted": false,
+        "wire": "",
+        "roundtrip": ""
+      },
+      {
+        "packed": true,
+        "digits": 1,
+        "scale": 0,
+        "synthetic_value": "-12.30",
+        "accepted": false,
+        "wire": "",
+        "roundtrip": ""
+      },
+      {
+        "packed": true,
+        "digits": 1,
+        "scale": 0,
+        "synthetic_value": "0.001",
+        "accepted": false,
+        "wire": "",
+        "roundtrip": ""
+      },
+      {
+        "packed": true,
+        "digits": 2,
+        "scale": 0,
+        "synthetic_value": "0",
+        "accepted": true,
+        "wire": "000f",
+        "roundtrip": "0"
+      },
+      {
+        "packed": true,
+        "digits": 2,
+        "scale": 0,
+        "synthetic_value": "1",
+        "accepted": true,
+        "wire": "001f",
+        "roundtrip": "1"
+      },
+      {
+        "packed": true,
+        "digits": 2,
+        "scale": 0,
+        "synthetic_value": "-1",
+        "accepted": true,
+        "wire": "001d",
+        "roundtrip": "-1"
+      },
+      {
+        "packed": true,
+        "digits": 2,
+        "scale": 0,
+        "synthetic_value": "12.30",
+        "accepted": false,
+        "wire": "",
+        "roundtrip": ""
+      },
+      {
+        "packed": true,
+        "digits": 2,
+        "scale": 0,
+        "synthetic_value": "-12.30",
+        "accepted": false,
+        "wire": "",
+        "roundtrip": ""
+      },
+      {
+        "packed": true,
+        "digits": 2,
+        "scale": 0,
+        "synthetic_value": "0.001",
+        "accepted": false,
+        "wire": "",
+        "roundtrip": ""
+      },
+      {
+        "packed": true,
+        "digits": 5,
+        "scale": 2,
+        "synthetic_value": "0",
+        "accepted": true,
+        "wire": "00000f",
+        "roundtrip": "0.00"
+      },
+      {
+        "packed": true,
+        "digits": 5,
+        "scale": 2,
+        "synthetic_value": "1",
+        "accepted": true,
+        "wire": "00100f",
+        "roundtrip": "1.00"
+      },
+      {
+        "packed": true,
+        "digits": 5,
+        "scale": 2,
+        "synthetic_value": "-1",
+        "accepted": true,
+        "wire": "00100d",
+        "roundtrip": "-1.00"
+      },
+      {
+        "packed": true,
+        "digits": 5,
+        "scale": 2,
+        "synthetic_value": "12.30",
+        "accepted": true,
+        "wire": "01230f",
+        "roundtrip": "12.30"
+      },
+      {
+        "packed": true,
+        "digits": 5,
+        "scale": 2,
+        "synthetic_value": "-12.30",
+        "accepted": true,
+        "wire": "01230d",
+        "roundtrip": "-12.30"
+      },
+      {
+        "packed": true,
+        "digits": 5,
+        "scale": 2,
+        "synthetic_value": "0.001",
+        "accepted": false,
+        "wire": "",
+        "roundtrip": ""
+      },
+      {
+        "packed": true,
+        "digits": 31,
+        "scale": 2,
+        "synthetic_value": "0",
+        "accepted": true,
+        "wire": "0000000000000000000000000000000f",
+        "roundtrip": "0.00"
+      },
+      {
+        "packed": true,
+        "digits": 31,
+        "scale": 2,
+        "synthetic_value": "1",
+        "accepted": true,
+        "wire": "0000000000000000000000000000100f",
+        "roundtrip": "1.00"
+      },
+      {
+        "packed": true,
+        "digits": 31,
+        "scale": 2,
+        "synthetic_value": "-1",
+        "accepted": true,
+        "wire": "0000000000000000000000000000100d",
+        "roundtrip": "-1.00"
+      },
+      {
+        "packed": true,
+        "digits": 31,
+        "scale": 2,
+        "synthetic_value": "12.30",
+        "accepted": true,
+        "wire": "0000000000000000000000000001230f",
+        "roundtrip": "12.30"
+      },
+      {
+        "packed": true,
+        "digits": 31,
+        "scale": 2,
+        "synthetic_value": "-12.30",
+        "accepted": true,
+        "wire": "0000000000000000000000000001230d",
+        "roundtrip": "-12.30"
+      },
+      {
+        "packed": true,
+        "digits": 31,
+        "scale": 2,
+        "synthetic_value": "0.001",
+        "accepted": false,
+        "wire": "",
+        "roundtrip": ""
+      },
+      {
+        "packed": true,
+        "digits": 63,
+        "scale": 2,
+        "synthetic_value": "0",
+        "accepted": true,
+        "wire": "000000000000000000000000000000000000000000000000000000000000000f",
+        "roundtrip": "0.00"
+      },
+      {
+        "packed": true,
+        "digits": 63,
+        "scale": 2,
+        "synthetic_value": "1",
+        "accepted": true,
+        "wire": "000000000000000000000000000000000000000000000000000000000000100f",
+        "roundtrip": "1.00"
+      },
+      {
+        "packed": true,
+        "digits": 63,
+        "scale": 2,
+        "synthetic_value": "-1",
+        "accepted": true,
+        "wire": "000000000000000000000000000000000000000000000000000000000000100d",
+        "roundtrip": "-1.00"
+      },
+      {
+        "packed": true,
+        "digits": 63,
+        "scale": 2,
+        "synthetic_value": "12.30",
+        "accepted": true,
+        "wire": "000000000000000000000000000000000000000000000000000000000001230f",
+        "roundtrip": "12.30"
+      },
+      {
+        "packed": true,
+        "digits": 63,
+        "scale": 2,
+        "synthetic_value": "-12.30",
+        "accepted": true,
+        "wire": "000000000000000000000000000000000000000000000000000000000001230d",
+        "roundtrip": "-12.30"
+      },
+      {
+        "packed": true,
+        "digits": 63,
+        "scale": 2,
+        "synthetic_value": "0.001",
+        "accepted": false,
+        "wire": "",
+        "roundtrip": ""
+      },
+      {
+        "packed": false,
+        "digits": 1,
+        "scale": 0,
+        "synthetic_value": "0",
+        "accepted": true,
+        "wire": "f0",
+        "roundtrip": "0"
+      },
+      {
+        "packed": false,
+        "digits": 1,
+        "scale": 0,
+        "synthetic_value": "1",
+        "accepted": true,
+        "wire": "f1",
+        "roundtrip": "1"
+      },
+      {
+        "packed": false,
+        "digits": 1,
+        "scale": 0,
+        "synthetic_value": "-1",
+        "accepted": true,
+        "wire": "d1",
+        "roundtrip": "-1"
+      },
+      {
+        "packed": false,
+        "digits": 1,
+        "scale": 0,
+        "synthetic_value": "12.30",
+        "accepted": false,
+        "wire": "",
+        "roundtrip": ""
+      },
+      {
+        "packed": false,
+        "digits": 1,
+        "scale": 0,
+        "synthetic_value": "-12.30",
+        "accepted": false,
+        "wire": "",
+        "roundtrip": ""
+      },
+      {
+        "packed": false,
+        "digits": 1,
+        "scale": 0,
+        "synthetic_value": "0.001",
+        "accepted": false,
+        "wire": "",
+        "roundtrip": ""
+      },
+      {
+        "packed": false,
+        "digits": 2,
+        "scale": 0,
+        "synthetic_value": "0",
+        "accepted": true,
+        "wire": "f0f0",
+        "roundtrip": "0"
+      },
+      {
+        "packed": false,
+        "digits": 2,
+        "scale": 0,
+        "synthetic_value": "1",
+        "accepted": true,
+        "wire": "f0f1",
+        "roundtrip": "1"
+      },
+      {
+        "packed": false,
+        "digits": 2,
+        "scale": 0,
+        "synthetic_value": "-1",
+        "accepted": true,
+        "wire": "f0d1",
+        "roundtrip": "-1"
+      },
+      {
+        "packed": false,
+        "digits": 2,
+        "scale": 0,
+        "synthetic_value": "12.30",
+        "accepted": false,
+        "wire": "",
+        "roundtrip": ""
+      },
+      {
+        "packed": false,
+        "digits": 2,
+        "scale": 0,
+        "synthetic_value": "-12.30",
+        "accepted": false,
+        "wire": "",
+        "roundtrip": ""
+      },
+      {
+        "packed": false,
+        "digits": 2,
+        "scale": 0,
+        "synthetic_value": "0.001",
+        "accepted": false,
+        "wire": "",
+        "roundtrip": ""
+      },
+      {
+        "packed": false,
+        "digits": 5,
+        "scale": 2,
+        "synthetic_value": "0",
+        "accepted": true,
+        "wire": "f0f0f0f0f0",
+        "roundtrip": "0.00"
+      },
+      {
+        "packed": false,
+        "digits": 5,
+        "scale": 2,
+        "synthetic_value": "1",
+        "accepted": true,
+        "wire": "f0f0f1f0f0",
+        "roundtrip": "1.00"
+      },
+      {
+        "packed": false,
+        "digits": 5,
+        "scale": 2,
+        "synthetic_value": "-1",
+        "accepted": true,
+        "wire": "f0f0f1f0d0",
+        "roundtrip": "-1.00"
+      },
+      {
+        "packed": false,
+        "digits": 5,
+        "scale": 2,
+        "synthetic_value": "12.30",
+        "accepted": true,
+        "wire": "f0f1f2f3f0",
+        "roundtrip": "12.30"
+      },
+      {
+        "packed": false,
+        "digits": 5,
+        "scale": 2,
+        "synthetic_value": "-12.30",
+        "accepted": true,
+        "wire": "f0f1f2f3d0",
+        "roundtrip": "-12.30"
+      },
+      {
+        "packed": false,
+        "digits": 5,
+        "scale": 2,
+        "synthetic_value": "0.001",
+        "accepted": false,
+        "wire": "",
+        "roundtrip": ""
+      },
+      {
+        "packed": false,
+        "digits": 31,
+        "scale": 2,
+        "synthetic_value": "0",
+        "accepted": true,
+        "wire": "f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0",
+        "roundtrip": "0.00"
+      },
+      {
+        "packed": false,
+        "digits": 31,
+        "scale": 2,
+        "synthetic_value": "1",
+        "accepted": true,
+        "wire": "f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f1f0f0",
+        "roundtrip": "1.00"
+      },
+      {
+        "packed": false,
+        "digits": 31,
+        "scale": 2,
+        "synthetic_value": "-1",
+        "accepted": true,
+        "wire": "f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f1f0d0",
+        "roundtrip": "-1.00"
+      },
+      {
+        "packed": false,
+        "digits": 31,
+        "scale": 2,
+        "synthetic_value": "12.30",
+        "accepted": true,
+        "wire": "f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f1f2f3f0",
+        "roundtrip": "12.30"
+      },
+      {
+        "packed": false,
+        "digits": 31,
+        "scale": 2,
+        "synthetic_value": "-12.30",
+        "accepted": true,
+        "wire": "f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f1f2f3d0",
+        "roundtrip": "-12.30"
+      },
+      {
+        "packed": false,
+        "digits": 31,
+        "scale": 2,
+        "synthetic_value": "0.001",
+        "accepted": false,
+        "wire": "",
+        "roundtrip": ""
+      },
+      {
+        "packed": false,
+        "digits": 63,
+        "scale": 2,
+        "synthetic_value": "0",
+        "accepted": true,
+        "wire": "f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0",
+        "roundtrip": "0.00"
+      },
+      {
+        "packed": false,
+        "digits": 63,
+        "scale": 2,
+        "synthetic_value": "1",
+        "accepted": true,
+        "wire": "f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f1f0f0",
+        "roundtrip": "1.00"
+      },
+      {
+        "packed": false,
+        "digits": 63,
+        "scale": 2,
+        "synthetic_value": "-1",
+        "accepted": true,
+        "wire": "f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f1f0d0",
+        "roundtrip": "-1.00"
+      },
+      {
+        "packed": false,
+        "digits": 63,
+        "scale": 2,
+        "synthetic_value": "12.30",
+        "accepted": true,
+        "wire": "f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f1f2f3f0",
+        "roundtrip": "12.30"
+      },
+      {
+        "packed": false,
+        "digits": 63,
+        "scale": 2,
+        "synthetic_value": "-12.30",
+        "accepted": true,
+        "wire": "f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f1f2f3d0",
+        "roundtrip": "-12.30"
+      },
+      {
+        "packed": false,
+        "digits": 63,
+        "scale": 2,
+        "synthetic_value": "0.001",
+        "accepted": false,
+        "wire": "",
+        "roundtrip": ""
+      }
+    ],
+    "signs": [
+      {
+        "packed": true,
+        "sign": 0,
+        "accepted": false,
+        "value": ""
+      },
+      {
+        "packed": true,
+        "sign": 1,
+        "accepted": false,
+        "value": ""
+      },
+      {
+        "packed": true,
+        "sign": 2,
+        "accepted": false,
+        "value": ""
+      },
+      {
+        "packed": true,
+        "sign": 3,
+        "accepted": false,
+        "value": ""
+      },
+      {
+        "packed": true,
+        "sign": 4,
+        "accepted": false,
+        "value": ""
+      },
+      {
+        "packed": true,
+        "sign": 5,
+        "accepted": false,
+        "value": ""
+      },
+      {
+        "packed": true,
+        "sign": 6,
+        "accepted": false,
+        "value": ""
+      },
+      {
+        "packed": true,
+        "sign": 7,
+        "accepted": false,
+        "value": ""
+      },
+      {
+        "packed": true,
+        "sign": 8,
+        "accepted": false,
+        "value": ""
+      },
+      {
+        "packed": true,
+        "sign": 9,
+        "accepted": false,
+        "value": ""
+      },
+      {
+        "packed": true,
+        "sign": 10,
+        "accepted": true,
+        "value": "1"
+      },
+      {
+        "packed": true,
+        "sign": 11,
+        "accepted": true,
+        "value": "-1"
+      },
+      {
+        "packed": true,
+        "sign": 12,
+        "accepted": true,
+        "value": "1"
+      },
+      {
+        "packed": true,
+        "sign": 13,
+        "accepted": true,
+        "value": "-1"
+      },
+      {
+        "packed": true,
+        "sign": 14,
+        "accepted": true,
+        "value": "1"
+      },
+      {
+        "packed": true,
+        "sign": 15,
+        "accepted": true,
+        "value": "1"
+      },
+      {
+        "packed": false,
+        "sign": 0,
+        "accepted": false,
+        "value": ""
+      },
+      {
+        "packed": false,
+        "sign": 1,
+        "accepted": false,
+        "value": ""
+      },
+      {
+        "packed": false,
+        "sign": 2,
+        "accepted": false,
+        "value": ""
+      },
+      {
+        "packed": false,
+        "sign": 3,
+        "accepted": false,
+        "value": ""
+      },
+      {
+        "packed": false,
+        "sign": 4,
+        "accepted": false,
+        "value": ""
+      },
+      {
+        "packed": false,
+        "sign": 5,
+        "accepted": false,
+        "value": ""
+      },
+      {
+        "packed": false,
+        "sign": 6,
+        "accepted": false,
+        "value": ""
+      },
+      {
+        "packed": false,
+        "sign": 7,
+        "accepted": false,
+        "value": ""
+      },
+      {
+        "packed": false,
+        "sign": 8,
+        "accepted": false,
+        "value": ""
+      },
+      {
+        "packed": false,
+        "sign": 9,
+        "accepted": false,
+        "value": ""
+      },
+      {
+        "packed": false,
+        "sign": 10,
+        "accepted": true,
+        "value": "1"
+      },
+      {
+        "packed": false,
+        "sign": 11,
+        "accepted": true,
+        "value": "-1"
+      },
+      {
+        "packed": false,
+        "sign": 12,
+        "accepted": true,
+        "value": "1"
+      },
+      {
+        "packed": false,
+        "sign": 13,
+        "accepted": true,
+        "value": "-1"
+      },
+      {
+        "packed": false,
+        "sign": 14,
+        "accepted": true,
+        "value": "1"
+      },
+      {
+        "packed": false,
+        "sign": 15,
+        "accepted": true,
+        "value": "1"
+      }
+    ],
+    "float32": [
+      {
+        "synthetic_bits": 0,
+        "wire": "00000000"
+      },
+      {
+        "synthetic_bits": 2147483648,
+        "wire": "80000000"
+      },
+      {
+        "synthetic_bits": 1065353216,
+        "wire": "3f800000"
+      },
+      {
+        "synthetic_bits": 2139095040,
+        "wire": "7f800000"
+      },
+      {
+        "synthetic_bits": 4286578688,
+        "wire": "ff800000"
+      },
+      {
+        "synthetic_bits": 2143289345,
+        "wire": "7fc00000"
+      },
+      {
+        "synthetic_bits": 2141192193,
+        "wire": "7fc00000"
+      },
+      {
+        "synthetic_bits": 1,
+        "wire": "00000001"
+      }
+    ]
+  }
+}

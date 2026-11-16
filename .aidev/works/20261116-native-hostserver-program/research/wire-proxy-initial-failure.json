@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "scope": "actual ACS proxy numeric command frame structure only; credentials/raw frames/identifiers/outputs RAM only; native not implemented",
+  "runs": [
+    {
+      "repetition": 1,
+      "exit_code": 1,
+      "ok": false,
+      "frames": []
+    }
+  ],
+  "all_passed": false
+}

@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "scope": "actual ACS bundled Source; read-only standard QP2USER CCSID getters, no arguments, three routes Source ServiceProgramCall/QZRUCLSP direct/PCML; raw data RAM only; native not implemented",
+  "runs": [
+    {
+      "repetition": 1,
+      "exit_code": 0,
+      "rows": [
+        {
+          "kind": "service_routes",
+          "ok": true,
+          "routes": 3,
+          "return_bytes": 8,
+          "integer_agrees": true,
+          "return_in_ccsid_range": true,
+          "source_errno_zero": true,
+          "direct_errno_zero": true
+        },
+        {
+          "kind": "service_routes",
+          "ok": true,
+          "routes": 3,
+          "return_bytes": 8,
+          "integer_agrees": true,
+          "return_in_ccsid_range": true,
+          "source_errno_zero": true,
+          "direct_errno_zero": true
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "repetition": 2,
+      "exit_code": 0,
+      "rows": [
+        {
+          "kind": "service_routes",
+          "ok": true,
+          "routes": 3,
+          "return_bytes": 8,
+          "integer_agrees": true,
+          "return_in_ccsid_range": true,
+          "source_errno_zero": true,
+          "direct_errno_zero": true
+        },
+        {
+          "kind": "service_routes",
+          "ok": true,
+          "routes": 3,
+          "return_bytes": 8,
+          "integer_agrees": true,
+          "return_in_ccsid_range": true,
+          "source_errno_zero": true,
+          "direct_errno_zero": true
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ],
+      "ok": true
+    }
+  ],
+  "all_passed": true
+}

@@ -1,0 +1,128 @@
+{
+  "provenance": {
+    "source": "actual ACS bundled jt400 21.0.6 ProgramCallDocument.getOutputsize",
+    "helper": "scratch PcmlLayoutFacts; own synthetic XML; no socket",
+    "fresh_jvm_runs": 2,
+    "equal": true,
+    "live": false
+  },
+  "observations": [
+    {
+      "kind": "literal",
+      "length": 0,
+      "count_present": false,
+      "count": 0,
+      "accepted": true,
+      "output_size": 32
+    },
+    {
+      "kind": "literal",
+      "length": 0,
+      "count_present": true,
+      "count": 0,
+      "accepted": true,
+      "output_size": 32
+    },
+    {
+      "kind": "literal",
+      "length": 0,
+      "count_present": true,
+      "count": 1,
+      "accepted": true,
+      "output_size": 32
+    },
+    {
+      "kind": "literal",
+      "length": 0,
+      "count_present": true,
+      "count": 3,
+      "accepted": true,
+      "output_size": 32
+    },
+    {
+      "kind": "literal",
+      "length": 1,
+      "count_present": false,
+      "count": 0,
+      "accepted": true,
+      "output_size": 1
+    },
+    {
+      "kind": "literal",
+      "length": 1,
+      "count_present": true,
+      "count": 0,
+      "accepted": true,
+      "output_size": 1
+    },
+    {
+      "kind": "literal",
+      "length": 1,
+      "count_present": true,
+      "count": 1,
+      "accepted": true,
+      "output_size": 1
+    },
+    {
+      "kind": "literal",
+      "length": 1,
+      "count_present": true,
+      "count": 3,
+      "accepted": true,
+      "output_size": 3
+    },
+    {
+      "kind": "literal",
+      "length": 4,
+      "count_present": false,
+      "count": 0,
+      "accepted": true,
+      "output_size": 4
+    },
+    {
+      "kind": "literal",
+      "length": 4,
+      "count_present": true,
+      "count": 0,
+      "accepted": true,
+      "output_size": 4
+    },
+    {
+      "kind": "literal",
+      "length": 4,
+      "count_present": true,
+      "count": 1,
+      "accepted": true,
+      "output_size": 4
+    },
+    {
+      "kind": "literal",
+      "length": 4,
+      "count_present": true,
+      "count": 3,
+      "accepted": true,
+      "output_size": 12
+    },
+    {
+      "kind": "reference",
+      "length": 4,
+      "count": 0,
+      "accepted": true,
+      "output_size": 0
+    },
+    {
+      "kind": "reference",
+      "length": 4,
+      "count": 1,
+      "accepted": true,
+      "output_size": 4
+    },
+    {
+      "kind": "reference",
+      "length": 4,
+      "count": 3,
+      "accepted": true,
+      "output_size": 12
+    }
+  ]
+}

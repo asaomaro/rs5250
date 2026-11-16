@@ -1,0 +1,203 @@
+{
+  "provenance": {
+    "source": "actual ACS bundled jt400 21.0.6 RCCallProgramReplyDataStream.getParameterList",
+    "helper": "scratch ProgramReplyFacts; own synthetic records only; no socket",
+    "fresh_jvm_runs": 2,
+    "equal": true,
+    "live": false
+  },
+  "observations": [
+    {
+      "usage": 12,
+      "declared": 0,
+      "requested": 15,
+      "accepted": false,
+      "output_length": 0,
+      "synthetic_output": ""
+    },
+    {
+      "usage": 12,
+      "declared": 1,
+      "requested": 15,
+      "accepted": false,
+      "output_length": 0,
+      "synthetic_output": ""
+    },
+    {
+      "usage": 12,
+      "declared": 2,
+      "requested": 15,
+      "accepted": true,
+      "output_length": 2,
+      "synthetic_output": "0102"
+    },
+    {
+      "usage": 12,
+      "declared": 8,
+      "requested": 15,
+      "accepted": true,
+      "output_length": 8,
+      "synthetic_output": "0102000000000000"
+    },
+    {
+      "usage": 12,
+      "declared": 10,
+      "requested": 15,
+      "accepted": true,
+      "output_length": 10,
+      "synthetic_output": "01020000000000000000"
+    },
+    {
+      "usage": 12,
+      "declared": 20,
+      "requested": 15,
+      "accepted": true,
+      "output_length": 20,
+      "synthetic_output": "0102000000000000000000000000000000000000"
+    },
+    {
+      "usage": 13,
+      "declared": 0,
+      "requested": 15,
+      "accepted": false,
+      "output_length": 0,
+      "synthetic_output": ""
+    },
+    {
+      "usage": 13,
+      "declared": 1,
+      "requested": 15,
+      "accepted": false,
+      "output_length": 0,
+      "synthetic_output": ""
+    },
+    {
+      "usage": 13,
+      "declared": 2,
+      "requested": 15,
+      "accepted": true,
+      "output_length": 2,
+      "synthetic_output": "0102"
+    },
+    {
+      "usage": 13,
+      "declared": 8,
+      "requested": 15,
+      "accepted": true,
+      "output_length": 8,
+      "synthetic_output": "0102000000000000"
+    },
+    {
+      "usage": 13,
+      "declared": 10,
+      "requested": 15,
+      "accepted": true,
+      "output_length": 10,
+      "synthetic_output": "01020000000000000000"
+    },
+    {
+      "usage": 13,
+      "declared": 20,
+      "requested": 15,
+      "accepted": true,
+      "output_length": 20,
+      "synthetic_output": "0102000000000000000000000000000000000000"
+    },
+    {
+      "usage": 22,
+      "declared": 0,
+      "requested": 15,
+      "accepted": true,
+      "output_length": 10,
+      "synthetic_output": "01020102010201020102"
+    },
+    {
+      "usage": 22,
+      "declared": 1,
+      "requested": 15,
+      "accepted": true,
+      "output_length": 10,
+      "synthetic_output": "01020102010201020102"
+    },
+    {
+      "usage": 22,
+      "declared": 2,
+      "requested": 15,
+      "accepted": true,
+      "output_length": 10,
+      "synthetic_output": "01020102010201020102"
+    },
+    {
+      "usage": 22,
+      "declared": 8,
+      "requested": 15,
+      "accepted": true,
+      "output_length": 10,
+      "synthetic_output": "01020102010201020102"
+    },
+    {
+      "usage": 22,
+      "declared": 10,
+      "requested": 15,
+      "accepted": true,
+      "output_length": 10,
+      "synthetic_output": "01020102010201020102"
+    },
+    {
+      "usage": 22,
+      "declared": 20,
+      "requested": 15,
+      "accepted": true,
+      "output_length": 10,
+      "synthetic_output": "01020102010201020102"
+    },
+    {
+      "usage": 23,
+      "declared": 0,
+      "requested": 15,
+      "accepted": true,
+      "output_length": 10,
+      "synthetic_output": "01020102010201020102"
+    },
+    {
+      "usage": 23,
+      "declared": 1,
+      "requested": 15,
+      "accepted": true,
+      "output_length": 10,
+      "synthetic_output": "01020102010201020102"
+    },
+    {
+      "usage": 23,
+      "declared": 2,
+      "requested": 15,
+      "accepted": true,
+      "output_length": 10,
+      "synthetic_output": "01020102010201020102"
+    },
+    {
+      "usage": 23,
+      "declared": 8,
+      "requested": 15,
+      "accepted": true,
+      "output_length": 10,
+      "synthetic_output": "01020102010201020102"
+    },
+    {
+      "usage": 23,
+      "declared": 10,
+      "requested": 15,
+      "accepted": true,
+      "output_length": 10,
+      "synthetic_output": "01020102010201020102"
+    },
+    {
+      "usage": 23,
+      "declared": 20,
+      "requested": 15,
+      "accepted": true,
+      "output_length": 10,
+      "synthetic_output": "01020102010201020102"
+    }
+  ]
+}

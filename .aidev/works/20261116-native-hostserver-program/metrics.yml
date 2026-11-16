@@ -15,3 +15,4 @@ events:
   - { ts: 2026-11-16T16:45:26Z, phase: requirements, event: start }
   - { ts: 2026-11-16T16:45:33Z, phase: requirements, event: approved, metrics: { doc_check_rounds: 2, doc_check_findings: 0, doc_check_mode: delegated } }
   - { ts: 2026-11-16T16:45:33Z, phase: research, event: start }
+  - { ts: 2026-11-16T17:05:22Z, phase: research, event: approved }

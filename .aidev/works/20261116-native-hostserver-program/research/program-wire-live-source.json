@@ -1,0 +1,775 @@
+{
+  "schema": 1,
+  "scope": "actual ACS proxy numeric command frame structure only; credentials/raw frames/identifiers/outputs RAM only; native not implemented",
+  "runs": [
+    {
+      "repetition": 1,
+      "exit_code": 0,
+      "ok": true,
+      "helper_rows": [
+        {
+          "kind": "program",
+          "ok": true,
+          "returned": 86,
+          "available": 86
+        },
+        {
+          "kind": "command",
+          "ok": true
+        },
+        {
+          "kind": "negative_command",
+          "ok": true,
+          "message_count": 2
+        },
+        {
+          "kind": "same_job",
+          "ok": true
+        },
+        {
+          "kind": "pcml_program",
+          "ok": true,
+          "output_bytes": 128
+        },
+        {
+          "kind": "definition",
+          "ok": true,
+          "xml_units": 5538
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ],
+      "frames": [
+        {
+          "direction": "request",
+          "length": 28,
+          "server": 57352,
+          "correlation": 0,
+          "template": 8,
+          "id": 28673
+        },
+        {
+          "direction": "request",
+          "length": 64,
+          "server": 57352,
+          "correlation": 0,
+          "template": 2,
+          "id": 28674
+        },
+        {
+          "direction": "request",
+          "length": 34,
+          "server": 57352,
+          "correlation": 1,
+          "template": 14,
+          "id": 4097,
+          "client_ccsid": 13488,
+          "client_version": 1,
+          "final_u16": 0
+        },
+        {
+          "direction": "reply",
+          "length": 36,
+          "server": 57352,
+          "correlation": 1,
+          "template": 16,
+          "id": 32769,
+          "return_code": 0,
+          "server_ccsid": 273,
+          "server_ds_level": 11
+        },
+        {
+          "direction": "request",
+          "length": 173,
+          "server": 57352,
+          "correlation": 2,
+          "template": 23,
+          "id": 4099
+        },
+        {
+          "direction": "reply",
+          "length": 138,
+          "server": 57352,
+          "correlation": 2,
+          "template": 4,
+          "id": 32771,
+          "return_code": 0,
+          "count": 2,
+          "records": [
+            {
+              "length": 98,
+              "code_point": 4355,
+              "declared_length": 128,
+              "usage": 12,
+              "wire_body_bytes": 86
+            },
+            {
+              "length": 16,
+              "code_point": 4355,
+              "declared_length": 8,
+              "usage": 13,
+              "wire_body_bytes": 4
+            }
+          ],
+          "exact_record_region": true
+        },
+        {
+          "direction": "request",
+          "length": 119,
+          "server": 57352,
+          "correlation": 3,
+          "template": 1,
+          "id": 4098
+        },
+        {
+          "direction": "reply",
+          "length": 24,
+          "server": 57352,
+          "correlation": 3,
+          "template": 4,
+          "id": 32770,
+          "return_code": 0,
+          "count": 0,
+          "records": [],
+          "exact_record_region": true
+        },
+        {
+          "direction": "request",
+          "length": 133,
+          "server": 57352,
+          "correlation": 4,
+          "template": 1,
+          "id": 4098
+        },
+        {
+          "direction": "reply",
+          "length": 1083,
+          "server": 57352,
+          "correlation": 4,
+          "template": 4,
+          "id": 32770,
+          "return_code": 1024,
+          "count": 2,
+          "records": [
+            {
+              "length": 480,
+              "code_point": 4359,
+              "field_lengths": [
+                4,
+                7,
+                2,
+                4,
+                10,
+                10,
+                10,
+                10,
+                10,
+                6,
+                12,
+                4,
+                7,
+                6,
+                10,
+                4,
+                1,
+                1,
+                4,
+                4,
+                9,
+                4,
+                4,
+                14,
+                39,
+                174
+              ],
+              "exact_field_region": true
+            },
+            {
+              "length": 579,
+              "code_point": 4359,
+              "field_lengths": [
+                4,
+                7,
+                2,
+                4,
+                10,
+                10,
+                10,
+                10,
+                10,
+                6,
+                12,
+                4,
+                7,
+                6,
+                10,
+                4,
+                1,
+                1,
+                4,
+                4,
+                9,
+                4,
+                4,
+                10,
+                30,
+                286
+              ],
+              "exact_field_region": true
+            }
+          ],
+          "exact_record_region": true
+        },
+        {
+          "direction": "request",
+          "length": 173,
+          "server": 57352,
+          "correlation": 5,
+          "template": 23,
+          "id": 4099
+        },
+        {
+          "direction": "reply",
+          "length": 138,
+          "server": 57352,
+          "correlation": 5,
+          "template": 4,
+          "id": 32771,
+          "return_code": 0,
+          "count": 2,
+          "records": [
+            {
+              "length": 98,
+              "code_point": 4355,
+              "declared_length": 128,
+              "usage": 12,
+              "wire_body_bytes": 86
+            },
+            {
+              "length": 16,
+              "code_point": 4355,
+              "declared_length": 8,
+              "usage": 13,
+              "wire_body_bytes": 4
+            }
+          ],
+          "exact_record_region": true
+        },
+        {
+          "direction": "request",
+          "length": 121,
+          "server": 57352,
+          "correlation": 6,
+          "template": 23,
+          "id": 4099
+        },
+        {
+          "direction": "reply",
+          "length": 74,
+          "server": 57352,
+          "correlation": 6,
+          "template": 4,
+          "id": 32771,
+          "return_code": 0,
+          "count": 1,
+          "records": [
+            {
+              "length": 50,
+              "code_point": 4355,
+              "declared_length": 38,
+              "usage": 12,
+              "wire_body_bytes": 38
+            }
+          ],
+          "exact_record_region": true
+        },
+        {
+          "direction": "request",
+          "length": 169,
+          "server": 57352,
+          "correlation": 7,
+          "template": 23,
+          "id": 4099
+        },
+        {
+          "direction": "reply",
+          "length": 134,
+          "server": 57352,
+          "correlation": 7,
+          "template": 4,
+          "id": 32771,
+          "return_code": 0,
+          "count": 2,
+          "records": [
+            {
+              "length": 98,
+              "code_point": 4355,
+              "declared_length": 128,
+              "usage": 12,
+              "wire_body_bytes": 86
+            },
+            {
+              "length": 12,
+              "code_point": 4355,
+              "declared_length": 8,
+              "usage": 13,
+              "wire_body_bytes": 0
+            }
+          ],
+          "exact_record_region": true
+        },
+        {
+          "direction": "request",
+          "length": 155,
+          "server": 57352,
+          "correlation": 8,
+          "template": 23,
+          "id": 4099
+        },
+        {
+          "direction": "reply",
+          "length": 44,
+          "server": 57352,
+          "correlation": 8,
+          "template": 4,
+          "id": 32771,
+          "return_code": 0,
+          "count": 1,
+          "records": [
+            {
+              "length": 20,
+              "code_point": 4355,
+              "declared_length": 8,
+              "usage": 12,
+              "wire_body_bytes": 8
+            }
+          ],
+          "exact_record_region": true
+        },
+        {
+          "direction": "request",
+          "length": 155,
+          "server": 57352,
+          "correlation": 9,
+          "template": 23,
+          "id": 4099
+        },
+        {
+          "direction": "reply",
+          "length": 5590,
+          "server": 57352,
+          "correlation": 9,
+          "template": 4,
+          "id": 32771,
+          "return_code": 0,
+          "count": 1,
+          "records": [
+            {
+              "length": 5566,
+              "code_point": 4355,
+              "declared_length": 5554,
+              "usage": 22,
+              "wire_body_bytes": 5554
+            }
+          ],
+          "exact_record_region": true
+        },
+        {
+          "direction": "request",
+          "length": 20,
+          "server": 57352,
+          "correlation": 0,
+          "template": 0,
+          "id": 4100
+        }
+      ]
+    },
+    {
+      "repetition": 2,
+      "exit_code": 0,
+      "ok": true,
+      "helper_rows": [
+        {
+          "kind": "program",
+          "ok": true,
+          "returned": 86,
+          "available": 86
+        },
+        {
+          "kind": "command",
+          "ok": true
+        },
+        {
+          "kind": "negative_command",
+          "ok": true,
+          "message_count": 2
+        },
+        {
+          "kind": "same_job",
+          "ok": true
+        },
+        {
+          "kind": "pcml_program",
+          "ok": true,
+          "output_bytes": 128
+        },
+        {
+          "kind": "definition",
+          "ok": true,
+          "xml_units": 5538
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ],
+      "frames": [
+        {
+          "direction": "request",
+          "length": 28,
+          "server": 57352,
+          "correlation": 0,
+          "template": 8,
+          "id": 28673
+        },
+        {
+          "direction": "request",
+          "length": 64,
+          "server": 57352,
+          "correlation": 0,
+          "template": 2,
+          "id": 28674
+        },
+        {
+          "direction": "request",
+          "length": 34,
+          "server": 57352,
+          "correlation": 1,
+          "template": 14,
+          "id": 4097,
+          "client_ccsid": 13488,
+          "client_version": 1,
+          "final_u16": 0
+        },
+        {
+          "direction": "reply",
+          "length": 36,
+          "server": 57352,
+          "correlation": 1,
+          "template": 16,
+          "id": 32769,
+          "return_code": 0,
+          "server_ccsid": 273,
+          "server_ds_level": 11
+        },
+        {
+          "direction": "request",
+          "length": 173,
+          "server": 57352,
+          "correlation": 2,
+          "template": 23,
+          "id": 4099
+        },
+        {
+          "direction": "reply",
+          "length": 138,
+          "server": 57352,
+          "correlation": 2,
+          "template": 4,
+          "id": 32771,
+          "return_code": 0,
+          "count": 2,
+          "records": [
+            {
+              "length": 98,
+              "code_point": 4355,
+              "declared_length": 128,
+              "usage": 12,
+              "wire_body_bytes": 86
+            },
+            {
+              "length": 16,
+              "code_point": 4355,
+              "declared_length": 8,
+              "usage": 13,
+              "wire_body_bytes": 4
+            }
+          ],
+          "exact_record_region": true
+        },
+        {
+          "direction": "request",
+          "length": 119,
+          "server": 57352,
+          "correlation": 3,
+          "template": 1,
+          "id": 4098
+        },
+        {
+          "direction": "reply",
+          "length": 24,
+          "server": 57352,
+          "correlation": 3,
+          "template": 4,
+          "id": 32770,
+          "return_code": 0,
+          "count": 0,
+          "records": [],
+          "exact_record_region": true
+        },
+        {
+          "direction": "request",
+          "length": 133,
+          "server": 57352,
+          "correlation": 4,
+          "template": 1,
+          "id": 4098
+        },
+        {
+          "direction": "reply",
+          "length": 1083,
+          "server": 57352,
+          "correlation": 4,
+          "template": 4,
+          "id": 32770,
+          "return_code": 1024,
+          "count": 2,
+          "records": [
+            {
+              "length": 480,
+              "code_point": 4359,
+              "field_lengths": [
+                4,
+                7,
+                2,
+                4,
+                10,
+                10,
+                10,
+                10,
+                10,
+                6,
+                12,
+                4,
+                7,
+                6,
+                10,
+                4,
+                1,
+                1,
+                4,
+                4,
+                9,
+                4,
+                4,
+                14,
+                39,
+                174
+              ],
+              "exact_field_region": true
+            },
+            {
+              "length": 579,
+              "code_point": 4359,
+              "field_lengths": [
+                4,
+                7,
+                2,
+                4,
+                10,
+                10,
+                10,
+                10,
+                10,
+                6,
+                12,
+                4,
+                7,
+                6,
+                10,
+                4,
+                1,
+                1,
+                4,
+                4,
+                9,
+                4,
+                4,
+                10,
+                30,
+                286
+              ],
+              "exact_field_region": true
+            }
+          ],
+          "exact_record_region": true
+        },
+        {
+          "direction": "request",
+          "length": 173,
+          "server": 57352,
+          "correlation": 5,
+          "template": 23,
+          "id": 4099
+        },
+        {
+          "direction": "reply",
+          "length": 138,
+          "server": 57352,
+          "correlation": 5,
+          "template": 4,
+          "id": 32771,
+          "return_code": 0,
+          "count": 2,
+          "records": [
+            {
+              "length": 98,
+              "code_point": 4355,
+              "declared_length": 128,
+              "usage": 12,
+              "wire_body_bytes": 86
+            },
+            {
+              "length": 16,
+              "code_point": 4355,
+              "declared_length": 8,
+              "usage": 13,
+              "wire_body_bytes": 4
+            }
+          ],
+          "exact_record_region": true
+        },
+        {
+          "direction": "request",
+          "length": 121,
+          "server": 57352,
+          "correlation": 6,
+          "template": 23,
+          "id": 4099
+        },
+        {
+          "direction": "reply",
+          "length": 74,
+          "server": 57352,
+          "correlation": 6,
+          "template": 4,
+          "id": 32771,
+          "return_code": 0,
+          "count": 1,
+          "records": [
+            {
+              "length": 50,
+              "code_point": 4355,
+              "declared_length": 38,
+              "usage": 12,
+              "wire_body_bytes": 38
+            }
+          ],
+          "exact_record_region": true
+        },
+        {
+          "direction": "request",
+          "length": 169,
+          "server": 57352,
+          "correlation": 7,
+          "template": 23,
+          "id": 4099
+        },
+        {
+          "direction": "reply",
+          "length": 134,
+          "server": 57352,
+          "correlation": 7,
+          "template": 4,
+          "id": 32771,
+          "return_code": 0,
+          "count": 2,
+          "records": [
+            {
+              "length": 98,
+              "code_point": 4355,
+              "declared_length": 128,
+              "usage": 12,
+              "wire_body_bytes": 86
+            },
+            {
+              "length": 12,
+              "code_point": 4355,
+              "declared_length": 8,
+              "usage": 13,
+              "wire_body_bytes": 0
+            }
+          ],
+          "exact_record_region": true
+        },
+        {
+          "direction": "request",
+          "length": 155,
+          "server": 57352,
+          "correlation": 8,
+          "template": 23,
+          "id": 4099
+        },
+        {
+          "direction": "reply",
+          "length": 44,
+          "server": 57352,
+          "correlation": 8,
+          "template": 4,
+          "id": 32771,
+          "return_code": 0,
+          "count": 1,
+          "records": [
+            {
+              "length": 20,
+              "code_point": 4355,
+              "declared_length": 8,
+              "usage": 12,
+              "wire_body_bytes": 8
+            }
+          ],
+          "exact_record_region": true
+        },
+        {
+          "direction": "request",
+          "length": 155,
+          "server": 57352,
+          "correlation": 9,
+          "template": 23,
+          "id": 4099
+        },
+        {
+          "direction": "reply",
+          "length": 5590,
+          "server": 57352,
+          "correlation": 9,
+          "template": 4,
+          "id": 32771,
+          "return_code": 0,
+          "count": 1,
+          "records": [
+            {
+              "length": 5566,
+              "code_point": 4355,
+              "declared_length": 5554,
+              "usage": 22,
+              "wire_body_bytes": 5554
+            }
+          ],
+          "exact_record_region": true
+        },
+        {
+          "direction": "request",
+          "length": 20,
+          "server": 57352,
+          "correlation": 0,
+          "template": 0,
+          "id": 4100
+        }
+      ]
+    }
+  ],
+  "all_passed": true
+}
