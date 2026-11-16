@@ -33,7 +33,7 @@ pure contractをproducer→consumer順に段階実装する。新規crateで責�
   AC: AC2, AC4, AC5, AC6
   完了: 元/正規化後の長さ、alias/uppercase、空/全trim/未知level・unpaired、DES carry/長さ、SHA/level4 encoding/短いsalt/補助scalarを検証し、Sourceとnativeの期待policyと消去限界を記録してcommit
 
-- [ ] T3: typed sign-on/一般service要求と既知close codecを実装する
+- [x] T3: typed sign-on/一般service要求と既知close codecを実装する
   対象: crates/hostserver/src/handshake/{mod,request}.rs、tests/handshake_request_contracts.rs、tests/dataのcommon/more messages（research F10/F11、上位F11、design要求codec）
   依存: T1, T2
   AC: AC1, AC3, AC4, AC5, AC6

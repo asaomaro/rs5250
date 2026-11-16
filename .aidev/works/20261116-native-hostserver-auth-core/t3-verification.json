@@ -1,0 +1,91 @@
+{
+  "task": "T3",
+  "linux": {
+    "fmt": true,
+    "clippy_warnings_denied": true,
+    "tests_passed": 28,
+    "new_tests": 8,
+    "failed": 0,
+    "ignored": 0,
+    "node_free_test_binaries": 4
+  },
+  "windows": {
+    "native_msvc": true,
+    "build": true,
+    "fmt": true,
+    "clippy_warnings_denied": true,
+    "tests_passed": 28,
+    "new_tests": 8,
+    "failed": 0,
+    "ignored": 0,
+    "node_free_test_binaries": 4
+  },
+  "source_frames_inside_one_test": {
+    "total": 53,
+    "wire_exact_matches": 45,
+    "host_connection_rejected": 2,
+    "unsupported_factor_rejected": 6
+  },
+  "mutations": {
+    "mutations": [
+      {
+        "mutation": "auth-level4-type",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "seed-attributes",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "signon-factor-threshold",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "start-factor-unknown-support",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "signon-error-return-threshold",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "factor-ccsid",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "database-close-template",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "header-instance",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "bypass-wire-limits",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "service-domain-widen",
+        "runtime_caught": true,
+        "compile_rejection": false
+      }
+    ],
+    "source_bytes_restored": true
+  },
+  "source_sha256": {
+    "crates/hostserver/src/handshake/mod.rs": "b1877e9b613de0632afa51662894d95816d189e5ab04a7035e2cd03577875054",
+    "crates/hostserver/src/handshake/request.rs": "fc010432183909c8cb0371650e0e426ec4a0589f8a96b4c726eed3848d0fde02",
+    "crates/hostserver/src/lib.rs": "ea6226019cc0f09b58d7fde274e70cdc40f99159cb9e60fed4fbfeed792b7daf",
+    "crates/hostserver/tests/handshake_request_contracts.rs": "869a306791131b5d18401830844950ba5bf190794653514cc4cf1e0168ef24f1"
+  },
+  "scope": "Pure typed requests only. Node-free executions repeat the same tests; numeric frames are inside one case. No socket, live authentication, TLS, GUI or macOS claim."
+}

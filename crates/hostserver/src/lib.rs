@@ -3,6 +3,7 @@
 
 pub mod auth;
 pub mod error;
+pub mod handshake;
 pub mod limits;
 pub mod secret;
 pub mod wire;

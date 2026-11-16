@@ -75,3 +75,10 @@
 - 決定: 公開UserIdの負例へ正規化後ちょうど11unitになる合成入力を追加し、回数/encodingの変異は既存の公開password_substitute数値matrixへ当てる。12種すべての最終runでruntime failure/compile rejection0とsource byte復元を確認した
 - 理由・代替案: 観測した未捕捉を隠さず、欠けた境界と検証器の対象選択を分けて補正する。固定roundを私有test内の同じ呼出しで対照するだけでは本体の退行を捉えない
 - 影響: public integration8/private4/既存wire8という通常test数は不変。Windowsのas_chunks lintも修正し、最終の両OS検証を改めて実施する。D8/D9の候補件数は通常経路で765行が357一致/170user拒否/210password拒否/28全trim拒否、600行が168一致/300user拒否/30長さ拒否/102DES拒否となることを確認した。実host認証は未検証
+
+## D11: T3のfactor中間を固定bufferに置きwire費用検査を一元化する
+
+- 背景: rootはT3着手時に実ACSの要求5classを再直読し、Source53frameのheader/LL-CPもscratchで独立に走査した。追加factorを含む要求のheap中間や独立のLL/preflightを増やす必要はない
+- 決定: typed Service6/CloseService4だけを受理し、factorはAdditionalFactorの4096UTF8 byte上限とCCSID4byteを含む固定4100byteのZeroizing中間へ置く。最大5個の借用parameterを既存encode_frameへ渡して全長/個数/LLの費用検査とoutput確保を一元化する
+- 理由・代替案: SecretBytesを一度作ってから再encodeする方式や、別のvalidatorで費用規則を複製する方式を避ける。sign-on level<18、一般serviceのsupport未確認/falseではfactorを省略せずUnsupportedFactorへする。seedはcaller明示値で、Source fixtureの時刻seed zero-normalizeを製品の変換へ持ち込まない
+- 影響: Source53入力のうちwire45一致、HOSTCNN2/省略factor6はnative拒否となることを通常試験で確認した。10種の意味破損は全件runtime failure/compile rejection0、source byte復元を確認。rootがmodule登録/format/Cargo/各OSを所有し、socket/実認証/GUIの成功は主張しない
