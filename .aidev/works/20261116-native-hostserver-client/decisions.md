@@ -32,7 +32,7 @@
 
 ## D6: design対抗点検と実consumerからの段階実装
 - 背景: design doccheck R1は0、rootがDNS絶対名/依存CNAME深さと終了counterを具体化したR2はshould1（general属性専用signon接続の終了counter未指定）だった
-- 決定: 属性専用接続もnormal counterを持ちEndJobは1、verify_signonはsignon1/EndJob2と明記した。匿名Client::attributesを完成した実consumerとして先に実装し、全transportをそれで検証してからcredential経路を追加する。最大2roundに従い再doccheckは増やさず、残件無しとして次工程/正式reviewへ渡す
+- 決定: ~~属性専用接続もnormal counterを持ちEndJobは1、verify_signonはsignon1/EndJob2と明記した~~（D21のACS原典/数値観測で撤回）。匿名Client::attributesを完成した実consumerとして先に実装し、全transportをそれで検証してからcredential経路を追加する。最大2roundに従い再doccheckは増やさず、残件無しとして次工程/正式reviewへ渡す
 - 理由 / 代替案: 不完全stubや一時的dead_code許可を置かず、DNS/TLS/frameだけの公開汎用escape hatchも作らない。匿名診断はresearchと同じ有用な実操作で、認証成功とは区別できる
 - 影響: designの根拠とACは6/6。境界/async所有/型が複雑でarchitecture発火条件を満たすため次に実施する。上流の公開attributes追加は同じAC2/AC5内で、要件のscopeを変えない
 
@@ -119,3 +119,39 @@
 - 決定: 上限に従いtaskcheck R3を起動せず、指摘・修正・実証を正式reviewへ渡す。T3をlocal commitしcleanを確認してT4認証へ進む
 - 理由 / 代替案: 指摘0と偽らず2指摘を履歴に残す。正式test/reviewは未実施で、task通過をwork/移行全体の完了へ広げない
 - 影響: T3は匿名loopback consumerまで。credential/service auth、実機Native I/O/TLS/mac、後続businessは未確認。途中push無し、追加探索累計6
+
+## D21: 新しい原典事実によりclose連番とfactor能力の設計を撤回する
+- 背景: T4のroot直読でNoThread/Threaded forceDisconnectはfresh EndJobを直接writeしnormal sendを使わないと確認。AS400EndJobDS/ClientAccessDataStreamと2fresh JVM×4種で相関0を確認した。D6のEndJob1/2は誤り。さらにgetAdditionalAuthInfoはVRM>0x00070500または明示AAF=trueでfactorを許し、2JVM×24条件も一致した
+- 決定: D6の終了連番判断を撤回しcloseはraw0へ訂正する。general factor能力は確認済みversionまたはseed indicatorから導出し、未知をtrueにしない。H0 password authScheme0はfactorのみをwireへ含め、verification/clientIPはtoken2だけのため今回追加しない。上流research/design/architecture/tasksをCLIで再開・再承認してからT4実装へ戻る
+- 理由 / 代替案: ACS原典/観測が過去decisionと自己生成peer試験より上位。T3の通過をACS closeの証明に使わない。H0 encode_closeのcaller明示相関codecは正しく、誤りはclient ownerの選択にあった
+- 影響: T1–T3既存commitを改変せずT4で訂正する。tasks T4の対象へtransport/config/Cargo（peer固定・OS entropy準備）と既存匿名試験を明示し、初期アンカー不足として追加探索+1、累計7。通常counterは業務/sign-on要求用に保持。署名能力の古い仮定は最新specから除く
+
+## D22: OS乱数のreadinessを同期prepareへ含める
+- 背景: rootがgetrandom0.4.3 API/両OSbackendと公式docs、Linux getrandom(2)、Microsoft ProcessPrngを直読。初期化前のLinux乱数待ちは同期でblocking可能、初期化済みurandomの8byteは保証対象。既存scratchの8byte取得は両OS成功している
+- 決定: Client::prepareで8byteのOS乱数準備確認を行い直ちに消去し、clientにseedをcacheしない。同期準備はネットワークdeadline外で初期化待ちを含み得ると明記する。各bootstrapはfresh getrandom8byteを取得し前後でdeadlineを確認、失敗はEntropy。時刻seed/弱いfallback/放置thread無し
+- 理由 / 代替案: 初回OS RNG待ちをcancel可能なasync待機と偽らない。preparedの通常8byte取得と限定CPU/OS schedulingもhard realtimeとは呼ばない。新しいrustix/socket2依存は採らない。client featureだけに既確認getrandomを追加する
+- 影響: prepareのdoc/正常試験・失敗注入をT4で更新する。未準備OSの強制中断やmac実機を保証せず、Windows/Linuxのdefault backendが対象。資料URLと条件はresearch F11に記録する
+
+## D23: F11でsource既知の能力とprepareの境界を確定する
+- 背景: factor probeの最初の24条件をsigned境界まで48条件へ拡張し2JVM一致。verification/clientIPはpasswordではemitされないこともfull constructorで確認した
+- 決定: general factorはsigned VRM>7.5.0または明示indicator trueの根拠で許可し、未対応/不明で提供されたfactorは黙って落とさず拒否する。EndJobは0、seed/startは0、通常signonは1。RNG8byte readinessは同期prepareに置く
+- 理由 / 代替案: version falseとindicator trueのOR、high-bit rawをJava signed比較へ戻す手順はSourceの確認事実。token限定2項は追加しない。Root ClassNotFoundの初回helperは除外し、正しいsecurity.auth packageで取得した48条件だけを根拠にする
+- 影響: research再承認後、design/architecture/tasksを再承認する。T1–T3履歴は残しT4でcode/試験のcloseを訂正。累計追加探索7、両OS/実機のT4/T7確認は未完了
+
+## D24: 訂正した仕様で通常認証と終了を別の相関寿命へ分ける
+- 背景: research F11の相関0とfactor条件が確定し、getConnectionのpassword属性経路もclient seed付きだった
+- 決定: sign-on通常要求1と業務counterは維持し、EndJobはcounterから独立したraw0とする。general属性にもfresh seedを付け、service seedとは再利用しない。公開の資格情報無しattributes診断はseed無しを許す既存pure codec consumerとして維持する
+- 理由 / 代替案: Sourceのnormal password経路へ寄せ、匿名診断を認証済みと偽らない。閉じるために通常counterの残りを要求しない。checked_decode/Deadline post-check等の修正は維持する
+- 影響: design再承認後、architecture/tasksを同じ仕様へ同期する。過去T3の仮EndJob1/試験成功は旧条件の履歴で、T4のSource0数値と両OS試験で置き換える
+
+## D25: 再designの点検上限を守り、構造/タスクと正式reviewへ引継ぐ
+- 背景: F11を反映したdesignのdoccheck startはCLIが2/2上限でexit4となった。上限を設定変更して増やさない
+- 決定: rootが全6AC/入力/新旧close記述の内部整合を確認しdesignを再承認する。新しいraw0/factor signed条件/prepare readinessは原典数値へ結び、architecture/tasksの残り各1roundと正式reviewへ渡す
+- 理由 / 代替案: protocol-checkの上限時分岐に従い、未実施の独立design点検を0件として捏造しない。未解決のユーザー判断は無く、原典事実の訂正を自律実行する
+- 影響: designの今回の追加doccheckは未実施、以前のR1/R2履歴は維持。コード変更はまだT4未着手。architecture/tasksの再承認後にcoding再開する
+
+## D26: 訂正後も7taskの段階commitを維持する
+- 背景: architecture再点検R2は0。F11は既存T4の認証/終了責務に属し、独立した新規workへ切る理由は無い
+- 決定: T4の対象にpeer固定のtransport、RNG準備のconfig/Cargo、旧匿名試験の相関訂正、数値fixture単一owner化を明示する。依存とACは変えず7task構成を維持する
+- 理由 / 代替案: 誤った終了1を別未処理backlogへ隠さず、最初のclient-auth実consumerのtaskで直す。既存commitは書換えない
+- 影響: tasks再点検/strict/再承認後、上流訂正をlocal checkpointしてclean確認しT4へ進む。coding追加探索累計7

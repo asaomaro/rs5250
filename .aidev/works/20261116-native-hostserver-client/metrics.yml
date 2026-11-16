@@ -30,3 +30,20 @@ events:
   - { ts: 2026-11-16T13:42:52Z, phase: coding, event: taskcheck, metrics: { stage: report, task: T3, findings: 1 } }
   - { ts: 2026-11-16T13:58:20Z, phase: coding, event: taskcheck, metrics: { stage: start, task: T3, mode: delegated } }
   - { ts: 2026-11-16T14:02:41Z, phase: coding, event: taskcheck, metrics: { stage: report, task: T3, findings: 1 } }
+  - { ts: 2026-11-16T14:25:12Z, phase: coding, event: sent_back }
+  - { ts: 2026-11-16T14:25:12Z, phase: tasks, event: sent_back, metrics: { by: unapprove } }
+  - { ts: 2026-11-16T14:25:13Z, phase: architecture, event: sent_back, metrics: { by: unapprove } }
+  - { ts: 2026-11-16T14:25:13Z, phase: design, event: sent_back, metrics: { by: unapprove } }
+  - { ts: 2026-11-16T14:25:13Z, phase: research, event: sent_back, metrics: { by: unapprove } }
+  - { ts: 2026-11-16T14:25:13Z, phase: research, event: start }
+  - { ts: 2026-11-16T14:28:36Z, phase: research, event: approved }
+  - { ts: 2026-11-16T14:28:36Z, phase: design, event: start }
+  - { ts: 2026-11-16T14:32:31Z, phase: design, event: approved, metrics: { doc_check_rounds: 2, doc_check_findings: 1, doc_check_mode: delegated } }
+  - { ts: 2026-11-16T14:32:31Z, phase: architecture, event: start }
+  - { ts: 2026-11-16T14:32:31Z, phase: architecture, event: doccheck, metrics: { stage: start, phase: architecture, mode: delegated, size: 10144 } }
+  - { ts: 2026-11-16T14:34:02Z, phase: architecture, event: doccheck, metrics: { stage: report, phase: architecture, findings: 0 } }
+  - { ts: 2026-11-16T14:34:02Z, phase: architecture, event: approved, metrics: { doc_check_rounds: 2, doc_check_findings: 0, doc_check_mode: delegated } }
+  - { ts: 2026-11-16T14:34:02Z, phase: tasks, event: start }
+  - { ts: 2026-11-16T14:34:03Z, phase: tasks, event: doccheck, metrics: { stage: start, phase: tasks, mode: delegated, size: 7392 } }
+  - { ts: 2026-11-16T14:35:18Z, phase: tasks, event: doccheck, metrics: { stage: report, phase: tasks, findings: 0 } }
+  - { ts: 2026-11-16T14:35:18Z, phase: tasks, event: approved, metrics: { tasks_planned: 7, tasks_anchored: 7, doc_check_rounds: 2, doc_check_findings: 0, doc_check_mode: delegated, ac_total: 6, ac_covered: 6, tasks_no_ac: 0, tasks_ac_none: 0 } }

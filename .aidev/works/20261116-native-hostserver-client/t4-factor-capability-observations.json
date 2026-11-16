@@ -1,0 +1,396 @@
+{
+  "scope": "synthetic source capability facts; no credentials or network",
+  "reference": "ACS bundled jt400 AS400ImplRemote::getAdditionalAuthInfo; AS400StrSvrDS full constructor was opened separately",
+  "fresh_jvms": 2,
+  "repeats_equal": true,
+  "factor_threshold_vrm": 460032,
+  "facts": [
+    {
+      "version": 459776,
+      "wire_version": 459776,
+      "indicator": null,
+      "factor_supplied": false,
+      "factor_included": false,
+      "verification_metadata_present": false
+    },
+    {
+      "version": 459776,
+      "wire_version": 459776,
+      "indicator": null,
+      "factor_supplied": true,
+      "factor_included": false,
+      "verification_metadata_present": false
+    },
+    {
+      "version": 459776,
+      "wire_version": 459776,
+      "indicator": false,
+      "factor_supplied": false,
+      "factor_included": false,
+      "verification_metadata_present": false
+    },
+    {
+      "version": 459776,
+      "wire_version": 459776,
+      "indicator": false,
+      "factor_supplied": true,
+      "factor_included": false,
+      "verification_metadata_present": false
+    },
+    {
+      "version": 459776,
+      "wire_version": 459776,
+      "indicator": true,
+      "factor_supplied": false,
+      "factor_included": false,
+      "verification_metadata_present": true
+    },
+    {
+      "version": 459776,
+      "wire_version": 459776,
+      "indicator": true,
+      "factor_supplied": true,
+      "factor_included": true,
+      "verification_metadata_present": true
+    },
+    {
+      "version": 460032,
+      "wire_version": 460032,
+      "indicator": null,
+      "factor_supplied": false,
+      "factor_included": false,
+      "verification_metadata_present": false
+    },
+    {
+      "version": 460032,
+      "wire_version": 460032,
+      "indicator": null,
+      "factor_supplied": true,
+      "factor_included": false,
+      "verification_metadata_present": false
+    },
+    {
+      "version": 460032,
+      "wire_version": 460032,
+      "indicator": false,
+      "factor_supplied": false,
+      "factor_included": false,
+      "verification_metadata_present": false
+    },
+    {
+      "version": 460032,
+      "wire_version": 460032,
+      "indicator": false,
+      "factor_supplied": true,
+      "factor_included": false,
+      "verification_metadata_present": false
+    },
+    {
+      "version": 460032,
+      "wire_version": 460032,
+      "indicator": true,
+      "factor_supplied": false,
+      "factor_included": false,
+      "verification_metadata_present": true
+    },
+    {
+      "version": 460032,
+      "wire_version": 460032,
+      "indicator": true,
+      "factor_supplied": true,
+      "factor_included": true,
+      "verification_metadata_present": true
+    },
+    {
+      "version": 460033,
+      "wire_version": 460033,
+      "indicator": null,
+      "factor_supplied": false,
+      "factor_included": false,
+      "verification_metadata_present": true
+    },
+    {
+      "version": 460033,
+      "wire_version": 460033,
+      "indicator": null,
+      "factor_supplied": true,
+      "factor_included": true,
+      "verification_metadata_present": true
+    },
+    {
+      "version": 460033,
+      "wire_version": 460033,
+      "indicator": false,
+      "factor_supplied": false,
+      "factor_included": false,
+      "verification_metadata_present": true
+    },
+    {
+      "version": 460033,
+      "wire_version": 460033,
+      "indicator": false,
+      "factor_supplied": true,
+      "factor_included": true,
+      "verification_metadata_present": true
+    },
+    {
+      "version": 460033,
+      "wire_version": 460033,
+      "indicator": true,
+      "factor_supplied": false,
+      "factor_included": false,
+      "verification_metadata_present": true
+    },
+    {
+      "version": 460033,
+      "wire_version": 460033,
+      "indicator": true,
+      "factor_supplied": true,
+      "factor_included": true,
+      "verification_metadata_present": true
+    },
+    {
+      "version": 460288,
+      "wire_version": 460288,
+      "indicator": null,
+      "factor_supplied": false,
+      "factor_included": false,
+      "verification_metadata_present": true
+    },
+    {
+      "version": 460288,
+      "wire_version": 460288,
+      "indicator": null,
+      "factor_supplied": true,
+      "factor_included": true,
+      "verification_metadata_present": true
+    },
+    {
+      "version": 460288,
+      "wire_version": 460288,
+      "indicator": false,
+      "factor_supplied": false,
+      "factor_included": false,
+      "verification_metadata_present": true
+    },
+    {
+      "version": 460288,
+      "wire_version": 460288,
+      "indicator": false,
+      "factor_supplied": true,
+      "factor_included": true,
+      "verification_metadata_present": true
+    },
+    {
+      "version": 460288,
+      "wire_version": 460288,
+      "indicator": true,
+      "factor_supplied": false,
+      "factor_included": false,
+      "verification_metadata_present": true
+    },
+    {
+      "version": 460288,
+      "wire_version": 460288,
+      "indicator": true,
+      "factor_supplied": true,
+      "factor_included": true,
+      "verification_metadata_present": true
+    },
+    {
+      "version": 0,
+      "wire_version": 0,
+      "indicator": null,
+      "factor_supplied": false,
+      "factor_included": false,
+      "verification_metadata_present": false
+    },
+    {
+      "version": 0,
+      "wire_version": 0,
+      "indicator": null,
+      "factor_supplied": true,
+      "factor_included": false,
+      "verification_metadata_present": false
+    },
+    {
+      "version": 0,
+      "wire_version": 0,
+      "indicator": false,
+      "factor_supplied": false,
+      "factor_included": false,
+      "verification_metadata_present": false
+    },
+    {
+      "version": 0,
+      "wire_version": 0,
+      "indicator": false,
+      "factor_supplied": true,
+      "factor_included": false,
+      "verification_metadata_present": false
+    },
+    {
+      "version": 0,
+      "wire_version": 0,
+      "indicator": true,
+      "factor_supplied": false,
+      "factor_included": false,
+      "verification_metadata_present": true
+    },
+    {
+      "version": 0,
+      "wire_version": 0,
+      "indicator": true,
+      "factor_supplied": true,
+      "factor_included": true,
+      "verification_metadata_present": true
+    },
+    {
+      "version": -1,
+      "wire_version": 4294967295,
+      "indicator": null,
+      "factor_supplied": false,
+      "factor_included": false,
+      "verification_metadata_present": false
+    },
+    {
+      "version": -1,
+      "wire_version": 4294967295,
+      "indicator": null,
+      "factor_supplied": true,
+      "factor_included": false,
+      "verification_metadata_present": false
+    },
+    {
+      "version": -1,
+      "wire_version": 4294967295,
+      "indicator": false,
+      "factor_supplied": false,
+      "factor_included": false,
+      "verification_metadata_present": false
+    },
+    {
+      "version": -1,
+      "wire_version": 4294967295,
+      "indicator": false,
+      "factor_supplied": true,
+      "factor_included": false,
+      "verification_metadata_present": false
+    },
+    {
+      "version": -1,
+      "wire_version": 4294967295,
+      "indicator": true,
+      "factor_supplied": false,
+      "factor_included": false,
+      "verification_metadata_present": true
+    },
+    {
+      "version": -1,
+      "wire_version": 4294967295,
+      "indicator": true,
+      "factor_supplied": true,
+      "factor_included": true,
+      "verification_metadata_present": true
+    },
+    {
+      "version": -2147483648,
+      "wire_version": 2147483648,
+      "indicator": null,
+      "factor_supplied": false,
+      "factor_included": false,
+      "verification_metadata_present": false
+    },
+    {
+      "version": -2147483648,
+      "wire_version": 2147483648,
+      "indicator": null,
+      "factor_supplied": true,
+      "factor_included": false,
+      "verification_metadata_present": false
+    },
+    {
+      "version": -2147483648,
+      "wire_version": 2147483648,
+      "indicator": false,
+      "factor_supplied": false,
+      "factor_included": false,
+      "verification_metadata_present": false
+    },
+    {
+      "version": -2147483648,
+      "wire_version": 2147483648,
+      "indicator": false,
+      "factor_supplied": true,
+      "factor_included": false,
+      "verification_metadata_present": false
+    },
+    {
+      "version": -2147483648,
+      "wire_version": 2147483648,
+      "indicator": true,
+      "factor_supplied": false,
+      "factor_included": false,
+      "verification_metadata_present": true
+    },
+    {
+      "version": -2147483648,
+      "wire_version": 2147483648,
+      "indicator": true,
+      "factor_supplied": true,
+      "factor_included": true,
+      "verification_metadata_present": true
+    },
+    {
+      "version": 2147483647,
+      "wire_version": 2147483647,
+      "indicator": null,
+      "factor_supplied": false,
+      "factor_included": false,
+      "verification_metadata_present": true
+    },
+    {
+      "version": 2147483647,
+      "wire_version": 2147483647,
+      "indicator": null,
+      "factor_supplied": true,
+      "factor_included": true,
+      "verification_metadata_present": true
+    },
+    {
+      "version": 2147483647,
+      "wire_version": 2147483647,
+      "indicator": false,
+      "factor_supplied": false,
+      "factor_included": false,
+      "verification_metadata_present": true
+    },
+    {
+      "version": 2147483647,
+      "wire_version": 2147483647,
+      "indicator": false,
+      "factor_supplied": true,
+      "factor_included": true,
+      "verification_metadata_present": true
+    },
+    {
+      "version": 2147483647,
+      "wire_version": 2147483647,
+      "indicator": true,
+      "factor_supplied": false,
+      "factor_included": false,
+      "verification_metadata_present": true
+    },
+    {
+      "version": 2147483647,
+      "wire_version": 2147483647,
+      "indicator": true,
+      "factor_supplied": true,
+      "factor_included": true,
+      "verification_metadata_present": true
+    }
+  ],
+  "password_wire_scope": "authScheme0 includes factor only; verification/clientIP metadata slots are emitted only for token authScheme2, excluded here",
+  "initial_attempt": "wrong ProfileTokenCredential package in own reflection helper; ClassNotFoundException, excluded and corrected using binary decompile import",
+  "version_comparison": "signed Java i32; high-bit raw u32 must not become an unsigned positive capability"
+}

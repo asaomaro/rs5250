@@ -23,5 +23,25 @@
   "h0_core_binary_artifacts_used_for_anonymous_attributes": [
     "linux",
     "windows"
-  ]
+  ],
+  "t4_reopened_research": {
+    "classes_reopened": [
+      "AS400ImplRemote::signonConnect/signon/getConnection/getAdditionalAuthInfo",
+      "AS400NoThreadServer::forceDisconnect",
+      "AS400ThreadedServer::forceDisconnect",
+      "AS400EndJobDS",
+      "ClientAccessDataStream"
+    ],
+    "numeric_observations": [
+      "t4-close-correlation-observations.json",
+      "t4-factor-capability-observations.json"
+    ],
+    "entropy_sources": [
+      "getrandom 0.4.3 src/lib.rs and Windows/Linux default backends",
+      "https://docs.rs/getrandom/0.4.3/getrandom/",
+      "https://man7.org/linux/man-pages/man2/getrandom.2.html",
+      "https://learn.microsoft.com/en-us/windows/win32/seccng/processprng"
+    ],
+    "note": "source facts and synthetic numbers only; implementation correction planned T4"
+  }
 }
