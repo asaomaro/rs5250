@@ -1,7 +1,7 @@
 schema: 11
 slug: native-hostserver-program
-current: design
-approved: [requirements, research, design]
+current: architecture
+approved: [requirements, research, design, architecture]
 mode: autonomous
 profile: full
 humanGates: []

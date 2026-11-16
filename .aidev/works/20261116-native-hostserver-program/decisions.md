@@ -43,3 +43,10 @@
 - 決定: exact decimalをdigit列で扱い、float bitsとraw replyを保持する。NaN payload保持はACSが情報を正規化したことを2fresh JVMで観測した根拠に基づく。PCML初期対応を1..4と7型へ明示し、それ以外/bidi/on-thread/length0補完/output容量0等は通信前Unsupportedとする
 - 代替案: JS double/旧Node値wrapper、余分なscaleの丸め、未対応attributeの無視、length0を別解釈で実行する案は採らない。全ACS PCML機能を当workで無条件対応したとは主張しない
 - 影響: pure raw bytesの呼出し入口は残るが自動fallbackはしない。未知metadataとrawは明示borrow、Debug/error/Serializeへ本文を出さない。所有bufferの消去とparser内部/caller/OSコピーの保証限界を公開する
+
+
+## D8: composite操作全体をReadyCommand guardで所有する
+- 背景: H1のExchangeは一往復の取消を閉じるが、定義取得の2往復間やPCML値decodeまで含めたpublic操作全体は別に所有する必要がある。H1 ClientErrorはClosed固定であり、通信前の入力エラーへ流用できない
+- 決定: ReadyCommandをtakeするOperationGuardを設け、全内部呼出し/最終期限検査後だけ返す。Input(ProgramError)/Conversation(ClientError)を分け、PreparedRequestをlease前に完全予約・相関bindだけをH1factoryで行う
+- 代替案: FramedConnectionのfactoryを一般化する案、全preflight errorをClosedとする案、各Exchange後にpublic clientへ先に返す案は採らない。既存ReplyReceivedを保持しCompletedHostの意味は結果metadataへ限定する
+- 影響: architecture R1独立内部点検0。後続consumerはguard/deadlineを複製せず共有し、cross/正式reviewで取消・raw/typed・cacheを再確認する
