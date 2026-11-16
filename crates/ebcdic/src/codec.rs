@@ -74,6 +74,20 @@ impl fmt::Debug for Codec {
     }
 }
 
+/// Only byte occupation crosses into strict.rs; the mapping tables and Kind stay owned here.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CodecMode {
+    Sbcs,
+    Mixed,
+    Pure,
+}
+/// One mapped scalar before mixed shift state is applied by the consumer.
+#[derive(Clone, Copy)]
+pub(crate) enum ScalarBytes {
+    Single(u8),
+    Pair([u8; 2]),
+}
+
 /// 対応CCSIDのcodecを得る。aliasの識別子も原版のcanonical値を返す。
 pub fn codec_for_ccsid(ccsid: u32) -> Result<Codec, CodecError> {
     let (canonical, kind) = match ccsid {
@@ -165,6 +179,15 @@ impl Codec {
 
     /// DBCS pairを数値へ変換する。未知pairはFFFD、SBCS codecはNone。
     pub fn decode_dbcs_pair(&self, b1: u8, b2: u8) -> Option<u32> {
+        if self.mode() == CodecMode::Sbcs {
+            None
+        } else {
+            Some(self.pair_scalar(b1, b2).unwrap_or(0xfffd))
+        }
+    }
+
+    /// Keep a missing sparse mapping distinct from a mapped replacement scalar for strict consumers.
+    pub(crate) fn pair_scalar(&self, b1: u8, b2: u8) -> Option<u32> {
         let (dbcs, decode_300) = match self.kind {
             Kind::Sbcs(_) => return None,
             Kind::Mixed {
@@ -173,15 +196,42 @@ impl Codec {
             Kind::Pure { dbcs, patch_300 } => (dbcs, patch_300),
         };
         let pair = u32::from(u16::from_be_bytes([b1, b2]));
-        Some(
-            (if decode_300 {
-                tables::DECODE300.get(pair)
-            } else {
-                None
-            })
-            .or_else(|| dbcs.decode.get(pair))
-            .unwrap_or(0xfffd),
-        )
+        (if decode_300 {
+            tables::DECODE300.get(pair)
+        } else {
+            None
+        })
+        .or_else(|| dbcs.decode.get(pair))
+    }
+    /// Reveal only the protocol family needed to account for shift bytes, not the private table layout.
+    pub(crate) fn mode(&self) -> CodecMode {
+        match self.kind {
+            Kind::Sbcs(_) => CodecMode::Sbcs,
+            Kind::Mixed { .. } => CodecMode::Mixed,
+            Kind::Pure { .. } => CodecMode::Pure,
+        }
+    }
+    /// Dense SBCS tables use FFFD for replacement positions; strict consumers reject those, while sparse pairs retain actual membership.
+    pub(crate) fn single_scalar(&self, byte: u8) -> Option<u32> {
+        match self.kind {
+            Kind::Sbcs(table) | Kind::Mixed { sbcs: table, .. } => {
+                Some(table.decode(byte)).filter(|scalar| *scalar != 0xfffd)
+            }
+            Kind::Pure { .. } => None,
+        }
+    }
+    /// Share the existing SBCS-first encode preference without allocating or reconstructing reverse tables.
+    pub(crate) fn scalar_bytes(&self, scalar: u32) -> Option<ScalarBytes> {
+        match self.kind {
+            Kind::Sbcs(table) | Kind::Mixed { sbcs: table, .. } => {
+                if let Some(byte) = table.encode.get(scalar) {
+                    return Some(ScalarBytes::Single(u8::try_from(byte).ok()?));
+                }
+            }
+            Kind::Pure { .. } => {}
+        }
+        self.encode_dbcs_char(scalar)
+            .map(|pair| ScalarBytes::Pair(pair.to_be_bytes()))
     }
 
     /// DBCS方向の表だけを調べる。SBCS優先の選択はencodeが担う。

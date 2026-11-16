@@ -1,0 +1,98 @@
+{
+  "scope": "one temporary production mutation at a time; source restored; compilation failures do not count",
+  "planned": 13,
+  "detected": 13,
+  "results": [
+    {
+      "mutation": "bom_stripping",
+      "test_binary": "strict",
+      "test": "utf_encodings_preserve_bom_nel_nul_and_full_scalars_without_text_normalization",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "nel_normalization",
+      "test_binary": "strict",
+      "test": "utf_encodings_preserve_bom_nel_nul_and_full_scalars_without_text_normalization",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "utf16_wrong_endian",
+      "test_binary": "strict",
+      "test": "utf_encodings_preserve_bom_nel_nul_and_full_scalars_without_text_normalization",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "odd_utf16_ignored",
+      "test_binary": "strict",
+      "test": "invalid_utf_and_late_encode_failures_leave_all_output_unchanged",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "unfinished_shift_accepted",
+      "test_binary": "strict",
+      "test": "mixed_shift_boundaries_preserve_data_and_reject_incomplete_full_values",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "sbcs_best_fit_accepted",
+      "test_binary": "strict",
+      "test": "sbcs_numeric_encode_vectors_reject_best_fit_even_without_a_substitution",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "dbcs_best_fit_accepted",
+      "test_binary": "strict",
+      "test": "dbcs_encode_vectors_require_unicode_roundtrip_with_existing_sbcs_preference",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "so_ignores_mode",
+      "test_binary": "strict",
+      "test": "mixed_shift_boundaries_preserve_data_and_reject_incomplete_full_values",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "undefined_pair_replacement",
+      "test_binary": "strict",
+      "test": "sparse_pair_membership_drives_strict_decode_without_requiring_canonical_byte_roundtrip",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "encode_partial_write",
+      "test_binary": "strict",
+      "test": "invalid_utf_and_late_encode_failures_leave_all_output_unchanged",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "decode_partial_write",
+      "test_binary": "strict",
+      "test": "invalid_utf_and_late_encode_failures_leave_all_output_unchanged",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "decode_suffix_overwrite",
+      "test_binary": "strict",
+      "test": "utf_encodings_preserve_bom_nel_nul_and_full_scalars_without_text_normalization",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "count_heap_allocation",
+      "test_binary": "strict_allocation",
+      "test": "count_emit_and_atomic_failures_allocate_nothing_in_any_supported_family",
+      "exit": 101,
+      "behavioral_test_failed": true
+    }
+  ]
+}

@@ -3,6 +3,7 @@
 pub mod catalog;
 mod codec;
 pub mod katakana;
+pub mod strict;
 mod tables;
 mod text;
 

@@ -1,0 +1,31 @@
+{
+  "scope": "01-pure-program T1 ebcdic strict; ordinary and replay are the same compiled tests, not disjoint totals",
+  "stages": [
+    {
+      "stage": "fmt",
+      "exit": 0
+    },
+    {
+      "stage": "test",
+      "exit": 0,
+      "binaries": 4,
+      "passed": 22,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "clippy",
+      "exit": 0
+    },
+    {
+      "stage": "workspace_check",
+      "exit": 0
+    }
+  ],
+  "node_free": {
+    "executables": 4,
+    "passed": 22,
+    "failed": 0,
+    "ignored": 0
+  }
+}

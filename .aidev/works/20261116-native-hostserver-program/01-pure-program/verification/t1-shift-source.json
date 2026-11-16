@@ -1,0 +1,625 @@
+{
+  "provenance": {
+    "source": "actual ACS bundled jt400 21.0.6 ConverterImplRemote/ConvTableMixedMap, CCSID930/939/1399",
+    "fresh_jvm_runs": 2,
+    "equal": true,
+    "scope": "own synthetic shift/pair sequences; no network"
+  },
+  "observations": [
+    {
+      "ccsid": 930,
+      "case": 0,
+      "synthetic_input": [],
+      "accepted": true,
+      "decoded_units": []
+    },
+    {
+      "ccsid": 930,
+      "case": 1,
+      "synthetic_input": [
+        14
+      ],
+      "accepted": true,
+      "decoded_units": []
+    },
+    {
+      "ccsid": 930,
+      "case": 2,
+      "synthetic_input": [
+        15
+      ],
+      "accepted": true,
+      "decoded_units": [
+        15
+      ]
+    },
+    {
+      "ccsid": 930,
+      "case": 3,
+      "synthetic_input": [
+        14,
+        15
+      ],
+      "accepted": true,
+      "decoded_units": []
+    },
+    {
+      "ccsid": 930,
+      "case": 4,
+      "synthetic_input": [
+        15,
+        15
+      ],
+      "accepted": true,
+      "decoded_units": [
+        15,
+        15
+      ]
+    },
+    {
+      "ccsid": 930,
+      "case": 5,
+      "synthetic_input": [
+        14,
+        14
+      ],
+      "accepted": true,
+      "decoded_units": [
+        65533
+      ]
+    },
+    {
+      "ccsid": 930,
+      "case": 6,
+      "synthetic_input": [
+        14,
+        14,
+        15
+      ],
+      "accepted": true,
+      "decoded_units": [
+        65533
+      ]
+    },
+    {
+      "ccsid": 930,
+      "case": 7,
+      "synthetic_input": [
+        14,
+        14,
+        15,
+        15
+      ],
+      "accepted": true,
+      "decoded_units": [
+        65533
+      ]
+    },
+    {
+      "ccsid": 930,
+      "case": 8,
+      "synthetic_input": [
+        14,
+        15,
+        15
+      ],
+      "accepted": true,
+      "decoded_units": [
+        15
+      ]
+    },
+    {
+      "ccsid": 930,
+      "case": 9,
+      "synthetic_input": [
+        15,
+        193
+      ],
+      "accepted": true,
+      "decoded_units": [
+        15,
+        65
+      ]
+    },
+    {
+      "ccsid": 930,
+      "case": 10,
+      "synthetic_input": [
+        14,
+        65,
+        65
+      ],
+      "accepted": true,
+      "decoded_units": [
+        945
+      ]
+    },
+    {
+      "ccsid": 930,
+      "case": 11,
+      "synthetic_input": [
+        14,
+        65,
+        65,
+        15
+      ],
+      "accepted": true,
+      "decoded_units": [
+        945
+      ]
+    },
+    {
+      "ccsid": 930,
+      "case": 12,
+      "synthetic_input": [
+        14,
+        65,
+        65,
+        15,
+        15
+      ],
+      "accepted": true,
+      "decoded_units": [
+        945,
+        15
+      ]
+    },
+    {
+      "ccsid": 930,
+      "case": 13,
+      "synthetic_input": [
+        14,
+        65,
+        65,
+        14,
+        65,
+        65,
+        15
+      ],
+      "accepted": true,
+      "decoded_units": [
+        945,
+        65533,
+        65533
+      ]
+    },
+    {
+      "ccsid": 930,
+      "case": 14,
+      "synthetic_input": [
+        14,
+        65,
+        15,
+        15
+      ],
+      "accepted": true,
+      "decoded_units": [
+        65533
+      ]
+    },
+    {
+      "ccsid": 930,
+      "case": 15,
+      "synthetic_input": [
+        14,
+        65,
+        14,
+        15
+      ],
+      "accepted": true,
+      "decoded_units": [
+        65533
+      ]
+    },
+    {
+      "ccsid": 939,
+      "case": 0,
+      "synthetic_input": [],
+      "accepted": true,
+      "decoded_units": []
+    },
+    {
+      "ccsid": 939,
+      "case": 1,
+      "synthetic_input": [
+        14
+      ],
+      "accepted": true,
+      "decoded_units": []
+    },
+    {
+      "ccsid": 939,
+      "case": 2,
+      "synthetic_input": [
+        15
+      ],
+      "accepted": true,
+      "decoded_units": [
+        15
+      ]
+    },
+    {
+      "ccsid": 939,
+      "case": 3,
+      "synthetic_input": [
+        14,
+        15
+      ],
+      "accepted": true,
+      "decoded_units": []
+    },
+    {
+      "ccsid": 939,
+      "case": 4,
+      "synthetic_input": [
+        15,
+        15
+      ],
+      "accepted": true,
+      "decoded_units": [
+        15,
+        15
+      ]
+    },
+    {
+      "ccsid": 939,
+      "case": 5,
+      "synthetic_input": [
+        14,
+        14
+      ],
+      "accepted": true,
+      "decoded_units": [
+        65533
+      ]
+    },
+    {
+      "ccsid": 939,
+      "case": 6,
+      "synthetic_input": [
+        14,
+        14,
+        15
+      ],
+      "accepted": true,
+      "decoded_units": [
+        65533
+      ]
+    },
+    {
+      "ccsid": 939,
+      "case": 7,
+      "synthetic_input": [
+        14,
+        14,
+        15,
+        15
+      ],
+      "accepted": true,
+      "decoded_units": [
+        65533
+      ]
+    },
+    {
+      "ccsid": 939,
+      "case": 8,
+      "synthetic_input": [
+        14,
+        15,
+        15
+      ],
+      "accepted": true,
+      "decoded_units": [
+        15
+      ]
+    },
+    {
+      "ccsid": 939,
+      "case": 9,
+      "synthetic_input": [
+        15,
+        193
+      ],
+      "accepted": true,
+      "decoded_units": [
+        15,
+        65
+      ]
+    },
+    {
+      "ccsid": 939,
+      "case": 10,
+      "synthetic_input": [
+        14,
+        65,
+        65
+      ],
+      "accepted": true,
+      "decoded_units": [
+        945
+      ]
+    },
+    {
+      "ccsid": 939,
+      "case": 11,
+      "synthetic_input": [
+        14,
+        65,
+        65,
+        15
+      ],
+      "accepted": true,
+      "decoded_units": [
+        945
+      ]
+    },
+    {
+      "ccsid": 939,
+      "case": 12,
+      "synthetic_input": [
+        14,
+        65,
+        65,
+        15,
+        15
+      ],
+      "accepted": true,
+      "decoded_units": [
+        945,
+        15
+      ]
+    },
+    {
+      "ccsid": 939,
+      "case": 13,
+      "synthetic_input": [
+        14,
+        65,
+        65,
+        14,
+        65,
+        65,
+        15
+      ],
+      "accepted": true,
+      "decoded_units": [
+        945,
+        65533,
+        65533
+      ]
+    },
+    {
+      "ccsid": 939,
+      "case": 14,
+      "synthetic_input": [
+        14,
+        65,
+        15,
+        15
+      ],
+      "accepted": true,
+      "decoded_units": [
+        65533
+      ]
+    },
+    {
+      "ccsid": 939,
+      "case": 15,
+      "synthetic_input": [
+        14,
+        65,
+        14,
+        15
+      ],
+      "accepted": true,
+      "decoded_units": [
+        65533
+      ]
+    },
+    {
+      "ccsid": 1399,
+      "case": 0,
+      "synthetic_input": [],
+      "accepted": true,
+      "decoded_units": []
+    },
+    {
+      "ccsid": 1399,
+      "case": 1,
+      "synthetic_input": [
+        14
+      ],
+      "accepted": true,
+      "decoded_units": []
+    },
+    {
+      "ccsid": 1399,
+      "case": 2,
+      "synthetic_input": [
+        15
+      ],
+      "accepted": true,
+      "decoded_units": [
+        15
+      ]
+    },
+    {
+      "ccsid": 1399,
+      "case": 3,
+      "synthetic_input": [
+        14,
+        15
+      ],
+      "accepted": true,
+      "decoded_units": []
+    },
+    {
+      "ccsid": 1399,
+      "case": 4,
+      "synthetic_input": [
+        15,
+        15
+      ],
+      "accepted": true,
+      "decoded_units": [
+        15,
+        15
+      ]
+    },
+    {
+      "ccsid": 1399,
+      "case": 5,
+      "synthetic_input": [
+        14,
+        14
+      ],
+      "accepted": true,
+      "decoded_units": [
+        65533
+      ]
+    },
+    {
+      "ccsid": 1399,
+      "case": 6,
+      "synthetic_input": [
+        14,
+        14,
+        15
+      ],
+      "accepted": true,
+      "decoded_units": [
+        65533
+      ]
+    },
+    {
+      "ccsid": 1399,
+      "case": 7,
+      "synthetic_input": [
+        14,
+        14,
+        15,
+        15
+      ],
+      "accepted": true,
+      "decoded_units": [
+        65533
+      ]
+    },
+    {
+      "ccsid": 1399,
+      "case": 8,
+      "synthetic_input": [
+        14,
+        15,
+        15
+      ],
+      "accepted": true,
+      "decoded_units": [
+        15
+      ]
+    },
+    {
+      "ccsid": 1399,
+      "case": 9,
+      "synthetic_input": [
+        15,
+        193
+      ],
+      "accepted": true,
+      "decoded_units": [
+        15,
+        65
+      ]
+    },
+    {
+      "ccsid": 1399,
+      "case": 10,
+      "synthetic_input": [
+        14,
+        65,
+        65
+      ],
+      "accepted": true,
+      "decoded_units": [
+        945
+      ]
+    },
+    {
+      "ccsid": 1399,
+      "case": 11,
+      "synthetic_input": [
+        14,
+        65,
+        65,
+        15
+      ],
+      "accepted": true,
+      "decoded_units": [
+        945
+      ]
+    },
+    {
+      "ccsid": 1399,
+      "case": 12,
+      "synthetic_input": [
+        14,
+        65,
+        65,
+        15,
+        15
+      ],
+      "accepted": true,
+      "decoded_units": [
+        945,
+        15
+      ]
+    },
+    {
+      "ccsid": 1399,
+      "case": 13,
+      "synthetic_input": [
+        14,
+        65,
+        65,
+        14,
+        65,
+        65,
+        15
+      ],
+      "accepted": true,
+      "decoded_units": [
+        945,
+        65533,
+        65533
+      ]
+    },
+    {
+      "ccsid": 1399,
+      "case": 14,
+      "synthetic_input": [
+        14,
+        65,
+        15,
+        15
+      ],
+      "accepted": true,
+      "decoded_units": [
+        65533
+      ]
+    },
+    {
+      "ccsid": 1399,
+      "case": 15,
+      "synthetic_input": [
+        14,
+        65,
+        14,
+        15
+      ],
+      "accepted": true,
+      "decoded_units": [
+        65533
+      ]
+    }
+  ]
+}
