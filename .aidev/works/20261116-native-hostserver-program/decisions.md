@@ -30,3 +30,16 @@
 - 背景: own QTEMP liveのSource高位REMOVEは正常に本文を返しqueueを空にするが、keyが受信前と異なる。3つのpayload長・2fresh接続で再観測した（research L4/L5）。keyの値/意味は記録/推測しない
 - 決定: ~~REMOVE後のkeyは受信前と一致すべき~~という試験条件を撤回する。除去後keyの無効、返却本文とqueue状態、cleanupの成立を検証する。FIRSTはSource高位receiveでは未許可なのでdirect program API経路で測る
 - 影響: 先行失敗receiptは残す。Source失敗をnative成功として扱わず、後続nativeの結果型でkeyの有効性と生データ保存を区別する
+
+
+## D6: 事実に基づくpure program ownerと任意client consumerを採る
+- 背景: researchは51a7689で承認/local commit済み。ACS Source・安全liveとnativeの合格を分離した。複数consumerと値/記述/所有/期限が跨がる
+- 決定: pure program codec/値/XMLと任意client::CommandClient、共通通常program callを使う。Connectionの認証VRMを保持し通常counterで属性を交換する。XMLは既存lockのquick-xml0.42.0/default empty、外部resource無し。構造はarchitectureで確定する
+- 代替案: generic public raw socketは所有/相関の誤用入口となる。consumerごとのsocket/認証複製はH1の保証を分断する。正規表現XMLはgrammar/参照/量の検査を持てない。Java/Node helperは製品依存にせずresearch scratchだけとする
+- 影響: design R1独立内部点検は0。rootが追加でterminal frame/複数recordとPCMLゼロ容量outputの境界を明記しR2で再点検する。原典との照合はrootの責務、委譲は内部一貫性だけ
+
+## D7: 新規nativeの未対応を明示し、情報の黙示損失を避ける
+- 背景: ACS raw decimal63桁/PCML31桁、literal count0/ref0、length0の補完、NaNの正規化が数値観測で判明した（research F20/N6/N7）。旧TS機能索引の型数はPCML全体の定義ではない
+- 決定: exact decimalをdigit列で扱い、float bitsとraw replyを保持する。NaN payload保持はACSが情報を正規化したことを2fresh JVMで観測した根拠に基づく。PCML初期対応を1..4と7型へ明示し、それ以外/bidi/on-thread/length0補完/output容量0等は通信前Unsupportedとする
+- 代替案: JS double/旧Node値wrapper、余分なscaleの丸め、未対応attributeの無視、length0を別解釈で実行する案は採らない。全ACS PCML機能を当workで無条件対応したとは主張しない
+- 影響: pure raw bytesの呼出し入口は残るが自動fallbackはしない。未知metadataとrawは明示borrow、Debug/error/Serializeへ本文を出さない。所有bufferの消去とparser内部/caller/OSコピーの保証限界を公開する
