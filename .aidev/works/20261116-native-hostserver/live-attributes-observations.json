@@ -1,0 +1,40 @@
+{
+  "ok": true,
+  "runs": [
+    {
+      "source_and_independent_socket_attributes_match": true,
+      "metadata": {
+        "password_level": 3,
+        "mfa": false
+      },
+      "framing": {
+        "mapper_reply_bytes": 5,
+        "request_bytes": 52,
+        "reply_bytes": 94,
+        "template_bytes": 4,
+        "parameter_count": 5,
+        "authentication_sent": false,
+        "close_request_bytes": 20
+      },
+      "payload_seed_job_or_digest_persisted": false
+    },
+    {
+      "source_and_independent_socket_attributes_match": true,
+      "metadata": {
+        "password_level": 3,
+        "mfa": false
+      },
+      "framing": {
+        "mapper_reply_bytes": 5,
+        "request_bytes": 52,
+        "reply_bytes": 94,
+        "template_bytes": 4,
+        "parameter_count": 5,
+        "authentication_sent": false,
+        "close_request_bytes": 20
+      },
+      "payload_seed_job_or_digest_persisted": false
+    }
+  ],
+  "scope": "Anonymous attributes only; no signon/authentication, writes, GUI or native Rust client yet"
+}

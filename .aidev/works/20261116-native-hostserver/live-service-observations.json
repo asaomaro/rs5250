@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "scope": "ACS bundled JTOpen connection-only; no application data operation; plaintext explicit; no native pass claim",
+  "runs": [
+    {
+      "repetition": 1,
+      "exit_code": 0,
+      "rows": [
+        {
+          "service": "signon",
+          "connected": true
+        },
+        {
+          "service": "command",
+          "connected": true
+        },
+        {
+          "service": "database",
+          "connected": true
+        },
+        {
+          "service": "ifs",
+          "connected": true
+        },
+        {
+          "service": "data_queue",
+          "connected": true
+        },
+        {
+          "service": "print",
+          "connected": true
+        },
+        {
+          "service": "central",
+          "connected": true
+        },
+        {
+          "service": "ddm",
+          "connected": true
+        }
+      ]
+    },
+    {
+      "repetition": 2,
+      "exit_code": 0,
+      "rows": [
+        {
+          "service": "signon",
+          "connected": true
+        },
+        {
+          "service": "command",
+          "connected": true
+        },
+        {
+          "service": "database",
+          "connected": true
+        },
+        {
+          "service": "ifs",
+          "connected": true
+        },
+        {
+          "service": "data_queue",
+          "connected": true
+        },
+        {
+          "service": "print",
+          "connected": true
+        },
+        {
+          "service": "central",
+          "connected": true
+        },
+        {
+          "service": "ddm",
+          "connected": true
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Same bundled implementation repeated; no independent wire authentication comparison yet",
+    "No SQL, command, file, queue, spool or record application operations",
+    "No TLS or native Rust evidence",
+    "Credentials, targets, job identifiers and payloads excluded"
+  ]
+}

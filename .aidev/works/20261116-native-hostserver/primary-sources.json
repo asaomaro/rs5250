@@ -1,0 +1,14 @@
+{
+  "acs_jt400_jar": {
+    "sha256": "0b3fbdc17486b57038c6f64aa38a3d488b576986e8bd5d7f85bbcdac24b264b7"
+  },
+  "jtopen_21_0_6_sources": {
+    "sha256": "4207c7edf919fe2c17c7366e43a94cfc6e98c686119ffa58bed9aece34158e48"
+  },
+  "acs_hod_jar": {
+    "sha256": "0db33353452885e019718f5535fe58ba3030a1e3dc65755fd1ccedc56b3b07e6"
+  },
+  "sources_url": "https://repo.maven.apache.org/maven2/net/sf/jt400/jt400/21.0.6/jt400-21.0.6-sources.jar",
+  "license": "IBM Public License Version 1.0 (source archive license.html read)",
+  "scope": "Primary sources are scratch only; no source/class/object bytes in repository"
+}

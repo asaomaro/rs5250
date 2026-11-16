@@ -1,0 +1,8 @@
+{
+  "fixture": "acs-common-messages.json",
+  "rows": 42,
+  "independent_jvms": 2,
+  "repeat_equal": true,
+  "sha256": "9fb9a51d13bde773e627fa41e4e8dd9b926b01543d093d0f09688db5646f6801",
+  "scope": "Synthetic bundled jt400 exchange-attribute, seed-exchange, signon-info and start-service request constructors; fake inputs only, no communication or real credentials. Message kind1 time-seed range20..28 is explicitly zero-normalized, not an observed random value."
+}

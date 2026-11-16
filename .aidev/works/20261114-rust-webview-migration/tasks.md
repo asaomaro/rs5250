@@ -124,7 +124,8 @@ subtaskへ分割しない。外枠・契約・各プロトコルは独立して�
       依存: T9, T10-1, T10-2, T10-3, T10-4
       AC: AC3, AC7, AC10, AC11, AC-I2, AC-I3, AC-I5
 - [ ] T11: hostserverの各サービスを追加設計し、Rustで契約・認可・実機互換を検証する
-      対象: 未特定（既存起点は移行元 `packages/hostserver/src/index.ts`。サービス別に追加分解）
+      対象: `20261116-native-hostserver` が全体境界/原典/機能台帳を所有し、同work T2–T11の独立full work群で詳細設計・実装、T12で統合する。T11は全service完了まで未チェック
+      進捗: 一般frame/認証/各service境界を調査、ACS同梱による8serviceの接続のみ2反復確認。Rust実client/業務操作/TLSの合格ではない。アプリ認可はT13へ結線
       依存: T9
       AC: AC7, AC8, AC11
 - [ ] T12: TN3270・VTをそれぞれ追加設計し、Rustで既存契約を検証する
