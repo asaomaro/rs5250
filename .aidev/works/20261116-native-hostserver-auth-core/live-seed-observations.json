@@ -1,0 +1,176 @@
+{
+  "ok": true,
+  "runs": [
+    {
+      "repetition": 1,
+      "service": "ifs",
+      "source_and_independent_socket_metadata_match": true,
+      "source_seed_matches_wire_at_24": true,
+      "metadata": {
+        "request_bytes": 28,
+        "reply_bytes": 32,
+        "server": 57346,
+        "template_bytes": 12,
+        "reply_id": 61441,
+        "return_code": 0,
+        "seed_bytes": 8
+      },
+      "authentication_sent": false,
+      "payload_seed_job_or_digest_persisted": false
+    },
+    {
+      "repetition": 1,
+      "service": "print",
+      "source_and_independent_socket_metadata_match": true,
+      "source_seed_matches_wire_at_24": true,
+      "metadata": {
+        "request_bytes": 28,
+        "reply_bytes": 32,
+        "server": 57347,
+        "template_bytes": 12,
+        "reply_id": 61441,
+        "return_code": 0,
+        "seed_bytes": 8
+      },
+      "authentication_sent": false,
+      "payload_seed_job_or_digest_persisted": false
+    },
+    {
+      "repetition": 1,
+      "service": "database",
+      "source_and_independent_socket_metadata_match": true,
+      "source_seed_matches_wire_at_24": true,
+      "metadata": {
+        "request_bytes": 28,
+        "reply_bytes": 32,
+        "server": 57348,
+        "template_bytes": 12,
+        "reply_id": 61441,
+        "return_code": 0,
+        "seed_bytes": 8
+      },
+      "authentication_sent": false,
+      "payload_seed_job_or_digest_persisted": false
+    },
+    {
+      "repetition": 1,
+      "service": "data_queue",
+      "source_and_independent_socket_metadata_match": true,
+      "source_seed_matches_wire_at_24": true,
+      "metadata": {
+        "request_bytes": 28,
+        "reply_bytes": 32,
+        "server": 57351,
+        "template_bytes": 12,
+        "reply_id": 61441,
+        "return_code": 0,
+        "seed_bytes": 8
+      },
+      "authentication_sent": false,
+      "payload_seed_job_or_digest_persisted": false
+    },
+    {
+      "repetition": 1,
+      "service": "command",
+      "source_and_independent_socket_metadata_match": true,
+      "source_seed_matches_wire_at_24": true,
+      "metadata": {
+        "request_bytes": 28,
+        "reply_bytes": 32,
+        "server": 57352,
+        "template_bytes": 12,
+        "reply_id": 61441,
+        "return_code": 0,
+        "seed_bytes": 8
+      },
+      "authentication_sent": false,
+      "payload_seed_job_or_digest_persisted": false
+    },
+    {
+      "repetition": 2,
+      "service": "ifs",
+      "source_and_independent_socket_metadata_match": true,
+      "source_seed_matches_wire_at_24": true,
+      "metadata": {
+        "request_bytes": 28,
+        "reply_bytes": 32,
+        "server": 57346,
+        "template_bytes": 12,
+        "reply_id": 61441,
+        "return_code": 0,
+        "seed_bytes": 8
+      },
+      "authentication_sent": false,
+      "payload_seed_job_or_digest_persisted": false
+    },
+    {
+      "repetition": 2,
+      "service": "print",
+      "source_and_independent_socket_metadata_match": true,
+      "source_seed_matches_wire_at_24": true,
+      "metadata": {
+        "request_bytes": 28,
+        "reply_bytes": 32,
+        "server": 57347,
+        "template_bytes": 12,
+        "reply_id": 61441,
+        "return_code": 0,
+        "seed_bytes": 8
+      },
+      "authentication_sent": false,
+      "payload_seed_job_or_digest_persisted": false
+    },
+    {
+      "repetition": 2,
+      "service": "database",
+      "source_and_independent_socket_metadata_match": true,
+      "source_seed_matches_wire_at_24": true,
+      "metadata": {
+        "request_bytes": 28,
+        "reply_bytes": 32,
+        "server": 57348,
+        "template_bytes": 12,
+        "reply_id": 61441,
+        "return_code": 0,
+        "seed_bytes": 8
+      },
+      "authentication_sent": false,
+      "payload_seed_job_or_digest_persisted": false
+    },
+    {
+      "repetition": 2,
+      "service": "data_queue",
+      "source_and_independent_socket_metadata_match": true,
+      "source_seed_matches_wire_at_24": true,
+      "metadata": {
+        "request_bytes": 28,
+        "reply_bytes": 32,
+        "server": 57351,
+        "template_bytes": 12,
+        "reply_id": 61441,
+        "return_code": 0,
+        "seed_bytes": 8
+      },
+      "authentication_sent": false,
+      "payload_seed_job_or_digest_persisted": false
+    },
+    {
+      "repetition": 2,
+      "service": "command",
+      "source_and_independent_socket_metadata_match": true,
+      "source_seed_matches_wire_at_24": true,
+      "metadata": {
+        "request_bytes": 28,
+        "reply_bytes": 32,
+        "server": 57352,
+        "template_bytes": 12,
+        "reply_id": 61441,
+        "return_code": 0,
+        "seed_bytes": 8
+      },
+      "authentication_sent": false,
+      "payload_seed_job_or_digest_persisted": false
+    }
+  ],
+  "scope": "Anonymous general-service seed exchange only, both implementations and two repetitions; no signon/service-start or data operations; no native Rust/TLS pass claim"
+}

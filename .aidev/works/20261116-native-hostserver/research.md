@@ -1,5 +1,7 @@
 # 調査: nativeホストサーバー群の全体境界
 
+数値ownerの現所在地は `20261116-native-hostserver-auth-core/fixture-owners.md`（.aidev/works相対）。観測時の裸ファイル名は同表で解決し、通常試験dataを単一ownerとする。
+
 ## 調査の問い
 
 - Q1: 機能領域をnativeの各提供責務へ漏れなく分けられるか。旧TS exportを公開互換契約へ誤用していないか

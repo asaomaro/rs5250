@@ -1,0 +1,44 @@
+{
+  "acs-des.json": {
+    "sha256": "e83fb247211a7c9879f9473aeccf9da4fd5731a25b0fd08232e2652f41b36bb3",
+    "scope": "Raw private DES helper, synthetic 10byte EBCDIC buffers, lengths0..10 each, four seed pairs; no public admission or host auth claim",
+    "fresh_jvms": 2,
+    "repeat_equal": true,
+    "rows": 484,
+    "independent_python_des_algorithm_and_provider_matches": 484,
+    "known_des_primitive_vector_checked": true,
+    "fixture": "crates/hostserver/tests/data/acs-des.json",
+    "fixture_path_base": "repository"
+  },
+  "acs-user-preparation.json": {
+    "sha256": "56edf5f6a5add797c89b6d1bee2bc95788531dbac15c23a6d2755629e56cc8f6",
+    "scope": "One BMP unit through public AS400 setter/resolveUserId and specialized converter; English JVM locale; no host or complete multi-character admission claim",
+    "fresh_jvms": 2,
+    "repeat_equal": true,
+    "observed_bmp_units": 65536,
+    "accepted": 115,
+    "rejected": 65421,
+    "sha1_reverse_canonical_accepted": 96,
+    "rust_1_100_uppercase_forward_mapping_sets_and_values_equal": true,
+    "fixture": "crates/hostserver/tests/data/acs-user-preparation.json",
+    "fixture_path_base": "repository"
+  },
+  "acs-attribute-replies.json": {
+    "sha256": "6f9cea17c92f281b5d4d36455caa71bc8d76784b7cf9161c45f7a768ff2881ed",
+    "scope": "Synthetic numeric attribute reply frames through bundled accessors; no host reply-order/unknown/duplicate claim",
+    "fresh_jvms": 2,
+    "repeat_equal": true,
+    "rows": 6,
+    "fixture": "crates/hostserver/tests/data/acs-attribute-replies.json",
+    "fixture_path_base": "repository"
+  },
+  "acs-more-messages.json": {
+    "sha256": "566ca31c01df0b009713bf1158de52d0ca26f1288cb5ed72c793398b6500d834",
+    "rows": 11,
+    "fresh_jvms": 2,
+    "repeat_equal": true,
+    "scope": "Synthetic central seed/start, negotiated-factor constructor and four known close request constructors. Time seed20..28 explicitly zero-normalized. No host authentication or native pass claim.",
+    "fixture": "crates/hostserver/tests/data/acs-more-messages.json",
+    "fixture_path_base": "repository"
+  }
+}

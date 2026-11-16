@@ -1,0 +1,76 @@
+{
+  "task": "T1",
+  "linux": {
+    "tests_passed": 8,
+    "failed": 0,
+    "ignored": 0,
+    "fmt_all": true,
+    "clippy_warnings_denied": true,
+    "node_free_test_binaries": 2
+  },
+  "windows": {
+    "native_msvc": true,
+    "build": true,
+    "fmt": true,
+    "clippy_warnings_denied": true,
+    "tests_passed": 8,
+    "failed": 0,
+    "ignored": 0,
+    "node_free_test_binaries": 2
+  },
+  "source_numeric_frames_inside_one_test": 59,
+  "source_fixtures_moved_without_byte_changes": 7,
+  "mutations": {
+    "mutations": [
+      {
+        "mutation": "frame-limit-plus-one",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "template-region-start",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "ll-five-accepted",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "encode-correlation-endian",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "parameter-count-plus-one",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "secret-debug-exposes",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "secret-clear-noop",
+        "runtime_caught": true,
+        "compile_rejection": false
+      }
+    ],
+    "source_bytes_restored": true,
+    "scope": "Meaningful runtime regressions; clear mutation proves logical clear, not observation of freed memory"
+  },
+  "source_sha256": {
+    "crates/hostserver/src/error.rs": "ce3812cbf978b15c1207dd43447789541cc1576447ab02b3cda6a37d347ae52f",
+    "crates/hostserver/src/lib.rs": "4b4e6d0ea28b27596eba5268ec8970cd4c231a1f86053f4fdcac8f7493b4ff16",
+    "crates/hostserver/src/limits.rs": "972ac6cb8c845049863f09e52e295a82f33b01db71b7afab8293b58318910825",
+    "crates/hostserver/src/secret.rs": "2cf94d4c20fa8c98ccab3da4a046fc3e35e0979213f5b841539549fdecf210c1",
+    "crates/hostserver/src/wire.rs": "9988b9f67d0aecab0c7433c98addaf0e63343d9200479be3281ec4f7794f8385",
+    "crates/hostserver/tests/wire_contracts.rs": "4fa3613accd5dbf6479e41ae39ce66e97bd09266cb3db0df2f868f5e4cbc5651",
+    "crates/hostserver/Cargo.toml": "56a75398af911bd03695cbba3888fd890e7f655b0a8d25b0c60e990520db99f8",
+    "Cargo.toml": "6912b9e77f6784ee0c495dc89cf3be98bd4c759322034a6a172df35b1bbc911f",
+    "Cargo.lock": "9abf1abaf838ee37754f1902f0c14bee2e1578dee9ba7d12363ed4d2173fd64e"
+  },
+  "scope": "Pure common wire only; node-free reruns are not additional cases. No auth calculation, socket, TLS, GUI or host operation claim."
+}

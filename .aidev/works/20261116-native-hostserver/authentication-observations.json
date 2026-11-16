@@ -1,5 +1,5 @@
 {
-  "fixture": "acs-authentication.json",
+  "fixture": "crates/hostserver/tests/data/acs-authentication.json",
   "rows": 765,
   "independent_jvms": 2,
   "repeat_equal": true,
@@ -14,5 +14,6 @@
   "independent_python_sha1_matches": 208,
   "independent_python_utf8_pbkdf2_salt_sha512_matches": 120,
   "wrong_utf16_pbkdf2_candidate_matches": 8,
-  "wrong_candidate_note": "Eight all-NUL HMAC keys are zero-padding-equivalent, so those cases cannot distinguish input encoding. Other112 SHA512 cases distinguish UTF8 from UTF16BE."
+  "wrong_candidate_note": "Eight all-NUL HMAC keys are zero-padding-equivalent, so those cases cannot distinguish input encoding. Other112 SHA512 cases distinguish UTF8 from UTF16BE.",
+  "fixture_path_base": "repository"
 }
