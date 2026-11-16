@@ -1,0 +1,27 @@
+{
+  "acs_bundled_jt400_sha256": "0b3fbdc17486b57038c6f64aa38a3d488b576986e8bd5d7f85bbcdac24b264b7",
+  "reference_version": "21.0.6",
+  "scratch_only": true,
+  "classes_opened": [
+    "PortMapper",
+    "AS400PortMapDS",
+    "AS400PortMapReplyDS",
+    "SocketContainerJSSE",
+    "AS400NoThreadServer",
+    "ClientAccessDataStream",
+    "AS400ImplRemote"
+  ],
+  "additional_class_extracted": [
+    "SocketContainerInet",
+    "AS400ThreadedServer"
+  ],
+  "status": "research facts and feasibility collected; product client implementation not started",
+  "port_mapper_get_socket_connection": "CFR method failed; javap bytecode inspected for login timeout/address/connect path. No total-deadline guarantee inferred.",
+  "hod_source_classes_opened": [
+    "com.ibm.eNetwork.ECL.tn5250.utilities.SignonServer"
+  ],
+  "h0_core_binary_artifacts_used_for_anonymous_attributes": [
+    "linux",
+    "windows"
+  ]
+}

@@ -1,0 +1,117 @@
+{
+  "scope": "isolated scratch feasibility; no product API/implementation adopted",
+  "source_port_mapper": {
+    "jvms": 2,
+    "repeat_bytes_equal": true,
+    "requests_per_jvm": 32,
+    "replies_per_jvm": 52,
+    "routes_per_case": 2,
+    "synthetic_only": true,
+    "facts_sha256": "dadeeaf6248819d59b3e616f3bab8f7c3946e982de654162b93b3fc3f1c36359",
+    "note": "Request cases include DDM names for handoff; this does not implement DDM bootstrap. Native port range policy remains to design."
+  },
+  "dns_scope": {
+    "runtime": "Tokio 1.54.1 / Hickory 0.26.3 scoped RuntimeProvider candidate",
+    "outer_deadline_ms": 100,
+    "upstream_configured_timeout_ms": 5000,
+    "wire_query_observed_before_cancel": true,
+    "cleanup": "Drop-owned scope aborts tracked background tasks; observes UDP count zero and TCP peer EOF",
+    "linux": {
+      "node_free_path": true,
+      "fresh_processes": 2,
+      "rows_per_process": [
+        {
+          "tcp": false,
+          "deadline_returned": true,
+          "background_aborted": 1,
+          "udp_sockets_remaining": 0,
+          "peer_eof_or_udp_closed": true
+        },
+        {
+          "tcp": true,
+          "deadline_returned": true,
+          "background_aborted": 1,
+          "udp_sockets_remaining": 0,
+          "peer_eof_or_udp_closed": true
+        }
+      ],
+      "repeats_equal": true
+    },
+    "initial_attempt": "Reserved .invalid name returned locally without issuing a query. Excluded; valid fixture name is queried only against the owned loopback DNS peer.",
+    "windows": {
+      "native_msvc_build_exit": 0,
+      "node_free_path": true,
+      "fresh_processes": 2,
+      "rows_per_process": [
+        {
+          "tcp": false,
+          "deadline_returned": true,
+          "background_aborted": 1,
+          "udp_sockets_remaining": 0,
+          "peer_eof_or_udp_closed": true
+        },
+        {
+          "tcp": true,
+          "deadline_returned": true,
+          "background_aborted": 1,
+          "udp_sockets_remaining": 0,
+          "peer_eof_or_udp_closed": true
+        }
+      ],
+      "repeats_equal": true
+    }
+  },
+  "verified_utc": "2026-11-16T11:53:56.279054+00:00",
+  "tls_api_scope": {
+    "client_config_and_tokio_connector_constructed_on_both_os": true,
+    "getrandom_fill_returned_success_on_both_os": true,
+    "tls_peer_or_certificate_acceptance_not_tested_yet": true
+  },
+  "system_dns_to_authorized_host": {
+    "linux": {
+      "fresh_processes": 2,
+      "node_free_path": true,
+      "results": [
+        {
+          "platform": "linux",
+          "repetition": 1,
+          "ok": true,
+          "addresses": 1,
+          "background_aborted": 1,
+          "udp_sockets_remaining": 0
+        },
+        {
+          "platform": "linux",
+          "repetition": 2,
+          "ok": true,
+          "addresses": 1,
+          "background_aborted": 1,
+          "udp_sockets_remaining": 0
+        }
+      ]
+    },
+    "windows": {
+      "fresh_processes": 2,
+      "node_free_path": true,
+      "results": [
+        {
+          "platform": "windows",
+          "repetition": 1,
+          "ok": true,
+          "addresses": 1,
+          "background_aborted": 1,
+          "udp_sockets_remaining": 0
+        },
+        {
+          "platform": "windows",
+          "repetition": 2,
+          "ok": true,
+          "addresses": 1,
+          "background_aborted": 1,
+          "udp_sockets_remaining": 0
+        }
+      ]
+    }
+  },
+  "scope_note": "Host and returned addresses are not persisted. System settings were read through the candidate API; this does not establish parity with all OS resolver policies."
+}

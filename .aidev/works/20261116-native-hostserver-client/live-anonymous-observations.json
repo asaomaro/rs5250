@@ -1,0 +1,352 @@
+{
+  "verified_utc": "2026-11-16T11:58:55.319274+00:00",
+  "attributes": {
+    "ok": true,
+    "runs": [
+      {
+        "source_and_independent_socket_attributes_match": true,
+        "metadata": {
+          "password_level": 3,
+          "mfa": false
+        },
+        "framing": {
+          "mapper_reply_bytes": 5,
+          "request_bytes": 52,
+          "reply_bytes": 94,
+          "template_bytes": 4,
+          "parameter_count": 5,
+          "authentication_sent": false,
+          "close_request_bytes": 20
+        },
+        "payload_seed_job_or_digest_persisted": false
+      },
+      {
+        "source_and_independent_socket_attributes_match": true,
+        "metadata": {
+          "password_level": 3,
+          "mfa": false
+        },
+        "framing": {
+          "mapper_reply_bytes": 5,
+          "request_bytes": 52,
+          "reply_bytes": 94,
+          "template_bytes": 4,
+          "parameter_count": 5,
+          "authentication_sent": false,
+          "close_request_bytes": 20
+        },
+        "payload_seed_job_or_digest_persisted": false
+      }
+    ],
+    "scope": "Anonymous attributes only; no signon/authentication, writes, GUI or native Rust client yet"
+  },
+  "general_seed": {
+    "ok": true,
+    "runs": [
+      {
+        "repetition": 1,
+        "service": "ifs",
+        "source_and_independent_socket_metadata_match": true,
+        "source_seed_matches_wire_at_24": true,
+        "metadata": {
+          "request_bytes": 28,
+          "reply_bytes": 32,
+          "server": 57346,
+          "template_bytes": 12,
+          "reply_id": 61441,
+          "return_code": 0,
+          "seed_bytes": 8
+        },
+        "authentication_sent": false,
+        "payload_seed_job_or_digest_persisted": false
+      },
+      {
+        "repetition": 1,
+        "service": "print",
+        "source_and_independent_socket_metadata_match": true,
+        "source_seed_matches_wire_at_24": true,
+        "metadata": {
+          "request_bytes": 28,
+          "reply_bytes": 32,
+          "server": 57347,
+          "template_bytes": 12,
+          "reply_id": 61441,
+          "return_code": 0,
+          "seed_bytes": 8
+        },
+        "authentication_sent": false,
+        "payload_seed_job_or_digest_persisted": false
+      },
+      {
+        "repetition": 1,
+        "service": "database",
+        "source_and_independent_socket_metadata_match": true,
+        "source_seed_matches_wire_at_24": true,
+        "metadata": {
+          "request_bytes": 28,
+          "reply_bytes": 32,
+          "server": 57348,
+          "template_bytes": 12,
+          "reply_id": 61441,
+          "return_code": 0,
+          "seed_bytes": 8
+        },
+        "authentication_sent": false,
+        "payload_seed_job_or_digest_persisted": false
+      },
+      {
+        "repetition": 1,
+        "service": "data_queue",
+        "source_and_independent_socket_metadata_match": true,
+        "source_seed_matches_wire_at_24": true,
+        "metadata": {
+          "request_bytes": 28,
+          "reply_bytes": 32,
+          "server": 57351,
+          "template_bytes": 12,
+          "reply_id": 61441,
+          "return_code": 0,
+          "seed_bytes": 8
+        },
+        "authentication_sent": false,
+        "payload_seed_job_or_digest_persisted": false
+      },
+      {
+        "repetition": 1,
+        "service": "command",
+        "source_and_independent_socket_metadata_match": true,
+        "source_seed_matches_wire_at_24": true,
+        "metadata": {
+          "request_bytes": 28,
+          "reply_bytes": 32,
+          "server": 57352,
+          "template_bytes": 12,
+          "reply_id": 61441,
+          "return_code": 0,
+          "seed_bytes": 8
+        },
+        "authentication_sent": false,
+        "payload_seed_job_or_digest_persisted": false
+      },
+      {
+        "repetition": 2,
+        "service": "ifs",
+        "source_and_independent_socket_metadata_match": true,
+        "source_seed_matches_wire_at_24": true,
+        "metadata": {
+          "request_bytes": 28,
+          "reply_bytes": 32,
+          "server": 57346,
+          "template_bytes": 12,
+          "reply_id": 61441,
+          "return_code": 0,
+          "seed_bytes": 8
+        },
+        "authentication_sent": false,
+        "payload_seed_job_or_digest_persisted": false
+      },
+      {
+        "repetition": 2,
+        "service": "print",
+        "source_and_independent_socket_metadata_match": true,
+        "source_seed_matches_wire_at_24": true,
+        "metadata": {
+          "request_bytes": 28,
+          "reply_bytes": 32,
+          "server": 57347,
+          "template_bytes": 12,
+          "reply_id": 61441,
+          "return_code": 0,
+          "seed_bytes": 8
+        },
+        "authentication_sent": false,
+        "payload_seed_job_or_digest_persisted": false
+      },
+      {
+        "repetition": 2,
+        "service": "database",
+        "source_and_independent_socket_metadata_match": true,
+        "source_seed_matches_wire_at_24": true,
+        "metadata": {
+          "request_bytes": 28,
+          "reply_bytes": 32,
+          "server": 57348,
+          "template_bytes": 12,
+          "reply_id": 61441,
+          "return_code": 0,
+          "seed_bytes": 8
+        },
+        "authentication_sent": false,
+        "payload_seed_job_or_digest_persisted": false
+      },
+      {
+        "repetition": 2,
+        "service": "data_queue",
+        "source_and_independent_socket_metadata_match": true,
+        "source_seed_matches_wire_at_24": true,
+        "metadata": {
+          "request_bytes": 28,
+          "reply_bytes": 32,
+          "server": 57351,
+          "template_bytes": 12,
+          "reply_id": 61441,
+          "return_code": 0,
+          "seed_bytes": 8
+        },
+        "authentication_sent": false,
+        "payload_seed_job_or_digest_persisted": false
+      },
+      {
+        "repetition": 2,
+        "service": "command",
+        "source_and_independent_socket_metadata_match": true,
+        "source_seed_matches_wire_at_24": true,
+        "metadata": {
+          "request_bytes": 28,
+          "reply_bytes": 32,
+          "server": 57352,
+          "template_bytes": 12,
+          "reply_id": 61441,
+          "return_code": 0,
+          "seed_bytes": 8
+        },
+        "authentication_sent": false,
+        "payload_seed_job_or_digest_persisted": false
+      }
+    ],
+    "scope": "Anonymous general-service seed exchange only, both implementations and two repetitions; no signon/service-start or data operations; no native Rust/TLS pass claim"
+  },
+  "prior_failures": [
+    {
+      "result": "failed",
+      "stage": "general_seed",
+      "category": "ValueError"
+    },
+    {
+      "result": "failed",
+      "stage": "ifs-source",
+      "child_exit": 1,
+      "source_exception": "InvocationTargetException",
+      "underlying_cause": "not observed before recurrence ceased"
+    }
+  ],
+  "interpretation": "Final fresh connection observations succeeded after safe diagnostic instrumentation. No wire-path fix was made and no transient cause is claimed. Failures are not counted as successes. Native Rust service-start/authentication and TLS remain unverified.",
+  "central_seed": {
+    "ok": true,
+    "runs": [
+      {
+        "repetition": 1,
+        "service": "central",
+        "source_and_independent_socket_metadata_match": true,
+        "source_seed_matches_wire_at_24": true,
+        "metadata": {
+          "request_bytes": 28,
+          "reply_bytes": 32,
+          "server": 57344,
+          "template_bytes": 12,
+          "reply_id": 61441,
+          "return_code": 0,
+          "seed_bytes": 8
+        },
+        "authentication_sent": false,
+        "payload_seed_job_or_digest_persisted": false
+      },
+      {
+        "repetition": 2,
+        "service": "central",
+        "source_and_independent_socket_metadata_match": true,
+        "source_seed_matches_wire_at_24": true,
+        "metadata": {
+          "request_bytes": 28,
+          "reply_bytes": 32,
+          "server": 57344,
+          "template_bytes": 12,
+          "reply_id": 61441,
+          "return_code": 0,
+          "seed_bytes": 8
+        },
+        "authentication_sent": false,
+        "payload_seed_job_or_digest_persisted": false
+      }
+    ],
+    "scope": "Anonymous general-service seed exchange only, both implementations and two repetitions; no signon/service-start or data operations; no native Rust/TLS pass claim"
+  },
+  "strict_mapper_and_native_pure_attributes": {
+    "ok": true,
+    "runs": [
+      {
+        "source_and_independent_socket_attributes_match": true,
+        "metadata": {
+          "password_level": 3,
+          "mfa": false
+        },
+        "framing": {
+          "native_comparisons": [
+            {
+              "platform": "linux",
+              "pure_decoder_success": true,
+              "source_effective_capability_match": true,
+              "optional_mfa_value": null,
+              "seed_present": true,
+              "node_free_path": true
+            },
+            {
+              "platform": "windows",
+              "pure_decoder_success": true,
+              "source_effective_capability_match": true,
+              "optional_mfa_value": null,
+              "seed_present": true,
+              "node_free_path": true
+            }
+          ],
+          "mapper_positive_reply": true,
+          "mapper_reply_bytes": 5,
+          "request_bytes": 52,
+          "reply_bytes": 94,
+          "template_bytes": 4,
+          "parameter_count": 5,
+          "authentication_sent": false,
+          "close_request_bytes": 20
+        },
+        "payload_seed_job_or_digest_persisted": false
+      },
+      {
+        "source_and_independent_socket_attributes_match": true,
+        "metadata": {
+          "password_level": 3,
+          "mfa": false
+        },
+        "framing": {
+          "native_comparisons": [
+            {
+              "platform": "linux",
+              "pure_decoder_success": true,
+              "source_effective_capability_match": true,
+              "optional_mfa_value": null,
+              "seed_present": true,
+              "node_free_path": true
+            },
+            {
+              "platform": "windows",
+              "pure_decoder_success": true,
+              "source_effective_capability_match": true,
+              "optional_mfa_value": null,
+              "seed_present": true,
+              "node_free_path": true
+            }
+          ],
+          "mapper_positive_reply": true,
+          "mapper_reply_bytes": 5,
+          "request_bytes": 52,
+          "reply_bytes": 94,
+          "template_bytes": 4,
+          "parameter_count": 5,
+          "authentication_sent": false,
+          "close_request_bytes": 20
+        },
+        "payload_seed_job_or_digest_persisted": false
+      }
+    ],
+    "scope": "Anonymous attributes only; no signon/authentication, writes, GUI or native Rust client yet"
+  }
+}

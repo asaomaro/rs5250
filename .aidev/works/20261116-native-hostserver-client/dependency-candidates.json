@@ -1,0 +1,63 @@
+{
+  "status": "research candidates; not product adoption",
+  "linux_dependency_check": "scratch build and own API exercise succeeded, final compiler warnings0",
+  "manifests": [
+    {
+      "name": "tokio",
+      "version": "1.54.1",
+      "rust_version": "1.85",
+      "license": "MIT",
+      "license_file": null
+    },
+    {
+      "name": "rustls",
+      "version": "0.23.46",
+      "rust_version": "1.71",
+      "license": "Apache-2.0 OR ISC OR MIT",
+      "license_file": null
+    },
+    {
+      "name": "tokio-rustls",
+      "version": "0.26.6",
+      "rust_version": "1.71",
+      "license": "MIT OR Apache-2.0",
+      "license_file": null
+    },
+    {
+      "name": "hickory-resolver",
+      "version": "0.26.3",
+      "rust_version": "1.88",
+      "license": "MIT OR Apache-2.0",
+      "license_file": null
+    },
+    {
+      "name": "hickory-net",
+      "version": "0.26.3",
+      "rust_version": "1.88",
+      "license": "MIT OR Apache-2.0",
+      "license_file": null
+    },
+    {
+      "name": "hickory-proto",
+      "version": "0.26.3",
+      "rust_version": "1.88",
+      "license": "MIT OR Apache-2.0",
+      "license_file": null
+    },
+    {
+      "name": "getrandom",
+      "version": "0.4.3",
+      "rust_version": "1.85",
+      "license": "MIT OR Apache-2.0",
+      "license_file": null
+    },
+    {
+      "name": "ring",
+      "version": "0.17.14",
+      "rust_version": "1.66.0",
+      "license": "Apache-2.0 AND ISC",
+      "license_file": null
+    }
+  ],
+  "windows_dependency_check": "native MSVC scratch build and same API/DNS scope exercise succeeded; product dependency unchanged"
+}

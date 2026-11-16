@@ -1,0 +1,1204 @@
+{
+  "requests": [
+    {
+      "service": 0,
+      "tls": false,
+      "route": 0,
+      "bytes": [
+        97,
+        115,
+        45,
+        102,
+        105,
+        108,
+        101
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 0,
+      "tls": false,
+      "route": 1,
+      "bytes": [
+        97,
+        115,
+        45,
+        102,
+        105,
+        108,
+        101
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 0,
+      "tls": true,
+      "route": 0,
+      "bytes": [
+        97,
+        115,
+        45,
+        102,
+        105,
+        108,
+        101,
+        45,
+        115
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 0,
+      "tls": true,
+      "route": 1,
+      "bytes": [
+        97,
+        115,
+        45,
+        102,
+        105,
+        108,
+        101,
+        45,
+        115
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 1,
+      "tls": false,
+      "route": 0,
+      "bytes": [
+        97,
+        115,
+        45,
+        110,
+        101,
+        116,
+        112,
+        114,
+        116
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 1,
+      "tls": false,
+      "route": 1,
+      "bytes": [
+        97,
+        115,
+        45,
+        110,
+        101,
+        116,
+        112,
+        114,
+        116
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 1,
+      "tls": true,
+      "route": 0,
+      "bytes": [
+        97,
+        115,
+        45,
+        110,
+        101,
+        116,
+        112,
+        114,
+        116,
+        45,
+        115
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 1,
+      "tls": true,
+      "route": 1,
+      "bytes": [
+        97,
+        115,
+        45,
+        110,
+        101,
+        116,
+        112,
+        114,
+        116,
+        45,
+        115
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 2,
+      "tls": false,
+      "route": 0,
+      "bytes": [
+        97,
+        115,
+        45,
+        114,
+        109,
+        116,
+        99,
+        109,
+        100
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 2,
+      "tls": false,
+      "route": 1,
+      "bytes": [
+        97,
+        115,
+        45,
+        114,
+        109,
+        116,
+        99,
+        109,
+        100
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 2,
+      "tls": true,
+      "route": 0,
+      "bytes": [
+        97,
+        115,
+        45,
+        114,
+        109,
+        116,
+        99,
+        109,
+        100,
+        45,
+        115
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 2,
+      "tls": true,
+      "route": 1,
+      "bytes": [
+        97,
+        115,
+        45,
+        114,
+        109,
+        116,
+        99,
+        109,
+        100,
+        45,
+        115
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 3,
+      "tls": false,
+      "route": 0,
+      "bytes": [
+        97,
+        115,
+        45,
+        100,
+        116,
+        97,
+        113
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 3,
+      "tls": false,
+      "route": 1,
+      "bytes": [
+        97,
+        115,
+        45,
+        100,
+        116,
+        97,
+        113
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 3,
+      "tls": true,
+      "route": 0,
+      "bytes": [
+        97,
+        115,
+        45,
+        100,
+        116,
+        97,
+        113,
+        45,
+        115
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 3,
+      "tls": true,
+      "route": 1,
+      "bytes": [
+        97,
+        115,
+        45,
+        100,
+        116,
+        97,
+        113,
+        45,
+        115
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 4,
+      "tls": false,
+      "route": 0,
+      "bytes": [
+        97,
+        115,
+        45,
+        100,
+        97,
+        116,
+        97,
+        98,
+        97,
+        115,
+        101
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 4,
+      "tls": false,
+      "route": 1,
+      "bytes": [
+        97,
+        115,
+        45,
+        100,
+        97,
+        116,
+        97,
+        98,
+        97,
+        115,
+        101
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 4,
+      "tls": true,
+      "route": 0,
+      "bytes": [
+        97,
+        115,
+        45,
+        100,
+        97,
+        116,
+        97,
+        98,
+        97,
+        115,
+        101,
+        45,
+        115
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 4,
+      "tls": true,
+      "route": 1,
+      "bytes": [
+        97,
+        115,
+        45,
+        100,
+        97,
+        116,
+        97,
+        98,
+        97,
+        115,
+        101,
+        45,
+        115
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 5,
+      "tls": false,
+      "route": 0,
+      "bytes": [
+        97,
+        115,
+        45,
+        100,
+        100,
+        109
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 5,
+      "tls": false,
+      "route": 1,
+      "bytes": [
+        97,
+        115,
+        45,
+        100,
+        100,
+        109
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 5,
+      "tls": true,
+      "route": 0,
+      "bytes": [
+        97,
+        115,
+        45,
+        100,
+        100,
+        109,
+        45,
+        115
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 5,
+      "tls": true,
+      "route": 1,
+      "bytes": [
+        97,
+        115,
+        45,
+        100,
+        100,
+        109,
+        45,
+        115
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 6,
+      "tls": false,
+      "route": 0,
+      "bytes": [
+        97,
+        115,
+        45,
+        99,
+        101,
+        110,
+        116,
+        114,
+        97,
+        108
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 6,
+      "tls": false,
+      "route": 1,
+      "bytes": [
+        97,
+        115,
+        45,
+        99,
+        101,
+        110,
+        116,
+        114,
+        97,
+        108
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 6,
+      "tls": true,
+      "route": 0,
+      "bytes": [
+        97,
+        115,
+        45,
+        99,
+        101,
+        110,
+        116,
+        114,
+        97,
+        108,
+        45,
+        115
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 6,
+      "tls": true,
+      "route": 1,
+      "bytes": [
+        97,
+        115,
+        45,
+        99,
+        101,
+        110,
+        116,
+        114,
+        97,
+        108,
+        45,
+        115
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 7,
+      "tls": false,
+      "route": 0,
+      "bytes": [
+        97,
+        115,
+        45,
+        115,
+        105,
+        103,
+        110,
+        111,
+        110
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 7,
+      "tls": false,
+      "route": 1,
+      "bytes": [
+        97,
+        115,
+        45,
+        115,
+        105,
+        103,
+        110,
+        111,
+        110
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 7,
+      "tls": true,
+      "route": 0,
+      "bytes": [
+        97,
+        115,
+        45,
+        115,
+        105,
+        103,
+        110,
+        111,
+        110,
+        45,
+        115
+      ],
+      "flushes": 1
+    },
+    {
+      "service": 7,
+      "tls": true,
+      "route": 1,
+      "bytes": [
+        97,
+        115,
+        45,
+        115,
+        105,
+        103,
+        110,
+        111,
+        110,
+        45,
+        115
+      ],
+      "flushes": 1
+    }
+  ],
+  "replies": [
+    {
+      "lead": 43,
+      "value": 0,
+      "route": 0,
+      "bytes": [
+        43,
+        0,
+        0,
+        0,
+        0
+      ],
+      "result": 0,
+      "exception": null
+    },
+    {
+      "lead": 43,
+      "value": 0,
+      "route": 1,
+      "bytes": [
+        43,
+        0,
+        0,
+        0,
+        0
+      ],
+      "result": 0,
+      "exception": null
+    },
+    {
+      "lead": 43,
+      "value": 1,
+      "route": 0,
+      "bytes": [
+        43,
+        0,
+        0,
+        0,
+        1
+      ],
+      "result": 1,
+      "exception": null
+    },
+    {
+      "lead": 43,
+      "value": 1,
+      "route": 1,
+      "bytes": [
+        43,
+        0,
+        0,
+        0,
+        1
+      ],
+      "result": 1,
+      "exception": null
+    },
+    {
+      "lead": 43,
+      "value": 449,
+      "route": 0,
+      "bytes": [
+        43,
+        0,
+        0,
+        1,
+        193
+      ],
+      "result": 449,
+      "exception": null
+    },
+    {
+      "lead": 43,
+      "value": 449,
+      "route": 1,
+      "bytes": [
+        43,
+        0,
+        0,
+        1,
+        193
+      ],
+      "result": 449,
+      "exception": null
+    },
+    {
+      "lead": 43,
+      "value": 65535,
+      "route": 0,
+      "bytes": [
+        43,
+        0,
+        0,
+        255,
+        255
+      ],
+      "result": 65535,
+      "exception": null
+    },
+    {
+      "lead": 43,
+      "value": 65535,
+      "route": 1,
+      "bytes": [
+        43,
+        0,
+        0,
+        255,
+        255
+      ],
+      "result": 65535,
+      "exception": null
+    },
+    {
+      "lead": 43,
+      "value": 65536,
+      "route": 0,
+      "bytes": [
+        43,
+        0,
+        1,
+        0,
+        0
+      ],
+      "result": 65536,
+      "exception": null
+    },
+    {
+      "lead": 43,
+      "value": 65536,
+      "route": 1,
+      "bytes": [
+        43,
+        0,
+        1,
+        0,
+        0
+      ],
+      "result": 65536,
+      "exception": null
+    },
+    {
+      "lead": 43,
+      "value": 2147483647,
+      "route": 0,
+      "bytes": [
+        43,
+        127,
+        255,
+        255,
+        255
+      ],
+      "result": 2147483647,
+      "exception": null
+    },
+    {
+      "lead": 43,
+      "value": 2147483647,
+      "route": 1,
+      "bytes": [
+        43,
+        127,
+        255,
+        255,
+        255
+      ],
+      "result": 2147483647,
+      "exception": null
+    },
+    {
+      "lead": 43,
+      "value": -1,
+      "route": 0,
+      "bytes": [
+        43,
+        255,
+        255,
+        255,
+        255
+      ],
+      "result": -1,
+      "exception": null
+    },
+    {
+      "lead": 43,
+      "value": -1,
+      "route": 1,
+      "bytes": [
+        43,
+        255,
+        255,
+        255,
+        255
+      ],
+      "result": -1,
+      "exception": null
+    },
+    {
+      "lead": 45,
+      "value": 0,
+      "route": 0,
+      "bytes": [
+        45,
+        0,
+        0,
+        0,
+        0
+      ],
+      "result": null,
+      "exception": "ServerStartupException"
+    },
+    {
+      "lead": 45,
+      "value": 0,
+      "route": 1,
+      "bytes": [
+        45,
+        0,
+        0,
+        0,
+        0
+      ],
+      "result": null,
+      "exception": "ServerStartupException"
+    },
+    {
+      "lead": 45,
+      "value": 1,
+      "route": 0,
+      "bytes": [
+        45,
+        0,
+        0,
+        0,
+        1
+      ],
+      "result": null,
+      "exception": "ServerStartupException"
+    },
+    {
+      "lead": 45,
+      "value": 1,
+      "route": 1,
+      "bytes": [
+        45,
+        0,
+        0,
+        0,
+        1
+      ],
+      "result": null,
+      "exception": "ServerStartupException"
+    },
+    {
+      "lead": 45,
+      "value": 449,
+      "route": 0,
+      "bytes": [
+        45,
+        0,
+        0,
+        1,
+        193
+      ],
+      "result": null,
+      "exception": "ServerStartupException"
+    },
+    {
+      "lead": 45,
+      "value": 449,
+      "route": 1,
+      "bytes": [
+        45,
+        0,
+        0,
+        1,
+        193
+      ],
+      "result": null,
+      "exception": "ServerStartupException"
+    },
+    {
+      "lead": 45,
+      "value": 65535,
+      "route": 0,
+      "bytes": [
+        45,
+        0,
+        0,
+        255,
+        255
+      ],
+      "result": null,
+      "exception": "ServerStartupException"
+    },
+    {
+      "lead": 45,
+      "value": 65535,
+      "route": 1,
+      "bytes": [
+        45,
+        0,
+        0,
+        255,
+        255
+      ],
+      "result": null,
+      "exception": "ServerStartupException"
+    },
+    {
+      "lead": 45,
+      "value": 65536,
+      "route": 0,
+      "bytes": [
+        45,
+        0,
+        1,
+        0,
+        0
+      ],
+      "result": null,
+      "exception": "ServerStartupException"
+    },
+    {
+      "lead": 45,
+      "value": 65536,
+      "route": 1,
+      "bytes": [
+        45,
+        0,
+        1,
+        0,
+        0
+      ],
+      "result": null,
+      "exception": "ServerStartupException"
+    },
+    {
+      "lead": 45,
+      "value": 2147483647,
+      "route": 0,
+      "bytes": [
+        45,
+        127,
+        255,
+        255,
+        255
+      ],
+      "result": null,
+      "exception": "ServerStartupException"
+    },
+    {
+      "lead": 45,
+      "value": 2147483647,
+      "route": 1,
+      "bytes": [
+        45,
+        127,
+        255,
+        255,
+        255
+      ],
+      "result": null,
+      "exception": "ServerStartupException"
+    },
+    {
+      "lead": 45,
+      "value": -1,
+      "route": 0,
+      "bytes": [
+        45,
+        255,
+        255,
+        255,
+        255
+      ],
+      "result": null,
+      "exception": "ServerStartupException"
+    },
+    {
+      "lead": 45,
+      "value": -1,
+      "route": 1,
+      "bytes": [
+        45,
+        255,
+        255,
+        255,
+        255
+      ],
+      "result": null,
+      "exception": "ServerStartupException"
+    },
+    {
+      "lead": 0,
+      "value": 0,
+      "route": 0,
+      "bytes": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "result": null,
+      "exception": "ServerStartupException"
+    },
+    {
+      "lead": 0,
+      "value": 0,
+      "route": 1,
+      "bytes": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "result": null,
+      "exception": "ServerStartupException"
+    },
+    {
+      "lead": 0,
+      "value": 1,
+      "route": 0,
+      "bytes": [
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "result": null,
+      "exception": "ServerStartupException"
+    },
+    {
+      "lead": 0,
+      "value": 1,
+      "route": 1,
+      "bytes": [
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "result": null,
+      "exception": "ServerStartupException"
+    },
+    {
+      "lead": 0,
+      "value": 449,
+      "route": 0,
+      "bytes": [
+        0,
+        0,
+        0,
+        1,
+        193
+      ],
+      "result": null,
+      "exception": "ServerStartupException"
+    },
+    {
+      "lead": 0,
+      "value": 449,
+      "route": 1,
+      "bytes": [
+        0,
+        0,
+        0,
+        1,
+        193
+      ],
+      "result": null,
+      "exception": "ServerStartupException"
+    },
+    {
+      "lead": 0,
+      "value": 65535,
+      "route": 0,
+      "bytes": [
+        0,
+        0,
+        0,
+        255,
+        255
+      ],
+      "result": null,
+      "exception": "ServerStartupException"
+    },
+    {
+      "lead": 0,
+      "value": 65535,
+      "route": 1,
+      "bytes": [
+        0,
+        0,
+        0,
+        255,
+        255
+      ],
+      "result": null,
+      "exception": "ServerStartupException"
+    },
+    {
+      "lead": 0,
+      "value": 65536,
+      "route": 0,
+      "bytes": [
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "result": null,
+      "exception": "ServerStartupException"
+    },
+    {
+      "lead": 0,
+      "value": 65536,
+      "route": 1,
+      "bytes": [
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "result": null,
+      "exception": "ServerStartupException"
+    },
+    {
+      "lead": 0,
+      "value": 2147483647,
+      "route": 0,
+      "bytes": [
+        0,
+        127,
+        255,
+        255,
+        255
+      ],
+      "result": null,
+      "exception": "ServerStartupException"
+    },
+    {
+      "lead": 0,
+      "value": 2147483647,
+      "route": 1,
+      "bytes": [
+        0,
+        127,
+        255,
+        255,
+        255
+      ],
+      "result": null,
+      "exception": "ServerStartupException"
+    },
+    {
+      "lead": 0,
+      "value": -1,
+      "route": 0,
+      "bytes": [
+        0,
+        255,
+        255,
+        255,
+        255
+      ],
+      "result": null,
+      "exception": "ServerStartupException"
+    },
+    {
+      "lead": 0,
+      "value": -1,
+      "route": 1,
+      "bytes": [
+        0,
+        255,
+        255,
+        255,
+        255
+      ],
+      "result": null,
+      "exception": "ServerStartupException"
+    },
+    {
+      "cut": 0,
+      "route": 0,
+      "exception": "ConnectionDroppedException"
+    },
+    {
+      "cut": 0,
+      "route": 1,
+      "exception": "ConnectionDroppedException"
+    },
+    {
+      "cut": 1,
+      "route": 0,
+      "exception": "ConnectionDroppedException"
+    },
+    {
+      "cut": 1,
+      "route": 1,
+      "exception": "ConnectionDroppedException"
+    },
+    {
+      "cut": 2,
+      "route": 0,
+      "exception": "ConnectionDroppedException"
+    },
+    {
+      "cut": 2,
+      "route": 1,
+      "exception": "ConnectionDroppedException"
+    },
+    {
+      "cut": 3,
+      "route": 0,
+      "exception": "ConnectionDroppedException"
+    },
+    {
+      "cut": 3,
+      "route": 1,
+      "exception": "ConnectionDroppedException"
+    },
+    {
+      "cut": 4,
+      "route": 0,
+      "exception": "ConnectionDroppedException"
+    },
+    {
+      "cut": 4,
+      "route": 1,
+      "exception": "ConnectionDroppedException"
+    }
+  ]
+}
