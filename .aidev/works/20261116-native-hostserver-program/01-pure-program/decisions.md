@@ -24,3 +24,18 @@
 - 反証: BOM/NEL変化、endian、奇数UTF16、shift終端/誤ったSO dispatch、SBCS/DBCS best-fit、未定義pair置換、encode/decode部分書込み、suffix変更、count時heap allocationの13変異を各targeted testが実行失敗で検出。compile failureは加算せず、全mutation復元後にLinux一式を再実行した（t1-mutations.json）
 - 点検: authorと別contextのT1 taskcheck R1はCHECK ok/FINDINGS0。Source観測はroot、内部reviewは原典照合を含まない。既存Codecの挙動変更はT6へ分離し、次は依存上T6を実施する
 - 制限: 新strict純粋処理の合格。program/認証/実機/GUIの合格ではなく、T6のSource owner補正も未完了。child正式test/reviewとparent統合test/reviewはまだ別に必要
+
+
+## D5: hostserverのraw文字とHODの表示/stream converterを同一視しない
+- 背景: rootが過去ebcdic research F7を再読し、HOD CodePage/HODByteToCharConverterとACS同梱jt400の役割差を確認した。実acshod2のCodePage(session2/JIS2004=true)とraw converterを2fresh JVMで測ると、930/939のE1はspace/FFFDへ置換、1399はEuro。SI単独はCodePageでspace、raw converterでは拒否。jt400 hostserver converterは930/939のE1をEuroとして往復、SB modeのSIもliteralとして往復する（t6-hod-scalar-source.jsonとT1 Source資料）
+- 決定: raw Codecとprogram strict値は有効なEuro/control情報を保持する。HOD表示が捨てる情報へ合わせて消さない。これはACS情報廃棄の実測に基づく例外であり、HOD terminal parserの全受理規則にjt400を優先する一般則ではない
+- 理由 / 代替案: 表示space/FFFDをraw protocol文字へ写すと、program値の情報を失う。HOD converterの例外をhostserver受理の拒否根拠にする案も、Sourceの役割が異なるので採らない
+- 影響: katakana/latin表示用helperとterminal parserの制御規則は変更しない。ただし共有decode_byteを通る端末表示の930/939 E1もEuroとなる。HODの空白置換を模倣せず情報を保持する意図した表示差として、既存の全byte観測は改変せず該当2例を明示例外にする。SBCS有効情報とmode-dependent mixed dispatchのtargeted修正に限定し、DBCS全表/全端末設定/実機の一致は未確認。旧ebcdicの『原版の全shiftを維持』判断は取り消し線と当work参照で訂正する
+
+- T6 R1: 独立点検1 mustと全workspace回帰が端末表示への波及の記録不足を検出した。表示契約/試験/変更境界を上記に同期した。期待値だけを無根拠に更新せず、既存HOD観測とgenuine scalarの双方をassertする。HOD役割差の追加一次lookupは1（D3の1と合わせcoding計2）。
+
+## D6: T6の共有変換と表示例外の検証を完了する
+- 結果: Linux workspace default493/client537、Windows native MSVC default492/client536、各failed0/ignored0。構成間は重複するため足し合わせない。両OSのebcdic compiled Node無しは各5 binaries/26 passed。fmt/clippy/型検査成功、receiptはverification/t6-linux/t6-windows
+- 反証: Euro decode/encode、literal control decode/encode、SI/SO mode誤り、pure SBCSへのEuro誤適用の7変更が実行失敗となる。最初のpure拡張変異はMixed guardを残したため同値で検出不能だった事実も残し、実際に誤適用を起こす条件へ直して確認した。compile失敗は検出へ加算せず、全復元後ebcdic26件を再実行した
+- 点検: T6 R1の1 mustを修正して記録し、R2 CHECK ok/FINDINGS0。追加一次lookupのcoding累計はD3のSBCS/shift1＋D5のHOD役割1＝2。旧workの観測と数値を消さず、現行判断から取り消し線/参照で同期した
+- 範囲: program/CommandClient/実接続/GUI/全DBCSはこの修正の合格範囲外。次はT2の値/基礎型。子の正式test/reviewを代行しない

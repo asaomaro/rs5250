@@ -1,0 +1,39 @@
+{
+  "scope": "01-pure-program T6 targeted ACS scalar/shift corrections; default/client overlap; Node-free replay is ebcdic binaries only",
+  "stages": [
+    {
+      "stage": "fmt",
+      "exit": 0
+    },
+    {
+      "stage": "workspace_default",
+      "exit": 0,
+      "binaries": 57,
+      "passed": 493,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "workspace_client",
+      "exit": 0,
+      "binaries": 58,
+      "passed": 537,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "clippy",
+      "exit": 0
+    },
+    {
+      "stage": "workspace_check",
+      "exit": 0
+    }
+  ],
+  "node_free": {
+    "executables": 5,
+    "passed": 26,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "scope": "restored production source; ebcdic regression after all mutations",
+  "binaries": 5,
+  "passed": 26,
+  "failed": 0,
+  "ignored": 0
+}

@@ -108,3 +108,5 @@ public Blank/hiddenをmaskし、bypassを含む**全field宣言範囲**をmask�
 ## 後続
 
 利用者AIDの公開入力・標準欄編集・自己検算/mandatory完了と完全READは[入力層](native-display-input.md)にあります。Session/transport、startup/capability交渉、trace、PrinterSession、新端末UI/IME、未対応FCW/GUI/ENPTUI、実ホストがnative保存積荷をechoする操作は後続です。各workの両OS・compiled・既存native GUI・live RAM検証の合格範囲は正式検証記録で確定します。
+
+共有SBCS scalarの補正により、CCSID930/939のE1はEuroとして表示します。実ACS HODはこの2例を空白へ置換しますが、hostserver converterではEuroが往復します。情報破棄を模倣しない規約に従う限定例外です。元のACS全byte数値は保存し、回帰で元の空白観測とnativeのEuroの双方を検査します。根拠はwork `20261116-native-hostserver-program/01-pure-program` D5と`verification/t6-hod-scalar-source.json`です。全DBCSや全端末設定の一致を示すものではありません。

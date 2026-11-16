@@ -1,0 +1,36 @@
+{
+  "scope": "default/client overlap; node-free replay is ebcdic binaries only",
+  "stages": [
+    [
+      "clippy",
+      "0"
+    ],
+    [
+      "default",
+      "0"
+    ],
+    [
+      "client",
+      "0"
+    ]
+  ],
+  "workspace_default": {
+    "binaries": 57,
+    "passed": 492,
+    "failed": 0,
+    "ignored": 0
+  },
+  "workspace_client": {
+    "binaries": 58,
+    "passed": 536,
+    "failed": 0,
+    "ignored": 0
+  },
+  "node_free": {
+    "binaries": 5,
+    "passed": 26,
+    "failed": 0,
+    "ignored": 0
+  },
+  "node_free_executables": 5
+}

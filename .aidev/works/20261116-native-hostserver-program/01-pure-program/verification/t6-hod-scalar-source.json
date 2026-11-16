@@ -1,0 +1,215 @@
+{
+  "provenance": {
+    "source": "actual ACS acshod2.jar CodePage.sb2uni/uni2sb session2 JIS2004=true and independent raw HODByteToCharConverter.convertAll",
+    "fresh_jvm_runs": 2,
+    "equal": true,
+    "scope": "own synthetic controls/Euro only; no GUI/network; not hostserver conversation",
+    "initial_wrapper": "stdout was interleaved by Source diagnostics; result now built in memory and only SAFE final JSON parsed"
+  },
+  "observations": {
+    "codepage": [
+      {
+        "ccsid": 37,
+        "byte": 14,
+        "decoded": 32
+      },
+      {
+        "ccsid": 37,
+        "byte": 15,
+        "decoded": 32
+      },
+      {
+        "ccsid": 37,
+        "byte": 225,
+        "decoded": 247
+      },
+      {
+        "ccsid": 37,
+        "scalar": 8364,
+        "encoded": 111
+      },
+      {
+        "ccsid": 273,
+        "byte": 14,
+        "decoded": 32
+      },
+      {
+        "ccsid": 273,
+        "byte": 15,
+        "decoded": 32
+      },
+      {
+        "ccsid": 273,
+        "byte": 225,
+        "decoded": 247
+      },
+      {
+        "ccsid": 273,
+        "scalar": 8364,
+        "encoded": 111
+      },
+      {
+        "ccsid": 290,
+        "byte": 14,
+        "decoded": 32
+      },
+      {
+        "ccsid": 290,
+        "byte": 15,
+        "decoded": 32
+      },
+      {
+        "ccsid": 290,
+        "byte": 225,
+        "decoded": 32
+      },
+      {
+        "ccsid": 290,
+        "scalar": 8364,
+        "encoded": 254
+      },
+      {
+        "ccsid": 1027,
+        "byte": 14,
+        "decoded": 63
+      },
+      {
+        "ccsid": 1027,
+        "byte": 15,
+        "decoded": 63
+      },
+      {
+        "ccsid": 1027,
+        "byte": 225,
+        "decoded": 63
+      },
+      {
+        "ccsid": 1027,
+        "scalar": 8364,
+        "encoded": 63
+      },
+      {
+        "ccsid": 930,
+        "byte": 14,
+        "decoded": 32
+      },
+      {
+        "ccsid": 930,
+        "byte": 15,
+        "decoded": 32
+      },
+      {
+        "ccsid": 930,
+        "byte": 225,
+        "decoded": 32
+      },
+      {
+        "ccsid": 930,
+        "scalar": 8364,
+        "encoded": 254
+      },
+      {
+        "ccsid": 939,
+        "byte": 14,
+        "decoded": 32
+      },
+      {
+        "ccsid": 939,
+        "byte": 15,
+        "decoded": 32
+      },
+      {
+        "ccsid": 939,
+        "byte": 225,
+        "decoded": 32
+      },
+      {
+        "ccsid": 939,
+        "scalar": 8364,
+        "encoded": 254
+      },
+      {
+        "ccsid": 1399,
+        "byte": 14,
+        "decoded": 32
+      },
+      {
+        "ccsid": 1399,
+        "byte": 15,
+        "decoded": 32
+      },
+      {
+        "ccsid": 1399,
+        "byte": 225,
+        "decoded": 8364
+      },
+      {
+        "ccsid": 1399,
+        "scalar": 8364,
+        "encoded": 225
+      }
+    ],
+    "raw_converters": [
+      {
+        "ccsid": 930,
+        "byte": 14,
+        "accepted": true,
+        "decoded_units": []
+      },
+      {
+        "ccsid": 930,
+        "byte": 15,
+        "accepted": false,
+        "decoded_units": []
+      },
+      {
+        "ccsid": 930,
+        "byte": 225,
+        "accepted": true,
+        "decoded_units": [
+          65533
+        ]
+      },
+      {
+        "ccsid": 939,
+        "byte": 14,
+        "accepted": true,
+        "decoded_units": []
+      },
+      {
+        "ccsid": 939,
+        "byte": 15,
+        "accepted": false,
+        "decoded_units": []
+      },
+      {
+        "ccsid": 939,
+        "byte": 225,
+        "accepted": true,
+        "decoded_units": [
+          65533
+        ]
+      },
+      {
+        "ccsid": 1399,
+        "byte": 14,
+        "accepted": true,
+        "decoded_units": []
+      },
+      {
+        "ccsid": 1399,
+        "byte": 15,
+        "accepted": false,
+        "decoded_units": []
+      },
+      {
+        "ccsid": 1399,
+        "byte": 225,
+        "accepted": true,
+        "decoded_units": [
+          8364
+        ]
+      }
+    ]
+  }
+}

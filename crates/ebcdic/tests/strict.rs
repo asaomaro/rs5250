@@ -10,6 +10,56 @@ fn numeric() -> &'static Value {
         serde_json::from_str(include_str!("../../../contracts/ebcdic/fixtures.json")).unwrap()
     })
 }
+/// Host-server converter observations supply only the small genuine deltas, not a replacement for the Unicode tables.
+fn source() -> &'static Value {
+    static DATA: OnceLock<Value> = OnceLock::new();
+    DATA.get_or_init(|| {
+        serde_json::from_str(include_str!(
+            "../../../contracts/ebcdic/acs-scalar-shift.json"
+        ))
+        .unwrap()
+    })
+}
+/// Control bytes are real scalars in the SBCS component; mixed Euro is a separate measured correction.
+fn scalar_delta(ccsid: u32, byte: u8) -> Option<u32> {
+    if matches!(byte, 14 | 15) {
+        if matches!(ccsid, 37 | 273) {
+            let row = source()["sections"]["sbcs"]["observations"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|r| r["ccsid"].as_u64() == Some(u64::from(ccsid)))
+                .unwrap();
+            return Some(number(&row["decode_units"][usize::from(byte)][0]));
+        }
+        if let Some(row) = source()["sections"]["scalar"]["observations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| {
+                r["ccsid"].as_u64() == Some(u64::from(ccsid))
+                    && r["synthetic_scalar"].as_u64() == Some(u64::from(byte))
+            })
+        {
+            assert_eq!(row["encoded"], serde_json::json!([byte]));
+            return Some(number(&row["synthetic_scalar"]));
+        }
+    }
+    if matches!(ccsid, 930 | 939 | 1399) && byte == 0xe1 {
+        let row = source()["sections"]["scalar"]["observations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| {
+                r["ccsid"].as_u64() == Some(u64::from(ccsid))
+                    && r["synthetic_scalar"].as_u64() == Some(0x20ac)
+            })
+            .unwrap();
+        assert_eq!(row["exact"], true);
+        return Some(number(&row["decoded_units"][0]));
+    }
+    None
+}
 /// Read checked numeric fixture units without narrowing failures into valid expectations.
 fn number(value: &Value) -> u32 {
     u32::try_from(value.as_u64().unwrap()).unwrap()
@@ -230,13 +280,12 @@ fn sbcs_numeric_encode_vectors_reject_best_fit_even_without_a_substitution() {
         let data = &numeric()["tables"][table]["sbcs"];
         for row in data["encode"].as_array().unwrap() {
             let cp = number(&row[0]);
-            // A separately measured Euro owner-table correction is pending; do not establish it as an unmappable contract here.
-            if cp == 0x20ac {
-                continue;
-            }
             let byte = u8::try_from(number(&row[1])).unwrap();
             let text = char::from_u32(cp).unwrap().to_string();
-            if number(&data["decode"][usize::from(byte)]) == cp {
+            if scalar_delta(ccsid, byte)
+                .unwrap_or_else(|| number(&data["decode"][usize::from(byte)]))
+                == cp
+            {
                 encoded(codec, &text, &[byte]);
             } else {
                 best_fit += 1;
@@ -316,11 +365,8 @@ fn sbcs_bytes_keep_controls_and_nel_but_reject_dense_replacement_positions() {
         let codec = StrictCodec::new(ccsid).unwrap();
         let mapping = &numeric()["tables"][table]["sbcs"]["decode"];
         for byte in 0..=255u8 {
-            // Known owner corrections for Euro and literal shift controls belong to the next task, not negative strict contracts.
-            if matches!(byte, 0xe1 | 14 | 15) && matches!(ccsid, 290 | 1027) {
-                continue;
-            }
-            let cp = number(&mapping[usize::from(byte)]);
+            let cp =
+                scalar_delta(ccsid, byte).unwrap_or_else(|| number(&mapping[usize::from(byte)]));
             if cp == 0xfffd {
                 invalid(codec, &[byte]);
             } else {
@@ -365,12 +411,19 @@ fn dbcs_encode_vectors_require_unicode_roundtrip_with_existing_sbcs_preference()
             )));
         }
         let sbcs = &numeric()["tables"][table]["sbcs"];
-        let single: BTreeMap<u32, u8> = sbcs["encode"]
+        let mut single: BTreeMap<u32, u8> = sbcs["encode"]
             .as_array()
             .unwrap()
             .iter()
             .map(|row| (number(&row[0]), u8::try_from(number(&row[1])).unwrap()))
             .collect();
+        if !pure {
+            for byte in [14, 15, 0xe1] {
+                if let Some(cp) = scalar_delta(ccsid, byte) {
+                    single.insert(cp, byte);
+                }
+            }
+        }
         let mut encode: BTreeMap<u32, u16> = numeric()["tables"][table]["dbcs"]["encode"]
             .as_array()
             .unwrap()
@@ -383,15 +436,15 @@ fn dbcs_encode_vectors_require_unicode_roundtrip_with_existing_sbcs_preference()
             }
         }
         for (cp, pair) in encode {
-            // The separately measured Euro correction must not become a strict rejection contract.
-            if cp == 0x20ac {
-                continue;
-            }
             let text = char::from_u32(cp).unwrap().to_string();
             let pair = pair.to_be_bytes();
             let expected = if !pure && single.contains_key(&cp) {
                 let byte = single[&cp];
-                if byte != 14 && number(&sbcs["decode"][usize::from(byte)]) == cp {
+                if byte != 14
+                    && scalar_delta(ccsid, byte)
+                        .unwrap_or_else(|| number(&sbcs["decode"][usize::from(byte)]))
+                        == cp
+                {
                     Some(vec![byte])
                 } else {
                     None

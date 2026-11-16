@@ -39,7 +39,7 @@
       依存: T4
       AC: AC1, AC3, AC6
 
-- [ ] T6: coding中のACS実測で判明したSBCS scalarとmixed stateの不一致をownerで訂正する。mixed930/939 Euro、純SBCS290/1027とmixedのgenuine SO/SI lookup、mixed mode依存shiftを修正し、strict/既存Codecの双方と数値oracle/旧決定の同期を検証する
+- [x] T6: coding中のACS実測で判明したSBCS scalarとmixed stateの不一致をownerで訂正する。mixed930/939 Euro、純SBCS290/1027とmixedのgenuine SO/SI lookup、mixed mode依存shiftを修正し、strict/既存Codecの双方と数値oracle/旧決定の同期を検証する
       対象: `crates/ebcdic/src/codec.rs`/`strict.rs`/tests、`contracts/ebcdic`と必要なreference/過去決定の同期 — 子verification t1-sbcs-source/t1-mixed-sbcs-source/t1-scalar-source/t1-shift-source、decisions D3
       依存: T1
       AC: AC1, AC3, AC6

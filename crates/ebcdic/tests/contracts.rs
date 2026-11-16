@@ -20,6 +20,29 @@ fn numeric_data() -> &'static Value {
     })
 }
 
+/// Only the measured genuine scalar deltas supersede the existing full Unicode baseline.
+fn scalar_source() -> &'static Value {
+    static DATA: OnceLock<Value> = OnceLock::new();
+    DATA.get_or_init(|| {
+        serde_json::from_str(include_str!(
+            "../../../contracts/ebcdic/acs-scalar-shift.json"
+        ))
+        .unwrap()
+    })
+}
+/// Plain SBCS controls have a direct source byte result, independent of the raw display reinterpretation helpers.
+fn source_control(ccsid: u32, byte: u8) -> Option<u32> {
+    if !matches!(byte, 14 | 15) {
+        return None;
+    }
+    let row = scalar_source()["sections"]["sbcs"]["observations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["ccsid"].as_u64() == Some(u64::from(ccsid)))
+        .unwrap();
+    Some(point(&row["decode_units"][usize::from(byte)][0]))
+}
 /// Checked conversion preserves the byte domain of saved numeric vectors.
 fn byte(value: &Value) -> u8 {
     u8::try_from(value.as_u64().unwrap()).unwrap()
@@ -88,7 +111,8 @@ fn sbcs_numeric_decode_and_encode_maps_are_preserved() {
         let codec = codec_for_ccsid(ccsid).unwrap();
         let data = &numeric_data()["tables"][table]["sbcs"];
         for value in 0..=255u8 {
-            let cp = point(&data["decode"][usize::from(value)]);
+            let cp = source_control(ccsid, value)
+                .unwrap_or_else(|| point(&data["decode"][usize::from(value)]));
             assert_eq!(codec.decode_byte(value), cp, "{ccsid} {value:02X}");
             assert_eq!(codec.decode(&[value]), scalar(cp));
         }
@@ -264,8 +288,21 @@ fn katakana_and_latin_readings_use_distinct_sbcs_planes() {
     let kana = codec_for_ccsid(290).unwrap();
     let latin = codec_for_ccsid(1027).unwrap();
     for value in 0..=255u8 {
-        assert_eq!(u32::from(katakana_char(value)), kana.decode_byte(value));
-        assert_eq!(u32::from(latin_char(value)), latin.decode_byte(value));
+        // These display reinterpretation helpers intentionally remain raw Unicode tables, not host-server scalar converters.
+        let kana_raw =
+            point(&numeric_data()["tables"]["930"]["sbcs"]["decode"][usize::from(value)]);
+        let latin_raw =
+            point(&numeric_data()["tables"]["939"]["sbcs"]["decode"][usize::from(value)]);
+        assert_eq!(u32::from(katakana_char(value)), kana_raw);
+        assert_eq!(u32::from(latin_char(value)), latin_raw);
+        assert_eq!(
+            kana.decode_byte(value),
+            source_control(290, value).unwrap_or(kana_raw)
+        );
+        assert_eq!(
+            latin.decode_byte(value),
+            source_control(1027, value).unwrap_or(latin_raw)
+        );
     }
     assert_ne!(katakana_char(0x81), latin_char(0x81));
     assert!(is_katakana_ccsid(Some(930)) && is_katakana_ccsid(Some(5026)));

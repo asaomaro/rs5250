@@ -27,7 +27,7 @@ I/Oを持たず、TS型のバイナリ互換を約束しない。原版の数値
 ### 文字とcodec
 `Encoded { bytes: Vec<u8>, substituted: usize }`、`Codec`（SBCS/Mixed/Pureの閉じた種別）を提供する。`codec_for_ccsid(u32)` と `pure_dbcs_codec_for_ccsid(u32)` は `Result<Codec, CodecError>`。aliasは原版どおりcanonical ccsidを返す。public methodsはccsid/is_dbcs、decode_byte(u8)->u32、decode_dbcs_pair(u8,u8)->Option<u32>、encode_dbcs_char(u32)->Option<u16>、decode(&[u8])->Vec<u16>、encode(&[u16])->Encoded。pair APIは非DBCSでNone、DBCS未知pairはSome(FFFD)。補助文字はu32から正しいUTF16対を展開し、Stringのlossy化を挟まない。
 
-SBCS encodeは各u16を処理、混在/純DBCS encodeは有効なsurrogate対だけcode pointへまとめ、孤立unitもその値のまま1単位としてlookup/置換する。入力の非整形式を黙って修復しない。混在decodeは原版のpure契約（重複SO/SI、pair後半はdata、未完末尾切捨て）を維持する。これはACS raw converterや端末parserの受理仕様とは別である。
+SBCS encodeは各u16を処理、混在/純DBCS encodeは有効なsurrogate対だけcode pointへまとめ、孤立unitもその値のまま1単位としてlookup/置換する。入力の非整形式を黙って修復しない。~~混在decodeは原版のpure契約（重複SO/SI、pair後半はdata、未完末尾切捨て）を維持する。~~ この全shift維持判断は後のACS hostserver実測で撤回した。現行のmode別SO/SIと有効SBCS補正、HOD表示との区別は `20261116-native-hostserver-program/01-pure-program` decisions D3/D5/T6を参照する。HOD terminal parser全体の受理仕様とは引き続き区別する。
 
 300は16684と共有し、decode5/encode10の数値差だけをlookup前に適用する。930/939はdecode5補正だけ。元表を変更せず、1399や16684へ補正を漏らさない。303補助文字はD2どおり完全に復号する。
 

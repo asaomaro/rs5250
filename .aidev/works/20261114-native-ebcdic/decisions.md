@@ -48,3 +48,9 @@
 - 決定: 本workの旧公開API/JS型/保存形式/旧Vue bootstrapへの一致を要求した判断は撤回する。最新native仕様と検証は `20261115-native-fresh-install` のdesign/decisions/task-resultsを参照する
 - 理由 / 代替案: 最新のユーザー方針が過去判断に優先する。ACS/実機のwire・文字変換・印字と安全の事実は維持するが、旧表現を受理するadapterや自動移行を本体へ残す根拠にはしない
 - 影響: ここまでの検証件数と観測は当時の履歴として残す。現行API/通常試験/GUIの合格をこの旧件数だけで主張しない。必要なconverterは別プログラムであり今回は作らない
+
+
+## D9: 後続のACS実測に従い原版shift維持の判断を撤回する
+- 旧判断: ~~原版pure codecの重複SO/SIの解釈を現行raw変換の採用根拠とする~~
+- 証拠/訂正: `20261116-native-hostserver-program/01-pure-program` D3/D5/T6で実ACS同梱jt400のscalar/shiftとHOD2経路を2fresh JVM反復。SB modeのSIはliteral、DB modeのSOはpairdata、mixed930/939のEuroは有効だった。HODの表示置換/stream例外とhostserver raw値を同一にしない
+- 現行: 共有Codec ownerで有効scalarとmode解釈を訂正し、通常の未知値可視化とprogram strict拒否を区別する。ACS/HODが捨てた表示情報へ合わせてrawを失わない。ここまでの件数/歴史的観測は書き換えず、現行成功の証拠は後続workへ辿る

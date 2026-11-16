@@ -1,0 +1,11 @@
+{
+  "scope": "initial full Linux workspace default test, before explicit measured information-retention display exception",
+  "failed_test": "tn5250::datastream::text_tests::all_full_unicode_bytes_match_current_scalar_rules",
+  "ccsid": 930,
+  "byte": 225,
+  "native_scalar": 8364,
+  "source_hod_scalar": 32,
+  "unit_binary_passed": 203,
+  "unit_binary_failed": 1,
+  "resolution": "D5 records terminal display effect; original source fixture remains unchanged; test asserts both original observation and intentional native scalar"
+}

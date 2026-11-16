@@ -221,7 +221,7 @@ fn unicode_field_modes_share_current_lookup_and_display_metadata() {
     }
 }
 
-/// FullUnicode byte facts are distinct from older property-disabled observations; only first07 intentionally preserves raw/DEL.
+/// FullUnicode byte facts are distinct from older property-disabled observations; first07 preserves raw/DEL and mixed Euro preserves measured information loss.
 #[test]
 fn all_full_unicode_bytes_match_current_scalar_rules() {
     let rows: Value = serde_json::from_str(include_str!(
@@ -249,6 +249,12 @@ fn all_full_unicode_bytes_match_current_scalar_rules() {
                 assert_eq!(fact[1], 32);
                 assert_eq!(fact[2], 32);
                 exceptions += 1;
+            } else if matches!(ccsid, 930 | 939) && byte == 0xe1 {
+                // HOD discards Euro as space; retain the genuine scalar (hostserver-program child01 D5).
+                assert_eq!(cell.host, 0xe1);
+                assert_eq!(text, 0x20ac);
+                assert_eq!(fact[2], 32);
+                exceptions += 1;
             } else {
                 assert_eq!(
                     u64::from(cell.host),
@@ -263,7 +269,7 @@ fn all_full_unicode_bytes_match_current_scalar_rules() {
             }
         }
     }
-    assert_eq!(exceptions, 5);
+    assert_eq!(exceptions, 7);
 }
 
 /// A retained Unicode input extent can make the directly initialized pair range odd despite even declaration rules.

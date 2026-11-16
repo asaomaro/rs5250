@@ -171,10 +171,44 @@ impl Codec {
 
     /// SBCS部分を1byte復号する。SBCS部分を持たない純DBCSではFFFDを返す。
     pub fn decode_byte(&self, byte: u8) -> u32 {
-        match self.kind {
-            Kind::Sbcs(t) | Kind::Mixed { sbcs: t, .. } => t.decode(byte),
-            Kind::Pure { .. } => 0xfffd,
+        self.sbcs_scalar(byte).unwrap_or(0xfffd)
+    }
+    /// ACS scalar deltas belong to this shared owner, not to individual strict/text/field consumers (20261116-native-hostserver-program/01-pure-program D3).
+    fn sbcs_scalar(&self, byte: u8) -> Option<u32> {
+        let table = match self.kind {
+            Kind::Sbcs(table) | Kind::Mixed { sbcs: table, .. } => table,
+            Kind::Pure { .. } => return None,
+        };
+        if matches!(byte, SO | SI) {
+            return Some(u32::from(byte));
         }
+        if matches!(self.kind, Kind::Mixed { .. })
+            && matches!(self.ccsid, 930 | 939)
+            && byte == 0xe1
+        {
+            return Some(0x20ac);
+        }
+        Some(table.decode(byte))
+    }
+    /// The inverse scalar delta is shared with both encoders while retaining the table's existing preferred-byte choices.
+    fn sbcs_byte(&self, scalar: u32) -> Option<u8> {
+        let table = match self.kind {
+            Kind::Sbcs(table) | Kind::Mixed { sbcs: table, .. } => table,
+            Kind::Pure { .. } => return None,
+        };
+        if matches!(scalar, 0x0e | 0x0f) {
+            return u8::try_from(scalar).ok();
+        }
+        if matches!(self.kind, Kind::Mixed { .. })
+            && matches!(self.ccsid, 930 | 939)
+            && scalar == 0x20ac
+        {
+            return Some(0xe1);
+        }
+        table
+            .encode
+            .get(scalar)
+            .and_then(|byte| u8::try_from(byte).ok())
     }
 
     /// DBCS pairを数値へ変換する。未知pairはFFFD、SBCS codecはNone。
@@ -213,22 +247,12 @@ impl Codec {
     }
     /// Dense SBCS tables use FFFD for replacement positions; strict consumers reject those, while sparse pairs retain actual membership.
     pub(crate) fn single_scalar(&self, byte: u8) -> Option<u32> {
-        match self.kind {
-            Kind::Sbcs(table) | Kind::Mixed { sbcs: table, .. } => {
-                Some(table.decode(byte)).filter(|scalar| *scalar != 0xfffd)
-            }
-            Kind::Pure { .. } => None,
-        }
+        self.sbcs_scalar(byte).filter(|scalar| *scalar != 0xfffd)
     }
     /// Share the existing SBCS-first encode preference without allocating or reconstructing reverse tables.
     pub(crate) fn scalar_bytes(&self, scalar: u32) -> Option<ScalarBytes> {
-        match self.kind {
-            Kind::Sbcs(table) | Kind::Mixed { sbcs: table, .. } => {
-                if let Some(byte) = table.encode.get(scalar) {
-                    return Some(ScalarBytes::Single(u8::try_from(byte).ok()?));
-                }
-            }
-            Kind::Pure { .. } => {}
+        if let Some(byte) = self.sbcs_byte(scalar) {
+            return Some(ScalarBytes::Single(byte));
         }
         self.encode_dbcs_char(scalar)
             .map(|pair| ScalarBytes::Pair(pair.to_be_bytes()))
@@ -253,8 +277,8 @@ impl Codec {
 
     /// 一callで完結する復号。不完全な末尾pairもFFFDで可視化し、情報を黙殺しない。
     pub fn decode(&self, bytes: &[u8]) -> Vec<u16> {
-        if let Kind::Sbcs(table) = self.kind {
-            return bytes.iter().map(|b| table.decode(*b) as u16).collect();
+        if self.mode() == CodecMode::Sbcs {
+            return bytes.iter().map(|b| self.decode_byte(*b) as u16).collect();
         }
         if let Kind::Pure { .. } = self.kind {
             let mut out = Vec::new();
@@ -273,16 +297,14 @@ impl Codec {
         while pos < bytes.len() {
             let b = bytes[pos];
             pos += 1;
-            match b {
-                SO => {
-                    dbcs = true;
-                    continue;
-                }
-                SI => {
-                    dbcs = false;
-                    continue;
-                }
-                _ => {}
+            // Only the entering control belongs to SBCS and only the leaving control belongs to DBCS.
+            if !dbcs && b == SO {
+                dbcs = true;
+                continue;
+            }
+            if dbcs && b == SI {
+                dbcs = false;
+                continue;
             }
             if dbcs {
                 let Some(&b2) = bytes.get(pos) else {
@@ -290,7 +312,7 @@ impl Codec {
                     break;
                 };
                 pos += 1;
-                // pair後半のSO/SIはdata。先頭位置でだけshiftを解釈する。
+                // pair後半のSO/SIはdata。先頭では現在modeの制御だけを解釈する。
                 append_code_point(&mut out, self.decode_dbcs_pair(b, b2).unwrap());
             } else {
                 out.push(self.decode_byte(b) as u16);
@@ -301,14 +323,14 @@ impl Codec {
 
     /// UTF16を符号化し、どのcodecでも一scalar（不正unitは各一つ）ごとに置換を数える。
     pub fn encode(&self, units: &[u16]) -> Encoded {
-        if let Kind::Sbcs(table) = self.kind {
+        if self.mode() == CodecMode::Sbcs {
             let mut result = Encoded {
                 bytes: Vec::with_capacity(units.len()),
                 substituted: 0,
             };
             for cp in code_points(units) {
-                match table.encode.get(cp) {
-                    Some(b) => result.bytes.push(b as u8),
+                match self.sbcs_byte(cp) {
+                    Some(b) => result.bytes.push(b),
                     None => {
                         result.bytes.push(0x3f);
                         result.substituted += 1;
@@ -331,21 +353,18 @@ impl Codec {
             }
             return result;
         }
-        let Kind::Mixed { sbcs, .. } = self.kind else {
-            unreachable!()
-        };
         let mut result = Encoded {
             bytes: Vec::new(),
             substituted: 0,
         };
         let mut dbcs = false;
         for cp in code_points(units) {
-            if let Some(b) = sbcs.encode.get(cp) {
+            if let Some(b) = self.sbcs_byte(cp) {
                 if dbcs {
                     result.bytes.push(SI);
                     dbcs = false;
                 }
-                result.bytes.push(b as u8);
+                result.bytes.push(b);
             } else if let Some(pair) = self.encode_dbcs_char(cp) {
                 if !dbcs {
                     result.bytes.push(SO);

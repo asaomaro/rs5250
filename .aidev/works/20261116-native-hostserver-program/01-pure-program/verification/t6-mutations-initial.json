@@ -1,0 +1,43 @@
+{
+  "planned": 7,
+  "detected": 6,
+  "source_restored": true,
+  "results": [
+    {
+      "mutation": "euro_decode_removed",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "euro_encode_removed",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "literal_control_decode_removed",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "literal_control_encode_removed",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "si_ignores_mode",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "so_ignores_mode",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "pure_sbcs_euro_inherits_mixed",
+      "exit": 0,
+      "behavioral_test_failed": false
+    }
+  ],
+  "scope": "Initial final mutation was equivalent: the unchanged Mixed guard still excluded pure SBCS; discarded as ineffective and redesigned. Six behavioral failures and the one survivor are retained, not claimed as seven detected."
+}

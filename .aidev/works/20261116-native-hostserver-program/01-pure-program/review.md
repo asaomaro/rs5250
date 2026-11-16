@@ -3,3 +3,7 @@
 ## タスク点検ログ
 
 - T1 R1: CHECK ok / FINDINGS 0（delegated）。対象はstrict API/private codec helper/strictとallocation試験。一次Source照合はrootの別観測、既存Codec補正T6は未実装の次taskとして区別。指摘0を正式review合格へ読み替えない。
+
+- T6 R1 [must]: 共有Euro補正が端末表示にも波及する境界の記録が不足し既存回帰が失敗した。D5と公開表示契約に情報保持の例外を記し、元HOD観測を保持したまま930/939 E1の2例を明示assertへ同期した — 根拠: codec.rs::sbcs_scalar、text.rs::byte_text、text_tests.rs::all_full_unicode_bytes_match_current_scalar_rules [conv:-]
+
+- T6 R2: CHECK ok / FINDINGS 0（delegated）。意図した表示差と元の観測を同時assertする修正を含むT6差分を再点検した

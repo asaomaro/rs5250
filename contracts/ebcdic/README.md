@@ -28,3 +28,10 @@ python3 scripts/generate-ebcdic-tables.py /path/to/ucm /tmp/new-mbcs-tables
 [metadata-mbcs.json](../../crates/ebcdic/src/data/metadata-mbcs.json)にsource hash/方向/asset/generator hashがあります。表は昇順u32 LE key/value、byte sequence keyは長さとBE byte値を組み合わせます。Unicode/IBMの通知と出所を維持し、vendor codeやUCM原文を同梱しません。
 
 旧全byte/pair件数・Node/ICU版・切詰め結果の記録は履歴です。303補助文字の完全保持など、必要なmapping事実はnative試験で維持します。932の実ホスト/ACS経由は未確認です。
+
+
+## ACSの有効scalarとmixed state
+
+[acs-scalar-shift.json](acs-scalar-shift.json)は実ACS同梱jt400へ独立helperから与えた合成scalar/byte/shiftの数値事実です。Sourceの名前/構造やcreativeなcode/table表現をコピーせず、2fresh JVMの一致とscopeを記録しています。通常試験はこのJSONだけを使い、ACS/Java/Nodeを起動しません。以前のUCM数値基準も保持し、有効SO/SI・mixed Euroの差だけを明示したoracleで訂正します。Sourceが未知byteをSUBへ潰す箇所まで一律に模倣せず、raw未知値の可視化/strict拒否を維持します。
+
+HOD CodePageの表示置換・raw HOD stream converterの例外とhostserver converterの結果は同一ではありません。比較根拠は[子work verification](../../.aidev/works/20261116-native-hostserver-program/01-pure-program/verification/t6-hod-scalar-source.json)です。DBCS全表やACS全設定・実機全体の一致をこの資料から宣言しません。

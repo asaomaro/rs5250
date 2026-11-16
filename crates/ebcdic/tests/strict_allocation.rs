@@ -44,12 +44,12 @@ fn count_emit_and_atomic_failures_allocate_nothing_in_any_supported_family() {
         StrictCodec::new(939).unwrap(),
         StrictCodec::new(16684).unwrap(),
     ];
-    let text = ["A", "A", "A", "一", "一"];
+    let text = ["A", "A", "A", "€\u{f}一", "一"];
     let bytes: [&[u8]; 5] = [
         &[65],
         &[0, 65],
         &[0xc1],
-        &[14, 0x45, 0x41, 15],
+        &[0xe1, 15, 14, 0x45, 0x41, 15],
         &[0x45, 0x41],
     ];
     let mut output = [[0xa5; 32]; 5];
