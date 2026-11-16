@@ -167,3 +167,15 @@
 - 決定: F11の数値をtests/dataの単一ownerへ移し、元workには来歴/hashだけを保持する。公開loopback8/private4の追加で全81試験、pure54試験。Windowsの同81試験とNode無しreplayは成功した。Sourceの48条件/4終了行は試験件数へ加算しない
 - 理由 / 代替案: KDFで初めて判明するDES非適合passwordはローカルInvalidConfig/Authenticate/NotSentとし、受信InvalidFrameへ混同しない。秘密はsend完了後、reply待機前にdropする。getrandom readinessは同期prepareで消去し、接続seedとして使い回さない
 - 影響: T4固有の12変異は全てcompile後のruntime失敗で検出しbyte復元した。実機認証はT7、通常試験は合成loopbackだけ。正式test/reviewは未実施
+
+## D29: 反証試験の準備で構造説明を実際の所有型へ同期する
+- 背景: rootがT5のmulti-reply/counter試験を準備する際、architectureの古いhealthy flag/StreamLease型表記が残っていると確認した。実装はT3からOptionと局所所有による同じ寿命規則である
+- 決定: architectureを現物のbegin局所stream→Exchange→next_frame局所streamと明示finishへ同期し、別flagの存在という誤った事実主張を削除する。API/要件/所有規則は変わらない
+- 理由 / 代替案: 存在しない型/flagを追加して文書へ合わせず、Some/None単一の真実を保つ。上流doccheckは2round済みのため追加せず、正式reviewへ渡す
+- 影響: 文書の予定外照合1を加えcoding累計9。T5でconsumerを通した反証試験を追加し、既存T3/T4試験は追加coverageとして数えない
+
+## D30: T5は既存規則を変えず、実consumer経由の異常系を反証する
+- 背景: T3/T4で部分write注入・DNS cap・CA count・予算境界は確認済みだが、多返答の成功後再利用やcounter枯渇、期限切れTLS、認証中断のconsumer確認が残っていた
+- 決定: private6/public2の8試験を追加し、Linux/Windows各89試験とWindows Node無しreplayが成功した。追加試験向け6変異は全てcompile後runtime検出、byte復元した。T5 R1独立点検は指摘0
+- 理由 / 代替案: aggregateは事前課金したBudgetと実socketのheaderで次body前の拒否を確かめ、32MiB payloadを実送受信したとは主張しない。64frameまでは実受信し65番目headerだけで拒否する。TLS期限切れは既存の独自合成fixtureを使う
+- 影響: 本体の規則/API変更無し。T3/T4の同一試験や変異と累計unique coverageを水増ししない。認証中断後のpeer EOF/有限時間retry無しを確認、remote業務完了/実機TLS/macは未確認のまま

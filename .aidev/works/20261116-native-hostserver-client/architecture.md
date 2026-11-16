@@ -33,7 +33,7 @@ flowchart TD
 ## インターフェース / データモデル
 - public APIとcapの正典はdesign「インターフェース」「エラー処理」。Client::attributes/verify_signon/connect、Connection::metadata/closeを実装する。公開Connectionを直接newできずstream/credentialsを外へ渡さない
 - prepared configはCA/DNS/OS RNG readiness準備済みで秘密無し。準備確認の8byteは消去しcacheせず、bootstrapごとにfresh seedを生成する。network callごとにoverall deadlineとLookupScopeを生成し、Clientの生存期間にlookupを引き延ばさない
-- FramedConnectionはOption<Stream>、service/server ID、counter、healthy flagを持つ。StreamLeaseへtakeした後、error/cancel時にNoneを保つ。LeaseのDropはstreamを捨て、明示commitだけが親へ戻せる
+- FramedConnectionはOption<Stream>、server ID、counter、limitsを持つ。別のhealthy flagは持たず、streamのSome/Noneが使用可否の真実となる。beginの局所stream→Exchange→next_frame futureの局所streamへtakeし、error/cancel時は所有streamをdropしてNoneを保つ。明示finishだけが親へ戻せる
 - Exchangeは開始時に1leaseを受け取る。`next_frame`がさらに一時leaseへtakeし、完成frameを返す正常経路だけExchangeへ戻す。このfutureだけdropしてもstreamは残らない。Exchange::finishだけがFramedConnectionへ戻せる。送信factory失敗/予算超過もclose
 - 初回raw bootstrap/EndJobはcorrelation0。verify signonはnormal counter1、general service seed/start0の後もnormal counterは1開始。normal counterはcheckedで枯渇を拒否し、closeは独立したraw0で消費しない（research F11/D21）
 - 受信済みSecretBytesはExchangeの完成frameとしてcodecに渡す。H0 reply型が所有するためtransportのborrowは残らない。ConnectionはStartServiceReplyだけ保持しCredentialsを保持しない

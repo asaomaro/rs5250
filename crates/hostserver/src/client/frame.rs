@@ -168,4 +168,58 @@ mod tests {
             K::Limit
         );
     }
+    /// Precharge prior aggregate cost, then pass real headers through receive without allocating a 32MiB test payload.
+    #[tokio::test]
+    async fn aggregate_limit_is_enforced_by_real_receive_before_the_next_body() {
+        use std::time::Duration;
+        use tokio::net::{TcpListener, TcpStream};
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let client = TcpStream::connect(listener.local_addr().unwrap())
+            .await
+            .unwrap();
+        let (mut peer, _) = listener.accept().await.unwrap();
+        let task = tokio::spawn(async move {
+            let mut header = [0u8; 20];
+            header[..4].copy_from_slice(&20u32.to_be_bytes());
+            header[6..8].copy_from_slice(&0xe009u16.to_be_bytes());
+            peer.write_all(&header).await.unwrap();
+            header[..4].copy_from_slice(&21u32.to_be_bytes());
+            peer.write_all(&header).await.unwrap();
+            let mut byte = [0; 1];
+            let closed = tokio::time::timeout(Duration::from_secs(3), peer.read(&mut byte))
+                .await
+                .unwrap();
+            assert!(matches!(closed, Ok(0)) || closed.is_err());
+        });
+        let mut budget = Budget::new();
+        budget
+            .receive(33_554_412, Phase::Exchange, Delivery::PossiblySent)
+            .unwrap();
+        let mut stream = Stream::Plain(client);
+        let limits = WireLimits::default();
+        let deadline = Deadline::after(Duration::from_secs(3));
+        let expected = || Expectation {
+            server: 0xe009,
+            correlation: 0,
+            phase: Phase::Exchange,
+        };
+        assert_eq!(
+            receive(&mut stream, expected(), limits, &mut budget, deadline)
+                .await
+                .unwrap()
+                .len(),
+            20
+        );
+        let error = tokio::time::timeout(
+            Duration::from_secs(1),
+            receive(&mut stream, expected(), limits, &mut budget, deadline),
+        )
+        .await
+        .unwrap()
+        .unwrap_err();
+        assert_eq!(error.kind(), K::Limit);
+        assert_eq!(error.delivery(), Delivery::PossiblySent);
+        drop(stream);
+        task.await.unwrap();
+    }
 }

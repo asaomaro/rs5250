@@ -35,7 +35,7 @@
       依存: T3
       AC: AC1, AC2, AC3, AC4, AC5
       検証: 同期prepareのRNG readiness/取得値消去とfresh seed/失敗、level0..4をH0に接続、各service/frame/corr/host RC/metadata、factor能力はsigned VRM>0x00070500または明示AAF=trueを48数値で確認しunknown/falseは拒否、Signon auth1/EndJob raw0とgeneral属性seed付き→別service seed/start0→通常counter1、全EndJob0を4原典数値で確認、close4種/no replyとsocket-only3種、最初のpeer IP固定/元hostのTLS検証名維持、Credentials非保持/非Clone/再送無し、loopback限定で副作用無し
-- [ ] T5: 部分通信・取消・多返答・予算・TLS異常系を反証試験で固める
+- [x] T5: 部分通信・取消・多返答・予算・TLS異常系を反証試験で固める
       対象: `src/client/{dns,transport,frame,connection,bootstrap}.rs` private試験、`tests/client_failures.rs`, 合成TLS fixture / 根拠: design検証/異常系、architecture lease/Exchange、research F8/F10
       依存: T4
       AC: AC2, AC3, AC4, AC5

@@ -1,0 +1,53 @@
+{
+  "scope": "T5 added consumer regressions; same rule mutations checked against newly integrated tests, not cumulative unique mutation coverage with T3",
+  "platform": "linux-wsl",
+  "mutations": [
+    {
+      "mutation": "normal_counter_must_advance",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "counter_must_not_wrap",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "encoder_failure_must_poison",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "finish_rejects_missing_lease",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "receive_must_charge_budget_before_body",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "sixty_four_frame_limit_through_exchange",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    }
+  ],
+  "restored_bytes": true,
+  "source_sha256": {
+    "connection.rs": "168736dd00a7e8d68e20d49b23a86b1fc0584a5e45b16b9761c5e9431579f8c3",
+    "frame.rs": "ca5c10c25a8cb63ef1a56793a22f0b4897a88cbfbe1e3b1df646312c35e9fac2"
+  }
+}

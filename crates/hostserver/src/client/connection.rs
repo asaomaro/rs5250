@@ -328,4 +328,266 @@ mod tests {
         assert!(connection.stream.is_none());
         peer_task.await.unwrap();
     }
+    /// Small independent generic frames include non-TLV body bytes, so transport cannot assume service parameter layout.
+    fn reply(correlation: u32, body: &[u8]) -> Vec<u8> {
+        let mut bytes = vec![
+            0, 0, 0, 0, 0, 0, 224, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 240, 3,
+        ];
+        bytes[..4].copy_from_slice(&((20 + body.len()) as u32).to_be_bytes());
+        bytes[12..16].copy_from_slice(&correlation.to_be_bytes());
+        bytes.extend_from_slice(body);
+        bytes
+    }
+    /// Consume the complete synthetic request while checking the correlation independently of the client factory.
+    async fn read_request(peer: &mut TcpStream, correlation: u32) -> Vec<u8> {
+        tokio::time::timeout(Duration::from_secs(3), async {
+            let mut header = [0; 20];
+            peer.read_exact(&mut header).await.unwrap();
+            assert_eq!(
+                u32::from_be_bytes(header[12..16].try_into().unwrap()),
+                correlation
+            );
+            let len = u32::from_be_bytes(header[..4].try_into().unwrap()) as usize;
+            assert!((20..=128).contains(&len));
+            let mut bytes = header.to_vec();
+            bytes.resize(len, 0);
+            peer.read_exact(&mut bytes[20..]).await.unwrap();
+            bytes
+        })
+        .await
+        .unwrap()
+    }
+    /// A poisoned conversation must disappear at the peer, not only from an internal Option.
+    async fn peer_closed(peer: &mut TcpStream) {
+        let mut byte = [0; 1];
+        let result = tokio::time::timeout(Duration::from_secs(3), peer.read(&mut byte))
+            .await
+            .unwrap();
+        assert!(matches!(result, Ok(0)) || result.is_err());
+    }
+    #[tokio::test]
+    async fn multiple_reply_frames_require_explicit_finish_before_the_next_normal_correlation() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let client = TcpStream::connect(listener.local_addr().unwrap())
+            .await
+            .unwrap();
+        let (mut peer, _) = listener.accept().await.unwrap();
+        let task = tokio::spawn(async move {
+            read_request(&mut peer, 1).await;
+            let mut bytes = reply(1, &[0x81]);
+            bytes.extend_from_slice(&reply(1, &[0x82, 0x83]));
+            peer.write_all(&bytes).await.unwrap();
+            read_request(&mut peer, 2).await;
+            peer.write_all(&reply(2, &[0x84])).await.unwrap();
+            peer_closed(&mut peer).await;
+        });
+        let limits = WireLimits::default();
+        let mut connection = FramedConnection::new(Stream::Plain(client), 0xe009, limits);
+        let mut exchange = connection
+            .begin_exchange(
+                |c| encode_signon_attributes(None, c, limits),
+                Deadline::after(Duration::from_secs(3)),
+                Phase::Exchange,
+            )
+            .await
+            .unwrap();
+        let first = exchange.next_frame().await.unwrap();
+        assert!(first.expose()[20..] == [0x81]);
+        drop(first);
+        let second = exchange.next_frame().await.unwrap();
+        assert!(second.expose()[20..] == [0x82, 0x83]);
+        drop(second);
+        exchange.finish().unwrap();
+        let mut exchange = connection
+            .begin_exchange(
+                |c| encode_signon_attributes(None, c, limits),
+                Deadline::after(Duration::from_secs(3)),
+                Phase::Exchange,
+            )
+            .await
+            .unwrap();
+        assert!(exchange.next_frame().await.unwrap().expose()[20..] == [0x84]);
+        exchange.finish().unwrap();
+        drop(connection);
+        task.await.unwrap();
+    }
+    #[tokio::test]
+    async fn uncompleted_or_failed_multi_reply_exchange_cannot_return_a_socket_for_reuse() {
+        for foreign in [false, true] {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let client = TcpStream::connect(listener.local_addr().unwrap())
+                .await
+                .unwrap();
+            let (mut peer, _) = listener.accept().await.unwrap();
+            let task = tokio::spawn(async move {
+                read_request(&mut peer, 1).await;
+                peer.write_all(&reply(1, &[])).await.unwrap();
+                if foreign {
+                    peer.write_all(&reply(99, &[])).await.unwrap();
+                }
+                peer_closed(&mut peer).await;
+            });
+            let limits = WireLimits::default();
+            let mut connection = FramedConnection::new(Stream::Plain(client), 0xe009, limits);
+            let mut exchange = connection
+                .begin_exchange(
+                    |c| encode_signon_attributes(None, c, limits),
+                    Deadline::after(Duration::from_secs(3)),
+                    Phase::Exchange,
+                )
+                .await
+                .unwrap();
+            exchange.next_frame().await.unwrap();
+            if foreign {
+                let error = exchange.next_frame().await.unwrap_err();
+                assert_eq!(error.kind(), K::CorrelationMismatch);
+                assert_eq!(error.delivery(), Delivery::PossiblySent);
+                assert_eq!(exchange.finish().unwrap_err().kind(), K::Closed);
+            } else {
+                drop(exchange);
+            }
+            assert!(connection.stream.is_none());
+            let called = std::cell::Cell::new(false);
+            let result = connection
+                .begin_exchange(
+                    |c| {
+                        called.set(true);
+                        encode_signon_attributes(None, c, limits)
+                    },
+                    Deadline::after(Duration::from_secs(3)),
+                    Phase::Exchange,
+                )
+                .await;
+            match result {
+                Err(e) => assert_eq!(e.kind(), K::Closed),
+                Ok(_) => panic!("poisoned stream was reused"),
+            }
+            assert!(!called.get());
+            task.await.unwrap();
+        }
+    }
+    #[tokio::test]
+    async fn counter_exhaustion_and_encoder_failure_close_before_any_request_bytes() {
+        for exhausted in [false, true] {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let client = TcpStream::connect(listener.local_addr().unwrap())
+                .await
+                .unwrap();
+            let (mut peer, _) = listener.accept().await.unwrap();
+            let task = tokio::spawn(async move {
+                peer_closed(&mut peer).await;
+            });
+            let mut connection =
+                FramedConnection::new(Stream::Plain(client), 0xe009, WireLimits::default());
+            if exhausted {
+                connection.next = u32::MAX;
+            }
+            let called = std::cell::Cell::new(false);
+            let result = connection
+                .begin_exchange(
+                    |_| {
+                        called.set(true);
+                        Err(crate::error::Error::new(
+                            crate::error::ErrorKind::InvalidField,
+                        ))
+                    },
+                    Deadline::after(Duration::from_secs(3)),
+                    Phase::Exchange,
+                )
+                .await;
+            let error = match result {
+                Err(e) => e,
+                Ok(_) => panic!("failed request factory was accepted"),
+            };
+            assert_eq!(
+                error.kind(),
+                if exhausted { K::Limit } else { K::InvalidFrame }
+            );
+            assert_eq!(error.delivery(), Delivery::NotSent);
+            assert_eq!(called.get(), !exhausted);
+            assert!(connection.stream.is_none());
+            task.await.unwrap();
+        }
+    }
+    #[tokio::test]
+    async fn raw_bootstrap_and_fresh_close_work_even_when_normal_counter_is_exhausted() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let client = TcpStream::connect(listener.local_addr().unwrap())
+            .await
+            .unwrap();
+        let (mut peer, _) = listener.accept().await.unwrap();
+        let task = tokio::spawn(async move {
+            read_request(&mut peer, 0).await;
+            peer.write_all(&reply(0, &[])).await.unwrap();
+            let close = read_request(&mut peer, 0).await;
+            assert!(close.len() == 20 && close[18..20] == [0x70, 0x06]);
+            peer_closed(&mut peer).await;
+        });
+        let limits = WireLimits::default();
+        let mut connection = FramedConnection::new(Stream::Plain(client), 0xe009, limits);
+        connection.next = u32::MAX;
+        let mut exchange = connection
+            .begin_raw(
+                0,
+                |c| encode_signon_attributes(None, c, limits),
+                Deadline::after(Duration::from_secs(3)),
+                Phase::Attributes,
+            )
+            .await
+            .unwrap();
+        exchange.next_frame().await.unwrap();
+        exchange.finish().unwrap();
+        assert_eq!(connection.next, u32::MAX);
+        connection
+            .close(
+                Some(crate::handshake::CloseService::Signon),
+                Deadline::after(Duration::from_secs(3)),
+            )
+            .await
+            .unwrap();
+        assert_eq!(connection.next, u32::MAX);
+        assert!(connection.stream.is_none());
+        task.await.unwrap();
+    }
+    #[tokio::test]
+    async fn sixty_fifth_reply_is_rejected_from_header_before_waiting_for_its_missing_body() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let client = TcpStream::connect(listener.local_addr().unwrap())
+            .await
+            .unwrap();
+        let (mut peer, _) = listener.accept().await.unwrap();
+        let task = tokio::spawn(async move {
+            read_request(&mut peer, 1).await;
+            for _ in 0..64 {
+                peer.write_all(&reply(1, &[])).await.unwrap();
+            }
+            let mut header = reply(1, &[]);
+            header[..4].copy_from_slice(&21u32.to_be_bytes());
+            peer.write_all(&header).await.unwrap();
+            // No 65th body byte is sent. A late guard would wait rather than return Limit.
+            peer_closed(&mut peer).await;
+        });
+        let limits = WireLimits::default();
+        let mut connection = FramedConnection::new(Stream::Plain(client), 0xe009, limits);
+        let mut exchange = connection
+            .begin_exchange(
+                |c| encode_signon_attributes(None, c, limits),
+                Deadline::after(Duration::from_secs(3)),
+                Phase::Exchange,
+            )
+            .await
+            .unwrap();
+        for _ in 0..64 {
+            assert_eq!(exchange.next_frame().await.unwrap().len(), 20);
+        }
+        let error = tokio::time::timeout(Duration::from_secs(1), exchange.next_frame())
+            .await
+            .unwrap()
+            .unwrap_err();
+        assert_eq!(error.kind(), K::Limit);
+        assert_eq!(error.delivery(), Delivery::PossiblySent);
+        assert_eq!(exchange.finish().unwrap_err().kind(), K::Closed);
+        assert!(connection.stream.is_none());
+        task.await.unwrap();
+    }
 }
