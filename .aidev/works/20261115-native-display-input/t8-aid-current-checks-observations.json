@@ -1,0 +1,15 @@
+{
+  "fixture": "crates/tn5250/tests/data/display-aid-current-checks.json",
+  "rows": 40,
+  "repeat_equal": true,
+  "sha256": "6243b69cd2f91d5aecedcfd1599079b96d22d819094988c675c9a69ebccc31cd",
+  "scope": "Synthetic ccsid37, 4 current-field modes x5 AIDs x2 entry routes; two fresh JVM repetitions. No communication or timing/host/GUI claim.",
+  "setup": "Each row initial_body followed by seed Character1 through keyDown, then current AID via keyDown or processAIDCode. F1 SOH PF bit enabled. Other AIDs PA1/PA2/PA3/Print. Source header/EOR tail only transport-owner output.",
+  "modes": [
+    "modified mandatory fill ->20",
+    "modified rightzero not exit-ready ->32",
+    "modified explicit FIELD_EXIT_REQUIRED only not exit-ready ->normal reply",
+    "modified Mod10 invalid ->21"
+  ],
+  "discarded_setup": "First probe without a real character retained exit_ready=true from host declarations and could not distinguish32. Discarded; canonical rows include seed and before.exit_ready=false."
+}

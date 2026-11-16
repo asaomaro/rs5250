@@ -266,3 +266,61 @@ Source PSはSO lookbehind後のn-1をFFT.previousへ渡す。一方nativeの共�
 - Source processDupFMのn3（書込先）とcursorをrootが再読。F83/84ではOpenの先頭外で25になる行しか無かったため、許可位置を32行・2JVM/keyDown-helperで追認。CCSID939/1399、Unicode無/有、empty/seed一、FM/Dup。`t7-open-control-observations.json`
 - HostSOがstart2にあるOpenでは操作cursorは3だが、書込先はfield start2。FMはHost1Eを2へ書き、元cursor+1の4へ進む。後続のwide pairを残す。Dupはfield start2から末尾までHost1Cで埋め次欄へ進む。先頭SOを誤って残すnative planはwireの制御位置を変える
 - Unicode seed一のFMはSourceが片割れroleを残す。D7/D37のnative whole-glyph置換を維持し、この4行を通常Sourceのplane完全一致へ混ぜない。他の28行と区別する
+
+## F95: T8のdispatcher・AID・Resetの一次再読
+
+- rootがPS5250.keyDown235–540/processAID541–626/setErrorCode631、ECLPS.reset bytecode12716、PS clearErrorMode/clearSysreqMode/clearErrorDuringSysreqMode877–913、FFT mandatory339–362/cursor-to-input648–750、DSsendAid2580–2740を現物で再読した。以下は原典で確定した手順であり、新しい実機合格ではない
+- locked例外はerror_mode時のReset、Insert、SysReq、Attn。TestRequestは別のkey63694でありlocked例外ではない。help中はReset/arrowsだけhelp解除とmessage subset復帰、他は早期抑止。error_mode中の文字/編集系はAlarmだけで早期抑止し、他の入力はHelpを除いてerror/messageを解除して進む
+- dispatchへ到達したnoncharはfield_exited=false。lock/help/errorの早期returnはこのfooterを通らない。processed時だけcursor_move_inputを実行してhintをclear。通常AID/Insertはprocessed=false、Resetはtrue、global mandatory entry違反のcursor移動はprocessed=true
+- AID検査はcurrent mandatory20→modified signed/right-zero/right-blank未完了32（explicit exit bit単独を含めない。F101で再確認）→modulus21→global mandatory entry7。SOH-PFはglobal7だけを免除する。検査全体をskipする通常codeは3D/F8/F3/BDとhigh priority F2/FB。PA/Printのprefix-only送信と検査免除を混同しない
+- READ無し通常AIDはpendingへ保持してlock、READ有りは既存serializerで返信しpending_read/read_pendingだけ解除。pending_aidはqueued footer側でclearする。Attnはflag1=40/op0/empty・lock維持、TestRequestはflag1=02/op0/empty・lock、operator/errorはflag1=01/op0/two bytes・lock維持。SysReqはT9までnative明示未対応
+- Reset自身はinsert=false、許可されlockedならunlock。help/messageの解除は先行gate/PS helperのsubset。現在のcursor/master/ready/hintを初期値へ再生成しない。message無しのoperator help解除をNotAwaitingMessageにしない
+- WEC initKeyboardはerror_mode=trueではunlockし、後続WTDが無ければnative Pending無しのmessage状態になる。従ってHostErrorによるAlarm抑止は実際に到達可能であり、Locked/AwaitingHelpと別の理由が必要
+
+
+### F96: T8 ErrorText・SOH-PF・cursor-to-inputの独立合成観測
+
+- rootが現物DS5250.processWriteErrorCode/sendAid/isSOH_PF、PS5250.performMandatoryEnterFieldCheck、FFT5250.moveCursorToInput/scanCursorable/addFieldToFFT、Field5250 constructorを開いた。自作probeを別々のfresh JVMで2回実行し、ErrorText24行、mandatory8行、footer128行の各JSONが完全一致した。合計160はSource観測行でありnativeテスト合格数ではない。fixtureはcrates配下だけが値の所有元で、`t8-primary-observations.json`に条件・hash・除外を残した
+- WECはleading ICの3byte、その後の属性1byteを除き4byteをcapture。通常受信経路は短い1/2/3byteを0で補う。直接exact-array経路では部分上書き後例外になるためnative目標から除外。extendedの位置範囲はcaptureのIC/属性除外規則を変えず、先頭ESCでは旧ErrorTextを保持する。途中ESCから次commandまで読むSource挙動はbounded native所有に持ち込まない
+- Helpはerror表示を解除してからErrorTextのlow nibble pairをflag1=1/op0で返す。messageとErrorTextの寿命は別であり、解除時に4byteを消すと返信が変わる。全四桁payloadは通常/IC/属性/extendedで別経路一致、短いSource例外と後続command盲読は区別した
+- mandatory start2+未入力+master=trueでは7/cursor2/processed=true。SOH-PF F1はbyte7 bit0で、検査helperによるcursor2/processed=trueが残り、7の代わりにprefix-only F1を送る。maskを見てhelper全体をskipしてはならない
+- Source public FFT APIへattribute位置-1を与えるとstart0fieldは受理されるが、mandatory helperは返値0を未検出と混同する。nativeはOptionで違反位置0を保持する。wire SF末尾wrapによるprobeはfieldを作れず除外したため、この観測は内部API合成であってhost/live受理を証明しない
+- SOH cursor_move_input有無×4方向×8位置×public keyDown/primitive+footerの128行はcursor/processed/hintが別経路で一致。入力field外のtargetは同row候補から表順に走査し、垂直は同row左右候補の距離tieを右にする。processed時のfooterはhintをclearし、通常narrow矢印helper単体と寿命が異なる
+- 初回probeの必要プロパティ不足・後続WTDのcontention待ちは計測器の不備として破棄し、プロパティを既存own harnessと揃え、待ちは所有workerをHelpで解除した。通信・credentials・時間/速度・host合格の測定は行っていない
+
+
+### F97: lock/error/helpの優先順を72合成入力で再確認
+
+- 同じSource現物のkeyDownへnormal/locked/WEC/WEC+locked/operator-help/operator-help+lockedの6状態×12入力を与え、fresh JVM2回の72行が一致。`display-input-gates.json`だけが値を所有し、`t8-gate-observations.json`にhash/条件を記す。これは同一dispatcherの反復であり、別入口の裏づけはF96と既存sequence/entry観測へ分離する
+- locked&&!error_modeではResetも抑止される。error_mode+lockedではResetがunlockしてerrorを解除する。Insert/Attnはlockを保ったままerrorを解除し得るため、その次のResetが抑止される組合せを許す。locked gateはhelp gateより先である
+- unlocked operator-helpではReset/方向だけ解除して続行し、Insert/Attnを含む他入力はhelpを維持して送信しない。WEC error表示中の文字/Delete/Eraseはerrorを維持して早期returnする。Alarmはこのprobeのcapture対象外で、原典keyDownの手順から確認した効果である
+- 72はSource観測行数でありnative pass数ではない。速度・実機・Session・GUIの合格へ広げない
+
+
+### F98: 空rowを跨ぐvertical footerは最初のflat targetを距離基準に保つ
+
+- F95/F96の「同rowの左右候補比較」という説明だけでは、候補rowが変わった後の距離基準が省略されていた。rootがFFT5250.upDownInput696–721を再読し、候補rowを進めても引数nが変わらないことを確認した。candidateの左右位置との比較は元のflat targetを用いるsigned差で、各候補rowの同columnへ基準を移さない
+- F96のfooter setupからfield164を除き、cursor326/486/1919×4方向×enabled2×entry2の48行をfresh JVM2回で取得し完全一致。publicとprimitive+footer間もcursor/processed/hintが一致。値は`display-cursor-input-gap-footer.json`単一所有、条件/hashは`t8-footer-gap-observations.json`
+- Up前cursor326はtarget246(row3col6)となり、空rowを経てrow1のleft85/right90を比較し90へ移る。候補rowの距離へ直すと85になりACSと違う。cursor486 Upも90。nativeはSourceの有効範囲内の手順へ合わせ、これを勝手なnearest改善にしない
+- この48行は新しいnative pass数ではない。F96の160とF97の72はその時点の独立観測数のまま保ち、T8新規Source観測累計は280行となる
+
+
+### F99: narrow左右はwide hintを触らない
+
+- rootがECLPS.moveCursorの実bytecode12962以降を開き、PC35–50の分岐を確認。DBCSsessionまたはisUnicodeFieldLengthEnforced(cursor)のwide branchだけ左右でhint0を書く（PC193/282）。narrow branch PC521以降の左右552/590はcursorだけを書き、hintを変更しない
+- F96/F98の2fresh JVM×keyDown/direct+footerのnarrow観測176行も、SOH未指定では4方向すべてhint83を保持する。native初回実装の左右Noneとは矛盾するため、旧D36の無条件左右clear主張をD44で撤回。Source値を書き換えたり期待値を弱めず、実装を訂正する
+
+### F100: 同じoperator拒否でも実行stageでprocessedが異なる
+
+- rootがPS5250.processBackspace3833–3886/Delete4219–4360/EraseEOF4373–4388/EraseField4472–4483/DupFM4040–4137/FieldPlusMinusAndExit4142–4217/CharKeyStroke744–823を現物再読し、自作probe16行をfresh JVM2回で反復、完全一致した。fixture単一所有は`display-input-processed.json`、条件/hashは`t8-processed-observations.json`
+- 欄外Delete/Backspace/EraseEOFはoperator5でもprocessed=false/hint83。EraseFieldの同じoperator5はprocessed=trueでSOH footer有効時hint0。FieldExitのmandatory-entry33とDup許可25はprocessed=false
+- 部分入力[A,0,0,0]へ末尾Bを受理した後、通常の欄離脱mandatory20はprocessed=false/hint83。autoEnterからAID mandatory20は同じaccepted B/cursor2/operator20でもprocessed=trueでSOH有効時hint0。公開Rejectedからstageを推定してはならない
+- 16行は同一dispatcherの2fresh反復。別入口の根拠はF96/F98のdirect primitive+footerと現物helper読解へ分離する。Alarm/速度/通信/host/GUIは測定していない。T8新規Source観測累計は296行となる
+
+
+### F101: prefix/PF AIDもcurrent検査を行い、explicit exit bit単独は32にしない
+
+- 変異でPA1 current検査をskipしても既存試験が通ったためrootがPS processAIDCode現物とFfwの共通helper差を再確認した。Sourceの32条件はsigned/right-zero/right-blankだけであり、native Ffw::requires_exit()は別の明示FIELD_EXIT_REQUIRED bit40も含む。AIDでのhelper流用は過剰だった
+- modified mandatory fill/rightzero/explicit exit-only/Mod10 invalidの4欄×PA1/PA2/PA3/Print/SOH-PF F1の5Aid×keyDown/processAIDCodeの2経路＝40行をfresh JVM2回で取得し一致。各rowの実受信initial_bodyとseed Character1でexit_ready=falseにしてからAIDを測った。最初のseed無し試行はhost宣言がready=trueで32を識別できなかったため破棄した
+- mandatoryは20、rightzero未完了は32、Mod10は21。explicit exit-onlyはready=falseでも正常prefix返信。SOH-PF F1とPA/Printのprefix-only性はcurrent検査の免除ではない。数値値の所有元は`display-aid-current-checks.json`、条件/hashは`t8-aid-current-checks-observations.json`
+- native Source契約を先に実行して赤を確認（`/tmp/ts5250-input-t8-aid-current-red.log`）。AID ownerだけ条件をSourceへ限定して修正し、共通Ffw::requires_exit()や編集規則は変えない。296行に40行を加えT8新規Source観測累計336行。実機/Session/GUI/速度の合格ではない

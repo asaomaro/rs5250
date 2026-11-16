@@ -21,6 +21,8 @@
 
 - T7 R2: CHECK ok / FINDINGS 0。D35–D41とF76–F94、bounded dynamic Dup、glyph閉包、hint/保存/累積予算・全private操作の内部整合を点検。root一次照合とnative/変異は独立点検へ混ぜない
 
+- T8 R1/R2: ともにCHECK ok / FINDINGS0。公開単一transaction、gate/processed/SOH footer、AID/queue/完全返信、ErrorText/Reset、予算/秘匿と数値fixtureを別contextで点検。R1後のroot一次訂正F101/D45と変異coverage補強もR2で点検。Source実測/394テスト/14変異は独立点検の件数へ加算しない
+
 ## 全体レビュー
 未実施。
 

@@ -25,7 +25,7 @@ fn state(ccsid: u32) -> DisplayState {
     .unwrap()
 }
 
-/// The unused vendor four-byte error-code peek must not impose a minimum text length.
+/// Help capture zero-pads its owned short message bytes; four digits are not an input requirement (native-display-input F96/D43).
 #[test]
 fn one_to_three_byte_error_messages_display_and_acknowledge() {
     let limits = ScreenLimits::default();
@@ -61,7 +61,7 @@ fn one_to_three_byte_error_messages_display_and_acknowledge() {
     }
 }
 
-/// Extended WEC needs its declared text width, not an unrelated four-byte scratch read.
+/// Extended WEC validates its actual text width while bounded Help capture zero-pads shorter identifiers.
 #[test]
 fn extended_single_cell_messages_accept_short_records() {
     let limits = ScreenLimits::default();

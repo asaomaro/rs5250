@@ -1,0 +1,427 @@
+//! Public input has one candidate, ledger and publication boundary (native-display-input D42/D43).
+//! Domain refusal may retain an earlier accepted edit; every resource, codec infrastructure or projection error drops the whole candidate.
+use super::super::{
+    DisplayState,
+    apply::{Applied, Progress},
+    control,
+    effects::Effect,
+    error::{DisplayError, DisplayResource},
+    transaction::Transaction,
+};
+use super::{
+    InputAction as A, InputApplied, InputBlock, InputKey as K, InputOutcome, InputRejection, aid,
+    edit, navigation,
+};
+use crate::{
+    aid_keys::AidKey,
+    screen::{error::ScreenResource, field::DbcsType},
+};
+
+/// Gate predicates enumerate actual editing operations rather than treating every key as a character.
+fn editing(action: A) -> bool {
+    matches!(
+        action,
+        A::Character(_)
+            | A::Key(
+                K::Backspace
+                    | K::Delete
+                    | K::EraseEof
+                    | K::EraseField
+                    | K::EraseInput
+                    | K::FieldExit
+                    | K::FieldPlus
+                    | K::FieldMinus
+                    | K::Dup
+                    | K::FieldMark
+            )
+    )
+}
+/// Only arrow keys can release operator help before dispatch.
+fn arrow(action: A) -> bool {
+    matches!(action, A::Key(K::Left | K::Right | K::Up | K::Down))
+}
+/// A message-less operator notification has flags to release but no saved row to acknowledge.
+fn clear_error(
+    trial: &mut Transaction,
+    limits: &super::super::limits::DisplayLimits,
+) -> Result<(), DisplayError> {
+    if trial.message.is_some() {
+        control::acknowledge(
+            &mut trial.frame,
+            &mut trial.message,
+            limits,
+            &mut trial.ledger,
+            &mut trial.effects,
+        )?;
+    } else {
+        trial.frame.controls.error_mode = false;
+        trial.frame.controls.error_help = false;
+    }
+    Ok(())
+}
+/// All private T7 movement/control implementations are reachable through a closed mapping.
+fn navigation_key(key: K) -> Option<navigation::Key> {
+    use navigation::Key as N;
+    Some(match key {
+        K::Left => N::Left,
+        K::Right => N::Right,
+        K::Up => N::Up,
+        K::Down => N::Down,
+        K::Tab => N::Tab,
+        K::BackTab => N::BackTab,
+        K::Home => N::Home,
+        K::End => N::End,
+        K::Newline => N::Newline,
+        K::FieldExit => N::FieldExit,
+        K::FieldPlus => N::FieldPlus,
+        K::FieldMinus => N::FieldMinus,
+        K::Dup => N::Dup,
+        K::FieldMark => N::FieldMark,
+        _ => return None,
+    })
+}
+/// Cursor-input selection borrows dynamic field extents and charges every table visit to the same call.
+fn row_candidate(
+    trial: &mut Transaction,
+    row: usize,
+    low: usize,
+    high: usize,
+    reverse: bool,
+) -> Result<Option<usize>, DisplayError> {
+    let cols = trial.frame.geometry.cols();
+    let row_start = row * cols;
+    for step in 0..trial.frame.fields.len() {
+        trial.ledger.screen.charge(ScreenResource::Work, 1)?;
+        let id = if reverse {
+            trial.frame.fields.len() - 1 - step
+        } else {
+            step
+        };
+        let field = &trial.frame.fields[id];
+        if field.spec.ffw.bypass() {
+            continue;
+        }
+        let len =
+            super::super::field::effective_input_len(&trial.frame, &field.spec, &mut trial.ledger)?;
+        let begin = field.spec.start.max(row_start + low);
+        let end = (field.spec.start + len).min(row_start + high + 1);
+        if begin < end {
+            return Ok(Some(if reverse { end - 1 } else { begin }));
+        }
+    }
+    Ok(None)
+}
+/// FFT cursor-input footer runs only for actually processed operations; ordinary caret movement can deliberately retain a hint.
+fn footer(trial: &mut Transaction, action: A, processed: bool) -> Result<(), DisplayError> {
+    if !processed || !trial.frame.controls.cursor_move_input {
+        return Ok(());
+    }
+    trial.frame.controls.vertical_hint = None;
+    if !arrow(action) {
+        return Ok(());
+    }
+    let cursor = trial.frame.controls.cursor;
+    if edit::field_at(&trial.frame, cursor, &mut trial.ledger)?
+        .is_some_and(|(id, _)| !trial.frame.fields[id].spec.ffw.bypass())
+    {
+        return Ok(());
+    }
+    let rows = trial.frame.geometry.rows();
+    let cols = trial.frame.geometry.cols();
+    let row = cursor / cols;
+    let col = cursor % cols;
+    let mut selected = None;
+    match action {
+        A::Key(K::Left | K::Right) => {
+            let left = matches!(action, A::Key(K::Left));
+            for step in 0..=rows {
+                let r = if left {
+                    (row + rows - step % rows) % rows
+                } else {
+                    (row + step) % rows
+                };
+                let low = if step == 0 && !left { col } else { 0 };
+                let high = if step == 0 && left { col } else { cols - 1 };
+                selected = row_candidate(trial, r, low, high, left)?;
+                if selected.is_some() {
+                    break;
+                }
+            }
+        }
+        _ => {
+            let up = matches!(action, A::Key(K::Up));
+            for step in 0..rows {
+                let r = if up {
+                    (row + rows - step) % rows
+                } else {
+                    (row + step) % rows
+                };
+                let left = row_candidate(trial, r, 0, col, true)?;
+                let right = row_candidate(trial, r, col, cols - 1, false)?;
+                // FFT retains the first flat target as its signed comparison origin even after scanning a different row (F98).
+                selected = match (left, right) {
+                    (Some(l), Some(r)) => Some(
+                        if (cursor as i128 - l as i128) < (r as i128 - cursor as i128) {
+                            l
+                        } else {
+                            r
+                        },
+                    ),
+                    (l, r) => l.or(r),
+                };
+                if selected.is_some() {
+                    break;
+                }
+            }
+        }
+    }
+    let mut target = selected.unwrap_or(0);
+    if let Some((id, _)) = edit::field_at(&trial.frame, target, &mut trial.ledger)?
+        && trial.frame.cells[target].host == 14
+        && trial.frame.fields[id].spec.dbcs != DbcsType::Open
+    {
+        target += 1;
+    }
+    if trial
+        .frame
+        .cells
+        .get(target)
+        .is_some_and(|cell| cell.dbcs == super::super::frame::DbcsRole::Trail)
+    {
+        target = target.checked_sub(1).ok_or(DisplayError::InvalidFrame)?;
+    }
+    if target >= trial.frame.cells.len() {
+        return Err(DisplayError::InvalidAddress { offset: 0 });
+    }
+    trial.frame.controls.cursor = target;
+    Ok(())
+}
+
+impl DisplayState {
+    /// Apply one native action atomically; even ignored actions publish a bounded, privacy-masked snapshot.
+    pub fn input(&mut self, action: A) -> Result<InputApplied, DisplayError> {
+        if self.pending.is_some() {
+            return Err(DisplayError::Busy);
+        }
+        let input_bytes = match action {
+            A::Character(ch) => ch.len_utf8(),
+            _ => 0,
+        };
+        self.limits
+            .check(DisplayResource::InputBytes, input_bytes)?;
+        self.limits.check(DisplayResource::Commands, 1)?;
+        if let A::MoveTo { row, column } = action {
+            self.frame.geometry.position(row, column)?;
+        }
+        let mut trial = Transaction::begin(self, input_bytes)?;
+        trial.ledger.command()?;
+        trial
+            .ledger
+            .reserve(size_of::<InputApplied>() - size_of::<Applied>())?;
+        let locked = trial.frame.controls.keyboard_locked;
+        let allowed = matches!(
+            action,
+            A::Key(K::ToggleInsert) | A::Aid(AidKey::SysReq | AidKey::Attn)
+        ) || matches!(action, A::Key(K::Reset)) && trial.frame.controls.error_mode;
+        let outcome = if locked && !allowed {
+            InputOutcome::Ignored(InputBlock::Locked)
+        } else if trial.frame.controls.error_help
+            && !matches!(action, A::Key(K::Reset))
+            && !arrow(action)
+        {
+            InputOutcome::Ignored(InputBlock::AwaitingHelp)
+        } else {
+            if trial.frame.controls.error_help {
+                clear_error(&mut trial, &self.limits)?;
+            }
+            if trial.frame.controls.error_mode && editing(action) {
+                trial
+                    .effects
+                    .push(Effect::Alarm, &self.limits, &mut trial.ledger)?;
+                InputOutcome::Ignored(InputBlock::HostError)
+            } else {
+                let error_help =
+                    trial.frame.controls.error_mode && matches!(action, A::Aid(AidKey::Help));
+                if trial.frame.controls.error_mode {
+                    clear_error(&mut trial, &self.limits)?;
+                }
+                // Editing requires the translated current owner, not a second value cache or masked snapshot.
+                super::super::text::translate(
+                    &mut trial.frame,
+                    self.config.ccsid,
+                    &mut trial.ledger,
+                )?;
+                super::super::write::finalize(&mut trial.frame, &mut trial.ledger)?;
+                let cursor = trial.frame.controls.cursor;
+                let suppressed = matches!(action, A::Key(K::Left))
+                    && trial.frame.controls.field_exited
+                    && edit::field_at(&trial.frame, cursor, &mut trial.ledger)?.is_some();
+                trial
+                    .ledger
+                    .screen
+                    .charge(ScreenResource::Work, trial.frame.fields.len())?;
+                let no_end = matches!(action, A::Key(K::End))
+                    && trial.frame.fields.iter().all(|f| f.spec.ffw.bypass());
+                let (raw, mut processed) = if error_help {
+                    trial.frame.controls.error_help = true;
+                    let body = trial.frame.controls.error_text.packed();
+                    aid::header(&mut trial, 1, &body, &self.limits)?;
+                    (edit::Outcome::Accepted { completion: None }, false)
+                } else {
+                    match action {
+                        A::Character(ch) => (
+                            navigation::character(
+                                &mut trial.frame,
+                                ch,
+                                self.config.ccsid,
+                                &self.limits,
+                                &mut trial.ledger,
+                            )?,
+                            true,
+                        ),
+                        A::Aid(key) => aid::send(&mut trial, key, self.config, &self.limits)?,
+                        A::MoveTo { row, column } => (
+                            navigation::key(
+                                &mut trial.frame,
+                                navigation::Key::MoveTo { row, col: column },
+                                self.config.ccsid,
+                                &self.limits,
+                                &mut trial.ledger,
+                            )?,
+                            true,
+                        ),
+                        A::Key(K::ToggleInsert) => {
+                            trial.frame.controls.insert_mode = !trial.frame.controls.insert_mode;
+                            (edit::Outcome::Accepted { completion: None }, false)
+                        }
+                        A::Key(K::Reset) => {
+                            trial.frame.controls.insert_mode = false;
+                            trial.frame.controls.keyboard_locked = false;
+                            clear_error(&mut trial, &self.limits)?;
+                            (edit::Outcome::Accepted { completion: None }, true)
+                        }
+                        A::Key(K::Delete | K::Backspace) => {
+                            let outcome = edit::delete(
+                                &mut trial.frame,
+                                matches!(action, A::Key(K::Backspace)),
+                                &self.limits,
+                                &mut trial.ledger,
+                            )?;
+                            let processed = matches!(outcome, edit::Outcome::Accepted { .. });
+                            (outcome, processed)
+                        }
+                        A::Key(K::EraseEof | K::EraseField | K::EraseInput) => {
+                            let kind = match action {
+                                A::Key(K::EraseEof) => edit::Erase::Eof,
+                                A::Key(K::EraseField) => edit::Erase::Field,
+                                _ => edit::Erase::Input,
+                            };
+                            let outcome = edit::erase(
+                                &mut trial.frame,
+                                kind,
+                                &self.limits,
+                                &mut trial.ledger,
+                            )?;
+                            // EraseField/Input are processed even on refusal; EOF, like Delete, requires actual success.
+                            let processed = !matches!(action, A::Key(K::EraseEof))
+                                || matches!(outcome, edit::Outcome::Accepted { .. });
+                            (outcome, processed)
+                        }
+                        A::Key(
+                            key @ (K::FieldExit
+                            | K::FieldPlus
+                            | K::FieldMinus
+                            | K::Dup
+                            | K::FieldMark),
+                        ) => navigation::completion_key(
+                            &mut trial.frame,
+                            navigation_key(key).ok_or(DisplayError::InvalidFrame)?,
+                            self.config.ccsid,
+                            &self.limits,
+                            &mut trial.ledger,
+                        )?,
+                        A::Key(key) => (
+                            navigation::key(
+                                &mut trial.frame,
+                                navigation_key(key).ok_or(DisplayError::InvalidFrame)?,
+                                self.config.ccsid,
+                                &self.limits,
+                                &mut trial.ledger,
+                            )?,
+                            !suppressed && !no_end,
+                        ),
+                    }
+                };
+                // A completed character/control remains processed when its later AID validation refuses; ordinary departure refusals do not.
+                let aid_handoff = matches!(raw, edit::Outcome::Aid(_));
+                let mut aid_cursor_processed = false;
+                let raw = if let edit::Outcome::Aid(key) = raw {
+                    let (result, aid_processed) =
+                        aid::send(&mut trial, key, self.config, &self.limits)?;
+                    aid_cursor_processed = aid_processed;
+                    if matches!(action, A::Key(K::Home)) {
+                        processed = aid_processed;
+                    } else {
+                        processed |= aid_processed;
+                    }
+                    result
+                } else {
+                    raw
+                };
+                if matches!(
+                    raw,
+                    edit::Outcome::Operator { .. }
+                        | edit::Outcome::Encoding
+                        | edit::Outcome::ReturnCapacity
+                ) && !aid_handoff
+                    && !aid_cursor_processed
+                    && (matches!(action, A::Character(_))
+                        || arrow(action)
+                        || matches!(action, A::MoveTo { .. }))
+                {
+                    processed = false;
+                }
+                let outcome = match raw {
+                    edit::Outcome::Accepted { .. } => InputOutcome::Accepted,
+                    edit::Outcome::Operator { code, cursor } => {
+                        if let Some(cursor) = cursor {
+                            trial.frame.controls.cursor = cursor;
+                        }
+                        aid::operator(&mut trial, code, &self.limits)?;
+                        InputOutcome::Rejected(InputRejection::Operator(code))
+                    }
+                    edit::Outcome::Encoding | edit::Outcome::ReturnCapacity => {
+                        trial
+                            .effects
+                            .push(Effect::Alarm, &self.limits, &mut trial.ledger)?;
+                        InputOutcome::Rejected(if matches!(raw, edit::Outcome::Encoding) {
+                            InputRejection::Encoding
+                        } else {
+                            InputRejection::ReturnCapacity
+                        })
+                    }
+                    edit::Outcome::Aid(_) => return Err(DisplayError::InvalidFrame),
+                };
+                if !matches!(action, A::Character(_)) {
+                    trial.frame.controls.field_exited = false;
+                }
+                footer(&mut trial, action, processed)?;
+                outcome
+            }
+        };
+        let screen = trial.project(&self.limits)?;
+        let status = trial.status();
+        let effects = trial.effects.into_boxed();
+        self.frame = trial.frame;
+        self.message = trial.message;
+        Ok(InputApplied {
+            applied: Applied {
+                screen,
+                effects,
+                progress: Progress::Complete,
+                status,
+            },
+            outcome,
+        })
+    }
+}

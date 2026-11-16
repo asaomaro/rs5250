@@ -1,0 +1,8 @@
+{
+  "fixture": "crates/tn5250/tests/data/display-cursor-input-gap-footer.json",
+  "rows": 48,
+  "repeat_equal": true,
+  "sha256": "8a5debda3b56cd787abae0c0288134c7c07c9d1d96a4959993a23cae712c54b5",
+  "setup": "F96 cursor-input-footer setup with field164 removed; field order2/10bypass/82/90; cursors326,486,1919; all4directions, enabled0/1, keyDown/direct+footer; ccsid37; hint83. Source sessions unconnected. No performance/host/GUI claim.",
+  "critical_case": "enabled1 key1004 cursor326 -> primitive target246 -> row3empty,row2empty,row1 left85/right90 -> Source90. Distance comparison keeps initial flat target246 across row scan, not row1 column6 position86."
+}

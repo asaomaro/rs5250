@@ -1,0 +1,61 @@
+{
+  "fixtures": [
+    {
+      "fixture": "crates/tn5250/tests/data/display-error-help.json",
+      "rows": 24,
+      "sha256": "6965f5984a700b32488238ea5de80e94ae1475b8de46ea1b312f4735fd3b03eb"
+    },
+    {
+      "fixture": "crates/tn5250/tests/data/display-aid-mandatory.json",
+      "rows": 8,
+      "sha256": "a28dcf061d11ab7279389b0ecf42a8d09c3223725c63fcb59a1afa3b8d8b732d"
+    },
+    {
+      "fixture": "crates/tn5250/tests/data/display-cursor-input-footer.json",
+      "rows": 128,
+      "sha256": "89e6bfa80f0ebf2f712039fbc5ef87dd51fea57b220fa72015808cb29c83e6ed"
+    },
+    {
+      "fixture": "crates/tn5250/tests/data/display-input-gates.json",
+      "rows": 72,
+      "sha256": "fb8a49714675a151db14fad24bb0e9727dc31ff0d8fdd8a937671244f5ffc2cf"
+    },
+    {
+      "fixture": "crates/tn5250/tests/data/display-cursor-input-gap-footer.json",
+      "rows": 48,
+      "sha256": "8a5debda3b56cd787abae0c0288134c7c07c9d1d96a4959993a23cae712c54b5"
+    },
+    {
+      "fixture": "crates/tn5250/tests/data/display-input-processed.json",
+      "rows": 16,
+      "sha256": "9d227ac5e13fb52acc912303d317c1acf8189703a416520ab86d2127287ed93a"
+    },
+    {
+      "fixture": "crates/tn5250/tests/data/display-aid-current-checks.json",
+      "rows": 40,
+      "sha256": "6243b69cd2f91d5aecedcfd1599079b96d22d819094988c675c9a69ebccc31cd"
+    },
+    {
+      "fixture": "crates/tn5250/tests/data/display-aid-input.json",
+      "rows": 96,
+      "sha256": "d797b1cf8f60209ee883fdb43198437a4dd60754919b269536966b68fe5732e0"
+    },
+    {
+      "fixture": "crates/tn5250/tests/data/display-input-entry.json",
+      "rows": 12,
+      "sha256": "9d8c9a711aaa56c40a3d44bf84565518bcb14de35058bb101db190cd0cb654bc"
+    },
+    {
+      "fixture": "crates/tn5250/tests/data/display-input-sequence.json",
+      "rows": 14,
+      "sha256": "8173ff729785bd1b085f6fa031adb960f6a5b5ff7b5e09c4ff9d613f3525b1b0"
+    }
+  ],
+  "container_rows": 458,
+  "new_source_observation_rows": 336,
+  "direct_native_parity_targets": 410,
+  "intermediate_error_text_target": 1,
+  "sequence_cases": 14,
+  "sequence_steps": 65,
+  "note": "Container rows, source observations and actual test pass counts are separate. Source exceptions/info-preserving policies are excluded from direct parity."
+}

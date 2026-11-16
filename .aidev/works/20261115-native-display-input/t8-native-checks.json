@@ -1,0 +1,23 @@
+{
+  "test": {
+    "binaries": 42,
+    "passed": 394,
+    "failed": 0,
+    "ignored": 0,
+    "warnings": 0
+  },
+  "stages": [
+    "workspace build",
+    "tn5250 examples build",
+    "SCS examples build",
+    "workspace all-target tests",
+    "workspace all-target clippy -D warnings",
+    "fmt --check",
+    "git diff --check"
+  ],
+  "all_exit_zero": true,
+  "mutation_cases": 14,
+  "all_mutations_runtime_detected": true,
+  "mutation_compile_errors": 0,
+  "source_bytes_restored": true
+}

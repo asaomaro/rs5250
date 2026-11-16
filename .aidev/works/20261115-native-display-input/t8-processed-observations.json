@@ -1,0 +1,18 @@
+{
+  "fixture": "crates/tn5250/tests/data/display-input-processed.json",
+  "rows": 16,
+  "repeat_equal": true,
+  "sha256": "9d227ac5e13fb52acc912303d317c1acf8189703a416520ab86d2127287ed93a",
+  "scope": "Synthetic keyDown, 8 refusal-stage scenarios x2 SOH cursor_move_input states; ccsid37, initial_body in each row, current cursor before.cursor, synthetic hint83. No communication, timing, actual host or GUI claim.",
+  "cases": [
+    "Delete outside field",
+    "Backspace at0",
+    "EraseEOF outside field",
+    "EraseField outside field",
+    "accepted character then mandatory departure failure",
+    "accepted character then autoEnter AID mandatory failure",
+    "FieldExit mandatory-entry refusal",
+    "Dup permission refusal"
+  ],
+  "routes": "Two fresh JVM repetitions of dispatcher. Primary helper/source verification and separate direct footer routes are F96/F98/F99. This file does not claim two entry routes."
+}

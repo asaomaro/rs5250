@@ -27,6 +27,7 @@ pub enum UnsupportedFeature {
     ExtendedAttribute,
     StartOfHeader,
     NestedMessage,
+    SystemRequest,
 }
 /// A finite nonrecursive cause preserves failure metadata when a continuation must be discarded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

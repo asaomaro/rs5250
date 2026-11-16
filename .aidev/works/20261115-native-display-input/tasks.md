@@ -60,7 +60,7 @@ T10はLinux/Windows workspace全検証/compiled Nodeなし/probe/live RAM2回、
       依存: T6
       AC: AC2, AC4
       検証: Tab/BackTab/Home/End/Newline/方向/MoveTo、mandatory離脱/完了→cursor/error、signed/plus/minus/right-fill/Mod10/11/entry/start0、exit_ready/field_exited別寿命、Dup/FieldMark/auto-enter。nested helperのWork reset無しとatomicityを確認
-- [ ] T8: typed input入口とAID/pending/error-help/Resetの完全返信を統合する
+- [x] T8: typed input入口とAID/pending/error-help/Resetの完全返信を統合する
       対象: `crates/tn5250/src/datastream/input.rs`, `input/aid.rs`（新規）、`mod.rs::DisplayState`, `transaction.rs`, `control.rs`/`apply.rs`のpending/WEC、`aid_keys.rs::AidKey`（利用） / 根拠: F1–4/6/15/18/24/25、architecture 公開型/transaction
       依存: T7
       AC: AC1, AC2, AC3, AC4

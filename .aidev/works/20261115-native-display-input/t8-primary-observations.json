@@ -1,0 +1,172 @@
+{
+  "source_jar_sha256": "0db33353452885e019718f5535fe58ba3030a1e3dc65755fd1ccedc56b3b07e6",
+  "conditions": "Synthetic ACS core only. No communication, credentials, timing or host success claim. Two fresh JVM repetitions. keyDown and direct primitive routes separated; WEC wait released by Help. Failed preliminary harness runs excluded.",
+  "fixtures": [
+    {
+      "fixture": "crates/tn5250/tests/data/display-error-help.json",
+      "rows": 24,
+      "repeat_equal": true,
+      "sha256": "6965f5984a700b32488238ea5de80e94ae1475b8de46ea1b312f4735fd3b03eb"
+    },
+    {
+      "fixture": "crates/tn5250/tests/data/display-aid-mandatory.json",
+      "rows": 8,
+      "repeat_equal": true,
+      "sha256": "a28dcf061d11ab7279389b0ecf42a8d09c3223725c63fcb59a1afa3b8d8b732d"
+    },
+    {
+      "fixture": "crates/tn5250/tests/data/display-cursor-input-footer.json",
+      "rows": 128,
+      "repeat_equal": true,
+      "sha256": "89e6bfa80f0ebf2f712039fbc5ef87dd51fea57b220fa72015808cb29c83e6ed"
+    }
+  ],
+  "rows_total": 160,
+  "exclusions": [
+    "Error-help route1 scenario4..6: exact-array bounds exceptions and partial old text; public receive route zero padding is native target",
+    "Error-help scenario11 both routes: ACS reads command bytes as ErrorText; native owns only current command payload",
+    "Mandatory start0 four rows: public Source FFT internal API fixture, not wire/host reachability; sentinel collision is native information-preservation policy"
+  ],
+  "setups": {
+    "cursor_input_footer": {
+      "ccsid": 37,
+      "geometry": [
+        24,
+        80
+      ],
+      "prefix": [
+        4,
+        64,
+        4,
+        17,
+        0,
+        8,
+        1,
+        1
+      ],
+      "soh_data0": "enabled ? 16 : 0",
+      "field_order": [
+        {
+          "start": 2,
+          "len": 4,
+          "ffw": 16384
+        },
+        {
+          "start": 10,
+          "len": 3,
+          "ffw": 24576
+        },
+        {
+          "start": 82,
+          "len": 4,
+          "ffw": 16384
+        },
+        {
+          "start": 90,
+          "len": 4,
+          "ffw": 16384
+        },
+        {
+          "start": 164,
+          "len": 4,
+          "ffw": 16384
+        }
+      ],
+      "field_encoding": "[17,start/80+1,start%80,29,ffw>>8,ffw&255,32,0,len] followed by len zero bytes; start is first data cell and SBA points at preceding attribute",
+      "suffix": [
+        19,
+        1,
+        3,
+        4,
+        66,
+        0,
+        0
+      ],
+      "before_key": "set cursor to row.cursor; seed synthetic Source prevcursorSBA=83; keyDown(key,false)",
+      "route1": "processCursorMove then, only enabled+keyProcessed, set hint0 and call FFT.moveCursorToInput(old,current); no gate differences",
+      "hint_note": "Source0 corresponds native None. Public native MoveTo clears hint; internal fixture may seed controls for hint assertion."
+    },
+    "aid_mandatory": {
+      "ccsid": 37,
+      "normal_prefix": [
+        4,
+        64,
+        4,
+        17,
+        0,
+        8
+      ],
+      "optional_pf_soh": [
+        1,
+        7,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "first_field": {
+        "start": "row.start (0 or2)",
+        "len": 3,
+        "ffw": 16392
+      },
+      "start0_source": "Use public FFT.addFieldToFFT(attribute=-1,ffw=0x4008,controls=[],len=3) after first WTD; Source accepts synthetic internal API. Wire final-cell SF attempt rejected and is excluded.",
+      "second_field": {
+        "start": 12,
+        "len": 3,
+        "ffw": 16384
+      },
+      "suffix": [
+        19,
+        1,
+        13,
+        4,
+        66,
+        0,
+        0
+      ],
+      "before_aid": "cursor12; keyDown(A,true) modifies second field and master MDT then moves cursor13; clear captured sends; keyDown(F1,false) or processAIDCode(49)"
+    },
+    "error_help": {
+      "ccsid": 37,
+      "initial_record_body": [
+        4,
+        64,
+        4,
+        17,
+        0,
+        8,
+        17,
+        1,
+        2,
+        29,
+        64,
+        0,
+        32,
+        0,
+        4,
+        19,
+        1,
+        3,
+        4,
+        66,
+        0,
+        8
+      ],
+      "seed_error_body": [
+        4,
+        33,
+        241,
+        242,
+        243,
+        244
+      ],
+      "seed_then": "endOfRecord and clearErrorMode, preserving DS errortext",
+      "payload": "row.payload after [4,scenario>=8?34:33]; route0 GDS tokenizer vs route1 processWriteErrorCode exact array",
+      "worker": "Owned daemon handles WEC; wait at most2s for completion or WAITING; capture errortext before Help; keyDown(63693,false) releases contention; join<=2s; state recorded after worker completion",
+      "alarm_note": "No alarm capture."
+    }
+  }
+}

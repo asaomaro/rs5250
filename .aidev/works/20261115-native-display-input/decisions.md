@@ -185,7 +185,7 @@ round2のmust1では、欄startが受信Fourの中にあるとEraseField/Input�
 ## D36: 希望列 hint は live Controls にだけ置く
 
 - 背景: DBCS上下移動で希望位置を保持する必要があるが、snapshotへ無条件追加するとACSのrestoreと異なる
-- 決定: Controlsのoptional hintとして所有し、左右/Tab/BackTab/public MoveTo/CUでclearする。Home/End/Newline/自動次欄/CF/IC/restoreでは保持。saveへ格納せずNativeSave v2を変えない
+- 決定: Controlsのoptional hintとして所有する。~~左右で無条件clearする~~という一般化はF99/D44で破棄し、wide caretの左右だけclearする。Tab/BackTab/public MoveTo/CUはclearする。Home/End/Newline/自動次欄/CF/IC/restoreでは保持。saveへ格納せずNativeSave v2を変えない
 - 理由 / 代替案: F79/F82 の原典直読と複数観測。hintは画面セルや保存画面の状態ではなく現在の操作の文脈である。全cursor変更でclearする案は観測に反する
 - 影響: T7内部移動とT8 footer/T9受信への接続で同じControls ownerを使う。原子的なErrのrollback対象には含む
 
@@ -223,3 +223,34 @@ round2のmust1では、欄startが受信Fourの中にあるとEraseField/Input�
 - 決定: nonstructural Unicode Dupだけ既存Buffer内へbounded prospective control列を置き、同じeffective_input_len_fromで最終extentを決める。新extentより後の旧input tailはwhole-glyph末尾までNullにし、両owner外の宣言suffixは旧cellsへ戻す。固定SO/SIは従来の境界を保つ
 - 理由 / 代替案: 新しいstate袋やsourceの逐次live書換えを増やさず、NLSの物理位置・返却上限・累積Work/Workingを維持する。SourceのUnicode FM片割れはD7のwhole-glyph置換へ閉じる。Openのmacro書込先はfield.start、caret進行とは区別する
 - 影響: F94の直接28行/情報保持4行、F84のPure Unicode正常8行を検証。sourceが捨てる情報をnative一致目標へ追加せず、owner外の値を破棄しない
+
+## D42: ホストerror表示による編集抑止を独立したIgnored理由にする
+
+- 背景: F95のerror_mode編集抑止はkeyboard lock/help待ちと異なるが、初期designのInputBlockには2理由しか無かった。WECの後続WTD無しではmessage Some/Pending None/keyboard unlockedとなり到達可能
+- 決定: 新規公開InputBlockへHostErrorを追加し、該当入力はIgnored(HostError)+Alarmとして現在値を維持する。Sourceの早期returnを成功文字入力として数えず、error/helpやfield_exited/footerを勝手に解除しない
+- 理由 / 代替案: AwaitingHelpへ混ぜるとstatus.awaiting_help=falseなのにhelp待ちと通知し解除キーの意味も変わる。Operator番号を創作する案も採らない。公開APIは今回新設するnative語彙であり旧JS bool互換ではない
+- 影響: designのInputBlockとgateを同期し、T8のgate/error/resetの回帰に含める。ユーザーの新しい製品判断は必要としない既存Source挙動の具体化である
+
+
+## D43: ErrorTextを現在の命令境界内でcaptureし、start0のmandatory違反を保持する
+
+- 背景: F96の通常受信と直接exact-arrayで短いWECの結果が異なり、Sourceは途中ESC以降のcommandまで4byte盲読する。またmandatory helperの0 sentinelはstart0を見逃す
+- 決定: ErrorTextはIC/属性を除いた現在WEC所有payloadの先頭最大4byteをcopyし、不足を0で補う。先頭ESCなら旧値維持。message解除とは独立して保持し、公開Debug/savev2へ露出しない。mandatory検出はOptionの位置0も違反として扱い、SOH-PFでもhelperによるcursor/processed更新を行ってから7だけ免除する
+- 理由 / 代替案: public受信経路のzero paddingとnativeのbounded transactionを一致させ、Sourceの境界外読み/例外/位置情報喪失を再現しない。Source内部API合成でstart0 sentinel衝突を測定済みだがhost到達と誤記しない
+- 影響: T8公開入力、operator/Help返信、WEC capture、送信失敗rollback、数値fixture除外理由へ反映。Controls内のprivate wrapperを採る場合もnative saveのSelectedへ足さず、T9のSysreq whole-Frame復帰では現在ErrorTextを維持する（SourceはDS ownerでPS snapshot外）。新規製品の境界具体化であり旧Node互換や新しい利用者判断は追加しない
+
+
+## D44: narrow左右のhint寿命とrefusal stageごとのprocessedを原典へ訂正する
+
+- 背景: 初回T8試験でfooter128/48のnarrow左右hintが一致しなかった。D36/F82のwide観測から「左右は無条件clear」と一般化した判断が誤り。新規dispatchにも全非文字拒否をprocessed=trueとする過剰一般化があった
+- 決定: F99のECLPS実bytecodeと2回×2経路の数値観測に従い、narrow左右はhintを保持し、wide左右のみclear。SOH processed footerは別途clearする。F100の実測16行と原典手順に従い、private processedは操作の実stageを保持する。Delete/Backspace/EraseEOF初期拒否、FieldExit/Plus/Minus初期拒否、Dup/FM許可拒否はfalse。EraseFieldは拒否でもtrue。文字受理後通常離脱guard拒否はfalse、文字autoEnterからAID拒否はtrue。明示完了/Dup/FMの受理後AID/guard拒否もtrue
+- 理由 / 代替案: 過去のD36やT7実装よりACS原典/観測が上位。公開Accepted/Rejectedからprocessedを一律導出すると、同じoperator20でもfooter/hint寿命が異なる事実を失う。結果enumへ余分な公開互換状態を増やさずprivate stage metadataで閉じる
+- 影響: T7のwide正常回帰を保持しながらnavigation narrow左右を訂正、T8 dispatcherとfixture契約へ反映。初回fixtureのhint期待は弱めず、数値Source値をそのまま使用する
+
+
+## D45: AID current error32の条件をsigned/adjusted fieldへ限定する
+
+- 背景: F101で共通requires_exit helperとACSのAID32条件が異なることを原典＋40合成観測で確定した。初期T8実装ではexplicit exit-onlyまで誤って32拒否し、新規Source契約が赤になった
+- 決定: AID ownerの32条件はmodifiedかつsigned/right-zero/right-blank、未ready/未field_exited/非auto_enterへ限定する。explicit field-exit bit単独を追加しない。共通Ffw helperと入力完了側の責務は保持する
+- 理由 / 代替案: 同じ「exit」という語でも判定範囲を同一視せず、Sourceの実条件を正典にする。PF/prefix AIDはcurrent検査を免除しない。Node互換や新規製品設定は追加しない
+- 影響: T8 AID/40数値契約/変異のPA current検査、design/researchへ同期。初回mutの実coverage穴はzero-padding以前値/受理後projection rollbackも独立試験で補強し、無効な先頭ESC変異は実際に到達する空owned保持分岐へ差し替える

@@ -1,0 +1,27 @@
+{
+  "files": {
+    "crates/tn5250/src/datastream/control.rs": "15084ba87d96ee78f5fae3d7f7456ed3a12bc1bb57b4444afaaa6ac2fad8450b",
+    "crates/tn5250/src/datastream/error.rs": "57879277abe368ba1a49de07ee22e6c35b5a427fa868de7125dabf0c574001d7",
+    "crates/tn5250/src/datastream/frame.rs": "d29940fea5e3dd54ce34159f92f36e9485c8ae1cd2307b0373781941cea4963b",
+    "crates/tn5250/src/datastream/input.rs": "85f5f8173349eecd725a767f362386e7290a16dd5416631a6aed3d07a5258df8",
+    "crates/tn5250/src/datastream/input/aid.rs": "19a36d102b6144d1f1631b8275197d70695418b41f7b63fa111b387772891063",
+    "crates/tn5250/src/datastream/input/dispatch.rs": "13e226003f9b8ce3ca34f0eab7342610a60a32d674e85add57a01a2259dea422",
+    "crates/tn5250/src/datastream/input/edit.rs": "23471ec576985a5efa0350304b3f948ec953441fc1092df447431e9455af932f",
+    "crates/tn5250/src/datastream/input/navigation.rs": "1eca1cb0aca1de8ef2411b127523970093bb5e5994069c10ddac637039561206",
+    "crates/tn5250/src/datastream/input/tests.rs": "67d4bab8563c829b331bf89366e3b65c1b2408233d676c600c68531ae80a4802",
+    "crates/tn5250/src/datastream/reply.rs": "193e44c14424f7965ee66512056ab6c2a01cbf63581340d31e5dd8233e8b29bc",
+    "crates/tn5250/tests/data/display-aid-current-checks.json": "6243b69cd2f91d5aecedcfd1599079b96d22d819094988c675c9a69ebccc31cd",
+    "crates/tn5250/tests/data/display-aid-input.json": "d797b1cf8f60209ee883fdb43198437a4dd60754919b269536966b68fe5732e0",
+    "crates/tn5250/tests/data/display-aid-mandatory.json": "a28dcf061d11ab7279389b0ecf42a8d09c3223725c63fcb59a1afa3b8d8b732d",
+    "crates/tn5250/tests/data/display-cursor-input-footer.json": "89e6bfa80f0ebf2f712039fbc5ef87dd51fea57b220fa72015808cb29c83e6ed",
+    "crates/tn5250/tests/data/display-cursor-input-gap-footer.json": "8a5debda3b56cd787abae0c0288134c7c07c9d1d96a4959993a23cae712c54b5",
+    "crates/tn5250/tests/data/display-error-help.json": "6965f5984a700b32488238ea5de80e94ae1475b8de46ea1b312f4735fd3b03eb",
+    "crates/tn5250/tests/data/display-input-entry.json": "9d8c9a711aaa56c40a3d44bf84565518bcb14de35058bb101db190cd0cb654bc",
+    "crates/tn5250/tests/data/display-input-gates.json": "fb8a49714675a151db14fad24bb0e9727dc31ff0d8fdd8a937671244f5ffc2cf",
+    "crates/tn5250/tests/data/display-input-processed.json": "9d227ac5e13fb52acc912303d317c1acf8189703a416520ab86d2127287ed93a",
+    "crates/tn5250/tests/data/display-input-sequence.json": "8173ff729785bd1b085f6fa031adb960f6a5b5ff7b5e09c4ff9d613f3525b1b0",
+    "crates/tn5250/tests/display_input.rs": "add13ac5484e40cf64ae91e746d62df0b07a70cb37058b613610a0190ffbb2ef",
+    "crates/tn5250/tests/display_short_message.rs": "ca3312b848233b62e844f496703a479615ae20bde9118bcedb8449f8cfe94c8e",
+    "docs/reference/native-display-datastream.md": "1b7b6d3b68f65226cd2d9f8ab008c44ddd03e871cff199a932b95ebf6e2e848f"
+  }
+}

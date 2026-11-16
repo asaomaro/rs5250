@@ -44,7 +44,7 @@ pub enum InputOutcome {
     Ignored(InputBlock),
     Rejected(InputRejection),
 }
-pub enum InputBlock { Locked, AwaitingHelp }
+pub enum InputBlock { Locked, AwaitingHelp, HostError }
 pub enum InputRejection { Operator(u8), Encoding, ReturnCapacity }
 pub struct InputApplied { pub applied: Applied, pub outcome: InputOutcome }
 pub struct InputStatus {
@@ -81,7 +81,7 @@ Workは入力欄探索/幅判定/全てのcount/emit/シフト/検査/投影を�
 ### 一操作の試行
 1. pending continuation中は固定Busy。新入力を旧tapeへ混ぜない。SessionがResetをmessage ackへ割当てるかは後続契約である
 2. 入力長/操作数/位置を借用状態でpreflight。元retainedを計算し単一Ledgerを開始。private状態/必要auxをscratchへclone
-3. lock→help→error gate。locked中はInsert切替/Sysreq/Attentionを許す。Resetはerror_mode時だけlock gateを通す。help中はReset/方向キーのみ解除して進み、それ以外はIgnored(AwaitingHelp)。通常locked拒否はIgnored(Locked)
+3. lock→help→error gate。locked中はInsert切替/Sysreq/Attentionを許す。Resetはerror_mode時だけlock gateを通す。help中はReset/方向キーのみ解除して進み、それ以外はIgnored(AwaitingHelp)。通常locked拒否はIgnored(Locked)。error_mode中の文字/編集抑止はIgnored(HostError)+Alarmとし、他actionはHelpを除きmessageを解除して続ける（F95/D42）
 4. 操作をplan/validateし、正常ならscratchへ適用。~~Operator拒否は元の入力値/型/role/MDTを維持した状態に、sourceで観測したcursor/error-help効果だけを適用する~~という全操作共通の解釈はF76/D35で訂正する。文字そのもののplan拒否は旧値/型/role/MDTを保持する（D7）。文字受理後の完了・離脱拒否は、その受理済みcandidateを保持してcursor/error-helpを適用する（D35）。局所plan失敗で既存Either欄を消さない
 5. reply/effectとmasked Screen/statusを同一Ledgerで生成し、全成功時commit。資源/不正/未対応/投影失敗は元Frame/aux/keyboard/pendingを維持しErr。後続送信失敗でのcloseはSession/wireの責務
 
@@ -107,9 +107,9 @@ Deleteはcursor glyph幅だけ詰め末尾をnull、Backspaceは前glyphへ移�
 FieldExit/Plus/Minusはmandatory-entry(33)/fill(20)/minus条件(22)/SOSI位置(101)を検査し、未完了部分をnull化、signed signを除外して右寄せ・zero/blank fill、minus符号/overpunchを更新し、runtime exit_readyとfield_exitedをsourceの時点で更新する。完了後auto-enterならEnter、そうでなければ次input欄へ進む。Dup/FieldMarkはFFW許可(25)を確認し、対応one/two桁control表現を使い同じMDT/auto-enter/navigation経路へ入る。
 
 ### AID・Sysreq・error
-- 既存AidKeyのexact byteを使う。F1–F24/PageUp/PageDown/Enterは欄完了検査、SOH-PF mask/一部special Aidはcursor/AIDのみ。Clear/PA/Help/Print/RecordBackspace、Attention/TestRequestのheaderはF25とDS.sendAidを目標にする
+- 既存AidKeyのexact byteを使う。F1–F24/PageUp/PageDown/Enterは欄完了検査、SOH-PF maskはglobal mandatory7の通知だけを免除し、先行helperのcursor/processed更新とcurrent欄の検査は保持する。AID32はsigned/right-zero/right-blank未完了に限定し、explicit exit bit単独を含めない（F101/D45）。一部special Aidはcursor/AIDのみ。Clear/PA/Help/Print/RecordBackspace、Attention/TestRequestのheaderはF25とDS.sendAidを目標にする
 - 通常AIDはREAD無しならpending_aidへ保持しlock。READ有りならそのkindの完全返信を生成してpending_read/read_pendingを解除する。F24のfooterはpendingAidをflushした後にWCC2を進め、READ以降のcommandを返信元にしない
-- error_mode中Helpはerror-help packetを作る。WECの先頭4byteは既存private message保存とは別に固定4byteへ保持し、公開応答/Debugには出さない。Reset/方向はsourceのerror解除と保存message subset復帰を行う。cooperative continuationがあるときは上記Busy/ack契約を優先し、復帰subsetを黙って変更しない
+- error_mode中Helpはerror-help packetを作る。WECのIC/属性を除いた自身の命令payloadの先頭最大4byteはprivate message保存とは別の固定4byteへ保持し、不足は0で補い、先頭ESCでは旧値を保つ。後続commandを盲読せず、公開応答/Debug/savev2には出さない（F96/D43）。Reset/方向はsourceのerror解除と保存message subset復帰を行う。cooperative continuationがあるときは上記Busy/ack契約を優先し、復帰subsetを黙って変更しない
 - Sysreqは全frame snapshotを一つ確保後message rowに一時入力欄を作りunlock。Enterは末尾null除去/内部null→spaceのSysreq bodyをflag1=4/opcode0で送り、元frame/FFT/cursor/home/insert/lockを復元する。Resetは送らず復元。他Aidは元画面を復元してoperator6/error-helpへ進む
 - Sysreq中の新CU/WECは原典の順にSysreqを戻してから処理。通常WTD/READは一時frameを対象とする。Sysreq/通常messageの重なりでsnapshotを上書きしない。全復帰でPhysicalCellを保存しsourceのUnicode role喪失を再現しない
 
@@ -143,7 +143,7 @@ GUIは今回新設しない。Linux/Windows compiled probeはNode無しPATHか�
 ## エラー処理 / 異常系
 - Err: Busy/位置不正/不正保存/予算/未対応/意味返信容量超過/内部不整合。すべてcall前の私有状態とauxを保持。ContinuationFailedは既存fatal分類を維持
 - Domain rejection: Operatorは規定通知/cursor/helpをcommitし、先行して受理した文字があればそのcandidateを保持する（D35）。文字planのEncoding/ReturnCapacityは値を保持するlocal明示拒否。いずれも入力文字/候補Hostをerrorへ入れない
-- Expected gates: Locked/AwaitingHelpをIgnoredとして返す。未対応キー/拡張をIgnoredへ変えない
+- Expected gates: Locked/AwaitingHelp/HostErrorをIgnoredとして返す。未対応キー/拡張をIgnoredへ変えない
 - 全算術/array/span/encode/GDS長をchecked。source固定4000/200bytebufferのpanicを移植しない。強制上限不足は割当前に拒否する
 - 辞書/uppercase/幅tableはimmutableな数値fact。mutable logger singletonや旧Node依存を増やさない
 

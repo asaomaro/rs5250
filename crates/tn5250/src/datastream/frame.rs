@@ -96,6 +96,8 @@ pub(super) struct Controls {
     pub(super) master_mdt: bool,
     pub(super) field_exited: bool,
     pub(super) error_help: bool,
+    /// WEC's private identifier survives message/Reset/save lifecycle independently (native-display-input D43).
+    pub(super) error_text: super::control::ErrorText,
     pub(super) opcode: u8,
     pub(super) preprocessed: bool,
 }
@@ -285,6 +287,7 @@ impl Frame {
                 master_mdt: false,
                 field_exited: false,
                 error_help: false,
+                error_text: super::control::ErrorText::default(),
                 opcode: 0,
                 preprocessed: false,
             },

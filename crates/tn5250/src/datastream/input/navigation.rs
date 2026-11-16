@@ -71,13 +71,6 @@ fn guarded_move(
 
 /// Internal movement vocabulary has no OS keycodes or accepted placeholders; more Source-defined operations join with their real implementation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "native-display-input T7 movement vocabulary; T8 dispatcher constructs keys"
-    )
-)]
 pub(super) enum Key {
     Left,
     Right,
@@ -114,13 +107,6 @@ fn input_start(frame: &Frame, id: usize, ledger: &mut Ledger) -> Result<usize, D
     Ok(start)
 }
 /// Actual character commit precedes completion/mandatory validation; an Operator result deliberately retains the accepted candidate (D35).
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "native-display-input T7 complete character path; T8 dispatcher calls character"
-    )
-)]
 pub(super) fn character(
     frame: &mut Frame,
     ch: char,
@@ -186,7 +172,10 @@ fn direction(
     let dbcs = wide_caret(frame, current, ccsid);
     let target = match key {
         Key::Left => {
-            frame.controls.vertical_hint = None;
+            // Only wide-caret arithmetic resets the hint; narrow movement preserves the independent prior hint (native-display-input F99/D44).
+            if dbcs {
+                frame.controls.vertical_hint = None;
+            }
             let previous = if cursor == 0 { size - 1 } else { cursor - 1 };
             let step =
                 if dbcs && matches!(frame.cells[previous].dbcs, DbcsRole::Lead | DbcsRole::Trail) {
@@ -197,7 +186,9 @@ fn direction(
             (cursor + size - step) % size
         }
         Key::Right => {
-            frame.controls.vertical_hint = None;
+            if dbcs {
+                frame.controls.vertical_hint = None;
+            }
             let step =
                 if dbcs && matches!(frame.cells[cursor].dbcs, DbcsRole::Lead | DbcsRole::Trail) {
                     2
@@ -404,14 +395,49 @@ fn complete_explicit(
         Ok(Outcome::Accepted { completion: None })
     }
 }
+/// Completion processing distinguishes its own validation refusal from a later navigation/AID refusal, without a persistent runtime flag.
+pub(super) fn completion_key(
+    frame: &mut Frame,
+    key: Key,
+    ccsid: u32,
+    limits: &DisplayLimits,
+    ledger: &mut Ledger,
+) -> Result<(Outcome, bool), DisplayError> {
+    let control = matches!(key, Key::Dup | Key::FieldMark);
+    let outcome = match key {
+        Key::Dup | Key::FieldMark => validation::control(
+            frame,
+            if key == Key::Dup {
+                validation::Control::Dup
+            } else {
+                validation::Control::FieldMark
+            },
+            limits,
+            ledger,
+        )?,
+        Key::FieldExit | Key::FieldPlus | Key::FieldMinus => validation::finish(
+            frame,
+            match key {
+                Key::FieldExit => validation::Finish::Exit,
+                Key::FieldPlus => validation::Finish::Plus,
+                _ => validation::Finish::Minus,
+            },
+            ccsid,
+            limits,
+            ledger,
+        )?,
+        _ => return Err(DisplayError::InvalidFrame),
+    };
+    let processed = matches!(outcome, Outcome::Accepted { .. });
+    let outcome = match outcome {
+        Outcome::Accepted {
+            completion: Some(id),
+        } => complete_explicit(frame, id, control, limits, ledger)?,
+        outcome => outcome,
+    };
+    Ok((outcome, processed))
+}
 /// Movement mutates only the documented cursor/runtime flags and returns a real AID intent for Home at home; T8 owns sending and noncharacter footer.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "native-display-input T7 movement path; T8 dispatcher calls key"
-    )
-)]
 pub(super) fn key(
     frame: &mut Frame,
     key: Key,
@@ -426,31 +452,8 @@ pub(super) fn key(
             direction(frame, key, ccsid, current, limits, ledger)
         }
         Key::Newline => newline(frame, current, limits, ledger),
-        Key::Dup | Key::FieldMark => {
-            let kind = if key == Key::Dup {
-                validation::Control::Dup
-            } else {
-                validation::Control::FieldMark
-            };
-            match validation::control(frame, kind, limits, ledger)? {
-                Outcome::Accepted {
-                    completion: Some(id),
-                } => complete_explicit(frame, id, true, limits, ledger),
-                outcome => Ok(outcome),
-            }
-        }
-        Key::FieldExit | Key::FieldPlus | Key::FieldMinus => {
-            let kind = match key {
-                Key::FieldExit => validation::Finish::Exit,
-                Key::FieldPlus => validation::Finish::Plus,
-                _ => validation::Finish::Minus,
-            };
-            match validation::finish(frame, kind, ccsid, limits, ledger)? {
-                Outcome::Accepted {
-                    completion: Some(id),
-                } => complete_explicit(frame, id, false, limits, ledger),
-                outcome => Ok(outcome),
-            }
+        Key::Dup | Key::FieldMark | Key::FieldExit | Key::FieldPlus | Key::FieldMinus => {
+            completion_key(frame, key, ccsid, limits, ledger).map(|(outcome, _)| outcome)
         }
         Key::MoveTo { row, col } => {
             let target = frame.geometry.position(row, col)?;

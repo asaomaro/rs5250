@@ -26,6 +26,46 @@ pub(super) struct Context<'a> {
     pub(super) effects: &'a mut Effects,
 }
 
+/// The host error identifier outlives the visible message row; neither diagnostics nor native save payloads expose these bytes (input F96/D43).
+#[derive(Clone, Copy, Default)]
+pub(super) struct ErrorText([u8; 4]);
+impl std::fmt::Debug for ErrorText {
+    /// Error identifiers are private host contents, including when a later transaction fails.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ErrorText([redacted])")
+    }
+}
+impl ErrorText {
+    /// Capture only the WEC bytes actually consumed by its parser; absent digits are zero and the next command is never borrowed.
+    fn capture(&mut self, owned: &[u8], ledger: &mut Ledger) -> Result<(), DisplayError> {
+        ledger.screen.charge(R::Work, 8)?;
+        let mut start = usize::from(owned.first() == Some(&0x13)) * 3;
+        if owned
+            .get(start)
+            .is_some_and(|byte| (0x20..=0x3f).contains(byte))
+        {
+            start += 1;
+        }
+        let Some(first) = owned.get(start) else {
+            return Ok(());
+        };
+        if *first == 4 {
+            return Ok(());
+        }
+        let mut value = [0; 4];
+        let length = (owned.len() - start).min(4);
+        value[..length].copy_from_slice(&owned[start..start + length]);
+        self.0 = value;
+        Ok(())
+    }
+    /// Help uses the low nibbles of the captured identifier; this explicit wire method does not participate in Debug.
+    pub(super) fn packed(self) -> [u8; 2] {
+        [
+            (self.0[0] & 15) << 4 | (self.0[1] & 15),
+            (self.0[2] & 15) << 4 | (self.0[3] & 15),
+        ]
+    }
+}
 /// Only the actual message subset is saved: physical columns, home and the old pending read kind.
 pub(super) struct SavedMessage {
     pub(super) position: usize,
@@ -423,7 +463,7 @@ pub(super) fn command(
         )),
     }
 }
-/// Only real IC/attribute/payload boundaries are checked; unused vendor errortext padding is not an input requirement (D22).
+/// Validate actual WEC operands before mutation; ErrorText capture separately zero-pads only its owned message bytes (native-display-input F96/D43).
 fn validate_error_probe(reader: &Reader<'_>, ledger: &mut Ledger) -> Result<(), DisplayError> {
     let mut ahead = 0;
     if reader.peek_at(0, ledger)? == 0x13 {
@@ -470,6 +510,8 @@ fn write_error(
         (base, base + cols, None)
     };
     validate_error_probe(reader, ledger)?;
+    let owned = reader.window(reader.remaining())?;
+    let owned_start = reader.offset();
     let leading_ic = reader.peek(ledger)? == 0x13;
     if start
         .checked_add(cols)
@@ -516,6 +558,14 @@ fn write_error(
     } else {
         write::orders(reader, frame, limits, ledger, config.ccsid, true)?;
     }
+    let consumed = reader
+        .offset()
+        .checked_sub(owned_start)
+        .ok_or(DisplayError::InvalidFrame)?;
+    frame
+        .controls
+        .error_text
+        .capture(&owned[..consumed], ledger)?;
     frame.controls.write_address = old_sba;
     **message = Some(saved);
     effects.push(Effect::ErrorMessage(true), limits, ledger)?;

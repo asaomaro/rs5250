@@ -338,10 +338,14 @@ fn prefix(
     put(sink, aid, ledger)
 }
 /// Direct special keys and SOH-masked Fn keys omit fields; Enter is not the Fn1 byte (F44/D19).
-fn prefix_only(aid: u8, pf: [u8; 3]) -> bool {
+pub(super) fn prefix_only(aid: u8, pf: [u8; 3]) -> bool {
     if matches!(aid, 0xbd | 0x6c | 0x6e | 0x6b | 0xf3 | 0xf6 | 0xf8) {
         return true;
     }
+    soh_pf(aid, pf)
+}
+/// The AID validator exempts only masked function keys from global mandatory refusal.
+pub(super) fn soh_pf(aid: u8, pf: [u8; 3]) -> bool {
     let index = match aid {
         0x31..=0x3c => usize::from(aid - 0x31),
         0xb1..=0xbc => 12 + usize::from(aid - 0xb1),

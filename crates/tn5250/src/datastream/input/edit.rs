@@ -137,13 +137,6 @@ impl EditPlan {
 // Value buffers are field-local and short-lived; no permanent field text cache or public raw escape is introduced.
 /// Domain failures remain payload-free so T8 can attach the correct alarm/help notification after shared transaction checks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "native-display-input T5 editing; T8 dispatch consumes Outcome"
-    )
-)]
 pub(in crate::datastream) enum Outcome {
     Accepted { completion: Option<usize> },
     Operator { code: u8, cursor: Option<usize> },
@@ -608,13 +601,6 @@ fn tail_room(
     Ok(end - at)
 }
 /// Private character editing has no lock/help dispatcher or notification side effects; T8 owns those gates around this real value operation.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "native-display-input T5 operation; T8 dispatch calls character"
-    )
-)]
 pub(in crate::datastream) fn character(
     frame: &mut Frame,
     ch: char,
@@ -816,13 +802,6 @@ pub(in crate::datastream) fn character(
     commit_buffer(frame, id, buffer, cursor, completed, limits, ledger)
 }
 /// Delete/Backspace operate on the same whole glyph span, restoring the caller's cursor automatically on every rejection.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "native-display-input T5 operation; T8 dispatch calls delete"
-    )
-)]
 pub(in crate::datastream) fn delete(
     frame: &mut Frame,
     backspace: bool,
@@ -880,26 +859,12 @@ pub(in crate::datastream) fn delete(
 }
 /// Erase distinctions remain explicit because Source gates/selection differ from Delete and character input.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "native-display-input T5 operation; T8 dispatch names erase scope"
-    )
-)]
 pub(in crate::datastream) enum Erase {
     Eof,
     Field,
     Input,
 }
 /// Prepare all selected fields before applying any, so a late unsupported field or allocation failure cannot partially clear the trial.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "native-display-input T5 operation; T8 dispatch calls erase"
-    )
-)]
 pub(in crate::datastream) fn erase(
     frame: &mut Frame,
     kind: Erase,

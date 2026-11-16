@@ -1,6 +1,86 @@
 //! Public status is secret-free; private edit→completion/navigation retains accepted values on domain rejection (native-display-input D35).
-//! T8 owns public dispatch and AID/error transport effects; private operations here do not claim those later responsibilities.
+//! Public dispatch owns input gates and logical AID effects; private edit/navigation helpers share its one transaction.
 use super::frame::Frame;
+use crate::aid_keys::AidKey;
+
+/// Typed input keeps character payloads separate from keys and active zero-based coordinates.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum InputAction {
+    Character(char),
+    Key(InputKey),
+    Aid(AidKey),
+    MoveTo { row: usize, column: usize },
+}
+impl std::fmt::Debug for InputAction {
+    /// Characters are secret input even before acceptance.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Character(_) => f.write_str("Character(<redacted>)"),
+            Self::Key(key) => std::fmt::Debug::fmt(key, f),
+            Self::Aid(key) => std::fmt::Debug::fmt(key, f),
+            Self::MoveTo { row, column } => f
+                .debug_struct("MoveTo")
+                .field("row", row)
+                .field("column", column)
+                .finish(),
+        }
+    }
+}
+/// Closed native key vocabulary contains no browser or legacy keycodes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InputKey {
+    Left,
+    Right,
+    Up,
+    Down,
+    Tab,
+    BackTab,
+    Home,
+    End,
+    Newline,
+    ToggleInsert,
+    Backspace,
+    Delete,
+    EraseEof,
+    EraseInput,
+    EraseField,
+    FieldExit,
+    FieldPlus,
+    FieldMinus,
+    Dup,
+    FieldMark,
+    Reset,
+}
+/// A blocked operation performs no editing; HostError additionally emits the protocol alarm.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InputBlock {
+    Locked,
+    AwaitingHelp,
+    HostError,
+}
+/// Domain refusal preserves accepted earlier suboperations; resource errors roll back the entire transaction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InputRejection {
+    Operator(u8),
+    Encoding,
+    ReturnCapacity,
+}
+/// Outcome is independent of the committed masked snapshot and actual wire effects.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InputOutcome {
+    Accepted,
+    Ignored(InputBlock),
+    Rejected(InputRejection),
+}
+/// Successful publication owns the same output contract as received records.
+#[derive(Debug)]
+pub struct InputApplied {
+    pub applied: super::apply::Applied,
+    pub outcome: InputOutcome,
+}
+
+mod aid;
+mod dispatch;
 
 /// A committed keyboard/caret view carries no field values, host bytes or pending input text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,3 +112,6 @@ mod tables;
 
 mod navigation;
 mod validation;
+
+#[cfg(test)]
+mod tests;
