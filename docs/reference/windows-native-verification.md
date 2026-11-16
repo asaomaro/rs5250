@@ -7,7 +7,7 @@ Linux/WSLとは別にWindows用Rust/MSVCとWebView2でbuild・実行します。
 ```powershell
 Set-Location '<Windowsから参照できるts5250-rust root>'
 cargo build --workspace --offline --locked
-cargo build -p ts5250-tn5250 -p ts5250-scs --examples --offline --locked
+cargo build -p ts5250-tn5250 -p ts5250-scs -p ts5250-hostserver --examples --offline --locked
 cargo test --workspace --all-targets --offline --locked
 cargo clippy --workspace --all-targets --offline --locked -- -D warnings
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows-smoke-checks.ps1
@@ -23,6 +23,8 @@ launcherは明示`--web-root web`で起動できます。HTTPは`/healthz`と静
 ## 確認済み範囲
 
 fresh-install T1〜T4ではWindowsのbase12・charset13・TN67・SCS19試験が成功しています。これらは段階別package件数で、全workspaceの最終合格数ではありません。
+
+hostserver認証コアのpackage検証はWindows MSVCで50test成功、compiled test binary7本のNode無しPATH再実行も成功しています。examplesはtestと同じtarget-dirへ事前buildします。これはpure wire/認証計算の確認です。[認証コア手順](native-hostserver-auth-core.md)を参照してください。
 
 SCSの最終GUIはWindows WebView2 DPR1.5、Linux GTK/WebKitは専用userspace Xvfb上で、各4case/85stepが成功しました。Unicode補助文字・読み替え・semantic Selection・7font候補・paint・罫線・trusted入力・focus・print CSSを検査します。[SCS手順](scs-compatibility.md)を参照してください。両OSのGUIは直列実行し、foreground/input desktopやdocument focusが成立しないrunを成功へ変更しません。
 

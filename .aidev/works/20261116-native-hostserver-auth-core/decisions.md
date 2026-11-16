@@ -110,3 +110,17 @@
 - 決定: 標準I/Oと注入streamの両方が使うprivate exchangeを切り出し、read/write/final flush/部分write失敗を実exit3・固定stderr・不完全JSONの無効化まで確認する。出力のCount/serialize exact/+1は独立した仕様値65536byteから作る
 - 理由・代替案: helperのErrとprocess分類、実装上限と仕様上限は別である。単なるassert定数対照にせず、実際のwriter/serializationを通す。追加の私有public APIや本体への互換処理は作らない
 - 影響: rootの17意味破損を全件runtime failure/compile rejection0で捕捉し、Source bytes復元とbare example再buildを確認した。blackbox変異は毎回実行adapterを事前buildし、stale binaryでの見かけの捕捉を避けた。serdeはworkspace定義に無かったため既存tn5250と同じdev-only 1.0宣言へ直し、growthのmanual_clamp lintも修正。全copy消去/実認証/GUIの主張は増やさない
+
+## D16: T6は全workspaceの統合結果とpure/実機境界を公開手順へ引き渡す
+
+- 背景: T1–T5をtaskごとにcommit/clean確認した。H0以外の基盤とdev依存の結線も確認し、利用側がexamples事前buildやpure成功の範囲を取り違えない手順が必要
+- 決定: 全workspace fmt/build、SCS/TN5250/hostserver examples、clippy警告拒否、all-targets testを両OSで直列実行した。Linux474/Windows473（各49binary）、失敗/ignored0。同binaryのNode無し再実行も同じ件数。Linux専用Xvfb上のsmoke2command（HTTP/Tauri5scenario、SCS4case85step）も成功した
+- 理由・代替案: package50/fixture行数/Source経路重複/Node無し再実行を通常test件数へ重複加算しない。新probeはverification専用exampleで、実起動を行うblackbox8caseへ集約し、製品起動smokeCommandsは既存HTTP/Tauri/SCSを維持する。後続test-resultへその理由を引き継ぐ
+- 影響: 新referenceとWindows/AGENTSに実API・消去/費用の限界・pinned依存の根拠・exit/完全JSON契約と再現例を記す。rootは固定版manifestのlicense/MSRVを現物でも確認した。Windows GUIの別workはScreen-saver/error5により未完了のまま保持し、Rust実認証/接続/TLS/macの成功へ広げない。T6後の正式test/review/deliverを省かない
+
+## D17: Node無しのpackage fresh buildを空targetで追加確認する
+
+- 背景: AC6のbuild/test/probeをNode無しで使える根拠を、compiled testの再実行だけに依存させない。全workspace buildのcache再利用と、packageを空targetへbuildする条件を区別する
+- 決定: LinuxはRust/linker等だけの明示tool PATH、WindowsはRust/MSVC/system toolsだけのPATHでnode/npm未解決を確認し、両OSとも空の別targetでhostserver package/examplesをoffline/locked buildしてexit0を得た
+- 理由・代替案: システムのNodeを削除せず、作業固有の子環境で依存の有無を検証する。Windows初回は検証wrapperのPowerShell StopがCargoの進捗stderrを例外扱いしたため、その条件を修正し、Cargo残留0と新たな空targetを確認して取り直した。これは製品のcompile失敗ではない
+- 影響: package fresh buildの条件をintegration receiptへ追加し、全workspaceのcold buildや実認証の成功へ広げない。cross R1は0件で、追加検証後もRust source/製品assetsは変更していない

@@ -1,0 +1,67 @@
+{
+  "implementation_head": "8b28050",
+  "linux": {
+    "fmt_all": true,
+    "workspace_build": true,
+    "scs_tn5250_hostserver_examples_built": true,
+    "clippy_workspace_all_targets_warnings_denied": true,
+    "ordinary": {
+      "test_binaries": 49,
+      "passed": 474,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free": {
+      "test_binaries": 49,
+      "passed": 474,
+      "failed": 0,
+      "ignored": 0
+    },
+    "native_smoke": {
+      "display": "owned Xvfb / X11 / software rendering",
+      "http_tauri_scenarios": 5,
+      "scs_cases": 4,
+      "scs_steps": 85,
+      "font_candidates_per_case": 7,
+      "commands_passed": 2
+    }
+  },
+  "windows": {
+    "native_msvc": true,
+    "fmt_all": true,
+    "workspace_build": true,
+    "scs_tn5250_hostserver_examples_built": true,
+    "clippy_workspace_all_targets_warnings_denied": true,
+    "ordinary": {
+      "binaries": 49,
+      "passed": 473,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free": {
+      "binaries": 49,
+      "passed": 473,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "hostserver_package": {
+    "passed_per_os": 50,
+    "new_tests_overall": 50,
+    "node_free_test_binaries_per_os": 7,
+    "cold_no_node_examples_build": {
+      "linux": {
+        "empty_target": true,
+        "node_and_npm_not_found_on_path": true,
+        "exit": 0
+      },
+      "windows": {
+        "empty_target": true,
+        "node_and_npm_not_found_on_path": true,
+        "exit": 0
+      },
+      "scope": "Fresh target directories for this package and examples only, with Rust/linker tools explicitly allowed. Separate from workspace tests and their cached builds."
+    }
+  },
+  "scope": "Each OS executes its own artifacts. Node-free replays repeat the same cases. Rust source and product assets were unchanged after these checks; T6 edits documentation and records. No socket/live Rust authentication/TLS/macOS claim. Windows GUI of the separate input work remains pending on Screen-saver/error5, never passed or skipped here."
+}

@@ -38,4 +38,6 @@
 
 - TN5250 wireの契約試験は `cargo build -p ts5250-tn5250 --examples --offline --locked` 後に `cargo test -p ts5250-tn5250 --all-targets --offline --locked`。workspace buildだけではwire_probe/display_probeを生成しない。WindowsもWindows用成果物を同じtarget-dirで事前buildする。compiled probeのNodeなし実行はpure wire/display検証で、実socket/Session/認証/UIの合格へ読み替えない。手順は `docs/reference/tn5250-wire-compatibility.md`
 
+- Hostserver認証コアの契約試験は `cargo build -p ts5250-hostserver --examples --offline --locked` 後に `cargo test -p ts5250-hostserver --all-targets --offline --locked`。Windowsも同じtarget-dirへWindows用exampleを事前buildする。probeは秘密本文/seed/substitute/digestを出力せず、受信側は終了codeと完全JSONを検査する。pure codec/計算を実接続・host認証/TLSの成功へ広げない。手順は `docs/reference/native-hostserver-auth-core.md`
+
 - Native screenの単位・秘匿・Work/文字規則と再現手順は `docs/reference/native-screen-model.md`。画面試験の合格を完全PS dispatcher/Session/実IMEへ広げない。表示命令/保存/継続の対応境界とRAM-only display_probeは `docs/reference/native-display-datastream.md` を参照し、全field宣言範囲をmaskしたdigestもliveではRAM内だけに保持する。startup routeをdisplay適用成功へ数えない。Progressionと独立NavigationStateを混同せず、公開text/search/snapshotは同じspan秘匿walkerを使う

@@ -51,7 +51,7 @@ pure contractをproducer→consumer順に段階実装する。新規crateで責�
   AC: AC1, AC2, AC3, AC4, AC5, AC6
   完了: frame/attributes/substituteの3operation、全schema先行/duplicate/unknown/unit/size/64operation/16KDF/64KiB出力と固定errorを検証。examples事前buildの後、env隔離/無書込/絶対path/pipe drain/期限/kill+waitとNode無しを両OSで確認しcommit
 
-- [ ] T6: 公開手順・依存根拠・全体統合とhandoffを完成する
+- [x] T6: 公開手順・依存根拠・全体統合とhandoffを完成する
   対象: docs/reference/native-hostserver-auth-core.md、docs/reference/windows-native-verification.md、AGENTS.md、全workspace/Node無し/各OSの根拠・本work台帳・上位T2参照（research A2–A4、architecture tasks申し送り）
   依存: T1, T2, T3, T4, T5
   AC: AC1, AC2, AC3, AC4, AC5, AC6
