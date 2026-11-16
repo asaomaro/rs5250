@@ -1,0 +1,20 @@
+{
+  "source_restored": true,
+  "linux_after_restoration": {
+    "client_unit_passed": 28,
+    "public_command_peer_passed": 8,
+    "failed": 0,
+    "ignored": 0
+  },
+  "initial_test_compile_correction": {
+    "kind": "E0433 missing ProgramLimits import in root added test branches",
+    "diagnostics": 2,
+    "fixed": true
+  },
+  "independent": {
+    "round1_findings": 1,
+    "round2_findings": 0,
+    "fixed": "decode success is the ReplyReceived boundary"
+  },
+  "scope": "native command/program peer ownership, bounded preflight and reply interpretation; no new live business/GUI proof"
+}

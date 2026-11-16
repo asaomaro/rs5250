@@ -1,0 +1,541 @@
+#![cfg(feature = "client")]
+//! Synthetic loopback authentication establishes the public Connection before CommandClient reuses its socket.
+use std::{
+    alloc::{GlobalAlloc, Layout, System},
+    cell::Cell,
+    num::NonZeroU16,
+    time::Duration,
+};
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::{TcpListener, TcpStream},
+};
+use ts5250_hostserver::{
+    auth::{Credentials, Password, UserId},
+    client::{
+        Client, ClientConfig, ClientErrorKind as K, CommandClient, CommandOptions, Connection,
+        Delivery, Host, OperationError, Phase, PortSelection, ReplyDisposition,
+    },
+    handshake::Service,
+    limits::WireLimits,
+    program::{
+        Parameter,
+        error::ErrorKind as P,
+        limits::{ProgramLimits, Resource},
+        names::{Library, ObjectName, ProgramName, QualifiedObject},
+        wire::{Interpretation, MessageOption},
+    },
+    secret::SecretBytes,
+};
+// This observer inspects initialized test-owned bytes immediately before their real deallocation, never after free.
+thread_local! {static ERASE:Cell<(usize,usize,bool)>=const{Cell::new((0,0,false))};}
+struct ErasureObserver;
+// SAFETY: all allocations delegate unchanged to System; only the recorded live allocation's initialized prefix is read before deallocating it.
+unsafe impl GlobalAlloc for ErasureObserver {
+    unsafe fn alloc(&self, l: Layout) -> *mut u8 {
+        unsafe { System.alloc(l) }
+    }
+    unsafe fn alloc_zeroed(&self, l: Layout) -> *mut u8 {
+        unsafe { System.alloc_zeroed(l) }
+    }
+    unsafe fn realloc(&self, p: *mut u8, l: Layout, n: usize) -> *mut u8 {
+        unsafe { System.realloc(p, l, n) }
+    }
+    unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
+        let _ = ERASE.try_with(|watch| {
+            let (target, length, _) = watch.get();
+            if target == p as usize && length > 0 && length <= l.size() {
+                let bytes = unsafe { std::slice::from_raw_parts(p, length) };
+                watch.set((0, 0, bytes.iter().all(|&b| b == 0)));
+            }
+        });
+        unsafe { System.dealloc(p, l) }
+    }
+}
+#[global_allocator]
+static ALLOCATOR: ErasureObserver = ErasureObserver;
+/// Numeric peer frames are independent of program request emitters.
+fn frame(server: u16, id: u16, corr: u32, template: &[u8], params: &[(u16, Vec<u8>)]) -> Vec<u8> {
+    let mut raw = vec![0; 20];
+    raw[6..8].copy_from_slice(&server.to_be_bytes());
+    raw[12..16].copy_from_slice(&corr.to_be_bytes());
+    raw[16..18].copy_from_slice(&(template.len() as u16).to_be_bytes());
+    raw[18..20].copy_from_slice(&id.to_be_bytes());
+    raw.extend_from_slice(template);
+    for (cp, data) in params {
+        raw.extend_from_slice(&((data.len() + 6) as u32).to_be_bytes());
+        raw.extend_from_slice(&cp.to_be_bytes());
+        raw.extend_from_slice(data);
+    }
+    let n = raw.len() as u32;
+    raw[..4].copy_from_slice(&n.to_be_bytes());
+    raw
+}
+/// Bound every peer wait so a regression cannot hang the test runner.
+async fn request(peer: &mut TcpStream, id: u16, corr: u32) -> Vec<u8> {
+    tokio::time::timeout(Duration::from_secs(3), async {
+        let mut header = [0; 20];
+        peer.read_exact(&mut header).await.unwrap();
+        assert_eq!(u16::from_be_bytes(header[18..20].try_into().unwrap()), id);
+        assert_eq!(u32::from_be_bytes(header[12..16].try_into().unwrap()), corr);
+        let n = u32::from_be_bytes(header[..4].try_into().unwrap()) as usize;
+        assert!((20..=1 << 20).contains(&n));
+        let mut raw = header.to_vec();
+        raw.resize(n, 0);
+        peer.read_exact(&mut raw[20..]).await.unwrap();
+        raw
+    })
+    .await
+    .unwrap()
+}
+/// EOF/reset proves local ownership ended; no remote job acknowledgement is claimed.
+async fn closed(peer: &mut TcpStream) {
+    let mut b = [0; 1];
+    let result = tokio::time::timeout(Duration::from_secs(3), peer.read(&mut b))
+        .await
+        .unwrap();
+    assert!(matches!(result, Ok(0)) || result.is_err());
+}
+/// Exercise real public bootstrap once, then hand its very same selected Command stream to the test.
+async fn authenticated(limits: WireLimits) -> (Connection, TcpStream) {
+    let signon = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let commands = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let signon_port = signon.local_addr().unwrap().port();
+    let command_port = commands.local_addr().unwrap().port();
+    let auth = tokio::spawn(async move {
+        let (mut peer, _) = signon.accept().await.unwrap();
+        request(&mut peer, 0x7003, 0).await;
+        peer.write_all(&frame(
+            0xE009,
+            0xF003,
+            0,
+            &[0; 4],
+            &[
+                (0x1101, 0x70501u32.to_be_bytes().to_vec()),
+                (0x1102, 18u16.to_be_bytes().to_vec()),
+                (0x1103, vec![8, 7, 6, 5, 4, 3, 2, 1]),
+                (0x1119, vec![2]),
+            ],
+        ))
+        .await
+        .unwrap();
+        request(&mut peer, 0x7006, 0).await;
+        closed(&mut peer).await;
+    });
+    let service = tokio::spawn(async move {
+        let (mut peer, _) = commands.accept().await.unwrap();
+        request(&mut peer, 0x7001, 0).await;
+        let mut seed = vec![0; 4];
+        seed.extend_from_slice(&[8, 7, 6, 5, 4, 3, 2, 1]);
+        peer.write_all(&frame(0xE008, 0xF001, 0, &seed, &[]))
+            .await
+            .unwrap();
+        request(&mut peer, 0x7002, 0).await;
+        peer.write_all(&frame(0xE008, 0xF002, 0, &[0; 4], &[]))
+            .await
+            .unwrap();
+        peer
+    });
+    let config = ClientConfig::plaintext(Host::new("127.0.0.1").unwrap())
+        .with_signon_port(PortSelection::Explicit(
+            NonZeroU16::new(signon_port).unwrap(),
+        ))
+        .with_service_port(
+            Service::Command,
+            PortSelection::Explicit(NonZeroU16::new(command_port).unwrap()),
+        )
+        .with_wire_limits(limits)
+        .unwrap();
+    let credentials = Credentials::new(
+        UserId::new("USER").unwrap(),
+        Password::new("PWD".into()).unwrap(),
+    );
+    let connection = Client::prepare(config)
+        .unwrap()
+        .connect(Service::Command, credentials, None)
+        .await
+        .unwrap();
+    let peer = service.await.unwrap();
+    auth.await.unwrap();
+    (connection, peer)
+}
+/// Attribute metadata is a separate command-server exchange, not the bootstrap's signon attributes.
+fn attributes(rc: u16, ccsid: u32, ds: u16) -> Vec<u8> {
+    let mut template = vec![0; 16];
+    template[..2].copy_from_slice(&rc.to_be_bytes());
+    template[2..6].copy_from_slice(&ccsid.to_be_bytes());
+    template[14..16].copy_from_slice(&ds.to_be_bytes());
+    frame(0xE008, 0x8001, 1, &template, &[])
+}
+/// Open through the public consumer while the loopback peer checks normal correlation one.
+async fn opened(
+    ds: u16,
+    ccsid: u32,
+    rc: u16,
+    limits: WireLimits,
+    options: CommandOptions,
+) -> (CommandClient, TcpStream) {
+    let (connection, mut peer) = authenticated(limits).await;
+    let task = tokio::spawn(async move {
+        let req = request(&mut peer, 0x1001, 1).await;
+        assert_eq!(req.len(), 34);
+        assert!(req[20..24] == 13488u32.to_be_bytes());
+        peer.write_all(&attributes(rc, ccsid, ds)).await.unwrap();
+        peer
+    });
+    let client = CommandClient::open(connection, options).await.unwrap();
+    (client, task.await.unwrap())
+}
+/// Terminal counts differ by family; this helper emits only the independently specified numeric envelope.
+fn terminal(id: u16, rc: u16, count: u16, records: &[u8], corr: u32) -> Vec<u8> {
+    let mut template = rc.to_be_bytes().to_vec();
+    template.extend_from_slice(&count.to_be_bytes());
+    let mut raw = frame(0xE008, id, corr, &template, &[]);
+    raw.extend_from_slice(records);
+    let n = raw.len() as u32;
+    raw[..4].copy_from_slice(&n.to_be_bytes());
+    raw
+}
+/// Plain output records test producer mapping without sharing the production decoder.
+fn output(declared: u32, body: &[u8]) -> Vec<u8> {
+    let mut r = ((12 + body.len()) as u32).to_be_bytes().to_vec();
+    r.extend_from_slice(&0x1103u16.to_be_bytes());
+    r.extend_from_slice(&declared.to_be_bytes());
+    r.extend_from_slice(&12u16.to_be_bytes());
+    r.extend_from_slice(body);
+    r
+}
+/// A validated object belongs to the caller until a successful request preparation consumes it.
+fn program_name() -> ProgramName {
+    ProgramName::new(QualifiedObject::new(
+        Library::Current,
+        ObjectName::new("PGM").unwrap(),
+    ))
+}
+
+#[tokio::test]
+async fn one_authenticated_socket_attributes_command_program_and_raw_zero_close() {
+    let (mut client, mut peer) = opened(
+        11,
+        37,
+        260,
+        WireLimits::default(),
+        CommandOptions::default(),
+    )
+    .await;
+    assert_eq!(client.metadata().unwrap().authenticated_version(), 0x70501);
+    assert_eq!(client.metadata().unwrap().attributes().return_code(), 260);
+    let task = tokio::spawn(async move {
+        let req = request(&mut peer, 0x1002, 2).await;
+        assert_eq!(req[20], 5);
+        peer.write_all(&terminal(0x8002, 0, 0, &[], 2))
+            .await
+            .unwrap();
+        let req = request(&mut peer, 0x1003, 3).await;
+        assert!(req[41..43] == [0, 3]);
+        let mut records = output(3, &[1, 2, 3]);
+        records.extend_from_slice(&output(4, &[4]));
+        peer.write_all(&terminal(0x8003, 0, 2, &records, 3))
+            .await
+            .unwrap();
+        request(&mut peer, 0x1004, 0).await;
+        closed(&mut peer).await;
+    });
+    let result = client
+        .run_command("SYNTHETIC_CANARY".into(), MessageOption::All)
+        .await
+        .unwrap();
+    assert_eq!(result.disposition(), ReplyDisposition::Ready);
+    assert_eq!(result.delivery(), Delivery::ReplyReceived);
+    assert_eq!(format!("{result:?}"), "OperationReply { redacted }");
+    let p = vec![
+        Parameter::input(SecretBytes::new(vec![9])),
+        Parameter::output(3).unwrap(),
+        Parameter::input_output(SecretBytes::new(vec![8]), 4).unwrap(),
+    ];
+    let result = client
+        .call_program(program_name(), p, MessageOption::None)
+        .await
+        .unwrap();
+    assert_eq!(result.reply().output_count(), 2);
+    assert_eq!(result.reply().output(0).unwrap().argument_index(), 1);
+    assert_eq!(result.reply().output(1).unwrap().argument_index(), 2);
+    let mut value = [0; 4];
+    result
+        .reply()
+        .output(1)
+        .unwrap()
+        .copy_into(&mut value)
+        .unwrap();
+    assert!(value == [4, 0, 0, 0]);
+    assert!(!client.is_closed());
+    client.close().await.unwrap();
+    task.await.unwrap();
+}
+
+#[tokio::test]
+async fn every_reusable_rc_is_a_raw_host_result_and_the_same_conversation_continues() {
+    let (mut client, mut peer) =
+        opened(11, 37, 0, WireLimits::default(), CommandOptions::default()).await;
+    let codes = [0, 256, 260, 261, 262, 263, 264, 771, 1024, 1025, 1280, 1281];
+    let task = tokio::spawn(async move {
+        for (i, rc) in codes.into_iter().enumerate() {
+            let c = i as u32 + 2;
+            request(&mut peer, 0x1002, c).await;
+            peer.write_all(&terminal(0x8002, rc, 0, &[], c))
+                .await
+                .unwrap();
+        }
+        request(&mut peer, 0x1004, 0).await;
+        closed(&mut peer).await;
+    });
+    for rc in codes {
+        let reply = client
+            .run_command(String::new(), MessageOption::None)
+            .await
+            .unwrap();
+        assert_eq!(reply.reply().return_code(), rc);
+        assert_eq!(reply.disposition(), ReplyDisposition::Ready);
+        assert!(!client.is_closed());
+    }
+    client.close().await.unwrap();
+    task.await.unwrap();
+}
+
+#[tokio::test]
+async fn fatal_unknown_and_supported_header_with_unknown_tail_return_raw_and_close() {
+    for (rc, tail) in [
+        (257, vec![]),
+        (512, vec![]),
+        (773, vec![]),
+        (60000, vec![]),
+        (0, vec![1, 2, 3]),
+    ] {
+        let (mut client, mut peer) =
+            opened(11, 37, 0, WireLimits::default(), CommandOptions::default()).await;
+        let raw = terminal(0x8002, rc, 0, &tail, 2);
+        let expected = raw.clone();
+        let task = tokio::spawn(async move {
+            request(&mut peer, 0x1002, 2).await;
+            peer.write_all(&raw).await.unwrap();
+            closed(&mut peer).await;
+        });
+        let result = client
+            .run_command(String::new(), MessageOption::None)
+            .await
+            .unwrap();
+        assert_eq!(result.disposition(), ReplyDisposition::Closed);
+        assert!(result.reply().expose_raw() == expected);
+        assert!(client.is_closed());
+        assert!(client.metadata().is_none());
+        if !tail.is_empty() {
+            assert_eq!(result.reply().interpretation(), Interpretation::Unsupported);
+        }
+        let e = client
+            .run_command(String::new(), MessageOption::None)
+            .await
+            .unwrap_err();
+        assert!(matches!(e,OperationError::Conversation(e)if e.kind()==K::Closed));
+        task.await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn input_errors_and_effective_transport_cap_leave_stream_and_counter_unchanged() {
+    let (mut client, mut peer) = opened(
+        9,
+        37,
+        0,
+        WireLimits::new(96, 4096, 64).unwrap(),
+        CommandOptions::default(),
+    )
+    .await;
+    assert_eq!(client.limits().unwrap().get(Resource::FrameBytes), 96);
+    let error = client
+        .run_command("😀".into(), MessageOption::All)
+        .await
+        .unwrap_err();
+    assert!(matches!(error,OperationError::Input(e)if e.kind()==P::InvalidText));
+    let error = client
+        .run_command("A".repeat(100), MessageOption::All)
+        .await
+        .unwrap_err();
+    assert!(matches!(error,OperationError::Input(e)if e.kind()==P::Limit));
+    assert!(!client.is_closed());
+    let task = tokio::spawn(async move {
+        request(&mut peer, 0x1002, 2).await;
+        peer.write_all(&terminal(0x8002, 0, 0, &[], 2))
+            .await
+            .unwrap();
+        request(&mut peer, 0x1004, 0).await;
+        closed(&mut peer).await;
+    });
+    client
+        .run_command("A".into(), MessageOption::None)
+        .await
+        .unwrap();
+    client.close().await.unwrap();
+    task.await.unwrap();
+}
+
+#[tokio::test]
+async fn opaque_unknown_job_ccsid_can_be_inspected_but_business_preflight_is_unsupported() {
+    let (mut client, mut peer) = opened(
+        11,
+        65535,
+        0,
+        WireLimits::default(),
+        CommandOptions::default(),
+    )
+    .await;
+    assert_eq!(
+        client.metadata().unwrap().attributes().job_ccsid(),
+        Some(65535)
+    );
+    assert!(
+        !client
+            .metadata()
+            .unwrap()
+            .attributes()
+            .conversion_supported()
+    );
+    let error = client
+        .run_command("CANARY".into(), MessageOption::None)
+        .await
+        .unwrap_err();
+    assert!(matches!(error,OperationError::Input(e)if e.kind()==P::UnsupportedCcsid));
+    assert!(!client.is_closed());
+    let task = tokio::spawn(async move {
+        request(&mut peer, 0x1004, 0).await;
+        closed(&mut peer).await;
+    });
+    client.close().await.unwrap();
+    task.await.unwrap();
+}
+
+#[tokio::test]
+async fn open_consumes_failure_and_preserves_decoded_fatal_attributes() {
+    for malformed in 0..4 {
+        let (connection, mut peer) = authenticated(WireLimits::default()).await;
+        let task = tokio::spawn(async move {
+            request(&mut peer, 0x1001, 1).await;
+            let mut raw = attributes(259, 273, 11);
+            if malformed == 1 {
+                raw[12..16].copy_from_slice(&2u32.to_be_bytes());
+            } else if malformed == 2 {
+                raw[16..18].copy_from_slice(&15u16.to_be_bytes());
+            }
+            peer.write_all(&raw).await.unwrap();
+            closed(&mut peer).await;
+        });
+        let options = if malformed == 3 {
+            CommandOptions::default().with_limits(
+                ProgramLimits::default()
+                    .with_limit(Resource::TotalBytes, 35)
+                    .unwrap(),
+            )
+        } else {
+            CommandOptions::default()
+        };
+        let error = CommandClient::open(connection, options).await.unwrap_err();
+        if malformed != 0 {
+            let kind = match malformed {
+                1 => K::CorrelationMismatch,
+                2 => K::InvalidFrame,
+                _ => K::Limit,
+            };
+            assert_eq!(error.error().kind(), kind);
+            assert_eq!(error.error().delivery(), Delivery::PossiblySent);
+            assert!(error.attributes().is_none());
+        } else {
+            assert_eq!(error.error().host_return_code(), Some(259));
+            assert_eq!(error.attributes().unwrap().return_code(), 259);
+            assert_eq!(error.error().delivery(), Delivery::ReplyReceived);
+        }
+        assert!(!format!("{error:?}").contains("273"));
+        task.await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn malformed_terminal_is_conversation_failure_and_polled_cancellation_drops_outer_guard() {
+    for failure in 0..3 {
+        let options = if failure == 2 {
+            CommandOptions::default().with_limits(
+                ProgramLimits::default()
+                    .with_limit(Resource::TotalBytes, 96)
+                    .unwrap(),
+            )
+        } else {
+            CommandOptions::default()
+        };
+        let (mut client, mut peer) = opened(11, 37, 0, WireLimits::default(), options).await;
+        let task = tokio::spawn(async move {
+            request(&mut peer, 0x1002, 2).await;
+            if failure == 0 {
+                peer.write_all(&terminal(0x8002, 0, 1, &[], 2))
+                    .await
+                    .unwrap();
+            } else if failure == 2 {
+                peer.write_all(&terminal(0x8002, 0, 0, &[0; 76], 2))
+                    .await
+                    .unwrap();
+            }
+            closed(&mut peer).await;
+        });
+        if failure == 1 {
+            let result = tokio::time::timeout(
+                Duration::from_millis(30),
+                Box::pin(client.run_command(String::new(), MessageOption::None)),
+            )
+            .await;
+            assert!(result.is_err());
+        } else {
+            let error = client
+                .run_command(String::new(), MessageOption::None)
+                .await
+                .unwrap_err();
+            let expected = if failure == 2 {
+                K::Limit
+            } else {
+                K::InvalidFrame
+            };
+            assert!(
+                matches!(error, OperationError::Conversation(e) if e.kind() == expected && e.delivery() == Delivery::PossiblySent && e.phase() == Phase::Command)
+            );
+        }
+        assert!(client.is_closed());
+        task.await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn unpolled_command_future_erases_text_without_leasing_or_consuming_a_counter() {
+    let (mut client, mut peer) =
+        opened(11, 37, 0, WireLimits::default(), CommandOptions::default()).await;
+    let text = String::from_utf8(vec![b'X'; 23]).unwrap();
+    ERASE.with(|watch| watch.set((text.as_ptr() as usize, text.len(), false)));
+    let future = client.run_command(text, MessageOption::None);
+    drop(future);
+    let erased = ERASE.with(|watch| {
+        let result = watch.get().2;
+        watch.set((0, 0, false));
+        result
+    });
+    assert!(erased);
+    assert!(!client.is_closed());
+    let task = tokio::spawn(async move {
+        request(&mut peer, 0x1002, 2).await;
+        peer.write_all(&terminal(0x8002, 0, 0, &[], 2))
+            .await
+            .unwrap();
+        request(&mut peer, 0x1004, 0).await;
+        closed(&mut peer).await;
+    });
+    client
+        .run_command("A".into(), MessageOption::None)
+        .await
+        .unwrap();
+    client.close().await.unwrap();
+    task.await.unwrap();
+}

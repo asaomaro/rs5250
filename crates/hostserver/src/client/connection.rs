@@ -185,13 +185,6 @@ impl Connection {
         self.authenticated_version
     }
     /// Consume only a Command connection; failure drops its real socket instead of returning a live closed-error.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "20261116-native-hostserver-program child02 T3 supplies the CommandClient consumer"
-        )
-    )]
     pub(crate) fn into_command_parts(
         mut self,
         requested_frame_cap: usize,
@@ -222,7 +215,6 @@ impl Connection {
         self.framed
             .close(service, Deadline::after(self.close_timeout))
             .await
-            .map_err(|e| e.at_least(Delivery::ReplyReceived))
     }
 }
 impl std::fmt::Debug for Connection {
@@ -233,13 +225,6 @@ impl std::fmt::Debug for Connection {
 
 /// A crate-private ownership handoff has no raw socket accessor and cannot authenticate again.
 /// Producer and receiver share the effective cap so a later input refusal can precede leasing (architecture C10).
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "20261116-native-hostserver-program child02 T3 consumes these CommandClient assets"
-    )
-)]
 pub(crate) struct CommandParts {
     pub(crate) framed: FramedConnection,
     pub(crate) authenticated_version: u32,
@@ -263,6 +248,10 @@ pub(crate) struct Exchange<'a> {
     budget: Budget,
 }
 impl Exchange<'_> {
+    /// Borrow the already chosen exchange identity for its service decoder, without exposing a stream.
+    pub(crate) const fn correlation(&self) -> u32 {
+        self.correlation
+    }
     /// Taking a second local lease means cancelling just this future permanently closes the exchange.
     pub(crate) async fn next_frame(&mut self) -> Result<SecretBytes, ClientError> {
         let mut stream = self
@@ -939,5 +928,35 @@ mod tests {
             }
             task.await.unwrap();
         }
+    }
+    #[tokio::test]
+    async fn explicit_connection_close_failure_does_not_inherit_authentication_delivery() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let stream = TcpStream::connect(listener.local_addr().unwrap())
+            .await
+            .unwrap();
+        let (mut peer, _) = listener.accept().await.unwrap();
+        let mut connection =
+            handoff_connection(stream, crate::handshake::Service::Command, 0x70501);
+        let error = connection
+            .framed
+            .begin_exchange(
+                |_| {
+                    Err(crate::error::Error::new(
+                        crate::error::ErrorKind::InvalidHeader,
+                    ))
+                },
+                Deadline::after(Duration::from_secs(1)),
+                Phase::Exchange,
+            )
+            .await
+            .err()
+            .unwrap();
+        assert_eq!(error.delivery(), Delivery::NotSent);
+        peer_closed(&mut peer).await;
+        let error = connection.close().await.unwrap_err();
+        assert_eq!(error.kind(), K::Closed);
+        assert_eq!(error.phase(), Phase::Close);
+        assert_eq!(error.delivery(), Delivery::NotSent);
     }
 }

@@ -1,0 +1,42 @@
+{
+  "source": "actual ACS bundled jt400 21.0.6 RemoteCommandImplRemote.processReturnCode",
+  "method": "root direct read of entire decompiled method; no vendor expression copied into product",
+  "source_normal_return_keeps_socket": [
+    0,
+    256,
+    260,
+    261,
+    262,
+    263,
+    264,
+    1024,
+    1280,
+    1281
+  ],
+  "source_exception_keeps_socket": [
+    771,
+    1025
+  ],
+  "source_disconnects_then_throws": [
+    257,
+    258,
+    259,
+    512,
+    513,
+    514,
+    515,
+    516,
+    517,
+    768,
+    769,
+    770,
+    772,
+    773
+  ],
+  "source_unknown_disconnects": true,
+  "native_contract": "retain valid raw terminal reply; classify Ready/Closed separately; do not reproduce Java exception API",
+  "limitations": [
+    "Source control-flow fact, not live observation of every code",
+    "Attribute-specific acceptance remains separate from ordinary call RC classification"
+  ]
+}

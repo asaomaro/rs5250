@@ -1,0 +1,113 @@
+{
+  "planned": 15,
+  "detected": 15,
+  "source_restored": true,
+  "scope": "one reversible production mutation at a time; compile errors do not count",
+  "results": [
+    {
+      "mutation": "version_lost",
+      "binary": "peer",
+      "test": "one_authenticated_socket_attributes_command_program_and_raw_zero_close",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "producer_cap_not_lowered",
+      "binary": "peer",
+      "test": "input_errors_and_effective_transport_cap_leave_stream_and_counter_unchanged",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "input_marked_conversation",
+      "binary": "peer",
+      "test": "input_errors_and_effective_transport_cap_leave_stream_and_counter_unchanged",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "unpolled_secret_not_erased",
+      "binary": "peer",
+      "test": "unpolled_command_future_erases_text_without_leasing_or_consuming_a_counter",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "refusal_771_closes",
+      "binary": "lib",
+      "test": "client::command::tests::complete_rc_reuse_table_and_timeout_admission_are_closed_native_sets",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "unknown_rc_reusable",
+      "binary": "lib",
+      "test": "client::command::tests::complete_rc_reuse_table_and_timeout_admission_are_closed_native_sets",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "unknown_tail_reused",
+      "binary": "peer",
+      "test": "fatal_unknown_and_supported_header_with_unknown_tail_return_raw_and_close",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "open_drops_host_refusal_raw",
+      "binary": "peer",
+      "test": "open_consumes_failure_and_preserves_decoded_fatal_attributes",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "open_decode_failure_completed",
+      "binary": "peer",
+      "test": "open_consumes_failure_and_preserves_decoded_fatal_attributes",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "business_decode_failure_completed",
+      "binary": "peer",
+      "test": "malformed_terminal_is_conversation_failure_and_polled_cancellation_drops_outer_guard",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "preflight_timeout_keeps_owner",
+      "binary": "lib",
+      "test": "client::command::tests::synchronous_preflight_overrun_closes_before_a_transport_lease_exists",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "final_deadline_ignored",
+      "binary": "lib",
+      "test": "client::command::tests::final_guard_deadline_failure_never_restores_its_socket",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "guard_restores_after_failure",
+      "binary": "peer",
+      "test": "malformed_terminal_is_conversation_failure_and_polled_cancellation_drops_outer_guard",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "command_close_inherits_reply",
+      "binary": "lib",
+      "test": "client::command::tests::explicit_endjob_failure_keeps_its_own_not_sent_delivery",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "connection_close_inherits_reply",
+      "binary": "lib",
+      "test": "client::connection::tests::explicit_connection_close_failure_does_not_inherit_authentication_delivery",
+      "exit": 101,
+      "behavioral_test_failed": true
+    }
+  ]
+}

@@ -13,6 +13,9 @@ pub enum Phase {
     Seed,
     Authenticate,
     Exchange,
+    CommandAttributes,
+    Command,
+    Program,
     Close,
 }
 /// A write attempt is conservatively possibly delivered, including a zero-byte write failure.
@@ -139,4 +142,23 @@ pub(crate) fn authentication(error: crate::error::Error, phase: Phase) -> Client
         _ => ClientErrorKind::InvalidConfig,
     };
     ClientError::new(kind, phase, Delivery::NotSent)
+}
+
+/// Program parsers have their own fixed vocabulary; map only categories, never raw frames or external causes.
+pub(crate) fn program(
+    error: crate::program::error::ProgramError,
+    phase: Phase,
+    delivery: Delivery,
+) -> ClientError {
+    use crate::program::error::ErrorKind as E;
+    let kind = match error.kind() {
+        E::Limit | E::Overflow => ClientErrorKind::Limit,
+        E::AllocationFailed => ClientErrorKind::Allocation,
+        E::Unsupported | E::UnsupportedCapability | E::UnsupportedCcsid => {
+            ClientErrorKind::UnsupportedCapability
+        }
+        _ if delivery == Delivery::NotSent => ClientErrorKind::InvalidConfig,
+        _ => ClientErrorKind::InvalidFrame,
+    };
+    ClientError::new(kind, phase, delivery)
 }

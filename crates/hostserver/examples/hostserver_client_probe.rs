@@ -550,6 +550,9 @@ fn phase_name(phase: Phase) -> &'static str {
         Phase::Seed => "seed",
         Phase::Authenticate => "authenticate",
         Phase::Exchange => "exchange",
+        Phase::CommandAttributes => "command_attributes",
+        Phase::Command => "command",
+        Phase::Program => "program",
         Phase::Close => "close",
     }
 }

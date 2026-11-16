@@ -40,3 +40,36 @@
 - 証拠: verification/t2-{linux,windows}.json。両OSともpure18binary/113件、client19binary/162件、Node無しcompiled client19binary/162件が各0失敗/0ignored。両構成clippy/examples、Linux fmt/pure/workspace check成功。pureはclientに内包され、Node無しも同じ試験の再実行なので合算しない
 - 反証/点検: t2-mutations.jsonの12種を全て行動試験の失敗で検出し、原文復元後program_service8件が成功。wire0/3・容量4/8、Output専用、空引数alignment、Reference、capability、API拒否、errno、幅、user output mapping、固定target先行拒否を対象とした。独立R1/R2は各0件。初回clippy停止/root試験補強はD6/t2-initial-checkに別記した
 - 限界/引継ぎ: これはpure ABI契約でありnative業務接続/GUI/全consumerの証明ではない。T3/T4で同じ認証済みsocket/guard/単一期限へ結線し、後続親統合で実機を検証する。Windows OS由来write stallとmac実機は未確認のまま
+
+## D8: host応答の保持と接続dispositionを分ける
+- 背景: 有効terminal replyのfatal/未知RC/Unsupportedを固定ClientErrorだけへ畳むとraw返信を失い、architectureのhost拒否はCallReplyで保持する契約に反する。rootは実ACS processReturnCodeを再読し、771/1025の例外はdisconnect無し、1024/1280/1281は通常returnであることも再確認した
+- 決定: native OperationReplyはCallReplyと独立のReady/Closed dispositionを持ち、deliveryはReplyReceived。既知再利用RCかつSupportedだけguard.finishし、fatal/未知RC/保持可能Unsupportedはguard.dropしてClosed結果とrawを返す。malformed/corr/限度/期限はConversation(ClientError)としてClosed。正常preflight ProgramErrorはInputで既存接続を変えない
+- open: Connectionをconsumeするため失敗時はclosed契約のOpenErrorとし、解析できたAttributesReplyがあれば同時保持する。wrong service/malformed等の属性無しと区別する。既存ClientErrorのClosed固定契約は広げない。metadataはReadyからの借用で、closed後の返信はOperationReplyが所有する
+- 影響: 承認済みraw/typed/guard設計の公開表現を具体化したものでscope追加ではない。Java例外互換や自動再送を導入しない。通常RC集合0/256/260..264/771/1024/1025/1280/1281、その他はclosedをpeerで反証する。実機での未確認RC形を架空の成功として記録しない
+
+## D9: command入力は未pollのfutureでも消去ownerへ入れる
+- 背景: pure prepare_command(String)は同期入口で即Zeroizingに包むが、async fn run_command(String)では最初のpoll前はplain Stringをfutureが保持する。closed/capabilities未対応/期限の早期拒否もprepareへ渡す前なら通常dropになる
+- 決定: public run_commandは呼出し時点でowned StringをZeroizingへ入れ、そのownerをasync futureへmoveする形を採る（callerは通常の.await）。pure prepareへ引き渡す瞬間だけmem::takeし、以後はpure側ownerが消去する。unpolled drop/早期失敗/取消に本文を残さない
+- 限界: callerが作成した別コピー/allocator/OSまでの消去を保証するものではない。Parameter/typed nameは既存SecretBytes ownerのdropをそのまま使い、秘密をformat/cloneしない
+- 影響: native公開APIの所有具体化であり、旧API互換やStringコピーを増やす変更ではない。deadlineは実async操作開始時に一つ作り、全preflight/await/decode/最終復帰で共有する
+
+## D10: 明示closeはその操作自身のdeliveryを保持する
+- 観測: rootが初期T3実装を読み、CommandClient.closeのat_least(ReplyReceived)が過去の認証/業務応答を独立closeへ混ぜていると確認した。rootの「既存Connection.closeは混ぜていない」という初期説明も現物と食い違い、再読で同じfloorが既存にもあると訂正した
+- 根拠: docs/reference/native-hostserver-client.mdの実行契約はbootstrapと明示closeを独立の期限/操作とし、EndJobはACKを待たない。frame送信/終了はNotSent/PossiblySentの知識であり、close受信replyの事実は存在しない。bootstrap内close失敗時に親のattributes/sign-on返信知識を保つat_leastとは別である
+- 決定: 明示Connection.close/CommandClient.closeの二つだけはclose-local ClientErrorのdeliveryをそのまま返す。親bootstrap操作のat_leastは維持する。T1の「元のclose契約不変」はraw0/normal counter分離/EndJob/no-ACK/消費所有を保つ意味であり、誤ったdelivery floorを残す理由にしない
+- 影響: T3の既存connection対象内のpaired修正として、両ownerの送信前close失敗と実peer EOFを回帰化する。OS RSTのタイミング推測やremote job終了ackの主張を使わない。新しい事実に矛盾したroot初期読解を破棄し、履歴としてここへ残す
+
+- T3予定外探索の計上: 既存closeのdelivery floorが想定に反していたため、rootが既存公開手順とH1 decisionsへ調査し直した1回をunplanned_lookupsへ加算する。authorの内部探索とは別で、本子T1/T2は各0回
+
+## D11: decode成功をReplyReceivedの境界に戻す
+- 指摘: 独立T3 R1がmust1を返した。初回Linux pure113/client175/Node無し175は通ったが、malformed peer自体も誤ったReplyReceivedを期待していたため仕様の証明になっていなかった。parent architectureとH1 bootstrap::checked_decodeを現物確認した
+- 修正: 属性/業務ともdecode前と失敗時はPossiblySent。decodeが成功した場合だけpostdecode/final deadlineへReplyReceivedを渡す。有効fatal/未知/Unsupportedのraw keeperとは区別する。初回行列はverification/t3-initial-linux.jsonに保持する
+- 回帰: 既存open testを正常fatal/相関違い/構造不正/返信保持予算超過へ拡張、業務malformed/cancel testも返信予算超過を加えた。追加試験の最初のcompileでrootがProgramLimits importを漏らしE0433 2箇所を出したが、import追加後にpeer8件は0失敗で成功した。compiler失敗をmutation成功に数えない
+- 影響: R1を記録してから修正し、R2へ凍結差分を渡す。意味の変更は受信完了解釈の境界を承認済み契約へ戻すもので、scope追加/自動再送ではない
+
+## D12: T3の単一会話ownerを両OSで検証する
+- 実装: 認証済みCommand socketの属性通常corr1、effective cap共有、public preflight→outer guard→H1 Exchange→fresh reply budget/decode→最終期限→Ready復帰を結線した。通常Input拒否はsocket/counter不変、有効fatal/未知/Unsupportedはraw付きClosed、malformed/限度/期限はclosed error。T1 temporary expect2itemは撤去し、3Phaseの既存probe formatterも同期した
+- 証拠: t3-linux/windows.jsonで両OS pure19binary/113件、client20binary/175件、Node無しcompiled client20binary/175件が各0失敗/0ignored。pureはclientの内包、Node無しは同じ実行物の再実行なので合算しない。両構成clippy/examplesとLinux fmt/pure/workspace checkが成功。追加は公開peer8/private guard4/既存close1の13試験
+- 反証: t3-mutations.jsonの15種が全て行動失敗で検出され原文復元済み。認証version/effectivecap/入力error分類/未poll消去/RC771と未知/unknown tail/raw属性保持/decode失敗delivery/期限とguard/二つのexplicit closeを対象とした。復元後client内部28＋公開peer8が成功。試験用allocatorは対象の生存するinitialized prefixだけを解放直前に観測し、製品には含めない
+- 点検/履歴: R1must1→D11の修正→R2指摘0。初回175成功も誤期待値の履歴として保持し、root追加testのimport漏れE0433も分けて記録。rootの予定外探索は既存close deliveryの1回、author内部探索0。本子の累計unplanned_lookupsは現時点1
+- 限界: 実機で全RC/異常wireを観測したわけではなく、RC制御フローはactual ACS直読、通常試験はsynthetic peerである。native business/GUI/全consumerは後続/親統合。Windows OS由来write stallとmac実機は未確認。T4は同じguard/期限の内側でServiceReplyPlanの型解釈まで完了させる

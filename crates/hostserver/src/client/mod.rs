@@ -1,5 +1,6 @@
 //! Optional I/O owner. Runtime and trust are supplied by the caller; pure authentication never imports this module.
 mod bootstrap;
+mod command;
 mod config;
 mod connection;
 mod dns;
@@ -7,6 +8,10 @@ mod error;
 mod frame;
 mod transport;
 
+pub use command::{
+    CommandClient, CommandMetadata, CommandOptions, OpenError, OperationError, OperationReply,
+    ReplyDisposition,
+};
 pub use config::{ClientConfig, Host, PortSelection, Timeouts, TlsTrust};
 pub use connection::Connection;
 pub use error::{ClientError, ClientErrorKind, ConnectionState, Delivery, Phase};

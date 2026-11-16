@@ -32,7 +32,7 @@ Linux/Windows各pure/client package試験・clippy・workspace型検査、compil
       対象: 新規`crates/hostserver/src/program/service.rs`、既存`program::{names,values,wire}`/tests — research F8..F10/N3/L6、実`RemoteCommandImplRemote::runServiceProgram`/`ServiceProgramCall::run`、architecture C5
       依存: なし
       AC: AC1, AC2, AC3, AC6
-- [ ] T3: `CommandClient` のopen/metadata/close、ReadyCommandとOperationGuard/OperationError、共通execute、run_command/call_programを実装する。単一既認証socketで属性通常corr1→各通常counterを使い、全preflight/単一期限/同期decode/RC分類/最終復帰まで一つのownerにする。pure入力拒否は既存接続を変更せず、正常host拒否後再利用とfatal/未知/取消時closedをpeerで確認する
+- [x] T3: `CommandClient` のopen/metadata/close、ReadyCommandとOperationGuard/OperationError、共通execute、run_command/call_programを実装する。単一既認証socketで属性通常corr1→各通常counterを使い、全preflight/単一期限/同期decode/RC分類/最終復帰まで一つのownerにする。pure入力拒否は既存接続を変更せず、正常host拒否後再利用とfatal/未知/取消時closedをpeerで確認する
       対象: 新規`crates/hostserver/src/client/command.rs`、既存`client::{mod,error,config,connection}`/tests、既存`examples/hostserver_client_probe.rs::phase_name`の対になるformatter、子01`program::wire` — architecture C9/C10/guard、子01 D13..D15、実`RemoteCommandImplRemote::processReturnCode`
       依存: T1
       AC: AC1, AC2, AC3, AC5, AC6
