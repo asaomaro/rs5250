@@ -82,3 +82,17 @@
 - 決定: typed Service6/CloseService4だけを受理し、factorはAdditionalFactorの4096UTF8 byte上限とCCSID4byteを含む固定4100byteのZeroizing中間へ置く。最大5個の借用parameterを既存encode_frameへ渡して全長/個数/LLの費用検査とoutput確保を一元化する
 - 理由・代替案: SecretBytesを一度作ってから再encodeする方式や、別のvalidatorで費用規則を複製する方式を避ける。sign-on level<18、一般serviceのsupport未確認/falseではfactorを省略せずUnsupportedFactorへする。seedはcaller明示値で、Source fixtureの時刻seed zero-normalizeを製品の変換へ持ち込まない
 - 影響: Source53入力のうちwire45一致、HOSTCNN2/省略factor6はnative拒否となることを通常試験で確認した。10種の意味破損は全件runtime failure/compile rejection0、source byte復元を確認。rootがmodule登録/format/Cargo/各OSを所有し、socket/実認証/GUIの成功は主張しない
+
+## D12: T4診断の正常layoutをSource単体/一覧と独立経路で照合する
+
+- 背景: T4では7個のlength付きfieldとcount/order/raw保持を実装する。rootは実ACSのreply4classとparseMessage/parseMessagesを再直読し、既存F7のbyte事実を起点にした
+- 決定: 合成CCSID1208/37の各2messageをfresh JVM2回で取得し、Source単体/一覧4件の一致、独立Pythonのlayout/metadata/全rawfieldと復号4件の一致を確認した。数値はacs-diagnostics.jsonを単一ownerにし、条件/hashをsource-observations.jsonへ記録する
+- 理由・代替案: Source表現を写さず、raw/encoding/field順序を独立の数値目標で検証する。Source file/libraryのtrim済み文字列は観測事実として残し、nativeは元のraw paddingも保持する。CCSID1208の補助scalar、置換データ内NUL、count前後とunknown CPを含む
+- 影響: Source helperはscratchのみ、fixtureのparameter_regionは完全なreply frameではないと明示する。通常回帰は各regionを正しいnative検証用header/templateへ包み、4messageのrawを照合する。実機の診断/認証成功やnative testの成功件数へ自動配賦しない
+
+## D13: T4の秘密非表示回帰を数値表現の漏えいにも届かせる
+
+- 背景: rootが診断Debugをraw text bytesの数値列へ変えると、当初の文字sentinelだけの試験は成功してしまうことをruntimeで確認した。文字列断片が無いことだけでは、同じ秘密の数値表現を除外できない
+- 決定: reply/encoded identifier/raw date/diagnostic/unknown iteratorのDebug/Displayを許可された固定表示と完全一致で検証し、診断iteratorとgeneric Parameterは許可された件数/CP/長さmetadataのみを照合する。残り3replyのDisplayも確認する
+- 理由・代替案: sentinelを数個追加するだけにせず、許可する出力の範囲を固定する。通常case数は11のままで、診断/identifierの数値Debug変異もruntime failureになることを確認した
+- 影響: T4の16意味破損は全件runtime捕捉/compile rejection0/source bytes復元。rootは2箇所のclone lintをfrom_refへ、日付のコメントを7成分ではなく7byteへ修正し、再借用のexpectがimmutable ownerの検証済み不変条件であることも明文化した。Source/secretの完全消去や実認証/実GUIを保証する主張は加えない

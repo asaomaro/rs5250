@@ -39,7 +39,7 @@ pure contractをproducer→consumer順に段階実装する。新規crateで責�
   AC: AC1, AC3, AC4, AC5, AC6
   完了: Signon/6一般service/4closeのnative encoderをnumeric目標と照合し、HOSTCNN等の対象外、factor無視をしない、誤長/誤service/予算時の部分出力無しを検証してcommit
 
-- [ ] T4: typed返答・metadata・diagnosticとunknown保持を実装する
+- [x] T4: typed返答・metadata・diagnosticとunknown保持を実装する
   対象: crates/hostserver/src/handshake/{reply,diagnostic}.rs、tests/handshake_reply_contracts.rs、tests/dataのattribute reply/合成返答（research F6–F8、design返答codec/secret owner）
   依存: T1, T2, T3
   AC: AC1, AC3, AC4, AC5, AC6

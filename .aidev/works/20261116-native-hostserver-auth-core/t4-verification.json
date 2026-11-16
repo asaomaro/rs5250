@@ -1,0 +1,126 @@
+{
+  "task": "T4",
+  "linux": {
+    "fmt": true,
+    "clippy_warnings_denied": true,
+    "tests_passed": 39,
+    "new_tests": 11,
+    "failed": 0,
+    "ignored": 0,
+    "node_free_test_binaries": 5
+  },
+  "windows": {
+    "native_msvc": true,
+    "build": true,
+    "fmt": true,
+    "clippy_warnings_denied": true,
+    "tests_passed": 39,
+    "new_tests": 11,
+    "failed": 0,
+    "ignored": 0,
+    "node_free_test_binaries": 5
+  },
+  "source_numeric_targets_inside_tests": {
+    "attribute_inputs": 6,
+    "native_decoded": 4,
+    "native_duplicate_rejected": 1,
+    "native_missing_rejected": 1,
+    "diagnostic_parameter_regions": 2,
+    "raw_diagnostic_messages": 4
+  },
+  "mutations": {
+    "mutations": [
+      {
+        "mutation": "expected-correlation",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "host-failure-status",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "singleton-duplicate",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "required-attributes",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "seed-success-requires-seed",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "unknown-kind-scope",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "user-width-plus-one",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "missing-password-level-default",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "diagnostic-count-mismatch",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "diagnostic-budget-plus-one",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "diagnostic-trailing",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "diagnostic-type-width",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "diagnostic-field-range",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "diagnostic-numeric-debug",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "identifier-numeric-debug",
+        "runtime_caught": true,
+        "compile_rejection": false
+      },
+      {
+        "mutation": "mfa-invalid-value",
+        "runtime_caught": true,
+        "compile_rejection": false
+      }
+    ],
+    "source_bytes_restored": true
+  },
+  "initial_numeric_debug_mutation_survived_text_sentinel_only_test": true,
+  "numeric_debug_mutations_caught_after_exact_format_assertions": true,
+  "source_sha256": {
+    "crates/hostserver/src/handshake/mod.rs": "6a833f38f0c98ed8a9234ff6f1cad4d93ab157fcc87335f35d7e391509f28d5a",
+    "crates/hostserver/src/handshake/reply.rs": "51814651495fd4ef2d52f1e0ecdbbe089d7e1b8ad922ee3aa1a91343c3779bf5",
+    "crates/hostserver/src/handshake/diagnostic.rs": "1caf048f2abca5c9c5fb6fbb2f95ca7046a3b278986d83be8f903f43190f7881",
+    "crates/hostserver/tests/handshake_reply_contracts.rs": "37c3b30f04df82dfabc0517ff50819ece97a485f4b6424df85495e338fad82a6",
+    "crates/hostserver/tests/data/acs-diagnostics.json": "9078cb73e94be4544bdda478de4363474692b0cf1760dc1891c115a20df582b1"
+  },
+  "scope": "Pure owned replies and diagnostics only. Numeric fixtures are internal targets and Node-free reruns repeat the same cases. No socket, live authentication, TLS, GUI or macOS claim."
+}

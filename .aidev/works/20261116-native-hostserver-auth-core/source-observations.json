@@ -109,5 +109,29 @@
       ],
       "user_and_password_units": "In fixture. Public password setter is called after user normalization and before private vault/helper."
     }
+  },
+  "acs-diagnostics.json": {
+    "fixture": "crates/hostserver/tests/data/acs-diagnostics.json",
+    "fixture_path_base": "repository",
+    "sha256": "9078cb73e94be4544bdda478de4363474692b0cf1760dc1891c115a20df582b1",
+    "fresh_jvms": 2,
+    "repeat_equal": true,
+    "parameter_regions": 2,
+    "messages": 4,
+    "source_single_and_list_agree": 4,
+    "independent_python_layout_metadata_fields_and_decoding_matches": 4,
+    "scope": "Synthetic AS400ImplRemote.parseMessage/parseMessages calls with ConverterImplRemote for UTF8 1208 and EBCDIC37; two messages per region, count first/last and unknown CP. No host communication or native pass claim.",
+    "synthetic_inputs": {
+      "text_and_substitution_ccsid": [
+        1208,
+        37
+      ],
+      "severity": [
+        65535,
+        0
+      ],
+      "fields": "Seven raw fields in each entry. Source file/library outputs are trimmed; native raw fields retain the input padding. Supplementary text and embedded substitution NUL are synthetic.",
+      "header": "Only parameter_region is stored; the independent observation helper supplied 24 zero prefix bytes and offset24 to the Source method. Not a complete valid reply frame."
+    }
   }
 }

@@ -1,6 +1,15 @@
 //! Password-based handshake requests; service data and I/O remain separate owners.
 //! Supported identifiers follow the handshake design and research F10/F11 in 20261116-native-hostserver-auth-core.
+mod diagnostic;
+mod reply;
 mod request;
+
+pub use diagnostic::{Diagnostic, Diagnostics};
+pub use reply::{
+    AttributesReply, EncodedText, RawDate, ReplyStatus, SeedExchangeReply, SignonReply,
+    StartServiceReply, UnknownParameters, decode_attributes, decode_seed_exchange, decode_signon,
+    decode_start_service,
+};
 
 use crate::error::{Error, ErrorKind};
 pub use request::{
