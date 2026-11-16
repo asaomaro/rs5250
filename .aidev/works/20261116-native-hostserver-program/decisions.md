@@ -62,3 +62,8 @@
 - 証拠: 子01 D13/verification/t5-attribute-warning-live-source.json。実ACSのown接続を2経路×2freshで測り、属性RC260/262でも同一接続のread-only commandが成功した。rootは実processReturnCode全switchも開き直した
 - 訂正: ~~属性RC!=0はすべてhost拒否~~を破棄し、0/256/260/261/262/263/264を成功/警告として扱いrawを保持する。未知RCを継続成功へ補完しない。親designを取り消し線と子D13参照で同期した
 - 影響: requirementsの範囲は変えず、後続CommandClientはこの属性分類を使う。command/programの業務成功を警告の分類で上書きしない。実機未再現のwarningや短い拒否形は未確認として子の記録へ辿る
+
+## D11: 子02のreview承認と子03へのhandoff
+- 証拠: 02-command-clientのT1..T5各local commit、cross0、正式testの両OS package/client185と同一Node無し、公開文書型検査、正式Linux起動2本、root5観点＋独立正式R1の0指摘。CLI review承認で子03へcursorが進んだ
+- 決定: 親tasks T2だけを完了へ同期し、子03は同じOperationGuard/絶対期限/予算/raw keeper/接続dispositionを消費する。C6/C7の定義/CL/queueは未実装なので次のtasksへ進む
+- 限界: 本親の全AC/安全live/全workspace・Windows launcher/最終handoffと外側hostserver T4は未完了。mac/Windows OS-origin stall未確認を維持し、子合格で埋めない。途中push/PRなし、子deliverなし

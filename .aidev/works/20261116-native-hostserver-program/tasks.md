@@ -24,7 +24,7 @@ Source数値表は当親researchが単一の起点。追跡fixtureは合成入�
       対象: `crates/ebcdic/src/codec.rs` `Codec`/新規strict、`crates/hostserver/src/{wire,secret}.rs`/新規program基礎module — research A1/A4/A5/A6/A8、architecture C1..C4
       依存: なし
       AC: AC1, AC3, AC6
-- [ ] T2: 02-command-client — 認証VRMの引渡し、属性通常counter、PreparedRequest/OperationGuard/OperationError、command/通常program/service-programと失敗時close/host拒否後再利用を実装・通常peer検証・reviewする。高位definition/queue/PCMLはまだ結線しない
+- [x] T2: 02-command-client — 認証VRMの引渡し、属性通常counter、PreparedRequest/OperationGuard/OperationError、command/通常program/service-programと失敗時close/host拒否後再利用を実装・通常peer検証・reviewする。高位definition/queue/PCMLはまだ結線しない
       対象: `crates/hostserver/src/client/{bootstrap,connection,error,mod}.rs`/新規client::command、program::service — research A2/A3、architecture C5/C9/C10
       依存: T1
       AC: AC1, AC2, AC3, AC5, AC6

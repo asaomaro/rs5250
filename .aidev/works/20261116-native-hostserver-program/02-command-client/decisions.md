@@ -87,3 +87,8 @@
 - 最終行列: t5-linux/windows.jsonで両OS pure19binary/113件、client20binary/185件、Node無しcompiled client20binary/185件が各0失敗/0ignored。両構成clippy/examplesとLinux fmt/pure/workspace check成功。内包/再実行は合算しない。t5-mutationsの7種は全て行動失敗で検出され原文復元済み。復元後client内部31/公開peer15が成功
 - 反証の範囲: 旧相関、partial EOFのdelivery、receive期限の再設定、counter wrap、write attempt、早期文字消去、失敗guardの誤復帰を対象とした。counter factory未到達は既存H1のCell観測回帰と組み合わせる。8bytes＋Pendingは既存test-only注入で、Windows OS由来stallへ読み替えない。実機/GUI/定義/PCML/remote job終了ackはこの試験の合格に含めない
 - 工程: T5独立R1/R2とも0。本子のunplanned_lookupsは1（T3 close再調査）のまま、author内部追加探索0。全taskのlocal commit後にcross/正式test/reviewを実施する
+
+## D15: 同一source行列と正式起動を根拠に子reviewを閉じる
+- test: a570afaと一致する125 tracked own入力のsnapshotを取り、T5の最終両OS package/Node無し行列を採用した。追加workspace/SCS examples buildと専用Xvfbのaidev smoke2本が成功。正式test段階で185を再実行したとは記録せず、parent全体/安全実機を合格に含めない
+- review: family coverage AC7/7・gap0を確認し、rootの5観点と独立正式R1の0指摘で通過。AC6は予算/秘密/依存境界、AC7は親最終検証へ分けてtest-resultの対応を明示した。task内で直したmust1は正式reviewの件数へ混ぜない
+- 影響: walkthroughを残し、CLI review承認でcursorを子03へ進め、親tasks T2だけを同期する。全parent AC/親hostserver T4/global移行完了は未完了。local meta commit後に子03のtasksを続け、途中push/PR/子deliverをしない
