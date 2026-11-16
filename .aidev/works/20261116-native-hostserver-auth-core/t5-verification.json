@@ -1,0 +1,159 @@
+{
+  "task": "T5",
+  "linux": {
+    "examples_built_before_child_tests": true,
+    "fmt": true,
+    "clippy_warnings_denied": true,
+    "tests_passed": 50,
+    "new_tests": 11,
+    "failed": 0,
+    "ignored": 0,
+    "node_free_test_binaries": 7
+  },
+  "windows": {
+    "native_msvc": true,
+    "build": true,
+    "examples_built_before_child_tests": true,
+    "fmt": true,
+    "clippy_warnings_denied": true,
+    "tests_passed": 50,
+    "new_tests": 11,
+    "failed": 0,
+    "ignored": 0,
+    "node_free_test_binaries": 7
+  },
+  "new_test_groups": {
+    "compiled_child_contracts": 8,
+    "private_real_entry_components": 3
+  },
+  "probe_limits": {
+    "input_bytes": 1048576,
+    "output_bytes": 65536,
+    "operations": 64,
+    "level4_operations": 16
+  },
+  "mutations": {
+    "mutations": [
+      {
+        "mutation": "input-cap-plus-one",
+        "runtime_caught": true,
+        "compile_rejection": false,
+        "compiled_adapter_rebuilt": true
+      },
+      {
+        "mutation": "operation-cap-plus-one",
+        "runtime_caught": true,
+        "compile_rejection": false,
+        "compiled_adapter_rebuilt": true
+      },
+      {
+        "mutation": "kdf-preflight-cap",
+        "runtime_caught": true,
+        "compile_rejection": false,
+        "compiled_adapter_rebuilt": false
+      },
+      {
+        "mutation": "output-cap-plus-one",
+        "runtime_caught": true,
+        "compile_rejection": false,
+        "compiled_adapter_rebuilt": false
+      },
+      {
+        "mutation": "output-writer-plus-one",
+        "runtime_caught": true,
+        "compile_rejection": false,
+        "compiled_adapter_rebuilt": false
+      },
+      {
+        "mutation": "duplicate-operation-field",
+        "runtime_caught": true,
+        "compile_rejection": false,
+        "compiled_adapter_rebuilt": true
+      },
+      {
+        "mutation": "mixed-kind-fields",
+        "runtime_caught": true,
+        "compile_rejection": false,
+        "compiled_adapter_rebuilt": true
+      },
+      {
+        "mutation": "float-integer-coercion",
+        "runtime_caught": true,
+        "compile_rejection": false,
+        "compiled_adapter_rebuilt": true
+      },
+      {
+        "mutation": "lossy-utf16",
+        "runtime_caught": true,
+        "compile_rejection": false,
+        "compiled_adapter_rebuilt": true
+      },
+      {
+        "mutation": "growth-drops-first-byte",
+        "runtime_caught": true,
+        "compile_rejection": false,
+        "compiled_adapter_rebuilt": true
+      },
+      {
+        "mutation": "comparison-always-matches",
+        "runtime_caught": true,
+        "compile_rejection": false,
+        "compiled_adapter_rebuilt": true
+      },
+      {
+        "mutation": "numeric-seed-receipt-leak",
+        "runtime_caught": true,
+        "compile_rejection": false,
+        "compiled_adapter_rebuilt": true
+      },
+      {
+        "mutation": "seed-width-widened",
+        "runtime_caught": true,
+        "compile_rejection": false,
+        "compiled_adapter_rebuilt": true
+      },
+      {
+        "mutation": "read-io-classification",
+        "runtime_caught": true,
+        "compile_rejection": false,
+        "compiled_adapter_rebuilt": false
+      },
+      {
+        "mutation": "final-flush-omitted",
+        "runtime_caught": true,
+        "compile_rejection": false,
+        "compiled_adapter_rebuilt": false
+      },
+      {
+        "mutation": "argument-read-before-reject",
+        "runtime_caught": true,
+        "compile_rejection": false,
+        "compiled_adapter_rebuilt": true
+      },
+      {
+        "mutation": "expected-width-plus-one",
+        "runtime_caught": true,
+        "compile_rejection": false,
+        "compiled_adapter_rebuilt": true
+      }
+    ],
+    "source_bytes_restored": true,
+    "restored_examples_rebuilt": true
+  },
+  "initial_validation_gaps": {
+    "io_exit_mutation_survived_helper_only_test": true,
+    "output_cap_mutation_survived_shared_constant_test": true
+  },
+  "corrected_validation": {
+    "actual_exchange_exit_and_fixed_diagnostic": true,
+    "partial_write_exit_three_and_incomplete_json": true,
+    "independent_output_spec_boundary": true
+  },
+  "source_sha256": {
+    "crates/hostserver/examples/hostserver_probe.rs": "219d0a8c9e54922a1cf521250e98b8556e27b2f02ec4c08a2e70868b955a4ae7",
+    "crates/hostserver/tests/probe_contracts.rs": "59dcc846ba2c89b8d502355a88beba1e4de85e733532752c41e634cf87eb9c0e",
+    "crates/hostserver/Cargo.toml": "cfb7c8c7b3acfcf61856edcf062b237d0d2b665a5aae4da03773e8ee1350d031",
+    "Cargo.lock": "2acadf4f920de3345f3b81021ad1f3cb76eca5a6011d43e9a398934656f5718d"
+  },
+  "scope": "Verification-only native stdin adapter and bounded isolated compiled children. Node-free runs repeat the same fifty tests; no socket, host authentication, TLS, GUI or macOS claim."
+}

@@ -45,7 +45,7 @@ pure contractをproducer→consumer順に段階実装する。新規crateで責�
   AC: AC1, AC3, AC4, AC5, AC6
   完了: expected server/reply/correlation、RC/optional/unknown/duplicate/診断countと全variable field、raw date/CCSID/user/job、所有/非露出を検証。Sourceの固定offset/0補完/例外との違いを明示してcommit
 
-- [ ] T5: bounded verification probeをcompiled入口として追加する
+- [x] T5: bounded verification probeをcompiled入口として追加する
   対象: crates/hostserver/examples/hostserver_probe.rs、tests/probe_contracts.rs、dev依存（research A3/A4、design probe schema v1）
   依存: T1, T2, T3, T4
   AC: AC1, AC2, AC3, AC4, AC5, AC6

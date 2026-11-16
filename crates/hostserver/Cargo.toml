@@ -15,4 +15,5 @@ hmac = { version = "=0.13.0", features = ["zeroize"] }
 pbkdf2 = { version = "=0.13.0", default-features = false, features = ["hmac"] }
 
 [dev-dependencies]
+serde = "1.0"
 serde_json.workspace = true

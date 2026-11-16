@@ -1,0 +1,15 @@
+# T5 検証
+
+verification専用hostserver_probeを追加した。schema v1のframe/attributes/substituteをnative実APIへ結線し、結果はsafe metadata/固定分類/matchedのみ。dev serde/JSONだけを追加し、通常ライブラリの依存や旧API/設定移行処理を増やさない。
+
+Linux/Windows MSVCでexamplesを事前buildし、各50test（新規blackbox8＋example私有3、既存39）が成功した。失敗0/ignored0、fmt/clippy警告拒否とWindows buildも成功。各OS compiled test binary7本をNode無しPATHから再実行し、同じ50caseが成功。blackboxは絶対pathの当該compiled adapterだけを起動し、例の新test数やNode無し再実行を追加caseとして加算しない。
+
+専用serde visitorがduplicate/unknown/mixed/null/missing/数値型・範囲を拒否し、全schema/操作数64/KDF16を先行検査する。秘密配列は最初からZeroizingで所有し、幾何拡張時は旧allocationを消去する。UTF16はchecked2pass、frame/passwordは所有move。stdin1MiB/output64KiB。private実callbackでlate malformed/17KDF時に呼出し0、実Count/serializeで独立仕様値65536byteのexact/+1/escape膨張を確認した。
+
+API拒否/invalid UTF16/未知level/不一致はexit1、shape不正は固定invalid_request JSON/exit2。引数不正はstdinを開いたままでも読み始めず、固定stderr/exit2。read/write/flush/部分write失敗は実exchangeを通してexit3と固定stderrを検査し、部分JSONが結果にならないことを確認した。成功はexit0/完全JSONである。hostの非zero RCを構文失敗へ変えず、attributes metadataとして保持する。
+
+child harnessはenv_clear/最小Windows環境/Node無しPATH、専用空cwd/無書込、stdout/stderrの並行drainと保持上限、stdin別thread、有限期限/kill+waitと完全JSON parseを持つ。通常試験はJava/ACS/Node/実機を使わない。元765から各levelの少数固定目標と属性6入力のうち4境界を内部で参照するが、そのSource件数をnative新規test数へ配賦しない。
+
+rootの17意味破損を全件runtime failure/compile rejection0で捕捉した。input/operation/KDF/output上限、writer、duplicate/mixed/float、lossy UTF16、growth内容喪失、比較の無条件成功、数値seed出力、seed/expected幅、I/O exit/final flush/引数前読取りを対象とした。blackbox変異は毎回adapterを再buildし、source byte復元後もbare examplesを再buildして全通常回帰を確認した。
+
+当初のI/O helperだけの試験と実装定数を共有する出力境界が意味破損を見逃した事実、補正後の捕捉はD15に記録した。secret消去の限界はD3/D7/D14のまま（serde内部/stack/OS/caller全copyは保証しない）。詳細safe receipt/source hashはt5-verification.json。実接続/認証/TLS/GUI/mac成功の主張はしない。全workspace統合・公開手順と正式test/review/deliverはT6以降で行う。

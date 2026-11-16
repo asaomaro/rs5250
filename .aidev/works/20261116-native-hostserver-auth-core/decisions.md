@@ -96,3 +96,17 @@
 - 決定: reply/encoded identifier/raw date/diagnostic/unknown iteratorのDebug/Displayを許可された固定表示と完全一致で検証し、診断iteratorとgeneric Parameterは許可された件数/CP/長さmetadataのみを照合する。残り3replyのDisplayも確認する
 - 理由・代替案: sentinelを数個追加するだけにせず、許可する出力の範囲を固定する。通常case数は11のままで、診断/identifierの数値Debug変異もruntime failureになることを確認した
 - 影響: T4の16意味破損は全件runtime捕捉/compile rejection0/source bytes復元。rootは2箇所のclone lintをfrom_refへ、日付のコメントを7成分ではなく7byteへ修正し、再借用のexpectがimmutable ownerの検証済み不変条件であることも明文化した。Source/secretの完全消去や実認証/実GUIを保証する主張は加えない
+
+## D14: T5の秘密配列はschema visitorから直接消去可能ownerへ読む
+
+- 背景: 既存内部display probeの汎用Strict Valueとwire probeのchild harnessをrootが直読した。本probeは資格情報を扱うので、汎用JSON Valueへいったん蓄積してから機密配列を複製する必要はない
+- 決定: serdeのschema専用visitorでduplicate/unknown/必須field/型を閉じ、byte/UTF16/seed/expected配列は初めからZeroizing storageで所有する。必要な成長はcheckedな幾何拡張とし、旧secret allocationを消去してからDropする。全schema/操作数/KDF回数の検査後にpure APIを呼ぶ
+- 理由・代替案: 自前機密bufferの通常reallocationによる残留と固定刻みの二乗copyを避ける。UTF16文字列化もchecked2passと予約済みZeroizing Stringを使い、frame/passwordへ所有transferする。serde内部/キー/コンパイラ/OS/stack/callerの全copy消去までは保証しない
+- 影響: serde/JSONはverification用dev依存だけに置く。rootはLinux/Windowsの同target-dirでexamples事前build後にchild試験を行い、schemaの拒否とnative API拒否/不一致、local I/Oを設計のexit codeで区別する。通常testと実認証/GUIを混同しない
+
+## D15: T5のexit分類と出力上限を実経路・独立仕様値で検証する
+
+- 背景: 初回50testは成功したが、rootがI/O失敗のexit3を2へ変えるとhelperだけの私有試験は成功した。出力上限を65537へ変えても、同じ実装定数から境界を作る試験は成功した
+- 決定: 標準I/Oと注入streamの両方が使うprivate exchangeを切り出し、read/write/final flush/部分write失敗を実exit3・固定stderr・不完全JSONの無効化まで確認する。出力のCount/serialize exact/+1は独立した仕様値65536byteから作る
+- 理由・代替案: helperのErrとprocess分類、実装上限と仕様上限は別である。単なるassert定数対照にせず、実際のwriter/serializationを通す。追加の私有public APIや本体への互換処理は作らない
+- 影響: rootの17意味破損を全件runtime failure/compile rejection0で捕捉し、Source bytes復元とbare example再buildを確認した。blackbox変異は毎回実行adapterを事前buildし、stale binaryでの見かけの捕捉を避けた。serdeはworkspace定義に無かったため既存tn5250と同じdev-only 1.0宣言へ直し、growthのmanual_clamp lintも修正。全copy消去/実認証/GUIの主張は増やさない
