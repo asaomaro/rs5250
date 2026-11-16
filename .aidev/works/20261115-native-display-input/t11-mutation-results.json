@@ -1,0 +1,62 @@
+{
+  "cases": [
+    {
+      "name": "only_bounds_active",
+      "exit_code": 101,
+      "runtime_detected": true,
+      "compile_error": false,
+      "byte_restored": true,
+      "source_sha256": "b251d80d29db0685fbe389a81ddb8304a14d5320276932d5f180257291e1d29e"
+    },
+    {
+      "name": "global_span_active",
+      "exit_code": 101,
+      "runtime_detected": true,
+      "compile_error": false,
+      "byte_restored": true,
+      "source_sha256": "b251d80d29db0685fbe389a81ddb8304a14d5320276932d5f180257291e1d29e"
+    },
+    {
+      "name": "skip_inactive_field",
+      "exit_code": 101,
+      "runtime_detected": true,
+      "compile_error": false,
+      "byte_restored": true,
+      "source_sha256": "6f488031a99cb3aff0b6df368f7c9e76df75a2151ff4aac151853d73e32f5b12"
+    },
+    {
+      "name": "global_write_active",
+      "exit_code": 101,
+      "runtime_detected": true,
+      "compile_error": false,
+      "byte_restored": true,
+      "source_sha256": "b251d80d29db0685fbe389a81ddb8304a14d5320276932d5f180257291e1d29e"
+    },
+    {
+      "name": "mdt_active",
+      "exit_code": 101,
+      "runtime_detected": true,
+      "compile_error": false,
+      "byte_restored": true,
+      "source_sha256": "6f488031a99cb3aff0b6df368f7c9e76df75a2151ff4aac151853d73e32f5b12"
+    },
+    {
+      "name": "drop_nls",
+      "exit_code": 101,
+      "runtime_detected": true,
+      "compile_error": false,
+      "byte_restored": true,
+      "source_sha256": "b251d80d29db0685fbe389a81ddb8304a14d5320276932d5f180257291e1d29e"
+    },
+    {
+      "name": "active_apply_bound_removed",
+      "exit_code": 101,
+      "runtime_detected": true,
+      "compile_error": false,
+      "byte_restored": true,
+      "source_sha256": "6f488031a99cb3aff0b6df368f7c9e76df75a2151ff4aac151853d73e32f5b12"
+    }
+  ],
+  "all_detected": true,
+  "all_sources_restored": true
+}

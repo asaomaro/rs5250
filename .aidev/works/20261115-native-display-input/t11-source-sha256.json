@@ -1,0 +1,7 @@
+{
+  "crates/tn5250/src/datastream/input/edit.rs": "6f488031a99cb3aff0b6df368f7c9e76df75a2151ff4aac151853d73e32f5b12",
+  "crates/tn5250/src/datastream/input/edit/dbcs.rs": "b251d80d29db0685fbe389a81ddb8304a14d5320276932d5f180257291e1d29e",
+  "crates/tn5250/src/datastream/input/validation.rs": "618355a72c024d4855f9c3acd2d9d92bc2edee95cb6d35e63280fad941532445",
+  "crates/tn5250/src/datastream/input/sysreq_tests.rs": "c5e9aa173d3582d9d5822d618f67ea132e7dfac38149a7305dab4caadcfe9441",
+  "docs/reference/native-display-input.md": "c61cbfdd92036710b2ba0d5fdf5241338faf7ce86eea8d7be19d5c9e7d3a0f00"
+}

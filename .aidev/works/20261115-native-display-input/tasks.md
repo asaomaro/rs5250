@@ -75,3 +75,9 @@ T10はLinux/Windows workspace全検証/compiled Nodeなし/probe/live RAM2回、
       依存: T9
       AC: AC1, AC2, AC3, AC4, AC5, AC6
       検証: Linux/Windows fmt/build/examples/test/clippy、compiled Nodeなし全binary＋入力reply replay、launcher/SCS必要native回帰、actualACS/replay/native2接続RAM比較/postgate転送0。未対応拡張/host受理/Session/UI/IME等の未確認を明記、task跨ぎcross独立点検とtargeted mutation証跡、diff/strict/最終source fingerprintを記録。formal test/reviewはこのtaskのcommit後に別工程で実施
+
+- [x] T11: review R1のglobal EraseInputを実physical ownerへ同期し、inactive Unicode欄のpanicを修正する
+      対象: `crates/tn5250/src/datastream/input/edit.rs` のEraseInput/whole-glyph/MDT、`input/edit/dbcs.rs`の消去計画/適用、必要なprivate Frame helper、`input/sysreq_tests.rs`・関連回帰、公開referenceと本workの判定記録
+      依存: T10
+      AC: AC2, AC4, AC6
+      検証: 公開resize/Sysreq/restore/Reset/EraseInputの有効setupで旧実装panicを確認、原典のglobal modified消去を2JVM/別入口で確認、Only/Either/Pure/None・active/inactive/境界跨ぎ/秘匿/予算/rollbackを回帰、targeted意味変異/独立task点検、両OS全検証と必要smoke。formal test/reviewを再実施して未解消0後にdeliver

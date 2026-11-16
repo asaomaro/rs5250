@@ -1,0 +1,100 @@
+{
+  "source_class": "PS5250",
+  "source_methods": [
+    "processEraseInput",
+    "clearNonbypassFields",
+    "eraseField_Work"
+  ],
+  "source_artifact_sha256": "0db33353452885e019718f5535fe58ba3030a1e3dc65755fd1ccedc56b3b07e6",
+  "synthetic_only": true,
+  "fresh_jvms": 2,
+  "rows_per_jvm": 8,
+  "repeat_equal": true,
+  "routes": [
+    "keyDown(63738,false)",
+    "processEraseInput()"
+  ],
+  "rows": [
+    {
+      "mode": 0,
+      "route": 0,
+      "rows": 24,
+      "physical": 3564,
+      "before_tail": 231,
+      "after_tail": 231,
+      "before_reset_exception": null,
+      "erase_exception": null
+    },
+    {
+      "mode": 0,
+      "route": 1,
+      "rows": 24,
+      "physical": 3564,
+      "before_tail": 231,
+      "after_tail": 231,
+      "before_reset_exception": null,
+      "erase_exception": null
+    },
+    {
+      "mode": 32,
+      "route": 0,
+      "rows": 24,
+      "physical": 3564,
+      "before_tail": 231,
+      "after_tail": 0,
+      "before_reset_exception": null,
+      "erase_exception": null
+    },
+    {
+      "mode": 32,
+      "route": 1,
+      "rows": 24,
+      "physical": 3564,
+      "before_tail": 231,
+      "after_tail": 0,
+      "before_reset_exception": null,
+      "erase_exception": null
+    },
+    {
+      "mode": 64,
+      "route": 0,
+      "rows": 24,
+      "physical": 3564,
+      "before_tail": 231,
+      "after_tail": 0,
+      "before_reset_exception": null,
+      "erase_exception": null
+    },
+    {
+      "mode": 64,
+      "route": 1,
+      "rows": 24,
+      "physical": 3564,
+      "before_tail": 231,
+      "after_tail": 0,
+      "before_reset_exception": null,
+      "erase_exception": null
+    },
+    {
+      "mode": 128,
+      "route": 0,
+      "rows": 24,
+      "physical": 3564,
+      "before_tail": 231,
+      "after_tail": 0,
+      "before_reset_exception": null,
+      "erase_exception": null
+    },
+    {
+      "mode": 128,
+      "route": 1,
+      "rows": 24,
+      "physical": 3564,
+      "before_tail": 231,
+      "after_tail": 0,
+      "before_reset_exception": null,
+      "erase_exception": null
+    }
+  ],
+  "scope": "All retained global modified Unicode fields are visited without source exception after resize/Sysreq/restore. Source inactive first-slot loss X is the existing D48 information-loss exception, not native payload parity target. No socket or live data."
+}

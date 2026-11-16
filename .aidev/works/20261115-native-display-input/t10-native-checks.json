@@ -22,7 +22,7 @@
   },
   "synthetic_compiled_aid_targets_per_platform": 96,
   "source_routes_not_independent_native_paths": true,
-  "status": "D52 checkpoint, T10/AC6/formal phases unfinished; switch to independent hostserver per user instruction",
+  "status": "T10 complete, formal test AC1-AC6 passed; review/deliver follow separately",
   "linux_final": {
     "binaries": 42,
     "passed": 424,
@@ -63,6 +63,17 @@
   "windows_helper_suites_passed": 2,
   "windows_launcher_cases_passed": 5,
   "windows_scs": {
+    "status": "passed",
+    "cases": 4,
+    "steps": 85,
+    "font_candidates": 7,
+    "trusted_input": true,
+    "document_focus": true,
+    "no_node_path": true,
+    "receipt": "t10-windows-native-verification.json"
+  },
+  "previous_checkpoint_status": "D52 checkpoint, T10/AC6/formal phases unfinished; switch to independent hostserver per user instruction",
+  "windows_scs_previous_checkpoint": {
     "status": "not verified: input desktop Screen-saver, cursor error5",
     "attempts": 2,
     "wake_input_events": 0

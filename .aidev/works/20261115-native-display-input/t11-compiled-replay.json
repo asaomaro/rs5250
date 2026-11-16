@@ -1,0 +1,21 @@
+{
+  "ok": true,
+  "synthetic": true,
+  "comparisons": [
+    {
+      "platform": "linux",
+      "source_targets": 96,
+      "full_logical_reply_digests_match": true,
+      "metadata_match": true,
+      "node_free_path": true
+    },
+    {
+      "platform": "windows",
+      "source_targets": 96,
+      "full_logical_reply_digests_match": true,
+      "metadata_match": true,
+      "node_free_path": true
+    }
+  ],
+  "source_route_duplicates_not_independent_native_paths": true
+}

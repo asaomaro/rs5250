@@ -38,6 +38,8 @@ continued/wordwrap/resequence、Bidi/hex/word単位編集、非zero grid、ENPTU
 | `Rejected(Encoding/ReturnCapacity)` | 候補文字の符号化または返却容量を満たせないlocal拒否。番号を創作せずAlarmを返す |
 | `Err(DisplayError)` | 資源・不正・未対応・投影/返信生成等の失敗。call直前の私有状態とauxを保持する |
 
+入力全消去は、active画面外へ保持されたものも含む全global modified nonbypass欄を実physical owner上で処理します。全欄の消去計画・whole-glyph境界・費用を検査してからまとめて適用し、Only/activeEitherの予約slotとNLSを保持します。カーソルや通常の欄移動の参照範囲はactive画面のままです（当work D54/F112）。
+
 `Rejected` は最終suboperationの拒否です。文字の受理後に自動欄移動や完了検査が失敗した場合、受理済み文字とMDTを保持したままcursor/errorだけが変わるため、callerは必ず `InputApplied.applied` を使います。`Err` のtransaction全rollbackと混同しません。入力char、private Host/Text、返信本文を自動Debugやエラーへ含めません。
 
 通常AIDはREAD無しなら保留してlockし、READ有りならそのkindの返信を生成します。SOH-PFはglobal mandatory entryのoperator7だけを免除し、先行helperのcursor移動とcurrent欄検査を残します。位置0の違反も有効です。WECのHelp用4byteはmessage保存とは別に保持し、現在命令のIC/属性を除いたpayloadだけを読み、不足をゼロで補います。後続commandを盲読しません。

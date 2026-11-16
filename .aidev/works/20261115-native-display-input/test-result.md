@@ -1,7 +1,7 @@
 # 検証記録: native欄入力とREAD応答
 
 ## 現在の判定
-coding T1–T5の検証を完了。正式test工程/全work判定は未実施。Linuxでの基盤検証をWindows/実ホスト/新UI/全入力完成へ広げない。
+正式testラウンド1はAC1–AC6合格だったが、review R1のglobal消去panicで承認取消。現行はcoding T11で修正/再検証待ち。以下のT1–T7はcoding時の履歴であり、現行判定は末尾の正式test節を参照。pure入力基盤の合格をSession/新端末UI/host受理の完成へ広げない。
 
 ## T1
 - Rust fmt check: exit0
@@ -77,4 +77,79 @@ coding T1–T5の検証を完了。正式test工程/全work判定は未実施。
 - exact dead_code expectsは既存5＋T8 consumerを待つKey/character/keyの3件、広いallow無し。追加探索root9/author2、T7計11・work累計18（t7-lookups.md）
 
 ## 未確認 / 後続
-T8–T10、正式test/review、Windows入力基盤/compiled input replay/live native比較は未完了。Session/socket/host受理/新UI/IME等はdesignの範囲外で親へ残る。
+~~T8–T10、正式test/review、Windows入力基盤/compiled input replay/live native比較は未完了。~~ 当時の判定。T8–T10/test/Windows回帰は下の正式判定で解消。reviewは別工程で実施する。Session/socket/host受理/新UI/IME等はdesignの範囲外で親へ残る。
+
+## 正式test（f45b4de、D53）
+
+### 実行したもの
+T10最終sourceの検証をtasks「テスト方針」に従って再利用し、ACを正式に照合した。1713dc8→f45b4deのTN5250/SCS/screen/desktop/web・Windows smoke/SCS script差分0、T10製品/公開reference9hashとLinux native33hash一致。親tasks.mdだけは独立hostserverの進捗更新によりhash変更がある。無差分の実機・通常試験を数のために反復しない。
+
+- Linux最終42 test binary /424 passed /0 failed /0 ignored、Windows最終42 binary /423 passed /0 failed /0 ignored。両OS fmt/build/workspace clippy -D warnings/SCSとTN examples/testの6段階exit0。t10-native-checks.json。847はOS別の実行件数で847個の異なる機能を意味しない
+- 同じcompiled両42本をNode無しPATHで再実行、合成Source96AID目標のlogical完全返信/status/後続READが各OSで一致。再実行やSource route数をpassへ足さない
+- より新しいH0のworkspace検証はLinux474/Windows473・各49binaryで成功（20261116-native-hostserver-auth-core/integration-verification.md/json、実装8b28050）。入力/GUI sourceは同じ。追加50はhostserver試験であり本入力の新規試験へ数えない
+- T10 targeted9＋cross4=13変異は全runtime検出/compile0/元byte復帰。T1–T9の変異/初回失敗/補強は各task記録とD14–D51に保持。taskcheck10件/findings6は全修正、cross1修正後R2 0。上限後のD33/D34も正式reviewへ渡す
+- 最終live2独立接続のactualACS/replay/Linux/Windows比較一致。postgate上り0、機密payload/入力/返信/digestはRAMのみ。t10-live-comparison.json。native返信はホストへ送らずhost受理や実認証の合格へ変えない
+- ユーザーquiet直後の元Windows GUI-only wrapperがexit0。起動5caseとSCS4case85step/各7font candidate、trusted input/document focus/Node無し成功。t10-windows-native-output.txt/json
+
+### 受け入れ基準ごとの判定
+- AC1: pass — research F1–F111/一次観測とdesign/architecture/D46–D51、native-display-input.mdの対象・Unsupported・後続表、closed InputAction/InputKeyとv2保存専用契約を照合。旧Node/JS/設定互換入口無し
+- AC2: pass — T4–T9の文字/標準編集/幅/移動/完了・SBCS/DBCS/Unicode/27x132/inactive ownership/施錠/誤りhelp/Sysreqの数値目標とnative回帰。same Frame・ledger・公開masked投影を使い独立の入力値ownerを作らない
+- AC3: pass — T2/T3/T7/T8の全field/screen READ・命令時点/queued footer/AID/変更欄/return capacity/mandatoryをpure回帰とSource数値で照合。T10のcompiled96AID各OSとlive RAM完全返信比較を含む。SendRecordのlogical bytesを返し、wire escapingは既存ownerへ委ねる
+- AC4: pass — 共有trial/ledger、count→emit、Input/Commands/Reply/Working/Retainedの境界、Err rollback/部分domain受理/ContinuationFailed、秘密span/Debug/保存/再Sysreqの寿命をnative回帰・alloc注入・意味変異で確認。D51の8WCCgroup×modified有無も実physicalから安全に処理
+- AC5: pass — t10-live-comparison.jsonの2接続/両OS比較とgate後0。host本文/入力/返信/digestを追跡しない。source replayの重複経路をnative経路数へ加算せず、未送信/host受理未確認を維持
+- AC6: pass — 両OS全段階・compiled Node無し、Linux正式smokeとWindows元script全回帰成功。親T10へSession/transport/TLS/trace/PrinterSession/完全capability/未対応拡張/新UI/実IME等を残す。pure入力workの範囲で合格
+
+### 失敗の証跡
+この正式testラウンドでは失敗は発生していない。codingでのScreen-saver/error5、解除後の遮蔽/フォーカス/座標guard停止はD52/D53・t10-verification.mdに履歴として保持。最終quiet後の元script成功のみを採用した。guard緩和やskipへの置換は無し。
+
+### 起動確認（smoke）
+正式test中、専用Xvfb :193 /X11/software rendererで現行成果物のaidev smokeを実行しexit0。以下はその生出力。display_probeはverification専用exampleであり、通常製品の起動入口を増やさないためsmokeCommandsの2本を維持する。probeの起動/schema/I/O/上限は両OScompiled契約試験で検査する。
+
+```
+smoke: 20261115-native-display-input
+$ python3 scripts/native-smoke.py
+{"scenario": "standalone", "no_node_path": true, "http_contracts": true}
+{"scenario": "signal-exit", "native_gui": true, "no_node_path": true}
+{"scenario": "window-close", "native_gui": true, "no_node_path": true}
+{"scenario": "early-exit", "native_gui": true, "no_node_path": true}
+{"scenario": "missing-assets", "native_gui": true, "no_node_path": true}
+$ /usr/bin/python3 scripts/scs-html-native.py --fixture-binary target/debug/examples/scs_html_fixture
+/workspaces/ts5250-rust/scripts/scs-html-native.py:234: DeprecationWarning: WebKit2.WebView.run_javascript is deprecated
+  self.view.run_javascript(script, None, completed, None)
+/workspaces/ts5250-rust/scripts/scs-html-native.py:227: DeprecationWarning: WebKit2.WebView.run_javascript_finish is deprecated
+  response = json.loads(view.run_javascript_finish(task).get_js_value().to_string())
+{"ok":true,"cases":[{"ok":true,"kind":"main","steps":28,"fontCandidates":7},{"ok":true,"kind":"raw-paint","steps":22,"fontCandidates":7},{"ok":true,"kind":"width-mismatch","steps":13,"fontCandidates":7},{"ok":true,"kind":"reading-width","steps":22,"fontCandidates":7}]}
+smoke: pass (exit 0, 2 本)
+```
+
+### 未検証の穴（skip / 環境不足）
+ランナーskip/ignored0、必要Windows native回帰の保留は解消。対象外の未確認は実socket/TLS/Session/PrinterSession/trace/完全capability応答、continued/wordwrap/nonzero grid等の明示未対応拡張、新端末UI/キー割当/実IME・clipboard・実印刷/PDF・macOS実機。SCSの合成DOM/描画操作をこれらの合格へ置換しない。親T10/後続workが所有する。
+
+## 正式review R1後の追加再現（現行: coding T11）
+独立must1をrootが公開操作列で有効再現。初期CCSID37/mode誤りのsetupは正常なOnly欄を作れておらず除外した。CCSID939/Only=0へ修正し、型/Unicode/modified/inactive存在をassertした後、次の実panicを確認した。test承認は取消済み。修正/追加回帰/両OSと必要統合を再検証してから正式test R2を行う。
+
+```
+$ cargo test -p ts5250-tn5250 --lib erase_input_visits_retained_unicode_fields_without_panicking --offline --locked
+   Compiling ts5250-tn5250 v0.1.0 (/workspaces/ts5250-rust/crates/tn5250)
+    Finished `test` profile [unoptimized] target(s) in 1.27s
+     Running unittests src/lib.rs (target/debug/build/ts5250-tn5250/cae9e2783815719c/out/ts5250_tn5250-cae9e2783815719c)
+
+running 1 test
+test datastream::input::sysreq_tests::erase_input_visits_retained_unicode_fields_without_panicking ... FAILED
+
+failures:
+
+---- datastream::input::sysreq_tests::erase_input_visits_retained_unicode_fields_without_panicking stdout ----
+
+thread 'datastream::input::sysreq_tests::erase_input_visits_retained_unicode_fields_without_panicking' (1779046) panicked at crates/tn5250/src/datastream/input/edit/dbcs.rs:801:12:
+index out of bounds: the len is 1920 but the index is 3433
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    datastream::input::sysreq_tests::erase_input_visits_retained_unicode_fields_without_panicking
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 201 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p ts5250-tn5250 --lib`
+```

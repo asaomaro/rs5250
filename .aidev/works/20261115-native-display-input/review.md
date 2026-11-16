@@ -34,10 +34,21 @@
 - T10 R2: CHECK ok / FINDINGS0。cross修正のcontrol/回帰/F111と親T10-4境界を含む最終task差分を点検
 - cross R2: CHECK ok / FINDINGS0。checked physical消費側の同期、全taskのFrame/Aux/予算/保存/入力/READ/秘匿のtask間不変条件を再点検。正式60 reviewの代替ではない
 
-## 全体レビュー
-未実施。
+## タスク点検ログ（T6追記）
+以下のT6記録もcoding内の履歴。正式ラウンドは後の別節に記録する。
 
 - [must][conv:-] T6 R1 `input/edit/dbcs.rs:521/579`: DBCS独自上書きが受信Fourの2桁だけを更新しlow側pairを残す。Pure/Only/activeEither combined等で旧glyph全体の置換計画と回帰が必要 / 対応: 修正済（T6 R1・旧実装時の2試験失敗をroot確認し、R2は0件）
 - [must][conv:-] T6 R1 `input/edit/dbcs.rs:778/831`: preserve付きDeleteが移動元の意味/Unicode roleへ移動先旧DBCS roleを重ね、ordinary Onlyのnarrow/SOSI/pair混在を破断する。完全glyphのroleを整合して動かす必要 / 対応: 修正済（T6 R1・旧実装時の2試験失敗をroot確認し、R2は0件）
 
 - T6 R2: CHECK ok / FINDINGS 0。D33のR2後小guardとD34追加回帰は上限2回に従い60 reviewで再確認する。独立点検未実施の第三ラウンドを追加したとは扱わない
+
+## ラウンド1（正式review）
+- [must][conv:-] `crates/tn5250/src/datastream/input/edit.rs:958` / `input/edit/dbcs.rs:801`: EraseInputがglobal modified欄を列挙し、inactiveに保持されたUnicode Only/active Either欄のstartをactive配列へ未検査でindexする。D48/D51のphysical保持とpanic防止に反する。対応: codingへ差し戻し、rootが公開操作の再現と原典確認を行い修正する
+
+独立read-onlyレビュー補助はCHECK findings/FINDINGS1。rootはAC/価値/規約/保守性と公開input/transaction/READ/保存v2/投影/予算を別途確認した。組込みreview toolは利用不可のためgeneric5観点と独立補助を併用。上の1件以外の未解消指摘無し、既修正taskcheck6/cross1は正式件数へ再計上しない。
+
+## タスク点検ログ（review R1差戻しのT11）
+
+- [must][conv:agents!] T11 R1 `input/edit.rs:942/946` / `edit/dbcs.rs:1131`: global physical化した消去計画が通常Field/Eofにも流れ、跨ぎglyphのplanがactive bufferを越えてpanicし得る。通常編集のactive境界を適用前に検査する。対応: T11内で有効回帰を追加し修正後R2点検
+
+- T11 R2: CHECK ok / FINDINGS0。active宣言境界guard、Field/Eof拒否/全値保持とInput成功、4mode公開非zero回帰を含む同task差分を別contextで再点検。R1は修正済み。正式review R2は別工程

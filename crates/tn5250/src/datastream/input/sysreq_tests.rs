@@ -1075,3 +1075,87 @@ fn four_full_input_cases_match_520_steps_and_one_final_reply_each() {
     }
     assert_eq!(steps, 520);
 }
+
+/// Public resize/Sysreq/restore can retain a modified Unicode Only field outside active geometry.
+#[test]
+fn erase_input_visits_retained_unicode_fields_without_panicking() {
+    for mode in [0, 32, 64, 128] {
+        let mut s = DisplayState::new(
+            DisplayConfig {
+                ccsid: 939,
+                alternate: ScreenSize::Size27x132,
+            },
+            DisplayLimits::default(),
+        )
+        .unwrap();
+        s.apply_record(&record(&[4, 64, 4, 17, 0, 8])).unwrap();
+        let normal = save(&mut s);
+        s.apply_record(&record(&[4, 32, 0])).unwrap();
+        s.apply_record(&record(&[
+            4, 17, 0, 8, 17, 1, 2, 29, 72, 0, 32, 0, 3, 196, 197, 198, 17, 27, 1, 29, 72, 0, 130,
+            mode, 144, 4, 145, 176, 32, 0, 8, 19, 1, 3,
+        ]))
+        .unwrap();
+        let tail = 26 * 132 + 1;
+        assert_eq!(
+            s.input(InputAction::MoveTo {
+                row: 26,
+                column: if mode == 0 { 2 } else { 1 }
+            })
+            .unwrap()
+            .outcome,
+            InputOutcome::Accepted
+        );
+        assert_eq!(
+            s.input(InputAction::Character('漢')).unwrap().outcome,
+            InputOutcome::Accepted
+        );
+        let reserved = mode == 0 || mode == 64;
+        let value_start = tail + usize::from(reserved);
+        assert!(s.frame.physical(value_start).unwrap().host != 0);
+        let first = s.frame.physical(tail).unwrap();
+        let last = s.frame.physical(tail + 3).unwrap();
+        s.input(InputAction::MoveTo { row: 0, column: 2 }).unwrap();
+        s.input(InputAction::Aid(AidKey::SysReq)).unwrap();
+        s.input(InputAction::Character('X')).unwrap();
+        s.apply_record(&record(&normal)).unwrap();
+        s.input(InputAction::Key(InputKey::Reset)).unwrap();
+        assert_eq!(s.frame.geometry.rows(), 24);
+        let field = s
+            .frame
+            .fields
+            .iter()
+            .find(|f| f.spec.start == tail)
+            .unwrap();
+        assert!(field.spec.ffw.modified());
+        assert!(field.spec.unicode.is_some());
+        assert_eq!(
+            field.spec.dbcs,
+            match mode {
+                0 => crate::screen::field::DbcsType::Only,
+                32 => crate::screen::field::DbcsType::Pure,
+                64 => crate::screen::field::DbcsType::Either,
+                _ => crate::screen::field::DbcsType::Open,
+            }
+        );
+        let applied = s.input(InputAction::Key(InputKey::EraseInput)).unwrap();
+        assert_eq!(applied.outcome, InputOutcome::Accepted);
+        if reserved {
+            assert!(s.frame.physical(tail).unwrap() == first);
+            assert!(s.frame.physical(tail + 3).unwrap() == last);
+        }
+        for at in value_start..value_start + 2 {
+            let cell = s.frame.physical(at).unwrap();
+            assert_eq!(cell.host, 0);
+            assert!(cell.translated == super::super::frame::Translated::WireUnit(0));
+            assert!(cell.unicode.is_none());
+        }
+        let field = s
+            .frame
+            .fields
+            .iter()
+            .find(|f| f.spec.start == tail)
+            .unwrap();
+        assert!(field.spec.ffw.modified() && s.frame.controls.master_mdt);
+    }
+}

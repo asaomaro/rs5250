@@ -315,3 +315,15 @@ rootがSaveOwner fixture mode1をsave前true→restorefalseと説明したが、
 - 決定: ユーザーの新quiet宣言直後に元GUI-only wrapperを実行し、exit0/起動5/SCS4case85step/trusted input/document focus/Node無しを確認した。guard・製品codeは変更しない。T10を完了し正式工程へ進む
 - 理由 / 代替案: 失敗したrunをskip/passへ変えず、実操作が成立した元scriptの成功を条件にする。既存純粋/実機検証はsource不変をhashとdiffで確認して再利用する
 - 影響: Windows実操作の保留は解消。実端末UI/IME/clipboard/実印刷/host受理/Session等は依然対象外。T10/crossの上限済み点検は増やさず、追加の結果記録を正式reviewへ渡す。H1の要件checkpoint472546f後cleanから本taskを再開し、完了後も全体作業を継続する
+
+## D54: formal review R1でglobal EraseInputのphysical consumer漏れを修正する
+- 背景: 独立review must1。公開GDSでCCSID939/Only Unicode modified欄をalternate tailに作り、Sysreq→normal保存復元→Resetの後EraseInputでactive len1920/index3433のpanicを再現した。初期CCSID37/DBCS mode誤りのsetup failは除外し、有効setupの実panicを根拠にする
+- 決定: 既存D48/D51のphysical保持を消費側へ一貫して適用するT11を追加。全欄消去の読取/whole-glyph/適用/MDTをchecked actualphysical核へ揃え、active-onlyカーソル/通常ナビゲーションを広げない。rootは原典/複数観測、作者は内部実装だけを担当する
+- 理由 / 代替案: inactive欄のskip/切捨て、try/catchやpanic回避だけの拒否、physical全体コピーで構造を隠す方法では要件を満たさない。PS5250::processEraseInput/clearNonbypassFields/eraseField_Work原典をrootが直読し、全global modified nonbypassを実plane上で消去する責務を確認した
+- 影響: review→codingを正式記録しtest/coding承認を取消。T10完了commitは維持するがAC/全workの現行判定は修正・再test/review待ち。T10/cross上限の第3回は作らず新規修正T11の独立点検と正式R2 reviewを行う。追加探索はrootの新consumer横断1episodeを数え、work累計37
+
+## D55: global計画をactive専用の現欄bufferへ渡さない
+- 背景: T11 R1は、共通消去計画のphysical化により通常EraseField/Eofでもactive開始・inactive跨ぎのplanができると指摘した。rootの有効Four跨ぎ回帰でplan.end1922/active buffer1920のslice panicを再現した
+- 決定: 現欄消去は宣言末尾をchecked加算してactive buffer内であることを計画前に検査し、外なら固定InvalidAddress/元状態保持とする。全欄消去だけはglobal physical計画/適用を使う。各消去経路の所有境界を明示する
+- 理由 / 代替案: active-onlyの操作を黙ってinactiveまで編集可能に広げない。切り詰めてFourを破断しない。global消去の読取核は共有しつつ、buffer適用側が所有範囲を保証する。これはnative操作/安全契約で、ACSの同じ範囲外現欄操作の成功を測定したという主張ではない
+- 影響: T11内でField/Eof両方のErr/全glyph保持とInput成功を同一回帰で検査。公開4mode補強の初回はinactive cursor保存の既知InvalidAddressを踏んだsetupだったため、Sysreq前にpublic MoveToでactiveへ戻して有効化し、正常4mode成功を確認。初期setupを製品の新欠陥や意味破損検出へ数えない。追加lookupは作者1/root1をT11で数え、work累計38

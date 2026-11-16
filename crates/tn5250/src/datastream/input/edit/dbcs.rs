@@ -785,12 +785,24 @@ pub(super) fn bounds(
     ledger: &mut Ledger,
 ) -> Result<Result<Span, u8>, DisplayError> {
     use crate::screen::field::DbcsType;
-    let field = frame.fields[id];
+    let field = *frame.fields.get(id).ok_or(DisplayError::InvalidFrame)?;
+    let declared_end = field
+        .spec
+        .start
+        .checked_add(field.spec.len)
+        .ok_or(DisplayError::InvalidFrame)?;
+    if field.spec.len == 0
+        || declared_end > frame.physical_len()
+        || end <= field.spec.start
+        || end > declared_end
+    {
+        return Err(DisplayError::InvalidFrame);
+    }
     if field.spec.dbcs == DbcsType::Only
         || (field.spec.dbcs == DbcsType::Either && field.either_active)
     {
         let start = field.spec.start;
-        let declared_end = start + field.spec.len;
+
         // Ordinary Only/Either removal reserves the final metadata slot, even when host data has replaced SO/SI (F72).
         if field.spec.unicode.is_none() {
             let Some(end) = end.checked_sub(1).filter(|end| *end > start) else {
@@ -798,13 +810,13 @@ pub(super) fn bounds(
             };
             return Ok(Ok(Span { start, end }));
         }
-        if frame.cells[start].host != 14 {
+        if frame.physical(start)?.host != 14 {
             return Ok(Err(101));
         }
         let mut at = start + 1;
         while at < declared_end {
             ledger.screen.charge(R::Work, 1)?;
-            match frame.cells[at].host {
+            match frame.physical(at)?.host {
                 15 => {
                     return Ok(Ok(Span {
                         start: start + 1,
@@ -824,16 +836,32 @@ pub(super) fn bounds(
 }
 /// Validate only the touched physical glyphs: a normal Unicode-growth suffix may contain an ordinary Null after complete pairs (F71).
 fn complete_glyphs(frame: &Frame, span: Span, ledger: &mut Ledger) -> Result<bool, DisplayError> {
+    complete_glyphs_on(frame, span, false, ledger)
+}
+/// Select active editing or actual physical erasure bounds while sharing glyph validation.
+fn complete_glyphs_on(
+    frame: &Frame,
+    span: Span,
+    physical: bool,
+    ledger: &mut Ledger,
+) -> Result<bool, DisplayError> {
     use super::super::super::frame::DbcsRole;
     let mut at = span.start;
     while at < span.end {
-        let glyph = glyph_span(frame, at, ledger)?;
-        if glyph.start != at || glyph.end > span.end || frame.cells[at].dbcs == DbcsRole::Broken {
+        let glyph = if physical {
+            physical_glyph_span(frame, at, ledger)?
+        } else {
+            glyph_span(frame, at, ledger)?
+        };
+        let cell = if physical {
+            frame.physical(at)?
+        } else {
+            *frame.cells.get(at).ok_or(DisplayError::InvalidFrame)?
+        };
+        if glyph.start != at || glyph.end > span.end || cell.dbcs == DbcsRole::Broken {
             return Ok(false);
         }
-        if matches!(frame.cells[at].dbcs, DbcsRole::Lead | DbcsRole::Trail)
-            && glyph.end - glyph.start < 2
-        {
+        if matches!(cell.dbcs, DbcsRole::Lead | DbcsRole::Trail) && glyph.end - glyph.start < 2 {
             return Ok(false);
         }
         at = glyph.end;
@@ -1005,11 +1033,11 @@ pub(super) fn erasure(
         && (field.spec.dbcs == DbcsType::Only
             || (field.spec.dbcs == DbcsType::Either && field.either_active));
     // Clearing a short received run must not remove its SI while retaining its SO outside the erase span (D7).
-    if ordinary_reserved && frame.cells[field.spec.start].host == 14 {
+    if ordinary_reserved && frame.physical(field.spec.start)?.host == 14 {
         let mut at = field.spec.start + 1;
         while at <= usable.end {
             ledger.screen.charge(R::Work, 1)?;
-            if frame.cells[at].host == 15 {
+            if frame.physical(at)?.host == 15 {
                 if at != usable.end {
                     return Ok(Err(101));
                 }
@@ -1028,8 +1056,8 @@ pub(super) fn erasure(
     if requested < usable.start || requested >= usable.end {
         return Ok(Err(101));
     }
-    let start = glyph_span(frame, requested, ledger)?.start;
-    let last = glyph_span(frame, usable.end - 1, ledger)?.end;
+    let start = physical_glyph_span(frame, requested, ledger)?.start;
+    let last = physical_glyph_span(frame, usable.end - 1, ledger)?.end;
     let declared = Span {
         start: field.spec.start,
         end: field.spec.start + field.spec.len,
@@ -1046,24 +1074,25 @@ pub(super) fn erasure(
         return Ok(Err(18));
     }
     if preserve
-        && !complete_glyphs(
+        && !complete_glyphs_on(
             frame,
             Span {
                 start,
                 end: usable.end.max(last),
             },
+            true,
             ledger,
         )?
     {
         return Ok(Err(101));
     }
     let closing = if kind == Erase::Eof && !preserve {
-        if frame.cells[requested].host == 15
-            && frame.cells[requested].dbcs == super::super::super::frame::DbcsRole::ShiftIn
+        if frame.physical(requested)?.host == 15
+            && frame.physical(requested)?.dbcs == super::super::super::frame::DbcsRole::ShiftIn
         {
             true
         } else if !matches!(
-            frame.cells[requested].dbcs,
+            frame.physical(requested)?.dbcs,
             super::super::super::frame::DbcsRole::ShiftOut
                 | super::super::super::frame::DbcsRole::ShiftIn
         ) {
@@ -1071,7 +1100,7 @@ pub(super) fn erasure(
             let mut found = false;
             while at < usable.end {
                 ledger.screen.charge(R::Work, 1)?;
-                match (frame.cells[at].host, frame.cells[at].dbcs) {
+                match (frame.physical(at)?.host, frame.physical(at)?.dbcs) {
                     (15, super::super::super::frame::DbcsRole::ShiftIn) => {
                         found = true;
                         break;
@@ -1099,16 +1128,25 @@ pub(super) fn erasure(
 }
 /// The caller preflights common-ledger work and all spans before applying the finite removal plan.
 pub(super) fn apply_erasure(cells: &mut [super::super::super::frame::PhysicalCell], plan: Erasure) {
-    use super::super::super::frame::{DbcsRole, Translated, UnicodeRole};
-    for cell in &mut cells[plan.span.start..plan.span.end] {
-        let old = *cell;
-        *cell = null_cell(old);
-        if plan.preserve {
-            cell.dbcs = old.dbcs;
-        }
+    for (offset, cell) in cells[plan.span.start..plan.span.end].iter_mut().enumerate() {
+        erase_cell(cell, plan, plan.span.start + offset);
     }
-    if plan.closing {
-        let cell = &mut cells[plan.span.start];
+}
+/// Global field erasure writes visited physical storage directly after all plans and work have been validated.
+pub(super) fn apply_physical_erasure(frame: &mut Frame, plan: Erasure) -> Result<(), DisplayError> {
+    for at in plan.span.start..plan.span.end {
+        erase_cell(frame.physical_mut(at)?, plan, at);
+    }
+    Ok(())
+}
+fn erase_cell(cell: &mut super::super::super::frame::PhysicalCell, plan: Erasure, at: usize) {
+    use super::super::super::frame::{DbcsRole, Translated, UnicodeRole};
+    let old = *cell;
+    *cell = null_cell(old);
+    if plan.preserve {
+        cell.dbcs = old.dbcs;
+    }
+    if plan.closing && at == plan.span.start {
         cell.host = 15;
         cell.translated = Translated::Scalar(' ');
         cell.dbcs = DbcsRole::ShiftIn;

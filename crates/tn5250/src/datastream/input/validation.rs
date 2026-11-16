@@ -749,7 +749,7 @@ pub(super) fn control(
         }
     }
     edit::commit_unmodified(frame, buffer, limits, ledger)?;
-    edit::modified(frame, id);
+    edit::modified(frame, id)?;
     frame.controls.cursor = if kind == Control::FieldMark && field.spec.dbcs == DbcsType::Open {
         original.checked_add(1).ok_or(DisplayError::InvalidFrame)?
     } else {

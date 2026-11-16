@@ -2,12 +2,17 @@
 use super::super::{error::DisplayError, frame::Frame, limits::Ledger};
 use crate::screen::{error::ScreenResource as R, model::Columns};
 /// Only complete role/text correspondence forms a span; partial overwritten cells retain their independent values (20261115-native-display-datastream D25).
-fn pair_cells(cells: &[super::super::frame::PhysicalCell], index: usize) -> bool {
+fn pair_with(
+    read: &impl Fn(usize) -> Option<super::super::frame::PhysicalCell>,
+    index: usize,
+) -> bool {
     use super::super::frame::{DbcsRole as D, UnicodeRole as U};
-    let Some(next) = cells.get(index + 1) else {
+    let Some(cell) = read(index) else {
         return false;
     };
-    let cell = cells[index];
+    let Some(next) = index.checked_add(1).and_then(read) else {
+        return false;
+    };
     cell.dbcs == D::Lead
         && next.dbcs == D::Trail
         && cell.translated == next.translated
@@ -18,16 +23,29 @@ fn pair_cells(cells: &[super::super::frame::PhysicalCell], index: usize) -> bool
         )
 }
 /// A supplementary wire pair combines two complete unit pairs; a codec supplementary scalar remains a two-column glyph.
-fn four_cells(cells: &[super::super::frame::PhysicalCell], index: usize) -> bool {
+fn four_with(
+    read: &impl Fn(usize) -> Option<super::super::frame::PhysicalCell>,
+    index: usize,
+) -> bool {
     use super::super::frame::{Translated as T, UnicodeRole as U};
-    if !pair_cells(cells, index)
-        || !cells
-            .get(index + 2)
-            .is_some_and(|_| pair_cells(cells, index + 2))
-    {
+    let Some(second) = index.checked_add(2) else {
+        return false;
+    };
+    if !pair_with(read, index) || !pair_with(read, second) {
         return false;
     }
-    matches!((cells[index].translated,cells[index+2].translated,cells[index].unicode,cells[index+2].unicode),(T::WireUnit(high),T::WireUnit(low),Some(U::Lead),Some(U::Lead)) if(0xd800..=0xdbff).contains(&high)&&(0xdc00..=0xdfff).contains(&low))
+    let (Some(first), Some(last)) = (read(index), read(second)) else {
+        return false;
+    };
+    matches!((first.translated,last.translated,first.unicode,last.unicode),
+        (T::WireUnit(high),T::WireUnit(low),Some(U::Lead),Some(U::Lead))
+        if (0xd800..=0xdbff).contains(&high) && (0xdc00..=0xdfff).contains(&low))
+}
+fn pair_cells(cells: &[super::super::frame::PhysicalCell], index: usize) -> bool {
+    pair_with(&|at| cells.get(at).copied(), index)
+}
+fn four_cells(cells: &[super::super::frame::PhysicalCell], index: usize) -> bool {
+    four_with(&|at| cells.get(at).copied(), index)
 }
 
 /// Projection and editing use one role/text predicate without reconstructing glyphs from Unicode display width.
@@ -58,12 +76,33 @@ fn glyph_span_in(
     position: usize,
     ledger: &mut Ledger,
 ) -> Result<Span, DisplayError> {
-    if position >= cells.len() {
+    glyph_span_with(&|at| cells.get(at).copied(), cells.len(), position, ledger)
+}
+/// Global erasure can close glyphs across the visited active/inactive storage seam without copying either slice.
+fn physical_glyph_span(
+    frame: &Frame,
+    position: usize,
+    ledger: &mut Ledger,
+) -> Result<Span, DisplayError> {
+    glyph_span_with(
+        &|at| frame.physical(at).ok(),
+        frame.physical_len(),
+        position,
+        ledger,
+    )
+}
+fn glyph_span_with(
+    read: &impl Fn(usize) -> Option<super::super::frame::PhysicalCell>,
+    len: usize,
+    position: usize,
+    ledger: &mut Ledger,
+) -> Result<Span, DisplayError> {
+    if position >= len {
         return Err(DisplayError::InvalidAddress { offset: 0 });
     } // Four starts and pair predicates have a fixed conservative32-visit cost.
     ledger.screen.charge(R::Work, 32)?;
     for start in position.saturating_sub(3)..=position {
-        if four_cells(cells, start) && position < start + 4 {
+        if four_with(read, start) && position < start + 4 {
             return Ok(Span {
                 start,
                 end: start + 4,
@@ -71,7 +110,7 @@ fn glyph_span_in(
         }
     }
     for start in position.saturating_sub(1)..=position {
-        if pair_cells(cells, start) && position < start + 2 {
+        if pair_with(read, start) && position < start + 2 {
             return Ok(Span {
                 start,
                 end: start + 2,
@@ -278,17 +317,19 @@ pub(super) fn null_cell(
     }
 }
 /// Source setMDT updates the global master even at start0, while repairing a physical bit only on the false-to-true field transition.
-pub(super) fn modified(frame: &mut Frame, id: usize) {
-    let spec = &mut frame.fields[id].spec;
+pub(super) fn modified(frame: &mut Frame, id: usize) -> Result<(), DisplayError> {
+    let spec = frame.fields.get(id).ok_or(DisplayError::InvalidFrame)?.spec;
     if !spec.ffw.modified() && spec.start > 0 {
-        frame.cells[spec.start - 1].input_mdt = true;
+        frame.physical_mut(spec.start - 1)?.input_mdt = true;
     }
-    spec.ffw = crate::screen::field::Ffw::new(spec.ffw.raw() | 0x0800);
+    frame.fields[id].spec.ffw = crate::screen::field::Ffw::new(spec.ffw.raw() | 0x0800);
     frame.controls.master_mdt = true;
     if spec.ffw.requires_exit() {
         frame.fields[id].exit_ready = false;
     }
+    Ok(())
 }
+
 /// First declared input extent wins; declaration/privacy length and READ return length are separate policies.
 pub(super) fn field_at(
     frame: &Frame,
@@ -420,7 +461,7 @@ fn commit_buffer(
     ledger: &mut Ledger,
 ) -> Result<Outcome, DisplayError> {
     commit_cells(frame, &buffer, limits, ledger)?;
-    modified(frame, id);
+    modified(frame, id)?;
     frame.controls.cursor = cursor;
     let requires_exit = frame.fields[id].spec.ffw.requires_exit();
     if completed && requires_exit {
@@ -882,6 +923,15 @@ pub(in crate::datastream) fn erase(
             });
         };
         let field = frame.fields[id];
+        // Current-field buffers own active cells only; global erasure below uses the actual physical owner (D54).
+        if field
+            .spec
+            .start
+            .checked_add(field.spec.len)
+            .is_none_or(|end| end > frame.cells.len())
+        {
+            return Err(DisplayError::InvalidAddress { offset: 0 });
+        }
         supported(&field)?;
         if kind == Erase::Eof && dbcs::blocked_eof(frame, id) {
             return Ok(Outcome::Operator {
@@ -960,6 +1010,10 @@ pub(in crate::datastream) fn erase(
             Err(code) => return Ok(Outcome::Operator { code, cursor: None }),
         };
         writes = limits.screen.checked_add(R::Work, writes, plan.writes())?;
+        // All physical targets, including MDT, are validated before any selected field is changed.
+        if field.spec.start > 0 {
+            frame.physical(field.spec.start - 1)?;
+        }
         spans.push((id, plan));
     }
     if frame.controls.home >= frame.cells.len() {
@@ -975,8 +1029,8 @@ pub(in crate::datastream) fn erase(
     ledger.screen.charge(R::Work, writes)?;
     // Apply only planned removals: copying untouched declared suffixes could resurrect values in an overlapping field.
     for (id, plan) in spans {
-        dbcs::apply_erasure(&mut frame.cells, plan);
-        modified(frame, id);
+        dbcs::apply_physical_erasure(frame, plan)?;
+        modified(frame, id)?;
     }
     frame.controls.cursor = frame.controls.home;
     super::super::write::finalize(frame, ledger)?;
@@ -1023,6 +1077,110 @@ mod tests {
                 None
             };
         }
+    }
+    /// A real retained format can address both slices; this helper supplies metadata through the normal SF parser.
+    fn retained_field_state() -> DisplayState {
+        let mut s = state();
+        let record = crate::protocol::gds::build_record(
+            2,
+            &[4, 64, 4, 17, 0, 8, 17, 1, 2, 29, 72, 0, 32, 0, 8],
+            crate::protocol::gds::RecordOptions::default(),
+        )
+        .unwrap();
+        s.apply_record(&record).unwrap();
+        s.frame.inactive = s.frame.cells[100..108].to_vec().into_boxed_slice();
+        s
+    }
+    /// Global removal follows whole glyphs across storage slices while caret queries stay active-only.
+    #[test]
+    fn global_erasure_closes_four_across_active_inactive_without_widening_caret_spans() {
+        let mut s = retained_field_state();
+        // Build the complete owner before splitting its physical storage at the active boundary.
+        for (at, unit, role) in [
+            (1918, 0xd840, DbcsRole::Lead),
+            (1919, 0xd840, DbcsRole::Trail),
+            (1920, 0xdc0b, DbcsRole::Lead),
+            (1921, 0xdc0b, DbcsRole::Trail),
+        ] {
+            let cell = s.frame.physical_mut(at).unwrap();
+            cell.host = 64;
+            cell.translated = Translated::WireUnit(unit);
+            cell.dbcs = role;
+            cell.unicode = Some(if role == DbcsRole::Lead {
+                UnicodeRole::Lead
+            } else {
+                UnicodeRole::Trail
+            });
+        }
+        s.frame.physical_mut(1920).unwrap().nls =
+            Some(super::super::super::frame::NlsMarker::Begin);
+        s.frame.fields[0].spec.start = 1918;
+        s.frame.fields[0].spec.len = 4;
+        s.frame.fields[0].spec.input_len = 4;
+        let mut ledger = Ledger::new(s.limits, 0).unwrap();
+        assert_eq!(
+            physical_glyph_span(&s.frame, 1920, &mut ledger).unwrap(),
+            Span {
+                start: 1918,
+                end: 1922
+            }
+        );
+        assert_eq!(
+            glyph_span(&s.frame, 1919, &mut ledger).unwrap(),
+            Span {
+                start: 1918,
+                end: 1920
+            }
+        );
+        assert!(glyph_span(&s.frame, 1920, &mut ledger).is_err());
+        s.frame.fields[0].spec.dbcs = crate::screen::field::DbcsType::Pure;
+        s.frame.controls.cursor = 1918;
+        for kind in [Erase::Field, Erase::Eof] {
+            assert!(matches!(
+                erase(&mut s.frame, kind, &s.limits, &mut ledger),
+                Err(DisplayError::InvalidAddress { offset: 0 })
+            ));
+            assert_eq!(s.frame.physical(1920).unwrap().host, 64);
+        }
+        s.frame.fields[0].spec.dbcs = crate::screen::field::DbcsType::None;
+        s.frame.controls.cursor = 0;
+        assert!(matches!(
+            erase(&mut s.frame, Erase::Input, &s.limits, &mut ledger).unwrap(),
+            Outcome::Accepted { .. }
+        ));
+        for at in 1918..1922 {
+            let cell = s.frame.physical(at).unwrap();
+            assert_eq!(cell.host, 0);
+            assert!(cell.unicode.is_none() && cell.dbcs == DbcsRole::None);
+        }
+        assert!(
+            s.frame.physical(1920).unwrap().nls
+                == Some(super::super::super::frame::NlsMarker::Begin)
+        );
+    }
+    /// A later broken glyph must refuse every planned removal and inactive MDT writes remain checked.
+    #[test]
+    fn inactive_mdt_and_late_broken_global_field_use_checked_physical_ownership() {
+        let mut s = retained_field_state();
+        let mut last = s.frame.fields[0];
+        last.spec.start = 1922;
+        last.spec.len = 4;
+        last.spec.input_len = 4;
+        last.spec.ffw = crate::screen::field::Ffw::new(0x4000);
+        s.frame.fields = vec![s.frame.fields[0], last].into_boxed_slice();
+        modified(&mut s.frame, 1).unwrap();
+        assert!(s.frame.physical(1921).unwrap().input_mdt);
+        assert!(s.frame.fields[1].spec.ffw.modified() && s.frame.controls.master_mdt);
+        s.frame.fields[1].spec.dbcs = crate::screen::field::DbcsType::Pure;
+        s.frame.physical_mut(1922).unwrap().dbcs = DbcsRole::Lead;
+        s.frame.cells[2].host = 193;
+        let mut ledger = Ledger::new(s.limits, 0).unwrap();
+        assert!(matches!(
+            erase(&mut s.frame, Erase::Input, &s.limits, &mut ledger).unwrap(),
+            Outcome::Operator { code: 101, .. }
+        ));
+        assert_eq!(s.frame.cells[2].host, 193);
+        assert!(s.frame.physical(1922).unwrap().dbcs == DbcsRole::Lead);
     }
     /// Full scalar Two and genuine wire-unit Four share their exact span truth with the public projection, including row crossing.
     #[test]

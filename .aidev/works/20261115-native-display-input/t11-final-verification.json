@@ -1,0 +1,66 @@
+{
+  "verified_utc": "2026-11-16T11:13:48.029435+00:00",
+  "source_receipt": "t11-source-sha256.json",
+  "linux": {
+    "ordinary": {
+      "binaries": 49,
+      "passed": 477,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free": {
+      "binaries": 49,
+      "passed": 477,
+      "failed": 0,
+      "ignored": 0
+    },
+    "all_seven_checks_exit_zero": true
+  },
+  "windows": {
+    "stages": [
+      [
+        "fetch",
+        "0"
+      ],
+      [
+        "fmt",
+        "0"
+      ],
+      [
+        "build",
+        "0"
+      ],
+      [
+        "examples",
+        "0"
+      ],
+      [
+        "clippy",
+        "0"
+      ],
+      [
+        "test",
+        "0"
+      ]
+    ],
+    "ordinary": {
+      "binaries": 49,
+      "passed": 476,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free": {
+      "binaries": 49,
+      "passed": 476,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free_executables": 49
+  },
+  "replay_receipt": "t11-compiled-replay.json",
+  "live_receipt": "t11-live-comparison.json",
+  "gui_dependency_hashes_unchanged": 33,
+  "windows_gui_reused_receipt": "t10-windows-native-verification.json",
+  "linux_gui_reused_receipt": "test-result.md formal R1 smoke",
+  "scope": "OS executions are counted once; Node-free replays/Source routes/modes/live comparisons are separate evidence. SCS GUI regression is synthetic; terminal UI/IME/host acceptance remain out of scope."
+}

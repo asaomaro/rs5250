@@ -389,3 +389,10 @@ root所有のgate付きproxyで、匿名24x80/FFT2/NVTfalseの実接続を2回�
 rootはPS5250.resetMDTFields/clearNonbypassFields/eraseField_WorkとDS5250.processWCC1を再直読し、WCC消費側がglobal FFTのstart/endを実planeへ用いると確認。alt snapshot→normal NetRestore→Reset（F105のSource inactive情報欠落でtail GがXになる）へWCC1 group1..7を加えた14行を、GDS/direct2入口・freshJVM2回一致で測定した。geometry24x80のまま実HostPlane3564を持ち、例外0。未modified欄はgroup5/7だけtailをNullへ消し、他groupはX231を保つ。nativeはD48でG199を保持するので、非消去時の値差を通常parityへ混ぜない。これは実機/host受理/GUI測定ではない。numeric ownerはdisplay-inactive-wcc.json、hash/条件はt10-inactive-wcc-observations.json
 
 F110最終source再確認: D51修正後に両OS再buildし、追加2接続でも同じ比較が全一致。最終2runは各pre122/post遮断19byte1reply/gate後転送0、送信call6/6。初回2runの6/8と混同せず、t10-live-before-cross-comparison.jsonを履歴として分離、正式最終評価はt10-live-comparison.jsonの2runを使う。双方ともpayload/画面/返信/digestはRAMのみ
+
+## F112: EraseInputもinactive global modified欄の実physical ownerを処理する
+formal review R1の消費側漏れを契機にrootがPS5250::processEraseInput/clearNonbypassFields/eraseField_Workを原典で直読した。EraseInputは全global modified欄を列挙し、nonbypass等の対象だけを消去する。Only/activeEitherは端の予約slotを保持し、実planeとMDTを更新する。active geometryで欄を選別していない。
+
+own scratch T11InactiveEraseFactsを2fresh JVMで実行し、Only/Pure/Either/Open×keyDown63738/直接processEraseInputの各8行がbyte一致、いずれもrows24/physical3564でEraseInput例外無し。数値安全receiptはt11-source-observations.json。SourceのSysreq復帰によるinactive先頭Xへの損失はD48の既知差であり、Native通常payload parityにはしない。既存構造/whole-glyph情報保持の固定拒否を弱めず、global消去が実ownerを扱う根拠とする。
+
+NativeはCCSID939/Only Unicode modified欄のpublic GDS→Sysreq→normal保存復元→Reset→EraseInputでdbcs.rs801 active1920/index3433のpanicを再現した。最初のCCSID37・誤mode setup assert失敗は正常な測定に含めない。D54/T11で全global消去の読取/span/適用/MDTを同期する。
