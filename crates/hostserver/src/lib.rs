@@ -6,6 +6,7 @@ pub mod error;
 pub mod handshake;
 pub mod limits;
 pub mod portmap;
+pub mod program;
 pub mod secret;
 pub mod wire;
 

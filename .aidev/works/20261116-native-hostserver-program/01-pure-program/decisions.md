@@ -39,3 +39,19 @@
 - 反証: Euro decode/encode、literal control decode/encode、SI/SO mode誤り、pure SBCSへのEuro誤適用の7変更が実行失敗となる。最初のpure拡張変異はMixed guardを残したため同値で検出不能だった事実も残し、実際に誤適用を起こす条件へ直して確認した。compile失敗は検出へ加算せず、全復元後ebcdic26件を再実行した
 - 点検: T6 R1の1 mustを修正して記録し、R2 CHECK ok/FINDINGS0。追加一次lookupのcoding累計はD3のSBCS/shift1＋D5のHOD役割1＝2。旧workの観測と数値を消さず、現行判断から取り消し線/参照で同期した
 - 範囲: program/CommandClient/実接続/GUI/全DBCSはこの修正の合格範囲外。次はT2の値/基礎型。子の正式test/reviewを代行しない
+
+## D7: exact decimalの桁契約とSourceの寛容なdecodeを分ける
+- 背景: rootがT2アンカーの実ACS AS400PackedDecimal/AS400ZonedDecimalのconstructor/Object変換とAS400Float4を再読した。前者のdecimalは1..63桁、scale0..digits、正F/負D、decode符号A/C/E/F正・B/D負。program-value-factsは既存の合成oracleである
+- 追加観測: 同じアンカーから独立helperで2fresh JVMを実行し、zonedの末尾以外のhigh nibbleは16通り全て数値12として受理、packed偶数precision2の先頭nibble0..9は受理（0なら2桁、1..9なら3桁）、A..F拒否を確認した。数値receiptはverification/t2-decimal-edge-source.json。plannedアンカー内の確認でありunplanned lookupを増やさない
+- 決定: zoned非末尾zoneをFへ限定する根拠は無い。packedはnativeの宣言precisionを超えるtyped値を成功へ丸めず固定errorとし、後続CallReplyのraw ownerを保持する。Sourceの寛容な余分桁受理をexact native値へ暗黙移植しない。NaNは既存N6のSource正規化との差を明示してraw bitsを保持する
+- 制限: この観測はpure合成数値であり、host業務結果や実接続ではない。T2の実装/検証は継続中
+
+- T2 binary確認: rootは実BinaryConverterの整数/floatメソッドも開き、整数BE16/32/64の18境界とfloat64の8条件を別helper/2fresh JVMで確認した（verification/t2-binary-edge-source.json）。Sourceはfloat64 NaN payloadも正規化する。nativeは32/64ともbitsを保持する限定情報保持差を持つ。CFR jarfilterの初回指定は0classだったためsimple名に修正し、実ファイルを開いてから確認した
+
+## D8: T2のnative値/引数/名前/予算を検証してcommitする
+- 実装: 新規program公開moduleとebcdic直接依存、fixed error、14予算、用途付き名前、能力/引数とValueType/消去所有値を追加した。strict固定textは明示padding、最大63桁decimalはexact scale拡張、整数/floatはBEとraw bits。encoded procedure内部NULも先行拒否する。互換adapter/初回移行は追加しない
+- 原典/数値: rootが実ACSクラスを再読し、既存60decimal/32sign/8float32と追加18integer/8float64/32decimal-edgeを内部oracleとして再利用した。合計158条件を独立unit test件数へ水増ししない。NaN payload32/64の4例保持、packed合法非zero余分桁9例のprecision拒否をSourceとの差としてD7に記録した
+- 結果: Linux/Windows native MSVCともhostserver pure68/client112（構成は重複）、failed0/ignored0。各pure13 binaryのNode無し再実行68件は同一testの再実行として区別する。Linux fmt/clippy/workspace client型検査とWindows clippy成功。最初のLinux clippyのstyle2件はreceiptを残し意味を変えず修正した
+- 反証: endian、正負sign、31桁誤制限、zero scale、precision余分桁、procedure NUL、lowercase名前、service閾値、旧DS null、Value32幅、無制限budget、短いcaller出力の13変更を実行失敗で検出。compile errorは数えず全source復元後program_values13件を再実行した。receiptはverification/t2-*
+- 点検: authorと別contextのT2 taskcheck R1/R2は共にCHECK ok/FINDINGS0。rootのclippy2件はtaskcheck指摘と混ぜない。T2の予定外探索0、coding累計のunplanned lookupは2のまま。正式child test/reviewとparent統合検証は未完了
+- 次: T3 RLEのcount/emitと仮想zero suffix。実接続/GUI/業務callを本T2の成功で代行しない

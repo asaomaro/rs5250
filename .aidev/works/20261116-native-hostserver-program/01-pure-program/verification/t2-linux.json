@@ -1,0 +1,39 @@
+{
+  "scope": "01-pure-program T2 program values; ordinary and replay are the same compiled tests, not disjoint totals",
+  "stages": [
+    {
+      "stage": "fmt",
+      "exit": 0
+    },
+    {
+      "stage": "test",
+      "exit": 0,
+      "binaries": 13,
+      "passed": 68,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "client",
+      "exit": 0,
+      "binaries": 14,
+      "passed": 112,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "clippy",
+      "exit": 0
+    },
+    {
+      "stage": "workspace_check",
+      "exit": 0
+    }
+  ],
+  "node_free": {
+    "executables": 13,
+    "passed": 68,
+    "failed": 0,
+    "ignored": 0
+  }
+}

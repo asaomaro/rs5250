@@ -22,7 +22,7 @@
       対象: `crates/ebcdic/src/codec.rs` `Codec`/新規`strict.rs`/`lib.rs`/tests — 親research A5/A8、architecture C1
       依存: なし
       AC: AC1, AC3, AC6
-- [ ] T2: program moduleの固定error/limits/用途付き名前/能力/引数とexact native値を追加する。63桁decimal・integer/float bits・固定textの型/領域/精度・消去所有を検証する
+- [x] T2: program moduleの固定error/limits/用途付き名前/能力/引数とexact native値を追加する。63桁decimal・integer/float bits・固定textの型/領域/精度・消去所有を検証する
       対象: `crates/hostserver/src/{lib,secret,limits,error}.rs`/新規`program::{mod,error,limits,names,values}`/Cargo.toml/tests — 親research A1/A6/F8/F20/N6、architecture C2/C4
       依存: T1, T6
       AC: AC1, AC3, AC6

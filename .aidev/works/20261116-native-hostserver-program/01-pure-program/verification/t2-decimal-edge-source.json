@@ -1,0 +1,174 @@
+{
+  "provenance": {
+    "source": "actual ACS bundled jt40021.0.6 AS400ZonedDecimal.toObject / AS400PackedDecimal.toObject",
+    "scope": "own synthetic two-byte numbers only; no network",
+    "fresh_jvm_runs": 2,
+    "equal": true
+  },
+  "observations": {
+    "zoned_prefix_zones": [
+      {
+        "zone": 0,
+        "accepted": true,
+        "equals_twelve": true
+      },
+      {
+        "zone": 1,
+        "accepted": true,
+        "equals_twelve": true
+      },
+      {
+        "zone": 2,
+        "accepted": true,
+        "equals_twelve": true
+      },
+      {
+        "zone": 3,
+        "accepted": true,
+        "equals_twelve": true
+      },
+      {
+        "zone": 4,
+        "accepted": true,
+        "equals_twelve": true
+      },
+      {
+        "zone": 5,
+        "accepted": true,
+        "equals_twelve": true
+      },
+      {
+        "zone": 6,
+        "accepted": true,
+        "equals_twelve": true
+      },
+      {
+        "zone": 7,
+        "accepted": true,
+        "equals_twelve": true
+      },
+      {
+        "zone": 8,
+        "accepted": true,
+        "equals_twelve": true
+      },
+      {
+        "zone": 9,
+        "accepted": true,
+        "equals_twelve": true
+      },
+      {
+        "zone": 10,
+        "accepted": true,
+        "equals_twelve": true
+      },
+      {
+        "zone": 11,
+        "accepted": true,
+        "equals_twelve": true
+      },
+      {
+        "zone": 12,
+        "accepted": true,
+        "equals_twelve": true
+      },
+      {
+        "zone": 13,
+        "accepted": true,
+        "equals_twelve": true
+      },
+      {
+        "zone": 14,
+        "accepted": true,
+        "equals_twelve": true
+      },
+      {
+        "zone": 15,
+        "accepted": true,
+        "equals_twelve": true
+      }
+    ],
+    "packed_even_prefix": [
+      {
+        "prefix": 0,
+        "accepted": true,
+        "decimal_digits": 2
+      },
+      {
+        "prefix": 1,
+        "accepted": true,
+        "decimal_digits": 3
+      },
+      {
+        "prefix": 2,
+        "accepted": true,
+        "decimal_digits": 3
+      },
+      {
+        "prefix": 3,
+        "accepted": true,
+        "decimal_digits": 3
+      },
+      {
+        "prefix": 4,
+        "accepted": true,
+        "decimal_digits": 3
+      },
+      {
+        "prefix": 5,
+        "accepted": true,
+        "decimal_digits": 3
+      },
+      {
+        "prefix": 6,
+        "accepted": true,
+        "decimal_digits": 3
+      },
+      {
+        "prefix": 7,
+        "accepted": true,
+        "decimal_digits": 3
+      },
+      {
+        "prefix": 8,
+        "accepted": true,
+        "decimal_digits": 3
+      },
+      {
+        "prefix": 9,
+        "accepted": true,
+        "decimal_digits": 3
+      },
+      {
+        "prefix": 10,
+        "accepted": false,
+        "decimal_digits": 0
+      },
+      {
+        "prefix": 11,
+        "accepted": false,
+        "decimal_digits": 0
+      },
+      {
+        "prefix": 12,
+        "accepted": false,
+        "decimal_digits": 0
+      },
+      {
+        "prefix": 13,
+        "accepted": false,
+        "decimal_digits": 0
+      },
+      {
+        "prefix": 14,
+        "accepted": false,
+        "decimal_digits": 0
+      },
+      {
+        "prefix": 15,
+        "accepted": false,
+        "decimal_digits": 0
+      }
+    ]
+  }
+}

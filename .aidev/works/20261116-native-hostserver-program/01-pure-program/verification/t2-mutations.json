@@ -1,0 +1,86 @@
+{
+  "planned": 13,
+  "detected": 13,
+  "source_restored": true,
+  "scope": "one reversible production mutation at a time; compile errors do not count",
+  "results": [
+    {
+      "mutation": "integer_endian",
+      "test": "binary_observed_edges_are_big_endian_and_nan_payloads_are_preserved",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "positive_packed_sign",
+      "test": "decimal_observed_values_signs_and_exact_scale_are_independent_targets",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "decimal31_cap",
+      "test": "decimal_precision63_zero_upscale_and_malformed_are_exact",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "zero_shape_overflow",
+      "test": "decimal_precision63_zero_upscale_and_malformed_are_exact",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "negative_sign_dropped",
+      "test": "decimal_observed_values_signs_and_exact_scale_are_independent_targets",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "precision_prefix_ignored",
+      "test": "nonterminal_zones_and_packed_precision_use_observed_independent_edges",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "procedure_encoded_nul",
+      "test": "procedure_is_strict_terminated_bounded_and_has_no_embedded_encoded_nul",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "name_lowercase",
+      "test": "exact_object_names_keep_purpose_and_redact_all_qualified_components",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "service_threshold_inclusive",
+      "test": "capabilities_use_distinct_signed_vrm_thresholds_and_null_level",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "null_old_ds",
+      "test": "capabilities_use_distinct_signed_vrm_thresholds_and_null_level",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "value32_three_bytes",
+      "test": "parameter_usage_and_value32_are_validated_before_request_planning",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "budget_unbounded",
+      "test": "every_limit_is_lower_only_and_charged_without_partial_admission",
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    {
+      "mutation": "partial_output_width",
+      "test": "emission_failures_preserve_entire_output_and_allocation_is_preflighted",
+      "exit": 101,
+      "behavioral_test_failed": true
+    }
+  ]
+}

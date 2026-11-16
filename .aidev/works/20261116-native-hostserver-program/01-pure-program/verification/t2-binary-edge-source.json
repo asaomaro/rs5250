@@ -1,0 +1,136 @@
+{
+  "provenance": {
+    "source": "actual ACS bundled jt40021.0.6 AS400Bin2/4/8 and AS400Float8; BinaryConverter methods reopened",
+    "fresh_jvm_runs": 2,
+    "equal": true,
+    "scope": "synthetic numbers only; no network"
+  },
+  "observations": {
+    "integers": [
+      {
+        "width": 2,
+        "signed_value": "0",
+        "wire": "0000"
+      },
+      {
+        "width": 2,
+        "signed_value": "1",
+        "wire": "0001"
+      },
+      {
+        "width": 2,
+        "signed_value": "-1",
+        "wire": "ffff"
+      },
+      {
+        "width": 2,
+        "signed_value": "4660",
+        "wire": "1234"
+      },
+      {
+        "width": 2,
+        "signed_value": "-32768",
+        "wire": "8000"
+      },
+      {
+        "width": 2,
+        "signed_value": "32767",
+        "wire": "7fff"
+      },
+      {
+        "width": 4,
+        "signed_value": "0",
+        "wire": "00000000"
+      },
+      {
+        "width": 4,
+        "signed_value": "1",
+        "wire": "00000001"
+      },
+      {
+        "width": 4,
+        "signed_value": "-1",
+        "wire": "ffffffff"
+      },
+      {
+        "width": 4,
+        "signed_value": "4660",
+        "wire": "00001234"
+      },
+      {
+        "width": 4,
+        "signed_value": "-2147483648",
+        "wire": "80000000"
+      },
+      {
+        "width": 4,
+        "signed_value": "2147483647",
+        "wire": "7fffffff"
+      },
+      {
+        "width": 8,
+        "signed_value": "0",
+        "wire": "0000000000000000"
+      },
+      {
+        "width": 8,
+        "signed_value": "1",
+        "wire": "0000000000000001"
+      },
+      {
+        "width": 8,
+        "signed_value": "-1",
+        "wire": "ffffffffffffffff"
+      },
+      {
+        "width": 8,
+        "signed_value": "4660",
+        "wire": "0000000000001234"
+      },
+      {
+        "width": 8,
+        "signed_value": "-9223372036854775808",
+        "wire": "8000000000000000"
+      },
+      {
+        "width": 8,
+        "signed_value": "9223372036854775807",
+        "wire": "7fffffffffffffff"
+      }
+    ],
+    "float64": [
+      {
+        "synthetic_bits": "0",
+        "wire": "0000000000000000"
+      },
+      {
+        "synthetic_bits": "9223372036854775808",
+        "wire": "8000000000000000"
+      },
+      {
+        "synthetic_bits": "4607182418800017408",
+        "wire": "3ff0000000000000"
+      },
+      {
+        "synthetic_bits": "9218868437227405312",
+        "wire": "7ff0000000000000"
+      },
+      {
+        "synthetic_bits": "18442240474082181120",
+        "wire": "fff0000000000000"
+      },
+      {
+        "synthetic_bits": "9221120237041090561",
+        "wire": "7ff8000000000000"
+      },
+      {
+        "synthetic_bits": "9218868437227405313",
+        "wire": "7ff8000000000000"
+      },
+      {
+        "synthetic_bits": "1",
+        "wire": "0000000000000001"
+      }
+    ]
+  }
+}

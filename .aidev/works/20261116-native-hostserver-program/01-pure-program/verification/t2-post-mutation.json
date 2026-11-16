@@ -1,0 +1,7 @@
+{
+  "scope": "restored program production source, new program_values test binary",
+  "passed": 13,
+  "failed": 0,
+  "ignored": 0,
+  "source_restored": true
+}
