@@ -20,7 +20,7 @@
       依存: なし
       AC: AC1, AC5
       検証: 全crates参照無し、base試験/clippy、workspace check。alias/converter/別adapterを追加しない。他のnative error語彙/端末device宣言を削らない
-- [ ] T2: pure portmapper codecと原典数値fixtureを実装する
+- [x] T2: pure portmapper codecと原典数値fixtureを実装する
       対象: 新規`crates/hostserver/src/portmap.rs`, `src/lib.rs`, `tests/portmap.rs`, `tests/data/port_mapper.json` / 根拠: research F3/F7/A5、port-mapper-observations.json、architecture portmap
       依存: T1
       AC: AC1, AC2, AC4, AC5

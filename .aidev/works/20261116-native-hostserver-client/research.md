@@ -43,7 +43,7 @@ AS400NoThreadServerの相関counter初期値は0で通常初回sendは1、Thread
 
 PortMapper::getSocketConnectionはCFRで当該methodの構造化に失敗したため、固定同版公開sourceを参考にしつつjavap bytecodeも開いた。timeout既定0、SocketPropertiesの明示loginTimeoutとInetSocketAddress→Socket.connectの経路を確認。Sourceが全DNS/TCP/操作を有限deadlineで保証しているとは記さない。SocketContainerJSSEのsetPropertiesにはSSL factoryでsocketを包む処理があるが、このmethodだけからACS全体のhostname検証policyを断定しない。
 
-own ClientPortFactsの2fresh JVM・各2経路でrequest32行/reply52行がbyte一致。サービス名writeは単flush/ASCII bytes、+の後ろBE32はSourceが0/65536/negativeも数値として返す。-等は拒否、短い0..4byteは切断。Nativeは後段socketの有効port範囲を事前検査できるが、Sourceの数値受理とNative成功を混同しない。port-mapper-observations.json/feasibility-observations.jsonを参照。
+own ClientPortFactsの2fresh JVM・各2経路でrequest32行/reply52行がbyte一致。サービス名writeは単flush/ASCII bytes、+の後ろBE32はSourceが0/65536/negativeも数値として返す。-等は拒否、短い0..4byteは切断。Nativeは後段socketの有効port範囲を事前検査できるが、Sourceの数値受理とNative成功を混同しない。数値の現行単一ownerは`crates/hostserver/tests/data/port_mapper.json`、来歴はport-mapper-provenance.json、当時の観測はfeasibility-observations.jsonを参照（T2でworkから移動）。
 
 ### F8: DNS取消の具体的な候補をscratchで検証した
 Tokio1.54.1 src/net/addr.rsのhostname経路はspawn_blocking内でstd::net::ToSocketAddrsを呼ぶ。単にlookup_hostをtimeoutで包んでもOS resolver作業の停止を保証できない。

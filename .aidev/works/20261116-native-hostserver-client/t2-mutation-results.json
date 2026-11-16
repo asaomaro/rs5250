@@ -1,0 +1,63 @@
+{
+  "scope": "synthetic pure mapper tests; one mutation at a time; root only; sequential Cargo",
+  "mutations": [
+    {
+      "mutation": "tls_service_suffix",
+      "exit": 101,
+      "runtime_detected": true,
+      "compile_failure": false,
+      "failed_tests": 2
+    },
+    {
+      "mutation": "raw_request_no_terminator",
+      "exit": 101,
+      "runtime_detected": true,
+      "compile_failure": false,
+      "failed_tests": 2
+    },
+    {
+      "mutation": "mapper_port",
+      "exit": 101,
+      "runtime_detected": true,
+      "compile_failure": false,
+      "failed_tests": 1
+    },
+    {
+      "mutation": "success_marker",
+      "exit": 101,
+      "runtime_detected": true,
+      "compile_failure": false,
+      "failed_tests": 2
+    },
+    {
+      "mutation": "big_endian_port",
+      "exit": 101,
+      "runtime_detected": true,
+      "compile_failure": false,
+      "failed_tests": 2
+    },
+    {
+      "mutation": "port_range_before_socket",
+      "exit": 101,
+      "runtime_detected": true,
+      "compile_failure": false,
+      "failed_tests": 2
+    },
+    {
+      "mutation": "zero_port_refusal",
+      "exit": 101,
+      "runtime_detected": true,
+      "compile_failure": false,
+      "failed_tests": 2
+    },
+    {
+      "mutation": "exact_reply_size",
+      "exit": 101,
+      "runtime_detected": true,
+      "compile_failure": false,
+      "failed_tests": 1
+    }
+  ],
+  "restored_bytes": true,
+  "source_sha256": "682ba6fa50ddce9da46ea3b28dde888bbab45c9503639578513dd616e3f96992"
+}

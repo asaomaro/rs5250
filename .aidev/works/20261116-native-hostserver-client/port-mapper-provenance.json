@@ -1,0 +1,21 @@
+{
+  "scope": "synthetic numeric facts only; no vendor source, live host, credentials or seeds",
+  "fixture_owner": "crates/hostserver/tests/data/port_mapper.json",
+  "fixture_sha256": "c88bf22f503b6003cee075f2bd758c0b4faada10294757ee4b964942e348a7e2",
+  "reference": "ACS bundled jt400 21.0.6 AS400PortMapDS / AS400PortMapReplyDS / PortMapper",
+  "source_measurement": {
+    "fresh_jvms": 2,
+    "routes_per_case": 2,
+    "repeats_equal": true,
+    "request_rows": 32,
+    "reply_rows": 52,
+    "source_compact_facts_sha256": "dadeeaf6248819d59b3e616f3bab8f7c3946e982de654162b93b3fc3f1c36359"
+  },
+  "native_scope": {
+    "supported_request_rows": 28,
+    "ddm_handoff_only_rows": 4,
+    "reply_rows": 52,
+    "port_admission": "1..65535; source parser itself also returns zero, negative and >65535 values",
+    "test_count_note": "rows/routes/repetitions are observations, not Rust test counts"
+  }
+}

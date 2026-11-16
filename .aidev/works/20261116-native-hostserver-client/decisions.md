@@ -53,3 +53,9 @@
 - 決定: 同taskの対象へこの公開手順を加え、提供一覧/2APIの説明を削除して現行記録へ結ぶ。過去workの試験記録は改変しない。拡張した全差分をR2で点検する
 - 理由 / 代替案: 実装から削除した入口を現行利用手順に残さず、利用者を存在しないAPIへ誘導しない
 - 影響: 仕様/AC/依存順は不変、coding unplanned_lookupsは累計1。R1の0をroot発見件数で書き換えない
+
+## D10: portmapper数値の単一ownerとNative port受理範囲
+- 背景: rootがT2前にACS同梱AS400PortMapDS/ReplyDS/PortMapperを再度直読。Sourceは+BE32をsigned整数として返し、0/負/>65535もparser段階では返す。サービス名は観測32行とも一致した
+- 決定: 合成数値をworkからtests/data/port_mapper.jsonへ移し、workにはhash/来歴だけを残す。Nativeはexact5bytes/+と1..65535を受理し、Sourceの後段socketでの拒否をparser直後へ寄せる。DDM4request行はhandoff観測として残すがNative Targetに加えない
+- 理由 / 代替案: 不正portを未定義のsocketへ渡さず、同じfixtureをwork/通常試験で二重管理しない。source32/52行・2経路/2JVMをNative test件数へ加算しない
+- 影響: Sourceとの差は意図したnative入力検証で、成功wireの相違ではない。fixtureには合成数値だけが含まれ、vendor表現/実機値/秘密を含まない
