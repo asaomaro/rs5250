@@ -179,3 +179,27 @@
 - 決定: private6/public2の8試験を追加し、Linux/Windows各89試験とWindows Node無しreplayが成功した。追加試験向け6変異は全てcompile後runtime検出、byte復元した。T5 R1独立点検は指摘0
 - 理由 / 代替案: aggregateは事前課金したBudgetと実socketのheaderで次body前の拒否を確かめ、32MiB payloadを実送受信したとは主張しない。64frameまでは実受信し65番目headerだけで拒否する。TLS期限切れは既存の独自合成fixtureを使う
 - 影響: 本体の規則/API変更無し。T3/T4の同一試験や変異と累計unique coverageを水増ししない。認証中断後のpeer EOF/有限時間retry無しを確認、remote業務完了/実機TLS/macは未確認のまま
+
+## D31: T6 probeは新規stdin契約で事前検証を済ませてから接続する
+- 背景: liveへ渡せるcompiled native consumerが必要だが、通常clientにenv/旧設定探索や秘密出力を加えたくない
+- 決定: required-features=clientのexampleとして作り、stdin1MiB/64操作/出力64KiBの閉じた新規schemaを使う。全操作の構文・型・資格情報・設定を先に検証し、後半の不正で前半だけネットワーク操作される経路を作らない。user/password等は消去所有された数値配列から変換し、raw error/host/seed/job本文/digestを出さない
+- 理由 / 代替案: 検証器自身がTokio current_thread runtimeを所有して明示的にclientへ渡す。rootは固定Tokio1.54.1のBuilder::new_current_thread/enable_all/buildとRuntime::block_onを現物で確認した。libraryにruntimeを隠して作らせない
+- 影響: このAPI追加照合1を数えcoding累計10。exampleはdefault/pure testから除外し、client機能の検証前に事前buildする。実機資格情報はT7のprocess入力だけで扱い、通常試験は合成loopbackのみ
+
+## D32: probe schemaを閉じた型付きconfig/operationsとして定める
+- 背景: T6の事前検証と秘密所有を、曖昧な任意JSONや文字列password無しで具体化する必要がある
+- 決定: topはversion=1/config/operations。configはhostのASCII byte配列、security plaintext|tls、必須ca配列、任意ports/timeout_ms。portsはsignon/6service/mapperの非零u16、欠落は探索/mapper449。timeout_msは1..30000、欠落はClient既定。operationsはattributes、verify_signon、connectの閉じた3種。後2種はuser/passwordのUTF16整数配列と任意factor、connectは閉じた6service名を持つ
+- 理由 / 代替案: optionalは欠落だけでnull拒否。全objectで重複/未知field拒否、unsigned eventだけ受理しfloat/signed/-0を通さない。64操作中credential操作は最大16。plaintextはca=[]だけ、TLSは非空の明示CA。全構文/設定/資格情報の検査後にのみruntime/prepare/ネットワークへ進む
+- 影響: schema不正はfixed invalid_request/exit2、通信/API/prepare環境失敗はsafe分類/exit1、local I/Oはstderr定数/exit3。各kind最大receiptをCountで事前計数・予約し、後続出力上限による副作用の先行を避ける。全結果は安全enum/数値/boolだけで64KiB以内。通常試験はloopbackだけ。出力はversion/results、失敗はkind/error/phase/delivery/closedと任意RC（出力null可）。prepare失敗はprepare_failed/failure、空操作は全入力検証後empty成功でprepare不要。connect成功は正常closeまで待ち、close失敗を成功へ隠さない
+
+## D33: T6の平文/TLS入力を独立した組み合わせで確認する
+- 背景: rootの初期Linux実行は98試験/pure54/clippy/workspace check成功。追加root読解でprobeの平文＋有効CA、TLS＋空/不正CAという入力契約の個別確認を厚くする必要を認めた
+- 決定: 既存strict入力試験へsecurity/CAの組み合わせを追加する。平文のCA無視、TLSの暗黙trust、unknown/null securityを拒否することを、正常TLS成功とは別に確認する
+- 理由 / 代替案: CA不正の失敗だけを平文/TLS選択の証明にせず、正常なCAを渡した平文要求も拒否する。新規Rust testの件数を増やしたとは扱わない
+- 影響: probe本体/契約変更無し。これから最終両OS確認・変異・独立点検を行う。予定外一次照会は無い
+
+## D34: T6を両OSのcompiled実consumerと反証で確認する
+- 背景: probe本体、6blackbox/3private追加試験、公開schema初稿を実装し、rootのCA組合せを同期した
+- 決定: 最終Linux/Windows各98試験、同13 compiled成果物のNode無しreplay、pure54、fmt/clippy/workspace checkを確認した。8変異は全runtime検出/byte復元/元example再build。独立T6 R1は指摘0
+- 理由 / 代替案: 各OSのreplayは同じ試験の再実行で追加coverageとして加算しない。schema上限は独立したliteral境界で検査し、正常loopback consumer・型拒否・host拒否/timeout・TLSを区別する
+- 影響: 実機認証はまだ未確認でT7へ進む。通常試験はACS/Java/Node/外部hostを使わず、公開docのT6実施状態を更新した。正式test/review/deliverは別に行う

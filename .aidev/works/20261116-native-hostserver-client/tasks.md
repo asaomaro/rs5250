@@ -40,7 +40,7 @@
       依存: T4
       AC: AC2, AC3, AC4, AC5
       検証: partial write/read/timeoutでDelivery保持、next_frame futureだけDropしても接続close、Exchange finish以外の返却禁止、aggregate/frame count/counter枯渇、DNS task上限の明示Limit、allocation admission、過大CA/host/timeouts、不正TLS鎖/別CA/名前/IP/期限切れ。意味ある変異をruntimeで検出、復元。T3/T4基本試験を重複件数として計上しない
-- [ ] T6: bounded compiled probeを新規native clientのconsumerとして提供する
+- [x] T6: bounded compiled probeを新規native clientのconsumerとして提供する
       対象: 新規`examples/hostserver_client_probe.rs`, `tests/client_probe.rs`, `Cargo.toml` required-features、docs初稿 / 根拠: research A3/A4、design検証、architecture probe
       依存: T5
       AC: AC2, AC3, AC4, AC5, AC6

@@ -1,0 +1,65 @@
+{
+  "scope": "T6 bounded compiled probe: one mutation at a time, compiled child rebuilt for blackbox mutations",
+  "platform": "linux-wsl",
+  "mutations": [
+    {
+      "mutation": "operation_count",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "credential_count",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "input_byte_count",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "output_byte_count",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "duplicate_field_rejection",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "unsigned_event_only",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "plaintext_ca_not_ignored",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    },
+    {
+      "mutation": "connect_must_normally_close",
+      "exit": 101,
+      "runtime_detected": true,
+      "failed_tests": 1,
+      "compile_failure": false
+    }
+  ],
+  "restored_bytes": true,
+  "restored_example_build_exit": 0,
+  "source_sha256": "9ec0122494eb4f07e3d4f1d6a3d799b6eb64aae8bfe819d346c08a78ae6fa507"
+}

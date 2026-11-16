@@ -26,3 +26,7 @@ pbkdf2 = { version = "=0.13.0", default-features = false, features = ["hmac"] }
 [dev-dependencies]
 serde = "1.0"
 serde_json.workspace = true
+
+[[example]]
+name = "hostserver_client_probe"
+required-features = ["client"]

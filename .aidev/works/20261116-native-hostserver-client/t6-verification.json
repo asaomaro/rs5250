@@ -1,0 +1,205 @@
+{
+  "scope": "T6 compiled native probe, nine additional synthetic tests; identical compiled replay is not extra coverage",
+  "linux": {
+    "scope": "hostserver T6 current source; client and no-default are distinct feature configurations, not disjoint test totals",
+    "stages": [
+      {
+        "stage": "fmt",
+        "exit": 0
+      },
+      {
+        "stage": "client_examples",
+        "exit": 0
+      },
+      {
+        "stage": "client_test",
+        "exit": 0,
+        "binaries": 13,
+        "passed": 98,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "client_clippy",
+        "exit": 0
+      },
+      {
+        "stage": "pure_examples",
+        "exit": 0
+      },
+      {
+        "stage": "pure_test",
+        "exit": 0,
+        "binaries": 12,
+        "passed": 54,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "workspace_check",
+        "exit": 0
+      },
+      {
+        "stage": "pure_tree",
+        "exit": 0,
+        "io_dependency_names_absent": true
+      }
+    ]
+  },
+  "windows": {
+    "stages": [
+      [
+        "fetch",
+        "0"
+      ],
+      [
+        "examples",
+        "0"
+      ],
+      [
+        "clippy",
+        "0"
+      ],
+      [
+        "test",
+        "0"
+      ]
+    ],
+    "ordinary": {
+      "binaries": 13,
+      "passed": 98,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free": {
+      "binaries": 13,
+      "passed": 98,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free_executables": 13
+  },
+  "linux_node_free": {
+    "scope": "compiled hostserver client feature tests, isolated empty PATH; same tests replayed, not additional coverage",
+    "executables": 13,
+    "passed": 98,
+    "failed": 0,
+    "ignored": 0,
+    "rows": [
+      {
+        "binary": "client_auth-15a81926dd0a6182",
+        "exit": 0,
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "handshake_request_contracts-4887fbd64cc889e3",
+        "exit": 0,
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "hostserver_probe-5890803fc5298585",
+        "exit": 0,
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "hostserver_client_probe-86bf93ce79b42666",
+        "exit": 0,
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "client_attributes-93487012e3f592a1",
+        "exit": 0,
+        "passed": 7,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "portmap-9f35df6596cf83fa",
+        "exit": 0,
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "ts5250_hostserver-acc2cb128fabdaff",
+        "exit": 0,
+        "passed": 22,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "client_probe-af50acd4af85d997",
+        "exit": 0,
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "probe_contracts-cecc6607b4959aba",
+        "exit": 0,
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "handshake_reply_contracts-d6aa58a50ba950bd",
+        "exit": 0,
+        "passed": 11,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "wire_contracts-eefb2cecc89e87b1",
+        "exit": 0,
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "auth_contracts-f22c12696278f71f",
+        "exit": 0,
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "client_failures-ff8c3f684fbf9ea9",
+        "exit": 0,
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0
+      }
+    ]
+  },
+  "mutations": {
+    "receipt": "t6-mutation-results.json",
+    "runtime_detected": 8,
+    "compile_failures": 0,
+    "restored_bytes": true,
+    "original_example_rebuilt": true
+  },
+  "taskcheck": {
+    "round": 1,
+    "findings": 0
+  },
+  "unconfirmed": [
+    "live native host authentication",
+    "live TLS",
+    "macOS hardware",
+    "full workspace/formal test/review/deliver for this work"
+  ],
+  "source_sha256": {
+    "crates/hostserver/Cargo.toml": "15dc6741d747b2d11a99c029f10b2e16fe8ae644159156f8bdd30f72a83c6444",
+    "crates/hostserver/examples/hostserver_client_probe.rs": "9ec0122494eb4f07e3d4f1d6a3d799b6eb64aae8bfe819d346c08a78ae6fa507",
+    "crates/hostserver/tests/client_probe.rs": "dc79e2bfde4e4b9f61a965c7716e5731f5975d88aaae93d1154f4f2cea16afda",
+    "docs/reference/native-hostserver-client.md": "e933dcdfcce1bbbe8f01d6010977e228eb1d321b505365be92bd98d95e012fdf"
+  }
+}
