@@ -22,7 +22,7 @@ T1は既存Program/CL/PCMLの通常fixture全体と直接numeric fixture、T2〜
 
 ## タスク
 
-- [ ] T1: Decimal/packed/zonedの厳密数値核をnumericへ移し、全Program/CL/PCML利用側を所有元直参照へ更新する。型幅/符号/scale/入力構文と既存エラー意味を維持し、再輸出を置かない
+- [x] T1: Decimal/packed/zonedの厳密数値核をnumericへ移し、全Program/CL/PCML利用側を所有元直参照へ更新する。型幅/符号/scale/入力構文と既存エラー意味を維持し、再輸出を置かない
       対象: 新規`crates/hostserver/src/numeric.rs`、既存`program/values.rs::{Decimal,decimal_shape,ValueType}`、`program/cl.rs`、`program/pcml/value.rs`、`lib.rs`、全Decimal利用tests — 親research A5/F14/F16、architecture C1
       依存: なし
       AC: AC1, AC3, AC6

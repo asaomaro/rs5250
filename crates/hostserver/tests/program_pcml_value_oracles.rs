@@ -1,9 +1,10 @@
 //! Independent synthetic value observations: 20261116-native-hostserver-program/04-pcml T3.
 use ts5250_hostserver::{
+    numeric::Decimal,
     program::{
         limits::{Budget, ProgramLimits, Resource},
         pcml::{CompiledNode, CompiledSchema, InputValue, InputValues, PcmlSchema, ScalarCodec},
-        values::{Decimal, Value},
+        values::Value,
         xml::Document,
     },
     secret::SecretBytes,

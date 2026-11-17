@@ -1,10 +1,10 @@
 use ts5250_hostserver::{
+    numeric::Decimal,
     program::{
         cl::{self, ClArgument, ClValue},
         definition::CommandDefinition,
         error::ErrorKind,
         limits::{Budget, ProgramLimits, Resource},
-        values::Decimal,
         xml::Document,
     },
     secret::SecretBytes,

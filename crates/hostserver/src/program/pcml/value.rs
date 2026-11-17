@@ -3,10 +3,11 @@
 //! Variable caller storage pays retained capacity at admission. Flattening moves owners, never secret text.
 use super::{Binding, CompiledNode, CompiledProgram, DataType, DimensionKind, ElementKind, Trim};
 use crate::{
+    numeric::{Decimal, decimal_shape},
     program::{
         error::{ErrorKind, Result},
         limits::{Budget, Resource},
-        values::{Decimal, Padding, Value, ValueType},
+        values::{Padding, Value, ValueType},
     },
     secret::SecretBytes,
 };
@@ -428,7 +429,7 @@ fn check_scalar(node: &CompiledNode<'_>, value: &Value) -> Result<()> {
                 _ => return Err(ErrorKind::InvalidValue.into()),
             };
             let scale = node.effective_precision().unwrap_or(0) as u8;
-            crate::program::values::decimal_shape(d, digits, scale)?;
+            decimal_shape(d, digits, scale)?;
             true
         }
         _ => false,
@@ -723,7 +724,7 @@ fn decimal_init(text: &str, precision: u8, scale: u8, budget: &mut Budget) -> Re
             }
         }
     }
-    Decimal::new(negative, std::mem::take(&mut *out), scale)
+    Ok(Decimal::new(negative, std::mem::take(&mut *out), scale)?)
 }
 /// Java Byte.decode supports BMP decimal digits; the byte fallback is deliberately exact, never prefix truncation.
 fn byte_token(text: &str) -> Result<u8> {

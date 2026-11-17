@@ -1,0 +1,80 @@
+//! A test-only System delegate observes allocations on the calling thread; production has no allocator hook or unsafe code.
+use std::{
+    alloc::{GlobalAlloc, Layout, System},
+    cell::Cell,
+};
+use ts5250_hostserver::numeric::{Decimal, DecimalType, NumericError};
+thread_local! {static TRACK:Cell<(bool,usize)>=const {Cell::new((false,0))};}
+struct Counting;
+/// Track calls, not allocator internals or addresses; TLS is initialized before the measured interval.
+fn allocated() {
+    let _ = TRACK.try_with(|track| {
+        let (active, count) = track.get();
+        if active {
+            track.set((true, count + 1));
+        }
+    });
+}
+// SAFETY: every operation delegates the original layout, pointer and size directly to System; the observer neither allocates nor touches managed memory.
+unsafe impl GlobalAlloc for Counting {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        allocated();
+        unsafe { System.alloc(layout) }
+    }
+    unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
+        allocated();
+        unsafe { System.alloc_zeroed(layout) }
+    }
+    unsafe fn realloc(&self, pointer: *mut u8, layout: Layout, size: usize) -> *mut u8 {
+        allocated();
+        unsafe { System.realloc(pointer, layout, size) }
+    }
+    unsafe fn dealloc(&self, pointer: *mut u8, layout: Layout) {
+        unsafe { System.dealloc(pointer, layout) }
+    }
+}
+#[global_allocator]
+static ALLOCATOR: Counting = Counting;
+#[test]
+fn shared_count_validate_and_emit_do_not_allocate() {
+    let value = Decimal::new(true, vec![9; 63], 63).unwrap();
+    let kinds = [
+        DecimalType::Packed {
+            digits: 63,
+            scale: 63,
+        },
+        DecimalType::Zoned {
+            digits: 63,
+            scale: 63,
+        },
+    ];
+    let mut wire = [[0xA5; 64]; 2];
+    let mut digits = [[0xA5; 64]; 2];
+    let mut passed = [false; 2];
+    TRACK.with(|track| track.set((true, 0)));
+    for (i, kind) in kinds.into_iter().enumerate() {
+        let width = kind.width();
+        let count = kind.encoded_len(&value);
+        let emit = kind.encode_into(&value, &mut wire[i]);
+        let wire_len = if i == 0 { 32 } else { 63 };
+        let decoded = kind.decoded_len(&wire[i][..wire_len]);
+        let decoded_emit = kind.decode_into(&wire[i][..wire_len], &mut digits[i]);
+        passed[i] = width == Ok(wire_len)
+            && count == width
+            && emit == count
+            && decoded == Ok(63)
+            && decoded_emit == Ok(true);
+    }
+    let short = kinds[0].encode_into(&value, &mut []);
+    let invalid = kinds[1].decode_into(&[0; 63], &mut digits[0]);
+    let allocations = TRACK.with(|track| {
+        let (_, count) = track.get();
+        track.set((false, count));
+        count
+    });
+    assert_eq!(allocations, 0);
+    assert!(passed.into_iter().all(|v| v));
+    assert!(digits[1][..63].iter().all(|&v| v == 9));
+    assert_eq!(short, Err(NumericError::OutputTooSmall));
+    assert_eq!(invalid, Err(NumericError::InvalidDecimal));
+}

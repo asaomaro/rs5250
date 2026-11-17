@@ -1,5 +1,6 @@
 use serde_json::Value as Json;
 use ts5250_hostserver::{
+    numeric::Decimal,
     program::{
         HostCapabilities, Parameter, PassMode,
         error::ErrorKind,
@@ -8,7 +9,7 @@ use ts5250_hostserver::{
             CommandName, Library, ObjectName, ProcedureName, ProgramName, QualifiedObject,
             ServiceProgramName,
         },
-        values::{Decimal, Padding, Value, ValueType},
+        values::{Padding, Value, ValueType},
     },
     secret::SecretBytes,
 };

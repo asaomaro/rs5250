@@ -32,3 +32,7 @@ QGY／SQL／workflow／spool、HTTP／MCP／設定／UIは、このworkの低位
 ## 親統合からの訂正
 
 初回Linux readonlyはtyped CLの送信前拒否で停止した。CHKOBJの実CDMLは未対応Depを含むため、一般builderの拒否は正しい。子05 T7で通常CHKOBJ成功を維持し、cached typed CLはnative build可能なRTVJOBAの既知CPD0031拒否controlへ訂正する（D19）。Source getXML/direct→native pure build2freshとCommandCall/QCMDEXC×2freshでこの前提を確定した。型付きCLによる業務成功は未確認として保持し、拒否control/再利用/closeと区別する。親のSource/native/Windows最終反復は修正後に再実施する。
+
+## 後続SQLの共有数値変更による現在snapshotの留保
+
+上表のDoneと477file一致は親R2当時のsnapshotに対する結果である。後続`20261117-native-hostserver-database/01-scalar-contracts` T1のnumeric所有移動後はProgram/CL/PCMLも変更されるため、これを現在コードの正式統合合格として使わない（D18）。当親の再開時に現在snapshotと影響を確認し、必要な通常/起動/安全liveを取り直す。SQL子の両OSpackage試験はそのsliceの回帰であり、当親のWindows GUIや全体承認を代替しない。

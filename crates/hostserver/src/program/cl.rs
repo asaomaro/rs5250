@@ -9,8 +9,9 @@ use super::{
     error::{ErrorKind, Result},
     limits::{Budget, ProgramLimits, Resource},
     names::validate_object_name,
-    values::{Decimal, decimal_shape, text_error},
+    values::text_error,
 };
+use crate::numeric::{Decimal, decimal_shape};
 use std::fmt;
 use ts5250_ebcdic::strict::StrictCodec;
 use zeroize::Zeroizing;

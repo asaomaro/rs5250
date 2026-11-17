@@ -5,7 +5,10 @@ use super::{
     error::{ErrorKind, ProgramError, Result},
     limits::{Budget, ProgramLimits, Resource},
 };
-use crate::secret::SecretBytes;
+use crate::{
+    numeric::{Decimal, DecimalType},
+    secret::SecretBytes,
+};
 use std::fmt;
 use ts5250_ebcdic::strict::{StrictCodec, StrictError};
 use zeroize::{Zeroize, Zeroizing};
@@ -44,83 +47,6 @@ pub enum ValueType {
         scale: u8,
     },
 }
-/// Exact decimal digits are numeric 0..9, not a binary floating-point approximation.
-pub struct Decimal {
-    negative: bool,
-    digits: SecretBytes,
-    scale: u8,
-}
-impl Decimal {
-    /// Transfer already separated decimal digits; even invalid owned input is erased on rejection.
-    pub fn new(negative: bool, digits: Vec<u8>, scale: u8) -> Result<Self> {
-        let digits = SecretBytes::new(digits);
-        if digits.is_empty()
-            || digits.len() > 63
-            || usize::from(scale) > digits.len()
-            || digits.expose().iter().any(|&v| v > 9)
-        {
-            return Err(ErrorKind::InvalidDecimal.into());
-        }
-        Ok(Self {
-            negative,
-            digits,
-            scale,
-        })
-    }
-    /// Parse exact optional-minus ASCII decimal syntax without exponent, rounding or whitespace removal.
-    pub fn parse(text: String) -> Result<Self> {
-        let text = Zeroizing::new(text);
-        let bytes = text.as_bytes();
-        let negative = bytes.first() == Some(&b'-');
-        let start = usize::from(negative);
-        let mut scale = 0u8;
-        let mut dot = false;
-        let mut count = 0usize;
-        for &v in &bytes[start..] {
-            if v == b'.' && !dot {
-                dot = true;
-                continue;
-            }
-            if !v.is_ascii_digit() {
-                return Err(ErrorKind::InvalidDecimal.into());
-            }
-            count = count.checked_add(1).ok_or(ErrorKind::Overflow)?;
-            if dot {
-                scale = scale.checked_add(1).ok_or(ErrorKind::InvalidDecimal)?
-            }
-        }
-        if count == 0 || count > 63 || bytes.last() == Some(&b'.') {
-            return Err(ErrorKind::InvalidDecimal.into());
-        }
-        let mut digits = Zeroizing::new(Vec::new());
-        digits
-            .try_reserve_exact(count)
-            .map_err(|_| ErrorKind::AllocationFailed)?;
-        digits.extend(
-            bytes[start..]
-                .iter()
-                .filter(|&&v| v != b'.')
-                .map(|&v| v - b'0'),
-        );
-        Self::new(negative, std::mem::take(&mut *digits), scale)
-    }
-    /// Explicitly inspect decimal digits without implicit formatting.
-    pub fn expose_digits(&self) -> &[u8] {
-        self.digits.expose()
-    }
-    /// A caller-provided digit vector may retain more storage than its precision requires.
-    pub(crate) fn storage_capacity(&self) -> usize {
-        self.digits.capacity()
-    }
-    /// Inspect the exact decimal scale.
-    pub const fn scale(&self) -> u8 {
-        self.scale
-    }
-    /// Inspect the retained sign, including negative zero.
-    pub const fn is_negative(&self) -> bool {
-        self.negative
-    }
-}
 /// Values never format their numeric bits, text or raw contents implicitly.
 pub enum Value {
     Raw(SecretBytes),
@@ -142,7 +68,7 @@ impl Value {
     }
 }
 macro_rules! redacted {($($name:ty),*)=>{$(impl fmt::Debug for $name {fn fmt(&self,f:&mut fmt::Formatter<'_>)->fmt::Result {f.write_str(concat!(stringify!($name)," { redacted }"))}} impl fmt::Display for $name {fn fmt(&self,f:&mut fmt::Formatter<'_>)->fmt::Result {f.write_str(concat!(stringify!($name)," { redacted }"))}})*};}
-redacted!(Value, Decimal);
+redacted!(Value);
 /// Translate codec failures without retaining source text or external causes.
 pub(crate) fn text_error(e: StrictError) -> ProgramError {
     match e {
@@ -161,16 +87,8 @@ impl ValueType {
             Self::I16 | Self::U16 => 2,
             Self::I32 | Self::U32 | Self::F32Bits => 4,
             Self::I64 | Self::U64 | Self::F64Bits => 8,
-            Self::Packed { digits, scale } | Self::Zoned { digits, scale } => {
-                if !(1..=63).contains(&digits) || scale > digits {
-                    return Err(ErrorKind::InvalidDecimal.into());
-                }
-                if matches!(self, Self::Packed { .. }) {
-                    usize::from(digits) / 2 + 1
-                } else {
-                    usize::from(digits)
-                }
-            }
+            Self::Packed { digits, scale } => DecimalType::Packed { digits, scale }.width()?,
+            Self::Zoned { digits, scale } => DecimalType::Zoned { digits, scale }.width()?,
         })
     }
     /// Fully validate a value before allocation or caller-buffer mutation.
@@ -197,7 +115,12 @@ impl ValueType {
                 Self::Packed { digits, scale } | Self::Zoned { digits, scale },
                 Value::Decimal(decimal),
             ) => {
-                decimal_shape(decimal, digits, scale)?;
+                let kind = if matches!(self, Self::Packed { .. }) {
+                    DecimalType::Packed { digits, scale }
+                } else {
+                    DecimalType::Zoned { digits, scale }
+                };
+                kind.encoded_len(decimal)?;
             }
             _ => return Err(ErrorKind::InvalidValue.into()),
         }
@@ -229,45 +152,10 @@ impl ValueType {
                 }
             }
             (Self::Packed { digits, scale }, Value::Decimal(decimal)) => {
-                out.fill(0);
-                let (skip, zeros) = decimal_shape(decimal, digits, scale)?;
-                let significant = &decimal.expose_digits()[skip..];
-                let pad = usize::from(digits) - significant.len() - zeros;
-                let offset = out.len() * 2 - 1 - usize::from(digits);
-                for i in 0..usize::from(digits) {
-                    let d = if i < pad {
-                        0
-                    } else if i - pad < significant.len() {
-                        significant[i - pad]
-                    } else {
-                        0
-                    };
-                    let j = offset + i;
-                    if j.is_multiple_of(2) {
-                        out[j / 2] |= d << 4
-                    } else {
-                        out[j / 2] |= d
-                    }
-                }
-                let last = out.last_mut().expect("nonzero decimal width");
-                *last |= if decimal.negative { 0xD } else { 0xF };
+                DecimalType::Packed { digits, scale }.encode_into(decimal, out)?;
             }
             (Self::Zoned { digits, scale }, Value::Decimal(decimal)) => {
-                let (skip, zeros) = decimal_shape(decimal, digits, scale)?;
-                let significant = &decimal.expose_digits()[skip..];
-                let pad = usize::from(digits) - significant.len() - zeros;
-                for (i, b) in out.iter_mut().enumerate() {
-                    let d = if i < pad {
-                        0
-                    } else if i - pad < significant.len() {
-                        significant[i - pad]
-                    } else {
-                        0
-                    };
-                    *b = 0xF0 | d
-                }
-                let last = out.last_mut().expect("nonzero decimal width");
-                *last = (*last & 15) | if decimal.negative { 0xD0 } else { 0xF0 };
+                DecimalType::Zoned { digits, scale }.encode_into(decimal, out)?;
             }
             (_, Value::I16(v)) => out.copy_from_slice(&v.to_be_bytes()),
             (_, Value::I32(v)) => out.copy_from_slice(&v.to_be_bytes()),
@@ -324,78 +212,18 @@ impl ValueType {
             Self::F32Bits => number!(F32Bits, u32),
             Self::F64Bits => number!(F64Bits, u64),
             Self::Packed { digits, scale } | Self::Zoned { digits, scale } => {
-                let packed = matches!(self, Self::Packed { .. });
-                let sign = if packed {
-                    bytes[width - 1] & 15
+                let kind = if matches!(self, Self::Packed { .. }) {
+                    DecimalType::Packed { digits, scale }
                 } else {
-                    bytes[width - 1] >> 4
+                    DecimalType::Zoned { digits, scale }
                 };
-                let negative = match sign {
-                    0xA | 0xC | 0xE | 0xF => false,
-                    0xB | 0xD => true,
-                    _ => return Err(ErrorKind::InvalidDecimal.into()),
-                };
-                if packed && digits % 2 == 0 && bytes[0] >> 4 != 0 {
-                    return Err(if bytes[0] >> 4 > 9 {
-                        ErrorKind::InvalidDecimal
-                    } else {
-                        ErrorKind::PrecisionOverflow
-                    }
-                    .into());
-                }
-                let offset = usize::from(packed && digits % 2 == 0);
-                for i in 0..usize::from(digits) {
-                    let d = if packed {
-                        let p = i + offset;
-                        if p % 2 == 0 {
-                            bytes[p / 2] >> 4
-                        } else {
-                            bytes[p / 2] & 15
-                        }
-                    } else {
-                        bytes[i] & 15
-                    };
-                    if d > 9 {
-                        return Err(ErrorKind::InvalidDecimal.into());
-                    }
-                }
-                let mut out = budget.bytes(usize::from(digits))?;
-                for (i, d) in out.iter_mut().enumerate() {
-                    *d = if packed {
-                        let p = i + offset;
-                        if p % 2 == 0 {
-                            bytes[p / 2] >> 4
-                        } else {
-                            bytes[p / 2] & 15
-                        }
-                    } else {
-                        bytes[i] & 15
-                    }
-                }
+                let count = kind.decoded_len(bytes)?;
+                let mut out = budget.bytes(count)?;
+                let negative = kind.decode_into(bytes, &mut out)?;
                 Value::Decimal(Decimal::new(negative, std::mem::take(&mut *out), scale)?)
             }
         })
     }
-}
-/// Count the significant digits plus exact scale extension before emission.
-pub(crate) fn decimal_shape(value: &Decimal, digits: u8, scale: u8) -> Result<(usize, usize)> {
-    if value.scale > scale {
-        return Err(ErrorKind::InvalidDecimal.into());
-    }
-    let skip = value
-        .expose_digits()
-        .iter()
-        .position(|&d| d != 0)
-        .unwrap_or(value.expose_digits().len());
-    let zeros = usize::from(scale - value.scale);
-    if (value.expose_digits().len() - skip)
-        .checked_add(zeros)
-        .ok_or(ErrorKind::Overflow)?
-        > usize::from(digits)
-    {
-        return Err(ErrorKind::PrecisionOverflow.into());
-    }
-    Ok((skip, zeros))
 }
 /// Validate a repeatable, complete strict padding unit without allocating a padded temporary value.
 fn padding_pattern(
@@ -436,12 +264,5 @@ impl Drop for Value {
             Self::U64(v) | Self::F64Bits(v) => v.zeroize(),
             _ => {}
         }
-    }
-}
-
-impl Drop for Decimal {
-    fn drop(&mut self) {
-        self.negative.zeroize();
-        self.scale.zeroize();
     }
 }

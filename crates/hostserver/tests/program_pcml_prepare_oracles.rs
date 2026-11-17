@@ -483,9 +483,7 @@ fn a_fresh_operation_budget_readmits_input_storage_admitted_by_another_budget() 
                 _ => {
                     let mut v = Vec::with_capacity(if spare { 4096 } else { 1 });
                     v.push(7);
-                    Value::Decimal(
-                        ts5250_hostserver::program::values::Decimal::new(false, v, 0).unwrap(),
-                    )
+                    Value::Decimal(ts5250_hostserver::numeric::Decimal::new(false, v, 0).unwrap())
                 }
             };
             let scalar = InputValue::scalar(field(&g, 0), value, &mut construction).unwrap();

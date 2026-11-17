@@ -1,0 +1,21 @@
+{
+  "scope": "root serial mutations of frozen numeric kernel; ordinary synthetic oracle only",
+  "mutations": [
+    {
+      "mutation": "packed_negative_sign_lost",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "decode_negative_sign_lost",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "invalid_decode_mutates_output",
+      "exit": 101,
+      "runtime_test_failure": true
+    }
+  ],
+  "source_restored": true
+}

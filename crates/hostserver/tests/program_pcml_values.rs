@@ -1,4 +1,5 @@
 use ts5250_hostserver::{
+    numeric::Decimal,
     program::{
         error::ErrorKind,
         limits::{Budget, ProgramLimits, Resource},
@@ -6,7 +7,7 @@ use ts5250_hostserver::{
             CompiledNode, CompiledSchema, InputKind, InputValue, InputValues, PcmlSchema,
             ScalarCodec,
         },
-        values::{Decimal, Value},
+        values::Value,
         xml::Document,
     },
     secret::SecretBytes,

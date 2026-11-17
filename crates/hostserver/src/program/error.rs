@@ -83,6 +83,19 @@ impl From<ErrorKind> for ProgramError {
         Self::new(kind)
     }
 }
+impl From<crate::numeric::NumericError> for ProgramError {
+    fn from(error: crate::numeric::NumericError) -> Self {
+        use crate::numeric::NumericError;
+        Self::new(match error {
+            NumericError::InvalidDecimal => ErrorKind::InvalidDecimal,
+            NumericError::PrecisionOverflow => ErrorKind::PrecisionOverflow,
+            NumericError::InvalidWidth => ErrorKind::InvalidWidth,
+            NumericError::OutputTooSmall => ErrorKind::OutputTooSmall,
+            NumericError::Overflow => ErrorKind::Overflow,
+            NumericError::AllocationFailed => ErrorKind::AllocationFailed,
+        })
+    }
+}
 impl fmt::Display for ProgramError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.kind.code())

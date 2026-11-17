@@ -103,3 +103,9 @@
 - 影響: 現在の検証証拠をlocal checkpoint commitしclean確認後、着手可能なT5 databaseのfull×autonomous requirements/researchへ直列に進める。解除通知または実際の通常desktopを確認したら追加許可なしで親GUIを再開する。外側T4の完了チェックと親deliverは保留し、途中pushは行わない
 
 - D17の内部整合点検: read-only別contextで件数/反復/cold scope、Source/nativeの境界、R1失敗原文、GUI未承認/外側T4未完了、独立T5依存を照合し不整合なし。正式reviewを代替しない
+
+## D18: 後続SQLの数値owner変更後は過去の477file一致を現在の合格へ使わない
+
+- 背景: 後続`20261117-native-hostserver-database/01-scalar-contracts`のT1がDecimal/packed-zonedを共有numericへ移し、Program/CL/PCMLの参照とadapterも変更する。D17/親R2の477file snapshotとは異なる
+- 決定: D15〜D17と各verificationは当時の観測として保持し、現在コードの正式親統合合格へ補完しない。SQL T1のpackage両OS通常検証はSQL子に記録し、当親の全workspace/最終成果物/live/GUIとは分ける
+- 影響: GUI再開/親test承認前に現在snapshotを固定し、変化の影響に応じて通常/起動/必要安全liveを再確認する。外側T4と親test/review/deliverは引続き未完了。数値所有移動をNode互換/設定移行コードで埋めない

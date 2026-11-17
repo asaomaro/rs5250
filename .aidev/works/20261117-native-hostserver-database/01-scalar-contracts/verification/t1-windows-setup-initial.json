@@ -1,0 +1,9 @@
+{
+  "scope": "root scratch verification launcher setup, before Cargo invocation; no product test failure claim",
+  "stage": "msvc_environment",
+  "wrapper_exit": 1,
+  "closed_receipt": false,
+  "reason": "cmd quoting of MSVC setup path failed",
+  "cargo_invoked": false,
+  "correction": "use call-prefixed command without duplicated outer quoting; rerun same source snapshot"
+}
