@@ -224,6 +224,10 @@ impl ValueDescriptor {
     }
     /// Preflight immutable input; temporal plans erase their bounded formatted ASCII on drop.
     fn plan(self, value: &SqlValue, work: &mut OperationWork<'_>) -> Result<EmitPlan> {
+        // NULL has an input indicator, not a fabricated zero-filled scalar field.
+        if matches!(&value.kind, Kind::Null) {
+            return Err(ErrorKind::InvalidValue.into());
+        }
         work.limits().check(Resource::ValueBytes, self.width)?;
         if self.scalar_type.is_temporal() {
             let temporal = match (&value.kind, self.scalar_type) {
@@ -608,6 +612,7 @@ enum EmitPlan {
 }
 
 enum Kind {
+    Null,
     I16 {
         unscaled: Zeroizing<i16>,
         scale: i16,
@@ -665,6 +670,7 @@ pub struct SqlValue {
 }
 /// Explicit immutable inspection. Borrowing does not promise to erase a caller's later copies.
 pub enum ValueRef<'a> {
+    Null,
     I16 { unscaled: &'a i16, scale: i16 },
     I32 { unscaled: &'a i32, scale: i16 },
     I64 { unscaled: &'a i64, scale: i16 },
@@ -682,6 +688,10 @@ pub enum ValueRef<'a> {
     Timestamp(&'a Timestamp),
 }
 impl SqlValue {
+    /// Admit an explicit input NULL; a later bindings producer owns its indicator and nullable checks.
+    pub fn null(ledger: &RetainedLedger, work: &mut OperationWork<'_>) -> Result<Self> {
+        Self::admit(Kind::Null, ledger, work)
+    }
     /// Admit one exact signed16 value without applying metadata scale to its bits.
     pub fn signed16(
         unscaled: i16,
@@ -831,6 +841,7 @@ impl SqlValue {
             .checked_add(capacity)
             .ok_or(ErrorKind::Overflow)?;
         let logical = match &kind {
+            Kind::Null => 0,
             Kind::I16 { .. } => 2,
             Kind::I32 { .. } | Kind::F32(_) => 4,
             Kind::I64 { .. } | Kind::F64(_) => 8,
@@ -851,6 +862,7 @@ impl SqlValue {
     /// Inspect contents only through an explicit immutable borrow.
     pub fn expose(&self) -> ValueRef<'_> {
         match &self.kind {
+            Kind::Null => ValueRef::Null,
             Kind::I16 { unscaled, scale } => ValueRef::I16 {
                 unscaled,
                 scale: *scale,

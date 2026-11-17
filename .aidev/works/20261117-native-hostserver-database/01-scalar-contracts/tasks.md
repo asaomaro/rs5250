@@ -42,7 +42,7 @@ T1は既存Program/CL/PCMLの通常fixture全体と直接numeric fixture、T2〜
       対象: `database/value.rs`/必要時新規`database/temporal.rs`、値回帰 — 親research F29/F34、architecture C4
       依存: T4
       AC: AC1, AC3, AC6
-- [ ] T6: SqlCellのNULL/MappingError/Unsupportedと有界raw/descriptor・explicit borrow/消去を仕上げ、保持ownerが残る間のlimits、非露出/非Clone/非Serialize/依存境界を横断検証する。新pure契約/未対応と02への手渡しを記録する
-      対象: `database/{value,error,limits,mod}.rs`、新規`tests/database_values.rs`/境界試験、子review/test-result — 親research F27/F29、architecture C2/C4
+- [x] T6: SqlCellのNULL/MappingError/Unsupportedと有界raw/descriptor・explicit borrow/消去を仕上げ、保持ownerが残る間のlimits、非露出/非Clone/非Serialize/依存境界を横断検証する。新pure契約/未対応と02への手渡しを記録する
+      対象: `database/{value,error,limits,mod}.rs`、新規`database/cell.rs::{RawRegion,SqlCell,SqlCells}`、`limits.rs`のcrate-private台帳identity、新規`tests/database_values.rs`/境界試験、子review/test-result — 親research F27/F29、architecture C2/C4
       依存: T5
       AC: AC1, AC3, AC6

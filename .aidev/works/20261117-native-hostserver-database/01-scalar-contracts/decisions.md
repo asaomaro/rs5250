@@ -100,3 +100,45 @@
 - 決定: T5だけ完了。初稿37件/生存変異、Source弱いfixtureと訂正後2freshを分離したまま、strict/明示stage/秘密scan/local commit/clean後にT6へ進む
 - 理由/代替: 12桁保持を9桁以降が0のfixtureだけで保証しない。Source actual/pure/hostの受理意味とnative合格は別とし、Node互換値/日時正規化を追加しない
 - 影響: ISO日時のsecret component owner/field codecが利用可能。NULL/MappingError/Unsupported、wire metadata、SQL clientは残り、親SQL完了やGUIの成功へ読み替えない
+
+## D16: T6のcell/raw所有をsealed ownerへ結び、backingと行の上限を分ける
+
+- 背景: SqlCellの概念enumをそのまま公開するとraw/typedの所有やclassificationをleaseから抽出・付替できる。02では複数rowが一つのraw/expanded frameを共有するため、backing全体を単一RowBytesへ制限すると正しいmulti-row replyを拒否する
+- 決定: new cell.rsにsealed SqlCell＋明示borrowのCellRef、fixed native metadata、非Clone RawRegionを置く。raw bytes/実capacity＋Arc control/inline costをbackingへ一度、view/cell header/entryとtyped backingを各所有層へ保守的に課金する。共有sliceは元ledgerだけへ課金し、Arcやpayloadを抽出するAPIを作らない
+- 理由/代替: raw backingの種別Frame/Expanded/Rowを閉じた型で明示し、対応capをlen/実capacityに使う。各cell spanはValueBytes、02 rowparserはRowBytesを別検査する。任意Resource指定や、wholeframeをRowBytesへ押し込む初案は採らない。これは課金モデルでありallocator内部/RSSの完全上限ではない
+- 影響: T6対象にcell.rsの責務抽出を追記する。SqlValue入力NULLはtyped NULLでありscalar payload encodeをInvalidValueにし、02/03がindicatorを明示生成する。returned -1/-2/unknownの判別より前にcolumn/checked spanを検査し、その他のoutput indicatorや不正known値を正常NULLへ補完しない。ColumnDescriptorの名称owner/wire format/LOC/I/Oは後続子へ残す
+
+## D17: 0以外の一般row indicatorを拒否する案を原典事実で破棄する
+
+- 背景/証拠: rootのT6初案はoutput indicatorを0/-1/-2へ限定したが、actual JDServerRowの分岐は-1/-2だけ特別だった。親F44のactual getter/predicate全65,536bit patternをSource pure2freshで確認した
+- 決定: ~~0/-1/-2以外をInvalidValueとして拒否する~~。checked span/column/cap後、-1Null/-2MappingError、それ以外は通常known decode/Unsupportedとし、元signed16 indicatorをcellのexplicit accessorで保持する。0へ補完したり-5/-7を入力操作へ変換しない
+- 理由/代替: 「通常fixtureが0だった」を一般値の禁止根拠にしない。root初案は本節で取消線として残し、authorへ実装前に訂正した。Source unknown意味を推測せず、bitpattern保持と既存分岐の事実に限定する
+- 影響: T6の全signed16分類oracleを追加する。実ホストの非0一般値の到来/意味は未確認のまま残し、pure全パターン確認を実機全値の合格へ拡大しない
+
+## D18: Dropで消去するcellのcontainerをdomain ownerとして閉じる
+
+- 背景: T6authorが既存allocate_container<T:Zeroize>の適用を確認したところ、SqlCellは各ownerのDropで秘密を消去するため、このboundに合わせて値を抽出する実装を作るべきでなかった。02へ無課金Vecを渡さない契約が必要になった
+- 決定: SqlCellsという非Clone・非抽出のdomain containerを追加する。with_capacityでrequested/actual capacity×size_of cell＋inline/entryを課金し、pushは元capacity内かつ同ledgerだけ。getはimmutable borrow、pop/into_vec/mutable extractionを提供せず、全cell Dropの後にcontainer leaseを返す
+- 理由/代替: generic Zeroize boundやlibのforbid unsafeを弱めない。各cell headerとcontainer領域は保守的に重ねて課金することを明記する。ledger identity比較はlimitsにcrate-private method一つだけ追加し、publicな台帳抽出やreleaseを増やさない
+- 影響: T6対象limits/cellのconsumer API探索としてunplanned_lookupsを今回1件加算し、子coding累計2（T3 D7と今回）にする。02 row/parserはここで作らず、境界ownerを引き渡す
+
+## D19: T6のraw課金oracleを返却getterだけの比較から独立させる
+
+- 背景/証拠: 初稿Linux58件/Node無し58は成功したが、rootのview inline課金省略・owned backing sparecapacity無視の2変異が両方runtime成功した。既存のraw counter比較がcharge getter由来の値を期待値にも再利用していたため、同じ誤差を検出できなかった
+- 決定: 初稿receiptを別保存し、view chargeはpublic ownerのsize＋ENTRYという独立期待値で検証する。owned backingにはactual capacityを含む下限と、empty ownerとの差分で「actual spare capacityに1byte足りない予算」の受理拒否を追加する
+- 理由/代替: 私有charge calculatorをテストへ複写せず、保持する領域の独立寸法と予算不足という挙動から反証する。Sourceのindicator事実とrootのtest gapは独立R1の0件へ混ぜない
+- 影響: native製品コードは変更せずT6 fixtureを強化し、全差分R2/両OS/最終変異と復元後再成功を確認する。初稿58件を最終passへ合算しない
+
+## D20: valid nested viewの基点も反証し、点検上限を守る
+
+- 背景/証拠: D19後/R2指摘0後にrootが追加した「nested viewで親range基点を失う」変異もruntime成功した。初稿はnestedのinvalid spanとempty viewだけを確かめ、非空のvalid nested bytesを比較していなかった
+- 決定: 製品コードを変更せず、既存境界試験へnested nonempty byteとnested regionからのcell raw byteを追加し、最終意味変異で検出する。pre-nested receiptを別保存する
+- 理由/代替: taskcheckの2回上限を増やしたり、追加assertionをR2確認済みと記録したりしない。T6製品コードの独立点検はR1/R2で完了しており、追加assertionの独立確認は正式60 reviewへ引き継ぐ。未修正の製品欠陥を残す意味ではない
+- 影響: T6最終両OS/Node無し/変異は追加assertion込みのsnapshotだけを合格に使い、正式reviewでこの新oracleの射程も確認する。work全体のcrossは別タスク間不変条件だけを点検する
+
+## D21: T6の最終snapshotを確定し、子全体のcross/test/reviewへ進む
+
+- 証拠: verification/t6-{linux,windows,mutations}.jsonとt6-checks.md。両OS対象59/同6成果物Node無し59、doc19、client全target lint/type、fmt、8最終変異/完全復元後59再成功。task R1/R2は各0、追加assertionの独立確認はD20の正式reviewへ引き継ぐ
+- 決定: T6だけ完了。初稿の生存変異とSource F44のscopeを保存し、strict/明示stage/秘密scan/local commit/clean後にcross、正式50 test/60 reviewへ続ける。coding承認時unplanned_lookupsはD7/D18の2件とする
+- 理由/代替: 最後のprimitive task完了を親SQL clientや全移行の完了へ拡大しない。独立点検とroot一次/変異検証を区別し、後付けでR2の確認対象を広げない
+- 影響: 02にnative scalar/raw/cell/limitsのowner契約を渡せるが、子review通過までは兄弟02を開始しない。parent programのGUI/現snapshot統合は未完了を維持する

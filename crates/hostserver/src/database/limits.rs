@@ -191,6 +191,10 @@ pub struct RetainedLedger {
     inner: Arc<LedgerInner>,
 }
 impl RetainedLedger {
+    /// Sealed domain owners cannot move charged payloads into a different ledger's container.
+    pub(crate) fn same_domain(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.inner, &other.inner)
+    }
     /// Create one independently charged retention domain.
     pub fn new(limits: &DatabaseLimits) -> Self {
         Self {

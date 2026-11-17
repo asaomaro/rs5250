@@ -352,3 +352,11 @@ root own Source helperの定数VALUESのみを2freshで実行した（true autoc
 両freshの7caseのindicator vectorとhour保持は一致した。不正値もquery自体は1rowを返すため、execute成功やrow存在を正常日時の証拠にしない。warning chainは当helperで測定しておらず、F27の別観測から今回の診断数/SQLSTATEを補完しない。nativeはhour24のminute/second/fractionを0限定、Gregorian無効日とyear0をInvalidValueにし、実受信のindicator-2はT6/02でNULLと分ける。Source pure F42が不正hour24 fractionまでraw roundtripしたこととホストの受理条件を混同しない。
 
 初稿helperはlazy翻訳前のSQLData componentを読んで全0を観測し、indicatorも見ないままrow存在をacceptedと名付けた。`source-temporal-host-initial-lazy.json`へ弱いfixtureとして別保存し、正常値判定に一切使わない。rootがJDServerRow.getSQLData/isNullの原典を開き、lazy変換と-1/-2を同じnullへ写す挙動を確認してから上記のfixtureへ訂正した。初稿acceptedは正常値の意味ではなく、誤った解釈を破棄した。
+
+### F44: row indicatorは-1/-2だけが特別で、0以外の一般値を拒否しない
+
+rootがactual DBExtendedData.getIndicator、JDServerRow.isNull/isDataMappingError/getSQLDataを直読した。getterはsigned16を保持し、isNullは-1/-2だけtrue、isDataMappingErrorは-2だけtrue、non-array scalarのgetSQLDataのraw変換には一般indicatorを0へ限定する分岐が無い。入力markerの-5/default・-7/unassignedをoutput rowへ意味付けする分岐も無い。
+
+`verification/source-row-indicators.json`。own independent synthetic origin7、1row/1column/indicator幅2/row幅4のheaderを検査し、actual DBExtendedData overlay/getterとJDServerRow両predicateへ全65,536bit patternを2fresh JVMで通した。各runでgetter全signed値一致、Source null predicate2件・mapping predicate1件・non-null65,534件が一致した。実ホストの非0一般indicator出力は未確認で、全値のhost意味を測定したものではない。既存F27/F43の実機0/-2とF9のNULLを別のhost観測とする。
+
+T6のnativeはspan/column/capを先に検査した後、-1をNull、-2をMappingError、それ以外をknown decode/Unsupportedへ分岐する。元signed indicatorをexplicit accessorで保持し0へ補完せず、-5/-7をoutputから入力操作へ変換しない。rootの「0/-1/-2以外は不正として拒否」案は原典に反するので実装前に撤回した。

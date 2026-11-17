@@ -1,0 +1,18 @@
+{
+  "scope": "T6 initial raw accounting oracles before independent lower bounds",
+  "mutations": [
+    {
+      "mutation": "view_inline_charge_omitted",
+      "exit": 0,
+      "survived": true,
+      "runtime_test_failure": false
+    },
+    {
+      "mutation": "owned_backing_spare_capacity_ignored",
+      "exit": 0,
+      "survived": true,
+      "runtime_test_failure": false
+    }
+  ],
+  "source_restored": true
+}

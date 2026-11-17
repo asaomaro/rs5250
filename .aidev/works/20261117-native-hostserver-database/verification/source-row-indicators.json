@@ -1,0 +1,35 @@
+{
+  "scope": "Source synthetic exhaustive signed16 row indicator getter and JDServerRow predicates in two fresh JVMs; no host/native SQL claim",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "exit": 0,
+      "stderr_empty": true,
+      "ok": true,
+      "closed_metadata": {
+        "ok": true,
+        "network_used": false,
+        "signed_indicator_cases": 65536,
+        "source_null_predicate_cases": 2,
+        "source_mapping_predicate_cases": 1,
+        "source_non_null_predicate_cases": 65534,
+        "native_sql_verified": false
+      }
+    },
+    {
+      "fresh_run": 2,
+      "exit": 0,
+      "stderr_empty": true,
+      "ok": true,
+      "closed_metadata": {
+        "ok": true,
+        "network_used": false,
+        "signed_indicator_cases": 65536,
+        "source_null_predicate_cases": 2,
+        "source_mapping_predicate_cases": 1,
+        "source_non_null_predicate_cases": 65534,
+        "native_sql_verified": false
+      }
+    }
+  ]
+}

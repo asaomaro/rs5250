@@ -1,0 +1,46 @@
+{
+  "scope": "T6 corrected accounting/nested-view synthetic fixtures, frozen cell product; not live SQL",
+  "mutations": [
+    {
+      "mutation": "mapping_error_collapsed_to_null",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "indicator_normalized_to_zero",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "view_inline_charge_omitted",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "owned_backing_spare_capacity_ignored",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "nested_view_forgets_parent_origin",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "frame_uses_per_row_limit",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "container_domain_check_removed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "container_growth_guard_removed",
+      "exit": 101,
+      "runtime_test_failure": true
+    }
+  ],
+  "source_restored": true
+}

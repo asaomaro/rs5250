@@ -1,0 +1,16 @@
+{
+  "scope": "Initial T6 Linux-only before raw accounting oracle strengthening; not final acceptance",
+  "binaries": 6,
+  "passed": 58,
+  "failed": 0,
+  "ignored": 0,
+  "nodefree_replay": {
+    "stage": "compiled_nodefree_replay",
+    "binaries": 6,
+    "passed": 58,
+    "failed": 0,
+    "ignored": 0,
+    "node_tools_unavailable": true
+  },
+  "windows_run_on_this_snapshot": false
+}

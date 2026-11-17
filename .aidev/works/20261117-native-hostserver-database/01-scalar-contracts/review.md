@@ -15,3 +15,9 @@
 - T5 root変異: 初稿fraction oracleは10..12桁目が全0なので、9桁以降0補完の変異がruntime成功した。初稿結果を保存し、非0の11/12桁目を持つ別wire oracleを追加した。独立点検件数へ混ぜない — 根拠: verification/t5-initial-nanosecond-mutation.json / database_temporal.rs::subnanosecond_digits_have_independent_nonzero_wire_oracles [conv:verify-by-mutation]
 
 - T5 R2: CHECK ok / FINDINGS 0。コメント修正とrootの非0 subnanosecond oracleを含むT5全差分を再点検した。両OS/変異の実行と原典/実機はrootが別に実施した
+
+- T6 R1: CHECK ok / FINDINGS 0。raw backing/view/cell/container、input NULL、signed indicatorと境界・secret所有のT6差分を独立点検した。一次照合はroot F44へ分離した
+- T6 root変異: raw view inline costとowned sparecapacityを省く2変異が初稿fixtureで生存したため、独立サイズ期待値と不足予算による受理拒否のoracleを追加した。R1点検の件数とは別記録 — 根拠: verification/t6-initial-mutations.json / database_values.rs::raw_view_inline_and_owned_spare_capacity_have_independent_admission_oracles [conv:verify-by-mutation]
+
+- T6 R2: CHECK ok / FINDINGS 0。D19の独立課金oracle追加を含む差分を再点検した。以後rootがvalid nested viewのassertionを追加したことはD20に分離し、このR2で確認済みとは主張しない
+- T6 root変異追加: nested viewの基点を親relativeから全backing relativeへ誤変更する変異が生存した。valid nested byteとnested→cellのraw byte oracleを既存境界試験へ追加し、最終変異で反証する。taskcheck上限2のためR3を作らず、新assertionの独立確認は正式60 reviewへ引き継ぐ — 根拠: verification/t6-pre-nested-mutation.json / D20 [conv:verify-by-mutation]

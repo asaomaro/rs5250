@@ -1,0 +1,8 @@
+{
+  "scope": "T6 strengthened accounting fixtures before valid nested-origin assertion",
+  "mutation": "nested_view_forgets_parent_origin",
+  "exit": 0,
+  "survived": true,
+  "runtime_test_failure": false,
+  "source_restored": true
+}
