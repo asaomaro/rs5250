@@ -17,6 +17,7 @@ pub enum Phase {
     Command,
     Program,
     Definition,
+    Queue,
     Close,
 }
 /// A write attempt is conservatively possibly delivered, including a zero-byte write failure.

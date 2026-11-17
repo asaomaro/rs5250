@@ -554,6 +554,7 @@ fn phase_name(phase: Phase) -> &'static str {
         Phase::Command => "command",
         Phase::Program => "program",
         Phase::Definition => "definition",
+        Phase::Queue => "queue",
         Phase::Close => "close",
     }
 }

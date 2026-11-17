@@ -47,8 +47,8 @@
       対象: 新規`crates/hostserver/src/program/message_queue.rs`とtests、既存`program::{wire,names,limits}`（Outputのrange copy核共有は子D27のanchor補足） — research F15/F16/L4/L5、architecture C7、子D1/D4
       依存: T4
       AC: AC1, AC2, AC3, AC6
-- [ ] T7: client queue受信を同じprogram guard/期限/typed結果へ結線する。local Forever期限維持、全actionの再送無し、empty/partial/API拒否/typed失敗/raw、取消/分割frame/host拒否/最終deadline/closed、cache invalidateとcounterを通常peerで検証する
-      対象: `crates/hostserver/src/client/command.rs::CommandClient/OperationGuard`、新規queue client tests — architecture C7/C9、design 非program message queue、子T6/D4
+- [x] T7: client queue受信を同じprogram guard/期限/typed結果へ結線する。local Forever期限維持、全actionの再送無し、empty/partial/API拒否/typed失敗/raw、取消/分割frame/host拒否/最終deadline/closed、cache invalidateとcounterを通常peerで検証する
+      対象: `crates/hostserver/src/client/command.rs::CommandClient/OperationGuard`と同owner private child/typed完了核、client明示export/Phase::Queueと既存probeの閉じたphase名、新規queue client tests（子D31のanchor補足） — architecture C7/C9、design 非program message queue、子T6/D4
       依存: T5, T6
       AC: AC1, AC2, AC3, AC5, AC6
 - [ ] T8: XML/定義/CL/queueと既存command/program/serviceを跨ぐ境界・予算・secret/取消・cache不変条件を補強し、公開referenceの現行API/対応範囲/保証限界/兄弟入口を同期する。source安定後にcross点検し、各検証がpure/peer/実機のどれかを区別する

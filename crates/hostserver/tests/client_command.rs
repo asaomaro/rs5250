@@ -1023,3 +1023,6 @@ async fn owned_command_text_is_erased_on_closed_missing_capability_and_strict_pr
 
 #[path = "client_command/definition.rs"]
 mod definition_tests;
+
+#[path = "client_command/queue.rs"]
+mod queue_tests;

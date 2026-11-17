@@ -8,11 +8,11 @@ use ts5250_hostserver::{
     },
 };
 /// Independently authored CDML contains no observed XML or host-specific names.
-fn xml() -> Vec<u8> {
+pub(super) fn xml() -> Vec<u8> {
     b"<QcdCLCmd DTDVersion='1.0'><Cmd CmdName='SAMPLE' CmdLib='TESTLIB'><Parm Kwd='TEXT' Type='CHAR' Len='8' Min='0' Max='1' Rstd='NO' AlwUnprt='NO'/></Cmd></QcdCLCmd>".to_vec()
 }
 /// Requested identity is separate from the returned definition and from its requested search selector.
-fn target() -> CommandName {
+pub(super) fn target() -> CommandName {
     CommandName::new(QualifiedObject::new(
         Library::Name(ObjectName::new("TESTLIB").unwrap()),
         ObjectName::new("SAMPLE").unwrap(),
@@ -49,7 +49,7 @@ fn capacity(request: &[u8]) -> usize {
     unreachable!()
 }
 /// Two explicit program terminals model retrieval; there is no third-query success path.
-async fn retrieval(peer: &mut TcpStream, corr: u32, data: &[u8]) {
+pub(super) async fn retrieval(peer: &mut TcpStream, corr: u32, data: &[u8]) {
     let first = request(peer, 0x1003, corr).await;
     assert_eq!(capacity(&first), 8);
     let available = (data.len() + 8) as u32;

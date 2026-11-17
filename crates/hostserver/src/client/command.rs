@@ -3,6 +3,7 @@
 //! Ownership and RC facts: 20261116-native-hostserver-program architecture C9/C10,
 //! ACS RemoteCommandImplRemote.processReturnCode (accepted warning/refusal differs from envelope support).
 mod definition;
+mod queue;
 use super::{
     config::Deadline,
     connection::{Connection, FramedConnection},
@@ -26,6 +27,7 @@ use definition::DefinitionCache;
 pub use definition::{
     DefinedOperationReply, DefinitionFailure, DefinitionOperationReply, DefinitionPolicy,
 };
+pub use queue::QueueOperationReply;
 use std::{error::Error as StdError, fmt, net::IpAddr, time::Duration};
 use zeroize::Zeroizing;
 
@@ -550,6 +552,17 @@ fn finish_service(
     phase: Phase,
     interpret: impl FnOnce(CallReply) -> ServiceReply,
 ) -> Result<ServiceOperationReply, OperationError> {
+    let (reply, disposition) = finish_typed(guard, operation, deadline, phase, interpret)?;
+    Ok(ServiceOperationReply { reply, disposition })
+}
+/// Share the one terminal-to-typed deadline/guard boundary across service and queue consumers.
+fn finish_typed<T>(
+    guard: OperationGuard<'_>,
+    operation: OperationReply,
+    deadline: Deadline,
+    phase: Phase,
+    interpret: impl FnOnce(CallReply) -> T,
+) -> Result<(T, ReplyDisposition), OperationError> {
     deadline.check(phase, Delivery::ReplyReceived)?;
     let (raw, disposition) = operation.into_parts();
     let reply = interpret(raw);
@@ -557,7 +570,7 @@ fn finish_service(
     if disposition == ReplyDisposition::Ready {
         guard.finish(deadline, phase)?;
     }
-    Ok(ServiceOperationReply { reply, disposition })
+    Ok((reply, disposition))
 }
 /// RC support is separate from envelope validation; unknown codes are never guessed reusable.
 fn reusable(rc: u16) -> bool {

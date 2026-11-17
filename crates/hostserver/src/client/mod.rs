@@ -11,7 +11,7 @@ mod transport;
 pub use command::{
     CommandClient, CommandMetadata, CommandOptions, DefinedOperationReply, DefinitionFailure,
     DefinitionOperationReply, DefinitionPolicy, OpenError, OperationError, OperationReply,
-    ReplyDisposition, ServiceOperationReply,
+    QueueOperationReply, ReplyDisposition, ServiceOperationReply,
 };
 pub use config::{ClientConfig, Host, PortSelection, Timeouts, TlsTrust};
 pub use connection::Connection;

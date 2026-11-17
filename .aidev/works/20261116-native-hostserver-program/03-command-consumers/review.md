@@ -23,3 +23,6 @@
 - T6 R1 delegated: CHECK: ok / FINDINGS: 0。acdaa3bからのpure queue/共通range copy/通常11・root oracle3だけを内部点検。原典/own QTEMP実測・OS/Cargoはrootが担当
 - T6 R2 delegated: CHECK: ok / FINDINGS: 0。root mutationで見つけたtest条件の交絡を除くopaque keyと独立count/region/empty fixtureの追加だけを点検、productionはR1後不変。最終21変異はbehavioral failureで検出し復元後成功 [conv:verify-by-mutation]
 - T6 root: 正確性（固定176/非整列field/各part/empty/API拒否/partial/key/zero）、規約（原典の事実・消去所有・先課金・range copy共有）、要件（1request plan・raw保持・再取得無し）、価値（同じprogram guardへ渡せるqueue入口）、リスク（Source実機とpure/nativeの範囲・未返却availableを合成しない）を確認。正式reviewの代替とはしない
+
+- T7 R1 delegated: CHECK: ok / FINDINGS: 0。ef0c340からのqueue client/共有finish_typed核/phase・formatter・peer7/private2だけを内部点検。rootが一次/OS/Cargo/変異を担当
+- T7 root: 正確性（全action一要求・同counter・部分frame・raw/typed/API/empty・Closed）、規約（共通guard/cache核・消去所有・累積予算・出所）、要件（Foreverでも同期限・取消後再送無し）、価値（定義と同一接続のqueue入口）、リスク（peerと実機を分け、PossiblySentからremote取消を推測しない）を確認。正式reviewの代替とはしない

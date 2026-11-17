@@ -1,0 +1,239 @@
+{
+  "schema": 1,
+  "baseline_commit": "ef0c340",
+  "scope": "T7 guarded queue client and shared service/queue typed finalization; synthetic peer only, no native queue host execution. OS/feature/Node-free results overlap.",
+  "source_sha256": {
+    "crates/hostserver/src/client/command.rs": "acc71bd2004e6341fed805b906164bd82e23b8061b211ed44dcb3b3cd7b6221c",
+    "crates/hostserver/src/client/command/queue.rs": "f0e0d22989cc1cbba8a1f070c249f38c53f9c21939c3fc2021bcb69eeae9d929",
+    "crates/hostserver/src/client/mod.rs": "733329cc9623e952dfc3632d9270bf5ca4c56a4a85fa4f93e62daa8379eeec5c",
+    "crates/hostserver/src/client/error.rs": "7ff36f17df27521dc6790facdc2469ec54e08d0be597ad75618fd8943786d9f0",
+    "crates/hostserver/examples/hostserver_client_probe.rs": "ddc56776a777325c794bb966dc9b5ede50031902d79f5b7e6bae9432be8e1f09",
+    "crates/hostserver/tests/client_command.rs": "d01ae717d2159a1be8c541eec952a2bd2178c696d52d7a2503466f4135bec217",
+    "crates/hostserver/tests/client_command/definition.rs": "bc2cb91ec13b5014b1c8ffb24932176eb122b820f13afec8c5ef6770f05969ac",
+    "crates/hostserver/tests/client_command/queue.rs": "8a199f7b3959562c3e640e7b75299b8d96ac8f02a345e246d6aacb572cf66f75"
+  },
+  "linux": {
+    "scope": "03-command-consumers T7 guarded queue client; ordinary and replay are the same compiled tests, not disjoint totals",
+    "stages": [
+      {
+        "stage": "pure_examples",
+        "exit": 0
+      },
+      {
+        "stage": "pure",
+        "exit": 0,
+        "binaries": 29,
+        "passed": 178,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "pure_clippy",
+        "exit": 0
+      },
+      {
+        "stage": "fmt",
+        "exit": 0
+      },
+      {
+        "stage": "examples",
+        "exit": 0
+      },
+      {
+        "stage": "client",
+        "exit": 0,
+        "binaries": 30,
+        "passed": 273,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "clippy",
+        "exit": 0
+      },
+      {
+        "stage": "pure_check",
+        "exit": 0
+      },
+      {
+        "stage": "workspace_check",
+        "exit": 0
+      }
+    ],
+    "node_free": {
+      "executables": 30,
+      "passed": 273,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "windows": {
+    "stages": [
+      [
+        "pureexamples",
+        "0"
+      ],
+      [
+        "pureclippy",
+        "0"
+      ],
+      [
+        "pure",
+        "0"
+      ],
+      [
+        "examples",
+        "0"
+      ],
+      [
+        "clippy",
+        "0"
+      ],
+      [
+        "client",
+        "0"
+      ]
+    ],
+    "pure": {
+      "binaries": 29,
+      "passed": 178,
+      "failed": 0,
+      "ignored": 0
+    },
+    "client": {
+      "binaries": 30,
+      "passed": 273,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free": {
+      "binaries": 30,
+      "passed": 273,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free_executables": 30
+  },
+  "mutations": {
+    "planned": 8,
+    "detected": 8,
+    "source_restored": true,
+    "scope": "One reversible client invariant at a time; exactly one behavioral test fails, no compiler rejection. Late CPU mutation bypasses both postcheck and final guard deadline in the shared boundary. Not exhaustive coverage.",
+    "results": [
+      {
+        "mutation": "queue_delivery_downgraded",
+        "file": "command/queue.rs",
+        "test_binary": "client_command",
+        "test": "queue_tests::all_actions_share_one_authenticated_socket_and_preserve_partial_binary_message_semantics",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "queue_phase_misclassified",
+        "file": "command/queue.rs",
+        "test_binary": "client_command",
+        "test": "queue_tests::forever_wait_has_one_request_and_keeps_the_local_deadline_and_outer_cancel_close_rules",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "queue_typed_budget_reset",
+        "file": "command/queue.rs",
+        "test_binary": "client_command",
+        "test": "queue_tests::returned_zero_image_limit_is_a_raw_preserving_typed_error_and_next_operation_still_works",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "queue_closed_disposition_overridden",
+        "file": "command/queue.rs",
+        "test_binary": "client_command",
+        "test": "queue_tests::reusable_host_refusal_and_fatal_or_unknown_host_rc_keep_raw_with_exact_disposition",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "queue_capability_assumed",
+        "file": "command/queue.rs",
+        "test_binary": "lib",
+        "test": "client::command::queue::tests::unknown_capability_rejection_leaves_the_counter_and_socket_untouched",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "business_send_keeps_old_snapshot",
+        "file": "command.rs",
+        "test_binary": "client_command",
+        "test": "queue_tests::queue_input_limit_preserves_snapshot_and_counter_while_a_queue_send_invalidates_the_cache",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "queue_late_typed_cpu_is_reusable",
+        "file": "command.rs",
+        "test_binary": "lib",
+        "test": "client::command::queue::tests::queue_typed_image_decode_cannot_finish_a_ready_socket_after_its_cpu_deadline",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "service_late_typed_cpu_is_reusable",
+        "file": "command.rs",
+        "test_binary": "lib",
+        "test": "client::command::tests::service_typed_interpretation_cannot_restore_ready_after_its_deadline",
+        "exit": 101,
+        "behavioral_test_failed": true
+      }
+    ]
+  },
+  "restored": [
+    {
+      "filter": "queue_tests::",
+      "passed": 7,
+      "exit": 0
+    },
+    {
+      "node_free_filter": "queue_tests::",
+      "passed": 7,
+      "exit": 0
+    },
+    {
+      "filter": "client::command::queue::tests::",
+      "passed": 2,
+      "exit": 0
+    },
+    {
+      "node_free_filter": "client::command::queue::tests::",
+      "passed": 2,
+      "exit": 0
+    },
+    {
+      "filter": "client::command::tests::service_typed_interpretation_cannot_restore_ready_after_its_deadline",
+      "passed": 1,
+      "exit": 0
+    },
+    {
+      "node_free_filter": "client::command::tests::service_typed_interpretation_cannot_restore_ready_after_its_deadline",
+      "passed": 1,
+      "exit": 0
+    },
+    {
+      "stage": "fmt",
+      "exit": 0
+    },
+    {
+      "stage": "clippy",
+      "exit": 0
+    }
+  ],
+  "taskcheck": [
+    {
+      "round": 1,
+      "mode": "delegated",
+      "findings": 0
+    }
+  ],
+  "unplanned_lookups": 1,
+  "coding_cumulative_unplanned_lookups": 21,
+  "adoption_limit": "Whole OS matrices ran before reversible Linux mutations; all original source restored byte-for-byte. Restored selected10 ordinary/Node-free plus fmt/client clippy rerun on Linux. No product or test changes after full matrices."
+}

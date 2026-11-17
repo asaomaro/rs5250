@@ -183,3 +183,15 @@
 - 決定: Linux/Windowsはpure178/client264/同30 compiled Node無し264、必要examples/clippy合格、Linux fmt/pure check/workspace client check成功。初回First/Last opaque keyの変異は既存testのBeginning制約に隠れて生存し、opaque keyで単独検査するassertを追加した。part available・returned境界・偽emptyも他の不正と重ならない独立fixtureへ補強。最終21変異はexact1testのbehavioral failureで全検出・source全復元、14testと両feature clippy/Node無しを両OSで再成功。R1/R2独立点検は0件
 - 理由・代替案: 最初から全検出したと記さず、初回mutation/compile/oracle失敗をqueue-t6.jsonへ分離する。全行列後の変更は既存2test内のassert/fixture補強だけで、製品sourceとtest関数数は不変なので、全264と補強後selected14の範囲を明記して採用する。Rust型上表せないnull/JS容れ物の入口は作らず、外部binaryは切断長/レコード形/相関family/declared・actual・returnedの形で検証する
 - 影響: strict/差分/秘密検査後にT6をlocal commitしT7へ進む。root追加探索2にauthor報告のebcdic tables.rs候補参照1を加え、T6合計3/coding累計20。表の数値/式をコピーせず独立job1208/fixed37 literalを使う。native socket/queue作用の実機統合・T7/PCML/正式test/reviewは未完了
+
+## D31: T7の単一要求consumerも共通の完了判断へ通す
+- 背景: rootが現在のcall_service/finish_service/OperationGuard.executeとT6 plan/resultを読んだ。queueも同じterminal raw→typed decode→後置deadline→Ready時finishという判断を持つため、別のsocket/cache/完了判断を複製する必要はない
+- 決定: receive_message(QueueName,ReceiveOptions)とQueueOperationReplyを追加し、同じBudget/guard/deadlineでprepare/execute/typed imageと最後の期限を検査する。単一要求の型付き最終化核をprivate genericへ共有し、service/queueのwrapperは型のpackingに留める。既存service APIと実decoder/lateCPU回帰を維持する。Definitionの複数要求scopeは変更しない
+- 理由・代替案: 独自sendやqueue専用cache clearは共通判断を二重化する。共通factoryのinvalidateを使い、全actionを一要求で送り、retry/再接続/cleanup要求を作らない。Forever/Secondsはhostへそのまま送り、local timeoutを解除/延長しない。元key所有はprepare消費でawait前に破棄する
+- 影響: client command owner/private child queue、明示client export、peer/private回帰とPhase::Queue/既存probeの閉じたphase名へ対象を補足する。Phase/probeのanchor追加をT7 lookup1、coding累計21として記録する。新たな原典/実機の未確定事項はなく、native queue実機統合は親へ残す
+
+## D32: T7のOS行列と共有完了核の反証を記録する
+- 背景: queue peer7/private2を追加し、既存service lateCPU回帰も同じfinish_typedを通す。author追加探索0、Phase/probeのroot補足1だけでcoding累計21を維持する
+- 決定: Linux/Windowsはpure178/client273/同30 compiled Node無し273、必要examples/両feature clippy成功、Linuxfmt/pure/workspace check成功。独立taskcheck R1は0件。8変異はexact1testのbehavioral failureで全検出し、sourceを全復元した。期限変異は共通境界のpostcheckとguard最終checkの両方を迂回させ、queue/serviceそれぞれの実decoder closureによる遅延で反証した
+- 理由・代替案: 同じ不変条件を支える二重の期限検査の片方だけを外して試験が成功しても、残る検査が働くため欠陥検出の証明にはしない。今回の変異はその境界全体を壊したときの検出であり、各個別行の独立必要性や網羅性を主張しない。通常行列とNode無し再実行・OS間の件数は重なる
+- 影響: 復元後にqueue peer7/private2とservice lateCPU1の計10をLinux通常/Node無しで再成功し、fmt/client clippyを確認してからstrict/秘密検査/local commitへ進む。Windows行列は変異前の同一原文であり、復元一致を採用する。native queue実機、PCML、正式test/reviewは未完了
