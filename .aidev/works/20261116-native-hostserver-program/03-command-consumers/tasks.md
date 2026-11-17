@@ -35,8 +35,8 @@
       対象: 新規`crates/hostserver/src/program/cl.rs`とtests、`program::definition`/`values`/`limits::CommandUnits`、`program::xml::Nodes`前後走査の無確保共有（子D17のanchor補足） — research F21、design command definition構築、architecture C6、子D2/D3
       依存: T2
       AC: AC1, AC2, AC3, AC6
-- [ ] T4: pure QCDRCMDDの二段階planと返却領域解釈を実装する。6引数/DEST0100/CMDD0100/固定37/qualified target/job CCSID、receiver8→checked available+8、offset8からreturned UTF8、長さ/終了/変化を検査する。両raw replyとtyped失敗を保持し、ChangedDefinition時に第三要求を作らない
-      対象: `crates/hostserver/src/program/definition.rs`または同owner下のretrieval module、`program::wire::{prepare_program,CallReply}`、新規tests — research F11/L7、architecture C6/C9、子D1/D2
+- [x] T4: pure QCDRCMDDの二段階planと返却領域解釈を実装する。6引数/DEST0100/CMDD0100/固定37/qualified target/job CCSID、receiver8→checked available+8、offset8からreturned UTF8、長さ/終了/変化を検査する。両raw replyとtyped失敗を保持し、ChangedDefinition時に第三要求を作らない
+      対象: `crates/hostserver/src/program/definition.rs`または同owner下のretrieval module、`program::wire::{prepare_program,CallReply,Output}`（stored prefix借用helperは子D19のanchor補足）、新規tests — research F11/L7、architecture C6/C9、子D1/D2
       依存: T2
       AC: AC1, AC2, AC3, AC6
 - [ ] T5: clientのretrieve_definition/型付き構築実行と接続内snapshotを結線する。同じguard/絶対期限でsize/full/parse/build/任意CL送信を行い、raw/cached/typed failure/dispositionを分ける。共通send直前cache invalidate、上限/connection・target・CCSID・VRM・DS分離、Refresh既定とReuseSnapshot明示、取消/受信済み後の失敗/host拒否を検証する

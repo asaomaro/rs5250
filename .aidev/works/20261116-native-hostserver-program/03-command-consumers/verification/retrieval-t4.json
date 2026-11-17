@@ -1,0 +1,308 @@
+{
+  "schema": 1,
+  "baseline_commit": "c7dda5a",
+  "scope": "T4 pure two-request definition retrieval; ordinary/features/OS/Node-free runs overlap and must not be added; no new native host execution, XML grammar/cache or composite guard claim",
+  "source_sha256": {
+    "crates/hostserver/src/program/definition_retrieval.rs": "7bf43943e44237fef0a465f9567d4739e00a91ebfa6895958f586c516bd61ae7",
+    "crates/hostserver/src/program/mod.rs": "3052d6a3f0a8d89b0217d224c2f959a1b28c4de5c5da5a2ed8043067a1135625",
+    "crates/hostserver/src/program/wire.rs": "e8ecf3c084caea2d344d08808bffb6f67543178b4ab26b622d48fd9effadc6e5",
+    "crates/hostserver/tests/program_definition_retrieval.rs": "0872b40f69748359254bc461bc77f1bdf93769a3bf0a442777a55660842b5eed",
+    "crates/hostserver/tests/program_retrieval_oracles.rs": "b0889f72c4e496309a2856c16008052f0c0377f2870c9c1aaad293dc20720c25"
+  },
+  "linux": {
+    "scope": "03-command-consumers T4 pure two-request definition retrieval; ordinary and replay are the same compiled tests, not disjoint totals",
+    "stages": [
+      {
+        "stage": "pure_examples",
+        "exit": 0
+      },
+      {
+        "stage": "pure",
+        "exit": 0,
+        "binaries": 26,
+        "passed": 162,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "pure_clippy",
+        "exit": 0
+      },
+      {
+        "stage": "fmt",
+        "exit": 0
+      },
+      {
+        "stage": "examples",
+        "exit": 0
+      },
+      {
+        "stage": "client",
+        "exit": 0,
+        "binaries": 27,
+        "passed": 234,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "clippy",
+        "exit": 0
+      },
+      {
+        "stage": "pure_check",
+        "exit": 0
+      },
+      {
+        "stage": "workspace_check",
+        "exit": 0
+      }
+    ],
+    "node_free": {
+      "executables": 27,
+      "passed": 234,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "windows": {
+    "stages": [
+      [
+        "pureexamples",
+        "0"
+      ],
+      [
+        "pureclippy",
+        "0"
+      ],
+      [
+        "pure",
+        "0"
+      ],
+      [
+        "examples",
+        "0"
+      ],
+      [
+        "clippy",
+        "0"
+      ],
+      [
+        "client",
+        "0"
+      ]
+    ],
+    "pure": {
+      "binaries": 26,
+      "passed": 162,
+      "failed": 0,
+      "ignored": 0
+    },
+    "client": {
+      "binaries": 27,
+      "passed": 234,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free": {
+      "binaries": 27,
+      "passed": 234,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free_executables": 27
+  },
+  "mutations": {
+    "planned": 12,
+    "detected": 12,
+    "source_restored": true,
+    "scope": "One reversible retrieval/prefix invariant at a time; only behavioral test failures count; not exhaustive rule coverage",
+    "results": [
+      {
+        "mutation": "target_uses_wrong_ccsid",
+        "file": "definition_retrieval.rs",
+        "test_binary": "program_retrieval_oracles",
+        "test": "retrieval_target_uses_job_ccsid_but_format_literals_use_fixed_37",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "format_uses_wrong_ccsid",
+        "file": "definition_retrieval.rs",
+        "test_binary": "program_retrieval_oracles",
+        "test": "retrieval_target_uses_job_ccsid_but_format_literals_use_fixed_37",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "error_provided_invented",
+        "file": "definition_retrieval.rs",
+        "test_binary": "program_definition_retrieval",
+        "test": "initial_request_is_six_exact_parameters_with_fixed_formats_and_original_output_index",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "receiver_extra_eight_removed",
+        "file": "definition_retrieval.rs",
+        "test_binary": "program_definition_retrieval",
+        "test": "full_request_uses_available_plus_eight_and_returned_is_only_the_xml_length",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "size_returned_nonzero_accepted",
+        "file": "definition_retrieval.rs",
+        "test_binary": "program_definition_retrieval",
+        "test": "invalid_empty_overflow_and_lowered_size_caps_retain_the_first_raw_reply",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "size_xml_cap_removed",
+        "file": "definition_retrieval.rs",
+        "test_binary": "program_definition_retrieval",
+        "test": "xml_cap_is_body_only_and_applies_to_both_the_hint_and_the_final_returned_region",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "full_xml_cap_removed",
+        "file": "definition_retrieval.rs",
+        "test_binary": "program_definition_retrieval",
+        "test": "xml_cap_is_body_only_and_applies_to_both_the_hint_and_the_final_returned_region",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "changed_shortage_ignored",
+        "file": "definition_retrieval.rs",
+        "test_binary": "program_definition_retrieval",
+        "test": "changed_means_proven_receiver_shortage_and_other_bad_dimensions_do_not_retry",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "partial_cdml_accepted",
+        "file": "definition_retrieval.rs",
+        "test_binary": "program_definition_retrieval",
+        "test": "fitting_available_with_unreturned_cdml_is_a_typed_dimension_failure",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "output_argument_index_ignored",
+        "file": "definition_retrieval.rs",
+        "test_binary": "program_definition_retrieval",
+        "test": "host_refusal_and_wrong_mapping_remain_separate_from_local_utf8_failure",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "short_receiver_accepted",
+        "file": "definition_retrieval.rs",
+        "test_binary": "program_definition_retrieval",
+        "test": "invalid_empty_overflow_and_lowered_size_caps_retain_the_first_raw_reply",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "unknown_prefix_exposed",
+        "file": "wire.rs",
+        "test_binary": "program_retrieval_oracles",
+        "test": "stored_prefix_never_exposes_unknown_output_as_interpreted_content",
+        "exit": 101,
+        "behavioral_test_failed": true
+      }
+    ]
+  },
+  "restored": [
+    {
+      "stage": "restored_retrieval_oracles",
+      "exit": 0
+    },
+    {
+      "stage": "fmt",
+      "exit": 0
+    },
+    {
+      "stage": "restored_windows_retrieval_oracles",
+      "exit": 0
+    }
+  ],
+  "initial_observation": {
+    "before_partial_fix_linux": {
+      "scope": "03-command-consumers T4 pure two-request definition retrieval; ordinary and replay are the same compiled tests, not disjoint totals",
+      "stages": [
+        {
+          "stage": "pure_examples",
+          "exit": 0
+        },
+        {
+          "stage": "pure",
+          "exit": 0,
+          "binaries": 26,
+          "passed": 161,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "stage": "pure_clippy",
+          "exit": 0
+        },
+        {
+          "stage": "fmt",
+          "exit": 0
+        },
+        {
+          "stage": "examples",
+          "exit": 0
+        },
+        {
+          "stage": "client",
+          "exit": 0,
+          "binaries": 27,
+          "passed": 233,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "stage": "clippy",
+          "exit": 0
+        },
+        {
+          "stage": "pure_check",
+          "exit": 0
+        },
+        {
+          "stage": "workspace_check",
+          "exit": 0
+        }
+      ],
+      "node_free": {
+        "executables": 27,
+        "passed": 233,
+        "failed": 0,
+        "ignored": 0
+      }
+    },
+    "root_partial_case_red": {
+      "exit": 101,
+      "behavioral_test_failed": true
+    },
+    "scope": "Initial green was not adopted for final source; new partial-CDML case first failed, rule fixed, full final Linux and Windows matrices passed"
+  },
+  "taskcheck": [
+    {
+      "round": 1,
+      "mode": "delegated",
+      "findings": 0
+    },
+    {
+      "round": 2,
+      "mode": "delegated",
+      "findings": 0
+    }
+  ],
+  "unplanned_lookups": 1,
+  "coding_cumulative_unplanned_lookups": 14
+}

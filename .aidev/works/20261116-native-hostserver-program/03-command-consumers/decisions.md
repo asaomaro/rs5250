@@ -111,3 +111,21 @@
 - 決定: Linux/Windowsともpure151/client223/compiled Node無し223、example/clippy成功、Linux workspace client check/fmt成功。production sourceが同じ行列を採用し、変異後のtestだけの補強を含めCL14/XML oracle5を両OSで再実行、fmt再成功。14変異は最終全件behavioral failureで検出し完全復元した。最初の未知keyword変異は生存し、必須不足との交絡を分離するassertを追加した。最初から全検出したとは記さない
 - 理由・代替案: 未知dependency/range metadataを含む標準3sampleは各2freshでparse成功/build Unsupportedだった。これを利用可能と数えない。一方、単純な標準commandは実ACS getXMLとdirect CMDD0100が2freshでRAM一致し、native parse/buildも独立literalの完全修飾CLへ一致した。raw XML/本文/接続識別子は保存せず、scopeとbooleanだけをcl-t3.jsonへ残す。native取得/送信/host実行の試験ではない
 - 影響: 独立点検R1/R2は0件。R2はroot mutationを受けたtest補強のみ、productコードはR1後不変。親のnative実機/PCML/Session/UI統合・未知条件の対応は未完了のまま。T3の既存予算/所有/型/構文契約を検証した範囲で完了し、T4へ進む
+
+## D19: T4の変化検査と借用境界を具体化する
+- 背景: rootがparent designのcommand definition節と実ACS Command.refreshXML、IBM公式QCDRCMDDのreceiver/DEST0100/returned記述を開き直した。authorはsize/full availableの単純一致を要求してよいかと、既存Outputの展開済みprefix借用について停止し確認した
+- 決定: ChangedDefinitionは定義変化で本取得のreceiverが再度不足した場合とし、availableの不一致だけでは拒否しない。縮小や準備済領域へ収まる増加は、全寸法/返却領域/完全UTF8の検査に成功すれば受理する。二往復のatomic snapshotという保証を創作しない。T4の終端検査はUTF8 scalar/checked領域まで、XMLのwell-formednessはT5へ残し、末尾文字要件・trim・NUL除去を追加しない
+- 理由・代替案: 実ACSは最初8、available+8の本取得、offset8のreturnedを解釈する。実測L7のavailable=XMLbytes+8/returned=XMLbytesを同じ長さ扱いしない。Outputはcompressedのwire bodyとexpanded ownerを別に持つため、既存ownerのstored prefixだけを借りる最小helperを追加する。unknown interpretationをborrow成功へしない。headerのlogical zeroは固定stackへ補完できるが、XML本文をvirtual zeroで合成せずstored内へ限定する
+- 影響: T4対象にwire::Outputの借用helperを補足する。追加owner探索はT4 unplanned lookup 1、coding累計14。両raw replyを保持し、typed拒否を未通信Inputへしない。取得APIが行い得るCHOICEPGMと取消の完了不明はD8/D2を維持する。出所: https://www.ibm.com/docs/en/i/7.6.0?topic=q-retrieve-command-definition-qcdrcmdd
+
+## D20: 収まるreceiver内の未返却CDMLを部分成功にしない
+- 背景: T4 R1は0件、初回Linux pure161/client233/Node無し233を通過した後、rootの追加境界確認でfirst available12/full available16/returned4と本文だけを渡すと成功することを発見した。capacity20へ収まるが、full headerが示す全CDMLと返却本文が一致しない。独立testを先に足し旧実装でbehavioral failureを確認した
+- 決定: full内でreturned>0かつavailableがcapacityへ収まる場合も、returned+8とavailableが一致しなければInvalidDimensionsを返し両rawを保持する。first/full availableの同一性は要求せず、整合したfit増減を許可するD19は不変。未返却データを補完したり第三要求を送ったりしない
+- 理由・代替案: 実ACS/実測L7のbody-only returnedとheader-inclusive available、及びIBM公式QCDRCMDDの全CDML返却または本文無しという契約を組み合わせる。hostが不正headerを返した実測ではなく、通常literal回帰の反証である。rootの検出を独立指摘へ数えない
+- 影響: R2はこの1規則と追加testを新規として独立点検し0件。修正後sourceで両OS行列を検証し、修正前の初回行列は採用根拠と区別して残す。XML grammar検査・cache・実通信の責務はT5を維持する
+
+## D21: T4を検証・独立点検済みのpure入口として確定する
+- 背景: authorの通常8testにrootの固定37/target別CCSID・unknown prefix oracle2とD20の反証1を加えた。全差分をfreezeしてrootが実行した
+- 決定: 最終Linux/Windowsはpure162/client234/compiled Node無し234、必要examples/clippy合格、Linux fmt/pure check/workspace client check成功。12変異を全てbehavioral failureで検出し完全復元、通常9＋oracle2を両OSで再成功、fmt再成功。R1/R2独立点検0件、差分/strict/秘密検査後にT4をlocal commitする
+- 理由・代替案: 新規typed結果はraw replyを置き換えず、受信済み後の拒否/予算失敗も原文を保持する。Output borrowは既存展開ownerのlifetimeへ結び、wire body/actual/declared/virtual suffixを区別する。refusalとtyped errorを未通信の失敗へ丸めない
+- 影響: verification/retrieval-t4.jsonにsource hashと範囲を固定する。これはpure二段階planの検証でありnative取得の実機統合、XMLgrammar/cache/一つの取消guardはT5、親の全受入れ基準判定は後続へ残す。追加lookupはD19の1だけ、coding累計14

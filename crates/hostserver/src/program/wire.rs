@@ -591,7 +591,7 @@ pub struct Output<'a> {
     raw: &'a [u8],
     descriptor: &'a OutputDescriptor,
 }
-impl Output<'_> {
+impl<'a> Output<'a> {
     /// Identify the original argument rather than treating output ordinal as argument index.
     pub fn argument_index(&self) -> usize {
         self.descriptor.mapping.index
@@ -623,6 +623,20 @@ impl Output<'_> {
     /// Borrow original body bytes, without confusing RLE bytes with expanded contents.
     pub fn expose_body(&self) -> &[u8] {
         &self.raw[self.descriptor.body.clone()]
+    }
+    /// Borrow interpreted stored bytes without materializing a logical zero suffix.
+    /// RLE returns the existing expanded owner; raw compressed bytes remain expose_body's responsibility.
+    pub fn expose_stored_prefix(&self) -> Result<&'a [u8]> {
+        if self.descriptor.interpretation != Interpretation::Supported
+            || self.descriptor.actual.is_none()
+        {
+            return Err(ErrorKind::Unsupported.into());
+        }
+        let descriptor: &'a OutputDescriptor = self.descriptor;
+        Ok(match &descriptor.expanded {
+            Some(expanded) => expanded.expose(),
+            None => &self.raw[descriptor.body.clone()],
+        })
     }
     /// Copy an interpreted output only after exact capacity admission; suffix outside the value is unchanged.
     pub fn copy_into(&self, out: &mut [u8]) -> Result<usize> {
