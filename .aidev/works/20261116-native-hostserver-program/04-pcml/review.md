@@ -24,3 +24,6 @@
 
 - T6独立点検R1/R2（各0件）: HEAD1420e48以降のexecute_pcml・export/Phase/probe対同期とprivate/公開/独立peer試験を別コンテキストで実読。R1の最終固定形式は再送で確認し、R2は別reviewerが累積Budget/入力owner/guard/cacheの既存ownerも点検した。rootは両OS検証と10種exact1行動反証/復元を所有し、原典照合を委譲しない
 - T6 root5観点: 要件はAC1〜6のうちPCML接続consumerの範囲、価値はnative値から同じ認証済み会話への一要求、正確性は型拒否と会話失敗/RC/disposition/再利用/絶対期限/取消、規約は消去owner/固定fmt/先行予算/Node非依存、検証品質は同じsocket counterとEOF/生raw/実allocation消去を別々に確認した。通常実行/compiled replay/変異は重複するため足し合わせず、実機/GUI/実send-stallへ広げない
+
+- T7 R1 delegated: [should] smokeのpcml_nativeに事前build案内を追加する — 根拠: .aidev/config.yml:4、AGENTS.mdの起動確認手順 [conv:-]。findings1を修正前にCLI reportし、AGENTS/専用referenceへ明示buildを追加。R2はCHECK ok/FINDINGS0で解消を確認
+- T7 root5観点: 要件はPCMLの公開契約/例/対応限界、価値は新native Rust利用者が旧JSを介さず入力からprepare/同接続APIへ到達できること、正確性は実API照合と両feature mainの完全JSON検査、規約はNode不要/架空値/秘密非露出/原典の独自表現、保守性は専用referenceへ集約し既存2文書をlink同期することを点検した。formal cross/test/reviewは別ゲートのまま保持する

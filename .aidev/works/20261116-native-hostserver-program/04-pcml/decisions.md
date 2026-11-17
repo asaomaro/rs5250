@@ -245,3 +245,10 @@
 - 補正: private試験のborrow viewの再利用はgraphから取り直し、Clone APIを追加しない。初回public試験1件はsynthetic rootを含むnode_countと出力root数を混同して失敗したため、出力roots().count()を検査するよう直した。製品の挙動修正と混同しない
 - 点検: delegated R1/R2はいずれもCHECK ok/FINDINGS0。rootは正確性（guard/期限/予算/分類）、規約（消去owner/秘匿fmt/pure依存維持）、要件（T6の接続consumer範囲）、価値（native PCMLを既存認証会話から利用）、リスク（peerと実機/GUIを分離）の5観点を点検した。正式review/crossの代替ではない
 - 検証: 最終OS結果/原文hash/10変異の詳細はverification/t6-verification.jsonへ記録する。実機は本taskで実行せず子05/親統合へ引き継ぎ、macOSは実機がなく未確認。T6追加探索0、coding累計22。strict/明示stage/秘密検査/local commit/clean確認後、T7へ継続する
+
+## D41: 公開PCML契約と実行可能なnative例を同期する
+- 決定: native-pcml.mdへ対応grammar/型/寸法/usage/VRM/offset/parseorderと情報損失例外D36、値/予算/消去/期限/失敗分類の契約を集約する。既存program-values/client referenceの「PCML未実装」を現在のpure/client APIへ同期し、任意stdin probe/実機/上位UIは後続のまま区別する
+- 例: pcml_nativeは独自のfictional SAMPLEとI32入力からpure prepareまで実行し、固定keyの数値metadataだけを出す。mainはsocket/runtime/hostを作らない。client featureのexecute_sampleは既存の認証済みCommandClientを受け、schemaより短い結果lifetimeで型検査される。Node/Java依存や旧値互換は追加しない
+- 点検: internal inventoryはT1〜6のXML/値/program/service/guard/cache交差に追加必須回帰の具体的欠落を見つけなかった。既存T5/T6の独立oracleを根拠にし、実装を写すだけの新unit testは足さない。実例mainをpure/client両buildからNode無しで実行し、JSON全4keyと期待数値を検査する
+- 修正: T7独立R1のshould1（smokeに追加したexampleの事前build案内が無い）はreport後、AGENTSと専用referenceへ明示buildを加えて補正した。R2は0件。AGENTSの対象外ownerへ戻った追加探索1を記録し、coding累計23とする。初回例のBox errorへのErrorKind変換E0277はProgramErrorへ変換して修正し、製品不具合/行動変異へ数えない
+- 限界: pure/compiler/peerの証拠をnative liveやGUIへ広げず、schema/返却の明示borrow後の公開、全caller/OSコピー、OOM abort、同期CPU即時中断を保証しない。T7の正式crossと子test/reviewはtaskcheckとは別に実施し、その後子05へ進む

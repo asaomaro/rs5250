@@ -1,6 +1,6 @@
 # Native programの値と事前検査
 
-`ts5250_hostserver::program` はpureな名前・能力・引数・値・要求/返信planの契約です。送受信は任意の`client` featureの`CommandClient`が所有し、pure層はsocketを持ちません。値変換だけのためにruntimeを起動しません。定義XML/CDML・typed CL・RCVM0200 message queueもpure planとして使えます。PCMLのcompile/実行とUIへの結線は後続です。
+`ts5250_hostserver::program` はpureな名前・能力・引数・値・要求/返信planの契約です。送受信は任意の`client` featureの`CommandClient`が所有し、pure層はsocketを持ちません。値変換だけのためにruntimeを起動しません。定義XML/CDML・typed CL・RCVM0200 message queueもpure planとして使えます。[PCMLのcompile・native値・同接続実行](native-pcml.md)も利用でき、UIへの結線は後続です。
 
 `names` は大文字ASCIIの厳密なobject名とlibrary選択、program/service/command/queue別の用途型を持ちます。暗黙のuppercase、trim、切詰めはありません。procedureは明示CCSIDでstrict変換し、本文のNULとencoded内部NULを拒否して、1..255byteの後ろに終端を1byte追加します。内容は明示borrowでのみ取り出し、Debug/Displayは伏せます。
 
@@ -149,6 +149,6 @@ countで全制約/文字変換/UTF16 unit数/出力長を検査してからexact
 
 returnedの全域が既存prefix又はRLE展開領域にあればborrowだけです。末尾の合法NULがlogical zero suffixへ入る場合は、全寸法を検査してreturned byte数だけを先課金し、消去imageへcopy/zero補完します。receiver全capacityを複写しません。image予算のtyped拒否でもrawを失いません。partialを空文字へ変えず、Text欠落をDataで補いません。Removeの返却keyはInvalidated、Same/Oldはhost keyのままです。
 
-clientによるlocal期限、1回だけの送信、cache無効化と結果の接続dispositionは[queue受信の手順](native-hostserver-client.md#message-queue受信)を参照してください。これらpure/loopback契約をnative実機・PCML・新probe・UIの完了へ読み替えません。
+clientによるlocal期限、1回だけの送信、cache無効化と結果の接続dispositionは[queue受信の手順](native-hostserver-client.md#message-queue受信)を参照してください。これらpure/loopback契約をnative実機・新probe・UIの完了へ読み替えません。PCMLのpure/client契約と検証範囲は[専用reference](native-pcml.md)で区別します。
 
 PCML の `prepare` は、入力を作ったときの `Budget` と独立に、保持中の入力 arena と Text／Raw／Decimal の capacity、node 数と depth を呼出し側の予算へ再検査します。同じ予算を渡した場合も容量を保守的に再課金します。共有 schema の所有量や、既に解放した構築途中の配列はこの再検査に含めません（`20261116-native-hostserver-program/04-pcml` D29）。

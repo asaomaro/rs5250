@@ -1,5 +1,6 @@
 # 新しい製品経路はRust単独HTTPとnative TauriをNode無しPATHで検証する
 smokeCommands:
   - python3 scripts/native-smoke.py
+  - /usr/bin/env PATH=/no-node-runtime target/debug/examples/pcml_native
   - /usr/bin/python3 scripts/scs-html-native.py --fixture-binary target/debug/examples/scs_html_fixture
 tracker: none

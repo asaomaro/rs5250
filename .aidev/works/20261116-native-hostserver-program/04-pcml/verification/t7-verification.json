@@ -1,0 +1,176 @@
+{
+  "scope": "04-pcml T7 compiled fictional pure example, client compile surface, public contracts and smoke prerequisites; no live host, full GUI or overall migration completion. Replays repeat the same tests.",
+  "baseline": "e2cf0d7",
+  "source_sha256": {
+    "AGENTS.md": "42fbcb945c401bf352a3a49c5e7de80dd9dd0cf79dc911609530c97757fb3574",
+    ".aidev/config.yml": "80fb53a356d386fa5fc10ae10fcc5791c1bd5764adecfb79ae40d9c4e4485bc3",
+    "docs/reference/native-pcml.md": "eb4f2c8f8c5db4a24f92e9ce28063b7513b8569d8f1da66f7c7bf52e40a6a6ef",
+    "docs/reference/native-program-values.md": "7a3ebfd96c2704a4e4b9d785f9901ab8cac3d7850423e608d689e8dddf42be28",
+    "docs/reference/native-hostserver-client.md": "eff71d88e035bdf1ba979100453410424130a63f1d9506843045b85b7b10be15",
+    "crates/hostserver/examples/pcml_native.rs": "aa8e386fe321a3c47faa989888e9ae60f56a62b40f849e9e286a05db87f725be"
+  },
+  "linux": {
+    "scope": "04-pcml T7 compiled native PCML example and public contracts; ordinary and replay are the same compiled tests, not disjoint totals",
+    "stages": [
+      {
+        "stage": "pure_examples",
+        "exit": 0
+      },
+      {
+        "stage": "pure",
+        "exit": 0,
+        "binaries": 40,
+        "passed": 305,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "pure_clippy",
+        "exit": 0
+      },
+      {
+        "stage": "fmt",
+        "exit": 0
+      },
+      {
+        "stage": "examples",
+        "exit": 0
+      },
+      {
+        "stage": "client",
+        "exit": 0,
+        "binaries": 41,
+        "passed": 415,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "clippy",
+        "exit": 0
+      },
+      {
+        "stage": "pure_check",
+        "exit": 0
+      },
+      {
+        "stage": "workspace_check",
+        "exit": 0
+      }
+    ],
+    "example_runs": [
+      {
+        "feature": "pure",
+        "exit": 0,
+        "node_free": true,
+        "result": {
+          "prepared": true,
+          "arguments": 2,
+          "frame_bytes": 71,
+          "network": false
+        }
+      },
+      {
+        "feature": "client",
+        "exit": 0,
+        "node_free": true,
+        "result": {
+          "prepared": true,
+          "arguments": 2,
+          "frame_bytes": 71,
+          "network": false
+        }
+      }
+    ],
+    "node_free": {
+      "executables": 41,
+      "passed": 415,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "windows": {
+    "node_free_example_runs": [
+      "pureexamples",
+      "examples"
+    ],
+    "stages": [
+      [
+        "pureexamples",
+        "0"
+      ],
+      [
+        "pureclippy",
+        "0"
+      ],
+      [
+        "pure",
+        "0"
+      ],
+      [
+        "examples",
+        "0"
+      ],
+      [
+        "clippy",
+        "0"
+      ],
+      [
+        "client",
+        "0"
+      ]
+    ],
+    "pure": {
+      "binaries": 40,
+      "passed": 305,
+      "failed": 0,
+      "ignored": 0
+    },
+    "client": {
+      "binaries": 41,
+      "passed": 415,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free": {
+      "binaries": 41,
+      "passed": 415,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free_executables": 41
+  },
+  "fresh_target_example": {
+    "initial_target_empty": true,
+    "explicit_example_build_exit": 0,
+    "node_free_run_exit": 0,
+    "result": {
+      "prepared": true,
+      "arguments": 2,
+      "frame_bytes": 71,
+      "network": false
+    }
+  },
+  "taskcheck": {
+    "mode": "delegated",
+    "round_1": {
+      "should": 1,
+      "finding": "missing explicit example prerequisite in the smoke build instructions"
+    },
+    "round_2": {
+      "findings": 0
+    }
+  },
+  "initial_failures": [
+    "Example ErrorKind did not implement std::error::Error for Box conversion (E0277); map to ProgramError before propagation. No library API change.",
+    "Two Windows process launches failed with WSL UtilAcceptVsock accept4 failed 110 before a Cargo stage began. WSL_INTEROP current bridge health succeeded, then the same Windows matrix ran through that bridge."
+  ],
+  "new_regression_tests": 0,
+  "mutation": "No new product rule or regression fix in T7; prior T1-T6 mutation evidence remains distinct. The compiled example executes under both features and absent Node PATH, not merely its zero-test harness.",
+  "unplanned_lookups": {
+    "task": 1,
+    "coding_cumulative": 23
+  },
+  "formal_cross_test_review": "separate subsequent gates",
+  "live_host": "not executed",
+  "macos": "no hardware, unverified"
+}

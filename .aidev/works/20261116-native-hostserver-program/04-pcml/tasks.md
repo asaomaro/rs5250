@@ -49,7 +49,7 @@ XXE/禁止構造は共通XMLを使う境界でも確認し、深さ/node/edge/�
       対象: `crates/hostserver/src/client/command.rs`と同owner新規private pcml child、client export/Phaseと既存probe phase名の対同期、`program::pcml`、新規client PCML tests — architecture C8/C9/C10、既存finish_typed/OperationGuard、design PCML consumer
       依存: T5
       AC: AC1, AC2, AC3, AC4, AC5, AC6
-- [ ] T7: PCMLと既存program/service/XML/値/guard/cacheの交差不変条件を点検・必要な境界回帰で補強し、native公開referenceと実Rust例/対応範囲/保証限界/後続probe入口を同期する。全task後crossと正式test/reviewを別に行い、Source/pure/peer/native実機の証拠範囲を混同しない
+- [x] T7: PCMLと既存program/service/XML/値/guard/cacheの交差不変条件を点検・必要な境界回帰で補強し、native公開referenceと実Rust例/対応範囲/保証限界/後続probe入口を同期する。全task後crossと正式test/reviewを別に行い、Source/pure/peer/native実機の証拠範囲を混同しない
       対象: PCML pure/client testsと該当private tests、`docs/reference/native-{program-values,hostserver-client}.md`/新規`native-pcml.md`、本子verification/review — architecture C8/C9/検証方針、parent tasks T4、子D1/D2
       依存: T6
       AC: AC1, AC2, AC3, AC4, AC5, AC6

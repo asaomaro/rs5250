@@ -15,6 +15,7 @@
 | `CommandClient::open` | Command用Connectionを消費し、同じ認証済みsocketで属性交換する |
 | `CommandClient::run_command` / `call_program` / `call_service` | preflight、通常counter、単一会話guard、完全なterminal返信と型解釈を一つの期限で扱う |
 | `retrieve_definition` / `run_defined` | 定義のsize/full取得、型付き構築、任意CL送信を同じguardと期限へまとめる |
+| `execute_pcml` | native PCMLの事前検査、同じguard／期限／累積Budgetでの一要求とraw／typed結果 |
 | `receive_message` | 明示queue/key/wait/actionによる1回のQMHRCVMとraw/typed結果 |
 
 TLSは`TlsTrust::from_der`へ明示CAを渡し、元hostの名前/IP SAN・鎖・時刻をrustlsで検証します。CRL/OCSPの失効照会は設定していません。検証off/custom verifier/平文fallback/OS trustや秘密設定の自動探索はありません。最初のpeer IPを属性/mapper/service間で固定し、TLS検証名は元hostを維持します。
@@ -81,7 +82,11 @@ CommandClientの業務操作はpreflight前に絶対期限と操作用Budgetを�
 
 絶対期限は送受信・同期decode・型解釈・最後のReady復帰まで共有します。guardのdropでlocal socketを閉じます。同期CPU処理の即時中断は保証しませんが、その処理が遅れて完了しても期限後にReadyへ戻しません。owned command文字列は`run_command`呼出し時に消去ownerへ入り、未pollのfuture破棄や早期拒否でも消去します。callerが持つ別コピーは保証外です。
 
-1要求1terminalで、余分な返信を継続返信として収集しません。古い相関の余分なframeを次の要求のreadで検出した場合、その次の要求は既に送信され得ます。閉じた後に成功・未実行を推定したり、自動で同じ要求を再送したりしません。定義取得は明示した2要求、queueは1要求です。PCML、業務probe入力拡張、HTTP/MCP/設定/UIへの結線は未実装の別責務です。
+1要求1terminalで、余分な返信を継続返信として収集しません。古い相関の余分なframeを次の要求のreadで検出した場合、その次の要求は既に送信され得ます。閉じた後に成功・未実行を推定したり、自動で同じ要求を再送したりしません。定義取得は明示した2要求、queueは1要求です。PCMLも同じ一要求経路を使います。業務probe入力拡張、HTTP/MCP/設定/UIへの結線は未実装の別責務です。
+
+## PCMLの同接続実行
+
+`execute_pcml(CompiledProgram, InputValues, MessageOption)`は現在の認証能力と操作上限でprepareし、元入力を応答待機まで保持せず、既存guardで通常program／service要求を一つ送ります。raw受信とtyped解釈も同じ累積Budgetと絶対期限の内側です。`PcmlOperationReply`のdisposition／deliveryと、`reply().value_result()`のNone／typed拒否／全成功を別々に確認します。型解釈に失敗しても元rawを保持し、再送しません。[対応範囲・Rust例・保証限界](native-pcml.md)を参照してください。
 
 ## 定義取得、型付きCL、接続内snapshot
 
