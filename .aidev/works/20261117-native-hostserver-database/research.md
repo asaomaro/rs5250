@@ -360,3 +360,11 @@ rootがactual DBExtendedData.getIndicator、JDServerRow.isNull/isDataMappingErro
 `verification/source-row-indicators.json`。own independent synthetic origin7、1row/1column/indicator幅2/row幅4のheaderを検査し、actual DBExtendedData overlay/getterとJDServerRow両predicateへ全65,536bit patternを2fresh JVMで通した。各runでgetter全signed値一致、Source null predicate2件・mapping predicate1件・non-null65,534件が一致した。実ホストの非0一般indicator出力は未確認で、全値のhost意味を測定したものではない。既存F27/F43の実機0/-2とF9のNULLを別のhost観測とする。
 
 T6のnativeはspan/column/capを先に検査した後、-1をNull、-2をMappingError、それ以外をknown decode/Unsupportedへ分岐する。元signed indicatorをexplicit accessorで保持し0へ補完せず、-5/-7をoutputから入力操作へ変換しない。rootの「0/-1/-2以外は不正として拒否」案は原典に反するので実装前に撤回した。
+
+### F45: SQL固定部40byteは共通header20＋SQL template20である
+
+02着手前にrootがactual DBBaseRequestDS.initialize/lock/unlock/write、DBSQLRequestDS constructor、DBBaseReplyDS.parse/getters、DBReplyRequestedDSを再直読した。要求はtemplate-length fieldを20としparameter開始offset40、返信も共通20＋SQL固有20でCP開始40。親F2/F3は正しいがarchitecture C3の「40byte template」という語は誤解を招くため訂正する。40byteを共通headerの後へ足して60byte固定部にしてはならない。
+
+`verification/source-fixed-header.json`。own synthetic helperでactual empty DBSQLRequestDSを書き出す経路と、独立40byte replyをactual parse/getterへ渡す経路を2fresh JVMで確認した。empty request総長40/template-length20/CPcount0、request bitmap/RPB三位置/based-on ORS/descriptor、reply template-length20/error class offset34/signed RC36が一致した。reply offset30はgetReturnDataFunctionIdが読む位置であり、result数と推定しない。getterのsynthetic値はhostのecho規則を証明せず、nonce/correlationのネットワーク確認でもない。
+
+Source同梱コード/コメントは移さず、構造/定数/byte位置だけを持ち帰る。既存wire::Header/FrameViewの共通20byte契約を使い、SQLの追加20byteを新moduleで解釈する。

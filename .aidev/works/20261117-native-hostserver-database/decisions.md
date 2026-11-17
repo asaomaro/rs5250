@@ -168,3 +168,9 @@
 - 決定: 親T1だけを完了とし、02-wire-formatsのscope内tasksへ進む。Native numeric/error/limits/value/temporal/cellとraw/containerを所有元から使い、旧Nodeのwire/設定/API互換を作らない
 - 留保: SQL wire/client/LOB/transaction/cancel/新probe、親統合/実機/全workspace最終回帰/Windows GUIは未完了。既存program親D18のcurrent snapshot再確認とGUI留保も維持し、SQL子の合格へ読み替えない
 - 影響: child01のtest-result/walkthroughが02への契約・未検証の引継ぎ。formal記録をlocal commit/clean後に次子を開始し、途中push/PRをしない
+
+## D26: 02着手前にSQL templateの単位を原典へ戻す
+
+- 背景/証拠: architecture C3の「40byte template」はF2の「共通20＋template20」と不一致。rootのactual initialize/parse直読とSource2freshの独立request write/reply synthetic getter（F45）で、template20/CP開始40を再確認した
+- 決定: C3の誤表現を取消線で残し、共通20＋SQL20へ訂正する。新規wire codecが共通headerへ40を追加する案を採らない。reply+30のgetter名をresult count/host echoへ推測しない
+- 影響: wire child02のtasks/fixtureへ正確な単位を渡す。owner/台帳/取消構造や子scopeは変えず、過去のarchitecture独立R2を今回の訂正確認済みと遡及しない。子実装/正式reviewで実byte oracleを確認する

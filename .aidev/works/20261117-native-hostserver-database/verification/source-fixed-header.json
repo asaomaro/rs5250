@@ -1,0 +1,45 @@
+{
+  "scope": "Source synthetic request write plus reply parse/getters fixed header units in two fresh JVMs; no host/native SQL claim",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "exit": 0,
+      "stderr_empty": true,
+      "ok": true,
+      "closed_metadata": {
+        "ok": true,
+        "network_used": false,
+        "common_header_bytes": 20,
+        "sql_template_bytes": 20,
+        "parameter_start": 40,
+        "request_empty_frame_bytes": 40,
+        "request_template_length_field": 20,
+        "reply_template_length_field": 20,
+        "reply_function_getter_offset": 30,
+        "reply_class_offset": 34,
+        "reply_signed_return_code_offset": 36,
+        "native_sql_verified": false
+      }
+    },
+    {
+      "fresh_run": 2,
+      "exit": 0,
+      "stderr_empty": true,
+      "ok": true,
+      "closed_metadata": {
+        "ok": true,
+        "network_used": false,
+        "common_header_bytes": 20,
+        "sql_template_bytes": 20,
+        "parameter_start": 40,
+        "request_empty_frame_bytes": 40,
+        "request_template_length_field": 20,
+        "reply_template_length_field": 20,
+        "reply_function_getter_offset": 30,
+        "reply_class_offset": 34,
+        "reply_signed_return_code_offset": 36,
+        "native_sql_verified": false
+      }
+    }
+  ]
+}

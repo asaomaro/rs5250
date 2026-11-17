@@ -42,7 +42,7 @@ Program固有Value/ValueType/limits/text paddingはProgramに残す。SQL専用�
 
 ### C3: pure `database::{wire,attributes,rle,diagnostic}`
 
-requestは40byte templateと方向/operationごとのCP builder、replyは2800 template＋順序付きTLV view。`RequestPlan`はpreflightでencoded length/CP数を数え、secret requestを確保して相関0でencodeする。clientがchecked correlationを決めて固定位置をpatchするだけで、lease後のallocationをしない。既存begin_exchange factoryはpreencoded ownerを渡すclosureとして使える。
+~~requestは40byte template~~。request/replyの固定部は共通header20byte＋SQL template20byte（parameter開始40、F2/F3/F45）。方向/operationごとのCP builderとreply ID0x2800の順序付きTLV viewを分ける。`RequestPlan`はpreflightでencoded length/CP数を数え、secret requestを確保して相関0でencodeする。clientがchecked correlationを決めて固定位置をpatchするだけで、lease後のallocationをしない。既存begin_exchange factoryはpreencoded ownerを渡すclosureとして使える。
 
 `ReplyEnvelope`はSecretBytes backing＋検証済みrange索引。まず物理header/CP境界/declared長/圧縮flagを検査し、必要時だけ別leaseのexpanded backingを作る。unknown CPは有界rangeとして保持し、未対応critical形式ならconsumerへUnsupportedを返す。SQLCA/message/format/data/LOBは方向ごとのCP判定で混同しない。SQLCA短形/複数診断は明示enum、必要fieldを欠く短形をfullとして読まない。
 
