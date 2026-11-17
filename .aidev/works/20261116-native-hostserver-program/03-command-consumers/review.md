@@ -15,3 +15,7 @@
 - T4 R1 delegated: CHECK: ok / FINDINGS: 0。c7dda5aからの二段階retrieval plan/両raw保持、Outputのstored prefix借用、通常8・root oracle2だけを内部点検。原典/実機/OS実行はrootが担当
 - T4 R2 delegated: CHECK: ok / FINDINGS: 0。rootが見つけた収まるreceiver内の未返却CDMLをtyped成功にする境界について、full returned+8/availableの1規則と独立testを新規として点検した。旧実装でbehavioral red確認済み。rootの発見を独立指摘へ算入しない
 - T4 root: 正確性（6引数/二往復/長さ域/UTF8/圧縮/原文借用）、規約（累積予算/消去所有/原典の事実/移行コード無し）、要件（raw保持とtyped失敗・自動第三要求無し）、価値（次の単一guard consumerへ渡せるplan）、リスク（T4 pure試験をnative実行やXMLgrammar/cache成功へ広げない）を確認。正式test/reviewは別途行う
+- [must][conv:-] T5 R1 delegated: client/command/definition.rsのfinish_definedが元ClArgumentをCL返信待機まで保持していた。parent architecture「一回の通信要求」の元入力所有drop契約に反する / 対応: frame準備直後にdrop(arguments)。peerが返信を保留中、実deallocation直前の消去を観測するroot回帰を追加し旧版red→修正版greenを確認した
+- T5 R2 delegated: CHECK: ok / FINDINGS: 0。元入力dropと保持中future/実peerによるerasure回帰、同箇所のif-let chain整形だけを再点検。R1のmustは修正済み、正式reviewの指摘件数へ混ぜない
+
+- T5 root: 正確性（同じguard/期限/予算、rawとtyped、最後の要求delivery）、規約（元入力消去/原典の事実/先課金/秘密非露出）、要件（取得/構築/再利用と失敗分類）、価値（後続consumerが使える接続入口）、リスク（cached-onlyとremote受信、Sourceとnative実機、Arc/OSの保証限界）を確認。正式reviewへT5の指摘1件を再計上しない

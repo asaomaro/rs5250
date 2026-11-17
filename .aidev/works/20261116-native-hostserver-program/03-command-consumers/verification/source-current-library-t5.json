@@ -1,0 +1,61 @@
+{
+  "scope": "ACS getXML and direct QCDRCMDD in two fresh JVMs; current library changed only on the dedicated Command job, original restored and read back; raw XML/job/library identifiers stayed in RAM; no native execution or latency claim",
+  "runs": [
+    {
+      "repetition": 1,
+      "exit_code": 0,
+      "rows": [
+        {
+          "kind": "current_library_metadata",
+          "ok": true,
+          "source_direct_equal": true,
+          "same_private_job": true,
+          "representation": "star_current",
+          "literal_command_route": true,
+          "literal_program_route": true,
+          "current_library_remained_standard": true,
+          "command_route": false,
+          "program_route": false
+        },
+        {
+          "kind": "restore_and_close",
+          "ok": true,
+          "original_library_restored": true,
+          "local_close": true
+        }
+      ]
+    },
+    {
+      "repetition": 2,
+      "exit_code": 0,
+      "rows": [
+        {
+          "kind": "current_library_metadata",
+          "ok": true,
+          "source_direct_equal": true,
+          "same_private_job": true,
+          "representation": "star_current",
+          "literal_command_route": true,
+          "literal_program_route": true,
+          "current_library_remained_standard": true,
+          "command_route": false,
+          "program_route": false
+        },
+        {
+          "kind": "restore_and_close",
+          "ok": true,
+          "original_library_restored": true,
+          "local_close": true
+        }
+      ]
+    }
+  ],
+  "all_passed": true,
+  "measurement_conditions": "No concurrent Cargo/build/test; author performs internal edits only",
+  "initial_observer_failure": {
+    "exit": 1,
+    "phase": "command_and_program_routes",
+    "restore_and_close_success": true,
+    "reason": "Observer incorrectly required both Current-qualified CL routes to succeed; rerun measures success and refusal separately with literal controls"
+  }
+}

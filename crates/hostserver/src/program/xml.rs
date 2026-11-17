@@ -52,8 +52,28 @@ impl Document {
     /// Consume an erasing owner, validate/count all syntax and dimensions, then reserve and emit exactly once.
     /// XML-specific bounds are per document/element; TotalBytes is cumulative retained storage in this budget.
     pub fn parse(raw: SecretBytes, budget: &mut Budget) -> Result<Self> {
+        let stats = Self::admit(raw.expose(), budget)?;
+        Self::emit(raw, stats, budget.limits())
+    }
+    /// Copy a borrowed reply region only after syntax/count and the entire retained cost were admitted.
+    #[cfg(any(feature = "client", test))]
+    pub(crate) fn parse_copy(raw: &[u8], budget: &mut Budget) -> Result<Self> {
+        let stats = Self::admit(raw, budget)?;
+        let mut owner = Zeroizing::new(Vec::new());
+        owner
+            .try_reserve_exact(raw.len())
+            .map_err(|_| ErrorKind::AllocationFailed)?;
+        owner.extend_from_slice(raw);
+        Self::emit(
+            SecretBytes::new(std::mem::take(&mut *owner)),
+            stats,
+            budget.limits(),
+        )
+    }
+    /// Share syntax, dimension and full-cost admission; owned input and borrowed-copy input pay once.
+    fn admit(raw: &[u8], budget: &mut Budget) -> Result<Stats> {
         budget.limits().check(Resource::XmlBytes, raw.len())?;
-        let source = std::str::from_utf8(raw.expose()).map_err(|_| ErrorKind::InvalidXml)?;
+        let source = std::str::from_utf8(raw).map_err(|_| ErrorKind::InvalidXml)?;
         if !source.chars().all(xml_char) {
             return Err(ErrorKind::InvalidXml.into());
         }
@@ -74,6 +94,11 @@ impl Document {
             .and_then(|v| v.checked_add(stats.expanded))
             .ok_or(ErrorKind::Overflow)?;
         budget.charge(Resource::TotalBytes, cost)?;
+        Ok(stats)
+    }
+    /// Reserve/emit the same arenas for either already owned or admitted-copy raw input.
+    fn emit(raw: SecretBytes, stats: Stats, limits: &ProgramLimits) -> Result<Self> {
+        let source = std::str::from_utf8(raw.expose()).expect("admitted UTF8");
         let mut storage = Storage {
             nodes: Vec::new(),
             attributes: Vec::new(),
@@ -92,7 +117,7 @@ impl Document {
             .try_reserve_exact(stats.expanded)
             .map_err(|_| ErrorKind::AllocationFailed)?;
         storage.values.resize(stats.expanded, 0);
-        scan(source, budget.limits(), Some(&mut storage))?;
+        scan(source, limits, Some(&mut storage))?;
         Ok(Self {
             raw,
             nodes: storage.nodes,
@@ -722,4 +747,32 @@ fn attribute_separator(source: &str, start: usize) -> Result<()> {
         return Err(ErrorKind::InvalidXml.into());
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod copy_tests {
+    use super::*;
+    #[test]
+    fn borrowed_copy_uses_the_owned_parser_cost_once_and_keeps_independent_raw_storage() {
+        let raw = b"<R a='private&amp;value'>text</R>";
+        let mut owned_budget = Budget::new(ProgramLimits::default());
+        let owned = Document::parse(SecretBytes::new(raw.to_vec()), &mut owned_budget).unwrap();
+        let cost = owned_budget.used(Resource::TotalBytes);
+        let mut copied_budget = Budget::new(ProgramLimits::default());
+        let copied = Document::parse_copy(raw, &mut copied_budget).unwrap();
+        assert_eq!(copied_budget.used(Resource::TotalBytes), cost);
+        assert!(copied.expose_raw() == owned.expose_raw());
+        assert_ne!(copied.expose_raw().as_ptr(), raw.as_ptr());
+        assert!(copied.root().attribute("a").unwrap().expose_value() == "private&value");
+        let mut limited = Budget::new(
+            ProgramLimits::default()
+                .with_limit(Resource::TotalBytes, cost - 1)
+                .unwrap(),
+        );
+        assert_eq!(
+            Document::parse_copy(raw, &mut limited).unwrap_err().kind(),
+            ErrorKind::Limit
+        );
+        assert_eq!(limited.used(Resource::TotalBytes), 0);
+    }
 }

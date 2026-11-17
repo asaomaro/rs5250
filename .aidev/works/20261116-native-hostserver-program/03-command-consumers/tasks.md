@@ -39,8 +39,8 @@
       対象: `crates/hostserver/src/program/definition.rs`または同owner下のretrieval module、`program::wire::{prepare_program,CallReply,Output}`（stored prefix借用helperは子D19のanchor補足）、新規tests — research F11/L7、architecture C6/C9、子D1/D2
       依存: T2
       AC: AC1, AC2, AC3, AC6
-- [ ] T5: clientのretrieve_definition/型付き構築実行と接続内snapshotを結線する。同じguard/絶対期限でsize/full/parse/build/任意CL送信を行い、raw/cached/typed failure/dispositionを分ける。共通send直前cache invalidate、上限/connection・target・CCSID・VRM・DS分離、Refresh既定とReuseSnapshot明示、取消/受信済み後の失敗/host拒否を検証する
-      対象: `crates/hostserver/src/client/command.rs::{ReadyCommand,OperationGuard::execute,CommandClient}`、新規definition client tests、既存`tests/client_command.rs` — architecture C9/定義再利用、design command definition、子D2
+- [x] T5: clientのretrieve_definition/型付き構築実行と接続内snapshotを結線する。同じguard/絶対期限でsize/full/parse/build/任意CL送信を行い、raw/cached/typed failure/dispositionを分ける。共通send直前cache invalidate、上限/connection・target・CCSID・VRM・DS分離、Refresh既定とReuseSnapshot明示、取消/受信済み後の失敗/host拒否を検証する
+      対象: `crates/hostserver/src/client/command.rs::{ReadyCommand,OperationGuard::execute,CommandClient}`と同ownerの補助module、`program::xml::Document`の借用copy/共通kernel（子D22のanchor補足）、`program::{definition,cl}`の実測Current selector保持/構築拒否（子D23）と`client::error::Phase`/既存probeの閉じたphase名同期、新規definition client tests、既存`tests/client_command.rs`とXML回帰 — architecture C9/定義再利用、design command definition、子D2
       依存: T3, T4
       AC: AC1, AC2, AC3, AC5, AC6
 - [ ] T6: pure QMHRCVMの入力planとRCVM0200結果を実装する。9必須/任意CCSID10、固定37、job CCSID target、key/selector/wait/action/receiver176..8MiBとD4の制約、error8、empty8/0、固定176/各returned・available/非整列status/CCSID/partialを検査する。全rawを保持し、Remove keyを無効型、Same/Oldは返却keyそのまま、本文の欠落補完や再取得無し

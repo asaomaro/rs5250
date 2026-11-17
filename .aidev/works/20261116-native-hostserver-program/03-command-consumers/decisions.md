@@ -66,8 +66,8 @@
 
 ## D11: CmdLibはliteral名前だけではない
 - 背景: T2 author freeze後、rootはlibrary-list selectorの返却形を実機へ確認した。実ACS QSYSObjectPathName(*LIBL)/Command.getXMLとdirect CMDD0100の二経路を2fresh接続でRAM内比較し全一致、CmdLibは__LIBLだった。source-definition-selector-t2.jsonへ閉じたenumだけを記録した
-- 決定: ~~D9のCmdLibも必ずnative literal名として検査する~~という適用を撤回し、正典で確認した__LIBLだけをCommandLibraryKind::LibraryListへ分類する。literalには既存borrow validatorを適用し、raw spellingは変更しない。後続builderはkindから*LIBLを構文として生成し、__LIBLをliteral名として送らない
-- 理由・代替案: Source tokenを拒否する案、underscore名を一般的に許す案、raw文字列を上書きする案はいずれも採らない。通常ObjectNameのgrammarを緩めず、protocol表現とnative型を分ける。*CURLIBでのCDML返却形は今回未確認であり、未観測の別名を創作して受け入れない
+- 決定: ~~D9のCmdLibも必ずnative literal名として検査する~~という適用を撤回し、~~正典で確認した__LIBLだけをCommandLibraryKind::LibraryListへ分類する~~（当時の対応。D23でCurrentを追加）。literalには既存borrow validatorを適用し、raw spellingは変更しない。後続builderはkindから*LIBLを構文として生成し、__LIBLをliteral名として送らない
+- 理由・代替案: Source tokenを拒否する案、underscore名を一般的に許す案、raw文字列を上書きする案はいずれも採らない。通常ObjectNameのgrammarを緩めず、protocol表現とnative型を分ける。~~*CURLIBでのCDML返却形は今回未確認であり~~（D23で実測確定）、未観測の別名を創作して受け入れない
 - 影響: rootが初回Linux検証後に最小修正と独立selector oracle1testを追加した。初回はpure成功後、clippy collapsible_if1で停止した事実を保持し、修正後に行列を再実行する。T2の追加lookupはselector表現1を加えて3、coding累計4。これはtaskcheck前のroot一次照合であり独立指摘へ加算しない
 
 ## D12: 未知subtree内の既知綴りへ権限を与えない
@@ -129,3 +129,33 @@
 - 決定: 最終Linux/Windowsはpure162/client234/compiled Node無し234、必要examples/clippy合格、Linux fmt/pure check/workspace client check成功。12変異を全てbehavioral failureで検出し完全復元、通常9＋oracle2を両OSで再成功、fmt再成功。R1/R2独立点検0件、差分/strict/秘密検査後にT4をlocal commitする
 - 理由・代替案: 新規typed結果はraw replyを置き換えず、受信済み後の拒否/予算失敗も原文を保持する。Output borrowは既存展開ownerのlifetimeへ結び、wire body/actual/declared/virtual suffixを区別する。refusalとtyped errorを未通信の失敗へ丸めない
 - 影響: verification/retrieval-t4.jsonにsource hashと範囲を固定する。これはpure二段階planの検証でありnative取得の実機統合、XMLgrammar/cache/一つの取消guardはT5、親の全受入れ基準判定は後続へ残す。追加lookupはD19の1だけ、coding累計14
+
+## D22: T5のXML copyも同じ事前計数・課金kernelへ通す
+- 背景: T4は両raw replyからXMLを借りる。T5でrawを保持したまま接続内snapshotを所有するには追加XML ownerが必要だが、無予算のto_vec後にDocument::parseを呼ぶと確保前検査を満たせない。rootがDocument::parseと全CommandClient/OperationGuard APIを現物で確認した
+- 決定: crate内限定の借用入力parse入口を追加し、既存parseと同じsyntax/dimension count・raw/metadata/semantic costの事前課金・reserve/emit kernelを共有する。copy分のraw costは一度だけ計上する。公開parseの意味を変えず、unknown grammarを受理する別parserを作らない。通常操作もprepareからdecodeまで同じBudgetを保持し、複合要求では二往復とCL/typed全体を累積させる
+- 理由・代替案: raw返信を捨ててsnapshotだけ残す案はD2に反する。全XMLを多重cloneする案は秘匿/予算の所有を曖昧にする。cacheはReadyCommand内に限定し最大件数/総XML量、exact requested target/host条件、既定Refresh/明示ReuseSnapshot、business送信直前の共通invalidateを維持する
+- 影響: T5対象へxml::Documentの内部kernel共有と関連回帰を補足する。これはT5 unplanned lookup 1、coding累計15。その他公開型/返却stageの具体化はauthorの内部案を確認し記録する。cached-onlyの結果へhost受信済みというdeliveryを創作しない
+
+## D23: Current-libraryの返却形を実測し、取得とCL構築を分ける
+- 背景: T5のexact requested target照合で*CURLIBの返却形が必要になった。rootは実ACS Job.getCurrentLibrary/ProgramCall.getServerJobのbytecodeと公式CHGCURLIBを確認し、専有Command jobの元libraryをRAMへ保存してQSYSへ変更、元へ復元/read-backする観測器を作った。接続先/元library/job/XML/本文は保存しない
+- 決定: 2fresh JVMそれぞれでACS getXMLとdirect QCDRCMDDがRAM一致し、CmdLibはexact *CURLIBだった。D11の未確認/唯一selectorという現在の適用を撤回し、CommandLibraryKind::Currentを追加してraw spellingを保持する。__CURLIB等の未観測aliasは受理しない。T5はCurrent取得/照合/cache可能とする
+- 理由・代替案: 同じjobでcurrent libraryがQSYSのまま、literal QSYS/CHKOBJのCommandCall/QCMDEXCは成功し、*CURLIB/CHKOBJは両経路とも拒否された（各2fresh）。本観測を一般的なCL grammar全ての断言へ広げず、native builderではCurrent targetをUnsupportedにする。裸名/*LIBL/別literalへのfallbackは実行対象を変え得るため採らない。最初の観測器はCL両経路成功を必須にして失敗したが、restore/closeは成功。成功/拒否を独立boolで測る修正版を正式値とする
+- 影響: definition/clの最小変更と独立oracleをT5対象へ補足。source-current-library-t5.jsonに二経路/反復/元設定復元/local closeのbooleanだけを保持する。rootが一次資料/実機を所有、authorのclient/XML変更と非重複、全Cargo/fmtはauthor freeze後とする。Current selector追加探索をT5で1加え、T5合計2/coding累計16。出所: https://www.ibm.com/docs/en/i/7.4.0?topic=c-change-current-library 、実ACS Command.refreshXML/ProgramCall.getServerJob/Job.getCurrentLibrary
+
+## D24: T5の公開結果と閉じたphaseの対応を具体化する
+- 背景: authorの内部案をrootが確認した。既存Phaseの閉じたmatchを持つhostserver_client_probeも同期しなければ新しいDefinition phaseを追加できず、当初T5 anchorからの追加探索が必要だった
+- 決定: retrieve_definition/run_definedは既定Refresh、policy付き版だけ明示ReuseSnapshotを許可する。ReuseSnapshotはhit時だけ再利用、miss時は通常取得へ進みcached=false/rawありで示す。cached-onlyはNotSent、取得後のXML/target/build/予算拒否はraw keeperを持つtyped result、後続CLが実際に送られればその最後のdelivery/dispositionを使う。全段階を同guard/絶対期限内へ置く
+- 理由・代替案: 独立したpublic call_programを重ねる案は途中取消のownerを切ってしまう。guardへBudgetを渡して全prepare/decodeへ累積させ、cache invalidateは共通business request factory内で行う。counter/prepare拒否より前にcacheだけを消す必要はない。snapshotはArcで共有しraw XMLをcloneしない。新規Arcのbounded control allocationも先課金するが、stable stdのArc::newでallocator全体のOOM abortをrecoverable AllocationFailedに変換できるとは保証しない
+- 影響: DefinitionFailure/DefinitionOperationReply/DefinedOperationReply、接続内secret keyと最大16件/XML1MiB、Phase::Definitionとprobeの対応をT5の対象に含める。追加probe anchor探索を1加えてT5合計3/coding累計17。既存raw/command/program/service経路のbudget/取消回帰も同時に検証する。人物の承認が必要な製品方針変更は無い
+
+## D25: CL返信待機に元の値所有を持ち越さない
+- 背景: T5 R1の独立点検が、finish_definedのarguments scopeがCL返信awaitを囲み元値の秘密を不要に保持するmust1を検出した。rootはreport1を修正前に記録した。初回Linuxはpure164/client249成功後、client clippyのcollapsible_if2で停止した。最初の限定filterは0件選択だったため採用せず、test一覧を確認した正しいfilterでpeer9を実行した
+- 決定: CL frameを準備した直後に元argumentsをdropし、以後の送信/返信待機へ持ち越さない。構築拒否時も同じ位置で破棄する。if-let chainで同じ条件を保ちclippyも修正する。peerがCL要求を読んで返信を保留中、futureをdropせず元Stringのdeallocation直前のゼロ化を観測する回帰を追加した
+- 理由・代替案: 返信完了や取消後に消えたことだけを見るtestでは、長過ぎる保持を見逃す。独立testを旧sourceへ先に適用してbehavioral redを確認し、修正後greenにした。frame中の値は通常wire ownerが必要とするため、元値ownerと区別する。T5 R2は本修正/回帰のみを点検し0件
+- 影響: 修正前のLinux結果とclippy失敗をinitial receiptへ残し、最終sourceで両OS行列を改めて実施する。root Current oracle1にerasure回帰1を加え、通常author14と合わせ新test16となる。追加anchor探索はなくcoding累計17を維持する
+
+## D26: T5の接続consumerと保証範囲を検証結果へ固定する
+- 背景: author通常14とroot Current oracle/返信保留erasure回帰の2を加え、基準6d929eeから新test16となった。rootが全OS/Cargo/原典/実機/変異を所有し、内部実装と独立点検のみを委譲した
+- 決定: 最終Linux/Windowsはpure164/client250/同28 compiled Node無し250、両構成examples/clippy合格、Linuxfmt/pure check/workspace client check成功。18変異は全てexact1testのbehavioral failureで検出し全source復元、新16testを両OSで再成功、fmt再成功。T5 R1 must1を修正しR2は0件。strict/差分/秘密検査後にlocal commitしてT6へ進む
+- 理由・代替案: queryとCLのtyped結果、raw keepers、cache provenance、最後のinternal requestのdelivery/dispositionを分ける。同一Budget/guard/期限・外部snapshot共有・送信前invalidate・未送信拒否・元入力消去を通常loopbackで反証した。Source Current-library観測はD23の安全な専有jobだけ、native取得/CL実機の合格へ転用しない
+- 影響: verification/client-definition-t5.jsonへsource hashと失敗履歴・保証限界を固定。正式test/review、queue/PCML/新probe/親実機統合は未完了。pure依存境界を維持し、旧Node互換・移行・不正なfallback/自動再送を追加しない。codingの累計追加lookup17を維持する

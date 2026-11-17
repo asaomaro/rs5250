@@ -2,6 +2,7 @@
 //! OperationGuard returns it only after the final absolute-deadline check; cancellation never reconnects.
 //! Ownership and RC facts: 20261116-native-hostserver-program architecture C9/C10,
 //! ACS RemoteCommandImplRemote.processReturnCode (accepted warning/refusal differs from envelope support).
+mod definition;
 use super::{
     config::Deadline,
     connection::{Connection, FramedConnection},
@@ -20,6 +21,10 @@ use crate::{
             MessageOption, Nlv, PreparedRequest, ReplyPlan,
         },
     },
+};
+use definition::DefinitionCache;
+pub use definition::{
+    DefinedOperationReply, DefinitionFailure, DefinitionOperationReply, DefinitionPolicy,
 };
 use std::{error::Error as StdError, fmt, net::IpAddr, time::Duration};
 use zeroize::Zeroizing;
@@ -209,6 +214,7 @@ struct ReadyCommand {
     capabilities: Option<HostCapabilities>,
     options: CommandOptions,
     close_timeout: Duration,
+    cache: DefinitionCache,
 }
 /// An optional ready owner is the single truth for whether another public operation is possible.
 pub struct CommandClient {
@@ -230,7 +236,8 @@ impl CommandClient {
             .with_limit(Resource::FrameBytes, parts.effective_frame_cap)
             .map_err(|e| OpenError::from(program(e, phase, Delivery::NotSent)))?;
         deadline.check(phase, Delivery::NotSent)?;
-        let prepared = wire::prepare_attributes(options.nlv, &mut Budget::new(options.limits));
+        let mut budget = Budget::new(options.limits);
+        let prepared = wire::prepare_attributes(options.nlv, &mut budget);
         deadline.check(phase, Delivery::NotSent)?;
         let (_, frame) = prepared
             .map_err(|e| OpenError::from(program(e, phase, Delivery::NotSent)))?
@@ -246,7 +253,7 @@ impl CommandClient {
         let correlation = exchange.correlation();
         let raw = exchange.next_frame().await?;
         deadline.check(phase, Delivery::PossiblySent)?;
-        let decoded = wire::decode_attributes(raw, correlation, &mut Budget::new(options.limits));
+        let decoded = wire::decode_attributes(raw, correlation, &mut budget);
         // Receipt is complete only after the terminal structure was interpreted, as in H1 checked_decode.
         let delivery = if decoded.is_ok() {
             Delivery::ReplyReceived
@@ -296,6 +303,7 @@ impl CommandClient {
                 capabilities,
                 options,
                 close_timeout: parts.close_timeout,
+                cache: DefinitionCache::new(),
             }),
         })
     }
@@ -322,6 +330,7 @@ impl CommandClient {
         async move {
             let phase = Phase::Command;
             let (deadline, options, capabilities) = self.start(phase)?;
+            let mut budget = Budget::new(options.limits);
             let prepared = capabilities
                 .ok_or_else(|| ProgramError::new(P::UnsupportedCcsid))
                 .and_then(|caps| {
@@ -329,12 +338,12 @@ impl CommandClient {
                         std::mem::take(&mut *command),
                         caps,
                         messages,
-                        &mut Budget::new(options.limits),
+                        &mut budget,
                     )
                 });
             self.after_preflight(deadline, phase)?;
             let prepared = prepared.map_err(OperationError::Input)?;
-            self.execute(prepared, deadline, phase).await
+            self.execute(prepared, deadline, phase, &mut budget).await
         }
     }
     /// Prepare every name, parameter and budget before moving the ready owner into its operation guard.
@@ -346,20 +355,18 @@ impl CommandClient {
     ) -> Result<OperationReply, OperationError> {
         let phase = Phase::Program;
         let (deadline, options, capabilities) = self.start(phase)?;
+        let mut budget = Budget::new(options.limits);
         let prepared = capabilities
             .ok_or_else(|| ProgramError::new(P::UnsupportedCcsid))
-            .and_then(|caps| {
-                wire::prepare_program(
-                    name,
-                    parameters,
-                    caps,
-                    messages,
-                    &mut Budget::new(options.limits),
-                )
-            });
+            .and_then(|caps| wire::prepare_program(name, parameters, caps, messages, &mut budget));
         self.after_preflight(deadline, phase)?;
-        self.execute(prepared.map_err(OperationError::Input)?, deadline, phase)
-            .await
+        self.execute(
+            prepared.map_err(OperationError::Input)?,
+            deadline,
+            phase,
+            &mut budget,
+        )
+        .await
     }
     /// Prepare the QZRUCLSP wrapper before leasing, then keep typed interpretation inside the same operation guard.
     pub async fn call_service(
@@ -372,6 +379,7 @@ impl CommandClient {
     ) -> Result<ServiceOperationReply, OperationError> {
         let phase = Phase::Program;
         let (deadline, options, capabilities) = self.start(phase)?;
+        let mut budget = Budget::new(options.limits);
         let prepared = capabilities
             .ok_or_else(|| ProgramError::new(P::UnsupportedCcsid))
             .and_then(|caps| {
@@ -382,14 +390,20 @@ impl CommandClient {
                     modes,
                     caps,
                     service_options,
-                    &mut Budget::new(options.limits),
+                    &mut budget,
                 )
             });
         self.after_preflight(deadline, phase)?;
         let (plan, frame) = prepared.map_err(OperationError::Input)?.into_parts();
         let mut guard = OperationGuard::take(&mut self.ready, phase)?;
         let operation = guard
-            .execute(frame, plan.program_reply_plan(), deadline, phase)
+            .execute(
+                frame,
+                plan.program_reply_plan(),
+                deadline,
+                phase,
+                &mut budget,
+            )
             .await?;
         finish_service(guard, operation, deadline, phase, move |raw| {
             plan.decode(raw)
@@ -438,10 +452,11 @@ impl CommandClient {
         prepared: PreparedRequest,
         deadline: Deadline,
         phase: Phase,
+        budget: &mut Budget,
     ) -> Result<OperationReply, OperationError> {
         let (plan, frame) = prepared.into_parts();
         let mut guard = OperationGuard::take(&mut self.ready, phase)?;
-        let reply = guard.execute(frame, &plan, deadline, phase).await?;
+        let reply = guard.execute(frame, &plan, deadline, phase, budget).await?;
         if reply.disposition == ReplyDisposition::Ready {
             guard.finish(deadline, phase)?;
         }
@@ -470,12 +485,18 @@ impl<'a> OperationGuard<'a> {
         plan: &ReplyPlan,
         deadline: Deadline,
         phase: Phase,
+        budget: &mut Budget,
     ) -> Result<OperationReply, ClientError> {
         let ready = self.ready.as_mut().expect("owned operation guard");
+        let cache = &mut ready.cache;
         let mut exchange = ready
             .framed
             .begin_exchange(
-                move |correlation| Ok(frame.bind(correlation)),
+                move |correlation| {
+                    // Counter/deadline admission precedes this factory; every actual business send invalidates snapshots.
+                    cache.clear();
+                    Ok(frame.bind(correlation))
+                },
                 deadline,
                 phase,
             )
@@ -483,12 +504,7 @@ impl<'a> OperationGuard<'a> {
         let correlation = exchange.correlation();
         let raw = exchange.next_frame().await?;
         deadline.check(phase, Delivery::PossiblySent)?;
-        let decoded = wire::decode_call(
-            raw,
-            correlation,
-            plan,
-            &mut Budget::new(ready.options.limits),
-        );
+        let decoded = wire::decode_call(raw, correlation, plan, budget);
         let delivery = if decoded.is_ok() {
             Delivery::ReplyReceived
         } else {
@@ -510,8 +526,17 @@ impl<'a> OperationGuard<'a> {
         Ok(OperationReply { reply, disposition })
     }
     /// Restore a healthy owner only after final synchronous and I/O work met the operation deadline.
-    fn finish(mut self, deadline: Deadline, phase: Phase) -> Result<(), ClientError> {
-        deadline.check(phase, Delivery::ReplyReceived)?;
+    fn finish(self, deadline: Deadline, phase: Phase) -> Result<(), ClientError> {
+        self.finish_with_delivery(deadline, phase, Delivery::ReplyReceived)
+    }
+    /// Cached-only work has no reply receipt to invent at its final deadline boundary.
+    fn finish_with_delivery(
+        mut self,
+        deadline: Deadline,
+        phase: Phase,
+        delivery: Delivery,
+    ) -> Result<(), ClientError> {
+        deadline.check(phase, delivery)?;
         *self.owner = self.ready.take();
         Ok(())
     }
@@ -561,7 +586,7 @@ mod tests {
         net::{TcpListener, TcpStream},
     };
     /// A private validated ready fixture isolates ownership boundaries without exposing a raw constructor.
-    async fn ready_fixture() -> (CommandClient, TcpStream) {
+    pub(super) async fn ready_fixture() -> (CommandClient, TcpStream) {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let stream = TcpStream::connect(listener.local_addr().unwrap())
             .await
@@ -601,6 +626,7 @@ mod tests {
         .unwrap();
         let capabilities = attributes.capabilities(0x70501);
         let ready = ReadyCommand {
+            cache: DefinitionCache::new(),
             framed: FramedConnection::new(Stream::Plain(stream), 0xE008, WireLimits::default()),
             metadata: CommandMetadata {
                 attributes,
@@ -615,7 +641,7 @@ mod tests {
         (CommandClient { ready: Some(ready) }, peer)
     }
     /// EOF/reset proves that a fixed Closed error did not leave a live hidden owner.
-    async fn peer_closed(peer: &mut TcpStream) {
+    pub(super) async fn peer_closed(peer: &mut TcpStream) {
         let mut byte = [0; 1];
         let result = tokio::time::timeout(Duration::from_secs(2), peer.read(&mut byte))
             .await

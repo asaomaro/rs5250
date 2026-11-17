@@ -1,0 +1,359 @@
+{
+  "schema": 1,
+  "baseline_commit": "6d929ee",
+  "scope": "T5 composite definition client/cache; pure and synthetic authenticated loopback peer validation, not new native host/Session/UI integration; OS/features/Node-free runs overlap",
+  "source_sha256": {
+    "crates/hostserver/src/client/command.rs": "bec6cd5ef36a415089c07d930ef357515e4c712688117c756881711bfeef5424",
+    "crates/hostserver/src/client/command/definition.rs": "c3161bb24c2bcc05acd13da2ecc007f06cc643ce2d944732162b08ac776370cd",
+    "crates/hostserver/src/client/mod.rs": "c9d34747618aad877591bbb4057b262451ee37b62f27814bf0c25fc43eac610c",
+    "crates/hostserver/src/client/error.rs": "16d9a85f05f40615a2785079f55010be8d7ff33b5e3c81e023c82d67e5641087",
+    "crates/hostserver/src/program/xml.rs": "2510d29528a804eb7e5aadbcd53963ca3c50f6e52d1892ff97c0350ad29adbae",
+    "crates/hostserver/src/program/definition.rs": "1fd6eeeffd933114d84aecbcd41f3e4459f37db7620474fddeb131ba7ad91be2",
+    "crates/hostserver/src/program/cl.rs": "74362fe1484f958d1b4895d94affd72e2370821b11121536ccaa7331d4176423",
+    "crates/hostserver/examples/hostserver_client_probe.rs": "59f6b7a2e5e62facd031cddfd727d825cd895d3426b416ea6da2716ee3a060e5",
+    "crates/hostserver/tests/client_command.rs": "e0f5a5514a0cc6a640761e5f9dd3a166807608b209122cd6d7e94758e1f6feb4",
+    "crates/hostserver/tests/client_command/definition.rs": "1768b20ededc68291ee2d2464ee6d559100a980345d79ac398a0296dd565b3e5",
+    "crates/hostserver/tests/program_current_library.rs": "d0a6e3be79e77dc3ba4a0de6891130e01c40d7cddeb311be99ef9e5d6701d6f9"
+  },
+  "linux": {
+    "scope": "03-command-consumers T5 composite definition client/cache; ordinary and replay are the same compiled tests, not disjoint totals",
+    "stages": [
+      {
+        "stage": "pure_examples",
+        "exit": 0
+      },
+      {
+        "stage": "pure",
+        "exit": 0,
+        "binaries": 27,
+        "passed": 164,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "pure_clippy",
+        "exit": 0
+      },
+      {
+        "stage": "fmt",
+        "exit": 0
+      },
+      {
+        "stage": "examples",
+        "exit": 0
+      },
+      {
+        "stage": "client",
+        "exit": 0,
+        "binaries": 28,
+        "passed": 250,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "clippy",
+        "exit": 0
+      },
+      {
+        "stage": "pure_check",
+        "exit": 0
+      },
+      {
+        "stage": "workspace_check",
+        "exit": 0
+      }
+    ],
+    "node_free": {
+      "executables": 28,
+      "passed": 250,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "windows": {
+    "stages": [
+      [
+        "pureexamples",
+        "0"
+      ],
+      [
+        "pureclippy",
+        "0"
+      ],
+      [
+        "pure",
+        "0"
+      ],
+      [
+        "examples",
+        "0"
+      ],
+      [
+        "clippy",
+        "0"
+      ],
+      [
+        "client",
+        "0"
+      ]
+    ],
+    "pure": {
+      "binaries": 27,
+      "passed": 164,
+      "failed": 0,
+      "ignored": 0
+    },
+    "client": {
+      "binaries": 28,
+      "passed": 250,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free": {
+      "binaries": 28,
+      "passed": 250,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free_executables": 28
+  },
+  "mutations": {
+    "planned": 18,
+    "detected": 18,
+    "source_restored": true,
+    "scope": "One reversible composite client/cache/XML copy/Current invariant at a time; exactly one behavioral test must fail; not exhaustive coverage",
+    "results": [
+      {
+        "mutation": "cache_key_ignores_version",
+        "file": "client/command/definition.rs",
+        "test_binary": "lib",
+        "test": "client::command::definition::tests::cache_keys_include_exact_target_selector_and_all_capability_dimensions",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "cache_key_ignores_job_ccsid",
+        "file": "client/command/definition.rs",
+        "test_binary": "lib",
+        "test": "client::command::definition::tests::cache_keys_include_exact_target_selector_and_all_capability_dimensions",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "cache_key_ignores_data_stream_level",
+        "file": "client/command/definition.rs",
+        "test_binary": "lib",
+        "test": "client::command::definition::tests::cache_keys_include_exact_target_selector_and_all_capability_dimensions",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "cache_key_confuses_library_selectors",
+        "file": "client/command/definition.rs",
+        "test_binary": "lib",
+        "test": "client::command::definition::tests::cache_keys_include_exact_target_selector_and_all_capability_dimensions",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "cache_entry_count_unbounded",
+        "file": "client/command/definition.rs",
+        "test_binary": "lib",
+        "test": "client::command::definition::tests::cache_entry_and_xml_byte_caps_are_independent_and_checked_before_insertion",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "cache_xml_bytes_unbounded",
+        "file": "client/command/definition.rs",
+        "test_binary": "lib",
+        "test": "client::command::definition::tests::cache_entry_and_xml_byte_caps_are_independent_and_checked_before_insertion",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "business_send_does_not_invalidate",
+        "file": "client/command.rs",
+        "test_binary": "client_command",
+        "test": "definition_tests::refresh_and_reuse_share_snapshot_but_any_business_send_invalidates_before_the_next_lookup",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "reply_budget_resets_each_exchange",
+        "file": "client/command.rs",
+        "test_binary": "client_command",
+        "test": "definition_tests::reply_and_parser_cost_are_cumulative_and_parser_limit_is_a_raw_preserving_typed_failure",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "returned_target_not_validated",
+        "file": "client/command/definition.rs",
+        "test_binary": "client_command",
+        "test": "definition_tests::malformed_or_redirected_definitions_keep_both_raw_replies_without_sending_cl",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "default_refresh_silently_reuses",
+        "file": "client/command/definition.rs",
+        "test_binary": "lib",
+        "test": "client::command::definition::tests::cached_only_reuse_preserves_exhausted_counter_but_refresh_closes_before_any_send",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "cache_hit_loses_provenance",
+        "file": "client/command/definition.rs",
+        "test_binary": "client_command",
+        "test": "definition_tests::refresh_and_reuse_share_snapshot_but_any_business_send_invalidates_before_the_next_lookup",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "local_cache_invents_reply_receipt",
+        "file": "client/command/definition.rs",
+        "test_binary": "client_command",
+        "test": "definition_tests::refresh_and_reuse_share_snapshot_but_any_business_send_invalidates_before_the_next_lookup",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "original_argument_retained_during_cl_wait",
+        "file": "client/command/definition.rs",
+        "test_binary": "client_command",
+        "test": "definition_tests::original_cl_argument_is_erased_before_waiting_for_the_command_reply",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "post_snapshot_cpu_deadline_removed",
+        "file": "client/command/definition.rs",
+        "test_binary": "lib",
+        "test": "client::command::definition::tests::post_snapshot_decode_and_cache_cpu_deadline_closes_the_guarded_real_socket",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "xml_copy_does_not_charge_caller",
+        "file": "program/xml.rs",
+        "test_binary": "lib",
+        "test": "program::xml::copy_tests::borrowed_copy_uses_the_owned_parser_cost_once_and_keeps_independent_raw_storage",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "current_spelling_rejected",
+        "file": "program/definition.rs",
+        "test_binary": "program_current_library",
+        "test": "current_library_metadata_is_retained_but_never_rewritten_into_executable_cl",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "current_selector_marked_literal",
+        "file": "program/definition.rs",
+        "test_binary": "program_current_library",
+        "test": "current_library_metadata_is_retained_but_never_rewritten_into_executable_cl",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "current_cl_falls_back_to_library_list",
+        "file": "program/cl.rs",
+        "test_binary": "program_current_library",
+        "test": "current_library_metadata_is_retained_but_never_rewritten_into_executable_cl",
+        "exit": 101,
+        "behavioral_test_failed": true
+      }
+    ]
+  },
+  "restored": [
+    {
+      "stage": "linux_peer",
+      "exit": 0,
+      "passed": 10
+    },
+    {
+      "stage": "linux_private",
+      "exit": 0,
+      "passed": 4
+    },
+    {
+      "stage": "linux_copy",
+      "exit": 0,
+      "passed": 1
+    },
+    {
+      "stage": "linux_current",
+      "exit": 0,
+      "passed": 1
+    },
+    {
+      "stage": "fmt",
+      "exit": 0
+    },
+    {
+      "stage": "windows_selected",
+      "exit": 0,
+      "passed_by_group": [
+        10,
+        4,
+        1,
+        1
+      ]
+    }
+  ],
+  "initial_observation": {
+    "scope": "Initial T5 matrix before erasure fix and new erasure regression; not final adoption",
+    "test_results": [
+      {
+        "stage": "pure",
+        "passed": 164,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "client",
+        "passed": 249,
+        "failed": 0,
+        "ignored": 0
+      }
+    ],
+    "failure": {
+      "stage": "client_clippy",
+      "exit": 101,
+      "collapsible_if_findings": 2
+    },
+    "initial_filtered_probe": {
+      "selected": 0,
+      "adopted_as_test_success": false,
+      "corrected_selected": 9
+    },
+    "erasure_red": {
+      "exit": 101,
+      "behavioral_test_failed": true
+    }
+  },
+  "taskcheck": [
+    {
+      "round": 1,
+      "mode": "delegated",
+      "findings": 1,
+      "must_fixed": "original CL values dropped before waiting for command reply"
+    },
+    {
+      "round": 2,
+      "mode": "delegated",
+      "findings": 0
+    }
+  ],
+  "native_guarantee_limits": [
+    "Arc control allocation is precharged; stable Arc allocator-wide OOM abort is not converted to AllocationFailed",
+    "Source Current-library measurements are separate from native Rust host execution; Current metadata parsed but CL construction explicitly Unsupported",
+    "Caller/OS/compiler/register and quick-xml internal copies remain outside native owner erasure guarantee"
+  ],
+  "unplanned_lookups": 3,
+  "coding_cumulative_unplanned_lookups": 17
+}

@@ -1020,3 +1020,6 @@ async fn owned_command_text_is_erased_on_closed_missing_capability_and_strict_pr
         task.await.unwrap();
     }
 }
+
+#[path = "client_command/definition.rs"]
+mod definition_tests;

@@ -59,11 +59,12 @@ pub enum LetterCase {
     Mixed,
     Unknown,
 }
-/// CDML's library-list spelling is a selector, never an underscore-prefixed literal object name.
+/// Observed CDML selector spellings remain distinct from literal object names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CommandLibraryKind {
     Literal,
     LibraryList,
+    Current,
 }
 struct Descriptor {
     kind: ElementKind,
@@ -146,10 +147,10 @@ impl CommandDefinition {
     }
     /// Inspect the library's meaning separately from its preserved CDML spelling (child03 D11).
     pub fn library_kind(&self) -> CommandLibraryKind {
-        if self.expose_command_library() == "__LIBL" {
-            CommandLibraryKind::LibraryList
-        } else {
-            CommandLibraryKind::Literal
+        match self.expose_command_library() {
+            "__LIBL" => CommandLibraryKind::LibraryList,
+            "*CURLIB" => CommandLibraryKind::Current,
+            _ => CommandLibraryKind::Literal,
         }
     }
     /// Borrow the exact CDML library spelling; selectors must be rendered through library_kind.
@@ -470,8 +471,8 @@ fn describe(node: &xml::Node<'_>) -> Result<Descriptor> {
     if k == ElementKind::Command {
         super::names::validate_object_name(required(node, "CmdName")?)?;
         let library = required(node, "CmdLib")?;
-        // Actual ACS/direct CMDD0100 returns __LIBL for the *LIBL request; do not normalize names.
-        if library != "__LIBL" {
+        // Observed selector spellings: 20261116-native-hostserver-program/03-command-consumers D11/D23.
+        if !matches!(library, "__LIBL" | "*CURLIB") {
             super::names::validate_object_name(library)?;
         }
         d.ccsid = number_attribute(node, "CCSID")?;

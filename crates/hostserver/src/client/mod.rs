@@ -9,7 +9,8 @@ mod frame;
 mod transport;
 
 pub use command::{
-    CommandClient, CommandMetadata, CommandOptions, OpenError, OperationError, OperationReply,
+    CommandClient, CommandMetadata, CommandOptions, DefinedOperationReply, DefinitionFailure,
+    DefinitionOperationReply, DefinitionPolicy, OpenError, OperationError, OperationReply,
     ReplyDisposition, ServiceOperationReply,
 };
 pub use config::{ClientConfig, Host, PortSelection, Timeouts, TlsTrust};

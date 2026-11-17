@@ -374,6 +374,8 @@ fn walk_command(
     writer.emit(match definition.library_kind() {
         CommandLibraryKind::Literal => definition.expose_command_library(),
         CommandLibraryKind::LibraryList => "*LIBL",
+        // Both ACS command routes rejected this command qualifier in child03 D23's controlled jobs.
+        CommandLibraryKind::Current => return Err(ErrorKind::Unsupported.into()),
     })?;
     writer.emit("/")?;
     writer.emit(definition.expose_command_name())?;

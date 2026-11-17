@@ -553,6 +553,7 @@ fn phase_name(phase: Phase) -> &'static str {
         Phase::CommandAttributes => "command_attributes",
         Phase::Command => "command",
         Phase::Program => "program",
+        Phase::Definition => "definition",
         Phase::Close => "close",
     }
 }
