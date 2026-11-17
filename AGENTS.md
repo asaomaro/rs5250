@@ -31,7 +31,7 @@
 - 要件確認前に製品の実装へ進まない。Tauri採用とNode.js排除は2026-11-14のユーザー指示で確定した。比較結果は記録するが、メモリ削減を採用のゲートにしない。製品起動にNodeを使わない
 - この環境のCLIは `/workspaces/public_docs/docs/ClaudeCode/skills/aidev/aidev-docs/bin/aidev`。リポジトリルートから実行する。他環境では導入済みハーネスのパスへ読み替える
 - ターン終了前に `aidev verify --strict` を実行する
-- 起動確認は `cargo build --workspace`、`cargo build -p ts5250-scs --examples`、`cargo build -p ts5250-hostserver --example pcml_native --offline --locked` 後の `aidev smoke`。workspace buildだけでは検証用exampleは生成されない。Rust単独HTTPとLinux native Tauriでrepo内 `web/` の基盤画面をNode無しPATHから起動・終了する。旧Node比較資産は `reference/node-prototype/` の独立workspaceに隔離し、製品から呼ばない。GUIの検証には表示環境が必要。共有WSLgでfocusが維持できない場合はXvfbの専用X11画面を使い、条件を記録する。ホスト接続・OS IME・他OSの確認とは区別する
+- 起動確認は `cargo build --workspace`、`cargo build -p ts5250-scs --examples`、`cargo build -p ts5250-hostserver --features client --examples --offline --locked` 後の `aidev smoke`。workspace buildだけでは検証用exampleは生成されない。Rust単独HTTPとLinux native Tauriでrepo内 `web/` の基盤画面をNode無しPATHから起動・終了する。旧Node比較資産は `reference/node-prototype/` の独立workspaceに隔離し、製品から呼ばない。GUIの検証には表示環境が必要。共有WSLgでfocusが維持できない場合はXvfbの専用X11画面を使い、条件を記録する。ホスト接続・OS IME・他OSの確認とは区別する
 
 - SCS native HTML smokeはsystem `/usr/bin/python3` のgi/GTK3/WebKit2 4.1とX11/Xtst・DISPLAYを使う。Waylandだけで成功したと扱わない。WindowsはWindows用workspaceとexamplesを別buildし、`scripts/scs-html-native.ps1 -BinaryRoot <Windows debug領域>` で検証する。必要手順は `docs/reference/scs-compatibility.md`
 - 両OSのGUI probeは直列に実行する。`document.hasFocus` やtrusted native入力が成立しないrunをskip/passへ変えず、環境を整えて再実行する。SCSのDOM Selection/print CSS検証を、OS clipboard・実印刷/PDF・IME・アプリ結線の検証へ読み替えない
@@ -45,3 +45,7 @@
 - Native hostserver clientは任意`client` feature。`cargo build -p ts5250-hostserver --features client --examples --offline --locked`後に`cargo test -p ts5250-hostserver --features client --all-targets --offline --locked`。workspaceのclient行列は`--features ts5250-hostserver/client`。default/pureにはI/O依存を強制しない。Windowsも同じfeature/target-dirへexampleを事前buildする。公開手順は`docs/reference/native-hostserver-client.md`
 - `Client::prepare`は同期DNS設定/OS RNG readiness、network期限は各async APIが所有する。CAは明示入力、名前/鎖/時刻検証を無効にする入口や平文fallbackを追加しない。正常closeはlocal完了でありremote job終了ackではない。probeの全stdin型検証・出力容量予約を接続前に行う
 - Sign-on日付CP1106/1107/1108は最低7byte prefix＋未知尾部（client F12/D35）。exact7やexact8へ制限せず全rangeを保持し、RawDateの明示borrow以外へ本文を出さない。尾部の意味は未確認。実機成功を省略/推測した試験で置換しない
+
+- Native programのconsumer/probe/harness手順は`docs/reference/native-hostserver-program.md`。`hostserver_program_probe --self-check`と`pcml_native`はNode無しPATHのpure準備検査で、stdin/runtime/network/実ホスト成功を主張しない。program probeは`client` featureでexamples事前buildする。smokeの事前build変更は`.aidev/config.yml`とこの規約を同時に同期する
+- `python3 -I scripts/tests/test_hostserver_program_live.py`はstdlibの合成child試験。Windowsはnative Windows Pythonで同じ試験を実行し、Windows probeをWSL Pythonのkill relayで管理しない。アプリにはPython依存を追加しない。harnessは明示env provider、同OS trusted binary、有界stdin/出力/期限/子所有、完全JSON/exitを検査し、失敗で反復や別接続cleanupを始めない
+- Source/Linux/Windowsの2fresh安全live、全workspace/必要examples/Node無し、Windows launcher/GUIの親統合は`.aidev/works/20261116-native-hostserver-program/integration-checklist.md`へ証拠と共に記録する。子単独の合成結果、過去snapshot、異なるjob間の値を実機成功へ補完せず、秘密/raw/実識別子/digestは記録しない

@@ -99,3 +99,16 @@
 - 検証: 新規20 unittestは合成metadata/childだけ、native Linux Python3.12.3とWindows Python3.14.0でNode無し成功。24種類（Linux22/Windows2）は各exact1行動失敗で検出し3原文hashを復元した。Windows Jobのkill flag/assignment、POSIX group停止を外すとown descendantが動き続けて落ち、試験finallyでその自作PIDだけを停止する。子孫のOS親によるreapやPOSIX親SIGKILL/OS停止は保証しない。直接childはreapし、正常終了時のpipe保持子孫も停止する
 - 結合/限界: 本物の両OS compiled probeをsilent own loopbackへ当て、readonly/queueのopening timeout metadataをharnessが正しく検査し、失敗で反復が1に止まることを別に確認した。これは安全な合成失敗であり実機成功/2fresh host反復ではない。CAはhelperとして16枚/各64KiB/合計128KiBへ縮小し、実証明書構文とTLS認証はnative producerへ任せる。同期OS API/CPUの即時中断、悪意ある差替binaryのsandbox、remote job終了ackは保証しない
 - 影響: Rust/library/examplesはT4から不変なので450件を新規再実行したようには数えず、T4証拠をsource不変で引き継ぐ。実機Source/Linux/Windows二freshとGUI/全workspaceは親統合へ残す。T5 root追加探索2/author0、coding累計7。最終20＋loopback/秘密検査/strict/local commit/clean後にT6へ進む
+
+## D17: T6は公開手順とsmoke前提、親統合の現在表を同期する
+- 決定: 新native-hostserver-program referenceへ実Rust入口/closed probe/副作用とcleanup/限界/同OS Python harness/後続QGY・SQL・workflow・spoolを集約する。README/AGENTSとclient/PCML/値referenceを直参照へ同期し、一般業務UIの未実装と低位API/probeの実装済みを区別する。新Rust sampleを増やさず実compiled pcml_nativeへリンクする
+- 対同期: `.aidev/config.yml`へNode無しprogram self-checkとstdlib harness試験を追加し、AGENTSのsmoke前提をclient examples事前buildへ更新する。pure defaultのI/O依存を変えず、検証のためのclient featureを明示する。実機を通常smokeへ入れない
+- 引渡し: 親integration-checklistで子01〜04の実装と子05合成/driverをDone、Source/Linux/Windows各2fresh、全workspace、Windows launcher/GUIを今回親のPendingに分ける。過去の子test-resultは歴史snapshotとして残し、後で解消した子04/probe等の留保を現在pendingへ再転記しない。保証対象外と未確認の区別も残す
+- 根拠/影響: rootは実CommandClient/definition/queue/PCMLの公開symbolsとproducer/helperを確認し、read-only内部inventoryを各子test-result/reviewの索引に使った。一次照合や実機成功は推測しない。追加探索0、coding累計7。文書/起動設定のtaskcheck・適切な両OSCLI/Node無し/専用X11 smoke・strict/秘密検査/local commit/clean後、crossと正式test/reviewへ進む
+
+## D18: T6の公開手順と5 smoke commandを実行確認する
+- 検証: 最終相対link43件はfile/anchorとも0broken。workspace/SCS例/client例を直列事前buildし、専用XvfbのX11/software renderingでHTTP/Tauri/SCS、pcml_native、program self-check、stdlib20試験の計5 smoke commandが成功した。aidevの起動eventは親metricsへ記録され、子の正式test承認とは分ける
+- 両OS: native Windows MSVC client examplesをbuildし、Node無しPATHで実pcml_nativeの2argument/71byte、program self-checkの3PCML/networkfalse、文書通りpy -3 -Iの20合成試験を確認した。このtaskでWindows GUIや実ホストを実施したとは扱わない。Rust/Python実装はT4/T5から不変、450/20を新規別集合へ加算しない
+- 点検: T6 R1の最終返却は指摘0。結果再送の配送確認で重複reportも試みたがCLIが既存start1/report1を検出して拒否し、taskcheck statusは1round/0findings/unreported無しのまま。新しい点検や件数として追加しない
+- 計器: receipt初稿は$を独立した行頭と仮定してassertで停止した。実logを開くとprogram self-checkが改行を出さず次の$が同じ行に続いていた。configの5個のexact command各々とpass/実exit0を照合し、誤った4を記録しない。製品/試験失敗として数えない
+- 影響: 起動・参照・引渡しだけの変更へ不要な新unit/意味変異は足さず、実コマンドとlinkの検査を採用する。strict/秘密検査/local commit/clean後、全6taskのcross・正式test/reviewへ進む。coding追加探索累計7を維持し、親の実機/全workspace/Windows GUIのPendingを勝手に埋めない

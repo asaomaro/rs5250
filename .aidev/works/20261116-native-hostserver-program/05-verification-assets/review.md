@@ -19,3 +19,6 @@
 
 - T5 R1/R2 delegated: 各CHECK ok/FINDINGS0。R1は新harness/provider/closed validator/private OS child ownerと初期18合成試験、R2は追加bool/CLI/符号化secret候補/native語彙の対同期testとDELIVERIES同値共有を内部点検した。Win32一次資料はrootが直読、reviewerには外部照合を委譲しない。R1の読取差報告はD16のmtime/hash監査と未確認原因を添え、最終current判定として記録する
 - T5 root5観点: 要件はexplicit local provider→bounded stdio/native child/full receipt/exit/未知とcleanup、価値はNode/Java無しで親統合の反復と安全な記録を自動化すること、正確性は実producerの全closed string/型/step順/正当な失敗stateを保つこと、規約は秘密argv/自動env探索/旧config無し・own PID/jobとRAM限界・本物Source/実機との区別、検証品質は20合成fn/24種exact1行動反証/両native OS childと子孫の停止/bytecode hash/原文復元/real producerの2scenario合成timeoutを確認した。全ホスト成功、悪意binary隔離、全copy消去や親強制kill耐性を上乗せしない
+
+- T6 R1 delegated: CHECK ok/FINDINGS0。131a84c以降の新reference/親確認表、README/AGENTS/configと既存3referenceの同期を内部点検した。API/probe/harnessの現在実装と、歴史snapshot/子合成/親未確認/後続ownerを確認した。結果再送を別roundへ数えずCLI statusも1round/0findings/unreported無し
+- T6 root5観点: 要件は実API/閉じた入力/副作用・cleanup・保証限界/後続入口、価値は新規ユーザーと後続実装がNode無しの具体的手順へ進めること、正確性は実symbols/producerと43相対link/feature事前build/5 command、規約は秘密/原典の独自表現/歴史と現在の同期/タスク別commit、検証品質は両OSの実mainとstdlib同20再実行/Linux専用X11 smokeを確認した。新規unitや数字の水増しをせず親2fresh host/全workspace/Windows GUIは未確認のまま渡す

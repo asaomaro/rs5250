@@ -149,6 +149,6 @@ countで全制約/文字変換/UTF16 unit数/出力長を検査してからexact
 
 returnedの全域が既存prefix又はRLE展開領域にあればborrowだけです。末尾の合法NULがlogical zero suffixへ入る場合は、全寸法を検査してreturned byte数だけを先課金し、消去imageへcopy/zero補完します。receiver全capacityを複写しません。image予算のtyped拒否でもrawを失いません。partialを空文字へ変えず、Text欠落をDataで補いません。Removeの返却keyはInvalidated、Same/Oldはhost keyのままです。
 
-clientによるlocal期限、1回だけの送信、cache無効化と結果の接続dispositionは[queue受信の手順](native-hostserver-client.md#message-queue受信)を参照してください。これらpure/loopback契約をnative実機・新probe・UIの完了へ読み替えません。PCMLのpure/client契約と検証範囲は[専用reference](native-pcml.md)で区別します。
+clientによるlocal期限、1回だけの送信、cache無効化と結果の接続dispositionは[queue受信の手順](native-hostserver-client.md#message-queue受信)を参照してください。これらpure/loopback契約の実行口として[閉じたprogram probeとharness](native-hostserver-program.md)を用意しています。合成結果をnative実機やUIの成功へ広げません。PCMLのpure/client契約と検証範囲は[専用reference](native-pcml.md)で区別します。
 
 PCML の `prepare` は、入力を作ったときの `Budget` と独立に、保持中の入力 arena と Text／Raw／Decimal の capacity、node 数と depth を呼出し側の予算へ再検査します。同じ予算を渡した場合も容量を保守的に再課金します。共有 schema の所有量や、既に解放した構築途中の配列はこの再検査に含めません（`20261116-native-hostserver-program/04-pcml` D29）。

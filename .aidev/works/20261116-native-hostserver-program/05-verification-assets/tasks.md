@@ -47,7 +47,7 @@ rootは意味ある変異を直列に行い、compiler拒否でなく実際の�
       対象: 新規`scripts/hostserver-program-live.py`と合成harness tests、program probeの固定receipt契約 — research L1..L10、親design検証方針/architecture tasks申し送り、既存H1 compiled probe手順
       依存: T4
       AC: AC2, AC5, AC6, AC7
-- [ ] T6: 新規native-hostserver-program reference、README/AGENTS、Node無しsmokeと公開値/client/PCML referenceを同期する。実Rust API/閉じたprobe schema/実行手順/事前build/副作用/cleanup/保証限界、QGY/SQL workflow/spoolと親T4への具体的入口を示す。各子の留保を親統合の確認表へ渡し、全task後crossと正式test/reviewを別実施する
+- [x] T6: 新規native-hostserver-program reference、README/AGENTS、Node無しsmokeと公開値/client/PCML referenceを同期する。実Rust API/閉じたprobe schema/実行手順/事前build/副作用/cleanup/保証限界、QGY/SQL workflow/spoolと親T4への具体的入口を示す。各子の留保を親統合の確認表へ渡し、全task後crossと正式test/reviewを別実施する
       対象: 新規`docs/reference/native-hostserver-program.md`、`README.md`/`AGENTS.md`/`.aidev/config.yml`、既存`docs/reference/native-{program-values,hostserver-client,pcml}.md`、当子verification/reviewと親test申し送り — 親tasks T5/AC7、architecture tasks申し送り、子01〜04 test-resultの未検証の穴
       依存: T5
       AC: AC1, AC2, AC3, AC4, AC5, AC6, AC7

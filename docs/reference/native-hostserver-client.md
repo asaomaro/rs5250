@@ -82,7 +82,7 @@ CommandClientの業務操作はpreflight前に絶対期限と操作用Budgetを�
 
 絶対期限は送受信・同期decode・型解釈・最後のReady復帰まで共有します。guardのdropでlocal socketを閉じます。同期CPU処理の即時中断は保証しませんが、その処理が遅れて完了しても期限後にReadyへ戻しません。owned command文字列は`run_command`呼出し時に消去ownerへ入り、未pollのfuture破棄や早期拒否でも消去します。callerが持つ別コピーは保証外です。
 
-1要求1terminalで、余分な返信を継続返信として収集しません。古い相関の余分なframeを次の要求のreadで検出した場合、その次の要求は既に送信され得ます。閉じた後に成功・未実行を推定したり、自動で同じ要求を再送したりしません。定義取得は明示した2要求、queueは1要求です。PCMLも同じ一要求経路を使います。業務probe入力拡張、HTTP/MCP/設定/UIへの結線は未実装の別責務です。
+1要求1terminalで、余分な返信を継続返信として収集しません。古い相関の余分なframeを次の要求のreadで検出した場合、その次の要求は既に送信され得ます。閉じた後に成功・未実行を推定したり、自動で同じ要求を再送したりしません。定義取得は明示した2要求、queueは1要求です。PCMLも同じ一要求経路を使います。閉じたreadonly/own-QTEMPのcompiled program probeとNode不要の実行harnessは[専用reference](native-hostserver-program.md)を参照してください。任意業務の公開入口、HTTP/MCP/設定/UIへの結線は後続の別責務です。
 
 ## PCMLの同接続実行
 
@@ -188,6 +188,8 @@ host・peer・user/job・日付・診断本文・資格情報・seed・frame・s
 
 以下のT6/T7/T8はH1認証client時点の履歴で、上のCommandClientの試験件数とは別です。
 
+以下は認証client workのT6時点のsnapshotです。その後の正式統合結果は次節、現在のprogram consumerとprobeは[現行手順](native-hostserver-program.md)を参照してください。
+
 T6の通常試験はLinux/Windowsで各98件（追加はprivate3/blackbox6）、同じ13成果物をNode無しPATHから再実行して成功しました。pure構成は54件でI/O依存を持ちません。8変異をcompile後のruntime失敗で検出し、コードとexampleを復元しました。T6独立点検は指摘0です。証跡は `.aidev/works/20261116-native-hostserver-client/t6-verification.json`。正式test/review・全workspace・live検証は後続工程で行います。実機TLS・macOS・業務操作・GUIの成功を主張するものではありません。
 
 ## 認証client時点の統合検証記録と後続
@@ -212,3 +214,7 @@ Linux専用XvfbでHTTP/Tauri起動5scenarioとSCS4case85step/7font候補、Windo
 証跡はworkの`t7-verification.json`、`t7-live-verification.json`、各OS matrix/smoke receiptとT3〜T8の個別変異記録です。正式testは6AC pass、正式reviewはmust/should/nitとも0で通過しました（test-result.md/review.md/walkthrough.md）。親T3はlocal deliver時に同期し、途中push/PRは行いません。後続serviceはcrate内の所有frame/exchangeとこの認証済みConnectionを実consumerへ結び、bootstrapやtransportを複製しません。DDM専用bootstrap/HOSTCNN/token/SQL・IFS、新UI・HTTP/MCP・設定保存は後続です。Command/program/service/定義/queueの現行APIは上の節を参照してください。
 
 実機TLS、macOS実機、date尾部の意味、WindowsでOS自体が発生させるpartial-writeの実観測、OS IME/clipboard/実印刷/PDF/長時間運転は未確認です。T3のpartial-writeは明示したtest-only adapterによる故障注入で、native OS現象として数えません。
+
+## Program consumerの検証口
+
+`hostserver_program_probe`は既存client probeとは別の閉じたrequestです。標準job/getter/command定義をRAM比較するreadonlyと、作成成功・同一job確認に限って削除するown-QTEMP queueを実行します。PCML/通常service/定義CL等が同じCommandClientを通ります。一般host commandや外部PCMLをstdinへ受け付けません。native両OSの事前build、self-check、bounded process harness、後続責務は[programと検証手順](native-hostserver-program.md)へ集約しています。

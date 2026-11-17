@@ -1,0 +1,72 @@
+{
+  "scope": "child05 T6 public native program/reference/handoff and Node-free smoke integration. No implementation change, live-host or Windows GUI claim.",
+  "baseline": "131a84c",
+  "source_sha256": {
+    "README.md": "7bc8a02179a6a698d0c7e3c27f1e0b0f3b0484bf27a3bc962e3b4d5d53900b3a",
+    "AGENTS.md": "91453512a10242ed942ed2cc3b650d25e7bc893a2242bb0a0b755474d7984ac6",
+    ".aidev/config.yml": "893b05205389dc8a3744032291f2d44121aefe56bfef71ba6417cb574ddb940b",
+    "docs/reference/native-hostserver-program.md": "4cb2121a468ce64a7b0ea602ed637ddbb801634d5a8d5473c47fc1e16476280d",
+    "docs/reference/native-hostserver-client.md": "f5f4f14a3bb9ac277f7b31ec558e501b6ad365c69e67e4323cd24db428ac83e6",
+    "docs/reference/native-pcml.md": "79f29f961d24ac27ff33cba05e7220fb7fb4cef6140188042cf966cbd7062b2c",
+    "docs/reference/native-program-values.md": "9b884e6493f15de9890fb5aa75b0730f79f6960735315a52b793966891811d13",
+    ".aidev/works/20261116-native-hostserver-program/integration-checklist.md": "0793e5870786eb7690e9c3184edd3c6a1e9ae566704d73b50c8b432dcc4194bc"
+  },
+  "taskcheck": {
+    "mode": "delegated",
+    "round_1_findings": 0,
+    "delivery": "result resent; duplicate report refused, status remains start1/report1"
+  },
+  "relative_links": {
+    "relative_links_checked": 43,
+    "broken": 0
+  },
+  "linux": {
+    "workspace_build_exit": 0,
+    "scs_examples_build_exit": 0,
+    "hostserver_client_examples_build_exit": 0,
+    "aidev_smoke_exit": 0,
+    "smoke_commands": 5,
+    "display": "private Xvfb X11/software rendering; only owned process terminated",
+    "native_http_tauri_scs": true,
+    "pcml_arguments": 2,
+    "pcml_frame_bytes": 71,
+    "program_self_check_pcml_programs": 3,
+    "harness_synthetic_passed": 20,
+    "network_for_new_cli_checks": false,
+    "node_free": true,
+    "smoke_event_owner": "parent work metrics; not child formal test approval"
+  },
+  "windows": {
+    "platform": "windows",
+    "native_msvc_client_examples_build_exit": 0,
+    "node_free": true,
+    "pcml_native": {
+      "prepared": true,
+      "arguments": 2,
+      "frame_bytes": 71,
+      "network": false
+    },
+    "program_self_check": {
+      "network": false,
+      "ok": true,
+      "pcml_programs": 3,
+      "scenario": "self_check",
+      "version": 1
+    },
+    "harness_unit_passed": 20,
+    "failed": 0,
+    "skipped": 0,
+    "python_launcher": "py -3 -I",
+    "gui_verified_in_this_task": false
+  },
+  "limitations": [
+    "No fresh live-host or Windows GUI in this task; parent integration owns Source/Linux/Windows2fresh and whole workspace/GUI.",
+    "Past test results remain historical snapshots; current handoff distinguishes resolved implementation holes.",
+    "No actual OS send-stall/TLS/macOS/IME/clipboard/print/PDF/long-run success inferred."
+  ],
+  "unplanned_lookups": {
+    "root": 0,
+    "author": 0,
+    "coding_cumulative": 7
+  }
+}

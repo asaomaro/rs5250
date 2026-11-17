@@ -2,7 +2,7 @@
 
 RustとTauriのOS WebViewで、Node.jsを使わない端末製品を開発しています。**新規ユーザー向け**です。旧Node.js版のAPI・設定形式・TSライブラリとの互換層や初回移行処理は持ちません。必要なコンバータは別プログラムとして扱います。
 
-現在はRust HTTP/Tauriの起動基盤、base/EBCDIC/SCS、TN5250のpure wire・native画面/表示/入力、ホストサーバーのpure認証と任意client featureを実装しています。clientはsign-onと6サービスの認証付き接続、検証TLS・明示平文、期限・取消・正常終了を扱います。端末Session・SQL/IFS等の業務操作・設定保存・HTTP/MCPとの結線は後続です。基盤画面に接続機能はありません。
+現在はRust HTTP/Tauriの起動基盤、base/EBCDIC/SCS、TN5250のpure wire・native画面/表示/入力、ホストサーバーのpure認証と任意client featureを実装しています。clientはsign-onと6サービスの認証付き接続、検証TLS・明示平文、期限・取消・正常終了を扱います。同じCommand会話のcommand/program/service、定義・型付きCL、非program message queue、PCMLと閉じた検証probeも実装しています。端末Session・SQL/IFS等の業務操作・設定保存・HTTP/MCPとの結線は後続です。基盤画面に接続機能はありません。
 
 ## 起動
 
@@ -53,16 +53,20 @@ smokeは子プロセスをNode無しPATHで実行します。空の基盤画面�
 | ebcdic | raw wire codecとString保存API、ISO8859-1の819、独立したIBM932/943数値表 | [文字コード](docs/reference/ebcdic-compatibility.md) |
 | scs | String本文/HTML、char印字、意味文字対応raw、物理印字履歴/分数罫線、UTF8 byte予算 | [SCSの仕様とnative検査](docs/reference/scs-compatibility.md) |
 | tn5250 | Telnet/GDS、特殊装置名、startup/NVT、ENV/認証待機、owned event。checked画面/欄、秘匿snapshot、FFT参照/検索、静的文字規則/host byte検算、GDS表示命令・message継続・DBCS/Unicode・native保存/復元 | [wireの境界](docs/reference/tn5250-wire-compatibility.md) / [native画面の境界](docs/reference/native-screen-model.md) / [表示datastreamとRAM検証probe](docs/reference/native-display-datastream.md) |
-| hostserver | pure frame/認証handshake/暗号計算、任意client featureのDNS/TCP/TLS・sign-on・6サービス接続と終了 | [pureコア](docs/reference/native-hostserver-auth-core.md) / [native clientと検証probe](docs/reference/native-hostserver-client.md) |
+| hostserver | pure認証・program値/wire/PCML、任意clientの認証付き接続・同会話command/program/service・定義/CL/queue・検証harness | [pure認証](docs/reference/native-hostserver-auth-core.md) / [native client](docs/reference/native-hostserver-client.md) / [programと検証手順](docs/reference/native-hostserver-program.md) |
 
 通常のCargo試験はNode・原版・ACSを起動しません。SCSの合成4ケース85操作はLinux GTK/WebKitの専用XvfbとWindows WebView2で確認済みです。これはOS印刷やアプリへのスプール結線の完了ではありません。初期native整理の検証は [当時の記録](.aidev/works/20261115-native-fresh-install/task-results.md)、現在の表示層の境界は [native datastream](docs/reference/native-display-datastream.md) を参照してください。
 
-任意client featureは次で検証します。認証付き接続はライブラリと検証probeから利用でき、業務操作のAPIやGUI結線は後続です。
+任意client featureは次で検証します。認証付き接続と低位program consumerはライブラリと閉じた検証probeから利用できます。SQL/IFS等の高位業務APIとGUI結線は後続です。
 
 ```sh
 cargo build -p ts5250-hostserver --features client --examples --locked
 cargo test -p ts5250-hostserver --features client --all-targets --locked
+/usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_program_probe --self-check
+python3 -I scripts/tests/test_hostserver_program_live.py
 ```
+
+Windowsでも同じclient featureでexamplesを事前buildし、`hostserver_program_probe.exe --self-check` と `py -3 -I scripts\tests\test_hostserver_program_live.py` を実行します。実機検証は[専用手順](docs/reference/native-hostserver-program.md)の明示env providerと2つの固定scenarioを使います。合成試験やself-checkを実ホスト・GUIの成功へ読み替えません。Pythonは検証専用で、アプリの起動依存ではありません。
 
 ## 開発と参照
 

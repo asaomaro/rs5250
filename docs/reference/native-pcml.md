@@ -66,4 +66,4 @@ client は prepare 前から最終 Ready 復帰まで一つの絶対期限を使
 
 根拠は work `20261116-native-hostserver-program` の research と子 `04-pcml` の decisions／verification です。root が ACS／Source を直読し、vendor のコード・コメント・XML／DTD は取り込みません。Source の lazy getter は後の寸法更新で以前の値を失い、同じ count の再返却でも既知の配列整数を消すことを独自入力・複数 JVM で観測しました（子 D36）。native は情報損失の例外として各解析時点の値／寸法を検査・固定し、既知入力と実際に返った最新整数を現在の count 境界で保持します。Java の可変 getter／cache の互換層を作りません。
 
-Linux／Windows の pure／合成 peer と compiled Node なし実行、数値 Source 条件、退行反証はそれぞれ範囲を分けて記録します。これらを native 実ホスト、GUI、実 OS send-stall、macOS の合格へ広げません。安全な実機の業務 probe、全 consumer の統合、HTTP／MCP／UI／設定への公開は子05／親統合以降です。既存 `hostserver_client_probe` は Phase::Pcml の固定分類を扱いますが、任意 PCML／値を受ける stdin operation はまだありません。一般 Rust API の副作用を上位の認可と混同しないでください。
+Linux／Windows の pure／合成 peer と compiled Node なし実行、数値 Source 条件、退行反証はそれぞれ範囲を分けて記録します。これらを native 実ホスト、GUI、実 OS send-stall、macOS の合格へ広げません。閉じたcompiled業務probeとNode不要harnessは[programの検証手順](native-hostserver-program.md)にあります。安全なnative実機と全consumerの結合は親統合、HTTP／MCP／UI／設定への公開は後続です。既存 `hostserver_client_probe` は Phase::Pcml の固定分類を扱いますが、任意 PCML／値を受ける stdin operation はまだありません。一般 Rust API の副作用を上位の認可と混同しないでください。
