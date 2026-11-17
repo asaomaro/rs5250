@@ -5,6 +5,9 @@ use std::{error::Error, fmt};
 /// Local classification is separate from host diagnostics and delivery/completion state.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DatabaseErrorKind {
+    InvalidFrame,
+    UnexpectedReply,
+    UnsupportedCompression,
     InvalidInput,
     InvalidLength,
     Overflow,
@@ -27,6 +30,9 @@ impl DatabaseErrorKind {
     /// Return a fixed machine code without rejected input.
     pub const fn code(self) -> &'static str {
         match self {
+            Self::InvalidFrame => "invalid_frame",
+            Self::UnexpectedReply => "unexpected_reply",
+            Self::UnsupportedCompression => "unsupported_compression",
             Self::InvalidInput => "invalid_input",
             Self::InvalidLength => "invalid_length",
             Self::Overflow => "overflow",

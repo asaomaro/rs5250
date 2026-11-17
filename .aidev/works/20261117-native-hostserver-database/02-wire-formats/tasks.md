@@ -28,8 +28,8 @@ rootはsource固定中に意味変異を直列で適用し、runtime失敗と完
 
 ## タスク
 
-- [ ] T1: SQL共通request plan/owned requestとreply envelope/ordered CP rangeを実装する。共通header20＋SQL20、長さ/識別/flag/LL-CP/count/不明tailとraw所有・出力preflightを固定し、未対応圧縮は明示拒否する
-      対象: 新規`database/wire.rs`と必要時`database/wire/`、`database/mod.rs`/閉じたerror kind、既存`wire.rs::{Header,FrameView}`・`cell.rs::RawRegion`の最小crate-private非scalar region admission — 親research A6/A8/F2〜F4/F45、architecture C2/C3
+- [x] T1: SQL共通request plan/owned requestとreply envelope/ordered CP rangeを実装する。共通header20＋SQL20、長さ/識別/flag/LL-CP/count/不明tailとraw所有・出力preflightを固定し、未対応圧縮は明示拒否する
+      対象: 新規`database/wire.rs`と必要時`database/wire/`、既存`tests/numeric_allocation.rs`のobserver再利用、`database/mod.rs`/閉じたerror kind、既存`wire.rs::{Header,FrameView,encode_frame}`のshared count/encode_into核・`cell.rs::RawRegion`の最小crate-private非scalar region admission — 親research A6/A8/F2〜F4/F45、architecture C2/C3
       依存: なし
       AC: AC1, AC2, AC6
 - [ ] T2: server attributesのset/retrieve要求とreply能力/CCSID/VRM/functional-level/job情報をstrictに解釈するpure codecを実装する。ISO/extended format/true auto-commit等の明示値を持ち、不明属性や元rawを有界保持する

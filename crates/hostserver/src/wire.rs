@@ -238,11 +238,25 @@ pub fn encode_frame(
     parameters: &[(u16, &[u8])],
     limits: WireLimits,
 ) -> Result<SecretBytes, Error> {
+    let total = encoded_frame_len(template, parameters, limits)?;
+    let mut output = Zeroizing::new(Vec::new());
+    output
+        .try_reserve_exact(total)
+        .map_err(|_| Error::new(ErrorKind::AllocationFailed))?;
+    output.resize(total, 0);
+    encode_frame_into(fields, template, parameters, &mut output, limits)?;
+    Ok(SecretBytes::new(std::mem::take(&mut *output)))
+}
+/// Share inclusive LL/CP validation with consumers that own their allocation and retention policy.
+pub(crate) fn encoded_frame_len(
+    template: &[u8],
+    parameters: &[(u16, &[u8])],
+    limits: WireLimits,
+) -> Result<usize, Error> {
     if parameters.len() > usize::from(limits.max_parameters()) {
         return Err(Error::new(ErrorKind::ParameterLimit));
     }
-    let template_length =
-        u16::try_from(template.len()).map_err(|_| Error::new(ErrorKind::InvalidLength))?;
+    u16::try_from(template.len()).map_err(|_| Error::new(ErrorKind::InvalidLength))?;
     let mut total = HEADER
         .checked_add(template.len())
         .ok_or(Error::new(ErrorKind::InvalidLength))?;
@@ -255,27 +269,41 @@ pub fn encode_frame(
             .checked_add(length)
             .ok_or(Error::new(ErrorKind::InvalidLength))?;
     }
-    let total_length = u32::try_from(total).map_err(|_| Error::new(ErrorKind::InvalidLength))?;
+    u32::try_from(total).map_err(|_| Error::new(ErrorKind::InvalidLength))?;
     if total > limits.max_frame_bytes() {
         return Err(Error::new(ErrorKind::FrameLimit));
     }
-    let mut output = Zeroizing::new(Vec::new());
-    output
-        .try_reserve_exact(total)
-        .map_err(|_| Error::new(ErrorKind::AllocationFailed))?;
-    output.extend_from_slice(&total_length.to_be_bytes());
-    output.extend_from_slice(&fields.attributes.to_be_bytes());
-    output.extend_from_slice(&fields.server_id.to_be_bytes());
-    output.extend_from_slice(&fields.instance.to_be_bytes());
-    output.extend_from_slice(&fields.correlation.to_be_bytes());
-    output.extend_from_slice(&template_length.to_be_bytes());
-    output.extend_from_slice(&fields.request_id.to_be_bytes());
-    output.extend_from_slice(template);
-    for &(code_point, data) in parameters {
-        let length = (PARAMETER_HEADER + data.len()) as u32;
-        output.extend_from_slice(&length.to_be_bytes());
-        output.extend_from_slice(&code_point.to_be_bytes());
-        output.extend_from_slice(data);
+    Ok(total)
+}
+/// Validate every field and output capacity before writing; preserve the caller's unused tail.
+/// The consumer can classify a short output separately; this internal helper retains InvalidLength.
+pub(crate) fn encode_frame_into(
+    fields: HeaderFields,
+    template: &[u8],
+    parameters: &[(u16, &[u8])],
+    out: &mut [u8],
+    limits: WireLimits,
+) -> Result<usize, Error> {
+    let total = encoded_frame_len(template, parameters, limits)?;
+    if out.len() < total {
+        return Err(Error::new(ErrorKind::InvalidLength));
     }
-    Ok(SecretBytes::new(std::mem::take(&mut *output)))
+    let out = &mut out[..total];
+    out[..4].copy_from_slice(&(total as u32).to_be_bytes());
+    out[4..6].copy_from_slice(&fields.attributes.to_be_bytes());
+    out[6..8].copy_from_slice(&fields.server_id.to_be_bytes());
+    out[8..12].copy_from_slice(&fields.instance.to_be_bytes());
+    out[12..16].copy_from_slice(&fields.correlation.to_be_bytes());
+    out[16..18].copy_from_slice(&(template.len() as u16).to_be_bytes());
+    out[18..20].copy_from_slice(&fields.request_id.to_be_bytes());
+    let mut at = HEADER + template.len();
+    out[HEADER..at].copy_from_slice(template);
+    for &(code_point, data) in parameters {
+        let length = PARAMETER_HEADER + data.len();
+        out[at..at + 4].copy_from_slice(&(length as u32).to_be_bytes());
+        out[at + 4..at + 6].copy_from_slice(&code_point.to_be_bytes());
+        out[at + 6..at + length].copy_from_slice(data);
+        at += length;
+    }
+    Ok(total)
 }

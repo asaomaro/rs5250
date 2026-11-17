@@ -14,3 +14,24 @@
 - 決定: tasks_planned=9/tasks_anchored=9でCLI承認する。T1を最初に実装し、Root原典F45と共通Headerを使う。T2以降もrootが該当actual classの実methodを確認し、未知を推測で埋めない
 - 理由/代替: 親scopeを再分割せず、純粋codecの検証可能な単位へ刻む。T1一度でSQL consumer/liveまで作ることも、旧Node protocol/APIを維持することもしない
 - 影響: task計画/原典訂正をstrict/明示stage/秘密scan/local commit/clean後にcodingへ移る。各taskの両OS/点検/commit直列規則と次子03へのreview依存を維持する
+
+## D3: T1のu64 bitmap案を実装前に破棄し、共通writerへ最小のallocation-free seamを置く
+
+- 根拠: root再直読/F46とSource pure2fresh sentinel。ORS bitmapはoffset20のu32であり、request24..28の空間からu64と推定する未実装案は誤りだった。reply old/RLEの方式はnegotiated modeとflagを併用し、別header bitを創作しない
+- 決定: bitmap u32、reserved24..28はnativeで0初期化。Source constructor同様に単一RPBを28/30/34へ複製し、based-on ORS32/descriptor36は別fieldとする。reply+30はopaque u16 getter値として保持し、echo/result数にしない
+- 共通seam: generic wire writerを複製しないため、既存wire.rsへcrate-private count/encode_into helperを最小追加し既存encode_frameも同じ核を使う。公開generic error意味と受理集合は変えず、短outはSQL adapterで閉じたOutputTooSmallへ扱う。旧Node互換のためのrefactorではない
+- 所有/予算: requestはcorrelation0から狭いNonZeroU32 patch seam、replyはHeader/FrameViewを再用しindices/元raw/headerを各課金する。受信前work.frameは後続03 caller責務で、pure parseが二重計数しない契約を明記する
+- 影響: T1対象にgeneric writer利用側の回帰を含め、適切な両OSdefault/client全hostserver packageと必要examplesを検証する。authorは内部codeだけを編集し、原典/実機/OS/Cargo/承認/commitはrootが担う
+
+## D4: shared writerのallocation-free契約を既存test observerで確認する
+
+- 背景: T1は共通encoderをcount/emitへ切り出し、SQLのcaller buffer経路が未課金のscratch allocationをしない必要がある。byteの正常結果だけでは余分な内部allocationを検出できない
+- 決定: tests/numeric_allocation.rsの既存thread-local System観測を再利用し、SQL RequestPlanのnew/count/成功emit/短out拒否の範囲でallocation0を反証する一件を追加する。観測setupのWorkBudget等は測定前に作り、assert formattingは測定後に行う
+- 理由/代替: allocator observerやunsafeコードを複製・製品へ導入しない。libのforbid unsafeは維持し、数値の既存oracleも残す。隠れたscratch Vecを足す意味変異でこの新oracleが失敗することを確認する
+- 影響: T1対象に既存allocation試験を追記し、独立R2で追加fixtureを含む差分を確認する。編集前の371/client518行列を最終合格へ混ぜず、追加後snapshotで両OS/復元後結果を採る
+
+## D5: T1の最終検証を分離記録しlocal commit後T2へ進む
+
+- 証拠: verification/t1-{linux,windows,mutations}.jsonとt1-result.md。最終両OS default372/client519・doc24、compiled Node無し各519、clippyとexamples成功。Linux初稿371/518は最終に含めない。rootが10変異のruntime失敗とsource完全復元を確認した
+- 決定: T1完了だけをチェックし、formal coding/test/review承認は全9task後に行う。独立R1/R2各0は内部点検、Source F45/F46はrootの別一次検証。受信/実SQL/GUI完了を補完しない
+- 影響: strict・明示stage・秘密scan・local commit成功とclean確認の後、T2 actual属性methodのroot確認と実装へ進む。Windows入力desktopはscreen_saverのため既存program GUI保留は未完了のまま維持する

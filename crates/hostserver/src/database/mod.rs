@@ -4,3 +4,4 @@ pub mod error;
 pub mod limits;
 pub mod temporal;
 pub mod value;
+pub mod wire;

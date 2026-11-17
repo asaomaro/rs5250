@@ -78,3 +78,41 @@ fn shared_count_validate_and_emit_do_not_allocate() {
     assert_eq!(short, Err(NumericError::OutputTooSmall));
     assert_eq!(invalid, Err(NumericError::InvalidDecimal));
 }
+
+#[test]
+fn sql_wire_count_and_caller_buffer_emit_do_not_allocate() {
+    use ts5250_hostserver::database::{
+        error::DatabaseErrorKind,
+        limits::{DatabaseLimits, WorkBudget},
+        wire::{RequestFields, RequestPlan},
+    };
+    let mut session = WorkBudget::new(DatabaseLimits::default());
+    let mut execution = session.execution();
+    let mut work = execution.operation(&mut session).unwrap();
+    let payload = [0xA5; 17];
+    let parameters: [(u16, &[u8]); 1] = [(0x3807, &payload)];
+    let mut out = [0xA5; 80];
+    let mut short = [0xA5; 39];
+    TRACK.with(|track| track.set((true, 0)));
+    let result =
+        RequestPlan::new(RequestFields::default(), &parameters, &mut work).and_then(|plan| {
+            let count = plan.encoded_len(&mut work)?;
+            let written = plan.encode_into(&mut out, &mut work)?;
+            let rejected = plan.encode_into(&mut short, &mut work);
+            Ok((count, written, rejected))
+        });
+    let allocations = TRACK.with(|track| {
+        let (_, count) = track.get();
+        track.set((false, count));
+        count
+    });
+    assert_eq!(allocations, 0);
+    let (count, written, rejected) = result.unwrap();
+    assert_eq!((count, written), (63, 63));
+    assert_eq!(
+        rejected.unwrap_err().kind(),
+        DatabaseErrorKind::OutputTooSmall
+    );
+    assert_eq!(short, [0xA5; 39]);
+    assert!(out[63..].iter().all(|&byte| byte == 0xA5));
+}

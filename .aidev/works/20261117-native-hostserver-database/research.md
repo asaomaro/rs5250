@@ -368,3 +368,9 @@ T6のnativeはspan/column/capを先に検査した後、-1をNull、-2をMapping
 `verification/source-fixed-header.json`。own synthetic helperでactual empty DBSQLRequestDSを書き出す経路と、独立40byte replyをactual parse/getterへ渡す経路を2fresh JVMで確認した。empty request総長40/template-length20/CPcount0、request bitmap/RPB三位置/based-on ORS/descriptor、reply template-length20/error class offset34/signed RC36が一致した。reply offset30はgetReturnDataFunctionIdが読む位置であり、result数と推定しない。getterのsynthetic値はhostのecho規則を証明せず、nonce/correlationのネットワーク確認でもない。
 
 Source同梱コード/コメントは移さず、構造/定数/byte位置だけを持ち帰る。既存wire::Header/FrameViewの共通20byte契約を使い、SQLの追加20byteを新moduleで解釈する。
+
+### F46: request ORS bitmapはu32で、reply圧縮方式はheader bitだけでは決まらない
+
+T1の未実装案の「20..28のgapをu64 bitmapにする」に対し、rootがactual DBBaseRequestDSのfield/initialize/addOperationResultBitmap/removeOperationResultBitmap/writeとDBSQLRequestDS/Attributes/RPB/Descriptorの該当setterを再確認した。bitmapはJava int/set32bitのoffset20..24だけ。24..28に64bit bitmapの下半分という根拠は無い。`verification/source-request-word.json`はindependent word24 sentinelを置きactual bitmap更新/write/getterを2freshで通し、20のu32 OR更新と24の不変を確認した。word24自体の意味/全classでの使用有無を証明したものではない。nativeは未解明request reserved bytesを0初期化し、u64意味を作らない。
+
+actual DBBaseReplyDS.parse(dataCompression)はword20 bit0をVLF、word24 highbitをdataCompressedと読む。oldはcompressedかつnegotiated dataCompression==1、RLEはcompressedかつ同mode==14386(0x3832)。header内にold/RLEを単独で選別する別の既知bitがあるとは言えない。RLE wrapper CPや長さも検査するが、header flagだけで圧縮方式を推測しない。T1ではcompressed/VLFをUnsupportedで拒否し、T5で明示のmodeとRLEを結線する。liveの未確認方式を対応済みとしない。

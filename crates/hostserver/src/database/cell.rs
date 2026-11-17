@@ -151,6 +151,28 @@ impl RawRegion {
             lease,
         })
     }
+    /// Metadata records use their physical backing cap, not the scalar ValueBytes cap.
+    /// This is crate-private so scalar callers cannot weaken slice admission.
+    pub(crate) fn record_slice(
+        &self,
+        offset: usize,
+        length: usize,
+        work: &mut OperationWork<'_>,
+    ) -> Result<Self> {
+        let range = self.checked_range(offset, length)?;
+        work.limits().check(self.backing.kind.resource(), length)?;
+        charge_work(work, size_of::<Self>())?;
+        let lease = self.backing.ledger.lease(size_of::<Self>(), 1)?;
+        Ok(Self {
+            backing: Arc::clone(&self.backing),
+            range,
+            lease,
+        })
+    }
+    /// Borrow the shared domain only for sealed owners that must charge their record indexes.
+    pub(crate) fn ledger(&self) -> &RetainedLedger {
+        &self.backing.ledger
+    }
     /// Explicitly borrow raw bytes without implicit Debug/Display or serialization.
     pub fn expose(&self) -> &[u8] {
         &self.backing.bytes.expose()[self.range.clone()]

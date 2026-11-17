@@ -1,0 +1,35 @@
+{
+  "scope": "Source synthetic u32 request ORS update and independent word24 sentinel preservation in two fresh JVMs; no host/native SQL claim",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "exit": 0,
+      "stderr_empty": true,
+      "ok": true,
+      "closed_metadata": {
+        "ok": true,
+        "network_used": false,
+        "request_bitmap_bits": 32,
+        "request_bitmap_offset": 20,
+        "word24_unchanged_by_bitmap_update": true,
+        "word24_semantics_verified": false,
+        "native_sql_verified": false
+      }
+    },
+    {
+      "fresh_run": 2,
+      "exit": 0,
+      "stderr_empty": true,
+      "ok": true,
+      "closed_metadata": {
+        "ok": true,
+        "network_used": false,
+        "request_bitmap_bits": 32,
+        "request_bitmap_offset": 20,
+        "word24_unchanged_by_bitmap_update": true,
+        "word24_semantics_verified": false,
+        "native_sql_verified": false
+      }
+    }
+  ]
+}

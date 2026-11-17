@@ -1,0 +1,56 @@
+{
+  "scope": "Child02 T1 frozen SQL envelope/shared caller-buffer writer; synthetic tests only",
+  "mutations": [
+    {
+      "mutation": "sql_template_double_counted",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "bitmap_written_in_reserved_word",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "rpb_third_copy_missing",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "second_correlation_patch_allowed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "emit_work_admission_removed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "negative_return_code_lost",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "index_storage_not_charged",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "unknown_cp_overwritten",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "protocol_record_uses_scalar_cap",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "hidden_common_emit_allocation",
+      "exit": 101,
+      "runtime_test_failure": true
+    }
+  ],
+  "source_restored": true
+}
