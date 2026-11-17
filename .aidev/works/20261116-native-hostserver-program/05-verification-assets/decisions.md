@@ -112,3 +112,21 @@
 - 点検: T6 R1の最終返却は指摘0。結果再送の配送確認で重複reportも試みたがCLIが既存start1/report1を検出して拒否し、taskcheck statusは1round/0findings/unreported無しのまま。新しい点検や件数として追加しない
 - 計器: receipt初稿は$を独立した行頭と仮定してassertで停止した。実logを開くとprogram self-checkが改行を出さず次の$が同じ行に続いていた。configの5個のexact command各々とpass/実exit0を照合し、誤った4を記録しない。製品/試験失敗として数えない
 - 影響: 起動・参照・引渡しだけの変更へ不要な新unit/意味変異は足さず、実コマンドとlinkの検査を採用する。strict/秘密検査/local commit/clean後、全6taskのcross・正式test/reviewへ進む。coding追加探索累計7を維持し、親の実機/全workspace/Windows GUIのPendingを勝手に埋めない
+
+## D19: 親実機で見つかった成功targetの誤選択を、既知拒否のcontrolへ訂正する
+- 背景: 親統合Linux native readonlyは前9step成功後、defined_commandがnot_sent/Readyでtyped構築拒否となり停止、close成功。原文receiptは親test-resultへ保存した。rootが実ACS getXMLを2fresh開き直すとCHKOBJはDep/DepParmを含み、子03 D3/D18の意図的Unsupportedと一致した。libraryの拒否を緩める欠陥ではなく、当子T2が既知未対応targetを成功fixtureに選んだ欠陥である
+- 決定: 通常のQSYS/CHKOBJ存在検査は保持する。定義の取得とcached typed構築/送信は無引数QSYS/RTVJOBAを使い、実command converterの既知diagnostic CPD0031、非zero wire RC、Supportedな返信/診断、Readyを全て確認した場合だけexpected_host_refusalを成功controlとする。最終job一致・closeも必須。型付きCLによる業務成功は未確認と明記する。任意host拒否を成功扱いしない
+- 理由・代替案: RTVJOBAはactual ACS getXMLとdirect CMDD0100がRAM一致し、native pure parse/buildが独立literalへ一致した（2fresh）。Source CommandCallとQCMDEXCの両経路×2freshは各CPD0031を返し、処理後も同jobだった。一般的な非CL環境からの禁止は[IBM RTVJOBA](https://www.ibm.com/docs/en/i/7.4.0?topic=ssw_ibm_i_74%2Fcl%2Frtvjoba.html)にも明記される。これを別の正経路成功へ水増ししない。DSPLIBLの非対話spool、DLYJOBの未知Dep/範囲、CHGLIBLの未知prompt/関係metadataや状態変更を避ける。Dep一般対応をこのprobe修正へ紛れ込ませず、新しい低位API/互換を作らない。親AC2はhost拒否/結果/closeの検証を含み、各consumer業務成功を必須とはしていないと独立内部reviewでも照合した
+- 影響: receiptの成功control語彙を明示追加し、Python/peer/最大出力/公開手順を対同期する。loopbackでRC0/誤ID/unknown format/不足診断/Closed等を拒否し、目的の差を変異で確認する。親T5は子review完了まで未完了へ戻す。Sourcehelper初稿はsource-launcherの別classloaderによるIllegalAccessError、次compileは変数重複で失敗した。compiler exit確認後のclass起動で採った2freshだけを正式事実とし、古いclass実行を別観測へ数えない。raw XMLやhost識別子/値はRAM以外へ保存しない
+
+## D20: 拒否controlの結果契約と既存ownerの含意
+- 背景: T7の新成功語彙は一般的なRC0成功と違うため、producer/consumerの対同期と独立した負例が必要になった
+- 決定: Pythonはexpected_host_refusalをreadonlyのdefined_commandかつok/cached/非zeroRC/Ready/ReplyReceivedだけで受理し、別step・queue・失敗prefixへの流用を拒否する。失敗prefixを使う負例は、通常成功行のRC規則やqueueのcached=falseに隠れないようにした。既存同値定数の二重定義も当owner編集時に一つへ整理する（正式R1 nit解消）
+- 理由・代替案: internal authorが実OperationReply::deliveryのconst ReplyReceivedと、OperationGuard::executeが完全decode/絶対期限検査後だけreplyを構築することを確認した。cached retrievalのNotSentとexecutionのReplyReceivedを混同しない。rootはwire::decode_callが未知CP/未知message解釈をraw Unsupportedへ集約するownerを開き直した。raw Supportedがmessage Supportedを含意するため、後者だけ除去する変異まで独立検出できると主張しない
+- 影響: taskcheck/意味変異/両OS回帰前にsourceをfreezeする。rootの追加探索はwire集約owner1、authorのdelivery owner探索は別途集計し、前6task累計7と合算する。親の失敗を削除せず、修正と正式子再test/review後に新しい親test roundを開始する
+
+## D21: T7の両OS通常・反証・修正後実機を確認する
+- 背景: source freeze後、rootがfmt・直列Cargoと両native OSを検証した。一般library/support/mainは変更していない
+- 決定: Linux/Windowsのpure305/client452、同452のNode無し再実行、examples/clippyとLinuxfmt/checkが成功。Pythonは両native OSで21 passed。修正後のreadonly実機はLinux/Windows各2freshで11step、定義cached/非zeroRC1024/known refusal/Ready/ReplyReceived、最終job/getter比較、closeを確認した。root測定のSource2経路×2freshと整合するが、typed CL業務成功へ読み替えない
+- 理由・代替案: 6Rust＋4Pythonの10変異は各exact1試験関数の実行失敗で検出し、compiler拒否ではない。Closed/unknown判定を崩した変異でも後段library guardは実要求を止めるため、記録はcontrolの誤分類検出であり業務成功や安全境界突破ではない。変異2fileはhash復元一致、standalone main再build後integration21/example6/Python21/fmt成功。新しい試験集合として452/305/反復を加算しない
+- 影響: T7独立点検R1・全7task cross R2は各0件。root追加探索1/author0、coding累計8。計器のtmp receipt名をRust/Pythonで共用してWindowsの一方を上書きしたため、保存済みRust driver生JSONから同値のreceiptを別名復元し、現存Python receiptも別名保存、Linux Pythonは別名出力で再確認した。製品/テスト失敗ではなく、失われた実行を捏造・別実行へ加算しない。strict/秘密検査/local commit/clean後、子正式R2を通して親統合testを再開する

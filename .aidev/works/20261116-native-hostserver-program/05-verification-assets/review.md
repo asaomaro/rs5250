@@ -36,3 +36,7 @@
 - [nit][conv:-] `scripts/hostserver_program/contract.py:8` OUTPUT_LIMITとDELIVERIESの同値二重定義（後者line14/16） / 対応: 許容。ASTで同値を確認し、現挙動/閉schema/安全境界への影響は無い。確定sourceと両OS証拠を保ち、親統合を進める。将来この宣言を編集するとき一つへ整理できる
 
 must=0、should=0、nit=1。独立reviewerの指摘0とrootのnit1を区別する。未解決の機能不具合は無い。大きい差分・責務横断・cleanupの非自明な状態遷移があるためwalkthrough.mdを作成する。子review後は親統合testへ自動前進し、子deliverは行わない。
+
+- T7 R1 delegated: CHECK ok/FINDINGS0。RTVJOBAのempty typed CLとCPD0031否定control、metadata/相関/送信順、既知3format/7拒否条件、Python語彙のstep限定、出力予約と公開境界を内部点検した。rootはSource2経路2fresh/native両OS2freshを別に所有する
+- T7 root5観点: 要件は通常CHKOBJ成功＋typed取得/構築/送信/既知拒否/会話再利用、価値は未対応Depを無視せず実際のconsumerを検査すること、正確性は任意拒否の成功補完無し/最終jobとclose/失敗準備のInput行、規約は原典非同梱/秘密RAM/未知条件維持/Sourceとnativeの別証拠、検証品質は3format＋7負例/10exact1行動変異/2hash復元/452と21の両OS・Node無し・実機結果を確認した。typed CL業務成功は未確認を保つ。正式R1の同値定数nitは当owner変更に合わせて解消した
+- 全7task cross R2 delegated: CHECK ok/FINDINGS0。source不変のT1〜T6とT7に跨がるadmission/consumer/step/receipt/予算/early-return/cleanup/closeの取り残しを点検した。正式R2 reviewとは別ゲートである

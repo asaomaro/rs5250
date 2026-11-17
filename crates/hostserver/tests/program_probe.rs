@@ -66,9 +66,9 @@ fn compiled_read_only_suite_compares_all_consumers_on_one_socket_and_reports_no_
                 .unwrap();
         }
         peer::retrieval(&mut stream, 10);
-        check_command(&peer::request(&mut stream, 0x1002, 12));
+        peer::defined_command(&peer::request(&mut stream, 0x1002, 12));
         stream
-            .write_all(&peer::terminal(0x8002, 0, 12, &[]))
+            .write_all(&peer::expected_definition_refusal(12))
             .unwrap();
         check_job(&peer::request(&mut stream, 0x1003, 13));
         stream.write_all(&peer::job(13)).unwrap();
@@ -93,6 +93,8 @@ fn compiled_read_only_suite_compares_all_consumers_on_one_socket_and_reports_no_
         assert_eq!(step["delivery"], "reply_received");
     }
     assert_eq!(value["steps"][9]["cached"], true);
+    assert_eq!(value["steps"][9]["typed"], "expected_host_refusal");
+    assert_eq!(value["steps"][9]["wire_return_code"], 1024);
     for index in 4..8 {
         assert_eq!(value["steps"][index]["errno"], 9);
     }
@@ -101,6 +103,8 @@ fn compiled_read_only_suite_compares_all_consumers_on_one_socket_and_reports_no_
         "QUSRJOBI",
         "QP2USER",
         "CHKOBJ",
+        "RTVJOBA",
+        "CPD0031",
         "QSYS",
         "user",
         "password",
@@ -190,6 +194,9 @@ fn first_host_api_typed_and_conversation_failures_stop_the_suite_and_keep_close_
 mod queue_oracles;
 #[path = "program_probe/queue_tests.rs"]
 mod queue_tests;
+
+#[path = "program_probe/definition_control.rs"]
+mod definition_control;
 
 #[path = "program_probe/admission_oracles.rs"]
 mod admission_oracles;

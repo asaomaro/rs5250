@@ -183,6 +183,35 @@ class ContractTests(unittest.TestCase):
             value["steps"][0]["failure"] = {"error": error}
             contract.validate(value, "read_only")
 
+    def test_expected_host_refusal_is_only_a_sent_cached_readonly_control(self):
+        value = fixtures.readonly()
+        contract.validate(value, "read_only")
+        for field, replacement in (("wire_return_code", 0), ("wire_return_code", None),
+                                   ("typed", "ok"), ("cached", False), ("ok", False),
+                                   ("delivery", "not_sent"), ("disposition", "closed")):
+            changed = fixtures.readonly()
+            changed["steps"][9][field] = replacement
+            with self.subTest(field=field, replacement=replacement):
+                with self.assertRaises(contract.InvalidReceipt):
+                    contract.validate(changed, "read_only")
+        for scenario, index in (("read_only", 1), ("queue", 2)):
+            changed = fixtures.readonly() if scenario == "read_only" else fixtures.queue()
+            changed["steps"][index].update(typed="expected_host_refusal", wire_return_code=1024, cached=True)
+            with self.assertRaises(contract.InvalidReceipt):
+                contract.validate(changed, scenario)
+
+        # These failing prefixes would otherwise be valid: isolate the token's scope
+        # from successful-step RC rules and the queue's independent cached=false rule.
+        changed = fixtures.readonly()
+        changed.update(ok=False, steps=changed["steps"][:2])
+        changed["steps"][1].update(ok=False, typed="expected_host_refusal", wire_return_code=1024)
+        with self.assertRaises(contract.InvalidReceipt):
+            contract.validate(changed, "read_only")
+        changed = fixtures.failed_queue("main")
+        changed["steps"][4]["typed"] = "expected_host_refusal"
+        with self.assertRaises(contract.InvalidReceipt):
+            contract.validate(changed, "queue")
+
     def test_failure_and_readonly_vocabulary_matches_its_native_owner(self):
         # Rust and Python cannot share a typed enum here. Detect drift in the fixed declarative mapping,
         # rather than guessing extra aliases or accepting arbitrary future strings (paired-artifact-sync).

@@ -239,9 +239,9 @@ fn valid_wire_comparison_mismatches_and_service_api_refusal_stop_without_a_secon
                 }
             }
             peer::retrieval(&mut stream, 10);
-            peer::request(&mut stream, 0x1002, 12);
+            peer::defined_command(&peer::request(&mut stream, 0x1002, 12));
             stream
-                .write_all(&peer::terminal(0x8002, 0, 12, &[]))
+                .write_all(&peer::expected_definition_refusal(12))
                 .unwrap();
             peer::request(&mut stream, 0x1003, 13);
             stream.write_all(&changed_job(13)).unwrap();

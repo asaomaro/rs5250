@@ -1,5 +1,5 @@
 //! Fixed read-only verification uses one authenticated Command conversation; comparisons never enter the receipt.
-//! Numeric call contracts: 20261116-native-hostserver-program research L1/L6 and child05 T2.
+//! Numeric call contracts: 20261116-native-hostserver-program research L1/L6 and child05 T2/D19.
 use super::support;
 use serde_json::{Value as Json, json};
 use ts5250_hostserver::{
@@ -8,7 +8,7 @@ use ts5250_hostserver::{
     },
     program::{
         HostCapabilities, Parameter,
-        cl::{ClArgument, ClValue},
+        cl::ClArgument,
         error::{ErrorKind, Result},
         limits::{Budget, ProgramLimits},
         names::{
@@ -100,24 +100,15 @@ fn service_options() -> ServiceOptions {
         messages: MessageOption::All,
     }
 }
-/// The native qualified value is in CL display order, library then object; metadata reverses it during validation.
-fn arguments(b: &mut Budget) -> Result<Vec<ClArgument>> {
-    let library = ClValue::name("QSYS".into(), b)?;
-    let name = ClValue::name("QUSRJOBI".into(), b)?;
-    let qualified = ClValue::qualified(vec![library, name], b)?;
-    let kind = ClValue::special("*PGM".into(), b)?;
-    Ok(vec![
-        ClArgument::new("OBJ".into(), qualified, b)?,
-        ClArgument::new("OBJTYPE".into(), kind, b)?,
-    ])
-}
 impl Fixtures {
     /// Compile all three independently written declarations and admit fixed native values before any runtime exists.
     pub(super) fn new() -> Result<Self> {
         let mut b = budget();
         let doc = Document::parse(SecretBytes::new(PCML.as_bytes().to_vec()), &mut b)?;
         let schema = CompiledSchema::compile(PcmlSchema::parse(doc, &mut b)?, &mut b)?;
-        let arguments = arguments(&mut b)?;
+        // D19: the acquired definition is still built/validated by the library; this control supplies no arguments.
+        let _ = CommandName::new(object("RTVJOBA")?);
+        let arguments = Vec::new();
         Ok(Self { schema, arguments })
     }
     /// Exercise every fixed pure producer under synthetic capabilities, without entropy, DNS or sockets.
@@ -150,6 +141,8 @@ impl Fixtures {
             &mut b,
         )?;
         wire::prepare_command(COMMAND.into(), caps(), MessageOption::All, &mut b)?;
+        wire::prepare_command("QSYS/RTVJOBA".into(), caps(), MessageOption::All, &mut b)?;
+        control_identifier(37, &mut b)?;
         for getter in GETTERS {
             service::prepare_service(
                 ServiceProgramName::new(object("QP2USER")?),
@@ -163,6 +156,38 @@ impl Fixtures {
         }
         Ok(count)
     }
+}
+/// Diagnostic IDs use the negotiated command converter, independently from a diagnostic's textCCSID.
+fn control_identifier(ccsid: u32, b: &mut Budget) -> Result<SecretBytes> {
+    let codec =
+        ts5250_ebcdic::strict::StrictCodec::new(ccsid).map_err(|_| ErrorKind::UnsupportedCcsid)?;
+    let width = codec
+        .encoded_len("CPD0031")
+        .map_err(|_| ErrorKind::InvalidText)?;
+    ValueType::Text {
+        ccsid,
+        width,
+        padding: Padding::Exact,
+    }
+    .encode_owned(&Value::text("CPD0031".into()), b)
+}
+/// D19 is one explicit negative control, not permission to accept arbitrary host refusal or unknown metadata.
+fn expected_definition_refusal(
+    raw: &CallReply,
+    state: ReplyDisposition,
+    identifier: &[u8],
+) -> bool {
+    use ts5250_hostserver::program::messages::MessageFormat;
+    raw.return_code() != 0
+        && state == ReplyDisposition::Ready
+        && raw.interpretation() == wire::Interpretation::Supported
+        && raw.messages().any(|message| {
+            matches!(
+                message.format(),
+                MessageFormat::Legacy | MessageFormat::Fields7 | MessageFormat::Fields26
+            ) && message.interpretation() == wire::Interpretation::Supported
+                && message.expose_field(1) == Some(identifier)
+        })
 }
 /// Use the actual negotiated job codec for all AS400Text parameters; width16 is spaces, not a zero binary identifier.
 fn job_parameters(ccsid: u32, b: &mut Budget) -> Result<Vec<Parameter>> {
@@ -548,7 +573,19 @@ async fn suite(
         }
     }
     *getters_equal = true;
-    let target = || object("CHKOBJ").map(CommandName::new).map_err(|_| ());
+    let identifier = client
+        .metadata()
+        .and_then(|m| m.attributes().job_ccsid())
+        .ok_or_else(|| ErrorKind::UnsupportedCcsid.into())
+        .and_then(|ccsid| control_identifier(ccsid, &mut budget()));
+    let identifier = match identifier {
+        Ok(identifier) => identifier,
+        Err(error) => {
+            rejected(steps, STEPS[8], OperationError::Input(error));
+            return Err(());
+        }
+    };
+    let target = || object("RTVJOBA").map(CommandName::new).map_err(|_| ());
     let retrieval = client.retrieve_definition(target()?).await;
     let retrieval = match retrieval {
         Ok(r) => r,
@@ -604,7 +641,12 @@ async fn suite(
         steps.push(row);
         return Err(());
     };
-    let success = raw_step(
+    let success = expected_definition_refusal(
+        execution.reply(),
+        execution.disposition(),
+        identifier.expose(),
+    );
+    raw_step(
         steps,
         STEPS[9],
         execution.reply(),
@@ -613,11 +655,17 @@ async fn suite(
     );
     steps.last_mut().unwrap()["cached"] = json!(result.retrieval().cached());
     if !success {
+        if execution.reply().return_code() == 0 {
+            fail(steps, "comparison_mismatch")?;
+        }
         return Err(());
     }
     if !result.retrieval().cached() {
         fail(steps, "comparison_mismatch")?;
     }
+    let row = steps.last_mut().unwrap();
+    row["ok"] = json!(true);
+    row["typed"] = json!("expected_host_refusal");
     drop(result);
     let final_job = job(client, steps, STEPS[10]).await?;
     *job_equal = baseline[..] == final_job[..];
@@ -676,6 +724,7 @@ mod tests {
                     "ok",
                     "not_interpreted",
                     "host_refusal",
+                    "expected_host_refusal",
                     "input_rejected",
                     "conversation_failed",
                     "api_refusal",

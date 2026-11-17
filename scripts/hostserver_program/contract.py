@@ -5,16 +5,13 @@ The owner is hostserver_program_probe/{scenario,queue}.rs and support/mod.rs
 """
 import json
 
-OUTPUT_LIMIT = 65_536
-
 INPUT_LIMIT = 1_048_576
 OUTPUT_LIMIT = 65_536
 CLIENT_ERRORS = frozenset("invalid_config resolve connect tls timeout unexpected_eof invalid_frame correlation_mismatch limit allocation entropy unsupported_capability host_rejected closed".split())
 PHASES = frozenset("prepare dns mapper tcp tls attributes seed authenticate exchange command_attributes command program definition queue pcml close".split())
 DELIVERIES = frozenset("not_sent possibly_sent reply_received".split())
 PROGRAM_ERRORS = frozenset("invalid_definition invalid_pcml invalid_xml unsupported_xml invalid_frame unexpected_reply invalid_record invalid_diagnostic unsupported invalid_limit limit overflow allocation_failed invalid_name invalid_procedure unsupported_ccsid invalid_text invalid_value invalid_width invalid_decimal precision_overflow unsupported_capability invalid_parameter invalid_pass_mode invalid_compression output_too_small".split())
-DELIVERIES = frozenset("not_sent possibly_sent reply_received".split())
-TYPED = frozenset("not_interpreted input_rejected conversation_failed host_refusal ok interpretation_rejected api_refusal comparison_mismatch".split())
+TYPED = frozenset("not_interpreted input_rejected conversation_failed host_refusal ok interpretation_rejected api_refusal comparison_mismatch expected_host_refusal".split())
 QUEUE_TYPED = TYPED | frozenset("absent_confirmed preexisting absence_unconfirmed".split())
 STEP_KEYS = frozenset("step ok wire_return_code typed disposition delivery api_provided api_available errno cached failure".split())
 QUEUE_KEYS = STEP_KEYS | frozenset("cycle empty partial key_usable elapsed_ms".split())
@@ -101,9 +98,14 @@ def step(value, queue):
     choice(value["disposition"], ("ready", "closed"))
     choice(value["delivery"], DELIVERIES)
     failure(value["failure"], program=True)
+    if value["typed"] == "expected_host_refusal":
+        require(not queue and value["step"] == "defined_command" and value["ok"] and value["cached"])
     if value["ok"]:
         require(value["disposition"] == "ready" and value["delivery"] == "reply_received")
-        if value["typed"] == "absent_confirmed" and queue:
+        if not queue and value["step"] == "defined_command":
+            require(value["typed"] == "expected_host_refusal" and value["cached"])
+            require(value["wire_return_code"] is not None and value["wire_return_code"] != 0)
+        elif value["typed"] == "absent_confirmed" and queue:
             require(value["wire_return_code"] is not None and value["wire_return_code"] != 0)
         else:
             require(value["typed"] == "ok" and value["wire_return_code"] == 0)

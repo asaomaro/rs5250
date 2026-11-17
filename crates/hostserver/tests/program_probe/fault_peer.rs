@@ -145,7 +145,8 @@ pub(super) enum ReadFault {
 fn read_reply(corr: u32) -> Vec<u8> {
     match corr {
         2 | 4 | 5 | 13 => peer::job(corr),
-        3 | 12 => peer::terminal(0x8002, 0, corr, &[]),
+        3 => peer::terminal(0x8002, 0, corr, &[]),
+        12 => peer::expected_definition_refusal(corr),
         6..=9 => peer::getter(corr, if corr.is_multiple_of(2) { 0 } else { 37 }),
         10 => {
             let xml = peer::xml();
@@ -167,7 +168,7 @@ fn read_reply(corr: u32) -> Vec<u8> {
 pub(super) fn readonly(fault: ReadFault) -> (Value, thread::JoinHandle<()>) {
     start(matches!(fault, ReadFault::Fragmented), move |mut stream| {
         for corr in 2..=13 {
-            peer::request(
+            let request = peer::request(
                 &mut stream,
                 if corr == 3 || corr == 12 {
                     0x1002
@@ -176,6 +177,12 @@ pub(super) fn readonly(fault: ReadFault) -> (Value, thread::JoinHandle<()>) {
                 },
                 corr,
             );
+            if corr == 10 || corr == 11 {
+                peer::definition_target(&request);
+            }
+            if corr == 12 {
+                peer::defined_command(&request);
+            }
             let mut reply = read_reply(corr);
             match (fault, corr) {
                 (ReadFault::PcmlIdentity, 5) => {

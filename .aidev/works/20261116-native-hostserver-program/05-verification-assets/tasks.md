@@ -51,3 +51,8 @@ rootは意味ある変異を直列に行い、compiler拒否でなく実際の�
       対象: 新規`docs/reference/native-hostserver-program.md`、`README.md`/`AGENTS.md`/`.aidev/config.yml`、既存`docs/reference/native-{program-values,hostserver-client,pcml}.md`、当子verification/reviewと親test申し送り — 親tasks T5/AC7、architecture tasks申し送り、子01〜04 test-resultの未検証の穴
       依存: T5
       AC: AC1, AC2, AC3, AC4, AC5, AC6, AC7
+
+- [x] T7: 親統合の実機差戻しを修正する。通常CHKOBJの成功検査を維持し、定義取得/ReuseSnapshotのtyped実行は、実metadataがnative build可能なRTVJOBA無引数へ替える。非CL実行環境での既知CPD0031拒否を明示的negative controlとして検証し、最終同job/closeを必須にする。未知Depを無視せず、builderの対応境界を変えない。probe/peer/closed Python receipt/最大出力/public手順を同期し、型付きCLの業務成功は未確認として保持する
+      対象: `examples/hostserver_program_probe/scenario.rs`、`tests/program_probe`、`scripts/hostserver_program/contract.py`とtests、公開reference/親引渡し — 親test-resultのLinux live失敗、子03 D3/D18、当子D19、actual ACS Command.getXML/direct CMDD0100のRTVJOBA2fresh native build、およびSource CommandCall/QCMDEXCの2fresh CPD0031/同job実測
+      依存: T6
+      AC: AC1, AC2, AC3, AC5, AC6, AC7

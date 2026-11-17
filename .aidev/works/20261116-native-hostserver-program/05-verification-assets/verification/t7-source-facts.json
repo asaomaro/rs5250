@@ -1,0 +1,33 @@
+{
+  "scope": "T7 known-control target correction facts; private vendor XML only in RAM. No native host business-success claim.",
+  "source": "actual ACS bundled jt400 21.0.6 opened directly",
+  "original_target": {
+    "known_dependency_nodes": 2,
+    "child_dependency_nodes": 2,
+    "native_builder_unsupported_expected": true,
+    "fresh_metadata_observations": 2
+  },
+  "replacement": {
+    "standard_command": "QSYS/RTVJOBA",
+    "arguments": 0,
+    "metadata_source_direct_equal": true,
+    "native_pure_parse_build_and_independent_literal_equal": true,
+    "fresh_metadata_to_native_runs": 2,
+    "source_execution_fresh_runs": 2,
+    "routes_per_run": [
+      "CommandCall",
+      "QCMDEXC ProgramCall"
+    ],
+    "routes_rejected_as_expected": true,
+    "common_known_diagnostic": "CPD0031",
+    "same_job_before_after_in_ram": true,
+    "native_execution_after_correction": "pending"
+  },
+  "limits": [
+    "RTVJOBA has no supplied output variable; host rejection before retrieval is expected, not typed CL business success.",
+    "DLYJOB unknown dependency/range metadata, CHGLIBL unknown prompt/relation metadata, and DSPLIBL potential spool were not used as a success fallback.",
+    "CHKPRDOPT metadata lookup failed and is not characterized.",
+    "Source-launcher IllegalAccessError and failed duplicate-local-variable compilation were instrument failures; only verified compiled class runs counted."
+  ],
+  "official_context": "https://www.ibm.com/docs/en/i/7.4.0?topic=ssw_ibm_i_74%2Fcl%2Frtvjoba.html"
+}

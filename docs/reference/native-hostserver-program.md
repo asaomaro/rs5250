@@ -66,7 +66,9 @@ stdinは1MiB、stdoutは64KiBです。最後のwrite／flushで部分出力が�
 
 ### read_only
 
-同じ会話で現在job、標準programの存在検査、PCML job、通常serviceとPCML serviceの2getter、標準command定義取得、snapshot利用の型付きCL、最終jobを検査します。通常は11step／12業務要求、属性相関1、業務相関2..13、EndJob相関0です。
+同じ会話で現在job、標準programの存在検査、PCML job、通常serviceとPCML serviceの2getter、RTVJOBAのcommand定義取得、snapshot利用の型付きCLによる既知拒否control、最終jobを検査します。通常は11step／12業務要求、属性相関1、業務相関2..13、EndJob相関0です。
+
+通常のCHKOBJ存在検査は成功を必須にします。型付きCLは無引数 `QSYS/RTVJOBA` を構築・送信し、非CL環境での既知 `CPD0031` 拒否を検査します。非zero wire RC、既知Supported診断のID一致、Ready、cached snapshot、完全返信を全て満たす `expected_host_refusal` だけがこのstepの成功です。任意のhost拒否を成功へ変えません。型付きCLによる業務成功は未確認であり、拒否後の最終同job比較とlocal closeを別に検査します。CHKOBJの実定義に含まれる未対応Depを無視する処理はありません。
 
 job identityの42byteとgetter整数はRAM内だけで比較します。fresh run間やSource／Linux／Windows間のjob同値は要求しません。getter0も正常で、errnoは独立した符号付き整数です。標準定義取得でもhost側がCHOICEPGMを実行し得るため、`read_only` は一般的な無副作用保証やsandboxではありません。
 

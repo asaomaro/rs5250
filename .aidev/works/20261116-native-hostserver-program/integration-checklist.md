@@ -1,6 +1,6 @@
 # 親統合への確認表
 
-子05 T6時点のhandoff。各子のtest-resultは当時のsnapshotとして残し、この表で現在地と親が新たに確認する範囲を分ける。子のpackage／合成peer／loopback失敗controlは実機成功ではない。
+子05 T6時点のhandoff（親統合で得た訂正は下記追記）。各子のtest-resultは当時のsnapshotとして残し、この表で現在地と親が新たに確認する範囲を分ける。子のpackage／合成peer／loopback失敗controlは実機成功ではない。
 
 | 項目 | 子05 T6開始時の状態 | 親統合で採る証拠 |
 |---|---|---|
@@ -28,3 +28,7 @@
 QGY／SQL／workflow／spool、HTTP／MCP／設定／UIは、このworkの低位native ownerを使う後続実装である。原典／業務固有ABI・成功判定、list/transaction等の資源、公開認可、秘密と信頼設定は各domainで追加所有する。具体的入口は[公開reference](../../../docs/reference/native-hostserver-program.md)を参照する。
 
 根拠: 子01/02 test-result「未検証の穴」、子03 test-result「R2の未検証の穴」/review「正式レビューR2」、子04 test-result「受け入れ基準ごとの判定」「未検証の穴」/review「正式レビューR1」、子05 D6→D14→D15/D16と個別verification、親tasks「親の統合着地」。この表は親testで実施後に証拠と判定を追記し、未確認を推測で埋めない。
+
+## 親統合からの訂正
+
+初回Linux readonlyはtyped CLの送信前拒否で停止した。CHKOBJの実CDMLは未対応Depを含むため、一般builderの拒否は正しい。子05 T7で通常CHKOBJ成功を維持し、cached typed CLはnative build可能なRTVJOBAの既知CPD0031拒否controlへ訂正する（D19）。Source getXML/direct→native pure build2freshとCommandCall/QCMDEXC×2freshでこの前提を確定した。型付きCLによる業務成功は未確認として保持し、拒否control/再利用/closeと区別する。親のSource/native/Windows最終反復は修正後に再実施する。

@@ -28,6 +28,8 @@ def row(label, queue=False, cycle=None):
             value["empty"] = True
         if label == "wait_empty":
             value["elapsed_ms"] = 1000
+    elif label == "defined_command":
+        value.update(wire_return_code=1024, typed="expected_host_refusal")
     elif label in ("service_first", "service_second", "pcml_first", "pcml_second"):
         value.update(errno=-(1 << 31), api_provided=0, api_available=0)
     return value
