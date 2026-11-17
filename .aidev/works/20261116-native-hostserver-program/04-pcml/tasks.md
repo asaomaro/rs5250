@@ -45,7 +45,7 @@ XXE/禁止構造は共通XMLを使う境界でも確認し、深さ/node/edge/�
       対象: `program/pcml/layout.rs`の共通evaluator/返却側と`pcml::value`の結果owner、既存`program::{wire::CallReply,wire::Output,service,values}`、新規reply tests/独立数値oracle — research F19/F20/N5/N6/N7/L1/L6、architecture C8/DecodedCall
       依存: T4
       AC: AC1, AC2, AC3, AC4, AC6
-- [ ] T6: CommandClientのexecute_pcmlを同じguard/絶対期限/Budgetへ結線する。純粋prepareの全検査を送信前に終え、原inputを保持せず通常counterで一要求、共通cache invalidate、返却typed decodeと最終deadlineを扱う。Input/Conversation/raw付きtyped拒否/dispositionを分け、program/service双方の取消/分割frame/host拒否/late CPU/再送無しをpeerで反証する
+- [x] T6: CommandClientのexecute_pcmlを同じguard/絶対期限/Budgetへ結線する。純粋prepareの全検査を送信前に終え、原inputを保持せず通常counterで一要求、共通cache invalidate、返却typed decodeと最終deadlineを扱う。Input/Conversation/raw付きtyped拒否/dispositionを分け、program/service双方の取消/分割frame/host拒否/late CPU/再送無しをpeerで反証する
       対象: `crates/hostserver/src/client/command.rs`と同owner新規private pcml child、client export/Phaseと既存probe phase名の対同期、`program::pcml`、新規client PCML tests — architecture C8/C9/C10、既存finish_typed/OperationGuard、design PCML consumer
       依存: T5
       AC: AC1, AC2, AC3, AC4, AC5, AC6

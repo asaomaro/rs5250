@@ -237,3 +237,11 @@
 - 根拠: verification/t5-verification.jsonへ最終hash、補正前Linux300/396、最終証拠から除外したWindows混在run、helper lifetime E0106（製品でないcompile1箇所）、raw capacity実red2test、既存RLE/queue fixture各1失敗と同期、37変異/復元、Source30条件/2freshの範囲を分けて保存する。通常実行/Node無し/Source/変異は重複するため別coverageへ加算しない
 - 補強: 既知snapshotは数値が同じcount再返却でも保持する一方、countが1へ縮んだ後の旧index1参照は拒否する。variable offset1/4はscalar arrayで別値を返し、container headerではown index前評価のため拒否する。empty resultのdepth guard、short actualより先にloop workをadmitする境界も反証した。これらを未検査の全ケース保証へ広げない
 - 影響: strict/明示stage/秘密検査/local commit/clean確認後にT6へ進む。T5 root追加探索4/author0、coding累計22を保持する。T6の同guard/期限/取消/元入力のasync寿命、T7cross/正式test/review、子05/親統合の実機は未完のまま引き継ぐ
+
+## D40: PCMLも既存の単一guard・絶対期限・累積Budgetを継続する
+- 決定: execute_pcmlは現在の能力/上限で純粋prepareを終え、既存OperationGuardで一つの通常program要求だけを送る。raw decodeからtyped decodeまでBudgetを替えず、実typed decodeとその後のCPU期限検査が終わってからだけReadyを戻す。SourceのJava/旧Node値や別socket/retry/cleanupは導入しない
+- 根拠: private2、公開peer6、root独立oracle6で、program/service、分割返信、既知拒否/未知fatal、typed失敗のraw保持、local timeout/outer取消、caller容量再admission、入力ownerのawait前消去、未poll futureの消去とsocket維持、cache invalidate、累積予算を扱う。未pollと進行中取消を同じ切断規則へ丸めない
+- 反証: 10種類の変更（送信前/typed前のBudget reset、typed失敗のInput誤分類、誤disposition、未知能力の推測、誤phase、typed最終deadlineの迂回、入力拒否での切断、cache invalidate欠落、入力再admission欠落）を全てexact1の行動失敗で検出し復元した。compiler拒否を検出数に含めない。元raw入力の消去は所有していたinitialized領域だけの観測で、caller/allocator/OS/register全copyや実send-stallの保証へ広げない
+- 補正: private試験のborrow viewの再利用はgraphから取り直し、Clone APIを追加しない。初回public試験1件はsynthetic rootを含むnode_countと出力root数を混同して失敗したため、出力roots().count()を検査するよう直した。製品の挙動修正と混同しない
+- 点検: delegated R1/R2はいずれもCHECK ok/FINDINGS0。rootは正確性（guard/期限/予算/分類）、規約（消去owner/秘匿fmt/pure依存維持）、要件（T6の接続consumer範囲）、価値（native PCMLを既存認証会話から利用）、リスク（peerと実機/GUIを分離）の5観点を点検した。正式review/crossの代替ではない
+- 検証: 最終OS結果/原文hash/10変異の詳細はverification/t6-verification.jsonへ記録する。実機は本taskで実行せず子05/親統合へ引き継ぎ、macOSは実機がなく未確認。T6追加探索0、coding累計22。strict/明示stage/秘密検査/local commit/clean確認後、T7へ継続する

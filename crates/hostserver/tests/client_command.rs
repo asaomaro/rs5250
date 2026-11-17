@@ -1026,3 +1026,8 @@ mod definition_tests;
 
 #[path = "client_command/queue.rs"]
 mod queue_tests;
+
+#[path = "client_command/pcml.rs"]
+mod pcml;
+#[path = "client_command/pcml_oracles.rs"]
+mod pcml_oracles;

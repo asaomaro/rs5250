@@ -1,0 +1,290 @@
+{
+  "scope": "04-pcml T6 PCML public client consumer, same authenticated synthetic loopback conversation, one deadline and cumulative Budget. No native host execution, GUI, real send-stall, or full migration completion claim. Ordinary/replay/mutations overlap, not disjoint coverage.",
+  "baseline": "1420e48",
+  "source_sha256": {
+    "crates/hostserver/src/client/command/pcml.rs": "6423f10bc2d30868a92bccbdb1cb40cee231f2002251703381a1d84d0a374361",
+    "crates/hostserver/src/client/command.rs": "9b19cceb89f879d9032f66181195fe3d4ca6f4fe15f946f885117d55aaad8ffc",
+    "crates/hostserver/src/client/error.rs": "d92029a7a9ddbd0046b675498ad8b187a9d1dc5869f71e4093601469ae351638",
+    "crates/hostserver/src/client/mod.rs": "93ce167d59b7cff44a1e2a7bcf9b0c18dbd143a3b0549abbe720a30fdd4cb59a",
+    "crates/hostserver/src/program/pcml/layout.rs": "a2c803680bbb748ff49521f9ffc2bc28289db8eee1683650fccb0b65159333a5",
+    "crates/hostserver/examples/hostserver_client_probe.rs": "8315a55bdef2f6802493632620cfe77fbbe26b960ca341e5dca9ad9620ada14a",
+    "crates/hostserver/tests/client_command.rs": "556141c284b2a7cc606e347124bcf84faf014a7bf7dce29a9de8c926e59e0053",
+    "crates/hostserver/tests/client_command/pcml.rs": "0660aca1889b9a98ff935ef0476f09297aaa86841b9f9f31999cf35abebf5e77",
+    "crates/hostserver/tests/client_command/pcml_oracles.rs": "eaacfa9ccf55dfa83eab5442e9ec153d00c2fcdf604200f0e5269a8ac8313b0a"
+  },
+  "linux": {
+    "scope": "04-pcml T6 PCML client one guard, deadline, cumulative budget and input ownership; ordinary and replay are the same compiled tests, not disjoint totals",
+    "stages": [
+      {
+        "stage": "pure_examples",
+        "exit": 0
+      },
+      {
+        "stage": "pure",
+        "exit": 0,
+        "binaries": 39,
+        "passed": 305,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "pure_clippy",
+        "exit": 0
+      },
+      {
+        "stage": "fmt",
+        "exit": 0
+      },
+      {
+        "stage": "examples",
+        "exit": 0
+      },
+      {
+        "stage": "client",
+        "exit": 0,
+        "binaries": 40,
+        "passed": 415,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "clippy",
+        "exit": 0
+      },
+      {
+        "stage": "pure_check",
+        "exit": 0
+      },
+      {
+        "stage": "workspace_check",
+        "exit": 0
+      }
+    ],
+    "node_free": {
+      "executables": 40,
+      "passed": 415,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "windows": {
+    "stages": [
+      [
+        "pureexamples",
+        "0"
+      ],
+      [
+        "pureclippy",
+        "0"
+      ],
+      [
+        "pure",
+        "0"
+      ],
+      [
+        "examples",
+        "0"
+      ],
+      [
+        "clippy",
+        "0"
+      ],
+      [
+        "client",
+        "0"
+      ]
+    ],
+    "pure": {
+      "binaries": 39,
+      "passed": 305,
+      "failed": 0,
+      "ignored": 0
+    },
+    "client": {
+      "binaries": 40,
+      "passed": 415,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free": {
+      "binaries": 40,
+      "passed": 415,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free_executables": 40
+  },
+  "mutations": {
+    "planned": 10,
+    "detected": 10,
+    "source_restored": true,
+    "sha256": {
+      "client/command/pcml.rs": "6423f10bc2d30868a92bccbdb1cb40cee231f2002251703381a1d84d0a374361",
+      "client/command.rs": "9b19cceb89f879d9032f66181195fe3d4ca6f4fe15f946f885117d55aaad8ffc",
+      "program/pcml/layout.rs": "a2c803680bbb748ff49521f9ffc2bc28289db8eee1683650fccb0b65159333a5"
+    },
+    "results": [
+      {
+        "mutation": "reset_budget_before_exchange",
+        "file": "client/command/pcml.rs",
+        "test": "pcml_oracles::request_raw_and_typed_work_share_one_budget_and_typed_limit_keeps_the_socket_ready",
+        "binary": "client_command",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "reset_budget_before_typed_decode",
+        "file": "client/command/pcml.rs",
+        "test": "pcml_oracles::request_raw_and_typed_work_share_one_budget_and_typed_limit_keeps_the_socket_ready",
+        "binary": "client_command",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "typed_failure_reclassified_as_input",
+        "file": "client/command/pcml.rs",
+        "test": "pcml_oracles::same_socket_accepts_split_pcml_then_typed_failure_refusal_and_normal_command",
+        "binary": "client_command",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "ready_disposition_reported_closed",
+        "file": "client/command/pcml.rs",
+        "test": "pcml_oracles::same_socket_accepts_split_pcml_then_typed_failure_refusal_and_normal_command",
+        "binary": "client_command",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "unknown_capabilities_guessed",
+        "file": "client/command/pcml.rs",
+        "test": "client::command::pcml::tests::unknown_capabilities_leave_pcml_unsent_and_normal_counter_available",
+        "binary": "lib",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "pcml_phase_mislabeled",
+        "file": "client/command/pcml.rs",
+        "test": "pcml::own_deadline_and_outer_service_cancellation_close_partial_reply_without_retry",
+        "binary": "client_command",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "typed_final_deadline_and_guard_bypassed",
+        "file": "client/command/pcml.rs",
+        "test": "client::command::pcml::tests::real_pcml_decoder_stays_inside_guard_through_post_cpu_deadline",
+        "binary": "lib",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "preflight_input_rejection_closes_socket",
+        "file": "client/command/pcml.rs",
+        "test": "pcml_oracles::fresh_client_policy_readmits_input_spare_capacity_without_a_counter_or_socket_change",
+        "binary": "client_command",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "pcml_business_send_does_not_invalidate_cache",
+        "file": "client/command.rs",
+        "test": "pcml_oracles::preflight_rejection_preserves_definition_cache_but_actual_pcml_send_invalidates_it",
+        "binary": "client_command",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "caller_input_not_readmitted",
+        "file": "program/pcml/layout.rs",
+        "test": "pcml_oracles::fresh_client_policy_readmits_input_spare_capacity_without_a_counter_or_socket_change",
+        "binary": "client_command",
+        "exit": 101,
+        "behavioral_test_failed": true
+      }
+    ],
+    "restoration_checks": [
+      {
+        "mutation": "reset_budget_before_exchange",
+        "original_anchor_restored": true,
+        "mutation_absent": true
+      },
+      {
+        "mutation": "reset_budget_before_typed_decode",
+        "original_anchor_restored": true,
+        "mutation_absent": true
+      },
+      {
+        "mutation": "typed_failure_reclassified_as_input",
+        "original_anchor_restored": true,
+        "mutation_absent": true
+      },
+      {
+        "mutation": "ready_disposition_reported_closed",
+        "original_anchor_restored": true,
+        "mutation_absent": true
+      },
+      {
+        "mutation": "unknown_capabilities_guessed",
+        "original_anchor_restored": true,
+        "mutation_absent": true
+      },
+      {
+        "mutation": "pcml_phase_mislabeled",
+        "original_anchor_restored": true,
+        "mutation_absent": true
+      },
+      {
+        "mutation": "typed_final_deadline_and_guard_bypassed",
+        "original_anchor_restored": true,
+        "mutation_absent": true
+      },
+      {
+        "mutation": "preflight_input_rejection_closes_socket",
+        "original_anchor_restored": true,
+        "mutation_absent": true
+      },
+      {
+        "mutation": "pcml_business_send_does_not_invalidate_cache",
+        "original_anchor_restored": true,
+        "mutation_absent": true
+      },
+      {
+        "mutation": "caller_input_not_readmitted",
+        "original_anchor_restored": true,
+        "mutation_absent": true
+      }
+    ]
+  },
+  "new_test_functions": {
+    "private_client": 2,
+    "public_peer": 6,
+    "independent_public_oracles": 6,
+    "total": 14
+  },
+  "initial_corrections": [
+    "Private test graph view ownership corrected before first Cargo, without adding Clone or changing product API.",
+    "One public test expected one arena node but root plus scalar is two; initial exact test failed. It now tests one output root, matching public tree semantics."
+  ],
+  "independent_taskcheck": {
+    "mode": "delegated",
+    "round_1_findings": 0,
+    "round_2_findings": 0
+  },
+  "boundaries": [
+    "InputValues admitted under caller budget is readmitted using retained capacity to operation budget before I/O.",
+    "Original live raw owner erasure observed before reply wait and when dropping an unpolled future, using existing integration allocator observer. No guarantee of erasing caller, allocator, register, dependency or OS copies.",
+    "Request preparation, raw reply admission and real typed decode use one operation Budget; typed Limit retains raw and Ready socket.",
+    "Input rejection leaves socket, counter and definition cache intact. Actual program send invalidates shared cache.",
+    "Program and service cancellation or local partial-frame deadline closes without retry. Complete fatal/unknown terminal preserves raw with Closed disposition.",
+    "Real private typed decoder remains within guard until post-CPU deadline; this is controlled internal timing, not measured host performance."
+  ],
+  "unplanned_lookups": {
+    "task": 0,
+    "coding_cumulative": 22
+  },
+  "live_host": "not executed by this task",
+  "macos": "no hardware; unverified"
+}
