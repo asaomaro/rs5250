@@ -22,3 +22,17 @@
 
 - T6 R1 delegated: CHECK ok/FINDINGS0。131a84c以降の新reference/親確認表、README/AGENTS/configと既存3referenceの同期を内部点検した。API/probe/harnessの現在実装と、歴史snapshot/子合成/親未確認/後続ownerを確認した。結果再送を別roundへ数えずCLI statusも1round/0findings/unreported無し
 - T6 root5観点: 要件は実API/閉じた入力/副作用・cleanup・保証限界/後続入口、価値は新規ユーザーと後続実装がNode無しの具体的手順へ進めること、正確性は実symbols/producerと43相対link/feature事前build/5 command、規約は秘密/原典の独自表現/歴史と現在の同期/タスク別commit、検証品質は両OSの実mainとstdlib同20再実行/Linux専用X11 smokeを確認した。新規unitや数字の水増しをせず親2fresh host/全workspace/Windows GUIは未確認のまま渡す
+
+## 正式レビュー R1
+
+対象は`476ff77..c9ef2ef`の当slice実装、formal test-resultと476file source snapshot。taskcheck/crossと別にread-only独立点検を実施し、内部正確性・保守性についてCHECK ok / FINDINGS0を受領した。rootは下記5観点を改めて確認した。
+
+- 要件適合: coverageはAC7/7、design7/7、task7/7、gap0、no_ac0。admission共有、readonly/queueの全consumer、PCML、閉じたharness、公開手順がscopeを満たす。親のlive/fullworkspace/GUIをslice合格で代替せずintegration-checklistへ渡す
+- 価値適合: Node/Java無しの通常検証とnative実mainを提供し、後続が同じ低位ownerを使える。旧Node互換/移行/任意command設定入口を作っていない
+- 正確性: 全admission/最大出力予約がruntime前、各consumerのraw/typed/RC/API/errno/close独立、queueの確認済みcreate＋post job＋Ready＋pre-delete jobによる同会話cleanup、未確認のremote結果/再送禁止を確認。D7のWindows fixtureはaccepted socketを明示blockingへ戻している。正式snapshot hash476件、およびT4/T5/T6記載source hashは現在一致
+- 規約適合: 原典の表現/vendor同梱無し、秘密/実識別子/raw/digestを追跡しない閉receipt、明示env provider、pureとclient依存分離、taskごとのlocal commit、原典/実機と通常合成の射程を区別する。今回の読解を新たな実機成功へ拡張しない
+- 保守性/検証品質: common support/CommandClient/PCML ownerへ集約し、対の語彙sync、独立peer、両native OSとNode無し、意味ある行動変異/復元の証拠を確認。採用450+20は重複反復を加算せず、新450実行とも称していない。nitは下記1件
+
+- [nit][conv:-] `scripts/hostserver_program/contract.py:8` OUTPUT_LIMITとDELIVERIESの同値二重定義（後者line14/16） / 対応: 許容。ASTで同値を確認し、現挙動/閉schema/安全境界への影響は無い。確定sourceと両OS証拠を保ち、親統合を進める。将来この宣言を編集するとき一つへ整理できる
+
+must=0、should=0、nit=1。独立reviewerの指摘0とrootのnit1を区別する。未解決の機能不具合は無い。大きい差分・責務横断・cleanupの非自明な状態遷移があるためwalkthrough.mdを作成する。子review後は親統合testへ自動前進し、子deliverは行わない。

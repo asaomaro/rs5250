@@ -36,7 +36,7 @@ Source数値表は当親researchが単一の起点。追跡fixtureは合成入�
       対象: 新規`program::pcml::{parse,compile,layout,value}`、`client::command` — research F12..F14/F19/F20/N4/N7、architecture C8/C9
       依存: T3
       AC: AC1, AC2, AC3, AC4, AC5, AC6
-- [ ] T5: 05-verification-assets — 全consumerを使うbounded compiled probeとblackbox/横断失敗回帰、公開reference/README/AGENTSと後続入口を整え、通常検証・reviewする。実データを出力する診断やNodeを製品試験へ追加しない
+- [x] T5: 05-verification-assets — 全consumerを使うbounded compiled probeとblackbox/横断失敗回帰、公開reference/README/AGENTSと後続入口を整え、通常検証・reviewする。実データを出力する診断やNodeを製品試験へ追加しない
       対象: 新規`crates/hostserver/examples/hostserver_program_probe.rs`/tests、`README.md`/`AGENTS.md`/新規`docs/reference/native-hostserver-program.md` — research A1..A10/L1..L10、architecture tasks申し送り
       依存: T4
       AC: AC1, AC2, AC3, AC4, AC5, AC6, AC7
