@@ -2,7 +2,7 @@ schema: 11
 slug: 04-pcml
 parent: 20261116-native-hostserver-program
 current: tasks
-approved: []
+approved: [tasks]
 mode: autonomous
 profile: full
 humanGates: []
