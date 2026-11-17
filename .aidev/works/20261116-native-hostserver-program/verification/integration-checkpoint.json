@@ -1,0 +1,16 @@
+{
+  "code_head": "39287e0",
+  "source_snapshot": "05-verification-assets/verification/formal-source-snapshot-r2.json",
+  "source_files_checked": 477,
+  "all_source_hashes_match": true,
+  "linux_smoke": {
+    "commands": 5,
+    "pass": true,
+    "python_tests": 21,
+    "private_xvfb": true
+  },
+  "windows_gui": "pending_screen_saver_input_denied",
+  "parent_test_approved": false,
+  "parent_delivered": false,
+  "next_independent_task": "native-hostserver T5 database (depends T3 only)"
+}

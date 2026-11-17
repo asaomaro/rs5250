@@ -1,0 +1,81 @@
+{
+  "scope": "parent integration default/client workspace and same compiled Node-free replay; cold build covers fresh hostserver client examples, not GUI/workspace cold build",
+  "workspace": {
+    "scope": "full workspace default/client configurations; same client compiled artifacts replayed, overlapping counts not summed",
+    "stages": [
+      [
+        "fmt",
+        "0"
+      ],
+      [
+        "default_build",
+        "0"
+      ],
+      [
+        "default_examples",
+        "0"
+      ],
+      [
+        "default_clippy",
+        "0"
+      ],
+      [
+        "default_test",
+        "0"
+      ],
+      [
+        "client_build",
+        "0"
+      ],
+      [
+        "client_examples",
+        "0"
+      ],
+      [
+        "client_clippy",
+        "0"
+      ],
+      [
+        "client_test",
+        "0"
+      ],
+      [
+        "host_no_default",
+        "0"
+      ]
+    ],
+    "test_matrices": {
+      "default_test": {
+        "binaries": 88,
+        "passed": 742,
+        "failed": 0,
+        "ignored": 0
+      },
+      "client_test": {
+        "binaries": 90,
+        "passed": 889,
+        "failed": 0,
+        "ignored": 0
+      },
+      "host_no_default": {
+        "binaries": 43,
+        "passed": 305,
+        "failed": 0,
+        "ignored": 0
+      }
+    },
+    "node_free": {
+      "binaries": 90,
+      "passed": 889,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free_executables": 90
+  },
+  "cold": {
+    "fresh_target": true,
+    "node_npm_npx_unavailable_on_path": true,
+    "examples_build_exit": 0,
+    "tool_path": "Rust toolchain, MSVC tools, Windows System32 only"
+  }
+}

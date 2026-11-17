@@ -1,0 +1,32 @@
+{
+  "scope": "Windows GUI preflight only; not a product test result",
+  "input_desktop": "screen_saver",
+  "attempts": [
+    {
+      "operation": "bounded one-pixel SendInput on current thread",
+      "accepted": 0,
+      "after": "screen_saver"
+    },
+    {
+      "operation": "assign current thread to input desktop with existing read/write rights",
+      "assigned": false,
+      "error": 170,
+      "after": "screen_saver"
+    },
+    {
+      "operation": "dedicated no-window thread on input desktop, one-pixel SendInput",
+      "opened": true,
+      "assigned": true,
+      "accepted": 0,
+      "error": 5,
+      "worker_timeout": false,
+      "after": "screen_saver"
+    }
+  ],
+  "acl_or_policy_changed": false,
+  "credentials_entered": false,
+  "global_process_kill": false,
+  "gui_pass_claimed": false,
+  "next": "User asked asynchronously to dismiss screensaver/unlock if needed; continue non-GUI checks. Actual lock/security-policy cause is unconfirmed.",
+  "primary_api_reference": "https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setthreaddesktop"
+}

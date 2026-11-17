@@ -1,0 +1,612 @@
+{
+  "scope": "parent final Linux workspace matrices and same compiled client replay. Counts overlap; cold build covers hostserver client examples only.",
+  "workspace": {
+    "scope": "full workspace default and hostserver client feature matrices, overlapping tests not summed as unique coverage",
+    "stages": [
+      {
+        "stage": "fmt",
+        "exit": 0
+      },
+      {
+        "stage": "default_build",
+        "exit": 0
+      },
+      {
+        "stage": "default_examples",
+        "exit": 0
+      },
+      {
+        "stage": "default_clippy",
+        "exit": 0
+      },
+      {
+        "stage": "default_test",
+        "exit": 0,
+        "binaries": 88,
+        "passed": 743,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "client_build",
+        "exit": 0
+      },
+      {
+        "stage": "client_examples",
+        "exit": 0
+      },
+      {
+        "stage": "client_clippy",
+        "exit": 0
+      },
+      {
+        "stage": "client_test",
+        "exit": 0,
+        "binaries": 90,
+        "passed": 890,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "host_no_default",
+        "exit": 0,
+        "binaries": 43,
+        "passed": 305,
+        "failed": 0,
+        "ignored": 0
+      }
+    ]
+  },
+  "node_free": {
+    "os": "linux",
+    "scope": "same compiled test artifacts rerun with isolated PATH; not additional test cases",
+    "node_free_test_binaries": [
+      {
+        "binary": "contracts-10e9d1d7949ef140",
+        "passed": 7,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "support_contracts-68b4d766863341e6",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "ts5250_base-a19da8178651052f",
+        "passed": 0,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "log_contracts-a44e9ad7cce6658f",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "ts5250_desktop-a034227c5ae364fd",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "contracts-4d17a4de1d0b44cb",
+        "passed": 13,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "strict_allocation-670e218e1fddcbca",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "ts5250_ebcdic-77f5ad1fc9821244",
+        "passed": 0,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "strict-b24b412204df882c",
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "scalar_shift-ff679130f380156e",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "program_pcml_prepare_oracles-06571bd2da28ce81",
+        "passed": 20,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "program_retrieval_oracles-0bc0197eb0c15e8f",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "ts5250_hostserver-0f6cb2592f19ec4a",
+        "passed": 47,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "hostserver_probe-14b8959f5fc611d9",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "program_pcml_values-17bebafc9c650b33",
+        "passed": 12,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "program_values-185aedef9f4e430d",
+        "passed": 13,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "client_probe-188bfabe4954b468",
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "client_failures-18cd1afe1f80495f",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "program_replies-22efed4cbb75fc3b",
+        "passed": 11,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "hostserver_program_probe-26f001a11f03848f",
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "program_pcml_reply_oracles-31db2fb2cbe1242b",
+        "passed": 27,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "program_current_library-41b75552fc5990d9",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "client_probe_admission-491898036f504bf8",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "program_probe_oracles-4a208924dfe3784b",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "program_pcml_oracles-53d13578bccd9beb",
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "program_queue_oracles-58312f2cbf235f49",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "program_message_queue-708384624c861ac3",
+        "passed": 11,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "program_service-745ecc8a4f9bc159",
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "program_cl-77f869193808e18f",
+        "passed": 15,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "program_rle-7a75517dacfead7c",
+        "passed": 7,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "program_definition-7ba4cf824195f544",
+        "passed": 9,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "client_attributes-7bf4ae778c0b0e49",
+        "passed": 7,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "client_command-84eaa0d4941e6562",
+        "passed": 45,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "handshake_request_contracts-8fa331884243c124",
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "client_auth-90969822faca5828",
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "pcml_native-93db615f2a3ad6e0",
+        "passed": 0,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "program_pcml_value_oracles-98e892762f37cfe4",
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "wire_contracts-9c0fa42f5915b39b",
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "program_pcml_compile-aff7de61d71d14fd",
+        "passed": 14,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "program_definition_retrieval-b88bfc925959d9a0",
+        "passed": 9,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "program_pcml_reply-bb77b42ab03f739a",
+        "passed": 7,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "program_messages-bdc5e2144193563a",
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "program_requests-c9dcd28a4bb610e6",
+        "passed": 11,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "program_definition_oracles-d6bfea2728ba08ec",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "hostserver_client_probe-de8f2cbd7e4cc599",
+        "passed": 7,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "auth_contracts-e03c905aa674080b",
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "program_pcml_parse-e5d949acba928007",
+        "passed": 9,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "portmap-e619a950dcdbf11d",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "program_xml-e73752dee929ebc3",
+        "passed": 10,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "program_probe-ef012d7be16aaaae",
+        "passed": 21,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "probe_contracts-f3050ff78671c516",
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "program_xml_oracles-f70cddede5dce74a",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "program_pcml_compile_oracles-f715ebf8c415a1f8",
+        "passed": 11,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "handshake_reply_contracts-fe5227a7fb6a49d4",
+        "passed": 12,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "program_pcml_prepare-ff3d413ad55de211",
+        "passed": 7,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "report_contracts-6f1ce64fa8f97c41",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "scs_html_fixture-87b62c14476f8203",
+        "passed": 0,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "ts5250_scs-909a86aba32c83d7",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "html_contracts-be0de410a4794b9d",
+        "passed": 7,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "decoder_contracts-d7563e463c9fcc91",
+        "passed": 7,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "scs_decode_probe-f536e9690d130042",
+        "passed": 0,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "ts5250_server-78b1b81e28b6c78c",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "ts5250_server-c38758aa43530162",
+        "passed": 0,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "server-e9f3089cb7923fcc",
+        "passed": 12,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "display_probe_contracts-10c34c2e9b4e732d",
+        "passed": 11,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "environment_contracts-210ef6d0b3b899bc",
+        "passed": 12,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "screen_validation-29b0b3d451e9d032",
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "screen_reference-29d556def100cf81",
+        "passed": 11,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "display_short_message-2ecd126b159ba435",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "display_input-315a7f8b4b30caf0",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "screen_fields-4c5e9d99a5deb659",
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "display_saved-50f2c118e8576fe5",
+        "passed": 12,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "engine_safety-55c8150d35325e32",
+        "passed": 14,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "foundation-596dd54cf565d3ae",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "protocol_contracts-606fa9b77f958384",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "startup_nvt_contracts-6a61f086a1feedb9",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "wire_probe_contracts-8e4d0f9725af7821",
+        "passed": 10,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "display_write-997cad9ee86cc5b4",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "wire_probe-9c61bc8b1dd1e47e",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "device_contracts-9d7ae681decacdec",
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "screen_field_acs-a76051d1ecadc073",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "telnet_contracts-ad260fb342371019",
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "ts5250_tn5250-b2762e60c479aa16",
+        "passed": 204,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "display_probe-bc227b3d65b7b8aa",
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "screen_model-be47ce9e7a9f8ae2",
+        "passed": 10,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "display_foundation-bf16166a57936a7c",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "display_allocation-c2125945831cb18a",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "display_screen_reply-ca8684c128846fe2",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "display_field_reply-e9e75cf3a711369f",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "binary": "screen_primitives-f3f7e3359bd443d7",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0
+      }
+    ]
+  },
+  "cold": {
+    "scope": "fresh hostserver client examples build, separate target; not a full GUI/workspace cold build",
+    "node_npm_npx_unavailable": true,
+    "fresh_target": true,
+    "exit": 0
+  }
+}

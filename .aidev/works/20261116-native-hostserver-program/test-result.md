@@ -1,6 +1,8 @@
 # テスト結果: native program親統合
 
-## 実行したもの
+## R1（親初回の記録、T7へ差戻し済み）
+
+### 実行したもの
 
 統合test進行中。最終判定・件数は全検証後に記す。子05正式review完了・親T1〜T5完了、code HEAD f2fa6f4で開始した。
 
@@ -37,3 +39,58 @@ $ /home/asaomaro/.local/bin/uv run --no-project --offline --env-file .env.pub400
 ```
 
 exit1、completed_runs1。前9step成功、defined_commandはnot_sent/Ready/interpretation_rejected、close成功。次fresh runは開始していない。実機成功に読み替えず、原因特定後に該当子codingへ戻す。rawや実識別子はreceiptに含まない。
+
+## R2（39287e0、統合検証進行中）
+
+現在はWindows GUIのみ環境確認待ちで、test承認/親AC完了/deliverは行っていない。通常試験のgreenでGUIをpass/skipへ置換しない。
+
+| 構成 | Linux passed/failed/ignored | Windows passed/failed/ignored |
+|---|---:|---:|
+| workspace default all-targets | 743/0/0 | 742/0/0 |
+| workspace client feature all-targets | 890/0/0 | 889/0/0 |
+| 上記clientと同じ90 compiled成果物、Node無しPATH | 890/0/0 | 889/0/0 |
+| hostserver no-default-features all-targets | 305/0/0 | 305/0/0 |
+
+各OSのfmt、workspace default/client build/clippy(-D warnings)、SCS/TN5250/hostserver examples事前buildも成功。default/pure/replay/OS反復をunique試験へ合算しない。Python21/21は不変sourceの子05T7証拠を採用。Linux/Windowsの1件差は既存platform条件を含む構成差で、ignoredへ丸めない。
+
+Source fresh full readonly/own-QTEMP各2、native Linux/Windows readonly/queue各2をverification/integration-live.jsonに記録した。native readonlyは同sourceのT7確認を採用した。queueは本文3/10/40、選択/action/wait、作成とpost/pre-cleanup job、削除/不在/local closeを確認。Source/nativeやfresh間の実job/getter値を一致要求せず、raw/host識別子/本文/digestはRAMだけ。typed CLの構築/送信/既知CPD0031拒否/再利用は確認し、業務成功は未確認を維持する。
+
+### 失敗の証跡（R2）
+
+このラウンドの通常回帰/実機で製品の失敗は発生していない。Windows GUIのpreflightはinput desktop=screen_saverで、通常threadのSendInputは0、thread割当てはERROR_BUSY170、専用threadへの割当て成功後もSendInputは0/ERROR_ACCESS_DENIED5だった。verification/windows-desktop-unavailable.jsonを参照する。ACL/lock policy変更・Windows資格情報入力・global process killは行っていない。利用者へ解除を非同期依頼し、他の検証を継続する。
+
+### 起動確認（smoke）
+
+親最終workspace成果物で、専用Xvfb X11/software renderingの5本smokeがpass。HTTP/Tauri/SCS・PCML・program self-check・Python21の入口を確認した。自身のXvfbだけを終了し、実ホスト/UI業務結線やWindows GUIへ広げない。
+
+```text
+smoke: 20261116-native-hostserver-program
+$ python3 scripts/native-smoke.py
+{"scenario": "standalone", "no_node_path": true, "http_contracts": true}
+{"scenario": "signal-exit", "native_gui": true, "no_node_path": true}
+{"scenario": "window-close", "native_gui": true, "no_node_path": true}
+{"scenario": "early-exit", "native_gui": true, "no_node_path": true}
+{"scenario": "missing-assets", "native_gui": true, "no_node_path": true}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/pcml_native
+{"prepared":true,"arguments":2,"frame_bytes":71,"network":false}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_program_probe --self-check
+{"network":false,"ok":true,"pcml_programs":3,"scenario":"self_check","version":1}$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_program_live.py
+$ /usr/bin/python3 scripts/scs-html-native.py --fixture-binary target/debug/examples/scs_html_fixture
+{"ok":true,"cases":[{"ok":true,"kind":"main","steps":28,"fontCandidates":7},{"ok":true,"kind":"raw-paint","steps":22,"fontCandidates":7},{"ok":true,"kind":"width-mismatch","steps":13,"fontCandidates":7},{"ok":true,"kind":"reading-width","steps":22,"fontCandidates":7}]}
+smoke: pass (exit 0, 5 本)
+.....................
+----------------------------------------------------------------------
+Ran 21 tests in 1.587s
+
+OK
+/workspaces/ts5250-rust/scripts/scs-html-native.py:234: DeprecationWarning: WebKit2.WebView.run_javascript is deprecated
+  self.view.run_javascript(script, None, completed, None)
+/workspaces/ts5250-rust/scripts/scs-html-native.py:227: DeprecationWarning: WebKit2.WebView.run_javascript_finish is deprecated
+  response = json.loads(view.run_javascript_finish(task).get_js_value().to_string())
+```
+
+両OSのNode/npm/npxがPATHから見えない環境と空の新targetで、hostserver client examplesのcold buildも成功した。全GUI/workspace cold buildではない。477fileの最終source snapshotと現在のhashは全一致。
+
+### 未検証の穴（skip / 環境不足）
+
+Windows launcher/GUI/SCSはスクリーンセーバー解除後に実施する。typed CL業務成功、実機TLS、OS送信stall、macOS、IME/OS clipboard/実印刷/PDF/長時間は未確認。local close/子停止をremote job終了ackへ、全copy消去やOOM回復等の保証外を確認待ちpass項目へ置換しない。

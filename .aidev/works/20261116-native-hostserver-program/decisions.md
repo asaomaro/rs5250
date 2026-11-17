@@ -77,3 +77,29 @@
 - 証拠: 03-command-consumersのT1..T9各local commit、全task独立点検、cross R1/R2の0件、正式test R2の同一source採用と両OS pure179/client275/同30 Node無し275、実Rust例2本の両OS外部Cargo check、新workspace/SCS buildと専用Linux起動2本。正式review R1should1はDecimal保持容量のT9で修正し、R2は新規0件/未解決0。CLIは通算must0/should1/nit0で承認し子04へcursorを進めた
 - 決定: 親tasks T3だけを完了へ同期する。子04は既存bounded XML/値/strict codec/通常program・service planと同じguard/期限/累積Budgetを使い、parser/値/接続を複製しない。元入力の応答待機前解放と移譲ownerのcapacity課金を引き継ぐ。新規nativeユーザー向けで旧Node/JS/設定互換は作らない
 - 限界: PCML/新probe、親の全workspace/Windows launcher/安全native live Source・Linux・Windows各2反復、後続QGY/SQL workflow/spoolと外側hostserver T4は未完了。Sourceの実定義/CL/QTEMP観測をnative業務実行や製品完成へしない。macOS/実機TLS/OS IME等の未確認を維持。途中push/PRなし、子deliverなし
+
+## D14: 親実機R1の誤った成功targetを子05へ差し戻す
+- 背景: 子05正式R1後のLinux readonlyは、通常program/PCML/serviceと定義取得まで成功したが、CHKOBJの実定義に含む未知Depを意図通り拒否し、typed CLの送信前で停止した。原文コマンド/完全metadata receiptを親test-resultへ残してからtest sent_back、子05のreview/test/coding承認を取り消した
+- 決定: 子05 T7/D19〜D21で通常CHKOBJ成功を維持し、typed取得/構築/送信はRTVJOBAの既知CPD0031拒否controlへ訂正した。一般builderの未知条件を無視しない。親AC2の実行/結果/host拒否/closeを検証し、typed CL業務成功は未確認と明示する
+- 理由・代替案: 実ACS getXML/direct CMDD0100→native pure build2fresh、Source CommandCall/QCMDEXC×2fresh、および修正後native Linux/Windows各2freshの11step/RC1024/Ready/cached/同job/getter/closeが整合した。子7taskの各local commit、cross R2と正式test/review R2を再通過し、39287e0で親T5へ戻した。過去R1記録は歴史として残す
+- 影響: 親統合test R2を開始する。既存Sourceの単純metadata parse/buildや合成peerの成功を、未確認のtyped CL業務成功へ補完しない。core/PCML/未知Depの対応範囲は変えない
+
+## D15: 親R2のSourceとnativeの安全liveを別経路で確認する
+- 背景: rootがactual ACS Command.refreshXML(true)、MessageQueue.send/receiveと既存QMHRCVM明示conversionの原典/観測を開き直し、vendor非同梱のscratch helperを用意した。Source helperは同jobの有効なJOBI0100 headerを検査し、own QTEMP作成確認/post job/接続/直前jobの全gate後だけ削除する。作成/同job未確認や失敗を成功へ補完しない
+- 決定: Source full readonly/own-QTEMPは各2fresh。高位program/service/PCML/direct ABI、basic definition/direct API、既知RTVJOBA拒否、queue本文3/10/40・Same/Old/First/Remove/empty/wait/所有削除/不在/local closeが全成功した。nativeはLinux/Windowsのreadonly/queue各2fresh、queue32step/作成確認/同job/削除不在/remote_unknown=false/closeを確認した。readonlyは同sourceの子05T7実機証拠を採用し、不必要に再実行しない
+- 理由・代替案: Source高位getTextと明示conversion65535のdirect DataをRAMで比較し、nativeはDataだけを比較する。send keyをreceive keyに転用せず、Remove返却keyは無効として無視する。fresh間/Sourceとnative間でjob/getter実値の一致を要求せず、実値・raw・host識別子・digestを保存しない。verification/integration-live.jsonは閉じた結果と数値/booleanだけで、子停止/local closeをremote job終了ackにしない
+- 影響: 実機TLS、OS送信stall、typed CL業務成功/macOS/IME/clipboard/実印刷/長時間は未確認のまま。最初の集計器はWindows queue専用receiptのfile名を元のcombined名で読もうとして失敗したため、実在する専用receiptへ訂正し、全runとcleanupを検査してから記録した。失敗実行や追加反復の捏造をしない。次に全workspace/必要examples/Node無し/Windows GUIを確かめる
+
+## D16: Windows GUIの環境保留を通常試験の成功で埋めない
+- 背景: 親R2のWindows GUI preflightはinput desktopがScreen-saver。以前の「自動解除を試して、難しければ他の作業」の指示に従い、scopedな1pixel入力を試した。通常threadはSendInput0、同threadのdesktop割当ては170、専用no-window threadは既存read/write権で割当て成功したがSendInput0/5で、input desktopは変わらなかった
+- 決定: 自動解除はできていない。Windowsへ解除/必要ならunlockを非同期依頼し、通常build/test/cold build等を続ける。設定/ACLやロックpolicyを変更せず、Windows資格情報を入力せず、screen saver processのglobal killをしない。観測のexact原因がlock/UIPI等のどれかは未確認とする
+- 理由・代替案: [Microsoft SetThreadDesktop](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setthreaddesktop)は既存window/hookを持つthreadでの失敗条件を明記する。専用threadで呼出し条件を分離しても実入力は拒否された。verification/windows-desktop-unavailable.jsonは環境観測であり製品失敗/GUI合格の証拠ではない
+- 影響: 親test/review/deliverと外側T4は未完了のまま保持する。条件待ちが続く場合、外側tasksの「条件不足は未確認のまま、着手可能な独立taskを先へ」と利用者の指示に従い、T3にのみ依存するT5 databaseの要件/調査を進められる。T4依存のworkflow/listsを先へ完成扱いしない。解除後は追加確認なしで保留GUIへ戻る
+
+## D17: GUI以外の統合証拠をcheckpointし、独立依存のtaskへ進める
+- 背景: Windows input desktopは依頼後の再確認でもScreen-saverのまま。親T4に依存しない外側T5 databaseは、deliver済みT3 clientだけを依存に持つ。外側tasksは条件待ちの独立task先行を明示許可する
+- 決定: Source full2scenario各2freshとnative両OS各2scenario2fresh、Linux workspace743/890・Windows742/889、同90成果物Node無し890/889、hostserver pure305/305、両OS Node無しPATH/新target client例cold buildと親最終Linux smoke5を記録する。構成差/反復/partial scopeを合算せず、Windows GUIは未確認のままtest/review/deliverを承認しない
+- 理由・代替案: verification/integration-{live,linux-workspace,windows-workspace}.jsonと生smoke、最終source477file一致が根拠。macOS/実機TLS/OS stall/typed CL業務成功/IME/印刷等の留保は維持する。待ち時間を根拠に解除や承認を推測しない
+- 影響: 現在の検証証拠をlocal checkpoint commitしclean確認後、着手可能なT5 databaseのfull×autonomous requirements/researchへ直列に進める。解除通知または実際の通常desktopを確認したら追加許可なしで親GUIを再開する。外側T4の完了チェックと親deliverは保留し、途中pushは行わない
+
+- D17の内部整合点検: read-only別contextで件数/反復/cold scope、Source/nativeの境界、R1失敗原文、GUI未承認/外側T4未完了、独立T5依存を照合し不整合なし。正式reviewを代替しない
