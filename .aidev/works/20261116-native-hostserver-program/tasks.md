@@ -28,7 +28,7 @@ Source数値表は当親researchが単一の起点。追跡fixtureは合成入�
       対象: `crates/hostserver/src/client/{bootstrap,connection,error,mod}.rs`/新規client::command、program::service — research A2/A3、architecture C5/C9/C10
       依存: T1
       AC: AC1, AC2, AC3, AC5, AC6
-- [ ] T3: 03-command-consumers — bounded共通XML、CDML取得/tree/型付きCL構築/接続内snapshot再利用、QMHRCVM/RCVM0200/action/key validity/waitを共通program/guardへ結線し、通常peer/境界検証・reviewする。QMHRCVPMや共有queue作成APIを追加しない
+- [x] T3: 03-command-consumers — bounded共通XML、CDML取得/tree/型付きCL構築/接続内snapshot再利用、QMHRCVM/RCVM0200/action/key validity/waitを共通program/guardへ結線し、通常peer/境界検証・reviewする。QMHRCVPMや共有queue作成APIを追加しない
       対象: 新規`program::{xml,definition,cl,message_queue}`、`client::command` — research F11/F15/F16/F21/L4/L5/L7、architecture C6/C7
       依存: T2
       AC: AC1, AC2, AC3, AC5, AC6

@@ -1,6 +1,6 @@
 # テスト結果: command定義・型付きCL・非program message queue
 
-以下は正式test R1の履歴である。review R1の保持容量should1によりtest/coding承認を取り消し、T9で修正した。R1の成功を修正後sourceの成功へ転用せず、正式test R2を後に追記する。
+以下のR1記録は差し戻し前の履歴である。review R1の保持容量should1をT9で修正し、末尾の正式test R2が現在の判定となる。R1の成功を修正後sourceの成功へ転用していない。
 
 ## 実行したものと採用範囲
 
@@ -106,3 +106,48 @@ smoke: pass (exit 0, 2 本)
 - 定義取得がCHOICEPGMを呼び得ること、二段取得がatomic snapshotでないことを維持する。第三要求/再送/cleanupコマンドを自動で増やさない
 - unknown metadataは保存と構築対応を分ける。DATE/PNAME/未知validation、Current CL構築、未確認のhost版/業務固有成功は対応済みにしない
 - 同期CPU処理の即時preemption、caller/OS/register/依存内部の全copy消去、標準allocator/ArcのOOM回復、remote close ack/取消完了は保証しない
+
+## 正式test R2: T9修正後の判定
+
+code HEADはb822808。95 tracked package filesと個別hashがT9の最終行列と一致することをverification/formal-r2-source-snapshot.jsonで確認し、capacity-t9.jsonの結果を採用した。R1のsnapshot/結果を上書きしない。正式test R2で275件をもう一度実行したという記録ではない。
+
+| 検証 | Linux | Windows native MSVC |
+|---|---:|---:|
+| pure all-targets | 179 pass / 0 fail / 0 ignored | 同左 |
+| client all-targets | 275 pass / 0 fail / 0 ignored | 同左 |
+| 同30 compiledをNode無しPATHで再実行 | 275 pass / 0 fail / 0 ignored | 同左 |
+| 実Rust文書例2本の外部Cargo check | offline / lockedともexit0、実行なし | 同左 |
+
+各OS/feature/Node無しは重なるため合算しない。R2承認passedはLinux clientの275関数だけを採る。両feature examples/clippy、Linuxfmt/pure/workspace checkは各exit0。正式test R2で新実行したworkspace buildとSCS examples buildも各exit0。
+
+AC1/2/3/5/6の本子範囲はR1と同じくpass。追加の保持量不整合は元Vec capacityを一つのsecret ownerから参照して修正し、digitsの意味/scale/precision/public APIを変えていない。64byte/1MiB予約・len1の独立回帰はcapacity直前拒否/exact成功を検査する。旧sourceでの行動失敗と修正後成功の生出力はt9-capacity-counterexample.md。AC4 PCMLとAC7親統合は未完了のまま、親AC checkboxを変更しない。
+
+### R2の失敗の証跡
+
+このラウンドでは失敗が発生していない。R1の環境準備失敗、正式reviewのshould1、T9での意図した旧製品の行動失敗は上の履歴と個別receiptへ保持した。
+
+### R2の起動確認（smoke）
+
+既存手順の専用Xvfb199/abstract Unix socketでreadyを確認し、X11/software renderingで実行、自分のPIDだけを停止した。新たなCLI/GUI入口は追加していないためsmokeCommandsは据え置き、新library APIはpeer/外部Cargo型検査で扱う。
+
+```text
+smoke: 20261116-native-hostserver-program/03-command-consumers
+note: 起動確認は work 全体の性質なので、記録は親 20261116-native-hostserver-program に刻みます
+$ python3 scripts/native-smoke.py
+{"scenario": "standalone", "no_node_path": true, "http_contracts": true}
+{"scenario": "signal-exit", "native_gui": true, "no_node_path": true}
+{"scenario": "window-close", "native_gui": true, "no_node_path": true}
+{"scenario": "early-exit", "native_gui": true, "no_node_path": true}
+{"scenario": "missing-assets", "native_gui": true, "no_node_path": true}
+$ /usr/bin/python3 scripts/scs-html-native.py --fixture-binary target/debug/examples/scs_html_fixture
+{"ok":true,"cases":[{"ok":true,"kind":"main","steps":28,"fontCandidates":7},{"ok":true,"kind":"raw-paint","steps":22,"fontCandidates":7},{"ok":true,"kind":"width-mismatch","steps":13,"fontCandidates":7},{"ok":true,"kind":"reading-width","steps":22,"fontCandidates":7}]}
+smoke: pass (exit 0, 2 本)
+/workspaces/ts5250-rust/scripts/scs-html-native.py:234: DeprecationWarning: WebKit2.WebView.run_javascript is deprecated
+  self.view.run_javascript(script, None, completed, None)
+/workspaces/ts5250-rust/scripts/scs-html-native.py:227: DeprecationWarning: WebKit2.WebView.run_javascript_finish is deprecated
+  response = json.loads(view.run_javascript_finish(task).get_js_value().to_string())
+```
+
+### R2の未検証の穴（skip / 環境不足）
+
+通常行列のignoredは0。R1に列記した親の安全native実機/全workspace/Windows GUI、子04 PCML/子05 probe、上位adapter、実機TLS/macOS/OS IME/clipboard/実印刷/PDF/長時間運転、同期CPU即時preemption/caller・OS等の全copy消去/remote取消ackは未確認のまま。今回の保持量修正でそれらを成功へ昇格させない。

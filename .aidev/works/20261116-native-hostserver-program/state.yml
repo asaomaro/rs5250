@@ -9,4 +9,4 @@ maxSendBacks: 3
 dependsOn: [20261116-native-hostserver-client, 20261114-native-base-support, 20261114-native-ebcdic]
 harnessRev: 197e65302d9d
 subtasks: [01-pure-program, 02-command-client, 03-command-consumers, 04-pcml, 05-verification-assets]
-activeSubtask: 03-command-consumers
+activeSubtask: 04-pcml

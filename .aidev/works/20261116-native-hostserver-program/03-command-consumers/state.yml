@@ -1,8 +1,8 @@
 schema: 11
 slug: 03-command-consumers
 parent: 20261116-native-hostserver-program
-current: coding
-approved: [tasks, coding]
+current: review
+approved: [tasks, coding, test, review]
 mode: autonomous
 profile: full
 humanGates: []

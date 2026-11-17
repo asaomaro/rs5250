@@ -52,3 +52,10 @@
 ## coding再開後の横断点検
 
 - cross R2 delegated: CHECK: ok / FINDINGS: 0。R1以降のT9修正に関連する移譲ownerの保持capacityとClValue各constructor/共通Budgetの交差不変条件に絞って確認した。元Vecを複写/縮小せず一つのownerから容量を参照する。旧指摘や無関係な既存欠陥を再掲しない
+
+## 正式レビュー R2
+
+- 範囲: R1should1の解消とT9の差分に限定。正確性/保守性の独立内部併用はCHECK: ok / FINDINGS: 0。元Vecを縮小/複写せずSecretBytes→Decimalからcapacityを参照し、同じClValue保持予算へ課金する最小変更を確認した
+- root要件/価値/規約: coverage --strictのfamily AC7/7、struct/cover gaps0、全9taskのAC付与を再確認。公開値/精度/scale/API不変、先行課金と消去owner、独立容量境界の旧source red→green、両OS/Node無し/文書例、source一致を照合。未確認のPCML/親統合/実機を成功へしない
+- R1should1は解消済み。R2新規must/should/nitは0/0/0、通算must0/should1/nit0、未解決0。旧taskcheck指摘や無関係な旧欠陥を再掲しない
+- 差分が大きく、XML/値/会話所有が複数moduleを跨ぐためwalkthrough.mdを作成した。vendorコード/実データを再掲せず、読むowner/制御フロー/検証限界をまとめる

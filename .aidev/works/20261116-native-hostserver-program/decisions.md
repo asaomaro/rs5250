@@ -72,3 +72,8 @@
 - 証拠: 子03 D8/verification/source-definition-schema-t2.json。rootが標準4commandの実ACS getXML（refreshXML(true)→CMDD0100）とdirect CMDD0100を2fresh接続で比較し全一致、ChoicePgmText/ChoicePgmValuesを返す実例を確認した。IBM公式QCDRCMDD Usage NotesもCHOICE(*PGM)ならAPIが選択肢programを呼ぶと記している
 - 訂正: ~~CMDD0200を避ければCHOICEPGM呼出しを避けられる~~というdesignの含意を撤回する。nativeの追加要求/IFS出力/拡張format禁止は維持し、server API自身の呼出し可能性と取消時完了不明を公開契約へ明記する。実際のCHOICE呼出し回数/副作用を実測したという主張はしない
 - 影響: 対応API/2往復/guard/予算/scopeは変えない。取得は明示操作であり、勝手なbackground preloadや再送を増やさない。新しいuser判断は必要なく、原典/実測を過去の含意より優先して子03 T2/T5/公開文書へ引き継ぐ
+
+## D13: 子03をreview承認しPCMLへhandoffする
+- 証拠: 03-command-consumersのT1..T9各local commit、全task独立点検、cross R1/R2の0件、正式test R2の同一source採用と両OS pure179/client275/同30 Node無し275、実Rust例2本の両OS外部Cargo check、新workspace/SCS buildと専用Linux起動2本。正式review R1should1はDecimal保持容量のT9で修正し、R2は新規0件/未解決0。CLIは通算must0/should1/nit0で承認し子04へcursorを進めた
+- 決定: 親tasks T3だけを完了へ同期する。子04は既存bounded XML/値/strict codec/通常program・service planと同じguard/期限/累積Budgetを使い、parser/値/接続を複製しない。元入力の応答待機前解放と移譲ownerのcapacity課金を引き継ぐ。新規nativeユーザー向けで旧Node/JS/設定互換は作らない
+- 限界: PCML/新probe、親の全workspace/Windows launcher/安全native live Source・Linux・Windows各2反復、後続QGY/SQL workflow/spoolと外側hostserver T4は未完了。Sourceの実定義/CL/QTEMP観測をnative業務実行や製品完成へしない。macOS/実機TLS/OS IME等の未確認を維持。途中push/PRなし、子deliverなし
