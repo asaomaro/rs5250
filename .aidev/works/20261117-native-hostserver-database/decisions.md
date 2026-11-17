@@ -154,3 +154,10 @@
 - 指摘: must1件。socketのDropは定義されていたが、未poll/Active破棄でgateをSettledにするownerが欠け、古ticketのActive照合が残る可能性があった。report architecture --findings 1を修正前に記録
 - 対応: 一意なOperationEpochGuardをPendingからrunへ移し、全return/drop/errorで冪等settleする。Active時はSettled公開後Exchangeをdrop。既存cancel lease併存を維持し、control実write直前にもActive/epochを同lockで再確認する
 - 影響: architecture C7。将来のowned loopbackは未poll/Active/lease併存の各Dropと、drop後ticketの無送信を反証する
+
+## D24: 大規模なSQL consumerを6つの共同検証sliceへ分ける
+
+- 判定: codec/metadata/資源/取消/外部probeは共通の新native値・予算・台帳へ高結合で、単独の製品機能としてdeliverできない。一方、producer契約の通常回帰を固定してconsumerへ渡すseamは明確で、漸進reviewの価値が大きいためsubtaskを採る
+- 方針: 01 scalar-contracts → 02 wire-formats → 03 statement-client → 04 lob-stream → 05 transaction-cancel → 06 verification-assets。詳細taskは各子tasksでscope内だけ分解する。子の通常回帰と親の統合/live/GUIを区別する
+- refactorの扱い: numeric抽出だけを独立subtaskにしない。01の先頭の順序付きコミットとして行い、同sliceの新しいSQL値consumerと共同で確認する。SQLのvalue contractが共有核のseamを定めるため、単独の先行work/PRを増やさない。親review補助には共有核の移動と後続利用を示す
+- 承認: autonomous/humanGates無し。方針記録後、formal tasks doccheck/coverageとCLI approveを行う。途中push/PRはしない

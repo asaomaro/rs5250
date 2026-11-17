@@ -1,0 +1,11 @@
+schema: 11
+slug: 04-lob-stream
+parent: 20261117-native-hostserver-database
+current: tasks
+approved: []
+mode: autonomous
+profile: full
+humanGates: []
+maxSendBacks: 3
+dependsOn: [03-statement-client]
+harnessRev: 197e65302d9d
