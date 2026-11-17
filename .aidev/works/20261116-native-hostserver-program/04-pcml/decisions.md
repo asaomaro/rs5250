@@ -252,3 +252,8 @@
 - 点検: internal inventoryはT1〜6のXML/値/program/service/guard/cache交差に追加必須回帰の具体的欠落を見つけなかった。既存T5/T6の独立oracleを根拠にし、実装を写すだけの新unit testは足さない。実例mainをpure/client両buildからNode無しで実行し、JSON全4keyと期待数値を検査する
 - 修正: T7独立R1のshould1（smokeに追加したexampleの事前build案内が無い）はreport後、AGENTSと専用referenceへ明示buildを加えて補正した。R2は0件。AGENTSの対象外ownerへ戻った追加探索1を記録し、coding累計23とする。初回例のBox errorへのErrorKind変換E0277はProgramErrorへ変換して修正し、製品不具合/行動変異へ数えない
 - 限界: pure/compiler/peerの証拠をnative liveやGUIへ広げず、schema/返却の明示borrow後の公開、全caller/OSコピー、OOM abort、同期CPU即時中断を保証しない。T7の正式crossと子test/reviewはtaskcheckとは別に実施し、その後子05へ進む
+
+## D42: 子04の単独検証を閉じ、実機と全consumer統合を後続へ引き渡す
+- 決定: 最終T7のsourceを変更せず両OS pure305/client415/Node無し415と両feature例を正式testへ採用し、159追跡fileのsnapshotを保持する。正式testではworkspace/SCS/PCML例の事前buildと専用X11のaidev smoke3本を新たに成功した。coding crossは独立0件、coding承認はtasks_done7/追加探索23。通常/replay/Source/変異を重複coverageとして足さない
+- 限界: 親AC2の安全実機、AC7の全workspace/Windows launcher/後続引渡し、任意PCMLを受ける新probe、上位HTTP/MCP/UI/保存は子05/親統合へ残し、親requirementsを未完のまま保つ。macOS実機無しなどはtest-result.mdへ列挙した
+- review資料: 複数ownerを跨ぐ大きな変更なのでwalkthrough.mdへnative入力→prepare→guard→raw/atomic typed→最終期限の流れとD36/D34の判断を記した。タスク点検・cross・正式reviewの件数を混ぜない

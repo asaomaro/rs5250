@@ -32,7 +32,7 @@ Source数値表は当親researchが単一の起点。追跡fixtureは合成入�
       対象: 新規`program::{xml,definition,cl,message_queue}`、`client::command` — research F11/F15/F16/F21/L4/L5/L7、architecture C6/C7
       依存: T2
       AC: AC1, AC2, AC3, AC5, AC6
-- [ ] T4: 04-pcml — PCML grammar/schema/参照・循環/能力/入力plan/返却layout/値公開を実装し、同じprogram/service/guardで実行する。対応外を通信前拒否し、全通常回帰・reviewを行う。外部探索/旧JS値wrapper無し
+- [x] T4: 04-pcml — PCML grammar/schema/参照・循環/能力/入力plan/返却layout/値公開を実装し、同じprogram/service/guardで実行する。対応外を通信前拒否し、全通常回帰・reviewを行う。外部探索/旧JS値wrapper無し
       対象: 新規`program::pcml::{parse,compile,layout,value}`、`client::command` — research F12..F14/F19/F20/N4/N7、architecture C8/C9
       依存: T3
       AC: AC1, AC2, AC3, AC4, AC5, AC6

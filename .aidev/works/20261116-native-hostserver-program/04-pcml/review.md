@@ -27,3 +27,16 @@
 
 - T7 R1 delegated: [should] smokeのpcml_nativeに事前build案内を追加する — 根拠: .aidev/config.yml:4、AGENTS.mdの起動確認手順 [conv:-]。findings1を修正前にCLI reportし、AGENTS/専用referenceへ明示buildを追加。R2はCHECK ok/FINDINGS0で解消を確認
 - T7 root5観点: 要件はPCMLの公開契約/例/対応限界、価値は新native Rust利用者が旧JSを介さず入力からprepare/同接続APIへ到達できること、正確性は実API照合と両feature mainの完全JSON検査、規約はNode不要/架空値/秘密非露出/原典の独自表現、保守性は専用referenceへ集約し既存2文書をlink同期することを点検した。formal cross/test/reviewは別ゲートのまま保持する
+
+- coding cross R1 delegated: CHECK ok/FINDINGS0。T1〜7全差分でXML→graph/value→prepare/reply→clientのaffinity/共通寸法/保持capacity/累積Budget/入力消去/raw/typed分類とguard、および公開reference/例の対同期を内部点検。task単独指摘を再掲せず、原典照合はroot所有
+
+## 正式レビュー R1
+
+- 対象: 6b02366..665a441の全7taskと現在の正式test/判断記録。159fileの検証snapshotに製品/試験変更が無いことをrootが確認した
+- 独立内部review: CHECK ok/FINDINGS0。compileのalias/array-context依存、prepareの入力再admission/snapshot、raw capacityの最初のadmission、全attempt検査と最終tree、共通guard/期限/Budget、例/smoke前提/正式test採用範囲を再点検した。一次照合は委譲しない
+- root要件適合: coverageはdesign7/7/tasks7/7、struct/cover gap0。本子T1〜7のAC1/3/4/6と通常consumer/取消AC2/5を実装と証拠へ照合し、親AC2実機/AC7を子05・親統合へ留保する。親checkboxを完了させない
+- root価値適合: 新規Rust利用者がUTF8記述とnative値を使い、Node/Java/旧設定互換や自動移行無しでpure準備と既存認証済み会話へ到達する。schema lifetimeと明示borrowを公開し、元入力を応答待機へ残さない
+- root正確性: Source原文のProgram parseorder/返却walk、Data container配置、DataVector redimensionの実物を再確認し、独自数値観測とD31〜36の判断へ接続した。Source情報損失は例外としてnative snapshotを保持。全typed成功前の非公開/raw保持/現在count境界/同Budget/最終期限を内部原文と10種T6反証へ照合した
+- root規約適合: ACS原典/実測優先、独自表現とscratch限定、固定fmt/secret owner/先行capacity、pure I/O分離、秘密値/実識別子の非追跡、タスク別local commit、push無しを確認した。usual CargoへNode/Java/ACS/liveを要求しない
+- root保守性: graph/value/layout/clientの境界と共通numeric kernel/既存program-service/XML/guard ownerを使い、対のraw/attribute admissionとexport/Phase/probe/referenceを同期する。大きな変更のためwalkthroughを作成した
+- 判定: must0/should0/nit0。taskcheckで解消済みのT2/T7各1指摘を正式件数へ混ぜない。test-resultの未検証の穴とmacOS実機無しを後続へ保持し、親統合の成功を先取りしない
