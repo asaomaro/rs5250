@@ -1,0 +1,67 @@
+{
+  "scope": "ACS bundled JTOpen21.0.6 direct request constructors with explicit RPB/cursor acknowledgements and SQLCA retrieval, two separate fresh JVMs, constant statement route only. No prepared-marker or native SQL success claim.",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "ok": true,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "database_direct_readonly",
+          "ok": true,
+          "rpb_create_reply_success": true,
+          "prepare_open_constant_row_exact": true,
+          "fetch_error_class": 0,
+          "fetch_return_code": 0,
+          "diagnostic_request_operation": 7936,
+          "sqlca_code": 0,
+          "sqlstate": "00000",
+          "cursor_close_reply_success": true,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "direct_cleanup",
+          "creation_confirmed": true,
+          "rpb_delete_reply_success": true,
+          "remote_unknown": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "fresh_run": 2,
+      "ok": true,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "database_direct_readonly",
+          "ok": true,
+          "rpb_create_reply_success": true,
+          "prepare_open_constant_row_exact": true,
+          "fetch_error_class": 0,
+          "fetch_return_code": 0,
+          "diagnostic_request_operation": 7936,
+          "sqlca_code": 0,
+          "sqlstate": "00000",
+          "cursor_close_reply_success": true,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "direct_cleanup",
+          "creation_confirmed": true,
+          "rpb_delete_reply_success": true,
+          "remote_unknown": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "scope": "ACS JTOpen21.0.6 network-free synthetic SQL scalar fixtures. Explicit fake settings owner without system/socket. Typed raw/precision/text-prefix/temporal facts only, no native or live typed-field success claim.",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "exit": 0,
+      "stderr_empty": true,
+      "facts": {
+        "ok": true,
+        "network_used": false,
+        "boolean_f0_f1_exact": true,
+        "decimal_precision": 63,
+        "decimal_scale": 31,
+        "scaled_integer_raw_roundtrip_loses_digits": true,
+        "variable_text_ccsids": [
+          1208,
+          930,
+          300,
+          1200
+        ],
+        "non_bmp_utf16_prefix_units": true,
+        "timestamp_fraction_digits": 12,
+        "iso_date_time_exact": true,
+        "native_sql_verified": false
+      }
+    },
+    {
+      "fresh_run": 2,
+      "exit": 0,
+      "stderr_empty": true,
+      "facts": {
+        "ok": true,
+        "network_used": false,
+        "boolean_f0_f1_exact": true,
+        "decimal_precision": 63,
+        "decimal_scale": 31,
+        "scaled_integer_raw_roundtrip_loses_digits": true,
+        "variable_text_ccsids": [
+          1208,
+          930,
+          300,
+          1200
+        ],
+        "non_bmp_utf16_prefix_units": true,
+        "timestamp_fraction_digits": 12,
+        "iso_date_time_exact": true,
+        "native_sql_verified": false
+      }
+    }
+  ]
+}

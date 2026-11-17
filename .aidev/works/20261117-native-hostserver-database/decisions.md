@@ -72,3 +72,38 @@
 - 決定: nativeのfloat bit保持要件を維持する。LOB writeは出力locatorとmarker由来input locatorを区別して一次資料/実測を続け、未到達のtruncate/appendや入力writeを成功へ補完しない
 - 理由・代替案: ACSの情報欠落例外は実測範囲のみ。Source getterにsetterが有るだけではhost能力を証明しない。失敗時の保守的なcompletion flagも実副作用発生の証拠として使わない
 - 影響: research F23/F24と各receipt。researchは進行中のままlocal checkpointへ保存し、取消・寿命・型/LOBの残る調査へ続ける
+
+## D12: 取消は自分のdatabase jobを有界に待たせる経路で調べる
+
+- 背景: input LOBの2fresh write/分割前提は得られたが、別control接続によるcancel/active SQL/会話再利用は未観測。actual ConnectionImpl.cancelとStatement.cancelをrootが再度開いた。IBM SupportのQSYS2.QCMDEXCとDLYJOBの公式説明は、CL実行とcurrent jobの秒単位delayを確認できる
+- 決定: Sourceの新規専有database会話で、定数QSYS/DLYJOBをQSYS2.QCMDEXCから短く実行できるか確認し、可の場合のみ有界delay中に同connection対象cancelを試す。shared表/他job/装置やWindows desktopへ操作を広げない
+- 理由・代替案: 大きなqueryで負荷を作る代わりに、既知の秒数だけown jobを待たせる。request flushと処理完了を区別し、cancel API returnをactive query中断やremote job終了ackへ補完しない。非割込みのCLである可能性は未確認のまま観測する
+- 影響: research進行中の安全観測。socket/read/process/worker待ちを有界にし、通常完了/SQL拒否/取消応答/後続可否を別々に記録する。native cancel設計や成功はまだ未承認
+
+## D13: 取消応答・cell異常・会話再利用を独立した観測として扱う
+
+- 背景: own-job delay2freshはcancel method return後も通常完了し、早期中断を証明しなかった。演算異常query2freshは例外無しでmapping-error NULL/警告と正常行を併存させた
+- 決定: nativeの取消応答と業務完了、正常NULLとmapping error、部分行と警告を別状態として設計に渡す。SourceのAPI return/exception有無だけで成功・中断・全cell正常と判定しない
+- 理由・代替案: 過去の推測を実機と原典で覆した。純SQL/lock待ちの中断やlogged table rollback等は依然未確認で、共有資産へ推測で操作を拡げない
+- 影響: research F26/F27。新nativeのtyped outcome/資源/診断の責務はdesignで定め、実装前に未確認と対応matrixを明示する
+
+## D14: scale付き整数も元のunscaled値を保持する
+
+- 背景: actual SQLInteger scale2のraw12345はBigDecimal123.45へなる一方、raw re-encodeが123へ変わることを2freshで確認した。63桁decimal/12桁timestamp/4文字codec系統等の正常fixtureも一致した
+- 決定: SQL field lengthだけでProgramの整数値へ落とさず、metadata scaleとunscaled値を保持する設計へ渡す。Sourceの再encodeで情報を落とす動作は取り込まない
+- 理由・代替案: ACS情報欠落の例外は測定した事実に限定する。実ホストで当該scaled整数型が返る条件や不正Boolean全域を測定済みに拡張しない
+- 影響: research F29/source-scalar-initial.json。value ownerとstrict codecの再利用範囲、未対応型/日時精度の明示をdesignで確定する
+
+## D15: 資源の寿命はinput/outputとrow/result/statementを分ける
+
+- 背景: 2fresh実機でoutput値は次row/EOF後も元の値を保った一方、result close後に拒否された。input値はresult close後の直接write/readが通りstatement close後に拒否された。Source.freeは既失効時の負RCを隠す
+- 決定: 行進行・EOF・result close・statement close・明示freeを一つのclosedフラグへ落とさない。所有/世代/予算とreplyを追える設計へ渡し、Sourceの正常returnだけでcleanup完了としない
+- 理由・代替案: 寿命を短く推測して正当なLOBを使えなくすることも、失効したhandleを別資産へ再利用することも避ける。測ったdefault条件と他hold/transaction条件の未確認を区別する
+- 影響: research F30/F31/F33。内部点検F25〜F32はCHECK ok/FINDINGS0（一次事実の確認/正式reviewではない）。具体的なnative owner/対応matrixはdesignで対抗レビューする
+
+## D16: 原典調査を設計へ渡し、未確認の実効果を保証へ混ぜない
+
+- 背景: F1〜F37とpure/実機2fresh・direct別経路で主要な設計入力が揃った。直接requestのRPB create/cursor close/delete ackとSQLCA取得も成功した。F37 receiptのscopeはhelper実体に合わせstatementのみへ訂正した
+- 決定: researchを完了しdesignへ進む。native SQL実装成功、logged表rollback、pure SQL中断、複数result/output marker、全host版/型/圧縮、mixed CLOB任意位置writeは未確認のまま明示する。Sourceのfree正常returnや取消API returnを効果の証拠へしない
+- 理由・代替案: 安全な専有資産の範囲を超えて共有table/他job/実libraryを推測して調査を延長しない。未対応を明示する新規API、所有loopbackと後続native安全liveで検証可能な構造を設計する
+- 影響: 研究receiptはJava/ACSを通常testへ持ち込まない。製品コード未変更、programのWindows GUI保留も維持。designはユーザー指示のサブエージェント対抗レビューとformal doccheckを通す

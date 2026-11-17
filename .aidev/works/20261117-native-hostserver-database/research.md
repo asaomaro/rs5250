@@ -1,4 +1,4 @@
-# 調査: native database（進行中）
+# 調査: native database
 
 ## 調査の問い
 
@@ -14,7 +14,7 @@
 - Q10: 新規native公開値/エラー/資源とpure/client feature、既存ownerと後続workflowの割当ては何か
 - Q11: 両OS/Node無し/正常・境界・異常・意味変異、秘密/容量/取消の保証限界をどう検証するか
 
-## 判明した事実（初期snapshot、調査完了ではない）
+## 判明した事実（F1以降の追加観測で初期未確認を更新）
 
 ### F1: 現物の接続基盤と未実装範囲
 
@@ -163,13 +163,113 @@ actual `SQLReal/SQLDouble`のraw conversionと`BinaryConverter.floatToByteArray/
 
 rootはactual PreparedStatementImplのsetValue/setBinaryStreamとSQLBlobLocator.writeToServerを開き、input LOBはmarker formatが返すhandleを設定し、executeのraw変換前にそのhandleへ0x1817で内容を送る別経路であることを確認した。出力locator拒否の理由や、input-marker writeの実機結果はまだ未確認。両方向の能力を同一視せず、次にinput側を検証する。既存/shared表へ書く実験へ切り替えない。
 
+### F25: input locatorのwrite/overwrite/truncate/appendを2freshで確認
+
+`verification/source-lob-input-initial.json`はpreparedな定数queryのBLOB/CLOB markerが各locator型であることを確認し、各2回のsetBytes/setString→execute→値一致/終端を2freshで測った。BLOB3/513byte、CCSID37のCLOB4/514byteで、各runの0x1817要求は4回。SQL本文にshared表は無い。
+
+`verification/source-lob-input-writes.json`では同じ2回の通常経路に続き、同会話/statementのmarker由来JDLobLocatorをrootが明示借用した。BLOBは初期3byte→offset1上書き1byte→offset2からempty＋truncate→offset2に1byte追記、CLOBはCCSID37でABCD→offset1のXY上書き→offset3からempty＋truncate→offset3へZ追記。各操作後にcurrent lengthとretrieveDataのbyte内容を独立期待値とRAMで比較し、2freshとも全8回の直接write/read比較に成功した。全0x1817は通常4＋直接8の12回/新規接続。CLOBは単一byte文字であり、mixed/UTF8の任意位置writeを証明しない。
+
+両runともlocal close/exit0/stderr無し、helperのwrite completion unknown=false。outgoing captureは認証後・bounded RAMだけ。出力locatorへの拒否F24と矛盾せず、結果由来と入力descriptor由来の能力を区別する材料である。statement close後/transaction跨ぎ・free ack/途中失敗・native実装の成功は未確認。
+
+### F26: cancel APIのreturnと処理の中断は別、own-job delayでは早期中断しなかった
+
+`verification/source-cancel-delay.json`はSource2fresh。Source functional level>=5を確認し、QSYS2.QCMDEXCの定数QSYS/DLYJOB 2秒が1500ms以上/10000ms未満で返るbaselineを先に取った。同会話の別workerに15秒delayを送信し、元streamへ実flush済みかつ1秒後もworker未完了であることを確認して、`AS400JDBCConnectionImpl.cancel(0)`を呼んだ。各worker/cancel/read/processの待ちは有界、captureは認証後RAMのみで元streamへ委譲し、rawは保存しなかった。並行Cargo/通常testは回していない。
+
+2freshともcancel methodは返ったが、workerはSQL例外無しのnormal_return/code0で、request flushから14000ms未満には完了しなかった。その後にworker joinと同会話のVALUES42成功、local closeを確認した。この実験ではCL delayの早期中断を証明できず、cancel API returnを「処理が中断された」やremote job終了ackにしてはいけない。CPU query/lock待ち等の純SQLの中断/部分副作用は未確認。Source Statement.cancelはconnection cancel後にlocal cancelledフラグとresult closeも行うが、当観測はConnectionImpl.cancelのみで、それらのlocal動作へ成果を配賦しない。
+
+QSYS2.QCMDEXCがCLを実行する説明は[IBM Support](https://www.ibm.com/support/pages/qsys2qcmdexc)、DLYJOBがcurrent jobを指定秒数待たせる説明は[IBM DLYJOB](https://www.ibm.com/docs/en/i/7.5.0?topic=d-delay-job)をrootが確認した。本文403だった個別procedureの全引数/全版の保証は読了扱いにせず、定数CALLの可否は本実機baselineで確認した。
+
+### F27: 演算異常は例外だけでなくmapping-error cell＋警告として届く
+
+`verification/source-diagnostic-mapping.json`はSource2fresh。定数VALUESの1と0を行にして10で除すread-only queryを、prefetch false/fetch size1で読み取った。両runは2行、正常値10が1cell、public getterではNULLになるmapping error cellが1つで、例外は無かった。Sourceの実`wasDataMappingError_`をRAMで確認し、SQLWarningは01564/code802と01004/code0の2件だった。同じ会話で後続VALUES42とlocal closeも成功した。行を保持したままのerror/warning例であり、通常NULL1個だけとして返すと意味を失う。
+
+rootがactual `ResultSet.getValue/testDataTruncation`と`JDServerRow.isNull/isDataMappingError`を直読し、indicator -2でpublic値がnull/wasNullになると同時にmapping flagを別保持し、getterがtruncation warningをpostすることを確認した。最初のhelperは演算エラーが必ず22xxx例外になる未確認assertionでstage1失敗した（source-diagnostic-initial-incomplete.json）。初回の厳密な失敗箇所を後から捏造せず、instrumented2freshで確認した情報を別に残す。nativeも「exception無し＝全cell正常」と判定しない。
+
+### F28: SQLDAはpackage内の索引、variable rowは別形式
+
+rootがactual class binaryの参照文字列を全走査し、DBSQLDADataFormatの参照は同classとDBReplyPackageInfoにあることを確認して、DBReplyPackageInfoのconstructor/getDataFormat/getParameterMarkerFormatを直読した。packageのentry別offset/lengthからSQLDAをoverlayする経路で、DBBaseReplyDSの通常result/marker CPへSQLDAを直接割り当てる根拠は無い。検索だけで仕様不在を断定せず、呼び出し実体と分けている。
+
+DBOriginalDataは14byte固定部＋全rowのindicator＋row dataで、extendedの20byte固定部と混ぜない。DBVariableDataはCP0x3901、row count1、column descriptorごとのindicator/data領域を持ち、array descriptorとscalar descriptorは別である。変換/資源の全条件やnative array対応を確定したわけではない。通常scalar resultとarray/variable形式を無判定で同じstride処理へ渡さない。
+
+rootがConvTableReaderのcache fillを開いたところ、UTF8は最大3byteのleftoversを次readへ持ち越し、Unicode系やDBCSでも末尾境界の処理を持つ。StrictCodecは現状full-value walkerで、毎chunkを独立した完結文字列と扱うAPIではない（crates/ebcdic/src/strict.rs）。F17の日本語CLOB Reader成功だけで、nativeのchunk decoderが実装済みとはしない。
+
+### F29: SQL scalarの長さ/精度とscale付き整数の情報欠落をpure2freshで確認
+
+`verification/source-scalar-initial.json`。rootがactual JDPropertiesのconstructorとConnectionImpl.getProperties、SQLConversionSettingsのconstructor/getterを開いた上で、system/socketを一切設定しないsynthetic settings ownerを作り、actual SQL型へ独立fixtureを渡した。2freshとも、Booleanのwire F0/F1とfalse/true、packed decimal63桁/scale31、ISO date/time、timestamp32byte/12桁fractionのraw roundtripが一致した。SQLBooleanはF0以外をtrueと読む実装だが、当観測は正常F0/F1の2値だけで、不正byte全域を検証した意味ではない。
+
+可変文字列はUTF8/1208、mixed EBCDIC930、pure DBCS300、UTF16BE1200の4系統でprefix/文字値/raw roundtripを比較した。VARGRAPHIC/NVARCHARは2byte unitのprefix、補助scalarを含むUTF16でもunit数とscalar数を混同しないことを確認した。hostに全CCSID/型が届いたという証拠ではない。
+
+actual SQLInteger(scale2)へraw signed32の12345をdecodeするとBigDecimalは123.45になるが、同じobjectのraw re-encodeは123になった。rootはSQLInteger/SQLSmallintのraw decodeでscaled BigDecimalと整数memberを別に設定する処理を直読し、前者の情報欠落を2freshで測った。nativeでmetadata scaleを捨てる根拠にせず、unscaled整数とscaleを保持して検査する。scale付き整数が実ホストの通常queryで返る条件は未確認である。
+
+### F30: output locatorの失効とfreeの負RCを2fresh実機で確認
+
+`verification/source-lob-lifetime.json`はSource2fresh、default auto-commit/hold設定・lob threshold1・圧縮OFF、定数BLOBの3scenario/接続。result close後の同じBlob読取りはHY001/-815、statement close後はHY001/-401、activeなresultで明示freeした後に元のJDLobLocatorを使った直接readはHY001/-815で拒否された。いずれも後続VALUES42が成功した。cached lengthでlocal失効を判定せず、実retrieveを発行した観測である。別hold/isolation/commit/rollback条件、row間の寿命にはこの結論を拡張しない。
+
+rootの認証後bounded RAM tapが、free0x1819の要求と返信をRAM内の相関で結んだ。result close後のfreeはclass2/RC-816、statement close後はclass7/RC-401、active resultでのfreeはclass0/RC0だった。Source public freeは最初の2つでも戻ったため、F15の「reply RCを検査しない」が実際の失敗を隠す例として確認できた。追跡JSONは操作ID/RC/相関一致の結果だけで、相関値・LOC handle・本文・host識別子は保存しない。nativeのcleanupは正常returnだけでなくreply RCとlocal失効/known already-goneを区別する必要がある。
+
+### F31: 次row/EOFだけではoutput locatorを失効させない
+
+`verification/source-lob-rows.json`はSource2fresh、default auto-commit/hold・prefetch false/fetch size1、互いに異なる定数BLOBを2行で取得した。1行目のBlobは2行目へ進んでも1行目の値を保持し、2行目の値へ変わらなかった。2行目もEOF確認後に読めた。resultを閉じる前に各Blobをfreeし、両freeのreplyはclass0/RC0、後続VALUES42/local closeも成功した。実LOC handle/値はRAM比較だけで、追跡は比較結果と既知の試験条件のみ。
+
+F30のresult closeによる失効と併せ、nativeで単純に「次fetchしたら前rowの全locatorを失効」「EOFならresult close済み」と扱う根拠は無い。outputはresult/cursorの寿命、inputはmarker/statementの寿命を分けて設計する。全hold/commit/別query条件の寿命を確定した意味ではない。
+
+### F32: statement typeと診断要求の実際の操作群
+
+rootがactual `JDSQLStatement`のconstructor/getNativeType、`JDError.getReason/getSQLState`を開いた。native typeの初期値は1で、SELECT/WITH/VALUES系は2、CALLは3、CONNECT/CONNECTION/DISCONNECT/非SAVEPOINT RELEASEは6、特殊なblocked INSERTは7、SETは0にする。typeを0=その他と決める根拠は無い。Sourceのtokenizer/escape変換/SQL書換えをnew native APIの互換仕様として取り込むことはしない。hostのstatement type要求と、利用側のquery/result shape・marker実数は区別してdesignで入口を定める。
+
+Sourceの追加診断照会はDBSQLResultSetDSの0x1f00で、JDError.getReasonはmessage ID/first text/SQLCA（full指定時second textも）、getSQLStateはSQLCAをORSで要求する。SQLCAが常に最初のreplyにあるという前提を置かず、保存されたstatement結果への同会話の照会と、SQL実行の再送を混同しない。DBNativeDatabaseRequestDSは別server E005の操作群で、要求番号がSQLと重なるため診断照会と同一視しない。既存FramedConnectionはserver IDを固定照合する（client/frame.rs::receive）ので、未調査のE005/ROIをSQL用のpublic raw経路として開かない。
+
+### F33: input locatorはresultを閉じても使え、statement close後は拒否
+
+`verification/source-lob-input-lifetime.json`はF25の2回execute/12writeを再度2freshで行い、prepared statementのclose直後、他statementを作る前に同じinput locatorへretrieveDataを試した。両runはHY001/-401で拒否し、その後の別statementのVALUES42/local closeは成功した。F25の直接write/readは各ResultSetを閉じた後でも成功しているため、inputの寿命をresultの寿命へ縮める根拠は無い。outputのF30/F31と分け、statement/descriptorという所有元を追う。別hold設定/transaction跨ぎの普遍的な失効条件を確定した意味ではない。
+
+### F34: 境界の日時・63桁decimal・日本語CCSIDとBooleanを実機2freshで確認
+
+`verification/source-typed-edges.json`。ISO date/timeとmaximum precision/scale63を明示し、定数SQLで年0001/9999のDATE、TIME24:00:00、TIMESTAMP(12)、TRUE/FALSE、GRAPHIC CCSID300、VARCHAR CCSID939、DECIMAL(63,31)を2freshで確認した。Sourceのpublic文字/数値一致だけでなく、RAMでmetadata/rowの生位置を検査し、hour24、timestampの全12桁fraction、Boolean F1/F0、CCSID300/939とdecimal寸法を確認した。TIMEのpublic文字も24を保持した。rootがSQLTime.timeToStringの末尾まで開くと、calendar由来hour0を入力hour24へ戻す補正があり、途中branchだけから00へ正規化されると判断してはいけない。
+
+初回のcombined helperはstage2で原因未分類のまま失敗した（source-typed-edges-initial-incomplete.json）。instrumented single runでは、TIMESTAMP(string)を先に呼んでからTIMESTAMP(12)へCASTするqueryのfraction下6桁が0で、他の比較は一致した（source-typed-edges-constructor-shape.json）。queryを文字列からTIMESTAMP(12)への直接CASTへ変えた上記2freshでは全12桁が一致した。SQLの構築差をnative/Source clientの欠陥や暗黙補完として扱わず、失敗・1回観測と後続2freshを別に保持する。
+
+### F35: RLEの符号化事実と展開先の安全境界
+
+rootがactual DataStreamCompression.compressRLEInternal/decompressRLEInternalと呼出しoverloadを直読した。escape0x1bを二つ並べるとliteral escape、escape＋2byteの組＋u16 countはその組をcount回出す。Source compressorは同じ2byte組のrunが10byte以上ならrecord化し、countは最大65535。単一literal/escape/繰返しが混在する。F4のframe wrapper/採用閾値とは別の圧縮payloadの規則である。
+
+`verification/source-rle-initial.json`は独立synthetic fixture4正常/3途中切れを2freshでactual void decoderへ渡し、非ゼロinput/output originでも期待byte列、途中切れの拒否を確認した。同decoderは展開先を6byte用意してliteral2byteだけを渡すと残4byteを0のままにしてエラーにしなかった。nativeは宣言展開長/実生成長・物理CP長・checked算術とwork/保持予算を照合し、Sourceの無制限再確保や未検査tailを安全契約へ移さない。old compression/variable-field/arrayは別形式で、RLE成功をその対応へ拡張しない。
+
+### F36: 移行元のSQL機能索引とnative要件の境界
+
+内部read-only棚卸しをrootが現物の該当分岐で確認した。移行元db-types.ts::SUPPORTED/db-decode.ts::decodeColumnは主要数値/文字/日時/inline LOBを変換し、DECFLOAT/ROWID/XMLは型名だけ、BINARY/VARBINARYも当該SUPPORTED外、ARRAYは変換分岐が無い。marker-encode.tsはstring/null由来の限定型で、FLOAT/LOBの入力producerを持たない。execute.ts::readOutputsはdecode失敗をundefinedへし、同executeは申告result数を保持しても最初のresult setだけを取得する。query.ts/lob.tsは行generatorと有界LOB materialization、明示freeを持つがLOB write producerは無い。insert.tsのcommittedRowsは成功確認済みbatch数でありtransaction commit callではない。これらは原典の正しさや新規nativeで維持すべきAPIを意味しない。
+
+本workは新規native要件として、Binary型、入力LOB write/有界chunkと資源、transaction/取消、複数/部分結果・診断の境界も扱う。移行元に実装が無かった型やAPIを、旧互換の名目でnew nativeへalias/fallbackとして導入しない。未対応型の扱いと実装優先はdesignの明示matrixで決める。内部根拠: ../ts5250/packages/hostserver/src/db/{db-types.ts:68,db-decode.ts:121,marker-encode.ts:53,execute.ts:267,execute.ts:374,lob.ts:87,query.ts:310,insert.ts:143}。vendorの一次仕様はF2〜F35のactual ACSであり、この索引で代替しない。
+
+### F37: 明示ack付きRPB/cursor終了とSQLCA追加照会を別経路2freshで確認
+
+`verification/source-direct-readonly.json`。Sourceの高位Statement APIとは別に、actual request constructorと同会話sendAndReceiveをrootの独立helperから呼んだ。RPBはSource getUnusedIdの割当てを使い、create 0x1d00のack成功を確認してからprepare-describe/open/fetchで定数42を1行取得した。両runのfetchはclass0/RC0で、F19のclass2/701＋最終行という別条件と同一視しない。DBSQLResultSetDS 0x1f00の追加SQLCA照会はcode0/state00000、cursor close 0x180aとRPB delete 0x1d02も明示replyのclass0/RC0だった。新規JVM2回、local close成功、stderr空、exit0。RPB作成成功が未確認なら削除せず、通信不明時に別会話でcleanupする経路も無い。
+
+これは定数statementの独立要求経路でありprepared-marker経路ではない。collectorの初期scope表記はhelperの実体をrootが読み直して訂正し、child metadataを追加/改変していない。Source高位APIがno-replyにしていた全操作についてack方式が普遍的と証明した意味でもない。native実装/実機成功は依然未実施である。
+
+## 問いへの回答と残る検証境界
+
+| 問い | 確認結果 / design入力 | 未確認 / 後続での扱い |
+|---|---|---|
+| Q1 | F1/F7/F16、既存Connection/Exchangeの所有と純粋層 | Database consumerは新規に設計/実装する |
+| Q2 | F2/F8/F9/F19/F32/F37、属性/ID/ORS/markerと明示ack | 全host版/全attribute組合せは未確認、能力拒否を明示 |
+| Q3 | F10/F18/F19/F27/F32/F37、prepare/open/fetch/終端/警告/追加SQLCA | 複数result/output markerの安全host fixture無し。通常所有loopbackで境界検証、実機未確認を維持 |
+| Q4 | F10/F14/F28、4formatとrow/NULL/mappingの分離 | package SQLDA/array/variable形式を通常scalarへ誤適用しない |
+| Q5 | F12/F13/F14/F22/F23/F29/F34、主要scalar/codec/精度/欠落 | 全CCSID/全型は未測定。対応matrixと明示unsupportedをdesignで確定 |
+| Q6 | F11/F15/F17/F20/F24/F25/F30/F31/F33、read/input writeと寿命 | output writeは拒否、mixed CLOB任意位置write/transaction跨ぎは未確認 |
+| Q7 | F5/F6/F21/F26、要求経路と実際の一時表/取消結果 | logged表rollback、true-auto mode2、純SQL中断は未確認。cancel ack≠中断を契約化 |
+| Q8 | F3/F4/F19/F28/F35、plain/RLEと厳密長/相関の入力 | old/VLF/array圧縮は未対応候補、stream-fetchの通常化禁止 |
+| Q9 | F12以降のreceipt、pure2fresh/高位API/direct要求/認証後RAM tap | raw/実値/実識別子非保存、native SQL成功は本調査で主張しない |
+| Q10 | F1/F7/F16/F36とA1〜A11、既存owner/旧機能索引 | native module/API/共有数値ownerは次design/architectureで決める |
+| Q11 | 両OS/Node無し既存基盤とA7/A10、pure/loopback/liveの分離 | 新SQL通常/意味変異/両OS/liveは実装後。Windows GUI保留は別workで維持 |
+
 ## 影響範囲
 
 pure database codec/値、client内部Database handoff/消費owner、strict codec/秘密・予算の参照元、phase/errorと対の検証probe、通常/実機検証資産と公開reference。SQL/Connection以外の既存domainへ不用意な能力や認可入口を足さない。
 
 ## 実現性 / リスク
 
-Q2〜Q11の詳細は調査中。raw headerと一部constructorの確認だけでSQL実行/LOB/transactionの実現性や全対応を断定しない。CFRの構造化失敗はbytecode/別観測へ戻る。実機はroot専管、秘密envを読まず明示process入力、Source生wire/実値はRAM以外へ保存しない。programのGUI保留は維持し、通常desktopを確認したら同workへ戻る。
+主要な要求/返信・値・LOB・資源/transaction/取消の設計入力はF1〜F37で確認した。未確認事項は上表の範囲に限定して残し、設計上の明示unsupported/unknownと実装後の通常・安全実機検証へ渡す。調査をnative SQL実装成功やlogged表rollback/純SQL中断の証明へ拡張しない。CFRの構造化失敗はbytecode/別観測へ戻った。実機はroot専管、秘密envを読まず明示process入力、Source生wire/実値はRAM以外へ保存しない。programのGUI保留は維持し、通常desktopを確認したら同workへ戻る。
 
 ## 実装アンカー（現物の索引、設計ではない）
 
@@ -181,9 +281,9 @@ Q2〜Q11の詳細は調査中。raw headerと一部constructorの確認だけで
 - A6: `hostserver/src/wire.rs::{Header,FrameView}` — 共通header/LL-CP view。SQL template/圧縮/bodyの解釈を確認してから消費する
 - A7: `client/connection.rs`のexchange/counter/cap/drop/wrong-service試験、`client_auth.rs`、`strict_allocation.rs` — 既存通常回帰の索引。各fileの具体行は内部棚卸しをrootが確認して後段tasksへ絞る
 - A8: actual ACS `DBBaseRequestDS/DBSQLRequestDS/DBBaseReplyDS/DBReplyRequestedDS/DBReplySQLCA` — F2〜F4の一次根拠。scratchはリポジトリ外で、source表現は移さない
-- A9: actual `AS400JDBCConnectionImpl::{setProperties,setServerAttributes,sendAndReceive,cancel}`、`JDTransactionManager`、statement/result/LOBのImpl — 完全な読了ではない。cancel以外の詳細を引続き調べる
+- A9: actual `AS400JDBCConnectionImpl::{setProperties,setServerAttributes,sendAndReceive,cancel}`、`JDTransactionManager`、statement/result/LOBのImpl — F5〜F35の該当methodを直読した索引。全class全branchの読了を主張しない
 - A10: `examples/support/mod.rs::{phase_name,maximum_failure}`、`scripts/hostserver_program/contract.py`と語彙sync試験 — common Phase/Errorを変える場合の対資産。SQL追加を他probeへ未同期にしない
-- A11: database codec/client/資源/typed result/SQL probe — 未特定（調査中、codingへ未調査のまま渡さない）
+- A11: database codec/client/資源/typed result/SQL probe — 既存実装は存在しない（F1/F36の探索範囲）。新設先/責務はdesign/architectureで確定し、tasksで具体パスへ割り当てる
 
 ## 実装時の注意
 
@@ -191,4 +291,4 @@ Q2〜Q11の詳細は調査中。raw headerと一部constructorの確認だけで
 
 ## designへの申し送り
 
-まだdesignへ進まない。Q2〜Q11の未確定を潰し、Sourceの安全実機/純粋別経路を複数freshで検証してから対応型/機能matrix、資源/予算/取消とerror ownerを選ぶ。UIは本workの対象外。programの保留GUIは解除後に再開し、完了へ偽装しない。
+上表の確認済み事実を前提にdesignへ進み、対応型/機能matrix、資源/予算/取消とerror ownerを選ぶ。未確認の効果を保証へ混ぜず、通常所有loopbackで状態を検査し、安全実機で再確認できる範囲を実装後に実施する。UIは本workの対象外。programの保留GUIは解除後に再開し、完了へ偽装しない。

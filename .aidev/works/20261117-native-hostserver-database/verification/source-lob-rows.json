@@ -1,0 +1,93 @@
+{
+  "scope": "ACS JTOpen21.0.6 two distinct constant BLOB rows, prefetch false/fetch-size1. Old value survived next row, final value remained readable at EOF; both free replies checked before result close. Default auto-commit/hold only, no native SQL claim.",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "ok": true,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "lob_rows",
+          "ok": true,
+          "fetch_size": 1,
+          "prefetch": false,
+          "old_value_preserved_after_next": true,
+          "old_handle_changed_to_next_value": false,
+          "after_next_diagnostic": null,
+          "last_value_readable_after_eof": true,
+          "after_eof_diagnostic": null,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "lob_free_replies",
+          "ok": true,
+          "observations": [
+            {
+              "operation": 6169,
+              "reply_seen": true,
+              "error_class": 0,
+              "return_code": 0
+            },
+            {
+              "operation": 6169,
+              "reply_seen": true,
+              "error_class": 0,
+              "return_code": 0
+            }
+          ],
+          "subsequent_constant_query": true,
+          "raw_saved": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "fresh_run": 2,
+      "ok": true,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "lob_rows",
+          "ok": true,
+          "fetch_size": 1,
+          "prefetch": false,
+          "old_value_preserved_after_next": true,
+          "old_handle_changed_to_next_value": false,
+          "after_next_diagnostic": null,
+          "last_value_readable_after_eof": true,
+          "after_eof_diagnostic": null,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "lob_free_replies",
+          "ok": true,
+          "observations": [
+            {
+              "operation": 6169,
+              "reply_seen": true,
+              "error_class": 0,
+              "return_code": 0
+            },
+            {
+              "operation": 6169,
+              "reply_seen": true,
+              "error_class": 0,
+              "return_code": 0
+            }
+          ],
+          "subsequent_constant_query": true,
+          "raw_saved": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

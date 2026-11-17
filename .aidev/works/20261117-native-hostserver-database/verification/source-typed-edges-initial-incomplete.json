@@ -1,0 +1,23 @@
+{
+  "scope": "Initial combined typed-edge constant query reached row stage2 but a coarse getter/assertion failed. Precise field/cause unclassified, local close succeeded. No typed-edge verification pass.",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "ok": false,
+      "exit": 1,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "database_failure",
+          "stage": 2,
+          "state": "unknown",
+          "code": 0
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

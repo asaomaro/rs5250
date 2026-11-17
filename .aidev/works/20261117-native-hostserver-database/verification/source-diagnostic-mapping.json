@@ -1,0 +1,79 @@
+{
+  "scope": "ACS JTOpen21.0.6 arithmetic read-only result with prefetch false/fetch-size1. Two rows, one normal and one mapping-error cell surfaced as null plus SQL warnings. No exception, subsequent query/close succeeded, no native SQL claim.",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "ok": true,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "database_diagnostic_readonly",
+          "ok": true,
+          "observed_rows": 2,
+          "sqlstate": "none",
+          "code": 0,
+          "exception_seen": false,
+          "null_cells": 1,
+          "mapping_error_cells": 1,
+          "exact_constant_cells": 1,
+          "warnings": [
+            {
+              "state": "01564",
+              "code": 802
+            },
+            {
+              "state": "01004",
+              "code": 0
+            }
+          ],
+          "fetch_size": 1,
+          "prefetch": false,
+          "subsequent_constant_query": true,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "fresh_run": 2,
+      "ok": true,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "database_diagnostic_readonly",
+          "ok": true,
+          "observed_rows": 2,
+          "sqlstate": "none",
+          "code": 0,
+          "exception_seen": false,
+          "null_cells": 1,
+          "mapping_error_cells": 1,
+          "exact_constant_cells": 1,
+          "warnings": [
+            {
+              "state": "01564",
+              "code": 802
+            },
+            {
+              "state": "01004",
+              "code": 0
+            }
+          ],
+          "fetch_size": 1,
+          "prefetch": false,
+          "subsequent_constant_query": true,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

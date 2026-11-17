@@ -1,0 +1,63 @@
+{
+  "scope": "ACS JTOpen21.0.6 bounded current-job QCMDEXC/DLYJOB. Per fresh: baseline2seconds, flush/uncompleted check for15second request, ConnectionImpl.cancel returned, worker normal completion after nominal delay and subsequent query succeeded. This does not prove CL/active SQL interruption or remote job end.",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "ok": true,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "database_cancel_observation",
+          "ok": true,
+          "baseline_delay_seconds": 2,
+          "baseline_at_least_1500ms": true,
+          "baseline_below_10000ms": true,
+          "target_delay_seconds": 15,
+          "execute_flushed_and_unfinished_at_cancel": true,
+          "cancel_api_returned": true,
+          "worker_outcome": "normal_return",
+          "worker_code": 0,
+          "worker_finished_before_14000ms": false,
+          "worker_joined": true,
+          "subsequent_constant_query": true,
+          "remote_job_end_ack": false,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "fresh_run": 2,
+      "ok": true,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "database_cancel_observation",
+          "ok": true,
+          "baseline_delay_seconds": 2,
+          "baseline_at_least_1500ms": true,
+          "baseline_below_10000ms": true,
+          "target_delay_seconds": 15,
+          "execute_flushed_and_unfinished_at_cancel": true,
+          "cancel_api_returned": true,
+          "worker_outcome": "normal_return",
+          "worker_code": 0,
+          "worker_finished_before_14000ms": false,
+          "worker_joined": true,
+          "subsequent_constant_query": true,
+          "remote_job_end_ack": false,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

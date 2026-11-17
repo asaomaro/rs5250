@@ -1,0 +1,35 @@
+{
+  "scope": "Actual ACS JTOpen21.0.6 synthetic RLE literal/escape/pair-run/zero-run vectors, truncated records and unused destination tail. Network-free, no host compression support/native validation claim.",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "exit": 0,
+      "stderr_empty": true,
+      "facts": {
+        "ok": true,
+        "network_used": false,
+        "valid_vectors": 4,
+        "truncated_vectors_rejected": 3,
+        "source_origin": 2,
+        "destination_origin": 3,
+        "void_decoder_leaves_zero_tail_without_size_error": true,
+        "native_sql_verified": false
+      }
+    },
+    {
+      "fresh_run": 2,
+      "exit": 0,
+      "stderr_empty": true,
+      "facts": {
+        "ok": true,
+        "network_used": false,
+        "valid_vectors": 4,
+        "truncated_vectors_rejected": 3,
+        "source_origin": 2,
+        "destination_origin": 3,
+        "void_decoder_leaves_zero_tail_without_size_error": true,
+        "native_sql_verified": false
+      }
+    }
+  ]
+}

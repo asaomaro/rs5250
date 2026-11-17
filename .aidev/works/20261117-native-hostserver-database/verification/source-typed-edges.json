@@ -1,0 +1,91 @@
+{
+  "scope": "ACS JTOpen21.0.6 constant typed SQL edges with explicit ISO/63digit settings and direct CAST string to TIMESTAMP12. Metadata/raw-field comparisons only in RAM. Two fresh sessions, no native SQL claim.",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "ok": true,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "typed_edge_shape",
+          "date_min_exact": true,
+          "date_max_exact": true,
+          "time_public_fault": "none",
+          "time_public_24": true,
+          "time_public_00": false,
+          "timestamp_fraction_exact": true,
+          "timestamp_last_six_zero": false,
+          "boolean_expected": true,
+          "graphic_expected": true,
+          "mixed_expected": true,
+          "decimal_expected": true
+        },
+        {
+          "kind": "database_typed_edges",
+          "ok": true,
+          "date_year_bounds_exact": true,
+          "time_raw_hour": 24,
+          "time_public_preserves_24": true,
+          "time_public_normalizes_00": false,
+          "timestamp_fraction_digits": 12,
+          "timestamp_raw_picos_exact": true,
+          "boolean_f0_f1_types_read": true,
+          "graphic_ccsid": 300,
+          "mixed_ccsid": 939,
+          "japanese_values_exact": true,
+          "decimal_precision": 63,
+          "decimal_scale": 31,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "fresh_run": 2,
+      "ok": true,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "typed_edge_shape",
+          "date_min_exact": true,
+          "date_max_exact": true,
+          "time_public_fault": "none",
+          "time_public_24": true,
+          "time_public_00": false,
+          "timestamp_fraction_exact": true,
+          "timestamp_last_six_zero": false,
+          "boolean_expected": true,
+          "graphic_expected": true,
+          "mixed_expected": true,
+          "decimal_expected": true
+        },
+        {
+          "kind": "database_typed_edges",
+          "ok": true,
+          "date_year_bounds_exact": true,
+          "time_raw_hour": 24,
+          "time_public_preserves_24": true,
+          "time_public_normalizes_00": false,
+          "timestamp_fraction_digits": 12,
+          "timestamp_raw_picos_exact": true,
+          "boolean_f0_f1_types_read": true,
+          "graphic_ccsid": 300,
+          "mixed_ccsid": 939,
+          "japanese_values_exact": true,
+          "decimal_precision": 63,
+          "decimal_scale": 31,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

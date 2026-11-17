@@ -1,0 +1,139 @@
+{
+  "scope": "ACS JTOpen21.0.6 output BLOB constant-query lifetime, default autocommit/hold settings. Result/statement close and explicit free probes, per-operation reply metadata only, subsequent queries and local close. Remote job termination/other hold policies/native SQL not verified.",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "ok": true,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "lob_lifetime",
+          "scenario": "after_result_close",
+          "read_succeeded": false,
+          "diagnostic": {
+            "state": "HY001",
+            "code": -815
+          }
+        },
+        {
+          "kind": "lob_lifetime",
+          "scenario": "after_statement_close",
+          "read_succeeded": false,
+          "diagnostic": {
+            "state": "HY001",
+            "code": -401
+          }
+        },
+        {
+          "kind": "lob_lifetime",
+          "scenario": "after_free_direct_read",
+          "read_succeeded": false,
+          "diagnostic": {
+            "state": "HY001",
+            "code": -815
+          }
+        },
+        {
+          "kind": "lob_free_replies",
+          "ok": true,
+          "after_auth_capture": true,
+          "raw_saved": false,
+          "observations": [
+            {
+              "operation": 6169,
+              "reply_seen": true,
+              "error_class": 2,
+              "return_code": -816
+            },
+            {
+              "operation": 6169,
+              "reply_seen": true,
+              "error_class": 7,
+              "return_code": -401
+            },
+            {
+              "operation": 6169,
+              "reply_seen": true,
+              "error_class": 0,
+              "return_code": 0
+            }
+          ],
+          "subsequent_queries": 3,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "fresh_run": 2,
+      "ok": true,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "lob_lifetime",
+          "scenario": "after_result_close",
+          "read_succeeded": false,
+          "diagnostic": {
+            "state": "HY001",
+            "code": -815
+          }
+        },
+        {
+          "kind": "lob_lifetime",
+          "scenario": "after_statement_close",
+          "read_succeeded": false,
+          "diagnostic": {
+            "state": "HY001",
+            "code": -401
+          }
+        },
+        {
+          "kind": "lob_lifetime",
+          "scenario": "after_free_direct_read",
+          "read_succeeded": false,
+          "diagnostic": {
+            "state": "HY001",
+            "code": -815
+          }
+        },
+        {
+          "kind": "lob_free_replies",
+          "ok": true,
+          "after_auth_capture": true,
+          "raw_saved": false,
+          "observations": [
+            {
+              "operation": 6169,
+              "reply_seen": true,
+              "error_class": 2,
+              "return_code": -816
+            },
+            {
+              "operation": 6169,
+              "reply_seen": true,
+              "error_class": 7,
+              "return_code": -401
+            },
+            {
+              "operation": 6169,
+              "reply_seen": true,
+              "error_class": 0,
+              "return_code": 0
+            }
+          ],
+          "subsequent_queries": 3,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

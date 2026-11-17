@@ -1,0 +1,37 @@
+{
+  "scope": "Instrumented single fresh typed-edge observation. Date bounds/TIME24/Boolean/Japanese/decimal comparisons matched, but TIMESTAMP(string) followed by CAST(TIMESTAMP12) had last6fraction zero; full assertion failed. No2fresh typed-edge pass. Correcting query construction, not source/native behavior.",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "ok": false,
+      "exit": 1,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "typed_edge_shape",
+          "date_min_exact": true,
+          "date_max_exact": true,
+          "time_public_fault": "none",
+          "time_public_24": true,
+          "time_public_00": false,
+          "timestamp_fraction_exact": false,
+          "timestamp_last_six_zero": true,
+          "boolean_expected": true,
+          "graphic_expected": true,
+          "mixed_expected": true,
+          "decimal_expected": true
+        },
+        {
+          "kind": "database_failure",
+          "stage": 2,
+          "state": "unknown",
+          "code": 0
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

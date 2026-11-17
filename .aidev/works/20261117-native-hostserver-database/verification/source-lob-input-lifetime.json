@@ -1,0 +1,97 @@
+{
+  "scope": "ACS JTOpen21.0.6 input-marker LOB writes as prior fixture plus direct stale-input read after prepared-statement close, before creating another statement. Two fresh sessions; subsequent constant query succeeded. No native SQL claim.",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "ok": true,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "input_shape",
+          "blob_locator": true,
+          "clob_locator": true
+        },
+        {
+          "kind": "input_after_statement_close",
+          "read_succeeded": false,
+          "state": "HY001",
+          "code": -401
+        },
+        {
+          "kind": "database_lob_input",
+          "ok": true,
+          "constant_marker_query_only": true,
+          "prepared_reuses": 2,
+          "input_locator_columns": 2,
+          "write_requests": 12,
+          "blob_input_lengths": [
+            3,
+            513
+          ],
+          "clob_ccsid": 37,
+          "clob_input_lengths": [
+            4,
+            514
+          ],
+          "all_output_exact": true,
+          "direct_input_write_checks": 8,
+          "overwrite_truncate_append_exact": true,
+          "raw_saved": false,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true,
+          "write_completion_unknown": false
+        }
+      ]
+    },
+    {
+      "fresh_run": 2,
+      "ok": true,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "input_shape",
+          "blob_locator": true,
+          "clob_locator": true
+        },
+        {
+          "kind": "input_after_statement_close",
+          "read_succeeded": false,
+          "state": "HY001",
+          "code": -401
+        },
+        {
+          "kind": "database_lob_input",
+          "ok": true,
+          "constant_marker_query_only": true,
+          "prepared_reuses": 2,
+          "input_locator_columns": 2,
+          "write_requests": 12,
+          "blob_input_lengths": [
+            3,
+            513
+          ],
+          "clob_ccsid": 37,
+          "clob_input_lengths": [
+            4,
+            514
+          ],
+          "all_output_exact": true,
+          "direct_input_write_checks": 8,
+          "overwrite_truncate_append_exact": true,
+          "raw_saved": false,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true,
+          "write_completion_unknown": false
+        }
+      ]
+    }
+  ]
+}
