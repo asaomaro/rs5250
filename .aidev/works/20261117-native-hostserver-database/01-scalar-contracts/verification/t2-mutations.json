@@ -1,0 +1,26 @@
+{
+  "scope": "root serial mutations of frozen T2 limits/retention/work; synthetic tests only",
+  "mutations": [
+    {
+      "mutation": "spare_capacity_not_charged",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "actual_capacity_growth_not_charged",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "session_work_not_charged",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "foreign_session_affinity_removed",
+      "exit": 101,
+      "runtime_test_failure": true
+    }
+  ],
+  "source_restored": true
+}

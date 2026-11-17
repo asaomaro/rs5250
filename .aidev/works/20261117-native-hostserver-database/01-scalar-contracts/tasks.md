@@ -26,7 +26,7 @@ T1は既存Program/CL/PCMLの通常fixture全体と直接numeric fixture、T2〜
       対象: 新規`crates/hostserver/src/numeric.rs`、既存`program/values.rs::{Decimal,decimal_shape,ValueType}`、`program/cl.rs`、`program/pcml/value.rs`、`lib.rs`、全Decimal利用tests — 親research A5/F14/F16、architecture C1
       依存: なし
       AC: AC1, AC3, AC6
-- [ ] T2: DatabaseError/閉じたkind、検証済みlimits、retention leaseと単調workのpure基礎を実装する。所有/過大capacity/返却owner生存中の再課金/overflowを反証する
+- [x] T2: DatabaseError/閉じたkind、検証済みlimits、retention leaseと単調workのpure基礎を実装する。所有/過大capacity/返却owner生存中の再課金/overflowを反証する
       対象: 新規`crates/hostserver/src/database/{mod,error,limits}.rs`、既存`secret::SecretBytes`参照 — 親research A4/F16、architecture C2
       依存: T1
       AC: AC1, AC6

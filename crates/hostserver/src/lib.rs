@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 pub mod auth;
+pub mod database;
 pub mod error;
 pub mod handshake;
 pub mod limits;
