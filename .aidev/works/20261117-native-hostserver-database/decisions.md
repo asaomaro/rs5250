@@ -161,3 +161,10 @@
 - 方針: 01 scalar-contracts → 02 wire-formats → 03 statement-client → 04 lob-stream → 05 transaction-cancel → 06 verification-assets。詳細taskは各子tasksでscope内だけ分解する。子の通常回帰と親の統合/live/GUIを区別する
 - refactorの扱い: numeric抽出だけを独立subtaskにしない。01の先頭の順序付きコミットとして行い、同sliceの新しいSQL値consumerと共同で確認する。SQLのvalue contractが共有核のseamを定めるため、単独の先行work/PRを増やさない。親review補助には共有核の移動と後続利用を示す
 - 承認: autonomous/humanGates無し。方針記録後、formal tasks doccheck/coverageとCLI approveを行う。途中push/PRはしない
+
+## D25: scalar子01の正式reviewを完了し、wire子02へ進む
+
+- 根拠: child01の6taskを個別local commitし、cross指摘0・正式両OSpackage default361/client508/同52成果物Node無し508・doc19・既存5smokeを確認した。Source facts追加はF39〜F44にあり、native SQL成功と区別した。正式review must/should/nit全0でCLI cursorが02へ自動前進した
+- 決定: 親T1だけを完了とし、02-wire-formatsのscope内tasksへ進む。Native numeric/error/limits/value/temporal/cellとraw/containerを所有元から使い、旧Nodeのwire/設定/API互換を作らない
+- 留保: SQL wire/client/LOB/transaction/cancel/新probe、親統合/実機/全workspace最終回帰/Windows GUIは未完了。既存program親D18のcurrent snapshot再確認とGUI留保も維持し、SQL子の合格へ読み替えない
+- 影響: child01のtest-result/walkthroughが02への契約・未検証の引継ぎ。formal記録をlocal commit/clean後に次子を開始し、途中push/PRをしない

@@ -22,7 +22,7 @@ Set/Connection、output marker LOC、package/array/VLF/old圧縮、mixed CLOB任
 
 ## タスク（子scopeの正典）
 
-- [ ] T1: 01-scalar-contracts — 共有numeric核を正しいownerへ移し、SQLのlimits/retention/work/errorとnative scalar値・NULL/mapping/unsupportedの新規契約を実装・通常検証・reviewする。remote I/O/LOCを先に作らない
+- [x] T1: 01-scalar-contracts — 共有numeric核を正しいownerへ移し、SQLのlimits/retention/work/errorとnative scalar値・NULL/mapping/unsupportedの新規契約を実装・通常検証・reviewする。remote I/O/LOCを先に作らない
       対象: 新規`crates/hostserver/src/numeric.rs`、`database/{mod,error,limits,value}.rs`、既存`program/{values,cl,pcml/value}.rs`と全Decimal利用側 — research A4/A5/F14/F16/F22/F23/F29/F34、architecture C1/C2/C4
       依存: なし
       AC: AC1, AC3, AC6

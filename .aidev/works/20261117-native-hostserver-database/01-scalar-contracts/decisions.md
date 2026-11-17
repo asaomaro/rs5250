@@ -142,3 +142,24 @@
 - 決定: T6だけ完了。初稿の生存変異とSource F44のscopeを保存し、strict/明示stage/秘密scan/local commit/clean後にcross、正式50 test/60 reviewへ続ける。coding承認時unplanned_lookupsはD7/D18の2件とする
 - 理由/代替: 最後のprimitive task完了を親SQL clientや全移行の完了へ拡大しない。独立点検とroot一次/変異検証を区別し、後付けでR2の確認対象を広げない
 - 影響: 02にnative scalar/raw/cell/limitsのowner契約を渡せるが、子review通過までは兄弟02を開始しない。parent programのGUI/現snapshot統合は未完了を維持する
+
+## D22: 全6taskのcrossを通過し、子単独testへ進む
+
+- 証拠: cross R1は指摘0。shared numericのowner/Program consumer、SQL値とraw/cell/containerに跨るlimits/lease/work/失敗・Drop経路を独立点検した
+- 決定: coding tasks_done=6/unplanned_lookups=2としてCLI承認し、正式50 testでhostserver全package default/client・両OS・必要examples・Node無し・foundation smokeを確認する。parent SQL実機・wire/client/GUIの成功はこの子へ含めない
+- 理由/代替: task別対象59件だけで共有Program/CL/PCML利用側の最終snapshotを合格にしない。必要な回帰を子全体で確認してから兄弟02へ渡す。D20の追加assertionは正式60 reviewで独立確認する
+- 影響: child tasksは全完了、parent T1はこの子の正式review後まで未完了。途中pushせずlocal履歴を保持する
+
+## D23: 子単独の最終package行列と起動確認を通過し、正式reviewへ進む
+
+- 証拠: verification/formal-{linux,windows,smoke}.jsonとtest-result.md。両OS default361/client508・同52成果物Node無し508・doc19、build/lint/fmtが成功。owned Xvfbの既存5smokeとsynthetic Python21も成功
+- 決定: test passed=529/failed=0（代表Linux client508＋Python21）でCLI承認する。同じ定義のpure/OS/replayやdoc/変異をcoverageへ重複加算しない。正式test失敗は無い
+- 理由/代替: 自動unit成功だけで起動を推定せず、事前build後に現snapshotを起動した。新pure libraryにSQL CLIの架空smokeを追加しない。Source実機とnative SQL、子と親統合の境界をtest-resultの穴へ明記する
+- 影響: 正式60 reviewで要件/価値/規約と正確性・保守性、D20の追加oracleを確認する。全体移行/親SQLやWindows GUIの完了ではない
+
+## D24: 子正式reviewを通過し、01の契約を02へ渡す
+
+- 証拠: review R1はmust/should/nit全0。rootが要件/価値/規約と子scopeを判断し、独立正確性/保守性点検も指摘0。D20の追加assertionは独立に期待値と基点/所有を直接確認し、task R2の対象を後付けで広げずに閉じた
+- 決定: child01のreviewをCLI承認して自動cursor02を確認し、親T1を完了にする。walkthroughにowner/予算/NULLとtyped/rawの手渡し境界を記録する。formal工程記録をlocal commit/cleanにしてから02 tasksへ進む
+- 理由/代替: 子reviewを親SQL完了や旧program親GUIの完了へ読み替えない。原典の情報欠落、未確認host値、allocator/caller copy、後続wire/LOB/transaction/native liveの穴は残して引き継ぐ
+- 影響: 次子はこのpure契約を所有元から直接使う。子でdeliver/PR/pushを作らず、家族全体の最終deliverと最後の履歴pushへ進める

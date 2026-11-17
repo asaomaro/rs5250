@@ -1,0 +1,12 @@
+{
+  "scope": "Existing foundation/Program/SCS launch surfaces on owned Xvfb X11 at product23fe570, not native SQL/live/Windows GUI",
+  "exit": 0,
+  "commands": 5,
+  "nodefree_foundation_scenarios": 5,
+  "program_self_check_network": false,
+  "synthetic_python_tests": 21,
+  "scs_cases": 4,
+  "scs_steps": 85,
+  "scs_font_candidates_per_case": 7,
+  "display_ownership": "private Xvfb, terminated and waited by runner"
+}
