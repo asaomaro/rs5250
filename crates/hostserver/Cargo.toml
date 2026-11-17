@@ -32,3 +32,7 @@ serde_json.workspace = true
 [[example]]
 name = "hostserver_client_probe"
 required-features = ["client"]
+
+[[example]]
+name = "hostserver_program_probe"
+required-features = ["client"]

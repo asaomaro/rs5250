@@ -21,3 +21,23 @@
 - 反証: 11種類はsemantic重複、float coercion、stdin lookahead、serializer上限、encode後alloc、reserve上限、flush、plaintext trust roots、timeout上限、Sensitive上限、旧最大phaseを個別に壊し全てexact1行動失敗で検出した。blackboxは別mainをspawnするため変異ごとにstandalone exampleをbuildし、古い成果物を使わない。最後に原文SHA256の一致を確認して復元し、最終両OSを再検証する
 - 限界: 消去試験は所有したinitialized live領域の安全な検査で、旧allocationの解放後読取り/新unsafe observerを追加しない。caller/serde/依存/allocator/OS/register全copyの消去保証ではない。最初のroot helperはformat文字列のbrace1箇所でcompile拒否になり修正したが、製品不具合/行動反証へ数えない。usual testのNode/Java/ACS/live依存を増やさず、commit前の秘密検査も以後uvの明示env-file＋Python標準libraryで実施する
 - 影響: taskcheck R1は0件。root/authorの追加探索はいずれも0。strict/明示stage/秘密検査/local commit/clean確認後にT2へ進み、本taskで後続scenarioの実機成功を主張しない
+
+## D5: readonly probeの新native requestと原典数値を固定する
+- 決定: version1/config（共有Configuration）/scenario=read_only/userとpasswordのUTF16整数配列/optional非nullfactor/required unsigned operation_timeout_ms（1..30000）を一つのrequestとして全admitする。unknown/duplicate/null/late invalidをruntime/Client::prepare前に拒否し、static PCML3programをcompileして最悪出力を予約する。self-checkはstdinを読まず3programを実compile/prepareし、固定5key JSONでnetwork=falseを報告する
+- 原典/既存実測: rootはH2ProgramResearchLive/H2ServiceResearchLiveの原文を読み直し、L1/L6の2fresh実機経路へ接続した。QUSRJOBIのreceiver128、length128、JOBI0100幅8、現在job指定幅26、internal job幅16、error提供8、job比較範囲8..50は既存観測の事実である。getterはnoargs/明示37/整数+errno8で、0も正常。errno常時0を要求しない
+- 再確認: internal jobの空文字をzero16と推測しない。actual bundled AS400Text.classをscratch抽出/CFRし、toBytesのpaddingを直読した。独自Javaから16byte空/26byte星を2freshで変換し、CCSID37の空16は全64、星prefix92と残り64を確認した。数値だけverification/source-current-job-text-t2.jsonへ記し、vendorコード/XML/コメントを持ち込まない。JREにjavapが無く、最初の明示javap呼出しは実行前に失敗したためCFRへ戻した。これをprotocol成功/失敗へ数えない
+- 内部契約: native ClValue::qualifiedはCLの左から右であり、実cl::walk_valueがCDMLのqualifier順を反転してzipすることをrootが実読した。OBJはQSYS/QUSRJOBIの順に与え、CDML宣言順から推測して逆にしない
+- 影響: authorはRust内部の新example/peerだけ、rootは原典/数値/独立blackbox/OS/工程を所有する。T2追加原典owner AS400Textへの探索1を数え、coding累計1とする。通常Cargo/製品へのJava/Node/live依存は追加しない
+
+## D6: readonlyの成功と停止をcompiled mainで検証する
+- 決定: 新probeは同じCommandClientに通常job3回/PCML job1回、通常command1回、service2/PCML service2、定義取得2要求とcached typed CL1要求を流す。11step/通常相関2..13の12要求、属性1/EndJob0を合成peerで検査し、job42byteとgetter整数は消去RAM内だけで比較する。getter0を正常に受け、errno9/i32最小値も独立metadataとして保持し、0や別経路での同値を要求しない
+- 出力: top/step/closeは閉じた欄だけ。全入力/固定schema/資格情報/config/最悪出力をruntime前に検査し、raw/名前/本文/実識別子/digestを返さない。固定readonlyというscenario名は任意host業務のsandboxや定義取得の無副作用保証ではない。一般Rust低位APIの能力/上位認可は別責務
+- 反証: 正常な長さ/RC/型のまま、2回目job/PCML getter/最後jobを異なる値にし、PCML service API拒否も別caseで停止を検査した。18種類のsource変更は全てmainを再buildしてからexact1行動失敗で検出し、2原文のSHA256を復元した。failureを正常closeで成功へ上書きしない。通常/compiled replay/Source/mutationの数を合算しない
+- 初期補正: Cargo example重複宣言1、private row関数のshadowing E0618、testのchunks_exact lint、共有peer helperのunused lintを最小補正した。前2件のcompile拒否/lintを行動反証へ数えず、public API/Copy/Cloneを追加しない。PCML helperはgraphからviewを取り直す
+- 留保: PCML jobだけのidentity不一致、より広い途中失敗/queue/close faultはT4/親統合の射程。native実ホストと全consumer統合はまだ未確認であり、子のpeer成功で空欄を埋めない。taskcheck各0、root追加探索1/author0、coding累計1。最終両OS/Node無し/self-check結果はverification/t2-verification.jsonへ記録し、strict/秘密検査/local commit/clean確認後にT3へ進む
+
+## D7: 非blocking acceptとblockingな合成peer読取を分ける
+- 背景: Linuxの全432とcompiled replayは成功したが、最初のWindows全行列はprogram_probeの2testでError10035/WouldBlockとなった。新peerのlistenerはbounded acceptのためnonblockingにする一方、accept後のstreamでblocking状態を明示せず、read_exactが即時拒否していた。失敗は最終Windows成功へ混ぜず、試験開始前環境エラーとも扱わない
+- 決定: acceptの成功枝でstream.set_nonblocking(false)を明示してから既存5秒read/write期限を設定する。listenerの10秒accept期限は維持する。library/main/ABI/認証や会話期限は変更せず、合成fixtureの入出力設定を両OSで同期する
+- 検証: actual Windows2testの行動失敗を記録し、修正後にLinux/Windowsの同fixtureを含む全行列とNode無しを同じ固定sourceで再実行する。先行Linuxと失敗Windowsは別証拠で、最終結果へ上書きして無かったことにしない。rootのR1/R2はこのfixture補正前の0件であり、補正はrootが5観点で確認し正式reviewの確認対象へ残す。上限を迂回した追加taskcheckはしない
+- 影響: 予期しない追加implementation owner探索は無くT2 root1/author0、coding累計1を維持する。失敗logのOSユーザーパス等は追跡せず、固定分類/数値の要約だけをverificationへ残す

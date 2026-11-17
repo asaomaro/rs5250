@@ -31,7 +31,7 @@ rootは意味ある変異を直列に行い、compiler拒否でなく実際の�
       対象: `crates/hostserver/examples/hostserver_client_probe.rs`のConfiguration/Sensitive/Unsigned/read_input/Count/output emission、新規`examples/support/`、`tests/client_probe.rs` — research A1/A2/A3/A10、architecture C9/C10とtasks申し送り、H1 client公開referenceのprobe契約
       依存: なし
       AC: AC1, AC5, AC6
-- [ ] T2: 新規bounded hostserver_program_probeのreadonly scenarioを実装する。閉じたrequest/receiptと全事前admission、同じCommandClientで通常command/型付き定義CL/通常program/service/PCML programとserviceを実行し、現在job/getterの別経路をRAM内比較する。固定schemaをnetwork前にcompileし、元入力を保持せず、raw/typed/RC/API/errno/disposition/deliveryとcloseを分け、純粋self-check入口と合成peer blackboxを備える
+- [x] T2: 新規bounded hostserver_program_probeのreadonly scenarioを実装する。閉じたrequest/receiptと全事前admission、同じCommandClientで通常command/型付き定義CL/通常program/service/PCML programとserviceを実行し、現在job/getterの別経路をRAM内比較する。固定schemaをnetwork前にcompileし、元入力を保持せず、raw/typed/RC/API/errno/disposition/deliveryとcloseを分け、純粋self-check入口と合成peer blackboxを備える
       対象: 新規`crates/hostserver/examples/hostserver_program_probe.rs`とprivate child modules/`tests/program_probe.rs`、`examples/support`、Cargo example feature宣言 — research L1/L6/L7/F11/F18、architecture C8/C9/C10、子01〜04公開reference/実API
       依存: T1
       AC: AC1, AC2, AC3, AC4, AC5, AC6

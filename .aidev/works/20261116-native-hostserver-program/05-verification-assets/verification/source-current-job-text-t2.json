@@ -1,0 +1,14 @@
+{
+  "scope": "Independent numeric Source AS400Text input-padding observation for current-job API. Actual bundled jar, no host/GUI/native program execution. Not general bidi/CCSID coverage.",
+  "source": "ACS bundled jt40021.0.6 AS400Text.toBytes, actual class re-extracted to scratch and decompiled with CFR; distribution source also read but not used to override bundled results",
+  "fresh_jvms": 2,
+  "results_equal": true,
+  "ccsid": 37,
+  "blank_bytes": 16,
+  "blank_fill": 64,
+  "star_bytes": 26,
+  "star_prefix": 92,
+  "padding_fill": 64,
+  "network": false,
+  "vendor_artifacts_tracked": false
+}

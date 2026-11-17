@@ -1,0 +1,461 @@
+{
+  "scope": "child05 T2 compiled closed read-only native consumer; synthetic peer proves one authenticated conversation, not actual host execution. Source text-padding observation is a separate local two-JVM fact. Ordinary, replay, loopback, mutation and Source observations overlap.",
+  "baseline": "cd78ef8",
+  "source_sha256": {
+    "crates/hostserver/Cargo.toml": "74c83e06f1cf7d08289dde5cfc7aa5402c0907f3a4ca9f698334f73d2e8849b1",
+    "crates/hostserver/examples/hostserver_program_probe.rs": "2c0caec0827f95ad6e807e4b247d00ac6cb5d99fba8a4aededdb08085165ab98",
+    "crates/hostserver/examples/hostserver_program_probe/scenario.rs": "a1e3945f83738c31300c9fe7ed7d54fd8139d87116d505635081cd981f446f16",
+    "crates/hostserver/tests/program_probe.rs": "d15e11d4bc30e582bda5e6e311863e3254943fa3c2071be5599ce887e4c746b7",
+    "crates/hostserver/tests/program_probe/peer.rs": "d2ce9280cfd0f4b07ca7cd5a6fbcad077aeae7a91153439f79a4c8b8089a2170",
+    "crates/hostserver/tests/program_probe/process.rs": "fc12ee7101bc893565b06015877acb7eeefbbcbe8cd182918f2820b569b9776f",
+    "crates/hostserver/tests/program_probe_oracles.rs": "9ca97ec2d55b8f7c499164644f76eb223221da69a45ee1f32e8a83ada8dcae16"
+  },
+  "linux_final_after_mutation_restoration": {
+    "scope": "05-verification-assets T2 closed read-only compiled consumer and bounded admission; ordinary and replay are the same compiled tests, not disjoint totals",
+    "stages": [
+      {
+        "stage": "pure_examples",
+        "exit": 0
+      },
+      {
+        "stage": "pure",
+        "exit": 0,
+        "binaries": 43,
+        "passed": 305,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "pure_clippy",
+        "exit": 0
+      },
+      {
+        "stage": "fmt",
+        "exit": 0
+      },
+      {
+        "stage": "examples",
+        "exit": 0
+      },
+      {
+        "stage": "client",
+        "exit": 0,
+        "binaries": 45,
+        "passed": 432,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "clippy",
+        "exit": 0
+      },
+      {
+        "stage": "pure_check",
+        "exit": 0
+      },
+      {
+        "stage": "workspace_check",
+        "exit": 0
+      }
+    ],
+    "example_runs": [
+      {
+        "feature": "pure",
+        "exit": 0,
+        "node_free": true,
+        "result": {
+          "prepared": true,
+          "arguments": 2,
+          "frame_bytes": 71,
+          "network": false
+        }
+      },
+      {
+        "feature": "client",
+        "exit": 0,
+        "node_free": true,
+        "result": {
+          "prepared": true,
+          "arguments": 2,
+          "frame_bytes": 71,
+          "network": false
+        }
+      }
+    ],
+    "program_example_runs": [
+      {
+        "feature": "client",
+        "exit": 0,
+        "node_free": true,
+        "result": {
+          "version": 1,
+          "scenario": "self_check",
+          "ok": true,
+          "network": false,
+          "pcml_programs": 3
+        }
+      }
+    ],
+    "node_free": {
+      "executables": 45,
+      "passed": 432,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "windows_final_after_mutation_restoration": {
+    "node_free_program_example_pass": true,
+    "node_free_example_runs": [
+      "pureexamples",
+      "examples"
+    ],
+    "stages": [
+      [
+        "pureexamples",
+        "0"
+      ],
+      [
+        "pureclippy",
+        "0"
+      ],
+      [
+        "pure",
+        "0"
+      ],
+      [
+        "examples",
+        "0"
+      ],
+      [
+        "clippy",
+        "0"
+      ],
+      [
+        "client",
+        "0"
+      ]
+    ],
+    "pure": {
+      "binaries": 43,
+      "passed": 305,
+      "failed": 0,
+      "ignored": 0
+    },
+    "client": {
+      "binaries": 45,
+      "passed": 432,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free": {
+      "binaries": 45,
+      "passed": 432,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free_executables": 45
+  },
+  "mutations": {
+    "planned": 18,
+    "detected": 18,
+    "original_sha256": {
+      "hostserver_program_probe.rs": "2c0caec0827f95ad6e807e4b247d00ac6cb5d99fba8a4aededdb08085165ab98",
+      "hostserver_program_probe/scenario.rs": "a1e3945f83738c31300c9fe7ed7d54fd8139d87116d505635081cd981f446f16"
+    },
+    "source_restored": true,
+    "cases": [
+      {
+        "mutation": "top_semantic_duplicate_check_removed",
+        "file": "hostserver_program_probe.rs",
+        "target": [
+          "--test",
+          "program_probe_oracles"
+        ],
+        "test": "every_late_invalid_request_is_rejected_before_connecting_a_valid_explicit_peer",
+        "rebuilt_standalone_main_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "operation_timeout_cap_relaxed",
+        "file": "hostserver_program_probe.rs",
+        "target": [
+          "--test",
+          "program_probe_oracles"
+        ],
+        "test": "every_late_invalid_request_is_rejected_before_connecting_a_valid_explicit_peer",
+        "rebuilt_standalone_main_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "self_check_reads_stdin",
+        "file": "hostserver_program_probe.rs",
+        "target": [
+          "--test",
+          "program_probe_oracles"
+        ],
+        "test": "self_check_compiles_and_prepares_all_pcml_programs_without_reading_stdin",
+        "rebuilt_standalone_main_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "extra_arguments_ignored",
+        "file": "hostserver_program_probe.rs",
+        "target": [
+          "--test",
+          "program_probe_oracles"
+        ],
+        "test": "unknown_or_extra_arguments_finish_without_reading_stdin",
+        "rebuilt_standalone_main_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "internal_job_identifier_zero_padded",
+        "file": "hostserver_program_probe/scenario.rs",
+        "target": [
+          "--test",
+          "program_probe"
+        ],
+        "test": "compiled_read_only_suite_compares_all_consumers_on_one_socket_and_reports_no_job_or_getter_data",
+        "rebuilt_standalone_main_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "qualified_cl_order_reversed",
+        "file": "hostserver_program_probe/scenario.rs",
+        "target": [
+          "--test",
+          "program_probe"
+        ],
+        "test": "compiled_read_only_suite_compares_all_consumers_on_one_socket_and_reports_no_job_or_getter_data",
+        "rebuilt_standalone_main_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "short_job_receiver_accepted",
+        "file": "hostserver_program_probe/scenario.rs",
+        "target": [
+          "--test",
+          "program_probe"
+        ],
+        "test": "first_host_api_typed_and_conversation_failures_stop_the_suite_and_keep_close_distinct",
+        "rebuilt_standalone_main_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "pre_command_job_mismatch_ignored",
+        "file": "hostserver_program_probe/scenario.rs",
+        "target": [
+          "--test",
+          "program_probe_oracles"
+        ],
+        "test": "valid_wire_comparison_mismatches_and_service_api_refusal_stop_without_a_second_attempt",
+        "rebuilt_standalone_main_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "pcml_getter_comparison_ignored",
+        "file": "hostserver_program_probe/scenario.rs",
+        "target": [
+          "--test",
+          "program_probe_oracles"
+        ],
+        "test": "valid_wire_comparison_mismatches_and_service_api_refusal_stop_without_a_second_attempt",
+        "rebuilt_standalone_main_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "final_job_comparison_fabricated",
+        "file": "hostserver_program_probe/scenario.rs",
+        "target": [
+          "--test",
+          "program_probe_oracles"
+        ],
+        "test": "valid_wire_comparison_mismatches_and_service_api_refusal_stop_without_a_second_attempt",
+        "rebuilt_standalone_main_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "valid_zero_getter_rejected",
+        "file": "hostserver_program_probe/scenario.rs",
+        "target": [
+          "--test",
+          "program_probe"
+        ],
+        "test": "compiled_read_only_suite_compares_all_consumers_on_one_socket_and_reports_no_job_or_getter_data",
+        "rebuilt_standalone_main_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "nonzero_errno_rejected",
+        "file": "hostserver_program_probe/scenario.rs",
+        "target": [
+          "--test",
+          "program_probe"
+        ],
+        "test": "compiled_read_only_suite_compares_all_consumers_on_one_socket_and_reports_no_job_or_getter_data",
+        "rebuilt_standalone_main_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "service_api_refusal_misclassified",
+        "file": "hostserver_program_probe/scenario.rs",
+        "target": [
+          "--test",
+          "program_probe_oracles"
+        ],
+        "test": "valid_wire_comparison_mismatches_and_service_api_refusal_stop_without_a_second_attempt",
+        "rebuilt_standalone_main_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "suite_failure_hidden_by_successful_close",
+        "file": "hostserver_program_probe/scenario.rs",
+        "target": [
+          "--test",
+          "program_probe"
+        ],
+        "test": "first_host_api_typed_and_conversation_failures_stop_the_suite_and_keep_close_distinct",
+        "rebuilt_standalone_main_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "conversation_delivery_downgraded",
+        "file": "hostserver_program_probe/scenario.rs",
+        "target": [
+          "--test",
+          "program_probe"
+        ],
+        "test": "first_host_api_typed_and_conversation_failures_stop_the_suite_and_keep_close_distinct",
+        "rebuilt_standalone_main_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "closed_conversation_invents_normal_close",
+        "file": "hostserver_program_probe/scenario.rs",
+        "target": [
+          "--test",
+          "program_probe"
+        ],
+        "test": "first_host_api_typed_and_conversation_failures_stop_the_suite_and_keep_close_distinct",
+        "rebuilt_standalone_main_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "getter_service_return_void",
+        "file": "hostserver_program_probe/scenario.rs",
+        "target": [
+          "--test",
+          "program_probe"
+        ],
+        "test": "compiled_read_only_suite_compares_all_consumers_on_one_socket_and_reports_no_job_or_getter_data",
+        "rebuilt_standalone_main_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "negative_errno_bound_replaced_with_zero",
+        "file": "hostserver_program_probe/scenario.rs",
+        "target": [
+          "--example",
+          "hostserver_program_probe"
+        ],
+        "test": "scenario::tests::output_reservation_bounds_nullable_signed_and_fixed_classification_fields",
+        "rebuilt_standalone_main_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      }
+    ]
+  },
+  "taskcheck": {
+    "mode": "delegated",
+    "round_1_findings": 0,
+    "round_2_findings": 0,
+    "round_2_scope": "new root valid-wire comparison and service API-refusal oracle only; production unchanged after R1",
+    "subsequent_fixture_fix": "root explicitly sets blocking mode after bounded nonblocking accept, based on actual Windows failures; formal review must reconfirm, no extra taskcheck beyond two rounds"
+  },
+  "windows_initial_fixture_failure": {
+    "binary": "program_probe",
+    "passed": 0,
+    "failed": 2,
+    "ignored": 0,
+    "error_code": 10035,
+    "kind": "WouldBlock",
+    "code_scope": "test peer accepted stream lacked explicit blocking mode; product main and library unchanged",
+    "node_free_replay": "not started in failed run",
+    "adopted_as_final_success": false
+  },
+  "new_test_functions": {
+    "author_peer": 2,
+    "author_scenario_reservation": 1,
+    "root_public_oracles": 4,
+    "new_total": 7,
+    "shared_support_tests_repeated_in_new_example": 4
+  },
+  "scenario_success": {
+    "one_authenticated_command_socket": true,
+    "attribute_correlation": 1,
+    "business_correlations": [
+      2,
+      13
+    ],
+    "business_requests": 12,
+    "receipt_steps": 11,
+    "definition_requests": 2,
+    "cached_cl_execution_requests": 1,
+    "end_job_correlation": 0,
+    "job_compare_bytes": 42,
+    "getter_zero_valid": true,
+    "errno_nonzero_and_i32_min_tested": true
+  },
+  "root_negative_oracles": [
+    {
+      "case": "second normal job identity differs",
+      "completed_steps": 3
+    },
+    {
+      "case": "PCML getter differs from normal service integer",
+      "completed_steps": 7
+    },
+    {
+      "case": "job identity changes after typed CL",
+      "completed_steps": 11
+    },
+    {
+      "case": "PCML service API refuses with available24",
+      "completed_steps": 7
+    }
+  ],
+  "initial_corrections": [
+    "Duplicate Cargo example declaration caused manifest rejection before compilation; removed one duplicate.",
+    "Local row binding shadowed helper function (E0618); renamed private helper step_row.",
+    "Test chunks_exact_to_as_chunks lint; use as_chunks with explicit empty remainder check.",
+    "Shared peer getter was initially unused by independent oracle and triggered dead_code; use its nonzero errno9 fixture for the first getter and independently authored i32 minimum for subsequent getters. No lint suppression."
+  ],
+  "limitations": [
+    "No native host execution, actual job/getter data, GUI or remote-close acknowledgment in this task.",
+    "Fixed read-only scenario includes standard command metadata acquisition; not a sandbox or a universal side-effect-free guarantee.",
+    "Synchronous CPU immediate preemption, all caller/serde/allocator/OS/register copy erasure and OOM recovery are not guaranteed.",
+    "PCML job-only mismatch and broader mid-sequence/queue failure surfaces remain T4/parent integration work, not covered by the four negative cases above."
+  ],
+  "unplanned_lookups": {
+    "root": 1,
+    "author": 0,
+    "coding_cumulative": 1
+  }
+}

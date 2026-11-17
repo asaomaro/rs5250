@@ -1,0 +1,229 @@
+//! Closed read-only native verification; all JSON, credentials, fixed schema and output admission precede a runtime.
+//! 20261116-native-hostserver-program child05 T2 uses library owners, not another authentication or wire implementation.
+use serde::{
+    Deserialize, Deserializer,
+    de::{self, MapAccess, Visitor},
+};
+use serde_json::{Value, json};
+use std::{
+    fmt,
+    io::{self, Read, Write},
+    process::ExitCode,
+    time::Duration,
+};
+use ts5250_hostserver::{
+    auth::{AdditionalFactor, Credentials},
+    client::{Client, ClientConfig, CommandClient, CommandOptions},
+    handshake::Service,
+};
+#[path = "hostserver_program_probe/scenario.rs"]
+mod scenario;
+mod support;
+use support::{Configuration, Sensitive, Unsigned, names};
+names!(Field {Version=>"version",Config=>"config",Scenario=>"scenario",User=>"user",Password=>"password",Factor=>"factor",Timeout=>"operation_timeout_ms"});
+names!(Scenario {ReadOnly=>"read_only"});
+const IO_ERROR: &[u8] = b"hostserver_program_probe: local I/O failure\n";
+const ARG_ERROR: &[u8] = b"hostserver_program_probe: invalid arguments\n";
+struct Request {
+    config: Configuration,
+    user: Sensitive<u16>,
+    password: Sensitive<u16>,
+    factor: Option<Sensitive<u16>>,
+    timeout: u32,
+}
+impl<'de> Deserialize<'de> for Request {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        struct RequestVisitor;
+        impl<'de> Visitor<'de> for RequestVisitor {
+            type Value = Request;
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("a closed native program verification request")
+            }
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Request, A::Error> {
+                let (
+                    mut version,
+                    mut config,
+                    mut scenario,
+                    mut user,
+                    mut password,
+                    mut factor,
+                    mut timeout,
+                ) = (None, None, None, None, None, None, None);
+                let mut bits = 0;
+                while let Some(field) = map.next_key::<Field>()? {
+                    support::mark_seen(&mut bits, field as u32)?;
+                    match field {
+                        Field::Version => version = Some(map.next_value::<Unsigned<u8>>()?.0),
+                        Field::Config => config = Some(map.next_value()?),
+                        Field::Scenario => scenario = Some(map.next_value::<Scenario>()?),
+                        Field::User => user = Some(map.next_value()?),
+                        Field::Password => password = Some(map.next_value()?),
+                        Field::Factor => factor = Some(map.next_value()?),
+                        Field::Timeout => timeout = Some(map.next_value::<Unsigned<u32>>()?.0),
+                    }
+                }
+                if support::required(version)? != 1 {
+                    return Err(de::Error::custom("unsupported version"));
+                }
+                let Scenario::ReadOnly = support::required(scenario)?;
+                let timeout = support::required(timeout)?;
+                if !(1..=30000).contains(&timeout) {
+                    return Err(de::Error::custom("operation timeout bound"));
+                }
+                Ok(Request {
+                    config: support::required(config)?,
+                    user: support::required(user)?,
+                    password: support::required(password)?,
+                    factor,
+                    timeout,
+                })
+            }
+        }
+        d.deserialize_map(RequestVisitor)
+    }
+}
+struct Admitted {
+    config: ClientConfig,
+    credentials: Credentials,
+    factor: Option<AdditionalFactor>,
+    options: CommandOptions,
+    fixtures: scenario::Fixtures,
+    output: Vec<u8>,
+}
+/// This owner is complete before any DNS/RNG/runtime activity, including malformed late fields and fixed PCML compilation.
+fn admit(bytes: &[u8]) -> Result<Admitted, ()> {
+    if bytes.len() > support::INPUT_LIMIT {
+        return Err(());
+    }
+    let request: Request = serde_json::from_slice(bytes).map_err(|_| ())?;
+    let config = request.config.admit()?;
+    let (credentials, factor) =
+        support::admit_credentials(request.user, request.password, request.factor)?;
+    let options = CommandOptions::default()
+        .with_timeout(Duration::from_millis(u64::from(request.timeout)))
+        .map_err(|_| ())?;
+    let fixtures = scenario::Fixtures::new().map_err(|_| ())?;
+    if fixtures.self_check().map_err(|_| ())? != 3 {
+        return Err(());
+    }
+    let output = support::reserve_output(support::count(&scenario::maximum_receipt())?)?;
+    Ok(Admitted {
+        config,
+        credentials,
+        factor,
+        options,
+        fixtures,
+        output,
+    })
+}
+/// Opening failures retain only fixed classifications; a successful socket is used by the entire closed suite.
+async fn execute(
+    config: ClientConfig,
+    credentials: Credentials,
+    factor: Option<AdditionalFactor>,
+    options: CommandOptions,
+    fixtures: scenario::Fixtures,
+) -> (Value, u8) {
+    let client = match Client::prepare(config) {
+        Ok(client) => client,
+        Err(error) => return (scenario::early_failure(support::failure(error)), 1),
+    };
+    let connection = match client.connect(Service::Command, credentials, factor).await {
+        Ok(connection) => connection,
+        Err(error) => return (scenario::early_failure(support::failure(error)), 1),
+    };
+    let command = match CommandClient::open(connection, options).await {
+        Ok(command) => command,
+        Err(error) => return (scenario::early_failure(support::failure(error.error())), 1),
+    };
+    scenario::run(command, fixtures).await
+}
+/// Only admitted requests may construct the caller-owned runtime; no intermediate receipt is published.
+fn exchange(reader: impl Read, writer: impl Write, mut diagnostic: impl Write) -> u8 {
+    let input = match support::read_input(reader) {
+        Ok(input) => input,
+        Err(_) => {
+            let _ = diagnostic.write_all(IO_ERROR);
+            return 3;
+        }
+    };
+    let admitted = match admit(&input) {
+        Ok(admitted) => admitted,
+        Err(()) => {
+            return if support::publish(writer, support::INVALID).is_ok() {
+                2
+            } else {
+                let _ = diagnostic.write_all(IO_ERROR);
+                3
+            };
+        }
+    };
+    drop(input);
+    let Admitted {
+        config,
+        credentials,
+        factor,
+        options,
+        fixtures,
+        output,
+    } = admitted;
+    let runtime = match tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(runtime) => runtime,
+        Err(_) => {
+            let _ = diagnostic.write_all(IO_ERROR);
+            return 3;
+        }
+    };
+    let (document, code) =
+        runtime.block_on(execute(config, credentials, factor, options, fixtures));
+    match support::encode(&document, output) {
+        Ok(output) if support::publish(writer, &output).is_ok() => code,
+        _ => {
+            let _ = diagnostic.write_all(IO_ERROR);
+            3
+        }
+    }
+}
+/// The self-check never reads stdin, creates a runtime or probes entropy/network configuration.
+fn self_check(writer: impl Write, mut diagnostic: impl Write) -> u8 {
+    let result = scenario::Fixtures::new().and_then(|fixtures| fixtures.self_check());
+    let document = match result {
+        Ok(count) => {
+            json!({"version":1,"scenario":"self_check","ok":true,"network":false,"pcml_programs":count})
+        }
+        Err(_) => {
+            json!({"version":1,"scenario":"self_check","ok":false,"network":false,"pcml_programs":0})
+        }
+    };
+    let code = if document["ok"] == true { 0 } else { 1 };
+    let output = support::count(&document)
+        .and_then(support::reserve_output)
+        .and_then(|storage| support::encode(&document, storage));
+    match output {
+        Ok(output) if support::publish(writer, &output).is_ok() => code,
+        _ => {
+            let _ = diagnostic.write_all(IO_ERROR);
+            3
+        }
+    }
+}
+/// Returning normally drops every erasing owner before ExitCode is handed to the process.
+fn run() -> u8 {
+    let mut args = std::env::args_os().skip(1);
+    match (args.next(), args.next()) {
+        (None, None) => exchange(io::stdin().lock(), io::stdout().lock(), io::stderr().lock()),
+        (Some(arg), None) if arg == "--self-check" => {
+            self_check(io::stdout().lock(), io::stderr().lock())
+        }
+        _ => {
+            let _ = io::stderr().write_all(ARG_ERROR);
+            2
+        }
+    }
+}
+fn main() -> ExitCode {
+    ExitCode::from(run())
+}
