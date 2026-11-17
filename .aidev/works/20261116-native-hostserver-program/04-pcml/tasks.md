@@ -41,7 +41,7 @@ XXE/禁止構造は共通XMLを使う境界でも確認し、深さ/node/edge/�
       対象: 新規`program/pcml/layout.rs`の共通evaluator/入力側、`pcml::{compile,value}`、既存`program::{wire,service,values,limits}`、新規prepare tests — research F14/F19/F20/N7、architecture C8/C9、design PCML consumer
       依存: T3
       AC: AC1, AC2, AC3, AC4, AC6
-- [ ] T5: pure返却layout/一括typed結果を実装する。rawのfamily/RCとservice API/returnを分け、parseorderと返却intを使う依存評価、offset/ancestor base/前進skip、outputsize/actual/RLE/zero/trim/動的配列・structをchecked範囲で解釈する。全出力の検査成功後だけ値treeを公開し、cycle/未解決/負値/overflow/領域外/値失敗でも元rawを保持して再送しない
+- [x] T5: pure返却layout/一括typed結果を実装する。rawのfamily/RCとservice API/returnを分け、parseorderと返却intを使う依存評価、offset/ancestor base/前進skip、outputsize/actual/RLE/zero/trim/動的配列・structをchecked範囲で解釈する。全出力の検査成功後だけ値treeを公開し、cycle/未解決/不正な負寸法・scalar offset/overflow/領域外/値失敗でも元rawを保持して再送しない（container参照offsetの負値は原典どおりskip無し、D31）
       対象: `program/pcml/layout.rs`の共通evaluator/返却側と`pcml::value`の結果owner、既存`program::{wire::CallReply,wire::Output,service,values}`、新規reply tests/独立数値oracle — research F19/F20/N5/N6/N7/L1/L6、architecture C8/DecodedCall
       依存: T4
       AC: AC1, AC2, AC3, AC4, AC6

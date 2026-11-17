@@ -576,7 +576,8 @@ fn range_copy_is_atomic_and_returned_image_cost_obeys_the_same_cumulative_budget
             .unwrap(),
     );
     let decoded = wire::decode_call(
-        SecretBytes::new(raw),
+        // Compare identical retained raw allocations; this test isolates the later image allocation.
+        SecretBytes::new(raw.clone()),
         7,
         plan.program_reply_plan(),
         &mut limited,

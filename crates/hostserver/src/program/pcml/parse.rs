@@ -546,7 +546,9 @@ fn origin(value: &str) -> Result<Origin> {
         return Ok(Origin::Literal(-1));
     }
     Ok(match integer_token(value) {
-        Some(v) => Origin::Literal(v),
+        Some(v) if v >= -1 => Origin::Literal(v),
+        // Source checkAttributes reserves only -1 as the parent-origin sentinel (child04 D31).
+        Some(_) => return Err(ErrorKind::InvalidPcml.into()),
         None => Origin::Ancestor,
     })
 }

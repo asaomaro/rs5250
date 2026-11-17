@@ -507,7 +507,8 @@ pub fn decode_attributes(
     } else {
         (None, None)
     };
-    budget.charge(Resource::TotalBytes, raw.len())?;
+    // Retained raw storage includes spare capacity, not just the logical frame (child04 D37).
+    budget.charge(Resource::TotalBytes, raw.capacity())?;
     let conversion_supported = ccsid.is_some_and(|v| StrictCodec::new(v).is_ok());
     Ok(AttributesReply {
         raw,
@@ -766,7 +767,11 @@ pub fn decode_call(
     let metadata = count
         .checked_mul(descriptor_size)
         .ok_or(ErrorKind::Overflow)?;
-    let base = raw.len().checked_add(metadata).ok_or(ErrorKind::Overflow)?;
+    // Raw moves into CallReply, so its entire retained allocation is admitted before metadata/RLE.
+    let base = raw
+        .capacity()
+        .checked_add(metadata)
+        .ok_or(ErrorKind::Overflow)?;
     let retained = base.checked_add(expanded).ok_or(ErrorKind::Overflow)?;
     // Pre-admit expansion too, then existing byte allocations consume only their individual shares below.
     let total = budget

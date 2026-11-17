@@ -884,3 +884,209 @@ mod trim_ownership_tests {
         assert_eq!(trimmed.as_str(), "A");
     }
 }
+
+/// A decoded shape has no implicit content-bearing representation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OutputKind {
+    Scalar,
+    Struct,
+    Array,
+}
+struct OutputEntry {
+    node: usize,
+    parent: Option<usize>,
+    first: Option<usize>,
+    last: Option<usize>,
+    next: Option<usize>,
+    indices: std::ops::Range<usize>,
+    kind: OutputKind,
+    value: Option<Value>,
+}
+/// Atomic decoded values own a flat arena and erased index contexts, independent of the separately retained raw reply.
+pub struct OutputValues<'s> {
+    program: CompiledProgram<'s>,
+    entries: Vec<OutputEntry>,
+    indices: Zeroizing<Vec<usize>>,
+}
+impl<'s> OutputValues<'s> {
+    /// Borrow the exact schema/program affinity handle.
+    pub fn program(&self) -> &CompiledProgram<'s> {
+        &self.program
+    }
+    /// Iterate only parsed direct outputs in declaration order; omitted parseorder fields stay absent.
+    pub fn roots(&self) -> OutputNodes<'_, 's> {
+        OutputNodes {
+            owner: self,
+            next: self.entries[0].first,
+        }
+    }
+    /// Inspect total flat nodes including the synthetic program root.
+    pub fn node_count(&self) -> usize {
+        self.entries.len()
+    }
+    /// Borrow a unique schema identity/context result; missing/unparsed fields do not acquire defaults.
+    pub fn get(
+        &self,
+        node: &CompiledNode<'_>,
+        indices: &[usize],
+    ) -> Result<Option<OutputNode<'_, 's>>> {
+        if !self.program.node().same_owner(node) {
+            return Err(ErrorKind::InvalidValue.into());
+        }
+        let mut parent = Some(node.owner_node(node.index()).expect("node"));
+        let mut same_program = false;
+        while let Some(n) = parent {
+            if n.index() == self.program.node().index() {
+                same_program = true;
+                break;
+            }
+            parent = n.parent();
+        }
+        if !same_program {
+            return Err(ErrorKind::InvalidValue.into());
+        }
+        Ok(self
+            .entries
+            .iter()
+            .enumerate()
+            .skip(1)
+            .find(|(_, e)| e.node == node.index() && self.indices[e.indices.clone()] == *indices)
+            .map(|(index, _)| OutputNode { owner: self, index }))
+    }
+}
+/// Borrow one final value without exposing a partial staging tree during decode.
+pub struct OutputNode<'v, 's> {
+    owner: &'v OutputValues<'s>,
+    index: usize,
+}
+impl<'v, 's> OutputNode<'v, 's> {
+    /// Inspect local value arena identity.
+    pub const fn index(&self) -> usize {
+        self.index
+    }
+    /// Borrow the original expanded schema identity.
+    pub fn source(&self) -> CompiledNode<'s> {
+        self.owner
+            .program
+            .node()
+            .owner_node(self.entry().node)
+            .expect("output node")
+    }
+    /// Inspect shape without formatting names or data.
+    pub fn kind(&self) -> OutputKind {
+        self.entry().kind
+    }
+    /// Borrow an actual decoded scalar only on explicit request.
+    pub fn value(&self) -> Option<&'v Value> {
+        self.entry().value.as_ref()
+    }
+    /// Borrow the exact positional context; array containers omit their own element index.
+    pub fn indices(&self) -> &'v [usize] {
+        &self.owner.indices[self.entry().indices.clone()]
+    }
+    /// Borrow the local result parent.
+    pub fn parent(&self) -> Option<Self> {
+        Some(Self {
+            owner: self.owner,
+            index: self.entry().parent?,
+        })
+    }
+    /// Iterate direct result children only.
+    pub fn children(&self) -> OutputNodes<'v, 's> {
+        OutputNodes {
+            owner: self.owner,
+            next: self.entry().first,
+        }
+    }
+    /// Read numeric metadata under the final owner's lifetime.
+    fn entry(&self) -> &'v OutputEntry {
+        &self.owner.entries[self.index]
+    }
+}
+/// Linked iteration never copies a scalar or exposes index contexts implicitly.
+pub struct OutputNodes<'v, 's> {
+    owner: &'v OutputValues<'s>,
+    next: Option<usize>,
+}
+impl<'v, 's> Iterator for OutputNodes<'v, 's> {
+    type Item = OutputNode<'v, 's>;
+    fn next(&mut self) -> Option<Self::Item> {
+        let index = self.next?;
+        self.next = self.owner.entries[index].next;
+        Some(OutputNode {
+            owner: self.owner,
+            index,
+        })
+    }
+}
+/// The layout owner knows exact final arena dimensions before any retained Value is moved into it.
+pub(super) struct OutputBuilder<'s> {
+    values: OutputValues<'s>,
+}
+impl<'s> OutputBuilder<'s> {
+    /// Reserve final metadata once; input/reply work budgets remain cumulative and are never reset here.
+    pub(super) fn new(
+        program: CompiledProgram<'s>,
+        nodes: usize,
+        index_count: usize,
+        budget: &mut Budget,
+    ) -> Result<Self> {
+        budget.limits().check(Resource::XmlDepth, 1)?;
+        budget.charge(Resource::ArrayElements, nodes)?;
+        let entries = arena::<OutputEntry>(nodes, budget)?;
+        let indices = Zeroizing::new(arena::<usize>(index_count, budget)?);
+        let mut builder = Self {
+            values: OutputValues {
+                program,
+                entries,
+                indices,
+            },
+        };
+        builder.push(
+            builder.values.program.node().index(),
+            None,
+            OutputKind::Struct,
+            &[],
+            None,
+        );
+        Ok(builder)
+    }
+    /// Move one validated scalar/shape into already reserved storage; parent links remain numeric.
+    pub(super) fn push(
+        &mut self,
+        node: usize,
+        parent: Option<usize>,
+        kind: OutputKind,
+        indices: &[usize],
+        value: Option<Value>,
+    ) -> usize {
+        let start = self.values.indices.len();
+        self.values.indices.extend_from_slice(indices);
+        let range = start..self.values.indices.len();
+        let index = self.values.entries.len();
+        if let Some(p) = parent {
+            if let Some(last) = self.values.entries[p].last {
+                self.values.entries[last].next = Some(index);
+            } else {
+                self.values.entries[p].first = Some(index);
+            }
+            self.values.entries[p].last = Some(index);
+        }
+        self.values.entries.push(OutputEntry {
+            node,
+            parent,
+            first: None,
+            last: None,
+            next: None,
+            indices: range,
+            kind,
+            value,
+        });
+        index
+    }
+    /// Publish only after all retained scalars have decoded successfully.
+    pub(super) fn finish(self) -> OutputValues<'s> {
+        self.values
+    }
+}
+redacted!(OutputValues<'_>, OutputNode<'_, '_>, OutputNodes<'_, '_>);

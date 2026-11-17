@@ -1,0 +1,589 @@
+{
+  "scope": "04-pcml T5 pure atomic typed replies, existing raw/service owners, sequential output layout and shared bounded numeric kernel. No execute_pcml, guard/deadline/async lifetime, live host or GUI success claim. Ordinary/replay/Source/mutation cases overlap and are not disjoint coverage.",
+  "baseline": "8cdb6d4",
+  "final_source_sha256": {
+    "crates/hostserver/src/program/pcml/layout.rs": "a2c803680bbb748ff49521f9ffc2bc28289db8eee1683650fccb0b65159333a5",
+    "crates/hostserver/src/program/pcml/value.rs": "9c0f5d8dcb5aeb2268ce0975f472b4b0b17544d51c7d6735b3abe1819038a8c0",
+    "crates/hostserver/src/program/pcml/mod.rs": "511000a7a0cf5157266186853a5d3d94a6bba00ed4d214b73d104b1cba782dac",
+    "crates/hostserver/src/program/pcml/compile.rs": "aa2e3de47f4b781666d776b939852997c6d92592cea9da1a65325caf6ca11d77",
+    "crates/hostserver/src/program/pcml/parse.rs": "7b0bf0bcd45ea782a0af8a6bb589766b0ed8b2c3d55425a234c91771671ef3fa",
+    "crates/hostserver/src/program/wire.rs": "f3cd9587e4ffb17d1389907c2268533f3106958dff5638244ed0e41418a398a6",
+    "crates/hostserver/tests/program_pcml_reply.rs": "9ac664e923400cbf48b0d0c77660a48e373057c08ab449ad407ea31352e4efd1",
+    "crates/hostserver/tests/program_pcml_reply_oracles.rs": "b89ac19520cf5e15e6e66204d5ff339f34658839af49d1de557ced48e1aa13c9",
+    "crates/hostserver/tests/program_replies.rs": "f81a6f5113a58c469c585c5b801c73b12843770872e18ae6a0097bfe7be40f9e",
+    "crates/hostserver/tests/program_message_queue.rs": "b54646470c35502edd544838dec89f95e69cdf07ebcb96124bf2782fe8fcbcc6"
+  },
+  "linux_final_after_mutation_restore": {
+    "scope": "04-pcml T5 atomic PCML reply layout and frozen values; ordinary and replay are the same compiled tests, not disjoint totals",
+    "stages": [
+      {
+        "stage": "pure_examples",
+        "exit": 0
+      },
+      {
+        "stage": "pure",
+        "exit": 0,
+        "binaries": 39,
+        "passed": 305,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "pure_clippy",
+        "exit": 0
+      },
+      {
+        "stage": "fmt",
+        "exit": 0
+      },
+      {
+        "stage": "examples",
+        "exit": 0
+      },
+      {
+        "stage": "client",
+        "exit": 0,
+        "binaries": 40,
+        "passed": 401,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "clippy",
+        "exit": 0
+      },
+      {
+        "stage": "pure_check",
+        "exit": 0
+      },
+      {
+        "stage": "workspace_check",
+        "exit": 0
+      }
+    ],
+    "node_free": {
+      "executables": 40,
+      "passed": 401,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "windows_final_after_mutation_restore": {
+    "stages": [
+      [
+        "pureexamples",
+        "0"
+      ],
+      [
+        "pureclippy",
+        "0"
+      ],
+      [
+        "pure",
+        "0"
+      ],
+      [
+        "examples",
+        "0"
+      ],
+      [
+        "clippy",
+        "0"
+      ],
+      [
+        "client",
+        "0"
+      ]
+    ],
+    "pure": {
+      "binaries": 39,
+      "passed": 305,
+      "failed": 0,
+      "ignored": 0
+    },
+    "client": {
+      "binaries": 40,
+      "passed": 401,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free": {
+      "binaries": 40,
+      "passed": 401,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free_executables": 40
+  },
+  "new_test_functions": {
+    "internal_author": 7,
+    "independent_root": 27
+  },
+  "independent_taskchecks": {
+    "rounds": 2,
+    "round1_findings": 0,
+    "round2_findings": 0,
+    "round2_raw_capacity_scope_confirmed": [
+      "wire::decode_call",
+      "wire::decode_attributes"
+    ]
+  },
+  "initial_or_intermediate_results": {
+    "test_helper_compile_failure": {
+      "code": "E0106",
+      "sites": 1,
+      "reason": "two borrowed helper arguments required explicit graph lifetime; product code compiled",
+      "behavioral_counterexample": false
+    },
+    "raw_retained_capacity_red": {
+      "failed_tests": 2,
+      "compiled": true,
+      "behavioral_counterexample": true,
+      "reason": "both valid small response owners with spare4096 were accepted under fresh raw Total1023"
+    },
+    "existing_fixture_corrections": {
+      "program_replies_failed": 1,
+      "message_queue_failed": 1,
+      "reason": "raw clone and original Vec had different retained capacities; keep actual ownership costs distinct while preserving RLE-once and typed-image-limit assertions",
+      "production_limit_weakened": false
+    },
+    "empty_typed_depth_oracle": "Already implemented root-depth guard succeeded; added boundary proof, no new production fix claimed",
+    "linux_before_raw_capacity_fix": {
+      "scope": "04-pcml T5 atomic PCML reply layout and frozen values; ordinary and replay are the same compiled tests, not disjoint totals",
+      "stages": [
+        {
+          "stage": "pure_examples",
+          "exit": 0
+        },
+        {
+          "stage": "pure",
+          "exit": 0,
+          "binaries": 39,
+          "passed": 300,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "stage": "pure_clippy",
+          "exit": 0
+        },
+        {
+          "stage": "fmt",
+          "exit": 0
+        },
+        {
+          "stage": "examples",
+          "exit": 0
+        },
+        {
+          "stage": "client",
+          "exit": 0,
+          "binaries": 40,
+          "passed": 396,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "stage": "clippy",
+          "exit": 0
+        },
+        {
+          "stage": "pure_check",
+          "exit": 0
+        },
+        {
+          "stage": "workspace_check",
+          "exit": 0
+        }
+      ],
+      "node_free": {
+        "executables": 40,
+        "passed": 396,
+        "failed": 0,
+        "ignored": 0
+      }
+    },
+    "windows_mixed_source_run_excluded_from_final_evidence": {
+      "stages": [
+        [
+          "pureexamples",
+          "0"
+        ],
+        [
+          "pureclippy",
+          "0"
+        ],
+        [
+          "pure",
+          "0"
+        ],
+        [
+          "examples",
+          "0"
+        ],
+        [
+          "clippy",
+          "0"
+        ],
+        [
+          "client",
+          "0"
+        ]
+      ],
+      "pure": {
+        "binaries": 39,
+        "passed": 300,
+        "failed": 0,
+        "ignored": 0
+      },
+      "client": {
+        "binaries": 40,
+        "passed": 396,
+        "failed": 0,
+        "ignored": 0
+      },
+      "node_free": {
+        "binaries": 40,
+        "passed": 397,
+        "failed": 0,
+        "ignored": 0
+      },
+      "node_free_executables": 40
+    },
+    "mixed_run_reason": "Root added a test during the earlier Windows matrix; ordinary300/396 and replay397 are different test source versions, so the run is not final evidence"
+  },
+  "mutations": {
+    "planned": 37,
+    "detected": 37,
+    "source_restored": true,
+    "scope": "One distinct regression at a time; exactly one behavioral test must fail. Compiler rejection is not evidence. Cases overlap the ordinary and source tests, not exhaustive coverage.",
+    "results": [
+      {
+        "mutation": "origin_below_parent_sentinel_accepted",
+        "file": "pcml/parse.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "source_offsetfrom_parent_sentinel_is_minus_one_and_smaller_literals_are_invalid",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "program_raw_spare_capacity_unaccounted",
+        "file": "wire.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "program_raw_admission_counts_retained_capacity_before_a_pcml_wrapper_can_keep_it",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "attribute_raw_spare_capacity_unaccounted",
+        "file": "wire.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "paired_attribute_raw_admission_counts_retained_capacity_too",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "explicit_missing_origin_falls_back_to_zero",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "explicit_program_origin_is_missing_while_default_program_parent_means_absolute_zero",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "zero_offset_evaluates_origin",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "zero_offset_skips_origin_lookup_but_positive_offset_checks_actual_range",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "negative_container_offset_rejected",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "scalar_negative_offset_rejects_while_container_negative_reference_is_sequential",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "negative_offset_outside_int32_ignored",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "negative_container_offsets_must_not_truncate_outside_the_signed_32bit_domain",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "backward_offset_rewinds_cursor",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "source_nested_origins_are_absolute_or_immediate_parent_and_never_rewind",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "default_origin_ignores_parent_base",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "source_nested_origins_are_absolute_or_immediate_parent_and_never_rewind",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "anonymous_container_gets_invented_base",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "source_anonymous_alias_does_not_invent_an_origin_entry",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "empty_container_array_skips_own_offset",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "zero_reference_arrays_keep_source_scalar_and_container_offset_difference",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "scalar_array_offset_only_first_element",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "per_element_offset_references_are_valid_for_scalar_arrays_but_not_container_headers",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "container_array_offset_evaluated_per_element",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "per_element_offset_references_are_valid_for_scalar_arrays_but_not_container_headers",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "cached_integer_bypasses_current_array_bounds",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "same_count_return_does_not_discard_known_input_integers_like_source_redimension",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "parsed_integer_does_not_replace_input_snapshot",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "returned_integer_overlay_follows_parseorder_subsets_and_repeated_attempts",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "known_input_and_returned_integers_discarded",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "same_count_return_does_not_discard_known_input_integers_like_source_redimension",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "missing_integer_is_guessed_one",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "future_returned_integer_is_not_pre_read_and_failure_retains_the_entire_raw",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "literal_count_zero_becomes_empty_array",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "zero_actual_length_can_describe_an_empty_array_but_not_a_required_scalar",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "parseorder_replaced_by_declaration_order",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "returned_integer_overlay_follows_parseorder_subsets_and_repeated_attempts",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "first_attempt_kept_instead_of_last",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "returned_integer_overlay_follows_parseorder_subsets_and_repeated_attempts",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "repeated_attempts_publish_duplicate_roots",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "returned_integer_overlay_follows_parseorder_subsets_and_repeated_attempts",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "service_user_ordinal_confused_with_prefix",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "service_api_refusal_and_business_integer_errno_remain_separate_from_pcml_values",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "actual_clamped_to_requested_capacity",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "logical_zero_suffix_and_rle_use_actual_subranges_without_full_receiver_clones",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "actual_replaced_by_declared_length",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "logical_zero_suffix_and_rle_use_actual_subranges_without_full_receiver_clones",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "receiver_tail_requires_full_consumption",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "receiver_tail_and_request_capacity_do_not_change_declared_scalar_width",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "frozen_codec_rebound_to_final_integer_values",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "returned_integer_overlay_follows_parseorder_subsets_and_repeated_attempts",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "obsolete_invalid_attempt_not_checked",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply",
+        "test": "obsolete_parseorder_attempts_are_validated_instead_of_hiding_an_invalid_first_value",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "rle_wire_bytes_used_as_plain_prefix",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply",
+        "test": "logical_zero_suffix_and_existing_rle_prefix_are_interpreted_without_truncating_raw_tail",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "pcml_explicit_trim_bypassed",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "reply_text_uses_explicit_pcml_trim_and_preserves_unspecified_padding",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "returned_nan_payload_normalized",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "reply_ieee_payload_and_decimal_negative_zero_are_not_normalized",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "returned_decimal_negative_zero_normalized",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "reply_ieee_payload_and_decimal_negative_zero_are_not_normalized",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "host_refusal_enters_value_layout",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "host_refusal_is_distinct_from_a_typed_interpretation_failure",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "service_api_refusal_enters_user_value_layout",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "service_api_refusal_and_business_integer_errno_remain_separate_from_pcml_values",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "foreign_family_reclassified_as_output_shape",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply",
+        "test": "wrong_family_wrong_mapping_and_unknown_usage_remain_raw_typed_rejections",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "foreign_output_mapping_accepted",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply",
+        "test": "wrong_family_wrong_mapping_and_unknown_usage_remain_raw_typed_rejections",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "final_empty_tree_depth_floor_ignored",
+        "file": "pcml/value.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "even_an_empty_success_tree_obeys_the_typed_operation_depth_floor",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "array_loop_work_not_preadmitted",
+        "file": "pcml/layout.rs",
+        "test_binary": "program_pcml_reply_oracles",
+        "test": "array_work_limit_is_admitted_before_attempting_a_short_returned_region",
+        "exit": 101,
+        "behavioral_test_failed": true
+      }
+    ]
+  },
+  "source_observations": {
+    "receipt": "source-reply-layout-t5.json",
+    "cases": 30,
+    "fresh_jvms": 2,
+    "results_equal": true,
+    "null_as400": true,
+    "network_used": false,
+    "injected_synthetic_vrm": true,
+    "scope": "Direct parseBytes/lazy getter observations with own synthetic buffers, not ProgramCall.run or live host",
+    "information_loss_exception_cases": [
+      25,
+      26,
+      27,
+      28
+    ],
+    "exception_decision": "D36: eagerly validate each attempt and freeze ranges/codec; retain known integers under current bounds instead of Source timestamp-based value destruction"
+  },
+  "unplanned_lookups": {
+    "root": 4,
+    "internal_author": 0,
+    "coding_cumulative": 22
+  },
+  "limitations": [
+    "T6 operation guard/cancellation/deadline/client/probe integration remains unimplemented",
+    "T7 cross and formal test/review remain separate gates",
+    "Pure typed decode continues the raw decoder Budget; a fresh typed budget only bounds new typed work, not already owned raw storage (D34)",
+    "No Node/Java/vendor/runtime/live dependency added to ordinary Cargo tests",
+    "Owned secret allocations are erased; caller, register/compiler, dependency/allocator or OS copies are not universally guaranteed",
+    "Native limits are conservative cumulative work/storage policy and do not guarantee identical application counts for every shape"
+  ]
+}

@@ -1,4 +1,4 @@
-//! Bounded PCML schema and resolved compile graph over one XML owner; no value layout or execution.
+//! Bounded PCML schema, native values, pure request planning and atomic reply interpretation; no I/O.
 //! Grammar facts: 20261116-native-hostserver-program research F12/F14, child04 D1/D2.
 mod parse;
 pub use parse::{
@@ -22,3 +22,6 @@ pub use layout::{
     ArgumentLayout, InputInteger, InputIntegers, PcmlReplyKind, PcmlReplyPlan, PreparedPcml,
     prepare,
 };
+
+pub use layout::{PcmlRawReply, PcmlReply};
+pub use value::{OutputKind, OutputNode, OutputNodes, OutputValues};

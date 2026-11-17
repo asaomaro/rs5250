@@ -1,0 +1,238 @@
+{
+  "scope": "T5 pure direct parseBytes and lazy value observations, manually provided independent synthetic buffers",
+  "source": "actual ACS bundled jt40021.0.6",
+  "fresh_jvms": 2,
+  "fresh_results_equal": true,
+  "null_as400": true,
+  "network_used": false,
+  "injected_public_numeric_vrm": 460032,
+  "performance_measurement": false,
+  "independently_authored_synthetic_inputs": true,
+  "cases": [
+    {
+      "case": 1,
+      "consumed": 4,
+      "synthetic_byte_values": [
+        4
+      ]
+    },
+    {
+      "case": 2,
+      "consumed": 4,
+      "synthetic_byte_values": [
+        4
+      ]
+    },
+    {
+      "case": 3,
+      "consumed": 4,
+      "synthetic_byte_values": [
+        4
+      ]
+    },
+    {
+      "case": 4,
+      "consumed": 3,
+      "synthetic_byte_values": [
+        3
+      ]
+    },
+    {
+      "case": 5,
+      "consumed": 3,
+      "synthetic_byte_values": [
+        3
+      ]
+    },
+    {
+      "case": 6,
+      "consumed": 4,
+      "synthetic_byte_values": [
+        4
+      ]
+    },
+    {
+      "case": 7,
+      "consumed": 4,
+      "synthetic_byte_values": [
+        4
+      ]
+    },
+    {
+      "case": 8,
+      "consumed": 4,
+      "synthetic_byte_values": [
+        4
+      ]
+    },
+    {
+      "case": 9,
+      "consumed": 3,
+      "synthetic_byte_values": [
+        3
+      ]
+    },
+    {
+      "case": 10,
+      "consumed": 4,
+      "synthetic_byte_values": [
+        4
+      ]
+    },
+    {
+      "case": 11,
+      "consumed": 0
+    },
+    {
+      "case": 12,
+      "consumed": 7
+    },
+    {
+      "case": 13,
+      "consumed": 1,
+      "synthetic_byte_values": [
+        1
+      ]
+    },
+    {
+      "case": 14,
+      "result": "rejected"
+    },
+    {
+      "case": 15,
+      "result": "rejected"
+    },
+    {
+      "case": 16,
+      "consumed": 1,
+      "synthetic_byte_values": [
+        1
+      ]
+    },
+    {
+      "case": 23,
+      "result": "rejected"
+    },
+    {
+      "case": 24,
+      "consumed": 2,
+      "synthetic_byte_values": [
+        2
+      ]
+    },
+    {
+      "case": 17,
+      "result": "rejected"
+    },
+    {
+      "case": 18,
+      "result": "rejected"
+    },
+    {
+      "case": 19,
+      "integer_consumed": 4,
+      "dependent_consumed": 2,
+      "synthetic_byte_values": [
+        7,
+        8
+      ]
+    },
+    {
+      "case": 20,
+      "first_dependent_consumed": 1,
+      "after_integer_update_consumed": 2,
+      "synthetic_byte_values": [
+        7,
+        8
+      ]
+    },
+    {
+      "case": 21,
+      "consumed": 11,
+      "synthetic_byte_values": [
+        8,
+        9
+      ]
+    },
+    {
+      "case": 22,
+      "consumed": 3,
+      "synthetic_byte_values": [
+        3
+      ]
+    },
+    {
+      "case": 29,
+      "consumed": 5,
+      "synthetic_byte_values": [
+        2,
+        5
+      ]
+    },
+    {
+      "case": 30,
+      "result": "rejected"
+    },
+    {
+      "case": 25,
+      "result": "rejected"
+    },
+    {
+      "case": 26,
+      "consumed": 1,
+      "synthetic_byte_values": [
+        7
+      ]
+    },
+    {
+      "case": 27,
+      "result": "rejected"
+    },
+    {
+      "case": 28,
+      "consumed": 14,
+      "synthetic_byte_values": [
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9
+      ]
+    }
+  ],
+  "case_meanings": {
+    "1": "scalar positive offset skips forward",
+    "2": "scalar backward target does not rewind",
+    "3": "nested default parent origin",
+    "4": "nested explicit absolute origin0",
+    "5": "named outer ancestor origin",
+    "6": "explicit absolute origin2",
+    "7": "explicit sentinel -1 means parent",
+    "8": "struct-array element origin updated per element",
+    "9": "scalar-array positive offset re-evaluated each element, forward only",
+    "10": "struct-array own offset applied once before loop",
+    "11": "reference-count0 scalar array does not evaluate offset",
+    "12": "reference-count0 struct array still applies positive own offset skip",
+    "13": "offset0 bypasses otherwise out-of-buffer literal origin",
+    "14": "positive offset plus origin outside actual buffer rejects",
+    "15": "scalar offset reference negative rejects",
+    "16": "container offset reference negative is ignored by Source (sequential result)",
+    "17": "literal offsetfrom below -1 rejected at constructor",
+    "18": "output width reference before int exists rejects",
+    "19": "returned int parsed first controls dependent width; unused receiver tail retained by caller",
+    "20": "input init value permits first parse width1; returned int2 overrides for repeated parse width2",
+    "21": "returned integer width differs per struct-array element",
+    "22": "unnamed struct alias publishes no origin stack entry; default child origin falls back to absolute0, not physical parent cursor",
+    "23": "program ancestor is accepted statically but has no active origin entry; explicit origin p rejects",
+    "24": "default program-parent origin has no entry and falls back to absolute0",
+    "25": "lazy getter after scalar length changes from1 to2 rejects stored byte slice1",
+    "26": "warming scalar getter before length update retains cached byte1 result",
+    "27": "same numeric count returned anew flushes supplied array integers; dependent length without init rejects",
+    "28": "same numeric count returned anew discards supplied array integers1/3; init7 reappears and dependent byte array consumes14",
+    "29": "scalar-array per-element integer offsets1/4 select synthetic bytes2/5",
+    "30": "container-array offset is evaluated before own index exists; per-element array reference rejects"
+  },
+  "limitations": "Direct parseBytes is not end-to-end ProgramCall.run, native raw-wire interpretation, atomic result publication or live host success. No vendor expression/XML/comments, real payload, identifiers, credentials or exception text stored. Source returns partial owners on some failures; native publication remains all-or-nothing."
+}

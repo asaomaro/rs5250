@@ -370,24 +370,20 @@ fn reply_budget_charges_raw_descriptors_and_actual_rle_once() {
     let p = plan(&[10]);
     let raw = terminal(0x8003, 0, 1, &record(0, 22, &[27, 1, 2, 0, 5]));
     let mut measured = budget();
-    let reply = decode_call(SecretBytes::new(raw.clone()), 7, &p, &mut measured).unwrap();
+    let measured_raw = raw.clone();
+    let measured_capacity = measured_raw.capacity();
+    let reply = decode_call(SecretBytes::new(measured_raw), 7, &p, &mut measured).unwrap();
     let used = measured.used(Resource::TotalBytes);
-    assert!(used > raw.len() + 10);
+    assert!(used > measured_capacity + 10);
     assert_eq!(reply.output(0).unwrap().actual_len(), Some(10));
     let plain_raw = terminal(0x8003, 0, 1, &record(10, 12, &[1, 2].repeat(5)));
     let mut plain_budget = budget();
-    assert!(
-        decode_call(
-            SecretBytes::new(plain_raw.clone()),
-            7,
-            &p,
-            &mut plain_budget
-        )
-        .is_ok()
-    );
+    let plain_owned = plain_raw.clone();
+    let plain_capacity = plain_owned.capacity();
+    assert!(decode_call(SecretBytes::new(plain_owned), 7, &p, &mut plain_budget).is_ok());
     assert_eq!(
-        used - raw.len(),
-        plain_budget.used(Resource::TotalBytes) - plain_raw.len() + 10
+        used - measured_capacity,
+        plain_budget.used(Resource::TotalBytes) - plain_capacity + 10
     );
     let exact = ProgramLimits::default()
         .with_limit(Resource::TotalBytes, used)
@@ -400,8 +396,12 @@ fn reply_budget_charges_raw_descriptors_and_actual_rle_once() {
     assert_eq!(b.used(Resource::TotalBytes), 0);
     let mut b = budget();
     b.charge(Resource::TotalBytes, 9).unwrap();
+    let original_capacity = raw.capacity();
     assert!(decode_call(SecretBytes::new(raw), 7, &p, &mut b).is_ok());
-    assert_eq!(b.used(Resource::TotalBytes), used + 9);
+    assert_eq!(
+        b.used(Resource::TotalBytes),
+        used - measured_capacity + original_capacity + 9
+    );
 }
 
 #[test]

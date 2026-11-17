@@ -334,6 +334,10 @@ impl<'a> CompiledNode<'a> {
     pub(super) fn same_owner(&self, other: &CompiledNode<'_>) -> bool {
         std::ptr::eq(self.owner, other.owner)
     }
+    /// Offset bases exist only for qualified identities, never unnamed physical ancestors.
+    pub(super) fn is_qualified(&self) -> bool {
+        self.owner.nodes[self.index].qualified
+    }
     /// Borrow a numeric identity from this exact compiled owner without constructing public raw handles.
     pub(super) fn owner_node(&self, index: usize) -> Option<CompiledNode<'a>> {
         self.owner.node(index)
