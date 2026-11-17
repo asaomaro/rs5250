@@ -641,16 +641,25 @@ impl<'a> Output<'a> {
     /// Copy an interpreted output only after exact capacity admission; suffix outside the value is unchanged.
     pub fn copy_into(&self, out: &mut [u8]) -> Result<usize> {
         let length = self.descriptor.actual.ok_or(ErrorKind::Unsupported)?;
+        self.copy_range_into(0..length, out)
+    }
+    /// Copy a checked logical subregion, sharing raw/RLE/zero-suffix semantics without allocating a full value.
+    pub fn copy_range_into(&self, range: Range<usize>, out: &mut [u8]) -> Result<usize> {
+        let actual = self.descriptor.actual.ok_or(ErrorKind::Unsupported)?;
+        if range.start > range.end || range.end > actual {
+            return Err(ErrorKind::InvalidWidth.into());
+        }
+        let length = range.end - range.start;
         if out.len() < length {
             return Err(ErrorKind::OutputTooSmall.into());
         }
-        if let Some(expanded) = &self.descriptor.expanded {
-            out[..length].copy_from_slice(expanded.expose());
-        } else {
-            let body = self.expose_body();
-            out[..body.len()].copy_from_slice(body);
-            out[body.len()..length].fill(0);
+        let prefix = self.expose_stored_prefix()?;
+        let stored_end = range.end.min(prefix.len());
+        let stored = stored_end.saturating_sub(range.start);
+        if stored > 0 {
+            out[..stored].copy_from_slice(&prefix[range.start..stored_end]);
         }
+        out[stored..length].fill(0);
         Ok(length)
     }
     /// Explicitly allocate a full value, including logical zero suffix, under a caller-supplied budget.

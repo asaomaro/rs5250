@@ -87,6 +87,7 @@ macro_rules! purpose {
 purpose!(ProgramName);
 purpose!(ServiceProgramName);
 purpose!(CommandName);
+purpose!(QueueName);
 /// Strictly encoded procedure name, including its single terminating NUL byte.
 pub struct ProcedureName {
     bytes: SecretBytes,
@@ -136,5 +137,6 @@ redacted!(
     ProgramName,
     ServiceProgramName,
     CommandName,
+    QueueName,
     ProcedureName
 );

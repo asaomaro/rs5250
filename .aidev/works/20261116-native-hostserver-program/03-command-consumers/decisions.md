@@ -159,3 +159,27 @@
 - 決定: 最終Linux/Windowsはpure164/client250/同28 compiled Node無し250、両構成examples/clippy合格、Linuxfmt/pure check/workspace client check成功。18変異は全てexact1testのbehavioral failureで検出し全source復元、新16testを両OSで再成功、fmt再成功。T5 R1 must1を修正しR2は0件。strict/差分/秘密検査後にlocal commitしてT6へ進む
 - 理由・代替案: queryとCLのtyped結果、raw keepers、cache provenance、最後のinternal requestのdelivery/dispositionを分ける。同一Budget/guard/期限・外部snapshot共有・送信前invalidate・未送信拒否・元入力消去を通常loopbackで反証した。Source Current-library観測はD23の安全な専有jobだけ、native取得/CL実機の合格へ転用しない
 - 影響: verification/client-definition-t5.jsonへsource hashと失敗履歴・保証限界を固定。正式test/review、queue/PCML/新probe/親実機統合は未完了。pure依存境界を維持し、旧Node互換・移行・不正なfallback/自動再送を追加しない。codingの累計追加lookup17を維持する
+
+## D27: Queueのlogical zeroを本文の欠落として捨てない
+- 背景: rootが実ACS MessageQueue.receive/送信変換とErrorCodeParameter default、公式QMHRCVMの固定176・wait/key・optional CCSIDを開き直した。T6 authorはvariable returned領域がwire Outputのvirtual zeroへ掛かる場合、T4同様に拒否してよいかを確認した。XMLと任意binary領域は同じ意味ではない
+- 決定: returned<=actual/requestedと全寸法を先に検査し、既存stored prefix/RLE展開へ収まればborrow、足りない場合だけreturned byte数を先課金し消去ownerへcopy/zero補完する。receiver全capacityを無条件materializeしない。QueueReplyがraw/optional returned image/rangesを所有し、空8/0では残余fieldを解釈しない。Outputのcopy_range_intoと既存copy_intoは同じcopy判断を共有する
+- 理由・代替案: 正当なraw zeroを欠落エラーに変える案、未返却available分を補完する案、payloadをtrimする案は採らない。補完対象はすでにOutputが解釈したlogical returned内だけで、available不足はpartialとして残す。API error available!=0はmessageを解釈せず別結果、hostRC非0も別に保持する
+- 影響: T6対象へOutput range copy核を補足し、virtual zero/returned imageの追加owner探索をT6で1、coding累計18とする。変換CCSIDは明示optionalの非負signed BINARY4域を扱い、0/65535を保持、他値のhost有効性とnative codec対応を混ぜない。rootがown QTEMPのzero payloadを追加測定し、wire上の省略を実測したという主張とは分けて記録する
+
+## D28: 正当な末尾zeroのqueue本文を二経路で確定する
+- 背景: D27のlogical zero/returned image境界を推測で決めず、rootは実ACS MessageQueue.sendInformational/receiveの変換経路を読み、専有jobのown QTEMP queueへ独自payloadを送った。事前の不在と作成成功を確認したqueueだけを削除する既存の安全手順を使った
+- 決定: 末尾zero1/末尾zero2/全zero3の3caseを各2fresh JVMで測り、Source高位受信のtextとdirect QMHRCVMのdata bytesは完全一致、data長は2/3/3だった。Directは明示CCSID65535、固定format/selector/actionは37、errorは実ACS defaultと同じInput4zero/Output8で、全case returned error provided0/available0を確認した
+- 理由・代替案: 原payload/key/jobはRAMだけで比較し、source-queue-zero-t6.jsonには閉じたkind/件数/booleanだけを残す。各caseRemove後empty、same job、own queue削除/不在、local closeが全成功。NULをtrim・欠落拒否・availableまでの成功補完へ変えない根拠とする
+- 影響: これはAPIの正当なzero dataの実証で、実wireでzero省略が発生したかは未観測、native Rust queueの実行成功でもない。通常回帰はwire ownerが既に持つlogical zeroを独立literalで再現する。D27の追加lookup1に含め、coding累計18を維持する
+
+## D29: Beginningのnative意味をNEXT/PRVへ限定する
+- 背景: D4/F15のkey/wait制約だけではAny+Beginningが何を意味するか未具体化だった。rootがQMHRCVMのMessage key記述を確認し、hexzeroを初回位置として使う説明はNEXT/PRVに対して与えられていることを確かめた
+- 決定: native BeginningはNEXT/PRVの初回位置としてだけ受理する。Any/First/Lastでは通信前拒否とし、opaque Bytes([0;4])はそのまま保持する。Bytes zeroをAbsentやBeginningへ正規化しない。Anyでzero wireが常にどう処理されるかを推測して断言する決定ではない
+- 理由・代替案: selectorに無関係なzero keyという意味でBeginningを流用すると、型名とcallerの要求が食い違う。既知の語彙だけを閉じたnative契約にし、opaque keyの存在/有効性はhostが判定する。First/Last Absent、Next/Previous key必須、指定key時NoWait、Wait1..86400/-1の従来条件は不変
+- 影響: T6の入力検査と独立literal token testに補足する。追加key意味の探索をT6で1加え、T6合計2/coding累計19。root oracleは固定tokenとjob encoding・共有range copy・returned限定imageを別構築で確認し、authorのwrong-family回帰と重複するtestは増やさない。出所: https://www.ibm.com/docs/ja/i/7.4.0?topic=ssw_ibm_i_74%2Fapis%2FQmhrcvm.html
+
+## D30: T6の補強と検証履歴を最終sourceへ結ぶ
+- 背景: author通常11とroot独立oracle3を追加。初回compileはZeroizing固定配列からslice readerへの型指定11箇所でE0308になり、rootが明示sliceへ修正した。未使用import1を撤去し、root oracleのDS11 inout期待値13を実ACS RCCallProgramRequestDataStreamのDS>=5ではusage3+30という事実/F4/N2に基づき33へ修正した。製品wireの挙動は変更していない
+- 決定: Linux/Windowsはpure178/client264/同30 compiled Node無し264、必要examples/clippy合格、Linux fmt/pure check/workspace client check成功。初回First/Last opaque keyの変異は既存testのBeginning制約に隠れて生存し、opaque keyで単独検査するassertを追加した。part available・returned境界・偽emptyも他の不正と重ならない独立fixtureへ補強。最終21変異はexact1testのbehavioral failureで全検出・source全復元、14testと両feature clippy/Node無しを両OSで再成功。R1/R2独立点検は0件
+- 理由・代替案: 最初から全検出したと記さず、初回mutation/compile/oracle失敗をqueue-t6.jsonへ分離する。全行列後の変更は既存2test内のassert/fixture補強だけで、製品sourceとtest関数数は不変なので、全264と補強後selected14の範囲を明記して採用する。Rust型上表せないnull/JS容れ物の入口は作らず、外部binaryは切断長/レコード形/相関family/declared・actual・returnedの形で検証する
+- 影響: strict/差分/秘密検査後にT6をlocal commitしT7へ進む。root追加探索2にauthor報告のebcdic tables.rs候補参照1を加え、T6合計3/coding累計20。表の数値/式をコピーせず独立job1208/fixed37 literalを使う。native socket/queue作用の実機統合・T7/PCML/正式test/reviewは未完了

@@ -1,0 +1,101 @@
+{
+  "scope": "ACS MessageQueue and direct QMHRCVM in two fresh JVMs; owned QTEMP queue known absent before successful creation, removed and absence rechecked; raw payload/key/job stayed in RAM; no native Rust execution, wire zero-omission or latency claim",
+  "runs": [
+    {
+      "repetition": 1,
+      "exit_code": 0,
+      "rows": [
+        {
+          "kind": "queue_zero_payload",
+          "ok": true,
+          "case_index": 0,
+          "data_bytes": 2,
+          "source_text_exact": true,
+          "raw_data_exact": true,
+          "error_provided": 0,
+          "error_available": 0,
+          "remove_then_empty": true
+        },
+        {
+          "kind": "queue_zero_payload",
+          "ok": true,
+          "case_index": 1,
+          "data_bytes": 3,
+          "source_text_exact": true,
+          "raw_data_exact": true,
+          "error_provided": 0,
+          "error_available": 0,
+          "remove_then_empty": true
+        },
+        {
+          "kind": "queue_zero_payload",
+          "ok": true,
+          "case_index": 2,
+          "data_bytes": 3,
+          "source_text_exact": true,
+          "raw_data_exact": true,
+          "error_provided": 0,
+          "error_available": 0,
+          "remove_then_empty": true
+        },
+        {
+          "kind": "owned_cleanup",
+          "ok": true
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "repetition": 2,
+      "exit_code": 0,
+      "rows": [
+        {
+          "kind": "queue_zero_payload",
+          "ok": true,
+          "case_index": 0,
+          "data_bytes": 2,
+          "source_text_exact": true,
+          "raw_data_exact": true,
+          "error_provided": 0,
+          "error_available": 0,
+          "remove_then_empty": true
+        },
+        {
+          "kind": "queue_zero_payload",
+          "ok": true,
+          "case_index": 1,
+          "data_bytes": 3,
+          "source_text_exact": true,
+          "raw_data_exact": true,
+          "error_provided": 0,
+          "error_available": 0,
+          "remove_then_empty": true
+        },
+        {
+          "kind": "queue_zero_payload",
+          "ok": true,
+          "case_index": 2,
+          "data_bytes": 3,
+          "source_text_exact": true,
+          "raw_data_exact": true,
+          "error_provided": 0,
+          "error_available": 0,
+          "remove_then_empty": true
+        },
+        {
+          "kind": "owned_cleanup",
+          "ok": true
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    }
+  ],
+  "all_passed": true,
+  "measurement_conditions": "No concurrent Cargo/build/test; author performs internal edits only"
+}

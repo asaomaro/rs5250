@@ -5,6 +5,7 @@ pub mod definition;
 pub mod definition_retrieval;
 pub mod error;
 pub mod limits;
+pub mod message_queue;
 pub mod messages;
 pub mod names;
 pub mod rle;

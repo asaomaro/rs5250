@@ -19,3 +19,7 @@
 - T5 R2 delegated: CHECK: ok / FINDINGS: 0。元入力dropと保持中future/実peerによるerasure回帰、同箇所のif-let chain整形だけを再点検。R1のmustは修正済み、正式reviewの指摘件数へ混ぜない
 
 - T5 root: 正確性（同じguard/期限/予算、rawとtyped、最後の要求delivery）、規約（元入力消去/原典の事実/先課金/秘密非露出）、要件（取得/構築/再利用と失敗分類）、価値（後続consumerが使える接続入口）、リスク（cached-onlyとremote受信、Sourceとnative実機、Arc/OSの保証限界）を確認。正式reviewへT5の指摘1件を再計上しない
+
+- T6 R1 delegated: CHECK: ok / FINDINGS: 0。acdaa3bからのpure queue/共通range copy/通常11・root oracle3だけを内部点検。原典/own QTEMP実測・OS/Cargoはrootが担当
+- T6 R2 delegated: CHECK: ok / FINDINGS: 0。root mutationで見つけたtest条件の交絡を除くopaque keyと独立count/region/empty fixtureの追加だけを点検、productionはR1後不変。最終21変異はbehavioral failureで検出し復元後成功 [conv:verify-by-mutation]
+- T6 root: 正確性（固定176/非整列field/各part/empty/API拒否/partial/key/zero）、規約（原典の事実・消去所有・先課金・range copy共有）、要件（1request plan・raw保持・再取得無し）、価値（同じprogram guardへ渡せるqueue入口）、リスク（Source実機とpure/nativeの範囲・未返却availableを合成しない）を確認。正式reviewの代替とはしない

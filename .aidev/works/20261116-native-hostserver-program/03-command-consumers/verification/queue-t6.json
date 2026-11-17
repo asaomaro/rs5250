@@ -1,0 +1,377 @@
+{
+  "schema": 1,
+  "baseline_commit": "acdaa3b",
+  "scope": "T6 pure nonprogram queue plan/reply and shared range copy; no native queue socket execution; OS/features/Node-free results overlap",
+  "source_sha256": {
+    "crates/hostserver/src/program/message_queue.rs": "84bcdecf0a4d821de8cafee32624a92f8b262796510dadc0577015743c3b7b01",
+    "crates/hostserver/src/program/mod.rs": "6e60a9ea567d8519d95fd2a853bf4a41179d72684350b257f3d9f18c095e2daf",
+    "crates/hostserver/src/program/names.rs": "0126a91226fb833d1a9a09ce0ecad8ebacc28a69f7d9004395e466b27c7a928f",
+    "crates/hostserver/src/program/wire.rs": "23bb98432357ca3ad4b288877ff6129a1266b1daf7e940fbc601e1432c36dbb3",
+    "crates/hostserver/tests/program_message_queue.rs": "05c70323b80b2e480f30e040d2c7911b57d23b2ee7ec03163bc851ceb92fe371",
+    "crates/hostserver/tests/program_queue_oracles.rs": "5768605a17524f5d2ed823ea55d09c6ec9caca3aeb73db1d154efbc4790de2c4"
+  },
+  "linux": {
+    "scope": "03-command-consumers T6 pure nonprogram message queue; ordinary and replay are the same compiled tests, not disjoint totals",
+    "stages": [
+      {
+        "stage": "pure_examples",
+        "exit": 0
+      },
+      {
+        "stage": "pure",
+        "exit": 0,
+        "binaries": 29,
+        "passed": 178,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "pure_clippy",
+        "exit": 0
+      },
+      {
+        "stage": "fmt",
+        "exit": 0
+      },
+      {
+        "stage": "examples",
+        "exit": 0
+      },
+      {
+        "stage": "client",
+        "exit": 0,
+        "binaries": 30,
+        "passed": 264,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "clippy",
+        "exit": 0
+      },
+      {
+        "stage": "pure_check",
+        "exit": 0
+      },
+      {
+        "stage": "workspace_check",
+        "exit": 0
+      }
+    ],
+    "node_free": {
+      "executables": 30,
+      "passed": 264,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "windows": {
+    "stages": [
+      [
+        "pureexamples",
+        "0"
+      ],
+      [
+        "pureclippy",
+        "0"
+      ],
+      [
+        "pure",
+        "0"
+      ],
+      [
+        "examples",
+        "0"
+      ],
+      [
+        "clippy",
+        "0"
+      ],
+      [
+        "client",
+        "0"
+      ]
+    ],
+    "pure": {
+      "binaries": 29,
+      "passed": 178,
+      "failed": 0,
+      "ignored": 0
+    },
+    "client": {
+      "binaries": 30,
+      "passed": 264,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free": {
+      "binaries": 30,
+      "passed": 264,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free_executables": 30
+  },
+  "mutations": {
+    "planned": 21,
+    "detected": 21,
+    "source_restored": true,
+    "scope": "One reversible queue/range invariant at a time; exactly one behavioral test must fail, not compiler rejection; not exhaustive coverage",
+    "results": [
+      {
+        "mutation": "first_last_accept_opaque_key",
+        "file": "message_queue.rs",
+        "test_binary": "program_message_queue",
+        "test": "selector_key_wait_and_optional_signed_ccsid_admission_are_closed_before_allocation",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "next_previous_accept_absent",
+        "file": "message_queue.rs",
+        "test_binary": "program_message_queue",
+        "test": "selector_key_wait_and_optional_signed_ccsid_admission_are_closed_before_allocation",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "specified_key_accepts_wait",
+        "file": "message_queue.rs",
+        "test_binary": "program_message_queue",
+        "test": "selector_key_wait_and_optional_signed_ccsid_admission_are_closed_before_allocation",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "beginning_allowed_for_any",
+        "file": "message_queue.rs",
+        "test_binary": "program_message_queue",
+        "test": "exact_selector_tokens_and_beginning_are_distinct_from_opaque_zero_keys",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "wrong_first_wire_token",
+        "file": "message_queue.rs",
+        "test_binary": "program_message_queue",
+        "test": "exact_selector_tokens_and_beginning_are_distinct_from_opaque_zero_keys",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "wrong_previous_wire_token",
+        "file": "message_queue.rs",
+        "test_binary": "program_message_queue",
+        "test": "exact_selector_tokens_and_beginning_are_distinct_from_opaque_zero_keys",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "absent_is_zero_not_blank",
+        "file": "message_queue.rs",
+        "test_binary": "program_queue_oracles",
+        "test": "queue_target_and_blank_key_do_not_change_fixed_format_and_selector_encoding",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "error_input_invents_provided_eight",
+        "file": "message_queue.rs",
+        "test_binary": "program_queue_oracles",
+        "test": "queue_target_and_blank_key_do_not_change_fixed_format_and_selector_encoding",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "wrong_rpc_family_accepted",
+        "file": "message_queue.rs",
+        "test_binary": "program_message_queue",
+        "test": "wrong_family_is_not_a_queue_refusal_and_implicit_formatting_never_exposes_receiver_content",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "api_refusal_ignored",
+        "file": "message_queue.rs",
+        "test_binary": "program_message_queue",
+        "test": "empty_and_api_refusal_do_not_read_unavailable_fixed_message_fields",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "empty_header_too_permissive",
+        "file": "message_queue.rs",
+        "test_binary": "program_message_queue",
+        "test": "short_actual_receivers_bad_regions_and_contradictory_counts_are_typed_errors_with_raw_kept",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "part_returned_over_available_accepted",
+        "file": "message_queue.rs",
+        "test_binary": "program_message_queue",
+        "test": "short_actual_receivers_bad_regions_and_contradictory_counts_are_typed_errors_with_raw_kept",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "part_region_outside_returned_accepted",
+        "file": "message_queue.rs",
+        "test_binary": "program_message_queue",
+        "test": "short_actual_receivers_bad_regions_and_contradictory_counts_are_typed_errors_with_raw_kept",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "receiver_returned_over_available_accepted",
+        "file": "message_queue.rs",
+        "test_binary": "program_message_queue",
+        "test": "short_actual_receivers_bad_regions_and_contradictory_counts_are_typed_errors_with_raw_kept",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "remove_exposes_usable_key",
+        "file": "message_queue.rs",
+        "test_binary": "program_message_queue",
+        "test": "remove_key_is_typed_invalidated_but_same_and_old_preserve_every_returned_bit",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "unaligned_conversion_offset_shifted",
+        "file": "message_queue.rs",
+        "test_binary": "program_message_queue",
+        "test": "typed_fixed_fields_parts_partial_and_unknown_tail_are_raw_and_never_fallback_text",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "materialize_whole_receiver",
+        "file": "message_queue.rs",
+        "test_binary": "program_queue_oracles",
+        "test": "logical_zero_message_materializes_only_returned_bytes_and_never_full_receiver_capacity",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "virtual_zero_receiver_not_materialized",
+        "file": "message_queue.rs",
+        "test_binary": "program_message_queue",
+        "test": "legitimate_zero_data_materializes_only_returned_bytes_and_never_full_receiver_capacity",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "range_zero_suffix_corrupted",
+        "file": "wire.rs",
+        "test_binary": "program_queue_oracles",
+        "test": "logical_range_copy_preserves_offsets_rle_limits_and_untouched_destination_suffix",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "range_source_offset_lost",
+        "file": "wire.rs",
+        "test_binary": "program_queue_oracles",
+        "test": "logical_range_copy_preserves_offsets_rle_limits_and_untouched_destination_suffix",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "range_destination_check_removed",
+        "file": "wire.rs",
+        "test_binary": "program_queue_oracles",
+        "test": "logical_range_copy_preserves_offsets_rle_limits_and_untouched_destination_suffix",
+        "exit": 101,
+        "behavioral_test_failed": true
+      }
+    ]
+  },
+  "initial_mutation": {
+    "planned": 21,
+    "detected": 0,
+    "source_restored": true,
+    "scope": "One reversible queue/range invariant at a time; exactly one behavioral test must fail, not compiler rejection; not exhaustive coverage",
+    "results": [
+      {
+        "mutation": "first_last_accept_opaque_key",
+        "file": "message_queue.rs",
+        "test_binary": "program_message_queue",
+        "test": "selector_key_wait_and_optional_signed_ccsid_admission_are_closed_before_allocation",
+        "exit": 0,
+        "behavioral_test_failed": false
+      }
+    ]
+  },
+  "restored": [
+    {
+      "stage": "linux_tests",
+      "exit": 0,
+      "passed": 14
+    },
+    {
+      "stage": "linux_clippy_pure",
+      "exit": 0
+    },
+    {
+      "stage": "linux_clippy_client",
+      "exit": 0
+    },
+    {
+      "stage": "fmt",
+      "exit": 0
+    },
+    {
+      "stage": "artifacts",
+      "exit": 0
+    },
+    {
+      "stage": "linux_node_free_selected",
+      "exit": 0,
+      "executables": 2,
+      "passed": 14
+    },
+    {
+      "stage": "windows_tests_both_clippy_and_node_free",
+      "exit": 0,
+      "ordinary_passed": 14,
+      "node_free_passed": 14,
+      "executables": 2
+    }
+  ],
+  "initial_compile": {
+    "exit": 101,
+    "compiler_code": "E0308",
+    "sites": 11,
+    "cause": "Explicit slice required for Zeroizing fixed array when calling a slice reader",
+    "behavioral_tests_run": 0
+  },
+  "initial_oracle": {
+    "ordinary_passed": 11,
+    "oracle_passed": 2,
+    "oracle_failed": 1,
+    "unused_imports": 1,
+    "cause": "Root request inout expected13 at DS11; actual ACS constructor/F4/N2 confirms33; only expectation corrected, product wire unchanged"
+  },
+  "adoption_limit": "Whole matrices were before added assertions in two existing test functions; production source and test function counts unchanged. Strengthened 11 + oracle3 rerun on Linux/Windows, both feature clippy checks and compiled Node-free14 rerun; whole264 and selected14 are overlapping, not additive.",
+  "taskcheck": [
+    {
+      "round": 1,
+      "mode": "delegated",
+      "findings": 0
+    },
+    {
+      "round": 2,
+      "mode": "delegated",
+      "findings": 0
+    }
+  ],
+  "unplanned_lookups": 3,
+  "coding_cumulative_unplanned_lookups": 20,
+  "lookup_detail": {
+    "root_virtual_zero_owner": 1,
+    "root_beginning_meaning": 1,
+    "author_internal_ebcdic_table_candidate": 1
+  }
+}

@@ -43,8 +43,8 @@
       対象: `crates/hostserver/src/client/command.rs::{ReadyCommand,OperationGuard::execute,CommandClient}`と同ownerの補助module、`program::xml::Document`の借用copy/共通kernel（子D22のanchor補足）、`program::{definition,cl}`の実測Current selector保持/構築拒否（子D23）と`client::error::Phase`/既存probeの閉じたphase名同期、新規definition client tests、既存`tests/client_command.rs`とXML回帰 — architecture C9/定義再利用、design command definition、子D2
       依存: T3, T4
       AC: AC1, AC2, AC3, AC5, AC6
-- [ ] T6: pure QMHRCVMの入力planとRCVM0200結果を実装する。9必須/任意CCSID10、固定37、job CCSID target、key/selector/wait/action/receiver176..8MiBとD4の制約、error8、empty8/0、固定176/各returned・available/非整列status/CCSID/partialを検査する。全rawを保持し、Remove keyを無効型、Same/Oldは返却keyそのまま、本文の欠落補完や再取得無し
-      対象: 新規`crates/hostserver/src/program/message_queue.rs`とtests、既存`program::{wire,names,limits}` — research F15/F16/L4/L5、architecture C7、子D1/D4
+- [x] T6: pure QMHRCVMの入力planとRCVM0200結果を実装する。9必須/任意CCSID10、固定37、job CCSID target、key/selector/wait/action/receiver176..8MiBとD4の制約、error8、empty8/0、固定176/各returned・available/非整列status/CCSID/partialを検査する。全rawを保持し、Remove keyを無効型、Same/Oldは返却keyそのまま、本文の欠落補完や再取得無し
+      対象: 新規`crates/hostserver/src/program/message_queue.rs`とtests、既存`program::{wire,names,limits}`（Outputのrange copy核共有は子D27のanchor補足） — research F15/F16/L4/L5、architecture C7、子D1/D4
       依存: T4
       AC: AC1, AC2, AC3, AC6
 - [ ] T7: client queue受信を同じprogram guard/期限/typed結果へ結線する。local Forever期限維持、全actionの再送無し、empty/partial/API拒否/typed失敗/raw、取消/分割frame/host拒否/最終deadline/closed、cache invalidateとcounterを通常peerで検証する
