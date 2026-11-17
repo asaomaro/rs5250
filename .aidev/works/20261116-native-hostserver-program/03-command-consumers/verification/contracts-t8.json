@@ -1,0 +1,162 @@
+{
+  "schema": 1,
+  "baseline_commit": "641be8b",
+  "scope": "T8 public contracts, cross-boundary map, cached original target lifetime; synthetic peer and external doc Cargo check, not host/GUI execution. All OS/feature/Node-free counts overlap.",
+  "source_sha256": {
+    "crates/hostserver/src/client/command/definition.rs": "d228401895ccaaebf68a8d53ae6261dead64f98911fbf6fe697526f6596772e4",
+    "crates/hostserver/tests/client_command/definition.rs": "82cdceba4d21da3cc2afcd28c997374e91fd5b70ffbb74ccb8873770a93d88cc",
+    "docs/reference/native-hostserver-client.md": "96267c63f94b6682e6e19848350f6a34bb5fabe2506b6ec35ffb1da42d4e02c2",
+    "docs/reference/native-program-values.md": "eac3bbea54e696215979fe16fca086c85f3684e77949339d1133a1d6f0ea381c"
+  },
+  "linux": {
+    "scope": "03-command-consumers T8 cached target lifetime and public contracts; ordinary and replay are the same compiled tests, not disjoint totals",
+    "stages": [
+      {
+        "stage": "pure_examples",
+        "exit": 0
+      },
+      {
+        "stage": "pure",
+        "exit": 0,
+        "binaries": 29,
+        "passed": 178,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "pure_clippy",
+        "exit": 0
+      },
+      {
+        "stage": "fmt",
+        "exit": 0
+      },
+      {
+        "stage": "examples",
+        "exit": 0
+      },
+      {
+        "stage": "client",
+        "exit": 0,
+        "binaries": 30,
+        "passed": 274,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "clippy",
+        "exit": 0
+      },
+      {
+        "stage": "pure_check",
+        "exit": 0
+      },
+      {
+        "stage": "workspace_check",
+        "exit": 0
+      }
+    ],
+    "node_free": {
+      "executables": 30,
+      "passed": 274,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "windows": {
+    "stages": [
+      [
+        "pureexamples",
+        "0"
+      ],
+      [
+        "pureclippy",
+        "0"
+      ],
+      [
+        "pure",
+        "0"
+      ],
+      [
+        "examples",
+        "0"
+      ],
+      [
+        "clippy",
+        "0"
+      ],
+      [
+        "client",
+        "0"
+      ]
+    ],
+    "pure": {
+      "binaries": 29,
+      "passed": 178,
+      "failed": 0,
+      "ignored": 0
+    },
+    "client": {
+      "binaries": 30,
+      "passed": 274,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free": {
+      "binaries": 30,
+      "passed": 274,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free_executables": 30
+  },
+  "doc-linux": {
+    "platform": "linux",
+    "code_blocks": 2,
+    "source_sha256": "7c21073ce67d27643261c04963a8e1b13f9d419279effa2c8a9a76a594bb2cd1",
+    "docs_sha256": {
+      "docs/reference/native-hostserver-client.md": "96267c63f94b6682e6e19848350f6a34bb5fabe2506b6ec35ffb1da42d4e02c2",
+      "docs/reference/native-program-values.md": "eac3bbea54e696215979fe16fca086c85f3684e77949339d1133a1d6f0ea381c"
+    },
+    "method": "All actual Rust doc blocks wrapped only in separate modules, external Cargo consumer, check not execution",
+    "checks": [
+      {
+        "locked": false,
+        "exit": 0
+      },
+      {
+        "locked": true,
+        "exit": 0
+      }
+    ],
+    "executed": false
+  },
+  "doc-windows": {
+    "platform": "windows-native-msvc",
+    "code_blocks": 2,
+    "method": "external Cargo consumer containing actual documentation Rust fragment",
+    "library_feature": "client",
+    "cargo_check_offline_exit": 0,
+    "cargo_check_offline_locked_exit": 0,
+    "executed": false,
+    "scope": "actual public snippet type checks with Cargo-resolved dependency graph; no host operation or GUI is run"
+  },
+  "behavioral_counterexample": {
+    "old_source_test_passed": 0,
+    "old_source_test_failed": 1,
+    "fixed_source_test_passed": 1,
+    "fixed_source_test_failed": 0,
+    "exact_test": "definition_tests::cached_target_is_erased_before_waiting_for_the_command_reply",
+    "method": "Observed initialized target allocation at real deallocation while future remains alive and peer withholds CL reply; pre-fix behavioral failure, minimal early drop success; not a compile rejection",
+    "raw_observation": "t8-target-lifetime.md"
+  },
+  "taskcheck": [
+    {
+      "round": 1,
+      "mode": "delegated",
+      "findings": 0
+    }
+  ],
+  "unplanned_lookups": 1,
+  "coding_cumulative_unplanned_lookups": 22
+}

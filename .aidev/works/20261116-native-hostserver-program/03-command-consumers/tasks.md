@@ -51,7 +51,7 @@
       対象: `crates/hostserver/src/client/command.rs::CommandClient/OperationGuard`と同owner private child/typed完了核、client明示export/Phase::Queueと既存probeの閉じたphase名、新規queue client tests（子D31のanchor補足） — architecture C7/C9、design 非program message queue、子T6/D4
       依存: T5, T6
       AC: AC1, AC2, AC3, AC5, AC6
-- [ ] T8: XML/定義/CL/queueと既存command/program/serviceを跨ぐ境界・予算・secret/取消・cache不変条件を補強し、公開referenceの現行API/対応範囲/保証限界/兄弟入口を同期する。source安定後にcross点検し、各検証がpure/peer/実機のどれかを区別する
-      対象: `crates/hostserver/tests/`/該当private tests、`docs/reference/{native-hostserver-client,native-program-values}.md`、本子verification/review記録 — architecture C6/C7/C9/検証方針、parent tasks T3、子D1..D4
+- [x] T8: XML/定義/CL/queueと既存command/program/serviceを跨ぐ境界・予算・secret/取消・cache不変条件を補強し、公開referenceの現行API/対応範囲/保証限界/兄弟入口を同期する。source安定後にcross点検し、各検証がpure/peer/実機のどれかを区別する
+      対象: `crates/hostserver/tests/`/該当private tests、`client/command/definition.rs`のcached target早期解放（子D34）、`docs/reference/{native-hostserver-client,native-program-values}.md`、本子verification/review記録 — architecture C6/C7/C9/検証方針、parent tasks T3、子D1..D4
       依存: T7
       AC: AC1, AC2, AC3, AC5, AC6

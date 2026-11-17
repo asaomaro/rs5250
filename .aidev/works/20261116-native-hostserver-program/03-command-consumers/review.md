@@ -26,3 +26,11 @@
 
 - T7 R1 delegated: CHECK: ok / FINDINGS: 0。ef0c340からのqueue client/共有finish_typed核/phase・formatter・peer7/private2だけを内部点検。rootが一次/OS/Cargo/変異を担当
 - T7 root: 正確性（全action一要求・同counter・部分frame・raw/typed/API/empty・Closed）、規約（共通guard/cache核・消去所有・累積予算・出所）、要件（Foreverでも同期限・取消後再送無し）、価値（定義と同一接続のqueue入口）、リスク（peerと実機を分け、PossiblySentからremote取消を推測しない）を確認。正式reviewの代替とはしない
+
+- T8 R1 delegated: CHECK: ok / FINDINGS: 0。641be8b以降の現行API reference2本・境界対応表・cached target早期dropとheldfuture/peer消去回帰1を内部点検。rootの旧製品red→修正版greenを独立指摘件数へ混ぜない
+- T8 root: 正確性（hitで不要な元targetを解放・snapshot維持・同counter）、規約（実解放前消去観測・既存allocator再利用・固定error・移行コード無し）、要件（公開API/保証限界とcross対応表）、価値（後続PCML/呼出側の実入口）、リスク（Source/pure/peer/native実機の範囲と旧前提の撤回）を確認。全行列と文書例の結果はT8 receiptへ記録し、正式reviewは別に行う
+
+## coding横断点検
+
+- cross R1 delegated: CHECK: ok / FINDINGS: 0。T1..T8全体のXML→定義→CL→二段取得→client/cache、queue→共通guard/完了核、累積Budget・消去所有・raw/typed/Delivery/dispositionの交差だけを内部点検した。単一taskの指摘を再掲せず、T5の修正済み1件やroot T8の発見を新規指摘へ算入しない
+- root: verification/t8-boundaries.mdの各owner/既存回帰、D34の保持中futureによる元target消去、全business factory無効化、各consumerの後置deadline、二往復のlast deliveryを照合。PCML/新probe/親実機/GUI結線を完了へ昇格させていない

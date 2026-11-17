@@ -195,3 +195,20 @@
 - 決定: Linux/Windowsはpure178/client273/同30 compiled Node無し273、必要examples/両feature clippy成功、Linuxfmt/pure/workspace check成功。独立taskcheck R1は0件。8変異はexact1testのbehavioral failureで全検出し、sourceを全復元した。期限変異は共通境界のpostcheckとguard最終checkの両方を迂回させ、queue/serviceそれぞれの実decoder closureによる遅延で反証した
 - 理由・代替案: 同じ不変条件を支える二重の期限検査の片方だけを外して試験が成功しても、残る検査が働くため欠陥検出の証明にはしない。今回の変異はその境界全体を壊したときの検出であり、各個別行の独立必要性や網羅性を主張しない。通常行列とNode無し再実行・OS間の件数は重なる
 - 影響: 復元後にqueue peer7/private2とservice lateCPU1の計10をLinux通常/Node無しで再成功し、fmt/client clippyを確認してからstrict/秘密検査/local commitへ進む。Windows行列は変異前の同一原文であり、復元一致を採用する。native queue実機、PCML、正式test/reviewは未完了
+
+## D33: T8は既存の交差回帰と現行公開契約を同期する
+- 背景: T5/T7のpeerは定義→CL→cache無効化、定義→queue→再取得、同じ累積Budgetとraw保持、取消/期限/秘密の交差を既に反証する。公開referenceにはconsumer未実装と返信別Budgetという旧記述が残る
+- 決定: 二つのreferenceを実物API/制限へ同期し、verification/t8-boundaries.mdへ共通ownerと既存交差回帰を対応付ける。文書の実Rust断片は外部Cargo利用側で両OS型検査する。実装と同じ判断を写すだけの新testや検証専用の公開wrapperを増やさない。独立T8点検と全task完了後のcross点検を別に実施し、真の未検出境界が見つかれば必要な最小回帰を加える
+- 理由・代替案: ~~T8で再度同じ全OS行列を回して件数を水増しせず、T7の同一製品sourceの検証を採用する。docs/対応表だけの変更は文書例compileと内部整合を検証する。~~ D34の消去寿命の実測により、製品修正と全OS再検証へ更新した。正式testの新workspace/examples buildとsmokeは別に実施する
+- 影響: T8のrootは境界対応表/文書例/記録を所有、authorはreference2本だけを編集する。追加の原典/実機判断を推測で埋めず、PCML/新probe/安全native実機と上位/UI結線を未完了として維持する
+
+## D34: cached CL実行の不要な元targetも応答待機前に解放する
+- 背景: rootのT8交差点検で、missはtargetをprepare_sizeへmoveするが、hitはcache.findのborrow後に元targetが関数scopeへ残ることを発見した。authorも静的寿命を確認した。snapshot/入力値の消去ownerという同じ方針へ揃え、不要な元名前をreply待機用に持たせない
+- 決定: held futureと返信保留peerで元ObjectName allocationの実解放前消去を観測する1回帰をrootが追加した。変更前はexact1testのassertion failure、hit側Ok(None)前のdrop(target)だけを加えて成功する。miss/key/snapshot/counter/送信処理は変更しない
+- 理由・代替案: これはrawやcacheへ名前が不要という意味ではなく、元caller入力という追加ownerの寿命を短くする。snapshot/caller/OSのcopy全消去や情報漏洩が起きたという主張をしない。future自体をdropしてから消去を観測する弱い試験ではなく、CL応答前にfutureを保持したまま検査する
+- 影響: D33の文書のみ想定をこの事実で更新する。T8対象へclient/command/definition.rsの早期dropを補足し、追加探索1/coding累計22。製品sourceを変えたためT7行列の採用で済ませずLinux/Windows全行列を再実行する。旧sourceでの行動失敗をverification/t8-target-lifetime.mdへ保存し、root発見を独立点検件数へ算入しない
+
+## D35: T8の最終原文へ両OS行列と文書例を結ぶ
+- 決定: Linux/Windowsはpure178/client274/同30 compiled Node無し274、両feature examples/clippy成功、Linuxfmt/pure/workspace check成功。実Rust2断片をmoduleへ包むだけの外部Cargo利用側で両OS offline checkとoffline locked check成功（実行はしない）。追加探索はD34の1、coding累計22。T8独立点検はR1指摘0
+- 根拠: verification/contracts-t8.json、t8-target-lifetime.md。T8は新しい既存型の入口やNode依存を増やさず、原典/実機データを通常fixtureへ取り込まない。Source/liveの安全確認は親統合の代替にしない
+- 影響: T1..T8全完了後のcross点検を1回実施してからcoding承認・strict・秘密検査・local commitへ進む。正式test/reviewとPCMLへ継続する

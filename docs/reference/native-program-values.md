@@ -1,8 +1,8 @@
 # Native programの値と事前検査
 
-`ts5250_hostserver::program` はpureな名前・能力・引数・値・要求/返信planの契約です。送受信は任意の`client` featureの`CommandClient`が所有し、pure層はsocketを持ちません。値変換だけのためにruntimeを起動しません。定義XML/CL・message queue・PCMLのconsumerは後続です。
+`ts5250_hostserver::program` はpureな名前・能力・引数・値・要求/返信planの契約です。送受信は任意の`client` featureの`CommandClient`が所有し、pure層はsocketを持ちません。値変換だけのためにruntimeを起動しません。定義XML/CDML・typed CL・RCVM0200 message queueもpure planとして使えます。PCMLのcompile/実行とUIへの結線は後続です。
 
-`names` は大文字ASCIIの厳密なobject名とlibrary選択、program/service/command別の用途型を持ちます。暗黙のuppercase、trim、切詰めはありません。procedureは明示CCSIDでstrict変換し、本文のNULとencoded内部NULを拒否して、1..255byteの後ろに終端を1byte追加します。内容は明示borrowでのみ取り出し、Debug/Displayは伏せます。
+`names` は大文字ASCIIの厳密なobject名とlibrary選択、program/service/command/queue別の用途型を持ちます。暗黙のuppercase、trim、切詰めはありません。procedureは明示CCSIDでstrict変換し、本文のNULとencoded内部NULを拒否して、1..255byteの後ろに終端を1byte追加します。内容は明示borrowでのみ取り出し、Debug/Displayは伏せます。
 
 `HostCapabilities` は認証version・属性replyのdata stream levelとjob CCSIDを受けます。programの255引数条件はsigned VRMの`>=0x70100`、serviceの248引数条件は`>0x70200`です。それ以前はそれぞれ35/7です。未知値を将来版へ補完しません。8引数以上のserviceは全reference、Value32は4byteのinputだけです。NullはDS6以上で受理します。
 
@@ -15,6 +15,20 @@ Decimalは最大63桁の十進digit列とscaleを消去所有し、f64やi128へ
 固定TextはExact/Zero/Spaceのpaddingを明示し、完全な文字単位だけを出します。BOM/NELを本文として保持し、置換・best-fit・不正列を拒否します。decodeはpaddingを暗黙にtrimしません。count/検査後にcaller sliceへemitし、失敗時に部分出力を残しません。消去保証は所有した可変長bufferに限られ、callerのコピーやOS/registerのコピーを含みません。
 
 `ProgramLimits` はnative上限から下げられる予算です。hostの規格上限とは別です。予約前のchecked計算と累積Budgetを使い、限界を超える量を先に拒否します。errorは固定分類で、入力値や外部error本文を保持しません。
+
+既定capは次のとおりです。`with_limit`で下げられますが、host能力の上限や各最大値の同時受理を保証するものではありません。
+
+| 資源 | 既定上限 |
+|---|---:|
+| FrameBytes / ArgumentBytes / TotalBytes | 16MiB / 8MiB / 16MiB |
+| Arguments / Messages | 255 / 256 |
+| MessageFields | 1 messageにつき64 |
+| XmlBytes / XmlNodes / XmlDepth | 1MiB / 8192 / 32 |
+| XmlAttributes / ExpandedValueBytes | 1 elementにつき64 / 1文書の展開値4MiB |
+| ArrayElements / ReferenceEdges | 65536 / 32768 |
+| CommandUnits | 32702 UTF16 units |
+
+TotalBytesは同Budget内のnative所有領域とmetadataの累積です。解放時に返金して残量を隠したり、受信ごとに新Budgetへ替えたりしません。標準allocatorのOOM abort、依存内部buffer、caller/OS/registerの全copyは回復可能・消去可能とは保証しません。snapshot共有のArc control allocationも先課金しますが、標準ArcのOOM abortを固定エラーへ変換する保証はありません。
 
 原典と根拠はwork `20261116-native-hostserver-program` のresearch F8/F20/N6、子 `01-pure-program` のD7と数値観測を参照してください。合成値の試験は実ホスト業務・接続・GUIの合格を示しません。
 
@@ -42,7 +56,9 @@ FrameBytesはframe単体の上限です。logicalな全入力/出力容量の上
 
 診断は実機で確認したCP1102の旧固定形式とCP1106/1107を扱います。宣言長付きstringを観測例の7/10byte等へ一律制限せず、数値prefixと範囲を検査します。未知CP/usage/余分tailはrawとUnsupportedを保持します。messageのCCSID65535もopaqueなmetadataとして保持し、text/job/date/userを自動で文字化・公開しません。
 
-返信は新しいreply用Budgetへrawの所有移譲を1回計上し、descriptorとRLE展開を追加します。H1の通信量予算や送信済み要求のBudgetとは別です。message field capは1message内、message count capはterminal全体です。`copy_into`や明示materialize/typed decodeも部分公開と追加確保を区別して検査します。
+`decode_call`は渡されたBudgetへrawの所有移譲を1回計上し、descriptorとRLE展開を追加します。`CommandClient`は要求準備からraw decode・typed解釈まで同じmutable Budgetを使い、複合操作の二往復やCL/queue解釈でリセットしません。pure APIのcallerも所有scopeに合わせて同じBudgetを渡します。H1の累積通信量は別の予算です。message field capは1message内、message count capはterminal全体です。
+
+`Output::expose_body()`はwire body、`expose_stored_prefix()`は既存の非圧縮prefix又はRLE展開済みownerを借用します。logical zero suffixは後者に追加しません。`copy_range_into`/`copy_into`は検査後に必要なzeroを補い、容量不足・不正rangeではout全体を変更しません。明示materializeやtyped decodeの追加確保はBudgetへ課金します。
 
 構造が正しい属性でもjob CCSIDが未対応ならraw/metadataを保持し、`conversion_supported`はfalse、`capabilities`はNoneになります。`Interpretation::Supported`はwire envelopeの解釈可否で、接続の再利用可否を保証しません。`CommandClient`はfatal/未知RCを別に判断してraw付きClosed結果にし、構造不正/限度超過はclosed conversation errorへ分けます。
 
@@ -69,3 +85,67 @@ prefixの論理容量、new parameter vector、固定control buffer、最終fram
 `ServiceReply`はtyped失敗でも`CallReply`を保持し、追加user出力は`user_output()`から参照できます。output ordinalと元引数indexは別で、user出力の元indexは7以上です。型解釈に使うprefix bufferはzeroizing stack23＋8byteで、元frame全体の複写や追加heap確保をしません。明示`expose_raw`/出力borrow/値getter以外で本文をformatしません。
 
 通常試験は合成値とloopback peerです。SourceのABI geometryはactual ACS bundled `RemoteCommandImplRemote.runServiceProgram`の独立数値観測に紐づけ、未知/旧DSの境界を分けて記録しています。これだけで全service/procedure・全host版の成功を主張せず、標準の安全実機consumerは親統合検証で確認します。
+
+
+## Bounded XMLとCDMLの保持
+
+`program::xml::Document::parse(SecretBytes, &mut Budget)`はrawを消費し、index/range arenaと展開値の消去ownerを持ちます。UTF8だけ、単一root、正しい終端、XML1.0文字、属性重複と必須separatorを検査します。DTD・外部entity・未知entity・PI・CDATA・非UTF8宣言は拒否し、外部fileやnetworkを探索しません。
+
+原文は変更しません。semantic属性値はliteral TAB/LF/CRをspace、CRLFを1spaceへ正規化し、本文はliteral CRLF/CRをLFへ揃えます。numeric reference由来のTAB/LF/CRはその文字を保持します。trimや空白collapse、NEL変換は加えません。既知/numeric entityも展開長と全metadataを先に数えてから領域を確保します。XmlNodesは保持するelement/textを数え、entity分割イベントも含みます。quick-xml内部のtag copyやallocator全体の消去までは保証しません。
+
+`CommandDefinition::parse(Document, &mut Budget)`はこの同じraw/semantic ownerを消費し、typed metadataだけを追加します。QcdCLCmd→単一Cmd、Parm/Qual/Elem、SpcVal/SngVal/Values→Value等を保持します。CmdName/CmdLib、ParmのKwd/Type、Qual/ElemのType、ValueのValを検査し、名前・数値syntax/overflow・MinMax矛盾・同一commandのkeyword重複を拒否します。CCSID/Min/Max/Lenの省略を既定値へ補完しません。Lenは整数又はdigits.scaleの構文を保持し、型固有の許容範囲は構築時に検査します。
+
+未知型・未知attribute・namespace・未知subtree・validationもrawへ辿れます。parse成功はbuild対応の約束ではありません。`Prompt`等の純情報と、未対応の検証条件を区別します。CASEとexact `Case`も別で、既知CaseはMONO/MIXEDだけ、欠落をMONOへ変えません。Currentの返却形`*CURLIB`はparse/取得できますが、CL構築は現行Unsupportedです。
+
+## Typed CLの構築
+
+`program::cl`のopaque `ClValue`はText/Name/Special/Integer/Decimal/Qualified/List/Elementsをconstructorで分けます。Stringは受取直後から消去owner、group所有/dropの深さは最大32です。任意のraw CLや公開の無制限recursive enumは受け付けません。`ClArgument`はexact keywordと値を所有し、`cl::build`は定義順でkeywordを出します。
+
+| 値・条件 | 現行の構築境界 |
+|---|---|
+| Text / CHAR | 常に単一引用符で囲み、内部apostropheを二重化。raw値のcaller明示CCSID byte長をLenで検査し、引用で増えるCL長とは分離。CHAR Lenは1..5000 |
+| Name / NAME | uppercase ASCII subset、先頭letter/$/#/@、後続alnum/`.`/`_`/$/#/@、最大256。command/library/keyword用object grammarの最大10とは別。定義Lenもbyteで検査 |
+| Special | 構文区切り/quote/slash/ampersand等を含まない安全なASCII token。direct Values/SpcVal/SngValのdecoded Valと照合。長いspecialへ通常CHAR Lenを誤適用せず、MapToはhostへ任せる |
+| Integer / DEC | INT2/INT4はsigned16/32bit。CLのDECはdigits1..24、scale0..9かつdigits以下。整数Len表記はscale0。programの63桁Decimalと範囲を混同しない |
+| Qualified / Elements / List | callerのqualified componentsはCL左→右、Qual metadataとは逆順で検査。必要な括弧だけを生成し、keyword括弧を含む出力深さは最大3 |
+| 必須・反復・制限値 | Min/Max、Rstd、既知値集合、型/幅/精度を検査。未知keyword・重複・必要情報不足・未知global条件を拒否し、hostの既定値を挿入しない |
+
+Textのquoted caseは変えず、Name/Specialはnative uppercase subsetだけを受けます。NULは拒否します。AlwUnprt YESはstrict変換が成功する値を保持し、NOの00..3F/FF byte禁止は確定SBCSだけで検査します。UTF/DBCSでのNOはUnsupported、属性欠落時のcontrol値もUnsupportedです。printable UnicodeをUTF8/UTF16のbyte値だけでunprintable判定しません。
+
+`ChoicePgmText`/`ChoicePgmValues`はprompt情報として保持し、後者をRstdの許可値へ加えません。未知型/validation、必要なMin/Max/Rstdや文字Lenの欠落、Full YES、未対応parameter CCSID、DATE/PNAME等はUnsupportedです。DTDVersion2.0へ構築対応を黙って拡大しません。省略したhost既定はhostへ任せます。全host制約を実装したという保証ではありません。
+
+次は取得済み定義に対するpure構築だけです。`TEXT`はこの例のcallerが使うkeywordであり、実際には定義に存在するkeywordを指定します。
+
+```rust
+use ts5250_hostserver::program::{
+    cl::{self, BuiltCommand, ClArgument, ClValue},
+    definition::CommandDefinition,
+    error::ProgramError,
+    limits::{Budget, ProgramLimits},
+};
+
+pub fn build_text_example(
+    definition: &CommandDefinition,
+    text: String,
+    ccsid: u32,
+) -> Result<BuiltCommand, ProgramError> {
+    let mut budget = Budget::new(ProgramLimits::default());
+    let value = ClValue::text(text, &mut budget)?;
+    let argument = ClArgument::new("TEXT".to_owned(), value, &mut budget)?;
+    cl::build(definition, &[argument], ccsid, &mut budget)
+}
+```
+
+countで全制約/文字変換/UTF16 unit数/出力長を検査してからexact領域へemitします。`BuiltCommand`は単一のUTF8消去ownerを持ち、`expose_text()`は明示borrow、`into_text()`はcloneなしの所有移動です。実CCSID encodeは後続wire producerの責務です。定義取得とsnapshotのclient policyは[CommandClient](native-hostserver-client.md#定義取得型付きcl接続内snapshot)を参照してください。
+
+## QCDRCMDDとRCVM0200のpure plan
+
+`definition_retrieval::prepare_size`はCommandName/job CCSIDと固定37のDEST0100/CMDD0100から最初の6引数要求を作ります。sizeのreplyを消費して二回目を準備し、full結果は両rawとreturned範囲のUTF8 borrowを保持します。通常のavailableはXML本体＋8、二回目receiverはさらに＋8です。XmlBytes capはheaderを除く本体へ適用します。fitする縮小/増加だけではChangedにせず、full availableがreceiverを超える不足時にChangedDefinitionです。XML closing tag/syntaxは後段Document、ここではchecked範囲とUTF8終端までを扱い、trimやNUL除去をしません。typed失敗から第三要求は生成しません。
+
+`message_queue::prepare_receive`はQSYS/QMHRCVMの9引数（明示変換CCSID時10）を通常program ownerへ渡します。receiverはOutput、errorはInput4zero/Output8です。error bytesProvidedを8として初期化しません。format RCVM0200、selector/actionは固定37、qualified queue20byteはjob CCSIDです。`PreparedReceive`はtyped `QueueReplyPlan`とBindableRequestに分かれ、output ordinal0/1は元引数0/8へ対応します。
+
+`QueueReplyPlan::decode`は全rawを保持してhost RC非zero・API error・empty・messageを分けます。API available非zeroなら未使用receiverをmessageとして読まず、provided/availableを別々に保持します。emptyはreturned8/available0の形だけです。それ以外は固定176byte、returned/available、非整列conversion status127/131、opaque CCSID144/148、data/text/helpの各returned/availableとchecked範囲を検査します。未知tail、識別子、type、日付はrawの明示borrowだけで残します。
+
+returnedの全域が既存prefix又はRLE展開領域にあればborrowだけです。末尾の合法NULがlogical zero suffixへ入る場合は、全寸法を検査してreturned byte数だけを先課金し、消去imageへcopy/zero補完します。receiver全capacityを複写しません。image予算のtyped拒否でもrawを失いません。partialを空文字へ変えず、Text欠落をDataで補いません。Removeの返却keyはInvalidated、Same/Oldはhost keyのままです。
+
+clientによるlocal期限、1回だけの送信、cache無効化と結果の接続dispositionは[queue受信の手順](native-hostserver-client.md#message-queue受信)を参照してください。これらpure/loopback契約をnative実機・PCML・新probe・UIの完了へ読み替えません。

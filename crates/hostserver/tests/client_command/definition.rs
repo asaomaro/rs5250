@@ -570,3 +570,49 @@ async fn original_cl_argument_is_erased_before_waiting_for_the_command_reply() {
     drop(client);
     closed(&mut peer).await;
 }
+
+/// A cache hit needs the snapshot identity, not the original caller-owned target during the CL reply wait.
+#[tokio::test]
+async fn cached_target_is_erased_before_waiting_for_the_command_reply() {
+    let (mut client, mut peer) =
+        opened(11, 37, 0, WireLimits::default(), CommandOptions::default()).await;
+    let (seen_tx, seen_rx) = tokio::sync::oneshot::channel();
+    let (release_tx, release_rx) = tokio::sync::oneshot::channel();
+    let task = tokio::spawn(async move {
+        retrieval(&mut peer, 2, &xml()).await;
+        request(&mut peer, 0x1002, 4).await;
+        seen_tx.send(()).unwrap();
+        release_rx.await.unwrap();
+        peer.write_all(&terminal(0x8002, 0, 0, &[], 4))
+            .await
+            .unwrap();
+        peer
+    });
+    client.retrieve_definition(target()).await.unwrap();
+    let target = target();
+    let name = target.object().name().expose();
+    let pointer = name.as_ptr() as usize;
+    let length = name.len();
+    ERASE.with(|watch| watch.set((pointer, length, false)));
+    let result = {
+        let future = client.run_defined_with_policy(
+            target,
+            arguments("canary"),
+            MessageOption::All,
+            DefinitionPolicy::ReuseSnapshot,
+        );
+        tokio::pin!(future);
+        tokio::select! {
+            result = &mut future => { let _ = result; panic!("peer has not released a CL reply"); },
+            seen = seen_rx => seen.unwrap(),
+        }
+        assert!(ERASE.with(|watch| watch.get().2));
+        release_tx.send(()).unwrap();
+        future.await.unwrap()
+    };
+    assert!(result.retrieval().cached());
+    assert_eq!(result.delivery(), Delivery::ReplyReceived);
+    let mut peer = task.await.unwrap();
+    drop(client);
+    closed(&mut peer).await;
+}

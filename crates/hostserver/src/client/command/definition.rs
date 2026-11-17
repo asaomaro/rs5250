@@ -326,6 +326,8 @@ impl CommandClient {
                     .map(|request| Some((key, request)))
             })
         } else {
+            // The snapshot owns its identity; the original target need not survive a cached CL reply wait.
+            drop(target);
             Ok(None)
         };
         // Cached work does not need a request or a copied key.
