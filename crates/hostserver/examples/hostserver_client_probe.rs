@@ -8,47 +8,24 @@ use serde_json::{Value, json};
 use std::{
     fmt,
     io::{self, Read, Write},
-    num::NonZeroU16,
     process::ExitCode,
-    time::Duration,
 };
 use ts5250_hostserver::{
-    auth::{AdditionalFactor, Credentials, Password, UserId},
-    client::{
-        Client, ClientConfig, ClientError, ClientErrorKind, Delivery, Host, Phase, PortSelection,
-        Timeouts, TlsTrust,
-    },
+    auth::{AdditionalFactor, Credentials},
+    client::{Client, ClientConfig, ClientError},
     handshake::Service,
 };
-use zeroize::{Zeroize, Zeroizing};
-const INPUT_LIMIT: usize = 1_048_576;
-const OUTPUT_LIMIT: usize = 65_536;
+mod support;
+use support::{
+    Configuration, INPUT_LIMIT, INVALID, Sensitive, Unsigned, admit_credentials, count, encode,
+    failure, maximum_failure, names, publish, read_input, required, reserve_output,
+};
 const OP_LIMIT: usize = 64;
 const CREDENTIAL_LIMIT: usize = 16;
-const INVALID: &[u8] = b"{\"version\":1,\"error\":\"invalid_request\"}";
 const ARG_ERROR: &[u8] = b"hostserver_client_probe: invalid arguments\n";
 const IO_ERROR: &[u8] = b"hostserver_client_probe: local I/O failure\n";
-macro_rules! names {
-    ($name:ident {$($variant:ident=>$text:literal),+ $(,)?})=>{
-        #[derive(Clone,Copy)] enum $name {$($variant),+}
-        impl<'de> Deserialize<'de> for $name {
-            fn deserialize<D:Deserializer<'de>>(deserializer:D)->Result<Self,D::Error> {
-                struct NameVisitor;
-                impl Visitor<'_> for NameVisitor {
-                    type Value=$name;
-                    fn expecting(&self,f:&mut fmt::Formatter<'_>)->fmt::Result {f.write_str("a known verification name")}
-                    fn visit_str<E:de::Error>(self,value:&str)->Result<Self::Value,E> {
-                        match value {$($text=>Ok($name::$variant),)+_=>Err(E::custom("unknown verification name"))}
-                    }
-                }
-                deserializer.deserialize_str(NameVisitor)
-            }
-        }
-    };
-}
-names!(Field {Version=>"version",Config=>"config",Operations=>"operations",Host=>"host",Security=>"security",Ca=>"ca",Ports=>"ports",Timeout=>"timeout_ms",Kind=>"kind",User=>"user",Password=>"password",Factor=>"factor",Service=>"service",Signon=>"signon",Central=>"central",File=>"file",Print=>"print",Database=>"database",DataQueue=>"data_queue",Command=>"command",Mapper=>"mapper"});
+names!(Field {Version=>"version",Config=>"config",Operations=>"operations",Kind=>"kind",User=>"user",Password=>"password",Factor=>"factor",Service=>"service"});
 names!(Kind {Attributes=>"attributes",VerifySignon=>"verify_signon",Connect=>"connect"});
-names!(Security {Plaintext=>"plaintext",Tls=>"tls"});
 names!(ServiceName {Central=>"central",File=>"file",Print=>"print",Database=>"database",DataQueue=>"data_queue",Command=>"command"});
 impl Kind {
     /// The receipt kind is a closed literal, never a caller supplied string.
@@ -84,265 +61,9 @@ impl ServiceName {
         }
     }
 }
-/// Every scope uses this same duplicate rule before reading the duplicate value.
+/// The request/operation field vocabulary is private to this consumer.
 fn seen<E: de::Error>(bits: &mut u64, field: Field) -> Result<(), E> {
-    let bit = 1u64 << (field as u32);
-    if *bits & bit != 0 {
-        return Err(E::custom("duplicate field"));
-    }
-    *bits |= bit;
-    Ok(())
-}
-/// Absence is permitted only for explicitly optional fields; null never becomes absence.
-fn required<T, E: de::Error>(value: Option<T>) -> Result<T, E> {
-    value.ok_or_else(|| E::custom("missing field"))
-}
-/// Accept only the deserializer's unsigned-integer event, never float or signed-number coercion.
-struct Unsigned<T>(T);
-impl<'de, T: TryFrom<u64>> Deserialize<'de> for Unsigned<T> {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct IntegerVisitor<T>(std::marker::PhantomData<T>);
-        impl<T: TryFrom<u64>> Visitor<'_> for IntegerVisitor<T> {
-            type Value = Unsigned<T>;
-            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                f.write_str("an unsigned verification integer")
-            }
-            fn visit_u64<E: de::Error>(self, value: u64) -> Result<Self::Value, E> {
-                T::try_from(value)
-                    .map(Unsigned)
-                    .map_err(|_| E::custom("verification integer out of range"))
-            }
-        }
-        deserializer.deserialize_any(IntegerVisitor(std::marker::PhantomData))
-    }
-}
-
-struct Sensitive<T: Copy + Zeroize>(Zeroizing<Vec<T>>);
-impl<T: Copy + Zeroize> Sensitive<T> {
-    /// Grow into a new erasing owner so a normal reallocation cannot abandon a plaintext allocation.
-    fn push<E: de::Error>(&mut self, value: T) -> Result<(), E> {
-        if self.0.len() == INPUT_LIMIT {
-            return Err(E::custom("verification array too large"));
-        }
-        if self.0.len() == self.0.capacity() {
-            let capacity = self
-                .0
-                .capacity()
-                .checked_mul(2)
-                .ok_or_else(|| E::custom("verification array capacity overflow"))?
-                .clamp(8, INPUT_LIMIT);
-            let mut next = Zeroizing::new(Vec::new());
-            next.try_reserve_exact(capacity)
-                .map_err(|_| E::custom("verification allocation failed"))?;
-            next.extend_from_slice(&self.0);
-            let old = std::mem::replace(&mut self.0, next);
-            drop(old);
-        }
-        self.0.push(value);
-        Ok(())
-    }
-}
-impl<'de, T: Copy + Zeroize + TryFrom<u64>> Deserialize<'de> for Sensitive<T> {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct ArrayVisitor<T>(std::marker::PhantomData<T>);
-        impl<'de, T: Copy + Zeroize + TryFrom<u64>> Visitor<'de> for ArrayVisitor<T> {
-            type Value = Sensitive<T>;
-            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                f.write_str("an integer array")
-            }
-            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
-                let mut result = Sensitive(Zeroizing::new(Vec::new()));
-                while let Some(Unsigned(value)) = seq.next_element::<Unsigned<T>>()? {
-                    result.push::<A::Error>(value)?;
-                }
-                Ok(result)
-            }
-        }
-        deserializer.deserialize_seq(ArrayVisitor(std::marker::PhantomData))
-    }
-}
-/// Convert only validated UTF16 and keep each allocation under an erasing owner from creation.
-fn text(units: &[u16]) -> Result<Zeroizing<String>, ()> {
-    let mut length = 0usize;
-    for scalar in char::decode_utf16(units.iter().copied()) {
-        let scalar = scalar.map_err(|_| ())?;
-        length = length.checked_add(scalar.len_utf8()).ok_or(())?;
-    }
-    let mut out = Zeroizing::new(String::new());
-    out.try_reserve_exact(length).map_err(|_| ())?;
-    for scalar in char::decode_utf16(units.iter().copied()) {
-        out.push(scalar.map_err(|_| ())?);
-    }
-    Ok(out)
-}
-#[derive(Default)]
-struct Ports([Option<NonZeroU16>; 8]);
-impl<'de> Deserialize<'de> for Ports {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        struct PortVisitor;
-        impl<'de> Visitor<'de> for PortVisitor {
-            type Value = Ports;
-            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                f.write_str("typed endpoint ports")
-            }
-            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Ports, A::Error> {
-                let mut ports = Ports::default();
-                let mut bits = 0;
-                while let Some(field) = map.next_key::<Field>()? {
-                    seen(&mut bits, field)?;
-                    let slot = match field {
-                        Field::Signon => 0,
-                        Field::Central => 1,
-                        Field::File => 2,
-                        Field::Print => 3,
-                        Field::Database => 4,
-                        Field::DataQueue => 5,
-                        Field::Command => 6,
-                        Field::Mapper => 7,
-                        _ => return Err(de::Error::custom("unexpected port field")),
-                    };
-                    ports.0[slot] = Some(
-                        NonZeroU16::new(map.next_value::<Unsigned<u16>>()?.0)
-                            .ok_or_else(|| de::Error::custom("zero port"))?,
-                    );
-                }
-                Ok(ports)
-            }
-        }
-        d.deserialize_map(PortVisitor)
-    }
-}
-struct Certificates(Vec<Sensitive<u8>>);
-impl<'de> Deserialize<'de> for Certificates {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        struct CaVisitor;
-        impl<'de> Visitor<'de> for CaVisitor {
-            type Value = Certificates;
-            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                f.write_str("bounded explicit CA arrays")
-            }
-            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Certificates, A::Error> {
-                let mut certs = Vec::new();
-                certs
-                    .try_reserve_exact(256)
-                    .map_err(|_| de::Error::custom("allocation failed"))?;
-                let mut total = 0usize;
-                while let Some(cert) = seq.next_element::<Sensitive<u8>>()? {
-                    total = total
-                        .checked_add(cert.0.len())
-                        .ok_or_else(|| de::Error::custom("CA length overflow"))?;
-                    if certs.len() == 256
-                        || cert.0.is_empty()
-                        || cert.0.len() > 65536
-                        || total > 4 * 1024 * 1024
-                    {
-                        return Err(de::Error::custom("CA bound"));
-                    }
-                    certs.push(cert);
-                }
-                Ok(Certificates(certs))
-            }
-        }
-        d.deserialize_seq(CaVisitor)
-    }
-}
-struct Configuration {
-    host: Sensitive<u8>,
-    security: Security,
-    ca: Certificates,
-    ports: Ports,
-    timeout: Option<u32>,
-}
-impl<'de> Deserialize<'de> for Configuration {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        struct ConfigVisitor;
-        impl<'de> Visitor<'de> for ConfigVisitor {
-            type Value = Configuration;
-            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                f.write_str("an explicit client configuration")
-            }
-            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Configuration, A::Error> {
-                let (mut host, mut security, mut ca, mut ports, mut timeout) =
-                    (None, None, None, None, None);
-                let mut bits = 0;
-                while let Some(field) = map.next_key::<Field>()? {
-                    seen(&mut bits, field)?;
-                    match field {
-                        Field::Host => host = Some(map.next_value()?),
-                        Field::Security => security = Some(map.next_value()?),
-                        Field::Ca => ca = Some(map.next_value()?),
-                        Field::Ports => ports = Some(map.next_value()?),
-                        Field::Timeout => timeout = Some(map.next_value::<Unsigned<u32>>()?.0),
-                        _ => return Err(de::Error::custom("unexpected configuration field")),
-                    }
-                }
-                Ok(Configuration {
-                    host: required(host)?,
-                    security: required(security)?,
-                    ca: required(ca)?,
-                    ports: ports.unwrap_or_default(),
-                    timeout,
-                })
-            }
-        }
-        d.deserialize_map(ConfigVisitor)
-    }
-}
-impl Configuration {
-    /// Validate all input-owned data without preparing DNS, requesting RNG readiness, or opening sockets.
-    fn admit(self) -> Result<ClientConfig, ()> {
-        let host = Host::new(std::str::from_utf8(&self.host.0).map_err(|_| ())?).map_err(|_| ())?;
-        let mut config = match self.security {
-            Security::Plaintext => {
-                if !self.ca.0.is_empty() {
-                    return Err(());
-                }
-                ClientConfig::plaintext(host)
-            }
-            Security::Tls => {
-                let mut ca = Zeroizing::new(Vec::new());
-                ca.try_reserve_exact(self.ca.0.len()).map_err(|_| ())?;
-                for mut cert in self.ca.0 {
-                    ca.push(std::mem::take(&mut *cert.0));
-                }
-                ClientConfig::tls(host, TlsTrust::from_der(&ca).map_err(|_| ())?).map_err(|_| ())?
-            }
-        };
-        if let Some(port) = self.ports.0[0] {
-            config = config.with_signon_port(PortSelection::Explicit(port));
-        }
-        for (slot, service) in [
-            Service::Central,
-            Service::File,
-            Service::Print,
-            Service::Database,
-            Service::DataQueue,
-            Service::Command,
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            if let Some(port) = self.ports.0[slot + 1] {
-                config = config.with_service_port(service, PortSelection::Explicit(port));
-            }
-        }
-        if let Some(port) = self.ports.0[7] {
-            config = config.with_mapper_port(port);
-        }
-        if let Some(ms) = self.timeout {
-            if !(1..=30000).contains(&ms) {
-                return Err(());
-            }
-            let duration = Duration::from_millis(u64::from(ms));
-            config = config.with_timeouts(
-                Timeouts::new(
-                    duration, duration, duration, duration, duration, duration, duration,
-                )
-                .map_err(|_| ())?,
-            );
-        }
-        Ok(config)
-    }
+    support::mark_seen(bits, field as u32)
 }
 struct RawOperation {
     kind: Kind,
@@ -429,18 +150,8 @@ impl RawOperation {
         if matches!(self.kind, Kind::Attributes) {
             return Ok(Operation::Attributes);
         }
-        let user = text(&self.user.ok_or(())?.0)?;
-        let mut password = text(&self.password.ok_or(())?.0)?;
-        let credentials = Credentials::new(
-            UserId::new(&user).map_err(|_| ())?,
-            Password::new(std::mem::take(&mut *password)).map_err(|_| ())?,
-        );
-        let factor = if let Some(units) = self.factor {
-            let mut value = text(&units.0)?;
-            Some(AdditionalFactor::new(std::mem::take(&mut *value)).map_err(|_| ())?)
-        } else {
-            None
-        };
+        let (credentials, factor) =
+            admit_credentials(self.user.ok_or(())?, self.password.ok_or(())?, self.factor)?;
         match self.kind {
             Kind::VerifySignon => Ok(Operation::VerifySignon(credentials, factor)),
             Kind::Connect => Ok(Operation::Connect(
@@ -519,58 +230,6 @@ impl<'de> Deserialize<'de> for Request {
     }
 }
 
-/// Error text is selected from this closed mapping, never Debug/Display of an external failure.
-fn error_kind(kind: ClientErrorKind) -> &'static str {
-    match kind {
-        ClientErrorKind::InvalidConfig => "invalid_config",
-        ClientErrorKind::Resolve => "resolve",
-        ClientErrorKind::Connect => "connect",
-        ClientErrorKind::Tls => "tls",
-        ClientErrorKind::Timeout => "timeout",
-        ClientErrorKind::UnexpectedEof => "unexpected_eof",
-        ClientErrorKind::InvalidFrame => "invalid_frame",
-        ClientErrorKind::CorrelationMismatch => "correlation_mismatch",
-        ClientErrorKind::Limit => "limit",
-        ClientErrorKind::Allocation => "allocation",
-        ClientErrorKind::Entropy => "entropy",
-        ClientErrorKind::UnsupportedCapability => "unsupported_capability",
-        ClientErrorKind::HostRejected => "host_rejected",
-        ClientErrorKind::Closed => "closed",
-    }
-}
-/// Phase names contain no endpoint, account or lower-level diagnostic strings.
-fn phase_name(phase: Phase) -> &'static str {
-    match phase {
-        Phase::Prepare => "prepare",
-        Phase::Dns => "dns",
-        Phase::Mapper => "mapper",
-        Phase::Tcp => "tcp",
-        Phase::Tls => "tls",
-        Phase::Attributes => "attributes",
-        Phase::Seed => "seed",
-        Phase::Authenticate => "authenticate",
-        Phase::Exchange => "exchange",
-        Phase::CommandAttributes => "command_attributes",
-        Phase::Command => "command",
-        Phase::Program => "program",
-        Phase::Definition => "definition",
-        Phase::Queue => "queue",
-        Phase::Pcml => "pcml",
-        Phase::Close => "close",
-    }
-}
-/// A complete reply is different from merely attempting a write; neither claims business completion.
-fn delivery_name(delivery: Delivery) -> &'static str {
-    match delivery {
-        Delivery::NotSent => "not_sent",
-        Delivery::PossiblySent => "possibly_sent",
-        Delivery::ReplyReceived => "reply_received",
-    }
-}
-/// Numeric host refusal is explicit; there is no serialization of the error object or its source.
-fn failure(error: ClientError) -> Value {
-    json!({"error":error_kind(error.kind()),"phase":phase_name(error.phase()),"delivery":delivery_name(error.delivery()),"closed":true,"host_return_code":error.host_return_code()})
-}
 /// Schema-selected metadata is the entire successful receipt surface; all returned secret owners then drop locally.
 async fn evaluate(client: &Client, operation: Operation) -> Result<Value, ClientError> {
     match operation {
@@ -596,36 +255,6 @@ async fn evaluate(client: &Client, operation: Operation) -> Result<Value, Client
             Ok(metadata)
         }
     }
-}
-struct Count {
-    used: usize,
-    limit: usize,
-}
-impl Write for Count {
-    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        self.used = self
-            .used
-            .checked_add(bytes.len())
-            .filter(|n| *n <= self.limit)
-            .ok_or_else(|| io::Error::other("output bound"))?;
-        Ok(bytes.len())
-    }
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
-/// Count exactly the serializer's bytes, including escaping and punctuation.
-fn count(value: &Value) -> Result<usize, ()> {
-    let mut count = Count {
-        used: 0,
-        limit: OUTPUT_LIMIT,
-    };
-    serde_json::to_writer(&mut count, value).map_err(|_| ())?;
-    Ok(count.used)
-}
-/// Bound every possible failure without using an arbitrary free-form error string.
-fn maximum_failure() -> Value {
-    json!({"error":"unsupported_capability","phase":"authenticate","delivery":"reply_received","closed":true,"host_return_code":u32::MAX})
 }
 /// Per-kind maxima include nullable values whose null spelling can be longer than their numeric spelling.
 fn maximum_success(kind: Kind) -> Value {
@@ -662,9 +291,7 @@ fn output_storage(operations: &[Operation]) -> Result<Vec<u8>, ()> {
     let maximum = count(&json!({"version":1,"results":results}))?.max(count(
         &json!({"version":1,"error":"prepare_failed","failure":maximum_failure()}),
     )?);
-    let mut output = Vec::new();
-    output.try_reserve_exact(maximum).map_err(|_| ())?;
-    Ok(output)
+    reserve_output(maximum)
 }
 struct Prepared {
     config: ClientConfig,
@@ -724,41 +351,6 @@ async fn execute(config: ClientConfig, operations: Vec<Operation>) -> (Value, u8
         json!({"version":1,"results":results}),
         if all_ok { 0 } else { 1 },
     )
-}
-/// Publish into the already reserved worst-case storage; unexpected size growth is a local failure, never partial operation output.
-fn encode(value: &Value, mut storage: Vec<u8>) -> Result<Vec<u8>, ()> {
-    let needed = count(value)?;
-    if needed > storage.capacity() {
-        return Err(());
-    }
-    serde_json::to_writer(&mut storage, value).map_err(|_| ())?;
-    Ok(storage)
-}
-
-/// Own stdin and its reusable read chunk under erasing storage, with one byte of over-limit lookahead.
-fn read_input(mut reader: impl Read) -> io::Result<Zeroizing<Vec<u8>>> {
-    let mut input = Zeroizing::new(Vec::new());
-    input
-        .try_reserve_exact(INPUT_LIMIT + 1)
-        .map_err(|_| io::Error::other("verification allocation failed"))?;
-    let mut chunk = Zeroizing::new([0u8; 8192]);
-    while input.len() <= INPUT_LIMIT {
-        let available = (INPUT_LIMIT + 1 - input.len()).min(chunk.len());
-        if available == 0 {
-            break;
-        }
-        let count = reader.read(&mut chunk[..available])?;
-        if count == 0 {
-            break;
-        }
-        input.extend_from_slice(&chunk[..count]);
-    }
-    Ok(input)
-}
-/// A buffered final flush is part of publication; otherwise a closed pipe could incorrectly exit successfully.
-fn publish(mut writer: impl Write, bytes: &[u8]) -> io::Result<()> {
-    writer.write_all(bytes)?;
-    writer.flush()
 }
 /// Only a complete admitted request can construct the example-owned current-thread runtime.
 fn exchange(reader: impl Read, writer: impl Write, mut diagnostics: impl Write) -> u8 {

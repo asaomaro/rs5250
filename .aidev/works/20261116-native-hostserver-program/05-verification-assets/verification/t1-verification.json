@@ -1,0 +1,315 @@
+{
+  "scope": "child05 T1 shared example-only native admission/publication. Existing native H1 schema retained; no legacy Node compatibility, new product/public API, business execution, live host, or GUI success. Ordinary and compiled replay repeat the same tests.",
+  "baseline": "476ff77",
+  "source_sha256": {
+    "crates/hostserver/examples/hostserver_client_probe.rs": "209ca84b48b1cbbc9e0e1cf1a3a9bad78bf0d16318fb3992b840ff75a5f1f3d5",
+    "crates/hostserver/examples/support/mod.rs": "4307b4d743a208dda164dd47a41f22c65043bd3ab13990cf7165136fdd58a594",
+    "crates/hostserver/tests/client_probe_admission.rs": "76b88041d33643e8ef55bacf05ab578e4d64219b2773ab5c69fbfb9e323b0d5f"
+  },
+  "linux_final_after_restoration": {
+    "scope": "05-verification-assets T1 shared native probe admission and publication; ordinary and replay are the same compiled tests, not disjoint totals",
+    "stages": [
+      {
+        "stage": "pure_examples",
+        "exit": 0
+      },
+      {
+        "stage": "pure",
+        "exit": 0,
+        "binaries": 41,
+        "passed": 305,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "pure_clippy",
+        "exit": 0
+      },
+      {
+        "stage": "fmt",
+        "exit": 0
+      },
+      {
+        "stage": "examples",
+        "exit": 0
+      },
+      {
+        "stage": "client",
+        "exit": 0,
+        "binaries": 42,
+        "passed": 421,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "clippy",
+        "exit": 0
+      },
+      {
+        "stage": "pure_check",
+        "exit": 0
+      },
+      {
+        "stage": "workspace_check",
+        "exit": 0
+      }
+    ],
+    "example_runs": [
+      {
+        "feature": "pure",
+        "exit": 0,
+        "node_free": true,
+        "result": {
+          "prepared": true,
+          "arguments": 2,
+          "frame_bytes": 71,
+          "network": false
+        }
+      },
+      {
+        "feature": "client",
+        "exit": 0,
+        "node_free": true,
+        "result": {
+          "prepared": true,
+          "arguments": 2,
+          "frame_bytes": 71,
+          "network": false
+        }
+      }
+    ],
+    "node_free": {
+      "executables": 42,
+      "passed": 421,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "windows_final_after_restoration": {
+    "node_free_example_runs": [
+      "pureexamples",
+      "examples"
+    ],
+    "stages": [
+      [
+        "pureexamples",
+        "0"
+      ],
+      [
+        "pureclippy",
+        "0"
+      ],
+      [
+        "pure",
+        "0"
+      ],
+      [
+        "examples",
+        "0"
+      ],
+      [
+        "clippy",
+        "0"
+      ],
+      [
+        "client",
+        "0"
+      ]
+    ],
+    "pure": {
+      "binaries": 41,
+      "passed": 305,
+      "failed": 0,
+      "ignored": 0
+    },
+    "client": {
+      "binaries": 42,
+      "passed": 421,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free": {
+      "binaries": 42,
+      "passed": 421,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free_executables": 42
+  },
+  "mutations": {
+    "planned": 11,
+    "detected": 11,
+    "source_restored": true,
+    "original_sha256": "4307b4d743a208dda164dd47a41f22c65043bd3ab13990cf7165136fdd58a594",
+    "cases": [
+      {
+        "mutation": "semantic_duplicate_marker_ignored",
+        "file": "crates/hostserver/examples/support/mod.rs",
+        "target": [
+          "--test",
+          "client_probe_admission"
+        ],
+        "test": "escaped_duplicate_shared_configuration_keys_are_rejected_before_an_earlier_operation_connects",
+        "rebuilt_main_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "floating_utf16_values_coerced",
+        "file": "crates/hostserver/examples/support/mod.rs",
+        "target": [
+          "--test",
+          "client_probe_admission"
+        ],
+        "test": "floating_utf16_secrets_do_not_coerce_into_valid_credentials_or_start_an_earlier_operation",
+        "rebuilt_main_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "stdin_lookahead_removed",
+        "file": "crates/hostserver/examples/support/mod.rs",
+        "target": [
+          "--example",
+          "hostserver_client_probe"
+        ],
+        "test": "support::tests::stdin_short_reads_stop_after_exactly_one_over_limit_byte",
+        "rebuilt_main_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "serializer_count_cap_removed",
+        "file": "crates/hostserver/examples/support/mod.rs",
+        "target": [
+          "--example",
+          "hostserver_client_probe"
+        ],
+        "test": "support::tests::counted_receipt_fits_reserved_storage_without_growth_and_rejects_one_more_byte",
+        "rebuilt_main_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "encode_allowed_to_allocate_after_admission",
+        "file": "crates/hostserver/examples/support/mod.rs",
+        "target": [
+          "--example",
+          "hostserver_client_probe"
+        ],
+        "test": "support::tests::counted_receipt_fits_reserved_storage_without_growth_and_rejects_one_more_byte",
+        "rebuilt_main_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "reserve_cap_removed",
+        "file": "crates/hostserver/examples/support/mod.rs",
+        "target": [
+          "--example",
+          "hostserver_client_probe"
+        ],
+        "test": "support::tests::counted_receipt_fits_reserved_storage_without_growth_and_rejects_one_more_byte",
+        "rebuilt_main_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "final_publication_flush_omitted",
+        "file": "crates/hostserver/examples/support/mod.rs",
+        "target": [
+          "--example",
+          "hostserver_client_probe"
+        ],
+        "test": "tests::real_publication_classifies_partial_write_and_flush_failures_without_success_receipt",
+        "rebuilt_main_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "plaintext_accepts_explicit_trust_roots",
+        "file": "crates/hostserver/examples/support/mod.rs",
+        "target": [
+          "--test",
+          "client_probe"
+        ],
+        "test": "strict_objects_unsigned_numbers_optional_nulls_and_trailing_json_are_rejected",
+        "rebuilt_main_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "timeout_upper_cap_relaxed",
+        "file": "crates/hostserver/examples/support/mod.rs",
+        "target": [
+          "--test",
+          "client_probe"
+        ],
+        "test": "strict_objects_unsigned_numbers_optional_nulls_and_trailing_json_are_rejected",
+        "rebuilt_main_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "sensitive_array_cap_removed",
+        "file": "crates/hostserver/examples/support/mod.rs",
+        "target": [
+          "--example",
+          "hostserver_client_probe"
+        ],
+        "test": "support::tests::erasing_array_growth_preserves_units_and_rejects_overflow_before_mutation",
+        "rebuilt_main_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "maximum_failure_uses_short_authenticate_phase",
+        "file": "crates/hostserver/examples/support/mod.rs",
+        "target": [
+          "--example",
+          "hostserver_client_probe"
+        ],
+        "test": "support::tests::shared_failure_reservation_bounds_every_current_kind_phase_and_delivery",
+        "rebuilt_main_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      }
+    ]
+  },
+  "taskcheck": {
+    "mode": "delegated",
+    "round_1_findings": 0
+  },
+  "new_test_functions": {
+    "author_support_unit": 3,
+    "root_failure_maximum_unit": 1,
+    "root_public_blackbox": 2,
+    "total": 6
+  },
+  "root_actual_red": {
+    "command": [
+      "cargo",
+      "test",
+      "-p",
+      "ts5250-hostserver",
+      "--features",
+      "client",
+      "--example",
+      "hostserver_client_probe",
+      "support::tests::shared_failure_reservation_bounds_every_current_kind_phase_and_delivery",
+      "--offline",
+      "--locked",
+      "--",
+      "--exact"
+    ],
+    "result": "one behavioral assertion failed before maximum_failure phase correction",
+    "scope": "all 14 current ClientErrorKind labels x 16 Phase labels x 3 Delivery labels with u32 maximum host return code; not additional disjoint coverage"
+  },
+  "initial_helper_compile_failure": "One root blackbox format string had an unmatched brace; corrected before focused green, not a library defect or successful behavioral mutation.",
+  "secret_erasure_scope": "Only initialized live owner memory inspected safely. No new unsafe allocator observer and no caller/serde/allocator/OS/register all-copy guarantee.",
+  "unplanned_lookups": {
+    "root": 0,
+    "author": 0,
+    "coding_cumulative": 0
+  }
+}

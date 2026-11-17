@@ -27,7 +27,7 @@ rootは意味ある変異を直列に行い、compiler拒否でなく実際の�
 
 ## タスク
 
-- [ ] T1: native例の有界config/秘密入力/stdio支援を共通化する。既存hostserver_client_probeの型検査・重複拒否・owned secret・入力/出力上限・runtime前の全admissionを保ち、program probeが同じ責務を使えるexample支援moduleへ抽出する。認証/transportを複製せず、通常blackboxと保持/出力容量の対同期を反証する
+- [x] T1: native例の有界config/秘密入力/stdio支援を共通化する。既存hostserver_client_probeの型検査・重複拒否・owned secret・入力/出力上限・runtime前の全admissionを保ち、program probeが同じ責務を使えるexample支援moduleへ抽出する。認証/transportを複製せず、通常blackboxと保持/出力容量の対同期を反証する
       対象: `crates/hostserver/examples/hostserver_client_probe.rs`のConfiguration/Sensitive/Unsigned/read_input/Count/output emission、新規`examples/support/`、`tests/client_probe.rs` — research A1/A2/A3/A10、architecture C9/C10とtasks申し送り、H1 client公開referenceのprobe契約
       依存: なし
       AC: AC1, AC5, AC6
