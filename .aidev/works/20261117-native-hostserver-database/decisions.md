@@ -141,3 +141,16 @@
 - 追加指摘: 出力marker LOCは行resultを持たない場合があり、row出力LOCと同じ親にできない。未測定寿命を推測で追加せず、本workでは出力marker LOCを明示Unsupportedとした。事前describeならNotSent、実行後判明ならpartial結果/診断を残しClosed/remote Unknown、推測cleanupしない
 - 上限: formal design doccheckは2/2で終了。修正文をrootが照合したが独立R3/0件とは記録しない。残る型/予算/取消の疑問はarchitectureと最終reviewで判断する
 - architecture採否: 共有numeric抽出/Connection handoffという境界移動、新台帳/取消gate、複雑な型/状態の3条件に該当するため自律的に実施する（protocol4.5）。human approvalは要求しない
+
+## D22: 構造はpure codec・session台帳・取消gateの三境界へ分ける
+
+- 選択肢: Databaseの単一巨大module、各tokenが独立I/O owner、pure/parserとclient/session/資源/取消を分割
+- 決定: 第3案。台帳とsocketはsessionに一つ、保持ledgerは返却値にもleaseを渡す。pure予算/数値はclientを参照しない。取消gateは短い同期lock＋RAII leaseだけでsocketを所有しない
+- 理由: 分割後も台帳・予算・取消の協調を単一ownerで反証でき、async Dropや暗黙接続を避けられる。public deadline包装は既存private Deadlineを内部へ委譲し、別のtimeout機構を作らない
+- 承認: autonomousの方針記録。architecture文書と共にCLI approveで判断する
+
+## D23: architecture点検R1でfuture破棄時のepoch終端を明示する
+
+- 指摘: must1件。socketのDropは定義されていたが、未poll/Active破棄でgateをSettledにするownerが欠け、古ticketのActive照合が残る可能性があった。report architecture --findings 1を修正前に記録
+- 対応: 一意なOperationEpochGuardをPendingからrunへ移し、全return/drop/errorで冪等settleする。Active時はSettled公開後Exchangeをdrop。既存cancel lease併存を維持し、control実write直前にもActive/epochを同lockで再確認する
+- 影響: architecture C7。将来のowned loopbackは未poll/Active/lease併存の各Dropと、drop後ticketの無送信を反証する
