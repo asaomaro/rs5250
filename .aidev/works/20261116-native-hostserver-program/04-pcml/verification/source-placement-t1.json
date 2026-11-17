@@ -1,0 +1,29 @@
+{
+  "source": "actual ACS bundled jt40021.0.6 SOURCE_PCML strict constructor; own synthetic XML, null AS400, no socket/callProgram",
+  "fresh_jvm_runs": 2,
+  "equal": true,
+  "layout_or_execution_claim": false,
+  "measurement_conditions": "No concurrent Cargo/build/test, author frozen; no timing or RSS claim",
+  "cases": [
+    {
+      "case": "program_usage",
+      "accepted": false
+    },
+    {
+      "case": "program_minvrm",
+      "accepted": false
+    },
+    {
+      "case": "program_maxvrm",
+      "accepted": false
+    },
+    {
+      "case": "empty_program_name",
+      "accepted": true
+    },
+    {
+      "case": "empty_struct_name",
+      "accepted": true
+    }
+  ]
+}

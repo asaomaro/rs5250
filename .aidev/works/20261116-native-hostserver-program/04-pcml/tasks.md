@@ -25,7 +25,7 @@ XXE/禁止構造は共通XMLを使う境界でも確認し、深さ/node/edge/�
 
 ## タスク
 
-- [ ] T1: 共通XML ownerを消費するtyped PCML schema/parseを実装する。pcml/program/struct/data、version1/2/3/4、名前/用途/型/数値literal又はref/VRM/parseorder/passby/init/trim/chartype等の存在を保持し、grammar/required属性/未知機能/版制約を検査する。rawとmetadataを分け、optional data nameを捏造せずnode identityとsecret非露出/先行予算を検証する
+- [x] T1: 共通XML ownerを消費するtyped PCML schema/parseを実装する。pcml/program/struct/data、version1/2/3/4、名前/用途/型/数値literal又はref/VRM/parseorder/passby/init/trim/chartype等の存在を保持し、grammar/required属性/未知機能/版制約を検査する。rawとmetadataを分け、optional data nameを捏造せずnode identityとsecret非露出/先行予算を検証する
       対象: 新規`crates/hostserver/src/program/pcml/{mod,parse}.rs`、既存`program::{xml,limits,error,mod}`、新規PCML parse tests — research F12/F13/F14/N4/P1/A10、architecture C6/C8、子D1/D2
       依存: なし
       AC: AC1, AC4, AC6

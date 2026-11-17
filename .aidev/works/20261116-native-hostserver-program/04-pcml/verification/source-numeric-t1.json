@@ -1,0 +1,72 @@
+{
+  "source": "actual ACS bundled jt40021.0.6 strict SOURCE_PCML constructor; own synthetic XML, null AS400, no callProgram/socket",
+  "fresh_jvm_runs": 2,
+  "equal": true,
+  "measurement_conditions": "No concurrent Cargo/build/test; author frozen; no timing/RSS/host/layout claim",
+  "cases": [
+    {
+      "case": "count_plus",
+      "accepted": true
+    },
+    {
+      "case": "count_minus_zero",
+      "accepted": true
+    },
+    {
+      "case": "numeric_leading_reference",
+      "accepted": true
+    },
+    {
+      "case": "signed_overflow_reference",
+      "accepted": true
+    },
+    {
+      "case": "unsigned_overflow_reference",
+      "accepted": true
+    },
+    {
+      "case": "count_empty",
+      "accepted": true
+    },
+    {
+      "case": "offset_empty",
+      "accepted": true
+    },
+    {
+      "case": "ccsid_empty",
+      "accepted": true
+    },
+    {
+      "case": "precision_empty",
+      "accepted": true
+    },
+    {
+      "case": "epccsid_empty_v1",
+      "accepted": true
+    },
+    {
+      "case": "entrypoint_empty_v1",
+      "accepted": true
+    },
+    {
+      "case": "offsetfrom_empty",
+      "accepted": true
+    },
+    {
+      "case": "outputsize_empty",
+      "accepted": true
+    },
+    {
+      "case": "positive_length_control",
+      "accepted": true
+    },
+    {
+      "case": "ccsid_plus",
+      "accepted": true
+    },
+    {
+      "case": "precision_plus",
+      "accepted": true
+    }
+  ]
+}

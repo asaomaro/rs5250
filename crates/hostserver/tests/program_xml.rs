@@ -332,3 +332,71 @@ fn document_node_attribute_iterators_and_rejections_never_format_secret_content(
     assert!(!format!("{error:?}").contains("CANARY"));
     assert!(std::error::Error::source(&error).is_none());
 }
+
+/// Moving a larger caller allocation retains its spare capacity even when the logical XML is short.
+#[test]
+fn owned_xml_spare_capacity_is_counted_without_changing_the_logical_xml_limit() {
+    const XML: &[u8] = b"<root value='sample'/>";
+    let mut measured = Budget::new(ProgramLimits::default());
+    Document::parse(SecretBytes::new(XML.to_vec()), &mut measured).unwrap();
+    let metadata = measured.used(Resource::TotalBytes) - XML.len();
+    fn input(requested: usize) -> (SecretBytes, usize) {
+        let mut raw = Vec::with_capacity(requested);
+        raw.extend_from_slice(XML);
+        let capacity = raw.capacity();
+        (SecretBytes::new(raw), capacity)
+    }
+    for requested in [1024, 65536] {
+        let (raw, capacity) = input(requested);
+        let expected = metadata + capacity;
+        let limits = ProgramLimits::default()
+            .with_limit(Resource::XmlBytes, XML.len())
+            .unwrap()
+            .with_limit(Resource::TotalBytes, expected - 1)
+            .unwrap();
+        let mut rejected = Budget::new(limits);
+        assert_eq!(
+            Document::parse(raw, &mut rejected).unwrap_err().kind(),
+            ErrorKind::Limit
+        );
+        assert_eq!(rejected.used(Resource::TotalBytes), 0);
+        let (raw, capacity) = input(requested);
+        let expected = metadata + capacity;
+        let limits = ProgramLimits::default()
+            .with_limit(Resource::XmlBytes, XML.len())
+            .unwrap()
+            .with_limit(Resource::TotalBytes, expected)
+            .unwrap();
+        let mut accepted = Budget::new(limits);
+        let document = Document::parse(raw, &mut accepted).unwrap();
+        assert_eq!(accepted.used(Resource::TotalBytes), expected);
+        assert!(document.expose_raw() == XML);
+    }
+}
+
+/// Lexical EMPTY is independent of semantic child count and of delimiters inside quoted attributes.
+#[test]
+fn lexical_content_distinguishes_empty_elements_from_ignored_or_semantic_children() {
+    for (source, content) in [
+        ("<R a='>'/>", false),
+        ("<R a='>'></R>", false),
+        ("<R><!--synthetic--></R>", true),
+        ("<R> </R>", true),
+        ("<R><C/></R>", true),
+        ("<R>&#32;</R>", true),
+        ("\u{FEFF}<R a='>'><!--synthetic--></R>", true),
+    ] {
+        let document = parse(source).unwrap();
+        assert_eq!(document.root().has_lexical_content(), Some(content));
+        for child in document
+            .root()
+            .children()
+            .filter(|n| n.kind() == NodeKind::Text)
+        {
+            assert_eq!(child.has_lexical_content(), None);
+        }
+    }
+    let document = parse("<R><!--synthetic--></R>").unwrap();
+    assert!(document.root().children().next().is_none());
+    assert_eq!(document.root().has_lexical_content(), Some(true));
+}

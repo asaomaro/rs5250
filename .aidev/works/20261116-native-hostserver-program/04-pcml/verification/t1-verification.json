@@ -1,0 +1,535 @@
+{
+  "schema": 1,
+  "baseline_commit": "6b02366",
+  "scope": "T1 bounded PCML grammar/typed borrowed metadata plus shared XML owned-capacity and lexical-content admission. No compile graph/layout/values/client/host execution. OS/feature/Node-free/test replays overlap.",
+  "source_sha256": {
+    "crates/hostserver/src/program/pcml/mod.rs": "42af1b85f9646fab4a6cc3ad2f3c04953506117db79248afb6d98ea233100fab",
+    "crates/hostserver/src/program/pcml/parse.rs": "e17374bce0777c3fcb2dd0a733e37125c377bf4c9dbaf1d581f97e424ce4c137",
+    "crates/hostserver/src/program/xml.rs": "5ed07eb449d8588d70a36bfba7f8e465c9d8f632fa8341216bd9a9836f0b03e6",
+    "crates/hostserver/src/program/error.rs": "442f073b38002ced4a64fa3ffc698a03f46fec96812da0c738405f467e983c85",
+    "crates/hostserver/src/program/mod.rs": "9a84b934e16da359bf91ef5ebec040af7553775dba11a02920986e1a501dfab8",
+    "crates/hostserver/tests/program_pcml_parse.rs": "7e298c5cf2f9f162a95bce460634734c3080741f4b9aa82209d9eb647152ecab",
+    "crates/hostserver/tests/program_pcml_oracles.rs": "377edfab27f2f456f45fcdbb5fe2be443854a56122c4a332497617206a9080f4",
+    "crates/hostserver/tests/program_xml.rs": "6f6ddea7ba65b04d3b6be057d7b1e05bfbabea3a55f175f0b86abde8b369e5a2"
+  },
+  "linux": {
+    "scope": "04-pcml T1 typed PCML grammar and owned XML capacity; ordinary and replay are the same compiled tests, not disjoint totals",
+    "stages": [
+      {
+        "stage": "pure_examples",
+        "exit": 0
+      },
+      {
+        "stage": "pure",
+        "exit": 0,
+        "binaries": 31,
+        "passed": 194,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "pure_clippy",
+        "exit": 0
+      },
+      {
+        "stage": "fmt",
+        "exit": 0
+      },
+      {
+        "stage": "examples",
+        "exit": 0
+      },
+      {
+        "stage": "client",
+        "exit": 0,
+        "binaries": 32,
+        "passed": 290,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "clippy",
+        "exit": 0
+      },
+      {
+        "stage": "pure_check",
+        "exit": 0
+      },
+      {
+        "stage": "workspace_check",
+        "exit": 0
+      }
+    ],
+    "node_free": {
+      "executables": 32,
+      "passed": 290,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "windows": {
+    "stages": [
+      [
+        "pureexamples",
+        "0"
+      ],
+      [
+        "pureclippy",
+        "0"
+      ],
+      [
+        "pure",
+        "0"
+      ],
+      [
+        "examples",
+        "0"
+      ],
+      [
+        "clippy",
+        "0"
+      ],
+      [
+        "client",
+        "0"
+      ]
+    ],
+    "pure": {
+      "binaries": 31,
+      "passed": 194,
+      "failed": 0,
+      "ignored": 0
+    },
+    "client": {
+      "binaries": 32,
+      "passed": 290,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free": {
+      "binaries": 32,
+      "passed": 290,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free_executables": 32
+  },
+  "mutations": {
+    "planned": 21,
+    "detected": 21,
+    "source_restored": true,
+    "scope": "One reversible invariant at a time, exactly one behavioral failure, no compiler rejection counted. Some rules also have pre-fix counterexamples; these are overlapping evidence, not distinct coverage. Not exhaustive.",
+    "results": [
+      {
+        "mutation": "future_edition_interpreted_as_four",
+        "file": "pcml/parse.rs",
+        "test_binary": "program_pcml_parse",
+        "test": "unsupported_features_are_not_ignored_and_xml_security_still_uses_the_shared_reader",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "unsupported_date_interpreted_as_char",
+        "file": "pcml/parse.rs",
+        "test_binary": "program_pcml_parse",
+        "test": "unsupported_features_are_not_ignored_and_xml_security_still_uses_the_shared_reader",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "unknown_attribute_ignored",
+        "file": "pcml/parse.rs",
+        "test_binary": "program_pcml_oracles",
+        "test": "source_program_attribute_placement_and_empty_declaration_names_are_preserved",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "illegal_parent_accepted",
+        "file": "pcml/parse.rs",
+        "test_binary": "program_pcml_parse",
+        "test": "grammar_required_attributes_symbol_rules_and_numeric_syntax_reject_malformed_documents",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "missing_declaration_name_accepted",
+        "file": "pcml/parse.rs",
+        "test_binary": "program_pcml_parse",
+        "test": "grammar_required_attributes_symbol_rules_and_numeric_syntax_reject_malformed_documents",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "missing_data_type_accepted",
+        "file": "pcml/parse.rs",
+        "test_binary": "program_pcml_parse",
+        "test": "grammar_required_attributes_symbol_rules_and_numeric_syntax_reject_malformed_documents",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "dot_space_symbol_restriction_removed",
+        "file": "pcml/parse.rs",
+        "test_binary": "program_pcml_oracles",
+        "test": "source_constructor_name_shape_and_version_boundaries_have_independent_native_oracles",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "nested_passby_accepted",
+        "file": "pcml/parse.rs",
+        "test_binary": "program_pcml_parse",
+        "test": "edition_gates_and_closed_enum_values_are_checked_without_defaults",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "version_attribute_gate_removed",
+        "file": "pcml/parse.rs",
+        "test_binary": "program_pcml_parse",
+        "test": "edition_gates_and_closed_enum_values_are_checked_without_defaults",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "empty_content_guard_removed",
+        "file": "pcml/parse.rs",
+        "test_binary": "program_pcml_oracles",
+        "test": "source_empty_data_content_model_rejects_even_ignored_markup",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "schema_metadata_not_charged",
+        "file": "pcml/parse.rs",
+        "test_binary": "program_pcml_parse",
+        "test": "typed_metadata_is_precharged_exactly_once_and_late_failure_allocates_no_schema_arena",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "owned_xml_spare_capacity_ignored",
+        "file": "xml.rs",
+        "test_binary": "program_xml",
+        "test": "owned_xml_spare_capacity_is_counted_without_changing_the_logical_xml_limit",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "borrowed_xml_copy_charged_twice",
+        "file": "xml.rs",
+        "test_binary": "lib",
+        "test": "program::xml::copy_tests::borrowed_copy_uses_the_owned_parser_cost_once_and_keeps_independent_raw_storage",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "ignored_markup_not_lexical_content",
+        "file": "xml.rs",
+        "test_binary": "program_xml",
+        "test": "lexical_content_distinguishes_empty_elements_from_ignored_or_semantic_children",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "blank_count_changes_to_one",
+        "file": "pcml/parse.rs",
+        "test_binary": "program_pcml_oracles",
+        "test": "source_numeric_tokens_blank_defaults_and_numeric_looking_references_are_not_reinterpreted",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "blank_origin_loses_parent_sentinel",
+        "file": "pcml/parse.rs",
+        "test_binary": "program_pcml_oracles",
+        "test": "source_numeric_tokens_blank_defaults_and_numeric_looking_references_are_not_reinterpreted",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "integer_domain_captures_numeric_named_reference",
+        "file": "pcml/parse.rs",
+        "test_binary": "program_pcml_oracles",
+        "test": "source_numeric_tokens_blank_defaults_and_numeric_looking_references_are_not_reinterpreted",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "threadsafe_true_silently_becomes_false",
+        "file": "pcml/parse.rs",
+        "test_binary": "program_pcml_parse",
+        "test": "edition_gates_and_closed_enum_values_are_checked_without_defaults",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "twobyte_silently_becomes_onebyte",
+        "file": "pcml/parse.rs",
+        "test_binary": "program_pcml_oracles",
+        "test": "source_constructor_name_shape_and_version_boundaries_have_independent_native_oracles",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "blank_procedure_ccsid_wrongly_has_new_version_gate",
+        "file": "pcml/parse.rs",
+        "test_binary": "program_pcml_oracles",
+        "test": "source_numeric_tokens_blank_defaults_and_numeric_looking_references_are_not_reinterpreted",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "late_unsupported_charges_partial_schema",
+        "file": "pcml/parse.rs",
+        "test_binary": "program_pcml_parse",
+        "test": "typed_metadata_is_precharged_exactly_once_and_late_failure_allocates_no_schema_arena",
+        "exit": 101,
+        "behavioral_test_failed": true
+      }
+    ]
+  },
+  "restored": [
+    {
+      "stage": "linux_grammar",
+      "ordinary_passed": 23,
+      "node_free_passed": 23,
+      "executables": 3,
+      "exit": 0
+    },
+    {
+      "stage": "linux_copy",
+      "ordinary_passed": 1,
+      "node_free_passed": 1,
+      "executables": 1,
+      "exit": 0
+    },
+    {
+      "stage": "linux_both_clippy_fmt",
+      "exit": 0
+    },
+    {
+      "stage": "windows_tests_both_clippy_and_node_free",
+      "exit": 0,
+      "ordinary_passed": 24,
+      "node_free_passed": 24,
+      "executables": 4
+    }
+  ],
+  "initial_linux": {
+    "scope": "03-command-consumers T1 typed PCML grammar and owned XML capacity; ordinary and replay are the same compiled tests, not disjoint totals",
+    "stages": [
+      {
+        "stage": "pure_examples",
+        "exit": 0
+      },
+      {
+        "stage": "pure",
+        "exit": 0,
+        "binaries": 31,
+        "passed": 190,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "pure_clippy",
+        "exit": 0
+      },
+      {
+        "stage": "fmt",
+        "exit": 0
+      },
+      {
+        "stage": "examples",
+        "exit": 0
+      },
+      {
+        "stage": "client",
+        "exit": 0,
+        "binaries": 32,
+        "passed": 286,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "clippy",
+        "exit": 0
+      },
+      {
+        "stage": "pure_check",
+        "exit": 0
+      },
+      {
+        "stage": "workspace_check",
+        "exit": 0
+      }
+    ],
+    "node_free": {
+      "executables": 32,
+      "passed": 286,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "before_lexical": {
+    "linux": {
+      "scope": "04-pcml T1 typed PCML grammar and owned XML capacity; ordinary and replay are the same compiled tests, not disjoint totals",
+      "stages": [
+        {
+          "stage": "pure_examples",
+          "exit": 0
+        },
+        {
+          "stage": "pure",
+          "exit": 0,
+          "binaries": 31,
+          "passed": 192,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "stage": "pure_clippy",
+          "exit": 0
+        },
+        {
+          "stage": "fmt",
+          "exit": 0
+        },
+        {
+          "stage": "examples",
+          "exit": 0
+        },
+        {
+          "stage": "client",
+          "exit": 0,
+          "binaries": 32,
+          "passed": 288,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "stage": "clippy",
+          "exit": 0
+        },
+        {
+          "stage": "pure_check",
+          "exit": 0
+        },
+        {
+          "stage": "workspace_check",
+          "exit": 0
+        }
+      ],
+      "node_free": {
+        "executables": 32,
+        "passed": 288,
+        "failed": 0,
+        "ignored": 0
+      },
+      "receipt_label_correction": "Only child label corrected after script was already running; product/tests/counts unchanged"
+    },
+    "windows": {
+      "stages": [
+        [
+          "pureexamples",
+          "0"
+        ],
+        [
+          "pureclippy",
+          "0"
+        ],
+        [
+          "pure",
+          "0"
+        ],
+        [
+          "examples",
+          "0"
+        ],
+        [
+          "clippy",
+          "0"
+        ],
+        [
+          "client",
+          "0"
+        ]
+      ],
+      "pure": {
+        "binaries": 31,
+        "passed": 192,
+        "failed": 0,
+        "ignored": 0
+      },
+      "client": {
+        "binaries": 32,
+        "passed": 288,
+        "failed": 0,
+        "ignored": 0
+      },
+      "node_free": {
+        "binaries": 32,
+        "passed": 288,
+        "failed": 0,
+        "ignored": 0
+      },
+      "node_free_executables": 32
+    }
+  },
+  "initial_compile": {
+    "stage": "pure_examples",
+    "exit": 101,
+    "compiler_code": "E0716",
+    "sites": 1,
+    "behavioral_tests_run": 0,
+    "correction": "Iterator captures only the schema lifetime, not a temporary node view"
+  },
+  "initial_grammar_recheck": {
+    "oracle_passed": 3,
+    "parse_passed": 8,
+    "parse_failed": 1,
+    "xml_tests_not_reached": true,
+    "cause": "obsolete blank-count rejection expectation after source-confirmed zero sentinel; expectation corrected"
+  },
+  "counterexamples": {
+    "owned_xml_capacity": {
+      "old_exact_test_failed": 1,
+      "fixed_in_final_matrix": true
+    },
+    "program_placement": {
+      "old_exact_test_failed": 1,
+      "fixed_in_final_matrix": true
+    },
+    "numeric_classification": {
+      "old_exact_test_failed": 1,
+      "fixed_in_final_matrix": true
+    },
+    "empty_content": {
+      "old_exact_test_failed": 1,
+      "fixed_in_final_matrix": true
+    },
+    "scope": "Each is a pre-fix behavioral failure, not a compiler rejection. These overlap with mutation evidence and are not summed as unique coverage."
+  },
+  "taskcheck": [
+    {
+      "round": 1,
+      "mode": "delegated",
+      "findings": 0
+    },
+    {
+      "round": 2,
+      "mode": "delegated",
+      "findings": 0
+    }
+  ],
+  "unplanned_lookups": 4,
+  "coding_cumulative_unplanned_lookups": 4,
+  "lookup_detail": {
+    "root_strict_property_owner": 1,
+    "root_attribute_placement_and_empty_required_name": 1,
+    "root_integer_reference_and_blank_sentinel": 1,
+    "root_lexical_content_owner": 1,
+    "author": 0
+  }
+}

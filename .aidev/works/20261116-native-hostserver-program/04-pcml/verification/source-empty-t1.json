@@ -1,0 +1,28 @@
+{
+  "source": "actual ACS bundled jt40021.0.6 strict SOURCE_PCML constructor; own synthetic content in data EMPTY, null AS400/no socket/callProgram",
+  "fresh_jvm_runs": 2,
+  "equal": true,
+  "measurement_conditions": "No concurrent Cargo/build/test; no host/layout/timing/RSS claim",
+  "cases": [
+    {
+      "case": "space",
+      "accepted": false
+    },
+    {
+      "case": "newline",
+      "accepted": false
+    },
+    {
+      "case": "referenced_space",
+      "accepted": false
+    },
+    {
+      "case": "empty_pair",
+      "accepted": true
+    },
+    {
+      "case": "comment",
+      "accepted": false
+    }
+  ]
+}

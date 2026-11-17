@@ -1,0 +1,315 @@
+{
+  "provenance": {
+    "source": "actual ACS bundled jt40021.0.6 ProgramCallDocument SOURCE_PCML constructor; actual SystemProperties constant verified with javap",
+    "method": "31 independently authored synthetic XML parse cases, null AS400, strict parse property enabled, two fresh JVMs",
+    "live": false,
+    "layout_or_execution_claim": false
+  },
+  "fresh_runs": 2,
+  "equal": true,
+  "cases": [
+    {
+      "case": "name_0",
+      "accepted": true
+    },
+    {
+      "case": "name_1",
+      "accepted": true
+    },
+    {
+      "case": "name_2",
+      "accepted": true
+    },
+    {
+      "case": "name_3",
+      "accepted": true
+    },
+    {
+      "case": "name_4",
+      "accepted": true
+    },
+    {
+      "case": "name_5",
+      "accepted": true
+    },
+    {
+      "case": "name_6",
+      "accepted": false
+    },
+    {
+      "case": "name_7",
+      "accepted": false
+    },
+    {
+      "case": "name_8",
+      "accepted": false
+    },
+    {
+      "case": "name_9",
+      "accepted": false
+    },
+    {
+      "case": "name_10",
+      "accepted": false
+    },
+    {
+      "case": "name_11",
+      "accepted": false
+    },
+    {
+      "case": "program_gate_12",
+      "accepted": false
+    },
+    {
+      "case": "program_gate_13",
+      "accepted": true
+    },
+    {
+      "case": "program_gate_14",
+      "accepted": false
+    },
+    {
+      "case": "program_gate_15",
+      "accepted": true
+    },
+    {
+      "case": "program_gate_16",
+      "accepted": false
+    },
+    {
+      "case": "program_gate_17",
+      "accepted": true
+    },
+    {
+      "case": "program_gate_18",
+      "accepted": false
+    },
+    {
+      "case": "program_gate_19",
+      "accepted": true
+    },
+    {
+      "case": "data_gate_20",
+      "accepted": false
+    },
+    {
+      "case": "data_gate_21",
+      "accepted": true
+    },
+    {
+      "case": "data_gate_22",
+      "accepted": false
+    },
+    {
+      "case": "data_gate_23",
+      "accepted": false
+    },
+    {
+      "case": "data_gate_24",
+      "accepted": true
+    },
+    {
+      "case": "data_gate_25",
+      "accepted": false
+    },
+    {
+      "case": "data_gate_26",
+      "accepted": true
+    },
+    {
+      "case": "data_gate_27",
+      "accepted": true
+    },
+    {
+      "case": "shape_0",
+      "accepted": false
+    },
+    {
+      "case": "shape_1",
+      "accepted": true
+    },
+    {
+      "case": "shape_2",
+      "accepted": false
+    }
+  ],
+  "synthetic_case_manifest": {
+    "name_0": {
+      "kind": "data_name",
+      "present": false,
+      "value": null
+    },
+    "name_1": {
+      "kind": "data_name",
+      "present": true,
+      "value": ""
+    },
+    "name_2": {
+      "kind": "data_name",
+      "present": true,
+      "value": "ASCII"
+    },
+    "name_3": {
+      "kind": "data_name",
+      "present": true,
+      "value": "Δ"
+    },
+    "name_4": {
+      "kind": "data_name",
+      "present": true,
+      "value": "a/b"
+    },
+    "name_5": {
+      "kind": "data_name",
+      "present": true,
+      "value": "a%"
+    },
+    "name_6": {
+      "kind": "data_name",
+      "present": true,
+      "value": "a.b"
+    },
+    "name_7": {
+      "kind": "data_name",
+      "present": true,
+      "value": "a b"
+    },
+    "name_8": {
+      "kind": "data_name",
+      "present": true,
+      "value": "%a"
+    },
+    "name_9": {
+      "kind": "data_name",
+      "present": true,
+      "value": "/a"
+    },
+    "name_10": {
+      "kind": "data_name",
+      "present": true,
+      "value": ":a"
+    },
+    "name_11": {
+      "kind": "data_name",
+      "present": true,
+      "value": "[a"
+    },
+    "program_gate_12": {
+      "kind": "program_attribute",
+      "version": "1.0",
+      "attribute": "entrypoint",
+      "value": "f"
+    },
+    "program_gate_13": {
+      "kind": "program_attribute",
+      "version": "2.0",
+      "attribute": "entrypoint",
+      "value": "f"
+    },
+    "program_gate_14": {
+      "kind": "program_attribute",
+      "version": "1.0",
+      "attribute": "returnvalue",
+      "value": "integer"
+    },
+    "program_gate_15": {
+      "kind": "program_attribute",
+      "version": "2.0",
+      "attribute": "returnvalue",
+      "value": "integer"
+    },
+    "program_gate_16": {
+      "kind": "program_attribute",
+      "version": "2.0",
+      "attribute": "threadsafe",
+      "value": "false"
+    },
+    "program_gate_17": {
+      "kind": "program_attribute",
+      "version": "3.0",
+      "attribute": "threadsafe",
+      "value": "false"
+    },
+    "program_gate_18": {
+      "kind": "program_attribute",
+      "version": "3.0",
+      "attribute": "epccsid",
+      "value": "37"
+    },
+    "program_gate_19": {
+      "kind": "program_attribute",
+      "version": "4.0",
+      "attribute": "epccsid",
+      "value": "37"
+    },
+    "data_gate_20": {
+      "kind": "data_attribute",
+      "version": "1.0",
+      "attribute": "passby",
+      "value": "value",
+      "parent": "program"
+    },
+    "data_gate_21": {
+      "kind": "data_attribute",
+      "version": "2.0",
+      "attribute": "passby",
+      "value": "value",
+      "parent": "program"
+    },
+    "data_gate_22": {
+      "kind": "data_attribute",
+      "version": "2.0",
+      "attribute": "passby",
+      "value": "reference",
+      "parent": "struct"
+    },
+    "data_gate_23": {
+      "kind": "data_attribute",
+      "version": "3.0",
+      "attribute": "trim",
+      "value": "none",
+      "parent": "program"
+    },
+    "data_gate_24": {
+      "kind": "data_attribute",
+      "version": "4.0",
+      "attribute": "trim",
+      "value": "none",
+      "parent": "program"
+    },
+    "data_gate_25": {
+      "kind": "data_attribute",
+      "version": "3.0",
+      "attribute": "chartype",
+      "value": "onebyte",
+      "parent": "program"
+    },
+    "data_gate_26": {
+      "kind": "data_attribute",
+      "version": "4.0",
+      "attribute": "chartype",
+      "value": "onebyte",
+      "parent": "program"
+    },
+    "data_gate_27": {
+      "kind": "data_attribute",
+      "version": "4.0",
+      "attribute": "chartype",
+      "value": "twobyte",
+      "parent": "program"
+    },
+    "shape_0": {
+      "kind": "structure",
+      "value": "empty_root"
+    },
+    "shape_1": {
+      "kind": "structure",
+      "value": "empty_program"
+    },
+    "shape_2": {
+      "kind": "structure",
+      "value": "empty_struct"
+    }
+  },
+  "measurement_conditions": "No concurrent Cargo/build/test, internal author edits only; no timing/RSS or host execution claim"
+}

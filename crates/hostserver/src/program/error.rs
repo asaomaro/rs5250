@@ -4,6 +4,7 @@ use std::{error::Error as StdError, fmt};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ErrorKind {
     InvalidDefinition,
+    InvalidPcml,
     InvalidXml,
     UnsupportedXml,
     InvalidFrame,
@@ -34,6 +35,7 @@ impl ErrorKind {
     pub const fn code(self) -> &'static str {
         match self {
             Self::InvalidDefinition => "invalid_definition",
+            Self::InvalidPcml => "invalid_pcml",
             Self::InvalidXml => "invalid_xml",
             Self::UnsupportedXml => "unsupported_xml",
             Self::InvalidFrame => "invalid_frame",

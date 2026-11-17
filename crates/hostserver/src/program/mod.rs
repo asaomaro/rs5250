@@ -8,6 +8,7 @@ pub mod limits;
 pub mod message_queue;
 pub mod messages;
 pub mod names;
+pub mod pcml;
 pub mod rle;
 pub mod service;
 pub mod values;

@@ -24,6 +24,7 @@ pub enum NodeKind {
 }
 struct NodeDescriptor {
     kind: NodeKind,
+    has_lexical_content: bool,
     parent: Option<usize>,
     subtree_end: usize,
     name: Range<usize>,
@@ -52,13 +53,13 @@ impl Document {
     /// Consume an erasing owner, validate/count all syntax and dimensions, then reserve and emit exactly once.
     /// XML-specific bounds are per document/element; TotalBytes is cumulative retained storage in this budget.
     pub fn parse(raw: SecretBytes, budget: &mut Budget) -> Result<Self> {
-        let stats = Self::admit(raw.expose(), budget)?;
+        let stats = Self::admit(raw.expose(), raw.capacity(), budget)?;
         Self::emit(raw, stats, budget.limits())
     }
     /// Copy a borrowed reply region only after syntax/count and the entire retained cost were admitted.
     #[cfg(any(feature = "client", test))]
     pub(crate) fn parse_copy(raw: &[u8], budget: &mut Budget) -> Result<Self> {
-        let stats = Self::admit(raw, budget)?;
+        let stats = Self::admit(raw, raw.len(), budget)?;
         let mut owner = Zeroizing::new(Vec::new());
         owner
             .try_reserve_exact(raw.len())
@@ -71,7 +72,8 @@ impl Document {
         )
     }
     /// Share syntax, dimension and full-cost admission; owned input and borrowed-copy input pay once.
-    fn admit(raw: &[u8], budget: &mut Budget) -> Result<Stats> {
+    /// Logical XML bytes use len; owned spare capacity remains retained, while a borrowed copy reserves len (child04 D3).
+    fn admit(raw: &[u8], retained_capacity: usize, budget: &mut Budget) -> Result<Stats> {
         budget.limits().check(Resource::XmlBytes, raw.len())?;
         let source = std::str::from_utf8(raw).map_err(|_| ErrorKind::InvalidXml)?;
         if !source.chars().all(xml_char) {
@@ -88,8 +90,7 @@ impl Document {
                     .and_then(|a| v.checked_add(a))
             })
             .ok_or(ErrorKind::Overflow)?;
-        let cost = raw
-            .len()
+        let cost = retained_capacity
             .checked_add(metadata)
             .and_then(|v| v.checked_add(stats.expanded))
             .ok_or(ErrorKind::Overflow)?;
@@ -203,6 +204,11 @@ impl<'a> Node<'a> {
     /// Inspect raw offsets without returning an owned string.
     pub fn raw_range(&self) -> Range<usize> {
         self.document.nodes[self.index].raw.clone()
+    }
+    /// EMPTY consumers must see ignored comments as content, without reparsing or copying the raw tag.
+    pub fn has_lexical_content(&self) -> Option<bool> {
+        let node = &self.document.nodes[self.index];
+        (node.kind == NodeKind::Element).then_some(node.has_lexical_content)
     }
     /// Borrow the already resolved parent index.
     pub fn parent(&self) -> Option<Node<'a>> {
@@ -438,6 +444,7 @@ fn scan(source: &str, limits: &ProgramLimits, mut storage: Option<&mut Storage>)
                 if let Some(out) = storage.as_deref_mut() {
                     out.nodes.push(NodeDescriptor {
                         kind: NodeKind::Element,
+                        has_lexical_content: false,
                         parent,
                         subtree_end: index + 1,
                         name: name_range.clone(),
@@ -466,8 +473,14 @@ fn scan(source: &str, limits: &ProgramLimits, mut storage: Option<&mut Storage>)
                 }
                 depth -= 1;
                 if let Some(out) = storage.as_deref_mut() {
-                    out.nodes[open.index].raw.end = end;
-                    out.nodes[open.index].subtree_end = stats.nodes;
+                    let close_start = raw_range(source, name)?
+                        .start
+                        .checked_sub(2)
+                        .ok_or(ErrorKind::InvalidXml)?;
+                    let node = &mut out.nodes[open.index];
+                    node.has_lexical_content = close_start > node.raw.end;
+                    node.raw.end = end;
+                    node.subtree_end = stats.nodes;
                 }
             }
             Event::Text(e) => {
@@ -489,6 +502,7 @@ fn scan(source: &str, limits: &ProgramLimits, mut storage: Option<&mut Storage>)
                 if let Some(out) = storage.as_deref_mut() {
                     out.nodes.push(NodeDescriptor {
                         kind: NodeKind::Text,
+                        has_lexical_content: false,
                         parent: Some(stack[depth - 1].as_ref().expect("text parent").index),
                         subtree_end: index + 1,
                         name: 0..0,
@@ -515,6 +529,7 @@ fn scan(source: &str, limits: &ProgramLimits, mut storage: Option<&mut Storage>)
                 if let Some(out) = storage.as_deref_mut() {
                     out.nodes.push(NodeDescriptor {
                         kind: NodeKind::Text,
+                        has_lexical_content: false,
                         parent: Some(stack[depth - 1].as_ref().expect("reference parent").index),
                         subtree_end: index + 1,
                         name: 0..0,
