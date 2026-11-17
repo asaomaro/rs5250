@@ -10,3 +10,9 @@
 
 - T3 R1 delegated: CHECK ok/FINDINGS0。31c7535以降のclosed queue scenario、先行admission/最大予約、同じReady会話とcreate/post/pre job条件の所有gate、途中停止とfinally/closeの独立、synthetic peerとroot診断境界を内部点検した。一次原典と実機事実の照合はrootが所有した
 - T3 root5観点: 要件はown QTEMPの全選択/action/wait/cleanupと完了不明、価値は任意host資産を選ばせずNode無しnative consumerを別経路比較すること、正確性は相関2..33の32要求/3cycle/3回job/RCとAPI/typed区別/実keyRemove無効、規約は識別子と本文/key/digestをRAM内だけ・原典事実を独自表現・予算/全admission・task別commit、検証品質は既知3formatと拒否6条件/初期compileとpeer誤期待の記録/22種の全exact1行動失敗/各main事前build/hash復元を確認した。live/GUI/全copy消去やT4の広いfailure matrixは合格へ補完しない
+
+- T4 R1 delegated: CHECK ok/FINDINGS0。f9e904e以降の3入口admission/共通bounded child ownerと8fault関数を内部点検し、prefixが成功して狙った最初の故障へ到達すること、raw/typedと停止後cleanup/closeが独立であることを確認した。一次原典/実測の真偽は委譲しない
+- T4 root5観点: 要件は同じ新native契約の入力・失敗・cleanup・期限・再送禁止、価値はmockの緑を任意consumer成功へ広げず実compiled mainで別経路を検査すること、正確性はfault前成功/最初の失敗/type/delivery/ReadyとClosed/確認済み所有の維持、規約は原典非同梱/非露出/対の支援共有/Node無し/finite観測/タスク別commit、検証品質はClient正選択のempty成功control・実在loopbackのaccept不在・input exact/+1・24scripted fault・19exact1行動変異/各例再build/5hash復元を確認した。150ms観測窓や2秒の有界検査を無期限保証/性能測定へ読み替えず、外部強制kill/本物のpartial-write/実機は後続留保にする
+
+- T4 R1 delegated: CHECK ok/FINDINGS0。f9e904e以降の親modと共通test process固定selector、rootのadmission4関数、author fault8関数/24scripted casesを内部点検した。製品/library/supportは最終差分に含まない。一次資料と実機照合を委譲せず、正確性と規約の射程に閉じた
+- T4 root5観点: 要件は全admission/完全JSONと停止後所有/会話/cleanup/closeの区別、価値は合成peerの成功を誤って実機成功へ拡張せず異常の最初の発生点を検証できること、正確性はvalid prefix/PCMLだけの差/分割正常・raw/typed・stale-extra・queue content/key/partial/empty・main成功後cleanup拒否と完了不明、規約はbounded secret child/no Node/新規契約/実機情報非露出/タスクcommit、検証品質は両OSの450/Node無し同450/19種exact1行動失敗/両main再build/5原文hash復元とmetadata exact keysを確認した。finite150ms不在、外部child期限、actual OS partial-writeとliveの限界をD14/verificationへ明記し、T5/親統合へ渡す

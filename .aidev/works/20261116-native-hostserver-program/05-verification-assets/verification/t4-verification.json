@@ -1,0 +1,385 @@
+{
+  "scope": "child05 T4 synthetic compiled-main cross-admission and valid-prefix mid-sequence/cleanup fault regressions. Ordinary/replay/fault/mutation counts overlap, not disjoint totals. No native live-host or actual OS partial-write success.",
+  "baseline": "f9e904e",
+  "taskcheck": {
+    "mode": "delegated",
+    "round_1_findings": 0,
+    "production_sources_changed": false
+  },
+  "new_test_functions": {
+    "author_faults": 8,
+    "root_admission": 4,
+    "total": 12
+  },
+  "source_sha256": {
+    "crates/hostserver/tests/program_probe.rs": "42436fae3b2c26328eb529585df46c183ba0c02756c9b4ebf984fa7d16fc67fe",
+    "crates/hostserver/tests/program_probe/process.rs": "6829cab30de246b315baa013d4e46b66b58fd6755e8f4f238c5743976983b8d7",
+    "crates/hostserver/tests/program_probe/admission_oracles.rs": "063f44b7614ba5f0bcb47dbbb88d06089256d3eeda7cf09fd77350377880d176",
+    "crates/hostserver/tests/program_probe/fault_tests.rs": "77c98a65bc533c3c734323d7b3952a9e96e10d86bcc6a137405791af28f23d59",
+    "crates/hostserver/tests/program_probe/fault_peer.rs": "5338e294b03253601602227a371085760cd6b9d1e241a97b59e35eae52b0d6c9"
+  },
+  "linux_final_after_mutation_restoration": {
+    "scope": "05-verification-assets T4 cross-probe admission and valid-wire mid-sequence/cleanup fault contracts; ordinary and replay are the same compiled tests, not disjoint totals",
+    "stages": [
+      {
+        "stage": "pure_examples",
+        "exit": 0
+      },
+      {
+        "stage": "pure",
+        "exit": 0,
+        "binaries": 43,
+        "passed": 305,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "pure_clippy",
+        "exit": 0
+      },
+      {
+        "stage": "fmt",
+        "exit": 0
+      },
+      {
+        "stage": "examples",
+        "exit": 0
+      },
+      {
+        "stage": "client",
+        "exit": 0,
+        "binaries": 45,
+        "passed": 450,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "clippy",
+        "exit": 0
+      },
+      {
+        "stage": "pure_check",
+        "exit": 0
+      },
+      {
+        "stage": "workspace_check",
+        "exit": 0
+      }
+    ],
+    "example_runs": [
+      {
+        "feature": "pure",
+        "exit": 0,
+        "node_free": true,
+        "result": {
+          "prepared": true,
+          "arguments": 2,
+          "frame_bytes": 71,
+          "network": false
+        }
+      },
+      {
+        "feature": "client",
+        "exit": 0,
+        "node_free": true,
+        "result": {
+          "prepared": true,
+          "arguments": 2,
+          "frame_bytes": 71,
+          "network": false
+        }
+      }
+    ],
+    "program_example_runs": [
+      {
+        "feature": "client",
+        "exit": 0,
+        "node_free": true,
+        "result": {
+          "version": 1,
+          "scenario": "self_check",
+          "ok": true,
+          "network": false,
+          "pcml_programs": 3
+        }
+      }
+    ],
+    "node_free": {
+      "executables": 45,
+      "passed": 450,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "windows_final_after_mutation_restoration": {
+    "node_free_program_example_pass": true,
+    "node_free_example_runs": [
+      "pureexamples",
+      "examples"
+    ],
+    "stages": [
+      [
+        "pureexamples",
+        "0"
+      ],
+      [
+        "pureclippy",
+        "0"
+      ],
+      [
+        "pure",
+        "0"
+      ],
+      [
+        "examples",
+        "0"
+      ],
+      [
+        "clippy",
+        "0"
+      ],
+      [
+        "client",
+        "0"
+      ]
+    ],
+    "pure": {
+      "binaries": 43,
+      "passed": 305,
+      "failed": 0,
+      "ignored": 0
+    },
+    "client": {
+      "binaries": 45,
+      "passed": 450,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free": {
+      "binaries": 45,
+      "passed": 450,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free_executables": 45
+  },
+  "mutations": {
+    "planned": 19,
+    "detected": 19,
+    "original_sha256": {
+      "crates/hostserver/examples/hostserver_program_probe/queue.rs": "0149142af6b2e532159d1ab39643329d8dc8fded325eca746740df94931380c9",
+      "crates/hostserver/examples/hostserver_program_probe/scenario.rs": "e7c3312339efbce8836d4d412c35880fc53cd13953abfce821031b30a1c63a97",
+      "crates/hostserver/examples/hostserver_program_probe.rs": "358b7418de0026f92204338e0b0af940046282a84ae4c522fe8b719a32d87004",
+      "crates/hostserver/examples/support/mod.rs": "4307b4d743a208dda164dd47a41f22c65043bd3ab13990cf7165136fdd58a594",
+      "crates/hostserver/src/client/frame.rs": "ca5c10c25a8cb63ef1a56793a22f0b4897a88cbfbe1e3b1df646312c35e9fac2"
+    },
+    "source_restored": true,
+    "cases": [
+      {
+        "mutation": "pcml_only_job_comparison_bypassed",
+        "file": "crates/hostserver/examples/hostserver_program_probe/scenario.rs",
+        "test": "fault_tests::pcml_only_job_identity_difference_is_not_hidden_by_unchanged_ordinary_job_reads",
+        "rebuilt_examples_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "partial_message_accepted",
+        "file": "crates/hostserver/examples/hostserver_program_probe/queue.rs",
+        "test": "fault_tests::valid_queue_data_text_key_partial_and_empty_mismatches_stop_main_but_permit_verified_finally",
+        "rebuilt_examples_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "raw_data_equality_ignored",
+        "file": "crates/hostserver/examples/hostserver_program_probe/queue.rs",
+        "test": "fault_tests::valid_queue_data_text_key_partial_and_empty_mismatches_stop_main_but_permit_verified_finally",
+        "rebuilt_examples_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "usable_receive_key_difference_ignored",
+        "file": "crates/hostserver/examples/hostserver_program_probe/queue.rs",
+        "test": "fault_tests::valid_queue_data_text_key_partial_and_empty_mismatches_stop_main_but_permit_verified_finally",
+        "rebuilt_examples_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "nonempty_result_treated_as_empty",
+        "file": "crates/hostserver/examples/hostserver_program_probe/queue.rs",
+        "test": "fault_tests::valid_queue_data_text_key_partial_and_empty_mismatches_stop_main_but_permit_verified_finally",
+        "rebuilt_examples_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "typed_receiver_rejection_not_recorded",
+        "file": "crates/hostserver/examples/hostserver_program_probe/queue.rs",
+        "test": "fault_tests::valid_queue_data_text_key_partial_and_empty_mismatches_stop_main_but_permit_verified_finally",
+        "rebuilt_examples_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "main_failure_skips_safe_finally",
+        "file": "crates/hostserver/examples/hostserver_program_probe/queue.rs",
+        "test": "fault_tests::valid_queue_data_text_key_partial_and_empty_mismatches_stop_main_but_permit_verified_finally",
+        "rebuilt_examples_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "cleanup_failure_ignored_after_successful_main",
+        "file": "crates/hostserver/examples/hostserver_program_probe/queue.rs",
+        "test": "fault_tests::successful_queue_main_cannot_hide_cleanup_job_refusal_delete_uncertainty_or_missing_absence_confirmation",
+        "rebuilt_examples_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "deletion_claimed_before_successful_reply",
+        "file": "crates/hostserver/examples/hostserver_program_probe/queue.rs",
+        "test": "fault_tests::successful_queue_main_cannot_hide_cleanup_job_refusal_delete_uncertainty_or_missing_absence_confirmation",
+        "rebuilt_examples_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "post_delete_absence_false_upgraded",
+        "file": "crates/hostserver/examples/hostserver_program_probe/queue.rs",
+        "test": "fault_tests::successful_queue_main_cannot_hide_cleanup_job_refusal_delete_uncertainty_or_missing_absence_confirmation",
+        "rebuilt_examples_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "early_host_wait_accepted",
+        "file": "crates/hostserver/examples/hostserver_program_probe/queue.rs",
+        "test": "fault_tests::an_early_empty_host_wait_is_not_success_even_when_the_owned_queue_is_safely_deleted",
+        "rebuilt_examples_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "operation_deadline_silently_extended_to_three_seconds",
+        "file": "crates/hostserver/examples/hostserver_program_probe.rs",
+        "test": "fault_tests::created_queue_read_stale_truncated_deadline_and_fatal_terminal_skip_unsafe_cleanup_and_never_reconnect",
+        "rebuilt_examples_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "transport_stale_correlation_misclassified_by_later_decoder",
+        "file": "crates/hostserver/src/client/frame.rs",
+        "test": "fault_tests::stale_and_queued_extra_replies_close_without_retry_after_the_next_explicit_send_may_have_occurred",
+        "rebuilt_examples_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "header_single_read_assumes_no_fragmentation",
+        "file": "crates/hostserver/src/client/frame.rs",
+        "test": "fault_tests::fragmented_headers_and_bodies_across_bootstrap_program_service_and_definition_still_succeed",
+        "rebuilt_examples_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "unpaired_surrogates_lossily_replaced",
+        "file": "crates/hostserver/examples/support/mod.rs",
+        "test": "admission_oracles::both_native_entry_points_reject_secret_container_element_and_optional_factor_shapes_before_connect",
+        "rebuilt_examples_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "shared_semantic_duplicate_gate_removed",
+        "file": "crates/hostserver/examples/support/mod.rs",
+        "test": "admission_oracles::signed_zero_trailing_documents_and_escaped_shared_duplicates_cannot_start_an_earlier_native_operation",
+        "rebuilt_examples_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "stdin_limit_lookahead_removed",
+        "file": "crates/hostserver/examples/support/mod.rs",
+        "test": "admission_oracles::program_input_exact_limit_is_admitted_but_one_additional_whitespace_byte_never_connects",
+        "rebuilt_examples_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "unlisted_top_level_metadata_exposed",
+        "file": "crates/hostserver/examples/hostserver_program_probe/queue.rs",
+        "test": "fault_tests::valid_queue_data_text_key_partial_and_empty_mismatches_stop_main_but_permit_verified_finally",
+        "rebuilt_examples_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "unlisted_failure_metadata_exposed",
+        "file": "crates/hostserver/examples/support/mod.rs",
+        "test": "fault_tests::stale_and_queued_extra_replies_close_without_retry_after_the_next_explicit_send_may_have_occurred",
+        "rebuilt_examples_exit": 0,
+        "exit": 101,
+        "behavioral_test_failed": true
+      }
+    ]
+  },
+  "scripted_fault_modes": {
+    "readonly": 7,
+    "queue": 17,
+    "total": 24,
+    "separate_from_test_function_counts": true
+  },
+  "admission_contracts": [
+    "Both compiled client and program entry points; program read_only and queue routes share the same invalid shape data and bounded child runner.",
+    "An empty-operation client positive control proves the generic binary selector really invokes the client schema.",
+    "Credential/factor primitive, object, array element, unsigned numeric and UTF16 failures do not start an earlier valid attributes operation. Password/factor NUL or empty validity is not guessed.",
+    "Host/CA/ports/security/timeout container errors, signed zero, decoded duplicate member names and trailing JSON are refused with exact fixed bytes and no listener accept.",
+    "Program inputs exactly1048576 bytes reach a silent owned peer and time out;1048577 including one whitespace byte is refused before connecting. Queue bootstrap failure claims no creation/cleanup."
+  ],
+  "fault_contracts": [
+    "Only the PCML job identity differs while ordinary job reads remain valid.",
+    "Mid-sequence program wire EOF and definition raw/typed faults remain different dispositions and deliveries.",
+    "Stale and queued-extra correlation errors close; queued-extra is discovered after the next explicit send may already have effects.",
+    "Fragmented headers and bodies across bootstrap/program/service/definition succeed.",
+    "Valid Data-versus-Text, trailing logical-zero body, partial flag, usable-key and nonempty-versus-empty mismatches stop the main flow and still permit verified same-job finally cleanup.",
+    "A completed main flow cannot hide cleanup job API/host refusal, delete host refusal or incomplete terminal, or missing post-delete absence.",
+    "Created-queue stale/truncated/deadline/fatal reads close without unsafe cleanup.",
+    "An immediate empty host wait is rejected even when verified cleanup succeeds.",
+    "Receipt top/nested/step keys are exact and common raw/secret identifier canaries are absent; T5 owns full type/enum schema validation."
+  ],
+  "measurement_sanity": {
+    "second_accept_observation_ms_per_listener": 150,
+    "listeners": [
+      "signon",
+      "command"
+    ],
+    "window_begins": "after the sole conversation handler terminates",
+    "read_deadline_ms": 250,
+    "compiled_process_and_bootstrap_upper_ms": 2000,
+    "peer_join_window_excluded_from_deadline_measurement": true,
+    "deadline_three_second_mutation_failed_at_elapsed_assertion": true,
+    "fragmentation": "scheduler-visible single header bytes and bounded body chunks; not an actual OS partial-write proof",
+    "stale_mutation": "removing transport correlation guard is still rejected by a later decoder but changes the fixed error from correlation_mismatch to invalid_frame; no stale acceptance claimed"
+  },
+  "initial_corrections": [
+    "Before first execution, root applied the existing D7 Windows fact: accepted stream explicitly blocking after a nonblocking listener.",
+    "Two test-only clippy findings corrected without suppressions: remove needless unit block and use u32::is_multiple_of. No behavioral defect claimed."
+  ],
+  "limitations": [
+    "No native-host execution, actual host data, Windows GUI, remote-job termination acknowledgment or permanent reconnect absence proof in this task.",
+    "Fault listeners observe both bootstrap/service endpoints in finite windows; EOF/reset/abort/broken-pipe count as closure, timeout/application bytes do not.",
+    "External process kill and its possibly-sent remote outcome require the T5 harness; ordinary library cancellation guards are existing package tests.",
+    "All-copy erasure/OOM/immediate synchronous CPU preemption guarantees are excluded."
+  ],
+  "unplanned_lookups": {
+    "root": 2,
+    "author": 0,
+    "coding_cumulative": 5
+  }
+}

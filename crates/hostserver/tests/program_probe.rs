@@ -190,3 +190,8 @@ fn first_host_api_typed_and_conversation_failures_stop_the_suite_and_keep_close_
 mod queue_oracles;
 #[path = "program_probe/queue_tests.rs"]
 mod queue_tests;
+
+#[path = "program_probe/admission_oracles.rs"]
+mod admission_oracles;
+#[path = "program_probe/fault_tests.rs"]
+mod fault_tests;

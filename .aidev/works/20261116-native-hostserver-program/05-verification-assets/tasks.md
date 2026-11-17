@@ -39,7 +39,7 @@ rootは意味ある変異を直列に行い、compiler拒否でなく実際の�
       対象: `examples/hostserver_program_probe`の新規queue child、`tests/program_probe`のqueue peer、既存`program::message_queue`/`client::command`公開入口（必要な内部回帰だけ） — research L2/L3/L4/L5/F17、architecture C7/C9、子03のqueue/CL/definition契約
       依存: T2
       AC: AC1, AC2, AC3, AC5, AC6
-- [ ] T4: 新probeと既存native例をまたぐblackbox/横断失敗回帰を補強する。late invalid入力の全admission、secret/rawの非露出、容量上限、host拒否/typed拒否後の会話、古い/余分/分割/不足frame、期限と途中失敗、cleanup未完の表示、相関/要求数/再送無しを他の拒否に隠れないfixtureで反証する。必要な補正は同じownerへ最小変更し共有規則を独立点検する
+- [x] T4: 新probeと既存native例をまたぐblackbox/横断失敗回帰を補強する。late invalid入力の全admission、secret/rawの非露出、容量上限、host拒否/typed拒否後の会話、古い/余分/分割/不足frame、期限と途中失敗、cleanup未完の表示、相関/要求数/再送無しを他の拒否に隠れないfixtureで反証する。必要な補正は同じownerへ最小変更し共有規則を独立点検する
       対象: `crates/hostserver/tests/{client_probe,program_probe}.rs`と新規private fixture modules、`examples/support`/program probeの該当owner — architecture 検証方針/C9、子02〜04 test-resultのconsumer/compiled probe留保、research L8/L9/L10
       依存: T3
       AC: AC2, AC3, AC4, AC5, AC6

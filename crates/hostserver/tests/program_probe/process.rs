@@ -13,12 +13,18 @@ use std::{
 };
 const OUTPUT_LIMIT: usize = 65_536;
 
-/// Locate only the prebuilt native example beside this test artifact.
-fn binary() -> PathBuf {
-    let name = if cfg!(windows) {
-        "hostserver_program_probe.exe"
-    } else {
-        "hostserver_program_probe"
+#[derive(Clone, Copy)]
+pub(super) enum Probe {
+    Client,
+    Program,
+}
+/// Locate only one of the two prebuilt native examples beside this test artifact.
+fn binary(probe: Probe) -> PathBuf {
+    let name = match (probe, cfg!(windows)) {
+        (Probe::Client, true) => "hostserver_client_probe.exe",
+        (Probe::Client, false) => "hostserver_client_probe",
+        (Probe::Program, true) => "hostserver_program_probe.exe",
+        (Probe::Program, false) => "hostserver_program_probe",
     };
     let current = std::env::current_exe().unwrap();
     for parent in current.ancestors().skip(1) {
@@ -84,8 +90,17 @@ pub(super) struct Output {
 }
 /// Keep stdin open for the invalid-argument case to prove rejection happens before any read.
 pub(super) fn run_bytes(input: Vec<u8>, args: &[&str], hold_stdin: bool) -> Output {
+    run_probe_bytes(Probe::Program, input, args, hold_stdin)
+}
+/// Cross-probe admission tests use the same bounded child owner without changing either production schema.
+pub(super) fn run_probe_bytes(
+    probe: Probe,
+    input: Vec<u8>,
+    args: &[&str],
+    hold_stdin: bool,
+) -> Output {
     let directory = Directory::new();
-    let mut command = Command::new(binary());
+    let mut command = Command::new(binary(probe));
     command
         .args(args)
         .current_dir(&directory.0)

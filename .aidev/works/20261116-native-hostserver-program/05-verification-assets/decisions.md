@@ -71,3 +71,15 @@
 - 検証: author peer3関数/予約1、root独立診断2関数（既知3format＋拒否6条件）の新規計6関数。未知診断/未知尾部は既存CommandClient規則でClosedとなりEndJob無し、それ以外の完結した拒否は正常local close可能という差も検査する。送信API拒否後の安全finally、post/pre job不一致、作成未確認とwait timeoutは別case
 - 反証: 22種類を各main再build後にexact1行動失敗で検出し、原文SHA256一致で復元した。削除target、sender program、error初期値、recipient数、payload、受信CCSID/Data/選択/action/key、診断ID/codec/RC、job同一性/未確認、main失敗とcleanup成功の区別、予約32stepを個別に壊す。compile拒否/lint/初期peer失敗は検出数へ混ぜない
 - 影響: 独立taskcheck R1指摘0。通常行列/Node無しと意味変異の件数を合算しない。最終両OS検証とverification/t3-verification.json、strict/秘密検査/local commit/clean確認後にT4へ進み、広い内容不一致/cleanup失敗/分割等は後続へ明示する。追加探索はroot2/author0/coding累計3
+
+## D13: T4は同じchild ownerから両native入口の全admissionを検査する
+- 背景: T1/T2には個別入口のschema境界があり、T3追加queueを含む新consumerの対同期をT4で確認する。rootは既存test用process ownerへ固定Probe enumだけを足し、client/readonly/queueの3経路を同じbounded stdin/stdout/cwd/no-tools ownerで起動する。製品request/config/compatibility parserは増やさない
+- 決定: late credentialとoptional factorの容器/要素、config/ports等の容器、escaped duplicate/signed zero/trailing documentを、実在するown loopback listenerが一度もacceptしないことと固定拒否JSONで検査する。programの入力上限ちょうどはsilent peerのnetwork timeoutまで進み、+1 whitespaceだけは通信前に拒否する。単なる失敗終了だけで事前検査と見なさない
+- 原物: Password::newは最大128 UTF16だけを検査し、空やNULをschema不正と決め付けない。AdditionalFactor::newもempty/4096byte上限でありNUL禁止とは書いていない。rootは実auth/credentials ownerへ1回追加探索し、この事実を見て共有invalid matrixからNULを除外した。invalid surrogateと型/整数範囲は各自の境界として残す
+- 影響: rootはadmission_oracles/process/親mod、authorはfault_tests/fault_peer（必要時queue fixture）のみを編集し、Cargo/fmtはsource freeze後に直列で行う。raw/typed/cleanup異常とsecond accept不在の有限観測はauthor側、原典/OS/変異/記録/commitはroot。T4 root追加探索は現1、coding累計は現4
+
+## D14: T4はraw/typed/所有/閉鎖を別の反証条件として残す
+- 決定: author8関数/readonly7＋queue17の24scripted cases、root4関数の3入口admissionを追加する。PCML jobだけのidentity差、正常fragmentation、raw途中断/typed解釈拒否/stale/queued-extra、Data/Text/partial/key/empty、作成確認後の期限/fatal、main成功後のjob拒否/delete拒否・不足/削除後不在未確認を、故障前prefixと最初の失敗stepが一致することから検査する。top/nested/stepのexact keyと数値/固定分類以外を出さない点も確認するが、全型/enum schema validatorはT5へ残す
+- 計器: nonblocking listenerからacceptしたstreamはD7の既知Windows事実に従いblockingを明示する。stale未読dataを持つ閉鎖ではEOFの他RST/abort/broken-pipeを許す一方、timeout/通常dataを閉鎖へ見なさない。signon/serviceのsecond acceptは各150msの有限窓で観測し、無期限の不在証明とは書かない。queued-extraは次の明示要求が送られた後に発見し得るので、未送信や副作用無しへ丸めない
+- 期限/反証: 250msのReadDeadlineはprocess起動とbootstrap込み2秒未満、joinの観測窓は別に検査する。19種類をmain二つの事前build後exact1行動失敗で検出し5原文hashを復元した。期限を3秒へ延ばす変異は実際に2秒上限で落ち、staleのtransport相関照合を外す変異は後段も拒否するがinvalid_frameへ分類が変わることを検出した（staleが成功したとは書かない）。その他はPCML identity、内容/key/partial/empty、typed拒否記録、finally/cleanup/削除/不在、早すぎるwait、fragmented read、lossy UTF16、duplicate、stdin lookahead、未知metadata fieldを壊す
+- 影響: 独立taskcheck R1指摘0。初期unused-unit/u32-multipleのclippy2件はtest表現のみ補正し、compile/行動反証へ数えない。製品/library/support/既存queue fixtureの最終差分は無い。auth/credentials ownerとtransport frame ownerへのroot追加探索2、author0、coding累計5。最終両OS検証とverification/t4-verification.json、strict/秘密検査/local commit/clean後T5へ進む。native host/GUI/実OSのpartial-write/synchronous即時中断はこのtaskでは未確認
