@@ -40,3 +40,11 @@ must=0、should=0、nit=1。独立reviewerの指摘0とrootのnit1を区別す�
 - T7 R1 delegated: CHECK ok/FINDINGS0。RTVJOBAのempty typed CLとCPD0031否定control、metadata/相関/送信順、既知3format/7拒否条件、Python語彙のstep限定、出力予約と公開境界を内部点検した。rootはSource2経路2fresh/native両OS2freshを別に所有する
 - T7 root5観点: 要件は通常CHKOBJ成功＋typed取得/構築/送信/既知拒否/会話再利用、価値は未対応Depを無視せず実際のconsumerを検査すること、正確性は任意拒否の成功補完無し/最終jobとclose/失敗準備のInput行、規約は原典非同梱/秘密RAM/未知条件維持/Sourceとnativeの別証拠、検証品質は3format＋7負例/10exact1行動変異/2hash復元/452と21の両OS・Node無し・実機結果を確認した。typed CL業務成功は未確認を保つ。正式R1の同値定数nitは当owner変更に合わせて解消した
 - 全7task cross R2 delegated: CHECK ok/FINDINGS0。source不変のT1〜T6とT7に跨がるadmission/consumer/step/receipt/予算/early-return/cleanup/closeの取り残しを点検した。正式R2 reviewとは別ゲートである
+
+## 正式レビュー R2
+
+対象はR1後の確定T7差分`f2fa6f4..fe744c9`と正式test R2。独立した内部reviewで正確性・保守性を再読しCHECK ok/FINDINGS0。cross/taskcheckの結果で正式レビューを代替していない。477file source hashを固定し、工程記録以外の変更は無い。
+
+root5観点: 要件はcoverage AC7/7・gap0・no_ac0（T7追加でtask_rows39、設計/ACのscopeは不変）、価値は新規native consumerの実行・host拒否・closeを検査し旧互換や未知条件無視を作らないこと、正確性は当stepの既知ID/Supported/非zeroRC/Ready/cached/ReplyReceivedと最終job/local close、規約は原典事実のみ・秘密RAM・task別local commit・未確認を明示すること、保守性/検証品質はproducer/validator/peer/公開手順の同期・452/21の両OS/10変異/復元/Source別経路とnative両OS反復を確認した。actual IDをreceiptへ公開せず、受理結果だけを閉metadataで残す。
+
+R1 nitの同値定数二重定義はT7で解消済み。新たなmust/should/nitは0件、work通算はmust0/should0/nit1（解消済み）とする。typed CL業務成功、親Source full/queue/全workspace/GUIは未確認を保ち、今回の確認へ補完しない。walkthroughを新controlと保証範囲へ同期し、子review後は親統合testを再開する。
