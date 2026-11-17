@@ -304,6 +304,10 @@ pub struct RetentionLease {
     entries: u64,
 }
 impl RetentionLease {
+    /// Inspect admitted bytes including entry overhead without permitting early release.
+    pub(crate) const fn charged_bytes(&self) -> u64 {
+        self.charged
+    }
     /// Admit extra retained storage only; the charge never decreases before Drop.
     /// Caller must already have precharged requested capacity before invoking an allocator.
     pub fn grow(&mut self, additional: usize) -> Result<()> {
@@ -483,6 +487,10 @@ pub struct OperationWork<'a> {
     frames: u64,
 }
 impl OperationWork<'_> {
+    /// Borrow immutable policy for pure value admission without constructing a second work domain.
+    pub fn limits(&self) -> &DatabaseLimits {
+        &self.session.identity.limits
+    }
     /// Inspect operation work and admitted frame count.
     pub const fn used(&self) -> (u64, u64) {
         (self.used, self.frames)

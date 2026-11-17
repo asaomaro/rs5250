@@ -1,0 +1,36 @@
+{
+  "scope": "root serial T3 numeric mutations of frozen source; synthetic tests only",
+  "mutations": [
+    {
+      "mutation": "integer_scale_lost",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "float_nan_payload_canonicalized",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "emit_work_admission_removed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "decimal_spare_capacity_ignored",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "negative_scale_clamped",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "float_metadata_forced_to_zero",
+      "exit": 101,
+      "runtime_test_failure": true
+    }
+  ],
+  "source_restored": true
+}

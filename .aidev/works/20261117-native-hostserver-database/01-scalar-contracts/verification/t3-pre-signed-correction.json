@@ -1,0 +1,61 @@
+{
+  "scope": "T3 pre-signed-metadata-correction snapshot; ordinary tests passed but root primary check found signed metadata field mismatch; not final T3 acceptance",
+  "linux_targeted": {
+    "binaries": 2,
+    "passed": 20,
+    "failed": 0,
+    "ignored": 0
+  },
+  "windows_stages": [
+    {
+      "stage": "default",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "default",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "clippy",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "clippy",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "doc",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "doc",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "nodefree",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "nodefree_replay",
+        "binaries": 2,
+        "exit": 0,
+        "node_tools_unavailable": true
+      },
+      "ok": true
+    }
+  ],
+  "root_primary_finding": "original/extended/super metadata precision and scale use signed16 getters; current u16 API needs correction",
+  "final_snapshot_verified": false,
+  "windows_targeted": {
+    "binaries": 2,
+    "passed": 20,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "scope": "Initial Source signed metadata helper stopped at first failed run; coarse failure unclassified; no two-fresh success claim",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "exit": 1,
+      "stderr_empty": false,
+      "ok": false,
+      "closed_metadata": null
+    }
+  ]
+}

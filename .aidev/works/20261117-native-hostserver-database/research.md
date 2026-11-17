@@ -251,6 +251,24 @@ rootがactual DataStreamCompression.compressRLEInternal/decompressRLEInternalと
 
 designの既定方針を検討した際、rootがactual JDPropertiesのTRUE_AUTO_COMMIT文字列`true autocommit`とConnectionImpl.setPropertiesのmode選択/getNewAutoCommitSupportを再度直読した。新規Source会話に同property=trueを明示した`verification/source-true-autocommit.json`は2freshともinternal mode2/getAutoCommit true、定数VALUES42の行/EOF、local closeが一致しexit0/stderr空だった。mode1からの自動fallbackや同会話での再実行は無い。mode2の設定とread-only利用の別経路追加であり、logged表rollback/transaction行復元/locatorのtransaction寿命/native SQL成功を証明しない。研究承認後、設計中の補足観測として追加した。
 
+### F39: binary整数/floatのwire precisionはJDBC表示桁数の固定条件ではない
+
+T3のdescriptor実装時、rootがactual DBDataFormat.getFieldSQLType/Length/Precision/Scale、SQLDataFactoryの該当case、SQLSmallint/Integer/Bigint/Real/Doubleのraw変換とBinaryConverterを開き直した。factoryはSmallint/Integerへscaleを渡すがprecisionを使わず、Bigintはprecision/scaleを渡さず、floatはlength4でReal/他でDoubleを選びprecisionを使わない。nativeはfloatの未知widthを推測でDoubleへせず4/8へ検査する。
+
+`verification/source-numeric-metadata.json`はSourceの明示RPB create ack→定数7 CASTのprepare-describe→RPB delete ack/local closeを新JVM2回で確認した。queryの実execute/fetch、native SQL成功ではない。SQLType/length/precision/scaleは順にSMALLINT 500/2/4/0、INTEGER 496/4/9/0、BIGINT 492/8/19/0、REAL 480/4/24/0、DOUBLE 480/8/53/0、DECIMAL 484/5/9/3、NUMERIC 488/9/9/3で一致し、全CCSIDは0。descriptor位置/数値だけを保存し、raw/値/相関/RPBや実識別子はRAMだけ。
+
+整数precisionを5/10/19、floatをprecision0と固定する未実装案は、この実機結果と原典に反するため採らない。binary数値はwire precisionを保持し、decimalの桁数制約として適用しない。整数のunscaled+scale保持はF29の情報欠落回避を維持する。Decimalのprecision1..63/scale/幅は別の有効条件。Source同様にmetadataを使わないことと、情報自体を捨てることを混同しない。全host/全metadata値を測定した意味ではない。
+
+### F40: precision/scaleはsigned16、CCSIDはunsigned16であり別の型で保持する
+
+rootがactual DBOriginalDataFormat/DBExtendedDataFormat/DBSuperExtendedDataFormatのgetFieldScale/getFieldPrecisionとBinaryConverter.byteArrayToShortを直読した。いずれもsigned shortとして返し、同じformatのgetFieldCCSIDだけはunsigned shortを使う。OriginalのgetFieldLengthもsigned16、Extended/Superの長さはsigned32 getterである。物理2/4byte幅と符号の意味を混ぜず、負長は後続parserで有効長へ正規化しない。
+
+`verification/source-signed-metadata.json`は有効なcount1/record4/型497/field幅4のsynthetic formatをorigin7に置き、3形式のprecision -1/scale -2とsigned min/max、CCSID65535の違いをactual getterで2fresh確認した。actual SQLInteger scale=-2もsynthetic raw12345を除算せずgetBigDecimal/reencodeすることを確認。network無しであり、負metadataが実ホストから届く条件/意味やnative SQL成功は未確認。
+
+初回helperはcoarse失敗で原因未分類のまま停止した（source-signed-metadata-initial-incomplete.json）。rootがSuperのsetFieldScale/Precisionはwriteせずlogだけのstubと確認し、計測をraw getter入力に限定した。その後のgetterのみ/count未検査fixtureは別にsource-signed-metadata-getters-only.jsonへ残し、上記最終2freshはcount/record/field幅も検査した。stride全域の新規検証とは主張せず、F14の別fixtureと区別する。
+
+rootもT3 authorへ一度u16保持を指示していたが、この原典/別観測で破棄した。新nativeはsigned metadataをi16で保持してraw変換で算術をせず、Decimalの非負precision/scaleだけchecked変換して扱う。負の整数scaleを巨大な正のscaleへ変換したり、負のopaque値を0へ補完しない。
+
 ## 問いへの回答と残る検証境界
 
 | 問い | 確認結果 / design入力 | 未確認 / 後続での扱い |

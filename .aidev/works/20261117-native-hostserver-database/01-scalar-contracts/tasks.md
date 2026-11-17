@@ -30,8 +30,8 @@ T1は既存Program/CL/PCMLの通常fixture全体と直接numeric fixture、T2〜
       対象: 新規`crates/hostserver/src/database/{mod,error,limits}.rs`、既存`secret::SecretBytes`参照 — 親research A4/F16、architecture C2
       依存: T1
       AC: AC1, AC6
-- [ ] T3: ScalarType/ValueDescriptorとexact整数scale/floatbits/packed/zonedのnative SQL値・count/encode/decodeを実装する。NULLやLOCを整数へ押し込まず、丸め/切捨て無し、呼出し側bufferの原子的出力を検証する
-      対象: 新規`database/value.rs`と値回帰 — 親research F14/F22/F23/F29/F34、architecture C1/C4
+- [x] T3: ScalarType/ValueDescriptorとexact整数scale/floatbits/packed/zonedのnative SQL値・count/encode/decodeを実装する。NULLやLOCを整数へ押し込まず、丸め/切捨て無し、呼出し側bufferの原子的出力を検証する
+      対象: 新規`database/value.rs`と値回帰、`database/limits.rs::{OperationWork::limits,RetentionLease::charged_bytes}` — 親research F14/F22/F23/F29/F34/F39、architecture C1/C2/C4
       依存: T2
       AC: AC1, AC3, AC6
 - [ ] T4: descriptor駆動のText/Binary/Boolean/inline LOB値をstrict codecと予算へ結び、prefix bytes/2byte units、固定padding保持、不正値/未対応CCSID、count/emitの境界を実装・検証する

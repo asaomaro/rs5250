@@ -1,0 +1,167 @@
+{
+  "scope": "Source numeric descriptor metadata from seven constant CAST expressions with explicit RPB create/delete acknowledgements in two fresh JVMs. Prepare-only, no native SQL success claim.",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "ok": true,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "database_numeric_metadata",
+          "ok": true,
+          "native_sql_verified": false,
+          "fields": [
+            {
+              "slot": 1,
+              "sql_type": 500,
+              "length": 2,
+              "precision": 4,
+              "scale": 0,
+              "ccsid": 0
+            },
+            {
+              "slot": 2,
+              "sql_type": 496,
+              "length": 4,
+              "precision": 9,
+              "scale": 0,
+              "ccsid": 0
+            },
+            {
+              "slot": 3,
+              "sql_type": 492,
+              "length": 8,
+              "precision": 19,
+              "scale": 0,
+              "ccsid": 0
+            },
+            {
+              "slot": 4,
+              "sql_type": 480,
+              "length": 4,
+              "precision": 24,
+              "scale": 0,
+              "ccsid": 0
+            },
+            {
+              "slot": 5,
+              "sql_type": 480,
+              "length": 8,
+              "precision": 53,
+              "scale": 0,
+              "ccsid": 0
+            },
+            {
+              "slot": 6,
+              "sql_type": 484,
+              "length": 5,
+              "precision": 9,
+              "scale": 3,
+              "ccsid": 0
+            },
+            {
+              "slot": 7,
+              "sql_type": 488,
+              "length": 9,
+              "precision": 9,
+              "scale": 3,
+              "ccsid": 0
+            }
+          ]
+        },
+        {
+          "kind": "numeric_metadata_cleanup",
+          "creation_confirmed": true,
+          "rpb_delete_reply_success": true,
+          "remote_unknown": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "fresh_run": 2,
+      "ok": true,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "database_numeric_metadata",
+          "ok": true,
+          "native_sql_verified": false,
+          "fields": [
+            {
+              "slot": 1,
+              "sql_type": 500,
+              "length": 2,
+              "precision": 4,
+              "scale": 0,
+              "ccsid": 0
+            },
+            {
+              "slot": 2,
+              "sql_type": 496,
+              "length": 4,
+              "precision": 9,
+              "scale": 0,
+              "ccsid": 0
+            },
+            {
+              "slot": 3,
+              "sql_type": 492,
+              "length": 8,
+              "precision": 19,
+              "scale": 0,
+              "ccsid": 0
+            },
+            {
+              "slot": 4,
+              "sql_type": 480,
+              "length": 4,
+              "precision": 24,
+              "scale": 0,
+              "ccsid": 0
+            },
+            {
+              "slot": 5,
+              "sql_type": 480,
+              "length": 8,
+              "precision": 53,
+              "scale": 0,
+              "ccsid": 0
+            },
+            {
+              "slot": 6,
+              "sql_type": 484,
+              "length": 5,
+              "precision": 9,
+              "scale": 3,
+              "ccsid": 0
+            },
+            {
+              "slot": 7,
+              "sql_type": 488,
+              "length": 9,
+              "precision": 9,
+              "scale": 3,
+              "ccsid": 0
+            }
+          ]
+        },
+        {
+          "kind": "numeric_metadata_cleanup",
+          "creation_confirmed": true,
+          "rpb_delete_reply_success": true,
+          "remote_unknown": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

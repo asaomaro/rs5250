@@ -1,0 +1,49 @@
+{
+  "scope": "Source synthetic signed metadata getters and negative-scale integer in two fresh JVMs; no host negative-metadata or native SQL claim",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "exit": 0,
+      "stderr_empty": true,
+      "ok": true,
+      "closed_metadata": {
+        "ok": true,
+        "network_used": false,
+        "nonzero_origin": 7,
+        "format_variants": 3,
+        "format_count_record_and_field_width_validated": true,
+        "precision_negative_one_preserved": true,
+        "scale_negative_two_preserved": true,
+        "scale_signed_min_preserved": true,
+        "precision_signed_max_preserved": true,
+        "ccsid_unsigned_65535_preserved": true,
+        "source_integer_negative_scale_does_not_apply_arithmetic": true,
+        "source_integer_raw_roundtrip_exact": true,
+        "negative_metadata_seen_on_host": false,
+        "native_sql_verified": false
+      }
+    },
+    {
+      "fresh_run": 2,
+      "exit": 0,
+      "stderr_empty": true,
+      "ok": true,
+      "closed_metadata": {
+        "ok": true,
+        "network_used": false,
+        "nonzero_origin": 7,
+        "format_variants": 3,
+        "format_count_record_and_field_width_validated": true,
+        "precision_negative_one_preserved": true,
+        "scale_negative_two_preserved": true,
+        "scale_signed_min_preserved": true,
+        "precision_signed_max_preserved": true,
+        "ccsid_unsigned_65535_preserved": true,
+        "source_integer_negative_scale_does_not_apply_arithmetic": true,
+        "source_integer_raw_roundtrip_exact": true,
+        "negative_metadata_seen_on_host": false,
+        "native_sql_verified": false
+      }
+    }
+  ]
+}

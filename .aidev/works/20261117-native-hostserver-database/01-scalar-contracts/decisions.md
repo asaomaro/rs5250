@@ -32,3 +32,29 @@
 - 訂正: commentaryで集計前に12件と説明したが、実logはlib11＋target9＝20であり次commentaryで訂正。初稿19件は別receiptのまま。計測を推測で補完しない
 - 決定: 子T2だけ完了とし、strict/明示stage/秘密scan/local commit/clean後にT3のexact SQL数値/descriptorへ進む。全package/workspace/SQL liveは本taskの範囲外として親に残す
 - 手順: R1 start後にrootがformatだけを当て、委譲前からソース固定で点検を受けた。R2はfmt完了後にstartし全差分を再点検。最後のfmt checkのsession終了確認がWindows起動より後になったため、以後は返却runningを完了と扱わず確認してから次Cargoを始める。source変異/編集とCargoは重ねていない
+
+## D6: T3のbinary数値precisionを表示桁数で拒否する案を破棄する
+
+- 背景/証拠: T3 authorの未実装案はinteger precision5/10/19、float precision0固定だった。rootが原典factory/raw変換を再直読し、定数CAST7列のprepare-onlyをSource2freshで測定した（親research F39/verification/source-numeric-metadata.json）
+- 決定: binary整数/floatはwire precisionをopaque metadataとして保持し、decimal桁数制約へ使わない。widthはinteger2/4/8とfloat4/8を厳密検査、integer scaleも別に保持して除算/丸め/切捨てしない。Decimalだけはprecision/scaleとwire幅を検査する
+- 破棄: ~~integer precision5/10/19・float precision0を通常metadataの受理必須値にする~~。実機4/9/19・24/53と原典の未使用事実が反証した。コードへ入れる前に止め、未測定値へ断定を広げない
+- 影響: 実7shapeと整数最大値の合成oracleを通常試験へ足す。Source prepare/cleanup成功をnative execute/fetchへ読み替えず、receipt scopeを限定して保存する
+
+## D7: T3の最初の値consumerへimmutable予算参照を渡す
+
+- 背景: 新SqlValueは同じOperationWorkのlimitsを参照し、同じRetentionLeaseの実課金を後続admissionへ提示する必要があった
+- 決定: limits.rsへimmutable `OperationWork::limits`とcrate-private `RetentionLease::charged_bytes`の2accessorだけを追加した。policyを複製せず、release/所有抽出/Cloneは追加しない
+- 影響: T3の対象アンカーにlimits.rsを追加して独立taskcheckへ含めた。想定外のproducer API探索としてcodingのunplanned_lookupsを1件計上する。元のpolicy/課金規則は不変。整数/float metadataの判断はD6/F39へ辿る
+
+## D8: root一次照合でu16 metadata案を破棄し、signed16を保持する
+
+- 背景: T3 R1内部点検0、初稿両OS試験/変異等は成功したが、rootがformat getter本体を追加直読しprecision/scaleがsigned16、CCSIDだけunsigned16と確認した（親research F40）。最初のrootのu16指示は誤りだった
+- 決定: ~~precision/scaleをu16 opaque metadataとして保持する~~。i16へ変更して負metadataも符号を維持し、Decimalのみchecked非負/桁63制約を使う。整数/float raw codecではmetadataから勝手に算術や表示を推定しない
+- 証拠: Source actual3format/raw getter・負scale SQLIntegerをsynthetic2freshで確認。初回coarse失敗、getterのみ弱いfixture、header count/record/field幅検査を足した最終fixtureを区別し、実ホストの負metadata到来を主張しない。旧成功行列はt3-pre-signed-correction.jsonへ分離した
+- 影響: T3のvalue/ValueRef/constructor/descriptorとnegative/MIN/MAX fixtureを訂正し、型ルール書換えとしてR2全差分点検/両OS/変異/Node無しを再実施する。root一次指摘はdelegated findingsへ後付けで混ぜない。F39の実7positive shapeは不変
+
+## D9: signed化後のT3を検証し、T4へ渡す
+
+- 証拠: verification/t3-{linux,windows,mutations}.jsonとt3-checks.md。両OS対象21/同2成果物Node無し21、doc6、client全target lint/type、fmtが成功。signed化後のruntime変異6件/完全復元/関連試験再成功、TaskR2全差分0件
+- 決定: 子T3だけ完了。D6/D8の原典訂正とSource2fresh scope、初稿成功/Source弱いfixture/失敗の別記録を保持する。strict/明示stage/秘密scan/local commit/clean成功後にT4へ進む
+- 影響: public値はunscaled+signed scale/floatbits/Decimalを保持し旧Node型/aliasを持たない。後続text/Boolean/inline LOBと日時/NULL、wire/consumerは未実装。全体のSQL完了を主張しない
