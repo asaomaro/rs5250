@@ -107,3 +107,37 @@
 - 決定: researchを完了しdesignへ進む。native SQL実装成功、logged表rollback、pure SQL中断、複数result/output marker、全host版/型/圧縮、mixed CLOB任意位置writeは未確認のまま明示する。Sourceのfree正常returnや取消API returnを効果の証拠へしない
 - 理由・代替案: 安全な専有資産の範囲を超えて共有table/他job/実libraryを推測して調査を延長しない。未対応を明示する新規API、所有loopbackと後続native安全liveで検証可能な構造を設計する
 - 影響: 研究receiptはJava/ACSを通常testへ持ち込まない。製品コード未変更、programのWindows GUI保留も維持。designはユーザー指示のサブエージェント対抗レビューとformal doccheckを通す
+
+## D17: 接続ownerと世代付き資源台帳を採り、値の共有は最小の数値核へ限定する
+
+- 選択肢: statementが接続を消費する直列型、常駐actor、Databaseが接続を所有し封印tokenで資源を指定する台帳
+- 決定: 第3案。複数statement/result/input/output LOBを同一会話へ結び、ネットワーク操作は常にDatabaseの排他的borrowで直列化する。token Dropで暗黙のasync cleanupをしない。台帳がownerで、明示closeと会話closeで回収する
+- 理由: 接続消費型では複数result/LOB操作が過剰に制限され、actorはpure/任意clientの境界と取消の理解を複雑にする。封印token/世代/容量/明示cleanupなら通常owned loopbackで寿命を反証できる
+- 共有: Decimalとpacked/zonedの厳密数値核だけをhostserver::numericへ移し、Program/SQLから直参照する。Program Value/ProgramLimitsのSQL流用・再輸出aliasは置かない
+- 承認: full×autonomous/humanGates無し。方針を先に記録し、成果物と共にCLI design approveで受ける。人間の承認済みとは記録しない
+
+## D18: 取消は明示control接続と操作世代に限定し、曖昧な遅延取消後の再利用を禁止する
+
+- 選択肢: 共有接続への割込みwrite、資格情報を保持した自動control再接続、caller提供の認証済み専用control
+- 決定: 第3案。targetと同じClient準備context由来・同peer/Database serviceのcontrolだけを消費し、target job IDは封印ticket内でのみ保有する。操作開始/取消lease/終了を同じ小さな同期gateで調停する。wire write/await中にmutexを保持しない
+- 理由: 旧操作のticketが次操作を取り消すraceを防ぐ。controlの送信後timeout/dropはtargetを再利用禁止にし、sourceのAPI returnを中断完了へしない。再認証/再実行/別接続cleanupはしない
+- 影響: 共通Client/Connectionにcrate-private準備context identityが必要。cloneした同Clientは同context、別prepareは別context。これは認証/認可の代替ではなく誤送信の局所防止。詳細/状態をdesign/architectureで固定する
+
+## D19: design対抗点検R1でLOCの受渡しと未対応statement kindを閉じる
+
+- 指摘: must2件。LOCのpublic result/bindingからread/writeへ渡す型経路が欠落し、Set/Connectionの実行契約が不明だった。CLI doccheck report design --findings 2を修正前に記録した
+- 対応: ResultCellのOutputLobTokenとBindingのInputLobTokenを追加し、pure内部LOCから台帳へのhandoff/課金/型・親一致を明示。Set/Connectionはprepare以前のUnsupported/NotSentとし、typed設定APIだけを対応する
+- 根拠/影響: design「pure値・結果」。原典と実機の照合ではなく、文書内の実装経路/対応matrixの閉じ方の修正。人間レビューの完了へ数えない
+
+## D20: mode2を明示要求する既定方針のSource read-only入力を追加確認する
+
+- 背景/根拠: design openのmode2方針に対し、F38/verification/source-true-autocommit.jsonを研究承認後の補足として追加した。actual property名とmode選択はrootが直読し、新規Source2freshでmode2/getAutoCommit/定数行/EOF/local closeを確認した
+- 決定: nativeも明示mode2を要求し、拒否時は自動mode1 fallbackしない。Source read-only確認をnative/transaction復元へ拡張しない
+- 影響: 最初のSource transaction fixtureはdefault mode1であり、そのrollback後2rowの事実を変更しない。designのnative mode2未確認という記述も正しいまま保持する
+
+## D21: design点検R2の残る2件を限定修正し、構造工程へ申し送る
+
+- 指摘/記録: CLI report design --findings 2を修正前に記録。Set/Connection拒否のR1置換は末尾句点の不一致で実ファイルに入っていなかった。rootが現物を読み直して一致assertion付きで適用した。R1で対応済みとしたD19の当該記述は、この修正時点で初めて成立する
+- 追加指摘: 出力marker LOCは行resultを持たない場合があり、row出力LOCと同じ親にできない。未測定寿命を推測で追加せず、本workでは出力marker LOCを明示Unsupportedとした。事前describeならNotSent、実行後判明ならpartial結果/診断を残しClosed/remote Unknown、推測cleanupしない
+- 上限: formal design doccheckは2/2で終了。修正文をrootが照合したが独立R3/0件とは記録しない。残る型/予算/取消の疑問はarchitectureと最終reviewで判断する
+- architecture採否: 共有numeric抽出/Connection handoffという境界移動、新台帳/取消gate、複雑な型/状態の3条件に該当するため自律的に実施する（protocol4.5）。human approvalは要求しない

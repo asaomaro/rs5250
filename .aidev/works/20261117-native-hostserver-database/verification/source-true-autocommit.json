@@ -1,0 +1,45 @@
+{
+  "scope": "Source true autocommit property mode2 and read-only constant in two fresh JVMs; no transaction row restoration or native SQL claim.",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "ok": true,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "database_true_autocommit",
+          "ok": true,
+          "source_mode": 2,
+          "auto_commit": true,
+          "constant_row_exact": true,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "fresh_run": 2,
+      "ok": true,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "database_true_autocommit",
+          "ok": true,
+          "source_mode": 2,
+          "auto_commit": true,
+          "constant_row_exact": true,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

@@ -247,6 +247,10 @@ rootがactual DataStreamCompression.compressRLEInternal/decompressRLEInternalと
 
 これは定数statementの独立要求経路でありprepared-marker経路ではない。collectorの初期scope表記はhelperの実体をrootが読み直して訂正し、child metadataを追加/改変していない。Source高位APIがno-replyにしていた全操作についてack方式が普遍的と証明した意味でもない。native実装/実機成功は依然未実施である。
 
+### F38: design入力を補う明示true-autocommit mode2の安全read-only確認
+
+designの既定方針を検討した際、rootがactual JDPropertiesのTRUE_AUTO_COMMIT文字列`true autocommit`とConnectionImpl.setPropertiesのmode選択/getNewAutoCommitSupportを再度直読した。新規Source会話に同property=trueを明示した`verification/source-true-autocommit.json`は2freshともinternal mode2/getAutoCommit true、定数VALUES42の行/EOF、local closeが一致しexit0/stderr空だった。mode1からの自動fallbackや同会話での再実行は無い。mode2の設定とread-only利用の別経路追加であり、logged表rollback/transaction行復元/locatorのtransaction寿命/native SQL成功を証明しない。研究承認後、設計中の補足観測として追加した。
+
 ## 問いへの回答と残る検証境界
 
 | 問い | 確認結果 / design入力 | 未確認 / 後続での扱い |
@@ -257,7 +261,7 @@ rootがactual DataStreamCompression.compressRLEInternal/decompressRLEInternalと
 | Q4 | F10/F14/F28、4formatとrow/NULL/mappingの分離 | package SQLDA/array/variable形式を通常scalarへ誤適用しない |
 | Q5 | F12/F13/F14/F22/F23/F29/F34、主要scalar/codec/精度/欠落 | 全CCSID/全型は未測定。対応matrixと明示unsupportedをdesignで確定 |
 | Q6 | F11/F15/F17/F20/F24/F25/F30/F31/F33、read/input writeと寿命 | output writeは拒否、mixed CLOB任意位置write/transaction跨ぎは未確認 |
-| Q7 | F5/F6/F21/F26、要求経路と実際の一時表/取消結果 | logged表rollback、true-auto mode2、純SQL中断は未確認。cancel ack≠中断を契約化 |
+| Q7 | F5/F6/F21/F26、要求経路と実際の一時表/取消結果 | logged表rollback、true-auto mode2のread-onlyはF38で追加確認。logged表への効果/純SQL中断は未確認。cancel ack≠中断を契約化 |
 | Q8 | F3/F4/F19/F28/F35、plain/RLEと厳密長/相関の入力 | old/VLF/array圧縮は未対応候補、stream-fetchの通常化禁止 |
 | Q9 | F12以降のreceipt、pure2fresh/高位API/direct要求/認証後RAM tap | raw/実値/実識別子非保存、native SQL成功は本調査で主張しない |
 | Q10 | F1/F7/F16/F36とA1〜A11、既存owner/旧機能索引 | native module/API/共有数値ownerは次design/architectureで決める |
