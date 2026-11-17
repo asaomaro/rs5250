@@ -269,6 +269,18 @@ rootがactual DBOriginalDataFormat/DBExtendedDataFormat/DBSuperExtendedDataForma
 
 rootもT3 authorへ一度u16保持を指示していたが、この原典/別観測で破棄した。新nativeはsigned metadataをi16で保持してraw変換で算術をせず、Decimalの非負precision/scaleだけchecked変換して扱う。負の整数scaleを巨大な正のscaleへ変換したり、負のopaque値を0へ補完しない。
 
+### F41: text/binary/inline LOBのprefix・paddingとBoolean aliasをpure2freshで確認
+
+rootがactual SQLDataFactory、SQLChar/NChar/Graphic、SQLVarcharBase/LongVarchar/LongVargraphic、SQLBinary/CharForBitData/Varbinary、SQLBlob/Clob/DBClob、SQLBooleanのconstructor/raw/set/getterを開いた。型448/456はprefix2のbyte数、464/472は同prefix2の2byte unit数。404/408はprefix4のbyte数、412はprefix4の2byte unit数を使う。prefix4はSource signed int getterなので負長を有効値へ拡張しない。Field幅からprefix分を引いた領域がpayload上限で、Unicode scalar数とhost byte/UTF16 unitを混同しない。
+
+`verification/source-text-binary-inline.json`はactual raw型へ独立synthetic fixtureをorigin3で渡した2freshで、network/native SQL無し。固定文字4case（37の40、1200の0020、300 GRAPHICのU3000=4040、930 mixed CHARのSI後40pad）、可変3case（1208日Aのprefix4byte、1200😀Aのprefix3×2byte、300日本のprefix2×2byte）、binary/inline5caseを確認した。固定文字のdecodeはpadを保持し、固定binaryの短inputは0padする。VARBINARYはprefix2byte長、BLOB/CLOBはprefix4byte長、DBCLOB1200はprefix3unitで6byteだった。
+
+Sourceの短い可変文字はunused tailのsynthetic A5を残したがgetterは実prefix範囲しか読まなかった。SQLVarcharBaseのemitは未使用量>16の場合にだけ0で埋めるコードで、全unused領域の初期化を保証しない。nativeは論理payloadを切らず、field内未使用tailを0で初期化しfield外tailは保持する。decode時はtailを文字列へ含めず、その不正文字をpayloadの失敗へしない。Sourceの長さ超過時の切捨て経路は新APIへ取り込まず、事前拒否する。
+
+Booleanのactual getterはF0だけfalse、他byteはtrue、emitはF0/F1だった。同じpure2freshで全256入力を通し、F0/F1以外の254byteがF1へなり原byteを失うことを確認した。nativeでF0/F1だけtyped成功、他InvalidValueとraw owner保持にする根拠は、この実測した情報欠落である。実ホストが不正Booleanを送ることを観測した意味ではない。
+
+Source factoryはtranslateBinary=falseのCCSID65535についてCHAR/VARCHAR/LONGVARCHAR/CLOBをbit-data/Blobへ分ける。GRAPHIC65535の別扱いや未測定のmixed/SBCS graphicの意味を、全StrictCodec対応という理由だけで推測しない。T4のgraphic/DBCLOB入力は確認済み2byte codec系へ明示限定し、未対応の型/CCSID組合せは明示する。CCSID不明時のjob推測やstring/hex変換fallbackを作らない。
+
 ## 問いへの回答と残る検証境界
 
 | 問い | 確認結果 / design入力 | 未確認 / 後続での扱い |

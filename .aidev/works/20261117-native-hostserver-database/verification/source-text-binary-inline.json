@@ -1,0 +1,55 @@
+{
+  "scope": "Source synthetic fixed/variable text, binary, inline LOB and exhaustive Boolean raw conversion in two fresh JVMs; no host/native SQL claim",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "exit": 0,
+      "stderr_empty": true,
+      "ok": true,
+      "closed_metadata": {
+        "ok": true,
+        "network_used": false,
+        "nonzero_origin": 3,
+        "fixed_text_padding_cases": 4,
+        "variable_text_prefix_cases": 3,
+        "utf8_prefix_is_bytes": true,
+        "graphic_and_utf16_prefix_is_two_byte_units": true,
+        "nonbmp_utf16_prefix_units": 3,
+        "short_variable_unused_tail_ignored_by_decode": true,
+        "fixed_binary_zero_padding": true,
+        "varbinary_prefix_two_bytes": true,
+        "inline_blob_and_clob_prefix_is_bytes": true,
+        "inline_dbclob_prefix_is_two_byte_units": true,
+        "binary_and_inline_lob_cases": 5,
+        "boolean_input_bytes": 256,
+        "boolean_roundtrip_information_loss_cases": 254,
+        "native_sql_verified": false
+      }
+    },
+    {
+      "fresh_run": 2,
+      "exit": 0,
+      "stderr_empty": true,
+      "ok": true,
+      "closed_metadata": {
+        "ok": true,
+        "network_used": false,
+        "nonzero_origin": 3,
+        "fixed_text_padding_cases": 4,
+        "variable_text_prefix_cases": 3,
+        "utf8_prefix_is_bytes": true,
+        "graphic_and_utf16_prefix_is_two_byte_units": true,
+        "nonbmp_utf16_prefix_units": 3,
+        "short_variable_unused_tail_ignored_by_decode": true,
+        "fixed_binary_zero_padding": true,
+        "varbinary_prefix_two_bytes": true,
+        "inline_blob_and_clob_prefix_is_bytes": true,
+        "inline_dbclob_prefix_is_two_byte_units": true,
+        "binary_and_inline_lob_cases": 5,
+        "boolean_input_bytes": 256,
+        "boolean_roundtrip_information_loss_cases": 254,
+        "native_sql_verified": false
+      }
+    }
+  ]
+}

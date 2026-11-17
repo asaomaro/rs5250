@@ -500,6 +500,7 @@ fn actual_metadata_shapes_use_opaque_integer_float_precision_and_exact_decimal_d
                     assert_eq!(d.scale(), 3);
                     assert!(d.is_negative());
                 }
+                _ => panic!("numeric fixture"),
             }
             let mut out = [0xCC; 10];
             descriptor.encode_into(&value, &mut out, work).unwrap();

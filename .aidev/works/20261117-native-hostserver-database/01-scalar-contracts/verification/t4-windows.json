@@ -1,0 +1,66 @@
+{
+  "scope": "T4 native Windows MSVC synthetic payload fields and numeric regression; not full package/workspace/live SQL",
+  "stages": [
+    {
+      "stage": "default",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "default",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "clippy",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "clippy",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "doc",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "doc",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "nodefree",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "nodefree_replay",
+        "binaries": 3,
+        "exit": 0,
+        "node_tools_unavailable": true
+      },
+      "ok": true
+    }
+  ],
+  "targeted": {
+    "binaries": 3,
+    "passed": 30,
+    "failed": 0,
+    "ignored": 0
+  },
+  "doc": {
+    "binaries": 1,
+    "passed": 6,
+    "failed": 0,
+    "ignored": 0
+  },
+  "compiled_nodefree_replay": {
+    "binaries": 3,
+    "passed": 30,
+    "failed": 0,
+    "ignored": 0,
+    "node_tools_unavailable": true
+  }
+}

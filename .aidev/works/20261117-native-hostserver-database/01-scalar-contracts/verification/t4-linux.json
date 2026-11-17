@@ -1,0 +1,25 @@
+{
+  "scope": "T4 synthetic payload fields and numeric regression; not full package/workspace/live SQL",
+  "targeted": {
+    "binaries": 3,
+    "passed": 30,
+    "failed": 0,
+    "ignored": 0
+  },
+  "doc": {
+    "binaries": 1,
+    "passed": 6,
+    "failed": 0,
+    "ignored": 0
+  },
+  "compiled_nodefree_replay": {
+    "stage": "compiled_nodefree_replay",
+    "binaries": 3,
+    "passed": 30,
+    "failed": 0,
+    "ignored": 0,
+    "node_tools_unavailable": true
+  },
+  "client_all_targets_clippy_exit": 0,
+  "fmt_exit": 0
+}

@@ -1,0 +1,36 @@
+{
+  "scope": "T4 frozen synthetic field/value tests; not live SQL",
+  "mutations": [
+    {
+      "mutation": "graphic_prefix_counts_bytes",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "variable_tail_decoded_as_payload",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "fixed_dbcs_padding_changed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "invalid_boolean_coerced",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "text_emit_work_omitted",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "text_spare_capacity_ignored",
+      "exit": 101,
+      "runtime_test_failure": true
+    }
+  ],
+  "source_restored": true
+}

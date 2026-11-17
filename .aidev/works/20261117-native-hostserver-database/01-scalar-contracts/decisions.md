@@ -58,3 +58,17 @@
 - 証拠: verification/t3-{linux,windows,mutations}.jsonとt3-checks.md。両OS対象21/同2成果物Node無し21、doc6、client全target lint/type、fmtが成功。signed化後のruntime変異6件/完全復元/関連試験再成功、TaskR2全差分0件
 - 決定: 子T3だけ完了。D6/D8の原典訂正とSource2fresh scope、初稿成功/Source弱いfixture/失敗の別記録を保持する。strict/明示stage/秘密scan/local commit/clean成功後にT4へ進む
 - 影響: public値はunscaled+signed scale/floatbits/Decimalを保持し旧Node型/aliasを持たない。後続text/Boolean/inline LOBと日時/NULL、wire/consumerは未実装。全体のSQL完了を主張しない
+
+## D10: T4は型ごとのprefix単位とpaddingを明示し、Sourceの情報欠落を再現しない
+
+- 根拠: 親F41/source-text-binary-inline.json。root原典直読とfixed4/variable3/binary-inline5＋Boolean全256のSource pure2fresh。SBCS/mixed/純DBCS/UTF16/UTF8、prefixbyte/unitとfield外tail不変を別条件で確認した
+- 決定: VARCHAR系byteprefix2、GRAPHIC系2byte-unit prefix2、BLOB/CLOB byteprefix4、DBCLOB2byte-unit prefix4を型/formで持ち、CCSIDだけで推測しない。固定文字padはデコードで保持。新emitはfield内unused tail0/field外保持、範囲超過/変換不能/不正prefixをpreflight拒否し、切捨てない
+- 限定例外: Source Booleanの254入力のraw→F1情報欠落を実測したため、nativeはF0/F1以外をInvalidValueとしてrawをcaller ownerに残す。Booleanの全byteをACSと同じtrueへ潰さない。実ホストの不正値到来は未確認
+- 対応境界: graphic/DBCLOBはStrictCodecが持つ純DBCS300/16684とUTF16BE1200/13488の2byte系を明示対象とする。mixed/SBCS graphic組合せ、Text65535は未対応を返し、後続wire mapperが既知bit-data/Blob型をbinary APIへ割り当てる。Sourceが絶対に送らないという主張ではなく、本workの未確認/未対応境界
+- 影響: T3のsigned metadata/数値契約を維持し、StrictCodec所有元を再利用する。文字/byteの新ownerもcapacity/全pass work/原子性を課金し、stream/remote LOC/日時/NULLを先取りしない
+
+## D11: T4の両OS検証を確定し、日時へ進む
+
+- 証拠: verification/t4-{linux,windows,mutations}.jsonとt4-checks.md。両OS対象30/同3成果物Node無し30、doc6、client全target lint/type、fmt、runtime変異6件と完全復元後30再成功。独立T4 R1は0件
+- 決定: 子T4だけを完了し、strict/明示stage/秘密scan/local commit/clean成功後にT5へ進む。Source pure2freshのscopeと未確認graphic/CCSID境界を保持する
+- 影響: text/binary/Boolean/inline LOBのpure ownerとwire field変換が利用可能。日時/NULL/cell/remote LOC/SQL consumerは残り、全体完了を主張しない

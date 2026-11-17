@@ -1,15 +1,21 @@
-//! Exact numeric SQL values keep unscaled integers and float bits instead of formatting/coercing them.
+//! Exact scalar SQL values preserve numeric bits, text padding, and distinct native payload classes.
 //! ACS SQLSmallint/Integer/Bigint/Real/Double/Decimal facts: 20261117-native-hostserver-database F22/F23/F29/F39/F40.
+//! Text, Binary, inline LOB, and Boolean raw-conversion facts: the same work F41.
 //! numeric owns decimal wire rules; this adapter owns retained values and charges every traversal.
 use super::{
     error::{DatabaseErrorKind as ErrorKind, Result},
     limits::{ENTRY_BYTES, OperationWork, Resource, RetainedLedger, RetentionLease},
 };
-use crate::numeric::{Decimal, DecimalType};
+use crate::{
+    numeric::{Decimal, DecimalType},
+    secret::SecretBytes,
+};
+mod layout;
+use layout::{BytesPlan, Layout, TextPlan};
 use std::{fmt, mem::size_of};
 use zeroize::Zeroizing;
 
-/// Numeric wire classes only; unknown wire type IDs are not converted to integers.
+/// Supported scalar wire classes; unknown wire IDs are never silently converted to another class.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ScalarType {
     Signed16,
@@ -19,6 +25,38 @@ pub enum ScalarType {
     F64Bits,
     Packed,
     Zoned,
+    Char,
+    Varchar,
+    LongVarchar,
+    Graphic,
+    Vargraphic,
+    LongVargraphic,
+    Binary,
+    Varbinary,
+    Boolean,
+    Blob,
+    Clob,
+    Dbclob,
+}
+impl ScalarType {
+    /// Classify textual payloads independently from prefix units and codec choice.
+    fn is_text(self) -> bool {
+        matches!(
+            self,
+            Self::Char
+                | Self::Varchar
+                | Self::LongVarchar
+                | Self::Graphic
+                | Self::Vargraphic
+                | Self::LongVargraphic
+                | Self::Clob
+                | Self::Dbclob
+        )
+    }
+    /// Binary bit-data fields use Binary/Varbinary after an explicit metadata mapping.
+    fn is_binary(self) -> bool {
+        matches!(self, Self::Binary | Self::Varbinary | Self::Blob)
+    }
 }
 
 /// Validated wire dimensions, with signed host metadata retained independently from the native value.
@@ -28,13 +66,55 @@ pub struct ValueDescriptor {
     width: usize,
     precision: i16,
     scale: i16,
+    ccsid: Option<u16>,
 }
 impl ValueDescriptor {
     /// Check exact physical width and decimal dimensions before a buffer is consumed.
     /// Integer/float metadata stays opaque: its precision does not constrain the signed wire bits
     /// and is not inferred from the number of decimal digits needed to print a Rust primitive.
     pub fn new(scalar_type: ScalarType, width: usize, precision: i16, scale: i16) -> Result<Self> {
+        Self::build(scalar_type, width, precision, scale, None)
+    }
+    /// Admit a textual native class with an explicit supported CCSID and physical field width.
+    pub fn text(
+        scalar_type: ScalarType,
+        width: usize,
+        precision: i16,
+        scale: i16,
+        ccsid: u16,
+    ) -> Result<Self> {
+        if !scalar_type.is_text() {
+            return Err(ErrorKind::InvalidInput.into());
+        }
+        Self::build(scalar_type, width, precision, scale, Some(ccsid))
+    }
+    /// Validate a single descriptor without inference from numeric metadata or text contents.
+    fn build(
+        scalar_type: ScalarType,
+        width: usize,
+        precision: i16,
+        scale: i16,
+        ccsid: Option<u16>,
+    ) -> Result<Self> {
+        if scalar_type.is_text() {
+            layout::codec(scalar_type, ccsid.ok_or(ErrorKind::InvalidInput)?)?;
+            Layout::new(scalar_type).validate(width, ccsid)?;
+        } else if scalar_type.is_binary() {
+            Layout::new(scalar_type).validate(width, None)?;
+        }
         let expected = match scalar_type {
+            ScalarType::Char
+            | ScalarType::Varchar
+            | ScalarType::LongVarchar
+            | ScalarType::Graphic
+            | ScalarType::Vargraphic
+            | ScalarType::LongVargraphic
+            | ScalarType::Binary
+            | ScalarType::Varbinary
+            | ScalarType::Blob
+            | ScalarType::Clob
+            | ScalarType::Dbclob => width,
+            ScalarType::Boolean => 1,
             ScalarType::Signed16 => 2,
             ScalarType::Signed32 | ScalarType::F32Bits => 4,
             ScalarType::Signed64 | ScalarType::F64Bits => 8,
@@ -63,6 +143,7 @@ impl ValueDescriptor {
             width,
             precision,
             scale,
+            ccsid,
         })
     }
     /// Inspect the native numeric wire class.
@@ -82,6 +163,10 @@ impl ValueDescriptor {
     pub const fn scale(self) -> i16 {
         self.scale
     }
+    /// Inspect the explicit text codec, absent for numeric, Boolean and binary classes.
+    pub const fn ccsid(self) -> Option<u16> {
+        self.ccsid
+    }
     /// Select the shared wire kernel for decimal classes only; construction already bounded
     /// these dimensions before narrowing, while signed integer/float metadata never enters this path.
     fn decimal_type(self) -> Option<DecimalType> {
@@ -99,7 +184,55 @@ impl ValueDescriptor {
     }
     /// Validate type, exact scale, and representability; count work before traversing digits.
     pub fn encoded_len(self, value: &SqlValue, work: &mut OperationWork<'_>) -> Result<usize> {
+        self.plan(value, work)?;
+        Ok(self.width)
+    }
+    /// Retain only nonsecret emission metadata while all input remains immutably borrowed.
+    fn plan(self, value: &SqlValue, work: &mut OperationWork<'_>) -> Result<EmitPlan> {
         work.limits().check(Resource::ValueBytes, self.width)?;
+        if self.scalar_type.is_text() {
+            let text = match (&value.kind, self.scalar_type) {
+                (
+                    Kind::Text(text),
+                    ScalarType::Char
+                    | ScalarType::Varchar
+                    | ScalarType::LongVarchar
+                    | ScalarType::Graphic
+                    | ScalarType::Vargraphic
+                    | ScalarType::LongVargraphic,
+                )
+                | (Kind::Clob(text), ScalarType::Clob)
+                | (Kind::Dbclob(text), ScalarType::Dbclob) => text.as_str(),
+                _ => return Err(ErrorKind::InvalidValue.into()),
+            };
+            return Ok(EmitPlan::Text(TextPlan::new(
+                self.scalar_type,
+                self.width,
+                self.ccsid.expect("text descriptor"),
+                text,
+                work,
+            )?));
+        }
+        if self.scalar_type.is_binary() {
+            let bytes = match (&value.kind, self.scalar_type) {
+                (Kind::Binary(bytes), ScalarType::Binary | ScalarType::Varbinary)
+                | (Kind::Blob(bytes), ScalarType::Blob) => bytes,
+                _ => return Err(ErrorKind::InvalidValue.into()),
+            };
+            charge(work, bytes.len())?;
+            return Ok(EmitPlan::Bytes(BytesPlan::new(
+                self.scalar_type,
+                self.width,
+                bytes.len(),
+            )?));
+        }
+        if self.scalar_type == ScalarType::Boolean {
+            if !matches!(&value.kind, Kind::Boolean(_)) {
+                return Err(ErrorKind::InvalidValue.into());
+            }
+            charge(work, 1)?;
+            return Ok(EmitPlan::Boolean);
+        }
         let scan = match &value.kind {
             Kind::Decimal(d) => d.expose_digits().len(),
             _ => self.width,
@@ -118,7 +251,7 @@ impl ValueDescriptor {
             }
             _ => return Err(ErrorKind::InvalidValue.into()),
         }
-        Ok(self.width)
+        Ok(EmitPlan::Numeric)
     }
     /// Complete all validation and work admission before writing any byte, including on short output.
     /// No allocation/retention is needed for caller-owned output; its unused tail is preserved.
@@ -128,9 +261,33 @@ impl ValueDescriptor {
         out: &mut [u8],
         work: &mut OperationWork<'_>,
     ) -> Result<usize> {
-        let width = self.encoded_len(value, work)?;
+        let plan = self.plan(value, work)?;
+        let width = self.width;
         if out.len() < width {
             return Err(ErrorKind::OutputTooSmall.into());
+        }
+        match plan {
+            EmitPlan::Text(plan) => {
+                let text = value.kind.text().expect("validated text kind");
+                charge(work, plan.emit_work(text.len(), width)?)?;
+                plan.emit(text, &mut out[..width]);
+                return Ok(width);
+            }
+            EmitPlan::Bytes(plan) => {
+                let bytes = value.kind.bytes().expect("validated binary kind").expose();
+                charge(work, plan.emit_work(bytes.len(), width)?)?;
+                plan.emit(bytes, &mut out[..width]);
+                return Ok(width);
+            }
+            EmitPlan::Boolean => {
+                charge(work, 1)?;
+                let Kind::Boolean(boolean) = &value.kind else {
+                    unreachable!("validated Boolean")
+                };
+                out[0] = if **boolean { 0xF1 } else { 0xF0 };
+                return Ok(width);
+            }
+            EmitPlan::Numeric => {}
         }
         // The kernel traverses shape twice, fills the physical region, then emits declared digits.
         let emit_work = match &value.kind {
@@ -156,6 +313,7 @@ impl ValueDescriptor {
                     .expect("validated decimal class")
                     .encode_into(decimal, out)?;
             }
+            _ => unreachable!("validated numeric kind"),
         }
         Ok(width)
     }
@@ -174,6 +332,18 @@ impl ValueDescriptor {
             return Err(ErrorKind::InvalidLength.into());
         }
         charge(work, bytes.len())?;
+        if self.scalar_type == ScalarType::Boolean {
+            let boolean = match bytes[0] {
+                0xF0 => false,
+                0xF1 => true,
+                _ => return Err(ErrorKind::InvalidValue.into()),
+            };
+            return SqlValue::admit(Kind::Boolean(Zeroizing::new(boolean)), ledger, work);
+        }
+        if self.scalar_type.is_text() || self.scalar_type.is_binary() {
+            let payload = Layout::new(self.scalar_type).payload(bytes)?;
+            return self.decode_payload(payload, ledger, work);
+        }
         if let Some(kind) = self.decimal_type() {
             charge(work, usize::from(self.precision as u8))?;
             let digits = kind.decoded_len(bytes)?;
@@ -233,10 +403,91 @@ impl ValueDescriptor {
             ScalarType::F64Bits => Kind::F64(Zeroizing::new(u64::from_be_bytes(
                 bytes.try_into().expect("descriptor width"),
             ))),
-            ScalarType::Packed | ScalarType::Zoned => unreachable!("handled decimal kernel"),
+            _ => unreachable!("handled payload or decimal class"),
         };
         SqlValue::admit(kind, ledger, work)
     }
+    /// Allocate one admitted UTF8/binary payload, keeping original raw bytes under their own lease.
+    fn decode_payload(
+        self,
+        payload: &[u8],
+        ledger: &RetainedLedger,
+        work: &mut OperationWork<'_>,
+    ) -> Result<SqlValue> {
+        let codec = if self.scalar_type.is_text() {
+            Some(layout::codec(
+                self.scalar_type,
+                self.ccsid.expect("text descriptor"),
+            )?)
+        } else {
+            None
+        };
+        charge(work, payload.len())?;
+        let length = if let Some(codec) = codec {
+            codec.decoded_len(payload).map_err(layout::text_error)?
+        } else {
+            payload.len()
+        };
+        work.limits().check(Resource::ValueBytes, length)?;
+        let requested = size_of::<SqlValue>()
+            .checked_add(length)
+            .ok_or(ErrorKind::Overflow)?;
+        let mut lease = ledger.lease(requested, 1)?;
+        charge(work, requested)?;
+        let mut storage = Zeroizing::new(Vec::new());
+        storage
+            .try_reserve_exact(length)
+            .map_err(|_| ErrorKind::Allocation)?;
+        let actual = storage.capacity();
+        work.limits().check(Resource::ValueBytes, actual)?;
+        let additional = actual.checked_sub(length).ok_or(ErrorKind::Internal)?;
+        lease.grow(additional)?;
+        charge(work, additional)?;
+        let emit = if codec.is_some() {
+            payload
+                .len()
+                .checked_mul(2)
+                .and_then(|n| length.checked_mul(2).and_then(|m| n.checked_add(m)))
+                .ok_or(ErrorKind::Overflow)?
+        } else {
+            length
+        };
+        charge(work, emit)?;
+        storage.resize(length, 0);
+        let kind = if let Some(codec) = codec {
+            codec
+                .decode_into(payload, &mut storage)
+                .expect("complete validated immutable text payload");
+            let text = match String::from_utf8(std::mem::take(&mut *storage)) {
+                Ok(text) => Zeroizing::new(text),
+                Err(error) => {
+                    // Even a violated codec invariant must erase output, never format FromUtf8Error bytes.
+                    let _discarded = Zeroizing::new(error.into_bytes());
+                    return Err(ErrorKind::Internal.into());
+                }
+            };
+            match self.scalar_type {
+                ScalarType::Clob => Kind::Clob(text),
+                ScalarType::Dbclob => Kind::Dbclob(text),
+                _ => Kind::Text(text),
+            }
+        } else {
+            storage.copy_from_slice(payload);
+            let bytes = SecretBytes::new(std::mem::take(&mut *storage));
+            if self.scalar_type == ScalarType::Blob {
+                Kind::Blob(bytes)
+            } else {
+                Kind::Binary(bytes)
+            }
+        };
+        Ok(SqlValue { kind, lease })
+    }
+}
+enum EmitPlan {
+    Numeric,
+    Text(TextPlan),
+    Bytes(BytesPlan),
+    Boolean,
 }
 
 enum Kind {
@@ -255,8 +506,30 @@ enum Kind {
     F32(Zeroizing<u32>),
     F64(Zeroizing<u64>),
     Decimal(Decimal),
+    Text(Zeroizing<String>),
+    Binary(SecretBytes),
+    Boolean(Zeroizing<bool>),
+    Blob(SecretBytes),
+    Clob(Zeroizing<String>),
+    Dbclob(Zeroizing<String>),
 }
-/// Secret numeric owner. Payload erasure finishes before its retention lease is released.
+impl Kind {
+    /// Borrow only character payloads, preserving the distinction between ordinary text and LOB classes.
+    fn text(&self) -> Option<&str> {
+        match self {
+            Self::Text(text) | Self::Clob(text) | Self::Dbclob(text) => Some(text.as_str()),
+            _ => None,
+        }
+    }
+    /// Borrow bytes without pretending BLOB and ordinary Binary have the same SQL type.
+    fn bytes(&self) -> Option<&SecretBytes> {
+        match self {
+            Self::Binary(bytes) | Self::Blob(bytes) => Some(bytes),
+            _ => None,
+        }
+    }
+}
+/// Secret scalar owner. Payload erasure finishes before its retention lease is released.
 /// No Clone, Serialize, mutable borrow, or extraction can separate payload lifetime from its charge.
 /// ```compile_fail
 /// use ts5250_hostserver::database::value::SqlValue;
@@ -278,6 +551,12 @@ pub enum ValueRef<'a> {
     F32Bits(&'a u32),
     F64Bits(&'a u64),
     Decimal(&'a Decimal),
+    Text(&'a str),
+    Binary(&'a [u8]),
+    Boolean(&'a bool),
+    Blob(&'a [u8]),
+    Clob(&'a str),
+    Dbclob(&'a str),
 }
 impl SqlValue {
     /// Admit one exact signed16 value without applying metadata scale to its bits.
@@ -352,10 +631,60 @@ impl SqlValue {
     ) -> Result<Self> {
         Self::admit(Kind::Decimal(decimal), ledger, work)
     }
+    /// Consume UTF8 without implicit numeric/string conversion or normalization.
+    pub fn text(
+        text: String,
+        ledger: &RetainedLedger,
+        work: &mut OperationWork<'_>,
+    ) -> Result<Self> {
+        Self::admit(Kind::Text(Zeroizing::new(text)), ledger, work)
+    }
+    /// Consume binary bytes, including spare capacity, without text/hex coercion.
+    pub fn binary(
+        bytes: Vec<u8>,
+        ledger: &RetainedLedger,
+        work: &mut OperationWork<'_>,
+    ) -> Result<Self> {
+        Self::admit(Kind::Binary(SecretBytes::new(bytes)), ledger, work)
+    }
+    /// Admit a Boolean independently from numeric and character values.
+    pub fn boolean(
+        value: bool,
+        ledger: &RetainedLedger,
+        work: &mut OperationWork<'_>,
+    ) -> Result<Self> {
+        Self::admit(Kind::Boolean(Zeroizing::new(value)), ledger, work)
+    }
+    /// Consume inline BLOB payload bytes with a distinct SQL value class.
+    pub fn blob(
+        bytes: Vec<u8>,
+        ledger: &RetainedLedger,
+        work: &mut OperationWork<'_>,
+    ) -> Result<Self> {
+        Self::admit(Kind::Blob(SecretBytes::new(bytes)), ledger, work)
+    }
+    /// Consume inline CLOB UTF8 for conversion by an explicit descriptor.
+    pub fn clob(
+        text: String,
+        ledger: &RetainedLedger,
+        work: &mut OperationWork<'_>,
+    ) -> Result<Self> {
+        Self::admit(Kind::Clob(Zeroizing::new(text)), ledger, work)
+    }
+    /// Consume inline DBCLOB UTF8 without inferring its two-byte host codec.
+    pub fn dbclob(
+        text: String,
+        ledger: &RetainedLedger,
+        work: &mut OperationWork<'_>,
+    ) -> Result<Self> {
+        Self::admit(Kind::Dbclob(Zeroizing::new(text)), ledger, work)
+    }
     /// Bind a zeroizing native payload to its charge; rejected owned payloads drop before return.
     fn admit(kind: Kind, ledger: &RetainedLedger, work: &mut OperationWork<'_>) -> Result<Self> {
         let capacity = match &kind {
             Kind::Decimal(decimal) => decimal.storage_capacity(),
+            Kind::Text(text) | Kind::Clob(text) | Kind::Dbclob(text) => text.capacity(),
+            Kind::Binary(bytes) | Kind::Blob(bytes) => bytes.capacity(),
             _ => 0,
         };
         let bytes = size_of::<Self>()
@@ -366,6 +695,9 @@ impl SqlValue {
             Kind::I32 { .. } | Kind::F32(_) => 4,
             Kind::I64 { .. } | Kind::F64(_) => 8,
             Kind::Decimal(decimal) => decimal.expose_digits().len(),
+            Kind::Text(text) | Kind::Clob(text) | Kind::Dbclob(text) => text.len(),
+            Kind::Binary(bytes) | Kind::Blob(bytes) => bytes.len(),
+            Kind::Boolean(_) => 1,
         };
         work.limits()
             .check(Resource::ValueBytes, capacity.max(logical))?;
@@ -373,7 +705,7 @@ impl SqlValue {
         let lease = ledger.lease(bytes, 1)?;
         Ok(Self { kind, lease })
     }
-    /// Inspect numeric contents only through an explicit immutable borrow.
+    /// Inspect contents only through an explicit immutable borrow.
     pub fn expose(&self) -> ValueRef<'_> {
         match &self.kind {
             Kind::I16 { unscaled, scale } => ValueRef::I16 {
@@ -391,9 +723,15 @@ impl SqlValue {
             Kind::F32(bits) => ValueRef::F32Bits(bits),
             Kind::F64(bits) => ValueRef::F64Bits(bits),
             Kind::Decimal(decimal) => ValueRef::Decimal(decimal),
+            Kind::Text(text) => ValueRef::Text(text.as_str()),
+            Kind::Binary(bytes) => ValueRef::Binary(bytes.expose()),
+            Kind::Boolean(value) => ValueRef::Boolean(value),
+            Kind::Blob(bytes) => ValueRef::Blob(bytes.expose()),
+            Kind::Clob(text) => ValueRef::Clob(text.as_str()),
+            Kind::Dbclob(text) => ValueRef::Dbclob(text.as_str()),
         }
     }
-    /// Inspect the numeric owner's retained payload plus inline region, excluding per-entry overhead.
+    /// Inspect the owner's retained payload plus inline region, excluding per-entry overhead.
     pub fn retained_bytes(&self) -> usize {
         usize::try_from(self.lease.charged_bytes() - ENTRY_BYTES).expect("admitted native size")
     }

@@ -8,3 +8,5 @@
 - T3 R1: CHECK ok / FINDINGS 0。数値descriptor/owned値/全pass予算/失敗時原子性とmetadata情報保持の差分を別contextで点検。actual ACS/実機照合はrootが親F39で別実施した
 - T3 root一次照合: signed16 getterを確認し、u16 metadataの初稿を破棄してi16 owner/negative fixtureへ修正。R1内部点検0とは別の原典検証で、delegated件数へ混ぜない — 根拠: 親research F40/子D8 [conv:-]
 - T3 R2: CHECK ok / FINDINGS 0。signed metadataへ訂正したT3全差分を再点検した。root原典F40の照合と修正後両OS/変異は別証拠であり、内部点検だけで一次準拠を主張しない
+
+- T4 R1: CHECK ok / FINDINGS 0。descriptor別prefix/codec/padding、Boolean全byte、容量/work/秘密ownerとatomic emitを別contextで差分点検した。Source原典/実機照合はrootのF41に分離する

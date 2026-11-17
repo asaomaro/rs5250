@@ -34,7 +34,7 @@ T1は既存Program/CL/PCMLの通常fixture全体と直接numeric fixture、T2〜
       対象: 新規`database/value.rs`と値回帰、`database/limits.rs::{OperationWork::limits,RetentionLease::charged_bytes}` — 親research F14/F22/F23/F29/F34/F39、architecture C1/C2/C4
       依存: T2
       AC: AC1, AC3, AC6
-- [ ] T4: descriptor駆動のText/Binary/Boolean/inline LOB値をstrict codecと予算へ結び、prefix bytes/2byte units、固定padding保持、不正値/未対応CCSID、count/emitの境界を実装・検証する
+- [x] T4: descriptor駆動のText/Binary/Boolean/inline LOB値をstrict codecと予算へ結び、prefix bytes/2byte units、固定padding保持、不正値/未対応CCSID、count/emitの境界を実装・検証する
       対象: `database/value.rs`、既存`crates/ebcdic/src/strict.rs::StrictCodec`と値回帰 — 親research A4/F14/F29/F34、architecture C4
       依存: T3
       AC: AC1, AC3, AC6
