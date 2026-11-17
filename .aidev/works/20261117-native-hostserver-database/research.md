@@ -326,3 +326,29 @@ pure database codec/値、client内部Database handoff/消費owner、strict code
 ## designへの申し送り
 
 上表の確認済み事実を前提にdesignへ進み、対応型/機能matrix、資源/予算/取消とerror ownerを選ぶ。未確認の効果を保証へ混ぜず、通常所有loopbackで状態を検査し、安全実機で再確認できる範囲を実装後に実施する。UIは本workの対象外。programの保留GUIは解除後に再開し、完了へ偽装しない。
+
+### F42: ISO日時とtimestamp精度0..12のraw形をSource pure2freshで再確認
+
+rootがactual SQLDate/SQLTime/SQLTimestampのconvertFromRawBytes/convertToRawBytes、SQLTime.timeToStringのhour24補正、SQLTimestamp.buildString/getScaleを再直読した。DATE ISOはyear/month/dayの固定10位置、TIME出力はHH.mm.ssの8位置、TIMESTAMP出力はYYYY-MM-DD-HH.mm.ssに精度>0時だけdot＋fractionを続ける。timestamp精度0の幅は19、1..12は20＋精度であり、20byteを精度0の通常形へ追加しない。Source getterはwidth20をscale0へ丸めるが、nativeは宣言精度と物理幅の対応を厳密に検査する。数字low nibbleだけを拾うSourceの緩い入力受理はnativeへ写さない。
+
+`verification/source-temporal-boundaries.json`。own helperのsynthetic origin3でDATEの0001/9999/2000 leap日3例、TIMEの00/23:59:59/24時3例、TIMESTAMP精度0..12の13例をactual bundled Sourceへ通し、raw再出力、getScale、picosとhour24のcomponentを比較した。2fresh JVMとも全比較成功、network無し。Source primary別経路は既存F34の実ホストDATE境界/TIME24/TIMESTAMP12。今回のpure sweepで実機全精度/全日付/不正日時拒否の成功を主張しない。
+
+nativeはtimezone/calendar変換を使わず、明示のISO componentとfraction桁数を保持する。wire変換に必要なCCSIDはcallerが明示する変換設定で、DATE/TIMEのformat/codecをscalar classだけから推測しない。scopeはASCII digits/punctuationが1byteで表せるstrict codec＋ISO固定幅とし、UTF16/純DBCSの拡張幅や非ISO形式は未対応。後続database openのISO属性設定と別に結線する。
+
+### F43: hour24の非0境界と不正日付は実機でMappingErrorになった
+
+root own Source helperの定数VALUESのみを2freshで実行した（true autocommit、ISO date/time、bounded process/socket、専用名のホストobject作成無し）。`verification/source-temporal-host-boundaries.json`。DATE/TIME/TIMESTAMPのrow indicatorを確認してから、indicator0だけJDServerRow.getSQLDataでlazy raw変換を明示実行し、hour/picosはRAM内比較へ限定した。
+
+| 固定case | 観測indicator | 結果 |
+|---|---|---|
+| TIME24:00:00 | 0 | raw hour24を保持 |
+| TIME24:00:01 | -2 | MappingError |
+| TIMESTAMP12 hour24＋1pico | -2 | MappingError |
+| TIMESTAMP12 hour24＋second1 | -2 | MappingError |
+| DATE1500-02-29 | -2 | MappingError |
+| DATE0000-01-01 | -2 | MappingError |
+| TIMESTAMP12 hour24＋全fraction0 | 0 | raw hour24を保持 |
+
+両freshの7caseのindicator vectorとhour保持は一致した。不正値もquery自体は1rowを返すため、execute成功やrow存在を正常日時の証拠にしない。warning chainは当helperで測定しておらず、F27の別観測から今回の診断数/SQLSTATEを補完しない。nativeはhour24のminute/second/fractionを0限定、Gregorian無効日とyear0をInvalidValueにし、実受信のindicator-2はT6/02でNULLと分ける。Source pure F42が不正hour24 fractionまでraw roundtripしたこととホストの受理条件を混同しない。
+
+初稿helperはlazy翻訳前のSQLData componentを読んで全0を観測し、indicatorも見ないままrow存在をacceptedと名付けた。`source-temporal-host-initial-lazy.json`へ弱いfixtureとして別保存し、正常値判定に一切使わない。rootがJDServerRow.getSQLData/isNullの原典を開き、lazy変換と-1/-2を同じnullへ写す挙動を確認してから上記のfixtureへ訂正した。初稿acceptedは正常値の意味ではなく、誤った解釈を破棄した。

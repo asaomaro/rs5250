@@ -10,3 +10,8 @@
 - T3 R2: CHECK ok / FINDINGS 0。signed metadataへ訂正したT3全差分を再点検した。root原典F40の照合と修正後両OS/変異は別証拠であり、内部点検だけで一次準拠を主張しない
 
 - T4 R1: CHECK ok / FINDINGS 0。descriptor別prefix/codec/padding、Boolean全byte、容量/work/秘密ownerとatomic emitを別contextで差分点検した。Source原典/実機照合はrootのF41に分離する
+
+- T5 R1: nit1 — value.rs::planの「非秘密metadataのみ」というコメントはTemporal ASCII scratchと不一致だった。secret scratchのDrop消去を明示する説明へ最小修正した — 根拠: value.rs::plan / temporal.rs::{Plan,Ascii} [conv:-]
+- T5 root変異: 初稿fraction oracleは10..12桁目が全0なので、9桁以降0補完の変異がruntime成功した。初稿結果を保存し、非0の11/12桁目を持つ別wire oracleを追加した。独立点検件数へ混ぜない — 根拠: verification/t5-initial-nanosecond-mutation.json / database_temporal.rs::subnanosecond_digits_have_independent_nonzero_wire_oracles [conv:verify-by-mutation]
+
+- T5 R2: CHECK ok / FINDINGS 0。コメント修正とrootの非0 subnanosecond oracleを含むT5全差分を再点検した。両OS/変異の実行と原典/実機はrootが別に実施した

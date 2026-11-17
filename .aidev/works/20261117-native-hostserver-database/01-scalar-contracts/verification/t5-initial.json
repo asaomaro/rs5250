@@ -1,0 +1,9 @@
+{
+  "scope": "Initial Linux-only T5 fixtures, before subnanosecond oracle strengthening; historical and not final acceptance",
+  "binaries": 4,
+  "passed": 37,
+  "failed": 0,
+  "ignored": 0,
+  "windows_run_on_this_snapshot": false,
+  "nanosecond_zeroing_mutation_survived": true
+}

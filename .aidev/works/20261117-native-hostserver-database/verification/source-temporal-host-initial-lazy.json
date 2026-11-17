@@ -1,0 +1,155 @@
+{
+  "scope": "Initial weak fixture: SQLData components inspected before lazy translation and indicator check. accepted means query produced a row only, never valid temporal value. Superseded by indicator/materialized fixtures; no validity conclusions.",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "ok": true,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "temporal_host_boundaries",
+          "ok": true,
+          "native_sql_verified": false,
+          "cases": [
+            {
+              "case": 1,
+              "accepted": true,
+              "raw_hour24": false,
+              "fraction_is_one_pico": false,
+              "state": "none",
+              "code": 0
+            },
+            {
+              "case": 2,
+              "accepted": true,
+              "raw_hour24": false,
+              "fraction_is_one_pico": false,
+              "state": "none",
+              "code": 0
+            },
+            {
+              "case": 3,
+              "accepted": true,
+              "raw_hour24": false,
+              "fraction_is_one_pico": false,
+              "state": "none",
+              "code": 0
+            },
+            {
+              "case": 4,
+              "accepted": true,
+              "raw_hour24": false,
+              "fraction_is_one_pico": false,
+              "state": "none",
+              "code": 0
+            },
+            {
+              "case": 5,
+              "accepted": true,
+              "raw_hour24": false,
+              "fraction_is_one_pico": false,
+              "state": "none",
+              "code": 0
+            },
+            {
+              "case": 6,
+              "accepted": true,
+              "raw_hour24": false,
+              "fraction_is_one_pico": false,
+              "state": "none",
+              "code": 0
+            },
+            {
+              "case": 7,
+              "accepted": true,
+              "raw_hour24": false,
+              "fraction_is_one_pico": false,
+              "state": "none",
+              "code": 0
+            }
+          ]
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "fresh_run": 2,
+      "ok": true,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "temporal_host_boundaries",
+          "ok": true,
+          "native_sql_verified": false,
+          "cases": [
+            {
+              "case": 1,
+              "accepted": true,
+              "raw_hour24": false,
+              "fraction_is_one_pico": false,
+              "state": "none",
+              "code": 0
+            },
+            {
+              "case": 2,
+              "accepted": true,
+              "raw_hour24": false,
+              "fraction_is_one_pico": false,
+              "state": "none",
+              "code": 0
+            },
+            {
+              "case": 3,
+              "accepted": true,
+              "raw_hour24": false,
+              "fraction_is_one_pico": false,
+              "state": "none",
+              "code": 0
+            },
+            {
+              "case": 4,
+              "accepted": true,
+              "raw_hour24": false,
+              "fraction_is_one_pico": false,
+              "state": "none",
+              "code": 0
+            },
+            {
+              "case": 5,
+              "accepted": true,
+              "raw_hour24": false,
+              "fraction_is_one_pico": false,
+              "state": "none",
+              "code": 0
+            },
+            {
+              "case": 6,
+              "accepted": true,
+              "raw_hour24": false,
+              "fraction_is_one_pico": false,
+              "state": "none",
+              "code": 0
+            },
+            {
+              "case": 7,
+              "accepted": true,
+              "raw_hour24": false,
+              "fraction_is_one_pico": false,
+              "state": "none",
+              "code": 0
+            }
+          ]
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

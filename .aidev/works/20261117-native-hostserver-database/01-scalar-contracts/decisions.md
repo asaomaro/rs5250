@@ -72,3 +72,31 @@
 - 証拠: verification/t4-{linux,windows,mutations}.jsonとt4-checks.md。両OS対象30/同3成果物Node無し30、doc6、client全target lint/type、fmt、runtime変異6件と完全復元後30再成功。独立T4 R1は0件
 - 決定: 子T4だけを完了し、strict/明示stage/秘密scan/local commit/clean成功後にT5へ進む。Source pure2freshのscopeと未確認graphic/CCSID境界を保持する
 - 影響: text/binary/Boolean/inline LOBのpure ownerとwire field変換が利用可能。日時/NULL/cell/remote LOC/SQL consumerは残り、全体完了を主張しない
+
+## D12: T5はISO componentとfraction桁を保持し、wire形式を明示する
+
+- 根拠: 親F42/Source pure2freshと既存F34の実機境界。rootがactual日時raw変換、timestamp buildString/getScale、hour24補正を直読した
+- 決定: secret native Date/Time/Timestamp ownerを持ち、timezone/calendarへ変換しない。DATE幅10、TIME幅8、TIMESTAMP fraction0桁は19、1..12桁は20＋桁数。descriptorの変換CCSIDを明示し、ISO digits/punctuationが各1byteとなるstrict codecに限定する
+- 理由/代替: Sourceのwidth20→scale0補完、low nibbleだけのdigit解釈、日付正規化を持ち込まない。fractionは末尾0も含む元桁数を保持し、round/truncateしない。hour24のfraction組合せ等はrootが実機確認中であり、推測した拒否条件を先に確定しない
+- 影響: T4のlayoutを一般日時parserへ広げず、必要なtemporal owner/field変換をT5内で追加する。原典/実測の境界結果は後続決定へ追記する
+
+## D13: 実機でhour24の範囲を確定し、MappingErrorの独立性を維持する
+
+- 証拠: 親F43の実機Source2fresh。TIME24/TS24＋全fraction0はindicator0でraw hour24。不正second/fraction、1500無効leap日、year0はindicator-2。queryとrowだけの成功では区別できなかった
+- 決定: Time24はminute/second0、Timestamp24はさらに全fraction0を必須にし、24を0へ正規化しない。Gregorian日付/年範囲を検査する。T6/02のSqlCellは-2をNULLへ潰さない
+- 破棄: ~~初稿helperのaccepted rowを正常日時受理と解釈する~~。lazy翻訳前component＋indicator欠落の弱いfixtureだった。初稿を別receiptに残し、訂正後のindicator/明示materializationだけを判断へ使う。Source pureが不正組合せを往復できた事実をホスト受理へ広げない
+- 影響: T5authorへ初稿のzero-fraction指示を一旦撤回し、実機再確認後に同条件を根拠付きで確定した。warningの数/値は未測定。nativeの実SQL成功は未主張
+
+## D14: T5の9桁以降の情報保持を別の非0 oracleで反証する
+
+- 背景/証拠: 初稿対象37件は成功したが、rootの「emitで9桁以降を0へ補完」変異がcompile/runtime成功した。全精度の正常fraction fixtureが末尾000だったため、nanosecond化による情報欠落を反証できなかった
+- 決定: 初稿変異receiptを別保存し、10..12桁の独立wire・fraction oracleに123456789012を追加する。既存の末尾0保持のfixtureは残し、両OS/変異を修正後snapshotで確認する
+- 理由/代替: 桁数が12というだけで全12桁の情報保持を検証したとしない。rootが検出したtest gapをdelegated R1のnit1へ混ぜず、コメント修正とともにT5全差分をR2へ提示する
+- 影響: Source F42/F43の事実は変更せず、native通常試験と意味変異の証拠だけを強化する。初稿37件を最終passへ合算しない
+
+## D15: T5の最終snapshotを確定し、cell/NULL保証へ進む
+
+- 証拠: verification/t5-{linux,windows,mutations}.jsonとt5-checks.md。両OS対象38/同4成果物Node無し38、doc12、client全target lint/type、fmt、7意味変異と完全復元後38件再成功。R1 nit1解消後R2指摘0
+- 決定: T5だけ完了。初稿37件/生存変異、Source弱いfixtureと訂正後2freshを分離したまま、strict/明示stage/秘密scan/local commit/clean後にT6へ進む
+- 理由/代替: 12桁保持を9桁以降が0のfixtureだけで保証しない。Source actual/pure/hostの受理意味とnative合格は別とし、Node互換値/日時正規化を追加しない
+- 影響: ISO日時のsecret component owner/field codecが利用可能。NULL/MappingError/Unsupported、wire metadata、SQL clientは残り、親SQL完了やGUIの成功へ読み替えない

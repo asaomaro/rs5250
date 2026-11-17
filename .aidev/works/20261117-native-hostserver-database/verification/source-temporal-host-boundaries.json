@@ -1,0 +1,170 @@
+{
+  "scope": "ACS bundled Source constant ISO temporal boundary observations; raw components in RAM only; two fresh JVMs; no native SQL success claim.",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "ok": true,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "temporal_host_boundaries",
+          "ok": true,
+          "native_sql_verified": false,
+          "cases": [
+            {
+              "case": 1,
+              "accepted": true,
+              "indicator": 0,
+              "raw_hour24": true,
+              "fraction_is_one_pico": false,
+              "state": "none",
+              "code": 0
+            },
+            {
+              "case": 2,
+              "accepted": false,
+              "indicator": -2,
+              "raw_hour24": false,
+              "fraction_is_one_pico": false,
+              "state": "none",
+              "code": 0
+            },
+            {
+              "case": 3,
+              "accepted": false,
+              "indicator": -2,
+              "raw_hour24": false,
+              "fraction_is_one_pico": false,
+              "state": "none",
+              "code": 0
+            },
+            {
+              "case": 4,
+              "accepted": false,
+              "indicator": -2,
+              "raw_hour24": false,
+              "fraction_is_one_pico": false,
+              "state": "none",
+              "code": 0
+            },
+            {
+              "case": 5,
+              "accepted": false,
+              "indicator": -2,
+              "raw_hour24": false,
+              "fraction_is_one_pico": false,
+              "state": "none",
+              "code": 0
+            },
+            {
+              "case": 6,
+              "accepted": false,
+              "indicator": -2,
+              "raw_hour24": false,
+              "fraction_is_one_pico": false,
+              "state": "none",
+              "code": 0
+            },
+            {
+              "case": 7,
+              "accepted": true,
+              "indicator": 0,
+              "raw_hour24": true,
+              "fraction_is_one_pico": false,
+              "state": "none",
+              "code": 0
+            }
+          ]
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "fresh_run": 2,
+      "ok": true,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "temporal_host_boundaries",
+          "ok": true,
+          "native_sql_verified": false,
+          "cases": [
+            {
+              "case": 1,
+              "accepted": true,
+              "indicator": 0,
+              "raw_hour24": true,
+              "fraction_is_one_pico": false,
+              "state": "none",
+              "code": 0
+            },
+            {
+              "case": 2,
+              "accepted": false,
+              "indicator": -2,
+              "raw_hour24": false,
+              "fraction_is_one_pico": false,
+              "state": "none",
+              "code": 0
+            },
+            {
+              "case": 3,
+              "accepted": false,
+              "indicator": -2,
+              "raw_hour24": false,
+              "fraction_is_one_pico": false,
+              "state": "none",
+              "code": 0
+            },
+            {
+              "case": 4,
+              "accepted": false,
+              "indicator": -2,
+              "raw_hour24": false,
+              "fraction_is_one_pico": false,
+              "state": "none",
+              "code": 0
+            },
+            {
+              "case": 5,
+              "accepted": false,
+              "indicator": -2,
+              "raw_hour24": false,
+              "fraction_is_one_pico": false,
+              "state": "none",
+              "code": 0
+            },
+            {
+              "case": 6,
+              "accepted": false,
+              "indicator": -2,
+              "raw_hour24": false,
+              "fraction_is_one_pico": false,
+              "state": "none",
+              "code": 0
+            },
+            {
+              "case": 7,
+              "accepted": true,
+              "indicator": 0,
+              "raw_hour24": true,
+              "fraction_is_one_pico": false,
+              "state": "none",
+              "code": 0
+            }
+          ]
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    }
+  ],
+  "checks": "Server indicators checked before explicit JDServerRow.getSQLData lazy materialization; accepted means indicator0, never merely a returned row. Observed two-fresh indicator vector checked independently."
+}

@@ -1,0 +1,25 @@
+{
+  "scope": "T5 corrected temporal fields with numeric/payload regressions; not full package/workspace/live SQL",
+  "targeted": {
+    "binaries": 4,
+    "passed": 38,
+    "failed": 0,
+    "ignored": 0
+  },
+  "doc": {
+    "binaries": 1,
+    "passed": 12,
+    "failed": 0,
+    "ignored": 0
+  },
+  "compiled_nodefree_replay": {
+    "stage": "compiled_nodefree_replay",
+    "binaries": 4,
+    "passed": 38,
+    "failed": 0,
+    "ignored": 0,
+    "node_tools_unavailable": true
+  },
+  "client_all_targets_clippy_exit": 0,
+  "fmt_exit": 0
+}

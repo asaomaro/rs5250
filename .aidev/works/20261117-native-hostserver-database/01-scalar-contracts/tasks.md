@@ -38,7 +38,7 @@ T1は既存Program/CL/PCMLの通常fixture全体と直接numeric fixture、T2〜
       対象: `database/value.rs`、既存`crates/ebcdic/src/strict.rs::StrictCodec`と値回帰 — 親research A4/F14/F29/F34、architecture C4
       依存: T3
       AC: AC1, AC3, AC6
-- [ ] T5: ISO Date/Time/Timestampのsecret値とwire変換を実装し、year0001/9999、hour24、fraction0..12、無効日付/桁/精度の拒否を検証する。timezone推測/日時正規化をしない
+- [x] T5: ISO Date/Time/Timestampのsecret値とwire変換を実装し、year0001/9999、hour24、fraction0..12、無効日付/桁/精度の拒否を検証する。timezone推測/日時正規化をしない
       対象: `database/value.rs`/必要時新規`database/temporal.rs`、値回帰 — 親research F29/F34、architecture C4
       依存: T4
       AC: AC1, AC3, AC6

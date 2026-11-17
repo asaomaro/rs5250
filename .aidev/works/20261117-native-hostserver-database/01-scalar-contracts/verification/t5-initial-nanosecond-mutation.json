@@ -1,0 +1,8 @@
+{
+  "scope": "T5 initial temporal fixtures before subnanosecond oracle strengthening",
+  "mutation": "fraction_after_nine_digits_zeroed_on_emit",
+  "exit": 0,
+  "survived": true,
+  "compile_error": false,
+  "source_restored": true
+}

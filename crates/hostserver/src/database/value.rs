@@ -5,6 +5,7 @@
 use super::{
     error::{DatabaseErrorKind as ErrorKind, Result},
     limits::{ENTRY_BYTES, OperationWork, Resource, RetainedLedger, RetentionLease},
+    temporal::{self, Date, Time, Timestamp},
 };
 use crate::{
     numeric::{Decimal, DecimalType},
@@ -37,8 +38,15 @@ pub enum ScalarType {
     Blob,
     Clob,
     Dbclob,
+    Date,
+    Time,
+    Timestamp,
 }
 impl ScalarType {
+    /// ISO temporal classes use an explicit conversion codec, separate from general text.
+    fn is_temporal(self) -> bool {
+        matches!(self, Self::Date | Self::Time | Self::Timestamp)
+    }
     /// Classify textual payloads independently from prefix units and codec choice.
     fn is_text(self) -> bool {
         matches!(
@@ -88,6 +96,20 @@ impl ValueDescriptor {
         }
         Self::build(scalar_type, width, precision, scale, Some(ccsid))
     }
+    /// Admit ISO Date/Time/Timestamp with caller-supplied conversion CCSID and signed metadata.
+    /// Date/Time metadata is opaque; Timestamp scale0 uses width19 and scale1..12 width20+scale.
+    pub fn temporal(
+        scalar_type: ScalarType,
+        width: usize,
+        precision: i16,
+        scale: i16,
+        conversion_ccsid: u16,
+    ) -> Result<Self> {
+        if !scalar_type.is_temporal() {
+            return Err(ErrorKind::InvalidInput.into());
+        }
+        Self::build(scalar_type, width, precision, scale, Some(conversion_ccsid))
+    }
     /// Validate a single descriptor without inference from numeric metadata or text contents.
     fn build(
         scalar_type: ScalarType,
@@ -96,6 +118,9 @@ impl ValueDescriptor {
         scale: i16,
         ccsid: Option<u16>,
     ) -> Result<Self> {
+        if scalar_type.is_temporal() {
+            temporal::codec(ccsid.ok_or(ErrorKind::InvalidInput)?)?;
+        }
         if scalar_type.is_text() {
             layout::codec(scalar_type, ccsid.ok_or(ErrorKind::InvalidInput)?)?;
             Layout::new(scalar_type).validate(width, ccsid)?;
@@ -114,6 +139,16 @@ impl ValueDescriptor {
             | ScalarType::Blob
             | ScalarType::Clob
             | ScalarType::Dbclob => width,
+            ScalarType::Date | ScalarType::Time => {
+                if scalar_type == ScalarType::Date {
+                    10
+                } else {
+                    8
+                }
+            }
+            ScalarType::Timestamp => temporal::timestamp_width(
+                u8::try_from(scale).map_err(|_| ErrorKind::InvalidValue)?,
+            )?,
             ScalarType::Boolean => 1,
             ScalarType::Signed16 => 2,
             ScalarType::Signed32 | ScalarType::F32Bits => 4,
@@ -163,7 +198,7 @@ impl ValueDescriptor {
     pub const fn scale(self) -> i16 {
         self.scale
     }
-    /// Inspect the explicit text codec, absent for numeric, Boolean and binary classes.
+    /// Inspect the explicit text or temporal conversion codec, absent for numeric, Boolean and binary.
     pub const fn ccsid(self) -> Option<u16> {
         self.ccsid
     }
@@ -187,9 +222,26 @@ impl ValueDescriptor {
         self.plan(value, work)?;
         Ok(self.width)
     }
-    /// Retain only nonsecret emission metadata while all input remains immutably borrowed.
+    /// Preflight immutable input; temporal plans erase their bounded formatted ASCII on drop.
     fn plan(self, value: &SqlValue, work: &mut OperationWork<'_>) -> Result<EmitPlan> {
         work.limits().check(Resource::ValueBytes, self.width)?;
+        if self.scalar_type.is_temporal() {
+            let temporal = match (&value.kind, self.scalar_type) {
+                (Kind::Date(date), ScalarType::Date) => temporal::TemporalRef::Date(date),
+                (Kind::Time(time), ScalarType::Time) => temporal::TemporalRef::Time(time),
+                (Kind::Timestamp(timestamp), ScalarType::Timestamp)
+                    if i16::from(timestamp.precision()) == self.scale =>
+                {
+                    temporal::TemporalRef::Timestamp(timestamp)
+                }
+                _ => return Err(ErrorKind::InvalidValue.into()),
+            };
+            return Ok(EmitPlan::Temporal(temporal::Plan::new(
+                temporal,
+                self.ccsid.expect("temporal descriptor"),
+                work,
+            )?));
+        }
         if self.scalar_type.is_text() {
             let text = match (&value.kind, self.scalar_type) {
                 (
@@ -267,6 +319,11 @@ impl ValueDescriptor {
             return Err(ErrorKind::OutputTooSmall.into());
         }
         match plan {
+            EmitPlan::Temporal(plan) => {
+                work.charge(plan.emit_work())?;
+                plan.emit(&mut out[..width]);
+                return Ok(width);
+            }
             EmitPlan::Text(plan) => {
                 let text = value.kind.text().expect("validated text kind");
                 charge(work, plan.emit_work(text.len(), width)?)?;
@@ -332,6 +389,9 @@ impl ValueDescriptor {
             return Err(ErrorKind::InvalidLength.into());
         }
         charge(work, bytes.len())?;
+        if self.scalar_type.is_temporal() {
+            return self.decode_temporal(bytes, ledger, work);
+        }
         if self.scalar_type == ScalarType::Boolean {
             let boolean = match bytes[0] {
                 0xF0 => false,
@@ -406,6 +466,62 @@ impl ValueDescriptor {
             _ => unreachable!("handled payload or decimal class"),
         };
         SqlValue::admit(kind, ledger, work)
+    }
+    /// Validate ISO syntax before allocating timestamp fraction digits or admitting a typed owner.
+    fn decode_temporal(
+        self,
+        bytes: &[u8],
+        ledger: &RetainedLedger,
+        work: &mut OperationWork<'_>,
+    ) -> Result<SqlValue> {
+        let ascii = temporal::decode_ascii(bytes, self.ccsid.expect("temporal descriptor"), work)?;
+        let class = match self.scalar_type {
+            ScalarType::Date => temporal::Class::Date,
+            ScalarType::Time => temporal::Class::Time,
+            ScalarType::Timestamp => temporal::Class::Timestamp,
+            _ => unreachable!("temporal descriptor"),
+        };
+        let fraction_precision = if self.scalar_type == ScalarType::Timestamp {
+            u8::try_from(self.scale).expect("validated timestamp scale")
+        } else {
+            0
+        };
+        let parsed = temporal::parse(&ascii, class, fraction_precision, work)?;
+        match parsed {
+            temporal::Parsed::Date(date) => SqlValue::admit(Kind::Date(date), ledger, work),
+            temporal::Parsed::Time(time) => SqlValue::admit(Kind::Time(time), ledger, work),
+            temporal::Parsed::Timestamp {
+                date,
+                time,
+                fraction,
+            } => {
+                let length = fraction.len();
+                let requested = size_of::<SqlValue>()
+                    .checked_add(length)
+                    .ok_or(ErrorKind::Overflow)?;
+                let mut lease = ledger.lease(requested, 1)?;
+                charge(work, requested)?;
+                let mut digits = Zeroizing::new(Vec::new());
+                digits
+                    .try_reserve_exact(length)
+                    .map_err(|_| ErrorKind::Allocation)?;
+                let actual = digits.capacity();
+                work.limits().check(Resource::ValueBytes, actual)?;
+                let additional = actual.checked_sub(length).ok_or(ErrorKind::Internal)?;
+                lease.grow(additional)?;
+                charge(work, additional)?;
+                charge(work, length.checked_mul(3).ok_or(ErrorKind::Overflow)?)?;
+                digits.resize(length, 0);
+                for (digit, &byte) in digits.iter_mut().zip(fraction) {
+                    *digit = byte - b'0';
+                }
+                let timestamp = Timestamp::new(date, time, std::mem::take(&mut *digits))?;
+                Ok(SqlValue {
+                    kind: Kind::Timestamp(timestamp),
+                    lease,
+                })
+            }
+        }
     }
     /// Allocate one admitted UTF8/binary payload, keeping original raw bytes under their own lease.
     fn decode_payload(
@@ -484,6 +600,7 @@ impl ValueDescriptor {
     }
 }
 enum EmitPlan {
+    Temporal(temporal::Plan),
     Numeric,
     Text(TextPlan),
     Bytes(BytesPlan),
@@ -512,6 +629,9 @@ enum Kind {
     Blob(SecretBytes),
     Clob(Zeroizing<String>),
     Dbclob(Zeroizing<String>),
+    Date(Date),
+    Time(Time),
+    Timestamp(Timestamp),
 }
 impl Kind {
     /// Borrow only character payloads, preserving the distinction between ordinary text and LOB classes.
@@ -557,6 +677,9 @@ pub enum ValueRef<'a> {
     Blob(&'a [u8]),
     Clob(&'a str),
     Dbclob(&'a str),
+    Date(&'a Date),
+    Time(&'a Time),
+    Timestamp(&'a Timestamp),
 }
 impl SqlValue {
     /// Admit one exact signed16 value without applying metadata scale to its bits.
@@ -679,10 +802,27 @@ impl SqlValue {
     ) -> Result<Self> {
         Self::admit(Kind::Dbclob(Zeroizing::new(text)), ledger, work)
     }
+    /// Admit validated Gregorian components with no timezone or string conversion.
+    pub fn date(date: Date, ledger: &RetainedLedger, work: &mut OperationWork<'_>) -> Result<Self> {
+        Self::admit(Kind::Date(date), ledger, work)
+    }
+    /// Admit a literal ISO clock including hour24 without normalization.
+    pub fn time(time: Time, ledger: &RetainedLedger, work: &mut OperationWork<'_>) -> Result<Self> {
+        Self::admit(Kind::Time(time), ledger, work)
+    }
+    /// Consume a validated timestamp and charge the actual retained fraction capacity.
+    pub fn timestamp(
+        timestamp: Timestamp,
+        ledger: &RetainedLedger,
+        work: &mut OperationWork<'_>,
+    ) -> Result<Self> {
+        Self::admit(Kind::Timestamp(timestamp), ledger, work)
+    }
     /// Bind a zeroizing native payload to its charge; rejected owned payloads drop before return.
     fn admit(kind: Kind, ledger: &RetainedLedger, work: &mut OperationWork<'_>) -> Result<Self> {
         let capacity = match &kind {
             Kind::Decimal(decimal) => decimal.storage_capacity(),
+            Kind::Timestamp(timestamp) => timestamp.storage_capacity(),
             Kind::Text(text) | Kind::Clob(text) | Kind::Dbclob(text) => text.capacity(),
             Kind::Binary(bytes) | Kind::Blob(bytes) => bytes.capacity(),
             _ => 0,
@@ -698,6 +838,9 @@ impl SqlValue {
             Kind::Text(text) | Kind::Clob(text) | Kind::Dbclob(text) => text.len(),
             Kind::Binary(bytes) | Kind::Blob(bytes) => bytes.len(),
             Kind::Boolean(_) => 1,
+            Kind::Date(_) => 10,
+            Kind::Time(_) => 8,
+            Kind::Timestamp(timestamp) => temporal::timestamp_width(timestamp.precision())?,
         };
         work.limits()
             .check(Resource::ValueBytes, capacity.max(logical))?;
@@ -729,6 +872,9 @@ impl SqlValue {
             Kind::Blob(bytes) => ValueRef::Blob(bytes.expose()),
             Kind::Clob(text) => ValueRef::Clob(text.as_str()),
             Kind::Dbclob(text) => ValueRef::Dbclob(text.as_str()),
+            Kind::Date(date) => ValueRef::Date(date),
+            Kind::Time(time) => ValueRef::Time(time),
+            Kind::Timestamp(timestamp) => ValueRef::Timestamp(timestamp),
         }
     }
     /// Inspect the owner's retained payload plus inline region, excluding per-entry overhead.

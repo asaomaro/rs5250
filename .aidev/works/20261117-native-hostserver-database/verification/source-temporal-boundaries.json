@@ -1,0 +1,41 @@
+{
+  "scope": "Source synthetic ISO date/time boundaries and timestamp fraction precision0..12 raw conversion in two fresh JVMs; no host/native SQL claim",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "exit": 0,
+      "stderr_empty": true,
+      "ok": true,
+      "closed_metadata": {
+        "ok": true,
+        "network_used": false,
+        "date_boundary_cases": 3,
+        "time_boundary_cases": 3,
+        "timestamp_precision_cases": 13,
+        "zero_fraction_width": 19,
+        "nonzero_fraction_width_base": 20,
+        "timestamp_hour24_preserved": true,
+        "fraction_picos_exact": true,
+        "native_sql_verified": false
+      }
+    },
+    {
+      "fresh_run": 2,
+      "exit": 0,
+      "stderr_empty": true,
+      "ok": true,
+      "closed_metadata": {
+        "ok": true,
+        "network_used": false,
+        "date_boundary_cases": 3,
+        "time_boundary_cases": 3,
+        "timestamp_precision_cases": 13,
+        "zero_fraction_width": 19,
+        "nonzero_fraction_width_base": 20,
+        "timestamp_hour24_preserved": true,
+        "fraction_picos_exact": true,
+        "native_sql_verified": false
+      }
+    }
+  ]
+}
