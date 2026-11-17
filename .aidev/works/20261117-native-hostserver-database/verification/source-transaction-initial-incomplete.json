@@ -1,0 +1,30 @@
+{
+  "scope": "Initial owned-QTEMP transaction research: assertion failed in stage3 after commit succeeded; precise branch unresolved. Creation, same-session DROP and absence -204/42704 confirmed; no remote uncertainty; local close succeeded. Not a transaction verification pass.",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "ok": false,
+      "exit": 1,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "database_failure",
+          "stage": 3,
+          "state": "unknown",
+          "code": 0
+        },
+        {
+          "kind": "owned_cleanup",
+          "creation_confirmed": true,
+          "drop_returned": true,
+          "absence_confirmed": true,
+          "remote_unknown": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

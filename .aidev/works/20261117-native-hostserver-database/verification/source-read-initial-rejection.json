@@ -1,0 +1,23 @@
+{
+  "scope": "Initial constant-query research: VARCHAR CCSID1200 rejected, SQLSTATE22522/code-189; no rows read. Source auth/attributes succeeded; local close only.",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "ok": false,
+      "exit": 1,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "database_failure",
+          "stage": 1,
+          "state": "22522",
+          "code": -189
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

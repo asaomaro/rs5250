@@ -1,0 +1,24 @@
+{
+  "scope": "Constant-result output LOB write experiment. First Blob.setBytes failed at stage2 with HY001/code-814; later truncate/append/CLOB writes not reached. Collector stopped after first fresh run. Completion flag is conservative helper state, not proof of partial host mutation. No input-marker LOB write tested here.",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "ok": false,
+      "exit": 1,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "database_failure",
+          "stage": 2,
+          "state": "HY001",
+          "code": -814
+        },
+        {
+          "kind": "local_close",
+          "ok": true,
+          "write_completion_unknown": true
+        }
+      ]
+    }
+  ]
+}

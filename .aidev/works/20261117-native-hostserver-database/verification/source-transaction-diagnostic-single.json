@@ -1,0 +1,48 @@
+{
+  "scope": "Diagnostic single fresh owned-QTEMP run, process exit0/cleanup complete. Rollback left2 rows. Collector expected older frame shape, so collector ok=false; not a SQL failure, not2fresh verification. Further control-wire observation pending.",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "ok": false,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "transaction_before_rollback",
+          "inserted_rows": 1,
+          "rows": 2
+        },
+        {
+          "kind": "transaction_after_rollback",
+          "rows": 2
+        },
+        {
+          "kind": "database_transaction_owned",
+          "ok": true,
+          "declared_without_replace": true,
+          "commit_preserved_rows": 1,
+          "before_rollback_rows": 2,
+          "after_rollback_rows": 2,
+          "close_cursors_holdability": true,
+          "autocommit_true_preserved_rows": 3,
+          "updated_rows": 3,
+          "deleted_rows": 3,
+          "same_server_object": true,
+          "shared_tables_used": false,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "owned_cleanup",
+          "creation_confirmed": true,
+          "drop_returned": true,
+          "absence_confirmed": true,
+          "remote_unknown": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

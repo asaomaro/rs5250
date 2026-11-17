@@ -1,0 +1,23 @@
+{
+  "scope": "Initial tiny constant LOB research. An assertion failed after connection at stage1, not a classified SQL refusal; cause unresolved. Local close succeeded; no LOB pass.",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "ok": false,
+      "exit": 1,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "database_failure",
+          "stage": 1,
+          "state": "unknown",
+          "code": 0
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "scope": "ACS JTOpen21.0.6 network-free synthetic SQLReal/SQLDouble raw roundtrip. NaN payload and negative-zero facts only.",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "exit": 0,
+      "stderr_empty": true,
+      "facts": {
+        "ok": true,
+        "network_used": false,
+        "f32_nan_payload_canonicalized": true,
+        "f64_nan_payload_canonicalized": true,
+        "negative_zero_preserved_both": true,
+        "native_sql_verified": false
+      }
+    },
+    {
+      "fresh_run": 2,
+      "exit": 0,
+      "stderr_empty": true,
+      "facts": {
+        "ok": true,
+        "network_used": false,
+        "f32_nan_payload_canonicalized": true,
+        "f64_nan_payload_canonicalized": true,
+        "negative_zero_preserved_both": true,
+        "native_sql_verified": false
+      }
+    }
+  ]
+}

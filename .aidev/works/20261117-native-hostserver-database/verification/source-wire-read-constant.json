@@ -1,0 +1,419 @@
+{
+  "scope": "ACS bundled JTOpen21.0.6 post-authentication RAM-only request/reply metadata for one constant prepared-marker query. Separate fresh JVMs; no standalone Statement route in this capture. No native SQL success claim.",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "ok": true,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "database_wire_readonly",
+          "ok": true,
+          "capture_after_auth_attributes": true,
+          "raw_saved": false,
+          "native_sql_verified": false,
+          "requests": [
+            {
+              "operation": 7424,
+              "bytes": 76,
+              "ors": 0,
+              "logical_parameters": 2,
+              "parameters": [
+                {
+                  "cp": 14342,
+                  "bytes": 18
+                },
+                {
+                  "cp": 14347,
+                  "bytes": 18
+                }
+              ]
+            },
+            {
+              "operation": 6147,
+              "bytes": 117,
+              "ors": 2323644416,
+              "logical_parameters": 3,
+              "parameters": [
+                {
+                  "cp": 14385,
+                  "bytes": 62
+                },
+                {
+                  "cp": 14354,
+                  "bytes": 8
+                },
+                {
+                  "cp": 14344,
+                  "bytes": 7
+                }
+              ]
+            },
+            {
+              "operation": 7680,
+              "bytes": 126,
+              "ors": 0,
+              "logical_parameters": 1,
+              "parameters": [
+                {
+                  "cp": 14366,
+                  "bytes": 86
+                }
+              ]
+            },
+            {
+              "operation": 6148,
+              "bytes": 110,
+              "ors": 2181070848,
+              "logical_parameters": 6,
+              "parameters": [
+                {
+                  "cp": 14345,
+                  "bytes": 7
+                },
+                {
+                  "cp": 14349,
+                  "bytes": 8
+                },
+                {
+                  "cp": 14384,
+                  "bytes": 7
+                },
+                {
+                  "cp": 14354,
+                  "bytes": 8
+                },
+                {
+                  "cp": 14367,
+                  "bytes": 32
+                },
+                {
+                  "cp": 14356,
+                  "bytes": 8
+                }
+              ]
+            },
+            {
+              "operation": 6155,
+              "bytes": 58,
+              "ors": 2214592512,
+              "logical_parameters": 2,
+              "parameters": [
+                {
+                  "cp": 14350,
+                  "bytes": 8
+                },
+                {
+                  "cp": 14348,
+                  "bytes": 10
+                }
+              ]
+            },
+            {
+              "operation": 6154,
+              "bytes": 47,
+              "ors": 0,
+              "logical_parameters": 1,
+              "parameters": [
+                {
+                  "cp": 14352,
+                  "bytes": 7
+                }
+              ]
+            },
+            {
+              "operation": 7681,
+              "bytes": 40,
+              "ors": 0,
+              "logical_parameters": 0,
+              "parameters": []
+            },
+            {
+              "operation": 7426,
+              "bytes": 40,
+              "ors": 2147483648,
+              "logical_parameters": 0,
+              "parameters": []
+            },
+            {
+              "operation": 7937,
+              "bytes": 40,
+              "ors": 0,
+              "logical_parameters": 0,
+              "parameters": []
+            }
+          ],
+          "replies": [
+            {
+              "operation": 10240,
+              "bytes": 348,
+              "error_class": 0,
+              "return_code": 0,
+              "parameters": [
+                {
+                  "cp": 14343,
+                  "bytes": 142
+                },
+                {
+                  "cp": 14354,
+                  "bytes": 83
+                },
+                {
+                  "cp": 14355,
+                  "bytes": 83
+                }
+              ]
+            },
+            {
+              "operation": 10240,
+              "bytes": 198,
+              "error_class": 0,
+              "return_code": 0,
+              "parameters": [
+                {
+                  "cp": 14343,
+                  "bytes": 142
+                },
+                {
+                  "cp": 14356,
+                  "bytes": 16
+                }
+              ]
+            },
+            {
+              "operation": 10240,
+              "bytes": 72,
+              "error_class": 2,
+              "return_code": 701,
+              "parameters": [
+                {
+                  "cp": 14350,
+                  "bytes": 32
+                }
+              ]
+            },
+            {
+              "operation": 10240,
+              "bytes": 40,
+              "error_class": 0,
+              "return_code": 0,
+              "parameters": []
+            }
+          ]
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "fresh_run": 2,
+      "ok": true,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "database_wire_readonly",
+          "ok": true,
+          "capture_after_auth_attributes": true,
+          "raw_saved": false,
+          "native_sql_verified": false,
+          "requests": [
+            {
+              "operation": 7424,
+              "bytes": 76,
+              "ors": 0,
+              "logical_parameters": 2,
+              "parameters": [
+                {
+                  "cp": 14342,
+                  "bytes": 18
+                },
+                {
+                  "cp": 14347,
+                  "bytes": 18
+                }
+              ]
+            },
+            {
+              "operation": 6147,
+              "bytes": 117,
+              "ors": 2323644416,
+              "logical_parameters": 3,
+              "parameters": [
+                {
+                  "cp": 14385,
+                  "bytes": 62
+                },
+                {
+                  "cp": 14354,
+                  "bytes": 8
+                },
+                {
+                  "cp": 14344,
+                  "bytes": 7
+                }
+              ]
+            },
+            {
+              "operation": 7680,
+              "bytes": 126,
+              "ors": 0,
+              "logical_parameters": 1,
+              "parameters": [
+                {
+                  "cp": 14366,
+                  "bytes": 86
+                }
+              ]
+            },
+            {
+              "operation": 6148,
+              "bytes": 110,
+              "ors": 2181070848,
+              "logical_parameters": 6,
+              "parameters": [
+                {
+                  "cp": 14345,
+                  "bytes": 7
+                },
+                {
+                  "cp": 14349,
+                  "bytes": 8
+                },
+                {
+                  "cp": 14384,
+                  "bytes": 7
+                },
+                {
+                  "cp": 14354,
+                  "bytes": 8
+                },
+                {
+                  "cp": 14367,
+                  "bytes": 32
+                },
+                {
+                  "cp": 14356,
+                  "bytes": 8
+                }
+              ]
+            },
+            {
+              "operation": 6155,
+              "bytes": 58,
+              "ors": 2214592512,
+              "logical_parameters": 2,
+              "parameters": [
+                {
+                  "cp": 14350,
+                  "bytes": 8
+                },
+                {
+                  "cp": 14348,
+                  "bytes": 10
+                }
+              ]
+            },
+            {
+              "operation": 6154,
+              "bytes": 47,
+              "ors": 0,
+              "logical_parameters": 1,
+              "parameters": [
+                {
+                  "cp": 14352,
+                  "bytes": 7
+                }
+              ]
+            },
+            {
+              "operation": 7681,
+              "bytes": 40,
+              "ors": 0,
+              "logical_parameters": 0,
+              "parameters": []
+            },
+            {
+              "operation": 7426,
+              "bytes": 40,
+              "ors": 2147483648,
+              "logical_parameters": 0,
+              "parameters": []
+            },
+            {
+              "operation": 7937,
+              "bytes": 40,
+              "ors": 0,
+              "logical_parameters": 0,
+              "parameters": []
+            }
+          ],
+          "replies": [
+            {
+              "operation": 10240,
+              "bytes": 348,
+              "error_class": 0,
+              "return_code": 0,
+              "parameters": [
+                {
+                  "cp": 14343,
+                  "bytes": 142
+                },
+                {
+                  "cp": 14354,
+                  "bytes": 83
+                },
+                {
+                  "cp": 14355,
+                  "bytes": 83
+                }
+              ]
+            },
+            {
+              "operation": 10240,
+              "bytes": 198,
+              "error_class": 0,
+              "return_code": 0,
+              "parameters": [
+                {
+                  "cp": 14343,
+                  "bytes": 142
+                },
+                {
+                  "cp": 14356,
+                  "bytes": 16
+                }
+              ]
+            },
+            {
+              "operation": 10240,
+              "bytes": 72,
+              "error_class": 2,
+              "return_code": 701,
+              "parameters": [
+                {
+                  "cp": 14350,
+                  "bytes": 32
+                }
+              ]
+            },
+            {
+              "operation": 10240,
+              "bytes": 40,
+              "error_class": 0,
+              "return_code": 0,
+              "parameters": []
+            }
+          ]
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

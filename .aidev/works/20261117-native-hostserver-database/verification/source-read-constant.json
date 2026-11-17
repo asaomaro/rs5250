@@ -1,0 +1,57 @@
+{
+  "scope": "ACS bundled JTOpen21.0.6 constant read-only SQL, separate fresh JVMs, statement and prepared-marker routes. No native SQL success claim.",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "ok": true,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "database_readonly",
+          "ok": true,
+          "literal_rows": 1,
+          "prepared_reuses": 2,
+          "columns": 5,
+          "decimal_precision": 9,
+          "decimal_scale": 3,
+          "null_exact": true,
+          "unicode_exact": true,
+          "binary_exact": true,
+          "temporal_exact": true,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "fresh_run": 2,
+      "ok": true,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "database_readonly",
+          "ok": true,
+          "literal_rows": 1,
+          "prepared_reuses": 2,
+          "columns": 5,
+          "decimal_precision": 9,
+          "decimal_scale": 3,
+          "null_exact": true,
+          "unicode_exact": true,
+          "binary_exact": true,
+          "temporal_exact": true,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

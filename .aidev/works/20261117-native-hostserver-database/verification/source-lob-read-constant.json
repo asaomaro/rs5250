@@ -1,0 +1,79 @@
+{
+  "scope": "ACS bundled JTOpen21.0.6 constant read-only BLOB/CLOB, getObject locator and getClob materialization plus bounded chunk reads. Separate fresh JVMs; no native SQL or remote-free-ack claim.",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "ok": true,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "lob_shape",
+          "blob_locator": true,
+          "clob_locator": true,
+          "blob_inline": false,
+          "clob_inline": false
+        },
+        {
+          "kind": "database_lob_readonly",
+          "ok": true,
+          "locator_columns": 2,
+          "blob_bytes": 3,
+          "blob_chunk_bytes": 1,
+          "clob_reported_length": 10240,
+          "clob_expected_utf16_units": 4096,
+          "clob_expected_utf8_bytes": 10240,
+          "clob_reader_chunk_units": 1,
+          "content_exact_both_routes": true,
+          "local_free_invalidates": true,
+          "remote_free_ack_inspected": false,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "fresh_run": 2,
+      "ok": true,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "lob_shape",
+          "blob_locator": true,
+          "clob_locator": true,
+          "blob_inline": false,
+          "clob_inline": false
+        },
+        {
+          "kind": "database_lob_readonly",
+          "ok": true,
+          "locator_columns": 2,
+          "blob_bytes": 3,
+          "blob_chunk_bytes": 1,
+          "clob_reported_length": 10240,
+          "clob_expected_utf16_units": 4096,
+          "clob_expected_utf8_bytes": 10240,
+          "clob_reader_chunk_units": 1,
+          "content_exact_both_routes": true,
+          "local_free_invalidates": true,
+          "remote_free_ack_inspected": false,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    }
+  ],
+  "root_observation_context": {
+    "blob_shape_accessor": "ResultSet.getBlob(1)",
+    "clob_shape_accessor": "ResultSet.getObject(2)",
+    "additional_materialized_comparison": "ResultSet.getClob(2)",
+    "context_origin": "root inspected executed helper; these labels were not child-emitted shape fields"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "scope": "Instrumented tiny constant LOB research. BLOB returned locator, CLOB returned inline despite threshold1; combined locator assertion failed. No complete LOB verification; local close succeeded.",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "ok": false,
+      "exit": 1,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "lob_shape",
+          "blob_locator": true,
+          "clob_locator": false,
+          "blob_inline": false,
+          "clob_inline": true
+        },
+        {
+          "kind": "database_failure",
+          "stage": 2,
+          "state": "unknown",
+          "code": 0
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

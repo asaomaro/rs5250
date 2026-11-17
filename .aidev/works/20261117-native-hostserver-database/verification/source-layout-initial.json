@@ -1,0 +1,33 @@
+{
+  "scope": "Actual ACS bundled JTOpen21.0.6 synthetic format/row fixtures and decimal assignment. Network-free, not native implementation validation.",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "exit": 0,
+      "stderr_empty": true,
+      "facts": {
+        "ok": true,
+        "network_used": false,
+        "nonzero_origin": 7,
+        "format_variants": 4,
+        "row_indicator_separate": true,
+        "decimal_assignment_loses_scale": true,
+        "native_sql_verified": false
+      }
+    },
+    {
+      "fresh_run": 2,
+      "exit": 0,
+      "stderr_empty": true,
+      "facts": {
+        "ok": true,
+        "network_used": false,
+        "nonzero_origin": 7,
+        "format_variants": 4,
+        "row_indicator_separate": true,
+        "decimal_assignment_loses_scale": true,
+        "native_sql_verified": false
+      }
+    }
+  ]
+}
