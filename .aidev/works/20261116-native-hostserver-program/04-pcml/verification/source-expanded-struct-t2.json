@@ -1,0 +1,31 @@
+{
+  "scope": "04-pcml T2 augmented struct definition availability",
+  "source": "actual ACS bundled jt40021.0.6",
+  "fresh_jvms": 2,
+  "fresh_results_equal": true,
+  "null_as400": true,
+  "strict_source_pcml": true,
+  "network_used": false,
+  "cargo_concurrent": false,
+  "performance_measurement": false,
+  "independently_authored_synthetic_input": true,
+  "cases": [
+    {
+      "case": "after",
+      "accepted": true
+    },
+    {
+      "case": "before",
+      "accepted": false
+    },
+    {
+      "case": "registered_before_visit",
+      "accepted": true
+    },
+    {
+      "case": "registered_after_visit",
+      "accepted": true
+    }
+  ],
+  "limits": "Strict source constructor admission only. After/before tests reference a struct created by another alias. Registered-before/after-visit tests put program before the source struct and reverse the cloned inline-struct vs alias child order. Both newly registered pending and completed structs are available. No native values/layout/execution/host claim."
+}

@@ -1,0 +1,55 @@
+{
+  "scope": "04-pcml T2 dimensions and reference indices; no native values/layout/execution claim",
+  "fresh_jvms": 2,
+  "fresh_results_equal": true,
+  "null_as400": true,
+  "strict_source_pcml": true,
+  "network_used": false,
+  "cargo_concurrent": false,
+  "performance_measurement": false,
+  "source": "actual bundled ACS jt40021.0.6",
+  "independently_authored_synthetic_input": true,
+  "cases": [
+    {
+      "case": "same0",
+      "result": 2
+    },
+    {
+      "case": "same1",
+      "result": 5
+    },
+    {
+      "case": "sibling0",
+      "result": 2
+    },
+    {
+      "case": "sibling1",
+      "result": 5
+    },
+    {
+      "case": "sibling_oob",
+      "result": "rejected"
+    },
+    {
+      "case": "scalar_missing_index",
+      "result": "rejected"
+    },
+    {
+      "case": "scalar_explicit_prefix",
+      "result": "rejected"
+    },
+    {
+      "case": "global_scalar_extra_indices",
+      "result": 7
+    },
+    {
+      "case": "outer_prefix",
+      "result": 5
+    },
+    {
+      "case": "literal_zero_scalar",
+      "result": 6
+    }
+  ],
+  "limits": "Pure getOutputsize and synthetic explicit setValue only; rejected is a helper category and no vendor exception text is saved. Scalar explicit excess indices do not give a scalar value a stored array shape."
+}

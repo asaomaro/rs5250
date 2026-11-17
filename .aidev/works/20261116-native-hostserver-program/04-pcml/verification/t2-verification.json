@@ -1,0 +1,403 @@
+{
+  "schema": 1,
+  "baseline_commit": "4f5fdcc",
+  "scope": "T2 bounded resolved PCML compile graph, shared checked BMP metadata integer classifier. No native value/layout/prepare/client or host execution. OS/feature/replays and counterexamples overlap.",
+  "source_sha256": {
+    "crates/hostserver/src/program/pcml/mod.rs": "071c604ad4da51d9748bc2886cb77efc79f9f28d3e86410537127b784342092d",
+    "crates/hostserver/src/program/pcml/parse.rs": "aea69274ccb5ae3a0c01d00c5d5a6bed040532a0e852f215aabb1b2f6ccfcf59",
+    "crates/hostserver/src/program/pcml/compile.rs": "1a9bc16d2e73063855fd26c48996dc3eedffc8a846ba1f369ba6f8a9545a6dad",
+    "crates/hostserver/tests/program_pcml_compile.rs": "ba01610a6bd0c03218626a569259d674c292540a572b780a46503dc3e0eda157",
+    "crates/hostserver/tests/program_pcml_compile_oracles.rs": "ab5dd66f8483998b815a3d466b1c9347f53a00036b6e30e7e206b33e8b0025fc",
+    "crates/hostserver/tests/program_pcml_oracles.rs": "717775d76549d5e0c294d34c9cfdea188a9f8bfd91b5c2006465bf7ad71c9065"
+  },
+  "linux": {
+    "scope": "04-pcml T2 bounded static PCML compile graph; ordinary and replay are the same compiled tests, not disjoint totals",
+    "stages": [
+      {
+        "stage": "pure_examples",
+        "exit": 0
+      },
+      {
+        "stage": "pure",
+        "exit": 0,
+        "binaries": 33,
+        "passed": 221,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "pure_clippy",
+        "exit": 0
+      },
+      {
+        "stage": "fmt",
+        "exit": 0
+      },
+      {
+        "stage": "examples",
+        "exit": 0
+      },
+      {
+        "stage": "client",
+        "exit": 0,
+        "binaries": 34,
+        "passed": 317,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "clippy",
+        "exit": 0
+      },
+      {
+        "stage": "pure_check",
+        "exit": 0
+      },
+      {
+        "stage": "workspace_check",
+        "exit": 0
+      }
+    ],
+    "node_free": {
+      "executables": 34,
+      "passed": 317,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "windows": {
+    "stages": [
+      [
+        "pureexamples",
+        "0"
+      ],
+      [
+        "pureclippy",
+        "0"
+      ],
+      [
+        "pure",
+        "0"
+      ],
+      [
+        "examples",
+        "0"
+      ],
+      [
+        "clippy",
+        "0"
+      ],
+      [
+        "client",
+        "0"
+      ]
+    ],
+    "pure": {
+      "binaries": 33,
+      "passed": 221,
+      "failed": 0,
+      "ignored": 0
+    },
+    "client": {
+      "binaries": 34,
+      "passed": 317,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free": {
+      "binaries": 34,
+      "passed": 317,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free_executables": 34
+  },
+  "mutations": {
+    "planned": 20,
+    "detected": 20,
+    "source_restored": true,
+    "scope": "One reversible invariant at a time; exactly one behavioral failure, never a compiler rejection. Overlapping targeted evidence, not exhaustive coverage.",
+    "results": [
+      {
+        "mutation": "implicit_array_context_ignored",
+        "file": "compile.rs",
+        "test_binary": "program_pcml_compile_oracles",
+        "test": "implicit_array_context_dependencies_cannot_hide_a_count_cycle",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "explicit_value_cycle_not_rejected",
+        "file": "compile.rs",
+        "test_binary": "program_pcml_compile",
+        "test": "duplicate_qualified_names_struct_cycles_and_integer_dependency_cycles_are_rejected",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "cloned_struct_names_not_registered",
+        "file": "compile.rs",
+        "test_binary": "program_pcml_compile_oracles",
+        "test": "source_expanded_inline_struct_names_become_available_after_their_alias_expansion",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "integer_scope_skips_local_parents",
+        "file": "compile.rs",
+        "test_binary": "program_pcml_compile_oracles",
+        "test": "source_struct_global_name_and_numeric_scope_have_separate_resolvers",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "integer_reference_type_not_checked",
+        "file": "compile.rs",
+        "test_binary": "program_pcml_compile",
+        "test": "references_preserve_array_prefix_roles_without_flattening_or_choosing_zero_indices",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "origin_may_target_nonancestor",
+        "file": "compile.rs",
+        "test_binary": "program_pcml_compile",
+        "test": "exact_struct_names_relative_scopes_global_fallback_and_ancestor_origins_are_separate",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "missing_usage_invents_inputoutput",
+        "file": "compile.rs",
+        "test_binary": "program_pcml_compile_oracles",
+        "test": "source_struct_children_rebind_without_copying_definition_headers",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "literal_zero_becomes_array_dimension",
+        "file": "compile.rs",
+        "test_binary": "program_pcml_compile_oracles",
+        "test": "source_literal_zero_and_reference_count_have_different_static_dimension_shapes",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "blank_parseorder_becomes_no_outputs",
+        "file": "compile.rs",
+        "test_binary": "program_pcml_compile_oracles",
+        "test": "source_parseorder_subset_repetition_and_empty_sentinel_remain_distinct",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "object_canonical_case_lost",
+        "file": "compile.rs",
+        "test_binary": "program_pcml_compile_oracles",
+        "test": "source_qsys_targets_select_library_and_purpose_explicitly",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "library_selector_case_is_not_canonical",
+        "file": "compile.rs",
+        "test_binary": "program_pcml_compile_oracles",
+        "test": "source_qsys_targets_select_library_and_purpose_explicitly",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "vrm_minimum_boundary_excluded",
+        "file": "compile.rs",
+        "test_binary": "program_pcml_compile_oracles",
+        "test": "source_vrm_bounds_support_empty_intersection_and_bmp_numeric_components",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "ancestor_vrm_condition_discarded",
+        "file": "compile.rs",
+        "test_binary": "program_pcml_compile_oracles",
+        "test": "source_vrm_bounds_support_empty_intersection_and_bmp_numeric_components",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "service_declared_limit_eight",
+        "file": "compile.rs",
+        "test_binary": "program_pcml_compile_oracles",
+        "test": "source_service_child_limit_cannot_be_bypassed_by_vrm_exclusion",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "integer_precision_zero_admitted",
+        "file": "compile.rs",
+        "test_binary": "program_pcml_compile",
+        "test": "scalar_width_precision_and_reference_type_rules_are_checked_without_coercion",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "expanded_depth_cap_ignored",
+        "file": "compile.rs",
+        "test_binary": "program_pcml_compile",
+        "test": "expanded_node_depth_edge_and_cumulative_storage_caps_apply_to_compile",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "reference_edge_cap_ignored",
+        "file": "compile.rs",
+        "test_binary": "program_pcml_compile",
+        "test": "expanded_node_depth_edge_and_cumulative_storage_caps_apply_to_compile",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "temporary_metadata_allocated_before_budget",
+        "file": "compile.rs",
+        "test_binary": "program_pcml_compile_oracles",
+        "test": "compile_metadata_admission_precedes_the_first_allocator_call",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "bmp_digits_misclassified_as_references",
+        "file": "parse.rs",
+        "test_binary": "program_pcml_oracles",
+        "test": "source_bmp_numeric_metadata_is_not_bound_to_a_same_named_reference",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "bmp_digits_misclassified_as_references",
+        "file": "parse.rs",
+        "test_binary": "program_pcml_oracles",
+        "test": "source_bmp_numeric_metadata_is_not_bound_to_a_same_named_reference",
+        "exit": 101,
+        "behavioral_test_failed": true
+      }
+    ],
+    "distinct_mutations": 19,
+    "duplicate_executions": 1
+  },
+  "restored": [
+    {
+      "stage": "linux_tests",
+      "ordinary_passed": 40,
+      "node_free_passed": 40,
+      "executables": 4,
+      "exit": 0
+    },
+    {
+      "stage": "linux_both_clippy_fmt",
+      "exit": 0
+    },
+    {
+      "stage": "windows_tests_both_clippy_and_node_free",
+      "exit": 0,
+      "ordinary_passed": 40,
+      "node_free_passed": 40,
+      "executables": 4
+    }
+  ],
+  "before_context_fix_linux": {
+    "scope": "04-pcml T2 bounded static PCML compile graph; ordinary and replay are the same compiled tests, not disjoint totals",
+    "stages": [
+      {
+        "stage": "pure_examples",
+        "exit": 0
+      },
+      {
+        "stage": "pure",
+        "exit": 0,
+        "binaries": 33,
+        "passed": 215,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "pure_clippy",
+        "exit": 0
+      },
+      {
+        "stage": "fmt",
+        "exit": 0
+      },
+      {
+        "stage": "examples",
+        "exit": 0
+      },
+      {
+        "stage": "client",
+        "exit": 0,
+        "binaries": 34,
+        "passed": 311,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "clippy",
+        "exit": 0
+      },
+      {
+        "stage": "pure_check",
+        "exit": 0
+      },
+      {
+        "stage": "workspace_check",
+        "exit": 0
+      }
+    ],
+    "node_free": {
+      "executables": 34,
+      "passed": 311,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "initial_style_failure": {
+    "stage": "pure_clippy",
+    "lint": "clippy::question_mark",
+    "sites": 1,
+    "behavior_change": false,
+    "correction": "equivalent Option early return uses question mark before final matrix"
+  },
+  "taskcheck": [
+    {
+      "round": 1,
+      "mode": "delegated",
+      "findings": 1,
+      "must": 1,
+      "resolved": 1
+    },
+    {
+      "round": 2,
+      "mode": "delegated",
+      "findings": 0
+    }
+  ],
+  "new_test_functions": 27,
+  "unplanned_lookups": 7,
+  "coding_cumulative_unplanned_lookups": 11,
+  "lookup_detail": {
+    "root_usage_root_and_clone": 1,
+    "root_path_case_and_selector": 1,
+    "root_metadata_digit_owner": 1,
+    "root_array_index_owner": 1,
+    "root_strict_enum_admission": 1,
+    "root_augmented_name_registration": 1,
+    "root_descriptor_owner_attempt_without_new_fact": 1,
+    "author": 0
+  },
+  "source_observations": {
+    "compile_metadata_and_paths": 52,
+    "array_index_results": 10,
+    "empty_attribute_admission": 10,
+    "expanded_struct_admission": 4,
+    "selector_case_results": 2,
+    "bmp_digit_ranges": 37,
+    "limits": "Per-table observations overlap. Not independent native execution coverage; no performance measurement or host execution."
+  }
+}

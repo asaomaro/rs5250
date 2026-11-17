@@ -1,0 +1,240 @@
+{
+  "scope": "04-pcml",
+  "task": "T2",
+  "source": "actual ACS bundled jt400 21.0.6",
+  "conditions": {
+    "fresh_jvms": 2,
+    "null_as400": true,
+    "strict_source_pcml": true,
+    "network_used": false,
+    "cargo_concurrent": false,
+    "performance_measurement": false,
+    "independently_authored_synthetic_input": true,
+    "reflection_reads_metadata_only": true
+  },
+  "case_count": 52,
+  "fresh_results_equal": true,
+  "cases": [
+    {
+      "case": 1,
+      "result": 3
+    },
+    {
+      "case": 2,
+      "result": 0
+    },
+    {
+      "case": 3,
+      "result": 2
+    },
+    {
+      "case": 4,
+      "result": 12
+    },
+    {
+      "case": 5,
+      "result": 4
+    },
+    {
+      "case": 6,
+      "result": 8
+    },
+    {
+      "case": 7,
+      "result": true
+    },
+    {
+      "case": 8,
+      "result": true
+    },
+    {
+      "case": 9,
+      "result": true
+    },
+    {
+      "case": 10,
+      "result": false
+    },
+    {
+      "case": 11,
+      "result": true
+    },
+    {
+      "case": 12,
+      "result": 1
+    },
+    {
+      "case": 13,
+      "result": 1
+    },
+    {
+      "case": 14,
+      "result": 3
+    },
+    {
+      "case": 15,
+      "result": true
+    },
+    {
+      "case": 16,
+      "result": true
+    },
+    {
+      "case": 17,
+      "result": false
+    },
+    {
+      "case": 18,
+      "result": false
+    },
+    {
+      "case": 19,
+      "result": true
+    },
+    {
+      "case": 20,
+      "result": false
+    },
+    {
+      "case": 21,
+      "result": false
+    },
+    {
+      "case": 22,
+      "result": false
+    },
+    {
+      "case": 23,
+      "result": true
+    },
+    {
+      "case": 24,
+      "result": true
+    },
+    {
+      "case": 25,
+      "result": true
+    },
+    {
+      "case": 26,
+      "result": true
+    },
+    {
+      "case": 27,
+      "result": true
+    },
+    {
+      "case": 28,
+      "result": true
+    },
+    {
+      "case": 29,
+      "result": true
+    },
+    {
+      "case": 30,
+      "result": false
+    },
+    {
+      "case": 31,
+      "result": false
+    },
+    {
+      "case": 32,
+      "result": false
+    },
+    {
+      "case": 33,
+      "result": true
+    },
+    {
+      "case": 34,
+      "result": true
+    },
+    {
+      "case": 35,
+      "result": true
+    },
+    {
+      "case": 36,
+      "result": "qsys"
+    },
+    {
+      "case": 37,
+      "result": "object_uppercase"
+    },
+    {
+      "case": 38,
+      "result": "program"
+    },
+    {
+      "case": 39,
+      "result": true
+    },
+    {
+      "case": 40,
+      "result": "literal_uppercase"
+    },
+    {
+      "case": 41,
+      "result": "object_uppercase"
+    },
+    {
+      "case": 42,
+      "result": "program"
+    },
+    {
+      "case": 43,
+      "result": true
+    },
+    {
+      "case": 44,
+      "result": "library_list"
+    },
+    {
+      "case": 45,
+      "result": "object_uppercase"
+    },
+    {
+      "case": 46,
+      "result": "program"
+    },
+    {
+      "case": 47,
+      "result": true
+    },
+    {
+      "case": 48,
+      "result": "current_library"
+    },
+    {
+      "case": 49,
+      "result": "object_uppercase"
+    },
+    {
+      "case": 50,
+      "result": "service"
+    },
+    {
+      "case": 51,
+      "result": false
+    },
+    {
+      "case": 52,
+      "result": false
+    }
+  ],
+  "case_groups": {
+    "1-3": "definition / default alias / explicit-input alias child usage codes",
+    "4-6": "definition / alias / counted alias output sizes",
+    "7-9": "reused struct length references bind inside each instance",
+    "10-11": "unqualified nested struct rejected / globally qualified accepted",
+    "12-14": "Arabic BMP / fullwidth BMP / supplementary digit lengths",
+    "15-24": "blank / normal / lowercase / zero version / maximum / version overflow / release overflow / modification overflow / plus-leading-zero / BMP VRM",
+    "25": "inverted interval constructor admitted",
+    "26-33": "parseorder full / reverse / subset / duplicate / comma / nested / qualified / ASCII whitespace",
+    "34": "missing path is the program name under QSYS namespace",
+    "35-52": "QSYS path extraction, literal and selector libraries, canonical names, repeated QSYS library and empty path rejection"
+  },
+  "limits": "Constructor and pure metadata/path observations only; no native execution, wire, host or public value/layout claim. No source XML, DTD, Java code or vendor comments copied."
+}

@@ -1,0 +1,20 @@
+{
+  "scope": "04-pcml T2 QSYS selector lexical case",
+  "source": "actual ACS bundled QSYSObjectPathName",
+  "fresh_jvms": 2,
+  "fresh_results_equal": true,
+  "network_used": false,
+  "cargo_concurrent": false,
+  "performance_measurement": false,
+  "cases": [
+    {
+      "case": "lowercase_library_list_path",
+      "canonical_library_and_object": true
+    },
+    {
+      "case": "lowercase_current_library_service_path",
+      "canonical_library_and_object": true
+    }
+  ],
+  "limits": "Pure path metadata only; no native execution or host claim."
+}

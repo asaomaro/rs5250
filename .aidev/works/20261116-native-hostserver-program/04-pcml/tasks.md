@@ -29,7 +29,7 @@ XXE/禁止構造は共通XMLを使う境界でも確認し、深さ/node/edge/�
       対象: 新規`crates/hostserver/src/program/pcml/{mod,parse}.rs`、既存`program::{xml,limits,error,mod}`、新規PCML parse tests — research F12/F13/F14/N4/P1/A10、architecture C6/C8、子D1/D2
       依存: なし
       AC: AC1, AC4, AC6
-- [ ] T2: typed schemaを解決済みcompile graphへ変換する。全ID/重複/相対scope/struct参照・展開/ancestor offsetfromとint値参照の型/別種のcycle/依存edge/parseorder直接子/usage継承/VRM区間を検査する。path/entrypoint/returnvalue/epccsid/passbyと用途付きtarget、service子7の契約を保持し、未知又は曖昧な参照を実行時文字列探索へ残さない
+- [x] T2: typed schemaを解決済みcompile graphへ変換する。全ID/重複/相対scope/struct参照・展開/ancestor offsetfromとint値参照の型/別種のcycle/依存edge/parseorder直接子/usage継承/VRM区間を検査する。path/entrypoint/returnvalue/epccsid/passbyと用途付きtarget、service子7の契約を保持し、未知又は曖昧な参照を実行時文字列探索へ残さない
       対象: 新規`program/pcml/compile.rs`とtests、`pcml::parse`、既存`program::{names,limits,service}` — research F14/F19/F20/N4、architecture C8/graph、子D2
       依存: T1
       AC: AC1, AC3, AC4, AC6

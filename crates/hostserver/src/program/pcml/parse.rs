@@ -525,7 +525,7 @@ fn unsigned(value: &str) -> Result<u32> {
     if value.is_empty() {
         return Ok(0);
     }
-    let value = value.parse::<i32>().map_err(|_| ErrorKind::InvalidPcml)?;
+    let value = integer_token(value).ok_or(ErrorKind::InvalidPcml)?;
     u32::try_from(value).map_err(|_| ErrorKind::InvalidPcml.into())
 }
 /// Whole-token integer recognition precedes references, including names starting with digits or overflowing int.
@@ -533,11 +533,11 @@ fn number(value: &str) -> Result<Number> {
     if value.is_empty() {
         return Ok(Number::Literal(0));
     }
-    match value.parse::<i32>() {
-        Ok(v) => Ok(Number::Literal(
+    match integer_token(value) {
+        Some(v) => Ok(Number::Literal(
             u32::try_from(v).map_err(|_| ErrorKind::InvalidPcml)?,
         )),
-        Err(_) => Ok(Number::Reference),
+        None => Ok(Number::Reference),
     }
 }
 /// Origins preserve the no-explicit-origin sentinel; non-integers remain ancestor names for compilation.
@@ -545,9 +545,9 @@ fn origin(value: &str) -> Result<Origin> {
     if value.is_empty() {
         return Ok(Origin::Literal(-1));
     }
-    Ok(match value.parse::<i32>() {
-        Ok(v) => Origin::Literal(v),
-        Err(_) => Origin::Ancestor,
+    Ok(match integer_token(value) {
+        Some(v) => Origin::Literal(v),
+        None => Origin::Ancestor,
     })
 }
 /// Report edition incompatibility without interpreting a newer attribute under older semantics.
@@ -563,3 +563,43 @@ macro_rules! redacted {
         impl fmt::Display for $ty { fn fmt(&self,f:&mut fmt::Formatter<'_>)->fmt::Result { f.write_str("PCML { redacted }") } })+ };
 }
 redacted!(PcmlSchema, PcmlNode<'_>, Dimension<'_>, OffsetFrom<'_>);
+
+/// Recognize Java's signed-int token domain without allocation; supplementary digits are not BMP chars.
+/// Numeric facts: 20261116-native-hostserver-program/04-pcml T2, root Java21 digit enumeration.
+pub(super) fn integer_token(value: &str) -> Option<i32> {
+    let (negative, digits) = match value.as_bytes().first()? {
+        b'-' => (true, &value[1..]),
+        b'+' => (false, &value[1..]),
+        _ => (false, value),
+    };
+    if digits.is_empty() {
+        return None;
+    }
+    let mut result = 0i32;
+    // Accumulate negative so MIN is representable, then negate only for positive tokens.
+    for c in digits.chars() {
+        let digit = bmp_digit(c)? as i32;
+        result = result.checked_mul(10)?.checked_sub(digit)?;
+    }
+    if negative {
+        Some(result)
+    } else {
+        result.checked_neg()
+    }
+}
+/// Share the measured BMP decimal alphabet across dimensions, precision, origins and VRM components.
+fn bmp_digit(c: char) -> Option<u8> {
+    const STARTS: [u32; 37] = [
+        0x0030, 0x0660, 0x06f0, 0x07c0, 0x0966, 0x09e6, 0x0a66, 0x0ae6, 0x0b66, 0x0be6, 0x0c66,
+        0x0ce6, 0x0d66, 0x0de6, 0x0e50, 0x0ed0, 0x0f20, 0x1040, 0x1090, 0x17e0, 0x1810, 0x1946,
+        0x19d0, 0x1a80, 0x1a90, 0x1b50, 0x1bb0, 0x1c40, 0x1c50, 0xa620, 0xa8d0, 0xa900, 0xa9d0,
+        0xa9f0, 0xaa50, 0xabf0, 0xff10,
+    ];
+    let value = c as u32;
+    STARTS.iter().find_map(|start| {
+        value
+            .checked_sub(*start)
+            .filter(|d| *d < 10)
+            .map(|d| d as u8)
+    })
+}

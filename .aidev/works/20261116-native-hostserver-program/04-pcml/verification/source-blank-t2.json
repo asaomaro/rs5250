@@ -1,0 +1,56 @@
+{
+  "scope": "04-pcml T2 empty attribute admission",
+  "source": "actual ACS bundled jt40021.0.6",
+  "fresh_jvms": 2,
+  "fresh_results_equal": true,
+  "null_as400": true,
+  "strict_source_pcml": true,
+  "network_used": false,
+  "cargo_concurrent": false,
+  "performance_measurement": false,
+  "independently_authored_synthetic_input": true,
+  "vendor_diagnostics_saved": false,
+  "cases": [
+    {
+      "case": "data.usage",
+      "accepted": false
+    },
+    {
+      "case": "data.passby",
+      "accepted": false
+    },
+    {
+      "case": "data.trim",
+      "accepted": false
+    },
+    {
+      "case": "data.chartype",
+      "accepted": false
+    },
+    {
+      "case": "data.struct",
+      "accepted": true
+    },
+    {
+      "case": "program.returnvalue",
+      "accepted": false
+    },
+    {
+      "case": "program.threadsafe",
+      "accepted": false
+    },
+    {
+      "case": "program.entrypoint",
+      "accepted": true
+    },
+    {
+      "case": "program.epccsid",
+      "accepted": true
+    },
+    {
+      "case": "program.parseorder",
+      "accepted": true
+    }
+  ],
+  "limits": "Strict constructor admission only. XML enum validation precedes setters. No native execution/layout or host claim."
+}

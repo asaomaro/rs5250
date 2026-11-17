@@ -22,6 +22,61 @@ fn data(name: Option<&str>, extra: &str) -> String {
     let name = name.map(|n| format!("name='{n}' ")).unwrap_or_default();
     format!("<data {name}type='int' length='4' {extra}/>")
 }
+/// ACS recognizes BMP decimal digits as integer metadata, while supplementary digits remain symbols.
+#[test]
+fn source_bmp_numeric_metadata_is_not_bound_to_a_same_named_reference() {
+    use ts5250_hostserver::program::pcml::{Dimension, OffsetFrom};
+    for token in ["١", "１", "+١", "-٠"] {
+        let schema = parse(&program(
+            "4.0",
+            "",
+            &data(Some("v"), &format!("count='{token}'")),
+        ))
+        .unwrap();
+        let node = schema.programs().next().unwrap().children().next().unwrap();
+        assert!(matches!(node.count(), Some(Dimension::Literal(_))));
+        assert_eq!(node.expose_attribute("count"), Some(token));
+    }
+    for token in ["١", "１"] {
+        let schema = parse(&program(
+            "4.0",
+            "",
+            &data(Some("v"), &format!("offsetfrom='{token}' precision='٣١'")),
+        ))
+        .unwrap();
+        let node = schema.programs().next().unwrap().children().next().unwrap();
+        assert!(node.offset_from() == Some(OffsetFrom::Literal(1)));
+        assert_eq!(node.precision(), Some(31));
+    }
+    let schema = parse(&program("4.0", "", &data(Some("v"), "count='𝟙'"))).unwrap();
+    let node = schema.programs().next().unwrap().children().next().unwrap();
+    assert!(node.count() == Some(Dimension::Reference("𝟙")));
+}
+
+/// Strict XML enumeration validation runs before setter defaults; CDATA blanks have a different contract.
+#[test]
+fn source_empty_enum_attributes_are_rejected_before_their_setter_defaults() {
+    for attribute in ["usage=''", "passby=''", "trim=''", "chartype=''"] {
+        assert_eq!(
+            parse(&program("4.0", "", &data(Some("v"), attribute)))
+                .unwrap_err()
+                .kind(),
+            ErrorKind::InvalidPcml
+        );
+    }
+    for attribute in ["returnvalue=''", "threadsafe=''"] {
+        assert_eq!(
+            parse(&program("4.0", attribute, &data(Some("v"), "")))
+                .unwrap_err()
+                .kind(),
+            ErrorKind::InvalidPcml
+        );
+    }
+    for attribute in ["entrypoint=''", "epccsid=''", "parseorder=''"] {
+        assert!(parse(&program("4.0", attribute, &data(Some("v"), ""))).is_ok());
+    }
+    assert!(parse(&program("4.0", "", &data(Some("v"), "struct=''"))).is_ok());
+}
 /// Actual ACS strict constructors agreed in two fresh JVMs; twobyte remains native Unsupported by design.
 #[test]
 fn source_constructor_name_shape_and_version_boundaries_have_independent_native_oracles() {
