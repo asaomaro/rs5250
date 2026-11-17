@@ -596,3 +596,37 @@ fn allowed_controls_remain_literal_while_missing_and_sbcs_denied_controls_are_di
         ErrorKind::InvalidValue
     );
 }
+
+/// A caller may reserve spare storage before transferring exact digits; retained bytes are not the digit count.
+#[test]
+fn decimal_retained_capacity_is_admitted_before_publishing_a_cl_value() {
+    fn owned(requested: usize) -> (Decimal, usize) {
+        let mut digits = Vec::with_capacity(requested);
+        digits.push(7);
+        let capacity = digits.capacity();
+        (Decimal::new(false, digits, 0).unwrap(), capacity)
+    }
+    for requested in [64, 1 << 20] {
+        let (value, capacity) = owned(requested);
+        assert!(capacity > value.expose_digits().len());
+        let limits = ProgramLimits::default()
+            .with_limit(Resource::TotalBytes, capacity - 1)
+            .unwrap();
+        let mut rejected = Budget::new(limits);
+        assert_eq!(
+            ClValue::decimal(value, &mut rejected).unwrap_err().kind(),
+            ErrorKind::Limit
+        );
+        assert_eq!(rejected.used(Resource::TotalBytes), 0);
+        assert_eq!(rejected.used(Resource::ArrayElements), 0);
+        let (value, capacity) = owned(requested);
+        let limits = ProgramLimits::default()
+            .with_limit(Resource::TotalBytes, capacity)
+            .unwrap();
+        let mut accepted = Budget::new(limits);
+        let value = ClValue::decimal(value, &mut accepted).unwrap();
+        assert_eq!(accepted.used(Resource::TotalBytes), capacity);
+        assert_eq!(accepted.used(Resource::ArrayElements), 1);
+        assert_eq!(value.depth(), 1);
+    }
+}

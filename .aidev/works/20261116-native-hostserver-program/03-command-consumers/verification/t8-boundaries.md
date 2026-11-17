@@ -20,3 +20,7 @@ T1..T7の実装と既存回帰を所有元へ対応付ける。新しい試験�
 - Sourceでの定義取得/CL/キュー作用はnative Linux/Windowsの業務実行成功を示さない。安全native実機と全workspace/GUI統合は子05と親統合へ残す
 - PCMLのparse/compile/値/実行は子04で実装する。本子のXML成功をPCML成功へ読み替えない
 - `Delivery::PossiblySent`からremoteの未実行/取消/rollbackを推定しない。全action一要求、Foreverもlocal期限を維持、閉じた接続を自動再送/再接続しない
+
+## T9追補: 移譲済み所有領域の保持量
+
+正式review R1により、元Vecのlenとcapacityの差をClValue受入れ予算へ照合した。String/groupだけでなくDecimalも、同じSecretBytes ownerから保持capacityを参照する。`program_cl::decimal_retained_capacity_is_admitted_before_publishing_a_cl_value`は余分な確保を持つ1桁の元Vecに対し、capacity直前を拒否しexactを受理する。桁数/scale/値の意味、buffer複写/縮小、外部公開APIは変えない。元ownerの保持量と別ownerへのborrowを混ぜない。

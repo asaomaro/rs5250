@@ -212,3 +212,19 @@
 - 決定: Linux/Windowsはpure178/client274/同30 compiled Node無し274、両feature examples/clippy成功、Linuxfmt/pure/workspace check成功。実Rust2断片をmoduleへ包むだけの外部Cargo利用側で両OS offline checkとoffline locked check成功（実行はしない）。追加探索はD34の1、coding累計22。T8独立点検はR1指摘0
 - 根拠: verification/contracts-t8.json、t8-target-lifetime.md。T8は新しい既存型の入口やNode依存を増やさず、原典/実機データを通常fixtureへ取り込まない。Source/liveの安全確認は親統合の代替にしない
 - 影響: T1..T8全完了後のcross点検を1回実施してからcoding承認・strict・秘密検査・local commitへ進む。正式test/reviewとPCMLへ継続する
+
+## D36: 正式testの表示環境準備を実行結果と分ける
+- 背景: scratch helperはPATHのXvfb不在、展開済みXvfbのdisplayfd自動採番不成立でaidev smokeの前に失敗した。前子の確認済み専用display199/abstract Unix socket readinessへ戻した。共有socket dirの権限や他のserver、TCP設定を変更していない
+- 決定: helperの実生出力をverification/formal-smoke-setup.mdとtest-resultへ保存し、実際に起動したaidev smokeの5scenario/SCS4case85step/7font候補の成功を別記する。95 tracked package入力のsnapshotでT8行列を採用した。製品修正や全274再実行とは記録しない
+- 影響: 正式test R1は承認したが、後のreview R1 should1でtest/coding承認を取り消した。smoke成功の履歴は消さず、修正後sourceへR2検証を結び直す
+
+## D37: 移譲されたDecimalも元Vecの保持capacityを予算へ入れる
+- 背景: 正式review R1の独立内部点検が、Decimal::newがVec capacityを保持する一方、ClValue::decimalがlenだけを課金する不整合をshould1で報告した。rootもSecretBytes/Decimal/ClValueの実物を照合した。String/groupはcapacityを課金する
+- 決定: SecretBytesとDecimalへcrate-private numeric getterを設け、ClValue::decimalが保持capacityを同じTotalBytesへ課金する。元bufferを複写/縮小して辻褄を合わせず、Decimalの公開値/桁数/scale/precisionを変えない。元capacityを一箇所のownerから参照して重複metadataを持たせない
+- 理由・代替案: callerが既に確保したbufferでも、ClValueへ移譲して保持する時点でこのscopeの保持予算対象になる。桁数上限63と確保容量は異なる。len1/capacity大の数字Vecで上限直前拒否・exact容量成功・消費量を検査する。標準allocatorの実ページ/overheadまで測定したと主張しない
+- 影響: T9として修正/独立点検/両OS/反証/strict/local commitを追加し、codingを再承認して正式test/review R2へ戻す。T9は既知対象で追加探索0、coding累計22を維持。R2はshould1解消とその差分に絞り、周辺旧欠陥へscopeを広げない
+
+## D38: T9の容量反証と修正後の両OS検証を採用する
+- 決定: 旧製品exact1testの行動失敗、修正後同じtest成功を1件の反証として保存し、Linux/Windowsはpure179/client275/同30 compiled Node無し275、両feature examples/clippy、Linuxfmt/pure/workspace checkが成功した。修正後libraryを参照する実Rust2断片の外部Cargo checkも両OS offline/locked成功。T9taskcheck R1は0件、追加探索0/coding累計22
+- 根拠: verification/capacity-t9.json、t9-capacity-counterexample.md。R1should1の最小修正であり、桁数/scale/型/値やpublic APIの変更ではない。allocatorの実ページやoverheadの実測としない
+- 影響: T9後のcross R2は保持容量と各constructorの同じ規則を確認する。coding再承認/local commit後、正式test R2/正式review R2へ戻す。正式review指摘の通算はshould1を維持し、解消後を0件に書き換えない

@@ -57,7 +57,7 @@ impl ClValue {
     }
     /// Consume existing exact digits; decimal syntax never passes through floating point.
     pub fn decimal(value: Decimal, budget: &mut Budget) -> Result<Self> {
-        budget.charge(Resource::TotalBytes, value.expose_digits().len())?;
+        budget.charge(Resource::TotalBytes, value.storage_capacity())?;
         budget.charge(Resource::ArrayElements, 1)?;
         Ok(Self {
             kind: Kind::Decimal(value),

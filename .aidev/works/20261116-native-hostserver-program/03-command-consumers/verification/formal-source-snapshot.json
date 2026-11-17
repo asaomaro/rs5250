@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "code_commit": "d0b8d3b",
+  "adopted_matrix": "contracts-t8.json",
+  "unchanged_verified_paths": {
+    "crates/hostserver/src/client/command/definition.rs": "d228401895ccaaebf68a8d53ae6261dead64f98911fbf6fe697526f6596772e4",
+    "crates/hostserver/tests/client_command/definition.rs": "82cdceba4d21da3cc2afcd28c997374e91fd5b70ffbb74ccb8873770a93d88cc",
+    "docs/reference/native-hostserver-client.md": "96267c63f94b6682e6e19848350f6a34bb5fabe2506b6ec35ffb1da42d4e02c2",
+    "docs/reference/native-program-values.md": "eac3bbea54e696215979fe16fca086c85f3684e77949339d1133a1d6f0ea381c"
+  },
+  "tracked_hostserver_files": 95,
+  "tracked_hostserver_tree_content_sha256": "02de4d041e0e7462738aa9d64cc5cb3fb911fd568e3419f95ed8ae64bace3f6d",
+  "test_results_adopted": {
+    "linux_pure": 178,
+    "linux_client": 274,
+    "windows_pure": 178,
+    "windows_client": 274,
+    "compiled_node_free_each_os": 274,
+    "ignored": 0
+  },
+  "scope": "Exact unchanged source. Formal test adopts T8 matrices and doc checks; it does not claim to run the full suite again. New workspace/examples build and smoke are separate."
+}

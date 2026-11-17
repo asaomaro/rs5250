@@ -55,3 +55,8 @@
       対象: `crates/hostserver/tests/`/該当private tests、`client/command/definition.rs`のcached target早期解放（子D34）、`docs/reference/{native-hostserver-client,native-program-values}.md`、本子verification/review記録 — architecture C6/C7/C9/検証方針、parent tasks T3、子D1..D4
       依存: T7
       AC: AC1, AC2, AC3, AC5, AC6
+
+- [x] T9: 正式review R1のshould1を修正する。Decimalの元Vec保持capacityを同じsecret ownerから参照し、ClValue受入れ時にString/groupと同じTotalBytesへ課金する。大容量/少桁の所有移譲を境界回帰で反証し、public API/値の意味/複写・縮小を変えない
+      対象: `crates/hostserver/src/secret.rs::SecretBytes`のcrate-private容量参照、`program/values.rs::Decimal`のcrate-private保持量参照、`program/cl.rs::ClValue::decimal`、`crates/hostserver/tests/program_cl.rs`、本子verification/review — 正式review R1 should1、D37
+      依存: T8
+      AC: AC1, AC3, AC6

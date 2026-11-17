@@ -34,3 +34,21 @@
 
 - cross R1 delegated: CHECK: ok / FINDINGS: 0。T1..T8全体のXML→定義→CL→二段取得→client/cache、queue→共通guard/完了核、累積Budget・消去所有・raw/typed/Delivery/dispositionの交差だけを内部点検した。単一taskの指摘を再掲せず、T5の修正済み1件やroot T8の発見を新規指摘へ算入しない
 - root: verification/t8-boundaries.mdの各owner/既存回帰、D34の保持中futureによる元target消去、全business factory無効化、各consumerの後置deadline、二往復のlast deliveryを照合。PCML/新probe/親実機/GUI結線を完了へ昇格させていない
+
+## 正式レビュー R1
+
+- 要件適合（root）: coverage --strictのfamily AC7/7、struct/cover gaps0を確認。本子AC1/2/3/5/6のpure/peer範囲と、PCML/親実機/最終handoffの未完了をtest-resultと照合。親ACを完了へしない
+- 価値適合（root）: 後続が認証/socket/値変換を複製せずnative定義/CL/queueを利用できる入口で、旧Node/JS/設定互換を足していない。再送しない副作用契約とraw保持がUS1/3へ繋がる
+- 正確性・保守性: 独立内部reviewを併用し1件。rootも実物ClValue/Decimal/SecretBytesの所有とlen/capacityの差を確認した
+- 規約適合（root）: 原典/実機の事実優先、情報を失わないraw、同Budget/guard/期限/消去owner、独自表現と通常試験の独立を確認。rootは実ACS MessageQueue.receive/Command.refreshXML/ErrorCodeParameterを開き直して固定format/順序/二段取得/error初期値を照合した。vendor表現は持ち帰らない
+- [should] ClValue::decimalのTotalBytes課金が保持容量を過少計上する。Decimal::newはVec capacityを維持し、capacity1MiB/len1のdigitsをTotalBytes=1で受理できる。String/groupと同様に移譲された実容量を課金する — 根拠: crates/hostserver/src/program/cl.rs:60、values.rs:55、docs/reference/native-program-values.mdのTotalBytes契約 [conv:-]
+- taskcheckで修正済みのT5/T8の元入力寿命は再発なし。should1を修正するためcodingへ差し戻す。旧タスク指摘を正式reviewへ再計上しない
+
+## 差し戻し修正のタスク点検
+
+- T9 R1 delegated: CHECK: ok / FINDINGS: 0。R1should1に対するsecret ownerのcrate-private capacity→Decimal→ClValue課金の最小差分と独立境界回帰だけを点検した。正式review R1のshould1をtaskcheck新規指摘へ再計上しない
+- T9 root: 正確性（元Vec capacity/論理桁数を分ける・exact/直前境界）、規約（単一owner/数値だけのcrate-private参照・原文の消去・先課金）、要件（保持予算と変換値の独立）、価値（ClValue受入れで保持量が偽られない）、リスク（allocatorの実ページ/overhead測定を主張しない・公開API不変）を確認。正式review R2は後続で解消と差分へ絞る
+
+## coding再開後の横断点検
+
+- cross R2 delegated: CHECK: ok / FINDINGS: 0。R1以降のT9修正に関連する移譲ownerの保持capacityとClValue各constructor/共通Budgetの交差不変条件に絞って確認した。元Vecを複写/縮小せず一つのownerから容量を参照する。旧指摘や無関係な既存欠陥を再掲しない

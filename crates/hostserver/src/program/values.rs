@@ -108,6 +108,10 @@ impl Decimal {
     pub fn expose_digits(&self) -> &[u8] {
         self.digits.expose()
     }
+    /// A caller-provided digit vector may retain more storage than its precision requires.
+    pub(crate) fn storage_capacity(&self) -> usize {
+        self.digits.capacity()
+    }
     /// Inspect the exact decimal scale.
     pub const fn scale(&self) -> u8 {
         self.scale

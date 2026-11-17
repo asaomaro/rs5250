@@ -1,0 +1,164 @@
+{
+  "schema": 1,
+  "baseline_commit": "d0b8d3b",
+  "scope": "T9 formal-review R1 retained decimal capacity fix; no public API/value/buffer copy or shrink changes. Ordinary/feature/OS/Node-free tests overlap.",
+  "source_sha256": {
+    "crates/hostserver/src/secret.rs": "327d07381c208937df2a8424c3294739158804700ad276af5f21dd17e6d5ed26",
+    "crates/hostserver/src/program/values.rs": "3a8ee6e63aabbb929d67675e342d1dfbc1e5e4bf257d7a2e31bc8995d6343488",
+    "crates/hostserver/src/program/cl.rs": "4f783f7bd94ca6e2eeb45531ed23a744f769a9722f3e23b55b0773e49b171138",
+    "crates/hostserver/tests/program_cl.rs": "99a3f6967822082435810f310248816e9687e506960754509ba4d89bda8642a8",
+    "docs/reference/native-hostserver-client.md": "96267c63f94b6682e6e19848350f6a34bb5fabe2506b6ec35ffb1da42d4e02c2",
+    "docs/reference/native-program-values.md": "eac3bbea54e696215979fe16fca086c85f3684e77949339d1133a1d6f0ea381c"
+  },
+  "linux": {
+    "scope": "03-command-consumers T9 retained decimal capacity admission; ordinary and replay are the same compiled tests, not disjoint totals",
+    "stages": [
+      {
+        "stage": "pure_examples",
+        "exit": 0
+      },
+      {
+        "stage": "pure",
+        "exit": 0,
+        "binaries": 29,
+        "passed": 179,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "pure_clippy",
+        "exit": 0
+      },
+      {
+        "stage": "fmt",
+        "exit": 0
+      },
+      {
+        "stage": "examples",
+        "exit": 0
+      },
+      {
+        "stage": "client",
+        "exit": 0,
+        "binaries": 30,
+        "passed": 275,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "clippy",
+        "exit": 0
+      },
+      {
+        "stage": "pure_check",
+        "exit": 0
+      },
+      {
+        "stage": "workspace_check",
+        "exit": 0
+      }
+    ],
+    "node_free": {
+      "executables": 30,
+      "passed": 275,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "windows": {
+    "stages": [
+      [
+        "pureexamples",
+        "0"
+      ],
+      [
+        "pureclippy",
+        "0"
+      ],
+      [
+        "pure",
+        "0"
+      ],
+      [
+        "examples",
+        "0"
+      ],
+      [
+        "clippy",
+        "0"
+      ],
+      [
+        "client",
+        "0"
+      ]
+    ],
+    "pure": {
+      "binaries": 29,
+      "passed": 179,
+      "failed": 0,
+      "ignored": 0
+    },
+    "client": {
+      "binaries": 30,
+      "passed": 275,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free": {
+      "binaries": 30,
+      "passed": 275,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free_executables": 30
+  },
+  "doc-linux": {
+    "platform": "linux",
+    "code_blocks": 2,
+    "source_sha256": "7c21073ce67d27643261c04963a8e1b13f9d419279effa2c8a9a76a594bb2cd1",
+    "docs_sha256": {
+      "docs/reference/native-hostserver-client.md": "96267c63f94b6682e6e19848350f6a34bb5fabe2506b6ec35ffb1da42d4e02c2",
+      "docs/reference/native-program-values.md": "eac3bbea54e696215979fe16fca086c85f3684e77949339d1133a1d6f0ea381c"
+    },
+    "method": "All actual Rust doc blocks wrapped only in separate modules, external Cargo consumer, check not execution",
+    "checks": [
+      {
+        "locked": false,
+        "exit": 0
+      },
+      {
+        "locked": true,
+        "exit": 0
+      }
+    ],
+    "executed": false
+  },
+  "doc-windows": {
+    "platform": "windows-native-msvc",
+    "code_blocks": 2,
+    "method": "external Cargo consumer containing actual documentation Rust fragment",
+    "library_feature": "client",
+    "cargo_check_offline_exit": 0,
+    "cargo_check_offline_locked_exit": 0,
+    "executed": false,
+    "scope": "actual public snippet type checks with Cargo-resolved dependency graph; no host operation or GUI is run"
+  },
+  "behavioral_counterexample": {
+    "old_source_test_passed": 0,
+    "old_source_test_failed": 1,
+    "fixed_source_test_passed": 1,
+    "fixed_source_test_failed": 0,
+    "exact_test": "decimal_retained_capacity_is_admitted_before_publishing_a_cl_value",
+    "scope": "Pre-fix behavioral failure and minimal fix success, not compiler rejection; tests logical len1 with independently measured Vec capacity, one-byte-under rejection and exact-capacity admission. Not allocator-page measurement.",
+    "raw_observation": "t9-capacity-counterexample.md"
+  },
+  "taskcheck": [
+    {
+      "round": 1,
+      "mode": "delegated",
+      "findings": 0
+    }
+  ],
+  "unplanned_lookups": 0,
+  "coding_cumulative_unplanned_lookups": 22
+}

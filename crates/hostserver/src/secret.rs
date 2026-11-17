@@ -20,6 +20,10 @@ impl SecretBytes {
     pub fn len(&self) -> usize {
         self.bytes.len()
     }
+    /// Account for retained spare storage when another native owner admits this allocation.
+    pub(crate) fn capacity(&self) -> usize {
+        self.bytes.capacity()
+    }
     /// Inspect whether this owner has a value.
     pub fn is_empty(&self) -> bool {
         self.bytes.is_empty()
