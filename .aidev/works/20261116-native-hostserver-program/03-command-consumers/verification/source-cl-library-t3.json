@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "scope": "ACS CommandCall and QCMDEXC ProgramCall; namespace-guarded standard object check; fixed library-mode outcomes only; no application assets modified",
+  "runs": [
+    {
+      "repetition": 1,
+      "exit_code": 0,
+      "rows": [
+        {
+          "kind": "cl_command_library",
+          "ok": true,
+          "resolved_standard_command_guard": true,
+          "literal_command_route": true,
+          "literal_program_route": true,
+          "library_list_command_route": true,
+          "library_list_program_route": true
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "repetition": 2,
+      "exit_code": 0,
+      "rows": [
+        {
+          "kind": "cl_command_library",
+          "ok": true,
+          "resolved_standard_command_guard": true,
+          "literal_command_route": true,
+          "literal_program_route": true,
+          "library_list_command_route": true,
+          "library_list_program_route": true
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ],
+      "ok": true
+    }
+  ],
+  "all_passed": true,
+  "measurement_conditions": "No concurrent Cargo/build/test matrix; no timing or performance claim. Internal author edits do not execute code. Raw XML/message/job data stays only in process memory."
+}

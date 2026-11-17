@@ -232,13 +232,35 @@ pub struct Nodes<'a> {
     end: usize,
     parent: Option<usize>,
 }
+impl Nodes<'_> {
+    /// Share direct-parent selection for both ends of the remaining arena range.
+    fn matches_parent(&self, index: usize) -> bool {
+        self.parent.is_none() || self.document.nodes[index].parent == self.parent
+    }
+}
 impl<'a> Iterator for Nodes<'a> {
     type Item = Node<'a>;
     fn next(&mut self) -> Option<Self::Item> {
         while self.next < self.end {
             let index = self.next;
             self.next += 1;
-            if self.parent.is_none() || self.document.nodes[index].parent == self.parent {
+            if self.matches_parent(index) {
+                return Some(Node {
+                    document: self.document,
+                    index,
+                });
+            }
+        }
+        None
+    }
+}
+/// Reverse traversal uses the same remaining range and direct-parent filter as forward traversal.
+impl DoubleEndedIterator for Nodes<'_> {
+    fn next_back(&mut self) -> Option<Self::Item> {
+        while self.next < self.end {
+            self.end -= 1;
+            let index = self.end;
+            if self.matches_parent(index) {
                 return Some(Node {
                     document: self.document,
                     index,

@@ -1,0 +1,306 @@
+{
+  "schema": 1,
+  "scope": "T3 pure typed CL builder; same tests across OS/features/Node-free are not disjoint totals; not native RPC/Session/UI integration",
+  "baseline_commit": "faf5cf2",
+  "source_sha256": {
+    "crates/hostserver/src/program/cl.rs": "1eddbaa0d51b14d49ed5650f0645315fc74a9abbc72ca3226dae1c556d3594fb",
+    "crates/hostserver/src/program/definition.rs": "01960a23ec3cd057c56129dfc827007f8d0032422f8d4d5b7dab82d7d2487250",
+    "crates/hostserver/src/program/mod.rs": "f74b7e40e878780893a2594d659586d1d9155eb181722e1830cd2ce33cc0c8fb",
+    "crates/hostserver/src/program/values.rs": "db833fae9d1e3aba2e4ba32281b93988e9a4661ea3365bf3fe0c971bda0d33e1",
+    "crates/hostserver/src/program/xml.rs": "cca170b005048c87cb96198099b4081358a4270b498e3111812ff06a3e343668",
+    "crates/hostserver/tests/program_cl.rs": "e9b52563ae7f625bf3f335497504bd8c9866dd738d22680677b0bad5e9a36c03",
+    "crates/hostserver/tests/program_xml_oracles.rs": "f638017b25643736549be84937ebafa99c4b8a65420f6341642933150e9e2b67"
+  },
+  "linux": {
+    "scope": "03-command-consumers T3 typed CL builder; ordinary and replay are the same compiled tests, not disjoint totals",
+    "stages": [
+      {
+        "stage": "pure_examples",
+        "exit": 0
+      },
+      {
+        "stage": "pure",
+        "exit": 0,
+        "binaries": 24,
+        "passed": 151,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "pure_clippy",
+        "exit": 0
+      },
+      {
+        "stage": "fmt",
+        "exit": 0
+      },
+      {
+        "stage": "examples",
+        "exit": 0
+      },
+      {
+        "stage": "client",
+        "exit": 0,
+        "binaries": 25,
+        "passed": 223,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "stage": "clippy",
+        "exit": 0
+      },
+      {
+        "stage": "pure_check",
+        "exit": 0
+      },
+      {
+        "stage": "workspace_check",
+        "exit": 0
+      }
+    ],
+    "node_free": {
+      "executables": 25,
+      "passed": 223,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "windows": {
+    "stages": [
+      [
+        "pureexamples",
+        "0"
+      ],
+      [
+        "pureclippy",
+        "0"
+      ],
+      [
+        "pure",
+        "0"
+      ],
+      [
+        "examples",
+        "0"
+      ],
+      [
+        "clippy",
+        "0"
+      ],
+      [
+        "client",
+        "0"
+      ]
+    ],
+    "pure": {
+      "binaries": 24,
+      "passed": 151,
+      "failed": 0,
+      "ignored": 0
+    },
+    "client": {
+      "binaries": 25,
+      "passed": 223,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free": {
+      "binaries": 25,
+      "passed": 223,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node_free_executables": 25
+  },
+  "mutations": {
+    "planned": 14,
+    "detected": 14,
+    "source_restored": true,
+    "scope": "One reversible CL invariant at a time; only behavioral failures count; not exhaustive coverage of all rules",
+    "results": [
+      {
+        "mutation": "quote_not_doubled",
+        "file": "cl.rs",
+        "test": "quote_escaping_order_and_explicit_strict_encoding_use_one_result_owner",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "required_omission_accepted",
+        "file": "cl.rs",
+        "test": "required_unknown_duplicate_repeat_and_shape_inputs_are_rejected",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "unknown_keyword_accepted",
+        "file": "cl.rs",
+        "test": "required_unknown_duplicate_repeat_and_shape_inputs_are_rejected",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "repeat_max_ignored",
+        "file": "cl.rs",
+        "test": "required_unknown_duplicate_repeat_and_shape_inputs_are_rejected",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "integer2_range_ignored",
+        "file": "cl.rs",
+        "test": "numeric_types_and_exact_decimal_precision_are_checked_without_float_casts",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "integer4_range_ignored",
+        "file": "cl.rs",
+        "test": "numeric_types_and_exact_decimal_precision_are_checked_without_float_casts",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "special_membership_ignored",
+        "file": "cl.rs",
+        "test": "special_membership_keeps_host_mapping_and_bypasses_ordinary_character_width",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "unknown_global_accepted",
+        "file": "cl.rs",
+        "test": "unknown_global_constraints_unsupported_types_and_missing_metadata_cannot_be_ignored",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "value_depth_unbounded",
+        "file": "cl.rs",
+        "test": "input_drop_depth_output_parenthesis_depth_and_storage_cost_are_bounded",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "paren_depth_unbounded",
+        "file": "cl.rs",
+        "test": "input_drop_depth_output_parenthesis_depth_and_storage_cost_are_bounded",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "qualifier_direction_wrong",
+        "file": "cl.rs",
+        "test": "qualifier_metadata_order_is_reversed_for_cl_and_never_inserts_missing_defaults",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "name_uses_object_limit",
+        "file": "cl.rs",
+        "test": "cl_name_domain_and_decimal_domain_are_distinct_from_object_and_program_values",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "output_storage_not_charged",
+        "file": "cl.rs",
+        "test": "output_storage_and_temporary_metadata_are_precharged_at_exact_boundaries",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "denied_control_accepted",
+        "file": "cl.rs",
+        "test": "allowed_controls_remain_literal_while_missing_and_sbcs_denied_controls_are_distinct",
+        "exit": 101,
+        "behavioral_test_failed": true
+      }
+    ]
+  },
+  "mutation_initial_observation": {
+    "planned": 14,
+    "detected": 2,
+    "source_restored": true,
+    "scope": "One reversible CL invariant at a time; only behavioral failures count; not exhaustive coverage of all rules",
+    "results": [
+      {
+        "mutation": "quote_not_doubled",
+        "file": "cl.rs",
+        "test": "quote_escaping_order_and_explicit_strict_encoding_use_one_result_owner",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "required_omission_accepted",
+        "file": "cl.rs",
+        "test": "required_unknown_duplicate_repeat_and_shape_inputs_are_rejected",
+        "exit": 101,
+        "behavioral_test_failed": true
+      },
+      {
+        "mutation": "unknown_keyword_accepted",
+        "file": "cl.rs",
+        "test": "required_unknown_duplicate_repeat_and_shape_inputs_are_rejected",
+        "exit": 0,
+        "behavioral_test_failed": false
+      }
+    ]
+  },
+  "restored": [
+    {
+      "stage": "restored_cl_xml",
+      "exit": 0
+    },
+    {
+      "stage": "fmt",
+      "exit": 0
+    },
+    {
+      "stage": "restored_windows_cl_xml",
+      "exit": 0
+    }
+  ],
+  "adoption_limit": "Full matrices preceded only the required-plus-unknown assertion addition; unchanged production source adopted and final 14 CL + 5 XML oracle tests and fmt rerun after restoration on Linux/Windows. No additional test functions, counts unchanged. Initial fmt failure required another formatting pass; initial failure preserved in scratch, final fmt passed.",
+  "native_actual_definition": {
+    "scope": "Actual ACS basic CDML and direct QCDRCMDD matched in RAM, two fresh JVMs; transferred through private RAM pipes to native pure parse/build; no native host execution; no timing claim",
+    "rows": [
+      {
+        "mode": "D",
+        "repetition": 1,
+        "parse_ok": true,
+        "build_ok": true,
+        "literal_expected_equal": true,
+        "dependency_present": false
+      },
+      {
+        "mode": "D",
+        "repetition": 2,
+        "parse_ok": true,
+        "build_ok": true,
+        "literal_expected_equal": true,
+        "dependency_present": false
+      }
+    ]
+  },
+  "standard_complex_samples": {
+    "fresh_repetitions": 2,
+    "samples_per_repetition": 3,
+    "all_parse_ok": true,
+    "all_build_unsupported": true,
+    "scope": "ACS source XML through private RAM pipe to native pure builder; dependency/range metadata retained, no broad support claim; no native host execution"
+  },
+  "taskcheck": [
+    {
+      "round": 1,
+      "mode": "delegated",
+      "findings": 0
+    },
+    {
+      "round": 2,
+      "mode": "delegated",
+      "findings": 0
+    }
+  ]
+}

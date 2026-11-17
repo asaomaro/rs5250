@@ -52,6 +52,13 @@ pub enum AttributeRole {
     Informational,
     Uninterpreted,
 }
+/// Explicit case metadata never supplies an omitted host default or transforms caller text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LetterCase {
+    Mono,
+    Mixed,
+    Unknown,
+}
 /// CDML's library-list spelling is a selector, never an underscore-prefixed literal object name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CommandLibraryKind {
@@ -124,7 +131,7 @@ impl CommandDefinition {
         })
     }
     /// Iterate direct parameters in host declaration order without sorting or allocating.
-    pub fn parameters(&self) -> impl Iterator<Item = DefinitionNode<'_>> {
+    pub fn parameters(&self) -> impl DoubleEndedIterator<Item = DefinitionNode<'_>> {
         self.command()
             .children()
             .filter(|n| n.kind() == ElementKind::Parameter)
@@ -202,6 +209,38 @@ impl<'a> DefinitionNode<'a> {
     pub fn restricted(&self) -> Option<bool> {
         self.descriptor().restricted
     }
+    /// Inspect an exact Case attribute; unknown values stay raw and unsupported.
+    pub fn letter_case(&self) -> Option<LetterCase> {
+        if !matches!(
+            self.kind(),
+            ElementKind::Parameter | ElementKind::Qualifier | ElementKind::Element
+        ) {
+            return None;
+        }
+        self.xml()
+            .attribute("Case")
+            .map(|a| match a.expose_value() {
+                "MONO" => LetterCase::Mono,
+                "MIXED" => LetterCase::Mixed,
+                _ => LetterCase::Unknown,
+            })
+    }
+    /// Inspect known YES/NO AlwUnprt metadata; absent/unknown spelling remains inspectable in raw XML.
+    pub fn allow_unprintable(&self) -> Option<bool> {
+        if !matches!(
+            self.kind(),
+            ElementKind::Parameter | ElementKind::Qualifier | ElementKind::Element
+        ) {
+            return None;
+        }
+        self.xml()
+            .attribute("AlwUnprt")
+            .and_then(|a| match a.expose_value() {
+                "YES" => Some(true),
+                "NO" => Some(false),
+                _ => None,
+            })
+    }
     /// Inspect a present command CCSID as raw numeric metadata, not codec support.
     pub fn ccsid(&self) -> Option<u32> {
         self.descriptor().ccsid
@@ -232,6 +271,17 @@ impl<'a> DefinitionNode<'a> {
         if name == "Len" && self.descriptor().uninterpreted_length {
             return AttributeRole::Uninterpreted;
         }
+        if name == "Case"
+            && matches!(
+                self.letter_case(),
+                Some(LetterCase::Mono | LetterCase::Mixed)
+            )
+        {
+            return AttributeRole::Known;
+        }
+        if name == "AlwUnprt" && self.allow_unprintable().is_some() {
+            return AttributeRole::Known;
+        }
         attribute_role(self.kind(), name)
     }
     /// Report local metadata that a future builder must inspect or explicitly reject.
@@ -257,6 +307,15 @@ impl<'a> Iterator for DefinitionNodes<'a> {
     type Item = DefinitionNode<'a>;
     fn next(&mut self) -> Option<Self::Item> {
         self.nodes.next().map(|node| DefinitionNode {
+            definition: self.definition,
+            index: node.index(),
+        })
+    }
+}
+/// Reverse children delegate the same source arena boundary; no index or secret-text allocation is added.
+impl DoubleEndedIterator for DefinitionNodes<'_> {
+    fn next_back(&mut self) -> Option<Self::Item> {
+        self.nodes.next_back().map(|node| DefinitionNode {
             definition: self.definition,
             index: node.index(),
         })

@@ -31,8 +31,8 @@
       対象: 新規`crates/hostserver/src/program/definition.rs`とtests、`program::xml`、既存`program::names`の借用validator抽出（子D9のanchor補足） — research F11/L7、architecture C6、子verification/source-definition-schema.json・D3
       依存: T1
       AC: AC1, AC3, AC6
-- [ ] T3: 消去所有ClValueと型付きCL builderを実装する。Text/Name/Special/Integer/Decimal/Qualified/List/Elements、引用apostrophe二重化、完全修飾target/定義keyword順序、必須/重複/繰返し/既知制約/長さ/CASE/小数を検査する。未知の検証条件/型はUnsupported、raw syntax/allowUnknown無し、既定省略はhostへ任せる
-      対象: 新規`crates/hostserver/src/program/cl.rs`とtests、`program::definition`/`values`/`limits::CommandUnits` — research F21、design command definition構築、architecture C6、子D2/D3
+- [x] T3: 消去所有ClValueと型付きCL builderを実装する。Text/Name/Special/Integer/Decimal/Qualified/List/Elements、引用apostrophe二重化、完全修飾target/定義keyword順序、必須/重複/繰返し/既知制約/長さ/CASE/小数を検査する。未知の検証条件/型はUnsupported、raw syntax/allowUnknown無し、既定省略はhostへ任せる
+      対象: 新規`crates/hostserver/src/program/cl.rs`とtests、`program::definition`/`values`/`limits::CommandUnits`、`program::xml::Nodes`前後走査の無確保共有（子D17のanchor補足） — research F21、design command definition構築、architecture C6、子D2/D3
       依存: T2
       AC: AC1, AC2, AC3, AC6
 - [ ] T4: pure QCDRCMDDの二段階planと返却領域解釈を実装する。6引数/DEST0100/CMDD0100/固定37/qualified target/job CCSID、receiver8→checked available+8、offset8からreturned UTF8、長さ/終了/変化を検査する。両raw replyとtyped失敗を保持し、ChangedDefinition時に第三要求を作らない

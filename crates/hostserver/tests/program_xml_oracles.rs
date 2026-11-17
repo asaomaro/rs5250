@@ -104,3 +104,23 @@ fn comments_and_document_boundary_do_not_weaken_xml_well_formedness() {
         .collect();
     assert_eq!(text, "\u{0085}>");
 }
+
+#[test]
+fn mixed_front_back_xml_traversal_keeps_parent_scope_and_never_repeats_nodes() {
+    let document = parse("<r><a><deep/></a><b/><c>text</c></r>").unwrap();
+    let mut children = document.root().children();
+    assert_eq!(children.next().unwrap().expose_name(), Some("a"));
+    assert_eq!(children.next_back().unwrap().expose_name(), Some("c"));
+    assert_eq!(children.next_back().unwrap().expose_name(), Some("b"));
+    assert!(children.next().is_none());
+    assert!(children.next_back().is_none());
+    let mut all = document.nodes();
+    assert_eq!(all.next().unwrap().expose_name(), Some("r"));
+    assert_eq!(all.next_back().unwrap().expose_text(), Some("text"));
+    assert_eq!(all.next().unwrap().expose_name(), Some("a"));
+    assert_eq!(all.next_back().unwrap().expose_name(), Some("c"));
+    assert_eq!(all.next().unwrap().expose_name(), Some("deep"));
+    assert_eq!(all.next_back().unwrap().expose_name(), Some("b"));
+    assert!(all.next_back().is_none());
+    assert!(all.next().is_none());
+}

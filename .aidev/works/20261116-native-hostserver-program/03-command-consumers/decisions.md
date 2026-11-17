@@ -81,3 +81,33 @@
 - 決定: Linux/Windowsはpure136/client208、同24 compiled Node無し208、両構成examples/clippy、Linux fmt/pure/workspace client checkを成功とする。独立T2 R1は0件。15変異をbehavioral failureで全検出し、2source復元後にdefinition9/oracle2/shared values13/fmtを再成功した
 - 理由・代替案: 初回clippy失敗を成功へ混ぜずt2-initial-check.jsonへ保持した。追加arenaと一時keyword indexだけをBudgetへ課金し、Document/raw/semanticを複製しない。numeric不正/既知topologyは追加領域確保前に拒否し、duplicate判定の一時indexは先課金・refund無しと明示する
 - 影響: raw/tree/数値metadataのparse成功はCL対応・全host validationの成功ではない。T3は全既知/未知構造とvalidation metadataを必ず点検し、Case/CASEの未確認、DATE/PNAME等のbuild対応、Min/Max/Len欠落・型固有範囲を黙って補完しない。CmdLib selectorはkindで生成し、*CURLIBの返却形は未確認。T4/T5のRPC/guard/cacheと親のnative live/統合はまだ完了でない
+
+## D14: T3は秘密を所有する閉じた値と構文位置を分ける
+- 背景: T2はfaf5cf2で検証/独立点検/strict/local commitとcleanを確認した。次は親T3内のCL builderであり、RPC/clientへまだ結ばない
+- 決定: Text/Name/Special/Integer/Decimal/Qualified/List/Elementsをnative型で分け、文字列と構築結果は消去owner、Debug/errorは固定、raw syntax入口は置かない。再帰値はprivate構造/検査済みconstructor等で所有/drop自体の深さも有界にし、通信前検査だけで無制限再帰dropを残さない
+- 理由・代替案: 公開の無制限recursive enumや、Stringを受けて失敗してから消去ownerへ移す案は採らない。入力取得時点から所有し、constructor/計数/emit/失敗で保持と消去を統一する。keyword wrapperとnested list/mixed elementの括弧を構文位置で区別し、単純listへ余分な括弧を足さない
+- 影響: rootはIBM公式CL coding rules/list/character strings/QCMDEXCの原文を読み、listの最大括弧深さ3・単一引用符二重化・quoted/unquoted caseの区別を確認した。Source/実機の修飾順序/CASE/selector構文は追加確認中であり、未確定を生成コードへ埋めない。root一次facts後、内部authorとroot検証/独立点検/strict/local commitの分担を維持する
+
+## D15: CLのvalue域・metadata順序と表現を原典へ合わせる
+- 背景: rootが実ACS getXML/getXMLExtendedとdirect CMDD0100/0200を標準3command×2formatの6case、各二経路×2freshでRAM比較した。Sourceだけの研究であり、nativeへ0200要求を追加しない
+- 決定: 0100はDTDVersion1.0/Case無し、0200は2.0/exact Case=MONO又はMIXEDだった。native builderはv1だけ、Case欠落を補完せずquoted textを保持する。明示Caseの既知値は分類できてもv2構築対応にはしない。Qualはobject→libraryのmetadata順とCL左→右順を分け、provided componentsを逆順で検査して、未指定defaultを挿入しない
+- 理由・代替案: IBM公式PARMの原文も読み、CL *NAMEはobject/keyword名とは別の最大256/period許可域だと確認した。~~ClValue NameにもObjectName<=10を流用する~~というrootの初期指示を撤回し、値専用validatorへ分ける。対象command/library/keywordの既存厳密grammarは不変。CL DECの上限24桁/9小数とinteger Lenのscale0はprogram Decimal63とは別に検査する。CHARは初期job-coded byte長、parameter CCSID/UTF16指定は未対応として保持する
+- 影響: Raw/Prompt/実識別子を追跡せずsource-cl-metadata-t3.jsonへ閉じたversion/Case/bool/数値だけを記録。情報/非active属性は明示分類し、未知global validationはUnsupported。ChoicePgmValuesはprompt情報でRstd許可値へ混ぜない。出所: https://www.ibm.com/docs/en/i/7.6.0?topic=p-parameter-definition と https://www.ibm.com/docs/en/i/7.5.0?topic=commands-cl-command-coding-rules
+
+## D16: CLI library selector・引用・混合値・controlsを二経路で確かめる
+- 背景: 最初のsource observerはsystem library listの先頭をQSYSだとするguardで停止し、空白paddingだけを除く再実行でも停止した。実際の先頭値/原因を推測せず、Command.refreshCommandInfoと公式QCDRCMDIの18byte offsetを読み、同じ標準commandへ解決されることを直接metadataで確かめるguardへ改めた
+- 決定: 解決先QSYSを確認後のQSYS/CHKOBJ及び*LIBL/CHKOBJは、ACS CommandCallとQCMDEXC ProgramCallの二経路×2freshで成功。__LIBLはkindから*LIBL/NAMEを生成する。scratchのQCDRCMDI追加確認をnative取得の2往復へ持ち込まない
+- 理由・代替案: own QTEMP2queueをknown absence/create成功/same job/cleanup＋absenceで管理し、SIZE(3 1 *NOMAX)の混合tupleと複数qualified destinationを両経路で検証した。小文字/apostrophe/括弧、TAB/LF/CR/U+0001/DELの6独立literal caseは各経路×2freshでaccepted/message-present/exact一致、複数宛先は各1件一致。SNDMSG MSGのAlwUnprt YESも原典metadataで確認した。全body/装置/job識別子はRAM内だけ
+- 影響: NUL以外を一般control拒否しない。YESはstrict codec成功なら保持、NOは公式byte規則を確定SBCSだけへ適用し、UTF/DBCS NOは未確認Unsupported、missingで曖昧controlもUnsupported。NOを実機で測ったという主張はしない。全queueの削除/不在とlocal closeが成功。source-cl-library/grammar-t3.jsonにboolean/件数だけを保持。最初のmetadata observerはnumeric defaultだけの仮定で失敗し、閉じたspecial defaultを扱った再測定を正式値とした。出所: https://www.ibm.com/docs/en/i/7.4.0?topic=ssw_ibm_i_74%2Fapis%2Fqcmdexc.html と https://www.ibm.com/docs/en/i/7.5.0?topic=q-retrieve-command-information-qcdrcmdi
+
+## D17: T3の追加探索と前後走査の共有を隠さない
+- 背景: F21は引用とcaseの一般則までで、T3実装を閉じるには追加の原典/実機と共有ownerの具体化が必要だった
+- 決定: T3 unplanned lookupは、Qual順・library selector構文・Case/format差・CL NAME域・CL numeric域・unprintable制約・list括弧/深さ・info/inactive metadata・XML前後走査anchor追加の9件。T1の1/T2の3と合わせcoding累計13として最終工程で記録する。単なる同じ疑問の再測定やscratch observer修正を別探索へ膨らませない
+- 理由・代替案: Qualの逆照合をnth反復で二次時間にしないため、xml::NodesとDefinitionNodesへDoubleEndedIteratorを最小追加し、同じnext/endとparent predicateを共有した。rootの独立oracleが子孫filterとmixed front/backの重複/漏れを反証する。decimal_shapeも既存ownerをcrate-private共用し精度計算を複製しない
+- 影響: T3対象へXML ownerを補足。String/integerはconstructor入口から消去owner、再帰kindはprivate/深さ32、count/emitは同walker、CL括弧深さ3を別検査する。FullYES/未知validation等はUnsupportedとして残す。authorはsource/Cargo/fmt/工程/commitを所有せず、rootがfreeze後に通常検証と独立点検を行う
+
+## D18: T3の検証結果と実CDMLの対応境界を分ける
+- 背景: 通常14 CL testとrootのXML前後走査oracle1を追加した。最初のLinux行列はfmt checkで失敗し、追加fmt後に全行列を再実行した。未対応条件を無視して構築できるという誤読を避けるため、実ACSの標準command XMLもRAM pipeでnative pure parser/builderへ渡した
+- 決定: Linux/Windowsともpure151/client223/compiled Node無し223、example/clippy成功、Linux workspace client check/fmt成功。production sourceが同じ行列を採用し、変異後のtestだけの補強を含めCL14/XML oracle5を両OSで再実行、fmt再成功。14変異は最終全件behavioral failureで検出し完全復元した。最初の未知keyword変異は生存し、必須不足との交絡を分離するassertを追加した。最初から全検出したとは記さない
+- 理由・代替案: 未知dependency/range metadataを含む標準3sampleは各2freshでparse成功/build Unsupportedだった。これを利用可能と数えない。一方、単純な標準commandは実ACS getXMLとdirect CMDD0100が2freshでRAM一致し、native parse/buildも独立literalの完全修飾CLへ一致した。raw XML/本文/接続識別子は保存せず、scopeとbooleanだけをcl-t3.jsonへ残す。native取得/送信/host実行の試験ではない
+- 影響: 独立点検R1/R2は0件。R2はroot mutationを受けたtest補強のみ、productコードはR1後不変。親のnative実機/PCML/Session/UI統合・未知条件の対応は未完了のまま。T3の既存予算/所有/型/構文契約を検証した範囲で完了し、T4へ進む

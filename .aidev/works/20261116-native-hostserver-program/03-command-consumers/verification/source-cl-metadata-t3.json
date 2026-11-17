@@ -1,0 +1,580 @@
+{
+  "schema": 1,
+  "scope": "Actual ACS and direct CMDD0100/0200, source research only; six structural cases repeated through two routes and two fresh JVMs; native retrieval is not yet implemented and its contract remains CMDD0100 only",
+  "runs": [
+    {
+      "repetition": 1,
+      "exit_code": 0,
+      "rows": [
+        {
+          "kind": "cl_metadata",
+          "ok": true,
+          "samples": [
+            {
+              "command_kind": "object_check",
+              "format": "CMDD0100",
+              "source_direct_equal": true,
+              "dtd_version": "v1",
+              "case_attribute_names": [],
+              "case_values": [],
+              "boolean_metadata": {
+                "AlwUnprt": [
+                  "YES"
+                ],
+                "AlwVar": [
+                  "YES"
+                ],
+                "ChgCmdExit": [
+                  "NO"
+                ],
+                "DspInput": [
+                  "YES"
+                ],
+                "ExecBatch": [
+                  "YES"
+                ],
+                "Expr": [
+                  "YES"
+                ],
+                "Full": [
+                  "NO"
+                ],
+                "KeyParm": [
+                  "NO"
+                ],
+                "RtvCmdExit": [
+                  "NO"
+                ]
+              },
+              "object_qualifier_measured": true,
+              "first_qualifier_has_library_special": false,
+              "second_qualifier_has_library_special": true,
+              "queue_size_defaults": []
+            },
+            {
+              "command_kind": "object_check",
+              "format": "CMDD0200",
+              "source_direct_equal": true,
+              "dtd_version": "v2",
+              "case_attribute_names": [
+                "Case"
+              ],
+              "case_values": [
+                "MONO"
+              ],
+              "boolean_metadata": {
+                "AlwUnprt": [
+                  "YES"
+                ],
+                "AlwVar": [
+                  "YES"
+                ],
+                "ChgCmdExit": [
+                  "NO"
+                ],
+                "DspInput": [
+                  "YES"
+                ],
+                "ExecBatch": [
+                  "YES"
+                ],
+                "Expr": [
+                  "YES"
+                ],
+                "Full": [
+                  "NO"
+                ],
+                "KeyParm": [
+                  "NO"
+                ],
+                "RtvCmdExit": [
+                  "NO"
+                ]
+              },
+              "object_qualifier_measured": true,
+              "first_qualifier_has_library_special": false,
+              "second_qualifier_has_library_special": true,
+              "queue_size_defaults": []
+            },
+            {
+              "command_kind": "sql",
+              "format": "CMDD0100",
+              "source_direct_equal": true,
+              "dtd_version": "v1",
+              "case_attribute_names": [],
+              "case_values": [],
+              "boolean_metadata": {
+                "AlwUnprt": [
+                  "YES"
+                ],
+                "AlwVar": [
+                  "YES"
+                ],
+                "ChgCmdExit": [
+                  "NO"
+                ],
+                "DspInput": [
+                  "YES"
+                ],
+                "ExecBatch": [
+                  "YES"
+                ],
+                "Expr": [
+                  "NO",
+                  "YES"
+                ],
+                "Full": [
+                  "NO"
+                ],
+                "KeyParm": [
+                  "NO"
+                ],
+                "RtvCmdExit": [
+                  "NO"
+                ]
+              },
+              "object_qualifier_measured": false,
+              "first_qualifier_has_library_special": false,
+              "second_qualifier_has_library_special": false,
+              "queue_size_defaults": []
+            },
+            {
+              "command_kind": "sql",
+              "format": "CMDD0200",
+              "source_direct_equal": true,
+              "dtd_version": "v2",
+              "case_attribute_names": [
+                "Case"
+              ],
+              "case_values": [
+                "MIXED",
+                "MONO"
+              ],
+              "boolean_metadata": {
+                "AlwUnprt": [
+                  "YES"
+                ],
+                "AlwVar": [
+                  "YES"
+                ],
+                "ChgCmdExit": [
+                  "NO"
+                ],
+                "DspInput": [
+                  "YES"
+                ],
+                "ExecBatch": [
+                  "YES"
+                ],
+                "Expr": [
+                  "NO",
+                  "YES"
+                ],
+                "Full": [
+                  "NO"
+                ],
+                "KeyParm": [
+                  "NO"
+                ],
+                "RtvCmdExit": [
+                  "NO"
+                ]
+              },
+              "object_qualifier_measured": false,
+              "first_qualifier_has_library_special": false,
+              "second_qualifier_has_library_special": false,
+              "queue_size_defaults": []
+            },
+            {
+              "command_kind": "queue_create",
+              "format": "CMDD0100",
+              "source_direct_equal": true,
+              "dtd_version": "v1",
+              "case_attribute_names": [],
+              "case_values": [],
+              "boolean_metadata": {
+                "AlwUnprt": [
+                  "YES"
+                ],
+                "AlwVar": [
+                  "YES"
+                ],
+                "ChgCmdExit": [
+                  "NO"
+                ],
+                "DspInput": [
+                  "YES"
+                ],
+                "ExecBatch": [
+                  "YES"
+                ],
+                "Expr": [
+                  "YES"
+                ],
+                "Full": [
+                  "NO"
+                ],
+                "KeyParm": [
+                  "NO"
+                ],
+                "RtvCmdExit": [
+                  "NO"
+                ]
+              },
+              "object_qualifier_measured": false,
+              "first_qualifier_has_library_special": false,
+              "second_qualifier_has_library_special": false,
+              "queue_size_defaults": [
+                3,
+                1,
+                "*NOMAX"
+              ]
+            },
+            {
+              "command_kind": "queue_create",
+              "format": "CMDD0200",
+              "source_direct_equal": true,
+              "dtd_version": "v2",
+              "case_attribute_names": [
+                "Case"
+              ],
+              "case_values": [
+                "MONO"
+              ],
+              "boolean_metadata": {
+                "AlwUnprt": [
+                  "YES"
+                ],
+                "AlwVar": [
+                  "YES"
+                ],
+                "ChgCmdExit": [
+                  "NO"
+                ],
+                "DspInput": [
+                  "YES"
+                ],
+                "ExecBatch": [
+                  "YES"
+                ],
+                "Expr": [
+                  "YES"
+                ],
+                "Full": [
+                  "NO"
+                ],
+                "KeyParm": [
+                  "NO"
+                ],
+                "RtvCmdExit": [
+                  "NO"
+                ]
+              },
+              "object_qualifier_measured": false,
+              "first_qualifier_has_library_special": false,
+              "second_qualifier_has_library_special": false,
+              "queue_size_defaults": [
+                3,
+                1,
+                "*NOMAX"
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "repetition": 2,
+      "exit_code": 0,
+      "rows": [
+        {
+          "kind": "cl_metadata",
+          "ok": true,
+          "samples": [
+            {
+              "command_kind": "object_check",
+              "format": "CMDD0100",
+              "source_direct_equal": true,
+              "dtd_version": "v1",
+              "case_attribute_names": [],
+              "case_values": [],
+              "boolean_metadata": {
+                "AlwUnprt": [
+                  "YES"
+                ],
+                "AlwVar": [
+                  "YES"
+                ],
+                "ChgCmdExit": [
+                  "NO"
+                ],
+                "DspInput": [
+                  "YES"
+                ],
+                "ExecBatch": [
+                  "YES"
+                ],
+                "Expr": [
+                  "YES"
+                ],
+                "Full": [
+                  "NO"
+                ],
+                "KeyParm": [
+                  "NO"
+                ],
+                "RtvCmdExit": [
+                  "NO"
+                ]
+              },
+              "object_qualifier_measured": true,
+              "first_qualifier_has_library_special": false,
+              "second_qualifier_has_library_special": true,
+              "queue_size_defaults": []
+            },
+            {
+              "command_kind": "object_check",
+              "format": "CMDD0200",
+              "source_direct_equal": true,
+              "dtd_version": "v2",
+              "case_attribute_names": [
+                "Case"
+              ],
+              "case_values": [
+                "MONO"
+              ],
+              "boolean_metadata": {
+                "AlwUnprt": [
+                  "YES"
+                ],
+                "AlwVar": [
+                  "YES"
+                ],
+                "ChgCmdExit": [
+                  "NO"
+                ],
+                "DspInput": [
+                  "YES"
+                ],
+                "ExecBatch": [
+                  "YES"
+                ],
+                "Expr": [
+                  "YES"
+                ],
+                "Full": [
+                  "NO"
+                ],
+                "KeyParm": [
+                  "NO"
+                ],
+                "RtvCmdExit": [
+                  "NO"
+                ]
+              },
+              "object_qualifier_measured": true,
+              "first_qualifier_has_library_special": false,
+              "second_qualifier_has_library_special": true,
+              "queue_size_defaults": []
+            },
+            {
+              "command_kind": "sql",
+              "format": "CMDD0100",
+              "source_direct_equal": true,
+              "dtd_version": "v1",
+              "case_attribute_names": [],
+              "case_values": [],
+              "boolean_metadata": {
+                "AlwUnprt": [
+                  "YES"
+                ],
+                "AlwVar": [
+                  "YES"
+                ],
+                "ChgCmdExit": [
+                  "NO"
+                ],
+                "DspInput": [
+                  "YES"
+                ],
+                "ExecBatch": [
+                  "YES"
+                ],
+                "Expr": [
+                  "NO",
+                  "YES"
+                ],
+                "Full": [
+                  "NO"
+                ],
+                "KeyParm": [
+                  "NO"
+                ],
+                "RtvCmdExit": [
+                  "NO"
+                ]
+              },
+              "object_qualifier_measured": false,
+              "first_qualifier_has_library_special": false,
+              "second_qualifier_has_library_special": false,
+              "queue_size_defaults": []
+            },
+            {
+              "command_kind": "sql",
+              "format": "CMDD0200",
+              "source_direct_equal": true,
+              "dtd_version": "v2",
+              "case_attribute_names": [
+                "Case"
+              ],
+              "case_values": [
+                "MIXED",
+                "MONO"
+              ],
+              "boolean_metadata": {
+                "AlwUnprt": [
+                  "YES"
+                ],
+                "AlwVar": [
+                  "YES"
+                ],
+                "ChgCmdExit": [
+                  "NO"
+                ],
+                "DspInput": [
+                  "YES"
+                ],
+                "ExecBatch": [
+                  "YES"
+                ],
+                "Expr": [
+                  "NO",
+                  "YES"
+                ],
+                "Full": [
+                  "NO"
+                ],
+                "KeyParm": [
+                  "NO"
+                ],
+                "RtvCmdExit": [
+                  "NO"
+                ]
+              },
+              "object_qualifier_measured": false,
+              "first_qualifier_has_library_special": false,
+              "second_qualifier_has_library_special": false,
+              "queue_size_defaults": []
+            },
+            {
+              "command_kind": "queue_create",
+              "format": "CMDD0100",
+              "source_direct_equal": true,
+              "dtd_version": "v1",
+              "case_attribute_names": [],
+              "case_values": [],
+              "boolean_metadata": {
+                "AlwUnprt": [
+                  "YES"
+                ],
+                "AlwVar": [
+                  "YES"
+                ],
+                "ChgCmdExit": [
+                  "NO"
+                ],
+                "DspInput": [
+                  "YES"
+                ],
+                "ExecBatch": [
+                  "YES"
+                ],
+                "Expr": [
+                  "YES"
+                ],
+                "Full": [
+                  "NO"
+                ],
+                "KeyParm": [
+                  "NO"
+                ],
+                "RtvCmdExit": [
+                  "NO"
+                ]
+              },
+              "object_qualifier_measured": false,
+              "first_qualifier_has_library_special": false,
+              "second_qualifier_has_library_special": false,
+              "queue_size_defaults": [
+                3,
+                1,
+                "*NOMAX"
+              ]
+            },
+            {
+              "command_kind": "queue_create",
+              "format": "CMDD0200",
+              "source_direct_equal": true,
+              "dtd_version": "v2",
+              "case_attribute_names": [
+                "Case"
+              ],
+              "case_values": [
+                "MONO"
+              ],
+              "boolean_metadata": {
+                "AlwUnprt": [
+                  "YES"
+                ],
+                "AlwVar": [
+                  "YES"
+                ],
+                "ChgCmdExit": [
+                  "NO"
+                ],
+                "DspInput": [
+                  "YES"
+                ],
+                "ExecBatch": [
+                  "YES"
+                ],
+                "Expr": [
+                  "YES"
+                ],
+                "Full": [
+                  "NO"
+                ],
+                "KeyParm": [
+                  "NO"
+                ],
+                "RtvCmdExit": [
+                  "NO"
+                ]
+              },
+              "object_qualifier_measured": false,
+              "first_qualifier_has_library_special": false,
+              "second_qualifier_has_library_special": false,
+              "queue_size_defaults": [
+                3,
+                1,
+                "*NOMAX"
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ],
+      "ok": true
+    }
+  ],
+  "all_passed": true,
+  "measurement_conditions": "No concurrent Cargo/build/test matrix; no timing or performance claim. Internal author edits do not execute code. Raw XML/message/job data stays only in process memory."
+}

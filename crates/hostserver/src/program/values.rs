@@ -374,7 +374,7 @@ impl ValueType {
     }
 }
 /// Count the significant digits plus exact scale extension before emission.
-fn decimal_shape(value: &Decimal, digits: u8, scale: u8) -> Result<(usize, usize)> {
+pub(crate) fn decimal_shape(value: &Decimal, digits: u8, scale: u8) -> Result<(usize, usize)> {
     if value.scale > scale {
         return Err(ErrorKind::InvalidDecimal.into());
     }

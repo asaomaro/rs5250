@@ -1,0 +1,232 @@
+{
+  "schema": 1,
+  "scope": "ACS CommandCall and QCMDEXC own QTEMP queues; quoted synthetic literals, mixed tuple, repeated qualified targets; all bodies and job identifiers RAM only; owned-create then cleanup/absence guard",
+  "runs": [
+    {
+      "repetition": 1,
+      "exit_code": 0,
+      "rows": [
+        {
+          "kind": "cl_grammar_routes",
+          "ok": true,
+          "message_parameter_unprintable_yes": true,
+          "routes": [
+            {
+              "route": "command",
+              "mixed_tuple_create": true,
+              "literal_cases": [
+                {
+                  "case": 0,
+                  "accepted": true,
+                  "message_present": true,
+                  "exact_text": true
+                },
+                {
+                  "case": 1,
+                  "accepted": true,
+                  "message_present": true,
+                  "exact_text": true
+                },
+                {
+                  "case": 2,
+                  "accepted": true,
+                  "message_present": true,
+                  "exact_text": true
+                },
+                {
+                  "case": 3,
+                  "accepted": true,
+                  "message_present": true,
+                  "exact_text": true
+                },
+                {
+                  "case": 4,
+                  "accepted": true,
+                  "message_present": true,
+                  "exact_text": true
+                },
+                {
+                  "case": 5,
+                  "accepted": true,
+                  "message_present": true,
+                  "exact_text": true
+                }
+              ],
+              "multiple_qualified_targets_accepted": true,
+              "list_messages_present": 2,
+              "list_messages_exact": 2
+            },
+            {
+              "route": "program",
+              "mixed_tuple_create": true,
+              "literal_cases": [
+                {
+                  "case": 0,
+                  "accepted": true,
+                  "message_present": true,
+                  "exact_text": true
+                },
+                {
+                  "case": 1,
+                  "accepted": true,
+                  "message_present": true,
+                  "exact_text": true
+                },
+                {
+                  "case": 2,
+                  "accepted": true,
+                  "message_present": true,
+                  "exact_text": true
+                },
+                {
+                  "case": 3,
+                  "accepted": true,
+                  "message_present": true,
+                  "exact_text": true
+                },
+                {
+                  "case": 4,
+                  "accepted": true,
+                  "message_present": true,
+                  "exact_text": true
+                },
+                {
+                  "case": 5,
+                  "accepted": true,
+                  "message_present": true,
+                  "exact_text": true
+                }
+              ],
+              "multiple_qualified_targets_accepted": true,
+              "list_messages_present": 2,
+              "list_messages_exact": 2
+            }
+          ]
+        },
+        {
+          "kind": "owned_cleanup",
+          "ok": true
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "repetition": 2,
+      "exit_code": 0,
+      "rows": [
+        {
+          "kind": "cl_grammar_routes",
+          "ok": true,
+          "message_parameter_unprintable_yes": true,
+          "routes": [
+            {
+              "route": "command",
+              "mixed_tuple_create": true,
+              "literal_cases": [
+                {
+                  "case": 0,
+                  "accepted": true,
+                  "message_present": true,
+                  "exact_text": true
+                },
+                {
+                  "case": 1,
+                  "accepted": true,
+                  "message_present": true,
+                  "exact_text": true
+                },
+                {
+                  "case": 2,
+                  "accepted": true,
+                  "message_present": true,
+                  "exact_text": true
+                },
+                {
+                  "case": 3,
+                  "accepted": true,
+                  "message_present": true,
+                  "exact_text": true
+                },
+                {
+                  "case": 4,
+                  "accepted": true,
+                  "message_present": true,
+                  "exact_text": true
+                },
+                {
+                  "case": 5,
+                  "accepted": true,
+                  "message_present": true,
+                  "exact_text": true
+                }
+              ],
+              "multiple_qualified_targets_accepted": true,
+              "list_messages_present": 2,
+              "list_messages_exact": 2
+            },
+            {
+              "route": "program",
+              "mixed_tuple_create": true,
+              "literal_cases": [
+                {
+                  "case": 0,
+                  "accepted": true,
+                  "message_present": true,
+                  "exact_text": true
+                },
+                {
+                  "case": 1,
+                  "accepted": true,
+                  "message_present": true,
+                  "exact_text": true
+                },
+                {
+                  "case": 2,
+                  "accepted": true,
+                  "message_present": true,
+                  "exact_text": true
+                },
+                {
+                  "case": 3,
+                  "accepted": true,
+                  "message_present": true,
+                  "exact_text": true
+                },
+                {
+                  "case": 4,
+                  "accepted": true,
+                  "message_present": true,
+                  "exact_text": true
+                },
+                {
+                  "case": 5,
+                  "accepted": true,
+                  "message_present": true,
+                  "exact_text": true
+                }
+              ],
+              "multiple_qualified_targets_accepted": true,
+              "list_messages_present": 2,
+              "list_messages_exact": 2
+            }
+          ]
+        },
+        {
+          "kind": "owned_cleanup",
+          "ok": true
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ],
+      "ok": true
+    }
+  ],
+  "all_passed": true,
+  "measurement_conditions": "No concurrent Cargo/build/test matrix; no timing or performance claim. Internal author edits do not execute code. Raw XML/message/job data stays only in process memory."
+}
