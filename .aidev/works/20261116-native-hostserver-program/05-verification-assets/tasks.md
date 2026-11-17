@@ -43,7 +43,7 @@ rootは意味ある変異を直列に行い、compiler拒否でなく実際の�
       対象: `crates/hostserver/tests/{client_probe,program_probe}.rs`と新規private fixture modules、`examples/support`/program probeの該当owner — architecture 検証方針/C9、子02〜04 test-resultのconsumer/compiled probe留保、research L8/L9/L10
       依存: T3
       AC: AC2, AC3, AC4, AC5, AC6
-- [ ] T5: 両OS compiled probeを別プロセスから安全に実行・検査するNode不要の検証harnessを用意する。資格情報は明示したlocal入力からプロセス内だけで使い、引数/ログ/receiptへ出さない。実行期限、終了code/完全JSON/出力量/秘密非露出/閉じたreceipt schemaを検査し、複数fresh反復と安全scenario/cleanupの結果だけを記録する。通常試験は合成childで検査し、安全live/Source対比/全OS GUIの実行と最終判定は親統合testへ引き渡す
+- [x] T5: 両OS compiled probeを別プロセスから安全に実行・検査するNode不要の検証harnessを用意する。資格情報は明示したlocal入力からプロセス内だけで使い、引数/ログ/receiptへ出さない。実行期限、終了code/完全JSON/出力量/秘密非露出/閉じたreceipt schemaを検査し、複数fresh反復と安全scenario/cleanupの結果だけを記録する。通常試験は合成childで検査し、安全live/Source対比/全OS GUIの実行と最終判定は親統合testへ引き渡す
       対象: 新規`scripts/hostserver-program-live.py`と合成harness tests、program probeの固定receipt契約 — research L1..L10、親design検証方針/architecture tasks申し送り、既存H1 compiled probe手順
       依存: T4
       AC: AC2, AC5, AC6, AC7

@@ -1,0 +1,378 @@
+{
+  "scope": "child05 T5 Node-free native-OS process controller and strict compiled-probe metadata contract; ordinary, replay, mutations and loopback controls overlap. Synthetic only; no live host success or fresh host repetitions claimed.",
+  "baseline": "7f8ffd7",
+  "source_sha256": {
+    "scripts/hostserver-program-live.py": "bbb89bf78d921c99f39d399460a8e555baa3f311c1257fa03f867b5bb537cf3e",
+    "scripts/hostserver_program/__init__.py": "c17fdcc059575002743d452277600a9afe307d76ea3ad94ea5ede572a3a1ddb0",
+    "scripts/hostserver_program/contract.py": "87c7a90bbb53f3b4ae4b8cad34d707e204046003e0959b9ba5ad96623cc0aa46",
+    "scripts/hostserver_program/process.py": "5a763a741ebd629fb24d41ef688974e742df7bcbcbd85295ed4e146912afc6e8",
+    "scripts/tests/hostserver_program_fixtures.py": "a70804e16b7defbeb15ab2ea1d92552d8a9c5359210c4c3e96ed831d4ec919b5",
+    "scripts/tests/test_hostserver_program_live.py": "2097035930b47bbc16d1fdbca2d50e953f1d90122d8e46a21abbc2790b3aaed1"
+  },
+  "linux_final": {
+    "platform": "linux",
+    "native_python": "3.12.3",
+    "node_free": true,
+    "synthetic_unit_passed": 20,
+    "failed": 0,
+    "skipped": 0,
+    "source_checked_hash_compiled_files": 6,
+    "producer_loopback": {
+      "platform": "linux",
+      "synthetic_only": true,
+      "producer_controls": [
+        {
+          "scenario": "read_only",
+          "exit": 1,
+          "validated_producer_receipt": true,
+          "completed_runs": 1,
+          "safe_failed_open": true,
+          "node_free": true
+        },
+        {
+          "scenario": "queue",
+          "exit": 1,
+          "validated_producer_receipt": true,
+          "completed_runs": 1,
+          "safe_failed_open": true,
+          "node_free": true
+        }
+      ],
+      "argument_redaction": true
+    }
+  },
+  "windows_final": {
+    "platform": "windows",
+    "native_python": "3.14.0",
+    "node_free": true,
+    "synthetic_unit_passed": 20,
+    "failed": 0,
+    "skipped": 0,
+    "producer_loopback": {
+      "platform": "windows",
+      "synthetic_only": true,
+      "producer_controls": [
+        {
+          "scenario": "read_only",
+          "exit": 1,
+          "validated_producer_receipt": true,
+          "completed_runs": 1,
+          "safe_failed_open": true,
+          "node_free": true
+        },
+        {
+          "scenario": "queue",
+          "exit": 1,
+          "validated_producer_receipt": true,
+          "completed_runs": 1,
+          "safe_failed_open": true,
+          "node_free": true
+        }
+      ],
+      "argument_redaction": true
+    }
+  },
+  "new_synthetic_test_functions": 20,
+  "taskcheck": {
+    "mode": "delegated",
+    "round_1_findings": 0,
+    "round_2_findings": 0,
+    "source_read_discrepancy": "R1 reviewer reported different first/second reads; root actual mtimes precede CLI start and current final hash was reviewed. Cause remains unconfirmed; no intermediate source mutation inferred."
+  },
+  "mutations": {
+    "planned": 24,
+    "detected": 24,
+    "original_sha256": {
+      "scripts/hostserver_program/contract.py": "87c7a90bbb53f3b4ae4b8cad34d707e204046003e0959b9ba5ad96623cc0aa46",
+      "scripts/hostserver_program/process.py": "5a763a741ebd629fb24d41ef688974e742df7bcbcbd85295ed4e146912afc6e8",
+      "scripts/hostserver-program-live.py": "bbb89bf78d921c99f39d399460a8e555baa3f311c1257fa03f867b5bb537cf3e"
+    },
+    "source_restored": true,
+    "cases": [
+      {
+        "mutation": "unknown_metadata_keys_accepted",
+        "file": "scripts/hostserver_program/contract.py",
+        "platform": "linux",
+        "test": "ContractTests.test_unknown_missing_keys_types_ranges_cycles_order_and_false_cleanup_claims_are_rejected",
+        "exit": 1,
+        "behavioral_test_failed": true,
+        "bytecode_cache": "checked source hash for changed native-Python module"
+      },
+      {
+        "mutation": "bool_coerced_to_metadata_integer",
+        "file": "scripts/hostserver_program/contract.py",
+        "platform": "linux",
+        "test": "ContractTests.test_unknown_missing_keys_types_ranges_cycles_order_and_false_cleanup_claims_are_rejected",
+        "exit": 1,
+        "behavioral_test_failed": true,
+        "bytecode_cache": "checked source hash for changed native-Python module"
+      },
+      {
+        "mutation": "errno_signed_lower_bound_relaxed",
+        "file": "scripts/hostserver_program/contract.py",
+        "platform": "linux",
+        "test": "ContractTests.test_unknown_missing_keys_types_ranges_cycles_order_and_false_cleanup_claims_are_rejected",
+        "exit": 1,
+        "behavioral_test_failed": true,
+        "bytecode_cache": "checked source hash for changed native-Python module"
+      },
+      {
+        "mutation": "invented_client_phase_alias_accepted",
+        "file": "scripts/hostserver_program/contract.py",
+        "platform": "linux",
+        "test": "ContractTests.test_unknown_missing_keys_types_ranges_cycles_order_and_false_cleanup_claims_are_rejected",
+        "exit": 1,
+        "behavioral_test_failed": true,
+        "bytecode_cache": "checked source hash for changed native-Python module"
+      },
+      {
+        "mutation": "decoded_duplicate_member_gate_removed",
+        "file": "scripts/hostserver_program/contract.py",
+        "platform": "linux",
+        "test": "ContractTests.test_duplicate_escaped_members_float_nonfinite_signed_zero_trailing_and_partial_json_are_rejected",
+        "exit": 1,
+        "behavioral_test_failed": true,
+        "bytecode_cache": "checked source hash for changed native-Python module"
+      },
+      {
+        "mutation": "remote_unknown_formula_ignored",
+        "file": "scripts/hostserver_program/contract.py",
+        "platform": "linux",
+        "test": "ContractTests.test_unknown_missing_keys_types_ranges_cycles_order_and_false_cleanup_claims_are_rejected",
+        "exit": 1,
+        "behavioral_test_failed": true,
+        "bytecode_cache": "checked source hash for changed native-Python module"
+      },
+      {
+        "mutation": "cleanup_success_removed_from_completion_formula",
+        "file": "scripts/hostserver_program/contract.py",
+        "platform": "linux",
+        "test": "ContractTests.test_legitimate_failed_main_cleanup_close_creation_and_bootstrap_states_remain_distinct",
+        "exit": 1,
+        "behavioral_test_failed": true,
+        "bytecode_cache": "checked source hash for changed native-Python module"
+      },
+      {
+        "mutation": "nonzero_errno_invented_as_failure",
+        "file": "scripts/hostserver_program/contract.py",
+        "platform": "linux",
+        "test": "ContractTests.test_both_complete_success_receipts_keep_signed_errno_and_nonzero_absence_rc",
+        "exit": 1,
+        "behavioral_test_failed": true,
+        "bytecode_cache": "checked source hash for changed native-Python module"
+      },
+      {
+        "mutation": "remove_key_normalized_to_usable",
+        "file": "scripts/hostserver_program/contract.py",
+        "platform": "linux",
+        "test": "ContractTests.test_both_complete_success_receipts_keep_signed_errno_and_nonzero_absence_rc",
+        "exit": 1,
+        "behavioral_test_failed": true,
+        "bytecode_cache": "checked source hash for changed native-Python module"
+      },
+      {
+        "mutation": "confirmed_absence_invented_as_rc_zero",
+        "file": "scripts/hostserver_program/contract.py",
+        "platform": "linux",
+        "test": "ContractTests.test_both_complete_success_receipts_keep_signed_errno_and_nonzero_absence_rc",
+        "exit": 1,
+        "behavioral_test_failed": true,
+        "bytecode_cache": "checked source hash for changed native-Python module"
+      },
+      {
+        "mutation": "retained_pipe_bytes_not_capped",
+        "file": "scripts/hostserver_program/process.py",
+        "platform": "linux",
+        "test": "ProcessTests.test_stdout_and_stderr_caps_kill_without_retaining_unbounded_buffers",
+        "exit": 1,
+        "behavioral_test_failed": true,
+        "bytecode_cache": "checked source hash for changed native-Python module"
+      },
+      {
+        "mutation": "deadline_extended_hundredfold",
+        "file": "scripts/hostserver_program/process.py",
+        "platform": "linux",
+        "test": "ProcessTests.test_unconsumed_stdin_has_a_real_deadline_and_writer_thread_finishes_after_kill",
+        "exit": 1,
+        "behavioral_test_failed": true,
+        "bytecode_cache": "checked source hash for changed native-Python module"
+      },
+      {
+        "mutation": "minimal_child_environment_removed",
+        "file": "scripts/hostserver_program/process.py",
+        "platform": "linux",
+        "test": "ProcessTests.test_native_child_eof_and_minimal_environment_path_are_real_bounded_process_behaviors",
+        "exit": 1,
+        "behavioral_test_failed": true,
+        "bytecode_cache": "checked source hash for changed native-Python module"
+      },
+      {
+        "mutation": "writer_eof_omitted",
+        "file": "scripts/hostserver_program/process.py",
+        "platform": "linux",
+        "test": "ProcessTests.test_native_child_eof_and_minimal_environment_path_are_real_bounded_process_behaviors",
+        "exit": 1,
+        "behavioral_test_failed": true,
+        "bytecode_cache": "checked source hash for changed native-Python module"
+      },
+      {
+        "mutation": "exit_and_receipt_mismatch_ignored",
+        "file": "scripts/hostserver-program-live.py",
+        "platform": "linux",
+        "test": "ProcessTests.test_bad_full_json_exit_and_stderr_are_not_published_as_receipts",
+        "exit": 1,
+        "behavioral_test_failed": true,
+        "bytecode_cache": "checked source hash for changed native-Python module"
+      },
+      {
+        "mutation": "failed_run_repeated_automatically",
+        "file": "scripts/hostserver-program-live.py",
+        "platform": "linux",
+        "test": "AdmissionTests.test_any_failed_run_stops_later_fresh_repetitions_and_overwrites_only_the_mutable_stdin_copy",
+        "exit": 1,
+        "behavioral_test_failed": true,
+        "bytecode_cache": "checked source hash for changed native-Python module"
+      },
+      {
+        "mutation": "secret_added_to_child_argv",
+        "file": "scripts/hostserver-program-live.py",
+        "platform": "linux",
+        "test": "AdmissionTests.test_any_failed_run_stops_later_fresh_repetitions_and_overwrites_only_the_mutable_stdin_copy",
+        "exit": 1,
+        "behavioral_test_failed": true,
+        "bytecode_cache": "checked source hash for changed native-Python module"
+      },
+      {
+        "mutation": "cross_os_binary_gate_removed",
+        "file": "scripts/hostserver-program-live.py",
+        "platform": "linux",
+        "test": "AdmissionTests.test_explicit_tls_ca_bounds_and_native_os_binary_are_admitted_without_discovery_or_fallback",
+        "exit": 1,
+        "behavioral_test_failed": true,
+        "bytecode_cache": "checked source hash for changed native-Python module"
+      },
+      {
+        "mutation": "closed_schema_decode_bypassed",
+        "file": "scripts/hostserver-program-live.py",
+        "platform": "linux",
+        "test": "ProcessTests.test_bad_full_json_exit_and_stderr_are_not_published_as_receipts",
+        "exit": 1,
+        "behavioral_test_failed": true,
+        "bytecode_cache": "checked source hash for changed native-Python module"
+      },
+      {
+        "mutation": "argparse_error_echoed",
+        "file": "scripts/hostserver-program-live.py",
+        "platform": "linux",
+        "test": "ProcessTests.test_cli_argument_errors_do_not_echo_an_unknown_argument_or_create_a_probe",
+        "exit": 1,
+        "behavioral_test_failed": true,
+        "bytecode_cache": "checked source hash for changed native-Python module"
+      },
+      {
+        "mutation": "password_unit_cap_relaxed",
+        "file": "scripts/hostserver-program-live.py",
+        "platform": "linux",
+        "test": "AdmissionTests.test_missing_overlong_surrogate_and_wrong_env_values_or_options_fail_before_executor",
+        "exit": 1,
+        "behavioral_test_failed": true,
+        "bytecode_cache": "checked source hash for changed native-Python module"
+      },
+      {
+        "mutation": "posix_owned_group_not_stopped",
+        "file": "scripts/hostserver_program/process.py",
+        "platform": "linux",
+        "test": "ProcessTests.test_timeout_and_normal_parent_exit_both_terminate_owned_descendant_pipe_holders",
+        "exit": 1,
+        "behavioral_test_failed": true,
+        "bytecode_cache": "checked source hash for changed native-Python module"
+      },
+      {
+        "mutation": "windows_job_kill_on_close_removed",
+        "file": "scripts/hostserver_program/process.py",
+        "platform": "windows",
+        "test": "ProcessTests.test_timeout_and_normal_parent_exit_both_terminate_owned_descendant_pipe_holders",
+        "exit": 1,
+        "behavioral_test_failed": true,
+        "bytecode_cache": "checked source hash for changed native-Python module"
+      },
+      {
+        "mutation": "windows_child_job_assignment_omitted",
+        "file": "scripts/hostserver_program/process.py",
+        "platform": "windows",
+        "test": "ProcessTests.test_timeout_and_normal_parent_exit_both_terminate_owned_descendant_pipe_holders",
+        "exit": 1,
+        "behavioral_test_failed": true,
+        "bytecode_cache": "checked source hash for changed native-Python module"
+      }
+    ]
+  },
+  "input": {
+    "provider": "explicit selected env prefix only; no env/profile file reads or compatibility path",
+    "host": "UTF8 bytes",
+    "credentials": "UTF16 units",
+    "maximum_serialized_bytes": 1048576,
+    "ca_count": 16,
+    "ca_each_bytes": 65536,
+    "ca_total_bytes": 131072,
+    "repetitions": [
+      2,
+      8
+    ],
+    "failure_stops_subsequent_repetitions": true,
+    "process_deadline_ms": [
+      1,
+      300000
+    ]
+  },
+  "output": {
+    "stdout_bytes": 65536,
+    "stderr_bytes": 4096,
+    "stderr_success_required_empty": true,
+    "retained_lookahead_bytes": 1,
+    "report_bytes": 532480,
+    "unknown_missing_fields_duplicate_float_nonfinite_extra_partial_json_rejected": true,
+    "bool_is_not_integer": true,
+    "valid_nonzero_errno_and_absence_rc": true,
+    "safe_main_failure_cleanup_success_preserved": true,
+    "secret_scan_context": "raw stderr and invalid/untrusted stdout; already validated closed public metadata tokens/numbers can coincide with a secret without conveying free-form input",
+    "freeform_child_output_published": false
+  },
+  "ownership": {
+    "posix": "new session/private group termination",
+    "windows": "native Python/private Job Object assigned before stdin writer; kill-on-close",
+    "direct_child_reaped": true,
+    "timeout_and_normal_exit_descendant_pipe_holders_tested": true,
+    "teardown_grace_seconds": 3,
+    "child_argv_contains_credentials": false,
+    "child_environment": "only optional SYSTEMROOT/WINDIR plus absent PATH",
+    "wrong_native_os_header_rejected": true
+  },
+  "adopted_unchanged_rust_evidence": {
+    "source": "verification/t4-verification.json",
+    "git_diff_crates_cargo_empty": true,
+    "rerun_as_new_450_claimed": false
+  },
+  "primary_sources": [
+    "https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects",
+    "https://learn.microsoft.com/en-us/windows/win32/api/jobapi2/nf-jobapi2-assignprocesstojobobject",
+    "https://learn.microsoft.com/en-us/windows/win32/api/jobapi2/nf-jobapi2-setinformationjobobject",
+    "https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-jobobject_basic_limit_information",
+    "https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-jobobject_extended_limit_information"
+  ],
+  "initial_instrument_corrections": [
+    "Repeated KeyboardInterrupt mock also interrupted subprocess.wait; changed to one signal and confirmed no owned fixture still running. Not a product/behavioral mutation failure.",
+    "Final Windows preparation command quoting failed before tests; replaced complex inline code with an owned helper file. Not counted as a unit-test failure."
+  ],
+  "limitations": [
+    "No actual Source/native Linux/native Windows host execution or GUI in this child task. Parent integration owns two fresh host repetitions and whole workspace/GUI.",
+    "No arbitrary-binary sandbox, synchronous OS/CPU immediate preemption, full CPython/allocator/OS/register copy erasure or remote-job termination acknowledgment.",
+    "POSIX parent SIGKILL/OS shutdown cannot be handled; direct child is reaped, adopted descendant OS-parent reaping is not claimed.",
+    "CA syntax and trust are validated by the native probe before its runtime/client preparation, not reimplemented by the bounded Python provider."
+  ],
+  "unplanned_lookups": {
+    "root": 2,
+    "author": 0,
+    "coding_cumulative": 7
+  }
+}

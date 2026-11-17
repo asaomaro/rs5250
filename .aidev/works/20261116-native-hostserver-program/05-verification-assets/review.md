@@ -16,3 +16,6 @@
 
 - T4 R1 delegated: CHECK ok/FINDINGS0。f9e904e以降の親modと共通test process固定selector、rootのadmission4関数、author fault8関数/24scripted casesを内部点検した。製品/library/supportは最終差分に含まない。一次資料と実機照合を委譲せず、正確性と規約の射程に閉じた
 - T4 root5観点: 要件は全admission/完全JSONと停止後所有/会話/cleanup/closeの区別、価値は合成peerの成功を誤って実機成功へ拡張せず異常の最初の発生点を検証できること、正確性はvalid prefix/PCMLだけの差/分割正常・raw/typed・stale-extra・queue content/key/partial/empty・main成功後cleanup拒否と完了不明、規約はbounded secret child/no Node/新規契約/実機情報非露出/タスクcommit、検証品質は両OSの450/Node無し同450/19種exact1行動失敗/両main再build/5原文hash復元とmetadata exact keysを確認した。finite150ms不在、外部child期限、actual OS partial-writeとliveの限界をD14/verificationへ明記し、T5/親統合へ渡す
+
+- T5 R1/R2 delegated: 各CHECK ok/FINDINGS0。R1は新harness/provider/closed validator/private OS child ownerと初期18合成試験、R2は追加bool/CLI/符号化secret候補/native語彙の対同期testとDELIVERIES同値共有を内部点検した。Win32一次資料はrootが直読、reviewerには外部照合を委譲しない。R1の読取差報告はD16のmtime/hash監査と未確認原因を添え、最終current判定として記録する
+- T5 root5観点: 要件はexplicit local provider→bounded stdio/native child/full receipt/exit/未知とcleanup、価値はNode/Java無しで親統合の反復と安全な記録を自動化すること、正確性は実producerの全closed string/型/step順/正当な失敗stateを保つこと、規約は秘密argv/自動env探索/旧config無し・own PID/jobとRAM限界・本物Source/実機との区別、検証品質は20合成fn/24種exact1行動反証/両native OS childと子孫の停止/bytecode hash/原文復元/real producerの2scenario合成timeoutを確認した。全ホスト成功、悪意binary隔離、全copy消去や親強制kill耐性を上乗せしない
