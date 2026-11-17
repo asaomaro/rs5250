@@ -1,0 +1,38 @@
+{
+  "scope": "04-pcml T3 zero decimal exponent and resulting scale bounds",
+  "source": "actual ACS bundled strict PCML constructor and getValue",
+  "fresh_jvms": 2,
+  "fresh_results_equal": true,
+  "null_as400": true,
+  "network_used": false,
+  "cargo_concurrent": false,
+  "performance_measurement": false,
+  "jvm_heap_cap_mebibytes": 64,
+  "cases": [
+    {
+      "case": 0,
+      "accepted": false
+    },
+    {
+      "case": 1,
+      "accepted": true
+    },
+    {
+      "case": 2,
+      "accepted": true
+    },
+    {
+      "case": 3,
+      "accepted": true
+    },
+    {
+      "case": 4,
+      "accepted": false
+    },
+    {
+      "case": 5,
+      "accepted": true
+    }
+  ],
+  "limits": "Only synthetic zero coefficients were used, so no huge coefficient allocation is requested. No native values/layout/wire/host claim."
+}

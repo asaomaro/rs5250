@@ -1,0 +1,25 @@
+{
+  "scope": "04-pcml T3 struct scalar-init rejection",
+  "source": "actual ACS bundled strict PCML constructor",
+  "fresh_jvms": 2,
+  "fresh_results_equal": true,
+  "null_as400": true,
+  "network_used": false,
+  "cargo_concurrent": false,
+  "performance_measurement": false,
+  "cases": [
+    {
+      "case": 0,
+      "accepted": true
+    },
+    {
+      "case": 1,
+      "accepted": false
+    },
+    {
+      "case": 2,
+      "accepted": false
+    }
+  ],
+  "limits": "Own synthetic struct: no init, empty init, nonempty init. Constructor admission only; no host execution."
+}

@@ -1,0 +1,717 @@
+{
+  "scope": "04-pcml T3 typed initializer admission/value and explicit trim",
+  "source": "actual ACS bundled jt40021.0.6",
+  "fresh_jvms": 2,
+  "fresh_results_equal": true,
+  "null_as400": true,
+  "network_used": false,
+  "cargo_concurrent": false,
+  "performance_measurement": false,
+  "independently_authored_synthetic_inputs": true,
+  "limits": "Synthetic pure observations only; no native value/layout, wire or host execution claim. Numerical output is from own synthetic inputs, never host payloads. No vendor XML/code/comments or exception text saved.",
+  "cases": [
+    {
+      "case": 1,
+      "result": "accepted",
+      "byte_values": [
+        1,
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "case": 2,
+      "result": "accepted",
+      "byte_values": [
+        1,
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "case": 3,
+      "result": "accepted",
+      "byte_values": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "case": 4,
+      "result": "accepted",
+      "byte_values": [
+        255,
+        255,
+        255,
+        255
+      ]
+    },
+    {
+      "case": 5,
+      "result": "accepted",
+      "byte_values": [
+        80,
+        80,
+        80,
+        80
+      ]
+    },
+    {
+      "case": 6,
+      "result": "accepted",
+      "byte_values": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "case": 7,
+      "result": "accepted",
+      "byte_values": [
+        2,
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "case": 8,
+      "result": "accepted",
+      "byte_values": [
+        127,
+        127,
+        127,
+        127
+      ]
+    },
+    {
+      "case": 9,
+      "result": "accepted",
+      "byte_values": [
+        255,
+        255,
+        255,
+        255
+      ]
+    },
+    {
+      "case": 10,
+      "result": "accepted",
+      "byte_values": [
+        31,
+        31,
+        31,
+        31
+      ]
+    },
+    {
+      "case": 11,
+      "result": "accepted",
+      "byte_values": [
+        127,
+        127,
+        127,
+        127
+      ]
+    },
+    {
+      "case": 12,
+      "result": "accepted",
+      "byte_values": [
+        255,
+        255,
+        255,
+        255
+      ]
+    },
+    {
+      "case": 13,
+      "result": "accepted",
+      "byte_values": [
+        18,
+        18,
+        18,
+        18
+      ]
+    },
+    {
+      "case": 14,
+      "result": "accepted",
+      "byte_values": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "case": 15,
+      "result": "rejected"
+    },
+    {
+      "case": 16,
+      "result": "accepted",
+      "negative": false,
+      "outside_native_width": false
+    },
+    {
+      "case": 17,
+      "result": "accepted",
+      "negative": false,
+      "outside_native_width": false
+    },
+    {
+      "case": 18,
+      "result": "rejected"
+    },
+    {
+      "case": 19,
+      "result": "rejected"
+    },
+    {
+      "case": 20,
+      "result": "accepted",
+      "negative": false,
+      "outside_native_width": false
+    },
+    {
+      "case": 21,
+      "result": "rejected"
+    },
+    {
+      "case": 22,
+      "result": "accepted",
+      "negative": false,
+      "outside_native_width": false
+    },
+    {
+      "case": 23,
+      "result": "accepted",
+      "negative": false,
+      "outside_native_width": true
+    },
+    {
+      "case": 24,
+      "result": "accepted",
+      "negative": true,
+      "outside_native_width": true
+    },
+    {
+      "case": 25,
+      "result": "accepted",
+      "negative": false,
+      "outside_native_width": false
+    },
+    {
+      "case": 26,
+      "result": "accepted",
+      "negative": false,
+      "outside_native_width": true
+    },
+    {
+      "case": 27,
+      "result": "accepted",
+      "negative": true,
+      "outside_native_width": true
+    },
+    {
+      "case": 28,
+      "result": "accepted",
+      "negative": false,
+      "scale": 2,
+      "unscaled_digits": [
+        1,
+        2,
+        4
+      ]
+    },
+    {
+      "case": 29,
+      "result": "accepted",
+      "negative": false,
+      "scale": 2,
+      "unscaled_digits": [
+        1,
+        2,
+        4
+      ]
+    },
+    {
+      "case": 30,
+      "result": "accepted",
+      "negative": false,
+      "scale": 2,
+      "unscaled_digits": [
+        1,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "case": 31,
+      "result": "accepted",
+      "negative": false,
+      "scale": 2,
+      "unscaled_digits": [
+        1,
+        2,
+        0
+      ]
+    },
+    {
+      "case": 32,
+      "result": "accepted",
+      "negative": false,
+      "scale": 2,
+      "unscaled_digits": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "case": 33,
+      "result": "accepted",
+      "negative": false,
+      "scale": 2,
+      "unscaled_digits": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "case": 34,
+      "result": "accepted",
+      "binary32_bits": 1069547520
+    },
+    {
+      "case": 35,
+      "result": "accepted",
+      "binary32_bits": 1069547520
+    },
+    {
+      "case": 36,
+      "result": "accepted",
+      "binary32_bits": 1077936128
+    },
+    {
+      "case": 37,
+      "result": "accepted",
+      "binary32_bits": 1069547520
+    },
+    {
+      "case": 38,
+      "result": "accepted",
+      "binary32_bits": 2139095040
+    },
+    {
+      "case": 39,
+      "result": "accepted",
+      "binary32_bits": 2143289344
+    },
+    {
+      "case": 40,
+      "result": "accepted",
+      "binary32_bits": 2139095040
+    },
+    {
+      "case": 41,
+      "result": "accepted",
+      "binary32_bits": 2147483648
+    },
+    {
+      "case": 42,
+      "result": "accepted",
+      "codepoints": []
+    },
+    {
+      "case": 43,
+      "result": "accepted",
+      "codepoints": [
+        32,
+        65,
+        32
+      ]
+    },
+    {
+      "case": 44,
+      "result": "missing"
+    },
+    {
+      "case": 45,
+      "result": "accepted",
+      "codepoints": [
+        32,
+        32,
+        65
+      ]
+    },
+    {
+      "case": 46,
+      "result": "accepted",
+      "codepoints": [
+        32,
+        0,
+        65
+      ]
+    },
+    {
+      "case": 47,
+      "result": "accepted",
+      "codepoints": [
+        9,
+        65,
+        9
+      ]
+    },
+    {
+      "case": 48,
+      "result": "accepted",
+      "codepoints": [
+        160,
+        65,
+        160
+      ]
+    },
+    {
+      "case": 49,
+      "result": "accepted",
+      "codepoints": []
+    },
+    {
+      "case": 50,
+      "result": "accepted",
+      "codepoints": [
+        32,
+        32,
+        32,
+        32,
+        65
+      ]
+    },
+    {
+      "case": 51,
+      "result": "accepted",
+      "codepoints": [
+        32,
+        32,
+        32,
+        32,
+        65
+      ]
+    },
+    {
+      "case": 52,
+      "result": "accepted",
+      "codepoints": [
+        32,
+        32,
+        32,
+        128512
+      ]
+    },
+    {
+      "case": 53,
+      "result": "accepted",
+      "codepoints": [
+        32,
+        32,
+        65,
+        32,
+        32
+      ]
+    },
+    {
+      "case": 54,
+      "result": "accepted",
+      "codepoints": [
+        32,
+        0,
+        65,
+        0,
+        32
+      ]
+    },
+    {
+      "case": 55,
+      "result": "accepted",
+      "codepoints": [
+        9,
+        65,
+        9
+      ]
+    },
+    {
+      "case": 56,
+      "result": "accepted",
+      "codepoints": [
+        160,
+        65,
+        160
+      ]
+    },
+    {
+      "case": 57,
+      "result": "accepted",
+      "codepoints": [
+        32,
+        32,
+        32,
+        32
+      ]
+    },
+    {
+      "case": 58,
+      "result": "accepted",
+      "codepoints": [
+        32,
+        32,
+        32,
+        32,
+        65
+      ]
+    },
+    {
+      "case": 59,
+      "result": "accepted",
+      "codepoints": [
+        32,
+        32,
+        32,
+        32,
+        65,
+        32
+      ]
+    },
+    {
+      "case": 60,
+      "result": "accepted",
+      "codepoints": [
+        32,
+        32,
+        32,
+        128512
+      ]
+    },
+    {
+      "case": 61,
+      "result": "accepted",
+      "codepoints": [
+        32,
+        32,
+        65
+      ]
+    },
+    {
+      "case": 62,
+      "result": "accepted",
+      "codepoints": [
+        32,
+        0,
+        65
+      ]
+    },
+    {
+      "case": 63,
+      "result": "accepted",
+      "codepoints": [
+        9,
+        65,
+        9
+      ]
+    },
+    {
+      "case": 64,
+      "result": "accepted",
+      "codepoints": [
+        160,
+        65,
+        160
+      ]
+    },
+    {
+      "case": 65,
+      "result": "accepted",
+      "codepoints": []
+    },
+    {
+      "case": 66,
+      "result": "accepted",
+      "codepoints": [
+        32,
+        32,
+        32,
+        32,
+        65
+      ]
+    },
+    {
+      "case": 67,
+      "result": "accepted",
+      "codepoints": [
+        32,
+        32,
+        32,
+        32,
+        65
+      ]
+    },
+    {
+      "case": 68,
+      "result": "accepted",
+      "codepoints": [
+        32,
+        32,
+        32,
+        128512
+      ]
+    },
+    {
+      "case": 69,
+      "result": "accepted",
+      "codepoints": [
+        65,
+        32,
+        32
+      ]
+    },
+    {
+      "case": 70,
+      "result": "accepted",
+      "codepoints": [
+        65,
+        0,
+        32
+      ]
+    },
+    {
+      "case": 71,
+      "result": "accepted",
+      "codepoints": [
+        9,
+        65,
+        9
+      ]
+    },
+    {
+      "case": 72,
+      "result": "accepted",
+      "codepoints": [
+        160,
+        65,
+        160
+      ]
+    },
+    {
+      "case": 73,
+      "result": "accepted",
+      "codepoints": [
+        32,
+        32
+      ]
+    },
+    {
+      "case": 74,
+      "result": "accepted",
+      "codepoints": [
+        32,
+        65
+      ]
+    },
+    {
+      "case": 75,
+      "result": "accepted",
+      "codepoints": [
+        32,
+        65,
+        32
+      ]
+    },
+    {
+      "case": 76,
+      "result": "accepted",
+      "codepoints": [
+        128512
+      ]
+    },
+    {
+      "case": 77,
+      "result": "accepted",
+      "codepoints": [
+        65
+      ]
+    },
+    {
+      "case": 78,
+      "result": "accepted",
+      "codepoints": [
+        65
+      ]
+    },
+    {
+      "case": 79,
+      "result": "accepted",
+      "codepoints": [
+        9,
+        65,
+        9
+      ]
+    },
+    {
+      "case": 80,
+      "result": "accepted",
+      "codepoints": [
+        160,
+        65,
+        160
+      ]
+    },
+    {
+      "case": 81,
+      "result": "accepted",
+      "codepoints": []
+    },
+    {
+      "case": 82,
+      "result": "accepted",
+      "codepoints": [
+        32,
+        65
+      ]
+    },
+    {
+      "case": 83,
+      "result": "accepted",
+      "codepoints": [
+        32,
+        65
+      ]
+    },
+    {
+      "case": 84,
+      "result": "accepted",
+      "codepoints": [
+        128512
+      ]
+    }
+  ],
+  "case_groups": {
+    "1-15": "byte token and repeat/ignored data observations",
+    "16-21": "signed16 token admission",
+    "22-24": "unsigned16 constructor admission before encoding",
+    "25-27": "unsigned64 constructor admission before encoding",
+    "28-33": "decimal scale/exponent/BMP/negative zero",
+    "34-41": "binary32 init tokens",
+    "42-44": "empty char / retained whitespace / absent integer",
+    "45-84": "trim modes default, none, right, left, both; eight synthetic strings each"
+  }
+}

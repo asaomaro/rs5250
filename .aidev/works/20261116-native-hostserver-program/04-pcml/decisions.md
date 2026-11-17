@@ -87,3 +87,50 @@
 - 決定: 最終Linux/Windowsのpure221/client317、同34 compiled Node無し317、両feature examples/clippy、Linuxfmt/pure/workspace checkが成功した。19種類の変異は全てexact1testの行動失敗で検出し、Source復元後の重点40を両OSの通常/Node無しで再成功、両feature clippyとfmtも再成功した。Unicode変異を同じ条件で1回重複実行したため20実行/19種類と区別し、unique coverageを増やさない
 - 根拠: verification/t2-verification.jsonへ最終6原文hash、補正前Linux215/311、R1must1とR2zero、Clippy question_mark1箇所の同値補正、全変異/復元、各Source観測表への対応を保存する。最終hashは変異前後で一致を確認した。R1のarray文脈欠落とrootの展開後名・scope/metadata補正を、補正前の成功で検証済みとはしない
 - 影響: T2 root5観点/strict/秘密検査/明示stage/local commit/clean確認後にT3へ進む。追加探索T2はroot7/author0、coding累計11。T2は静的graphまでであり、native入力/値/動的layout/実行の合格やSourceの全書式対応へ読み替えない
+
+## D15: 入力はschema/programに結ぶflat ownerとし、欠落をprepareまで保持する
+- 背景: T2を3dea258へcommit/clean確認してT3へ進んだ。型付きscalar/struct/arrayと借用nodeを組み合わせ、旧Java/JSの再帰object/名前wrapperを再現しない。既存Value/Decimal/StrictCodecとcompiled graphのidentityを使う
+- 決定: opaque InputValueはflat arena、InputValuesはCompiledProgramへのaffinityを持つ。提供された値の型/親子/重複/余分/静的配列shapeを検査し、匿名nodeにも文字列名を捏造しない。欠落はAbsentのままで、VRM/直接引数のdirection/init/動的寸法に基づくrequired判定はT4へ置く。scalar/array payloadとfieldのcontainerを区別し、literal0はscalar、ref0の可能性はarrayとして保持する
+- 所有: Text/Raw/Decimalと移譲Vecは論理lenでなく保持capacityを先行課金する。新しいscalar/container nodeだけArrayElementsへ数え、移譲済childrenをlogical nodeとして再加算しない。metadataと一時flatten/index arenaは新規確保全量を累積Totalへ入れる。scalarもdepth/node cap0を通らない。既存childrenと値はmoveし、initで新規確保した同じownerをscalarへ移す際に二重課金しない
+- 影響: compileに同owner確認/同owner node viewのprivate helperだけを追加する。ScalarCodecへ渡すlengthはresolved PCML lengthで、char/byte/int/floatはwire byte幅、packed/zonedはdigits。寸法評価/VRM除外/layout/返却tree/clientは本taskで作らない。既存Decimal::parseのASCII/無exponent公開契約は変えず、異なるPCML init字句だけを借用核で読み、Decimal::new/decimal_shape/ValueTypeへ結ぶ
+
+## D16: Sourceの初期値字句を測り、情報を捨てる変換をnativeへ持ち込まない
+- 背景: rootが実PcmlDataValues.convertValue/bytesToValue/byteLength/trimStringとBinaryConverter.stringToBytesを直読し、null-AS400 strict constructor/value getter/純粋trimへ独自入力を与えた。source-values-t3.jsonの84結果とsource-value-edges-t3.jsonの30結果は各2fresh JVMで一致した。Sourceのconstructor受理をwire幅の合格へしない
+- 事実: init欠落はmissing、char空/空白は保持。intはASCII符号/BMP Nd、空白/radix prefixは拒否。unsigned16/64のconstructorは負値や幅超過も受けるが、nativeは既存typed幅の範囲を検査し、整数切捨て/Java Numbercoercionを入れない。decimalはplus/BMP Nd/.5/5./e/EとUnicode exponentを受け、SourceはHALF_EVENでtarget scaleへ丸め、negative-zero signを失う
+- 決定: decimal initは借用字句からexact rescale/zero extensionだけを許し、非zero桁を落とす丸めを拒否する。native Decimalの負zeroをinitでも保持する。元の字句はschema ownerに残し、既存caller Decimalのscale契約は変更しない。Sourceが捨てる情報へ合わせないというAGENTSの例外を、丸め1.235/1.245と負zeroの実測で適用する
+- byte: Sourceはliteral space/commaでtoken化し、Java signed Byte.decodeのradix規則を試し、その後ASCII hex fallbackを使う。空はzero、以後は最後のbyteをrepeat。BMP NdとByte.decodeのASCII/全角hex字、ASCII prefix判定を区別する。XML literalTABのspace正規化とnumeric-ref TABの保持は共通XML ownerに任せる
+- byte例外: Sourceは128/255/12AB/00ff/ABCや複数byteのquoted hexをbyte列へ変換してfirst byteだけ取り、幅を超えるtokenも捨てることを実測した。nativeはexact単一byte fallbackとrepeat-lastを扱い、余分tokenや複数byte fallbackは明示拒否する。prefix0x/0X/x'..'/X'..'、odd nibble、sign/#を除かないfallbackとUnicodeの段階差も検査する。単にu8のdecimal/radix parserへ読み替えない
+- 探索: T3はrootがbyte fallback owner1、浮動小数のdelegate owner/字句1、文字converter owner/byte幅1を追補した。ここまでroot3/coding累計14。authorの追加探索は最終freezeで確認する。vendorの表現/コード/コメント/DTD/実payloadを取り込まず、各receiptは独自合成入力のclosed数値だけとする
+
+## D17: charはbyte幅と厳密padding、trimは明示指定のSource順序へ結ぶ
+- 事実: PcmlDataValues.getLength/byteLengthとPcmlDocument.getConverter、actual AS400Text bytecodeを直読した。char onebyteのlengthはCCSID1200/1208/930でもbyte幅そのもので、文字数へ乗算しない。source-text-t3.jsonの5純粋constructor/encode結果は2fresh一致。AのCP37/1200、あのUTF8/930でspace patternを確認し、UTF16幅3が半端なspace unitを残す例も分離した
+- 決定: nativeは既存ValueType::Text Padding::Spaceとstrict codecを使い、完全なpadding unit、無置換、BOM/NEL/mixed closureの既存契約を維持する。Sourceのbyte幅/space encodingを使いながら、不完全unitや切捨てを黙って許さない。init/input textはtrimせず、明示trimだけをdecode後へ適用する。無指定でSourceが行うright trimは、padding情報を保持する既存designどおり導入しない
+- trim: SourceはNUL/ASCIIspaceだけを右から先に取り、left/bothの左loopはstartOffset < remaining UTF16-unit数で各除去ごとstart++/remaining--となる。leftの全space4文字は2文字残り、4space+Aは1space+A、3space+emojiはemojiとなる。tabs/NBSPは保持。この情報を残すquirkを慣用trim_startへ置換しない。除去後の旧tailも消去してから短くする
+
+## D18: float initは借用字句からIEEE bitsへ落とす専用核を共有する
+- 背景: actual PcmlDataValues.convertValueはFloat/Double.valueOfへ委ねる。rootはそのdelegateへ独自46literalを2fresh JVMで与え、binary32/64の92bit/拒否結果が一致した。source-float-init-t3.json。実PCML constructor/value getterの別8float結果とも照合し、Java delegateの観測をhost実行へ読み替えない
+- 決定: decimalはSource字句を先に検査してRust標準の各precision parserへ、hexは任意長mantissaの先頭precision+guardとstickyから一度だけties-evenでIEEE bitsへ変換する。suffix/ASCII周囲空白/符号、NaN/Infinity、subnormal、carry、overflow/underflow、巨大exponentを扱い、一時String/任意精度Java wrapperを作らない。caller Value::F32Bits/F64Bitsは別契約でNaN payloadもそのまま保持する
+- 分担・限界: rootがfloat_init.rsと独立oracle、authorがvalue.rs/tree/init連結を所有してdisjointに編集する。Cargo/fmtは全author freeze後にrootだけが実行する。rootのisolated rustc harnessでSource92結果を照合するprivate1testは成功したが、crate全体/両OS/通常Node無し/実機の成功ではない。標準library内部やregister/OS/callerの全copy消去を保証しない
+
+## D19: Decimal exponentは単独のint32でなく結果scaleの範囲を検査する
+- 背景: 初回T3実装はmetadataの整数helperをexponentへ使い、正の2147483648を拒否し、負の2147483648ではzeroのresult scale overflowを見逃した。rootは実Sourceのzeroだけを使う6条件を2fresh JVM/64MiB heap上限で測り、0e2147483648と0.0e2147483649は受理、0e-2147483648と0e2147483649は拒否することを確認した。巨大な非zero係数の確保を要求していない
+- 決定: exponentはcheckedな広い整数で読み、fractional digit数から引いたresult scaleがint32へ収まることを先に検査する。target scaleへのexact rescaleとprecision予算はその後とし、zeroの符号/scaleも維持する。metadata dimensionのint32判定は変更しない
+- 根拠: verification/source-decimal-bounds-t3.json。独立Rust oracleは補正前exact1testで行動失敗、補正後の重点で再検査する。BigDecimal scale ownerの追補1をT3 root4/coding累計15として数える。Source getter受理をnative実行へ広げない
+- 初回compile: ValueはDropでscalarも消去するため、Textをby-value matchで取り出す書き方はE0509をproduct1箇所/test4箇所で拒否された。Dropを外さず、借用と空ownerへのtakeで同じallocationを渡す形へ補正した。compiler拒否は行動反証に数えない
+
+## D20: structへのscalar initを黙って無視しない
+- 背景: ScalarCodecはstructを受けないが、struct値を直接組み立てれば属性initを見ない経路が残る。rootが実strict Source constructorへno-init/empty-init/nonempty-initの3条件を2freshで与え、no-initだけ受理することを確認した
+- 決定: DataType::Structのinit存在は空も含めcompileでInvalidPcmlとする。既存group builderへ文字列を捨てる例外を作らない。T3既存compile ownerの型別検査へ追加し、独立oracleが補正前exact1testで行動失敗することを確認した
+- 根拠・後段: verification/source-struct-init-t3.json。selected programのpresent scalar initとcaller overrideの検査時点はT4 preflightで扱い、未対応initを通信後の失敗へ先送りしない。scalar/structの値とlayoutを混同せず、structをJava/JS objectへ変換するwrapperは作らない
+
+## D21: erasureと保持量の検査を実装由来の自己計算だけにしない
+- 背景: R1独立点検は0件だったが、rootはcontainer容量の旧cap1テストがmetadataだけでも拒否されて省略を見逃すこと、trimの表示結果だけでは削除tailの消去を検証しないことを確認した。固定4095の予算で空だがspareの大きなroot Vecを拒否し、Total0では固定scalar metadataも拒否する独立assertを足す
+- 決定: trimの同じbyte compaction/消去を安全なprivate核へ切り出し、短くする前のinitialized Vecをそのまま検査する。旧tailが生存owner内でzeroになることと、decode側がこの核を使い同じallocationで文字列を返すことを別々に確かめる。内部の表示結果/自己計算costだけを根拠にしない
+- 不採用: 最初に加えたtest allocator/生pointer観測案はcrateのforbid(unsafe_code)で10diagnosticを出してcompile拒否された。禁止を緩めず、その案を全て除去した。compiler拒否は行動反証に数えない。crate guard ownerの確認を追加探索1としてT3 root5/author0、coding累計16へ更新する
+- Float補強: source-float-rounding-t3.jsonは4合成hexliteralを2freshで測り、直接binary32とbinary64経由で結果が異なるnormal/subnormalの正負を確認した。通常private unitへ追加し、二度丸めを除くという主張を数値反証できるようにした。R1後のこれらの規則/核を新規としてR2へ点検依頼する
+
+## D22: T3の最終原文・全OS・29反証・復元を同じ検証表へ結ぶ
+- 決定: 最終Linux/Windowsはpure244/client340、同36 compiled Node無し340、両feature examples/clippy、Linuxfmt/pure/workspace checkが成功した。29種類の変異は全てexact1testの行動失敗で検出し、全原文復元後に両OSの通常/Node無し重点48、両feature clippy/fmtを再成功した。R1/R2独立点検は各0件。T3の新testfnはauthor12/root integration8/private3の23
+- 根拠: verification/t3-verification.jsonへ最終6原文hash、補強前Linux242/338と243/339、initial E0509/forbidunsafeと同値Clippy補正、rootの2行動反証、全変異/復元/Source表の範囲を分けて保存する。最終hashは変異前後で一致。各OS/feature/再実行/Source条件は重なり、独立coverageへ足さない
+- 補足: 正規化carryはoverflow-to-infinityだけでは見逃せるため、source-float-carry-t3.jsonで正負/binary32/64の4合成条件を各2freshで確認し、既存private testへassertを加えた。これはR2後のtest補強だけでproduction演算は変更しない。29反証はcarryを消す変異と二度丸めを入れる変異をそれぞれ検出した
+- 影響: root5観点/strict/秘密検査/明示stage/local commit/clean確認後にT4へ進む。T3追加探索root5/author0、coding累計16。typed入力/初期値/ScalarCodecの合格を、動的layout/必須判定/返却atomic tree/client/実機の合格へ読み替えない

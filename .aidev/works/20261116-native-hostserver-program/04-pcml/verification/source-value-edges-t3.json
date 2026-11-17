@@ -1,0 +1,263 @@
+{
+  "scope": "04-pcml T3 byte radix/fallback/XML normalization and exact decimal init lexemes",
+  "source": "actual ACS bundled jt40021.0.6",
+  "fresh_jvms": 2,
+  "fresh_results_equal": true,
+  "null_as400": true,
+  "network_used": false,
+  "cargo_concurrent": false,
+  "performance_measurement": false,
+  "independently_authored_synthetic_inputs": true,
+  "limits": "Synthetic pure observations only; no native value/layout, wire or host execution claim. Numerical output is from own synthetic inputs, never host payloads. No vendor XML/code/comments or exception text saved.",
+  "cases": [
+    {
+      "case": "byte_edge_0",
+      "result": "accepted",
+      "byte_values": [
+        127,
+        127,
+        127,
+        127
+      ]
+    },
+    {
+      "case": "byte_edge_1",
+      "result": "accepted",
+      "byte_values": [
+        127,
+        127,
+        127,
+        127
+      ]
+    },
+    {
+      "case": "byte_edge_2",
+      "result": "accepted",
+      "byte_values": [
+        37,
+        37,
+        37,
+        37
+      ]
+    },
+    {
+      "case": "byte_edge_3",
+      "result": "rejected"
+    },
+    {
+      "case": "byte_edge_4",
+      "result": "rejected"
+    },
+    {
+      "case": "byte_edge_5",
+      "result": "rejected"
+    },
+    {
+      "case": "byte_edge_6",
+      "result": "rejected"
+    },
+    {
+      "case": "byte_edge_7",
+      "result": "accepted",
+      "byte_values": [
+        128,
+        128,
+        128,
+        128
+      ]
+    },
+    {
+      "case": "byte_edge_8",
+      "result": "rejected"
+    },
+    {
+      "case": "byte_edge_9",
+      "result": "accepted",
+      "byte_values": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "case": "byte_edge_10",
+      "result": "accepted",
+      "byte_values": [
+        15,
+        15,
+        15,
+        15
+      ]
+    },
+    {
+      "case": "byte_edge_11",
+      "result": "accepted",
+      "byte_values": [
+        10,
+        10,
+        10,
+        10
+      ]
+    },
+    {
+      "case": "byte_edge_12",
+      "result": "rejected"
+    },
+    {
+      "case": "byte_edge_13",
+      "result": "accepted",
+      "byte_values": [
+        1,
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "case": "byte_edge_14",
+      "result": "rejected"
+    },
+    {
+      "case": "byte_edge_15",
+      "result": "accepted",
+      "byte_values": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "case": "byte_edge_16",
+      "result": "accepted",
+      "byte_values": [
+        255,
+        255,
+        255,
+        255
+      ]
+    },
+    {
+      "case": "byte_edge_17",
+      "result": "accepted",
+      "byte_values": [
+        127,
+        127,
+        127,
+        127
+      ]
+    },
+    {
+      "case": "byte_edge_18",
+      "result": "accepted",
+      "byte_values": [
+        10,
+        10,
+        10,
+        10
+      ]
+    },
+    {
+      "case": "byte_edge_19",
+      "result": "accepted",
+      "byte_values": [
+        15,
+        15,
+        15,
+        15
+      ]
+    },
+    {
+      "case": "byte_edge_20",
+      "result": "accepted",
+      "byte_values": [
+        127,
+        127,
+        127,
+        127
+      ]
+    },
+    {
+      "case": "decimal_edge_0",
+      "result": "accepted",
+      "scale": 2,
+      "unscaled_digits": [
+        0,
+        5,
+        0
+      ]
+    },
+    {
+      "case": "decimal_edge_1",
+      "result": "accepted",
+      "scale": 2,
+      "unscaled_digits": [
+        5,
+        0,
+        0
+      ]
+    },
+    {
+      "case": "decimal_edge_2",
+      "result": "accepted",
+      "scale": 2,
+      "unscaled_digits": [
+        1,
+        5,
+        0
+      ]
+    },
+    {
+      "case": "decimal_edge_3",
+      "result": "accepted",
+      "scale": 2,
+      "unscaled_digits": [
+        1,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "case": "decimal_edge_4",
+      "result": "accepted",
+      "scale": 2,
+      "unscaled_digits": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "case": "decimal_edge_5",
+      "result": "accepted",
+      "scale": 2,
+      "unscaled_digits": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "case": "decimal_edge_6",
+      "result": "accepted",
+      "scale": 2,
+      "unscaled_digits": [
+        1,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "case": "decimal_edge_7",
+      "result": "rejected"
+    },
+    {
+      "case": "decimal_edge_8",
+      "result": "rejected"
+    }
+  ]
+}

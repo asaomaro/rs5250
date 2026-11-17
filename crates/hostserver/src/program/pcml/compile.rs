@@ -330,6 +330,14 @@ impl<'a> CompiledNode<'a> {
             .node(self.descriptor().source)
             .expect("source index")
     }
+    /// Keep value-tree affinity private; identical numeric indices in another graph are unrelated.
+    pub(super) fn same_owner(&self, other: &CompiledNode<'_>) -> bool {
+        std::ptr::eq(self.owner, other.owner)
+    }
+    /// Borrow a numeric identity from this exact compiled owner without constructing public raw handles.
+    pub(super) fn owner_node(&self, index: usize) -> Option<CompiledNode<'a>> {
+        self.owner.node(index)
+    }
     /// Inspect the original XML node index for diagnostics without content.
     pub fn source_index(&self) -> usize {
         self.descriptor().source
@@ -1215,6 +1223,10 @@ fn validate_type(source: &PcmlNode<'_>, dimensions: &[Option<Binding>; 5]) -> Re
     let Some(kind) = source.data_type() else {
         return Ok(());
     };
+    // A scalar init cannot describe struct fields, even empty (20261116-native-hostserver-program/04-pcml D20).
+    if kind == DataType::Struct && source.expose_attribute("init").is_some() {
+        return Err(ErrorKind::InvalidPcml.into());
+    }
     if kind != DataType::Struct
         && source
             .expose_attribute("struct")

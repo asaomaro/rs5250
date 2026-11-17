@@ -33,7 +33,7 @@ XXE/禁止構造は共通XMLを使う境界でも確認し、深さ/node/edge/�
       対象: 新規`program/pcml/compile.rs`とtests、`pcml::parse`、既存`program::{names,limits,service}` — research F14/F19/F20/N4、architecture C8/graph、子D2
       依存: T1
       AC: AC1, AC3, AC4, AC6
-- [ ] T3: bounded native InputValues/値treeとscalar変換を実装する。既存Value/ValueType/Decimal/strict codecを使い、入力shape/識別子/型/欠落・余分/配列/struct/保持量/深さを検査する。initの対応型とexact文字/数値/byte解釈、char paddingと明示trim、signed/unsigned/float bits/31桁を扱い、旧JS coercionを入れず全可変長を消去所有する
+- [x] T3: bounded native InputValues/値treeとscalar変換を実装する。既存Value/ValueType/Decimal/strict codecを使い、入力shape/識別子/型/欠落・余分/配列/struct/保持量/深さを検査する。initの対応型とexact文字/数値/byte解釈、char paddingと明示trim、signed/unsigned/float bits/31桁を扱い、旧JS coercionを入れず全可変長を消去所有する
       対象: 新規`program/pcml/value.rs`とtests、既存`program::{values,limits}`/`secret::SecretBytes`/`ebcdic::strict`の共有入口 — research F14/F20/N6、architecture C4/C8、子D1/D2、前子D37のcapacity規則
       依存: T2
       AC: AC1, AC3, AC4, AC6

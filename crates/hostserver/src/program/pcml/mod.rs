@@ -12,3 +12,7 @@ pub use compile::{
     CompiledTarget, Dependency, DimensionKind, OriginBinding, TargetKind, TargetLibrary, Vrm,
     VrmRange,
 };
+
+mod float_init;
+mod value;
+pub use value::{InputKind, InputNode, InputNodes, InputValue, InputValues, ScalarCodec};

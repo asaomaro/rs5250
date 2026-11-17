@@ -1,0 +1,74 @@
+{
+  "scope": "04-pcml T3 AS400Text wire byte width and space padding",
+  "source": "actual ACS bundled jt40021.0.6",
+  "fresh_jvms": 2,
+  "fresh_results_equal": true,
+  "null_as400": "no AS400 instance constructed",
+  "network_used": false,
+  "cargo_concurrent": false,
+  "performance_measurement": false,
+  "independently_authored_synthetic_inputs": true,
+  "limits": "Synthetic pure observations only; no native value/layout, wire or host execution claim. Numerical output is from own synthetic inputs, never host payloads. No vendor XML/code/comments or exception text saved.",
+  "cases": [
+    {
+      "case": 0,
+      "byte_width": 4,
+      "encoded_byte_values": [
+        193,
+        64,
+        64,
+        64
+      ]
+    },
+    {
+      "case": 1,
+      "byte_width": 4,
+      "encoded_byte_values": [
+        0,
+        65,
+        0,
+        32
+      ]
+    },
+    {
+      "case": 2,
+      "byte_width": 3,
+      "encoded_byte_values": [
+        0,
+        65,
+        0
+      ]
+    },
+    {
+      "case": 3,
+      "byte_width": 4,
+      "encoded_byte_values": [
+        227,
+        129,
+        130,
+        32
+      ]
+    },
+    {
+      "case": 4,
+      "byte_width": 8,
+      "encoded_byte_values": [
+        14,
+        68,
+        129,
+        15,
+        64,
+        64,
+        64,
+        64
+      ]
+    }
+  ],
+  "case_groups": {
+    "0": "CCSID37, width4, synthetic A",
+    "1": "CCSID1200, width4, synthetic A",
+    "2": "CCSID1200, width3, synthetic A; native strict padding rejects half unit",
+    "3": "CCSID1208, width4, synthetic Japanese character",
+    "4": "CCSID930, width8, synthetic Japanese character"
+  }
+}

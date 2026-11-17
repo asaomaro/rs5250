@@ -1,0 +1,32 @@
+{
+  "scope": "04-pcml T3 normal finite significand carry boundaries",
+  "source": "Java21 Float/Double delegates used by actual ACS PcmlDataValues.convertValue",
+  "fresh_jvms": 2,
+  "fresh_results_equal": true,
+  "cargo_concurrent": false,
+  "network_used": false,
+  "performance_measurement": false,
+  "cases": [
+    {
+      "case": 0,
+      "binary32_bits": 1073741824,
+      "binary64_bits": 4611686018158952448
+    },
+    {
+      "case": 1,
+      "binary32_bits": 3221225472,
+      "binary64_bits": 13835058055013728256
+    },
+    {
+      "case": 2,
+      "binary32_bits": 1073741824,
+      "binary64_bits": 4611686018427387904
+    },
+    {
+      "case": 3,
+      "binary32_bits": 3221225472,
+      "binary64_bits": 13835058055282163712
+    }
+  ],
+  "limits": "Own synthetic literals only; distinct from overflow-to-infinity and double-rounding probes. No native layout, wire or host execution claim."
+}

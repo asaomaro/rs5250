@@ -1,0 +1,32 @@
+{
+  "scope": "04-pcml T3 single-round float initializer boundaries",
+  "source": "Java21 Float/Double delegates used by actual ACS PcmlDataValues.convertValue",
+  "fresh_jvms": 2,
+  "fresh_results_equal": true,
+  "cargo_concurrent": false,
+  "network_used": false,
+  "performance_measurement": false,
+  "cases": [
+    {
+      "case": 0,
+      "direct_binary32_bits": 1065353217,
+      "binary64_then_binary32_bits": 1065353216
+    },
+    {
+      "case": 1,
+      "direct_binary32_bits": 3212836865,
+      "binary64_then_binary32_bits": 3212836864
+    },
+    {
+      "case": 2,
+      "direct_binary32_bits": 1,
+      "binary64_then_binary32_bits": 0
+    },
+    {
+      "case": 3,
+      "direct_binary32_bits": 2147483649,
+      "binary64_then_binary32_bits": 2147483648
+    }
+  ],
+  "limits": "Own synthetic hexadecimal literals only; no native layout, wire or host execution claim."
+}
