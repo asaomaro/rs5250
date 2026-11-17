@@ -30,7 +30,7 @@
 ## 実装アンカー（変更前）
 
 - A1: `crates/hostserver/src/wire.rs` `Header::decode_prefix`/`FrameView`/`encode_frame` — checked frameとSecretBytes owner。generic bodyのTLV解析は明示操作。
-- A2: `crates/hostserver/src/client/connection.rs` `FramedConnection`/`Exchange` — stream単独owner、future取消でclose、64frame/32MiB会話予算。moduleはprivateで、business moduleへの接続点はまだ無い。
+- A2: `crates/hostserver/src/client/connection.rs` `FramedConnection`/`Exchange` — stream単独owner、future取消でclose、~~64frame/32MiB会話予算~~（子05 D8訂正: 正しくは各exchangeの受信64frame/計32MiB。`connection.rs::Exchange`が`frame::Budget::new()`を持つ）。moduleはprivateで、business moduleへの接続点はまだ無い。
 - A3: `crates/hostserver/src/client/connection.rs` `Connection`と`bootstrap.rs` `checked_decode` — 公開metadata/service/peer_ip/closeのみ。認証に使用したhost VRMはConnectionに保持していない。PCMLのVRM条件に推測値を与えない。
 - A4: `crates/hostserver/src/handshake/diagnostic.rs` — privateな認証専用envelope。F7のcommand envelopeへ無条件共用しない。
 - A5: `crates/ebcdic/src/codec.rs`/`text.rs` — encodeはsubstitution count、EBCDIC decodeは置換/一部正規化を行う。strict/固定長/secret所有のprogram値契約はまだ無い。

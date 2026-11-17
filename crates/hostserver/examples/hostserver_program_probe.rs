@@ -1,5 +1,5 @@
-//! Closed read-only native verification; all JSON, credentials, fixed schema and output admission precede a runtime.
-//! 20261116-native-hostserver-program child05 T2 uses library owners, not another authentication or wire implementation.
+//! Closed native verification scenarios; all JSON, credentials, fixed schema and output admission precede a runtime.
+//! 20261116-native-hostserver-program child05 T2/T3 uses library owners; only explicit queue mode creates own-QTEMP objects.
 use serde::{
     Deserialize, Deserializer,
     de::{self, MapAccess, Visitor},
@@ -21,10 +21,11 @@ mod scenario;
 mod support;
 use support::{Configuration, Sensitive, Unsigned, names};
 names!(Field {Version=>"version",Config=>"config",Scenario=>"scenario",User=>"user",Password=>"password",Factor=>"factor",Timeout=>"operation_timeout_ms"});
-names!(Scenario {ReadOnly=>"read_only"});
+names!(Scenario {ReadOnly=>"read_only",Queue=>"queue"});
 const IO_ERROR: &[u8] = b"hostserver_program_probe: local I/O failure\n";
 const ARG_ERROR: &[u8] = b"hostserver_program_probe: invalid arguments\n";
 struct Request {
+    scenario: Scenario,
     config: Configuration,
     user: Sensitive<u16>,
     password: Sensitive<u16>,
@@ -65,12 +66,13 @@ impl<'de> Deserialize<'de> for Request {
                 if support::required(version)? != 1 {
                     return Err(de::Error::custom("unsupported version"));
                 }
-                let Scenario::ReadOnly = support::required(scenario)?;
+                let scenario = support::required(scenario)?;
                 let timeout = support::required(timeout)?;
                 if !(1..=30000).contains(&timeout) {
                     return Err(de::Error::custom("operation timeout bound"));
                 }
                 Ok(Request {
+                    scenario,
                     config: support::required(config)?,
                     user: support::required(user)?,
                     password: support::required(password)?,
@@ -83,6 +85,7 @@ impl<'de> Deserialize<'de> for Request {
     }
 }
 struct Admitted {
+    scenario: Scenario,
     config: ClientConfig,
     credentials: Credentials,
     factor: Option<AdditionalFactor>,
@@ -106,8 +109,16 @@ fn admit(bytes: &[u8]) -> Result<Admitted, ()> {
     if fixtures.self_check().map_err(|_| ())? != 3 {
         return Err(());
     }
-    let output = support::reserve_output(support::count(&scenario::maximum_receipt())?)?;
+    if matches!(request.scenario, Scenario::Queue) {
+        scenario::queue_preflight().map_err(|_| ())?;
+    }
+    let maximum = match request.scenario {
+        Scenario::ReadOnly => scenario::maximum_receipt(),
+        Scenario::Queue => scenario::maximum_queue_receipt(),
+    };
+    let output = support::reserve_output(support::count(&maximum)?)?;
     Ok(Admitted {
+        scenario: request.scenario,
         config,
         credentials,
         factor,
@@ -118,6 +129,7 @@ fn admit(bytes: &[u8]) -> Result<Admitted, ()> {
 }
 /// Opening failures retain only fixed classifications; a successful socket is used by the entire closed suite.
 async fn execute(
+    scenario: Scenario,
     config: ClientConfig,
     credentials: Credentials,
     factor: Option<AdditionalFactor>,
@@ -126,17 +138,30 @@ async fn execute(
 ) -> (Value, u8) {
     let client = match Client::prepare(config) {
         Ok(client) => client,
-        Err(error) => return (scenario::early_failure(support::failure(error)), 1),
+        Err(error) => return (early_failure(scenario, support::failure(error)), 1),
     };
     let connection = match client.connect(Service::Command, credentials, factor).await {
         Ok(connection) => connection,
-        Err(error) => return (scenario::early_failure(support::failure(error)), 1),
+        Err(error) => return (early_failure(scenario, support::failure(error)), 1),
     };
     let command = match CommandClient::open(connection, options).await {
         Ok(command) => command,
-        Err(error) => return (scenario::early_failure(support::failure(error.error())), 1),
+        Err(error) => return (early_failure(scenario, support::failure(error.error())), 1),
     };
-    scenario::run(command, fixtures).await
+    match scenario {
+        Scenario::ReadOnly => scenario::run(command, fixtures).await,
+        Scenario::Queue => {
+            drop(fixtures);
+            scenario::run_queue(command).await
+        }
+    }
+}
+/// Opening failures use the selected closed scenario, without pretending any object was created.
+fn early_failure(scenario: Scenario, failure: Value) -> Value {
+    match scenario {
+        Scenario::ReadOnly => scenario::early_failure(failure),
+        Scenario::Queue => scenario::queue_early_failure(failure),
+    }
 }
 /// Only admitted requests may construct the caller-owned runtime; no intermediate receipt is published.
 fn exchange(reader: impl Read, writer: impl Write, mut diagnostic: impl Write) -> u8 {
@@ -160,6 +185,7 @@ fn exchange(reader: impl Read, writer: impl Write, mut diagnostic: impl Write) -
     };
     drop(input);
     let Admitted {
+        scenario,
         config,
         credentials,
         factor,
@@ -177,8 +203,14 @@ fn exchange(reader: impl Read, writer: impl Write, mut diagnostic: impl Write) -
             return 3;
         }
     };
-    let (document, code) =
-        runtime.block_on(execute(config, credentials, factor, options, fixtures));
+    let (document, code) = runtime.block_on(execute(
+        scenario,
+        config,
+        credentials,
+        factor,
+        options,
+        fixtures,
+    ));
     match support::encode(&document, output) {
         Ok(output) if support::publish(writer, &output).is_ok() => code,
         _ => {
@@ -189,7 +221,10 @@ fn exchange(reader: impl Read, writer: impl Write, mut diagnostic: impl Write) -
 }
 /// The self-check never reads stdin, creates a runtime or probes entropy/network configuration.
 fn self_check(writer: impl Write, mut diagnostic: impl Write) -> u8 {
-    let result = scenario::Fixtures::new().and_then(|fixtures| fixtures.self_check());
+    let result = scenario::Fixtures::new().and_then(|fixtures| {
+        scenario::queue_preflight()?;
+        fixtures.self_check()
+    });
     let document = match result {
         Ok(count) => {
             json!({"version":1,"scenario":"self_check","ok":true,"network":false,"pcml_programs":count})

@@ -35,7 +35,7 @@ rootは意味ある変異を直列に行い、compiler拒否でなく実際の�
       対象: 新規`crates/hostserver/examples/hostserver_program_probe.rs`とprivate child modules/`tests/program_probe.rs`、`examples/support`、Cargo example feature宣言 — research L1/L6/L7/F11/F18、architecture C8/C9/C10、子01〜04公開reference/実API
       依存: T1
       AC: AC1, AC2, AC3, AC4, AC5, AC6
-- [ ] T3: 明示own-QTEMP queue scenarioを加える。事前不在→作成成功→own本文送信→Same/Old/First/Remove/emptyとlocal wait→削除/不在確認を同じ会話で検査し、途中失敗/取消/cleanup失敗を区別する。job同一性はRAM内だけ、REMOVE key無効を維持し、作成未確認や会話不健全なら自動再送/別接続cleanupを行わない
+- [x] T3: 明示own-QTEMP queue scenarioを加える。事前不在→作成成功→own本文送信→Same/Old/First/Remove/emptyとlocal wait→削除/不在確認を同じ会話で検査し、途中失敗/取消/cleanup失敗を区別する。job同一性はRAM内だけ、REMOVE key無効を維持し、作成未確認や会話不健全なら自動再送/別接続cleanupを行わない
       対象: `examples/hostserver_program_probe`の新規queue child、`tests/program_probe`のqueue peer、既存`program::message_queue`/`client::command`公開入口（必要な内部回帰だけ） — research L2/L3/L4/L5/F17、architecture C7/C9、子03のqueue/CL/definition契約
       依存: T2
       AC: AC1, AC2, AC3, AC5, AC6

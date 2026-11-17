@@ -24,6 +24,24 @@ use ts5250_hostserver::{
     secret::SecretBytes,
 };
 use zeroize::Zeroizing;
+#[path = "queue.rs"]
+mod queue;
+/// Queue admission is separate from the read-only schema and never creates an object.
+pub(super) fn queue_preflight() -> Result<()> {
+    queue::preflight()
+}
+/// Reserve the complete queue result, including independent cleanup and close failures.
+pub(super) fn maximum_queue_receipt() -> Json {
+    queue::maximum_receipt()
+}
+/// Opening failure cannot claim an attempted queue or cleanup.
+pub(super) fn queue_early_failure(failure: Json) -> Json {
+    queue::early_failure(failure)
+}
+/// The explicit queue scenario owns its finally cleanup on this same Command conversation.
+pub(super) async fn run_queue(client: CommandClient) -> (Json, u8) {
+    queue::run(client).await
+}
 const PCML:&str="<pcml version='4.0'>
  <program name='Job' path='/QSYS.LIB/QUSRJOBI.PGM'>
   <data name='R' type='byte' length='128' usage='output'/>

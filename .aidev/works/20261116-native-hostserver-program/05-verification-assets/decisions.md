@@ -41,3 +41,33 @@
 - 決定: acceptの成功枝でstream.set_nonblocking(false)を明示してから既存5秒read/write期限を設定する。listenerの10秒accept期限は維持する。library/main/ABI/認証や会話期限は変更せず、合成fixtureの入出力設定を両OSで同期する
 - 検証: actual Windows2testの行動失敗を記録し、修正後にLinux/Windowsの同fixtureを含む全行列とNode無しを同じ固定sourceで再実行する。先行Linuxと失敗Windowsは別証拠で、最終結果へ上書きして無かったことにしない。rootのR1/R2はこのfixture補正前の0件であり、補正はrootが5観点で確認し正式reviewの確認対象へ残す。上限を迂回した追加taskcheckはしない
 - 影響: 予期しない追加implementation owner探索は無くT2 root1/author0、coding累計1を維持する。失敗logのOSユーザーパス等は追跡せず、固定分類/数値の要約だけをverificationへ残す
+
+## D8: queue送信はACSのQMHSNDM経路を使い、診断IDと受信予算の根拠を訂正する
+- 原典: rootはactual bundled MessageQueue.sendInformational/send、ErrorCodeParameter、RemoteCommandImplRemote.parseMessages/AS400ImplRemote.parseMessageを原文で読み、親H2QueueResearchLiveのL3/L4二fresh実機と照合した。型/バイト配置の事実だけをverification/source-queue-send-t3.jsonへ持ち帰る
+- 送信: QMHSNDMの10引数はID空白7、message file空白20、job codecの本文bytes、本文byte長BEi32、固定37の*INFO幅10、宛先object10/library10、宛先数BEi32=1、reply queue空白20、returned key出力4、ErrorCodeParameterの入力0word/出力8。Source default error constructorはactual jarを独自2freshで呼びinput4/全0/output8を確認した。returned send keyの値をreceive keyへ推測して結び付けない
+- 不在: CPF9801は既知の診断formatのfield1を、command属性の実job codecで明示比較する。SourceがIDへ使うconverterはmessage text CCSIDとは別である。nonzero wireRC/Ready/完全に既知の診断と一致した場合だけ不在を確認し、本文substring/unknown format/別コードで推測しない
+- 訂正: 親research A2の「会話64frame/32MiB」は用語誤りなので取り消し線を残して訂正した。現在のframe.rs::Budget::receiveは受信数を数え、connection.rsの各Exchange生成でnewになる。probeの全32要求を一つの累積受信枠と誤解せず、既存native上限を緩めるコードを作らない。公開referenceは既にexchangeと正しく記載している
+- 探索: ErrorCodeParameterの追加原典ownerとframe.rsの受信budget ownerへ戻った2回をT3 root追加探索に数える。authorの内部探索は別に受け、現root累計は3。Source値/正常高位send/RCVM0200の実機事実は親L4、nativeの実機成功は親統合まで未確認
+
+## D9: queueの所有は作成成功とjob同一性に結び付けてから削除する
+- 決定: scenario=queueを明示したrequestだけ、固定generic名VERIFYQをQTEMPに作る。現在job baseline→既知CPF9801による不在→CRTMSGQ成功→job一致を確認し、本文3/10/40のQMHSNDM→Same二回→Old→Any empty→First Same→実keyでRemove→Any emptyを行う。Remove keyはInvalidatedのまま、旧keyへ補完/比較しない。最後にwait1秒のemptyとelapsed範囲を検査する
+- cleanup: 作成成功を確認し会話Readyであっても、削除直前にjobをbaselineと再比較する。一致できるときだけDLTMSGQ一回と既知不在確認を行う。post-create又はpre-cleanup job不一致、create結果不明、会話破損/取消では削除/別socket/retryを行わず、cleanup未確認/remote結果不明を残す。main失敗時もこの条件を満たす場合だけ明示finally cleanupする
+- 区別: preexisting queue/未知不在は作らない・消さない。created確認後の正常cleanupとmain結果、cleanup失敗、normal local closeとremote job終了未確認は独立に出す。固定scenarioは権限制御の代替や一般の無副作用保証ではない
+- 影響: 通常32要求（相関2..33）と属性1、EndJob0になる。各段階/3cycleの出力最大をruntime前に予約し、本文/key/job/digestを出さない。operation_timeoutがhost wait1秒より短くても独立したlocal期限のまま、remote完了を補完しない。親実機2fresh/Source/Linux/Windowsの結果は後続で確定する
+
+## D10: queue本文は65535指定のDataだけを比較しText fallbackを入れない
+- 背景: authorは既存子03 D28のrawdata経路を指摘し、rootはactual MessageQueue.receiveの原文を再確認した。SourceのRCVM0200はData returned@152、Text@160、Help@168で、高位getTextはTextが無ければDataを文字化する。高位の文字getterと低位raw本文を同一のbyte領域と推測しない
+- 決定: queue scenarioは既存ReceiveOptionsへconversion_ccsid65535を明示し、Part::Dataのreturned bytesだけを送信payloadとRAM比較する。Part::Textへのfallback/暗黙decode/trimを作らない。子03 D28ではactual Sourceとdirect65535で末尾zero/全zeroを二fresh×3条件で確認済み。今回の3/10/40本文native検証は通常peerと後続の実機で確定し、この過去の観測だけで済んだとは扱わない
+- 影響: QMHRCVMはoptional第10引数付きだが要求回数は変わらない。QMHSNDM送信はSource default ErrorIO0word/output8、受信は既存native APIのerror8規則を維持する。いずれも同じprogram/guardを使い、libraryや一般UIの表示policyを変更しない。既存Source/nativeアンカー内の確認なのでT3追加探索2/coding累計3を維持する
+
+## D11: T3初期compileとpeerの仮定を補正し公開APIを広げない
+- 背景: 初回compileはexampleからprivate Budget::bytesを2箇所呼んだためE0624で拒否された。既存公開ValueType::Text::encode_ownedで固定target20と実codecの診断IDを生成する形へ補正し、libraryのvisibilityを広げない。原典の要求事実は変えない
+- 訂正: 最初のcompiled peer3試験は受信error初期値をprovided8と仮定して失敗した。rootはactual MessageQueue.receive/ErrorCodeParameterを再読し、既存message_queue::prepare_receiveと子03 D1/D28も確認した。送信も受信もInput4zero/Output8であり、provided8を創作してはならない。D10の「error8規則」は出力容量のことで、provided値8を意味しない。誤りはpeer期待だけをzeroへ直し、正しいlibrary/mainを変えない
+- 検証: 全てのqueue CLを完全UTF16 requestで検査し、固定QTEMP target以外へ変えてもpeer成功してしまう穴も閉じる。sender/receiver programとQSYSの数値検査もある。初期compile拒否と初期peer3失敗は後の成功/行動変異数へ混ぜず残す
+- 影響: author追加探索0。root追加2/coding累計3は維持する（既存アンカーの原物再確認）。native liveはまだ未確認。通常試験/反証/両OS/独立点検を同じ最終sourceで行う
+
+## D12: T3の正常32要求と所有停止をcompiled mainで反証する
+- 決定: 実queue本文はDataだけ、receive CCSID65535、sendとreceiveのkeyを推測して結び付けず、RemoveはInvalidatedを確認する。正常32要求/3cycle、同じsocketの3回job観測と削除直前の一致をpeerで検査する。受信helperはprivate KeyExpectationでusable参照/無効を区別し、8引数lintを抑制せず解消した
+- 検証: author peer3関数/予約1、root独立診断2関数（既知3format＋拒否6条件）の新規計6関数。未知診断/未知尾部は既存CommandClient規則でClosedとなりEndJob無し、それ以外の完結した拒否は正常local close可能という差も検査する。送信API拒否後の安全finally、post/pre job不一致、作成未確認とwait timeoutは別case
+- 反証: 22種類を各main再build後にexact1行動失敗で検出し、原文SHA256一致で復元した。削除target、sender program、error初期値、recipient数、payload、受信CCSID/Data/選択/action/key、診断ID/codec/RC、job同一性/未確認、main失敗とcleanup成功の区別、予約32stepを個別に壊す。compile拒否/lint/初期peer失敗は検出数へ混ぜない
+- 影響: 独立taskcheck R1指摘0。通常行列/Node無しと意味変異の件数を合算しない。最終両OS検証とverification/t3-verification.json、strict/秘密検査/local commit/clean確認後にT4へ進み、広い内容不一致/cleanup失敗/分割等は後続へ明示する。追加探索はroot2/author0/coding累計3

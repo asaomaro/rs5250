@@ -185,3 +185,8 @@ fn first_host_api_typed_and_conversation_failures_stop_the_suite_and_keep_close_
         task.join().unwrap();
     }
 }
+
+#[path = "program_probe/queue_oracles.rs"]
+mod queue_oracles;
+#[path = "program_probe/queue_tests.rs"]
+mod queue_tests;

@@ -1,0 +1,41 @@
+{
+  "scope": "actual bundled MessageQueue.send/sendInformational/ErrorCodeParameter and diagnostic ID converter facts, read as primary code; default error parameter independently observed in two fresh JVMs. No new host operation.",
+  "source": "ACS bundled jt40021.0.6",
+  "send_program": "QMHSNDM",
+  "parameter_count": 10,
+  "input_widths": [
+    7,
+    20,
+    "encoded_data",
+    4,
+    10,
+    20,
+    4,
+    20,
+    "none",
+    4
+  ],
+  "output_widths": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    4,
+    8
+  ],
+  "recipient_count": 1,
+  "type_ccsid": 37,
+  "error_input_bytes": 4,
+  "provided_word": 0,
+  "error_output_bytes": 8,
+  "error_constructor_fresh_jvms": 2,
+  "error_constructor_results_equal": true,
+  "diagnostic_id_field_index": 1,
+  "diagnostic_id_codec": "command attribute converter/job CCSID, not message text CCSID",
+  "network_used_for_new_observation": false,
+  "vendor_artifacts_tracked": false
+}
