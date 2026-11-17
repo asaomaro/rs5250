@@ -37,7 +37,7 @@ XXE/禁止構造は共通XMLを使う境界でも確認し、深さ/node/edge/�
       対象: 新規`program/pcml/value.rs`とtests、既存`program::{values,limits}`/`secret::SecretBytes`/`ebcdic::strict`の共有入口 — research F14/F20/N6、architecture C4/C8、子D1/D2、前子D37のcapacity規則
       依存: T2
       AC: AC1, AC3, AC4, AC6
-- [ ] T4: pure入力prepareを実装する。HostCapabilitiesでVRM外nodeを除き、入力に必要なcount/length/ccsid/outputsizeとinit/typed値を解決し、逐次layout/checked寸法/引数usage/passbyと全予算を検査して既存program又はservice planを一つ生成する。ref count0/非zero出力容量/length0未対応を明示し、外部探索/新socket/入力offset適用/未解決出力依存の通信をしない
+- [x] T4: pure入力prepareを実装する。HostCapabilitiesでVRM外nodeを除き、入力に必要なcount/length/ccsid/outputsizeとinit/typed値を解決し、逐次layout/checked寸法/引数usage/passbyと全予算を検査して既存program又はservice planを一つ生成する。ref count0/非zero出力容量/length0未対応を明示し、外部探索/新socket/入力offset適用/未解決出力依存の通信をしない
       対象: 新規`program/pcml/layout.rs`の共通evaluator/入力側、`pcml::{compile,value}`、既存`program::{wire,service,values,limits}`、新規prepare tests — research F14/F19/F20/N7、architecture C8/C9、design PCML consumer
       依存: T3
       AC: AC1, AC2, AC3, AC4, AC6

@@ -213,6 +213,28 @@ impl<'s> InputValues<'s> {
         let tree = InputValue::group(program.node(), roots, InputKind::Struct, true, budget)?;
         Ok(Self { program, tree })
     }
+    /// Re-admit retained input storage under this operation's policy; a caller's construction budget is not authority.
+    pub(super) fn readmit(&self, budget: &mut Budget) -> Result<()> {
+        budget.limits().check(Resource::XmlDepth, self.tree.depth)?;
+        budget
+            .limits()
+            .check(Resource::ArrayElements, self.tree.entries.len())?;
+        let mut bytes = self
+            .tree
+            .entries
+            .capacity()
+            .checked_mul(std::mem::size_of::<Entry>())
+            .ok_or(ErrorKind::Overflow)?;
+        for entry in &self.tree.entries {
+            if let Some(value) = &entry.value {
+                bytes = bytes
+                    .checked_add(value_capacity(value))
+                    .ok_or(ErrorKind::Overflow)?;
+            }
+        }
+        // Admission may follow a different Budget than construction (child04 T4/D29).
+        budget.charge(Resource::TotalBytes, bytes)
+    }
     /// Borrow the affinity handle explicitly; equality requires the same graph and program identity.
     pub fn program(&self) -> &CompiledProgram<'s> {
         &self.program
@@ -512,10 +534,12 @@ impl<'s> ScalarCodec<'s> {
         Ok(value)
     }
     /// Interpret an explicit init without copying schema text; absent init remains absent.
-    fn init(&self, budget: &mut Budget) -> Result<Option<Value>> {
+    pub(super) fn init(&self, budget: &mut Budget) -> Result<Option<Value>> {
         let Some(text) = self.node.source().expose_attribute("init") else {
             return Ok(None);
         };
+        // Bound repeated borrowed lexeme scans independently of storage (child04 D28).
+        budget.charge(Resource::PcmlInitBytes, text.len())?;
         let value = match self.kind {
             ValueType::Text { .. } => {
                 let mut out = budget.bytes(text.len())?;

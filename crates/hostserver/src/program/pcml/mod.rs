@@ -16,3 +16,9 @@ pub use compile::{
 mod float_init;
 mod value;
 pub use value::{InputKind, InputNode, InputNodes, InputValue, InputValues, ScalarCodec};
+
+mod layout;
+pub use layout::{
+    ArgumentLayout, InputInteger, InputIntegers, PcmlReplyKind, PcmlReplyPlan, PreparedPcml,
+    prepare,
+};

@@ -27,6 +27,7 @@ Decimalは最大63桁の十進digit列とscaleを消去所有し、f64やi128へ
 | XmlAttributes / ExpandedValueBytes | 1 elementにつき64 / 1文書の展開値4MiB |
 | ArrayElements / ReferenceEdges | 65536 / 32768 |
 | CommandUnits | 32702 UTF16 units |
+| PcmlInitBytes | 反復変換を含むPCML init字句の累積16MiB（child04 D28） |
 
 TotalBytesは同Budget内のnative所有領域とmetadataの累積です。解放時に返金して残量を隠したり、受信ごとに新Budgetへ替えたりしません。標準allocatorのOOM abort、依存内部buffer、caller/OS/registerの全copyは回復可能・消去可能とは保証しません。snapshot共有のArc control allocationも先課金しますが、標準ArcのOOM abortを固定エラーへ変換する保証はありません。
 
@@ -149,3 +150,5 @@ countで全制約/文字変換/UTF16 unit数/出力長を検査してからexact
 returnedの全域が既存prefix又はRLE展開領域にあればborrowだけです。末尾の合法NULがlogical zero suffixへ入る場合は、全寸法を検査してreturned byte数だけを先課金し、消去imageへcopy/zero補完します。receiver全capacityを複写しません。image予算のtyped拒否でもrawを失いません。partialを空文字へ変えず、Text欠落をDataで補いません。Removeの返却keyはInvalidated、Same/Oldはhost keyのままです。
 
 clientによるlocal期限、1回だけの送信、cache無効化と結果の接続dispositionは[queue受信の手順](native-hostserver-client.md#message-queue受信)を参照してください。これらpure/loopback契約をnative実機・PCML・新probe・UIの完了へ読み替えません。
+
+PCML の `prepare` は、入力を作ったときの `Budget` と独立に、保持中の入力 arena と Text／Raw／Decimal の capacity、node 数と depth を呼出し側の予算へ再検査します。同じ予算を渡した場合も容量を保守的に再課金します。共有 schema の所有量や、既に解放した構築途中の配列はこの再検査に含めません（`20261116-native-hostserver-program/04-pcml` D29）。

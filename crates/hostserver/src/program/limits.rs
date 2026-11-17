@@ -19,8 +19,10 @@ pub enum Resource {
     ArrayElements,
     ReferenceEdges,
     CommandUnits,
+    /// Cumulative borrowed PCML init bytes examined, including repeated conversion passes.
+    PcmlInitBytes,
 }
-const CAPS: [usize; 14] = [
+const CAPS: [usize; 15] = [
     16 << 20,
     8 << 20,
     16 << 20,
@@ -35,11 +37,12 @@ const CAPS: [usize; 14] = [
     65536,
     32768,
     32702,
+    16 << 20,
 ];
 /// Validated limits contain only public numeric policy.
 #[derive(Clone, Copy, Debug)]
 pub struct ProgramLimits {
-    caps: [usize; 14],
+    caps: [usize; 15],
 }
 impl Default for ProgramLimits {
     fn default() -> Self {
@@ -72,14 +75,14 @@ impl ProgramLimits {
 #[derive(Debug)]
 pub struct Budget {
     limits: ProgramLimits,
-    used: [usize; 14],
+    used: [usize; 15],
 }
 impl Budget {
     /// Start a call with explicit immutable limits.
     pub fn new(limits: ProgramLimits) -> Self {
         Self {
             limits,
-            used: [0; 14],
+            used: [0; 15],
         }
     }
     /// Inspect the call's policy without exposing any value.
