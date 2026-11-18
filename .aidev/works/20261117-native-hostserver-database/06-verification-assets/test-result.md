@@ -25,3 +25,14 @@ LinuxとWindowsネイティブMSVCでhostserver default各544件、client各874�
 明示したLOBしきい値1を初期属性要求に載せ、出力BLOBとCLOBを型で照合しました。BLOBの分割バイトとCLOBの逐次テキストを比較しました。入力locatorでは初回書き込み、途中上書き、切り詰め後のバイトと長さ、SQLへのbind、解放後の失効を検査しました。出力バイトが不一致のケースは後続要求を送らず閉じました。しきい値、上書き位置、切り詰め長、内容比較、解放の5変異で試験が失敗し、ソースを完全復元しました。
 
 独立点検は指摘0件です。証跡は `verification/t3-linux.json`、`verification/t3-windows.json`、`verification/t3-mutations.json` です。しきい値を指定したnativeの実ホスト動作は親の統合に残ります。
+
+
+## T4. 専有一時表と独立した取消
+
+LinuxとWindowsネイティブMSVCでhostserver default各544件、client各875件、ドキュメント各49件とclientドキュメント各70件が成功しました。Node.jsの無いPATHで各OSのclientテスト63本、875件を直接実行しました。client examples、Clippy、fmt checkも成功しました。コンパイル済みSQLコマンドの合成TCP peer検証は両OSで各10件です。
+
+作成応答を確認した同一会話でのみ、固定のQTEMP一時表に書き込み、コミット、ロールバック、自動コミットへの設定変更と削除を実行しました。元のSourceで行が保持されたF21の条件を固定し、rollbackでlogged表が復元する保証には広げていません。作成応答を失った例では、他の要求を出さずremote_unknownを返しました。主または後続に矛盾するSQLCAがある場合、既知の削除応答は保持し、表の不在は未確認としました。
+
+取消は別途認証した同じクライアントのDatabase接続で、初回に確認した対象jobに送ります。制御受理・拒否、元のSQLの完了、終了時のDeliveryを個別に確認しました。対象と制御の認証要素は個別に受理します。実ホストの処理中断は未確認です。
+
+独立点検の初回指摘1件を修正し、再点検は指摘0件でした。未確認の作成、境界の識別、診断の不一致と矛盾、取消拒否のDelivery、元SQL結果の7変異で実行時失敗を確認し、ソースは完全復元しました。証跡は `verification/t4-linux.json`、`verification/t4-windows.json`、`verification/t4-mutations.json` です。

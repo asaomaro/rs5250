@@ -33,7 +33,7 @@ Rust exampleの入力・出力をブラックボックスで検証し、対応�
       対象: `hostserver_database_probe` の LOB シナリオ、04のtyped tokenと長さ／変換API — 親research F24/F25/F60、architecture C4/C5
       依存: T2
       AC: AC3, AC4, AC6, AC7
-- [ ] T4: 同会話での一時表と独立した取消の検証を、確認済み所有、結果不明時の停止、応答／クローズの型に結線する
+- [x] T4: 同会話での一時表と独立した取消の検証を、確認済み所有、結果不明時の停止、応答／クローズの型に結線する
       対象: `hostserver_database_probe` の transaction と cancel、05の明示境界・取消API — 親research F21/F26/F38/F59、architecture C6/C7
       依存: T2, T3
       AC: AC1, AC5, AC6, AC7

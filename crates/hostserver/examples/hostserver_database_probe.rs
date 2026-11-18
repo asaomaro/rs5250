@@ -20,16 +20,20 @@ use ts5250_hostserver::{
     handshake::Service,
 };
 
+#[path = "hostserver_database_probe/cancel.rs"]
+mod cancel;
 #[path = "hostserver_database_probe/lob.rs"]
 mod lob;
 #[path = "hostserver_database_probe/read_only.rs"]
 mod read_only;
 mod support;
+#[path = "hostserver_database_probe/transaction.rs"]
+mod transaction;
 use support::{Configuration, Sensitive, Unsigned, names};
 
 names!(Field {
     Version=>"version", Config=>"config", Scenario=>"scenario", User=>"user",
-    Password=>"password", Factor=>"factor", Timeout=>"operation_timeout_ms"
+    Password=>"password", Factor=>"factor", ControlFactor=>"control_factor", Timeout=>"operation_timeout_ms"
 });
 names!(Scenario { ReadOnly=>"read_only", Lob=>"lob", Transaction=>"transaction", Cancel=>"cancel" });
 
@@ -57,6 +61,7 @@ struct Request {
     user: Sensitive<u16>,
     password: Sensitive<u16>,
     factor: Option<Sensitive<u16>>,
+    control_factor: Option<Sensitive<u16>>,
     timeout_ms: u32,
 }
 
@@ -78,8 +83,9 @@ impl<'de> Deserialize<'de> for Request {
                     mut user,
                     mut password,
                     mut factor,
+                    mut control_factor,
                     mut timeout,
-                ) = (None, None, None, None, None, None, None);
+                ) = (None, None, None, None, None, None, None, None);
                 let mut seen = 0;
                 while let Some(field) = map.next_key::<Field>()? {
                     support::mark_seen(&mut seen, field as u32)?;
@@ -90,6 +96,7 @@ impl<'de> Deserialize<'de> for Request {
                         Field::User => user = Some(map.next_value()?),
                         Field::Password => password = Some(map.next_value()?),
                         Field::Factor => factor = Some(map.next_value()?),
+                        Field::ControlFactor => control_factor = Some(map.next_value()?),
                         Field::Timeout => timeout = Some(map.next_value::<Unsigned<u32>>()?.0),
                     }
                 }
@@ -106,6 +113,7 @@ impl<'de> Deserialize<'de> for Request {
                     user: support::required(user)?,
                     password: support::required(password)?,
                     factor,
+                    control_factor,
                     timeout_ms,
                 })
             }
@@ -121,15 +129,20 @@ impl<'de> Deserialize<'de> for Request {
 enum PreparedScenario {
     ReadOnly(read_only::Fixtures),
     Lob(lob::Fixtures),
-    Unavailable(Scenario),
+    Transaction(transaction::Fixtures),
+    Cancel(cancel::Fixtures, (Credentials, Option<AdditionalFactor>)),
 }
 
 impl PreparedScenario {
-    fn new(scenario: Scenario) -> Result<Self, ()> {
+    fn new(
+        scenario: Scenario,
+        control: Option<(Credentials, Option<AdditionalFactor>)>,
+    ) -> Result<Self, ()> {
         match scenario {
             Scenario::ReadOnly => read_only::Fixtures::new().map(Self::ReadOnly),
             Scenario::Lob => lob::Fixtures::new().map(Self::Lob),
-            _ => Ok(Self::Unavailable(scenario)),
+            Scenario::Transaction => transaction::Fixtures::new().map(Self::Transaction),
+            Scenario::Cancel => Ok(Self::Cancel(cancel::Fixtures::new()?, control.ok_or(())?)),
         }
     }
 
@@ -137,7 +150,8 @@ impl PreparedScenario {
         match self {
             Self::ReadOnly(_) => Scenario::ReadOnly,
             Self::Lob(_) => Scenario::Lob,
-            Self::Unavailable(scenario) => *scenario,
+            Self::Transaction(_) => Scenario::Transaction,
+            Self::Cancel(..) => Scenario::Cancel,
         }
     }
 }
@@ -159,18 +173,33 @@ fn admit(bytes: &[u8]) -> Result<Admitted, ()> {
     }
     let request: Request = serde_json::from_slice(bytes).map_err(|_| ())?;
     let config = request.config.admit()?;
+    let control = if matches!(request.scenario, Scenario::Cancel) {
+        Some(support::admit_credentials_from_units(
+            &request.user.0,
+            &request.password.0,
+            request
+                .control_factor
+                .as_ref()
+                .map(|factor| factor.0.as_slice()),
+        )?)
+    } else {
+        if request.control_factor.is_some() {
+            return Err(());
+        }
+        None
+    };
     let (credentials, factor) =
         support::admit_credentials(request.user, request.password, request.factor)?;
     let options = verification_options()?;
-    let options = if matches!(request.scenario, Scenario::Lob) {
-        options
+    let options = match request.scenario {
+        Scenario::Lob => options
             .with_lob_threshold(lob::LOCATOR_THRESHOLD)
-            .map_err(|_| ())?
-    } else {
-        options
+            .map_err(|_| ())?,
+        Scenario::Transaction => options.with_transaction(false, CommitmentControl::ReadCommitted),
+        _ => options,
     };
-    let scenario = PreparedScenario::new(request.scenario)?;
-    let maximum = receipt(request.scenario, false, support::maximum_failure(), u8::MAX);
+    let scenario = PreparedScenario::new(request.scenario, control)?;
+    let maximum = maximum_receipt(request.scenario);
     let output = support::reserve_output(support::count(&maximum)?)?;
     Ok(Admitted {
         scenario,
@@ -201,6 +230,18 @@ fn receipt(scenario: Scenario, ok: bool, failure: Value, completed: u8) -> Value
     json!({"version":1,"scenario":scenario.name(),"ok":ok,"failure":failure,"sql_operations":completed})
 }
 
+fn maximum_receipt(scenario: Scenario) -> Value {
+    let mut document = receipt(scenario, false, support::maximum_failure(), u8::MAX);
+    match scenario {
+        Scenario::Transaction => {
+            document["transaction"] = transaction::Evidence::default().document()
+        }
+        Scenario::Cancel => document["cancel"] = cancel::Evidence::maximum(),
+        _ => {}
+    }
+    document
+}
+
 fn fixed_failure(error: &str, phase: &str) -> Value {
     json!({"error":error,"phase":phase})
 }
@@ -223,13 +264,12 @@ fn database_failure(error: &DatabaseFailure) -> Value {
 }
 
 async fn open(
-    config: ClientConfig,
+    client: &Client,
     credentials: Credentials,
     factor: Option<AdditionalFactor>,
     options: DatabaseOptions,
     timeout: Duration,
 ) -> Result<Database, Value> {
-    let client = Client::prepare(config).map_err(support::failure)?;
     let connection = client
         .connect(Service::Database, credentials, factor)
         .await
@@ -287,16 +327,6 @@ fn exchange(reader: impl Read, writer: impl Write, mut diagnostic: impl Write) -
         output,
     } = admitted;
     let name = scenario.kind();
-    if matches!(&scenario, PreparedScenario::Unavailable(_)) {
-        let failure = fixed_failure("scenario_unavailable", "database_open");
-        return publish(
-            writer,
-            diagnostic,
-            &receipt(name, false, failure, 0),
-            output,
-            1,
-        );
-    }
     let runtime = match tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -308,8 +338,11 @@ fn exchange(reader: impl Read, writer: impl Write, mut diagnostic: impl Write) -
         }
     };
     let mut completed = 0;
+    let mut transaction = transaction::Evidence::default();
+    let mut cancellation = cancel::Evidence::default();
     let result = runtime.block_on(async {
-        let mut db = open(config, credentials, factor, options, timeout).await?;
+        let client = Client::prepare(config).map_err(support::failure)?;
+        let mut db = open(&client, credentials, factor, options, timeout).await?;
         match scenario {
             PreparedScenario::ReadOnly(fixtures) => {
                 read_only::run(&mut db, fixtures, timeout, &mut completed).await?
@@ -317,8 +350,21 @@ fn exchange(reader: impl Read, writer: impl Write, mut diagnostic: impl Write) -
             PreparedScenario::Lob(fixtures) => {
                 lob::run(&mut db, fixtures, timeout, &mut completed).await?
             }
-            PreparedScenario::Unavailable(_) => {
-                return Err(fixed_failure("scenario_unavailable", "database_open"));
+            PreparedScenario::Transaction(fixtures) => {
+                transaction::run(&mut db, fixtures, timeout, &mut completed, &mut transaction)
+                    .await?
+            }
+            PreparedScenario::Cancel(fixtures, control) => {
+                cancel::run(
+                    &mut db,
+                    &client,
+                    control,
+                    fixtures,
+                    timeout,
+                    &mut completed,
+                    &mut cancellation,
+                )
+                .await?
             }
         }
         let deadline = Deadline::after(timeout)
@@ -332,20 +378,22 @@ fn exchange(reader: impl Read, writer: impl Write, mut diagnostic: impl Write) -
         Ok(()) => (true, Value::Null, 0),
         Err(failure) => (false, failure, 1),
     };
-    publish(
-        writer,
-        diagnostic,
-        &receipt(name, ok, failure, completed),
-        output,
-        code,
-    )
+    let mut document = receipt(name, ok, failure, completed);
+    match name {
+        Scenario::Transaction => document["transaction"] = transaction.document(),
+        Scenario::Cancel => document["cancel"] = cancellation.document(),
+        _ => {}
+    }
+    publish(writer, diagnostic, &document, output, code)
 }
 
 /// Exercise the closed scenario vocabulary and local defaults without reading stdin.
 fn self_check(writer: impl Write, mut diagnostic: impl Write) -> u8 {
     let ok = verification_options().is_ok()
         && read_only::Fixtures::new().is_ok()
-        && lob::Fixtures::new().is_ok();
+        && lob::Fixtures::new().is_ok()
+        && transaction::Fixtures::new().is_ok()
+        && cancel::Fixtures::new().is_ok();
     let document = json!({
         "version":1,"scenario":"self_check","ok":ok,"network":false,
         "scenarios":Scenario::ALL.map(Scenario::name)
@@ -402,7 +450,7 @@ mod tests {
                 let admitted = admit(&serde_json::to_vec(&input).unwrap()).unwrap();
                 assert_eq!(admitted.scenario.kind().name(), scenario.name());
                 assert_eq!(admitted.timeout.as_millis(), u128::from(millis));
-                let maximum = receipt(scenario, false, support::maximum_failure(), u8::MAX);
+                let maximum = maximum_receipt(scenario);
                 assert!(admitted.output.capacity() >= support::count(&maximum).unwrap());
                 let sql_failure = json!({
                     "error":"cancel_already_requested","phase":"database_attributes",
@@ -424,6 +472,7 @@ mod tests {
             ("operation_timeout_ms", json!(1.0)),
             ("password", json!([0xd800])),
             ("factor", Value::Null),
+            ("control_factor", json!([65])),
             ("sql", json!("VALUES 1")),
         ] {
             let mut input = request();
@@ -436,6 +485,22 @@ mod tests {
             assert_eq!(stdout, support::INVALID);
             assert!(stderr.is_empty());
         }
+    }
+
+    #[test]
+    fn cancel_admits_separate_factor_owners_before_opening_either_connection() {
+        let mut input = request();
+        input["scenario"] = json!("cancel");
+        input["factor"] = json!([65]);
+        input["control_factor"] = json!([66]);
+        let accepted = admit(&serde_json::to_vec(&input).unwrap()).unwrap();
+        assert!(accepted.factor.is_some());
+        assert!(matches!(
+            accepted.scenario,
+            PreparedScenario::Cancel(_, (_, Some(_)))
+        ));
+        input["control_factor"] = Value::Null;
+        assert!(admit(&serde_json::to_vec(&input).unwrap()).is_err());
     }
 
     #[test]

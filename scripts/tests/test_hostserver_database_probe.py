@@ -78,13 +78,16 @@ def parameters(raw):
         offset += length
 
 
-def attributes():
+def attributes(job=b""):
     raw = bytearray(118)
     raw[2:4] = u16(5)
     raw[6:8] = u16(2)
     raw[16:18] = u16(1)
     raw[21:23] = u16(37)
     raw[52:62] = "V7R5M00005".encode("cp037")
+    if job:
+        assert len(job) == 26
+        raw[90:116] = job
     return raw
 
 
@@ -106,9 +109,11 @@ def data(indicators, row):
     return header + b"".join(signed(value) for value in indicators) + row
 
 
-def sqlca():
+def sqlca(code=0, count=0, state="00000"):
     raw = bytearray(136)
-    raw[131:136] = bytes([0xF0]) * 5
+    raw[12:16] = i32(code)
+    raw[104:108] = i32(count)
+    raw[131:136] = state.encode("cp037")
     return raw
 
 
@@ -130,18 +135,24 @@ def signon(listener):
         assert peer.recv(1) == b""
 
 
-def database_bootstrap(peer, lob_threshold=None):
+def authenticate_database(peer):
     request(peer, 0x7001, 0)
     peer.sendall(frame(0xE004, 0xF001, 0, bytes(4) + bytes([1]) * 8))
     request(peer, 0x7002, 0)
     peer.sendall(frame(0xE004, 0xF002, 0, bytes(4)))
+
+
+def database_bootstrap(peer, lob_threshold=None, autocommit=True, job=b""):
+    authenticate_database(peer)
     for function, correlation in ((0x1F80, 1), (0x1F81, 2)):
         _, _, raw = request(peer, function, correlation)
         if function == 0x1F80:
-            declared = dict(parameters(raw)).get(0x3822)
+            fields = dict(parameters(raw))
+            declared = fields.get(0x3822)
             expected = u32(lob_threshold) if lob_threshold is not None else None
             assert declared == expected
-        peer.sendall(reply(correlation, parameters=[(0x3804, attributes())]))
+            assert fields[0x3824] == bytes([0xE8 if autocommit else 0xD5])
+        peer.sendall(reply(correlation, parameters=[(0x3804, attributes(job))]))
 
 
 def read_only(peer, wrong_scalar):
@@ -223,7 +234,7 @@ def read_only(peer, wrong_scalar):
     assert peer.recv(1) == b""
 
 
-class LobPeer:
+class SqlPeer:
     def __init__(self, peer):
         self.peer = peer
         self.correlation = 3
@@ -240,7 +251,10 @@ class LobPeer:
 
     def prepare(self, markers, columns, sql):
         self.acknowledge(0x1D00)
-        fields = self.acknowledge(0x1803, [(0x380D, markers), (0x380C, columns)])
+        metadata = [(0x380D, markers)]
+        if columns is not None:
+            metadata.append((0x380C, columns))
+        fields = self.acknowledge(0x1803, metadata)
         assert fields[0x3807].endswith(sql)
 
     def query(self, columns):
@@ -285,7 +299,7 @@ class LobPeer:
 
 def lob(peer, wrong_output):
     database_bootstrap(peer, lob_threshold=1)
-    conversation = LobPeer(peer)
+    conversation = SqlPeer(peer)
     integer = descriptors([(497, 4, 0, 0, 0)])
     fields = [(961, 4, 0, 0, 65535), (965, 4, 0, 0, 37)]
     columns = descriptors(fields)
@@ -340,22 +354,117 @@ def lob(peer, wrong_output):
     assert peer.recv(1) == b""
 
 
-def serve(sign_listener, db_listener, scenario, wrong_value):
+COUNT_SQL = b"SELECT CAST(COUNT(*) AS INTEGER) FROM QTEMP.TS5250VFY"
+DECLARE_SQL = (
+    b"DECLARE GLOBAL TEMPORARY TABLE TS5250VFY (ID INTEGER NOT NULL, V INTEGER NOT NULL) ON COMMIT PRESERVE ROWS"
+)
+
+
+def transaction(peer, case):
+    database_bootstrap(peer, autocommit=False)
+    conversation = SqlPeer(peer)
+    integer = descriptors([(497, 4, 0, 0, 0)])
+    conversation.prepare(b"", None, DECLARE_SQL)
+    correlation, _ = conversation.take(0x1805)
+    if case == "uncertain_declare":
+        peer.shutdown(socket.SHUT_WR)
+        assert peer.recv(1) == b""
+        return
+    peer.sendall(reply(correlation, parameters=[(0x3807, sqlca())]))
+    conversation.close_statement(descriptor=False)
+
+    def count(rows):
+        conversation.prepare(b"", integer, COUNT_SQL)
+        conversation.query(integer)
+        conversation.fetch([0], i32(rows))
+        conversation.acknowledge(0x180A)
+        conversation.close_statement(descriptor=False)
+
+    def insert(sql, updated):
+        conversation.prepare(b"", None, sql)
+        conversation.acknowledge(0x1805, [(0x3807, sqlca(count=updated))])
+        conversation.close_statement(descriptor=False)
+
+    def boundary(function):
+        fields = conversation.acknowledge(function)
+        assert fields[0x380F] == bytes([0])
+
+    count(0)
+    insert(b"INSERT INTO QTEMP.TS5250VFY VALUES (1,10)", 1)
+    boundary(0x1807)
+    count(1)
+    insert(b"INSERT INTO QTEMP.TS5250VFY VALUES (2,20)", 1)
+    count(2)
+    boundary(0x1808)
+    count(2)
+    insert(b"INSERT INTO QTEMP.TS5250VFY VALUES (3,30)", 1)
+    boundary(0x1807)
+    settings = conversation.acknowledge(0x1F80)
+    assert settings[0x3824] == bytes([0xE8])
+    conversation.acknowledge(0x1F81, [(0x3804, attributes())])
+    count(3)
+    insert(b"DROP TABLE QTEMP.TS5250VFY", 0)
+    conversation.acknowledge(0x1D00)
+    correlation, fields = conversation.take(0x1803)
+    assert fields[0x3807].endswith(COUNT_SQL)
+    absence = (0x3807, sqlca(-204, state="42704"))
+    conflict = (0x3807, sqlca(-901, state="HY000"))
+    diagnostics = {
+        "accepted": [absence],
+        "primary_conflict": [conflict, absence],
+        "secondary_conflict": [absence, conflict],
+    }[case]
+    peer.sendall(reply(correlation, 7, -204, diagnostics))
+    assert peer.recv(1) == b""
+
+
+JOB = bytes([0xC1]) * 24 + bytes([0x81, 0x40])
+
+
+def cancel_target(peer, sign_listener, db_listener, rejected):
+    database_bootstrap(peer, job=JOB)
+    target = SqlPeer(peer)
+    target.prepare(b"", None, b"CALL QSYS2.QCMDEXC('QSYS/DLYJOB DLY(2)')")
+    target.acknowledge(0x1805, [(0x3807, sqlca())])
+    target.close_statement(descriptor=False)
+
+    target.prepare(b"", None, b"CALL QSYS2.QCMDEXC('QSYS/DLYJOB DLY(15)')")
+    signon(sign_listener)
+    with accept(db_listener) as control:
+        authenticate_database(control)
+        target_correlation, _ = target.take(0x1805)
+        request(control, 0x1F80, 1)
+        control.sendall(reply(1, parameters=[(0x3804, attributes(bytes([0xC2]) * 26))]))
+        _, _, raw = request(control, 0x1818, 2)
+        assert dict(parameters(raw)) == {0x3826: u16(37) + u16(26) + JOB}
+        control.sendall(reply(2, 7, -901) if rejected else reply(2))
+        if not rejected:
+            assert len(request(control, 0x1FFF, 0)[2]) == 40
+        assert control.recv(1) == b""
+    peer.sendall(reply(target_correlation, parameters=[(0x3807, sqlca())]))
+    assert peer.recv(1) == b""
+
+
+def serve(sign_listener, db_listener, scenario, case):
     signon(sign_listener)
     with accept(db_listener) as peer:
         if scenario == "read_only":
-            read_only(peer, wrong_value)
+            read_only(peer, case != "accepted")
+        elif scenario == "lob":
+            lob(peer, case != "accepted")
+        elif scenario == "transaction":
+            transaction(peer, case)
         else:
-            lob(peer, wrong_value)
+            cancel_target(peer, sign_listener, db_listener, case != "accepted")
 
 
-def run_case(binary, scenario, wrong_value):
+def run_case(binary, scenario, case):
     with socket.socket() as sign, socket.socket() as database, ThreadPoolExecutor(max_workers=1) as scheduler:
         for listener in (sign, database):
             listener.bind(("127.0.0.1", 0))
             listener.listen(1)
             listener.settimeout(8)
-        fixture = scheduler.submit(serve, sign, database, scenario, wrong_value)
+        fixture = scheduler.submit(serve, sign, database, scenario, case)
         payload = {
             "version": 1, "scenario": scenario, "operation_timeout_ms": 4000,
             "user": [85], "password": [65],
@@ -367,25 +476,71 @@ def run_case(binary, scenario, wrong_value):
         result = execute([str(binary)], bytearray(json.dumps(payload).encode()), 20_000)
         fixture.result(timeout=12)
     assert result["reason"] is None and result["child_stopped"] and not result["stderr"]
-    expected_failure = {"error": "fixture_mismatch", "phase": "database_exchange"}
+    wrong_value = case != "accepted"
     assert result["exit_code"] == int(wrong_value)
     document = json.loads(result["stdout"])
-    completed = (2 if scenario == "read_only" else 0) if wrong_value else 3
-    assert document == {
-        "version": 1, "scenario": scenario, "ok": not wrong_value,
-        "failure": expected_failure if wrong_value else None,
-        "sql_operations": completed,
-    }
+    assert document["version"] == 1 and document["scenario"] == scenario
+    assert document["ok"] is (not wrong_value)
+    if scenario in ("read_only", "lob"):
+        expected_failure = {"error": "fixture_mismatch", "phase": "database_exchange"}
+        assert document["failure"] == (expected_failure if wrong_value else None)
+        completed = (2 if scenario == "read_only" else 0) if wrong_value else 3
+        assert document["sql_operations"] == completed
+    elif scenario == "transaction":
+        uncertain = case == "uncertain_declare"
+        if uncertain:
+            assert document["failure"]["phase"] == "database_exchange"
+            assert document["failure"]["delivery"] == "possibly_sent"
+            assert document["sql_operations"] == 0
+        elif wrong_value:
+            assert document["failure"]["error"] == "sql_rejected"
+            assert document["failure"]["delivery"] == "reply_received"
+            assert document["sql_operations"] == 13
+        else:
+            assert document["failure"] is None
+            assert document["sql_operations"] == 14
+        assert document["transaction"] == {
+            "creation_confirmed": not uncertain,
+            "commit_acknowledged": not uncertain,
+            "rollback_acknowledged": not uncertain,
+            "settings_confirmed": not uncertain,
+            "drop_acknowledged": not uncertain,
+            "absence_confirmed": not wrong_value,
+            "remote_unknown": wrong_value,
+        }
+    else:
+        if wrong_value:
+            assert document["failure"]["error"] == "sql_rejected"
+        else:
+            assert document["failure"] is None
+        assert document["sql_operations"] == 2
+        assert document["cancel"] == {
+            "baseline_completed": True,
+            "request_acknowledged": not wrong_value,
+            "request_delivery": "reply_received",
+            "target": "completed",
+            "control_closed": True,
+            "control_close_failed": False,
+            "control_end_job": "not_sent" if wrong_value else "possibly_sent",
+        }
 
 
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("usage: test_hostserver_database_probe.py BINARY")
     binary = Path(sys.argv[1]).resolve(strict=True)
-    for scenario in ("read_only", "lob"):
-        for wrong_value in (False, True):
-            run_case(binary, scenario, wrong_value)
-    print(json.dumps({"read_only_cases": 2, "lob_cases": 2, "passed": 4, "nodefree_child": True}))
+    scenarios = {
+        "read_only": ("accepted", "wrong_scalar"),
+        "lob": ("accepted", "wrong_output"),
+        "transaction": ("accepted", "uncertain_declare", "primary_conflict", "secondary_conflict"),
+        "cancel": ("accepted", "rejected"),
+    }
+    counts = {}
+    for scenario, cases in scenarios.items():
+        for case in cases:
+            run_case(binary, scenario, case)
+        counts[f"{scenario}_cases"] = len(cases)
+    print(json.dumps({**counts, "passed": sum(counts.values()), "nodefree_child": True}))
 
 
 if __name__ == "__main__":

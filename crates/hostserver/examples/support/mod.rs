@@ -315,14 +315,27 @@ pub(super) fn admit_credentials(
     password: Sensitive<u16>,
     factor: Option<Sensitive<u16>>,
 ) -> Result<(Credentials, Option<AdditionalFactor>), ()> {
-    let user = text(&user.0)?;
-    let mut password = text(&password.0)?;
+    admit_credentials_from_units(
+        &user.0,
+        &password.0,
+        factor.as_ref().map(|field| field.0.as_slice()),
+    )
+}
+
+/// Admit independent erasing owners from the same bounded verification input.
+pub(super) fn admit_credentials_from_units(
+    user: &[u16],
+    password: &[u16],
+    factor: Option<&[u16]>,
+) -> Result<(Credentials, Option<AdditionalFactor>), ()> {
+    let user = text(user)?;
+    let mut password = text(password)?;
     let credentials = Credentials::new(
         UserId::new(&user).map_err(|_| ())?,
         Password::new(std::mem::take(&mut *password)).map_err(|_| ())?,
     );
     let factor = if let Some(units) = factor {
-        let mut value = text(&units.0)?;
+        let mut value = text(units)?;
         Some(AdditionalFactor::new(std::mem::take(&mut *value)).map_err(|_| ())?)
     } else {
         None

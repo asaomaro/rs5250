@@ -1,0 +1,37 @@
+[
+  {
+    "mutation": "discard_unknown_declaration",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "send_commit_instead_of_rollback",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "wrong_diagnostic_for_confirmed_absence",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "accept_matching_later_sqlca_despite_primary_conflict",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "ignore_conflicting_secondary_sqlca",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "forget_delivered_cancel_refusal",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "discard_original_sql_result",
+    "runtime_failure": true,
+    "source_restored": true
+  }
+]
