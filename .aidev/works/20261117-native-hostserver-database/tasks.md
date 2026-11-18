@@ -26,7 +26,7 @@ Set/Connection、output marker LOC、package/array/VLF/old圧縮、mixed CLOB任
       対象: 新規`crates/hostserver/src/numeric.rs`、`database/{mod,error,limits,value}.rs`、既存`program/{values,cl,pcml/value}.rs`と全Decimal利用側 — research A4/A5/F14/F16/F22/F23/F29/F34、architecture C1/C2/C4
       依存: なし
       AC: AC1, AC3, AC6
-- [ ] T2: 02-wire-formats — SQL request/attrs/reply/SQLCA/diagnostic、plain/RLE、original/extended/super metadataとscalar rowの純粋codecを実装・通常検証・reviewする。未知/variable/package/streamを通常scalarへ入れない
+- [x] T2: 02-wire-formats — SQL request/attrs/reply/SQLCA/diagnostic、plain/RLE、original/extended/super metadataとscalar rowの純粋codecを実装・通常検証・reviewする。未知/variable/package/streamを通常scalarへ入れない
       対象: 新規`database/{wire,attributes,format,row,diagnostic,rle,lob}.rs`、既存`wire::{Header,FrameView}` — research A6/A8/F2〜F4/F8〜F10/F18/F19/F28/F32/F35/F37、architecture C3/C4
       依存: T1
       AC: AC1, AC2, AC3, AC6
