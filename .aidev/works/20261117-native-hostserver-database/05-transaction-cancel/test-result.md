@@ -7,3 +7,14 @@ LinuxとWindowsネイティブMSVCのhostserver default各544件、client各837�
 TCPループバックで5種類の分離レベルと自動コミットのON/OFFを独立に組み合わせ、0x380eのparser値、0x3824とtrue-auto mode2宣言、合意済みAPI値を照合しました。要求した分離レベルと最終属性が不一致のときは、先行する属性設定の応答を数え、取得済み診断を保持して接続を閉じます。自動コミットは先行した確認済み要求に基づき、最終属性にないechoを想定しません。
 
 独立点検指摘0件。自動コミットの強制、分離レベル値、最終属性の照合、見せる設定値の4変異を実行時失敗で検出し、復元後に全試験を実行しました。証跡は `verification/t1-linux.json`、`verification/t1-windows.json`、`verification/t1-mutations.json` です。実ホストでの設定変更と境界動作は未確認です。
+
+
+## T2. 境界前の解放と操作予算
+
+LinuxとWindowsネイティブMSVCでhostserver default各544件、client各838件、ドキュメント各49件とclientドキュメント各70件が成功しました。Node.js無しのPATHで各OSのclient 62本、838件を直接実行しました。client examples、Clippy、fmt checkも成功しました。
+
+cleanupの必要フレーム4件と次の要求／返信2件を合わせて検査しました。上限5では全体を未送信かつ会話Readyで拒否し、その会話で単独のclose_allは成功しました。上限6では同じownerで解放応答2件を確認し、後続用の2フレームを残し、さらに1フレームを追加すると上限に達しました。後続のcommit／rollbackのwireはT3で結線します。
+
+点検で実行手順の移動時に既存locator応答判定の定義が欠け、復元時に旧ownerの定義が重複したことを確認しました。両方を訂正し、応答判定は差分前と同一、owner定義は一箇所と確認しました。既存のKnownGone、部分結果、期限・future破棄、私有資源と接続閉鎖の回帰も成功しました。独立点検の上限2ラウンドに達したため、最終訂正後の再点検は横断点検／正式レビューへ委ねます。
+
+後続枠の計上、確定資源の回収、解放応答件数の3変異を実行時失敗で捕捉し、完全復元後に行列を実行しました。証跡は `verification/t2-linux.json`、`verification/t2-windows.json`、`verification/t2-mutations.json` です。

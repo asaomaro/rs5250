@@ -1673,6 +1673,7 @@ impl Registry {
         selection: CleanupSelection<'_>,
         options: &super::DatabaseOptions,
         free_supported: bool,
+        followup_frames: usize,
     ) -> Result<CleanupGuard<'a>> {
         let mut lease = self.counters.control.lease()?;
         let plan = {
@@ -1750,7 +1751,9 @@ impl Registry {
             )?;
             operation.work().limits().check(
                 Resource::OperationFrames,
-                wire.checked_mul(2).ok_or(Kind::Overflow)?,
+                wire.checked_mul(2)
+                    .and_then(|count| count.checked_add(followup_frames))
+                    .ok_or(Kind::Overflow)?,
             )?;
             let ledger = &self.resources.ledger;
             let mut plan = CleanupPlan {
@@ -5062,6 +5065,7 @@ mod tests {
                     CleanupSelection::All,
                     &super::super::open_tests::options(),
                     true,
+                    0,
                 ),
                 Kind::Closed,
             );
@@ -5089,6 +5093,7 @@ mod tests {
                 CleanupSelection::Statement(&statement),
                 &super::super::open_tests::options(),
                 true,
+                0,
             )
             .unwrap();
         error(guard.attempt(1), Kind::InvalidInput);
@@ -5119,6 +5124,7 @@ mod tests {
                 CleanupSelection::Statement(&statement),
                 &super::super::open_tests::options(),
                 true,
+                0,
             ),
             Kind::Overflow,
         );

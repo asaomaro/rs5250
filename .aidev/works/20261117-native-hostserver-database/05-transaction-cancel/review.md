@@ -8,3 +8,11 @@ CHECK: ok
 FINDINGS: 0
 
 型付き設定、既存の設定入口の挙動、送信値と最終分離レベルの照合、ackとechoの根拠を独立点検しました。
+
+### T2 R1
+
+- [must] 解放の実行を共通ownerへ移す際、既存のlocator応答判定の定義が脱落した。元の関数を復元し、KnownGone／診断の判定を保ったままclient構成を再検証した — 根拠: client/database/cleanup.rs::inspect_locator_free [conv:-]
+
+### T2 R2
+
+- [must] 応答判定の復元範囲に旧CleanupOwnerが入って型が二重定義になった。旧定義だけを除き、元の応答判定と新ownerの実行・予算保持をコンパイルと回帰で確認する — 根拠: client/database/cleanup.rs::CleanupOwner [conv:-]

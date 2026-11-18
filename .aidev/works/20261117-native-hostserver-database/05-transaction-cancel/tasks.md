@@ -26,7 +26,7 @@ transactionの設定と資源寿命を固定してから、境界要求とauto-c
       対象: `client/database/{options,mod,exchange}.rs`、`database/attributes.rs::{CommitmentControl,Attribute,ServerAttributesRef}` — 親research F5/F6/F38/A3、design「transactionと取消」
       依存: なし
       AC: AC1, AC5, AC6
-- [ ] T2: 境界前のlocator／resultと必要な親資源を、既存cleanupの全件事前検査へ結線する。失効範囲、confirmed free、実世代、未知時の非回収、preparedの再利用根拠を固定する
+- [x] T2: 境界前のlocator／resultと必要な親資源を、既存cleanupの全件事前検査へ結線する。失効範囲、confirmed free、実世代、未知時の非回収、preparedの再利用根拠を固定する
       対象: `client/database/{cleanup,registry,registry/locators}.rs`、04 D7 — 親research F11/F21/F30/F31/F33/F67、architecture C5/C6
       依存: なし
       AC: AC4, AC5, AC6

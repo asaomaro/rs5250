@@ -1,0 +1,20 @@
+[
+  {
+    "mutation": "ignore_followup_frames_in_preflight",
+    "test": "cleanup_with_followup_reserves_the_whole_frame_count_and_keeps_its_budget",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "leave_acknowledged_resources_unreclaimed",
+    "test": "cleanup_with_followup_reserves_the_whole_frame_count_and_keeps_its_budget",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "lose_confirmed_cleanup_exchange_count",
+    "test": "cleanup_with_followup_reserves_the_whole_frame_count_and_keeps_its_budget",
+    "runtime_failure": true,
+    "source_restored": true
+  }
+]
