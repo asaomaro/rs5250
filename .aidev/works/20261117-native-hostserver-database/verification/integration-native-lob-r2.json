@@ -1,0 +1,83 @@
+{
+  "snapshot": "78819e0",
+  "security": "plaintext",
+  "scenario": "lob",
+  "linux_native": {
+    "version": 1,
+    "kind": "native_database_verification",
+    "scenario": "lob",
+    "platform": "linux",
+    "requested_runs": 2,
+    "completed_runs": 2,
+    "ok": true,
+    "runs": [
+      {
+        "ok": true,
+        "status": "verified",
+        "exit_code": 0,
+        "child_stopped": true,
+        "outcome": "reported",
+        "receipt": {
+          "failure": null,
+          "ok": true,
+          "scenario": "lob",
+          "sql_operations": 3,
+          "version": 1
+        }
+      },
+      {
+        "ok": true,
+        "status": "verified",
+        "exit_code": 0,
+        "child_stopped": true,
+        "outcome": "reported",
+        "receipt": {
+          "failure": null,
+          "ok": true,
+          "scenario": "lob",
+          "sql_operations": 3,
+          "version": 1
+        }
+      }
+    ]
+  },
+  "windows_native": {
+    "version": 1,
+    "kind": "native_database_verification",
+    "scenario": "lob",
+    "platform": "windows",
+    "requested_runs": 2,
+    "completed_runs": 2,
+    "ok": true,
+    "runs": [
+      {
+        "ok": true,
+        "status": "verified",
+        "exit_code": 0,
+        "child_stopped": true,
+        "outcome": "reported",
+        "receipt": {
+          "failure": null,
+          "ok": true,
+          "scenario": "lob",
+          "sql_operations": 3,
+          "version": 1
+        }
+      },
+      {
+        "ok": true,
+        "status": "verified",
+        "exit_code": 0,
+        "child_stopped": true,
+        "outcome": "reported",
+        "receipt": {
+          "failure": null,
+          "ok": true,
+          "scenario": "lob",
+          "sql_operations": 3,
+          "version": 1
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "snapshot": "78819e0",
+  "input_desktop": "default",
+  "launcher_cases": [
+    {
+      "scenario": "standalone",
+      "stop": "forced",
+      "native_windows": true,
+      "no_node_path": true
+    },
+    {
+      "scenario": "native-close",
+      "stop": "normal",
+      "native_windows": true,
+      "no_node_path": true
+    },
+    {
+      "scenario": "window-close",
+      "stop": "normal",
+      "native_windows": true,
+      "no_node_path": true
+    },
+    {
+      "scenario": "early-close",
+      "stop": "normal",
+      "native_windows": true,
+      "no_node_path": true
+    },
+    {
+      "scenario": "missing-assets",
+      "stop": "normal",
+      "native_windows": true,
+      "no_node_path": true
+    }
+  ],
+  "scs_attempts": [
+    {
+      "stage": "main-focus",
+      "reason": "native_click_obstructed",
+      "event": "scs-native-failed"
+    },
+    {
+      "stage": "main-focus",
+      "reason": "native_click_obstructed",
+      "event": "scs-native-failed"
+    }
+  ],
+  "scs_passed": false,
+  "scratch_diagnostic": {
+    "owned_center_hits": 0,
+    "foreign_center_hits": 3,
+    "owned_foreground": false,
+    "own_target_click_sent": false
+  }
+}

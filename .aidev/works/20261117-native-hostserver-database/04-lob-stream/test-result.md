@@ -171,3 +171,75 @@ test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 244 filtered out
 ```
 
 LinuxとWindowsネイティブMSVCでLOB試験各20件、Node.js無しでコンパイル済みprobeの合成TCP試験各12件が成功しました。client examplesのビルド、Clippy、fmt check、独立点検が通過しました。証跡は `verification/t8-linux.json` と `verification/t8-windows.json` です。
+
+
+## 差し戻し後の正式テスト
+
+| 構成 | Linux 合格 / テストバイナリー数 | Windows MSVC 合格 / テストバイナリー数 |
+|---|---:|---:|
+| workspace default / all-targets | 988 / 106 | 987 / 106 |
+| workspace client / all-targets | 1320 / 109 | 1319 / 109 |
+| hostserver defaultドキュメント | 49 / 1 | 49 / 1 |
+| コンパイル済みhostserver client・Node.js無し | 876 / 63 | 876 / 63 |
+
+オフライン固定依存のworkspace build、SCSとhostserver clientのexamples、workspace client Clippy、fmt checkが成功しました。全構成の失敗とignoredは0件です。OS間でdefault/clientのテスト名と出現回数を照合しました。既存のUnix限定シンボリックリンク検証はLinuxで1件実行しました。工程の合格件数6366は、両OSのdefault、client、Node.js無し再実行の合計です。同じ試験を構成ごとに数えています。
+
+証跡は `verification/formal-r2-linux.json`、`verification/formal-r2-windows.json`、`verification/formal-r2-platform-difference.json` です。
+
+## 受け入れ基準ごとの判定
+
+| 基準 | 差し戻し後の確認 |
+|---|---|
+| AC1–AC3 | 公開API、通常SQL、型、既存機能を両OSのworkspace回帰で確認 |
+| AC4 | 書き込みの空CPと、本文付き・重複の反証を確認。両OSの実ホストで入力・出力LOB各2回 |
+| AC5 | 一時表・取消と部分結果を閉じた合成peerで再確認し、実ホストでの効果は親が検証 |
+| AC6 | 写像と予算を保持し、長さ確認まで応答を検査。両OSでNode.js無しの再実行 |
+| AC7 | Linuxの起動回帰、Windowsのネイティブ合成peer、親の統合記録への反映 |
+
+## 失敗の証跡
+
+この正式ラウンドは失敗0件です。
+
+## 起動確認（smoke）
+
+公開した8コマンドを専用Linux Xvfbで実行しました。
+
+```text
+smoke: 20261117-native-hostserver-database/04-lob-stream
+note: 起動確認は work 全体の性質なので、記録は親 20261117-native-hostserver-database に刻みます
+$ python3 scripts/native-smoke.py
+{"scenario": "standalone", "no_node_path": true, "http_contracts": true}
+{"scenario": "signal-exit", "native_gui": true, "no_node_path": true}
+{"scenario": "window-close", "native_gui": true, "no_node_path": true}
+{"scenario": "early-exit", "native_gui": true, "no_node_path": true}
+{"scenario": "missing-assets", "native_gui": true, "no_node_path": true}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/pcml_native
+{"prepared":true,"arguments":2,"frame_bytes":71,"network":false}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_program_probe --self-check
+{"network":false,"ok":true,"pcml_programs":3,"scenario":"self_check","version":1}$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_program_live.py
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_database_probe --self-check
+{"network":false,"ok":true,"scenario":"self_check","scenarios":["read_only","lob","transaction","cancel"],"version":1}$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_database_live.py
+$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_database_probe.py target/debug/examples/hostserver_database_probe
+{"read_only_cases": 2, "lob_cases": 2, "transaction_cases": 6, "cancel_cases": 2, "passed": 12, "nodefree_child": true}
+$ /usr/bin/python3 scripts/scs-html-native.py --fixture-binary target/debug/examples/scs_html_fixture
+{"ok":true,"cases":[{"ok":true,"kind":"main","steps":28,"fontCandidates":7},{"ok":true,"kind":"raw-paint","steps":22,"fontCandidates":7},{"ok":true,"kind":"width-mismatch","steps":13,"fontCandidates":7},{"ok":true,"kind":"reading-width","steps":22,"fontCandidates":7}]}
+smoke: pass (exit 0, 8 本)
+.....................
+----------------------------------------------------------------------
+Ran 21 tests in 1.868s
+
+OK
+...........
+----------------------------------------------------------------------
+Ran 11 tests in 0.042s
+
+OK
+/workspaces/ts5250-rust/scripts/scs-html-native.py:234: DeprecationWarning: WebKit2.WebView.run_javascript is deprecated
+  self.view.run_javascript(script, None, completed, None)
+/workspaces/ts5250-rust/scripts/scs-html-native.py:227: DeprecationWarning: WebKit2.WebView.run_javascript_finish is deprecated
+  response = json.loads(view.run_javascript_finish(task).get_js_value().to_string())
+```
+
+## 未確認範囲
+
+native実ホストのrollbackによるlogged表の復元と取消による処理中断・副作用は未確認です。実機対照は権限と所有が確認できる固定シナリオへ限定します。Windows GUIのSCSフォーカス、macOS、IME、OS clipboard、実印刷も未確認です。これらはテスト実行時のignored件数に含めていません。
