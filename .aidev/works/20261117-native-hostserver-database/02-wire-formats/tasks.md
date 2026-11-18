@@ -56,8 +56,8 @@ rootはsource固定中に意味変異を直列で適用し、runtime失敗と完
       対象: 新規`database/row.rs`と必要時row配下、`tests/database_row.rs`/`mod.rs`、必要最小private locator記録、T6 DescriptorSet、01`RawRegion/SqlCell`、`cell.rs`のColumns/Markers共有kernelとprivate backing capacity、`limits.rs`のOperationWork累積rows proxy、`wire.rs`のactual backing/CP index現在cap admissionと`format.rs`のsnapshot最小同期 — 親research F10/F17/F18/F19/F27/F28/F31/F44/F54、actual DBOriginalData/DBExtendedData/JDServerRow/JDServerRowCache、architecture C4、子decisions D41
       依存: T1, T5, T6
       AC: AC1, AC2, AC3, AC4, AC6
-- [ ] T8: marker descriptor/方向とnative入力からoriginal/extended parameter rowをcount/emitするpure契約を実装する。NULL/default/unassigned/output予約とscalar値を別扱いし、nullable/個数/width/型/予算を送信前検査、失敗時出力全不変を検証する。input LOCはprivate wire seam、output marker LOCは明示Unsupportedとする
-      対象: `database/row.rs`又は新規`database/binding.rs`、T3 request/T6 marker format、01 SqlValue — 親research F9/F14/F17/F19/F22/F29/F32/F33、actual JDServerRow/DBOriginalData/DBExtendedData/DBSQLRequestDS、architecture C3/C4
+- [x] T8: marker descriptor/方向とnative入力からoriginal/extended parameter rowをcount/emitするpure契約を実装する。NULL/default/unassigned/output予約とscalar値を別扱いし、nullable/個数/width/型/予算を送信前検査、失敗時出力全不変を検証する。input LOCはprivate wire seam、output marker LOCは明示Unsupportedとする
+      対象: 新規`database/binding.rs`と必要配下、`tests/database_binding.rs`/`mod.rs`、`value.rs`のsealed scalar plan/emit共有、`request.rs` typed stride/current caps/private test、`format/mapping.rs` LOC bit-dataと`row.rs` marker方向gate最小同期 — 親research F9/F14/F17/F19/F22/F29/F32/F33/F56/F57、actual AS400JDBCPreparedStatementImpl/SQLDataFactory/scalar getters/JDServerRow/DBOriginalData/DBExtendedData/DBSQLDescriptorDS/DBSQLRequestDS、architecture C3/C4、子decisions D49〜D51
       依存: T3, T6, T7
       AC: AC1, AC2, AC3, AC4, AC6
 - [ ] T9: LOB read/write/truncate/free用のpure request/replyとunit/offset/length/data領域を実装する。inlineとlocatorを混同せず、ChunkBytes/宣言長・短形/未知prefix・overflowと秘密ownerを検証し、03/04へのnative契約と未確認を記録する

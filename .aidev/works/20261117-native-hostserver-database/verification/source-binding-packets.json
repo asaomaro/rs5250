@@ -1,0 +1,43 @@
+{
+  "scope": "Source pure new Original/Extended descriptor and fixed parameter row emit compared with independent complete literal payloads; no network/native host claim",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": {
+        "ok": true,
+        "network_used": false,
+        "fresh_original_extended_descriptor_exact": true,
+        "token_one_type_nullable_description_stride": true,
+        "fresh_names_ccsid_and_parameter_type_zero": true,
+        "single_input_row_indicator_stride_two": true,
+        "null_default_unassigned_indicators_distinct": true,
+        "reserved_integer_output_indicator_zero_body_zero": true,
+        "descriptor_row_codepoints_context_exact": true,
+        "marker_block_u16_zero": true,
+        "output_requested_bitmap_bit04000000": true,
+        "native_sql_verified": false
+      }
+    },
+    {
+      "fresh_run": 2,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": {
+        "ok": true,
+        "network_used": false,
+        "fresh_original_extended_descriptor_exact": true,
+        "token_one_type_nullable_description_stride": true,
+        "fresh_names_ccsid_and_parameter_type_zero": true,
+        "single_input_row_indicator_stride_two": true,
+        "null_default_unassigned_indicators_distinct": true,
+        "reserved_integer_output_indicator_zero_body_zero": true,
+        "descriptor_row_codepoints_context_exact": true,
+        "marker_block_u16_zero": true,
+        "output_requested_bitmap_bit04000000": true,
+        "native_sql_verified": false
+      }
+    }
+  ]
+}

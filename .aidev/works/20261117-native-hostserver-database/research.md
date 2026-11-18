@@ -492,3 +492,48 @@ socket login/read10秒・process90秒、異常時に自動反復や別cleanup会
 F54補足: rootがJDServerRowCache.fetchの空block consumerを追加で直読した。SourceはDATA不在をcached0/end、DATA有りはそのgetRowCountをcachedへ取り、0rowではcolumn/strideのfield参照を行わない。独立Original/Extendedのcount0/column0/stride0 full headerも新規JVM2freshで受理を確認した（source-row-boundaries.json最終版）。nativeは空headerを空CPへ潰さず、count>0だけにmetadataとの列数/span整合を要求する。signed negative、declared column count/row strideのpolicy cap、header/CP完全境界は空でも検査する。これはpure consumer/getterの確認で、実機が常に0/0の空headerを発行するという観測ではない。
 
 F54 count0補足の最終pure2freshは、indicator stride1も0rowならentryを読まないことを含む。nativeのstep1拒否は実row有りに限定し、count0では非negativeの宣言値を保持する。negative headerと現在policy上限は引き続き検査する。
+
+
+### F56: 新規parameter descriptorと固定input rowの送信形式を確認する
+
+rootはactual AS400JDBCPreparedStatementImplのconstructor/clearParameters/changeDescriptor/commonExecuteBefore/commonExecuteAfter/setNull/setValue/setValueExtendedIndicator、JDServerRow.isInput/isOutput、DBSQLDescriptorDSとDBSQLRequestDSの該当setterを直読した。Sourceは受信Superをechoせず新たなOriginal8+54N又はExtended16+64Nを作り、token1、現在parameter physical幅の合計、description word54/64、SQLData nativeType|1、各SQLDataのprecision/scale、元fieldCCSIDを設定する。name長/nameCCSIDと30byte名は0、parameter-type byteはsetterを呼ばず新規領域の0のまま。方向判定は元server metadataのF0 input/F1 output/F2両方を使い続ける。
+
+固定parameter DATAは1row、token1、indicator stride2、全indicatorの後にphysical field slotが並ぶ。NULL−1/default−5/unassigned−7は全slotを0にし、通常値はindicator0で変換する。必要inputが未設定なら送信前に07001、F1へsetNullを含むsetValueを呼ぶとisInput判定でHY105となる。したがって出力専用予約をNULL送信に読み替えない。F1はpristine scalarの初期値をindicator0で送る（F57）。output期待時はORS04000000を加え、row CPはOriginal3811/Extended381f、block CP3814はu16の0。descriptor CPはOriginal3801/Extended381eで同番号のreply診断CPと文脈が異なる。
+
+verification/source-binding-packets.jsonは新規JVM2回、両family各5fieldの新規descriptor/parameter rowをactual setter/writeから取得し、全payloadを独立big-endian literal配列と完全比較した。token/type/width/precision/zero names/zero方向/予約領域、indicator0/−1/−5/−7/0、通常整数と予約slot0、CPとmarker blockと指定bitmapの保持を確認した。high-levelの全分岐を実行したものではなく、その選択条件は上のSource直読と分ける。network/real host output marker/native SQLの合格へ広げない。
+
+### F57: outboundの型・precisionと出力予約の初期bytesはraw metadataの単純echoではない
+
+rootはSQLDataFactory.newDataのnative switchと各scalar classのgetNativeType/getPrecision/getScale、date/timestamp constructorとraw出力、SQLCharのpristine変換を追加で読んだ。verification/source-binding-defaults.jsonの新規JVM2回・各27caseは、接続していないSource connectionとISO conversion settingsでscalarを生成し、getterと初期出力を独立literal oracleへ照合した。通常testへJava依存は追加しない。
+
+- fresh precisionはSMALLINT5/INTEGER10/BIGINT19、REAL24/DOUBLE53、BOOLEAN1、DECIMAL/ZONEDは検証済みp。SMALLINT/INTEGERのscaleは元scale、BIGINT/float/boolは0。nativeのopaqueな結果scale保持を理由に、非0 BIGINT scaleを黙って0へ変える入力実装にしない（bindingではUnsupported）
+- fixed CHAR/BINARYのprecisionはwidth、VARCHAR/LONG/VARBINARYはwidth−2、GRAPHICはwidth/2、VARGRAPHIC/LONGVARGRAPHICは(width−2)/2、BLOB/CLOBはwidth−4、DBCLOBは(width−4)/2。DATE10/TIME8/TSはwidth、TS scaleはwidth19なら0、他はwidth−20。wire precisionはSourceのshort setter同様の16bitで、非numericのlarge precision bitsを残しても本体のwide physical lengthを切り捨てない
+- fieldCCSIDは元rawを保持する。alias0/1のeffective server converterをfieldCCSIDへ勝手に書き換えない。CCSID65535のCLOB408はSQLBlob/native404、LOC CLOB964はSQLBlobLocator/native960になる。CHAR/VARCHAR/LONGのbit-dataは元452/448/456を使う。T6のLOC kind switchが964を常にClobにした実装は原典に反するのでBlobへ訂正する（native/raw964の情報は残す）
+- F1出力予約はindicator0。pristine bodyは基本0、BOOLはF0、packed zeroは最終nibbleF、zoned zeroは全F0。CHAR/GRAPHICもsetを通らない初期状態は0であり通常の入力empty textのspace paddingと混同しない。ISO DATEは0000-01-00、TIMEは00.00.00、TSは0000-01-00-00.00.00と指定fraction分0。これらは出力専用のwire予約stubで、year0を正常SqlValueとして許可する変更ではない。既存StrictCodecで明示codecへ事前encodeし、通常入力の暦/時刻検証を迂回する入口を公開しない
+- Sourceの固定parameter resultはcommonExecuteAfterで元の全parameterRowへDATAを設定する。F0 input LOCとF1 scalar出力の混在を、全marker LOC拒否で塞ぐ根拠は無い。拒否するのはF1/F2又は未知方向のLOC。F0 echoのprivate handleは入力statement所有のwire情報で、新しいresult/出力tokenへ登録しない。実機CALLの混在列対応は未確認のまま03/06で確かめる
+
+原典constructor/getterを追加探索した1件を数え、codingのunplanned_lookupsは合計6（T7終了時5＋今回1）。この27caseはpristine純粋fixtureとgetterで、すべてのraw dimension/codec/host発行形式を測ったという意味ではない。
+
+
+### F58: 実機のprepared INTEGER/NULL/UTF8 markerとfresh descriptorを2freshで確認する
+
+verification/source-binding-live.jsonはSource新規接続2fresh、compression/VLF/prefetch/extended dynamicをOFFにしたread-only VALUESのprepared queryで、INTEGER値、明示NULL、UTF8の日本語＋ASCIIを3markerへ設定した。Source高位setterからexecute/fetchの結果が1rowで完全一致し終端したことを検査し、認証/属性交換後だけ挟んだ同streamの有界RAM tapでfresh Extended descriptorとparameter rowを確認した。
+
+両runでdescriptor1e00/CP381eが1つ、token1/3field/description64/type nullablebit、整数width4/precision10、UTF8 VARCHARのcanonical precisionと元CCSID、空name/方向byte0を照合した。parameter CP381fはtoken1/row1/columns3/indicator stride2、全field幅の合計とDATA stride一致、指標0/−1/0、INTEGER big-endian値、NULL全slot0、2byte prefixの値4（UTF8 payload 4byte）と文字bytesを検査した。Sourceが使用したphysical幅をnativeの固定最大や可変prefix単位へ勝手に変換しない。
+
+raw/SQL本文/実識別子/digestは保存せず、tapはstreamへそのまま委譲し元streamを復元してcapture配列を消去した。後続の別constant query/local close/stderr空/exit0も両fresh成功。socket login/read10秒・process90秒、失敗で自動反復や別cleanup会話を始めない。Cargo/GUIとの並行実行無し、性能値ではない。高位closeを個別RPB/descriptorのremote ackとは主張しない。
+
+これはSourceの入力markerとwireの証拠であり、native BindingPlan/client/出力markerCALL/LOC寿命/GUIの合格ではない。出力予約stubのF57 pureと混ぜず、通常native testへSource/Java/実機依存を作らない。
+
+
+### F59: DEFAULT/UNASSIGNEDの実機条件と初回失敗を分離して残す
+
+rootのSource probeは、DECLARE成功を確認した同job専有の一時表に限り、default付きintegerへのINSERT、通常UPDATE、UNASSIGNED、DEFAULTを確認した。新規宣言は置換を使わず、作成ackと元のconnection/server identityが保たれる場合だけ同会話のDROPを許す。認証/属性後の有界RAM tapで指標とslotを確認し、SQL本文/値/raw/実識別子/digestは保存しない。
+
+最初の条件はUPDATE対象列がmarker列のみで、stage4で失敗した。verification/source-binding-indicators-initial.jsonをそのまま保持する。stage4以前のdefault INSERTと通常UPDATEの値assertは通ったが、失敗の詳細段階・例外種別・SQLSTATEは取得できていない。原因をUNASSIGNEDのサーバー仕様や通信エラーと断定しない。guardがuncertainのためDROPは送らず、local closeのみ成功した。初回資源のremote状態は未確認のままで、後の成功で解消した扱いにしない。
+
+rootはこの失敗の状態分類が不十分なまま、marker以外にも同値代入を明示する別UPDATE条件で新規2freshを実行した。この進行はdesign「検証と後続workflow」の通信不明時に次freshへ進まない安全方針に照らして不十分だった。初回状態を推定で正常化せず、追加実機試行はここで止め、内部実装/合成検証を進める。初回jobへの別接続cleanupは行っていない。
+
+別条件のverification/source-binding-indicators-live.jsonでは、2freshともdefault INSERT/UPDATEが既定値、通常UPDATE後のUNASSIGNEDがその値の維持であることをassertした。各runのCP381fはdefault−5が2row、unassigned−7が1row、通常0が1row、負指標の全4byte slotが0。各runの同一会話DROP reply成功とSQLSTATE42704/code−204による不存在を確認し、local close/stderr空/exit0。初回との差の原因は未確認で、任意のUPDATEでUNASSIGNEDが成功するという一般化はしない。
+
+socket login/read10秒・process90秒、各wrapperは初回失敗で自動反復しない。tapは同streamへ委譲/復元/消去、Cargo/GUI計測との同時実行無し。これはSourceとhostの条件付き証拠で、native binding/SQL会話/transaction/出力marker/GUIの合格ではない。通常testへJava/実機依存は追加しない。

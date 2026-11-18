@@ -309,74 +309,62 @@ impl ValueDescriptor {
         }
         Ok(EmitPlan::Numeric)
     }
-    /// Complete all validation and work admission before writing any byte, including on short output.
-    /// No allocation/retention is needed for caller-owned output; its unused tail is preserved.
+    /// Complete all validation and work admission before changing any caller output byte.
+    /// Binding batches use the same sealed plan to admit every field before their first write.
     pub fn encode_into(
         self,
         value: &SqlValue,
         out: &mut [u8],
         work: &mut OperationWork<'_>,
     ) -> Result<usize> {
-        let plan = self.plan(value, work)?;
-        let width = self.width;
-        if out.len() < width {
+        let plan = self.prepare_encode(value, work)?;
+        if out.len() < self.width {
             return Err(ErrorKind::OutputTooSmall.into());
         }
-        match plan {
-            EmitPlan::Temporal(plan) => {
-                work.charge(plan.emit_work())?;
-                plan.emit(&mut out[..width]);
-                return Ok(width);
-            }
-            EmitPlan::Text(plan) => {
-                let text = value.kind.text().expect("validated text kind");
-                charge(work, plan.emit_work(text.len(), width)?)?;
-                plan.emit(text, &mut out[..width]);
-                return Ok(width);
-            }
-            EmitPlan::Bytes(plan) => {
-                let bytes = value.kind.bytes().expect("validated binary kind").expose();
-                charge(work, plan.emit_work(bytes.len(), width)?)?;
-                plan.emit(bytes, &mut out[..width]);
-                return Ok(width);
-            }
-            EmitPlan::Boolean => {
-                charge(work, 1)?;
-                let Kind::Boolean(boolean) = &value.kind else {
-                    unreachable!("validated Boolean")
+        work.charge(plan.emit_work())?;
+        plan.emit(&mut out[..self.width]);
+        Ok(self.width)
+    }
+    /// Seal immutable input and all checked emit arithmetic without yet admitting its output work.
+    pub(crate) fn prepare_encode<'a>(
+        self,
+        value: &'a SqlValue,
+        work: &mut OperationWork<'_>,
+    ) -> Result<ScalarPlan<'a>> {
+        let plan = self.plan(value, work)?;
+        let amount = match &plan {
+            EmitPlan::Temporal(plan) => plan.emit_work(),
+            EmitPlan::Text(plan) => u64::try_from(plan.emit_work(
+                value.kind.text().expect("validated text kind").len(),
+                self.width,
+            )?)
+            .map_err(|_| ErrorKind::Overflow)?,
+            EmitPlan::Bytes(plan) => u64::try_from(plan.emit_work(
+                value.kind.bytes().expect("validated binary kind").len(),
+                self.width,
+            )?)
+            .map_err(|_| ErrorKind::Overflow)?,
+            EmitPlan::Boolean => 1,
+            EmitPlan::Numeric => {
+                let amount = match &value.kind {
+                    Kind::Decimal(decimal) => decimal
+                        .expose_digits()
+                        .len()
+                        .checked_mul(2)
+                        .and_then(|n| n.checked_add(self.width))
+                        .and_then(|n| n.checked_add(usize::from(self.precision as u8)))
+                        .ok_or(ErrorKind::Overflow)?,
+                    _ => self.width,
                 };
-                out[0] = if **boolean { 0xF1 } else { 0xF0 };
-                return Ok(width);
+                u64::try_from(amount).map_err(|_| ErrorKind::Overflow)?
             }
-            EmitPlan::Numeric => {}
-        }
-        // The kernel traverses shape twice, fills the physical region, then emits declared digits.
-        let emit_work = match &value.kind {
-            Kind::Decimal(decimal) => decimal
-                .expose_digits()
-                .len()
-                .checked_mul(2)
-                .and_then(|n| n.checked_add(width))
-                .and_then(|n| n.checked_add(usize::from(self.precision as u8)))
-                .ok_or(ErrorKind::Overflow)?,
-            _ => width,
         };
-        charge(work, emit_work)?;
-        let out = &mut out[..width];
-        match &value.kind {
-            Kind::I16 { unscaled, .. } => out.copy_from_slice(&unscaled.to_be_bytes()),
-            Kind::I32 { unscaled, .. } => out.copy_from_slice(&unscaled.to_be_bytes()),
-            Kind::I64 { unscaled, .. } => out.copy_from_slice(&unscaled.to_be_bytes()),
-            Kind::F32(bits) => out.copy_from_slice(&bits.to_be_bytes()),
-            Kind::F64(bits) => out.copy_from_slice(&bits.to_be_bytes()),
-            Kind::Decimal(decimal) => {
-                self.decimal_type()
-                    .expect("validated decimal class")
-                    .encode_into(decimal, out)?;
-            }
-            _ => unreachable!("validated numeric kind"),
-        }
-        Ok(width)
+        Ok(ScalarPlan {
+            descriptor: self,
+            value,
+            plan,
+            emit_work: amount,
+        })
     }
     /// Decode exactly one field without taking ownership of raw bytes or silently copying a raw frame.
     /// A retained raw backing remains independently charged by its original owner.
@@ -603,6 +591,59 @@ impl ValueDescriptor {
         Ok(SqlValue { kind, lease })
     }
 }
+/// This plan borrows an immutable value and exposes no mutable codec state or raw input constructor.
+/// Its only consumer must admit the returned work and the whole output span before calling emit.
+pub(crate) struct ScalarPlan<'a> {
+    descriptor: ValueDescriptor,
+    value: &'a SqlValue,
+    plan: EmitPlan,
+    emit_work: u64,
+}
+impl ScalarPlan<'_> {
+    /// Count only emission: validation traversal was charged when this plan was built.
+    pub(crate) const fn emit_work(&self) -> u64 {
+        self.emit_work
+    }
+    /// Recheck physical and retained typed extents when a plan is reused under another policy.
+    pub(crate) fn check_current_limits(&self, work: &OperationWork<'_>) -> Result<()> {
+        work.limits()
+            .check(Resource::ValueBytes, self.descriptor.width)?;
+        self.value.check_current_limits(work)
+    }
+    /// Emit a previously validated exact-width scalar after the caller admits aggregate work.
+    pub(crate) fn emit(&self, out: &mut [u8]) {
+        debug_assert_eq!(out.len(), self.descriptor.width);
+        match &self.plan {
+            EmitPlan::Temporal(plan) => plan.emit(out),
+            EmitPlan::Text(plan) => plan.emit(self.value.kind.text().expect("sealed text"), out),
+            EmitPlan::Bytes(plan) => {
+                plan.emit(self.value.kind.bytes().expect("sealed bytes").expose(), out)
+            }
+            EmitPlan::Boolean => {
+                let Kind::Boolean(value) = &self.value.kind else {
+                    unreachable!("sealed Boolean")
+                };
+                out[0] = if **value { 0xf1 } else { 0xf0 };
+            }
+            EmitPlan::Numeric => match &self.value.kind {
+                Kind::I16 { unscaled, .. } => out.copy_from_slice(&unscaled.to_be_bytes()),
+                Kind::I32 { unscaled, .. } => out.copy_from_slice(&unscaled.to_be_bytes()),
+                Kind::I64 { unscaled, .. } => out.copy_from_slice(&unscaled.to_be_bytes()),
+                Kind::F32(bits) => out.copy_from_slice(&bits.to_be_bytes()),
+                Kind::F64(bits) => out.copy_from_slice(&bits.to_be_bytes()),
+                Kind::Decimal(decimal) => {
+                    self.descriptor
+                        .decimal_type()
+                        .expect("sealed decimal")
+                        .encode_into(decimal, out)
+                        .expect("validated immutable decimal");
+                }
+                _ => unreachable!("sealed numeric"),
+            },
+        }
+    }
+}
+
 enum EmitPlan {
     Temporal(temporal::Plan),
     Numeric,
@@ -858,6 +899,31 @@ impl SqlValue {
         charge(work, bytes)?;
         let lease = ledger.lease(bytes, 1)?;
         Ok(Self { kind, lease })
+    }
+    /// Reuse the same logical/actual-capacity admission model as the native input constructors.
+    pub(crate) fn check_current_limits(&self, work: &OperationWork<'_>) -> Result<()> {
+        let capacity = match &self.kind {
+            Kind::Decimal(decimal) => decimal.storage_capacity(),
+            Kind::Timestamp(timestamp) => timestamp.storage_capacity(),
+            Kind::Text(text) | Kind::Clob(text) | Kind::Dbclob(text) => text.capacity(),
+            Kind::Binary(bytes) | Kind::Blob(bytes) => bytes.capacity(),
+            _ => 0,
+        };
+        let logical = match &self.kind {
+            Kind::Null => 0,
+            Kind::I16 { .. } => 2,
+            Kind::I32 { .. } | Kind::F32(_) => 4,
+            Kind::I64 { .. } | Kind::F64(_) => 8,
+            Kind::Decimal(decimal) => decimal.expose_digits().len(),
+            Kind::Text(text) | Kind::Clob(text) | Kind::Dbclob(text) => text.len(),
+            Kind::Binary(bytes) | Kind::Blob(bytes) => bytes.len(),
+            Kind::Boolean(_) => 1,
+            Kind::Date(_) => 10,
+            Kind::Time(_) => 8,
+            Kind::Timestamp(timestamp) => temporal::timestamp_width(timestamp.precision())?,
+        };
+        work.limits()
+            .check(Resource::ValueBytes, capacity.max(logical))
     }
     /// Inspect contents only through an explicit immutable borrow.
     pub fn expose(&self) -> ValueRef<'_> {

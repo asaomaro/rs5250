@@ -1,0 +1,457 @@
+{
+  "scope": "Source pristine scalar nativeType/precision/scale/default emit and LOC bit-data classification; no network, real host output marker or native SQL claim",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "exit": 0,
+      "stderr_empty": true,
+      "canonical_getters_cases": [
+        {
+          "source_type": 500,
+          "width": 2,
+          "ccsid": 0,
+          "native_type": 500,
+          "precision": 5,
+          "scale": 0
+        },
+        {
+          "source_type": 496,
+          "width": 4,
+          "ccsid": 0,
+          "native_type": 496,
+          "precision": 10,
+          "scale": 0
+        },
+        {
+          "source_type": 492,
+          "width": 8,
+          "ccsid": 0,
+          "native_type": 492,
+          "precision": 19,
+          "scale": 0
+        },
+        {
+          "source_type": 480,
+          "width": 4,
+          "ccsid": 0,
+          "native_type": 480,
+          "precision": 24,
+          "scale": 0
+        },
+        {
+          "source_type": 480,
+          "width": 8,
+          "ccsid": 0,
+          "native_type": 480,
+          "precision": 53,
+          "scale": 0
+        },
+        {
+          "source_type": 484,
+          "width": 5,
+          "ccsid": 0,
+          "native_type": 484,
+          "precision": 9,
+          "scale": 3
+        },
+        {
+          "source_type": 488,
+          "width": 9,
+          "ccsid": 0,
+          "native_type": 488,
+          "precision": 9,
+          "scale": 3
+        },
+        {
+          "source_type": 452,
+          "width": 4,
+          "ccsid": 37,
+          "native_type": 452,
+          "precision": 4,
+          "scale": 0
+        },
+        {
+          "source_type": 448,
+          "width": 6,
+          "ccsid": 1208,
+          "native_type": 448,
+          "precision": 4,
+          "scale": 0
+        },
+        {
+          "source_type": 456,
+          "width": 6,
+          "ccsid": 1208,
+          "native_type": 456,
+          "precision": 4,
+          "scale": 0
+        },
+        {
+          "source_type": 468,
+          "width": 4,
+          "ccsid": 1200,
+          "native_type": 468,
+          "precision": 2,
+          "scale": 0
+        },
+        {
+          "source_type": 464,
+          "width": 6,
+          "ccsid": 1200,
+          "native_type": 464,
+          "precision": 2,
+          "scale": 0
+        },
+        {
+          "source_type": 472,
+          "width": 6,
+          "ccsid": 1200,
+          "native_type": 472,
+          "precision": 2,
+          "scale": 0
+        },
+        {
+          "source_type": 912,
+          "width": 4,
+          "ccsid": 0,
+          "native_type": 912,
+          "precision": 4,
+          "scale": 0
+        },
+        {
+          "source_type": 908,
+          "width": 6,
+          "ccsid": 0,
+          "native_type": 908,
+          "precision": 4,
+          "scale": 0
+        },
+        {
+          "source_type": 2436,
+          "width": 1,
+          "ccsid": 0,
+          "native_type": 2436,
+          "precision": 1,
+          "scale": 0
+        },
+        {
+          "source_type": 404,
+          "width": 8,
+          "ccsid": 0,
+          "native_type": 404,
+          "precision": 4,
+          "scale": 0
+        },
+        {
+          "source_type": 408,
+          "width": 8,
+          "ccsid": 1208,
+          "native_type": 408,
+          "precision": 4,
+          "scale": 0
+        },
+        {
+          "source_type": 412,
+          "width": 8,
+          "ccsid": 1200,
+          "native_type": 412,
+          "precision": 2,
+          "scale": 0
+        },
+        {
+          "source_type": 384,
+          "width": 10,
+          "ccsid": 37,
+          "native_type": 384,
+          "precision": 10,
+          "scale": 0
+        },
+        {
+          "source_type": 388,
+          "width": 8,
+          "ccsid": 37,
+          "native_type": 388,
+          "precision": 8,
+          "scale": 0
+        },
+        {
+          "source_type": 392,
+          "width": 26,
+          "ccsid": 37,
+          "native_type": 392,
+          "precision": 26,
+          "scale": 6
+        },
+        {
+          "source_type": 452,
+          "width": 4,
+          "ccsid": 65535,
+          "native_type": 452,
+          "precision": 4,
+          "scale": 0
+        },
+        {
+          "source_type": 448,
+          "width": 6,
+          "ccsid": 65535,
+          "native_type": 448,
+          "precision": 4,
+          "scale": 0
+        },
+        {
+          "source_type": 456,
+          "width": 6,
+          "ccsid": 65535,
+          "native_type": 456,
+          "precision": 4,
+          "scale": 0
+        },
+        {
+          "source_type": 408,
+          "width": 8,
+          "ccsid": 65535,
+          "native_type": 404,
+          "precision": 4,
+          "scale": 0
+        },
+        {
+          "source_type": 964,
+          "width": 4,
+          "ccsid": 65535,
+          "native_type": 960,
+          "precision": 1024,
+          "scale": 0
+        }
+      ],
+      "default_bytes_literal_oracles_match": true,
+      "date_timestamp_zero_year_month_one_day_zero_stub": true,
+      "native_sql_verified": false
+    },
+    {
+      "fresh_run": 2,
+      "exit": 0,
+      "stderr_empty": true,
+      "canonical_getters_cases": [
+        {
+          "source_type": 500,
+          "width": 2,
+          "ccsid": 0,
+          "native_type": 500,
+          "precision": 5,
+          "scale": 0
+        },
+        {
+          "source_type": 496,
+          "width": 4,
+          "ccsid": 0,
+          "native_type": 496,
+          "precision": 10,
+          "scale": 0
+        },
+        {
+          "source_type": 492,
+          "width": 8,
+          "ccsid": 0,
+          "native_type": 492,
+          "precision": 19,
+          "scale": 0
+        },
+        {
+          "source_type": 480,
+          "width": 4,
+          "ccsid": 0,
+          "native_type": 480,
+          "precision": 24,
+          "scale": 0
+        },
+        {
+          "source_type": 480,
+          "width": 8,
+          "ccsid": 0,
+          "native_type": 480,
+          "precision": 53,
+          "scale": 0
+        },
+        {
+          "source_type": 484,
+          "width": 5,
+          "ccsid": 0,
+          "native_type": 484,
+          "precision": 9,
+          "scale": 3
+        },
+        {
+          "source_type": 488,
+          "width": 9,
+          "ccsid": 0,
+          "native_type": 488,
+          "precision": 9,
+          "scale": 3
+        },
+        {
+          "source_type": 452,
+          "width": 4,
+          "ccsid": 37,
+          "native_type": 452,
+          "precision": 4,
+          "scale": 0
+        },
+        {
+          "source_type": 448,
+          "width": 6,
+          "ccsid": 1208,
+          "native_type": 448,
+          "precision": 4,
+          "scale": 0
+        },
+        {
+          "source_type": 456,
+          "width": 6,
+          "ccsid": 1208,
+          "native_type": 456,
+          "precision": 4,
+          "scale": 0
+        },
+        {
+          "source_type": 468,
+          "width": 4,
+          "ccsid": 1200,
+          "native_type": 468,
+          "precision": 2,
+          "scale": 0
+        },
+        {
+          "source_type": 464,
+          "width": 6,
+          "ccsid": 1200,
+          "native_type": 464,
+          "precision": 2,
+          "scale": 0
+        },
+        {
+          "source_type": 472,
+          "width": 6,
+          "ccsid": 1200,
+          "native_type": 472,
+          "precision": 2,
+          "scale": 0
+        },
+        {
+          "source_type": 912,
+          "width": 4,
+          "ccsid": 0,
+          "native_type": 912,
+          "precision": 4,
+          "scale": 0
+        },
+        {
+          "source_type": 908,
+          "width": 6,
+          "ccsid": 0,
+          "native_type": 908,
+          "precision": 4,
+          "scale": 0
+        },
+        {
+          "source_type": 2436,
+          "width": 1,
+          "ccsid": 0,
+          "native_type": 2436,
+          "precision": 1,
+          "scale": 0
+        },
+        {
+          "source_type": 404,
+          "width": 8,
+          "ccsid": 0,
+          "native_type": 404,
+          "precision": 4,
+          "scale": 0
+        },
+        {
+          "source_type": 408,
+          "width": 8,
+          "ccsid": 1208,
+          "native_type": 408,
+          "precision": 4,
+          "scale": 0
+        },
+        {
+          "source_type": 412,
+          "width": 8,
+          "ccsid": 1200,
+          "native_type": 412,
+          "precision": 2,
+          "scale": 0
+        },
+        {
+          "source_type": 384,
+          "width": 10,
+          "ccsid": 37,
+          "native_type": 384,
+          "precision": 10,
+          "scale": 0
+        },
+        {
+          "source_type": 388,
+          "width": 8,
+          "ccsid": 37,
+          "native_type": 388,
+          "precision": 8,
+          "scale": 0
+        },
+        {
+          "source_type": 392,
+          "width": 26,
+          "ccsid": 37,
+          "native_type": 392,
+          "precision": 26,
+          "scale": 6
+        },
+        {
+          "source_type": 452,
+          "width": 4,
+          "ccsid": 65535,
+          "native_type": 452,
+          "precision": 4,
+          "scale": 0
+        },
+        {
+          "source_type": 448,
+          "width": 6,
+          "ccsid": 65535,
+          "native_type": 448,
+          "precision": 4,
+          "scale": 0
+        },
+        {
+          "source_type": 456,
+          "width": 6,
+          "ccsid": 65535,
+          "native_type": 456,
+          "precision": 4,
+          "scale": 0
+        },
+        {
+          "source_type": 408,
+          "width": 8,
+          "ccsid": 65535,
+          "native_type": 404,
+          "precision": 4,
+          "scale": 0
+        },
+        {
+          "source_type": 964,
+          "width": 4,
+          "ccsid": 65535,
+          "native_type": 960,
+          "precision": 1024,
+          "scale": 0
+        }
+      ],
+      "default_bytes_literal_oracles_match": true,
+      "date_timestamp_zero_year_month_one_day_zero_stub": true,
+      "native_sql_verified": false
+    }
+  ]
+}

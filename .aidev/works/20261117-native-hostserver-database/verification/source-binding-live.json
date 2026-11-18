@@ -1,0 +1,53 @@
+{
+  "scope": "Source read-only prepared integer/NULL/UTF8 markers with RAM-only request wire inspection after authentication; no native SQL/host output marker/remote cleanup ack claim",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "exit": 0,
+      "stderr_empty": true,
+      "ok": true,
+      "closed_metadata": [
+        {
+          "kind": "database_binding_readonly",
+          "ok": true,
+          "fresh_extended_descriptor": true,
+          "descriptor_type_precision_zero_name_direction_exact": true,
+          "parameter_row_count_one": true,
+          "integer_null_utf8_markers_exact": true,
+          "null_indicator_and_zero_slot": true,
+          "subsequent_constant_query": true,
+          "raw_saved": false,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "fresh_run": 2,
+      "exit": 0,
+      "stderr_empty": true,
+      "ok": true,
+      "closed_metadata": [
+        {
+          "kind": "database_binding_readonly",
+          "ok": true,
+          "fresh_extended_descriptor": true,
+          "descriptor_type_precision_zero_name_direction_exact": true,
+          "parameter_row_count_one": true,
+          "integer_null_utf8_markers_exact": true,
+          "null_indicator_and_zero_slot": true,
+          "subsequent_constant_query": true,
+          "raw_saved": false,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

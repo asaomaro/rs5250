@@ -1,0 +1,16 @@
+{
+  "scope": "T8 binding/scalar atomicity, directions/state, current caps/ownership and paired typed request/LOC regressions; no vendor/live/GUI claim",
+  "mutations": [
+    {
+      "mutation": "descriptor_token_not_fresh_one",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "descriptor_header_work_not_charged",
+      "exit": 101,
+      "runtime_test_failure": false
+    }
+  ],
+  "source_restored": true
+}

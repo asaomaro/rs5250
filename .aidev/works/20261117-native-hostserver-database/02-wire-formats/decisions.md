@@ -270,7 +270,7 @@
 - 根拠: 親F54のactual全class/consumerとpure2fresh。T6を9dabfc6へlocal commitしclean確認後にT7へ進んだ。Windows input desktopはまだscreen_saverでGUI未完了を保持する
 - 決定: RowBatchはfull envelopeを所有し、metadataから必要な固定layoutだけをsame-ledger有界copyする。名前/label/bodyはcopyしない。全CPのsigned header/indicator表/field spanを先検査し、empty/count0/unknown tail/EOF同梱行を保持する。~~rowstrideを常にphysical width以上にする~~はD43で実row有りの場合へ限定した。実rowのpaddingを許し、未実証のtoken/stride/family等値制約を加えない
 - 所有と予算: 各row/container/実capacity/header/raw/typed/privateLOCを課金、LOCの4byteとhint/maxをremote能力と混同しない。OperationWorkにcrate-private rows proxyを足して既存ExecutionWork.rowsへ一度だけforwardし、全構造検査後・row allocation前に全declared rowsを累積課金する。後の失敗でもrefundしない
-- role: Columns/Markersを明示し、SqlCellの既存public decodeはColumnsのまま、最小crate-private共有kernelへColumns/Markersだけを渡せる形にする。marker-role LOCは明示Unsupported、inputbindingのLOCと結果台帳へ繋がるLOCを混ぜない。後のCALL consumerへ固定output rowの実機対応を測定済みとは伝えない
+- role: Columns/Markersを明示し、SqlCellの既存public decodeはColumnsのまま、最小crate-private共有kernelへColumns/Markersだけを渡せる形にする。~~marker-role LOCを一律Unsupportedとする~~判断はD51でoutput/inout/未知方向だけへ限定した。inputbindingのLOCと結果台帳へ繋がるLOCを混ぜない。後のCALL consumerへ固定output rowの実機対応を測定済みとは伝えない
 - 影響: scopeはrow本体/必要時配下・database_row test・mod、limits.rs proxyとcell.rsのrole別kernel最小同期に限定する。アンカー内の既存所有元確認で想定外探索合計は3のまま。Source/OS/Cargo/fmt/変異/承認/commitはroot、authorは内部実装だけを直列実行する
 
 
@@ -324,3 +324,73 @@ D43補足: count0ではindicator entry自体が無いため、step1も保持す�
 - 証拠: verification/t7-{linux,windows,mutations}.json。SQL lib＋全database/numeric_allocation14binaryでLinux/Windows各default189/client228、Node無し各228、全doc40、client examples/all-targets Clippy、fmt成功。失敗・ignore0。独立R1/R2はともに0件、30意味変異はruntime失敗と5source完全復元を確認した
 - 決定: T7だけを完了としてstrict/明示stage/秘密scan/local commit/clean後T8へ続く。初稿187/226行列と生存oracle/EOF mutantのreceiptを最終結果へ混ぜない。公開Column契約・全DATA body事前検査・累積rows・EOF件数・privateLOCとshared actualcapacity/index再検査をnative pure契約として維持する
 - 限定: expanded producerのallocator余剰capacityを強制する新unsafe/observerは作らず、actualcapacityの共有checkと通常RLEのcurrent Expanded capを検査した。物理RSS、全package/workspace・native SQL会話・CALL output実機・GUIを合格としない。full child test/review/crossと親統合、T3 D17/T4 D22の正式60独立確認を残し、coding終了時unplanned_lookups合計5を記録する
+
+
+## D49: T8は全fieldの検査とemit予算を先に確定し、共有scalar kernelで原子的に書く
+
+- 根拠: 既存ValueDescriptor::encode_intoは1field単位で検証/課金/出力するため、複数fieldをそのまま順に呼ぶと後続失敗でcaller出力が部分変更される。T3 MarkerRowはpayload全体をRowBytesへ課金し、T7のphysical row strideの定義とも一致しない
+- 決定: paid BindingPlanは固定layoutと検証済みscalar emit planを持ち、SqlValueだけをimmutable borrowする。元metadata/name/rawは保持しない。value.rsにsealed plan/emit-work/入場済みinfallible emitを置いて既存public単一encodeと共有し、全field/current caps/全work/両out容量を検査後にrow/descriptor/pairを変更する。hidden全row staging/codec複製を作らない
+- request結線: typed MarkerRowはphysical strideとbodyを分け、RowBytesはstride、FrameBytesはpayloadへ適用し、request作成/再countでも同じ値を再検査する。output期待bitは元方向から決め、出力予約だけで本文のNULL/default/unassignedへ変換しない。新しいpublic raw producerやNode互換は作らない
+- 影響: scopeはbinding本体/必要配下・database_binding test・mod、value.rs共有kernel、request.rs typed seam/対応private test。current inputのlogical/actual capacityも検査し、普通の入力NULL ownerはBinding::Nullへ正規化する。公開NULLは元nullableへ従う
+
+## D50: T8のfresh descriptorと出力専用予約はF56/F57の確認済み表へ従う
+
+- 根拠: Source pure2freshの完全literal packet比較と27scalar getter/default byte比較、actual high-level制御の直読
+- 決定: Original/Extendedだけを明示選択しtoken1、fresh fields/name/予約部を0へ初期化、Sourceのnative class|1とcanonical precision/scale、元CCSIDを使う。元方向をfreshの0で上書きした扱いにしない。Original signed寸法の範囲外は拒否し、super/variable/arrayを黙って送らない。rowは1、指標幅2。Value/Null/default/unassigned/out reservationの状態と方向を先に検査する
+- 出力予約: F1は専用stubでindicator0。F57のzero/bool/packed/zoned/ISO date-time初期patternを使い、通常Date/Timeの値やNULLへ変換しない。timestampのstub fractionは指定p、codec変換は構築時に有界scratchへ事前実行しemit中に失敗しない。未知scalarの予約patternは推測せずUnsupported
+- 入力LOC: 非NULL F0だけをcrate-private wire atomで受け、public整数/binaryをhandleへ変換しない。F0のNull/default/unassignedはhandle不要の明示指標と0slotとして扱える。F1/F2/未知方向LOCとbad widthはUnsupported。元max hintは精度のwire bitsへ用いるだけで全量allocationへしない。原典Original max欠落は−1
+- 影響: Source canonical getterの追加探索1件でunplanned_lookups合計6。input/state byteのpure成功をnative host CALL/LOB会話成功へ読み替えず、03/04/06のregistry/寿命/実機検証を別に残す
+
+## D51: T8結線で判明したLOC bit-dataとinput echoの過去制限を訂正する
+
+- 根拠: 親F57のactual SQLDataFactoryは964/CCSID65535をBlobLocatorへ分類し、fixed parameter resultは入力fieldも含む元layoutへ設定する
+- 破棄: D41/T7の「marker-role LOCを一律Unsupported」は広すぎたため、~~すべてのmarker LOCを拒否する~~を撤回し、output/inout/未知方向のLOC拒否へ限定する。F0 input echoにはremote authorityを付けない。T6の964/65535をClobとする事実主張も撤回する
+- 決定: format/mapping.rsのprivate LOC kindをCCSID bit-dataに合わせ、row.rsのmarker LOC gateを元方向で分ける。new binding testでraw/native type維持＋Blob kind、F0 LOC/F1 scalar混在echo許可とF1/F2/未知方向拒否を確認する。Slot width4検査と公開token無しは維持する
+- 影響: T8 scopeにformat/mapping.rs・row.rsと最小対応testを追加する。全metadataをinput値へ変換したり、Input echoからresult tokenを作るcompat経路は追加しない
+
+
+## D52: T8のSource marker実機観測とnative pure受入を分離する
+
+- 根拠: 親F58、verification/source-binding-live.json。Source preparedの整数/NULL/UTF8が1row完全一致、fresh Extended descriptorとparameter row指標/長さ/codec/prefixが2fresh一致し、後続constant query/local closeも成功した
+- 決定: F56の低位complete literal packet比較、F57のpristine scalar getter/default byte、F58の高位実機入力markerを別条件の証拠として持つ。nativeは独立syntheticで対応し、output marker/CALL/inputLOC会話の未確認を埋めない
+- 影響: high-level cleanupをremote ackへ拡大せず、source純粋出力予約を正常Date値へ転用しない。03/04/06と親統合のnative実機/GUIを維持し、unplanned_lookups合計6は変更しない
+
+
+## D53: T8のDEFAULT/UNASSIGNED実機証拠は条件と失敗を分けて保持する
+
+- 背景: 親F59の初回Source実機はstage4で失敗しremote_unknown=true。詳細分類の無いまま別条件の新規2freshへ進んだ点は、通信不明時に次freshへ進まないdesignの安全方針に照らして不十分だった
+- 決定: 初回失敗receiptと別条件の成功receiptを分離して保存する。初回原因/remote資源の状態は未確認、後続成功による解消扱いや別job cleanupはしない。追加実機試行を止め、native pure実装/内部検証を進める
+- 理由 / 代替案: 同job専有表の別条件2freshでは値・−5/−7指標・slot0・DROP ack/不存在を確認できたが、初回との因果は確定していない。UNASSIGNEDの全SQL文脈での成功やnative会話の合格へ一般化しない
+- 影響: bindingは指標を正確にencodeし、SQL文の適用可能性を推測して補正しない。03/06のlive計画では失敗段階/既知replyと通信不明を区別し、unknownのまま次freshへ進めない。unplanned_lookups合計6は不変
+
+
+## D54: T8の独立点検前に課金headerと初回compile/lintの問題を修正する
+
+- 背景: author凍結前のroot静的点検で、descriptor fill後のheader書込みが0marker時に未課金だった。初回Linuxのexample buildは成功したがtestでfixture helperとローカルmetadata変数が衝突し、修正後default214/client253成功、Clippyで予約fixture tupleのtype_complexityが出た
+- 決定: emit課金はdescriptor fill＋header実write8/12＋field実write12/14×N、row fill＋header実write14/16＋指標＋scalar emitへ揃える。0marker両family/2integer pairの独立247work oracleで上限直前と原子性を検査する。test helperをmetadata_fixtureへ改名し、tupleは意味を示す型aliasにする
+- 理由 / 代替案: 0markerにもheaderがありcount比例の余裕では補えない。compile失敗やlint失敗はruntime反証/最終成功へ数えず、独立点検前の通常修正として残す
+- 影響: 製品の公開契約/原典事実は変更しない。author凍結後のroot fmt/初回行列を終えてからT8 R1へ渡し、後続の反証は完全復元後の同じsnapshotで確認する
+
+
+## D55: T8 R1の行幅上限oracleを単一値の上限から分離する
+
+- 背景: 独立点検R1はshould1件。既存のstride4/max_value4・現在RowBytes3/ValueBytes3では、行幅検査の削除を別のValueBytes検査が隠していた
+- 決定: private requestの既存caseを2marker/stride8/max_value4・RowBytes4/ValueBytes4へ変更する。BindingPlanにも2integerの同じ負境界を両familyで追加し、count拒否とpair出力不変を検査する
+- 理由 / 代替案: 同時に複数のcapを越す入力は検査の独立性を証明しない。製品条件は変更せずoracleだけを補強し、意味変異で行幅guard自体の必要性を確認する
+- 影響: R1は修正前にCLIへfindings1を記録済み。反証と復元後通常検証の後、同じsnapshotを上限内のR2へ渡す
+
+
+## D56: T8の24意味変異は同じ修正後snapshotでruntime失敗と完全復元を確認する
+
+- 背景: R1の独立行幅oracleを補強した後、通常targeted4binの92件が成功した。初回反証のheader課金除去は変異コードの整数型推論が曖昧でcompile失敗し、runtime反証とは数えなかった
+- 決定: 初回receiptを別保持し、その変異表現を型推論可能な同値の減算へ直して、全24件を修正後snapshotから1件ずつ適用/実行/復元した。全件でruntime test failureを確認し、全対象bytesを完全復元した
+- 理由 / 代替案: descriptor token/header課金、scalar/row/pair予算と原子性、NULL/default/unassigned/output/nullable、private LOC identity/bit-data/input echo、実capacity/paid header、pristine pattern/canonical precision、request出力bit/stride-vs-bodyとcurrent capを別々に反証する。compile/lint失敗や未実施を合格へ混ぜない
+- 影響: verification/t8-mutations.jsonの24件とinitialを分離し、R2へ渡す。通常の最終Linux/Windows/Node無し行列は復元後のsourceだけで再実行する。live/全workspace/GUIの成功は主張しない
+
+
+## D57: T8最終両OS行列とR2を確定しlocal commit後T9へ進む
+
+- 背景: R1 should1の独立行幅oracleを修正し、R2はok/findings0。復元後Linuxとnative Windows MSVCでSQL対象default215/client254、doc44、Node無しPATHのcompiled15bin/client254が成功した
+- 決定: verification/t8-linux.json・t8-windows.jsonと24意味変異/初回非合格receiptを分離して確定する。両OS client examples build/all-targets Clippyとfmt checkも0。T8をcheckしてstrict/明示stage/秘密scan/local Conventional Commit/clean確認後、T9へ直ちに進む
+- 理由 / 代替案: D27どおりSQL全suiteのtask検証であり、full package/workspace/実機native SQL/GUIの合格へ拡大しない。Source条件付き成功と初回不明状態はF59/D53のまま維持する
+- 影響: R2後のroot最終出典点検で新規2moduleの冒頭にactual class/method参照だけを追記した。実装/test semanticsは不変で、追加コメントも正式60 reviewの対象に含める。R3/上限変更は行わない。codingのunplanned_lookupsは合計6、T9とcross/正式test/reviewは未完了

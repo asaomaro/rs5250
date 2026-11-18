@@ -1,0 +1,67 @@
+{
+  "scope": "Source default/unassigned markers on acknowledged job-owned DGTT; UPDATE also assigns ID=ID; same-conversation DROP/not-found replies and RAM-only wire; no native SQL/transaction/GUI claim",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "exit": 0,
+      "stderr_empty": true,
+      "ok": true,
+      "closed_metadata": [
+        {
+          "kind": "database_indicators_owned",
+          "ok": true,
+          "creation_confirmed": true,
+          "default_insert_and_update_exact": true,
+          "unassigned_update_preserves_value": true,
+          "default_wire_rows": 2,
+          "unassigned_wire_rows": 1,
+          "ordinary_wire_rows": 1,
+          "extended_indicator_slots_zero": true,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "owned_cleanup",
+          "creation_confirmed": true,
+          "drop_reply_success": true,
+          "not_found_reply_confirmed": true,
+          "remote_unknown": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "fresh_run": 2,
+      "exit": 0,
+      "stderr_empty": true,
+      "ok": true,
+      "closed_metadata": [
+        {
+          "kind": "database_indicators_owned",
+          "ok": true,
+          "creation_confirmed": true,
+          "default_insert_and_update_exact": true,
+          "unassigned_update_preserves_value": true,
+          "default_wire_rows": 2,
+          "unassigned_wire_rows": 1,
+          "ordinary_wire_rows": 1,
+          "extended_indicator_slots_zero": true,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "owned_cleanup",
+          "creation_confirmed": true,
+          "drop_reply_success": true,
+          "not_found_reply_confirmed": true,
+          "remote_unknown": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

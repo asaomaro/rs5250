@@ -1,0 +1,28 @@
+{
+  "scope": "Source default/unassigned markers on acknowledged job-owned DGTT only, with same-conversation DROP/not-found replies and RAM-only wire; no native SQL/transaction/GUI claim",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "exit": 1,
+      "stderr_empty": true,
+      "ok": false,
+      "closed_metadata": [
+        {
+          "kind": "database_indicators_failure",
+          "stage": 4
+        },
+        {
+          "kind": "owned_cleanup",
+          "creation_confirmed": true,
+          "drop_reply_success": false,
+          "not_found_reply_confirmed": false,
+          "remote_unknown": true
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

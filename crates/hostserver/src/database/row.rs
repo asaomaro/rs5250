@@ -159,15 +159,11 @@ impl RowBatch {
         charge(work, metadata.len())?;
         if metadata.role() == DescriptorRole::Markers
             && (0..metadata.len()).any(|i| {
-                matches!(
-                    metadata
-                        .field(i)
-                        .expect("sealed descriptor ordinal")
-                        .native()
-                        .sql_type()
-                        & 0xfffe,
-                    960 | 964 | 968
-                )
+                let field = metadata.field(i).expect("sealed descriptor ordinal");
+                matches!(field.native().sql_type() & 0xfffe, 960 | 964 | 968)
+                    && (field.width() != 4
+                        || metadata.marker_direction(i)
+                            != Some(super::format::MarkerDirection::Input))
             })
         {
             return Err(Kind::UnsupportedType.into());

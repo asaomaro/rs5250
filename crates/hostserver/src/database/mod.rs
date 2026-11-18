@@ -1,5 +1,6 @@
 //! Pure SQL contracts. Transport and remote resource ownership belong to the optional client layer.
 pub mod attributes;
+pub mod binding;
 pub mod cell;
 pub mod diagnostic;
 pub mod error;

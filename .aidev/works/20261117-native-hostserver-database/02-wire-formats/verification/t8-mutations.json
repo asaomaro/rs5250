@@ -1,0 +1,126 @@
+{
+  "scope": "T8 binding/scalar atomicity, directions/state, current caps/ownership and paired typed request/LOC regressions; no vendor/live/GUI claim",
+  "mutations": [
+    {
+      "mutation": "descriptor_token_not_fresh_one",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "descriptor_header_work_not_charged",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "row_scalar_emit_work_not_charged",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "pair_row_work_not_admitted",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "pair_output_work_charged_after_first_write",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "pair_second_capacity_checked_after_first_write",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "null_sent_as_zero_indicator",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "default_sent_as_unassigned",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "unassigned_sent_as_null",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "nullability_guard_removed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "output_reservation_sent_as_null",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "locator_marker_column_guard_removed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "paid_field_header_uncharged",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "actual_typed_input_capacity_ignored",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "packed_output_sign_changed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "fixed_output_text_space_padded",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "output_date_stub_normalized",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "canonical_integer_precision_echoed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "bitdata_locator_kind_not_corrected",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "input_locator_echo_blanket_rejected",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "request_output_bit_not_set",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "binding_current_stride_cap_removed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "request_current_stride_cap_removed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "request_whole_marker_body_reuses_row_stride_cap",
+      "exit": 101,
+      "runtime_test_failure": true
+    }
+  ],
+  "source_restored": true
+}

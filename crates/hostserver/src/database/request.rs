@@ -283,40 +283,110 @@ pub enum Transaction {
 pub(crate) struct FormatOverlay<'a> {
     bytes: &'a [u8],
     extended: bool,
+    markers: usize,
+    physical_stride: usize,
+    max_value: usize,
+    backing_capacity: usize,
 }
 #[allow(dead_code)]
 impl<'a> FormatOverlay<'a> {
-    /// Check only length, cap and work for original/extended format bytes; T6 owns semantic validation.
+    /// Only the typed binding producer supplies these immutable descriptor dimensions.
     pub(crate) fn bounded(
         bytes: &'a [u8],
         extended: bool,
+        markers: usize,
+        physical_stride: usize,
+        max_value: usize,
         work: &mut OperationWork<'_>,
     ) -> Result<Self> {
-        work.limits().check(Resource::FrameBytes, bytes.len())?;
+        check_binding_dimensions(bytes.len(), markers, physical_stride, max_value, work)?;
         if bytes.len() < if extended { 16 } else { 8 } {
             return Err(Kind::InvalidLength.into());
         }
         charge(work, bytes.len())?;
-        Ok(Self { bytes, extended })
+        Ok(Self {
+            bytes,
+            extended,
+            markers,
+            physical_stride,
+            max_value,
+            backing_capacity: bytes.len(),
+        })
+    }
+    /// Retain the typed owner's actual backing extent for later request-policy rechecks.
+    pub(crate) fn with_backing_capacity(
+        mut self,
+        capacity: usize,
+        work: &OperationWork<'_>,
+    ) -> Result<Self> {
+        if capacity < self.bytes.len() {
+            return Err(Kind::InvalidInput.into());
+        }
+        work.limits().check(Resource::FrameBytes, capacity)?;
+        self.backing_capacity = capacity;
+        Ok(self)
     }
 }
 #[allow(dead_code)]
 pub(crate) struct MarkerRow<'a> {
     bytes: &'a [u8],
     extended: bool,
+    physical_stride: usize,
+    markers: usize,
+    max_value: usize,
+    output_expected: bool,
+    backing_capacity: usize,
 }
 #[allow(dead_code)]
 impl<'a> MarkerRow<'a> {
-    /// Check only byte cap and work; T8 owns row semantics, without a public raw producer.
+    /// Framing/indicator bytes use the frame cap; the typed physical stride keeps its row cap.
     pub(crate) fn bounded(
         bytes: &'a [u8],
         extended: bool,
+        markers: usize,
+        physical_stride: usize,
+        max_value: usize,
+        output_expected: bool,
         work: &mut OperationWork<'_>,
     ) -> Result<Self> {
-        work.limits().check(Resource::RowBytes, bytes.len())?;
+        check_binding_dimensions(bytes.len(), markers, physical_stride, max_value, work)?;
         charge(work, bytes.len())?;
-        Ok(Self { bytes, extended })
+        Ok(Self {
+            bytes,
+            extended,
+            markers,
+            physical_stride,
+            max_value,
+            output_expected,
+            backing_capacity: bytes.len(),
+        })
     }
+    /// Retain the typed owner's actual backing extent for later request-policy rechecks.
+    pub(crate) fn with_backing_capacity(
+        mut self,
+        capacity: usize,
+        work: &OperationWork<'_>,
+    ) -> Result<Self> {
+        if capacity < self.bytes.len() {
+            return Err(Kind::InvalidInput.into());
+        }
+        work.limits().check(Resource::FrameBytes, capacity)?;
+        self.backing_capacity = capacity;
+        Ok(self)
+    }
+}
+/// Borrowed typed payloads can be counted later under a smaller operation policy.
+fn check_binding_dimensions(
+    body: usize,
+    markers: usize,
+    stride: usize,
+    max_value: usize,
+    work: &OperationWork<'_>,
+) -> Result<()> {
+    work.limits().check(Resource::FrameBytes, body)?;
+    work.limits().check(Resource::Markers, markers)?;
+    work.limits().check(Resource::RowBytes, stride)?;
+    work.limits().check(Resource::ValueBytes, max_value)
 }
 
 enum Operation<'a> {
@@ -575,7 +645,7 @@ impl<'a> StatementRequest<'a> {
             specs[count] = (code, bytes.len());
             count += 1;
         };
-        let (function_id, bitmap) = match &self.operation {
+        let (function_id, mut bitmap) = match &self.operation {
             Operation::Prepare {
                 kind,
                 marker_format,
@@ -709,6 +779,13 @@ impl<'a> StatementRequest<'a> {
                 borrow(0x380b, cursor.expose());
             }
             Operation::DescriptorChange(format) => {
+                check_binding_dimensions(
+                    format.backing_capacity,
+                    format.markers,
+                    format.physical_stride,
+                    format.max_value,
+                    work,
+                )?;
                 borrow(if format.extended { 0x381e } else { 0x3801 }, format.bytes)
             }
             Operation::Cancel(_) => borrow(0x3826, &job_payload[..]),
@@ -716,7 +793,16 @@ impl<'a> StatementRequest<'a> {
         }
         if let Some(row) = &self.marker {
             // A borrowed row may have been bounded under a larger policy in another operation.
-            work.limits().check(Resource::RowBytes, row.bytes.len())?;
+            check_binding_dimensions(
+                row.backing_capacity,
+                row.markers,
+                row.physical_stride,
+                row.max_value,
+                work,
+            )?;
+            if row.output_expected {
+                bitmap |= 0x0400_0000;
+            }
             borrow(if row.extended { 0x381f } else { 0x3811 }, row.bytes);
             borrow(0x3814, &[0, 0]);
         }
@@ -779,11 +865,11 @@ mod tests {
     use crate::database::limits::{DatabaseLimits, WorkBudget};
     #[test]
     fn marker_row_rechecks_current_row_cap_before_count_or_output() {
-        let payload = [0xa5; 4];
+        let payload = [0xa5; 32];
         let mut source_session = WorkBudget::new(DatabaseLimits::default());
         let mut source_execution = source_session.execution();
         let mut source_work = source_execution.operation(&mut source_session).unwrap();
-        let row = MarkerRow::bounded(&payload, false, &mut source_work).unwrap();
+        let row = MarkerRow::bounded(&payload, true, 2, 8, 4, false, &mut source_work).unwrap();
         let request = StatementRequest::execute(
             StatementTarget {
                 instance: 0,
@@ -794,9 +880,9 @@ mod tests {
         .with_marker(WireHandle::new(2), row)
         .unwrap();
         let mut settings = DatabaseLimits::default().settings();
-        settings.set(Resource::RowBytes, 3);
-        settings.set(Resource::ValueBytes, 3);
-        settings.set(Resource::ChunkBytes, 3);
+        settings.set(Resource::RowBytes, 4);
+        settings.set(Resource::ValueBytes, 4);
+        settings.set(Resource::ChunkBytes, 4);
         let limits = DatabaseLimits::new(settings).unwrap();
         assert!(limits.get(Resource::FrameBytes) > 100);
         let mut session = WorkBudget::new(limits);
@@ -821,7 +907,8 @@ mod tests {
         let mut work = execution.operation(&mut session).unwrap();
         for (extended, length, cp) in [(false, 8, 0x3801u16), (true, 16, 0x381e)] {
             let payload = [0xa5; 16];
-            let overlay = FormatOverlay::bounded(&payload[..length], extended, &mut work).unwrap();
+            let overlay =
+                FormatOverlay::bounded(&payload[..length], extended, 0, 0, 0, &mut work).unwrap();
             let request = StatementRequest::descriptor_change(
                 StatementTarget {
                     instance: 0,
@@ -837,14 +924,18 @@ mod tests {
             assert_eq!(&out[36..38], &[0x33, 0x44]);
             assert_eq!(&out[44..46], &cp.to_be_bytes());
             assert_eq!(&out[46..written], &payload[..length]);
-            assert!(FormatOverlay::bounded(&payload[..length - 1], extended, &mut work).is_err());
+            assert!(
+                FormatOverlay::bounded(&payload[..length - 1], extended, 0, 0, 0, &mut work)
+                    .is_err()
+            );
         }
         let target = StatementTarget {
             instance: 0,
             handle: WireHandle::new(1),
         };
         for (extended, cp) in [(false, 0x3811u16), (true, 0x381f)] {
-            let row = MarkerRow::bounded(&[0x10, 0x20, 0x30], extended, &mut work).unwrap();
+            let row = MarkerRow::bounded(&[0x10, 0x20, 0x30], extended, 1, 3, 3, false, &mut work)
+                .unwrap();
             let request = StatementRequest::execute(target, StatementKind::Change)
                 .with_marker(WireHandle::new(0x3344), row)
                 .unwrap();
@@ -856,7 +947,7 @@ mod tests {
             assert_eq!(&out[54..57], &[0x10, 0x20, 0x30]);
             assert_eq!(&out[57..65], &[0, 0, 0, 8, 0x38, 0x14, 0, 0]);
         }
-        let row = MarkerRow::bounded(&[], false, &mut work).unwrap();
+        let row = MarkerRow::bounded(&[], false, 0, 0, 0, false, &mut work).unwrap();
         assert!(
             StatementRequest::close(target, Reuse::No)
                 .with_marker(WireHandle::new(0x3344), row)

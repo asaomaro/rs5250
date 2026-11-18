@@ -15,6 +15,7 @@ pub(super) fn map(
     let unsupported = || FieldClass::Scalar(CellDescriptor::Unsupported(native));
     if let Some(kind) = match sql_type {
         960 => Some(LocatorKind::Blob),
+        964 if native.ccsid() == 65535 => Some(LocatorKind::Blob),
         964 => Some(LocatorKind::Clob),
         968 => Some(LocatorKind::Dbclob),
         _ => None,
