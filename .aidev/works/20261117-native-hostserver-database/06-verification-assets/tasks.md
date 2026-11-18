@@ -37,7 +37,7 @@ Rust exampleの入力・出力をブラックボックスで検証し、対応�
       対象: `hostserver_database_probe` の transaction と cancel、05の明示境界・取消API — 親research F21/F26/F38/F59、architecture C6/C7
       依存: T2, T3
       AC: AC1, AC5, AC6, AC7
-- [ ] T5: 既存の子所有とsecret providerを使う同OS標準ライブラリーharnessを実装し、入口・パイプ・期限・終了を検証する
+- [x] T5: 既存の子所有とsecret providerを使う同OS標準ライブラリーharnessを実装し、入口・パイプ・期限・終了を検証する
       対象: `scripts/hostserver_database*`、`scripts/hostserver_program/process.py` の既存所有機構 — 親design「検証」・research A7/A10
       依存: T1, T2
       AC: AC1, AC6, AC7

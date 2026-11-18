@@ -2,14 +2,18 @@
 """Run fixed SQL scenarios through the compiled probe and owned loopback peers."""
 
 from concurrent.futures import ThreadPoolExecutor
+import importlib.util
 import json
 from pathlib import Path
 import socket
 import struct
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from hostserver_program.process import execute
+SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS))
+LIVE_SPEC = importlib.util.spec_from_file_location("hostserver_database_live", SCRIPTS / "hostserver-database-live.py")
+live = importlib.util.module_from_spec(LIVE_SPEC)
+LIVE_SPEC.loader.exec_module(live)
 
 
 def u16(value):
@@ -465,20 +469,21 @@ def run_case(binary, scenario, case):
             listener.listen(1)
             listener.settimeout(8)
         fixture = scheduler.submit(serve, sign, database, scenario, case)
-        payload = {
-            "version": 1, "scenario": scenario, "operation_timeout_ms": 4000,
-            "user": [85], "password": [65],
-            "config": {
-                "host": list(b"127.0.0.1"), "security": "plaintext", "ca": [], "timeout_ms": 2000,
-                "ports": {"signon": sign.getsockname()[1], "database": database.getsockname()[1]},
-            },
-        }
-        result = execute([str(binary)], bytearray(json.dumps(payload).encode()), 20_000)
+        options = live.parser().parse_args([
+            "--binary", str(binary), "--scenario", scenario, "--security", "plaintext",
+            "--repeat", "1", "--deadline-ms", "20000", "--operation-timeout-ms", "4000",
+            "--bootstrap-timeout-ms", "2000", "--signon-port", str(sign.getsockname()[1]),
+            "--database-port", str(database.getsockname()[1]),
+        ])
+        report = live.run(options, {"VERIFY_HOST": "127.0.0.1", "VERIFY_USER": "U", "VERIFY_PASSWORD": "A"})
         fixture.result(timeout=12)
-    assert result["reason"] is None and result["child_stopped"] and not result["stderr"]
+    assert report["requested_runs"] == report["completed_runs"] == 1
+    result, = report["runs"]
+    assert result["child_stopped"]
+    assert result["status"] == ("verified" if case == "accepted" else "probe_failed"), result["status"]
     wrong_value = case != "accepted"
     assert result["exit_code"] == int(wrong_value)
-    document = json.loads(result["stdout"])
+    document = result["receipt"]
     assert document["version"] == 1 and document["scenario"] == scenario
     assert document["ok"] is (not wrong_value)
     if scenario in ("read_only", "lob"):

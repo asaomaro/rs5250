@@ -245,11 +245,21 @@ def _no_float(_):
     raise InvalidReceipt("invalid_receipt")
 
 
-def decode(raw, scenario):
-    """One UTF8 JSON document, no duplicate keys, floats, nonfinite numbers or extra trailing document."""
+def decode_document(raw):
+    """One UTF8 JSON document with the common native receipt admission limits."""
     require(type(raw) in (bytes, bytearray) and len(raw) <= OUTPUT_LIMIT)
     try:
-        value = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique, parse_int=_int, parse_float=_no_float, parse_constant=_no_float)
-        return validate(value, scenario)
+        return json.loads(
+            raw.decode("utf-8"), object_pairs_hook=_unique, parse_int=_int,
+            parse_float=_no_float, parse_constant=_no_float,
+        )
     except (ValueError, TypeError, KeyError, RecursionError, UnicodeError):
+        raise InvalidReceipt("invalid_receipt") from None
+
+
+def decode(raw, scenario):
+    """Validate the decoded document for the selected native Program scenario."""
+    try:
+        return validate(decode_document(raw), scenario)
+    except (ValueError, TypeError, KeyError, RecursionError):
         raise InvalidReceipt("invalid_receipt") from None

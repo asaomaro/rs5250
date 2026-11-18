@@ -1,0 +1,37 @@
+[
+  {
+    "mutation": "continue_after_unknown",
+    "test": "test_unknown_transaction_stops_fresh_attempts_and_keeps_only_its_receipt",
+    "exit": 1,
+    "assertion_failed": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "bypass_native_magic",
+    "test": "test_binary_magic_rejects_a_different_os_without_a_relay",
+    "exit": 1,
+    "assertion_failed": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "read_control_factor_for_every_scenario",
+    "test": "test_database_and_control_inputs_use_the_explicit_provider",
+    "exit": 1,
+    "assertion_failed": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "retain_payload",
+    "test": "test_success_repeats_a_fresh_child_and_clears_the_mutable_payload",
+    "exit": 1,
+    "assertion_failed": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "ignore_stderr_secret",
+    "test": "test_stderr_and_close_receipt_shapes_are_checked_before_publication",
+    "exit": 1,
+    "assertion_failed": true,
+    "source_restored": true
+  }
+]

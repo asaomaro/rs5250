@@ -36,3 +36,10 @@ LinuxとWindowsネイティブMSVCでhostserver default各544件、client各875�
 取消は別途認証した同じクライアントのDatabase接続で、初回に確認した対象jobに送ります。制御受理・拒否、元のSQLの完了、終了時のDeliveryを個別に確認しました。対象と制御の認証要素は個別に受理します。実ホストの処理中断は未確認です。
 
 独立点検の初回指摘1件を修正し、再点検は指摘0件でした。未確認の作成、境界の識別、診断の不一致と矛盾、取消拒否のDelivery、元SQL結果の7変異で実行時失敗を確認し、ソースは完全復元しました。証跡は `verification/t4-linux.json`、`verification/t4-windows.json`、`verification/t4-mutations.json` です。
+
+
+## T5. 同じOSで管理する検証ハーネス
+
+LinuxとWindowsネイティブでNode.jsをPATHから外し、既存Programハーネス21件、SQLハーネス8件、コンパイル済みRust例を起動する合成TCP peer 10件を各OSで確認しました。RustのバイナリはT4のものを使いました。SQLの各シナリオを同じ実行経路に通し、不明な応答や期限切れの後には新しい試行を始めないことも確認しました。
+
+実行形式の確認、取消専用の認証入力、後続試行の停止、可変バッファの消去、標準エラーに現れた秘密の5変異を実行時に検出し、ソースを完全復元しました。独立点検は指摘0件です。証跡は `verification/t5-linux.json`、`verification/t5-windows.json`、`verification/t5-mutations.json` です。実ホストは親の統合で検証します。
