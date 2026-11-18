@@ -1,0 +1,29 @@
+{
+  "scope": "T4 before semantically equivalent Clippy range syntax correction, not final matrix",
+  "stages": [
+    {
+      "stage": "build",
+      "exit": 0
+    },
+    {
+      "stage": "default",
+      "exit": 0,
+      "binaries": 54,
+      "passed": 408,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "client",
+      "exit": 0,
+      "binaries": 56,
+      "passed": 558,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "clippy",
+      "exit": 101
+    }
+  ]
+}

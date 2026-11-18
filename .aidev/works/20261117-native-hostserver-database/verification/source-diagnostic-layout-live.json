@@ -1,0 +1,157 @@
+{
+  "scope": "Source read-only normal/mapping warning/syntax error SQLCA layouts, RAM-only wire after authentication; no native SQL claim",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "exit": 0,
+      "stderr_empty": true,
+      "ok": true,
+      "closed_metadata": [
+        {
+          "kind": "database_diagnostic_wire",
+          "ok": true,
+          "normal": {
+            "sqlca": [
+              {
+                "payload_bytes": 136,
+                "declared_sqlca_bytes": 136,
+                "errmc_bytes": 20
+              },
+              {
+                "payload_bytes": 136,
+                "declared_sqlca_bytes": 136,
+                "errmc_bytes": 48
+              }
+            ],
+            "message_parameters": 0,
+            "raw_saved": false
+          },
+          "warning": {
+            "sqlca": [
+              {
+                "payload_bytes": 136,
+                "declared_sqlca_bytes": 136,
+                "errmc_bytes": 20
+              },
+              {
+                "payload_bytes": 136,
+                "declared_sqlca_bytes": 136,
+                "errmc_bytes": 48
+              },
+              {
+                "payload_bytes": 136,
+                "declared_sqlca_bytes": 136,
+                "errmc_bytes": 8
+              },
+              {
+                "payload_bytes": 136,
+                "declared_sqlca_bytes": 136,
+                "errmc_bytes": 8
+              }
+            ],
+            "message_parameters": 2,
+            "raw_saved": false
+          },
+          "error": {
+            "sqlca": [
+              {
+                "payload_bytes": 136,
+                "declared_sqlca_bytes": 136,
+                "errmc_bytes": 58
+              },
+              {
+                "payload_bytes": 136,
+                "declared_sqlca_bytes": 136,
+                "errmc_bytes": 58
+              }
+            ],
+            "message_parameters": 2,
+            "raw_saved": false
+          },
+          "subsequent_constant_query": true,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "fresh_run": 2,
+      "exit": 0,
+      "stderr_empty": true,
+      "ok": true,
+      "closed_metadata": [
+        {
+          "kind": "database_diagnostic_wire",
+          "ok": true,
+          "normal": {
+            "sqlca": [
+              {
+                "payload_bytes": 136,
+                "declared_sqlca_bytes": 136,
+                "errmc_bytes": 20
+              },
+              {
+                "payload_bytes": 136,
+                "declared_sqlca_bytes": 136,
+                "errmc_bytes": 48
+              }
+            ],
+            "message_parameters": 0,
+            "raw_saved": false
+          },
+          "warning": {
+            "sqlca": [
+              {
+                "payload_bytes": 136,
+                "declared_sqlca_bytes": 136,
+                "errmc_bytes": 20
+              },
+              {
+                "payload_bytes": 136,
+                "declared_sqlca_bytes": 136,
+                "errmc_bytes": 48
+              },
+              {
+                "payload_bytes": 136,
+                "declared_sqlca_bytes": 136,
+                "errmc_bytes": 8
+              },
+              {
+                "payload_bytes": 136,
+                "declared_sqlca_bytes": 136,
+                "errmc_bytes": 8
+              }
+            ],
+            "message_parameters": 2,
+            "raw_saved": false
+          },
+          "error": {
+            "sqlca": [
+              {
+                "payload_bytes": 136,
+                "declared_sqlca_bytes": 136,
+                "errmc_bytes": 58
+              },
+              {
+                "payload_bytes": 136,
+                "declared_sqlca_bytes": 136,
+                "errmc_bytes": 58
+              }
+            ],
+            "message_parameters": 2,
+            "raw_saved": false
+          },
+          "subsequent_constant_query": true,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

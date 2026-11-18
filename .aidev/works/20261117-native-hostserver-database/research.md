@@ -407,3 +407,15 @@ rootはactual DBSQLRequestDS/DBSQLRPBDS/DBSQLDescriptorDSの全setter、DBBaseRe
 - cancelはConnectionImplがtarget job名を3826へ入れる別control接続で、引数statement idを対象指定として送らない。Source ConnectionImpl.id_はint fieldの既定0で、通常のbootstrap/transaction/cancelはstatementのRPB idとは別である。nativeの高位ticket/認可/実送信は05へ残す
 
 `verification/source-operation-builders.json`は新規JVM2回・network無し。byte境界、RPB基点、descriptor8/16、scroll2/6、job26/payload30、hold0、追加SQLCA40byteをactual setters/writeに独立fixtureで照合した。F19の高位prepared実wireとF37の別経路2fresh（RPB作成/cursor close/RPB deleteの明示ack、定数1row、追加SQLCA）を別証拠として使い、pure bytesの成功をnative実行へ広げない。
+
+### F49: SQLCAとmessageの有界解釈はpayload基点と欠落を分ける
+
+rootはactual `DBReplySQLCA` 全getter、`DBBaseReplyDS.parse` のCP3801/2/3/7、`JDError.getReason` と `AS400JDBCStatement.commonExecute` のSQLCA列/主data/警告併存を再直読した。Source表現は転記せず、独立fixtureとgetterで次を照合した。
+
+- SQLCAの基点はLL/CPの後のpayload。SQLCodeは+12 signed32、ERRMLは+16 signed16、ERRMCは+18からそのbyte長、ERRPは+88の8byte、ERRD1..6は+96..116の各signed32、WARN5は+124のraw byte、SQLSTATEは+131の5byteをserver converterで解釈する。全参照fieldを覆う最小payloadは136byte。+6のbit1もSource getterが見るが他のeyecatcher bitの意味は未確認。ERRP getterにはinclusive CP長と絶対offsetを比べる処理があり、独立fixtureをorigin7から181へ移すと存在する8byteが空文字になることを2freshで確認した。情報喪失なのでnativeは追従せずpayload相対+88..96を保持する
+- Source constructorへ渡るlengthはpayload長ではなくCP inclusive長であり、getterの `length<=6` はempty payloadだけを指す。その場合ERRD0/空文字/SQLSTATE null等が合成される一方、SQLCode getterには空判定が無く隣接CPを読み得る。nativeは欠落を0/code成功としない。非empty短形1..135の意味は未確認で、typed full getterを開かないUnsupportedShortとして元rawを保持する
+- fullは136以上と未知tailを保持。ERRMLの負値とchecked18+lenのpayload外spanを拒否する。Source getterに最大70を検査する処理は無く、標準field間の重なりや拡張版の普遍的上限は今回未確認なので、70byte制限やSQLCABC固定等号を類推で足さない。payload+8のwordは観測上136だが、拡張長の規則は未確認
+- reply3801はempty又はCCSID u16＋残り全encoded message ID。3802/3803はempty又はCCSID u16＋opaque2byte＋残り全encoded text。Sourceはその2byteを長さ検査に使わないことを独立sentinelで確認した。nativeは長さと決めず保存する。emptyをSourceの文字列「0」へ置換せずNoDataにする
+- SQLCA列は複数を保存する。host class/signed RCとSQLCode/SQLSTATE/ERRD、message、主row/formatを別に保持し、SQLSTATE内容や外部文字列は暗黙format/causeへ出さない。SQLSTATEの明示変換はexact5 ASCII英大文字/数字だけをtypedとして認め、警告/EOF/実行成功の判断はconsumerへ残す
+
+`verification/source-diagnostic-layout-pure.json`は新規JVM2回、nonzero origins7/181、signed数値・ERRML・state converter・WARN5・empty跨ぎ・空message sentinel・SQLCA重複・text opaque prefixを独立入力で照合した。`verification/source-diagnostic-layout-live.json`は新規Source接続2回、認証後のRAM-only同stream tapでread-only定数正常/定数演算mapping警告/構文エラーの別経路を観測し、後続VALUES42/local closeも成功した。全観測SQLCAはpayload136、内部word136、ERRMLは20/48/8/58byteだった。raw/text/identifier/digestは保存していない。socket login/read10秒・process90秒で、途中異常なら追加runを始めないcollector。Cargo/通常テスト/GUIとの同時実行無し。処理時間やnative実行/全host版を確認したという意味ではない。

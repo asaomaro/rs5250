@@ -1,0 +1,95 @@
+{
+  "scope": "Final T4 native Windows MSVC package after R1 physical policy/state work fixes; no native SQL/live/workspace/GUI claim",
+  "baseline": "6ab7eef",
+  "default": {
+    "binaries": 54,
+    "passed": 408,
+    "failed": 0,
+    "ignored": 0
+  },
+  "client": {
+    "binaries": 56,
+    "passed": 558,
+    "failed": 0,
+    "ignored": 0
+  },
+  "doc": {
+    "binaries": 1,
+    "passed": 33,
+    "failed": 0,
+    "ignored": 0
+  },
+  "compiled_nodefree_replay": {
+    "binaries": 56,
+    "passed": 558,
+    "failed": 0,
+    "ignored": 0,
+    "node_tools_unavailable": true
+  },
+  "client_examples_build_exit": 0,
+  "client_all_targets_clippy_exit": 0,
+  "stages": [
+    {
+      "stage": "build",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "build",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "default",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "default",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "client",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "client",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "clippy",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "clippy",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "doc",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "doc",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "nodefree",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "nodefree_replay",
+        "binaries": 56,
+        "exit": 0,
+        "node_tools_unavailable": true
+      },
+      "ok": true
+    }
+  ]
+}

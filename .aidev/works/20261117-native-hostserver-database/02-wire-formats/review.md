@@ -13,3 +13,9 @@
 - T3 R1: should1 — owner課金oracleはtext.charge()自身とcapacity＋ENTRYだけに依存し、SqlText inline header無課金を反証しなかった。size_of::<SqlText>()を含む独立期待値へ強化する — 根拠: tests/database_request.rs::owned_retention_actual_capacity_redaction_and_atomic_output / D12 [conv:verify-by-mutation]
 - T3 R2: CHECK ok / FINDINGS 0。current RowBytes再検査とframeを十分にした新policy oracle、SqlText sizeof＋actualcapacity＋ENTRYの独立期待値を含む全T3差分を再点検した。rootは両不正を含む18意味変異のruntime失敗/完全復元を別に確認した
 - T3 root一次最終照合: commit/rollback/cancelへ同じORSを使う初稿を、actual Sourceの82/80/80へ訂正し操作別oracleを追加。R2後の最小差分なのでR3を作らず正式60 reviewの独立確認へ明示引継ぎ — 根拠: 親F48 / D17 [conv:-]
+
+- T4 R1: must1 — DiagnosticReply::parseで旧policyのenvelopeを渡すと現在のFrame/Expanded/Row capを再検査しなかった。索引確保前のphysical cap照合と別policy拒否テストを追加する — 根拠: database/diagnostic.rs::DiagnosticReply::parse / 親design「予算・秘密と異常系」[conv:-]
+- T4 R1: must1 — SQLSTATE検証は不正な非ASCIIが15byteへ展開される場合を含まず固定40workとした。decoded_len事前照合又は最大出力量の課金と、境界work/非ASCII展開oracleを追加する — 根拠: database/diagnostic.rs::validate_sqlca / strict::StrictCodec::decode_into [conv:-]
+- T4 root oracle: 初稿のOperationWork1は初回countだけで失敗するため後続pass無課金を反証しなかった。利用可能7/27/28（初期work1を含む設定8/28/29）へ強化し、元の不正を含む18変異をrootがruntime失敗/完全復元で確認した — 根拠: D21 / verification/t4-mutations.json [conv:verify-by-mutation]
+- T4 R2: CHECK ok / FINDINGS 0。current physical cap再検査、不正stateのcount先行拒否、初期workを独立に含めた後続変換pass oracleを含む全T4差分を再点検した。rootのSource/pure/live/両OSは別証拠であり、正式60 reviewを代替しない
+- T4 root lint補正: R2後のLinux Clippyが3801/2/3 OR patternを拒否したため、同じ集合のinclusive rangeへ1行変更。R3を作らず正式60 reviewへ明示引継ぎ、初回失敗receiptを別保存し最終検証を再実行する — 根拠: D22 / verification/t4-before-lint-correction-linux.json [conv:-]

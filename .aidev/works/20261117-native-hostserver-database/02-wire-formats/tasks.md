@@ -40,7 +40,7 @@ rootはsource固定中に意味変異を直列で適用し、runtime失敗と完
       対象: 新規`database/request.rs`と必要時request配下、T1 plan/T2属性型、既存StrictCodecと`tests/numeric_allocation.rs`のobserver再利用 — 親research A8/A9/F2/F6/F8/F19/F32/F37/F38、actual DBSQLRequestDS/DBSQLRPBDS/DBSQLDescriptorDS、architecture C3
       依存: T1, T2
       AC: AC1, AC2, AC5, AC6
-- [ ] T4: SQLCA/full・既知short・host class/signed RC、SQLSTATE/ERRD、message/警告とunknownの順序付き有界diagnostic owner/parserを実装する。外部文字/SQLSTATE/causeを暗黙表示せず、主dataと診断を併記できる形にする
+- [x] T4: SQLCA/full・既知short・host class/signed RC、SQLSTATE/ERRD、message/警告とunknownの順序付き有界diagnostic owner/parserを実装する。外部文字/SQLSTATE/causeを暗黙表示せず、主dataと診断を併記できる形にする
       対象: 新規`database/diagnostic.rs`、T1 envelope/T2変換context — 親research A8/F3/F9/F19/F27/F32/F37、actual DBReplySQLCA/DBBaseReplyDS.parse、architecture C3
       依存: T1, T2
       AC: AC1, AC2, AC6

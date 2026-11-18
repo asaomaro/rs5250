@@ -1,0 +1,57 @@
+{
+  "scope": "Source SQLCA and message pure fixtures at nonzero origin; not native/live validation",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": {
+        "ok": true,
+        "network_used": false,
+        "nonzero_origins": [
+          7,
+          181
+        ],
+        "full_minimum_payload_for_accessed_fields": 136,
+        "constructor_length_is_inclusive_cp": true,
+        "signed_sqlcode_errd": true,
+        "errml_is_signed_i16": true,
+        "state_uses_explicit_server_converter": true,
+        "warn5_preserves_raw_byte": true,
+        "empty_source_sqlcode_reads_outside_cp": true,
+        "empty_source_other_fields_are_synthesized": true,
+        "late_source_errp_loses_present_bytes": true,
+        "empty_messages_source_sentinel_zero": true,
+        "duplicate_sqlca_preserved": true,
+        "message_text_two_bytes_ignored_by_source": true,
+        "native_sql_verified": false
+      }
+    },
+    {
+      "fresh_run": 2,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": {
+        "ok": true,
+        "network_used": false,
+        "nonzero_origins": [
+          7,
+          181
+        ],
+        "full_minimum_payload_for_accessed_fields": 136,
+        "constructor_length_is_inclusive_cp": true,
+        "signed_sqlcode_errd": true,
+        "errml_is_signed_i16": true,
+        "state_uses_explicit_server_converter": true,
+        "warn5_preserves_raw_byte": true,
+        "empty_source_sqlcode_reads_outside_cp": true,
+        "empty_source_other_fields_are_synthesized": true,
+        "late_source_errp_loses_present_bytes": true,
+        "empty_messages_source_sentinel_zero": true,
+        "duplicate_sqlca_preserved": true,
+        "message_text_two_bytes_ignored_by_source": true,
+        "native_sql_verified": false
+      }
+    }
+  ]
+}

@@ -119,3 +119,34 @@
 - 証拠: verification/t3-{linux,windows,mutations}.json。最終bitmap訂正後の両OS default395/client545/doc30、Node無し各545（55binary）、examples/clippy/fmt成功。20意味変異はすべてruntime失敗しsource完全復元を確認した
 - 決定: T3を完了としてstrict/明示stage/秘密scan/local commit/clean後にT4へ進む。R1 must1/should1を修正しR2は0件。D17のR2後bitmap差分は正式60 reviewへ独立確認を引き継ぐ。上限増加やR3で迂回しない
 - 影響: Source pure2freshとnative synthetic成功はnative SQL実接続・transaction効果・cancel完了・Windows GUIの証拠ではない。これらの未完了境界を保持し、02全9task後の正式coding/test/reviewと全体移行を継続する
+
+## D19: T4は診断を主dataと併存するsecret raw ownerとして実装する
+
+- 根拠: 親F49のactual SQLCA/message原典・独立pure2fresh・正常/警告/構文エラーの実機2fresh。SQLCA基点/空形/Source合成値/複数診断を確認し、未知shortやmessage opaque prefixの意味は未確認のまま閉じる
+- 決定: DiagnosticReplyは既存envelopeを消費し、同ledgerのsizeof＋actualcapacity＋entryを課金した順序付き索引だけを持つ。Empty/Full/UnsupportedShortとNoDataを明示し、fullのspan/signed長を先検査する。SQLSTATE/本文はexplicit borrow/strict caller-buffer変換だけで、閉じたlocal errorへ外部causeを入れない
+- 影響: 主data・unknown/duplicate/tailとhost class/signed RCを保持し、warning/EOF/update count/Readyの高位判定は03へ残す。authorは内部実装3fileのみ、rootがSource/live/Cargo/fmt/両OS/変異/承認/コミットを担う。T3のR2後差分D17は正式60 reviewの確認対象として維持する
+
+## D20: T4 R1の現在policyと不正SQLSTATE変換workを修正する
+
+- 事実: 初稿Linux targeted15lib/10diagnosticは成功したが、独立R1はmust2。現在physical capの再照合漏れと、不正非ASCII stateがUTF8へ展開される時の変換work不足を指摘した。CLI report2を修正前に記録した
+- 決定: DiagnosticReplyの索引確保前にcurrent backing capを検査し、stateのcount/厳密5byte検査/emitを送信前と同じく段階的に課金する。別policy/不正展開/拒否原子性を独立oracleにする
+- 影響: authorは同3fileの最小修正で再凍結し、rootが該当不正を再導入したruntime失敗・復元後通常/両OSとR2を確認する。初稿成功を修正後へ補完せず、parentのnative SQL/GUI統合は別に残す
+
+## D21: T4の独立予算oracleと反証を分けて記録する
+
+- 根拠: R1修正ではparse全rawのcurrent physical capを最初に照合し、非ASCII stateはcount後exact5拒否してscratch/emitへ進まなくした。別のroot観点では初稿text変換試験のOperationWork1が初回countしか見ないため、後続passの無課金を反証しなかった
+- 決定: root観点はR1 findings2へ混ぜず、初期work1を明示して利用可能7/27/28（設定8/28/29）のoracleを追加する。前2は最初の7byte count通過後にLimit/出力不変、28だけが成功する。初稿・修正後targeted・18意味変異をscope別receiptへ残す
+- 影響: R1の2不正と後続pass無課金を含む全18変異がruntime失敗しsource完全復元した。R2はこの最終diffを独立点検し、rootは復元後Linux/Windows full/Node無しを行う。native SQL/GUIや全移行の成功へ読み替えない
+
+## D22: T4のClippy range構文指摘をR2後の同値修正として記録する
+
+- 事実: final Linux default408/client558は成功したが、Clippy -D warningsが連続3値のOR patternをmanual_range_patternsとして拒否した。初回matrixの失敗と既存18変異receiptをverification/t4-before-lint-correction-*へ保持する
+- 決定: message dispatchの3801|3802|3803を同じ集合3801..=3803へ置き換える。lint抑制を足さず、rootが最終18変異/復元後Linux/Windowsを再実行する
+- 影響: delegated R2の0件へ修正を遡及せず、この1行構文同値差分は正式60 reviewへ引き継ぐ。R3や上限増加を作らない。product意味/公開APIを変えず、初回Clippy失敗を成功で上書きしない
+
+## D23: T4最終両OS証拠を確定しlocal commit後T5へ進む
+
+- 証拠: verification/t4-{linux,windows,mutations}.json。両OS default408/client558/doc33、Node無し各558（56binary）、examples/clippy/fmt成功。最終18変異はruntime失敗/完全復元を確認し、初回Clippy失敗は別receiptへ保持した
+- 記録補正: rootのscratch receipt collectorをT3から複製した際、保存先だけT3のままで一時上書きした。T3 receiptをHEAD原文とbyte同一に復元しgit diff0を確認、collectorをT4保存先へ修正して現在の実行logからT4 receiptを再生成した。コード/テスト結果は変更していない
+- 決定: R1 must2を修正しR2は0件。R2後の1行同値lint修正D22は正式60 reviewへ引き継ぎ、T4をチェックしてstrict/明示stage/秘密scan/local commit/clean後T5へ進む。R3や上限増加は作らない
+- 影響: Source pure/live2freshとnative syntheticのscopeを分け、native SQL接続・GUI・全移行の未完了を保持する。子02全9task後の正式coding/test/reviewと親統合は引き続き必要
