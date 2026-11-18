@@ -49,7 +49,7 @@ ACの参照元は親の `../requirements.md`。各タスクの試験は変更と
       対象: `client/database/{lob,cleanup,fetch,registry}.rs`、`database/lob.rs::LobRequest` — 親research F15/F30/F31/F33/F60/F67、architecture C5/C6
       依存: T5
       AC: AC1, AC4, AC6
-- [ ] T7: TextReaderを有界readと逐次decodeに結線する。同codecとunit、進行・EOF、decode失敗の分類、親の失効を検査し、後続の公開検証へAPIと未確認範囲を引き渡す
+- [x] T7: TextReaderを有界readと逐次decodeに結線する。同codecとunit、進行・EOF、decode失敗の分類、親の失効を検査し、後続の公開検証へAPIと未確認範囲を引き渡す
       対象: `client/database/lob.rs`、`ebcdic::strict_stream` — 親research F16/F17/F20/F31/F60、architecture C4/C6
       依存: T1, T6
       AC: AC3, AC4, AC6

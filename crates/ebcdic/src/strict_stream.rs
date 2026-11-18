@@ -29,6 +29,13 @@ impl StrictStreamDecoder {
             .map(|(_, count)| count)
     }
 
+    /// Count a final chunk only if it also completes the carried character and shift state.
+    pub fn decoded_len_final(&self, bytes: &[u8]) -> Result<usize, StrictError> {
+        let (next, count) = self.state.walk(self.codec.kind, bytes, |_| {})?;
+        next.complete(self.codec.kind)?;
+        Ok(count)
+    }
+
     /// Decode into caller storage, committing neither output nor state on a failed chunk.
     pub fn decode_into(&mut self, bytes: &[u8], out: &mut [u8]) -> Result<usize, StrictError> {
         let count = self.decoded_len(bytes)?;

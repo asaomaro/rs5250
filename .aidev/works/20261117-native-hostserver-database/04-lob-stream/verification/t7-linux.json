@@ -1,0 +1,62 @@
+[
+  {
+    "stage": "ebcdic",
+    "exit": 0,
+    "binaries": 6,
+    "passed": 32,
+    "failed": 0,
+    "ignored": 0
+  },
+  {
+    "stage": "ebcdic-clippy",
+    "exit": 0
+  },
+  {
+    "stage": "build",
+    "exit": 0
+  },
+  {
+    "stage": "default",
+    "exit": 0,
+    "binaries": 60,
+    "passed": 544,
+    "failed": 0,
+    "ignored": 0
+  },
+  {
+    "stage": "client",
+    "exit": 0,
+    "binaries": 62,
+    "passed": 836,
+    "failed": 0,
+    "ignored": 0
+  },
+  {
+    "stage": "clippy",
+    "exit": 0
+  },
+  {
+    "stage": "doc",
+    "exit": 0,
+    "binaries": 1,
+    "passed": 49,
+    "failed": 0,
+    "ignored": 0
+  },
+  {
+    "stage": "client-doc",
+    "exit": 0,
+    "binaries": 1,
+    "passed": 70,
+    "failed": 0,
+    "ignored": 0
+  },
+  {
+    "stage": "compiled_nodefree_replay",
+    "binaries": 68,
+    "passed": 868,
+    "failed": 0,
+    "ignored": 0,
+    "node_tools_unavailable": true
+  }
+]

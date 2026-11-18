@@ -105,6 +105,11 @@ impl RawRegionBuilder {
     pub(crate) fn as_mut_slice(&mut self) -> &mut [u8] {
         &mut self.storage
     }
+    /// Allow a consumer to apply its tighter value cap before populating the buffer.
+    #[cfg(feature = "client")]
+    pub(crate) fn backing_capacity(&self) -> usize {
+        self.storage.capacity()
+    }
     /// Seal a fully populated allocation without copying its contents.
     pub(crate) fn finish(mut self) -> RawRegion {
         let length = self.storage.len();

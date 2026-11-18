@@ -25,8 +25,8 @@ pub use execute::{
 };
 pub use fetch::{FetchBatch, FetchFailure, FetchState, NextResult, PendingFetch, ResultCell};
 pub use lob::{
-    InputLobToken, LobLengthResult, LobReadResult, LobTokenRef, LobWriteFailure, LobWriteResult,
-    OutputLobToken,
+    InputLobToken, LobLengthResult, LobReadResult, LobTextChunk, LobTokenRef, LobWriteFailure,
+    LobWriteResult, OutputLobToken, TextReader,
 };
 pub use options::DatabaseOptions;
 pub use result::{ExecutionToken, ResultToken};

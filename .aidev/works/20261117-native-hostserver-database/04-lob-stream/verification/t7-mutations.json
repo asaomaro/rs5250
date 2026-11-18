@@ -1,0 +1,50 @@
+[
+  {
+    "mutation": "finish_on_empty_text",
+    "test": "text_reader_decodes_split_sequences_with_actual_lob_units",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "restart_source_position_each_read",
+    "test": "text_reader_decodes_split_sequences_with_actual_lob_units",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "use_byte_offsets_for_graphic_source",
+    "test": "text_reader_decodes_split_sequences_with_actual_lob_units",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "guess_unknown_source_ccsid",
+    "test": "text_output_uses_the_value_cap_and_unknown_codecs_or_binary_fail_before_send",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "treat_partial_final_chunk_as_valid",
+    "test": "incomplete_text_end_keeps_raw_reply_diagnostics_and_retires_the_reader",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "apply_expanded_cap_instead_of_value_cap",
+    "test": "text_output_uses_the_value_cap_and_unknown_codecs_or_binary_fail_before_send",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "lose_raw_diagnostics_on_text_error",
+    "test": "incomplete_text_end_keeps_raw_reply_diagnostics_and_retires_the_reader",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "leave_socket_open_after_decode_overrun",
+    "test": "text_output_uses_the_value_cap_and_unknown_codecs_or_binary_fail_before_send",
+    "runtime_failure": true,
+    "source_restored": true
+  }
+]

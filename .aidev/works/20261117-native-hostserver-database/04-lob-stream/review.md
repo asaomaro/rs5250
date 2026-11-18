@@ -56,3 +56,15 @@ CHECK: ok
 FINDINGS: 0
 
 同じhandle hintを持つ別markerからの再発行防止と、解放手順の所有元・返信証拠・未解決時の物理閉鎖を独立再点検しました。
+
+### T7 R1
+
+- [must] 受信後のValueBytes・保持・作業量上限超過も文字内容の不正と同様にReadyへ分類していた。文字内容のInvalidValue／MappingErrorだけは既に検査済みのraw会話を保持できる。上限・期限超過や内部エラーはraw診断を保持して実socketを閉じるよう修正し、DB所有中にpeer側でEOFを確認する回帰を更新した — 根拠: client/database/lob/text.rs::decode_failure、親design「予算・秘密と異常系」 [conv:-]
+
+
+### T7 R2
+
+CHECK: ok
+FINDINGS: 0
+
+受信後の予算／期限超過を検知した分岐から証拠保持と実socket閉鎖へ到達すること、文字内容だけの変換エラーがdevice側のraw所有を保つことを再点検しました。

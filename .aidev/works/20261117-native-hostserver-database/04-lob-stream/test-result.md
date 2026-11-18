@@ -83,3 +83,14 @@ LinuxとWindowsネイティブMSVCでhostserverのdefault各544件、client各83
 ホストが閉じたと確認したcursorの出力locatorに限り、1819のclass2/RC-816をKnownGoneとして記録しました。生きたcursorの同応答と、閉鎖後でも別の拒否は未解決として会話を閉じます。先行freeの肯定応答のあと、未知CPを含む次stepで失敗した場合、先行応答、失敗側の診断、未着手手順と未回収資源を保持し、peerのEOFを確認しました。独立点検R1の再発行指摘1件は修正し、R2は指摘0件。8件の意味変異を実行時失敗で捕捉し、完全復元後に行列を実行しました。証跡は `verification/t6-linux.json`、`verification/t6-windows.json`、`verification/t6-mutations.json` です。
 
 実ホストでの根拠はSourceの条件付き観測F30/F31/F33です。ネイティブのfreeと、ホスト自身が閉じたcursorの同じ応答、V6R1未満での親とlocatorの動作は新たに実機確認していません。
+
+
+## T7. 逐次文字読み取り
+
+LinuxとWindowsネイティブMSVCでEBCDIC各32件、hostserverのdefault各544件、client各836件、ドキュメント各49件とclientドキュメント各70件が成功しました。Node.jsの無いPATHで両パッケージのテスト68本、868件を各OSで直接再実行しました。client examples、各パッケージのClippy、fmt checkも成功しました。
+
+CLOBのUTF-8/SBCS/mixed EBCDICと、DBCLOBの明示UTF-16/pure DBCSを検査しました。UTF-8が3片、サロゲートペアが2片、シフトとDBCS対が複数片に分かれるTCP返信で、文字が出ない片もraw位置は進み、現在長に達し、変換状態が閉じたときだけ終了しました。終端後の呼び出し、単位違い、BLOBと未対応CCSID、別会話、親解放後から追加要求が出ないことを確認しました。入力の未知CCSID拒否の初稿fixtureは65535でbinary扱いだったため、明示819を使うfixtureへ訂正しました。
+
+未完文字・未完シフトはraw応答の診断を残し、readerを終了させても別のraw照会は可能です。受信後のUTF-8出力サイズ上限超過は診断を保持して実socketを閉じ、DB所有中にpeerでEOFを観測しました。独立点検R1の1件を修正し、R2は指摘0件。8件の意味変異で実行時失敗を確認し、完全復元後に通常検証しました。証跡は `verification/t7-linux.json`、`verification/t7-windows.json`、`verification/t7-mutations.json` です。
+
+変換結果は合成peerとdecoderの証拠です。現ホストへのnative TextReader、別実機のCCSID、トランザクション境界でのLOCの継続は未確認です。

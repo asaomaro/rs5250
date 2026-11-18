@@ -21,7 +21,9 @@ use crate::{
 };
 use std::{fmt, mem::size_of};
 
+mod text;
 mod write;
+pub use text::{LobTextChunk, TextReader};
 pub use write::{LobWriteFailure, LobWriteResult};
 
 /// An input locator belongs to one prepared statement and marker.
@@ -113,6 +115,19 @@ struct Chunk {
     record: Option<usize>,
 }
 
+impl Chunk {
+    const fn end(self, current: LobLength) -> bool {
+        self.next.units() == current.units()
+    }
+
+    fn bytes(self, reply: &LobReply) -> &[u8] {
+        self.record
+            .and_then(|index| reply.record(index))
+            .and_then(|record| record.body())
+            .unwrap_or(&[])
+    }
+}
+
 /// An admitted bounded raw chunk, with its next position and the server's current length.
 pub struct LobReadResult {
     current: LobLength,
@@ -141,15 +156,11 @@ impl LobReadResult {
     }
     /// End is established by the current length, independently of a short chunk.
     pub const fn end(&self) -> bool {
-        self.chunk.next.units() == self.current.units()
+        self.chunk.end(self.current)
     }
     /// Borrow only the checked body, without copying or converting it.
     pub fn bytes(&self) -> &[u8] {
-        self.chunk
-            .record
-            .and_then(|index| self.reply.record(index))
-            .and_then(|record| record.body())
-            .unwrap_or(&[])
+        self.chunk.bytes(&self.reply)
     }
     /// Borrow the reply diagnostics explicitly.
     pub fn diagnostics(&self) -> &DiagnosticReply {
@@ -180,11 +191,6 @@ struct ReadBody {
     chunk: Option<Chunk>,
     reply: LobReply,
     diagnostics: DiagnosticReply,
-}
-
-struct ReadReceipt {
-    body: ReadBody,
-    lease: RetentionLease,
 }
 
 impl Database {
@@ -234,12 +240,14 @@ impl Database {
         token: LobTokenRef<'_>,
         deadline: Deadline,
     ) -> std::result::Result<LobLengthResult, DatabaseFailure> {
-        let receipt = self.lob_read(token, ReadRequest::Length, deadline).await?;
-        Ok(LobLengthResult {
-            current: receipt.body.current,
-            diagnostics: receipt.body.diagnostics,
-            _lease: receipt.lease,
+        self.lob_read(token, ReadRequest::Length, deadline, |body, lease, _, _| {
+            Ok(LobLengthResult {
+                current: body.current,
+                diagnostics: body.diagnostics,
+                _lease: lease,
+            })
         })
+        .await
     }
 
     /// Read one positive bounded range. The returned body may end before the requested range.
@@ -249,29 +257,40 @@ impl Database {
         range: LobRange,
         deadline: Deadline,
     ) -> std::result::Result<LobReadResult, DatabaseFailure> {
-        let receipt = self
-            .lob_read(token, ReadRequest::Chunk(range), deadline)
-            .await?;
-        Ok(LobReadResult {
-            current: receipt.body.current,
-            chunk: receipt.body.chunk.expect("validated chunk response"),
-            reply: receipt.body.reply,
-            diagnostics: receipt.body.diagnostics,
-            _lease: receipt.lease,
-        })
+        self.lob_read(
+            token,
+            ReadRequest::Chunk(range),
+            deadline,
+            |body, lease, _, _| {
+                Ok(LobReadResult {
+                    current: body.current,
+                    chunk: body.chunk.expect("validated chunk response"),
+                    reply: body.reply,
+                    diagnostics: body.diagnostics,
+                    _lease: lease,
+                })
+            },
+        )
+        .await
     }
 
-    async fn lob_read(
+    /// A typed consumer shares the checked read and pays for its conversion before releasing the operation.
+    async fn lob_read<T>(
         &mut self,
         token: LobTokenRef<'_>,
         request: ReadRequest,
         deadline: Deadline,
-    ) -> std::result::Result<ReadReceipt, DatabaseFailure> {
-        let (stage, owner_size) = match request {
-            ReadRequest::Length | ReadRequest::ConfirmWrite { .. } => {
-                (DatabaseStage::LobLength, size_of::<LobLengthResult>())
-            }
-            ReadRequest::Chunk(_) => (DatabaseStage::LobRead, size_of::<LobReadResult>()),
+        finish: impl FnOnce(
+            ReadBody,
+            RetentionLease,
+            &RetainedLedger,
+            &mut OperationWork<'_>,
+        ) -> std::result::Result<T, DatabaseFailure>,
+    ) -> std::result::Result<T, DatabaseFailure> {
+        let owner_size = size_of::<T>();
+        let stage = match request {
+            ReadRequest::Length | ReadRequest::ConfirmWrite { .. } => DatabaseStage::LobLength,
+            ReadRequest::Chunk(_) => DatabaseStage::LobRead,
         };
         let phase = Phase::DatabaseExchange;
         if !self.framed.is_open() {
@@ -340,7 +359,13 @@ impl Database {
             work,
         )
         .await?;
-        Ok(ReadReceipt { body, lease })
+        let result = finish(body, lease, ledger, work);
+        if let Err(error) = &result
+            && error.connection_state() == super::ConversationState::Closed
+        {
+            self.framed.abort();
+        }
+        result
     }
 }
 

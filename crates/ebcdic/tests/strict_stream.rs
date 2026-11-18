@@ -163,3 +163,29 @@ fn an_invalid_utf8_continuation_is_rejected_before_the_scalar_is_complete() {
     assert_eq!(&output, "\u{800}".as_bytes());
     assert_eq!(stream.finish(), Ok(()));
 }
+
+#[test]
+fn final_measurement_rejects_a_partial_suffix_without_consuming_carried_bytes() {
+    let mut utf8 = decoder(1208);
+    assert_eq!(utf8.decode_into(&[0xe3], &mut []), Ok(0));
+    assert_eq!(
+        utf8.decoded_len_final(&[0x81]),
+        Err(StrictError::InvalidText)
+    );
+    assert_eq!(utf8.decoded_len_final(&[0x81, 0x82]), Ok(3));
+    let mut output = [0; 3];
+    assert_eq!(utf8.decode_into(&[0x81, 0x82], &mut output), Ok(3));
+    assert_eq!(&output, "あ".as_bytes());
+    utf8.finish().unwrap();
+
+    let mut mixed = decoder(930);
+    assert_eq!(mixed.decode_into(&[0x0e], &mut []), Ok(0));
+    assert_eq!(
+        mixed.decoded_len_final(&[0x45, 0x41]),
+        Err(StrictError::InvalidText)
+    );
+    assert_eq!(mixed.decoded_len_final(&[0x45, 0x41, 0x0f]), Ok(3));
+    assert_eq!(mixed.decode_into(&[0x45, 0x41, 0x0f], &mut output), Ok(3));
+    assert_eq!(&output, "一".as_bytes());
+    mixed.finish().unwrap();
+}

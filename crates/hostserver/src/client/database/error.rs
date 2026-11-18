@@ -29,6 +29,8 @@ pub enum DatabaseStage {
     LobWrite,
     LobWriteLength,
     LobFree,
+    LobTextOpen,
+    LobTextDecode,
     ExecuteInput,
     Descriptor,
     Execute,
@@ -214,6 +216,18 @@ impl DatabaseFailure {
             remote: RemoteCleanup::NotAttempted,
         };
         failure
+    }
+    /// A validated raw read can complete even when producing a typed value fails locally.
+    pub(super) fn ready_reply(
+        cause: DatabaseFailureCause,
+        stage: DatabaseStage,
+        diagnostics: DiagnosticReply,
+    ) -> Self {
+        let mut failure = Self::ready_input(cause, stage);
+        failure.delivery = Delivery::ReplyReceived;
+        failure.completion = BusinessCompletion::Completed;
+        failure.completed_exchanges = 1;
+        failure.with_diagnostics(Some(diagnostics))
     }
     /// A local execution refusal has no reserved owner or wire attempt.
     pub(super) fn execute_input(kind: DatabaseErrorKind) -> Self {

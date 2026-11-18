@@ -52,3 +52,10 @@ JDLobLocator.freeとF15/F30/F31/F60を根拠に、確認したDatabase属性のV
 先に確認した閉鎖状態を持つ出力cursorとclass2/RC-816の組み合わせはKnownGoneにする。実機F30の操作はSourceによる明示result closeであり、ホスト起点のcursor closeは通常テストにおける合成条件である。他の負応答、未確認の親状態、矛盾する診断は別の肯定応答へ変換しない。一部が確定しても、次の手順が不明なら接続を閉じ、先行証拠とまだ回収していないownerを保持する。
 
 確認済みfreeでlocator slotの世代を進める。以前のinput handleが残るprepared metadataからは、元markerと同じhandleを指す別markerの両方で再発行を拒否する。履歴はstatementの有界ownerで、解放候補の参照を操作予算に計上する。
+
+
+## D8. raw位置、Unicode出力、会話の状態を別々に確定する
+
+AS400JDBCClobLocator.getCharacterStream、ConvTableReaderとF17/F28/F60を根拠に、tokenのmetadataにあるCCSIDとwire unitで先頭から順に読む。変換結果が空でも実受信量に従い、終端はraw位置と報告現在長の一致およびdecoder carry／shiftの完結を要する。TextReaderはborrowした同一世代を各wire readで照合し、BLOB／未対応CCSIDを開かない。
+
+同じread budgetで入力の複数走査、UTF-8変換、ゼロ化する出力容量と返信診断を計上する。final測定の段階でcarryとshift状態を検査する。文字内容だけが不正な場合はreaderを失効し、検査済みrawの診断と会話を保つ。受信後の上限・期限または内部エラーは診断ありの閉鎖とし、同じsocketで後続要求を送らない。実機の全CCSIDとホスト間の差は未検証として次へ渡す。
