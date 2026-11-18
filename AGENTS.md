@@ -48,4 +48,5 @@
 
 - Native programのconsumer/probe/harness手順は`docs/reference/native-hostserver-program.md`。`hostserver_program_probe --self-check`と`pcml_native`はNode無しPATHのpure準備検査で、stdin/runtime/network/実ホスト成功を主張しない。program probeは`client` featureでexamples事前buildする。smokeの事前build変更は`.aidev/config.yml`とこの規約を同時に同期する
 - `python3 -I scripts/tests/test_hostserver_program_live.py`はstdlibの合成child試験。Windowsはnative Windows Pythonで同じ試験を実行し、Windows probeをWSL Pythonのkill relayで管理しない。アプリにはPython依存を追加しない。harnessは明示env provider、同OS trusted binary、有界stdin/出力/期限/子所有、完全JSON/exitを検査し、失敗で反復や別接続cleanupを始めない
+- Databaseの検証手順は `docs/reference/native-hostserver-database.md`。同じclient examplesの事前ビルドでSQL probeを生成する。smokeにはNode無しPATHのSQL self-check、stdlib契約試験、コンパイル済みprobeを用いる合成TCP loopbackを含める。実ホストとの接続、SQL実行、GUIの結果はそれぞれ実測を記録する
 - Source/Linux/Windowsの2fresh安全live、全workspace/必要examples/Node無し、Windows launcher/GUIの親統合は`.aidev/works/20261116-native-hostserver-program/integration-checklist.md`へ証拠と共に記録する。子単独の合成結果、過去snapshot、異なるjob間の値を実機成功へ補完せず、秘密/raw/実識別子/digestは記録しない

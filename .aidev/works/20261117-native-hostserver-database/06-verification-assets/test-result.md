@@ -50,3 +50,10 @@ LinuxとWindowsネイティブでNode.jsをPATHから外し、既存Programハ�
 Rustの失敗コード・phase・delivery・シナリオ・入出力上限をハーネスと照合しました。LinuxとWindowsネイティブで、Node.jsの無いPATHからProgramハーネス21件、SQLハーネス11件と合成TCP peer 12件が各OSで通過しました。RustのバイナリはT4のものを使用しました。合成peerが一時表の作成または削除を肯定した後の解放応答を送らない2ケースを追加し、先に確認した状態と未完了の操作数を別々に返すことを確認しました。
 
 重複JSONキー、上限とその1バイト超過、負数と真偽値の操作数、終了コードとの不一致、秘密が混入した不正UTF-8の発行拒否を確認しました。正当な作成確認を捨てる変更、操作数と状態の照合省略、重複キーの許容、終了照合の省略、容量上限の変更を検出し、該当ソースを完全復元しました。独立点検1件は修正後に再点検し、指摘0件です。証跡は `verification/t6-linux.json`、`verification/t6-windows.json`、`verification/t6-mutations.json` です。
+
+
+## T7. 公開手順と起動検証
+
+Linuxでは固定オフライン依存でworkspace、SCS examples、hostserver client examplesを事前ビルドし、専用Xvfbでaidev smokeの8コマンドが通過しました。WindowsはネイティブMSVCでclient examplesを事前ビルドし、Node.jsをPATHから外した状態でSQL self-check、Programの21件、SQLハーネスの11件、合成TCPの12件を確認しました。独立点検の指摘に従ってトランザクション前の資源解放を文書に記載し、再点検は指摘0件でした。
+
+Pythonは通常検証と実ホスト検証のツールです。子の確認には実ホストを使いませんでした。結果は `verification/t7-linux.json`、`verification/t7-windows.json` に記録しました。

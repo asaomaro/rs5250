@@ -1,0 +1,14 @@
+{
+  "platform": "linux",
+  "client_examples_build": true,
+  "node_tools_unavailable": true,
+  "sql_self_check": true,
+  "sql_self_check_network": false,
+  "program_harness": 21,
+  "sql_harness": 11,
+  "sql_loopback": 12,
+  "smoke_commands_passed": 8,
+  "display": "owned_xvfb",
+  "workspace_build": true,
+  "scs_examples_build": true
+}

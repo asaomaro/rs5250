@@ -63,3 +63,18 @@ CHECK: ok
 FINDINGS: 0
 
 作成と削除の肯定後に解放応答を失った場合の確認状態、操作数、ハーネスの受理を再点検しました。
+
+
+### T7 R1
+
+CHECK: findings
+FINDINGS: 1
+
+- [should] トランザクション境界の資源解放と再準備を公開手順に追記。
+
+### T7 R2
+
+CHECK: ok
+FINDINGS: 0
+
+事前ビルド、Linux/Windowsの検証入口、実機設定、境界後の資源寿命、未確認の範囲を再点検しました。

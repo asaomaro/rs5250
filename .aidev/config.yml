@@ -4,5 +4,8 @@ smokeCommands:
   - /usr/bin/env PATH=/no-node-runtime target/debug/examples/pcml_native
   - /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_program_probe --self-check
   - /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_program_live.py
+  - /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_database_probe --self-check
+  - /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_database_live.py
+  - /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_database_probe.py target/debug/examples/hostserver_database_probe
   - /usr/bin/python3 scripts/scs-html-native.py --fixture-binary target/debug/examples/scs_html_fixture
 tracker: none

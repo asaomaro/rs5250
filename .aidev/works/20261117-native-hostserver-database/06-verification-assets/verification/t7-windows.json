@@ -1,0 +1,12 @@
+{
+  "platform": "windows",
+  "client_examples_build": true,
+  "node_tools_unavailable": true,
+  "sql_self_check": true,
+  "sql_self_check_network": false,
+  "program_harness": 21,
+  "sql_harness": 11,
+  "sql_loopback": 12,
+  "compiler": "msvc",
+  "native_python": true
+}
