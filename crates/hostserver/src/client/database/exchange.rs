@@ -40,7 +40,7 @@ use crate::{
     database::{
         attributes::{
             Attribute, AttributeReply, AttributeRequest, AttributeTarget, ClientSupport,
-            CommitmentControl, CompressionMode, Vrm,
+            CompressionMode, Vrm,
         },
         diagnostic::{DiagnosticRef, DiagnosticReply, SqlcaShape},
         error::{DatabaseErrorKind as Kind, Result},
@@ -320,13 +320,7 @@ fn validate_attributes(attributes: &AttributeReply, options: &DatabaseOptions) -
         | (u32::from(version.release) << 8)
         | u32::from(version.modification);
     validate_version(packed, options.extended_formats())?;
-    let expected_commitment = match options.isolation() {
-        CommitmentControl::None => 0,
-        CommitmentControl::ReadUncommitted => 2,
-        CommitmentControl::ReadCommitted => 1,
-        CommitmentControl::RepeatableRead => 3,
-        CommitmentControl::Serializable => 4,
-    };
+    let expected_commitment = options.isolation().parser_value();
     let parser = record.parser_options();
     if parser[0] != 5 || parser[2] != 2 || parser[7] != expected_commitment {
         return Err(Kind::UnsupportedCapability.into());

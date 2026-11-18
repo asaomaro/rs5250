@@ -28,7 +28,7 @@ pub use lob::{
     InputLobToken, LobLengthResult, LobReadResult, LobTextChunk, LobTokenRef, LobWriteFailure,
     LobWriteResult, OutputLobToken, TextReader,
 };
-pub use options::DatabaseOptions;
+pub use options::{DatabaseOptions, TransactionOptions};
 pub use result::{ExecutionToken, ResultToken};
 pub use statement::StatementToken;
 
@@ -279,6 +279,12 @@ impl Database {
     /// Borrow the immutable admitted policy, including the effective physical-frame cap.
     pub fn options(&self) -> &DatabaseOptions {
         &self.options
+    }
+    /// Inspect the last supported transaction settings acknowledged by this conversation.
+    /// Auto-commit is established by the acknowledged request, with isolation also checked
+    /// against the final server parser options.
+    pub const fn transaction_options(&self) -> TransactionOptions {
+        self.options.transaction_options()
     }
     /// Explicitly borrow inherited authentication metadata without implicit identifiers.
     pub fn metadata(&self) -> &crate::handshake::StartServiceReply {

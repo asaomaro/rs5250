@@ -9,13 +9,39 @@ use crate::database::{
 use std::fmt;
 use ts5250_ebcdic::strict::StrictCodec;
 
+/// The two independent settings applied to a native SQL transaction conversation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TransactionOptions {
+    auto_commit: bool,
+    isolation: CommitmentControl,
+}
+
+impl TransactionOptions {
+    /// Select both settings explicitly. Disabling auto-commit does not change isolation.
+    pub const fn new(auto_commit: bool, isolation: CommitmentControl) -> Self {
+        Self {
+            auto_commit,
+            isolation,
+        }
+    }
+
+    /// Inspect the explicitly selected auto-commit setting.
+    pub const fn auto_commit(self) -> bool {
+        self.auto_commit
+    }
+
+    /// Inspect the explicitly selected commitment-control level.
+    pub const fn isolation(self) -> CommitmentControl {
+        self.isolation
+    }
+}
+
 /// Immutable supported SQL policy. ISO date/time, precision 63 and true auto-commit mode 2
 /// are required declarations; server acceptance is checked separately during open.
 pub struct DatabaseOptions {
     ccsid: u16,
     limits: DatabaseLimits,
-    isolation: CommitmentControl,
-    auto_commit: bool,
+    transaction: TransactionOptions,
     formats: ExtendedFormats,
     compression: CompressionMode,
     rdb: Option<RelationalDatabaseName>,
@@ -30,8 +56,7 @@ impl DatabaseOptions {
         Ok(Self {
             ccsid,
             limits,
-            isolation,
-            auto_commit: true,
+            transaction: TransactionOptions::new(true, isolation),
             formats: ExtendedFormats::Extended,
             compression: CompressionMode::None,
             rdb: None,
@@ -69,9 +94,12 @@ impl DatabaseOptions {
         self
     }
     /// Set both transaction choices explicitly, without inferring isolation from auto-commit.
-    pub fn with_transaction(mut self, auto_commit: bool, isolation: CommitmentControl) -> Self {
-        self.auto_commit = auto_commit;
-        self.isolation = isolation;
+    pub fn with_transaction(self, auto_commit: bool, isolation: CommitmentControl) -> Self {
+        self.with_transaction_options(TransactionOptions::new(auto_commit, isolation))
+    }
+    /// Select the transaction settings admitted during open.
+    pub fn with_transaction_options(mut self, options: TransactionOptions) -> Self {
+        self.transaction = options;
         self
     }
     /// Inspect the validated client text encoding.
@@ -84,11 +112,15 @@ impl DatabaseOptions {
     }
     /// Inspect the explicitly selected isolation.
     pub const fn isolation(&self) -> CommitmentControl {
-        self.isolation
+        self.transaction.isolation()
     }
     /// Inspect the initial auto-commit setting.
     pub const fn auto_commit(&self) -> bool {
-        self.auto_commit
+        self.transaction.auto_commit()
+    }
+    /// Inspect both requested transaction settings as one value.
+    pub const fn transaction_options(&self) -> TransactionOptions {
+        self.transaction
     }
     /// Inspect the supported metadata format selection.
     pub const fn extended_formats(&self) -> ExtendedFormats {
@@ -186,6 +218,10 @@ mod tests {
             .with_compression(CompressionMode::Rle);
         assert!(!options.auto_commit());
         assert_eq!(options.isolation(), CommitmentControl::Serializable);
+        assert_eq!(
+            options.transaction_options(),
+            TransactionOptions::new(false, CommitmentControl::Serializable)
+        );
         assert_eq!(options.extended_formats(), ExtendedFormats::SuperExtended);
         assert_eq!(options.compression(), CompressionMode::Rle);
         assert_eq!(format!("{options:?}"), "DatabaseOptions { redacted }");

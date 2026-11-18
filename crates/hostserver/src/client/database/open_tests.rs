@@ -134,21 +134,26 @@ pub(super) fn reply(
     bytes
 }
 
+fn attribute_parameters(frame: &[u8]) -> Vec<(u16, Vec<u8>)> {
+    let mut parameters = Vec::new();
+    let mut at = 40;
+    while at < frame.len() {
+        let length = u32::from_be_bytes(frame[at..at + 4].try_into().unwrap()) as usize;
+        parameters.push((
+            u16::from_be_bytes(frame[at + 4..at + 6].try_into().unwrap()),
+            frame[at + 6..at + length].to_vec(),
+        ));
+        at += length;
+    }
+    parameters
+}
+
 #[tokio::test]
 async fn open_declares_native_policy_and_retains_independent_server_codec_and_warnings() {
     let (connection, mut peer) = connected(0x0007_0500, 256, false).await;
     let task = tokio::spawn(async move {
         let set = request(&mut peer, 1, 0x1f80).await;
-        let mut cp = Vec::new();
-        let mut at = 40;
-        while at < set.len() {
-            let length = u32::from_be_bytes(set[at..at + 4].try_into().unwrap()) as usize;
-            cp.push((
-                u16::from_be_bytes(set[at + 4..at + 6].try_into().unwrap()),
-                set[at + 6..at + length].to_vec(),
-            ));
-            at += length;
-        }
+        let cp = attribute_parameters(&set);
         assert!(cp.contains(&(0x3801, vec![4, 0xb8])));
         assert!(cp.contains(&(0x3825, vec![0x76, 0, 0, 0])));
         assert!(cp.contains(&(0x3824, vec![0xe8])));
@@ -187,6 +192,64 @@ async fn open_declares_native_policy_and_retains_independent_server_codec_and_wa
     let _ = &database.framed;
     drop(database);
     task.await.unwrap();
+}
+
+#[tokio::test]
+async fn transaction_settings_are_independent_and_exposed_only_after_valid_open() {
+    use CommitmentControl as Isolation;
+    for (isolation, requested, returned) in [
+        (Isolation::None, 0i16, 0i16),
+        (Isolation::ReadCommitted, 1, 1),
+        (Isolation::ReadUncommitted, 2, 2),
+        (Isolation::RepeatableRead, 3, 3),
+        (Isolation::Serializable, 4, 4),
+        (Isolation::Serializable, 4, 3),
+    ] {
+        for (auto_commit, flag) in [(true, 0xe8), (false, 0xd5)] {
+            let (connection, mut peer) = connected(0x0007_0500, 512, false).await;
+            let host = tokio::spawn(async move {
+                let set = request(&mut peer, 1, 0x1f80).await;
+                let parameters = attribute_parameters(&set);
+                assert!(parameters.contains(&(0x380e, requested.to_be_bytes().to_vec())));
+                assert!(parameters.contains(&(0x3824, vec![flag])));
+                assert!(parameters.contains(&(0x3825, vec![0x76, 0, 0, 0])));
+                let mut attributes = server_attributes(true, "V7R5M00005");
+                attributes[16..18].copy_from_slice(&requested.to_be_bytes());
+                peer.write_all(&reply(1, 0, 0, Some(&attributes), None))
+                    .await
+                    .unwrap();
+                request(&mut peer, 2, 0x1f81).await;
+                attributes[16..18].copy_from_slice(&returned.to_be_bytes());
+                peer.write_all(&reply(2, 0, 0, Some(&attributes), None))
+                    .await
+                    .unwrap();
+                closed(&mut peer).await;
+            });
+            let expected = TransactionOptions::new(auto_commit, isolation);
+            let options = options().with_transaction_options(expected);
+            let opened = Database::open(connection, options, deadline()).await;
+            if returned == requested {
+                let db = opened.unwrap();
+                assert_eq!(db.transaction_options(), expected);
+                assert_eq!(
+                    db.attributes().record(0).unwrap().parser_options()[7],
+                    returned
+                );
+                drop(db);
+            } else {
+                let failure = opened.unwrap_err();
+                assert_eq!(failure.stage(), DatabaseStage::RetrieveAttributes);
+                assert_eq!(failure.completed_exchanges(), 1);
+                assert_eq!(
+                    failure.cause(),
+                    DatabaseFailureCause::UnsupportedNegotiation
+                );
+                assert_eq!(failure.connection_state(), ConversationState::Closed);
+                assert!(failure.diagnostics().is_some());
+            }
+            host.await.unwrap();
+        }
+    }
 }
 
 #[tokio::test]

@@ -22,7 +22,7 @@ transactionの設定と資源寿命を固定してから、境界要求とauto-c
 
 ## タスク
 
-- [ ] T1: TransactionOptionsとDB会話の確認済み設定を型にする。isolationとauto-commitの独立、既存openの受理境界、未確認設定を成功として使わないことを固定する
+- [x] T1: TransactionOptionsとDB会話の確認済み設定を型にする。isolationとauto-commitの独立、既存openの受理境界、未確認設定を成功として使わないことを固定する
       対象: `client/database/{options,mod,exchange}.rs`、`database/attributes.rs::{CommitmentControl,Attribute,ServerAttributesRef}` — 親research F5/F6/F38/A3、design「transactionと取消」
       依存: なし
       AC: AC1, AC5, AC6

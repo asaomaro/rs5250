@@ -50,6 +50,19 @@ pub enum CommitmentControl {
     Serializable,
 }
 
+impl CommitmentControl {
+    /// The parser's wire numbering also applies to the confirmed attributes reply.
+    pub(crate) const fn parser_value(self) -> i16 {
+        match self {
+            Self::None => 0,
+            Self::ReadUncommitted => 2,
+            Self::ReadCommitted => 1,
+            Self::RepeatableRead => 3,
+            Self::Serializable => 4,
+        }
+    }
+}
+
 /// Exact decimal parser dimensions, validated before request encoding.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DecimalLimits {
@@ -303,14 +316,7 @@ fn encode_attribute(
             (0x3809, 2)
         }
         Attribute::CommitmentControl(value) => {
-            let value: u16 = match value {
-                CommitmentControl::None => 0,
-                CommitmentControl::ReadUncommitted => 2,
-                CommitmentControl::ReadCommitted => 1,
-                CommitmentControl::RepeatableRead => 3,
-                CommitmentControl::Serializable => 4,
-            };
-            out[..2].copy_from_slice(&value.to_be_bytes());
+            out[..2].copy_from_slice(&value.parser_value().to_be_bytes());
             (0x380E, 2)
         }
         Attribute::ExtendedFormats(value) => {

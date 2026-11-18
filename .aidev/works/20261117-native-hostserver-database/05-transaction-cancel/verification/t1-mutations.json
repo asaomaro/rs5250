@@ -1,0 +1,26 @@
+[
+  {
+    "mutation": "force_auto_commit_in_typed_options",
+    "test": "transaction_settings_are_independent_and_exposed_only_after_valid_open",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "swap_read_committed_parser_value",
+    "test": "transaction_settings_are_independent_and_exposed_only_after_valid_open",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "omit_final_isolation_echo_check",
+    "test": "transaction_settings_are_independent_and_exposed_only_after_valid_open",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "report_different_last_confirmed_settings",
+    "test": "transaction_settings_are_independent_and_exposed_only_after_valid_open",
+    "runtime_failure": true,
+    "source_restored": true
+  }
+]
