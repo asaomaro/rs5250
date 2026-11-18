@@ -52,3 +52,19 @@ CHECK: ok
 FINDINGS: 0
 
 修正後のunit115件は成功。Clippy指摘は乗算項の括弧とOperationWorkのlexical scopeで修正し、最終行列で再確認する。全長39のprefixは共通Headerを有効に保つためtemplate19と組み合わせる。template20のまま39なら共通Headerが先に拒否する。SQL固定形の各条件と全長条件が独立に到達可能だという主張はしない。
+
+### T5 R1
+
+- [must] NotSent証明が対象Registry/statement世代/今回のcreate試行に未結合で、同error参照から再発行・別Unknown資源へ適用できる — 根拠: client/database/exchange.rs::NotSentProof/ExchangeError::not_sent、registry.rs::statement_not_sent、D20。対応: D26で不要な復帰証明/復帰method自体を撤去。create_attempted後はNotSentでもUnknown/Closed非回収、元からReservedのpre-encode回収だけを維持した（R1） [conv:-]
+- [should] 完全診断の検証後にtry_share又はset_preparedのwork/retentionで失敗すると取得済み診断を破棄する — 根拠: client/database/statement.rs::prepare、registry.rs::set_prepared。対応: move前admissionとprivate失敗owner返却、最後のdeadline/finish失敗のchecked takeを実装。診断付き合算work−1でLimit/Closed/診断保持を検査した（R1） [conv:-]
+
+R1時点unit134件は成功。Clippyはcollapsible_if1とunused dead_code expect2で失敗し、点検中はsourceを変更せずreport後の修正へ含める。rootはtext移管actual spare capacity/独立寸法/currentwork exact fee、生成名ID7/9998の通常oracleを補強する方針で、これらをdelegated findingsへ加算しない。
+
+### T5 R2
+
+CHECK: ok
+FINDINGS: 0
+
+R2時点unit136件成功。残ったCounters.executionsの一時dead_codeをT6 consumerまでそのfieldだけに限定し、rootのtest-only補強後はunit137件/Clippyが成功した。追加試験は最終deadline expiry後のCreate/Prepare両stage診断復帰（実owned exchange・同絶対期限・peerEOF・Registryからtake・Database破棄後の保持）と、package拒否とは独立したunknown7ffe/row380eの全CP allowlist反証。公開producer/予算/製品振る舞いは変更せず、正式cross/reviewもこのtest差分を含めて見る。
+
+rootの29意味変異は全てruntime assertion failureで捕捉して元source bytesへ完全復元した。内訳はtext移管の同allocation/domain/capacity/fee/work/寸法、版gate、名前/CCSID/markerbitmap、RLE、全CP/SQLCA/警告、重複marker、Reserved回収/Ready、admission診断保持/最後の2stage診断復帰、Unknown非回収、累積workである。compile failureを捕捉に数えていない。復元後の最終両OS行列は全て成功し、verification/t5-*.jsonとtest-result/registry-handoffへ記録した。

@@ -1,0 +1,150 @@
+{
+  "scope": "root applied one source mutation at a time; each failed a runtime assertion; exact original bytes restored in finally and final normal matrix rerun",
+  "mutations": [
+    {
+      "mutation": "omit_text_current_dimensions",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "substitute_text_length_for_capacity",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_text_transfer_work",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_text_target_payload_fee",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_text_target_spare_capacity_fee",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "double_charge_same_domain_text",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "leak_previous_text_domain_lease",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "copy_encoded_text_on_transfer",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_extended_text_vrm_gate",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "fixed_name_identifier_one",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "substitute_cursor_name_prefix",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "substitute_requested_name_converter",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_marker_format_request",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_rle_physical_policy",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_statement_unknown_cp_check",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_statement_short_sqlca_check",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_negative_sqlca_check",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "drop_prepare_positive_warning",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "permit_positive_warning_without_full_sqlca",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "permit_create_positive_warning",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_duplicate_marker_rejection",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_reserved_statement_reclaim",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "closed_local_input_refusal",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "lose_admission_failure_diagnostics",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "drop_finalizer_returned_diagnostics",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "lose_create_finalizer_diagnostic_owner",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "lose_prepare_finalizer_diagnostic_owner",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "forget_unknown_remote_ownership",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "reset_cumulative_prepare_work",
+      "exit": 101,
+      "runtime_test_failed": true
+    }
+  ]
+}

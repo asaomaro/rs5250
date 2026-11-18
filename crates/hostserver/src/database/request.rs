@@ -44,6 +44,51 @@ impl SqlText {
             mode,
         })
     }
+    /// Admit this already encoded allocation into the consuming session without recoding or copying SQL.
+    #[cfg(feature = "client")]
+    pub(crate) fn into_ledger(
+        mut self,
+        ledger: &RetainedLedger,
+        work: &mut OperationWork<'_>,
+    ) -> Result<Self> {
+        self.payload.recheck(work)?;
+        if ledger.capacity_limit() != work.limits().get(Resource::RetainedBytes) {
+            return Err(Kind::WrongOwner.into());
+        }
+        work.limits().check(
+            Resource::FrameBytes,
+            self.payload
+                .bytes
+                .capacity()
+                .checked_add(46)
+                .ok_or(Kind::Overflow)?,
+        )?;
+        let charged = size_of::<Self>()
+            .checked_add(self.payload.bytes.capacity())
+            .ok_or(Kind::Overflow)?;
+        charge(work, charged)?;
+        if !self.payload.lease.same_domain(ledger) {
+            // The target is fully admitted while the source charge still protects the same allocation.
+            let requested = size_of::<Self>()
+                .checked_add(self.payload.bytes.len())
+                .ok_or(Kind::Overflow)?;
+            let mut lease = ledger.lease(requested, 1)?;
+            lease.grow(
+                self.payload
+                    .bytes
+                    .capacity()
+                    .checked_sub(self.payload.bytes.len())
+                    .ok_or(Kind::Internal)?,
+            )?;
+            self.payload.lease = lease;
+        }
+        Ok(self)
+    }
+    /// Extended SQL text has a separate Source version gate; byte content never chooses the mode.
+    #[cfg(feature = "client")]
+    pub(crate) const fn mode(&self) -> TextMode {
+        self.mode
+    }
     /// Explicitly borrow the complete CCSID/byte-length-prefixed payload.
     pub fn expose(&self) -> &[u8] {
         &self.payload.bytes
@@ -953,5 +998,149 @@ mod tests {
                 .with_marker(WireHandle::new(0x3344), row)
                 .is_err()
         );
+    }
+}
+
+#[cfg(all(test, feature = "client"))]
+mod text_transfer_tests {
+    use super::*;
+    use crate::database::limits::{DatabaseLimits, ENTRY_BYTES, LEDGER_BYTES, WorkBudget};
+    fn text(ledger: &RetainedLedger, limits: DatabaseLimits) -> SqlText {
+        let mut session = WorkBudget::new(limits);
+        let mut execution = session.execution();
+        let mut work = execution.operation(&mut session).unwrap();
+        SqlText::new("VALUES 1", 1208, TextMode::Short, ledger, &mut work).unwrap()
+    }
+    #[test]
+    fn cross_domain_transfer_keeps_one_allocation_and_releases_only_source_charge() {
+        let limits = DatabaseLimits::default();
+        let source = RetainedLedger::new(&limits);
+        let target = RetainedLedger::new(&limits);
+        let mut sql = text(&source, limits.clone());
+        let initial_capacity = sql.payload.bytes.capacity();
+        sql.payload.bytes.reserve_exact(37);
+        sql.payload
+            .lease
+            .grow(sql.payload.bytes.capacity() - initial_capacity)
+            .unwrap();
+        assert!(sql.storage_capacity() > sql.expose().len());
+        let pointer = sql.expose().as_ptr();
+        let charge = sql.charge();
+        let actual_fee = (size_of::<SqlText>() + sql.storage_capacity()) as u64;
+        assert_eq!(charge, actual_fee + ENTRY_BYTES);
+        let mut session = WorkBudget::new(limits);
+        let mut execution = session.execution();
+        let mut work = execution.operation(&mut session).unwrap();
+        let before = work.used().0;
+        let sql = sql.into_ledger(&target, &mut work).unwrap();
+        assert_eq!(sql.expose().as_ptr(), pointer);
+        assert_eq!(source.used().unwrap(), (LEDGER_BYTES, 0));
+        assert_eq!(target.used().unwrap(), (LEDGER_BYTES + charge, 1));
+        assert_eq!(work.used().0, before + actual_fee);
+        drop(sql);
+        assert_eq!(target.used().unwrap(), (LEDGER_BYTES, 0));
+    }
+    #[test]
+    fn same_domain_import_succeeds_at_full_ledger_without_temporary_double_charge() {
+        let limits = DatabaseLimits::default();
+        let ledger = RetainedLedger::new(&limits);
+        let sql = text(&ledger, limits.clone());
+        let pointer = sql.expose().as_ptr();
+        let remaining = ledger.capacity_limit() - ledger.used().unwrap().0;
+        let filler = ledger.lease((remaining - ENTRY_BYTES) as usize, 1).unwrap();
+        let full = ledger.used().unwrap();
+        let mut session = WorkBudget::new(limits);
+        let mut execution = session.execution();
+        let mut work = execution.operation(&mut session).unwrap();
+        let sql = sql.into_ledger(&ledger, &mut work).unwrap();
+        assert_eq!(sql.expose().as_ptr(), pointer);
+        assert_eq!(ledger.used().unwrap(), full);
+        drop(filler);
+        drop(sql);
+        assert_eq!(ledger.used().unwrap(), (LEDGER_BYTES, 0));
+    }
+    #[test]
+    fn target_retention_and_current_actual_capacity_failure_consume_input_and_release_both_domains()
+    {
+        for full in [false, true] {
+            let source_limits = DatabaseLimits::default();
+            let source = RetainedLedger::new(&source_limits);
+            let mut sql = text(&source, source_limits.clone());
+            let old_capacity = sql.payload.bytes.capacity();
+            sql.payload.bytes.reserve_exact(128);
+            sql.payload
+                .lease
+                .grow(sql.payload.bytes.capacity() - old_capacity)
+                .unwrap();
+            let mut settings = source_limits.settings();
+            if !full {
+                settings.set(Resource::FrameBytes, 64);
+            }
+            let limits = DatabaseLimits::new(settings).unwrap();
+            let target = RetainedLedger::new(&limits);
+            let filler = if full {
+                Some(
+                    target
+                        .lease(
+                            (target.capacity_limit() - LEDGER_BYTES - ENTRY_BYTES) as usize,
+                            1,
+                        )
+                        .unwrap(),
+                )
+            } else {
+                None
+            };
+            let before = target.used().unwrap();
+            let mut session = WorkBudget::new(limits);
+            let mut execution = session.execution();
+            let mut work = execution.operation(&mut session).unwrap();
+            assert_eq!(
+                sql.into_ledger(&target, &mut work).unwrap_err().kind(),
+                Kind::Limit
+            );
+            assert_eq!(target.used().unwrap(), before);
+            assert_eq!(source.used().unwrap(), (LEDGER_BYTES, 0));
+            drop(filler);
+            assert_eq!(target.used().unwrap(), (LEDGER_BYTES, 0));
+        }
+    }
+    #[test]
+    fn target_utf8_and_host_dimensions_are_independently_checked_in_same_and_foreign_domains() {
+        for same_domain in [false, true] {
+            for narrow_utf8 in [false, true] {
+                let source_limits = DatabaseLimits::default();
+                let source = RetainedLedger::new(&source_limits);
+                let mut source_session = WorkBudget::new(source_limits.clone());
+                let mut source_execution = source_session.execution();
+                let mut source_work = source_execution.operation(&mut source_session).unwrap();
+                let sql =
+                    SqlText::new("ABCD", 1200, TextMode::Short, &source, &mut source_work).unwrap();
+                assert_eq!(&sql.expose()[..4], &[4, 0xb0, 0, 8]);
+                let mut settings = source_limits.settings();
+                settings.set(
+                    if narrow_utf8 {
+                        Resource::SqlUtf8Bytes
+                    } else {
+                        Resource::SqlHostBytes
+                    },
+                    if narrow_utf8 { 3 } else { 7 },
+                );
+                let limits = DatabaseLimits::new(settings).unwrap();
+                let target = if same_domain {
+                    source.clone()
+                } else {
+                    RetainedLedger::new(&limits)
+                };
+                let mut session = WorkBudget::new(limits);
+                let mut execution = session.execution();
+                let mut work = execution.operation(&mut session).unwrap();
+                assert_eq!(
+                    sql.into_ledger(&target, &mut work).unwrap_err().kind(),
+                    Kind::Limit
+                );
+                assert_eq!(source.used().unwrap(), (LEDGER_BYTES, 0));
+                assert_eq!(target.used().unwrap(), (LEDGER_BYTES, 0));
+            }
+        }
     }
 }

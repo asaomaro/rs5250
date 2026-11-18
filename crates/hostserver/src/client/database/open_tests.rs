@@ -14,7 +14,11 @@ use tokio::{
     net::{TcpListener, TcpStream},
 };
 
-async fn connected(version: u32, frame_cap: usize, stall: bool) -> (Connection, TcpStream) {
+pub(super) async fn connected(
+    version: u32,
+    frame_cap: usize,
+    stall: bool,
+) -> (Connection, TcpStream) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let socket = TcpStream::connect(listener.local_addr().unwrap())
         .await
@@ -57,7 +61,7 @@ async fn connected(version: u32, frame_cap: usize, stall: bool) -> (Connection, 
         peer,
     )
 }
-fn options() -> DatabaseOptions {
+pub(super) fn options() -> DatabaseOptions {
     DatabaseOptions::new(
         1208,
         DatabaseLimits::default(),
@@ -65,10 +69,10 @@ fn options() -> DatabaseOptions {
     )
     .unwrap()
 }
-fn deadline() -> Deadline {
+pub(super) fn deadline() -> Deadline {
     Deadline::after(Duration::from_secs(3)).unwrap()
 }
-async fn request(peer: &mut TcpStream, correlation: u32, function: u16) -> Vec<u8> {
+pub(super) async fn request(peer: &mut TcpStream, correlation: u32, function: u16) -> Vec<u8> {
     let mut header = [0; 20];
     peer.read_exact(&mut header).await.unwrap();
     assert_eq!(&header[6..8], &[0xe0, 4]);
@@ -86,14 +90,14 @@ async fn request(peer: &mut TcpStream, correlation: u32, function: u16) -> Vec<u
     peer.read_exact(&mut bytes[20..]).await.unwrap();
     bytes
 }
-async fn closed(peer: &mut TcpStream) {
+pub(super) async fn closed(peer: &mut TcpStream) {
     let mut byte = [0];
     let result = tokio::time::timeout(Duration::from_secs(2), peer.read(&mut byte))
         .await
         .unwrap();
     assert!(matches!(result, Ok(0)) || result.is_err());
 }
-fn server_attributes(valid: bool, version: &str) -> Vec<u8> {
+pub(super) fn server_attributes(valid: bool, version: &str) -> Vec<u8> {
     let mut payload = vec![0; 118];
     payload[2..4].copy_from_slice(&(if valid { 5i16 } else { 1 }).to_be_bytes());
     payload[6..8].copy_from_slice(&2i16.to_be_bytes());
@@ -105,7 +109,7 @@ fn server_attributes(valid: bool, version: &str) -> Vec<u8> {
         .unwrap();
     payload
 }
-fn reply(
+pub(super) fn reply(
     correlation: u32,
     class: u16,
     code: i32,
@@ -479,10 +483,7 @@ async fn later_full_sqlca_negative_closes_even_when_template_and_first_sqlca_all
         assert_eq!(failure.delivery(), Delivery::ReplyReceived);
         assert_eq!(failure.stage(), DatabaseStage::SetAttributes);
         assert_eq!(failure.completed_exchanges(), 0);
-        assert_eq!(
-            failure.connection_state(),
-            crate::client::ConnectionState::Closed
-        );
+        assert_eq!(failure.connection_state(), ConversationState::Closed);
         let diagnostics = failure.diagnostics().unwrap();
         assert_eq!(diagnostics.record_count(), 2);
         for (index, expected) in [(0, 0), (1, -302)] {

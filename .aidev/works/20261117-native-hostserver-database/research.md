@@ -568,3 +568,27 @@ rootがactual DBSQLAttributesDS::setRDBName/setClientSupportInformation、DBBase
 - actual DBBaseReplyDSはSQL flag bit0のVLFとcompression wordの80000000(RLE)を解釈し、+30はgetter位置のみ。残りのopaque flagを勝手にnonterminalへ読み替える根拠はこの確認では得られない。nativeも未知bitをrawへ保持し、既知未対応stream/variable/VLF等と一般のunknown bitを混同しない
 
 pure helperを独立literal条件付きで2 fresh JVM実行し、RDB＋subset46000000の76byte frame、subset76000000の50byte frame、CP/幅/順序が一致した。receiptは03-statement-client/verification/t4-source-attributes-pure.json。helper初回出力にmodern mask fieldが無かったため自己checkに加えて明示fieldを追加して最終2freshを取り直し、最終receiptだけをその根拠にした。raw packet/vendorコード/実識別子は追跡しない。Source F59の初回remote Unknownを、このpure検証や後続成功で解消したことにしない。
+
+### F62: prepare実行側の名前・metadata・descriptor時点を原典とpure2freshで再確認
+
+rootがactual ACS同梱jarのCFR成果物AS400JDBCStatement constructor/syncRPB/commonPrepare、AS400JDBCPreparedStatementImpl commonPrepareBefore/After/commonExecuteBefore/changeDescriptor、DBSQLRPBDS/DBSQLRequestDS/DBSQLDescriptorDS、DBBaseReplyDS parse、JDServerRow initialize、JDError getReasonを直読した。Sources jarの同名ファイルを開いた後、actual bundledのdecompiled位置へ戻して確定した。外部ソース照合は委譲していない。
+
+- 通常statement名はSTMT＋IDの4桁、forward cursorはCRSR＋4桁。syncRPBはserver converterでprepare name CP3806とcursor name CP380bを付ける。based-on既定RPBを要求する分岐ではない。Source高位はcreate1d00をORS0でsendするが、nativeはF37/F53の明示ack/create成功の2freshに基づきORS80000000を使い、no-replyへfallbackしない
+- normal prepareは1803、基本ORS8a000000にprepared marker要求00800000を加えて8a800000。SQL text→native kind→prepare option0の順。package無しを使用し、SQL分類/字句変換は持ち込まない。Source short/extended textの選択は>=5.4でextended、native callerの明示modeを黙って変更しない
+- changeDescriptor1e00はcommonExecuteBeforeからparameter count>0かつ未作成等の条件で呼び、実parameterのlength/type/precision/scale/CCSIDに基づいてfresh Original/Extendedを作る。prepare直後にreceived marker/Super bytesをechoしたりNull/Defaultを補って作る処理ではない。T5で必要な変更は無く、T6の実Bindings/BindingPlan後へ結線する。prepare成功だけでdescriptorをremote Liveとしない
+- DBBaseReplyDSのformat CPはcolumns3805/380c/3812、markers3808/380d/3813。空CPはformatを作らず、JDServerRowはnull formatをcount0として扱う。nativeはabsence/NoData/valid count0を保持して区別し、absenceを0へ補完しない。supplemental3811も保持し、package380bは未対応である。SQLCAは順序付きvectorへ追加され、後方diagnosticを捨てない
+- Source normal prepareの非zero error classはnegative RCでthrow、他はwarningをpostする。JDErrorの追加1f00は理由/状態を求める経路で、SQL再実行ではない。~~native T5の受理をclass0/RC0だけに限定する初期案~~は03 D21で破棄した。Sourceの明確なpositive warning継続を捨てず、class0/RC0に加えてclass7/RC>0・valid Full SQLCAあり・全SQLCode>=0・全metadata/CP検証完了もknown warningとして保持し受理する。未知class/短未対応/negativeの全般Ready化や追加照会による回復は行わない。Sourceの全warning挙動を確認済みとする意味ではない
+
+root独立literalのsetter helperを2 fresh JVMで実行し、named RPB2CPのframe76byte、prepare各kind1/2/3×Short/Extendedの6case、ORS2323644416（8a800000）、Short73/Extended75byte、CP/順序/prefix/CCSID37/field値を確認した。receiptは03-statement-client/verification/t5-source-prepare-pure.json。vendor表現/helper/rawはscratchのみ。ネットワークを使用しておらず、native SQL/追加describe/descriptor変更ackの実機成功へ拡張しない。F59のremote Unknownは継続する。
+
+### F63: markerのNoDataとvalid count0をactual parser/getterのpure2freshで区別確認
+
+rootがF62のDBBaseReplyDS/JDServerRowの分岐を直読し、完全な独立synthetic2800返信をactual bundled parserへ渡した。Original/Extended/Superのmarker CPそれぞれについて、空payloadはgetter null、valid zero-field headerはnonnull format/count0だった。CP不在もgetter nullで、JDServerRowはnull/zero-field formatのどちらもfield count0を返した。2 fresh JVMともliteral条件が一致、exit0/stderr空。receiptは03-statement-client/verification/t5-source-nodata-pure.json。
+
+これはSource parserが不在/NoDataを同じnullへ縮める事実と、valid count0が別ownerになる事実の確認。nativeは元CP/metadata ownerを保持して三者を区別し、不在を確認済み0へ補完しない。Source内のnull count0処理を、実機がprepareへ必ず空CPを返すという主張に使わない。新しいsocket/実機/SQLは使用せず、F59 remote Unknownも継続する。vendor/helper/rawはscratchのみ。
+
+### F64: prepareのtext版gateは認証後に確定したserver attributesのVRMを使う
+
+rootがactual AS400JDBCConnectionImpl.getVRMとsetServerAttributesの代入前後、normal commonPrepareのextended text条件を再直読した。setServerAttributesは最初にas400_.getVRMでvrm_を初期化するが、返信を得た後にserverAttributes.getVRMへ置き換え、getVRMはそのvrm_を返す。normal commonPrepareの>=5.4 extended text判定はこの値を読む。認証時VRMとserver attributesのVRMが必ず一致するという根拠にはしない。
+
+native T5の初稿はauthenticated_versionだけでextended textをgateしていたが、final attributesのVRMへ修正する。auth7.5/final5.3なら拒否、auth5.3/final5.4なら受理というowned loopbackを追加する。これは異なるVRMの組合せが実機で返ると観測した意味ではなく、原典の代入/利用のデータフローに合わせるものである。新しい実ホスト接続は無い。

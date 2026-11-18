@@ -55,6 +55,10 @@ impl FramedConnection {
             }
         }
     }
+    /// A cancelled exchange leaves no stream to admit another operation.
+    pub(crate) fn is_open(&self) -> bool {
+        self.stream.is_some()
+    }
     /// Abort consumes the actual socket even when admission fails before an exchange takes it.
     pub(crate) fn abort(&mut self) {
         self.stream.take();
@@ -76,8 +80,11 @@ impl FramedConnection {
                 .ok_or_else(|| ClientError::new(K::Limit, phase, Delivery::NotSent))?;
             let correlation = std::num::NonZeroU32::new(correlation)
                 .ok_or_else(|| ClientError::new(K::Limit, phase, Delivery::NotSent))?;
-            request.bind_correlation(correlation, work)?;
-            work.frame(request.expose().len())?;
+            request
+                .bind_correlation(correlation, work)
+                .map_err(ExchangeError::Local)?;
+            work.frame(request.expose().len())
+                .map_err(ExchangeError::Local)?;
             self.next = next;
             Ok(correlation.get())
         })();

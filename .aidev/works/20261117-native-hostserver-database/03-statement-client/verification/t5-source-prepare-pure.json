@@ -1,0 +1,35 @@
+{
+  "scope": "root-only literal setter facts from actual bundled JTOpen; two fresh JVMs; no network; no raw/vendor code/real identifiers retained",
+  "runs": [
+    {
+      "run": 1,
+      "exit": 0,
+      "stderr_empty": true,
+      "facts": {
+        "scope": "actual bundled setter facts, no sockets",
+        "literal_oracles_passed": true,
+        "rpb_frame_bytes": 76,
+        "rpb_named_parameters": 2,
+        "prepare_cases": 6,
+        "prepare_bitmap": 2323644416,
+        "short_frame_bytes": 73,
+        "extended_frame_bytes": 75
+      }
+    },
+    {
+      "run": 2,
+      "exit": 0,
+      "stderr_empty": true,
+      "facts": {
+        "scope": "actual bundled setter facts, no sockets",
+        "literal_oracles_passed": true,
+        "rpb_frame_bytes": 76,
+        "rpb_named_parameters": 2,
+        "prepare_cases": 6,
+        "prepare_bitmap": 2323644416,
+        "short_frame_bytes": 73,
+        "extended_frame_bytes": 75
+      }
+    }
+  ]
+}

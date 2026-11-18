@@ -1,6 +1,6 @@
 # 検証記録: statement client
 
-子全体の正式testは未実施。以下はcoding T1〜T4の通常検証で、親のnative SQL実機/Windows GUI統合を代替しない。
+子全体の正式testは未実施。以下はcoding T1〜T5の通常検証で、親のnative SQL実機/Windows GUI統合を代替しない。
 
 ## T1: 検証済み返信の明示共有
 
@@ -33,7 +33,7 @@ R1 should2はexpanded/index容量のoracleと初回handle課金oracleを補強�
 
 ## 未検証の穴
 
-T5〜T8未実装。statement/結果/cleanupの結線、Database open/属性を含むnative SQL実機、LOB remote能力/stream、transaction/取消、SQL probe/harnessはこの結果の範囲外。Windows GUIは入力desktopがscreen_saverであり保留。Linux/Windowsのcompiled試験成功をGUI/native input成功へしない。mac実機なし、TLS実ホスト/IME/clipboard/実印刷/長時間も未確認。既存program/親の保留を完了へしない。
+T6〜T8未実装。execute/fetch/next_result/cleanupの結線、Database open/属性を含むnative SQL実機、LOB remote能力/stream、transaction/取消、SQL probe/harnessはこの結果の範囲外。Windows GUIは入力desktopがscreen_saverであり保留。Linux/Windowsのcompiled試験成功をGUI/native input成功へしない。mac実機なし、TLS実ホスト/IME/clipboard/実印刷/長時間も未確認。既存program/親の保留を完了へしない。
 
 ## T2: 接続identity・消費handoff・options・絶対期限
 
@@ -104,3 +104,30 @@ rootの18意味変異は全てruntime assertion failureで捕捉し、元source 
 通常回帰ではinitとset/retrieveの合算work−1、4physical frameを同一operationで数える上限、body無しの不正prefix、partial write/await中dropの実peer閉鎖、未知failureのClosed/cleanup Unknown、最終request deliveryと先行成功往復数の分離を確認した。server CCSID37とrequested1208を異なる値とし、attrs/診断をcopy無し共有ownerで保持する。RDBは明示canonical入力だけで既定を推測しない。explicit RLE reply policyは両要求へ事前encodeされる。
 
 これは合成bytes/owned loopbackの単独範囲で、実ホストSQL成功ではない。public prepare/execute/fetch/cleanupはT5〜T8、LOB/tx/cancel/probe/liveと親統合は後続。Windows input desktopはreadonly再観測でscreen_saver、GUI合格は未確認のまま保持する。F59のremote Unknownを本pure試験で解消しない。申し送りはregistry-handoff.mdのT4更新。
+
+
+## T5: named RPB・prepare・prepared metadataと診断の所有
+
+同じ最終snapshotのLinux/native Windows MSVCで以下が成功。各行failed0/ignored0。
+
+|検証|Linux|Windows native|
+|---|---:|---:|
+|hostserver default all-targets|540 / 60 binaries|540 / 60 binaries|
+|hostserver client all-targets|756 / 62 binaries|756 / 62 binaries|
+|hostserver pure docs|49|49|
+|hostserver client-feature docs|63|63|
+|compiled client all-targets Node無し|756 / 62 binaries|756 / 62 binaries|
+
+client examples build、client/all-targets Clippy（warnings拒否）、全Windows stage完了後のrepository fmt checkも成功。receiptはverification/t5-linux.json / t5-windows.json / t5-mutations.json。pure Sourceの別2freshはt5-source-prepare-pure.json / t5-source-nodata-pure.jsonと親F62/F63。実機を使っていない。
+
+初回precheckはD23修正のtuple残存によるE0308が2件で試験未実行。修正後133成功/1失敗はfixtureのResults1/ExecutionResults64 containmentで、製品policyを弱めず整合を修正し、prepare64markersの実workでopenより十分大きい操作を作った。unit134成功後R1はmust1/should1。未結合NotSent回収証明をD26で撤去し、取得済み診断のownerをadmission/finalization失敗時にFailureへ戻した。R2指摘0、修正unit136成功。Clippyの3件とその後の未使用field1件は最小修正し、rootのtest-only補強後unit137/Clippy成功。これら途中結果を最終matrixへ加算していない。
+
+通常回帰は3kind×2text modeの独立literal、named RPB/prepareのCP順序とbitmap、server converterと生成ID7/9998、final VRMのauthとの逆方向2case、3metadata family×2要求family、NoData/valid0/column absence/supplemental保持、full/short/後方negative SQLCA、known positive warningの保持、unknown7ffe/row380e/重複/marker欠落、RLE実圧縮返信の同backingを検査した。1e00/自動1801/1802/1f00/SQL再送は送らない。
+
+text移管はspare capacityを含む同allocation pointer・source/target ledger exact fee・same-domain満杯時の二重fee無し・current UTF8/host byteの別寸法・狭いactual capacity/保持限界と失敗時の両domain解放・exact workを確認した。送信前入力失敗の予約回収とReady/ID再利用、foreign/stale token借用拒否、RPB write途中/drop/同絶対期限、実pre-write相関exhaustionのNotSent/Closed/peerEOF/次prepare不可、Unknownの回収不能/ID保持を反証した。
+
+診断付きtotal_prepare work−1はopen成功後にprepare最終admissionでLimit/Closedとなり、Full SQLCA12を保持する。新finalize_replyの決定的試験はCreate/Prepare両stageを実owned交換/診断installまで進め、同絶対期限を明示待機で過ぎさせ、Timeout/ReplyReceived/ClosedとRegistryからのtake、Databaseが存命中のpeerEOF、Database破棄後のFailure診断読取を確認する。正常な完全返信後にExchange.finishそのものを故障させる防御分岐は、この試験では直接発生させていない。
+
+29意味変異は全てruntime assertion failureを確認して完全復元し、その後上表を実行した。text寸法/capacity/fee/work/二重fee/旧lease漏れ/copy、版gate、ID/名前/CCSID/markerbitmap、RLE、unknownCP/短SQLCA/後方negative/positive warning条件、重複marker、Reserved回収/Ready、admission診断/最終2stage診断復帰、Unknown非回収、累積workが対象。各失敗logのpanic箇所/理由も点検し、compile failureや無関係な非zeroを合格に数えていない。
+
+Sourceの原典ではdescriptor変更は実Bindings後のcommonExecuteBeforeなので、T5はdescriptor Reservedのまま保持しT6へ残す。execute/fetch/複数結果/cleanup、LOB/transaction/取消/probe/native live/GUI/親統合は未完了。F59 remote Unknown、Windows screen_saver、mac実機なし等の既存未確認をこの合格で解消しない。申し送りはregistry-handoff.mdのT5更新。

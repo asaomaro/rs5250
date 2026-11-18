@@ -312,7 +312,7 @@ fn validate_attributes(attributes: &AttributeReply, options: &DatabaseOptions) -
     Ok(())
 }
 /// Pure admission errors retain local kind while transport errors retain their exact delivery stage.
-fn failure(
+pub(super) fn failure(
     error: ExchangeError,
     stage: DatabaseStage,
     local_delivery: Delivery,
@@ -324,4 +324,183 @@ fn failure(
         }
         ExchangeError::Transport(error) => DatabaseFailure::transport(error, stage, completed),
     }
+}
+
+/// A normal statement reply has its own semantic table, independent of attribute negotiation.
+#[derive(Clone, Copy)]
+pub(super) struct StatementReplyPolicy {
+    pub(super) deadline: Deadline,
+    pub(super) compression: CompressionMode,
+    pub(super) server_ccsid: u16,
+    pub(super) stage: DatabaseStage,
+    pub(super) completed: u32,
+    pub(super) prepare: bool,
+}
+/// The lease stays in flight until the statement consumer validates and installs every metadata CP.
+pub(super) struct StatementReply<'a> {
+    pub(super) exchange: crate::client::connection::Exchange<'a>,
+    pub(super) diagnostics: DiagnosticReply,
+}
+/// Apply the same explicit physical encoding policy to every SQL operation's preencoded owner.
+pub(super) fn physical_request(
+    request: OwnedRequest,
+    compression: CompressionMode,
+    work: &mut OperationWork<'_>,
+) -> Result<OwnedRequest> {
+    if compression == CompressionMode::Rle {
+        request
+            .encoding(
+                RequestPolicy {
+                    request: RequestCompression::Rle,
+                    reply: ReplyCompression::Rle,
+                },
+                work,
+            )?
+            .encode_owned(work)
+    } else {
+        Ok(request)
+    }
+}
+/// Complete structural and diagnostic validation never returns the socket before metadata inspection.
+pub(super) async fn statement_reply<'a>(
+    mut exchange: crate::client::connection::Exchange<'a>,
+    policy: StatementReplyPolicy,
+    ledger: &RetainedLedger,
+    work: &mut OperationWork<'_>,
+) -> std::result::Result<StatementReply<'a>, DatabaseFailure> {
+    let stage = policy.stage;
+    let completed = policy.completed;
+    let raw = exchange
+        .next_database_frame(ledger, work)
+        .await
+        .map_err(|error| failure(error, stage, Delivery::PossiblySent, completed))?;
+    let mode = if policy.compression == CompressionMode::Rle {
+        ReplyCompression::Rle
+    } else {
+        ReplyCompression::None
+    };
+    let envelope = ReplyEnvelope::parse_with_compression(&raw, mode, work)
+        .map_err(|error| local_failure(error.kind(), stage, Delivery::PossiblySent, completed))?;
+    let shared = envelope
+        .try_share(work)
+        .map_err(|error| local_failure(error.kind(), stage, Delivery::ReplyReceived, completed))?;
+    let diagnostics = match DiagnosticReply::parse(shared, policy.server_ccsid, work) {
+        Ok(diagnostics) => diagnostics,
+        Err(error) => {
+            return Err(
+                local_failure(error.kind(), stage, Delivery::ReplyReceived, completed)
+                    .with_uninterpreted(envelope),
+            );
+        }
+    };
+    if let Err(error) = u64::try_from(diagnostics.envelope().parameter_count())
+        .map_err(|_| DatabaseError::from(Kind::Overflow))
+        .and_then(|count| work.charge(count))
+    {
+        return Err(diagnostic_failure(
+            error.kind(),
+            stage,
+            completed,
+            diagnostics,
+        ));
+    }
+    let unsupported = diagnostics.envelope().parameters().any(|cp| {
+        !matches!(cp.code_point(), 0x3801..=0x3803 | 0x3807)
+            && !(policy.prepare
+                && matches!(
+                    cp.code_point(),
+                    0x3805 | 0x380c | 0x3812 | 0x3808 | 0x380d | 0x3813 | 0x3811
+                ))
+    });
+    if let Err(error) = u64::try_from(diagnostics.record_count())
+        .map_err(|_| DatabaseError::from(Kind::Overflow))
+        .and_then(|count| work.charge(count))
+    {
+        return Err(diagnostic_failure(
+            error.kind(),
+            stage,
+            completed,
+            diagnostics,
+        ));
+    }
+    let mut unsupported_sqlca = false;
+    let mut negative_sqlca = false;
+    let mut has_full_sqlca = false;
+    for index in 0..diagnostics.record_count() {
+        if let Some(DiagnosticRef::Sqlca(sqlca)) = diagnostics.record(index) {
+            unsupported_sqlca |= sqlca.shape() == SqlcaShape::UnsupportedShort;
+            has_full_sqlca |= sqlca.shape() == SqlcaShape::Full;
+            negative_sqlca |= sqlca.sql_code().is_some_and(|code| code < 0);
+        }
+    }
+    if unsupported || unsupported_sqlca {
+        return Err(DatabaseFailure::closed(
+            DatabaseFailureCause::Local(Kind::UnsupportedCapability),
+            Phase::DatabaseExchange,
+            stage,
+            Delivery::ReplyReceived,
+            BusinessCompletion::Unknown,
+            completed,
+            Some(diagnostics),
+        ));
+    }
+    // 20261117-native-hostserver-database/03-statement-client D21: prepare warnings
+    // follow the positive SQL branch, independently of the attribute warning-code table.
+    // The lease remains in flight until its metadata consumer also validates the complete reply.
+    let known_warning = policy.prepare
+        && diagnostics.error_class() == 7
+        && diagnostics.return_code() > 0
+        && has_full_sqlca
+        && !negative_sqlca;
+    let normal = diagnostics.error_class() == 0 && diagnostics.return_code() == 0;
+    if !(normal || known_warning) || negative_sqlca {
+        let rejected = diagnostics.error_class() == 7 && diagnostics.return_code() < 0;
+        return Err(DatabaseFailure::closed(
+            if rejected {
+                DatabaseFailureCause::SqlRejected
+            } else {
+                DatabaseFailureCause::UnclassifiedSql
+            },
+            Phase::DatabaseExchange,
+            stage,
+            Delivery::ReplyReceived,
+            if rejected {
+                BusinessCompletion::Rejected
+            } else {
+                BusinessCompletion::Unknown
+            },
+            completed,
+            Some(diagnostics),
+        ));
+    }
+    if let Err(error) = policy
+        .deadline
+        .check(Phase::DatabaseExchange, Delivery::ReplyReceived)
+    {
+        return Err(
+            DatabaseFailure::transport(error, stage, completed).with_diagnostics(Some(diagnostics))
+        );
+    }
+    Ok(StatementReply {
+        exchange,
+        diagnostics,
+    })
+}
+
+/// A fully parsed diagnostic owner survives any subsequent local metadata admission failure.
+pub(super) fn diagnostic_failure(
+    kind: Kind,
+    stage: DatabaseStage,
+    completed: u32,
+    diagnostics: DiagnosticReply,
+) -> DatabaseFailure {
+    DatabaseFailure::closed(
+        DatabaseFailureCause::Local(kind),
+        Phase::DatabaseExchange,
+        stage,
+        Delivery::ReplyReceived,
+        BusinessCompletion::Unknown,
+        completed,
+        Some(diagnostics),
+    )
 }

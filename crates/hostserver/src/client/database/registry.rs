@@ -5,6 +5,7 @@
 //! 20261117-native-hostserver-database/03-statement-client T3, taskcheck R1).
 use super::{ExecutionToken, ResultToken, StatementToken};
 use crate::database::{
+    diagnostic::DiagnosticReply,
     error::{DatabaseErrorKind as Kind, Result},
     format::{DescriptorRole, DescriptorSet, MetadataRecordRef, MetadataReply},
     limits::{
@@ -229,20 +230,25 @@ impl MetadataSlot {
         }
     }
 }
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "20261117-native-hostserver-database/03-statement-client T5 owns prepared metadata"
-    )
-)]
+/// Admission failures return the existing charged diagnostic owner rather than losing reply evidence.
+pub(super) struct MetadataAdmissionFailure {
+    pub(super) kind: Kind,
+    pub(super) diagnostics: Option<DiagnosticReply>,
+}
+/// One prepare envelope owns every metadata record; the marker index preserves NoData distinctly.
+struct StatementMetadata {
+    owner: MetadataReply,
+    marker_index: usize,
+    diagnostics: Option<DiagnosticReply>,
+}
 struct Statement {
     valid: bool,
     kind: StatementKind,
     rpb: u16,
     rpb_state: RemoteState,
     descriptor_state: RemoteState,
-    markers: Option<MetadataSlot>,
+    metadata: Option<StatementMetadata>,
+    creation_diagnostics: Option<DiagnosticReply>,
     _lease: RetentionLease,
 }
 #[cfg_attr(
@@ -293,37 +299,23 @@ pub(super) struct ExecutionCounters {
     affinity: WorkAffinity,
     _lease: RetentionLease,
 }
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "20261117-native-hostserver-database/03-statement-client T4 owns the control operation scope"
-    )
-)]
 pub(super) struct ControlCounter {
     value: Option<ExecutionWork>,
     identity: Arc<Identity>,
 }
 /// Control and execution counter borrows are independent, permitting cleanup under control work.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "20261117-native-hostserver-database/03-statement-client T4 installs split Registry"
-    )
-)]
 pub(super) struct Counters {
     pub(super) control: ControlCounter,
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "T6 leases the prepared statement's execution counter"
+        )
+    )]
     pub(super) executions: ExecutionCounters,
 }
 /// Counter storage cannot be extracted, cloned, or restored to another generation.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "20261117-native-hostserver-database/03-statement-client T4-T8 retain one operation counter across exchanges"
-    )
-)]
 pub(super) struct CounterLease<'a> {
     counter: Option<ExecutionWork>,
     destination: CounterDestination<'a>,
@@ -336,23 +328,9 @@ enum Destination<'a> {
     },
 }
 /// Borrowed alongside the counter so a new slot can bind while OperationWork borrows the counter.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "20261117-native-hostserver-database/03-statement-client T6 atomically binds new execution ownership"
-    )
-)]
 pub(super) struct CounterDestination<'a> {
     target: Destination<'a>,
 }
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "20261117-native-hostserver-database/03-statement-client T4 leases the actual control counter"
-    )
-)]
 impl ControlCounter {
     /// Taking a control counter never borrows the separate execution counter collection.
     pub(super) fn lease(&mut self) -> Result<CounterLease<'_>> {
@@ -467,13 +445,6 @@ impl ExecutionCounters {
         slot.generation = generation;
     }
 }
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "20261117-native-hostserver-database/03-statement-client T4-T8 split the counter from its checked return destination"
-    )
-)]
 impl<'a> CounterLease<'a> {
     /// Seal the actual operation together with its return destination; callers cannot mismatch them.
     pub(super) fn operation<'b>(
@@ -492,24 +463,10 @@ impl<'a> CounterLease<'a> {
     }
 }
 /// This proof cannot be cloned or detached from the actual counter borrowed by its operation.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "20261117-native-hostserver-database/03-statement-client T4-T8 share the sealed operation across all stages"
-    )
-)]
 pub(super) struct RegistryOperation<'a, 'b> {
     work: OperationWork<'a>,
     destination: &'a mut CounterDestination<'b>,
 }
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "20261117-native-hostserver-database/03-statement-client T4-T8 pass this same OperationWork to pure codecs and exchanges"
-    )
-)]
 impl<'a> RegistryOperation<'a, '_> {
     /// Borrow the same operation for pure encode/decode and every frame without restarting it.
     pub(super) fn work(&mut self) -> &mut OperationWork<'a> {
@@ -621,13 +578,6 @@ impl Drop for CounterLease<'_> {
 }
 
 /// Resource state and counters can be borrowed independently throughout one operation scope.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "20261117-native-hostserver-database/03-statement-client T4 installs Registry in Database"
-    )
-)]
 pub(super) struct Registry {
     pub(super) resources: Resources,
     pub(super) counters: Counters,
@@ -847,7 +797,8 @@ impl Resources {
             rpb,
             rpb_state: RemoteState::Reserved,
             descriptor_state: RemoteState::Reserved,
-            markers: None,
+            metadata: None,
+            creation_diagnostics: None,
             _lease: lease,
         });
         Ok(StatementToken { inner: token })
@@ -905,6 +856,10 @@ impl Resources {
             &mut entry.rpb_state
         })
         .created()
+    }
+    /// New operations detect poisoned generation/counter authority before touching their socket.
+    pub(super) fn ready(&self, operation: &mut RegistryOperation<'_, '_>) -> Result<()> {
+        self.admit(operation)
     }
     /// Local parent closure invalidates descendants without releasing remote ownership.
     pub(super) fn invalidate_statement(
@@ -980,7 +935,106 @@ impl Resources {
         self.statements.remove(key, generation);
         Ok(())
     }
-    /// Validate and store metadata under the same operation that encoded and received prepare.
+    /// Preserve acknowledged RPB diagnostics; admission failure returns that exact charged owner.
+    pub(super) fn set_creation_diagnostics(
+        &mut self,
+        token: &StatementToken,
+        diagnostics: DiagnosticReply,
+        operation: &mut RegistryOperation<'_, '_>,
+    ) -> std::result::Result<(), MetadataAdmissionFailure> {
+        let admission = (|| -> Result<()> {
+            self.admit(operation)?;
+            operation.control(&self.identity)?;
+            self.statement(token)?;
+            if !self
+                .ledger
+                .same_domain(diagnostics.envelope().raw().ledger())
+            {
+                return Err(Kind::WrongOwner.into());
+            }
+            Ok(())
+        })();
+        if let Err(error) = admission {
+            return Err(MetadataAdmissionFailure {
+                kind: error.kind(),
+                diagnostics: Some(diagnostics),
+            });
+        }
+        self.statements.values[token.inner.key.slot]
+            .value
+            .as_mut()
+            .expect("validated create slot")
+            .creation_diagnostics = Some(diagnostics);
+        Ok(())
+    }
+    /// Explicitly borrow the create acknowledgement and any positive SQLCA warning it carried.
+    pub(super) fn creation_diagnostics(
+        &self,
+        token: &StatementToken,
+    ) -> Result<Option<&DiagnosticReply>> {
+        self.statement(token)?;
+        Ok(self
+            .statements
+            .get(token.inner.key)?
+            .creation_diagnostics
+            .as_ref())
+    }
+    /// Install every prepare metadata record only after validating its marker index and same backing.
+    pub(super) fn set_prepared(
+        &mut self,
+        token: &StatementToken,
+        metadata: MetadataReply,
+        marker_index: usize,
+        diagnostics: Option<DiagnosticReply>,
+        operation: &mut RegistryOperation<'_, '_>,
+    ) -> std::result::Result<(), MetadataAdmissionFailure> {
+        let admission = (|| -> Result<()> {
+            self.admit(operation)?;
+            operation.control(&self.identity)?;
+            self.statement(token)?;
+            if !self.ledger.same_domain(metadata.envelope().raw().ledger()) {
+                return Err(Kind::WrongOwner.into());
+            }
+            metadata.check_current_limits(&mut operation.work)?;
+            match metadata.record(marker_index) {
+                Some(MetadataRecordRef::Descriptors(set))
+                    if set.role() == DescriptorRole::Markers => {}
+                Some(MetadataRecordRef::NoData {
+                    role: DescriptorRole::Markers,
+                    ..
+                }) => {}
+                _ => return Err(Kind::InvalidInput.into()),
+            }
+            if diagnostics.as_ref().is_some_and(|diagnostics| {
+                !std::ptr::eq(
+                    metadata.envelope().raw().expose().as_ptr(),
+                    diagnostics.envelope().raw().expose().as_ptr(),
+                ) || metadata.envelope().raw().len() != diagnostics.envelope().raw().len()
+            }) {
+                return Err(Kind::WrongOwner.into());
+            }
+            Ok(())
+        })();
+        if let Err(error) = admission {
+            return Err(MetadataAdmissionFailure {
+                kind: error.kind(),
+                diagnostics,
+            });
+        }
+        // Exclusive access preserves the slot/generation already checked by statement() above.
+        self.statements.values[token.inner.key.slot]
+            .value
+            .as_mut()
+            .expect("validated prepared slot")
+            .metadata = Some(StatementMetadata {
+            owner: metadata,
+            marker_index,
+            diagnostics,
+        });
+        Ok(())
+    }
+    /// Producer fixtures exercise the same metadata owner without fabricating typed diagnostics.
+    #[cfg(test)]
     pub(super) fn set_markers(
         &mut self,
         token: &StatementToken,
@@ -988,28 +1042,63 @@ impl Resources {
         index: usize,
         operation: &mut RegistryOperation<'_, '_>,
     ) -> Result<()> {
-        self.admit(operation)?;
-        operation.control(&self.identity)?;
-        self.statement(token)?;
-        let markers = MetadataSlot::new(
-            metadata,
-            index,
-            DescriptorRole::Markers,
-            &self.ledger,
-            &mut operation.work,
-        )?;
-        self.statements.get_mut(token.inner.key)?.markers = Some(markers);
-        Ok(())
+        self.set_prepared(token, metadata, index, None, operation)
+            .map_err(|failure| failure.kind.into())
     }
-    /// Borrow metadata through its valid parent without extracting its retained reply owner.
+    /// Borrow all prepared records through the checked statement authority.
+    pub(super) fn prepared_metadata(
+        &self,
+        token: &StatementToken,
+    ) -> Result<Option<&MetadataReply>> {
+        self.statement(token)?;
+        Ok(self
+            .statements
+            .get(token.inner.key)?
+            .metadata
+            .as_ref()
+            .map(|metadata| &metadata.owner))
+    }
+    /// Borrow prepare diagnostics without cloning or detaching its charged envelope.
+    pub(super) fn prepared_diagnostics(
+        &self,
+        token: &StatementToken,
+    ) -> Result<Option<&DiagnosticReply>> {
+        self.statement(token)?;
+        Ok(self
+            .statements
+            .get(token.inner.key)?
+            .metadata
+            .as_ref()
+            .and_then(|metadata| metadata.diagnostics.as_ref()))
+    }
+    /// A failed final deadline/finish returns evidence to the caller without changing remote ownership.
+    pub(super) fn take_reply_diagnostics(
+        &mut self,
+        token: &StatementToken,
+        stage: super::DatabaseStage,
+    ) -> Result<Option<DiagnosticReply>> {
+        self.statement(token)?;
+        let entry = self.statements.get_mut(token.inner.key)?;
+        match stage {
+            super::DatabaseStage::CreateRpb => Ok(entry.creation_diagnostics.take()),
+            super::DatabaseStage::Prepare => Ok(entry
+                .metadata
+                .as_mut()
+                .and_then(|metadata| metadata.diagnostics.take())),
+            _ => Err(Kind::InvalidInput.into()),
+        }
+    }
+    /// NoData remains available in prepared_metadata; only an actual descriptor returns Some here.
     pub(super) fn markers(&self, token: &StatementToken) -> Result<Option<&DescriptorSet>> {
         self.statement(token)?;
-        self.statements
-            .get(token.inner.key)?
-            .markers
-            .as_ref()
-            .map(MetadataSlot::descriptors)
-            .transpose()
+        let Some(metadata) = self.statements.get(token.inner.key)?.metadata.as_ref() else {
+            return Ok(None);
+        };
+        match metadata.owner.record(metadata.marker_index) {
+            Some(MetadataRecordRef::Descriptors(set)) => Ok(Some(set)),
+            Some(MetadataRecordRef::NoData { .. }) => Ok(None),
+            _ => Err(Kind::Internal.into()),
+        }
     }
     /// Publish the resource and checked counter destination together after all fallible admission.
     pub(super) fn reserve_execution(

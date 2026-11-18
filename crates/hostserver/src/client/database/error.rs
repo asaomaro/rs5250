@@ -20,6 +20,15 @@ pub enum DatabaseStage {
     Initialize,
     SetAttributes,
     RetrieveAttributes,
+    PrepareInput,
+    CreateRpb,
+    Prepare,
+}
+/// Local validation can preserve a ready SQL conversation; transport uncertainty closes it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConversationState {
+    Ready,
+    Closed,
 }
 /// Business completion is separate from receipt of transport bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,7 +66,7 @@ enum FailureEvidence {
     Diagnostics(DiagnosticReply),
     Uninterpreted(crate::database::wire::ReplyEnvelope),
 }
-/// An open failure owns optional charged diagnostics, exposed only by an explicit borrow.
+/// An SQL operation failure owns optional charged diagnostics, exposed only by an explicit borrow.
 pub struct DatabaseFailure {
     cause: DatabaseFailureCause,
     phase: Phase,
@@ -66,6 +75,7 @@ pub struct DatabaseFailure {
     completion: BusinessCompletion,
     completed_exchanges: u32,
     cleanup: CleanupOutcome,
+    state: ConversationState,
     evidence: FailureEvidence,
 }
 impl DatabaseFailure {
@@ -93,9 +103,9 @@ impl DatabaseFailure {
     pub const fn completed_exchanges(&self) -> u32 {
         self.completed_exchanges
     }
-    /// Open failures always consume and close their conversation.
-    pub const fn connection_state(&self) -> crate::client::ConnectionState {
-        crate::client::ConnectionState::Closed
+    /// Inspect conversation availability independently of local input or SQL business outcome.
+    pub const fn connection_state(&self) -> ConversationState {
+        self.state
     }
     /// Inspect local and remote cleanup independently.
     pub const fn cleanup(&self) -> CleanupOutcome {
@@ -123,6 +133,13 @@ impl DatabaseFailure {
         self.evidence = FailureEvidence::Uninterpreted(reply);
         self
     }
+    /// Return an already admitted reply owner after closed finalization without another retention lease.
+    pub(super) fn with_diagnostics(mut self, diagnostics: Option<DiagnosticReply>) -> Self {
+        self.evidence = diagnostics
+            .map(FailureEvidence::Diagnostics)
+            .unwrap_or(FailureEvidence::None);
+        self
+    }
     /// The consuming caller closes its owned conversation before exposing this failure.
     pub(super) fn closed(
         cause: DatabaseFailureCause,
@@ -140,6 +157,7 @@ impl DatabaseFailure {
             delivery,
             completion,
             completed_exchanges,
+            state: ConversationState::Closed,
             cleanup: CleanupOutcome {
                 local_closed: true,
                 remote: RemoteCleanup::Unknown,
@@ -148,6 +166,24 @@ impl DatabaseFailure {
                 .map(FailureEvidence::Diagnostics)
                 .unwrap_or(FailureEvidence::None),
         }
+    }
+    /// A proven local refusal leaves no reserved resource and performs no remote cleanup.
+    pub(super) fn input(kind: DatabaseErrorKind) -> Self {
+        let mut failure = Self::closed(
+            DatabaseFailureCause::Local(kind),
+            Phase::DatabaseExchange,
+            DatabaseStage::PrepareInput,
+            Delivery::NotSent,
+            BusinessCompletion::NotStarted,
+            0,
+            None,
+        );
+        failure.state = ConversationState::Ready;
+        failure.cleanup = CleanupOutcome {
+            local_closed: false,
+            remote: RemoteCleanup::NotAttempted,
+        };
+        failure
     }
     /// Preserve the last request's transport observation without upgrading from earlier replies.
     pub(super) fn transport(
@@ -181,6 +217,7 @@ impl fmt::Debug for DatabaseFailure {
             .field("completion", &self.completion)
             .field("completed_exchanges", &self.completed_exchanges)
             .field("cleanup", &self.cleanup)
+            .field("state", &self.state)
             .finish_non_exhaustive()
     }
 }

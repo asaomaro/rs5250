@@ -1,0 +1,31 @@
+{
+  "scope": "root-only synthetic complete reply + actual bundled parser and JDServerRow getters; two fresh JVMs; no real host/SQL/vendor source/raw persisted",
+  "runs": [
+    {
+      "run": 1,
+      "exit": 0,
+      "stderr_empty": true,
+      "facts": {
+        "scope": "actual bundled pure metadata getters, no sockets",
+        "literal_oracles_passed": true,
+        "marker_families": 3,
+        "absent_and_nodata_source_null": true,
+        "valid_zero_header_source_nonnull": true,
+        "source_null_and_zero_header_field_count_zero": true
+      }
+    },
+    {
+      "run": 2,
+      "exit": 0,
+      "stderr_empty": true,
+      "facts": {
+        "scope": "actual bundled pure metadata getters, no sockets",
+        "literal_oracles_passed": true,
+        "marker_families": 3,
+        "absent_and_nodata_source_null": true,
+        "valid_zero_header_source_nonnull": true,
+        "source_null_and_zero_header_field_count_zero": true
+      }
+    }
+  ]
+}

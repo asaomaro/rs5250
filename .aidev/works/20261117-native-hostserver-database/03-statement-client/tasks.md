@@ -44,7 +44,7 @@ rootの意味変異はsource固定時に一件ずつ実行・復元し、runtime
       対象: 新規`client/database/{mod,options,error,exchange}.rs`、`client/connection.rs::{FramedConnection,Exchange}`、`database/{attributes,wire,diagnostic,limits}.rs` — 親research A2/A3/F7/F8/F18/F27/F32/F37/F38、architecture C3/C5/C6
       依存: T1, T2, T3
       AC: AC1, AC2, AC5, AC6
-- [ ] T5: prepareのRPB create ack→1803/marker describe→必要descriptor変更とmetadata所有を結線する。Set/Connection/誤owner/上限を送信前拒否し、複数往復途中失敗のlocal/remote状態を区別する
+- [x] T5: prepareのRPB create ack→1803/marker describe→必要descriptor変更とmetadata所有を結線する。Set/Connection/誤owner/上限を送信前拒否し、複数往復途中失敗のlocal/remote状態を区別する
       対象: 新規`client/database/statement.rs`、T3 Registry/T4 exchange、`database/{request,format,binding}.rs` — 親research A8/A9/F9/F19/F32/F37/F53、architecture C6
       依存: T4
       AC: AC1, AC2, AC3, AC5, AC6

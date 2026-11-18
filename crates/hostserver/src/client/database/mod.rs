@@ -7,8 +7,8 @@ mod result;
 mod statement;
 
 pub use error::{
-    BusinessCompletion, CleanupOutcome, DatabaseFailure, DatabaseFailureCause, DatabaseStage,
-    RemoteCleanup,
+    BusinessCompletion, CleanupOutcome, ConversationState, DatabaseFailure, DatabaseFailureCause,
+    DatabaseStage, RemoteCleanup,
 };
 pub use options::DatabaseOptions;
 pub use result::{ExecutionToken, ResultToken};
@@ -52,40 +52,12 @@ impl fmt::Debug for Deadline {
 /// An authenticated SQL conversation and its one retention/work/registry domain.
 /// Dropping this owner closes locally; remote cleanup requires later explicit resource operations.
 pub struct Database {
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "T5-T8 consume the retained Database operation owners"
-        )
-    )]
     framed: super::connection::FramedConnection,
     options: DatabaseOptions,
     attributes: crate::database::attributes::AttributeReply,
     open_diagnostics: [crate::database::diagnostic::DiagnosticReply; 2],
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "T5-T8 consume the retained Database operation owners"
-        )
-    )]
     registry: registry::Registry,
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "T5-T8 consume the retained Database operation owners"
-        )
-    )]
     ledger: crate::database::limits::RetainedLedger,
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "T5-T8 consume the retained Database operation owners"
-        )
-    )]
     session: crate::database::limits::WorkBudget,
     metadata: crate::handshake::StartServiceReply,
     peer: std::net::IpAddr,
@@ -328,10 +300,12 @@ fn local_failure(
     delivery: super::Delivery,
     completed: u32,
 ) -> DatabaseFailure {
-    let phase = if stage == DatabaseStage::Initialize {
-        super::Phase::DatabaseOpen
-    } else {
-        super::Phase::DatabaseAttributes
+    let phase = match stage {
+        DatabaseStage::Initialize => super::Phase::DatabaseOpen,
+        DatabaseStage::SetAttributes | DatabaseStage::RetrieveAttributes => {
+            super::Phase::DatabaseAttributes
+        }
+        _ => super::Phase::DatabaseExchange,
     };
     let completion = if delivery == super::Delivery::NotSent {
         BusinessCompletion::NotStarted
@@ -384,3 +358,6 @@ mod tests {
 
 #[cfg(test)]
 mod open_tests;
+
+#[cfg(test)]
+mod statement_tests;

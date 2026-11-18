@@ -314,6 +314,11 @@ pub struct RetentionLease {
     entries: u64,
 }
 impl RetentionLease {
+    /// Compare a consuming target with the allocation's existing charge without cloning its ledger.
+    #[cfg(feature = "client")]
+    pub(crate) fn same_domain(&self, ledger: &RetainedLedger) -> bool {
+        self.ledger.same_domain(ledger)
+    }
     /// Inspect admitted bytes including entry overhead without permitting early release.
     pub(crate) const fn charged_bytes(&self) -> u64 {
         self.charged
