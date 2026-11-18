@@ -36,3 +36,7 @@ required-features = ["client"]
 [[example]]
 name = "hostserver_program_probe"
 required-features = ["client"]
+
+[[example]]
+name = "hostserver_database_probe"
+required-features = ["client"]

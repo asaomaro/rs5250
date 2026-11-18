@@ -21,7 +21,7 @@ Rust exampleの入力・出力をブラックボックスで検証し、対応�
 
 ## タスク
 
-- [ ] T1: 固定シナリオ、入力サイズ・型・必須要素・時間上限を閉じ、認証と出力上限を送信前に確定する
+- [x] T1: 固定シナリオ、入力サイズ・型・必須要素・時間上限を閉じ、認証と出力上限を送信前に確定する
       対象: `crates/hostserver/examples/hostserver_database_probe.rs`、`examples/support/mod.rs` — 親design「検証」・research A7/A10
       依存: なし
       AC: AC1, AC6, AC7

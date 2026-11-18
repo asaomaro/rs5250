@@ -1,0 +1,397 @@
+//! A closed native verification entry point. Input and output are admitted before runtime creation.
+use serde::{
+    Deserialize, Deserializer,
+    de::{self, MapAccess, Visitor},
+};
+use serde_json::{Value, json};
+use std::{
+    fmt,
+    io::{self, Read, Write},
+    process::ExitCode,
+    time::Duration,
+};
+use ts5250_hostserver::{
+    auth::{AdditionalFactor, Credentials},
+    client::{
+        Client, ClientConfig,
+        database::{Database, DatabaseFailure, DatabaseFailureCause, DatabaseOptions, Deadline},
+    },
+    database::{attributes::CommitmentControl, limits::DatabaseLimits},
+    handshake::Service,
+};
+
+mod support;
+use support::{Configuration, Sensitive, Unsigned, names};
+
+names!(Field {
+    Version=>"version", Config=>"config", Scenario=>"scenario", User=>"user",
+    Password=>"password", Factor=>"factor", Timeout=>"operation_timeout_ms"
+});
+names!(Scenario { ReadOnly=>"read_only", Lob=>"lob", Transaction=>"transaction", Cancel=>"cancel" });
+
+impl Scenario {
+    const ALL: [Self; 4] = [Self::ReadOnly, Self::Lob, Self::Transaction, Self::Cancel];
+
+    const fn name(self) -> &'static str {
+        match self {
+            Self::ReadOnly => "read_only",
+            Self::Lob => "lob",
+            Self::Transaction => "transaction",
+            Self::Cancel => "cancel",
+        }
+    }
+}
+
+const IO_ERROR: &[u8] = b"hostserver_database_probe: local I/O failure\n";
+const ARG_ERROR: &[u8] = b"hostserver_database_probe: invalid arguments\n";
+const MAX_TIMEOUT_MS: u32 = 30_000;
+
+struct Request {
+    scenario: Scenario,
+    config: Configuration,
+    user: Sensitive<u16>,
+    password: Sensitive<u16>,
+    factor: Option<Sensitive<u16>>,
+    timeout_ms: u32,
+}
+
+impl<'de> Deserialize<'de> for Request {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct RequestVisitor;
+        impl<'de> Visitor<'de> for RequestVisitor {
+            type Value = Request;
+
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("a closed native SQL verification request")
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Request, A::Error> {
+                let (
+                    mut version,
+                    mut scenario,
+                    mut config,
+                    mut user,
+                    mut password,
+                    mut factor,
+                    mut timeout,
+                ) = (None, None, None, None, None, None, None);
+                let mut seen = 0;
+                while let Some(field) = map.next_key::<Field>()? {
+                    support::mark_seen(&mut seen, field as u32)?;
+                    match field {
+                        Field::Version => version = Some(map.next_value::<Unsigned<u8>>()?.0),
+                        Field::Scenario => scenario = Some(map.next_value::<Scenario>()?),
+                        Field::Config => config = Some(map.next_value()?),
+                        Field::User => user = Some(map.next_value()?),
+                        Field::Password => password = Some(map.next_value()?),
+                        Field::Factor => factor = Some(map.next_value()?),
+                        Field::Timeout => timeout = Some(map.next_value::<Unsigned<u32>>()?.0),
+                    }
+                }
+                if support::required(version)? != 1 {
+                    return Err(de::Error::custom("unsupported version"));
+                }
+                let timeout_ms = support::required(timeout)?;
+                if !(1..=MAX_TIMEOUT_MS).contains(&timeout_ms) {
+                    return Err(de::Error::custom("operation timeout bound"));
+                }
+                Ok(Request {
+                    scenario: support::required(scenario)?,
+                    config: support::required(config)?,
+                    user: support::required(user)?,
+                    password: support::required(password)?,
+                    factor,
+                    timeout_ms,
+                })
+            }
+        }
+        deserializer.deserialize_map(RequestVisitor)
+    }
+}
+
+struct Admitted {
+    scenario: Scenario,
+    config: ClientConfig,
+    credentials: Credentials,
+    factor: Option<AdditionalFactor>,
+    options: DatabaseOptions,
+    timeout: Duration,
+    output: Vec<u8>,
+}
+
+/// Complete the native policy, credentials and output reservations before any resolver is available.
+fn admit(bytes: &[u8]) -> Result<Admitted, ()> {
+    if bytes.len() > support::INPUT_LIMIT {
+        return Err(());
+    }
+    let request: Request = serde_json::from_slice(bytes).map_err(|_| ())?;
+    let config = request.config.admit()?;
+    let (credentials, factor) =
+        support::admit_credentials(request.user, request.password, request.factor)?;
+    let options = verification_options()?;
+    let maximum = receipt(request.scenario, false, support::maximum_failure());
+    let output = support::reserve_output(support::count(&maximum)?)?;
+    Ok(Admitted {
+        scenario: request.scenario,
+        config,
+        credentials,
+        factor,
+        options,
+        timeout: Duration::from_millis(u64::from(request.timeout_ms)),
+        output,
+    })
+}
+
+fn verification_options() -> Result<DatabaseOptions, ()> {
+    DatabaseOptions::new(
+        1208,
+        DatabaseLimits::default(),
+        CommitmentControl::ReadCommitted,
+    )
+    .map_err(|_| ())
+}
+
+fn receipt(scenario: Scenario, ok: bool, failure: Value) -> Value {
+    json!({"version":1,"scenario":scenario.name(),"ok":ok,"failure":failure,"sql_operations":0})
+}
+
+/// Server-provided text and SQL evidence remain in the library owners.
+fn database_failure(error: &DatabaseFailure) -> Value {
+    let kind = match error.cause() {
+        DatabaseFailureCause::Local(kind) => kind.code(),
+        DatabaseFailureCause::Transport(kind) => support::error_kind(kind),
+        DatabaseFailureCause::SqlRejected => "sql_rejected",
+        DatabaseFailureCause::UnsupportedNegotiation => "unsupported_negotiation",
+        DatabaseFailureCause::UnclassifiedSql => "unclassified_sql",
+    };
+    json!({
+        "error":kind,
+        "phase":support::phase_name(error.phase()),
+        "delivery":support::delivery_name(error.delivery()),
+        "closed":error.cleanup().local_closed(),
+    })
+}
+
+async fn open(
+    config: ClientConfig,
+    credentials: Credentials,
+    factor: Option<AdditionalFactor>,
+    options: DatabaseOptions,
+    timeout: Duration,
+) -> Result<Database, Value> {
+    let client = Client::prepare(config).map_err(support::failure)?;
+    let connection = client
+        .connect(Service::Database, credentials, factor)
+        .await
+        .map_err(support::failure)?;
+    let deadline = Deadline::after(timeout)
+        .map_err(|kind| json!({"error":kind.kind().code(),"phase":"database_open"}))?;
+    Database::open(connection, options, deadline)
+        .await
+        .map_err(|error| database_failure(&error))
+}
+
+fn publish(
+    writer: impl Write,
+    mut diagnostic: impl Write,
+    document: &Value,
+    output: Vec<u8>,
+    code: u8,
+) -> u8 {
+    match support::encode(document, output) {
+        Ok(output) if support::publish(writer, &output).is_ok() => code,
+        _ => {
+            let _ = diagnostic.write_all(IO_ERROR);
+            3
+        }
+    }
+}
+
+fn exchange(reader: impl Read, writer: impl Write, mut diagnostic: impl Write) -> u8 {
+    let input = match support::read_input(reader) {
+        Ok(input) => input,
+        Err(_) => {
+            let _ = diagnostic.write_all(IO_ERROR);
+            return 3;
+        }
+    };
+    let admitted = match admit(&input) {
+        Ok(value) => value,
+        Err(()) => {
+            return if support::publish(writer, support::INVALID).is_ok() {
+                2
+            } else {
+                let _ = diagnostic.write_all(IO_ERROR);
+                3
+            };
+        }
+    };
+    drop(input);
+    let Admitted {
+        scenario,
+        config,
+        credentials,
+        factor,
+        options,
+        timeout,
+        output,
+    } = admitted;
+    if !matches!(scenario, Scenario::ReadOnly) {
+        let failure = json!({"error":"scenario_unavailable","phase":"database_open"});
+        return publish(
+            writer,
+            diagnostic,
+            &receipt(scenario, false, failure),
+            output,
+            1,
+        );
+    }
+    let runtime = match tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(runtime) => runtime,
+        Err(_) => {
+            let _ = diagnostic.write_all(IO_ERROR);
+            return 3;
+        }
+    };
+    let result = runtime.block_on(open(config, credentials, factor, options, timeout));
+    let failure = match result {
+        Ok(db) => {
+            drop(db);
+            json!({"error":"scenario_unavailable","phase":"database_exchange"})
+        }
+        Err(failure) => failure,
+    };
+    publish(
+        writer,
+        diagnostic,
+        &receipt(scenario, false, failure),
+        output,
+        1,
+    )
+}
+
+/// Exercise the closed scenario vocabulary and local defaults without reading stdin.
+fn self_check(writer: impl Write, mut diagnostic: impl Write) -> u8 {
+    let ok = verification_options().is_ok();
+    let document = json!({
+        "version":1,"scenario":"self_check","ok":ok,"network":false,
+        "scenarios":Scenario::ALL.map(Scenario::name)
+    });
+    match support::count(&document).and_then(support::reserve_output) {
+        Ok(output) => publish(
+            writer,
+            diagnostic,
+            &document,
+            output,
+            if ok { 0 } else { 1 },
+        ),
+        Err(()) => {
+            let _ = diagnostic.write_all(IO_ERROR);
+            3
+        }
+    }
+}
+
+fn main() -> ExitCode {
+    let mut arguments = std::env::args_os().skip(1);
+    let code = match (arguments.next(), arguments.next()) {
+        (None, None) => exchange(io::stdin().lock(), io::stdout().lock(), io::stderr().lock()),
+        (Some(arg), None) if arg == "--self-check" => {
+            self_check(io::stdout().lock(), io::stderr().lock())
+        }
+        _ => {
+            let _ = io::stderr().write_all(ARG_ERROR);
+            2
+        }
+    };
+    ExitCode::from(code)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn request() -> Value {
+        json!({
+            "version":1, "scenario":"read_only", "user":[85, 83, 69, 82],
+            "password":[65, 66, 67, 49], "operation_timeout_ms":1,
+            "config":{"host":[49, 50, 55, 46, 48, 46, 48, 46, 49],"security":"plaintext","ca":[]}
+        })
+    }
+
+    #[test]
+    fn fixed_scenarios_and_timeout_boundaries_admit_validated_native_owners() {
+        for scenario in Scenario::ALL {
+            for millis in [1, MAX_TIMEOUT_MS] {
+                let mut input = request();
+                input["scenario"] = json!(scenario.name());
+                input["operation_timeout_ms"] = json!(millis);
+                let admitted = admit(&serde_json::to_vec(&input).unwrap()).unwrap();
+                assert_eq!(admitted.scenario.name(), scenario.name());
+                assert_eq!(admitted.timeout.as_millis(), u128::from(millis));
+                let maximum = receipt(scenario, false, support::maximum_failure());
+                assert!(admitted.output.capacity() >= support::count(&maximum).unwrap());
+                let sql_failure = json!({
+                    "error":"cancel_already_requested","phase":"database_attributes",
+                    "delivery":"reply_received","closed":true
+                });
+                let failure = receipt(scenario, false, sql_failure);
+                assert!(support::encode(&failure, admitted.output).is_ok());
+            }
+        }
+    }
+
+    #[test]
+    fn bad_late_fields_and_shapes_fail_before_runtime_and_publish_only_the_fixed_error() {
+        for (field, value) in [
+            ("version", json!(2)),
+            ("scenario", json!("raw_sql")),
+            ("operation_timeout_ms", json!(0)),
+            ("operation_timeout_ms", json!(MAX_TIMEOUT_MS + 1)),
+            ("operation_timeout_ms", json!(1.0)),
+            ("password", json!([0xd800])),
+            ("factor", Value::Null),
+            ("sql", json!("VALUES 1")),
+        ] {
+            let mut input = request();
+            input[field] = value;
+            let bytes = serde_json::to_vec(&input).unwrap();
+            assert!(admit(&bytes).is_err());
+            let mut stdout = Vec::new();
+            let mut stderr = Vec::new();
+            assert_eq!(exchange(bytes.as_slice(), &mut stdout, &mut stderr), 2);
+            assert_eq!(stdout, support::INVALID);
+            assert!(stderr.is_empty());
+        }
+    }
+
+    #[test]
+    fn duplicated_fields_and_oversized_input_fail_closed() {
+        let mut duplicated = serde_json::to_string(&request()).unwrap();
+        duplicated.pop();
+        duplicated.push_str(",\"scenario\":\"read_only\"}");
+        assert!(admit(duplicated.as_bytes()).is_err());
+        let mut padded = serde_json::to_vec(&request()).unwrap();
+        padded.resize(support::INPUT_LIMIT, b' ');
+        assert!(admit(&padded).is_ok());
+        padded.push(b' ');
+        assert!(admit(&padded).is_err());
+    }
+
+    #[test]
+    fn self_check_writes_the_closed_list_without_using_stdin() {
+        let mut output = Vec::new();
+        let mut diagnostic = Vec::new();
+        assert_eq!(self_check(&mut output, &mut diagnostic), 0);
+        assert!(diagnostic.is_empty());
+        let document: Value = serde_json::from_slice(&output).unwrap();
+        assert_eq!(document["network"], false);
+        assert_eq!(
+            document["scenarios"],
+            json!(["read_only", "lob", "transaction", "cancel"])
+        );
+    }
+}

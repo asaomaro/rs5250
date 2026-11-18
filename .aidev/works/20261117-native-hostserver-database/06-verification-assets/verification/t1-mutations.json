@@ -1,0 +1,32 @@
+[
+  {
+    "mutation": "permit_extra_bytes",
+    "test": "duplicated_fields_and_oversized_input_fail_closed",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "admit_duplicate_fields",
+    "test": "duplicated_fields_and_oversized_input_fail_closed",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "ignore_version",
+    "test": "bad_late_fields_and_shapes_fail_before_runtime_and_publish_only_the_fixed_error",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "drop_positive_timeout_and_upper_bound",
+    "test": "bad_late_fields_and_shapes_fail_before_runtime_and_publish_only_the_fixed_error",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "take_null_factor_as_missing",
+    "test": "bad_late_fields_and_shapes_fail_before_runtime_and_publish_only_the_fixed_error",
+    "runtime_failure": true,
+    "source_restored": true
+  }
+]
