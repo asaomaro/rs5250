@@ -4,6 +4,7 @@ mod error;
 pub(super) mod exchange;
 mod execute;
 mod fetch;
+mod lob;
 mod options;
 mod registry;
 mod result;
@@ -21,6 +22,7 @@ pub use execute::{
     PartialExecution, PendingOperation, UpdateCount,
 };
 pub use fetch::{FetchBatch, FetchFailure, FetchState, NextResult, PendingFetch};
+pub use lob::{InputLobToken, OutputLobToken};
 pub use options::DatabaseOptions;
 pub use result::{ExecutionToken, ResultToken};
 pub use statement::StatementToken;

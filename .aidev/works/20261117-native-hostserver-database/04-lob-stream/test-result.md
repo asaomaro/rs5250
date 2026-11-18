@@ -20,3 +20,16 @@ UTF-8／UTF-16のcarry紛失、mixedのシフト持ち越しとEOF判定、容�
 初回のClippyはテストの型表現の複雑さを指摘しました。テスト内の型別名で修正しました。Windowsでは一時検証ラッパーのステージ指定を修正してから再実行しました。最終チェックだけを表に集計しました。独立タスク点検は指摘0件です。
 
 現段階では逐次変換の純粋契約を検証しました。LOC、TextReaderと実ホストの応答は後続で検証します。
+
+
+## T2. Locatorの所有・世代・解放の台帳
+
+LinuxとWindowsネイティブMSVCのhostserver全ターゲットでdefault各544件、client各811件が成功しました。hostserverのdefaultドキュメント各49件とclientドキュメント各69件も成功しました。コンパイル済みclientは各62バイナリー、各811件をNode.js無しで直接実行しました。すべて失敗・ignored 0件。両OSの例ビルド、client Clippy、整形検査も通過しました。
+
+台帳は初回の登録が成立した時点で確保し、失敗した場合は一時確保分とtokenを解放します。実容量、保持lease、locator上限、先払いの走査、同一RPBでの有効なhandleとmarkerの重複、異なるRPBでの同数値を検査しました。入力と出力、実execution、別Database、親の失効と通常EOF、未確認のfreeと確認済みfreeを区別します。未確認のlocatorが残る場合は、旧statementのローカルslotが回収されても元のRPB番号が占有されます。確認済みfreeだけが世代を進めます。
+
+最初の絞り込み試験は保持上限を作るfixtureに項目数0を渡したため1件失敗しました。実装のledger契約と同じ項目数1にし、試験の固定費を計算して再実行しました。上の件数は最終ソースの実行結果です。
+
+独立タスク点検は指摘0件です。方向・親・execution、raw handleのスコープ、RPB非再利用、走査課金、解放前の遷移、世代、失敗時の台帳公開の10変更を個別に戻し、対象回帰の実行時失敗と元ソースへの完全復元を確認しました。証跡は `verification/t2-linux.json`、`verification/t2-windows.json`、`verification/t2-mutations.json` です。
+
+このタスクは台帳内部と能力型までを検証しました。公開の入力取得、行からの出力能力、読み書き、free応答と親cleanupへの結線、実ホストは後続です。

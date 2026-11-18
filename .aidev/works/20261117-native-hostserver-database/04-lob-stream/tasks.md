@@ -29,7 +29,7 @@ ACの参照元は親の `../requirements.md`。各タスクの試験は変更と
       対象: `crates/ebcdic/src/{strict,strict_stream,lib}.rs` とstrict decoder試験 — 親architecture C4、design「LOB能力・分割と寿命」、research F16/F17
       依存: なし
       AC: AC3, AC4, AC6
-- [ ] T2: LOCの台帳と封印tokenを追加する。実handleを親・marker／result・方向へ結び付け、上限、世代、照合、確認済み解放まで非再利用を固定する
+- [x] T2: LOCの台帳と封印tokenを追加する。実handleを親・marker／result・方向へ結び付け、上限、世代、照合、確認済み解放まで非再利用を固定する
       対象: `client/database/{registry,lob,mod}.rs`、pure `database/{format,row,lob}.rs` — 親research F15/F30/F31/F33/F60、architecture C5
       依存: なし
       AC: AC1, AC4, AC6

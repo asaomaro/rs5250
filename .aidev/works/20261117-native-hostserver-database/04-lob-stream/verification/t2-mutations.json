@@ -1,0 +1,62 @@
+[
+  {
+    "mutation": "ignore_capability_direction",
+    "test": "locator_authority_follows_its_live_parent_and_direction",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "ignore_closed_result",
+    "test": "locator_authority_follows_its_live_parent_and_direction",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "authorize_with_unrelated_execution",
+    "test": "locator_authority_follows_its_live_parent_and_direction",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "duplicate_same_rpb_handle",
+    "test": "locator_authority_follows_its_live_parent_and_direction",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "merge_handles_from_different_rpbs",
+    "test": "locator_authority_follows_its_live_parent_and_direction",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "reuse_rpb_with_unsettled_locator",
+    "test": "unresolved_locator_keeps_its_rpb_number_after_parent_is_reclaimed",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "unpaid_duplicate_scan",
+    "test": "locator_search_cannot_consult_an_occupied_slot_without_work",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "reclaim_without_attempt",
+    "test": "locator_table_is_charged_only_on_admission_and_reclaims_only_after_ack",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "attempt_on_exhausted_generation",
+    "test": "locator_generation_exhaustion_closes_authority_before_free",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "publish_table_before_entry_admission",
+    "test": "failed_initial_locator_admission_drops_the_unpublished_table",
+    "runtime_failure": true,
+    "source_restored": true
+  }
+]

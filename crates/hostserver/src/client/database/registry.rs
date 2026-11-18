@@ -22,6 +22,13 @@ use std::{
     },
 };
 
+#[cfg_attr(
+    not(test),
+    allow(dead_code, reason = "04-lob-stream T3–T6 connect locator operations")
+)]
+mod locators;
+use locators::Locator;
+
 const LAST_ID: u16 = 9998;
 
 /// Identity and terminal failure remain paid until the last caller-held token disappears.
@@ -571,6 +578,7 @@ pub(super) struct Resources {
     statements: Slots<Statement>,
     executions: Slots<Execution>,
     results: Slots<CursorResult>,
+    locators: Option<Slots<Locator>>,
     identity: Arc<Identity>,
     ledger: RetainedLedger,
     affinity: WorkAffinity,
@@ -2216,6 +2224,7 @@ impl RegistryPending {
                     statements,
                     executions,
                     results,
+                    locators: None,
                     identity: identity.clone(),
                     ledger,
                     affinity,
@@ -2283,7 +2292,7 @@ impl Resources {
                     return Ok(true);
                 }
             }
-            Ok(false)
+            self.locator_rpb_occupied(id, work)
         })
     }
     /// A failed Busy search consumes exactly the same previsit work as a successful search.
@@ -3184,7 +3193,12 @@ fn charge(work: &mut OperationWork<'_>, amount: usize) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::database::limits::LEDGER_BYTES;
+    use crate::database::{
+        format::LocatorKind,
+        limits::{ENTRY_BYTES, LEDGER_BYTES},
+    };
+    use locators::{LocatorTokenRef, LocatorValue};
+    use zeroize::Zeroizing;
 
     fn setup_limits(limits: DatabaseLimits) -> (RetainedLedger, WorkBudget, Registry) {
         let ledger = RetainedLedger::new(&limits);
@@ -3459,8 +3473,282 @@ mod tests {
         assert_eq!(registry.resources.executions.values.len(), 2);
         assert_eq!(registry.counters.executions.slots.len(), 2);
         assert_eq!(registry.resources.results.values.len(), 3);
+        assert!(registry.resources.locators.is_none());
         drop(registry);
         assert_eq!(ledger.used().unwrap(), (LEDGER_BYTES, 0));
+    }
+    fn locator_value(handle: i32) -> LocatorValue {
+        LocatorValue {
+            handle: Zeroizing::new(handle),
+            kind: LocatorKind::Blob,
+            ccsid: 65535,
+            maximum: Some(100),
+        }
+    }
+    fn setup_locators(count: u64) -> (RetainedLedger, WorkBudget, Registry) {
+        let mut settings = DatabaseLimits::default().settings();
+        settings.set(Resource::Locators, count);
+        setup_limits(DatabaseLimits::new(settings).unwrap())
+    }
+    #[test]
+    fn locator_authority_follows_its_live_parent_and_direction() {
+        use crate::client::database::InputLobToken;
+
+        let (_, mut session, mut registry) = setup_locators(3);
+        let statement = live_statement(&mut registry, &mut session);
+        let other_statement = live_statement(&mut registry, &mut session);
+        let execution = live_execution(&mut registry, &mut session, &statement, Some(1));
+        let other_execution =
+            live_execution(&mut registry, &mut session, &other_statement, Some(1));
+        let result = open_result(&mut registry, &mut session, &execution);
+        let input = control(&mut registry, &mut session, |r, op| {
+            r.register_input_locator(&statement, 0, locator_value(-9), op)
+        })
+        .unwrap();
+        with_execution(&mut registry, &mut session, &other_execution, |r, op| {
+            error(
+                r.register_output_locator(&result, 1, locator_value(5), op),
+                Kind::WrongOwner,
+            );
+            Ok(())
+        })
+        .unwrap();
+        let output = with_execution(&mut registry, &mut session, &execution, |r, op| {
+            error(
+                r.register_output_locator(&result, 1, locator_value(-9), op),
+                Kind::Busy,
+            );
+            r.register_output_locator(&result, 1, locator_value(5), op)
+        })
+        .unwrap();
+        let independent_input = control(&mut registry, &mut session, |r, op| {
+            r.register_input_locator(&other_statement, 0, locator_value(-9), op)
+        })
+        .unwrap();
+        let input_ref = LocatorTokenRef::Input(&input);
+        let output_ref = LocatorTokenRef::Output(&output);
+        with_execution(&mut registry, &mut session, &other_execution, |r, op| {
+            error(r.locator_context(output_ref, op), Kind::WrongOwner);
+            Ok(())
+        })
+        .unwrap();
+        let (_, mut foreign_session, mut foreign) = setup_locators(3);
+        control(&mut foreign, &mut foreign_session, |r, op| {
+            error(r.locator_context(input_ref, op), Kind::WrongOwner);
+            error(r.locator_context(output_ref, op), Kind::WrongOwner);
+            Ok(())
+        })
+        .unwrap();
+        control(&mut registry, &mut session, |r, op| {
+            let input_context = r.locator_context(input_ref, op)?;
+            assert_eq!(*input_context.target.handle, -9);
+            assert_eq!(input_context.target.statement.handle.get(), 1);
+            assert!(input_context.target.column.is_none());
+            assert_eq!(input_context.kind, LocatorKind::Blob);
+            assert_eq!(input_context.ccsid, 65535);
+            assert_eq!(input_context.maximum, Some(100));
+            let other_context =
+                r.locator_context(LocatorTokenRef::Input(&independent_input), op)?;
+            assert_eq!(*other_context.target.handle, -9);
+            assert_eq!(other_context.target.statement.handle.get(), 2);
+            let wrong_direction = InputLobToken {
+                inner: r.token(output.inner.key, op.work())?,
+            };
+            error(
+                r.locator_context(LocatorTokenRef::Input(&wrong_direction), op),
+                Kind::WrongOwner,
+            );
+            // Ordinary EOF updates progress but retains the result and the output handle.
+            r.results.get_mut(result.inner.key)?.exhausted = true;
+            let output_context = r.locator_context(output_ref, op)?;
+            assert_eq!(*output_context.target.handle, 5);
+            assert_eq!(
+                output_context.target.column,
+                Some((DescriptorRole::Columns, 1))
+            );
+            r.invalidate_result(&result, op)?;
+            error(r.locator_context(output_ref, op), Kind::StaleResource);
+            assert!(r.locator_context(input_ref, op).is_ok());
+            r.invalidate_statement(&statement, op)?;
+            error(r.locator_context(input_ref, op), Kind::StaleResource);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(format!("{input:?}"), "InputLobToken { redacted }");
+        assert_eq!(format!("{output:?}"), "OutputLobToken { redacted }");
+    }
+    #[test]
+    fn locator_table_is_charged_only_on_admission_and_reclaims_only_after_ack() {
+        let (ledger, mut session, mut registry) = setup_locators(1);
+        let statement = live_statement(&mut registry, &mut session);
+        let before = ledger.used().unwrap();
+        assert!(registry.resources.locators.is_none());
+        let first = control(&mut registry, &mut session, |r, op| {
+            error(
+                r.register_input_locator(&statement, usize::MAX, locator_value(1), op),
+                Kind::Overflow,
+            );
+            assert!(r.locators.is_none());
+            r.register_input_locator(&statement, 0, locator_value(1), op)
+        })
+        .unwrap();
+        let slots = registry.resources.locators.as_ref().unwrap();
+        let actual_bytes = (slots.values.capacity() * size_of::<Slot<Locator>>()) as u64;
+        let token_bytes = size_of::<Token>() as u64;
+        assert_eq!(
+            ledger.used().unwrap(),
+            (
+                before.0 + actual_bytes + token_bytes + 3 * ENTRY_BYTES,
+                before.1 + 3
+            )
+        );
+        let first_ref = LocatorTokenRef::Input(&first);
+        let second = control(&mut registry, &mut session, |r, op| {
+            error(
+                r.register_input_locator(&statement, 0, locator_value(2), op),
+                Kind::Busy,
+            );
+            error(
+                r.register_input_locator(&statement, 1, locator_value(1), op),
+                Kind::Busy,
+            );
+            error(
+                r.locator_free_acknowledged(first_ref, op),
+                Kind::InvalidInput,
+            );
+            r.locator_free_attempted(first_ref, op)?;
+            error(r.locator_context(first_ref, op), Kind::Busy);
+            error(r.locator_free_attempted(first_ref, op), Kind::Busy);
+            error(
+                r.register_input_locator(&statement, 1, locator_value(2), op),
+                Kind::Limit,
+            );
+            r.locator_free_acknowledged(first_ref, op)?;
+            error(r.locator_context(first_ref, op), Kind::StaleResource);
+            r.register_input_locator(&statement, 1, locator_value(2), op)
+        })
+        .unwrap();
+        assert_eq!(second.inner.key.slot, first.inner.key.slot);
+        assert_eq!(second.inner.key.generation, first.inner.key.generation + 1);
+        drop(second);
+        control(&mut registry, &mut session, |r, op| {
+            error(
+                r.register_input_locator(&statement, 2, locator_value(3), op),
+                Kind::Limit,
+            );
+            Ok(())
+        })
+        .unwrap();
+    }
+    #[test]
+    fn failed_initial_locator_admission_drops_the_unpublished_table() {
+        let (ledger, mut session, mut registry) = setup_locators(1);
+        let statement = live_statement(&mut registry, &mut session);
+        let before = ledger.used().unwrap();
+        let table = size_of::<Slot<Locator>>() as u64 + ENTRY_BYTES;
+        let blocker = ledger
+            .lease(
+                (ledger.capacity_limit()
+                    - before.0
+                    - table
+                    - size_of::<Token>() as u64
+                    - 2 * ENTRY_BYTES) as usize,
+                1,
+            )
+            .unwrap();
+        let pressure = ledger.used().unwrap();
+        let used = session.used();
+        control(&mut registry, &mut session, |r, op| {
+            error(
+                r.register_input_locator(&statement, 0, locator_value(1), op),
+                Kind::Limit,
+            );
+            assert!(r.locators.is_none());
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(ledger.used().unwrap(), pressure);
+        assert!(session.used() - used >= table - ENTRY_BYTES + size_of::<Token>() as u64);
+        drop(blocker);
+        assert_eq!(ledger.used().unwrap(), before);
+        control(&mut registry, &mut session, |r, op| {
+            r.register_input_locator(&statement, 0, locator_value(1), op)
+        })
+        .unwrap();
+    }
+    #[test]
+    fn locator_search_cannot_consult_an_occupied_slot_without_work() {
+        let (_, mut session, mut registry) = setup_locators(1);
+        let statement = live_statement(&mut registry, &mut session);
+        let _token = control(&mut registry, &mut session, |r, op| {
+            r.register_input_locator(&statement, 0, locator_value(1), op)
+        })
+        .unwrap();
+        control(&mut registry, &mut session, |r, op| {
+            let work = op.work();
+            let limit = work.limits().get(Resource::OperationWork);
+            work.charge(limit - work.used().0 - 1)?;
+            error(
+                r.register_input_locator(&statement, 0, locator_value(1), op),
+                Kind::Limit,
+            );
+            assert_eq!(op.work().used().0, limit);
+            Ok(())
+        })
+        .unwrap();
+    }
+    #[test]
+    fn unresolved_locator_keeps_its_rpb_number_after_parent_is_reclaimed() {
+        let (_, mut session, mut registry) = setup_locators(1);
+        let statement = live_statement(&mut registry, &mut session);
+        let locator = control(&mut registry, &mut session, |r, op| {
+            let locator = r.register_input_locator(&statement, 0, locator_value(1), op)?;
+            r.invalidate_statement(&statement, op)?;
+            for descriptor in [true, false] {
+                r.statement_delete_attempted(&statement, descriptor, op)?;
+                r.statement_deleted(&statement, descriptor, op)?;
+            }
+            r.reclaim_statement(&statement, op)?;
+            assert_eq!(r.free_id(op.work())?, 2);
+            error(
+                r.locator_context(LocatorTokenRef::Input(&locator), op),
+                Kind::StaleResource,
+            );
+            Ok(locator)
+        })
+        .unwrap();
+        drop(locator);
+        let replacement = live_statement(&mut registry, &mut session);
+        assert_eq!(
+            registry.resources.statement(&replacement).unwrap().0.get(),
+            2
+        );
+    }
+    #[test]
+    fn locator_generation_exhaustion_closes_authority_before_free() {
+        let (_, mut session, mut registry) = setup_locators(1);
+        let statement = live_statement(&mut registry, &mut session);
+        let mut token = control(&mut registry, &mut session, |r, op| {
+            r.register_input_locator(&statement, 0, locator_value(1), op)
+        })
+        .unwrap();
+        token.inner.key.generation = u64::MAX;
+        let slots = registry.resources.locators.as_mut().unwrap();
+        slots.values[token.inner.key.slot].generation = u64::MAX;
+        control(&mut registry, &mut session, |r, op| {
+            error(
+                r.locator_free_attempted(LocatorTokenRef::Input(&token), op),
+                Kind::Overflow,
+            );
+            Ok(())
+        })
+        .unwrap();
+        assert!(
+            registry.resources.locators.as_ref().unwrap().values[token.inner.key.slot]
+                .value
+                .is_some()
+        );
+        error(registry.counters.control.lease(), Kind::Closed);
     }
     #[test]
     fn not_sent_abort_is_distinct_from_unknown_and_both_delete_acknowledgements() {
