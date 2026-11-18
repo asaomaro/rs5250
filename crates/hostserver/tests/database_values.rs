@@ -605,3 +605,46 @@ fn formatting_secret_cells_regions_and_borrows_is_redacted_and_dependencies_stay
     assert!(!include_str!("../src/program/values.rs").contains("pub struct Decimal"));
     assert!(include_str!("../Cargo.toml").contains("default = []"));
 }
+
+#[test]
+fn scalar_and_empty_views_recheck_actual_backing_without_weakening_the_scalar_limit() {
+    for (kind, resource) in [
+        (Backing::Frame, Resource::FrameBytes),
+        (Backing::Expanded, Resource::ExpandedBytes),
+        (Backing::Row, Resource::RowBytes),
+    ] {
+        let (raw, ledger, capacity) = context(DatabaseLimits::default(), |ledger, work| {
+            let mut storage = Vec::with_capacity(256);
+            storage.extend_from_slice(&[0x5a; 16]);
+            let capacity = storage.capacity() as u64;
+            (
+                RawRegion::from_owned(kind, storage, ledger, work).unwrap(),
+                ledger.clone(),
+                capacity,
+            )
+        });
+        for cap in [32, capacity] {
+            let mut settings = DatabaseLimits::default().settings();
+            settings.set(resource, cap);
+            if resource == Resource::ExpandedBytes {
+                settings.set(Resource::RowBytes, cap);
+            }
+            settings.set(Resource::ValueBytes, 2);
+            settings.set(Resource::ChunkBytes, 2);
+            context(DatabaseLimits::new(settings).unwrap(), |_, work| {
+                for length in [0, 2] {
+                    let baseline = ledger.used().unwrap();
+                    if cap < capacity {
+                        assert_eq!(raw.slice(0, length, work).unwrap_err().kind(), Error::Limit);
+                    } else {
+                        let view = raw.slice(0, length, work).unwrap();
+                        assert_eq!(view.len(), length);
+                        drop(view);
+                    }
+                    assert_eq!(ledger.used().unwrap(), baseline);
+                }
+                assert_eq!(raw.slice(0, 3, work).unwrap_err().kind(), Error::Limit);
+            });
+        }
+    }
+}

@@ -1,0 +1,36 @@
+{
+  "scope": "Cross correction of complete shared-backing capacity and paired scalar/record view policy; no vendor/live/GUI claim",
+  "mutations": [
+    {
+      "mutation": "actual_backing_cap_removed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "backing_capacity_replaced_by_logical_length",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "expanded_and_row_use_frame_policy",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "scalar_slice_weakened_to_record_policy",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "protocol_record_wrongly_uses_scalar_policy",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "empty_view_bypasses_backing_admission",
+      "exit": 101,
+      "runtime_test_failure": true
+    }
+  ],
+  "source_restored": true
+}

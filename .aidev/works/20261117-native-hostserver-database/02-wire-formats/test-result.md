@@ -26,3 +26,13 @@
 - 親research F60と親verification/source-lob-wire.json: Source network無し2fresh・各10packet/返信getterの別証拠。初回literalのFFFF接頭辞不足も別receiptへ保存
 
 T9完了時も正式testは未開始です。crossと正式full package/workspace/smokeの結果を後から追記します。実通信、remote資源の権限/寿命、stream decoder、GUI等は03/04/06・親統合の範囲で、pure検証から合格を補完しません。
+
+
+## cross: 共有backing容量とviewの補正
+
+- cross R1 must1: retain_parameterの新しいviewが、旧policyで受理した大きい共有backingを現在capで再検査しなかった。共通checked_view_rangeへ実capacity/kindとscalar/record別のview capを集約し、公開sliceも同じ核を使う
+- 新規回帰2件: Frame/ExpandedのCP50・論理frame96・実capacity256をcap64/128で拒否/actual capで受理。Frame/Expanded/Rowのspare capacity、空view、scalar ValueBytesとnon-scalar record capの独立、失敗時ledger不変を確認
+- 6意味変異すべてruntime failure/source完全復元。cross R2 findings0
+- 最終両OS SQL対象default232/client271/doc49、compiled Node無し271/16bin、examples/Clippy/fmt成功。証拠: verification/crossfix-linux.json、crossfix-windows.json、crossfix-mutations.json
+
+この補正までの記録はcoding内の検証です。full workspaceと正式smoke/レビューの合格は、正式test工程の結果として別途追記します。

@@ -442,3 +442,27 @@ D60 fixture補足: rootの追加RLE caseはnormal decode自体は成功したが
 - 決定: t9-linux/t9-windows/t9-mutations26件とprecheck-initial、親Source pure2fresh/初回期待値不足の証拠を分離確定する。両OS client examples build/all-targets Clippy、fmt checkも0。T9をcheckしstrict/明示stage/秘密scan/local Conventional Commit/clean後、全9taskのcrossへ直ちに進む
 - 理由 / 代替案: このtaskはpure wire/所有/予算の契約検証。native SQL接続/remoteLOC能力/host freeやtransactionの完了、stream文字decode、全workspace/GUIの合格へ広げない。F59の初回remote unknownは残る
 - 影響: 実装/test semanticsのR2後変更無し。cross/正式test/reviewは未完了でcoding承認もしない。codingのunplanned_lookups合計7。03/04/06と親統合へ未確認範囲を引き継ぐ
+
+
+## D63: crossで発見した共有viewの現在backing上限を所有元の共通核で修正する
+
+- 背景: cross R1はmust1。T1 retain_parameter→record_sliceがview長だけを検査し、T7 D44のactual backing再検査を迂回できた。公開scalar sliceも同じ保持構造なので対にして点検した。CLIへfindings1を修正前に記録した
+- 決定: RawRegionのsealed checked_view_rangeへchecked range・backing kindの実capacity・scalar/record固有のview長capを集約し、slice/record_sliceの両方から呼ぶ。新owner fee/Arc clone前に拒否し、失敗でretentionを増やさない。recordをscalar ValueBytesへ誤分類しない
+- 検証: 96byte frame/50byte CPと実capacity256を旧policyで受理し、現在cap64/128でretain拒否・実capacityのcapで受理する。Frame/Expanded別に検査し、CP50がValueBytes2でもnon-scalarとして受理されることを確認する。公開sliceはFrame/Expanded/Rowのspare256/論理16に現在cap32、length0/2で拒否、cap256で受理、scalar length3はValueBytes2で拒否する
+- 影響: 変更はcell.rsの共有view核とdatabase_wire/database_valuesの2回帰、工程記録だけ。元ledger/zeroize/byte範囲/typed値規則は維持する。原典/実機の判断ではなくnative所有契約の修正で、unplanned_lookups合計7は不変。反証・両OS検証・cross R2/strict/local補正commit後にcoding承認/正式testへ進む
+
+
+## D64: cross補正の6反証を確定し、復元後R2と両OSを再確認する
+
+- 背景: shared view補正後のLinux SQL対象default232/client271/doc49、client examples/all-targets Clippyが成功した。新規回帰2件はFrame/Expanded/Row・logical長と実capacity・scalarとrecordの別capを検証する
+- 決定: 実capacity guard削除、capacity→logical len、全kindをFrame capへ誤分類、scalar cap緩和、recordへscalar cap誤適用、empty view迂回の6意味変異を1件ずつ実行し、全件runtime failureと元bytesへの完全復元を確認した
+- 理由 / 代替案: 一方だけを直すと対になるview経路から保持上限を迂回できる。共通核の必要性と、scalar/non-scalarの区別をそれぞれ独立に反証する
+- 影響: verification/crossfix-mutations.jsonを保存し、cross R2/復元後両OS行列へ進む。Source/liveや全workspace/GUIの合格ではない。unplanned_lookups合計7は不変
+
+
+## D65: cross補正の最終両OS検証を確定し、補正commit後に正式testへ進む
+
+- 背景: cross R1 must1をD63で修正し、R2はok/findings0。復元後Linux/native Windows MSVCでSQL対象default232/client271/doc49、Node無しPATH client271/16binが成功した。client examples/all-targets Clippy/fmt checkも0
+- 決定: crossfix-linux/crossfix-windows/crossfix-mutations6件を確定し、strict/明示stage/秘密scan/local補正Conventional Commit/cleanを確認する。その後coding tasks_done9/unplanned_lookups7をCLI承認し、直ちに正式testのguard/startを行う
+- 理由 / 代替案: crossを通常タスクの点検件数へ混ぜず、正式test/reviewの代替にも数えない。補正はnative viewの保持/上限契約だけであり、実機/全workspace/GUIの合格へ拡大しない
+- 影響: 9taskをまたぐ共通核の欠落を別commitとして残す。cross R2後の実装/test semantics変更無し。formal testでfull workspace/default/client・必要examples・Node無し・smokeを確認し、formal60ではD17/D22/D57の保留観点も含める

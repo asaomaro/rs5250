@@ -525,3 +525,48 @@ fn frame_subregion_origins_and_all_signed_rc_bits_preserve_exact_boundaries() {
         }
     });
 }
+
+#[test]
+fn retained_parameter_admits_complete_actual_backing_under_the_current_kind_policy() {
+    for (kind, resource) in [
+        (Backing::Frame, Resource::FrameBytes),
+        (Backing::Expanded, Resource::ExpandedBytes),
+    ] {
+        let (envelope, ledger, capacity) = context(DatabaseLimits::default(), |ledger, work| {
+            let bytes = reply(&[(0xffff, &[0x5a; 50])]);
+            assert_eq!(bytes.len(), 96);
+            let mut storage = Vec::with_capacity(256);
+            storage.extend_from_slice(&bytes);
+            let capacity = storage.capacity() as u64;
+            let raw = RawRegion::from_owned(kind, storage, ledger, work).unwrap();
+            (
+                ReplyEnvelope::parse(&raw, work).unwrap(),
+                ledger.clone(),
+                capacity,
+            )
+        });
+        for cap in [64, 128, capacity] {
+            let mut settings = DatabaseLimits::default().settings();
+            settings.set(resource, cap);
+            settings.set(Resource::RowBytes, 64);
+            settings.set(Resource::ValueBytes, 2);
+            settings.set(Resource::ChunkBytes, 2);
+            context(DatabaseLimits::new(settings).unwrap(), |_, work| {
+                let baseline = ledger.used().unwrap();
+                if cap < capacity {
+                    assert_eq!(
+                        envelope.retain_parameter(0, work).unwrap_err().kind(),
+                        Error::Limit
+                    );
+                    assert_eq!(ledger.used().unwrap(), baseline);
+                } else {
+                    let record = envelope.retain_parameter(0, work).unwrap().unwrap();
+                    assert_eq!(record.expose(), &[0x5a; 50]);
+                    drop(record);
+                    assert_eq!(ledger.used().unwrap(), baseline);
+                }
+                assert!(envelope.retain_parameter(1, work).unwrap().is_none());
+            });
+        }
+    }
+}

@@ -1,0 +1,47 @@
+{
+  "scope": "Final cross shared-view correction, SQL-focused library/all database/numeric_allocation suites; no workspace/live/GUI claim",
+  "baseline": "dabac0e",
+  "stages": [
+    {
+      "stage": "build",
+      "exit": 0
+    },
+    {
+      "stage": "default",
+      "exit": 0,
+      "binaries": 16,
+      "passed": 232,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "client",
+      "exit": 0,
+      "binaries": 16,
+      "passed": 271,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "clippy",
+      "exit": 0
+    },
+    {
+      "stage": "doc",
+      "exit": 0,
+      "binaries": 1,
+      "passed": 49,
+      "failed": 0,
+      "ignored": 0
+    }
+  ],
+  "compiled_nodefree_replay": {
+    "stage": "compiled_nodefree_replay",
+    "binaries": 16,
+    "passed": 271,
+    "failed": 0,
+    "ignored": 0,
+    "node_tools_unavailable": true
+  },
+  "fmt_check_exit": 0
+}

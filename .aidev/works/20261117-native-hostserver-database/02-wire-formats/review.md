@@ -1,6 +1,7 @@
 # レビュー: SQL pure wire（coding記録）
 
 ## タスク点検ログ
+- [must][conv:paired-artifact-sync!] T1 retain_parameter→record_sliceがT7の共有backing実capacity再検査を通らず、小さいviewで旧policyの大きいallocationを保持できた / 対応: scalar/record両viewの共通入場核へkind別実capacity＋個別view capを集約し、Frame/Expanded/Row・空view・spare capacity・拒否時ledger不変の境界を追加（cross・ラウンド1）
 - [should][conv:verify-by-mutation] LobReply初回parseのDATA ChunkBytes検査が独立に反証されていなかった / 対応: Graphic宣言2/実body4をChunkBytes3で拒否・4で受理し、失敗retention完全復元を確認（T9・ラウンド1）
 - [should][conv:verify-by-mutation] request.rsの現在RowBytes負境界がValueBytes負境界と重なり、行幅検査の削除を独立に捉えられなかった / 対応: 2field・stride8/単値4・RowBytes4/ValueBytes4へ分離し、requestとBindingPlanのcount/encode拒否・caller出力不変を確認（T8・ラウンド1）
 

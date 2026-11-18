@@ -155,8 +155,7 @@ impl RawRegion {
         length: usize,
         work: &mut OperationWork<'_>,
     ) -> Result<Self> {
-        let range = self.checked_range(offset, length)?;
-        work.limits().check(Resource::ValueBytes, length)?;
+        let range = self.checked_view_range(offset, length, Resource::ValueBytes, work)?;
         charge_work(work, size_of::<Self>())?;
         let lease = self.backing.ledger.lease(size_of::<Self>(), 1)?;
         Ok(Self {
@@ -173,8 +172,7 @@ impl RawRegion {
         length: usize,
         work: &mut OperationWork<'_>,
     ) -> Result<Self> {
-        let range = self.checked_range(offset, length)?;
-        work.limits().check(self.backing.kind.resource(), length)?;
+        let range = self.checked_view_range(offset, length, self.backing.kind.resource(), work)?;
         charge_work(work, size_of::<Self>())?;
         let lease = self.backing.ledger.lease(size_of::<Self>(), 1)?;
         Ok(Self {
@@ -182,6 +180,22 @@ impl RawRegion {
             range,
             lease,
         })
+    }
+    /// Every new view retains the complete allocation; its scalar/record extent is a separate cap.
+    /// Both paths share this admission so a small CP or empty view cannot conceal a large backing
+    /// (20261117-native-hostserver-database/02-wire-formats decisions D63).
+    fn checked_view_range(
+        &self,
+        offset: usize,
+        length: usize,
+        view_resource: Resource,
+        work: &OperationWork<'_>,
+    ) -> Result<Range<usize>> {
+        let range = self.checked_range(offset, length)?;
+        work.limits()
+            .check(self.backing.kind.resource(), self.backing.bytes.capacity())?;
+        work.limits().check(view_resource, length)?;
+        Ok(range)
     }
     /// Borrow the shared domain only for sealed owners that must charge their record indexes.
     pub(crate) fn ledger(&self) -> &RetainedLedger {
