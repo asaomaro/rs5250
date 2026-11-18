@@ -1,0 +1,12 @@
+{
+  "scope": "Linux own Xvfb :199 native foundation, Node-free Program pure probes/Python synthetic harness and native SCS HTML; no native SQL/Windows GUI/live claim",
+  "exit": 0,
+  "commands": 5,
+  "foundation_scenarios": 5,
+  "program_synthetic_cases": 21,
+  "scs_cases": 4,
+  "scs_steps": 85,
+  "font_candidates": 7,
+  "owned_xvfb_cleanup": true,
+  "smoke_recorded_in_parent": true
+}

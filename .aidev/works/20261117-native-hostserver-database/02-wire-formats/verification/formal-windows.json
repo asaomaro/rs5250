@@ -1,0 +1,113 @@
+{
+  "scope": "Formal child02 native Windows MSVC whole workspace default/client all-targets and required builds; full hostserver client compiled Node-free replay; no live/native SQL/GUI claim",
+  "baseline": "07bae5e",
+  "stages": [
+    {
+      "stage": "build",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "build",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "scs-examples",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "scs-examples",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "hostserver-examples",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "hostserver-examples",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "default",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "default",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "client",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "client",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "clippy",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "clippy",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "doc",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "doc",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "nodefree",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "nodefree_replay",
+        "binaries": 61,
+        "exit": 0,
+        "node_tools_unavailable": true
+      },
+      "ok": true
+    }
+  ],
+  "default": {
+    "binaries": 104,
+    "passed": 970,
+    "failed": 0,
+    "ignored": 0
+  },
+  "client": {
+    "binaries": 106,
+    "passed": 1120,
+    "failed": 0,
+    "ignored": 0
+  },
+  "doc": {
+    "binaries": 1,
+    "passed": 49,
+    "failed": 0,
+    "ignored": 0
+  },
+  "hostserver_compiled_nodefree_replay": {
+    "binaries": 61,
+    "passed": 683,
+    "failed": 0,
+    "ignored": 0,
+    "node_tools_unavailable": true
+  }
+}

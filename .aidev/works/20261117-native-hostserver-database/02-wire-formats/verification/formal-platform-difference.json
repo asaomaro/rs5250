@@ -1,0 +1,24 @@
+{
+  "scope": "Workspace named-test comparison normalized across LF/CRLF; Unix-only server symlink/special-file fixture is not compiled on Windows",
+  "evidence": "crates/server/tests/server.rs #[cfg(unix)] on symlinks_and_special_files_are_rejected_in_permitted_trees",
+  "rows": [
+    {
+      "stage": "default",
+      "linux_named_tests": 971,
+      "windows_named_tests": 970,
+      "linux_only": [
+        "symlinks_and_special_files_are_rejected_in_permitted_trees"
+      ],
+      "windows_only": []
+    },
+    {
+      "stage": "client",
+      "linux_named_tests": 1121,
+      "windows_named_tests": 1120,
+      "linux_only": [
+        "symlinks_and_special_files_are_rejected_in_permitted_trees"
+      ],
+      "windows_only": []
+    }
+  ]
+}

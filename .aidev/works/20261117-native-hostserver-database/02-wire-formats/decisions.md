@@ -466,3 +466,11 @@ D60 fixture補足: rootの追加RLE caseはnormal decode自体は成功したが
 - 決定: crossfix-linux/crossfix-windows/crossfix-mutations6件を確定し、strict/明示stage/秘密scan/local補正Conventional Commit/cleanを確認する。その後coding tasks_done9/unplanned_lookups7をCLI承認し、直ちに正式testのguard/startを行う
 - 理由 / 代替案: crossを通常タスクの点検件数へ混ぜず、正式test/reviewの代替にも数えない。補正はnative viewの保持/上限契約だけであり、実機/全workspace/GUIの合格へ拡大しない
 - 影響: 9taskをまたぐ共通核の欠落を別commitとして残す。cross R2後の実装/test semantics変更無し。formal testでfull workspace/default/client・必要examples・Node無し・smokeを確認し、formal60ではD17/D22/D57の保留観点も含める
+
+
+## D66: 子02の正式testを両OS workspace/Node無し/起動へ広げ、親の未確認を分離する
+
+- 背景: 全9taskとcross補正をlocal commitしcoding承認後、guard test/event startを通して正式検証した。Linux workspace default971/client1121、Windows970/1120、両doc49、両Node無しhostserver client683/61binが成功した
+- 決定: full packageを含むworkspace all-targetsの両featureと必要build/examples/Clippy/fmt、既存5smokeを正式証拠へまとめる。5smokeは専用Linux Xvfbでexit0、Python合成21・SCS4case/85stepも成功。caseメトリクスpassed5646と、build/smoke command成功を混ぜない
+- 理由 / 代替案: Windowsとの差1件は既存#[cfg(unix)]のsymlink/special-file caseだけ。LF/CRLF正規化した名前比較で確認し、ignored0を全OS同一surfaceの意味へ拡大しない。smokeはCLI仕様で親metricsへ記録されるため親変更も同じ検証commitへ含める
+- 影響: 子02のpure担当範囲だけを承認し、native SQL会話/LOC台帳/stream/tx/cancel/実機/WindowsGUIの完了は03〜06/親へ残す。test-resultに未検証の穴を明記し、F59初回unknownも保持する。正式test失敗による差し戻し無し、次は正式60review。unplanned_lookups合計7は不変
