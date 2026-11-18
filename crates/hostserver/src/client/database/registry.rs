@@ -261,6 +261,7 @@ struct CursorResult {
     state: RemoteState,
     columns: Option<MetadataSlot>,
     prepared_columns: Option<usize>,
+    exhausted: bool,
     _lease: RetentionLease,
 }
 
@@ -386,11 +387,13 @@ impl ExecutionCounters {
     }
     /// Take the actual previous counter, preserving every accumulated row, result and work charge.
     pub(super) fn lease(&mut self, token: &ExecutionToken) -> Result<CounterLease<'_>> {
+        self.take(&token.inner.identity, token.inner.key)
+    }
+    fn take(&mut self, identity: &Arc<Identity>, key: Key) -> Result<CounterLease<'_>> {
         self.identity.ready()?;
-        if !Arc::ptr_eq(&self.identity, &token.inner.identity) {
+        if !Arc::ptr_eq(&self.identity, identity) {
             return Err(Kind::WrongOwner.into());
         }
-        let key = token.inner.key;
         let slot = self
             .slots
             .get_mut(key.slot)
@@ -875,28 +878,7 @@ impl<'owner> ReservedExecutionGuard<'owner> {
         index: usize,
     ) -> Result<()> {
         self.with_operation(session, |resources, _, operation| {
-            resources.admit(operation)?;
-            let key = resources.result_key(result)?;
-            operation.execution(&resources.identity, resources.results.get(key)?.parent)?;
-            if !resources
-                .ledger
-                .same_domain(metadata.envelope().raw().ledger())
-            {
-                return Err(Kind::WrongOwner.into());
-            }
-            metadata.check_current_limits(operation.work())?;
-            match metadata.record(index) {
-                Some(MetadataRecordRef::Descriptors(set))
-                    if set.role() == DescriptorRole::Columns =>
-                {
-                    Ok(())
-                }
-                Some(MetadataRecordRef::NoData {
-                    role: DescriptorRole::Columns,
-                    ..
-                }) => Ok(()),
-                _ => Err(Kind::InvalidInput.into()),
-            }
+            resources.check_result_columns(result, metadata, index, operation)
         })
     }
     /// Commit the previously checked owner with no allocation, work charge, suspension or lookup failure.
@@ -1091,6 +1073,369 @@ impl Registry {
         Ok(pending.install(control))
     }
 }
+// Source fetch and getMoreResults borrow the existing execution counter. Unlike a fresh execution,
+// an unrun cursor operation has no reservation to reclaim; attempted abandonment still fences it.
+enum CursorTarget<'a> {
+    Fetch(&'a ResultToken),
+    Next(&'a ExecutionToken),
+}
+impl CursorTarget<'_> {
+    fn execution_key(&self, resources: &Resources) -> Result<Key> {
+        match self {
+            Self::Fetch(result) => {
+                let key = resources.result_key(result)?;
+                Ok(resources.results.get(key)?.parent)
+            }
+            Self::Next(execution) => resources.execution_key(execution),
+        }
+    }
+}
+enum CursorAdmission {
+    None,
+    Fetch,
+    Next {
+        index: usize,
+        backing: usize,
+        length: usize,
+    },
+}
+pub(super) struct CursorOperationGuard<'a> {
+    resources: &'a mut Resources,
+    lease: Option<CounterLease<'a>>,
+    target: CursorTarget<'a>,
+    attempted: bool,
+    settled: bool,
+    reserved: Option<ResultToken>,
+    admission: CursorAdmission,
+    _lease: RetentionLease,
+}
+impl Registry {
+    /// Synchronous fetch admission cannot return a payload borrowing the temporary resource/work loans.
+    pub(super) fn pending_fetch<'a, T, F>(
+        &'a mut self,
+        session: &mut WorkBudget,
+        result: &'a ResultToken,
+        preflight: F,
+    ) -> Result<(CursorOperationGuard<'a>, T)>
+    where
+        F: for<'r, 'w, 'd> FnOnce(&'r Resources, &mut RegistryOperation<'w, 'd>) -> Result<T>,
+    {
+        self.cursor_operation(session, CursorTarget::Fetch(result), preflight)
+    }
+    /// Next-result admission borrows the same actual counter used by execute and every fetch.
+    pub(super) fn pending_next<'a, T, F>(
+        &'a mut self,
+        session: &mut WorkBudget,
+        execution: &'a ExecutionToken,
+        preflight: F,
+    ) -> Result<(CursorOperationGuard<'a>, T)>
+    where
+        F: for<'r, 'w, 'd> FnOnce(&'r Resources, &mut RegistryOperation<'w, 'd>) -> Result<T>,
+    {
+        self.cursor_operation(session, CursorTarget::Next(execution), preflight)
+    }
+    fn cursor_operation<'a, T, F>(
+        &'a mut self,
+        session: &mut WorkBudget,
+        target: CursorTarget<'a>,
+        preflight: F,
+    ) -> Result<(CursorOperationGuard<'a>, T)>
+    where
+        F: for<'r, 'w, 'd> FnOnce(&'r Resources, &mut RegistryOperation<'w, 'd>) -> Result<T>,
+    {
+        let key = target.execution_key(&self.resources)?;
+        let mut lease = self
+            .counters
+            .executions
+            .take(&self.resources.identity, key)?;
+        let (payload, owner) = {
+            let mut operation = lease.operation(session)?;
+            self.resources.ready(&mut operation)?;
+            let payload = preflight(&self.resources, &mut operation)?;
+            charge(operation.work(), size_of::<CursorOperationGuard<'_>>())?;
+            let owner = self
+                .resources
+                .ledger
+                .lease(size_of::<CursorOperationGuard<'_>>(), 1)?;
+            (payload, owner)
+        };
+        Ok((
+            CursorOperationGuard {
+                resources: &mut self.resources,
+                lease: Some(lease),
+                target,
+                attempted: false,
+                settled: false,
+                reserved: None,
+                admission: CursorAdmission::None,
+                _lease: owner,
+            },
+            payload,
+        ))
+    }
+}
+impl<'owner> CursorOperationGuard<'owner> {
+    fn with_operation<T>(
+        &mut self,
+        session: &mut WorkBudget,
+        apply: impl FnOnce(
+            &mut Resources,
+            &CursorTarget<'_>,
+            &mut RegistryOperation<'_, '_>,
+        ) -> Result<T>,
+    ) -> Result<T> {
+        let key = self.target.execution_key(self.resources)?;
+        let mut operation = self
+            .lease
+            .as_mut()
+            .ok_or(Kind::Internal)?
+            .operation(session)?;
+        operation.execution(&self.resources.identity, key)?;
+        apply(self.resources, &self.target, &mut operation)
+    }
+    /// Lend work without exposing a general mutable Resources capability.
+    pub(super) fn operation<'a>(
+        &'a mut self,
+        session: &'a mut WorkBudget,
+    ) -> Result<RegistryOperation<'a, 'owner>> {
+        let key = self.target.execution_key(self.resources)?;
+        let operation = self
+            .lease
+            .as_mut()
+            .ok_or(Kind::Internal)?
+            .operation(session)?;
+        operation.execution(&self.resources.identity, key)?;
+        Ok(operation)
+    }
+    /// A one-way local fact; NotSent transport delivery cannot reopen a failed operation.
+    pub(super) fn mark_wire_attempt(&mut self) -> Result<()> {
+        if self.attempted || self.settled {
+            return Err(Kind::Busy.into());
+        }
+        self.target.execution_key(self.resources)?;
+        self.attempted = true;
+        Ok(())
+    }
+    /// Count all DATA rows before decoding against the unchanged registered column owner.
+    pub(super) fn rows(
+        &mut self,
+        session: &mut WorkBudget,
+        envelope: crate::database::wire::ReplyEnvelope,
+        maximum: usize,
+    ) -> Result<Option<crate::database::row::RowBatch>> {
+        self.with_operation(session, |resources, target, operation| {
+            let CursorTarget::Fetch(result) = target else {
+                return Err(Kind::InvalidInput.into());
+            };
+            let Some(columns) = resources.columns(result)? else {
+                operation.work().charge(
+                    u64::try_from(envelope.parameter_count()).map_err(|_| Kind::Overflow)?,
+                )?;
+                if envelope
+                    .parameters()
+                    .any(|cp| matches!(cp.code_point(), 0x3806 | 0x380e) && !cp.expose().is_empty())
+                {
+                    return Err(Kind::UnsupportedCapability.into());
+                }
+                return Ok(None);
+            };
+            crate::database::row::RowBatch::parse_bounded(
+                envelope,
+                columns,
+                maximum,
+                operation.work(),
+            )
+            .map(Some)
+        })
+    }
+    /// End forbids another fetch but retains the remote cursor; CursorClosed also establishes Gone.
+    pub(super) fn fetched(
+        &mut self,
+        session: &mut WorkBudget,
+        state: super::fetch::FetchState,
+    ) -> Result<()> {
+        if !self.attempted || !matches!(self.admission, CursorAdmission::None) {
+            return Err(Kind::Busy.into());
+        }
+        self.with_operation(session, |resources, target, operation| {
+            let CursorTarget::Fetch(result) = target else {
+                return Err(Kind::InvalidInput.into());
+            };
+            resources.admit(operation)?;
+            let key = resources.result_key(result)?;
+            operation.execution(&resources.identity, resources.results.get(key)?.parent)?;
+            if state == super::fetch::FetchState::CursorClosed {
+                resources.cursor_closed(result, operation)
+            } else {
+                resources.results.get_mut(key)?.exhausted = state == super::fetch::FetchState::End;
+                Ok(())
+            }
+        })?;
+        self.admission = CursorAdmission::Fetch;
+        Ok(())
+    }
+    /// Reserve and mark the next result before its first open write; failures after reservation close.
+    pub(super) fn next_attempted(&mut self, session: &mut WorkBudget) -> Result<()> {
+        let result = self.with_operation(session, |resources, target, operation| {
+            let CursorTarget::Next(execution) = target else {
+                return Err(Kind::InvalidInput.into());
+            };
+            resources.reserve_result(execution, operation)
+        })?;
+        self.reserved = Some(result);
+        self.attempted = true;
+        let result = self.reserved.as_ref().ok_or(Kind::Internal)?;
+        let key = self.target.execution_key(self.resources)?;
+        let mut operation = self
+            .lease
+            .as_mut()
+            .ok_or(Kind::Internal)?
+            .operation(session)?;
+        operation.execution(&self.resources.identity, key)?;
+        self.resources.result_attempted(result, &mut operation)
+    }
+    /// Validate the complete next-result format before finish; retain the owner with its caller on error.
+    pub(super) fn next_created(
+        &mut self,
+        session: &mut WorkBudget,
+        metadata: &MetadataReply,
+        index: usize,
+    ) -> Result<()> {
+        if !matches!(self.target, CursorTarget::Next(_))
+            || !self.attempted
+            || !matches!(self.admission, CursorAdmission::None)
+        {
+            return Err(Kind::InvalidInput.into());
+        }
+        let result = self.reserved.as_ref().ok_or(Kind::Internal)?;
+        let key = self.target.execution_key(self.resources)?;
+        let mut operation = self
+            .lease
+            .as_mut()
+            .ok_or(Kind::Internal)?
+            .operation(session)?;
+        operation.execution(&self.resources.identity, key)?;
+        self.resources
+            .check_result_columns(result, metadata, index, &mut operation)?;
+        self.resources.result_created(result, &mut operation)?;
+        self.admission = CursorAdmission::Next {
+            index,
+            backing: metadata.envelope().raw().expose().as_ptr() as usize,
+            length: metadata.envelope().raw().len(),
+        };
+        Ok(())
+    }
+    /// No suspension or allocation separates this move-only publication from finish.
+    pub(super) fn publish_next(
+        &mut self,
+        metadata: MetadataReply,
+        index: usize,
+    ) -> Result<ResultToken> {
+        let CursorAdmission::Next {
+            index: admitted,
+            backing,
+            length,
+        } = self.admission
+        else {
+            return Err(Kind::InvalidInput.into());
+        };
+        if !matches!(self.target, CursorTarget::Next(_))
+            || !self.attempted
+            || self.settled
+            || admitted != index
+            || backing != metadata.envelope().raw().expose().as_ptr() as usize
+            || length != metadata.envelope().raw().len()
+        {
+            return Err(Kind::InvalidInput.into());
+        }
+        let result = self.reserved.take().ok_or(Kind::Internal)?;
+        self.resources.results.values[result.inner.key.slot]
+            .value
+            .as_mut()
+            .expect("exclusive admitted result")
+            .columns = Some(MetadataSlot {
+            owner: metadata,
+            index,
+        });
+        self.settled = true;
+        Ok(result)
+    }
+    /// Return only a completely admitted fetch; another role cannot clear an attempted guard.
+    pub(super) fn settle_fetch(&mut self) -> Result<()> {
+        if !matches!(self.target, CursorTarget::Fetch(_))
+            || !self.attempted
+            || self.settled
+            || !matches!(self.admission, CursorAdmission::Fetch)
+        {
+            return Err(Kind::InvalidInput.into());
+        }
+        self.settled = true;
+        Ok(())
+    }
+    /// Exhaustion has no wire effect; checked generation and cleanup admission precede both slot removals.
+    pub(super) fn finish_exhausted(mut self, session: &mut WorkBudget) -> Result<()> {
+        if self.attempted || self.reserved.is_some() || self.settled {
+            return Err(Kind::InvalidInput.into());
+        }
+        let key = self.target.execution_key(self.resources)?;
+        let lease = self.lease.as_ref().ok_or(Kind::Internal)?;
+        let Destination::Execution {
+            counters,
+            key: Some(bound),
+        } = &lease.destination.target
+        else {
+            self.resources.identity.poison();
+            return Err(Kind::Closed.into());
+        };
+        if *bound != key
+            || !Arc::ptr_eq(&counters.identity, &self.resources.identity)
+            || lease.counter.is_none()
+            || counters
+                .slots
+                .get(key.slot)
+                .is_none_or(|slot| slot.generation != key.generation || slot.value.is_some())
+        {
+            self.resources.identity.poison();
+            return Err(Kind::Closed.into());
+        }
+        let generation = self.with_operation(session, |resources, target, operation| {
+            let CursorTarget::Next(execution) = target else {
+                return Err(Kind::InvalidInput.into());
+            };
+            let key = resources.execution_key(execution)?;
+            let generation = resources.generation(&resources.executions, key)?;
+            operation.work().charge(RESERVATION_CLEANUP_WORK)?;
+            resources.execution_completed(execution, operation)?;
+            Ok(generation)
+        })?;
+        let mut lease = self.lease.take().ok_or(Kind::Internal)?;
+        let Destination::Execution {
+            counters,
+            key: bound,
+        } = &mut lease.destination.target
+        else {
+            unreachable!("checked actual execution destination")
+        };
+        self.resources.executions.remove(key, generation);
+        counters.remove(key, generation);
+        *bound = None;
+        lease.counter.take();
+        self.settled = true;
+        Ok(())
+    }
+    /// A cursor attempt or admitted next-result reservation permanently fences abandoned state.
+    pub(super) fn needs_close(&self) -> bool {
+        !self.settled && (self.attempted || self.reserved.is_some())
+    }
+}
+impl Drop for CursorOperationGuard<'_> {
+    fn drop(&mut self) {
+        if self.needs_close() {
+            self.resources.identity.poison();
+        }
+    }
+}
+
 /// Initialization borrows the caller's one open operation; its control counter is installed last.
 pub(super) struct RegistryPending {
     registry: Registry,
@@ -1814,6 +2159,7 @@ impl Resources {
             state: RemoteState::Reserved,
             columns: None,
             prepared_columns: None,
+            exhausted: false,
             _lease: lease,
         });
         Ok(ResultToken { inner: token })
@@ -1849,6 +2195,32 @@ impl Resources {
         let key = self.result_key(token)?;
         operation.execution(&self.identity, self.results.get(key)?.parent)?;
         self.results.get_mut(key)?.state.created()
+    }
+    /// Shared operation-scoped result-format admission keeps ownership with the caller until commit.
+    fn check_result_columns(
+        &self,
+        result: &ResultToken,
+        metadata: &MetadataReply,
+        index: usize,
+        operation: &mut RegistryOperation<'_, '_>,
+    ) -> Result<()> {
+        self.admit(operation)?;
+        let key = self.result_key(result)?;
+        operation.execution(&self.identity, self.results.get(key)?.parent)?;
+        if !self.ledger.same_domain(metadata.envelope().raw().ledger()) {
+            return Err(Kind::WrongOwner.into());
+        }
+        metadata.check_current_limits(operation.work())?;
+        match metadata.record(index) {
+            Some(MetadataRecordRef::Descriptors(set)) if set.role() == DescriptorRole::Columns => {
+                Ok(())
+            }
+            Some(MetadataRecordRef::NoData {
+                role: DescriptorRole::Columns,
+                ..
+            }) => Ok(()),
+            _ => Err(Kind::InvalidInput.into()),
+        }
     }
     /// Keep metadata validation and installation in the same operation as encode and all frames.
     pub(super) fn set_columns(
@@ -1905,6 +2277,80 @@ impl Resources {
             }) => Ok(None),
             _ => Err(Kind::Internal.into()),
         }
+    }
+    /// Confirm a live, non-EOF cursor and its actual execution before any request allocation.
+    pub(super) fn fetch_target(
+        &self,
+        result: &ResultToken,
+        rows: u32,
+        operation: &mut RegistryOperation<'_, '_>,
+    ) -> Result<crate::database::request::StatementTarget> {
+        self.admit(operation)?;
+        let key = self.result_key(result)?;
+        let cursor = self.results.get(key)?;
+        operation.execution(&self.identity, cursor.parent)?;
+        if cursor.state != RemoteState::Live || cursor.exhausted {
+            return Err(Kind::Busy.into());
+        }
+        let remaining = self
+            .limits
+            .get(Resource::ExecutionRows)
+            .checked_sub(operation.work.execution_used().1)
+            .ok_or(Kind::Internal)?;
+        if u64::from(rows) > remaining {
+            return Err(Kind::Limit.into());
+        }
+        let execution = self.executions.get(cursor.parent)?;
+        let statement = self.statements.get(execution.parent)?;
+        Ok(crate::database::request::StatementTarget {
+            instance: 0,
+            handle: WireHandle::new(statement.rpb),
+        })
+    }
+    /// No next open is sent until the previous cursor slot is acknowledged and reclaimed.
+    pub(super) fn next_target(
+        &self,
+        execution: &ExecutionToken,
+        operation: &mut RegistryOperation<'_, '_>,
+    ) -> Result<Option<crate::database::request::StatementTarget>> {
+        self.admit(operation)?;
+        let key = self.execution_key(execution)?;
+        operation.execution(&self.identity, key)?;
+        let entry = self.executions.get(key)?;
+        if entry.state != RemoteState::Live || self.has_result(key, operation.work())? {
+            return Err(Kind::Busy.into());
+        }
+        let count = entry.declared_results.ok_or(Kind::UnsupportedCapability)?;
+        let consumed = operation.work.execution_used().2;
+        if consumed > count {
+            return Err(Kind::UnexpectedReply.into());
+        }
+        if consumed == count {
+            return Ok(None);
+        }
+        let statement = self.statements.get(entry.parent)?;
+        Ok(Some(crate::database::request::StatementTarget {
+            instance: 0,
+            handle: WireHandle::new(statement.rpb),
+        }))
+    }
+    /// Preserve NoData/absent/valid-zero distinctions by exposing the complete checked owner.
+    pub(super) fn result_metadata(&self, result: &ResultToken) -> Result<Option<&MetadataReply>> {
+        let key = self.result_key(result)?;
+        let cursor = self.results.get(key)?;
+        if let Some(columns) = cursor.columns.as_ref() {
+            return Ok(Some(&columns.owner));
+        }
+        if cursor.prepared_columns.is_none() {
+            return Ok(None);
+        }
+        let execution = self.executions.get(cursor.parent)?;
+        Ok(self
+            .statements
+            .get(execution.parent)?
+            .metadata
+            .as_ref()
+            .map(|metadata| &metadata.owner))
     }
     /// Revoke local authority without pretending that its remote cursor was closed.
     pub(super) fn invalidate_result(
@@ -3361,5 +3807,68 @@ mod tests {
         error(registry.counters.control.lease(), Kind::Closed);
         assert!(registry.resources.executions.values[0].value.is_none());
         assert!(registry.counters.executions.slots[0].value.is_none());
+    }
+    #[test]
+    fn cursor_success_is_sealed_to_its_role_and_complete_reply_admission() {
+        let (ledger, mut session, mut registry) = setup(1, 1);
+        let statement = live_statement(&mut registry, &mut session);
+        let execution = live_execution(&mut registry, &mut session, &statement, Some(1));
+        let result = open_result(&mut registry, &mut session, &execution);
+        let (mut guard, ()) = registry
+            .pending_fetch(&mut session, &result, |_, _| Ok(()))
+            .unwrap();
+        error(guard.settle_fetch(), Kind::InvalidInput);
+        guard.mark_wire_attempt().unwrap();
+        error(guard.settle_fetch(), Kind::InvalidInput);
+        drop(guard);
+        error(registry.counters.control.lease(), Kind::Closed);
+        drop(ledger);
+        let (ledger, mut session, mut registry) = setup(1, 1);
+        let statement = live_statement(&mut registry, &mut session);
+        let execution = live_execution(&mut registry, &mut session, &statement, Some(1));
+        let (mut guard, ()) = registry
+            .pending_next(&mut session, &execution, |_, _| Ok(()))
+            .unwrap();
+        guard.mark_wire_attempt().unwrap();
+        error(guard.settle_fetch(), Kind::InvalidInput);
+        error(
+            guard.fetched(&mut session, super::super::fetch::FetchState::End),
+            Kind::InvalidInput,
+        );
+        let metadata = {
+            let mut operation = guard.operation(&mut session).unwrap();
+            metadata(&ledger, operation.work(), false)
+        };
+        error(guard.publish_next(metadata, 0), Kind::InvalidInput);
+        drop(guard);
+        error(registry.counters.control.lease(), Kind::Closed);
+    }
+    #[test]
+    fn exhausted_cursor_generation_failure_poison_preserves_unmodified_resource_and_actual_counter()
+    {
+        let (_, mut session, mut registry) = setup(1, 1);
+        let statement = live_statement(&mut registry, &mut session);
+        let mut execution = live_execution(&mut registry, &mut session, &statement, Some(0));
+        let slot = execution.inner.key.slot;
+        execution.inner.key.generation = u64::MAX;
+        registry.resources.executions.values[slot].generation = u64::MAX;
+        registry.counters.executions.slots[slot].generation = u64::MAX;
+        let (guard, ()) = registry
+            .pending_next(&mut session, &execution, |resources, operation| {
+                assert!(resources.next_target(&execution, operation)?.is_none());
+                Ok(())
+            })
+            .unwrap();
+        error(guard.finish_exhausted(&mut session), Kind::Overflow);
+        assert!(
+            registry.resources.executions.values[slot]
+                .value
+                .as_ref()
+                .unwrap()
+                .state
+                == RemoteState::Live
+        );
+        assert!(registry.counters.executions.slots[slot].value.is_some());
+        error(registry.counters.control.lease(), Kind::Closed);
     }
 }

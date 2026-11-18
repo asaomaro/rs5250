@@ -2,6 +2,7 @@
 mod error;
 pub(super) mod exchange;
 mod execute;
+mod fetch;
 mod options;
 mod registry;
 mod result;
@@ -15,6 +16,7 @@ pub use execute::{
     CursorAttributes, Execution, ExecutionFailure, ExecutionOutcome, OutputParameters,
     PartialExecution, PendingOperation, UpdateCount,
 };
+pub use fetch::{FetchBatch, FetchFailure, FetchState, NextResult, PendingFetch};
 pub use options::DatabaseOptions;
 pub use result::{ExecutionToken, ResultToken};
 pub use statement::StatementToken;
@@ -369,3 +371,6 @@ mod statement_tests;
 
 #[cfg(test)]
 mod execute_tests;
+
+#[cfg(test)]
+mod fetch_tests;

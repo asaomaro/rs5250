@@ -83,3 +83,10 @@ R2時点client unit149件/Clippy/fmt成功。R1のDrop回帰に加え、rootがg
 ### T6 R1・R2
 
 各回 CHECK: ok / FINDINGS: 0。R1後のroot側の確認で、出力方向およびCP走査を同一操作の予算へ加え、CALLの初回結果応答にカーソル属性がある場合は反映する処理と既存回帰の検査を追加した。R2でこの差分を独立確認した。9変異と最終両OS行列はtest-resultに記録した。
+
+### T7 R1
+
+CHECK: ok
+FINDINGS: 0
+
+cursorの親子と実カウンターの返却、行確保前の合計上限、終端・診断、前カーソル回収と申告数の条件を確認した。

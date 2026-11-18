@@ -234,6 +234,31 @@ fn execute_and_call_first_result_have_distinct_literal_packets() {
     });
 }
 #[test]
+fn fetch_next_and_subsequent_open_match_literal_requests() {
+    context(DatabaseLimits::default(), |_ledger, work| {
+        let blocking = Blocking::new(7, work).unwrap();
+        assert_eq!(
+            encoded(&StatementRequest::fetch(target(), blocking), work),
+            hex("00 00 00 3A 00 00 E0 04 01 02 03 04 00 00 00 00 00 14 18 0B
+                 86 00 00 00 00 00 00 00 11 22 11 22 00 00 11 22 00 00 00 02
+                 00 00 00 08 38 0E 00 00 00 00 00 0A 38 0C 00 00 00 07")
+        );
+
+        let mut next = hex("00 00 00 37 00 00 E0 04 01 02 03 04 00 00 00 00 00 14 18 04
+                            8A 00 00 00 00 00 00 00 11 22 11 22 00 00 11 22 00 00 00 02
+                            00 00 00 07 38 09 80 00 00 00 08 38 0D 00 00");
+        assert_eq!(
+            encoded(&StatementRequest::next_result(target(), false), work),
+            next
+        );
+        next[22] = 0x80;
+        assert_eq!(
+            encoded(&StatementRequest::next_result(target(), true), work),
+            next
+        );
+    });
+}
+#[test]
 fn sqlca_transactions_cancel_have_sql_service_and_control_context() {
     context(DatabaseLimits::default(), |_ledger, work| {
         for (detail, bits) in [

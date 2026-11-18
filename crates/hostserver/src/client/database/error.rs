@@ -27,6 +27,9 @@ pub enum DatabaseStage {
     Descriptor,
     Execute,
     FirstResult,
+    FetchInput,
+    Fetch,
+    NextResult,
 }
 /// Local validation can preserve a ready SQL conversation; transport uncertainty closes it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -198,6 +201,12 @@ impl DatabaseFailure {
     pub(super) fn execute_input(kind: DatabaseErrorKind) -> Self {
         let mut failure = Self::input(kind);
         failure.stage = DatabaseStage::ExecuteInput;
+        failure
+    }
+    /// Local cursor admission refuses input before any resource or transport transition.
+    pub(super) fn cursor_input(kind: DatabaseErrorKind, stage: DatabaseStage) -> Self {
+        let mut failure = Self::input(kind);
+        failure.stage = stage;
         failure
     }
     /// Preserve the last request's transport observation without upgrading from earlier replies.

@@ -22,7 +22,7 @@ use tokio::{
     net::TcpStream,
 };
 
-fn fields(directions: &[u8]) -> Vec<u8> {
+pub(super) fn fields(directions: &[u8]) -> Vec<u8> {
     let mut bytes = vec![0; 16 + directions.len() * 64];
     bytes[4..8].copy_from_slice(&(directions.len() as i32).to_be_bytes());
     bytes[12..16].copy_from_slice(&((directions.len() * 4) as i32).to_be_bytes());
@@ -34,7 +34,7 @@ fn fields(directions: &[u8]) -> Vec<u8> {
     }
     bytes
 }
-fn sql() -> SqlText {
+pub(super) fn sql() -> SqlText {
     let limits = DatabaseLimits::default();
     let ledger = RetainedLedger::new(&limits);
     let mut session = WorkBudget::new(limits);
@@ -50,7 +50,7 @@ fn value() -> SqlValue {
     let mut work = execution.operation(&mut session).unwrap();
     SqlValue::signed32(17, 0, &ledger, &mut work).unwrap()
 }
-async fn prepared(
+pub(super) async fn prepared(
     options: DatabaseOptions,
     version: u32,
     kind: StatementKind,
@@ -75,13 +75,13 @@ async fn prepared(
     let statement = database.prepare(sql(), kind, deadline()).await.unwrap();
     (database, statement, host.await.unwrap())
 }
-fn sqlca(result_count: i32, updated: i32) -> [u8; 136] {
+pub(super) fn sqlca(result_count: i32, updated: i32) -> [u8; 136] {
     let mut bytes = full_sqlca(0);
     bytes[100..104].copy_from_slice(&result_count.to_be_bytes());
     bytes[104..108].copy_from_slice(&updated.to_be_bytes());
     bytes
 }
-fn data(indicators: &[i16], values: &[i32]) -> Vec<u8> {
+pub(super) fn data(indicators: &[i16], values: &[i32]) -> Vec<u8> {
     assert_eq!(indicators.len(), values.len());
     let mut bytes = vec![0; 20 + indicators.len() * 6];
     bytes[..4].copy_from_slice(&1i32.to_be_bytes());
@@ -98,7 +98,7 @@ fn data(indicators: &[i16], values: &[i32]) -> Vec<u8> {
     }
     bytes
 }
-fn integer(cell: &crate::database::cell::SqlCell) -> i32 {
+pub(super) fn integer(cell: &crate::database::cell::SqlCell) -> i32 {
     match cell.expose() {
         CellRef::Value { value, .. } => match value.expose() {
             ValueRef::I32 { unscaled, .. } => *unscaled,

@@ -157,9 +157,10 @@ impl RowBatch {
         metadata: &DescriptorSet,
         work: &mut OperationWork<'_>,
     ) -> Result<Self> {
-        Self::parse_inner(envelope, metadata, None, work)
+        Self::parse_inner(envelope, metadata, None, None, work)
     }
     /// The client has already rejected input LOC and records newly discovered output LOC as unsupported spans.
+    #[cfg(feature = "client")]
     pub(crate) fn parse_outputs(
         envelope: ReplyEnvelope,
         metadata: &DescriptorSet,
@@ -169,12 +170,23 @@ impl RowBatch {
         if directions.len() != metadata.len() {
             return Err(Kind::InvalidInput.into());
         }
-        Self::parse_inner(envelope, metadata, Some(directions), work)
+        Self::parse_inner(envelope, metadata, Some(directions), None, work)
+    }
+    /// Admit the complete physical row total before allocating or charging any decoded row owner.
+    #[cfg(any(test, feature = "client"))]
+    pub(crate) fn parse_bounded(
+        envelope: ReplyEnvelope,
+        metadata: &DescriptorSet,
+        maximum_rows: usize,
+        work: &mut OperationWork<'_>,
+    ) -> Result<Self> {
+        Self::parse_inner(envelope, metadata, None, Some(maximum_rows), work)
     }
     fn parse_inner(
         envelope: ReplyEnvelope,
         metadata: &DescriptorSet,
         directions: Option<&[u8]>,
+        maximum_rows: Option<usize>,
         work: &mut OperationWork<'_>,
     ) -> Result<Self> {
         envelope.check_current_limits(work)?;
@@ -214,6 +226,9 @@ impl RowBatch {
                     work,
                 )?;
                 rows_count = add(rows_count, header.count)?;
+                if maximum_rows.is_some_and(|maximum| rows_count > maximum) {
+                    return Err(Kind::Limit.into());
+                }
             }
         }
         work.limits()
@@ -835,6 +850,52 @@ mod tests {
             assert_eq!(metadata.hint, Some(-17));
             assert_eq!(metadata.maximum, Some(i32::MAX));
         }
+    }
+    #[test]
+    fn requested_total_is_rejected_before_row_admission_or_decoded_allocation() {
+        let limits = DatabaseLimits::default();
+        let ledger = RetainedLedger::new(&limits);
+        let mut session = WorkBudget::new(limits);
+        let mut execution = session.execution();
+        let mut work = execution.operation(&mut session).unwrap();
+        let mut format = [0; 80];
+        format[4..8].copy_from_slice(&1i32.to_be_bytes());
+        format[12..16].copy_from_slice(&4i32.to_be_bytes());
+        format[18..20].copy_from_slice(&497u16.to_be_bytes());
+        format[20..24].copy_from_slice(&4i32.to_be_bytes());
+        let metadata = MetadataReply::parse(
+            envelope(0x380c, &format, &ledger, &mut work),
+            MetadataContext {
+                server_ccsid: 37,
+                temporal: TemporalPolicy::Iso,
+            },
+            &mut work,
+        )
+        .unwrap();
+        let MetadataRecordRef::Descriptors(set) = metadata.record(0).unwrap() else {
+            panic!()
+        };
+        let mut data = [0; 32];
+        data[4..8].copy_from_slice(&2i32.to_be_bytes());
+        data[8..10].copy_from_slice(&1i16.to_be_bytes());
+        data[10..12].copy_from_slice(&2i16.to_be_bytes());
+        data[16..20].copy_from_slice(&4i32.to_be_bytes());
+        let retained = ledger.used().unwrap();
+        assert_eq!(
+            RowBatch::parse_bounded(
+                envelope(0x380e, &data, &ledger, &mut work),
+                set,
+                1,
+                &mut work
+            )
+            .unwrap_err()
+            .kind(),
+            Kind::Limit
+        );
+        assert_eq!(ledger.used().unwrap(), retained);
+        // The full remaining allowance is still admissible; rejected physical rows were never counted.
+        let cap = work.limits().get(Resource::ExecutionRows);
+        work.rows(cap).unwrap();
     }
     #[test]
     fn private_scalar_count_resource_cannot_be_replaced_with_a_byte_cap() {

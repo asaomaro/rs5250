@@ -455,7 +455,9 @@ enum Operation<'a> {
         kind: StatementKind,
         cursor_attributes: bool,
     },
-    OpenDescribe,
+    OpenDescribe {
+        cursor_attributes: bool,
+    },
     Fetch {
         blocking: Blocking,
     },
@@ -536,7 +538,16 @@ impl<'a> StatementRequest<'a> {
     }
     /// CALL first-result open has a distinct CP set; it does not resend kind, hold or bindings.
     pub fn open_describe(target: StatementTarget) -> Self {
-        Self::statement(target, Operation::OpenDescribe)
+        Self::statement(
+            target,
+            Operation::OpenDescribe {
+                cursor_attributes: false,
+            },
+        )
+    }
+    /// Subsequent CALL results request cursor attributes only when the final server VRM supports them.
+    pub fn next_result(target: StatementTarget, cursor_attributes: bool) -> Self {
+        Self::statement(target, Operation::OpenDescribe { cursor_attributes })
     }
     /// Fetch Next only; unsupported scroll modes cannot silently become Next.
     pub fn fetch(target: StatementTarget, blocking: Blocking) -> Self {
@@ -755,10 +766,13 @@ impl<'a> StatementRequest<'a> {
                     0x8200_0000 | if *cursor_attributes { 0x8000 } else { 0 },
                 )
             }
-            Operation::OpenDescribe => {
+            Operation::OpenDescribe { cursor_attributes } => {
                 push(0x3809, &[0x80]);
                 push(0x380d, &[0, 0]);
-                (0x1804, 0x8a00_0000)
+                (
+                    0x1804,
+                    0x8a00_0000 | if *cursor_attributes { 0x8000 } else { 0 },
+                )
             }
             Operation::Fetch { blocking } => {
                 push(0x380e, &[0, 0]);

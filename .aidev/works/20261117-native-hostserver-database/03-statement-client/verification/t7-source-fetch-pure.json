@@ -1,0 +1,21 @@
+{
+  "scope": "actual bundled Source setters and reply parser; synthetic packets; no sockets",
+  "runs": [
+    {
+      "literal_oracles_passed": true,
+      "fetch_bytes": 58,
+      "next_result_bytes": 55,
+      "next_result_bitmap_cases": 2,
+      "data_presence_cases": 5
+    },
+    {
+      "literal_oracles_passed": true,
+      "fetch_bytes": 58,
+      "next_result_bytes": 55,
+      "next_result_bitmap_cases": 2,
+      "data_presence_cases": 5
+    }
+  ],
+  "all_exit_zero": true,
+  "stderr_empty": true
+}

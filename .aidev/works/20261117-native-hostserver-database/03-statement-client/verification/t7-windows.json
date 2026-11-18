@@ -1,0 +1,108 @@
+{
+  "native_msvc_matrix": [
+    {
+      "stage": "build",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "build",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "default",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "default",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "client",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "client",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "clippy",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "clippy",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "doc",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "doc",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "client-doc",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "client-doc",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "nodefree",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "nodefree_replay",
+        "binaries": 62,
+        "exit": 0,
+        "node_tools_unavailable": true
+      },
+      "ok": true
+    }
+  ],
+  "counts": {
+    "default": {
+      "binaries": 60,
+      "passed": 543,
+      "failed": 0,
+      "ignored": 0
+    },
+    "client": {
+      "binaries": 62,
+      "passed": 793,
+      "failed": 0,
+      "ignored": 0
+    },
+    "doc": {
+      "binaries": 1,
+      "passed": 49,
+      "failed": 0,
+      "ignored": 0
+    },
+    "client-doc": {
+      "binaries": 1,
+      "passed": 63,
+      "failed": 0,
+      "ignored": 0
+    },
+    "nodefree-replay": {
+      "binaries": 62,
+      "passed": 793,
+      "failed": 0,
+      "ignored": 0
+    }
+  }
+}

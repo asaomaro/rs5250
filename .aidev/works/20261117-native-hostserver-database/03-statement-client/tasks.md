@@ -52,8 +52,8 @@ rootの意味変異はsource固定時に一件ずつ実行・復元し、runtime
       対象: `client/database/{mod,statement,result,execute,error,exchange,registry}.rs`、`database/{binding,request,diagnostic,row}.rs`、`tests/database_request.rs`と同ownerの通常試験 — 親research F13/F18/F19/F27/F32/F56〜F59/F65、architecture C6、design pure値・結果、子D33
       依存: T5, T9
       AC: AC1, AC2, AC3, AC5, AC6
-- [ ] T7: 有界fetch/FetchBatch/More・End・CursorClosedとnext_resultを結線する。EOF返信の最終行/NULL/mapping/unsupportedを保持し、結果close前の遷移/申告数不整合/返却batch保持中の予算超過を拒否する
-      対象: `client/database/result.rs`とRegistry/execution、`database/{row,format,diagnostic,limits}.rs` — 親research F10/F18/F19/F27/F31/F37/F54/F55、architecture C4/C6
+- [x] T7: 有界fetch/FetchBatch/More・End・CursorClosedとnext_resultを結線する。EOF返信の最終行/NULL/mapping/unsupportedを保持し、結果close前の遷移/申告数不整合/返却batch保持中の予算超過を拒否する
+      対象: `client/database/{result,fetch,fetch_tests,execute,error,exchange,mod,registry}.rs`、`database/{request,row,format,diagnostic,limits}.rs`、`tests/database_request.rs` — 親research F10/F18/F19/F27/F31/F37/F54/F55/F66、architecture C4/C6、子D34
       依存: T6
       AC: AC1, AC2, AC3, AC5, AC6
 - [ ] T8: close_result/close_statement/close_all/closeと失敗後再利用禁止を結線する。子資源→descriptor/RPBを順序付きで明示ackし、cleanup失敗/Unknown/部分結果を分離、token失効とID解放を検査する。04/05への未結線/未確認を記録する

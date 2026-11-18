@@ -993,7 +993,7 @@ fn finish(
         .finish()
         .map_err(|error| DatabaseFailure::transport(error, policy.stage, policy.completed))
 }
-fn business_failure(
+pub(super) fn business_failure(
     cause: DatabaseFailureCause,
     stage: DatabaseStage,
     completed: u32,
@@ -1012,7 +1012,7 @@ fn business_failure(
         None,
     )
 }
-fn validate_semantics(
+pub(super) fn validate_semantics(
     diagnostics: &DiagnosticReply,
     warnings: bool,
     work: &mut OperationWork<'_>,
@@ -1082,7 +1082,7 @@ fn scan_reply_parameters(
     work.charge(u64::try_from(envelope.parameter_count()).map_err(|_| Kind::Overflow)?)?;
     Ok(envelope.parameters().any(|cp| predicate(cp.code_point())))
 }
-fn inspect_cursor(
+pub(super) fn inspect_cursor(
     diagnostics: &DiagnosticReply,
     work: &mut OperationWork<'_>,
 ) -> Result<Option<Option<CursorAttributes>>> {
@@ -1115,7 +1115,10 @@ fn inspect_cursor(
     }
     Ok(found)
 }
-fn column_index(metadata: &MetadataReply, work: &mut OperationWork<'_>) -> Result<Option<usize>> {
+pub(super) fn column_index(
+    metadata: &MetadataReply,
+    work: &mut OperationWork<'_>,
+) -> Result<Option<usize>> {
     work.charge(u64::try_from(metadata.record_count()).map_err(|_| Kind::Overflow)?)?;
     let mut columns = None;
     for index in 0..metadata.record_count() {

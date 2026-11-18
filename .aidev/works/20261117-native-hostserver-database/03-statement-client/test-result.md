@@ -174,3 +174,21 @@ T9はprivate producer基盤であり、公開start_execute/Pending/run、実sock
 通常oracleは送信前のowner/個数/LOC検査、結果なしの再実行、descriptor/実行/初回結果の累積予算、絶対期限、作成済みcursorの列と属性、出力順・NULL・mapping error、空の先頭SQLCA、取得済み診断・部分スカラー、送信後の破棄と相手側EOFを検査した。出力LOCを後から見つけても操作能力を発行せず、保持済みのスカラーを返して会話を閉じる。Windows GUI、実機SQL、実機でのdescriptor明示ackは未確認。
 
 要求のscroll/hold/bitmap、CALL初回openのbitmap/制御項目、申告結果数、後発LOC時の閉鎖、先に完了したSQLの状態、SQL拒否の扱いを一つずつ変えた。9件全てが対象テストの実行時失敗で検出され、元のソースへ復元後に通常行列を実行した。詳細はverification/t6の各receipt。
+
+## T7: 行取得と複数結果
+
+同じ最終ソースをLinuxとWindowsネイティブMSVCで検証した。両OSでclient exampleとClippyが成功し、リポジトリ整形検査も通過した。失敗・スキップ0件。
+
+| 範囲 | 両OSの各件数 |
+|---|---:|
+| default全ターゲット | 543 / 60バイナリー |
+| client全ターゲット | 793 / 62バイナリー |
+| defaultドキュメント | 49 / 1バイナリー |
+| clientドキュメント | 63 / 1バイナリー |
+| Node.js無しPATHでのコンパイル済みclient試験 | 793 / 62バイナリー |
+
+F66の原典合成試験は独立した2 JVMで行取得と次結果要求の両方と、DATAの不在・空・件数0の区別を確認した。通常試験でJava・vendorコード・Node.js・実ホストを使用しない。
+
+通常テストは3種類の終端と最終DATA、全DATA blockの合計、NULL・mapping error・未対応値とLOC rawの保持、要求/累積の異なる行上限、保持済みバッチでの保持量上限、破棄後も累積行数を戻さないことを確認した。先行結果の明示解放を条件に次結果へ進み、申告分を取得済みなら無通信で実行を終え、再実行できる。テストでは先行結果の閉鎖を既存台帳操作で再現した。公開close_resultの応答検証とLOC操作能力は後続タスクで実装する。Windows GUIとnative実機SQLは未確認。
+
+カーソル閉鎖、空DATA、要求/累積行上限、次結果の要求ビット、申告数到達時の終了を一つずつ変えた6件は、対象テストの実行時失敗で捕捉し、ソースを復元してから通常行列を実行した。詳細はverification/t7の各receipt。

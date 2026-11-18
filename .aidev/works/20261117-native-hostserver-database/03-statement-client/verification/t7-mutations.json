@@ -1,0 +1,29 @@
+{
+  "source_restored": true,
+  "cases": [
+    {
+      "name": "lose_fetch_cursor_closed_state",
+      "runtime_failure": true
+    },
+    {
+      "name": "treat_absent_or_empty_data_as_more",
+      "runtime_failure": true
+    },
+    {
+      "name": "allow_reply_above_requested_count",
+      "runtime_failure": true
+    },
+    {
+      "name": "ignore_cumulative_row_allowance",
+      "runtime_failure": true
+    },
+    {
+      "name": "omit_next_cursor_attributes",
+      "runtime_failure": true
+    },
+    {
+      "name": "omit_known_result_exhaustion",
+      "runtime_failure": true
+    }
+  ]
+}
