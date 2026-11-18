@@ -4,6 +4,7 @@ use super::{
     InputLobToken, Kind, LobLength, LobOffset, LobOperation, LobRange, LobRequest, LobTokenRef,
     OperationWork, ReadRequest, Result, RetentionLease, StatementReplyPolicy, exchange, execute,
     finish_lob_reply, local_failure, locator_unit, receive_lob_read, size_of,
+    validate_lob_ack_parameters,
 };
 use crate::{
     client::{Delivery, Phase, database::BusinessCompletion},
@@ -281,15 +282,6 @@ fn inspect_ack(
     diagnostics: &DiagnosticReply,
     work: &mut OperationWork<'_>,
 ) -> std::result::Result<(), DatabaseFailureCause> {
-    let local = DatabaseFailureCause::Local;
-    let envelope = diagnostics.envelope();
-    work.charge(u64::try_from(envelope.parameter_count()).map_err(|_| local(Kind::Overflow))?)
-        .map_err(|error| local(error.kind()))?;
-    if envelope
-        .parameters()
-        .any(|parameter| !matches!(parameter.code_point(), 0x3801..=0x3803 | 0x3807))
-    {
-        return Err(local(Kind::UnsupportedCapability));
-    }
+    validate_lob_ack_parameters(diagnostics, work)?;
     execute::validate_semantics(diagnostics, false, work)
 }

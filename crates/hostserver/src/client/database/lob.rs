@@ -426,6 +426,24 @@ fn finish_lob_reply(
     Ok(diagnostics)
 }
 
+/// Write and free require diagnostic-only acknowledgments for their fixed request roles.
+pub(super) fn validate_lob_ack_parameters(
+    diagnostics: &DiagnosticReply,
+    work: &mut OperationWork<'_>,
+) -> std::result::Result<(), DatabaseFailureCause> {
+    let local = DatabaseFailureCause::Local;
+    let envelope = diagnostics.envelope();
+    work.charge(u64::try_from(envelope.parameter_count()).map_err(|_| local(Kind::Overflow))?)
+        .map_err(|error| local(error.kind()))?;
+    if envelope
+        .parameters()
+        .any(|parameter| !matches!(parameter.code_point(), 0x3801..=0x3803 | 0x3807))
+    {
+        return Err(local(Kind::UnsupportedCapability));
+    }
+    Ok(())
+}
+
 /// An apparent LOB body never becomes a chunk until the entire reply and its current length agree.
 fn inspect_read_reply(
     reply: &LobReply,

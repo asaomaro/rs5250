@@ -22,12 +22,8 @@ use std::{
     },
 };
 
-#[cfg_attr(
-    not(test),
-    allow(dead_code, reason = "04-lob-stream T3–T6 connect locator operations")
-)]
 pub(super) mod locators;
-use locators::{Locator, OutputLocators, OutputPlan};
+use locators::{Locator, LocatorOwner, OutputLocators, OutputPlan};
 
 const LAST_ID: u16 = 9998;
 
@@ -246,6 +242,7 @@ struct Statement {
     descriptor_state: RemoteState,
     stored_state: RemoteState,
     metadata: Option<StatementMetadata>,
+    freed_input_lobs: Option<CleanupVec<u64>>,
     creation_diagnostics: Option<DiagnosticReply>,
     _lease: RetentionLease,
 }
@@ -1497,18 +1494,25 @@ impl Drop for CursorOperationGuard<'_> {
 }
 
 pub(super) enum CleanupSelection<'a> {
+    Locator(super::LobTokenRef<'a>),
     Result(&'a ResultToken),
     Statement(&'a StatementToken),
     All,
 }
 #[derive(Clone, Copy)]
 enum SelectedCleanup {
+    Locator(Key),
     Result(Key),
     Statement(Key),
     All,
 }
 #[derive(Clone, Copy)]
 enum CleanupTarget {
+    Locator {
+        key: Key,
+        statement: Key,
+        parent_closed: bool,
+    },
     Cursor {
         key: Key,
         statement: Key,
@@ -1521,7 +1525,8 @@ enum CleanupTarget {
 impl CleanupTarget {
     fn statement(self) -> Key {
         match self {
-            Self::Cursor { statement, .. }
+            Self::Locator { statement, .. }
+            | Self::Cursor { statement, .. }
             | Self::Descriptor(statement)
             | Self::ParameterBlock(statement)
             | Self::StoredResults(statement) => statement,
@@ -1530,15 +1535,37 @@ impl CleanupTarget {
     fn kind(self) -> super::cleanup::CleanupKind {
         use super::cleanup::CleanupKind as K;
         match self {
+            Self::Locator { .. } => K::Locator,
             Self::Cursor { .. } => K::Cursor,
             Self::Descriptor(_) => K::Descriptor,
             Self::ParameterBlock(_) => K::ParameterBlock,
             Self::StoredResults(_) => K::StoredResults,
         }
     }
+    fn encode(
+        self,
+        resources: &Resources,
+        work: &mut OperationWork<'_>,
+    ) -> Result<crate::database::wire::OwnedRequest> {
+        use crate::database::request::{RpbOperation, StatementRequest, StatementTarget};
+        let handle = WireHandle::new(resources.statements.get(self.statement())?.rpb);
+        let destination = StatementTarget {
+            instance: 0,
+            handle,
+        };
+        let request = match self {
+            Self::Locator { key, .. } => return resources.encode_lob_free(key, destination, work),
+            Self::Cursor { reuse, .. } => StatementRequest::close(destination, reuse),
+            Self::Descriptor(_) => StatementRequest::descriptor_delete(destination, handle),
+            Self::ParameterBlock(_) => StatementRequest::rpb(destination, RpbOperation::Delete),
+            Self::StoredResults(_) => StatementRequest::result_set_delete(destination),
+        };
+        request.encode_owned(&resources.ledger, work)
+    }
 }
 #[derive(Clone, Copy)]
 enum LocalCleanup {
+    Locator(Key),
     Result(Key),
     Execution(Key),
     Statement(Key),
@@ -1594,6 +1621,7 @@ pub(super) struct CleanupPlan {
     steps: CleanupVec<CleanupStep>,
     locals: CleanupVec<LocalReclaim>,
     released: (usize, usize, usize),
+    released_locators: usize,
     _lease: RetentionLease,
 }
 impl CleanupPlan {
@@ -1618,6 +1646,9 @@ impl CleanupPlan {
     pub(super) fn released(&self) -> (usize, usize, usize) {
         self.released
     }
+    pub(super) fn released_locators(&self) -> usize {
+        self.released_locators
+    }
 }
 pub(super) struct CleanupGuard<'a> {
     resources: &'a mut Resources,
@@ -1626,7 +1657,7 @@ pub(super) struct CleanupGuard<'a> {
     plan: Option<CleanupPlan>,
     next_step: usize,
     in_flight: Option<usize>,
-    reply_admitted: bool,
+    reply_admitted: Option<super::cleanup::CleanupStepState>,
     attempted: bool,
     settled: bool,
 }
@@ -1641,12 +1672,16 @@ impl Registry {
         session: &mut WorkBudget,
         selection: CleanupSelection<'_>,
         options: &super::DatabaseOptions,
+        free_supported: bool,
     ) -> Result<CleanupGuard<'a>> {
         let mut lease = self.counters.control.lease()?;
         let plan = {
             let mut operation = lease.operation(session)?;
             self.resources.ready(&mut operation)?;
             let selected = match selection {
+                CleanupSelection::Locator(token) => {
+                    SelectedCleanup::Locator(self.resources.locator_key(token)?)
+                }
                 CleanupSelection::Result(token) => {
                     let key = self.resources.key(&token.inner)?;
                     let result = self.resources.results.get(key)?;
@@ -1697,7 +1732,10 @@ impl Registry {
                 operation.work(),
                 &mut |item, _| {
                     match item {
-                        CleanupItem::Step(_, known) => {
+                        CleanupItem::Step(target, known) => {
+                            if matches!(target, CleanupTarget::Locator { .. }) && !free_supported {
+                                return Err(Kind::UnsupportedCapability.into());
+                            }
                             steps = steps.checked_add(1).ok_or(Kind::Overflow)?;
                             if !known {
                                 wire = wire.checked_add(1).ok_or(Kind::Overflow)?;
@@ -1719,6 +1757,7 @@ impl Registry {
                 steps: CleanupVec::new(steps, ledger, operation.work())?,
                 locals: CleanupVec::new(locals, ledger, operation.work())?,
                 released: (0, 0, 0),
+                released_locators: 0,
                 _lease: ledger.lease(
                     size_of::<CleanupPlan>()
                         + size_of::<super::cleanup::CleanupFailure>()
@@ -1751,32 +1790,11 @@ impl Registry {
                     match item {
                         CleanupItem::Local(local) => plan.locals.items.push(local),
                         CleanupItem::Step(target, known_gone) => {
-                            let statement = self.resources.statements.get(target.statement())?;
-                            let handle = WireHandle::new(statement.rpb);
-                            let destination = crate::database::request::StatementTarget {
-                                instance: 0,
-                                handle,
-                            };
-                            use crate::database::request::{RpbOperation, StatementRequest};
                             let request = if known_gone {
                                 None
                             } else {
                                 Some(super::exchange::physical_request(
-                                    match target {
-                                        CleanupTarget::Cursor { reuse, .. } => {
-                                            StatementRequest::close(destination, reuse)
-                                        }
-                                        CleanupTarget::Descriptor(_) => {
-                                            StatementRequest::descriptor_delete(destination, handle)
-                                        }
-                                        CleanupTarget::ParameterBlock(_) => {
-                                            StatementRequest::rpb(destination, RpbOperation::Delete)
-                                        }
-                                        CleanupTarget::StoredResults(_) => {
-                                            StatementRequest::result_set_delete(destination)
-                                        }
-                                    }
-                                    .encode_owned(ledger, work)?,
+                                    target.encode(&self.resources, work)?,
                                     options.compression(),
                                     work,
                                 )?)
@@ -1802,7 +1820,7 @@ impl Registry {
             plan: Some(plan),
             next_step: 0,
             in_flight: None,
-            reply_admitted: false,
+            reply_admitted: None,
             attempted: false,
             settled: false,
         })
@@ -1827,6 +1845,9 @@ fn cleanup_walk(
     emit: &mut impl FnMut(CleanupItem, &mut OperationWork<'_>) -> Result<()>,
 ) -> Result<()> {
     match selected {
+        SelectedCleanup::Locator(key) => {
+            resources.cleanup_locators(LocatorOwner::Exact(key), work, emit)?;
+        }
         SelectedCleanup::Result(key) => {
             let result = resources.results.get(key)?;
             let execution = resources.executions.get(result.parent)?;
@@ -1958,6 +1979,7 @@ fn cleanup_walk(
                         work,
                     )?;
                 }
+                resources.cleanup_locators(LocatorOwner::Input(key), work, emit)?;
                 if delete_needed(resources, statement.descriptor_state)? {
                     emit(
                         CleanupItem::Step(CleanupTarget::Descriptor(key), false),
@@ -2008,6 +2030,7 @@ fn cleanup_cursor(
         RemoteState::Closing => return Err(Kind::Closed.into()),
         RemoteState::Reserved => return Err(Kind::Busy.into()),
     };
+    resources.cleanup_locators(LocatorOwner::Output(key), work, emit)?;
     emit(
         CleanupItem::Step(
             CleanupTarget::Cursor {
@@ -2045,6 +2068,15 @@ impl<'owner> CleanupGuard<'owner> {
     }
     pub(super) fn kind(&self, index: usize) -> super::cleanup::CleanupKind {
         self.plan().steps.items[index].target.kind()
+    }
+    pub(super) fn locator_parent_closed(&self, index: usize) -> bool {
+        matches!(
+            self.plan().steps.items[index].target,
+            CleanupTarget::Locator {
+                parent_closed: true,
+                ..
+            }
+        )
     }
     pub(super) fn known_gone(&self, index: usize) -> bool {
         self.plan().steps.items[index].known_gone
@@ -2088,10 +2120,11 @@ impl<'owner> CleanupGuard<'owner> {
             return Err(Kind::InvalidInput.into());
         }
         self.in_flight = Some(index);
-        self.reply_admitted = false;
+        self.reply_admitted = None;
         let target = self.plan().steps.items[index].target;
         self.attempted = true;
         match target {
+            CleanupTarget::Locator { key, .. } => self.resources.cleanup_locator_attempted(key),
             CleanupTarget::Cursor { key, .. } => {
                 let result = self.resources.results.get_mut(key)?;
                 result.valid = false;
@@ -2120,14 +2153,16 @@ impl<'owner> CleanupGuard<'owner> {
             }
         }
     }
-    pub(super) fn acknowledged(&mut self, index: usize) -> Result<()> {
+    pub(super) fn admit_reply(&mut self, index: usize, gone: bool) -> Result<()> {
         if self.in_flight != Some(index)
-            || self.reply_admitted
+            || self.reply_admitted.is_some()
             || self.plan().steps.items[index].diagnostics.is_none()
+            || (gone && !self.locator_parent_closed(index))
         {
             return Err(Kind::InvalidInput.into());
         }
         match self.plan().steps.items[index].target {
+            CleanupTarget::Locator { key, .. } => self.resources.cleanup_locator_settled(key),
             CleanupTarget::Cursor { key, .. } => {
                 self.resources.results.get_mut(key)?.state.deleted()
             }
@@ -2147,16 +2182,20 @@ impl<'owner> CleanupGuard<'owner> {
                 .stored_state
                 .deleted(),
         }?;
-        self.reply_admitted = true;
+        self.reply_admitted = Some(if gone {
+            super::cleanup::CleanupStepState::KnownGone
+        } else {
+            super::cleanup::CleanupStepState::Acknowledged
+        });
         Ok(())
     }
     pub(super) fn finish_step(&mut self, index: usize) -> Result<()> {
-        if self.in_flight != Some(index) || !self.reply_admitted || index != self.next_step {
+        if self.in_flight != Some(index) || index != self.next_step {
             return Err(Kind::InvalidInput.into());
         }
-        self.plan_mut().steps.items[index].state = super::cleanup::CleanupStepState::Acknowledged;
+        let state = self.reply_admitted.take().ok_or(Kind::InvalidInput)?;
+        self.plan_mut().steps.items[index].state = state;
         self.in_flight = None;
-        self.reply_admitted = false;
         self.next_step += 1;
         Ok(())
     }
@@ -2167,6 +2206,7 @@ impl<'owner> CleanupGuard<'owner> {
         }
         for local in &self.plan().locals.items {
             match local.target {
+                LocalCleanup::Locator(key) => self.resources.check_locator_reclaim(key)?,
                 LocalCleanup::Result(key) => {
                     if !self.resources.results.get(key)?.state.settled() {
                         return Err(Kind::Busy.into());
@@ -2188,12 +2228,18 @@ impl<'owner> CleanupGuard<'owner> {
             }
         }
         let mut released = (0, 0, 0);
+        let mut released_locators = 0;
         let plan = self
             .plan
             .as_ref()
             .expect("cleanup owns checked reclamations");
         for local in &plan.locals.items {
             match local.target {
+                LocalCleanup::Locator(key) => {
+                    self.resources
+                        .reclaim_settled_locator(key, local.generation);
+                    released_locators += 1;
+                }
                 LocalCleanup::Result(key) => {
                     self.resources.results.remove(key, local.generation);
                     released.0 += 1;
@@ -2210,6 +2256,7 @@ impl<'owner> CleanupGuard<'owner> {
             }
         }
         self.plan_mut().released = released;
+        self.plan_mut().released_locators = released_locators;
         self.settled = true;
         Ok(())
     }
@@ -2427,6 +2474,7 @@ impl Resources {
             descriptor_state: RemoteState::Reserved,
             stored_state: RemoteState::Reserved,
             metadata: None,
+            freed_input_lobs: None,
             creation_diagnostics: None,
             _lease: lease,
         });
@@ -5013,6 +5061,7 @@ mod tests {
                     &mut session,
                     CleanupSelection::All,
                     &super::super::open_tests::options(),
+                    true,
                 ),
                 Kind::Closed,
             );
@@ -5039,6 +5088,7 @@ mod tests {
                 &mut session,
                 CleanupSelection::Statement(&statement),
                 &super::super::open_tests::options(),
+                true,
             )
             .unwrap();
         error(guard.attempt(1), Kind::InvalidInput);
@@ -5068,6 +5118,7 @@ mod tests {
                 &mut session,
                 CleanupSelection::Statement(&statement),
                 &super::super::open_tests::options(),
+                true,
             ),
             Kind::Overflow,
         );

@@ -45,7 +45,7 @@ ACの参照元は親の `../requirements.md`。各タスクの試験は変更と
       対象: `client/database/{lob,registry,exchange}.rs`、`database/lob.rs::{WriteChunk,LobRequest,LobReply}`、`ebcdic::strict` — 親research F15/F24/F25/F33/F60、architecture C6
       依存: T4
       AC: AC3, AC4, AC6
-- [ ] T6: 明示freeとresult／statement／全資源解放にLOCを結線する。入力と出力の異なる寿命、既知失効、応答で確認した解放、途中失敗・未知状態と非再利用を検査する
+- [x] T6: 明示freeとresult／statement／全資源解放にLOCを結線する。入力と出力の異なる寿命、既知失効、応答で確認した解放、途中失敗・未知状態と非再利用を検査する
       対象: `client/database/{lob,cleanup,fetch,registry}.rs`、`database/lob.rs::LobRequest` — 親research F15/F30/F31/F33/F60/F67、architecture C5/C6
       依存: T5
       AC: AC1, AC4, AC6

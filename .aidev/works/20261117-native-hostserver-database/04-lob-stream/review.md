@@ -44,3 +44,15 @@ CHECK: ok
 FINDINGS: 0
 
 入力locatorの所有元、codec・単位・上限、応答と長さを一つの絶対期限・操作予算に保持する経路、長さ取得に失敗した際の書き込み応答と実接続の閉鎖を独立点検しました。
+
+### T6 R1
+
+- [must] 同じprepared metadata内の別markerが同じhandleを指すとき、free後の空き台帳から旧handleを再発行できた。解放履歴のmarkerが指すhandleも課金付きで照合し、元のmarkerと別markerからの再発行の両方を拒否する回帰を加えた — 根拠: client/database/registry/locators.rs::Resources::input_from_metadata [conv:-]
+
+
+### T6 R2
+
+CHECK: ok
+FINDINGS: 0
+
+同じhandle hintを持つ別markerからの再発行防止と、解放手順の所有元・返信証拠・未解決時の物理閉鎖を独立再点検しました。

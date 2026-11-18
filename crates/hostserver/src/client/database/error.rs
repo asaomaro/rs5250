@@ -28,6 +28,7 @@ pub enum DatabaseStage {
     LobRead,
     LobWrite,
     LobWriteLength,
+    LobFree,
     ExecuteInput,
     Descriptor,
     Execute,

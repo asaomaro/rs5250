@@ -72,3 +72,14 @@ LinuxとWindowsネイティブMSVCでhostserverのdefault各544件、client各82
 不明または拒否されたwrite応答では長さ要求を送らず、返信診断を保持して接続を閉じました。ack後の長さ矛盾、SQL拒否、期限には成功済みwriteの診断を保持して閉鎖し、照会待ちのfuture破棄でもpeer側で閉鎖を確認しました。独立点検は指摘0件。10件の意味変異を実行時失敗で捕捉し、完全復元後に通常検証しました。証跡は `verification/t5-linux.json`、`verification/t5-windows.json`、`verification/t5-mutations.json` です。
 
 ネイティブクライアントの新しい実ホスト書き込み、DBCLOB書き込みの実機結果、既存DBCLOB内の任意位置での文字境界、free・transactionは未確認です。
+
+
+## T6. Locatorの明示解放と親の解放手順
+
+LinuxとWindowsネイティブMSVCでhostserverのdefault各544件、client各832件、ドキュメント各49件とclientドキュメント各70件が成功しました。Node.jsをPATHから外して、各OSでclientテスト62本、832件を直接実行しました。client examples、Clippy、fmt checkも成功しました。
+
+ループバックで1819のORS80000000・RPB・符号付きhandleのみのparameterを照合しました。明示freeは選んだlocatorだけ、result closeは出力locator、statement closeは入力locatorを既存のdescriptor/RPB/保存結果より先に解放します。通常EOF後にも出力locatorを保持し、result close後の入力locatorを読み、statement close後は送信前に失効を返しました。capabilityを破棄してもclose_allが資源を回収し、別会話、既に解放済みのtoken、同じ元handleを持つ準備済みmarker、V6R1未満は送信前に拒否しました。
+
+ホストが閉じたと確認したcursorの出力locatorに限り、1819のclass2/RC-816をKnownGoneとして記録しました。生きたcursorの同応答と、閉鎖後でも別の拒否は未解決として会話を閉じます。先行freeの肯定応答のあと、未知CPを含む次stepで失敗した場合、先行応答、失敗側の診断、未着手手順と未回収資源を保持し、peerのEOFを確認しました。独立点検R1の再発行指摘1件は修正し、R2は指摘0件。8件の意味変異を実行時失敗で捕捉し、完全復元後に行列を実行しました。証跡は `verification/t6-linux.json`、`verification/t6-windows.json`、`verification/t6-mutations.json` です。
+
+実ホストでの根拠はSourceの条件付き観測F30/F31/F33です。ネイティブのfreeと、ホスト自身が閉じたcursorの同じ応答、V6R1未満での親とlocatorの動作は新たに実機確認していません。

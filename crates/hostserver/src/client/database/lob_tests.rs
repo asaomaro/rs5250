@@ -163,8 +163,14 @@ async fn length_and_chunks_preserve_units_short_reads_and_the_actual_execution_b
         ))
         .await
         .unwrap();
-        request(&mut peer, 12, 0x180a).await;
-        peer.write_all(&response(12, 0, 0, &[])).await.unwrap();
+        for (correlation, handle) in [(12, -9), (13, 27), (14, 15)] {
+            free_request(&request(&mut peer, correlation, 0x1819).await, handle);
+            peer.write_all(&response(correlation, 0, 0, &[]))
+                .await
+                .unwrap();
+        }
+        request(&mut peer, 15, 0x180a).await;
+        peer.write_all(&response(15, 0, 0, &[])).await.unwrap();
         closed(&mut peer).await;
     });
     let batch = db
@@ -256,9 +262,11 @@ async fn length_and_chunks_preserve_units_short_reads_and_the_actual_execution_b
     assert_eq!(graphic.current_length().bytes(), 6);
     assert_eq!(graphic.next_position().units(), 3);
     assert!(db.registry.counters.executions.work_for_test(counter) > before);
-    db.close_result(execution.current_result().unwrap(), deadline())
+    let receipt = db
+        .close_result(execution.current_result().unwrap(), deadline())
         .await
         .unwrap();
+    assert_eq!(receipt.released_locators(), 3);
     let stale = db.lob_length(cap(&batch, 2), deadline()).await.unwrap_err();
     assert_eq!(
         stale.cause(),
@@ -915,4 +923,391 @@ async fn write_deadline_or_drop_after_ack_closes_the_socket() {
         assert!(!db.framed.is_open());
         host.await.unwrap();
     }
+}
+
+pub(super) fn free_request(frame: &[u8], handle: i32) {
+    assert_eq!(&frame[20..24], &0x80000000u32.to_be_bytes());
+    assert_eq!(&frame[28..32], &[0, 1, 0, 1]);
+    assert_eq!(&frame[36..38], &[0, 0]);
+    assert_eq!(&frame[40..46], &[0, 0, 0, 10, 0x38, 0x18]);
+    assert_eq!(&frame[46..], &handle.to_be_bytes());
+}
+
+#[tokio::test]
+async fn explicit_free_releases_only_the_selected_input_and_seals_the_old_marker() {
+    let (mut db, statement, mut peer) =
+        input_database(&[(961, 65535, -123), (961, 65535, 17), (961, 65535, -123)]).await;
+    let first = db.create_input_lob(&statement, 0, deadline()).unwrap();
+    let second = db.create_input_lob(&statement, 1, deadline()).unwrap();
+    let host = tokio::spawn(async move {
+        free_request(&request(&mut peer, 5, 0x1819).await, -123);
+        peer.write_all(&response(5, 0, 0, &[(0x3807, &full_sqlca(0))]))
+            .await
+            .unwrap();
+        read_request(&request(&mut peer, 6, 0x1816).await, 17, 0, 0, None);
+        peer.write_all(&response(6, 0, 0, &[(0x3810, &current_length(7))]))
+            .await
+            .unwrap();
+        free_request(&request(&mut peer, 7, 0x1819).await, 17);
+        peer.write_all(&response(7, 0, 0, &[])).await.unwrap();
+        request(&mut peer, 8, 0x1d02).await;
+        peer.write_all(&response(8, 0, 0, &[])).await.unwrap();
+        request(&mut peer, 9, 0x1f01).await;
+        peer.write_all(&response(9, 0, 0, &[])).await.unwrap();
+        closed(&mut peer).await;
+    });
+    let first_ref = LobTokenRef::Input(&first);
+    let (mut foreign, mut foreign_peer) = opened_database(options(), 0x0007_0500).await;
+    let failure = foreign.free_lob(first_ref, deadline()).await.unwrap_err();
+    assert_eq!(
+        failure.failure().cause(),
+        DatabaseFailureCause::Local(Kind::WrongOwner)
+    );
+    assert_eq!(failure.failure().delivery(), Delivery::NotSent);
+    drop(foreign);
+    closed(&mut foreign_peer).await;
+
+    let receipt = db.free_lob(first_ref, deadline()).await.unwrap();
+    assert_eq!(receipt.released(), (0, 0, 0));
+    assert_eq!(receipt.released_locators(), 1);
+    assert_eq!(receipt.acknowledged_exchanges(), 1);
+    let step = receipt.step(0).unwrap();
+    assert_eq!(step.kind, CleanupKind::Locator);
+    assert_eq!(step.state, CleanupStepState::Acknowledged);
+    assert_eq!(step.diagnostics.unwrap().record_count(), 1);
+
+    let stale = db.free_lob(first_ref, deadline()).await.unwrap_err();
+    assert_eq!(
+        stale.failure().cause(),
+        DatabaseFailureCause::Local(Kind::StaleResource)
+    );
+    assert_eq!(stale.failure().delivery(), Delivery::NotSent);
+    for marker in [0, 2] {
+        let stale = db
+            .create_input_lob(&statement, marker, deadline())
+            .unwrap_err();
+        assert_eq!(
+            stale.cause(),
+            DatabaseFailureCause::Local(Kind::StaleResource)
+        );
+        assert_eq!(stale.delivery(), Delivery::NotSent);
+    }
+    assert_eq!(
+        db.lob_length(LobTokenRef::Input(&second), deadline())
+            .await
+            .unwrap()
+            .length()
+            .units(),
+        7
+    );
+
+    drop(second);
+    let all = db.close_all(deadline()).await.unwrap();
+    assert_eq!(all.released_locators(), 1);
+    assert_eq!(all.released(), (0, 0, 1));
+    assert_eq!(
+        (0..all.step_count())
+            .map(|index| all.step(index).unwrap().kind)
+            .collect::<Vec<_>>(),
+        [
+            CleanupKind::Locator,
+            CleanupKind::ParameterBlock,
+            CleanupKind::StoredResults
+        ]
+    );
+    assert_eq!(db.close_all(deadline()).await.unwrap().step_count(), 0);
+    drop(db);
+    host.await.unwrap();
+}
+
+#[tokio::test]
+async fn a_lost_locator_reply_requires_the_exact_parent_evidence() {
+    for (cursor_closed, returned_code, admitted) in [
+        (true, -816, true),
+        (false, -816, false),
+        (true, -401, false),
+    ] {
+        let (mut db, execution, batch, mut peer) = output_database().await;
+        let result = execution.current_result().unwrap();
+        let token = cap(&batch, 0);
+        let host = tokio::spawn(async move {
+            let correlation = if cursor_closed {
+                request(&mut peer, 7, 0x180b).await;
+                peer.write_all(&response(7, 2, 700, &[])).await.unwrap();
+                8
+            } else {
+                7
+            };
+            free_request(&request(&mut peer, correlation, 0x1819).await, -91);
+            let class = if returned_code == -816 { 2 } else { 7 };
+            peer.write_all(&response(correlation, class, returned_code, &[]))
+                .await
+                .unwrap();
+            closed(&mut peer).await;
+        });
+        if cursor_closed {
+            let terminal = db
+                .start_fetch(result, NonZeroU32::MIN)
+                .unwrap()
+                .run(deadline())
+                .await
+                .unwrap();
+            assert_eq!(terminal.state(), FetchState::CursorClosed);
+            let stale = db.lob_length(token, deadline()).await.unwrap_err();
+            assert_eq!(
+                stale.cause(),
+                DatabaseFailureCause::Local(Kind::StaleResource)
+            );
+            assert_eq!(stale.connection_state(), ConversationState::Ready);
+        }
+        let cleanup = if cursor_closed {
+            db.close_result(result, deadline()).await
+        } else {
+            db.free_lob(token, deadline()).await
+        };
+        if admitted {
+            let cleanup = cleanup.unwrap();
+            assert_eq!(cleanup.acknowledged_exchanges(), 0);
+            assert_eq!(cleanup.released_locators(), 1);
+            assert_eq!(cleanup.released(), (1, 1, 0));
+            let locator = cleanup.step(0).unwrap();
+            assert_eq!(locator.kind, CleanupKind::Locator);
+            assert_eq!(locator.state, CleanupStepState::KnownGone);
+            assert_eq!(locator.diagnostics.unwrap().return_code(), -816);
+            let cursor = cleanup.step(1).unwrap();
+            assert_eq!(cursor.kind, CleanupKind::Cursor);
+            assert_eq!(cursor.state, CleanupStepState::KnownGone);
+            assert!(cursor.diagnostics.is_none());
+        } else {
+            let failure = cleanup.unwrap_err();
+            assert_eq!(
+                failure.failure().cause(),
+                if returned_code == -816 {
+                    DatabaseFailureCause::UnclassifiedSql
+                } else {
+                    DatabaseFailureCause::SqlRejected
+                }
+            );
+            assert_eq!(failure.failure().stage(), DatabaseStage::LobFree);
+            assert_eq!(
+                failure.failure().connection_state(),
+                ConversationState::Closed
+            );
+            assert_eq!(
+                failure.failure().diagnostics().unwrap().return_code(),
+                returned_code
+            );
+            let partial = failure.partial().unwrap();
+            assert_eq!(partial.step(0).unwrap().state, CleanupStepState::Pending);
+            assert_eq!(partial.released_locators(), 0);
+            assert_eq!(db.registry.resources.retained_locators_for_test(), Some(1));
+        }
+        drop(db);
+        host.await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn statement_locator_cleanup_retains_prior_acknowledgment_when_a_later_free_is_uncertain() {
+    let (mut db, statement, mut peer) = input_database(&[(961, 65535, -123), (965, 37, 17)]).await;
+    let first = db.create_input_lob(&statement, 0, deadline()).unwrap();
+    let second = db.create_input_lob(&statement, 1, deadline()).unwrap();
+    let host = tokio::spawn(async move {
+        free_request(&request(&mut peer, 5, 0x1819).await, -123);
+        peer.write_all(&response(5, 0, 0, &[(0x3807, &full_sqlca(0))]))
+            .await
+            .unwrap();
+        free_request(&request(&mut peer, 6, 0x1819).await, 17);
+        peer.write_all(&response(
+            6,
+            0,
+            0,
+            &[(0x38ff, &[1, 2]), (0x3807, &full_sqlca(0))],
+        ))
+        .await
+        .unwrap();
+        closed(&mut peer).await;
+    });
+    let failure = db
+        .close_statement(&statement, deadline())
+        .await
+        .unwrap_err();
+    assert_eq!(failure.failure().stage(), DatabaseStage::LobFree);
+    assert_eq!(failure.failure().completed_exchanges(), 1);
+    assert_eq!(
+        failure.failure().connection_state(),
+        ConversationState::Closed
+    );
+    assert_eq!(failure.failure().cleanup().remote(), RemoteCleanup::Unknown);
+    assert_eq!(failure.failure().diagnostics().unwrap().record_count(), 1);
+    let partial = failure.partial().unwrap();
+    assert_eq!(partial.step_count(), 4);
+    assert_eq!(partial.released(), (0, 0, 0));
+    assert_eq!(partial.released_locators(), 0);
+    assert_eq!(partial.acknowledged_exchanges(), 1);
+    let accepted = partial.step(0).unwrap();
+    assert_eq!(accepted.kind, CleanupKind::Locator);
+    assert_eq!(accepted.state, CleanupStepState::Acknowledged);
+    assert_eq!(accepted.diagnostics.unwrap().record_count(), 1);
+    for index in 1..partial.step_count() {
+        assert_eq!(
+            partial.step(index).unwrap().state,
+            CleanupStepState::Pending
+        );
+    }
+    assert_eq!(db.registry.resources.retained_locators_for_test(), Some(2));
+    for token in [&first, &second] {
+        let after = db
+            .free_lob(LobTokenRef::Input(token), deadline())
+            .await
+            .unwrap_err();
+        assert_eq!(
+            after.failure().connection_state(),
+            ConversationState::Closed
+        );
+        assert_eq!(after.failure().delivery(), Delivery::NotSent);
+    }
+    host.await.unwrap();
+}
+
+#[tokio::test]
+async fn unsupported_locator_free_is_refused_before_network_mutation() {
+    let (mut db, statement, mut peer) = prepared(
+        options(),
+        0x0005_0300,
+        StatementKind::Change,
+        descriptor(&[(961, 65535, -123)]),
+        false,
+    )
+    .await;
+    let token = db.create_input_lob(&statement, 0, deadline()).unwrap();
+    let host = tokio::spawn(async move {
+        read_request(&request(&mut peer, 5, 0x1816).await, -123, 0, 0, None);
+        peer.write_all(&response(5, 0, 0, &[(0x3810, &current_length(0))]))
+            .await
+            .unwrap();
+        closed(&mut peer).await;
+    });
+    let handle = LobTokenRef::Input(&token);
+    for single in [true, false] {
+        let failure = if single {
+            db.free_lob(handle, deadline()).await.unwrap_err()
+        } else {
+            db.close_statement(&statement, deadline())
+                .await
+                .unwrap_err()
+        };
+        assert_eq!(
+            failure.failure().cause(),
+            DatabaseFailureCause::Local(Kind::UnsupportedCapability)
+        );
+        assert_eq!(
+            failure.failure().connection_state(),
+            ConversationState::Ready
+        );
+        assert_eq!(failure.failure().delivery(), Delivery::NotSent);
+        assert!(failure.partial().is_none());
+    }
+    assert_eq!(
+        db.lob_length(handle, deadline())
+            .await
+            .unwrap()
+            .length()
+            .units(),
+        0
+    );
+    drop(db);
+    host.await.unwrap();
+}
+
+#[tokio::test]
+async fn output_cleanup_preserves_the_input_locator_until_its_statement_closes() {
+    let (mut db, statement, mut peer) = prepared(
+        options(),
+        0x0007_0500,
+        StatementKind::Query,
+        descriptor(&[(961, 65535, -123)]),
+        true,
+    )
+    .await;
+    let input = db.create_input_lob(&statement, 0, deadline()).unwrap();
+    let input_ref = LobTokenRef::Input(&input);
+    let host = tokio::spawn(async move {
+        request(&mut peer, 5, 0x1e00).await;
+        peer.write_all(&response(5, 0, 0, &[])).await.unwrap();
+        request(&mut peer, 6, 0x1804).await;
+        let columns = descriptor(&[(961, 65535, 0)]);
+        peer.write_all(&response(
+            6,
+            0,
+            0,
+            &[(0x3807, &full_sqlca(0)), (0x380c, &columns)],
+        ))
+        .await
+        .unwrap();
+        request(&mut peer, 7, 0x180b).await;
+        peer.write_all(&response(7, 0, 0, &[(0x380e, &data(&[0], &[-91]))]))
+            .await
+            .unwrap();
+        free_request(&request(&mut peer, 8, 0x1819).await, -91);
+        peer.write_all(&response(8, 0, 0, &[])).await.unwrap();
+        request(&mut peer, 9, 0x180a).await;
+        peer.write_all(&response(9, 0, 0, &[])).await.unwrap();
+        read_request(&request(&mut peer, 10, 0x1816).await, -123, 0, 0, None);
+        peer.write_all(&response(10, 0, 0, &[(0x3810, &current_length(12))]))
+            .await
+            .unwrap();
+        free_request(&request(&mut peer, 11, 0x1819).await, -123);
+        peer.write_all(&response(11, 0, 0, &[])).await.unwrap();
+        for (correlation, function) in [(12, 0x1e01), (13, 0x1d02), (14, 0x1f01)] {
+            request(&mut peer, correlation, function).await;
+            peer.write_all(&response(correlation, 0, 0, &[]))
+                .await
+                .unwrap();
+        }
+        closed(&mut peer).await;
+    });
+
+    let execution = db
+        .start_execute_with_lobs(&statement, &[StatementBinding::InputLob(&input)])
+        .unwrap()
+        .run(deadline())
+        .await
+        .unwrap();
+    let result = execution.current_result().unwrap();
+    let batch = db
+        .start_fetch(result, NonZeroU32::MIN)
+        .unwrap()
+        .run(deadline())
+        .await
+        .unwrap();
+    let output = cap(&batch, 0);
+    let report = db.close_result(result, deadline()).await.unwrap();
+    assert_eq!(report.released_locators(), 1);
+    assert_eq!(report.released(), (1, 1, 0));
+    let stale = db.free_lob(output, deadline()).await.unwrap_err();
+    assert_eq!(
+        stale.failure().cause(),
+        DatabaseFailureCause::Local(Kind::StaleResource)
+    );
+    assert_eq!(stale.failure().delivery(), Delivery::NotSent);
+    assert_eq!(
+        db.lob_length(input_ref, deadline())
+            .await
+            .unwrap()
+            .length()
+            .units(),
+        12
+    );
+    let report = db.close_statement(&statement, deadline()).await.unwrap();
+    assert_eq!(report.released_locators(), 1);
+    assert_eq!(report.released(), (0, 0, 1));
+    let stale = db.lob_length(input_ref, deadline()).await.unwrap_err();
+    assert_eq!(
+        stale.cause(),
+        DatabaseFailureCause::Local(Kind::StaleResource)
+    );
+    assert_eq!(stale.delivery(), Delivery::NotSent);
+    drop(db);
+    host.await.unwrap();
 }

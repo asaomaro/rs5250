@@ -1,7 +1,8 @@
 //! Locator lookups check the live statement/result chain before lending wire context.
 //! Parent lifetimes and the known/unknown cleanup boundary come from Database research F30/F31/F33.
 use super::{
-    CounterLease, Key, Registry, RegistryOperation, RemoteState, Resources, Slots, Token, charge,
+    CleanupItem, CleanupTarget, CleanupVec, CounterLease, Key, LocalCleanup, LocalReclaim,
+    Registry, RegistryOperation, RemoteState, Resources, Slots, Token, charge,
 };
 use crate::{
     client::database::{InputLobToken, LobTokenRef, OutputLobToken},
@@ -10,9 +11,10 @@ use crate::{
         error::{DatabaseErrorKind as Kind, Result},
         format::{DescriptorRole, LocatorKind, LocatorMetadata, MarkerDirection},
         limits::{OperationWork, Resource, RetainedLedger, RetentionLease, WorkBudget},
-        lob::LobTarget,
+        lob::{LobOperation, LobRequest, LobTarget},
         request::{StatementTarget, WireHandle},
         row::{DecodedCellRef, RowBatch},
+        wire::OwnedRequest,
     },
 };
 use std::mem::size_of;
@@ -23,6 +25,7 @@ pub(in crate::client::database) struct LocatorValue {
     pub(in crate::client::database) handle: Zeroizing<i32>,
     pub(in crate::client::database) kind: LocatorKind,
     pub(in crate::client::database) ccsid: u16,
+    #[cfg(test)]
     pub(in crate::client::database) maximum: Option<i32>,
 }
 
@@ -30,6 +33,13 @@ pub(in crate::client::database) struct LocatorValue {
 enum Origin {
     Input { marker: usize },
     Output { result: Key, column: usize },
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum LocatorOwner {
+    Exact(Key),
+    Input(Key),
+    Output(Key),
 }
 
 pub(super) struct Locator {
@@ -45,6 +55,7 @@ pub(in crate::client::database) struct LocatorContext<'a> {
     pub(in crate::client::database) target: LobTarget<'a>,
     pub(in crate::client::database) kind: LocatorKind,
     pub(in crate::client::database) ccsid: u16,
+    #[cfg(test)]
     pub(in crate::client::database) maximum: Option<i32>,
 }
 
@@ -153,13 +164,55 @@ impl Resources {
             return Err(Kind::UnsupportedCapability.into());
         }
         let locator = descriptor.locator_metadata().ok_or(Kind::UnsupportedType)?;
+        let handle = locator.hint.ok_or(Kind::UnsupportedCapability)?;
+        let key = self.key(&statement.inner)?;
+        let words = markers.len().div_ceil(u64::BITS as usize);
+        let history = match self.statements.get(key)?.freed_input_lobs.as_ref() {
+            Some(history) => {
+                // Distinct markers may carry the same prepared hint. Free retires the
+                // former handle even when the caller selects a different marker.
+                for (word, &retired) in history.items.iter().enumerate() {
+                    operation.work().charge(1)?;
+                    let mut unvisited = retired;
+                    while unvisited != 0 {
+                        operation.work().charge(1)?;
+                        let bit = unvisited.trailing_zeros();
+                        let previous = word * u64::BITS as usize + bit as usize;
+                        let descriptor = markers.field(previous).ok_or(Kind::Internal)?;
+                        if descriptor.locator_metadata().and_then(|value| value.hint)
+                            == Some(handle)
+                        {
+                            return Err(Kind::StaleResource.into());
+                        }
+                        unvisited &= !(1u64 << bit);
+                    }
+                }
+                None
+            }
+            None => {
+                let mut history = CleanupVec::new(words, &self.ledger, operation.work())?;
+                operation
+                    .work()
+                    .charge(u64::try_from(words).map_err(|_| Kind::Overflow)?)?;
+                history.items.resize(words, 0);
+                Some(history)
+            }
+        };
         let value = LocatorValue {
-            handle: Zeroizing::new(locator.hint.ok_or(Kind::UnsupportedCapability)?),
+            handle: Zeroizing::new(handle),
             kind: locator.kind,
             ccsid: locator.ccsid,
+            #[cfg(test)]
             maximum: locator.maximum,
         };
-        self.register_input_locator(statement, marker, value, operation)
+        let token = self.register_input_locator(statement, marker, value, operation)?;
+        if let Some(history) = history {
+            self.statements
+                .get_mut(key)
+                .expect("registering an input locator leaves its statement installed")
+                .freed_input_lobs = Some(history);
+        }
+        Ok(token)
     }
 
     /// Lend the host handle only to the exact input marker that granted the capability.
@@ -329,6 +382,7 @@ impl Resources {
                         handle: Zeroizing::new(*handle),
                         kind: metadata.kind,
                         ccsid: metadata.ccsid,
+                        #[cfg(test)]
                         maximum: metadata.maximum,
                     },
                     state: RemoteState::Live,
@@ -429,7 +483,7 @@ impl Resources {
         Ok(token)
     }
 
-    fn locator_key(&self, token: LobTokenRef<'_>) -> Result<Key> {
+    pub(super) fn locator_key(&self, token: LobTokenRef<'_>) -> Result<Key> {
         let key = self.key(token.token())?;
         if !matches!(
             (token, self.locator_slots()?.get(key)?.origin),
@@ -462,6 +516,172 @@ impl Resources {
             }
         }
         Ok(false)
+    }
+
+    /// Parent cleanup preadmits each locator and generation before encoding the entire plan.
+    pub(super) fn cleanup_locators(
+        &self,
+        owner: LocatorOwner,
+        work: &mut OperationWork<'_>,
+        emit: &mut impl FnMut(CleanupItem, &mut OperationWork<'_>) -> Result<()>,
+    ) -> Result<()> {
+        if let LocatorOwner::Exact(key) = owner {
+            work.charge(1)?;
+            return self.plan_locator_cleanup(key, self.locator_slots()?.get(key)?, work, emit);
+        }
+        let Some(slots) = &self.locators else {
+            return Ok(());
+        };
+        for (index, slot) in slots.values.iter().enumerate() {
+            work.charge(1)?;
+            let Some(locator) = &slot.value else {
+                continue;
+            };
+            let selected = match (owner, locator.origin) {
+                (LocatorOwner::Input(statement), Origin::Input { .. }) => {
+                    statement == locator.statement
+                }
+                (LocatorOwner::Output(expected), Origin::Output { result, .. }) => {
+                    expected == result
+                }
+                _ => false,
+            };
+            if selected {
+                let key = Key {
+                    slot: index,
+                    generation: slot.generation,
+                };
+                self.plan_locator_cleanup(key, locator, work, emit)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn plan_locator_cleanup(
+        &self,
+        key: Key,
+        locator: &Locator,
+        work: &mut OperationWork<'_>,
+        emit: &mut impl FnMut(CleanupItem, &mut OperationWork<'_>) -> Result<()>,
+    ) -> Result<()> {
+        match locator.state {
+            RemoteState::Live => {}
+            RemoteState::Unknown | RemoteState::Closing => return Err(Kind::Closed.into()),
+            _ => return Err(Kind::Internal.into()),
+        }
+        if self.live_locator_statement(locator.statement)? != locator.rpb {
+            return Err(Kind::Internal.into());
+        }
+        let parent_closed = match locator.origin {
+            Origin::Input { .. } => false,
+            Origin::Output { result, .. } => {
+                let cursor = self.results.get(result).map_err(|_| Kind::Internal)?;
+                let execution = self
+                    .executions
+                    .get(cursor.parent)
+                    .map_err(|_| Kind::Internal)?;
+                if execution.parent != locator.statement
+                    || !execution.valid
+                    || execution.state != RemoteState::Live
+                {
+                    return Err(Kind::Internal.into());
+                }
+                match cursor.state {
+                    RemoteState::Live if cursor.valid => false,
+                    RemoteState::Gone if !cursor.valid => true,
+                    RemoteState::Closing | RemoteState::Unknown => return Err(Kind::Closed.into()),
+                    _ => return Err(Kind::Internal.into()),
+                }
+            }
+        };
+        let generation = self.generation(self.locator_slots()?, key)?;
+        emit(
+            CleanupItem::Step(
+                CleanupTarget::Locator {
+                    key,
+                    statement: locator.statement,
+                    parent_closed,
+                },
+                false,
+            ),
+            work,
+        )?;
+        emit(
+            CleanupItem::Local(LocalReclaim {
+                target: LocalCleanup::Locator(key),
+                generation,
+            }),
+            work,
+        )
+    }
+
+    pub(super) fn encode_lob_free(
+        &self,
+        key: Key,
+        statement: StatementTarget,
+        work: &mut OperationWork<'_>,
+    ) -> Result<OwnedRequest> {
+        let locator = self.locator_slots()?.get(key)?;
+        LobRequest::new(
+            LobTarget {
+                statement,
+                handle: &locator.value.handle,
+                column: None,
+            },
+            LobOperation::Free,
+            work,
+        )?
+        .encode_owned(&self.ledger, work)
+    }
+
+    pub(super) fn cleanup_locator_attempted(&mut self, key: Key) -> Result<()> {
+        let locator = self.locators.as_mut().ok_or(Kind::Internal)?.get_mut(key)?;
+        if locator.state != RemoteState::Live {
+            return Err(Kind::Closed.into());
+        }
+        locator.state.delete_attempted()
+    }
+
+    pub(super) fn cleanup_locator_settled(&mut self, key: Key) -> Result<()> {
+        self.locators
+            .as_mut()
+            .ok_or(Kind::Internal)?
+            .get_mut(key)?
+            .state
+            .deleted()
+    }
+
+    pub(super) fn check_locator_reclaim(&self, key: Key) -> Result<()> {
+        let locator = self.locator_slots()?.get(key)?;
+        if locator.state != RemoteState::Gone {
+            return Err(Kind::Busy.into());
+        }
+        if let Origin::Input { marker } = locator.origin
+            && let Some(history) = &self.statements.get(locator.statement)?.freed_input_lobs
+            && history.items.get(input_lob_bit(marker).0).is_none()
+        {
+            return Err(Kind::Internal.into());
+        }
+        Ok(())
+    }
+
+    pub(super) fn reclaim_settled_locator(&mut self, key: Key, generation: u64) {
+        let slots = self.locators.as_mut().expect("checked locator table");
+        let locator = slots.get(key).expect("checked settled locator");
+        // Prepared metadata still contains the original input handle. Free cannot authorize
+        // minting it again from that same marker; only a new prepare supplies fresh authority.
+        if let Origin::Input { marker } = locator.origin
+            && let Some(history) = self
+                .statements
+                .get_mut(locator.statement)
+                .expect("checked parent statement")
+                .freed_input_lobs
+                .as_mut()
+        {
+            let (word, bit) = input_lob_bit(marker);
+            history.items[word] |= bit;
+        }
+        slots.remove(key, generation);
     }
 
     /// Borrow the signed handle and checked statement/column context without detaching authority.
@@ -505,11 +725,13 @@ impl Resources {
             },
             kind: entry.value.kind,
             ccsid: entry.value.ccsid,
+            #[cfg(test)]
             maximum: entry.value.maximum,
         })
     }
 
     /// First mark a pending free; a failed or dropped exchange must retain the slot.
+    #[cfg(test)]
     pub(in crate::client::database) fn locator_free_attempted(
         &mut self,
         token: LobTokenRef<'_>,
@@ -519,11 +741,11 @@ impl Resources {
         self.locator_context(token, operation)?;
         let key = self.locator_key(token)?;
         self.generation(self.locator_slots()?, key)?;
-        let slots = self.locators.as_mut().ok_or(Kind::StaleResource)?;
-        slots.get_mut(key)?.state.delete_attempted()
+        self.cleanup_locator_attempted(key)
     }
 
     /// Only the consumer of the matching complete free acknowledgement may reclaim this slot.
+    #[cfg(test)]
     pub(in crate::client::database) fn locator_free_acknowledged(
         &mut self,
         token: LobTokenRef<'_>,
@@ -533,11 +755,16 @@ impl Resources {
         operation.control(&self.identity)?;
         let key = self.locator_key(token)?;
         let generation = self.generation(self.locator_slots()?, key)?;
-        let slots = self.locators.as_mut().ok_or(Kind::StaleResource)?;
-        slots.get_mut(key)?.state.deleted()?;
-        slots.remove(key, generation);
+        self.cleanup_locator_settled(key)?;
+        self.check_locator_reclaim(key)?;
+        self.reclaim_settled_locator(key, generation);
         Ok(())
     }
+}
+
+fn input_lob_bit(marker: usize) -> (usize, u64) {
+    let width = u64::BITS as usize;
+    (marker / width, 1 << (marker % width))
 }
 
 fn check_duplicate(entry: &Locator, rpb: u16, origin: Origin, handle: i32) -> Result<()> {

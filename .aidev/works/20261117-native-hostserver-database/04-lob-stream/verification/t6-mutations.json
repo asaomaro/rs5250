@@ -1,0 +1,50 @@
+[
+  {
+    "mutation": "reissue_sealed_input",
+    "test": "explicit_free_releases_only_the_selected_input_and_seals_the_old_marker",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "reissue_freed_hint_using_another_marker",
+    "test": "explicit_free_releases_only_the_selected_input_and_seals_the_old_marker",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "accept_loss_with_live_parent",
+    "test": "a_lost_locator_reply_requires_the_exact_parent_evidence",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "accept_other_rejection_for_closed_parent",
+    "test": "a_lost_locator_reply_requires_the_exact_parent_evidence",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "skip_output_locators_when_closing_result",
+    "test": "output_cleanup_preserves_the_input_locator_until_its_statement_closes",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "skip_input_locators_when_closing_statement",
+    "test": "output_cleanup_preserves_the_input_locator_until_its_statement_closes",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "allow_unknown_free_ack_code_point",
+    "test": "statement_locator_cleanup_retains_prior_acknowledgment_when_a_later_free_is_uncertain",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "send_free_to_pre_v6r1",
+    "test": "unsupported_locator_free_is_refused_before_network_mutation",
+    "runtime_failure": true,
+    "source_restored": true
+  }
+]

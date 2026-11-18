@@ -285,7 +285,21 @@ async fn output_locators_follow_their_rows_through_later_fetch_eof_and_close() {
         Some(3)
     );
     let mut peer = host.await.unwrap();
-    acknowledged_close(&mut database, result, &mut peer, 8, 0xf0).await;
+    let close = async {
+        for (correlation, handle) in [(8, -83), (9, -84), (10, 17)] {
+            super::lob_tests::free_request(&request(&mut peer, correlation, 0x1819).await, handle);
+            peer.write_all(&response(correlation, 0, 0, &[]))
+                .await
+                .unwrap();
+        }
+        let frame = request(&mut peer, 11, 0x180a).await;
+        super::cleanup_tests::close_wire(&frame, 0xf0);
+        peer.write_all(&response(11, 0, 0, &[])).await.unwrap();
+    };
+    let (report, ()) = tokio::join!(database.close_result(result, deadline()), close);
+    let report = report.unwrap();
+    assert_eq!(report.released_locators(), 3);
+    assert_eq!(report.acknowledged_exchanges(), 4);
     let Some(ResultCell::Lob(token)) = first.cell(0, 0) else {
         panic!()
     };
