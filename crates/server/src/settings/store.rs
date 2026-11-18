@@ -1,7 +1,12 @@
 use super::{
-    Actor, Authentication, CommitStatus, Configuration, Identifier, Scope, Session, SettingsError,
-    System,
+    Actor, Authentication, CommitStatus, Configuration, CredentialInput, Identifier, PlainSecret,
+    PrinterPolicy, Scope, SecretKey, Session, SessionKind, SettingsError, System,
     disk::{Disk, DocumentName},
+    secret::{MAX_CREDENTIAL_BYTES, aad},
+    shared::{
+        Credential, CredentialRecord, DOCUMENT, PrinterRecord, SharedConfiguration,
+        validate_provider,
+    },
 };
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeSet, path::Path};
@@ -47,16 +52,24 @@ struct PersonalConfiguration {
 pub struct SettingsStore {
     disk: Disk,
     authentication: Authentication,
-    shared: Configuration,
+    shared: SharedConfiguration,
+    key: Option<SecretKey>,
     personal: Vec<PersonalConfiguration>,
 }
 
 impl SettingsStore {
     /// Load and validate all documents before providing any settings, including those of other owners.
-    pub fn open(root: &Path, authentication: Authentication) -> Result<Self, SettingsError> {
+    pub fn open(
+        root: &Path,
+        authentication: Authentication,
+        key: Option<SecretKey>,
+    ) -> Result<Self, SettingsError> {
         let disk = Disk::open(root)?;
-        let shared: Configuration = read_document(&disk, DocumentName::Shared)?;
+        let shared: SharedConfiguration = read_document(&disk, DocumentName::Shared)?;
         shared.validate()?;
+        if let (Some(key), Some(check)) = (&key, &shared.key_check) {
+            key.check_document(check, DOCUMENT)?;
+        }
         let personal: Vec<PersonalConfiguration> = read_document(&disk, DocumentName::Personal)?;
         if personal.len() > 1024 {
             return Err(SettingsError::StorageLimit);
@@ -71,6 +84,7 @@ impl SettingsStore {
         Ok(Self {
             disk,
             authentication,
+            key,
             shared,
             personal,
         })
@@ -84,7 +98,7 @@ impl SettingsStore {
     ) -> Result<Option<&Configuration>, SettingsError> {
         self.authentication.authorize(actor, scope)?;
         match scope {
-            Scope::Shared => Ok(Some(&self.shared)),
+            Scope::Shared => Ok(Some(&self.shared.configuration)),
             Scope::LocalPersonal => Ok(self.personal_configuration(None)),
             Scope::Owned(id) => Ok(self.personal_configuration(Some(id))),
         }
@@ -124,9 +138,9 @@ impl SettingsStore {
         next.validate()?;
         let owner = match scope {
             Scope::Shared => {
-                let outcome = write_document(&self.disk, DocumentName::Shared, &next)?;
-                self.shared = next;
-                return Ok(outcome);
+                let mut candidate = self.shared.clone();
+                candidate.configuration = next;
+                return self.publish_shared(candidate);
             }
             Scope::LocalPersonal => Owner::Local,
             Scope::Owned(id) => Owner::User(id.clone()),
@@ -149,6 +163,156 @@ impl SettingsStore {
         }
         let outcome = write_document(&self.disk, DocumentName::Personal, &candidate)?;
         self.personal = candidate;
+        Ok(outcome)
+    }
+
+    /// Update a shared system credential through the trusted scope.
+    pub fn set_shared_credential(
+        &mut self,
+        actor: &Actor,
+        id: &Identifier,
+        input: CredentialInput<'_>,
+    ) -> Result<CommitStatus, SettingsError> {
+        self.require_shared_system(actor, id)?;
+        let credential = match input {
+            CredentialInput::Store(secret) => {
+                let key = self.key.as_ref().ok_or(SettingsError::MissingKey)?;
+                Some(Credential::Ciphertext(key.seal(
+                    secret.as_bytes(),
+                    &aad(b"credential", DOCUMENT, None, Some(id)),
+                )?))
+            }
+            CredentialInput::Environment(name) => {
+                validate_provider(name)?;
+                Some(Credential::Environment(name.to_owned()))
+            }
+            CredentialInput::Remove => None,
+        };
+        let mut candidate = self.shared.clone();
+        candidate.credentials.retain(|record| &record.system != id);
+        if let Some(credential) = credential {
+            candidate.credentials.push(CredentialRecord {
+                system: id.clone(),
+                credential,
+            });
+        }
+        if !candidate.has_ciphertext() {
+            candidate.key_check = None;
+        } else if candidate.key_check.is_none() {
+            let key = self.key.as_ref().ok_or(SettingsError::MissingKey)?;
+            candidate.key_check = Some(key.seal_check(DOCUMENT)?);
+        }
+        self.publish_shared(candidate)
+    }
+
+    /// Report credential presence without revealing its provider or stored representation.
+    pub fn has_shared_credential(
+        &self,
+        actor: &Actor,
+        id: &Identifier,
+    ) -> Result<bool, SettingsError> {
+        self.require_shared_system(actor, id)?;
+        Ok(self
+            .shared
+            .credentials
+            .iter()
+            .any(|record| &record.system == id))
+    }
+
+    /// Resolve a secret for an authorized connection; only the explicit provider sees an environment name.
+    pub fn resolve_shared_credential(
+        &self,
+        actor: &Actor,
+        id: &Identifier,
+        provider: impl FnOnce(&str) -> Option<PlainSecret>,
+    ) -> Result<Option<PlainSecret>, SettingsError> {
+        self.require_shared_system(actor, id)?;
+        let Some(record) = self
+            .shared
+            .credentials
+            .iter()
+            .find(|record| &record.system == id)
+        else {
+            return Ok(None);
+        };
+        match &record.credential {
+            Credential::Environment(name) => provider(name)
+                .map(Some)
+                .ok_or(SettingsError::SecretUnavailable),
+            Credential::Ciphertext(value) => self
+                .key
+                .as_ref()
+                .ok_or(SettingsError::MissingKey)?
+                .open(
+                    value,
+                    &aad(b"credential", DOCUMENT, None, Some(id)),
+                    MAX_CREDENTIAL_BYTES,
+                )
+                .map(Some),
+        }
+    }
+
+    /// Attach a printer policy only to a printer session in the shared scope.
+    pub fn set_shared_printer_policy(
+        &mut self,
+        actor: &Actor,
+        id: &Identifier,
+        policy: Option<PrinterPolicy>,
+    ) -> Result<CommitStatus, SettingsError> {
+        self.require_shared_printer(actor, id)?;
+        let mut candidate = self.shared.clone();
+        candidate.printers.retain(|record| &record.session != id);
+        if let Some(policy) = policy {
+            candidate.printers.push(PrinterRecord {
+                session: id.clone(),
+                policy,
+            });
+        }
+        self.publish_shared(candidate)
+    }
+
+    /// Borrow a shared printer policy for an authorized runtime consumer.
+    pub fn shared_printer_policy(
+        &self,
+        actor: &Actor,
+        id: &Identifier,
+    ) -> Result<Option<&PrinterPolicy>, SettingsError> {
+        self.require_shared_printer(actor, id)?;
+        Ok(self
+            .shared
+            .printers
+            .iter()
+            .find(|record| &record.session == id)
+            .map(|record| &record.policy))
+    }
+
+    fn require_shared_system(&self, actor: &Actor, id: &Identifier) -> Result<(), SettingsError> {
+        self.authentication.authorize(actor, &Scope::Shared)?;
+        self.shared
+            .configuration
+            .systems
+            .iter()
+            .any(|system| &system.id == id)
+            .then_some(())
+            .ok_or(SettingsError::SettingsNotFound)
+    }
+
+    fn require_shared_printer(&self, actor: &Actor, id: &Identifier) -> Result<(), SettingsError> {
+        let (session, _) = self.resolve_session(actor, &Scope::Shared, id)?;
+        if session.kind == SessionKind::Printer {
+            Ok(())
+        } else {
+            Err(SettingsError::InvalidTrustedSetting)
+        }
+    }
+
+    fn publish_shared(
+        &mut self,
+        candidate: SharedConfiguration,
+    ) -> Result<CommitStatus, SettingsError> {
+        candidate.validate()?;
+        let outcome = write_document(&self.disk, DocumentName::Shared, &candidate)?;
+        self.shared = candidate;
         Ok(outcome)
     }
 
@@ -224,9 +388,9 @@ mod tests {
         let alice = Actor::User(id("alice"));
         let alice_scope = Scope::Owned(id("alice"));
         let admin = Actor::Administrator(id("admin"));
-        let mut store = SettingsStore::open(&root, Authentication::Authenticated).unwrap();
+        let mut store = SettingsStore::open(&root, Authentication::Authenticated, None).unwrap();
         assert!(matches!(
-            SettingsStore::open(&root, Authentication::Authenticated),
+            SettingsStore::open(&root, Authentication::Authenticated, None),
             Err(SettingsError::StorageBusy)
         ));
         store
@@ -237,7 +401,7 @@ mod tests {
             .unwrap();
         drop(store);
 
-        let store = SettingsStore::open(&root, Authentication::Authenticated).unwrap();
+        let store = SettingsStore::open(&root, Authentication::Authenticated, None).unwrap();
         let (_, system) = store
             .resolve_session(&alice, &alice_scope, &id("terminal"))
             .unwrap();
@@ -265,7 +429,7 @@ mod tests {
     fn invalid_updates_and_storage_failures_leave_the_previous_snapshot() {
         let base = tempfile::tempdir().unwrap();
         let root = base.path().join("store");
-        let mut store = SettingsStore::open(&root, Authentication::Local).unwrap();
+        let mut store = SettingsStore::open(&root, Authentication::Local, None).unwrap();
         store
             .replace_configuration(&Actor::Local, &Scope::Shared, fixture("Before"))
             .unwrap();
@@ -299,7 +463,7 @@ mod tests {
         fs::rename(&backup, &path).unwrap();
         drop(store);
         assert_eq!(fs::read(&path).unwrap(), previous);
-        assert!(SettingsStore::open(&root, Authentication::Local).is_ok());
+        assert!(SettingsStore::open(&root, Authentication::Local, None).is_ok());
     }
 
     #[test]
@@ -315,7 +479,7 @@ mod tests {
                 .as_str()
                 .to_owned()
         };
-        let mut store = SettingsStore::open(&root, Authentication::Local).unwrap();
+        let mut store = SettingsStore::open(&root, Authentication::Local, None).unwrap();
         store
             .replace_configuration(&Actor::Local, &Scope::Shared, fixture("Before"))
             .unwrap();
@@ -331,7 +495,7 @@ mod tests {
             assert_eq!(fs::read(&filename).unwrap(), initial);
             assert_eq!(fs::read_dir(&root).unwrap().count(), 2);
             drop(store);
-            store = SettingsStore::open(&root, Authentication::Local).unwrap();
+            store = SettingsStore::open(&root, Authentication::Local, None).unwrap();
             assert_eq!(get_label(&store), "Before");
         }
         store.disk.fault.set(Some(WriteFault::DirectorySync));
@@ -341,32 +505,201 @@ mod tests {
         );
         assert_eq!(get_label(&store), "Published");
         drop(store);
-        let store = SettingsStore::open(&root, Authentication::Local).unwrap();
+        let store = SettingsStore::open(&root, Authentication::Local, None).unwrap();
         assert_eq!(get_label(&store), "Published");
+    }
+
+    #[test]
+    fn shared_credentials_are_tied_to_the_key_and_the_system() {
+        let base = tempfile::tempdir().unwrap();
+        let root = base.path().join("store");
+        let admin = Actor::Administrator(id("admin"));
+        let user = Actor::User(id("user"));
+        let system = id("system");
+        let value = PlainSecret::new(b"synthetic-secret-140".to_vec()).unwrap();
+        assert!(matches!(
+            SecretKey::from_hex("00"),
+            Err(SettingsError::InvalidKey)
+        ));
+        let right_key = || Some(SecretKey::from_hex(&"03".repeat(32)).unwrap());
+        let mut store =
+            SettingsStore::open(&root, Authentication::Authenticated, right_key()).unwrap();
+        let mut configuration = fixture("Shared");
+        let mut second = configuration.systems[0].clone();
+        second.id = id("second");
+        configuration.systems.push(second);
+        store
+            .replace_configuration(&admin, &Scope::Shared, configuration)
+            .unwrap();
+        assert_eq!(
+            store.set_shared_credential(&user, &system, CredentialInput::Store(&value)),
+            Err(SettingsError::Forbidden)
+        );
+        store
+            .set_shared_credential(&admin, &system, CredentialInput::Store(&value))
+            .unwrap();
+        assert!(store.has_shared_credential(&admin, &system).unwrap());
+        assert!(matches!(
+            store.resolve_shared_credential(&user, &system, |_| panic!()),
+            Err(SettingsError::Forbidden)
+        ));
+        assert_eq!(
+            store
+                .resolve_shared_credential(&admin, &system, |_| panic!())
+                .unwrap()
+                .unwrap()
+                .as_bytes(),
+            value.as_bytes()
+        );
+        assert!(!format!("{value:?}").contains("synthetic"));
+        drop(store);
+
+        let path = root.join("server-settings.json");
+        let saved = fs::read(&path).unwrap();
+        assert!(
+            !saved
+                .windows(value.as_bytes().len())
+                .any(|part| part == value.as_bytes())
+        );
+        assert!(matches!(
+            SettingsStore::open(
+                &root,
+                Authentication::Authenticated,
+                Some(SecretKey::from_bytes([4; 32]))
+            ),
+            Err(SettingsError::SecretAuthentication)
+        ));
+        let store = SettingsStore::open(&root, Authentication::Authenticated, None).unwrap();
+        assert!(store.has_shared_credential(&admin, &system).unwrap());
+        assert!(matches!(
+            store.resolve_shared_credential(&admin, &system, |_| panic!()),
+            Err(SettingsError::MissingKey)
+        ));
+        drop(store);
+        assert_eq!(fs::read(&path).unwrap(), saved);
+
+        let mut captured: serde_json::Value = serde_json::from_slice(&saved).unwrap();
+        captured["data"]["credentials"][0]["system"] = serde_json::json!("second");
+        fs::write(&path, serde_json::to_vec(&captured).unwrap()).unwrap();
+        let store = SettingsStore::open(&root, Authentication::Authenticated, right_key()).unwrap();
+        assert!(matches!(
+            store.resolve_shared_credential(&admin, &id("second"), |_| panic!()),
+            Err(SettingsError::SecretAuthentication)
+        ));
+    }
+
+    #[test]
+    fn trusted_policy_and_environment_use_require_shared_authority() {
+        let base = tempfile::tempdir().unwrap();
+        let root = base.path().join("store");
+        let admin = Actor::Administrator(id("admin"));
+        let user = Actor::User(id("user"));
+        let mut store = SettingsStore::open(&root, Authentication::Authenticated, None).unwrap();
+        let mut configuration = fixture("Shared");
+        configuration.sessions[0].kind = SessionKind::Printer;
+        store
+            .replace_configuration(&admin, &Scope::Shared, configuration)
+            .unwrap();
+        let system = id("system");
+        let session = id("terminal");
+        assert_eq!(
+            store.set_shared_credential(&admin, &system, CredentialInput::Environment("$SECRET")),
+            Err(SettingsError::InvalidProviderName)
+        );
+        store
+            .set_shared_credential(
+                &admin,
+                &system,
+                CredentialInput::Environment("SYNTHETIC_PROVIDER"),
+            )
+            .unwrap();
+        assert!(matches!(
+            store.resolve_shared_credential(&user, &system, |_| panic!()),
+            Err(SettingsError::Forbidden)
+        ));
+        assert_eq!(
+            store
+                .resolve_shared_credential(&admin, &system, |name| {
+                    assert_eq!(name, "SYNTHETIC_PROVIDER");
+                    Some(PlainSecret::new(b"provided".to_vec()).unwrap())
+                })
+                .unwrap()
+                .unwrap()
+                .as_bytes(),
+            b"provided"
+        );
+        let policy = PrinterPolicy {
+            auto_pdf_directory: Some(root.join("pdf")),
+            auto_print: true,
+        };
+        assert_eq!(
+            store.set_shared_printer_policy(&user, &session, Some(policy.clone())),
+            Err(SettingsError::Forbidden)
+        );
+        store
+            .set_shared_printer_policy(&admin, &session, Some(policy))
+            .unwrap();
+        assert!(
+            store
+                .shared_printer_policy(&admin, &session)
+                .unwrap()
+                .unwrap()
+                .auto_print
+        );
+        assert!(matches!(
+            store.shared_printer_policy(&user, &session),
+            Err(SettingsError::Forbidden)
+        ));
+        assert_eq!(
+            store.replace_configuration(&admin, &Scope::Shared, Configuration::default()),
+            Err(SettingsError::InvalidTrustedSetting)
+        );
+        drop(store);
+        let mut store = SettingsStore::open(&root, Authentication::Authenticated, None).unwrap();
+        assert!(
+            store
+                .shared_printer_policy(&admin, &session)
+                .unwrap()
+                .is_some()
+        );
+        store
+            .set_shared_printer_policy(&admin, &session, None)
+            .unwrap();
+        store
+            .set_shared_credential(&admin, &system, CredentialInput::Remove)
+            .unwrap();
+        assert!(!store.has_shared_credential(&admin, &system).unwrap());
+        store
+            .replace_configuration(&admin, &Scope::Shared, Configuration::default())
+            .unwrap();
     }
 
     #[test]
     fn bad_configuration_documents_are_not_overwritten() {
         let base = tempfile::tempdir().unwrap();
         let root = base.path().join("store");
-        drop(SettingsStore::open(&root, Authentication::Local).unwrap());
+        drop(SettingsStore::open(&root, Authentication::Local, None).unwrap());
         let path = root.join("server-settings.json");
+        let data = serde_json::to_string(&SharedConfiguration::default()).unwrap();
+        let valid = format!(r#"{{"version":1,"data":{data}}}"#);
+        fs::write(&path, valid).unwrap();
+        assert!(SettingsStore::open(&root, Authentication::Local, None).is_ok());
         for contents in [
-            br#"{"version":2,"data":{"systems":[],"sessions":[]}}"#.as_slice(),
-            br#"{"version":1,"version":1,"data":{"systems":[],"sessions":[]}}"#,
-            br#"{"version":1,"data":{"systems":[],"sessions":[],"unexpected":7}}"#,
-            br#"{"version":1"#,
+            format!(r#"{{"version":2,"data":{data}}}"#),
+            format!(r#"{{"version":1,"version":1,"data":{data}}}"#),
+            format!(r#"{{"version":1,"unexpected":7,"data":{data}}}"#),
+            r#"{"version":1"#.to_owned(),
         ] {
-            fs::write(&path, contents).unwrap();
+            fs::write(&path, &contents).unwrap();
             assert!(matches!(
-                SettingsStore::open(&root, Authentication::Local),
+                SettingsStore::open(&root, Authentication::Local, None),
                 Err(SettingsError::InvalidStorage)
             ));
-            assert_eq!(fs::read(&path).unwrap(), contents);
+            assert_eq!(fs::read(&path).unwrap(), contents.as_bytes());
         }
         fs::write(&path, vec![b' '; 4 * 1024 * 1024 + 1]).unwrap();
         assert!(matches!(
-            SettingsStore::open(&root, Authentication::Local),
+            SettingsStore::open(&root, Authentication::Local, None),
             Err(SettingsError::StorageLimit)
         ));
     }

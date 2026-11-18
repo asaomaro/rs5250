@@ -1,0 +1,6 @@
+{
+  "platform": "linux",
+  "server_tests_passed": 23,
+  "settings_tests_passed": 10,
+  "node_required": false
+}

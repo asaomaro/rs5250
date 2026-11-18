@@ -1,0 +1,129 @@
+use super::{
+    Configuration, Identifier, SettingsError,
+    secret::{MAX_CREDENTIAL_BYTES, Sealed},
+};
+use serde::{Deserialize, Serialize};
+use std::{collections::BTreeSet, path::PathBuf};
+
+pub(super) const DOCUMENT: &[u8] = b"server-settings";
+
+/// Only an authorized editor of shared settings can save printer output policy.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PrinterPolicy {
+    pub auto_pdf_directory: Option<PathBuf>,
+    pub auto_print: bool,
+}
+
+impl PrinterPolicy {
+    fn validate(&self) -> Result<(), SettingsError> {
+        if let Some(directory) = &self.auto_pdf_directory
+            && (!directory.is_absolute()
+                || !directory
+                    .to_str()
+                    .is_some_and(|text| text.len() <= 1024 && !text.chars().any(char::is_control)))
+        {
+            return Err(SettingsError::InvalidTrustedSetting);
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(
+    rename_all = "snake_case",
+    tag = "kind",
+    content = "value",
+    deny_unknown_fields
+)]
+pub(super) enum Credential {
+    Ciphertext(Sealed),
+    Environment(String),
+}
+
+impl Credential {
+    fn validate(&self) -> Result<(), SettingsError> {
+        match self {
+            Self::Ciphertext(sealed) => sealed.validate(MAX_CREDENTIAL_BYTES),
+            Self::Environment(name) => validate_provider(name),
+        }
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct CredentialRecord {
+    pub system: Identifier,
+    pub credential: Credential,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct PrinterRecord {
+    pub session: Identifier,
+    pub policy: PrinterPolicy,
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct SharedConfiguration {
+    pub configuration: Configuration,
+    pub credentials: Vec<CredentialRecord>,
+    pub printers: Vec<PrinterRecord>,
+    pub key_check: Option<Sealed>,
+}
+
+impl SharedConfiguration {
+    pub fn validate(&self) -> Result<(), SettingsError> {
+        self.configuration.validate()?;
+        let systems: BTreeSet<_> = self.configuration.systems.iter().map(|s| &s.id).collect();
+        let printers: BTreeSet<_> = self
+            .configuration
+            .sessions
+            .iter()
+            .filter(|session| session.kind == super::SessionKind::Printer)
+            .map(|s| &s.id)
+            .collect();
+        let mut owners = BTreeSet::new();
+        for record in &self.credentials {
+            if !systems.contains(&record.system) || !owners.insert(&record.system) {
+                return Err(SettingsError::InvalidTrustedSetting);
+            }
+            record.credential.validate()?;
+        }
+        owners.clear();
+        for record in &self.printers {
+            if !printers.contains(&record.session) || !owners.insert(&record.session) {
+                return Err(SettingsError::InvalidTrustedSetting);
+            }
+            record.policy.validate()?;
+        }
+        if self.has_ciphertext() != self.key_check.is_some() {
+            return Err(SettingsError::InvalidStorage);
+        }
+        if let Some(check) = &self.key_check {
+            check.validate(64)?;
+        }
+        Ok(())
+    }
+
+    pub fn has_ciphertext(&self) -> bool {
+        self.credentials
+            .iter()
+            .any(|record| matches!(record.credential, Credential::Ciphertext(_)))
+    }
+}
+
+pub(super) fn validate_provider(name: &str) -> Result<(), SettingsError> {
+    let mut bytes = name.bytes();
+    if name.len() <= 64
+        && bytes
+            .next()
+            .is_some_and(|first| first.is_ascii_uppercase() || first == b'_')
+        && bytes.all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit() || byte == b'_')
+    {
+        Ok(())
+    } else {
+        Err(SettingsError::InvalidProviderName)
+    }
+}

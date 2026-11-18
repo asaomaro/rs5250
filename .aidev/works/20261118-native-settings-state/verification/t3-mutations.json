@@ -1,0 +1,14 @@
+[
+  {
+    "mutation": "drop_system_binding",
+    "test": "shared_credentials_are_tied_to_the_key_and_the_system",
+    "test_failed": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "ignore_document_key_authentication",
+    "test": "shared_credentials_are_tied_to_the_key_and_the_system",
+    "test_failed": true,
+    "source_restored": true
+  }
+]

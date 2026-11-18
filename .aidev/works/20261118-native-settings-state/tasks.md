@@ -22,7 +22,7 @@ LinuxとWindowsのネイティブビルドで、合成入力と各OSの一時デ
       対象: 新規 `crates/server/src/settings/disk.rs`、`settings/{model,mod}.rs` — research F4/F5/F7、architecture「更新の流れ」
       依存: T1
       AC: AC1, AC2, AC4
-- [ ] T3: 共有の信頼設定と資格情報、明示環境参照、鍵・AAD・暗号文・鍵照合を認可付きの保存と公開へ結線する
+- [x] T3: 共有の信頼設定と資格情報、明示環境参照、鍵・AAD・暗号文・鍵照合を認可付きの保存と公開へ結線する
       対象: 新規 `crates/server/src/settings/secret.rs`、`settings/{model,mod}.rs` — research F1/F2/F6、design「認可と秘密」
       依存: T2
       AC: AC2, AC3, AC4

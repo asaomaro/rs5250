@@ -2,6 +2,8 @@
 mod access;
 mod disk;
 mod model;
+mod secret;
+mod shared;
 mod store;
 
 pub use access::{Actor, Authentication, Scope};
@@ -9,6 +11,8 @@ pub use model::{
     Configuration, DevicePattern, Endpoint, Identifier, Label, Security, Session, SessionKind,
     System,
 };
+pub use secret::{CredentialInput, PlainSecret, SecretKey};
+pub use shared::PrinterPolicy;
 pub use store::SettingsStore;
 
 use std::fmt;
@@ -29,6 +33,12 @@ pub enum SettingsError {
     StorageUnavailable,
     StorageBusy,
     StorageLimit,
+    InvalidKey,
+    MissingKey,
+    InvalidProviderName,
+    SecretUnavailable,
+    SecretAuthentication,
+    InvalidTrustedSetting,
 }
 
 impl SettingsError {
@@ -48,6 +58,12 @@ impl SettingsError {
             Self::StorageUnavailable => "storage_unavailable",
             Self::StorageBusy => "storage_busy",
             Self::StorageLimit => "storage_limit",
+            Self::InvalidKey => "invalid_key",
+            Self::MissingKey => "missing_key",
+            Self::InvalidProviderName => "invalid_provider_name",
+            Self::SecretUnavailable => "secret_unavailable",
+            Self::SecretAuthentication => "secret_authentication",
+            Self::InvalidTrustedSetting => "invalid_trusted_setting",
         }
     }
 }

@@ -4360,10 +4360,12 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "ctrlc",
+ "ring",
  "serde",
  "serde_json",
  "tempfile",
  "tokio",
+ "zeroize",
 ]
 
 [[package]]
