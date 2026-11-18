@@ -1,0 +1,14 @@
+[
+  {
+    "mutation": "drop_macro_owner_binding",
+    "test": "macro_payload_cannot_be_reassigned_to_another_owner",
+    "test_failed": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "ignore_personal_document_key_authentication",
+    "test": "personal_appearance_and_macros_persist_without_leaking_payloads",
+    "test_failed": true,
+    "source_restored": true
+  }
+]

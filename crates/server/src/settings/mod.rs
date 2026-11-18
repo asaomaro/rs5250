@@ -4,6 +4,7 @@ mod disk;
 mod model;
 mod secret;
 mod shared;
+mod state;
 mod store;
 
 pub use access::{Actor, Authentication, Scope};
@@ -13,6 +14,7 @@ pub use model::{
 };
 pub use secret::{CredentialInput, PlainSecret, SecretKey};
 pub use shared::PrinterPolicy;
+pub use state::{Appearance, MacroPayload, MacroSummary, Theme};
 pub use store::SettingsStore;
 
 use std::fmt;
@@ -39,6 +41,7 @@ pub enum SettingsError {
     SecretUnavailable,
     SecretAuthentication,
     InvalidTrustedSetting,
+    InvalidAppearance,
 }
 
 impl SettingsError {
@@ -64,6 +67,7 @@ impl SettingsError {
             Self::SecretUnavailable => "secret_unavailable",
             Self::SecretAuthentication => "secret_authentication",
             Self::InvalidTrustedSetting => "invalid_trusted_setting",
+            Self::InvalidAppearance => "invalid_appearance",
         }
     }
 }

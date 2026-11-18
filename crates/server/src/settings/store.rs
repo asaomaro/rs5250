@@ -1,12 +1,14 @@
 use super::{
-    Actor, Authentication, CommitStatus, Configuration, CredentialInput, Identifier, PlainSecret,
-    PrinterPolicy, Scope, SecretKey, Session, SessionKind, SettingsError, System,
+    Actor, Appearance, Authentication, CommitStatus, Configuration, CredentialInput, Identifier,
+    MacroPayload, MacroSummary, PlainSecret, PrinterPolicy, Scope, SecretKey, Session, SessionKind,
+    SettingsError, System,
     disk::{Disk, DocumentName},
     secret::{MAX_CREDENTIAL_BYTES, aad},
     shared::{
         Credential, CredentialRecord, DOCUMENT, PrinterRecord, SharedConfiguration,
         validate_provider,
     },
+    state::{self, MAX_MACRO_BYTES, MacroRecord, PersonalStates},
 };
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeSet, path::Path};
@@ -27,13 +29,13 @@ struct Document<T> {
     content = "id",
     deny_unknown_fields
 )]
-enum Owner {
+pub(super) enum Owner {
     Local,
     User(Identifier),
 }
 
 impl Owner {
-    fn key(&self) -> Option<&Identifier> {
+    pub(super) fn key(&self) -> Option<&Identifier> {
         match self {
             Self::Local => None,
             Self::User(id) => Some(id),
@@ -55,6 +57,7 @@ pub struct SettingsStore {
     shared: SharedConfiguration,
     key: Option<SecretKey>,
     personal: Vec<PersonalConfiguration>,
+    state: PersonalStates,
 }
 
 impl SettingsStore {
@@ -81,12 +84,18 @@ impl SettingsStore {
             }
             current.configuration.validate()?;
         }
+        let state: PersonalStates = read_document(&disk, DocumentName::State)?;
+        state.validate()?;
+        if let (Some(key), Some(check)) = (&key, &state.key_check) {
+            key.check_document(check, state::DOCUMENT)?;
+        }
         Ok(Self {
             disk,
             authentication,
             key,
             shared,
             personal,
+            state,
         })
     }
 
@@ -313,6 +322,130 @@ impl SettingsStore {
         candidate.validate()?;
         let outcome = write_document(&self.disk, DocumentName::Shared, &candidate)?;
         self.shared = candidate;
+        Ok(outcome)
+    }
+
+    /// Read the requested personal appearance after checking its owner.
+    pub fn appearance(&self, actor: &Actor, scope: &Scope) -> Result<Appearance, SettingsError> {
+        let owner = self.personal_state_owner(actor, scope)?;
+        Ok(self
+            .state
+            .entry(&owner)
+            .map_or_else(Appearance::default, |entry| entry.appearance))
+    }
+
+    /// Save appearance independently of whether the document also contains encrypted macros.
+    pub fn set_appearance(
+        &mut self,
+        actor: &Actor,
+        scope: &Scope,
+        next: Appearance,
+    ) -> Result<CommitStatus, SettingsError> {
+        let owner = self.personal_state_owner(actor, scope)?;
+        let mut candidate = self.state.clone();
+        candidate.edit(owner)?.appearance = next;
+        self.publish_state(candidate)
+    }
+
+    /// Return only macro IDs and labels for an authorized scope.
+    pub fn list_macros(
+        &self,
+        actor: &Actor,
+        scope: &Scope,
+    ) -> Result<Vec<&MacroSummary>, SettingsError> {
+        let owner = self.personal_state_owner(actor, scope)?;
+        Ok(self.state.entry(&owner).map_or_else(Vec::new, |entry| {
+            entry.macros.iter().map(|record| &record.summary).collect()
+        }))
+    }
+
+    /// Insert or replace a macro whose payload is sealed to its owner and ID.
+    pub fn save_macro(
+        &mut self,
+        actor: &Actor,
+        scope: &Scope,
+        summary: MacroSummary,
+        payload: &MacroPayload,
+    ) -> Result<CommitStatus, SettingsError> {
+        let owner = self.personal_state_owner(actor, scope)?;
+        let key = self.key.as_ref().ok_or(SettingsError::MissingKey)?;
+        let sealed = key.seal(
+            payload.as_bytes(),
+            &aad(b"macro", state::DOCUMENT, owner.key(), Some(&summary.id)),
+        )?;
+        let mut candidate = self.state.clone();
+        let target = candidate.edit(owner)?;
+        target
+            .macros
+            .retain(|current| current.summary.id != summary.id);
+        target.macros.push(MacroRecord {
+            summary,
+            payload: sealed,
+        });
+        if candidate.key_check.is_none() {
+            candidate.key_check = Some(key.seal_check(state::DOCUMENT)?);
+        }
+        self.publish_state(candidate)
+    }
+
+    /// Resolve a stored payload only for the authorized recording consumer.
+    pub fn resolve_macro(
+        &self,
+        actor: &Actor,
+        scope: &Scope,
+        id: &Identifier,
+    ) -> Result<MacroPayload, SettingsError> {
+        let owner = self.personal_state_owner(actor, scope)?;
+        let record = self
+            .state
+            .entry(&owner)
+            .and_then(|entry| entry.macros.iter().find(|record| &record.summary.id == id))
+            .ok_or(SettingsError::SettingsNotFound)?;
+        self.key
+            .as_ref()
+            .ok_or(SettingsError::MissingKey)?
+            .open(
+                &record.payload,
+                &aad(b"macro", state::DOCUMENT, owner.key(), Some(id)),
+                MAX_MACRO_BYTES,
+            )
+            .map(MacroPayload)
+    }
+
+    /// Remove the whole macro and its encrypted payload in the same publication.
+    pub fn remove_macro(
+        &mut self,
+        actor: &Actor,
+        scope: &Scope,
+        id: &Identifier,
+    ) -> Result<CommitStatus, SettingsError> {
+        let owner = self.personal_state_owner(actor, scope)?;
+        let mut candidate = self.state.clone();
+        let target = candidate.edit(owner)?;
+        let length = target.macros.len();
+        target.macros.retain(|record| &record.summary.id != id);
+        if target.macros.len() == length {
+            return Err(SettingsError::SettingsNotFound);
+        }
+        if !candidate.has_macros() {
+            candidate.key_check = None;
+        }
+        self.publish_state(candidate)
+    }
+
+    fn personal_state_owner(&self, actor: &Actor, scope: &Scope) -> Result<Owner, SettingsError> {
+        self.authentication.authorize(actor, scope)?;
+        match scope {
+            Scope::Owned(id) => Ok(Owner::User(id.clone())),
+            Scope::LocalPersonal => Ok(Owner::Local),
+            Scope::Shared => Err(SettingsError::Forbidden),
+        }
+    }
+
+    fn publish_state(&mut self, candidate: PersonalStates) -> Result<CommitStatus, SettingsError> {
+        candidate.validate()?;
+        let outcome = write_document(&self.disk, DocumentName::State, &candidate)?;
+        self.state = candidate;
         Ok(outcome)
     }
 
@@ -672,6 +805,134 @@ mod tests {
         store
             .replace_configuration(&admin, &Scope::Shared, Configuration::default())
             .unwrap();
+    }
+
+    #[test]
+    fn personal_appearance_and_macros_persist_without_leaking_payloads() {
+        use crate::settings::Theme;
+        let base = tempfile::tempdir().unwrap();
+        let root = base.path().join("store");
+        let alice = Actor::User(id("alice"));
+        let bob = Actor::User(id("bob"));
+        let alice_scope = Scope::Owned(id("alice"));
+        let bob_scope = Scope::Owned(id("bob"));
+        let macro_id = id("action");
+        let key = || Some(SecretKey::from_bytes([27; 32]));
+        let mut store = SettingsStore::open(&root, Authentication::Authenticated, key()).unwrap();
+        assert_eq!(
+            store.appearance(&alice, &alice_scope).unwrap(),
+            Appearance::default()
+        );
+        assert!(Appearance::new(Theme::Dark, 7).is_err());
+        assert!(Appearance::new(Theme::Dark, 49).is_err());
+        let appearance = Appearance::new(Theme::Dark, 48).unwrap();
+        store
+            .set_appearance(&alice, &alice_scope, appearance)
+            .unwrap();
+        assert_eq!(
+            store.appearance(&bob, &alice_scope),
+            Err(SettingsError::Forbidden)
+        );
+        let payload = MacroPayload::new(b"test-macro-private-value".to_vec()).unwrap();
+        assert!(matches!(
+            MacroPayload::new(vec![0; MAX_MACRO_BYTES + 1]),
+            Err(SettingsError::StorageLimit)
+        ));
+        store
+            .save_macro(
+                &alice,
+                &alice_scope,
+                MacroSummary {
+                    id: macro_id.clone(),
+                    label: Label::new("Record").unwrap(),
+                },
+                &payload,
+            )
+            .unwrap();
+        assert!(matches!(
+            store.resolve_macro(&bob, &alice_scope, &macro_id),
+            Err(SettingsError::Forbidden)
+        ));
+        let public =
+            serde_json::to_value(store.list_macros(&alice, &alice_scope).unwrap()).unwrap();
+        assert_eq!(
+            public,
+            serde_json::json!([{"id":"action","label":"Record"}])
+        );
+        drop(store);
+        let path = root.join("personal-state.json");
+        assert!(
+            !fs::read(&path)
+                .unwrap()
+                .windows(payload.as_bytes().len())
+                .any(|part| part == payload.as_bytes())
+        );
+
+        let mut store = SettingsStore::open(&root, Authentication::Authenticated, None).unwrap();
+        assert_eq!(store.appearance(&alice, &alice_scope).unwrap(), appearance);
+        assert!(matches!(
+            store.resolve_macro(&alice, &alice_scope, &macro_id),
+            Err(SettingsError::MissingKey)
+        ));
+        store
+            .set_appearance(&bob, &bob_scope, Appearance::new(Theme::Light, 8).unwrap())
+            .unwrap();
+        drop(store);
+        assert!(matches!(
+            SettingsStore::open(
+                &root,
+                Authentication::Authenticated,
+                Some(SecretKey::from_bytes([28; 32]))
+            ),
+            Err(SettingsError::SecretAuthentication)
+        ));
+        let mut store = SettingsStore::open(&root, Authentication::Authenticated, key()).unwrap();
+        assert_eq!(
+            store
+                .resolve_macro(&alice, &alice_scope, &macro_id)
+                .unwrap()
+                .as_bytes(),
+            payload.as_bytes()
+        );
+        store.remove_macro(&alice, &alice_scope, &macro_id).unwrap();
+        drop(store);
+        let store = SettingsStore::open(&root, Authentication::Authenticated, None).unwrap();
+        assert!(store.list_macros(&alice, &alice_scope).unwrap().is_empty());
+        assert_eq!(store.appearance(&bob, &bob_scope).unwrap().font_points(), 8);
+    }
+
+    #[test]
+    fn macro_payload_cannot_be_reassigned_to_another_owner() {
+        let base = tempfile::tempdir().unwrap();
+        let root = base.path().join("store");
+        let admin = Actor::Administrator(id("admin"));
+        let alice = Scope::Owned(id("alice"));
+        let bob = Scope::Owned(id("bob"));
+        let macro_id = id("action");
+        let key = || Some(SecretKey::from_bytes([39; 32]));
+        let mut store = SettingsStore::open(&root, Authentication::Authenticated, key()).unwrap();
+        store
+            .save_macro(
+                &admin,
+                &alice,
+                MacroSummary {
+                    id: macro_id.clone(),
+                    label: Label::new("Action").unwrap(),
+                },
+                &MacroPayload::new(b"opaque".to_vec()).unwrap(),
+            )
+            .unwrap();
+        drop(store);
+        let path = root.join("personal-state.json");
+        let mut document: serde_json::Value =
+            serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        document["data"]["entries"][0]["owner"]["id"] = serde_json::json!("bob");
+        fs::write(&path, serde_json::to_vec(&document).unwrap()).unwrap();
+        let store = SettingsStore::open(&root, Authentication::Authenticated, key()).unwrap();
+        assert!(matches!(
+            store.resolve_macro(&admin, &bob, &macro_id),
+            Err(SettingsError::SecretAuthentication)
+        ));
     }
 
     #[test]

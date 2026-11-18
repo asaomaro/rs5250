@@ -112,8 +112,12 @@ pub struct PlainSecret(Zeroizing<Vec<u8>>);
 impl PlainSecret {
     /// Own a credential supplied by the operator or the explicit environment provider.
     pub fn new(bytes: Vec<u8>) -> Result<Self, SettingsError> {
+        Self::with_limit(bytes, MAX_CREDENTIAL_BYTES)
+    }
+
+    pub(super) fn with_limit(bytes: Vec<u8>, limit: usize) -> Result<Self, SettingsError> {
         let bytes = Zeroizing::new(bytes);
-        if bytes.len() > MAX_CREDENTIAL_BYTES {
+        if bytes.len() > limit {
             return Err(SettingsError::StorageLimit);
         }
         Ok(Self(bytes))

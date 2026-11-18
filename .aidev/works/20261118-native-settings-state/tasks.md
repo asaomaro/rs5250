@@ -26,7 +26,7 @@ LinuxとWindowsのネイティブビルドで、合成入力と各OSの一時デ
       対象: 新規 `crates/server/src/settings/secret.rs`、`settings/{model,mod}.rs` — research F1/F2/F6、design「認可と秘密」
       依存: T2
       AC: AC2, AC3, AC4
-- [ ] T4: 表示設定とマクロの所有、登録・更新・削除、公開値と明示解決を同じ保存の境界へ結線する
+- [x] T4: 表示設定とマクロの所有、登録・更新・削除、公開値と明示解決を同じ保存の境界へ結線する
       対象: `crates/server/src/settings/{model,mod,secret}.rs` — research F1/F6、design「所有・表現」
       依存: T2, T3
       AC: AC1, AC2, AC3, AC4

@@ -28,6 +28,7 @@ pub(super) enum WriteFault {
 pub(super) enum DocumentName {
     Shared,
     Personal,
+    State,
 }
 
 impl DocumentName {
@@ -35,6 +36,7 @@ impl DocumentName {
         match self {
             Self::Shared => "server-settings.json",
             Self::Personal => "personal-settings.json",
+            Self::State => "personal-state.json",
         }
     }
 }

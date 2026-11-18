@@ -17,3 +17,9 @@ Linuxのserver全ターゲット21件、Windowsネイティブ20件が通過し�
 Linuxのserver全ターゲット23件、Windowsネイティブ22件が通過しました。設定関連は各10件です。合成秘密の暗号化と再読込、鍵なしのメタデータ投影、誤った鍵の起動拒否、別システムへ移した暗号文の拒否、環境変数の明示解決、共有権限と親の参照を確認しました。Clippy、fmt、独立点検を確認しました。
 
 システムの暗号化コンテキストと文書の鍵照合を省く2変異は、回帰で検出して完全に復元しました。証跡は `verification/t3-linux.json`、`verification/t3-windows.json`、`verification/t3-mutations.json` です。
+
+## T4. 個人の表示設定と記録マクロ
+
+Linuxのserver全ターゲット25件、Windowsネイティブ24件が通過しました。設定関連は各12件です。所有者の隔離と既定表示設定、文字サイズの境界、秘匿したマクロの明示解決、公開値がIDとラベルだけとなること、再起動後の値と削除を確認しました。鍵がない場合も、既存の暗号文を保ったまま別の非秘密設定を変更できました。Clippy、fmt、独立点検を確認しました。
+
+暗号文から所有者を束縛する部分と個人状態の鍵照合を外す変異を検出し、元のソースを復元しました。証跡は `verification/t4-linux.json`、`verification/t4-windows.json`、`verification/t4-mutations.json` です。
