@@ -504,3 +504,104 @@ pub(super) fn diagnostic_failure(
         Some(diagnostics),
     )
 }
+
+/// Execute consumers inspect business evidence only after all metadata and output spans validate.
+/// Source facts: AS400JDBCStatement.commonExecute and DBBaseReplyDS.parse (parent research F65).
+pub(super) async fn execution_reply<'a>(
+    mut exchange: crate::client::connection::Exchange<'a>,
+    policy: StatementReplyPolicy,
+    descriptor: bool,
+    ledger: &RetainedLedger,
+    work: &mut OperationWork<'_>,
+) -> std::result::Result<StatementReply<'a>, DatabaseFailure> {
+    let raw = exchange
+        .next_database_frame(ledger, work)
+        .await
+        .map_err(|error| {
+            failure(
+                error,
+                policy.stage,
+                Delivery::PossiblySent,
+                policy.completed,
+            )
+        })?;
+    let compression = if policy.compression == CompressionMode::Rle {
+        ReplyCompression::Rle
+    } else {
+        ReplyCompression::None
+    };
+    let envelope =
+        ReplyEnvelope::parse_with_compression(&raw, compression, work).map_err(|error| {
+            local_failure(
+                error.kind(),
+                policy.stage,
+                Delivery::PossiblySent,
+                policy.completed,
+            )
+        })?;
+    let shared = match envelope.try_share(work) {
+        Ok(shared) => shared,
+        Err(error) => {
+            return Err(local_failure(
+                error.kind(),
+                policy.stage,
+                Delivery::ReplyReceived,
+                policy.completed,
+            )
+            .with_uninterpreted(envelope));
+        }
+    };
+    let diagnostics = match DiagnosticReply::parse(shared, policy.server_ccsid, work) {
+        Ok(value) => value,
+        Err(error) => {
+            return Err(local_failure(
+                error.kind(),
+                policy.stage,
+                Delivery::ReplyReceived,
+                policy.completed,
+            )
+            .with_uninterpreted(envelope));
+        }
+    };
+    let admission = (|| -> Result<()> {
+        work.charge(u64::try_from(envelope.parameter_count()).map_err(|_| Kind::Overflow)?)?;
+        for cp in envelope.parameters() {
+            if matches!(cp.code_point(), 0x3801..=0x3803 | 0x3807) {
+                continue;
+            }
+            if descriptor
+                || !matches!(
+                    cp.code_point(),
+                    0x3805
+                        | 0x380c
+                        | 0x3812
+                        | 0x3808
+                        | 0x380d
+                        | 0x3813
+                        | 0x3811
+                        | 0x3806
+                        | 0x380e
+                        | 0x3814
+                )
+            {
+                return Err(Kind::UnsupportedCapability.into());
+            }
+            if cp.code_point() == 0x3814 && !cp.expose().is_empty() && cp.expose().len() < 8 {
+                return Err(Kind::InvalidLength.into());
+            }
+        }
+        Ok(())
+    })();
+    if let Err(error) = admission {
+        return Err(diagnostic_failure(
+            error.kind(),
+            policy.stage,
+            policy.completed,
+            diagnostics,
+        ));
+    }
+    Ok(StatementReply {
+        exchange,
+        diagnostics,
+    })
+}

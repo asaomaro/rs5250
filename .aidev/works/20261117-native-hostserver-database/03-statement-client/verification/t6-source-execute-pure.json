@@ -1,0 +1,45 @@
+{
+  "runs": [
+    {
+      "scope": "actual bundled setter facts, no sockets",
+      "literal_oracles_passed": true,
+      "cases": 3,
+      "query_frame_bytes": 70,
+      "execute_frame_bytes": 63,
+      "bitmap": 2181070848,
+      "call_open_describe_bytes": 55
+    },
+    {
+      "scope": "actual bundled setter facts, no sockets",
+      "literal_oracles_passed": true,
+      "cases": 3,
+      "query_frame_bytes": 70,
+      "execute_frame_bytes": 63,
+      "bitmap": 2181070848,
+      "call_open_describe_bytes": 55
+    }
+  ],
+  "kind": {
+    "query": 2,
+    "change": 1,
+    "call": 3
+  },
+  "stderr_empty": true,
+  "all_exit_zero": true,
+  "sqlca_order_runs": [
+    {
+      "literal_oracles_passed": true,
+      "cases": 2,
+      "first_record_is_selected": true,
+      "empty_record_precedes_full_without_skipping": true,
+      "source_empty_errd_is_synthesized_zero": true
+    },
+    {
+      "literal_oracles_passed": true,
+      "cases": 2,
+      "first_record_is_selected": true,
+      "empty_record_precedes_full_without_skipping": true,
+      "source_empty_errd_is_synthesized_zero": true
+    }
+  ]
+}

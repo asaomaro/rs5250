@@ -48,8 +48,8 @@ rootの意味変異はsource固定時に一件ずつ実行・復元し、runtime
       対象: 新規`client/database/statement.rs`、T3 Registry/T4 exchange、`database/{request,format,binding}.rs` — 親research A8/A9/F9/F19/F32/F37/F53、architecture C6
       依存: T4
       AC: AC1, AC2, AC3, AC5, AC6
-- [ ] T6: native bindingsの事前検査/encodeとQuery open・Change execute・Call scalar output、Executionの結果数/件数/診断を結線する。input LOCは04待ちの明示Unsupported、output marker LOCは親designの事前/事後境界を守る
-      対象: `client/database/{mod,statement,result}.rs`と必要なexecution/binding adapter、`database/{binding,request,diagnostic,row}.rs` — 親research F13/F18/F19/F27/F32/F56〜F59、architecture C6、design pure値・結果
+- [x] T6: native bindingsの事前検査/encodeとQuery open・Change execute・Call scalar output、Executionの結果数/件数/診断を結線する。input LOCは04待ちの明示Unsupported、output marker LOCは親designの事前/事後境界を守る
+      対象: `client/database/{mod,statement,result,execute,error,exchange,registry}.rs`、`database/{binding,request,diagnostic,row}.rs`、`tests/database_request.rs`と同ownerの通常試験 — 親research F13/F18/F19/F27/F32/F56〜F59/F65、architecture C6、design pure値・結果、子D33
       依存: T5, T9
       AC: AC1, AC2, AC3, AC5, AC6
 - [ ] T7: 有界fetch/FetchBatch/More・End・CursorClosedとnext_resultを結線する。EOF返信の最終行/NULL/mapping/unsupportedを保持し、結果close前の遷移/申告数不整合/返却batch保持中の予算超過を拒否する

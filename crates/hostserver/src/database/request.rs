@@ -453,7 +453,9 @@ enum Operation<'a> {
     },
     Execute {
         kind: StatementKind,
+        cursor_attributes: bool,
     },
+    OpenDescribe,
     Fetch {
         blocking: Blocking,
     },
@@ -523,8 +525,18 @@ impl<'a> StatementRequest<'a> {
         )
     }
     /// Execute the caller-declared operation without SQL tokenization or implicit transaction handling.
-    pub fn execute(target: StatementTarget, kind: StatementKind) -> Self {
-        Self::statement(target, Operation::Execute { kind })
+    pub fn execute(target: StatementTarget, kind: StatementKind, cursor_attributes: bool) -> Self {
+        Self::statement(
+            target,
+            Operation::Execute {
+                kind,
+                cursor_attributes,
+            },
+        )
+    }
+    /// CALL first-result open has a distinct CP set; it does not resend kind, hold or bindings.
+    pub fn open_describe(target: StatementTarget) -> Self {
+        Self::statement(target, Operation::OpenDescribe)
     }
     /// Fetch Next only; unsupported scroll modes cannot silently become Next.
     pub fn fetch(target: StatementTarget, blocking: Blocking) -> Self {
@@ -731,9 +743,22 @@ impl<'a> StatementRequest<'a> {
                         | if *cursor_attributes { 0x8000 } else { 0 },
                 )
             }
-            Operation::Execute { kind } => {
+            Operation::Execute {
+                kind,
+                cursor_attributes,
+            } => {
+                push(0x380d, &[0, 0]);
+                push(0x3830, &[0xd5]);
                 push(0x3812, &(*kind as u16).to_be_bytes());
-                (0x1805, 0x8200_0000)
+                (
+                    0x1805,
+                    0x8200_0000 | if *cursor_attributes { 0x8000 } else { 0 },
+                )
+            }
+            Operation::OpenDescribe => {
+                push(0x3809, &[0x80]);
+                push(0x380d, &[0, 0]);
+                (0x1804, 0x8a00_0000)
             }
             Operation::Fetch { blocking } => {
                 push(0x380e, &[0, 0]);
@@ -921,6 +946,7 @@ mod tests {
                 handle: WireHandle::new(1),
             },
             StatementKind::Change,
+            false,
         )
         .with_marker(WireHandle::new(2), row)
         .unwrap();
@@ -981,16 +1007,16 @@ mod tests {
         for (extended, cp) in [(false, 0x3811u16), (true, 0x381f)] {
             let row = MarkerRow::bounded(&[0x10, 0x20, 0x30], extended, 1, 3, 3, false, &mut work)
                 .unwrap();
-            let request = StatementRequest::execute(target, StatementKind::Change)
+            let request = StatementRequest::execute(target, StatementKind::Change, false)
                 .with_marker(WireHandle::new(0x3344), row)
                 .unwrap();
             let mut out = [0; 100];
             let length = request.encode_into(&mut out, &mut work).unwrap();
-            assert_eq!(length, 65);
+            assert_eq!(length, 80);
             assert_eq!(&out[36..38], &[0x33, 0x44]);
-            assert_eq!(&out[52..54], &cp.to_be_bytes());
-            assert_eq!(&out[54..57], &[0x10, 0x20, 0x30]);
-            assert_eq!(&out[57..65], &[0, 0, 0, 8, 0x38, 0x14, 0, 0]);
+            assert_eq!(&out[67..69], &cp.to_be_bytes());
+            assert_eq!(&out[69..72], &[0x10, 0x20, 0x30]);
+            assert_eq!(&out[72..80], &[0, 0, 0, 8, 0x38, 0x14, 0, 0]);
         }
         let row = MarkerRow::bounded(&[], false, 0, 0, 0, false, &mut work).unwrap();
         assert!(

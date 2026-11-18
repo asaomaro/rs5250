@@ -156,3 +156,21 @@ Pending reservationは一回選んだvacant slot、bind前のchecked nextgenとc
 rootの22意味変異は初回のruntime assertion failureで全て検出し、元のsource bytesへ完全復元した。初期cost、operation/frame reset、各scopeの即時更新、frame fee、session affinity、actual counter置換/Drop紛失、再借用時scope再開、Active poison/ClosedRequired、Unknown回収、resource/counter世代、cleanup/guard work fee、guard retained byte fee、exhaustion poison、vacant世代再利用、Active plain Drop処理欠落が対象。各logの失敗理由まで確認し、compile failure/無関係な非zeroを捕捉に数えていない。復元後に上表を実行した。
 
 T9はprivate producer基盤であり、公開start_execute/Pending/run、実socket abort/正常実行完了の結線、bindings/Execution/Partial/execute/fetch/next_result/cleanupはT6〜T8へ残る。cancel/LOB/transaction/probe/live/GUI/親統合は未完了。F59 remote UnknownとWindows screen_saver、mac実機無し等の未確認も継続する。
+
+## T6: SQL実行と出力・初回結果
+
+同じ最終ソースをLinuxとWindowsネイティブMSVCで検証した。両OSでclient exampleとClippyが成功し、リポジトリ整形検査も通過した。失敗・スキップ0件。
+
+| 範囲 | 両OSの各件数 |
+|---|---:|
+| default全ターゲット | 541 / 60バイナリー |
+| client全ターゲット | 780 / 62バイナリー |
+| defaultドキュメント | 49 / 1バイナリー |
+| clientドキュメント | 63 / 1バイナリー |
+| Node.js無しPATHでのコンパイル済みclient試験 | 780 / 62バイナリー |
+
+原典の合成要求は新規JVM2回で一致し、Query/Change/Callと別種のCALL初回openを確認した。SQLCAの空・完全形の順序も別の原典パーサー経路で確認した。通常試験ではvendorコード・Java・Node.js・実ホストを使用しない。
+
+通常oracleは送信前のowner/個数/LOC検査、結果なしの再実行、descriptor/実行/初回結果の累積予算、絶対期限、作成済みcursorの列と属性、出力順・NULL・mapping error、空の先頭SQLCA、取得済み診断・部分スカラー、送信後の破棄と相手側EOFを検査した。出力LOCを後から見つけても操作能力を発行せず、保持済みのスカラーを返して会話を閉じる。Windows GUI、実機SQL、実機でのdescriptor明示ackは未確認。
+
+要求のscroll/hold/bitmap、CALL初回openのbitmap/制御項目、申告結果数、後発LOC時の閉鎖、先に完了したSQLの状態、SQL拒否の扱いを一つずつ変えた。9件全てが対象テストの実行時失敗で検出され、元のソースへ復元後に通常行列を実行した。詳細はverification/t6の各receipt。

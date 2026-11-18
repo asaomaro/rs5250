@@ -196,13 +196,6 @@ impl RemoteState {
         matches!(self, Self::Reserved | Self::Gone)
     }
 }
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "20261117-native-hostserver-database/03-statement-client T5/T7 own metadata consumers"
-    )
-)]
 struct MetadataSlot {
     owner: MetadataReply,
     index: usize,
@@ -233,13 +226,6 @@ impl MetadataSlot {
         }
         Ok(Self { owner, index })
     }
-    /// Borrow the validated descriptor record without copying its retained metadata.
-    fn descriptors(&self) -> Result<&DescriptorSet> {
-        match self.owner.record(self.index) {
-            Some(MetadataRecordRef::Descriptors(set)) => Ok(set),
-            _ => Err(Kind::Internal.into()),
-        }
-    }
 }
 /// Admission failures return the existing charged diagnostic owner rather than losing reply evidence.
 pub(super) struct MetadataAdmissionFailure {
@@ -262,13 +248,6 @@ struct Statement {
     creation_diagnostics: Option<DiagnosticReply>,
     _lease: RetentionLease,
 }
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "20261117-native-hostserver-database/03-statement-client T6 owns execution progress"
-    )
-)]
 struct Execution {
     valid: bool,
     parent: Key,
@@ -276,18 +255,12 @@ struct Execution {
     declared_results: Option<u64>,
     _lease: RetentionLease,
 }
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "20261117-native-hostserver-database/03-statement-client T7 owns cursor progress"
-    )
-)]
 struct CursorResult {
     valid: bool,
     parent: Key,
     state: RemoteState,
     columns: Option<MetadataSlot>,
+    prepared_columns: Option<usize>,
     _lease: RetentionLease,
 }
 
@@ -297,13 +270,6 @@ struct CounterSlot {
     value: Option<ExecutionWork>,
 }
 /// Counter backing is fixed and paid independently from resource entries.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "20261117-native-hostserver-database/03-statement-client T4-T8 consume split counter owners"
-    )
-)]
 pub(super) struct ExecutionCounters {
     slots: Vec<CounterSlot>,
     identity: Arc<Identity>,
@@ -527,13 +493,6 @@ impl<'a> RegistryOperation<'a, '_> {
         }
     }
 }
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "20261117-native-hostserver-database/03-statement-client T6 binds new execution counters atomically"
-    )
-)]
 impl CounterDestination<'_> {
     /// Validate every fallible condition before either resource or counter binding is published.
     fn can_bind(&self, identity: &Arc<Identity>, key: Key) -> Result<()> {
@@ -611,13 +570,6 @@ pub(super) struct Registry {
     pub(super) counters: Counters,
     _lease: RetentionLease,
 }
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "20261117-native-hostserver-database/03-statement-client T4-T8 own registry resources"
-    )
-)]
 pub(super) struct Resources {
     statements: Slots<Statement>,
     executions: Slots<Execution>,
@@ -649,27 +601,14 @@ pub(super) enum ReservationDisposition {
     Ready,
     ClosedRequired,
 }
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "T6 owns this private Pending reservation foundation"
-    )
-)]
 pub(super) struct ReservedExecutionGuard<'a> {
     resources: &'a mut Resources,
     lease: Option<CounterLease<'a>>,
     token: Option<ExecutionToken>,
     rollback: RollbackAdmission,
     phase: ReservationPhase,
+    settlement: Option<bool>,
 }
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "T6 supplies owned request preflight before Pending publication"
-    )
-)]
 impl Registry {
     /// The payload cannot borrow these Resources/RegistryOperation loans; external captures may still be borrowed.
     pub(super) fn reserve_pending_execution<'a, T, F>(
@@ -708,18 +647,12 @@ impl Registry {
                 token: Some(reservation.token),
                 rollback,
                 phase: ReservationPhase::Pending,
+                settlement: None,
             },
             payload,
         ))
     }
 }
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "T6 marks its first wire attempt and consumes this Pending guard"
-    )
-)]
 impl<'owner> ReservedExecutionGuard<'owner> {
     /// Reborrow only the matching execution and its actual resident operation state.
     pub(super) fn operation<'a>(
@@ -749,6 +682,321 @@ impl<'owner> ReservedExecutionGuard<'owner> {
         }
         self.phase = ReservationPhase::Active;
         Ok(())
+    }
+    /// Descriptor changes, SQL and cursor admission all consume the same resident execution scope.
+    fn with_operation<T>(
+        &mut self,
+        session: &mut WorkBudget,
+        apply: impl FnOnce(&mut Resources, &ExecutionToken, &mut RegistryOperation<'_, '_>) -> Result<T>,
+    ) -> Result<T> {
+        let token = self.token.as_ref().ok_or(Kind::StaleResource)?;
+        self.resources.statement_parent_ready(token)?;
+        let mut operation = self
+            .lease
+            .as_mut()
+            .ok_or(Kind::Internal)?
+            .operation(session)?;
+        operation.execution(&self.resources.identity, token.inner.key)?;
+        apply(self.resources, token, &mut operation)
+    }
+    /// A fresh descriptor may replace a confirmed predecessor, never an uncertain change.
+    pub(super) fn descriptor_attempted(&mut self, session: &mut WorkBudget) -> Result<()> {
+        self.with_operation(session, |resources, token, operation| {
+            resources.admit(operation)?;
+            let key = resources.executions.get(token.inner.key)?.parent;
+            let state = &mut resources.statements.get_mut(key)?.descriptor_state;
+            if !matches!(*state, RemoteState::Reserved | RemoteState::Live) {
+                return Err(Kind::Busy.into());
+            }
+            *state = RemoteState::Unknown;
+            Ok(())
+        })
+    }
+    /// Only a complete descriptor acknowledgement establishes its new layout.
+    pub(super) fn descriptor_created(&mut self, session: &mut WorkBudget) -> Result<()> {
+        self.with_operation(session, |resources, token, operation| {
+            resources.admit(operation)?;
+            let key = resources.executions.get(token.inner.key)?.parent;
+            resources
+                .statements
+                .get_mut(key)?
+                .descriptor_state
+                .created()
+        })
+    }
+    /// SQL uncertainty is independent of an earlier completed descriptor exchange.
+    pub(super) fn sql_attempted(&mut self, session: &mut WorkBudget) -> Result<()> {
+        self.with_operation(session, |resources, token, operation| {
+            resources.execution_attempted(token, operation)
+        })
+    }
+    /// Admit the actual host count and optional current cursor under the resident counter.
+    pub(super) fn sql_created(
+        &mut self,
+        session: &mut WorkBudget,
+        count: Option<u64>,
+        cursor: bool,
+        prepared_columns: Option<usize>,
+    ) -> Result<Option<ResultToken>> {
+        self.with_operation(session, |resources, token, operation| {
+            resources.execution_created(token, count, operation)?;
+            if !cursor {
+                return Ok(None);
+            }
+            let result = resources.reserve_result(token, operation)?;
+            resources.result_attempted(&result, operation)?;
+            resources.result_created(&result, operation)?;
+            resources
+                .results
+                .get_mut(result.inner.key)?
+                .prepared_columns = prepared_columns;
+            Ok(Some(result))
+        })
+    }
+    /// A first CALL cursor is opened only after the advertised count is known.
+    pub(super) fn first_result(&mut self, session: &mut WorkBudget) -> Result<ResultToken> {
+        self.with_operation(session, |resources, token, operation| {
+            let result = resources.reserve_result(token, operation)?;
+            resources.result_attempted(&result, operation)?;
+            resources.result_created(&result, operation)?;
+            Ok(result)
+        })
+    }
+    /// Validate any returned marker format without replacing original directions or fixed spans.
+    pub(super) fn inspect_markers(
+        &mut self,
+        session: &mut WorkBudget,
+        metadata: &MetadataReply,
+        directions: &mut [u8],
+    ) -> Result<bool> {
+        self.with_operation(session, |resources, token, operation| {
+            let parent = resources.executions.get(token.inner.key)?.parent;
+            let owner = resources
+                .statements
+                .get(parent)?
+                .metadata
+                .as_ref()
+                .ok_or(Kind::Internal)?;
+            let original = match owner.owner.record(owner.marker_index) {
+                Some(MetadataRecordRef::Descriptors(set)) => Some(set),
+                _ => None,
+            };
+            let mut seen = false;
+            let mut late_locator = false;
+            operation
+                .work()
+                .charge(u64::try_from(metadata.record_count()).map_err(|_| Kind::Overflow)?)?;
+            for index in 0..metadata.record_count() {
+                match metadata.record(index) {
+                    Some(MetadataRecordRef::Descriptors(set))
+                        if set.role() == DescriptorRole::Markers =>
+                    {
+                        if seen {
+                            return Err(Kind::UnexpectedReply.into());
+                        }
+                        seen = true;
+                        let original = original.ok_or(Kind::UnexpectedReply)?;
+                        if set.len() != original.len()
+                            || set.physical_width() != original.physical_width()
+                        {
+                            return Err(Kind::UnexpectedReply.into());
+                        }
+                        operation
+                            .work()
+                            .charge(u64::try_from(set.len()).map_err(|_| Kind::Overflow)?)?;
+                        for (ordinal, direction) in directions.iter_mut().enumerate() {
+                            let actual = set.field(ordinal).ok_or(Kind::Internal)?;
+                            let expected = original.field(ordinal).ok_or(Kind::Internal)?;
+                            if actual.width() != expected.width()
+                                || actual.data_offset() != expected.data_offset()
+                            {
+                                return Err(Kind::UnexpectedReply.into());
+                            }
+                            if matches!(actual.native().sql_type() & 0xfffe, 960 | 964 | 968) {
+                                if *direction & 3 == 0 {
+                                    return Err(Kind::UnsupportedCapability.into());
+                                }
+                                *direction |= crate::database::row::OUTPUT_UNSUPPORTED;
+                                late_locator = true;
+                            } else if actual.native() != expected.native() {
+                                return Err(Kind::UnsupportedCapability.into());
+                            }
+                        }
+                    }
+                    Some(MetadataRecordRef::NoData {
+                        role: DescriptorRole::Markers,
+                        ..
+                    }) => {
+                        if seen {
+                            return Err(Kind::UnexpectedReply.into());
+                        }
+                        seen = true;
+                    }
+                    _ => {}
+                }
+            }
+            Ok(late_locator)
+        })
+    }
+    /// Decode output spans against the original complete prepared parameter owner.
+    pub(super) fn outputs(
+        &mut self,
+        session: &mut WorkBudget,
+        envelope: crate::database::wire::ReplyEnvelope,
+        directions: &[u8],
+    ) -> Result<crate::database::row::RowBatch> {
+        self.with_operation(session, |resources, token, operation| {
+            let parent = resources.executions.get(token.inner.key)?.parent;
+            let metadata = resources
+                .statements
+                .get(parent)?
+                .metadata
+                .as_ref()
+                .ok_or(Kind::UnsupportedCapability)?;
+            let Some(MetadataRecordRef::Descriptors(markers)) =
+                metadata.owner.record(metadata.marker_index)
+            else {
+                return Err(Kind::UnexpectedReply.into());
+            };
+            crate::database::row::RowBatch::parse_outputs(
+                envelope,
+                markers,
+                directions,
+                operation.work(),
+            )
+        })
+    }
+    /// Complete metadata admission before socket finish; the exclusive guard prevents slot changes.
+    pub(super) fn check_columns(
+        &mut self,
+        session: &mut WorkBudget,
+        result: &ResultToken,
+        metadata: &MetadataReply,
+        index: usize,
+    ) -> Result<()> {
+        self.with_operation(session, |resources, _, operation| {
+            resources.admit(operation)?;
+            let key = resources.result_key(result)?;
+            operation.execution(&resources.identity, resources.results.get(key)?.parent)?;
+            if !resources
+                .ledger
+                .same_domain(metadata.envelope().raw().ledger())
+            {
+                return Err(Kind::WrongOwner.into());
+            }
+            metadata.check_current_limits(operation.work())?;
+            match metadata.record(index) {
+                Some(MetadataRecordRef::Descriptors(set))
+                    if set.role() == DescriptorRole::Columns =>
+                {
+                    Ok(())
+                }
+                Some(MetadataRecordRef::NoData {
+                    role: DescriptorRole::Columns,
+                    ..
+                }) => Ok(()),
+                _ => Err(Kind::InvalidInput.into()),
+            }
+        })
+    }
+    /// Commit the previously checked owner with no allocation, work charge, suspension or lookup failure.
+    pub(super) fn install_columns(
+        &mut self,
+        result: &ResultToken,
+        metadata: MetadataReply,
+        index: usize,
+    ) {
+        self.resources.results.values[result.inner.key.slot]
+            .value
+            .as_mut()
+            .expect("exclusive admitted cursor slot")
+            .columns = Some(MetadataSlot {
+            owner: metadata,
+            index,
+        });
+    }
+    /// Admit final lifecycle work while the final socket exchange is still leased.
+    pub(super) fn check_settle(
+        &mut self,
+        session: &mut WorkBudget,
+        has_results: bool,
+    ) -> Result<()> {
+        if self.settlement.is_some() {
+            return Err(Kind::Busy.into());
+        }
+        self.with_operation(session, |resources, token, operation| {
+            if has_results {
+                resources.admit(operation)?;
+                let entry = resources.executions.get(token.inner.key)?;
+                if entry.state != RemoteState::Live
+                    || !resources.has_result(token.inner.key, operation.work())?
+                {
+                    return Err(Kind::Busy.into());
+                }
+                Ok(())
+            } else {
+                resources.execution_completed(token, operation)
+            }
+        })?;
+        self.settlement = Some(has_results);
+        Ok(())
+    }
+    /// Consume the checked success with no new scope or budget charge after socket finish.
+    pub(super) fn settle(mut self, has_results: bool) -> Result<Option<ExecutionToken>> {
+        if self.phase != ReservationPhase::Active || self.settlement != Some(has_results) {
+            return Err(Kind::InvalidInput.into());
+        }
+        let token = self.token.as_ref().ok_or(Kind::Internal)?;
+        let entry = self.resources.executions.get(token.inner.key)?;
+        if has_results {
+            if entry.state != RemoteState::Live {
+                return Err(Kind::Closed.into());
+            }
+            self.phase = ReservationPhase::Settled;
+            return Ok(self.token.take());
+        }
+        if entry.state != RemoteState::Gone {
+            return Err(Kind::Closed.into());
+        }
+        // The checked vacant generation and fixed cleanup were admitted before Pending escaped.
+        let key = self.token.as_ref().ok_or(Kind::Internal)?.inner.key;
+        let lease_ref = self.lease.as_ref().ok_or(Kind::Internal)?;
+        let Destination::Execution {
+            counters,
+            key: Some(bound),
+        } = &lease_ref.destination.target
+        else {
+            return Err(Kind::Internal.into());
+        };
+        if *bound != key
+            || !Arc::ptr_eq(&counters.identity, &self.resources.identity)
+            || self.rollback.generation <= key.generation
+            || lease_ref.counter.is_none()
+            || counters
+                .slots
+                .get(key.slot)
+                .is_none_or(|slot| slot.generation != key.generation || slot.value.is_some())
+        {
+            self.resources.identity.poison();
+            return Err(Kind::Closed.into());
+        }
+        let mut lease = self.lease.take().ok_or(Kind::Internal)?;
+        let Destination::Execution {
+            counters,
+            key: bound,
+        } = &mut lease.destination.target
+        else {
+            unreachable!("checked execution destination")
+        };
+        self.resources
+            .executions
+            .remove(key, self.rollback.generation);
+        counters.remove(key, self.rollback.generation);
+        *bound = None;
+        lease.counter.take();
+        self.token.take();
+        self.phase = ReservationPhase::Settled;
+        Ok(None)
     }
     /// The caller performs socket abort when local rollback is no longer a proven safe action.
     pub(super) fn abandon(mut self) -> ReservationDisposition {
@@ -1366,6 +1614,7 @@ impl Resources {
                 )
             {
                 self.identity.poison();
+                return Err(Kind::Closed.into());
             }
             return Err(error);
         }
@@ -1564,6 +1813,7 @@ impl Resources {
             parent,
             state: RemoteState::Reserved,
             columns: None,
+            prepared_columns: None,
             _lease: lease,
         });
         Ok(ResultToken { inner: token })
@@ -1624,12 +1874,37 @@ impl Resources {
     /// Borrow column descriptors through the still-valid complete parent chain.
     pub(super) fn columns(&self, token: &ResultToken) -> Result<Option<&DescriptorSet>> {
         let key = self.result_key(token)?;
-        self.results
-            .get(key)?
-            .columns
+        let result = self.results.get(key)?;
+        if let Some(columns) = result.columns.as_ref() {
+            return match columns.owner.record(columns.index) {
+                Some(MetadataRecordRef::Descriptors(set)) => Ok(Some(set)),
+                Some(MetadataRecordRef::NoData {
+                    role: DescriptorRole::Columns,
+                    ..
+                }) => Ok(None),
+                _ => Err(Kind::Internal.into()),
+            };
+        }
+        let Some(index) = result.prepared_columns else {
+            return Ok(None);
+        };
+        let execution = self.executions.get(result.parent)?;
+        let metadata = self
+            .statements
+            .get(execution.parent)?
+            .metadata
             .as_ref()
-            .map(MetadataSlot::descriptors)
-            .transpose()
+            .ok_or(Kind::Internal)?;
+        match metadata.owner.record(index) {
+            Some(MetadataRecordRef::Descriptors(set)) if set.role() == DescriptorRole::Columns => {
+                Ok(Some(set))
+            }
+            Some(MetadataRecordRef::NoData {
+                role: DescriptorRole::Columns,
+                ..
+            }) => Ok(None),
+            _ => Err(Kind::Internal.into()),
+        }
     }
     /// Revoke local authority without pretending that its remote cursor was closed.
     pub(super) fn invalidate_result(
@@ -2387,6 +2662,7 @@ mod tests {
                     handle,
                 },
                 kind,
+                false,
             )
             .encode_owned(&ledger, operation.work())
             .unwrap();
@@ -3080,7 +3356,7 @@ mod tests {
         registry.counters.executions.slots[0].generation += 1;
         error(
             registry.reserve_pending_execution(&mut session, &statement, |_, _| Ok(())),
-            Kind::StaleResource,
+            Kind::Closed,
         );
         error(registry.counters.control.lease(), Kind::Closed);
         assert!(registry.resources.executions.values[0].value.is_none());

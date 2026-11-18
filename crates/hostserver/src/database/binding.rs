@@ -782,7 +782,7 @@ mod tests {
             )
             .unwrap();
             let encoded = plan.encode_owned(&mut work).unwrap();
-            let request = StatementRequest::execute(target, StatementKind::Call)
+            let request = StatementRequest::execute(target, StatementKind::Call, false)
                 .with_marker(WireHandle::new(11), encoded.marker_row(&mut work).unwrap())
                 .unwrap();
             let mut out = [0; 200];
@@ -791,7 +791,7 @@ mod tests {
             assert_eq!(&out[36..38], &11u16.to_be_bytes());
             assert!(size > 80);
             assert_eq!(
-                &out[52..54],
+                &out[67..69],
                 &(if shape == ParameterShape::Original {
                     0x3811u16
                 } else {
@@ -846,7 +846,7 @@ mod tests {
             .unwrap()
             .with_backing_capacity(512, &work)
             .unwrap();
-        let request = StatementRequest::execute(target, StatementKind::Change)
+        let request = StatementRequest::execute(target, StatementKind::Change, false)
             .with_marker(WireHandle::new(1), row)
             .unwrap();
         let mut small = DatabaseLimits::default().settings();
@@ -859,7 +859,7 @@ mod tests {
             Kind::Limit
         );
         let row = MarkerRow::bounded(&body, false, 2, 3, 2, false, &mut work).unwrap();
-        let request = StatementRequest::execute(target, StatementKind::Change)
+        let request = StatementRequest::execute(target, StatementKind::Change, false)
             .with_marker(WireHandle::new(1), row)
             .unwrap();
         let mut small = DatabaseLimits::default().settings();

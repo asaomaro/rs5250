@@ -1,6 +1,7 @@
 //! Database admission policy; socket negotiation and resource operations are added by their owners.
 mod error;
 pub(super) mod exchange;
+mod execute;
 mod options;
 mod registry;
 mod result;
@@ -9,6 +10,10 @@ mod statement;
 pub use error::{
     BusinessCompletion, CleanupOutcome, ConversationState, DatabaseFailure, DatabaseFailureCause,
     DatabaseStage, RemoteCleanup,
+};
+pub use execute::{
+    CursorAttributes, Execution, ExecutionFailure, ExecutionOutcome, OutputParameters,
+    PartialExecution, PendingOperation, UpdateCount,
 };
 pub use options::DatabaseOptions;
 pub use result::{ExecutionToken, ResultToken};
@@ -361,3 +366,6 @@ mod open_tests;
 
 #[cfg(test)]
 mod statement_tests;
+
+#[cfg(test)]
+mod execute_tests;

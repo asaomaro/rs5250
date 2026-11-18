@@ -1,0 +1,41 @@
+{
+  "source_restored": true,
+  "cases": [
+    {
+      "name": "omit_execute_scroll_control",
+      "runtime_failure": true
+    },
+    {
+      "name": "omit_execute_hold_control",
+      "runtime_failure": true
+    },
+    {
+      "name": "omit_execute_cursor_bitmap",
+      "runtime_failure": true
+    },
+    {
+      "name": "omit_call_open_format_bitmap",
+      "runtime_failure": true
+    },
+    {
+      "name": "insert_call_open_hold_control",
+      "runtime_failure": true
+    },
+    {
+      "name": "substitute_update_for_call_count",
+      "runtime_failure": true
+    },
+    {
+      "name": "forget_late_locator_fence",
+      "runtime_failure": true
+    },
+    {
+      "name": "discard_completed_sql_evidence",
+      "runtime_failure": true
+    },
+    {
+      "name": "finish_known_rejection_as_success",
+      "runtime_failure": true
+    }
+  ]
+}

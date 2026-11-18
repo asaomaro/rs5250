@@ -23,6 +23,10 @@ pub enum DatabaseStage {
     PrepareInput,
     CreateRpb,
     Prepare,
+    ExecuteInput,
+    Descriptor,
+    Execute,
+    FirstResult,
 }
 /// Local validation can preserve a ready SQL conversation; transport uncertainty closes it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -140,6 +144,11 @@ impl DatabaseFailure {
             .unwrap_or(FailureEvidence::None);
         self
     }
+    /// A later cursor-open request cannot erase established SQL completion.
+    pub(super) fn with_completion(mut self, completion: BusinessCompletion) -> Self {
+        self.completion = completion;
+        self
+    }
     /// The consuming caller closes its owned conversation before exposing this failure.
     pub(super) fn closed(
         cause: DatabaseFailureCause,
@@ -183,6 +192,12 @@ impl DatabaseFailure {
             local_closed: false,
             remote: RemoteCleanup::NotAttempted,
         };
+        failure
+    }
+    /// A local execution refusal has no reserved owner or wire attempt.
+    pub(super) fn execute_input(kind: DatabaseErrorKind) -> Self {
+        let mut failure = Self::input(kind);
+        failure.stage = DatabaseStage::ExecuteInput;
         failure
     }
     /// Preserve the last request's transport observation without upgrading from earlier replies.

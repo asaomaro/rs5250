@@ -174,11 +174,6 @@ fn rpb_based_on_is_cp_and_not_template_ors_and_all_operations_are_closed() {
             assert_eq!(&data[20..24], &bitmap.to_be_bytes());
             assert_eq!(data.len(), 40);
         }
-        let execute = encoded(
-            &StatementRequest::execute(target(), StatementKind::Call),
-            work,
-        );
-        assert_eq!(&execute[40..], &hex("00 00 00 08 38 12 00 03"));
         assert_eq!(
             Blocking::new(0, work).unwrap_err().kind(),
             Error::InvalidInput
@@ -186,6 +181,55 @@ fn rpb_based_on_is_cp_and_not_template_ors_and_all_operations_are_closed() {
         assert_eq!(
             Blocking::new(u32::MAX, work).unwrap_err().kind(),
             Error::InvalidInput
+        );
+    });
+}
+#[test]
+fn execute_and_call_first_result_have_distinct_literal_packets() {
+    context(DatabaseLimits::default(), |_ledger, work| {
+        let query = StatementRequest::open(
+            target(),
+            StatementKind::Query,
+            OpenAttributes::ReadOnly,
+            false,
+            true,
+            None,
+        );
+        assert_eq!(
+            encoded(&query, work),
+            hex("00 00 00 46 00 00 E0 04 01 02 03 04 00 00 00 00 00 14 18 04
+                 82 00 80 00 00 00 00 00 11 22 11 22 00 00 11 22 00 00 00 04
+                 00 00 00 07 38 09 80 00 00 00 08 38 0D 00 00
+                 00 00 00 07 38 30 D5 00 00 00 08 38 12 00 02")
+        );
+
+        let change = StatementRequest::execute(target(), StatementKind::Change, true);
+        assert_eq!(
+            encoded(&change, work),
+            hex("00 00 00 3F 00 00 E0 04 01 02 03 04 00 00 00 00 00 14 18 05
+                 82 00 80 00 00 00 00 00 11 22 11 22 00 00 11 22 00 00 00 03
+                 00 00 00 08 38 0D 00 00 00 00 00 07 38 30 D5
+                 00 00 00 08 38 12 00 01")
+        );
+
+        let call = StatementRequest::execute(target(), StatementKind::Call, true);
+        assert_eq!(
+            encoded(&call, work),
+            hex("00 00 00 3F 00 00 E0 04 01 02 03 04 00 00 00 00 00 14 18 05
+                 82 00 80 00 00 00 00 00 11 22 11 22 00 00 11 22 00 00 00 03
+                 00 00 00 08 38 0D 00 00 00 00 00 07 38 30 D5
+                 00 00 00 08 38 12 00 03")
+        );
+        let pre_61 = StatementRequest::execute(target(), StatementKind::Call, false);
+        let mut expected = encoded(&call, work);
+        expected[22] = 0;
+        assert_eq!(encoded(&pre_61, work), expected);
+
+        assert_eq!(
+            encoded(&StatementRequest::open_describe(target()), work),
+            hex("00 00 00 37 00 00 E0 04 01 02 03 04 00 00 00 00 00 14 18 04
+                 8A 00 00 00 00 00 00 00 11 22 11 22 00 00 11 22 00 00 00 02
+                 00 00 00 07 38 09 80 00 00 00 08 38 0D 00 00")
         );
     });
 }
@@ -335,7 +379,7 @@ fn limits_work_and_failed_retention_never_leave_an_owner() {
         );
         let mut out = [0xa5; 80];
         assert_eq!(
-            StatementRequest::execute(target(), StatementKind::Change)
+            StatementRequest::execute(target(), StatementKind::Change, false)
                 .encode_into(&mut out, work)
                 .unwrap_err()
                 .kind(),

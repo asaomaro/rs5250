@@ -36,6 +36,9 @@ pub enum LocatorState {
     Value,
 }
 
+/// Private output interpretation flag; never a wire direction or public locator capability.
+pub(crate) const OUTPUT_UNSUPPORTED: u8 = 0x80;
+
 struct LayoutField {
     native: NativeScalarMetadata,
     offset: usize,
@@ -154,10 +157,31 @@ impl RowBatch {
         metadata: &DescriptorSet,
         work: &mut OperationWork<'_>,
     ) -> Result<Self> {
+        Self::parse_inner(envelope, metadata, None, work)
+    }
+    /// The client has already rejected input LOC and records newly discovered output LOC as unsupported spans.
+    pub(crate) fn parse_outputs(
+        envelope: ReplyEnvelope,
+        metadata: &DescriptorSet,
+        directions: &[u8],
+        work: &mut OperationWork<'_>,
+    ) -> Result<Self> {
+        if directions.len() != metadata.len() {
+            return Err(Kind::InvalidInput.into());
+        }
+        Self::parse_inner(envelope, metadata, Some(directions), work)
+    }
+    fn parse_inner(
+        envelope: ReplyEnvelope,
+        metadata: &DescriptorSet,
+        directions: Option<&[u8]>,
+        work: &mut OperationWork<'_>,
+    ) -> Result<Self> {
         envelope.check_current_limits(work)?;
         metadata.check_scalar_row(work)?;
         charge(work, metadata.len())?;
-        if metadata.role() == DescriptorRole::Markers
+        if directions.is_none()
+            && metadata.role() == DescriptorRole::Markers
             && (0..metadata.len()).any(|i| {
                 let field = metadata.field(i).expect("sealed descriptor ordinal");
                 matches!(field.native().sql_type() & 0xfffe, 960 | 964 | 968)
@@ -211,7 +235,13 @@ impl RowBatch {
             layout.items.push(LayoutField {
                 native: field.native(),
                 offset: field.data_offset(),
-                class: field.class(),
+                class: if directions.is_some_and(|mask| {
+                    mask[index] & OUTPUT_UNSUPPORTED != 0 || mask[index] & 3 == 0
+                }) {
+                    FieldClass::Scalar(super::cell::CellDescriptor::Unsupported(field.native()))
+                } else {
+                    field.class()
+                },
                 locator: field.locator_metadata(),
             });
         }
