@@ -90,6 +90,7 @@ pub(super) struct Controls {
     pub(super) last_cc1: u8,
     pub(super) last_cc2: u8,
     pub(super) pending_aid: u8,
+    pub(super) pending_aid_id: Option<super::effects::PendingAidId>,
     pub(super) message_waiting: bool,
     pub(super) error_mode: bool,
     /// Input/read global state is not reconstructed from the current FFW collection (native-display-input F7/D9).
@@ -102,6 +103,13 @@ pub(super) struct Controls {
     pub(super) error_text: super::control::ErrorText,
     pub(super) opcode: u8,
     pub(super) preprocessed: bool,
+}
+impl Controls {
+    /// Host snapshots retain AID byte codes but never a live input request identity.
+    pub(super) fn set_pending_aid(&mut self, code: u8, id: Option<super::effects::PendingAidId>) {
+        self.pending_aid = code;
+        self.pending_aid_id = id;
+    }
 }
 /// Detached host formats retain only their real table metadata, never a second copy of text.
 pub(super) struct FormatTable {
@@ -355,6 +363,7 @@ impl Frame {
                 last_cc1: 0,
                 last_cc2: 0,
                 pending_aid: 0,
+                pending_aid_id: None,
                 message_waiting: false,
                 error_mode: false,
                 master_mdt: false,

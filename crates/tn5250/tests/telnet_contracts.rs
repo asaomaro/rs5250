@@ -311,6 +311,7 @@ fn event_values(
             WireEvent::Send(bytes) => json!({"kind":"Send","bytes":bytes.as_slice()}),
             WireEvent::Record(bytes) => json!({"kind":"Record","bytes":bytes.as_slice()}),
             WireEvent::NvtText(bytes) => json!({"kind":"NvtText","bytes":bytes.as_slice()}),
+            WireEvent::RecordMode(enabled) => json!({"kind":"RecordMode","enabled":enabled}),
             WireEvent::AuthRequest { token, server_seed } => {
                 let counter = counters.entry(name.to_owned()).or_default();
                 let label = format!("{name}{counter}");
@@ -351,6 +352,7 @@ fn event_kind(event: &WireEvent) -> &'static str {
         WireEvent::Send(_) => "Send",
         WireEvent::Record(_) => "Record",
         WireEvent::NvtText(_) => "NvtText",
+        WireEvent::RecordMode(_) => "RecordMode",
         WireEvent::AuthRequest { .. } => "AuthRequest",
     }
 }

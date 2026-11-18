@@ -34,6 +34,7 @@ pub enum WireEvent {
     Send(Bytes),
     Record(Bytes),
     NvtText(Bytes),
+    RecordMode(bool),
     AuthRequest {
         token: AuthToken,
         server_seed: Option<[u8; 8]>,
@@ -45,6 +46,7 @@ impl fmt::Debug for WireEvent {
             Self::Send(bytes) => f.debug_tuple("Send").field(bytes).finish(),
             Self::Record(bytes) => f.debug_tuple("Record").field(bytes).finish(),
             Self::NvtText(bytes) => f.debug_tuple("NvtText").field(bytes).finish(),
+            Self::RecordMode(enabled) => f.debug_tuple("RecordMode").field(enabled).finish(),
             Self::AuthRequest { token, server_seed } => f
                 .debug_struct("AuthRequest")
                 .field("token", token)
@@ -73,6 +75,7 @@ pub struct TelnetEngine {
     identity: Arc<()>,
     generation: u64,
     closed: bool,
+    record_mode_events: bool,
     state: State,
     local: [bool; 256],
     remote: [bool; 256],
@@ -108,6 +111,7 @@ impl TelnetEngine {
             identity: Arc::new(()),
             generation: 0,
             closed: false,
+            record_mode_events: false,
             state: State::Data,
             local: [false; 256],
             remote: [false; 256],
@@ -117,6 +121,11 @@ impl TelnetEngine {
             stash: vec![],
             pending: None,
         })
+    }
+    /// For ordered I/O dispatch, report record-mode transitions among the owned events.
+    pub fn with_record_mode_events(mut self) -> Self {
+        self.record_mode_events = true;
+        self
     }
     /// Expose only a successfully generated name; configured patterns are not current devices.
     pub fn device_name(&self) -> Option<&[u16]> {
@@ -464,6 +473,13 @@ impl TelnetEngine {
         if let Some(response) = response {
             budget.charge_all(&[(Resource::Events, 1), (Resource::OutgoingBytes, 3)])?;
             events.push(WireEvent::Send(vec![255, response, option].into()));
+        }
+        let record_mode = self.record_mode();
+        if self.record_mode_events && was_record != record_mode {
+            // A withdrawn GDS prefix still belongs to the old mode. Report the new
+            // mode after its records and the negotiation reply, before newer data.
+            budget.charge(Resource::Events, 1)?;
+            events.push(WireEvent::RecordMode(record_mode));
         }
         Ok(())
     }

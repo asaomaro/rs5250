@@ -395,7 +395,7 @@ pub(super) fn init_keyboard(frame: &mut Frame) {
     frame.controls.keyboard_locked = !frame.controls.error_mode;
     frame.controls.pending_read = 0;
     frame.controls.read_pending = false;
-    frame.controls.pending_aid = 0;
+    frame.controls.set_pending_aid(0, None);
     frame.controls.keyboard_changed = true;
     frame.controls.insert_mode = false;
     frame.controls.unlock_pending = false;

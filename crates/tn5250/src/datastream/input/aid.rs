@@ -2,7 +2,7 @@
 //! Validation and immediate headers share the transaction and existing field serializer; no socket or retry belongs here.
 use super::super::{
     DisplayConfig,
-    effects::Effect,
+    effects::{Effect, PendingAidId},
     error::{DisplayError, DisplayResource},
     limits::DisplayLimits,
     reply,
@@ -66,6 +66,7 @@ pub(super) fn operator(
 pub(super) fn send(
     trial: &mut Transaction,
     key: AidKey,
+    id: PendingAidId,
     config: DisplayConfig,
     limits: &DisplayLimits,
 ) -> Result<(edit::Outcome, bool), DisplayError> {
@@ -76,6 +77,7 @@ pub(super) fn send(
     if trial.aux.sysreq.is_some() {
         if key == AidKey::Enter {
             super::sysreq::enter(trial, limits, config.ccsid)?;
+            trial.effects.mark_input_aid();
             return Ok((edit::Outcome::Accepted { completion: None }, false));
         }
         super::sysreq::restore(
@@ -98,11 +100,13 @@ pub(super) fn send(
     }
     if key == AidKey::Attn {
         header(trial, 0x40, &[], limits)?;
+        trial.effects.mark_input_aid();
         return Ok((edit::Outcome::Accepted { completion: None }, false));
     }
     if key == AidKey::TestRequest {
         trial.frame.controls.keyboard_locked = true;
         header(trial, 2, &[], limits)?;
+        trial.effects.mark_input_aid();
         return Ok((edit::Outcome::Accepted { completion: None }, false));
     }
     let code = key.code().ok_or(DisplayError::ReplyCapacity)?;
@@ -165,7 +169,7 @@ pub(super) fn send(
     }
     trial.frame.controls.keyboard_locked = true;
     if trial.frame.controls.pending_read == 0 {
-        trial.frame.controls.pending_aid = code;
+        trial.frame.controls.set_pending_aid(code, Some(id));
     } else {
         reply::aid_reply(
             &mut trial.frame,
@@ -176,6 +180,7 @@ pub(super) fn send(
             &mut trial.effects,
             &trial.aux,
         )?;
+        trial.effects.mark_input_aid();
     }
     Ok((edit::Outcome::Accepted { completion: None }, processed))
 }

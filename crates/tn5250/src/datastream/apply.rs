@@ -29,6 +29,7 @@ pub struct Applied {
     pub effects: Box<[Effect]>,
     pub progress: Progress,
     pub status: InputStatus,
+    pub aid: super::effects::AidEffects,
 }
 impl std::fmt::Debug for Applied {
     /// Screen and byte effects have redacted diagnostics; no continuation payload is exposed.
@@ -38,6 +39,7 @@ impl std::fmt::Debug for Applied {
             .field("effects", &self.effects)
             .field("progress", &self.progress)
             .field("status", &self.status)
+            .field("aid", &self.aid)
             .finish()
     }
 }
@@ -721,6 +723,7 @@ impl DisplayState {
         } else {
             None
         };
+        let aid = effects.aid(frame.controls.pending_aid_id);
         self.frame = frame;
         self.aux = aux;
         self.pending = pending;
@@ -729,6 +732,7 @@ impl DisplayState {
             effects: effects.into_boxed(),
             progress,
             status,
+            aid,
         })
     }
 }

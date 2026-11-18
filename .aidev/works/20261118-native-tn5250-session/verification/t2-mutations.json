@@ -1,0 +1,20 @@
+[
+  {
+    "mutation": "no_mode_event",
+    "exit": 101,
+    "regression_failed": true,
+    "restored": true
+  },
+  {
+    "mutation": "attribute_restore_to_local_aid",
+    "exit": 101,
+    "regression_failed": true,
+    "restored": true
+  },
+  {
+    "mutation": "drop_aid_effect_index",
+    "exit": 101,
+    "regression_failed": true,
+    "restored": true
+  }
+]

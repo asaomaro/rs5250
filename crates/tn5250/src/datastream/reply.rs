@@ -399,7 +399,8 @@ pub(super) fn queued_aid(
             effects,
             aux,
         )?;
-        frame.controls.pending_aid = 0;
+        effects.mark_queued_aid(frame.controls.pending_aid_id);
+        frame.controls.set_pending_aid(0, None);
         super::write::preprocess(frame, frame.controls.last_cc2, ledger)?;
     }
     Ok(())

@@ -218,7 +218,16 @@ impl DisplayState {
             self.frame.geometry.position(row, column)?;
         }
         // Rejected call shape never started a trial and must not turn a healthy wait fatal (native-display-input D46).
-        let result = self.input_inner(action, continuing, input_bytes);
+        let sequence = self
+            .input_sequence
+            .checked_add(1)
+            .and_then(std::num::NonZeroU64::new)
+            .ok_or(DisplayError::ReplyCapacity)?;
+        let input_id = super::super::effects::PendingAidId(sequence);
+        let result = self.input_inner(action, continuing, input_bytes, input_id);
+        if result.is_ok() {
+            self.input_sequence = sequence.get();
+        }
         if continuing {
             result.map_err(DisplayError::fatal_continuation)
         } else {
@@ -231,6 +240,7 @@ impl DisplayState {
         action: A,
         continuing: bool,
         input_bytes: usize,
+        input_id: super::super::effects::PendingAidId,
     ) -> Result<InputApplied, DisplayError> {
         let mut trial = self.input_transaction(input_bytes)?;
         trial
@@ -284,6 +294,7 @@ impl DisplayState {
                     trial.frame.controls.error_help = true;
                     let body = trial.frame.controls.error_text.packed();
                     aid::header(&mut trial, 1, &body, &self.limits)?;
+                    trial.effects.mark_input_aid();
                     (edit::Outcome::Accepted { completion: None }, false)
                 } else {
                     match action {
@@ -297,7 +308,9 @@ impl DisplayState {
                             )?,
                             true,
                         ),
-                        A::Aid(key) => aid::send(&mut trial, key, self.config, &self.limits)?,
+                        A::Aid(key) => {
+                            aid::send(&mut trial, key, input_id, self.config, &self.limits)?
+                        }
                         A::MoveTo { row, column } => (
                             navigation::key(
                                 &mut trial.frame,
@@ -387,7 +400,7 @@ impl DisplayState {
                 let mut aid_cursor_processed = false;
                 let raw = if let edit::Outcome::Aid(key) = raw {
                     let (result, aid_processed) =
-                        aid::send(&mut trial, key, self.config, &self.limits)?;
+                        aid::send(&mut trial, key, input_id, self.config, &self.limits)?;
                     aid_cursor_processed = aid_processed;
                     if matches!(action, A::Key(K::Home)) {
                         processed = aid_processed;
@@ -440,13 +453,16 @@ impl DisplayState {
             }
         };
         if continuing {
+            let applied = self.finish_sysreq_input(trial)?;
             return Ok(InputApplied {
-                applied: self.finish_sysreq_input(trial)?,
+                queued_aid: applied.aid.pending.filter(|&id| id == input_id),
+                applied,
                 outcome,
             });
         }
         let screen = trial.project(&self.limits)?;
         let status = trial.status();
+        let aid = trial.effects.aid(trial.frame.controls.pending_aid_id);
         let effects = trial.effects.into_boxed();
         self.frame = trial.frame;
         self.aux = trial.aux;
@@ -456,8 +472,10 @@ impl DisplayState {
                 effects,
                 progress: Progress::Complete,
                 status,
+                aid,
             },
             outcome,
+            queued_aid: aid.pending.filter(|&id| id == input_id),
         })
     }
 }

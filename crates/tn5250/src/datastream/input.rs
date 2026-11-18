@@ -77,6 +77,8 @@ pub enum InputOutcome {
 pub struct InputApplied {
     pub applied: super::apply::Applied,
     pub outcome: InputOutcome,
+    /// The current action queued an AID which has no wire effect yet.
+    pub queued_aid: Option<super::effects::PendingAidId>,
 }
 
 mod aid;

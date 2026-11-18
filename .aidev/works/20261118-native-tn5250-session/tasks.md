@@ -14,7 +14,7 @@
       対象: `crates/tn5250/src/datastream/{apply,effects,query_reply,saved}.rs`、`tests/{display_saved,session_query}.rs`、`tests/data/session-query-replies.txt` — research F4/F8/F9、design「照会と認証」
       依存: なし
       AC: AC1, AC3, AC4
-- [ ] T2: Telnetモード変更をbatch順に渡し、READ待機AIDの発生・書込対象・消滅をpure ownerから識別できるようにする
+- [x] T2: Telnetモード変更をbatch順に渡し、READ待機AIDの発生・書込対象・消滅をpure ownerから識別できるようにする
       対象: `crates/tn5250/src/telnet/engine.rs`、`datastream/{input,apply,effects,reply}.rs` — research F5、design「表示への適用と送信の順序」、D1
       依存: T1
       AC: AC1, AC3, AC4

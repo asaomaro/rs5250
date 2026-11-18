@@ -675,7 +675,7 @@ pub(super) fn restore(
     c.home = s.home;
     c.ic = s.ic;
     c.message_row = s.message_row;
-    c.pending_aid = s.pending_aid;
+    c.set_pending_aid(s.pending_aid, None);
     c.master_mdt |= s.master_mdt;
     c.pending_read = s.pending_read;
     c.read_pending = s.pending_read != 0;

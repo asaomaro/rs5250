@@ -705,6 +705,10 @@ fn batch(
                 out.numbers(bytes.as_slice())?;
                 out.raw("}")?;
             }
+            WireEvent::RecordMode(enabled) => {
+                out.raw("{\"kind\":\"record_mode\",\"enabled\":")?;
+                out.raw(if *enabled { "true}" } else { "false}" })?;
+            }
             WireEvent::AuthRequest { token, server_seed } => {
                 out.raw("{\"kind\":\"auth_request\",\"token\":")?;
                 out.number(tokens.len())?;

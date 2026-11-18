@@ -489,3 +489,64 @@ fn secret_record_and_seed_values_are_absent_from_debug_surfaces() {
         assert!(!value.contains(&format!("{secret:?}")));
     }
 }
+
+/// A withdrawal in the same batch cannot retroactively invalidate the preceding GDS record.
+#[test]
+fn mode_events_follow_records_before_withdrawal_and_precede_new_nvt_text() {
+    let mut engine = engine(false, WireLimits::default()).with_record_mode_events();
+    let initial = engine.feed(&[255, 253, 0, 255, 251, 0]).unwrap();
+    assert!(matches!(
+        initial.as_slice(),
+        [
+            WireEvent::Send(_),
+            WireEvent::Send(_),
+            WireEvent::RecordMode(true)
+        ]
+    ));
+    let body = ts5250_tn5250::protocol::gds::build_record(2, &[], Default::default()).unwrap();
+    for has_eor in [true, false] {
+        let mut wire = body.clone();
+        if has_eor {
+            wire.extend_from_slice(EOR);
+        }
+        wire.extend_from_slice(&[255, 252, 0, b'N']);
+        let events = engine.feed(&wire).unwrap();
+        let [
+            WireEvent::Record(record),
+            WireEvent::Send(reply),
+            WireEvent::RecordMode(false),
+            WireEvent::NvtText(text),
+        ] = events.as_slice()
+        else {
+            panic!("record did not retain its original mode: {events:?}");
+        };
+        assert_eq!(record.as_slice(), body);
+        assert_eq!(reply.as_slice(), &[255, 254, 0]);
+        assert_eq!(text.as_slice(), b"N");
+        assert!(!engine.record_mode());
+        engine.feed(&[255, 251, 0]).unwrap();
+    }
+}
+
+/// An enabled mode notification must fit in the same budget as the negotiation reply.
+#[test]
+fn mode_change_event_counts_toward_the_atomic_wire_budget() {
+    let limits = WireLimits {
+        max_events: 1,
+        ..Default::default()
+    };
+    let mut connection = engine(false, limits).with_record_mode_events();
+    assert_eq!(connection.feed(&[255, 253, 0]).unwrap().len(), 1);
+    assert!(matches!(
+        connection.feed(&[255, 251, 0]),
+        Err(WireError::LimitExceeded {
+            resource: Resource::Events,
+            ..
+        })
+    ));
+    assert!(connection.is_closed());
+    let mut ordinary = engine(false, limits);
+    ordinary.feed(&[255, 253, 0]).unwrap();
+    assert_eq!(ordinary.feed(&[255, 251, 0]).unwrap().len(), 1);
+    assert!(ordinary.record_mode());
+}

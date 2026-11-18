@@ -216,7 +216,7 @@ pub(super) fn wcc1(frame: &mut Frame, byte: u8, ledger: &mut Ledger) -> Result<(
     }
     if byte >> 5 != 0 {
         frame.controls.keyboard_locked = true;
-        frame.controls.pending_aid = 0;
+        frame.controls.set_pending_aid(0, None);
     }
     Ok(())
 }
@@ -349,7 +349,7 @@ pub(super) fn acknowledge(
     if saved.pending_read == 0x42 {
         frame.controls.pending_read = 0x42;
         frame.controls.read_pending = true;
-        frame.controls.pending_aid = 0;
+        frame.controls.set_pending_aid(0, None);
     }
     ledger.remove_aux(saved.bytes(limits)?)?;
     *message = None;
