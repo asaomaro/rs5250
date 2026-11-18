@@ -123,3 +123,18 @@ CHECK: ok
 FINDINGS: 0
 
 正式review R1から追加した診断保持の修正について、解析済み返信、予算境界・最終期限、ReplyReceived、接続閉鎖と既存の成功・拒否判定を独立点検しました。
+
+### タスク横断点検 R2
+
+CHECK: ok
+FINDINGS: 0
+
+修正後の属性、prepare、execute、fetch、cleanup間で、解析済み診断の所有、応答受領、期限、操作予算と接続閉鎖の契約を確認しました。
+
+## ラウンド2（2026-11-18T13:53:54Z）
+
+対象は `4750a41..cafdb0c`。R1の診断保持漏れはD36の修正と、3つの走査予算境界、絶対期限、返信受領と切断の回帰で解消しました。失敗時に解析済み診断を移す処理は、新たな返信解析・保持量の予約・ネットワーク処理を行わず、既存の属性成功／拒否判定と予算を維持します。
+
+coverageは親AC7件、design7件、tasks7件、未割当0件です。修正と回帰のT10にもAC2／AC6が割り当てられています。子03の最終ソースでLinux・Windowsネイティブの行列、Node.js無しの実行とLinux起動を確認しました。実機SQL、WindowsのSCS入力フォーカス、04・05の機能は、それぞれ後続の検証に残ります。
+
+独立点検は CHECK: ok / FINDINGS: 0。R2 must 0、should 0、nit 0。正式reviewの通算は must 0、should 1、nit 0で、未解消0件です。公開操作と所有境界の流れは [walkthrough.md](walkthrough.md) に、試験は [test-result.md](test-result.md) に記録しました。

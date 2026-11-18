@@ -1,8 +1,8 @@
 schema: 11
 slug: 03-statement-client
 parent: 20261117-native-hostserver-database
-current: coding
-approved: [tasks]
+current: review
+approved: [tasks, coding, test, review]
 mode: autonomous
 profile: full
 humanGates: []

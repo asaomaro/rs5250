@@ -64,3 +64,10 @@ Registry::reserve_pending_executionはreadonly Resourcesとmatching RegistryOper
 ReservedExecutionGuardは一般mutable Resourcesを貸さない。operationでsame workを再借用し、mark_wire_attemptはdescriptorを含む最初のtransport試行より前に一度だけ呼ぶ。未送信Pendingだけは両slotを同じ事前算出世代へ更新し、actual leaseの返却先をdisarmして回収する。消費済session workは返金しない。
 
 Activeのabandon/DropはexecutionがまだReservedでも資源を回収せず、actual counterを同slot/世代へ戻しRegistryを恒久poisonする。Unknown/Liveも同じ。ClosedRequiredを受けるT6 consumerは実socketをabortする。D26のNotSent証明/Unknown回収能力を戻さない。正常実行完了の限定遷移/guard消費、公開Pending/start_execute、network/Execution/Partial/cancelはT6以降であり、T9の基盤合格をその成功へ広げない。
+
+
+## 04への引き継ぎ
+
+T6〜T8でexecute、fetch、次結果、明示解放を結線した。LOCは02のprivate wire、marker descriptor、検証済みrowから取得する。T7のraw LOCには操作権限がない。04では入力をstatementとmarkerへ、出力をresultへ関連付け、callerへ返す前に同じ資源台帳と保持予算で登録する。出力markerのLOCはD33の明示拒否を維持する。
+
+T7の通常EOFではカーソルの生存状態を保持し、既知閉鎖は別状態へ進む。T8の明示解放が保持するのは各要求の応答と既知閉鎖の区別で、LOCのfree／親に伴う失効は04で結線する。closeのF2、descriptor／保存結果削除の明示応答は実機未確認。T10で属性交換の解析済み診断を後段失敗へ移す契約を揃えた。詳しくはD33〜D36、親F65〜F67と [test-result.md](test-result.md) を参照。

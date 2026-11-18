@@ -30,7 +30,7 @@ Set/Connection、output marker LOC、package/array/VLF/old圧縮、mixed CLOB任
       対象: 新規`database/{wire,attributes,format,row,diagnostic,rle,lob}.rs`、既存`wire::{Header,FrameView}` — research A6/A8/F2〜F4/F8〜F10/F18/F19/F28/F32/F35/F37、architecture C3/C4
       依存: T1
       AC: AC1, AC2, AC3, AC6
-- [ ] T3: 03-statement-client — Database handoff/属性/準備context、台帳/token/statement/marker/execute/result/fetch/EOF/複数結果/出力scalarとcleanup/意味errorを結線し、owned loopbackで通常検証・reviewする。LOB未結線のtemporary Unsupportedは04で解消する
+- [x] T3: 03-statement-client — Database handoff/属性/準備context、台帳/token/statement/marker/execute/result/fetch/EOF/複数結果/出力scalarとcleanup/意味errorを結線し、owned loopbackで通常検証・reviewする。LOB未結線のtemporary Unsupportedは04で解消する
       対象: 新規`client/database/{mod,options,registry,statement,result}.rs`、既存`client/{mod,bootstrap,connection,error}.rs`とphase対資産 — research A1〜A3/A7/A10/F1/F7/F16/F19/F27/F32/F37/F38、architecture C5/C6
       依存: T2
       AC: AC1, AC2, AC3, AC5, AC6
