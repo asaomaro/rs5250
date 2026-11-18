@@ -1,0 +1,63 @@
+{
+  "scope": "corrective T1 native Windows MSVC Program probe contract and exact compiled Node-free artifact; no host/GUI/SQL attributes claim",
+  "baseline": "a7edc1d",
+  "client": {
+    "binaries": 1,
+    "passed": 24,
+    "failed": 0,
+    "ignored": 0
+  },
+  "compiled_nodefree_replay": {
+    "binaries": 1,
+    "passed": 24,
+    "failed": 0,
+    "ignored": 0,
+    "node_tools_unavailable": true
+  },
+  "client_examples_build_exit": 0,
+  "client_all_targets_clippy_exit": 0,
+  "stages": [
+    {
+      "stage": "build",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "build",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "client",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "client",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "clippy",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "clippy",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "nodefree",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "nodefree_replay",
+        "binaries": 1,
+        "exit": 0,
+        "node_tools_unavailable": true
+      },
+      "ok": true
+    }
+  ]
+}

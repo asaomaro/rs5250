@@ -2,11 +2,89 @@
 use super::peer;
 use serde_json::Value;
 use std::{
-    io::{Read, Write},
+    io::{self, Read, Write},
     net::{TcpListener, TcpStream},
     thread,
     time::{Duration, Instant},
 };
+
+/// The extra terminal can be detected while the next explicit write is still in progress.
+/// A partial request followed by closure is valid here (20261117-program-extra-reply-peer design).
+fn observe_queued_request<R: Read>(
+    reader: &mut R,
+    id: u16,
+    correlation: u32,
+    mut before_read: impl FnMut(&mut R) -> io::Result<()>,
+) -> io::Result<()> {
+    const MAX_FRAME: usize = 16384;
+    let mut header = [0u8; 20];
+    let mut chunk = [0u8; 1024];
+    let expected_id = id.to_be_bytes();
+    let expected_correlation = correlation.to_be_bytes();
+    let mut received = 0usize;
+    let mut declared = None;
+    loop {
+        // Read at most the length prefix first, then one byte past the sole permitted request.
+        let available = declared.map_or(4 - received.min(4), |length| length + 1 - received);
+        let capacity = available.min(chunk.len());
+        before_read(reader)?;
+        let count = match reader.read(&mut chunk[..capacity]) {
+            Ok(0) => return Ok(()),
+            Ok(count) => count,
+            Err(error) if closure_kind(error.kind()) => return Ok(()),
+            Err(error) => return Err(io::Error::from(error.kind())),
+        };
+        for (offset, &byte) in chunk[..count].iter().enumerate() {
+            let position = received + offset;
+            if position < header.len() {
+                header[position] = byte;
+            }
+            if ((12..16).contains(&position) && byte != expected_correlation[position - 12])
+                || ((18..20).contains(&position) && byte != expected_id[position - 18])
+            {
+                return Err(io::ErrorKind::InvalidData.into());
+            }
+        }
+        received += count;
+        if declared.is_none() && received == 4 {
+            let length = u32::from_be_bytes(header[..4].try_into().unwrap()) as usize;
+            if !(20..=MAX_FRAME).contains(&length) {
+                return Err(io::ErrorKind::InvalidData.into());
+            }
+            declared = Some(length);
+        }
+        if declared.is_some_and(|length| received > length) {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+    }
+}
+
+/// Only observed connection termination is closure; timeout and unfinished reads remain failures.
+fn closure_kind(kind: io::ErrorKind) -> bool {
+    matches!(
+        kind,
+        io::ErrorKind::ConnectionReset
+            | io::ErrorKind::ConnectionAborted
+            | io::ErrorKind::BrokenPipe
+    )
+}
+
+/// Charge every read against one wall-clock deadline, including the read proving final closure.
+fn remaining_time(deadline: Instant, now: Instant) -> io::Result<Duration> {
+    deadline
+        .checked_duration_since(now)
+        .filter(|remaining| !remaining.is_zero())
+        .ok_or_else(|| io::ErrorKind::TimedOut.into())
+}
+
+/// The TCP adapter owns the finite deadline; the observer and its synthetic reader share all byte rules.
+fn queued_request_then_closed(stream: &mut TcpStream, id: u16, correlation: u32) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let result = observe_queued_request(stream, id, correlation, |stream| {
+        stream.set_read_timeout(Some(remaining_time(deadline, Instant::now())?))
+    });
+    assert!(result.is_ok(), "queued request/closure observation failed");
+}
 /// A finite accept loop cannot leave a failed test waiting indefinitely for a never-created client.
 fn accept(listener: &TcpListener) -> TcpStream {
     listener.set_nonblocking(true).unwrap();
@@ -33,13 +111,7 @@ fn closed(stream: &mut TcpStream) {
     let mut byte = [0];
     match stream.read(&mut byte) {
         Ok(0) => (),
-        Err(e)
-            if matches!(
-                e.kind(),
-                std::io::ErrorKind::ConnectionReset
-                    | std::io::ErrorKind::ConnectionAborted
-                    | std::io::ErrorKind::BrokenPipe
-            ) => {}
+        Err(e) if closure_kind(e.kind()) => {}
         _ => panic!("fault socket remained live or emitted another request"),
     }
 }
@@ -225,8 +297,7 @@ pub(super) fn readonly(fault: ReadFault) -> (Value, thread::JoinHandle<()>) {
                     extra.extend_from_slice(&reply);
                     publish(&mut stream, &extra, false);
                     // The next explicit request can already have side effects when its read finds a stale extra terminal.
-                    peer::request(&mut stream, 0x1002, 3);
-                    closed(&mut stream);
+                    queued_request_then_closed(&mut stream, 0x1002, 3);
                     return;
                 }
                 _ => publish(&mut stream, &reply, matches!(fault, ReadFault::Fragmented)),
@@ -255,6 +326,7 @@ pub(super) enum QueueFault {
     ReadFatal,
     EarlyWait,
 }
+
 /// Expected missing-object diagnostics use command37 ID bytes even though the independent metadata advertises UTF8.
 fn absent(corr: u32, wrong: bool) -> Vec<u8> {
     let mut data = 1208u32.to_be_bytes().to_vec();
@@ -504,4 +576,155 @@ pub(super) fn input(config: Value, queue: bool, timeout: u32) -> Vec<u8> {
         value["scenario"] = "queue".into();
     }
     serde_json::to_vec(&value).unwrap()
+}
+
+#[cfg(test)]
+mod queued_observation_tests {
+    use super::{observe_queued_request, remaining_time};
+    use std::{
+        io::{self, Read},
+        time::{Duration, Instant},
+    };
+
+    // Independent literal: declared27, correlation3, request1002, and seven arbitrary body bytes.
+    const REQUEST: [u8; 27] = [
+        0, 0, 0, 27, 0, 0, 0xE0, 8, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0x10, 2, 1, 2, 3, 4, 5, 6, 7,
+    ];
+
+    struct ScriptedRead<'a> {
+        bytes: &'a [u8],
+        position: usize,
+        fragment: usize,
+        terminal: Option<io::ErrorKind>,
+    }
+    impl Read for ScriptedRead<'_> {
+        fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
+            if self.position == self.bytes.len() {
+                return self.terminal.map_or(Ok(0), |kind| Err(kind.into()));
+            }
+            let count = out
+                .len()
+                .min(self.fragment)
+                .min(self.bytes.len() - self.position);
+            out[..count].copy_from_slice(&self.bytes[self.position..self.position + count]);
+            self.position += count;
+            Ok(count)
+        }
+    }
+    fn reader(bytes: &[u8], fragment: usize, terminal: Option<io::ErrorKind>) -> ScriptedRead<'_> {
+        ScriptedRead {
+            bytes,
+            position: 0,
+            fragment,
+            terminal,
+        }
+    }
+
+    #[test]
+    fn every_request_prefix_can_close_without_requiring_a_complete_following_write() {
+        for end in 0..=REQUEST.len() {
+            for fragment in [1, 3, 1024] {
+                for terminal in [
+                    None,
+                    Some(io::ErrorKind::ConnectionReset),
+                    Some(io::ErrorKind::ConnectionAborted),
+                    Some(io::ErrorKind::BrokenPipe),
+                ] {
+                    let mut input = reader(&REQUEST[..end], fragment, terminal);
+                    assert!(observe_queued_request(&mut input, 0x1002, 3, |_| Ok(())).is_ok());
+                    assert_eq!(input.position, end);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn malformed_headers_extra_bytes_and_nonclosure_errors_are_not_success() {
+        for position in (12..16).chain(18..20) {
+            let mut bytes = REQUEST;
+            bytes[position] ^= 1;
+            // Even a short prefix must not conceal an already observable identity mismatch.
+            for end in [position + 1, bytes.len()] {
+                let mut input = reader(&bytes[..end], 1, Some(io::ErrorKind::ConnectionReset));
+                assert_eq!(
+                    observe_queued_request(&mut input, 0x1002, 3, |_| Ok(()))
+                        .unwrap_err()
+                        .kind(),
+                    io::ErrorKind::InvalidData
+                );
+            }
+        }
+        for length in [0u32, 19, 16385, u32::MAX] {
+            let bytes = length.to_be_bytes();
+            let mut input = reader(&bytes, 1024, None);
+            assert_eq!(
+                observe_queued_request(&mut input, 0x1002, 3, |_| Ok(()))
+                    .unwrap_err()
+                    .kind(),
+                io::ErrorKind::InvalidData
+            );
+            assert_eq!(input.position, 4);
+        }
+        for length in [27usize, 16384] {
+            let mut bytes = REQUEST.to_vec();
+            bytes[..4].copy_from_slice(&(length as u32).to_be_bytes());
+            bytes.resize(length, 0);
+            let mut valid = reader(&bytes, 1024, None);
+            assert!(observe_queued_request(&mut valid, 0x1002, 3, |_| Ok(())).is_ok());
+            bytes.resize(length + 4096, 0);
+            let mut extra = reader(&bytes, 1024, None);
+            assert_eq!(
+                observe_queued_request(&mut extra, 0x1002, 3, |_| Ok(()))
+                    .unwrap_err()
+                    .kind(),
+                io::ErrorKind::InvalidData
+            );
+            assert_eq!(extra.position, length + 1);
+        }
+        for kind in [
+            io::ErrorKind::TimedOut,
+            io::ErrorKind::WouldBlock,
+            io::ErrorKind::Interrupted,
+            io::ErrorKind::UnexpectedEof,
+        ] {
+            let mut input = reader(&REQUEST, 3, Some(kind));
+            assert_eq!(
+                observe_queued_request(&mut input, 0x1002, 3, |_| Ok(()))
+                    .unwrap_err()
+                    .kind(),
+                kind
+            );
+        }
+    }
+
+    #[test]
+    fn one_deadline_bounds_fragmented_progress_and_the_final_closure_read() {
+        let start = Instant::now();
+        let deadline = start + Duration::from_secs(5);
+        assert_eq!(
+            remaining_time(deadline, start).unwrap(),
+            Duration::from_secs(5)
+        );
+        assert_eq!(
+            remaining_time(deadline, deadline - Duration::from_millis(1)).unwrap(),
+            Duration::from_millis(1)
+        );
+        for now in [deadline, deadline + Duration::from_millis(1)] {
+            assert_eq!(
+                remaining_time(deadline, now).unwrap_err().kind(),
+                io::ErrorKind::TimedOut
+            );
+        }
+        for (fragment, consumed) in [(1, 2), (1024, REQUEST.len())] {
+            let mut input = reader(&REQUEST, fragment, None);
+            let mut calls = 0;
+            let result = observe_queued_request(&mut input, 0x1002, 3, |_| {
+                let now = start + Duration::from_millis(calls);
+                calls += 1;
+                remaining_time(start + Duration::from_millis(2), now).map(|_| ())
+            });
+            assert_eq!(result.unwrap_err().kind(), io::ErrorKind::TimedOut);
+            assert_eq!(input.position, consumed);
+        }
+    }
 }

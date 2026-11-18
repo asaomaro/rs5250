@@ -1,0 +1,46 @@
+{
+  "scope": "synthetic observer oracles; no product/native host claim",
+  "mutations": [
+    {
+      "mutation": "require_complete_request_before_eof",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "full_frame_is_not_proof_of_closure",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "correlation_prefix_not_checked",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "length_upper_bound_weakened",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "read_beyond_declared_plus_one",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "reset_not_treated_as_closure",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "deadline_callback_not_called",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "zero_remaining_time_is_allowed",
+      "exit": 101,
+      "runtime_test_failure": true
+    }
+  ],
+  "source_restored": true
+}

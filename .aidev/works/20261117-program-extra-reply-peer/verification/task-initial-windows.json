@@ -1,0 +1,35 @@
+{
+  "scope": "initial native Windows contract24 passes, clippy fails on test module position; not final pass",
+  "stages": [
+    {
+      "stage": "build",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "build",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "client",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "client",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "clippy",
+      "exit": 101,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "clippy",
+        "exit": 101
+      },
+      "ok": false
+    }
+  ]
+}
