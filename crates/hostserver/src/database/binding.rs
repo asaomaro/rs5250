@@ -57,7 +57,7 @@ pub(crate) struct InputLocatorWire<'a> {
     ccsid: u16,
     handle: &'a i32,
 }
-#[allow(dead_code)]
+#[cfg_attr(not(feature = "client"), allow(dead_code))]
 impl<'a> InputLocatorWire<'a> {
     /// Borrow all handle bits only after the statement/marker registry has validated their ownership.
     pub(crate) const fn new(column: usize, kind: LocatorKind, ccsid: u16, handle: &'a i32) -> Self {
@@ -70,7 +70,7 @@ impl<'a> InputLocatorWire<'a> {
     }
 }
 #[derive(Clone, Copy)]
-#[allow(dead_code)]
+#[cfg_attr(not(feature = "client"), allow(dead_code))]
 pub(crate) enum BindingInput<'a> {
     Public(Binding<'a>),
     Locator(InputLocatorWire<'a>),
@@ -119,17 +119,17 @@ impl<'a> BindingPlan<'a> {
         ledger: &RetainedLedger,
         work: &mut OperationWork<'_>,
     ) -> Result<Self> {
-        Self::build(
+        Self::with_resolver(
             metadata,
             shape,
             bindings.len(),
-            |index| BindingInput::Public(bindings[index]),
+            |index, _| Ok(BindingInput::Public(bindings[index])),
             ledger,
             work,
         )
     }
     /// Private input LOCs are supplied by the later statement registry, never public integer values.
-    #[allow(dead_code)]
+    #[cfg(test)]
     pub(crate) fn with_input_locators(
         metadata: &DescriptorSet,
         shape: ParameterShape,
@@ -137,20 +137,21 @@ impl<'a> BindingPlan<'a> {
         ledger: &RetainedLedger,
         work: &mut OperationWork<'_>,
     ) -> Result<Self> {
-        Self::build(
+        Self::with_resolver(
             metadata,
             shape,
             bindings.len(),
-            |index| bindings[index],
+            |index, _| Ok(bindings[index]),
             ledger,
             work,
         )
     }
-    fn build(
+    /// Resolve each private locator only after charging that field's work.
+    pub(crate) fn with_resolver(
         metadata: &DescriptorSet,
         shape: ParameterShape,
         count: usize,
-        input: impl Fn(usize) -> BindingInput<'a>,
+        input: impl Fn(usize, &mut OperationWork<'_>) -> Result<BindingInput<'a>>,
         ledger: &RetainedLedger,
         work: &mut OperationWork<'_>,
     ) -> Result<Self> {
@@ -191,7 +192,7 @@ impl<'a> BindingPlan<'a> {
                 direction,
                 MarkerDirection::Output | MarkerDirection::InputOutput
             );
-            let incoming = match input(index) {
+            let incoming = match input(index, work)? {
                 BindingInput::Public(Binding::Value(value))
                     if matches!(value.expose(), ValueRef::Null) =>
                 {

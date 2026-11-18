@@ -1,0 +1,68 @@
+[
+  {
+    "mutation": "invent_handle_for_missing_hint",
+    "test": "original_marker_metadata_does_not_invent_an_input_locator",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "permit_output_marker_as_input",
+    "test": "output_markers_do_not_grant_input_locators_or_execute_with_lobs",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "ignore_marker_ordinal",
+    "test": "input_locators_come_from_exact_markers_and_encode_owned_statement_values",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "skip_preflight_timeout",
+    "test": "input_locators_come_from_exact_markers_and_encode_owned_statement_values",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "refuse_matching_input_echo",
+    "test": "input_locators_come_from_exact_markers_and_encode_owned_statement_values",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "accept_changed_input_echo",
+    "test": "changed_input_locator_in_execute_reply_does_not_replace_the_prepared_authority",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "resolve_all_output_rows_as_first",
+    "test": "output_locators_follow_their_rows_through_later_fetch_eof_and_close",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "treat_null_locator_payload_as_authority",
+    "test": "output_locators_follow_their_rows_through_later_fetch_eof_and_close",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "lose_rows_on_registration_failure",
+    "test": "rejected_output_batches_keep_data_and_diagnostics_with_no_partial_registration",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "allow_duplicate_in_same_read_reply",
+    "test": "rejected_output_batches_keep_data_and_diagnostics_with_no_partial_registration",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "publish_locator_after_cursor_closed",
+    "test": "every_terminal_pair_retains_final_rows_null_mapping_unsupported_and_raw_locator",
+    "runtime_failure": true,
+    "source_restored": true
+  }
+]

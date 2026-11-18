@@ -26,8 +26,8 @@ use std::{
     not(test),
     allow(dead_code, reason = "04-lob-stream T3–T6 connect locator operations")
 )]
-mod locators;
-use locators::Locator;
+pub(super) mod locators;
+use locators::{Locator, OutputLocators, OutputPlan};
 
 const LAST_ID: u16 = 9998;
 
@@ -819,10 +819,21 @@ impl<'owner> ReservedExecutionGuard<'owner> {
                             }
                             if matches!(actual.native().sql_type() & 0xfffe, 960 | 964 | 968) {
                                 if *direction & 3 == 0 {
-                                    return Err(Kind::UnsupportedCapability.into());
+                                    // The execute echo may confirm the prepared input, but cannot
+                                    // grant a replacement locator or alter its verified bounds.
+                                    let locator = actual.locator_metadata();
+                                    if locator.is_none()
+                                        || locator != expected.locator_metadata()
+                                        || actual.native() != expected.native()
+                                        || set.marker_direction(ordinal)
+                                            != Some(crate::database::format::MarkerDirection::Input)
+                                    {
+                                        return Err(Kind::UnsupportedCapability.into());
+                                    }
+                                } else {
+                                    *direction |= crate::database::row::OUTPUT_UNSUPPORTED;
+                                    late_locator = true;
                                 }
-                                *direction |= crate::database::row::OUTPUT_UNSUPPORTED;
-                                late_locator = true;
                             } else if actual.native() != expected.native() {
                                 return Err(Kind::UnsupportedCapability.into());
                             }
@@ -1109,6 +1120,8 @@ pub(super) struct CursorOperationGuard<'a> {
     settled: bool,
     reserved: Option<ResultToken>,
     admission: CursorAdmission,
+    fetch_rows: Option<crate::database::row::RowBatch>,
+    output_plan: Option<OutputPlan>,
     _lease: RetentionLease,
 }
 impl Registry {
@@ -1170,6 +1183,8 @@ impl Registry {
                 settled: false,
                 reserved: None,
                 admission: CursorAdmission::None,
+                fetch_rows: None,
+                output_plan: None,
                 _lease: owner,
             },
             payload,
@@ -1219,13 +1234,16 @@ impl<'owner> CursorOperationGuard<'owner> {
         Ok(())
     }
     /// Count all DATA rows before decoding against the unchanged registered column owner.
-    pub(super) fn rows(
+    pub(super) fn decode_fetch_rows(
         &mut self,
         session: &mut WorkBudget,
         envelope: crate::database::wire::ReplyEnvelope,
         maximum: usize,
-    ) -> Result<Option<crate::database::row::RowBatch>> {
-        self.with_operation(session, |resources, target, operation| {
+    ) -> Result<()> {
+        if !self.attempted || self.settled || self.fetch_rows.is_some() {
+            return Err(Kind::Busy.into());
+        }
+        self.fetch_rows = self.with_operation(session, |resources, target, operation| {
             let CursorTarget::Fetch(result) = target else {
                 return Err(Kind::InvalidInput.into());
             };
@@ -1248,7 +1266,31 @@ impl<'owner> CursorOperationGuard<'owner> {
                 operation.work(),
             )
             .map(Some)
-        })
+        })?;
+        Ok(())
+    }
+    /// Only the rows decoded by this guard can grant capabilities for its own result.
+    pub(super) fn stage_fetch_locators(&mut self, session: &mut WorkBudget) -> Result<()> {
+        if !self.attempted || self.settled || self.output_plan.is_some() {
+            return Err(Kind::Busy.into());
+        }
+        let rows = self.fetch_rows.take();
+        let plan = match &rows {
+            Some(rows) => self.with_operation(session, |resources, target, operation| {
+                let CursorTarget::Fetch(result) = target else {
+                    return Err(Kind::InvalidInput.into());
+                };
+                resources.prepare_output_locators(result, rows, operation)
+            }),
+            None => Ok(None),
+        };
+        self.fetch_rows = rows;
+        self.output_plan = plan?;
+        Ok(())
+    }
+    /// Preserve validated rows on failure without publishing any output capabilities.
+    pub(super) fn take_fetch_rows(&mut self) -> Option<crate::database::row::RowBatch> {
+        self.fetch_rows.take()
     }
     /// End forbids another fetch but retains the remote cursor; CursorClosed also establishes Gone.
     pub(super) fn fetched(
@@ -1273,6 +1315,9 @@ impl<'owner> CursorOperationGuard<'owner> {
                 Ok(())
             }
         })?;
+        if state == super::fetch::FetchState::CursorClosed {
+            self.output_plan = None;
+        }
         self.admission = CursorAdmission::Fetch;
         Ok(())
     }
@@ -1363,7 +1408,7 @@ impl<'owner> CursorOperationGuard<'owner> {
         Ok(result)
     }
     /// Return only a completely admitted fetch; another role cannot clear an attempted guard.
-    pub(super) fn settle_fetch(&mut self) -> Result<()> {
+    pub(super) fn settle_fetch(&mut self) -> Result<Option<OutputLocators>> {
         if !matches!(self.target, CursorTarget::Fetch(_))
             || !self.attempted
             || self.settled
@@ -1372,7 +1417,10 @@ impl<'owner> CursorOperationGuard<'owner> {
             return Err(Kind::InvalidInput.into());
         }
         self.settled = true;
-        Ok(())
+        Ok(self
+            .output_plan
+            .take()
+            .map(|plan| self.resources.install_output_locators(plan)))
     }
     /// Exhaustion has no wire effect; checked generation and cleanup admission precede both slot removals.
     pub(super) fn finish_exhausted(mut self, session: &mut WorkBudget) -> Result<()> {
@@ -2258,6 +2306,17 @@ impl RegistryPending {
     )
 )]
 impl Resources {
+    #[cfg(test)]
+    pub(super) fn retained_locators_for_test(&self) -> Option<usize> {
+        self.locators.as_ref().map(|slots| {
+            slots
+                .values
+                .iter()
+                .filter(|slot| slot.value.is_some())
+                .count()
+        })
+    }
+
     /// Verify both Database and session affinity before admitting work or inspecting resource state.
     fn admit(&self, operation: &mut RegistryOperation<'_, '_>) -> Result<()> {
         self.identity.ready()?;

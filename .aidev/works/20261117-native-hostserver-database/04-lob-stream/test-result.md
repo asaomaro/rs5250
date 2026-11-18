@@ -33,3 +33,18 @@ LinuxとWindowsネイティブMSVCのhostserver全ターゲットでdefault各54
 独立タスク点検は指摘0件です。方向・親・execution、raw handleのスコープ、RPB非再利用、走査課金、解放前の遷移、世代、失敗時の台帳公開の10変更を個別に戻し、対象回帰の実行時失敗と元ソースへの完全復元を確認しました。証跡は `verification/t2-linux.json`、`verification/t2-windows.json`、`verification/t2-mutations.json` です。
 
 このタスクは台帳内部と能力型までを検証しました。公開の入力取得、行からの出力能力、読み書き、free応答と親cleanupへの結線、実ホストは後続です。
+
+
+## T3. 入力marker・SQL実行・取得行への結線
+
+LinuxとWindowsネイティブMSVCのhostserver全ターゲットでdefault各544件、client各817件が成功しました。defaultドキュメント各49件、clientドキュメント各69件も成功しました。コンパイル済みclientをNode.js無しのPATHから各817件、各62バイナリーで実行し、両OSのclient examplesビルド、Clippy、整形検査を通過しました。失敗・ignored 0件です。
+
+入力では要求を送らずに準備済みmarkerの能力を取得し、二つの符号付きhandleとscalarを事前にencodeしました。所有元・marker位置・会話の取り違え、期限切れ、重複、出力方向、Originalのhint不在を送信前に拒否し、次の実送信とpeerの要求番号で確認しました。実行返信が同じ入力LOC定義を返した場合は通過し、handleが変更された場合は既存台帳を入れ替えず診断とmetadataを保持して接続を閉じました。
+
+出力では同じ返信内の二行と次のEOF返信を取得し、行・列の各能力が同じresultに残ることを確認しました。NULL、変換エラー、すでに閉鎖されたカーソルの行は操作能力を発行しません。件数上限、同じ返信内の重複、既存台帳へ追加する途中の枯渇は、診断と行を返し、台帳に新たなentryを残さず閉じました。
+
+初回の試験はfixtureがmarker CP後の8byteを値と誤認して失敗しました。CPの長さ、header、indicator、値と末尾を個別に検査するよう修正しました。別の負例では失敗stageの診断がFailure本体へ移る既存契約へ期待位置を合わせました。R1のmust1は同じ入力LOC echoを拒否した点で、実装と正負のloopbackを修正後、R2は指摘0件です。
+
+11件の意味変異は対象回帰の実行時失敗を確認し、元ソースへ完全復元してから最終行列を実行しました。証跡は `verification/t3-linux.json`、`verification/t3-windows.json`、`verification/t3-mutations.json` です。
+
+実ホストのLOB読み書き・自由なhandle変更、結果のリモート解放、write前後のtransactionは後続です。ここで検証したhost応答は所有したループバックによるものです。

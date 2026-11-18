@@ -33,7 +33,7 @@ ACの参照元は親の `../requirements.md`。各タスクの試験は変更と
       対象: `client/database/{registry,lob,mod}.rs`、pure `database/{format,row,lob}.rs` — 親research F15/F30/F31/F33/F60、architecture C5
       依存: なし
       AC: AC1, AC4, AC6
-- [ ] T3: verified markerから入力LOCを登録し、executeの入力bindingへ結線する。fetchの全行検証後に出力LOCを登録して能力を公開する。全体が成立するまで台帳とbatchを部分公開しない
+- [x] T3: verified markerから入力LOCを登録し、executeの入力bindingへ結線する。fetchの全行検証後に出力LOCを登録して能力を公開する。全体が成立するまで台帳とbatchを部分公開しない
       対象: `client/database/{lob,execute,fetch,registry}.rs`、pure `database/{binding,format,row}.rs` — 親research F24/F25/F31/F33/F56/F57/F60、architecture C4/C6
       依存: T2
       AC: AC1, AC3, AC4, AC6

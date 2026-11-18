@@ -16,3 +16,15 @@ CHECK: ok
 FINDINGS: 0
 
 遅延台帳の保持費用、複数方向と親、本人と実execution、符号付きhandleを使うwire context、確認前の非回収、親回収後のRPB非再利用、予算不足での非公開を独立点検しました。
+
+### T3 R1
+
+- [must] 実行時のmarker返信に、準備時と同じ入力LOCが含まれると既存分岐が拒否する。native型・配置・方向とlocator metadataが一致する返信を認め、handleが変更された場合は返信・診断を保ったまま閉じる回帰を加えた。出力markerの拒否は維持する — 根拠: client/database/registry.rs::ReservedExecutionGuard::inspect_markers [conv:-]
+
+
+### T3 R2
+
+CHECK: ok
+FINDINGS: 0
+
+R1の指摘に対する同一入力定義の受容、不一致時にdiagとmetadataを保持する閉鎖、出力marker境界を確認しました。

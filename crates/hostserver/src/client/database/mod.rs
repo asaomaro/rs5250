@@ -19,9 +19,9 @@ pub use error::{
 };
 pub use execute::{
     CursorAttributes, Execution, ExecutionFailure, ExecutionOutcome, OutputParameters,
-    PartialExecution, PendingOperation, UpdateCount,
+    PartialExecution, PendingOperation, StatementBinding, UpdateCount,
 };
-pub use fetch::{FetchBatch, FetchFailure, FetchState, NextResult, PendingFetch};
+pub use fetch::{FetchBatch, FetchFailure, FetchState, NextResult, PendingFetch, ResultCell};
 pub use lob::{InputLobToken, OutputLobToken};
 pub use options::DatabaseOptions;
 pub use result::{ExecutionToken, ResultToken};

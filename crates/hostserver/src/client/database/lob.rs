@@ -1,5 +1,12 @@
 //! Public locator capabilities carry local identity and generation without exposing wire handles.
-use super::registry::Token;
+use super::{
+    Database, DatabaseFailure, DatabaseFailureCause, DatabaseStage, Deadline, StatementToken,
+    local_failure, registry::Token,
+};
+use crate::{
+    client::{Delivery, Phase},
+    database::error::{DatabaseErrorKind as Kind, Result},
+};
 use std::fmt;
 
 /// An input locator belongs to one prepared statement and marker.
@@ -54,5 +61,47 @@ impl fmt::Debug for InputLobToken {
 impl fmt::Debug for OutputLobToken {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("OutputLobToken { redacted }")
+    }
+}
+
+impl Database {
+    /// Acquire an input marker's existing host locator without sending a request.
+    pub fn create_input_lob(
+        &mut self,
+        statement: &StatementToken,
+        marker: usize,
+        deadline: Deadline,
+    ) -> std::result::Result<InputLobToken, DatabaseFailure> {
+        let stage = DatabaseStage::CreateInputLob;
+        if !self.framed.is_open() {
+            return Err(local_failure(Kind::Closed, stage, Delivery::NotSent, 0));
+        }
+        let absolute = deadline.absolute();
+        absolute
+            .check(Phase::DatabaseExchange, Delivery::NotSent)
+            .map_err(|error| {
+                DatabaseFailure::ready_input(DatabaseFailureCause::Transport(error.kind()), stage)
+            })?;
+        let result = (|| -> Result<_> {
+            let mut lease = self.registry.counters.control.lease()?;
+            let mut operation = lease.operation(&mut self.session)?;
+            self.registry
+                .resources
+                .input_from_metadata(statement, marker, &mut operation)
+        })();
+        let token = match result {
+            Ok(token) => token,
+            Err(error) if matches!(error.kind(), Kind::Closed | Kind::Internal) => {
+                self.framed.abort();
+                return Err(local_failure(error.kind(), stage, Delivery::NotSent, 0));
+            }
+            Err(error) => return Err(DatabaseFailure::cursor_input(error.kind(), stage)),
+        };
+        if let Err(error) = absolute.check(Phase::DatabaseExchange, Delivery::NotSent) {
+            // The registered host owner cannot be returned after the caller's deadline.
+            self.framed.abort();
+            return Err(DatabaseFailure::transport(error, stage, 0));
+        }
+        Ok(token)
     }
 }

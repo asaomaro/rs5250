@@ -382,6 +382,17 @@ impl RowBatch {
     pub fn row_count(&self) -> usize {
         self.rows.items.len()
     }
+    #[cfg(feature = "client")]
+    pub(crate) fn column_count(&self) -> usize {
+        self.layout.items.len()
+    }
+    #[cfg(feature = "client")]
+    pub(crate) fn has_locator_columns(&self) -> bool {
+        self.layout
+            .items
+            .iter()
+            .any(|field| field.locator.is_some())
+    }
     /// Preserve result-column versus CALL-marker count policy without guessing real CALL association.
     pub const fn role(&self) -> DescriptorRole {
         self.role

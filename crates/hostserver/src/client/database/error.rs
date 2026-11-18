@@ -23,6 +23,7 @@ pub enum DatabaseStage {
     PrepareInput,
     CreateRpb,
     Prepare,
+    CreateInputLob,
     ExecuteInput,
     Descriptor,
     Execute,
@@ -187,10 +188,16 @@ impl DatabaseFailure {
     }
     /// A proven local refusal leaves no reserved resource and performs no remote cleanup.
     pub(super) fn input(kind: DatabaseErrorKind) -> Self {
-        let mut failure = Self::closed(
+        Self::ready_input(
             DatabaseFailureCause::Local(kind),
-            Phase::DatabaseExchange,
             DatabaseStage::PrepareInput,
+        )
+    }
+    pub(super) fn ready_input(cause: DatabaseFailureCause, stage: DatabaseStage) -> Self {
+        let mut failure = Self::closed(
+            cause,
+            Phase::DatabaseExchange,
+            stage,
             Delivery::NotSent,
             BusinessCompletion::NotStarted,
             0,

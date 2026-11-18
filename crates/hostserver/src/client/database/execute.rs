@@ -16,7 +16,7 @@ use crate::{
         connection::{Exchange, FramedConnection},
     },
     database::{
-        binding::{Binding, BindingPlan, ParameterShape},
+        binding::{Binding, BindingInput, BindingPlan, ParameterShape},
         cell::{RawBackingKind, RawRegion, RawRegionBuilder},
         diagnostic::{DiagnosticRef, DiagnosticReply, SqlcaShape},
         error::{DatabaseErrorKind as Kind, Result},
@@ -195,6 +195,28 @@ struct PreparedExecution {
     evidence: PartialExecution,
     _lease: RetentionLease,
 }
+
+/// Input marker values for a statement that uses a checked locator capability.
+#[derive(Clone, Copy)]
+pub enum StatementBinding<'a> {
+    Scalar(Binding<'a>),
+    InputLob(&'a super::InputLobToken),
+}
+
+#[derive(Clone, Copy)]
+enum Bindings<'a> {
+    Scalar(&'a [Binding<'a>]),
+    WithLobs(&'a [StatementBinding<'a>]),
+}
+
+impl Bindings<'_> {
+    fn len(self) -> usize {
+        match self {
+            Self::Scalar(bindings) => bindings.len(),
+            Self::WithLobs(bindings) => bindings.len(),
+        }
+    }
+}
 /// A synchronous, fully encoded operation. Drop before run rolls back only its local reservation.
 /// A started future owns the socket lease across every suspension and closes on abandonment.
 pub struct PendingOperation<'db> {
@@ -224,6 +246,23 @@ impl Database {
         &'db mut self,
         statement: &StatementToken,
         bindings: &[Binding<'_>],
+    ) -> std::result::Result<PendingOperation<'db>, DatabaseFailure> {
+        self.start_execute_bindings(statement, Bindings::Scalar(bindings))
+    }
+
+    /// Prepare typed scalar and locator inputs under the same operation budget and statement.
+    pub fn start_execute_with_lobs<'db>(
+        &'db mut self,
+        statement: &StatementToken,
+        bindings: &[StatementBinding<'_>],
+    ) -> std::result::Result<PendingOperation<'db>, DatabaseFailure> {
+        self.start_execute_bindings(statement, Bindings::WithLobs(bindings))
+    }
+
+    fn start_execute_bindings<'db>(
+        &'db mut self,
+        statement: &StatementToken,
+        bindings: Bindings<'_>,
     ) -> std::result::Result<PendingOperation<'db>, DatabaseFailure> {
         let Self {
             framed,
@@ -299,7 +338,7 @@ fn preflight(
     resources: &Resources,
     operation: &mut RegistryOperation<'_, '_>,
     statement: &StatementToken,
-    bindings: &[Binding<'_>],
+    bindings: Bindings<'_>,
     cursor_attributes: bool,
     ledger: &RetainedLedger,
     options: &DatabaseOptions,
@@ -338,16 +377,17 @@ fn preflight(
         work.charge(u64::try_from(count).map_err(|_| Kind::Overflow)?)?;
         for (index, byte) in directions.as_mut_slice().iter_mut().enumerate() {
             let field = markers.field(index).ok_or(Kind::Internal)?;
-            // 04 owns input LOC lifetimes; output LOC cannot be published by the scalar API.
-            if matches!(field.native().sql_type() & 0xfffe, 960 | 964 | 968) {
-                return Err(Kind::UnsupportedCapability.into());
-            }
             *byte = match markers.marker_direction(index) {
                 Some(MarkerDirection::Input) => 0,
                 Some(MarkerDirection::Output) => 1,
                 Some(MarkerDirection::InputOutput) => 2,
                 _ => return Err(Kind::UnsupportedCapability.into()),
             };
+            if matches!(field.native().sql_type() & 0xfffe, 960 | 964 | 968)
+                && (*byte != 0 || matches!(bindings, Bindings::Scalar(_)))
+            {
+                return Err(Kind::UnsupportedCapability.into());
+            }
         }
     }
     let target = StatementTarget {
@@ -370,7 +410,24 @@ fn preflight(
         (None, execute.encode_owned(ledger, work)?)
     } else {
         let markers = markers.ok_or(Kind::Internal)?;
-        let plan = BindingPlan::new(markers, ParameterShape::Extended, bindings, ledger, work)?;
+        let plan = match bindings {
+            Bindings::Scalar(bindings) => {
+                BindingPlan::new(markers, ParameterShape::Extended, bindings, ledger, work)?
+            }
+            Bindings::WithLobs(bindings) => BindingPlan::with_resolver(
+                markers,
+                ParameterShape::Extended,
+                count,
+                |index, work| match bindings[index] {
+                    StatementBinding::Scalar(value) => Ok(BindingInput::Public(value)),
+                    StatementBinding::InputLob(token) => resources
+                        .binding_locator(token, statement, index, work)
+                        .map(BindingInput::Locator),
+                },
+                ledger,
+                work,
+            )?,
+        };
         let encoded = plan.encode_owned(work)?;
         let descriptor = StatementRequest::descriptor_change(
             target,

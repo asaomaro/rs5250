@@ -4,21 +4,22 @@
 //! a final DATA block is admitted before terminal state, and no automatic fetch/retry hides zero rows.
 use super::{
     CursorAttributes, Database, DatabaseFailure, DatabaseFailureCause, DatabaseOptions,
-    DatabaseStage, Deadline, ExecutionToken, ResultToken,
+    DatabaseStage, Deadline, ExecutionToken, OutputLobToken, ResultToken,
     exchange::{self, StatementReplyPolicy},
     execute::{self, column_index, inspect_cursor},
     local_failure,
-    registry::CursorOperationGuard,
+    registry::{CursorOperationGuard, locators::OutputLocators},
 };
 use crate::{
     client::{Delivery, Phase, connection::FramedConnection},
     database::{
+        cell::SqlCell,
         diagnostic::{DiagnosticRef, DiagnosticReply, SqlcaShape},
         error::{DatabaseErrorKind as Kind, Result},
         format::{MetadataContext, MetadataReply, TemporalPolicy},
         limits::{OperationWork, RetainedLedger, RetentionLease, WorkBudget},
         request::{Blocking, StatementRequest},
-        row::RowBatch,
+        row::{LocatorState, RowBatch, RowCellRef},
         wire::OwnedRequest,
     },
 };
@@ -31,9 +32,16 @@ pub enum FetchState {
     End,
     CursorClosed,
 }
+/// A LOB handle only appears here after its result has admitted the whole fetched batch.
+pub enum ResultCell<'a> {
+    Scalar(&'a SqlCell),
+    Lob(&'a OutputLobToken),
+    UnavailableLocator(LocatorState),
+}
 /// An owned bounded reply. Retaining it continues to consume this Database's retention budget.
 pub struct FetchBatch {
     rows: Option<RowBatch>,
+    locators: Option<OutputLocators>,
     diagnostics: DiagnosticReply,
     state: FetchState,
     _lease: RetentionLease,
@@ -42,6 +50,21 @@ impl FetchBatch {
     /// Borrow DATA with its actual physical blocks; None preserves an explicit NoData column layout.
     pub fn rows(&self) -> Option<&RowBatch> {
         self.rows.as_ref()
+    }
+    /// Borrow the decoded cell or the private capability admitted for its row and column.
+    pub fn cell(&self, row: usize, column: usize) -> Option<ResultCell<'_>> {
+        let decoded = self.rows.as_ref()?.row(row)?.cell(column)?;
+        Some(match decoded {
+            RowCellRef::Scalar(cell) => ResultCell::Scalar(cell),
+            RowCellRef::Locator { state, .. } => match self
+                .locators
+                .as_ref()
+                .and_then(|locators| locators.get(row, column))
+            {
+                Some(token) => ResultCell::Lob(token),
+                None => ResultCell::UnavailableLocator(state),
+            },
+        })
     }
     /// Count every retained DATA row, including rows in a terminal reply.
     pub fn row_count(&self) -> usize {
@@ -434,7 +457,6 @@ impl PendingFetch<'_> {
     ) -> std::result::Result<FetchBatch, FetchFailure> {
         let policy = policy(&self.owner, deadline, DatabaseStage::Fetch);
         let mut diagnostics = None;
-        let mut rows = None;
         let result = async {
             self.owner
                 .guard
@@ -507,10 +529,9 @@ impl PendingFetch<'_> {
                         })?;
                 (reply.exchange, envelope, has_real_data)
             };
-            rows = self
-                .owner
+            self.owner
                 .guard
-                .rows(self.owner.session, envelope, self.requested)
+                .decode_fetch_rows(self.owner.session, envelope, self.requested)
                 .map_err(|error| {
                     local_failure(error.kind(), policy.stage, Delivery::ReplyReceived, 0)
                 })?;
@@ -528,6 +549,14 @@ impl PendingFetch<'_> {
                     operation.work(),
                 )?
             };
+            if state != FetchState::CursorClosed {
+                self.owner
+                    .guard
+                    .stage_fetch_locators(self.owner.session)
+                    .map_err(|error| {
+                        local_failure(error.kind(), policy.stage, Delivery::ReplyReceived, 0)
+                    })?;
+            }
             self.owner
                 .guard
                 .fetched(self.owner.session, state)
@@ -535,16 +564,18 @@ impl PendingFetch<'_> {
                     local_failure(error.kind(), policy.stage, Delivery::ReplyReceived, 0)
                 })?;
             finish(exchange, policy)?;
-            self.owner.guard.settle_fetch().map_err(|error| {
+            let locators = self.owner.guard.settle_fetch().map_err(|error| {
                 local_failure(error.kind(), policy.stage, Delivery::ReplyReceived, 0)
             })?;
-            Ok(state)
+            Ok((state, locators))
         }
         .await;
+        let rows = self.owner.guard.take_fetch_rows();
         let lease = self._lease.take().expect("precharged fetch result owner");
         match result {
-            Ok(state) => Ok(FetchBatch {
+            Ok((state, locators)) => Ok(FetchBatch {
                 rows,
+                locators,
                 diagnostics: diagnostics.expect("complete fetch diagnostic owner"),
                 state,
                 _lease: lease,

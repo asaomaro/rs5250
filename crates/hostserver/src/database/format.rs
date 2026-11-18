@@ -137,6 +137,7 @@ impl ColumnDescriptor {
     }
 }
 #[allow(dead_code)]
+#[derive(PartialEq, Eq)]
 pub(crate) struct LocatorMetadata {
     pub(crate) kind: LocatorKind,
     pub(crate) ccsid: u16,

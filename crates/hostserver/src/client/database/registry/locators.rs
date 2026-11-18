@@ -1,16 +1,19 @@
 //! Locator lookups check the live statement/result chain before lending wire context.
 //! Parent lifetimes and the known/unknown cleanup boundary come from Database research F30/F31/F33.
-use super::{Key, RegistryOperation, RemoteState, Resources, Slots, Token};
+use super::{Key, RegistryOperation, RemoteState, Resources, Slots, Token, charge};
 use crate::{
     client::database::{InputLobToken, OutputLobToken},
     database::{
+        binding::InputLocatorWire,
         error::{DatabaseErrorKind as Kind, Result},
-        format::{DescriptorRole, LocatorKind},
-        limits::{OperationWork, Resource, RetentionLease},
+        format::{DescriptorRole, LocatorKind, LocatorMetadata, MarkerDirection},
+        limits::{OperationWork, Resource, RetainedLedger, RetentionLease},
         lob::LobTarget,
         request::{StatementTarget, WireHandle},
+        row::{DecodedCellRef, RowBatch},
     },
 };
+use std::mem::size_of;
 use zeroize::Zeroizing;
 
 /// Only adapters for validated marker and result-row metadata create this private input.
@@ -59,7 +62,124 @@ pub(in crate::client::database) struct LocatorContext<'a> {
     pub(in crate::client::database) maximum: Option<i32>,
 }
 
+struct Paid<T> {
+    items: Vec<T>,
+    _lease: RetentionLease,
+}
+
+impl<T> Paid<T> {
+    fn new(count: usize, ledger: &RetainedLedger, work: &mut OperationWork<'_>) -> Result<Self> {
+        work.limits().check(Resource::Locators, count)?;
+        let requested = count.checked_mul(size_of::<T>()).ok_or(Kind::Overflow)?;
+        charge(work, requested)?;
+        let mut lease = ledger.lease(requested, 1)?;
+        let mut items = Vec::new();
+        items
+            .try_reserve_exact(count)
+            .map_err(|_| Kind::Allocation)?;
+        work.limits().check(Resource::Locators, items.capacity())?;
+        let extra = items
+            .capacity()
+            .checked_mul(size_of::<T>())
+            .and_then(|actual| actual.checked_sub(requested))
+            .ok_or(Kind::Overflow)?;
+        charge(work, extra)?;
+        lease.grow(extra)?;
+        Ok(Self {
+            items,
+            _lease: lease,
+        })
+    }
+}
+
+struct OutputCell {
+    row: usize,
+    column: usize,
+    token: OutputLobToken,
+}
+
+pub(in crate::client::database) struct OutputLocators(Paid<OutputCell>);
+
+impl OutputLocators {
+    pub(in crate::client::database) fn get(
+        &self,
+        row: usize,
+        column: usize,
+    ) -> Option<&OutputLobToken> {
+        let index = self
+            .0
+            .items
+            .binary_search_by_key(&(row, column), |cell| (cell.row, cell.column))
+            .ok()?;
+        Some(&self.0.items[index].token)
+    }
+}
+
+pub(super) struct OutputPlan {
+    initial: Option<Slots<Locator>>,
+    entries: Paid<(Key, Locator)>,
+    output: OutputLocators,
+}
+
 impl Resources {
+    /// Use only the input marker's admitted descriptor as the source of the host handle.
+    pub(in crate::client::database) fn input_from_metadata(
+        &mut self,
+        statement: &super::StatementToken,
+        marker: usize,
+        operation: &mut RegistryOperation<'_, '_>,
+    ) -> Result<InputLobToken> {
+        self.admit(operation)?;
+        operation.control(&self.identity)?;
+        let markers = self.markers(statement)?.ok_or(Kind::InvalidInput)?;
+        let descriptor = markers.field(marker).ok_or(Kind::InvalidInput)?;
+        if markers.marker_direction(marker) != Some(MarkerDirection::Input)
+            || descriptor.width() != 4
+        {
+            return Err(Kind::UnsupportedCapability.into());
+        }
+        let locator = descriptor.locator_metadata().ok_or(Kind::UnsupportedType)?;
+        let value = LocatorValue {
+            handle: Zeroizing::new(locator.hint.ok_or(Kind::UnsupportedCapability)?),
+            kind: locator.kind,
+            ccsid: locator.ccsid,
+            maximum: locator.maximum,
+        };
+        self.register_input_locator(statement, marker, value, operation)
+    }
+
+    /// Lend the host handle only to the exact input marker that granted the capability.
+    pub(in crate::client::database) fn binding_locator(
+        &self,
+        input: &InputLobToken,
+        statement: &super::StatementToken,
+        marker: usize,
+        work: &mut OperationWork<'_>,
+    ) -> Result<InputLocatorWire<'_>> {
+        work.check_affinity(&self.affinity)?;
+        work.charge(1)?;
+        let key = self.locator_key(LocatorTokenRef::Input(input))?;
+        let statement = self.key(&statement.inner)?;
+        let entry = self.locator_slots()?.get(key)?;
+        if entry.statement != statement
+            || !matches!(entry.origin, Origin::Input { marker: source } if source == marker)
+        {
+            return Err(Kind::WrongOwner.into());
+        }
+        if entry.state != RemoteState::Live {
+            return Err(Kind::Busy.into());
+        }
+        if self.live_locator_statement(statement)? != entry.rpb {
+            return Err(Kind::WrongOwner.into());
+        }
+        Ok(InputLocatorWire::new(
+            marker,
+            entry.value.kind,
+            entry.value.ccsid,
+            &entry.value.handle,
+        ))
+    }
+
     /// Register a host-supplied input locator under a live statement and its marker.
     pub(in crate::client::database) fn register_input_locator(
         &mut self,
@@ -79,7 +199,8 @@ impl Resources {
         Ok(InputLobToken { inner })
     }
 
-    /// Register an output only on the owning result and its actual execution counter.
+    /// Compose the same owner and duplicate checks for the isolated registry tests.
+    #[cfg(test)]
     pub(in crate::client::database) fn register_output_locator(
         &mut self,
         result: &super::ResultToken,
@@ -87,10 +208,7 @@ impl Resources {
         value: LocatorValue,
         operation: &mut RegistryOperation<'_, '_>,
     ) -> Result<OutputLobToken> {
-        self.admit(operation)?;
-        let result = self.key(&result.inner)?;
-        let (execution, statement) = self.live_locator_result(result)?;
-        operation.execution(&self.identity, execution)?;
+        let (result, statement) = self.output_owner(result, operation)?;
         operation.work.limits().check(
             Resource::Columns,
             column.checked_add(1).ok_or(Kind::Overflow)?,
@@ -102,6 +220,133 @@ impl Resources {
             operation,
         )?;
         Ok(OutputLobToken { inner })
+    }
+
+    fn output_owner(
+        &self,
+        result: &super::ResultToken,
+        operation: &mut RegistryOperation<'_, '_>,
+    ) -> Result<(Key, Key)> {
+        self.admit(operation)?;
+        let result = self.key(&result.inner)?;
+        let (execution, statement) = self.live_locator_result(result)?;
+        operation.execution(&self.identity, execution)?;
+        Ok((result, statement))
+    }
+
+    fn pending_slots(&self, work: &mut OperationWork<'_>) -> Result<Option<Slots<Locator>>> {
+        // Open and scalar-only results need no locator storage.
+        if self.locators.is_some() {
+            return Ok(None);
+        }
+        let count =
+            usize::try_from(self.limits.get(Resource::Locators)).map_err(|_| Kind::Overflow)?;
+        Slots::new(count, &self.ledger, work).map(Some)
+    }
+
+    /// Allocate every output capability without publishing any part of the fetched batch.
+    pub(super) fn prepare_output_locators(
+        &self,
+        result: &super::ResultToken,
+        rows: &RowBatch,
+        operation: &mut RegistryOperation<'_, '_>,
+    ) -> Result<Option<OutputPlan>> {
+        let (result, statement) = self.output_owner(result, operation)?;
+        if rows.row_count() == 0 {
+            return Ok(None);
+        }
+        let work = operation.work();
+        charge(work, rows.column_count())?;
+        if !rows.has_locator_columns() {
+            return Ok(None);
+        }
+        let cells = rows
+            .row_count()
+            .checked_mul(rows.column_count())
+            .ok_or(Kind::Overflow)?;
+        charge(work, cells)?;
+        let count = output_candidates(rows).count();
+        work.limits().check(Resource::Locators, count)?;
+        if count == 0 {
+            return Ok(None);
+        }
+        let rpb = self.live_locator_statement(statement)?;
+        let initial = self.pending_slots(work)?;
+        let slots = self
+            .locators
+            .as_ref()
+            .or(initial.as_ref())
+            .ok_or(Kind::Internal)?;
+        let mut entries = Paid::new(count, &self.ledger, work)?;
+        let mut output = OutputLocators(Paid::new(count, &self.ledger, work)?);
+        let mut slots_for_batch = slots.values.iter().enumerate();
+        charge(work, cells)?;
+        for (row, column, handle, metadata) in output_candidates(rows) {
+            let origin = Origin::Output { result, column };
+            for slot in &slots.values {
+                work.charge(1)?;
+                if let Some(entry) = &slot.value {
+                    check_duplicate(entry, rpb, origin, *handle)?;
+                }
+            }
+            for (_, entry) in &entries.items {
+                work.charge(1)?;
+                check_duplicate(entry, rpb, origin, *handle)?;
+            }
+            let key = loop {
+                let (slot, entry) = slots_for_batch.next().ok_or(Kind::Limit)?;
+                work.charge(1)?;
+                if entry.value.is_none() {
+                    break Key {
+                        slot,
+                        generation: entry.generation,
+                    };
+                }
+            };
+            let inner = self.token(key, work)?;
+            let lease = self.ledger.lease(0, 1)?;
+            entries.items.push((
+                key,
+                Locator {
+                    statement,
+                    rpb,
+                    origin,
+                    value: LocatorValue {
+                        handle: Zeroizing::new(*handle),
+                        kind: metadata.kind,
+                        ccsid: metadata.ccsid,
+                        maximum: metadata.maximum,
+                    },
+                    state: RemoteState::Live,
+                    _lease: lease,
+                },
+            ));
+            output.0.items.push(OutputCell {
+                row,
+                column,
+                token: OutputLobToken { inner },
+            });
+        }
+        Ok(Some(OutputPlan {
+            initial,
+            entries,
+            output,
+        }))
+    }
+
+    /// Install exactly the preadmitted slots after successful fetch finalization.
+    pub(super) fn install_output_locators(&mut self, plan: OutputPlan) -> OutputLocators {
+        if let Some(initial) = plan.initial {
+            self.locators = Some(initial);
+        }
+        let slots = self
+            .locators
+            .as_mut()
+            .expect("plan admitted locator storage");
+        for (key, locator) in plan.entries.items {
+            slots.values[key.slot].value = Some(locator);
+        }
+        plan.output
     }
 
     fn live_locator_statement(&self, key: Key) -> Result<u16> {
@@ -137,14 +382,7 @@ impl Resources {
         operation: &mut RegistryOperation<'_, '_>,
     ) -> Result<Token> {
         let rpb = self.live_locator_statement(statement)?;
-        // Opening databases without LOB use should not reserve locator backing.
-        let pending = if self.locators.is_none() {
-            let count =
-                usize::try_from(self.limits.get(Resource::Locators)).map_err(|_| Kind::Overflow)?;
-            Some(Slots::new(count, &self.ledger, operation.work())?)
-        } else {
-            None
-        };
+        let pending = self.pending_slots(operation.work())?;
         let slots = self
             .locators
             .as_ref()
@@ -152,15 +390,8 @@ impl Resources {
             .ok_or(Kind::Internal)?;
         for slot in &slots.values {
             operation.work.charge(1)?;
-            let Some(entry) = slot.value.as_ref().filter(|entry| entry.rpb == rpb) else {
-                continue;
-            };
-            let same_marker = matches!(
-                (origin, entry.origin),
-                (Origin::Input { marker }, Origin::Input { marker: existing }) if marker == existing
-            );
-            if same_marker || *entry.value.handle == *value.handle {
-                return Err(Kind::Busy.into());
+            if let Some(entry) = &slot.value {
+                check_duplicate(entry, rpb, origin, *value.handle)?;
             }
         }
         let key = slots.vacant(&mut operation.work)?;
@@ -293,4 +524,28 @@ impl Resources {
         slots.remove(key, generation);
         Ok(())
     }
+}
+
+fn check_duplicate(entry: &Locator, rpb: u16, origin: Origin, handle: i32) -> Result<()> {
+    let same_marker = matches!(
+        (origin, entry.origin),
+        (Origin::Input { marker }, Origin::Input { marker: existing }) if marker == existing
+    );
+    if entry.rpb == rpb && (same_marker || *entry.value.handle == handle) {
+        return Err(Kind::Busy.into());
+    }
+    Ok(())
+}
+
+fn output_candidates(
+    rows: &RowBatch,
+) -> impl Iterator<Item = (usize, usize, &i32, &LocatorMetadata)> {
+    (0..rows.row_count()).flat_map(move |row| {
+        (0..rows.column_count()).filter_map(move |column| match rows.decoded_cell(row, column)? {
+            DecodedCellRef::Locator { locator, metadata } => {
+                Some((row, column, locator.handle()?, metadata))
+            }
+            DecodedCellRef::Scalar(_) => None,
+        })
+    })
 }

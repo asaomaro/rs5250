@@ -168,6 +168,9 @@ async fn every_terminal_pair_retains_final_rows_null_mapping_unsupported_and_raw
             assert_eq!(batch.state(), state);
             assert_eq!(batch.row_count(), 1);
             assert_eq!(batch_integer(&batch, 0, 0), 42);
+            assert!(
+                matches!(batch.cell(0, 0), Some(ResultCell::Scalar(cell)) if integer(cell) == 42)
+            );
             let row = batch.rows().unwrap().row(0).unwrap();
             assert!(
                 matches!(row.cell(1),Some(RowCellRef::Scalar(cell))if matches!(cell.expose(),CellRef::Null{..}))
@@ -181,6 +184,22 @@ async fn every_terminal_pair_retains_final_rows_null_mapping_unsupported_and_raw
             assert!(
                 matches!(row.cell(4),Some(RowCellRef::Locator{state:LocatorState::Value,raw,..})if raw==i32::MIN.to_be_bytes())
             );
+            if state == FetchState::CursorClosed {
+                assert!(matches!(
+                    batch.cell(0, 4),
+                    Some(ResultCell::UnavailableLocator(LocatorState::Value))
+                ));
+                assert_eq!(
+                    database.registry.resources.retained_locators_for_test(),
+                    None
+                );
+            } else {
+                assert!(matches!(batch.cell(0, 4), Some(ResultCell::Lob(_))));
+                assert_eq!(
+                    database.registry.resources.retained_locators_for_test(),
+                    Some(1)
+                );
+            }
             assert_eq!(batch.diagnostics().return_code(), rc);
             if state != FetchState::More {
                 let failure = database.start_fetch(result, count(1)).unwrap_err();
@@ -199,6 +218,171 @@ async fn every_terminal_pair_retains_final_rows_null_mapping_unsupported_and_raw
             host.await.unwrap();
             assert_eq!(batch_integer(&batch, 0, 0), 42);
         }
+    }
+}
+
+#[tokio::test]
+async fn output_locators_follow_their_rows_through_later_fetch_eof_and_close() {
+    use super::registry::locators::LocatorTokenRef;
+
+    let mut columns = fields(&[0xf0; 3]);
+    for column in 0..3 {
+        let at = 16 + column * 64;
+        columns[at + 2..at + 4].copy_from_slice(&965u16.to_be_bytes());
+    }
+    let (mut database, _statement, execution, mut peer) = query(options(), columns).await;
+    let host = tokio::spawn(async move {
+        request(&mut peer, 6, 0x180b).await;
+        let row = data(&[0, -1, -2], &[-83, 33, 45]);
+        let extra = data(&[0, -1, -2], &[-84, 46, 27]);
+        peer.write_all(&response(6, 0, 0, &[(0x380e, &row), (0x380e, &extra)]))
+            .await
+            .unwrap();
+        request(&mut peer, 7, 0x180b).await;
+        let row = data(&[0, -1, -2], &[17, 90, 56]);
+        peer.write_all(&response(7, 1, 100, &[(0x380e, &row)]))
+            .await
+            .unwrap();
+        peer
+    });
+    let result = execution.current_result().unwrap();
+    let first = database
+        .start_fetch(result, count(2))
+        .unwrap()
+        .run(deadline())
+        .await
+        .unwrap();
+    let second = database
+        .start_fetch(result, count(1))
+        .unwrap()
+        .run(deadline())
+        .await
+        .unwrap();
+    assert_eq!(second.state(), FetchState::End);
+    for (batch, row, expected) in [(&first, 0, -83), (&first, 1, -84), (&second, 0, 17)] {
+        let Some(ResultCell::Lob(token)) = batch.cell(row, 0) else {
+            panic!("admitted output locator")
+        };
+        assert!(matches!(
+            batch.cell(row, 1),
+            Some(ResultCell::UnavailableLocator(LocatorState::Null))
+        ));
+        assert!(matches!(
+            batch.cell(row, 2),
+            Some(ResultCell::UnavailableLocator(LocatorState::MappingError))
+        ));
+        let mut lease = database.registry.counters.control.lease().unwrap();
+        let mut operation = lease.operation(&mut database.session).unwrap();
+        let wire = database
+            .registry
+            .resources
+            .locator_context(LocatorTokenRef::Output(token), &mut operation)
+            .unwrap();
+        assert_eq!(*wire.target.handle, expected);
+        assert_eq!(wire.target.statement.handle.get(), 1);
+        assert_eq!(wire.target.column, Some((DescriptorRole::Columns, 0)));
+    }
+    assert_eq!(
+        database.registry.resources.retained_locators_for_test(),
+        Some(3)
+    );
+    let mut peer = host.await.unwrap();
+    acknowledged_close(&mut database, result, &mut peer, 8, 0xf0).await;
+    let Some(ResultCell::Lob(token)) = first.cell(0, 0) else {
+        panic!()
+    };
+    {
+        let mut lease = database.registry.counters.control.lease().unwrap();
+        let mut operation = lease.operation(&mut database.session).unwrap();
+        let error = database
+            .registry
+            .resources
+            .locator_context(LocatorTokenRef::Output(token), &mut operation)
+            .err()
+            .expect("result close invalidated its token");
+        assert_eq!(error.kind(), Kind::StaleResource);
+    }
+    drop(database);
+    closed(&mut peer).await;
+}
+
+#[tokio::test]
+async fn rejected_output_batches_keep_data_and_diagnostics_with_no_partial_registration() {
+    for (cap, first_fetch, duplicate, expected) in [
+        (1, false, false, Kind::Limit),
+        (2, false, true, Kind::Busy),
+        (2, true, false, Kind::Limit),
+    ] {
+        let mut settings = DatabaseLimits::default().settings();
+        settings.set(Resource::Locators, cap);
+        let options = DatabaseOptions::new(
+            1208,
+            DatabaseLimits::new(settings).unwrap(),
+            CommitmentControl::ReadCommitted,
+        )
+        .unwrap();
+        let mut columns = fields(&[0xf0]);
+        columns[18..20].copy_from_slice(&965u16.to_be_bytes());
+        let (mut database, _statement, execution, mut peer) = query(options, columns).await;
+        let host = tokio::spawn(async move {
+            let mut correlation = 6;
+            if first_fetch {
+                request(&mut peer, correlation, 0x180b).await;
+                let row = data(&[0], &[23]);
+                peer.write_all(&response(correlation, 0, 0, &[(0x380e, &row)]))
+                    .await
+                    .unwrap();
+                correlation += 1;
+            }
+            request(&mut peer, correlation, 0x180b).await;
+            let first = data(&[0], &[13]);
+            let second = data(&[0], &[if duplicate { 13 } else { 41 }]);
+            peer.write_all(&response(
+                correlation,
+                0,
+                0,
+                &[
+                    (0x3807, &full_sqlca(0)),
+                    (0x380e, &first),
+                    (0x380e, &second),
+                ],
+            ))
+            .await
+            .unwrap();
+            closed(&mut peer).await;
+        });
+        let result = execution.current_result().unwrap();
+        if first_fetch {
+            let batch = database
+                .start_fetch(result, count(1))
+                .unwrap()
+                .run(deadline())
+                .await
+                .unwrap();
+            assert!(matches!(batch.cell(0, 0), Some(ResultCell::Lob(_))));
+        }
+        let failure = database
+            .start_fetch(result, count(2))
+            .unwrap()
+            .run(deadline())
+            .await
+            .unwrap_err();
+        assert_eq!(
+            failure.failure().cause(),
+            DatabaseFailureCause::Local(expected)
+        );
+        assert_eq!(failure.failure().delivery(), Delivery::ReplyReceived);
+        assert_eq!(
+            failure.failure().connection_state(),
+            ConversationState::Closed
+        );
+        assert_eq!(failure.failure().diagnostics().unwrap().record_count(), 1);
+        assert_eq!(failure.rows().unwrap().row_count(), 2);
+        assert_eq!(
+            database.registry.resources.retained_locators_for_test(),
+            first_fetch.then_some(1)
+        );
+        host.await.unwrap();
     }
 }
 

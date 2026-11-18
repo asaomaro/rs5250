@@ -382,6 +382,302 @@ async fn unrun_drop_invalid_bindings_owner_and_input_loc_are_not_sent_and_leave_
 }
 
 #[tokio::test]
+async fn input_locators_come_from_exact_markers_and_encode_owned_statement_values() {
+    let handles = [i32::MIN + 12, 35];
+    let mut markers = fields(&[0xf0, 0xf0, 0xf0]);
+    for (index, handle) in handles.into_iter().enumerate() {
+        let at = 16 + index * 64;
+        markers[at + 2..at + 4].copy_from_slice(&965u16.to_be_bytes());
+        markers[at + 12..at + 14].copy_from_slice(&65535u16.to_be_bytes());
+        markers[at + 17..at + 21].copy_from_slice(&handle.to_be_bytes());
+        markers[at + 26..at + 30].copy_from_slice(&4096i32.to_be_bytes());
+    }
+    let (mut database, statement, mut peer) = prepared(
+        options(),
+        0x0007_0500,
+        StatementKind::Change,
+        markers.clone(),
+        false,
+    )
+    .await;
+    let (mut foreign, foreign_statement, mut foreign_peer) = prepared(
+        options(),
+        0x0007_0500,
+        StatementKind::Change,
+        markers.clone(),
+        false,
+    )
+    .await;
+    let foreign_token = foreign
+        .create_input_lob(&foreign_statement, 0, deadline())
+        .unwrap();
+    let expired = Deadline::after(Duration::from_millis(1)).unwrap();
+    tokio::time::sleep(Duration::from_millis(2)).await;
+    let failure = database
+        .create_input_lob(&statement, 0, expired)
+        .unwrap_err();
+    assert_eq!(
+        failure.cause(),
+        DatabaseFailureCause::Transport(ClientErrorKind::Timeout)
+    );
+    assert_eq!(failure.delivery(), Delivery::NotSent);
+    assert_eq!(failure.connection_state(), ConversationState::Ready);
+    assert_eq!(
+        database.registry.resources.retained_locators_for_test(),
+        None
+    );
+    assert_eq!(
+        database
+            .create_input_lob(&statement, 2, deadline())
+            .unwrap_err()
+            .cause(),
+        DatabaseFailureCause::Local(Kind::UnsupportedType)
+    );
+    assert_eq!(
+        database
+            .create_input_lob(&foreign_statement, 0, deadline())
+            .unwrap_err()
+            .cause(),
+        DatabaseFailureCause::Local(Kind::WrongOwner)
+    );
+    let first = database
+        .create_input_lob(&statement, 0, deadline())
+        .unwrap();
+    let second = database
+        .create_input_lob(&statement, 1, deadline())
+        .unwrap();
+    assert_eq!(
+        database
+            .create_input_lob(&statement, 0, deadline())
+            .unwrap_err()
+            .cause(),
+        DatabaseFailureCause::Local(Kind::Busy)
+    );
+    let prepare_peer = tokio::spawn(async move {
+        request(&mut peer, 5, 0x1d00).await;
+        peer.write_all(&response(5, 0, 0, &[])).await.unwrap();
+        request(&mut peer, 6, 0x1803).await;
+        peer.write_all(&response(6, 0, 0, &[(0x380d, &markers)]))
+            .await
+            .unwrap();
+        (peer, markers)
+    });
+    let another_statement = database
+        .prepare(sql(), StatementKind::Change, deadline())
+        .await
+        .unwrap();
+    let (mut peer, markers) = prepare_peer.await.unwrap();
+    let scalar = value();
+    for (owner, bindings) in [
+        (
+            &statement,
+            [
+                StatementBinding::InputLob(&second),
+                StatementBinding::InputLob(&first),
+                StatementBinding::Scalar(Binding::Value(&scalar)),
+            ],
+        ),
+        (
+            &statement,
+            [
+                StatementBinding::InputLob(&foreign_token),
+                StatementBinding::InputLob(&second),
+                StatementBinding::Scalar(Binding::Value(&scalar)),
+            ],
+        ),
+        (
+            &another_statement,
+            [
+                StatementBinding::InputLob(&first),
+                StatementBinding::InputLob(&second),
+                StatementBinding::Scalar(Binding::Value(&scalar)),
+            ],
+        ),
+    ] {
+        let failure = database
+            .start_execute_with_lobs(owner, &bindings)
+            .unwrap_err();
+        assert_eq!(
+            failure.cause(),
+            DatabaseFailureCause::Local(Kind::WrongOwner)
+        );
+        assert_eq!(failure.delivery(), Delivery::NotSent);
+        assert_eq!(failure.connection_state(), ConversationState::Ready);
+    }
+    let host = tokio::spawn(async move {
+        let descriptor = request(&mut peer, 7, 0x1e00).await;
+        assert_eq!(&descriptor[44..46], &0x381eu16.to_be_bytes());
+        assert_eq!(descriptor.len(), 46 + 16 + 64 * 3);
+        assert_eq!(&descriptor[64..66], &961u16.to_be_bytes());
+        assert_eq!(&descriptor[128..130], &961u16.to_be_bytes());
+        peer.write_all(&response(7, 0, 0, &[])).await.unwrap();
+        let execute = request(&mut peer, 8, 0x1805).await;
+        assert_eq!(&execute[67..69], &0x381fu16.to_be_bytes());
+        assert_eq!(&execute[63..67], &44u32.to_be_bytes());
+        let values = 69 + 20 + 3 * 2;
+        assert_eq!(&execute[values..values + 4], &handles[0].to_be_bytes());
+        assert_eq!(&execute[values + 4..values + 8], &handles[1].to_be_bytes());
+        assert_eq!(&execute[values + 8..values + 12], &17i32.to_be_bytes());
+        assert_eq!(&execute[values + 12..], &[0, 0, 0, 8, 0x38, 0x14, 0, 0]);
+        peer.write_all(&response(
+            8,
+            0,
+            0,
+            &[(0x3807, &sqlca(0, 1)), (0x380d, &markers)],
+        ))
+        .await
+        .unwrap();
+        closed(&mut peer).await;
+    });
+    let operation = database
+        .start_execute_with_lobs(
+            &statement,
+            &[
+                StatementBinding::InputLob(&first),
+                StatementBinding::InputLob(&second),
+                StatementBinding::Scalar(Binding::Value(&scalar)),
+            ],
+        )
+        .unwrap();
+    drop((first, second, scalar));
+    assert_eq!(
+        operation.run(deadline()).await.unwrap().outcome(),
+        ExecutionOutcome::Update(UpdateCount::Known(1))
+    );
+    drop(database);
+    host.await.unwrap();
+    drop(foreign);
+    closed(&mut foreign_peer).await;
+}
+
+#[tokio::test]
+async fn changed_input_locator_in_execute_reply_does_not_replace_the_prepared_authority() {
+    let mut markers = fields(&[0xf0]);
+    markers[18..20].copy_from_slice(&961u16.to_be_bytes());
+    markers[28..30].copy_from_slice(&65535u16.to_be_bytes());
+    markers[33..37].copy_from_slice(&51i32.to_be_bytes());
+    let (mut database, statement, mut peer) = prepared(
+        options(),
+        0x0007_0500,
+        StatementKind::Change,
+        markers.clone(),
+        false,
+    )
+    .await;
+    let locator = database
+        .create_input_lob(&statement, 0, deadline())
+        .unwrap();
+    let host = tokio::spawn(async move {
+        request(&mut peer, 5, 0x1e00).await;
+        peer.write_all(&response(5, 0, 0, &[])).await.unwrap();
+        request(&mut peer, 6, 0x1805).await;
+        markers[33..37].copy_from_slice(&52i32.to_be_bytes());
+        peer.write_all(&response(
+            6,
+            0,
+            0,
+            &[(0x3807, &sqlca(0, 1)), (0x380d, &markers)],
+        ))
+        .await
+        .unwrap();
+        closed(&mut peer).await;
+    });
+    let failure = database
+        .start_execute_with_lobs(&statement, &[StatementBinding::InputLob(&locator)])
+        .unwrap()
+        .run(deadline())
+        .await
+        .unwrap_err();
+    assert_eq!(
+        failure.failure().cause(),
+        DatabaseFailureCause::Local(Kind::UnsupportedCapability)
+    );
+    assert_eq!(failure.failure().delivery(), Delivery::ReplyReceived);
+    assert_eq!(
+        failure.failure().connection_state(),
+        ConversationState::Closed
+    );
+    assert_eq!(failure.failure().diagnostics().unwrap().record_count(), 1);
+    assert!(failure.partial().metadata().is_some());
+    assert_eq!(
+        database.registry.resources.retained_locators_for_test(),
+        Some(1)
+    );
+    host.await.unwrap();
+}
+
+#[tokio::test]
+async fn output_markers_do_not_grant_input_locators_or_execute_with_lobs() {
+    for direction in [0xf1, 0xf2] {
+        let mut markers = fields(&[direction]);
+        markers[18..20].copy_from_slice(&965u16.to_be_bytes());
+        markers[33..37].copy_from_slice(&9i32.to_be_bytes());
+        let (mut database, statement, mut peer) =
+            prepared(options(), 0x0007_0500, StatementKind::Call, markers, false).await;
+        assert_eq!(
+            database
+                .create_input_lob(&statement, 0, deadline())
+                .unwrap_err()
+                .cause(),
+            DatabaseFailureCause::Local(Kind::UnsupportedCapability)
+        );
+        assert_eq!(
+            database
+                .start_execute_with_lobs(&statement, &[StatementBinding::Scalar(Binding::Output)],)
+                .unwrap_err()
+                .cause(),
+            DatabaseFailureCause::Local(Kind::UnsupportedCapability)
+        );
+        assert_eq!(
+            database.registry.resources.retained_locators_for_test(),
+            None
+        );
+        drop(database);
+        closed(&mut peer).await;
+    }
+}
+
+#[tokio::test]
+async fn original_marker_metadata_does_not_invent_an_input_locator() {
+    let (mut database, mut peer) = opened_database(options(), 0x0007_0500).await;
+    let host = tokio::spawn(async move {
+        request(&mut peer, 3, 0x1d00).await;
+        peer.write_all(&response(3, 0, 0, &[])).await.unwrap();
+        request(&mut peer, 4, 0x1803).await;
+        let mut marker = [0; 8 + 54];
+        marker[4..6].copy_from_slice(&1i16.to_be_bytes());
+        marker[6..8].copy_from_slice(&4i16.to_be_bytes());
+        marker[10..12].copy_from_slice(&961u16.to_be_bytes());
+        marker[12..14].copy_from_slice(&4i16.to_be_bytes());
+        marker[18..20].copy_from_slice(&65535u16.to_be_bytes());
+        marker[20] = 0xf0;
+        peer.write_all(&response(4, 0, 0, &[(0x3808, &marker)]))
+            .await
+            .unwrap();
+        closed(&mut peer).await;
+    });
+    let statement = database
+        .prepare(sql(), StatementKind::Change, deadline())
+        .await
+        .unwrap();
+    let failure = database
+        .create_input_lob(&statement, 0, deadline())
+        .unwrap_err();
+    assert_eq!(
+        failure.cause(),
+        DatabaseFailureCause::Local(Kind::UnsupportedCapability)
+    );
+    assert_eq!(failure.delivery(), Delivery::NotSent);
+    assert_eq!(failure.connection_state(), ConversationState::Ready);
+    assert_eq!(
+        database.registry.resources.retained_locators_for_test(),
+        None
+    );
+    drop(database);
+    host.await.unwrap();
+}
+
+#[tokio::test]
 async fn call_opens_first_advertised_result_with_distinct_preencoded_role_and_retains_scalars() {
     for first_reject in [false, true] {
         let (mut database, statement, mut peer) = prepared(
