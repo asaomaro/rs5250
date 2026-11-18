@@ -19,6 +19,8 @@ TRANSACTION_STEPS = (
     "creation_confirmed", "commit_acknowledged", "rollback_acknowledged",
     "settings_confirmed", "drop_acknowledged", "absence_confirmed",
 )
+# DECLARE and DROP can be acknowledged one count earlier when statement cleanup fails.
+TRANSACTION_RECEIPT_COUNTS = (1, 4, 8, 11, 12, 14)
 CANCEL_KEYS = (
     "baseline_completed", "request_acknowledged", "request_delivery", "target",
     "control_closed", "control_close_failed", "control_end_job",
@@ -45,13 +47,14 @@ def transaction(value, count, ok):
     common.keys(value, (*TRANSACTION_STEPS, "remote_unknown"))
     for key in (*TRANSACTION_STEPS, "remote_unknown"):
         common.boolean(value[key])
-    for earlier, later in zip(TRANSACTION_STEPS, TRANSACTION_STEPS[1:]):
-        common.require(value[earlier] or not value[later])
+    for step, completed_at in zip(TRANSACTION_STEPS, TRANSACTION_RECEIPT_COUNTS):
+        if (step, count) in (("creation_confirmed", 0), ("drop_acknowledged", 12)):
+            continue
+        common.require(value[step] == (count >= completed_at))
     if not value["creation_confirmed"]:
         common.require(count == 0)
     else:
         common.require(value["remote_unknown"] == (not value["absence_confirmed"]))
-    common.require(value["absence_confirmed"] == (count == COUNTS["transaction"]))
     if ok:
         common.require(value["absence_confirmed"] and not value["remote_unknown"])
 

@@ -1,0 +1,13 @@
+{
+  "platform": "linux",
+  "node_tools_unavailable": true,
+  "rust_example_built_at": "70782a0",
+  "program_harness_passed": 21,
+  "database_harness_passed": 11,
+  "database_loopback_passed": {
+    "read_only": 2,
+    "lob": 2,
+    "transaction": 6,
+    "cancel": 2
+  }
+}

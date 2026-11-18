@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -12,7 +13,9 @@ import unittest
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
+import hostserver_database_contract as database
 from hostserver_database_contract import InvalidReceipt, decode
+from hostserver_program import contract as common
 from hostserver_verification import ConfigurationError
 
 SPEC = importlib.util.spec_from_file_location("hostserver_database_live", SCRIPTS / "hostserver-database-live.py")
@@ -163,7 +166,7 @@ class DatabaseLiveTests(unittest.TestCase):
         with self.assertRaises(InvalidReceipt):
             decode(json.dumps(bad).encode(), "transaction")
         with self.assertRaises(InvalidReceipt):
-            decode(b'{"version":1,"version":1}', "read_only")
+            decode(br'{"\u0076ersion":1,' + json.dumps(read_only()).encode()[1:], "read_only")
         with self.assertRaises(InvalidReceipt):
             decode(json.dumps({**read_only(), "extra": "untrusted"}).encode(), "read_only")
 
@@ -176,6 +179,71 @@ class DatabaseLiveTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertEqual(json.loads(result.stdout), {"version": 1, "error": "invalid_arguments"})
         self.assertEqual(result.stderr, b"")
+
+    def test_producer_vocabulary_and_pipe_capacity_match_consumer(self):
+        hostserver = SCRIPTS.parent / "crates" / "hostserver"
+        examples = hostserver / "examples"
+        support = (examples / "support" / "mod.rs").read_text(encoding="utf-8")
+        probe = (examples / "hostserver_database_probe.rs").read_text(encoding="utf-8")
+        errors = (hostserver / "src" / "database" / "error.rs").read_text(encoding="utf-8")
+
+        def match_outputs(source, name):
+            signature = source.split(f"fn {name}(", 1)[1]
+            return frozenset(re.findall(r'=> "([a-z_]+)"', signature.split("\n    }", 1)[0]))
+
+        for name, expected in (("phase_name", common.PHASES), ("error_kind", common.CLIENT_ERRORS),
+                               ("delivery_name", common.DELIVERIES)):
+            self.assertEqual(match_outputs(support, name), expected)
+        self.assertEqual(match_outputs(probe, "name"), set(database.SCENARIOS))
+        self.assertEqual(
+            match_outputs(errors, "code") | match_outputs(probe, "database_failure") | {"fixture_mismatch"},
+            database.SQL_ERRORS,
+        )
+        for name in ("INPUT_LIMIT", "OUTPUT_LIMIT"):
+            literal, = re.findall(rf"const {name}: usize = ([0-9_]+);", support)
+            self.assertEqual(int(literal), getattr(common, name))
+
+    def test_transaction_evidence_agrees_with_completed_operations(self):
+        for count in range(15):
+            document = uncertain()
+            document["sql_operations"] = count
+            details = document["transaction"]
+            for key, threshold in zip(database.TRANSACTION_STEPS, (1, 4, 8, 11, 13, 14)):
+                details[key] = count >= threshold
+            details["remote_unknown"] = count < 14
+            with self.subTest(count=count):
+                self.assertEqual(decode(json.dumps(document).encode(), "transaction"), document)
+                for step in database.TRANSACTION_STEPS:
+                    details[step] = not details[step]
+                    if (step, count) in (("creation_confirmed", 0), ("drop_acknowledged", 12)):
+                        self.assertEqual(decode(json.dumps(document).encode(), "transaction"), document)
+                    else:
+                        with self.assertRaises(InvalidReceipt):
+                            decode(json.dumps(document).encode(), "transaction")
+                    details[step] = not details[step]
+
+    def test_malformed_receipt_and_exit_mismatch_are_never_published(self):
+        valid = json.dumps(read_only()).encode()
+        exact = valid.ljust(common.OUTPUT_LIMIT)
+        self.assertEqual(decode(exact, "read_only"), read_only())
+        with self.assertRaises(InvalidReceipt):
+            decode(exact + b" ", "read_only")
+
+        for output, exit_code, status in (
+            (valid, 1, "exit_mismatch"),
+            (valid.replace(b': 3', b': -1'), 0, "invalid_receipt"),
+            (valid.replace(b': 3', b': true'), 0, "invalid_receipt"),
+            (b'\xff' + ENVIRONMENT["AUDIT_PASSWORD"].encode(), 0, "secret_output"),
+        ):
+            def execute(*args):
+                result = process(read_only())
+                result.update(stdout=bytearray(output), exit_code=exit_code)
+                return result
+
+            with self.subTest(status=status, exit_code=exit_code):
+                row, = live.run(options(), ENVIRONMENT, execute)["runs"]
+                self.assertEqual(row["status"], status)
+                self.assertIsNone(row["receipt"])
 
 
 if __name__ == "__main__":

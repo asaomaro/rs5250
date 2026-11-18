@@ -48,3 +48,18 @@ CHECK: ok
 FINDINGS: 0
 
 既存Programの動作、同OSの子プロセス所有、入力バッファ、初回失敗時の停止、秘密を含むパイプの扱いと閉じたSQL応答を独立点検しました。
+
+
+### T6 R1
+
+CHECK: findings
+FINDINGS: 1
+
+- [must] DECLARE成功後のstatement解放失敗では作成確認済みで完了件数0となるため、受理して合成peerで検証するよう修正。
+
+### T6 R2
+
+CHECK: ok
+FINDINGS: 0
+
+作成と削除の肯定後に解放応答を失った場合の確認状態、操作数、ハーネスの受理を再点検しました。

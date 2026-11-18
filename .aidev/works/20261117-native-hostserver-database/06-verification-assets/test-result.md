@@ -43,3 +43,10 @@ LinuxとWindowsネイティブMSVCでhostserver default各544件、client各875�
 LinuxとWindowsネイティブでNode.jsをPATHから外し、既存Programハーネス21件、SQLハーネス8件、コンパイル済みRust例を起動する合成TCP peer 10件を各OSで確認しました。RustのバイナリはT4のものを使いました。SQLの各シナリオを同じ実行経路に通し、不明な応答や期限切れの後には新しい試行を始めないことも確認しました。
 
 実行形式の確認、取消専用の認証入力、後続試行の停止、可変バッファの消去、標準エラーに現れた秘密の5変異を実行時に検出し、ソースを完全復元しました。独立点検は指摘0件です。証跡は `verification/t5-linux.json`、`verification/t5-windows.json`、`verification/t5-mutations.json` です。実ホストは親の統合で検証します。
+
+
+## T6. 失敗語彙、出力境界と確認済み操作
+
+Rustの失敗コード・phase・delivery・シナリオ・入出力上限をハーネスと照合しました。LinuxとWindowsネイティブで、Node.jsの無いPATHからProgramハーネス21件、SQLハーネス11件と合成TCP peer 12件が各OSで通過しました。RustのバイナリはT4のものを使用しました。合成peerが一時表の作成または削除を肯定した後の解放応答を送らない2ケースを追加し、先に確認した状態と未完了の操作数を別々に返すことを確認しました。
+
+重複JSONキー、上限とその1バイト超過、負数と真偽値の操作数、終了コードとの不一致、秘密が混入した不正UTF-8の発行拒否を確認しました。正当な作成確認を捨てる変更、操作数と状態の照合省略、重複キーの許容、終了照合の省略、容量上限の変更を検出し、該当ソースを完全復元しました。独立点検1件は修正後に再点検し、指摘0件です。証跡は `verification/t6-linux.json`、`verification/t6-windows.json`、`verification/t6-mutations.json` です。

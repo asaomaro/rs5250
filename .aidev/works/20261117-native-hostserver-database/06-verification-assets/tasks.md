@@ -41,7 +41,7 @@ Rust exampleの入力・出力をブラックボックスで検証し、対応�
       対象: `scripts/hostserver_database*`、`scripts/hostserver_program/process.py` の既存所有機構 — 親design「検証」・research A7/A10
       依存: T1, T2
       AC: AC1, AC6, AC7
-- [ ] T6: Rustとstdlibで共有するphase、失敗分類、容量、禁止出力を同期し、通常ブラックボックス回帰を全シナリオに通す
+- [x] T6: Rustとstdlibで共有するphase、失敗分類、容量、禁止出力を同期し、通常ブラックボックス回帰を全シナリオに通す
       対象: `examples/support/mod.rs`、`scripts/hostserver_program/contract.py`、`scripts/tests` とRust example回帰 — 親research A10、architecture C2/「tasksへの申し送り」
       依存: T2, T3, T4, T5
       AC: AC2, AC3, AC4, AC5, AC6, AC7

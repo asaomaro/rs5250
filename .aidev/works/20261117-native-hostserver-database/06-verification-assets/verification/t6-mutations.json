@@ -1,0 +1,37 @@
+[
+  {
+    "mutation": "lose_declare_ack",
+    "test": "test_transaction_evidence_agrees_with_completed_operations",
+    "exit": 1,
+    "test_detected": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "remove_ack_count_check",
+    "test": "test_transaction_evidence_agrees_with_completed_operations",
+    "exit": 1,
+    "test_detected": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "accept_duplicate_json",
+    "test": "test_stderr_and_close_receipt_shapes_are_checked_before_publication",
+    "exit": 1,
+    "test_detected": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "ignore_exit_mismatch",
+    "test": "test_malformed_receipt_and_exit_mismatch_are_never_published",
+    "exit": 1,
+    "test_detected": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "change_pipe_capacity",
+    "test": "test_producer_vocabulary_and_pipe_capacity_match_consumer",
+    "exit": 1,
+    "test_detected": true,
+    "source_restored": true
+  }
+]
