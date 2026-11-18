@@ -1,0 +1,60 @@
+{
+  "scope": "root applied one source mutation at a time; each failed a runtime assertion; exact original bytes restored in finally and final normal matrix rerun",
+  "mutations": [
+    {
+      "mutation": "physical_capacity_to_length",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "expanded_capacity_to_length",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "index_capacity_to_count",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_current_share_caps",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_share_work",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_share_handle_payload_fee",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_initial_handle_payload_fee",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_shared_control_fee",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_shared_index_fee",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "reparse_and_reexpand_on_share",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "leak_shared_storage",
+      "exit": 101,
+      "runtime_test_failed": true
+    }
+  ]
+}

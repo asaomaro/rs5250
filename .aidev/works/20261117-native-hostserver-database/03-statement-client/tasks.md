@@ -28,7 +28,7 @@ rootの意味変異はsource固定時に一件ずつ実行・復元し、runtime
 
 `AC:`の参照元は親`../requirements.md`の「完了条件（受け入れ基準）」AC1〜AC7。本文は複製せず、各taskの入力/対象は下記アンカーと親research/architectureで辿る。
 
-- [ ] T1: 同じ検証済み返信をtyped診断/属性/metadata/row/LOBへ合成できる共有所有境界を実装する。physical/logical bodyをコピーせずRLE再展開せず、索引/control/typed ownerの保持とcurrent cap/workを検査する
+- [x] T1: 同じ検証済み返信をtyped診断/属性/metadata/row/LOBへ合成できる共有所有境界を実装する。physical/logical bodyをコピーせずRLE再展開せず、索引/control/typed ownerの保持とcurrent cap/workを検査する
       対象: `database/wire.rs::ReplyEnvelope`、`database/{diagnostic,attributes,format,row,lob}.rs`のparse/owner、`database/cell.rs::RawRegion`、既存`tests/database_{wire,diagnostic,format,row,lob,rle}.rs`と新規共有返信契約試験 — 親architecture C2/C3/C4、02 walkthroughのconsumer申し送り/decisions D65
       依存: なし
       AC: AC1, AC2, AC3, AC6

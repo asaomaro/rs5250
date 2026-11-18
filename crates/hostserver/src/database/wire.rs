@@ -15,7 +15,7 @@ use crate::{
     limits::WireLimits,
     wire::{FrameView, Header, HeaderFields, encode_frame_into, encoded_frame_len},
 };
-use std::{fmt, mem::size_of, num::NonZeroU32, ops::Range};
+use std::{fmt, mem::size_of, num::NonZeroU32, ops::Range, sync::Arc};
 use zeroize::Zeroizing;
 
 const SERVER: u16 = 0xE004;
@@ -379,12 +379,19 @@ impl<'a> CodePointRef<'a> {
 /// fn serialize(reply: &ReplyEnvelope) { let _ = serde_json::to_string(reply); }
 /// ```
 pub struct ReplyEnvelope {
+    storage: Arc<ReplyStorage>,
+    lease: RetentionLease,
+}
+/// Immutable validation result: body views and the CP index live until the final envelope drops.
+struct ReplyStorage {
     raw: RawRegion,
     expanded: Option<RawRegion>,
     parameters: Vec<ParameterIndex>,
     header: Header,
     lease: RetentionLease,
 }
+/// Fixed accounting model for the shared validation control block, excluding allocator internals.
+const REPLY_ARC_CONTROL_BYTES: usize = 32;
 impl ReplyEnvelope {
     /// Require one exact frame and all valid LL/CPs before returning any parameter to a consumer.
     /// Physical receive admission/frame counting is the caller's earlier responsibility; parsing never calls frame().
@@ -489,8 +496,9 @@ impl ReplyEnvelope {
         let requested_index = count
             .checked_mul(size_of::<ParameterIndex>())
             .ok_or(Kind::Overflow)?;
-        let requested = size_of::<Self>()
-            .checked_add(requested_index)
+        let requested = size_of::<ReplyStorage>()
+            .checked_add(REPLY_ARC_CONTROL_BYTES)
+            .and_then(|bytes| bytes.checked_add(requested_index))
             .ok_or(Kind::Overflow)?;
         let mut lease = raw.ledger().lease(requested, 1)?;
         charge(work, requested)?;
@@ -520,47 +528,55 @@ impl ReplyEnvelope {
             });
         }
         let raw = raw.record_slice(0, raw.len(), work)?;
-        Ok(Self {
+        let handle_lease = raw.ledger().lease(size_of::<Self>(), 1)?;
+        charge(work, size_of::<Self>())?;
+        let storage = Arc::new(ReplyStorage {
             raw,
             expanded,
             parameters: index,
             header,
             lease,
+        });
+        Ok(Self {
+            storage,
+            lease: handle_lease,
         })
     }
     /// Inspect the validated common header without assigning SQL operation/result semantics.
-    pub const fn header(&self) -> Header {
-        self.header
+    pub fn header(&self) -> Header {
+        self.storage.header
     }
     /// Explicitly borrow the complete original frame, including unknown template bits and CP tails.
     pub fn raw(&self) -> &RawRegion {
-        &self.raw
+        &self.storage.raw
     }
     /// Borrow the validated logical header/CP stream, whose SQL flag bits still match physical input.
     pub fn logical_raw(&self) -> &RawRegion {
-        self.expanded.as_ref().unwrap_or(&self.raw)
+        self.storage.expanded.as_ref().unwrap_or(&self.storage.raw)
     }
     /// Recheck both simultaneously retained backings when a consumer uses another operation policy.
     pub(crate) fn check_current_limits(&self, work: &OperationWork<'_>) -> Result<()> {
         work.limits().check(
-            physical_resource(self.raw.backing_kind()),
-            self.raw.backing_capacity(),
+            physical_resource(self.storage.raw.backing_kind()),
+            self.storage.raw.backing_capacity(),
         )?;
-        if let Some(expanded) = &self.expanded {
+        if let Some(expanded) = &self.storage.expanded {
             work.limits()
                 .check(Resource::ExpandedBytes, expanded.backing_capacity())?;
         }
-        work.limits()
-            .check(Resource::LogicalCodepoints, self.parameters.capacity())?;
+        work.limits().check(
+            Resource::LogicalCodepoints,
+            self.storage.parameters.capacity(),
+        )?;
         Ok(())
     }
     /// Borrow only the admitted native index extent; no parameter extraction or clone is provided.
     pub(crate) fn index_capacity(&self) -> usize {
-        self.parameters.capacity()
+        self.storage.parameters.capacity()
     }
     /// Explicitly borrow all twenty SQL-template bytes; no unknown field is discarded.
     pub fn template(&self) -> &[u8] {
-        &self.raw.expose()[20..FIXED]
+        &self.storage.raw.expose()[20..FIXED]
     }
     /// Inspect the unmodified physical SQL flag word; unsupported VLF was rejected.
     pub fn flags(&self) -> u16 {
@@ -608,18 +624,21 @@ impl ReplyEnvelope {
     }
     /// Inspect actual validated CP entries; duplicates and empty payloads each count once.
     pub fn parameter_count(&self) -> usize {
-        self.parameters.len()
+        self.storage.parameters.len()
     }
     /// Borrow one entry by wire index; no code-point-keyed last-wins map is provided.
     pub fn parameter(&self, index: usize) -> Option<CodePointRef<'_>> {
-        self.parameters.get(index).map(|entry| CodePointRef {
-            code_point: entry.code_point,
-            bytes: &self.logical_raw().expose()[entry.range.clone()],
-        })
+        self.storage
+            .parameters
+            .get(index)
+            .map(|entry| CodePointRef {
+                code_point: entry.code_point,
+                bytes: &self.logical_raw().expose()[entry.range.clone()],
+            })
     }
     /// Borrow all entries in wire order without copying payload bytes.
     pub fn parameters(&self) -> impl ExactSizeIterator<Item = CodePointRef<'_>> + '_ {
-        self.parameters.iter().map(|entry| CodePointRef {
+        self.storage.parameters.iter().map(|entry| CodePointRef {
             code_point: entry.code_point,
             bytes: &self.logical_raw().expose()[entry.range.clone()],
         })
@@ -631,7 +650,8 @@ impl ReplyEnvelope {
         index: usize,
         work: &mut OperationWork<'_>,
     ) -> Result<Option<RawRegion>> {
-        self.parameters
+        self.storage
+            .parameters
             .get(index)
             .map(|entry| {
                 self.logical_raw()
@@ -639,9 +659,25 @@ impl ReplyEnvelope {
             })
             .transpose()
     }
-    /// Inspect the envelope/native-index charge, separate from its shared raw view/backing.
+    /// Inspect shared validation/index/control retention, excluding body views and this handle.
+    /// Every share reports the same charge; the ledger pays it once until the final owner drops.
     pub fn index_charge(&self) -> u64 {
+        self.storage.lease.charged_bytes()
+    }
+    /// Inspect this independently admitted handle's charge, separate from shared validation storage.
+    pub fn handle_charge(&self) -> u64 {
         self.lease.charged_bytes()
+    }
+    /// Retain one already validated reply without copying its bodies/index or expanding RLE again.
+    /// Current physical/expanded/index caps apply before the original ledger admits another handle.
+    pub fn try_share(&self, work: &mut OperationWork<'_>) -> Result<Self> {
+        self.check_current_limits(work)?;
+        charge(work, size_of::<Self>())?;
+        let lease = self.storage.raw.ledger().lease(size_of::<Self>(), 1)?;
+        Ok(Self {
+            storage: Arc::clone(&self.storage),
+            lease,
+        })
     }
 }
 
@@ -700,6 +736,77 @@ mod rle_tests {
     use super::*;
     use crate::database::limits::{DatabaseLimits, ENTRY_BYTES, WorkBudget};
     #[test]
+    fn sharing_rechecks_spare_expanded_and_index_capacity_before_charging() {
+        let limits = DatabaseLimits::default();
+        let ledger = RetainedLedger::new(&limits);
+        let mut session = WorkBudget::new(limits.clone());
+        let mut execution = session.execution();
+        let mut work = execution.operation(&mut session).unwrap();
+        let mut bytes = vec![0u8; 56];
+        bytes[..4].copy_from_slice(&56u32.to_be_bytes());
+        bytes[6..8].copy_from_slice(&[0xe0, 4]);
+        bytes[16..20].copy_from_slice(&[0, 20, 0x28, 0]);
+        bytes[24] = 0x80;
+        bytes[40..50].copy_from_slice(&[0, 0, 0, 16, 0x38, 0x32, 0, 0, 0, 6]);
+        bytes[50..].copy_from_slice(&[0, 0, 0, 6, 0x7f, 0xfe]);
+        let raw = RawRegion::from_owned(RawBackingKind::Frame, bytes, &ledger, &mut work).unwrap();
+        let mut envelope =
+            ReplyEnvelope::parse_with_compression(&raw, ReplyCompression::Rle, &mut work).unwrap();
+        let storage = Arc::get_mut(&mut envelope.storage).unwrap();
+        let logical_length = storage.expanded.as_ref().unwrap().len();
+        // Trusted fixture construction retains valid bytes/ranges while independently enlarging
+        // and paying both capacities; a length-only check cannot reject either policy below.
+        let mut expanded = Vec::with_capacity(logical_length + 128);
+        expanded.extend_from_slice(storage.expanded.as_ref().unwrap().expose());
+        storage.expanded = Some(
+            RawRegion::from_owned(RawBackingKind::Expanded, expanded, &ledger, &mut work).unwrap(),
+        );
+        assert!(storage.expanded.as_ref().unwrap().backing_capacity() > logical_length);
+        let count = storage.parameters.len();
+        let old_capacity = storage.parameters.capacity();
+        storage.parameters.reserve_exact(8);
+        let extra = (storage.parameters.capacity() - old_capacity)
+            .checked_mul(size_of::<ParameterIndex>())
+            .unwrap();
+        storage.lease.grow(extra).unwrap();
+        charge(&mut work, extra).unwrap();
+        assert!(storage.parameters.capacity() > count);
+        let before = ledger.used().unwrap();
+        for resource in [Resource::ExpandedBytes, Resource::LogicalCodepoints] {
+            let mut settings = limits.settings();
+            if resource == Resource::ExpandedBytes {
+                for dependent in [
+                    Resource::ExpandedBytes,
+                    Resource::RowBytes,
+                    Resource::ValueBytes,
+                    Resource::ChunkBytes,
+                ] {
+                    settings.set(dependent, logical_length as u64);
+                }
+            } else {
+                settings.set(Resource::LogicalCodepoints, count as u64);
+            }
+            let mut current = WorkBudget::new(DatabaseLimits::new(settings).unwrap());
+            let mut current_execution = current.execution();
+            let mut current_work = current_execution.operation(&mut current).unwrap();
+            assert_eq!(
+                envelope.try_share(&mut current_work).unwrap_err().kind(),
+                Kind::Limit
+            );
+            assert_eq!(current_work.used(), (1, 0));
+            assert_eq!(ledger.used().unwrap(), before);
+        }
+        let share = envelope.try_share(&mut work).unwrap();
+        assert_eq!(share.parameter_count(), count);
+        drop(share);
+        drop(envelope);
+        drop(raw);
+        assert_eq!(
+            ledger.used().unwrap(),
+            (crate::database::limits::LEDGER_BYTES, 0)
+        );
+    }
+    #[test]
     fn expanded_envelope_inline_and_actual_index_capacity_are_independently_paid() {
         let limits = DatabaseLimits::default();
         let ledger = RetainedLedger::new(&limits);
@@ -717,8 +824,9 @@ mod rle_tests {
         let before = ledger.used().unwrap();
         let envelope =
             ReplyEnvelope::parse_with_compression(&raw, ReplyCompression::Rle, &mut work).unwrap();
-        let expected = (size_of::<ReplyEnvelope>()
-            + envelope.parameters.capacity() * size_of::<ParameterIndex>())
+        let expected = (size_of::<ReplyStorage>()
+            + REPLY_ARC_CONTROL_BYTES
+            + envelope.storage.parameters.capacity() * size_of::<ParameterIndex>())
             as u64
             + ENTRY_BYTES;
         assert_eq!(envelope.index_charge(), expected);
@@ -726,13 +834,37 @@ mod rle_tests {
         assert_eq!(
             ledger.used().unwrap(),
             (
-                before.0 + expanded.0 + expanded.1 + envelope.raw().charges().1 + expected,
-                before.1 + 4
+                before.0
+                    + expanded.0
+                    + expanded.1
+                    + envelope.raw().charges().1
+                    + expected
+                    + envelope.handle_charge(),
+                before.1 + 5
             )
         );
         assert_eq!(envelope.parameter_count(), 1);
         assert_eq!(envelope.parameter(0).unwrap().code_point(), 0x7ffe);
+        let share = envelope.try_share(&mut work).unwrap();
+        assert!(Arc::ptr_eq(&envelope.storage, &share.storage));
+        assert_eq!(
+            envelope.storage.parameters.as_ptr(),
+            share.storage.parameters.as_ptr()
+        );
+        let retained = ledger.used().unwrap();
+        assert_eq!(
+            retained.0,
+            before.0
+                + expanded.0
+                + expanded.1
+                + envelope.raw().charges().1
+                + expected
+                + 2 * envelope.handle_charge()
+        );
         drop(envelope);
+        assert_eq!(share.parameter(0).unwrap().code_point(), 0x7ffe);
+        assert!(ledger.used().unwrap().0 > before.0);
+        drop(share);
         assert_eq!(ledger.used().unwrap(), before);
     }
 }

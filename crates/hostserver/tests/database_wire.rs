@@ -367,17 +367,19 @@ fn envelope_index_raw_and_retained_records_drop_independently_and_do_not_count_r
         let envelope = ReplyEnvelope::parse(&raw, work).unwrap();
         let view = envelope.raw().charges().1;
         let index = envelope.index_charge();
+        let handle = envelope.handle_charge();
+        assert_eq!(handle, size_of::<ReplyEnvelope>() as u64 + ENTRY_BYTES);
         assert_eq!(work.used().1, 1);
         assert_eq!(
             ledger.used().unwrap(),
-            (LEDGER_BYTES + backing + root + view + index, 4)
+            (LEDGER_BYTES + backing + root + view + index + handle, 5)
         );
         let record = envelope.retain_parameter(0, work).unwrap().unwrap();
         let retained = record.charges().1;
         drop(raw);
         assert_eq!(
             ledger.used().unwrap(),
-            (LEDGER_BYTES + backing + view + index + retained, 4)
+            (LEDGER_BYTES + backing + view + index + handle + retained, 5)
         );
         drop(envelope);
         assert_eq!(
