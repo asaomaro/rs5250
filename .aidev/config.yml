@@ -1,4 +1,4 @@
-# 新しい製品経路はRust単独HTTPとnative TauriをNode無しPATHで検証する
+# 新しい製品経路は設定保存先を開くRust単独HTTPとnative TauriをNode無しPATHで検証する
 smokeCommands:
   - python3 scripts/native-smoke.py
   - /usr/bin/env PATH=/no-node-runtime target/debug/examples/pcml_native

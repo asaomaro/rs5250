@@ -34,7 +34,7 @@ LinuxとWindowsのネイティブビルドで、合成入力と各OSの一時デ
       対象: `crates/server/src/{arguments,lib,main}.rs`、`crates/desktop/src/main.rs` — research F3/A2、design「ディスクと起動」
       依存: T4
       AC: AC1, AC4, AC5
-- [ ] T6: 両OSの実行入口、公開手順、通常smoke、T13に引き継ぐ契約と制約を揃える
+- [x] T6: 両OSの実行入口、公開手順、通常smoke、T13に引き継ぐ契約と制約を揃える
       対象: `README.md`、新規 `docs/reference/native-settings-state.md`、`.aidev/config.yml`、`scripts/native-smoke.py`、`scripts/windows-smoke.ps1` — research A2/A4、design「受け入れ基準との対応」
       依存: T5
       AC: AC1, AC4, AC5

@@ -1,0 +1,35 @@
+{
+  "platform": "linux",
+  "launch_cases": [
+    {
+      "scenario": "standalone",
+      "no_node_path": true,
+      "http_contracts": true,
+      "settings_opened": true
+    },
+    {
+      "scenario": "signal-exit",
+      "native_gui": true,
+      "no_node_path": true,
+      "settings_opened": true
+    },
+    {
+      "scenario": "window-close",
+      "native_gui": true,
+      "no_node_path": true,
+      "settings_opened": true
+    },
+    {
+      "scenario": "early-exit",
+      "native_gui": true,
+      "no_node_path": true,
+      "settings_opened": false
+    },
+    {
+      "scenario": "missing-assets",
+      "native_gui": true,
+      "no_node_path": true,
+      "settings_opened": false
+    }
+  ]
+}

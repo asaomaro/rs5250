@@ -1,0 +1,40 @@
+{
+  "platform": "windows",
+  "launch_cases": [
+    {
+      "scenario": "standalone",
+      "stop": "forced",
+      "native_windows": true,
+      "settings_opened": true,
+      "no_node_path": true
+    },
+    {
+      "scenario": "native-close",
+      "stop": "normal",
+      "native_windows": true,
+      "settings_opened": true,
+      "no_node_path": true
+    },
+    {
+      "scenario": "window-close",
+      "stop": "normal",
+      "native_windows": true,
+      "settings_opened": true,
+      "no_node_path": true
+    },
+    {
+      "scenario": "early-close",
+      "stop": "normal",
+      "native_windows": true,
+      "settings_opened": false,
+      "no_node_path": true
+    },
+    {
+      "scenario": "missing-assets",
+      "stop": "normal",
+      "native_windows": true,
+      "settings_opened": false,
+      "no_node_path": true
+    }
+  ]
+}

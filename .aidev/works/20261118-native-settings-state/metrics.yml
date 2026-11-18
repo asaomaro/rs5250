@@ -32,3 +32,6 @@ events:
   - { ts: 2026-11-18T22:58:48Z, phase: coding, event: taskcheck, metrics: { stage: report, task: T4, findings: 0 } }
   - { ts: 2026-11-18T23:02:01Z, phase: coding, event: taskcheck, metrics: { stage: start, task: T5, mode: delegated } }
   - { ts: 2026-11-18T23:02:33Z, phase: coding, event: taskcheck, metrics: { stage: report, task: T5, findings: 0 } }
+  - { ts: 2026-11-18T23:05:04Z, phase: coding, event: taskcheck, metrics: { stage: start, task: T6, mode: delegated } }
+  - { ts: 2026-11-18T23:05:49Z, phase: test, event: smoke, metrics: { result: pass, exit_code: 0, commands: 8 } }
+  - { ts: 2026-11-18T23:05:58Z, phase: coding, event: taskcheck, metrics: { stage: report, task: T6, findings: 0 } }

@@ -67,7 +67,7 @@ function Start-OwnedProcess([string]$Executable, [string[]]$Arguments) {
     $start.StandardErrorEncoding = [Text.UTF8Encoding]::new($false)
     $start.Arguments = (($Arguments | ForEach-Object { Quote-NativeArgument $_ }) -join ' ')
     foreach ($name in @($start.EnvironmentVariables.Keys)) {
-        if ($name -match '^(AS400_|PUB400_|NODE_|ELECTRON_)') {
+        if ($name -match '^(AS400_|PUB400_|NODE_|ELECTRON_)' -or $name -ieq 'TS5250_STATE_KEY') {
             $start.EnvironmentVariables.Remove($name)
         }
     }
@@ -337,10 +337,11 @@ function Dispose-OwnedProcess($Child) {
     }
 }
 
-function Write-Result([string]$Scenario, [string]$StopKind) {
-    [Console]::Out.WriteLine((@{ scenario = $Scenario; native_windows = $true; no_node_path = $true; stop = $StopKind } | ConvertTo-Json -Compress))
+function Write-Result([string]$Scenario, [string]$StopKind, [bool]$SettingsOpened) {
+    [Console]::Out.WriteLine((@{ scenario = $Scenario; native_windows = $true; no_node_path = $true; stop = $StopKind; settings_opened = $SettingsOpened } | ConvertTo-Json -Compress))
 }
 
+$scratch = $null
 try {
     Assert-Check ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) 'windows_required'
     $BinaryRoot = [IO.Path]::GetFullPath($BinaryRoot)
@@ -349,16 +350,21 @@ try {
     $desktopBinary = Join-Path $BinaryRoot 'ts5250-desktop.exe'
     Assert-Check ([IO.File]::Exists($serverBinary) -and [IO.File]::Exists($desktopBinary)) 'binaries_missing'
     Assert-Check ([IO.File]::Exists((Join-Path $WebRoot 'index.html'))) 'web_root_missing'
+    $ownedRoot = Join-Path ([IO.Path]::GetTempPath()) ('ts5250-settings-smoke-' + [Guid]::NewGuid().ToString('N'))
+    Assert-Check (-not (Test-Path -LiteralPath $ownedRoot)) 'state_fixture_exists'
+    $scratch = [IO.Directory]::CreateDirectory($ownedRoot).FullName
     $script:Stage = 'standalone'
     $child = $null
     try {
-        $child = Start-OwnedProcess $serverBinary @('--web-root', $WebRoot)
+        $state = Join-Path $scratch 'server-state'
+        $child = Start-OwnedProcess $serverBinary @('--web-root', $WebRoot, '--state-dir', $state)
         $ready = Wait-Event $child 'server-ready'
+        Assert-Check ([IO.File]::Exists((Join-Path $state 'settings.lock'))) 'state_not_opened'
         Verify-Http $ready.url
         # Windows Kill is a forced stop, not evidence of graceful Ctrl+C handling.
         $child.Process.Kill()
         Wait-OwnedExit $child $false
-        Write-Result 'standalone' 'forced'
+        Write-Result 'standalone' 'forced' $true
     } finally { Dispose-OwnedProcess $child }
 
     foreach ($mode in @('native-close', 'window-close', 'early-close', 'missing-assets')) {
@@ -371,6 +377,11 @@ try {
                 Assert-Check (-not [IO.Directory]::Exists($assets) -and -not [IO.File]::Exists($assets)) 'missing_asset_fixture_exists'
             }
             $nativeArguments = @('--web-root', $assets, '--smoke-test')
+            $usesSettings = $mode -in @('native-close', 'window-close')
+            if ($usesSettings) {
+                $state = Join-Path $scratch $mode
+                $nativeArguments += @('--state-dir', $state)
+            }
             if ($mode -eq 'window-close') { $nativeArguments += '--smoke-close' }
             $child = Start-OwnedProcess $desktopBinary $nativeArguments
             if ($mode -eq 'early-close') {
@@ -381,15 +392,18 @@ try {
                 Close-OwnedWindow $child
             } else {
                 $ready = Wait-Event $child 'server-ready'
+                Assert-Check ([IO.File]::Exists((Join-Path $state 'settings.lock'))) 'state_not_opened'
                 if ($mode -eq 'native-close') { Verify-Http $ready.url }
                 $rendered = Wait-Event $child 'webview-ready'
                 Assert-Check ($rendered.foundation -and $rendered.health -and $rendered.noticeVisible) 'initial_render_mismatch'
                 if ($mode -eq 'window-close') { Wait-OwnedExit $child $true } else { Close-OwnedWindow $child }
             }
-            Write-Result $mode 'normal'
+            Write-Result $mode 'normal' $usesSettings
         } finally { Dispose-OwnedProcess $child }
     }
 } catch {
     [Console]::Error.WriteLine((@{ event = 'smoke-failed'; scenario = $script:Stage; reason = $script:FailureCode } | ConvertTo-Json -Compress))
     exit 1
+} finally {
+    if ($null -ne $scratch) { [IO.Directory]::Delete($scratch, $true) }
 }

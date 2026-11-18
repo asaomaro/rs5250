@@ -2,7 +2,7 @@
 
 RustとTauriのOS WebViewで、Node.jsを使わない端末製品を開発しています。**新規ユーザー向け**です。旧Node.js版のAPI・設定形式・TSライブラリとの互換層や初回移行処理は持ちません。必要なコンバータは別プログラムとして扱います。
 
-現在はRust HTTP/Tauriの起動基盤、base/EBCDIC/SCS、TN5250のpure wire・native画面/表示/入力、ホストサーバーのpure認証と任意client featureを実装しています。clientはsign-onと6サービスの認証付き接続、検証TLS・明示平文、期限・取消・正常終了を扱います。同じCommand会話のcommand/program/service、定義・型付きCL、非program message queue、PCMLと閉じた検証probeも実装しています。Databaseの型付きSQLをRustライブラリと専用probeから検証できます。端末Session、IFS等の業務操作、設定保存、HTTP/MCPと画面への接続機能は開発中です。
+現在はRust HTTP/Tauriの起動基盤、base/EBCDIC/SCS、TN5250のpure wire・native画面/表示/入力、ホストサーバーのpure認証と任意client featureを実装しています。clientはsign-onと6サービスの認証付き接続、検証TLS・明示平文、期限・取消・正常終了を扱います。同じCommand会話のcommand/program/service、定義・型付きCL、非program message queue、PCMLと閉じた検証probeも実装しています。Databaseの型付きSQLをRustライブラリと専用probeから検証できます。新規利用者向けの設定・秘密・個人状態をRustの保存層で扱います。端末Session、IFS等の業務操作、HTTP/MCPと画面への接続機能は開発中です。
 
 ## 起動
 
@@ -16,6 +16,8 @@ cargo run -p ts5250-desktop -- --web-root web
 サーバーは127.0.0.1のOS割当てポートを使い、URLをstderrへ通知します。固定する場合は `--port 3400` を指定します。単独サーバーはCtrl+C、Tauriはウィンドウを閉じて終了します。静的資産は信頼されたローカルのものだけを指定し、更新後は再起動してください。
 
 `GET /healthz` は `{ "status": "ok" }` を返します。未実装のAPIは404、WS/MCP入口は501です。旧版の空設定APIは提供しません。設定・秘密を元リポジトリから読み込む処理もありません。
+
+接続設定や個人状態を置く場所は `--state-dir <directory>` で指定します。単独サーバーとTauriで同じ指定を使えます。保存先は静的資産の配信範囲外に置いてください。鍵の指定と保存機能の利用範囲は手順に記載しています。 [設定・秘密・状態保存](docs/reference/native-settings-state.md)
 
 ## 検証
 

@@ -9,6 +9,7 @@ from pathlib import Path
 import queue
 import socket
 import subprocess
+import tempfile
 import threading
 import time
 from urllib.parse import urlsplit
@@ -164,19 +165,24 @@ def verify_http(url):
         assert headers['content-type'] == 'application/json'
 
 
-def standalone(web_root):
-    child = Process(ROOT / 'target/debug/ts5250-server', ['--web-root', web_root])
+def standalone(web_root, state_root):
+    child = Process(ROOT / 'target/debug/ts5250-server',
+                    ['--web-root', web_root, '--state-dir', state_root])
     try:
         ready = child.event('server-ready')
+        assert (state_root / 'settings.lock').is_file(), '保存先を開いていません'
         verify_http(ready['url'])
         child.finish()
-        return {'scenario': 'standalone', 'no_node_path': True, 'http_contracts': True}
+        return {'scenario': 'standalone', 'no_node_path': True, 'http_contracts': True,
+                'settings_opened': True}
     finally:
         child.close()
 
 
-def desktop(web_root, mode):
+def desktop(web_root, mode, state_root=None):
     arguments = ['--web-root', web_root, '--smoke-test']
+    if state_root is not None:
+        arguments.extend(['--state-dir', state_root])
     if mode == 'window-close':
         arguments.append('--smoke-close')
     child = Process(ROOT / 'target/debug/ts5250-desktop', arguments)
@@ -190,12 +196,15 @@ def desktop(web_root, mode):
             child.finish()
         else:
             ready = child.event('server-ready')
+            if state_root is not None:
+                assert (state_root / 'settings.lock').is_file(), '保存先を開いていません'
             if mode != 'window-close':
                 verify_http(ready['url'])
             rendered = child.event('webview-ready')
             assert all(rendered.get(key) is True for key in ('foundation', 'health', 'noticeVisible'))
             child.finish(terminate=mode != 'window-close')
-        return {'scenario': mode, 'native_gui': True, 'no_node_path': True}
+        return {'scenario': mode, 'native_gui': True, 'no_node_path': True,
+                'settings_opened': state_root is not None}
     finally:
         child.close()
 
@@ -207,15 +216,15 @@ def main():
     parser.add_argument('--web-root', type=Path, default=ROOT / 'web')
     parser.add_argument('--server-only', action='store_true')
     args = parser.parse_args()
-    print(json.dumps(standalone(args.web_root)), flush=True)
-    if not args.server_only:
-        assert os.environ.get('DISPLAY') or os.environ.get('WAYLAND_DISPLAY'), 'GUI表示環境が必要です'
-        for mode in ('signal-exit', 'window-close', 'early-exit'):
-            print(json.dumps(desktop(args.web_root, mode)), flush=True)
-        # テスト自身で作った存在しないpathだけを使い、利用者の設定へ触れない。
-        import tempfile
-        with tempfile.TemporaryDirectory(prefix='ts5250-native-smoke-') as directory:
-            print(json.dumps(desktop(Path(directory) / 'missing', 'missing-assets')), flush=True)
+    with tempfile.TemporaryDirectory(prefix='ts5250-native-smoke-') as directory:
+        scratch = Path(directory)
+        print(json.dumps(standalone(args.web_root, scratch / 'server-state')), flush=True)
+        if not args.server_only:
+            assert os.environ.get('DISPLAY') or os.environ.get('WAYLAND_DISPLAY'), 'GUI表示環境が必要です'
+            for mode in ('signal-exit', 'window-close'):
+                print(json.dumps(desktop(args.web_root, mode, scratch / mode)), flush=True)
+            print(json.dumps(desktop(args.web_root, 'early-exit')), flush=True)
+            print(json.dumps(desktop(scratch / 'missing', 'missing-assets')), flush=True)
 
 
 if __name__ == '__main__':

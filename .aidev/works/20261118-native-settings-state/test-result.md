@@ -29,3 +29,9 @@ Linuxのserver全ターゲット25件、Windowsネイティブ24件が通過し�
 Linuxのserver・desktop全ターゲット29件、Windowsネイティブ28件が通過しました。実行ファイルは不正な鍵を固定診断で拒否し、秘密を診断に出さず、書き込み用のルートも作りません。正常起動中のロックと終了時の解放、静的資産配下の保存先の拒否、共通引数を確認しました。Clippy、fmt、独立点検を確認しました。
 
 静的資産配下を許す変更と終了時にロックを解放しない変更を試験で検出し、完全に復元しました。証跡は `verification/t5-linux.json`、`verification/t5-windows.json`、`verification/t5-mutations.json` です。
+
+## T6. 公開手順と実行ファイルの起動
+
+Linuxは専用Xvfbでaidev smokeの8コマンドが通過し、Windowsネイティブの起動確認は5ケースが通過しました。両OSともNode.jsをPATHから外し、単独サーバーとTauriの成功3ケースは別々の合成保存先を実際に使用しました。Windowsでは親に設定した試験用の無効な鍵を引き継がないことも確認しました。Windows単独サーバーの停止はこの手順では強制、Tauriは正常です。
+
+公開手順と対象範囲をREADMEと参照文書に反映し、独立点検は指摘0件でした。証跡は `verification/t6-linux.json` と `verification/t6-windows.json` です。
