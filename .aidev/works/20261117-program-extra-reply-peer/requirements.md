@@ -26,9 +26,9 @@ Nodeや外部依存を追加しない。有限byte/時間の観測とし、実�
 
 ## 完了条件 (受け入れ基準)
 
-- [ ] AC1: 同じ次要求の全prefix（0byteから全長）とEOF/reset/abort/broken pipe、fragmented readを有界な合成入力で検証でき、許容閉鎖だけが成功する
-- [ ] AC2: 不正な要求識別/相関、宣言長の下限/上限違反、宣言長を越えたbyte、期限/未閉鎖が拒否される。観測器は有限範囲だけを読む
-- [ ] AC3: Linux/Windowsの実compiled Program probe契約試験とNode無し再実行が成功し、既存PossiblySent/correlation_mismatch/close非試行/再接続禁止のassertionを保持する
+- [x] AC1: 同じ次要求の全prefix（0byteから全長）とEOF/reset/abort/broken pipe、fragmented readを有界な合成入力で検証でき、許容閉鎖だけが成功する
+- [x] AC2: 不正な要求識別/相関、宣言長の下限/上限違反、宣言長を越えたbyte、期限/未閉鎖が拒否される。観測器は有限範囲だけを読む
+- [x] AC3: Linux/Windowsの実compiled Program probe契約試験とNode無し再実行が成功し、既存PossiblySent/correlation_mismatch/close非試行/再接続禁止のassertionを保持する
 
 ## 未確定事項 / 確認したいこと
 

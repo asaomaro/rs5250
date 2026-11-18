@@ -22,3 +22,9 @@
 - 証拠: verification/task-{linux,windows}.json、mutations.json。最終Linux/WindowsでProgram契約24とNode無し24、client examplesとclippy成功。8意味変異はruntime失敗、完全復元を確認した。初稿Windows lint失敗を別receiptへ残した
 - 決定: T1完了をチェックし、strict/明示stage/秘密scan/local commit成功とclean確認の後cross/正式coding承認へ進む。formal testはfull Linux package回帰とworkspace起動確認を追加し、Windowsの同snapshot24/Node無し24をscopeに適した証拠として再用する
 - 影響: test-only補正でありnative SQL/実機/Windows GUIの完了を意味しない。T2はstashのまま保持、補正workを正式review/deliverした後に復元する
+
+## D5: 正式test/reviewを通過しlocal deliver後にT2を再開する
+
+- 証拠: test-result.mdとverification。Linux全hostserver372/522/doc24、両OSProgram24/Node無し24、workspace/SCS/examplesとprivate Xvfb smoke5成功。正式reviewはrootの要件/価値/規約判断と独立正確性/保守性点検で指摘0
+- 決定: ローカルfeature/native-server-foundation上のtask commit2c21a62と工程commitで着地する。remote/他branch/外部ticketは無いためdefault branch既着地の比較は不可、事後記録モードではない。push/PRはユーザー指定の全移行完了まで行わず、人間のPRレビューは未実施とする
+- 影響: deliver承認を同じ工程commitへ含め、strict/明示stage/秘密scan/commitとclean確認後、stash c038c4dのT2差分をapplyしaidev useで元子へ戻す。T2のWindows全package失敗を補正workの成功で閉じない

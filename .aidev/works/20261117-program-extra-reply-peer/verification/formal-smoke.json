@@ -1,0 +1,14 @@
+{
+  "scope": "Existing foundation/Program/SCS launch on private Xvfb at snapshot2c21a62; no live/SQL/Windows GUI claim",
+  "snapshot": "2c21a62",
+  "exit": 0,
+  "commands": 5,
+  "foundation_scenarios": 5,
+  "nodefree_foundation": true,
+  "program_self_check_network": false,
+  "synthetic_python_tests": 21,
+  "scs_cases": 4,
+  "scs_steps": 85,
+  "scs_font_candidates_per_case": 7,
+  "display_ownership": "private Xvfb terminated and waited by runner"
+}

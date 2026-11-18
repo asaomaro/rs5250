@@ -1,0 +1,41 @@
+{
+  "scope": "formal full Linux hostserver package at product/test commit2c21a62; no live/SQL/Windows GUI claim",
+  "snapshot": "2c21a62",
+  "stages": [
+    {
+      "stage": "build",
+      "exit": 0
+    },
+    {
+      "stage": "default",
+      "exit": 0,
+      "binaries": 51,
+      "passed": 372,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "client",
+      "exit": 0,
+      "binaries": 53,
+      "passed": 522,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "clippy",
+      "exit": 0
+    },
+    {
+      "stage": "doc",
+      "exit": 0,
+      "binaries": 1,
+      "passed": 24,
+      "failed": 0,
+      "ignored": 0
+    }
+  ],
+  "workspace_build_exit": 0,
+  "scs_examples_build_exit": 0,
+  "fmt_exit": 0
+}
