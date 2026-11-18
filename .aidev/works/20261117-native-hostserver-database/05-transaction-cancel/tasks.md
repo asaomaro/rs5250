@@ -50,7 +50,7 @@ transactionの設定と資源寿命を固定してから、境界要求とauto-c
       対象: `client/{connection,database/mod,database/exchange,database/error}.rs`、T5の制御権限とT6のgate、`database/{attributes,request}.rs::StatementRequest::cancel` — 親research F6/F26/F48、architecture C7
       依存: T5, T6
       AC: AC1, AC5, AC6
-- [ ] T8: 対象の先着返信、cancelの先着／遅延返信、送信前後の失敗・破棄と部分writeをbarrier付きpeerで反証する。既存業務入口の寿命検査と、06・親へ渡す取消の証拠と未確認範囲を揃える
+- [x] T8: 対象の先着返信、cancelの先着／遅延返信、送信前後の失敗・破棄と部分writeをbarrier付きpeerで反証する。既存業務入口の寿命検査と、06・親へ渡す取消の証拠と未確認範囲を揃える
       対象: `client/database/{execute_tests,fetch_tests,cleanup_tests}.rs`、T6/T7のgateとcontrol peer、`client/connection.rs` の既存loopback補助 — 親research F21/F26/F48、architecture C7
       依存: T3, T4, T6, T7
       AC: AC2, AC5, AC6, AC7

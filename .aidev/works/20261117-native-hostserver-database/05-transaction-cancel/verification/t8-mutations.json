@@ -1,0 +1,38 @@
+[
+  {
+    "mutation": "cancel_write_does_not_recheck_target",
+    "test": "original_reply_during_control_setup_refuses_late_cancel_and_preserves_reuse",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "target_sends_followup_after_poison",
+    "test": "cancelling_during_descriptor_setup_preserves_its_reply_and_blocks_execute_write",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "drop_discards_poison_from_partial_cancel",
+    "test": "partial_cancel_write_then_timeout_or_drop_still_retires_the_original_connection",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "fresh_deadline_after_control_setup",
+    "test": "cancel_reply_wait_uses_the_deadline_that_started_before_setup",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "endjob_failure_reported_as_clean_close",
+    "test": "acknowledged_cancel_survives_a_partial_endjob_write",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "locator_read_starts_while_gate_leased",
+    "test": "busy_lob_and_text_paths_preserve_the_locator_and_poison_closes_before_free",
+    "runtime_failure": true,
+    "source_restored": true
+  }
+]

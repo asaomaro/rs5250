@@ -2,6 +2,8 @@
 //! AS400JDBCConnectionImpl takes the job from SQL server attributes only at functional level 5+
 //! and sends cancellation through a separate connection (parent research F6/F26/F48).
 mod control;
+#[cfg(test)]
+mod races;
 pub use control::{CancelFailure, CancelOutcome, CancelReceipt, ControlCloseOutcome};
 
 use super::{
@@ -155,7 +157,7 @@ mod tests {
     use std::net::Ipv4Addr;
     use tokio::{io::AsyncWriteExt, net::TcpStream};
 
-    async fn open_target(
+    pub(super) async fn open_target(
         context: Arc<PreparedContext>,
         version: &'static str,
         job: [u8; JOB_BYTES],
@@ -172,7 +174,7 @@ mod tests {
         let (connection, mut peer) = connected_as(
             0x0007_0500,
             512,
-            false,
+            None,
             Service::Database,
             Ipv4Addr::LOCALHOST.into(),
             context,
@@ -245,7 +247,7 @@ mod tests {
             ),
         ] {
             let (control, mut peer) =
-                connected_as(0x0007_0500, 512, false, service, addr, control_context).await;
+                connected_as(0x0007_0500, 512, None, service, addr, control_context).await;
             match (target.authorize_control(control, 256), expected) {
                 (Ok(owner), None) => {
                     assert_eq!(owner.effective_frame_cap, 256);
@@ -304,7 +306,7 @@ mod tests {
         host.await.unwrap();
     }
 
-    fn reserve_epoch(db: &Database) -> OperationEpochGuard {
+    pub(super) fn reserve_epoch(db: &Database) -> OperationEpochGuard {
         let mut budget = WorkBudget::new(DatabaseLimits::default());
         let mut counter = budget.execution();
         db.cancel_target
@@ -594,7 +596,7 @@ mod tests {
             let (control, mut control_peer) = connected_as(
                 0x0007_0500,
                 512,
-                false,
+                None,
                 Service::Database,
                 Ipv4Addr::LOCALHOST.into(),
                 context,
@@ -703,7 +705,7 @@ mod tests {
         let (control, mut control_peer) = connected_as(
             0x0007_0500,
             512,
-            false,
+            None,
             Service::Database,
             Ipv4Addr::LOCALHOST.into(),
             context,

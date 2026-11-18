@@ -65,3 +65,14 @@ LinuxとWindowsネイティブMSVCでhostserver default各544件、client各856�
 同じClientで認証済みの別Database接続を使い、0x1f80の初期属性を確認してから0x1818を一度だけ送信しました。CP3826に、初回の対象属性に含まれたCCSIDと元の26バイトを渡すことを検査しました。受理応答ではCancelRequested、制御接続のEndJobと終了状態、元SQLはそれぞれ独立です。取消拒否は確認済みの設定と診断を保持します。設定段階の拒否と、EndJobを含む全5フレームの予算不足では、取消は送信せず元の接続を維持しました。
 
 独立点検R1の1件は、送信前に未使用の認証応答を解放して修正しました。R2は指摘0件です。7変異の実行時失敗と完全復元を確認しました。証跡は `verification/t7-linux.json`、`verification/t7-windows.json`、`verification/t7-mutations.json` です。TCP相手を同期しての競合・部分送信の検証はT8、実ホストでの中断の有無は未確認です。
+
+
+## T8. 応答順序と部分送信
+
+LinuxとWindowsネイティブMSVCでhostserver default各544件、client各865件、ドキュメント各49件とclientドキュメント各70件が成功しました。Node.jsの無いPATHで各OSのclientテスト62本、865件を直接実行しました。client examples、Clippy、fmt checkも成功しました。
+
+2本の所有TCP接続と同期barrierで、設定中の元SQL完了と破棄、先着と遅延の両応答順、制御futureの設定中破棄、取消の部分書き込みと期限切れ・破棄、受理後のEndJobの部分書き込みを確認しました。制御設定後に元のSQLが完了済みなら取消は未送信で終わり、lease解放後に同じstatementを続けられました。部分送信の後も元の結果を返し、対象socketは閉じました。descriptor応答は保持し、続く実行送信は抑止しました。設定に時間を使った場合、取消応答待ちは同じ開始時の期限で終了しました。
+
+LOB長さ・読み取り・書き込み・truncate・明示解放、テキスト読取りが制御lease中に要求を送らず、解放後に元のlocatorを使えることを確認しました。取消送信開始後の再利用拒否は、元の接続のEOFを観測して検証しました。送信直前の再照合、対象の後続送信、部分送信後の状態、絶対期限、EndJobの結果、LOBの入口の6変異が実行時に失敗しました。ソースは完全復元済みです。証跡は `verification/t8-linux.json`、`verification/t8-windows.json`、`verification/t8-mutations.json` です。独立点検は指摘0件です。
+
+06と親の実機検証に向けて、元のSQL結果、制御へのCancelRequested、制御ソケット終了を個別に観測する契約を引き継ぎます。Source同等の要求形式と有界なnative loopbackを確認しました。実ホストでの中断・副作用の有無、logged表のrollbackによる復元は未確認です。F59で処理結果が不明になった操作は再実行しません。

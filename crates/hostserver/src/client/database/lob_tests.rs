@@ -17,7 +17,7 @@ use crate::{
 use std::{num::NonZeroU32, time::Duration};
 use tokio::{io::AsyncWriteExt, net::TcpStream};
 
-fn descriptor(fields_by_type: &[(u16, u16, i32)]) -> Vec<u8> {
+pub(super) fn descriptor(fields_by_type: &[(u16, u16, i32)]) -> Vec<u8> {
     let mut bytes = fields(&vec![0xf0; fields_by_type.len()]);
     for (index, &(sql_type, ccsid, hint)) in fields_by_type.iter().enumerate() {
         let at = 16 + index * 64;

@@ -22,7 +22,7 @@ pub(super) async fn connected(
     connected_as(
         version,
         frame_cap,
-        stall,
+        stall.then_some(8),
         Service::Database,
         std::net::Ipv4Addr::LOCALHOST.into(),
         std::sync::Arc::new(super::super::PreparedContext),
@@ -33,7 +33,7 @@ pub(super) async fn connected(
 pub(super) async fn connected_as(
     version: u32,
     frame_cap: usize,
-    stall: bool,
+    stall_after: Option<usize>,
     service: Service,
     peer_addr: std::net::IpAddr,
     context: std::sync::Arc<super::super::PreparedContext>,
@@ -63,8 +63,8 @@ pub(super) async fn connected_as(
         service.server_id(),
         WireLimits::new(frame_cap, 64, 64).unwrap(),
     );
-    if stall {
-        framed.test_stall_write_after(8);
+    if let Some(bytes) = stall_after {
+        framed.test_stall_write_after(bytes);
     }
     (
         Connection::new(

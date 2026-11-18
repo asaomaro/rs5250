@@ -64,3 +64,11 @@ CHECK: ok
 FINDINGS: 0
 
 不要な認証応答の解放後、専用接続の固定所有、制御IO、送信段階の照合、診断と終了の状態を再点検しました。
+
+
+### T8 R1
+
+CHECK: ok
+FINDINGS: 0
+
+対象と制御のpeer同期、先着・遅延とdrop、frameの部分write、期限、各接続の終了と後続SQL／LOB入口を独立点検しました。
