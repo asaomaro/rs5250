@@ -533,12 +533,10 @@ pub(super) fn diagnostic_failure(
     )
 }
 
-/// Execute consumers inspect business evidence only after all metadata and output spans validate.
-/// Source facts: AS400JDBCStatement.commonExecute and DBBaseReplyDS.parse (parent research F65).
-pub(super) async fn execution_reply<'a>(
+/// Receive one SQL frame and preserve its verified evidence before operation-specific checks.
+pub(super) async fn receive_diagnostic_reply<'a>(
     mut exchange: crate::client::connection::Exchange<'a>,
     policy: StatementReplyPolicy,
-    descriptor: bool,
     ledger: &RetainedLedger,
     work: &mut OperationWork<'_>,
 ) -> std::result::Result<StatementReply<'a>, DatabaseFailure> {
@@ -591,6 +589,23 @@ pub(super) async fn execution_reply<'a>(
             .with_uninterpreted(envelope));
         }
     };
+    Ok(StatementReply {
+        exchange,
+        diagnostics,
+    })
+}
+
+/// Execute consumers inspect business evidence only after all metadata and output spans validate.
+/// Source facts: AS400JDBCStatement.commonExecute and DBBaseReplyDS.parse (parent research F65).
+pub(super) async fn execution_reply<'a>(
+    exchange: crate::client::connection::Exchange<'a>,
+    policy: StatementReplyPolicy,
+    descriptor: bool,
+    ledger: &RetainedLedger,
+    work: &mut OperationWork<'_>,
+) -> std::result::Result<StatementReply<'a>, DatabaseFailure> {
+    let reply = receive_diagnostic_reply(exchange, policy, ledger, work).await?;
+    let envelope = reply.diagnostics.envelope();
     let admission = (|| -> Result<()> {
         work.charge(u64::try_from(envelope.parameter_count()).map_err(|_| Kind::Overflow)?)?;
         for cp in envelope.parameters() {
@@ -625,11 +640,8 @@ pub(super) async fn execution_reply<'a>(
             error.kind(),
             policy.stage,
             policy.completed,
-            diagnostics,
+            reply.diagnostics,
         ));
     }
-    Ok(StatementReply {
-        exchange,
-        diagnostics,
-    })
+    Ok(reply)
 }

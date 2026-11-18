@@ -29,3 +29,10 @@ T6のcleanupが結線されるまで含め、未確認locatorを理由なく消�
 実行返信が入力LOCの定義を含む場合は準備時の型、方向、領域、handle hint、最大長と照合する。新たな入力権限は発行しない。R1以前の入力LOCの一律拒否を変更し、同一定義を受け入れる。相違した返信は診断とmetadataを保持して閉じる。この条件は変更されたhandleや別形式の実機応答を受理できることまでは示さない。出力markerのLOC拒否はD33の境界を適用する。
 
 取得行のLOCは、その行を検証したCursorOperationGuardに一時計画を所有させる。候補と空slot、保持領域、tokenを同じ実execution内で全件検査した後、返信の意味・期限・socket取得の終了を確認してから登録する。途中失敗は読み取り済み行と診断を保持し、新規権限を公開しない。通常EOFで維持する権限と、CursorClosedの行の操作不能を区別する。
+
+
+## D5. 現在長と取得した範囲を照合する
+
+0x1816は単独長さ取得でも明示長さ要求を使用する。JDLobLocator.getLength／retrieveData、DBBaseReplyDS.parse と F15／F17／F60を根拠とする。入力はstatementのmarker、出力は実resultのcolumn番号とexecution workを使用する。LOBのwire種別をmetaで確定してからBytes／GraphicUnitsを選び、短いDATAを単独でEOFへ解釈しない。DATAの要求数、位置、現在長を照合し、残りがあるときの0進行を拒否する。
+
+構造と診断の受信を既存SQLの入口と共有する。LOBのCP集合・重複・単位・範囲はLOB応答側で検査する。確認済みreplyのbodyおよび診断は同じbackingを保持する。Sourceの長さselectorの推測やoffsetのclampは行わず、実機の全形式に受け入れを一般化しない。

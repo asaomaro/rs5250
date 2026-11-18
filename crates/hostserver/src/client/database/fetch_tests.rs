@@ -223,8 +223,6 @@ async fn every_terminal_pair_retains_final_rows_null_mapping_unsupported_and_raw
 
 #[tokio::test]
 async fn output_locators_follow_their_rows_through_later_fetch_eof_and_close() {
-    use super::registry::locators::LocatorTokenRef;
-
     let mut columns = fields(&[0xf0; 3]);
     for column in 0..3 {
         let at = 16 + column * 64;
@@ -276,7 +274,7 @@ async fn output_locators_follow_their_rows_through_later_fetch_eof_and_close() {
         let wire = database
             .registry
             .resources
-            .locator_context(LocatorTokenRef::Output(token), &mut operation)
+            .locator_context(LobTokenRef::Output(token), &mut operation)
             .unwrap();
         assert_eq!(*wire.target.handle, expected);
         assert_eq!(wire.target.statement.handle.get(), 1);
@@ -297,7 +295,7 @@ async fn output_locators_follow_their_rows_through_later_fetch_eof_and_close() {
         let error = database
             .registry
             .resources
-            .locator_context(LocatorTokenRef::Output(token), &mut operation)
+            .locator_context(LobTokenRef::Output(token), &mut operation)
             .err()
             .expect("result close invalidated its token");
         assert_eq!(error.kind(), Kind::StaleResource);

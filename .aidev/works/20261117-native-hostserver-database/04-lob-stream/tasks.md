@@ -37,7 +37,7 @@ ACの参照元は親の `../requirements.md`。各タスクの試験は変更と
       対象: `client/database/{lob,execute,fetch,registry}.rs`、pure `database/{binding,format,row}.rs` — 親research F24/F25/F31/F33/F56/F57/F60、architecture C4/C6
       依存: T2
       AC: AC1, AC3, AC4, AC6
-- [ ] T4: LOCの長さと有界readを結線する。unit、実body、位置、現在長と終端を検査し、取得済み診断と有界bytesを保持する
+- [x] T4: LOCの長さと有界readを結線する。unit、実body、位置、現在長と終端を検査し、取得済み診断と有界bytesを保持する
       対象: `client/database/{lob,registry,exchange}.rs`、`database/lob.rs::{LobRequest,LobReply}` — 親research F15/F17/F20/F60、architecture C6
       依存: T3
       AC: AC3, AC4, AC6

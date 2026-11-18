@@ -1,0 +1,68 @@
+[
+  {
+    "mutation": "dbc_lob_uses_byte_units",
+    "test": "length_and_chunks_preserve_units_short_reads_and_the_actual_execution_budget",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "output_work_uses_control_counter",
+    "test": "length_and_chunks_preserve_units_short_reads_and_the_actual_execution_budget",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "allow_zero_requested_read",
+    "test": "length_and_chunks_preserve_units_short_reads_and_the_actual_execution_budget",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "treat_short_read_as_end",
+    "test": "length_and_chunks_preserve_units_short_reads_and_the_actual_execution_budget",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "ignore_requested_count",
+    "test": "invalid_or_uncertain_lob_replies_never_return_data_and_keep_diagnostics",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "ignore_current_range_end",
+    "test": "invalid_or_uncertain_lob_replies_never_return_data_and_keep_diagnostics",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "allow_zero_progress_before_end",
+    "test": "invalid_or_uncertain_lob_replies_never_return_data_and_keep_diagnostics",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "accept_extra_data_for_length",
+    "test": "length_only_rejects_unrequested_data",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "accept_duplicate_current_length",
+    "test": "invalid_or_uncertain_lob_replies_never_return_data_and_keep_diagnostics",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "accept_unknown_codepoint",
+    "test": "invalid_or_uncertain_lob_replies_never_return_data_and_keep_diagnostics",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "lose_validated_diagnostics_on_failure",
+    "test": "invalid_or_uncertain_lob_replies_never_return_data_and_keep_diagnostics",
+    "runtime_failure": true,
+    "source_restored": true
+  }
+]

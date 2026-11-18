@@ -1,13 +1,15 @@
 //! Locator lookups check the live statement/result chain before lending wire context.
 //! Parent lifetimes and the known/unknown cleanup boundary come from Database research F30/F31/F33.
-use super::{Key, RegistryOperation, RemoteState, Resources, Slots, Token, charge};
+use super::{
+    CounterLease, Key, Registry, RegistryOperation, RemoteState, Resources, Slots, Token, charge,
+};
 use crate::{
-    client::database::{InputLobToken, OutputLobToken},
+    client::database::{InputLobToken, LobTokenRef, OutputLobToken},
     database::{
         binding::InputLocatorWire,
         error::{DatabaseErrorKind as Kind, Result},
         format::{DescriptorRole, LocatorKind, LocatorMetadata, MarkerDirection},
-        limits::{OperationWork, Resource, RetainedLedger, RetentionLease},
+        limits::{OperationWork, Resource, RetainedLedger, RetentionLease, WorkBudget},
         lob::LobTarget,
         request::{StatementTarget, WireHandle},
         row::{DecodedCellRef, RowBatch},
@@ -37,22 +39,6 @@ pub(super) struct Locator {
     value: LocatorValue,
     state: RemoteState,
     _lease: RetentionLease,
-}
-
-/// Common mechanics can borrow either capability without making them interchangeable.
-#[derive(Clone, Copy)]
-pub(in crate::client::database) enum LocatorTokenRef<'a> {
-    Input(&'a InputLobToken),
-    Output(&'a OutputLobToken),
-}
-
-impl<'a> LocatorTokenRef<'a> {
-    fn token(self) -> &'a Token {
-        match self {
-            Self::Input(token) => &token.inner,
-            Self::Output(token) => &token.inner,
-        }
-    }
 }
 
 pub(in crate::client::database) struct LocatorContext<'a> {
@@ -121,6 +107,34 @@ pub(super) struct OutputPlan {
     output: OutputLocators,
 }
 
+impl Registry {
+    /// Output LOB work belongs to the actual execution that received its result row.
+    pub(in crate::client::database) fn prepare_lob_operation<'a, T>(
+        &'a mut self,
+        token: LobTokenRef<'_>,
+        session: &mut WorkBudget,
+        prepare: impl for<'r, 'w> FnOnce(LocatorContext<'r>, &mut OperationWork<'w>) -> Result<T>,
+    ) -> Result<(CounterLease<'a>, T)> {
+        let key = self.resources.locator_key(token)?;
+        let locator = self.resources.locator_slots()?.get(key)?;
+        let mut lease = match locator.origin {
+            Origin::Input { .. } => self.counters.control.lease()?,
+            Origin::Output { result, .. } => {
+                let (execution, _) = self.resources.live_locator_result(result)?;
+                self.counters
+                    .executions
+                    .take(&self.resources.identity, execution)?
+            }
+        };
+        let prepared = {
+            let mut operation = lease.operation(session)?;
+            let context = self.resources.locator_context(token, &mut operation)?;
+            prepare(context, operation.work())?
+        };
+        Ok((lease, prepared))
+    }
+}
+
 impl Resources {
     /// Use only the input marker's admitted descriptor as the source of the host handle.
     pub(in crate::client::database) fn input_from_metadata(
@@ -158,7 +172,7 @@ impl Resources {
     ) -> Result<InputLocatorWire<'_>> {
         work.check_affinity(&self.affinity)?;
         work.charge(1)?;
-        let key = self.locator_key(LocatorTokenRef::Input(input))?;
+        let key = self.locator_key(LobTokenRef::Input(input))?;
         let statement = self.key(&statement.inner)?;
         let entry = self.locator_slots()?.get(key)?;
         if entry.statement != statement
@@ -415,12 +429,12 @@ impl Resources {
         Ok(token)
     }
 
-    fn locator_key(&self, token: LocatorTokenRef<'_>) -> Result<Key> {
+    fn locator_key(&self, token: LobTokenRef<'_>) -> Result<Key> {
         let key = self.key(token.token())?;
         if !matches!(
             (token, self.locator_slots()?.get(key)?.origin),
-            (LocatorTokenRef::Input(_), Origin::Input { .. })
-                | (LocatorTokenRef::Output(_), Origin::Output { .. })
+            (LobTokenRef::Input(_), Origin::Input { .. })
+                | (LobTokenRef::Output(_), Origin::Output { .. })
         ) {
             return Err(Kind::WrongOwner.into());
         }
@@ -453,7 +467,7 @@ impl Resources {
     /// Borrow the signed handle and checked statement/column context without detaching authority.
     pub(in crate::client::database) fn locator_context(
         &self,
-        token: LocatorTokenRef<'_>,
+        token: LobTokenRef<'_>,
         operation: &mut RegistryOperation<'_, '_>,
     ) -> Result<LocatorContext<'_>> {
         self.admit(operation)?;
@@ -498,7 +512,7 @@ impl Resources {
     /// First mark a pending free; a failed or dropped exchange must retain the slot.
     pub(in crate::client::database) fn locator_free_attempted(
         &mut self,
-        token: LocatorTokenRef<'_>,
+        token: LobTokenRef<'_>,
         operation: &mut RegistryOperation<'_, '_>,
     ) -> Result<()> {
         operation.control(&self.identity)?;
@@ -512,7 +526,7 @@ impl Resources {
     /// Only the consumer of the matching complete free acknowledgement may reclaim this slot.
     pub(in crate::client::database) fn locator_free_acknowledged(
         &mut self,
-        token: LocatorTokenRef<'_>,
+        token: LobTokenRef<'_>,
         operation: &mut RegistryOperation<'_, '_>,
     ) -> Result<()> {
         self.admit(operation)?;

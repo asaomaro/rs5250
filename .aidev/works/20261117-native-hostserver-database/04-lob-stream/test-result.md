@@ -48,3 +48,16 @@ LinuxとWindowsネイティブMSVCのhostserver全ターゲットでdefault各54
 11件の意味変異は対象回帰の実行時失敗を確認し、元ソースへ完全復元してから最終行列を実行しました。証跡は `verification/t3-linux.json`、`verification/t3-windows.json`、`verification/t3-mutations.json` です。
 
 実ホストのLOB読み書き・自由なhandle変更、結果のリモート解放、write前後のtransactionは後続です。ここで検証したhost応答は所有したループバックによるものです。
+
+
+## T4. Locatorの長さと有界読み取り
+
+Linux・WindowsネイティブMSVCのhostserver全ターゲット、default各544件、client各822件が成功しました。defaultドキュメント各49件、clientドキュメント各69件も成功しました。各OSでビルド済みclient 62本、822件をNode.js無しのPATHから直接実行しました。client examples、Clippy、fmt checkも成功し、失敗・ignored 0件です。
+
+入力locatorの0x1816はcolumn無し、結果locatorは元のcolumnを1始まりのwire番号で送ります。BLOB/CLOBのbyte、DBCLOBの2byte単位、i32を超える64bit長さ報告と有界chunkを検査しました。UTF-8の途中で分かれたバイトを変換せず保持し、返信で要求した長さ未満でも、次位置が現在長に達するまで継続します。終了時の空DataとData欠落は実長と位置が一致する場合に通過し、元の返信所有者と同じbody backingを参照することをポインターで検証しました。
+
+別Database・失効したresult・不一致のunit・ゼロ要求・signed32範囲外・byte cap超過は送信前に拒否しました。重複/未知CP、欠落/不正長、要求以上のData、現在長を越すData、終了前の進行0、長さ照会への非空Dataを診断保持と物理閉鎖付きで拒否しました。送信をpeerで確認した後の期限とfuture破棄も物理閉鎖を確認しました。結果の読み取りは実execution workへ加算されます。既知SQL拒否と未知状態を診断から区別し、無条件の再送は行いません。
+
+独立点検は指摘0件です。単位、実executionカウンター、要求・現在長・進行、短readの終端、長さ照会、CPの重複/未知と診断保持の11変異を回帰の実行時失敗で捕捉し、完全復元後に行列を実行しました。証跡は `verification/t4-linux.json`、`verification/t4-windows.json`、`verification/t4-mutations.json` です。
+
+これはループバックでの通常検証です。書き込み/切り詰め、freeとtransaction、逐次TextReader、実ホストとWindows SCSのフォーカスは未確認または後続です。

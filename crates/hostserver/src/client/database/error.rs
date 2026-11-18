@@ -24,6 +24,8 @@ pub enum DatabaseStage {
     CreateRpb,
     Prepare,
     CreateInputLob,
+    LobLength,
+    LobRead,
     ExecuteInput,
     Descriptor,
     Execute,

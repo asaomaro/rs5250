@@ -5,6 +5,8 @@ pub(super) mod exchange;
 mod execute;
 mod fetch;
 mod lob;
+#[cfg(test)]
+mod lob_tests;
 mod options;
 mod registry;
 mod result;
@@ -22,7 +24,7 @@ pub use execute::{
     PartialExecution, PendingOperation, StatementBinding, UpdateCount,
 };
 pub use fetch::{FetchBatch, FetchFailure, FetchState, NextResult, PendingFetch, ResultCell};
-pub use lob::{InputLobToken, OutputLobToken};
+pub use lob::{InputLobToken, LobLengthResult, LobReadResult, LobTokenRef, OutputLobToken};
 pub use options::DatabaseOptions;
 pub use result::{ExecutionToken, ResultToken};
 pub use statement::StatementToken;

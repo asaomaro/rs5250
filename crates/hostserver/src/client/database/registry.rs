@@ -337,6 +337,16 @@ impl ControlCounter {
     )
 )]
 impl ExecutionCounters {
+    #[cfg(test)]
+    pub(super) fn work_for_test(&self, token: &ExecutionToken) -> u64 {
+        self.slots[token.inner.key.slot]
+            .value
+            .as_ref()
+            .expect("unleased execution counter")
+            .used()
+            .0
+    }
+
     /// Initialize fixed counter destinations under the same constructor operation and ledger.
     fn new(
         count: usize,
@@ -3252,11 +3262,12 @@ fn charge(work: &mut OperationWork<'_>, amount: usize) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::client::database::LobTokenRef;
     use crate::database::{
         format::LocatorKind,
         limits::{ENTRY_BYTES, LEDGER_BYTES},
     };
-    use locators::{LocatorTokenRef, LocatorValue};
+    use locators::LocatorValue;
     use zeroize::Zeroizing;
 
     fn setup_limits(limits: DatabaseLimits) -> (RetainedLedger, WorkBudget, Registry) {
@@ -3584,8 +3595,8 @@ mod tests {
             r.register_input_locator(&other_statement, 0, locator_value(-9), op)
         })
         .unwrap();
-        let input_ref = LocatorTokenRef::Input(&input);
-        let output_ref = LocatorTokenRef::Output(&output);
+        let input_ref = LobTokenRef::Input(&input);
+        let output_ref = LobTokenRef::Output(&output);
         with_execution(&mut registry, &mut session, &other_execution, |r, op| {
             error(r.locator_context(output_ref, op), Kind::WrongOwner);
             Ok(())
@@ -3606,15 +3617,14 @@ mod tests {
             assert_eq!(input_context.kind, LocatorKind::Blob);
             assert_eq!(input_context.ccsid, 65535);
             assert_eq!(input_context.maximum, Some(100));
-            let other_context =
-                r.locator_context(LocatorTokenRef::Input(&independent_input), op)?;
+            let other_context = r.locator_context(LobTokenRef::Input(&independent_input), op)?;
             assert_eq!(*other_context.target.handle, -9);
             assert_eq!(other_context.target.statement.handle.get(), 2);
             let wrong_direction = InputLobToken {
                 inner: r.token(output.inner.key, op.work())?,
             };
             error(
-                r.locator_context(LocatorTokenRef::Input(&wrong_direction), op),
+                r.locator_context(LobTokenRef::Input(&wrong_direction), op),
                 Kind::WrongOwner,
             );
             // Ordinary EOF updates progress but retains the result and the output handle.
@@ -3661,7 +3671,7 @@ mod tests {
                 before.1 + 3
             )
         );
-        let first_ref = LocatorTokenRef::Input(&first);
+        let first_ref = LobTokenRef::Input(&first);
         let second = control(&mut registry, &mut session, |r, op| {
             error(
                 r.register_input_locator(&statement, 0, locator_value(2), op),
@@ -3770,7 +3780,7 @@ mod tests {
             r.reclaim_statement(&statement, op)?;
             assert_eq!(r.free_id(op.work())?, 2);
             error(
-                r.locator_context(LocatorTokenRef::Input(&locator), op),
+                r.locator_context(LobTokenRef::Input(&locator), op),
                 Kind::StaleResource,
             );
             Ok(locator)
@@ -3796,7 +3806,7 @@ mod tests {
         slots.values[token.inner.key.slot].generation = u64::MAX;
         control(&mut registry, &mut session, |r, op| {
             error(
-                r.locator_free_attempted(LocatorTokenRef::Input(&token), op),
+                r.locator_free_attempted(LobTokenRef::Input(&token), op),
                 Kind::Overflow,
             );
             Ok(())

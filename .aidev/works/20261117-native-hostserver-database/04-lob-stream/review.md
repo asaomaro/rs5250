@@ -28,3 +28,11 @@ CHECK: ok
 FINDINGS: 0
 
 R1の指摘に対する同一入力定義の受容、不一致時にdiagとmetadataを保持する閉鎖、出力marker境界を確認しました。
+
+
+### T4 R1
+
+CHECK: ok
+FINDINGS: 0
+
+送信前の所有元・unit・cap、同じ絶対期限と実execution、同じ返信backing、現在長と要求・本体を照合する終端、診断保持と閉鎖を独立点検しました。
