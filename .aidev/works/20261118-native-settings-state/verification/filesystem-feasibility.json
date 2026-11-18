@@ -1,0 +1,7 @@
+{
+  "toolchain": "1.100.0",
+  "linux": {"fresh_runs": 2, "process_lock": true, "same_directory_replace": true, "old_open_reader": true, "file_sync": true},
+  "windows": {"fresh_runs": 2, "process_lock": true, "same_directory_replace": true, "old_open_reader": true, "file_sync": true, "native_msvc": true, "node_tools_available": false},
+  "data": "fixed synthetic",
+  "abrupt_power_loss_verified": false
+}
