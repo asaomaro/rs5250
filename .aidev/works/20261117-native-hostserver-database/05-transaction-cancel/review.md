@@ -16,3 +16,11 @@ FINDINGS: 0
 ### T2 R2
 
 - [must] 応答判定の復元範囲に旧CleanupOwnerが入って型が二重定義になった。旧定義だけを除き、元の応答判定と新ownerの実行・予算保持をコンパイルと回帰で確認する — 根拠: client/database/cleanup.rs::CleanupOwner [conv:-]
+
+
+### T3 R1
+
+CHECK: ok
+FINDINGS: 0
+
+既存のcleanupを全体事前検査と同じ期限・作業予算へ結線したこと、commit／rollbackの応答と先行解放証拠の保持、送信後の不明時閉鎖を独立点検しました。

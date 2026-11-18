@@ -94,6 +94,9 @@ impl CleanupFailure {
     pub fn partial(&self) -> Option<&CleanupReport> {
         self.partial.as_ref()
     }
+    pub(super) fn into_parts(self) -> (DatabaseFailure, Option<CleanupReport>) {
+        (self.failure, self.partial)
+    }
 }
 /// EndJob/shutdown establishes only local closure; remote job termination has no acknowledgement.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -271,12 +274,12 @@ impl Database {
 }
 
 pub(super) struct CleanupOwner<'a> {
-    framed: &'a mut FramedConnection,
-    guard: CleanupGuard<'a>,
-    session: &'a mut WorkBudget,
-    ledger: &'a RetainedLedger,
-    server_ccsid: u16,
-    compression: crate::database::attributes::CompressionMode,
+    pub(super) framed: &'a mut FramedConnection,
+    pub(super) guard: CleanupGuard<'a>,
+    pub(super) session: &'a mut WorkBudget,
+    pub(super) ledger: &'a RetainedLedger,
+    pub(super) server_ccsid: u16,
+    pub(super) compression: crate::database::attributes::CompressionMode,
 }
 
 impl CleanupOwner<'_> {

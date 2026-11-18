@@ -17,3 +17,10 @@ JDTransactionManager.getCommitModeとF5/F38の条件を根拠に、自動コミ�
 既存の全資源選択で確認前のLOC、result、必要な親資源を列挙し、後続要求の送受信枠も最初の送信前に計上する。cleanupを済ませても実operationのleaseを保持し、次の境界要求に同じ枠を使える構造にした。通常のcleanupは後続枠0で既存のscope、応答判定、部分診断、世代回収、物理閉鎖を保つ。
 
 T3では未確認のprepared再利用を避けるため、境界前に確認できる全資源の解放を使い、callerへ再prepareが必要な件数を返す。小さな上限で全体が入らなければ手順を自動分割せず、未送信の結果を返す。
+
+
+## D4. 境界の肯定応答を完了証拠にし、先行解放を保持する
+
+JDTransactionManager.commit／rollbackとF11/F21/F48から、0x1807／0x1808とhold無しのcontrol要求を用いる。境界のフレームと返却ownerを、最初のcleanupを送る前に入場させる。cleanupと境界の送受信・応答解釈に同じ絶対期限とoperationを使う。
+
+再利用を実証した条件が無いため、確認できるprepared資源も境界前に解放し、確定後は再prepareの必要数をcleanupのreceiptから確認できる。途中失敗は最新要求の診断と先行応答を保持し、当該接続を閉じる。肯定応答は明示境界要求が受け付けられた証拠で、行内容の観測は別の検証に委ねる。

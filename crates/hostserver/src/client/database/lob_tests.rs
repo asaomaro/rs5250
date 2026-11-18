@@ -75,7 +75,7 @@ fn cap(batch: &FetchBatch, column: usize) -> LobTokenRef<'_> {
     LobTokenRef::Output(token)
 }
 
-async fn output_database() -> (Database, Execution, FetchBatch, TcpStream) {
+pub(super) async fn output_database() -> (Database, Execution, FetchBatch, TcpStream) {
     let columns = descriptor(&[(961, 65535, 0)]);
     let (mut db, _statement, execution, mut peer) = query(options(), columns).await;
     let result = execution.current_result().unwrap();

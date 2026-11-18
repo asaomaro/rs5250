@@ -594,7 +594,7 @@ pub(super) async fn receive_diagnostic_reply<'a>(
 pub(super) async fn execution_reply<'a>(
     exchange: crate::client::connection::Exchange<'a>,
     policy: StatementReplyPolicy,
-    descriptor: bool,
+    diagnostics_only: bool,
     ledger: &RetainedLedger,
     work: &mut OperationWork<'_>,
 ) -> std::result::Result<StatementReply<'a>, DatabaseFailure> {
@@ -606,7 +606,7 @@ pub(super) async fn execution_reply<'a>(
             if matches!(cp.code_point(), 0x3801..=0x3803 | 0x3807) {
                 continue;
             }
-            if descriptor
+            if diagnostics_only
                 || !matches!(
                     cp.code_point(),
                     0x3805

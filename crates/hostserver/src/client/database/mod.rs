@@ -11,6 +11,9 @@ mod options;
 mod registry;
 mod result;
 mod statement;
+mod transaction;
+#[cfg(test)]
+mod transaction_tests;
 
 pub use cleanup::{
     CleanupFailure, CleanupKind, CleanupReport, CleanupStepRef, CleanupStepState, LocalCloseOutcome,
@@ -31,6 +34,7 @@ pub use lob::{
 pub use options::{DatabaseOptions, TransactionOptions};
 pub use result::{ExecutionToken, ResultToken};
 pub use statement::StatementToken;
+pub use transaction::{InvalidatedByTransaction, TransactionFailure, TransactionReceipt};
 
 use crate::database::error::{DatabaseErrorKind, Result};
 use std::{fmt, time::Duration};

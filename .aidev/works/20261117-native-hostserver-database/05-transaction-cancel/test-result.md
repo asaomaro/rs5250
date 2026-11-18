@@ -18,3 +18,14 @@ cleanupの必要フレーム4件と次の要求／返信2件を合わせて検�
 点検で実行手順の移動時に既存locator応答判定の定義が欠け、復元時に旧ownerの定義が重複したことを確認しました。両方を訂正し、応答判定は差分前と同一、owner定義は一箇所と確認しました。既存のKnownGone、部分結果、期限・future破棄、私有資源と接続閉鎖の回帰も成功しました。独立点検の上限2ラウンドに達したため、最終訂正後の再点検は横断点検／正式レビューへ委ねます。
 
 後続枠の計上、確定資源の回収、解放応答件数の3変異を実行時失敗で捕捉し、完全復元後に行列を実行しました。証跡は `verification/t2-linux.json`、`verification/t2-windows.json`、`verification/t2-mutations.json` です。
+
+
+## T3. 明示commitとrollback
+
+Linux・WindowsネイティブMSVCのhostserver default各544件、client各843件、ドキュメント各49件とclientドキュメント各70件が成功しました。Node.jsの無いPATHで各OSのclientテスト62本、843件を直接実行しました。client examples、Clippy、fmt checkも成功しました。
+
+TCPループバックでcommit 0x1807／rollback 0x1808のORS、control RPB、hold無しのCPを独立のliteralで照合しました。先行するlocator、cursor、statementの確認済み解放後だけに境界要求を送り、解放済みresultとLOCへの追加要求を入力前に拒否しました。全体がフレーム上限に入らなければ未送信かつReadyです。途中のcleanupが失敗したときは境界要求に進まず、先行ackと失敗側の診断を保持します。境界が拒否または不明になっても、確認済みのcleanupと境界応答を保持しました。
+
+最初の絶対期限をcleanupから境界へ引き継ぎ、遅い境界応答でTimeout、送信後のfuture破棄で実socketの閉鎖を確認しました。独立点検は指摘0件。先行順序、rollback、hold、cleanup保持、応答CP、期限の6変異を実行時失敗で捕捉し、完全復元後に行列を実行しました。証跡は `verification/t3-linux.json`、`verification/t3-windows.json`、`verification/t3-mutations.json` です。
+
+nativeの境界応答は通常検証の合成peerによる証拠です。ホストの業務データが復元されたこと、実機でのprepared再利用、動的設定変更、および取消はこのタスクの結果から断定しません。

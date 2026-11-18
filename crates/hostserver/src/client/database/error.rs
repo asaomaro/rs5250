@@ -31,6 +31,8 @@ pub enum DatabaseStage {
     LobFree,
     LobTextOpen,
     LobTextDecode,
+    Commit,
+    Rollback,
     ExecuteInput,
     Descriptor,
     Execute,

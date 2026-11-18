@@ -1,0 +1,38 @@
+[
+  {
+    "mutation": "skip_pre_boundary_cleanup",
+    "test": "hold_free_boundaries_follow_locator_cursor_and_statement_cleanup",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "replace_rollback_with_commit",
+    "test": "hold_free_boundaries_follow_locator_cursor_and_statement_cleanup",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "send_hold_enabled",
+    "test": "hold_free_boundaries_follow_locator_cursor_and_statement_cleanup",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "lose_completed_cleanup_on_boundary_failure",
+    "test": "boundary_rejection_keeps_completed_pre_boundary_cleanup",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "admit_unknown_boundary_reply_parameters",
+    "test": "boundary_rejection_keeps_completed_pre_boundary_cleanup",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "restart_absolute_deadline_at_boundary",
+    "test": "boundary_after_cleanup_keeps_the_initial_deadline_and_drop_closes_after_send",
+    "runtime_failure": true,
+    "source_restored": true
+  }
+]

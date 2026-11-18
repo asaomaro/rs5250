@@ -316,7 +316,7 @@ pub enum AdditionalSqlca {
     SecondText,
 }
 /// Transaction operations use control RPB zero and explicit hold-zero semantics.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Transaction {
     Commit,
     Rollback,

@@ -30,7 +30,7 @@ transactionの設定と資源寿命を固定してから、境界要求とauto-c
       対象: `client/database/{cleanup,registry,registry/locators}.rs`、04 D7 — 親research F11/F21/F30/F31/F33/F67、architecture C5/C6
       依存: なし
       AC: AC4, AC5, AC6
-- [ ] T3: commit／rollbackを明示hold無しで送る。先行cleanupと同じ絶対期限と予算、送信停止、部分receipt、診断、ackと不明・閉鎖をループバックで確認する
+- [x] T3: commit／rollbackを明示hold無しで送る。先行cleanupと同じ絶対期限と予算、送信停止、部分receipt、診断、ackと不明・閉鎖をループバックで確認する
       対象: `client/database/{cleanup,exchange,error}.rs`、`database/request.rs::{StatementRequest::transaction,Transaction}` — 親research F5/F21/F48、architecture C6
       依存: T1, T2
       AC: AC1, AC5, AC6
