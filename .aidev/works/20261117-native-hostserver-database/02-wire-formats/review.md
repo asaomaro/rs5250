@@ -19,3 +19,7 @@
 - T4 root oracle: 初稿のOperationWork1は初回countだけで失敗するため後続pass無課金を反証しなかった。利用可能7/27/28（初期work1を含む設定8/28/29）へ強化し、元の不正を含む18変異をrootがruntime失敗/完全復元で確認した — 根拠: D21 / verification/t4-mutations.json [conv:verify-by-mutation]
 - T4 R2: CHECK ok / FINDINGS 0。current physical cap再検査、不正stateのcount先行拒否、初期workを独立に含めた後続変換pass oracleを含む全T4差分を再点検した。rootのSource/pure/live/両OSは別証拠であり、正式60 reviewを代替しない
 - T4 root lint補正: R2後のLinux Clippyが3801/2/3 OR patternを拒否したため、同じ集合のinclusive rangeへ1行変更。R3を作らず正式60 reviewへ明示引継ぎ、初回失敗receiptを別保存し最終検証を再実行する — 根拠: D22 / verification/t4-before-lint-correction-linux.json [conv:-]
+
+- T5 R1: must1 — RequestEncodingは旧上限で作ったcanonical要求を現在のLogicalCodepoints capへ再照合せず、2CPからcap1でもplain/RLEのcount/emit/ownedが成功する。current CP数checkと拒否/出力不変oracleを追加する — 根拠: database/wire.rs::OwnedRequest::check_canonical / RequestEncoding::select / RequestPlan::encoded_len [conv:-]
+- T5 root oracle: 元logical requestはFrame capを使う契約に対し、Expanded/Row/Value/Chunk各1でPlain/RLEが成功する独立caseを追加し、candidateをpub codecへ誤再利用する変異のruntime失敗を確認した。R1件数と分離する — 根拠: D30 / verification/t5-mutations.json [conv:verify-by-mutation]
+- T5 R2: CHECK ok / FINDINGS 0。現在LogicalCodepoints上限の再検査、cap1拒否/exact2成功、Frame/Expanded分離を含む最終7file全差分を再点検した。rootは29変異runtime失敗とsource完全復元を別確認し、原典・実機・両OSも独立証拠として扱う

@@ -1,0 +1,102 @@
+{
+  "scope": "T5 SQL pure RLE/policy/shared-owner synthetic tests, including R1 CP cap and root frame-vs-expanded oracle; not native host/GUI validation",
+  "mutations": [
+    {
+      "mutation": "r1_logical_cp_cap_bypassed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "root_request_uses_unrelated_expanded_cap",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "original_canonical_frame_cap_bypassed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "bound_request_allowed_into_policy",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "compressed_frame_reencoded_as_canonical",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "frame_threshold_includes_1064",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "saving511_is_adopted",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "integer_percent9_is_adopted",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "eight_byte_pair_run_compressed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "pair_count_limit_off_by_one",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "literal_escape_not_doubled",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "encode_emit_pass_uncharged",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "decode_emit_pass_uncharged",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "request_emit_pass_uncharged",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "request_logical_count_collapsed_to_wrapper",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "reply_request_bit_lost",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "reply_mode_guessed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "vlf_silently_accepted",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "trailing_physical_wrapper_cp_ignored",
+      "exit": 101,
+      "runtime_test_failure": false
+    }
+  ],
+  "source_restored": true,
+  "instrumentation_failure": "The 19th injected mutant used unstable ExactSizeIterator::is_empty; compilation failure is not runtime counterproof. Use len()==0 and resume unchanged source from case19."
+}

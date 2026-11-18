@@ -44,8 +44,8 @@ rootはsource固定中に意味変異を直列で適用し、runtime失敗と完
       対象: 新規`database/diagnostic.rs`、T1 envelope/T2変換context — 親research A8/F3/F9/F19/F27/F32/F37、actual DBReplySQLCA/DBBaseReplyDS.parse、architecture C3
       依存: T1, T2
       AC: AC1, AC2, AC6
-- [ ] T5: escape/pair型RLEのcount/encode/decodeとrequest policy/reply envelope結線を実装する。閾値/節約条件・logical CP数を保持し、宣言長一致/全boundary/work/capacity・元rawとexpanded同時保持を検証する。old/VLFは明示Unsupportedのままにする
-      対象: 新規`database/rle.rs`、T1 wire request/replyとRawRegion — 親research A8/F4/F28/F35、actual DataStreamCompression/DBBaseRequestDS.write/DBBaseReplyDS.parse、architecture C3
+- [x] T5: escape/pair型RLEのcount/encode/decodeとrequest policy/reply envelope結線を実装する。閾値/節約条件・logical CP数を保持し、宣言長一致/全boundary/work/capacity・元rawとexpanded同時保持を検証する。old/VLFは明示Unsupportedのままにする
+      対象: 新規`database/rle.rs`/`tests/database_rle.rs`、T1 `wire.rs` request/reply/OwnedRequest、`cell.rs::RawRegion`のprecharged allocate_with核、`mod.rs`、既存`attributes.rs`/`diagnostic.rs`のcurrent physical/logical capとlogical backing参照の最小同期 — 親research A8/F4/F28/F35/F50、actual DataStreamCompression/DBBaseRequestDS.write/DBBaseReplyDS.parse、architecture C3、子decisions D24
       依存: T1, T3
       AC: AC1, AC2, AC6
 - [ ] T6: original/extended/super metadataとcolumn/marker descriptorの所有・strict mapperを実装する。型/nullable/CCSID/符号付きdimensions/offset/record strideとnames/labelsの有界raw/文字を保持し、SQLDA package/variable/arrayを通常scalarへ混ぜない

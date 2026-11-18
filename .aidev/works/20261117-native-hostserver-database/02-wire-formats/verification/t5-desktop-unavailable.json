@@ -1,0 +1,13 @@
+{
+  "scope": "Operational Windows desktop availability only; not T5 acceptance, no GUI success claimed",
+  "before": "screen_saver",
+  "method": "one WM_CLOSE to an identified screen-saver window only",
+  "target_found": true,
+  "message_accepted": true,
+  "win32_error": 0,
+  "after_500ms": "screen_saver",
+  "after_additional_read": "screen_saver",
+  "credentials_or_policy_modified": false,
+  "gui_validation_completed": false,
+  "reference": "https://learn.microsoft.com/en-us/windows/win32/api/scrnsave/nf-scrnsave-defscreensaverproc"
+}

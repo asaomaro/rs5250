@@ -1,0 +1,29 @@
+{
+  "scope": "T5 pre-R1 targeted first run; test fixture limits invalid before parser; remaining selected targets not reached",
+  "targeted_exit": 101,
+  "executed": [
+    {
+      "target": "lib",
+      "passed": 18,
+      "failed": 0
+    },
+    {
+      "target": "database_attributes",
+      "passed": 8,
+      "failed": 0
+    },
+    {
+      "target": "database_diagnostic",
+      "passed": 11,
+      "failed": 0
+    },
+    {
+      "target": "database_rle",
+      "passed": 11,
+      "failed": 1
+    }
+  ],
+  "fixture_failure": "ExpandedBytes557 left RowBytes default larger than expanded cap, so DatabaseLimits::new returned InvalidInput before RLE parse",
+  "clippy_exit": 101,
+  "clippy_failure": "chunks_exact_to_as_chunks in rle::emit_decoded; no lint suppression planned"
+}

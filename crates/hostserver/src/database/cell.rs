@@ -97,8 +97,23 @@ impl RawRegion {
         ledger: &RetainedLedger,
         work: &mut OperationWork<'_>,
     ) -> Result<Self> {
-        work.limits().check(kind.resource(), bytes.len())?;
-        let requested = backing_bytes(bytes.len())?;
+        Self::allocate_with(kind, bytes.len(), ledger, work, |storage, work| {
+            charge_work(work, bytes.len())?;
+            storage.copy_from_slice(bytes);
+            Ok(())
+        })
+    }
+    /// Sealed decoders fill one precharged allocation; no unadmitted plaintext Vec is staged first.
+    /// The closure cannot change capacity or detach the lease, and failures erase storage first.
+    pub(crate) fn allocate_with(
+        kind: RawBackingKind,
+        length: usize,
+        ledger: &RetainedLedger,
+        work: &mut OperationWork<'_>,
+        fill: impl FnOnce(&mut [u8], &mut OperationWork<'_>) -> Result<()>,
+    ) -> Result<Self> {
+        work.limits().check(kind.resource(), length)?;
+        let requested = backing_bytes(length)?;
         let mut payload_lease = ledger.lease(requested, 1)?;
         let lease = ledger.lease(size_of::<Self>(), 1)?;
         charge_work(
@@ -109,18 +124,17 @@ impl RawRegion {
         )?;
         let mut storage = Zeroizing::new(Vec::new());
         storage
-            .try_reserve_exact(bytes.len())
+            .try_reserve_exact(length)
             .map_err(|_| ErrorKind::Allocation)?;
         work.limits().check(kind.resource(), storage.capacity())?;
         let additional = storage
             .capacity()
-            .checked_sub(bytes.len())
+            .checked_sub(length)
             .ok_or(ErrorKind::Internal)?;
         payload_lease.grow(additional)?;
         charge_work(work, additional)?;
-        charge_work(work, bytes.len())?;
-        storage.resize(bytes.len(), 0);
-        storage.copy_from_slice(bytes);
+        storage.resize(length, 0);
+        fill(&mut storage, work)?;
         let backing = Arc::new(Backing {
             bytes: SecretBytes::new(std::mem::take(&mut *storage)),
             ledger: ledger.clone(),
@@ -129,7 +143,7 @@ impl RawRegion {
         });
         Ok(Self {
             backing,
-            range: 0..bytes.len(),
+            range: 0..length,
             lease,
         })
     }
@@ -510,4 +524,36 @@ impl fmt::Display for CellRef<'_> {
 /// Work uses checked native-width conversion; failed attempts do not refund admitted traversal work.
 fn charge_work(work: &mut OperationWork<'_>, bytes: usize) -> Result<()> {
     work.charge(u64::try_from(bytes).map_err(|_| ErrorKind::Overflow)?)
+}
+
+#[cfg(test)]
+mod allocation_tests {
+    use super::*;
+    use crate::database::limits::{DatabaseLimits, WorkBudget};
+    #[test]
+    fn paid_fill_failure_releases_both_backing_and_view_reservations() {
+        let limits = DatabaseLimits::default();
+        let ledger = RetainedLedger::new(&limits);
+        let mut session = WorkBudget::new(limits);
+        let mut execution = session.execution();
+        let mut work = execution.operation(&mut session).unwrap();
+        let before = ledger.used().unwrap();
+        let error = RawRegion::allocate_with(
+            RawBackingKind::Expanded,
+            128,
+            &ledger,
+            &mut work,
+            |bytes, _| {
+                assert_eq!(bytes, &[0; 128]);
+                let charged = ledger.used().unwrap();
+                assert_eq!(charged.1, before.1 + 2);
+                assert!(charged.0 >= before.0 + 128);
+                bytes.fill(0xa5);
+                Err(ErrorKind::InvalidValue.into())
+            },
+        )
+        .unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidValue);
+        assert_eq!(ledger.used().unwrap(), before);
+    }
 }

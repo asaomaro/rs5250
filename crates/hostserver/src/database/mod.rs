@@ -5,6 +5,7 @@ pub mod diagnostic;
 pub mod error;
 pub mod limits;
 pub mod request;
+pub mod rle;
 pub mod temporal;
 pub mod value;
 pub mod wire;

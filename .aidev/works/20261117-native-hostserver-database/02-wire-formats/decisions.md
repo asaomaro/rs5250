@@ -150,3 +150,59 @@
 - 記録補正: rootのscratch receipt collectorをT3から複製した際、保存先だけT3のままで一時上書きした。T3 receiptをHEAD原文とbyte同一に復元しgit diff0を確認、collectorをT4保存先へ修正して現在の実行logからT4 receiptを再生成した。コード/テスト結果は変更していない
 - 決定: R1 must2を修正しR2は0件。R2後の1行同値lint修正D22は正式60 reviewへ引き継ぎ、T4をチェックしてstrict/明示stage/秘密scan/local commit/clean後T5へ進む。R3や上限増加は作らない
 - 影響: Source pure/live2freshとnative syntheticのscopeを分け、native SQL接続・GUI・全移行の未完了を保持する。子02全9task後の正式coding/test/reviewと親統合は引き続き必要
+
+## D24: T5は課金済みcanonical requestとphysical/logical replyの所有を分ける
+
+- 根拠: 親F50のactual Source手順/bytecode/境界pure2fresh、既存OwnedRequest/RawRegion/ReplyEnvelopeと直近consumerをrootが確認した。T5 anchorだけではraw()をledger/backing/capに使う属性・診断consumerの結線先まで特定できず、想定外探索1件を追加する（T2の1件と合わせcoding終了時unplanned_lookups=2）
+- 決定: requestは既存typed builderが明示的に作る課金済み未bind OwnedRequestをborrowしたRequestEncodingでpolicy変換し、hidden plain joinや旧Node adapterを作らない。最終ownerは元ownerの同ledgerへ課金し、両ownerの同時保持を数える。plain既定/RLE optinとreply要求bitを分け、count/calleremitはheap無しのkernelを使う。元logical requestは既存Frame capを超えて圧縮で迂回させない
+- reply所有: raw()/header()/template()はphysical契約を維持し、expanded logical_raw()とCP index参照を分ける。両rawを同ownerで保持し、current capの集中checkを属性/診断のproducerへ結線、診断textはlogical backing kindを使う。headerのunknown/compression bitsを捨てず再帰dispatchを避ける。Sourceで拒否を2fresh確認したdeclared0 compressed replyはInvalidLength、codecのempty/zero-countとは分ける
+- allocation: RawRegionにcrate-private precharged allocate_with核を作りcopyと共有する。展開先のrequested/actualcapacity/native headerを予約してから短いmutable sliceだけをfillし、失敗時はpayload消去後leaseを解放する。public mutable/extractionや未課金temporary Vecを作らない
+- 影響: T5対象へ7file（新rle/test、wire/cell/mod、attributes/diagnostic最小同期）を明示しauthorを直列で進める。scope/ACは親T2のpure wireのまま、原典/OS/Cargo/fmt/変異/点検/承認/commitはrootが担う。子02全task後のcrossと正式60 reviewへT3 D17/T4 D22の後続独立確認も残す
+
+## D25: T5のSource RLE liveとnativeの検証範囲を分ける
+
+- 根拠: 親F51のactual connection送受信/属性選択とSource read-only live最終2fresh。各runのRLE要求/返信1、4000 ASCII文字の完全一致/後続定数照会/local closeを確認した。初稿metadataのbytes/characters混同は初稿receipt保存とlabel訂正後の最終2freshで解消した
+- 決定: pure kernel/wrapper契約のF50と実ホストでSourceが圧縮を使ったF51を別証拠として持つ。T5通常testはACS/Java/Node/実機へ依存させず、独立synthetic oracleで全boundary/owner/work/失敗原子性を検証する
+- 影響: native SQL/RLE実接続は06/親統合へ残す。Source local mode設定をserver能力の普遍的な保証とせず、default plain/明示policy/old-VLF UnsupportedのD24を維持する
+
+## D26: Windowsの通常saver終了通知の受理をGUI復帰と数えない
+
+- 根拠: verification/t5-desktop-unavailable.json。rootは既存の解除試行許可内で、Microsoft DefScreenSaverProc/EnumDesktopWindows文書を確認し、現在のScreen-saver desktop上で識別したsaver window1件だけへWM_CLOSEを一度送った。通知は受理/error0だったが、500ms後と追加read後もdesktopはscreen_saverだった
+- 決定: 認証・ACL・画面保護policyを変更せず、この経路を反復しない。GUIをskip/passへ変えず、既存の解除回答待ちを重ねて質問しない。独立して進められるnative pure作業を継続する
+- 影響: これはT5受入試験やWindows GUI成功の件数へ加算しない。Program親と全体移行のGUI未完了を保持し、通常desktopへ戻った証拠が得られた後に現snapshotの正式統合検証を再開する
+
+## D27: T5のtask検証はSQL全suiteと両feature/OSへ絞り、全packageは正式testで行う
+
+- 根拠: T5の変更はdatabase配下と対応するtestsのみ。RawRegion/OwnedRequest/ReplyEnvelope/DiagnosticReplyのsrc参照はdatabaseの5fileに閉じ、Program/client transportの実行経路を変えないことをrootがrgで確認した。tasksの方針は両OS default/client型検査・Node無しの独立syntheticである
+- 決定: T5はlib＋全database_*＋numeric_allocationの11integration target（計12binary）をLinux/Windowsそれぞれdefault/client/compiled Node無しで実行する。client all-targets Clippy/examples、全doc/fmtを併せて型・公開面を検査する。初回targetedとClippyをR1前に行い、通常lint修正を点検後へ持ち越さない
+- 影響: receiptはSQL library scopeを明記し、T4以前のfull package件数と混ぜない。全hostserver default/client all-targets・workspace/必要examples/smokeは子02正式testと親統合で行い、Program/TLS/GUIの受入をこのpure taskで代替しない。これは未実行のT5検証範囲の事前選択で、失敗testの選別やskipではない
+
+## D28: T5は点検前のfixture制約違反とlintを修正してからR1へ渡す
+
+- 事実: 初回targetedはlib18/属性8/診断11成功、RLE11成功/1失敗。ExpandedBytes557にRowBytes既定1MiBを残したfixtureがDatabaseLimits::newでInvalidInputとなり、RLE parserへ到達していなかった。初回client Clippyは固定2byte chunks_exact_mutをas_chunks_mutへ替える指摘で失敗した。verification/t5-initial-linux.jsonへ保持する
+- 決定: Expanded557/558の拒否/正確境界を、Row/Value/Chunk各1という整合する独立policyで検査する。emitのchunk構文も同値に修正し、lint抑制を使わない。初回不正をR1 findingsへ混ぜず、通常targeted/Clippyの成功後にR1を開始する
+- 影響: 他の選択target未到達や未実行の行列を合格としない。authorは同7file scope内の最小修正だけを行って再凍結し、rootがCargofmt/通常検査・独立点検・反証を進める
+
+## D29: T5 R1の現在LogicalCodepoints上限をpolicy変換で再検査する
+
+- 事実: Linux事前SQL行列121/160/doc34/Node無し160とClippyは成功したが、独立R1はmust1。旧policyの2CP canonical requestをLogicalCodepoints1のworkへ渡すとpolicy変換のcount/emit/ownedが成功した。CLI report1を修正前に記録した
+- 決定: trusted canonical ownerの元logical CP数を現在capと照合し、plain/RLE双方・count/emit/ownedで出力不変/retention不変を検証する。物理wrapperが1でも元logical2を上限1へ縮約しない
+- 影響: root開始済みWindows行列が終了してからauthorへ同scope修正を依頼し、Cargo中の編集を避ける。修正前の両OS結果は初稿証拠に分離し、rootが不正再導入のruntime失敗/復元後の通常行列とR2を確認するまでT5は未完了
+
+## D30: R1修正後のrequest予算分離をrootの独立oracleで補う
+
+- 根拠: D24はcanonical requestのFrame capを維持し、reply展開用Expanded capを要求へ誤適用しない契約である。初稿の通常policyは双方の上限が大きく、pub rle::encoded_lenをcandidateに誤再利用する不正を検出できない条件だった
+- 決定: R1のfindings1とは別のroot観点として、元2CP requestをFrame=actualcapacity/length、LogicalCP=2、Expanded/Row/Value/Chunk各1でPlain/RLEのcount/emit/ownedへ渡す成功oracleを同テスト内に追加する。candidate呼出しを誤ったpub entryへ変える意味変異も実行する
+- 影響: R1修正後の通常SQL default122/client161/doc34・Clippy成功を確認した。初稿121/160を修正後へ補完せず、rootは反証と復元後の両OS/Node無し、R2へ進む
+
+## D31: T5のcompile失敗をruntime反証へ数えず、29変異を確定する
+
+- 事実: rootの19番目mutantがExactSizeIterator::is_emptyという不安定APIを使い、test実行前のcompileで失敗した。これを検出成功とせず初稿receiptへ残し、prod source全復元を確認した
+- 決定: 注入側をlen()==0へ訂正し、同じ凍結sourceの既にruntime確認済み18件を保持したまま19〜29件を実行した。最終29件はすべてruntime test failureで、5対象sourceの完全復元を確認した。初稿compile失敗はverification/t5-initial-mutations.json、最終はt5-mutations.jsonで分離する
+- 影響: R1 CP上限・root要求Frame/Expanded分離・calleremit work・Source閾値/flags・原物理raw/索引/同ledger/consumer capの不正を反証した。scope外の全プロトコル網羅やnative実機/GUI合格は主張せず、R2と復元後両OS行列を別に確認する
+
+## D32: T5の両OS SQL行列を確定しlocal commit後T6へ進む
+
+- 証拠: verification/t5-{linux,windows,mutations}.json。最終SQL lib＋全database/numeric_allocationの12binaryで両OS default122/client161、Node無し各161、全doc34、client examples/all-targets Clippy、fmt成功。29意味変異はruntime test failureとsource完全復元を確認、初稿fixture/lint/compile-only mutantとR1前行列は別receiptに残した
+- 決定: R1 must1を修正しR2は0件。T5だけを完了にしてstrict/明示stage/秘密scan/local commit/clean後T6へ進む。current CP数/FrameとExpanded分離/caller出力原子性/元rawとexpandedの同ledger保持をnative契約として保つ
+- 影響: この122/161はSQL限定scopeで全package件数ではない。全hostserver default/client all-targets、workspace/必要examples/smokeは子02正式testと親統合へ残す。Source F50/F51、Windows desktop未復帰、native SQL実接続/GUI未完了を各scopeのまま保持し、coding終了時unplanned_lookups=2と正式60のT3 D17/T4 D22引継ぎを維持する

@@ -1,0 +1,37 @@
+{
+  "scope": "T5 R1 fixed SQL library/all database/numeric_allocation normal Linux before mutation execution; not final OS matrix",
+  "stages": [
+    {
+      "stage": "build",
+      "exit": 0
+    },
+    {
+      "stage": "default",
+      "exit": 0,
+      "binaries": 12,
+      "passed": 122,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "client",
+      "exit": 0,
+      "binaries": 12,
+      "passed": 161,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "clippy",
+      "exit": 0
+    },
+    {
+      "stage": "doc",
+      "exit": 0,
+      "binaries": 1,
+      "passed": 34,
+      "failed": 0,
+      "ignored": 0
+    }
+  ]
+}

@@ -69,11 +69,8 @@ impl DiagnosticReply {
         server_ccsid: u16,
         work: &mut OperationWork<'_>,
     ) -> Result<Self> {
-        // An envelope may have been admitted under a different operation policy.
-        work.limits().check(
-            physical_resource(envelope.raw().backing_kind()),
-            envelope.raw().len(),
-        )?;
+        // Both physical and logical backings may have been admitted under another policy.
+        envelope.check_current_limits(work)?;
         charge(work, envelope.parameter_count())?;
         let count = envelope
             .parameters()
@@ -162,7 +159,7 @@ impl DiagnosticReply {
             .parameter(record.parameter_index)
             .expect("validated diagnostic index")
             .expose();
-        let backing = self.envelope.raw().backing_kind();
+        let backing = self.envelope.logical_raw().backing_kind();
         Some(match record.kind {
             RecordKind::Sqlca {
                 shape,

@@ -419,3 +419,23 @@ rootはactual `DBReplySQLCA` 全getter、`DBBaseReplyDS.parse` のCP3801/2/3/7�
 - SQLCA列は複数を保存する。host class/signed RCとSQLCode/SQLSTATE/ERRD、message、主row/formatを別に保持し、SQLSTATE内容や外部文字列は暗黙format/causeへ出さない。SQLSTATEの明示変換はexact5 ASCII英大文字/数字だけをtypedとして認め、警告/EOF/実行成功の判断はconsumerへ残す
 
 `verification/source-diagnostic-layout-pure.json`は新規JVM2回、nonzero origins7/181、signed数値・ERRML・state converter・WARN5・empty跨ぎ・空message sentinel・SQLCA重複・text opaque prefixを独立入力で照合した。`verification/source-diagnostic-layout-live.json`は新規Source接続2回、認証後のRAM-only同stream tapでread-only定数正常/定数演算mapping警告/構文エラーの別経路を観測し、後続VALUES42/local closeも成功した。全観測SQLCAはpayload136、内部word136、ERRMLは20/48/8/58byteだった。raw/text/identifier/digestは保存していない。socket login/read10秒・process90秒で、途中異常なら追加runを始めないcollector。Cargo/通常テスト/GUIとの同時実行無し。処理時間やnative実行/全host版を確認したという意味ではない。
+
+### F50: RLE閾値・logical count・符号化境界をT5前に再照合する
+
+rootはactual `DataStreamCompression` の全compress/decompress overloadと内部手順、`DBBaseRequestDS` のbitmap/parameter/writeを再直読し、CFRのunstructured表示をactual bytecode `write` へ戻って照合した。compressed write後のbranch335がplain writeを飛ばすことを確認し、source表現は取り込まない。`DBBaseReplyDS.parse` のexpanded生成とheadercopyも再照合した。
+
+- escape1bは1b1bでliteral。pair recordは1b/先頭byte/次byte/u16BE countでcount×2byte。Source compressorはrun8byteをliteral候補、10byteからrecordにしcount65535で区切る。pair65536はffff record＋literal pairになる。Source array encoderのnullは「圧縮しても得にならない」で、plain byte列の不正を意味しない
+- Source decoderはcount0のno-op、pairの次byteが1bのrecordを受け付ける。firstbyte1bはescape recordへ分岐する。nativeのpure count/decodeでもchecked生成長と全入力のworkを計上し、zero countだけで宣言未達を成功にしない。empty codec入力はnativeの有界pure契約として扱い、Source reply empty wrapper成功へ拡張しない
+- requestは元frame長>1064、candidate positive、元payload（先頭40byteを除く）から512byte以上かつinteger節約率10%以上で使う。wrapper10byteの追加を引いた後の節約率に変えるとSourceと異なる。採用時CP3832のLL=compressed+10、元payload長u32は+46、圧縮dataは+50。先頭4byteだけ物理長に変え、+4..40はコピーする
+- request ORS bit00080000はcompressedのときだけ。Source compress()のboolとbit setterは別で、plain時は要求bitを除去する。reply要求bit00040000は独立して保持する。requestのtemplate+38はlogical CP数のままで、physical wrapperの1へ書き換えない。reply+38はRCの一部でありlogical countではない
+- replyのword20 bit0(VLF)、word24 highbit(dataCompressed)、explicit dataCompression14386(RLE)/1(old)の区別はF46と同じ。Source expanded生成はlengthだけ更新しheader+4..40をコピーするためcompression bitも残る。nativeは元physical rawとexpanded logical rawを別に保持し、既に展開したheaderを再度圧縮入力と推測しない。独立valid reply fixtureでもexpanded総長46への更新とunknown/compression bits・signed RCの保持を2freshで確認した。宣言payload0のwrapperはSource実parseが拒否することも2freshで確認したため、native replyもInvalidLengthにし、pure codecのzero outputと分ける。old/VLFはUnsupportedのまま
+
+`verification/source-rle-boundaries.json`はnetwork無し新規JVM2回。threshold1064/1065、savings511/512、512/5120=10%と512/5121=9%、明示plainの7caseを独立生成し、Source candidateとactual writeの採否を照合した。全case write/flush各1、logicalCP2/圧縮時physicalCP1、word24 sentinel/独立reply要求bitを確認。run10/count65535分割、zero count/第2pair byteescapeも独立literal oracleで確認した。F35のunderfill0補完と3途中切れを別に保持し、native strict lengthの成功や圧縮実ホスト/性能の証拠へ読み替えない。
+
+### F51: 原典クライアントのRLE要求と返信をread-only実機で確認する
+
+rootはactual `AS400JDBCConnectionImpl.sendAndReceive` とsetServerAttributesのcompression選択を直読した。Sourceはdata compressionを有効にしVRM条件を満たすとlocal mode14386を選び、属性compression option0を送り、会話のrequestに00080000/00040000両bitとcompress boolを設定する。これはmode設定だけでremote成功を約束する処理ではないため、実際のwireを別に観測した。
+
+`verification/source-rle-wire-live.json`は新規Source接続2fresh、data compression true/VLF false/prefetch false/extended dynamic false、fetch size1。4000個の定数ASCII文字をSQL literalとして返すread-only queryを実行し、認証・属性処理後だけ同streamのRAM tapでwireを記録した。各runはconfigured mode14386、RLE要求1/返信1を確認し、compressed flag又は要求bit、唯一wrapper LL/CP3832、正の宣言長<=1MiBを検査した。結果4000文字の完全一致と終端、後続VALUES42、local closeが成功、stderr空/exit0だった。raw/SQL本文/host識別子/digestは保存していない。socket login/read10秒、process90秒、途中異常時の別cleanup接続/反復無し。Cargo/通常test/GUIとの並行測定無しで、通信時間/圧縮性能を測った証拠ではない。
+
+初稿2freshも両方向RLE1/結果一致だったが、helperのString.lengthを示す項目名がliteral_result_bytesでwire byte長と紛らわしかった。`source-rle-wire-initial-units.json`へ初稿を保持し、helperの項目名をliteral_result_charsへ訂正して最終2freshを再取得した。4000はJava UTF16単位の長さで、全charがASCIIであることも検査した。host encoded rowのbyte長やframe長を4000と主張しない。native RLE codec/client、全host版、TLS、GUIの成功へ読み替えない。

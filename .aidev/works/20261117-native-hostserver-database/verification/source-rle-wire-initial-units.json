@@ -1,0 +1,53 @@
+{
+  "scope": "Initial Source RLE read-only runs; literal_result_bytes label represents Java String length, not wire byte length; superseded by corrected character-unit metadata",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "exit": 0,
+      "stderr_empty": true,
+      "ok": true,
+      "closed_metadata": [
+        {
+          "kind": "database_rle_wire_readonly",
+          "ok": true,
+          "configured_source_mode": 14386,
+          "literal_result_bytes": 4000,
+          "literal_result_exact": true,
+          "compressed_requests": 1,
+          "compressed_replies": 1,
+          "subsequent_constant_query": true,
+          "raw_saved": false,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "fresh_run": 2,
+      "exit": 0,
+      "stderr_empty": true,
+      "ok": true,
+      "closed_metadata": [
+        {
+          "kind": "database_rle_wire_readonly",
+          "ok": true,
+          "configured_source_mode": 14386,
+          "literal_result_bytes": 4000,
+          "literal_result_exact": true,
+          "compressed_requests": 1,
+          "compressed_replies": 1,
+          "subsequent_constant_query": true,
+          "raw_saved": false,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

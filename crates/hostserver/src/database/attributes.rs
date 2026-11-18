@@ -355,6 +355,7 @@ impl AttributeReply {
     /// Consume an already structurally validated envelope. Host class/RC remains independent;
     /// a well-formed attributes CP does not turn an error response into an acknowledged setting.
     pub fn parse(envelope: ReplyEnvelope, work: &mut OperationWork<'_>) -> Result<Self> {
+        envelope.check_current_limits(work)?;
         charge(work, envelope.parameter_count())?;
         let count = envelope
             .parameters()
