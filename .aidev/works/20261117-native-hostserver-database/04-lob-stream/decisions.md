@@ -59,3 +59,7 @@ JDLobLocator.freeとF15/F30/F31/F60を根拠に、確認したDatabase属性のV
 AS400JDBCClobLocator.getCharacterStream、ConvTableReaderとF17/F28/F60を根拠に、tokenのmetadataにあるCCSIDとwire unitで先頭から順に読む。変換結果が空でも実受信量に従い、終端はraw位置と報告現在長の一致およびdecoder carry／shiftの完結を要する。TextReaderはborrowした同一世代を各wire readで照合し、BLOB／未対応CCSIDを開かない。
 
 同じread budgetで入力の複数走査、UTF-8変換、ゼロ化する出力容量と返信診断を計上する。final測定の段階でcarryとshift状態を検査する。文字内容だけが不正な場合はreaderを失効し、検査済みrawの診断と会話を保つ。受信後の上限・期限または内部エラーは診断ありの閉鎖とし、同じsocketで後続要求を送らない。実機の全CCSIDとホスト間の差は未検証として次へ渡す。
+
+## 実装中の追加探索
+
+解放のVRMの出所を確認するためにSource接続実装の属性更新まで追いました。文字読み取りでは、CCSID 65535のbinary扱いを区別するfixtureの見直しと、出力bufferの実容量を値上限で検査する既存cell builderの調査を行いました。追加探索は3件です。

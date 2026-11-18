@@ -34,7 +34,7 @@ Set/Connection、output marker LOC、package/array/VLF/old圧縮、mixed CLOB任
       対象: 新規`client/database/{mod,options,registry,statement,result}.rs`、既存`client/{mod,bootstrap,connection,error}.rs`とphase対資産 — research A1〜A3/A7/A10/F1/F7/F16/F19/F27/F32/F37/F38、architecture C5/C6
       依存: T2
       AC: AC1, AC2, AC3, AC5, AC6
-- [ ] T4: 04-lob-stream — 同codecの逐次text decoder、LOC台帳登録/inputとoutput token、unit付き有界read/write/truncate/free・長さ/終端/寿命を結線し、全分割点/owned peer/失効の通常検証・reviewを行う
+- [x] T4: 04-lob-stream — 同codecの逐次text decoder、LOC台帳登録/inputとoutput token、unit付き有界read/write/truncate/free・長さ/終端/寿命を結線し、全分割点/owned peer/失効の通常検証・reviewを行う
       対象: 新規`crates/ebcdic/src/strict_stream.rs`、既存strict所有入口、新規`client/database/lob.rs`、pure `database/lob.rs`とregistry/row adapter — research A4/F11/F15/F17/F20/F24/F25/F28/F30/F31/F33、architecture C4〜C6
       依存: T3
       AC: AC1, AC3, AC4, AC6

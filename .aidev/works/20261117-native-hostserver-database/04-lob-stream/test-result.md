@@ -94,3 +94,68 @@ CLOBのUTF-8/SBCS/mixed EBCDICと、DBCLOBの明示UTF-16/pure DBCSを検査し�
 未完文字・未完シフトはraw応答の診断を残し、readerを終了させても別のraw照会は可能です。受信後のUTF-8出力サイズ上限超過は診断を保持して実socketを閉じ、DB所有中にpeerでEOFを観測しました。独立点検R1の1件を修正し、R2は指摘0件。8件の意味変異で実行時失敗を確認し、完全復元後に通常検証しました。証跡は `verification/t7-linux.json`、`verification/t7-windows.json`、`verification/t7-mutations.json` です。
 
 変換結果は合成peerとdecoderの証拠です。現ホストへのnative TextReader、別実機のCCSID、トランザクション境界でのLOCの継続は未確認です。
+
+
+## 子04の正式テスト
+
+| 構成 | Linux 合格 / テストバイナリー数 | Windows MSVC 合格 / テストバイナリー数 |
+|---|---:|---:|
+| workspace default / all-targets | 988 / 106 | 987 / 106 |
+| workspace client / all-targets | 1280 / 108 | 1279 / 108 |
+| hostserver defaultドキュメント | 49 / 1 | 49 / 1 |
+| コンパイル済みhostserver client・Node.js無し | 836 / 62 | 836 / 62 |
+
+オフライン固定依存のworkspace build、SCSとhostserver clientのexamples、workspace client Clippy、fmt checkも成功しました。全構成の失敗とignoredは0件です。OS間でdefault/clientのテスト名と出現回数を照合し、既存のUnix限定シンボリックリンク検証だけがLinuxに1件あります。工程の合格件数6206は両OSのdefault、client、Node.js無し再実行の合計です。検証構成間の同じケースを含みます。
+
+証跡は `verification/formal-linux.json`、`verification/formal-windows.json`、`verification/formal-platform-difference.json` です。
+
+## 受け入れ基準ごとの判定
+
+| 基準 | 子04の確認範囲 |
+|---|---|
+| AC1 | 親と種類・marker／column・世代を照合する新規Rust APIを確認。Node設定を取り込む経路は追加していません |
+| AC2 | 03のprepare／execute／next／fetchをworkspace回帰で確認。SQLの統合・実機対照は親で行います |
+| AC3 | strict変換を共有する有界なraw／textと、UTF／EBCDIC／graphic単位の条件を確認 |
+| AC4 | 入出力LOCの発行、短readと終端、入力write・truncate、free／親失効、部分失敗を合成要求とTCP peerで確認 |
+| AC5 | LOCの送信後失敗・期限・明示解放を確認。commit／rollback／取消は05へ引き継ぎます |
+| AC6 | 実容量、診断への同一backing、同じ絶対期限と操作予算、秘密を暗黙表示しない型、Node無しの再実行を確認 |
+| AC7 | 両OSの検証と既存起動を確認。native実ホストと公開検証ツールは06と親へ引き継ぎます |
+
+## 失敗の証跡
+
+この正式ラウンドでは失敗が発生していない。
+
+## 起動確認（smoke）
+
+変更はRustライブラリーAPIです。既存5本を使い、SQL probeのコマンドライン入口は06で追加します。Linuxで専用Xvfbを使いました。
+
+```text
+smoke: 20261117-native-hostserver-database/04-lob-stream
+note: 起動確認は work 全体の性質なので、記録は親 20261117-native-hostserver-database に刻みます
+$ python3 scripts/native-smoke.py
+{"scenario": "standalone", "no_node_path": true, "http_contracts": true}
+{"scenario": "signal-exit", "native_gui": true, "no_node_path": true}
+{"scenario": "window-close", "native_gui": true, "no_node_path": true}
+{"scenario": "early-exit", "native_gui": true, "no_node_path": true}
+{"scenario": "missing-assets", "native_gui": true, "no_node_path": true}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/pcml_native
+{"prepared":true,"arguments":2,"frame_bytes":71,"network":false}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_program_probe --self-check
+{"network":false,"ok":true,"pcml_programs":3,"scenario":"self_check","version":1}$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_program_live.py
+$ /usr/bin/python3 scripts/scs-html-native.py --fixture-binary target/debug/examples/scs_html_fixture
+{"ok":true,"cases":[{"ok":true,"kind":"main","steps":28,"fontCandidates":7},{"ok":true,"kind":"raw-paint","steps":22,"fontCandidates":7},{"ok":true,"kind":"width-mismatch","steps":13,"fontCandidates":7},{"ok":true,"kind":"reading-width","steps":22,"fontCandidates":7}]}
+smoke: pass (exit 0, 5 本)
+.....................
+----------------------------------------------------------------------
+Ran 21 tests in 1.651s
+
+OK
+/workspaces/ts5250-rust/scripts/scs-html-native.py:234: DeprecationWarning: WebKit2.WebView.run_javascript is deprecated
+  self.view.run_javascript(script, None, completed, None)
+/workspaces/ts5250-rust/scripts/scs-html-native.py:227: DeprecationWarning: WebKit2.WebView.run_javascript_finish is deprecated
+  response = json.loads(view.run_javascript_finish(task).get_js_value().to_string())
+```
+
+## 未検証の穴
+
+Sourceでは条件付きの実機観測があり、nativeは合成peerで検証しました。nativeの実機LOC、transactionや取消を組み合わせた寿命、Windows GUIのSCSフォーカス、macOS、IME／OS clipboard／実印刷はこの子で未確認です。自動テストのignored件数には環境範囲を加算していません。
