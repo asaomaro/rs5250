@@ -31,3 +31,12 @@
 - T6 root変異: OperationWork4だけでは後続input2pass無課金でも出力byte課金に足りず失敗し、該当mutantが生存した。初期work1を含むcap5/7/8拒否・9成功へ強化して再検証する — 根拠: D38 / verification/t6-initial-mutations.json / tests/database_format.rs::operation_work_exhaustion_during_conversion_keeps_caller_output_unchanged [conv:verify-by-mutation]
 
 - T6 R2: CHECK ok / FINDINGS 0。LOCの初回/現在cap一致、親/子参照、後続変換passとUTF8出力を反証するwork境界oracleを含む全T6差分を別contextが再点検した。24変異のruntime失敗/完全復元と両OSの実行、原典pure/liveの事実照合はrootの別証拠であり、正式60 reviewを代替しない
+
+
+- T7 R1: CHECK ok / FINDINGS 0。row owner/固定layout copy/privateLOC、role別scalar共有kernel、累積rows proxy、共有envelope actual backing/index上限とformat snapshot同期を含む差分を独立点検した。原典F54/F55とSource実機/両OS/意味変異はrootの別検証であり、正式60 reviewを代替しない
+
+- T7 root oracle: public scalar wrapperをMarkersへ変える不正と、初回DATA stride RowBytes照合を落とす不正が生存した。columns/markers差分policyとmetadataが許容される中でのDATA stride4成功/5拒否を追加し、実装不正の再導入を反証する — 根拠: D45 / verification/t7-initial-oracles.json [conv:verify-by-mutation]
+
+- T7 root変異: EOF付きrow0の値だけではEOF時row_count0を返す不正を反証できなかった。batch/blockの件数とRLE EOFの件数も独立に確認する — 根拠: D46 / verification/t7-initial-mutations.json [conv:verify-by-mutation]
+
+- T7 R2: CHECK ok / FINDINGS 0。公開Column/Marker差分、DATA strideの独立負境界、完全header後のbody欠落の優先/rows0/retention不変、EOF batch/block件数とRLE EOFを強化した全T7差分を再点検した。rootの30意味変異runtime失敗/復元と両OS/Source照合は別証拠として残し、正式60 reviewを代替しない

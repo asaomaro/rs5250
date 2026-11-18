@@ -1,0 +1,73 @@
+{
+  "scope": "Source read-only owned-RPB two-row/null fixed DATA and diagnostics; no native SQL/GUI claim",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "exit": 0,
+      "stderr_empty": true,
+      "ok": true,
+      "closed_metadata": [
+        {
+          "kind": "database_rows_readonly",
+          "ok": true,
+          "rpb_create_reply_success": true,
+          "rows": 2,
+          "columns": 2,
+          "extended_data": true,
+          "signed_null_and_nonnull_exact": true,
+          "row_stride8_exact_values": true,
+          "indicator_stride2": true,
+          "fetch_error_class": 0,
+          "fetch_return_code": 0,
+          "additional_sqlca_request_success": true,
+          "cursor_close_reply_success": true,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "direct_cleanup",
+          "creation_confirmed": true,
+          "rpb_delete_reply_success": true,
+          "remote_unknown": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "fresh_run": 2,
+      "exit": 0,
+      "stderr_empty": true,
+      "ok": true,
+      "closed_metadata": [
+        {
+          "kind": "database_rows_readonly",
+          "ok": true,
+          "rpb_create_reply_success": true,
+          "rows": 2,
+          "columns": 2,
+          "extended_data": true,
+          "signed_null_and_nonnull_exact": true,
+          "row_stride8_exact_values": true,
+          "indicator_stride2": true,
+          "fetch_error_class": 0,
+          "fetch_return_code": 0,
+          "additional_sqlca_request_success": true,
+          "cursor_close_reply_success": true,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "direct_cleanup",
+          "creation_confirmed": true,
+          "rpb_delete_reply_success": true,
+          "remote_unknown": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

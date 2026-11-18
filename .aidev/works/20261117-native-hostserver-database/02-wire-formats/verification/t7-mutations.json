@@ -1,0 +1,156 @@
+{
+  "scope": "T7 SQL row/role/LOC/cumulative-budget and paired shared-owner current-limit internal regressions; no vendor/live/GUI claim",
+  "mutations": [
+    {
+      "mutation": "public_scalar_column_policy_changed_to_markers",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "initial_data_stride_cap_bypassed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "declared_body_span_prepass_bypassed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "execution_rows_never_charged",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "execution_rows_admitted_after_conversion",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "original_data_cp_misclassified",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "indicator_table_not_before_data",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "second_row_reuses_first_data",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "second_row_reuses_first_indicators",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "zero_indicator_stride_invents_null",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "count_zero_wrongly_requires_matching_layout",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "count_zero_declared_columns_cap_bypassed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "unproven_token_equality_required",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "unproven_metadata_stride_equality_required",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "eof_hides_final_rows",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "mapping_indicator_gains_locator_handle",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "signed_locator_bits_clamped",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "dbclob_marker_locator_allowed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "markers_use_columns_cap",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "private_kernel_accepts_byte_resource",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "typed_utf8_current_extent_ignored",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "row_native_index_header_uncharged",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "rle_logical_rows_rejected_again",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "whole_backing_capacity_collapsed_to_view_length",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "initial_envelope_capacity_check_uses_only_length",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "current_envelope_capacity_check_uses_only_length",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "current_full_codepoint_index_cap_bypassed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "direct_metadata_capacity_snapshot_uses_only_length",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "direct_metadata_codepoint_snapshot_cap_bypassed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "negative_dimensions_coerced_unsigned",
+      "exit": 101,
+      "runtime_test_failure": true
+    }
+  ],
+  "source_restored": true
+}

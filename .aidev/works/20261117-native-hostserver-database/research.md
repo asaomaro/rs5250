@@ -68,9 +68,9 @@ actual `DBSQLAttributesDS`、`DBSQLRPBDS`、`DBSQLDescriptorDS`、`ConnectionImp
 
 ### F10: row formatは一種類ではなく、NULLは値領域と別
 
-actual `DBSQLDADataFormat`、`DBExtendedDataFormat`、`DBSuperExtendedDataFormat`、`DBExtendedData`をrootが開いた。SQLDAは16byte固定部＋80byte/field、extendedは16＋64/field、super extendedは16＋48/fieldとfield相対offsetのvariable情報。extendedはcount+4 u32、record size+12 u32、各fieldのtype+18 u16/length+20 u32/scale+24 u16/precision+26 u16/CCSID+28 u16（これらはformat先頭基点の第0field位置。第i fieldは各offsetにi×64を加算）であり、SQLDAとoffsetを混ぜない。
+actual `DBSQLDADataFormat`、`DBExtendedDataFormat`、`DBSuperExtendedDataFormat`、`DBExtendedData`をrootが開いた。SQLDAは16byte固定部＋80byte/field、extendedは16＋64/field、super extendedは16＋48/fieldとfield相対offsetのvariable情報。~~extendedはcount/record/length/scale/precisionをunsignedとしていた~~（F52のactual getter再確認で訂正）。extendedはcount+4 i32、record size+12 i32、各fieldのtype+18 u16/length+20 i32/scale+24 i16/precision+26 i16/CCSID+28 u16（これらはformat先頭基点の第0field位置。第i fieldは各offsetにi×64を加算）であり、SQLDAとoffsetを混ぜない。
 
-extended rowは20byte固定部の後に全row×column×indicator-sizeの領域、続いてrow data。headerはrow count+4 u32、column count+8 u16、indicator size+10 u16、row size+16 u32。indicator size0ならSource getterは0、それ以外はrow/column位置のsigned16を読む。variable-field compression有りではrow別offset表を使うため、常にrow index×row sizeで位置を決めることはできない。Sourceはallocation前のnative予算/全境界検査を保証する実装ではない。これらのnative checked算術/保持予算はdesignで定める。型・null indicatorの全意味と別経路synthetic観測は未完了。
+extended rowは20byte固定部の後に全row×column×indicator-sizeの領域、続いてrow data。~~row headerのcount/dimensionsをunsignedとしていた~~（F54で訂正）。headerはrow count+4 i32、column count+8 i16、indicator size+10 i16、row size+16 i32。indicator size0ならSource getterは0、それ以外はrow/column位置のsigned16を読む。variable-field compression有りではrow別offset表を使うため、常にrow index×row sizeで位置を決めることはできない。Sourceはallocation前のnative予算/全境界検査を保証する実装ではない。これらのnative checked算術/保持予算はdesignで定める。型・null indicatorの全意味と別経路synthetic観測は未完了。
 
 ### F11: transaction設定はlocator寿命と連動する
 
@@ -465,3 +465,30 @@ rootは原典DBBaseReplyDSの6形式CP dispatchとAS400JDBCPreparedStatementImpl
 最初のhelperはprepare bitmap8a000000を使い、marker要求00800000を付け忘れてmarker不在を検証失敗にした。初稿はsource-format-live-initial-request-bitmap.jsonへ保持し、その接続内でRPB削除ackとlocal closeを確認した。actual commonPrepareBeforeの追加bitを開き直し、helperを8a800000へ直して最終4caseを別の新規接続で取得した。初稿を製品やhostの不具合・最終成功件数に混ぜない。
 
 verification/source-format-live.jsonの全4caseはprepare reply成功、所有RPB削除reply成功、local close成功、stderr空/exit0。socket login/read10秒・process90秒、異常時は自動反復/別cleanup接続を開始せず、今回の初稿も停止後に原因を調べて修正した。資格情報/raw/SQL本文/host識別子/digestは記録しない。CargoやGUIを並行測定しておらず、性能値ではない。Sourceのwire契約の観測でありnative SQL接続・全migration・remote job終了ackの証拠にはしない。
+
+
+### F54: Original/Extended rowのsigned header・indicator全表・paddingを確認する
+
+rootはactual DBOriginalData/DBExtendedDataの全class、JDServerRow.initialize/setServerData/setRowIndex/getSQLData/isNull/isDataMappingErrorとDBBaseReplyDS.parseのdispatch/compression分岐を再直読した。F10の初期記述にあったunsigned count/dimensionsの事実主張をsigned getterへ訂正した。判断はF52/F54の原典と新観測を優先する。
+
+- Original DATA CP3806はpayload固定header14：token+0 i32bits、row count+4 i32、columns+8 i16、indicator stride+10 i16、row stride+12 i16。Extended DATA CP380eはheader20、同じ+0..10、+12..16 opaque/reserved word、row stride+16 i32。Nativeはnegative count/dimensionをusize化前に拒否し、checked演算で全spanを検査する
+- 全rows×columns×indicator strideの表がheader直後にあり、その表全体の後に全row DATAが続く。行ごとにindicator/dataを交互配置しない。indicator stride0のgetterは0、非0のgetterは各entry先頭signed16を読む。pure2freshでstride2と4のfirst signed16値とpadding保持、2rows/2columns/row stride8の全data位置を照合した。nativeは実row有りのentry幅1を隣領域から読まずInvalidLength、>=2はpaddingを保持してfirst2byteを読む
+- Sourceのcomputed getLengthはheader＋rows×（columns×indicator stride＋row stride）で、actual CP末尾のunknown tailを含めない。rawは全元配列を保持する。nativeもcomputed end<=payloadを検査しtailを保存、count0の正しいheaderとempty CP/不在を分ける。tokenとExtended reserved wordの任意bitsも正規化しない
+- JDServerRowはfield幅の累積offsetを使い、各rowの開始はDATA側のstrideで進める。setServerDataはformat token一致やrecord stride一致を要求していない。nativeは実rowが有る場合に列数一致と各field spanがDATA strideへ収まることを要求し、row paddingを残す。count0のfull headerはspanが無いため列数0/stride0も保持し、過去metadataの幅に合わせて0値を補完しない。未実証のtoken等値/形式family等値を追加しない（F19のSuper metadata＋Extended DATAも有効）。NULL/mapping/unsupported/LOCでも全spanを先に検査する
+- old/VLFの判定はenvelopeが所有する。RLE展開後も元compression flagは残るため、row consumerがそれだけでold圧縮と再判定しない。variable CP3901/arrayはfixed rowへ入れない。EOF/host RC/SQLCAは独立で、行の存在を正常statusやMoreへ変換しない
+
+verification/source-row-boundaries.jsonは新規JVM2回、origin7、両形式×indicator stride0/2/4、signed negative4項目、opaque token/reserved、computed lengthの外のtailを照合した。全host発行indicator strideや非0一般indicator意味、output marker固定rowの実機列対応、native会話/LOC能力/GUIの成功を測ったものではない。F19/F27/F44の別実機/pure証拠と分ける。
+
+
+### F55: 実機の2row×2column・NULLとExtended DATAを別経路で確認する
+
+verification/source-rows-live.jsonはrootのSource新規接続2fresh。所有RPB作成ack→read-only derived-tableの2row/2integer query prepare→open→blocking factor2でfetch→追加SQLCA取得→cursor close ack→同RPB削除ack→local closeを同会話で行った。原典gettersで2rows/2columns/Extended DATA、indicator stride2、row stride8、NULLの−1と他の0、非NULL3値と行間8byteを確認した。値・SQL本文・raw・実識別子/digestを追跡へ保存していない。
+
+両runのfetchはclass0/RC0だった。F19のhigh-level 1row終端class2/701とは条件が異なり、この2row fetchをEOFとみなさない。今回の初回2row後に追加fetchでEOFを調べたものでもない。追加SQLCAと行データを個別取得できた事実であり、全警告/同一返信SQLCAの内容やnative decoderの成功を補完しない。
+
+socket login/read10秒・process90秒、異常時に自動反復や別cleanup会話を作らない。両runはcursor close/RPB deleteのreply成功、local close、stderr空/exit0。Cargo/GUI測定無しで性能値ではない。Source/実機の固定配置の証拠で、native SQL会話・marker output・LOC寿命・remote job終了ack・GUIの成功とは分ける。
+
+
+F54補足: rootがJDServerRowCache.fetchの空block consumerを追加で直読した。SourceはDATA不在をcached0/end、DATA有りはそのgetRowCountをcachedへ取り、0rowではcolumn/strideのfield参照を行わない。独立Original/Extendedのcount0/column0/stride0 full headerも新規JVM2freshで受理を確認した（source-row-boundaries.json最終版）。nativeは空headerを空CPへ潰さず、count>0だけにmetadataとの列数/span整合を要求する。signed negative、declared column count/row strideのpolicy cap、header/CP完全境界は空でも検査する。これはpure consumer/getterの確認で、実機が常に0/0の空headerを発行するという観測ではない。
+
+F54 count0補足の最終pure2freshは、indicator stride1も0rowならentryを読まないことを含む。nativeのstep1拒否は実row有りに限定し、count0では非negativeの宣言値を保持する。negative headerと現在policy上限は引き続き検査する。

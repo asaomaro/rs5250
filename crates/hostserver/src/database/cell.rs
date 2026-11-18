@@ -187,6 +187,10 @@ impl RawRegion {
     pub(crate) fn ledger(&self) -> &RetainedLedger {
         &self.backing.ledger
     }
+    /// Sealed consumers recheck the complete shared allocation when the operation policy changes.
+    pub(crate) fn backing_capacity(&self) -> usize {
+        self.backing.bytes.capacity()
+    }
     /// Explicitly borrow raw bytes without implicit Debug/Display or serialization.
     pub fn expose(&self) -> &[u8] {
         &self.backing.bytes.expose()[self.range.clone()]
@@ -350,11 +354,35 @@ impl SqlCell {
         offset: usize,
         work: &mut OperationWork<'_>,
     ) -> Result<Self> {
+        Self::decode_with_column_resource(
+            column,
+            descriptor,
+            indicator,
+            raw,
+            offset,
+            Resource::Columns,
+            work,
+        )
+    }
+    /// Result columns and CALL markers share classification, but keep their independent count caps.
+    /// This sealed entry cannot substitute a byte resource or weaken the public column contract.
+    pub(crate) fn decode_with_column_resource(
+        column: usize,
+        descriptor: CellDescriptor,
+        indicator: i16,
+        raw: &RawRegion,
+        offset: usize,
+        column_resource: Resource,
+        work: &mut OperationWork<'_>,
+    ) -> Result<Self> {
+        if !matches!(column_resource, Resource::Columns | Resource::Markers) {
+            return Err(ErrorKind::InvalidInput.into());
+        }
         raw.checked_range(offset, descriptor.width())?;
         work.limits()
             .check(Resource::ValueBytes, descriptor.width())?;
         work.limits().check(
-            Resource::Columns,
+            column_resource,
             column.checked_add(1).ok_or(ErrorKind::Overflow)?,
         )?;
         let raw = raw.slice(offset, descriptor.width(), work)?;

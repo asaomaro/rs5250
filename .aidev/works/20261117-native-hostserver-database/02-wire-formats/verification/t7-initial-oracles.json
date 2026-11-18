@@ -1,0 +1,18 @@
+{
+  "scope": "T7 pre-R2 root oracle audit for public column-policy wrapper and initial DATA stride cap; not final acceptance",
+  "mutations": [
+    {
+      "mutation": "public_scalar_columns_changed_to_markers",
+      "exit": 0,
+      "runtime_test_failure": false,
+      "survived": true
+    },
+    {
+      "mutation": "initial_data_row_stride_cap_removed",
+      "exit": 0,
+      "runtime_test_failure": false,
+      "survived": true
+    }
+  ],
+  "source_restored": true
+}

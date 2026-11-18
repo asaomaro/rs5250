@@ -491,6 +491,11 @@ pub struct OperationWork<'a> {
     frames: u64,
 }
 impl OperationWork<'_> {
+    /// Wire row admission advances the same execution counter while this operation owns its borrow.
+    /// Failed later conversion or dropped batches do not refund rows already admitted here.
+    pub(crate) fn rows(&mut self, count: u64) -> Result<()> {
+        self.execution.rows(count)
+    }
     /// Borrow immutable policy for pure value admission without constructing a second work domain.
     pub fn limits(&self) -> &DatabaseLimits {
         &self.session.identity.limits

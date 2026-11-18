@@ -398,6 +398,10 @@ impl ReplyEnvelope {
         mode: ReplyCompression,
         work: &mut OperationWork<'_>,
     ) -> Result<Self> {
+        work.limits().check(
+            physical_resource(raw.backing_kind()),
+            raw.backing_capacity(),
+        )?;
         let limits = wire_limits(work.limits(), raw.backing_kind())?;
         charge(work, raw.len())?;
         let frame = FrameView::parse_exact(raw.expose(), limits).map_err(wire_error)?;
@@ -538,13 +542,21 @@ impl ReplyEnvelope {
     }
     /// Recheck both simultaneously retained backings when a consumer uses another operation policy.
     pub(crate) fn check_current_limits(&self, work: &OperationWork<'_>) -> Result<()> {
-        work.limits()
-            .check(physical_resource(self.raw.backing_kind()), self.raw.len())?;
+        work.limits().check(
+            physical_resource(self.raw.backing_kind()),
+            self.raw.backing_capacity(),
+        )?;
         if let Some(expanded) = &self.expanded {
             work.limits()
-                .check(Resource::ExpandedBytes, expanded.len())?;
+                .check(Resource::ExpandedBytes, expanded.backing_capacity())?;
         }
+        work.limits()
+            .check(Resource::LogicalCodepoints, self.parameters.capacity())?;
         Ok(())
+    }
+    /// Borrow only the admitted native index extent; no parameter extraction or clone is provided.
+    pub(crate) fn index_capacity(&self) -> usize {
+        self.parameters.capacity()
     }
     /// Explicitly borrow all twenty SQL-template bytes; no unknown field is discarded.
     pub fn template(&self) -> &[u8] {

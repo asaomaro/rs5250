@@ -442,25 +442,29 @@ struct PaidVec<T> {
 #[derive(Clone, Copy)]
 struct BackingPolicy {
     physical: Resource,
-    physical_length: usize,
-    expanded_length: Option<usize>,
+    physical_capacity: usize,
+    expanded_capacity: Option<usize>,
+    logical_codepoints: usize,
 }
 impl BackingPolicy {
     /// A set is only borrowed from its reply; this immutable snapshot rechecks full retained frames.
     fn new(envelope: &ReplyEnvelope) -> Self {
         Self {
             physical: physical_resource(envelope.raw().backing_kind()),
-            physical_length: envelope.raw().len(),
-            expanded_length: (envelope.logical_raw().backing_kind()
+            physical_capacity: envelope.raw().backing_capacity(),
+            expanded_capacity: (envelope.logical_raw().backing_kind()
                 == super::cell::RawBackingKind::Expanded)
-                .then(|| envelope.logical_raw().len()),
+                .then(|| envelope.logical_raw().backing_capacity()),
+            logical_codepoints: envelope.index_capacity(),
         }
     }
     fn check(self, work: &OperationWork<'_>) -> Result<()> {
-        work.limits().check(self.physical, self.physical_length)?;
-        if let Some(length) = self.expanded_length {
-            work.limits().check(Resource::ExpandedBytes, length)?;
+        work.limits().check(self.physical, self.physical_capacity)?;
+        if let Some(capacity) = self.expanded_capacity {
+            work.limits().check(Resource::ExpandedBytes, capacity)?;
         }
+        work.limits()
+            .check(Resource::LogicalCodepoints, self.logical_codepoints)?;
         Ok(())
     }
 }

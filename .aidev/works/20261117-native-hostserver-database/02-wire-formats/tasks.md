@@ -52,8 +52,8 @@ rootはsource固定中に意味変異を直列で適用し、runtime失敗と完
       対象: 新規`database/format.rs`と必要時`format/{parse,mapping,text,supplemental}.rs`、`tests/database_format.rs`/`mod.rs`、01`ValueDescriptor/CellDescriptor/NativeScalarMetadata`、T1/T2/T5 — 親research F10/F14/F17/F22/F23/F28/F29/F34/F39/F40/F52、actual DBOriginalDataFormat/DBExtendedDataFormat/DBSuperExtendedDataFormat/SQLDataFactory/DBExtendedColumnDescriptors/DBColumnDescriptorsDataFormat、architecture C4、子decisions D33
       依存: T1, T2, T5
       AC: AC1, AC2, AC3, AC6
-- [ ] T7: original/extended rowのchecked indicator/data領域と有界row batchをmetadataへ結線する。-1/-2/他signed値、empty/EOF同梱行、unknownの安全span、zero-based column/region-relative offsetを守り、LOCをprivate wire記録としてscalarと区別する
-      対象: 新規`database/row.rs`、必要最小private locator記録、T6 DescriptorSet、01`RawRegion/SqlCell/SqlCells` — 親research F10/F17/F19/F27/F28/F31/F44、actual DBOriginalData/DBExtendedData/JDServerRow、architecture C4
+- [x] T7: original/extended rowのchecked indicator/data領域と有界row batchをmetadataへ結線する。-1/-2/他signed値、empty/EOF同梱行、unknownの安全span、zero-based column/region-relative offsetを守り、LOCをprivate wire記録としてscalarと区別する
+      対象: 新規`database/row.rs`と必要時row配下、`tests/database_row.rs`/`mod.rs`、必要最小private locator記録、T6 DescriptorSet、01`RawRegion/SqlCell`、`cell.rs`のColumns/Markers共有kernelとprivate backing capacity、`limits.rs`のOperationWork累積rows proxy、`wire.rs`のactual backing/CP index現在cap admissionと`format.rs`のsnapshot最小同期 — 親research F10/F17/F18/F19/F27/F28/F31/F44/F54、actual DBOriginalData/DBExtendedData/JDServerRow/JDServerRowCache、architecture C4、子decisions D41
       依存: T1, T5, T6
       AC: AC1, AC2, AC3, AC4, AC6
 - [ ] T8: marker descriptor/方向とnative入力からoriginal/extended parameter rowをcount/emitするpure契約を実装する。NULL/default/unassigned/output予約とscalar値を別扱いし、nullable/個数/width/型/予算を送信前検査、失敗時出力全不変を検証する。input LOCはprivate wire seam、output marker LOCは明示Unsupportedとする

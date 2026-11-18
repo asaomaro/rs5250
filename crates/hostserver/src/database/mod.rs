@@ -7,6 +7,7 @@ pub mod format;
 pub mod limits;
 pub mod request;
 pub mod rle;
+pub mod row;
 pub mod temporal;
 pub mod value;
 pub mod wire;

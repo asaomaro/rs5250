@@ -263,3 +263,64 @@
 - 証拠: verification/t6-{linux,windows,mutations}.json。Linux/WindowsのSQL lib＋全database/numeric_allocation13binaryはdefault154/client193、Node無し各193、全doc38、client examples/all-targets Clippy、fmt成功。失敗・ignore0。R1 must1/should1の修正後、R2は0件。24意味変異はruntime失敗と全source復元を確認した
 - 決定: T6だけを完了とし、strict/明示stage/秘密scan/local commit/cleanを経てT7へ続く。初稿lint、R1前の153/192行列、生存したwork変異、Source helper bitmap不足の各receiptを最終結果へ混ぜない
 - 影響: これはpure SQL metadataの限定scopeで、全hostserver/workspace・native SQL実接続・GUIの合格ではない。親F52/F53のSource pure/live、03のCALL設定判定、正式子test/review/crossと親統合を別に残す。coding終了時unplanned_lookups=3、T3 D17/T4 D22の正式60独立確認も維持する
+
+
+## D41: T7は有界row ownerとprivate LOCを分け、累積row予算を既存executionへ課金する
+
+- 根拠: 親F54のactual全class/consumerとpure2fresh。T6を9dabfc6へlocal commitしclean確認後にT7へ進んだ。Windows input desktopはまだscreen_saverでGUI未完了を保持する
+- 決定: RowBatchはfull envelopeを所有し、metadataから必要な固定layoutだけをsame-ledger有界copyする。名前/label/bodyはcopyしない。全CPのsigned header/indicator表/field spanを先検査し、empty/count0/unknown tail/EOF同梱行を保持する。~~rowstrideを常にphysical width以上にする~~はD43で実row有りの場合へ限定した。実rowのpaddingを許し、未実証のtoken/stride/family等値制約を加えない
+- 所有と予算: 各row/container/実capacity/header/raw/typed/privateLOCを課金、LOCの4byteとhint/maxをremote能力と混同しない。OperationWorkにcrate-private rows proxyを足して既存ExecutionWork.rowsへ一度だけforwardし、全構造検査後・row allocation前に全declared rowsを累積課金する。後の失敗でもrefundしない
+- role: Columns/Markersを明示し、SqlCellの既存public decodeはColumnsのまま、最小crate-private共有kernelへColumns/Markersだけを渡せる形にする。marker-role LOCは明示Unsupported、inputbindingのLOCと結果台帳へ繋がるLOCを混ぜない。後のCALL consumerへ固定output rowの実機対応を測定済みとは伝えない
+- 影響: scopeはrow本体/必要時配下・database_row test・mod、limits.rs proxyとcell.rsのrole別kernel最小同期に限定する。アンカー内の既存所有元確認で想定外探索合計は3のまま。Source/OS/Cargo/fmt/変異/承認/commitはroot、authorは内部実装だけを直列実行する
+
+
+## D42: T7のSource固定row実機観測とnative consumerの受入を分ける
+
+- 根拠: 親F55の2freshはSourceの2row/2column/indicator stride2/row stride8、NULL−1と通常0、各非NULL値と明示close/delete ackを確認した。今回fetchはclass0/RC0であり、F19の別条件のEOF同梱行へ統合しない
+- 決定: nativeはheader statusとrowsを独立保持し、既知EOFも未知statusもデータを破棄しない。public borrowed metadataの固定layoutを新batch ledgerへ課金copyできるが、remote会話/markeroutput対応/LOC能力の認定は03/04へ残す
+- 影響: 通常testへACS/Java/実機を要求せず独立syntheticで再現し、Windows screen_saverとnative接続/正式統合未完了を保持する
+
+
+## D43: T7のcount0 headerへ実row用のmetadata整合条件を押し付けない
+
+- 根拠: 親F54補足。rootが追加でactual JDServerRowCache.fetchを読み、Sourceはcount0時にfield spanを参照しないことを確認した。Original/Extendedのcount0/column0/stride0 full headerも独立pure2freshで受理された。初期D41の「列数一致/幅がstride内」は実row有りの場合に限定する
+- 決定: count0はmetadataが非emptyでも全0の正しいfull headerを保持し、列数/span一致はcount>0だけに適用する。negative count/dimensions、declared columnのrole cap、RowBytes cap、header/CP境界は空でも検査する。空CP/不在との区別を維持する
+- 影響: 実装前のroot照合としてauthorへliteral回帰caseを依頼した。空block consumerの追加探索を1件数え、coding終了時unplanned_lookupsは合計4（D33の3＋今回1）にする。tasksの原典アンカーへJDServerRowCache/F18を補う。実機空block形状やnative会話の合格は主張しない
+
+D43補足: count0ではindicator entry自体が無いため、step1も保持する（Source最終pure2freshで確認）。step1のInvalidLengthはcount>0へ限定する。emptyで全0へ正規化せず、nonnegative宣言値/unknown headerを残す。
+
+
+## D44: T7 consumerが見つけた共有envelope上限の再検査漏れを所有元で揃える
+
+- 根拠: authorの実装前内部照合で、ReplyEnvelope::check_current_limitsはphysical/expanded長だけを見て元CP index actualcapacityを照合せず、未知CP多数の旧ownerを小さいLogicalCodepoints policyへ渡せた。rootも実コードを確認した。さらにRawRegion::from_ownedの初回admissionはpayload actualcapacityをbyte capへ含めるが、旧rawを新policyへ渡したparse/consumer/format snapshotはlenだけを見ており、初回と基準が一致しなかった
+- 決定: RawRegionのfull backing actualcapacityをcrate-privateに照会し、Envelope初回parseとcurrent再検査は同じactualcapacityをphysical/expanded capへ照合する。Envelope再検査はCP index actualcapacityも照合する。formatのdirect DescriptorSetチェックもfull backingとCP index snapshotを照合し、envelopeを経ないmetadata consumerの抜けを作らない。public mutable/extraction/Cloneや本文再parseは追加しない
+- 検証: oversized owned Vec rawの旧policy→len内だがactualcapacity未満の新Frame capを、初回Envelope parse/currentRow/metadata directsetの各入口で拒否する。未知CPを含む全indexの小さいcurrent LogicalCodepoints capも検証し、DATA-only block countで代替しない。既存SQL全suiteで対になるconsumerの挙動を確認する
+- 影響: scopeへwire.rsの共有admission/currentcheck/indexcapacity照会、cell.rsのprivate backingcapacity、format.rsのsnapshot最小同期を加える。共有ownerと既存consumer結線の追加探索を1件数え、coding終了時unplanned_lookupsは合計5（D43の4＋今回1）。R1前の通常実装確認であり、独立点検のfindingsへ加算しない。原典やlive事実の変更ではない
+
+
+## D45: T7の公開column契約とDATA stride上限の負境界を反証できるoracleへ補う
+
+- 事実: R1は0件、Linux/WindowsのSQL187/226/doc40とNode無し226は成功した。しかしrootがpublic SqlCell::decodeの固定ColumnsをMarkersへ変えた場合と、DATA headerの初回RowBytes stride照合を除いた場合の2変異は、既存value/row/lib試験で生存した。元の製品codeの判定自体は正しく、all source復元を確認してinitial receiptへ残した
+- 決定: public decodeはColumns1/Markers2でcolumn1を拒否し、逆のColumns2/Markers1で同columnを受理する差分policyを検証する。DATAはmetadata width/stride4が許容されるRowBytes4のpolicyで、実DATA stride4成功/5拒否を両familyで検査する。metadata側のstride capや正境界だけでDATA固有の負境界を代替しない
+- 影響: authorへ同test内の最小追加を依頼し、製品codeは変更しない。rootの追加観点をR1 findingsへ混ぜず、修正後snapshotの最終意味変異とR2でテストの反証力を確認する。初稿成功を最終件数へ補完しない
+
+
+## D46: T7のEOF付き行は値だけでなくbatchの行数でも反証する
+
+- 事実: 強化後のroot最終変異候補は、公開column契約・DATA stride負境界・完全header後のbody欠落・累積rowsの順序等14件がruntime失敗したが、EOF/closed時だけRowBatch::row_countを0へ変える15番目は生存した。EOF試験はrow0の値を検査したが、件数accessorを照合していなかった。全sourceを完全復元してinitial receiptへ保持した
+- 決定: EOF/closed/More/Unclassifiedの各ケースでbatch row_count1とblockの宣言row_count1を明示し、RLE EOFにもrow_count1を追加する。取得済み値が読めることだけで、consumerが使う件数の不正を反証したとしない
+- 影響: authorへ同testのassertionだけを依頼し製品codeは変更しない。R1 findings0へ混ぜず、修正後snapshotで全候補を最初から実行し、復元後の通常行列とR2を別に確認する
+
+
+## D47: T7の最終30意味変異は強化後の同じsnapshotですべてruntime失敗する
+
+- 証拠: verification/t7-mutations.json。公開Column/Marker差分、初回DATA stride cap、完全header後body範囲の事前検査、累積rowsの課金/順序、DATA family/指標全表/行と指標offset、count0条件/宣言columncap、不要なtoken/stride一致、EOF件数、LOC bits/NULL/MAP/markerUnsupported、current typedUTF8、native header課金、RLE logical、full actual backing/CP indexとdirect metadata snapshot、signed negativeの30候補がすべてruntime test failure。5sourceのbyte一致完全復元を確認した
+- 決定: 初稿で生存した2oracleとEOF getter変異は別receiptに保持し、テスト強化後に原版のtargeted5binary107件成功を確認してから30件を最初から実行した。compile失敗を検出成功へ数えず、復元後の通常行列/R2も別に確認する
+- 影響: 意味変異は内部pure回帰の証拠で、Source/実機/GUI/全移行の受入へ広げない。R1 findings0、unplanned_lookups合計5、正式60のT3/T4引継ぎを維持する
+
+
+## D48: T7の最終両OS行列と独立R2を確定しlocal commit後T8へ進む
+
+- 証拠: verification/t7-{linux,windows,mutations}.json。SQL lib＋全database/numeric_allocation14binaryでLinux/Windows各default189/client228、Node無し各228、全doc40、client examples/all-targets Clippy、fmt成功。失敗・ignore0。独立R1/R2はともに0件、30意味変異はruntime失敗と5source完全復元を確認した
+- 決定: T7だけを完了としてstrict/明示stage/秘密scan/local commit/clean後T8へ続く。初稿187/226行列と生存oracle/EOF mutantのreceiptを最終結果へ混ぜない。公開Column契約・全DATA body事前検査・累積rows・EOF件数・privateLOCとshared actualcapacity/index再検査をnative pure契約として維持する
+- 限定: expanded producerのallocator余剰capacityを強制する新unsafe/observerは作らず、actualcapacityの共有checkと通常RLEのcurrent Expanded capを検査した。物理RSS、全package/workspace・native SQL会話・CALL output実機・GUIを合格としない。full child test/review/crossと親統合、T3 D17/T4 D22の正式60独立確認を残し、coding終了時unplanned_lookups合計5を記録する

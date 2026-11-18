@@ -1,0 +1,47 @@
+{
+  "scope": "Source pure Original/Extended fixed rows, signed fields, count-zero headers, padded indicators, opaque tail; no network/native SQL claim",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": {
+        "ok": true,
+        "network_used": false,
+        "nonzero_origin": 7,
+        "original_header14_extended20": true,
+        "count_zero_empty_columns_stride_header_accepted": true,
+        "count_zero_indicator_stride_one_not_read": true,
+        "signed_count_column_indicator_stride": true,
+        "whole_indicator_table_before_data": true,
+        "indicator_zero_implies_zero": true,
+        "indicator_stride4_keeps_padding": true,
+        "row_stride8_data_offsets_exact": true,
+        "opaque_token_and_reserved_kept": true,
+        "trailing_raw_kept_length_excludes_tail": true,
+        "native_sql_verified": false
+      }
+    },
+    {
+      "fresh_run": 2,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": {
+        "ok": true,
+        "network_used": false,
+        "nonzero_origin": 7,
+        "original_header14_extended20": true,
+        "count_zero_empty_columns_stride_header_accepted": true,
+        "count_zero_indicator_stride_one_not_read": true,
+        "signed_count_column_indicator_stride": true,
+        "whole_indicator_table_before_data": true,
+        "indicator_zero_implies_zero": true,
+        "indicator_stride4_keeps_padding": true,
+        "row_stride8_data_offsets_exact": true,
+        "opaque_token_and_reserved_kept": true,
+        "trailing_raw_kept_length_excludes_tail": true,
+        "native_sql_verified": false
+      }
+    }
+  ]
+}
