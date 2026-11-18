@@ -474,3 +474,15 @@ D60 fixture補足: rootの追加RLE caseはnormal decode自体は成功したが
 - 決定: full packageを含むworkspace all-targetsの両featureと必要build/examples/Clippy/fmt、既存5smokeを正式証拠へまとめる。5smokeは専用Linux Xvfbでexit0、Python合成21・SCS4case/85stepも成功。caseメトリクスpassed5646と、build/smoke command成功を混ぜない
 - 理由 / 代替案: Windowsとの差1件は既存#[cfg(unix)]のsymlink/special-file caseだけ。LF/CRLF正規化した名前比較で確認し、ignored0を全OS同一surfaceの意味へ拡大しない。smokeはCLI仕様で親metricsへ記録されるため親変更も同じ検証commitへ含める
 - 影響: 子02のpure担当範囲だけを承認し、native SQL会話/LOC台帳/stream/tx/cancel/実機/WindowsGUIの完了は03〜06/親へ残す。test-resultに未検証の穴を明記し、F59初回unknownも保持する。正式test失敗による差し戻し無し、次は正式60review。unplanned_lookups合計7は不変
+
+
+## D67: 正式reviewの5観点を閉じ、確定コードのガイドを作って03へ進む
+
+- 背景: test承認/検証commit a64ef26後にguard review/event start/coverageを実行した。family AC7/7・gap0/no_ac0。rootが要件/価値/規約と一次事実を、別contextが内部の正確性/保守性/規約をreadonlyで確認し未解消指摘0だった
+- 決定: 正式ラウンド1のmust/should/nitを0/0/0と記録する。D17の82/80/80、D22の同値集合、D57のSource class参照を明示確認し、T3のR2当時18件とD17反映後最終20変異の時点も整理する。task/crossの件数は正式ラウンドへ混ぜない
+- 理由 / 代替案: 大きい差分・責務横断・非自明な圧縮/所有/emitがあるため、skill60の3条件に従い確定コードのwalkthroughを作成した。child02だけで親のnative SQL・資源寿命・stream/tx/cancel・GUIが完成したとは扱わない
+- 影響: 最終strict/明示stage/秘密scanとlocal review記録commit後、reviewをCLI承認して自動cursorの03へ従い、停止せず次のtasksへ進む。runtime/shared-envelope結線とtest-resultの穴を03〜06/親へ引き継ぐ。unplanned_lookups合計7、実装/test semanticsの正式test後変更無し
+
+D67着地手順補足: review承認が更新するstate/metrics/currentと親activeSubtaskも同じ最終review commitへ含める。03のtasks内容には、そのlocal commit/clean確認後に着手する。CLIの自動cursor前進を手作業で巻き戻したり、新しい確認待ちを作ったりしない。
+
+D67条項タグ補足: 承認CLIの未登録id警告を受け、convention statusでlocal登録0を確認した。移行元条項は参照checkoutの規約として適用しつつ、当repo未登録のidを効果集計へ混ぜないようreviewタグを[-]と本文の元条項名へ分離した。コメント出所の旧行も同じ整理とし、架空のlocal baselineや条項登録を作らない。指摘件数・コード・承認結果は不変。
