@@ -74,3 +74,48 @@
 - 証拠: verification/t2-{linux,windows}.json。別review済みProgram peer補正を含む最終両OS default381/client531/doc27、Node無し各531、examples/clippy/fmt成功。T2 Source/oracleはR2からbyte同一で、10変異と補正workの8変異を各scope別に記録した
 - 決定: T2完了だけをチェックし、strict/明示stage/秘密scan/local commit/clean後にT3へ進む。各初稿/生存変異/Windows失敗の履歴を保存し、件数の重複加算やR3の上限迂回をしない
 - 影響: Source属性retrieve2freshとnative pure codec成功はnative SQL open/liveやWindows GUIの完了ではない。子02の正式coding/test/reviewは全9task後、Program親GUIと全移行の残taskは継続する
+
+## D12: T3はoperation別のnative要求と明示text modeへ分ける
+
+- 根拠: 親F48のactual setters/Source pure2fresh、F19/F37の別実機経路。short/extendedのhost byte長、RPBとORS based-onの区別、追加SQLCA classを確認した。Source高位no-reply/SQL tokenizer/無効CCSIDの既定化をコピーしない
+- 決定: SqlTextはcaller UTF8とcodec/modeを明示し、必要なprefixを含むencoded payloadを有界secret ownerへ一度だけ作る。UTF8/hostbyte/実capacityとowner/workを課金し、一般count/emitでは隠れたheap scratchを作らない。名前はopaque native text owner/borrow、jobは26byte opaque入力として保持する
+- request構造: 低位handleはwire値でありremote権限ではない。Native client registry/寿命/1..9998割当てとtokenは03へ残す。statement kindはChange1/Query2/Call3のみ、0/6/unknown分類を明示拒否、本文の字句解析はしない。operation別builderはCP文脈を分離しT1 plan/owned requestへ結線する
+- seam: descriptor/parameter rowの意味検証・producerはT6/T8。T3では必要最小のcrate-private bounded raw payload seamだけを用意し、publicな未検証row/format入力や旧Node adapterを作らない。LOB本体はT9、取消のjob/context/gate/実送信は05へ残す
+- 影響: authorは内部API案を先にrootへ返し、一次/実機/Cargo/OS/意味変異/承認/commitはrootが担う。T2の想定外探索1件をcoding終了metricへ加算する規則を維持する
+
+## D13: 低位handleとclose reuseの意味を縮約しない
+
+- 根拠: T3 authorの実装前案にWireHandle1..9998を適用する案があったが、親scopeではその範囲は03Registryの通常RPB割当てである。descriptorや低位u16全体への範囲制限は未確認の類推になる
+- 決定: wire handleはu16全bitsのopaque値とし、0を使うbootstrap/controlとstatement資源を高位で分ける。new native registryの割当/寿命を純粋codecへ混ぜない。Source JDCursorのF0/F1/F2はcloseの三つの異なる選択肢として持ち、boolへ丸めない
+- 影響: getMoreResultsのF2→open-describeというSource手順をF48に追記し、三値のpure2freshを更新した。純粋byte成功で実機のmulti-result寿命/ackを確認済みとしない
+
+## D14: T3のSource実行側文脈と所有を実装点検前に補う
+
+- 事実: rootがactual実行側を再直読し、初稿のdescriptor RPB0固定/marker descriptor無し/block無し、RPB名指定不足、openへのtransaction hold混入とblocking、scalar先行prepare順を訂正した。初回のroot fact briefingはsetter表中心で、実行側の3830/marker指定まで閉じていなかった。これをauthorの内部レビューやSource未確認の許容で埋めない
+- 決定: descriptorはstatement RPBと別handle、markerはdescriptor＋rawrow＋3814=0、named RPBの口を用意。通常openは3830/D5・scroll0・kindで、380fはtransactionだけ。prepareはSourceのtext/kind/option順へ固定stackで並べる。Source pure2freshも更新してF48へ根拠を記録する
+- 所有: CancelJob固定arrayの長期所有を「heap無しだから無課金」にせずhost26byteのborrowへ変更、count/emit内だけのZeroizing30byte scratchへ集約する。private format/row入口をboundedへ改名しsemantic検証済みの印象を避ける。SqlText/SqlNameはUTF8len/hostlenの非秘密metadataを持ち、新policyでも毎使用のcapを再検査する
+- 影響: 全てformal taskcheck前のroot原典/内部確認と調整で、delegated findingsへ混ぜない。T3 authorは同3fileのまま再凍結し、rootがCargo/fmtと独立点検/両OS/反証を開始する。変更は純粋native contractであって旧Node互換ではない
+
+## D15: T3のcaller-buffer境界を既存allocation observerで反証する
+
+- 背景: text/nameは明示creation時に課金済みallocationを持つが、その後のplan/count/emitに隠れたjoin bufferを作るとretained/work admissionを迂回する。CancelJobはborrowとstack scratchだけである
+- 決定: 既存numeric_allocation observerへprepare(text)/named RPB(names)/cancel(job)とshort out拒否のallocation0 oracleを追加する。text/name ownerの作成とWorkBudget setupは測定前、assert formattingは測定後。observer/unsafeを複製しない
+- 影響: task対象と独立点検に同fixtureを加える。作者の初稿11operation test＋内部private seam成功と、observer追加後の最終行列を区別する。rootが意味変異/復元後と両OSを確認してからT3をcommitする
+
+## D16: T3 R1の予算再検査と独立owner課金oracleを修正する
+
+- 事実: delegated R1はmust1/should1。T3初稿の通常testsは通ったが、private MarkerRowの別policy再使用で現在のRowBytesを迂回でき、owner課金oracleもinline費用を独立に見ていなかった。指摘2件をCLIへ修正前に記録した
+- 決定: marker使用時の現RowBytes照合と、Frameを大きく保った小RowBytesでのLimit/出力不変テストを加える。SqlTextはnative sizeof＋actualcapacity＋ENTRYを独立期待値に含め、実装getterだけの一致を根拠にしない
+- 影響: authorが同scope内のcode/testだけを直して凍結する。rootがそれぞれの不正を再導入した意味変異のruntime失敗、復元後の通常/両OS、R2を確認するまで最終合格にしない。初稿13lib/11operation/4allocationの成功は変更後へ補完しない
+
+## D17: R2後のroot一次最終照合でrollback/cancel ORSをSourceへ揃える
+
+- 事実: actual JDTransactionManagerはcommit82000000/rollback80000000、ConnectionImpl.cancelは80000000だった。T3初稿はcontrol要求へ一律82000000を付け、既存testもこの差をassertしていなかった。Sourceと異なる追加bitがhostで許容されると推測しない
+- 決定: rollback/cancelを80000000へ揃え、操作別の独立bitmap oracleを追加する。Linuxの395/545/doc30という訂正前成功はverification/t3-before-final-bitmap-linux.jsonへ分離する。Source一次照合はrootの責務で、delegated R2の0件へこの訂正を遡及しない
+- 影響: taskcheck上限2をR3で迂回せず、R2後のこの最小code/assertion差分は正式60 reviewで独立確認するよう引き継ぐ。rootは追加2変異を含む最終20変異と復元後両OSを実行する。現時点ではnative SQL/transaction/cancel効果を検証済みとしない
+
+## D18: T3の最終両OS検証後にlocal commitしT4へ進む
+
+- 証拠: verification/t3-{linux,windows,mutations}.json。最終bitmap訂正後の両OS default395/client545/doc30、Node無し各545（55binary）、examples/clippy/fmt成功。20意味変異はすべてruntime失敗しsource完全復元を確認した
+- 決定: T3を完了としてstrict/明示stage/秘密scan/local commit/clean後にT4へ進む。R1 must1/should1を修正しR2は0件。D17のR2後bitmap差分は正式60 reviewへ独立確認を引き継ぐ。上限増加やR3で迂回しない
+- 影響: Source pure2freshとnative synthetic成功はnative SQL実接続・transaction効果・cancel完了・Windows GUIの証拠ではない。これらの未完了境界を保持し、02全9task後の正式coding/test/reviewと全体移行を継続する

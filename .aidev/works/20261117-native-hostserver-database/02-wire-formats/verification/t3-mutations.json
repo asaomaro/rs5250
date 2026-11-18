@@ -1,0 +1,106 @@
+{
+  "scope": "T3 operation/text/request owner synthetic tests, including both R1 defects; no host/native SQL claim",
+  "mutations": [
+    {
+      "mutation": "r1_marker_row_current_policy_bypassed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "r1_text_inline_owner_uncharged",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "short_prefix_uses_character_count",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "short_accepts_one_extra_host_byte",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "extended_host_length_truncated_to_u16",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "current_text_dimensions_not_rechecked",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "prepare_scalar_first_order",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "rpb_based_on_wrong_cp",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "descriptor_handle_silently_zeroed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "marker_block_indicator_omitted",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "open_uses_transaction_hold_cp",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "result_set_reuse_collapsed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "transaction_wrong_rpb",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "cancel_job_host_length_wrong",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "additional_sqlca_wrong_function",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "rpb_statement_name_replaced_by_cursor",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "unknown_kind_falls_back_to_change",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "rollback_unnecessarily_requests_sqlca",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "cancel_unnecessarily_requests_sqlca",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "hidden_operation_plan_allocation",
+      "exit": 101,
+      "runtime_test_failure": true
+    }
+  ],
+  "source_restored": true
+}

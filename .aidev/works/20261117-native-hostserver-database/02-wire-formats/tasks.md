@@ -36,8 +36,8 @@ rootはsource固定中に意味変異を直列で適用し、runtime失敗と完
       対象: 新規`database/attributes.rs`、T1 wire owner/plan、既存`tests/numeric_allocation.rs`のobserver再利用 — 親research A8/A9/F5/F8/F11/F25/F38、actual DBSQLAttributesDS/DBReplyServerAttributes、architecture C3
       依存: T1
       AC: AC1, AC2, AC5, AC6
-- [ ] T3: SqlText/StatementKindとstatement/RPB/descriptor/追加SQLCA/transaction/cancelのoperation別request builderを実装する。short/extended text byte長、strict encoding、opaque名前/handle、countとCP文脈をpreflightし、kind推測やSet/Connection fallbackを作らない
-      対象: 新規`database/request.rs`と必要時request配下、T1 plan/T2属性型、既存StrictCodec — 親research A8/A9/F2/F6/F8/F19/F32/F37/F38、actual DBSQLRequestDS/DBSQLRPBDS/DBSQLDescriptorDS、architecture C3
+- [x] T3: SqlText/StatementKindとstatement/RPB/descriptor/追加SQLCA/transaction/cancelのoperation別request builderを実装する。short/extended text byte長、strict encoding、opaque名前/handle、countとCP文脈をpreflightし、kind推測やSet/Connection fallbackを作らない
+      対象: 新規`database/request.rs`と必要時request配下、T1 plan/T2属性型、既存StrictCodecと`tests/numeric_allocation.rs`のobserver再利用 — 親research A8/A9/F2/F6/F8/F19/F32/F37/F38、actual DBSQLRequestDS/DBSQLRPBDS/DBSQLDescriptorDS、architecture C3
       依存: T1, T2
       AC: AC1, AC2, AC5, AC6
 - [ ] T4: SQLCA/full・既知short・host class/signed RC、SQLSTATE/ERRD、message/警告とunknownの順序付き有界diagnostic owner/parserを実装する。外部文字/SQLSTATE/causeを暗黙表示せず、主dataと診断を併記できる形にする

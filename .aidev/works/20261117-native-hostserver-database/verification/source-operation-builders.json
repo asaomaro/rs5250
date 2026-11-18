@@ -1,0 +1,87 @@
+{
+  "scope": "Source pure operation/text boundaries and distinct descriptor/marker/open/close contexts in two fresh JVMs; no host/native SQL claim",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "exit": 0,
+      "stderr_empty": true,
+      "ok": true,
+      "closed_metadata": {
+        "ok": true,
+        "network_used": false,
+        "short_and_extended_utf8_exact": true,
+        "short_host_byte_limit": 65535,
+        "extended_source_host_byte_limit": 2097152,
+        "unicode_scalar_or_utf16_length_not_used": true,
+        "rpb_based_on_cp_separate_from_template": true,
+        "descriptor_original_extended_payload_bytes": [
+          8,
+          16
+        ],
+        "descriptor_rpb_and_handle_distinct": true,
+        "marker_row_original_extended_payload_bytes": [
+          14,
+          20
+        ],
+        "marker_descriptor_and_block_zero": true,
+        "open_holdability_cp": 14384,
+        "open_close_on_commit_byte": 213,
+        "next_relative_fetch_payload_bytes": [
+          2,
+          6
+        ],
+        "cancel_job_host_bytes": 26,
+        "cancel_job_cp_payload_bytes": 30,
+        "hold_zero_exact": true,
+        "close_reuse_values": [
+          240,
+          241,
+          242
+        ],
+        "additional_sqlca_empty_frame_bytes": 40,
+        "native_sql_verified": false
+      }
+    },
+    {
+      "fresh_run": 2,
+      "exit": 0,
+      "stderr_empty": true,
+      "ok": true,
+      "closed_metadata": {
+        "ok": true,
+        "network_used": false,
+        "short_and_extended_utf8_exact": true,
+        "short_host_byte_limit": 65535,
+        "extended_source_host_byte_limit": 2097152,
+        "unicode_scalar_or_utf16_length_not_used": true,
+        "rpb_based_on_cp_separate_from_template": true,
+        "descriptor_original_extended_payload_bytes": [
+          8,
+          16
+        ],
+        "descriptor_rpb_and_handle_distinct": true,
+        "marker_row_original_extended_payload_bytes": [
+          14,
+          20
+        ],
+        "marker_descriptor_and_block_zero": true,
+        "open_holdability_cp": 14384,
+        "open_close_on_commit_byte": 213,
+        "next_relative_fetch_payload_bytes": [
+          2,
+          6
+        ],
+        "cancel_job_host_bytes": 26,
+        "cancel_job_cp_payload_bytes": 30,
+        "hold_zero_exact": true,
+        "close_reuse_values": [
+          240,
+          241,
+          242
+        ],
+        "additional_sqlca_empty_frame_bytes": 40,
+        "native_sql_verified": false
+      }
+    }
+  ]
+}

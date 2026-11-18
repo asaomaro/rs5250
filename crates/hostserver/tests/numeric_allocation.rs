@@ -161,3 +161,60 @@ fn sql_attribute_planning_and_caller_buffer_encoding_do_not_allocate() {
     assert_eq!(short, [0xA5; 100]);
     assert_eq!(&out[101..], &[0xA5; 3]);
 }
+
+#[test]
+fn sql_operation_plans_emit_borrowed_text_names_and_job_without_allocating() {
+    use ts5250_hostserver::database::{
+        error::{DatabaseErrorKind, Result},
+        limits::{DatabaseLimits, RetainedLedger, WorkBudget},
+        request::{
+            CancelJob, RpbOperation, SqlName, SqlText, StatementKind, StatementRequest,
+            StatementTarget, TextMode, WireHandle,
+        },
+    };
+    let limits = DatabaseLimits::default();
+    let ledger = RetainedLedger::new(&limits);
+    let mut session = WorkBudget::new(limits);
+    let mut execution = session.execution();
+    let mut work = execution.operation(&mut session).unwrap();
+    // Explicit retained text allocations precede the allocation-free caller-buffer boundary.
+    let sql = SqlText::new("VALUES 1", 1208, TextMode::Short, &ledger, &mut work).unwrap();
+    let statement = SqlName::new("stmt", 37, &ledger, &mut work).unwrap();
+    let cursor = SqlName::new("cursor", 37, &ledger, &mut work).unwrap();
+    let target = StatementTarget {
+        instance: 0,
+        handle: WireHandle::new(7),
+    };
+    let job_bytes = [0xC1; 26];
+    let mut out = [0xA5; 80];
+    let mut short = [0xA5; 72];
+    TRACK.with(|track| track.set((true, 0)));
+    let result: Result<_> = (|| {
+        let request = StatementRequest::prepare(target, &sql, StatementKind::Query, true, None);
+        let length = request.encoded_len(&mut work)?;
+        let written = request.encode_into(&mut out, &mut work)?;
+        let rejected = request.encode_into(&mut short, &mut work);
+        let named = StatementRequest::named_rpb(target, RpbOperation::Create, &statement, &cursor)?;
+        let names_length = named.encode_into(&mut out, &mut work)?;
+        let job = CancelJob::new(37, &job_bytes, &mut work)?;
+        let cancel_length = StatementRequest::cancel(0, &job).encode_into(&mut out, &mut work)?;
+        Ok((length, written, rejected, names_length, cancel_length))
+    })();
+    let allocations = TRACK.with(|track| {
+        let (_, count) = track.get();
+        track.set((false, count));
+        count
+    });
+    assert_eq!(allocations, 0);
+    let (length, written, rejected, names_length, cancel_length) = result.unwrap();
+    assert_eq!(
+        (length, written, names_length, cancel_length),
+        (73, 73, 70, 76)
+    );
+    assert_eq!(
+        rejected.unwrap_err().kind(),
+        DatabaseErrorKind::OutputTooSmall
+    );
+    assert_eq!(short, [0xA5; 72]);
+    assert_eq!(&out[76..], &[0xA5; 4]);
+}

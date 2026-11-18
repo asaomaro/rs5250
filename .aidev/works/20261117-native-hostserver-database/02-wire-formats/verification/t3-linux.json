@@ -1,0 +1,47 @@
+{
+  "scope": "Final T3 Linux package after Source rollback/cancel bitmap correction; pure synthetic, no native SQL/live/GUI claim",
+  "baseline": "14e7c2a",
+  "stages": [
+    {
+      "stage": "build",
+      "exit": 0
+    },
+    {
+      "stage": "default",
+      "exit": 0,
+      "binaries": 53,
+      "passed": 395,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "client",
+      "exit": 0,
+      "binaries": 55,
+      "passed": 545,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "clippy",
+      "exit": 0
+    },
+    {
+      "stage": "doc",
+      "exit": 0,
+      "binaries": 1,
+      "passed": 30,
+      "failed": 0,
+      "ignored": 0
+    }
+  ],
+  "compiled_nodefree_replay": {
+    "stage": "compiled_nodefree_replay",
+    "binaries": 55,
+    "passed": 545,
+    "failed": 0,
+    "ignored": 0,
+    "node_tools_unavailable": true
+  },
+  "fmt_exit": 0
+}

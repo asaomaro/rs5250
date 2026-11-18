@@ -1,0 +1,37 @@
+{
+  "scope": "Historical full Linux pass before final root primary alignment of rollback/cancel ORS; not final verification",
+  "stages": [
+    {
+      "stage": "build",
+      "exit": 0
+    },
+    {
+      "stage": "default",
+      "exit": 0,
+      "binaries": 53,
+      "passed": 395,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "client",
+      "exit": 0,
+      "binaries": 55,
+      "passed": 545,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "clippy",
+      "exit": 0
+    },
+    {
+      "stage": "doc",
+      "exit": 0,
+      "binaries": 1,
+      "passed": 30,
+      "failed": 0,
+      "ignored": 0
+    }
+  ]
+}

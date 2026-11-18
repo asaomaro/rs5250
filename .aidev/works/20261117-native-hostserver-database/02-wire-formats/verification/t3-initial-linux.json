@@ -1,0 +1,21 @@
+{
+  "scope": "T3 pre-R1 targeted success is not proof that both R1 defects were fixed",
+  "pre_observer": {
+    "binaries": 2,
+    "passed": 24,
+    "failed": 0,
+    "ignored": 0
+  },
+  "pre_R1": {
+    "binaries": 3,
+    "passed": 28,
+    "failed": 0,
+    "ignored": 0
+  },
+  "R1_fixed_targeted_before_mutations": {
+    "binaries": 3,
+    "passed": 29,
+    "failed": 0,
+    "ignored": 0
+  }
+}

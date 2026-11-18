@@ -3,6 +3,7 @@ pub mod attributes;
 pub mod cell;
 pub mod error;
 pub mod limits;
+pub mod request;
 pub mod temporal;
 pub mod value;
 pub mod wire;
