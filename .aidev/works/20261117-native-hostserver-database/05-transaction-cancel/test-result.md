@@ -40,3 +40,10 @@ LinuxとWindowsネイティブMSVCでhostserver default各544件、client各847�
 commit後に設定が拒否された場合は確定済みcommitを保持しました。設定後に再取得の分離レベルが一致しない場合はcommitと設定の肯定応答を両方残し、実socketを閉じ、新設定を公開しませんでした。上限9に対してcleanup、commit、設定、確認の必要数10が入らない場合は、最初のcleanupを送らず旧設定と会話Readyを保ちました。
 
 独立点検は指摘0件。手動活性、不要commit、明示終了、最終echo、各先行応答、全frame上限、設定応答のcodecの8変異を実行時失敗で捕捉し、完全復元後に行列を実行しました。証跡は `verification/t4-linux.json`、`verification/t4-windows.json`、`verification/t4-mutations.json` です。nativeの実ホストでの設定変更と業務データの効果は未確認です。
+
+
+## T5. 取消対象と制御接続の照合
+
+LinuxとWindowsネイティブMSVCでhostserver default各544件、client各850件、ドキュメント各49件とclientドキュメント各70件が成功しました。Node.jsの無いPATHで各OSのclientテスト62本、850件を直接実行しました。client examples、Clippy、fmt checkも成功しました。
+
+最終初期属性の機能レベルが5未満、job fieldがゼロのみ、空白のみ、またはNULを含む場合、通常のSQL接続を保ち取消を無効にしました。別の準備元、別peer、別サービスの制御接続は送信せず閉じ、対象接続は維持しました。設定更新後も、初回に確認したフィールドの全バイトを小文字と末尾空白込みで保持しました。6変異が実行時に失敗し、ソースの完全復元と両OSの行列を確認しました。証跡は `verification/t5-linux.json`、`verification/t5-windows.json`、`verification/t5-mutations.json` です。独立点検は指摘0件です。実ホストへの取消送信と送信後の効果は未確認です。

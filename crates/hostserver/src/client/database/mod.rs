@@ -1,4 +1,5 @@
 //! Database admission policy; socket negotiation and resource operations are added by their owners.
+mod cancel;
 mod cleanup;
 mod error;
 pub(super) mod exchange;
@@ -80,6 +81,7 @@ pub struct Database {
     options: DatabaseOptions,
     manual_transaction_active: bool,
     attributes: crate::database::attributes::AttributeReply,
+    cancel_target: Option<std::sync::Arc<cancel::CancelTarget>>,
     open_diagnostics: [crate::database::diagnostic::DiagnosticReply; 2],
     registry: registry::Registry,
     ledger: crate::database::limits::RetainedLedger,
@@ -95,14 +97,6 @@ pub struct Database {
         )
     )]
     close_timeout: Duration,
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "T5-T8 consume the retained Database operation owners"
-        )
-    )]
-    context: std::sync::Arc<super::PreparedContext>,
     _lease: crate::database::limits::RetentionLease,
 }
 impl Database {
@@ -247,7 +241,38 @@ impl Database {
                     &mut work,
                 )
                 .await?;
-                Ok::<_, DatabaseFailure>((pending, lease, attributes, diagnostics))
+                let cancel_target = match cancel::CancelTarget::capture(
+                    &attributes,
+                    parts.peer,
+                    parts.context.clone(),
+                    &ledger,
+                    &mut work,
+                ) {
+                    Ok(target) => target,
+                    Err(error) => {
+                        let [_, diagnostics] = diagnostics;
+                        return Err(local_failure(
+                            error.kind(),
+                            DatabaseStage::CancelAuthority,
+                            super::Delivery::ReplyReceived,
+                            2,
+                        )
+                        .with_diagnostics(Some(diagnostics)));
+                    }
+                };
+                if let Err(error) = deadline
+                    .absolute()
+                    .check(Phase::DatabaseAttributes, super::Delivery::ReplyReceived)
+                {
+                    let [_, diagnostics] = diagnostics;
+                    return Err(DatabaseFailure::transport(
+                        error,
+                        DatabaseStage::CancelAuthority,
+                        2,
+                    )
+                    .with_diagnostics(Some(diagnostics)));
+                }
+                Ok::<_, DatabaseFailure>((pending, lease, attributes, diagnostics, cancel_target))
             }
             .await
         };
@@ -256,11 +281,12 @@ impl Database {
                 parts.framed.abort();
                 Err(error)
             }
-            Ok((pending, lease, attributes, diagnostics)) => Ok(Self {
+            Ok((pending, lease, attributes, diagnostics, cancel_target)) => Ok(Self {
                 framed: parts.framed,
                 options,
                 manual_transaction_active: false,
                 attributes,
+                cancel_target,
                 open_diagnostics: diagnostics,
                 registry: pending.install(control),
                 ledger,
@@ -269,7 +295,6 @@ impl Database {
                 peer: parts.peer,
                 authenticated_version: parts.authenticated_version,
                 close_timeout: parts.close_timeout,
-                context: parts.context,
                 _lease: lease,
             }),
         }
@@ -277,6 +302,10 @@ impl Database {
     /// Borrow the final validated server declarations, including their complete original envelope.
     pub fn attributes(&self) -> &crate::database::attributes::AttributeReply {
         &self.attributes
+    }
+    /// Report whether this open conversation has a validated cancellation target.
+    pub fn supports_cancellation(&self) -> bool {
+        self.framed.is_open() && self.cancel_target.is_some()
     }
     /// Borrow both exchanges' diagnostics, preserving warnings alongside the final server attributes.
     pub fn open_diagnostics(
@@ -334,9 +363,9 @@ fn local_failure(
 ) -> DatabaseFailure {
     let phase = match stage {
         DatabaseStage::Initialize => super::Phase::DatabaseOpen,
-        DatabaseStage::SetAttributes | DatabaseStage::RetrieveAttributes => {
-            super::Phase::DatabaseAttributes
-        }
+        DatabaseStage::SetAttributes
+        | DatabaseStage::RetrieveAttributes
+        | DatabaseStage::CancelAuthority => super::Phase::DatabaseAttributes,
         _ => super::Phase::DatabaseExchange,
     };
     let completion = if delivery == super::Delivery::NotSent {

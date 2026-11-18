@@ -38,7 +38,7 @@ transactionの設定と資源寿命を固定してから、境界要求とauto-c
       対象: `client/database/{options,exchange,error}.rs`、`database/attributes.rs::AttributeRequest`、T3の境界処理 — 親research F5/F11/F38/F48、architecture C6
       依存: T1, T2, T3
       AC: AC1, AC5, AC6
-- [ ] T5: 既存のClient準備元、認証済みConnectionからDatabaseへのhandoff、機能レベルとjob fieldを用い、制御会話の同一Client／peer／serviceを確認する非公開の権限を結線する
+- [x] T5: 既存のClient準備元、認証済みConnectionからDatabaseへのhandoff、機能レベルとjob fieldを用い、制御会話の同一Client／peer／serviceを確認する非公開の権限を結線する
       対象: `client/{mod,connection}.rs`、`client/database/mod.rs::Database::open`、`database/{attributes,request}.rs::{ServerAttributesRef,CancelJob}` — 親research F6/F26/F48/A1/A3、architecture C7
       依存: なし
       AC: AC1, AC5, AC6

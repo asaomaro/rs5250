@@ -33,6 +33,8 @@ pub enum DatabaseStage {
     LobTextDecode,
     Commit,
     Rollback,
+    CancelAuthority,
+    CancelControl,
     ExecuteInput,
     Descriptor,
     Execute,

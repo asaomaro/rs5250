@@ -1,0 +1,38 @@
+[
+  {
+    "mutation": "allow_functional_level_four",
+    "test": "cancellation_target_requires_the_confirmed_function_level_and_nonempty_job",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "accept_padding_only",
+    "test": "cancellation_target_requires_the_confirmed_function_level_and_nonempty_job",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "accept_embedded_nul",
+    "test": "cancellation_target_requires_the_confirmed_function_level_and_nonempty_job",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "permit_a_different_prepared_client",
+    "test": "only_a_separate_same_context_peer_and_database_connection_can_be_control",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "permit_a_different_selected_peer",
+    "test": "only_a_separate_same_context_peer_and_database_connection_can_be_control",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "substitute_another_job",
+    "test": "refreshing_attributes_cannot_retarget_or_normalize_the_initial_job",
+    "runtime_failure": true,
+    "source_restored": true
+  }
+]

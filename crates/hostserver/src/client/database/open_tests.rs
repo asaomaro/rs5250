@@ -19,6 +19,25 @@ pub(super) async fn connected(
     frame_cap: usize,
     stall: bool,
 ) -> (Connection, TcpStream) {
+    connected_as(
+        version,
+        frame_cap,
+        stall,
+        Service::Database,
+        std::net::Ipv4Addr::LOCALHOST.into(),
+        std::sync::Arc::new(super::super::PreparedContext),
+    )
+    .await
+}
+
+pub(super) async fn connected_as(
+    version: u32,
+    frame_cap: usize,
+    stall: bool,
+    service: Service,
+    peer_addr: std::net::IpAddr,
+    context: std::sync::Arc<super::super::PreparedContext>,
+) -> (Connection, TcpStream) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let socket = TcpStream::connect(listener.local_addr().unwrap())
         .await
@@ -27,7 +46,7 @@ pub(super) async fn connected(
     let limits = WireLimits::default();
     let raw = crate::wire::encode_frame(
         crate::wire::HeaderFields {
-            server_id: 0xe004,
+            server_id: service.server_id(),
             request_id: 0xf002,
             attributes: 0,
             instance: 0,
@@ -38,11 +57,10 @@ pub(super) async fn connected(
         limits,
     )
     .unwrap();
-    let metadata =
-        crate::handshake::decode_start_service(raw, Service::Database, 0, limits).unwrap();
+    let metadata = crate::handshake::decode_start_service(raw, service, 0, limits).unwrap();
     let mut framed = FramedConnection::new(
         Stream::Plain(socket),
-        0xe004,
+        service.server_id(),
         WireLimits::new(frame_cap, 64, 64).unwrap(),
     );
     if stall {
@@ -51,12 +69,12 @@ pub(super) async fn connected(
     (
         Connection::new(
             framed,
-            Service::Database,
-            std::net::Ipv4Addr::LOCALHOST.into(),
+            service,
+            peer_addr,
             metadata,
             version,
             Duration::from_secs(2),
-            std::sync::Arc::new(super::super::PreparedContext),
+            context,
         ),
         peer,
     )
@@ -187,7 +205,7 @@ async fn open_declares_native_policy_and_retains_independent_server_codec_and_wa
     assert!(database.ledger.used().unwrap().0 > 0);
     assert!(database.session.used() > 0);
     assert_eq!(database.close_timeout, Duration::from_secs(2));
-    assert_eq!(std::sync::Arc::strong_count(&database.context), 1);
+    assert!(!database.supports_cancellation());
     let _ = &database.registry;
     let _ = &database.framed;
     drop(database);
