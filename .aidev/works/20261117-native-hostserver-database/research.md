@@ -374,3 +374,16 @@ Source同梱コード/コメントは移さず、構造/定数/byte位置だけ�
 T1の未実装案の「20..28のgapをu64 bitmapにする」に対し、rootがactual DBBaseRequestDSのfield/initialize/addOperationResultBitmap/removeOperationResultBitmap/writeとDBSQLRequestDS/Attributes/RPB/Descriptorの該当setterを再確認した。bitmapはJava int/set32bitのoffset20..24だけ。24..28に64bit bitmapの下半分という根拠は無い。`verification/source-request-word.json`はindependent word24 sentinelを置きactual bitmap更新/write/getterを2freshで通し、20のu32 OR更新と24の不変を確認した。word24自体の意味/全classでの使用有無を証明したものではない。nativeは未解明request reserved bytesを0初期化し、u64意味を作らない。
 
 actual DBBaseReplyDS.parse(dataCompression)はword20 bit0をVLF、word24 highbitをdataCompressedと読む。oldはcompressedかつnegotiated dataCompression==1、RLEはcompressedかつ同mode==14386(0x3832)。header内にold/RLEを単独で選別する別の既知bitがあるとは言えない。RLE wrapper CPや長さも検査するが、header flagだけで圧縮方式を推測しない。T1ではcompressed/VLFをUnsupportedで拒否し、T5で明示のmodeとRLEを結線する。liveの未確認方式を対応済みとしない。
+
+### F47: 属性set/retrieveの幅・基点をSource pure/実機2freshで確認
+
+rootがactual DBSQLAttributesDSの各setter、DBBaseRequestDSのaddParameter(fixed)、DBBaseReplyDS.parseのCP3804、DBReplyServerAttributesの全getter、ConnectionImpl.setServerAttributesの設定/返信採用部分、JDTransactionManagerのmapLevelToCommitMode/getCommitModeを直読した。原典表現は移さず、pure helperと別のread-only retrieve helperを各2freshで実行した。
+
+- 要求はset1f80/retrieve1f81、RETURN_DATA80000000|SERVER_ATTRIBUTES01000000のORS81000000。retrieveはCP無し40byte。clientCCSID3801/u16、dateFormat3807/u16 ISO5、timeFormat3809/u16 ISO2、commitment380e/u16、extended3821/byte F1又はsuper F2、compression3823/u16はnone/RLE時とも0（old方式1は未対応）、autocommit3824/byte E8又はD5、support3825/u32、persistence3830/u16=1。trueauto advertisementは40000000。setterは能力有効化の実機ackを保証しない
+- functional3803はCP payload14byte（CCSID37/u16＋37で符号化した10byte＋末尾2byte）。actual fixed setterは末尾2byteを設定しない。意味は未確認、nativeは0初期化する。Java製品の全support maskや既定値をnativeへ包括コピーしない
+- commitmentのnative対応はNone0/ReadUncommitted2/ReadCommitted1/RepeatableRead3/Serializable4。Source内部CHG1/CS2とwire1/2は入替わる。JDBC isolation整数をそのまま送らない
+- reply3804 payload先頭2byteはopaque、その後をS基点とする（CP開始+8）。S+0/2/4/6/8/10/12/14/16のparser option群はsigned16、+18translation byte、+19serverCCSID unsigned16、+21NLS signed16。+23language3、+26table10、+36library10、+46NLV4、+50functional10、+60RDB18、+78default library10、+88job26、+114schema signed16 byte長、+116schemaとunknown tail。pure origin7 fixtureでsigned値/unsigned CCSID/VRM7.5.0と別のfunctional suffix12/schema3byteを照合した（source-attributes-pure.json）
+- actual VRM getterはfunctional raw位置1/3/5のlow nibble、機能levelはConnectionImplでdecode後substring6をparseIntし失敗を0にする。nativeは既知文法/codecを厳密検査し、壊れ値をnibble/0で正常化しない。クライアント要求の数字＋右spaceと返信functionalの4桁数字を区別し、能力をVRMだけから推測しない
+- read-only retrieveの実機2freshは各1接続・明示資格情報/env・GUI off・supplied profile・thread off・login/read10秒・process75秒、object作成なし。各runでSrecord116byte/schemaLen0、functional10ASCII文字＋4桁suffix、feature>=5、job26、dateISO5/timeISO2とlocal closeを確認した。**payload先頭2byteはserverCCSIDと一致しなかった**。prefixをCCSIDと断定する案は破棄し、意味未確認のopaqueとして保持する（source-attributes-retrieve.json）
+
+native対応形はS最低116byteとnonnegative schemaLenの範囲を先に検査し、未知尾部/CP順序/重複を保持する。旧short114byte形の到来と意味は未確認であり0補完しない。native client・SQL実行・全host版・transaction復元の成功を当観測から主張しない。

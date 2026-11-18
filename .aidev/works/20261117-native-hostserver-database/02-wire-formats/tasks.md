@@ -32,8 +32,8 @@ rootはsource固定中に意味変異を直列で適用し、runtime失敗と完
       対象: 新規`database/wire.rs`と必要時`database/wire/`、既存`tests/numeric_allocation.rs`のobserver再利用、`database/mod.rs`/閉じたerror kind、既存`wire.rs::{Header,FrameView,encode_frame}`のshared count/encode_into核・`cell.rs::RawRegion`の最小crate-private非scalar region admission — 親research A6/A8/F2〜F4/F45、architecture C2/C3
       依存: なし
       AC: AC1, AC2, AC6
-- [ ] T2: server attributesのset/retrieve要求とreply能力/CCSID/VRM/functional-level/job情報をstrictに解釈するpure codecを実装する。ISO/extended format/true auto-commit等の明示値を持ち、不明属性や元rawを有界保持する
-      対象: 新規`database/attributes.rs`、T1 wire owner/plan — 親research A8/A9/F5/F8/F11/F25/F38、actual DBSQLAttributesDS/DBReplyServerAttributes、architecture C3
+- [x] T2: server attributesのset/retrieve要求とreply能力/CCSID/VRM/functional-level/job情報をstrictに解釈するpure codecを実装する。ISO/extended format/true auto-commit等の明示値を持ち、不明属性や元rawを有界保持する
+      対象: 新規`database/attributes.rs`、T1 wire owner/plan、既存`tests/numeric_allocation.rs`のobserver再利用 — 親research A8/A9/F5/F8/F11/F25/F38、actual DBSQLAttributesDS/DBReplyServerAttributes、architecture C3
       依存: T1
       AC: AC1, AC2, AC5, AC6
 - [ ] T3: SqlText/StatementKindとstatement/RPB/descriptor/追加SQLCA/transaction/cancelのoperation別request builderを実装する。short/extended text byte長、strict encoding、opaque名前/handle、countとCP文脈をpreflightし、kind推測やSet/Connection fallbackを作らない

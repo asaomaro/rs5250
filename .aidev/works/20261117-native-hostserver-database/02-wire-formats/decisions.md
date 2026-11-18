@@ -35,3 +35,42 @@
 - 証拠: verification/t1-{linux,windows,mutations}.jsonとt1-result.md。最終両OS default372/client519・doc24、compiled Node無し各519、clippyとexamples成功。Linux初稿371/518は最終に含めない。rootが10変異のruntime失敗とsource完全復元を確認した
 - 決定: T1完了だけをチェックし、formal coding/test/review承認は全9task後に行う。独立R1/R2各0は内部点検、Source F45/F46はrootの別一次検証。受信/実SQL/GUI完了を補完しない
 - 影響: strict・明示stage・秘密scan・local commit成功とclean確認の後、T2 actual属性methodのroot確認と実装へ進む。Windows入力desktopはscreen_saverのため既存program GUI保留は未完了のまま維持する
+
+## D6: T2属性を明示native値とstrict/opaque返信へ分離する
+
+- 根拠: 親research F47。actual setter/getter・Source pure2freshと別実機retrieve2freshをrootが確認。reply prefix2byteは実機でserverCCSIDと不一致のためCCSID解釈を破棄する。末尾2byte未設定のfunctional requestはnative0初期化、Source pooled bytesを写さない
+- 決定: typed native subsetをstack CPからT1 planへ渡す。replyは元ordered envelopeを所有しunknown/duplicateを失わず、最小116＋signed schemaLenの全spanを検査する。clientFunctionalはcaller明示、ISO/extended/trueauto広告は要求値でありhost能力確認済みを意味しない
+- native制約: decimal precision1..63、scale0..precision、minimum divide scale0..63。divide<=scaleをSource由来として追加しない。input locator not-held D5とpersistence1の確認済み値だけを持つ。短形114の対応は未確認で、成功値を補わない
+- 影響: T2内部実装を委譲し、一次/実機/Cargo/両OS/意味変異/工程記録はrootが担う。後続03 openが各ack/能力を実際に検査するまでnative open成功と書かない
+
+## D7: T2の要求はborrow plan、scratchはcall内、allocation観測は既存observerへ足す
+
+- 背景: 初稿の固定encoded scratch所有は長期ownerの課金根拠を持たなかった。T1 RequestPlanは借用なので同じではない
+- 決定: AttributeRequestはcaller settingsのborrowだけを保持し、毎count/emitでZeroizing固定stack scratchを作り全passをworkへ課金する。owned要求はT1のlease付きownerへ集約する。replyのinlineと実index capacityは元rawと同じledgerへ計上する
+- 検証: rootが既存numeric_allocation observerへ属性plan/count/成功emit/短out拒否のallocation0 oracleを追加する。新しいunsafe/observerやruntime依存は導入しない。task対象と独立点検範囲へ同fixtureを追加する
+- 影響: rootが実装中に見つけたrequest padのtab/CR/LF受理とreply padの数字化は、作者がstrict client-space/server-four-digitsへ修正した。これはformal taskcheck開始前の調整であり独立点検の指摘件数へ混ぜない。初稿8test成功と最終observer追加後の行列を区別する
+
+## D8: T2負schemaLenのoracleを別の拒否理由から切り離す
+
+- 事実: 初稿合成8testとobserver3testは成功、両Linux381/528・doc27も成功した。しかしroot変異7番目のi16→u16がruntime成功した。元fixtureは負値を短recordへ置いており、unsigned解釈でも範囲不足で拒否されるので符号を反証しなかった
+- 決定: i16 MIN/-1の両方に65535byteの後続を与え、unsignedなら安全range内に入る条件でInvalidLengthと全leaseの解放を要求する。テストで実装の誤りを検出できるまで最終合格と書かない。初稿結果はverification/t2-initial-{mutations,linux}.jsonへ分離する
+- 影響: rootが最終10変異と完全復元後の通常Linux/Windowsを実行し、追加oracleを独立R2に含める。Source/実機の成功やR1の0件をこの符号検証の代替にしない
+
+## D9: Windows Node無し再実行の既存Program peer失敗を成功へ丸めない
+
+- 事実: T2最終Windowsの通常default381/client528・doc27とbuild/clippyは成功したが、compiled Node無しrunはprogram_probeのExtra reply peerで停止した。次要求のheader後body read_exactがConnectionResetとなった（verification/t2-initial-windows.json）。SQL属性の新試験は成功しているがWindows全合格とは書かない
+- 原因の確認: tests/program_probe/fault_peer.rsのExtra枝はstale terminalを先送りした直後、次の要求を完全受信すると仮定してpeer::requestを呼んでいた。対象契約はPossiblySentであり部分送信/切断が許される。閉鎖/不正byte/timeoutを区別した上で、このtest peerを修正する必要がある
+- 決定: T2未完了の差分を明示pathsでstashへ一時退避し、独立したfull×autonomousの補正workを直列で完了/コミットする。その後T2を復元し、適切な両OS検証を完了する。T2のtaskcheck上限をR3で迂回せず、補正差分は別workの独立点検へ通す
+- 探索: T2に想定外のProgram test peer探索が1件発生した。coding終了時のunplanned_lookupsへ加算する。GUI保留/remote/native SQL完了を補完しない
+
+## D10: 独立補正のdeliver後にT2をbyte同一で復元し両OSを再検証する
+
+- 証拠: 20261117-program-extra-reply-peerのtask2c21a62、正式test/review/deliver20172de。補正は単一Program test peerのみ、両OSProgram24/Node無し24・8変異、Linux372/522/doc24とsmoke5、独立review0。T2のproduct/test4fileはstashからbyte同一で復元した（verification/t2-restoration.json）
+- 決定: T2 R1/R2で確認した属性code/oracleを変更せず、別review済みpeer補正を含む最終Linux/Windows full package/Node無しを再実行する。古いLinux528結果はverification/t2-before-peer-correction-linux.jsonへ分離する
+- 影響: 新Program oracle3件のためclient件数が変わるが、実際の最終結果から数える。T2の10変異証拠は同一T2 sourceへ適用したものとして維持する。R3点検や上限増加を作らず、Source原典/実機結果をnative SQL成功へ広げない。unplanned_lookups加算1を維持する
+
+## D11: T2の最終両OS検証を揃えてlocal commit後T3へ進む
+
+- 証拠: verification/t2-{linux,windows}.json。別review済みProgram peer補正を含む最終両OS default381/client531/doc27、Node無し各531、examples/clippy/fmt成功。T2 Source/oracleはR2からbyte同一で、10変異と補正workの8変異を各scope別に記録した
+- 決定: T2完了だけをチェックし、strict/明示stage/秘密scan/local commit/clean後にT3へ進む。各初稿/生存変異/Windows失敗の履歴を保存し、件数の重複加算やR3の上限迂回をしない
+- 影響: Source属性retrieve2freshとnative pure codec成功はnative SQL open/liveやWindows GUIの完了ではない。子02の正式coding/test/reviewは全9task後、Program親GUIと全移行の残taskは継続する

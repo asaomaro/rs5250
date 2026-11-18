@@ -1,0 +1,41 @@
+{
+  "scope": "Child02 T2 frozen pure attributes and caller-buffer allocation oracle; synthetic only",
+  "mutations": [
+    {
+      "mutation": "iso_date_wrong_option",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "ru_rc_numbering_swapped",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "functional_reserved_tail_omitted",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "request_nonspace_padding_allowed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "reply_uses_client_padding",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "reply_prefix_not_skipped",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "negative_schema_treated_unsigned",
+      "exit": 0,
+      "runtime_test_failure": false
+    }
+  ],
+  "source_restored": true
+}

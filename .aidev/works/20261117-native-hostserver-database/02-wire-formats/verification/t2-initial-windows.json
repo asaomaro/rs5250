@@ -1,0 +1,73 @@
+{
+  "scope": "Initial final-source Windows matrix: normal stages pass; compiled Node-free replay fails in preexisting Program extra-reply peer; not a full Windows pass",
+  "stages": [
+    {
+      "stage": "build",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "build",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "default",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "default",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "client",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "client",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "clippy",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "clippy",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "doc",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "doc",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "nodefree",
+      "exit": 101,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "nodefree_replay",
+        "exit": 101
+      },
+      "ok": false
+    }
+  ],
+  "failure": {
+    "binary": "program_probe",
+    "test": "stale_and_queued_extra_replies_close_without_retry_after_the_next_explicit_send_may_have_occurred",
+    "location": "tests/program_probe/peer.rs:44",
+    "cause_observed": "ConnectionReset during mandatory next-request body read",
+    "corrective_work_pending": false,
+    "corrective_work": "20261117-program-extra-reply-peer"
+  }
+}

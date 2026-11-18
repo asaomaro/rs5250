@@ -1,0 +1,47 @@
+{
+  "scope": "Child02 T2 final synthetic hostserver regression after stronger negative-schema oracle and complete mutation restoration; no native SQL/live/workspace/GUI claim",
+  "baseline": "a7edc1d",
+  "stages": [
+    {
+      "stage": "build",
+      "exit": 0
+    },
+    {
+      "stage": "default",
+      "exit": 0,
+      "binaries": 52,
+      "passed": 381,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "client",
+      "exit": 0,
+      "binaries": 54,
+      "passed": 528,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "clippy",
+      "exit": 0
+    },
+    {
+      "stage": "doc",
+      "exit": 0,
+      "binaries": 1,
+      "passed": 27,
+      "failed": 0,
+      "ignored": 0
+    }
+  ],
+  "compiled_nodefree_replay": {
+    "stage": "compiled_nodefree_replay",
+    "binaries": 54,
+    "passed": 528,
+    "failed": 0,
+    "ignored": 0,
+    "node_tools_unavailable": true
+  },
+  "status": "historical before separately reviewed Program peer correction; replaced by final T2 rerun"
+}

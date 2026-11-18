@@ -1,0 +1,55 @@
+{
+  "scope": "Source read-only retrieve attributes in two fresh connections; no native SQL client claim.",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "ok": true,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "database_retrieve_attributes",
+          "ok": true,
+          "record_bytes": 116,
+          "schema_length_nonnegative_in_range": true,
+          "functional_ten_ascii_digits_shape": true,
+          "functional_level_at_least_five": true,
+          "job_fixed_26": true,
+          "date_iso5_time_iso2": true,
+          "prefix_equals_server_ccsid": false,
+          "prefix_semantics_verified": false,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "fresh_run": 2,
+      "ok": true,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": [
+        {
+          "kind": "database_retrieve_attributes",
+          "ok": true,
+          "record_bytes": 116,
+          "schema_length_nonnegative_in_range": true,
+          "functional_ten_ascii_digits_shape": true,
+          "functional_level_at_least_five": true,
+          "job_fixed_26": true,
+          "date_iso5_time_iso2": true,
+          "prefix_equals_server_ccsid": false,
+          "prefix_semantics_verified": false,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

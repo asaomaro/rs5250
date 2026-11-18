@@ -1,0 +1,47 @@
+{
+  "scope": "actual Source setters and getter origin/units in two fresh synthetic JVMs; no host/native SQL claim",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "exit": 0,
+      "stderr_empty": true,
+      "ok": true,
+      "closed_metadata": {
+        "ok": true,
+        "network_used": false,
+        "scalar_setters": 9,
+        "functional_cp_payload_bytes": 14,
+        "functional_ccsid": 37,
+        "functional_reserved_tail_bytes": 2,
+        "retrieve_empty_bytes": 40,
+        "signed_parser_options": true,
+        "unsigned_server_ccsid": true,
+        "reply_origin": 7,
+        "vrm_and_functional_separate": true,
+        "schema_byte_length": true,
+        "native_sql_verified": false
+      }
+    },
+    {
+      "fresh_run": 2,
+      "exit": 0,
+      "stderr_empty": true,
+      "ok": true,
+      "closed_metadata": {
+        "ok": true,
+        "network_used": false,
+        "scalar_setters": 9,
+        "functional_cp_payload_bytes": 14,
+        "functional_ccsid": 37,
+        "functional_reserved_tail_bytes": 2,
+        "retrieve_empty_bytes": 40,
+        "signed_parser_options": true,
+        "unsigned_server_ccsid": true,
+        "reply_origin": 7,
+        "vrm_and_functional_separate": true,
+        "schema_byte_length": true,
+        "native_sql_verified": false
+      }
+    }
+  ]
+}

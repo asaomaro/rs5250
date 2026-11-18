@@ -116,3 +116,48 @@ fn sql_wire_count_and_caller_buffer_emit_do_not_allocate() {
     assert_eq!(short, [0xA5; 39]);
     assert!(out[63..].iter().all(|&byte| byte == 0xA5));
 }
+
+#[test]
+fn sql_attribute_planning_and_caller_buffer_encoding_do_not_allocate() {
+    use ts5250_hostserver::database::{
+        attributes::{Attribute, AttributeRequest, AttributeTarget},
+        error::DatabaseErrorKind,
+        limits::{DatabaseLimits, WorkBudget},
+    };
+    let mut session = WorkBudget::new(DatabaseLimits::default());
+    let mut execution = session.execution();
+    let mut work = execution.operation(&mut session).unwrap();
+    let settings = [
+        Attribute::ClientCcsid(1208),
+        Attribute::ClientFunctionalLevel("V7R2M01   "),
+        Attribute::IsoDate,
+        Attribute::IsoTime,
+        Attribute::AutoCommit(true),
+        Attribute::TrueAutoCommitSupport(true),
+    ];
+    let mut out = [0xA5; 104];
+    let mut short = [0xA5; 100];
+    TRACK.with(|track| track.set((true, 0)));
+    let result = AttributeRequest::set(AttributeTarget::default(), &settings, &mut work).and_then(
+        |request| {
+            let length = request.encoded_len(&mut work)?;
+            let written = request.encode_into(&mut out, &mut work)?;
+            let rejected = request.encode_into(&mut short, &mut work);
+            Ok((length, written, rejected))
+        },
+    );
+    let allocations = TRACK.with(|track| {
+        let (_, count) = track.get();
+        track.set((false, count));
+        count
+    });
+    assert_eq!(allocations, 0);
+    let (length, written, rejected) = result.unwrap();
+    assert_eq!((length, written), (101, 101));
+    assert_eq!(
+        rejected.unwrap_err().kind(),
+        DatabaseErrorKind::OutputTooSmall
+    );
+    assert_eq!(short, [0xA5; 100]);
+    assert_eq!(&out[101..], &[0xA5; 3]);
+}
