@@ -1,0 +1,56 @@
+{
+  "source_snapshot": "cafdb0c",
+  "launcher_executable_build": "4750a41",
+  "launcher_relevant_source_unchanged": true,
+  "initial_desktop": "default",
+  "launcher": {
+    "exit": 0,
+    "scenarios": [
+      {
+        "scenario": "standalone",
+        "stop": "forced",
+        "native_windows": true,
+        "no_node_path": true
+      },
+      {
+        "scenario": "native-close",
+        "stop": "normal",
+        "native_windows": true,
+        "no_node_path": true
+      },
+      {
+        "scenario": "window-close",
+        "stop": "normal",
+        "native_windows": true,
+        "no_node_path": true
+      },
+      {
+        "scenario": "early-close",
+        "stop": "normal",
+        "native_windows": true,
+        "no_node_path": true
+      },
+      {
+        "scenario": "missing-assets",
+        "stop": "normal",
+        "native_windows": true,
+        "no_node_path": true
+      }
+    ]
+  },
+  "scs_attempts": [
+    {
+      "exit": 1,
+      "stage": "reading-width-focus",
+      "reason": "native_input_intervened",
+      "event": "scs-native-failed"
+    },
+    {
+      "exit": 1,
+      "stage": "raw-paint-verify-19",
+      "reason": "document_focus",
+      "event": "scs-native-failed"
+    }
+  ],
+  "scs_passed": false
+}

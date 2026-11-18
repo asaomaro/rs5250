@@ -13,7 +13,7 @@
 | Windows native readonly／queue安全live | Done: readonly/queue各2fresh | verification/integration-live.jsonのWindows。native Python/compiled成果物、各2fresh、明示env provider、private Job Object。WSL kill relayを使わない |
 | 全workspace default／client／examples／Node無し | Done: Linux743/890、Windows742/889、同90成果物Node無し、両OS client例cold成功 | 事前example build、各OSの行列と実main。子package結果と分離 |
 | Linux private XvfbのHTTP/Tauri/SCS/CLI smoke | Done: 親最終workspace成果物で5本pass、source477file一致 | 最終5 smoke command。child03/04の過去Linux smokeとは別に条件を残す |
-| Windows launcher／GUI／SCS | 環境待ち: Screen-saver/SendInput拒否5、未実施 | Windows用成果物、操作可能なdesktop、既存native launcher/SCS手順。業務UIの結線成功とは区別 |
+| Windows launcher／GUI／SCS | launcher 5ケース成功。通常desktopでSCSを2回試し入力・フォーカスの条件で中断。詳細は末尾とreceipt | Windows用成果物、操作可能なdesktop、既存native launcher/SCS手順。業務UIの結線成功とは区別 |
 
 ## 未確認を維持する条件
 
@@ -36,3 +36,8 @@ QGY／SQL／workflow／spool、HTTP／MCP／設定／UIは、このworkの低位
 ## 後続SQLの共有数値変更による現在snapshotの留保
 
 上表のDoneと477file一致は親R2当時のsnapshotに対する結果である。後続`20261117-native-hostserver-database/01-scalar-contracts` T1のnumeric所有移動後はProgram/CL/PCMLも変更されるため、これを現在コードの正式統合合格として使わない（D18）。当親の再開時に現在snapshotと影響を確認し、必要な通常/起動/安全liveを取り直す。SQL子の両OSpackage試験はそのsliceの回帰であり、当親のWindows GUIや全体承認を代替しない。
+
+
+## Windowsの通常デスクトップでの再開
+
+通常デスクトップを確認し、既存手順でlauncherの5ケースが成功した。SCSは初回に入力時刻が変わったため中止し、SCSだけを再試行したところ文書フォーカス検査で停止した。入力の発生元は未確認。SCSは未合格のまま保持する。検証の条件と出力は `verification/windows-launcher-scs-resume.json` と `test-result.md` に記録した。

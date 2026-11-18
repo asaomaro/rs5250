@@ -94,3 +94,25 @@ OK
 ### 未検証の穴（skip / 環境不足）
 
 Windows launcher/GUI/SCSはスクリーンセーバー解除後に実施する。typed CL業務成功、実機TLS、OS送信stall、macOS、IME/OS clipboard/実印刷/PDF/長時間は未確認。local close/子停止をremote job終了ackへ、全copy消去やOOM回復等の保証外を確認待ちpass項目へ置換しない。
+
+
+## Windowsの通常デスクトップでの再開（2026-11-18）
+
+入力desktopは `default`。Windowsビルド済み成果物を使い、`scripts/windows-smoke.ps1` と `scripts/scs-html-native.ps1` を順に実行した。対象アプリとSCSの依存ソースは、成果物をビルドした `4750a41` と実行時の `cafdb0c` で同一。後者の製品差分はhostserverの属性交換のみ。
+
+```text
+{"scenario":"standalone","stop":"forced","native_windows":true,"no_node_path":true}
+{"scenario":"native-close","stop":"normal","native_windows":true,"no_node_path":true}
+{"scenario":"window-close","stop":"normal","native_windows":true,"no_node_path":true}
+{"scenario":"early-close","stop":"normal","native_windows":true,"no_node_path":true}
+{"scenario":"missing-assets","stop":"normal","native_windows":true,"no_node_path":true}
+{"stage":"reading-width-focus","reason":"native_input_intervened","event":"scs-native-failed"}
+```
+
+launcherの起動と終了は5ケースで成功した。SCSの全体はexit 1。SCSだけを別プロセスで直列に1回再実行した。
+
+```text
+{"stage":"raw-paint-verify-19","reason":"document_focus","event":"scs-native-failed"}
+```
+
+再試行もexit 1。初回の入力時刻変化の発生元は未確認で、再試行では文書フォーカスが成立しなかった。途中まで進んだSCSケースを全体合格へ数えず、親の正式test承認は保留する。OS印刷やIMEの判定はこの検証の範囲外。
