@@ -57,3 +57,77 @@ Rustの失敗コード・phase・delivery・シナリオ・入出力上限をハ
 Linuxでは固定オフライン依存でworkspace、SCS examples、hostserver client examplesを事前ビルドし、専用Xvfbでaidev smokeの8コマンドが通過しました。WindowsはネイティブMSVCでclient examplesを事前ビルドし、Node.jsをPATHから外した状態でSQL self-check、Programの21件、SQLハーネスの11件、合成TCPの12件を確認しました。独立点検の指摘に従ってトランザクション前の資源解放を文書に記載し、再点検は指摘0件でした。
 
 Pythonは通常検証と実ホスト検証のツールです。子の確認には実ホストを使いませんでした。結果は `verification/t7-linux.json`、`verification/t7-windows.json` に記録しました。
+
+
+## 子06の正式テスト
+
+| 構成 | Linux 合格 / テストバイナリー数 | Windows MSVC 合格 / テストバイナリー数 |
+|---|---:|---:|
+| workspace default / all-targets | 988 / 106 | 987 / 106 |
+| workspace client / all-targets | 1319 / 109 | 1318 / 109 |
+| hostserver defaultドキュメント | 49 / 1 | 49 / 1 |
+| コンパイル済みhostserver client・Node.js無し | 875 / 63 | 875 / 63 |
+
+オフライン固定依存のworkspace build、SCSとhostserver clientのexamples、workspace client Clippy、fmt checkが成功しました。全構成の失敗とignoredは0件です。OS間でdefault/clientのテスト名と出現回数を照合しました。既存のUnix限定シンボリックリンク検証はLinuxで1件実行しました。工程の合格件数6362は、両OSのdefault、client、Node.js無し再実行の合計です。同じ試験を構成ごとに数えています。
+
+証跡は `verification/formal-linux.json`、`verification/formal-windows.json`、`verification/formal-platform-difference.json` です。
+
+## 受け入れ基準ごとの判定
+
+| 基準 | 子06の確認範囲 |
+|---|---|
+| AC1 | 入口の明示設定・同OS所有・開始前の拒否を確認。実ホスト認証は親の統合へ引き継ぎ |
+| AC2 | 固定marker再利用、フェッチ終端、終了と既知の段階を両OSの合成peerで確認 |
+| AC3 | NULL・符号付き整数・負の小数・文字の固定値を実行して比較し、安全な分類と件数だけを公開 |
+| AC4 | しきい値を使ったBLOB・SBCS CLOB、入力の上書き、切り詰め、解放を合成peerで確認 |
+| AC5 | 専有一時表、部分応答の保持、取消の制御応答と元SQLの完了の分離を合成peerで確認 |
+| AC6 | 絶対期限、入出力上限、同OS子の終了、閉じた結果、失敗時停止とNode.js無しの動作を確認 |
+| AC7 | 両OSのworkspace試験、Linux smoke、Windowsの固定probe、公開検証手順を確認。実機比較は親工程 |
+
+## 失敗の証跡
+
+この正式ラウンドは失敗0件です。
+
+## 起動確認（smoke）
+
+公開した8コマンドを専用Linux Xvfbで実行しました。
+
+```text
+smoke: 20261117-native-hostserver-database/06-verification-assets
+note: 起動確認は work 全体の性質なので、記録は親 20261117-native-hostserver-database に刻みます
+$ python3 scripts/native-smoke.py
+{"scenario": "standalone", "no_node_path": true, "http_contracts": true}
+{"scenario": "signal-exit", "native_gui": true, "no_node_path": true}
+{"scenario": "window-close", "native_gui": true, "no_node_path": true}
+{"scenario": "early-exit", "native_gui": true, "no_node_path": true}
+{"scenario": "missing-assets", "native_gui": true, "no_node_path": true}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/pcml_native
+{"prepared":true,"arguments":2,"frame_bytes":71,"network":false}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_program_probe --self-check
+{"network":false,"ok":true,"pcml_programs":3,"scenario":"self_check","version":1}$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_program_live.py
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_database_probe --self-check
+{"network":false,"ok":true,"scenario":"self_check","scenarios":["read_only","lob","transaction","cancel"],"version":1}$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_database_live.py
+$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_database_probe.py target/debug/examples/hostserver_database_probe
+{"read_only_cases": 2, "lob_cases": 2, "transaction_cases": 6, "cancel_cases": 2, "passed": 12, "nodefree_child": true}
+$ /usr/bin/python3 scripts/scs-html-native.py --fixture-binary target/debug/examples/scs_html_fixture
+{"ok":true,"cases":[{"ok":true,"kind":"main","steps":28,"fontCandidates":7},{"ok":true,"kind":"raw-paint","steps":22,"fontCandidates":7},{"ok":true,"kind":"width-mismatch","steps":13,"fontCandidates":7},{"ok":true,"kind":"reading-width","steps":22,"fontCandidates":7}]}
+smoke: pass (exit 0, 8 本)
+.....................
+----------------------------------------------------------------------
+Ran 21 tests in 1.627s
+
+OK
+...........
+----------------------------------------------------------------------
+Ran 11 tests in 0.058s
+
+OK
+/workspaces/ts5250-rust/scripts/scs-html-native.py:234: DeprecationWarning: WebKit2.WebView.run_javascript is deprecated
+  self.view.run_javascript(script, None, completed, None)
+/workspaces/ts5250-rust/scripts/scs-html-native.py:227: DeprecationWarning: WebKit2.WebView.run_javascript_finish is deprecated
+  response = json.loads(view.run_javascript_finish(task).get_js_value().to_string())
+```
+
+## 未確認範囲
+
+native実ホストのrollbackによるlogged表の復元と取消による処理中断・副作用は未確認です。実機対照は権限と所有が確認できる固定シナリオへ限定します。Windows GUIのSCSフォーカス、macOS、IME、OS clipboard、実印刷も未確認です。これらはテスト実行時のignored件数に含めていません。
