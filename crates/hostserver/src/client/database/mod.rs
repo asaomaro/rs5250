@@ -1,7 +1,12 @@
 //! Database admission policy; socket negotiation and resource operations are added by their owners.
 mod options;
+mod registry;
+mod result;
+mod statement;
 
 pub use options::DatabaseOptions;
+pub use result::{ExecutionToken, ResultToken};
+pub use statement::StatementToken;
 
 use crate::database::error::{DatabaseErrorKind, Result};
 use std::{fmt, time::Duration};

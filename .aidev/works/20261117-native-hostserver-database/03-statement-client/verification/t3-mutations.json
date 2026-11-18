@@ -1,0 +1,165 @@
+{
+  "scope": "root applied one source mutation at a time; each failed a runtime assertion; exact original bytes restored in finally and final normal matrix rerun",
+  "mutations": [
+    {
+      "mutation": "reset_operation_counter",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "reset_frame_counter",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_session_charge",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_vacant_visit_charge",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "observe_vacant_before_charge",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_id_candidate_charge",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_id_owner_comparison_charge",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_execution_parent_visit_charge",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_result_parent_visit_charge",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_fixed_resource_admission",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_read_generation_check",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_mutation_generation_check",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_token_database_identity",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_operation_registry_binding",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_operation_execution_binding",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "lose_execution_counter_on_drop",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "restore_into_reused_generation",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "reclaim_without_actual_counter",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "metadata_foreign_ledger_accepted",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "metadata_wrong_role_accepted",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "unknown_treated_as_settled",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "unsolicited_delete_ack",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "drop_all_remote_ack_guards",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "wrap_generation",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_terminal_poison",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "reuse_locally_invalidated_id",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_token_retained_payload",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_resource_slot_retention",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_counter_slot_retention",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_identity_arc_control_retention",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "unknown_count_guessed_zero",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_result_transition_counter",
+      "exit": 101,
+      "runtime_test_failed": true
+    }
+  ]
+}

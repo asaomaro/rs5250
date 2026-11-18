@@ -1,6 +1,6 @@
 # 検証記録: statement client
 
-子全体の正式testは未実施。以下はcoding T1/T2の通常検証で、親のnative SQL実機/Windows GUI統合を代替しない。
+子全体の正式testは未実施。以下はcoding T1〜T3の通常検証で、親のnative SQL実機/Windows GUI統合を代替しない。
 
 ## T1: 検証済み返信の明示共有
 
@@ -33,7 +33,7 @@ R1 should2はexpanded/index容量のoracleと初回handle課金oracleを補強�
 
 ## 未検証の穴
 
-T3〜T8未実装。Database open/属性/statement/結果/cleanup、native SQL実機、LOB remote能力/stream、transaction/取消、SQL probe/harnessはこの結果の範囲外。Windows GUIは入力desktopがscreen_saverであり保留。Linux/Windowsのcompiled試験成功をGUI/native input成功へしない。mac実機なし、TLS実ホスト/IME/clipboard/実印刷/長時間も未確認。既存program/親の保留を完了へしない。
+T4〜T8未実装。Database open/属性/statement/結果/cleanup、native SQL実機、LOB remote能力/stream、transaction/取消、SQL probe/harnessはこの結果の範囲外。Windows GUIは入力desktopがscreen_saverであり保留。Linux/Windowsのcompiled試験成功をGUI/native input成功へしない。mac実機なし、TLS実ホスト/IME/clipboard/実印刷/長時間も未確認。既存program/親の保留を完了へしない。
 
 ## T2: 接続identity・消費handoff・options・絶対期限
 
@@ -54,3 +54,28 @@ client examples build、hostserver client/all-targets Clippy（warnings拒否）
 root専管の24意味変異は`verification/t2-mutations.json`。prepare identityのglobal化、bootstrap/handoffでのidentity新造、service/effective cap/要求capの破壊、peer/close/version/correlation固定、codec fallback/CCSID固定とtyped options破壊、Deadlineのzero/過大/再生成を1件ずつ適用し、runtime assertion failureを確認して完全復元した。R1のpeer/close既定値問題は固定peer/default closeの変異で実際に落ちることを確認した。復元後の最終行列が上表である。
 
 RDB入力/属性設定/open、registry/token/prepare/execute/fetch/cleanup、native SQL live、LOB/transaction/取消は未実装又は後続scopeであり、この結果に含めない。Windows GUI保留・mac実機なし・親の未確認範囲も継続する。T4で一時dead_code expectを外し、RDBのownerと保持admissionを結線する。
+
+
+## T3: 資源台帳・封印token・単一operation予算
+
+最終snapshotのLinux/native Windows MSVCで以下が成功。各行failed0/ignored0。
+
+|検証|Linux|Windows native|
+|---|---:|---:|
+|hostserver default all-targets|538 / 60 binaries|538 / 60 binaries|
+|hostserver client all-targets|721 / 62 binaries|721 / 62 binaries|
+|hostserver pure docs|49|49|
+|hostserver client-feature docs|63|63|
+|compiled client all-targets Node無し|721 / 62 binaries|721 / 62 binaries|
+
+client examples build、hostserver client/all-targets Clippy（warnings拒否）、全stage完了後のrepository fmt checkも成功。receiptはverification/t3-linux.json / t3-windows.json。feature docsは3tokenのprivate構築/非Clone/非Serializeも検査する。
+
+初稿unit96は成功したが一時expect warningsがあり、Clippyのunused placeholder/accessorをrootが修正した。その後R1はmust2（単一operationを合成できない借用境界/課金前の探索）で差し戻した。過去のD10を破棄し、Resources/Countersと封印RegistryOperationへ修正。修正初稿は103成功/1失敗（試験oracleが固定admission1を落とした）で、原文確認後に期待値を訂正し、unit104成功を確認。これら初稿結果は最終行列の合格数へ加えていない。
+
+R2は指摘0。R2後にrootがtest oracleだけを強化し、固定6lease/Registry破棄後の3tokenとidentityのexact保持量、stale可変操作、ID候補/owner比較のliteral課金、同scopeで第2frame拒否を検査した。通常registry試験25件も成功。rootの32意味変異は全てruntime assertion failureを確認して完全復元し、復元後sourceで上表を再実行した（verification/t3-mutations.json）。compile failureや単なる非zeroは検出成功へ数えていない。
+
+主な反証は、操作/frame/session予算のreset、slot/ID/parent探索の欠落/訪問後課金、読取/変更の世代とDatabase/operation owner照合、counterの復元/戻し先世代/actualcounter無し回収、metadataのledger/role、Unknown/削除ack/早期ID再利用、世代wrap/poison、保持量、unknown countの0補完/result counterである。失敗/途中終了でも同じcounterへ戻ること、fresh admission失敗が資源を公開しないことも通常回帰で確認した。
+
+同じscopeで実StatementRequestのencode・frame admission・返信metadata parse・columns適用まで通り、単独段階は上限以下でも合算が上限を越えると拒否される。満杯Limit/重複Busyの反復もsession workを消費し、上限後は走査できない。これはpure/owned fixtureでSQL実機成功ではない。
+
+公開Database::open/属性往復の全体予算、statement prepare/execute/fetch/cleanup結線はT4以降。private Registry constructorの単独initialization合格を公開open全体の予算へ補完しない。具体的API/初期構築の結線・counter返却・remote stateの申し送りはregistry-handoff.md。RDB/Phaseの対資産、LOB/transaction/取消、SQL probe/live、Windows GUI/親統合は引き続き未確認又は後続scope。

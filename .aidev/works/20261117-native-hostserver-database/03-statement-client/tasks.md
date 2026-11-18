@@ -36,7 +36,7 @@ rootの意味変異はsource固定時に一件ずつ実行・復元し、runtime
       対象: `client/mod.rs::Client::prepare_with`、`client/bootstrap.rs::connect`、`client/connection.rs::Connection::{new,into_command_parts}`、`client/config.rs::Deadline`、新規`client/database/{mod,options}.rs`、`client/error.rs`と`examples/support/mod.rs`/`scripts/hostserver_program/contract.py` — 親research A1/A2/A3/A10/F1/F7/F38、architecture C5
       依存: T1
       AC: AC1, AC2, AC5, AC6
-- [ ] T3: Database固有の有界Registryとstatement/execution/result tokenを実装する。親子関係/remote state/世代/台帳lease、RPB/descriptorの1..9998割当てとack前非再利用を固定し、04/05が能力を追加できる所有境界を作る
+- [x] T3: Database固有の有界Registryとstatement/execution/result tokenを実装する。親子関係/remote state/世代/台帳lease、RPB/descriptorの1..9998割当てとack前非再利用を固定し、04/05が能力を追加できる所有境界を作る
       対象: 新規`client/database/registry.rs`、`client/database/{mod,statement,result}.rs`のtoken、`database/limits.rs::{RetainedLedger,RetentionLease,ExecutionWork}` — 親design client入口とtoken/architecture C5/C6、research F9/F30/F31/F33/F37
       依存: T2
       AC: AC1, AC2, AC5, AC6

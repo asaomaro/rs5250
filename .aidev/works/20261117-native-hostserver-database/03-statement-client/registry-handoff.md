@@ -1,0 +1,29 @@
+# Registry producerからT4〜T8への申し送り
+
+T3のpublic追加は非Clone/非Serialize/private数値・constructorの3tokenだけ。Registry/Resources/Counters/CounterLease/RegistryOperationはclient::database内のprivate producerで、SQL接続/実行/cleanupのnetwork APIはまだ無い。D9/D11/D13〜D15とtest-resultの範囲を正典とする。
+
+## 操作の所有
+
+Registryのresourcesとcountersは別field。control lease又は実execution leaseから一度作ったRegistryOperationを、その公開操作の全admission・request count/encode・全返信/frame/metadata適用へ通す。codec/OperationWork::frameにはoperation.work()で同じ借用を貸す。resourcesのmutationへ戻るときも同じwrapperを使い、新しいoperationを作らない。必要なsocket/期限/ledger/sessionはDatabaseの別fieldとしてborrowする。
+
+fresh executeはcounters.executions.fresh()で実ExecutionWorkを先に用意する。resources.reserve_executionが全fallible admission後にchecked slot/世代へbindする。CounterLease Dropは同じcounterを同じdestinationへ戻す。callerへcounter/authorityを抽出・複製・交換させない。未bind失敗は資源を公開しないがsession workは残る。actual counterのないexecutionをreclaimしない。control counterとexecution collectionは別borrowなので、control cleanupから非lease中のmatching execution counterを終了できる。
+
+通常の実装例はregistry.rsのone_scope_covers_reserve_encode_frames_reply_and_metadata_application。これはpure/owned fixtureで、SQL接続成功ではない。
+
+## 初期構築をopenへ結線するとき
+
+Registry::newは現段階では独立したinitialization operationを所有するprivate constructor。T4のDatabase::openへ組む際、initializationと複数の属性往復を同じ公開open操作のwork/deadlineとして扱う範囲を明示し、constructor後にoperationを再開して上限を迂回する形にしない。必要ならprivateな初期Resources/Counters構築とcontrol counterの最終installを分け、同じOperationWorkをinit/属性へ通す。T3の単独constructor合格を複数往復の公開open予算の検証へ読み替えない。
+
+## Remote stateと終了
+
+RPB/marker descriptorはSource通常経路に合わせて同じ1..9998の番号を持つが状態/ackは別。Unknown/Closingやlocal無効化は削除成功ではない。子result→executionを解決し、descriptor→RPBの明示ack後だけstatement slot/IDを回収する。未送信Reservedの中止とUnknownを同じ経路で消さない。世代exhaustion/戻し先異常のpoisonをDatabaseの新操作入口で確認し、socket ownerを閉じる。
+
+RemoteStateのattempted/created/deletedはproducerの最小遷移。T5/T6のdescriptor再変更等に新しい遷移が必要なら、Liveからの更新とUnknownの再送禁止を区別してprivate producer/consumer/回帰を同時に拡張する。create専用methodを再実行の隠れたfallbackへしない。
+
+## 結果・metadata・予算
+
+申告result数はNone/Some(0)/Some(n)を区別し、StatementKindから補完しない。最終行付きEOF/SQLCA/診断/業務結果の解釈は後続network consumerの責務。metadataはsame-ledger MetadataReply＋検証済みrecord indexで保持し、DescriptorSetを本文copyして取り出さない。
+
+OperationWorkのsession affinityに加え、wrapperはRegistry identityとexecution slot/世代の一致を検査する。別executionのcounterでresult/metadataを更新しない。全bounded scanは各visit前に課金し、Limit/Busyの拒否もsessionへ累積する。結果/row/workの単位は既存limits ownerから使い、別counter計算を作らない。
+
+T4で一時dead_code expectを実consumerの使用に合わせて外す。RDBのcaller-only owner/保持admission、Phaseのexamples/support・Python contract同期、意味error/Closed/cleanupの公開契約はT4以降へ残る。Windows GUI/実SQL/live/親統合の未確認も継続する。

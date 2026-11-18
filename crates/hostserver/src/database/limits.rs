@@ -191,6 +191,12 @@ pub struct RetainedLedger {
     inner: Arc<LedgerInner>,
 }
 impl RetainedLedger {
+    /// The client registry must use the same retention policy as its session work owner.
+    #[cfg(feature = "client")]
+    pub(crate) fn capacity_limit(&self) -> u64 {
+        self.inner.cap
+    }
+
     /// Sealed domain owners cannot move charged payloads into a different ledger's container.
     pub(crate) fn same_domain(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.inner, &other.inner)
@@ -407,6 +413,19 @@ impl<T> fmt::Display for Retained<T> {
 struct WorkIdentity {
     limits: DatabaseLimits,
 }
+/// Sealed identity witness for registry admission; it contains no mutable work counters.
+#[cfg(feature = "client")]
+#[derive(Clone)]
+pub(crate) struct WorkAffinity {
+    identity: Arc<WorkIdentity>,
+}
+#[cfg(feature = "client")]
+impl WorkAffinity {
+    /// Create the actual counter owner for a new execution, never a replacement for an old one.
+    pub(crate) fn execution(&self) -> ExecutionWork {
+        ExecutionWork::fresh(self.identity.clone())
+    }
+}
 /// Session work only increases. Executions own counters without borrowing this owner,
 /// allowing a Database to store several executions in its registry without self references.
 pub struct WorkBudget {
@@ -428,11 +447,13 @@ impl WorkBudget {
     /// Create independently owned execution counters, permanently bound to this session.
     /// Dropping an execution does not credit session work; no rebinding or cloning is provided.
     pub fn execution(&self) -> ExecutionWork {
-        ExecutionWork {
+        ExecutionWork::fresh(self.identity.clone())
+    }
+    /// Preserve session affinity while its mutable budget is borrowed by an operation.
+    #[cfg(feature = "client")]
+    pub(crate) fn affinity(&self) -> WorkAffinity {
+        WorkAffinity {
             identity: self.identity.clone(),
-            used: 0,
-            rows: 0,
-            results: 0,
         }
     }
 }
@@ -445,6 +466,15 @@ pub struct ExecutionWork {
     results: u64,
 }
 impl ExecutionWork {
+    /// All fresh execution counters use the same constructor and immutable session identity.
+    fn fresh(identity: Arc<WorkIdentity>) -> Self {
+        Self {
+            identity,
+            used: 0,
+            rows: 0,
+            results: 0,
+        }
+    }
     /// Inspect execution work, rows, and results.
     pub const fn used(&self) -> (u64, u64, u64) {
         (self.used, self.rows, self.results)
@@ -491,6 +521,24 @@ pub struct OperationWork<'a> {
     frames: u64,
 }
 impl OperationWork<'_> {
+    /// Validate a sealed registry witness without borrowing the already borrowed session again.
+    #[cfg(feature = "client")]
+    pub(crate) fn check_affinity(&self, affinity: &WorkAffinity) -> Result<()> {
+        if !Arc::ptr_eq(&self.session.identity, &affinity.identity) {
+            return Err(Kind::WrongOwner.into());
+        }
+        Ok(())
+    }
+    /// Read the actual execution counter owned by this operation, without a second scope.
+    #[cfg(feature = "client")]
+    pub(crate) fn execution_used(&self) -> (u64, u64, u64) {
+        self.execution.used()
+    }
+    /// Admit a result transition to the actual execution counter in this same operation scope.
+    #[cfg(feature = "client")]
+    pub(crate) fn results(&mut self, count: u64) -> Result<()> {
+        self.execution.results(count)
+    }
     /// Wire row admission advances the same execution counter while this operation owns its borrow.
     /// Failed later conversion or dropped batches do not refund rows already admitted here.
     pub(crate) fn rows(&mut self, count: u64) -> Result<()> {
