@@ -1,0 +1,26 @@
+[
+  {
+    "mutation": "accept_typed_fixture_mismatch",
+    "mode": "wrong_scalar",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "skip_result_release_before_reuse",
+    "mode": "accepted",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "discard_rows_on_the_terminal_fetch",
+    "mode": "accepted",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "substitute_signed_marker_boundary",
+    "mode": "accepted",
+    "runtime_failure": true,
+    "source_restored": true
+  }
+]

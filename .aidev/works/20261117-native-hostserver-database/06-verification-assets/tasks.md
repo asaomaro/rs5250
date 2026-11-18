@@ -25,7 +25,7 @@ Rust exampleの入力・出力をブラックボックスで検証し、対応�
       対象: `crates/hostserver/examples/hostserver_database_probe.rs`、`examples/support/mod.rs` — 親design「検証」・research A7/A10
       依存: なし
       AC: AC1, AC6, AC7
-- [ ] T2: 認証済みDatabaseとread-only定数・prepared markerの再利用、型境界、結果終端、明示解放を有限の受付結果へ結線する
+- [x] T2: 認証済みDatabaseとread-only定数・prepared markerの再利用、型境界、結果終端、明示解放を有限の受付結果へ結線する
       対象: `hostserver_database_probe` の read-only シナリオ、`client/database` 公開API — 親research F14/F19/F27/F37、architecture C5/C6
       依存: T1
       AC: AC1, AC2, AC3, AC6, AC7

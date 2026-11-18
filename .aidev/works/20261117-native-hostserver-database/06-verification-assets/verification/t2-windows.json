@@ -1,0 +1,108 @@
+[
+  {
+    "stage": "build",
+    "exit": 0,
+    "stderr_empty": true,
+    "receipt": {
+      "stage": "build",
+      "exit": 0
+    },
+    "ok": true
+  },
+  {
+    "stage": "default",
+    "exit": 0,
+    "stderr_empty": true,
+    "receipt": {
+      "stage": "default",
+      "exit": 0,
+      "binaries": 60,
+      "passed": 544,
+      "failed": 0,
+      "ignored": 0
+    },
+    "ok": true
+  },
+  {
+    "stage": "client",
+    "exit": 0,
+    "stderr_empty": true,
+    "receipt": {
+      "stage": "client",
+      "exit": 0,
+      "binaries": 63,
+      "passed": 873,
+      "failed": 0,
+      "ignored": 0
+    },
+    "ok": true
+  },
+  {
+    "stage": "clippy",
+    "exit": 0,
+    "stderr_empty": true,
+    "receipt": {
+      "stage": "clippy",
+      "exit": 0
+    },
+    "ok": true
+  },
+  {
+    "stage": "doc",
+    "exit": 0,
+    "stderr_empty": true,
+    "receipt": {
+      "stage": "doc",
+      "exit": 0,
+      "binaries": 1,
+      "passed": 49,
+      "failed": 0,
+      "ignored": 0
+    },
+    "ok": true
+  },
+  {
+    "stage": "client-doc",
+    "exit": 0,
+    "stderr_empty": true,
+    "receipt": {
+      "stage": "client-doc",
+      "exit": 0,
+      "binaries": 1,
+      "passed": 70,
+      "failed": 0,
+      "ignored": 0
+    },
+    "ok": true
+  },
+  {
+    "stage": "nodefree",
+    "exit": 0,
+    "stderr_empty": true,
+    "receipt": {
+      "stage": "nodefree_replay",
+      "binaries": 63,
+      "exit": 0,
+      "node_tools_unavailable": true,
+      "passed": 873,
+      "failed": 0,
+      "ignored": 0
+    },
+    "ok": true
+  },
+  {
+    "stage": "probe-check",
+    "exit": 0,
+    "stderr_empty": true,
+    "receipt": {
+      "stage": "probe-check",
+      "exit": 0,
+      "self_check": true,
+      "invalid_refused": true,
+      "read_only_peer_cases": 2,
+      "node_tools_unavailable": true,
+      "network": false
+    },
+    "ok": true
+  }
+]

@@ -20,6 +20,8 @@ use ts5250_hostserver::{
     handshake::Service,
 };
 
+#[path = "hostserver_database_probe/read_only.rs"]
+mod read_only;
 mod support;
 use support::{Configuration, Sensitive, Unsigned, names};
 
@@ -109,8 +111,33 @@ impl<'de> Deserialize<'de> for Request {
     }
 }
 
+#[allow(
+    clippy::large_enum_variant,
+    reason = "hold the bounded fixture inline until its scenario runs"
+)]
+enum PreparedScenario {
+    ReadOnly(read_only::Fixtures),
+    Unavailable(Scenario),
+}
+
+impl PreparedScenario {
+    fn new(scenario: Scenario) -> Result<Self, ()> {
+        match scenario {
+            Scenario::ReadOnly => read_only::Fixtures::new().map(Self::ReadOnly),
+            _ => Ok(Self::Unavailable(scenario)),
+        }
+    }
+
+    fn kind(&self) -> Scenario {
+        match self {
+            Self::ReadOnly(_) => Scenario::ReadOnly,
+            Self::Unavailable(scenario) => *scenario,
+        }
+    }
+}
+
 struct Admitted {
-    scenario: Scenario,
+    scenario: PreparedScenario,
     config: ClientConfig,
     credentials: Credentials,
     factor: Option<AdditionalFactor>,
@@ -129,10 +156,11 @@ fn admit(bytes: &[u8]) -> Result<Admitted, ()> {
     let (credentials, factor) =
         support::admit_credentials(request.user, request.password, request.factor)?;
     let options = verification_options()?;
-    let maximum = receipt(request.scenario, false, support::maximum_failure());
+    let scenario = PreparedScenario::new(request.scenario)?;
+    let maximum = receipt(request.scenario, false, support::maximum_failure(), u8::MAX);
     let output = support::reserve_output(support::count(&maximum)?)?;
     Ok(Admitted {
-        scenario: request.scenario,
+        scenario,
         config,
         credentials,
         factor,
@@ -151,8 +179,12 @@ fn verification_options() -> Result<DatabaseOptions, ()> {
     .map_err(|_| ())
 }
 
-fn receipt(scenario: Scenario, ok: bool, failure: Value) -> Value {
-    json!({"version":1,"scenario":scenario.name(),"ok":ok,"failure":failure,"sql_operations":0})
+fn receipt(scenario: Scenario, ok: bool, failure: Value, completed: u8) -> Value {
+    json!({"version":1,"scenario":scenario.name(),"ok":ok,"failure":failure,"sql_operations":completed})
+}
+
+fn fixed_failure(error: &str, phase: &str) -> Value {
+    json!({"error":error,"phase":phase})
 }
 
 /// Server-provided text and SQL evidence remain in the library owners.
@@ -236,16 +268,17 @@ fn exchange(reader: impl Read, writer: impl Write, mut diagnostic: impl Write) -
         timeout,
         output,
     } = admitted;
-    if !matches!(scenario, Scenario::ReadOnly) {
-        let failure = json!({"error":"scenario_unavailable","phase":"database_open"});
+    let name = scenario.kind();
+    let PreparedScenario::ReadOnly(fixtures) = scenario else {
+        let failure = fixed_failure("scenario_unavailable", "database_open");
         return publish(
             writer,
             diagnostic,
-            &receipt(scenario, false, failure),
+            &receipt(name, false, failure, 0),
             output,
             1,
         );
-    }
+    };
     let runtime = match tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -256,26 +289,33 @@ fn exchange(reader: impl Read, writer: impl Write, mut diagnostic: impl Write) -
             return 3;
         }
     };
-    let result = runtime.block_on(open(config, credentials, factor, options, timeout));
-    let failure = match result {
-        Ok(db) => {
-            drop(db);
-            json!({"error":"scenario_unavailable","phase":"database_exchange"})
-        }
-        Err(failure) => failure,
+    let mut completed = 0;
+    let result = runtime.block_on(async {
+        let mut db = open(config, credentials, factor, options, timeout).await?;
+        read_only::run(&mut db, fixtures, timeout, &mut completed).await?;
+        let deadline = Deadline::after(timeout)
+            .map_err(|error| fixed_failure(error.kind().code(), "close"))?;
+        db.close(deadline)
+            .await
+            .map_err(|error| database_failure(&error))?;
+        Ok::<_, Value>(())
+    });
+    let (ok, failure, code) = match result {
+        Ok(()) => (true, Value::Null, 0),
+        Err(failure) => (false, failure, 1),
     };
     publish(
         writer,
         diagnostic,
-        &receipt(scenario, false, failure),
+        &receipt(name, ok, failure, completed),
         output,
-        1,
+        code,
     )
 }
 
 /// Exercise the closed scenario vocabulary and local defaults without reading stdin.
 fn self_check(writer: impl Write, mut diagnostic: impl Write) -> u8 {
-    let ok = verification_options().is_ok();
+    let ok = verification_options().is_ok() && read_only::Fixtures::new().is_ok();
     let document = json!({
         "version":1,"scenario":"self_check","ok":ok,"network":false,
         "scenarios":Scenario::ALL.map(Scenario::name)
@@ -330,15 +370,15 @@ mod tests {
                 input["scenario"] = json!(scenario.name());
                 input["operation_timeout_ms"] = json!(millis);
                 let admitted = admit(&serde_json::to_vec(&input).unwrap()).unwrap();
-                assert_eq!(admitted.scenario.name(), scenario.name());
+                assert_eq!(admitted.scenario.kind().name(), scenario.name());
                 assert_eq!(admitted.timeout.as_millis(), u128::from(millis));
-                let maximum = receipt(scenario, false, support::maximum_failure());
+                let maximum = receipt(scenario, false, support::maximum_failure(), u8::MAX);
                 assert!(admitted.output.capacity() >= support::count(&maximum).unwrap());
                 let sql_failure = json!({
                     "error":"cancel_already_requested","phase":"database_attributes",
                     "delivery":"reply_received","closed":true
                 });
-                let failure = receipt(scenario, false, sql_failure);
+                let failure = receipt(scenario, false, sql_failure, 3);
                 assert!(support::encode(&failure, admitted.output).is_ok());
             }
         }
