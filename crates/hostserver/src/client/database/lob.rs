@@ -6,19 +6,23 @@ use super::{
     registry::Token,
 };
 use crate::{
-    client::{Delivery, Phase},
+    client::{Delivery, Phase, connection::FramedConnection},
     database::{
         diagnostic::DiagnosticReply,
         error::{DatabaseErrorKind as Kind, Result},
         format::LocatorKind,
-        limits::{OperationWork, RetentionLease},
+        limits::{OperationWork, RetainedLedger, RetentionLease},
         lob::{
             LobLength, LobOffset, LobOperation, LobRange, LobRecordKind, LobReply, LobRequest,
             LobUnit,
         },
+        wire::OwnedRequest,
     },
 };
 use std::{fmt, mem::size_of};
+
+mod write;
+pub use write::{LobWriteFailure, LobWriteResult};
 
 /// An input locator belongs to one prepared statement and marker.
 /// Dropping the token leaves the locator tracked for explicit cleanup.
@@ -167,14 +171,19 @@ impl fmt::Debug for LobReadResult {
 #[derive(Clone, Copy)]
 enum ReadRequest {
     Length,
+    ConfirmWrite { end: LobOffset, truncate: bool },
     Chunk(LobRange),
 }
 
-struct ReadReceipt {
+struct ReadBody {
     current: LobLength,
     chunk: Option<Chunk>,
     reply: LobReply,
     diagnostics: DiagnosticReply,
+}
+
+struct ReadReceipt {
+    body: ReadBody,
     lease: RetentionLease,
 }
 
@@ -227,8 +236,8 @@ impl Database {
     ) -> std::result::Result<LobLengthResult, DatabaseFailure> {
         let receipt = self.lob_read(token, ReadRequest::Length, deadline).await?;
         Ok(LobLengthResult {
-            current: receipt.current,
-            diagnostics: receipt.diagnostics,
+            current: receipt.body.current,
+            diagnostics: receipt.body.diagnostics,
             _lease: receipt.lease,
         })
     }
@@ -244,10 +253,10 @@ impl Database {
             .lob_read(token, ReadRequest::Chunk(range), deadline)
             .await?;
         Ok(LobReadResult {
-            current: receipt.current,
-            chunk: receipt.chunk.expect("validated chunk response"),
-            reply: receipt.reply,
-            diagnostics: receipt.diagnostics,
+            current: receipt.body.current,
+            chunk: receipt.body.chunk.expect("validated chunk response"),
+            reply: receipt.body.reply,
+            diagnostics: receipt.body.diagnostics,
             _lease: receipt.lease,
         })
     }
@@ -259,7 +268,9 @@ impl Database {
         deadline: Deadline,
     ) -> std::result::Result<ReadReceipt, DatabaseFailure> {
         let (stage, owner_size) = match request {
-            ReadRequest::Length => (DatabaseStage::LobLength, size_of::<LobLengthResult>()),
+            ReadRequest::Length | ReadRequest::ConfirmWrite { .. } => {
+                (DatabaseStage::LobLength, size_of::<LobLengthResult>())
+            }
             ReadRequest::Chunk(_) => (DatabaseStage::LobRead, size_of::<LobReadResult>()),
         };
         let phase = Phase::DatabaseExchange;
@@ -275,12 +286,11 @@ impl Database {
         let admission =
             self.registry
                 .prepare_lob_operation(token, &mut self.session, |context, work| {
-                    let unit = match context.kind {
-                        LocatorKind::Dbclob => LobUnit::GraphicUnits,
-                        LocatorKind::Blob | LocatorKind::Clob => LobUnit::Bytes,
-                    };
+                    let unit = locator_unit(context.kind);
                     let operation = match request {
-                        ReadRequest::Length => LobOperation::Length(unit),
+                        ReadRequest::Length | ReadRequest::ConfirmWrite { .. } => {
+                            LobOperation::Length(unit)
+                        }
                         ReadRequest::Chunk(range) => {
                             if range.offset().unit() != unit || range.count().units() == 0 {
                                 return Err(Kind::InvalidInput.into());
@@ -320,58 +330,100 @@ impl Database {
             completed: 0,
             prepare: false,
         };
-        let exchange = self
-            .framed
-            .begin_database(encoded, work, absolute, phase)
-            .await
-            .map_err(|error| exchange::failure(error, stage, Delivery::NotSent, 0))?;
-        let received = exchange::receive_diagnostic_reply(exchange, policy, ledger, work).await?;
-        let diagnostics = received.diagnostics;
-        let reply = match diagnostics
-            .envelope()
-            .try_share(work)
-            .and_then(|envelope| LobReply::parse(envelope, unit, work))
-        {
-            Ok(reply) => reply,
-            Err(error) => {
-                return Err(exchange::diagnostic_failure(
-                    error.kind(),
-                    stage,
-                    0,
-                    diagnostics,
-                ));
-            }
-        };
-        let (current, chunk) = match inspect_read_reply(&reply, request, &diagnostics, work) {
-            Ok(admitted) => admitted,
-            Err(cause) => {
-                return Err(
-                    execute::business_failure(cause, stage, 0).with_diagnostics(Some(diagnostics))
-                );
-            }
-        };
-        if let Err(error) = absolute
-            .check(phase, Delivery::ReplyReceived)
-            .and_then(|()| received.exchange.finish())
-        {
-            return Err(DatabaseFailure::closed(
-                DatabaseFailureCause::Transport(error.kind()),
-                phase,
+        let body = receive_lob_read(
+            &mut self.framed,
+            encoded,
+            unit,
+            request,
+            policy,
+            ledger,
+            work,
+        )
+        .await?;
+        Ok(ReadReceipt { body, lease })
+    }
+}
+
+fn locator_unit(kind: LocatorKind) -> LobUnit {
+    match kind {
+        LocatorKind::Dbclob => LobUnit::GraphicUnits,
+        LocatorKind::Blob | LocatorKind::Clob => LobUnit::Bytes,
+    }
+}
+
+async fn receive_lob_read(
+    framed: &mut FramedConnection,
+    encoded: OwnedRequest,
+    unit: LobUnit,
+    request: ReadRequest,
+    policy: StatementReplyPolicy,
+    ledger: &RetainedLedger,
+    work: &mut OperationWork<'_>,
+) -> std::result::Result<ReadBody, DatabaseFailure> {
+    let StatementReplyPolicy {
+        deadline,
+        stage,
+        completed,
+        ..
+    } = policy;
+    let phase = Phase::DatabaseExchange;
+    let exchange = framed
+        .begin_database(encoded, work, deadline, phase)
+        .await
+        .map_err(|error| exchange::failure(error, stage, Delivery::NotSent, completed))?;
+    let received = exchange::receive_diagnostic_reply(exchange, policy, ledger, work).await?;
+    let diagnostics = received.diagnostics;
+    let reply = match diagnostics
+        .envelope()
+        .try_share(work)
+        .and_then(|envelope| LobReply::parse(envelope, unit, work))
+    {
+        Ok(reply) => reply,
+        Err(error) => {
+            return Err(exchange::diagnostic_failure(
+                error.kind(),
                 stage,
-                Delivery::ReplyReceived,
-                super::BusinessCompletion::Unknown,
-                0,
-                Some(diagnostics),
+                completed,
+                diagnostics,
             ));
         }
-        Ok(ReadReceipt {
-            current,
-            chunk,
-            reply,
-            diagnostics,
-            lease,
-        })
+    };
+    let (current, chunk) = match inspect_read_reply(&reply, request, &diagnostics, work) {
+        Ok(admitted) => admitted,
+        Err(cause) => {
+            return Err(execute::business_failure(cause, stage, completed)
+                .with_diagnostics(Some(diagnostics)));
+        }
+    };
+    finish_lob_reply(received.exchange, policy, diagnostics).map(|diagnostics| ReadBody {
+        current,
+        chunk,
+        reply,
+        diagnostics,
+    })
+}
+
+fn finish_lob_reply(
+    exchange: crate::client::connection::Exchange<'_>,
+    policy: StatementReplyPolicy,
+    diagnostics: DiagnosticReply,
+) -> std::result::Result<DiagnosticReply, DatabaseFailure> {
+    if let Err(error) = policy
+        .deadline
+        .check(Phase::DatabaseExchange, Delivery::ReplyReceived)
+        .and_then(|()| exchange.finish())
+    {
+        return Err(DatabaseFailure::closed(
+            DatabaseFailureCause::Transport(error.kind()),
+            Phase::DatabaseExchange,
+            policy.stage,
+            Delivery::ReplyReceived,
+            super::BusinessCompletion::Unknown,
+            policy.completed,
+            Some(diagnostics),
+        ));
     }
+    Ok(diagnostics)
 }
 
 /// An apparent LOB body never becomes a chunk until the entire reply and its current length agree.
@@ -408,8 +460,13 @@ fn inspect_read_reply(
     let current = length.ok_or_else(|| local(Kind::UnexpectedReply))?;
     let count = data.and_then(|(_, count)| count);
     match request {
-        ReadRequest::Length => {
+        ReadRequest::Length | ReadRequest::ConfirmWrite { .. } => {
             if count.is_some_and(|value| value.units() != 0) {
+                return Err(local(Kind::UnexpectedReply));
+            }
+            if let ReadRequest::ConfirmWrite { end, truncate } = request
+                && (current.units() < end.units() || (truncate && current.units() != end.units()))
+            {
                 return Err(local(Kind::UnexpectedReply));
             }
             Ok((current, None))

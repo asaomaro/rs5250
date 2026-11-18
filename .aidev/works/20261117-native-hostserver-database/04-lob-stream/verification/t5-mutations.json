@@ -1,0 +1,62 @@
+[
+  {
+    "mutation": "always_send_truncation",
+    "test": "input_lob_writes_confirm_explicit_length_in_the_same_wire_unit",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "allow_empty_write",
+    "test": "invalid_lob_write_disposition_is_known_before_the_wire",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "allow_mixed_or_utf8_clob",
+    "test": "invalid_lob_write_disposition_is_known_before_the_wire",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "allow_non_utf16_graphic",
+    "test": "invalid_lob_write_disposition_is_known_before_the_wire",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "allow_unpaired_surrogate",
+    "test": "invalid_lob_write_disposition_is_known_before_the_wire",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "ignore_minimum_written_end",
+    "test": "failed_write_confirmation_keeps_acknowledgment_and_closes_without_replay",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "ignore_exact_truncate_length",
+    "test": "failed_write_confirmation_keeps_acknowledgment_and_closes_without_replay",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "erase_acknowledgment_on_later_failure",
+    "test": "failed_write_confirmation_keeps_acknowledgment_and_closes_without_replay",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "erase_known_write_completion",
+    "test": "failed_write_confirmation_keeps_acknowledgment_and_closes_without_replay",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "allow_unexpected_write_ack_code_point",
+    "test": "failed_write_ack_does_not_issue_a_length_request",
+    "runtime_failure": true,
+    "source_restored": true
+  }
+]

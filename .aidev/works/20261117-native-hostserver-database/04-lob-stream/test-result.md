@@ -61,3 +61,14 @@ Linux・WindowsネイティブMSVCのhostserver全ターゲット、default各54
 独立点検は指摘0件です。単位、実executionカウンター、要求・現在長・進行、短readの終端、長さ照会、CPの重複/未知と診断保持の11変異を回帰の実行時失敗で捕捉し、完全復元後に行列を実行しました。証跡は `verification/t4-linux.json`、`verification/t4-windows.json`、`verification/t4-mutations.json` です。
 
 これはループバックでの通常検証です。書き込み/切り詰め、freeとtransaction、逐次TextReader、実ホストとWindows SCSのフォーカスは未確認または後続です。
+
+
+## T5. 入力Locatorの書き込みと長さ確認
+
+LinuxとWindowsネイティブMSVCでhostserverのdefault各544件、client各827件、ドキュメント各49件とclientドキュメント各70件が成功しました。Node.jsをPATHから外し、各OSでclientテスト62本、827件を直接実行しました。client examplesのbuild、Clippy、fmt checkも成功しました。
+
+独立したループバック要求で1817の切り詰めフラグ、signed handleとoffset、byte／graphicの要求単位、FFFF＋byte長付き本体、続く1816を照合しました。BLOBの初回書き込み・上書き・切り詰め・確認済み長さ位置への追記、CCSID37のCLOB、サロゲートペアを含む明示UTF16のDBCLOBを通しました。過大入力、単位不一致、別会話、ゼロ書き込み、混在・UTF8 CLOB、奇数byteと途中のサロゲート、UTF16以外のDBCLOBは送信前に拒否し、出力locatorの書き込みはcompile-failで確認しました。
+
+不明または拒否されたwrite応答では長さ要求を送らず、返信診断を保持して接続を閉じました。ack後の長さ矛盾、SQL拒否、期限には成功済みwriteの診断を保持して閉鎖し、照会待ちのfuture破棄でもpeer側で閉鎖を確認しました。独立点検は指摘0件。10件の意味変異を実行時失敗で捕捉し、完全復元後に通常検証しました。証跡は `verification/t5-linux.json`、`verification/t5-windows.json`、`verification/t5-mutations.json` です。
+
+ネイティブクライアントの新しい実ホスト書き込み、DBCLOB書き込みの実機結果、既存DBCLOB内の任意位置での文字境界、free・transactionは未確認です。

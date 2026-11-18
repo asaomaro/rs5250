@@ -520,3 +520,399 @@ async fn a_lob_read_timeout_or_abandoned_future_closes_the_owned_socket() {
         host.await.unwrap();
     }
 }
+
+fn write_request(frame: &[u8], handle: i32, offset: i32, count: i32, flag: u8, body: &[u8]) {
+    assert_eq!(&frame[20..24], &0x84000000u32.to_be_bytes());
+    assert_eq!(&frame[28..32], &[0, 1, 0, 1]);
+    assert_eq!(&frame[36..38], &[0, 0]);
+    let mut expected = vec![0, 0, 0, 7, 0x38, 0x22, flag];
+    for (point, value) in [(0x3818u16, handle), (0x3819, count), (0x381a, offset)] {
+        expected.extend(10u32.to_be_bytes());
+        expected.extend(point.to_be_bytes());
+        expected.extend(value.to_be_bytes());
+    }
+    expected.extend([0, 0, 0, 7, 0x38, 0x1b, 0xf0]);
+    expected.extend(u32::try_from(12 + body.len()).unwrap().to_be_bytes());
+    expected.extend([0x38, 0x1d, 0xff, 0xff]);
+    expected.extend(i32::try_from(body.len()).unwrap().to_be_bytes());
+    expected.extend(body);
+    assert_eq!(&frame[40..], expected);
+}
+
+async fn input_database(columns: &[(u16, u16, i32)]) -> (Database, StatementToken, TcpStream) {
+    prepared(
+        options(),
+        0x0007_0500,
+        StatementKind::Change,
+        descriptor(columns),
+        false,
+    )
+    .await
+}
+
+#[tokio::test]
+async fn input_lob_writes_confirm_explicit_length_in_the_same_wire_unit() {
+    let (mut db, statement, mut peer) =
+        input_database(&[(961, 65535, -123), (965, 37, 17), (969, 13488, -21)]).await;
+    let blob = db.create_input_lob(&statement, 0, deadline()).unwrap();
+    let clob = db.create_input_lob(&statement, 1, deadline()).unwrap();
+    let graphic = db.create_input_lob(&statement, 2, deadline()).unwrap();
+    let host = tokio::spawn(async move {
+        let mut correlation = 5;
+        for (handle, offset, count, flag, bytes, total) in [
+            (-123, 0, 3, 0xf1, &[0xff, 0, 0xff][..], 3),
+            (-123, 1, 1, 0xf1, &[0x9a][..], 3),
+            (-123, 2, 0, 0xf0, &[][..], 2),
+            (-123, 2, 1, 0xf1, &[0x99][..], 3),
+            (17, 0, 3, 0xf1, &[0xc1, 0xc2, 0xc3][..], 3),
+            (-21, 1, 2, 0xf1, &[0xd8, 0x3d, 0xde, 0][..], 3),
+        ] {
+            write_request(
+                &request(&mut peer, correlation, 0x1817).await,
+                handle,
+                offset,
+                count,
+                flag,
+                bytes,
+            );
+            peer.write_all(&response(correlation, 0, 0, &[(0x3807, &full_sqlca(0))]))
+                .await
+                .unwrap();
+            correlation += 1;
+            read_request(
+                &request(&mut peer, correlation, 0x1816).await,
+                handle,
+                0,
+                0,
+                None,
+            );
+            peer.write_all(&response(
+                correlation,
+                0,
+                0,
+                &[(0x3810, &current_length(total)), (0x3807, &full_sqlca(0))],
+            ))
+            .await
+            .unwrap();
+            correlation += 1;
+        }
+        closed(&mut peer).await;
+    });
+    let mut append_position = 0;
+    for (token, unit, position, bytes, total) in [
+        (&blob, LobUnit::Bytes, 0, &[0xff, 0, 0xff][..], 3),
+        (&blob, LobUnit::Bytes, 1, &[0x9a][..], 3),
+        (&blob, LobUnit::Bytes, 2, &[][..], 2),
+        (&blob, LobUnit::Bytes, 2, &[0x99][..], 3),
+        (&clob, LobUnit::Bytes, 0, &[0xc1, 0xc2, 0xc3][..], 3),
+        (
+            &graphic,
+            LobUnit::GraphicUnits,
+            1,
+            &[0xd8, 0x3d, 0xde, 0][..],
+            3,
+        ),
+    ] {
+        let result = if bytes.is_empty() {
+            let result = db
+                .truncate_lob(token, LobLength::new(unit, position).unwrap(), deadline())
+                .await
+                .unwrap();
+            append_position = result.length().units();
+            result
+        } else {
+            let position = if std::ptr::eq(token, &blob) && position == 2 {
+                append_position
+            } else {
+                position
+            };
+            db.write_lob_chunk(
+                token,
+                LobOffset::new(unit, position).unwrap(),
+                bytes,
+                deadline(),
+            )
+            .await
+            .unwrap()
+        };
+        assert_eq!(result.length(), LobLength::new(unit, total).unwrap());
+        assert_eq!(result.write_diagnostics().record_count(), 1);
+        assert_eq!(result.length_diagnostics().record_count(), 1);
+    }
+    drop(db);
+    host.await.unwrap();
+}
+
+#[tokio::test]
+async fn invalid_lob_write_disposition_is_known_before_the_wire() {
+    let (mut db, statement, mut peer) = input_database(&[
+        (961, 65535, -123),
+        (965, 1208, 1),
+        (965, 939, 2),
+        (969, 13488, 3),
+        (969, 300, 4),
+    ])
+    .await;
+    let tokens: Vec<_> = (0..5)
+        .map(|index| db.create_input_lob(&statement, index, deadline()).unwrap())
+        .collect();
+    let huge = vec![0; 65537];
+    for (index, unit, offset, body, expected) in [
+        (0, LobUnit::Bytes, 0, &[][..], Kind::InvalidInput),
+        (0, LobUnit::Bytes, 0, &huge[..], Kind::Limit),
+        (
+            0,
+            LobUnit::Bytes,
+            i32::MAX as u64 + 1,
+            &[1][..],
+            Kind::Overflow,
+        ),
+        (0, LobUnit::GraphicUnits, 0, &[1, 1][..], Kind::InvalidInput),
+        (
+            1,
+            LobUnit::Bytes,
+            0,
+            b"hello" as &[u8],
+            Kind::UnsupportedCapability,
+        ),
+        (
+            2,
+            LobUnit::Bytes,
+            0,
+            &[0xc1][..],
+            Kind::UnsupportedCapability,
+        ),
+        (
+            3,
+            LobUnit::GraphicUnits,
+            0,
+            &[0xd8, 0x3d][..],
+            Kind::InvalidValue,
+        ),
+        (3, LobUnit::GraphicUnits, 0, &[0][..], Kind::InvalidValue),
+        (
+            4,
+            LobUnit::GraphicUnits,
+            0,
+            &[0, 0][..],
+            Kind::UnsupportedCapability,
+        ),
+    ] {
+        let result = db
+            .write_lob_chunk(
+                &tokens[index],
+                LobOffset::new(unit, offset).unwrap(),
+                body,
+                deadline(),
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(
+            result.failure().cause(),
+            DatabaseFailureCause::Local(expected)
+        );
+        assert_eq!(result.failure().delivery(), Delivery::NotSent);
+        assert_eq!(
+            result.failure().connection_state(),
+            ConversationState::Ready
+        );
+        assert!(result.write_diagnostics().is_none());
+    }
+    let (mut foreign, mut foreign_peer) = opened_database(options(), 0x0007_0500).await;
+    let result = foreign
+        .write_lob_chunk(
+            &tokens[0],
+            LobOffset::new(LobUnit::Bytes, 0).unwrap(),
+            &[1],
+            deadline(),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(
+        result.failure().cause(),
+        DatabaseFailureCause::Local(Kind::WrongOwner)
+    );
+    assert_eq!(result.failure().delivery(), Delivery::NotSent);
+    drop(foreign);
+    closed(&mut foreign_peer).await;
+    drop(db);
+    closed(&mut peer).await;
+}
+
+#[tokio::test]
+async fn failed_write_confirmation_keeps_acknowledgment_and_closes_without_replay() {
+    for (truncate, reported, expected) in [
+        (false, 1, DatabaseFailureCause::Local(Kind::UnexpectedReply)),
+        (true, 3, DatabaseFailureCause::Local(Kind::UnexpectedReply)),
+        (false, -1, DatabaseFailureCause::SqlRejected),
+    ] {
+        let (mut db, statement, mut peer) = input_database(&[(961, 65535, -123)]).await;
+        let blob = db.create_input_lob(&statement, 0, deadline()).unwrap();
+        let host = tokio::spawn(async move {
+            let frame = request(&mut peer, 5, 0x1817).await;
+            if truncate {
+                write_request(&frame, -123, 2, 0, 0xf0, &[]);
+            } else {
+                write_request(&frame, -123, 1, 1, 0xf1, &[0x99]);
+            }
+            peer.write_all(&response(5, 0, 0, &[(0x3807, &full_sqlca(0))]))
+                .await
+                .unwrap();
+            read_request(&request(&mut peer, 6, 0x1816).await, -123, 0, 0, None);
+            let reply = if reported < 0 {
+                response(6, 7, -401, &[(0x3807, &full_sqlca(-401))])
+            } else {
+                response(
+                    6,
+                    0,
+                    0,
+                    &[
+                        (0x3810, &current_length(reported)),
+                        (0x3807, &full_sqlca(0)),
+                    ],
+                )
+            };
+            peer.write_all(&reply).await.unwrap();
+            closed(&mut peer).await;
+        });
+        let failure = if truncate {
+            db.truncate_lob(
+                &blob,
+                LobLength::new(LobUnit::Bytes, 2).unwrap(),
+                deadline(),
+            )
+            .await
+            .unwrap_err()
+        } else {
+            db.write_lob_chunk(
+                &blob,
+                LobOffset::new(LobUnit::Bytes, 1).unwrap(),
+                &[0x99],
+                deadline(),
+            )
+            .await
+            .unwrap_err()
+        };
+        let failure_end = failure.failure();
+        assert_eq!(failure_end.cause(), expected);
+        assert_eq!(failure_end.stage(), DatabaseStage::LobWriteLength);
+        assert_eq!(failure_end.delivery(), Delivery::ReplyReceived);
+        assert_eq!(failure_end.completion(), BusinessCompletion::Completed);
+        assert_eq!(failure_end.completed_exchanges(), 1);
+        assert_eq!(failure_end.connection_state(), ConversationState::Closed);
+        assert_eq!(failure_end.diagnostics().unwrap().record_count(), 1);
+        assert_eq!(failure.write_diagnostics().unwrap().record_count(), 1);
+        host.await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn failed_write_ack_does_not_issue_a_length_request() {
+    for (class, code, unsupported) in [(7, -401, false), (0, 0, true)] {
+        let (mut db, statement, mut peer) = input_database(&[(961, 65535, -123)]).await;
+        let blob = db.create_input_lob(&statement, 0, deadline()).unwrap();
+        let host = tokio::spawn(async move {
+            write_request(
+                &request(&mut peer, 5, 0x1817).await,
+                -123,
+                0,
+                1,
+                0xf1,
+                &[0x99],
+            );
+            let reply = if unsupported {
+                response(
+                    5,
+                    class,
+                    code,
+                    &[(0x38ff, &[1, 2]), (0x3807, &full_sqlca(code))],
+                )
+            } else {
+                response(5, class, code, &[(0x3807, &full_sqlca(code))])
+            };
+            peer.write_all(&reply).await.unwrap();
+            closed(&mut peer).await;
+        });
+        let result = db
+            .write_lob_chunk(
+                &blob,
+                LobOffset::new(LobUnit::Bytes, 0).unwrap(),
+                &[0x99],
+                deadline(),
+            )
+            .await
+            .unwrap_err();
+        let failure = result.failure();
+        assert_eq!(failure.stage(), DatabaseStage::LobWrite);
+        assert_eq!(failure.delivery(), Delivery::ReplyReceived);
+        assert_eq!(
+            failure.completion(),
+            if unsupported {
+                BusinessCompletion::Unknown
+            } else {
+                BusinessCompletion::Rejected
+            }
+        );
+        assert_eq!(failure.completed_exchanges(), 0);
+        assert_eq!(failure.connection_state(), ConversationState::Closed);
+        assert_eq!(failure.diagnostics().unwrap().record_count(), 1);
+        assert!(result.write_diagnostics().is_none());
+        host.await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn write_deadline_or_drop_after_ack_closes_the_socket() {
+    for abandon in [false, true] {
+        let (mut db, statement, mut peer) = input_database(&[(961, 65535, -123)]).await;
+        let blob = db.create_input_lob(&statement, 0, deadline()).unwrap();
+        let (observed, seen) = tokio::sync::oneshot::channel();
+        let host = tokio::spawn(async move {
+            write_request(
+                &request(&mut peer, 5, 0x1817).await,
+                -123,
+                0,
+                1,
+                0xf1,
+                &[0x99],
+            );
+            peer.write_all(&response(5, 0, 0, &[(0x3807, &full_sqlca(0))]))
+                .await
+                .unwrap();
+            read_request(&request(&mut peer, 6, 0x1816).await, -123, 0, 0, None);
+            let _ = observed.send(());
+            closed(&mut peer).await;
+        });
+        let limit = if abandon {
+            Duration::from_secs(5)
+        } else {
+            Duration::from_millis(500)
+        };
+        let mut write = Box::pin(db.write_lob_chunk(
+            &blob,
+            LobOffset::new(LobUnit::Bytes, 0).unwrap(),
+            &[0x99],
+            Deadline::after(limit).unwrap(),
+        ));
+        if abandon {
+            tokio::select! {
+                result = &mut write => panic!("write completed unexpectedly: {result:?}"),
+                observed = seen => observed.unwrap(),
+            }
+            drop(write);
+        } else {
+            let (result, observed) = tokio::join!(write, seen);
+            observed.unwrap();
+            let result = result.unwrap_err();
+            assert_eq!(
+                result.failure().cause(),
+                DatabaseFailureCause::Transport(ClientErrorKind::Timeout)
+            );
+            assert_eq!(result.failure().stage(), DatabaseStage::LobWriteLength);
+            assert_eq!(result.failure().completion(), BusinessCompletion::Completed);
+            assert_eq!(result.write_diagnostics().unwrap().record_count(), 1);
+        }
+        assert!(!db.framed.is_open());
+        host.await.unwrap();
+    }
+}

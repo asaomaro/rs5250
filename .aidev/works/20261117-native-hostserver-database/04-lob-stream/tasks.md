@@ -41,7 +41,7 @@ ACの参照元は親の `../requirements.md`。各タスクの試験は変更と
       対象: `client/database/{lob,registry,exchange}.rs`、`database/lob.rs::{LobRequest,LobReply}` — 親research F15/F17/F20/F60、architecture C6
       依存: T3
       AC: AC3, AC4, AC6
-- [ ] T5: 入力LOCのwrite／truncate／明示位置での追記を結線する。対応codecで片の境界を確認し、ackと長さの取得を同じ操作に保つ
+- [x] T5: 入力LOCのwrite／truncate／明示位置での追記を結線する。対応codecで片の境界を確認し、ackと長さの取得を同じ操作に保つ
       対象: `client/database/{lob,registry,exchange}.rs`、`database/lob.rs::{WriteChunk,LobRequest,LobReply}`、`ebcdic::strict` — 親research F15/F24/F25/F33/F60、architecture C6
       依存: T4
       AC: AC3, AC4, AC6

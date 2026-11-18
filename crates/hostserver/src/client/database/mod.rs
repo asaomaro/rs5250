@@ -24,7 +24,10 @@ pub use execute::{
     PartialExecution, PendingOperation, StatementBinding, UpdateCount,
 };
 pub use fetch::{FetchBatch, FetchFailure, FetchState, NextResult, PendingFetch, ResultCell};
-pub use lob::{InputLobToken, LobLengthResult, LobReadResult, LobTokenRef, OutputLobToken};
+pub use lob::{
+    InputLobToken, LobLengthResult, LobReadResult, LobTokenRef, LobWriteFailure, LobWriteResult,
+    OutputLobToken,
+};
 pub use options::DatabaseOptions;
 pub use result::{ExecutionToken, ResultToken};
 pub use statement::StatementToken;

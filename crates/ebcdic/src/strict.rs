@@ -61,6 +61,11 @@ impl StrictCodec {
         };
         Ok(Self { kind })
     }
+    /// Identify explicit-endian UTF16 for consumers whose wire offsets are UTF16 code units.
+    pub const fn is_utf16(&self) -> bool {
+        matches!(self.kind, Kind::Utf16 { .. })
+    }
+
     /// Validate every scalar and compute the exact wire byte count, including required mixed shift bytes.
     pub fn encoded_len(&self, text: &str) -> Result<usize, StrictError> {
         self.encode_walk(text, |_| {})

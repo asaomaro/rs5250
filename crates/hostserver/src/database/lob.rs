@@ -201,6 +201,7 @@ impl WriteChunk {
 // Only the later registry may lend this signed handle. A public integer-to-locator constructor
 // would bypass statement/result/slot/generation authority (D58).
 #[allow(dead_code)]
+#[derive(Clone, Copy)]
 pub(crate) struct LobTarget<'a> {
     pub(crate) statement: StatementTarget,
     pub(crate) handle: &'a i32,
