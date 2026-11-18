@@ -174,3 +174,9 @@
 - 背景/証拠: architecture C3の「40byte template」はF2の「共通20＋template20」と不一致。rootのactual initialize/parse直読とSource2freshの独立request write/reply synthetic getter（F45）で、template20/CP開始40を再確認した
 - 決定: C3の誤表現を取消線で残し、共通20＋SQL20へ訂正する。新規wire codecが共通headerへ40を追加する案を採らない。reply+30のgetter名をresult count/host echoへ推測しない
 - 影響: wire child02のtasks/fixtureへ正確な単位を渡す。owner/台帳/取消構造や子scopeは変えず、過去のarchitecture独立R2を今回の訂正確認済みと遡及しない。子実装/正式reviewで実byte oracleを確認する
+
+## D27. 一時表の状態不明とWindowsの操作条件を未解決として保持する
+
+Linuxの一時表作成は確認を得られず、停止時点の状態を保持する。別会話での削除や同条件の再試行には進まない。別の会話での独立した読み取り・LOB・取消の実機結果はそれぞれ実証済みの範囲で記録する。取消のWindows側は、port mapperの未応答と、サービス用ポートを明示した2回の成功を別に扱う。
+
+WindowsのSCS操作は自動化がクリック前に中止した。通常デスクトップとTauriの起動・終了を確認したため、アプリの起動結果を保持する。OS操作の合格や一時表の完了を推定せず、aidevの親統合を開いたまま、独立して進められる移行全体T7に着手する。

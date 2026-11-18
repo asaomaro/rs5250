@@ -1,0 +1,220 @@
+{
+  "snapshot": "78819e0",
+  "linux_mapper": {
+    "version": 1,
+    "kind": "native_database_verification",
+    "scenario": "cancel",
+    "platform": "linux",
+    "requested_runs": 2,
+    "completed_runs": 2,
+    "ok": true,
+    "runs": [
+      {
+        "ok": true,
+        "status": "verified",
+        "exit_code": 0,
+        "child_stopped": true,
+        "outcome": "reported",
+        "receipt": {
+          "cancel": {
+            "baseline_completed": true,
+            "control_close_failed": false,
+            "control_closed": true,
+            "control_end_job": "possibly_sent",
+            "request_acknowledged": true,
+            "request_delivery": "reply_received",
+            "target": "completed"
+          },
+          "failure": null,
+          "ok": true,
+          "scenario": "cancel",
+          "sql_operations": 2,
+          "version": 1
+        }
+      },
+      {
+        "ok": true,
+        "status": "verified",
+        "exit_code": 0,
+        "child_stopped": true,
+        "outcome": "reported",
+        "receipt": {
+          "cancel": {
+            "baseline_completed": true,
+            "control_close_failed": false,
+            "control_closed": true,
+            "control_end_job": "possibly_sent",
+            "request_acknowledged": true,
+            "request_delivery": "reply_received",
+            "target": "completed"
+          },
+          "failure": null,
+          "ok": true,
+          "scenario": "cancel",
+          "sql_operations": 2,
+          "version": 1
+        }
+      }
+    ]
+  },
+  "windows_mapper_initial": {
+    "version": 1,
+    "kind": "native_database_verification",
+    "scenario": "cancel",
+    "platform": "windows",
+    "requested_runs": 2,
+    "completed_runs": 2,
+    "ok": false,
+    "runs": [
+      {
+        "ok": true,
+        "status": "verified",
+        "exit_code": 0,
+        "child_stopped": true,
+        "outcome": "reported",
+        "receipt": {
+          "cancel": {
+            "baseline_completed": true,
+            "control_close_failed": false,
+            "control_closed": true,
+            "control_end_job": "possibly_sent",
+            "request_acknowledged": true,
+            "request_delivery": "reply_received",
+            "target": "completed"
+          },
+          "failure": null,
+          "ok": true,
+          "scenario": "cancel",
+          "sql_operations": 2,
+          "version": 1
+        }
+      },
+      {
+        "ok": false,
+        "status": "probe_failed",
+        "exit_code": 1,
+        "child_stopped": true,
+        "outcome": "reported",
+        "receipt": {
+          "cancel": {
+            "baseline_completed": false,
+            "control_close_failed": false,
+            "control_closed": false,
+            "control_end_job": "not_sent",
+            "request_acknowledged": false,
+            "request_delivery": "not_sent",
+            "target": "not_started"
+          },
+          "failure": {
+            "closed": true,
+            "delivery": "possibly_sent",
+            "error": "timeout",
+            "host_return_code": null,
+            "phase": "mapper"
+          },
+          "ok": false,
+          "scenario": "cancel",
+          "sql_operations": 0,
+          "version": 1
+        }
+      }
+    ]
+  },
+  "windows_mapper_retry": {
+    "version": 1,
+    "kind": "native_database_verification",
+    "scenario": "cancel",
+    "platform": "windows",
+    "requested_runs": 2,
+    "completed_runs": 1,
+    "ok": false,
+    "runs": [
+      {
+        "ok": false,
+        "status": "probe_failed",
+        "exit_code": 1,
+        "child_stopped": true,
+        "outcome": "reported",
+        "receipt": {
+          "cancel": {
+            "baseline_completed": false,
+            "control_close_failed": false,
+            "control_closed": false,
+            "control_end_job": "not_sent",
+            "request_acknowledged": false,
+            "request_delivery": "not_sent",
+            "target": "not_started"
+          },
+          "failure": {
+            "closed": true,
+            "delivery": "possibly_sent",
+            "error": "timeout",
+            "host_return_code": null,
+            "phase": "mapper"
+          },
+          "ok": false,
+          "scenario": "cancel",
+          "sql_operations": 0,
+          "version": 1
+        }
+      }
+    ]
+  },
+  "windows_explicit_ports": {
+    "version": 1,
+    "kind": "native_database_verification",
+    "scenario": "cancel",
+    "platform": "windows",
+    "requested_runs": 2,
+    "completed_runs": 2,
+    "ok": true,
+    "runs": [
+      {
+        "ok": true,
+        "status": "verified",
+        "exit_code": 0,
+        "child_stopped": true,
+        "outcome": "reported",
+        "receipt": {
+          "cancel": {
+            "baseline_completed": true,
+            "control_close_failed": false,
+            "control_closed": true,
+            "control_end_job": "possibly_sent",
+            "request_acknowledged": true,
+            "request_delivery": "reply_received",
+            "target": "completed"
+          },
+          "failure": null,
+          "ok": true,
+          "scenario": "cancel",
+          "sql_operations": 2,
+          "version": 1
+        }
+      },
+      {
+        "ok": true,
+        "status": "verified",
+        "exit_code": 0,
+        "child_stopped": true,
+        "outcome": "reported",
+        "receipt": {
+          "cancel": {
+            "baseline_completed": true,
+            "control_close_failed": false,
+            "control_closed": true,
+            "control_end_job": "possibly_sent",
+            "request_acknowledged": true,
+            "request_delivery": "reply_received",
+            "target": "completed"
+          },
+          "failure": null,
+          "ok": true,
+          "scenario": "cancel",
+          "sql_operations": 2,
+          "version": 1
+        }
+      }
+    ]
+  }
+}

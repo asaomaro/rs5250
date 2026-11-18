@@ -1,0 +1,16 @@
+{
+  "owned_window_topmost_request": true,
+  "scratch_probe": {
+    "no_window_center_hits": 0,
+    "owned_center_hits": 0,
+    "obstructed_hit_null": false,
+    "owned_foreground": false,
+    "foreign_center_hits": 3
+  },
+  "result": {
+    "stage": "main-focus",
+    "reason": "native_click_obstructed",
+    "event": "scs-native-failed"
+  },
+  "scs_passed": false
+}

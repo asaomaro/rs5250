@@ -1,0 +1,42 @@
+{
+  "snapshot": "78819e0",
+  "receipt": {
+    "version": 1,
+    "kind": "native_database_verification",
+    "scenario": "transaction",
+    "platform": "linux",
+    "requested_runs": 2,
+    "completed_runs": 1,
+    "ok": false,
+    "runs": [
+      {
+        "ok": false,
+        "status": "probe_failed",
+        "exit_code": 1,
+        "child_stopped": true,
+        "outcome": "reported",
+        "receipt": {
+          "failure": {
+            "closed": true,
+            "delivery": "reply_received",
+            "error": "unclassified_sql",
+            "phase": "database_exchange"
+          },
+          "ok": false,
+          "scenario": "transaction",
+          "sql_operations": 0,
+          "transaction": {
+            "absence_confirmed": false,
+            "commit_acknowledged": false,
+            "creation_confirmed": false,
+            "drop_acknowledged": false,
+            "remote_unknown": true,
+            "rollback_acknowledged": false,
+            "settings_confirmed": false
+          },
+          "version": 1
+        }
+      }
+    ]
+  }
+}
