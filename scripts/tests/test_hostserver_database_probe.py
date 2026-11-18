@@ -283,7 +283,7 @@ class SqlPeer:
         self.peer.sendall(reply(correlation, parameters=reply_parameters))
 
     def write(self, handle, offset, body, truncate):
-        fields = self.acknowledge(0x1817)
+        fields = self.acknowledge(0x1817, [(0x380E, b"")])
         assert fields[0x3818] == i32(handle)
         assert fields[0x3819] == i32(len(body))
         assert fields[0x381A] == i32(offset)

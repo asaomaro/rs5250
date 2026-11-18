@@ -438,7 +438,7 @@ fn inspect_locator_free(
     parent_closed: bool,
     work: &mut OperationWork<'_>,
 ) -> Result<bool, DatabaseFailureCause> {
-    validate_lob_ack_parameters(diagnostics, work)?;
+    validate_lob_ack_parameters(diagnostics, DatabaseStage::LobFree, work)?;
     // F30 observed this exact answer for a previously closed output result. A live
     // parent, missing parent, or another rejection does not supply that evidence.
     if parent_closed && (diagnostics.error_class(), diagnostics.return_code()) == (2, -816) {

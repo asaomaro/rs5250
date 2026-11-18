@@ -280,6 +280,6 @@ fn inspect_ack(
     diagnostics: &DiagnosticReply,
     work: &mut OperationWork<'_>,
 ) -> std::result::Result<(), DatabaseFailureCause> {
-    validate_lob_ack_parameters(diagnostics, work)?;
+    validate_lob_ack_parameters(diagnostics, DatabaseStage::LobWrite, work)?;
     execute::validate_semantics(diagnostics, false, work)
 }

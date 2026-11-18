@@ -1,0 +1,59 @@
+{
+  "platform": "windows",
+  "build": true,
+  "lob_tests_passed": 20,
+  "probe_loopback_passed": 12,
+  "probe_node_tools_unavailable": true,
+  "clippy": true,
+  "native_msvc": true,
+  "stage_receipts": [
+    {
+      "stage": "build",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "build",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "lob",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "lob",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "clippy",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "clippy",
+        "exit": 0
+      },
+      "ok": true
+    },
+    {
+      "stage": "probe-check",
+      "exit": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "stage": "probe-check",
+        "exit": 0,
+        "self_check": true,
+        "invalid_refused": true,
+        "read_only_peer_cases": 2,
+        "lob_peer_cases": 2,
+        "transaction_peer_cases": 6,
+        "cancel_peer_cases": 2,
+        "node_tools_unavailable": true,
+        "self_check_network": false
+      },
+      "ok": true
+    }
+  ]
+}

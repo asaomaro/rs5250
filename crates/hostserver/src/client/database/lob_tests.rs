@@ -815,8 +815,62 @@ async fn failed_write_confirmation_keeps_acknowledgment_and_closes_without_repla
 }
 
 #[tokio::test]
+async fn write_ack_with_empty_extended_result_confirms_length() {
+    let (mut db, statement, mut peer) = input_database(&[(961, 65535, -123)]).await;
+    let blob = db.create_input_lob(&statement, 0, deadline()).unwrap();
+    let host = tokio::spawn(async move {
+        write_request(
+            &request(&mut peer, 5, 0x1817).await,
+            -123,
+            0,
+            1,
+            0xf1,
+            &[0x99],
+        );
+        peer.write_all(&response(5, 0, 0, &[(0x380e, &[])]))
+            .await
+            .unwrap();
+        read_request(&request(&mut peer, 6, 0x1816).await, -123, 0, 0, None);
+        peer.write_all(&response(6, 0, 0, &[(0x3810, &current_length(1))]))
+            .await
+            .unwrap();
+        closed(&mut peer).await;
+    });
+    let written = db
+        .write_lob_chunk(
+            &blob,
+            LobOffset::new(LobUnit::Bytes, 0).unwrap(),
+            &[0x99],
+            deadline(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(written.length().units(), 1);
+    drop(db);
+    host.await.unwrap();
+}
+
+#[tokio::test]
 async fn failed_write_ack_does_not_issue_a_length_request() {
-    for (class, code, unsupported) in [(7, -401, false), (0, 0, true)] {
+    use DatabaseFailureCause::{Local, SqlRejected};
+    type Parameters = &'static [(u16, &'static [u8])];
+    let cases: [(u16, i32, Parameters, DatabaseFailureCause); 4] = [
+        (7, -401, &[], SqlRejected),
+        (
+            0,
+            0,
+            &[(0x38ff, &[1, 2])],
+            Local(Kind::UnsupportedCapability),
+        ),
+        (0, 0, &[(0x380e, &[1])], Local(Kind::UnsupportedCapability)),
+        (
+            0,
+            0,
+            &[(0x380e, &[]), (0x380e, &[])],
+            Local(Kind::UnexpectedReply),
+        ),
+    ];
+    for (class, code, parameters, expected) in cases {
         let (mut db, statement, mut peer) = input_database(&[(961, 65535, -123)]).await;
         let blob = db.create_input_lob(&statement, 0, deadline()).unwrap();
         let host = tokio::spawn(async move {
@@ -828,16 +882,10 @@ async fn failed_write_ack_does_not_issue_a_length_request() {
                 0xf1,
                 &[0x99],
             );
-            let reply = if unsupported {
-                response(
-                    5,
-                    class,
-                    code,
-                    &[(0x38ff, &[1, 2]), (0x3807, &full_sqlca(code))],
-                )
-            } else {
-                response(5, class, code, &[(0x3807, &full_sqlca(code))])
-            };
+            let diagnostic = full_sqlca(code);
+            let mut parameters = parameters.to_vec();
+            parameters.push((0x3807, &diagnostic));
+            let reply = response(5, class, code, &parameters);
             peer.write_all(&reply).await.unwrap();
             closed(&mut peer).await;
         });
@@ -851,11 +899,12 @@ async fn failed_write_ack_does_not_issue_a_length_request() {
             .await
             .unwrap_err();
         let failure = result.failure();
+        assert_eq!(failure.cause(), expected);
         assert_eq!(failure.stage(), DatabaseStage::LobWrite);
         assert_eq!(failure.delivery(), Delivery::ReplyReceived);
         assert_eq!(
             failure.completion(),
-            if unsupported {
+            if code == 0 {
                 BusinessCompletion::Unknown
             } else {
                 BusinessCompletion::Rejected

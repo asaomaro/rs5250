@@ -447,20 +447,28 @@ fn finish_lob_reply(
     Ok(diagnostics)
 }
 
-/// Write and free require diagnostic-only acknowledgments for their fixed request roles.
+/// Validate the parameters permitted in a LOB write or free acknowledgment.
 pub(super) fn validate_lob_ack_parameters(
     diagnostics: &DiagnosticReply,
+    stage: DatabaseStage,
     work: &mut OperationWork<'_>,
 ) -> std::result::Result<(), DatabaseFailureCause> {
     let local = DatabaseFailureCause::Local;
     let envelope = diagnostics.envelope();
     work.charge(u64::try_from(envelope.parameter_count()).map_err(|_| local(Kind::Overflow))?)
         .map_err(|error| local(error.kind()))?;
-    if envelope
-        .parameters()
-        .any(|parameter| !matches!(parameter.code_point(), 0x3801..=0x3803 | 0x3807))
-    {
-        return Err(local(Kind::UnsupportedCapability));
+    let mut empty_result_seen = false;
+    for parameter in envelope.parameters() {
+        match parameter.code_point() {
+            0x3801..=0x3803 | 0x3807 => {}
+            // D9: the host sends the empty DBBaseReplyDS extended-result marker for 0x1817.
+            0x380e if stage == DatabaseStage::LobWrite && parameter.expose().is_empty() => {
+                if std::mem::replace(&mut empty_result_seen, true) {
+                    return Err(local(Kind::UnexpectedReply));
+                }
+            }
+            _ => return Err(local(Kind::UnsupportedCapability)),
+        }
     }
     Ok(())
 }

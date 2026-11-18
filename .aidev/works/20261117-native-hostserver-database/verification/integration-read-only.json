@@ -1,0 +1,131 @@
+{
+  "snapshot": "e92aab9",
+  "security": "plaintext",
+  "scenario": "read_only",
+  "source_compiled": [
+    {
+      "attempt": 1,
+      "ok": true,
+      "exit_code": 0,
+      "stderr_length": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "scenario": "read_only",
+        "ok": true,
+        "sql_operations": 3,
+        "local_closed": true,
+        "status": "verified",
+        "code": 0
+      }
+    },
+    {
+      "attempt": 2,
+      "ok": true,
+      "exit_code": 0,
+      "stderr_length": 0,
+      "stderr_empty": true,
+      "receipt": {
+        "scenario": "read_only",
+        "ok": true,
+        "sql_operations": 3,
+        "local_closed": true,
+        "status": "verified",
+        "code": 0
+      }
+    }
+  ],
+  "linux_native": {
+    "version": 1,
+    "kind": "native_database_verification",
+    "scenario": "read_only",
+    "platform": "linux",
+    "requested_runs": 2,
+    "completed_runs": 2,
+    "ok": true,
+    "runs": [
+      {
+        "ok": true,
+        "status": "verified",
+        "exit_code": 0,
+        "child_stopped": true,
+        "outcome": "reported",
+        "receipt": {
+          "failure": null,
+          "ok": true,
+          "scenario": "read_only",
+          "sql_operations": 3,
+          "version": 1
+        }
+      },
+      {
+        "ok": true,
+        "status": "verified",
+        "exit_code": 0,
+        "child_stopped": true,
+        "outcome": "reported",
+        "receipt": {
+          "failure": null,
+          "ok": true,
+          "scenario": "read_only",
+          "sql_operations": 3,
+          "version": 1
+        }
+      }
+    ]
+  },
+  "windows_native": {
+    "version": 1,
+    "kind": "native_database_verification",
+    "scenario": "read_only",
+    "platform": "windows",
+    "requested_runs": 2,
+    "completed_runs": 2,
+    "ok": true,
+    "runs": [
+      {
+        "ok": true,
+        "status": "verified",
+        "exit_code": 0,
+        "child_stopped": true,
+        "outcome": "reported",
+        "receipt": {
+          "failure": null,
+          "ok": true,
+          "scenario": "read_only",
+          "sql_operations": 3,
+          "version": 1
+        }
+      },
+      {
+        "ok": true,
+        "status": "verified",
+        "exit_code": 0,
+        "child_stopped": true,
+        "outcome": "reported",
+        "receipt": {
+          "failure": null,
+          "ok": true,
+          "scenario": "read_only",
+          "sql_operations": 3,
+          "version": 1
+        }
+      }
+    ]
+  },
+  "source_file_mode_initial": [
+    {
+      "attempt": 1,
+      "ok": false,
+      "exit_code": 0,
+      "stderr_empty": false,
+      "receipt": {
+        "scenario": "read_only",
+        "ok": true,
+        "sql_operations": 3,
+        "local_closed": true,
+        "status": "verified",
+        "code": 0
+      }
+    }
+  ]
+}

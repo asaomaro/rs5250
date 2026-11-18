@@ -1,0 +1,38 @@
+[
+  {
+    "fresh_run": 1,
+    "write_requests": 12,
+    "write_reply_shapes": [
+      {
+        "operation": 6167,
+        "parameters": [
+          {
+            "cp": 14350,
+            "body_bytes": 0
+          }
+        ]
+      }
+    ],
+    "local_close": true,
+    "exit_code": 0,
+    "stderr_empty": true
+  },
+  {
+    "fresh_run": 2,
+    "write_requests": 12,
+    "write_reply_shapes": [
+      {
+        "operation": 6167,
+        "parameters": [
+          {
+            "cp": 14350,
+            "body_bytes": 0
+          }
+        ]
+      }
+    ],
+    "local_close": true,
+    "exit_code": 0,
+    "stderr_empty": true
+  }
+]

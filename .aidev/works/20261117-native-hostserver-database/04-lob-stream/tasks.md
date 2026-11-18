@@ -53,3 +53,7 @@ ACの参照元は親の `../requirements.md`。各タスクの試験は変更と
       対象: `client/database/lob.rs`、`ebcdic::strict_stream` — 親research F16/F17/F20/F31/F60、architecture C4/C6
       依存: T1, T6
       AC: AC3, AC4, AC6
+- [x] T8: 統合の実機観測に従い、LOB書き込み応答の空extended resultを受理し、本文付き・重複と別操作での要求外CPを拒否する
+      対象: `client/database/{lob,lob/write,cleanup,lob_tests}.rs` — 親test-result「LOB書き込み応答の対照」
+      依存: T5, T6
+      AC: AC4, AC6

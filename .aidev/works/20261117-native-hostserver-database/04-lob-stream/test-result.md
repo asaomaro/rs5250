@@ -159,3 +159,15 @@ OK
 ## 未検証の穴
 
 Sourceでは条件付きの実機観測があり、nativeは合成peerで検証しました。nativeの実機LOC、transactionや取消を組み合わせた寿命、Windows GUIのSCSフォーカス、macOS、IME／OS clipboard／実印刷はこの子で未確認です。自動テストのignored件数には環境範囲を加算していません。
+
+## T8. 書き込み応答に付く空の拡張結果
+
+親の実機統合で観測した `0x1817` の空 `0x380e` を合成peerから返しました。修正前は長さ取得に進まず、`LobWrite`・`ReplyReceived`・`UnsupportedCapability` で会話が閉じました。修正後は別の `0x1816` で長さを確認できました。本文付き、重複、未知CPまたはSQL拒否には長さ要求を送らないことも確認しました。実機に観測した書き込み応答を、コンパイル済みprobeの合成peerにも反映しました。
+
+```text
+test client::database::lob_tests::write_ack_with_empty_extended_result_confirms_length ... FAILED
+called `Result::unwrap()` on an `Err` value: LobWriteFailure { failure: DatabaseFailure { cause: Local(UnsupportedCapability), phase: DatabaseExchange, stage: LobWrite, delivery: ReplyReceived, completion: Unknown, completed_exchanges: 0, cleanup: CleanupOutcome { local_closed: true, remote: Unknown }, state: Closed, .. }, acknowledged: false, .. }
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 244 filtered out
+```
+
+LinuxとWindowsネイティブMSVCでLOB試験各20件、Node.js無しでコンパイル済みprobeの合成TCP試験各12件が成功しました。client examplesのビルド、Clippy、fmt check、独立点検が通過しました。証跡は `verification/t8-linux.json` と `verification/t8-windows.json` です。

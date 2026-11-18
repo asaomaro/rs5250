@@ -1,0 +1,8 @@
+{
+  "platform": "linux",
+  "build": true,
+  "lob_tests_passed": 20,
+  "probe_loopback_passed": 12,
+  "probe_node_tools_unavailable": true,
+  "clippy": true
+}
