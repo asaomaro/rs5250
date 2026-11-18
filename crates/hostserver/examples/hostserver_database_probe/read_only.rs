@@ -1,9 +1,9 @@
 //! Fixed read-only SQL fixtures verify typed cell values in memory and return only checked counts.
-use super::{database_failure, fixed_failure};
+use super::{DEFAULT_CCSID, database_failure, fixed_failure, operation_deadline};
 use serde_json::Value;
 use std::{num::NonZeroU32, time::Duration};
 use ts5250_hostserver::{
-    client::database::{Database, Deadline, FetchBatch, FetchState, ResultCell, StatementToken},
+    client::database::{Database, Execution, FetchBatch, FetchState, ResultCell, StatementToken},
     database::{
         binding::Binding,
         cell::CellRef,
@@ -14,7 +14,6 @@ use ts5250_hostserver::{
 };
 
 const MARKERS: [i32; 2] = [i32::MIN, 42];
-const PROBE_CCSID: u16 = 1208;
 
 pub(super) struct Fixtures {
     marker_query: SqlText,
@@ -32,7 +31,7 @@ impl Fixtures {
         let mut work = execution.operation(&mut session).map_err(|_| ())?;
         let marker_query = SqlText::new(
             "VALUES CAST(? AS INTEGER)",
-            PROBE_CCSID,
+            DEFAULT_CCSID,
             TextMode::Short,
             &ledger,
             &mut work,
@@ -40,7 +39,7 @@ impl Fixtures {
         .map_err(|_| ())?;
         let scalar_query = SqlText::new(
             "VALUES (CAST(NULL AS INTEGER), CAST(-1.25 AS DECIMAL(5,2)), CAST('Q' AS VARCHAR(8)))",
-            PROBE_CCSID,
+            DEFAULT_CCSID,
             TextMode::Short,
             &ledger,
             &mut work,
@@ -55,11 +54,6 @@ impl Fixtures {
             markers: [first, next],
         })
     }
-}
-
-fn operation_deadline(timeout: Duration) -> Result<Deadline, Value> {
-    Deadline::after(timeout)
-        .map_err(|error| fixed_failure(error.kind().code(), "database_exchange"))
 }
 
 /// Return only after verifying a single row, explicit result retirement and reusable statement state.
@@ -78,6 +72,16 @@ async fn one_row(
         .run(operation_deadline(timeout)?)
         .await
         .map_err(|error| database_failure(error.failure()))?;
+    verify_single_row(db, &execution, timeout, columns, check).await
+}
+
+pub(super) async fn verify_single_row(
+    db: &mut Database,
+    execution: &Execution,
+    timeout: Duration,
+    columns: usize,
+    check: impl Fn(&FetchBatch) -> bool,
+) -> Result<(), Value> {
     let mismatch = || fixed_failure("fixture_mismatch", "database_exchange");
     let result = execution.current_result().ok_or_else(mismatch)?;
     let mut seen = false;
@@ -130,6 +134,13 @@ fn value(batch: &FetchBatch, column: usize) -> Option<ValueRef<'_>> {
     }
 }
 
+pub(super) fn integer(batch: &FetchBatch) -> Option<i32> {
+    match value(batch, 0)? {
+        ValueRef::I32 { unscaled, scale: 0 } => Some(*unscaled),
+        _ => None,
+    }
+}
+
 fn typed_row(batch: &FetchBatch) -> bool {
     let Some(ValueRef::Decimal(decimal)) = value(batch, 1) else {
         return false;
@@ -161,9 +172,15 @@ pub(super) async fn run(
         .await
         .map_err(|error| database_failure(&error))?;
     for (marker, expected) in fixtures.markers.iter().zip(MARKERS) {
-        one_row(db, &statement, &[Binding::Value(marker)], timeout, 1, |batch| {
-            matches!(value(batch, 0), Some(ValueRef::I32 { unscaled, scale: 0 }) if *unscaled == expected)
-        }).await?;
+        one_row(
+            db,
+            &statement,
+            &[Binding::Value(marker)],
+            timeout,
+            1,
+            |batch| integer(batch) == Some(expected),
+        )
+        .await?;
         *completed += 1;
     }
     db.close_statement(&statement, operation_deadline(timeout)?)

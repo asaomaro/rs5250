@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the compiled SQL probe twice against owned loopback peers."""
+"""Run fixed SQL scenarios through the compiled probe and owned loopback peers."""
 
 from concurrent.futures import ThreadPoolExecutor
 import json
@@ -130,13 +130,17 @@ def signon(listener):
         assert peer.recv(1) == b""
 
 
-def database_bootstrap(peer):
+def database_bootstrap(peer, lob_threshold=None):
     request(peer, 0x7001, 0)
     peer.sendall(frame(0xE004, 0xF001, 0, bytes(4) + bytes([1]) * 8))
     request(peer, 0x7002, 0)
     peer.sendall(frame(0xE004, 0xF002, 0, bytes(4)))
     for function, correlation in ((0x1F80, 1), (0x1F81, 2)):
-        request(peer, function, correlation)
+        _, _, raw = request(peer, function, correlation)
+        if function == 0x1F80:
+            declared = dict(parameters(raw)).get(0x3822)
+            expected = u32(lob_threshold) if lob_threshold is not None else None
+            assert declared == expected
         peer.sendall(reply(correlation, parameters=[(0x3804, attributes())]))
 
 
@@ -219,21 +223,141 @@ def read_only(peer, wrong_scalar):
     assert peer.recv(1) == b""
 
 
-def serve(sign_listener, db_listener, wrong_scalar):
+class LobPeer:
+    def __init__(self, peer):
+        self.peer = peer
+        self.correlation = 3
+
+    def take(self, function):
+        _, correlation, raw = request(self.peer, function, self.correlation)
+        self.correlation += 1
+        return correlation, dict(parameters(raw))
+
+    def acknowledge(self, function, reply_parameters=()):
+        correlation, fields = self.take(function)
+        self.peer.sendall(reply(correlation, parameters=reply_parameters))
+        return fields
+
+    def prepare(self, markers, columns, sql):
+        self.acknowledge(0x1D00)
+        fields = self.acknowledge(0x1803, [(0x380D, markers), (0x380C, columns)])
+        assert fields[0x3807].endswith(sql)
+
+    def query(self, columns):
+        return self.acknowledge(0x1804, [(0x3807, sqlca()), (0x380C, columns)])
+
+    def fetch(self, indicators, raw):
+        correlation, _ = self.take(0x180B)
+        self.peer.sendall(reply(correlation, 2, 701, [(0x380E, data(indicators, raw))]))
+
+    def read(self, handle, expected, offset, count, column=None, corrupt=False):
+        correlation, fields = self.take(0x1816)
+        assert fields[0x3818] == i32(handle)
+        assert fields[0x3819] == i32(count)
+        assert fields[0x381A] == i32(offset)
+        assert fields.get(0x3828) == (i32(column) if column is not None else None)
+        reply_parameters = [(0x3810, u16(4) + i32(len(expected)))]
+        if count:
+            piece = expected[offset:offset + count]
+            if corrupt:
+                piece = bytes([piece[0] ^ 1]) + piece[1:]
+            reply_parameters.append((0x380F, bytes(2) + i32(len(piece)) + piece))
+        self.peer.sendall(reply(correlation, parameters=reply_parameters))
+
+    def write(self, handle, offset, body, truncate):
+        fields = self.acknowledge(0x1817)
+        assert fields[0x3818] == i32(handle)
+        assert fields[0x3819] == i32(len(body))
+        assert fields[0x381A] == i32(offset)
+        assert fields[0x381D] == u16(0xFFFF) + i32(len(body)) + body
+        assert fields[0x3822] == bytes([0xF0 if truncate else 0xF1])
+
+    def free(self, handle):
+        fields = self.acknowledge(0x1819)
+        assert fields == {0x3818: i32(handle)}
+
+    def close_statement(self, descriptor):
+        if descriptor:
+            self.acknowledge(0x1E01)
+        self.acknowledge(0x1D02)
+        self.acknowledge(0x1F01)
+
+
+def lob(peer, wrong_output):
+    database_bootstrap(peer, lob_threshold=1)
+    conversation = LobPeer(peer)
+    integer = descriptors([(497, 4, 0, 0, 0)])
+    fields = [(961, 4, 0, 0, 65535), (965, 4, 0, 0, 37)]
+    columns = descriptors(fields)
+    conversation.prepare(b"", columns, b"VALUES (CAST(X'0102FF' AS BLOB(32)), CAST('ABC' AS CLOB(32) CCSID 37))")
+    conversation.query(columns)
+    blob_handle, clob_handle = -91, 17
+    conversation.fetch([0, 0], i32(blob_handle) + i32(clob_handle))
+    binary = bytes([1, 2, 255])
+    conversation.read(blob_handle, binary, 0, 0, column=1)
+    conversation.read(blob_handle, binary, 0, 2, column=1, corrupt=wrong_output)
+    if wrong_output:
+        assert peer.recv(1) == b""
+        return
+    conversation.read(blob_handle, binary, 2, 2, column=1)
+    text = "ABC".encode("cp037")
+    conversation.read(clob_handle, text, 0, 2, column=2)
+    conversation.read(clob_handle, text, 2, 2, column=2)
+    conversation.free(blob_handle)
+    conversation.free(clob_handle)
+    conversation.acknowledge(0x180A)
+    conversation.close_statement(descriptor=False)
+
+    inputs = (
+        (fields[0], b"VALUES CAST(LENGTH(CAST(? AS BLOB(32))) AS INTEGER)", binary, bytes([127])),
+        (fields[1], b"VALUES CAST(LENGTH(CAST(? AS CLOB(32) CCSID 37)) AS INTEGER)", text, "X".encode("cp037")),
+    )
+    for field, sql, body, replacement in inputs:
+        handle = -123
+        marker = descriptors([field])
+        marker[33:37] = i32(handle)
+        marker[42:46] = i32(32)
+        conversation.prepare(marker, integer, sql)
+        conversation.write(handle, 0, body, False)
+        conversation.read(handle, body, 0, 0)
+        conversation.write(handle, 1, replacement, False)
+        updated = body[:1] + replacement + body[2:]
+        conversation.read(handle, updated, 0, 0)
+        conversation.write(handle, 2, b"", True)
+        shortened = updated[:2]
+        conversation.read(handle, shortened, 0, 0)
+        conversation.read(handle, shortened, 0, 0)
+        conversation.read(handle, shortened, 0, 2)
+        conversation.acknowledge(0x1E00)
+        assert conversation.query(integer)[0x381F][-4:] == i32(handle)
+        conversation.fetch([0], i32(2))
+        conversation.acknowledge(0x180A)
+        conversation.free(handle)
+        conversation.close_statement(descriptor=True)
+
+    _, _, raw = request(peer, 0x1FFF, 0)
+    assert len(raw) == 40
+    assert peer.recv(1) == b""
+
+
+def serve(sign_listener, db_listener, scenario, wrong_value):
     signon(sign_listener)
     with accept(db_listener) as peer:
-        read_only(peer, wrong_scalar)
+        if scenario == "read_only":
+            read_only(peer, wrong_value)
+        else:
+            lob(peer, wrong_value)
 
 
-def run_case(binary, wrong_scalar):
+def run_case(binary, scenario, wrong_value):
     with socket.socket() as sign, socket.socket() as database, ThreadPoolExecutor(max_workers=1) as scheduler:
         for listener in (sign, database):
             listener.bind(("127.0.0.1", 0))
             listener.listen(1)
             listener.settimeout(8)
-        fixture = scheduler.submit(serve, sign, database, wrong_scalar)
+        fixture = scheduler.submit(serve, sign, database, scenario, wrong_value)
         payload = {
-            "version": 1, "scenario": "read_only", "operation_timeout_ms": 4000,
+            "version": 1, "scenario": scenario, "operation_timeout_ms": 4000,
             "user": [85], "password": [65],
             "config": {
                 "host": list(b"127.0.0.1"), "security": "plaintext", "ca": [], "timeout_ms": 2000,
@@ -244,12 +368,13 @@ def run_case(binary, wrong_scalar):
         fixture.result(timeout=12)
     assert result["reason"] is None and result["child_stopped"] and not result["stderr"]
     expected_failure = {"error": "fixture_mismatch", "phase": "database_exchange"}
-    assert result["exit_code"] == int(wrong_scalar)
+    assert result["exit_code"] == int(wrong_value)
     document = json.loads(result["stdout"])
+    completed = (2 if scenario == "read_only" else 0) if wrong_value else 3
     assert document == {
-        "version": 1, "scenario": "read_only", "ok": not wrong_scalar,
-        "failure": expected_failure if wrong_scalar else None,
-        "sql_operations": 2 if wrong_scalar else 3,
+        "version": 1, "scenario": scenario, "ok": not wrong_value,
+        "failure": expected_failure if wrong_value else None,
+        "sql_operations": completed,
     }
 
 
@@ -257,9 +382,10 @@ def main():
     if len(sys.argv) != 2:
         raise SystemExit("usage: test_hostserver_database_probe.py BINARY")
     binary = Path(sys.argv[1]).resolve(strict=True)
-    run_case(binary, False)
-    run_case(binary, True)
-    print(json.dumps({"read_only_cases": 2, "passed": 2, "nodefree_child": True}))
+    for scenario in ("read_only", "lob"):
+        for wrong_value in (False, True):
+            run_case(binary, scenario, wrong_value)
+    print(json.dumps({"read_only_cases": 2, "lob_cases": 2, "passed": 4, "nodefree_child": True}))
 
 
 if __name__ == "__main__":

@@ -173,6 +173,8 @@ impl ClientSupport {
             | (u32::from(self.boolean) * 0x0400_0000)
     }
 }
+pub(crate) const MAX_LOB_THRESHOLD: u32 = 0xF0_0000;
+
 /// Native supported attribute subset. ISO formats and true auto-commit support are explicit
 /// declarations, not a copy of unrelated Source capability bits or a compatibility profile.
 #[derive(Clone, Copy)]
@@ -335,7 +337,7 @@ fn encode_attribute(
             (0x3821, 1)
         }
         Attribute::LobThreshold(value) => {
-            if value > 0xF0_0000 {
+            if value > MAX_LOB_THRESHOLD {
                 return Err(Kind::InvalidInput.into());
             }
             out[..4].copy_from_slice(&value.to_be_bytes());

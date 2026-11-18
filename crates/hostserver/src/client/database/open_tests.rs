@@ -176,6 +176,7 @@ async fn open_declares_native_policy_and_retains_independent_server_codec_and_wa
         assert!(cp.contains(&(0x3825, vec![0x76, 0, 0, 0])));
         assert!(cp.contains(&(0x3824, vec![0xe8])));
         assert!(cp.contains(&(0x3827, vec![0, 63, 0, 63, 0, 0])));
+        assert!(cp.contains(&(0x3822, vec![0, 0, 0, 1])));
         assert!(cp.contains(&(0x3826, [vec![0, 37, 0xc4, 0xc2], vec![0x40; 16]].concat())));
         let attrs = server_attributes(true, "V7R5M00005");
         peer.write_all(&reply(1, 7, 301, Some(&attrs), None))
@@ -189,7 +190,10 @@ async fn open_declares_native_policy_and_retains_independent_server_codec_and_wa
     });
     let database = Database::open(
         connection,
-        options().with_rdb(RelationalDatabaseName::new("DB").unwrap()),
+        options()
+            .with_rdb(RelationalDatabaseName::new("DB").unwrap())
+            .with_lob_threshold(1)
+            .unwrap(),
         deadline(),
     )
     .await

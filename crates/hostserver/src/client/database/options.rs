@@ -1,7 +1,8 @@
 //! Admission uses the pure SQL policy owners; no connection, credentials or library/RDB inference occurs here.
 use crate::database::{
     attributes::{
-        CommitmentControl, CompressionMode, DecimalLimits, ExtendedFormats, RelationalDatabaseName,
+        CommitmentControl, CompressionMode, DecimalLimits, ExtendedFormats, MAX_LOB_THRESHOLD,
+        RelationalDatabaseName,
     },
     error::{DatabaseErrorKind as Kind, Result},
     limits::{DatabaseLimits, Resource},
@@ -45,6 +46,7 @@ pub struct DatabaseOptions {
     formats: ExtendedFormats,
     compression: CompressionMode,
     rdb: Option<RelationalDatabaseName>,
+    lob_threshold: Option<u32>,
 }
 impl DatabaseOptions {
     /// Validate explicit encoding, resource policy and isolation before any socket can be consumed.
@@ -60,6 +62,7 @@ impl DatabaseOptions {
             formats: ExtendedFormats::Extended,
             compression: CompressionMode::None,
             rdb: None,
+            lob_threshold: None,
         })
     }
     /// Preserve the settings needed by the separate control socket without sharing mutable options.
@@ -74,6 +77,7 @@ impl DatabaseOptions {
                 .rdb
                 .as_ref()
                 .map(RelationalDatabaseName::copy_for_control),
+            lob_threshold: self.lob_threshold,
         }
     }
 
@@ -86,6 +90,20 @@ impl DatabaseOptions {
     pub fn rdb(&self) -> Option<&RelationalDatabaseName> {
         self.rdb.as_ref()
     }
+    /// Request the ACS inline LOB threshold in bytes (parent research F17).
+    pub fn with_lob_threshold(mut self, bytes: u32) -> Result<Self> {
+        if bytes > MAX_LOB_THRESHOLD {
+            return Err(Kind::InvalidInput.into());
+        }
+        self.lob_threshold = Some(bytes);
+        Ok(self)
+    }
+
+    /// Borrow the explicit threshold declaration for initial attribute negotiation.
+    pub const fn lob_threshold(&self) -> Option<u32> {
+        self.lob_threshold
+    }
+
     /// Lower physical SQL admission to the consumed transport cap before any request allocation.
     pub(super) fn lower_frame_cap(&mut self, cap: usize) -> Result<()> {
         let mut settings = self.limits.settings();
@@ -175,6 +193,26 @@ impl fmt::Debug for DatabaseOptions {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lob_threshold_preserves_the_explicit_wire_range_for_a_control_connection() {
+        let options = || {
+            DatabaseOptions::new(1208, DatabaseLimits::default(), CommitmentControl::None).unwrap()
+        };
+        assert_eq!(options().lob_threshold(), None);
+        for bytes in [0, 1, MAX_LOB_THRESHOLD] {
+            let configured = options().with_lob_threshold(bytes).unwrap();
+            assert_eq!(configured.lob_threshold(), Some(bytes));
+            assert_eq!(configured.copy_for_control().lob_threshold(), Some(bytes));
+        }
+        assert_eq!(
+            options()
+                .with_lob_threshold(MAX_LOB_THRESHOLD + 1)
+                .unwrap_err()
+                .kind(),
+            Kind::InvalidInput
+        );
+    }
 
     #[test]
     fn options_reject_unsupported_codec_and_too_small_sql_frames_before_io() {

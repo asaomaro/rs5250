@@ -75,7 +75,7 @@ pub(super) fn open_set_request(
         modification: authenticated_version as u8,
     };
     let support = ClientSupport::for_version(version);
-    let mut settings = [Attribute::ClientCcsid(options.ccsid()); 10];
+    let mut settings = [Attribute::ClientCcsid(options.ccsid()); 11];
     settings[..9].copy_from_slice(&[
         Attribute::ClientCcsid(options.ccsid()),
         Attribute::IsoDate,
@@ -87,12 +87,15 @@ pub(super) fn open_set_request(
         Attribute::ClientSupport(support),
         Attribute::DecimalLimits(options.decimal_limits()),
     ]);
-    let count = if let Some(name) = options.rdb() {
-        settings[9] = Attribute::RelationalDatabaseName(name);
-        10
-    } else {
-        9
-    };
+    let mut count = 9;
+    if let Some(name) = options.rdb() {
+        settings[count] = Attribute::RelationalDatabaseName(name);
+        count += 1;
+    }
+    if let Some(bytes) = options.lob_threshold() {
+        settings[count] = Attribute::LobThreshold(bytes);
+        count += 1;
+    }
     set_request(&settings[..count], options.compression(), ledger, work)
 }
 

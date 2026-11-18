@@ -20,6 +20,8 @@ use ts5250_hostserver::{
     handshake::Service,
 };
 
+#[path = "hostserver_database_probe/lob.rs"]
+mod lob;
 #[path = "hostserver_database_probe/read_only.rs"]
 mod read_only;
 mod support;
@@ -47,6 +49,7 @@ impl Scenario {
 const IO_ERROR: &[u8] = b"hostserver_database_probe: local I/O failure\n";
 const ARG_ERROR: &[u8] = b"hostserver_database_probe: invalid arguments\n";
 const MAX_TIMEOUT_MS: u32 = 30_000;
+const DEFAULT_CCSID: u16 = 1208;
 
 struct Request {
     scenario: Scenario,
@@ -117,6 +120,7 @@ impl<'de> Deserialize<'de> for Request {
 )]
 enum PreparedScenario {
     ReadOnly(read_only::Fixtures),
+    Lob(lob::Fixtures),
     Unavailable(Scenario),
 }
 
@@ -124,6 +128,7 @@ impl PreparedScenario {
     fn new(scenario: Scenario) -> Result<Self, ()> {
         match scenario {
             Scenario::ReadOnly => read_only::Fixtures::new().map(Self::ReadOnly),
+            Scenario::Lob => lob::Fixtures::new().map(Self::Lob),
             _ => Ok(Self::Unavailable(scenario)),
         }
     }
@@ -131,6 +136,7 @@ impl PreparedScenario {
     fn kind(&self) -> Scenario {
         match self {
             Self::ReadOnly(_) => Scenario::ReadOnly,
+            Self::Lob(_) => Scenario::Lob,
             Self::Unavailable(scenario) => *scenario,
         }
     }
@@ -156,6 +162,13 @@ fn admit(bytes: &[u8]) -> Result<Admitted, ()> {
     let (credentials, factor) =
         support::admit_credentials(request.user, request.password, request.factor)?;
     let options = verification_options()?;
+    let options = if matches!(request.scenario, Scenario::Lob) {
+        options
+            .with_lob_threshold(lob::LOCATOR_THRESHOLD)
+            .map_err(|_| ())?
+    } else {
+        options
+    };
     let scenario = PreparedScenario::new(request.scenario)?;
     let maximum = receipt(request.scenario, false, support::maximum_failure(), u8::MAX);
     let output = support::reserve_output(support::count(&maximum)?)?;
@@ -172,11 +185,16 @@ fn admit(bytes: &[u8]) -> Result<Admitted, ()> {
 
 fn verification_options() -> Result<DatabaseOptions, ()> {
     DatabaseOptions::new(
-        1208,
+        DEFAULT_CCSID,
         DatabaseLimits::default(),
         CommitmentControl::ReadCommitted,
     )
     .map_err(|_| ())
+}
+
+fn operation_deadline(timeout: Duration) -> Result<Deadline, Value> {
+    Deadline::after(timeout)
+        .map_err(|error| fixed_failure(error.kind().code(), "database_exchange"))
 }
 
 fn receipt(scenario: Scenario, ok: bool, failure: Value, completed: u8) -> Value {
@@ -269,7 +287,7 @@ fn exchange(reader: impl Read, writer: impl Write, mut diagnostic: impl Write) -
         output,
     } = admitted;
     let name = scenario.kind();
-    let PreparedScenario::ReadOnly(fixtures) = scenario else {
+    if matches!(&scenario, PreparedScenario::Unavailable(_)) {
         let failure = fixed_failure("scenario_unavailable", "database_open");
         return publish(
             writer,
@@ -278,7 +296,7 @@ fn exchange(reader: impl Read, writer: impl Write, mut diagnostic: impl Write) -
             output,
             1,
         );
-    };
+    }
     let runtime = match tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -292,7 +310,17 @@ fn exchange(reader: impl Read, writer: impl Write, mut diagnostic: impl Write) -
     let mut completed = 0;
     let result = runtime.block_on(async {
         let mut db = open(config, credentials, factor, options, timeout).await?;
-        read_only::run(&mut db, fixtures, timeout, &mut completed).await?;
+        match scenario {
+            PreparedScenario::ReadOnly(fixtures) => {
+                read_only::run(&mut db, fixtures, timeout, &mut completed).await?
+            }
+            PreparedScenario::Lob(fixtures) => {
+                lob::run(&mut db, fixtures, timeout, &mut completed).await?
+            }
+            PreparedScenario::Unavailable(_) => {
+                return Err(fixed_failure("scenario_unavailable", "database_open"));
+            }
+        }
         let deadline = Deadline::after(timeout)
             .map_err(|error| fixed_failure(error.kind().code(), "close"))?;
         db.close(deadline)
@@ -315,7 +343,9 @@ fn exchange(reader: impl Read, writer: impl Write, mut diagnostic: impl Write) -
 
 /// Exercise the closed scenario vocabulary and local defaults without reading stdin.
 fn self_check(writer: impl Write, mut diagnostic: impl Write) -> u8 {
-    let ok = verification_options().is_ok() && read_only::Fixtures::new().is_ok();
+    let ok = verification_options().is_ok()
+        && read_only::Fixtures::new().is_ok()
+        && lob::Fixtures::new().is_ok();
     let document = json!({
         "version":1,"scenario":"self_check","ok":ok,"network":false,
         "scenarios":Scenario::ALL.map(Scenario::name)

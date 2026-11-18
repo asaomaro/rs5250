@@ -1,0 +1,27 @@
+[
+  {
+    "mutation": "omit_requested_locator_threshold",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "accept_corrupt_output_bytes",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "overwrite_the_wrong_byte_position",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "truncate_to_a_different_length",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "skip_locator_release",
+    "runtime_failure": true,
+    "source_restored": true
+  }
+]

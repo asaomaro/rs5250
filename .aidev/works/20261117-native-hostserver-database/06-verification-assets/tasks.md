@@ -29,7 +29,7 @@ Rust exampleの入力・出力をブラックボックスで検証し、対応�
       対象: `hostserver_database_probe` の read-only シナリオ、`client/database` 公開API — 親research F14/F19/F27/F37、architecture C5/C6
       依存: T1
       AC: AC1, AC2, AC3, AC6, AC7
-- [ ] T3: 入出力LOBのバイナリ・単一バイト文字、長さ・分割・更新と明示解放を固定シナリオと有界検証へ結線する
+- [x] T3: 入出力LOBのバイナリ・単一バイト文字、長さ・分割・更新と明示解放を固定シナリオと有界検証へ結線する
       対象: `hostserver_database_probe` の LOB シナリオ、04のtyped tokenと長さ／変換API — 親research F24/F25/F60、architecture C4/C5
       依存: T2
       AC: AC3, AC4, AC6, AC7
