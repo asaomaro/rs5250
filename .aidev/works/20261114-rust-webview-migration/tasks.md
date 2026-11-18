@@ -61,10 +61,11 @@ subtaskへ分割しない。外枠・契約・各プロトコルは独立して�
       対象: 新規 `scripts/compare-idle.py` と計測記録（design計測と採用条件）
       依存: T4
       AC: AC2, AC9
-- [ ] T7: 新規設定・秘密・永続状態の保存と失敗原子性を設計・実装・検証する
+- [x] T7: 新規設定・秘密・永続状態の保存と失敗原子性を設計・実装・検証する
       対象: 新規native設定store（旧形式読込/初回移行無し）、参照: 移行元 `secret-crypto.ts` / `config-store.ts` / `macro-store.ts` / Web UIのstores（research A4/F7〜F9）
       依存: T8
       AC: AC4, AC8
+      根拠: `20261118-native-settings-state`のtest-result、review、deliver。実装末尾f57a441。Linux・Windowsの正式4,734件、Linux smoke 8本、Windows起動5ケース、正式レビュー指摘0。HTTP/MCPと端末画面の操作結線は親T13。
 - [x] T8: wireとTS公開APIの互換範囲を整理し、合成fixtureと契約を言語から独立させる
       対象: 新規 `contracts/`、参照: 移行元 `ws-messages.ts` / `app.ts` / `mcp-tools.ts` / `hllapi-routes.ts` / server index（research A5/F3）
       依存: T3, T5-1
