@@ -1,0 +1,115 @@
+{
+  "scope": "root applied one source mutation at a time; each failed a runtime assertion; exact original bytes restored in finally and final normal matrix rerun",
+  "mutations": [
+    {
+      "mutation": "omit_initial_cost",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "reset_operation_work",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "reset_operation_frames",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_immediate_operation_update",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_actual_execution_update",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_session_update",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_frame_work_fee",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_owned_session_affinity",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "replace_actual_counter_at_scope_end",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "restart_scope_on_every_counter_borrow",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "lose_actual_counter_on_drop",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_active_abandon_poison",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "active_abandon_reports_ready",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "reclaim_unknown_pending_entry",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "retain_old_resource_generation",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "retain_old_counter_generation",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_cleanup_prepayment",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_guard_work_fee",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_guard_retained_bytes",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_overflow_poison",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "reuse_vacant_generation",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_active_plain_drop_release",
+      "exit": 101,
+      "runtime_test_failed": true
+    }
+  ]
+}

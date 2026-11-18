@@ -9,8 +9,8 @@ use crate::database::{
     error::{DatabaseErrorKind as Kind, Result},
     format::{DescriptorRole, DescriptorSet, MetadataRecordRef, MetadataReply},
     limits::{
-        DatabaseLimits, ExecutionWork, OperationWork, Resource, RetainedLedger, RetentionLease,
-        WorkAffinity, WorkBudget,
+        DatabaseLimits, ExecutionWork, OperationWork, OwnedOperation, Resource, RetainedLedger,
+        RetentionLease, WorkAffinity, WorkBudget,
     },
     request::{StatementKind, WireHandle},
 };
@@ -120,6 +120,17 @@ impl<T> Slots<T> {
     fn next_generation(&self, key: Key) -> Result<u64> {
         self.get(key)?;
         key.generation
+            .checked_add(1)
+            .ok_or_else(|| Kind::Overflow.into())
+    }
+    /// Pending reservation validates the selected vacant candidate itself, never an occupied-only lookup.
+    fn vacant_next_generation(&self, key: Key) -> Result<u64> {
+        let slot = self
+            .values
+            .get(key.slot)
+            .filter(|slot| slot.generation == key.generation && slot.value.is_none())
+            .ok_or(Kind::StaleResource)?;
+        slot.generation
             .checked_add(1)
             .ok_or_else(|| Kind::Overflow.into())
     }
@@ -306,19 +317,25 @@ pub(super) struct ControlCounter {
 /// Control and execution counter borrows are independent, permitting cleanup under control work.
 pub(super) struct Counters {
     pub(super) control: ControlCounter,
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "T6 leases the prepared statement's execution counter"
-        )
-    )]
     pub(super) executions: ExecutionCounters,
 }
 /// Counter storage cannot be extracted, cloned, or restored to another generation.
 pub(super) struct CounterLease<'a> {
-    counter: Option<ExecutionWork>,
+    counter: Option<CounterOwner>,
     destination: CounterDestination<'a>,
+}
+enum CounterOwner {
+    Fresh(ExecutionWork),
+    Active(OwnedOperation),
+}
+impl CounterOwner {
+    /// Ending this scope returns the same actual counter, including every charge already committed.
+    fn into_execution(self) -> ExecutionWork {
+        match self {
+            Self::Fresh(counter) => counter,
+            Self::Active(owner) => owner.into_execution(),
+        }
+    }
 }
 enum Destination<'a> {
     Control(&'a mut ControlCounter),
@@ -337,7 +354,7 @@ impl ControlCounter {
         self.identity.ready()?;
         let counter = self.value.take().ok_or(Kind::Busy)?;
         Ok(CounterLease {
-            counter: Some(counter),
+            counter: Some(CounterOwner::Fresh(counter)),
             destination: CounterDestination {
                 target: Destination::Control(self),
             },
@@ -392,7 +409,7 @@ impl ExecutionCounters {
         self.identity.ready()?;
         let counter = self.affinity.execution();
         Ok(CounterLease {
-            counter: Some(counter),
+            counter: Some(CounterOwner::Fresh(counter)),
             destination: CounterDestination {
                 target: Destination::Execution {
                     counters: self,
@@ -415,7 +432,7 @@ impl ExecutionCounters {
             .ok_or(Kind::StaleResource)?;
         let counter = slot.value.take().ok_or(Kind::Busy)?;
         Ok(CounterLease {
-            counter: Some(counter),
+            counter: Some(CounterOwner::Fresh(counter)),
             destination: CounterDestination {
                 target: Destination::Execution {
                     counters: self,
@@ -451,11 +468,22 @@ impl<'a> CounterLease<'a> {
         &'b mut self,
         session: &'b mut WorkBudget,
     ) -> Result<RegistryOperation<'b, 'a>> {
-        let work = self
-            .counter
-            .as_mut()
-            .ok_or(Kind::Internal)?
-            .operation(session)?;
+        if matches!(self.counter, Some(CounterOwner::Fresh(_))) {
+            let Some(CounterOwner::Fresh(counter)) = self.counter.take() else {
+                return Err(Kind::Internal.into());
+            };
+            match OwnedOperation::start(counter, session) {
+                Ok(owner) => self.counter = Some(CounterOwner::Active(owner)),
+                Err((error, counter)) => {
+                    self.counter = Some(CounterOwner::Fresh(counter));
+                    return Err(error);
+                }
+            }
+        }
+        let Some(CounterOwner::Active(owner)) = self.counter.as_mut() else {
+            return Err(Kind::Internal.into());
+        };
+        let work = owner.borrow(session)?;
         Ok(RegistryOperation {
             work,
             destination: &mut self.destination,
@@ -551,7 +579,7 @@ impl CounterDestination<'_> {
 }
 impl Drop for CounterLease<'_> {
     fn drop(&mut self) {
-        let Some(counter) = self.counter.take() else {
+        let Some(counter) = self.counter.take().map(CounterOwner::into_execution) else {
             return;
         };
         match &mut self.destination.target {
@@ -599,6 +627,209 @@ pub(super) struct Resources {
     affinity: WorkAffinity,
     limits: DatabaseLimits,
 }
+// A Pending guard never lends a general mutable Resources reference. Its real counter and the
+// exclusive resource borrow stay together until reserved rollback or Active counter return.
+const RESERVATION_CLEANUP_WORK: u64 = 4;
+struct RollbackAdmission {
+    generation: u64,
+    _lease: RetentionLease,
+}
+struct ExecutionReservation {
+    token: ExecutionToken,
+    rollback: Option<RollbackAdmission>,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ReservationPhase {
+    Pending,
+    Active,
+    Settled,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum ReservationDisposition {
+    Ready,
+    ClosedRequired,
+}
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "T6 owns this private Pending reservation foundation"
+    )
+)]
+pub(super) struct ReservedExecutionGuard<'a> {
+    resources: &'a mut Resources,
+    lease: Option<CounterLease<'a>>,
+    token: Option<ExecutionToken>,
+    rollback: RollbackAdmission,
+    phase: ReservationPhase,
+}
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "T6 supplies owned request preflight before Pending publication"
+    )
+)]
+impl Registry {
+    /// The payload cannot borrow these Resources/RegistryOperation loans; external captures may still be borrowed.
+    pub(super) fn reserve_pending_execution<'a, T, F>(
+        &'a mut self,
+        session: &mut WorkBudget,
+        statement: &StatementToken,
+        preflight: F,
+    ) -> Result<(ReservedExecutionGuard<'a>, T)>
+    where
+        F: for<'resources, 'work, 'destination> FnOnce(
+            &'resources Resources,
+            &mut RegistryOperation<'work, 'destination>,
+        ) -> Result<T>,
+    {
+        let Self {
+            resources,
+            counters,
+            ..
+        } = self;
+        let mut lease = counters.executions.fresh()?;
+        let (reservation, payload) = {
+            let mut operation = lease.operation(session)?;
+            resources.ready(&mut operation)?;
+            resources.statement(statement)?;
+            let payload = preflight(resources, &mut operation)?;
+            let reservation = resources.reserve_execution_entry(statement, &mut operation, true)?;
+            (reservation, payload)
+        };
+        let rollback = reservation
+            .rollback
+            .expect("Pending admission includes checked rollback");
+        Ok((
+            ReservedExecutionGuard {
+                resources,
+                lease: Some(lease),
+                token: Some(reservation.token),
+                rollback,
+                phase: ReservationPhase::Pending,
+            },
+            payload,
+        ))
+    }
+}
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "T6 marks its first wire attempt and consumes this Pending guard"
+    )
+)]
+impl<'owner> ReservedExecutionGuard<'owner> {
+    /// Reborrow only the matching execution and its actual resident operation state.
+    pub(super) fn operation<'a>(
+        &'a mut self,
+        session: &'a mut WorkBudget,
+    ) -> Result<RegistryOperation<'a, 'owner>> {
+        let token = self.token.as_ref().ok_or(Kind::StaleResource)?;
+        self.resources.statement_parent_ready(token)?;
+        let operation = self
+            .lease
+            .as_mut()
+            .ok_or(Kind::Internal)?
+            .operation(session)?;
+        operation.execution(&self.resources.identity, token.inner.key)?;
+        Ok(operation)
+    }
+    /// T6 calls this immediately before its first transport attempt, including descriptor changes.
+    pub(super) fn mark_wire_attempt(&mut self) -> Result<()> {
+        if self.phase != ReservationPhase::Pending {
+            return Err(Kind::Busy.into());
+        }
+        let token = self.token.as_ref().ok_or(Kind::StaleResource)?;
+        let key = self.resources.execution_key(token)?;
+        if self.resources.executions.get(key)?.state != RemoteState::Reserved {
+            self.resources.identity.poison();
+            return Err(Kind::Closed.into());
+        }
+        self.phase = ReservationPhase::Active;
+        Ok(())
+    }
+    /// The caller performs socket abort when local rollback is no longer a proven safe action.
+    pub(super) fn abandon(mut self) -> ReservationDisposition {
+        self.release()
+    }
+    /// Apply prepaid local rollback, or permanently fence a possibly active conversation.
+    fn release(&mut self) -> ReservationDisposition {
+        if self.phase == ReservationPhase::Settled {
+            return ReservationDisposition::Ready;
+        }
+        if self.phase == ReservationPhase::Active {
+            // A descriptor may have been attempted before SQL; even a still-Reserved execution
+            // must never become a reusable local reservation after its Active guard is abandoned.
+            self.resources.identity.poison();
+            self.phase = ReservationPhase::Settled;
+            return ReservationDisposition::ClosedRequired;
+        }
+        let valid = (|| {
+            self.resources.identity.ready().ok()?;
+            let token = self.token.as_ref()?;
+            let lease = self.lease.as_ref()?;
+            if lease.counter.is_none()
+                || !Arc::ptr_eq(&token.inner.identity, &self.resources.identity)
+            {
+                return None;
+            }
+            let key = token.inner.key;
+            let entry = self.resources.executions.get(key).ok()?;
+            if !entry.valid
+                || entry.state != RemoteState::Reserved
+                || self.rollback.generation <= key.generation
+            {
+                return None;
+            }
+            let Destination::Execution {
+                counters,
+                key: Some(bound),
+            } = &lease.destination.target
+            else {
+                return None;
+            };
+            if *bound != key || !Arc::ptr_eq(&counters.identity, &self.resources.identity) {
+                return None;
+            }
+            let slot = counters.slots.get(key.slot)?;
+            if slot.generation != key.generation || slot.value.is_some() {
+                return None;
+            }
+            Some(key)
+        })();
+        let Some(key) = valid else {
+            self.resources.identity.poison();
+            self.phase = ReservationPhase::Settled;
+            return ReservationDisposition::ClosedRequired;
+        };
+        let mut lease = self.lease.take().expect("checked actual lease");
+        let Destination::Execution {
+            counters,
+            key: bound,
+        } = &mut lease.destination.target
+        else {
+            unreachable!("checked execution destination");
+        };
+        self.resources
+            .executions
+            .remove(key, self.rollback.generation);
+        counters.remove(key, self.rollback.generation);
+        *bound = None;
+        // The actual counter is consumed with its reclaimed execution; ordinary Drop must not reinsert it.
+        lease.counter.take();
+        self.token.take();
+        self.phase = ReservationPhase::Settled;
+        ReservationDisposition::Ready
+    }
+}
+impl Drop for ReservedExecutionGuard<'_> {
+    fn drop(&mut self) {
+        self.release();
+    }
+}
+
 impl Registry {
     /// Pure registry fixtures still exercise exactly one initialization scope.
     #[cfg(test)]
@@ -1100,12 +1331,23 @@ impl Resources {
             _ => Err(Kind::Internal.into()),
         }
     }
-    /// Publish the resource and checked counter destination together after all fallible admission.
+    /// Ordinary producer fixtures and Pending share this exact candidate/admission/bind path.
     pub(super) fn reserve_execution(
         &mut self,
         statement: &StatementToken,
         operation: &mut RegistryOperation<'_, '_>,
     ) -> Result<ExecutionToken> {
+        Ok(self
+            .reserve_execution_entry(statement, operation, false)?
+            .token)
+    }
+    /// No callback, allocation, generation arithmetic or new charge is permitted after final binding.
+    fn reserve_execution_entry(
+        &mut self,
+        statement: &StatementToken,
+        operation: &mut RegistryOperation<'_, '_>,
+        pending: bool,
+    ) -> Result<ExecutionReservation> {
         self.admit(operation)?;
         self.statement(statement)?;
         let parent = statement.inner.key;
@@ -1116,10 +1358,42 @@ impl Resources {
             return Err(Kind::Busy.into());
         }
         let key = self.executions.vacant(&mut operation.work)?;
-        operation.destination.can_bind(&self.identity, key)?;
+        if let Err(error) = operation.destination.can_bind(&self.identity, key) {
+            if pending
+                && matches!(
+                    error.kind(),
+                    Kind::StaleResource | Kind::Busy | Kind::Internal
+                )
+            {
+                self.identity.poison();
+            }
+            return Err(error);
+        }
+        let rollback = if pending {
+            let generation = match self.executions.vacant_next_generation(key) {
+                Ok(generation) => generation,
+                Err(error) => {
+                    if error.kind() == Kind::Overflow {
+                        self.identity.poison();
+                    }
+                    return Err(error);
+                }
+            };
+            // 20261117-native-hostserver-database/03-statement-client D29: prepay identity/resource/
+            // counter/destination visits; Drop never starts another scope.
+            operation.work.charge(RESERVATION_CLEANUP_WORK)?;
+            charge(&mut operation.work, size_of::<ReservedExecutionGuard<'_>>())?;
+            Some(RollbackAdmission {
+                generation,
+                _lease: self
+                    .ledger
+                    .lease(size_of::<ReservedExecutionGuard<'_>>(), 1)?,
+            })
+        } else {
+            None
+        };
         let token = self.token(key, &mut operation.work)?;
         let lease = self.ledger.lease(0, 1)?;
-        // Both exclusively borrowed collections remain fixed until the counter lease is restored.
         operation.destination.bind(key);
         self.executions.values[key.slot].value = Some(Execution {
             valid: true,
@@ -1128,7 +1402,10 @@ impl Resources {
             declared_results: None,
             _lease: lease,
         });
-        Ok(ExecutionToken { inner: token })
+        Ok(ExecutionReservation {
+            token: ExecutionToken { inner: token },
+            rollback,
+        })
     }
     /// Validate execution generation and statement authority together.
     fn execution_key(&self, token: &ExecutionToken) -> Result<Key> {
@@ -1138,6 +1415,10 @@ impl Resources {
             return Err(Kind::StaleResource.into());
         }
         Ok(key)
+    }
+    /// Check the execution and its statement parent before lending the resident scope.
+    fn statement_parent_ready(&self, token: &ExecutionToken) -> Result<()> {
+        self.execution_key(token).map(|_| ())
     }
     /// An execute attempt remains Unknown until the complete reply is admitted.
     pub(super) fn execution_attempted(
@@ -2402,5 +2683,407 @@ mod tests {
         assert_eq!(format!("{statement:?}"), "StatementToken { redacted }");
         assert_eq!(format!("{execution:?}"), "ExecutionToken { redacted }");
         assert_eq!(format!("{result:?}"), "ResultToken { redacted }");
+    }
+    #[test]
+    #[allow(
+        clippy::forget_non_drop,
+        reason = "prove that resident counters are updated before the short borrow is forgotten"
+    )]
+    fn counter_lease_reborrow_forget_and_return_preserve_actual_accumulation() {
+        let (_, mut session, mut registry) = setup(1, 1);
+        let before = registry.counters.control.value.as_ref().unwrap().used().0;
+        {
+            let mut lease = registry.counters.control.lease().unwrap();
+            let mut operation = lease.operation(&mut session).unwrap();
+            operation.work().charge(9).unwrap();
+            operation.work().frame(4).unwrap();
+            assert_eq!(operation.work().used(), (15, 1));
+            std::mem::forget(operation);
+            let mut operation = lease.operation(&mut session).unwrap();
+            assert_eq!(operation.work().used(), (15, 1));
+            operation.work().charge(7).unwrap();
+        }
+        assert_eq!(
+            registry.counters.control.value.as_ref().unwrap().used().0,
+            before + 22
+        );
+        let mut lease = registry.counters.control.lease().unwrap();
+        let mut operation = lease.operation(&mut session).unwrap();
+        assert_eq!(operation.work().used(), (1, 0));
+    }
+    #[test]
+    #[allow(
+        clippy::forget_non_drop,
+        reason = "prove that resident counters are updated before the short borrow is forgotten"
+    )]
+    fn pending_drop_reclaims_matching_slots_at_prechecked_generation_without_refunding_work() {
+        let (ledger, mut session, mut registry) = setup(2, 2);
+        let statement = live_statement(&mut registry, &mut session);
+        let retained = ledger.used().unwrap();
+        let before = session.used();
+        let (mut guard, payload) = registry
+            .reserve_pending_execution(&mut session, &statement, |_, _| Ok([7u8; 4]))
+            .unwrap();
+        assert_eq!(payload, [7; 4]);
+        let key = guard.token.as_ref().unwrap().inner.key;
+        let mut wrong_session = WorkBudget::new(DatabaseLimits::default());
+        error(guard.operation(&mut wrong_session), Kind::WrongOwner);
+        assert_eq!(wrong_session.used(), 0);
+        let expected = 1
+            + 1
+            + 1
+            + 2
+            + 1
+            + RESERVATION_CLEANUP_WORK
+            + (size_of::<ReservedExecutionGuard<'_>>() + size_of::<Token>()) as u64;
+        {
+            let mut operation = guard.operation(&mut session).unwrap();
+            assert_eq!(operation.work().used(), (expected, 0));
+            operation.work().frame(5).unwrap();
+            std::mem::forget(operation);
+        }
+        {
+            let mut operation = guard.operation(&mut session).unwrap();
+            assert_eq!(operation.work().used(), (expected + 6, 1));
+        }
+        assert_eq!(ledger.used().unwrap().1, retained.1 + 3);
+        assert_eq!(guard.abandon(), ReservationDisposition::Ready);
+        assert_eq!(ledger.used().unwrap(), retained);
+        assert_eq!(session.used(), before + expected + 6);
+        error(registry.resources.executions.get(key), Kind::StaleResource);
+        assert_eq!(
+            registry.counters.executions.slots[key.slot].generation,
+            key.generation + 1
+        );
+        assert!(registry.counters.executions.slots[key.slot].value.is_none());
+        let (guard, ()) = registry
+            .reserve_pending_execution(&mut session, &statement, |_, _| Ok(()))
+            .unwrap();
+        let next = guard.token.as_ref().unwrap().inner.key;
+        assert_eq!(next.slot, key.slot);
+        assert_eq!(next.generation, key.generation + 1);
+        drop(guard);
+        assert_eq!(ledger.used().unwrap(), retained);
+        assert_eq!(
+            registry.resources.executions.values[next.slot].generation,
+            next.generation + 1
+        );
+    }
+    #[test]
+    fn active_abandon_retains_resource_and_actual_counter_and_permanently_blocks_reclaim() {
+        for acknowledged in [None, Some(false), Some(true)] {
+            let (_, mut session, mut registry) = setup(1, 1);
+            let statement = live_statement(&mut registry, &mut session);
+            let (mut guard, ()) = registry
+                .reserve_pending_execution(&mut session, &statement, |_, _| Ok(()))
+                .unwrap();
+            let key = guard.token.as_ref().unwrap().inner.key;
+            guard.mark_wire_attempt().unwrap();
+            error(guard.mark_wire_attempt(), Kind::Busy);
+            if let Some(created) = acknowledged {
+                let ReservedExecutionGuard {
+                    resources,
+                    lease,
+                    token,
+                    ..
+                } = &mut guard;
+                let mut operation = lease.as_mut().unwrap().operation(&mut session).unwrap();
+                resources
+                    .execution_attempted(token.as_ref().unwrap(), &mut operation)
+                    .unwrap();
+                if created {
+                    resources
+                        .execution_created(token.as_ref().unwrap(), Some(0), &mut operation)
+                        .unwrap();
+                }
+            }
+            {
+                let mut operation = guard.operation(&mut session).unwrap();
+                operation.work().charge(19).unwrap();
+            }
+            let used = {
+                let operation = guard.operation(&mut session).unwrap();
+                operation.work.execution_used()
+            };
+            assert_eq!(guard.abandon(), ReservationDisposition::ClosedRequired);
+            let state = registry.resources.executions.get(key).unwrap().state;
+            assert!(
+                state
+                    == match acknowledged {
+                        None => RemoteState::Reserved,
+                        Some(false) => RemoteState::Unknown,
+                        Some(true) => RemoteState::Live,
+                    }
+            );
+            assert_eq!(
+                registry.counters.executions.slots[key.slot].generation,
+                key.generation
+            );
+            assert_eq!(
+                registry.counters.executions.slots[key.slot]
+                    .value
+                    .as_ref()
+                    .unwrap()
+                    .used(),
+                used
+            );
+            error(registry.counters.control.lease(), Kind::Closed);
+            error(
+                registry.reserve_pending_execution(&mut session, &statement, |_, _| Ok(())),
+                Kind::Closed,
+            );
+        }
+    }
+    #[test]
+    fn active_plain_drop_and_unwind_preserve_resources_counter_work_and_poison() {
+        use crate::database::limits::ENTRY_BYTES;
+        for unwind in [false, true] {
+            for acknowledged in [None, Some(false), Some(true)] {
+                let (ledger, mut session, mut registry) = setup(1, 1);
+                let statement = live_statement(&mut registry, &mut session);
+                let retained = ledger.used().unwrap();
+                let (mut guard, ()) = registry
+                    .reserve_pending_execution(&mut session, &statement, |_, _| Ok(()))
+                    .unwrap();
+                let key = guard.token.as_ref().unwrap().inner.key;
+                guard.mark_wire_attempt().unwrap();
+                if let Some(created) = acknowledged {
+                    let ReservedExecutionGuard {
+                        resources,
+                        lease,
+                        token,
+                        ..
+                    } = &mut guard;
+                    let mut operation = lease.as_mut().unwrap().operation(&mut session).unwrap();
+                    resources
+                        .execution_attempted(token.as_ref().unwrap(), &mut operation)
+                        .unwrap();
+                    if created {
+                        resources
+                            .execution_created(token.as_ref().unwrap(), Some(0), &mut operation)
+                            .unwrap();
+                    }
+                }
+                let used = {
+                    let mut operation = guard.operation(&mut session).unwrap();
+                    operation.work().charge(19).unwrap();
+                    operation.work.execution_used()
+                };
+                let spent = session.used();
+                let state = match acknowledged {
+                    None => RemoteState::Reserved,
+                    Some(false) => RemoteState::Unknown,
+                    Some(true) => RemoteState::Live,
+                };
+                if unwind {
+                    let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+                        let _guard = guard;
+                        panic!("synthetic Active reservation unwind");
+                    }));
+                    assert!(panic.is_err());
+                } else {
+                    drop(guard);
+                }
+                assert_eq!(session.used(), spent);
+                let entry = registry.resources.executions.get(key).unwrap();
+                assert!(entry.valid && entry.state == state);
+                assert_eq!(
+                    registry.resources.executions.values[key.slot].generation,
+                    key.generation
+                );
+                let counter = &registry.counters.executions.slots[key.slot];
+                assert_eq!(counter.generation, key.generation);
+                assert_eq!(counter.value.as_ref().unwrap().used(), used);
+                assert_eq!(
+                    ledger.used().unwrap(),
+                    (retained.0 + ENTRY_BYTES, retained.1 + 1)
+                );
+                // Control is the sole ordinary reclaim authority; poison denies that lease too.
+                error(registry.counters.control.lease(), Kind::Closed);
+                error(
+                    registry.reserve_pending_execution(&mut session, &statement, |_, _| Ok(())),
+                    Kind::Closed,
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn pending_retention_admission_at_each_owner_boundary_never_binds_either_slot() {
+        use crate::database::limits::ENTRY_BYTES;
+        for boundary in 0..3 {
+            let (ledger, mut session, mut registry) = setup(1, 1);
+            let statement = live_statement(&mut registry, &mut session);
+            let retained = ledger.used().unwrap();
+            let guard_fee = (size_of::<ReservedExecutionGuard<'_>>() as u64) + ENTRY_BYTES;
+            let token_fee = (size_of::<Token>() as u64) + ENTRY_BYTES;
+            let allowance = match boundary {
+                0 => guard_fee - 1,
+                1 => guard_fee + token_fee - 1,
+                _ => guard_fee + token_fee + ENTRY_BYTES - 1,
+            };
+            let filler = ledger
+                .lease(
+                    usize::try_from(ledger.capacity_limit() - retained.0 - allowance - ENTRY_BYTES)
+                        .unwrap(),
+                    1,
+                )
+                .unwrap();
+            let filled = ledger.used().unwrap();
+            let before = session.used();
+            error(
+                registry.reserve_pending_execution(&mut session, &statement, |_, _| Ok(())),
+                Kind::Limit,
+            );
+            assert_eq!(ledger.used().unwrap(), filled);
+            assert!(session.used() > before);
+            assert!(
+                registry
+                    .resources
+                    .executions
+                    .values
+                    .iter()
+                    .all(|slot| slot.value.is_none())
+            );
+            assert!(
+                registry
+                    .counters
+                    .executions
+                    .slots
+                    .iter()
+                    .all(|slot| slot.value.is_none())
+            );
+            assert_eq!(registry.resources.executions.values[0].generation, 1);
+            assert_eq!(registry.counters.executions.slots[0].generation, 1);
+            drop(filler);
+            assert_eq!(ledger.used().unwrap(), retained);
+            let (guard, ()) = registry
+                .reserve_pending_execution(&mut session, &statement, |_, _| Ok(()))
+                .unwrap();
+            assert_eq!(
+                ledger.used().unwrap(),
+                (
+                    retained.0 + guard_fee + token_fee + ENTRY_BYTES,
+                    retained.1 + 3
+                )
+            );
+            assert_eq!(guard.abandon(), ReservationDisposition::Ready);
+            assert_eq!(ledger.used().unwrap(), retained);
+        }
+    }
+
+    #[test]
+    fn unexpected_unknown_pending_entry_is_never_reclaimed_by_drop() {
+        let (_, mut session, mut registry) = setup(1, 1);
+        let statement = live_statement(&mut registry, &mut session);
+        let (guard, ()) = registry
+            .reserve_pending_execution(&mut session, &statement, |_, _| Ok(()))
+            .unwrap();
+        let key = guard.token.as_ref().unwrap().inner.key;
+        guard.resources.executions.get_mut(key).unwrap().state = RemoteState::Unknown;
+        assert_eq!(guard.abandon(), ReservationDisposition::ClosedRequired);
+        assert!(registry.resources.executions.get(key).unwrap().state == RemoteState::Unknown);
+        assert!(registry.counters.executions.slots[key.slot].value.is_some());
+        error(registry.counters.control.lease(), Kind::Closed);
+    }
+    #[test]
+    fn pending_reservation_uses_its_selected_vacant_slot_and_checks_generation_before_bind() {
+        let (_, mut session, mut registry) = setup(2, 2);
+        let first = live_statement(&mut registry, &mut session);
+        let second = live_statement(&mut registry, &mut session);
+        let prior = live_execution(&mut registry, &mut session, &first, Some(0));
+        let prior_used = used(&registry, &prior);
+        let (guard, ()) = registry
+            .reserve_pending_execution(&mut session, &second, |_, _| Ok(()))
+            .unwrap();
+        let key = guard.token.as_ref().unwrap().inner.key;
+        assert_eq!(key.slot, 1);
+        assert_eq!(guard.abandon(), ReservationDisposition::Ready);
+        assert_eq!(used(&registry, &prior), prior_used);
+        let (_, mut session, mut registry) = setup(1, 1);
+        let statement = live_statement(&mut registry, &mut session);
+        registry.resources.executions.values[0].generation = u64::MAX;
+        registry.counters.executions.slots[0].generation = u64::MAX;
+        error(
+            registry.reserve_pending_execution(&mut session, &statement, |_, _| Ok(())),
+            Kind::Overflow,
+        );
+        assert!(registry.resources.executions.values[0].value.is_none());
+        assert!(registry.counters.executions.slots[0].value.is_none());
+        error(registry.counters.control.lease(), Kind::Closed);
+        error(
+            registry.reserve_pending_execution(&mut session, &statement, |_, _| Ok(())),
+            Kind::Closed,
+        );
+    }
+    #[test]
+    fn preflight_and_cleanup_budget_failure_never_publish_half_bound_execution() {
+        let (ledger, mut session, mut registry) = setup(2, 2);
+        let statement = live_statement(&mut registry, &mut session);
+        let retained = ledger.used().unwrap();
+        let before = session.used();
+        error(
+            registry.reserve_pending_execution(&mut session, &statement, |_, operation| {
+                operation.work().charge(37)?;
+                Err::<(), _>(Kind::InvalidValue.into())
+            }),
+            Kind::InvalidValue,
+        );
+        assert_eq!(session.used(), before + 39);
+        assert_eq!(ledger.used().unwrap(), retained);
+        error(
+            registry.reserve_pending_execution(&mut session, &statement, |resources, operation| {
+                let work = operation.work();
+                let remaining = work.limits().get(Resource::OperationWork) - work.used().0;
+                let visits = resources.executions.values.len() as u64 + 2;
+                work.charge(remaining - visits - (RESERVATION_CLEANUP_WORK - 1))?;
+                Ok(())
+            }),
+            Kind::Limit,
+        );
+        assert!(
+            registry
+                .resources
+                .executions
+                .values
+                .iter()
+                .all(|slot| slot.value.is_none())
+        );
+        assert!(
+            registry
+                .counters
+                .executions
+                .slots
+                .iter()
+                .all(|slot| slot.value.is_none())
+        );
+        assert_eq!(ledger.used().unwrap(), retained);
+    }
+    #[test]
+    fn wrong_registry_session_and_counter_generation_never_gain_guard_authority() {
+        let (_, mut session, mut registry) = setup(1, 1);
+        let (_, mut other_session, mut other) = setup(1, 1);
+        let foreign = live_statement(&mut other, &mut other_session);
+        error(
+            registry.reserve_pending_execution(&mut session, &foreign, |_, _| Ok(())),
+            Kind::WrongOwner,
+        );
+        let statement = live_statement(&mut registry, &mut session);
+        let before = session.used();
+        let wrong_before = other_session.used();
+        error(
+            registry.reserve_pending_execution(&mut other_session, &statement, |_, _| Ok(())),
+            Kind::WrongOwner,
+        );
+        assert_eq!(session.used(), before);
+        assert_eq!(other_session.used(), wrong_before);
+        registry.counters.executions.slots[0].generation += 1;
+        error(
+            registry.reserve_pending_execution(&mut session, &statement, |_, _| Ok(())),
+            Kind::StaleResource,
+        );
+        error(registry.counters.control.lease(), Kind::Closed);
+        assert!(registry.resources.executions.values[0].value.is_none());
+        assert!(registry.counters.executions.slots[0].value.is_none());
     }
 }

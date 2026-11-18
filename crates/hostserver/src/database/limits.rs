@@ -516,19 +516,78 @@ impl ExecutionWork {
         let mut operation = OperationWork {
             execution: self,
             session,
-            used: 0,
-            frames: 0,
+            state: WorkState::Owned(OperationState { used: 0, frames: 0 }),
         };
         operation.charge(1)?;
         Ok(operation)
+    }
+}
+/// One operation's counters remain resident in its owner across every short borrow.
+struct OperationState {
+    used: u64,
+    frames: u64,
+}
+enum WorkState<'a> {
+    Owned(OperationState),
+    #[cfg_attr(
+        not(feature = "client"),
+        expect(
+            dead_code,
+            reason = "client counter leases borrow resident operation state"
+        )
+    )]
+    Borrowed(&'a mut OperationState),
+}
+/// The actual counter and its operation state cannot be detached or recombined by client callers.
+#[cfg(feature = "client")]
+pub(crate) struct OwnedOperation {
+    execution: ExecutionWork,
+    state: OperationState,
+}
+#[cfg(feature = "client")]
+impl OwnedOperation {
+    /// Start exactly once; even failed initial admission returns the original actual execution counter.
+    pub(crate) fn start(
+        execution: ExecutionWork,
+        session: &mut WorkBudget,
+    ) -> std::result::Result<Self, (super::error::DatabaseError, ExecutionWork)> {
+        let mut owner = Self {
+            execution,
+            state: OperationState { used: 0, frames: 0 },
+        };
+        let admitted = match owner.borrow(session) {
+            Ok(mut work) => work.charge(1),
+            Err(error) => Err(error),
+        };
+        match admitted {
+            Ok(()) => Ok(owner),
+            Err(error) => Err((error, owner.into_execution())),
+        }
+    }
+    /// Reborrow the same counters; no initial charge, reset or Drop writeback occurs here.
+    pub(crate) fn borrow<'a>(
+        &'a mut self,
+        session: &'a mut WorkBudget,
+    ) -> Result<OperationWork<'a>> {
+        if !Arc::ptr_eq(&self.execution.identity, &session.identity) {
+            return Err(Kind::WrongOwner.into());
+        }
+        Ok(OperationWork {
+            execution: &mut self.execution,
+            session,
+            state: WorkState::Borrowed(&mut self.state),
+        })
+    }
+    /// End the operation while preserving all execution work for its checked original destination.
+    pub(crate) fn into_execution(self) -> ExecutionWork {
+        self.execution
     }
 }
 /// A frame also consumes one work unit in addition to its declared header/frame bytes.
 pub struct OperationWork<'a> {
     execution: &'a mut ExecutionWork,
     session: &'a mut WorkBudget,
-    used: u64,
-    frames: u64,
+    state: WorkState<'a>,
 }
 impl OperationWork<'_> {
     /// Validate a sealed registry witness without borrowing the already borrowed session again.
@@ -560,19 +619,29 @@ impl OperationWork<'_> {
     }
     /// Inspect operation work and admitted frame count.
     pub const fn used(&self) -> (u64, u64) {
-        (self.used, self.frames)
+        match &self.state {
+            WorkState::Owned(state) => (state.used, state.frames),
+            WorkState::Borrowed(state) => (state.used, state.frames),
+        }
+    }
+    /// Updates target the resident state immediately, including when this borrow is forgotten.
+    fn state_mut(&mut self) -> &mut OperationState {
+        match &mut self.state {
+            WorkState::Owned(state) => state,
+            WorkState::Borrowed(state) => state,
+        }
     }
     /// Atomically charge all three work scopes; count and emit passes must each call this.
     pub fn charge(&mut self, amount: u64) -> Result<()> {
         let limits = &self.session.identity.limits;
-        let operation = bounded_add(self.used, amount, limits.get(Resource::OperationWork))?;
+        let operation = bounded_add(self.used().0, amount, limits.get(Resource::OperationWork))?;
         let execution = bounded_add(
             self.execution.used,
             amount,
             limits.get(Resource::ExecutionWork),
         )?;
         let session = bounded_add(self.session.used, amount, limits.get(Resource::SessionWork))?;
-        self.used = operation;
+        self.state_mut().used = operation;
         self.execution.used = execution;
         self.session.used = session;
         Ok(())
@@ -584,7 +653,7 @@ impl OperationWork<'_> {
             .limits
             .check(Resource::FrameBytes, declared_bytes)?;
         let frames = bounded_add(
-            self.frames,
+            self.used().1,
             1,
             self.session.identity.limits.get(Resource::OperationFrames),
         )?;
@@ -593,7 +662,7 @@ impl OperationWork<'_> {
             .checked_add(1)
             .ok_or(Kind::Overflow)?;
         self.charge(amount)?;
-        self.frames = frames;
+        self.state_mut().frames = frames;
         Ok(())
     }
 }
@@ -654,5 +723,115 @@ mod tests {
         drop(lease);
         assert_eq!(ledger.used().unwrap_err().kind(), Kind::Internal);
         assert!(matches!(ledger.lease(1, 1), Err(e) if e.kind() == Kind::Internal));
+    }
+}
+
+#[cfg(all(test, feature = "client"))]
+mod resident_operation_tests {
+    use super::*;
+    fn started(counter: ExecutionWork, session: &mut WorkBudget) -> OwnedOperation {
+        match OwnedOperation::start(counter, session) {
+            Ok(owner) => owner,
+            Err(_) => panic!("expected owned operation"),
+        }
+    }
+    #[test]
+    #[allow(
+        clippy::forget_non_drop,
+        reason = "prove that spent work never depends on a future Drop writeback"
+    )]
+    fn reborrow_and_forget_keep_immediate_work_frames_and_one_initial_cost() {
+        let mut settings = DatabaseLimits::default().settings();
+        settings.set(Resource::OperationFrames, 2);
+        let mut session = WorkBudget::new(DatabaseLimits::new(settings).unwrap());
+        let mut owner = started(session.execution(), &mut session);
+        {
+            let mut work = owner.borrow(&mut session).unwrap();
+            work.charge(23).unwrap();
+            work.frame(5).unwrap();
+            assert_eq!(work.used(), (30, 1));
+            std::mem::forget(work);
+        }
+        assert_eq!(session.used(), 30);
+        assert_eq!(owner.execution.used().0, 30);
+        {
+            let mut work = owner.borrow(&mut session).unwrap();
+            assert_eq!(work.used(), (30, 1));
+            work.frame(7).unwrap();
+            assert_eq!(work.used(), (38, 2));
+            assert_eq!(work.frame(0).unwrap_err().kind(), Kind::Limit);
+            assert_eq!(work.used(), (38, 2));
+        }
+        assert_eq!(owner.into_execution().used().0, 38);
+        assert_eq!(session.used(), 38);
+    }
+    #[test]
+    fn individually_small_borrows_cannot_restart_total_minus_one_budget() {
+        let mut settings = DatabaseLimits::default().settings();
+        settings.set(Resource::OperationWork, 37);
+        let mut session = WorkBudget::new(DatabaseLimits::new(settings).unwrap());
+        let mut owner = started(session.execution(), &mut session);
+        {
+            let mut work = owner.borrow(&mut session).unwrap();
+            work.charge(23).unwrap();
+            work.frame(5).unwrap();
+        }
+        {
+            let mut work = owner.borrow(&mut session).unwrap();
+            assert_eq!(work.frame(7).unwrap_err().kind(), Kind::Limit);
+            assert_eq!(work.used(), (30, 1));
+        }
+        assert_eq!(session.used(), 30);
+        assert_eq!(owner.into_execution().used().0, 30);
+    }
+    #[test]
+    fn wrong_session_and_failed_initial_cost_preserve_the_original_counter() {
+        let limits = DatabaseLimits::default();
+        let mut session = WorkBudget::new(limits.clone());
+        let mut counter = session.execution();
+        counter.rows(2).unwrap();
+        let mut wrong = WorkBudget::new(limits);
+        let counter = match OwnedOperation::start(counter, &mut wrong) {
+            Err((error, counter)) => {
+                assert_eq!(error.kind(), Kind::WrongOwner);
+                counter
+            }
+            Ok(_) => panic!("wrong session accepted"),
+        };
+        assert_eq!(counter.used(), (0, 2, 0));
+        assert_eq!(wrong.used(), 0);
+        assert_eq!(session.used(), 0);
+        let mut owner = started(counter, &mut session);
+        let before = owner.execution.used();
+        assert_eq!(
+            owner.borrow(&mut wrong).err().unwrap().kind(),
+            Kind::WrongOwner
+        );
+        assert_eq!(owner.execution.used(), before);
+        assert_eq!(session.used(), 1);
+        assert_eq!(wrong.used(), 0);
+        let mut settings = DatabaseLimits::default().settings();
+        for resource in [
+            Resource::OperationWork,
+            Resource::ExecutionWork,
+            Resource::SessionWork,
+        ] {
+            settings.set(resource, 1);
+        }
+        let mut full = WorkBudget::new(DatabaseLimits::new(settings).unwrap());
+        {
+            let mut burn = full.execution();
+            let _work = burn.operation(&mut full).unwrap();
+        }
+        let mut counter = full.execution();
+        counter.results(3).unwrap();
+        match OwnedOperation::start(counter, &mut full) {
+            Err((error, counter)) => {
+                assert_eq!(error.kind(), Kind::Limit);
+                assert_eq!(counter.used(), (0, 0, 3));
+            }
+            Ok(_) => panic!("initial cost exceeded session budget"),
+        }
+        assert_eq!(full.used(), 1);
     }
 }

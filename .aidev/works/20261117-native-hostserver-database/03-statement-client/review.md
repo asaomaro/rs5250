@@ -68,3 +68,14 @@ FINDINGS: 0
 R2時点unit136件成功。残ったCounters.executionsの一時dead_codeをT6 consumerまでそのfieldだけに限定し、rootのtest-only補強後はunit137件/Clippyが成功した。追加試験は最終deadline expiry後のCreate/Prepare両stage診断復帰（実owned exchange・同絶対期限・peerEOF・Registryからtake・Database破棄後の保持）と、package拒否とは独立したunknown7ffe/row380eの全CP allowlist反証。公開producer/予算/製品振る舞いは変更せず、正式cross/reviewもこのtest差分を含めて見る。
 
 rootの29意味変異は全てruntime assertion failureで捕捉して元source bytesへ完全復元した。内訳はtext移管の同allocation/domain/capacity/fee/work/寸法、版gate、名前/CCSID/markerbitmap、RLE、全CP/SQLCA/警告、重複marker、Reserved回収/Ready、admission診断保持/最後の2stage診断復帰、Unknown非回収、累積workである。compile failureを捕捉に数えていない。復元後の最終両OS行列は全て成功し、verification/t5-*.jsonとtest-result/registry-handoffへ記録した。
+
+### T9 R1
+
+- [should] Active guardのplain Drop/panic unwindをabandonと別に通常回帰へ追加し、Reserved/Unknown/Liveの資源・世代・actual counter・消費済work・恒久poisonを確認した（root実装、unit149/Clippy成功、22意味変異と最終両OSも成功） — 根拠: registry.rs::ReservedExecutionGuard::drop / D30 [conv:-]
+
+### T9 R2
+
+CHECK: ok
+FINDINGS: 0
+
+R2時点client unit149件/Clippy/fmt成功。R1のDrop回帰に加え、rootがguard/token/resource各retention admissionの1byte不足とexact費用・未bindを補強した。製品codeはR1から変えていない。rootの22意味変異は全てruntime失敗で捕捉・完全復元し、Linux/native Windowsの通常行列/Node無し/examples/Clippy/fmtを確認した。詳細はtest-resultとt9 receipt群。

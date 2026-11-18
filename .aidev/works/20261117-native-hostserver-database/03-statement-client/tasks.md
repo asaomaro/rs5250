@@ -2,7 +2,7 @@
 
 ## 実装方針
 
-親T3の凍結scopeを分解する。02のpure codecを所有元から利用し、認証済みDatabase接続の消費、資源台帳、属性、prepare/execute/fetch/複数結果/cleanupを結線する。03内では再splitしない。LOB能力/逐次文字変換は04、transaction/取消の公開操作は05、probe/live/公開手順は06と親統合に残す。旧API互換・設定移行・SQL推測を追加しない。
+親T3の凍結scopeを分解する。coding中に開始/run境界の予算所有をT9へ切り出した（D29）。親sliceや既存T6〜T8のIDは変えない。02のpure codecを所有元から利用し、認証済みDatabase接続の消費、資源台帳、属性、prepare/execute/fetch/複数結果/cleanupを結線する。03内では再splitしない。LOB能力/逐次文字変換は04、transaction/取消の公開操作は05、probe/live/公開手順は06と親統合に残す。旧API互換・設定移行・SQL推測を追加しない。
 
 ## 作業順序と依存関係
 
@@ -50,7 +50,7 @@ rootの意味変異はsource固定時に一件ずつ実行・復元し、runtime
       AC: AC1, AC2, AC3, AC5, AC6
 - [ ] T6: native bindingsの事前検査/encodeとQuery open・Change execute・Call scalar output、Executionの結果数/件数/診断を結線する。input LOCは04待ちの明示Unsupported、output marker LOCは親designの事前/事後境界を守る
       対象: `client/database/{mod,statement,result}.rs`と必要なexecution/binding adapter、`database/{binding,request,diagnostic,row}.rs` — 親research F13/F18/F19/F27/F32/F56〜F59、architecture C6、design pure値・結果
-      依存: T5
+      依存: T5, T9
       AC: AC1, AC2, AC3, AC5, AC6
 - [ ] T7: 有界fetch/FetchBatch/More・End・CursorClosedとnext_resultを結線する。EOF返信の最終行/NULL/mapping/unsupportedを保持し、結果close前の遷移/申告数不整合/返却batch保持中の予算超過を拒否する
       対象: `client/database/result.rs`とRegistry/execution、`database/{row,format,diagnostic,limits}.rs` — 親research F10/F18/F19/F27/F31/F37/F54/F55、architecture C4/C6
@@ -60,3 +60,8 @@ rootの意味変異はsource固定時に一件ずつ実行・復元し、runtime
       対象: `client/database/{mod,registry,statement,result}.rs`とcleanup adapter、`database/request.rs`、owned loopback/公開型否定試験/依存検査 — 親research A2/F18/F30/F31/F33/F37、architecture C5/C6、design予算・秘密と異常系
       依存: T7
       AC: AC1, AC2, AC3, AC5, AC6
+
+- [x] T9: start/runをまたぐ単一operation budgetと、未送信Reservedだけを回収するprivate Pending基盤を実装する。actual ExecutionWorkとoperation stateを一体所有し、短い再借用でもused/frames/初期costをresetしない。回収世代と定数cleanup費用はbind前にchecked/admitし、any-wire-attempt後は回収しない
+      対象: `database/limits.rs::{ExecutionWork,OperationWork,bounded_add}`、`client/database/registry.rs::{CounterLease,RegistryOperation,ExecutionCounters,Resources::reserve_execution}`と同ownerの通常unit — 親architecture C5/C6/C7、子D29。新private owned-operation/ReservedExecutionGuardはここで定義し、公開Pending/start_execute/ネットワーク結線はT6へ残す
+      依存: T5
+      AC: AC1, AC2, AC5, AC6

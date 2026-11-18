@@ -1,6 +1,6 @@
 # 検証記録: statement client
 
-子全体の正式testは未実施。以下はcoding T1〜T5の通常検証で、親のnative SQL実機/Windows GUI統合を代替しない。
+子全体の正式testは未実施。以下はcoding T1〜T5とT9の通常検証で、親のnative SQL実機/Windows GUI統合を代替しない。
 
 ## T1: 検証済み返信の明示共有
 
@@ -131,3 +131,28 @@ text移管はspare capacityを含む同allocation pointer・source/target ledger
 29意味変異は全てruntime assertion failureを確認して完全復元し、その後上表を実行した。text寸法/capacity/fee/work/二重fee/旧lease漏れ/copy、版gate、ID/名前/CCSID/markerbitmap、RLE、unknownCP/短SQLCA/後方negative/positive warning条件、重複marker、Reserved回収/Ready、admission診断/最終2stage診断復帰、Unknown非回収、累積workが対象。各失敗logのpanic箇所/理由も点検し、compile failureや無関係な非zeroを合格に数えていない。
 
 Sourceの原典ではdescriptor変更は実Bindings後のcommonExecuteBeforeなので、T5はdescriptor Reservedのまま保持しT6へ残す。execute/fetch/複数結果/cleanup、LOB/transaction/取消/probe/native live/GUI/親統合は未完了。F59 remote Unknown、Windows screen_saver、mac実機なし等の既存未確認をこの合格で解消しない。申し送りはregistry-handoff.mdのT5更新。
+
+
+## T9: 開始/runの単一操作予算と未送信予約の所有基盤
+
+R2以後に製品の分岐は変えていない。Linux/native Windows MSVCで以下が成功し、各行failed0/ignored0。
+
+|検証|Linux|Windows native|
+|---|---:|---:|
+|hostserver default all-targets|540 / 60 binaries|540 / 60 binaries|
+|hostserver client all-targets|768 / 62 binaries|768 / 62 binaries|
+|hostserver pure docs|49|49|
+|hostserver client-feature docs|63|63|
+|compiled client all-targets Node無し|768 / 62 binaries|768 / 62 binaries|
+
+client examples build、client/all-targets Clippy（warnings拒否）、最終repository fmt checkも成功。Linux通常行列後にprivate関数2件の責務docだけを補い、その最終sourceでcompiled client再build/Node無し実行とWindows全stageを確認した。receiptはverification/t9-linux.json / t9-windows.json / t9-mutations.json。
+
+初回client unit147件成功。Clippyのtest-only不要mut1/意図的forget3は、不要mut撤去と将来Drop writebackへの退行を捕捉する理由付きallowへ限定して修正し、Clippy成功。R1 should1はActive guardのplain Drop/panic unwindの直接回帰不足で、修正前report後に3remote状態×2破棄経路を追加した。root独自の保持fee境界補強も加えunit149/Clippy成功、R2指摘0。中間結果は上表へ加算しない。
+
+通常回帰はsame actual counter/resident operation stateの複数短借用、initial cost1が一回だけであること、mem::forget前の即時work/frame更新、総量−1とframe capの拒否、wrong-sessionと初期cost失敗時の元counter/rows/results保持を確認した。control leaseの終了ではactual counterを返し、次leaseだけが新scopeになる。
+
+Pending reservationは一回選んだvacant slot、bind前のchecked nextgenとcleanup定数fee/guard保持/token/resource admission、未送信dropで両slot同nextgen・旧世代失効・保持解放・session無返金を検査した。Activeのabandon/通常Drop/unwindはReserved/Unknown/Liveそれぞれで資源・世代・counter・usedを保持し、恒久poisonで再予約と通常reclaim authorityのcontrol leaseを拒否する。unexpected Unknown Pending、foreign Registry/session、counter世代不一致、generation exhaustion後の閉鎖、preflight/cleanup work不足、各retention owner fee−1で半bindしないことを検査した。
+
+rootの22意味変異は初回のruntime assertion failureで全て検出し、元のsource bytesへ完全復元した。初期cost、operation/frame reset、各scopeの即時更新、frame fee、session affinity、actual counter置換/Drop紛失、再借用時scope再開、Active poison/ClosedRequired、Unknown回収、resource/counter世代、cleanup/guard work fee、guard retained byte fee、exhaustion poison、vacant世代再利用、Active plain Drop処理欠落が対象。各logの失敗理由まで確認し、compile failure/無関係な非zeroを捕捉に数えていない。復元後に上表を実行した。
+
+T9はprivate producer基盤であり、公開start_execute/Pending/run、実socket abort/正常実行完了の結線、bindings/Execution/Partial/execute/fetch/next_result/cleanupはT6〜T8へ残る。cancel/LOB/transaction/probe/live/GUI/親統合は未完了。F59 remote UnknownとWindows screen_saver、mac実機無し等の未確認も継続する。
