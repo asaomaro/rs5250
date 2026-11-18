@@ -1,11 +1,15 @@
 //! Native settings use validated inputs and explicit authorization before reaching persistence.
 mod access;
+mod disk;
 mod model;
+mod store;
 
 pub use access::{Actor, Authentication, Scope};
 pub use model::{
-    DevicePattern, Endpoint, Identifier, Label, Security, Session, SessionKind, System,
+    Configuration, DevicePattern, Endpoint, Identifier, Label, Security, Session, SessionKind,
+    System,
 };
+pub use store::SettingsStore;
 
 use std::fmt;
 
@@ -18,6 +22,13 @@ pub enum SettingsError {
     InvalidHost,
     InvalidPort,
     InvalidDevicePattern,
+    DuplicateIdentifier,
+    MissingSystem,
+    SettingsNotFound,
+    InvalidStorage,
+    StorageUnavailable,
+    StorageBusy,
+    StorageLimit,
 }
 
 impl SettingsError {
@@ -30,6 +41,13 @@ impl SettingsError {
             Self::InvalidHost => "invalid_host",
             Self::InvalidPort => "invalid_port",
             Self::InvalidDevicePattern => "invalid_device_pattern",
+            Self::DuplicateIdentifier => "duplicate_identifier",
+            Self::MissingSystem => "missing_system",
+            Self::SettingsNotFound => "settings_not_found",
+            Self::InvalidStorage => "invalid_storage",
+            Self::StorageUnavailable => "storage_unavailable",
+            Self::StorageBusy => "storage_busy",
+            Self::StorageLimit => "storage_limit",
         }
     }
 }
@@ -41,3 +59,10 @@ impl fmt::Display for SettingsError {
 }
 
 impl std::error::Error for SettingsError {}
+
+/// Both outcomes mean the snapshot was replaced and can be used immediately.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CommitStatus {
+    DirectorySynced,
+    DirectorySyncUnconfirmed,
+}

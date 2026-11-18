@@ -1,0 +1,6 @@
+{
+  "platform": "windows",
+  "server_tests_passed": 20,
+  "settings_tests_passed": 8,
+  "node_required": false
+}

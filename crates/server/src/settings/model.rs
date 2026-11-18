@@ -1,8 +1,10 @@
 use super::SettingsError;
-use std::num::NonZeroU16;
+use serde::{Deserialize, Deserializer, Serialize};
+use std::{collections::BTreeSet, net::Ipv6Addr, num::NonZeroU16};
 
 /// IDs are opaque keys within a scope and are never used as file paths.
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[serde(transparent)]
 pub struct Identifier(String);
 
 impl Identifier {
@@ -24,8 +26,16 @@ impl Identifier {
     }
 }
 
+impl<'de> Deserialize<'de> for Identifier {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = String::deserialize(deserializer)?;
+        Self::new(&value).map_err(serde::de::Error::custom)
+    }
+}
+
 /// Labels can be Unicode and have a bounded UTF-8 representation.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, Serialize)]
+#[serde(transparent)]
 pub struct Label(String);
 
 impl Label {
@@ -43,16 +53,26 @@ impl Label {
     }
 }
 
+impl<'de> Deserialize<'de> for Label {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = String::deserialize(deserializer)?;
+        Self::new(&value).map_err(serde::de::Error::custom)
+    }
+}
+
 /// Stored transport selection is explicit.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Security {
     Plaintext,
     Tls,
 }
 
 /// Server names and ports are separate values in every settings scope.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Endpoint {
+    #[serde(deserialize_with = "deserialize_host")]
     host: String,
     pub port: NonZeroU16,
     pub security: Security,
@@ -61,12 +81,7 @@ pub struct Endpoint {
 impl Endpoint {
     /// Admit host text only; the connection owner applies its protocol's resolver rules.
     pub fn new(host: &str, port: u16, security: Security) -> Result<Self, SettingsError> {
-        if !(1..=253).contains(&host.len())
-            || host.chars().any(|ch| ch.is_control() || ch.is_whitespace())
-            || host.contains(['/', '\\', '@', '?', '#'])
-        {
-            return Err(SettingsError::InvalidHost);
-        }
+        validate_host(host)?;
         Ok(Self {
             host: host.to_owned(),
             port: NonZeroU16::new(port).ok_or(SettingsError::InvalidPort)?,
@@ -80,8 +95,26 @@ impl Endpoint {
     }
 }
 
+fn validate_host(host: &str) -> Result<(), SettingsError> {
+    if !(1..=253).contains(&host.len())
+        || host.chars().any(|ch| ch.is_control() || ch.is_whitespace())
+        || host.contains(['/', '\\', '@', '?', '#', '[', ']'])
+        || (host.contains(':') && host.parse::<Ipv6Addr>().is_err())
+    {
+        return Err(SettingsError::InvalidHost);
+    }
+    Ok(())
+}
+
+fn deserialize_host<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+    let host = String::deserialize(deserializer)?;
+    validate_host(&host).map_err(serde::de::Error::custom)?;
+    Ok(host)
+}
+
 /// The negotiated 5250 name is produced by the protocol's pattern expansion.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, Serialize)]
+#[serde(transparent)]
 pub struct DevicePattern(String);
 
 impl DevicePattern {
@@ -99,8 +132,16 @@ impl DevicePattern {
     }
 }
 
+impl<'de> Deserialize<'de> for DevicePattern {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = String::deserialize(deserializer)?;
+        Self::new(&value).map_err(serde::de::Error::custom)
+    }
+}
+
 /// A configured system provides a connection endpoint to sessions in its own scope.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct System {
     pub id: Identifier,
     pub label: Label,
@@ -108,14 +149,16 @@ pub struct System {
 }
 
 /// Display and printer sessions have different consumers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum SessionKind {
     Display,
     Printer,
 }
 
 /// Session inputs contain only settings that can be used in either scope.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Session {
     pub id: Identifier,
     pub label: Label,
@@ -123,6 +166,38 @@ pub struct Session {
     pub kind: SessionKind,
     pub ccsid: Option<NonZeroU16>,
     pub device: Option<DevicePattern>,
+}
+
+/// An independently validated set of systems and their sessions in one scope.
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Configuration {
+    pub systems: Vec<System>,
+    pub sessions: Vec<Session>,
+}
+
+impl Configuration {
+    pub(super) fn validate(&self) -> Result<(), SettingsError> {
+        if self.systems.len() > 1024 || self.sessions.len() > 1024 {
+            return Err(SettingsError::StorageLimit);
+        }
+        let mut systems = BTreeSet::new();
+        for system in &self.systems {
+            if !systems.insert(&system.id) {
+                return Err(SettingsError::DuplicateIdentifier);
+            }
+        }
+        let mut sessions = BTreeSet::new();
+        for session in &self.sessions {
+            if !systems.contains(&session.system) {
+                return Err(SettingsError::MissingSystem);
+            }
+            if !sessions.insert(&session.id) {
+                return Err(SettingsError::DuplicateIdentifier);
+            }
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -162,6 +237,8 @@ mod tests {
             "host\0",
             "http://example",
             "user@host",
+            "example.test:23",
+            "[::1]",
             &"a".repeat(254),
         ] {
             assert!(matches!(

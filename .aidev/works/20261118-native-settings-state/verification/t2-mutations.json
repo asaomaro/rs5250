@@ -1,0 +1,14 @@
+[
+  {
+    "mutation": "publish_memory_before_disk",
+    "test": "injected_failures_follow_the_publication_boundary",
+    "test_failed": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "classify_post_replace_as_uncommitted",
+    "test": "injected_failures_follow_the_publication_boundary",
+    "test_failed": true,
+    "source_restored": true
+  }
+]

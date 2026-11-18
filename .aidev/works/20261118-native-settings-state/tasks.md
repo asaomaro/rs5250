@@ -18,7 +18,7 @@ LinuxとWindowsのネイティブビルドで、合成入力と各OSの一時デ
       対象: 新規 `crates/server/src/settings/{access,model,mod}.rs`、`crates/server/src/lib.rs` — research F1/A1、architecture「モデルと所有」
       依存: なし
       AC: AC1, AC2
-- [ ] T2: ローカルディレクトリーの所有、ロック、上限付き検証、スナップショットの置換と失敗結果を設定ストアの入口へ結線する
+- [x] T2: ローカルディレクトリーの所有、ロック、上限付き検証、スナップショットの置換と失敗結果を設定ストアの入口へ結線する
       対象: 新規 `crates/server/src/settings/disk.rs`、`settings/{model,mod}.rs` — research F4/F5/F7、architecture「更新の流れ」
       依存: T1
       AC: AC1, AC2, AC4
