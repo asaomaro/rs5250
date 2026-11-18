@@ -9,4 +9,4 @@ maxSendBacks: 3
 dependsOn: [20261116-native-hostserver-client, 20261114-native-base-support, 20261114-native-ebcdic]
 harnessRev: 197e65302d9d
 subtasks: [01-scalar-contracts, 02-wire-formats, 03-statement-client, 04-lob-stream, 05-transaction-cancel, 06-verification-assets]
-activeSubtask: 05-transaction-cancel
+activeSubtask: 06-verification-assets

@@ -38,7 +38,7 @@ Set/Connection、output marker LOC、package/array/VLF/old圧縮、mixed CLOB任
       対象: 新規`crates/ebcdic/src/strict_stream.rs`、既存strict所有入口、新規`client/database/lob.rs`、pure `database/lob.rs`とregistry/row adapter — research A4/F11/F15/F17/F20/F24/F25/F28/F30/F31/F33、architecture C4〜C6
       依存: T3
       AC: AC1, AC3, AC4, AC6
-- [ ] T5: 05-transaction-cancel — typed設定/commit/rollback、境界前cleanup、PendingOperation/epoch guard/一意ticket/専用control/gate/lease/送信後再利用禁止を結線し、drop/late reply/race/partial writeの通常検証・reviewを行う
+- [x] T5: 05-transaction-cancel — typed設定/commit/rollback、境界前cleanup、PendingOperation/epoch guard/一意ticket/専用control/gate/lease/送信後再利用禁止を結線し、drop/late reply/race/partial writeの通常検証・reviewを行う
       対象: 新規`client/database/{transaction,cancel}.rs`、session/options/registryと既存Exchange — research A2/A3/F5/F6/F21/F26/F32/F38、architecture C5〜C7
       依存: T4
       AC: AC1, AC2, AC4, AC5, AC6

@@ -1,0 +1,14 @@
+{
+  "default": {
+    "linux_only": {
+      "symlinks_and_special_files_are_rejected_in_permitted_trees": 1
+    },
+    "windows_only": {}
+  },
+  "client": {
+    "linux_only": {
+      "symlinks_and_special_files_are_rejected_in_permitted_trees": 1
+    },
+    "windows_only": {}
+  }
+}

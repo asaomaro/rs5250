@@ -76,3 +76,68 @@ LinuxとWindowsネイティブMSVCでhostserver default各544件、client各865�
 LOB長さ・読み取り・書き込み・truncate・明示解放、テキスト読取りが制御lease中に要求を送らず、解放後に元のlocatorを使えることを確認しました。取消送信開始後の再利用拒否は、元の接続のEOFを観測して検証しました。送信直前の再照合、対象の後続送信、部分送信後の状態、絶対期限、EndJobの結果、LOBの入口の6変異が実行時に失敗しました。ソースは完全復元済みです。証跡は `verification/t8-linux.json`、`verification/t8-windows.json`、`verification/t8-mutations.json` です。独立点検は指摘0件です。
 
 06と親の実機検証に向けて、元のSQL結果、制御へのCancelRequested、制御ソケット終了を個別に観測する契約を引き継ぎます。Source同等の要求形式と有界なnative loopbackを確認しました。実ホストでの中断・副作用の有無、logged表のrollbackによる復元は未確認です。F59で処理結果が不明になった操作は再実行しません。
+
+
+## 子05の正式テスト
+
+| 構成 | Linux 合格 / テストバイナリー数 | Windows MSVC 合格 / テストバイナリー数 |
+|---|---:|---:|
+| workspace default / all-targets | 988 / 106 | 987 / 106 |
+| workspace client / all-targets | 1309 / 108 | 1308 / 108 |
+| hostserver defaultドキュメント | 49 / 1 | 49 / 1 |
+| コンパイル済みhostserver client・Node.js無し | 865 / 62 | 865 / 62 |
+
+オフライン固定依存のworkspace build、SCSとhostserver clientのexamples、workspace client Clippy、fmt checkが成功しました。全構成の失敗とignoredは0件です。OS間でdefault/clientのテスト名と出現回数を照合しました。既存のUnix限定シンボリックリンク検証はLinuxで1件実行しました。工程の合格件数6322は、両OSのdefault、client、Node.js無し再実行の合計です。同じ試験を構成ごとに数えています。
+
+証跡は `verification/formal-linux.json`、`verification/formal-windows.json`、`verification/formal-platform-difference.json` です。
+
+## 受け入れ基準ごとの判定
+
+| 基準 | 子05の確認範囲 |
+|---|---|
+| AC1 | Rustの新規設定と絶対期限。取消は準備元・選択peer・Databaseサービスが一致した独立認証済み会話に限定 |
+| AC2 | 既存のprepare、execute、fetch、nextと元SQLの結果を保持。descriptor後に取消が送られた場合の次送信抑止を確認 |
+| AC3 | SQL scalar・EBCDICのworkspace回帰。型の実機対照は06と親へ引き継ぎ |
+| AC4 | 境界前のlocator・cursor・statementの確認済み解放、制御lease中のLOB拒否、解放後の再利用を確認 |
+| AC5 | commit、rollback、設定、取消を互いに独立したreceiptとして確認。部分送信、競合、破棄と送信後の再利用禁止を確認 |
+| AC6 | 全体期限、操作と保持の上限、実接続の終了、両OSでNode.js無しの再実行を確認 |
+| AC7 | 両OSのworkspaceと既存起動。実機の別経路対照、公開probeと操作手順は06と親へ引き継ぎ |
+
+## 失敗の証跡
+
+この正式ラウンドは失敗0件です。
+
+## 起動確認（smoke）
+
+Rustライブラリー変更の回帰として、既存5本を専用Linux Xvfbで実行しました。
+
+```text
+smoke: 20261117-native-hostserver-database/05-transaction-cancel
+note: 起動確認は work 全体の性質なので、記録は親 20261117-native-hostserver-database に刻みます
+$ python3 scripts/native-smoke.py
+{"scenario": "standalone", "no_node_path": true, "http_contracts": true}
+{"scenario": "signal-exit", "native_gui": true, "no_node_path": true}
+{"scenario": "window-close", "native_gui": true, "no_node_path": true}
+{"scenario": "early-exit", "native_gui": true, "no_node_path": true}
+{"scenario": "missing-assets", "native_gui": true, "no_node_path": true}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/pcml_native
+{"prepared":true,"arguments":2,"frame_bytes":71,"network":false}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_program_probe --self-check
+{"network":false,"ok":true,"pcml_programs":3,"scenario":"self_check","version":1}$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_program_live.py
+$ /usr/bin/python3 scripts/scs-html-native.py --fixture-binary target/debug/examples/scs_html_fixture
+{"ok":true,"cases":[{"ok":true,"kind":"main","steps":28,"fontCandidates":7},{"ok":true,"kind":"raw-paint","steps":22,"fontCandidates":7},{"ok":true,"kind":"width-mismatch","steps":13,"fontCandidates":7},{"ok":true,"kind":"reading-width","steps":22,"fontCandidates":7}]}
+smoke: pass (exit 0, 5 本)
+.....................
+----------------------------------------------------------------------
+Ran 21 tests in 1.751s
+
+OK
+/workspaces/ts5250-rust/scripts/scs-html-native.py:234: DeprecationWarning: WebKit2.WebView.run_javascript is deprecated
+  self.view.run_javascript(script, None, completed, None)
+/workspaces/ts5250-rust/scripts/scs-html-native.py:227: DeprecationWarning: WebKit2.WebView.run_javascript_finish is deprecated
+  response = json.loads(view.run_javascript_finish(task).get_js_value().to_string())
+```
+
+## 未確認範囲
+
+native実ホストのrollbackによるlogged表の復元と取消による処理中断・副作用は未確認です。実機対照は権限と所有が確認できる固定シナリオへ限定します。Windows GUIのSCSフォーカス、macOS、IME、OS clipboard、実印刷も未確認です。これらはテスト実行時のignored件数に含めていません。
