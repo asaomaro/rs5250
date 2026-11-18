@@ -32,7 +32,7 @@ rootの意味変異はsource固定時に一件ずつ実行・復元し、runtime
       対象: `database/wire.rs::ReplyEnvelope`、`database/{diagnostic,attributes,format,row,lob}.rs`のparse/owner、`database/cell.rs::RawRegion`、既存`tests/database_{wire,diagnostic,format,row,lob,rle}.rs`と新規共有返信契約試験 — 親architecture C2/C3/C4、02 walkthroughのconsumer申し送り/decisions D65
       依存: なし
       AC: AC1, AC2, AC3, AC6
-- [ ] T2: credentialsを保持しないPreparedContext identityとDatabase専用consume handoff、検証済みoptions/公開Deadlineを追加する。別prepare/誤service/無効capを拒否し、既存Command接続の契約を保つ
+- [x] T2: credentialsを保持しないPreparedContext identityとDatabase専用consume handoff、検証済みoptions/公開Deadlineを追加する。別prepare/誤service/無効capを拒否し、既存Command接続の契約を保つ
       対象: `client/mod.rs::Client::prepare_with`、`client/bootstrap.rs::connect`、`client/connection.rs::Connection::{new,into_command_parts}`、`client/config.rs::Deadline`、新規`client/database/{mod,options}.rs`、`client/error.rs`と`examples/support/mod.rs`/`scripts/hostserver_program/contract.py` — 親research A1/A2/A3/A10/F1/F7/F38、architecture C5
       依存: T1
       AC: AC1, AC2, AC5, AC6

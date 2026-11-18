@@ -294,7 +294,7 @@ fn entropy_with(
 #[derive(Clone, Copy)]
 pub(crate) struct Deadline(tokio::time::Instant);
 impl Deadline {
-    /// Start only inside an async operation, not during synchronous prepare.
+    /// Start at operation admission, including explicit caller Database deadlines; Client preparation does not start a clock.
     pub(crate) fn after(duration: Duration) -> Self {
         Self(tokio::time::Instant::now() + duration)
     }

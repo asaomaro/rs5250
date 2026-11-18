@@ -1,0 +1,125 @@
+{
+  "scope": "root applied one source mutation at a time; each failed a runtime assertion; exact original bytes restored in finally and final normal matrix rerun",
+  "mutations": [
+    {
+      "mutation": "bootstrap_new_identity",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "prepare_global_identity",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "handoff_new_identity",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "handoff_wrong_service",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "handoff_small_effective_cap",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "handoff_raises_requested_cap",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "handoff_fixed_peer",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "handoff_default_close_timeout",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "handoff_zero_version",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "handoff_reset_correlation",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "codec_fallback",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "options_accept_small_frame",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "options_fixed_ccsid",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "options_fixed_isolation",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "options_wrong_auto_default",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "options_wrong_format_default",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "options_ignores_format",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "options_ignores_compression",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "options_ignores_auto_commit",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "options_no_true_auto",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "options_reduces_decimal",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "deadline_accepts_zero",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "deadline_accepts_over_day",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "deadline_resets_on_access",
+      "exit": 101,
+      "runtime_test_failed": true
+    }
+  ]
+}

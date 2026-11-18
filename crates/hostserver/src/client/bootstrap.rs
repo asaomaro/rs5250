@@ -216,6 +216,7 @@ pub(crate) async fn connect(
         metadata,
         version,
         config.timeouts.close(),
+        std::sync::Arc::clone(&client.context),
     ))
 }
 /// Reuse the raw bootstrap codec while retaining one deadline through I/O and synchronous reply validation.

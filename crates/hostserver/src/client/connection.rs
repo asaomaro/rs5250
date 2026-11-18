@@ -154,6 +154,10 @@ impl FramedConnection {
     }
 }
 /// An authenticated service owns its stream and reply; neither credentials nor an RNG seed are retained.
+/// ```compile_fail
+/// use ts5250_hostserver::client::{Connection, Phase};
+/// fn handoff(connection: Connection) { let _ = connection.into_database_parts(40, Phase::Exchange); }
+/// ```
 pub struct Connection {
     framed: FramedConnection,
     service: crate::handshake::Service,
@@ -161,6 +165,7 @@ pub struct Connection {
     metadata: crate::handshake::StartServiceReply,
     authenticated_version: u32,
     close_timeout: std::time::Duration,
+    context: std::sync::Arc<super::PreparedContext>,
 }
 impl Connection {
     /// Only a successful bootstrap can construct a public connection.
@@ -171,6 +176,7 @@ impl Connection {
         metadata: crate::handshake::StartServiceReply,
         authenticated_version: u32,
         close_timeout: std::time::Duration,
+        context: std::sync::Arc<super::PreparedContext>,
     ) -> Self {
         Self {
             framed,
@@ -179,6 +185,7 @@ impl Connection {
             metadata,
             authenticated_version,
             close_timeout,
+            context,
         }
     }
     /// Explicitly borrow the already validated reply; implicit formatting never exposes its identifiers.
@@ -216,6 +223,36 @@ impl Connection {
             effective_frame_cap,
         })
     }
+    /// Transfer a Database socket once; invalid service or cap consumes it without a wire cleanup attempt.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "20261117-native-hostserver-database/03-statement-client T4 receives the handoff"
+        )
+    )]
+    pub(crate) fn into_database_parts(
+        mut self,
+        requested_frame_cap: usize,
+        phase: Phase,
+    ) -> Result<DatabaseParts, ClientError> {
+        if self.service != crate::handshake::Service::Database || requested_frame_cap < 40 {
+            return Err(ClientError::new(K::InvalidConfig, phase, Delivery::NotSent));
+        }
+        let effective_frame_cap = self.framed.lower_frame_limit(requested_frame_cap, phase)?;
+        if effective_frame_cap < 40 {
+            return Err(ClientError::new(K::InvalidConfig, phase, Delivery::NotSent));
+        }
+        Ok(DatabaseParts {
+            framed: self.framed,
+            authenticated_version: self.authenticated_version,
+            metadata: self.metadata,
+            peer: self.peer,
+            close_timeout: self.close_timeout,
+            effective_frame_cap,
+            context: self.context,
+        })
+    }
     /// Consume the connection for bounded local close, without claiming that the remote job acknowledged termination.
     pub async fn close(mut self) -> Result<(), ClientError> {
         use crate::handshake::{CloseService, Service};
@@ -249,6 +286,71 @@ pub(crate) struct CommandParts {
 impl std::fmt::Debug for CommandParts {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("CommandParts { redacted }")
+    }
+}
+
+/// Database-only consuming handoff; the context carries identity without configuration or credentials.
+pub(crate) struct DatabaseParts {
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "20261117-native-hostserver-database/03-statement-client T4 receives this asset"
+        )
+    )]
+    pub(crate) framed: FramedConnection,
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "20261117-native-hostserver-database/03-statement-client T4 receives this asset"
+        )
+    )]
+    pub(crate) authenticated_version: u32,
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "20261117-native-hostserver-database/03-statement-client T4 receives this asset"
+        )
+    )]
+    pub(crate) metadata: crate::handshake::StartServiceReply,
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "20261117-native-hostserver-database/03-statement-client T4 receives this asset"
+        )
+    )]
+    pub(crate) peer: std::net::IpAddr,
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "20261117-native-hostserver-database/03-statement-client T4 receives this asset"
+        )
+    )]
+    pub(crate) close_timeout: std::time::Duration,
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "20261117-native-hostserver-database/03-statement-client T4 receives this asset"
+        )
+    )]
+    pub(crate) effective_frame_cap: usize,
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "20261117-native-hostserver-database/03-statement-client T4 receives this asset"
+        )
+    )]
+    pub(crate) context: std::sync::Arc<super::PreparedContext>,
+}
+impl std::fmt::Debug for DatabaseParts {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("DatabaseParts { redacted }")
     }
 }
 
@@ -716,6 +818,7 @@ mod tests {
             handoff_metadata(service),
             version,
             Duration::from_secs(2),
+            std::sync::Arc::new(super::super::PreparedContext),
         )
     }
     /// A generic transport frame checks correlation ownership without assuming command-service body semantics.
@@ -942,6 +1045,92 @@ mod tests {
             task.await.unwrap();
         }
     }
+    #[tokio::test]
+    async fn database_handoff_transfers_identity_metadata_caps_and_existing_correlation() {
+        for (requested, effective) in [(40, 40), (64, 64), (4096, 128)] {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let stream = TcpStream::connect(listener.local_addr().unwrap())
+                .await
+                .unwrap();
+            let (mut peer, _) = listener.accept().await.unwrap();
+            let mut connection =
+                handoff_connection(stream, crate::handshake::Service::Database, 0x70501);
+            let identity = std::sync::Arc::clone(&connection.context);
+            // Stored synthetic metadata is deliberately distinct from loopback/default close
+            // policy, so a fixed-value handoff cannot masquerade as ownership transfer.
+            let expected_peer: std::net::IpAddr = "2001:db8::5".parse().unwrap();
+            connection.peer = expected_peer;
+            connection.close_timeout = Duration::from_millis(750);
+            connection.framed.next = 7;
+            let parts = connection
+                .into_database_parts(requested, Phase::Exchange)
+                .unwrap();
+            assert_eq!(format!("{parts:?}"), "DatabaseParts { redacted }");
+            assert!(std::sync::Arc::ptr_eq(&parts.context, &identity));
+            assert_eq!(parts.authenticated_version, 0x70501);
+            assert_eq!(parts.close_timeout, Duration::from_millis(750));
+            assert_eq!(parts.peer, expected_peer);
+            assert!(parts.metadata.job().unwrap().expose() == [193, 194]);
+            assert_eq!(parts.effective_frame_cap, effective);
+            assert_eq!(
+                parts.framed.limits,
+                WireLimits::new(effective, 7, 3).unwrap()
+            );
+            assert_eq!(parts.framed.next, 7);
+            drop(parts);
+            peer_closed(&mut peer).await;
+        }
+    }
+
+    #[tokio::test]
+    async fn database_handoff_rejects_every_other_service_and_consumes_socket() {
+        use crate::handshake::Service;
+        for service in [
+            Service::Central,
+            Service::File,
+            Service::Print,
+            Service::DataQueue,
+            Service::Command,
+        ] {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let stream = TcpStream::connect(listener.local_addr().unwrap())
+                .await
+                .unwrap();
+            let (mut peer, _) = listener.accept().await.unwrap();
+            let error = handoff_connection(stream, service, 0x70501)
+                .into_database_parts(64, Phase::Exchange)
+                .unwrap_err();
+            assert_eq!(error.kind(), K::InvalidConfig);
+            assert_eq!(error.delivery(), Delivery::NotSent);
+            assert_eq!(error.phase(), Phase::Exchange);
+            assert_eq!(
+                error.connection_state(),
+                super::super::error::ConnectionState::Closed
+            );
+            peer_closed(&mut peer).await;
+        }
+    }
+
+    #[tokio::test]
+    async fn database_handoff_requires_sql_template_capacity_in_both_transport_and_request() {
+        for (existing, requested) in [(128, 0), (128, 20), (128, 39), (32, 64), (39, 40)] {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let stream = TcpStream::connect(listener.local_addr().unwrap())
+                .await
+                .unwrap();
+            let (mut peer, _) = listener.accept().await.unwrap();
+            let mut connection =
+                handoff_connection(stream, crate::handshake::Service::Database, 0x70501);
+            connection.framed.limits = WireLimits::new(existing, 7, 3).unwrap();
+            let error = connection
+                .into_database_parts(requested, Phase::Exchange)
+                .unwrap_err();
+            assert_eq!(error.kind(), K::InvalidConfig);
+            assert_eq!(error.delivery(), Delivery::NotSent);
+            peer_closed(&mut peer).await;
+        }
+    }
+
     #[tokio::test]
     async fn explicit_connection_close_failure_does_not_inherit_authentication_delivery() {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();

@@ -1,0 +1,168 @@
+//! Admission uses the pure SQL policy owners; no connection, credentials or library/RDB inference occurs here.
+use crate::database::{
+    attributes::{CommitmentControl, CompressionMode, DecimalLimits, ExtendedFormats},
+    error::{DatabaseErrorKind as Kind, Result},
+    limits::{DatabaseLimits, Resource},
+};
+use std::fmt;
+use ts5250_ebcdic::strict::StrictCodec;
+
+/// Immutable supported SQL policy. ISO date/time, precision 63 and true auto-commit mode 2
+/// are required declarations; server acceptance is checked separately during open.
+pub struct DatabaseOptions {
+    ccsid: u16,
+    limits: DatabaseLimits,
+    isolation: CommitmentControl,
+    auto_commit: bool,
+    formats: ExtendedFormats,
+    compression: CompressionMode,
+}
+impl DatabaseOptions {
+    /// Validate explicit encoding, resource policy and isolation before any socket can be consumed.
+    pub fn new(ccsid: u16, limits: DatabaseLimits, isolation: CommitmentControl) -> Result<Self> {
+        StrictCodec::new(u32::from(ccsid)).map_err(|_| Kind::UnsupportedCcsid)?;
+        if limits.get(Resource::FrameBytes) < 40 {
+            return Err(Kind::InvalidInput.into());
+        }
+        Ok(Self {
+            ccsid,
+            limits,
+            isolation,
+            auto_commit: true,
+            formats: ExtendedFormats::Extended,
+            compression: CompressionMode::None,
+        })
+    }
+    /// Choose a supported metadata representation without a fallback to original format.
+    pub fn with_extended_formats(mut self, formats: ExtendedFormats) -> Self {
+        self.formats = formats;
+        self
+    }
+    /// Select reply compression explicitly; old compression has no supported policy variant.
+    pub fn with_compression(mut self, compression: CompressionMode) -> Self {
+        self.compression = compression;
+        self
+    }
+    /// Set both transaction choices explicitly, without inferring isolation from auto-commit.
+    pub fn with_transaction(mut self, auto_commit: bool, isolation: CommitmentControl) -> Self {
+        self.auto_commit = auto_commit;
+        self.isolation = isolation;
+        self
+    }
+    /// Inspect the validated client text encoding.
+    pub const fn ccsid(&self) -> u16 {
+        self.ccsid
+    }
+    /// Borrow the existing pure immutable resource policy.
+    pub const fn limits(&self) -> &DatabaseLimits {
+        &self.limits
+    }
+    /// Inspect the explicitly selected isolation.
+    pub const fn isolation(&self) -> CommitmentControl {
+        self.isolation
+    }
+    /// Inspect the initial auto-commit setting.
+    pub const fn auto_commit(&self) -> bool {
+        self.auto_commit
+    }
+    /// Inspect the supported metadata format selection.
+    pub const fn extended_formats(&self) -> ExtendedFormats {
+        self.formats
+    }
+    /// Inspect the selected compression policy.
+    pub const fn compression(&self) -> CompressionMode {
+        self.compression
+    }
+    /// SQL dates always use ISO; this is a required declaration, not negotiated acceptance.
+    pub const fn iso_date(&self) -> bool {
+        true
+    }
+    /// SQL times always use ISO; no locale-dependent default is inferred.
+    pub const fn iso_time(&self) -> bool {
+        true
+    }
+    /// Mode 2 is mandatory even when auto-commit is initially disabled; mode 1 is not a fallback.
+    pub const fn true_auto_commit_support(&self) -> bool {
+        true
+    }
+    /// Fixed native decimal dimensions; precision promotion or server defaults cannot alter them.
+    pub fn decimal_limits(&self) -> DecimalLimits {
+        DecimalLimits::new(63, 63, 0).expect("supported fixed decimal dimensions")
+    }
+}
+impl fmt::Debug for DatabaseOptions {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("DatabaseOptions { redacted }")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn options_reject_unsupported_codec_and_too_small_sql_frames_before_io() {
+        assert_eq!(
+            DatabaseOptions::new(u16::MAX, DatabaseLimits::default(), CommitmentControl::None)
+                .unwrap_err()
+                .kind(),
+            Kind::UnsupportedCcsid
+        );
+        for ccsid in [37, 1208] {
+            let options = DatabaseOptions::new(
+                ccsid,
+                DatabaseLimits::default(),
+                CommitmentControl::ReadCommitted,
+            )
+            .unwrap();
+            assert_eq!(options.ccsid(), ccsid);
+        }
+        for frame in [1, 20, 39, 40] {
+            let mut settings = DatabaseLimits::default().settings();
+            settings.set(Resource::FrameBytes, frame);
+            let result = DatabaseOptions::new(
+                37,
+                DatabaseLimits::new(settings).unwrap(),
+                CommitmentControl::ReadCommitted,
+            );
+            if frame < 40 {
+                assert_eq!(result.unwrap_err().kind(), Kind::InvalidInput);
+            } else {
+                assert_eq!(result.unwrap().limits().get(Resource::FrameBytes), 40);
+            }
+        }
+    }
+
+    #[test]
+    fn options_require_explicit_isolation_and_preserve_typed_selections() {
+        let options = DatabaseOptions::new(
+            37,
+            DatabaseLimits::default(),
+            CommitmentControl::ReadCommitted,
+        )
+        .unwrap();
+        assert_eq!(options.ccsid(), 37);
+        assert_eq!(options.isolation(), CommitmentControl::ReadCommitted);
+        assert!(
+            options.auto_commit()
+                && options.iso_date()
+                && options.iso_time()
+                && options.true_auto_commit_support()
+        );
+        assert_eq!(options.extended_formats(), ExtendedFormats::Extended);
+        assert_eq!(options.compression(), CompressionMode::None);
+        assert_eq!(
+            options.decimal_limits(),
+            DecimalLimits::new(63, 63, 0).unwrap()
+        );
+        let options = options
+            .with_transaction(false, CommitmentControl::Serializable)
+            .with_extended_formats(ExtendedFormats::SuperExtended)
+            .with_compression(CompressionMode::Rle);
+        assert!(!options.auto_commit());
+        assert_eq!(options.isolation(), CommitmentControl::Serializable);
+        assert_eq!(options.extended_formats(), ExtendedFormats::SuperExtended);
+        assert_eq!(options.compression(), CompressionMode::Rle);
+        assert_eq!(format!("{options:?}"), "DatabaseOptions { redacted }");
+    }
+}
