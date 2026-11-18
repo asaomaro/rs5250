@@ -17,6 +17,7 @@ mod transaction;
 #[cfg(test)]
 mod transaction_tests;
 
+pub use cancel::{CancelFailure, CancelOutcome, CancelReceipt, ControlCloseOutcome};
 pub use cleanup::{
     CleanupFailure, CleanupKind, CleanupReport, CleanupStepRef, CleanupStepState, LocalCloseOutcome,
 };
@@ -247,6 +248,7 @@ impl Database {
                     &attributes,
                     parts.peer,
                     parts.context.clone(),
+                    &options,
                     &ledger,
                     &mut work,
                 ) {
@@ -391,7 +393,8 @@ fn local_failure(
         DatabaseStage::Initialize => super::Phase::DatabaseOpen,
         DatabaseStage::SetAttributes
         | DatabaseStage::RetrieveAttributes
-        | DatabaseStage::CancelAuthority => super::Phase::DatabaseAttributes,
+        | DatabaseStage::CancelAuthority
+        | DatabaseStage::CancelSetup => super::Phase::DatabaseAttributes,
         _ => super::Phase::DatabaseExchange,
     };
     let completion = if delivery == super::Delivery::NotSent {

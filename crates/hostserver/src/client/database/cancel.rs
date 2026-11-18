@@ -1,13 +1,16 @@
 //! The initial authenticated attributes seal the target job for the lifetime of the conversation.
 //! AS400JDBCConnectionImpl takes the job from SQL server attributes only at functional level 5+
 //! and sends cancellation through a separate connection (parent research F6/F26/F48).
+mod control;
+pub use control::{CancelFailure, CancelOutcome, CancelReceipt, ControlCloseOutcome};
+
 use super::{
-    DatabaseFailure, DatabaseStage,
+    DatabaseFailure, DatabaseOptions, DatabaseStage,
     gate::{CancelTicket, OperationEpochGuard, OperationGate},
     local_failure,
 };
 use crate::{
-    client::{Connection, Delivery, Phase, PreparedContext, connection::DatabaseParts},
+    client::{Connection, Delivery, Phase, PreparedContext, connection::FramedConnection},
     database::{
         attributes::AttributeReply,
         error::{DatabaseErrorKind as Kind, Result},
@@ -21,19 +24,22 @@ use zeroize::Zeroizing;
 
 const JOB_BYTES: usize = 26;
 
-#[cfg_attr(
-    not(test),
-    allow(
-        dead_code,
-        reason = "T6/T7 consume the sealed target and its separate control admission"
-    )
-)]
+/// The control exchange keeps only the transport and validated policy inputs.
+pub(super) struct ControlConnection {
+    framed: FramedConnection,
+    authenticated_version: u32,
+    close_timeout: std::time::Duration,
+    effective_frame_cap: usize,
+}
+
 pub(super) struct CancelTarget {
     context: Arc<PreparedContext>,
     peer: IpAddr,
     ccsid: u16,
     job: Zeroizing<[u8; JOB_BYTES]>,
     gate: Arc<OperationGate>,
+    control_options: DatabaseOptions,
+    ledger: RetainedLedger,
     _lease: RetentionLease,
 }
 
@@ -43,6 +49,7 @@ impl CancelTarget {
         attributes: &AttributeReply,
         peer: IpAddr,
         context: Arc<PreparedContext>,
+        options: &DatabaseOptions,
         ledger: &RetainedLedger,
         work: &mut OperationWork<'_>,
     ) -> Result<Option<Arc<Self>>> {
@@ -80,6 +87,8 @@ impl CancelTarget {
             ccsid,
             job: Zeroizing::new(*job),
             gate,
+            control_options: options.copy_for_control(),
+            ledger: ledger.clone(),
             _lease: lease,
         })))
     }
@@ -99,18 +108,11 @@ impl CancelTarget {
     }
 
     /// A separately authenticated connection may act only for the same preparation and selected peer.
-    #[cfg_attr(
-        not(test),
-        allow(
-            dead_code,
-            reason = "T7 consumes this sealed admission before control I/O"
-        )
-    )]
     pub(super) fn authorize_control(
         &self,
         connection: Connection,
         frame_cap: usize,
-    ) -> std::result::Result<DatabaseParts, DatabaseFailure> {
+    ) -> std::result::Result<ControlConnection, DatabaseFailure> {
         let phase = Phase::DatabaseExchange;
         let stage = DatabaseStage::CancelControl;
         let parts = connection
@@ -119,14 +121,17 @@ impl CancelTarget {
         if !Arc::ptr_eq(&self.context, &parts.context) || self.peer != parts.peer {
             return Err(local_failure(Kind::WrongOwner, stage, Delivery::NotSent, 0));
         }
-        Ok(parts)
+        // Only the socket and scalar inputs survive admission. The authenticated reply can
+        // own an entire frame and its indexes, which the control exchange never consumes.
+        Ok(ControlConnection {
+            framed: parts.framed,
+            authenticated_version: parts.authenticated_version,
+            close_timeout: parts.close_timeout,
+            effective_frame_cap: parts.effective_frame_cap,
+        })
     }
 
     /// Lend the unmodified host bytes and codec to the bounded cancel request encoder.
-    #[cfg_attr(
-        not(test),
-        allow(dead_code, reason = "T7 encodes the request from the checked target")
-    )]
     pub(super) fn job<'a>(&'a self, work: &mut OperationWork<'_>) -> Result<CancelJob<'a>> {
         CancelJob::new(self.ccsid, &self.job[..], work)
     }
@@ -155,6 +160,15 @@ mod tests {
         version: &'static str,
         job: [u8; JOB_BYTES],
     ) -> (Database, TcpStream) {
+        open_target_with_options(context, version, job, options()).await
+    }
+
+    async fn open_target_with_options(
+        context: Arc<PreparedContext>,
+        version: &'static str,
+        job: [u8; JOB_BYTES],
+        options: DatabaseOptions,
+    ) -> (Database, TcpStream) {
         let (connection, mut peer) = connected_as(
             0x0007_0500,
             512,
@@ -175,7 +189,7 @@ mod tests {
             }
             peer
         });
-        let db = Database::open(connection, options(), deadline())
+        let db = Database::open(connection, options, deadline())
             .await
             .unwrap();
         (db, host.await.unwrap())
@@ -565,5 +579,153 @@ mod tests {
             Delivery::NotSent
         );
         host.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn dedicated_control_separates_cancel_ack_refusal_and_setup_delivery() {
+        use super::super::open_tests::attribute_parameters;
+        use super::{CancelOutcome, ControlCloseOutcome};
+
+        let mut job = [0xc1; JOB_BYTES];
+        job[24..].copy_from_slice(&[0x81, 0x40]);
+        for cancel in [Some((0, 0)), Some((7, -901)), None] {
+            let context = Arc::new(PreparedContext);
+            let (mut db, mut target_peer) = open_target(context.clone(), "V7R5M00005", job).await;
+            let (control, mut control_peer) = connected_as(
+                0x0007_0500,
+                512,
+                false,
+                Service::Database,
+                Ipv4Addr::LOCALHOST.into(),
+                context,
+            )
+            .await;
+            let mut epoch = reserve_epoch(&db);
+            let ticket = epoch.issue().unwrap();
+            let host = tokio::spawn(async move {
+                let set = request(&mut control_peer, 1, 0x1f80).await;
+                assert!(attribute_parameters(&set).contains(&(0x3801, vec![4, 0xb8])));
+                if let Some((class, code)) = cancel {
+                    let mut attrs = server_attributes(true, "V7R5M00005");
+                    attrs[90..116].fill(0xc2);
+                    control_peer
+                        .write_all(&reply(1, 0, 0, Some(&attrs), None))
+                        .await
+                        .unwrap();
+                    let raw = request(&mut control_peer, 2, 0x1818).await;
+                    assert_eq!(&raw[20..24], &[0x80, 0, 0, 0]);
+                    assert_eq!(&raw[28..38], &[0; 10]);
+                    assert_eq!(&raw[40..50], &[0, 0, 0, 36, 0x38, 0x26, 0, 37, 0, 26]);
+                    assert_eq!(&raw[50..], &job);
+                    control_peer
+                        .write_all(&reply(2, class, code, None, None))
+                        .await
+                        .unwrap();
+                    if class == 0 && code == 0 {
+                        assert_eq!(request(&mut control_peer, 0, 0x1fff).await.len(), 40);
+                    }
+                } else {
+                    control_peer
+                        .write_all(&reply(1, 7, -704, None, None))
+                        .await
+                        .unwrap();
+                }
+                closed(&mut control_peer).await;
+            });
+            let (result, poisoned) =
+                super::super::gate::run(Some(epoch), ticket.request(control, deadline())).await;
+            assert_eq!(poisoned, cancel.is_some());
+            host.await.unwrap();
+            match cancel {
+                Some((0, 0)) => {
+                    let receipt = result.unwrap();
+                    assert_eq!(receipt.outcome(), CancelOutcome::CancelRequested);
+                    assert_eq!(receipt.setup_diagnostics().error_class(), 0);
+                    assert_eq!(receipt.diagnostics().return_code(), 0);
+                    assert_eq!(
+                        receipt.control_close(),
+                        ControlCloseOutcome::Closed {
+                            end_job: Delivery::PossiblySent
+                        }
+                    );
+                    assert_eq!(format!("{receipt:?}"), "CancelReceipt { redacted }");
+                }
+                Some((_, code)) => {
+                    let failure = result.unwrap_err();
+                    assert_eq!(failure.cancel_delivery(), Delivery::ReplyReceived);
+                    assert_eq!(failure.failure().stage(), DatabaseStage::CancelRequest);
+                    assert_eq!(failure.failure().cause(), DatabaseFailureCause::SqlRejected);
+                    assert_eq!(failure.failure().diagnostics().unwrap().return_code(), code);
+                    assert_eq!(failure.setup_diagnostics().unwrap().error_class(), 0);
+                    assert_eq!(
+                        failure.control_close(),
+                        ControlCloseOutcome::Closed {
+                            end_job: Delivery::NotSent
+                        }
+                    );
+                }
+                None => {
+                    let failure = result.unwrap_err();
+                    assert_eq!(failure.cancel_delivery(), Delivery::NotSent);
+                    assert_eq!(failure.failure().stage(), DatabaseStage::CancelSetup);
+                    assert_eq!(failure.failure().delivery(), Delivery::ReplyReceived);
+                    assert!(failure.failure().uninterpreted_reply().is_some());
+                    assert!(failure.setup_diagnostics().is_none());
+                    assert_eq!(
+                        failure.control_close(),
+                        ControlCloseOutcome::Closed {
+                            end_job: Delivery::NotSent
+                        }
+                    );
+                    assert!(db.ensure_available(DatabaseStage::Commit).is_ok());
+                }
+            }
+            drop(db);
+            closed(&mut target_peer).await;
+        }
+    }
+
+    #[tokio::test]
+    async fn control_preflight_refuses_an_incomplete_frame_budget_before_setup() {
+        use crate::database::limits::Resource;
+        let context = Arc::new(PreparedContext);
+        let mut settings = DatabaseLimits::default().settings();
+        settings.set(Resource::OperationFrames, 4);
+        let options = DatabaseOptions::new(
+            1208,
+            DatabaseLimits::new(settings).unwrap(),
+            CommitmentControl::ReadCommitted,
+        )
+        .unwrap();
+        let (mut db, mut target_peer) =
+            open_target_with_options(context.clone(), "V7R5M00005", [0xc1; JOB_BYTES], options)
+                .await;
+        let (control, mut control_peer) = connected_as(
+            0x0007_0500,
+            512,
+            false,
+            Service::Database,
+            Ipv4Addr::LOCALHOST.into(),
+            context,
+        )
+        .await;
+        let mut epoch = reserve_epoch(&db);
+        let ticket = epoch.issue().unwrap();
+        let (result, poisoned) =
+            super::super::gate::run(Some(epoch), ticket.request(control, deadline())).await;
+        assert!(!poisoned);
+        let failure = result.unwrap_err();
+        assert_eq!(failure.cancel_delivery(), Delivery::NotSent);
+        assert_eq!(failure.failure().stage(), DatabaseStage::CancelSetup);
+        assert_eq!(
+            failure.failure().cause(),
+            DatabaseFailureCause::Local(Kind::Limit)
+        );
+        assert_eq!(failure.failure().delivery(), Delivery::NotSent);
+        assert!(failure.setup_diagnostics().is_none());
+        assert!(db.ensure_available(DatabaseStage::Commit).is_ok());
+        closed(&mut control_peer).await;
+        drop(db);
+        closed(&mut target_peer).await;
     }
 }

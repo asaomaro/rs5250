@@ -109,6 +109,14 @@ impl RelationalDatabaseName {
         }
         Ok(Self { encoded })
     }
+
+    /// Copy the fixed field inside the private lease that will configure a separate SQL control connection.
+    #[cfg(feature = "client")]
+    pub(crate) fn copy_for_control(&self) -> Self {
+        Self {
+            encoded: Zeroizing::new(*self.encoded),
+        }
+    }
 }
 impl fmt::Debug for RelationalDatabaseName {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

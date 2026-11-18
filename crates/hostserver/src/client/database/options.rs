@@ -62,6 +62,21 @@ impl DatabaseOptions {
             rdb: None,
         })
     }
+    /// Preserve the settings needed by the separate control socket without sharing mutable options.
+    pub(super) fn copy_for_control(&self) -> Self {
+        Self {
+            ccsid: self.ccsid,
+            limits: self.limits.clone(),
+            transaction: self.transaction,
+            formats: self.formats,
+            compression: self.compression,
+            rdb: self
+                .rdb
+                .as_ref()
+                .map(RelationalDatabaseName::copy_for_control),
+        }
+    }
+
     /// Select an explicit canonical RDB name; no server name or library list is inferred.
     pub fn with_rdb(mut self, rdb: RelationalDatabaseName) -> Self {
         self.rdb = Some(rdb);

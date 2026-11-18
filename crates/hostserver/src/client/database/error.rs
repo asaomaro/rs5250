@@ -35,6 +35,8 @@ pub enum DatabaseStage {
     Rollback,
     CancelAuthority,
     CancelControl,
+    CancelSetup,
+    CancelRequest,
     ExecuteInput,
     Descriptor,
     Execute,

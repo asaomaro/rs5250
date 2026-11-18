@@ -509,7 +509,11 @@ impl PendingOperation<'_> {
         deadline: Deadline,
     ) -> std::result::Result<Execution, ExecutionFailure> {
         let epoch = self.epoch.take();
-        let (outcome, poisoned) = super::gate::run(epoch, self.run_inner(deadline)).await;
+        let gate = epoch
+            .as_ref()
+            .map(super::gate::OperationEpochGuard::dispatch_gate);
+        let (outcome, poisoned) =
+            super::gate::run(epoch, self.run_inner(deadline, gate.as_deref())).await;
         if poisoned {
             self.framed.abort();
         }
@@ -523,7 +527,9 @@ impl PendingOperation<'_> {
     async fn run_inner(
         &mut self,
         deadline: Deadline,
+        gate: Option<&super::gate::OperationGate>,
     ) -> std::result::Result<Execution, ExecutionFailure> {
+        let admit = || super::gate::OperationGate::admit_target_write(gate);
         let mut prepared = self
             .prepared
             .take()
@@ -560,11 +566,12 @@ impl PendingOperation<'_> {
                     })?;
                     let exchange = self
                         .framed
-                        .begin_database(
+                        .begin_database_with_write_admission(
                             descriptor,
                             operation.work(),
                             deadline.absolute(),
                             Phase::DatabaseExchange,
+                            admit,
                         )
                         .await
                         .map_err(|error| {
@@ -609,11 +616,12 @@ impl PendingOperation<'_> {
                 })?;
                 let exchange = self
                     .framed
-                    .begin_database(
+                    .begin_database_with_write_admission(
                         prepared.execute,
                         operation.work(),
                         deadline.absolute(),
                         Phase::DatabaseExchange,
+                        admit,
                     )
                     .await
                     .map_err(|error| {
@@ -877,11 +885,12 @@ impl PendingOperation<'_> {
                         .expect("CALL first-open is preencoded");
                     let exchange = self
                         .framed
-                        .begin_database(
+                        .begin_database_with_write_admission(
                             request,
                             operation.work(),
                             deadline.absolute(),
                             Phase::DatabaseExchange,
+                            admit,
                         )
                         .await
                         .map_err(|error| {

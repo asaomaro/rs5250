@@ -46,7 +46,7 @@ transactionの設定と資源寿命を固定してから、境界要求とauto-c
       対象: `client/database/{mod,execute,fetch,statement,lob,cleanup}.rs`、`client/connection.rs::FramedConnection` — 親research F6/F26/A1、architecture C7
       依存: T3, T4, T5
       AC: AC1, AC2, AC5, AC6
-- [ ] T7: 別の認証済み制御会話で対象jobに取消を送る。control設定から0x1818とlocal closeまでを同じ絶対期限に収め、送信直前のActive再照合と診断、送信開始後のtarget非再利用を結線する
+- [x] T7: 別の認証済み制御会話で対象jobに取消を送る。control設定から0x1818とlocal closeまでを同じ絶対期限に収め、送信直前のActive再照合と診断、送信開始後のtarget非再利用を結線する
       対象: `client/{connection,database/mod,database/exchange,database/error}.rs`、T5の制御権限とT6のgate、`database/{attributes,request}.rs::StatementRequest::cancel` — 親research F6/F26/F48、architecture C7
       依存: T5, T6
       AC: AC1, AC5, AC6

@@ -28,10 +28,6 @@ pub(super) struct OperationGate {
 enum CancelState {
     Available,
     Leased,
-    #[cfg_attr(
-        not(test),
-        allow(dead_code, reason = "T7 releases the control lease after I/O")
-    )]
     Done,
 }
 
@@ -55,6 +51,17 @@ impl State {
 }
 
 impl OperationGate {
+    /// Preserve the in-flight reply, while refusing a new phase of a multi-request target operation.
+    pub(super) fn admit_target_write(gate: Option<&Self>) -> Result<()> {
+        if let Some(gate) = gate {
+            let state = gate.state.lock().map_err(|_| Kind::Internal)?;
+            if state.write_attempted {
+                return Err(Kind::Closed.into());
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn new(lease: RetentionLease) -> Arc<Self> {
         Arc::new(Self {
             state: Mutex::new(State {
@@ -110,10 +117,6 @@ pub struct CancelTicket {
 
 impl CancelTicket {
     /// Acquire the control lease only while the corresponding operation is active.
-    #[cfg_attr(
-        not(test),
-        allow(dead_code, reason = "T7 calls this before control setup")
-    )]
     pub(super) fn acquire(self) -> Result<CancelLease> {
         {
             let mut state = self.gate.state.lock().map_err(|_| Kind::Internal)?;
@@ -138,19 +141,8 @@ impl fmt::Debug for CancelTicket {
     }
 }
 
-#[cfg_attr(
-    not(test),
-    allow(dead_code, reason = "T7 sends on the admitted control connection")
-)]
 pub(super) struct CancelLease(CancelTicket);
 
-#[cfg_attr(
-    not(test),
-    allow(
-        dead_code,
-        reason = "T7 uses the control lease during the cancel exchange"
-    )
-)]
 impl CancelLease {
     pub(super) fn target(&self) -> &CancelTarget {
         &self.0.target
@@ -192,6 +184,10 @@ pub(super) struct OperationEpochGuard {
 }
 
 impl OperationEpochGuard {
+    pub(super) fn dispatch_gate(&self) -> Arc<OperationGate> {
+        self.gate.clone()
+    }
+
     pub(super) fn issue(&mut self) -> Result<CancelTicket> {
         let state = self.gate.state.lock().map_err(|_| Kind::Internal)?;
         if state.epoch != self.epoch || state.phase != Phase::Pending {

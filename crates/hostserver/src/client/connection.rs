@@ -66,10 +66,23 @@ impl FramedConnection {
     /// Keep the charged SQL owner alive through its write, binding without a payload copy.
     pub(crate) async fn begin_database(
         &mut self,
+        request: crate::database::wire::OwnedRequest,
+        work: &mut crate::database::limits::OperationWork<'_>,
+        deadline: Deadline,
+        phase: Phase,
+    ) -> Result<Exchange<'_>, super::database::exchange::ExchangeError> {
+        self.begin_database_with_write_admission(request, work, deadline, phase, || Ok(()))
+            .await
+    }
+
+    /// The cancellation gate is checked only after all local framing admission and at the first write poll.
+    pub(crate) async fn begin_database_with_write_admission(
+        &mut self,
         mut request: crate::database::wire::OwnedRequest,
         work: &mut crate::database::limits::OperationWork<'_>,
         deadline: Deadline,
         phase: Phase,
+        admit: impl FnOnce() -> crate::database::error::Result<()>,
     ) -> Result<Exchange<'_>, super::database::exchange::ExchangeError> {
         use super::database::exchange::ExchangeError;
         let admission = (|| -> Result<u32, ExchangeError> {
@@ -99,7 +112,16 @@ impl FramedConnection {
             .stream
             .take()
             .ok_or_else(|| ClientError::new(K::Closed, phase, Delivery::NotSent))?;
-        frame::send_bytes(&mut stream, request.expose(), self.limits, deadline, phase).await?;
+        frame::send_bytes_with(
+            &mut stream,
+            request.expose(),
+            self.limits,
+            deadline,
+            phase,
+            admit,
+        )
+        .await?
+        .map_err(ExchangeError::Local)?;
         drop(request);
         Ok(Exchange {
             owner: self,

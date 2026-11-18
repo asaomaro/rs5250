@@ -1,0 +1,44 @@
+[
+  {
+    "mutation": "send_an_unrelated_sql_operation",
+    "test": "dedicated_control_separates_cancel_ack_refusal_and_setup_delivery",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "accept_a_cancel_refusal_as_ack",
+    "test": "dedicated_control_separates_cancel_ack_refusal_and_setup_delivery",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "lose_confirmed_control_setup",
+    "test": "dedicated_control_separates_cancel_ack_refusal_and_setup_delivery",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "misreport_setup_reply_as_cancel_delivery",
+    "test": "dedicated_control_separates_cancel_ack_refusal_and_setup_delivery",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "skip_control_attempt_gate",
+    "test": "dedicated_control_separates_cancel_ack_refusal_and_setup_delivery",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "skip_total_frame_preflight",
+    "test": "control_preflight_refuses_an_incomplete_frame_budget_before_setup",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "omit_endjob_on_confirmed_ack",
+    "test": "dedicated_control_separates_cancel_ack_refusal_and_setup_delivery",
+    "runtime_failure": true,
+    "source_restored": true
+  }
+]

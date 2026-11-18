@@ -48,16 +48,25 @@ pub(crate) async fn send(
     deadline: Deadline,
     phase: Phase,
 ) -> Result<(), ClientError> {
-    send_bytes(stream, bytes.expose(), limits, deadline, phase).await
+    match send_bytes_with(stream, bytes.expose(), limits, deadline, phase, || {
+        Ok::<(), std::convert::Infallible>(())
+    })
+    .await?
+    {
+        Ok(()) => Ok(()),
+        Err(impossible) => match impossible {},
+    }
 }
-/// The same framing checks serve charged SQL request owners without copying their secret bytes.
-pub(crate) async fn send_bytes(
+
+/// A local refusal inside the first write poll leaves physical delivery at NotSent.
+pub(crate) async fn send_bytes_with<E>(
     stream: &mut Stream,
     bytes: &[u8],
     limits: WireLimits,
     deadline: Deadline,
     phase: Phase,
-) -> Result<(), ClientError> {
+    admit: impl FnOnce() -> Result<(), E>,
+) -> Result<Result<(), E>, ClientError> {
     deadline.check(phase, Delivery::NotSent)?;
     let header =
         Header::decode_prefix(bytes, limits).map_err(|e| codec(e, phase, Delivery::NotSent))?;
@@ -68,6 +77,9 @@ pub(crate) async fn send_bytes(
     let mut attempted = false;
     let result = deadline
         .run(phase, Delivery::NotSent, async {
+            if let Err(error) = admit() {
+                return Ok(Err(error));
+            }
             attempted = true;
             stream
                 .write_all(bytes)
@@ -76,7 +88,8 @@ pub(crate) async fn send_bytes(
             stream
                 .flush()
                 .await
-                .map_err(|e| io_error(e, phase, Delivery::PossiblySent))
+                .map_err(|e| io_error(e, phase, Delivery::PossiblySent))?;
+            Ok(Ok(()))
         })
         .await;
     result.map_err(|error| {

@@ -57,6 +57,17 @@ pub(super) fn open_requests(
     ledger: &RetainedLedger,
     work: &mut OperationWork<'_>,
 ) -> Result<[OwnedRequest; 2]> {
+    let set = open_set_request(options, authenticated_version, ledger, work)?;
+    let retrieve = retrieve_request(options.compression(), ledger, work)?;
+    Ok([set, retrieve])
+}
+
+pub(super) fn open_set_request(
+    options: &DatabaseOptions,
+    authenticated_version: u32,
+    ledger: &RetainedLedger,
+    work: &mut OperationWork<'_>,
+) -> Result<OwnedRequest> {
     let version = Vrm {
         version: u8::try_from(authenticated_version >> 16)
             .map_err(|_| Kind::UnsupportedCapability)?,
@@ -82,7 +93,7 @@ pub(super) fn open_requests(
     } else {
         9
     };
-    attribute_requests(&settings[..count], options.compression(), ledger, work)
+    set_request(&settings[..count], options.compression(), ledger, work)
 }
 
 /// Encode the complete set and retrieve pair under the same operation budget.
@@ -92,14 +103,30 @@ pub(super) fn attribute_requests(
     ledger: &RetainedLedger,
     work: &mut OperationWork<'_>,
 ) -> Result<[OwnedRequest; 2]> {
+    let set = set_request(settings, compression, ledger, work)?;
+    let retrieve = retrieve_request(compression, ledger, work)?;
+    Ok([set, retrieve])
+}
+
+fn set_request(
+    settings: &[Attribute<'_>],
+    compression: CompressionMode,
+    ledger: &RetainedLedger,
+    work: &mut OperationWork<'_>,
+) -> Result<OwnedRequest> {
     let set = AttributeRequest::set(AttributeTarget::default(), settings, work)?
         .encode_owned(ledger, work)?;
+    physical_request(set, compression, work)
+}
+
+fn retrieve_request(
+    compression: CompressionMode,
+    ledger: &RetainedLedger,
+    work: &mut OperationWork<'_>,
+) -> Result<OwnedRequest> {
     let retrieve =
         AttributeRequest::retrieve(AttributeTarget::default(), work)?.encode_owned(ledger, work)?;
-    Ok([
-        physical_request(set, compression, work)?,
-        physical_request(retrieve, compression, work)?,
-    ])
+    physical_request(retrieve, compression, work)
 }
 
 /// A single open budget covers both completely interpreted replies; a refusal never returns Ready.

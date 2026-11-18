@@ -457,7 +457,11 @@ impl PendingFetch<'_> {
         deadline: Deadline,
     ) -> std::result::Result<FetchBatch, FetchFailure> {
         let epoch = self.epoch.take();
-        let (outcome, poisoned) = super::gate::run(epoch, self.run_inner(deadline)).await;
+        let gate = epoch
+            .as_ref()
+            .map(super::gate::OperationEpochGuard::dispatch_gate);
+        let (outcome, poisoned) =
+            super::gate::run(epoch, self.run_inner(deadline, gate.as_deref())).await;
         if poisoned {
             self.owner.framed.abort();
         }
@@ -471,7 +475,9 @@ impl PendingFetch<'_> {
     async fn run_inner(
         &mut self,
         deadline: Deadline,
+        gate: Option<&super::gate::OperationGate>,
     ) -> std::result::Result<FetchBatch, FetchFailure> {
+        let admit = || super::gate::OperationGate::admit_target_write(gate);
         let policy = policy(&self.owner, deadline, DatabaseStage::Fetch);
         let mut diagnostics = None;
         let result = async {
@@ -494,11 +500,12 @@ impl PendingFetch<'_> {
                 let exchange = self
                     .owner
                     .framed
-                    .begin_database(
+                    .begin_database_with_write_admission(
                         request,
                         operation.work(),
                         deadline.absolute(),
                         Phase::DatabaseExchange,
+                        admit,
                     )
                     .await
                     .map_err(|error| {

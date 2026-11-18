@@ -56,3 +56,12 @@ LinuxとWindowsネイティブMSVCでhostserver default各544件、client各854�
 一つの操作に一枚のticketを発行し、未pollの破棄、正常完了、Active中の破棄で同じepochを失効させました。別のepochをActiveにしても旧ticketはStaleです。独立したDrop observerで、inner futureの破棄前にepochが失効することを確認しました。SQL実行の応答後に制御leaseを保持し、接続がReadyのまま後続execute、fetch、prepare、次結果、LOB作成、cleanup、transaction変更を送信前に拒否しました。制御leaseが解放されれば、元の結果のfetchを続けられます。Active中に取消の送信開始を記録したfetchは、元の行を返した時点で実socketを閉じ、次操作にもEndJobにも使いませんでした。
 
 7変異を実行時失敗で捕捉し、ソースを完全復元しました。証跡は `verification/t6-linux.json`、`verification/t6-windows.json`、`verification/t6-mutations.json` です。独立点検は指摘0件です。取消パケットそのものはT7の検証対象です。
+
+
+## T7. 専用制御接続の取消要求
+
+LinuxとWindowsネイティブMSVCでhostserver default各544件、client各856件、ドキュメント各49件とclientドキュメント各70件が成功しました。Node.jsの無いPATHで各OSのclientテスト62本、856件を直接実行しました。client examples、Clippy、fmt checkも成功しました。
+
+同じClientで認証済みの別Database接続を使い、0x1f80の初期属性を確認してから0x1818を一度だけ送信しました。CP3826に、初回の対象属性に含まれたCCSIDと元の26バイトを渡すことを検査しました。受理応答ではCancelRequested、制御接続のEndJobと終了状態、元SQLはそれぞれ独立です。取消拒否は確認済みの設定と診断を保持します。設定段階の拒否と、EndJobを含む全5フレームの予算不足では、取消は送信せず元の接続を維持しました。
+
+独立点検R1の1件は、送信前に未使用の認証応答を解放して修正しました。R2は指摘0件です。7変異の実行時失敗と完全復元を確認しました。証跡は `verification/t7-linux.json`、`verification/t7-windows.json`、`verification/t7-mutations.json` です。TCP相手を同期しての競合・部分送信の検証はT8、実ホストでの中断の有無は未確認です。
