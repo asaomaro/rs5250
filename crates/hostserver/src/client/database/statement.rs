@@ -57,6 +57,7 @@ impl Database {
         kind: StatementKind,
         deadline: Deadline,
     ) -> std::result::Result<StatementToken, DatabaseFailure> {
+        self.ensure_available(DatabaseStage::PrepareInput)?;
         let Self {
             framed,
             registry,
@@ -66,14 +67,6 @@ impl Database {
             ledger,
             ..
         } = self;
-        if !framed.is_open() {
-            return Err(local_failure(
-                Kind::Closed,
-                DatabaseStage::PrepareInput,
-                Delivery::NotSent,
-                0,
-            ));
-        }
         if let Err(error) = deadline
             .absolute()
             .check(Phase::DatabaseExchange, Delivery::NotSent)

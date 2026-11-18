@@ -1,0 +1,44 @@
+[
+  {
+    "mutation": "allow_cancel_before_run",
+    "test": "tickets_are_one_per_epoch_and_never_outlive_pending_or_unpolled_run",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "renew_stale_ticket_for_current_operation",
+    "test": "tickets_are_one_per_epoch_and_never_outlive_pending_or_unpolled_run",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "drop_inner_io_before_retiring_ticket",
+    "test": "run_drop_settles_the_epoch_before_releasing_inner_io",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "admit_next_sql_during_control_lease",
+    "test": "lease_blocks_next_sql_until_release_and_write_attempt_closes_the_target",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "allow_cancel_write_after_target_completion",
+    "test": "lease_blocks_next_sql_until_release_and_write_attempt_closes_the_target",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "prepare_bypasses_cancellation_gate",
+    "test": "execute_and_fetch_retire_their_own_tickets_and_gate_later_wire_operations",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "return_poisoned_socket_after_accepted_fetch",
+    "test": "execute_and_fetch_retire_their_own_tickets_and_gate_later_wire_operations",
+    "runtime_failure": true,
+    "source_restored": true
+  }
+]

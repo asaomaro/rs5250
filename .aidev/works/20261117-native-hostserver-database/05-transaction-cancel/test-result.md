@@ -47,3 +47,12 @@ commit後に設定が拒否された場合は確定済みcommitを保持しま�
 LinuxとWindowsネイティブMSVCでhostserver default各544件、client各850件、ドキュメント各49件とclientドキュメント各70件が成功しました。Node.jsの無いPATHで各OSのclientテスト62本、850件を直接実行しました。client examples、Clippy、fmt checkも成功しました。
 
 最終初期属性の機能レベルが5未満、job fieldがゼロのみ、空白のみ、またはNULを含む場合、通常のSQL接続を保ち取消を無効にしました。別の準備元、別peer、別サービスの制御接続は送信せず閉じ、対象接続は維持しました。設定更新後も、初回に確認したフィールドの全バイトを小文字と末尾空白込みで保持しました。6変異が実行時に失敗し、ソースの完全復元と両OSの行列を確認しました。証跡は `verification/t5-linux.json`、`verification/t5-windows.json`、`verification/t5-mutations.json` です。独立点検は指摘0件です。実ホストへの取消送信と送信後の効果は未確認です。
+
+
+## T6. 操作寿命と取消lease
+
+LinuxとWindowsネイティブMSVCでhostserver default各544件、client各854件、ドキュメント各49件とclientドキュメント各70件が成功しました。Node.jsの無いPATHで各OSのclientテスト62本、854件を直接実行しました。client examples、Clippy、fmt checkも成功しました。
+
+一つの操作に一枚のticketを発行し、未pollの破棄、正常完了、Active中の破棄で同じepochを失効させました。別のepochをActiveにしても旧ticketはStaleです。独立したDrop observerで、inner futureの破棄前にepochが失効することを確認しました。SQL実行の応答後に制御leaseを保持し、接続がReadyのまま後続execute、fetch、prepare、次結果、LOB作成、cleanup、transaction変更を送信前に拒否しました。制御leaseが解放されれば、元の結果のfetchを続けられます。Active中に取消の送信開始を記録したfetchは、元の行を返した時点で実socketを閉じ、次操作にもEndJobにも使いませんでした。
+
+7変異を実行時失敗で捕捉し、ソースを完全復元しました。証跡は `verification/t6-linux.json`、`verification/t6-windows.json`、`verification/t6-mutations.json` です。独立点検は指摘0件です。取消パケットそのものはT7の検証対象です。

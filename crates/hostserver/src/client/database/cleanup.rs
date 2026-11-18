@@ -185,7 +185,8 @@ impl Database {
     }
     /// Consume this owner for bounded EndJob/local shutdown; cleanup and transactions remain explicit.
     pub async fn close(mut self, deadline: Deadline) -> Result<LocalCloseOutcome, DatabaseFailure> {
-        if !self.framed.is_open() {
+        if self.ensure_available(DatabaseStage::LocalClose).is_err() {
+            self.framed.abort();
             return Ok(LocalCloseOutcome {
                 delivery: Delivery::NotSent,
             });
@@ -236,6 +237,7 @@ impl Database {
         selection: CleanupSelection<'_>,
         followup_frames: usize,
     ) -> Result<CleanupOwner<'_>, DatabaseFailure> {
+        self.ensure_available(DatabaseStage::CleanupInput)?;
         let Self {
             framed,
             registry,
@@ -245,14 +247,6 @@ impl Database {
             options,
             ..
         } = self;
-        if !framed.is_open() {
-            return Err(local_failure(
-                Kind::Closed,
-                DatabaseStage::CleanupInput,
-                Delivery::NotSent,
-                0,
-            ));
-        }
         let server = attributes
             .record(0)
             .expect("open confirms server attributes");

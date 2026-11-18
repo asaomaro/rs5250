@@ -202,9 +202,7 @@ impl Database {
         deadline: Deadline,
     ) -> std::result::Result<InputLobToken, DatabaseFailure> {
         let stage = DatabaseStage::CreateInputLob;
-        if !self.framed.is_open() {
-            return Err(local_failure(Kind::Closed, stage, Delivery::NotSent, 0));
-        }
+        self.ensure_available(stage)?;
         let absolute = deadline.absolute();
         absolute
             .check(Phase::DatabaseExchange, Delivery::NotSent)
@@ -293,9 +291,7 @@ impl Database {
             ReadRequest::Chunk(_) => DatabaseStage::LobRead,
         };
         let phase = Phase::DatabaseExchange;
-        if !self.framed.is_open() {
-            return Err(local_failure(Kind::Closed, stage, Delivery::NotSent, 0));
-        }
+        self.ensure_available(stage)?;
         let absolute = deadline.absolute();
         absolute.check(phase, Delivery::NotSent).map_err(|error| {
             DatabaseFailure::ready_input(DatabaseFailureCause::Transport(error.kind()), stage)

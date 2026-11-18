@@ -52,7 +52,8 @@ Database::open(connection: Connection, options: DatabaseOptions, deadline: Deadl
 Database::prepare(&mut self, sql: SqlText, kind: StatementKind, deadline: Deadline)
 Database::start_execute(&mut self, stmt: &StatementToken, bindings: Bindings)
 Database::start_fetch(&mut self, result: &ResultToken, rows: NonZeroU32)
-PendingOperation::cancel_ticket(&self) -> CancelTicket
+PendingOperation::cancel_ticket(&mut self) -> Result<CancelTicket>
+PendingFetch::cancel_ticket(&mut self) -> Result<CancelTicket>
 PendingOperation::run(self, deadline: Deadline) // async
 Database::next_result(&mut self, execution: &ExecutionToken, deadline: Deadline)
 Database::{close_result,close_statement,free_lob,close_all,close}(..., deadline)

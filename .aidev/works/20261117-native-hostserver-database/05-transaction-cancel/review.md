@@ -40,3 +40,11 @@ CHECK: ok
 FINDINGS: 0
 
 初期属性が提供したjob fieldの保全、準備元とpeerとサービスの照合、接続の消費、保持予算とログへの非露出を独立点検しました。
+
+
+### T6 R1
+
+CHECK: ok
+FINDINGS: 0
+
+guardの破棄順とepoch失効、古いticket、制御leaseと次業務操作の競合、保持予算、各DB入口での送信拒否を独立点検しました。

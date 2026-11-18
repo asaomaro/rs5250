@@ -138,9 +138,7 @@ impl Database {
     ) -> std::result::Result<LobWriteResult, LobWriteFailure> {
         let stage = DatabaseStage::LobWrite;
         let phase = Phase::DatabaseExchange;
-        if !self.framed.is_open() {
-            return Err(local_failure(Kind::Closed, stage, Delivery::NotSent, 0).into());
-        }
+        self.ensure_available(stage)?;
         let absolute = deadline.absolute();
         absolute.check(phase, Delivery::NotSent).map_err(|error| {
             DatabaseFailure::ready_input(DatabaseFailureCause::Transport(error.kind()), stage)

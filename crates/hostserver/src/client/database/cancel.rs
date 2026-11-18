@@ -1,7 +1,11 @@
 //! The initial authenticated attributes seal the target job for the lifetime of the conversation.
 //! AS400JDBCConnectionImpl takes the job from SQL server attributes only at functional level 5+
 //! and sends cancellation through a separate connection (parent research F6/F26/F48).
-use super::{DatabaseFailure, DatabaseStage, local_failure};
+use super::{
+    DatabaseFailure, DatabaseStage,
+    gate::{CancelTicket, OperationEpochGuard, OperationGate},
+    local_failure,
+};
 use crate::{
     client::{Connection, Delivery, Phase, PreparedContext, connection::DatabaseParts},
     database::{
@@ -29,6 +33,7 @@ pub(super) struct CancelTarget {
     peer: IpAddr,
     ccsid: u16,
     job: Zeroizing<[u8; JOB_BYTES]>,
+    gate: Arc<OperationGate>,
     _lease: RetentionLease,
 }
 
@@ -65,14 +70,32 @@ impl CancelTarget {
         }
         let size = size_of::<Self>() + 2 * size_of::<usize>();
         work.charge(u64::try_from(size).map_err(|_| Kind::Overflow)?)?;
+        let gate_size = size_of::<OperationGate>() + 2 * size_of::<usize>();
+        work.charge(u64::try_from(gate_size).map_err(|_| Kind::Overflow)?)?;
         let lease = ledger.lease(size, 1)?;
+        let gate = OperationGate::new(ledger.lease(gate_size, 1)?);
         Ok(Some(Arc::new(Self {
             context,
             peer,
             ccsid,
             job: Zeroizing::new(*job),
+            gate,
             _lease: lease,
         })))
+    }
+
+    pub(super) fn unavailable(&self) -> Option<Kind> {
+        self.gate.unavailable()
+    }
+
+    pub(super) fn reserve(
+        self: &Arc<Self>,
+        ledger: &RetainedLedger,
+        work: &mut OperationWork<'_>,
+    ) -> Result<OperationEpochGuard> {
+        let size = size_of::<CancelTicket>();
+        work.charge(u64::try_from(size).map_err(|_| Kind::Overflow)?)?;
+        self.gate.reserve(self.clone(), ledger.lease(size, 1)?)
     }
 
     /// A separately authenticated connection may act only for the same preparation and selected peer.
@@ -264,6 +287,283 @@ mod tests {
         let mut operation = counter.operation(&mut budget).unwrap();
         assert_eq!(target.job(&mut operation).unwrap().expose(), &original);
         drop(db);
+        host.await.unwrap();
+    }
+
+    fn reserve_epoch(db: &Database) -> OperationEpochGuard {
+        let mut budget = WorkBudget::new(DatabaseLimits::default());
+        let mut counter = budget.execution();
+        db.cancel_target
+            .as_ref()
+            .unwrap()
+            .reserve(&db.ledger, &mut counter.operation(&mut budget).unwrap())
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn tickets_are_one_per_epoch_and_never_outlive_pending_or_unpolled_run() {
+        use std::future;
+        let (db, mut peer) =
+            open_target(Arc::new(PreparedContext), "V7R5M00005", [0xc1; JOB_BYTES]).await;
+        let mut epoch = reserve_epoch(&db);
+        assert_eq!(
+            epoch.issue().unwrap().acquire().err().unwrap().kind(),
+            Kind::CancelNotActive
+        );
+        assert_eq!(
+            epoch.issue().unwrap_err().kind(),
+            Kind::CancelAlreadyRequested
+        );
+        drop(epoch);
+
+        let mut epoch = reserve_epoch(&db);
+        let stale = epoch.issue().unwrap();
+        let run = super::super::gate::run(Some(epoch), future::pending::<()>());
+        drop(run);
+        let mut epoch = reserve_epoch(&db);
+        let newer = epoch.issue().unwrap();
+        let ((), poisoned) = super::super::gate::run(Some(epoch), async {
+            assert_eq!(stale.acquire().err().unwrap().kind(), Kind::StaleResource);
+            let lease = newer.acquire().unwrap();
+            assert_eq!(
+                db.cancel_target.as_ref().unwrap().unavailable(),
+                Some(Kind::Busy)
+            );
+            drop(lease);
+        })
+        .await;
+        assert!(!poisoned);
+        assert_eq!(db.cancel_target.as_ref().unwrap().unavailable(), None);
+        drop(db);
+        closed(&mut peer).await;
+    }
+
+    #[tokio::test]
+    async fn run_drop_settles_the_epoch_before_releasing_inner_io() {
+        use std::{future, pin::pin};
+        struct BeforeClose(Option<CancelTicket>);
+        impl Drop for BeforeClose {
+            fn drop(&mut self) {
+                assert_eq!(
+                    self.0.take().unwrap().acquire().err().unwrap().kind(),
+                    Kind::StaleResource
+                );
+            }
+        }
+        let (db, mut peer) =
+            open_target(Arc::new(PreparedContext), "V7R5M00005", [0xc1; JOB_BYTES]).await;
+        let mut epoch = reserve_epoch(&db);
+        let probe = BeforeClose(Some(epoch.issue().unwrap()));
+        {
+            let mut run = pin!(super::super::gate::run(Some(epoch), async move {
+                let _probe = probe;
+                future::pending::<()>().await
+            }));
+            future::poll_fn(|cx| {
+                assert!(run.as_mut().poll(cx).is_pending());
+                std::task::Poll::Ready(())
+            })
+            .await;
+        }
+        assert_eq!(db.cancel_target.as_ref().unwrap().unavailable(), None);
+        drop(db);
+        closed(&mut peer).await;
+    }
+
+    #[tokio::test]
+    async fn lease_blocks_next_sql_until_release_and_write_attempt_closes_the_target() {
+        let (mut db, mut peer) =
+            open_target(Arc::new(PreparedContext), "V7R5M00005", [0xc1; JOB_BYTES]).await;
+        let mut epoch = reserve_epoch(&db);
+        let ticket = epoch.issue().unwrap();
+        let (lease, poisoned) = super::super::gate::run(Some(epoch), async {
+            let lease = ticket.acquire().unwrap();
+            assert!(std::ptr::eq(
+                lease.target(),
+                db.cancel_target.as_deref().unwrap()
+            ));
+            lease
+        })
+        .await;
+        assert!(!poisoned);
+        let failure = db.commit(deadline()).await.unwrap_err();
+        assert_eq!(
+            failure.failure().cause(),
+            DatabaseFailureCause::Local(Kind::Busy)
+        );
+        assert_eq!(failure.failure().delivery(), Delivery::NotSent);
+        assert_eq!(
+            failure.failure().connection_state(),
+            ConversationState::Ready
+        );
+        assert_eq!(lease.start_write().unwrap_err().kind(), Kind::StaleResource);
+        assert!(db.framed.is_open());
+        drop(lease);
+        assert!(db.ensure_available(DatabaseStage::Commit).is_ok());
+
+        let mut epoch = reserve_epoch(&db);
+        let ticket = epoch.issue().unwrap();
+        let ((), poisoned) = super::super::gate::run(Some(epoch), async {
+            let lease = ticket.acquire().unwrap();
+            lease.start_write().unwrap();
+        })
+        .await;
+        assert!(poisoned);
+        let failure = db.rollback(deadline()).await.unwrap_err();
+        assert_eq!(
+            failure.failure().cause(),
+            DatabaseFailureCause::Local(Kind::Closed)
+        );
+        assert_eq!(failure.failure().delivery(), Delivery::NotSent);
+        assert!(!db.framed.is_open());
+        closed(&mut peer).await;
+    }
+
+    #[tokio::test]
+    async fn execute_and_fetch_retire_their_own_tickets_and_gate_later_wire_operations() {
+        use super::super::{
+            execute_tests::{data, fields, sql, sqlca},
+            statement_tests::response,
+        };
+        use crate::database::request::StatementKind;
+        use std::num::NonZeroU32;
+        use tokio::sync::oneshot;
+
+        let (mut db, mut peer) =
+            open_target(Arc::new(PreparedContext), "V7R5M00005", [0xc1; JOB_BYTES]).await;
+        let prepare = async {
+            request(&mut peer, 3, 0x1d00).await;
+            peer.write_all(&response(3, 0, 0, &[])).await.unwrap();
+            request(&mut peer, 4, 0x1803).await;
+            peer.write_all(&response(
+                4,
+                0,
+                0,
+                &[(0x380d, &[]), (0x380c, &fields(&[0xf0]))],
+            ))
+            .await
+            .unwrap();
+        };
+        let (statement, ()) =
+            tokio::join!(db.prepare(sql(), StatementKind::Query, deadline()), prepare);
+        let statement = statement.unwrap();
+
+        let mut abandoned = db.start_execute(&statement, &[]).unwrap();
+        let old = abandoned.cancel_ticket().unwrap();
+        drop(abandoned);
+        let mut pending = db.start_execute_with_lobs(&statement, &[]).unwrap();
+        let current = pending.cancel_ticket().unwrap();
+        let (sent_tx, sent_rx) = oneshot::channel();
+        let (reply_tx, reply_rx) = oneshot::channel();
+        let host = tokio::spawn(async move {
+            request(&mut peer, 5, 0x1804).await;
+            sent_tx.send(()).unwrap();
+            reply_rx.await.unwrap();
+            peer.write_all(&response(
+                5,
+                0,
+                0,
+                &[(0x3807, &sqlca(0, 0)), (0x380c, &fields(&[0xf0]))],
+            ))
+            .await
+            .unwrap();
+            peer
+        });
+        let (execution, lease) = {
+            let run = pending.run(deadline());
+            tokio::pin!(run);
+            tokio::select! {
+                ready = sent_rx => ready.unwrap(),
+                outcome = &mut run => panic!("execute returned before the peer reply: {outcome:?}"),
+            }
+            assert_eq!(old.acquire().err().unwrap().kind(), Kind::StaleResource);
+            let lease = current.acquire().unwrap();
+            reply_tx.send(()).unwrap();
+            (run.await.unwrap(), lease)
+        };
+        let mut peer = host.await.unwrap();
+        let result = execution.current_result().unwrap();
+        let count = NonZeroU32::new(1).unwrap();
+        let busy = |failure: &DatabaseFailure| {
+            assert_eq!(failure.cause(), DatabaseFailureCause::Local(Kind::Busy));
+            assert_eq!(failure.delivery(), Delivery::NotSent);
+            assert_eq!(failure.connection_state(), ConversationState::Ready);
+        };
+        busy(&db.start_execute(&statement, &[]).unwrap_err());
+        busy(&db.start_execute_with_lobs(&statement, &[]).unwrap_err());
+        busy(&db.start_fetch(result, count).unwrap_err());
+        busy(
+            &db.next_result(execution.token().unwrap(), deadline())
+                .await
+                .unwrap_err(),
+        );
+        busy(
+            &db.prepare(sql(), StatementKind::Query, deadline())
+                .await
+                .unwrap_err(),
+        );
+        busy(&db.create_input_lob(&statement, 0, deadline()).unwrap_err());
+        busy(
+            db.close_result(result, deadline())
+                .await
+                .unwrap_err()
+                .failure(),
+        );
+        busy(
+            db.close_statement(&statement, deadline())
+                .await
+                .unwrap_err()
+                .failure(),
+        );
+        busy(db.close_all(deadline()).await.unwrap_err().failure());
+        busy(
+            db.set_transaction(db.transaction_options(), deadline())
+                .await
+                .unwrap_err()
+                .failure(),
+        );
+        busy(db.commit(deadline()).await.unwrap_err().failure());
+        busy(db.rollback(deadline()).await.unwrap_err().failure());
+        assert_eq!(lease.start_write().unwrap_err().kind(), Kind::StaleResource);
+        drop(lease);
+
+        let mut pending = db.start_fetch(result, count).unwrap();
+        let ticket = pending.cancel_ticket().unwrap();
+        let (sent_tx, sent_rx) = oneshot::channel();
+        let (reply_tx, reply_rx) = oneshot::channel();
+        let host = tokio::spawn(async move {
+            request(&mut peer, 6, 0x180b).await;
+            sent_tx.send(()).unwrap();
+            reply_rx.await.unwrap();
+            peer.write_all(&response(6, 0, 0, &[(0x380e, &data(&[0], &[7]))]))
+                .await
+                .unwrap();
+            closed(&mut peer).await;
+        });
+        {
+            let run = pending.run(deadline());
+            tokio::pin!(run);
+            tokio::select! {
+                ready = sent_rx => ready.unwrap(),
+                outcome = &mut run => panic!("fetch returned before the peer reply: {outcome:?}"),
+            }
+            let lease = ticket.acquire().unwrap();
+            lease.start_write().unwrap();
+            drop(lease);
+            reply_tx.send(()).unwrap();
+            assert_eq!(run.await.unwrap().row_count(), 1);
+        }
+        assert!(!db.framed.is_open());
+        assert_eq!(
+            db.start_fetch(result, count)
+                .unwrap_err()
+                .connection_state(),
+            ConversationState::Closed
+        );
+        assert_eq!(
+            db.close(deadline()).await.unwrap().delivery(),
+            Delivery::NotSent
+        );
         host.await.unwrap();
     }
 }

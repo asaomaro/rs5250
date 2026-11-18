@@ -42,7 +42,7 @@ transactionの設定と資源寿命を固定してから、境界要求とauto-c
       対象: `client/{mod,connection}.rs`、`client/database/mod.rs::Database::open`、`database/{attributes,request}.rs::{ServerAttributesRef,CancelJob}` — 親research F6/F26/F48/A1/A3、architecture C7
       依存: なし
       AC: AC1, AC5, AC6
-- [ ] T6: 一意epochとPendingの一枚ticket、未実行・実行中・確定のguardを実装する。executeとfetchのrun／dropに連動させ、gateがBusy／poisonのとき後続の各DB操作が送信しないことを固定する
+- [x] T6: 一意epochとPendingの一枚ticket、未実行・実行中・確定のguardを実装する。executeとfetchのrun／dropに連動させ、gateがBusy／poisonのとき後続の各DB操作が送信しないことを固定する
       対象: `client/database/{mod,execute,fetch,statement,lob,cleanup}.rs`、`client/connection.rs::FramedConnection` — 親research F6/F26/A1、architecture C7
       依存: T3, T4, T5
       AC: AC1, AC2, AC5, AC6

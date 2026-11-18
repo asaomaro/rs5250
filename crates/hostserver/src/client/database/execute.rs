@@ -220,6 +220,7 @@ impl Bindings<'_> {
 /// A synchronous, fully encoded operation. Drop before run rolls back only its local reservation.
 /// A started future owns the socket lease across every suspension and closes on abandonment.
 pub struct PendingOperation<'db> {
+    epoch: Option<super::gate::OperationEpochGuard>,
     framed: &'db mut FramedConnection,
     guard: Option<ReservedExecutionGuard<'db>>,
     session: &'db mut WorkBudget,
@@ -232,6 +233,7 @@ pub struct PendingOperation<'db> {
 }
 impl Drop for PendingOperation<'_> {
     fn drop(&mut self) {
+        drop(self.epoch.take());
         let close_required = self
             .guard
             .take()
@@ -265,7 +267,9 @@ impl Database {
         statement: &StatementToken,
         bindings: Bindings<'_>,
     ) -> std::result::Result<PendingOperation<'db>, DatabaseFailure> {
+        self.ensure_available(DatabaseStage::ExecuteInput)?;
         let Self {
+            cancel_target,
             framed,
             registry,
             session,
@@ -275,14 +279,6 @@ impl Database {
             manual_transaction_active,
             ..
         } = self;
-        if !framed.is_open() {
-            return Err(local_failure(
-                Kind::Closed,
-                DatabaseStage::ExecuteInput,
-                Delivery::NotSent,
-                0,
-            ));
-        }
         let attributes = attributes
             .record(0)
             .expect("open establishes final attributes");
@@ -292,7 +288,7 @@ impl Database {
             (version.version, version.release, version.modification) >= (6, 1, 0);
         let admission =
             registry.reserve_pending_execution(session, statement, |resources, operation| {
-                preflight(
+                let prepared = preflight(
                     resources,
                     operation,
                     statement,
@@ -300,9 +296,14 @@ impl Database {
                     cursor_attributes,
                     ledger,
                     options,
-                )
+                )?;
+                let epoch = cancel_target
+                    .as_ref()
+                    .map(|target| target.reserve(ledger, operation.work()))
+                    .transpose()?;
+                Ok((prepared, epoch))
             });
-        let (guard, prepared) = match admission {
+        let (guard, (prepared, epoch)) = match admission {
             Ok(value) => value,
             Err(error) => {
                 if matches!(error.kind(), Kind::Closed | Kind::Internal | Kind::Overflow) {
@@ -318,6 +319,7 @@ impl Database {
             }
         };
         Ok(PendingOperation {
+            epoch,
             framed,
             guard: Some(guard),
             session,
@@ -489,6 +491,14 @@ fn preflight(
 }
 
 impl PendingOperation<'_> {
+    /// Issue the authenticated cancellation authority once for this operation.
+    pub fn cancel_ticket(&mut self) -> Result<super::CancelTicket> {
+        self.epoch
+            .as_mut()
+            .ok_or(Kind::UnsupportedCapability)?
+            .issue()
+    }
+
     /// Consume exactly the preadmitted operation and one absolute deadline across every exchange.
     #[allow(
         clippy::result_large_err,
@@ -496,6 +506,22 @@ impl PendingOperation<'_> {
     )]
     pub async fn run(
         mut self,
+        deadline: Deadline,
+    ) -> std::result::Result<Execution, ExecutionFailure> {
+        let epoch = self.epoch.take();
+        let (outcome, poisoned) = super::gate::run(epoch, self.run_inner(deadline)).await;
+        if poisoned {
+            self.framed.abort();
+        }
+        outcome
+    }
+
+    #[allow(
+        clippy::result_large_err,
+        reason = "return diagnostics owned by the operation"
+    )]
+    async fn run_inner(
+        &mut self,
         deadline: Deadline,
     ) -> std::result::Result<Execution, ExecutionFailure> {
         let mut prepared = self

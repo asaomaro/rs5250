@@ -5,6 +5,7 @@ mod error;
 pub(super) mod exchange;
 mod execute;
 mod fetch;
+mod gate;
 mod lob;
 #[cfg(test)]
 mod lob_tests;
@@ -28,6 +29,7 @@ pub use execute::{
     PartialExecution, PendingOperation, StatementBinding, UpdateCount,
 };
 pub use fetch::{FetchBatch, FetchFailure, FetchState, NextResult, PendingFetch, ResultCell};
+pub use gate::CancelTicket;
 pub use lob::{
     InputLobToken, LobLengthResult, LobReadResult, LobTextChunk, LobTokenRef, LobWriteFailure,
     LobWriteResult, OutputLobToken, TextReader,
@@ -299,6 +301,30 @@ impl Database {
             }),
         }
     }
+    /// All application operations share the same control-lease and socket admission.
+    fn ensure_available(
+        &mut self,
+        stage: DatabaseStage,
+    ) -> std::result::Result<(), DatabaseFailure> {
+        use super::Delivery;
+        use DatabaseErrorKind as Kind;
+        let unavailable = self
+            .cancel_target
+            .as_ref()
+            .and_then(|target| target.unavailable());
+        if !self.framed.is_open() || unavailable == Some(Kind::Closed) {
+            self.framed.abort();
+            return Err(local_failure(Kind::Closed, stage, Delivery::NotSent, 0));
+        }
+        if let Some(kind) = unavailable {
+            return Err(DatabaseFailure::ready_input(
+                DatabaseFailureCause::Local(kind),
+                stage,
+            ));
+        }
+        Ok(())
+    }
+
     /// Borrow the final validated server declarations, including their complete original envelope.
     pub fn attributes(&self) -> &crate::database::attributes::AttributeReply {
         &self.attributes

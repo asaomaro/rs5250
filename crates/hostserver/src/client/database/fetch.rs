@@ -133,6 +133,7 @@ impl Drop for CursorOwner<'_> {
 }
 /// Preencoded fetch; unrun Drop returns its unchanged resource and the same accumulated counter.
 pub struct PendingFetch<'db> {
+    epoch: Option<super::gate::OperationEpochGuard>,
     owner: CursorOwner<'db>,
     request: Option<OwnedRequest>,
     requested: usize,
@@ -154,7 +155,9 @@ impl Database {
         result: &'db ResultToken,
         rows: NonZeroU32,
     ) -> std::result::Result<PendingFetch<'db>, DatabaseFailure> {
+        self.ensure_available(DatabaseStage::FetchInput)?;
         let Self {
+            cancel_target,
             framed,
             registry,
             session,
@@ -163,14 +166,6 @@ impl Database {
             options,
             ..
         } = self;
-        if !framed.is_open() {
-            return Err(local_failure(
-                Kind::Closed,
-                DatabaseStage::FetchInput,
-                Delivery::NotSent,
-                0,
-            ));
-        }
         let server_ccsid = attributes
             .record(0)
             .expect("open confirms final attributes")
@@ -194,9 +189,13 @@ impl Database {
                 size_of::<PendingFetch<'_>>() + size_of::<FetchBatch>() + size_of::<FetchFailure>(),
                 1,
             )?;
-            Ok((request, lease))
+            let epoch = cancel_target
+                .as_ref()
+                .map(|target| target.reserve(ledger, operation.work()))
+                .transpose()?;
+            Ok((request, lease, epoch))
         });
-        let (guard, (request, lease)) = match admission {
+        let (guard, (request, lease, epoch)) = match admission {
             Ok(value) => value,
             Err(error) => {
                 return Err(input_failure(
@@ -207,6 +206,7 @@ impl Database {
             }
         };
         Ok(PendingFetch {
+            epoch,
             owner: CursorOwner {
                 framed,
                 guard,
@@ -227,6 +227,7 @@ impl Database {
         execution: &ExecutionToken,
         deadline: Deadline,
     ) -> std::result::Result<Option<NextResult>, DatabaseFailure> {
+        self.ensure_available(DatabaseStage::NextResult)?;
         let Self {
             framed,
             registry,
@@ -236,14 +237,6 @@ impl Database {
             options,
             ..
         } = self;
-        if !framed.is_open() {
-            return Err(local_failure(
-                Kind::Closed,
-                DatabaseStage::NextResult,
-                Delivery::NotSent,
-                0,
-            ));
-        }
         let attributes = attributes
             .record(0)
             .expect("open confirms final attributes");
@@ -446,6 +439,14 @@ impl Database {
     }
 }
 impl PendingFetch<'_> {
+    /// Issue the authenticated cancellation authority once for this operation.
+    pub fn cancel_ticket(&mut self) -> Result<super::CancelTicket> {
+        self.epoch
+            .as_mut()
+            .ok_or(Kind::UnsupportedCapability)?
+            .issue()
+    }
+
     /// Run one bounded request with the original absolute deadline and actual execution counter.
     #[allow(
         clippy::result_large_err,
@@ -453,6 +454,22 @@ impl PendingFetch<'_> {
     )]
     pub async fn run(
         mut self,
+        deadline: Deadline,
+    ) -> std::result::Result<FetchBatch, FetchFailure> {
+        let epoch = self.epoch.take();
+        let (outcome, poisoned) = super::gate::run(epoch, self.run_inner(deadline)).await;
+        if poisoned {
+            self.owner.framed.abort();
+        }
+        outcome
+    }
+
+    #[allow(
+        clippy::result_large_err,
+        reason = "return diagnostics owned by the operation"
+    )]
+    async fn run_inner(
+        &mut self,
         deadline: Deadline,
     ) -> std::result::Result<FetchBatch, FetchFailure> {
         let policy = policy(&self.owner, deadline, DatabaseStage::Fetch);

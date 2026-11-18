@@ -102,9 +102,7 @@ impl Database {
     ) -> Result<TextReader<'token>, DatabaseFailure> {
         let stage = DatabaseStage::LobTextOpen;
         let phase = Phase::DatabaseExchange;
-        if !self.framed.is_open() {
-            return Err(local_failure(Kind::Closed, stage, Delivery::NotSent, 0));
-        }
+        self.ensure_available(stage)?;
         let absolute = deadline.absolute();
         let check_deadline = || {
             absolute.check(phase, Delivery::NotSent).map_err(|error| {
