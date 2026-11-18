@@ -394,3 +394,51 @@ D43補足: count0ではindicator entry自体が無いため、step1も保持す�
 - 決定: verification/t8-linux.json・t8-windows.jsonと24意味変異/初回非合格receiptを分離して確定する。両OS client examples build/all-targets Clippyとfmt checkも0。T8をcheckしてstrict/明示stage/秘密scan/local Conventional Commit/clean確認後、T9へ直ちに進む
 - 理由 / 代替案: D27どおりSQL全suiteのtask検証であり、full package/workspace/実機native SQL/GUIの合格へ拡大しない。Source条件付き成功と初回不明状態はF59/D53のまま維持する
 - 影響: R2後のroot最終出典点検で新規2moduleの冒頭にactual class/method参照だけを追記した。実装/test semanticsは不変で、追加コメントも正式60 reviewの対象に含める。R3/上限変更は行わない。codingのunplanned_lookupsは合計6、T9とcross/正式test/reviewは未完了
+
+
+## D58: T9は単位付きpure LOBと明示的なpaid write chunkを用い、remote能力を作らない
+
+- 背景: 親F60の原典直読/pure2freshでrequestとreplyのprefix/単位が確定した。write CP381dはFFFF+i32 byte長+bodyであり、borrowed bodyだけでは共通RequestPlanへ連続payloadを渡せない
+- 決定: 新規lob.rs/必要配下・tests/database_lob.rs/mod.rsで実装する。unitはBytes/~~Utf16CodeUnits~~ GraphicUnitsを明示（親designの2byte wire単位であり、UTF16とは断定しない）し、位置/長さのunit一致・checked byte換算・signed32 wire範囲・ChunkBytesと現在capを検査する。offset+countはcheckedに計算するが、Sourceに無いsigned32 end上限やhost maximum推測を追加しない
+- 所有: public WriteChunkはprefix6+bodyを同じpaid zeroizing RawRegionへ一度だけcopyし、native owner/header/実capacity/workも課金する。unit2は偶数bodyを要求するが文字decode/stream境界は04へ渡す。後のOwnedRequestと同時保持中は両方を課金する。caller-buffer count/emitはこのchunkをborrowし新たなjoin bufferを作らない
+- 能力: request factory/target/locator handle borrowはcrate-private。03/04が同Database/statement/result/slot/世代を検査後にだけ渡す。32bit handleの符号を潰さず、新規public整数→LOC/remote tokenやoutput writeを追加しない。wire column CPはoptional role+0-based ordinalをchecked+1、current Columns/Markersとsigned32を確認する
+- 返信: LobReplyは同envelope ledgerでpaid indexを持ち、順序/重複/unknown CPを保つ。CP380fのemptyと通常data、opaque prefix2/declared units/body/tail、CP3810のselector0/4/8・unknownを区別し、既知負長/short/overflowを拒否する。length0/absence/empty DATAを潰さず、class/RCを成功/free ackへ変換しない。public recordはborrowed/redacted、名前/SQL/raw本文を暗黙表示しない
+- 影響: chunk capはscalar capやwhole envelope capと混ぜない。全known data構造を先に検査し、保持backing/CP index/実capacity/current policyを再検査する。RLE logical bodyを再展開せずold/VLFは既存拒否を維持する。full package/workspace/GUI/native liveは正式test/親へ残す。原典prefix追加探索1件でunplanned_lookups合計7
+
+D58命名訂正: rootがauthorへ渡した初稿のUtf16CodeUnitsという呼称は、親designのGraphicUnitsと一致せず、2byte変換から文字codecを断定するため撤回した。実装開始直後にauthorへ訂正を通知し、wire unitはGraphicUnits、04の入力対応はUTF16 DBCLOB限定という別の境界を維持する。追加の原典探索や仕様変更ではなく既存親designとの照合であり、unplanned_lookups合計7は不変。
+
+
+## D59: T9の独立点検前にread予算と未使用columnを分離し、課金oracleを独立化する
+
+- 背景: rootのauthor中静的点検でReadのrequested byte換算/ChunkBytes再検査不足と、Write/Freeでも未使用のcolumn capを課していたことを確認した。author凍結前に補正し、offset=i32max/count1の範囲終端とcurrent read/write/columnの負境界を追加した
+- 決定: column CPを送るLength/Readだけにchecked+1/current role capを適用し、Readはunit→byte換算したrequested countを構築/再count/emitでChunkBytesへ検査する。whole current lengthのi64max保持には要求i32/ChunkBytesを課さない
+- 検証: 初回Linuxdefault227/client266は成功、Clippyのmanual_is_multiple_ofを同値の標準methodへ修正した。rootはowner/index headerのsize+実capacity+entry feeを独立計算し、失敗時retentionの完全復元と、50byte free requestの4pass+bounded builder workを固定値から検査する
+- 影響: 追加observer/unsafe/shared owner変更は不要。compile/lint/初稿成功と最終反証後成功を分け、同じsnapshotの通常行列と独立R1へ進む。unplanned_lookups合計7は不変
+
+D59事前oracle補足: rootが追加した最初のfree request期待cost280には、authorが既に課金していた7slot scratch168が含まれておらず、実測448と一致しなかった。verification/t9-precheck-initial.jsonに非合格として残し、native builder size+7slot size+独立50byte frameの4passという期待式へ直した。製品を期待値へ弱めず、0/1相対差だけに依存しない検査とする。column/markerのrole負境界にも、Columnsだけ小さいpolicyでMarkersの同ordinalを許す正境界を補った。
+
+
+## D60: T9 R1の初回DATA上限を独立化し、RLE logical bodyの結線も反証する
+
+- 背景: 独立R1はshould1件。現在capの再検査はあっても、初回LobReply.parse時のChunkBytes guard削除を捉える負境界が無かった。CLIへfindings1を修正前に記録した
+- 決定: GraphicUnitsの宣言2/実body4byteをChunkBytes3で拒否、4で受理する。ValueBytes/FrameBytesは十分大きく保ち、失敗時ledger完全復元も比較する。rootは別にT5 RLE wrapper→logical CP380f/3810→LOBのpositive fixtureと、保持expanded bytesの現在上限を加える
+- 理由 / 代替案: 入場時と再利用時のcapを同じテストとして扱わない。RLEでphysical compression bitが残っていてもlogical bodyを使用し、局所LOB再展開や一律拒否へ戻らないことを確認する
+- 影響: 製品変更無しでoracleを補い、意味変異/復元後通常検証/R2へ進む。Source primary/live/workspace/GUIの成功へ拡大せず、unplanned_lookups合計7は不変
+
+D60 fixture補足: rootの追加RLE caseはnormal decode自体は成功したが、低ExpandedBytesのtest policyがRowBytes/ValueBytesとの既存相互関係を満たさず、policy構築でInvalidInputとなった。初回記録へ分離し、helperがExpandedBytesと従属上限を揃える形に訂正した。DATA4byteを十分許す従属値なので、expanded backing上限の独立負境界は維持する。製品の上限規則は変更しない。
+
+
+## D61: T9の26意味変異は修正後snapshotでruntime失敗と完全復元を確認する
+
+- 背景: R1の初回DATA cap負境界とrootのRLE positive pathを補い、通常targeted2bin40件が成功した。初稿のlint/独立oracle不足/追加test policyの非合格はt9-precheck-initialへ別記録済み
+- 決定: verification/t9-mutations.jsonの全26件を同じsnapshotへ1件ずつ適用/実行/復元し、全件runtime test failureを確認した。sourceは元bytesへ完全復元した。compile/lint失敗や未実施をruntime反証へ混ぜていない
+- 理由 / 代替案: unit/FFFF prefix/byte長/方向付きcolumn/bitmaps/truncate/単位換算/空DATA/負長/未知selector/total-vs-chunk/初回と現在cap/native headers/scratch work/RLE logical/offset clampを別々に反証する。guardがあることだけの走査ではテストの検出力を示せない
+- 影響: 復元後通常行列とR2へ進む。新規Source/live/workspace/GUIを測った証拠ではない。unplanned_lookups合計7は不変
+
+
+## D62: T9最終両OS行列とR2を確定しlocal commit後crossへ進む
+
+- 背景: R1 should1を修正しR2はok/findings0。反証復元後Linux/native Windows MSVCでSQL対象default230/client269、各16bin、doc49、Node無しPATH client269/16binが成功した
+- 決定: t9-linux/t9-windows/t9-mutations26件とprecheck-initial、親Source pure2fresh/初回期待値不足の証拠を分離確定する。両OS client examples build/all-targets Clippy、fmt checkも0。T9をcheckしstrict/明示stage/秘密scan/local Conventional Commit/clean後、全9taskのcrossへ直ちに進む
+- 理由 / 代替案: このtaskはpure wire/所有/予算の契約検証。native SQL接続/remoteLOC能力/host freeやtransactionの完了、stream文字decode、全workspace/GUIの合格へ広げない。F59の初回remote unknownは残る
+- 影響: 実装/test semanticsのR2後変更無し。cross/正式test/reviewは未完了でcoding承認もしない。codingのunplanned_lookups合計7。03/04/06と親統合へ未確認範囲を引き継ぐ

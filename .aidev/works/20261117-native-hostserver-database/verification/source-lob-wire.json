@@ -1,0 +1,59 @@
+{
+  "scope": "Source pure LOB setter/write literal packets and reply getters; no network/native/live/GUI claim",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "exit": 0,
+      "stderr_empty": true,
+      "facts": {
+        "ok": true,
+        "network_used": false,
+        "request_cases": 10,
+        "read_length_and_optional_column_exact": true,
+        "signed_locator_bits_preserved": true,
+        "write_truncate_and_empty_truncate_exact": true,
+        "write_prefix_ffff_then_i32_byte_length": true,
+        "write_inner_length_is_bytes": true,
+        "graphic_requested_size_is_half_bytes": true,
+        "read_write_bitmap": 2214592512,
+        "free_bitmap": 2147483648,
+        "data_prefix_two_bytes_opaque": true,
+        "data_declared_i32_then_body_at_six": true,
+        "graphic_reply_length_doubles": true,
+        "data_unknown_tail_retained": true,
+        "empty_data_is_absent_in_source": true,
+        "length_selectors_zero_four_eight": true,
+        "negative_source_lengths_preserved": true,
+        "unknown_length_selector_source_reads_i64": true,
+        "native_sql_verified": false
+      }
+    },
+    {
+      "fresh_run": 2,
+      "exit": 0,
+      "stderr_empty": true,
+      "facts": {
+        "ok": true,
+        "network_used": false,
+        "request_cases": 10,
+        "read_length_and_optional_column_exact": true,
+        "signed_locator_bits_preserved": true,
+        "write_truncate_and_empty_truncate_exact": true,
+        "write_prefix_ffff_then_i32_byte_length": true,
+        "write_inner_length_is_bytes": true,
+        "graphic_requested_size_is_half_bytes": true,
+        "read_write_bitmap": 2214592512,
+        "free_bitmap": 2147483648,
+        "data_prefix_two_bytes_opaque": true,
+        "data_declared_i32_then_body_at_six": true,
+        "graphic_reply_length_doubles": true,
+        "data_unknown_tail_retained": true,
+        "empty_data_is_absent_in_source": true,
+        "length_selectors_zero_four_eight": true,
+        "negative_source_lengths_preserved": true,
+        "unknown_length_selector_source_reads_i64": true,
+        "native_sql_verified": false
+      }
+    }
+  ]
+}

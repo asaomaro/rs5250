@@ -1,0 +1,10 @@
+{
+  "scope": "Initial Source pure fixture attempt; no network or raw packet saved",
+  "fresh_run": 1,
+  "exit": 1,
+  "stderr_empty": false,
+  "ok": false,
+  "failure_stage": "write_literal_packet_comparison",
+  "cause_confirmed_by_source_read": "independent oracle omitted the two-byte FFFF prefix before i32 byte length",
+  "counted_as_final_success": false
+}

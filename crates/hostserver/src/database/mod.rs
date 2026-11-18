@@ -6,6 +6,7 @@ pub mod diagnostic;
 pub mod error;
 pub mod format;
 pub mod limits;
+pub mod lob;
 pub mod request;
 pub mod rle;
 pub mod row;

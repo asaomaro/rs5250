@@ -13,3 +13,16 @@
 - 証拠: verification/t8-linux.json、t8-windows.json、t8-mutations.json。Sourceの別条件実測/初回未解決は親research F56–F59と親verificationの別receiptを参照
 
 実際のRust SQL会話、CALL/output marker、LOCのremote能力/寿命、全workspace/GUIの合格を主張しません。正式test/reviewと03/04/06・親統合の範囲を残します。R2後の変更は原典class/methodの参照コメントだけで、実装/test semanticsは変更していません。
+
+
+## T9: LOB pure request/reply
+
+- 最終Linux/native Windows MSVC: SQL library＋全database/numeric_allocationのdefault230/client269、各16bin、failed0/ignored0。doc49、client examples build・all-targets Clippy・fmt check成功
+- 両OSのcompiled16bin/client269をnode/npm/npx無しPATHで再実行して成功。Java/実ホストを通常testへ要求していません
+- 独立点検R1 should1（返信DATAの初回ChunkBytes負境界不足）、修正後R2 findings0。Graphic宣言2/実4byteを上限3で拒否・4で受理し、失敗時ledger完全復元を確認
+- RLE wrapperのlogical CP380f/3810を再展開せず解析し、保持expanded allocationの現在capも検査
+- verification/t9-mutations.json:26意味変異すべてruntime failure/source完全復元。unit、prefix/byte長、column role/ordinal、bitmap/truncate、empty/unknown/negative、total-vs-chunk、初回/current cap、native headers/scratch、RLE、offset clampを個別に反証
+- verification/t9-precheck-initial.json: 初回Clippy、root期待workの7slot漏れ、追加RLE fixtureの相互関係を満たさないpolicyを非合格として分離。製品を弱めずtest helper/期待式を訂正し、最終検証は修正・反証・復元後のもの
+- 親research F60と親verification/source-lob-wire.json: Source network無し2fresh・各10packet/返信getterの別証拠。初回literalのFFFF接頭辞不足も別receiptへ保存
+
+T9完了時も正式testは未開始です。crossと正式full package/workspace/smokeの結果を後から追記します。実通信、remote資源の権限/寿命、stream decoder、GUI等は03/04/06・親統合の範囲で、pure検証から合格を補完しません。

@@ -1,0 +1,136 @@
+{
+  "scope": "T9 LOB unit/packet/shape/budget/owner internal regressions; no vendor/live/GUI claim",
+  "mutations": [
+    {
+      "mutation": "graphic_units_treated_as_bytes",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "unit_mismatch_allowed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "write_ffff_prefix_discarded",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "write_inner_length_wrong_unit",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "graphic_odd_body_accepted",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "write_chunk_current_body_cap_removed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "read_requested_chunk_cap_removed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "range_end_wrongly_limited_to_i32",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "column_plus_one_missing",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "marker_column_uses_column_policy",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "free_requests_data_bitmap",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "truncate_indicator_reversed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "write_data_uses_reply_codepoint",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "reply_graphic_data_width_not_doubled",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "reply_data_body_prefix_is_wrong",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "empty_data_is_unknown",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "negative_current_length_becomes_zero",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "unknown_length_selector_guessed_as_i64",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "total_length_incorrectly_capped_as_chunk",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "initial_reply_data_chunk_cap_removed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "current_reply_data_chunk_cap_removed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "reply_owner_header_uncharged",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "write_chunk_owner_header_uncharged",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "request_builder_scratch_uncharged",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "logical_rle_reply_rejected_again",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "request_offset_clamped",
+      "exit": 101,
+      "runtime_test_failure": true
+    }
+  ],
+  "source_restored": true
+}

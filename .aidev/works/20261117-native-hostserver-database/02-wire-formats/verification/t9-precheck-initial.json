@@ -1,0 +1,22 @@
+{
+  "scope": "Pre-taskcheck T9 internal accounting oracle; not final success",
+  "normal_initial": {
+    "default": 227,
+    "client": 266,
+    "clippy": "manual_is_multiple_of"
+  },
+  "root_added_oracle_failure": {
+    "test": "final_work_admission_failure_leaves_caller_output_untouched",
+    "actual_cost": 448,
+    "incomplete_expected_cost": 280,
+    "cause": "root oracle omitted the bounded seven-slot parameter scratch charge",
+    "product_changed_for_this_failure": false
+  },
+  "counted_as_final_success": false,
+  "rle_supplement_initial_invalid_policy": {
+    "kind": "InvalidInput",
+    "stage": "test policy construction before current-limit assertion",
+    "cause": "test helper did not lower RowBytes/ValueBytes/ChunkBytes with ExpandedBytes",
+    "product_changed_for_this_failure": false
+  }
+}

@@ -537,3 +537,20 @@ rootはこの失敗の状態分類が不十分なまま、marker以外にも同�
 別条件のverification/source-binding-indicators-live.jsonでは、2freshともdefault INSERT/UPDATEが既定値、通常UPDATE後のUNASSIGNEDがその値の維持であることをassertした。各runのCP381fはdefault−5が2row、unassigned−7が1row、通常0が1row、負指標の全4byte slotが0。各runの同一会話DROP reply成功とSQLSTATE42704/code−204による不存在を確認し、local close/stderr空/exit0。初回との差の原因は未確認で、任意のUPDATEでUNASSIGNEDが成功するという一般化はしない。
 
 socket login/read10秒・process90秒、各wrapperは初回失敗で自動反復しない。tapは同streamへ委譲/復元/消去、Cargo/GUI計測との同時実行無し。これはSourceとhostの条件付き証拠で、native binding/SQL会話/transaction/出力marker/GUIの合格ではない。通常testへJava/実機依存は追加しない。
+
+
+### F60: LOB要求・返信のprefixと単位を原典直読とpure2freshで固定する
+
+rootはactual JDLobLocator.getLength/retrieveData/writeData/free、DBSQLRequestDSのLOB/size/offset/compression/current-length/column/truncation setters、DBBaseRequestDSのbyte-array overload、DBBaseReplyDS.parseのCP380f/3810、DBLobData.overlay/getLength/adjustForGraphicを直読した。SQLDBClobLocator constructorはgraphic=true。JDServerRow constructorはscalarへordinal+1を渡し、各SQL*Locator.convertFromRawBytesはそのcolumn indexをJDLobLocatorへ設定する。外部native ordinalは0-basedのまま、必要なwire CP3828だけcheckedで+1する。
+
+verification/source-lob-wire.jsonはnetwork無しの新規JVM2回。各10要求（length/read/column付きread、byte/graphic/empty write×truncate有無、free）のSource setter/write全packetを独立literal frameと比較した。read/lengthは1816/ORS84000000、CP3818 handle i32bits・3819 requested size i32・381a offset i32・381b F0・3821 F1、必要時3828 column i32。length-onlyはsize/offset0。writeは1817/ORS84000000、CP3822 true truncate=F0/false=F1、3818/3819/381a/381b F0/381d。freeは1819/ORS80000000、3818のみ。
+
+重要: write CP381dは**FFFFの2byte＋i32 byte長＋body**。requested sizeはgraphicならbody byte長/2、CP内のlengthは常にbody byte長。empty truncateでも6byte prefixを持つ。F4のarray sliceではwhole array長をouter allocationに使うため余白が出るが、nativeは明示されたchunkだけのcompact prefix+bodyを所有し、caller backingの余りを送らない。Sourceのfull-array exact caseがそのcompact形を裏づける。Source clampをnativeへ移さず、offset/requested countはsigned32へcheckedで収まる場合だけ送る。文字数/UTF16 unit/byteを混同しない。
+
+最初のpure literal比較は2byte FFFFを欠いた期待配列でwrite caseが失敗した。verification/source-lob-wire-initial.jsonに非合格として保持し、DBBaseRequestDS overload直読で期待値を訂正した後に全10case×2freshを通した。network/実機の再試行ではない。prefix不足の追加探索1件を数え、unplanned_lookups合計7（T8完了時6＋今回1）とする。
+
+reply CP380fはempty CPと通常payloadを分ける。通常はpayload+0の2byteはSourceが読まないopaque、+2にsigned i32 declared length、+6からbody。Source pureでは非0 opaque prefixと余分tailを保持し、graphic consumerのadjustForGraphicはdeclared lengthを2倍してbyte lengthにする。nativeはchecked換算/ChunkBytes/全spanを先検査し、短形や負長を正常値へ補完しない。RLEはenvelopeのlogical bytesを使い、old/VLFはenvelopeのUnsupportedのまま、LOBだけを再展開しない。
+
+reply CP3810のpayload先頭u16はsize selector。0はlength0、4はsigned i32、8はsigned i64。pureでは4/8の−1をSourceがそのまま返すことと、未知selector2でもSourceがi64として読んでしまうことを確認した。nativeは既知lengthの負値を拒否し、未知selectorのrawをUnsupportedとして保持して8を推測しない。known prefix外のtail/empty data/absence/重複と他CP順序はenvelopeに保つ。新規public LOC能力やhost ackの意味は作らない。
+
+Source getter/pure packetの確認であり、DBCLOBの実機単位/全host短形やnative会話、remote free/transaction/GUIの成功ではない。F17/F25/F30/F31/F33の過去条件付き実機証拠と分離する。F59初回remote unknownをこのnetwork無しの結果で解消しない。

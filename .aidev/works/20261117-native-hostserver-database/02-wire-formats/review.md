@@ -1,6 +1,7 @@
 # レビュー: SQL pure wire（coding記録）
 
 ## タスク点検ログ
+- [should][conv:verify-by-mutation] LobReply初回parseのDATA ChunkBytes検査が独立に反証されていなかった / 対応: Graphic宣言2/実body4をChunkBytes3で拒否・4で受理し、失敗retention完全復元を確認（T9・ラウンド1）
 - [should][conv:verify-by-mutation] request.rsの現在RowBytes負境界がValueBytes負境界と重なり、行幅検査の削除を独立に捉えられなかった / 対応: 2field・stride8/単値4・RowBytes4/ValueBytes4へ分離し、requestとBindingPlanのcount/encode拒否・caller出力不変を確認（T8・ラウンド1）
 
 - T1 R1: CHECK ok / FINDINGS 0。共通count/emit、SQL request/reply、record rangeと所有・予算の差分を別contextが点検した。原典確認はrootの親F45/F46へ分離する

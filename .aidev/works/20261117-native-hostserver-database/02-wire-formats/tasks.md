@@ -60,7 +60,7 @@ rootはsource固定中に意味変異を直列で適用し、runtime失敗と完
       対象: 新規`database/binding.rs`と必要配下、`tests/database_binding.rs`/`mod.rs`、`value.rs`のsealed scalar plan/emit共有、`request.rs` typed stride/current caps/private test、`format/mapping.rs` LOC bit-dataと`row.rs` marker方向gate最小同期 — 親research F9/F14/F17/F19/F22/F29/F32/F33/F56/F57、actual AS400JDBCPreparedStatementImpl/SQLDataFactory/scalar getters/JDServerRow/DBOriginalData/DBExtendedData/DBSQLDescriptorDS/DBSQLRequestDS、architecture C3/C4、子decisions D49〜D51
       依存: T3, T6, T7
       AC: AC1, AC2, AC3, AC4, AC6
-- [ ] T9: LOB read/write/truncate/free用のpure request/replyとunit/offset/length/data領域を実装する。inlineとlocatorを混同せず、ChunkBytes/宣言長・短形/未知prefix・overflowと秘密ownerを検証し、03/04へのnative契約と未確認を記録する
-      対象: 新規`database/lob.rs`、T3 request/T1 envelope/T6 locator metadata/T7 private記録、境界test/子review/test-result — 親research F11/F15/F17/F20/F24/F25/F28/F30/F31/F33、actual DBLobData/DBSQLRequestDS/DBBaseReplyDS、architecture C3/C4
+- [x] T9: LOB read/write/truncate/free用のpure request/replyとunit/offset/length/data領域を実装する。inlineとlocatorを混同せず、ChunkBytes/宣言長・短形/未知prefix・overflowと秘密ownerを検証し、03/04へのnative契約と未確認を記録する
+      対象: 新規`database/lob.rs`と必要配下・`tests/database_lob.rs`/mod.rs、T3 RequestPlan/T1 envelope/T6 locator metadata/T7 private記録、境界test/子review/test-result — 親research F11/F15/F17/F20/F24/F25/F28/F30/F31/F33/F60、actual JDLobLocator/DBLobData/DBSQLRequestDS/DBBaseRequestDS/DBBaseReplyDS、architecture C3/C4、子decisions D58
       依存: T1, T3, T5, T6, T7, T8
       AC: AC1, AC2, AC4, AC6
