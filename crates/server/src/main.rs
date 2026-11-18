@@ -10,7 +10,9 @@ use ts5250_server::{RunningServer, ServerError, arguments};
 fn main() -> std::process::ExitCode {
     let input: Vec<_> = std::env::args_os().skip(1).collect();
     if input.len() == 1 && (input[0] == "--help" || input[0] == "-h") {
-        eprintln!("ts5250-server --web-root <web-directory> [--port <0..65535>]");
+        eprintln!(
+            "ts5250-server --web-root <web-directory> [--port <0..65535>] [--state-dir <directory>]"
+        );
         return std::process::ExitCode::SUCCESS;
     }
     let parsed = match arguments::parse(input, &[]) {

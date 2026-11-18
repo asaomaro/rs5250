@@ -23,3 +23,9 @@ Linuxのserver全ターゲット23件、Windowsネイティブ22件が通過し�
 Linuxのserver全ターゲット25件、Windowsネイティブ24件が通過しました。設定関連は各12件です。所有者の隔離と既定表示設定、文字サイズの境界、秘匿したマクロの明示解決、公開値がIDとラベルだけとなること、再起動後の値と削除を確認しました。鍵がない場合も、既存の暗号文を保ったまま別の非秘密設定を変更できました。Clippy、fmt、独立点検を確認しました。
 
 暗号文から所有者を束縛する部分と個人状態の鍵照合を外す変異を検出し、元のソースを復元しました。証跡は `verification/t4-linux.json`、`verification/t4-windows.json`、`verification/t4-mutations.json` です。
+
+## T5. 共通起動への設定保存の結線
+
+Linuxのserver・desktop全ターゲット29件、Windowsネイティブ28件が通過しました。実行ファイルは不正な鍵を固定診断で拒否し、秘密を診断に出さず、書き込み用のルートも作りません。正常起動中のロックと終了時の解放、静的資産配下の保存先の拒否、共通引数を確認しました。Clippy、fmt、独立点検を確認しました。
+
+静的資産配下を許す変更と終了時にロックを解放しない変更を試験で検出し、完全に復元しました。証跡は `verification/t5-linux.json`、`verification/t5-windows.json`、`verification/t5-mutations.json` です。

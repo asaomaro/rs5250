@@ -13,10 +13,11 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use serde_json::json;
+use settings::{Authentication, SecretKey, SettingsError, SettingsStore};
 use std::{
-    fmt,
+    fmt, fs, io,
     net::TcpListener,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, Ordering},
         mpsc,
@@ -25,11 +26,13 @@ use std::{
     time::Duration,
 };
 use tokio::{runtime, sync::oneshot, task::AbortHandle};
+use zeroize::Zeroizing;
 
 #[derive(Clone, Debug)]
 pub struct ServerOptions {
     pub web_root: PathBuf,
     pub port: u16,
+    pub state_dir: Option<PathBuf>,
 }
 
 /// 実パスやOSエラーの内容を利用者／ログへ流さない起動エラー分類。
@@ -40,6 +43,7 @@ pub enum ServerError {
     AssetLimit,
     Bind,
     Runtime,
+    Settings(SettingsError),
 }
 
 impl fmt::Display for ServerError {
@@ -50,6 +54,9 @@ impl fmt::Display for ServerError {
             Self::AssetLimit => "静的資産が読込上限を超えています",
             Self::Bind => "サーバーの待受けを開始できません",
             Self::Runtime => "サーバーの実行環境を開始できません",
+            Self::Settings(error) => {
+                return write!(f, "設定の保存先を開けません（{}）", error.code());
+            }
         })
     }
 }
@@ -61,6 +68,7 @@ pub struct RunningServer {
     task: AbortHandle,
     finished: mpsc::Receiver<()>,
     thread: Option<thread::JoinHandle<()>>,
+    settings: Option<SettingsStore>,
 }
 
 impl RunningServer {
@@ -76,7 +84,16 @@ impl RunningServer {
         cancelled: &AtomicBool,
     ) -> Result<Self, ServerError> {
         check_cancelled(cancelled)?;
+        if let Some(root) = options.state_dir.as_deref() {
+            reject_state_inside_assets(root, &options.web_root)?;
+        }
         let snapshot = Snapshot::load(&options.web_root, cancelled)?;
+        check_cancelled(cancelled)?;
+        let settings = options
+            .state_dir
+            .as_deref()
+            .map(open_local_settings)
+            .transpose()?;
         check_cancelled(cancelled)?;
         let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, options.port))
             .map_err(|_| ServerError::Bind)?;
@@ -125,6 +142,7 @@ impl RunningServer {
             task: abort,
             finished,
             thread: Some(thread),
+            settings,
         };
         if cancelled.load(Ordering::Acquire) {
             server.shutdown();
@@ -145,6 +163,11 @@ impl RunningServer {
             .is_none_or(thread::JoinHandle::is_finished)
     }
 
+    /// Borrow the configured state owned by this server instance.
+    pub fn settings(&self) -> Option<&SettingsStore> {
+        self.settings.as_ref()
+    }
+
     /// graceful停止を2秒待ち、残った接続taskはruntimeごと停止する。複数回呼べる。
     pub fn shutdown(&mut self) {
         let Some(thread) = self.thread.take() else {
@@ -157,7 +180,46 @@ impl RunningServer {
             self.task.abort();
         }
         let _ = thread.join();
+        drop(self.settings.take());
     }
+}
+
+fn reject_state_inside_assets(root: &Path, web_root: &Path) -> Result<(), ServerError> {
+    let web_root = fs::canonicalize(web_root).map_err(|_| ServerError::InvalidAssets)?;
+    let invalid = ServerError::Settings(SettingsError::InvalidStorage);
+    let state = match fs::canonicalize(root) {
+        Ok(path) => path,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            let absolute = std::path::absolute(root)
+                .map_err(|_| ServerError::Settings(SettingsError::InvalidStorage))?;
+            let (Some(parent), Some(name)) = (absolute.parent(), absolute.file_name()) else {
+                return Err(invalid);
+            };
+            fs::canonicalize(parent)
+                .map_err(|_| ServerError::Settings(SettingsError::StorageUnavailable))?
+                .join(name)
+        }
+        Err(_) => return Err(invalid),
+    };
+    // D7: even an existing state path must be checked before static assets are read.
+    if state.starts_with(web_root) {
+        return Err(invalid);
+    }
+    Ok(())
+}
+
+fn open_local_settings(root: &Path) -> Result<SettingsStore, ServerError> {
+    let key = std::env::var_os("TS5250_STATE_KEY")
+        .map(|value| {
+            let text = value
+                .into_string()
+                .map(Zeroizing::new)
+                .map_err(|_| SettingsError::InvalidKey)?;
+            SecretKey::from_hex(&text)
+        })
+        .transpose()
+        .map_err(ServerError::Settings)?;
+    SettingsStore::open(root, Authentication::Local, key).map_err(ServerError::Settings)
 }
 
 /// 同期起動の各境界で同じ中止判定を使い、GUI終了後の資産読込を続けない。

@@ -30,7 +30,7 @@ LinuxとWindowsのネイティブビルドで、合成入力と各OSの一時デ
       対象: `crates/server/src/settings/{model,mod,secret}.rs` — research F1/F6、design「所有・表現」
       依存: T2, T3
       AC: AC1, AC2, AC3, AC4
-- [ ] T5: 単独サーバーとTauriの明示保存先、キーの任意入力、停止時のロック寿命を共通起動に組み込む
+- [x] T5: 単独サーバーとTauriの明示保存先、キーの任意入力、停止時のロック寿命を共通起動に組み込む
       対象: `crates/server/src/{arguments,lib,main}.rs`、`crates/desktop/src/main.rs` — research F3/A2、design「ディスクと起動」
       依存: T4
       AC: AC1, AC4, AC5

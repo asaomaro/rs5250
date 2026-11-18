@@ -6,9 +6,11 @@ use std::{
     io::{Read, Write},
     net::{SocketAddr, TcpListener, TcpStream},
     path::Path,
+    process::{Command, Stdio},
     time::{Duration, Instant},
 };
 use tempfile::TempDir;
+use ts5250_server::settings::{Authentication, SettingsError, SettingsStore};
 use ts5250_server::{RunningServer, ServerError, ServerOptions, arguments};
 
 fn dist() -> TempDir {
@@ -38,6 +40,7 @@ fn start(root: &Path) -> RunningServer {
     RunningServer::start(&ServerOptions {
         web_root: root.to_owned(),
         port: 0,
+        state_dir: None,
     })
     .unwrap()
 }
@@ -236,6 +239,7 @@ fn invalid_assets_and_occupied_listener_are_fixed_errors() {
     let opts = ServerOptions {
         web_root: root.path().join("missing-sensitive-name"),
         port: 0,
+        state_dir: None,
     };
     let error = RunningServer::start(&opts).err().unwrap();
     assert_eq!(error, ServerError::InvalidAssets);
@@ -248,7 +252,8 @@ fn invalid_assets_and_occupied_listener_are_fixed_errors() {
     assert_eq!(
         RunningServer::start(&ServerOptions {
             web_root: root.path().to_owned(),
-            port: 0
+            port: 0,
+            state_dir: None,
         })
         .err()
         .unwrap(),
@@ -259,7 +264,8 @@ fn invalid_assets_and_occupied_listener_are_fixed_errors() {
     assert_eq!(
         RunningServer::start(&ServerOptions {
             web_root: root.path().to_owned(),
-            port: occupied.local_addr().unwrap().port()
+            port: occupied.local_addr().unwrap().port(),
+            state_dir: None,
         })
         .err()
         .unwrap(),
@@ -275,7 +281,8 @@ fn snapshot_limits_apply_before_unbounded_allocation() {
     assert_eq!(
         RunningServer::start(&ServerOptions {
             web_root: root.path().to_owned(),
-            port: 0
+            port: 0,
+            state_dir: None,
         })
         .err()
         .unwrap(),
@@ -290,7 +297,8 @@ fn snapshot_limits_apply_before_unbounded_allocation() {
     assert_eq!(
         RunningServer::start(&ServerOptions {
             web_root: root.path().to_owned(),
-            port: 0
+            port: 0,
+            state_dir: None,
         })
         .err()
         .unwrap(),
@@ -303,7 +311,8 @@ fn snapshot_limits_apply_before_unbounded_allocation() {
     assert_eq!(
         RunningServer::start(&ServerOptions {
             web_root: root.path().to_owned(),
-            port: 0
+            port: 0,
+            state_dir: None,
         })
         .err()
         .unwrap(),
@@ -325,7 +334,8 @@ fn symlinks_and_special_files_are_rejected_in_permitted_trees() {
     assert_eq!(
         RunningServer::start(&ServerOptions {
             web_root: root.path().to_owned(),
-            port: 0
+            port: 0,
+            state_dir: None,
         })
         .err()
         .unwrap(),
@@ -336,7 +346,8 @@ fn symlinks_and_special_files_are_rejected_in_permitted_trees() {
     assert_eq!(
         RunningServer::start(&ServerOptions {
             web_root: root.path().to_owned(),
-            port: 0
+            port: 0,
+            state_dir: None,
         })
         .err()
         .unwrap(),
@@ -347,7 +358,8 @@ fn symlinks_and_special_files_are_rejected_in_permitted_trees() {
     assert_eq!(
         RunningServer::start(&ServerOptions {
             web_root: root.path().to_owned(),
-            port: 0
+            port: 0,
+            state_dir: None,
         })
         .err()
         .unwrap(),
@@ -358,7 +370,8 @@ fn symlinks_and_special_files_are_rejected_in_permitted_trees() {
     assert_eq!(
         RunningServer::start(&ServerOptions {
             web_root: parent.path().join("root"),
-            port: 0
+            port: 0,
+            state_dir: None,
         })
         .err()
         .unwrap(),
@@ -370,7 +383,8 @@ fn symlinks_and_special_files_are_rejected_in_permitted_trees() {
     assert_eq!(
         RunningServer::start(&ServerOptions {
             web_root: root.path().to_owned(),
-            port: 0
+            port: 0,
+            state_dir: None,
         })
         .err()
         .unwrap(),
@@ -431,6 +445,7 @@ fn pre_cancelled_start_does_not_read_assets_or_open_a_listener() {
     let options = ServerOptions {
         web_root: root.path().join("missing"),
         port: address.port(),
+        state_dir: None,
     };
     assert_eq!(
         RunningServer::start_cancellable(&options, &cancelled)
@@ -440,6 +455,82 @@ fn pre_cancelled_start_does_not_read_assets_or_open_a_listener() {
     );
     assert!(TcpStream::connect_timeout(&address, Duration::from_millis(200)).is_err());
     let _reused = TcpListener::bind(address).unwrap();
+}
+
+#[test]
+fn configured_state_lock_lives_until_server_shutdown() {
+    let web = dist();
+    let scratch = tempfile::tempdir().unwrap();
+    let state_root = scratch.path().join("state");
+    let options = ServerOptions {
+        web_root: web.path().to_owned(),
+        port: 0,
+        state_dir: Some(state_root.clone()),
+    };
+    let mut server = RunningServer::start(&options).unwrap();
+    assert!(server.settings().is_some());
+    assert_eq!(request(&server, "GET", "/healthz").status, 200);
+    assert!(matches!(
+        SettingsStore::open(&state_root, Authentication::Local, None),
+        Err(SettingsError::StorageBusy)
+    ));
+    server.shutdown();
+    assert!(server.settings().is_none());
+    assert!(SettingsStore::open(&state_root, Authentication::Local, None).is_ok());
+}
+
+#[test]
+fn state_path_inside_web_root_is_refused_before_creating_any_files() {
+    let web = dist();
+    let mut options = ServerOptions {
+        web_root: web.path().to_owned(),
+        port: 0,
+        state_dir: Some(web.path().join("assets/private")),
+    };
+    assert!(matches!(
+        RunningServer::start(&options),
+        Err(ServerError::Settings(SettingsError::InvalidStorage))
+    ));
+    assert!(!options.state_dir.as_ref().unwrap().exists());
+    options.state_dir = Some(web.path().join("assets"));
+    assert!(matches!(
+        RunningServer::start(&options),
+        Err(ServerError::Settings(SettingsError::InvalidStorage))
+    ));
+    assert!(!web.path().join("assets/settings.lock").exists());
+}
+
+#[test]
+fn native_server_refuses_invalid_state_key_without_logging_its_input() {
+    let web = dist();
+    let scratch = tempfile::tempdir().unwrap();
+    let root = scratch.path().join("state");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ts5250-server"))
+        .arg("--web-root")
+        .arg(web.path())
+        .arg("--state-dir")
+        .arg(&root)
+        .env("TS5250_STATE_KEY", "synthetic-invalid-key")
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while child.try_wait().unwrap().is_none() {
+        if Instant::now() >= deadline {
+            child.kill().unwrap();
+            child.wait().unwrap();
+            panic!("invalid settings key did not stop startup");
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let output = child.wait_with_output().unwrap();
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    let diagnostic = String::from_utf8(output.stderr).unwrap();
+    assert!(diagnostic.contains("invalid_key"));
+    assert!(!diagnostic.contains("synthetic-invalid-key"));
+    assert!(!root.exists());
 }
 
 #[test]
@@ -454,6 +545,9 @@ fn common_parser_rejects_unknown_duplicate_missing_and_invalid_options() {
         vec!["--web-root", "x", "--port", "+1"],
         vec!["--web-root", "x", "--port", "1", "--port", "2"],
         vec!["--web-root", "x", "--web-root", "y"],
+        vec!["--web-root", "x", "--state-dir"],
+        vec!["--web-root", "x", "--state-dir", "--smoke-test"],
+        vec!["--web-root", "x", "--state-dir", "a", "--state-dir", "b"],
         vec!["--web-root", "x", "--smoke-test", "--smoke-test"],
     ] {
         assert!(
@@ -462,11 +556,24 @@ fn common_parser_rejects_unknown_duplicate_missing_and_invalid_options() {
         );
     }
     let parsed = arguments::parse(
-        ["--web-root", "x", "--port", "65535", "--smoke-test"].map(OsString::from),
+        [
+            "--web-root",
+            "x",
+            "--port",
+            "65535",
+            "--smoke-test",
+            "--state-dir",
+            "owned state",
+        ]
+        .map(OsString::from),
         &["--smoke-test"],
     )
     .unwrap();
     assert_eq!(parsed.options.port, 65535);
+    assert_eq!(
+        parsed.options.state_dir.as_deref(),
+        Some(Path::new("owned state"))
+    );
     assert_eq!(parsed.options.web_root, Path::new("x"));
     assert!(parsed.switches.contains("--smoke-test"));
     assert_eq!(
@@ -512,7 +619,8 @@ fn generic_utf8_html_needs_no_framework_marker_and_invalid_roots_are_rejected() 
         assert_eq!(
             RunningServer::start(&ServerOptions {
                 web_root: root.path().to_owned(),
-                port: 0
+                port: 0,
+                state_dir: None,
             })
             .err()
             .unwrap(),

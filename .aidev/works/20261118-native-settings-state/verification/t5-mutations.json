@@ -1,0 +1,14 @@
+[
+  {
+    "mutation": "permit_state_in_web_directory",
+    "test": "state_path_inside_web_root_is_refused_before_creating_any_files",
+    "test_failed": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "retain_lock_after_shutdown",
+    "test": "configured_state_lock_lives_until_server_shutdown",
+    "test_failed": true,
+    "source_restored": true
+  }
+]

@@ -175,7 +175,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let input: Vec<_> = std::env::args_os().skip(1).collect();
     if input.len() == 1 && (input[0] == "--help" || input[0] == "-h") {
         println!(
-            "使用法: ts5250-desktop --web-root <web-directory> [--port <0..65535>] [--smoke-test]"
+            "使用法: ts5250-desktop --web-root <web-directory> [--port <0..65535>] [--state-dir <directory>] [--smoke-test]"
         );
         return Ok(());
     }

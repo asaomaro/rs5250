@@ -14,6 +14,7 @@ pub fn parse(
 ) -> Result<ParsedArguments, &'static str> {
     let mut input = input.into_iter();
     let mut web_root = None;
+    let mut state_dir = None;
     let mut port = None;
     let mut enabled = BTreeSet::new();
     while let Some(flag) = input.next() {
@@ -24,6 +25,13 @@ pub fn parse(
                     return Err("静的資産の指定がありません");
                 }
                 web_root = Some(PathBuf::from(value));
+            }
+            Some("--state-dir") if state_dir.is_none() => {
+                let value = input.next().ok_or("設定の保存先を指定してください")?;
+                if value.is_empty() || value.to_str().is_some_and(|s| s.starts_with("--")) {
+                    return Err("設定の保存先を指定してください");
+                }
+                state_dir = Some(PathBuf::from(value));
             }
             Some("--port") if port.is_none() => {
                 let value = input.next().ok_or("ポートの指定がありません")?;
@@ -46,6 +54,7 @@ pub fn parse(
         options: ServerOptions {
             web_root: web_root.ok_or("--web-rootを指定してください")?,
             port: port.unwrap_or(0),
+            state_dir,
         },
         switches: enabled,
     })
