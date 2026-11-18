@@ -12,6 +12,7 @@ mod frame;
 pub mod input;
 pub mod limits;
 mod projection;
+pub mod query_reply;
 mod reply;
 mod saved;
 mod text;

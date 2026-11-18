@@ -235,7 +235,6 @@ fn query_variants_and_defined_no_reply_controls_are_distinct() {
     }
     for query in [
         vec![0, 4, 0xd9, 0x70],
-        vec![0, 6, 0xd9, 0x72, 128, 0],
         vec![0, 4, 0xd9, 0x73],
         vec![0, 4, 0xda, 0x71],
     ] {

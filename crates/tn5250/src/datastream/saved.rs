@@ -945,7 +945,19 @@ mod query_facts {
             let result =
                 state.apply_record(&build_record(2, &body, RecordOptions::default()).unwrap());
             if row["sense_code"] != 0 {
-                assert!(result.is_err());
+                let applied = result.unwrap();
+                let [Effect::SendRecord(reply)] = applied.effects.as_ref() else {
+                    panic!("compound effect in a single negative reply case");
+                };
+                let parsed = crate::protocol::gds::parse_record(reply.as_slice()).unwrap();
+                assert!(parsed.flags.err);
+                assert_eq!(parsed.opcode, 0);
+                assert_eq!(
+                    u32::from_be_bytes(parsed.data.try_into().unwrap()),
+                    row["sense_code"].as_u64().unwrap() as u32
+                );
+                assert_eq!(state.frame.controls.pending_read, 0);
+                assert!(!state.frame.controls.read_pending);
                 counts[2] += 1;
                 continue;
             }

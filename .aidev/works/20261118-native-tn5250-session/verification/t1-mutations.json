@@ -1,0 +1,20 @@
+[
+  {
+    "mutation": "omit_eor_from_declared_length",
+    "exit": 101,
+    "regression_failed": true,
+    "restored": true
+  },
+  {
+    "mutation": "continue_after_sense",
+    "exit": 101,
+    "regression_failed": true,
+    "restored": true
+  },
+  {
+    "mutation": "ignore_reply_budget",
+    "exit": 101,
+    "regression_failed": true,
+    "restored": true
+  }
+]

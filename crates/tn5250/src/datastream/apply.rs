@@ -98,7 +98,7 @@ impl Run<'_> {
             }
             if matches!(command, 2 | 3 | 0x12 | 0x13 | 0xf3) {
                 self.saved_command(command, reader)?;
-                if self.save_only {
+                if self.save_only || self.effects.has_sense() {
                     return Ok(None);
                 }
             } else if command == 0x11 {
@@ -291,15 +291,14 @@ impl Run<'_> {
                     0x72 => {
                         if length == 6 {
                             if data[2] & 0x80 != 0 {
-                                return Err(DisplayError::UnsupportedFeature(
-                                    UnsupportedFeature::Command,
-                                ));
-                            }
-                            Some(if data[2] & 0x40 != 0 && data[3] == 0 {
-                                QueryKind::Unicode
+                                // ACS DS5250::processWSF rejects a reply-shaped query with sense.
+                                self.effects.defer_sense(0x1005_0112);
+                                None
+                            } else if data[2] & 0x40 != 0 && data[3] == 0 {
+                                Some(QueryKind::Unicode)
                             } else {
-                                QueryKind::CharsetSummary
-                            })
+                                Some(QueryKind::CharsetSummary)
+                            }
                         } else {
                             // DS5250 query72 only replies for length six; other complete lengths still clear READ (F55).
                             None
@@ -660,6 +659,7 @@ impl DisplayState {
                     &mut effects,
                 )?;
             }
+            effects.finish_sense(&self.limits, &mut ledger)?;
         }
         if blocked.is_none() {
             super::text::translate(&mut frame, self.config.ccsid, &mut ledger)?;

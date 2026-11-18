@@ -10,8 +10,8 @@
 
 ## タスク
 
-- [ ] T1: ACSの能力返信を生成し、D9/72の特定の負返信とレコード残りの打ち切りをpure処理に加える
-      対象: `crates/tn5250/src/protocol/`、`datastream/apply.rs`、`tests/display_saved.rs`、`tests/data/display-query.json` — research F4/F8/F9、design「照会と認証」
+- [x] T1: ACSの能力返信を生成し、D9/72の特定の負返信とレコード残りの打ち切りをpure処理に加える
+      対象: `crates/tn5250/src/datastream/{apply,effects,query_reply,saved}.rs`、`tests/{display_saved,session_query}.rs`、`tests/data/session-query-replies.txt` — research F4/F8/F9、design「照会と認証」
       依存: なし
       AC: AC1, AC3, AC4
 - [ ] T2: Telnetモード変更をbatch順に渡し、READ待機AIDの発生・書込対象・消滅をpure ownerから識別できるようにする
