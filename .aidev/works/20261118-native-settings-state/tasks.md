@@ -38,3 +38,7 @@ LinuxとWindowsのネイティブビルドで、合成入力と各OSの一時デ
       対象: `README.md`、新規 `docs/reference/native-settings-state.md`、`.aidev/config.yml`、`scripts/native-smoke.py`、`scripts/windows-smoke.ps1` — research A2/A4、design「受け入れ基準との対応」
       依存: T5
       AC: AC1, AC4, AC5
+- [x] T7: Windowsの正式Clippyで検出したディレクトリー作成のOS差を修正する
+      対象: `crates/server/src/settings/disk.rs` — 正式ラウンド1の失敗の証跡、research F4/F5
+      依存: T2, T6
+      AC: AC1, AC5

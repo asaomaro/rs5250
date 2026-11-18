@@ -44,13 +44,14 @@ impl DocumentName {
 impl Disk {
     pub(super) fn open(root: &Path) -> Result<Self, SettingsError> {
         let root = std::path::absolute(root).map_err(unavailable)?;
-        let mut builder = fs::DirBuilder::new();
         #[cfg(unix)]
-        {
+        let created = {
             use std::os::unix::fs::DirBuilderExt;
-            builder.mode(0o700);
-        }
-        match builder.create(&root) {
+            fs::DirBuilder::new().mode(0o700).create(&root)
+        };
+        #[cfg(not(unix))]
+        let created = fs::create_dir(&root);
+        match created {
             Ok(()) => {}
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
             Err(_) => return Err(SettingsError::StorageUnavailable),

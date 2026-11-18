@@ -35,3 +35,24 @@ Linuxのserver・desktop全ターゲット29件、Windowsネイティブ28件が
 Linuxは専用Xvfbでaidev smokeの8コマンドが通過し、Windowsネイティブの起動確認は5ケースが通過しました。両OSともNode.jsをPATHから外し、単独サーバーとTauriの成功3ケースは別々の合成保存先を実際に使用しました。Windowsでは親に設定した試験用の無効な鍵を引き継がないことも確認しました。Windows単独サーバーの停止はこの手順では強制、Tauriは正常です。
 
 公開手順と対象範囲をREADMEと参照文書に反映し、独立点検は指摘0件でした。証跡は `verification/t6-linux.json` と `verification/t6-windows.json` です。
+
+## 正式ラウンド1の失敗の証跡
+
+Windowsネイティブのworkspace Clippyで、Unixの権限設定に使う変更可能な変数がWindowsでは不要と判定されました。Windowsのテスト自体はdefaultとclientとも成功しています。Clippyの終了コード101を受けてcodingに戻します。
+
+```text
+error: variable does not need to be mutable
+  --> crates\server\src\settings\disk.rs:47:13
+   |
+47 |         let mut builder = fs::DirBuilder::new();
+   |             ----^^^^^^^
+   |
+   |             help: remove this `mut`
+   |
+   = note: `-D unused-mut` implied by `-D warnings`
+   = help: to override `-D warnings` add `#[allow(unused_mut)]`
+```
+
+## T7. Windowsの静的検査修正
+
+Linuxのserver全ターゲット28件と対象Clippy、Windowsネイティブのworkspace client Clippyが成功しました。Unixの権限指定とWindowsの既存ACLを継承する作成方法を各分岐で維持しました。
