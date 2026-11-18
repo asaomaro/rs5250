@@ -1,0 +1,95 @@
+{
+  "scope": "root applied one source mutation at a time; each failed a runtime assertion; exact original bytes restored in finally and final normal matrix rerun",
+  "mutations": [
+    {
+      "mutation": "omit_outbound_physical_frame",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_inbound_physical_frame",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "drop_unknown_parameter_validation",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "drop_short_sqlca_validation",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "reject_known_set_warning",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "use_requested_diagnostic_codec",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_final_parser_validation",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_precision63_version_gate",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_superextended_version_gate",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_effective_frame_lowering",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "reset_retrieve_deadline",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_modern_boolean_support",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "incorrect_rdb_ccsid",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "unknown_cleanup_marked_acknowledged",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "ignore_later_negative_sqlca",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_sql_reply_id_admission",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_sql_template_admission",
+      "exit": 101,
+      "runtime_test_failed": true
+    },
+    {
+      "mutation": "omit_final_parser_date_policy",
+      "exit": 101,
+      "runtime_test_failed": true
+    }
+  ]
+}

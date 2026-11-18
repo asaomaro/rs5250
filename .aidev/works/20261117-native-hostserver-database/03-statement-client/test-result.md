@@ -1,6 +1,6 @@
 # 検証記録: statement client
 
-子全体の正式testは未実施。以下はcoding T1〜T3の通常検証で、親のnative SQL実機/Windows GUI統合を代替しない。
+子全体の正式testは未実施。以下はcoding T1〜T4の通常検証で、親のnative SQL実機/Windows GUI統合を代替しない。
 
 ## T1: 検証済み返信の明示共有
 
@@ -33,7 +33,7 @@ R1 should2はexpanded/index容量のoracleと初回handle課金oracleを補強�
 
 ## 未検証の穴
 
-T4〜T8未実装。Database open/属性/statement/結果/cleanup、native SQL実機、LOB remote能力/stream、transaction/取消、SQL probe/harnessはこの結果の範囲外。Windows GUIは入力desktopがscreen_saverであり保留。Linux/Windowsのcompiled試験成功をGUI/native input成功へしない。mac実機なし、TLS実ホスト/IME/clipboard/実印刷/長時間も未確認。既存program/親の保留を完了へしない。
+T5〜T8未実装。statement/結果/cleanupの結線、Database open/属性を含むnative SQL実機、LOB remote能力/stream、transaction/取消、SQL probe/harnessはこの結果の範囲外。Windows GUIは入力desktopがscreen_saverであり保留。Linux/Windowsのcompiled試験成功をGUI/native input成功へしない。mac実機なし、TLS実ホスト/IME/clipboard/実印刷/長時間も未確認。既存program/親の保留を完了へしない。
 
 ## T2: 接続identity・消費handoff・options・絶対期限
 
@@ -79,3 +79,28 @@ R2は指摘0。R2後にrootがtest oracleだけを強化し、固定6lease/Regis
 同じscopeで実StatementRequestのencode・frame admission・返信metadata parse・columns適用まで通り、単独段階は上限以下でも合算が上限を越えると拒否される。満杯Limit/重複Busyの反復もsession workを消費し、上限後は走査できない。これはpure/owned fixtureでSQL実機成功ではない。
 
 公開Database::open/属性往復の全体予算、statement prepare/execute/fetch/cleanup結線はT4以降。private Registry constructorの単独initialization合格を公開open全体の予算へ補完しない。具体的API/初期構築の結線・counter返却・remote stateの申し送りはregistry-handoff.md。RDB/Phaseの対資産、LOB/transaction/取消、SQL probe/live、Windows GUI/親統合は引き続き未確認又は後続scope。
+
+
+## T4: Database open・属性2往復・事前課金共通I/O
+
+同じ最終snapshotのLinux/native Windows MSVCで以下が成功。各行failed0/ignored0。
+
+|検証|Linux|Windows native|
+|---|---:|---:|
+|hostserver default all-targets|540 / 60 binaries|540 / 60 binaries|
+|hostserver client all-targets|734 / 62 binaries|734 / 62 binaries|
+|hostserver pure docs|49|49|
+|hostserver client-feature docs|63|63|
+|compiled client all-targets Node無し|734 / 62 binaries|734 / 62 binaries|
+
+client examples build、client/all-targets Clippy（warnings拒否）、全stage完了後のrepository fmt checkも成功。対資産Python contractの合成child試験はLinux/native Windows Pythonとも21件成功。receiptはverification/t4-linux.json / t4-windows.jsonとt4-python.json。pure Source属性2freshはt4-source-attributes-pure.jsonと親research F61。
+
+初回unit113と通常default540/client732は成功したがClippyがprecedence4/drop_non_drop2で失敗した。R1 should2の不足は後方negative full SQLCAとSQL固定headerのbody前admission回帰を追加し、lintを括弧/lexicalscopeへ修正。修正unit115成功、R2指摘0。初稿結果は最終matrixへ加算していない。
+
+rootの18意味変異は全てruntime assertion failureで捕捉し、元source bytesへ完全復元した後に上表を実行した（verification/t4-mutations.json）。physical送受信frame課金、未知CP/短SQLCA、既知warning、server診断CCSID、final parser/oldVRM/SuperExtended gates、effective frame cap、2往復絶対期限、modern Boolean/RDB CCSID、remote cleanup未知、後方negative SQLCA、SQL reply ID/template/date政策が対象。compile failureや単なる非zeroを捕捉へ数えていない。
+
+変異初回はRDB anchorが2箇所で実行前assert停止。修正後にrequested CCSIDへの置換がSQLCA無しの成功fixtureでは未捕捉となり、そのrunを合格に数えず復元した。既存R1追加のfull SQLCA fixtureへselectorを変更するとruntime failureで捕捉できた。新規検証を捏造せずD18に経緯を記録した。
+
+通常回帰ではinitとset/retrieveの合算work−1、4physical frameを同一operationで数える上限、body無しの不正prefix、partial write/await中dropの実peer閉鎖、未知failureのClosed/cleanup Unknown、最終request deliveryと先行成功往復数の分離を確認した。server CCSID37とrequested1208を異なる値とし、attrs/診断をcopy無し共有ownerで保持する。RDBは明示canonical入力だけで既定を推測しない。explicit RLE reply policyは両要求へ事前encodeされる。
+
+これは合成bytes/owned loopbackの単独範囲で、実ホストSQL成功ではない。public prepare/execute/fetch/cleanupはT5〜T8、LOB/tx/cancel/probe/liveと親統合は後続。Windows input desktopはreadonly再観測でscreen_saver、GUI合格は未確認のまま保持する。F59のremote Unknownを本pure試験で解消しない。申し送りはregistry-handoff.mdのT4更新。

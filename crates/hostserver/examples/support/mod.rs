@@ -369,6 +369,9 @@ pub(super) fn phase_name(phase: Phase) -> &'static str {
         Phase::Seed => "seed",
         Phase::Authenticate => "authenticate",
         Phase::Exchange => "exchange",
+        Phase::DatabaseOpen => "database_open",
+        Phase::DatabaseAttributes => "database_attributes",
+        Phase::DatabaseExchange => "database_exchange",
         Phase::CommandAttributes => "command_attributes",
         Phase::Command => "command",
         Phase::Program => "program",
@@ -418,8 +421,8 @@ pub(super) fn count(value: &Value) -> Result<usize, ()> {
 }
 /// Bound every possible failure without using an arbitrary free-form error string.
 pub(super) fn maximum_failure() -> Value {
-    // Command consumers can fail during attribute exchange, whose closed label exceeds authenticate (child05 D3).
-    json!({"error":"unsupported_capability","phase":"command_attributes","delivery":"reply_received","closed":true,"host_return_code":u32::MAX})
+    // SQL attribute phase is the longest shared phase label; reserve its complete failure envelope.
+    json!({"error":"unsupported_capability","phase":"database_attributes","delivery":"reply_received","closed":true,"host_return_code":u32::MAX})
 }
 /// Publish into the already reserved worst-case storage; unexpected size growth is a local failure, never partial operation output.
 pub(super) fn encode(value: &Value, mut storage: Vec<u8>) -> Result<Vec<u8>, ()> {
@@ -543,6 +546,9 @@ mod tests {
             Phase::Seed,
             Phase::Authenticate,
             Phase::Exchange,
+            Phase::DatabaseOpen,
+            Phase::DatabaseAttributes,
+            Phase::DatabaseExchange,
             Phase::CommandAttributes,
             Phase::Command,
             Phase::Program,

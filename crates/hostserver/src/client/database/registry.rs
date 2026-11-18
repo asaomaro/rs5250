@@ -649,19 +649,31 @@ pub(super) struct Resources {
     affinity: WorkAffinity,
     limits: DatabaseLimits,
 }
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "20261117-native-hostserver-database/03-statement-client T4 constructs Registry"
-    )
-)]
 impl Registry {
-    /// Charge fixed headers, identity and all actual capacities to a single initialization operation.
+    /// Pure registry fixtures still exercise exactly one initialization scope.
+    #[cfg(test)]
     pub(super) fn new(ledger: RetainedLedger, session: &mut WorkBudget) -> Result<Self> {
         let affinity = session.affinity();
         let mut control = session.execution();
-        let mut work = control.operation(session)?;
+        let pending = {
+            let mut work = control.operation(session)?;
+            RegistryPending::initialize(ledger, affinity, &mut work)?
+        };
+        Ok(pending.install(control))
+    }
+}
+/// Initialization borrows the caller's one open operation; its control counter is installed last.
+pub(super) struct RegistryPending {
+    registry: Registry,
+}
+impl RegistryPending {
+    /// Allocate registry storage under the same budget used for every open exchange.
+    pub(super) fn initialize(
+        ledger: RetainedLedger,
+        affinity: WorkAffinity,
+        work: &mut OperationWork<'_>,
+    ) -> Result<Self> {
+        work.check_affinity(&affinity)?;
         let limits = work.limits().clone();
         if ledger.capacity_limit() != limits.get(Resource::RetainedBytes) {
             return Err(Kind::WrongOwner.into());
@@ -670,12 +682,12 @@ impl Registry {
             .checked_add(2 * size_of::<usize>())
             .ok_or(Kind::Overflow)?;
         charge(
-            &mut work,
-            size_of::<Self>()
+            work,
+            size_of::<Registry>()
                 .checked_add(identity_bytes)
                 .ok_or(Kind::Overflow)?,
         )?;
-        let lease = ledger.lease(size_of::<Self>(), 1)?;
+        let lease = ledger.lease(size_of::<Registry>(), 1)?;
         let identity_lease = ledger.lease(identity_bytes, 1)?;
         let identity = Arc::new(Identity {
             unusable: AtomicBool::new(false),
@@ -685,40 +697,50 @@ impl Registry {
             usize::try_from(limits.get(Resource::Statements)).map_err(|_| Kind::Overflow)?;
         let result_count =
             usize::try_from(limits.get(Resource::Results)).map_err(|_| Kind::Overflow)?;
-        let statements = Slots::new(statement_count, &ledger, &mut work)?;
-        let executions = Slots::new(statement_count, &ledger, &mut work)?;
-        let results = Slots::new(result_count, &ledger, &mut work)?;
+        let statements = Slots::new(statement_count, &ledger, work)?;
+        let executions = Slots::new(statement_count, &ledger, work)?;
+        let results = Slots::new(result_count, &ledger, work)?;
         let execution_counters = ExecutionCounters::new(
             statement_count,
             identity.clone(),
             affinity.clone(),
             &ledger,
-            &mut work,
+            work,
         )?;
         if ledger.used()?.0 > limits.get(Resource::RetainedBytes) {
             return Err(Kind::Limit.into());
         }
         Ok(Self {
-            resources: Resources {
-                statements,
-                executions,
-                results,
-                identity: identity.clone(),
-                ledger,
-                affinity,
-                limits,
-            },
-            counters: Counters {
-                control: ControlCounter {
-                    value: Some(control),
-                    identity,
+            registry: Registry {
+                resources: Resources {
+                    statements,
+                    executions,
+                    results,
+                    identity: identity.clone(),
+                    ledger,
+                    affinity,
+                    limits,
                 },
-                executions: execution_counters,
+                counters: Counters {
+                    control: ControlCounter {
+                        value: None,
+                        identity,
+                    },
+                    executions: execution_counters,
+                },
+                _lease: lease,
             },
-            _lease: lease,
         })
     }
 }
+impl RegistryPending {
+    /// Preserve the already charged counter after its one initialization/open operation ends.
+    pub(super) fn install(mut self, control: ExecutionWork) -> Registry {
+        self.registry.counters.control.value = Some(control);
+        self.registry
+    }
+}
+
 #[cfg_attr(
     not(test),
     expect(

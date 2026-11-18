@@ -55,6 +55,54 @@ impl FramedConnection {
             }
         }
     }
+    /// Abort consumes the actual socket even when admission fails before an exchange takes it.
+    pub(crate) fn abort(&mut self) {
+        self.stream.take();
+    }
+    /// Keep the charged SQL owner alive through its write, binding without a payload copy.
+    pub(crate) async fn begin_database(
+        &mut self,
+        mut request: crate::database::wire::OwnedRequest,
+        work: &mut crate::database::limits::OperationWork<'_>,
+        deadline: Deadline,
+        phase: Phase,
+    ) -> Result<Exchange<'_>, super::database::exchange::ExchangeError> {
+        use super::database::exchange::ExchangeError;
+        let admission = (|| -> Result<u32, ExchangeError> {
+            deadline.check(phase, Delivery::NotSent)?;
+            let correlation = self.next;
+            let next = correlation
+                .checked_add(1)
+                .ok_or_else(|| ClientError::new(K::Limit, phase, Delivery::NotSent))?;
+            let correlation = std::num::NonZeroU32::new(correlation)
+                .ok_or_else(|| ClientError::new(K::Limit, phase, Delivery::NotSent))?;
+            request.bind_correlation(correlation, work)?;
+            work.frame(request.expose().len())?;
+            self.next = next;
+            Ok(correlation.get())
+        })();
+        let correlation = match admission {
+            Ok(correlation) => correlation,
+            Err(error) => {
+                self.abort();
+                return Err(error);
+            }
+        };
+        let mut stream = self
+            .stream
+            .take()
+            .ok_or_else(|| ClientError::new(K::Closed, phase, Delivery::NotSent))?;
+        frame::send_bytes(&mut stream, request.expose(), self.limits, deadline, phase).await?;
+        drop(request);
+        Ok(Exchange {
+            owner: self,
+            stream: Some(stream),
+            correlation,
+            deadline,
+            phase,
+            budget: Budget::new(),
+        })
+    }
     /// Test only: place the existing counter at a checked boundary without changing production construction.
     #[cfg(test)]
     pub(crate) fn test_set_next_correlation(&mut self, next: u32) {
@@ -224,13 +272,6 @@ impl Connection {
         })
     }
     /// Transfer a Database socket once; invalid service or cap consumes it without a wire cleanup attempt.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "20261117-native-hostserver-database/03-statement-client T4 receives the handoff"
-        )
-    )]
     pub(crate) fn into_database_parts(
         mut self,
         requested_frame_cap: usize,
@@ -291,61 +332,12 @@ impl std::fmt::Debug for CommandParts {
 
 /// Database-only consuming handoff; the context carries identity without configuration or credentials.
 pub(crate) struct DatabaseParts {
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "20261117-native-hostserver-database/03-statement-client T4 receives this asset"
-        )
-    )]
     pub(crate) framed: FramedConnection,
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "20261117-native-hostserver-database/03-statement-client T4 receives this asset"
-        )
-    )]
     pub(crate) authenticated_version: u32,
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "20261117-native-hostserver-database/03-statement-client T4 receives this asset"
-        )
-    )]
     pub(crate) metadata: crate::handshake::StartServiceReply,
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "20261117-native-hostserver-database/03-statement-client T4 receives this asset"
-        )
-    )]
     pub(crate) peer: std::net::IpAddr,
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "20261117-native-hostserver-database/03-statement-client T4 receives this asset"
-        )
-    )]
     pub(crate) close_timeout: std::time::Duration,
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "20261117-native-hostserver-database/03-statement-client T4 receives this asset"
-        )
-    )]
     pub(crate) effective_frame_cap: usize,
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "20261117-native-hostserver-database/03-statement-client T4 receives this asset"
-        )
-    )]
     pub(crate) context: std::sync::Arc<super::PreparedContext>,
 }
 impl std::fmt::Debug for DatabaseParts {
@@ -387,6 +379,50 @@ impl Exchange<'_> {
         .await?;
         self.stream = Some(stream);
         Ok(frame)
+    }
+    /// SQL receives directly into one charged backing after physical-header and work admission.
+    pub(crate) async fn next_database_frame(
+        &mut self,
+        ledger: &crate::database::limits::RetainedLedger,
+        work: &mut crate::database::limits::OperationWork<'_>,
+    ) -> Result<crate::database::cell::RawRegion, super::database::exchange::ExchangeError> {
+        use super::database::exchange::ExchangeError;
+        use crate::database::{
+            cell::{RawBackingKind, RawRegionBuilder},
+            error::DatabaseErrorKind,
+        };
+        let mut stream = self
+            .stream
+            .take()
+            .ok_or_else(|| ClientError::new(K::Closed, self.phase, Delivery::PossiblySent))?;
+        let raw = frame::receive_with(
+            &mut stream,
+            frame::Expectation {
+                server: self.owner.server,
+                correlation: self.correlation,
+                phase: self.phase,
+            },
+            self.owner.limits,
+            &mut self.budget,
+            self.deadline,
+            |length, header| -> Result<RawRegionBuilder, ExchangeError> {
+                work.frame(length)?;
+                if header.request_id() != 0x2800 || header.template_length() != 20 || length < 40 {
+                    return Err(ExchangeError::Local(
+                        DatabaseErrorKind::UnexpectedReply.into(),
+                    ));
+                }
+                Ok(RawRegionBuilder::new(
+                    RawBackingKind::Frame,
+                    length,
+                    ledger,
+                    work,
+                )?)
+            },
+        )
+        .await?;
+        self.stream = Some(stream);
+        Ok(raw)
     }
     /// Only a service that has interpreted its complete reply may return the socket for another request.
     pub(crate) fn finish(mut self) -> Result<(), ClientError> {

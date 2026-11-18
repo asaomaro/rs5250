@@ -40,7 +40,7 @@ rootの意味変異はsource固定時に一件ずつ実行・復元し、runtime
       対象: 新規`client/database/registry.rs`、`client/database/{mod,statement,result}.rs`のtoken、`database/limits.rs::{RetainedLedger,RetentionLease,ExecutionWork}` — 親design client入口とtoken/architecture C5/C6、research F9/F30/F31/F33/F37
       依存: T2
       AC: AC1, AC2, AC5, AC6
-- [ ] T4: Database openと共通の事前encode/exchange/reply検査・意味error契約を結線する。set/retrieve attrs、ISO/precision63/extended/明示true-auto mode2、完全返信後finish、全往復期限・保持/workを適用し、未知失敗は閉鎖する
+- [x] T4: Database openと共通の事前encode/exchange/reply検査・意味error契約を結線する。set/retrieve attrs、ISO/precision63/extended/明示true-auto mode2、完全返信後finish、全往復期限・保持/workを適用し、未知失敗は閉鎖する
       対象: 新規`client/database/{mod,options,error,exchange}.rs`、`client/connection.rs::{FramedConnection,Exchange}`、`database/{attributes,wire,diagnostic,limits}.rs` — 親research A2/A3/F7/F8/F18/F27/F32/F37/F38、architecture C3/C5/C6
       依存: T1, T2, T3
       AC: AC1, AC2, AC5, AC6

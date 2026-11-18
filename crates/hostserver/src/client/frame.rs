@@ -48,9 +48,19 @@ pub(crate) async fn send(
     deadline: Deadline,
     phase: Phase,
 ) -> Result<(), ClientError> {
+    send_bytes(stream, bytes.expose(), limits, deadline, phase).await
+}
+/// The same framing checks serve charged SQL request owners without copying their secret bytes.
+pub(crate) async fn send_bytes(
+    stream: &mut Stream,
+    bytes: &[u8],
+    limits: WireLimits,
+    deadline: Deadline,
+    phase: Phase,
+) -> Result<(), ClientError> {
     deadline.check(phase, Delivery::NotSent)?;
-    let header = Header::decode_prefix(bytes.expose(), limits)
-        .map_err(|e| codec(e, phase, Delivery::NotSent))?;
+    let header =
+        Header::decode_prefix(bytes, limits).map_err(|e| codec(e, phase, Delivery::NotSent))?;
     if usize::try_from(header.total_length()).ok() != Some(bytes.len()) {
         return Err(ClientError::new(K::InvalidFrame, phase, Delivery::NotSent));
     }
@@ -60,7 +70,7 @@ pub(crate) async fn send(
         .run(phase, Delivery::NotSent, async {
             attempted = true;
             stream
-                .write_all(bytes.expose())
+                .write_all(bytes)
                 .await
                 .map_err(|e| io_error(e, phase, Delivery::PossiblySent))?;
             stream
@@ -78,6 +88,7 @@ pub(crate) async fn send(
     })
 }
 /// Expected numeric identity belongs to the current exchange, without carrying a peer or payload.
+#[derive(Clone, Copy)]
 pub(crate) struct Expectation {
     pub(crate) server: u16,
     pub(crate) correlation: u32,
@@ -91,12 +102,55 @@ pub(crate) async fn receive(
     budget: &mut Budget,
     deadline: Deadline,
 ) -> Result<SecretBytes, ClientError> {
+    receive_with(
+        stream,
+        expected,
+        limits,
+        budget,
+        deadline,
+        |length, _header| {
+            let mut storage = Zeroizing::new(Vec::new());
+            storage.try_reserve_exact(length).map_err(|_| {
+                ClientError::new(K::Allocation, expected.phase, Delivery::PossiblySent)
+            })?;
+            storage.resize(length, 0);
+            Ok(SecretFrame(storage))
+        },
+    )
+    .await
+}
+/// Sealed receive storage is admitted before transport writes its body.
+pub(crate) trait FrameBuffer {
+    type Output;
+    fn bytes_mut(&mut self) -> &mut [u8];
+    fn finish(self) -> Self::Output;
+}
+struct SecretFrame(Zeroizing<Vec<u8>>);
+impl FrameBuffer for SecretFrame {
+    type Output = SecretBytes;
+    fn bytes_mut(&mut self) -> &mut [u8] {
+        &mut self.0
+    }
+    fn finish(mut self) -> SecretBytes {
+        SecretBytes::new(std::mem::take(&mut *self.0))
+    }
+}
+/// Header validation and transport bounds are shared; the service admits its own buffer/work.
+/// An admission error retains its typed service classification and never reads a body.
+pub(crate) async fn receive_with<B: FrameBuffer, E: From<ClientError>>(
+    stream: &mut Stream,
+    expected: Expectation,
+    limits: WireLimits,
+    budget: &mut Budget,
+    deadline: Deadline,
+    allocate: impl FnOnce(usize, &Header) -> Result<B, E>,
+) -> Result<B::Output, E> {
     let Expectation {
         server,
         correlation,
         phase,
     } = expected;
-    deadline
+    let (header, length, decoded) = deadline
         .run(phase, Delivery::PossiblySent, async {
             let mut header = Zeroizing::new([0u8; 20]);
             stream
@@ -119,23 +173,33 @@ pub(crate) async fn receive(
                     Delivery::PossiblySent,
                 ));
             }
-            let len = usize::try_from(decoded.total_length())
+            let length = usize::try_from(decoded.total_length())
                 .map_err(|_| ClientError::new(K::Limit, phase, Delivery::PossiblySent))?;
-            budget.receive(len, phase, Delivery::PossiblySent)?;
-            let mut bytes = Zeroizing::new(Vec::new());
-            bytes
-                .try_reserve_exact(len)
-                .map_err(|_| ClientError::new(K::Allocation, phase, Delivery::PossiblySent))?;
-            bytes.extend_from_slice(&header[..]);
-            bytes.resize(len, 0);
-            stream
-                .read_exact(&mut bytes[20..])
-                .await
-                .map_err(|e| io_error(e, phase, Delivery::PossiblySent))?;
-            deadline.check(phase, Delivery::PossiblySent)?;
-            Ok(SecretBytes::new(std::mem::take(&mut *bytes)))
+            budget.receive(length, phase, Delivery::PossiblySent)?;
+            Ok((header, length, decoded))
         })
         .await
+        .map_err(E::from)?;
+    let mut storage = allocate(length, &decoded)?;
+    if storage.bytes_mut().len() != length {
+        return Err(E::from(ClientError::new(
+            K::InvalidFrame,
+            phase,
+            Delivery::PossiblySent,
+        )));
+    }
+    storage.bytes_mut()[..20].copy_from_slice(&header[..]);
+    deadline
+        .run(phase, Delivery::PossiblySent, async {
+            stream
+                .read_exact(&mut storage.bytes_mut()[20..])
+                .await
+                .map_err(|e| io_error(e, phase, Delivery::PossiblySent))?;
+            deadline.check(phase, Delivery::PossiblySent)
+        })
+        .await
+        .map_err(E::from)?;
+    Ok(storage.finish())
 }
 
 #[cfg(test)]

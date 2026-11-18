@@ -15,7 +15,7 @@ use ts5250_ebcdic::strict::{StrictCodec, StrictError};
 use zeroize::Zeroizing;
 
 const MAX_ATTRIBUTES: usize = 16;
-const ATTRIBUTE_BYTES: usize = 16;
+const ATTRIBUTE_BYTES: usize = 20;
 const SERVER_ATTRIBUTES: u16 = 0x3804;
 
 /// Pure wire target, without session identity or authority to use a remote resource.
@@ -72,11 +72,93 @@ impl DecimalLimits {
     }
 }
 
+/// Caller-supplied canonical RDB name. A fixed erased owner avoids a detached plaintext String.
+pub struct RelationalDatabaseName {
+    encoded: Zeroizing<[u8; 18]>,
+}
+impl RelationalDatabaseName {
+    /// Accept 1..18 printable uppercase ASCII bytes, rejecting lossy case conversion or truncation.
+    pub fn new(name: &str) -> Result<Self> {
+        if name.is_empty()
+            || name.len() > 18
+            || !name
+                .bytes()
+                .all(|byte| byte.is_ascii_graphic() && !byte.is_ascii_lowercase())
+        {
+            return Err(Kind::InvalidInput.into());
+        }
+        let mut encoded = Zeroizing::new([0x40; 18]);
+        let written = codec(37)?
+            .encode_into(name, &mut encoded[..])
+            .map_err(text_error)?;
+        if written != name.len() {
+            return Err(Kind::InvalidLength.into());
+        }
+        Ok(Self { encoded })
+    }
+}
+impl fmt::Debug for RelationalDatabaseName {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("RelationalDatabaseName { redacted }")
+    }
+}
+/// Only implemented native capabilities are advertised; there is no raw capability-mask input.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ClientSupport {
+    true_auto: bool,
+    long_column: bool,
+    long_schema: bool,
+    multiple_sqlca: bool,
+    boolean: bool,
+}
+impl ClientSupport {
+    /// Derive the supported subset from the confirmed server version gates, without ROWID support.
+    pub fn for_version(version: Vrm) -> Self {
+        let version = (version.version, version.release, version.modification);
+        Self {
+            true_auto: version > (5, 2, 0),
+            long_column: version >= (5, 4, 0),
+            long_schema: version >= (7, 1, 0),
+            multiple_sqlca: version >= (7, 1, 0),
+            boolean: version > (7, 4, 0),
+        }
+    }
+    /// Inspect support for mandatory true auto-commit.
+    pub const fn true_auto_commit(self) -> bool {
+        self.true_auto
+    }
+    /// Inspect the declared long-column-name capability.
+    pub const fn long_column_names(self) -> bool {
+        self.long_column
+    }
+    /// Inspect the declared long-schema-name capability.
+    pub const fn long_schema_names(self) -> bool {
+        self.long_schema
+    }
+    /// Inspect the declared ordered multiple-SQLCA capability.
+    pub const fn multiple_sqlca(self) -> bool {
+        self.multiple_sqlca
+    }
+    /// Inspect the declared native Boolean capability.
+    pub const fn boolean(self) -> bool {
+        self.boolean
+    }
+    /// One emitter keeps the single true-auto declaration and native subset on identical wire bits.
+    fn wire_bits(self) -> u32 {
+        (u32::from(self.true_auto) * 0x4000_0000)
+            | (u32::from(self.long_column) * 0x2000_0000)
+            | (u32::from(self.long_schema) * 0x1000_0000)
+            | (u32::from(self.multiple_sqlca) * 0x0200_0000)
+            | (u32::from(self.boolean) * 0x0400_0000)
+    }
+}
 /// Native supported attribute subset. ISO formats and true auto-commit support are explicit
 /// declarations, not a copy of unrelated Source capability bits or a compatibility profile.
 #[derive(Clone, Copy)]
 pub enum Attribute<'a> {
     ClientCcsid(u16),
+    RelationalDatabaseName(&'a RelationalDatabaseName),
+    ClientSupport(ClientSupport),
     ClientFunctionalLevel(&'a str),
     IsoDate,
     IsoTime,
@@ -253,8 +335,24 @@ fn encode_attribute(
             out[0] = if value { 0xE8 } else { 0xD5 };
             (0x3824, 1)
         }
+        Attribute::RelationalDatabaseName(name) => {
+            out[..2].copy_from_slice(&37u16.to_be_bytes());
+            out[2..20].copy_from_slice(&name.encoded[..]);
+            (0x3826, 20)
+        }
+        Attribute::ClientSupport(value) => {
+            out[..4].copy_from_slice(&value.wire_bits().to_be_bytes());
+            (0x3825, 4)
+        }
         Attribute::TrueAutoCommitSupport(value) => {
-            out[..4].copy_from_slice(&(if value { 0x4000_0000u32 } else { 0 }).to_be_bytes());
+            let support = ClientSupport {
+                true_auto: value,
+                long_column: false,
+                long_schema: false,
+                multiple_sqlca: false,
+                boolean: false,
+            };
+            out[..4].copy_from_slice(&support.wire_bits().to_be_bytes());
             (0x3825, 4)
         }
         Attribute::DecimalLimits(value) => {

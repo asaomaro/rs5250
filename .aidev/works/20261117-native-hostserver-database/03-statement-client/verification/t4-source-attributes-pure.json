@@ -1,0 +1,43 @@
+{
+  "scope": "root-only actual ACS-bundled JTOpen setter facts; two fresh JVMs; no sockets, no actual host identifiers or vendor source",
+  "runs": [
+    {
+      "run": 1,
+      "exit": 0,
+      "stderr_empty": true,
+      "facts": {
+        "scope": "source pure setter facts, no sockets",
+        "literal_oracles_passed": true,
+        "rdb_cp": 14374,
+        "rdb_payload_bytes": 20,
+        "rdb_ccsid": 37,
+        "rdb_name_bytes": 18,
+        "support_cp": 14373,
+        "support_payload_bytes": 4,
+        "native_subset_mask": 1174405120,
+        "frame_bytes": 76,
+        "modern_native_subset_mask": 1979711488,
+        "modern_frame_bytes": 50
+      }
+    },
+    {
+      "run": 2,
+      "exit": 0,
+      "stderr_empty": true,
+      "facts": {
+        "scope": "source pure setter facts, no sockets",
+        "literal_oracles_passed": true,
+        "rdb_cp": 14374,
+        "rdb_payload_bytes": 20,
+        "rdb_ccsid": 37,
+        "rdb_name_bytes": 18,
+        "support_cp": 14373,
+        "support_payload_bytes": 4,
+        "native_subset_mask": 1174405120,
+        "frame_bytes": 76,
+        "modern_native_subset_mask": 1979711488,
+        "modern_frame_bytes": 50
+      }
+    }
+  ]
+}

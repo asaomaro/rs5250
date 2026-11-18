@@ -1,0 +1,192 @@
+//! SQL meaning, request delivery, conversation lifetime and cleanup are independent observations.
+use crate::{
+    client::{ClientError, ClientErrorKind, Delivery, Phase},
+    database::{diagnostic::DiagnosticReply, error::DatabaseErrorKind},
+};
+use std::{error::Error, fmt};
+
+/// A fixed classification never includes host text, SQL or a lower-level error cause.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DatabaseFailureCause {
+    Local(DatabaseErrorKind),
+    Transport(ClientErrorKind),
+    SqlRejected,
+    UnsupportedNegotiation,
+    UnclassifiedSql,
+}
+/// Delivery describes the most recent request at this stage, independently of earlier successes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DatabaseStage {
+    Initialize,
+    SetAttributes,
+    RetrieveAttributes,
+}
+/// Business completion is separate from receipt of transport bytes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BusinessCompletion {
+    NotStarted,
+    Unknown,
+    Rejected,
+    Completed,
+}
+/// A local close does not establish that remote resources were deleted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RemoteCleanup {
+    NotAttempted,
+    Unknown,
+    Acknowledged,
+}
+/// Local socket closure and remote cleanup can both be reported without concealing uncertainty.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CleanupOutcome {
+    local_closed: bool,
+    remote: RemoteCleanup,
+}
+impl CleanupOutcome {
+    /// Inspect whether this owner has locally closed its socket.
+    pub const fn local_closed(self) -> bool {
+        self.local_closed
+    }
+    /// Inspect independent knowledge about remote resource cleanup.
+    pub const fn remote(self) -> RemoteCleanup {
+        self.remote
+    }
+}
+enum FailureEvidence {
+    None,
+    Diagnostics(DiagnosticReply),
+    Uninterpreted(crate::database::wire::ReplyEnvelope),
+}
+/// An open failure owns optional charged diagnostics, exposed only by an explicit borrow.
+pub struct DatabaseFailure {
+    cause: DatabaseFailureCause,
+    phase: Phase,
+    stage: DatabaseStage,
+    delivery: Delivery,
+    completion: BusinessCompletion,
+    completed_exchanges: u32,
+    cleanup: CleanupOutcome,
+    evidence: FailureEvidence,
+}
+impl DatabaseFailure {
+    /// Inspect a fixed local classification separately from any host diagnostics.
+    pub const fn cause(&self) -> DatabaseFailureCause {
+        self.cause
+    }
+    /// Inspect the failing operation phase.
+    pub const fn phase(&self) -> Phase {
+        self.phase
+    }
+    /// Inspect which request failed, including a failure after an earlier successful exchange.
+    pub const fn stage(&self) -> DatabaseStage {
+        self.stage
+    }
+    /// Inspect conservative delivery of the most recent request only.
+    pub const fn delivery(&self) -> Delivery {
+        self.delivery
+    }
+    /// Inspect the independent business completion observation.
+    pub const fn completion(&self) -> BusinessCompletion {
+        self.completion
+    }
+    /// Inspect earlier exchanges whose replies were completely validated.
+    pub const fn completed_exchanges(&self) -> u32 {
+        self.completed_exchanges
+    }
+    /// Open failures always consume and close their conversation.
+    pub const fn connection_state(&self) -> crate::client::ConnectionState {
+        crate::client::ConnectionState::Closed
+    }
+    /// Inspect local and remote cleanup independently.
+    pub const fn cleanup(&self) -> CleanupOutcome {
+        self.cleanup
+    }
+    /// Explicitly borrow the charged host diagnostics without implicit text formatting.
+    pub fn diagnostics(&self) -> Option<&DiagnosticReply> {
+        match &self.evidence {
+            FailureEvidence::Diagnostics(value) => Some(value),
+            _ => None,
+        }
+    }
+    /// Borrow a structurally validated envelope whose diagnostic codec or typed meaning is unconfirmed.
+    pub fn uninterpreted_reply(&self) -> Option<&crate::database::wire::ReplyEnvelope> {
+        match &self.evidence {
+            FailureEvidence::Uninterpreted(value) => Some(value),
+            _ => None,
+        }
+    }
+    /// Preserve charged raw evidence when server attributes cannot establish a diagnostic codec.
+    pub(super) fn with_uninterpreted(
+        mut self,
+        reply: crate::database::wire::ReplyEnvelope,
+    ) -> Self {
+        self.evidence = FailureEvidence::Uninterpreted(reply);
+        self
+    }
+    /// The consuming caller closes its owned conversation before exposing this failure.
+    pub(super) fn closed(
+        cause: DatabaseFailureCause,
+        phase: Phase,
+        stage: DatabaseStage,
+        delivery: Delivery,
+        completion: BusinessCompletion,
+        completed_exchanges: u32,
+        diagnostics: Option<DiagnosticReply>,
+    ) -> Self {
+        Self {
+            cause,
+            phase,
+            stage,
+            delivery,
+            completion,
+            completed_exchanges,
+            cleanup: CleanupOutcome {
+                local_closed: true,
+                remote: RemoteCleanup::Unknown,
+            },
+            evidence: diagnostics
+                .map(FailureEvidence::Diagnostics)
+                .unwrap_or(FailureEvidence::None),
+        }
+    }
+    /// Preserve the last request's transport observation without upgrading from earlier replies.
+    pub(super) fn transport(
+        error: ClientError,
+        stage: DatabaseStage,
+        completed_exchanges: u32,
+    ) -> Self {
+        let completion = if error.delivery() == Delivery::NotSent {
+            BusinessCompletion::NotStarted
+        } else {
+            BusinessCompletion::Unknown
+        };
+        Self::closed(
+            DatabaseFailureCause::Transport(error.kind()),
+            error.phase(),
+            stage,
+            error.delivery(),
+            completion,
+            completed_exchanges,
+            None,
+        )
+    }
+}
+impl fmt::Debug for DatabaseFailure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DatabaseFailure")
+            .field("cause", &self.cause)
+            .field("phase", &self.phase)
+            .field("stage", &self.stage)
+            .field("delivery", &self.delivery)
+            .field("completion", &self.completion)
+            .field("completed_exchanges", &self.completed_exchanges)
+            .field("cleanup", &self.cleanup)
+            .finish_non_exhaustive()
+    }
+}
+impl fmt::Display for DatabaseFailure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(self, f)
+    }
+}
+impl Error for DatabaseFailure {}

@@ -1,0 +1,53 @@
+{
+  "scope": "hostserver package all-targets default/client, client examples, Clippy, pure and client-feature docs; compiled client all-target binaries without Node tools",
+  "stages": [
+    {
+      "stage": "build",
+      "exit": 0
+    },
+    {
+      "stage": "default",
+      "exit": 0,
+      "binaries": 60,
+      "passed": 540,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "client",
+      "exit": 0,
+      "binaries": 62,
+      "passed": 734,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "clippy",
+      "exit": 0
+    },
+    {
+      "stage": "doc",
+      "exit": 0,
+      "binaries": 1,
+      "passed": 49,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "client-doc",
+      "exit": 0,
+      "binaries": 1,
+      "passed": 63,
+      "failed": 0,
+      "ignored": 0
+    }
+  ],
+  "nodefree": {
+    "stage": "compiled_nodefree_replay",
+    "binaries": 62,
+    "passed": 734,
+    "failed": 0,
+    "ignored": 0,
+    "node_tools_unavailable": true
+  }
+}

@@ -554,3 +554,17 @@ reply CP380fはempty CPと通常payloadを分ける。通常はpayload+0の2byte
 reply CP3810のpayload先頭u16はsize selector。0はlength0、4はsigned i32、8はsigned i64。pureでは4/8の−1をSourceがそのまま返すことと、未知selector2でもSourceがi64として読んでしまうことを確認した。nativeは既知lengthの負値を拒否し、未知selectorのrawをUnsupportedとして保持して8を推測しない。known prefix外のtail/empty data/absence/重複と他CP順序はenvelopeに保つ。新規public LOC能力やhost ackの意味は作らない。
 
 Source getter/pure packetの確認であり、DBCLOBの実機単位/全host短形やnative会話、remote free/transaction/GUIの成功ではない。F17/F25/F30/F31/F33の過去条件付き実機証拠と分離する。F59初回remote unknownをこのnetwork無しの結果で解消しない。
+
+### F61: native openの属性・RDB・codec起点を原典とpure 2freshで確認
+
+rootがactual DBSQLAttributesDS::setRDBName/setClientSupportInformation、DBBaseRequestDSの固定長converter overload、AS400JDBCConnectionImpl::setProperties/setServerAttributes、DBReplyServerAttributes、DBBaseReplyDS::parseを直読した。頒布jar版はこれまでと同じACS同梱JTOpen21.0.6（spec7.6.0.3）。vendor表現/helperソースはscratchのみ。新しい実ホスト接続は行っていない。
+
+- RDBのsetterはCP3826（14374）、payloadはu16 CCSID＋指定固定長のencoded bytes。Source高位は明示RDB文字列だけをuppercase/18文字へpad・truncateし、CCSID37 converterで送る。nativeは明示callerのbounded canonical入力だけを受け、黙ったtruncation/defaultRDB/LIBL推測は行わない。pure独立literalはgeneric TESTDB＋space、CCSID37 prefix2＋name18＝payload20、CP inclusive26を確認した。これは環境のRDB名ではない
+- support CP3825（14373）はu32。Sourceの分岐/記載はtrueauto40000000、>=5.4のlong column names20000000、>=7.1のlong schema names10000000とmultiple SQLCA02000000、>7.4のBoolean04000000。nativeが実装済みのmetadata/ordered SQLCA/Booleanだけを宣言し、未対応ROWID80000000を含むJava製品全maskはコピーしない。modern native subset76000000と限定subset46000000のsetter width/順序を別literalで照合した
+- SourceのnewAutoCommitSupportはAS400 VRMが5.2.0以下で0、それより上はtrue-autocommit propertyがtrueなら2/falseなら1。nativeは明示mode2が必須で、mode1へfallbackしない。ExtendedF1のSource gateは>=4.4、SuperF2は>=5.4、decimal precision setterのgateは>=5.3。宣言/版gateは実ホストでのnative mode2成功の証明ではない
+- SET成功後、Sourceは返信のserver attributesからserverCCSIDを読みconverterを作る。それ以前の同Impl converter_の代入は確認経路には無かった。nativeはSET/最終retrieve成功で各1件のvalid3804を要求し、requested clientCCSIDをserverCCSIDにしない。拒否応答に3804が無くcodec未確認なら、bounded opaque返信を保持してSQLSTATE復号/既定37補完をしない
+- Source setServerAttributesはclass7/RC301,303,304をwarningとしてpostして続行し、class7/-704はclose/error、他nonzero classはerror。native mandatory negotiationでwarning後に必須設定を確認できない場合はUnsupported/negotiation未確認としてClosedにし、普通のSQL拒否と誤記しない。SQLCA/host class/RC/typed診断とrawを分離する
+- Server attrsのparser optionはdate[0]/time[2]/commitment[7]、ISOは5/2、commitment mappingはF47の0/2/1/3/4。serverCCSIDはclient指定と独立、attrsはautocommit/decimal/extendedのechoを持たない。存在しないecho bitの検査を追加しない
+- actual DBBaseReplyDSはSQL flag bit0のVLFとcompression wordの80000000(RLE)を解釈し、+30はgetter位置のみ。残りのopaque flagを勝手にnonterminalへ読み替える根拠はこの確認では得られない。nativeも未知bitをrawへ保持し、既知未対応stream/variable/VLF等と一般のunknown bitを混同しない
+
+pure helperを独立literal条件付きで2 fresh JVM実行し、RDB＋subset46000000の76byte frame、subset76000000の50byte frame、CP/幅/順序が一致した。receiptは03-statement-client/verification/t4-source-attributes-pure.json。helper初回出力にmodern mask fieldが無かったため自己checkに加えて明示fieldを追加して最終2freshを取り直し、最終receiptだけをその根拠にした。raw packet/vendorコード/実識別子は追跡しない。Source F59の初回remote Unknownを、このpure検証や後続成功で解消したことにしない。

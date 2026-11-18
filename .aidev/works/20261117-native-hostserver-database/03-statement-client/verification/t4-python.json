@@ -1,0 +1,13 @@
+{
+  "scope": "stdlib synthetic child process and closed program contract phase vocabulary tests; no host/GUI/product Python dependency",
+  "linux": {
+    "command": "python3 -I scripts/tests/test_hostserver_program_live.py",
+    "passed": 21,
+    "exit": 0
+  },
+  "windows_native": {
+    "command": "native Windows Python -I scripts/tests/test_hostserver_program_live.py",
+    "passed": 21,
+    "exit": 0
+  }
+}

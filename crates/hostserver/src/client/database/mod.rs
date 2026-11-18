@@ -1,9 +1,15 @@
 //! Database admission policy; socket negotiation and resource operations are added by their owners.
+mod error;
+pub(super) mod exchange;
 mod options;
 mod registry;
 mod result;
 mod statement;
 
+pub use error::{
+    BusinessCompletion, CleanupOutcome, DatabaseFailure, DatabaseFailureCause, DatabaseStage,
+    RemoteCleanup,
+};
 pub use options::DatabaseOptions;
 pub use result::{ExecutionToken, ResultToken};
 pub use statement::StatementToken;
@@ -33,13 +39,6 @@ impl Deadline {
         Ok(Self(super::config::Deadline::after(duration)))
     }
     /// Borrow the same absolute budget for each exchange rather than restarting its duration.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "20261117-native-hostserver-database/03-statement-client T4 shares this deadline"
-        )
-    )]
     pub(crate) const fn absolute(&self) -> super::config::Deadline {
         self.0
     }
@@ -48,6 +47,306 @@ impl fmt::Debug for Deadline {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Deadline { redacted }")
     }
+}
+
+/// An authenticated SQL conversation and its one retention/work/registry domain.
+/// Dropping this owner closes locally; remote cleanup requires later explicit resource operations.
+pub struct Database {
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "T5-T8 consume the retained Database operation owners"
+        )
+    )]
+    framed: super::connection::FramedConnection,
+    options: DatabaseOptions,
+    attributes: crate::database::attributes::AttributeReply,
+    open_diagnostics: [crate::database::diagnostic::DiagnosticReply; 2],
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "T5-T8 consume the retained Database operation owners"
+        )
+    )]
+    registry: registry::Registry,
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "T5-T8 consume the retained Database operation owners"
+        )
+    )]
+    ledger: crate::database::limits::RetainedLedger,
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "T5-T8 consume the retained Database operation owners"
+        )
+    )]
+    session: crate::database::limits::WorkBudget,
+    metadata: crate::handshake::StartServiceReply,
+    peer: std::net::IpAddr,
+    authenticated_version: u32,
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "T5-T8 consume the retained Database operation owners"
+        )
+    )]
+    close_timeout: Duration,
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "T5-T8 consume the retained Database operation owners"
+        )
+    )]
+    context: std::sync::Arc<super::PreparedContext>,
+    _lease: crate::database::limits::RetentionLease,
+}
+impl Database {
+    /// Consume exactly one authenticated Database connection and negotiate mandatory SQL policy.
+    pub async fn open(
+        connection: super::Connection,
+        mut options: DatabaseOptions,
+        deadline: Deadline,
+    ) -> std::result::Result<Self, DatabaseFailure> {
+        use super::Phase;
+        use crate::database::limits::{Resource, RetainedLedger, WorkBudget};
+        let requested =
+            usize::try_from(options.limits().get(Resource::FrameBytes)).map_err(|_| {
+                local_failure(
+                    DatabaseErrorKind::Overflow,
+                    DatabaseStage::Initialize,
+                    super::Delivery::NotSent,
+                    0,
+                )
+            })?;
+        let mut parts = connection
+            .into_database_parts(requested, Phase::DatabaseOpen)
+            .map_err(|error| DatabaseFailure::transport(error, DatabaseStage::Initialize, 0))?;
+        let setup = (|| {
+            options.lower_frame_cap(parts.effective_frame_cap)?;
+            validate_version(parts.authenticated_version, options.extended_formats())?;
+            Ok::<_, crate::database::error::DatabaseError>(())
+        })();
+        if let Err(error) = setup {
+            parts.framed.abort();
+            return Err(local_failure(
+                error.kind(),
+                DatabaseStage::Initialize,
+                super::Delivery::NotSent,
+                0,
+            ));
+        }
+        let ledger = RetainedLedger::new(options.limits());
+        let mut session = WorkBudget::new(options.limits().clone());
+        let affinity = session.affinity();
+        let mut control = session.execution();
+        let result = {
+            let mut work = control.operation(&mut session).map_err(|error| {
+                local_failure(
+                    error.kind(),
+                    DatabaseStage::Initialize,
+                    super::Delivery::NotSent,
+                    0,
+                )
+            })?;
+            async {
+                deadline
+                    .absolute()
+                    .check(Phase::DatabaseOpen, super::Delivery::NotSent)
+                    .map_err(|error| {
+                        DatabaseFailure::transport(error, DatabaseStage::Initialize, 0)
+                    })?;
+                let inherited = parts.metadata.retained_capacity().ok_or_else(|| {
+                    local_failure(
+                        DatabaseErrorKind::Overflow,
+                        DatabaseStage::Initialize,
+                        super::Delivery::NotSent,
+                        0,
+                    )
+                })?;
+                let retained = std::mem::size_of::<Self>()
+                    .checked_add(WorkBudget::retained_control_bytes())
+                    .and_then(|bytes| bytes.checked_add(2 * std::mem::size_of::<usize>()))
+                    .and_then(|bytes| bytes.checked_add(inherited))
+                    .ok_or_else(|| {
+                        local_failure(
+                            DatabaseErrorKind::Overflow,
+                            DatabaseStage::Initialize,
+                            super::Delivery::NotSent,
+                            0,
+                        )
+                    })?;
+                // The ledger and session identities already exist; their fixed control costs still consume this open operation.
+                work.charge(crate::database::limits::LEDGER_BYTES)
+                    .map_err(|error| {
+                        local_failure(
+                            error.kind(),
+                            DatabaseStage::Initialize,
+                            super::Delivery::NotSent,
+                            0,
+                        )
+                    })?;
+                work.charge(u64::try_from(retained).map_err(|_| {
+                    local_failure(
+                        DatabaseErrorKind::Overflow,
+                        DatabaseStage::Initialize,
+                        super::Delivery::NotSent,
+                        0,
+                    )
+                })?)
+                .map_err(|error| {
+                    local_failure(
+                        error.kind(),
+                        DatabaseStage::Initialize,
+                        super::Delivery::NotSent,
+                        0,
+                    )
+                })?;
+                let lease = ledger.lease(retained, 1).map_err(|error| {
+                    local_failure(
+                        error.kind(),
+                        DatabaseStage::Initialize,
+                        super::Delivery::NotSent,
+                        0,
+                    )
+                })?;
+                let pending =
+                    registry::RegistryPending::initialize(ledger.clone(), affinity, &mut work)
+                        .map_err(|error| {
+                            local_failure(
+                                error.kind(),
+                                DatabaseStage::Initialize,
+                                super::Delivery::NotSent,
+                                0,
+                            )
+                        })?;
+                let requests = exchange::open_requests(
+                    &options,
+                    parts.authenticated_version,
+                    &ledger,
+                    &mut work,
+                )
+                .map_err(|error| {
+                    local_failure(
+                        error.kind(),
+                        DatabaseStage::Initialize,
+                        super::Delivery::NotSent,
+                        0,
+                    )
+                })?;
+                let (attributes, diagnostics) = exchange::open_attributes(
+                    &mut parts.framed,
+                    requests,
+                    &options,
+                    deadline.absolute(),
+                    &ledger,
+                    &mut work,
+                )
+                .await?;
+                Ok::<_, DatabaseFailure>((pending, lease, attributes, diagnostics))
+            }
+            .await
+        };
+        match result {
+            Err(error) => {
+                parts.framed.abort();
+                Err(error)
+            }
+            Ok((pending, lease, attributes, diagnostics)) => Ok(Self {
+                framed: parts.framed,
+                options,
+                attributes,
+                open_diagnostics: diagnostics,
+                registry: pending.install(control),
+                ledger,
+                session,
+                metadata: parts.metadata,
+                peer: parts.peer,
+                authenticated_version: parts.authenticated_version,
+                close_timeout: parts.close_timeout,
+                context: parts.context,
+                _lease: lease,
+            }),
+        }
+    }
+    /// Borrow the final validated server declarations, including their complete original envelope.
+    pub fn attributes(&self) -> &crate::database::attributes::AttributeReply {
+        &self.attributes
+    }
+    /// Borrow both exchanges' diagnostics, preserving warnings alongside the final server attributes.
+    pub fn open_diagnostics(
+        &self,
+    ) -> impl ExactSizeIterator<Item = &crate::database::diagnostic::DiagnosticReply> {
+        self.open_diagnostics.iter()
+    }
+    /// Borrow the immutable admitted policy, including the effective physical-frame cap.
+    pub fn options(&self) -> &DatabaseOptions {
+        &self.options
+    }
+    /// Explicitly borrow inherited authentication metadata without implicit identifiers.
+    pub fn metadata(&self) -> &crate::handshake::StartServiceReply {
+        &self.metadata
+    }
+    /// Explicitly inspect the selected address without automatic formatting.
+    pub const fn peer_ip(&self) -> std::net::IpAddr {
+        self.peer
+    }
+    /// Inspect the version authenticated before SQL negotiation.
+    pub const fn authenticated_version(&self) -> u32 {
+        self.authenticated_version
+    }
+}
+impl fmt::Debug for Database {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Database { redacted }")
+    }
+}
+/// Source gates mandatory precision63/true-auto and the explicitly selected metadata format.
+fn validate_version(
+    version: u32,
+    formats: crate::database::attributes::ExtendedFormats,
+) -> Result<()> {
+    if version < 0x0005_0300
+        || (formats == crate::database::attributes::ExtendedFormats::SuperExtended
+            && version < 0x0005_0400)
+    {
+        return Err(DatabaseErrorKind::UnsupportedCapability.into());
+    }
+    Ok(())
+}
+/// Keep local failure progress separate from host SQL meaning and earlier completed exchanges.
+fn local_failure(
+    kind: DatabaseErrorKind,
+    stage: DatabaseStage,
+    delivery: super::Delivery,
+    completed: u32,
+) -> DatabaseFailure {
+    let phase = if stage == DatabaseStage::Initialize {
+        super::Phase::DatabaseOpen
+    } else {
+        super::Phase::DatabaseAttributes
+    };
+    let completion = if delivery == super::Delivery::NotSent {
+        BusinessCompletion::NotStarted
+    } else {
+        BusinessCompletion::Unknown
+    };
+    DatabaseFailure::closed(
+        DatabaseFailureCause::Local(kind),
+        phase,
+        stage,
+        delivery,
+        completion,
+        completed,
+        None,
+    )
 }
 
 #[cfg(test)]
@@ -82,3 +381,6 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod open_tests;

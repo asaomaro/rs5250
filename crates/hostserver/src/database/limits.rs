@@ -440,6 +440,11 @@ impl WorkBudget {
             used: 0,
         }
     }
+    /// Fixed identity/control accounting excludes allocator internals and is shared by all counters.
+    #[cfg(feature = "client")]
+    pub(crate) const fn retained_control_bytes() -> usize {
+        std::mem::size_of::<WorkIdentity>() + 2 * std::mem::size_of::<usize>()
+    }
     /// Inspect cumulative session work, including failed attempts already admitted.
     pub const fn used(&self) -> u64 {
         self.used

@@ -1,6 +1,8 @@
 //! Admission uses the pure SQL policy owners; no connection, credentials or library/RDB inference occurs here.
 use crate::database::{
-    attributes::{CommitmentControl, CompressionMode, DecimalLimits, ExtendedFormats},
+    attributes::{
+        CommitmentControl, CompressionMode, DecimalLimits, ExtendedFormats, RelationalDatabaseName,
+    },
     error::{DatabaseErrorKind as Kind, Result},
     limits::{DatabaseLimits, Resource},
 };
@@ -16,6 +18,7 @@ pub struct DatabaseOptions {
     auto_commit: bool,
     formats: ExtendedFormats,
     compression: CompressionMode,
+    rdb: Option<RelationalDatabaseName>,
 }
 impl DatabaseOptions {
     /// Validate explicit encoding, resource policy and isolation before any socket can be consumed.
@@ -31,7 +34,29 @@ impl DatabaseOptions {
             auto_commit: true,
             formats: ExtendedFormats::Extended,
             compression: CompressionMode::None,
+            rdb: None,
         })
+    }
+    /// Select an explicit canonical RDB name; no server name or library list is inferred.
+    pub fn with_rdb(mut self, rdb: RelationalDatabaseName) -> Self {
+        self.rdb = Some(rdb);
+        self
+    }
+    /// Explicitly borrow the caller's bounded name owner.
+    pub fn rdb(&self) -> Option<&RelationalDatabaseName> {
+        self.rdb.as_ref()
+    }
+    /// Lower physical SQL admission to the consumed transport cap before any request allocation.
+    pub(super) fn lower_frame_cap(&mut self, cap: usize) -> Result<()> {
+        let mut settings = self.limits.settings();
+        settings.set(
+            Resource::FrameBytes,
+            self.limits
+                .get(Resource::FrameBytes)
+                .min(u64::try_from(cap).map_err(|_| Kind::Overflow)?),
+        );
+        self.limits = DatabaseLimits::new(settings)?;
+        Ok(())
     }
     /// Choose a supported metadata representation without a fallback to original format.
     pub fn with_extended_formats(mut self, formats: ExtendedFormats) -> Self {

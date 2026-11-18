@@ -8,7 +8,7 @@ import json
 INPUT_LIMIT = 1_048_576
 OUTPUT_LIMIT = 65_536
 CLIENT_ERRORS = frozenset("invalid_config resolve connect tls timeout unexpected_eof invalid_frame correlation_mismatch limit allocation entropy unsupported_capability host_rejected closed".split())
-PHASES = frozenset("prepare dns mapper tcp tls attributes seed authenticate exchange command_attributes command program definition queue pcml close".split())
+PHASES = frozenset("prepare dns mapper tcp tls attributes seed authenticate exchange database_open database_attributes database_exchange command_attributes command program definition queue pcml close".split())
 DELIVERIES = frozenset("not_sent possibly_sent reply_received".split())
 PROGRAM_ERRORS = frozenset("invalid_definition invalid_pcml invalid_xml unsupported_xml invalid_frame unexpected_reply invalid_record invalid_diagnostic unsupported invalid_limit limit overflow allocation_failed invalid_name invalid_procedure unsupported_ccsid invalid_text invalid_value invalid_width invalid_decimal precision_overflow unsupported_capability invalid_parameter invalid_pass_mode invalid_compression output_too_small".split())
 TYPED = frozenset("not_interpreted input_rejected conversation_failed host_refusal ok interpretation_rejected api_refusal comparison_mismatch expected_host_refusal".split())

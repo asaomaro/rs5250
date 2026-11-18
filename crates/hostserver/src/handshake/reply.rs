@@ -247,6 +247,19 @@ common!(
     StartServiceReply
 );
 
+#[cfg(feature = "client")]
+impl StartServiceReply {
+    /// A consuming SQL owner accounts inherited storage without copying authentication metadata.
+    pub(crate) fn retained_capacity(&self) -> Option<usize> {
+        self.core.raw.capacity().checked_add(
+            self.core
+                .diagnostics
+                .capacity()
+                .checked_mul(std::mem::size_of::<Descriptor>())?,
+        )
+    }
+}
+
 impl AttributesReply {
     /// Return the declared version or absence on host failure.
     pub fn version(&self) -> Option<u32> {

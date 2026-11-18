@@ -54,6 +54,73 @@ pub struct RawRegion {
     range: Range<usize>,
     lease: RetentionLease,
 }
+/// A sealed allocation under construction keeps its erasing storage ahead of its leases.
+/// Network consumers can fill the admitted slice across an await without staging another body.
+pub(crate) struct RawRegionBuilder {
+    storage: Zeroizing<Vec<u8>>,
+    payload_lease: RetentionLease,
+    lease: RetentionLease,
+    ledger: RetainedLedger,
+    kind: RawBackingKind,
+}
+impl RawRegionBuilder {
+    /// Admit requested and actual capacity before any decoder or transport receives a mutable slice.
+    pub(crate) fn new(
+        kind: RawBackingKind,
+        length: usize,
+        ledger: &RetainedLedger,
+        work: &mut OperationWork<'_>,
+    ) -> Result<Self> {
+        work.limits().check(kind.resource(), length)?;
+        let requested = backing_bytes(length)?;
+        let mut payload_lease = ledger.lease(requested, 1)?;
+        let lease = ledger.lease(size_of::<RawRegion>(), 1)?;
+        charge_work(
+            work,
+            requested
+                .checked_add(size_of::<RawRegion>())
+                .ok_or(ErrorKind::Overflow)?,
+        )?;
+        let mut storage = Zeroizing::new(Vec::new());
+        storage
+            .try_reserve_exact(length)
+            .map_err(|_| ErrorKind::Allocation)?;
+        work.limits().check(kind.resource(), storage.capacity())?;
+        let additional = storage
+            .capacity()
+            .checked_sub(length)
+            .ok_or(ErrorKind::Internal)?;
+        payload_lease.grow(additional)?;
+        charge_work(work, additional)?;
+        storage.resize(length, 0);
+        Ok(Self {
+            storage,
+            payload_lease,
+            lease,
+            ledger: ledger.clone(),
+            kind,
+        })
+    }
+    /// Borrow fixed admitted storage; callers cannot alter capacity or extract its lease.
+    pub(crate) fn as_mut_slice(&mut self) -> &mut [u8] {
+        &mut self.storage
+    }
+    /// Seal a fully populated allocation without copying its contents.
+    pub(crate) fn finish(mut self) -> RawRegion {
+        let length = self.storage.len();
+        let backing = Arc::new(Backing {
+            bytes: SecretBytes::new(std::mem::take(&mut *self.storage)),
+            ledger: self.ledger,
+            kind: self.kind,
+            lease: self.payload_lease,
+        });
+        RawRegion {
+            backing,
+            range: 0..length,
+            lease: self.lease,
+        }
+    }
+}
 impl RawRegion {
     /// Consume an existing allocation without copying plaintext; rejected storage is erased too.
     pub fn from_owned(
@@ -112,40 +179,9 @@ impl RawRegion {
         work: &mut OperationWork<'_>,
         fill: impl FnOnce(&mut [u8], &mut OperationWork<'_>) -> Result<()>,
     ) -> Result<Self> {
-        work.limits().check(kind.resource(), length)?;
-        let requested = backing_bytes(length)?;
-        let mut payload_lease = ledger.lease(requested, 1)?;
-        let lease = ledger.lease(size_of::<Self>(), 1)?;
-        charge_work(
-            work,
-            requested
-                .checked_add(size_of::<Self>())
-                .ok_or(ErrorKind::Overflow)?,
-        )?;
-        let mut storage = Zeroizing::new(Vec::new());
-        storage
-            .try_reserve_exact(length)
-            .map_err(|_| ErrorKind::Allocation)?;
-        work.limits().check(kind.resource(), storage.capacity())?;
-        let additional = storage
-            .capacity()
-            .checked_sub(length)
-            .ok_or(ErrorKind::Internal)?;
-        payload_lease.grow(additional)?;
-        charge_work(work, additional)?;
-        storage.resize(length, 0);
-        fill(&mut storage, work)?;
-        let backing = Arc::new(Backing {
-            bytes: SecretBytes::new(std::mem::take(&mut *storage)),
-            ledger: ledger.clone(),
-            kind,
-            lease: payload_lease,
-        });
-        Ok(Self {
-            backing,
-            range: 0..length,
-            lease,
-        })
+        let mut builder = RawRegionBuilder::new(kind, length, ledger, work)?;
+        fill(builder.as_mut_slice(), work)?;
+        Ok(builder.finish())
     }
     /// Create a bounded immutable view, charging the original backing's ledger for every new owner.
     /// Offsets are relative to this region, so nested views cannot escape into sibling fields.

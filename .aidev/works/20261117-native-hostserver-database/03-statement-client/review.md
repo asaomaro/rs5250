@@ -38,3 +38,17 @@ CHECK: ok
 FINDINGS: 0
 
 R1のmust2はResources/Countersと封印RegistryOperationによる単一操作budget・全探索previsit課金へ修正した。rootがR2後にexact費用/stale可変操作/同scope第2frameのtest oracleを補強し、32意味変異は全てruntime失敗で捕捉・完全復元した。これらtest差分も正式cross/reviewで点検する。最終両OS行列も成功し、verification/t3-*.json / test-result / registry-handoffへ範囲と次consumerの責務を記録した。
+
+### T4 R1
+
+- [should] 正常/既知warningのclass/RCと複数SQLCA後方negative SQLCodeの矛盾をowned loopbackで反証する試験が無い — 根拠: client/database/exchange.rs::attribute_exchange / open_tests.rs::refusals_unknown_cps_and_missing_codec_close_without_finishing。対応: full SQLCA2件の後方negativeをclass/RC0/0と7/301双方で検査し、診断2件保持/Closed/次要求非送信を追加した（R1） [conv:-]
+- [should] SQL固定header request ID/template length/min40の事前拒否を本文無しのpeerで検査していない — 根拠: client/connection.rs::Exchange::next_database_frame / open_tests.rs::all_four_physical_frames_share_one_operation_and_header_admission_precedes_body。対応: 3種の不正prefixをbody無しで送りUnexpectedReply/PossiblySent/peerEOFを追加した（R1） [conv:-]
+
+初回通常Linux default540/client732は成功、Clippyは演算優先順位4とdrop_non_drop2で失敗した。authorへ最小修正を委譲し、Cargo/レビュー/変異の同時source変更を避ける。これら初回試験は最終snapshotの合格へ加算しない。
+
+### T4 R2
+
+CHECK: ok
+FINDINGS: 0
+
+修正後のunit115件は成功。Clippy指摘は乗算項の括弧とOperationWorkのlexical scopeで修正し、最終行列で再確認する。全長39のprefixは共通Headerを有効に保つためtemplate19と組み合わせる。template20のまま39なら共通Headerが先に拒否する。SQL固定形の各条件と全長条件が独立に到達可能だという主張はしない。

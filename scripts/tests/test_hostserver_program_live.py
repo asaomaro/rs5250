@@ -171,6 +171,7 @@ class ContractTests(unittest.TestCase):
 
     def test_all_actual_client_phases_and_program_error_codes_are_closed_without_guessed_aliases(self):
         for phase in ("prepare", "dns", "mapper", "tcp", "tls", "attributes", "seed", "authenticate", "exchange",
+                      "database_open", "database_attributes", "database_exchange",
                       "command_attributes", "command", "program", "definition", "queue", "pcml", "close"):
             value = fixtures.initial_queue()
             value["failure"]["phase"] = phase

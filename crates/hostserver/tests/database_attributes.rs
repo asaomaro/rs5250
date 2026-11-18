@@ -475,3 +475,75 @@ fn missing_records_budget_exhaustion_and_redaction_preserve_closed_boundaries() 
         );
     });
 }
+
+#[test]
+fn canonical_rdb_owner_is_bounded_erased_and_uses_independent_literal_payload() {
+    use ts5250_hostserver::database::attributes::RelationalDatabaseName;
+    for invalid in ["", "lower", "RDB NAME", "日本", "ABCDEFGHIJKLMNOPQRS"] {
+        assert_eq!(
+            RelationalDatabaseName::new(invalid).unwrap_err().kind(),
+            Error::InvalidInput
+        );
+    }
+    let name = RelationalDatabaseName::new("DB").unwrap();
+    assert_eq!(format!("{name:?}"), "RelationalDatabaseName { redacted }");
+    context(DatabaseLimits::default(), |ledger, work| {
+        let settings = [Attribute::RelationalDatabaseName(&name)];
+        let request = AttributeRequest::set(AttributeTarget::default(), &settings, work)
+            .unwrap()
+            .encode_owned(ledger, work)
+            .unwrap();
+        assert_eq!(
+            &request.expose()[40..],
+            &hex("00 00 00 1A 38 26 00 25 C4 C2 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40")
+        );
+        assert_eq!(request.expose().len(), 66);
+    });
+}
+
+#[test]
+fn typed_support_advertises_only_confirmed_native_capabilities_at_version_boundaries() {
+    use ts5250_hostserver::database::attributes::ClientSupport;
+    for (version, release, modification, bits) in [
+        (5, 2, 0, 0u32),
+        (5, 2, 1, 0x4000_0000),
+        (5, 3, 0, 0x4000_0000),
+        (5, 4, 0, 0x6000_0000),
+        (7, 1, 0, 0x7200_0000),
+        (7, 4, 0, 0x7200_0000),
+        (7, 4, 1, 0x7600_0000),
+        (7, 5, 0, 0x7600_0000),
+    ] {
+        let support = ClientSupport::for_version(Vrm {
+            version,
+            release,
+            modification,
+        });
+        assert_eq!(support.true_auto_commit(), bits & 0x4000_0000 != 0);
+        assert_eq!(support.long_column_names(), bits & 0x2000_0000 != 0);
+        assert_eq!(support.long_schema_names(), bits & 0x1000_0000 != 0);
+        assert_eq!(support.multiple_sqlca(), bits & 0x0200_0000 != 0);
+        assert_eq!(support.boolean(), bits & 0x0400_0000 != 0);
+        context(DatabaseLimits::default(), |ledger, work| {
+            let settings = [Attribute::ClientSupport(support)];
+            let request = AttributeRequest::set(AttributeTarget::default(), &settings, work)
+                .unwrap()
+                .encode_owned(ledger, work)
+                .unwrap();
+            assert_eq!(&request.expose()[40..46], &[0, 0, 0, 10, 0x38, 0x25]);
+            assert_eq!(&request.expose()[46..50], &bits.to_be_bytes());
+            assert_eq!(bits & 0x8000_0000, 0);
+            let duplicate = [
+                Attribute::ClientSupport(support),
+                Attribute::TrueAutoCommitSupport(true),
+            ];
+            assert_eq!(
+                AttributeRequest::set(AttributeTarget::default(), &duplicate, work)
+                    .err()
+                    .unwrap()
+                    .kind(),
+                Error::InvalidInput
+            );
+        });
+    }
+}
