@@ -1,0 +1,51 @@
+[
+  {
+    "mutation": "discard_utf8_prefix",
+    "suite": "strict_stream",
+    "test": "independent_bytes_match_at_every_split_and_when_delivered_one_byte_at_a_time",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "discard_utf16_third_byte",
+    "suite": "strict_stream",
+    "test": "independent_bytes_match_at_every_split_and_when_delivered_one_byte_at_a_time",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "reset_mixed_shift_between_chunks",
+    "suite": "strict_stream",
+    "test": "independent_bytes_match_at_every_split_and_when_delivered_one_byte_at_a_time",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "allow_eof_inside_mixed_shift",
+    "suite": "strict_stream",
+    "test": "finalization_rejects_every_kind_of_unfinished_stream",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "commit_before_capacity_check",
+    "suite": "strict_stream",
+    "test": "malformed_or_short_output_chunk_keeps_the_committed_prefix",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "emit_before_validation",
+    "suite": "strict_stream",
+    "test": "malformed_or_short_output_chunk_keeps_the_committed_prefix",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "allocate_during_decode",
+    "suite": "strict_allocation",
+    "test": "streaming_count_emit_carry_and_finish_allocate_nothing",
+    "runtime_failure": true,
+    "source_restored": true
+  }
+]

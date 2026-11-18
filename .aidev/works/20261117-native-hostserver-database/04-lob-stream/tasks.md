@@ -25,7 +25,7 @@
 
 ACの参照元は親の `../requirements.md`。各タスクの試験は変更と同じ所有元に置く。
 
-- [ ] T1: strict codecの逐次decodeを追加する。入力片ごとに有界carry、countとemit、状態更新、EOFの検査を結線し、既存one-shotと全分割点で照合する
+- [x] T1: strict codecの逐次decodeを追加する。入力片ごとに有界carry、countとemit、状態更新、EOFの検査を結線し、既存one-shotと全分割点で照合する
       対象: `crates/ebcdic/src/{strict,strict_stream,lib}.rs` とstrict decoder試験 — 親architecture C4、design「LOB能力・分割と寿命」、research F16/F17
       依存: なし
       AC: AC3, AC4, AC6

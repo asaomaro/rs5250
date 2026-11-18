@@ -5,3 +5,10 @@
 逐次変換とlocatorの所有境界を基盤とし、03のSQL実行・行取得、長さ／読み取り、書き込み、解放、逐次readerを順に結線する。他会話と異なる親を持つlocatorは送信前に拒否し、未知リモート状態の回収を主張しない。親designの対応範囲と02／03のproducer契約を引き継ぐ。独立doccheckは指摘0件、family coverageはAC7件の割当てが成立した。
 
 根拠は親research F15／F17／F20／F24／F25／F30／F31／F33／F60。ローカルのACS同梱実装から、JDLobLocatorの長さ・読み書き・free、DBLobDataのgraphic単位換算、JDServerRowとSQL*Locatorのordinal、Original／Extended／Superのmarker locator取得を確認した。Originalのgetterは固定で−1を返し、Extended／Superはfieldの4バイトを読む。入力locatorの登録は該当する検証済みmetadataを要求する。根拠が不足する実機条件は未確認として残す。
+
+
+## D2. 一括と逐次でdecodeを共有する
+
+`StrictCodec`を逐次入口へ渡し、同じwalkerを一括にも使用する。UTF-8の最大3byte、UTF-16の奇数byteとsurrogateの最大3byte、DBCSのpair先頭1byteとmixedのshift状態を固定領域で保持する。countとemitは元の状態と同じ入力を使用し、容量と入力検証が済んでから状態を置き換える。EOFに未完了の単位やmixed shiftが残る場合はInvalidText。
+
+保持byteとUTF-8組み立て用scratchの固定領域は、既存ワークスペースで使用しているzeroizeの同版で消去する。呼び出し側の入出力、処理系が作るコピーやレジスターの消去までは保証しない。EBCDICの公開入口にI/Oやヒープ確保を追加しない。保持量・操作workとリモートの長さは04の後続consumerで課金・検査する。

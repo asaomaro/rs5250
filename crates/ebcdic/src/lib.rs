@@ -4,6 +4,7 @@ pub mod catalog;
 mod codec;
 pub mod katakana;
 pub mod strict;
+pub mod strict_stream;
 mod tables;
 mod text;
 

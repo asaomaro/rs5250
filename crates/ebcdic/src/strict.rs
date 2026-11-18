@@ -2,6 +2,7 @@
 //! Caller owns allocation, budgets and erasure. Count and emit use one immutable walk (native-hostserver-program architecture C1).
 use crate::codec::{Codec, CodecMode, ScalarBytes};
 use std::{error::Error as StdError, fmt};
+use zeroize::Zeroizing;
 
 /// Fixed local failures never retain a scalar, byte sequence, or external diagnostic cause.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,7 +32,7 @@ impl fmt::Display for StrictError {
 }
 impl StdError for StrictError {}
 #[derive(Clone, Copy)]
-enum Kind {
+pub(crate) enum Kind {
     Utf8,
     Utf16 { little: bool },
     Ebcdic(Codec),
@@ -39,7 +40,7 @@ enum Kind {
 /// Allocation-free conversion configuration contains only an encoding family and immutable table references.
 #[derive(Clone, Copy)]
 pub struct StrictCodec {
-    kind: Kind,
+    pub(crate) kind: Kind,
 }
 impl fmt::Debug for StrictCodec {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -154,74 +155,18 @@ impl StrictCodec {
         Ok(output.length)
     }
     /// Decode does not require canonical re-encoding: valid aliases and empty legal shift segments remain admissible.
-    fn decode_walk(&self, bytes: &[u8], mut emit: impl FnMut(&[u8])) -> Result<usize, StrictError> {
-        let mut output = Output {
-            length: 0,
-            emit: &mut emit,
-        };
-        match self.kind {
-            Kind::Utf8 => {
-                std::str::from_utf8(bytes).map_err(|_| StrictError::InvalidText)?;
-                output.bytes(bytes)?;
-            }
-            Kind::Utf16 { little } => {
-                if !bytes.len().is_multiple_of(2) {
-                    return Err(StrictError::InvalidText);
-                }
-                let units = bytes.as_chunks::<2>().0.iter().map(|pair| {
-                    if little {
-                        u16::from_le_bytes(*pair)
-                    } else {
-                        u16::from_be_bytes(*pair)
-                    }
-                });
-                for scalar in char::decode_utf16(units) {
-                    output.scalar(scalar.map_err(|_| StrictError::InvalidText)?)?;
-                }
-            }
-            Kind::Ebcdic(codec) => {
-                let mut at = 0;
-                let mut shifted = codec.mode() == CodecMode::Pure;
-                while at < bytes.len() {
-                    let first = bytes[at];
-                    at += 1;
-                    if codec.mode() == CodecMode::Mixed {
-                        if !shifted && first == crate::SO {
-                            shifted = true;
-                            continue;
-                        }
-                        if shifted && first == crate::SI {
-                            shifted = false;
-                            continue;
-                        }
-                    }
-                    let scalar = if shifted {
-                        let second = *bytes.get(at).ok_or(StrictError::InvalidText)?;
-                        at += 1;
-                        codec
-                            .pair_scalar(first, second)
-                            .ok_or(StrictError::InvalidText)?
-                    } else {
-                        codec.single_scalar(first).ok_or(StrictError::InvalidText)?
-                    };
-                    output.scalar(char::from_u32(scalar).ok_or(StrictError::InvalidText)?)?;
-                }
-                if codec.mode() == CodecMode::Mixed && shifted {
-                    return Err(StrictError::InvalidText);
-                }
-            }
-        }
-        Ok(output.length)
+    fn decode_walk(&self, bytes: &[u8], emit: impl FnMut(&[u8])) -> Result<usize, StrictError> {
+        crate::strict_stream::decode_complete(self.kind, bytes, emit)
     }
 }
 /// Every emitted chunk advances the same checked byte count before any caller-supplied write callback runs.
-struct Output<'a, F> {
-    length: usize,
-    emit: &'a mut F,
+pub(crate) struct Output<'a, F> {
+    pub(crate) length: usize,
+    pub(crate) emit: &'a mut F,
 }
 impl<F: FnMut(&[u8])> Output<'_, F> {
     /// Count uses a no-op sink; emit uses the same sequence only after a successful full count.
-    fn bytes(&mut self, bytes: &[u8]) -> Result<(), StrictError> {
+    pub(crate) fn bytes(&mut self, bytes: &[u8]) -> Result<(), StrictError> {
         self.length = self
             .length
             .checked_add(bytes.len())
@@ -230,8 +175,8 @@ impl<F: FnMut(&[u8])> Output<'_, F> {
         Ok(())
     }
     /// UTF8 has a fixed four-byte stack scratch; no String or temporary Vec is needed.
-    fn scalar(&mut self, scalar: char) -> Result<(), StrictError> {
-        let mut scratch = [0; 4];
-        self.bytes(scalar.encode_utf8(&mut scratch).as_bytes())
+    pub(crate) fn scalar(&mut self, scalar: char) -> Result<(), StrictError> {
+        let mut scratch = Zeroizing::new([0; 4]);
+        self.bytes(scalar.encode_utf8(&mut *scratch).as_bytes())
     }
 }

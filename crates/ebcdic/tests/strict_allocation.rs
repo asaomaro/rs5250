@@ -3,7 +3,10 @@ use std::{
     alloc::{GlobalAlloc, Layout, System},
     cell::Cell,
 };
-use ts5250_ebcdic::strict::{StrictCodec, StrictError};
+use ts5250_ebcdic::{
+    strict::{StrictCodec, StrictError},
+    strict_stream::StrictStreamDecoder,
+};
 thread_local! {static TRACK:Cell<(bool,usize)>=const {Cell::new((false,0))};}
 struct Counting;
 /// Track calls, not allocator internals or addresses; TLS is initialized before the measured interval.
@@ -81,4 +84,38 @@ fn count_emit_and_atomic_failures_allocate_nothing_in_any_supported_family() {
     assert_eq!(short, Err(StrictError::OutputTooSmall));
     assert_eq!(invalid, Err(StrictError::InvalidText));
     assert_eq!(unmappable, Err(StrictError::Unmappable));
+}
+
+#[test]
+fn streaming_count_emit_carry_and_finish_allocate_nothing() {
+    let cases: &[(u32, &[u8], &[u8])] = &[
+        (1208, &[0xf0, 0x9f], &[0x98, 0x80]),
+        (1200, &[0xd8, 0x3d, 0xde], &[0]),
+        (1202, &[0x3d, 0xd8, 0], &[0xde]),
+        (37, &[0xc1], &[0xc2]),
+        (939, &[14, 0x45], &[0x41, 15]),
+        (16684, &[0x45], &[0x41]),
+    ];
+    for &(ccsid, first, last) in cases {
+        let codec = StrictCodec::new(ccsid).unwrap();
+        let mut output = [0; 8];
+        TRACK.with(|track| track.set((true, 0)));
+        let mut stream = StrictStreamDecoder::new(codec);
+        let first_count = stream.decoded_len(first);
+        let first_output = stream.decode_into(first, &mut output);
+        let last_count = stream.decoded_len(last);
+        let overflow = stream.decode_into(last, &mut []);
+        let last_output = stream.decode_into(last, &mut output);
+        let complete = stream.finish();
+        let count = TRACK.with(|track| {
+            let (_, count) = track.get();
+            track.set((false, 0));
+            count
+        });
+        assert_eq!(count, 0, "CCSID {ccsid}");
+        assert_eq!(first_output, first_count);
+        assert_eq!(overflow, Err(StrictError::OutputTooSmall));
+        assert_eq!(last_output, last_count);
+        assert_eq!(complete, Ok(()));
+    }
 }
