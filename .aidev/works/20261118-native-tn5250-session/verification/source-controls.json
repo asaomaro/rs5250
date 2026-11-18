@@ -1,0 +1,38 @@
+{
+  "source_original": {
+    "tls": false,
+    "connected": true,
+    "authenticated": true,
+    "mainMenu": true,
+    "signoffConfirmed": true
+  },
+  "source_acs_anonymous_direct": [
+    {
+      "run": 1,
+      "exit": 0,
+      "stderr_empty": true,
+      "result": {
+        "connected": true,
+        "display_fields": true,
+        "nvt": false
+      }
+    },
+    {
+      "run": 2,
+      "exit": 0,
+      "stderr_empty": true,
+      "result": {
+        "connected": true,
+        "display_fields": true,
+        "nvt": false
+      }
+    }
+  ],
+  "source_acs_anonymous_control_legacy_gate": {
+    "exit": 1,
+    "stderr_empty": true,
+    "ok": false,
+    "runs": 0
+  },
+  "sensitive_payload_persisted": false
+}

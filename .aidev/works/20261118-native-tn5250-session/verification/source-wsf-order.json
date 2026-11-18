@@ -1,0 +1,41 @@
+{
+  "acs_record_runs": 2,
+  "rows_per_run": 24,
+  "network": false,
+  "orders": [
+    {
+      "case": "invalid_then_device",
+      "configurations": 8,
+      "telnet_lengths_and_opcodes": [
+        [
+          16,
+          0
+        ]
+      ]
+    },
+    {
+      "case": "device_then_invalid",
+      "configurations": 8,
+      "telnet_lengths_and_opcodes": [
+        [
+          83,
+          3
+        ],
+        [
+          16,
+          0
+        ]
+      ]
+    },
+    {
+      "case": "invalid_then_invalid",
+      "configurations": 8,
+      "telnet_lengths_and_opcodes": [
+        [
+          16,
+          0
+        ]
+      ]
+    }
+  ]
+}

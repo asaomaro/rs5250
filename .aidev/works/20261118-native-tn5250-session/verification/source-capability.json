@@ -1,0 +1,567 @@
+{
+  "acs_record_runs": 2,
+  "acs_direct_wsf_runs": 1,
+  "network": false,
+  "rows": [
+    {
+      "model": 2,
+      "ccsid": 37,
+      "unicode_enabled": false,
+      "request": "device",
+      "gds_payload_bytes": 81,
+      "declared_length": 81,
+      "direct_wsf_same": true,
+      "capability_fields": {
+        "18": 6,
+        "56": 0,
+        "60": 17,
+        "62": 0,
+        "63": 0,
+        "64": 0,
+        "71": 0,
+        "72": 0,
+        "78": 0
+      }
+    },
+    {
+      "model": 2,
+      "ccsid": 37,
+      "unicode_enabled": false,
+      "request": "device_mode1",
+      "gds_payload_bytes": 0,
+      "declared_length": 0,
+      "direct_wsf_same": true
+    },
+    {
+      "model": 2,
+      "ccsid": 37,
+      "unicode_enabled": false,
+      "request": "d971",
+      "gds_payload_bytes": 0,
+      "declared_length": 0,
+      "direct_wsf_same": true
+    },
+    {
+      "model": 2,
+      "ccsid": 37,
+      "unicode_enabled": false,
+      "request": "charset",
+      "gds_payload_bytes": 22,
+      "declared_length": 24,
+      "direct_wsf_same": true
+    },
+    {
+      "model": 2,
+      "ccsid": 37,
+      "unicode_enabled": false,
+      "request": "unicode",
+      "gds_payload_bytes": 25,
+      "declared_length": 27,
+      "direct_wsf_same": true,
+      "ccsids": [
+        13488,
+        17584,
+        1200
+      ]
+    },
+    {
+      "model": 2,
+      "ccsid": 37,
+      "unicode_enabled": false,
+      "request": "invalid_reply_flag",
+      "gds_payload_bytes": 14,
+      "declared_length": 14,
+      "direct_wsf_same": false
+    },
+    {
+      "model": 2,
+      "ccsid": 37,
+      "unicode_enabled": true,
+      "request": "device",
+      "gds_payload_bytes": 81,
+      "declared_length": 81,
+      "direct_wsf_same": true,
+      "capability_fields": {
+        "18": 6,
+        "56": 64,
+        "60": 17,
+        "62": 1,
+        "63": 0,
+        "64": 0,
+        "71": 0,
+        "72": 0,
+        "78": 0
+      }
+    },
+    {
+      "model": 2,
+      "ccsid": 37,
+      "unicode_enabled": true,
+      "request": "device_mode1",
+      "gds_payload_bytes": 0,
+      "declared_length": 0,
+      "direct_wsf_same": true
+    },
+    {
+      "model": 2,
+      "ccsid": 37,
+      "unicode_enabled": true,
+      "request": "d971",
+      "gds_payload_bytes": 0,
+      "declared_length": 0,
+      "direct_wsf_same": true
+    },
+    {
+      "model": 2,
+      "ccsid": 37,
+      "unicode_enabled": true,
+      "request": "charset",
+      "gds_payload_bytes": 22,
+      "declared_length": 24,
+      "direct_wsf_same": true
+    },
+    {
+      "model": 2,
+      "ccsid": 37,
+      "unicode_enabled": true,
+      "request": "unicode",
+      "gds_payload_bytes": 25,
+      "declared_length": 27,
+      "direct_wsf_same": true,
+      "ccsids": [
+        13488,
+        17584,
+        1200
+      ]
+    },
+    {
+      "model": 2,
+      "ccsid": 37,
+      "unicode_enabled": true,
+      "request": "invalid_reply_flag",
+      "gds_payload_bytes": 14,
+      "declared_length": 14,
+      "direct_wsf_same": false
+    },
+    {
+      "model": 2,
+      "ccsid": 939,
+      "unicode_enabled": false,
+      "request": "device",
+      "gds_payload_bytes": 81,
+      "declared_length": 81,
+      "direct_wsf_same": true,
+      "capability_fields": {
+        "18": 5,
+        "56": 0,
+        "60": 17,
+        "62": 64,
+        "63": 0,
+        "64": 0,
+        "71": 0,
+        "72": 0,
+        "78": 0
+      }
+    },
+    {
+      "model": 2,
+      "ccsid": 939,
+      "unicode_enabled": false,
+      "request": "device_mode1",
+      "gds_payload_bytes": 0,
+      "declared_length": 0,
+      "direct_wsf_same": true
+    },
+    {
+      "model": 2,
+      "ccsid": 939,
+      "unicode_enabled": false,
+      "request": "d971",
+      "gds_payload_bytes": 0,
+      "declared_length": 0,
+      "direct_wsf_same": true
+    },
+    {
+      "model": 2,
+      "ccsid": 939,
+      "unicode_enabled": false,
+      "request": "charset",
+      "gds_payload_bytes": 22,
+      "declared_length": 24,
+      "direct_wsf_same": true
+    },
+    {
+      "model": 2,
+      "ccsid": 939,
+      "unicode_enabled": false,
+      "request": "unicode",
+      "gds_payload_bytes": 25,
+      "declared_length": 27,
+      "direct_wsf_same": true,
+      "ccsids": [
+        13488,
+        17584,
+        1200
+      ]
+    },
+    {
+      "model": 2,
+      "ccsid": 939,
+      "unicode_enabled": false,
+      "request": "invalid_reply_flag",
+      "gds_payload_bytes": 14,
+      "declared_length": 14,
+      "direct_wsf_same": false
+    },
+    {
+      "model": 2,
+      "ccsid": 939,
+      "unicode_enabled": true,
+      "request": "device",
+      "gds_payload_bytes": 81,
+      "declared_length": 81,
+      "direct_wsf_same": true,
+      "capability_fields": {
+        "18": 5,
+        "56": 64,
+        "60": 17,
+        "62": 65,
+        "63": 0,
+        "64": 0,
+        "71": 0,
+        "72": 0,
+        "78": 0
+      }
+    },
+    {
+      "model": 2,
+      "ccsid": 939,
+      "unicode_enabled": true,
+      "request": "device_mode1",
+      "gds_payload_bytes": 0,
+      "declared_length": 0,
+      "direct_wsf_same": true
+    },
+    {
+      "model": 2,
+      "ccsid": 939,
+      "unicode_enabled": true,
+      "request": "d971",
+      "gds_payload_bytes": 0,
+      "declared_length": 0,
+      "direct_wsf_same": true
+    },
+    {
+      "model": 2,
+      "ccsid": 939,
+      "unicode_enabled": true,
+      "request": "charset",
+      "gds_payload_bytes": 22,
+      "declared_length": 24,
+      "direct_wsf_same": true
+    },
+    {
+      "model": 2,
+      "ccsid": 939,
+      "unicode_enabled": true,
+      "request": "unicode",
+      "gds_payload_bytes": 25,
+      "declared_length": 27,
+      "direct_wsf_same": true,
+      "ccsids": [
+        13488,
+        17584,
+        1200
+      ]
+    },
+    {
+      "model": 2,
+      "ccsid": 939,
+      "unicode_enabled": true,
+      "request": "invalid_reply_flag",
+      "gds_payload_bytes": 14,
+      "declared_length": 14,
+      "direct_wsf_same": false
+    },
+    {
+      "model": 5,
+      "ccsid": 37,
+      "unicode_enabled": false,
+      "request": "device",
+      "gds_payload_bytes": 81,
+      "declared_length": 81,
+      "direct_wsf_same": true,
+      "capability_fields": {
+        "18": 6,
+        "56": 0,
+        "60": 49,
+        "62": 0,
+        "63": 0,
+        "64": 0,
+        "71": 0,
+        "72": 0,
+        "78": 0
+      }
+    },
+    {
+      "model": 5,
+      "ccsid": 37,
+      "unicode_enabled": false,
+      "request": "device_mode1",
+      "gds_payload_bytes": 0,
+      "declared_length": 0,
+      "direct_wsf_same": true
+    },
+    {
+      "model": 5,
+      "ccsid": 37,
+      "unicode_enabled": false,
+      "request": "d971",
+      "gds_payload_bytes": 0,
+      "declared_length": 0,
+      "direct_wsf_same": true
+    },
+    {
+      "model": 5,
+      "ccsid": 37,
+      "unicode_enabled": false,
+      "request": "charset",
+      "gds_payload_bytes": 22,
+      "declared_length": 24,
+      "direct_wsf_same": true
+    },
+    {
+      "model": 5,
+      "ccsid": 37,
+      "unicode_enabled": false,
+      "request": "unicode",
+      "gds_payload_bytes": 25,
+      "declared_length": 27,
+      "direct_wsf_same": true,
+      "ccsids": [
+        13488,
+        17584,
+        1200
+      ]
+    },
+    {
+      "model": 5,
+      "ccsid": 37,
+      "unicode_enabled": false,
+      "request": "invalid_reply_flag",
+      "gds_payload_bytes": 14,
+      "declared_length": 14,
+      "direct_wsf_same": false
+    },
+    {
+      "model": 5,
+      "ccsid": 37,
+      "unicode_enabled": true,
+      "request": "device",
+      "gds_payload_bytes": 81,
+      "declared_length": 81,
+      "direct_wsf_same": true,
+      "capability_fields": {
+        "18": 6,
+        "56": 64,
+        "60": 49,
+        "62": 1,
+        "63": 0,
+        "64": 0,
+        "71": 0,
+        "72": 0,
+        "78": 0
+      }
+    },
+    {
+      "model": 5,
+      "ccsid": 37,
+      "unicode_enabled": true,
+      "request": "device_mode1",
+      "gds_payload_bytes": 0,
+      "declared_length": 0,
+      "direct_wsf_same": true
+    },
+    {
+      "model": 5,
+      "ccsid": 37,
+      "unicode_enabled": true,
+      "request": "d971",
+      "gds_payload_bytes": 0,
+      "declared_length": 0,
+      "direct_wsf_same": true
+    },
+    {
+      "model": 5,
+      "ccsid": 37,
+      "unicode_enabled": true,
+      "request": "charset",
+      "gds_payload_bytes": 22,
+      "declared_length": 24,
+      "direct_wsf_same": true
+    },
+    {
+      "model": 5,
+      "ccsid": 37,
+      "unicode_enabled": true,
+      "request": "unicode",
+      "gds_payload_bytes": 25,
+      "declared_length": 27,
+      "direct_wsf_same": true,
+      "ccsids": [
+        13488,
+        17584,
+        1200
+      ]
+    },
+    {
+      "model": 5,
+      "ccsid": 37,
+      "unicode_enabled": true,
+      "request": "invalid_reply_flag",
+      "gds_payload_bytes": 14,
+      "declared_length": 14,
+      "direct_wsf_same": false
+    },
+    {
+      "model": 5,
+      "ccsid": 939,
+      "unicode_enabled": false,
+      "request": "device",
+      "gds_payload_bytes": 81,
+      "declared_length": 81,
+      "direct_wsf_same": true,
+      "capability_fields": {
+        "18": 5,
+        "56": 0,
+        "60": 49,
+        "62": 64,
+        "63": 0,
+        "64": 0,
+        "71": 0,
+        "72": 0,
+        "78": 0
+      }
+    },
+    {
+      "model": 5,
+      "ccsid": 939,
+      "unicode_enabled": false,
+      "request": "device_mode1",
+      "gds_payload_bytes": 0,
+      "declared_length": 0,
+      "direct_wsf_same": true
+    },
+    {
+      "model": 5,
+      "ccsid": 939,
+      "unicode_enabled": false,
+      "request": "d971",
+      "gds_payload_bytes": 0,
+      "declared_length": 0,
+      "direct_wsf_same": true
+    },
+    {
+      "model": 5,
+      "ccsid": 939,
+      "unicode_enabled": false,
+      "request": "charset",
+      "gds_payload_bytes": 22,
+      "declared_length": 24,
+      "direct_wsf_same": true
+    },
+    {
+      "model": 5,
+      "ccsid": 939,
+      "unicode_enabled": false,
+      "request": "unicode",
+      "gds_payload_bytes": 25,
+      "declared_length": 27,
+      "direct_wsf_same": true,
+      "ccsids": [
+        13488,
+        17584,
+        1200
+      ]
+    },
+    {
+      "model": 5,
+      "ccsid": 939,
+      "unicode_enabled": false,
+      "request": "invalid_reply_flag",
+      "gds_payload_bytes": 14,
+      "declared_length": 14,
+      "direct_wsf_same": false
+    },
+    {
+      "model": 5,
+      "ccsid": 939,
+      "unicode_enabled": true,
+      "request": "device",
+      "gds_payload_bytes": 81,
+      "declared_length": 81,
+      "direct_wsf_same": true,
+      "capability_fields": {
+        "18": 5,
+        "56": 64,
+        "60": 49,
+        "62": 65,
+        "63": 0,
+        "64": 0,
+        "71": 0,
+        "72": 0,
+        "78": 0
+      }
+    },
+    {
+      "model": 5,
+      "ccsid": 939,
+      "unicode_enabled": true,
+      "request": "device_mode1",
+      "gds_payload_bytes": 0,
+      "declared_length": 0,
+      "direct_wsf_same": true
+    },
+    {
+      "model": 5,
+      "ccsid": 939,
+      "unicode_enabled": true,
+      "request": "d971",
+      "gds_payload_bytes": 0,
+      "declared_length": 0,
+      "direct_wsf_same": true
+    },
+    {
+      "model": 5,
+      "ccsid": 939,
+      "unicode_enabled": true,
+      "request": "charset",
+      "gds_payload_bytes": 22,
+      "declared_length": 24,
+      "direct_wsf_same": true
+    },
+    {
+      "model": 5,
+      "ccsid": 939,
+      "unicode_enabled": true,
+      "request": "unicode",
+      "gds_payload_bytes": 25,
+      "declared_length": 27,
+      "direct_wsf_same": true,
+      "ccsids": [
+        13488,
+        17584,
+        1200
+      ]
+    },
+    {
+      "model": 5,
+      "ccsid": 939,
+      "unicode_enabled": true,
+      "request": "invalid_reply_flag",
+      "gds_payload_bytes": 14,
+      "declared_length": 14,
+      "direct_wsf_same": false
+    }
+  ]
+}
