@@ -23,3 +23,11 @@
 - T5 R1: must1 — RequestEncodingは旧上限で作ったcanonical要求を現在のLogicalCodepoints capへ再照合せず、2CPからcap1でもplain/RLEのcount/emit/ownedが成功する。current CP数checkと拒否/出力不変oracleを追加する — 根拠: database/wire.rs::OwnedRequest::check_canonical / RequestEncoding::select / RequestPlan::encoded_len [conv:-]
 - T5 root oracle: 元logical requestはFrame capを使う契約に対し、Expanded/Row/Value/Chunk各1でPlain/RLEが成功する独立caseを追加し、candidateをpub codecへ誤再利用する変異のruntime失敗を確認した。R1件数と分離する — 根拠: D30 / verification/t5-mutations.json [conv:verify-by-mutation]
 - T5 R2: CHECK ok / FINDINGS 0。現在LogicalCodepoints上限の再検査、cap1拒否/exact2成功、Frame/Expanded分離を含む最終7file全差分を再点検した。rootは29変異runtime失敗とsource完全復元を別確認し、原典・実機・両OSも独立証拠として扱う
+
+
+- T6 R1: must1 — 初回parseは非arrayのLOC幅にもValueBytes上限を適用するが、DescriptorSet::check_current_limitsはScalarだけを対象にしていた。4byteの各LOCにcurrent cap4成功/3拒否を直接setとreplyの両経路へ追加し、初回との一致を検証する — 根拠: database/format/parse.rs::validate / database/format.rs::DescriptorSet::check_current_limits [conv:paired-artifact-sync!]
+- T6 R1: should1 — 冒頭参照は親research F52と子decisions D33を未修飾で混在させた。親workと子02-wire-formatsの文書パスを明記する — 根拠: database/format.rs冒頭 / comment-provenance「規約」3 [conv:comment-provenance!]
+
+- T6 root変異: OperationWork4だけでは後続input2pass無課金でも出力byte課金に足りず失敗し、該当mutantが生存した。初期work1を含むcap5/7/8拒否・9成功へ強化して再検証する — 根拠: D38 / verification/t6-initial-mutations.json / tests/database_format.rs::operation_work_exhaustion_during_conversion_keeps_caller_output_unchanged [conv:verify-by-mutation]
+
+- T6 R2: CHECK ok / FINDINGS 0。LOCの初回/現在cap一致、親/子参照、後続変換passとUTF8出力を反証するwork境界oracleを含む全T6差分を別contextが再点検した。24変異のruntime失敗/完全復元と両OSの実行、原典pure/liveの事実照合はrootの別証拠であり、正式60 reviewを代替しない

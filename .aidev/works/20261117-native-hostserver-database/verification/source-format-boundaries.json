@@ -1,0 +1,59 @@
+{
+  "scope": "Source metadata signed fields/names/shared and inline ranges/supplemental labels; no network/native SQL claim",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": {
+        "ok": true,
+        "network_used": false,
+        "nonzero_origin": 7,
+        "format_families": 3,
+        "signed_record_and_value_width": true,
+        "parameter_bytes_preserved": true,
+        "field_ccsid_unsigned_name_ccsid_signed": true,
+        "description_word_ignored_by_source_getters": true,
+        "super_variable_offsets_field_relative": true,
+        "super_name_truncated_when_unknown_nested_cp_first": true,
+        "super_array_xml_flags": true,
+        "super_get_length_is_stub_zero": true,
+        "super_temporal_header_signed_positions": true,
+        "super_shared_name_region_accepted": true,
+        "super_overlapping_name_subregion_accepted": true,
+        "super_empty_name_in_fixed_record_tail_accepted": true,
+        "supplemental_offsets_outer_cp_relative": true,
+        "supplemental_label_minus_one_uses_server_ccsid": true,
+        "source_duplicate_label_last_wins": true,
+        "native_sql_verified": false
+      }
+    },
+    {
+      "fresh_run": 2,
+      "exit": 0,
+      "stderr_empty": true,
+      "closed_metadata": {
+        "ok": true,
+        "network_used": false,
+        "nonzero_origin": 7,
+        "format_families": 3,
+        "signed_record_and_value_width": true,
+        "parameter_bytes_preserved": true,
+        "field_ccsid_unsigned_name_ccsid_signed": true,
+        "description_word_ignored_by_source_getters": true,
+        "super_variable_offsets_field_relative": true,
+        "super_name_truncated_when_unknown_nested_cp_first": true,
+        "super_array_xml_flags": true,
+        "super_get_length_is_stub_zero": true,
+        "super_temporal_header_signed_positions": true,
+        "super_shared_name_region_accepted": true,
+        "super_overlapping_name_subregion_accepted": true,
+        "super_empty_name_in_fixed_record_tail_accepted": true,
+        "supplemental_offsets_outer_cp_relative": true,
+        "supplemental_label_minus_one_uses_server_ccsid": true,
+        "source_duplicate_label_last_wins": true,
+        "native_sql_verified": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "scope": "Source Extended/Super prepare-only read-only metadata; new connection and owned RPB each case; no native SQL/Original/GUI claim",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "requested_format_mode": 241,
+      "exit": 1,
+      "stderr_empty": true,
+      "ok": false,
+      "closed_metadata": [
+        {
+          "kind": "database_failure",
+          "stage": 3
+        },
+        {
+          "kind": "format_cleanup",
+          "creation_confirmed": true,
+          "rpb_delete_reply_success": true,
+          "remote_unknown": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

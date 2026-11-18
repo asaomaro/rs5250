@@ -1,0 +1,45 @@
+{
+  "scope": "T6 pre-R1 SQL-only checks; LOC current-cap defect not covered",
+  "stages": [
+    {
+      "stage": "build",
+      "exit": 0
+    },
+    {
+      "stage": "default",
+      "exit": 0,
+      "binaries": 13,
+      "passed": 153,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "client",
+      "exit": 0,
+      "binaries": 13,
+      "passed": 192,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "stage": "clippy",
+      "exit": 0
+    },
+    {
+      "stage": "doc",
+      "exit": 0,
+      "binaries": 1,
+      "passed": 38,
+      "failed": 0,
+      "ignored": 0
+    }
+  ],
+  "compiled_nodefree": {
+    "stage": "compiled_nodefree_replay",
+    "binaries": 13,
+    "passed": 192,
+    "failed": 0,
+    "ignored": 0,
+    "node_tools_unavailable": true
+  }
+}

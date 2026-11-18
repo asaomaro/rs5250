@@ -439,3 +439,29 @@ rootはactual `AS400JDBCConnectionImpl.sendAndReceive` とsetServerAttributesの
 `verification/source-rle-wire-live.json`は新規Source接続2fresh、data compression true/VLF false/prefetch false/extended dynamic false、fetch size1。4000個の定数ASCII文字をSQL literalとして返すread-only queryを実行し、認証・属性処理後だけ同streamのRAM tapでwireを記録した。各runはconfigured mode14386、RLE要求1/返信1を確認し、compressed flag又は要求bit、唯一wrapper LL/CP3832、正の宣言長<=1MiBを検査した。結果4000文字の完全一致と終端、後続VALUES42、local closeが成功、stderr空/exit0だった。raw/SQL本文/host識別子/digestは保存していない。socket login/read10秒、process90秒、途中異常時の別cleanup接続/反復無し。Cargo/通常test/GUIとの並行測定無しで、通信時間/圧縮性能を測った証拠ではない。
 
 初稿2freshも両方向RLE1/結果一致だったが、helperのString.lengthを示す項目名がliteral_result_bytesでwire byte長と紛らわしかった。`source-rle-wire-initial-units.json`へ初稿を保持し、helperの項目名をliteral_result_charsへ訂正して最終2freshを再取得した。4000はJava UTF16単位の長さで、全charがASCIIであることも検査した。host encoded rowのbyte長やframe長を4000と主張しない。native RLE codec/client、全host版、TLS、GUIの成功へ読み替えない。
+
+### F52: 3形式のfield/nameと補助labelの基点・符号・情報欠落を確認する
+
+rootはactual `DBOriginalDataFormat`/`DBExtendedDataFormat`/`DBSuperExtendedDataFormat` 全getter/setter、`SQLDataFactory.newData` のnative型switch、`JDServerRow` のoffset/nullable/direction/converter利用を再直読した。names/labelsのアンカー不足から追加で `DBExtendedColumnDescriptors` → `DBColumnDescriptorsDataFormat` をscratchへ展開し全classを読んだ。Source表現は取り込まない。
+
+- Originalは8＋54N、count/record幅は+4/+6 signed16。Extendedは16＋64N、Superは16＋48Nでcount+4/record+12 signed32。field typeはpayload+10/+18の16bits、widthは+12 signed16又は+20 signed32、scale/precisionはi16、fieldCCSIDだけu16。field位置はi×stride加算。原典はfield先頭description wordをsetterで54/64へ書くがgetterでは歩幅判定に使わない。nativeはopaque wordを保持し固定family strideで全spanを検査し、0を空field数へ変換しない
+- SQL type低bitがnullable、baseはfffe mask。row offsetはfull physical widthの累積。方向はmarkerに限りF0 input/F1 output/F2両方で、未知byteをinputへしない。列側は同byteをopaque保持。Ext/Superのlocator hintは+33 signed32、maxは+42 signed32で、remote能力ではない。arrayはSuper+37word bit30、XML subtypeはbit27。array flagを通常scalar offsetの根拠にしない
+- Originalのname length/nameCCSID/textは+28 i16/+30 i16/+32（最大30byte）、Extendedは+46/+48/+50（最大30byte）。NameのCCSIDはfieldCCSIDと符号が異なる。Superのfield相対offset/長さは+48/+52 signed32、field基点16＋i×48からvariable regionへ進み、LLCP3840 name/3841 UDTはCCSID i16＋textを持つ。未知/重複nested CPも保持する
+- Source SuperのgetFieldNameLengthはmatched3840ではなく先頭nested CPのLL−8を使う。独立fixtureでunknown9byte→name10byteの順へ変えると正しいABがAへ欠けた。nativeはこの情報喪失をコピーせず、各matched CP自身の長さを使う。Super getLength/settersの多くはstubなので0をpayload長として使わない。input descriptorはSource changeDescriptor同様に新たなOriginal/Extended形式へ起こし、受信Super rawをそのまま送らない
+- reply CP3811補助column情報はcount i32＋opaque header10byte＋16byte/column。列ordinalはSource1-based。record+4のsigned offsetはouter CP先頭基点で、payload viewなら6をchecked減算する。record+8のsigned lengthでnested regionを限定する。bitmap/updateable/searchable等のraw bytesをboolへ丸めない。nested3900 base-column/3901 table/3904 schemaはserver converter、3902 labelはCCSID i16＋textで−1をserver/job CCSIDへ明示解決する。Sourceは重複labelをlast-winsにするがnativeは両方のrangeを保持する
+- Source connection.getConverterは0/1/65535/−1をserver converterへ解決する。fieldの65535は先にbit-data分類する（CHAR→Binary、VARCHAR/LONG→Varbinary、CLOB→Blob）。Graphic65535は2byte prefix単位を1byteへ変えず本workではUnsupported。name経由のaliasesとlabelの−1特例は文脈ごとに分け、未知CCSIDを既定化しない。numericのrawCCSIDはopaque、temporal等のeffective converterは明示server contextと別保持する
+- 通常formatのreply CPはcolumn Original3805/Extended380c/Super3812、marker Original3808/Extended380d/Super3813。補助column3811、package380bはSQLDA/package、3901はvariable DATAでありformatへ誤dispatchしない。
+- Superの可変metadataは、2columnの完全同一name region、片側が他方のnested suffixへ重なるregion、固定record末尾の未使用8byteに置かれた空name CPのいずれもSource getterが受理することを独立fixtureの2freshで確認した。nativeのimmutable bounded viewもこれらを許し、可変regionの相互非重複・固定table外という追加制約を作らない。signed offset/lengthの親payload内checked spanと各declared regionの完全LLCP境界を検査し、共有bytesでもlogical参照ごとのindex/MetadataFields/walkは課金する。これはmetadata pointerの事実で、row DATAの累積offsetをaliasさせる判断ではない
+- Super headerの+8 dateFormat/+9 timeFormat/+10 dateSeparator/+11 timeSeparatorはsigned byteで、5/2/−1/−128を2freshで確認した。raw値を捨てず、未指定をISOへ補完しない
+- SourceはgetMoreResultsでCALL resultへCSRS flagをlocal設定した場合だけSuper date/time headerを設定へ使う。通常headerのbyteを全queryのISO宣言へ読み替えない。nativeのISO-only契約を明示contextにし、headerのraw date/time bytesも保持して03のCALL consumerが未対応形式を拒否できるようにする。空CPはNoData、正しいheaderのcount0、CP不在を区別し、欠落token/strideを0で合成しない
+
+`verification/source-format-boundaries.json`は新規JVM2回、origin7、3形式/2fieldのsigned record/width、CCSID符号差、方向bytes、description word非使用、Super field相対nested/unknown先行のname欠落、共有・部分重複・固定record内の可変name region、signed temporal header、array/XML bits、CP相対の補助offset、label−1/serverと重複last-winsを独立入力で照合した。Source private pure getterの事実であり、全host発行形式/negative metadata/array/XML/nativeSQLの実機合格ではない。F14/F39/F40の別観測と区別する。
+
+
+### F53: 実機が返すExtended/Superの列名・型・input markerをprepareだけで確認する
+
+rootは原典DBBaseReplyDSの6形式CP dispatchとAS400JDBCPreparedStatementImpl.commonPrepareBeforeを再直読し、read-onlyの独立derived-table queryをprepareした。実機のformat mode F1（Extended）/F2（Super）をそれぞれ新規Source接続・自分で作成したRPBで検証し、各条件2freshを取得した。原典のclassが要求familyと一致し、4columnの合成alias、INTEGER/DATE/TIME/TIMESTAMP型、INTEGER4byte/ISO DATE10byte/TIME8byte、1markerのINTEGER型とinput F0を確認した。実際の日時値はfetchも保存もしていない。今回のprepareには補助column CPが無く、そのlive挙動は未確認のままF52のpure証拠と分ける。Original形式、output/inout marker、CALL temporal headerのlive合格へ広げない。
+
+最初のhelperはprepare bitmap8a000000を使い、marker要求00800000を付け忘れてmarker不在を検証失敗にした。初稿はsource-format-live-initial-request-bitmap.jsonへ保持し、その接続内でRPB削除ackとlocal closeを確認した。actual commonPrepareBeforeの追加bitを開き直し、helperを8a800000へ直して最終4caseを別の新規接続で取得した。初稿を製品やhostの不具合・最終成功件数に混ぜない。
+
+verification/source-format-live.jsonの全4caseはprepare reply成功、所有RPB削除reply成功、local close成功、stderr空/exit0。socket login/read10秒・process90秒、異常時は自動反復/別cleanup接続を開始せず、今回の初稿も停止後に原因を調べて修正した。資格情報/raw/SQL本文/host識別子/digestは記録しない。CargoやGUIを並行測定しておらず、性能値ではない。Sourceのwire契約の観測でありnative SQL接続・全migration・remote job終了ackの証拠にはしない。

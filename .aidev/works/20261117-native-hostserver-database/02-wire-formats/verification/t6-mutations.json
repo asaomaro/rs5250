@@ -1,0 +1,126 @@
+{
+  "scope": "T6 metadata internal boundary/mapper/ownership/work regression mutations; no vendor/live/GUI claim",
+  "mutations": [
+    {
+      "mutation": "r1_current_locator_value_cap_lost",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "original_marker_role_lost",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "nullable_bit_ignored",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "original_fixed_stride_wrong",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "physical_width_not_cumulative",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "record_span_guard_bypassed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "super_variable_base_is_wrong",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "metadata_overlap_wrongly_rejected",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "nested_duplicate_index_discarded",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "supplemental_outer_cp_base_wrong",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "name_minus_one_alias_lost",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "label_minus_one_alias_lost",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "unknown_marker_defaults_input",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "bitdata_mapped_as_text",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "xml_flag_misclassified_as_array",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "array_row_check_bypassed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "current_frame_snapshot_bypassed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "current_expanded_snapshot_bypassed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "current_set_metadata_cap_bypassed",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "native_index_header_uncharged",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "text_emit_pass_uncharged",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "text_second_input_pass_uncharged",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "text_utf8_output_work_uncharged",
+      "exit": 101,
+      "runtime_test_failure": true
+    },
+    {
+      "mutation": "unknown_scalar_coerced_integer",
+      "exit": 101,
+      "runtime_test_failure": true
+    }
+  ],
+  "source_restored": true
+}

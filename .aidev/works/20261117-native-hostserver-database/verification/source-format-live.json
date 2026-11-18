@@ -1,0 +1,133 @@
+{
+  "scope": "Source Extended/Super prepare-only read-only metadata; new connection and owned RPB each case; no native SQL/Original/GUI claim",
+  "runs": [
+    {
+      "fresh_run": 1,
+      "requested_format_mode": 241,
+      "exit": 0,
+      "stderr_empty": true,
+      "ok": true,
+      "closed_metadata": [
+        {
+          "kind": "database_format_prepare",
+          "ok": true,
+          "format_mode": 241,
+          "columns": 4,
+          "markers": 1,
+          "column_names_exact": true,
+          "integer_temporal_types_exact": true,
+          "iso_date_time_widths": true,
+          "marker_input_f0": true,
+          "supplemental_present": false,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "format_cleanup",
+          "creation_confirmed": true,
+          "rpb_delete_reply_success": true,
+          "remote_unknown": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "fresh_run": 1,
+      "requested_format_mode": 242,
+      "exit": 0,
+      "stderr_empty": true,
+      "ok": true,
+      "closed_metadata": [
+        {
+          "kind": "database_format_prepare",
+          "ok": true,
+          "format_mode": 242,
+          "columns": 4,
+          "markers": 1,
+          "column_names_exact": true,
+          "integer_temporal_types_exact": true,
+          "iso_date_time_widths": true,
+          "marker_input_f0": true,
+          "supplemental_present": false,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "format_cleanup",
+          "creation_confirmed": true,
+          "rpb_delete_reply_success": true,
+          "remote_unknown": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "fresh_run": 2,
+      "requested_format_mode": 241,
+      "exit": 0,
+      "stderr_empty": true,
+      "ok": true,
+      "closed_metadata": [
+        {
+          "kind": "database_format_prepare",
+          "ok": true,
+          "format_mode": 241,
+          "columns": 4,
+          "markers": 1,
+          "column_names_exact": true,
+          "integer_temporal_types_exact": true,
+          "iso_date_time_widths": true,
+          "marker_input_f0": true,
+          "supplemental_present": false,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "format_cleanup",
+          "creation_confirmed": true,
+          "rpb_delete_reply_success": true,
+          "remote_unknown": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "fresh_run": 2,
+      "requested_format_mode": 242,
+      "exit": 0,
+      "stderr_empty": true,
+      "ok": true,
+      "closed_metadata": [
+        {
+          "kind": "database_format_prepare",
+          "ok": true,
+          "format_mode": 242,
+          "columns": 4,
+          "markers": 1,
+          "column_names_exact": true,
+          "integer_temporal_types_exact": true,
+          "iso_date_time_widths": true,
+          "marker_input_f0": true,
+          "supplemental_present": false,
+          "native_sql_verified": false
+        },
+        {
+          "kind": "format_cleanup",
+          "creation_confirmed": true,
+          "rpb_delete_reply_success": true,
+          "remote_unknown": false
+        },
+        {
+          "kind": "local_close",
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

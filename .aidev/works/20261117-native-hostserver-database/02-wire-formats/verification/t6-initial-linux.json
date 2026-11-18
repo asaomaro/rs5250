@@ -1,0 +1,26 @@
+[
+  {
+    "stage": "build",
+    "exit": 0
+  },
+  {
+    "stage": "default",
+    "exit": 0,
+    "binaries": 13,
+    "passed": 153,
+    "failed": 0,
+    "ignored": 0
+  },
+  {
+    "stage": "client",
+    "exit": 0,
+    "binaries": 13,
+    "passed": 192,
+    "failed": 0,
+    "ignored": 0
+  },
+  {
+    "stage": "clippy",
+    "exit": 101
+  }
+]

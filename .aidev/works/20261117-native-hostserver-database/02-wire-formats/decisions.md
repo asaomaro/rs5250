@@ -206,3 +206,60 @@
 - 証拠: verification/t5-{linux,windows,mutations}.json。最終SQL lib＋全database/numeric_allocationの12binaryで両OS default122/client161、Node無し各161、全doc34、client examples/all-targets Clippy、fmt成功。29意味変異はruntime test failureとsource完全復元を確認、初稿fixture/lint/compile-only mutantとR1前行列は別receiptに残した
 - 決定: R1 must1を修正しR2は0件。T5だけを完了にしてstrict/明示stage/秘密scan/local commit/clean後T6へ進む。current CP数/FrameとExpanded分離/caller出力原子性/元rawとexpandedの同ledger保持をnative契約として保つ
 - 影響: この122/161はSQL限定scopeで全package件数ではない。全hostserver default/client all-targets、workspace/必要examples/smokeは子02正式testと親統合へ残す。Source F50/F51、Windows desktop未復帰、native SQL実接続/GUI未完了を各scopeのまま保持し、coding終了時unplanned_lookups=2と正式60のT3 D17/T4 D22引継ぎを維持する
+
+## D33: T6は3形式と補助labelを別parseし、metadata原物と名前rangeを所有する
+
+- 根拠: 親F52のactual全getter/mapper/consumerとpure2fresh。名前/labelの実際の追加CP/classはT6 anchorに無く、想定外探索を1件追加する（T2の1＋T5の1と合わせcoding終了時unplanned_lookups=3）
+- 決定: MetadataReplyがfull envelopeと順序付きformat/補助groupを保持、DescriptorSetはsame-ledger raw view＋有界ColumnDescriptor/nested indexを所有する。native header/actualcapacity/global MetadataFields、role別Columns/Markers、全walkを課金し、文字はexplicit borrow/caller-buffer strict変換だけとする。欠落/emptyCP/count0headerを分け、raw SQLtype/precision/scale/CCSID/direction/opaque wordsを捨てない
+- mapping: 全構造とfield spanを先検査してValueDescriptorの所有元へ委ねる。scalar以外のarray/variable/SQLDAは通常rowへ入れず、LOCはprivate metadataで03/04のremote authorityと区別する。未知scalarや非対応CCSIDは幅が安全に確定するときだけUnsupportedを保持する。contextは明示ISO/server CCSID、原物metadataとの別を保つ
+- 名前: Superの先頭LLをname長に流用するSource欠陥とlast-winsは、独立情報欠落観測を根拠に再現しない。補助offsetはouterCP基点、Superはfield基点を分ける。context毎の既知CCSID aliasだけを解決し、unknown default/folding/trimmingを足さない
+- 影響: authorはformat本体/配下とtest/modだけを直列実装し、原典/host/Cargo/fmt/OS/変異/独立点検/承認/commitはrootが担う。T7/T8/T9にはsealed layout/marker overlay/privateLOC metadata seamだけを渡し、入出力tokenやNode互換adapterを本体へ作らない
+
+
+## D34: T6のimmutable metadata pointerへ未実証の非重複制約を足さない
+
+- 根拠: 親F52のSource pure独立fixture2freshは、Superの2column同一name region、nested suffixの部分重複、固定record末尾未使用8byte内の空name CPをすべて受理した。原典のvariable offsetはfield相対であり、固定record表外・相互非重複という条件は無い
+- 決定: authorの実装案にあった一律の領域非重複制約を採らない。signed offset/lengthのchecked親境界、各declared nested LLCPの完全境界、全logical index/MetadataFields/work課金を守ったimmutable viewにする。補助metadataも同じ有界参照方針とし、mutable aliasやrow DATAのoffset共有へ広げない
+- 影響: shared/subregion/inline empty-nameを独立literal fixtureへ追加する。Super temporal headerのsigned4byteの順序も確認済み値で固定する。これはD33の範囲内の実装前明確化であり、Source独占表現の移植やnative SQL実機成功ではない
+
+
+## D35: T6のSource実機prepareと検証helperの要求不足を分けて記録する
+
+- 根拠: 親F53とverification/source-format-live*.json。Extended/Super各2freshは合成alias4列・整数/temporal型/ISO幅・input markerを実機で確認、作成したRPB削除ackとlocal closeも成功した
+- 決定: 初稿helperのmarker要求bit不足による失敗は初稿receiptで保持し、原典commonPrepareBeforeの00800000を反映した最終4caseと混ぜない。原典の補助metadataが今回無かったことも未確認範囲として残す
+- 影響: native T6は独立syntheticで検証し、native接続は03/06と親統合へ残す。Original/output marker/CALL/GUIの受入へ観測を広げず、通常testへJava/ACS/実機依存を作らない。想定外探索は既存アンカー内の再確認なのでD33の合計3を維持する
+
+
+## D36: T6の事前行列で同値のpattern lintを修正してから独立点検へ渡す
+
+- 事実: 初回Linux SQL行列はdefault153/client192（13binary、失敗・ignore0）が成功、ClippyのName(0|1|−1)に対するmanual_range_patternsで停止した。doc/Windows/独立点検を未実施のまま成功へ補わず、initial receiptへ残す
+- 決定: Name(−1..=1)へ同値変換し、lint抑制を足さない。rootの事前確認でDescriptorSet単体にもfull physical/expanded frame上限とaggregate field/text MetadataFields容量を再検査させ、後続T7がreply外のpolicyへ渡す際の抜けを避ける。setはreplyからのborrowだけで、長さsnapshot以上のrawコピーを作らない
+- 影響: 元の13binary SQL scopeをdatabase_format込みで両OS・両feature・Node無しに適用し、正式子test/親統合のfull package/workspace/GUIは未完了のまま維持する。これらは独立R1開始前の通常修正で、findingsへ混ぜない
+
+
+## D37: T6 R1のLOC現在上限と参照の曖昧さを最小修正する
+
+- 事実: R1はmust1/should1、CLI report2を修正前に記録した。Linux/Windowsの事前SQL153/192/doc38・Node無し192はLOCのcurrent ValueBytes3を試しておらず、この指摘の反証ではなかった
+- 決定: LOCはscalarへ変換せず、初回と同じ非array物理幅のValueBytes上限を現在policyへ照合する。remote LOB maximumやhintはopaqueのままで巨大LOB全量をValueBytesへ課金しない。BLOB/CLOB/DBCLOB LOC4のexact境界と初回/再検査両経路を検証する。参照commentは親/子文書を明示する
+- 影響: authorへ同scope最小修正だけを委譲し、原典/全行列/意味変異はrootが別に検証する。事前両OSreceiptは初稿へ分離し、R2と修正後行列までT6を完了扱いしない
+
+
+## D38: T6の変換work oracleは後続passの無課金も反証する値へ強化する
+
+- 事実: rootの意味変異は20件がruntime失敗したが、text emitの入力2pass課金を0へ変える21番目が生存した。最初のwork4では初期1＋count2の後に残る1が、誤ったoutput2だけの課金にも不足し、欠陥を反証していなかった。initial receiptを保存し、全5sourceの完全復元を確認した
+- 決定: 本物の2byte name ABで、初期work1を含むoperation cap5/7/8は拒否・caller出力全不変、正しいcap9は成功を独立期待値で追加する。input後続pass2つとUTF8出力byteの全てが必要であることを、各課金を落とす意味変異で確かめる
+- 影響: R1件数2へrootの追加観点を混ぜない。authorは同test内の最小assertion強化だけを行い再凍結する。全変異を修正後snapshotでやり直し、R2へ渡す前に不正再導入/復元成功を確認する
+
+
+## D39: T6の最終24意味変異は修正後snapshotでruntime失敗を確認する
+
+- 証拠: verification/t6-mutations.json。R1 LOC現在上限、role/nullable/stride/累積offset、metadata pointer aliasと親境界、nested重複/補助CP基点、CCSID alias/bitdata/XML/array、full frame/expanded/metadataのcurrent上限、native header課金、入力2pass/片pass/UTF8出力work、未知型のscalar誤変換の24件すべてがruntime test failureとなった。全5sourceのbyte一致復元も確認した
+- 決定: 初稿で生存したwork mutantを最終へ補完せず、oracle強化後snapshotで24件を最初から実行した。compile失敗は検出成功へ数えていない
+- 影響: 独立R2と復元後の両OS最終行列を別に確認する。これはpure metadata回帰の証拠であり、Source準拠・native実機・GUI・全移行の受入を代替しない
+
+
+## D40: T6の両OS最終行列と独立R2を確定してlocal commitへ進む
+
+- 証拠: verification/t6-{linux,windows,mutations}.json。Linux/WindowsのSQL lib＋全database/numeric_allocation13binaryはdefault154/client193、Node無し各193、全doc38、client examples/all-targets Clippy、fmt成功。失敗・ignore0。R1 must1/should1の修正後、R2は0件。24意味変異はruntime失敗と全source復元を確認した
+- 決定: T6だけを完了とし、strict/明示stage/秘密scan/local commit/cleanを経てT7へ続く。初稿lint、R1前の153/192行列、生存したwork変異、Source helper bitmap不足の各receiptを最終結果へ混ぜない
+- 影響: これはpure SQL metadataの限定scopeで、全hostserver/workspace・native SQL実接続・GUIの合格ではない。親F52/F53のSource pure/live、03のCALL設定判定、正式子test/review/crossと親統合を別に残す。coding終了時unplanned_lookups=3、T3 D17/T4 D22の正式60独立確認も維持する

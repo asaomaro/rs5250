@@ -48,8 +48,8 @@ rootはsource固定中に意味変異を直列で適用し、runtime失敗と完
       対象: 新規`database/rle.rs`/`tests/database_rle.rs`、T1 `wire.rs` request/reply/OwnedRequest、`cell.rs::RawRegion`のprecharged allocate_with核、`mod.rs`、既存`attributes.rs`/`diagnostic.rs`のcurrent physical/logical capとlogical backing参照の最小同期 — 親research A8/F4/F28/F35/F50、actual DataStreamCompression/DBBaseRequestDS.write/DBBaseReplyDS.parse、architecture C3、子decisions D24
       依存: T1, T3
       AC: AC1, AC2, AC6
-- [ ] T6: original/extended/super metadataとcolumn/marker descriptorの所有・strict mapperを実装する。型/nullable/CCSID/符号付きdimensions/offset/record strideとnames/labelsの有界raw/文字を保持し、SQLDA package/variable/arrayを通常scalarへ混ぜない
-      対象: 新規`database/format.rs`と必要時format配下、01`ValueDescriptor/CellDescriptor/NativeScalarMetadata`、T1/T2/T5 — 親research F10/F14/F17/F22/F23/F28/F29/F34/F39/F40、actual DBOriginalDataFormat/DBExtendedDataFormat/DBSuperExtendedDataFormat/SQLDataFactory、architecture C4
+- [x] T6: original/extended/super metadataとcolumn/marker descriptorの所有・strict mapperを実装する。型/nullable/CCSID/符号付きdimensions/offset/record strideとnames/labelsの有界raw/文字を保持し、SQLDA package/variable/arrayを通常scalarへ混ぜない
+      対象: 新規`database/format.rs`と必要時`format/{parse,mapping,text,supplemental}.rs`、`tests/database_format.rs`/`mod.rs`、01`ValueDescriptor/CellDescriptor/NativeScalarMetadata`、T1/T2/T5 — 親research F10/F14/F17/F22/F23/F28/F29/F34/F39/F40/F52、actual DBOriginalDataFormat/DBExtendedDataFormat/DBSuperExtendedDataFormat/SQLDataFactory/DBExtendedColumnDescriptors/DBColumnDescriptorsDataFormat、architecture C4、子decisions D33
       依存: T1, T2, T5
       AC: AC1, AC2, AC3, AC6
 - [ ] T7: original/extended rowのchecked indicator/data領域と有界row batchをmetadataへ結線する。-1/-2/他signed値、empty/EOF同梱行、unknownの安全span、zero-based column/region-relative offsetを守り、LOCをprivate wire記録としてscalarと区別する
