@@ -34,7 +34,7 @@ transactionの設定と資源寿命を固定してから、境界要求とauto-c
       対象: `client/database/{cleanup,exchange,error}.rs`、`database/request.rs::{StatementRequest::transaction,Transaction}` — 親research F5/F21/F48、architecture C6
       依存: T1, T2
       AC: AC1, AC5, AC6
-- [ ] T4: transaction設定変更を検査済みの会話へ結線する。manualからauto-commit trueへ移る際の必要なcommitと属性応答を順に保持し、途中失敗後の再利用不可を固定する
+- [x] T4: transaction設定変更を検査済みの会話へ結線する。manualからauto-commit trueへ移る際の必要なcommitと属性応答を順に保持し、途中失敗後の再利用不可を固定する
       対象: `client/database/{options,exchange,error}.rs`、`database/attributes.rs::AttributeRequest`、T3の境界処理 — 親research F5/F11/F38/F48、architecture C6
       依存: T1, T2, T3
       AC: AC1, AC5, AC6

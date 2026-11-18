@@ -1,0 +1,50 @@
+[
+  {
+    "mutation": "do_not_mark_acknowledged_manual_execution_active",
+    "test": "active_manual_to_auto_commits_before_settings_and_keeps_partial_receipts",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "commit_an_inactive_manual_connection",
+    "test": "inactive_manual_setting_change_uses_set_and_fresh_confirmation_without_commit",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "leave_manual_activity_after_explicit_boundary",
+    "test": "an_explicit_boundary_ends_manual_activity_before_enabling_auto_commit",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "do_not_confirm_final_isolation",
+    "test": "active_manual_to_auto_commits_before_settings_and_keeps_partial_receipts",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "lose_commit_ack_on_set_failure",
+    "test": "active_manual_to_auto_commits_before_settings_and_keeps_partial_receipts",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "lose_set_ack_on_final_failure",
+    "test": "active_manual_to_auto_commits_before_settings_and_keeps_partial_receipts",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "ignore_active_commit_in_whole_frame_preflight",
+    "test": "active_change_rejects_an_over_budget_plan_before_any_cleanup",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "refuse_ack_only_runtime_set_even_with_valid_current_codec",
+    "test": "inactive_manual_setting_change_uses_set_and_fresh_confirmation_without_commit",
+    "runtime_failure": true,
+    "source_restored": true
+  }
+]

@@ -134,7 +134,7 @@ pub(super) fn reply(
     bytes
 }
 
-fn attribute_parameters(frame: &[u8]) -> Vec<(u16, Vec<u8>)> {
+pub(super) fn attribute_parameters(frame: &[u8]) -> Vec<(u16, Vec<u8>)> {
     let mut parameters = Vec::new();
     let mut at = 40;
     while at < frame.len() {

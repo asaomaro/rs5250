@@ -24,3 +24,10 @@ T3では未確認のprepared再利用を避けるため、境界前に確認で�
 JDTransactionManager.commit／rollbackとF11/F21/F48から、0x1807／0x1808とhold無しのcontrol要求を用いる。境界のフレームと返却ownerを、最初のcleanupを送る前に入場させる。cleanupと境界の送受信・応答解釈に同じ絶対期限とoperationを使う。
 
 再利用を実証した条件が無いため、確認できるprepared資源も境界前に解放し、確定後は再prepareの必要数をcleanupのreceiptから確認できる。途中失敗は最新要求の診断と先行応答を保持し、当該接続を閉じる。肯定応答は明示境界要求が受け付けられた証拠で、行内容の観測は別の検証に委ねる。
+
+
+## D5. active manualの終了と新設定の確認を順に扱う
+
+JDTransactionManager.statementExecuted／setAutoCommitとF11/F21/F38から、確認済み手動実行後にtrueへ変える場合だけcleanup後のcommitを前置する。取消や反映不明の間に設定を書き換えない。設定は自動コミットと分離を指定し、最終属性で分離を照合した後に会話の公開値と属性を更新する。設定要求はpersistenceやfallbackを送らない。
+
+runtimeの設定応答が診断だけなら、初期交渉で検査したcodecを使う。最終属性は新しいレコードを必須にする。commit・設定・最終確認の間で失敗した場合は各肯定応答と失敗の最新証拠を保持し、接続を閉じる。未送信の全体上限拒否は既存の会話を使える。

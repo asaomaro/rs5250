@@ -29,3 +29,14 @@ TCPループバックでcommit 0x1807／rollback 0x1808のORS、control RPB、ho
 最初の絶対期限をcleanupから境界へ引き継ぎ、遅い境界応答でTimeout、送信後のfuture破棄で実socketの閉鎖を確認しました。独立点検は指摘0件。先行順序、rollback、hold、cleanup保持、応答CP、期限の6変異を実行時失敗で捕捉し、完全復元後に行列を実行しました。証跡は `verification/t3-linux.json`、`verification/t3-windows.json`、`verification/t3-mutations.json` です。
 
 nativeの境界応答は通常検証の合成peerによる証拠です。ホストの業務データが復元されたこと、実機でのprepared再利用、動的設定変更、および取消はこのタスクの結果から断定しません。
+
+
+## T4. 動的transaction設定
+
+LinuxとWindowsネイティブMSVCでhostserver default各544件、client各847件、ドキュメント各49件とclientドキュメント各70件が成功しました。Node.jsの無いPATHで各OSのclientテスト62本、847件を直接実行しました。client examples、Clippy、fmt checkも成功しました。
+
+手動でのSQL実行が確認済みのとき、自動コミットを有効にする要求はcleanup → commit → 設定 → 最終属性取得の順です。未実行の手動設定と、明示rollbackで手動transactionが終わった場合は、追加commit無しで設定を送りました。実機のSourceが使う0x1f80とE8/D5、独立した分離レベル値、既存の0x1f81からの最終照合をループバックで確認しました。設定応答に属性レコードが無い場合は確認済みserver codecを使って診断を解釈し、最終取得でもレコードが無い状態は許しません。
+
+commit後に設定が拒否された場合は確定済みcommitを保持しました。設定後に再取得の分離レベルが一致しない場合はcommitと設定の肯定応答を両方残し、実socketを閉じ、新設定を公開しませんでした。上限9に対してcleanup、commit、設定、確認の必要数10が入らない場合は、最初のcleanupを送らず旧設定と会話Readyを保ちました。
+
+独立点検は指摘0件。手動活性、不要commit、明示終了、最終echo、各先行応答、全frame上限、設定応答のcodecの8変異を実行時失敗で捕捉し、完全復元後に行列を実行しました。証跡は `verification/t4-linux.json`、`verification/t4-windows.json`、`verification/t4-mutations.json` です。nativeの実ホストでの設定変更と業務データの効果は未確認です。

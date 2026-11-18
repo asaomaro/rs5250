@@ -225,6 +225,7 @@ pub struct PendingOperation<'db> {
     session: &'db mut WorkBudget,
     ledger: &'db RetainedLedger,
     options: &'db DatabaseOptions,
+    manual_transaction_active: &'db mut bool,
     server_ccsid: u16,
     prepared: Option<PreparedExecution>,
     active: bool,
@@ -271,6 +272,7 @@ impl Database {
             attributes,
             ledger,
             options,
+            manual_transaction_active,
             ..
         } = self;
         if !framed.is_open() {
@@ -321,6 +323,7 @@ impl Database {
             session,
             ledger,
             options,
+            manual_transaction_active,
             server_ccsid,
             prepared: Some(prepared),
             active: false,
@@ -974,6 +977,8 @@ impl PendingOperation<'_> {
                 match guard.settle(current.is_some()) {
                     Ok(token) => {
                         self.active = false;
+                        // JDTransactionManager.statementExecuted marks successful manual work active.
+                        *self.manual_transaction_active = !self.options.auto_commit();
                         Ok(Execution {
                             token,
                             current,

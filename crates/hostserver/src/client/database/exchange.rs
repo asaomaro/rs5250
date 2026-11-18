@@ -40,7 +40,7 @@ use crate::{
     database::{
         attributes::{
             Attribute, AttributeReply, AttributeRequest, AttributeTarget, ClientSupport,
-            CompressionMode, Vrm,
+            CommitmentControl, CompressionMode, ExtendedFormats, Vrm,
         },
         diagnostic::{DiagnosticRef, DiagnosticReply, SqlcaShape},
         error::{DatabaseErrorKind as Kind, Result},
@@ -82,22 +82,24 @@ pub(super) fn open_requests(
     } else {
         9
     };
-    let set = AttributeRequest::set(AttributeTarget::default(), &settings[..count], work)?
+    attribute_requests(&settings[..count], options.compression(), ledger, work)
+}
+
+/// Encode the complete set and retrieve pair under the same operation budget.
+pub(super) fn attribute_requests(
+    settings: &[Attribute<'_>],
+    compression: CompressionMode,
+    ledger: &RetainedLedger,
+    work: &mut OperationWork<'_>,
+) -> Result<[OwnedRequest; 2]> {
+    let set = AttributeRequest::set(AttributeTarget::default(), settings, work)?
         .encode_owned(ledger, work)?;
     let retrieve =
         AttributeRequest::retrieve(AttributeTarget::default(), work)?.encode_owned(ledger, work)?;
-    if options.compression() == CompressionMode::Rle {
-        let policy = RequestPolicy {
-            request: RequestCompression::Rle,
-            reply: ReplyCompression::Rle,
-        };
-        Ok([
-            set.encoding(policy, work)?.encode_owned(work)?,
-            retrieve.encoding(policy, work)?.encode_owned(work)?,
-        ])
-    } else {
-        Ok([set, retrieve])
-    }
+    Ok([
+        physical_request(set, compression, work)?,
+        physical_request(retrieve, compression, work)?,
+    ])
 }
 
 /// A single open budget covers both completely interpreted replies; a refusal never returns Ready.
@@ -110,41 +112,61 @@ pub(super) async fn open_attributes(
     work: &mut OperationWork<'_>,
 ) -> std::result::Result<(AttributeReply, [DiagnosticReply; 2]), DatabaseFailure> {
     let [set, retrieve] = requests;
-    let (set_attributes, set_diagnostics) = attribute_exchange(
-        framed,
-        set,
-        options,
+    let policy = AttributeExchangePolicy {
         deadline,
-        ledger,
-        work,
-        (DatabaseStage::SetAttributes, 0),
-    )
-    .await?;
+        compression: options.compression(),
+        formats: options.extended_formats(),
+        isolation: options.isolation(),
+        stage: DatabaseStage::SetAttributes,
+        completed: 0,
+        current_server_ccsid: None,
+    };
+    let (set_attributes, set_diagnostics) =
+        attribute_exchange(framed, set, policy, ledger, work).await?;
     drop(set_attributes);
     let (attributes, retrieve_diagnostics) = attribute_exchange(
         framed,
         retrieve,
-        options,
-        deadline,
+        AttributeExchangePolicy {
+            stage: DatabaseStage::RetrieveAttributes,
+            completed: 1,
+            ..policy
+        },
         ledger,
         work,
-        (DatabaseStage::RetrieveAttributes, 1),
     )
     .await?;
     Ok((attributes, [set_diagnostics, retrieve_diagnostics]))
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct AttributeExchangePolicy {
+    pub(super) deadline: Deadline,
+    pub(super) compression: CompressionMode,
+    pub(super) formats: ExtendedFormats,
+    pub(super) isolation: CommitmentControl,
+    pub(super) stage: DatabaseStage,
+    pub(super) completed: u32,
+    pub(super) current_server_ccsid: Option<u16>,
+}
+
 /// Own the socket until all CP consumers and mandatory attribute checks have succeeded.
-async fn attribute_exchange(
+pub(super) async fn attribute_exchange(
     framed: &mut FramedConnection,
     request: OwnedRequest,
-    options: &DatabaseOptions,
-    deadline: Deadline,
+    policy: AttributeExchangePolicy,
     ledger: &RetainedLedger,
     work: &mut OperationWork<'_>,
-    progress: (DatabaseStage, u32),
 ) -> std::result::Result<(AttributeReply, DiagnosticReply), DatabaseFailure> {
-    let (stage, completed) = progress;
+    let AttributeExchangePolicy {
+        deadline,
+        compression,
+        formats,
+        isolation,
+        stage,
+        completed,
+        current_server_ccsid,
+    } = policy;
     let phase = Phase::DatabaseAttributes;
     let mut exchange = framed
         .begin_database(request, work, deadline, phase)
@@ -154,7 +176,7 @@ async fn attribute_exchange(
         .next_database_frame(ledger, work)
         .await
         .map_err(|error| failure(error, stage, Delivery::PossiblySent, completed))?;
-    let mode = if options.compression() == CompressionMode::Rle {
+    let mode = if compression == CompressionMode::Rle {
         ReplyCompression::Rle
     } else {
         ReplyCompression::None
@@ -173,7 +195,24 @@ async fn attribute_exchange(
             );
         }
     };
-    if attributes.record_count() != 1 {
+    let server_record = (attributes.record_count() == 1).then(|| {
+        attributes
+            .record(0)
+            .expect("one validated attribute record")
+    });
+    // A runtime setter can acknowledge without a record. The already negotiated
+    // codec still interprets its diagnostics. Retrieve always requires a fresh record.
+    let server_ccsid = server_record
+        .as_ref()
+        .map(|record| record.server_ccsid())
+        .or_else(|| {
+            if stage == DatabaseStage::SetAttributes && attributes.record_count() == 0 {
+                current_server_ccsid
+            } else {
+                None
+            }
+        });
+    let Some(server_ccsid) = server_ccsid else {
         let rejected = envelope.error_class() == 7 && envelope.return_code() == -704;
         return Err(DatabaseFailure::closed(
             if rejected {
@@ -193,11 +232,7 @@ async fn attribute_exchange(
             None,
         )
         .with_uninterpreted(envelope));
-    }
-    let server_ccsid = attributes
-        .record(0)
-        .expect("exactly one validated attribute record")
-        .server_ccsid();
+    };
     let diagnostics = DiagnosticReply::parse(envelope, server_ccsid, work)
         .map_err(|error| local_failure(error.kind(), stage, Delivery::PossiblySent, completed))?;
     let (unsupported, meaningful_negative) = match inspect_attribute_diagnostics(&diagnostics, work)
@@ -225,7 +260,7 @@ async fn attribute_exchange(
         ));
     }
     if !(class == 0 && code == 0 || known_warning) || meaningful_negative {
-        let rejected = class == 7 && code == -704;
+        let rejected = class == 7 && (code == -704 || (current_server_ccsid.is_some() && code < 0));
         return Err(DatabaseFailure::closed(
             if rejected {
                 DatabaseFailureCause::SqlRejected
@@ -245,15 +280,17 @@ async fn attribute_exchange(
         ));
     }
     let valid = if stage == DatabaseStage::RetrieveAttributes {
-        validate_attributes(&attributes, options)
-    } else {
-        let version = attributes.record(0).expect("one validated record").vrm();
+        validate_attributes(&attributes, isolation, formats)
+    } else if let Some(record) = server_record {
+        let version = record.vrm();
         validate_version(
             (u32::from(version.version) << 16)
                 | (u32::from(version.release) << 8)
                 | u32::from(version.modification),
-            options.extended_formats(),
+            formats,
         )
+    } else {
+        Ok(())
     };
     if valid.is_err() {
         return Err(DatabaseFailure::closed(
@@ -266,7 +303,8 @@ async fn attribute_exchange(
             Some(diagnostics),
         ));
     }
-    let diagnostics = finish_attribute_exchange(exchange, deadline, progress, diagnostics)?;
+    let diagnostics =
+        finish_attribute_exchange(exchange, deadline, (stage, completed), diagnostics)?;
     Ok((attributes, diagnostics))
 }
 
@@ -310,7 +348,11 @@ pub(super) fn finish_attribute_exchange(
     }
 }
 /// Final exposed attributes establish required parser policy without inventing absent echo fields.
-fn validate_attributes(attributes: &AttributeReply, options: &DatabaseOptions) -> Result<()> {
+fn validate_attributes(
+    attributes: &AttributeReply,
+    isolation: CommitmentControl,
+    formats: ExtendedFormats,
+) -> Result<()> {
     if attributes.record_count() != 1 {
         return Err(Kind::UnsupportedCapability.into());
     }
@@ -319,8 +361,8 @@ fn validate_attributes(attributes: &AttributeReply, options: &DatabaseOptions) -
     let packed = (u32::from(version.version) << 16)
         | (u32::from(version.release) << 8)
         | u32::from(version.modification);
-    validate_version(packed, options.extended_formats())?;
-    let expected_commitment = options.isolation().parser_value();
+    validate_version(packed, formats)?;
+    let expected_commitment = isolation.parser_value();
     let parser = record.parser_options();
     if parser[0] != 5 || parser[2] != 2 || parser[7] != expected_commitment {
         return Err(Kind::UnsupportedCapability.into());

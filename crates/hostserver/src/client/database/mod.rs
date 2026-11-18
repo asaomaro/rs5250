@@ -34,7 +34,9 @@ pub use lob::{
 pub use options::{DatabaseOptions, TransactionOptions};
 pub use result::{ExecutionToken, ResultToken};
 pub use statement::StatementToken;
-pub use transaction::{InvalidatedByTransaction, TransactionFailure, TransactionReceipt};
+pub use transaction::{
+    InvalidatedByTransaction, TransactionFailure, TransactionReceipt, TransactionSettingsReceipt,
+};
 
 use crate::database::error::{DatabaseErrorKind, Result};
 use std::{fmt, time::Duration};
@@ -76,6 +78,7 @@ impl fmt::Debug for Deadline {
 pub struct Database {
     framed: super::connection::FramedConnection,
     options: DatabaseOptions,
+    manual_transaction_active: bool,
     attributes: crate::database::attributes::AttributeReply,
     open_diagnostics: [crate::database::diagnostic::DiagnosticReply; 2],
     registry: registry::Registry,
@@ -256,6 +259,7 @@ impl Database {
             Ok((pending, lease, attributes, diagnostics)) => Ok(Self {
                 framed: parts.framed,
                 options,
+                manual_transaction_active: false,
                 attributes,
                 open_diagnostics: diagnostics,
                 registry: pending.install(control),
@@ -280,7 +284,7 @@ impl Database {
     ) -> impl ExactSizeIterator<Item = &crate::database::diagnostic::DiagnosticReply> {
         self.open_diagnostics.iter()
     }
-    /// Borrow the immutable admitted policy, including the effective physical-frame cap.
+    /// Borrow the admitted policy, including the effective frame cap and current transaction settings.
     pub fn options(&self) -> &DatabaseOptions {
         &self.options
     }

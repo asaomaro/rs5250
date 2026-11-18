@@ -2,15 +2,16 @@
 //! JDTransactionManager.commit and rollback define the request shape (parent research F11/F48).
 use super::{
     BusinessCompletion, CleanupReport, Database, DatabaseFailure, DatabaseFailureCause,
-    DatabaseStage, Deadline,
+    DatabaseStage, Deadline, TransactionOptions,
     cleanup::CleanupOwner,
-    exchange::{self, StatementReplyPolicy},
+    exchange::{self, AttributeExchangePolicy, StatementReplyPolicy},
     execute, local_failure,
     registry::CleanupSelection,
 };
 use crate::{
     client::{Delivery, Phase, config::Deadline as AbsoluteDeadline},
     database::{
+        attributes::{Attribute, AttributeReply},
         diagnostic::DiagnosticReply,
         error::{DatabaseErrorKind as Kind, Result as Admission},
         limits::RetentionLease,
@@ -65,6 +66,8 @@ impl fmt::Debug for TransactionReceipt {
 pub struct TransactionFailure {
     failure: DatabaseFailure,
     cleanup: Option<CleanupReport>,
+    commit: Option<DiagnosticReply>,
+    settings: Option<DiagnosticReply>,
     _lease: Option<RetentionLease>,
 }
 
@@ -78,6 +81,27 @@ impl TransactionFailure {
     pub fn cleanup(&self) -> Option<&CleanupReport> {
         self.cleanup.as_ref()
     }
+    /// An active manual transaction may already have been committed before a setter failed.
+    pub fn commit_diagnostics(&self) -> Option<&DiagnosticReply> {
+        self.commit.as_ref()
+    }
+    /// A set request may have been acknowledged before confirmation of its resulting attributes failed.
+    pub fn settings_diagnostics(&self) -> Option<&DiagnosticReply> {
+        self.settings.as_ref()
+    }
+    fn after_cleanup(
+        failure: DatabaseFailure,
+        cleanup: Option<CleanupReport>,
+        lease: RetentionLease,
+    ) -> Self {
+        Self {
+            failure,
+            cleanup,
+            commit: None,
+            settings: None,
+            _lease: Some(lease),
+        }
+    }
 }
 
 impl From<DatabaseFailure> for TransactionFailure {
@@ -85,6 +109,8 @@ impl From<DatabaseFailure> for TransactionFailure {
         Self {
             failure,
             cleanup: None,
+            commit: None,
+            settings: None,
             _lease: None,
         }
     }
@@ -103,6 +129,43 @@ impl fmt::Display for TransactionFailure {
 }
 
 impl Error for TransactionFailure {}
+
+/// Newly confirmed transaction settings and the ordered evidence used to install them.
+pub struct TransactionSettingsReceipt {
+    options: TransactionOptions,
+    invalidated: InvalidatedByTransaction,
+    commit: Option<DiagnosticReply>,
+    attributes: [DiagnosticReply; 2],
+    _lease: RetentionLease,
+}
+
+impl TransactionSettingsReceipt {
+    /// Inspect the settings installed after successful final attribute validation.
+    pub const fn options(&self) -> TransactionOptions {
+        self.options
+    }
+
+    /// Inspect local invalidations performed before the settings change.
+    pub fn invalidated(&self) -> &InvalidatedByTransaction {
+        &self.invalidated
+    }
+
+    /// Borrow the preceding commit acknowledgment when enabling auto-commit during active manual work.
+    pub fn commit_diagnostics(&self) -> Option<&DiagnosticReply> {
+        self.commit.as_ref()
+    }
+
+    /// Borrow the set and retrieve acknowledgments in wire order.
+    pub fn attribute_diagnostics(&self) -> &[DiagnosticReply; 2] {
+        &self.attributes
+    }
+}
+
+impl fmt::Debug for TransactionSettingsReceipt {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("TransactionSettingsReceipt { redacted }")
+    }
+}
 
 #[allow(
     clippy::result_large_err,
@@ -125,6 +188,124 @@ impl Database {
     ) -> Result<TransactionReceipt, TransactionFailure> {
         self.transaction_boundary(Transaction::Rollback, deadline)
             .await
+    }
+
+    /// Change the current transaction settings after releasing tracked SQL resources.
+    /// Enabling auto-commit commits acknowledged manual work before setting attributes.
+    pub async fn set_transaction(
+        &mut self,
+        settings: TransactionOptions,
+        deadline: Deadline,
+    ) -> Result<TransactionSettingsReceipt, TransactionFailure> {
+        let stage = DatabaseStage::SetAttributes;
+        let phase = Phase::DatabaseAttributes;
+        if !self.framed.is_open() {
+            return Err(local_failure(Kind::Closed, stage, Delivery::NotSent, 0).into());
+        }
+        let absolute = deadline.absolute();
+        let check_deadline = || {
+            absolute.check(phase, Delivery::NotSent).map_err(|error| {
+                DatabaseFailure::ready_input(DatabaseFailureCause::Transport(error.kind()), stage)
+            })
+        };
+        check_deadline()?;
+        let needs_commit =
+            self.manual_transaction_active && !self.options.auto_commit() && settings.auto_commit();
+        let formats = self.options.extended_formats();
+        let mut owner =
+            self.admit_cleanup(CleanupSelection::All, if needs_commit { 6 } else { 4 })?;
+        let (commit, [set, retrieve], lease) =
+            match prepare_settings(&mut owner, settings, needs_commit) {
+                Ok(prepared) => prepared,
+                Err(error) if matches!(error.kind(), Kind::Internal | Kind::Closed) => {
+                    owner.framed.abort();
+                    return Err(local_failure(error.kind(), stage, Delivery::NotSent, 0).into());
+                }
+                Err(error) => return Err(DatabaseFailure::cursor_input(error.kind(), stage).into()),
+            };
+        check_deadline()?;
+        let mut completed = match owner.run(absolute).await {
+            Ok(completed) => completed,
+            Err(failure) => {
+                let (failure, cleanup) = failure.into_parts();
+                return Err(TransactionFailure::after_cleanup(failure, cleanup, lease));
+            }
+        };
+        let cleanup = owner.take_report();
+        let commit = if let Some(request) = commit {
+            match send_boundary(
+                &mut owner,
+                request,
+                DatabaseStage::Commit,
+                completed,
+                absolute,
+            )
+            .await
+            {
+                Ok(diagnostics) => {
+                    completed += 1;
+                    Some(diagnostics)
+                }
+                Err(failure) => {
+                    return Err(TransactionFailure::after_cleanup(
+                        failure,
+                        Some(cleanup),
+                        lease,
+                    ));
+                }
+            }
+        } else {
+            None
+        };
+        let policy = AttributeExchangePolicy {
+            deadline: absolute,
+            compression: owner.compression,
+            formats,
+            isolation: settings.isolation(),
+            stage,
+            completed,
+            current_server_ccsid: Some(owner.server_ccsid),
+        };
+        let (set_attributes, acknowledged_settings) = match send_attributes(&mut owner, set, policy)
+            .await
+        {
+            Ok(receipt) => receipt,
+            Err(failure) => {
+                let mut failure = TransactionFailure::after_cleanup(failure, Some(cleanup), lease);
+                failure.commit = commit;
+                return Err(failure);
+            }
+        };
+        drop(set_attributes);
+        let final_policy = AttributeExchangePolicy {
+            stage: DatabaseStage::RetrieveAttributes,
+            completed: completed + 1,
+            ..policy
+        };
+        let (attributes, confirmed_settings) =
+            match send_attributes(&mut owner, retrieve, final_policy).await {
+                Ok(receipt) => receipt,
+                Err(failure) => {
+                    let mut failure =
+                        TransactionFailure::after_cleanup(failure, Some(cleanup), lease);
+                    failure.commit = commit;
+                    failure.settings = Some(acknowledged_settings);
+                    return Err(failure);
+                }
+            };
+        drop(owner);
+        if settings.auto_commit() {
+            self.manual_transaction_active = false;
+        }
+        self.options.set_transaction_options(settings);
+        self.attributes = attributes;
+        Ok(TransactionSettingsReceipt {
+            options: settings,
+            invalidated: InvalidatedByTransaction(cleanup),
+            commit,
+            attributes: [acknowledged_settings, confirmed_settings],
+            _lease: lease,
+        })
     }
 
     async fn transaction_boundary(
@@ -163,28 +344,89 @@ impl Database {
             Ok(completed) => completed,
             Err(failure) => {
                 let (failure, cleanup) = failure.into_parts();
-                return Err(TransactionFailure {
-                    failure,
-                    cleanup,
-                    _lease: Some(lease),
-                });
+                return Err(TransactionFailure::after_cleanup(failure, cleanup, lease));
             }
         };
         let cleanup = owner.take_report();
-        match send_boundary(&mut owner, request, stage, completed, absolute).await {
-            Ok(diagnostics) => Ok(TransactionReceipt {
-                operation: transaction,
-                invalidated: InvalidatedByTransaction(cleanup),
-                diagnostics,
-                _lease: lease,
-            }),
-            Err(failure) => Err(TransactionFailure {
-                failure,
-                cleanup: Some(cleanup),
-                _lease: Some(lease),
-            }),
-        }
+        let result = send_boundary(&mut owner, request, stage, completed, absolute).await;
+        drop(owner);
+        let diagnostics = match result {
+            Ok(diagnostics) => diagnostics,
+            Err(failure) => {
+                return Err(TransactionFailure::after_cleanup(
+                    failure,
+                    Some(cleanup),
+                    lease,
+                ));
+            }
+        };
+        self.manual_transaction_active = false;
+        Ok(TransactionReceipt {
+            operation: transaction,
+            invalidated: InvalidatedByTransaction(cleanup),
+            diagnostics,
+            _lease: lease,
+        })
     }
+}
+
+fn prepare_settings(
+    owner: &mut CleanupOwner<'_>,
+    settings: TransactionOptions,
+    needs_commit: bool,
+) -> Admission<(Option<OwnedRequest>, [OwnedRequest; 2], RetentionLease)> {
+    let mut operation = owner.guard.operation(owner.session)?;
+    let work = operation.work();
+    let commit = if needs_commit {
+        let request = StatementRequest::transaction(0, Transaction::Commit)
+            .encode_owned(owner.ledger, work)?;
+        Some(exchange::physical_request(
+            request,
+            owner.compression,
+            work,
+        )?)
+    } else {
+        None
+    };
+    let attributes = exchange::attribute_requests(
+        &[
+            Attribute::AutoCommit(settings.auto_commit()),
+            Attribute::CommitmentControl(settings.isolation()),
+        ],
+        owner.compression,
+        owner.ledger,
+        work,
+    )?;
+    let size = size_of::<TransactionSettingsReceipt>().max(size_of::<TransactionFailure>());
+    work.charge(u64::try_from(size).map_err(|_| Kind::Overflow)?)?;
+    Ok((commit, attributes, owner.ledger.lease(size, 1)?))
+}
+
+async fn send_attributes(
+    owner: &mut CleanupOwner<'_>,
+    request: OwnedRequest,
+    policy: AttributeExchangePolicy,
+) -> Result<(AttributeReply, DiagnosticReply), DatabaseFailure> {
+    let mut operation = match owner.guard.operation(owner.session) {
+        Ok(operation) => operation,
+        Err(error) => {
+            owner.framed.abort();
+            return Err(local_failure(
+                error.kind(),
+                policy.stage,
+                Delivery::NotSent,
+                policy.completed,
+            ));
+        }
+    };
+    exchange::attribute_exchange(
+        owner.framed,
+        request,
+        policy,
+        owner.ledger,
+        operation.work(),
+    )
+    .await
 }
 
 fn prepare_boundary(

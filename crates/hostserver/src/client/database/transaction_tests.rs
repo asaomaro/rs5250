@@ -255,3 +255,274 @@ async fn boundary_after_cleanup_keeps_the_initial_deadline_and_drop_closes_after
         host.await.unwrap();
     }
 }
+
+fn manual_options() -> DatabaseOptions {
+    options().with_transaction(false, CommitmentControl::ReadCommitted)
+}
+
+fn settings_request(frame: &[u8], auto_flag: u8, parser_value: i16) {
+    let parameters = super::open_tests::attribute_parameters(frame);
+    assert_eq!(parameters.len(), 2);
+    assert!(parameters.contains(&(0x3824, vec![auto_flag])));
+    assert!(parameters.contains(&(0x380e, parser_value.to_be_bytes().to_vec())));
+}
+
+fn settings_attributes(isolation: i16) -> Vec<u8> {
+    let mut attrs = super::open_tests::server_attributes(true, "V7R5M00005");
+    attrs[16..18].copy_from_slice(&isolation.to_be_bytes());
+    attrs
+}
+
+#[tokio::test]
+async fn inactive_manual_setting_change_uses_set_and_fresh_confirmation_without_commit() {
+    let (mut db, mut peer) =
+        super::statement_tests::opened_database(manual_options(), 0x0007_0500).await;
+    let host = tokio::spawn(async move {
+        for (start, flag, parser) in [(3, 0xe8, 3), (5, 0xd5, 2)] {
+            settings_request(&request(&mut peer, start, 0x1f80).await, flag, parser);
+            peer.write_all(&response(start, 0, 0, &[])).await.unwrap();
+            request(&mut peer, start + 1, 0x1f81).await;
+            peer.write_all(&response(
+                start + 1,
+                0,
+                0,
+                &[(0x3804, &settings_attributes(parser))],
+            ))
+            .await
+            .unwrap();
+        }
+        closed(&mut peer).await;
+    });
+    for (settings, parser) in [
+        (
+            TransactionOptions::new(true, CommitmentControl::RepeatableRead),
+            3,
+        ),
+        (
+            TransactionOptions::new(false, CommitmentControl::ReadUncommitted),
+            2,
+        ),
+    ] {
+        let receipt = db.set_transaction(settings, deadline()).await.unwrap();
+        assert_eq!(receipt.options(), settings);
+        assert!(receipt.commit_diagnostics().is_none());
+        assert_eq!(receipt.attribute_diagnostics()[0].return_code(), 0);
+        assert_eq!(receipt.invalidated().cleanup().released(), (0, 0, 0));
+        assert_eq!(db.transaction_options(), settings);
+        assert_eq!(
+            db.attributes().record(0).unwrap().parser_options()[7],
+            parser
+        );
+    }
+    drop(db);
+    host.await.unwrap();
+}
+
+#[tokio::test]
+async fn active_manual_to_auto_commits_before_settings_and_keeps_partial_receipts() {
+    for failure_stage in [
+        None,
+        Some(DatabaseStage::SetAttributes),
+        Some(DatabaseStage::RetrieveAttributes),
+    ] {
+        let (mut db, stmt, mut peer) = prepared(
+            manual_options(),
+            0x0007_0500,
+            StatementKind::Change,
+            vec![],
+            false,
+        )
+        .await;
+        let host = tokio::spawn(async move {
+            request(&mut peer, 5, 0x1805).await;
+            peer.write_all(&response(5, 0, 0, &[(0x3807, &full_sqlca(0))]))
+                .await
+                .unwrap();
+            for (correlation, id) in [(6, 0x1d02), (7, 0x1f01)] {
+                request(&mut peer, correlation, id).await;
+                peer.write_all(&response(correlation, 0, 0, &[]))
+                    .await
+                    .unwrap();
+            }
+            boundary_request(&request(&mut peer, 8, 0x1807).await, Transaction::Commit);
+            peer.write_all(&response(8, 0, 0, &[(0x3807, &full_sqlca(0))]))
+                .await
+                .unwrap();
+            settings_request(&request(&mut peer, 9, 0x1f80).await, 0xe8, 4);
+            if failure_stage == Some(DatabaseStage::SetAttributes) {
+                peer.write_all(&response(9, 7, -704, &[(0x3807, &full_sqlca(-704))]))
+                    .await
+                    .unwrap();
+            } else {
+                peer.write_all(&response(9, 0, 0, &[(0x3807, &full_sqlca(0))]))
+                    .await
+                    .unwrap();
+                request(&mut peer, 10, 0x1f81).await;
+                let parser = if failure_stage.is_some() { 1 } else { 4 };
+                peer.write_all(&response(
+                    10,
+                    0,
+                    0,
+                    &[(0x3804, &settings_attributes(parser))],
+                ))
+                .await
+                .unwrap();
+            }
+            closed(&mut peer).await;
+        });
+        db.start_execute(&stmt, &[])
+            .unwrap()
+            .run(deadline())
+            .await
+            .unwrap();
+        assert!(db.manual_transaction_active);
+        let settings = TransactionOptions::new(true, CommitmentControl::Serializable);
+        let result = db.set_transaction(settings, deadline()).await;
+        if let Some(stage) = failure_stage {
+            let failure = result.unwrap_err();
+            assert_eq!(failure.failure().stage(), stage);
+            assert_eq!(failure.failure().delivery(), Delivery::ReplyReceived);
+            assert_eq!(
+                failure.failure().connection_state(),
+                ConversationState::Closed
+            );
+            assert_eq!(
+                failure.failure().completed_exchanges(),
+                if stage == DatabaseStage::SetAttributes {
+                    3
+                } else {
+                    4
+                }
+            );
+            assert_eq!(failure.cleanup().unwrap().released(), (0, 0, 1));
+            assert_eq!(failure.commit_diagnostics().unwrap().record_count(), 1);
+            assert_eq!(
+                failure.settings_diagnostics().is_some(),
+                stage == DatabaseStage::RetrieveAttributes
+            );
+            assert_eq!(
+                db.transaction_options(),
+                TransactionOptions::new(false, CommitmentControl::ReadCommitted)
+            );
+            assert!(failure.failure().diagnostics().is_some());
+            assert!(!db.framed.is_open());
+        } else {
+            let receipt = result.unwrap();
+            assert_eq!(receipt.commit_diagnostics().unwrap().record_count(), 1);
+            assert_eq!(receipt.attribute_diagnostics()[0].record_count(), 1);
+            assert_eq!(receipt.invalidated().cleanup().released(), (0, 0, 1));
+            assert_eq!(db.transaction_options(), settings);
+            assert_eq!(db.attributes().record(0).unwrap().parser_options()[7], 4);
+            assert!(!db.manual_transaction_active);
+        }
+        drop(db);
+        host.await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn an_explicit_boundary_ends_manual_activity_before_enabling_auto_commit() {
+    let (mut db, stmt, mut peer) = prepared(
+        manual_options(),
+        0x0007_0500,
+        StatementKind::Change,
+        vec![],
+        false,
+    )
+    .await;
+    let host = tokio::spawn(async move {
+        request(&mut peer, 5, 0x1805).await;
+        peer.write_all(&response(5, 0, 0, &[(0x3807, &full_sqlca(0))]))
+            .await
+            .unwrap();
+        for (correlation, id) in [(6, 0x1d02), (7, 0x1f01)] {
+            request(&mut peer, correlation, id).await;
+            peer.write_all(&response(correlation, 0, 0, &[]))
+                .await
+                .unwrap();
+        }
+        boundary_request(&request(&mut peer, 8, 0x1808).await, Transaction::Rollback);
+        peer.write_all(&response(8, 0, 0, &[])).await.unwrap();
+        settings_request(&request(&mut peer, 9, 0x1f80).await, 0xe8, 1);
+        peer.write_all(&response(9, 0, 0, &[])).await.unwrap();
+        request(&mut peer, 10, 0x1f81).await;
+        peer.write_all(&response(10, 0, 0, &[(0x3804, &settings_attributes(1))]))
+            .await
+            .unwrap();
+        closed(&mut peer).await;
+    });
+    db.start_execute(&stmt, &[])
+        .unwrap()
+        .run(deadline())
+        .await
+        .unwrap();
+    assert!(db.manual_transaction_active);
+    db.rollback(deadline()).await.unwrap();
+    assert!(!db.manual_transaction_active);
+    let settings = TransactionOptions::new(true, CommitmentControl::ReadCommitted);
+    let receipt = db.set_transaction(settings, deadline()).await.unwrap();
+    assert!(receipt.commit_diagnostics().is_none());
+    assert_eq!(db.transaction_options(), settings);
+    drop(db);
+    host.await.unwrap();
+}
+
+#[tokio::test]
+async fn active_change_rejects_an_over_budget_plan_before_any_cleanup() {
+    let mut limits = DatabaseLimits::default().settings();
+    limits.set(Resource::OperationFrames, 9);
+    let options = DatabaseOptions::new(
+        1208,
+        DatabaseLimits::new(limits).unwrap(),
+        CommitmentControl::ReadCommitted,
+    )
+    .unwrap()
+    .with_transaction(false, CommitmentControl::ReadCommitted);
+    let (mut db, stmt, mut peer) =
+        prepared(options, 0x0007_0500, StatementKind::Change, vec![], false).await;
+    let host = tokio::spawn(async move {
+        request(&mut peer, 5, 0x1805).await;
+        peer.write_all(&response(5, 0, 0, &[(0x3807, &full_sqlca(0))]))
+            .await
+            .unwrap();
+        for (correlation, id) in [(6, 0x1d02), (7, 0x1f01)] {
+            request(&mut peer, correlation, id).await;
+            peer.write_all(&response(correlation, 0, 0, &[]))
+                .await
+                .unwrap();
+        }
+        boundary_request(&request(&mut peer, 8, 0x1807).await, Transaction::Commit);
+        peer.write_all(&response(8, 0, 0, &[])).await.unwrap();
+        closed(&mut peer).await;
+    });
+    db.start_execute(&stmt, &[])
+        .unwrap()
+        .run(deadline())
+        .await
+        .unwrap();
+    let settings = TransactionOptions::new(true, CommitmentControl::ReadCommitted);
+    let failure = db.set_transaction(settings, deadline()).await.unwrap_err();
+    assert_eq!(
+        failure.failure().cause(),
+        DatabaseFailureCause::Local(Kind::Limit)
+    );
+    assert_eq!(failure.failure().delivery(), Delivery::NotSent);
+    assert_eq!(
+        failure.failure().connection_state(),
+        ConversationState::Ready
+    );
+    assert!(failure.cleanup().is_none());
+    assert!(db.manual_transaction_active);
+    assert!(!db.transaction_options().auto_commit());
+    assert_eq!(
+        db.commit(deadline())
+            .await
+            .unwrap()
+            .invalidated()
+            .cleanup()
+            .released(),
+        (0, 0, 1)
+    );
+    drop(db);
+    host.await.unwrap();
+}

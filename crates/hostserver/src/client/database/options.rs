@@ -102,6 +102,10 @@ impl DatabaseOptions {
         self.transaction = options;
         self
     }
+    /// Install a later settings change only after the caller validates the final host attributes.
+    pub(super) fn set_transaction_options(&mut self, options: TransactionOptions) {
+        self.transaction = options;
+    }
     /// Inspect the validated client text encoding.
     pub const fn ccsid(&self) -> u16 {
         self.ccsid
