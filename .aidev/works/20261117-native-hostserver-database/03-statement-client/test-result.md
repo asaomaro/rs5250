@@ -1,6 +1,6 @@
 # 検証記録: statement client
 
-子全体の正式testは未実施。以下はcoding T1〜T5とT9の通常検証で、親のnative SQL実機/Windows GUI統合を代替しない。
+前半は各実装タスクの検証履歴です。末尾に最終ソースの正式testと、親の統合検証に引き継ぐ項目を記します。
 
 ## T1: 検証済み返信の明示共有
 
@@ -31,9 +31,9 @@ plain/RLEの独立合成返信で診断/属性/metadata/row/LOBの5consumerを�
 
 R1 should2はexpanded/index容量のoracleと初回handle課金oracleを補強して解消し、R2指摘0。全変異の復元後に前記最終行列を実行した。
 
-## 未検証の穴
+### T1実施時点の未検証項目
 
-T6〜T8未実装。execute/fetch/next_result/cleanupの結線、Database open/属性を含むnative SQL実機、LOB remote能力/stream、transaction/取消、SQL probe/harnessはこの結果の範囲外。Windows GUIは入力desktopがscreen_saverであり保留。Linux/Windowsのcompiled試験成功をGUI/native input成功へしない。mac実機なし、TLS実ホスト/IME/clipboard/実印刷/長時間も未確認。既存program/親の保留を完了へしない。
+T1実施時点ではT6〜T8が未実装。execute/fetch/next_result/cleanupの結線、Database open/属性を含むnative SQL実機、LOB remote能力/stream、transaction/取消、SQL probe/harnessはこの結果の範囲外。Windows GUIは入力desktopがscreen_saverであり保留。Linux/Windowsのcompiled試験成功をGUI/native input成功へしない。mac実機なし、TLS実ホスト/IME/clipboard/実印刷/長時間も未確認。既存program/親の保留を完了へしない。
 
 ## T2: 接続identity・消費handoff・options・絶対期限
 
@@ -210,3 +210,83 @@ F67の原典合成試験では独立2 JVMでカーソル閉鎖F0/F2およびdesc
 順序付き明示応答、既知閉鎖による無通信の回収、Queryの再実行、CALLのclose→next、落としたcaller tokenのclose_all、操作frame上限超過時の全体NotSent、foreign/stale、負RC・未知CP・timeout・future破棄を検証した。途中失敗では前までの確認と最後の診断を保持し、会話所有者が生きたままpeer EOFになり、解放済みでない番号の再利用はない。EndJobは明示資源掃除やcommit/rollbackを送らず、リモート終了ackも主張しない。
 
 6件の意味変異を各通常テストの実行時失敗で捕捉し、ソースを復元してから両OSの通常行列を実行した。最初に試した副次的なUnknown分岐の単独変異は先行検査で拒否されたため検出数に含めず、実行ごとのUnknown検査に対する変異を対象とした。Windows GUI、native実機SQL、F2/1e01/1f01の実ホスト応答は未確認。
+
+## 正式test R1で実行したもの
+
+対象は実装コミット `4750a41`。Cargoの通常検証をLinuxとWindowsネイティブMSVCで実行しました。すべて失敗・ignored 0件です。
+
+| 検証 | Linux 件数 / バイナリー | Windows 件数 / バイナリー |
+|---|---:|---:|
+| workspace default / all-targets | 982 / 105 | 981 / 105 |
+| workspace client / all-targets | 1242 / 107 | 1241 / 107 |
+| hostserver defaultドキュメント | 49 / 1 | 49 / 1 |
+| コンパイル済みhostserver client・Node.js無し | 804 / 62 | 804 / 62 |
+
+オフライン固定依存の `cargo build --workspace`、SCS examples、hostserver client examples、`cargo clippy --workspace --features ts5250-hostserver/client --all-targets -- -D warnings` を両OSで実行し、整形検査も通過しました。通常テストは `cargo test --workspace --all-targets` のdefaultとclient有効構成、ドキュメントはhostserverの `cargo test --doc` です。Node.js無しの試験はビルド済みバイナリーをLinuxの空ディレクトリーとWindowsのSystem32のみのPATHで直接実行しました。
+
+default/clientのOS間でテスト名と出現回数を照合し、Linuxのみの1件が既存のUnix限定 `symlinks_and_special_files_are_rejected_in_permitted_trees` であることを確認しました。T8の同じ最終実装でclient有効時のドキュメント63件も両OSで合格済みです。正式testの集計6152件は表の実行件数の合計で、構成別とPATH制限付きの再実行を含み、T8のドキュメント・build・lint・smokeは加算していません。
+
+証跡は `verification/formal-r1-linux.json`、`verification/formal-r1-windows.json`、`verification/formal-r1-platform-difference.json` です。
+
+## 受け入れ基準ごとの判定
+
+| 基準 | 子03の判定と引き継ぎ |
+|---|---|
+| AC1 | 合格。既存の認証済み接続から明示的に引き渡すnative APIと、statement/resultの操作範囲を確認しました |
+| AC2 | この子の合成・ループバック範囲で合格。属性、prepare、Query/Change/Call、fetch・最終行・複数結果、診断と部分結果を確認しました。実機での照合は06と親で行います |
+| AC3 | この子のscalar連携範囲で合格。NULL、型・方向、精度、変換不能、既知/未対応の境界を既存codecと結線しました |
+| AC4 | 04へ引き継ぎ。行のraw LOCと出力markerの明示Unsupportedまでを確認しました |
+| AC5 | この子の期限・接続終了・明示解放範囲で合格。未送信、送信後不明、既知閉鎖、部分cleanupを区別し、再利用拒否を確認しました。transaction/取消は05で行います |
+| AC6 | この子の範囲で合格。共有返信、実容量、累積work、同一期限と世代付き資源、入力前検査を通常回帰とタスクごとの意味変異で確認しました |
+| AC7 | 両OS・Node.js無し・起動の証跡を06と親に引き継ぎます。native実機対照と公開手順はそこで扱います |
+
+## 失敗の証跡
+
+このラウンドでは失敗が発生していない。
+
+## 起動確認（smoke）
+
+今回の追加はRustライブラリーの入口です。既存5本を使用し、SQL用のコマンドライン入口は06で追加します。Linuxでは専用Xvfbを起動し、検証後に終了しました。
+
+```text
+smoke: 20261117-native-hostserver-database/03-statement-client
+note: 起動確認は work 全体の性質なので、記録は親 20261117-native-hostserver-database に刻みます
+$ python3 scripts/native-smoke.py
+{"scenario": "standalone", "no_node_path": true, "http_contracts": true}
+{"scenario": "signal-exit", "native_gui": true, "no_node_path": true}
+{"scenario": "window-close", "native_gui": true, "no_node_path": true}
+{"scenario": "early-exit", "native_gui": true, "no_node_path": true}
+{"scenario": "missing-assets", "native_gui": true, "no_node_path": true}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/pcml_native
+{"prepared":true,"arguments":2,"frame_bytes":71,"network":false}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_program_probe --self-check
+{"network":false,"ok":true,"pcml_programs":3,"scenario":"self_check","version":1}$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_program_live.py
+$ /usr/bin/python3 scripts/scs-html-native.py --fixture-binary target/debug/examples/scs_html_fixture
+{"ok":true,"cases":[{"ok":true,"kind":"main","steps":28,"fontCandidates":7},{"ok":true,"kind":"raw-paint","steps":22,"fontCandidates":7},{"ok":true,"kind":"width-mismatch","steps":13,"fontCandidates":7},{"ok":true,"kind":"reading-width","steps":22,"fontCandidates":7}]}
+smoke: pass (exit 0, 5 本)
+.....................
+----------------------------------------------------------------------
+Ran 21 tests in 1.615s
+
+OK
+/workspaces/ts5250-rust/scripts/scs-html-native.py:234: DeprecationWarning: WebKit2.WebView.run_javascript is deprecated
+  self.view.run_javascript(script, None, completed, None)
+/workspaces/ts5250-rust/scripts/scs-html-native.py:227: DeprecationWarning: WebKit2.WebView.run_javascript_finish is deprecated
+  response = json.loads(view.run_javascript_finish(task).get_js_value().to_string())
+```
+
+既存のWebKit API非推奨警告が出ました。5コマンドはexit 0で完了しました。
+
+## 未検証の穴（skip / 環境不足）
+
+- 04にLOC資源の登録・寿命・有界stream、05にtransaction/取消、06と親にSQLの実機比較と統合を引き継ぎます。close F2、1e01、1f01への明示応答は実機未確認です
+- 親F59の初回Source試験は詳細未分類でリモート状態が不明です。別条件の成功後も、初回の状態は未確認です
+- Windowsの入力desktopはScreen-saverで、通常画面のフォーカスと実入力は未確認です。SCSのOS印刷・IME・clipboardと実ホストTLS、長時間運用、macOS実機も未確認です
+
+## T10: 属性交換の後段での診断保持
+
+正式reviewの差し戻しを修正しました。Linux・Windowsネイティブのclient全ターゲットで各805件、62バイナリーが成功し、両OSのClippyと整形検査を通過しました。失敗・ignored 0件。実行結果は `verification/t10-linux.json` と `verification/t10-windows.json` に記録しました。
+
+通常回帰は有効な属性とFull SQLCAを受信した後、3つの走査予算境界で最新の診断とReplyReceived、先行交換1件、接続閉鎖を確認しました。別のループバックでは同じ絶対期限を返信解析後に満了させ、診断が接続所有者の破棄後も読めることを確認しました。実ストリームが解析後のfinishで欠ける防御分岐は個別に発生させていません。
+
+診断の破棄2箇所と返信受領の分類後退を個別に適用し、通常回帰の実行時失敗で3件とも検出しました。ソースを元のバイト列へ戻してから上記行列を実行しました。独立点検R1は指摘0件です。変異の証跡は `verification/t10-mutations.json` です。

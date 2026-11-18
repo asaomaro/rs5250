@@ -65,3 +65,8 @@ rootの意味変異はsource固定時に一件ずつ実行・復元し、runtime
       対象: `database/limits.rs::{ExecutionWork,OperationWork,bounded_add}`、`client/database/registry.rs::{CounterLease,RegistryOperation,ExecutionCounters,Resources::reserve_execution}`と同ownerの通常unit — 親architecture C5/C6/C7、子D29。新private owned-operation/ReservedExecutionGuardはここで定義し、公開Pending/start_execute/ネットワーク結線はT6へ残す
       依存: T5
       AC: AC1, AC2, AC5, AC6
+
+- [x] T10: 正式review R1で見つかった属性交換の診断保持漏れを修正する。後段の予算・期限・finish失敗でも解析済み診断をFailureに保持し、ReplyReceivedと接続閉鎖を確認する
+      対象: `client/database/exchange.rs::attribute_exchange`、`client/database/open_tests.rs` — 正式review R1、D36
+      依存: T4
+      AC: AC2, AC6

@@ -1,0 +1,26 @@
+[
+  {
+    "stage": "client",
+    "exit": 0,
+    "stderr_empty": true,
+    "receipt": {
+      "stage": "client",
+      "exit": 0,
+      "binaries": 62,
+      "passed": 805,
+      "failed": 0,
+      "ignored": 0
+    },
+    "ok": true
+  },
+  {
+    "stage": "clippy",
+    "exit": 0,
+    "stderr_empty": true,
+    "receipt": {
+      "stage": "clippy",
+      "exit": 0
+    },
+    "ok": true
+  }
+]

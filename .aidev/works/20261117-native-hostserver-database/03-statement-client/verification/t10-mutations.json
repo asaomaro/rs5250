@@ -1,0 +1,20 @@
+[
+  {
+    "mutation": "drop_budget_failure_diagnostic",
+    "test": "initialization_and_both_roundtrips_consume_one_cumulative_operation_work_budget",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "regress_budget_failure_delivery",
+    "test": "initialization_and_both_roundtrips_consume_one_cumulative_operation_work_budget",
+    "runtime_failure": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "drop_final_failure_diagnostic",
+    "test": "final_attribute_deadline_retains_parsed_diagnostics_and_drops_exchange",
+    "runtime_failure": true,
+    "source_restored": true
+  }
+]

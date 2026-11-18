@@ -101,3 +101,25 @@ CHECK: ok
 FINDINGS: 0
 
 先行CALLのF2、最終CALLとQueryのF0を実際の送信値で検査する補強を確認した。
+
+### タスク横断点検 R1
+
+CHECK: ok
+FINDINGS: 0
+
+子03の9タスクの結線について独立点検を実施しました。タスク横断点検の判定と正式reviewの指摘は別に記録します。
+
+## ラウンド1（2026-11-18T13:34:30Z）
+
+対象は `0f3b939..4750a41` の子03。coverageは親AC7件／design7件／tasks7件、未割当0件。純粋codec、認証済み接続の引き渡し、属性、SQL文、結果と明示解放の結線を確認しました。後続のLOB、transaction／取消、実機照合は各担当に残っています。
+
+- [should] 属性とFull SQLCAを解析した後、追加走査の予算超過または最終deadline／finish失敗で診断の所有者を失う。予算超過の先行分岐は解析済みの返信をPossiblySentと分類する。prepare／execute／fetch／cleanupのように、取得済み診断をFailureへ移し、ReplyReceivedの状態と接続閉鎖を保持する。後段予算境界と最終期限切れを回帰で確認する — 根拠: crates/hostserver/src/client/database/exchange.rs:203、同:282 [conv:-]
+
+独立読解とroot確認で同じ1件を確認しました。must 0、should 1、nit 0。codingに差し戻します。
+
+### T10 R1 タスク点検
+
+CHECK: ok
+FINDINGS: 0
+
+正式review R1から追加した診断保持の修正について、解析済み返信、予算境界・最終期限、ReplyReceived、接続閉鎖と既存の成功・拒否判定を独立点検しました。

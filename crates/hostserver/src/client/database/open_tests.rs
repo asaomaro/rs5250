@@ -426,9 +426,16 @@ async fn initialization_and_both_roundtrips_consume_one_cumulative_operation_wor
             let attrs = server_attributes(true, "V7R5M00005");
             for (correlation, function) in [(1, 0x1f80), (2, 0x1f81)] {
                 request(&mut peer, correlation, function).await;
-                peer.write_all(&reply(correlation, 0, 0, Some(&attrs), None))
-                    .await
-                    .unwrap();
+                let sqlca = full_attribute_sqlca(correlation as i32);
+                peer.write_all(&reply(
+                    correlation,
+                    0,
+                    0,
+                    Some(&attrs),
+                    Some((0x3807, &sqlca)),
+                ))
+                .await
+                .unwrap();
             }
             closed(&mut peer).await;
         });
@@ -440,17 +447,109 @@ async fn initialization_and_both_roundtrips_consume_one_cumulative_operation_wor
     let total = database.session.used();
     drop(database);
     peer.await.unwrap();
-    let mut settings = DatabaseLimits::default().settings();
-    settings.set(Resource::OperationWork, total - 1);
-    let (failure, peer) = run(DatabaseLimits::new(settings).unwrap()).await;
-    let failure = failure.unwrap_err();
+    // One attribute CP plus one SQLCA CP and two passes over the single diagnostic.
+    for omitted_work in [4, 2, 1] {
+        let mut settings = DatabaseLimits::default().settings();
+        settings.set(Resource::OperationWork, total - omitted_work);
+        let (failure, peer) = run(DatabaseLimits::new(settings).unwrap()).await;
+        let failure = failure.unwrap_err();
+        assert_eq!(
+            failure.cause(),
+            DatabaseFailureCause::Local(DatabaseErrorKind::Limit)
+        );
+        assert_eq!(failure.stage(), DatabaseStage::RetrieveAttributes);
+        assert_eq!(failure.completed_exchanges(), 1);
+        assert_eq!(failure.delivery(), Delivery::ReplyReceived);
+        assert_eq!(failure.connection_state(), ConversationState::Closed);
+        assert!(failure.cleanup().local_closed());
+        assert_attribute_diagnostic(&failure, 2);
+        peer.await.unwrap();
+    }
+}
+
+fn full_attribute_sqlca(code: i32) -> [u8; 136] {
+    let mut sqlca = [0; 136];
+    sqlca[12..16].copy_from_slice(&code.to_be_bytes());
+    sqlca[131..136].fill(0xf0);
+    sqlca
+}
+
+fn assert_attribute_diagnostic(failure: &DatabaseFailure, expected: i32) {
+    use crate::database::diagnostic::DiagnosticRef;
+
+    let diagnostics = failure.diagnostics().expect("parsed attribute diagnostic");
+    assert!(matches!(
+        diagnostics.record(0),
+        Some(DiagnosticRef::Sqlca(sqlca)) if sqlca.sql_code() == Some(expected)
+    ));
+}
+
+#[tokio::test]
+async fn final_attribute_deadline_retains_parsed_diagnostics_and_drops_exchange() {
+    use crate::{
+        client::{ClientErrorKind, Phase},
+        database::{
+            diagnostic::DiagnosticReply,
+            limits::{RetainedLedger, WorkBudget},
+            rle::ReplyCompression,
+            wire::ReplyEnvelope,
+        },
+    };
+
+    let (connection, mut peer) = connected(0x0007_0500, 512, false).await;
+    let peer = tokio::spawn(async move {
+        request(&mut peer, 1, 0x1f80).await;
+        let attrs = server_attributes(true, "V7R5M00005");
+        let sqlca = full_attribute_sqlca(9);
+        peer.write_all(&reply(1, 0, 0, Some(&attrs), Some((0x3807, &sqlca))))
+            .await
+            .unwrap();
+        closed(&mut peer).await;
+    });
+    let mut parts = connection
+        .into_database_parts(512, Phase::DatabaseOpen)
+        .unwrap();
+    let options = options();
+    let ledger = RetainedLedger::new(options.limits());
+    let mut session = WorkBudget::new(options.limits().clone());
+    let mut control = session.execution();
+    let mut work = control.operation(&mut session).unwrap();
+    let [set, _] =
+        exchange::open_requests(&options, parts.authenticated_version, &ledger, &mut work).unwrap();
+    let time = Duration::from_secs(1);
+    let absolute = Deadline::after(time).unwrap().absolute();
+    let mut in_flight = parts
+        .framed
+        .begin_database(set, &mut work, absolute, Phase::DatabaseAttributes)
+        .await
+        .unwrap_or_else(|_| panic!("ordinary attribute send must succeed"));
+    let raw = in_flight
+        .next_database_frame(&ledger, &mut work)
+        .await
+        .unwrap_or_else(|_| panic!("ordinary attribute reply must arrive before expiry"));
+    let envelope =
+        ReplyEnvelope::parse_with_compression(&raw, ReplyCompression::None, &mut work).unwrap();
+    let diagnostics = DiagnosticReply::parse(envelope, 37, &mut work).unwrap();
+    tokio::time::sleep(time).await;
+    let failure = exchange::finish_attribute_exchange(
+        in_flight,
+        absolute,
+        (DatabaseStage::SetAttributes, 0),
+        diagnostics,
+    )
+    .unwrap_err();
     assert_eq!(
         failure.cause(),
-        DatabaseFailureCause::Local(DatabaseErrorKind::Limit)
+        DatabaseFailureCause::Transport(ClientErrorKind::Timeout)
     );
-    assert_eq!(failure.stage(), DatabaseStage::RetrieveAttributes);
-    assert_eq!(failure.completed_exchanges(), 1);
+    assert_eq!(failure.phase(), Phase::DatabaseAttributes);
+    assert_eq!(failure.stage(), DatabaseStage::SetAttributes);
+    assert_eq!(failure.delivery(), Delivery::ReplyReceived);
+    assert_eq!(failure.connection_state(), ConversationState::Closed);
+    assert!(!parts.framed.is_open());
     peer.await.unwrap();
+    drop(parts);
+    assert_attribute_diagnostic(&failure, 9);
 }
 
 #[tokio::test]

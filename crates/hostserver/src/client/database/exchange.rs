@@ -200,33 +200,20 @@ async fn attribute_exchange(
         .server_ccsid();
     let diagnostics = DiagnosticReply::parse(envelope, server_ccsid, work)
         .map_err(|error| local_failure(error.kind(), stage, Delivery::PossiblySent, completed))?;
-    work.charge(
-        u64::try_from(diagnostics.envelope().parameter_count())
-            .map_err(|_| local_failure(Kind::Overflow, stage, Delivery::PossiblySent, completed))?,
-    )
-    .map_err(|error| local_failure(error.kind(), stage, Delivery::PossiblySent, completed))?;
-    let unsupported_cp = diagnostics
-        .envelope()
-        .parameters()
-        .any(|cp| !matches!(cp.code_point(), 0x3801..=0x3804 | 0x3807));
-    work.charge(
-        u64::try_from(diagnostics.record_count()).map_err(|_| {
-            local_failure(Kind::Overflow, stage, Delivery::ReplyReceived, completed)
-        })?,
-    )
-    .map_err(|error| local_failure(error.kind(), stage, Delivery::ReplyReceived, completed))?;
-    let unsupported_sqlca = (0..diagnostics.record_count()).any(|index| matches!(diagnostics.record(index), Some(DiagnosticRef::Sqlca(sqlca)) if sqlca.shape() == SqlcaShape::UnsupportedShort));
+    let (unsupported, meaningful_negative) = match inspect_attribute_diagnostics(&diagnostics, work)
+    {
+        Ok(flags) => flags,
+        Err(error) => {
+            return Err(
+                local_failure(error.kind(), stage, Delivery::ReplyReceived, completed)
+                    .with_diagnostics(Some(diagnostics)),
+            );
+        }
+    };
     let class = diagnostics.error_class();
     let code = diagnostics.return_code();
     let known_warning = class == 7 && matches!(code, 301 | 303 | 304);
-    work.charge(
-        u64::try_from(diagnostics.record_count()).map_err(|_| {
-            local_failure(Kind::Overflow, stage, Delivery::ReplyReceived, completed)
-        })?,
-    )
-    .map_err(|error| local_failure(error.kind(), stage, Delivery::ReplyReceived, completed))?;
-    let meaningful_negative = (0..diagnostics.record_count()).any(|index| matches!(diagnostics.record(index), Some(DiagnosticRef::Sqlca(sqlca)) if sqlca.sql_code().is_some_and(|code| code < 0)));
-    if unsupported_cp || unsupported_sqlca {
+    if unsupported {
         return Err(DatabaseFailure::closed(
             DatabaseFailureCause::Local(Kind::UnsupportedCapability),
             phase,
@@ -279,13 +266,48 @@ async fn attribute_exchange(
             Some(diagnostics),
         ));
     }
-    deadline
-        .check(phase, Delivery::ReplyReceived)
-        .map_err(|error| DatabaseFailure::transport(error, stage, completed))?;
-    exchange
-        .finish()
-        .map_err(|error| DatabaseFailure::transport(error, stage, completed))?;
+    let diagnostics = finish_attribute_exchange(exchange, deadline, progress, diagnostics)?;
     Ok((attributes, diagnostics))
+}
+
+fn inspect_attribute_diagnostics(
+    diagnostics: &DiagnosticReply,
+    work: &mut OperationWork<'_>,
+) -> Result<(bool, bool)> {
+    let mut parameters = diagnostics.envelope().parameters();
+    work.charge(u64::try_from(parameters.len()).map_err(|_| Kind::Overflow)?)?;
+    let unsupported_cp = parameters.any(|cp| !matches!(cp.code_point(), 0x3801..=0x3804 | 0x3807));
+    let records = diagnostics.record_count();
+    let scan_cost = u64::try_from(records).map_err(|_| Kind::Overflow)?;
+    work.charge(scan_cost)?;
+    let unsupported_sqlca = (0..records).any(|index| matches!(diagnostics.record(index), Some(DiagnosticRef::Sqlca(sqlca)) if sqlca.shape() == SqlcaShape::UnsupportedShort));
+    work.charge(scan_cost)?;
+    let meaningful_negative = (0..records).any(|index| matches!(diagnostics.record(index), Some(DiagnosticRef::Sqlca(sqlca)) if sqlca.sql_code().is_some_and(|code| code < 0)));
+    Ok((unsupported_cp || unsupported_sqlca, meaningful_negative))
+}
+
+/// Keep the parsed reply through the last deadline check and the socket ownership transition.
+pub(super) fn finish_attribute_exchange(
+    exchange: crate::client::connection::Exchange<'_>,
+    deadline: Deadline,
+    (stage, completed): (DatabaseStage, u32),
+    diagnostics: DiagnosticReply,
+) -> std::result::Result<DiagnosticReply, DatabaseFailure> {
+    match deadline
+        .check(Phase::DatabaseAttributes, Delivery::ReplyReceived)
+        .and_then(|()| exchange.finish())
+    {
+        Ok(()) => Ok(diagnostics),
+        Err(error) => Err(DatabaseFailure::closed(
+            DatabaseFailureCause::Transport(error.kind()),
+            error.phase(),
+            stage,
+            Delivery::ReplyReceived,
+            BusinessCompletion::Unknown,
+            completed,
+            Some(diagnostics),
+        )),
+    }
 }
 /// Final exposed attributes establish required parser policy without inventing absent echo fields.
 fn validate_attributes(attributes: &AttributeReply, options: &DatabaseOptions) -> Result<()> {

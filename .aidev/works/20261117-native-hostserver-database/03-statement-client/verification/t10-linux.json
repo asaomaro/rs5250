@@ -1,0 +1,17 @@
+[
+  {
+    "stage": "client",
+    "binaries": 62,
+    "passed": 805,
+    "failed": 0,
+    "ignored": 0
+  },
+  {
+    "stage": "clippy",
+    "exit": 0
+  },
+  {
+    "stage": "fmt",
+    "exit": 0
+  }
+]
