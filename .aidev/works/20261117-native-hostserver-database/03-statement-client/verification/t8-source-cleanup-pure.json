@@ -1,0 +1,23 @@
+{
+  "scope": "actual bundled Source setters; acknowledgment bit encoded only; no sockets",
+  "runs": [
+    {
+      "literal_oracles_passed": true,
+      "cursor_close_bytes": 47,
+      "cursor_reuse_cases": 2,
+      "descriptor_rpb_result_delete_cases": 3,
+      "delete_bytes": 40,
+      "ack_requested": true
+    },
+    {
+      "literal_oracles_passed": true,
+      "cursor_close_bytes": 47,
+      "cursor_reuse_cases": 2,
+      "descriptor_rpb_result_delete_cases": 3,
+      "delete_bytes": 40,
+      "ack_requested": true
+    }
+  ],
+  "all_exit_zero": true,
+  "stderr_empty": true
+}

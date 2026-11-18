@@ -23,7 +23,7 @@ use tokio::{
 fn count(value: u32) -> NonZeroU32 {
     NonZeroU32::new(value).unwrap()
 }
-async fn query(
+pub(super) async fn query(
     options: DatabaseOptions,
     columns: Vec<u8>,
 ) -> (Database, StatementToken, Execution, TcpStream) {
@@ -49,7 +49,7 @@ async fn query(
         .unwrap();
     (database, statement, execution, host.await.unwrap())
 }
-async fn call(
+pub(super) async fn call(
     options: DatabaseOptions,
     version: u32,
     total: i32,
@@ -76,17 +76,23 @@ async fn call(
         .unwrap();
     (database, statement, execution, host.await.unwrap())
 }
-/// Simulate only the already existing checked explicit-close acknowledgement producer; T8 owns I/O.
-fn acknowledged_close(database: &mut Database, result: &ResultToken) {
-    let mut lease = database.registry.counters.control.lease().unwrap();
-    let mut operation = lease.operation(&mut database.session).unwrap();
-    let resources = &mut database.registry.resources;
-    resources.invalidate_result(result, &mut operation).unwrap();
-    resources
-        .result_close_attempted(result, &mut operation)
-        .unwrap();
-    resources.result_closed(result, &mut operation).unwrap();
-    resources.reclaim_result(result, &mut operation).unwrap();
+/// Exercise public cleanup through an owned peer acknowledgement; T8 now supplies the wire path.
+async fn acknowledged_close(
+    database: &mut Database,
+    result: &ResultToken,
+    peer: &mut TcpStream,
+    correlation: u32,
+    reuse: u8,
+) {
+    let host = async {
+        let frame = request(peer, correlation, 0x180a).await;
+        super::cleanup_tests::close_wire(&frame, reuse);
+        peer.write_all(&response(correlation, 0, 0, &[]))
+            .await
+            .unwrap();
+    };
+    let (report, ()) = tokio::join!(database.close_result(result, deadline()), host);
+    report.unwrap();
 }
 fn original(indicators: &[i16], values: &[i32]) -> Vec<u8> {
     let extended = data(indicators, values);
@@ -573,13 +579,13 @@ async fn next_result_requires_acknowledged_reclaim_preserves_counter_ordinal_and
         assert_eq!(failure.cause(), DatabaseFailureCause::Local(Kind::Busy));
         assert_eq!(failure.delivery(), Delivery::NotSent);
         assert_eq!(failure.connection_state(), ConversationState::Ready);
-        acknowledged_close(&mut database, old);
+        acknowledged_close(&mut database, old, &mut peer, 7, 0xf2).await;
         assert_eq!(
             database.start_fetch(old, count(1)).unwrap_err().cause(),
             DatabaseFailureCause::Local(Kind::StaleResource)
         );
         let host = tokio::spawn(async move {
-            let next = request(&mut peer, 7, 0x1804).await;
+            let next = request(&mut peer, 8, 0x1804).await;
             assert_eq!(next.len(), 55);
             assert_eq!(
                 &next[20..24],
@@ -597,11 +603,14 @@ async fn next_result_requires_acknowledged_reclaim_preserves_counter_ordinal_and
             let ca = full_sqlca(0);
             let mut zero = fields(&[]);
             zero[..4].copy_from_slice(&7i32.to_be_bytes());
-            peer.write_all(&response(7, 0, 0, &[(0x3807, &ca), (0x380c, &zero)]))
+            peer.write_all(&response(8, 0, 0, &[(0x3807, &ca), (0x380c, &zero)]))
                 .await
                 .unwrap();
-            request(&mut peer, 8, 0x1805).await;
-            peer.write_all(&response(8, 0, 0, &[(0x3807, &sqlca(0, 3))]))
+            let final_close = request(&mut peer, 9, 0x180a).await;
+            super::cleanup_tests::close_wire(&final_close, 0xf0);
+            peer.write_all(&response(9, 0, 0, &[])).await.unwrap();
+            request(&mut peer, 10, 0x1805).await;
+            peer.write_all(&response(10, 0, 0, &[(0x3807, &sqlca(0, 3))]))
                 .await
                 .unwrap();
             closed(&mut peer).await;
@@ -627,7 +636,10 @@ async fn next_result_requires_acknowledged_reclaim_preserves_counter_ordinal_and
                 .cause(),
             DatabaseFailureCause::Local(Kind::Busy)
         );
-        acknowledged_close(&mut database, next.current_result());
+        database
+            .close_result(next.current_result(), deadline())
+            .await
+            .unwrap();
         assert!(
             database
                 .next_result(execution_token, deadline())
@@ -662,22 +674,36 @@ async fn next_result_requires_acknowledged_reclaim_preserves_counter_ordinal_and
 async fn next_result_never_guesses_unknown_query_total_or_accepts_call_nodata_missing_or_unknown_cp()
  {
     let (mut database, _statement, execution, mut peer) = query(options(), fields(&[0xf0])).await;
-    acknowledged_close(&mut database, execution.current_result().unwrap());
+    acknowledged_close(
+        &mut database,
+        execution.current_result().unwrap(),
+        &mut peer,
+        6,
+        0xf0,
+    )
+    .await;
     assert_eq!(
         database
             .next_result(execution.token().unwrap(), deadline())
             .await
             .unwrap_err()
             .cause(),
-        DatabaseFailureCause::Local(Kind::UnsupportedCapability)
+        DatabaseFailureCause::Local(Kind::StaleResource)
     );
     drop(database);
     closed(&mut peer).await;
     for case in 0..6 {
         let (mut database, _statement, execution, mut peer) = call(options(), 0x0007_0500, 2).await;
-        acknowledged_close(&mut database, execution.current_result().unwrap());
+        acknowledged_close(
+            &mut database,
+            execution.current_result().unwrap(),
+            &mut peer,
+            7,
+            0xf2,
+        )
+        .await;
         let host = tokio::spawn(async move {
-            request(&mut peer, 7, 0x1804).await;
+            request(&mut peer, 8, 0x1804).await;
             let columns = fields(&[0xf0]);
             let positive = full_sqlca(0);
             let negative = full_sqlca(-104);
@@ -702,7 +728,7 @@ async fn next_result_never_guesses_unknown_query_total_or_accepts_call_nodata_mi
                 ],
             };
             peer.write_all(&response(
-                7,
+                8,
                 if case == 4 { 7 } else { 0 },
                 if case == 4 { -104 } else { 0 },
                 &parameters,
@@ -756,7 +782,14 @@ async fn owner_and_stale_tokens_are_refused_before_wire_and_dropped_or_expired_f
             .cause(),
         DatabaseFailureCause::Local(Kind::WrongOwner)
     );
-    acknowledged_close(&mut database, execution.current_result().unwrap());
+    acknowledged_close(
+        &mut database,
+        execution.current_result().unwrap(),
+        &mut peer,
+        6,
+        0xf0,
+    )
+    .await;
     assert_eq!(
         database
             .start_fetch(execution.current_result().unwrap(), count(1))

@@ -259,6 +259,40 @@ fn fetch_next_and_subsequent_open_match_literal_requests() {
     });
 }
 #[test]
+fn close_and_delete_requests_have_exact_ack_and_handle_fields() {
+    context(DatabaseLimits::default(), |_ledger, work| {
+        let mut cursor = hex("00 00 00 2F 00 00 E0 04 01 02 03 04 00 00 00 00 00 14 18 0A
+                              80 00 00 00 00 00 00 00 11 22 11 22 00 00 11 22 00 00 00 01
+                              00 00 00 07 38 10 F0");
+        assert_eq!(
+            encoded(&StatementRequest::close(target(), Reuse::No), work),
+            cursor
+        );
+        cursor[46] = 0xf2;
+        assert_eq!(
+            encoded(&StatementRequest::close(target(), Reuse::ResultSet), work),
+            cursor
+        );
+
+        let descriptor = StatementRequest::descriptor_delete(target(), WireHandle::new(0x3344));
+        assert_eq!(
+            encoded(&descriptor, work),
+            hex("00 00 00 28 00 00 E0 04 01 02 03 04 00 00 00 00 00 14 1E 01
+                 80 00 00 00 00 00 00 00 11 22 11 22 00 00 11 22 33 44 00 00")
+        );
+        assert_eq!(
+            encoded(&StatementRequest::rpb(target(), RpbOperation::Delete), work),
+            hex("00 00 00 28 00 00 E0 04 01 02 03 04 00 00 00 00 00 14 1D 02
+                 80 00 00 00 00 00 00 00 11 22 11 22 00 00 11 22 00 00 00 00")
+        );
+        assert_eq!(
+            encoded(&StatementRequest::result_set_delete(target()), work),
+            hex("00 00 00 28 00 00 E0 04 01 02 03 04 00 00 00 00 00 14 1F 01
+                 80 00 00 00 00 00 00 00 11 22 11 22 00 00 11 22 00 00 00 00")
+        );
+    });
+}
+#[test]
 fn sqlca_transactions_cancel_have_sql_service_and_control_context() {
     context(DatabaseLimits::default(), |_ledger, work| {
         for (detail, bits) in [

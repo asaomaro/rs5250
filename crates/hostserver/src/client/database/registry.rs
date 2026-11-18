@@ -144,13 +144,6 @@ impl<T> Slots<T> {
 
 /// Reserved is proven unallocated only until the network owner records its first send attempt.
 #[derive(Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "20261117-native-hostserver-database/03-statement-client T4/T5 drive remote transitions"
-    )
-)]
 pub(super) enum RemoteState {
     Reserved,
     Live,
@@ -244,6 +237,7 @@ struct Statement {
     rpb: u16,
     rpb_state: RemoteState,
     descriptor_state: RemoteState,
+    stored_state: RemoteState,
     metadata: Option<StatementMetadata>,
     creation_diagnostics: Option<DiagnosticReply>,
     _lease: RetentionLease,
@@ -1436,6 +1430,738 @@ impl Drop for CursorOperationGuard<'_> {
     }
 }
 
+pub(super) enum CleanupSelection<'a> {
+    Result(&'a ResultToken),
+    Statement(&'a StatementToken),
+    All,
+}
+#[derive(Clone, Copy)]
+enum SelectedCleanup {
+    Result(Key),
+    Statement(Key),
+    All,
+}
+#[derive(Clone, Copy)]
+enum CleanupTarget {
+    Cursor {
+        key: Key,
+        statement: Key,
+        reuse: crate::database::request::Reuse,
+    },
+    Descriptor(Key),
+    ParameterBlock(Key),
+    StoredResults(Key),
+}
+impl CleanupTarget {
+    fn statement(self) -> Key {
+        match self {
+            Self::Cursor { statement, .. }
+            | Self::Descriptor(statement)
+            | Self::ParameterBlock(statement)
+            | Self::StoredResults(statement) => statement,
+        }
+    }
+    fn kind(self) -> super::cleanup::CleanupKind {
+        use super::cleanup::CleanupKind as K;
+        match self {
+            Self::Cursor { .. } => K::Cursor,
+            Self::Descriptor(_) => K::Descriptor,
+            Self::ParameterBlock(_) => K::ParameterBlock,
+            Self::StoredResults(_) => K::StoredResults,
+        }
+    }
+}
+#[derive(Clone, Copy)]
+enum LocalCleanup {
+    Result(Key),
+    Execution(Key),
+    Statement(Key),
+}
+struct LocalReclaim {
+    target: LocalCleanup,
+    generation: u64,
+}
+struct CleanupStep {
+    target: CleanupTarget,
+    request: Option<crate::database::wire::OwnedRequest>,
+    diagnostics: Option<DiagnosticReply>,
+    state: super::cleanup::CleanupStepState,
+    known_gone: bool,
+}
+struct CleanupVec<T> {
+    items: Vec<T>,
+    _lease: RetentionLease,
+}
+impl<T> CleanupVec<T> {
+    fn new(count: usize, ledger: &RetainedLedger, work: &mut OperationWork<'_>) -> Result<Self> {
+        let requested = count.checked_mul(size_of::<T>()).ok_or(Kind::Overflow)?;
+        charge(
+            work,
+            requested
+                .checked_add(size_of::<Self>())
+                .ok_or(Kind::Overflow)?,
+        )?;
+        let mut lease = ledger.lease(
+            requested
+                .checked_add(size_of::<Self>())
+                .ok_or(Kind::Overflow)?,
+            1,
+        )?;
+        let mut items = Vec::new();
+        items
+            .try_reserve_exact(count)
+            .map_err(|_| Kind::Allocation)?;
+        let actual = items
+            .capacity()
+            .checked_mul(size_of::<T>())
+            .ok_or(Kind::Overflow)?;
+        let extra = actual.checked_sub(requested).ok_or(Kind::Internal)?;
+        charge(work, extra)?;
+        lease.grow(extra)?;
+        Ok(Self {
+            items,
+            _lease: lease,
+        })
+    }
+}
+pub(super) struct CleanupPlan {
+    steps: CleanupVec<CleanupStep>,
+    locals: CleanupVec<LocalReclaim>,
+    released: (usize, usize, usize),
+    _lease: RetentionLease,
+}
+impl CleanupPlan {
+    pub(super) fn len(&self) -> usize {
+        self.steps.items.len()
+    }
+    pub(super) fn receipt(&self, index: usize) -> Option<super::cleanup::CleanupStepRef<'_>> {
+        let step = self.steps.items.get(index)?;
+        Some(super::cleanup::CleanupStepRef {
+            kind: step.target.kind(),
+            state: step.state,
+            diagnostics: step.diagnostics.as_ref(),
+        })
+    }
+    pub(super) fn acknowledged(&self) -> u32 {
+        self.steps
+            .items
+            .iter()
+            .filter(|step| step.state == super::cleanup::CleanupStepState::Acknowledged)
+            .count() as u32
+    }
+    pub(super) fn released(&self) -> (usize, usize, usize) {
+        self.released
+    }
+}
+pub(super) struct CleanupGuard<'a> {
+    resources: &'a mut Resources,
+    counters: &'a mut ExecutionCounters,
+    lease: CounterLease<'a>,
+    plan: Option<CleanupPlan>,
+    next_step: usize,
+    in_flight: Option<usize>,
+    reply_admitted: bool,
+    attempted: bool,
+    settled: bool,
+}
+enum CleanupItem {
+    Step(CleanupTarget, bool),
+    Local(LocalReclaim),
+}
+impl Registry {
+    /// Admit every selected owner, checked generation, fixed commit visit and encoded request before mutation.
+    pub(super) fn cleanup<'a>(
+        &'a mut self,
+        session: &mut WorkBudget,
+        selection: CleanupSelection<'_>,
+        options: &super::DatabaseOptions,
+    ) -> Result<CleanupGuard<'a>> {
+        let mut lease = self.counters.control.lease()?;
+        let plan = {
+            let mut operation = lease.operation(session)?;
+            self.resources.ready(&mut operation)?;
+            let selected = match selection {
+                CleanupSelection::Result(token) => {
+                    let key = self.resources.key(&token.inner)?;
+                    let result = self.resources.results.get(key)?;
+                    let execution = self.resources.executions.get(result.parent)?;
+                    let statement = self.resources.statements.get(execution.parent)?;
+                    if matches!(result.state, RemoteState::Unknown | RemoteState::Closing)
+                        || matches!(execution.state, RemoteState::Unknown | RemoteState::Closing)
+                    {
+                        self.resources.identity.poison();
+                        return Err(Kind::Closed.into());
+                    }
+                    if (!result.valid && result.state != RemoteState::Gone)
+                        || !execution.valid
+                        || !statement.valid
+                    {
+                        return Err(Kind::StaleResource.into());
+                    }
+                    SelectedCleanup::Result(key)
+                }
+                CleanupSelection::Statement(token) => {
+                    let key = self.resources.key(&token.inner)?;
+                    let statement = self.resources.statements.get(key)?;
+                    if [
+                        statement.rpb_state,
+                        statement.descriptor_state,
+                        statement.stored_state,
+                    ]
+                    .iter()
+                    .any(|state| matches!(state, RemoteState::Unknown | RemoteState::Closing))
+                    {
+                        self.resources.identity.poison();
+                        return Err(Kind::Closed.into());
+                    }
+                    if !statement.valid {
+                        return Err(Kind::StaleResource.into());
+                    }
+                    SelectedCleanup::Statement(key)
+                }
+                CleanupSelection::All => SelectedCleanup::All,
+            };
+            let mut steps = 0usize;
+            let mut locals = 0usize;
+            let mut wire = 0usize;
+            cleanup_walk(
+                &self.resources,
+                &self.counters.executions,
+                selected,
+                operation.work(),
+                &mut |item, _| {
+                    match item {
+                        CleanupItem::Step(_, known) => {
+                            steps = steps.checked_add(1).ok_or(Kind::Overflow)?;
+                            if !known {
+                                wire = wire.checked_add(1).ok_or(Kind::Overflow)?;
+                            }
+                        }
+                        CleanupItem::Local(_) => {
+                            locals = locals.checked_add(1).ok_or(Kind::Overflow)?
+                        }
+                    }
+                    Ok(())
+                },
+            )?;
+            operation.work().limits().check(
+                Resource::OperationFrames,
+                wire.checked_mul(2).ok_or(Kind::Overflow)?,
+            )?;
+            let ledger = &self.resources.ledger;
+            let mut plan = CleanupPlan {
+                steps: CleanupVec::new(steps, ledger, operation.work())?,
+                locals: CleanupVec::new(locals, ledger, operation.work())?,
+                released: (0, 0, 0),
+                _lease: ledger.lease(
+                    size_of::<CleanupPlan>()
+                        + size_of::<super::cleanup::CleanupFailure>()
+                        + size_of::<super::cleanup::CleanupReport>(),
+                    1,
+                )?,
+            };
+            charge(
+                operation.work(),
+                size_of::<CleanupPlan>()
+                    + size_of::<super::cleanup::CleanupFailure>()
+                    + size_of::<super::cleanup::CleanupReport>(),
+            )?;
+            // Fixed state/receipt/commit visits are prepaid; no cleanup generation or fee remains after finish.
+            operation.work().charge(
+                u64::try_from(
+                    steps
+                        .checked_mul(8)
+                        .and_then(|n| locals.checked_mul(8).and_then(|m| n.checked_add(m)))
+                        .ok_or(Kind::Overflow)?,
+                )
+                .map_err(|_| Kind::Overflow)?,
+            )?;
+            cleanup_walk(
+                &self.resources,
+                &self.counters.executions,
+                selected,
+                operation.work(),
+                &mut |item, work| {
+                    match item {
+                        CleanupItem::Local(local) => plan.locals.items.push(local),
+                        CleanupItem::Step(target, known_gone) => {
+                            let statement = self.resources.statements.get(target.statement())?;
+                            let handle = WireHandle::new(statement.rpb);
+                            let destination = crate::database::request::StatementTarget {
+                                instance: 0,
+                                handle,
+                            };
+                            use crate::database::request::{RpbOperation, StatementRequest};
+                            let request = if known_gone {
+                                None
+                            } else {
+                                Some(super::exchange::physical_request(
+                                    match target {
+                                        CleanupTarget::Cursor { reuse, .. } => {
+                                            StatementRequest::close(destination, reuse)
+                                        }
+                                        CleanupTarget::Descriptor(_) => {
+                                            StatementRequest::descriptor_delete(destination, handle)
+                                        }
+                                        CleanupTarget::ParameterBlock(_) => {
+                                            StatementRequest::rpb(destination, RpbOperation::Delete)
+                                        }
+                                        CleanupTarget::StoredResults(_) => {
+                                            StatementRequest::result_set_delete(destination)
+                                        }
+                                    }
+                                    .encode_owned(ledger, work)?,
+                                    options.compression(),
+                                    work,
+                                )?)
+                            };
+                            plan.steps.items.push(CleanupStep {
+                                target,
+                                request,
+                                diagnostics: None,
+                                state: super::cleanup::CleanupStepState::Pending,
+                                known_gone,
+                            });
+                        }
+                    }
+                    Ok(())
+                },
+            )?;
+            plan
+        };
+        Ok(CleanupGuard {
+            resources: &mut self.resources,
+            counters: &mut self.counters.executions,
+            lease,
+            plan: Some(plan),
+            next_step: 0,
+            in_flight: None,
+            reply_admitted: false,
+            attempted: false,
+            settled: false,
+        })
+    }
+}
+fn delete_needed(resources: &Resources, state: RemoteState) -> Result<bool> {
+    match state {
+        RemoteState::Live => Ok(true),
+        RemoteState::Unknown => {
+            resources.identity.poison();
+            Err(Kind::Closed.into())
+        }
+        RemoteState::Reserved | RemoteState::Gone => Ok(false),
+        RemoteState::Closing => Err(Kind::Closed.into()),
+    }
+}
+fn cleanup_walk(
+    resources: &Resources,
+    counters: &ExecutionCounters,
+    selected: SelectedCleanup,
+    work: &mut OperationWork<'_>,
+    emit: &mut impl FnMut(CleanupItem, &mut OperationWork<'_>) -> Result<()>,
+) -> Result<()> {
+    match selected {
+        SelectedCleanup::Result(key) => {
+            let result = resources.results.get(key)?;
+            let execution = resources.executions.get(result.parent)?;
+            counters.check_reclaim(&resources.identity, result.parent)?;
+            let statement = resources.statements.get(execution.parent)?;
+            let consumed = counters.slots[result.parent.slot]
+                .value
+                .as_ref()
+                .ok_or(Kind::Busy)?
+                .used()
+                .2;
+            if execution
+                .declared_results
+                .is_some_and(|count| consumed > count)
+            {
+                return Err(Kind::UnexpectedReply.into());
+            }
+            let preserve = statement.kind == StatementKind::Call
+                && execution
+                    .declared_results
+                    .is_some_and(|count| consumed < count);
+            cleanup_cursor(
+                resources,
+                key,
+                execution.parent,
+                if preserve {
+                    crate::database::request::Reuse::ResultSet
+                } else {
+                    crate::database::request::Reuse::No
+                },
+                work,
+                emit,
+            )?;
+            if statement.kind == StatementKind::Query {
+                for (slot, other) in resources.results.values.iter().enumerate() {
+                    work.charge(1)?;
+                    if other
+                        .value
+                        .as_ref()
+                        .is_some_and(|cursor| cursor.parent == result.parent)
+                        && (slot != key.slot || other.generation != key.generation)
+                    {
+                        return Err(Kind::Busy.into());
+                    }
+                }
+                emit(
+                    CleanupItem::Local(LocalReclaim {
+                        target: LocalCleanup::Execution(result.parent),
+                        generation: resources.generation(&resources.executions, result.parent)?,
+                    }),
+                    work,
+                )?;
+            }
+        }
+        SelectedCleanup::Statement(_) | SelectedCleanup::All => {
+            for (slot, entry) in resources.statements.values.iter().enumerate() {
+                work.charge(1)?;
+                let Some(statement) = entry.value.as_ref() else {
+                    continue;
+                };
+                let key = Key {
+                    slot,
+                    generation: entry.generation,
+                };
+                if matches!(selected,SelectedCleanup::Statement(chosen)if chosen!=key) {
+                    continue;
+                }
+                work.charge(3)?;
+                if [
+                    statement.rpb_state,
+                    statement.descriptor_state,
+                    statement.stored_state,
+                ]
+                .iter()
+                .any(|state| matches!(state, RemoteState::Unknown | RemoteState::Closing))
+                {
+                    resources.identity.poison();
+                    return Err(Kind::Closed.into());
+                }
+                if !statement.valid {
+                    return Err(Kind::StaleResource.into());
+                }
+                for (slot, entry) in resources.executions.values.iter().enumerate() {
+                    work.charge(1)?;
+                    let Some(execution) = entry.value.as_ref() else {
+                        continue;
+                    };
+                    if execution.parent != key {
+                        continue;
+                    }
+                    if matches!(execution.state, RemoteState::Unknown | RemoteState::Closing) {
+                        resources.identity.poison();
+                        return Err(Kind::Closed.into());
+                    }
+                    if !execution.valid {
+                        return Err(Kind::StaleResource.into());
+                    }
+                    let execution_key = Key {
+                        slot,
+                        generation: entry.generation,
+                    };
+                    counters.check_reclaim(&resources.identity, execution_key)?;
+                    for (slot, entry) in resources.results.values.iter().enumerate() {
+                        work.charge(1)?;
+                        let Some(result) = entry.value.as_ref() else {
+                            continue;
+                        };
+                        if result.parent != execution_key {
+                            continue;
+                        }
+                        cleanup_cursor(
+                            resources,
+                            Key {
+                                slot,
+                                generation: entry.generation,
+                            },
+                            key,
+                            crate::database::request::Reuse::No,
+                            work,
+                            emit,
+                        )?;
+                    }
+                    emit(
+                        CleanupItem::Local(LocalReclaim {
+                            target: LocalCleanup::Execution(execution_key),
+                            generation: resources
+                                .generation(&resources.executions, execution_key)?,
+                        }),
+                        work,
+                    )?;
+                }
+                if delete_needed(resources, statement.descriptor_state)? {
+                    emit(
+                        CleanupItem::Step(CleanupTarget::Descriptor(key), false),
+                        work,
+                    )?;
+                }
+                if delete_needed(resources, statement.rpb_state)? {
+                    emit(
+                        CleanupItem::Step(CleanupTarget::ParameterBlock(key), false),
+                        work,
+                    )?;
+                }
+                if delete_needed(resources, statement.stored_state)? {
+                    emit(
+                        CleanupItem::Step(CleanupTarget::StoredResults(key), false),
+                        work,
+                    )?;
+                }
+                emit(
+                    CleanupItem::Local(LocalReclaim {
+                        target: LocalCleanup::Statement(key),
+                        generation: resources.generation(&resources.statements, key)?,
+                    }),
+                    work,
+                )?;
+            }
+        }
+    }
+    Ok(())
+}
+fn cleanup_cursor(
+    resources: &Resources,
+    key: Key,
+    statement: Key,
+    reuse: crate::database::request::Reuse,
+    work: &mut OperationWork<'_>,
+    emit: &mut impl FnMut(CleanupItem, &mut OperationWork<'_>) -> Result<()>,
+) -> Result<()> {
+    work.charge(1)?;
+    let result = resources.results.get(key)?;
+    let known = match result.state {
+        RemoteState::Gone => true,
+        RemoteState::Live => false,
+        RemoteState::Unknown => {
+            resources.identity.poison();
+            return Err(Kind::Closed.into());
+        }
+        RemoteState::Closing => return Err(Kind::Closed.into()),
+        RemoteState::Reserved => return Err(Kind::Busy.into()),
+    };
+    emit(
+        CleanupItem::Step(
+            CleanupTarget::Cursor {
+                key,
+                statement,
+                reuse,
+            },
+            known,
+        ),
+        work,
+    )?;
+    emit(
+        CleanupItem::Local(LocalReclaim {
+            target: LocalCleanup::Result(key),
+            generation: resources.generation(&resources.results, key)?,
+        }),
+        work,
+    )
+}
+impl<'owner> CleanupGuard<'owner> {
+    pub(super) fn operation<'a>(
+        &'a mut self,
+        session: &'a mut WorkBudget,
+    ) -> Result<RegistryOperation<'a, 'owner>> {
+        self.lease.operation(session)
+    }
+    fn plan(&self) -> &CleanupPlan {
+        self.plan.as_ref().expect("cleanup owns its admitted plan")
+    }
+    fn plan_mut(&mut self) -> &mut CleanupPlan {
+        self.plan.as_mut().expect("cleanup owns its admitted plan")
+    }
+    pub(super) fn len(&self) -> usize {
+        self.plan().len()
+    }
+    pub(super) fn kind(&self, index: usize) -> super::cleanup::CleanupKind {
+        self.plan().steps.items[index].target.kind()
+    }
+    pub(super) fn known_gone(&self, index: usize) -> bool {
+        self.plan().steps.items[index].known_gone
+    }
+    pub(super) fn record_known_gone(&mut self, index: usize) -> Result<()> {
+        if self.settled
+            || index != self.next_step
+            || self.in_flight.is_some()
+            || !self.plan().steps.items[index].known_gone
+        {
+            return Err(Kind::InvalidInput.into());
+        }
+        let CleanupTarget::Cursor { key, .. } = self.plan().steps.items[index].target else {
+            return Err(Kind::InvalidInput.into());
+        };
+        if self.resources.results.get(key)?.state != RemoteState::Gone {
+            return Err(Kind::InvalidInput.into());
+        }
+        self.plan_mut().steps.items[index].state = super::cleanup::CleanupStepState::KnownGone;
+        self.next_step += 1;
+        Ok(())
+    }
+    pub(super) fn take_request(&mut self, index: usize) -> crate::database::wire::OwnedRequest {
+        self.plan_mut().steps.items[index]
+            .request
+            .take()
+            .expect("wire step owns preencoded request")
+    }
+    pub(super) fn store_diagnostics(&mut self, index: usize, diagnostics: DiagnosticReply) {
+        self.plan_mut().steps.items[index].diagnostics = Some(diagnostics);
+    }
+    pub(super) fn take_diagnostics(&mut self, index: usize) -> Option<DiagnosticReply> {
+        self.plan_mut().steps.items[index].diagnostics.take()
+    }
+    pub(super) fn attempt(&mut self, index: usize) -> Result<()> {
+        if self.settled
+            || index != self.next_step
+            || self.in_flight.is_some()
+            || self.plan().steps.items[index].known_gone
+        {
+            return Err(Kind::InvalidInput.into());
+        }
+        self.in_flight = Some(index);
+        self.reply_admitted = false;
+        let target = self.plan().steps.items[index].target;
+        self.attempted = true;
+        match target {
+            CleanupTarget::Cursor { key, .. } => {
+                let result = self.resources.results.get_mut(key)?;
+                result.valid = false;
+                result.state.delete_attempted()
+            }
+            CleanupTarget::Descriptor(key) => {
+                let statement = self.resources.statements.get_mut(key)?;
+                statement.valid = false;
+                statement.descriptor_state.delete_attempted()
+            }
+            CleanupTarget::ParameterBlock(key) => {
+                let statement = self.resources.statements.get_mut(key)?;
+                statement.valid = false;
+                if !statement.descriptor_state.settled() {
+                    return Err(Kind::Busy.into());
+                }
+                statement.rpb_state.delete_attempted()
+            }
+            CleanupTarget::StoredResults(key) => {
+                let statement = self.resources.statements.get_mut(key)?;
+                statement.valid = false;
+                if !statement.rpb_state.settled() {
+                    return Err(Kind::Busy.into());
+                }
+                statement.stored_state.delete_attempted()
+            }
+        }
+    }
+    pub(super) fn acknowledged(&mut self, index: usize) -> Result<()> {
+        if self.in_flight != Some(index)
+            || self.reply_admitted
+            || self.plan().steps.items[index].diagnostics.is_none()
+        {
+            return Err(Kind::InvalidInput.into());
+        }
+        match self.plan().steps.items[index].target {
+            CleanupTarget::Cursor { key, .. } => {
+                self.resources.results.get_mut(key)?.state.deleted()
+            }
+            CleanupTarget::Descriptor(key) => self
+                .resources
+                .statements
+                .get_mut(key)?
+                .descriptor_state
+                .deleted(),
+            CleanupTarget::ParameterBlock(key) => {
+                self.resources.statements.get_mut(key)?.rpb_state.deleted()
+            }
+            CleanupTarget::StoredResults(key) => self
+                .resources
+                .statements
+                .get_mut(key)?
+                .stored_state
+                .deleted(),
+        }?;
+        self.reply_admitted = true;
+        Ok(())
+    }
+    pub(super) fn finish_step(&mut self, index: usize) -> Result<()> {
+        if self.in_flight != Some(index) || !self.reply_admitted || index != self.next_step {
+            return Err(Kind::InvalidInput.into());
+        }
+        self.plan_mut().steps.items[index].state = super::cleanup::CleanupStepState::Acknowledged;
+        self.in_flight = None;
+        self.reply_admitted = false;
+        self.next_step += 1;
+        Ok(())
+    }
+    /// Every generation/destination and fixed commit visit was admitted before the first write.
+    pub(super) fn commit(&mut self) -> Result<()> {
+        if self.settled || self.next_step != self.len() || self.in_flight.is_some() {
+            return Err(Kind::Busy.into());
+        }
+        for local in &self.plan().locals.items {
+            match local.target {
+                LocalCleanup::Result(key) => {
+                    if !self.resources.results.get(key)?.state.settled() {
+                        return Err(Kind::Busy.into());
+                    }
+                }
+                LocalCleanup::Execution(key) => {
+                    self.resources.executions.get(key)?;
+                    self.counters.check_reclaim(&self.resources.identity, key)?;
+                }
+                LocalCleanup::Statement(key) => {
+                    let statement = self.resources.statements.get(key)?;
+                    if !statement.descriptor_state.settled()
+                        || !statement.rpb_state.settled()
+                        || !statement.stored_state.settled()
+                    {
+                        return Err(Kind::Busy.into());
+                    }
+                }
+            }
+        }
+        let mut released = (0, 0, 0);
+        let plan = self
+            .plan
+            .as_ref()
+            .expect("cleanup owns checked reclamations");
+        for local in &plan.locals.items {
+            match local.target {
+                LocalCleanup::Result(key) => {
+                    self.resources.results.remove(key, local.generation);
+                    released.0 += 1;
+                }
+                LocalCleanup::Execution(key) => {
+                    self.resources.executions.remove(key, local.generation);
+                    self.counters.remove(key, local.generation);
+                    released.1 += 1;
+                }
+                LocalCleanup::Statement(key) => {
+                    self.resources.statements.remove(key, local.generation);
+                    released.2 += 1;
+                }
+            }
+        }
+        self.plan_mut().released = released;
+        self.settled = true;
+        Ok(())
+    }
+    pub(super) fn take_plan(&mut self) -> CleanupPlan {
+        self.plan.take().expect("cleanup receipt moves once")
+    }
+    pub(super) fn needs_close(&self) -> bool {
+        self.attempted && !self.settled
+    }
+}
+impl Drop for CleanupGuard<'_> {
+    fn drop(&mut self) {
+        if self.needs_close() {
+            self.resources.identity.poison();
+        }
+    }
+}
+
 /// Initialization borrows the caller's one open operation; its control counter is installed last.
 pub(super) struct RegistryPending {
     registry: Registry,
@@ -1621,6 +2347,7 @@ impl Resources {
             rpb,
             rpb_state: RemoteState::Reserved,
             descriptor_state: RemoteState::Reserved,
+            stored_state: RemoteState::Reserved,
             metadata: None,
             creation_diagnostics: None,
             _lease: lease,
@@ -1749,7 +2476,11 @@ impl Resources {
         operation.control(&self.identity)?;
         let key = self.key(&token.inner)?;
         let entry = self.statements.get(key)?;
-        if entry.valid || !entry.rpb_state.settled() || !entry.descriptor_state.settled() {
+        if entry.valid
+            || !entry.rpb_state.settled()
+            || !entry.descriptor_state.settled()
+            || !entry.stored_state.settled()
+        {
             return Err(Kind::Busy.into());
         }
         if self.has_execution(key, &mut operation.work)? {
@@ -1845,6 +2576,11 @@ impl Resources {
                 diagnostics,
             });
         }
+        self.statements.values[token.inner.key.slot]
+            .value
+            .as_mut()
+            .expect("validated prepared slot")
+            .stored_state = RemoteState::Live;
         // Exclusive access preserves the slot/generation already checked by statement() above.
         self.statements.values[token.inner.key.slot]
             .value
@@ -3869,6 +4605,122 @@ mod tests {
                 == RemoteState::Live
         );
         assert!(registry.counters.executions.slots[slot].value.is_some());
+        error(registry.counters.control.lease(), Kind::Closed);
+    }
+    #[test]
+    fn cleanup_unknown_ownership_is_terminal_before_a_delete_can_be_encoded() {
+        for owner in 0..5 {
+            let (_, mut session, mut registry) = setup(1, 1);
+            let statement = live_statement(&mut registry, &mut session);
+            let execution = live_execution(&mut registry, &mut session, &statement, Some(1));
+            let result = open_result(&mut registry, &mut session, &execution);
+            match owner {
+                0 => {
+                    registry.resources.statements.values[statement.inner.key.slot]
+                        .value
+                        .as_mut()
+                        .unwrap()
+                        .rpb_state = RemoteState::Unknown
+                }
+                1 => {
+                    registry.resources.statements.values[statement.inner.key.slot]
+                        .value
+                        .as_mut()
+                        .unwrap()
+                        .descriptor_state = RemoteState::Unknown
+                }
+                2 => {
+                    registry.resources.statements.values[statement.inner.key.slot]
+                        .value
+                        .as_mut()
+                        .unwrap()
+                        .stored_state = RemoteState::Unknown
+                }
+                3 => {
+                    registry.resources.executions.values[execution.inner.key.slot]
+                        .value
+                        .as_mut()
+                        .unwrap()
+                        .state = RemoteState::Unknown
+                }
+                _ => {
+                    registry.resources.results.values[result.inner.key.slot]
+                        .value
+                        .as_mut()
+                        .unwrap()
+                        .state = RemoteState::Unknown
+                }
+            }
+            error(
+                registry.cleanup(
+                    &mut session,
+                    CleanupSelection::All,
+                    &super::super::open_tests::options(),
+                ),
+                Kind::Closed,
+            );
+            error(registry.counters.control.lease(), Kind::Closed);
+            assert!(
+                registry.resources.statements.values[statement.inner.key.slot]
+                    .value
+                    .is_some()
+            );
+            assert!(
+                registry.resources.results.values[result.inner.key.slot]
+                    .value
+                    .is_some()
+            );
+        }
+    }
+    #[test]
+    fn cleanup_generation_and_step_admission_precede_mutation_and_do_not_release_ids_on_abandonment()
+     {
+        let (_, mut session, mut registry) = setup(1, 1);
+        let statement = live_statement(&mut registry, &mut session);
+        let mut guard = registry
+            .cleanup(
+                &mut session,
+                CleanupSelection::Statement(&statement),
+                &super::super::open_tests::options(),
+            )
+            .unwrap();
+        error(guard.attempt(1), Kind::InvalidInput);
+        error(guard.record_known_gone(0), Kind::InvalidInput);
+        error(guard.finish_step(0), Kind::InvalidInput);
+        error(guard.commit(), Kind::Busy);
+        guard.attempt(0).unwrap();
+        error(guard.attempt(0), Kind::InvalidInput);
+        error(guard.finish_step(0), Kind::InvalidInput);
+        drop(guard);
+        assert_eq!(
+            registry.resources.statements.values[statement.inner.key.slot]
+                .value
+                .as_ref()
+                .unwrap()
+                .rpb,
+            1
+        );
+        error(registry.counters.control.lease(), Kind::Closed);
+        let (_, mut session, mut registry) = setup(1, 1);
+        let mut statement = live_statement(&mut registry, &mut session);
+        let slot = statement.inner.key.slot;
+        statement.inner.key.generation = u64::MAX;
+        registry.resources.statements.values[slot].generation = u64::MAX;
+        error(
+            registry.cleanup(
+                &mut session,
+                CleanupSelection::Statement(&statement),
+                &super::super::open_tests::options(),
+            ),
+            Kind::Overflow,
+        );
+        let entry = registry.resources.statements.values[slot]
+            .value
+            .as_ref()
+            .unwrap();
+        assert!(entry.valid);
+        assert!(entry.rpb_state == RemoteState::Live);
+        assert!(entry.descriptor_state == RemoteState::Live);
         error(registry.counters.control.lease(), Kind::Closed);
     }
 }

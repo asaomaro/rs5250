@@ -56,8 +56,8 @@ rootの意味変異はsource固定時に一件ずつ実行・復元し、runtime
       対象: `client/database/{result,fetch,fetch_tests,execute,error,exchange,mod,registry}.rs`、`database/{request,row,format,diagnostic,limits}.rs`、`tests/database_request.rs` — 親research F10/F18/F19/F27/F31/F37/F54/F55/F66、architecture C4/C6、子D34
       依存: T6
       AC: AC1, AC2, AC3, AC5, AC6
-- [ ] T8: close_result/close_statement/close_all/closeと失敗後再利用禁止を結線する。子資源→descriptor/RPBを順序付きで明示ackし、cleanup失敗/Unknown/部分結果を分離、token失効とID解放を検査する。04/05への未結線/未確認を記録する
-      対象: `client/database/{mod,registry,statement,result}.rs`とcleanup adapter、`database/request.rs`、owned loopback/公開型否定試験/依存検査 — 親research A2/F18/F30/F31/F33/F37、architecture C5/C6、design予算・秘密と異常系
+- [x] T8: close_result/close_statement/close_all/closeと失敗後再利用禁止を結線する。子資源→descriptor/RPBを順序付きで明示ackし、cleanup失敗/Unknown/部分結果を分離、token失効とID解放を検査する。04/05への未結線/未確認を記録する
+      対象: `client/database/{mod,registry,cleanup,cleanup_tests,error,statement,result}.rs`と既存のloopback fixture、`database/request.rs`、`tests/database_request.rs` — 親research A2/F18/F19/F30/F31/F33/F37/F67、architecture C5/C6、design予算・秘密と異常系、子D35
       依存: T7
       AC: AC1, AC2, AC3, AC5, AC6
 

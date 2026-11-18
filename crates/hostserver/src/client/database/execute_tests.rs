@@ -42,7 +42,7 @@ pub(super) fn sql() -> SqlText {
     let mut work = execution.operation(&mut session).unwrap();
     SqlText::new("VALUES 1", 1208, TextMode::Short, &ledger, &mut work).unwrap()
 }
-fn value() -> SqlValue {
+pub(super) fn value() -> SqlValue {
     let limits = DatabaseLimits::default();
     let ledger = RetainedLedger::new(&limits);
     let mut session = WorkBudget::new(limits);

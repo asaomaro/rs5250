@@ -90,3 +90,14 @@ CHECK: ok
 FINDINGS: 0
 
 cursorの親子と実カウンターの返却、行確保前の合計上限、終端・診断、前カーソル回収と申告数の条件を確認した。
+
+### T8 R1
+
+- [should] CALLのclose_resultで先行カーソルはF2、最終カーソルはF0を実際の送信バイトで検査する。共有のwire assertionを追加し、F2をF0へ変える変異で失敗を確認した — 根拠: client/database/fetch_tests.rs::acknowledged_close [conv:-]
+
+### T8 R2
+
+CHECK: ok
+FINDINGS: 0
+
+先行CALLのF2、最終CALLとQueryのF0を実際の送信値で検査する補強を確認した。

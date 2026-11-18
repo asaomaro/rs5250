@@ -30,6 +30,12 @@ pub enum DatabaseStage {
     FetchInput,
     Fetch,
     NextResult,
+    CleanupInput,
+    CloseCursor,
+    CloseDescriptor,
+    DeleteParameterBlock,
+    DeleteStoredResults,
+    LocalClose,
 }
 /// Local validation can preserve a ready SQL conversation; transport uncertainty closes it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

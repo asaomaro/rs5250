@@ -381,9 +381,15 @@ pub(super) async fn statement_reply<'a>(
     };
     let envelope = ReplyEnvelope::parse_with_compression(&raw, mode, work)
         .map_err(|error| local_failure(error.kind(), stage, Delivery::PossiblySent, completed))?;
-    let shared = envelope
-        .try_share(work)
-        .map_err(|error| local_failure(error.kind(), stage, Delivery::ReplyReceived, completed))?;
+    let shared = match envelope.try_share(work) {
+        Ok(shared) => shared,
+        Err(error) => {
+            return Err(
+                local_failure(error.kind(), stage, Delivery::ReplyReceived, completed)
+                    .with_uninterpreted(envelope),
+            );
+        }
+    };
     let diagnostics = match DiagnosticReply::parse(shared, policy.server_ccsid, work) {
         Ok(diagnostics) => diagnostics,
         Err(error) => {

@@ -1,4 +1,5 @@
 //! Database admission policy; socket negotiation and resource operations are added by their owners.
+mod cleanup;
 mod error;
 pub(super) mod exchange;
 mod execute;
@@ -8,6 +9,9 @@ mod registry;
 mod result;
 mod statement;
 
+pub use cleanup::{
+    CleanupFailure, CleanupKind, CleanupReport, CleanupStepRef, CleanupStepState, LocalCloseOutcome,
+};
 pub use error::{
     BusinessCompletion, CleanupOutcome, ConversationState, DatabaseFailure, DatabaseFailureCause,
     DatabaseStage, RemoteCleanup,
@@ -374,3 +378,6 @@ mod execute_tests;
 
 #[cfg(test)]
 mod fetch_tests;
+
+#[cfg(test)]
+mod cleanup_tests;

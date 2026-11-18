@@ -1,0 +1,29 @@
+{
+  "source_restored": true,
+  "cases": [
+    {
+      "name": "omit_mandatory_stored_results_delete",
+      "runtime_failure": true
+    },
+    {
+      "name": "allow_unknown_execution_cleanup",
+      "runtime_failure": true
+    },
+    {
+      "name": "omit_full_plan_frame_admission",
+      "runtime_failure": true
+    },
+    {
+      "name": "ignore_prior_cleanup_receipt_count",
+      "runtime_failure": true
+    },
+    {
+      "name": "omit_preserve_remaining_call_results",
+      "runtime_failure": true
+    },
+    {
+      "name": "send_redundant_close_for_known_gone",
+      "runtime_failure": true
+    }
+  ]
+}
