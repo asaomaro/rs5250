@@ -42,3 +42,7 @@ LinuxとWindowsのネイティブビルドで、合成入力と各OSの一時デ
       対象: `crates/server/src/settings/disk.rs` — 正式ラウンド1の失敗の証跡、research F4/F5
       依存: T2, T6
       AC: AC1, AC5
+- [x] T8: Linuxの保存ロックを所有者の停止時に明示解除し、記述子が複製された状態で回帰を確認する
+      対象: `crates/server/src/settings/disk.rs`、`crates/server/tests/server.rs` — 正式ラウンド2の失敗、design「ディスクと起動」
+      依存: T7
+      AC: AC1, AC4, AC5

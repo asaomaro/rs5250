@@ -11,7 +11,7 @@ const MAX_DOCUMENT_BYTES: usize = 4 * 1024 * 1024;
 
 pub(super) struct Disk {
     root: PathBuf,
-    _lock: File,
+    lock: File,
     #[cfg(test)]
     pub(super) fault: std::cell::Cell<Option<WriteFault>>,
 }
@@ -79,7 +79,7 @@ impl Disk {
         match lock.try_lock() {
             Ok(()) => Ok(Self {
                 root,
-                _lock: lock,
+                lock,
                 #[cfg(test)]
                 fault: std::cell::Cell::new(None),
             }),
@@ -208,5 +208,33 @@ impl Write for LimitedOutput {
 
     fn flush(&mut self) -> io::Result<()> {
         Ok(())
+    }
+}
+
+impl Drop for Disk {
+    fn drop(&mut self) {
+        // On Unix, closing one descriptor can leave flock held by an inherited copy.
+        // Release it at the end of this owner's lifetime even if such a copy is still open.
+        let _ = self.lock.unlock();
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dropping_owner_unlocks_while_a_duplicate_descriptor_is_open() {
+        let parent = tempfile::tempdir().unwrap();
+        let root = parent.path().join("state");
+        let owner = Disk::open(&root).unwrap();
+        let duplicate = owner.lock.try_clone().unwrap();
+        assert!(matches!(Disk::open(&root), Err(SettingsError::StorageBusy)));
+        drop(owner);
+        let next_owner = Disk::open(&root).unwrap();
+        drop(duplicate);
+        assert!(matches!(Disk::open(&root), Err(SettingsError::StorageBusy)));
+        drop(next_owner);
+        assert!(Disk::open(&root).is_ok());
     }
 }

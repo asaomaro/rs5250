@@ -45,3 +45,12 @@ events:
   - { ts: 2026-11-18T23:12:15Z, phase: coding, event: start }
   - { ts: 2026-11-18T23:12:25Z, phase: coding, event: taskcheck, metrics: { stage: start, task: T7, mode: delegated } }
   - { ts: 2026-11-18T23:12:49Z, phase: coding, event: taskcheck, metrics: { stage: report, task: T7, findings: 0 } }
+  - { ts: 2026-11-18T23:13:25Z, phase: coding, event: taskcheck, metrics: { stage: start, task: cross, mode: delegated } }
+  - { ts: 2026-11-18T23:13:43Z, phase: coding, event: taskcheck, metrics: { stage: report, task: cross, findings: 0 } }
+  - { ts: 2026-11-18T23:13:43Z, phase: coding, event: approved, metrics: { tasks_done: 7, task_checks: 7, task_check_findings: 1, task_check_mode: delegated } }
+  - { ts: 2026-11-18T23:13:43Z, phase: test, event: start, metrics: { marks: 2 } }
+  - { ts: 2026-11-18T23:18:30Z, phase: test, event: sent_back, metrics: { reason: linux_state_lock_lifetime } }
+  - { ts: 2026-11-18T23:18:30Z, phase: coding, event: sent_back, metrics: { by: unapprove } }
+  - { ts: 2026-11-18T23:18:31Z, phase: coding, event: start }
+  - { ts: 2026-11-18T23:19:14Z, phase: coding, event: taskcheck, metrics: { stage: start, task: T8, mode: delegated } }
+  - { ts: 2026-11-18T23:19:49Z, phase: coding, event: taskcheck, metrics: { stage: report, task: T8, findings: 0 } }

@@ -56,3 +56,15 @@ error: variable does not need to be mutable
 ## T7. Windowsの静的検査修正
 
 Linuxのserver全ターゲット28件と対象Clippy、Windowsネイティブのworkspace client Clippyが成功しました。Unixの権限指定とWindowsの既存ACLを継承する作成方法を各分岐で維持しました。
+
+## 正式ラウンド2（b3463d4）
+
+WindowsのMSVC全段（default/client、Clippy、doc、Nodeなし全4バイナリー）が終了0。Linuxのbuild・両example build・default 1,003件は成功した。Linux clientでは `configured_state_lock_lives_until_server_shutdown` が停止直後の `SettingsStore::open` に失敗し、テストが終了101となった。原因の切り分けと再発防止をcodingへ差し戻す。
+
+```text
+thread 'configured_state_lock_lives_until_server_shutdown' (1676934) panicked at crates/server/tests/server.rs:479:5:
+assertion failed: SettingsStore::open(&state_root, Authentication::Local, None).is_ok()
+test result: FAILED. 14 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.04s
+```
+
+T8では、同じロックの記述子を複製した合成回帰で修正前 `StorageBusy`（終了101）、修正後に合格。次の所有者が取得してから旧複製を閉じても排他が残るところまで検査した。

@@ -476,7 +476,8 @@ fn configured_state_lock_lives_until_server_shutdown() {
     ));
     server.shutdown();
     assert!(server.settings().is_none());
-    assert!(SettingsStore::open(&state_root, Authentication::Local, None).is_ok());
+    SettingsStore::open(&state_root, Authentication::Local, None)
+        .unwrap_or_else(|error| panic!("state lock was not reusable after shutdown: {error:?}"));
 }
 
 #[test]
