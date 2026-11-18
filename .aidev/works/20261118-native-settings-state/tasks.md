@@ -14,7 +14,7 @@ LinuxとWindowsのネイティブビルドで、合成入力と各OSの一時デ
 
 ## タスク
 
-- [ ] T1: 認証モード、アクター、スコープ、ID、通信方式、接続・セッションの検証済み入力を実装する
+- [x] T1: 認証モード、アクター、スコープ、ID、通信方式、接続・セッションの検証済み入力を実装する
       対象: 新規 `crates/server/src/settings/{access,model,mod}.rs`、`crates/server/src/lib.rs` — research F1/A1、architecture「モデルと所有」
       依存: なし
       AC: AC1, AC2

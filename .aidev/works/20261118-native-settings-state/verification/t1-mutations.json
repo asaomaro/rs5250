@@ -1,0 +1,14 @@
+[
+  {
+    "mutation": "allow_local_actor_in_authenticated_mode",
+    "test": "authorization_checks_mode_scope_and_ownership",
+    "test_failed": true,
+    "source_restored": true
+  },
+  {
+    "mutation": "admit_overlength_id",
+    "test": "keys_are_bounded_and_cannot_denote_paths",
+    "test_failed": true,
+    "source_restored": true
+  }
+]

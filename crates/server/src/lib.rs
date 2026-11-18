@@ -2,6 +2,7 @@
 //! snapshotは起動時だけ読み、HTTPは同一プロセスのruntimeが所有する（spec: native-server-foundation）。
 pub mod arguments;
 mod assets;
+pub mod settings;
 
 use assets::Snapshot;
 use axum::{
