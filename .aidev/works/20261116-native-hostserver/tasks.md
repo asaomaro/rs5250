@@ -66,9 +66,9 @@ T1は資料/JSON/数値件数/AC・依存/秘密混入/原典索引/未確認の
   AC: AC1, AC3, AC4, AC5, AC6, AC7
   完了: SQL/program ownerの実consumerとして実装し、plan原典/権限・未知record/情報保持、行別部分結果/commit/cleanupを検証してdeliver。既存tableへ推測で書かない
 
-- [ ] T7: QGY object/user/job一覧を提供する（`native-hostserver-lists`）
-  実作業: `20261119-native-hostserver-lists`。T4着地後に自治進行を開始し、ACS高位と実機の直接API、開設・2ページ・空一覧・閉鎖を照合した。
-  対象: 未特定（lists module。research F18、service-anchorsのQGY）
+- [x] T7: QGY object/user/job一覧を提供する（`native-hostserver-lists`）
+  実作業: `20261119-native-hostserver-lists`。実装・検証のタスクコミットは `b9f506e`、`9c8430d`、`6e3e0c5`、`76e3308`。両OSの回帰・Node.js無しの延べ4,766件と、実機新規接続各2回の5ケースを確認。
+  対象: `crates/hostserver/src/lists`、`client/command/lists.rs`、`docs/reference/native-hostserver-lists.md`
   依存: T4
   AC: AC1, AC3, AC4, AC5, AC6, AC7
   完了: typed entry/継続/handle/close、上限・中断時のcleanup結果を実装・検証・deliver
