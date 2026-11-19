@@ -1,0 +1,83 @@
+{
+  "revision": "2e68741",
+  "round": 2,
+  "linux": {
+    "default": {
+      "passed": 545,
+      "failed": 0,
+      "ignored": 0,
+      "binaries": 60
+    },
+    "client": {
+      "passed": 933,
+      "failed": 0,
+      "ignored": 0,
+      "binaries": 63
+    },
+    "doc": {
+      "passed": 49,
+      "failed": 0,
+      "ignored": 0,
+      "binaries": 1
+    },
+    "client-doc": {
+      "passed": 71,
+      "failed": 0,
+      "ignored": 0,
+      "binaries": 1
+    },
+    "compiled_nodefree": {
+      "passed": 933,
+      "failed": 0,
+      "ignored": 0,
+      "binaries": 63
+    },
+    "python_nodefree_contracts": 25,
+    "pub400_fresh_read_only_runs": 2,
+    "examples_build": true,
+    "clippy": true
+  },
+  "windows_native": {
+    "default": {
+      "passed": 545,
+      "failed": 0,
+      "ignored": 0,
+      "binaries": 60
+    },
+    "client": {
+      "passed": 933,
+      "failed": 0,
+      "ignored": 0,
+      "binaries": 63
+    },
+    "doc": {
+      "passed": 49,
+      "failed": 0,
+      "ignored": 0,
+      "binaries": 1
+    },
+    "client-doc": {
+      "passed": 71,
+      "failed": 0,
+      "ignored": 0,
+      "binaries": 1
+    },
+    "compiled_nodefree": {
+      "passed": 933,
+      "failed": 0,
+      "ignored": 0,
+      "binaries": 63
+    },
+    "python_nodefree_contracts": 25,
+    "pub400_fresh_read_only_runs": 2,
+    "examples_build": true,
+    "clippy": true
+  },
+  "cargo_passed": 5062,
+  "cargo_failed": 0,
+  "cargo_ignored": 0,
+  "linux_smoke_commands": 12,
+  "workspace_build_linux": true,
+  "format_check": true,
+  "node_tools_available_during_compiled_replay": false
+}

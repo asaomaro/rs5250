@@ -73,9 +73,9 @@ T1は資料/JSON/数値件数/AC・依存/秘密混入/原典索引/未確認の
   AC: AC1, AC3, AC4, AC5, AC6, AC7
   完了: typed entry/継続/handle/close、上限・中断時のcleanup結果を実装・検証・deliver
 
-- [ ] T8: spool/netprintの一覧・属性・本文・応答・削除とSCS consumerを提供する（`native-hostserver-spool`）
-  実作業: `20261119-native-hostserver-spool`。ACSでQGY一覧、NetPrint交渉、同じ会話で短い本文→EOF→閉鎖を反復確認し、独立対抗レビューを通過。
-  対象: 未特定（spool module。research F19、service-anchorsのspool、既存scs公開decoder/renderer）
+- [x] T8: spool/netprintの一覧・属性・本文・応答・削除とSCS consumerを提供する（`native-hostserver-spool`）
+  実作業: `20261119-native-hostserver-spool`。T1〜T6は `fb3d3ad`、`77ea2dc`、`f9e1b6c`、`8fb681d`、`8f9d64e`、`2e68741`。両OSの正式試験延べ5,062件、起動確認12項目、Node.js無し実機各2回で自分のSCSとEOF・閉鎖・復号を確認。実機の正の応答待ち・返信・削除・TLS・物理印刷は未確認。
+  対象: `crates/hostserver/src/spool`、`client/print.rs`、`client/command/lists.rs`、`docs/reference/native-hostserver-spool.md`
   依存: T4, T7
   AC: AC1, AC3, AC4, AC5, AC6, AC7
   完了: QGY/NP/本文/EOF/partial/CCSID/取得とdecodeの別予算を確定・実装・検証・deliver。SCS decodeだけを取得成功へしない

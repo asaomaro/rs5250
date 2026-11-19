@@ -116,3 +116,82 @@ WindowsネイティブとLinuxの両方で正の待ちメッセージ・返信�
 LinuxとWindowsネイティブのhostserver回帰は各933件、各63バイナリで失敗・無視0件。単独属性の確定拒否と不正拒否、本文中の不正拒否と同一会話での一度の閉鎖、拒否に付いた開設ハンドルの非採用、受信予算超過後の退役を4件増やした。既存閉鎖試験は、壊れたCPF診断を確認済み拒否へ分類せず、EOFを保持する経路を追加した。LinuxのPrint対象28件、全ターゲットClippy、独立点検は通過した。
 
 隔離コピーで診断検証と予算超過時の退役を外すと、単独属性、READ、開設、閉鎖、予算超過の5件が失敗した。通常ソースでは5件を含む対象全件が通過した。
+
+## 正式テスト R2
+
+製品ソースは `2e68741`。Cargoでは延べ5,062件が通過し、失敗と無視は0件。コンパイル済み成果物の再実行は各OSで63バイナリ。実機は同じ製品ソースで両OSの新規実機を各2回実行した。 `verification/formal-test.json` `verification/native-linux-spool-r2.json` `verification/native-windows-spool-r2.json`
+
+| 構成 | Linux | Windowsネイティブ |
+|---|---:|---:|
+| 既定feature・全ターゲット | 545 | 545 |
+| client feature・全ターゲット | 933 | 933 |
+| コンパイル済み成果物をNode.js無しで直接実行 | 933 | 933 |
+| 既定feature doctest | 49 | 49 |
+| client feature doctest | 71 | 71 |
+
+両OSでhostserver examplesのビルド、全ターゲットClippy、Node.js無しPATHのPython契約各25件が通過した。Linuxではworkspaceおよび起動用examplesのビルドとfmtが通過した。起動確認は既存のProgram probe self-checkとPython契約からスプールの準備・出力契約も検査する。スプールの通常起動はコンパイル済みprobeの固定対向と実機で確認した。
+
+### 受け入れ基準ごとの判定
+
+- AC1 pass。確定したQGY行と完全修飾ID、絞り込み・続き・上限・正しい相関の閉鎖を固定対向で確認し、自分の一覧と閉鎖を両OS実機で確認。
+- AC2 pass。属性と本文を同じ完全修飾IDで取得。実機で短い本文に続くEOFと閉鎖を確認し、部分・上限・不正構造・取消・閉鎖拒否を固定対向で検査。
+- AC3 pass。実機のSCSを作成ジョブCCSIDで論理ページへ復号。空・途中・CCSID不明・未対応形式とSCSの独立予算を固定対向で確認。
+- AC4 pass。実機で応答待ち無し。固定対向で正の応答待ちと同じ接続の消費型トークン、返信・削除の明示結果および再送がないことを確認。
+- AC5 pass。ACS 2経路各2回とLinux・Windows各2回の実機、両OSのビルド済みNode.js無し起動、診断と証跡の秘匿を確認。
+
+### 失敗の証跡
+
+このラウンドでは失敗が発生していない。R1のレビュー指摘と修正はT6および `review.md` に記録した。
+
+### 起動確認
+
+```text
+smoke: 20261119-native-hostserver-spool
+$ python3 scripts/native-smoke.py
+{"scenario": "standalone", "no_node_path": true, "http_contracts": true, "settings_opened": true}
+{"scenario": "signal-exit", "native_gui": true, "no_node_path": true, "settings_opened": true}
+{"scenario": "window-close", "native_gui": true, "no_node_path": true, "settings_opened": true}
+{"scenario": "early-exit", "native_gui": true, "no_node_path": true, "settings_opened": false}
+{"scenario": "missing-assets", "native_gui": true, "no_node_path": true, "settings_opened": false}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/pcml_native
+{"prepared":true,"arguments":2,"frame_bytes":71,"network":false}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_program_probe --self-check
+{"network":false,"ok":true,"pcml_programs":3,"scenario":"self_check","version":1}$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_program_live.py
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_database_probe --self-check
+{"network":false,"ok":true,"scenario":"self_check","scenarios":["read_only","lob","transaction","cancel"],"version":1}$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_database_live.py
+$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_database_probe.py target/debug/examples/hostserver_database_probe
+{"read_only_cases": 2, "lob_cases": 2, "transaction_cases": 9, "cancel_cases": 2, "passed": 15, "nodefree_child": true}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/display_session_probe --self-check
+{"version":1,"ok":true,"network":false}
+$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_tn5250_session_live.py
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/printer_session_probe --self-check
+{"version":1,"ok":true,"loopback":true,"report":true,"reply_flushed":true,"closed":true}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/replay_session_probe --self-check
+{"version":1,"ok":true,"display":true,"printer":true,"trace":true}
+$ /usr/bin/python3 scripts/scs-html-native.py --fixture-binary target/debug/examples/scs_html_fixture
+{"ok":true,"cases":[{"ok":true,"kind":"main","steps":28,"fontCandidates":7},{"ok":true,"kind":"raw-paint","steps":22,"fontCandidates":7},{"ok":true,"kind":"width-mismatch","steps":13,"fontCandidates":7},{"ok":true,"kind":"reading-width","steps":22,"fontCandidates":7}]}
+smoke: pass (exit 0, 12 本)
+.........................
+----------------------------------------------------------------------
+Ran 25 tests in 1.703s
+
+OK
+...........
+----------------------------------------------------------------------
+Ran 11 tests in 0.057s
+
+OK
+....
+----------------------------------------------------------------------
+Ran 4 tests in 0.003s
+
+OK
+/workspaces/ts5250-rust/scripts/scs-html-native.py:234: DeprecationWarning: WebKit2.WebView.run_javascript is deprecated
+  self.view.run_javascript(script, None, completed, None)
+/workspaces/ts5250-rust/scripts/scs-html-native.py:227: DeprecationWarning: WebKit2.WebView.run_javascript_finish is deprecated
+  response = json.loads(view.run_javascript_finish(task).get_js_value().to_string())
+```
+
+### 未検証の穴
+
+WindowsネイティブとLinuxの両方で正の待ちメッセージ・返信・削除を固定対向で検証した。実機ではこれらの成立とTLS、物理印刷を確認していない。上位アプリの公開経路と権限の結線は親のアプリ統合に引き継ぐ。
