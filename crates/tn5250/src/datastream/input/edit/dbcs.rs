@@ -2,6 +2,7 @@
 //! Each plan describes only the touched SO/SI neighborhood; unrelated runs are never reserialized.
 use super::*;
 pub(super) mod continued;
+pub(super) mod fixed;
 /// Classification is supplied by the measured role predicate, independently of glyph width or host-byte guesses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Position {
@@ -427,7 +428,7 @@ pub(super) fn character(
     limits: &super::super::super::limits::DisplayLimits,
     ledger: &mut Ledger,
 ) -> Result<Option<Outcome>, DisplayError> {
-    use crate::screen::field::DbcsType;
+    use crate::screen::field::{ContinuedSegment, DbcsType};
     let field = frame.fields[id];
     let unicode = field.spec.unicode.is_some();
     let pure = field.spec.dbcs == DbcsType::Pure;
@@ -456,12 +457,41 @@ pub(super) fn character(
         return Ok(Some(reject(code)));
     }
     let full = end.checked_sub(1).ok_or(DisplayError::InvalidFrame)?;
+    let continued = field.spec.continued != ContinuedSegment::None;
+    let successor = crate::datastream::continued::next_member(&frame.fields, id, ledger)?;
     if field.spec.ffw.requires_exit()
         && frame.controls.field_exited
+        && successor.is_none()
         && (original == full
             || (!frame.controls.insert_mode && only && original == full.saturating_sub(2)))
     {
         return Ok(Some(reject(24)));
+    }
+    if continued && frame.controls.insert_mode && switch.is_none() {
+        return Ok(Some(fixed::insert(frame, id, value, ledger)?));
+    }
+    if wide
+        && original == full
+        && (only || (either && field.either_active))
+        && continued
+        && frame.cells[original].host == 15
+        && let Some(next) = successor
+    {
+        let spec = frame.fields[next].spec;
+        let first = spec.start;
+        let end = first
+            .checked_add(spec.len)
+            .ok_or(DisplayError::InvalidFrame)?;
+        if end > frame.cells.len() {
+            return Ok(Some(reject(5)));
+        }
+        let start = first + usize::from(frame.cells[first].host == 14);
+        frame.controls.cursor = start;
+        let result = character(frame, next, end, ch, ccsid, limits, ledger);
+        if !matches!(result, Ok(Some(Outcome::Accepted { .. }))) {
+            frame.controls.cursor = original;
+        }
+        return result;
     }
     if frame.controls.insert_mode && original == full {
         return Ok(Some(reject(18)));
@@ -690,12 +720,17 @@ pub(super) fn character(
         next = next.checked_add(1).ok_or(DisplayError::InvalidFrame)?;
     }
     let limit = field.spec.start + proposed - 1;
-    let completed = if bounded_combined {
+    let passed_shift_guard = continued
+        && wide
+        && (only || (either && active))
+        && next == limit
+        && buffer.cells[limit - buffer.start].host == 15;
+    let mut completed = if bounded_combined {
         written_end >= data_end
     } else {
-        next > limit
+        next > limit || passed_shift_guard
     };
-    let cursor = if bounded_combined && completed {
+    let mut cursor = if bounded_combined && completed {
         data_end.checked_sub(2).ok_or(DisplayError::InvalidFrame)?
     } else if frame.controls.insert_mode {
         next
@@ -708,6 +743,10 @@ pub(super) fn character(
     } else {
         next
     };
+    if completed && let Some(successor) = successor {
+        cursor = frame.fields[successor].spec.start;
+        completed = false;
+    }
     if cursor >= frame.cells.len() {
         return Ok(Some(reject(18)));
     }

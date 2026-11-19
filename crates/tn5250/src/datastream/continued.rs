@@ -70,3 +70,28 @@ pub(super) fn chain(
     }
     Ok(head..fields.len())
 }
+
+/// Keyboard completion and guard handling share one definition of the next member.
+pub(super) fn next_member(
+    fields: &[FrameField],
+    id: usize,
+    ledger: &mut Ledger,
+) -> Result<Option<usize>, DisplayError> {
+    if fields
+        .get(id)
+        .ok_or(DisplayError::InvalidFrame)?
+        .spec
+        .continued
+        == ContinuedSegment::None
+    {
+        return Ok(None);
+    }
+    let range = chain(fields, id, ledger)?;
+    for (index, field) in fields.iter().enumerate().take(range.end).skip(id + 1) {
+        ledger.screen.charge(R::Work, 1)?;
+        if field.spec.continued != ContinuedSegment::None {
+            return Ok(Some(index));
+        }
+    }
+    Ok(None)
+}

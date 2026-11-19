@@ -130,51 +130,84 @@ impl Chain {
         Ok(Buffer { start: 0, cells })
     }
 
-    /// The reverse shift uses real addresses to decide when to stop, even when a later segment is on an earlier row.
-    fn insert(
+    /// Reverse shifting compares physical addresses, while data moves through declared predecessors (F9/F13).
+    pub(super) fn insert(
         &self,
         buffer: &mut Buffer,
-        position: usize,
-        caret: usize,
+        (position, caret): (usize, usize),
+        width: usize,
+        payload: impl Fn(&Segment) -> Range<usize>,
         ledger: &mut Ledger,
     ) -> Result<bool, DisplayError> {
-        let last = self.segments.last().ok_or(DisplayError::InvalidFrame)?;
-        if position == last.physical.end - 1 || !empty_cell(buffer.cells[self.width - 1]) {
+        let last = payload(self.segments.last().ok_or(DisplayError::InvalidFrame)?);
+        let edited = caret..caret + width;
+        ledger.screen.charge(R::Work, width * 2)?;
+        if last.len() < width
+            || (width == 1 && caret == last.end - 1)
+            || buffer.cells[last.end - width..last.end]
+                .iter()
+                .copied()
+                .any(|cell| !empty_cell(cell))
+        {
             return Ok(false);
         }
+        let required = buffer.cells[edited.clone()]
+            .iter()
+            .enumerate()
+            .fold(0u8, |result, (index, &cell)| {
+                result | (u8::from(!empty_cell(cell)) << index)
+            });
+        let carried_bit = |source| {
+            if edited.contains(&source) {
+                1u8 << (source - caret)
+            } else {
+                0
+            }
+        };
         let mut carried_tail = false;
-        let mut carried_caret = false;
+        let mut carried = 0;
         for (index, segment) in self.segments.iter().enumerate().rev() {
-            let slots = segment.logical();
-            let final_slot = slots.end - 1;
-            for destination in (slots.start + 1..slots.end).rev() {
+            let slots = payload(segment);
+            if slots.len() < width {
+                return Ok(false);
+            }
+            let tail = slots.end - width;
+            for destination in (slots.start + width..slots.end).rev() {
                 ledger.screen.charge(R::Work, 1)?;
-                let source = destination - 1;
-                if segment.physical.start + source - slots.start < position {
-                    return Ok(carried_caret || empty_cell(buffer.cells[caret]));
+                let source = destination - width;
+                if segment.physical.start + source - segment.base < position {
+                    return Ok(carried & required == required);
                 }
-                if destination == final_slot
-                    && !carried_tail
-                    && !empty_cell(buffer.cells[destination])
-                {
+                if destination >= tail && !carried_tail && !empty_cell(buffer.cells[destination]) {
                     return Ok(false);
                 }
                 carry_cell(buffer, source, destination);
-                carried_caret |= source == caret;
+                carried |= carried_bit(source);
             }
             ledger.screen.charge(R::Work, 1)?;
             let carry_predecessor = index > 0 && index != self.current;
             if carry_predecessor {
-                if slots.len() == 1 && !carried_tail && !empty_cell(buffer.cells[slots.start]) {
+                let previous = payload(&self.segments[index - 1]);
+                if previous.len() < width {
                     return Ok(false);
                 }
-                let source = self.segments[index - 1].logical().end - 1;
-                carry_cell(buffer, source, slots.start);
-                carried_caret |= source == caret;
+                ledger.screen.charge(R::Work, width)?;
+                for offset in 0..width {
+                    let destination = slots.start + offset;
+                    if destination >= tail
+                        && !carried_tail
+                        && !empty_cell(buffer.cells[destination])
+                    {
+                        return Ok(false);
+                    }
+                    let source = previous.end - width + offset;
+                    carry_cell(buffer, source, destination);
+                    carried |= carried_bit(source);
+                }
             }
             carried_tail = carry_predecessor;
         }
-        Ok(carried_caret || empty_cell(buffer.cells[caret]))
+        Ok(carried & required == required)
     }
 
     /// Charge copying, MDT, and finalization against the candidate's existing transaction budget.
@@ -213,7 +246,7 @@ impl Chain {
 }
 
 /// NLS is format at the physical destination, even when the originating cell was in a different segment.
-fn carry_cell(buffer: &mut Buffer, source: usize, destination: usize) {
+pub(super) fn carry_cell(buffer: &mut Buffer, source: usize, destination: usize) {
     let mut cell = buffer.cells[source];
     cell.nls = buffer.cells[destination].nls;
     buffer.cells[destination] = cell;
@@ -271,7 +304,9 @@ pub(super) fn character(
     }
     let mut buffer = chain.buffer(frame, ledger)?;
     let caret = segment.base + position - segment.physical.start;
-    if frame.controls.insert_mode && !chain.insert(&mut buffer, position, caret, ledger)? {
+    if frame.controls.insert_mode
+        && !chain.insert(&mut buffer, (position, caret), 1, Segment::logical, ledger)?
+    {
         return Ok(reject(18));
     }
     let prepared = match super::super::character::encode(value, ledger) {

@@ -11,3 +11,7 @@ LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各583
 ## T3
 
 LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各587件。失敗とignoredは0。LinuxのClippyを通過した。新規4件でOpenの上書き・挿入・削除、SO/SI・デッド桁、最終NULと空白、逆SBA、返送長の範囲外拒否、F12の次区間の保護とカーソルを確認した。最初の2件は継続欄の編集が対応前に拒否され、実装後に通過した。
+
+## T4
+
+LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各590件が通過した。失敗とignoredは0。LinuxのClippyも通過した。修正前はOnly・Pure・Eitherの編集入口が拒否された。追加の三件でペアとガードを保つ区間編集、Onlyの自動AIDと退出待ち、Eitherの独立したモード切替、逆SBAでペアを失う場合の拒否を確認した。

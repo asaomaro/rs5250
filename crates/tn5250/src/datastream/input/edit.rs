@@ -685,7 +685,9 @@ pub(in crate::datastream) fn character(
     if field.spec.continued != ContinuedSegment::None && field.spec.dbcs == DbcsType::Open {
         return dbcs::continued::character(frame, id, end, ch, ccsid, ledger);
     }
-    supported(&field)?;
+    if field.spec.dbcs == DbcsType::None {
+        supported(&field)?;
+    }
     if (field.spec.dbcs != crate::screen::field::DbcsType::None
         || dbcs::has_inline(frame, id, end, ledger)?)
         && let Some(outcome) = dbcs::character(frame, id, end, ch, ccsid, limits, ledger)?
@@ -853,14 +855,20 @@ pub(in crate::datastream) fn character(
     let proposed_last = field.spec.start + proposed - 1 - usize::from(signed && !unicode);
     let next = start + width;
     let full_sign_nul = !unicode && signed && position == end - 1;
-    let completed = !full_sign_nul && next > proposed_last;
-    let cursor = if frame.controls.insert_mode || full_sign_nul {
+    let mut completed = !full_sign_nul && next > proposed_last;
+    let mut cursor = if frame.controls.insert_mode || full_sign_nul {
         next
     } else if completed {
         proposed_last
     } else {
         next
     };
+    if completed
+        && let Some(successor) = super::super::continued::next_member(&frame.fields, id, ledger)?
+    {
+        cursor = frame.fields[successor].spec.start;
+        completed = false;
+    }
     if cursor >= frame.cells.len() {
         return Err(DisplayError::InvalidAddress { offset: 0 });
     }
@@ -905,14 +913,17 @@ pub(in crate::datastream) fn delete(
     {
         return continued::delete(frame, id, position, ledger);
     }
-    if field.spec.continued != ContinuedSegment::None && field.spec.dbcs == DbcsType::Open {
+    if field.spec.continued != ContinuedSegment::None && field.spec.dbcs != DbcsType::None {
         if field.spec.ffw.bypass() {
             return Ok(Outcome::Operator {
                 code: 101,
                 cursor: None,
             });
         }
-        return dbcs::continued::delete(frame, id, position, ledger);
+        return match field.spec.dbcs {
+            DbcsType::Open => dbcs::continued::delete(frame, id, position, ledger),
+            _ => dbcs::fixed::delete(frame, id, position, ledger),
+        };
     }
     supported(&field)?;
     if field.spec.ffw.bypass() {

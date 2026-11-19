@@ -15,7 +15,7 @@
       依存: T2
       AC: AC2, AC3, AC4
       検証: F6・F8〜F10、SO/SI・デッド桁・NULと空白、継続末尾、エラーと原子性
-- [ ] T4: 継続DBCS Only・Pure・Eitherの文字と削除を実装する
+- [x] T4: 継続DBCS Only・Pure・Eitherの文字と削除を実装する
       対象: datastream/input/edit/dbcs.rs、継続用の編集と既存DBCS試験
       依存: T2, T3
       AC: AC3, AC4
