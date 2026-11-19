@@ -20,6 +20,7 @@ const FIELD: usize = 17;
 const INVALID: DisplayError = DisplayError::InvalidSavedPayload;
 
 mod grid;
+mod scrollbar;
 mod selection;
 mod window;
 
@@ -147,6 +148,7 @@ pub(super) struct Plan<'a> {
     physical_bound: usize,
     ccsid: u32,
     selections: selection::SelectionPlan<'a>,
+    scrollbars: scrollbar::ScrollbarPlan<'a>,
     grid: grid::GridPlan<'a>,
     windows: window::WindowPlan<'a>,
 }
@@ -157,8 +159,12 @@ impl Plan<'_> {
             .retained_bytes(self.geometry, self.region.full, limits)
     }
 
-    pub(super) fn selection_bytes(&self) -> usize {
-        self.selections.retained_bytes()
+    pub(super) fn selection_bytes(&self, limits: &DisplayLimits) -> Result<usize, DisplayError> {
+        limits.checked_add(
+            D::RetainedBytes,
+            self.selections.retained_bytes(),
+            self.scrollbars.retained_bytes(),
+        )
     }
 
     pub(super) fn window_bytes(&self, limits: &DisplayLimits) -> Result<usize, DisplayError> {
@@ -441,7 +447,8 @@ pub(super) fn plan<'a>(
             | grid::VISIBLE_FLAG
             | window::FLAG
             | selection::FLAG
-            | selection::HOST_AID_FLAG)
+            | selection::HOST_AID_FLAG
+            | scrollbar::FLAG)
         != 0
     {
         return Err(INVALID);
@@ -499,6 +506,14 @@ pub(super) fn plan<'a>(
     let grid = grid::GridPlan::parse(&mut c, geometry, region, flags, limits, ledger)?;
     let windows = window::WindowPlan::parse(&mut c, geometry, flags, limits)?;
     let selections = selection::SelectionPlan::parse(&mut c, geometry, field_count, flags, ledger)?;
+    let scrollbars = scrollbar::ScrollbarPlan::parse(
+        &mut c,
+        geometry,
+        flags,
+        field_count + selections.count(),
+        field_count + selections.fields(),
+        ledger,
+    )?;
     if c.at != total {
         return Err(INVALID);
     }
@@ -512,6 +527,7 @@ pub(super) fn plan<'a>(
         physical_bound,
         ccsid: config.ccsid,
         selections,
+        scrollbars,
         grid,
         windows,
     })
@@ -544,9 +560,11 @@ pub(super) fn decode(
     for _ in 0..plan.field_count {
         fields.push(field_read(&mut c, plan.physical_bound)?);
     }
-    let selections = plan
+    let mut selections = plan
         .selections
         .decode(plan.geometry, plan.ccsid, &mut fields, ledger)?;
+    plan.scrollbars
+        .decode(plan.geometry, &mut fields, &mut selections, ledger)?;
     Ok(Decoded {
         geometry: plan.geometry,
         region: plan.region,
@@ -643,31 +661,10 @@ pub(super) fn encode(
     ledger: &mut Ledger,
 ) -> Result<Box<[u8]>, DisplayError> {
     region.validate(frame.geometry)?;
-    if !frame.selections.scrollbars.is_empty()
-        || frame.selections.fields.iter().any(|field| {
-            field.live
-                && field.scrollbar.is_some_and(|bar| {
-                    let (initial, _) = super::scrollbar::initial_thumb(
-                        crate::screen::scrollbar::ScrollbarAxis::Vertical,
-                        bar.rows,
-                        bar.total_rows,
-                        bar.rows_above,
-                    );
-                    !field.scrollbar_registered
-                        || field.scrollbar_mdt
-                        || u32::from(bar.thumb_offset) != initial
-                        || !matches!(field.scroll_increment, 0 | 1)
-                            && field.scroll_increment != u32::from(bar.rows)
-                })
-        })
-    {
-        return Err(DisplayError::UnsupportedFeature(
-            super::error::UnsupportedFeature::ScrollbarSnapshot,
-        ));
-    }
     let grid = grid::Encoding::prepare(frame, region, limits, ledger)?;
     let windows_size = window::size(&frame.windows, limits)?;
     let selection_size = selection::size(frame, limits)?;
+    let scrollbar_size = scrollbar::size(frame, limits)?;
     let total = limits.checked_add(
         D::SavedBytes,
         size(region, frame.fields.len(), limits)?,
@@ -675,6 +672,7 @@ pub(super) fn encode(
     )?;
     let total = limits.checked_add(D::SavedBytes, total, windows_size)?;
     let total = limits.checked_add(D::SavedBytes, total, selection_size)?;
+    let total = limits.checked_add(D::SavedBytes, total, scrollbar_size)?;
     ledger.screen.charge(
         R::Work,
         limits
@@ -713,6 +711,7 @@ pub(super) fn encode(
         | grid.flags()
         | (u16::from(windows_size != 0) * window::FLAG)
         | (u16::from(selection_size != 0) * selection::FLAG)
+        | (u16::from(scrollbar_size != 0) * scrollbar::FLAG)
         | (u16::from(selection::is_host_aid(c.pending_aid)) * selection::HOST_AID_FLAG);
     e.word(usize::from(flags))?;
     e.word(c.cursor)?;
@@ -736,6 +735,7 @@ pub(super) fn encode(
     grid.emit(frame, region, &mut e)?;
     window::emit(&frame.windows, &mut e)?;
     selection::emit(frame, &mut e)?;
+    scrollbar::emit(frame, &mut e)?;
     e.finish()
 }
 /// Restore selected controls without importing live MC/latch/light/external-NLS state from the saved object.

@@ -268,7 +268,7 @@ impl Run<'_> {
                     plan.field_count,
                     plan.grid_bytes(self.limits)?,
                     plan.window_bytes(self.limits)?,
-                    plan.selection_bytes(),
+                    plan.selection_bytes(self.limits)?,
                 )?;
                 let decoded = saved::decode(plan, self.limits, self.ledger)?;
                 saved::restore(decoded, self.frame, self.config, self.limits, self.ledger)?;

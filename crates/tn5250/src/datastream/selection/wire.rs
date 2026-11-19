@@ -82,18 +82,16 @@ impl Prepared<'_> {
         1 + usize::from(self.layout.scrollbar.is_some())
     }
 
+    pub(in crate::datastream) fn scrollbar(&self) -> Option<SelectionScrollbar> {
+        self.layout.scrollbar
+    }
+
     pub(in crate::datastream) fn valid_saved_state(
         &self,
         selected: &[u8],
         focus: Option<usize>,
-        increment: u32,
     ) -> bool {
         if selected.len() != self.plan.slots
-            || (increment != 0
-                && !self
-                    .layout
-                    .scrollbar
-                    .is_some_and(|bar| increment == 1 || increment == u32::from(bar.rows)))
             || focus.is_some_and(|choice| choice >= self.plan.slots)
         {
             return false;

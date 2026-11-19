@@ -6,6 +6,7 @@ use crate::{
     datastream::{
         error::{DisplayError, DisplayResource as D},
         limits::{DisplayLimits, Ledger},
+        scrollbar::{attached_view, valid_saved_increment, valid_saved_thumb},
         selection::{
             SelectionField, SelectionSet,
             wire::{Definition, Prepared},
@@ -24,6 +25,9 @@ struct Record<'a> {
     origin: usize,
     before: usize,
     mdt: bool,
+    unregistered: bool,
+    scrollbar_mdt: bool,
+    thumb: u8,
     increment: u32,
     operands: &'a [u8],
     states: &'a [u8],
@@ -36,17 +40,34 @@ impl<'a> Record<'a> {
         let slots = usize::from(reader.word()?);
         let before = usize::from(reader.word()?);
         let flags = reader.byte()?;
-        if flags & !1 != 0 || reader.byte()? != 0 {
+        let thumb = reader.byte()?;
+        if flags & !7 != 0 {
             return Err(INVALID);
         }
         Ok(Self {
             origin,
             before,
             mdt: flags & 1 != 0,
+            unregistered: flags & 2 != 0,
+            scrollbar_mdt: flags & 4 != 0,
+            thumb,
             increment: reader.dword()?,
             operands: reader.bytes(length)?,
             states: reader.bytes(slots)?,
         })
+    }
+
+    fn valid_scrollbar(&self, prepared: &Prepared<'_>) -> bool {
+        let Some(bar) = prepared.scrollbar() else {
+            return !self.unregistered
+                && !self.scrollbar_mdt
+                && self.thumb == 0
+                && self.increment == 0;
+        };
+        let view = attached_view(bar);
+        !(self.unregistered && self.scrollbar_mdt)
+            && (self.thumb == 0 || valid_saved_thumb(view, self.thumb))
+            && valid_saved_increment(view, self.increment)
     }
 
     fn prepare(
@@ -66,6 +87,7 @@ impl<'a> Record<'a> {
 #[derive(Default)]
 pub(super) struct SelectionPlan<'a> {
     count: usize,
+    fields: usize,
     focus: Option<SelectionFocus>,
     records: &'a [u8],
     retained: usize,
@@ -111,10 +133,13 @@ impl<'a> SelectionPlan<'a> {
             }
             previous = record.before;
             let prepared = record.prepare(geometry, ledger)?;
-            logical_count =
-                limits
-                    .screen
-                    .checked_add(R::Fields, logical_count, prepared.field_count())?;
+            if !record.valid_scrollbar(&prepared) {
+                return Err(INVALID);
+            }
+            let registered = prepared.field_count() - usize::from(record.unregistered);
+            logical_count = limits
+                .screen
+                .checked_add(R::Fields, logical_count, registered)?;
             retained = limits.checked_add(D::RetainedBytes, retained, prepared.retained_bytes())?;
             let active_choice = focus
                 .filter(|focus| focus.field == index)
@@ -122,16 +147,25 @@ impl<'a> SelectionPlan<'a> {
             ledger
                 .screen
                 .charge(R::Work, record.operands.len() + record.states.len())?;
-            if !prepared.valid_saved_state(record.states, active_choice, record.increment) {
+            if !prepared.valid_saved_state(record.states, active_choice) {
                 return Err(INVALID);
             }
         }
         Ok(Self {
             count,
+            fields: logical_count - ordinary_count,
             focus,
             records: &reader.bytes[start..reader.at],
             retained,
         })
+    }
+
+    pub(super) fn count(&self) -> usize {
+        self.count
+    }
+
+    pub(super) fn fields(&self) -> usize {
+        self.fields
     }
 
     pub(super) fn retained_bytes(&self) -> usize {
@@ -167,6 +201,13 @@ impl<'a> SelectionPlan<'a> {
             let mut field = prepared.build((ordinary + index + 1) * 2, ccsid, ledger)?;
             field.mdt = record.mdt;
             field.scroll_increment = record.increment;
+            field.scrollbar_registered &= !record.unregistered;
+            field.scrollbar_mdt = record.scrollbar_mdt;
+            if record.thumb != 0
+                && let Some(bar) = &mut field.scrollbar
+            {
+                bar.thumb_offset = record.thumb;
+            }
             for (choice, &selected) in field.choices.iter_mut().zip(record.states) {
                 if let Some(choice) = choice {
                     choice.selected = selected != 0;
@@ -224,8 +265,24 @@ pub(super) fn emit(frame: &Frame, writer: &mut Emit) -> Result<(), DisplayError>
         writer.word(field.operands.len())?;
         writer.word(field.choices.len())?;
         writer.word(before)?;
-        writer.byte(u8::from(field.mdt))?;
-        writer.byte(0)?;
+        let unregistered = field.scrollbar.is_some() && !field.scrollbar_registered;
+        let flags =
+            u8::from(field.mdt) | u8::from(unregistered) << 1 | u8::from(field.scrollbar_mdt) << 2;
+        writer.byte(flags)?;
+        let thumb = field.scrollbar.map_or(0, |bar| {
+            let (initial, _) = crate::datastream::scrollbar::initial_thumb(
+                crate::screen::scrollbar::ScrollbarAxis::Vertical,
+                bar.rows,
+                bar.total_rows,
+                bar.rows_above,
+            );
+            if initial == u32::from(bar.thumb_offset) {
+                0
+            } else {
+                bar.thumb_offset
+            }
+        });
+        writer.byte(thumb)?;
         writer.dword(field.scroll_increment)?;
         writer.bytes(&field.operands)?;
         for choice in &field.choices {

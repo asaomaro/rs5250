@@ -98,15 +98,37 @@ fn read_definition(
     else {
         return Err(SHAPE);
     };
+    let total = u32::from_be_bytes([*total1, *total2, *total3, *total4]);
+    let first = u32::from_be_bytes([*first1, *first2, *first3, *first4]);
+    let bar = standalone_view(origin, *flags, *span, total, first, geometry)?;
+    let mut minors = rest;
+    while let Some(&length) = minors.first() {
+        let length = usize::from(length);
+        if length < 2 || length > minors.len() {
+            return Err(SHAPE);
+        }
+        minors = &minors[length..];
+    }
+
+    Ok(bar)
+}
+
+/// The saved decoder and D9/53 use the same physical and FFT admission rules.
+pub(in crate::datastream) fn standalone_view(
+    origin: usize,
+    flags: u8,
+    span: u8,
+    total: u32,
+    first: u32,
+    geometry: Geometry,
+) -> Result<Option<ScreenScrollbar>, u32> {
     let axis = if flags & 0x80 == 0 {
         ScrollbarAxis::Vertical
     } else {
         ScrollbarAxis::Horizontal
     };
     let horizontal = axis == ScrollbarAxis::Horizontal;
-    let total = u32::from_be_bytes([*total1, *total2, *total3, *total4]);
-    let first = u32::from_be_bytes([*first1, *first2, *first3, *first4]);
-    let length = u32::from(*span);
+    let length = u32::from(span);
     let visible = length.saturating_sub(2 * u32::from(horizontal));
     if !(2..=127).contains(&visible)
         || length > 127
@@ -117,11 +139,11 @@ fn read_definition(
         return Err(BOUNDS);
     }
 
-    let (thumb_offset, thumb_length) = initial_thumb(axis, *span, total, first);
+    let (thumb_offset, thumb_length) = initial_thumb(axis, span, total, first);
     let bar = ScreenScrollbar {
         origin,
         axis,
-        span: *span,
+        span,
         total,
         first,
         thumb_offset: u8::try_from(thumb_offset).map_err(|_| BOUNDS)?,
@@ -134,15 +156,6 @@ fn read_definition(
     if thumb_offset + thumb_length > length {
         return Err(BOUNDS);
     }
-    let mut minors = rest;
-    while let Some(&length) = minors.first() {
-        let length = usize::from(length);
-        if length < 2 || length > minors.len() {
-            return Err(SHAPE);
-        }
-        minors = &minors[length..];
-    }
-
     // A ten-cell FFT definition can fail even when the visual rectangle fits (F13).
     Ok((origin + 10 <= geometry.len()).then_some(bar))
 }
@@ -371,16 +384,38 @@ pub(in crate::datastream) fn can_drag(bar: ScreenScrollbar, from: usize, pitch: 
     click_cell(bar, from, pitch).is_some() && part(bar, from) == Part::Thumb
 }
 
+fn drag_end(bar: ScreenScrollbar) -> u32 {
+    u32::from(bar.span) - 1 - 2 * u32::from(bar.axis == ScrollbarAxis::Horizontal)
+}
+
+fn max_slider(bar: ScreenScrollbar) -> u32 {
+    drag_end(bar)
+        .saturating_sub(u32::from(bar.thumb_length))
+        .max(1)
+}
+
+/// A saved thumb may be the host's initial position or a physically valid drag destination.
+pub(in crate::datastream) fn valid_saved_thumb(bar: ScreenScrollbar, offset: u8) -> bool {
+    let margin = u32::from(bar.axis == ScrollbarAxis::Horizontal);
+    offset == bar.thumb_offset
+        || (1 + margin..=max_slider(bar) + margin).contains(&u32::from(offset))
+}
+
+pub(in crate::datastream) fn valid_saved_increment(bar: ScreenScrollbar, amount: u32) -> bool {
+    (amount as i32).unsigned_abs() <= bar.total.max(u32::from(bar.span))
+}
+
 /// The drag direction uses the previous thumb. Its signed amount still uses the last host position
 /// when another completed drag arrives before the host changes the bar (F15).
 pub(in crate::datastream) fn drag(bar: ScreenScrollbar, offset: usize) -> (u8, Option<ScrollStep>) {
     let horizontal = bar.axis == ScrollbarAxis::Horizontal;
     let margin = u32::from(horizontal);
     let span = u32::from(bar.span);
-    let boundary = span - 1 - 2 * margin;
+    let boundary = drag_end(bar);
     let thumb_len = u32::from(bar.thumb_length);
-    let max = boundary.saturating_sub(thumb_len).max(1);
-    let target = (offset as u32).saturating_sub(margin).clamp(1, max);
+    let target = (offset as u32)
+        .saturating_sub(margin)
+        .clamp(1, max_slider(bar));
     let previous = u32::from(bar.thumb_offset) - margin;
     let physical = (target + margin) as u8;
     if target == previous {

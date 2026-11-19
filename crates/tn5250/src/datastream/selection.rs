@@ -1628,16 +1628,17 @@ mod tests {
             .snapshot(&ScreenLimits::default())
             .unwrap();
         for (at, invalid) in [
-            (tail + 1, 0),     // zero count with flag
-            (tail + 3, 0),     // half-present active reference
-            (record, 0xff),    // invalid origin
-            (record + 3, 255), // operand extent
-            (record + 5, 3),   // slot count
-            (record + 7, 1),   // ordinal exceeds ordinary count
-            (record + 8, 2),   // unknown record flag
-            (record + 9, 1),   // reserved
-            (record + 13, 3),  // unavailable increment
-            (slots, 2),        // impossible selection state
+            (tail + 1, 0),      // zero count with flag
+            (tail + 3, 0),      // half-present active reference
+            (record, 0xff),     // invalid origin
+            (record + 3, 255),  // operand extent
+            (record + 5, 3),    // slot count
+            (record + 7, 1),    // ordinal exceeds ordinary count
+            (record + 8, 128),  // unknown record flag
+            (record + 8, 6),    // unregistered bar with MDT
+            (record + 9, 255),  // impossible thumb
+            (record + 10, 127), // unavailable increment
+            (slots, 2),         // impossible selection state
         ] {
             let mut bad = saved.clone();
             bad[at] = invalid;
@@ -2525,6 +2526,269 @@ mod tests {
                     0xc0,
                 ]);
                 assert_eq!(&wire[3..], next.as_slice());
+            }
+        }
+    }
+    #[test]
+    fn scrollbar_saves_restore_three_format_lists_and_only_their_own_physical_regions() {
+        const BAR: [u8; 11] = [0, 0, 0, 0, 1, 0x2c, 0, 0, 0, 100, 8];
+        for (ccsid, row, col) in [(37, 5, 10), (939, 8, 14)] {
+            for partial in [true, false] {
+                let mut state = state();
+                state.config.ccsid = ccsid;
+                apply(&mut state, &[4, 0x40]).unwrap();
+                apply(
+                    &mut state,
+                    &[
+                        4, 0x11, 0, 0, 0x11, 1, 10, 0x1d, 0x48, 0, 0x20, 0, 2, 0xc4, 0xc5,
+                    ],
+                )
+                .unwrap();
+                order(&mut state, row, col, 0x53, &BAR).unwrap();
+                let mut parent = W2.to_vec();
+                parent[0] = 1;
+                order(&mut state, 12, col + 10, 0x50, &parent).unwrap();
+                let mut horizontal = BAR;
+                horizontal[0] = 0xc0;
+                order(&mut state, 16, 20, 0x53, &horizontal).unwrap();
+                apply(
+                    &mut state,
+                    &[
+                        4, 0x11, 0, 0, 0x11, 18, 10, 0x1d, 0x48, 0, 0x20, 0, 2, 0xc6, 0xc7,
+                    ],
+                )
+                .unwrap();
+                for (index, offset, increment) in [(0, 5, 0xffff_ff6a), (1, 4, 0xffff_ff83)] {
+                    let bar = &mut state.frame.selections.scrollbars[index];
+                    bar.view.thumb_offset = offset;
+                    bar.increment = increment;
+                    bar.mdt = true;
+                    let view = bar.view;
+                    let mut ledger =
+                        Ledger::new(state.limits, state.owned_bytes().unwrap()).unwrap();
+                    super::super::scrollbar::draw(&mut state.frame, view, ccsid, &mut ledger)
+                        .unwrap();
+                }
+                let expected: Vec<_> = state
+                    .frame
+                    .selections
+                    .scrollbars
+                    .iter()
+                    .map(|bar| (bar.order, bar.view, bar.mdt, bar.increment))
+                    .collect();
+                let attached = state.frame.selections.fields[0]
+                    .registered_scrollbar()
+                    .unwrap();
+                let command = if partial {
+                    &[4, 3, 20, 5, 0, 1, 10][..]
+                } else {
+                    &[4, 2][..]
+                };
+                let saved = saved_tail(&mut state, command);
+                apply(&mut state, &[4, 0x40]).unwrap();
+                apply(&mut state, &saved).unwrap();
+                let fields = &state.frame.fields;
+                let selections = &state.frame.selections;
+                let restored: Vec<_> = selections
+                    .scrollbars
+                    .iter()
+                    .map(|bar| (bar.order, bar.view, bar.mdt, bar.increment))
+                    .collect();
+                assert_eq!(restored, expected);
+                assert_eq!(
+                    [
+                        fields[0].order,
+                        selections.scrollbars[0].order,
+                        selections.fields[0].order,
+                        selections.scrollbars[1].order,
+                        fields[1].order
+                    ],
+                    [2, 4, 6, 8, 10]
+                );
+                assert_eq!(state.frame.cells[attached.origin + 1].host, 0xc1);
+                for bar in &selections.scrollbars {
+                    let thumb = super::super::scrollbar::coordinate(
+                        bar.view,
+                        usize::from(bar.view.thumb_offset),
+                        80,
+                    );
+                    assert_eq!(
+                        state.frame.cells[thumb].host,
+                        if partial { 0 } else { 0x5c }
+                    );
+                }
+                let reply = logical_reply(&apply(&mut state, &[4, 0x83]).unwrap());
+                assert!(
+                    reply
+                        .windows(7)
+                        .any(|body| body == [0x11, row, col + 1, 0xff, 0xff, 0xff, 0x6a])
+                );
+                assert!(
+                    reply
+                        .windows(7)
+                        .any(|body| body == [0x11, 16, 21, 0xff, 0xff, 0xff, 0x83])
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn scrollbar_saved_attachment_retains_registration_thumb_and_signed_reply() {
+        for (ccsid, row, col) in [(37, 5, 10), (939, 8, 14)] {
+            for removed in [false, true] {
+                let mut state = state();
+                state.config.ccsid = ccsid;
+                apply(&mut state, &[4, 0x40]).unwrap();
+                let mut operands = W2.to_vec();
+                operands[0] = 1;
+                operands[10] = 8;
+                operands[23] = 100;
+                order(&mut state, row, col, 0x50, &operands).unwrap();
+                let parent = &mut state.frame.selections.fields[0];
+                parent.scrollbar.as_mut().unwrap().thumb_offset = 5;
+                parent.scrollbar_mdt = true;
+                parent.scroll_increment = 0xffff_ff6a;
+                let origin = parent.scrollbar.unwrap().origin;
+                if removed {
+                    order(
+                        &mut state,
+                        (origin / 80 + 1) as u8,
+                        (origin % 80 + 1) as u8,
+                        0x5b,
+                        &[0, 0],
+                    )
+                    .unwrap();
+                }
+                let before = state.frame.selections.fields[0].scrollbar;
+                let saved = saved_tail(&mut state, &[4, 3, 20, 5, 0, 1, 10]);
+                apply(&mut state, &[4, 0x40]).unwrap();
+                let restored = apply(&mut state, &saved).unwrap();
+                let parent = &state.frame.selections.fields[0];
+                assert_eq!(parent.scrollbar, before);
+                assert_eq!(parent.scroll_increment, 0xffff_ff6a);
+                assert_eq!(parent.scrollbar_registered, !removed);
+                assert_eq!(parent.scrollbar_mdt, !removed);
+                let choice = &restored.screen.selections()[0];
+                assert_eq!(choice.scrollbar.is_some(), !removed);
+                assert_eq!(state.frame.cells[choice.choices[0].text_start].host, 0xc4);
+                assert_eq!(
+                    state.frame.cells[origin + 1 + 5 * 80].host,
+                    if removed { 0 } else { 0x5c }
+                );
+                let reply = logical_reply(&apply(&mut state, &[4, 0x83]).unwrap());
+                assert_eq!(
+                    &reply[3..12],
+                    &[0x11, row, col + 1, 0, 0, 0xff, 0xff, 0xff, 0x6a]
+                );
+                if !removed {
+                    assert_eq!(
+                        &reply[12..],
+                        &[0x11, row, (origin % 80 + 2) as u8, 0xff, 0xff, 0xff, 0x6a]
+                    );
+                } else {
+                    assert_eq!(reply.len(), 12);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn scrollbar_save_rejects_invalid_tail_and_checks_retained_before_decode() {
+        let mut state = state();
+        apply(&mut state, &[4, 0x40]).unwrap();
+        order(
+            &mut state,
+            5,
+            10,
+            0x53,
+            &[0, 0, 0, 0, 1, 0x2c, 0, 0, 0, 100, 8],
+        )
+        .unwrap();
+        let saved = saved_tail(&mut state, &[4, 2]);
+        let tail = 2 + 48 + 1920 * 12;
+        let record = tail + 2;
+        assert_eq!(saved.len(), record + 20);
+        let before = state.frame.selections.scrollbars[0].view;
+        for (at, value) in [
+            (tail + 1, 0),
+            (record, 255),
+            (record + 3, 1),
+            (record + 4, 1),
+            (record + 5, 1),
+            (record + 6, 2),
+            (record + 7, 255),
+            (record + 8, 255),
+            (record + 12, 127),
+            (record + 16, 127),
+        ] {
+            let mut bad = saved.clone();
+            bad[at] = value;
+            assert!(
+                matches!(
+                    apply(&mut state, &bad),
+                    Err(DisplayError::InvalidSavedPayload)
+                ),
+                "byte {at}"
+            );
+            assert_eq!(state.frame.selections.scrollbars[0].view, before);
+        }
+        for cut in tail..saved.len() {
+            assert!(
+                matches!(
+                    apply(&mut state, &saved[..cut]),
+                    Err(DisplayError::InvalidSavedPayload)
+                ),
+                "cut {cut}"
+            );
+        }
+        let mut limits = DisplayLimits {
+            max_retained_bytes: state.owned_bytes().unwrap() - 1,
+            ..state.limits
+        };
+        let mut fresh = DisplayState::new(state.config, limits).unwrap();
+        assert!(matches!(
+            apply(&mut fresh, &saved),
+            Err(DisplayError::Limit {
+                resource: D::RetainedBytes,
+                ..
+            })
+        ));
+        assert!(fresh.frame.selections.scrollbars.is_empty());
+        limits.max_retained_bytes += 1;
+        let mut fresh = DisplayState::new(state.config, limits).unwrap();
+        apply(&mut fresh, &saved).unwrap();
+        assert_eq!(fresh.frame.selections.scrollbars[0].view, before);
+    }
+
+    #[test]
+    fn sysreq_release_restores_physical_cells_without_rewinding_the_scrollbar() {
+        use crate::{
+            aid_keys::AidKey,
+            datastream::input::{InputAction, InputKey},
+        };
+        for (ccsid, row, col) in [(37, 5, 10), (939, 8, 14)] {
+            for off in [0, 2] {
+                let mut state = state();
+                state.config.ccsid = ccsid;
+                apply(&mut state, &[4, 0x40]).unwrap();
+                let mut bar = [0, 0, 0, 0, 1, 0x2c, 0, 0, 0, 100, 8];
+                order(&mut state, row + off, col, 0x53, &bar).unwrap();
+                state.frame.controls.keyboard_locked = false;
+                let expected = state.frame.selections.scrollbars[0].view;
+                let saved = saved_tail(&mut state, &[4, 2]);
+                apply(&mut state, &[4, 0x40]).unwrap();
+                bar[9] = 16;
+                order(&mut state, row, col, 0x53, &bar).unwrap();
+                let old = state.frame.selections.scrollbars[0].view;
+                let old_thumb = old.origin + 1 + 2 * 80;
+                state.frame.controls.keyboard_locked = false;
+                state.input(InputAction::Aid(AidKey::SysReq)).unwrap();
+                apply(&mut state, &saved).unwrap();
+                assert_eq!(state.frame.selections.scrollbars[0].view, expected);
+                assert_ne!(state.frame.cells[old_thumb].host, 0x5c);
+                state.input(InputAction::Key(InputKey::Reset)).unwrap();
+                assert_eq!(state.frame.cells[old_thumb].host, 0x5c);
+                assert_eq!(state.frame.selections.scrollbars[0].view, expected);
             }
         }
     }
