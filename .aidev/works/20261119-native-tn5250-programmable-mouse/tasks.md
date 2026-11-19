@@ -20,7 +20,7 @@
       依存: T2, T3
       AC: AC2, AC3, AC4
       検証: 単発先着一件、二段階保留時のキュー拒否、鍵盤解除と再ロック、READ待ちの第一位置と返信の一回性
-- [ ] T5: ダブルクリックの期限を公開セッションに接続する
+- [x] T5: ダブルクリックの期限を公開セッションに接続する
       対象: datastreamの入力期限、session/config.rs、conversation.rs、client.rs
       依存: T2, T4
       AC: AC2, AC3, AC4, AC5

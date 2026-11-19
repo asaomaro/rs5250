@@ -47,7 +47,7 @@ pub enum AidDelivery {
     PossiblySent,
 }
 
-/// Track the delivery of an AID accepted for transmission. A gesture awaiting a later unlock is still input state.
+/// Track the delivery of an AID accepted for transmission. A gesture awaiting an unlock or double-click expiry is still input state.
 #[derive(Debug)]
 pub enum AidReceipt {
     None,

@@ -18,6 +18,7 @@ rustls = { version = "=0.23.46", optional = true, default-features = false, feat
 tokio-rustls = { version = "=0.26.6", optional = true, default-features = false, features = ["ring", "tls12"] }
 
 [dev-dependencies]
+tokio = { version = "=1.54.1", features = ["test-util"] }
 serde = "1.0"
 sha2 = "=0.10.9"
 serde_json = { workspace = true, features = ["float_roundtrip"] }

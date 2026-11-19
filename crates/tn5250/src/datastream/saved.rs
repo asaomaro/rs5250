@@ -786,6 +786,7 @@ pub(super) fn restore(
     super::text::translate(frame, config.ccsid, ledger)?;
     frame.resize_flat(decoded.geometry, decoded.fields.len(), limits, ledger)?;
     frame.mouse.pair = None;
+    frame.mouse.delayed = None;
     frame.mouse.marker = None;
     frame.windows = decoded.windows;
     ledger.set_windows(window_bytes);

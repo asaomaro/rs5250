@@ -122,7 +122,7 @@ pub(super) fn send(
 #[derive(Clone, Copy)]
 pub(super) enum Origin {
     Input(PendingAidId),
-    LockedPointer(PendingAidId),
+    RetainedPointer(PendingAidId),
 }
 
 /// Selection and pointer AIDs use host-provided codes with the same field validation.
@@ -196,7 +196,7 @@ pub(super) fn send_code(
     trial.frame.controls.keyboard_locked = true;
     if trial.frame.controls.pending_read == 0 {
         let id = match origin {
-            Origin::Input(id) | Origin::LockedPointer(id) => id,
+            Origin::Input(id) | Origin::RetainedPointer(id) => id,
         };
         trial
             .frame
@@ -217,7 +217,7 @@ pub(super) fn send_code(
         )?;
         match origin {
             Origin::Input(_) => trial.effects.mark_input_aid(),
-            Origin::LockedPointer(id) => trial.effects.mark_queued_aid(Some(id)),
+            Origin::RetainedPointer(id) => trial.effects.mark_queued_aid(Some(id)),
         }
     }
     Ok((edit::Outcome::Accepted { completion: None }, processed))

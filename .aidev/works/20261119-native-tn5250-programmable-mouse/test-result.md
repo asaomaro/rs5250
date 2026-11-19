@@ -15,3 +15,7 @@ LinuxとWindowsネイティブでTN5250 client・printerの全ターゲット各
 ## T4
 
 LinuxとWindowsネイティブでTN5250 client・printerの全ターゲット各637件、LinuxのClippyが通過した。追加4件でロック中の先着一件、ゼロAIDと二段階保留の拒否、別READへの予約、先行Enterとの順序および操作IDを確認した。実装前はロック中の単発予約の回帰が失敗した。F12は両入口の4経路で、解除時にREADがない場合の先行AIDの扱いを確認した。
+
+## T5
+
+LinuxとWindowsネイティブでTN5250 client・printerの全ターゲット各642件、LinuxのClippyが通過した。追加5件で既定500msとネイティブ指定、期限と操作IDの照合、発火一回、二段階と座標、D9/55の定義解除、別AIDとClear Unit・SysReq、受理後の施錠とREADを確認した。再生セッションで仮想時刻を249msと251msへ進め、通常の100ms通信作業期限から独立した版公開と正確なワイヤ一回を確認した。F13のACS追加32件を記録した。

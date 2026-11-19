@@ -179,7 +179,7 @@ pub enum InputOutcome {
 pub struct InputApplied {
     pub applied: super::apply::Applied,
     pub outcome: InputOutcome,
-    /// The action committed an AID waiting for READ. A pointer still awaiting unlock has only accepted its gesture.
+    /// The action committed an AID waiting for READ. A pointer awaiting unlock or double-click expiry has only accepted its gesture.
     pub queued_aid: Option<super::effects::PendingAidId>,
 }
 

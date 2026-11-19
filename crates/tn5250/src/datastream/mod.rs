@@ -53,6 +53,7 @@ pub struct DisplayState {
     pending: Option<apply::Pending>,
     // Saved screen state can restore old key bytes, but never rewinds local input identities.
     input_sequence: u64,
+    pointer_interval: std::time::Duration,
 }
 impl std::fmt::Debug for DisplayState {
     /// Body and host bytes never participate in automatic diagnostics.
@@ -125,6 +126,7 @@ impl DisplayState {
             aux: transaction::Aux::default(),
             pending: None,
             input_sequence: 0,
+            pointer_interval: mouse::DOUBLE_CLICK_INTERVAL,
         })
     }
     /// Publish an immutable screen under the owner's and caller's minimum screen limits.

@@ -17,7 +17,7 @@ use std::{sync::Arc, time::Duration};
 use tokio::{
     sync::{mpsc, oneshot, watch},
     task::JoinHandle,
-    time::Instant,
+    time::{Instant, sleep_until},
 };
 
 /// Startup, admitted work and local shutdown use independent monotonic budgets.
@@ -304,15 +304,61 @@ async fn run(
         if next_deadline.is_some_and(|deadline| Instant::now() >= deadline) {
             break (SessionEnd::Failure(ConversationError::Timeout), None);
         }
-        tokio::select! {
+        // A ready pointer deadline wins over a new input. TCP reads and ordinary commands retain fair selection.
+        #[allow(
+            clippy::large_enum_variant,
+            reason = "keep the bounded transport read inline without allocating per chunk"
+        )]
+        enum Event {
+            Pointer(crate::datastream::effects::PendingAidId),
+            Command(Option<Command>),
+            Read(Result<super::conversation::ReadChunk, ConversationError>),
+        }
+        let pointer = conversation.pointer_deadline();
+        let event = tokio::select! {
+            biased;
             _ = &mut stop => break (SessionEnd::Requested, None),
-            command = commands.recv() => {
-                let Some(command) = command else { break (SessionEnd::Requested, None); };
+            Some(origin) = async {
+                if let Some((at, origin)) = pointer {
+                    sleep_until(at).await;
+                    Some(origin)
+                } else {
+                    None
+                }
+            }, if pointer.is_some() => Event::Pointer(origin),
+            other = async {
+                tokio::select! {
+                    command = commands.recv() => Event::Command(command),
+                    read = conversation.read_chunk(next_deadline) => Event::Read(read),
+                }
+            } => other,
+        };
+        match event {
+            Event::Pointer(origin) => {
+                let local_deadline = Instant::now() + timing.work;
+                let deadline =
+                    next_deadline.map_or(local_deadline, |deadline| local_deadline.min(deadline));
+                let result = tokio::select! {
+                    biased;
+                    _ = &mut stop => break (SessionEnd::Requested, None),
+                    result = conversation.expire_pointer(origin, deadline) => result,
+                };
+                match result {
+                    Ok(Some(received)) => publication.update(received, conversation),
+                    Ok(None) => {}
+                    Err(error) => break (SessionEnd::Failure(error), None),
+                }
+            }
+            Event::Command(command) => {
+                let Some(command) = command else {
+                    break (SessionEnd::Requested, None);
+                };
                 if Instant::now() >= command.deadline {
                     let _ = command.result.send(CommandOutcome::NotStarted);
                     continue;
                 }
-                let deadline = next_deadline.map_or(command.deadline, |deadline| command.deadline.min(deadline));
+                let deadline = next_deadline
+                    .map_or(command.deadline, |deadline| command.deadline.min(deadline));
                 let result = tokio::select! {
                     biased;
                     _ = &mut stop => {
@@ -321,7 +367,10 @@ async fn run(
                     result = conversation.interact(&command.version, command.action, deadline) => result,
                 };
                 let outcome = match result {
-                    Ok(InteractionResult::Applied {received, mut receipt}) => {
+                    Ok(InteractionResult::Applied {
+                        received,
+                        mut receipt,
+                    }) => {
                         publication.update(received, conversation);
                         if let AidReceipt::Waiting(completion) = receipt.aid {
                             // Replacing a waiter in the conversation settles its predecessor during this batch.
@@ -334,14 +383,18 @@ async fn run(
                     }
                     Ok(InteractionResult::Refused(refusal)) => CommandOutcome::Refused(refusal),
                     Err(error) => {
-                        break (SessionEnd::Failure(error), Some((command.result, CommandOutcome::Failed(error))));
+                        break (
+                            SessionEnd::Failure(error),
+                            Some((command.result, CommandOutcome::Failed(error))),
+                        );
                     }
                 };
                 let _ = command.result.send(outcome);
             }
-            read = conversation.read_chunk(next_deadline) => {
+            Event::Read(read) => {
                 let local_deadline = Instant::now() + timing.work;
-                let deadline = next_deadline.map_or(local_deadline, |deadline| local_deadline.min(deadline));
+                let deadline =
+                    next_deadline.map_or(local_deadline, |deadline| local_deadline.min(deadline));
                 let result = tokio::select! {
                     biased;
                     _ = &mut stop => break (SessionEnd::Requested, None),

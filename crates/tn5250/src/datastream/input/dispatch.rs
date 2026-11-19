@@ -1,10 +1,12 @@
 //! Public input has one candidate, ledger and publication boundary (native-display-input D42/D43).
 //! Domain refusal may retain an earlier accepted edit; every resource, codec infrastructure or projection error drops the whole candidate.
+use std::time::Instant;
+
 use super::super::{
     DisplayState,
     apply::{Applied, Progress},
     control,
-    effects::Effect,
+    effects::{Effect, PendingAidId},
     error::{DisplayError, DisplayResource},
     transaction::Transaction,
 };
@@ -204,6 +206,14 @@ fn footer(trial: &mut Transaction, action: A, processed: bool) -> Result<(), Dis
 impl DisplayState {
     /// Apply one native action atomically; even ignored actions publish a bounded, privacy-masked snapshot.
     pub fn input(&mut self, action: A) -> Result<InputApplied, DisplayError> {
+        self.input_at(action, Instant::now())
+    }
+
+    pub(crate) fn input_at(
+        &mut self,
+        action: A,
+        now: Instant,
+    ) -> Result<InputApplied, DisplayError> {
         let continuing = self
             .pending
             .as_ref()
@@ -229,7 +239,7 @@ impl DisplayState {
             .and_then(std::num::NonZeroU64::new)
             .ok_or(DisplayError::ReplyCapacity)?;
         let input_id = super::super::effects::PendingAidId(sequence);
-        let result = self.input_inner(action, continuing, input_bytes, input_id);
+        let result = self.input_inner(action, continuing, input_bytes, input_id, now);
         if result.is_ok() {
             self.input_sequence = sequence.get();
         }
@@ -245,7 +255,8 @@ impl DisplayState {
         action: A,
         continuing: bool,
         input_bytes: usize,
-        input_id: super::super::effects::PendingAidId,
+        input_id: PendingAidId,
+        now: Instant,
     ) -> Result<InputApplied, DisplayError> {
         let mut trial = self.input_transaction(input_bytes)?;
         trial
@@ -352,8 +363,17 @@ impl DisplayState {
                             true,
                         ),
                         A::Pointer { .. } => {
-                            let (outcome, processed, caret) =
-                                mouse::dispatch(&mut trial, action, self.config, &self.limits)?;
+                            let (outcome, processed, caret) = mouse::dispatch(
+                                &mut trial,
+                                action,
+                                mouse::EventClock {
+                                    now,
+                                    interval: self.pointer_interval,
+                                    origin: input_id,
+                                },
+                                self.config,
+                                &self.limits,
+                            )?;
                             pointer_caret = caret;
                             if pointer_press
                                 && trial.frame.controls.error_mode
@@ -566,22 +586,99 @@ impl DisplayState {
                 outcome,
             });
         }
+        let applied = self.commit_input(trial)?;
+        Ok(InputApplied {
+            queued_aid: applied.aid.pending.filter(|&id| id == input_id),
+            applied,
+            outcome,
+        })
+    }
+
+    fn commit_input(&mut self, mut trial: Transaction) -> Result<Applied, DisplayError> {
         let screen = trial.project(&self.limits)?;
         let status = trial.status();
         let aid = trial.effects.aid(trial.frame.controls.pending_aid_id);
         let effects = trial.effects.into_boxed();
         self.frame = trial.frame;
         self.aux = trial.aux;
-        Ok(InputApplied {
-            applied: Applied {
-                screen,
-                effects,
-                progress: Progress::Complete,
-                status,
-                aid,
-            },
-            outcome,
-            queued_aid: aid.pending.filter(|&id| id == input_id),
+        Ok(Applied {
+            screen,
+            effects,
+            progress: Progress::Complete,
+            status,
+            aid,
         })
+    }
+
+    /// Supply the platform double-click interval. An unavailable or invalid millisecond value uses 500 ms.
+    pub fn set_pointer_click_interval(&mut self, interval: std::time::Duration) {
+        self.pointer_interval = if interval.is_zero() || interval.as_millis() > u128::from(u32::MAX)
+        {
+            super::super::mouse::DOUBLE_CLICK_INTERVAL
+        } else {
+            interval
+        };
+    }
+
+    #[cfg(feature = "client")]
+    pub(crate) fn cancel_pointer_transaction(&mut self) {
+        self.frame.mouse.delayed = None;
+        self.frame.mouse.pair = None;
+    }
+
+    /// The deadline belongs to one accepted gesture. A message or an earlier AID may temporarily own the interactive format.
+    pub fn next_pointer_deadline(&self) -> Option<(Instant, PendingAidId)> {
+        if self.pending.is_some()
+            || self.aux.sysreq.is_some()
+            || self.frame.controls.pending_aid != 0
+        {
+            return None;
+        }
+        self.frame.mouse.delayed.map(|work| (work.due, work.origin))
+    }
+
+    /// Settle one still-current timer, through the same publication as ordinary local input.
+    pub fn expire_pointer(
+        &mut self,
+        now: Instant,
+        origin: PendingAidId,
+    ) -> Result<Option<Applied>, DisplayError> {
+        if !self
+            .next_pointer_deadline()
+            .is_some_and(|(due, id)| id == origin && due <= now)
+        {
+            return Ok(None);
+        }
+        let mut trial = self.input_transaction(0)?;
+        let work = trial
+            .frame
+            .mouse
+            .delayed
+            .take()
+            .ok_or(DisplayError::InvalidFrame)?;
+        if work.erase_marker
+            && trial.frame.mouse.marker == work.first
+            && trial
+                .frame
+                .mouse
+                .pair
+                .is_none_or(|pair| !pair.definition.marker())
+        {
+            trial.frame.mouse.marker = None;
+        }
+        trial.frame.controls.cursor = work.cursor;
+        clear_error(&mut trial, &self.limits)?;
+        mouse::send_retained(
+            &mut trial,
+            super::super::reply::ReplyAid::Pointer {
+                code: work.code,
+                first: work.first,
+            },
+            origin,
+            self.config,
+            &self.limits,
+        )?;
+        gui::refresh_focus(&mut trial, self.config.ccsid)?;
+        self.commit_input(trial).map(Some)
     }
 }

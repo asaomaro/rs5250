@@ -202,6 +202,7 @@ impl Conversation {
         open: impl AsyncFnOnce(Instant) -> Result<(Transport, T), TransportError>,
     ) -> Result<(Self, T), ConversationError> {
         let hold_limits = options.hold_limits;
+        let pointer_click_interval = options.pointer_click_interval;
         if hold_limits.bytes > 16 * 1024 * 1024 {
             return Err(ConversationError::HeldLimit);
         }
@@ -209,13 +210,14 @@ impl Conversation {
         if wire_limits.max_input_bytes == 0 {
             return Err(ConversationError::Wire);
         }
-        let display = DisplayState::new(
+        let mut display = DisplayState::new(
             DisplayConfig {
                 ccsid: capabilities.ccsid,
                 alternate: capabilities.alternate,
             },
             display_limits,
         )?;
+        display.set_pointer_click_interval(pointer_click_interval);
         let wire = TelnetEngine::new(wire, wire_limits)
             .map_err(|_| ConversationError::Wire)?
             .with_record_mode_events();
@@ -261,9 +263,25 @@ impl Conversation {
         self.active.as_ref()?.state.current.clone()
     }
 
-    /// Read a bounded chunk and dispatch its events in wire order. An interrupted read with no
-    /// bytes consumed is safe to abandon. An interrupted dispatch consumes the entire conversation.
+    /// Dispatch one bounded chunk in wire order or publish a due pointer gesture.
+    /// Interrupting a read before it consumes bytes is safe. Interrupting dispatch closes the conversation.
     pub async fn receive(&mut self, deadline: Instant) -> Result<Received, ConversationError> {
+        let until = self
+            .active
+            .as_ref()
+            .and_then(|active| active.state.limit_deadline(Some(deadline)))
+            .unwrap_or(deadline);
+        if let Some((at, origin)) = self.pointer_deadline().filter(|(at, _)| *at < until) {
+            tokio::select! {
+                biased;
+                _ = time::sleep_until(at) => {
+                    if let Some(received) = self.expire_pointer(origin, deadline).await? {
+                        return Ok(received);
+                    }
+                }
+                chunk = self.read_chunk(Some(deadline)) => return self.dispatch_chunk(chunk, deadline).await,
+            }
+        }
         let chunk = self.read_chunk(Some(deadline)).await;
         self.dispatch_chunk(chunk, deadline).await
     }
@@ -272,6 +290,43 @@ impl Conversation {
     pub(super) fn next_deadline(&self, work: Duration) -> Option<Instant> {
         let state = &self.active.as_ref()?.state;
         state.limit_deadline(state.incomplete_since.map(|since| since + work))
+    }
+
+    pub(super) fn pointer_deadline(&self) -> Option<(Instant, PendingAidId)> {
+        let state = &self.active.as_ref()?.state;
+        if state.presentation != Presentation::Display {
+            return None;
+        }
+        let (at, origin) = state.display.next_pointer_deadline()?;
+        Some((Instant::from_std(at), origin))
+    }
+
+    pub(super) async fn expire_pointer(
+        &mut self,
+        origin: PendingAidId,
+        work_until: Instant,
+    ) -> Result<Option<Received>, ConversationError> {
+        let mut active = self.active.take().ok_or(ConversationError::Closed)?;
+        let deadline = active
+            .state
+            .limit_deadline(Some(work_until))
+            .unwrap_or(work_until);
+        ensure_deadline(deadline)?;
+        let received = if let Some(applied) = active
+            .state
+            .display
+            .expire_pointer(Instant::now().into_std(), origin)?
+        {
+            let display = active
+                .state
+                .forward_effects(&mut active.transport, applied, deadline)
+                .await?;
+            Some(active.state.publish(Some(display))?)
+        } else {
+            None
+        };
+        self.active = Some(active);
+        Ok(received)
     }
 
     pub(super) async fn read_chunk(
@@ -417,7 +472,7 @@ impl State {
         let applied = match action {
             Interaction::Input(action) => self
                 .display
-                .input(action)
+                .input_at(action, Instant::now().into_std())
                 .map(|result| (result.applied, Some(result.outcome), result.queued_aid)),
             Interaction::AcknowledgeMessage => self
                 .display
@@ -507,6 +562,9 @@ impl State {
                         && (self.progress != Progress::Complete || self.pending_aid.is_some())
                     {
                         return Err(ConversationError::ModeInterrupted);
+                    }
+                    if !active {
+                        self.display.cancel_pointer_transaction();
                     }
                     self.record_mode = active;
                     self.banner = None;

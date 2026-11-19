@@ -17,4 +17,6 @@ IBM ACSのacshod2.jarからENPTUI5250、ENPTUIProgrammableMouseButtonEvent、PS5
 - F11. GUI優先の追加12件で、カーソルを制限付き窓の内部から外へ絶対クリックすると、両入口・両CCSIDで外へ移った。PS5250.moveCursorWithMandFillCheckは欄の必須埋め・自己点検を検査する。外側へのクリックは方向キーの窓内補正を通らない。プルダウン選択欄から外へクリックすると欄の解除AIDが出て、移動を抑止する選択欄の自動AIDはクリック位置で返信した後、元のカーソルへ戻った（verification/acs-programmable-mouse.json の gui）。
 - F12. 通常EnterがREADを待つ間にロック中の単発マウスAIDを予約した。READと解除が来た場合は、EnterとマウスAIDをREAD一回ずつに返した。READ無しの解除を先に挟むとACSは新しいAIDで先行Enterを上書きし、次のREADにマウスAIDだけを返した。以上は両入口・両CCSIDの計8件（同JSONの lock_and_read）。
 
+- F13. ダブルクリック定義を加えた押下は期限まで移動も返信も行わなかった。クリックから開始した二段階の完了も遅延した。ACSの遅延返信は第一座標を以前のカーソルに置き換え、第一位置のマーカーを残した。時間内だけ保留をダブルクリックで置換し、期限後も定義された第二操作で完了した。別ボタンのAIDが遅延中のAIDを取り消し、D9/55による定義全解除は受理済みAIDを残した。Clear Unitではワイヤなし。READが開いていれば、受理後のホスト施錠があっても期限に送った。両入口と両CCSIDの計32件（同JSONの timer）。
+
 測定のワイヤと状態は `verification/acs-programmable-mouse.json`。原典で測れない公開Rust側の予算、入力版、タイマー終了は合成TCPと再生で別途検証する。

@@ -11,7 +11,10 @@ use ts5250_tn5250::{
     aid_keys::AidKey,
     datastream::{
         DisplayConfig,
-        input::{ChoiceAction, InputAction, InputBlock, InputKey, InputOutcome, ScrollbarTarget},
+        input::{
+            ChoiceAction, InputAction, InputBlock, InputKey, InputOutcome, PointerButton,
+            PointerPhase, ScrollbarTarget,
+        },
     },
     protocol::gds::{RecordOptions, build_record, parse_record},
     screen::{
@@ -1102,4 +1105,73 @@ fn dropping_runtime_settles_a_queued_aid_as_unsent() {
         AidDelivery::NotSent
     );
     drop(peer);
+}
+
+#[tokio::test]
+async fn replay_pointer_deadline_publishes_after_the_native_interval() {
+    let definition = [
+        4, 0x11, 0, 8, 0x15, 0, 15, 0xd9, 0x55, 0, 0, 0, 0x40, 2, 0, 0x31, 0x40, 3, 0, 0x32, 4,
+        0x52, 0, 8,
+    ];
+    let mut incoming = build_record(3, &definition, RecordOptions::default()).unwrap();
+    incoming.extend([255, 239]);
+    let mut outgoing = build_record(
+        3,
+        &[5, 10, 0x31],
+        RecordOptions {
+            flag2: 0x80,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    outgoing.extend([255, 239]);
+    let script = ReplayScript::new(
+        [
+            ReplayStep::Receive(Box::new([255, 253, 0, 255, 251, 0])),
+            ReplayStep::ExpectWrite(Box::new([255, 251, 0, 255, 253, 0])),
+            ReplayStep::Receive(incoming.into_boxed_slice()),
+            ReplayStep::ExpectWrite(outgoing.into_boxed_slice()),
+            ReplayStep::Shutdown,
+        ],
+        IO_TIMEOUT,
+    )
+    .unwrap();
+    let mut native = options();
+    native.pointer_click_interval = Duration::from_millis(250);
+    let (mut session, mut replay) = DisplaySession::open_replay(native, timing(), script, None)
+        .await
+        .unwrap();
+    let (version, _) = ready(&session).await;
+    time::pause();
+    let action = Interaction::Input(InputAction::Pointer {
+        row: 4,
+        column: 9,
+        button: PointerButton::Left,
+        phase: PointerPhase::Click,
+        shifted: false,
+    });
+    let CommandOutcome::Applied(receipt) = session.submit(version, action).unwrap().wait().await
+    else {
+        panic!("pointer was refused");
+    };
+    assert!(matches!(receipt.aid, AidReceipt::None));
+    let (waiting_version, waiting) = view(session.state());
+    assert!(!waiting.status.locked);
+
+    // Work is 100 ms; the longer interval still leaves the conversation alive and prepared to reply.
+    time::advance(Duration::from_millis(249)).await;
+    let (still_waiting, _) = view(session.state());
+    assert_eq!(still_waiting, waiting_version);
+    time::advance(Duration::from_millis(2)).await;
+    let mut updates = session.subscribe();
+    let (sent_version, sent) = view(wait_for(&mut updates, |state| {
+        matches!(state, SessionState::Live {display: Some(display), ..} if display.status.locked)
+    }).await);
+    assert_ne!(sent_version, waiting_version);
+    assert_eq!(sent.status.cursor, 4 * 80 + 9);
+    session.close().await;
+    assert_eq!(
+        replay.wait().await,
+        ReplayOutcome::Matched(ReplayEnd::Shutdown)
+    );
 }

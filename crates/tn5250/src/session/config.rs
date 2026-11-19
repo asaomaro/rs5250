@@ -1,4 +1,6 @@
 //! Build display and Telnet options from a single terminal declaration.
+use std::time::Duration;
+
 use super::auth::{Authentication, Challenge};
 use crate::{
     Utf16, WireLimits,
@@ -34,6 +36,8 @@ pub struct DisplayOptions {
     pub wire_limits: WireLimits,
     pub display_limits: DisplayLimits,
     pub hold_limits: HoldLimits,
+    /// Native host window double-click interval. Zero or an unavailable value uses 500 ms.
+    pub pointer_click_interval: Duration,
     pub authentication: Option<Authentication>,
 }
 impl DisplayOptions {
@@ -50,6 +54,7 @@ impl DisplayOptions {
             wire_limits: WireLimits::default(),
             display_limits: DisplayLimits::default(),
             hold_limits: HoldLimits::default(),
+            pointer_click_interval: Duration::ZERO,
             authentication: None,
         }
     }

@@ -30,7 +30,7 @@ pub struct AidEffects {
     pub pending: Option<PendingAidId>,
     /// The current action's GDS effect index, excluding operator error notifications.
     pub input_record: Option<usize>,
-    /// A previous local request released by READ, still awaiting transport confirmation.
+    /// A previous local request with its reply now awaiting transport confirmation.
     pub queued_record: Option<QueuedAidReply>,
 }
 

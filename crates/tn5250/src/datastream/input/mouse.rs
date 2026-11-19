@@ -1,5 +1,7 @@
 //! Pointer events map to the host's closed IDs inside the current display transaction.
 
+use std::time::{Duration, Instant};
+
 use super::{
     InputAction, PointerButton, PointerPhase, aid,
     edit::{self, Outcome},
@@ -10,7 +12,7 @@ use crate::datastream::{
     effects::PendingAidId,
     error::DisplayError,
     limits::DisplayLimits,
-    mouse::{LockedAid, Pair},
+    mouse::{Delayed, LockedAid, Pair},
     reply::ReplyAid,
     transaction::Transaction,
 };
@@ -87,10 +89,26 @@ pub(in crate::datastream) fn release_locked_aid(
         return Ok(());
     }
     trial.frame.mouse.locked_aid = None;
-    let (outcome, _) = aid::send_code(
+    send_retained(
         trial,
         ReplyAid::Pointer { code, first: None },
-        aid::Origin::LockedPointer(origin),
+        origin,
+        config,
+        limits,
+    )
+}
+
+pub(super) fn send_retained(
+    trial: &mut Transaction,
+    reply: ReplyAid,
+    origin: PendingAidId,
+    config: DisplayConfig,
+    limits: &DisplayLimits,
+) -> Result<(), DisplayError> {
+    let (outcome, _) = aid::send_code(
+        trial,
+        reply,
+        aid::Origin::RetainedPointer(origin),
         config,
         limits,
     )?;
@@ -106,10 +124,17 @@ pub(in crate::datastream) fn release_locked_aid(
     }
 }
 
+pub(super) struct EventClock {
+    pub(super) now: Instant,
+    pub(super) interval: Duration,
+    pub(super) origin: PendingAidId,
+}
+
 /// Movement and AID effects stay in the same candidate as the first position and the marker.
 pub(super) fn dispatch(
     trial: &mut Transaction,
     action: InputAction,
+    clock: EventClock,
     config: DisplayConfig,
     limits: &DisplayLimits,
 ) -> Result<(Outcome, bool, Option<usize>), DisplayError> {
@@ -158,10 +183,19 @@ pub(super) fn dispatch(
     }
     let id = event_id(button, phase, shifted);
     let current = trial.frame.mouse.pair;
-    let definition = match current {
-        Some(pair) if usize::from(pair.definition.second) == id => Some(pair.definition),
-        Some(_) => None,
-        None => trial.frame.mouse.definitions[id],
+    let (definition, completed, replacing) = match current {
+        Some(pair) if usize::from(pair.definition.second) == id => {
+            (Some(pair.definition), Some(pair), false)
+        }
+        Some(pair)
+            if double_of(pair.event, id)
+                && pair.replace_until.is_some_and(|until| clock.now <= until)
+                && trial.frame.mouse.definitions[id].is_some() =>
+        {
+            (trial.frame.mouse.definitions[id], None, true)
+        }
+        Some(_) => (None, None, false),
+        None => (trial.frame.mouse.definitions[id], None, false),
     };
     let Some(definition) = definition else {
         return if plain_click {
@@ -182,11 +216,26 @@ pub(super) fn dispatch(
         trial.frame.controls.cursor
     };
 
-    if current.is_none() && definition.paired() {
+    if completed.is_none() && definition.paired() {
+        if trial
+            .frame
+            .mouse
+            .delayed
+            .is_some_and(|waiting| double_of(waiting.event, id))
+        {
+            trial.frame.mouse.delayed = None;
+        }
+        if replacing && current.is_some_and(|pair| pair.definition.marker()) {
+            trial.frame.mouse.marker = None;
+        }
         trial.frame.mouse.pair = Some(Pair {
             definition,
             first: position,
             previous_cursor,
+            event: id,
+            replace_until: (phase == PointerPhase::Click)
+                .then(|| clock.now.checked_add(clock.interval))
+                .flatten(),
         });
         if definition.marker() {
             trial.frame.mouse.marker = Some(position);
@@ -199,15 +248,39 @@ pub(super) fn dispatch(
     }
 
     trial.frame.mouse.pair = None;
-    if current.is_some() && definition.marker() {
-        trial.frame.mouse.marker = None;
-    }
-    trial.frame.controls.cursor = if definition.move_cursor() {
+    // Any newly recognized AID takes the single timer slot (programmable-mouse F13).
+    trial.frame.mouse.delayed = None;
+    let event = completed.map_or(id, |pair| pair.event);
+    let first = completed.map(|pair| pair.first);
+    let erase_marker = current.is_some_and(|pair| pair.definition.marker());
+    let cursor = if definition.move_cursor() {
         position
     } else {
-        current.map_or(previous_cursor, |pair| pair.previous_cursor)
+        completed.map_or(previous_cursor, |pair| pair.previous_cursor)
     };
-    let first = current.map(|pair| pair.first);
+    if let Some(double) = double_id(event)
+        && trial.frame.mouse.definitions[double].is_some()
+        && let Some(due) = clock.now.checked_add(clock.interval)
+    {
+        trial.frame.mouse.delayed = Some(Delayed {
+            due,
+            origin: clock.origin,
+            event,
+            code: definition.aid,
+            cursor,
+            first,
+            erase_marker,
+        });
+        return Ok((
+            Outcome::Accepted { completion: None },
+            phase != PointerPhase::Press,
+            None,
+        ));
+    }
+    if erase_marker {
+        trial.frame.mouse.marker = None;
+    }
+    trial.frame.controls.cursor = cursor;
     Ok((
         Outcome::HostAid(ReplyAid::Pointer {
             code: definition.aid,
@@ -216,6 +289,18 @@ pub(super) fn dispatch(
         true,
         None,
     ))
+}
+
+fn double_id(event: usize) -> Option<usize> {
+    match (event - 1) % 3 {
+        0 => Some(event + 2),
+        1 => Some(event + 1),
+        _ => None,
+    }
+}
+
+fn double_of(event: usize, candidate: usize) -> bool {
+    double_id(event) == Some(candidate)
 }
 
 fn has_gui(trial: &mut Transaction) -> Result<bool, DisplayError> {
