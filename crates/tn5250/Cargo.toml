@@ -21,3 +21,7 @@ tokio-rustls = { version = "=0.26.6", optional = true, default-features = false,
 serde = "1.0"
 sha2 = "=0.10.9"
 serde_json = { workspace = true, features = ["float_roundtrip"] }
+
+[[example]]
+name = "printer_session_probe"
+required-features = ["client", "printer"]

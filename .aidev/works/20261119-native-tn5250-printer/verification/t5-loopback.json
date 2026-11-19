@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "reports": {
+    "linux": {
+      "node_tools_removed_from_path": true,
+      "receipt": {
+        "version": 1,
+        "ok": true,
+        "loopback": true,
+        "report": true,
+        "reply_flushed": true,
+        "closed": true
+      }
+    },
+    "windows": {
+      "node_tools_removed_from_path": true,
+      "receipt": {
+        "version": 1,
+        "ok": true,
+        "loopback": true,
+        "report": true,
+        "reply_flushed": true,
+        "closed": true
+      }
+    }
+  },
+  "external_host_contacted": false,
+  "dedicated_live_printer_configured": false,
+  "physical_output_tested": false
+}
