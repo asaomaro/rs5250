@@ -271,7 +271,11 @@ impl DisplayState {
             A::Key(K::ToggleInsert) | A::Aid(AidKey::SysReq | AidKey::Attn)
         ) || matches!(action, A::Key(K::Reset)) && trial.frame.controls.error_mode;
         let outcome = if locked && !allowed {
-            InputOutcome::Ignored(InputBlock::Locked)
+            if mouse::queue_while_locked(&mut trial, action, input_id)? {
+                InputOutcome::Accepted
+            } else {
+                InputOutcome::Ignored(InputBlock::Locked)
+            }
         } else if trial.frame.controls.error_help
             && !matches!(action, A::Key(K::Reset))
             && !arrow(action)
@@ -479,7 +483,7 @@ impl DisplayState {
                     edit::Outcome::HostAid(aid) => Some(aid::send_code(
                         &mut trial,
                         aid,
-                        input_id,
+                        aid::Origin::Input(input_id),
                         self.config,
                         &self.limits,
                     )?),
@@ -551,6 +555,9 @@ impl DisplayState {
                 outcome
             }
         };
+        if locked && !trial.frame.controls.keyboard_locked {
+            mouse::release_locked_aid(&mut trial, self.config, &self.limits)?;
+        }
         if continuing {
             let applied = self.finish_sysreq_input(trial)?;
             return Ok(InputApplied {

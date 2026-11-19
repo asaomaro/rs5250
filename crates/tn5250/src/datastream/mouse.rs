@@ -1,7 +1,7 @@
 //! D9/55 owns a fixed set of event definitions. Field-length validation and staging
 //! keep an invalid event index from partially replacing an earlier definition (programmable-mouse F1).
 
-use super::{error::DisplayError, frame::Frame, limits::Ledger};
+use super::{effects::PendingAidId, error::DisplayError, frame::Frame, limits::Ledger};
 use crate::screen::{
     error::ScreenResource as R,
     grid::{GridCell, GridDirection},
@@ -37,6 +37,10 @@ impl Definition {
     pub(super) fn marker(self) -> bool {
         self.flags & 0x10 != 0
     }
+
+    pub(super) fn queues_while_locked(self) -> bool {
+        !self.paired() && self.flags & 0x20 != 0 && self.aid != 0
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -46,10 +50,17 @@ pub(super) struct Pair {
     pub(super) previous_cursor: usize,
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct LockedAid {
+    pub(super) code: u8,
+    pub(super) origin: PendingAidId,
+}
+
 #[derive(Clone, Copy, Default)]
 pub(super) struct Mouse {
     pub(super) definitions: Definitions,
     pub(super) pair: Option<Pair>,
+    pub(super) locked_aid: Option<LockedAid>,
     /// A definition change can leave the marker visible until another operation or Clear Unit (programmable-mouse F6).
     pub(super) marker: Option<usize>,
 }

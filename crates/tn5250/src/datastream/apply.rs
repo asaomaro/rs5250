@@ -703,10 +703,14 @@ impl DisplayState {
             effects,
             partial,
         };
-        let screen = trial.project(&self.limits)?;
         if blocked.is_none() {
+            let was_locked = trial.frame.controls.keyboard_locked;
             control::end_of_record(&mut trial.frame);
+            if was_locked && !trial.frame.controls.keyboard_locked {
+                super::input::mouse::release_locked_aid(&mut trial, self.config, &self.limits)?;
+            }
         }
+        let screen = trial.project(&self.limits)?;
         let status = trial.status();
         let Transaction {
             frame,

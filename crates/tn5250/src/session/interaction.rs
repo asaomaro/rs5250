@@ -47,7 +47,7 @@ pub enum AidDelivery {
     PossiblySent,
 }
 
-/// Separate an immediate reply from a locally held AID waiting for a host READ.
+/// Track the delivery of an AID accepted for transmission. A gesture awaiting a later unlock is still input state.
 #[derive(Debug)]
 pub enum AidReceipt {
     None,

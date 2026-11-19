@@ -15,5 +15,6 @@ IBM ACSのacshod2.jarからENPTUI5250、ENPTUIProgrammableMouseButtonEvent、PS5
 - F9. 対抗レビュー後の16件で、第一位置を保留したまま施錠し、別の0x20付き単発を入力した。新しいAIDは予約されず、解除しても送信なし。エラー中のメッセージ行では、左クリックとShift付き左クリックの両方が解除され、右クリックは維持された。両経路・両CCSIDで一致。全体は計248件。
 - F10. T2の点検を受け、24×80の5行80桁と27×132の7行132桁でマーカーを測定した。どちらもACSのGrid planeはアンカーの `000d` と次の行頭の `0008` を持ち、第二イベントでそれらを消した。同じ行の右辺に枠を閉じるD2と、既存罫線を失わない重ね合わせを採用する。ワイヤの第一位置は右端の入力位置と一致した。
 - F11. GUI優先の追加12件で、カーソルを制限付き窓の内部から外へ絶対クリックすると、両入口・両CCSIDで外へ移った。PS5250.moveCursorWithMandFillCheckは欄の必須埋め・自己点検を検査する。外側へのクリックは方向キーの窓内補正を通らない。プルダウン選択欄から外へクリックすると欄の解除AIDが出て、移動を抑止する選択欄の自動AIDはクリック位置で返信した後、元のカーソルへ戻った（verification/acs-programmable-mouse.json の gui）。
+- F12. 通常EnterがREADを待つ間にロック中の単発マウスAIDを予約した。READと解除が来た場合は、EnterとマウスAIDをREAD一回ずつに返した。READ無しの解除を先に挟むとACSは新しいAIDで先行Enterを上書きし、次のREADにマウスAIDだけを返した。以上は両入口・両CCSIDの計8件（同JSONの lock_and_read）。
 
 測定のワイヤと状態は `verification/acs-programmable-mouse.json`。原典で測れない公開Rust側の予算、入力版、タイマー終了は合成TCPと再生で別途検証する。

@@ -11,3 +11,7 @@ LinuxとWindowsネイティブでTN5250 client・printerの全ターゲット各
 ## T3
 
 LinuxとWindowsネイティブでTN5250 client・printerの全ターゲット各633件、LinuxのClippyが通過した。追加5件で、GUIの優先順、FCW 0x8A、Shift、メッセージ行のエラー解除、必須埋めと窓をまたぐ絶対クリック、プルダウン解除、自動AID送信後のカーソル復帰を確認した。実装前はバーと選択欄よりD9/55が先に動き、FCW 0x8AはUnsupportedFeature、エラー行以外も入力が受理された。F11のACS追加12件で窓の絶対クリックと選択欄のAIDを照合した。
+
+## T4
+
+LinuxとWindowsネイティブでTN5250 client・printerの全ターゲット各637件、LinuxのClippyが通過した。追加4件でロック中の先着一件、ゼロAIDと二段階保留の拒否、別READへの予約、先行Enterとの順序および操作IDを確認した。実装前はロック中の単発予約の回帰が失敗した。F12は両入口の4経路で、解除時にREADがない場合の先行AIDの扱いを確認した。

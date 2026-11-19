@@ -29,3 +29,17 @@ CHECK: ok
 FINDINGS: 0
 
 無修飾左とShiftの分岐、FCW 0x8A、選択欄・バーの既存編集、必須埋めと窓、エラーの解除、自動AIDと表示カーソルの時点の違いを独立点検した。
+
+### T4 R1
+
+CHECK: findings
+FINDINGS: 1
+
+- [should] ロック中の入力予約と、通常のAID配送の待機receiptが返る時点の契約を明確にする [conv:-]
+
+### T4 R2
+
+CHECK: ok
+FINDINGS: 0
+
+物理操作の受理とAID配送の待機を文書化した。独立再確認では解除時に先行AIDを保持する分岐、操作ID、各READの一回性を確認した。

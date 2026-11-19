@@ -1,12 +1,17 @@
 //! Pointer events map to the host's closed IDs inside the current display transaction.
 
 use super::{
-    InputAction, PointerButton, PointerPhase,
+    InputAction, PointerButton, PointerPhase, aid,
     edit::{self, Outcome},
     gui, navigation,
 };
 use crate::datastream::{
-    DisplayConfig, error::DisplayError, limits::DisplayLimits, mouse::Pair, reply::ReplyAid,
+    DisplayConfig,
+    effects::PendingAidId,
+    error::DisplayError,
+    limits::DisplayLimits,
+    mouse::{LockedAid, Pair},
+    reply::ReplyAid,
     transaction::Transaction,
 };
 use crate::screen::error::ScreenResource as R;
@@ -23,6 +28,82 @@ fn event_id(button: PointerButton, phase: PointerPhase, shifted: bool) -> usize 
         PointerPhase::DoubleClick => 3,
     };
     base + offset + 9 * usize::from(shifted)
+}
+
+/// Locked input reserves only the first eligible single AID, with no pointer movement (programmable-mouse F4/F9).
+pub(super) fn queue_while_locked(
+    trial: &mut Transaction,
+    action: InputAction,
+    origin: PendingAidId,
+) -> Result<bool, DisplayError> {
+    let InputAction::Pointer {
+        row,
+        column,
+        button,
+        phase,
+        shifted,
+    } = action
+    else {
+        return Ok(false);
+    };
+    let frame = &mut trial.frame;
+    if trial.aux.sysreq.is_some() || frame.mouse.pair.is_some() || frame.mouse.locked_aid.is_some()
+    {
+        return Ok(false);
+    }
+    let id = event_id(button, phase, shifted);
+    let Some(definition) = frame.mouse.definitions[id].filter(|entry| entry.queues_while_locked())
+    else {
+        return Ok(false);
+    };
+    if button == PointerButton::Left && phase == PointerPhase::Press && !shifted {
+        let at = frame.geometry.position(row, column)?;
+        if gui::pointer_target(frame, at, true, &mut trial.ledger)?.is_some() {
+            return Ok(false);
+        }
+    }
+    frame.mouse.locked_aid = Some(LockedAid {
+        code: definition.aid,
+        origin,
+    });
+    Ok(true)
+}
+
+/// A keyboard unlock releases the retained AID against the current cursor and READ (programmable-mouse F4).
+pub(in crate::datastream) fn release_locked_aid(
+    trial: &mut Transaction,
+    config: DisplayConfig,
+    limits: &DisplayLimits,
+) -> Result<(), DisplayError> {
+    if trial.aux.sysreq.is_some() {
+        return Ok(());
+    }
+    let Some(LockedAid { code, origin }) = trial.frame.mouse.locked_aid else {
+        return Ok(());
+    };
+    // An unlock without READ cannot replace a keyboard AID already held for READ (programmable-mouse F12).
+    if trial.frame.controls.pending_aid != 0 {
+        trial.frame.controls.keyboard_locked = true;
+        return Ok(());
+    }
+    trial.frame.mouse.locked_aid = None;
+    let (outcome, _) = aid::send_code(
+        trial,
+        ReplyAid::Pointer { code, first: None },
+        aid::Origin::LockedPointer(origin),
+        config,
+        limits,
+    )?;
+    match outcome {
+        Outcome::Accepted { .. } => Ok(()),
+        Outcome::Operator { code, cursor } => {
+            if let Some(at) = cursor {
+                trial.frame.controls.cursor = at;
+            }
+            aid::operator(trial, code, config.ccsid, limits)
+        }
+        _ => Err(DisplayError::InvalidFrame),
+    }
 }
 
 /// Movement and AID effects stay in the same candidate as the first position and the marker.

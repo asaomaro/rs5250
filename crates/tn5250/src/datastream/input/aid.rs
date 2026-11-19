@@ -110,14 +110,26 @@ pub(super) fn send(
         return Ok((edit::Outcome::Accepted { completion: None }, false));
     }
     let code = key.code().ok_or(DisplayError::ReplyCapacity)?;
-    send_code(trial, reply::ReplyAid::Key(code), id, config, limits)
+    send_code(
+        trial,
+        reply::ReplyAid::Key(code),
+        Origin::Input(id),
+        config,
+        limits,
+    )
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum Origin {
+    Input(PendingAidId),
+    LockedPointer(PendingAidId),
 }
 
 /// Selection and pointer AIDs use host-provided codes with the same field validation.
 pub(super) fn send_code(
     trial: &mut Transaction,
     aid: reply::ReplyAid,
-    id: PendingAidId,
+    origin: Origin,
     config: DisplayConfig,
     limits: &DisplayLimits,
 ) -> Result<(edit::Outcome, bool), DisplayError> {
@@ -183,6 +195,9 @@ pub(super) fn send_code(
     }
     trial.frame.controls.keyboard_locked = true;
     if trial.frame.controls.pending_read == 0 {
+        let id = match origin {
+            Origin::Input(id) | Origin::LockedPointer(id) => id,
+        };
         trial
             .frame
             .controls
@@ -200,7 +215,10 @@ pub(super) fn send_code(
             &mut trial.effects,
             &trial.aux,
         )?;
-        trial.effects.mark_input_aid();
+        match origin {
+            Origin::Input(_) => trial.effects.mark_input_aid(),
+            Origin::LockedPointer(id) => trial.effects.mark_queued_aid(Some(id)),
+        }
     }
     Ok((edit::Outcome::Accepted { completion: None }, processed))
 }

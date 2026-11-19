@@ -179,14 +179,14 @@ pub enum InputOutcome {
 pub struct InputApplied {
     pub applied: super::apply::Applied,
     pub outcome: InputOutcome,
-    /// The current action queued an AID which has no wire effect yet.
+    /// The action committed an AID waiting for READ. A pointer still awaiting unlock has only accepted its gesture.
     pub queued_aid: Option<super::effects::PendingAidId>,
 }
 
 mod aid;
 mod dispatch;
 pub(super) mod gui;
-mod mouse;
+pub(super) mod mouse;
 pub(super) mod sysreq;
 
 /// A committed keyboard/caret view carries no field values, host bytes or pending input text.

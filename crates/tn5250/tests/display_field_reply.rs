@@ -1388,3 +1388,178 @@ fn programmable_mouse_click_respects_field_departure_and_uses_absolute_window_mo
     assert_eq!(moved.applied.status.cursor, 4 * 80 + 9);
     assert!(moved.applied.effects.is_empty());
 }
+
+#[test]
+fn programmable_mouse_sends_only_the_first_locked_single_after_unlock() {
+    use ts5250_tn5250::datastream::input::{InputBlock, InputOutcome};
+    let mut state =
+        with_programmed_mouse(&[0x60, 1, 0, 0x31, 0x60, 5, 0, 0x32, 0x60, 7, 0, 0], 0x52);
+    let locked = state.apply_record(&record(2, &[4, 0x11, 0x20, 0])).unwrap();
+    assert!(locked.status.locked);
+    let zero = state
+        .input(programmed_pointer(
+            4,
+            9,
+            PointerButton::Middle,
+            PointerPhase::Press,
+            false,
+        ))
+        .unwrap();
+    assert_eq!(zero.outcome, InputOutcome::Ignored(InputBlock::Locked));
+    let first = state
+        .input(programmed_pointer(
+            4,
+            9,
+            PointerButton::Left,
+            PointerPhase::Press,
+            false,
+        ))
+        .unwrap();
+    assert_eq!(first.outcome, InputOutcome::Accepted);
+    assert!(first.applied.effects.is_empty());
+    let second = state
+        .input(programmed_pointer(
+            5,
+            11,
+            PointerButton::Right,
+            PointerPhase::Click,
+            false,
+        ))
+        .unwrap();
+    assert_eq!(second.outcome, InputOutcome::Ignored(InputBlock::Locked));
+    assert!(second.applied.effects.is_empty());
+
+    let unlocked = state.apply_record(&record(2, &[4, 0x11, 0, 8])).unwrap();
+    let packets = replies(&unlocked.effects);
+    assert_eq!(packets.len(), 1);
+    assert_eq!(&parse_record(&packets[0]).unwrap().data[..3], &[1, 3, 0x31]);
+    assert!(unlocked.status.locked);
+    assert!(unlocked.aid.input_record.is_none());
+    assert_eq!(unlocked.aid.queued_record.unwrap().effect, 0);
+    assert!(
+        state
+            .apply_record(&record(2, &[4, 0x11, 0, 8]))
+            .unwrap()
+            .effects
+            .is_empty()
+    );
+}
+
+#[test]
+fn programmable_mouse_does_not_queue_a_single_while_the_pair_is_pending() {
+    use ts5250_tn5250::datastream::input::{InputBlock, InputOutcome};
+    let mut state = with_programmed_mouse(&[0xd0, 1, 5, 0x31, 0x60, 8, 0, 0x32], 0x52);
+    state
+        .input(programmed_pointer(
+            4,
+            9,
+            PointerButton::Left,
+            PointerPhase::Press,
+            false,
+        ))
+        .unwrap();
+    state.apply_record(&record(2, &[4, 0x11, 0x20, 0])).unwrap();
+    let single = state
+        .input(programmed_pointer(
+            5,
+            10,
+            PointerButton::Middle,
+            PointerPhase::Click,
+            false,
+        ))
+        .unwrap();
+    assert_eq!(single.outcome, InputOutcome::Ignored(InputBlock::Locked));
+    let unlocked = state.apply_record(&record(2, &[4, 0x11, 0, 8])).unwrap();
+    assert!(unlocked.effects.is_empty());
+    let done = state
+        .input(programmed_pointer(
+            5,
+            11,
+            PointerButton::Right,
+            PointerPhase::Click,
+            false,
+        ))
+        .unwrap();
+    let packets = replies(&done.applied.effects);
+    assert_eq!(
+        &parse_record(&packets[0]).unwrap().data[..6],
+        &[6, 12, 0x80, 5, 10, 0x31]
+    );
+}
+
+#[test]
+fn programmable_mouse_unlocked_aid_can_wait_for_the_next_host_read() {
+    use ts5250_tn5250::datastream::input::InputOutcome;
+    let mut state = with_programmed_mouse(&[0x20, 5, 0, 0x32], 0x11);
+    state.apply_record(&record(2, &[4, 0x11, 0x20, 0])).unwrap();
+    let queued = state
+        .input(programmed_pointer(
+            5,
+            11,
+            PointerButton::Right,
+            PointerPhase::Click,
+            false,
+        ))
+        .unwrap();
+    assert_eq!(queued.outcome, InputOutcome::Accepted);
+    let unlocked = state.apply_record(&record(2, &[4, 0x11, 0, 8])).unwrap();
+    assert!(unlocked.effects.is_empty());
+    assert!(unlocked.status.locked);
+    let read = state.apply_record(&record(2, &[4, 0x52, 0, 8])).unwrap();
+    let packets = replies(&read.effects);
+    assert_eq!(packets.len(), 1);
+    assert_eq!(&parse_record(&packets[0]).unwrap().data[..3], &[1, 3, 0x32]);
+    assert!(read.aid.input_record.is_none());
+    assert_eq!(read.aid.queued_record.unwrap().effect, 0);
+    assert!(
+        state
+            .apply_record(&record(2, &[4, 0x11, 0, 8]))
+            .unwrap()
+            .effects
+            .is_empty()
+    );
+}
+
+#[test]
+fn programmable_mouse_preserves_the_aid_already_waiting_for_a_read() {
+    use ts5250_tn5250::datastream::input::InputOutcome;
+    for unlock_first in [false, true] {
+        let mut state = with_programmed_mouse(&[0x20, 5, 0, 0x32], 0x11);
+        let enter = state.input(InputAction::Aid(AidKey::Enter)).unwrap();
+        let earlier = enter.queued_aid.unwrap();
+        assert!(enter.applied.status.locked);
+        let pointer = state
+            .input(programmed_pointer(
+                5,
+                11,
+                PointerButton::Right,
+                PointerPhase::Click,
+                false,
+            ))
+            .unwrap();
+        assert_eq!(pointer.outcome, InputOutcome::Accepted);
+        assert!(pointer.queued_aid.is_none());
+
+        if unlock_first {
+            let unlock = state.apply_record(&record(2, &[4, 0x11, 0, 8])).unwrap();
+            assert!(unlock.effects.is_empty());
+            assert!(unlock.status.locked);
+            assert_eq!(unlock.aid.pending, Some(earlier));
+        }
+        let read = record(2, &[4, 0x52, 0, 8]);
+        let first = state.apply_record(&read).unwrap();
+        let packets = replies(&first.effects);
+        assert_eq!(packets.len(), 1);
+        assert_eq!(parse_record(&packets[0]).unwrap().data[2], 0xf1);
+        assert_eq!(first.aid.queued_record.unwrap().id, earlier);
+        let later = first.aid.pending.unwrap();
+        assert_ne!(earlier, later);
+
+        let next = state.apply_record(&read).unwrap();
+        let packets = replies(&next.effects);
+        assert_eq!(packets.len(), 1);
+        assert_eq!(parse_record(&packets[0]).unwrap().data[2], 0x32);
+        assert_eq!(next.aid.queued_record.unwrap().id, later);
+        assert!(next.aid.pending.is_none());
+    }
+}

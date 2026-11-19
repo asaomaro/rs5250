@@ -15,7 +15,7 @@
       依存: T1, T2
       AC: AC1, AC2, AC3, AC4
       検証: バー・選択肢・FCW 0x8A・D9/55の先行順、メッセージ行、必須埋め、選択欄とカーソルの既存挙動
-- [ ] T4: ロック中とREAD待ちのAIDを扱う
+- [x] T4: ロック中とREAD待ちのAIDを扱う
       対象: datastream/input/aid.rs、control.rs、apply.rs、reply.rs
       依存: T2, T3
       AC: AC2, AC3, AC4
