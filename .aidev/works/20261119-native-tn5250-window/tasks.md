@@ -17,8 +17,8 @@
       依存: T2
       AC: AC1, AC2, AC4
       検証: F10の物理位置・文字、装飾属性と通常CCSID、枠とラベル、非表示、右端跨ぎ、描画で覆う罫線、削除時の残る画面
-- [ ] T4: 矢印での窓制約と原典の位置補正を既存入力へ結線する
-      対象: `datastream/input/navigation.rs` と窓の補正、通常入力の回帰
+- [x] T4: 矢印での窓制約と原典の位置補正を既存入力へ結線する
+      対象: `datastream/input/navigation.rs` と `datastream/window_tests.rs`
       依存: T2, T3
       AC: AC1, AC3, AC4
       検証: F4とF12のシーケンス、四方向と境界、制約解除・現在参照の消失、窓外とホスト座標、保持と他の入力

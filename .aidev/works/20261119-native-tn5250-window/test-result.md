@@ -19,3 +19,9 @@ LinuxとWindowsネイティブのTN5250 `client,printer` と全ターゲット�
 LinuxとWindowsネイティブのTN5250 `client,printer` と全ターゲットは各35バイナリ・504件に成功しました。LinuxのClippyも通過しました。F10のセル配置と装飾、CCSID 37/939の通常文字と非表示のラベル、平面をまたぐ右端、窓が覆う罫線だけの消去、F14のD9/59とD9/5Fの各削除後に物理文字が保持されることを確認しました。
 
 ホストが定義した罫線の置き場を消さない変異では `window_painting_erases_only_grid_cells_in_its_flat_extent` が失敗し、復元後に成功しました。
+
+## T4
+
+LinuxとWindowsネイティブのTN5250 `client,printer` と全ターゲットは各35バイナリ・506件に成功しました。LinuxのClippyも通過しました。F4の上下と解除、現在窓の削除で前の窓へ戻らないこと、F12の48通りをCCSID 37と939で照合しました。物理位置477から上で877に至る経路を含みます。
+
+通常移動だけを採用する変異では `window_navigation_matches_the_right_edge_crossover_observations` が失敗し、復元後に成功しました。

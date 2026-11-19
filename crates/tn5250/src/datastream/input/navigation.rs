@@ -150,6 +150,47 @@ fn wide_caret(frame: &Frame, current: Option<usize>, ccsid: u32) -> bool {
         || frame.cells[frame.controls.cursor].unicode.is_some()
         || current.is_some_and(|id| frame.fields[id].spec.unicode.is_some())
 }
+
+/// The window uses a flat interval and a separate column test. Its edge correction can leave
+/// that interval on a right-edge crossover, as measured in window research F12.
+fn window_target(
+    frame: &Frame,
+    key: Key,
+    target: usize,
+    ledger: &mut Ledger,
+) -> Result<usize, DisplayError> {
+    let Some(window) = frame
+        .windows
+        .active
+        .and_then(|index| frame.windows.items.get(index))
+        .filter(|window| window.cursor_restricted && window.width != 0 && window.depth != 0)
+    else {
+        return Ok(target);
+    };
+    ledger
+        .screen
+        .charge(crate::screen::error::ScreenResource::Work, 4)?;
+    let cursor = frame.controls.cursor;
+    let pitch = frame.geometry.cols();
+    let first = window.origin + pitch + 3;
+    let last = window.last_cell(frame.geometry)? - pitch - 3;
+    let columns = first % pitch..first % pitch + usize::from(window.width);
+    let inside = |at| (first..=last).contains(&at) && columns.contains(&(at % pitch));
+    if !inside(cursor) || inside(target) {
+        return Ok(target);
+    }
+    let position = match key {
+        Key::Up => last / pitch * pitch + cursor % pitch,
+        Key::Down => first / pitch * pitch + cursor % pitch,
+        Key::Left if cursor <= first => last,
+        Key::Left => (cursor / pitch - 1) * pitch + last % pitch,
+        Key::Right if cursor >= last => first,
+        Key::Right => (cursor / pitch + 1) * pitch + first % pitch,
+        _ => return Err(DisplayError::InvalidFrame),
+    };
+    Ok(position)
+}
+
 /// Source Left suppression changes only field_exited; normal moves retain a vertical desired column before applying the mandatory guard.
 fn direction(
     frame: &mut Frame,
@@ -257,6 +298,7 @@ fn direction(
             frame.fields[id].exit_ready = true;
         }
     }
+    let target = window_target(frame, key, target, ledger)?;
     guarded_move(frame, current, target, limits, ledger)
 }
 /// Source End scans to the declared end rather than clipping at the current row's end; signed/Unicode return limits do not replace that Host extent.

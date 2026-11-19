@@ -506,3 +506,83 @@ fn removing_a_window_preserves_the_current_border_and_label_cells() {
         assert_eq!(host(&state), before);
     }
 }
+
+#[test]
+fn window_navigation_matches_the_right_edge_crossover_observations() {
+    use crate::datastream::input::{InputAction, InputKey};
+    // ACS F12. Each row contains the starting cell and its independent Up/Down/Left/Right results.
+    let cases = [
+        (476, [396, 556, 475, 477]),
+        (477, [877, 557, 816, 478]),
+        (478, [878, 558, 477, 479]),
+        (479, [879, 559, 478, 557]),
+        (480, [400, 560, 479, 481]),
+        (556, [476, 636, 555, 557]),
+        (557, [477, 637, 416, 558]),
+        (559, [479, 639, 558, 637]),
+        (797, [717, 477, 656, 798]),
+        (799, [719, 479, 798, 877]),
+        (816, [736, 896, 815, 817]),
+        (877, [797, 957, 876, 878]),
+    ];
+    let keys = [
+        InputKey::Up,
+        InputKey::Down,
+        InputKey::Left,
+        InputKey::Right,
+    ];
+    let limits = DisplayLimits::default();
+    for ccsid in [37, 939] {
+        let mut state = state(limits);
+        state.config.ccsid = ccsid;
+        order(&mut state, 5, 75, 0x51, CREATE);
+        for (start, targets) in cases {
+            for (key, expected) in keys.into_iter().zip(targets) {
+                state
+                    .input(InputAction::MoveTo {
+                        row: start / 80,
+                        column: start % 80,
+                    })
+                    .unwrap();
+                assert_eq!(state.frame.controls.cursor, start);
+                state.input(InputAction::Key(key)).unwrap();
+                assert_eq!(
+                    state.frame.controls.cursor, expected,
+                    "CCSID {ccsid}, {start}, {key:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn only_the_active_restricted_window_changes_arrow_destinations() {
+    use crate::datastream::input::{InputAction, InputKey};
+    let limits = DisplayLimits::default();
+    let keys = |state: &mut DisplayState, expected: [usize; 5]| {
+        let movement = state
+            .input(InputAction::MoveTo { row: 6, column: 13 })
+            .unwrap();
+        assert_eq!(movement.applied.status.cursor, 493);
+        for position in expected {
+            state.input(InputAction::Key(InputKey::Up)).unwrap();
+            assert_eq!(state.frame.controls.cursor, position);
+        }
+    };
+    for ccsid in [37, 939] {
+        let mut state = state(limits);
+        state.config.ccsid = ccsid;
+        order(&mut state, 5, 10, 0x51, CREATE);
+        keys(&mut state, [413, 733, 653, 573, 493]);
+
+        order(&mut state, 5, 10, 0x52, &[0, 0]);
+        keys(&mut state, [413, 333, 253, 173, 93]);
+
+        order(&mut state, 5, 10, 0x51, CREATE);
+        order(&mut state, 12, 20, 0x51, CREATE);
+        order(&mut state, 12, 20, 0x59, &[0, 0, 0]);
+        assert_eq!(state.frame.windows.active, None);
+        assert!(state.frame.windows.items[0].cursor_restricted);
+        keys(&mut state, [413, 333, 253, 173, 93]);
+    }
+}
