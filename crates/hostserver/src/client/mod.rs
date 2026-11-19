@@ -21,7 +21,8 @@ pub use connection::Connection;
 pub use error::{ClientError, ClientErrorKind, ConnectionState, Delivery, Phase};
 pub use print::{
     PrintClient, PrintFailure, PrintFailureKind, PrintLanguage, PrintMetadata, PrintOptions,
-    PrintStage, SpoolCleanup, SpoolReadResult, SpoolTransferEnd,
+    PrintStage, SpoolCleanup, SpoolMutationOutcome, SpoolReadResult, SpoolTransferEnd,
+    WaitingMessage,
 };
 
 /// Identity alone links separately authenticated sockets from one preparation; it contains no credentials.

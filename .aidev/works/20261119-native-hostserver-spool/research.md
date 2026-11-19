@@ -35,7 +35,7 @@ ACSの `NPCPIDSplF` はファイル名104、番号105、ジョブ名59、ユー�
 
 `PrintObjectInputStreamImplRemote` はスプール対象1に操作2で開設し、返るCP12のハンドルを保持する。選択側で属性184を `*YES` とし、さらに操作15で同じ識別子と属性125の要求により利用可能な長さを確認する。操作3では同じハンドルと要求バイト数125を送り、本文CPを受け取る。末尾は `RET_READ_EOF=19`（10進）、通常と部分は0と18（10進）を扱う。操作5はハンドルで閉鎖する。 `NPConversation::makeRequest` の共通戻り値の処理では18が受理分岐に載らないため、本文ループが書かれているだけでは実機の18受理を確認した扱いにしない。
 
-`PrintObjectImplRemote::updateAttrs` は操作15、識別子と属性ID列、属性応答。 `SpooledFileImplRemote::retrieveMessage` は操作17でメッセージ属性とCP13のハンドルを受け、14（10進）は応答待ち無し。 `answerMessage` は操作18、メッセージハンドルと応答属性130。削除は操作10と対象ID。応答や削除の対象、自動再試行、はっきりした完了の判定は設計で明示する。
+`PrintObjectImplRemote::updateAttrs` は操作15、識別子と属性ID列、属性応答。 `SpooledFileImplRemote::retrieveMessage` は操作17でメッセージ属性とCP13のハンドルを受け、14（10進）は応答待ち無し。 `answerMessage` は操作18、メッセージハンドルと応答属性130。削除は操作10と対象ID。応答や削除の対象、自動再試行、はっきりした完了の判定は設計で明示する。 `getMessage` はID147・本文128・返信初期値130・種類142の文字列と重要度159の整数を利用する。属性ID列は `NPCPAttributeIDList::updateData` が昇順に書き、`answerMessage` はCP13の後にCP8を置く。`NPAttrString::set` は属性130の先頭が二重引用符なら入力を維持し、それ以外のASCII小文字を大文字にする。返信と削除の応答には診断CP8を登録する。
 
 ### F5。属性領域
 

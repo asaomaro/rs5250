@@ -105,7 +105,7 @@ impl PrintClient {
         let mut operation = self.lease(deadline, stage)?;
         let reply = operation.exchange(request).await?;
         if reply.code() > 33 {
-            return Err(host_error(stage, reply));
+            return Err(unexpected_return_code(stage, reply));
         }
         let result = parse_attributes(reply, codec);
         if matches!(&result, Err(failure) if matches!(failure.kind(), PrintFailureKind::InvalidResponse(_)))
@@ -153,20 +153,6 @@ struct TransferProgress {
     options: SpoolReadOptions,
 }
 
-fn kind_error(stage: PrintStage, error: Error, reply: Reply) -> PrintFailure {
-    PrintFailure::terminal(stage, PrintFailureKind::InvalidResponse(error), reply)
-}
-
-fn host_error(stage: PrintStage, reply: Reply) -> PrintFailure {
-    PrintFailure::terminal(
-        stage,
-        PrintFailureKind::HostRefused {
-            return_code: reply.code(),
-        },
-        reply,
-    )
-}
-
 fn parse_attributes(reply: Reply, codec: StrictCodec) -> Result<SpoolAttributes, PrintFailure> {
     required(PrintStage::SpoolAttributes, reply, |reply| {
         let values = reply.attributes()?;
@@ -180,7 +166,7 @@ fn parse_attributes(reply: Reply, codec: StrictCodec) -> Result<SpoolAttributes,
             format: values.text(90, codec)?,
             available_bytes: unsigned(125)?,
             job_ccsid: unsigned(334)?.filter(|&ccsid| ccsid != 0),
-            unknown: values.unknown_spool_attributes()?,
+            unknown: values.other_attributes(&wire::SPOOL_DETAILS)?,
         })
     })
 }
@@ -256,6 +242,9 @@ impl PrintOperation<'_> {
     ) -> Result<(), PrintFailure> {
         let stage = PrintStage::SpoolOpen;
         let (reply, within_budget) = self.spool_exchange(open, remaining).await?;
+        if reply.code() > 33 {
+            return Err(unexpected_return_code(stage, reply));
+        }
         if reply.code() != 0 {
             return Err(host_error(stage, reply));
         }
@@ -278,7 +267,7 @@ impl PrintOperation<'_> {
         let options = progress.options;
         let (reply, within_budget) = self.spool_exchange(attrs, &mut progress.remaining).await?;
         let stage = PrintStage::SpoolAttributes;
-        self.check_known_code(&reply);
+        let reply = self.require_known_read_code(stage, reply)?;
         progress.attributes = Some(parse_attributes(
             ensure_budget(stage, reply, within_budget)?,
             codec,
@@ -297,7 +286,7 @@ impl PrintOperation<'_> {
             let (reply, within_budget) = self
                 .spool_exchange(request, &mut progress.remaining)
                 .await?;
-            self.check_known_code(&reply);
+            let reply = self.require_known_read_code(stage, reply)?;
             let reply = ensure_budget(stage, reply, within_budget)?;
             if reply.code() == 19 {
                 let parsed = reply.require_code_points(&[]);
@@ -363,11 +352,17 @@ impl PrintOperation<'_> {
         Ok((reply, within_budget))
     }
 
-    fn check_known_code(&mut self, reply: &Reply) {
+    fn require_known_read_code(
+        &mut self,
+        stage: PrintStage,
+        reply: Reply,
+    ) -> Result<Reply, PrintFailure> {
         // Codes outside the ACS terminal table cannot authorize reusing the conversation.
         if reply.code() > 33 {
             self.ready.framed.abort();
+            return Err(unexpected_return_code(stage, reply));
         }
+        Ok(reply)
     }
 
     async fn close_spool(&mut self, handle: &wire::SpoolHandle) -> SpoolCleanup {
@@ -392,7 +387,7 @@ impl PrintOperation<'_> {
                 Err(error) => SpoolCleanup::Unknown(Some(kind_error(stage, error, reply))),
             },
             1..=33 => SpoolCleanup::Failed(host_error(stage, reply)),
-            _ => SpoolCleanup::Unknown(Some(host_error(stage, reply))),
+            _ => SpoolCleanup::Unknown(Some(unexpected_return_code(stage, reply))),
         }
     }
 }

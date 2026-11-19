@@ -24,11 +24,12 @@
       AC: AC2, AC3, AC5
       検証: 開設・属性・読取り・閉鎖、受信0/18/19と不正、上限ちょうど・超過、予算と同じ期限、SCSと別予算・空・途中・未対応、両OS
       結果: Linux／Windowsネイティブ各917件、失敗・無視0、追加10件。独立点検2件修正、再点検0件。
-- [ ] T4: 応答待ちの取得、応答と削除を型付きの操作で提供する
+- [x] T4: 応答待ちの取得、応答と削除を型付きの操作で提供する
       対象: crates/hostserver/src/client/print/message.rs、spool/print_wire.rs、固定対向。D4・F4〜F5・F7
       依存: T1, T2, T3
       AC: AC4, AC5
       検証: 14と正のCP13、同一接続によるハンドル借用と一回の応答、強いIDの削除、拒否・取消・送達不明、両OS
+      結果: Linux／Windowsネイティブ各923件、失敗・無視0、追加6件。client featureのLinux doctest 71件。独立点検0件。
 - [ ] T5: 固定対向、Node.js無しのネイティブ実行と安全実機を整える
       対象: crates/hostserver/examples、tests、scripts、docs/reference、当workの証跡と親台帳。D5・F2〜F7
       依存: T1, T2, T3, T4

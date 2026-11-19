@@ -1,4 +1,5 @@
 //! Print bootstrap tests use an authenticated handoff fixture and an independent TCP counterpart.
+mod message;
 mod transfer;
 
 use super::*;

@@ -9,7 +9,7 @@ use ts5250_scs::model::ScsLimits;
 
 const HANDLE: &[u8] = b"CANARY123";
 
-fn id() -> SpoolId {
+pub(super) fn id() -> SpoolId {
     let name = |value| ObjectName::new(value).unwrap();
     SpoolId::new(
         name("QPRINT"),
@@ -23,7 +23,7 @@ fn id() -> SpoolId {
     .unwrap()
 }
 
-async fn bootstrap(peer: &mut TcpStream) {
+pub(super) async fn bootstrap(peer: &mut TcpStream) {
     request(peer, 1, 15).await;
     reply(peer, 1, 15, 0, 0, &[(8, &ccsid_payload(273))]).await;
     request(peer, 2, 14).await;
@@ -32,11 +32,17 @@ async fn bootstrap(peer: &mut TcpStream) {
     reply(peer, 3, 15, 0, 0, &[(8, &details())]).await;
 }
 
-async fn spool_reply(peer: &mut TcpStream, seq: u32, verb: u16, rc: u16, cps: &[(u16, &[u8])]) {
+pub(super) async fn spool_reply(
+    peer: &mut TcpStream,
+    seq: u32,
+    verb: u16,
+    rc: u16,
+    cps: &[(u16, &[u8])],
+) {
     reply_for(peer, seq, (1, verb), 0, rc, cps).await;
 }
 
-fn fixture_identity() -> Vec<u8> {
+pub(super) fn fixture_identity() -> Vec<u8> {
     values(&[
         (104, 5, &encode_text("QPRINT")),
         (105, 3, &7_i32.to_be_bytes()),
@@ -415,7 +421,7 @@ async fn unknown_read_code_retires_conversation_even_with_known_handle() {
             .read_spooled_file(&id(), SpoolReadOptions::new(64, 8, 8).unwrap())
             .await;
         assert!(matches!(result.end(), SpoolTransferEnd::Failed(e)
-            if matches!(e.kind(), PrintFailureKind::HostRefused { return_code: 34 })));
+            if matches!(e.kind(), PrintFailureKind::UnexpectedReturnCode { return_code: 34 })));
         assert!(matches!(result.cleanup(), SpoolCleanup::Unknown(None)));
         assert!(print.metadata().is_none());
     };

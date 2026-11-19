@@ -77,6 +77,15 @@ pub(crate) struct RawSpoolAttribute {
     pub(crate) data: SecretBytes,
 }
 
+impl RawSpoolAttribute {
+    pub(crate) fn find(attributes: &[Self], id: u16) -> Option<(u16, &[u8])> {
+        attributes
+            .iter()
+            .find(|attribute| attribute.id == id)
+            .map(|attribute| (attribute.kind, attribute.data.expose()))
+    }
+}
+
 /// Optional values present in the NetPrint attribute reply.
 #[derive(Debug)]
 pub struct SpoolAttributes {
@@ -102,10 +111,7 @@ impl SpoolAttributes {
 
     /// Borrow the wire type and uninterpreted value of an extra validated attribute.
     pub fn expose_unknown_attribute(&self, id: u16) -> Option<(u16, &[u8])> {
-        self.unknown
-            .iter()
-            .find(|attribute| attribute.id == id)
-            .map(|attribute| (attribute.kind, attribute.data.expose()))
+        RawSpoolAttribute::find(&self.unknown, id)
     }
 
     pub const fn job_ccsid(&self) -> Option<u32> {

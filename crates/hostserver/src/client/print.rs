@@ -84,6 +84,7 @@ pub enum PrintFailureKind {
     Conversation(ClientError),
     InvalidResponse(Error),
     HostRefused { return_code: u16 },
+    UnexpectedReturnCode { return_code: u16 },
     WorkLimit,
 }
 
@@ -379,6 +380,33 @@ impl PrintOperation<'_> {
 }
 fn closed_error() -> ClientError {
     ClientError::new(super::ClientErrorKind::Closed, PHASE, Delivery::NotSent)
+}
+
+mod message;
+pub use message::{SpoolMutationOutcome, WaitingMessage};
+
+fn kind_error(stage: PrintStage, error: Error, reply: Reply) -> PrintFailure {
+    PrintFailure::terminal(stage, PrintFailureKind::InvalidResponse(error), reply)
+}
+
+fn host_error(stage: PrintStage, reply: Reply) -> PrintFailure {
+    PrintFailure::terminal(
+        stage,
+        PrintFailureKind::HostRefused {
+            return_code: reply.code(),
+        },
+        reply,
+    )
+}
+
+fn unexpected_return_code(stage: PrintStage, reply: Reply) -> PrintFailure {
+    PrintFailure::terminal(
+        stage,
+        PrintFailureKind::UnexpectedReturnCode {
+            return_code: reply.code(),
+        },
+        reply,
+    )
 }
 
 mod transfer;

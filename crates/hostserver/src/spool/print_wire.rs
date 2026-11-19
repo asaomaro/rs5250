@@ -23,9 +23,18 @@ const CP_ATTRIBUTE_IDS: u16 = 7;
 pub(crate) const CP_ATTRIBUTES: u16 = 8;
 pub(crate) const CP_DATA: u16 = 9;
 pub(crate) const CP_HANDLE: u16 = 12;
+pub(crate) const CP_MESSAGE_HANDLE: u16 = 13;
 pub(crate) const HOST_CCSID: u16 = 138;
 pub(crate) const NLV: u16 = 180;
 pub(crate) const SPOOL_DETAILS: [u16; 3] = [90, 125, 334];
+// The ACS attribute ID list is sent in ID order even when callers insert in another order (F4).
+const MESSAGE_DETAILS: [u16; 8] = [34, 110, 128, 129, 130, 142, 147, 159];
+pub(crate) const MESSAGE_TEXT: u16 = 128;
+pub(crate) const MESSAGE_REPLY: u16 = 130;
+pub(crate) const MESSAGE_TYPE: u16 = 142;
+pub(crate) const MESSAGE_ID: u16 = 147;
+pub(crate) const MESSAGE_SEVERITY: u16 = 159;
+pub(crate) const MAX_REPLY_BYTES: usize = 4096;
 pub(crate) const SERVER_DETAILS: [u16; 4] = [59, 60, 62, 141];
 
 type Result<T> = std::result::Result<T, Error>;
@@ -40,12 +49,21 @@ pub enum PrintStage {
     SpoolOpen,
     SpoolRead,
     SpoolClose,
+    SpoolMessage,
+    SpoolAnswer,
+    SpoolDelete,
 }
 impl PrintStage {
     const fn object(self) -> u16 {
         match self {
             Self::Ccsid | Self::Language | Self::ServerDetails => 8,
-            Self::SpoolAttributes | Self::SpoolOpen | Self::SpoolRead | Self::SpoolClose => 1,
+            Self::SpoolAttributes
+            | Self::SpoolOpen
+            | Self::SpoolRead
+            | Self::SpoolClose
+            | Self::SpoolMessage
+            | Self::SpoolAnswer
+            | Self::SpoolDelete => 1,
         }
     }
 
@@ -55,6 +73,9 @@ impl PrintStage {
             Self::SpoolOpen => 2,
             Self::SpoolRead => 3,
             Self::SpoolClose => 5,
+            Self::SpoolDelete => 10,
+            Self::SpoolMessage => 17,
+            Self::SpoolAnswer => 18,
             Self::Language => 14,
         }
     }
@@ -284,21 +305,90 @@ pub(crate) fn request_spool_open(
     )
 }
 
+fn opaque_handle(reply: &Reply, id: u16) -> Result<SecretBytes> {
+    let source = reply
+        .code_point(id)
+        .ok_or_else(|| fixed_error(E::MissingParameter))?;
+    if !(1..=64).contains(&source.len()) {
+        return Err(fixed_error(E::InvalidLength));
+    }
+    let mut handle = reserved(source.len())?;
+    handle.copy_from_slice(source);
+    Ok(SecretBytes::new(std::mem::take(&mut *handle)))
+}
+
 pub(crate) struct SpoolHandle(SecretBytes);
 impl SpoolHandle {
     /// Accept only the required opaque code point. The host owns the handle's contents.
     pub(crate) fn from_reply(reply: &Reply) -> Result<Self> {
         reply.require_code_points(&[CP_HANDLE])?;
-        let source = reply
-            .code_point(CP_HANDLE)
-            .ok_or_else(|| fixed_error(E::MissingParameter))?;
-        if !(1..=64).contains(&source.len()) {
-            return Err(fixed_error(E::InvalidLength));
-        }
-        let mut handle = reserved(source.len())?;
-        handle.copy_from_slice(source);
-        Ok(Self(SecretBytes::new(std::mem::take(&mut *handle))))
+        opaque_handle(reply, CP_HANDLE).map(Self)
     }
+}
+
+pub(crate) struct MessageHandle(SecretBytes);
+impl MessageHandle {
+    pub(crate) fn from_reply(reply: &Reply) -> Result<Self> {
+        opaque_handle(reply, CP_MESSAGE_HANDLE).map(Self)
+    }
+}
+
+pub(crate) fn request_spool_message(
+    limits: WireLimits,
+    codec: StrictCodec,
+    id: &SpoolId,
+) -> Result<Request> {
+    let identity = spool_id(codec, id)?;
+    let ids = id_list(&MESSAGE_DETAILS)?;
+    request(
+        PrintStage::SpoolMessage,
+        &[(CP_ID, &identity), (CP_ATTRIBUTE_IDS, &ids)],
+        limits,
+    )
+}
+
+pub(crate) fn request_spool_answer(
+    limits: WireLimits,
+    codec: StrictCodec,
+    handle: &MessageHandle,
+    text: &str,
+) -> Result<Request> {
+    if text.len() > MAX_REPLY_BYTES * 4 {
+        return Err(fixed_error(E::InvalidLength));
+    }
+    let mut value = Zeroizing::new(String::new());
+    value
+        .try_reserve_exact(text.len())
+        .map_err(|_| fixed_error(E::AllocationFailed))?;
+    value.push_str(text);
+    // ACS NPAttrString keeps quoted replies verbatim and uppercases ASCII letters otherwise (F4).
+    if !value.starts_with('"') {
+        value.make_ascii_uppercase();
+    }
+    let len = codec
+        .encoded_len(&value)
+        .map_err(|_| fixed_error(E::InvalidField))?;
+    if len > MAX_REPLY_BYTES {
+        return Err(fixed_error(E::InvalidLength));
+    }
+    let payload = attributes(&[(MESSAGE_REPLY, AttrValue::Text(&value))], Some(codec))?;
+    request(
+        PrintStage::SpoolAnswer,
+        &[
+            (CP_MESSAGE_HANDLE, handle.0.expose()),
+            (CP_ATTRIBUTES, &payload),
+        ],
+        limits,
+    )
+}
+
+pub(crate) fn request_spool_delete(
+    limits: WireLimits,
+    codec: StrictCodec,
+    id: &SpoolId,
+) -> Result<Request> {
+    let identity = spool_id(codec, id)?;
+    request(PrintStage::SpoolDelete, &[(CP_ID, &identity)], limits)
 }
 
 /// Keep a complete CP9 reply within the lowered ceiling of the authenticated transport.
@@ -490,11 +580,11 @@ impl<'a> Attributes<'a> {
     }
 
     /// Preserve the secret wire bytes of unrecognized spool metadata after range validation.
-    pub(crate) fn unknown_spool_attributes(&self) -> Result<Vec<RawSpoolAttribute>> {
+    pub(crate) fn other_attributes(&self, known: &[u16]) -> Result<Vec<RawSpoolAttribute>> {
         let extras = self
             .fields
             .iter()
-            .filter(|field| !SPOOL_DETAILS.contains(&field.id));
+            .filter(|field| !known.contains(&field.id));
         let mut attributes = Vec::new();
         attributes
             .try_reserve_exact(extras.clone().count())
