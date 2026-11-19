@@ -1,0 +1,24 @@
+{
+  "scope": "base, hostserver and tn5250 all targets; both client features",
+  "runtime": [
+    "linux",
+    "windows_msvc"
+  ],
+  "tests": [
+    {
+      "platform": "linux",
+      "binaries": 94,
+      "passed": 1270,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "platform": "windows",
+      "binaries": 94,
+      "passed": 1270,
+      "failed": 0,
+      "ignored": 0
+    }
+  ],
+  "build_and_clippy": 0
+}

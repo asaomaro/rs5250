@@ -13,3 +13,16 @@ EORを宣言長に加えない、sense後も処理する、最大返信サイズ
 LinuxおよびWindowsネイティブMSVCのTN5250全ターゲットで377件（各27バイナリー）が通過し、失敗・ignoredは0件です。各OSのexamplesビルドとClippy、Linuxのfmtも通過しました。
 
 同一受信batchのGDSがモード撤回通知より先に届く条件を、EOR有無の両方で確認しました。通知がイベント上限を超えた場合はbatchを破棄して終端します。READ待機のAIDと即時送信、無関係な返信、実際のREADによる解放、CLEARと同じ生AIDを含むホスト復元を区別しました。合成テストで、モード遷移通知を外す、復元へ操作IDを引き継ぐ、READと送信effectの対応を失う変異を検出し、元のソースと合格を確認しました。`verification/t2-mutations.json` を参照してください。
+
+## T3. DNSと直接TCP/TLS
+
+Linuxの初回3クレート回帰は1,270件が合格しました。静的検査はDNS設定を格納した `Endpoint` のサイズ差で停止したため、クローン可能な準備済みDNS設定を共有参照へ変え、最終構成を再検証しました。
+
+```text
+error: large size difference between variants
+  --> crates/tn5250/src/session/transport.rs:181:1
+```
+
+共有参照を使う最終構成で、LinuxとWindowsネイティブMSVCの3クレート、両client feature、全94バイナリーの1,270件ずつが通過しました。失敗・ignoredは0件。examplesビルド、両OSのClippyとLinuxのfmtも通過です。両OSで通常構成のコンパイルを確認し、Linuxで通常構成からI/O依存を要求しないことを `cargo tree` で確認しました。
+
+合成UDP/TCP DNSは取消・期限・タスクと実ソケットの回収、表示側の合成TLSは信頼鎖と接続名、TCP半閉鎖、接続候補の境界を試験しました。TCP/TLSで成功する送信の後始末と、試験用の容量が限られたストリームでの部分送信・取消を確認しました。証明書の照合名を書き換える、期限後の成功を通す変異を検出し、実装を戻して成功を確認しました。`verification/t3-native.json` と `verification/t3-mutations.json` を参照してください。

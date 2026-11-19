@@ -4304,6 +4304,10 @@ checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
 [[package]]
 name = "ts5250-base"
 version = "0.1.0"
+dependencies = [
+ "hickory-resolver",
+ "tokio",
+]
 
 [[package]]
 name = "ts5250-desktop"
@@ -4330,7 +4334,6 @@ version = "0.1.0"
 dependencies = [
  "des",
  "getrandom 0.4.3",
- "hickory-resolver",
  "hmac",
  "pbkdf2",
  "quick-xml",
@@ -4341,6 +4344,7 @@ dependencies = [
  "sha2 0.11.1",
  "tokio",
  "tokio-rustls",
+ "ts5250-base",
  "ts5250-ebcdic",
  "zeroize",
 ]
@@ -4372,9 +4376,12 @@ dependencies = [
 name = "ts5250-tn5250"
 version = "0.1.0"
 dependencies = [
+ "rustls",
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "tokio",
+ "tokio-rustls",
  "ts5250-base",
  "ts5250-ebcdic",
 ]

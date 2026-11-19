@@ -18,7 +18,7 @@
       対象: `crates/tn5250/src/telnet/engine.rs`、`datastream/{input,apply,effects,reply}.rs` — research F5、design「表示への適用と送信の順序」、D1
       依存: T1
       AC: AC1, AC3, AC4
-- [ ] T3: 両クライアントで使う有界DNSの共有と、表示用TCP/TLSの設定・期限・取消・結果を構築する
+- [x] T3: 両クライアントで使う有界DNSの共有と、表示用TCP/TLSの設定・期限・取消・結果を構築する
       対象: `crates/base/src/` の明示feature、`crates/hostserver/src/client/dns.rs`、新規 `crates/tn5250/src/session/` の接続設定と通信路、関係する `Cargo.toml` — research F1/F6、architecture「所有と依存関係」
       依存: なし
       AC: AC2, AC4, AC5

@@ -6,6 +6,8 @@ pub mod limits;
 pub mod model;
 pub mod protocol;
 pub mod screen;
+#[cfg(feature = "client")]
+pub mod session;
 pub mod telnet;
 pub mod terminal_type;
 pub mod text;

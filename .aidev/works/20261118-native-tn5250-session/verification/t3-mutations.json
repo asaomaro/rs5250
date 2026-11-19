@@ -1,0 +1,14 @@
+[
+  {
+    "mutation": "replace_verification_name",
+    "exit": 101,
+    "regression_failed": true,
+    "restored": true
+  },
+  {
+    "mutation": "accept_late_ready_value",
+    "exit": 101,
+    "regression_failed": true,
+    "restored": true
+  }
+]

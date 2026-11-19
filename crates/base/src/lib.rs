@@ -1,9 +1,11 @@
-//! 共通のエラー語彙とI/Oを持たない処理。protocolやGUIへの依存を置かない。
+//! 共通のエラーと純粋処理。明示featureでnative client共通の名前解決を提供する。
 pub mod csv;
 pub mod device_env;
 pub mod errors;
 pub mod evidence_fonts;
 pub mod identifier;
 pub mod log;
+#[cfg(feature = "native-dns")]
+pub mod native_dns;
 pub mod sql;
 pub mod width;

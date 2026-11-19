@@ -18,21 +18,7 @@ impl Host {
     /// Reject URL, port, whitespace and ambiguous DNS label forms before resolver preparation.
     pub fn new(value: &str) -> Result<Self, ClientError> {
         let ip = value.parse::<IpAddr>().ok();
-        let dns = value.strip_suffix('.').unwrap_or(value);
-        if value.is_empty()
-            || value.len() > 253
-            || !value.is_ascii()
-            || (ip.is_none()
-                && !dns.split('.').all(|label| {
-                    !label.is_empty()
-                        && label.len() <= 63
-                        && label.as_bytes()[0].is_ascii_alphanumeric()
-                        && label.as_bytes()[label.len() - 1].is_ascii_alphanumeric()
-                        && label
-                            .bytes()
-                            .all(|b| b.is_ascii_alphanumeric() || b == b'-')
-                }))
-        {
+        if ip.is_none() && !ts5250_base::native_dns::valid_ascii_dns_name(value) {
             return Err(invalid());
         }
         Ok(Self {
@@ -294,6 +280,10 @@ fn entropy_with(
 #[derive(Clone, Copy)]
 pub(crate) struct Deadline(tokio::time::Instant);
 impl Deadline {
+    /// Share the already-constrained absolute deadline with the resolver.
+    pub(crate) fn instant(self) -> tokio::time::Instant {
+        self.0
+    }
     /// Start at operation admission, including explicit caller Database deadlines; Client preparation does not start a clock.
     pub(crate) fn after(duration: Duration) -> Self {
         Self(tokio::time::Instant::now() + duration)
