@@ -211,3 +211,6 @@ mod spool_peer;
 
 #[path = "program_probe/ifs_peer.rs"]
 mod ifs_peer;
+
+#[path = "program_probe/data_queue_peer.rs"]
+mod data_queue_peer;

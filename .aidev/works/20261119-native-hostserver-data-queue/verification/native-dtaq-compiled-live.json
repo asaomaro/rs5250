@@ -1,0 +1,15 @@
+{
+  "scenario": "data_queue",
+  "scope": "Job-local absence attributes and immediate nonconsuming peek",
+  "node_tools_unavailable": true,
+  "native_processes": {
+    "linux": 2,
+    "windows": 2
+  },
+  "completed_steps_per_process": [
+    "data_queue_open",
+    "absent_attributes",
+    "absent_peek",
+    "data_queue_closed"
+  ]
+}

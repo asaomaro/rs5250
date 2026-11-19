@@ -602,5 +602,63 @@ class IfsContract(unittest.TestCase):
         self.assertNotIn("FIXTURE_CANARY", json.dumps(result))
 
 
+class DataQueueContract(unittest.TestCase):
+    SCENARIO = "data_queue"
+    STEPS = ["data_queue_open", "absent_attributes", "absent_peek", "data_queue_closed"]
+    ENVIRONMENT = {**ENV, "VERIFY_DATA_QUEUE_NAME": "DQCANARY", "VERIFY_DATA_QUEUE_CCSID": "273"}
+
+    def test_target_port_and_system_ccsid_are_explicit_and_target_is_protected(self):
+        selected = options("--scenario", self.SCENARIO, "--data-queue-port", "8472")
+        _, serialized, protected = live.request(selected, self.ENVIRONMENT)
+        value = json.loads(serialized)
+        self.assertEqual(value["data_queue_name"], list(b"DQCANARY"))
+        self.assertEqual(value["data_queue_ccsid"], 273)
+        self.assertEqual(value["config"]["ports"], {"data_queue": 8472})
+        self.assertIn("DQCANARY", protected)
+        _, other, _ = live.request(options(), self.ENVIRONMENT)
+        self.assertNotIn("data_queue_name", json.loads(other))
+        self.assertNotIn("data_queue_ccsid", json.loads(other))
+
+    def test_incomplete_or_invalid_target_stops_before_launch(self):
+        selected = options("--scenario", self.SCENARIO)
+        for key, value in (
+            ("VERIFY_DATA_QUEUE_NAME", None), ("VERIFY_DATA_QUEUE_NAME", "LIB/DQ"),
+            ("VERIFY_DATA_QUEUE_NAME", "dqcanary"), ("VERIFY_DATA_QUEUE_NAME", "1DQ"),
+            ("VERIFY_DATA_QUEUE_NAME", "TOOLONGNAME"),
+            ("VERIFY_DATA_QUEUE_CCSID", None), ("VERIFY_DATA_QUEUE_CCSID", "0"),
+            ("VERIFY_DATA_QUEUE_CCSID", "273 "), ("VERIFY_DATA_QUEUE_CCSID", "65535"),
+        ):
+            with self.subTest(key=key, value=value):
+                launch = mock.Mock()
+                with self.assertRaisesRegex(live.ConfigurationError, "invalid_configuration"):
+                    live.run(selected, {**self.ENVIRONMENT, key: value}, executor=launch)
+                launch.assert_not_called()
+
+    def test_stage_prefix_schema_rejects_extra_values_and_stops_on_a_failure(self):
+        ok = {"version": 1, "scenario": self.SCENARIO, "ok": True,
+              "steps": self.STEPS, "failure": None}
+        failure = {**ok, "ok": False, "steps": self.STEPS[:1],
+                   "failure": {"step": "absent_attributes", "kind": "absence_unconfirmed"}}
+        self.assertTrue(live.checked_run(raw_receipt(ok), self.SCENARIO, set())["ok"])
+        for invalid in (
+            {**ok, "steps": self.STEPS[:-1]},
+            {**ok, "steps": [*self.STEPS, "extra"]},
+            {**ok, "body": "DQCANARY"},
+            {**failure, "failure": {"step": "absent_peek", "kind": "absence_unconfirmed"}},
+            {**failure, "failure": {"step": "absent_attributes", "kind": "DQCANARY"}},
+        ):
+            receipt = live.checked_run(raw_receipt(invalid), self.SCENARIO, {b"DQCANARY"})
+            self.assertFalse(receipt["ok"])
+            self.assertIsNone(receipt["receipt"])
+            self.assertNotIn("DQCANARY", json.dumps(receipt))
+        launch = mock.Mock(side_effect=(raw_receipt(ok), raw_receipt(failure)))
+        result = live.run(options("--scenario", self.SCENARIO, "--repeat", "3"),
+                          self.ENVIRONMENT, executor=launch)
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["completed_runs"], 2)
+        self.assertEqual(launch.call_count, 2)
+        self.assertNotIn("DQCANARY", json.dumps(result))
+
+
 if __name__ == "__main__":
     unittest.main()

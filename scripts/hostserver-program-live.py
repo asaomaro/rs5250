@@ -18,7 +18,7 @@ def parser():
     """CLI has one trusted native binary, fixed scenarios and an explicit credential provider."""
     p = Parser(prog="hostserver-program-live.py", description=__doc__)
     p.add_argument("--binary", required=True, type=Path)
-    p.add_argument("--scenario", required=True, choices=("read_only", "queue", "lists", "spool", "ifs"))
+    p.add_argument("--scenario", required=True, choices=("read_only", "queue", "lists", "spool", "ifs", "data_queue"))
     p.add_argument("--security", required=True, choices=("plaintext", "tls"))
     p.add_argument("--env-prefix", default="VERIFY")
     p.add_argument("--repeat", type=int, default=2)
@@ -29,6 +29,7 @@ def parser():
     p.add_argument("--command-port", type=int)
     p.add_argument("--print-port", type=int)
     p.add_argument("--file-port", type=int)
+    p.add_argument("--data-queue-port", type=int)
     p.add_argument("--ca-der", type=Path, action="append", default=[])
     return p
 
@@ -48,12 +49,24 @@ def ifs_fields(field):
     return {"ifs_fixture": list(fixture.encode("ascii")), "ifs_ccsid": int(ccsid)}, [fixture, *names]
 
 
+def data_queue_fields(field):
+    """Name only a queue in the job-local library, using an explicit system CCSID."""
+    name = field("DATA_QUEUE_NAME")
+    ccsid = field("DATA_QUEUE_CCSID")
+    if re.fullmatch(r"[A-Z$#@][A-Z0-9_$#@]{0,9}", name) is None:
+        raise ValueError()
+    if re.fullmatch(r"[0-9]{1,5}", ccsid) is None or not 1 <= int(ccsid) < 65535:
+        raise ValueError()
+    return {"data_queue_name": list(name.encode("ascii")), "data_queue_ccsid": int(ccsid)}, [name]
+
+
 def request(options, environment):
     ports = (
         ("signon", options.signon_port), ("command", options.command_port),
         ("print", options.print_port), ("file", options.file_port),
+        ("data_queue", options.data_queue_port),
     )
-    extra = ifs_fields if options.scenario == "ifs" else None
+    extra = {"ifs": ifs_fields, "data_queue": data_queue_fields}.get(options.scenario)
     return build_request(options, environment, ports, extra=extra)
 
 

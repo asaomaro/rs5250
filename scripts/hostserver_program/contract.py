@@ -1,6 +1,6 @@
 """Admit only the compiled native probe's fixed receipt, independently of its serializer.
 
-The owner is hostserver_program_probe/{scenario,queue,lists,spool}.rs and support/mod.rs
+The owner is hostserver_program_probe/{scenario,queue,lists,spool,ifs,data_queue}.rs and support/mod.rs
 (child05 T5). This intentionally has no generic native value or old Node JSON codec.
 """
 import json
@@ -364,21 +364,25 @@ IFS_FAILURES = (
 )
 
 
-def validate_ifs(value):
-    """File receipts use only the confirmed stage prefix and its fixed failure value."""
+DATA_QUEUE_STEPS = ("data_queue_open", "absent_attributes", "absent_peek", "data_queue_closed")
+DATA_QUEUE_FAILURES = ("unavailable", "absence_unconfirmed", "absence_unconfirmed", "local_close")
+
+
+def validate_stage_prefix(value, scenario, expected_steps, failures):
+    """Read-only receipts use only the confirmed stage prefix and its fixed failure value."""
     keys(value, ("version", "scenario", "ok", "steps", "failure"))
-    require(type(value["version"]) is int and value["version"] == 1 and value["scenario"] == "ifs")
+    require(type(value["version"]) is int and value["version"] == 1 and value["scenario"] == scenario)
     boolean(value["ok"])
     steps = value["steps"]
-    require(type(steps) is list and steps == list(IFS_STEPS[:len(steps)]))
-    if len(steps) == len(IFS_STEPS):
+    require(type(steps) is list and steps == list(expected_steps[:len(steps)]))
+    if len(steps) == len(expected_steps):
         require(value["ok"] and value["failure"] is None)
         return value
     require(not value["ok"])
     failure = value["failure"]
     keys(failure, ("step", "kind"))
-    require(failure["step"] == IFS_STEPS[len(steps)])
-    require(failure["kind"] == IFS_FAILURES[len(steps)])
+    require(failure["step"] == expected_steps[len(steps)])
+    require(failure["kind"] == failures[len(steps)])
     return value
 
 
@@ -391,7 +395,9 @@ def decode(raw, scenario):
         if scenario == "spool":
             return validate_spool(value)
         if scenario == "ifs":
-            return validate_ifs(value)
+            return validate_stage_prefix(value, scenario, IFS_STEPS, IFS_FAILURES)
+        if scenario == "data_queue":
+            return validate_stage_prefix(value, scenario, DATA_QUEUE_STEPS, DATA_QUEUE_FAILURES)
         return validate(value, scenario)
     except (ValueError, TypeError, KeyError, RecursionError):
         raise InvalidReceipt("invalid_receipt") from None

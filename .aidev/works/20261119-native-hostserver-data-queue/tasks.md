@@ -36,8 +36,9 @@
       検証: 全テンプレートと権限・説明の事前検査、0xf000、既知拒否、偽肯定・期限・通信断、消去対象を明示、再送無し、両OS。
       結果: Linux／Windowsネイティブ各1003件、失敗・無視0、追加6件。固定対向で全変更と効果不明、独立点検0件。新規実機の変更は未確認。
 
-- [ ] T5: ビルド済み公開検証入口と両OSの読み取り専用実機を整える
+- [x] T5: ビルド済み公開検証入口と両OSの読み取り専用実機を整える
       対象: `crates/hostserver/examples/hostserver_program_probe`、`crates/hostserver/tests/program_probe`、`scripts/hostserver-program-live.py`、`scripts/hostserver_program/contract.py`、`docs/reference`、検証証跡と親台帳。D5・F1〜F5。
       依存: T1, T2, T3, T4
       AC: AC1, AC2, AC3, AC4, AC5, AC6
       検証: Node.js無しのLinuxとWindowsネイティブ、新規各2回の不在属性・同じ接続で非消費peek・ローカル終了。閉じた入出力、失敗後の反復停止、実機未確認範囲と合成結果。
+      結果: Linux／Windowsネイティブ各1005件、失敗・無視0、追加2件、Python契約各31件。Node.js無しの新規実機各2回、独立点検0件。

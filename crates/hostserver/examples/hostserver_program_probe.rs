@@ -16,6 +16,8 @@ use ts5250_hostserver::{
     client::{Client, ClientConfig, CommandClient, CommandOptions},
     handshake::Service,
 };
+#[path = "hostserver_program_probe/data_queue.rs"]
+mod data_queue;
 #[path = "hostserver_program_probe/ifs.rs"]
 mod ifs;
 #[path = "hostserver_program_probe/lists.rs"]
@@ -26,8 +28,8 @@ mod scenario;
 mod spool;
 mod support;
 use support::{Configuration, Sensitive, Unsigned, names};
-names!(Field {Version=>"version",Config=>"config",Scenario=>"scenario",User=>"user",Password=>"password",Factor=>"factor",Timeout=>"operation_timeout_ms",IfsFixture=>"ifs_fixture",IfsCcsid=>"ifs_ccsid"});
-names!(Scenario {ReadOnly=>"read_only",Queue=>"queue",Lists=>"lists",Spool=>"spool",Ifs=>"ifs"});
+names!(Field {Version=>"version",Config=>"config",Scenario=>"scenario",User=>"user",Password=>"password",Factor=>"factor",Timeout=>"operation_timeout_ms",IfsFixture=>"ifs_fixture",IfsCcsid=>"ifs_ccsid",DataQueueName=>"data_queue_name",DataQueueCcsid=>"data_queue_ccsid"});
+names!(Scenario {ReadOnly=>"read_only",Queue=>"queue",Lists=>"lists",Spool=>"spool",Ifs=>"ifs",DataQueue=>"data_queue"});
 const IO_ERROR: &[u8] = b"hostserver_program_probe: local I/O failure\n";
 const ARG_ERROR: &[u8] = b"hostserver_program_probe: invalid arguments\n";
 struct Request {
@@ -39,6 +41,8 @@ struct Request {
     timeout: u32,
     ifs_fixture: Option<Sensitive<u8>>,
     ifs_ccsid: Option<u16>,
+    data_queue_name: Option<Sensitive<u8>>,
+    data_queue_ccsid: Option<u16>,
 }
 impl<'de> Deserialize<'de> for Request {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
@@ -59,7 +63,11 @@ impl<'de> Deserialize<'de> for Request {
                     mut timeout,
                     mut ifs_fixture,
                     mut ifs_ccsid,
-                ) = (None, None, None, None, None, None, None, None, None);
+                    mut data_queue_name,
+                    mut data_queue_ccsid,
+                ) = (
+                    None, None, None, None, None, None, None, None, None, None, None,
+                );
                 let mut bits = 0;
                 while let Some(field) = map.next_key::<Field>()? {
                     support::mark_seen(&mut bits, field as u32)?;
@@ -73,6 +81,10 @@ impl<'de> Deserialize<'de> for Request {
                         Field::Timeout => timeout = Some(map.next_value::<Unsigned<u32>>()?.0),
                         Field::IfsFixture => ifs_fixture = Some(map.next_value()?),
                         Field::IfsCcsid => ifs_ccsid = Some(map.next_value::<Unsigned<u16>>()?.0),
+                        Field::DataQueueName => data_queue_name = Some(map.next_value()?),
+                        Field::DataQueueCcsid => {
+                            data_queue_ccsid = Some(map.next_value::<Unsigned<u16>>()?.0)
+                        }
                     }
                 }
                 if support::required(version)? != 1 {
@@ -90,6 +102,13 @@ impl<'de> Deserialize<'de> for Request {
                 } else if ifs_fixture.is_some() || ifs_ccsid.is_some() {
                     return Err(de::Error::custom("unexpected fixture"));
                 }
+                if matches!(scenario, Scenario::DataQueue) {
+                    if data_queue_name.is_none() || data_queue_ccsid.is_none() {
+                        return Err(de::Error::custom("incomplete data queue target"));
+                    }
+                } else if data_queue_name.is_some() || data_queue_ccsid.is_some() {
+                    return Err(de::Error::custom("unexpected data queue target"));
+                }
                 Ok(Request {
                     scenario,
                     config: support::required(config)?,
@@ -99,6 +118,8 @@ impl<'de> Deserialize<'de> for Request {
                     timeout,
                     ifs_fixture,
                     ifs_ccsid,
+                    data_queue_name,
+                    data_queue_ccsid,
                 })
             }
         }
@@ -111,6 +132,7 @@ enum Plan {
     Lists(lists::Requests),
     Spool(spool::Requests),
     Ifs(ifs::Requests),
+    DataQueue(data_queue::Requests),
 }
 struct Admitted {
     scenario: Scenario,
@@ -180,6 +202,14 @@ fn admit(bytes: &[u8]) -> Result<Admitted, ()> {
             )?),
             ifs::RECEIPT_CAP,
         ),
+        Scenario::DataQueue => (
+            Plan::DataQueue(data_queue::Requests::new(
+                &request.data_queue_name.ok_or(())?.0,
+                request.data_queue_ccsid.ok_or(())?,
+                timeout,
+            )?),
+            data_queue::RECEIPT_CAP,
+        ),
     };
     let output = support::reserve_output(maximum)?;
     Ok(Admitted {
@@ -208,6 +238,9 @@ async fn execute(
     if let Plan::Ifs(requests) = plan {
         return ifs::run(client, credentials, factor, requests).await;
     }
+    if let Plan::DataQueue(requests) = plan {
+        return data_queue::run(client, credentials, factor, requests).await;
+    }
     let connection = match client.connect(Service::Command, credentials, factor).await {
         Ok(connection) => connection,
         Err(error) => return (early_failure(scenario, support::failure(error)), 1),
@@ -221,7 +254,7 @@ async fn execute(
         Plan::Queue => scenario::run_queue(command).await,
         Plan::Lists(requests) => lists::run(command, requests).await,
         Plan::Spool(requests) => spool::run(client, command, requests).await,
-        Plan::Ifs(_) => unreachable!("File uses its own service"),
+        Plan::Ifs(_) | Plan::DataQueue(_) => unreachable!("these scenarios use dedicated services"),
     }
 }
 /// Opening failures use the selected closed scenario, without pretending any object was created.
@@ -232,6 +265,7 @@ fn early_failure(scenario: Scenario, failure: Value) -> Value {
         Scenario::Lists => lists::early_failure(failure),
         Scenario::Spool => spool::early_failure(),
         Scenario::Ifs => ifs::early_failure(),
+        Scenario::DataQueue => data_queue::early_failure(),
     }
 }
 /// Only admitted requests may construct the caller-owned runtime; no intermediate receipt is published.
@@ -304,6 +338,8 @@ fn self_check(writer: impl Write, mut diagnostic: impl Write) -> u8 {
             Duration::from_secs(10),
         )
         .map_err(|_| ts5250_hostserver::program::error::ErrorKind::InvalidLimit)?;
+        data_queue::Requests::new(b"VERIFYDQ", 273, Duration::from_secs(10))
+            .map_err(|_| ts5250_hostserver::program::error::ErrorKind::InvalidLimit)?;
         fixtures.self_check()
     });
     let document = match result {
