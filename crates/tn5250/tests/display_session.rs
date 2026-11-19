@@ -11,7 +11,7 @@ use ts5250_tn5250::{
     aid_keys::AidKey,
     datastream::{
         DisplayConfig,
-        input::{ChoiceAction, InputAction, InputKey},
+        input::{ChoiceAction, InputAction, InputKey, ScrollbarTarget},
     },
     protocol::gds::{RecordOptions, build_record, parse_record},
     screen::{
@@ -260,7 +260,7 @@ async fn public_choice_actions_read_and_restore_the_display_that_exposed_the_ind
 }
 
 #[tokio::test]
-async fn public_scrollbar_click_uses_the_generation_that_exposed_the_bar() {
+async fn public_scrollbar_uses_one_display_generation_and_restores_signed_read() {
     let (mut session, mut peer) = open(options()).await;
     negotiate(&mut peer).await;
     let (old, _) = ready(&session).await;
@@ -269,14 +269,14 @@ async fn public_scrollbar_click_uses_the_generation_that_exposed_the_bar() {
         3,
         &[
             4, 0x11, 0, 8, 0x11, 5, 10, 0x15, 0, 15, 0xd9, 0x53, 0, 0, 0, 0, 1, 0x2c, 0, 0, 0, 100,
-            8,
+            8, 4, 0x52, 0, 8,
         ],
     )
     .await;
     let (version, _) = view(wait_for(&mut session.subscribe(), |state| {
         matches!(state, SessionState::Live { display: Some(display), .. } if display.screen.scrollbars().len() == 1)
     }).await);
-    let click = Interaction::Input(InputAction::ScrollbarClick { bar: 0, offset: 3 });
+    let click = Interaction::Input(InputAction::ScrollbarClick { bar: 0, offset: 1 });
     let stale = session.submit(old, click).unwrap();
     assert!(matches!(
         time::timeout(IO_TIMEOUT, stale.wait()).await.unwrap(),
@@ -287,6 +287,57 @@ async fn public_scrollbar_click_uses_the_generation_that_exposed_the_bar() {
         time::timeout(IO_TIMEOUT, current.wait()).await.unwrap(),
         CommandOutcome::Applied(_)
     ));
+    let reply = read_display_reply(&mut peer).await;
+    assert_eq!(
+        &parse_record(&reply).unwrap().data[2..],
+        &[0xf4, 0x11, 5, 11, 0, 0, 0, 8]
+    );
+
+    for (from, to, aid, amount) in [(3, 6, 0xf5, 192i32), (6, 5, 0xf4, -150i32)] {
+        send_display_command(&mut peer, 2, &[4, 0x11, 0, 8, 4, 0x52, 0, 8]).await;
+        let (version, display) = view(wait_for(&mut session.subscribe(), |state| {
+            matches!(state, SessionState::Live { display: Some(display), .. } if !display.status.locked)
+        }).await);
+        assert_eq!(display.screen.scrollbars()[0].thumb_offset, from as u8);
+        let moved = session
+            .submit(
+                version,
+                Interaction::Input(InputAction::ScrollbarDrag {
+                    target: ScrollbarTarget::Standalone(0),
+                    from,
+                    to,
+                }),
+            )
+            .unwrap();
+        assert!(matches!(
+            time::timeout(IO_TIMEOUT, moved.wait()).await.unwrap(),
+            CommandOutcome::Applied(_)
+        ));
+        let reply = read_display_reply(&mut peer).await;
+        let data = parse_record(&reply).unwrap().data;
+        assert_eq!(&data[2..6], &[aid, 0x11, 5, 11]);
+        assert_eq!(&data[6..], &amount.to_be_bytes());
+    }
+
+    send_display_command(&mut peer, 2, &[4, 2]).await;
+    let raw = read_display_reply(&mut peer).await;
+    let restore = parse_record(&raw).unwrap().data;
+    assert!(restore.starts_with(&[4, 0x12]));
+    send_display_command(&mut peer, 2, &[4, 0x40]).await;
+    wait_for(&mut session.subscribe(), |state| {
+        matches!(state, SessionState::Live { display: Some(display), .. } if display.screen.scrollbars().is_empty())
+    }).await;
+    send_display_command(&mut peer, 2, restore).await;
+    let (_, restored) = view(wait_for(&mut session.subscribe(), |state| {
+        matches!(state, SessionState::Live { display: Some(display), .. } if display.screen.scrollbars().first().is_some_and(|bar| bar.thumb_offset == 5))
+    }).await);
+    assert_eq!(restored.screen.scrollbars()[0].first, 100);
+    send_display_command(&mut peer, 2, &[4, 0x83]).await;
+    let raw = read_display_reply(&mut peer).await;
+    assert_eq!(
+        &parse_record(&raw).unwrap().data[3..],
+        &[0x11, 5, 11, 0xff, 0xff, 0xff, 0x6a]
+    );
     session.close().await;
 }
 

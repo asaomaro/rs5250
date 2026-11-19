@@ -43,3 +43,10 @@ CHECK: ok
 FINDINGS: 0
 
 N5SFの閉じた形、合算予算、三系列の順序、現役と登録解除、SysReqと部分復帰の物理面を確認した。
+
+### T7 R1
+
+CHECK: ok
+FINDINGS: 0
+
+公開TCPと版、符号付き量、保存復帰、Node.jsなしの再生の試験と利用文書を独立点検した。

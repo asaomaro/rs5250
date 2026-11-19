@@ -20,6 +20,7 @@ use ts5250_tn5250::{
         grid::{GridDirection, GridStroke},
         limits::ScreenLimits,
         model::PublicContent,
+        scrollbar::ScrollbarAxis,
     },
     session::{
         client::{CommandOutcome, DisplaySession, SessionState, SessionTiming},
@@ -56,12 +57,13 @@ async fn main() -> ExitCode {
 }
 
 async fn display() -> Option<()> {
-    // A glyph, a grid stroke, a window title, and a choice must survive the same network save.
+    // Text, grid, window, choice and scrollbar share the same network save.
     let body = [
         4, 0x11, 0, 8, 0x11, 1, 1, 0xc1, 0x15, 0, 0x12, 0xd9, 0x60, 1, 0x20, 0, 0x20, 0, 4, 8, 7,
         0, 0, 5, 5, 2, 0, 0x11, 5, 10, 0x15, 0, 17, 0xd9, 0x51, 0x80, 0, 0, 5, 20, 8, 0x10, 0x80,
         0, 0, 0, 0xe6, 0xc9, 0x11, 8, 14, 0x15, 0, 28, 0xd9, 0x50, 0, 0, 0, 0x11, 0xf0, 0, 0, 0, 0,
-        5, 1, 1, 0, 0, 0, 0, 8, 0x10, 0x40, 0, 0x80, 0xc4, 0xc2, 0xc3,
+        5, 1, 1, 0, 0, 0, 0, 8, 0x10, 0x40, 0, 0x80, 0xc4, 0xc2, 0xc3, 0x11, 15, 32, 0x15, 0, 15,
+        0xd9, 0x53, 0x80, 0, 0, 0, 1, 0x2c, 0, 0, 0, 16, 8,
     ];
     let display = build_record(3, &body, RecordOptions::default()).ok()?;
     let save = build_record(2, &[4, 2], RecordOptions::default()).ok()?;
@@ -176,6 +178,14 @@ async fn display() -> Option<()> {
             screen.cells()[choice.text_start].content,
             PublicContent::Glyph { ch: 'D', .. }
         )
+    {
+        return None;
+    }
+    let bar = screen.scrollbars().first()?;
+    if screen.scrollbars().len() != 1
+        || bar.axis != ScrollbarAxis::Horizontal
+        || bar.origin != 14 * 80 + 31
+        || (bar.first, bar.thumb_offset, bar.thumb_length) != (16, 3, 1)
     {
         return None;
     }

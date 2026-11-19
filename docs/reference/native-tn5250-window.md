@@ -18,4 +18,4 @@ cargo build -p ts5250-tn5250 --features client,printer --example replay_session_
 
 WindowsではネイティブRustで同じビルドを実行し、`target\debug\examples\replay_session_probe.exe --self-check` を使います。合成相手を使い、公開セッションが窓の否定応答を返した後に次のフレームを処理し、矢印入力を受け付け、罫線と窓の自己保存を往復させることを検証します。
 
-ACS原典、今回のCCSID 37・939の合成観測、移行元の実機観測を照合しました。今回のIBM iでの専用DSM発行は未確認です。拡張機能の申告、独立スクロールバー、Tauriでの窓の描画は後続の対象です。拡張選択欄の表示コアと公開入力は [TN5250拡張選択欄](native-tn5250-selection.md) を参照してください。
+ACS原典、今回のCCSID 37・939の合成観測、移行元の実機観測を照合しました。今回のIBM iでの専用DSM発行は未確認です。拡張機能の申告、Tauriでの窓の描画は後続の対象です。拡張選択欄の表示コアと公開入力は [TN5250拡張選択欄](native-tn5250-selection.md) を参照してください。独立バーとドラッグは [TN5250スクロールバー](native-tn5250-scrollbar.md) を参照してください。

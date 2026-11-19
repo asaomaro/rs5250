@@ -18,4 +18,4 @@ cargo build -p ts5250-tn5250 --features client,printer --example replay_session_
 
 WindowsではネイティブRustで同じテストとビルドを実行し、`target\debug\examples\replay_session_probe.exe --self-check` を使います。ループバック試験は公開セッションの選択操作を送り、標準欄、選択欄、標準欄の順で返るREADを保存の前後で比較します。再生試験では文字、罫線、窓、選択欄が同じ自己保存から復帰することを確認します。
 
-ACSとの照合はCCSID 37と939の合成記録です。IBM iの専用DSMでの確認、独立スクロールバーとドラッグ操作、拡張機能の申告、Tauri上の選択欄の操作は後続です。
+ACSとの照合はCCSID 37と939の合成記録です。IBM iの専用DSMでの確認、拡張機能の申告、Tauri上の選択欄の操作は後続です。独立バーとドラッグの公開入力は [TN5250スクロールバー](native-tn5250-scrollbar.md) を参照してください。

@@ -23,3 +23,7 @@ LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各554
 ## T6
 
 LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各558件、失敗とignored 0。LinuxのClippyも成功した。負の量とつまみ、独立・選択・標準の混成順、付属の登録解除と専用MDT、SysReqの同SBAと移動、領域内の物理保存と領域外の再描画の違いを確認した。借用段階の短縮・不正値・保持上限を試験した。混成順の復帰を抜く変異で回帰試験が失敗し、元へ戻すと通過した。独立・付属の保存の一時ガードを解除した。
+
+## T7
+
+LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各558件、失敗とignored 0。LinuxのClippyも成功した。公開TCPで版の拒否、クリック、連続ドラッグの正負量、N5SF復帰後の同じ4バイトを確認した。Node.jsをPATHから外した両OSの再生で罫線、窓、選択欄、独立横バーの復帰を確認した。結果はverification/t7-public-probe.json。
