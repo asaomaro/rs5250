@@ -19,3 +19,7 @@ LinuxとWindowsネイティブでTN5250 client・printerの全ターゲット各
 ## T5
 
 LinuxとWindowsネイティブでTN5250 client・printerの全ターゲット各642件、LinuxのClippyが通過した。追加5件で既定500msとネイティブ指定、期限と操作IDの照合、発火一回、二段階と座標、D9/55の定義解除、別AIDとClear Unit・SysReq、受理後の施錠とREADを確認した。再生セッションで仮想時刻を249msと251msへ進め、通常の100ms通信作業期限から独立した版公開と正確なワイヤ一回を確認した。F13のACS追加32件を記録した。
+
+## T6
+
+LinuxとWindowsネイティブでTN5250 client・printerの全ターゲット各647件、LinuxのClippyが通過した。追加5件で定義と二件のFCW 0x8Aを全・部分復帰し、マーカーの範囲、確定済み二段階AIDと一回のREAD、重複など十種の不正保存によるロールバック、古いタイマー・施錠中の操作の破棄、ローカルSysReqでの組の保持を確認した。F14のACS追加24件を記録した。

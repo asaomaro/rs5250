@@ -43,6 +43,7 @@ pub(super) fn open(trial: &mut Transaction, limits: &DisplayLimits) -> Result<()
             &mut trial.effects,
         )?;
     }
+    // The local overlay keeps the live definitions and the unfinished pair (programmable-mouse F14).
     trial.frame.mouse.delayed = None;
     let bytes = trial.frame.sysreq_arrays_bytes(limits)?;
     trial

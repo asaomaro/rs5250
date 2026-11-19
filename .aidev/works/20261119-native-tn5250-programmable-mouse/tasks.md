@@ -25,7 +25,7 @@
       依存: T2, T4
       AC: AC2, AC3, AC4, AC5
       検証: 既定とネイティブ指定の間隔、仮想時間、競合・取消・期限到達、切断、通常の通信Timeoutとの独立
-- [ ] T6: 保存・復帰とSysReqに定義とマーカーの寿命を接続する
+- [x] T6: 保存・復帰とSysReqに定義とマーカーの寿命を接続する
       対象: datastream/saved.rsの拡張、input/sysreq.rs、関連の状態検査
       依存: T1, T4, T5
       AC: AC1, AC3, AC4

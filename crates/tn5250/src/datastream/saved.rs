@@ -22,6 +22,7 @@ const CONTINUATION_ORPHANED: u16 = 0x0800;
 const INVALID: DisplayError = DisplayError::InvalidSavedPayload;
 
 mod grid;
+mod mouse;
 mod scrollbar;
 mod selection;
 mod window;
@@ -152,6 +153,7 @@ pub(super) struct Plan<'a> {
     ccsid: u32,
     selections: selection::SelectionPlan<'a>,
     scrollbars: scrollbar::ScrollbarPlan<'a>,
+    pointer: mouse::PointerPlan<'a>,
     grid: grid::GridPlan<'a>,
     windows: window::WindowPlan<'a>,
 }
@@ -184,6 +186,8 @@ pub(super) struct Decoded {
     grid: grid::DecodedGrids,
     windows: crate::screen::window::WindowSet,
     selections: super::selection::SelectionSet,
+    mouse: super::mouse::Mouse,
+    pointer_first: Option<usize>,
 }
 /// No dynamic wire diagnostic is constructed on malformed native bytes.
 struct Cursor<'a> {
@@ -454,6 +458,7 @@ pub(super) fn plan<'a>(
             | selection::FLAG
             | selection::HOST_AID_FLAG
             | scrollbar::FLAG
+            | mouse::FLAG
             | CONTINUATION_ORPHANED)
         != 0
     {
@@ -535,6 +540,8 @@ pub(super) fn plan<'a>(
         field_count + selections.fields(),
         ledger,
     )?;
+    let pointer =
+        mouse::PointerPlan::parse(&mut c, flags, geometry, region, field_count, pending_aid)?;
     if c.at != total {
         return Err(INVALID);
     }
@@ -549,6 +556,7 @@ pub(super) fn plan<'a>(
         ccsid: config.ccsid,
         selections,
         scrollbars,
+        pointer,
         grid,
         windows,
     })
@@ -586,6 +594,7 @@ pub(super) fn decode(
         .decode(plan.geometry, plan.ccsid, &mut fields, ledger)?;
     plan.scrollbars
         .decode(plan.geometry, &mut fields, &mut selections, ledger)?;
+    plan.pointer.decode_fields(&mut fields, ledger)?;
     Ok(Decoded {
         geometry: plan.geometry,
         region: plan.region,
@@ -595,6 +604,8 @@ pub(super) fn decode(
         grid: plan.grid.decode(plan.geometry, limits, ledger)?,
         windows: plan.windows.decode(limits, ledger)?,
         selections,
+        mouse: plan.pointer.mouse,
+        pointer_first: plan.pointer.first,
     })
 }
 /// Explicit ordinal encoding avoids binding persisted data to Rust's enum discriminants.
@@ -690,6 +701,8 @@ pub(super) fn encode(
     let windows_size = window::size(&frame.windows, limits)?;
     let selection_size = selection::size(frame, limits)?;
     let scrollbar_size = scrollbar::size(frame, limits)?;
+    let pointer = mouse::Encoding::prepare(frame, region, ledger)?;
+    let pointer_size = pointer.size(limits)?;
     let total = limits.checked_add(
         D::SavedBytes,
         size(region, frame.fields.len(), limits)?,
@@ -698,6 +711,7 @@ pub(super) fn encode(
     let total = limits.checked_add(D::SavedBytes, total, windows_size)?;
     let total = limits.checked_add(D::SavedBytes, total, selection_size)?;
     let total = limits.checked_add(D::SavedBytes, total, scrollbar_size)?;
+    let total = limits.checked_add(D::SavedBytes, total, pointer_size)?;
     ledger.screen.charge(
         R::Work,
         limits
@@ -737,6 +751,7 @@ pub(super) fn encode(
         | (u16::from(windows_size != 0) * window::FLAG)
         | (u16::from(selection_size != 0) * selection::FLAG)
         | (u16::from(scrollbar_size != 0) * scrollbar::FLAG)
+        | (u16::from(pointer_size != 0) * mouse::FLAG)
         | (u16::from(selection::is_host_aid(c.pending_aid)) * selection::HOST_AID_FLAG)
         | (u16::from(frame.continuation_orphaned) * CONTINUATION_ORPHANED);
     e.word(usize::from(flags))?;
@@ -762,6 +777,9 @@ pub(super) fn encode(
     window::emit(&frame.windows, &mut e)?;
     selection::emit(frame, &mut e)?;
     scrollbar::emit(frame, &mut e)?;
+    if pointer_size != 0 {
+        pointer.emit(frame, &mut e)?;
+    }
     e.finish()
 }
 /// Restore selected controls without importing live MC/latch/light/external-NLS state from the saved object.
@@ -785,9 +803,7 @@ pub(super) fn restore(
     // Even a full active save leaves inactive runtime cells untouched; resolve the actual interval before overwriting its context (D31/D33).
     super::text::translate(frame, config.ccsid, ledger)?;
     frame.resize_flat(decoded.geometry, decoded.fields.len(), limits, ledger)?;
-    frame.mouse.pair = None;
-    frame.mouse.delayed = None;
-    frame.mouse.marker = None;
+    frame.mouse = decoded.mouse;
     frame.windows = decoded.windows;
     ledger.set_windows(window_bytes);
     ledger.set_selections(selection_bytes);
@@ -814,6 +830,7 @@ pub(super) fn restore(
     c.ic = s.ic;
     c.message_row = s.message_row;
     c.set_pending_aid(s.pending_aid, None);
+    c.pending_aid_first = decoded.pointer_first;
     c.master_mdt |= s.master_mdt;
     c.pending_read = s.pending_read;
     c.read_pending = s.pending_read != 0;
