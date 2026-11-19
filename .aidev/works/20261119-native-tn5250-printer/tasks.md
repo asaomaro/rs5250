@@ -20,7 +20,7 @@ ACSの二つの合成経路の記録と、接続・取消について元版が�
       依存: T1
       AC: AC2, AC4
       検証: 分割・不完全末尾、既存decodeの回帰、分離したSPCC寿命、HPTの非復号、Debugと容量
-- [ ] T3: 同じTCP/TLSとTelnetでプリンター用の宣言・認証・起動・終端を結ぶ
+- [x] T3: 同じTCP/TLSとTelnetでプリンター用の宣言・認証・起動・終端を結ぶ
       対象: `crates/tn5250/src/printer/connection.rs`、`session/{transport,auth}.rs` の再利用、`terminal_type.rs` の printer declaration。research F1/F8/F9、architecture「所有と時系列」
       依存: T1, T2
       AC: AC1, AC2, AC3, AC4

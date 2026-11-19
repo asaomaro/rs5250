@@ -21,9 +21,9 @@ use tokio::{
 /// Startup, admitted work and local shutdown use independent monotonic budgets.
 #[derive(Debug, Clone, Copy)]
 pub struct SessionTiming {
-    startup: Duration,
-    work: Duration,
-    close: Duration,
+    pub(crate) startup: Duration,
+    pub(crate) work: Duration,
+    pub(crate) close: Duration,
 }
 impl SessionTiming {
     /// Reject durations that cannot represent a useful bounded operation.

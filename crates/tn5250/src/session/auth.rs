@@ -80,7 +80,7 @@ impl Authentication {
         }
     }
 
-    pub(super) fn into_wire(self) -> (AuthMode, Challenge) {
+    pub(crate) fn into_wire(self) -> (AuthMode, Challenge) {
         (
             AuthMode::Provider { user: self.user },
             Challenge {
@@ -92,14 +92,14 @@ impl Authentication {
     }
 }
 
-pub(super) struct Challenge {
+pub(crate) struct Challenge {
     kind: SubstituteKind,
     provider: Box<dyn AuthProvider>,
     requests: u8,
 }
 impl Challenge {
     /// Repeated NEW-ENVIRON requests cannot retain credentials indefinitely.
-    pub(super) async fn response(
+    pub(crate) async fn response(
         &mut self,
         seed: Option<[u8; 8]>,
     ) -> Result<AuthOutcome, AuthError> {
