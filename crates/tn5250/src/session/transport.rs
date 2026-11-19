@@ -18,7 +18,7 @@ use tokio::{
 use tokio_rustls::TlsConnector;
 use ts5250_base::native_dns::{DnsError, PreparedDns, valid_ascii_dns_name};
 
-use super::trace::{Recorder, TraceCapture, TraceEnd, TraceKind};
+use super::trace::{Recorder, TraceCapture, TraceEnd, TraceKind, TraceWriteOutcome};
 
 /// The stage where a connection stopped, independent of the address or OS message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -399,14 +399,23 @@ impl Transport {
             .ok_or(TransportError::local(phase, TransportFailure::Closed))?;
         let result = match stream.read(buffer).await {
             Ok(0) => TransportFailure::Eof,
-            Ok(length) => return Ok(length),
+            Ok(length) => {
+                if let Some(trace) = &self.trace {
+                    trace.record(TraceKind::Read { bytes: length });
+                }
+                return Ok(length);
+            }
             Err(error) if error.kind() == std::io::ErrorKind::UnexpectedEof => {
                 TransportFailure::Eof
             }
             Err(_) => TransportFailure::Io,
         };
         self.stream.take();
-        Err(TransportError::local(phase, result))
+        let error = TransportError::local(phase, result);
+        if let Some(trace) = &mut self.trace {
+            trace.end(TraceEnd::Failed(error));
+        }
+        Err(error)
     }
 
     /// Flush one frame. Any failure or drop after polling ends this stream's lifetime.
@@ -416,24 +425,31 @@ impl Transport {
             .stream
             .take()
             .ok_or(TransportError::local(phase, TransportFailure::Closed))?;
-        if Instant::now() >= deadline {
-            return Err(TransportError::local(phase, TransportFailure::Timeout));
-        }
-        run_until(
-            deadline,
-            TransportError::writing(TransportFailure::Timeout),
-            async {
-                stream
-                    .write_all(frame)
-                    .await
-                    .map_err(|_| TransportError::writing(TransportFailure::Io))?;
-                stream
-                    .flush()
-                    .await
-                    .map_err(|_| TransportError::writing(TransportFailure::Io))
-            },
-        )
-        .await?;
+        let write_trace = WriteTrace {
+            recorder: self.trace.as_mut(),
+            bytes: frame.len(),
+        };
+        let result = if Instant::now() >= deadline {
+            Err(TransportError::local(phase, TransportFailure::Timeout))
+        } else {
+            run_until(
+                deadline,
+                TransportError::writing(TransportFailure::Timeout),
+                async {
+                    stream
+                        .write_all(frame)
+                        .await
+                        .map_err(|_| TransportError::writing(TransportFailure::Io))?;
+                    stream
+                        .flush()
+                        .await
+                        .map_err(|_| TransportError::writing(TransportFailure::Io))
+                },
+            )
+            .await
+        };
+        write_trace.complete(result);
+        result?;
         self.stream = Some(stream);
         Ok(())
     }
@@ -444,7 +460,7 @@ impl Transport {
             return Ok(());
         };
         let phase = TransportPhase::Close;
-        run_until(
+        let result = run_until(
             deadline,
             TransportError::local(phase, TransportFailure::Timeout),
             async {
@@ -454,7 +470,49 @@ impl Transport {
                     .map_err(|_| TransportError::local(phase, TransportFailure::Io))
             },
         )
-        .await
+        .await;
+        if let Some(trace) = &mut self.trace {
+            trace.end(match result {
+                Ok(()) => TraceEnd::Closed,
+                Err(error) => TraceEnd::Failed(error),
+            });
+        }
+        result
+    }
+}
+
+// The stream is already owned by the write future. Record its outcome before publishing the end.
+struct WriteTrace<'a> {
+    recorder: Option<&'a mut Recorder>,
+    bytes: usize,
+}
+
+impl WriteTrace<'_> {
+    fn complete(mut self, result: Result<(), TransportError>) {
+        if let Some(recorder) = self.recorder.take() {
+            recorder.record(TraceKind::Write {
+                bytes: self.bytes,
+                outcome: match result {
+                    Ok(()) => TraceWriteOutcome::Flushed,
+                    Err(error) => TraceWriteOutcome::Failed(error),
+                },
+            });
+            if let Err(error) = result {
+                recorder.end(TraceEnd::Failed(error));
+            }
+        }
+    }
+}
+
+impl Drop for WriteTrace<'_> {
+    fn drop(&mut self) {
+        if let Some(recorder) = self.recorder.take() {
+            recorder.record(TraceKind::Write {
+                bytes: self.bytes,
+                outcome: TraceWriteOutcome::CancelledPossiblySent,
+            });
+            recorder.end(TraceEnd::Dropped);
+        }
     }
 }
 

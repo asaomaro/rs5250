@@ -11,7 +11,7 @@
       依存: なし
       AC: AC1, AC2
       検証: 既定無効の基盤、開設の成功・失敗、容量上限、欠落数、単調順序、飽和、別接続の分離、値に実データを保持しないこと
-- [ ] T2: 共通transportの読み書きと終端を診断に接続する
+- [x] T2: 共通transportの読み書きと終端を診断に接続する
       対象: `crates/tn5250/src/session/transport.rs` とtransport試験
       依存: T1
       AC: AC1, AC2, AC4

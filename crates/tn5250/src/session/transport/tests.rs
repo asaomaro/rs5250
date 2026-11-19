@@ -70,7 +70,8 @@ async fn local_tcp_transfer_and_eof_close_the_single_stream() {
     let (listener, port) = listen().await;
     let config = for_loopback(port, TransportSecurity::Plaintext);
     let deadline = after_limit();
-    let mut stream = config.open(deadline).await.unwrap();
+    let (capture, reader) = TraceCapture::new(8).unwrap();
+    let mut stream = config.open_traced(deadline, capture).await.unwrap();
     let (mut peer, _) = listener.accept().await.unwrap();
     let mut bytes = [0u8; 2];
     assert_eq!(
@@ -82,6 +83,8 @@ async fn local_tcp_transfer_and_eof_close_the_single_stream() {
             .await
             .is_err()
     );
+    drop(stream.write(b"unpolled", deadline));
+    assert_eq!(reader.snapshot().events.len(), 1);
     peer.write_all(b"ab").await.unwrap();
     let mut offset = 0;
     while offset < bytes.len() {
@@ -95,10 +98,8 @@ async fn local_tcp_transfer_and_eof_close_the_single_stream() {
     peer.read_exact(&mut bytes).await.unwrap();
     assert_eq!(&bytes, b"cd");
     peer.shutdown().await.unwrap();
-    assert_eq!(
-        stream.read(&mut bytes).await.unwrap_err().failure,
-        TransportFailure::Eof
-    );
+    let eof = stream.read(&mut bytes).await.unwrap_err();
+    assert_eq!(eof.failure, TransportFailure::Eof);
     assert_eq!(
         stream.read(&mut bytes).await.unwrap_err().failure,
         TransportFailure::Closed
@@ -107,6 +108,27 @@ async fn local_tcp_transfer_and_eof_close_the_single_stream() {
         stream.write(b"ef", deadline).await.unwrap_err().delivery,
         TransportDelivery::NotSent
     );
+    stream.close(deadline).await.unwrap();
+    let events = reader.snapshot().events;
+    let (read_events, end) = events[1..].split_at(events.len() - 3);
+    assert_eq!(
+        read_events
+            .iter()
+            .map(|event| match event.kind {
+                TraceKind::Read { bytes } => bytes,
+                _ => panic!("expected successful reads before the write"),
+            })
+            .sum::<usize>(),
+        2
+    );
+    assert_eq!(
+        end[0].kind,
+        TraceKind::Write {
+            bytes: 2,
+            outcome: TraceWriteOutcome::Flushed
+        }
+    );
+    assert_eq!(end[1].kind, TraceKind::Ended(TraceEnd::Failed(eof)));
 }
 
 /// Only trust plus the original IP or explicit DNS identity can admit the TLS stream.
@@ -126,7 +148,9 @@ async fn tls_requires_trusted_chain_and_original_identity() {
         if let Some(name) = name {
             config.tls.as_mut().unwrap().name = ServerName::try_from(name.to_owned()).unwrap();
         }
-        let mut stream = tokio::spawn(async move { config.open(after_limit()).await });
+        let (capture, reader) = TraceCapture::new(4).unwrap();
+        let mut stream =
+            tokio::spawn(async move { config.open_traced(after_limit(), capture).await });
         let (socket, _) = time::timeout_at(after_limit(), listener.accept())
             .await
             .unwrap()
@@ -138,16 +162,32 @@ async fn tls_requires_trusted_chain_and_original_identity() {
         if allowed {
             let mut client = result.unwrap();
             let mut peer = peer.unwrap();
-            client.write(b"Hi", after_limit()).await.unwrap();
-            let mut output = [0u8; 2];
+            const MESSAGE: &[u8] = b"synthetic TLS application payload";
+            client.write(MESSAGE, after_limit()).await.unwrap();
+            let mut output = [0u8; MESSAGE.len()];
             peer.read_exact(&mut output).await.unwrap();
-            assert_eq!(&output, b"Hi");
+            assert_eq!(&output, MESSAGE);
             client.close(after_limit()).await.unwrap();
             assert_eq!(peer.read(&mut output).await.unwrap(), 0);
+            let events = reader.snapshot().events;
+            assert_eq!(events.len(), 3);
+            assert_eq!(events[0].kind, TraceKind::Opened);
+            assert_eq!(
+                events[1].kind,
+                TraceKind::Write {
+                    bytes: MESSAGE.len(),
+                    outcome: TraceWriteOutcome::Flushed
+                }
+            );
+            assert_eq!(events[2].kind, TraceKind::Ended(TraceEnd::Closed));
+            assert!(!format!("{events:?}").contains(std::str::from_utf8(MESSAGE).unwrap()));
         } else {
             let expected = TransportError::local(TransportPhase::Tls, TransportFailure::Tls);
             assert!(matches!(result, Err(error) if error == expected));
             assert!(peer.is_err());
+            let events = reader.snapshot().events;
+            assert_eq!(events.len(), 1);
+            assert_eq!(events[0].kind, TraceKind::Ended(TraceEnd::Failed(expected)));
             assert!(
                 time::timeout(Duration::from_millis(20), listener.accept())
                     .await
@@ -249,16 +289,18 @@ async fn expired_deadline_admits_no_socket_and_drops_a_late_ready_value() {
 async fn partial_write_timeout_and_future_drop_dispose_the_stream() {
     for timeout in [true, false] {
         let (socket, mut peer) = tokio::io::duplex(2);
+        let (capture, reader) = TraceCapture::new(3).unwrap();
         let mut transport = Transport {
             stream: Some(Box::new(socket)),
-            trace: None,
+            trace: Some(capture.start()),
         };
         let mut prefix = [0u8; 2];
-        if timeout {
+        let (outcome, end) = if timeout {
             let deadline = Instant::now() + Duration::from_millis(30);
             let error = transport.write(b"partial", deadline).await.unwrap_err();
             assert_eq!(error, TransportError::writing(TransportFailure::Timeout));
             peer.read_exact(&mut prefix).await.unwrap();
+            (TraceWriteOutcome::Failed(error), TraceEnd::Failed(error))
         } else {
             let mut write = Box::pin(transport.write(b"partial", after_limit()));
             tokio::select! {
@@ -267,14 +309,47 @@ async fn partial_write_timeout_and_future_drop_dispose_the_stream() {
                 _ = &mut write => panic!("write accepted more than the peer can receive"),
             }
             drop(write);
-        }
+            (TraceWriteOutcome::CancelledPossiblySent, TraceEnd::Dropped)
+        };
         assert_eq!(&prefix, b"pa");
         assert_eq!(peer.read(&mut prefix).await.unwrap(), 0);
         assert_eq!(
             transport.read(&mut prefix).await.unwrap_err().failure,
             TransportFailure::Closed
         );
+        drop(transport);
+        let events = reader.snapshot().events;
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[0].kind, TraceKind::Write { bytes: 7, outcome });
+        assert_eq!(events[1].kind, TraceKind::Ended(end));
     }
+}
+
+#[tokio::test]
+async fn expired_write_is_recorded_as_unsent_before_terminal_failure() {
+    let (socket, mut peer) = tokio::io::duplex(1);
+    let (capture, reader) = TraceCapture::new(2).unwrap();
+    let mut transport = Transport {
+        stream: Some(Box::new(socket)),
+        trace: Some(capture.start()),
+    };
+    let error = transport
+        .write(b"expired", Instant::now())
+        .await
+        .unwrap_err();
+    assert_eq!(error.delivery, TransportDelivery::NotSent);
+    assert_eq!(peer.read(&mut [0]).await.unwrap(), 0);
+    transport.close(after_limit()).await.unwrap();
+    let events = reader.snapshot().events;
+    assert_eq!(
+        events[0].kind,
+        TraceKind::Write {
+            bytes: 7,
+            outcome: TraceWriteOutcome::Failed(error)
+        }
+    );
+    assert_eq!(events[1].kind, TraceKind::Ended(TraceEnd::Failed(error)));
+    assert_eq!(reader.snapshot().evicted, 0);
 }
 
 #[test]
