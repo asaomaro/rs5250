@@ -12,6 +12,19 @@ FCW 0x89の強調は公開画面の実効属性と `InputStatus::cursor_visible`
 
 `DisplayOptions::new` は標準プロファイルを使います。窓・選択欄・スクロールバーとプログラマブルマウスを表示して操作できるクライアントは `DisplayOptions::profile` に `DisplayProfile::Enhanced` を指定できます。ホストがD9/70で問い合わせると、選択したプロファイルとCCSID、Unicode、画面寸法が返ります。画面寸法とUnicodeは個別に設定できます。接続後の操作は、ホストが選んだ画面に付いてくる版を使います。
 
+## Tauriの5250端末
+
+Tauriの「5250端末」でホスト、平文ポート、CCSID、画面サイズ、端末プロファイルを入力して接続します。既定のポートは23です。端末内のTab・矢印・Enter・Fキーは5250の操作に使います。接続操作へ戻るにはCtrl+F6を押し、切断を選びます。
+
+合成ホストを使う実WebView試験は、標準24×80と拡張27×132の接続、D9/70、端末のキー・クリックとホストの返信、非表示欄のマスク、切断を各2回確認します。Linuxでは試験用のXvfbを起動し、子プロセスのウィンドウへ入力します。必要に応じて `--xvfb` で実行ファイルを指定します。Windowsはネイティブ版Pythonと検証用の `websocket-client` を使います。検証が起動するTauriはNode.jsを外したPATHで実行されます。
+
+```sh
+cargo build -p ts5250-desktop --offline --locked
+python3 scripts/terminal-webview-smoke.py --binary target/debug/ts5250-desktop
+```
+
+WindowsではWindowsのRustでビルドした `target/debug/ts5250-desktop.exe` を、`py -3 scripts/terminal-webview-smoke.py --binary target/debug/ts5250-desktop.exe` へ渡します。WebView2の検証は、試験プロセスが所有するループバックのデバッグ接続からブラウザーの入力イベントを送ります。
+
 ## ネイティブ検証
 
 ```sh

@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "scope": "loopback synthetic host and actual Tauri, pid-owned X11 or app-owned WebView2 target",
+  "reports": {
+    "linux": [
+      {
+        "profile": "standard",
+        "engine": "webkitgtk",
+        "node_tools_removed_from_path": true,
+        "host_query": true,
+        "keyboard_read": true,
+        "masked": true,
+        "pointer_aid": false,
+        "extended_draw": false,
+        "disconnect": true
+      },
+      {
+        "profile": "standard",
+        "engine": "webkitgtk",
+        "node_tools_removed_from_path": true,
+        "host_query": true,
+        "keyboard_read": true,
+        "masked": true,
+        "pointer_aid": false,
+        "extended_draw": false,
+        "disconnect": true
+      },
+      {
+        "profile": "enhanced",
+        "engine": "webkitgtk",
+        "node_tools_removed_from_path": true,
+        "host_query": true,
+        "keyboard_read": true,
+        "masked": true,
+        "pointer_aid": true,
+        "extended_draw": true,
+        "disconnect": true
+      },
+      {
+        "profile": "enhanced",
+        "engine": "webkitgtk",
+        "node_tools_removed_from_path": true,
+        "host_query": true,
+        "keyboard_read": true,
+        "masked": true,
+        "pointer_aid": true,
+        "extended_draw": true,
+        "disconnect": true
+      }
+    ],
+    "windows": [
+      {
+        "profile": "standard",
+        "engine": "webview2",
+        "node_tools_removed_from_path": true,
+        "host_query": true,
+        "keyboard_read": true,
+        "masked": true,
+        "pointer_aid": false,
+        "extended_draw": false,
+        "disconnect": true
+      },
+      {
+        "profile": "standard",
+        "engine": "webview2",
+        "node_tools_removed_from_path": true,
+        "host_query": true,
+        "keyboard_read": true,
+        "masked": true,
+        "pointer_aid": false,
+        "extended_draw": false,
+        "disconnect": true
+      },
+      {
+        "profile": "enhanced",
+        "engine": "webview2",
+        "node_tools_removed_from_path": true,
+        "host_query": true,
+        "keyboard_read": true,
+        "masked": true,
+        "pointer_aid": true,
+        "extended_draw": true,
+        "disconnect": true
+      },
+      {
+        "profile": "enhanced",
+        "engine": "webview2",
+        "node_tools_removed_from_path": true,
+        "host_query": true,
+        "keyboard_read": true,
+        "masked": true,
+        "pointer_aid": true,
+        "extended_draw": true,
+        "disconnect": true
+      }
+    ]
+  }
+}

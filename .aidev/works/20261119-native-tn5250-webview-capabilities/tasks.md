@@ -21,7 +21,7 @@
       依存: T3
       AC: AC3, AC4
       検証: 標準／拡張の接続導線、物理セル・窓・罫線・選択とバー、カーソル、Tab・矢印・IME確定、マウスと取り消し、フォーカス、切断
-- [ ] T5: 両OSの実WebViewと合成ホストを端から端まで検証する
+- [x] T5: 両OSの実WebViewと合成ホストを端から端まで検証する
       対象: scripts のLinux／Windows WebView入力試験、起動確認、公開文書
       依存: T1, T2, T3, T4
       AC: AC1, AC2, AC3, AC4, AC5

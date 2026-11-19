@@ -28,3 +28,11 @@ AssertionError
 $ powershell -NoProfile -File scripts/windows-smoke.ps1
 {"scenario":"native-close","reason":"initial_render_mismatch","event":"smoke-failed"}
 ```
+
+## T5
+
+実TauriのWebKitGTKとWebView2で、標準24×80、拡張27×132をそれぞれ2回、合計8シナリオで確認した。子プロセスのPATHからNode.js、npm、npxを除いた。合成ホストはD9/70の生のプロファイルと寸法から画面を選択した。キー入力で合成欄の正確な5250返信が返り、非表示欄はWebViewに表示されなかった。拡張は罫線の色、選択ボタン、バー、窓と強調を描画で照合し、クリックで行9、桁18、AID 0x31を得た。アプリの切断後にホストがEOFを受けた。記録は `verification/t5-webview.json`。
+
+Linuxは専用Xvfbと子PID確認の上でXTESTから入力した。Windowsは子の起動URLで照合した実WebView2のDevTools入力を使った。OSの日本語IME入力、PUB400の拡張専用DSM、macOS実機は未確認。既存のOS別起動試験に加えて、ウィンドウ入力の起動確認をこの専用スクリプトで実施した。
+
+試験の調整では、選択直後の描画を待たずにキーを送り、Windowsの環境変数名の大小文字も取り違えた。UIの準備を測定してから入力し、WindowsのPythonが返すSYSTEMROOTを使用するようにした。ホストへ返る合成非表示欄とDDSの赤の期待値も、実際の試験データに合わせて修正した。

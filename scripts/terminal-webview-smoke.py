@@ -1,0 +1,599 @@
+#!/usr/bin/env python3
+"""Run the real Tauri page against a credential-free host and check its Telnet replies."""
+
+import argparse
+import ctypes
+from contextlib import contextmanager
+import json
+import os
+from pathlib import Path
+import queue
+import select
+import secrets
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.request
+
+ROOT = Path(__file__).resolve().parents[1]
+LIMIT = 12
+
+
+def eventually(predicate):
+    deadline = time.monotonic() + LIMIT
+    while time.monotonic() < deadline:
+        result = predicate()
+        if result:
+            return result
+        time.sleep(0.04)
+    raise AssertionError('terminal state did not become ready')
+
+
+def read_exact(peer, size):
+    result = bytearray()
+    while len(result) < size:
+        block = peer.recv(size - len(result))
+        if not block:
+            raise AssertionError('host socket closed before its reply')
+        result.extend(block)
+    return bytes(result)
+
+
+def host_write(peer, body):
+    record = (len(body) + 10).to_bytes(2, 'big') + bytes.fromhex('12a0000004000002') + body
+    peer.sendall(record.replace(b'\xff', b'\xff\xff') + b'\xff\xef')
+
+
+def host_read(peer):
+    record = bytearray()
+    while len(record) < 65536:
+        byte = read_exact(peer, 1)
+        if byte == b'\xff':
+            mark = read_exact(peer, 1)
+            if mark == b'\xef':
+                assert int.from_bytes(record[:2], 'big') == len(record)
+                assert record[2:4] == b'\x12\xa0'
+                return bytes(record[10:])
+            assert mark == b'\xff'
+        record.extend(byte)
+    raise AssertionError('unexpectedly large host reply')
+
+
+def host(listener, events, profile):
+    try:
+        with listener.accept()[0] as peer:
+            peer.settimeout(LIMIT)
+            peer.sendall(bytes.fromhex('fffd00fffb00'))
+            assert read_exact(peer, 6) == bytes.fromhex('fffb00fffd00')
+            host_write(peer, bytes.fromhex('04f30005d97000'))
+            cap = host_read(peer)
+            assert len(cap) == 71 and cap[:8] == bytes.fromhex('0000880044d97080')
+            advertised = cap[53:55] == bytes.fromhex('0fc8')
+            assert advertised == (profile == 'enhanced')
+            assert cap[53:55] in (bytes(2), bytes.fromhex('0fc8'))
+            assert cap[50] == (0x31 if advertised else 0x11)
+            if advertised:
+                host_write(peer, bytes.fromhex('042000'))
+            message = ('ENHANCED' if advertised else 'STANDARD').encode('cp037')
+            setup = bytes.fromhex('04110008110101') + message
+            setup += bytes.fromhex('1104091d48002000061106091d4800270006')
+            setup += 'HIDDEN'.encode('cp037') + bytes.fromhex('13040a')
+            host_write(peer, setup + bytes.fromhex('04520008'))
+            events.put('screen')
+            keyboard = host_read(peer)
+            assert keyboard[:3] == bytes.fromhex('040bf1'), f'wrong Enter position or AID {keyboard[:3].hex()}'
+            fields = bytes.fromhex('11040ad811060a') + 'HIDDEN'.encode('cp037')
+            assert keyboard[3:] == fields, f'wrong field bytes {keyboard.hex()}'
+            if advertised:
+                push = bytes.fromhex('11100e15001cd950000000412000000000050101000000000810000080c1c2c3')
+                bar = bytes.fromhex('11051415000fd95300000000012c0000006408')
+                button = bytes.fromhex('15000bd95500000040020031')
+                window = bytes.fromhex('110a25150011d9510000000514081080000000e6c9')
+                grid = bytes.fromhex('150016d960012000200004000b000005050101ffff0101')
+                focus = bytes.fromhex('110a081d4600892d200004c1c2c3c4130a0b')
+                settings = bytes.fromhex('04110008110101') + 'POINTER'.encode('cp037')
+                host_write(peer, settings + push + bar + button + window + grid + focus + bytes.fromhex('04520008'))
+                events.put('pointer')
+                pointer = host_read(peer)
+                assert pointer == bytes([9, 18, 0x31]) + fields, f'unexpected pointer reply {pointer.hex()}'
+            events.put('reply')
+            assert peer.recv(1) == b'', 'disconnect did not close the native host'
+            events.put('closed')
+    except Exception as error:
+        events.put(error)
+
+
+def event(events, expected):
+    value = events.get(timeout=LIMIT)
+    if isinstance(value, Exception):
+        raise value
+    assert value == expected, (value, expected)
+
+
+def wait_desktop(child, events):
+    origin = None
+
+    def collect():
+        nonlocal origin
+        while not events.empty():
+            item = events.get_nowait()
+            if item.get('event') == 'server-ready':
+                origin = item['url']
+                assert origin.startswith('http://127.0.0.1:') and origin.endswith('/')
+            if item.get('event') == 'webview-ready':
+                assert child.poll() is None and item.get('terminalAvailable') is True and origin is not None
+                return origin
+            assert item.get('event') != 'webview-timeout'
+        assert child.poll() is None, 'desktop exited before showing the terminal form'
+        return None
+    return eventually(collect)
+
+
+def consume(output, events):
+    for line in iter(output.readline, ''):
+        if len(line) > 1024:
+            continue
+        try:
+            item = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(item, dict):
+            events.put(item)
+
+
+class X11:
+    """Send actual window-system events within the dedicated Xvfb display."""
+
+    def __init__(self, display_name, pid):
+        self.pid = pid
+        self.x = ctypes.CDLL('libX11.so.6')
+        self.xt = ctypes.CDLL('libXtst.so.6')
+        integer, ulong, pointer = ctypes.c_int, ctypes.c_ulong, ctypes.c_void_p
+        pint, pulong = ctypes.POINTER(integer), ctypes.POINTER(ulong)
+        self.bind(self.x, 'XOpenDisplay', pointer, ctypes.c_char_p)
+        self.bind(self.x, 'XDefaultRootWindow', ulong, pointer)
+        self.bind(self.x, 'XQueryTree', integer, pointer, ulong, pulong, pulong,
+                  ctypes.POINTER(pulong), ctypes.POINTER(ctypes.c_uint))
+        self.bind(self.x, 'XFetchName', integer, pointer, ulong, ctypes.POINTER(ctypes.c_char_p))
+        self.bind(self.x, 'XFree', integer, pointer)
+        self.bind(self.x, 'XInternAtom', ulong, pointer, ctypes.c_char_p, integer)
+        self.bind(self.x, 'XGetWindowProperty', integer, pointer, ulong, ulong, ctypes.c_long,
+                  ctypes.c_long, integer, ulong, pulong, pint, pulong, pulong,
+                  ctypes.POINTER(pointer))
+        self.bind(self.x, 'XSetInputFocus', integer, pointer, ulong, integer, ulong)
+        self.bind(self.x, 'XTranslateCoordinates', integer, pointer, ulong, ulong,
+                  integer, integer, pint, pint, pulong)
+        self.bind(self.x, 'XGetImage', pointer, pointer, ulong, integer, integer,
+                  ctypes.c_uint, ctypes.c_uint, ulong, integer)
+        self.bind(self.x, 'XGetPixel', ulong, pointer, integer, integer)
+        self.bind(self.x, 'XDestroyImage', integer, pointer)
+        self.bind(self.x, 'XStringToKeysym', ulong, ctypes.c_char_p)
+        self.bind(self.x, 'XKeysymToKeycode', ctypes.c_ubyte, pointer, ulong)
+        self.bind(self.x, 'XFlush', integer, pointer)
+        self.bind(self.x, 'XCloseDisplay', integer, pointer)
+        self.bind(self.xt, 'XTestFakeKeyEvent', integer, pointer, ctypes.c_uint, integer, ulong)
+        self.bind(self.xt, 'XTestFakeButtonEvent', integer, pointer, ctypes.c_uint, integer, ulong)
+        self.bind(self.xt, 'XTestFakeMotionEvent', integer, pointer, integer, integer, integer, ulong)
+        self.connection = self.x.XOpenDisplay(display_name.encode('ascii'))
+        assert self.connection, 'the owned Xvfb display could not be opened'
+        self.root = self.x.XDefaultRootWindow(self.connection)
+        self.pid_atom = self.x.XInternAtom(self.connection, b'_NET_WM_PID', False)
+        try:
+            self.window = eventually(self.find)
+            self.x.XSetInputFocus(self.connection, self.window, 2, 0)
+            self.x.XFlush(self.connection)
+        except Exception:
+            self.close()
+            raise
+
+    @staticmethod
+    def bind(library, name, result, *args):
+        function = getattr(library, name)
+        function.argtypes = args
+        function.restype = result
+
+    def owns(self, window):
+        kind, count, remaining = (ctypes.c_ulong() for _ in range(3))
+        size = ctypes.c_int()
+        data = ctypes.c_void_p()
+        success = self.x.XGetWindowProperty(
+            self.connection, window, self.pid_atom, 0, 1, False, 6,
+            ctypes.byref(kind), ctypes.byref(size), ctypes.byref(count), ctypes.byref(remaining),
+            ctypes.byref(data),
+        )
+        try:
+            return (success == 0 and kind.value == 6 and size.value == 32 and count.value == 1
+                    and ctypes.cast(data, ctypes.POINTER(ctypes.c_ulong))[0] == self.pid)
+        finally:
+            if data:
+                self.x.XFree(data)
+
+    def find(self):
+        display = self.connection
+        root, parent = ctypes.c_ulong(), ctypes.c_ulong()
+        entries = ctypes.POINTER(ctypes.c_ulong)()
+        count = ctypes.c_uint()
+        assert self.x.XQueryTree(display, self.root, ctypes.byref(root), ctypes.byref(parent),
+                                 ctypes.byref(entries), ctypes.byref(count))
+        try:
+            for window in entries[:count.value]:
+                name = ctypes.c_char_p()
+                if self.x.XFetchName(display, window, ctypes.byref(name)):
+                    try:
+                        if name.value == b'ts5250' and self.owns(window):
+                            return window
+                    finally:
+                        self.x.XFree(name)
+            return None
+        finally:
+            if entries:
+                self.x.XFree(entries)
+
+    def key(self, key, extra=None):
+        def press(name, pressed):
+            symbol = self.x.XStringToKeysym(name.encode('ascii'))
+            code = self.x.XKeysymToKeycode(self.connection, symbol)
+            assert code
+            assert self.xt.XTestFakeKeyEvent(self.connection, code, pressed, 0)
+        if extra:
+            press(extra, True)
+        press(key, True)
+        press(key, False)
+        if extra:
+            press(extra, False)
+        self.x.XFlush(self.connection)
+        time.sleep(0.045)
+
+    def enter(self, value):
+        for ch in value:
+            self.key('period' if ch == '.' else ch.lower(), 'Shift_L' if ch.isupper() else None)
+
+    def open(self, port, profile):
+        self.key('Tab')  # theme
+        self.key('Tab')  # host
+        self.enter('127.0.0.1')
+        self.key('Tab')  # port
+        self.key('a', 'Control_L')
+        self.enter(str(port))
+        self.key('Tab')  # CCSID
+        self.key('Tab')  # geometry
+        if profile == 'enhanced':
+            self.key('Down')
+        self.key('Tab')  # profile
+        if profile == 'enhanced':
+            self.key('Down')
+        self.key('Tab')  # connect
+        self.key('Return')
+
+    def stable_canvas(self):
+        # The viewport and canvas share the terminal background. Their fixed padding is 10px.
+        background = 0x0b151d
+        display = self.connection
+        image = self.x.XGetImage(display, self.window, 70, 0, 1, 560, 0xffffff, 2)
+        if not image:
+            return None
+        try:
+            top = next((y for y in range(560) if self.x.XGetPixel(image, 0, y) & 0xffffff == background), None)
+        finally:
+            self.x.XDestroyImage(image)
+        if top is None:
+            return None
+        strip = self.x.XGetImage(display, self.window, 0, top + 120, 100, 1, 0xffffff, 2)
+        assert strip
+        try:
+            left = next((x for x in range(100) if self.x.XGetPixel(strip, x, 0) & 0xffffff == background), None)
+        finally:
+            self.x.XDestroyImage(strip)
+        return (left + 10, top + 10) if left is not None else None
+
+    def pixels(self, x, y, width, height):
+        image = self.x.XGetImage(self.connection, self.window, x, y, width, height, 0xffffff, 2)
+        assert image
+        try:
+            return {self.x.XGetPixel(image, px, py) & 0xffffff for py in range(height) for px in range(width)}
+        finally:
+            self.x.XDestroyImage(image)
+
+    def screen_ready(self, label):
+        position = self.stable_canvas()
+        if position is None:
+            return False
+        left, top = position
+        if label != 'POINTER':
+            return len(self.pixels(left + 1, top + 1, 100, 14)) > 1
+        return self.drawn_controls(left, top)
+
+    def drawn_controls(self, left, top):
+        line = self.pixels(left + 40, top + 80, 10, 2)
+        bar = self.pixels(left + 190, top + 80, 10, 160)
+        button = self.pixels(left + 138, top + 298, 62, 22)
+        window = self.pixels(left + 365, top + 180, 240, 18)
+        focus = self.pixels(left + 80, top + 180, 10, 2)
+        self.drawing = [0xff9294 in line, 0x80a6bc in bar, 0x80a6bc in button,
+                        len(window) > 1, 0xff9294 in focus]
+        return all(self.drawing)
+
+    def masked(self):
+        left, top = eventually(self.stable_canvas)
+        return self.pixels(left + 90, top + 101, 60, 14) == {0x0b151d}
+
+    def click(self):
+        position = eventually(self.stable_canvas)
+        x, y, child = ctypes.c_int(), ctypes.c_int(), ctypes.c_ulong()
+        assert self.x.XTranslateCoordinates(self.connection, self.window, self.root,
+                                            position[0] + 175, position[1] + 170,
+                                            ctypes.byref(x), ctypes.byref(y), ctypes.byref(child))
+        assert self.xt.XTestFakeMotionEvent(self.connection, -1, x, y, 0)
+        assert self.xt.XTestFakeButtonEvent(self.connection, 1, True, 0)
+        assert self.xt.XTestFakeButtonEvent(self.connection, 1, False, 0)
+        self.x.XFlush(self.connection)
+
+    def disconnect(self):
+        self.key('F6', 'Control_L')
+        self.key('Return')
+
+    def close(self):
+        self.x.XCloseDisplay(self.connection)
+
+
+class WebView2:
+    """Drive the owned native WebView2 with trusted DevTools input events."""
+
+    def __init__(self, debug_port, origin):
+        import websocket
+        def target():
+            try:
+                with urllib.request.urlopen(f'http://127.0.0.1:{debug_port}/json/list', timeout=1) as reply:
+                    pages = json.load(reply)
+                return next((page['webSocketDebuggerUrl'] for page in pages if
+                             page.get('type') == 'page' and page.get('url') == origin), None)
+            except OSError:
+                return None
+        self.socket = websocket.create_connection(eventually(target), timeout=3, suppress_origin=True)
+        self.sequence = 0
+        self.command('Page.bringToFront')
+
+    def command(self, method, **params):
+        self.sequence += 1
+        self.socket.send(json.dumps({'id': self.sequence, 'method': method, 'params': params}))
+        for _ in range(100):
+            result = json.loads(self.socket.recv())
+            if result.get('id') == self.sequence:
+                assert 'error' not in result, method
+                return result['result']
+        raise AssertionError('WebView2 did not return its command result')
+
+    def evaluate(self, expression):
+        result = self.command('Runtime.evaluate', expression=expression, returnByValue=True)
+        assert 'exceptionDetails' not in result
+        return result['result'].get('value')
+
+    def key(self, key, code, virtual, modifiers=0):
+        params = dict(key=key, code=code, modifiers=modifiers, windowsVirtualKeyCode=virtual, nativeVirtualKeyCode=virtual)
+        for kind in ('rawKeyDown', 'keyUp'):
+            self.command('Input.dispatchKeyEvent', type=kind, **params)
+        time.sleep(0.045)
+
+    def click_rect(self, selector, dx=None, dy=None):
+        pos = self.evaluate(f"""(() => {{
+          const r = document.querySelector({json.dumps(selector)}).getBoundingClientRect();
+          return r.width > 0 && r.height > 0 ? [r.x, r.y, r.width, r.height] : null;
+        }})()""")
+        assert pos, 'target is not displayed'
+        x, y = pos[0] + (pos[2] / 2 if dx is None else dx), pos[1] + (pos[3] / 2 if dy is None else dy)
+        for kind in ('mousePressed', 'mouseReleased'):
+            self.command('Input.dispatchMouseEvent', type=kind, x=x, y=y, button='left', clickCount=1)
+
+    def open(self, port, profile):
+        self.click_rect('#terminal-host')
+        self.command('Input.insertText', text='127.0.0.1')
+        self.click_rect('#terminal-port')
+        self.key('a', 'KeyA', 65, 2)
+        self.command('Input.insertText', text=str(port))
+        if profile == 'enhanced':
+            self.key('Tab', 'Tab', 9)
+            self.key('Tab', 'Tab', 9)
+            self.key('ArrowDown', 'ArrowDown', 40)
+            self.key('Tab', 'Tab', 9)
+            self.key('ArrowDown', 'ArrowDown', 40)
+        self.click_rect('#terminal-open')
+
+    def enter(self, value):
+        self.command('Input.insertText', text=value)
+
+    def stable_canvas(self):
+        return self.evaluate("""(() => {
+          const canvas = document.getElementById('terminal-screen');
+          const ctx = canvas.getContext('2d');
+          return canvas.getBoundingClientRect().height > 450 &&
+            ctx.getImageData(0, 30, 1, 1).data[0] === 11;
+        })()""")
+
+    def screen_ready(self, label):
+        named = self.stable_canvas() and self.evaluate(
+            "document.getElementById('terminal-text').textContent.startsWith(" + json.dumps(label) + ")"
+        )
+        if not named or label != 'POINTER':
+            return named
+        self.drawing = self.evaluate("""(() => {
+          const c = document.getElementById('terminal-screen');
+          const ctx = c.getContext('2d');
+          const xscale = c.width / 1320, yscale = c.height / 540;
+          const has = (x,y,w,h, rgb) => {
+            const pixels = ctx.getImageData(x * xscale, y * yscale,
+              Math.max(1, w * xscale), Math.max(1, h * yscale)).data;
+            for(let i=0;i<pixels.length;i+=4) {
+              if ((pixels[i]<<16|pixels[i+1]<<8|pixels[i+2]) === rgb) return true;
+            }
+            return false;
+          };
+          return [has(40,80,10,2,0xff9294), has(190,80,10,160,0x80a6bc),
+            has(138,298,62,22,0x80a6bc), document.getElementById('terminal-text').textContent.includes('WI'),
+            has(80,180,10,2,0xff9294)];
+        })()""")
+        return all(self.drawing)
+
+    def masked(self):
+        return self.evaluate("!document.getElementById('terminal-text').textContent.includes('HIDDEN')")
+
+    def click(self):
+        self.click_rect('#terminal-screen', 175, 170)
+
+    def disconnect(self):
+        self.click_rect('#terminal-close')
+
+    def close(self):
+        self.socket.close()
+
+
+def stop_desktop(child, windows):
+    if child.poll() is not None:
+        return
+    if windows:
+        user = ctypes.windll.user32
+        callback_type = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)
+
+        @callback_type
+        def close_owned(window, _parameter):
+            owner = ctypes.c_ulong()
+            user.GetWindowThreadProcessId(ctypes.c_void_p(window), ctypes.byref(owner))
+            if owner.value == child.pid and user.IsWindowVisible(ctypes.c_void_p(window)):
+                user.PostMessageW(ctypes.c_void_p(window), 0x0010, 0, 0)
+            return 1
+
+        user.EnumWindows(close_owned, None)
+    else:
+        child.terminate()
+    try:
+        child.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        child.kill()
+        child.wait(timeout=3)
+    if windows:
+        # WebView2 releases its isolated profile after the window and Rust owner close.
+        time.sleep(0.3)
+
+
+@contextmanager
+def display_server(binary):
+    if sys.platform == 'win32':
+        yield None
+        return
+    read_end, write_end = os.pipe()
+    try:
+        # WSL can expose an X socket directory that prevents Xvfb's auto-number scan.
+        number = str(1024 + secrets.randbelow(50000))
+        with subprocess.Popen([binary, ':' + number, '-displayfd', str(write_end), '-screen', '0',
+                               '1600x1200x24', '-nolisten', 'tcp', '-ac'], pass_fds=(write_end,),
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as process:
+            try:
+                os.close(write_end)
+                write_end = None
+                ready, _, _ = select.select([read_end], [], [], LIMIT)
+                assert ready, 'Xvfb did not report its allocated display'
+                observed = os.read(read_end, 16).strip()
+                assert observed == number.encode('ascii') and process.poll() is None, 'invalid Xvfb display'
+                yield ':' + number
+            finally:
+                process.terminate()
+                try:
+                    process.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+    finally:
+        os.close(read_end)
+        if write_end is not None:
+            os.close(write_end)
+
+
+def check(binary, web, profile, display_name):
+    env = {key: value for key, value in os.environ.items() if
+           not any(word in key.upper() for word in ('TS5250_STATE_KEY', 'AS400', 'PUB400', 'SECRET'))}
+    windows = sys.platform == 'win32'
+    with tempfile.TemporaryDirectory(prefix='ts5250-webview-smoke-') as temp:
+        env['PATH'] = str(Path(env['SYSTEMROOT']) / 'System32') if windows else temp
+        assert all(shutil.which(tool, path=env['PATH']) is None for tool in ('node', 'npm', 'npx'))
+        debug_port = None
+        if not windows:
+            env.update(DISPLAY=display_name, GDK_BACKEND='x11', LIBGL_ALWAYS_SOFTWARE='1',
+                       WEBKIT_DISABLE_DMABUF_RENDERER='1')
+            env.pop('WAYLAND_DISPLAY', None)
+        if windows:
+            with socket.socket() as reservation:
+                reservation.bind(('127.0.0.1', 0))
+                debug_port = reservation.getsockname()[1]
+            env['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'] = (
+                f'--remote-debugging-port={debug_port} --remote-debugging-address=127.0.0.1')
+            env['WEBVIEW2_USER_DATA_FOLDER'] = str(Path(temp) / 'browser')
+        with socket.socket() as listener:
+            listener.bind(('127.0.0.1', 0))
+            listener.listen(1)
+            listener.settimeout(3 * LIMIT)
+            host_events = queue.Queue()
+            threading.Thread(target=host, args=(listener, host_events, profile), daemon=True).start()
+            with subprocess.Popen([str(binary), '--web-root', str(web), '--smoke-test'],
+                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                  text=True, encoding='utf-8', env=env) as child:
+                browser = None
+                try:
+                    desktop_events = queue.Queue()
+                    threading.Thread(target=consume, args=(child.stdout, desktop_events), daemon=True).start()
+                    origin = wait_desktop(child, desktop_events)
+                    browser = WebView2(debug_port, origin) if windows else X11(display_name, child.pid)
+                    browser.open(listener.getsockname()[1], profile)
+                    event(host_events, 'screen')
+                    eventually(lambda: browser.screen_ready(profile.upper()))
+                    assert browser.masked(), 'a non-display field was exposed'
+                    browser.enter('Q')
+                    if windows:
+                        browser.key('Enter', 'Enter', 13)
+                    else:
+                        browser.key('Return')
+                    if profile == 'enhanced':
+                        event(host_events, 'pointer')
+                        try:
+                            eventually(lambda: browser.screen_ready('POINTER'))
+                        except AssertionError:
+                            details = getattr(browser, 'drawing', None)
+                            if details is None and not host_events.empty():
+                                result = host_events.get_nowait()
+                                if isinstance(result, Exception) and not isinstance(result, TimeoutError):
+                                    raise result
+                            raise AssertionError(f'extended drawing probe: {details}') from None
+                        time.sleep(0.2)
+                        browser.click()
+                    event(host_events, 'reply')
+                    browser.disconnect()
+                    event(host_events, 'closed')
+                    return {'profile': profile, 'engine': 'webview2' if windows else 'webkitgtk',
+                            'node_tools_removed_from_path': True, 'host_query': True, 'keyboard_read': True, 'masked': True,
+                            'pointer_aid': profile == 'enhanced', 'extended_draw': profile == 'enhanced', 'disconnect': True}
+                finally:
+                    if browser is not None:
+                        browser.close()
+                    stop_desktop(child, windows)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--binary', type=Path, required=True)
+    parser.add_argument('--web-root', type=Path, default=ROOT / 'web')
+    parser.add_argument('--profile', choices=('standard', 'enhanced', 'both'), default='both')
+    parser.add_argument('--xvfb', default=shutil.which('Xvfb'))
+    args = parser.parse_args()
+    if sys.platform.startswith('linux') and not args.xvfb:
+        parser.error('specify Xvfb with --xvfb')
+    options = ('standard', 'enhanced') if args.profile == 'both' else (args.profile,)
+    with display_server(args.xvfb) as display_name:
+        for profile in options:
+            for _ in range(2):
+                result = check(args.binary.resolve(), args.web_root.resolve(), profile, display_name)
+                print(json.dumps(result), flush=True)
+
+
+if __name__ == '__main__':
+    main()
