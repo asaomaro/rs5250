@@ -1,0 +1,27 @@
+{
+  "fixture": "synthetic; no host connection, no credentials",
+  "reports": {
+    "linux": {
+      "receipt": {
+        "version": 1,
+        "ok": true,
+        "display": true,
+        "printer": true,
+        "trace": true
+      },
+      "exit": 0,
+      "node_tools_removed_from_path": true
+    },
+    "windows": {
+      "receipt": {
+        "version": 1,
+        "ok": true,
+        "display": true,
+        "printer": true,
+        "trace": true
+      },
+      "exit": 0,
+      "node_tools_removed_from_path": true
+    }
+  }
+}

@@ -3,14 +3,14 @@
 use std::{process::ExitCode, time::Duration};
 
 use ts5250_tn5250::{
-    datastream::DisplayConfig,
+    datastream::{DisplayConfig, DisplayState, effects::Effect, limits::DisplayLimits},
     printer::{
         client::{PrinterJobReply, PrinterOutputPolicy, PrinterSession},
         connection::PrinterOptions,
         core::{PrinterJobEnd, PrinterReply},
         job::PrinterContent,
     },
-    protocol::gds::{RecordOptions, build_record},
+    protocol::gds::{RecordOptions, build_record, parse_record},
     screen::{
         grid::{GridDirection, GridStroke},
         limits::ScreenLimits,
@@ -56,43 +56,76 @@ async fn display() -> Option<()> {
         0, 0, 5, 5, 2, 0,
     ];
     let display = build_record(3, &body, RecordOptions::default()).ok()?;
+    let save = build_record(2, &[4, 2], RecordOptions::default()).ok()?;
+    let config = DisplayConfig {
+        ccsid: 37,
+        alternate: ScreenSize::Size24x80,
+    };
+    let mut source = DisplayState::new(config, DisplayLimits::default()).ok()?;
+    source.apply_record(&display).ok()?;
+    let saved = source.apply_record(&save).ok()?;
+    let reply = saved.effects.iter().find_map(|effect| match effect {
+        Effect::SendRecord(bytes) => Some(bytes.as_slice()),
+        _ => None,
+    })?;
+    let restored_body = parse_record(reply).ok()?.data;
+    let changed = build_record(
+        3,
+        &[
+            4, 0x11, 0, 0, 0x11, 1, 1, 0xc2, 0x15, 0, 9, 0xd9, 0x60, 1, 0x81, 0, 0, 0,
+        ],
+        RecordOptions::default(),
+    )
+    .ok()?;
+    // The second glyph identifies the final publication even if the replay runs ahead of the watcher.
+    let after_restore = [restored_body, &[4, 0x11, 0, 8, 0x11, 1, 2, 0xc3]].concat();
+    let restored = build_record(3, &after_restore, RecordOptions::default()).ok()?;
     let script = ReplayScript::new(
         [
             ReplayStep::Receive(Box::new(BINARY)),
             ReplayStep::ExpectWrite(Box::new(BINARY_REPLY)),
             ReplayStep::Receive(frame(&display)),
+            ReplayStep::Receive(frame(&save)),
+            ReplayStep::ExpectWrite(frame(reply)),
+            ReplayStep::Receive(frame(&changed)),
+            ReplayStep::Receive(frame(&restored)),
             ReplayStep::Shutdown,
         ],
         LIMIT,
     )
     .ok()?;
     let (capture, trace) = TraceCapture::new(32).ok()?;
-    let options = DisplayOptions::new(DisplayConfig {
-        ccsid: 37,
-        alternate: ScreenSize::Size24x80,
-    });
+    let options = DisplayOptions::new(config);
     let (mut session, mut replay) =
         DisplaySession::open_replay(options, SessionTiming::default(), script, Some(capture))
             .await
             .ok()?;
     let mut updates = session.subscribe();
     let mut state = updates.latest();
+    let limits = ScreenLimits::default();
     let screen = loop {
         match state {
             SessionState::Live {
                 display: Some(view),
                 ..
-            } => break view,
-            SessionState::Live { .. } => state = updates.changed().await?,
+            } => {
+                let screen = view.screen.snapshot(&limits).ok()?;
+                if matches!(
+                    screen.cells()[1].content,
+                    PublicContent::Glyph { ch: 'C', .. }
+                ) {
+                    break screen;
+                }
+            }
+            SessionState::Live { .. } => {}
             SessionState::Closed(_) => return None,
         }
+        state = updates.changed().await?;
     };
-    let screen = screen.screen.snapshot(&ScreenLimits::default()).ok()?;
-    if !screen
-        .cells()
-        .iter()
-        .any(|cell| matches!(cell.content, PublicContent::Glyph { ch: 'A', .. }))
-    {
+    if !matches!(
+        screen.cells()[0].content,
+        PublicContent::Glyph { ch: 'A', .. }
+    ) {
         return None;
     }
     let cell = screen.geometry().position(4, 4).ok()?;

@@ -31,3 +31,9 @@ LinuxとWindowsネイティブでTN5250の `client,printer` と全ターゲッ�
 罫線付き27×132の保留テープでは、従来の32 MiB累積Workingで72文字を入力した後、73文字目が上限で拒否されました。既定を64 MiBにして130文字すべてとEnter応答の実データを照合しました。これは累積割当量の上限であり、保持上限は2 MiBです。
 
 旧右端を固定しない変異で `sysreq_resize_recovers_flat_visible_positions_and_current_host_source` が失敗し、元の実装では成功しました。
+
+## T6
+
+LinuxとWindowsネイティブで公開 `display_grid` の5件が成功しました。ACSと同じ合成フレームの件数・ハッシュを、全画面・部分保存、WECの同一レコード、SysReqのReset・Enterで照合しました。両OSでNode.jsの無いPATHからスタンドアロンの `replay_session_probe --self-check` を起動し、保存応答、消去と復帰後の文字・罫線・色と線種を確認しました。
+
+公開セッション再生から復帰命令だけを外した変異は失敗し、復元後は元のJSONで成功しました。

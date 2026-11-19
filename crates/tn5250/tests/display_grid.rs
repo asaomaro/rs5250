@@ -1,12 +1,18 @@
 //! Independent ACS grid observations are compared with the native public screen, not its candidate storage.
 
 use ts5250_tn5250::{
-    datastream::{DisplayConfig, DisplayState, limits::DisplayLimits},
-    protocol::gds::{RecordOptions, build_record},
+    aid_keys::AidKey,
+    datastream::{
+        DisplayConfig, DisplayState,
+        effects::Effect,
+        input::{InputAction, InputKey},
+        limits::DisplayLimits,
+    },
+    protocol::gds::{RecordOptions, build_record, parse_record},
     screen::{
         grid::{GridDirection, GridStroke},
         limits::ScreenLimits,
-        model::PublicScreen,
+        model::{PublicContent, PublicScreen},
     },
     terminal_type::ScreenSize,
 };
@@ -55,6 +61,14 @@ fn visible_metrics(view: &PublicScreen) -> (usize, i32) {
     for (index, cell) in view.grid().iter().enumerate() {
         use GridDirection::*;
         for direction in [Top, Bottom, Left, Right] {
+            if cell.anchored_stroke(direction).is_some() {
+                plane[index] |= match direction {
+                    Top => 4,
+                    Bottom => 1,
+                    Left => 8,
+                    Right => 2,
+                };
+            }
             if cell.stroke(direction).is_none() {
                 continue;
             }
@@ -108,6 +122,96 @@ fn public_grid_matches_measured_plane_geometry_and_lifetime() {
         (24, 80)
     );
     assert!(normal.grid().is_empty());
+}
+
+#[test]
+fn public_network_saves_restore_acs_geometry_and_native_line_attributes() {
+    let original = [&ACS_BOX[..15], &[8], &ACS_BOX[16..], &[0x11, 5, 5, 0xc1]].concat();
+    let other = [
+        4, 0x11, 0, 0, 0x15, 0, 0x16, 0xd9, 0x60, 1, 0x81, 0, 0, 0, 4, 8, 11, 4, 0, 15, 11, 3, 3,
+        0xff, 0xff, 0xff, 0xff, 0x11, 5, 5, 0xc2,
+    ];
+    for command in [&[4, 2][..], &[4, 3, 5, 5, 0, 1, 10][..]] {
+        let mut state = initial(939, ScreenSize::Size27x132);
+        let before = run(&mut state, &original);
+        assert_eq!(visible_metrics(&before), (95, 850_760_577));
+        let reply_record = build_record(2, command, RecordOptions::default()).unwrap();
+        let saved = state.apply_record(&reply_record).unwrap();
+        let restore = saved
+            .effects
+            .iter()
+            .find_map(|effect| match effect {
+                Effect::SendRecord(bytes) => Some(parse_record(bytes.as_slice()).unwrap().data),
+                _ => None,
+            })
+            .unwrap();
+        if command[1] == 2 {
+            run(&mut state, CLEAR_ALTERNATE);
+        }
+        assert_eq!(visible_metrics(&run(&mut state, &other)).0, 11);
+        let after = run(&mut state, restore);
+        assert_eq!(visible_metrics(&after), visible_metrics(&before));
+        assert_eq!(after.geometry(), before.geometry());
+        assert_eq!(stroke(&after, 5, 5, GridDirection::Top), Some(STROKE_ONE));
+        let index = after.geometry().position(4, 4).unwrap();
+        assert!(matches!(
+            after.cells()[index].content,
+            PublicContent::Glyph { ch: 'A', .. }
+        ));
+        assert_eq!(
+            visible_metrics(&run(&mut state, CLEAR_UNIT)),
+            visible_metrics(&before)
+        );
+    }
+}
+
+#[test]
+fn message_and_sysreq_public_planes_match_the_measured_in_bounds_host_frames() {
+    const BOX_ABOVE_MESSAGE: &[u8] = &[
+        4, 0x11, 0, 8, 0x15, 0, 0x16, 0xd9, 0x60, 1, 0x20, 0, 0x20, 0, 4, 8, 11, 4, 0, 17, 5, 40,
+        7, 0xff, 0xff, 0xff, 0xff,
+    ];
+    const DRAW_AND_MESSAGE: &[u8] = &[
+        4, 0x11, 0, 0, 0x15, 0, 0x12, 0xd9, 0x60, 1, 0x20, 0, 0x20, 0, 4, 8, 7, 0, 0, 24, 55, 3, 0,
+        4, 0x21, 0xf0, 0xf0, 0xf0, 0xf1,
+    ];
+    let limits = ScreenLimits::default();
+    let mut state = initial(939, ScreenSize::Size24x80);
+    run(&mut state, CLEAR_UNIT);
+    let original = (93, -725_457_519);
+    let added = (96, -588_308_083);
+    assert_eq!(
+        visible_metrics(&run(&mut state, BOX_ABOVE_MESSAGE)),
+        original
+    );
+    assert_eq!(visible_metrics(&run(&mut state, DRAW_AND_MESSAGE)), added);
+    let ack = state
+        .acknowledge_message()
+        .unwrap()
+        .screen
+        .snapshot(&limits)
+        .unwrap();
+    assert_eq!(visible_metrics(&ack), original);
+    assert_eq!(visible_metrics(&run(&mut state, CLEAR_UNIT)), added);
+
+    for exit in [
+        InputAction::Key(InputKey::Reset),
+        InputAction::Aid(AidKey::Enter),
+    ] {
+        let mut state = initial(939, ScreenSize::Size24x80);
+        run(&mut state, CLEAR_UNIT);
+        run(&mut state, BOX_ABOVE_MESSAGE);
+        let opened = state.input(InputAction::Aid(AidKey::SysReq)).unwrap();
+        assert!(opened.applied.status.sysreq);
+        let public = opened.applied.screen.snapshot(&limits).unwrap();
+        assert_eq!(visible_metrics(&public), (53, 748_362_641));
+        let closed = state.input(exit).unwrap();
+        assert!(!closed.applied.status.sysreq);
+        assert_eq!(
+            visible_metrics(&closed.applied.screen.snapshot(&limits).unwrap()),
+            original
+        );
+    }
 }
 
 fn minor(kind: u8, row: u8, col: u8, flags: u8, stroke: GridStroke) -> [u8; 11] {

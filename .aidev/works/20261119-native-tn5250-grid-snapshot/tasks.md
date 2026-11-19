@@ -31,8 +31,8 @@
       依存: T3, T4
       AC: AC1, AC2, AC3, AC4
       検証: 入力範囲の可視辺、Reset・Enter、単独解除と保留再開、ネット復帰の入れ子、現在と退避の予算
-- [ ] T6: ACS測定に対応する公開入口を両OSで検証し、利用方法を記録する
-      対象: `crates/tn5250/tests/display_grid_snapshot.rs`、`examples/replay_session_probe.rs`、`docs/reference/native-tn5250-grid.md`、必要に応じたAGENTS.md・起動準備と検証証跡
+- [x] T6: ACS測定に対応する公開入口を両OSで検証し、利用方法を記録する
+      対象: `crates/tn5250/tests/display_grid.rs`、`examples/replay_session_probe.rs`、`docs/reference/native-tn5250-grid.md`、必要に応じたAGENTS.md・起動準備と検証証跡
       依存: T5
       AC: AC1, AC2, AC3, AC4, AC5
       検証: 数値を揃えたACSの再生、文字と罫線、公開セッションの往復、Node.js無し、両OSで現在の範囲を確認
