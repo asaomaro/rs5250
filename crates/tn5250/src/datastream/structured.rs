@@ -26,7 +26,7 @@ pub(super) fn apply(
     let result = match (field[0], field[1]) {
         (0xd9, 0x53) => return scrollbar::define(frame, body, ledger, ccsid),
         (0xd9, 0x54) if body.first().is_some_and(|flag| flag & 0x40 != 0) => {
-            text::write_unicode(body, offset, frame, limits, ledger, ccsid)
+            return text::write_unicode(body, offset, frame, limits, ledger, ccsid);
         }
         (0xd9, 0x54) => return write_ebcdic(body, offset, frame, ledger, ccsid),
         (0xd9, 0x50) => return selection::define(frame, body, ledger, ccsid),
@@ -51,7 +51,7 @@ pub(super) fn apply(
 }
 
 const WRITE_DATA_FIELD: u32 = 0x10050140;
-const WRITE_DATA_LENGTH: u32 = 0x10050141;
+pub(super) const WRITE_DATA_LENGTH: u32 = 0x10050141;
 
 /// ACS ENPTUI5250::processWriteData uses the field's start SBA and its return capacity (F1/F11).
 fn write_ebcdic(

@@ -5,7 +5,7 @@
       依存: なし
       AC: AC1, AC2, AC4
       検証: F1〜F3・F11、37/939、欄の先頭と内部、バイパスとMDT、予約、埋め込みオーダー、最終セル、容量拒否と原子性
-- [ ] T2: D9/54のUnicodeと対応CCSID・長さの否定応答を合わせる
+- [x] T2: D9/54のUnicodeと対応CCSID・長さの否定応答を合わせる
       対象: datastream/text.rs、structured.rs、既存の物理面試験
       依存: T1
       AC: AC1, AC2, AC4

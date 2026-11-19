@@ -270,7 +270,7 @@ pub(super) fn finish_run(
     }
     Ok(())
 }
-/// Only measured CCSID-based UTF16 data is supported; odd trailing bytes are rejected instead of silently discarded.
+/// D9/54 consumes a complete UTF-16BE body. The terminal preserves all units (F6/F11).
 pub(super) fn write_unicode(
     body: &[u8],
     offset: usize,
@@ -278,56 +278,51 @@ pub(super) fn write_unicode(
     limits: &super::limits::DisplayLimits,
     ledger: &mut super::limits::Ledger,
     ccsid: u32,
-) -> Result<(), super::error::DisplayError> {
-    use super::error::{DisplayError, UnsupportedFeature};
-    if body.len() < 4 {
+) -> Result<Option<u32>, super::error::DisplayError> {
+    use super::{error::DisplayError, structured::WRITE_DATA_LENGTH};
+
+    let [_, _, high, low, data @ ..] = body else {
+        return Err(DisplayError::InvalidOrder { offset });
+    };
+    if !matches!(u16::from_be_bytes([*high, *low]), 13488 | 17584 | 1200) {
+        return Ok(Some(0x10050155));
+    }
+    let (units, remainder) = data.as_chunks::<2>();
+    if !remainder.is_empty() {
         return Err(DisplayError::InvalidOrder { offset });
     }
-    if body[0] & 0x40 == 0 {
-        return Err(DisplayError::UnsupportedFeature(UnsupportedFeature::Order));
-    }
-    let encoding = u16::from_be_bytes([body[2], body[3]]);
-    if !matches!(encoding, 13488 | 17584 | 1200) {
-        return Err(DisplayError::Encoding);
-    }
-    let data = &body[4..];
-    if !data.len().is_multiple_of(2) {
-        return Err(DisplayError::InvalidOrder { offset });
-    }
+
     let start = frame.controls.write_address;
-    for id in 0..frame.fields.len() {
-        ledger
-            .screen
-            .charge(crate::screen::error::ScreenResource::Work, 1)?;
-        let spec = frame.fields[id].spec;
-        let input = super::field::effective_input_len(frame, &spec, ledger)?;
-        if start >= spec.start && start - spec.start < input {
-            if start == spec.start {
-                if spec.len < data.len() {
-                    return Err(DisplayError::InvalidField { offset });
-                }
-                super::control::erase_one(frame, id, false, ledger)?;
-            }
-            break;
-        }
+    let field = run_field(frame, start, ledger)?.map(|id| (id, frame.fields[id].spec));
+    if field.is_some_and(|(_, spec)| start == spec.start && units.len() > spec.len) {
+        return Ok(Some(WRITE_DATA_LENGTH));
     }
-    // Preflight the whole unit stream before the first write: modulo is allowed only after a fitting complete run.
+    // Unit count selects the host sense. Physical width protects the complete run and its display extent.
     let mut occupation = 0;
-    for pair in data.as_chunks::<2>().0 {
+    for &pair in units {
         ledger
             .screen
             .charge(crate::screen::error::ScreenResource::Work, 8)?;
         occupation = limits.screen.checked_add(
             crate::screen::error::ScreenResource::Cells,
             occupation,
-            super::unicode_width::count(u16::from_be_bytes([pair[0], pair[1]])),
+            super::unicode_width::count(u16::from_be_bytes(pair)),
         )?;
     }
     if occupation > frame.cells.len().saturating_sub(start) {
         return Err(DisplayError::InvalidAddress { offset });
     }
-    for pair in data.as_chunks::<2>().0 {
-        let unit = u16::from_be_bytes([pair[0], pair[1]]);
+    if let Some((id, spec)) = field {
+        if spec.unicode.is_some() && occupation > spec.len.saturating_sub(start - spec.start) {
+            // ACS can drop final glyphs at a Unicode field terminator (F11).
+            return Ok(Some(WRITE_DATA_LENGTH));
+        }
+        if start == spec.start {
+            super::control::erase_one(frame, id, false, ledger)?;
+        }
+    }
+    for &pair in units {
+        let unit = u16::from_be_bytes(pair);
         put_unicode_unit(
             frame,
             ledger,
@@ -338,9 +333,8 @@ pub(super) fn write_unicode(
     }
     // Even an empty Unicode write applies the PS modulo transition, including an EA-produced one-past-end SBA (F52).
     frame.controls.write_address %= frame.cells.len();
-    Ok(())
+    Ok(None)
 }
-
 /// SF's direct shift initialization is not an ordinary dirty byte run.
 pub(super) fn put_shift(
     frame: &mut super::frame::Frame,

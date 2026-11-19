@@ -946,3 +946,128 @@ fn ebcdic_write_data_uses_maximum_return_length_and_wraps_after_the_final_cell()
         assert_eq!(state.frame.controls.write_address, 1);
     }
 }
+
+#[test]
+fn unicode_write_data_prefers_ccsid_and_counts_code_units_at_the_field_start() {
+    for (ccsid, row, col) in [(37, 5, 10), (939, 6, 11)] {
+        for encoding in [1200u16, 13488, 17584] {
+            let mut s = state(ccsid);
+            let mut body = vec![
+                4,
+                0x11,
+                0,
+                0,
+                0x11,
+                row,
+                col - 1,
+                0x1d,
+                0x48,
+                0,
+                0x20,
+                0,
+                10,
+                0xc5,
+                0xc5,
+                0xc5,
+                0xc5,
+                0xc5,
+                0xc5,
+                0xc5,
+                0xc5,
+                0xc5,
+                0xc5,
+                0x11,
+                row,
+                col,
+            ];
+            let data = [
+                encoding.to_be_bytes().as_slice(),
+                &[0, 65, 0, 66, 0, 67, 0, 68, 0, 69, 0, 70],
+            ]
+            .concat();
+            body.extend(write_data_order(0xc0, 0, &data));
+            body.push(0xe9);
+            let applied = apply_write_data(&mut s, &body);
+            assert!(applied.effects.is_empty());
+            let start = (usize::from(row) - 1) * 80 + usize::from(col) - 1;
+            assert!(
+                s.frame.cells[start..start + 10]
+                    .iter()
+                    .map(|c| c.host)
+                    .eq([0xc1, 0xc2, 0xc3, 0xc4, 0xc5, 0xc6, 0xe9, 0, 0, 0])
+            );
+            assert!(s.frame.fields[0].spec.ffw.modified());
+            assert_eq!(s.frame.controls.write_address, start + 7);
+        }
+    }
+}
+
+#[test]
+fn unicode_write_data_sense_preserves_the_field_when_data_would_be_lost() {
+    use super::effects::Effect;
+    use crate::protocol::gds::build_negative_response;
+
+    for (ccsid, row, col) in [(37, 5, 10), (939, 6, 11)] {
+        for (definition, encoding, data, sense) in [
+            (&[][..], 37u16, vec![0, 65], 0x10050155),
+            (&[][..], 13488, [0, 65].repeat(11), 0x10050141),
+            (
+                &[0x90, 0x04, 0x91, 0xb0][..],
+                1200,
+                [0x30, 0x42].repeat(6),
+                0x10050141,
+            ),
+        ] {
+            let mut s = state(ccsid);
+            let mut body = vec![4, 0x11, 0, 0, 0xc8, 0x11, row, col - 1, 0x1d, 0x48, 0];
+            body.extend(definition);
+            body.extend([0x20, 0, 10, 0xc5, 0x11, row, col]);
+            let data = [encoding.to_be_bytes().as_slice(), &data].concat();
+            body.extend(write_data_order(0x40, 0, &data));
+            body.push(0xe9);
+            let applied = apply_write_data(&mut s, &body);
+            assert!(matches!(
+                &applied.effects[..],
+                [Effect::SendRecord(message)] if message.as_slice() == build_negative_response(sense).unwrap()
+            ));
+            let start = (usize::from(row) - 1) * 80 + usize::from(col) - 1;
+            assert_eq!(s.frame.cells[0].host, 0xc8);
+            assert_eq!(s.frame.cells[start].host, 0xc5);
+            assert_eq!(s.frame.cells[start + 1].host, 0);
+            assert!(s.frame.fields[0].spec.ffw.modified());
+            assert_eq!(s.frame.controls.write_address, start);
+        }
+    }
+}
+
+#[test]
+fn unicode_write_data_inside_preserves_others_and_odd_data_is_atomic() {
+    use super::error::DisplayError;
+
+    for ccsid in [37, 939] {
+        let mut s = state(ccsid);
+        let mut body = vec![
+            4, 0x11, 0, 0, 0x11, 5, 9, 0x1d, 0x40, 0, 0x20, 0, 4, 0xc4, 0xc5, 0xc6, 0xc7, 0x11, 5,
+            11,
+        ];
+        body.extend(write_data_order(0x40, 0, &[0x04, 0xb0, 0, 65]));
+        body.push(0xe9);
+        let applied = apply_write_data(&mut s, &body);
+        assert!(applied.effects.is_empty());
+        assert!(
+            s.frame.cells[329..333]
+                .iter()
+                .map(|c| c.host)
+                .eq([0xc4, 0xc1, 0xe9, 0xc7])
+        );
+        let mut odd = vec![4, 0x11, 0, 0, 0xc8, 0x11, 5, 10];
+        odd.extend(write_data_order(0x40, 0, &[0x04, 0xb0, 0, 65, 0xc3]));
+        assert!(matches!(
+            s.apply_record(&build_record(2, &odd, RecordOptions::default()).unwrap()),
+            Err(DisplayError::InvalidOrder { .. })
+        ));
+        assert_eq!(s.frame.cells[0].host, 0);
+        assert_eq!(s.frame.cells[329].host, 0xc4);
+        assert_eq!(s.frame.controls.write_address, 332);
+    }
+}
