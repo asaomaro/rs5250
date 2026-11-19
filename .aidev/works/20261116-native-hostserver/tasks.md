@@ -95,7 +95,8 @@ T1は資料/JSON/数値件数/AC・依存/秘密混入/原典索引/未確認の
   完了: key/entry/no-entry/timeout/取消/破壊的receiveの完了不明と再送禁止を確定・実装・検証・deliver
 
 - [ ] T11: DDMの専用接続/record layout/encoding/write/batch/closeを提供する（`native-hostserver-ddm`）
-  対象: 未特定（ddm module。research F19、service-anchorsのDDM。read/position/lock追加の必要性は原典researchで判断）
+  実作業: `20261119-native-hostserver-ddm`。ACS高位・直接で平文の専用認証と読み取り専用の不在OPENをそれぞれ各2回。対抗レビューの出力バッファ上限・文字余白を修正済み。元の追記に含まれないread/position/lockを対象外とし、6タスクで実装する。
+  対象: `crates/hostserver/src/ddm`、`client/ddm`、既存Program probeと公開手順
   依存: T2, T3
   AC: AC1, AC3, AC4, AC5, AC6, AC7
   完了: DSS/security/record/Null/部分完了/closeを確定・実装・検証・deliver。既存元機能のwrite/batchを落とさない

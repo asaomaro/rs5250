@@ -1,0 +1,199 @@
+{
+  "security": "plaintext",
+  "scope": "DDM authentication; no file operation or read-only absent file open in each authenticated job temporary library",
+  "bootstrap_only_fresh_runs": {
+    "acs_high_level": 2,
+    "acs_direct": 2
+  },
+  "absent_open_fresh_runs": {
+    "acs_high_level": 2,
+    "acs_direct": 2
+  },
+  "closed_locally_after_each_run": true,
+  "matched_absent_file_diagnostic": true,
+  "frames": [
+    {
+      "direction": "request",
+      "bytes": 126,
+      "format": "0x01",
+      "correlation": 0,
+      "codepoint": "0x1041",
+      "object_bytes": 120,
+      "parameters": [
+        {
+          "codepoint": "0x115e",
+          "bytes": 9
+        },
+        {
+          "codepoint": "0x1147",
+          "bytes": 11
+        },
+        {
+          "codepoint": "0x1404",
+          "bytes": 96
+        }
+      ]
+    },
+    {
+      "direction": "reply",
+      "bytes": 138,
+      "format": "0x03",
+      "correlation": 0,
+      "codepoint": "0x1443",
+      "object_bytes": 132,
+      "parameters": [
+        {
+          "codepoint": "0x1147",
+          "bytes": 7
+        },
+        {
+          "codepoint": "0x115e",
+          "bytes": 25
+        },
+        {
+          "codepoint": "0x1404",
+          "bytes": 96
+        }
+      ]
+    },
+    {
+      "direction": "request",
+      "bytes": 28,
+      "format": "0x01",
+      "correlation": 0,
+      "codepoint": "0x106d",
+      "object_bytes": 22,
+      "parameters": [
+        {
+          "codepoint": "0x11a2",
+          "bytes": 6,
+          "number": 8
+        },
+        {
+          "codepoint": "0x11dc",
+          "bytes": 12
+        }
+      ]
+    },
+    {
+      "direction": "reply",
+      "bytes": 28,
+      "format": "0x03",
+      "correlation": 0,
+      "codepoint": "0x14ac",
+      "object_bytes": 22,
+      "parameters": [
+        {
+          "codepoint": "0x11a2",
+          "bytes": 6,
+          "number": 8
+        },
+        {
+          "codepoint": "0x11dc",
+          "bytes": 12
+        }
+      ]
+    },
+    {
+      "direction": "request",
+      "bytes": 54,
+      "format": "0x01",
+      "correlation": 0,
+      "codepoint": "0x106e",
+      "object_bytes": 48,
+      "parameters": [
+        {
+          "codepoint": "0x11a2",
+          "bytes": 6,
+          "number": 8
+        },
+        {
+          "codepoint": "0x11a0",
+          "bytes": 14
+        },
+        {
+          "codepoint": "0x11a1",
+          "bytes": 24
+        }
+      ]
+    },
+    {
+      "direction": "reply",
+      "bytes": 21,
+      "format": "0x02",
+      "correlation": 0,
+      "codepoint": "0x1219",
+      "object_bytes": 15,
+      "parameters": [
+        {
+          "codepoint": "0x1149",
+          "bytes": 6,
+          "number": 0
+        },
+        {
+          "codepoint": "0x11a4",
+          "bytes": 5,
+          "number": 0
+        }
+      ]
+    },
+    {
+      "direction": "request",
+      "bytes": 135,
+      "format": "0x01",
+      "correlation": 1,
+      "codepoint": "0xd011",
+      "object_bytes": 129,
+      "parameters": [
+        {
+          "codepoint": "0x1136",
+          "bytes": 12
+        },
+        {
+          "codepoint": "0xd11f",
+          "bytes": 113,
+          "open_options": 4130
+        }
+      ]
+    },
+    {
+      "direction": "reply",
+      "bytes": 176,
+      "format": "0x02",
+      "correlation": 1,
+      "codepoint": "0xd201",
+      "object_bytes": 170,
+      "parameters": [
+        {
+          "codepoint": "0x1149",
+          "bytes": 6,
+          "number": 8
+        },
+        {
+          "codepoint": "0xd112",
+          "bytes": 11
+        },
+        {
+          "codepoint": "0xd117",
+          "bytes": 6
+        },
+        {
+          "codepoint": "0xd111",
+          "bytes": 24
+        },
+        {
+          "codepoint": "0x1153",
+          "bytes": 48
+        },
+        {
+          "codepoint": "0xd10e",
+          "bytes": 24
+        },
+        {
+          "codepoint": "0xd116",
+          "bytes": 47
+        }
+      ]
+    }
+  ]
+}
