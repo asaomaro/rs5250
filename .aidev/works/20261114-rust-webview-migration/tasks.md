@@ -174,11 +174,11 @@ subtaskへ分割しない。外枠・契約・各プロトコルは独立して�
       依存: T10-15-1, T10-15-2, T10-15-3
       AC: AC3, AC7, AC10, AC11
       根拠: `20261119-native-tn5250-device-capabilities` のF4・F5・F8。継続欄の定義・入力とREAD、D9/54の使用経路を一緒に検証する。
-- [ ] T10-15-1: 継続欄の定義とホスト入出力・保存を実装する
+- [x] T10-15-1: 継続欄の定義とホスト入出力・保存を実装する
       対象: FCWの区間、READとMDT、D9/54のEBCDIC、保存・復帰とSysReq、公開TCPと再生
       依存: T10-4, T10-5, T10-14
       AC: AC3, AC7, AC10, AC11
-      根拠: `20261119-native-tn5250-continued-format`
+      根拠: `20261119-native-tn5250-continued-format` の実装a7bd8d9〜1c95f54。正式試験延べ6,758件、Linuxの起動確認12本、両OSで公開TCPとNode.jsなしの再生。
 - [ ] T10-15-2: 継続欄のキー操作・カーソル・編集を実装する
       対象: 区間間の移動、SBCS・DBCSの入力と消去、MDT・AID、公開セッション
       依存: T10-15-1
