@@ -4,6 +4,7 @@ use super::{
     DisplayState,
     error::{DisplayError, DisplayResource as D},
     limits::{DisplayLimits, Ledger},
+    selection::SelectionSet,
 };
 use crate::screen::{
     attributes::DisplayAttribute,
@@ -159,6 +160,7 @@ pub(super) struct Frame {
     /// None borrows the source. Some(empty) is a deliberately blank visible plane (grid-snapshot D1).
     visible_grid: Option<GridPlane>,
     pub(super) windows: WindowSet,
+    pub(super) selections: SelectionSet,
     pub(super) navigation: NavigationState,
     pub(super) row1_default: DisplayAttribute,
     pub(super) controls: Controls,
@@ -175,6 +177,10 @@ impl Frame {
 
     pub(super) fn window_bytes(&self) -> usize {
         size_of_val(&*self.windows.items)
+    }
+
+    pub(super) fn selection_bytes(&self) -> usize {
+        self.selections.owned_bytes()
     }
 
     pub(super) fn grid_view_bytes(&self) -> usize {
@@ -413,7 +419,7 @@ impl Frame {
         }
         let count = self.physical_len().max(geometry.len());
         // ACS keeps its grid at the same size and discards it on a size transition (grid F2/F4).
-        ledger.check_retained_with_visuals(count, field_count, 0, 0)?;
+        ledger.check_retained_with_visuals(count, field_count, 0, 0, 0)?;
         ledger.reserve(limits.checked_product(
             D::WorkingBytes,
             count,
@@ -449,8 +455,10 @@ impl Frame {
         self.grid = GridPlane::default();
         self.visible_grid = None;
         self.windows = WindowSet::default();
+        self.selections = SelectionSet::default();
         ledger.set_grid(0);
         ledger.set_windows(0);
+        ledger.set_selections(0);
         Ok(())
     }
     /// Reserve the entire scratch owner and all clone work before duplicating private arrays.
@@ -473,20 +481,26 @@ impl Frame {
     }
     /// Fixed snapshot headers live inline in Aux; count all separately owned arrays here.
     pub(super) fn arrays_bytes(&self, limits: &DisplayLimits) -> Result<usize, DisplayError> {
-        self.bytes_with_visuals(self.grid_bytes(), self.window_bytes(), limits)
+        self.bytes_with_visuals(
+            self.grid_bytes(),
+            self.window_bytes(),
+            self.selection_bytes(),
+            limits,
+        )
     }
 
     pub(super) fn sysreq_arrays_bytes(
         &self,
         limits: &DisplayLimits,
     ) -> Result<usize, DisplayError> {
-        self.bytes_with_visuals(size_of_val(self.visible_grid()), 0, limits)
+        self.bytes_with_visuals(size_of_val(self.visible_grid()), 0, 0, limits)
     }
 
     fn bytes_with_visuals(
         &self,
         grid: usize,
         windows: usize,
+        selections: usize,
         limits: &DisplayLimits,
     ) -> Result<usize, DisplayError> {
         let cells = limits.checked_product(
@@ -500,6 +514,7 @@ impl Frame {
             limits.checked_product(D::RetainedBytes, self.fields.len(), size_of::<FrameField>())?,
         )?;
         let visuals = limits.checked_add(D::RetainedBytes, grid, windows)?;
+        let visuals = limits.checked_add(D::RetainedBytes, visuals, selections)?;
         limits.checked_add(D::RetainedBytes, arrays, visuals)
     }
     /// Copy a real nested frame without charging a second DisplayState header.
@@ -512,6 +527,7 @@ impl Frame {
             &self.grid,
             self.visible_grid.as_ref(),
             Some(&self.windows),
+            Some(&self.selections),
             limits,
             ledger,
         )
@@ -523,7 +539,7 @@ impl Frame {
         limits: &DisplayLimits,
         ledger: &mut Ledger,
     ) -> Result<Self, DisplayError> {
-        self.copy_contents(self.grid_view(), None, None, limits, ledger)
+        self.copy_contents(self.grid_view(), None, None, None, limits, ledger)
     }
 
     fn copy_contents(
@@ -531,6 +547,7 @@ impl Frame {
         grid: &GridPlane,
         visible_grid: Option<&GridPlane>,
         windows: Option<&WindowSet>,
+        selections: Option<&SelectionSet>,
         limits: &DisplayLimits,
         ledger: &mut Ledger,
     ) -> Result<Self, DisplayError> {
@@ -540,7 +557,13 @@ impl Frame {
             visible_grid.map_or(0, |view| size_of_val(view.cells())),
         )?;
         let window_bytes = windows.map_or(0, |set| size_of_val(&*set.items));
-        ledger.reserve(self.bytes_with_visuals(grid_bytes, window_bytes, limits)?)?;
+        let selection_bytes = selections.map_or(0, SelectionSet::owned_bytes);
+        ledger.reserve(self.bytes_with_visuals(
+            grid_bytes,
+            window_bytes,
+            selection_bytes,
+            limits,
+        )?)?;
         ledger.screen.charge(
             crate::screen::error::ScreenResource::Work,
             self.physical_len()
@@ -550,6 +573,7 @@ impl Frame {
                     count.checked_add(visible_grid.map_or(0, |view| view.cells().len()))
                 })
                 .and_then(|count| count.checked_add(windows.map_or(0, |set| set.items.len())))
+                .and_then(|count| count.checked_add(selections.map_or(0, SelectionSet::copy_work)))
                 .ok_or(DisplayError::InvalidFrame)?,
         )?;
         Ok(Self {
@@ -562,6 +586,7 @@ impl Frame {
             grid: grid.clone(),
             visible_grid: visible_grid.cloned(),
             windows: windows.cloned().unwrap_or_default(),
+            selections: selections.cloned().unwrap_or_default(),
             navigation: self.navigation,
             row1_default: self.row1_default,
             controls: self.controls,
@@ -625,6 +650,7 @@ impl Frame {
             grid: GridPlane::default(),
             visible_grid: None,
             windows: WindowSet::default(),
+            selections: SelectionSet::default(),
             navigation: NavigationState::default(),
             row1_default,
             controls: Controls {

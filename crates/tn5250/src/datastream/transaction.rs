@@ -193,6 +193,7 @@ impl Transaction {
     ) -> Result<Self, DisplayError> {
         ledger.set_grid(state.frame.grid_bytes());
         ledger.set_windows(state.frame.window_bytes());
+        ledger.set_selections(state.frame.selection_bytes());
         let frame = state.frame.scratch(&state.limits, &mut ledger)?;
         let aux = state.aux.scratch(&state.limits, &mut ledger)?;
         let partial = state

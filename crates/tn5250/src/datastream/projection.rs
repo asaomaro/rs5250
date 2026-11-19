@@ -120,6 +120,9 @@ pub(super) fn project(
             .checked_product(R::Work, windows.items.len(), 4)?,
     )?;
     windows.validate(frame.geometry)?;
+    let selection_size = frame
+        .selections
+        .preflight_projection(frame.geometry, ledger)?;
     limits.screen.check(R::Cells, frame.cells.len())?;
     let mut active_fields = 0;
     for field in &frame.fields {
@@ -136,7 +139,9 @@ pub(super) fn project(
                 .validate_shape(&frame.geometry)?;
         }
     }
-    limits.screen.check(R::Fields, active_fields)?;
+    limits
+        .screen
+        .checked_add(R::Fields, active_fields, selection_size.fields)?;
     let mut raw = 0;
     let mut text = 0;
     let mut wide_work = 0;
@@ -228,6 +233,7 @@ pub(super) fn project(
     )?;
     let arrays = limits.checked_add(D::WorkingBytes, arrays, size_of_val(grid))?;
     let arrays = limits.checked_add(D::WorkingBytes, arrays, frame.window_bytes())?;
+    let arrays = limits.checked_add(D::WorkingBytes, arrays, selection_size.bytes)?;
     let output = limits.checked_add(D::WorkingBytes, size_of::<Screen>(), arrays)?;
     ledger.reserve(output)?;
     ledger.screen.charge(R::Work, emission)?;
@@ -249,6 +255,11 @@ pub(super) fn project(
         &mut ledger.screen,
         aux.hidden_ranges(frame, active_fields != frame.fields.len()),
     )
-    .map(|screen| screen.with_grid(grid.into()).with_windows(windows))
+    .map(|screen| {
+        screen
+            .with_grid(grid.into())
+            .with_windows(windows)
+            .with_selections(frame.selections.project(selection_size))
+    })
     .map_err(DisplayError::from)
 }

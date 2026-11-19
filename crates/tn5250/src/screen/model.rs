@@ -8,6 +8,7 @@ use super::{
     geometry::Geometry,
     grid::GridCell,
     limits::{Budget, ScreenLimits},
+    selection::{ScreenSelection, SelectionFocus, SelectionView},
     window::{Window, WindowSet},
 };
 use crate::protocol::constants::{control_data_text, is_control_data};
@@ -171,6 +172,7 @@ pub struct PublicScreen {
     fields: Vec<FieldSpec>,
     grid: Box<[GridCell]>,
     windows: WindowSet,
+    selections: SelectionView,
 }
 impl PublicScreen {
     /// Geometry continues to describe physical cells rather than scalar or UTF8 length.
@@ -204,6 +206,16 @@ impl PublicScreen {
     pub const fn active_window(&self) -> Option<usize> {
         self.windows.active
     }
+
+    /// Selection fields share the same physical cells as this publication.
+    pub fn selections(&self) -> &[ScreenSelection] {
+        &self.selections.fields
+    }
+
+    /// Current focus indexes the public field and choice lists.
+    pub const fn selection_focus(&self) -> Option<SelectionFocus> {
+        self.selections.focus
+    }
 }
 impl fmt::Debug for PublicScreen {
     /// Counts are useful diagnostics; the entire visible body is intentionally omitted.
@@ -225,6 +237,7 @@ pub struct Screen {
     hidden: Vec<bool>,
     grid: Box<[GridCell]>,
     windows: WindowSet,
+    selections: SelectionView,
 }
 impl fmt::Debug for Screen {
     /// Hidden host data must not escape merely because an owner logs its screen object.
@@ -372,6 +385,7 @@ impl Screen {
             hidden,
             grid: Box::new([]),
             windows: WindowSet::default(),
+            selections: SelectionView::default(),
         })
     }
 
@@ -395,6 +409,11 @@ impl Screen {
                 .collect(),
             active: windows.active,
         };
+        self
+    }
+
+    pub(crate) fn with_selections(mut self, selections: SelectionView) -> Self {
+        self.selections = selections;
         self
     }
     /// Expose checked physical dimensions without allowing mutation.
@@ -424,10 +443,25 @@ impl Screen {
     pub const fn active_window(&self) -> Option<usize> {
         self.windows.active
     }
+
+    /// Live fields and displayable choices follow their declaration order.
+    pub fn selections(&self) -> &[ScreenSelection] {
+        &self.selections.fields
+    }
+
+    /// Current focus indexes the same field and choice lists.
+    pub const fn selection_focus(&self) -> Option<SelectionFocus> {
+        self.selections.focus
+    }
     /// Publish through the shared mask before counting text costs or allocating output buffers.
     pub fn snapshot(&self, limits: &ScreenLimits) -> Result<PublicScreen, ScreenError> {
         let mut budget = Budget::new(*limits);
         budget.charge_all(&[(R::Cells, self.cells.len()), (R::Fields, self.fields.len())])?;
+        for field in &self.selections.fields {
+            budget.charge(R::Fields, 1 + usize::from(field.scrollbar.is_some()))?;
+            budget.charge(R::Work, 2)?;
+            budget.charge(R::Work, field.choices.len())?;
+        }
         for cell in self.public_cells() {
             budget.charge(R::Work, 1)?;
             if let Some(ch) = cell.content.semantic() {
@@ -448,6 +482,7 @@ impl Screen {
             fields: self.fields.clone(),
             grid: self.grid.clone(),
             windows: self.windows.clone(),
+            selections: self.selections.clone(),
         })
     }
     /// Row consumers start directly at a checked physical range, without a free skipped-prefix scan.

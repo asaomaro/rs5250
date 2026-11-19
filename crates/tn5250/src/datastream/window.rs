@@ -148,6 +148,7 @@ pub(super) fn define(
         frame.fields.len(),
         frame.grid_bytes(),
         bytes,
+        frame.selection_bytes(),
     )?;
     ledger.reserve(bytes)?;
     let mut items = Vec::with_capacity(retained + 1);

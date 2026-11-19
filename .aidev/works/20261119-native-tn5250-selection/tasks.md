@@ -2,8 +2,8 @@
 
 公開・予算、ホスト受信と物理描画、入力とREAD、保存と公開セッションの順に結線する。各タスクはWindowsネイティブとLinuxで検証し、独立点検後にローカルコミットする。
 
-- [ ] T1: 選択欄の現役モデルと秘匿済み公開型、保持と候補の予算を結線する
-      対象: `screen/{mod,model,selection}.rs` と `datastream/{selection,frame,limits,projection,transaction}.rs`
+- [x] T1: 選択欄の現役モデルと秘匿済み公開型、保持と候補の予算を結線する
+      対象: `screen/{mod,model,selection}.rs` と `datastream/{apply,selection,frame,limits,mod,projection,saved,transaction,window}.rs`
       依存: なし
       AC: AC2, AC4
       検証: 位置、範囲、現役順と現在参照、公開候補、ダミーの除外、標準欄との件数、保持とWorkingの独立上限

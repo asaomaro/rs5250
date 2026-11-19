@@ -9,5 +9,6 @@ pub mod limits;
 pub mod model;
 pub mod reference;
 pub mod search;
+pub mod selection;
 pub mod validation;
 pub mod window;

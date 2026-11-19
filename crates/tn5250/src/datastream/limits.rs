@@ -104,6 +104,7 @@ pub(super) struct Ledger {
     retained_aux: usize,
     retained_grid: usize,
     retained_windows: usize,
+    retained_selections: usize,
 }
 impl Ledger {
     /// Start at original retained ownership for a query, or zero for initial construction.
@@ -119,6 +120,7 @@ impl Ledger {
             retained_aux: 0,
             retained_grid: 0,
             retained_windows: 0,
+            retained_selections: 0,
         })
     }
     /// Internal owners use the same immutable limits when reconciling actual retained auxiliaries.
@@ -146,6 +148,10 @@ impl Ledger {
     pub(super) fn set_windows(&mut self, bytes: usize) {
         self.retained_windows = bytes;
     }
+
+    pub(super) fn set_selections(&mut self, bytes: usize) {
+        self.retained_selections = bytes;
+    }
     /// Reserve prospective message/tape ownership without treating allocation lifetime as a refund.
     pub(super) fn add_aux(
         &mut self,
@@ -163,6 +169,11 @@ impl Ledger {
         let base =
             self.limits
                 .checked_add(DisplayResource::RetainedBytes, base, self.retained_windows)?;
+        let base = self.limits.checked_add(
+            DisplayResource::RetainedBytes,
+            base,
+            self.retained_selections,
+        )?;
         self.limits
             .checked_add(DisplayResource::RetainedBytes, base, next)?;
         self.retained_aux = next;
@@ -192,16 +203,23 @@ impl Ledger {
         fields: usize,
         grid: usize,
     ) -> Result<usize, DisplayError> {
-        self.check_retained_with_visuals(cells, fields, grid, self.retained_windows)
+        self.check_retained_with_visuals(
+            cells,
+            fields,
+            grid,
+            self.retained_windows,
+            self.retained_selections,
+        )
     }
 
-    /// Geometry changes and save restore can replace both visual owners at the same time.
+    /// Geometry changes and save restore can replace the visual owners at the same time.
     pub(super) fn check_retained_with_visuals(
         &self,
         cells: usize,
         fields: usize,
         grid: usize,
         windows: usize,
+        selections: usize,
     ) -> Result<usize, DisplayError> {
         let base = super::frame::retained_bytes(&self.limits, cells, fields)?;
         let base = self
@@ -210,6 +228,9 @@ impl Ledger {
         let base = self
             .limits
             .checked_add(DisplayResource::RetainedBytes, base, windows)?;
+        let base = self
+            .limits
+            .checked_add(DisplayResource::RetainedBytes, base, selections)?;
         self.limits
             .checked_add(DisplayResource::RetainedBytes, base, self.retained_aux)
     }

@@ -16,6 +16,7 @@ mod projection;
 pub mod query_reply;
 mod reply;
 mod saved;
+mod selection;
 mod structured;
 mod text;
 mod text_tables;
@@ -81,6 +82,11 @@ impl DisplayState {
             DisplayResource::RetainedBytes,
             bytes,
             self.frame.window_bytes(),
+        )?;
+        bytes = self.limits.checked_add(
+            DisplayResource::RetainedBytes,
+            bytes,
+            self.frame.selection_bytes(),
         )?;
         bytes = self.limits.checked_add(
             DisplayResource::RetainedBytes,

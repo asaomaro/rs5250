@@ -702,6 +702,7 @@ pub(super) fn restore(
         decoded.fields.len(),
         decoded.grid.retained_bytes(decoded.region.full, limits)?,
         window_bytes,
+        frame.selection_bytes(),
     )?;
     // Even a full active save leaves inactive runtime cells untouched; resolve the actual interval before overwriting its context (D31/D33).
     super::text::translate(frame, config.ccsid, ledger)?;
