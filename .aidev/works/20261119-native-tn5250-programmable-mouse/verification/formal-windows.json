@@ -57,7 +57,7 @@
       "stage": "default",
       "exit": 0,
       "binaries": 115,
-      "passed": 1267,
+      "passed": 1268,
       "failed": 0,
       "ignored": 0
     },
@@ -71,7 +71,7 @@
       "stage": "client",
       "exit": 0,
       "binaries": 120,
-      "passed": 1617,
+      "passed": 1618,
       "failed": 0,
       "ignored": 0
     },
@@ -110,7 +110,7 @@
       "binaries": 47,
       "exit": 0,
       "node_tools_unavailable": true,
-      "passed": 699,
+      "passed": 700,
       "failed": 0,
       "ignored": 0
     },
