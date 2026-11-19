@@ -79,6 +79,7 @@ function remember(value) {
   finishing = false;
   input.value = '';
   input.dataset.composing = 'false';
+  input.dataset.masked = 'true';
   panel.hidden = true;
   storage(value);
   controls();
@@ -143,6 +144,7 @@ function display(snapshot, hostUpdate) {
       if (hostUpdate && view?.version !== snapshot.view.version) epoch++;
       const entering = panel.hidden;
       view = snapshot.view;
+      input.dataset.masked = String(view.input_masked || composition?.masked === true);
       panel.hidden = false;
       ack.hidden = !view.error_message;
       const active = [
@@ -302,7 +304,11 @@ ack.addEventListener('click', () => {
 });
 
 input.addEventListener('compositionstart', () => {
-  composition = capture();
+  const source = capture();
+  // The typing position can change while a key receipt is still pending.
+  const masked = busy || (view?.input_masked ?? true);
+  composition = source ? {...source, masked} : null;
+  input.dataset.masked = String(masked);
   compositionNumber++;
   input.dataset.composing = 'true';
   paint();
@@ -313,6 +319,7 @@ input.addEventListener('compositionend', event => {
   composition = null;
   finishing = true;
   input.dataset.composing = 'false';
+  input.dataset.masked = String(view?.input_masked ?? true);
   input.value = '';
   paint();
   // Engines can emit the final input event on either side of compositionend.

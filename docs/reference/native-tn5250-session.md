@@ -23,7 +23,7 @@ cargo build -p ts5250-desktop --offline --locked
 python3 scripts/terminal-webview-smoke.py --binary target/debug/ts5250-desktop
 ```
 
-WindowsではWindowsのRustでビルドした `target/debug/ts5250-desktop.exe` を、`py -3 scripts/terminal-webview-smoke.py --binary target/debug/ts5250-desktop.exe` へ渡します。WebView2の検証は、試験プロセスが所有するループバックのデバッグ接続からブラウザーの入力イベントを送ります。
+WindowsではWindowsのRustでビルドした `target/debug/ts5250-desktop.exe` を、`py -3 scripts/terminal-webview-smoke.py --binary target/debug/ts5250-desktop.exe` へ渡します。WebView2の検証は、試験プロセスが所有するループバックのデバッグ接続からブラウザーの入力イベントを送ります。合成の変換途中入力を非表示欄でマスクすることと、取消後に確定文字がホストへ送られないことも確認します。日本語IMEの実入力は移行台帳T5で扱います。
 
 ## ネイティブ検証
 

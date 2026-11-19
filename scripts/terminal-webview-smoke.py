@@ -433,12 +433,33 @@ class WebView2:
           };
           return [has(40,80,10,2,0xff9294), has(190,80,10,160,0x80a6bc),
             has(138,298,62,22,0x80a6bc), document.getElementById('terminal-text').textContent.includes('WI'),
-            has(80,180,10,2,0xff9294)];
+            has(80,180,10,2,0xff9294),
+            document.getElementById('terminal-input').style.left === '80px' &&
+            document.getElementById('terminal-input').style.top === '180px'];
         })()""")
         return all(self.drawing)
 
     def masked(self):
         return self.evaluate("!document.getElementById('terminal-text').textContent.includes('HIDDEN')")
+
+    def composition_mask(self):
+        self.key('Tab', 'Tab', 9)
+        eventually(lambda: self.evaluate(
+            "document.getElementById('terminal-input').dataset.masked === 'true'"))
+        self.command('Input.imeSetComposition', text='COMPOSING', selectionStart=9, selectionEnd=9)
+        assert eventually(lambda: self.evaluate("""(() => {
+          const input = document.getElementById('terminal-input');
+          const css = getComputedStyle(input);
+          return input.dataset.composing === 'true' &&
+            css.color === 'rgba(0, 0, 0, 0)' && css.webkitTextSecurity === 'disc';
+        })()"""))
+        self.command('Input.imeSetComposition', text='', selectionStart=0, selectionEnd=0)
+        eventually(lambda: self.evaluate(
+            "document.getElementById('terminal-input').dataset.composing === 'false'"))
+        time.sleep(0.05)
+        self.key('Tab', 'Tab', 9, 8)
+        eventually(lambda: self.evaluate(
+            "document.getElementById('terminal-input').dataset.masked === 'false'"))
 
     def click(self):
         self.click_rect('#terminal-screen', 175, 170)
@@ -548,6 +569,8 @@ def check(binary, web, profile, display_name):
                     event(host_events, 'screen')
                     eventually(lambda: browser.screen_ready(profile.upper()))
                     assert browser.masked(), 'a non-display field was exposed'
+                    if windows:
+                        browser.composition_mask()
                     browser.enter('Q')
                     if windows:
                         browser.key('Enter', 'Enter', 13)
@@ -571,7 +594,8 @@ def check(binary, web, profile, display_name):
                     event(host_events, 'closed')
                     return {'profile': profile, 'engine': 'webview2' if windows else 'webkitgtk',
                             'node_tools_removed_from_path': True, 'host_query': True, 'keyboard_read': True, 'masked': True,
-                            'pointer_aid': profile == 'enhanced', 'extended_draw': profile == 'enhanced', 'disconnect': True}
+                            'pointer_aid': profile == 'enhanced', 'extended_draw': profile == 'enhanced',
+                            'composition_mask': windows, 'disconnect': True}
                 finally:
                     if browser is not None:
                         browser.close()

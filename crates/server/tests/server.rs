@@ -910,6 +910,8 @@ fn terminal_api_bounds_its_origin_and_exposes_only_the_masked_versioned_screen()
     let tab = terminal_json(&tab, 200);
     let private = &tab["next"]["view"];
     assert_eq!(private["cursor"], 409);
+    assert_eq!(private["caret_position"], 409);
+    assert_eq!(private["input_masked"], true);
     let private = send(&private["version"], json!({"type":"text","text":"QZ"}));
     let private = terminal_json(&private, 200);
     assert_eq!(private["applied"], 2);

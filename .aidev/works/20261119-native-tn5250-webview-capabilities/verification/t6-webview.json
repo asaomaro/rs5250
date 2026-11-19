@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "reports": {
+    "linux": [
+      {
+        "profile": "standard",
+        "engine": "webkitgtk",
+        "node_tools_removed_from_path": true,
+        "host_query": true,
+        "keyboard_read": true,
+        "masked": true,
+        "pointer_aid": false,
+        "extended_draw": false,
+        "composition_mask": false,
+        "disconnect": true
+      },
+      {
+        "profile": "standard",
+        "engine": "webkitgtk",
+        "node_tools_removed_from_path": true,
+        "host_query": true,
+        "keyboard_read": true,
+        "masked": true,
+        "pointer_aid": false,
+        "extended_draw": false,
+        "composition_mask": false,
+        "disconnect": true
+      },
+      {
+        "profile": "enhanced",
+        "engine": "webkitgtk",
+        "node_tools_removed_from_path": true,
+        "host_query": true,
+        "keyboard_read": true,
+        "masked": true,
+        "pointer_aid": true,
+        "extended_draw": true,
+        "composition_mask": false,
+        "disconnect": true
+      },
+      {
+        "profile": "enhanced",
+        "engine": "webkitgtk",
+        "node_tools_removed_from_path": true,
+        "host_query": true,
+        "keyboard_read": true,
+        "masked": true,
+        "pointer_aid": true,
+        "extended_draw": true,
+        "composition_mask": false,
+        "disconnect": true
+      }
+    ],
+    "windows": [
+      {
+        "profile": "standard",
+        "engine": "webview2",
+        "node_tools_removed_from_path": true,
+        "host_query": true,
+        "keyboard_read": true,
+        "masked": true,
+        "pointer_aid": false,
+        "extended_draw": false,
+        "composition_mask": true,
+        "disconnect": true
+      },
+      {
+        "profile": "standard",
+        "engine": "webview2",
+        "node_tools_removed_from_path": true,
+        "host_query": true,
+        "keyboard_read": true,
+        "masked": true,
+        "pointer_aid": false,
+        "extended_draw": false,
+        "composition_mask": true,
+        "disconnect": true
+      },
+      {
+        "profile": "enhanced",
+        "engine": "webview2",
+        "node_tools_removed_from_path": true,
+        "host_query": true,
+        "keyboard_read": true,
+        "masked": true,
+        "pointer_aid": true,
+        "extended_draw": true,
+        "composition_mask": true,
+        "disconnect": true
+      },
+      {
+        "profile": "enhanced",
+        "engine": "webview2",
+        "node_tools_removed_from_path": true,
+        "host_query": true,
+        "keyboard_read": true,
+        "masked": true,
+        "pointer_aid": true,
+        "extended_draw": true,
+        "composition_mask": true,
+        "disconnect": true
+      }
+    ]
+  },
+  "linux_package_tests": 702,
+  "windows_composition_mask_mutation_refused": true,
+  "composition_scope": "DevTools-generated preedit in WebView2"
+}

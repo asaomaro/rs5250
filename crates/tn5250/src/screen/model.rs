@@ -495,6 +495,11 @@ impl Screen {
     pub const fn selection_focus(&self) -> Option<SelectionFocus> {
         self.selections.focus
     }
+    /// Report the same cell mask used by snapshot and semantic text extraction.
+    pub fn is_hidden_at(&self, index: usize) -> Option<bool> {
+        self.hidden.get(index).copied()
+    }
+
     /// Publish through the shared mask before counting text costs or allocating output buffers.
     pub fn snapshot(&self, limits: &ScreenLimits) -> Result<PublicScreen, ScreenError> {
         let mut budget = Budget::new(*limits);
@@ -631,6 +636,8 @@ mod tests {
             screen.snapshot(&limits).unwrap().cells()[0].content,
             PublicContent::Blank
         );
+        assert_eq!(screen.is_hidden_at(0), Some(true));
+        assert_eq!(screen.is_hidden_at(1), None);
         let CellContent::Glyph { raw: retained, .. } = screen.cells[0].content else {
             panic!("glyph shape changed");
         };

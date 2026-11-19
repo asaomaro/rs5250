@@ -36,3 +36,7 @@ $ powershell -NoProfile -File scripts/windows-smoke.ps1
 Linuxは専用Xvfbと子PID確認の上でXTESTから入力した。Windowsは子の起動URLで照合した実WebView2のDevTools入力を使った。OSの日本語IME入力、PUB400の拡張専用DSM、macOS実機は未確認。既存のOS別起動試験に加えて、ウィンドウ入力の起動確認をこの専用スクリプトで実施した。
 
 試験の調整では、選択直後の描画を待たずにキーを送り、Windowsの環境変数名の大小文字も取り違えた。UIの準備を測定してから入力し、WindowsのPythonが返すSYSTEMROOTを使用するようにした。ホストへ返る合成非表示欄とDDSの赤の期待値も、実際の試験データに合わせて修正した。
+
+## T6
+
+LinuxのRustサーバーとTN5250で全ターゲット702件、失敗・ignoredは0件。両OSの実TauriでT5の8シナリオを再実行した。非表示欄のカーソル位置とマスクはHTTP試験で照合した。Windowsの実WebView2で合成の変換途中入力を4回検証し、CSSの秘匿と取消、拡張画面の非表示カーソル位置への入力アンカーを確認した。コピーしたWeb資産の変換途中マスク条件を外すと、WebView2のマスク検査が失敗した。結果は `verification/t6-webview.json`。日本語IMEの実入力は親T5の残項目。

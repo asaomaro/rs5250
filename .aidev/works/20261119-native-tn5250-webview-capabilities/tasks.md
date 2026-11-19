@@ -26,3 +26,8 @@
       依存: T1, T2, T3, T4
       AC: AC1, AC2, AC3, AC4, AC5
       検証: Standard／Enhanced、Rust・TauriとNode.js無しPATH、実WebKitGTK／WebView2のホスト返信、エラー・接続終了と未検証範囲
+- [x] T6: カーソルの描画とIME座標を分け、非表示欄の変換途中も秘匿する
+      対象: screen/model.rs、HTTPの画面投影、WebViewの入力位置とCSS、合成試験
+      依存: T3, T4, T5
+      AC: AC3, AC4
+      検証: 元の非表示範囲、非表示カーソルの座標、画面が入れ替わる際の秘匿、両実WebView

@@ -127,7 +127,7 @@ export function draw(canvas, input, text, screen, blinkVisible) {
   drawGrid(context, screen, colors);
   drawBars(context, screen, colors);
 
-  const [x, y] = origin(screen.cursor ?? 0, screen.cols);
+  const [x, y] = origin(screen.caret_position, screen.cols);
   if (screen.cursor !== null && input.dataset.composing !== 'true') {
     context.fillStyle = colors.white;
     context.globalCompositeOperation = 'difference';
