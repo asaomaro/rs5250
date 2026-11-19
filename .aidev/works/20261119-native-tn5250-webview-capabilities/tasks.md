@@ -6,7 +6,7 @@
       対象: crates/tn5250/src/datastream/query_reply.rs、session/config.rs、tests/session_query.rs
       AC: AC1, AC2
       検証: 標準と拡張の8構成ずつ、D9/72、端末型、構造化フィールド長、予約とHTML DDS
-- [ ] T2: 公開TCPでホストの能力選択と拡張操作を検証する
+- [x] T2: 公開TCPでホストの能力選択と拡張操作を検証する
       対象: crates/tn5250/tests/display_session.rs または独立した公開TCP試験、機能対応表
       依存: T1
       AC: AC1, AC2

@@ -15,6 +15,7 @@ use ts5250_tn5250::{
             ChoiceAction, InputAction, InputBlock, InputKey, InputOutcome, PointerButton,
             PointerPhase, ScrollbarTarget,
         },
+        query_reply::DisplayProfile,
     },
     protocol::gds::{RecordOptions, build_record, parse_record},
     screen::{
@@ -183,10 +184,153 @@ async fn read_display_reply(peer: &mut TcpStream) -> Vec<u8> {
     .unwrap()
 }
 
+/// The synthetic host uses the reported D9/70 profile to decide which orders to send.
+async fn query_device(peer: &mut TcpStream) -> [u8; 68] {
+    send_display_command(peer, 2, &[4, 0xf3, 0, 5, 0xd9, 0x70, 0]).await;
+    let response = read_display_reply(peer).await;
+    let packet = parse_record(&response).unwrap();
+    assert_eq!(packet.flag2, 0x80);
+    let (header, capabilities) = packet.data.split_at(3);
+    assert_eq!(header, &[0, 0, 0x88]);
+    capabilities.try_into().unwrap()
+}
+
+async fn open_enhanced(mut options: DisplayOptions) -> (DisplaySession, TcpStream) {
+    options.profile = DisplayProfile::Enhanced;
+    let (session, mut peer) = open(options).await;
+    negotiate(&mut peer).await;
+    assert_eq!(&query_device(&mut peer).await[50..52], &[0x0f, 0xc8]);
+    (session, peer)
+}
+
+#[tokio::test]
+async fn host_selects_screen_controls_from_the_advertised_display_profile() {
+    for (ccsid, alternate, rows, cols, model) in [
+        (37, ScreenSize::Size24x80, 24, 80, 0x11),
+        (939, ScreenSize::Size27x132, 27, 132, 0x31),
+    ] {
+        for profile in [DisplayProfile::Standard, DisplayProfile::Enhanced] {
+            let mut config = DisplayOptions::new(DisplayConfig { ccsid, alternate });
+            config.profile = profile;
+            let (mut session, mut peer) = open(config).await;
+            negotiate(&mut peer).await;
+            let (initial, _) = ready(&session).await;
+            let capabilities = query_device(&mut peer).await;
+            assert_eq!(capabilities[47], model);
+            assert_eq!(capabilities[65], 0);
+            let (enhanced, glyph, host_glyph) = match &capabilities[50..52] {
+                [0, 0] => (false, 'S', 0xe2),
+                [0x0f, 0xc8] => (true, 'E', 0xc5),
+                group => panic!("unrecognized capability group {group:?}"),
+            };
+            assert_eq!(enhanced, profile == DisplayProfile::Enhanced);
+            assert_eq!(
+                &capabilities[58..60],
+                &[u8::from(enhanced && ccsid == 939); 2]
+            );
+
+            // Select the screen only from the reply. Both branches send normal field data.
+            let mut setup = vec![4, 0x11, 0, 8, 0x11, 1, 1, host_glyph];
+            if enhanced {
+                setup.extend([
+                    0x11, 5, 10, 0x15, 0, 28, 0xd9, 0x50, 0, 0, 0, 0x11, 0xf0, 0, 0, 0, 0, 5, 1, 1,
+                    0, 0, 0, 0, 8, 0x10, 0, 0, 0x80, 0xc1, 0xc2, 0xc3,
+                ]);
+            }
+            if rows == 27 {
+                send_display_command(&mut peer, 2, &[4, 0x20, 0]).await;
+            }
+            send_display_command(&mut peer, 3, &setup).await;
+            let limits = ScreenLimits::default();
+            let (version, view) = view(
+                wait_for(&mut session.subscribe(), |state| {
+                    matches!(state, SessionState::Live {display: Some(display), ..}
+                    if display.screen.row_text(0, &limits).unwrap().starts_with(glyph))
+                })
+                .await,
+            );
+            let screen = view.screen.snapshot(&limits).unwrap();
+            assert_eq!(
+                (screen.geometry().rows(), screen.geometry().cols()),
+                (rows, cols)
+            );
+            assert_eq!(screen.selections().len(), usize::from(enhanced));
+
+            if enhanced {
+                let choose = Interaction::Input(InputAction::Choose {
+                    field: 0,
+                    choice: 0,
+                    action: ChoiceAction::Select,
+                });
+                assert!(matches!(
+                    session.submit(initial, choose).unwrap().wait().await,
+                    CommandOutcome::Refused(InteractionRefusal::StaleDisplay)
+                ));
+                assert!(matches!(
+                    session.submit(version, choose).unwrap().wait().await,
+                    CommandOutcome::Applied(receipt) if receipt.outcome == Some(InputOutcome::Accepted)
+                ));
+                send_display_command(&mut peer, 2, &[4, 0x83]).await;
+                let reply = read_display_reply(&mut peer).await;
+                assert_eq!(
+                    &parse_record(&reply).unwrap().data[3..],
+                    &[0x11, 5, 11, 0, 0x20]
+                );
+
+                let window = [
+                    4, 0x11, 0, 8, 0x11, 8, 15, 0x15, 0, 17, 0xd9, 0x51, 0x80, 0, 0, 5, 20, 8,
+                    0x10, 0x80, 0, 0, 0, 0xc1, 0xc2,
+                ];
+                send_display_command(&mut peer, 3, &window).await;
+                let mut updates = session.subscribe();
+                wait_for(&mut updates, |state| {
+                    matches!(state, SessionState::Live {display: Some(display), ..}
+                        if display.screen.windows().len() == 1)
+                })
+                .await;
+                send_display_command(&mut peer, 2, &[4, 3, 7, 1, 0, 14, 42]).await;
+                let saved = read_display_reply(&mut peer).await;
+                let restore = parse_record(&saved).unwrap().data;
+                let clear = if rows == 27 {
+                    &[4, 0x20, 0][..]
+                } else {
+                    &[4, 0x40][..]
+                };
+                send_display_command(&mut peer, 2, clear).await;
+                wait_for(&mut updates, |state| {
+                    matches!(state, SessionState::Live {display: Some(display), ..}
+                        if display.screen.windows().is_empty())
+                })
+                .await;
+                send_display_command(&mut peer, 2, restore).await;
+                wait_for(&mut updates, |state| {
+                    matches!(state, SessionState::Live {display: Some(display), ..}
+                        if display.screen.windows().len() == 1)
+                })
+                .await;
+            } else {
+                send_display_command(&mut peer, 2, &[4, 0x62]).await;
+                let reply = read_display_reply(&mut peer).await;
+                let body = parse_record(&reply).unwrap().data;
+                assert_eq!(body.len(), rows * cols);
+                assert_eq!(body[0], host_glyph);
+            }
+            session.close().await;
+            assert_eq!(
+                time::timeout(IO_TIMEOUT, peer.read_u8())
+                    .await
+                    .unwrap()
+                    .unwrap_err()
+                    .kind(),
+                std::io::ErrorKind::UnexpectedEof
+            );
+        }
+    }
+}
+
 #[tokio::test]
 async fn public_screen_print_error_and_highlight_round_trip() {
-    let (mut session, mut peer) = open(options()).await;
-    negotiate(&mut peer).await;
+    let (mut session, mut peer) = open_enhanced(options()).await;
     ready(&session).await;
     let mut updates = session.subscribe();
 
@@ -393,8 +537,7 @@ async fn public_choice_actions_read_and_restore_the_display_that_exposed_the_ind
 
 #[tokio::test]
 async fn public_scrollbar_uses_one_display_generation_and_restores_signed_read() {
-    let (mut session, mut peer) = open(options()).await;
-    negotiate(&mut peer).await;
+    let (mut session, mut peer) = open_enhanced(options()).await;
     let (old, _) = ready(&session).await;
     send_display_command(
         &mut peer,
@@ -703,8 +846,7 @@ async fn public_continued_fields_preserve_segment_order_and_read_through_restore
 
 #[tokio::test]
 async fn public_unicode_continuations_wrap_and_return_one_body_after_restore() {
-    let (mut session, mut peer) = open(options()).await;
-    negotiate(&mut peer).await;
+    let (mut session, mut peer) = open_enhanced(options()).await;
     ready(&session).await;
     let mut updates = session.subscribe();
     let mut body = vec![
@@ -1308,8 +1450,7 @@ async fn replay_pointer_deadline_publishes_after_the_native_interval() {
 async fn public_pointer_roundtrip_checks_versions_marker_read_and_disconnect() {
     let mut native = options();
     native.pointer_click_interval = Duration::from_secs(1);
-    let (mut session, mut peer) = open(native).await;
-    negotiate(&mut peer).await;
+    let (mut session, mut peer) = open_enhanced(native).await;
     let (initial, _) = ready(&session).await;
     let mut updates = session.subscribe();
     send_display_command(
