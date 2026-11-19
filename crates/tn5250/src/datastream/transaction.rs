@@ -214,6 +214,13 @@ impl Transaction {
     }
     /// One shared final projection accounts for the exact Applied header and immutable public arrays.
     pub(super) fn project(&mut self, limits: &DisplayLimits) -> Result<Screen, DisplayError> {
+        // A grid received during an existing row/Sysreq save cannot be safely restored (grid D6).
+        if self.aux.message.is_some() || self.aux.sysreq.is_some() {
+            self.frame.require_snapshot_without_grid()?;
+        }
+        if let Some(snapshot) = &self.aux.sysreq {
+            snapshot.frame.require_snapshot_without_grid()?;
+        }
         if self.frame.controls.cursor >= self.frame.geometry.len() {
             return Err(DisplayError::InvalidAddress { offset: 0 });
         }

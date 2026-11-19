@@ -2,7 +2,7 @@
 //! NLS/Unicode overlays are added with their actual T6 producers, not unused placeholder state.
 use super::{
     DisplayState,
-    error::{DisplayError, DisplayResource as D},
+    error::{DisplayError, DisplayResource as D, UnsupportedFeature},
     limits::{DisplayLimits, Ledger},
 };
 use crate::screen::{
@@ -164,6 +164,16 @@ impl Frame {
 
     pub(super) fn grid_bytes(&self) -> usize {
         size_of_val(self.grid.cells())
+    }
+
+    /// Partial and full snapshots predate the grid plane (grid design D6).
+    pub(super) fn require_snapshot_without_grid(&self) -> Result<(), DisplayError> {
+        if !self.grid.cells().is_empty() {
+            return Err(DisplayError::UnsupportedFeature(
+                UnsupportedFeature::GridSnapshot,
+            ));
+        }
+        Ok(())
     }
     /// Deferred translation may finish in a visited inactive tail after CU shrinks the logical plane.
     pub(super) fn physical(&self, at: usize) -> Result<PhysicalCell, DisplayError> {

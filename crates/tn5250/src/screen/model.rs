@@ -6,6 +6,7 @@ use super::{
     error::{ScreenError, ScreenResource as R},
     field::FieldSpec,
     geometry::Geometry,
+    grid::GridCell,
     limits::{Budget, ScreenLimits},
 };
 use crate::protocol::constants::{control_data_text, is_control_data};
@@ -167,6 +168,7 @@ pub struct PublicScreen {
     navigation: NavigationState,
     cells: Vec<PublicCell>,
     fields: Vec<FieldSpec>,
+    grid: Box<[GridCell]>,
 }
 impl PublicScreen {
     /// Geometry continues to describe physical cells rather than scalar or UTF8 length.
@@ -184,6 +186,11 @@ impl PublicScreen {
     /// Field metadata contains no duplicated content or host bytes.
     pub fn fields(&self) -> &[FieldSpec] {
         &self.fields
+    }
+
+    /// Empty when clear, otherwise one entry per physical cell in row-major order.
+    pub fn grid(&self) -> &[GridCell] {
+        &self.grid
     }
 }
 impl fmt::Debug for PublicScreen {
@@ -204,6 +211,7 @@ pub struct Screen {
     cells: Vec<CellSpec>,
     fields: Vec<FieldSpec>,
     hidden: Vec<bool>,
+    grid: Box<[GridCell]>,
 }
 impl fmt::Debug for Screen {
     /// Hidden host data must not escape merely because an owner logs its screen object.
@@ -349,7 +357,14 @@ impl Screen {
             cells,
             fields,
             hidden,
+            grid: Box::new([]),
         })
+    }
+
+    /// The datastream producer preflights the shared budget before duplicating the validated plane.
+    pub(crate) fn with_grid(mut self, grid: Box<[GridCell]>) -> Self {
+        self.grid = grid;
+        self
     }
     /// Expose checked physical dimensions without allowing mutation.
     pub const fn geometry(&self) -> Geometry {
@@ -363,6 +378,11 @@ impl Screen {
     pub fn fields(&self) -> &[FieldSpec] {
         &self.fields
     }
+
+    /// Read only cell-owned display edges. Coincident edges retain their individual strokes.
+    pub fn grid(&self) -> &[GridCell] {
+        &self.grid
+    }
     /// Publish through the shared mask before counting text costs or allocating output buffers.
     pub fn snapshot(&self, limits: &ScreenLimits) -> Result<PublicScreen, ScreenError> {
         let mut budget = Budget::new(*limits);
@@ -373,13 +393,18 @@ impl Screen {
                 budget.charge(R::TextBytes, ch.len_utf8())?;
             }
         }
-        // Emission and metadata copy work is reserved before either output Vec is allocated.
-        budget.charge_all(&[(R::Work, self.cells.len()), (R::Work, self.fields.len())])?;
+        // Emission and metadata copy work is reserved before output arrays are allocated.
+        budget.charge_all(&[
+            (R::Work, self.cells.len()),
+            (R::Work, self.fields.len()),
+            (R::Work, self.grid.len()),
+        ])?;
         Ok(PublicScreen {
             geometry: self.geometry,
             navigation: self.navigation,
             cells: self.public_cells().collect(),
             fields: self.fields.clone(),
+            grid: self.grid.clone(),
         })
     }
     /// Row consumers start directly at a checked physical range, without a free skipped-prefix scan.

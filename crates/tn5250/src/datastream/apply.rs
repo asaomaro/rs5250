@@ -173,6 +173,7 @@ impl Run<'_> {
     fn saved_command(&mut self, command: u8, reader: &mut Reader<'_>) -> Result<(), DisplayError> {
         match command {
             2 | 3 => {
+                self.frame.require_snapshot_without_grid()?;
                 let region = if command == 3 {
                     let b = reader.bytes(5, self.ledger)?;
                     saved::Region::partial(self.frame, [b[0], b[1], b[2], b[3], b[4]])?
@@ -241,6 +242,7 @@ impl Run<'_> {
                 if outer == Some(0) {
                     return Ok(());
                 }
+                self.frame.require_snapshot_without_grid()?;
                 let bytes = reader.window(outer.unwrap_or(reader.remaining()))?;
                 let plan = saved::plan(
                     bytes,

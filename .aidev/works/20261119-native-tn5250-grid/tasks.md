@@ -16,11 +16,11 @@ WDSF境界を分離し、物理座標と保持量を持つ罫線を候補画面�
       依存: T1
       AC: AC1, AC2, AC3, AC4
       検証: 0x60の短い形式と全minor、0x61、同寸と異寸、複数指示と部分消去、異常途中の公開前候補、保持・作業の上限
-- [ ] T3: 保存と内部退避の境界を明示し、公開画面に罫線をつなぐ
-      対象: `crates/tn5250/src/datastream/{apply,control,projection,saved,transaction}.rs`、`datastream/input/sysreq.rs`、`screen/{model,error,limits}.rs` と画面・保存の試験
+- [x] T3: 保存と内部退避の境界を明示し、公開画面に罫線をつなぐ
+      対象: `crates/tn5250/src/datastream/{apply,control,error,frame,projection,transaction}.rs`、`datastream/input/sysreq.rs`、`screen/model.rs` と `datastream/grid/tests.rs`
       依存: T2
       AC: AC2, AC3, AC4
-      検証: 旧payload・WEC・SysReqと罫線の共存防止、逆順での罫線受信の拒否、全消去後の通常保存、公開画面を取った後の独立と計上
+      検証: 旧payload・WEC・SysReqと罫線の共存防止、逆順での罫線受信の保留・拒否、全消去後の通常保存、公開画面を取った後の独立と計上
 - [ ] T4: ACSの結果を独立fixtureにし、同じ公開セッションで照合する
       対象: `crates/tn5250/tests/{display_grid,display_session}.rs`、このworkの検証証跡
       依存: T3

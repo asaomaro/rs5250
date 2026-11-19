@@ -220,3 +220,131 @@ fn retained_and_working_budgets_cover_the_first_grid_allocation() {
     wtd(&mut state, &wtd_box).unwrap();
     assert_eq!(state.owned_bytes().unwrap(), retained + bytes);
 }
+
+#[test]
+fn grid_projection_is_owned_and_uses_the_snapshot_work_budget() {
+    use crate::screen::{
+        error::{ScreenError, ScreenResource},
+        limits::ScreenLimits,
+    };
+    let mut state = session(ScreenSize::Size24x80);
+    let standard = ScreenLimits::default();
+    assert!(state.screen(&standard).unwrap().grid().is_empty());
+    wtd(&mut state, &major(&[&BOX])).unwrap();
+    let screen = state.screen(&standard).unwrap();
+    let pixel = screen.geometry().position(4, 4).unwrap();
+    assert_eq!(
+        screen.grid()[pixel].stroke(GridDirection::Top),
+        Some(DEFAULT)
+    );
+    let constrained = ScreenLimits {
+        max_work: 3 * 1920 - 1,
+        ..standard
+    };
+    assert!(matches!(
+        screen.snapshot(&constrained),
+        Err(ScreenError::Limit {
+            resource: ScreenResource::Work,
+            ..
+        })
+    ));
+    let owned = screen
+        .snapshot(&ScreenLimits {
+            max_work: 3 * 1920,
+            ..standard
+        })
+        .unwrap();
+    wtd(&mut state, &structured(0x60, &[1, 0x80, 0, 0, 0])).unwrap();
+    assert!(state.screen(&standard).unwrap().grid().is_empty());
+    assert_eq!(owned.grid().len(), 1920);
+    assert_eq!(
+        owned.grid()[pixel].stroke(GridDirection::Top),
+        Some(DEFAULT)
+    );
+}
+
+#[test]
+fn existing_network_snapshots_resume_once_all_grid_edges_are_removed() {
+    use crate::datastream::{error::UnsupportedFeature, saved};
+    let mut state = session(ScreenSize::Size24x80);
+    let source = session(ScreenSize::Size24x80);
+    let bytes = saved::encode(
+        &source.frame,
+        saved::Region::full(&source.frame),
+        source.config,
+        &source.limits,
+        &mut Ledger::new(source.limits, 0).unwrap(),
+    )
+    .unwrap();
+    let restore = [&[4, 0x12][..], &bytes].concat();
+    wtd(&mut state, &major(&[&BOX])).unwrap();
+    let unsupported = Err(DisplayError::UnsupportedFeature(
+        UnsupportedFeature::GridSnapshot,
+    ));
+    assert_eq!(apply(&mut state, &[4, 0x02]), unsupported);
+    assert_eq!(apply(&mut state, &[4, 0x03, 1, 1, 0, 1, 1]), unsupported);
+    assert_eq!(apply(&mut state, &restore), unsupported);
+    assert_eq!(edge(&state, 5, 5, GridDirection::Top), Some(DEFAULT));
+
+    let mut erase = BOX;
+    erase[2] = 0x80;
+    wtd(&mut state, &major(&[&erase])).unwrap();
+    apply(&mut state, &[4, 0x02]).unwrap();
+    apply(&mut state, &restore).unwrap();
+    assert_eq!(state.frame.grid_bytes(), 0);
+}
+
+#[test]
+fn message_row_saves_cannot_mix_with_a_grid_in_either_order() {
+    use crate::datastream::error::UnsupportedFeature;
+    let unsupported = Err(DisplayError::UnsupportedFeature(
+        UnsupportedFeature::GridSnapshot,
+    ));
+    let mut state = session(ScreenSize::Size24x80);
+    wtd(&mut state, &major(&[&BOX])).unwrap();
+    assert_eq!(apply(&mut state, &[4, 0x21, 0xc1]), unsupported);
+    assert_eq!(edge(&state, 5, 5, GridDirection::Top), Some(DEFAULT));
+    assert!(state.aux.message.is_none());
+
+    let mut state = session(ScreenSize::Size24x80);
+    let message_with_grid = [&[4, 0x21, 0xc1][..], &major(&[&BOX])].concat();
+    assert_eq!(apply(&mut state, &message_with_grid), unsupported);
+    assert!(state.frame.grid.cells().is_empty());
+    assert!(state.aux.message.is_none());
+    apply(&mut state, &[4, 0x21, 0xc1]).unwrap();
+    assert!(state.aux.message.is_some());
+    state.acknowledge_message().unwrap();
+    assert!(state.aux.message.is_none());
+}
+
+#[test]
+fn sysreq_blocks_new_grid_publication_until_its_temporary_frame_is_restored() {
+    use crate::{
+        aid_keys::AidKey,
+        datastream::{
+            error::UnsupportedFeature,
+            input::{InputAction, InputKey},
+        },
+    };
+    let mut state = session(ScreenSize::Size24x80);
+    wtd(&mut state, &major(&[&BOX])).unwrap();
+    let unsupported = DisplayError::UnsupportedFeature(UnsupportedFeature::GridSnapshot);
+    assert!(matches!(
+        state.input(InputAction::Aid(AidKey::SysReq)),
+        Err(error) if error == unsupported
+    ));
+    assert!(state.aux.sysreq.is_none());
+    assert_eq!(edge(&state, 5, 5, GridDirection::Top), Some(DEFAULT));
+
+    let mut state = session(ScreenSize::Size24x80);
+    state.input(InputAction::Aid(AidKey::SysReq)).unwrap();
+    assert!(state.aux.sysreq.is_some());
+    wtd(&mut state, &major(&[&BOX])).unwrap();
+    assert!(state.pending.is_some());
+    assert!(state.frame.grid.cells().is_empty());
+    assert!(state.aux.sysreq.is_some());
+    state.input(InputAction::Key(InputKey::Reset)).unwrap();
+    assert!(state.pending.is_none());
+    assert!(state.aux.sysreq.is_none());
+    assert_eq!(edge(&state, 5, 5, GridDirection::Top), Some(DEFAULT));
+}

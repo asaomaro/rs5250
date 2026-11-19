@@ -34,6 +34,7 @@ pub(super) fn open(trial: &mut Transaction, limits: &DisplayLimits) -> Result<()
     if trial.aux.sysreq.is_some() {
         return Ok(());
     }
+    trial.frame.require_snapshot_without_grid()?;
     if trial.aux.message.is_some() {
         super::super::control::acknowledge(
             &mut trial.frame,
@@ -125,6 +126,8 @@ pub(in crate::datastream) fn restore(
         }
         return Ok(());
     };
+    frame.require_snapshot_without_grid()?;
+    saved.frame.require_snapshot_without_grid()?;
     if !recovery
         && (frame.geometry.len() > saved.frame.geometry.len()
             || saved.frame.controls.cursor >= frame.geometry.len())

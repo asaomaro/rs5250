@@ -107,6 +107,11 @@ pub(super) fn project(
     if frame.cells.len() != frame.geometry.len() {
         return Err(DisplayError::InvalidFrame);
     }
+    let grid = frame.grid.cells();
+    if !grid.is_empty() && grid.len() != frame.cells.len() {
+        return Err(DisplayError::InvalidFrame);
+    }
+    ledger.screen.charge(R::Work, grid.len())?;
     limits.screen.check(R::Cells, frame.cells.len())?;
     let mut active_fields = 0;
     for field in &frame.fields {
@@ -213,6 +218,7 @@ pub(super) fn project(
         physical,
         limits.checked_add(D::WorkingBytes, fields, mask)?,
     )?;
+    let arrays = limits.checked_add(D::WorkingBytes, arrays, size_of_val(grid))?;
     let output = limits.checked_add(D::WorkingBytes, size_of::<Screen>(), arrays)?;
     ledger.reserve(output)?;
     ledger.screen.charge(R::Work, emission)?;
@@ -234,5 +240,6 @@ pub(super) fn project(
         &mut ledger.screen,
         aux.hidden_ranges(frame, active_fields != frame.fields.len()),
     )
+    .map(|screen| screen.with_grid(grid.into()))
     .map_err(DisplayError::from)
 }

@@ -334,6 +334,7 @@ pub(super) fn acknowledge(
     effects: &mut Effects,
 ) -> Result<(), DisplayError> {
     let saved = message.as_ref().ok_or(DisplayError::NotAwaitingMessage)?;
+    frame.require_snapshot_without_grid()?;
     let end = saved
         .position
         .checked_add(saved.cells.len())
@@ -544,6 +545,7 @@ fn write_error(
         ledger,
         effects,
     } = context;
+    frame.require_snapshot_without_grid()?;
     super::input::sysreq::restore(frame, aux, true, false, limits, ledger, config.ccsid)?;
     if aux.message.is_some() {
         return Err(DisplayError::UnsupportedFeature(
