@@ -116,6 +116,27 @@ pub(super) fn put(
     };
     Ok(touched)
 }
+/// Transparent Data and D9/54 both pass complete runs directly to the PS byte writer.
+pub(super) fn host_bytes(
+    frame: &mut Frame,
+    data: &[u8],
+    ledger: &mut Ledger,
+    ccsid: u32,
+    offset: usize,
+) -> Result<(), DisplayError> {
+    let start = frame.controls.write_address;
+    if data.len() > frame.cells.len().saturating_sub(start) {
+        return Err(DisplayError::InvalidAddress { offset });
+    }
+    ledger.screen.ensure(R::Work, data.len())?;
+    let (encoded, pure) = super::text::run_modes(frame, start, ledger)?;
+    let mut touched = false;
+    for &byte in data {
+        touched |= put(frame, byte, ledger, ccsid, encoded, pure)?;
+    }
+    super::text::finish_run(frame, start, data.len(), touched, ccsid, ledger)
+}
+
 /// Resolve attributes from explicit markers/default; stale effective colors cannot survive an overwritten marker.
 pub(super) fn finalize(frame: &mut Frame, ledger: &mut Ledger) -> Result<(), DisplayError> {
     ledger.screen.charge(R::Work, frame.cells.len())?;
@@ -205,22 +226,7 @@ pub(super) fn orders(
                 ledger.command()?;
                 let len = usize::from(reader.word(ledger)?);
                 let data = reader.bytes(len, ledger)?;
-                if len
-                    > frame
-                        .cells
-                        .len()
-                        .saturating_sub(frame.controls.write_address)
-                {
-                    return Err(DisplayError::InvalidAddress { offset: at });
-                }
-                ledger.screen.ensure(R::Work, len)?;
-                let start = frame.controls.write_address;
-                let (encoded, pure) = super::text::run_modes(frame, start, ledger)?;
-                let mut touched = false;
-                for &byte in data {
-                    touched |= put(frame, byte, ledger, ccsid, encoded, pure)?;
-                }
-                super::text::finish_run(frame, start, len, touched, ccsid, ledger)?;
+                host_bytes(frame, data, ledger, ccsid, at)?;
             }
             0x11 => {
                 ledger.command()?;

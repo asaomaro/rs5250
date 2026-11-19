@@ -1,6 +1,6 @@
 # タスク — TN5250拡張書き込みと能力申告
 
-- [ ] T1: D9/54のEBCDIC通常欄を既存の生バイト書き込みへ結線する
+- [x] T1: D9/54のEBCDIC通常欄を既存の生バイト書き込みへ結線する
       対象: datastream/structured.rs、write.rs、既存の物理面試験
       依存: なし
       AC: AC1, AC2, AC4

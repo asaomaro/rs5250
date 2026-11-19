@@ -17,6 +17,10 @@
 
 - F11. EBCDICはField5250::getLengthの最大返送長を使った。宣言6、最大返送12の欄に8バイトを書け、直後のZはその8バイトの後ろに現れた。明示Unicode欄の長さ10では、狭い文字6個は全部反映されたが、幅2の文字6個で既存の終端属性に達すると最後の1個が消えた。奇数本文と同じ情報損失の扱いを設計で明示する。両CCSID・両寸法・別SBAで反復した。
 
+- F12. 最大返送長0x800CはField5250::getLengthのsigned short変換で負値になる。空・8バイトの両方で0x10050141を返し、後ろの文字を適用しなかった。CCSID 37・939、両寸法、別SBAの16件を記録した（acs-signed-capacity.json）。
+
+- F13. F3のUnicode Data Stream無効のEBCDIC観測と別に、Rustの既定物理モデルと同じFull Unicode有効で、埋め込み制御とSO/SIを各8件照合した。37でも939と同じSO/Lead/Trail/SIになった（acs-full-unicode-ebcdic.json）。EBCDICの書き込みは既存Full Unicode共通経路を使う。
+
 ## 実装と調査の入口
 
 - 受信は datastream/structured.rs::apply、既存書き込みは datastream/text.rs::write_unicode、共通物理面とSBAは datastream/write.rs、欄の消去は datastream/control.rs::erase_one。

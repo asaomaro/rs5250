@@ -761,3 +761,188 @@ fn malformed_structured_field_preserves_the_entire_previous_record() {
         assert_eq!(state.frame.controls.write_address, 1);
     }
 }
+
+fn write_data_order(flags: u8, reserved: u8, data: &[u8]) -> Vec<u8> {
+    let length = u16::try_from(6 + data.len()).unwrap();
+    let mut order = vec![0x15];
+    order.extend(length.to_be_bytes());
+    order.extend([0xd9, 0x54, flags, reserved]);
+    order.extend(data);
+    order
+}
+
+fn apply_write_data(state: &mut DisplayState, body: &[u8]) -> super::apply::Applied {
+    state
+        .apply_record(&build_record(2, body, RecordOptions::default()).unwrap())
+        .unwrap()
+}
+
+fn write_data_state(ccsid: u32, alternate: ScreenSize) -> DisplayState {
+    DisplayState::new(DisplayConfig { ccsid, alternate }, DisplayLimits::default()).unwrap()
+}
+
+#[test]
+fn ebcdic_write_data_keeps_bypass_and_mdt_and_treats_its_data_as_literal() {
+    const OLD: [u8; 10] = [0xd6, 0xd3, 0xc4, 0xe5, 0xc1, 0xd3, 0xe4, 0xc5, 0xf1, 0xf2];
+    for (ccsid, row, col) in [(37, 5, 10), (939, 6, 11)] {
+        for (ffw, data, tail) in [
+            (0x40, &[0xd5, 0xc5, 0xe6][..], &[0u8; 6][..]),
+            (0x48, &[0xd5, 0xc5, 0xe6], &[0u8; 6]),
+            (0x60, &[0xd5, 0xc5, 0xe6], &OLD[4..]),
+            (0x40, &[], &[0u8; 9]),
+            (0x40, &[0xc1, 4, 0x11, 0x40, 0x15, 0x1d, 0xc2, 0x0f], &[0]),
+        ] {
+            let mut state = state(ccsid);
+            let start = (usize::from(row) - 1) * 80 + usize::from(col) - 1;
+            let mut body = vec![4, 0x11, 0, 0, 0x11, row, col - 1, 0x1d, ffw, 0, 0x20, 0, 10];
+            body.extend(OLD);
+            body.extend([0x11, row, col]);
+            body.extend(write_data_order(0x80, 0xff, data));
+            body.push(0xe9);
+            let applied = apply_write_data(&mut state, &body);
+            assert!(applied.effects.is_empty());
+            let host = state.frame.cells[start..start + 10]
+                .iter()
+                .map(|cell| cell.host)
+                .collect::<Vec<_>>();
+            assert_eq!(host, [data, &[0xe9], tail].concat());
+            assert_eq!(state.frame.controls.write_address, start + data.len() + 1);
+            assert_eq!(state.frame.fields[0].spec.ffw.modified(), ffw == 0x48);
+        }
+
+        let mut s = state(ccsid);
+        let data = [0xc1, 0, 1, 0x28, 5, 0x0e, 0x45, 0x41, 0x0f];
+        let mut body = vec![
+            4,
+            0x11,
+            0,
+            0,
+            0x11,
+            row,
+            col - 1,
+            0x1d,
+            0x40,
+            0,
+            0x20,
+            0,
+            10,
+            0x11,
+            row,
+            col,
+        ];
+        body.extend(write_data_order(0x80, 0, &data));
+        apply_write_data(&mut s, &body);
+        let start = (usize::from(row) - 1) * 80 + usize::from(col) - 1;
+        let physical = &s.frame.cells[start..start + data.len()];
+        assert!(physical.iter().map(|c| c.host).eq(data));
+        assert!(
+            physical[5..]
+                .iter()
+                .map(|c| c.dbcs)
+                .eq([D::ShiftOut, D::Lead, D::Trail, D::ShiftIn]),
+            "CCSID {ccsid} in the native Full Unicode profile"
+        );
+    }
+}
+
+#[test]
+fn ebcdic_write_data_with_invalid_field_or_capacity_flushes_sense_and_keeps_prior_orders() {
+    use super::effects::Effect;
+    use crate::protocol::gds::build_negative_response;
+
+    for (flags, row, column, data, sense) in [
+        (0x80, 5, 11, &[0xc1][..], 0x10050140),
+        (0x80, 8, 10, &[0xc1][..], 0x10050140),
+        (0x00, 5, 10, &[0xc1][..], 0x10050140),
+        (0x80, 5, 10, &[0xc1; 11][..], 0x10050141),
+    ] {
+        let mut state = state(37);
+        let mut body = vec![
+            4, 0x11, 0, 0, 0xc8, 0x11, 5, 9, 0x1d, 0x40, 0, 0x20, 0, 10, 0xc4, 0x11, row, column,
+        ];
+        body.extend(write_data_order(flags, 0, data));
+        body.push(0xe9);
+        let result = apply_write_data(&mut state, &body);
+        assert!(
+            matches!(&result.effects[..], [Effect::SendRecord(message)] if message.as_slice() == build_negative_response(sense).unwrap())
+        );
+        assert_eq!(state.frame.cells[0].host, 0xc8);
+        assert_eq!(state.frame.cells[329].host, 0xc4);
+        assert!(!state.frame.cells.iter().any(|c| c.host == 0xe9));
+    }
+}
+
+#[test]
+fn ebcdic_write_data_uses_maximum_return_length_and_wraps_after_the_final_cell() {
+    for (ccsid, alternate, row, col, cols) in [
+        (37, ScreenSize::Size24x80, 24, 77, 80),
+        (939, ScreenSize::Size27x132, 27, 129, 132),
+    ] {
+        let mut state = write_data_state(ccsid, alternate);
+        let clear = if row == 24 {
+            &[4, 0x40][..]
+        } else {
+            &[4, 0x20, 0][..]
+        };
+        let mut body = clear.to_vec();
+        body.extend([
+            4, 0x11, 0, 0, 0x11, 5, 9, 0x1d, 0x40, 0, 0x92, 0, 0x93, 12, 0x20, 0, 6, 0x11, 5, 10,
+        ]);
+        body.extend(write_data_order(0x80, 0, &[0xc1; 8]));
+        body.push(0xe9);
+        let applied = apply_write_data(&mut state, &body);
+        assert!(applied.effects.is_empty());
+        let at = 4 * cols + 9;
+        assert!(
+            state.frame.cells[at..at + 8]
+                .iter()
+                .all(|cell| cell.host == 0xc1)
+        );
+        assert_eq!(state.frame.cells[at + 8].host, 0xe9);
+
+        let mut body = clear.to_vec();
+        body.extend([
+            4, 0x11, 0, 0, 0x11, 5, 9, 0x1d, 0x40, 0, 0x92, 0x80, 0x93, 12, 0x20, 0, 6, 0x11, 5, 10,
+        ]);
+        body.extend(write_data_order(0x80, 0, &[]));
+        let applied = apply_write_data(&mut state, &body);
+        assert!(matches!(
+            &applied.effects[..],
+            [super::effects::Effect::SendRecord(sense)] if sense.as_slice()
+                == crate::protocol::gds::build_negative_response(0x10050141).unwrap()
+        ));
+
+        body = clear.to_vec();
+        body.extend([
+            4,
+            0x11,
+            0,
+            0,
+            0x11,
+            row,
+            col - 1,
+            0x1d,
+            0x40,
+            0,
+            0x20,
+            0,
+            4,
+            0x11,
+            row,
+            col,
+        ]);
+        body.extend(write_data_order(0x80, 0, &[0xc1, 0xc2, 0xc3, 0xc4]));
+        body.push(0xe9);
+        let applied = apply_write_data(&mut state, &body);
+        assert!(applied.effects.is_empty());
+        let len = state.frame.cells.len();
+        assert!(
+            state.frame.cells[len - 4..]
+                .iter()
+                .map(|cell| cell.host)
+                .eq([0xc1, 0xc2, 0xc3, 0xc4])
+        );
+        assert_eq!(state.frame.cells[0].host, 0xe9);
+        assert_eq!(state.frame.controls.write_address, 1);
+    }
+}

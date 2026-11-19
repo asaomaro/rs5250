@@ -6,7 +6,7 @@ use super::{
     frame::Frame,
     grid,
     limits::{DisplayLimits, Ledger},
-    scrollbar, selection, text, window,
+    scrollbar, selection, text, window, write,
 };
 
 pub(super) fn apply(
@@ -25,7 +25,10 @@ pub(super) fn apply(
     let body = &field[2..];
     let result = match (field[0], field[1]) {
         (0xd9, 0x53) => return scrollbar::define(frame, body, ledger, ccsid),
-        (0xd9, 0x54) => text::write_unicode(body, offset, frame, limits, ledger, ccsid),
+        (0xd9, 0x54) if body.first().is_some_and(|flag| flag & 0x40 != 0) => {
+            text::write_unicode(body, offset, frame, limits, ledger, ccsid)
+        }
+        (0xd9, 0x54) => return write_ebcdic(body, offset, frame, ledger, ccsid),
         (0xd9, 0x50) => return selection::define(frame, body, ledger, ccsid),
         (0xd9, 0x51) => return window::define(frame, body, limits, ledger, ccsid),
         (0xd9, 0x52) => return Ok(window::unrestrict(frame, body)),
@@ -45,4 +48,49 @@ pub(super) fn apply(
         _ => Err(DisplayError::UnsupportedFeature(UnsupportedFeature::Order)),
     };
     result.map(|()| None)
+}
+
+const WRITE_DATA_FIELD: u32 = 0x10050140;
+const WRITE_DATA_LENGTH: u32 = 0x10050141;
+
+/// ACS ENPTUI5250::processWriteData uses the field's start SBA and its return capacity (F1/F11).
+fn write_ebcdic(
+    body: &[u8],
+    offset: usize,
+    frame: &mut Frame,
+    ledger: &mut Ledger,
+    ccsid: u32,
+) -> Result<Option<u32>, DisplayError> {
+    use crate::screen::{error::ScreenResource as R, field::ContinuedSegment};
+
+    let [flag, _, data @ ..] = body else {
+        return Ok(Some(WRITE_DATA_FIELD));
+    };
+    if flag & 0x80 == 0 {
+        return Ok(Some(WRITE_DATA_FIELD));
+    }
+    let start = frame.controls.write_address;
+    for (id, field) in frame.fields.iter().enumerate() {
+        ledger.screen.charge(R::Work, 1)?;
+        let spec = field.spec;
+        if spec.start != start {
+            continue;
+        }
+        if spec.continued != ContinuedSegment::None {
+            return Err(DisplayError::UnsupportedFeature(
+                UnsupportedFeature::FieldControl,
+            ));
+        }
+        // An out-of-range maximum is negative in ACS Field5250::getLength (F12).
+        let capacity = spec
+            .max_return_bytes
+            .map_or(Some(spec.len), |size| usize::try_from(size as i16).ok());
+        if capacity.is_none_or(|capacity| data.len() > capacity) {
+            return Ok(Some(WRITE_DATA_LENGTH));
+        }
+        super::control::erase_one(frame, id, false, ledger)?;
+        write::host_bytes(frame, data, ledger, ccsid, offset)?;
+        return Ok(None);
+    }
+    Ok(Some(WRITE_DATA_FIELD))
 }
