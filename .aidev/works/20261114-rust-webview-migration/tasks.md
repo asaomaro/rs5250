@@ -120,9 +120,18 @@ subtaskへ分割しない。外枠・契約・各プロトコルは独立して�
       依存: T10-3
       AC: AC7, AC10, AC11
       根拠: `20261115-native-display-input/test-result.md`・`review.md`・`deliver.md`、実装3f8bf56〜1713dc8/修正8e295f3・Windows回帰f45b4de。正式test R2はworkspace Linux477/Windows476各49binary（hostserver既存50を含む）、両OS49compiled Node無し、96AID各OS、actualACS/replay/native実機RAM2接続一致/gate後0、起動5/SCS4case85step両OS、正式review must1修正/R2未解消0。全11task local commitを保持。標準pure入力/READは完了し、Session/transport/完全capability応答/trace/PrinterSession/未対応拡張/新UI・実IMEは親T10へ残す
+- [x] T10-5: TN5250表示セッション、直接通信路、標準入力と終了を実装・検証する
+      対象: `20261118-native-tn5250-session`、`crates/tn5250/src/session/` と能力返信、`docs/reference/native-tn5250-session.md`
+      依存: T10-4
+      AC: AC3, AC7, AC10, AC11
+      根拠: 実装2b17d81〜907bf7c。同workのtest-result/review/deliver。正式テスト延べ5,724件、Linux smoke 10、両OSで実機の匿名表示と起動時認証・標準入力・サインオフ。実機TLS、手動サインオンの成功、Tauri画面からの操作は未確認。
+- [ ] T10-6: プリンターセッションとSCS・ホスト変換の受信を実装・検証する
+      対象: 既存プリンター宣言、通信路、SCS復号。ACS `DS5250P` / `PSNVT5250P` と移行元 `packages/tn5250/src/session/printer-session.ts`
+      依存: T9-4, T10-5
+      AC: AC3, AC7, AC10, AC11, AC-I4
 - [ ] T10: ACS原典と実機測定に基づきTN5250全領域を追加設計・実装・検証する
-      対象: 既知pure領域はT10-1のcrate/契約。native画面model/参照/静的文字規則はT10-2で完了。標準datastream適用はT10-3で完了。標準pure editing/完全READ返却はT10-4で完了。残るSession/transport/TLS/完全capability応答/trace/PrinterSession/未対応GUI拡張と新端末UI結線は追加research/designで分解する（旧screen-primitives workは中止、旧TS117member契約は継承しない）（移行元 `packages/tn5250`）
-      依存: T9, T10-1, T10-2, T10-3, T10-4
+      対象: 表示の標準動作と公開セッションはT10-1〜T10-5で完了。プリンターはT10-6。公開トレース、未対応の表示拡張、新端末UIへの結線は追加research/designで分解する（移行元 `packages/tn5250`）
+      依存: T9, T10-1, T10-2, T10-3, T10-4, T10-5, T10-6
       AC: AC3, AC7, AC10, AC11, AC-I2, AC-I3, AC-I5
 - [ ] T11: hostserverの各サービスを追加設計し、Rustで契約・認可・実機互換を検証する
       対象: `20261116-native-hostserver` が全体境界/原典/機能台帳を所有し、同work T2–T11の独立full work群で詳細設計・実装、T12で統合する。T11は全service完了まで未チェック

@@ -1,0 +1,70 @@
+{
+  "linux": {
+    "version": 1,
+    "kind": "native_display_verification",
+    "scenario": "seeded_signon",
+    "platform": "linux",
+    "requested_runs": 1,
+    "completed_runs": 1,
+    "ok": true,
+    "runs": [
+      {
+        "ok": true,
+        "status": "verified",
+        "exit_code": 0,
+        "child_stopped": true,
+        "outcome": "reported",
+        "receipt": {
+          "error": null,
+          "evidence": {
+            "authenticated_menu": true,
+            "connected": true,
+            "credentials_submitted": false,
+            "local_stopped": true,
+            "proof_prepared": true,
+            "signoff_confirmed": true,
+            "signoff_submitted": true,
+            "signon_form": true
+          },
+          "ok": true,
+          "scenario": "seeded_signon",
+          "version": 1
+        }
+      }
+    ]
+  },
+  "windows": {
+    "version": 1,
+    "kind": "native_display_verification",
+    "scenario": "seeded_signon",
+    "platform": "windows",
+    "requested_runs": 1,
+    "completed_runs": 1,
+    "ok": true,
+    "runs": [
+      {
+        "ok": true,
+        "status": "verified",
+        "exit_code": 0,
+        "child_stopped": true,
+        "outcome": "reported",
+        "receipt": {
+          "error": null,
+          "evidence": {
+            "authenticated_menu": true,
+            "connected": true,
+            "credentials_submitted": false,
+            "local_stopped": true,
+            "proof_prepared": true,
+            "signoff_confirmed": true,
+            "signoff_submitted": true,
+            "signon_form": true
+          },
+          "ok": true,
+          "scenario": "seeded_signon",
+          "version": 1
+        }
+      }
+    ]
+  }
+}

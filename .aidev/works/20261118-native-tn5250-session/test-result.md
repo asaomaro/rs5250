@@ -71,3 +71,71 @@ must: 未完了SB内のBINARY交渉がRecordModeを発行し、未完了のま�
 R1の2件はLinuxの合成テストで修正前に両方失敗し、修正後は会話テスト16件が通過しました。待機AIDのテストではREADに対応する書き込みが完了した後、同じ受信分の次の書き込みを合成通信路で止めます。公開結果が待つことを確認してから対向を閉じ、終了状態の公開後に `Flushed` が届くことを確認しました。部分受信のテストは交渉を2回挟んでも以前の期限を保ち、SEで終わって同じ受信分から次のSBが始まった際に期限を更新することを確認しました。
 
 最終修正でLinuxとWindowsネイティブの単体227件と公開セッション7件がそれぞれ合格しました。READ待機中のruntime停止で終端と確定した未送信結果を取得できます。LinuxのClippyとfmtも通過しました。
+
+## 正式テスト R2
+
+| 構成 | Linux | Windowsネイティブ MSVC |
+|---|---:|---:|
+| workspaceの既定featureと全ターゲット | 1048 | 1046 |
+| workspaceの両client featureと全ターゲット | 1377 | 1375 |
+| Node.js無しPATHでのコンパイル済み試験の再実行 | 440 | 438 |
+| hostserverのdoctest | 49 | 49 |
+
+正式承認は既定・client・Node.js無し再実行の延べ5724件です。失敗とignoredは0件です。両OSのworkspaceと必要examples、Clippy、Linuxのfmtが通過しました。Linuxの専用Xvfbで実行した `aidev smoke` は10コマンドが成功しました。R2のバイナリーで、同じ実機のメインメニュー、コマンド欄からのサインオフ、画面への復帰と処理停止を両OSから追加で各1回確認しました。
+
+| 基準 | 判定と根拠 |
+|---|---|
+| AC1 | pass。稼働ownerからの開始と表示、合成ACS照会24件、複合sense順、装置再候補、NVTと通常表示 |
+| AC2 | pass。TCP、信頼済み・誤名・未信頼TLS、拒否と部分EOF、期限、取消、正常停止と実機のサインオフ確認 |
+| AC3 | pass。旧トークンの拒否、保留とREADの因果、公開結果の順序、実機のコマンド欄操作 |
+| AC4 | pass。作業上限、途中送信の不明、部分受信の期限、失敗後の停止、秘匿、認証スコープ、購読者の非蓄積 |
+| AC5 | pass。表のLinux・Windows、Node無し再実行、平文実機、純粋ライブラリーとアプリの公開入口 |
+
+実機TLS、画面入力によるサインオンの成功、macOS実機は未確認です。Tauriの実端末、プリンター、公開トレース、永続資格情報とHTTP/MCPの結線は親の後続範囲です。
+
+### 起動確認
+
+```text
+smoke: 20261118-native-tn5250-session
+$ python3 scripts/native-smoke.py
+{"scenario": "standalone", "no_node_path": true, "http_contracts": true, "settings_opened": true}
+{"scenario": "signal-exit", "native_gui": true, "no_node_path": true, "settings_opened": true}
+{"scenario": "window-close", "native_gui": true, "no_node_path": true, "settings_opened": true}
+{"scenario": "early-exit", "native_gui": true, "no_node_path": true, "settings_opened": false}
+{"scenario": "missing-assets", "native_gui": true, "no_node_path": true, "settings_opened": false}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/pcml_native
+{"prepared":true,"arguments":2,"frame_bytes":71,"network":false}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_program_probe --self-check
+{"network":false,"ok":true,"pcml_programs":3,"scenario":"self_check","version":1}$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_program_live.py
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_database_probe --self-check
+{"network":false,"ok":true,"scenario":"self_check","scenarios":["read_only","lob","transaction","cancel"],"version":1}$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_database_live.py
+$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_database_probe.py target/debug/examples/hostserver_database_probe
+{"read_only_cases": 2, "lob_cases": 2, "transaction_cases": 6, "cancel_cases": 2, "passed": 12, "nodefree_child": true}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/display_session_probe --self-check
+{"version":1,"ok":true,"network":false}
+$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_tn5250_session_live.py
+$ /usr/bin/python3 scripts/scs-html-native.py --fixture-binary target/debug/examples/scs_html_fixture
+{"ok":true,"cases":[{"ok":true,"kind":"main","steps":28,"fontCandidates":7},{"ok":true,"kind":"raw-paint","steps":22,"fontCandidates":7},{"ok":true,"kind":"width-mismatch","steps":13,"fontCandidates":7},{"ok":true,"kind":"reading-width","steps":22,"fontCandidates":7}]}
+smoke: pass (exit 0, 10 本)
+.....................
+----------------------------------------------------------------------
+Ran 21 tests in 2.259s
+
+OK
+...........
+----------------------------------------------------------------------
+Ran 11 tests in 0.203s
+
+OK
+....
+----------------------------------------------------------------------
+Ran 4 tests in 0.004s
+
+OK
+/workspaces/ts5250-rust/scripts/scs-html-native.py:234: DeprecationWarning: WebKit2.WebView.run_javascript is deprecated
+  self.view.run_javascript(script, None, completed, None)
+/workspaces/ts5250-rust/scripts/scs-html-native.py:227: DeprecationWarning: WebKit2.WebView.run_javascript_finish is deprecated
+  response = json.loads(view.run_javascript_finish(task).get_js_value().to_string())
+```
+
+公開セッションを使う手順は `docs/reference/native-tn5250-session.md` にあります。`verification/formal-([{'stage': 'workspace-build', 'exit': 0}, {'stage': 'scs-examples', 'exit': 0}, {'stage': 'hostserver-examples', 'exit': 0}, {'stage': 'display-examples', 'exit': 0}, {'stage': 'default', 'exit': 0, 'binaries': 109, 'passed': 1048, 'failed': 0, 'ignored': 0}, {'stage': 'client', 'exit': 0, 'binaries': 112, 'passed': 1377, 'failed': 0, 'ignored': 0}, {'stage': 'clippy', 'exit': 0}, {'stage': 'doc', 'exit': 0, 'binaries': 1, 'passed': 49, 'failed': 0, 'ignored': 0}, {'stage': 'fmt', 'exit': 0}, {'stage': 'compiled_nodefree_replay', 'binaries': 33, 'passed': 440, 'failed': 0, 'ignored': 0, 'node_tools_unavailable': True}], [{'stage': 'build', 'exit': 0, 'stderr_empty': True, 'receipt': {'stage': 'build', 'exit': 0}, 'ok': True}, {'stage': 'scs-examples', 'exit': 0, 'stderr_empty': True, 'receipt': {'stage': 'scs-examples', 'exit': 0}, 'ok': True}, {'stage': 'hostserver-examples', 'exit': 0, 'stderr_empty': True, 'receipt': {'stage': 'hostserver-examples', 'exit': 0}, 'ok': True}, {'stage': 'display-examples', 'exit': 0, 'stderr_empty': True, 'receipt': {'stage': 'display-examples', 'exit': 0}, 'ok': True}, {'stage': 'default', 'exit': 0, 'stderr_empty': True, 'receipt': {'stage': 'default', 'exit': 0, 'binaries': 109, 'passed': 1046, 'failed': 0, 'ignored': 0}, 'ok': True}, {'stage': 'client', 'exit': 0, 'stderr_empty': True, 'receipt': {'stage': 'client', 'exit': 0, 'binaries': 112, 'passed': 1375, 'failed': 0, 'ignored': 0}, 'ok': True}, {'stage': 'clippy', 'exit': 0, 'stderr_empty': True, 'receipt': {'stage': 'clippy', 'exit': 0}, 'ok': True}, {'stage': 'doc', 'exit': 0, 'stderr_empty': True, 'receipt': {'stage': 'doc', 'exit': 0, 'binaries': 1, 'passed': 49, 'failed': 0, 'ignored': 0}, 'ok': True}, {'stage': 'nodefree', 'exit': 0, 'stderr_empty': True, 'receipt': {'stage': 'nodefree_replay', 'binaries': 33, 'exit': 0, 'node_tools_unavailable': True, 'passed': 438, 'failed': 0, 'ignored': 0}, 'ok': True}], {'linux': {'version': 1, 'kind': 'native_display_verification', 'scenario': 'seeded_signon', 'platform': 'linux', 'requested_runs': 1, 'completed_runs': 1, 'ok': True, 'runs': [{'ok': True, 'status': 'verified', 'exit_code': 0, 'child_stopped': True, 'outcome': 'reported', 'receipt': {'error': None, 'evidence': {'authenticated_menu': True, 'connected': True, 'credentials_submitted': False, 'local_stopped': True, 'proof_prepared': True, 'signoff_confirmed': True, 'signoff_submitted': True, 'signon_form': True}, 'ok': True, 'scenario': 'seeded_signon', 'version': 1}}]}, 'windows': {'version': 1, 'kind': 'native_display_verification', 'scenario': 'seeded_signon', 'platform': 'windows', 'requested_runs': 1, 'completed_runs': 1, 'ok': True, 'runs': [{'ok': True, 'status': 'verified', 'exit_code': 0, 'child_stopped': True, 'outcome': 'reported', 'receipt': {'error': None, 'evidence': {'authenticated_menu': True, 'connected': True, 'credentials_submitted': False, 'local_stopped': True, 'proof_prepared': True, 'signoff_confirmed': True, 'signoff_submitted': True, 'signon_form': True}, 'ok': True, 'scenario': 'seeded_signon', 'version': 1}}]}}).json` にR2の結果を記録します。

@@ -49,3 +49,10 @@ events:
   - { ts: 2026-11-19T01:04:03Z, phase: test, event: smoke, metrics: { result: pass, exit_code: 0, commands: 10 } }
   - { ts: 2026-11-19T01:06:32Z, phase: test, event: sent_back }
   - { ts: 2026-11-19T01:06:33Z, phase: coding, event: start }
+  - { ts: 2026-11-19T01:12:01Z, phase: test, event: start, metrics: { marks: 4 } }
+  - { ts: 2026-11-19T01:13:18Z, phase: test, event: smoke, metrics: { result: pass, exit_code: 0, commands: 10 } }
+  - { ts: 2026-11-19T01:19:01Z, phase: test, event: approved, metrics: { passed: 5724, failed: 0 } }
+  - { ts: 2026-11-19T01:19:01Z, phase: review, event: start, metrics: { marks: 6 } }
+  - { ts: 2026-11-19T01:19:27Z, phase: review, event: approved, metrics: { must: 0, should: 0, nit: 0, ac_total: 5, ac_covered: 5, tasks_no_ac: 0, tasks_ac_none: 0 } }
+  - { ts: 2026-11-19T01:19:27Z, phase: deliver, event: start }
+  - { ts: 2026-11-19T01:20:21Z, phase: deliver, event: approved, metrics: { files_changed: 48, insertions: 5562, deletions: 553, remote: none } }
