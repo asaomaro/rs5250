@@ -1,0 +1,12 @@
+{
+  "platform": "linux",
+  "node_tools_unavailable": true,
+  "fresh_authenticated_connections": 2,
+  "scope": "Data Queue service exchange and local close",
+  "common": {
+    "matched_service_exchange": true,
+    "selected_level": 0,
+    "local_frame_cap": 65536,
+    "local_close": true
+  }
+}

@@ -8,11 +8,12 @@
 
 ## タスク
 
-- [ ] T1: 明示した行列名・CCSIDと認証済みData Queueの初期交換を実装する
+- [x] T1: 明示した行列名・CCSIDと認証済みData Queueの初期交換を実装する
       対象: `crates/hostserver/src/data_queue/{mod.rs,wire/mod.rs}`、`client/{connection.rs,data_queue.rs}`、固定対向。D1・F1・F5。
       依存: なし
       AC: AC1, AC4, AC5, AC6
       検証: 0xe007、要求6と応答10、RC・リリース・水準、サービス・相関、物理枠、期限・取消、両OS。ネイティブ実機の初期交換。
+      結果: Linux／Windowsネイティブ各984件、失敗・無視0、追加6件。LinuxのNode.js無し実機の新規2回、独立点検0件。
 
 - [ ] T2: 属性・共通応答と安全な会話返却の境界を実装する
       対象: `crates/hostserver/src/data_queue/{attributes.rs,wire/attributes.rs,wire/mod.rs}`、`client/data_queue.rs`、固定対向。D1・D2・F2。

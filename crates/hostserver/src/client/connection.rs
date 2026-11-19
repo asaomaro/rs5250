@@ -373,6 +373,33 @@ impl Connection {
         })
     }
 
+    /// Consume only the signed-in Data Queue service and lower its physical frame policy.
+    pub(crate) fn into_data_queue_parts(
+        mut self,
+        phase: Phase,
+    ) -> Result<DataQueueParts, ClientError> {
+        use crate::{data_queue::wire, handshake::Service};
+        if self.service != Service::DataQueue {
+            return Err(ClientError::new(K::InvalidConfig, phase, Delivery::NotSent));
+        }
+        let cap = self.framed.lower_frame_limit(wire::FRAME_CAP, phase)?;
+        if cap < wire::EXCHANGE_REPLY_BYTES {
+            return Err(ClientError::new(K::InvalidConfig, phase, Delivery::NotSent));
+        }
+        let limits = WireLimits::new(
+            cap,
+            self.framed.limits.max_parameters().min(wire::CP_CAP),
+            self.framed.limits.max_diagnostics(),
+        )
+        .expect("validated Data Queue limits");
+        self.framed.limits = limits;
+        Ok(DataQueueParts {
+            framed: self.framed,
+            close_timeout: self.close_timeout,
+            limits,
+        })
+    }
+
     /// Consume the connection for bounded local close, without claiming that the remote job acknowledged termination.
     pub async fn close(mut self) -> Result<(), ClientError> {
         use crate::handshake::{CloseService, Service};
@@ -418,6 +445,12 @@ pub(crate) struct PrintParts {
 pub(crate) struct FileParts {
     pub(crate) framed: FramedConnection,
     pub(crate) authenticated_version: u32,
+    pub(crate) close_timeout: std::time::Duration,
+    pub(crate) limits: WireLimits,
+}
+
+pub(crate) struct DataQueueParts {
+    pub(crate) framed: FramedConnection,
     pub(crate) close_timeout: std::time::Duration,
     pub(crate) limits: WireLimits,
 }

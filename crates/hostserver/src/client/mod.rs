@@ -3,6 +3,7 @@ mod bootstrap;
 mod command;
 mod config;
 mod connection;
+mod data_queue;
 pub mod database;
 mod dns;
 mod error;
@@ -19,6 +20,10 @@ pub use command::{
 };
 pub use config::{ClientConfig, Host, PortSelection, Timeouts, TlsTrust};
 pub use connection::Connection;
+pub use data_queue::{
+    DataQueueClient, DataQueueFailure, DataQueueFailureKind, DataQueueMetadata, DataQueueOptions,
+    DataQueueStage,
+};
 pub use error::{ClientError, ClientErrorKind, ConnectionState, Delivery, Phase};
 pub use ifs::{
     DirectoryCursor, IfsClient, IfsContentTag, IfsFailure, IfsFailureKind, IfsFileCleanup,
