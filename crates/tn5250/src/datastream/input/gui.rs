@@ -330,27 +330,29 @@ fn drag_bar(
             .screen
             .charge(R::Work, trial.frame.selections.fields.len())?;
     }
-    let (thumb, step) = scrollbar::drag(bar, to);
     let pitch = trial.frame.geometry.cols();
+    let release_at = scrollbar::coordinate(bar, to, pitch);
+    let (thumb, step) = scrollbar::drag(bar, release_at, pitch);
     let moved = scroll_cursor(
         trial,
-        scrollbar::coordinate(bar, to, pitch),
+        release_at,
         scrollbar::coordinate(bar, usize::from(thumb), pitch),
         bar.moves_cursor,
     )?;
     if !matches!(moved, Outcome::Accepted { .. }) {
         return Ok(moved);
     }
-    let Some(step) = step else {
-        return Ok(ACCEPTED);
-    };
+    // A completed drag repaints even without movement. A partial restore may have left
+    // the physical cells empty although the bar is registered (F19).
     bar.thumb_offset = thumb;
     match target {
         ScrollbarTarget::Standalone(_) => {
             let entry = &mut trial.frame.selections.scrollbars[index];
             entry.view = bar;
-            entry.mdt = true;
-            entry.increment = step.amount;
+            if let Some(step) = &step {
+                entry.mdt = true;
+                entry.increment = step.amount;
+            }
             scrollbar::draw(&mut trial.frame, bar, ccsid, &mut trial.ledger)?;
         }
         ScrollbarTarget::Attached(_) => {
@@ -358,13 +360,19 @@ fn drag_bar(
             let attached = entry.scrollbar.as_mut().ok_or_else(invalid)?;
             attached.thumb_offset = thumb;
             let attached = *attached;
-            entry.scrollbar_mdt = true;
-            entry.scroll_increment = step.amount;
+            if let Some(step) = &step {
+                entry.scrollbar_mdt = true;
+                entry.scroll_increment = step.amount;
+            }
             redraw_scrollbar(&mut trial.frame, attached, ccsid, &mut trial.ledger)?;
         }
     }
-    trial.frame.controls.master_mdt = true;
-    Ok(Outcome::HostAid(step.aid))
+    if let Some(step) = step {
+        trial.frame.controls.master_mdt = true;
+        Ok(Outcome::HostAid(step.aid))
+    } else {
+        Ok(ACCEPTED)
+    }
 }
 
 fn step(

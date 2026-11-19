@@ -63,3 +63,10 @@ CHECK: ok
 FINDINGS: 0
 
 F18の描画・登録の境界と保存レコードの条件を独立点検した。
+
+### T9 R1
+
+CHECK: ok
+FINDINGS: 0
+
+F19の再描画・MDT・AIDの独立と、F20の画面列と応答量を独立点検した。

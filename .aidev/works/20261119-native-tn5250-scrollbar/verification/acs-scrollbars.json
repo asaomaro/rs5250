@@ -687,6 +687,32 @@
       "fft-physical-27-132-125 0022 034c 1b60 1d5c 1b60 1b60 056e 0020",
       "fft-shape-27-132-126 cursor=1 wire=000e12a000000480000010050112ffef",
       "fft-physical-27-132-126 0000 0000 0000 0000 0000 0000 0000"
+    ],
+    "37-stationary": [
+      "stationary-restored cursor=1 ENPTUIScrollBarField/5/329/true/8/300/100/3/1/false00000000",
+      "stationary-host-before 0000",
+      "stationary-stop cursor=332 ENPTUIScrollBarField/5/329/true/8/300/100/3/1/false00000000",
+      "stationary-host-after 195c",
+      "stationary-read cursor=332 wire=000d12a0000004008002050c00ffef ENPTUIScrollBarField/5/329/true/8/300/100/3/1/false00000000"
+    ],
+    "37-wrapdrag": [
+      "wrapdrag-release-80 cursor=3 wire=001412a00000040080020103d911054e00000064ffef ENPTUIScrollBarField/5/396/false/8/300/100/1/1/false00000064",
+      "wrapdrag-read-80 cursor=3 wire=001412a000000400800201030011054e00000064ffef ENPTUIScrollBarField/5/396/false/8/300/100/1/1/false00000064",
+      "wrapdrag-release-132 cursor=3 wire=001412a00000040080020103d911058200000064ffef ENPTUIScrollBarField/5/656/false/8/300/100/1/1/false00000064",
+      "wrapdrag-read-132 cursor=3 wire=001412a000000400800201030011058200000064ffef ENPTUIScrollBarField/5/656/false/8/300/100/1/1/false00000064"
+    ],
+    "939-stationary": [
+      "stationary-restored cursor=1 ENPTUIScrollBarField/5/573/true/8/300/100/3/1/false00000000",
+      "stationary-host-before 0000",
+      "stationary-stop cursor=576 ENPTUIScrollBarField/5/573/true/8/300/100/3/1/false00000000",
+      "stationary-host-after 195c",
+      "stationary-read cursor=576 wire=000d12a0000004008002081000ffef ENPTUIScrollBarField/5/573/true/8/300/100/3/1/false00000000"
+    ],
+    "939-wrapdrag": [
+      "wrapdrag-release-80 cursor=3 wire=001412a00000040080020103d911084e00000064ffef ENPTUIScrollBarField/5/636/false/8/300/100/1/1/false00000064",
+      "wrapdrag-read-80 cursor=3 wire=001412a000000400800201030011084e00000064ffef ENPTUIScrollBarField/5/636/false/8/300/100/1/1/false00000064",
+      "wrapdrag-release-132 cursor=3 wire=001412a00000040080020103d911088200000064ffef ENPTUIScrollBarField/5/1052/false/8/300/100/1/1/false00000064",
+      "wrapdrag-read-132 cursor=3 wire=001412a000000400800201030011088200000064ffef ENPTUIScrollBarField/5/1052/false/8/300/100/1/1/false00000064"
     ]
   }
 }

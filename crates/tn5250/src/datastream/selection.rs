@@ -2822,4 +2822,98 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn stationary_drag_repaints_a_bar_outside_the_saved_region_without_sending_an_aid() {
+        use crate::datastream::input::{InputAction, ScrollbarTarget};
+
+        for (ccsid, row, col) in [(37, 5, 10), (939, 8, 14)] {
+            let mut state = state();
+            state.config.ccsid = ccsid;
+            apply(&mut state, &[4, 0x40]).unwrap();
+            order(
+                &mut state,
+                row,
+                col,
+                0x53,
+                &[0, 0, 0, 0, 1, 0x2c, 0, 0, 0, 100, 8],
+            )
+            .unwrap();
+            let saved = saved_tail(&mut state, &[4, 3, 20, 5, 0, 1, 10]);
+            apply(&mut state, &[4, 0x40]).unwrap();
+            apply(&mut state, &saved).unwrap();
+            apply(&mut state, &[4, 0x11, 0, 8, 4, 0x52, 0, 8]).unwrap();
+            let entry = state.frame.selections.scrollbars[0];
+            assert_eq!(entry.view.thumb_offset, 3);
+            let thumb = super::super::scrollbar::coordinate(entry.view, 3, 80);
+            assert_eq!(state.frame.cells[thumb].host, 0);
+            let moved = state
+                .input(InputAction::ScrollbarDrag {
+                    target: ScrollbarTarget::Standalone(0),
+                    from: 3,
+                    to: 3,
+                })
+                .unwrap();
+            assert!(moved.applied.effects.is_empty());
+            assert_eq!(state.frame.cells[thumb].host, 0x5c);
+            let entry = state.frame.selections.scrollbars[0];
+            assert_eq!(
+                (entry.view.thumb_offset, entry.increment, entry.mdt),
+                (3, 0, false)
+            );
+            assert_eq!(
+                logical_reply(&apply(&mut state, &[4, 0x83]).unwrap()).len(),
+                3
+            );
+        }
+    }
+
+    #[test]
+    fn wrapped_horizontal_drag_uses_the_release_column() {
+        use crate::datastream::input::{InputAction, ScrollbarTarget};
+
+        for (ccsid, row) in [(37, 5), (939, 8)] {
+            for cols in [80, 132] {
+                let mut state = state();
+                state.config.ccsid = ccsid;
+                if cols == 132 {
+                    state.config.alternate = ScreenSize::Size27x132;
+                    apply(&mut state, &[4, 0x20, 0]).unwrap();
+                } else {
+                    apply(&mut state, &[4, 0x40]).unwrap();
+                }
+                let col = cols - 3;
+                order(
+                    &mut state,
+                    row,
+                    col,
+                    0x53,
+                    &[0x80, 0, 0, 0, 1, 0x2c, 0, 0, 0, 100, 8],
+                )
+                .unwrap();
+                apply(&mut state, &[4, 0x11, 0, 8, 4, 0x52, 0, 8]).unwrap();
+                state.frame.controls.cursor = 2;
+                let moved = state
+                    .input(InputAction::ScrollbarDrag {
+                        target: ScrollbarTarget::Standalone(0),
+                        from: 3,
+                        to: 7,
+                    })
+                    .unwrap();
+                let entry = state.frame.selections.scrollbars[0];
+                let expected = [1, 3, 0xd9, 0x11, row, col + 1, 0, 0, 0, 100];
+                assert_eq!(logical_reply(&moved.applied), expected);
+                assert_eq!(
+                    (entry.view.thumb_offset, entry.view.first, entry.increment),
+                    (2, 100, 100)
+                );
+                assert!(entry.mdt);
+                let mut immediate = expected;
+                immediate[2] = 0;
+                assert_eq!(
+                    logical_reply(&apply(&mut state, &[4, 0x83]).unwrap()),
+                    immediate
+                );
+            }
+        }
+    }
 }

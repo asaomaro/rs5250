@@ -411,15 +411,23 @@ pub(in crate::datastream) fn valid_saved_increment(bar: ScreenScrollbar, amount:
 
 /// The drag direction uses the previous thumb. Its signed amount still uses the last host position
 /// when another completed drag arrives before the host changes the bar (F15).
-pub(in crate::datastream) fn drag(bar: ScreenScrollbar, offset: usize) -> (u8, Option<ScrollStep>) {
+pub(in crate::datastream) fn drag(
+    bar: ScreenScrollbar,
+    release_at: usize,
+    pitch: usize,
+) -> (u8, Option<ScrollStep>) {
     let horizontal = bar.axis == ScrollbarAxis::Horizontal;
     let margin = u32::from(horizontal);
     let span = u32::from(bar.span);
     let boundary = drag_end(bar);
     let thumb_len = u32::from(bar.thumb_length);
-    let target = (offset as u32)
-        .saturating_sub(margin)
-        .clamp(1, max_slider(bar));
+    // ACS uses the release column even when the horizontal bar spans the row break (F20).
+    let offset = if horizontal {
+        (release_at % pitch).saturating_sub(bar.origin % pitch + 1)
+    } else {
+        (release_at / pitch).saturating_sub(bar.origin / pitch)
+    };
+    let target = (offset as u32).clamp(1, max_slider(bar));
     let previous = u32::from(bar.thumb_offset) - margin;
     let physical = (target + margin) as u8;
     if target == previous {
