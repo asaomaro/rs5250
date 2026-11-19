@@ -9,6 +9,20 @@ use ts5250_ebcdic::{Codec, codec_for_ccsid};
 pub type WarningSink = dyn Fn(&str) + Send + Sync;
 const MAX: usize = 32767;
 
+/// The decoded prefix and whether the input ended inside an order or a DBCS pair.
+pub struct ScsDecodeResult {
+    pub pages: Vec<LogicalPage>,
+    pub truncated_tail: bool,
+}
+impl std::fmt::Debug for ScsDecodeResult {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ScsDecodeResult")
+            .field("page_count", &self.pages.len())
+            .field("truncated_tail", &self.truncated_tail)
+            .finish()
+    }
+}
+
 pub struct ScsDecoder {
     codec: Codec,
     pair: Option<Codec>,
@@ -45,6 +59,10 @@ impl ScsDecoder {
     }
     /// 全jobを一括復号する。chunkの結合とjob境界は呼出側が所有する。
     pub fn decode(&mut self, input: &[u8]) -> Result<Vec<LogicalPage>, ScsError> {
+        self.decode_with_status(input).map(|result| result.pages)
+    }
+    /// Report a truncated tail from the existing scan without suppressing valid prefix pages.
+    pub fn decode_with_status(&mut self, input: &[u8]) -> Result<ScsDecodeResult, ScsError> {
         self.start_job(input.len())?.run(input)
     }
     /// jobだけが予算/一時状態を所有する。新jobの作成でSPCC以外を必ず初期化する。
@@ -649,10 +667,12 @@ impl Job<'_> {
         Ok(true)
     }
     /// 制御とDBCS pairの境界を一箇所で判断し、途中制御をpairへ巻き込まない。
-    fn run(mut self, input: &[u8]) -> Result<Vec<LogicalPage>, ScsError> {
+    fn run(mut self, input: &[u8]) -> Result<ScsDecodeResult, ScsError> {
         let mut i = 0;
-        while i < input.len() {
-            let b = input[i];
+        let truncated_tail = loop {
+            let Some(&b) = input.get(i) else {
+                break false;
+            };
             i += 1;
             if self.dbcs && self.pair.is_some() {
                 if b == 15 {
@@ -666,7 +686,7 @@ impl Job<'_> {
                 }
                 if b >= 64 {
                     let Some(&trail) = input.get(i) else {
-                        break;
+                        break true;
                     };
                     // D6: 未完成のleadだけを捨て、次の制御は次iterationで読む。
                     if trail < 64 {
@@ -695,11 +715,11 @@ impl Job<'_> {
                 5 => self.col += self.scale_x.as_f64(),
                 3 | 53 => {
                     let Some(&count) = input.get(i) else {
-                        break;
+                        break true;
                     };
                     let end = i + 1 + usize::from(count);
                     if end > input.len() {
-                        break;
+                        break true;
                     }
                     if b == 53 {
                         for &value in &input[i + 1..end] {
@@ -714,7 +734,7 @@ impl Job<'_> {
                 }
                 52 => {
                     if i + 2 > input.len() {
-                        break;
+                        break true;
                     }
                     let function = input[i];
                     let value = input[i + 1];
@@ -729,19 +749,19 @@ impl Job<'_> {
                 }
                 40 => {
                     if i + 2 > input.len() {
-                        break;
+                        break true;
                     }
                     i += 2;
                 }
                 4 | 8 => {
                     if i >= input.len() {
-                        break;
+                        break true;
                     }
                     i += 1;
                 }
                 43 => {
                     if !self.order(input, &mut i)? {
-                        break;
+                        break true;
                     }
                 }
                 14 if self.pair.is_some() => {
@@ -760,9 +780,12 @@ impl Job<'_> {
                 )?,
                 _ => {}
             }
-        }
+        };
         self.flush(false)?;
-        Ok(self.pages)
+        Ok(ScsDecodeResult {
+            pages: self.pages,
+            truncated_tail,
+        })
     }
 }
 

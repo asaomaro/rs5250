@@ -14,3 +14,10 @@ CHECK: ok
 FINDINGS: 0
 
 ACSの開始・応答測定とRustの数値fixture、先行ジョブを守る構文・予算の境界を確認しました。
+
+### T2 R1
+
+CHECK: ok
+FINDINGS: 0
+
+既存 `decode` の結果とSPCC、途中末尾を報告する別の入口、EOJ/CLEAR/HPTの出力、既定featureの依存を照合しました。

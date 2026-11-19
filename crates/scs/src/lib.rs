@@ -3,7 +3,7 @@ mod decoder;
 pub mod model;
 pub mod report_line;
 pub mod spool_html;
-pub use decoder::{ScsDecoder, WarningSink};
+pub use decoder::{ScsDecodeResult, ScsDecoder, WarningSink};
 mod budget;
 mod text;
 

@@ -7,10 +7,12 @@ license.workspace = true
 
 [features]
 client = ["ts5250-base/native-dns", "dep:tokio", "dep:rustls", "dep:tokio-rustls"]
+printer = ["dep:ts5250-scs"]
 
 [dependencies]
 ts5250-base = { path = "../base" }
 ts5250-ebcdic = { path = "../ebcdic" }
+ts5250-scs = { path = "../scs", optional = true }
 tokio = { version = "=1.54.1", optional = true, features = ["net", "time", "io-util", "rt", "sync", "macros"] }
 rustls = { version = "=0.23.46", optional = true, default-features = false, features = ["std", "ring", "tls12"] }
 tokio-rustls = { version = "=0.26.6", optional = true, default-features = false, features = ["ring", "tls12"] }

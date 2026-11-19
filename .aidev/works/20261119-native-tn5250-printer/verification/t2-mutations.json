@@ -1,0 +1,1 @@
+{"runs": [{"change": "discard_tail_status", "case": "status_distinguishes_a_truncated_tail_without_losing_the_successful_prefix", "exit": 101, "detected": true}, {"change": "normal_eoj_accepts_partial_scs", "case": "incomplete_eoj_stops_decoding_but_clear_keeps_a_labelled_partial_preview", "exit": 101, "detected": true}], "restored": true, "restored_passed": 13}

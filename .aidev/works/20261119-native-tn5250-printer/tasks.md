@@ -15,7 +15,7 @@ ACSの二つの合成経路の記録と、接続・取消について元版が�
       依存: なし
       AC: AC1, AC2, AC4
       検証: 固定診断位置と変動ヘッダー、I906/8902、開始前のデータ、0x40、sticky応答、空EOJ/CLEAR、exact 0x08、0x18、本文位置と収容上限を合成比較する
-- [ ] T2: SCSの途中末尾、HPTとCLEARを区別した公開用帳票データにする
+- [x] T2: SCSの途中末尾、HPTとCLEARを区別した公開用帳票データにする
       対象: `crates/scs/src/decoder.rs::Job::run` と `ScsDecoder`、新規 `crates/tn5250/src/printer/job.rs`、明示的なprinter依存。research F7/F11、D3
       依存: T1
       AC: AC2, AC4

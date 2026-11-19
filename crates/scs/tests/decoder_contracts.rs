@@ -402,3 +402,41 @@ fn native_raw_follows_scalar_text_across_width_changes_dbcs_and_overprints() {
     assert_eq!(page.raw.as_ref().unwrap()[0], [None, None, Some(193)]);
     assert_scalar_raw(&[page]);
 }
+
+#[test]
+fn status_distinguishes_a_truncated_tail_without_losing_the_successful_prefix() {
+    let incomplete: &[&[u8]] = &[
+        &[0x03],
+        &[0x03, 2, 0x40],
+        &[0x35, 2, 0x40],
+        &[0x34, 0xc0],
+        &[0x28, 0x00],
+        &[0x04],
+        &[0x08],
+        &[0x2b],
+        &[0x2b, 0xfd],
+        &[0x2b, 0xfd, 0x04, 0x03, 0x00],
+    ];
+    for tail in incomplete {
+        let mut data = vec![0xc1, 0xc2, 0xc3];
+        data.extend_from_slice(tail);
+        let mut inspected = ScsDecoder::new(37).unwrap();
+        let result = inspected.decode_with_status(&data).unwrap();
+        assert!(result.truncated_tail, "unfinished {tail:02x?}");
+        assert!(!format!("{result:?}").contains("ABC"));
+        let mut ordinary = ScsDecoder::new(37).unwrap();
+        assert_eq!(result.pages, ordinary.decode(&data).unwrap());
+        assert_eq!(result.pages[0].lines[0], "ABC");
+    }
+    let mut inspected = ScsDecoder::new(939).unwrap();
+    assert!(
+        inspected
+            .decode_with_status(&[0x0e, 0x42])
+            .unwrap()
+            .truncated_tail
+    );
+    for data in [&[][..], &[0xc1][..], &[0x0e, 0x42, 0x42, 0x0f][..]] {
+        let result = inspected.decode_with_status(data).unwrap();
+        assert!(!result.truncated_tail);
+    }
+}
