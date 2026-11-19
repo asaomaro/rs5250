@@ -570,6 +570,105 @@ async fn public_continued_fields_preserve_segment_order_and_read_through_restore
     }
 }
 
+#[tokio::test]
+async fn public_unicode_continuations_wrap_and_return_one_body_after_restore() {
+    let (mut session, mut peer) = open(options()).await;
+    negotiate(&mut peer).await;
+    ready(&session).await;
+    let mut updates = session.subscribe();
+    let mut body = vec![
+        4, 0x40, 4, 0x11, 0, 8, 0x11, 5, 9, 0x1d, 0x40, 0, 0x86, 1, 0x86, 0x80, 0x90, 4, 0x91,
+        0xb0, 0x20, 0, 22, 0x11, 8, 9, 0x1d, 0x40, 0, 0x86, 2, 0x90, 4, 0x91, 0xb0, 0x20, 0, 26,
+    ];
+    for (row, value) in [(5, "aaa bbbb cc"), (8, "cc dddd")] {
+        let len = u8::try_from(8 + 2 * value.encode_utf16().count()).unwrap();
+        body.extend([0x11, row, 10, 0x15, 0, len, 0xd9, 0x54, 0x40, 0, 4, 0xb0]);
+        body.extend(value.encode_utf16().flat_map(u16::to_be_bytes));
+    }
+    body.extend([0x11, 1, 2, 0xc3, 4, 0x52, 0, 8]);
+    send_display_command(&mut peer, 3, &body).await;
+    let (mut version, _) = view(
+        wait_for(&mut updates, |state| {
+            matches!(state, SessionState::Live { display: Some(display), .. }
+            if !display.status.locked && display.screen.fields().len() == 2)
+        })
+        .await,
+    );
+    for action in [
+        InputAction::MoveTo { row: 4, column: 18 },
+        InputAction::Character('c'),
+    ] {
+        let CommandOutcome::Applied(receipt) = session
+            .submit(version, Interaction::Input(action))
+            .unwrap()
+            .wait()
+            .await
+        else {
+            panic!("Unicode word wrap keystroke was refused");
+        };
+        assert_eq!(receipt.outcome, Some(InputOutcome::Accepted));
+        version = receipt.next_version;
+    }
+    let (_, reflowed) = view(session.state());
+    assert_eq!(reflowed.status.cursor, 7 * 80 + 10);
+
+    send_display_command(&mut peer, 2, &[4, 2]).await;
+    let saved = read_display_reply(&mut peer).await;
+    let restore = parse_record(&saved).unwrap().data;
+    assert!(restore.starts_with(&[4, 0x12]));
+    send_display_command(&mut peer, 2, &[4, 0x40]).await;
+    wait_for(&mut updates, |state| {
+        matches!(state, SessionState::Live { display: Some(display), .. } if display.screen.fields().is_empty())
+    }).await;
+    let restored = [restore, &[4, 0x11, 0, 8, 4, 0x52, 0, 8]].concat();
+    send_display_command(&mut peer, 3, &restored).await;
+    (version, _) = view(
+        wait_for(&mut updates, |state| {
+            matches!(state, SessionState::Live { display: Some(display), .. }
+            if !display.status.locked && display.screen.fields().len() == 2)
+        })
+        .await,
+    );
+    for action in [
+        InputAction::MoveTo { row: 7, column: 18 },
+        InputAction::Character('\0'),
+        InputAction::Aid(AidKey::Enter),
+    ] {
+        let CommandOutcome::Applied(receipt) = session
+            .submit(version, Interaction::Input(action))
+            .unwrap()
+            .wait()
+            .await
+        else {
+            panic!("restored Unicode word wrap field was not editable");
+        };
+        assert_eq!(receipt.outcome, Some(InputOutcome::Accepted));
+        if matches!(action, InputAction::Aid(_)) {
+            assert!(matches!(receipt.aid, AidReceipt::Flushed));
+        }
+        version = receipt.next_version;
+    }
+    let mut cooked = vec![8, 20, 0xf1, 0x11, 5, 10, 0x10, 0, 42];
+    cooked.extend(
+        "aaa bbbb   cccc dddd\0"
+            .encode_utf16()
+            .flat_map(u16::to_be_bytes),
+    );
+    let reply = read_display_reply(&mut peer).await;
+    assert_eq!(parse_record(&reply).unwrap().data, cooked);
+
+    let mut raw = vec![0x11, 5, 10, 0x10, 0, 42];
+    raw.extend(
+        "aaa bbbb \0\0cccc dddd\0"
+            .encode_utf16()
+            .flat_map(u16::to_be_bytes),
+    );
+    send_display_command(&mut peer, 2, &[4, 0x83]).await;
+    let reply = read_display_reply(&mut peer).await;
+    assert_eq!(&parse_record(&reply).unwrap().data[3..], raw);
+    session.close().await;
+}
+
 async fn closed(updates: &mut SessionUpdates) -> SessionEnd {
     let SessionState::Closed(end) =
         wait_for(updates, |state| matches!(state, SessionState::Closed(_))).await

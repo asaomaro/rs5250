@@ -23,3 +23,7 @@ LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各614
 ## T6
 
 LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各619件、LinuxのClippyが通過した。追加5件で、挿入と登録順・逆SBA、DeleteとBackspace、補助平面文字の完全な削除、満杯時の原値維持、Open・Pure・Only・Eitherの挿入を確認した。導入前に挿入と削除の公開試験2件がUnsupportedFeatureだった。F11ではACSを両入口18件ずつ駆動した。
+
+## T7
+
+LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各620件、LinuxのClippyが通過した。公開TCPはUnicode継続欄の語送りで子へ移るカーソルを確認し、合成ホストとの全保存・消去・復帰後にNULを打鍵した。Enterの加工READとホストの生READで、頭のSBAと同じ長さのTD、空きの変換、明示NULをバイト単位で検証した。両OSでNode.jsのないPATHから再生プローブを起動し、保存・復帰後にUnicode子を打鍵し、DBCS文字を含むTDが一つ返ることを確認した（verification/t7-public-probe.json）。専用DSMとD9/70の残条件は正式検証の記録と移行台帳に残す。

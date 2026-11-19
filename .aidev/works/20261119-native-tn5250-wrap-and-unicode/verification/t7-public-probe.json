@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "reports": {
+    "linux": {
+      "tn5250_cases": 620,
+      "tcp_unicode_wrap_cooked_and_raw_read_after_restore": true,
+      "node_tools_removed_from_path": true,
+      "receipt": {
+        "version": 1,
+        "ok": true,
+        "display": true,
+        "printer": true,
+        "trace": true
+      }
+    },
+    "windows": {
+      "tn5250_cases": 620,
+      "tcp_unicode_wrap_cooked_and_raw_read_after_restore": true,
+      "node_tools_removed_from_path": true,
+      "receipt": {
+        "version": 1,
+        "ok": true,
+        "display": true,
+        "printer": true,
+        "trace": true
+      }
+    }
+  }
+}

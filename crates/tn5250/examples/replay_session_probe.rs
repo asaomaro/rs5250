@@ -67,9 +67,10 @@ async fn display() -> Option<()> {
         5, 1, 1, 0, 0, 0, 0, 8, 0x10, 0x40, 0, 0x80, 0xc4, 0xc2, 0xc3, 0x11, 15, 32, 0x15, 0, 15,
         0xd9, 0x53, 0x80, 0, 0, 0, 1, 0x2c, 0, 0, 0, 16, 8, 0x11, 3, 9, 0x1d, 0x40, 0, 0x20, 0, 6,
         0x11, 3, 10, 0x15, 0, 7, 0xd9, 0x54, 0x80, 0, 0xe9, 0x11, 4, 12, 0x15, 0, 10, 0xd9, 0x54,
-        0x40, 0, 0x04, 0xb0, 0x30, 0x42, 0x11, 17, 4, 0x1d, 0x40, 0, 0x86, 1, 0x20, 0, 4, 0x11, 18,
-        4, 0x1d, 0x40, 0, 0x86, 2, 0x20, 0, 4, 0x11, 17, 5, 0x15, 0, 12, 0xd9, 0x54, 0x80, 0, 0xd5,
-        0xc5, 0xe6, 0xe9, 0xc1, 0xc2,
+        0x40, 0, 0x04, 0xb0, 0x30, 0x42, 0x11, 17, 4, 0x1d, 0x40, 0, 0x86, 1, 0x86, 0x80, 0x90, 4,
+        0x91, 0xb0, 0x20, 0, 8, 0x11, 18, 4, 0x1d, 0x40, 0, 0x86, 2, 0x90, 4, 0x91, 0xb0, 0x20, 0,
+        8, 0x11, 17, 5, 0x15, 0, 16, 0xd9, 0x54, 0x40, 0, 4, 0xb0, 0, b'N', 0, b'E', 0, b'W', 0,
+        b'Z', 0x11, 18, 5, 0x15, 0, 12, 0xd9, 0x54, 0x40, 0, 4, 0xb0, 0, b'A', 0x30, 0x42,
     ];
     let display = build_record(3, &body, RecordOptions::default()).ok()?;
     let save = build_record(2, &[4, 2], RecordOptions::default()).ok()?;
@@ -110,7 +111,10 @@ async fn display() -> Option<()> {
     let restored = build_record(3, &after_restore, RecordOptions::default()).ok()?;
     let aid = build_record(
         3,
-        &[18, 6, 0xf1, 0x11, 17, 5, 0xd5, 0xc5, 0xe6, 0xe9, 0xd8, 0xc2],
+        &[
+            18, 6, 0xf1, 0x11, 17, 5, 0x10, 0, 12, 0, b'N', 0, b'E', 0, b'W', 0, b'Z', 0, b'Q',
+            0x30, 0x42,
+        ],
         RecordOptions {
             flag2: 0x80,
             ..RecordOptions::default()
@@ -170,7 +174,13 @@ async fn display() -> Option<()> {
     ) {
         return None;
     }
-    for (row, col, expected) in [(2, 9, 'Z'), (3, 11, 'あ'), (16, 4, 'N'), (17, 4, 'A')] {
+    for (row, col, expected) in [
+        (2, 9, 'Z'),
+        (3, 11, 'あ'),
+        (16, 4, 'N'),
+        (17, 4, 'A'),
+        (17, 5, 'あ'),
+    ] {
         let position = screen.geometry().position(row, col).ok()?;
         if !matches!(screen.cells()[position].content, PublicContent::Glyph { ch, .. } if ch == expected)
         {

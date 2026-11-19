@@ -30,7 +30,7 @@
       依存: T5
       AC: AC2, AC3, AC4
       検証: UCS-2・補助平面・DBCSの完全な単位、NUL・空白、区間間の配置、上限時の拒否と元の値
-- [ ] T7: 公開TCP・再生・保存を両OSで検証する
+- [x] T7: 公開TCP・再生・保存を両OSで検証する
       対象: display_session.rs、replay_session_probe.rs、利用文書と親台帳
       依存: T6
       AC: AC1, AC2, AC3, AC4, AC5
