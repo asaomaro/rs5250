@@ -11,3 +11,20 @@ LinuxとWindowsネイティブでTN5250 client・printerの全ターゲット各
 ## T3
 
 Rustサーバーの全ターゲットはLinux 34件、Windowsネイティブ32件、TN5250 client・printerは両OSで各668件が通過した。失敗・ignoredは0件。Linuxで両パッケージのClippyが通過した。実HTTPと合成TCPでD9/70の拡張グループ、接続ハンドル、別Hostと別Origin、重複Origin、4096バイト上限、古い版の拒否、現行版での複数文字、非表示欄の秘匿と内部ホスト返信、GUI辺の投影、304応答、切断と再予約・終端を確認した。取消試験では、古い接続の待機中に新しい世代を予約し、古いハンドルで操作できないことを確認した。
+
+## T4
+
+Linuxでサーバー・デスクトップ・TN5250 client・printerの全ターゲット703件、WindowsネイティブでTN5250の全ターゲット668件。両OSで失敗・ignoredは0件、LinuxのClippyは通過。実際のTauriをNode.js無しPATHで起動する5シナリオが両OSで通過し、WebView内で端末フォームのJavaScriptが接続ボタンを操作可能にしたことを確認した。右・下の罫線を隣のセルの近辺として出し、重なった2種類の罫線の色と線種が残ることをTN5250の既存ケースに追加して確認した。実画面でのポインター・キーとワイヤの通し試験はT5で行う。
+
+### 修正前の失敗
+
+Linuxの初回起動確認で受付済みの `terminalAvailable` がstdoutへ転送されず、Windowsでも同じ判定が落ちた。Rust側の固定許可項目に追加し、両OSで合格した。
+
+```text
+$ python3 scripts/native-smoke.py
+    assert all(rendered.get(key) is True for key in ('foundation', 'health', 'noticeVisible', 'terminalAvailable'))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
+$ powershell -NoProfile -File scripts/windows-smoke.ps1
+{"scenario":"native-close","reason":"initial_render_mismatch","event":"smoke-failed"}
+```

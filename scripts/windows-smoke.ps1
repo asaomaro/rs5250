@@ -131,7 +131,7 @@ function Pump-Events($Child) {
                 }
                 'webview-ready' {
                     $record = [PSCustomObject]@{ event = 'webview-ready' }
-                    foreach ($key in @('foundation', 'health', 'noticeVisible')) {
+                    foreach ($key in @('foundation', 'health', 'noticeVisible', 'terminalAvailable')) {
                         $value = Read-Property $candidate $key
                         Add-Member -InputObject $record -NotePropertyName $key -NotePropertyValue ($value -is [bool] -and $value)
                     }
@@ -395,7 +395,7 @@ try {
                 Assert-Check ([IO.File]::Exists((Join-Path $state 'settings.lock'))) 'state_not_opened'
                 if ($mode -eq 'native-close') { Verify-Http $ready.url }
                 $rendered = Wait-Event $child 'webview-ready'
-                Assert-Check ($rendered.foundation -and $rendered.health -and $rendered.noticeVisible) 'initial_render_mismatch'
+                Assert-Check ($rendered.foundation -and $rendered.health -and $rendered.noticeVisible -and $rendered.terminalAvailable) 'initial_render_mismatch'
                 if ($mode -eq 'window-close') { Wait-OwnedExit $child $true } else { Close-OwnedWindow $child }
             }
             Write-Result $mode 'normal' $usesSettings

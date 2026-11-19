@@ -50,7 +50,7 @@ class Process:
                             record = {'event': event}
                         elif event == 'webview-ready':
                             record = {'event': event, **{key: candidate.get(key) is True
-                                      for key in ('foundation', 'health', 'noticeVisible')}}
+                                      for key in ('foundation', 'health', 'noticeVisible', 'terminalAvailable')}}
                         elif event == 'server-ready' and isinstance(candidate.get('url'), str):
                             endpoint(candidate['url'])
                             record = {'event': event, 'url': candidate['url']}
@@ -201,7 +201,7 @@ def desktop(web_root, mode, state_root=None):
             if mode != 'window-close':
                 verify_http(ready['url'])
             rendered = child.event('webview-ready')
-            assert all(rendered.get(key) is True for key in ('foundation', 'health', 'noticeVisible'))
+            assert all(rendered.get(key) is True for key in ('foundation', 'health', 'noticeVisible', 'terminalAvailable'))
             child.finish(terminate=mode != 'window-close')
         return {'scenario': mode, 'native_gui': True, 'no_node_path': True,
                 'settings_opened': state_root is not None}

@@ -1,0 +1,71 @@
+:root {
+  --term-background: #0b151d;
+  --term-green: #a8edb5;
+  --term-white: #e2edf2;
+  --term-red: #ff9294;
+  --term-turquoise: #73e0da;
+  --term-yellow: #f1d879;
+  --term-pink: #ebb8ee;
+  --term-blue: #9fbfff;
+  --term-track: #233b48;
+  --term-control: #80a6bc;
+}
+#foundation { max-width: 1440px; padding: 20px clamp(12px, 3vw, 32px); }
+#foundation > header { min-height: 44px; }
+#foundation .brand { margin: 0; }
+#foundation > .panel { margin-top: 16px; padding: 18px 20px; }
+#foundation-heading { font-size: 21px; margin-bottom: 6px; }
+#foundation-status, #foundation-note { display: inline-block; font-size: 13px; margin: 0 12px 0 0; }
+#terminal-connect, .terminal-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+#terminal-connect { margin-top: 15px; }
+#terminal-connect label { display: grid; gap: 4px; font-size: 13px; }
+#terminal-connect label:first-child { flex: 1 1 11rem; }
+#terminal-connect input, #terminal-connect select, #terminal-connect button, .terminal-toolbar button {
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+  padding: 7px 9px;
+  min-height: 34px;
+}
+#terminal-connect input[type="number"] { width: 5.4rem; }
+#terminal-connect button, .terminal-toolbar button { cursor: pointer; }
+#terminal-connect button:disabled { cursor: default; opacity: .55; }
+#terminal-open:not(:disabled) { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+#terminal-status { min-height: 1.35em; margin: 9px 0 0; font-size: 13px; }
+#terminal-view { margin-top: 12px; }
+.terminal-toolbar { align-items: center; gap: 10px; }
+#terminal-indicators, #terminal-key-help { color: var(--muted); font-size: 13px; }
+#terminal-key-help { margin: 6px 0; }
+.terminal-viewport {
+  overflow: auto;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  background: var(--term-background);
+}
+.terminal-viewport:focus-within { outline: 2px solid var(--accent); }
+#terminal-surface { position: relative; width: max-content; }
+#terminal-screen { display: block; background: var(--term-background); cursor: text; touch-action: none; }
+#terminal-input {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 11px;
+  height: 19px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  overflow: hidden;
+  resize: none;
+  font: 16px monospace;
+  color: transparent;
+  background: transparent;
+  caret-color: transparent;
+  outline: 0;
+  pointer-events: none;
+}
+#terminal-input[data-composing="true"] { color: var(--term-white); caret-color: var(--term-white); width: 12rem; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: pre; }

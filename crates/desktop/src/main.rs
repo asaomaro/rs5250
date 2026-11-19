@@ -67,7 +67,8 @@ const DOM_PROBE: &str = r#"(() => {
     const root=document.getElementById('foundation');
     const status=document.getElementById('foundation-status');
     const notice=document.getElementById('foundation-note');
-    if(root && root.dataset.ready==='true' && status && notice &&
+    const open=document.getElementById('terminal-open');
+    if(root && root.dataset.ready==='true' && status && notice && open && !open.disabled &&
        status.getBoundingClientRect().height>0 && notice.getBoundingClientRect().height>0 &&
        status.textContent.trim() && notice.textContent.trim()) {
       const controller=new AbortController();
@@ -77,7 +78,7 @@ const DOM_PROBE: &str = r#"(() => {
         const health=await response.json();
         if(!response.ok || !health || typeof health!=='object' || Array.isArray(health) ||
            Object.keys(health).length!==1 || health.status!=='ok') throw new Error('health');
-        document.title='TS5250_PROBE:'+JSON.stringify({event:'webview-ready',foundation:true,health:true,noticeVisible:true,origin:location.origin});
+        document.title='TS5250_PROBE:'+JSON.stringify({event:'webview-ready',foundation:true,health:true,noticeVisible:true,terminalAvailable:true,origin:location.origin});
         return;
       } catch {} finally {clearTimeout(timeout);}
     }
@@ -241,8 +242,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                                 // 観測するキーを限定し、文書が作った任意JSONはログへ写さない。
                                 let event=value.get("event").and_then(serde_json::Value::as_str);
                                 let expected=title_session.origin.lock().unwrap().clone();
-                                if event==Some("webview-ready") && value["foundation"]==true && value["health"]==true && value["noticeVisible"]==true && expected.as_ref().is_some_and(|url| value["origin"]==url.origin().ascii_serialization()) {
-                                    println!("{}",serde_json::json!({"event":"webview-ready","foundation":true,"health":true,"noticeVisible":true}));
+                                if event==Some("webview-ready") && value["foundation"]==true && value["health"]==true && value["noticeVisible"]==true && value["terminalAvailable"]==true && expected.as_ref().is_some_and(|url| value["origin"]==url.origin().ascii_serialization()) {
+                                    println!("{}",serde_json::json!({"event":"webview-ready","foundation":true,"health":true,"noticeVisible":true,"terminalAvailable":true}));
                                     let _=window.set_title("ts5250");
                                     if close_on_ready { let _=window.close(); }
                                 } else if matches!(event,Some("status-visible"|"webview-timeout")) {

@@ -279,6 +279,16 @@ fn coincident_edges_retain_their_strokes_and_independent_erase_on_both_axes() {
                 Some(STROKE_ONE)
             );
             assert_eq!(stroke(&both, 5, 5, near_side), Some(STROKE_TWO));
+            let at = both.geometry().position(4, 4).unwrap();
+            let draws = both.grid_edges().collect::<Vec<_>>();
+            assert_eq!(draws.len(), 2);
+            assert!(
+                draws
+                    .iter()
+                    .all(|edge| edge.cell == at && edge.side == near_side)
+            );
+            assert!(draws.iter().any(|edge| edge.stroke == Some(STROKE_ONE)));
+            assert!(draws.iter().any(|edge| edge.stroke == Some(STROKE_TWO)));
 
             let mut erase = near;
             erase[2] = 0x80;

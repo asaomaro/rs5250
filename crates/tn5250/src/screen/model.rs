@@ -6,7 +6,7 @@ use super::{
     error::{ScreenError, ScreenResource as R},
     field::FieldSpec,
     geometry::Geometry,
-    grid::{GRID_PLACEMENTS, GridCell, GridEdge},
+    grid::{GRID_PLACEMENTS, GridCell, GridDirection, GridEdge},
     limits::{Budget, ScreenLimits},
     selection::{ScreenSelection, SelectionFocus, SelectionView},
     window::{Window, WindowSet},
@@ -203,10 +203,19 @@ impl PublicScreen {
             let strokes = GRID_PLACEMENTS
                 .into_iter()
                 .filter_map(move |(side, anchored)| {
-                    cell.get_stroke(side, anchored).map(|stroke| GridEdge {
-                        cell: GridCell::displayed_at(side, anchored, owner, self.geometry),
-                        side,
-                        stroke: Some(stroke),
+                    cell.get_stroke(side, anchored).map(|stroke| {
+                        let target = GridCell::displayed_at(side, anchored, owner, self.geometry);
+                        // A DDS bottom/right edge at the following cell draws on its near boundary.
+                        let side = match (side, target != owner) {
+                            (GridDirection::Bottom, true) => GridDirection::Top,
+                            (GridDirection::Right, true) => GridDirection::Left,
+                            _ => side,
+                        };
+                        GridEdge {
+                            cell: target,
+                            side,
+                            stroke: Some(stroke),
+                        }
                     })
                 });
             let buttons = GRID_PLACEMENTS[..4].iter().filter_map(move |&(side, _)| {
