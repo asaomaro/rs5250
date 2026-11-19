@@ -12,11 +12,12 @@
       AC: AC1, AC2, AC3, AC4, AC5
       検証: 36バイト、80バイト、引数マッピングとAPIエラー、0行と2ページ、上限、失敗後閉鎖、累積上限と未知の開設、通信途中と待機中の破棄、両OSでオブジェクトの公開入口
       結果: Linux／Windowsネイティブ各884件（各63バイナリ）、失敗・無視0、QGY合成11件を含む。独立点検R1は1件修正、R2は0件。
-- [ ] T2: ユーザー一覧をQGYの共通会話へ追加する
+- [x] T2: ユーザー一覧をQGYの共通会話へ追加する
       対象: crates/hostserver/src/listsのユーザー条件とAUTU0250、client/command/lists.rs、対象package内の合成試験。D1・F4
       依存: T1
       AC: AC1, AC2, AC3, AC4
       検証: 選択とグループ、228バイトと説明・グループ配列、件数0・16・範囲外、通常のQGYGETと閉鎖、両OSの公開入口
+      結果: Linux／Windowsネイティブ各887件、失敗・無視0。AUTU0250の追加3件と独立点検（指摘0件）が通過。
 - [ ] T3: ジョブ一覧を追加して、現在のジョブを同じ会話で確認する
       対象: crates/hostserver/src/listsのジョブ条件とOLJB0200、client/command/lists.rs、対象package内の合成試験。D1・D3・F5
       依存: T1, T2

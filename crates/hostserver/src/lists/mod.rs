@@ -4,8 +4,10 @@ use crate::program::{
     names::ObjectName,
 };
 
+mod users;
 #[cfg(feature = "client")]
 pub(crate) mod wire;
+pub use users::{Membership, ProfileKind, UserEntry, UserQuery, UserSelection};
 
 /// Select a fixed object name, an IBM i trailing-star prefix, or every name in the selected scope.
 #[derive(Debug)]

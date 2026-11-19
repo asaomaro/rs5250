@@ -3,7 +3,7 @@ use super::super::tests::{peer_closed, ready_fixture};
 use super::*;
 use crate::{
     limits::WireLimits,
-    lists::{NameSelection, ObjectLibraries},
+    lists::{Membership, NameSelection, ObjectLibraries, ProfileKind, UserSelection},
     program::names::ObjectName,
     wire::{HeaderFields, encode_frame},
 };
@@ -33,14 +33,18 @@ fn query() -> ObjectQuery {
 }
 
 fn data(total: i32, status: u8, first: i32, returned: i32) -> [u8; 80] {
+    data_with_width(total, status, first, returned, qgy::OBJECT_LEN as i32)
+}
+
+fn data_with_width(total: i32, status: u8, first: i32, returned: i32, width: i32) -> [u8; 80] {
     let mut output = [0; 80];
     output[..4].copy_from_slice(&total.to_be_bytes());
     output[4..8].copy_from_slice(&returned.to_be_bytes());
     output[8..12].copy_from_slice(&HANDLE);
-    output[12..16].copy_from_slice(&36_i32.to_be_bytes());
+    output[12..16].copy_from_slice(&width.to_be_bytes());
     output[16] = 0xc3;
     output[30] = status;
-    output[32..36].copy_from_slice(&(returned * 36).to_be_bytes());
+    output[32..36].copy_from_slice(&(returned * width).to_be_bytes());
     output[36..40].copy_from_slice(&first.to_be_bytes());
     output
 }
@@ -148,9 +152,19 @@ async fn opened(peer: &mut TcpStream, total: i32, status: u8) {
 }
 
 async fn get(peer: &mut TcpStream, correlation: u32, first: i32, count: i32) {
+    get_with_width(peer, correlation, first, count, qgy::OBJECT_LEN).await;
+}
+
+async fn get_with_width(
+    peer: &mut TcpStream,
+    correlation: u32,
+    first: i32,
+    count: i32,
+    width: usize,
+) {
     let args = request(peer, "QGYGTLE", correlation).await;
     assert_eq!(args.len(), 7);
-    let amount = (count * 36) as usize;
+    let amount = count as usize * width;
     assert_eq!(args[0], (if count == 0 { 11 } else { 22 }, amount, vec![]));
     assert_eq!(args[1].2, (amount as i32).to_be_bytes());
     assert_eq!(args[2].2, HANDLE);
@@ -501,6 +515,149 @@ async fn last_pending_status_is_kept_at_the_poll_limit_before_close() {
     assert!(matches!(result.completion, ListCompletion::Failed(ref f)
         if f.kind() == ListFailureKind::WorkLimit
             && f.reply().is_some_and(|reply| reply.header().correlation() == 33)));
+    assert!(result.entries.is_empty());
+    assert!(matches!(result.cleanup, ListCleanup::Acknowledged));
+    assert!(!client.is_closed());
+}
+
+fn user_row(codec: StrictCodec, count: i32) -> [u8; 228] {
+    let mut row = [0; 228];
+    row[..10].copy_from_slice(&ebcdic("TESTUSER", 10));
+    row[10] = 0xf1;
+    row[11] = 0xf0;
+    row[12..62].fill(0x40);
+    codec
+        .encode_into("  A PRIVATE  DESCRIPTION  ", &mut row[12..62])
+        .unwrap();
+    row[64..68].copy_from_slice(&count.to_be_bytes());
+    for (index, group) in row[68..].as_chunks_mut::<10>().0.iter_mut().enumerate() {
+        group.copy_from_slice(&ebcdic(&format!("GROUP{index:02}"), 10));
+    }
+    row
+}
+
+#[test]
+fn user_format_validates_bounds_flags_and_description() {
+    let codec = StrictCodec::new(37).unwrap();
+    for count in [0, 16] {
+        let bytes = user_row(codec, count);
+        let row = qgy::user(codec, &bytes).unwrap();
+        assert_eq!(row.name().expose(), "TESTUSER");
+        assert_eq!(row.kind(), ProfileKind::Group);
+        assert!(!row.has_members());
+        assert_eq!(row.description(), "A PRIVATE  DESCRIPTION");
+        assert_eq!(row.groups().len(), count as usize);
+        if count == 16 {
+            assert_eq!(row.groups()[0].expose(), "GROUP00");
+            assert_eq!(row.groups()[15].expose(), "GROUP15");
+        }
+        let rendered = format!("{row:?}");
+        assert!(!rendered.contains("TESTUSER"));
+        assert!(!rendered.contains("GROUP00"));
+        assert!(!rendered.contains("PRIVATE"));
+    }
+    for count in [-1, 17, i32::MAX] {
+        assert!(qgy::user(codec, &user_row(codec, count)).is_err());
+    }
+    let mut invalid = user_row(codec, 1);
+    assert!(qgy::user(codec, &invalid[..227]).is_err());
+    invalid[11] = 0xf2;
+    assert!(qgy::user(codec, &invalid).is_err());
+    invalid[11] = 0xf1;
+    invalid[68] = 0x40;
+    assert!(qgy::user(codec, &invalid).is_err());
+
+    let codec = StrictCodec::new(939).unwrap();
+    let mut dbcs = user_row(codec, 0);
+    dbcs[12..62].fill(0x40);
+    codec.encode_into("日本語", &mut dbcs[12..62]).unwrap();
+    assert_eq!(qgy::user(codec, &dbcs).unwrap().description(), "日本語");
+    dbcs[61] = 0x0e;
+    assert!(qgy::user(codec, &dbcs).is_err());
+}
+
+#[tokio::test]
+async fn authorized_user_selection_and_group_arguments_are_exact() {
+    for (selection, criteria, group) in [
+        (UserSelection::All, "*ALL", "*NONE"),
+        (UserSelection::Users, "*USER", "*NONE"),
+        (UserSelection::Groups, "*GROUP", "*NONE"),
+        (
+            UserSelection::Members(Membership::Group(ObjectName::new("TARGET").unwrap())),
+            "*MEMBER",
+            "TARGET",
+        ),
+        (
+            UserSelection::Members(Membership::NoGroup),
+            "*MEMBER",
+            "*NOGROUP",
+        ),
+    ] {
+        let (mut client, mut peer) = ready_fixture().await;
+        let host = async {
+            let args = request(&mut peer, "QGYOLAUS", 1).await;
+            assert_eq!(
+                args,
+                [
+                    (11, 0, vec![]),
+                    (11, 4, vec![0; 4]),
+                    (22, 80, vec![]),
+                    (11, 4, vec![0xff; 4]),
+                    (11, 8, ebcdic("AUTU0250", 8)),
+                    (11, 10, ebcdic(criteria, 10)),
+                    (11, 10, ebcdic(group, 10)),
+                    (33, 8, vec![]),
+                    (11, 10, ebcdic("TEST*", 10)),
+                ]
+            );
+            let info = data_with_width(1, 0xf2, 0, 0, 228);
+            reply(&mut peer, 1, 0, &[&info, &API_OK]).await;
+            get_with_width(&mut peer, 2, 1, 1, 228).await;
+            let info = data_with_width(1, 0xf2, 1, 1, 228);
+            let data = user_row(StrictCodec::new(37).unwrap(), 1);
+            reply(&mut peer, 2, 0, &[&data, &info, &API_OK]).await;
+            close(&mut peer, 3, &API_OK).await;
+        };
+        let query = UserQuery {
+            name: NameSelection::Prefix(ObjectName::new("TEST").unwrap()),
+            selection,
+        };
+        let (result, ()) = tokio::join!(client.list_users(query, ListOptions::default()), host);
+        assert!(
+            matches!(result.completion, ListCompletion::Complete),
+            "{result:?}"
+        );
+        assert!(matches!(result.cleanup, ListCleanup::Acknowledged));
+        assert_eq!(result.entries.len(), 1);
+        assert_eq!(result.entries[0].name().expose(), "TESTUSER");
+        assert_eq!(result.entries[0].groups()[0].expose(), "GROUP00");
+        assert!(!client.is_closed());
+    }
+}
+
+#[tokio::test]
+async fn one_invalid_user_in_a_page_prevents_publication_of_every_row_in_that_page() {
+    let (mut client, mut peer) = ready_fixture().await;
+    let host = async {
+        let args = request(&mut peer, "QGYOLAUS", 1).await;
+        assert_eq!(args[8].2, ebcdic("*ALL", 10));
+        let info = data_with_width(2, 0xf2, 0, 0, 228);
+        reply(&mut peer, 1, 0, &[&info, &API_OK]).await;
+        get_with_width(&mut peer, 2, 1, 2, 228).await;
+        let info = data_with_width(2, 0xf2, 1, 2, 228);
+        let codec = StrictCodec::new(37).unwrap();
+        let mut bytes = user_row(codec, 0).to_vec();
+        bytes.extend_from_slice(&user_row(codec, 17));
+        reply(&mut peer, 2, 0, &[&bytes, &info, &API_OK]).await;
+        close(&mut peer, 3, &API_OK).await;
+    };
+    let query = UserQuery {
+        name: NameSelection::All,
+        selection: UserSelection::All,
+    };
+    let (result, ()) = tokio::join!(client.list_users(query, ListOptions::default()), host);
+    assert!(matches!(result.completion, ListCompletion::Failed(ref f)
+        if matches!(f.kind(), ListFailureKind::InvalidResponse(_)) && f.reply().is_some()));
     assert!(result.entries.is_empty());
     assert!(matches!(result.cleanup, ListCleanup::Acknowledged));
     assert!(!client.is_closed());

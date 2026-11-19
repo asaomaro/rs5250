@@ -4,7 +4,7 @@ use super::{
     OperationGuard, P, Phase, PreparedRequest, ProgramError, ProgramLimits, ReplyDisposition,
     Resource, wire,
 };
-use crate::lists::{ListOptions, ObjectEntry, ObjectQuery, wire as qgy};
+use crate::lists::{ListOptions, ObjectEntry, ObjectQuery, UserEntry, UserQuery, wire as qgy};
 use std::{fmt, time::Duration};
 use ts5250_ebcdic::strict::StrictCodec;
 
@@ -160,6 +160,21 @@ impl CommandClient {
             qgy::OBJECT_LEN,
             |codec| qgy::open_objects(codec, &query),
             qgy::object,
+        )
+        .await
+    }
+
+    /// Read authorized profiles and their group arrays through the same QGY conversation.
+    pub async fn list_users(
+        &mut self,
+        query: UserQuery,
+        options: ListOptions,
+    ) -> ListResult<UserEntry> {
+        self.query_list(
+            options,
+            qgy::USER_LEN,
+            |codec| qgy::open_users(codec, &query),
+            qgy::user,
         )
         .await
     }

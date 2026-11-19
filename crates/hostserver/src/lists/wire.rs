@@ -1,5 +1,8 @@
 //! QGY fixed requests and responses from ACS ListUtilities / ObjectList (lists research F1–F3, F8).
-use super::{NameSelection, ObjectEntry, ObjectLibraries, ObjectQuery};
+use super::{
+    Membership, NameSelection, ObjectEntry, ObjectLibraries, ObjectQuery, ProfileKind, UserEntry,
+    UserQuery, UserSelection,
+};
 use crate::{
     program::{
         HostCapabilities, Parameter,
@@ -16,6 +19,7 @@ use zeroize::Zeroizing;
 pub(crate) const INFO_LEN: usize = 80;
 const ERROR_LEN: usize = 8;
 pub(crate) const OBJECT_LEN: usize = 36;
+pub(crate) const USER_LEN: usize = 228;
 
 /// The handle is intentionally opaque and is owned only by the current Command operation.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -177,6 +181,33 @@ pub(crate) fn open_objects(codec: StrictCodec, query: &ObjectQuery) -> Result<Re
     )
 }
 
+/// AUTU0250 extends ACS UserList's basic profile fields with the observed group vector (F4).
+pub(crate) fn open_users(codec: StrictCodec, query: &UserQuery) -> Result<Request> {
+    let (criteria, group) = match &query.selection {
+        UserSelection::All => ("*ALL", "*NONE"),
+        UserSelection::Users => ("*USER", "*NONE"),
+        UserSelection::Groups => ("*GROUP", "*NONE"),
+        UserSelection::Members(Membership::Group(group)) => ("*MEMBER", group.expose()),
+        UserSelection::Members(Membership::NoGroup) => ("*MEMBER", "*NOGROUP"),
+    };
+    request(
+        "QGYOLAUS",
+        vec![
+            input([]),
+            number(0),
+            Parameter::output(INFO_LEN)?,
+            number(-1),
+            input(fixed::<8>(codec, "AUTU0250")?),
+            input(fixed::<10>(codec, criteria)?),
+            input(fixed::<10>(codec, group)?),
+            error_parameter()?,
+            input(selection(codec, &query.name)?),
+        ],
+        Some(2),
+        7,
+    )
+}
+
 pub(crate) fn get(handle: Handle, width: usize, count: usize, first: usize) -> Result<Request> {
     let bytes = width.checked_mul(count).ok_or(E::Overflow)?;
     let receiver = if bytes == 0 {
@@ -281,5 +312,62 @@ pub(crate) fn object(codec: StrictCodec, row: &[u8]) -> Result<ObjectEntry> {
         name: name(codec, &row[..10])?,
         library: name(codec, &row[10..20])?,
         object_type: name(codec, &row[21..30])?,
+    })
+}
+
+fn flag(value: u8) -> Result<bool> {
+    match value {
+        0xf0 => Ok(false),
+        0xf1 => Ok(true),
+        _ => Err(E::InvalidRecord.into()),
+    }
+}
+
+fn description(codec: StrictCodec, raw: &[u8]) -> Result<SecretBytes> {
+    let bytes = codec.decoded_len(raw).map_err(text_error)?;
+    let mut decoded = Zeroizing::new(Vec::new());
+    decoded
+        .try_reserve_exact(bytes)
+        .map_err(|_| E::AllocationFailed)?;
+    decoded.resize(bytes, 0);
+    codec.decode_into(raw, &mut decoded).map_err(text_error)?;
+    let text = std::str::from_utf8(&decoded).map_err(|_| E::InvalidText)?;
+    // Match ACS UserList's trimming for profile display text, preserving interior whitespace.
+    let text = text.trim_matches(|character| character <= ' ');
+    let mut result = Vec::new();
+    result
+        .try_reserve_exact(text.len())
+        .map_err(|_| E::AllocationFailed)?;
+    result.extend_from_slice(text.as_bytes());
+    Ok(SecretBytes::new(result))
+}
+
+pub(crate) fn user(codec: StrictCodec, row: &[u8]) -> Result<UserEntry> {
+    if row.len() != USER_LEN {
+        return Err(E::InvalidRecord.into());
+    }
+    let count = nonnegative(row, 64)?;
+    if count > 16 {
+        return Err(E::InvalidRecord.into());
+    }
+    let kind = if flag(row[10])? {
+        ProfileKind::Group
+    } else {
+        ProfileKind::User
+    };
+    let has_members = flag(row[11])?;
+    let mut groups = Vec::new();
+    groups
+        .try_reserve_exact(count)
+        .map_err(|_| E::AllocationFailed)?;
+    for group in row[68..68 + count * 10].as_chunks::<10>().0 {
+        groups.push(name(codec, group)?);
+    }
+    Ok(UserEntry {
+        name: name(codec, &row[..10])?,
+        kind,
+        has_members,
+        description: description(codec, &row[12..62])?,
+        groups,
     })
 }
