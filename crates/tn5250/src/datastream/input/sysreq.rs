@@ -92,6 +92,7 @@ pub(super) fn open(trial: &mut Transaction, limits: &DisplayLimits) -> Result<()
         trial.aux.host = HostFormat::Snapshot;
     }
     trial.frame.fields = vec![FrameField {
+        order: 0,
         spec,
         either_active: false,
         exit_ready: false,

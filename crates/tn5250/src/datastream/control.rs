@@ -159,10 +159,16 @@ impl SavedMessage {
 }
 /// FFW and physical MDT bits can differ after overwrites/reuse; reset follows physical truth.
 fn reset_mdt(frame: &mut Frame, all: bool, ledger: &mut Ledger) -> Result<(), DisplayError> {
-    if frame.fields.is_empty() {
+    if frame.fields.is_empty() && frame.selections.fields.is_empty() {
         return Ok(());
     }
     frame.controls.master_mdt = false;
+    ledger
+        .screen
+        .charge(R::Work, frame.selections.fields.len())?;
+    for field in &mut frame.selections.fields {
+        field.mdt = false;
+    }
     // Restored global fields may live in the visited inactive tail (native-display-input D48/D51).
     for id in 0..frame.fields.len() {
         ledger.screen.charge(R::Work, 1)?;

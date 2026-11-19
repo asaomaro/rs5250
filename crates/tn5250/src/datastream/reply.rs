@@ -1,6 +1,8 @@
 //! READ facts: DS5250::sendAll/sendAid/checkPendingAid/processReadScreen/processReadScreenEA,
 //! processReadScreenToPrintWithGridline and extended grid formatter (F42); Field5250::getFieldContents/getFieldContentsByUnicode.
 //! native-display-input F14/F29/F37–F44/D15–D19 separate logical reply bytes from Telnet escaping and public masked text.
+mod selection;
+
 use super::{
     effects::{Effect, Effects},
     error::{DisplayError, DisplayResource as D, UnsupportedFeature},
@@ -47,11 +49,13 @@ impl Family {
 /// Both passes run the same immutable byte visitor, with no retained field text or encoded cache.
 trait Sink {
     fn byte(&mut self, value: u8) -> Result<(), DisplayError>;
+    fn consumed_choices(&mut self, field: usize) -> Result<(), DisplayError>;
 }
 /// Count includes the future GDS header before any reply allocation can occur.
 struct Count<'a> {
     len: usize,
     limits: &'a DisplayLimits,
+    consumed: usize,
 }
 impl Sink for Count<'_> {
     /// A count exceeding the configured or wire hard bound is a resource failure, not a semantic truncation.
@@ -64,19 +68,37 @@ impl Sink for Count<'_> {
         self.len = next;
         Ok(())
     }
+
+    fn consumed_choices(&mut self, _: usize) -> Result<(), DisplayError> {
+        self.consumed = self
+            .consumed
+            .checked_add(1)
+            .ok_or(DisplayError::ReplyCapacity)?;
+        Ok(())
+    }
 }
 /// Exact output capacity is established before allocation and checked again at every emit.
-struct Emit {
+struct Emit<'a> {
     bytes: Vec<u8>,
     len: usize,
+    consumed: &'a mut Vec<usize>,
+    consumed_limit: usize,
 }
-impl Sink for Emit {
+impl Sink for Emit<'_> {
     /// Count/emit disagreement cannot silently grow a private reply buffer.
     fn byte(&mut self, value: u8) -> Result<(), DisplayError> {
         if self.bytes.len() >= self.len {
             return Err(DisplayError::ReplyCapacity);
         }
         self.bytes.push(value);
+        Ok(())
+    }
+
+    fn consumed_choices(&mut self, field: usize) -> Result<(), DisplayError> {
+        if self.consumed.len() == self.consumed_limit {
+            return Err(DisplayError::ReplyCapacity);
+        }
+        self.consumed.push(field);
         Ok(())
     }
 }
@@ -255,26 +277,37 @@ fn field(
             UnsupportedFeature::FieldControl,
         ));
     }
-    if family.modified() {
-        put(sink, 0x11, ledger)?;
-        put(
-            sink,
-            u8::try_from(spec.start / frame.geometry.cols() + 1)
-                .map_err(|_| DisplayError::ReplyCapacity)?,
-            ledger,
-        )?;
-        put(
-            sink,
-            u8::try_from(spec.start % frame.geometry.cols() + 1)
-                .map_err(|_| DisplayError::ReplyCapacity)?,
-            ledger,
-        )?;
-    }
+    base_address(frame, spec.start, family, sink, ledger)?;
     if spec.unicode.is_some() {
         unicode(frame, spec, family, sink, ledger)
     } else {
         plain(frame, spec, family, sink, ledger)
     }
+}
+
+fn base_address(
+    frame: &Frame,
+    start: usize,
+    family: Family,
+    sink: &mut impl Sink,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    if family.modified() {
+        put(sink, 0x11, ledger)?;
+        put(
+            sink,
+            u8::try_from(start / frame.geometry.cols() + 1)
+                .map_err(|_| DisplayError::ReplyCapacity)?,
+            ledger,
+        )?;
+        put(
+            sink,
+            u8::try_from(start % frame.geometry.cols() + 1)
+                .map_err(|_| DisplayError::ReplyCapacity)?,
+            ledger,
+        )?;
+    }
+    Ok(())
 }
 /// Vector first/strictly-increasing-next preserves the source enumeration even for unordered retained fields.
 fn walk(
@@ -289,6 +322,12 @@ fn walk(
     let fields = aux.host_fields(frame)?;
     if matches!(family, Family::All) && !frame.controls.master_mdt {
         return Ok(());
+    }
+    ledger
+        .screen
+        .charge(R::Work, frame.selections.fields.len())?;
+    if frame.selections.fields.iter().any(|field| field.live) {
+        return selection::walk(frame, fields, family, sink, ledger);
     }
     let Some(first) = fields.first() else {
         return Ok(());
@@ -574,7 +613,11 @@ fn generate(
     super::text::translate(frame, ccsid, ledger)?;
     super::write::finalize(frame, ledger)?;
     let before = ledger.screen.used(R::Work);
-    let mut count = Count { len: 0, limits };
+    let mut count = Count {
+        len: 0,
+        limits,
+        consumed: 0,
+    };
     visit(frame, request, &mut count, ledger, aux)?;
     let work = ledger
         .screen
@@ -589,14 +632,22 @@ fn generate(
     ledger.screen.charge(R::Work, record)?;
     ledger.reserve(len)?;
     ledger.reserve(record)?;
+    ledger.reserve(limits.checked_product(
+        D::WorkingBytes,
+        count.consumed,
+        size_of::<usize>(),
+    )?)?;
+    let mut consumed = Vec::with_capacity(count.consumed);
     effects.push_generated(limits, ledger, |ledger| {
         ledger.screen.ensure(R::Work, work)?;
         let mut emit = Emit {
             bytes: Vec::with_capacity(len),
             len,
+            consumed: &mut consumed,
+            consumed_limit: count.consumed,
         };
         visit(frame, request, &mut emit, ledger, aux)?;
-        if emit.bytes.len() != len {
+        if emit.bytes.len() != len || emit.consumed.len() != count.consumed {
             return Err(DisplayError::ReplyCapacity);
         }
         let record = gds::build_record(
@@ -609,7 +660,17 @@ fn generate(
         )
         .map_err(|_| DisplayError::ReplyCapacity)?;
         Ok(Effect::SendRecord(Bytes::new(record)))
-    })
+    })?;
+    // The source consumes automatic choices only when their replies were produced (F15).
+    // MDT and the physical plane remain available to a following READ.
+    for index in consumed {
+        let choices = &mut frame.selections.fields[index].choices;
+        ledger.screen.charge(R::Work, choices.len())?;
+        for choice in choices.iter_mut().flatten() {
+            choice.selected = false;
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -714,6 +775,7 @@ mod tests {
             let ffw = row["before"]["fields"][0][2].as_u64().unwrap() as u16;
             let fields = vec![
                 FrameField {
+                    order: 0,
                     spec: spec(
                         2,
                         if variant == 2 { 12 } else { 4 },
@@ -725,6 +787,7 @@ mod tests {
                     exit_ready: variant == 1,
                 },
                 FrameField {
+                    order: 0,
                     spec: spec(30, 4, 0x4000, false, None),
                     either_active: false,
                     exit_ready: false,
@@ -785,6 +848,7 @@ mod tests {
                     });
                 }
                 s.frame.fields = vec![FrameField {
+                    order: 0,
                     spec: field,
                     either_active: false,
                     exit_ready: false,
@@ -819,6 +883,7 @@ mod tests {
         let mut s = state(1399);
         s.frame.controls.master_mdt = true;
         s.frame.fields = vec![FrameField {
+            order: 0,
             spec: spec(2, 4, 0x4800, true, Some(4)),
             either_active: false,
             exit_ready: false,
@@ -944,6 +1009,7 @@ mod boundary_tests {
                 .unwrap()
                 .iter()
                 .map(|v| FrameField {
+                    order: 0,
                     spec: spec(
                         v[0].as_u64().unwrap() as usize,
                         1,
@@ -995,6 +1061,7 @@ mod boundary_tests {
             s.frame.controls.opcode = 2;
             let host = row["host"].as_array().unwrap();
             s.frame.fields = vec![FrameField {
+                order: 0,
                 spec: spec(2, host.len(), 0x4f00, false, None),
                 either_active: false,
                 exit_ready: true,
@@ -1121,6 +1188,7 @@ mod boundary_tests {
             s.frame.controls.master_mdt = true;
             s.frame.fields = (0..37)
                 .map(|start| FrameField {
+                    order: 0,
                     spec: spec(
                         start,
                         if start == 36 { 722 + extra } else { 1800 },
@@ -1171,6 +1239,7 @@ mod boundary_tests {
     fn empty_master_zero_unicode_and_unsupported_continued_do_not_invent_payload() {
         let mut s = state(37);
         s.frame.fields = vec![FrameField {
+            order: 0,
             spec: spec(2, 4, 0x4800, true, Some(1)),
             either_active: false,
             exit_ready: false,

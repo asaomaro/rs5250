@@ -188,6 +188,7 @@ mod tests {
     /// Caller-owned metadata contains no character cache and no encoded input values.
     fn field(unicode: bool, ffw: u16) -> FrameField {
         FrameField {
+            order: 0,
             spec: FieldSpec {
                 start: 2,
                 len: 8,

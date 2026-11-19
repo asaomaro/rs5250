@@ -20,6 +20,7 @@ use super::{
 
 #[derive(Clone)]
 pub(super) struct SelectionField {
+    pub(super) order: usize,
     pub(super) origin: usize,
     left: usize,
     last: usize,
@@ -298,7 +299,7 @@ fn splice(
     )?)?;
     let added = to_add
         .map(|(definition, ccsid)| {
-            let field = definition.build(ccsid, ledger)?;
+            let field = definition.build(frame.next_format_order()?, ccsid, ledger)?;
             paint::draw(frame, &field, ccsid, ledger)?;
             Ok::<_, DisplayError>(field)
         })
@@ -470,6 +471,7 @@ mod tests {
 
     fn catalog() -> SelectionSet {
         let field = SelectionField {
+            order: 0,
             origin: CHOICE.origin,
             left: CHOICE.origin,
             last: CHOICE.origin + 12,
@@ -1208,5 +1210,211 @@ mod tests {
             assert_eq!(tab.outcome, InputOutcome::Accepted);
             assert_eq!(state.input_status().cursor, first);
         }
+    }
+
+    #[track_caller]
+    fn logical_reply(applied: &crate::datastream::apply::Applied) -> Vec<u8> {
+        applied
+            .effects
+            .iter()
+            .find_map(|effect| match effect {
+                crate::datastream::effects::Effect::SendRecord(bytes) => Some(
+                    crate::protocol::gds::parse_record(bytes.as_slice())
+                        .unwrap()
+                        .data
+                        .to_vec(),
+                ),
+                _ => None,
+            })
+            .unwrap()
+    }
+
+    #[test]
+    fn read_interleaves_standard_fields_and_selection_values_in_host_order() {
+        for (ccsid, row, col) in [(37, 5, 10), (939, 8, 14)] {
+            let mut state = state();
+            state.config.ccsid = ccsid;
+            apply(&mut state, &[4, 0x40]).unwrap();
+            let low = [
+                4, 0x11, 0, 0, 0x11, 1, 10, 0x1d, 0x48, 0, 0x20, 0, 2, 0xc4, 0xc5,
+            ];
+            let high = [
+                4, 0x11, 0, 0, 0x11, 16, 10, 0x1d, 0x48, 0, 0x20, 0, 2, 0xc6, 0xc7,
+            ];
+            apply(&mut state, &low).unwrap();
+            let mut active = W1.to_vec();
+            active[0] = 1;
+            order(&mut state, row, col, 0x50, &active).unwrap();
+            apply(&mut state, &high).unwrap();
+            let modified = apply(&mut state, &[4, 0x83]).unwrap();
+            assert_eq!(
+                logical_reply(&modified),
+                [
+                    1,
+                    11,
+                    0,
+                    0x11,
+                    1,
+                    11,
+                    0xc4,
+                    0xc5,
+                    0x11,
+                    row,
+                    col + 1,
+                    0,
+                    0x21,
+                    0x11,
+                    16,
+                    11,
+                    0xc6,
+                    0xc7
+                ]
+            );
+            let all = apply(&mut state, &[4, 0x72]).unwrap();
+            assert_eq!(
+                logical_reply(&all),
+                [1, 11, 0, 0xc4, 0xc5, 0, 0x21, 0xc6, 0xc7]
+            );
+        }
+    }
+
+    #[test]
+    fn read_encodes_dummies_and_attached_scrollbar_ownership() {
+        use crate::datastream::input::InputAction;
+        for (ccsid, row, col) in [(37, 5, 10), (939, 8, 14)] {
+            let mut state = state();
+            state.config.ccsid = ccsid;
+            apply(&mut state, &[4, 0x40]).unwrap();
+            let mut multi = W1.to_vec();
+            multi[0] = 1;
+            multi[3] = 0x12;
+            multi[18] = 0x40;
+            order(&mut state, row, col, 0x50, &multi).unwrap();
+            let modified = apply(&mut state, &[4, 0x83]).unwrap();
+            assert_eq!(
+                logical_reply(&modified),
+                [row, col + 1, 0, 0x11, row, col + 1, 0xf1, 0xf1, 0]
+            );
+            apply(&mut state, &[4, 0x40]).unwrap();
+            let mut attached = W2.to_vec();
+            attached[0] = 1;
+            order(&mut state, row, col, 0x50, &attached).unwrap();
+            let modified = apply(&mut state, &[4, 0x83]).unwrap();
+            assert_eq!(
+                logical_reply(&modified),
+                [row, col + 1, 0, 0x11, row, col + 1, 0, 0, 0, 0, 0, 0]
+            );
+            let all = apply(&mut state, &[4, 0x72]).unwrap();
+            assert_eq!(
+                logical_reply(&all),
+                [row, col + 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            );
+            let mut state = self::state();
+            state.config.ccsid = ccsid;
+            apply(&mut state, &[4, 0x40]).unwrap();
+            order(&mut state, row, col, 0x50, &attached).unwrap();
+            apply(&mut state, &[4, 0x11, 0, 8, 4, 0x52, 0, 8]).unwrap();
+            let clicked = state
+                .input(InputAction::SelectionScroll { field: 0, row: 0 })
+                .unwrap();
+            assert_eq!(
+                logical_reply(&clicked.applied),
+                [row, col + 1, 0xf4, 0x11, row, col + 1, 0, 0, 0, 0, 0, 1]
+            );
+            let retained = apply(&mut state, &[4, 0x83]).unwrap();
+            assert_eq!(
+                logical_reply(&retained),
+                [row, col + 1, 0, 0x11, row, col + 1, 0, 0, 0, 0, 0, 1]
+            );
+        }
+    }
+
+    #[test]
+    fn wcc_reset_clears_selection_mdt_without_clearing_the_choice() {
+        for (ccsid, row, col) in [(37, 5, 10), (939, 8, 14)] {
+            for (wcc, modified) in [
+                (0x40, false),
+                (0x60, false),
+                (0x80, true),
+                (0xa0, false),
+                (0xc0, false),
+            ] {
+                let mut state = state();
+                state.config.ccsid = ccsid;
+                apply(&mut state, &[4, 0x40]).unwrap();
+                let mut operands = W1.to_vec();
+                operands[0] = 1;
+                operands[18] = 0x40;
+                operands[34] = 0;
+                order(&mut state, row, col, 0x50, &operands).unwrap();
+                apply(&mut state, &[4, 0x11, wcc, 0]).unwrap();
+                let result = apply(&mut state, &[4, 0x83]).unwrap();
+                assert!(result.screen.selections()[0].choices[0].selected);
+                assert_eq!(state.frame.selections.fields[0].mdt, modified);
+                let tail = if modified {
+                    vec![0x11, row, col + 1, 0, 0x20]
+                } else {
+                    Vec::new()
+                };
+                assert_eq!(
+                    logical_reply(&result),
+                    [&[row, col + 1, 0][..], &tail].concat()
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn read_auto_enter_clears_only_emitted_selections_after_success() {
+        let mut state = state();
+        apply(&mut state, &[4, 0x40]).unwrap();
+        let mut auto = W1.to_vec();
+        auto[0] = 5;
+        auto[18] = 0x40;
+        auto[34] = 0;
+        order(&mut state, 5, 10, 0x50, &auto).unwrap();
+        let initial = state.owned_bytes().unwrap();
+        let limits = state.limits;
+        state.limits.max_reply_bytes = 17;
+        assert!(matches!(
+            apply(&mut state, &[4, 0x83]),
+            Err(DisplayError::Limit {
+                resource: D::ReplyBytes,
+                ..
+            })
+        ));
+        assert!(
+            state.frame.selections.fields[0].choices[0]
+                .unwrap()
+                .selected
+        );
+        assert_eq!(state.owned_bytes().unwrap(), initial);
+        state.limits = limits;
+        state.limits.max_effects = 0;
+        assert!(matches!(
+            apply(&mut state, &[4, 0x83]),
+            Err(DisplayError::Limit {
+                resource: D::Effects,
+                ..
+            })
+        ));
+        assert!(
+            state.frame.selections.fields[0].choices[0]
+                .unwrap()
+                .selected
+        );
+        state.limits = limits;
+        let original = state.frame.cells[328].host;
+        let first = apply(&mut state, &[4, 0x83]).unwrap();
+        assert_eq!(logical_reply(&first), [5, 11, 0, 0x11, 5, 11, 0, 0x20]);
+        assert!(!first.screen.selections()[0].choices[0].selected);
+        assert!(state.frame.selections.fields[0].mdt);
+        assert_eq!(state.frame.cells[328].host, original);
+        let next = apply(&mut state, &[4, 0x83]).unwrap();
+        assert_eq!(logical_reply(&next), [5, 11, 0, 0x11, 5, 11, 0, 0]);
+        apply(&mut state, &[4, 0x11, 0x40, 0]).unwrap();
+        assert!(!state.frame.selections.fields[0].mdt);
+        let clear = apply(&mut state, &[4, 0x83]).unwrap();
+        assert_eq!(logical_reply(&clear), [5, 11, 0]);
     }
 }

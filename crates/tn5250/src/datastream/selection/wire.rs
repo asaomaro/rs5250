@@ -102,6 +102,7 @@ impl Prepared<'_> {
     /// Retained admission comes first, then exactly sized working storage for materialization.
     pub(super) fn build(
         &self,
+        order: usize,
         ccsid: u32,
         ledger: &mut Ledger,
     ) -> Result<SelectionField, DisplayError> {
@@ -115,6 +116,7 @@ impl Prepared<'_> {
             return Err(DisplayError::InvalidFrame);
         }
         Ok(SelectionField {
+            order,
             origin: self.definition.origin,
             left: self.layout.left,
             last: self.layout.last,
@@ -345,6 +347,7 @@ impl<'a> Definition<'a> {
             self.kind,
             SelectionKind::SingleChoice | SelectionKind::MultipleChoice
         );
+        self.geometry.row_col(self.origin + 1).map_err(|_| BOUNDS)?;
         let indicator = 2 * usize::from(self.device == 0 && choice_field);
         let attributes =
             if self.kind == SelectionKind::PushButtons && matches!(self.device, 0x40 | 0x50) {

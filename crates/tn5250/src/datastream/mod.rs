@@ -289,6 +289,7 @@ mod tests {
         assert!(state.screen(&limits.screen).is_ok());
         let mut state = state;
         state.frame.fields = vec![FrameField {
+            order: 0,
             either_active: false,
             exit_ready: false,
             spec: FieldSpec {

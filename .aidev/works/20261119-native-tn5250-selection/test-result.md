@@ -15,3 +15,7 @@ LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各524
 ## T4
 
 LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各529件、失敗・ignored 0。LinuxのClippyも成功した。CCSID 37/939の各起点でF19の矢印を比較し、F20のホスト初期カーソル、標準欄と選択欄のTab、単一選択、画面版の拒否、施錠、F16のバーの端と量を検証した。選択肢指定の0xD9を既存の保留・READ送信経路で観測した。旧AID制限を戻す変異で回帰は失敗し、元へ戻すと通過。選択結果のREAD本体はT5で扱う。
+
+## T5
+
+LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各533件、失敗・ignored 0。LinuxのClippyも成功した。F21の標準・選択・標準の順、付属バーの全欄READとMDT READ、F22のWCC変更欄解除を確認した。auto-enterは返信に載った欄だけを生成成功後に解除し、MDTと物理本文を維持する。選択状態の解除を省く変異で回帰試験が失敗し、元へ戻すと通過した。

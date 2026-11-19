@@ -22,8 +22,8 @@
       依存: T3
       AC: AC2, AC3, AC4
       検証: 選択可否、二種の選択、フォーカス・矢印・Tabと窓、Slash・Space・Enter・AID、古い画面版、付属のクリック位置
-- [ ] T5: 選択結果のREADとAID・MDT、付属スクロール量を扱う
-      対象: `datastream/{reply,control,apply}.rs`、`datastream/input/aid.rs`、`datastream/selection/`
+- [x] T5: 選択結果のREADとAID・MDT、付属スクロール量を扱う
+      対象: `datastream/{control,field,frame,reply,saved,selection}.rs`、`datastream/reply/selection.rs`、関連する試験と欄の初期化
       依存: T4
       AC: AC1, AC3, AC4
       検証: F4・F7・F10〜F13・F15・F16、単一・複数・付属・混成READ、端の無作用、auto-enterと即時READ、失敗時の原子性

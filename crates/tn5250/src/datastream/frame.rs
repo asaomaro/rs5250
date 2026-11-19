@@ -65,6 +65,8 @@ pub(super) struct PhysicalCell {
 /// Retained metadata uses the screen owner's native type without duplicating field text.
 #[derive(Clone, Copy)]
 pub(super) struct FrameField {
+    /// A standard field and GUI construct share one FFT declaration order (selection D5).
+    pub(super) order: usize,
     pub(super) spec: FieldSpec,
     /// Entering an Either field with SO/SI is retained input state, not reconstructible from later host bytes (F50).
     pub(super) either_active: bool,
@@ -177,6 +179,16 @@ impl Frame {
 
     pub(super) fn window_bytes(&self) -> usize {
         size_of_val(&*self.windows.items)
+    }
+
+    /// Leave the intervening order for the scrollbar that a new selection may also register.
+    pub(super) fn next_format_order(&self) -> Result<usize, DisplayError> {
+        let standard = self.fields.last().map_or(0, |field| field.order);
+        let selection = self.selections.fields.last().map_or(0, |field| field.order);
+        standard
+            .max(selection)
+            .checked_add(2)
+            .ok_or(DisplayError::InvalidFrame)
     }
 
     pub(super) fn selection_bytes(&self) -> usize {

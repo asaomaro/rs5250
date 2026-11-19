@@ -179,6 +179,7 @@ pub(super) fn start_field(
         let mut fields = Vec::with_capacity(count);
         fields.extend_from_slice(&frame.fields);
         fields.push(FrameField {
+            order: frame.next_format_order()?,
             spec,
             either_active: false,
             exit_ready: false,
@@ -470,6 +471,7 @@ mod restore_tests {
         let mut field = spec(10, 6);
         field.max_return_bytes = Some(12);
         state.frame.fields = vec![FrameField {
+            order: 0,
             spec: field,
             either_active: false,
             exit_ready: false,
@@ -499,6 +501,7 @@ mod restore_tests {
             )
             .unwrap();
             let mut fields = vec![FrameField {
+                order: 0,
                 spec: spec(10, 6),
                 either_active: false,
                 exit_ready: false,
@@ -507,6 +510,7 @@ mod restore_tests {
                 state.frame.cells[16].field_attribute = true;
             } else {
                 fields.push(FrameField {
+                    order: 0,
                     spec: spec(17, 2),
                     either_active: false,
                     exit_ready: false,
@@ -540,6 +544,7 @@ mod restore_tests {
         let mut field = spec(0, 4);
         field.ffw = Ffw::new(0x4800);
         state.frame.fields = vec![FrameField {
+            order: 0,
             spec: field,
             either_active: false,
             exit_ready: false,

@@ -367,6 +367,7 @@ fn field_read(c: &mut Cursor<'_>, physical: usize) -> Result<FrameField, Display
     spec.validate_physical_shape(physical)
         .map_err(|_| INVALID)?;
     Ok(FrameField {
+        order: 0,
         spec,
         either_active: active & 1 != 0,
         exit_ready: active & 2 != 0,
@@ -521,8 +522,10 @@ pub(super) fn decode(
         cells.push(cell_read(&mut c)?);
     }
     let mut fields = Vec::with_capacity(plan.field_count);
-    for _ in 0..plan.field_count {
-        fields.push(field_read(&mut c, plan.physical_bound)?);
+    for index in 0..plan.field_count {
+        let mut field = field_read(&mut c, plan.physical_bound)?;
+        field.order = (index + 1) * 2;
+        fields.push(field);
     }
     Ok(Decoded {
         geometry: plan.geometry,
@@ -1116,6 +1119,7 @@ mod ownership_tests {
             self_check: Some(SelfCheck::Mod11),
         };
         state.frame.fields = vec![FrameField {
+            order: 0,
             spec,
             either_active: true,
             exit_ready: false,

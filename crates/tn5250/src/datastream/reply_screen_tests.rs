@@ -262,6 +262,7 @@ fn two_hundred_forty_queued_aid_targets_match_body_and_footer_state() {
         s.frame.controls.pending_aid = row["aid"].as_u64().unwrap() as u8;
         s.frame.controls.pf_keys = std::array::from_fn(|i| row["pf"][i].as_u64().unwrap() as u8);
         s.frame.fields = vec![crate::datastream::frame::FrameField {
+            order: 0,
             spec: super::tests::spec(2, 4, 0x4800, false, None),
             either_active: false,
             exit_ready: false,
@@ -311,6 +312,7 @@ fn direct_aid_prefix_rules_and_saved_byte_domain_are_closed() {
             s.frame.controls.pending_read = 0x42;
             s.frame.controls.pf_keys = pf;
             s.frame.fields = vec![crate::datastream::frame::FrameField {
+                order: 0,
                 spec: super::tests::spec(2, 1, 0x4800, false, None),
                 either_active: false,
                 exit_ready: false,
