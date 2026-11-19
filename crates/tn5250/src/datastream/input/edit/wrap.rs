@@ -10,15 +10,15 @@ use crate::{
     },
     screen::{
         error::ScreenResource as R,
-        field::{ContinuedSegment, DbcsType},
+        field::{ContinuedSegment, DbcsType, FieldSpec},
     },
 };
 
 fn padding(cell: PhysicalCell) -> bool {
     cell.host == 0
-        && cell.unicode.is_none()
         && cell.dbcs == DbcsRole::None
-        && cell.translated != Translated::Scalar('\0')
+        && (cell.translated == Translated::WireUnit(0)
+            || (cell.unicode.is_none() && cell.translated == Translated::Scalar(' ')))
 }
 
 fn space(cell: PhysicalCell) -> bool {
@@ -179,12 +179,13 @@ fn plan(
 
 fn standalone(
     frame: &mut Frame,
-    span: std::ops::Range<usize>,
+    spec: FieldSpec,
+    end: usize,
     (edited, cursor): (usize, usize),
     ledger: &mut Ledger,
 ) -> Result<usize, DisplayError> {
-    let start = span.start;
-    let width = span.len();
+    let start = spec.start;
+    let width = end - start;
     let Some(caret) = cursor.checked_sub(start).filter(|&at| at < width) else {
         return Ok(cursor);
     };
@@ -193,14 +194,56 @@ fn standalone(
     let row_ends = std::iter::successors(Some(first_end), |&at| {
         (at < width).then(|| width.min(at + columns))
     });
-    let original = frame.cells.get(span).ok_or(DisplayError::InvalidFrame)?;
+    let original = frame
+        .cells
+        .get(start..end)
+        .ok_or(DisplayError::InvalidFrame)?;
     let Some((cells, caret)) = plan(original, row_ends, (edited - start, caret), ledger)? else {
         return Ok(cursor);
     };
+    if !member_fits(frame, spec, &cells, Some(caret), ledger)? {
+        return Ok(cursor);
+    }
     if cells != original {
         commit_unmodified(frame, Buffer { start, cells }, &ledger.limits(), ledger)?;
     }
     Ok(start + caret)
+}
+
+/// The reflow may change a Unicode member's available width, while each return budget remains local.
+fn member_fits(
+    frame: &Frame,
+    spec: FieldSpec,
+    cells: &[PhysicalCell],
+    caret: Option<usize>,
+    ledger: &mut Ledger,
+) -> Result<bool, DisplayError> {
+    if spec.unicode.is_none() {
+        return Ok(true);
+    }
+    let Some(capacity) = crate::datastream::field::host_byte_capacity(spec) else {
+        return Ok(false);
+    };
+    let translated = |at| {
+        cells
+            .get(at - spec.start)
+            .copied()
+            .or_else(|| frame.physical(at).ok())
+            .map(|cell| cell.translated)
+    };
+    let proposed = crate::datastream::field::effective_input_len_from(&spec, translated, ledger)?;
+    let return_width = if capacity < spec.len {
+        let constrained = FieldSpec {
+            len: capacity,
+            ..spec
+        };
+        crate::datastream::field::effective_input_len_from(&constrained, translated, ledger)?
+    } else {
+        proposed
+    };
+    let tail = &cells[return_width.min(cells.len())..];
+    ledger.screen.charge(R::Work, tail.len())?;
+    Ok(caret.is_none_or(|at| at < proposed) && tail.iter().copied().all(padding))
 }
 
 /// A physical gap cannot become part of a shifted run or record half of a glyph.
@@ -234,7 +277,7 @@ fn continued(
     (edited, cursor): (usize, usize),
     ledger: &mut Ledger,
 ) -> Result<usize, DisplayError> {
-    let chain = match Chain::new(frame, id, ledger) {
+    let chain = match Chain::for_input(frame, id, ledger) {
         Ok(chain) => chain,
         Err(DisplayError::InvalidFrame) => return Ok(cursor),
         Err(error) => return Err(error),
@@ -243,9 +286,6 @@ fn continued(
     let mut edited_index = 0;
     let mut cursor_index = None;
     for segment in &chain.segments {
-        if frame.fields[segment.id].spec.unicode.is_some() {
-            return Ok(cursor);
-        }
         // ACS counts slots before the physical edit, even with reversed SBA (F4).
         edited_index += edited
             .saturating_sub(segment.physical.start)
@@ -271,10 +311,13 @@ fn continued(
         if cells[slots.clone()] == original.cells[slots.clone()] {
             continue;
         }
-        if frame.fields[segment.id].spec.ffw.bypass()
+        let spec = frame.fields[segment.id].spec;
+        let local_caret = slots.contains(&caret).then(|| caret - slots.start);
+        if spec.ffw.bypass()
             || super::glyph_span_in(&cells, slots.start, ledger)?.start < slots.start
             || super::glyph_span_in(&cells, slots.end - 1, ledger)?.end > slots.end
-            || !complete_segment(&cells[slots], ledger)?
+            || !complete_segment(&cells[slots.clone()], ledger)?
+            || !member_fits(frame, spec, &cells[slots], local_caret, ledger)?
         {
             return Ok(cursor);
         }
@@ -297,7 +340,6 @@ fn apply(
     let field = frame.fields[id];
     let spec = field.spec;
     if !field.word_wrap
-        || spec.unicode.is_some()
         || (crate::terminal_type::is_dbcs_ccsid(ccsid)
             && matches!(
                 spec.dbcs,
@@ -307,7 +349,7 @@ fn apply(
         return Ok(cursor);
     }
     if spec.continued == ContinuedSegment::None {
-        standalone(frame, spec.start..end, (edited, cursor), ledger)
+        standalone(frame, spec, end, (edited, cursor), ledger)
     } else {
         continued(frame, id, (edited, cursor), ledger)
     }
@@ -345,14 +387,9 @@ pub(in crate::datastream) fn after_host(
     if field.word_wrap {
         crate::datastream::text::translate(frame, ccsid, ledger)?;
         let start = field.spec.start;
-        apply(
-            frame,
-            id,
-            start + field.spec.len,
-            (start, start),
-            ccsid,
-            ledger,
-        )?;
+        let end =
+            start + crate::datastream::field::effective_input_len(frame, &field.spec, ledger)?;
+        apply(frame, id, end, (start, start), ccsid, ledger)?;
     }
     Ok(())
 }

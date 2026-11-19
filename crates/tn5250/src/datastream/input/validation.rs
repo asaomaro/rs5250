@@ -756,7 +756,11 @@ pub(super) fn control(
         }
     }
     if kind == Control::Dup && !wide && field.spec.continued != ContinuedSegment::None {
-        edit::commit_dup_suffix(frame, id, buffer, ledger)?;
+        match edit::commit_dup_suffix(frame, id, buffer, ledger) {
+            Ok(()) => {}
+            Err(DisplayError::ReplyCapacity) => return Ok(Outcome::ReturnCapacity),
+            Err(error) => return Err(error),
+        }
     } else {
         edit::commit_unmodified(frame, buffer, limits, ledger)?;
     }
@@ -822,6 +826,18 @@ fn field_mark_after_shift(
         target.spec.unicode.is_some(),
         ledger,
     )?;
+    if target.spec.unicode.is_some()
+        && !edit::return_fits(
+            &buffer,
+            &target.spec,
+            at,
+            '\u{ff1b}',
+            span.end - target.spec.start,
+            ledger,
+        )?
+    {
+        return Ok(Outcome::ReturnCapacity);
+    }
     edit::commit_unmodified(frame, buffer, limits, ledger)?;
     edit::modified(frame, successor, ledger)?;
     frame.controls.cursor = end;

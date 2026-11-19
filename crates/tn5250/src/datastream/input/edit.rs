@@ -434,10 +434,9 @@ pub(super) fn put_prepared(
     for (index, cell) in buffer.cells[range].iter_mut().enumerate() {
         let mut next = null_cell(*cell);
         next.host = bytes[index];
-        next.translated = if value.display == '\0' {
-            Translated::WireUnit(0)
-        } else {
-            Translated::Scalar(value.display)
+        next.translated = match (value.display, value.encoding) {
+            ('\0', Encoding::Sbcs(_) | Encoding::Dbcs(_)) => Translated::WireUnit(0),
+            (display, _) => Translated::Scalar(display),
         };
         if width == 2 {
             next.dbcs = if index == 0 {
@@ -542,13 +541,65 @@ pub(super) fn commit_dup_suffix(
     buffer.cells[original.logical()].copy_from_slice(&current.cells);
     for segment in &chain.segments[chain.current + 1..] {
         ledger.screen.charge(R::Work, 1)?;
-        for slot in segment.logical() {
-            put_control(&mut buffer, slot, Control::Dup, false, false, ledger)?;
+        if frame.fields[segment.id].spec.unicode.is_some() {
+            fill_unicode_dup(frame, segment, &mut buffer, ledger)?;
+        } else {
+            for slot in segment.logical() {
+                put_control(&mut buffer, slot, Control::Dup, false, false, ledger)?;
+            }
         }
     }
     chain.write_cells(frame, &buffer, ledger)?;
     super::super::write::finalize(frame, ledger)
 }
+
+/// Each Unicode successor supplies its own editable extent, pair width and return capacity (wrap-and-unicode D4).
+fn fill_unicode_dup(
+    frame: &Frame,
+    segment: &continued::Segment,
+    buffer: &mut Buffer,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    use super::validation::{Control, put_control};
+    use crate::screen::field::DbcsType;
+
+    let field = frame.fields[segment.id];
+    let spec = field.spec;
+    let span = data_span(frame, segment.id, ledger)?.map_err(|_| DisplayError::ReplyCapacity)?;
+    let structural =
+        spec.dbcs == DbcsType::Only || (spec.dbcs == DbcsType::Either && field.either_active);
+    let wide = structural || spec.dbcs == DbcsType::Pure;
+    let width = if wide { 2 } else { 1 };
+    let count = if structural {
+        (span.end - span.start) / 2
+    } else {
+        spec.len / 2
+    };
+    let target_end = span.start + count * width;
+    let budget =
+        super::super::field::host_byte_capacity(spec).ok_or(DisplayError::ReplyCapacity)? / 2;
+    if field.spec.ffw.bypass()
+        || count == 0
+        || count + 2 * usize::from(structural) > budget
+        || target_end > segment.physical.end
+        || structural && target_end != span.end
+    {
+        return Err(DisplayError::ReplyCapacity);
+    }
+    let base = segment.base + span.start - segment.physical.start;
+    if target_end < span.end {
+        buffer.clear(
+            base + target_end - span.start,
+            base + span.end - span.start,
+            ledger,
+        )?;
+    }
+    for slot in (base..base + count * width).step_by(width) {
+        put_control(buffer, slot, Control::Dup, wide, true, ledger)?;
+    }
+    Ok(())
+}
+
 /// All field-format consumers share the same actual combined boundary; ordinary Only/Either additionally reserve their first metadata slot.
 pub(super) fn data_span(
     frame: &Frame,
@@ -640,7 +691,9 @@ pub(super) fn return_fits(
         if !format
             && match value {
                 Translated::WireUnit(unit) => unit != 0 && unit != 0xffff,
-                Translated::Scalar(ch) => ch != '\0',
+                Translated::Scalar(ch) => {
+                    ch != '\0' || spec.continued != crate::screen::field::ContinuedSegment::None
+                }
             }
         {
             meaningful = units;
@@ -703,16 +756,24 @@ pub(in crate::datastream) fn character(
         });
     };
     let field = frame.fields[id];
-    if field.spec.continued != ContinuedSegment::None
+    let chained = field.spec.continued != ContinuedSegment::None;
+    let unicode_chain = chained && continued::has_unicode(frame, id, ledger)?;
+    if unicode_chain && frame.controls.insert_mode {
+        return Err(DisplayError::UnsupportedFeature(
+            super::super::error::UnsupportedFeature::FieldControl,
+        ));
+    }
+    if chained
+        && !unicode_chain
         && field.spec.dbcs == DbcsType::None
         && !dbcs::has_inline(frame, id, end, ledger)?
     {
         return continued::character(frame, id, end, ch, ccsid, ledger);
     }
-    if field.spec.continued != ContinuedSegment::None && field.spec.dbcs == DbcsType::Open {
+    if chained && !unicode_chain && field.spec.dbcs == DbcsType::Open {
         return dbcs::continued::character(frame, id, end, ch, ccsid, ledger);
     }
-    if field.spec.dbcs == DbcsType::None {
+    if !unicode_chain && field.spec.dbcs == DbcsType::None {
         supported(&field)?;
     }
     if (field.spec.dbcs != crate::screen::field::DbcsType::None
@@ -735,7 +796,17 @@ pub(in crate::datastream) fn character(
             cursor: None,
         });
     }
-    if position == last && field.spec.ffw.requires_exit() && frame.controls.field_exited {
+    // ACS uses the current member's enforced end for Unicode completion (wrap-and-unicode F10).
+    let successor = if unicode {
+        None
+    } else {
+        super::super::continued::next_member(&frame.fields, id, ledger)?
+    };
+    if position == last
+        && (successor.is_none() || signed)
+        && field.spec.ffw.requires_exit()
+        && frame.controls.field_exited
+    {
         return Ok(Outcome::Operator {
             code: 24,
             cursor: None,
@@ -890,9 +961,7 @@ pub(in crate::datastream) fn character(
     } else {
         next
     };
-    if completed
-        && let Some(successor) = super::super::continued::next_member(&frame.fields, id, ledger)?
-    {
+    if completed && let Some(successor) = successor {
         cursor = frame.fields[successor].spec.start;
         completed = false;
     }

@@ -458,7 +458,11 @@ pub(super) fn character(
     }
     let full = end.checked_sub(1).ok_or(DisplayError::InvalidFrame)?;
     let continued = field.spec.continued != ContinuedSegment::None;
-    let successor = crate::datastream::continued::next_member(&frame.fields, id, ledger)?;
+    let successor = if unicode {
+        None
+    } else {
+        crate::datastream::continued::next_member(&frame.fields, id, ledger)?
+    };
     if field.spec.ffw.requires_exit()
         && frame.controls.field_exited
         && successor.is_none()
@@ -479,12 +483,10 @@ pub(super) fn character(
     {
         let spec = frame.fields[next].spec;
         let first = spec.start;
-        let end = first
-            .checked_add(spec.len)
-            .ok_or(DisplayError::InvalidFrame)?;
-        if end > frame.cells.len() {
+        if first + spec.len > frame.cells.len() {
             return Ok(Some(reject(5)));
         }
+        let end = first + crate::datastream::field::effective_input_len(frame, &spec, ledger)?;
         let start = first + usize::from(frame.cells[first].host == 14);
         frame.controls.cursor = start;
         let result = character(frame, next, end, ch, ccsid, limits, ledger);

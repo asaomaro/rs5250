@@ -20,6 +20,8 @@ IBM ACSの acshod2.jar からField5250、FFT5250、PS5250、DS5250とENPTUI5250�
 - F8. ASCII／全角の上書き・挿入・Deleteは複合Unicodeでも通った。子からのDeleteはその有効範囲と次区間の値を使って詰め、末尾の文字が中間に移った。挿入では子の先頭がNULに動くなど区間をまたぐ変化があった。既存の文字単位と保存対象を保持する要件を適用し、区間の最大長と全体の入力資源から計画する。末尾のEnd、WCC消去、全体・部分復帰の画面情報も両寸法で確認した。
 - F9. Unicode頭＋語送りのテストは、CCSID 37、全区間Unicodeと混合それぞれで両画面寸法・2入口とも5秒で戻らなかった。EBCDIC頭＋Unicode子と、全てEBCDICの比較4件は返った。原典のカーソル補正の無制限な後退は採用しない。Unicodeのフォールバック空白を実空白と同一視すると欄の内容を落とすため、境界と文字の役割を保持できる範囲で計画する。
 
+- F10. D4の実装中、Dup・Field Mark・Field Exitと、末尾打鍵の通常／自動Enter／Field Exit指定を両寸法・別入口で36件ずつ測定した。Dupは実効窓を各区間の0x1Cで埋め、Field Markは現在区間の一桁に0x1E、Field Exitは後続も消した。Unicodeの有効末尾はPS5250.processCharKeyStrokeが局所で再計算する。先頭にUnicode属性がある場合、通常の末尾打鍵は次の独立欄へ進み、自動Enterはその区間の末尾でAID、Field Exit指定はその桁に留まった。Unicode属性のない先頭は、同じ鎖にUnicode子があっても後続区間へ進んだ（verification/acs-unicode-local-completion.json）。
+
 ## Rustの入口
 
 - datastream/field.rsのFCW、FrameField、datastream/saved.rsの固定長欄レコード。通常の画面・ホスト台帳・保存の所有関係を使う。

@@ -474,3 +474,222 @@ fn unicode_fallback_is_checked_in_the_emitted_continuation_shift_context() {
         Err(DisplayError::ReplyCapacity)
     ));
 }
+
+#[test]
+fn continued_unicode_overwrite_uses_local_width_and_normal_departure() {
+    use ts5250_tn5250::datastream::input::InputOutcome;
+    let mut state = continued_unicode_fixture(true, true, 8);
+    write_member_unicode(&mut state, 5, 10, &[0x0041, 0x0042, 0x0043]);
+    write_member_unicode(&mut state, 8, 10, &[0x005a]);
+    state
+        .input(InputAction::MoveTo { row: 4, column: 12 })
+        .unwrap();
+    let first = state.input(InputAction::Character('D')).unwrap();
+    assert_eq!(first.outcome, InputOutcome::Accepted);
+    assert_eq!(first.applied.status.cursor, 5 * 80 + 9);
+    state
+        .input(InputAction::MoveTo { row: 7, column: 9 })
+        .unwrap();
+    let second = state.input(InputAction::Character('😀')).unwrap();
+    assert_eq!(second.outcome, InputOutcome::Accepted);
+    assert_eq!(second.applied.status.cursor, 7 * 80 + 11);
+    assert!(
+        second
+            .applied
+            .screen
+            .text(&ScreenLimits::default())
+            .unwrap()
+            .contains('😀')
+    );
+    let nul = state.input(InputAction::Character('\0')).unwrap();
+    assert_eq!(nul.outcome, InputOutcome::Accepted);
+    let result = state.apply_record(&record(2, &[4, 0x83])).unwrap();
+    let packets = replies(&result.effects);
+    assert_eq!(
+        &parse_record(&packets[0]).unwrap().data[3..],
+        &[
+            0x11, 5, 10, 0x10, 0, 14, 0, 0x41, 0, 0x42, 0, 0x43, 0, 0x44, 0xd8, 0x3d, 0xde, 0, 0, 0
+        ]
+    );
+}
+
+#[test]
+fn unicode_continued_field_exit_clears_the_suffix_and_follows_normal_navigation() {
+    use ts5250_tn5250::datastream::input::{InputKey, InputOutcome};
+    let mut state = continued_unicode_fixture(true, true, 8);
+    write_member_unicode(&mut state, 5, 10, &[0x0041, 0x0042, 0x0043]);
+    write_member_unicode(&mut state, 8, 10, &[0x3042, 0x005a]);
+    state
+        .input(InputAction::MoveTo { row: 4, column: 11 })
+        .unwrap();
+    let result = state.input(InputAction::Key(InputKey::FieldExit)).unwrap();
+    assert_eq!(result.outcome, InputOutcome::Accepted);
+    assert_eq!(result.applied.status.cursor, 5 * 80 + 9);
+    let text = result
+        .applied
+        .screen
+        .text(&ScreenLimits::default())
+        .unwrap();
+    assert!(text.contains("AB"));
+    assert!(!text.contains(['あ', 'Z']));
+    let read = state.apply_record(&record(2, &[4, 0x83])).unwrap();
+    let packets = replies(&read.effects);
+    assert_eq!(
+        &parse_record(&packets[0]).unwrap().data[3..],
+        &[0x11, 5, 10, 0x10, 0, 4, 0, 0x41, 0, 0x42]
+    );
+}
+
+#[test]
+fn unicode_continued_word_wrap_preserves_real_nul_and_uses_effective_widths() {
+    use ts5250_tn5250::datastream::input::InputOutcome;
+    let mut state = state();
+    state
+        .apply_record(&record(
+            2,
+            &[
+                4, 0x40, 4, 0x11, 0, 8, 0x11, 5, 9, 0x1d, 0x40, 0, 0x86, 1, 0x86, 0x80, 0x90, 4,
+                0x91, 0xb0, 0x20, 0, 22, 0x11, 8, 9, 0x1d, 0x40, 0, 0x86, 2, 0x90, 4, 0x91, 0xb0,
+                0x20, 0, 26,
+            ],
+        ))
+        .unwrap();
+    let head: Vec<_> = "aaa bbbb cc".encode_utf16().collect();
+    let child: Vec<_> = "cc dddd".encode_utf16().collect();
+    write_member_unicode(&mut state, 5, 10, &head);
+    write_member_unicode(&mut state, 8, 10, &child);
+    state
+        .input(InputAction::MoveTo { row: 4, column: 18 })
+        .unwrap();
+    let reflowed = state.input(InputAction::Character('c')).unwrap();
+    assert_eq!(reflowed.outcome, InputOutcome::Accepted);
+    assert_eq!(reflowed.applied.status.cursor, 7 * 80 + 10);
+    state
+        .input(InputAction::MoveTo { row: 7, column: 18 })
+        .unwrap();
+    assert_eq!(
+        state.input(InputAction::Character('\0')).unwrap().outcome,
+        InputOutcome::Accepted
+    );
+    let result = state.apply_record(&record(2, &[4, 0x83])).unwrap();
+    let packets = replies(&result.effects);
+    let payload = parse_record(&packets[0]).unwrap().data;
+    assert_eq!(&payload[3..9], &[0x11, 5, 10, 0x10, 0, 42]);
+    let expected: Vec<_> = "aaa bbbb \0\0cccc dddd\0"
+        .encode_utf16()
+        .flat_map(u16::to_be_bytes)
+        .collect();
+    assert_eq!(&payload[9..], expected);
+}
+
+#[test]
+fn unicode_continued_dup_fills_each_members_return_units() {
+    use ts5250_tn5250::datastream::input::{InputKey, InputOutcome};
+    let mut state = continued_unicode_fixture(true, true, 8);
+    write_member_unicode(&mut state, 5, 10, &[0x0041]);
+    write_member_unicode(&mut state, 8, 10, &[0x3042, 0x3044]);
+    state
+        .apply_record(&record(
+            2,
+            &[4, 0x11, 0, 8, 0x11, 5, 9, 0x1d, 0x58, 0, 0x20, 0, 8],
+        ))
+        .unwrap();
+    state
+        .input(InputAction::MoveTo { row: 4, column: 9 })
+        .unwrap();
+    let result = state.input(InputAction::Key(InputKey::Dup)).unwrap();
+    assert_eq!(result.outcome, InputOutcome::Accepted);
+    assert_eq!(result.applied.status.cursor, 5 * 80 + 9);
+    let read = state.apply_record(&record(2, &[4, 0x83])).unwrap();
+    let packets = replies(&read.effects);
+    let payload = parse_record(&packets[0]).unwrap().data;
+    assert_eq!(&payload[3..9], &[0x11, 5, 10, 0x10, 0, 16]);
+    assert_eq!(&payload[9..], &[0, b'*'].repeat(8));
+}
+
+#[test]
+fn unicode_continued_overwrite_keeps_open_and_fixed_dbcs_modes() {
+    use ts5250_tn5250::datastream::input::InputOutcome;
+    for mode in [0, 0x20, 0x40, 0x80] {
+        let mut state = DisplayState::new(
+            DisplayConfig {
+                ccsid: 939,
+                alternate: ScreenSize::Size24x80,
+            },
+            DisplayLimits::default(),
+        )
+        .unwrap();
+        state
+            .apply_record(&record(
+                2,
+                &[
+                    4, 0x11, 0, 8, 0x11, 5, 9, 0x1d, 0x40, 0, 0x82, mode, 0x86, 1, 0x90, 4, 0x91,
+                    0xb0, 0x20, 0, 12, 0x11, 8, 9, 0x1d, 0x40, 0, 0x86, 2, 0x90, 4, 0x91, 0xb0,
+                    0x20, 0, 12,
+                ],
+            ))
+            .unwrap();
+        state
+            .input(InputAction::MoveTo { row: 4, column: 9 })
+            .unwrap();
+        let result = state.input(InputAction::Character('一')).unwrap();
+        assert_eq!(result.outcome, InputOutcome::Accepted, "mode {mode:02x}");
+        assert!(
+            result
+                .applied
+                .screen
+                .text(&ScreenLimits::default())
+                .unwrap()
+                .contains('一'),
+            "mode {mode:02x}"
+        );
+        let read = state.apply_record(&record(2, &[4, 0x83])).unwrap();
+        let packets = replies(&read.effects);
+        let payload = parse_record(&packets[0]).unwrap().data;
+        assert_eq!(&payload[3..7], &[0x11, 5, 10, 0x10]);
+        let (units, remainder) = payload[9..].as_chunks::<2>();
+        assert!(remainder.is_empty());
+        assert!(units.contains(&[0x4e, 0]), "mode {mode:02x}");
+    }
+}
+
+#[test]
+fn unicode_continued_local_end_preserves_auto_enter_and_field_exit() {
+    use ts5250_tn5250::datastream::input::{InputOutcome, InputRejection};
+    for flag in [0x80, 0x40] {
+        let mut state = continued_unicode_fixture(true, true, 8);
+        write_member_unicode(&mut state, 5, 10, &[0x0041, 0x0042, 0x0043]);
+        write_member_unicode(&mut state, 8, 10, &[0x004a]);
+        state
+            .apply_record(&record(
+                2,
+                &[
+                    4, 0x11, 0, 8, 0x11, 5, 9, 0x1d, 0x48, flag, 0x20, 0, 8, 4, 0x82, 0, 8,
+                ],
+            ))
+            .unwrap();
+        state
+            .input(InputAction::MoveTo { row: 4, column: 12 })
+            .unwrap();
+        let result = state.input(InputAction::Character('D')).unwrap();
+        assert_eq!(result.outcome, InputOutcome::Accepted);
+        assert_eq!(result.applied.status.cursor, 4 * 80 + 12);
+        if flag == 0x80 {
+            assert!(result.applied.status.locked);
+            let packets = replies(&result.applied.effects);
+            assert_eq!(
+                parse_record(&packets[0]).unwrap().data,
+                &[
+                    5, 13, 0xf1, 0x11, 5, 10, 0x10, 0, 10, 0, 0x41, 0, 0x42, 0, 0x43, 0, 0x44, 0,
+                    0x4a
+                ]
+            );
+        } else {
+            assert!(result.applied.effects.is_empty());
+            assert_eq!(
+                state.input(InputAction::Character('E')).unwrap().outcome,
+                InputOutcome::Rejected(InputRejection::Operator(24))
+            );
+        }
+    }
+}

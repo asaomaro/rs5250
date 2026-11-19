@@ -15,3 +15,7 @@ LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各602
 ## T4
 
 LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各608件が通過し、失敗とignoredは0件。LinuxのClippyも通過した。導入前の試験は複合UnicodeのSFで失敗した。追加6件は区間SBAと宣言幅、長い返送指定、完全な字、EBCDICの可逆なフォールバック、明示長TD、rawとcookedのNUL差、固定幅返送の拒否、補助平面・明示NULの保存と復帰、WCC消去を確認した。R1の未閉鎖SOは修正前に拒否されず、実送信バイトの状態を使う修正後にReplyCapacityとなった。従来のUnsupportedFeature想定の空欄試験を、空のTDでSBAだけを返す契約へ更新した。
+
+## T5
+
+LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各614件が通過し、失敗とignoredは0件。LinuxのClippyも通過した。導入前はUnicode継続欄の打鍵がUnsupportedFeature。追加6件で局所有効幅、補助平面、Open・Pure・Only・Either、Field Exitの接尾部消去、Dupの区間別の返送単位、明示NUL、有効幅に基づく語送りとAIDを確認した。F10は両入口36件ずつで、Unicode区間の有効末尾とEBCDIC区間からの継続を区別した。

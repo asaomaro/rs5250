@@ -20,7 +20,7 @@
       依存: T1, T3
       AC: AC1, AC3, AC4
       検証: 区間独立CCSIDと返送長、D9/54の区間境界と拒否、頭のSBA、UTF-16のTDと生EBCDIC、通常READ、原子性
-- [ ] T5: 複合Unicodeのキー上書き・移動と制御を実装する
+- [x] T5: 複合Unicodeのキー上書き・移動と制御を実装する
       対象: datastream/inputのUnicode候補、navigation.rs、validation.rs
       依存: T4
       AC: AC2, AC3, AC4

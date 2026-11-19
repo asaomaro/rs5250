@@ -12,7 +12,7 @@ use crate::{
     },
     screen::{
         error::ScreenResource as R,
-        field::{ContinuedSegment, DbcsType, Ffw, Shift},
+        field::{ContinuedSegment, DbcsType, Ffw, FieldSpec, Shift},
     },
 };
 use std::ops::Range;
@@ -34,6 +34,32 @@ pub(super) struct Chain {
     pub(super) segments: Vec<Segment>,
     pub(super) current: usize,
     pub(super) width: usize,
+}
+
+/// A host Unicode run can supply explicit cell roles even in a member without a CCSID FCW.
+pub(super) fn has_unicode(
+    frame: &Frame,
+    id: usize,
+    ledger: &mut Ledger,
+) -> Result<bool, DisplayError> {
+    let declarations = continued::chain(&frame.fields, id, ledger)?;
+    for entry in &frame.fields[declarations] {
+        ledger.screen.charge(R::Work, 1)?;
+        let spec = entry.spec;
+        if spec.continued == ContinuedSegment::None {
+            continue;
+        }
+        if spec.unicode.is_some() {
+            return Ok(true);
+        }
+        if let Some(cells) = frame.cells.get(spec.start..spec.start + spec.len) {
+            ledger.screen.charge(R::Work, cells.len())?;
+            if cells.iter().any(|cell| cell.unicode.is_some()) {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
 }
 
 impl Chain {
@@ -60,6 +86,29 @@ impl Chain {
 
     /// Resolve one declared chain into distinct active physical spans before an editor uses it.
     pub(super) fn new(frame: &Frame, id: usize, ledger: &mut Ledger) -> Result<Self, DisplayError> {
+        Self::with_width(frame, id, ledger, |_, spec, _| Ok(spec.len))
+    }
+
+    /// A Unicode member has fewer editable cells than its display declaration can occupy.
+    pub(super) fn for_input(
+        frame: &Frame,
+        id: usize,
+        ledger: &mut Ledger,
+    ) -> Result<Self, DisplayError> {
+        Self::with_width(
+            frame,
+            id,
+            ledger,
+            crate::datastream::field::effective_input_len,
+        )
+    }
+
+    fn with_width(
+        frame: &Frame,
+        id: usize,
+        ledger: &mut Ledger,
+        extent: impl Fn(&Frame, &FieldSpec, &mut Ledger) -> Result<usize, DisplayError>,
+    ) -> Result<Self, DisplayError> {
         let range = continued::chain(&frame.fields, id, ledger)?;
         let limits = ledger.limits();
         ledger.reserve(limits.checked_product(
@@ -76,9 +125,10 @@ impl Chain {
             if spec.continued == ContinuedSegment::None {
                 continue;
             }
+            let span_len = extent(frame, &spec, ledger)?;
             let end = spec
                 .start
-                .checked_add(spec.len)
+                .checked_add(span_len)
                 .ok_or(DisplayError::InvalidFrame)?;
             let physical = spec.start..end;
             let cells = frame
@@ -101,7 +151,7 @@ impl Chain {
                 physical,
                 base: width,
             });
-            width = limits.screen.checked_add(R::Cells, width, spec.len)?;
+            width = limits.screen.checked_add(R::Cells, width, span_len)?;
         }
         Ok(Self {
             segments,
