@@ -53,6 +53,7 @@ impl IfsTextOptions {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IfsTextError {
     Incomplete,
+    Timeout,
     MissingTag,
     TagUnavailable,
     UnsupportedCcsid(u16),

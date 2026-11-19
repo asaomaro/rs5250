@@ -103,12 +103,20 @@ impl IfsTextResult {
     pub fn text(&self) -> Result<&IfsText, IfsTextError> {
         self.text.as_ref().map_err(|error| *error)
     }
+
+    fn open_failed(failure: IfsFailure) -> Self {
+        Self {
+            file: IfsReadResult::open_failed(failure),
+            tag: None,
+            text: Err(IfsTextError::Incomplete),
+        }
+    }
 }
 
 impl IfsClient {
     /// Open an existing file read-only and return its admitted bytes and handle cleanup separately.
     pub async fn read_file(&mut self, path: &IfsPath, options: IfsReadOptions) -> IfsReadResult {
-        self.read_transfer(path, options, false).await.0
+        self.read_transfer(path, options, None).await.file
     }
 
     /// Read a whole encoded stream and resolve its content tag on the same open handle.
@@ -117,54 +125,37 @@ impl IfsClient {
         path: &IfsPath,
         options: IfsTextOptions,
     ) -> IfsTextResult {
-        let (file, tag) = self.read_transfer(path, options.read, true).await;
-        let text = if matches!(file.end(), IfsReadEnd::Eof) {
-            let ccsid = options.explicit_ccsid.map_or_else(
-                || match tag.as_ref() {
-                    Some(IfsContentTag::Present(ccsid)) => Ok(*ccsid),
-                    Some(IfsContentTag::Missing) => Err(IfsTextError::MissingTag),
-                    _ => Err(IfsTextError::TagUnavailable),
-                },
-                Ok,
-            );
-            ccsid.and_then(|ccsid| IfsText::decode(ccsid, file.body().expose(), options))
-        } else {
-            Err(IfsTextError::Incomplete)
-        };
-        IfsTextResult { file, tag, text }
+        self.read_transfer(path, options.read, Some(options)).await
     }
 
     async fn read_transfer(
         &mut self,
         path: &IfsPath,
         options: IfsReadOptions,
-        want_tag: bool,
-    ) -> (IfsReadResult, Option<IfsContentTag>) {
+        convert: Option<IfsTextOptions>,
+    ) -> IfsTextResult {
         let deadline = Deadline::after(self.metadata.operation_timeout);
         let (request, chunk) = match self.prepare_read(path, options) {
             Ok(value) => value,
-            Err(failure) => return (IfsReadResult::open_failed(failure), None),
+            Err(failure) => return IfsTextResult::open_failed(failure),
         };
         // Reserve the final handle cleanup before any request leaves the client.
         let mut remaining = options.wire_bytes.saturating_sub(packets::CLOSE_WIRE_BYTES);
         if remaining < request.len() + TERMINAL_BYTES {
-            return (
-                IfsReadResult::open_failed(IfsFailure::work_limit(
-                    IfsStage::Open,
-                    Delivery::NotSent,
-                )),
-                None,
-            );
+            return IfsTextResult::open_failed(IfsFailure::work_limit(
+                IfsStage::Open,
+                Delivery::NotSent,
+            ));
         }
         let mut operation = match FileOperation::lease(self, deadline) {
             Ok(operation) => operation,
-            Err(failure) => return (IfsReadResult::open_failed(failure), None),
+            Err(failure) => return IfsTextResult::open_failed(failure),
         };
         let file = match operation.open_file(request, &mut remaining).await {
             Ok(file) => file,
             Err(failure) => {
                 operation.release();
-                return (IfsReadResult::open_failed(failure), None);
+                return IfsTextResult::open_failed(failure);
             }
         };
         let mut body = Zeroizing::new(Vec::new());
@@ -173,24 +164,41 @@ impl IfsClient {
                 &file.handle,
                 options,
                 chunk,
-                want_tag,
+                convert.is_some(),
                 &mut remaining,
                 &mut body,
             )
             .await;
         let cleanup = operation.close_file(&file.handle).await;
+        // Keep the socket leased through the final typed result. An acknowledged CLOSE
+        // and the received body remain useful if the same deadline expires in conversion (IFS D1).
+        let text = match (convert, &end) {
+            (Some(options), IfsReadEnd::Eof) => checked_text(deadline, || {
+                let ccsid = options.explicit_ccsid.map_or_else(
+                    || match tag.as_ref() {
+                        Some(IfsContentTag::Present(ccsid)) => Ok(*ccsid),
+                        Some(IfsContentTag::Missing) => Err(IfsTextError::MissingTag),
+                        _ => Err(IfsTextError::TagUnavailable),
+                    },
+                    Ok,
+                )?;
+                IfsText::decode(ccsid, &body, options)
+            }),
+            _ => Err(IfsTextError::Incomplete),
+        };
         if matches!(cleanup, IfsFileCleanup::Acknowledged) {
             operation.release();
         }
-        (
-            IfsReadResult {
+        IfsTextResult {
+            file: IfsReadResult {
                 body: SecretBytes::new(std::mem::take(&mut *body)),
                 opened: Some(file.attributes),
                 end,
                 cleanup,
             },
             tag,
-        )
+            text,
+        }
     }
 
     fn prepare_read(
@@ -265,7 +273,7 @@ impl<'a> FileOperation<'a> {
     }
 
     pub(super) fn release(self) {
-        if self.framed.is_open() {
+        if self.framed.is_open() && self.deadline.check(PHASE, Delivery::ReplyReceived).is_ok() {
             *self.owner = Some(self.framed);
         }
     }
@@ -485,6 +493,22 @@ impl<'a> FileOperation<'a> {
     }
 }
 
+/// The synchronous codec cannot yield to Tokio; both sides of the call share the file deadline.
+fn checked_text(
+    deadline: Deadline,
+    decode: impl FnOnce() -> Result<IfsText, IfsTextError>,
+) -> Result<IfsText, IfsTextError> {
+    let check = || {
+        deadline
+            .check(PHASE, Delivery::ReplyReceived)
+            .map_err(|_| IfsTextError::Timeout)
+    };
+    check()?;
+    let text = decode();
+    check()?;
+    text
+}
+
 pub(super) async fn receive(
     exchange: &mut Exchange<'_>,
     stage: IfsStage,
@@ -529,4 +553,30 @@ pub(super) fn refusal(
         IfsFailureKind::UnexpectedReturnCode { return_code }
     };
     Ok(IfsFailure::terminal(stage, kind, raw))
+}
+
+#[cfg(test)]
+mod deadline_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn text_conversion_rejects_expiry_before_or_during_synchronous_work() {
+        let expired = Deadline::after(Duration::ZERO);
+        let unstarted = checked_text(expired, || panic!("conversion started after its deadline"));
+        assert_eq!(unstarted.unwrap_err(), IfsTextError::Timeout);
+
+        let deadline = Deadline::after(Duration::from_secs(1));
+        let did_decode = std::cell::Cell::new(false);
+        let result = checked_text(deadline, || {
+            did_decode.set(true);
+            let text = IfsText::decode(1208, b"confirmed bytes", IfsTextOptions::default());
+            let time_left = deadline
+                .instant()
+                .saturating_duration_since(tokio::time::Instant::now());
+            std::thread::sleep(time_left + Duration::from_millis(1));
+            text
+        });
+        assert!(did_decode.get());
+        assert_eq!(result.unwrap_err(), IfsTextError::Timeout);
+    }
 }

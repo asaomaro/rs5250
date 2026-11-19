@@ -583,3 +583,21 @@ async fn a_byte_prefix_and_known_tag_do_not_claim_a_complete_text_value() {
     ));
     host.await.unwrap();
 }
+
+#[tokio::test]
+async fn expired_lease_cannot_publish_an_open_socket_again() {
+    use super::super::transfer::FileOperation;
+    let (connection, mut peer) = connect_peer().await;
+    let host = tokio::spawn(async move {
+        directory::bootstrap(&mut peer, 24).await;
+        closed(&mut peer).await;
+    });
+    let mut client = IfsClient::open(connection, IfsOptions::default())
+        .await
+        .unwrap();
+    assert!(client.is_open());
+    let expired = FileOperation::lease(&mut client, Deadline::after(Duration::ZERO)).unwrap();
+    expired.release();
+    assert!(!client.is_open());
+    host.await.unwrap();
+}
