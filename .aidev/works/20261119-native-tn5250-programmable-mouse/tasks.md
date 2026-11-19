@@ -30,7 +30,7 @@
       依存: T1, T4, T5
       AC: AC1, AC3, AC4
       検証: 0x1000の全体・部分保存、FCW 0x8A、マーカー、確定済み二段階返信、重複と範囲の拒否、進行中の操作を復元しない
-- [ ] T7: 公開TCP・再生と利用文書を両OSで確認する
+- [x] T7: 公開TCP・再生と利用文書を両OSで確認する
       対象: display_session.rs、replay_session_probe.rs、利用文書と親台帳
       依存: T3, T4, T5, T6
       AC: AC1, AC2, AC3, AC4, AC5

@@ -23,3 +23,7 @@ LinuxとWindowsネイティブでTN5250 client・printerの全ターゲット各
 ## T6
 
 LinuxとWindowsネイティブでTN5250 client・printerの全ターゲット各647件、LinuxのClippyが通過した。追加5件で定義と二件のFCW 0x8Aを全・部分復帰し、マーカーの範囲、確定済み二段階AIDと一回のREAD、重複など十種の不正保存によるロールバック、古いタイマー・施錠中の操作の破棄、ローカルSysReqでの組の保持を確認した。F14のACS追加24件を記録した。
+
+## T7
+
+LinuxとWindowsネイティブでTN5250 client・printerの全ターゲット各648件、LinuxのClippyが通過した。新しい公開TCP試験で版の拒否、無効な座標の拒否、同じ表示内のマーカー、全画面の保存・復帰、新規の二段階操作による第一位置を含む返信、および期限待ちでの切断を確認した。両OSでNode.jsなしのPATHから公開再生probeを起動し、復帰した定義によるAIDのワイヤを照合した。PUB400専用DSMとmacOS実機は未確認。D9/70申告とTauriでの実画面入力はT10-18へ引き継ぐ。

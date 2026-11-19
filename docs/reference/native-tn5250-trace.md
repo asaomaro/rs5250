@@ -23,4 +23,4 @@ cargo build -p ts5250-tn5250 --features client,printer --example replay_session_
 /usr/bin/env PATH=/no-node-runtime target/debug/examples/replay_session_probe --self-check
 ```
 
-WindowsはネイティブのRustツールチェーンで同じCargoコマンドを実行し、`target\debug\examples\replay_session_probe.exe --self-check` を起動します。成功時は固定のJSONを1行返します。文字と罫線を含む表示画面、SCS帳票と応答、固定診断を合成入力で検証します。外部ホスト、ネットワーク用の接続先設定、Node.jsは不要です。
+WindowsはネイティブのRustツールチェーンで同じCargoコマンドを実行し、`target\debug\examples\replay_session_probe.exe --self-check` を起動します。成功時は固定のJSONを1行返します。文字と罫線を含む表示画面、復帰した画面でのプログラマブルマウス操作、SCS帳票と応答、固定診断を合成入力で検証します。外部ホスト、ネットワーク用の接続先設定、Node.jsは不要です。

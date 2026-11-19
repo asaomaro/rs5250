@@ -1175,3 +1175,137 @@ async fn replay_pointer_deadline_publishes_after_the_native_interval() {
         ReplayOutcome::Matched(ReplayEnd::Shutdown)
     );
 }
+
+#[tokio::test]
+async fn public_pointer_roundtrip_checks_versions_marker_read_and_disconnect() {
+    let mut native = options();
+    native.pointer_click_interval = Duration::from_secs(1);
+    let (mut session, mut peer) = open(native).await;
+    negotiate(&mut peer).await;
+    let (initial, _) = ready(&session).await;
+    let mut updates = session.subscribe();
+    send_display_command(
+        &mut peer,
+        3,
+        &[
+            4, 0x11, 0, 8, 0x15, 0, 19, 0xd9, 0x55, 0, 0, 0, 0xd0, 10, 5, 0x31, 0x40, 2, 0, 0x32,
+            0x40, 3, 0, 0x33, 4, 0x52, 0, 8,
+        ],
+    )
+    .await;
+    let revised = |prior: &DisplayVersion| {
+        let prior = prior.clone();
+        move |state: &SessionState| {
+            matches!(state, SessionState::Live {display: Some(display), ..}
+            if display.version.as_ref().is_some_and(|version| *version != prior))
+        }
+    };
+    let (installed, _) = view(wait_for(&mut updates, revised(&initial)).await);
+    let pointer = |row, column, button, phase, shifted| {
+        Interaction::Input(InputAction::Pointer {
+            row,
+            column,
+            button,
+            phase,
+            shifted,
+        })
+    };
+    let first = pointer(4, 9, PointerButton::Left, PointerPhase::Press, true);
+    let second = pointer(5, 11, PointerButton::Right, PointerPhase::Click, false);
+    assert!(matches!(
+        session.submit(initial, first).unwrap().wait().await,
+        CommandOutcome::Refused(InteractionRefusal::StaleDisplay)
+    ));
+    assert!(matches!(
+        session
+            .submit(
+                installed.clone(),
+                pointer(24, 0, PointerButton::Left, PointerPhase::Press, true)
+            )
+            .unwrap()
+            .wait()
+            .await,
+        CommandOutcome::Refused(InteractionRefusal::Display(_))
+    ));
+    let CommandOutcome::Applied(first_receipt) =
+        session.submit(installed, first).unwrap().wait().await
+    else {
+        panic!("first pointer was refused");
+    };
+    assert!(matches!(first_receipt.aid, AidReceipt::None));
+    let marked = |view: &DisplayUpdate| {
+        view.screen
+            .snapshot(&ScreenLimits::default())
+            .unwrap()
+            .grid()
+            .get(4 * 80 + 9)
+            .is_some_and(|cell| cell.button_edge(GridDirection::Left))
+    };
+    assert!(marked(&view(session.state()).1));
+
+    send_display_command(&mut peer, 2, &[4, 2]).await;
+    let saved = read_display_reply(&mut peer).await;
+    let saved_version = view(wait_for(&mut updates, revised(&first_receipt.next_version)).await).0;
+    let CommandOutcome::Applied(receipt) =
+        session.submit(saved_version, second).unwrap().wait().await
+    else {
+        panic!("second pointer was refused");
+    };
+    assert!(matches!(receipt.aid, AidReceipt::Flushed));
+    let reply = read_display_reply(&mut peer).await;
+    assert_eq!(
+        parse_record(&reply).unwrap().data,
+        [6, 12, 0x80, 5, 10, 0x31]
+    );
+    assert!(!marked(&view(session.state()).1));
+
+    send_display_command(&mut peer, 3, parse_record(&saved).unwrap().data).await;
+    let (restored, state) = view(wait_for(&mut updates, revised(&receipt.next_version)).await);
+    assert!(marked(&state));
+    let CommandOutcome::Applied(no_pair) = session.submit(restored, second).unwrap().wait().await
+    else {
+        panic!("restored display was not ready");
+    };
+    assert!(matches!(no_pair.aid, AidReceipt::None));
+    let CommandOutcome::Applied(new_pair) = session
+        .submit(no_pair.next_version, first)
+        .unwrap()
+        .wait()
+        .await
+    else {
+        panic!("restored definition was not ready");
+    };
+    let CommandOutcome::Applied(done) = session
+        .submit(new_pair.next_version, second)
+        .unwrap()
+        .wait()
+        .await
+    else {
+        panic!("restored second pointer was refused");
+    };
+    assert!(matches!(done.aid, AidReceipt::Flushed));
+    let reply = read_display_reply(&mut peer).await;
+    assert_eq!(
+        parse_record(&reply).unwrap().data,
+        [6, 12, 0x80, 5, 10, 0x31]
+    );
+
+    send_display_command(&mut peer, 3, &[4, 0x52, 0, 8]).await;
+    let (unlocked, _) = view(wait_for(&mut updates, revised(&done.next_version)).await);
+    let delayed = pointer(7, 12, PointerButton::Left, PointerPhase::Click, false);
+    let CommandOutcome::Applied(delayed) = session.submit(unlocked, delayed).unwrap().wait().await
+    else {
+        panic!("delayed pointer was refused");
+    };
+    assert!(matches!(delayed.aid, AidReceipt::None));
+    session.close().await;
+    assert_eq!(closed(&mut updates).await, SessionEnd::Requested);
+    let mut byte = [0; 1];
+    assert_eq!(
+        time::timeout(IO_TIMEOUT, peer.read(&mut byte))
+            .await
+            .unwrap()
+            .unwrap(),
+        0
+    );
+}

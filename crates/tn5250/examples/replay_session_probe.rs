@@ -7,7 +7,7 @@ use ts5250_tn5250::{
     datastream::{
         DisplayConfig, DisplayState,
         effects::Effect,
-        input::{ChoiceAction, InputAction, InputOutcome},
+        input::{ChoiceAction, InputAction, InputOutcome, PointerButton, PointerPhase},
         limits::DisplayLimits,
     },
     printer::{
@@ -47,6 +47,7 @@ async fn main() -> ExitCode {
     }
     let result = tokio::time::timeout(LIMIT, async {
         display().await?;
+        programmed_pointer().await?;
         printer().await
     })
     .await;
@@ -315,6 +316,122 @@ async fn display() -> Option<()> {
     (replay.wait().await == ReplayOutcome::Matched(ReplayEnd::Shutdown)
         && trace_end(&trace) == Some(TraceEnd::Closed))
     .then_some(())
+}
+
+/// Verify that a host gesture still reaches its marked coordinate after a network restore.
+async fn programmed_pointer() -> Option<()> {
+    let config = DisplayConfig {
+        ccsid: 37,
+        alternate: ScreenSize::Size24x80,
+    };
+    let mut source = DisplayState::new(config, DisplayLimits::default()).ok()?;
+    let definition = build_record(
+        3,
+        &[
+            4, 0x11, 0, 8, 0x15, 0, 11, 0xd9, 0x55, 0, 0, 0, 0xd0, 1, 5, 0x31, 4, 0x52, 0, 8,
+        ],
+        RecordOptions::default(),
+    )
+    .ok()?;
+    source.apply_record(&definition).ok()?;
+    let save = build_record(2, &[4, 2], RecordOptions::default()).ok()?;
+    let saved = source.apply_record(&save).ok()?;
+    let [Effect::SendRecord(saved)] = saved.effects.as_ref() else {
+        return None;
+    };
+    let restore = build_record(
+        3,
+        parse_record(saved.as_slice()).ok()?.data,
+        RecordOptions::default(),
+    )
+    .ok()?;
+    let expected = build_record(
+        3,
+        &[6, 12, 0x80, 5, 10, 0x31],
+        RecordOptions {
+            flag2: 0x80,
+            ..Default::default()
+        },
+    )
+    .ok()?;
+    let script = ReplayScript::new(
+        [
+            ReplayStep::Receive(Box::new(BINARY)),
+            ReplayStep::ExpectWrite(Box::new(BINARY_REPLY)),
+            ReplayStep::Receive(frame(&restore)),
+            ReplayStep::ExpectWrite(frame(&expected)),
+            ReplayStep::Shutdown,
+        ],
+        LIMIT,
+    )
+    .ok()?;
+    let (mut session, mut replay) = DisplaySession::open_replay(
+        DisplayOptions::new(config),
+        SessionTiming::default(),
+        script,
+        None,
+    )
+    .await
+    .ok()?;
+    let mut updates = session.subscribe();
+    let version = loop {
+        match updates.latest() {
+            SessionState::Live {
+                display: Some(display),
+                ..
+            } if !display.status.locked => break display.version.clone()?,
+            SessionState::Live { .. } => {}
+            SessionState::Closed(_) => return None,
+        }
+        updates.changed().await?;
+    };
+    let gesture = |row, column, button, phase| {
+        Interaction::Input(InputAction::Pointer {
+            row,
+            column,
+            button,
+            phase,
+            shifted: false,
+        })
+    };
+    let pressed = session
+        .submit(
+            version,
+            gesture(4, 9, PointerButton::Left, PointerPhase::Press),
+        )
+        .ok()?;
+    let CommandOutcome::Applied(pressed) = pressed.wait().await else {
+        return None;
+    };
+    if !matches!(pressed.aid, AidReceipt::None) {
+        return None;
+    }
+    let SessionState::Live {
+        display: Some(marked),
+        ..
+    } = session.state()
+    else {
+        return None;
+    };
+    let snapshot = marked.screen.snapshot(&ScreenLimits::default()).ok()?;
+    let at = snapshot.geometry().position(4, 9).ok()?;
+    if !snapshot.grid().get(at)?.button_edge(GridDirection::Top) {
+        return None;
+    }
+    let released = session
+        .submit(
+            pressed.next_version,
+            gesture(5, 11, PointerButton::Right, PointerPhase::Click),
+        )
+        .ok()?;
+    let CommandOutcome::Applied(released) = released.wait().await else {
+        return None;
+    };
+    if !matches!(released.aid, AidReceipt::Flushed) {
+        return None;
+    }
+    session.close().await;
+    (replay.wait().await == ReplayOutcome::Matched(ReplayEnd::Shutdown)).then_some(())
 }
 
 async fn printer() -> Option<()> {
