@@ -1,4 +1,6 @@
 //! Spool identities cross the QGY and NetPrint services without carrying either service's resource handles.
+#[cfg(feature = "client")]
+pub(crate) mod print_wire;
 use crate::{
     lists::JobNumber,
     program::{

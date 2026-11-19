@@ -1,0 +1,16 @@
+{
+  "platform": "linux",
+  "fresh_runs": [
+    {
+      "ok": true,
+      "print_ccsid": 273,
+      "close": true
+    },
+    {
+      "ok": true,
+      "print_ccsid": 273,
+      "close": true
+    }
+  ],
+  "scope": "authenticated Print bootstrap and local close only, Node-free PATH"
+}

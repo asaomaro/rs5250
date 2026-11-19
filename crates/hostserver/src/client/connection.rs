@@ -323,6 +323,34 @@ impl Connection {
             context: self.context,
         })
     }
+    /// Consume the signed-in Print service and apply its smaller framing policy.
+    pub(crate) fn into_print_parts(mut self, phase: Phase) -> Result<PrintParts, ClientError> {
+        use crate::{
+            handshake::Service,
+            spool::print_wire::{CP_CAP, FRAME_CAP},
+        };
+        if self.service != Service::Print {
+            return Err(ClientError::new(K::InvalidConfig, phase, Delivery::NotSent));
+        }
+        let cap = self.framed.lower_frame_limit(FRAME_CAP, phase)?;
+        if cap < 32 {
+            return Err(ClientError::new(K::InvalidConfig, phase, Delivery::NotSent));
+        }
+        let limits = WireLimits::new(
+            cap,
+            self.framed.limits.max_parameters().min(CP_CAP),
+            self.framed.limits.max_diagnostics(),
+        )
+        .expect("lowered validated Print limits");
+        // TLV parsing and physical admission use the same cap as the prepared Print frames.
+        self.framed.limits = limits;
+        Ok(PrintParts {
+            framed: self.framed,
+            close_timeout: self.close_timeout,
+            limits,
+        })
+    }
+
     /// Consume the connection for bounded local close, without claiming that the remote job acknowledged termination.
     pub async fn close(mut self) -> Result<(), ClientError> {
         use crate::handshake::{CloseService, Service};
@@ -357,6 +385,12 @@ impl std::fmt::Debug for CommandParts {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("CommandParts { redacted }")
     }
+}
+
+pub(crate) struct PrintParts {
+    pub(crate) framed: FramedConnection,
+    pub(crate) close_timeout: std::time::Duration,
+    pub(crate) limits: WireLimits,
 }
 
 /// Database-only consuming handoff; the context carries identity without configuration or credentials.

@@ -12,11 +12,12 @@
       AC: AC1, AC4, AC5
       検証: OSPF0100 92バイトと既知文字列、OSPL0300 136バイト、全8項目の日時・数値・名前、不正行の非採用、空と複数ページ・閉鎖、両OSの公開入口
       結果: Linux／Windowsネイティブ各900件、失敗・無視0、追加5件。独立点検指摘0件。
-- [ ] T2: NetPrintのwireと認証済みPrint接続の初期交渉を実装する
+- [x] T2: NetPrintのwireと認証済みPrint接続の初期交渉を実装する
       対象: crates/hostserver/src/spool/print_wire.rs、client/connection.rs、client/print.rs、client/mod.rs、固定TCP対向。D2・F3・F5
       依存: T1
       AC: AC2, AC4, AC5
       検証: 12バイトテンプレート、CPと数値・文字列・変位、3初期要求と受理CCSID、NLV 28、終端フォーマットと不正・別サービス・取消、両OSで認証済み所有移譲
+      結果: Linux／Windowsネイティブ各907件、失敗・無視0、追加7件。LinuxのNode.js無しの実機初期交渉を新規接続で2回確認。指摘0件。
 - [ ] T3: スプール属性・本文・EOFとSCS復号を結線する
       対象: crates/hostserver/src/client/print/transfer.rs、spoolの本文・結果、spool/print_wire.rs、crates/hostserver/Cargo.toml、Cargo.lock、固定対向。D3・F4・F6〜F7
       依存: T1, T2
