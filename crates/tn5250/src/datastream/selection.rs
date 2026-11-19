@@ -1,7 +1,7 @@
 //! Frame ownership keeps host text and unselectable filler slots out of publication (selection D2).
 
 pub(super) mod paint;
-mod wire;
+pub(super) mod wire;
 
 use crate::screen::{
     error::{ScreenError, ScreenResource as R},
@@ -1416,5 +1416,304 @@ mod tests {
         assert!(!state.frame.selections.fields[0].mdt);
         let clear = apply(&mut state, &[4, 0x83]).unwrap();
         assert_eq!(logical_reply(&clear), [5, 11, 0]);
+    }
+    fn saved_tail(state: &mut DisplayState, command: &[u8]) -> Vec<u8> {
+        let saved = apply(state, command).unwrap();
+        logical_reply(&saved)
+    }
+
+    #[test]
+    fn native_save_restores_complete_selection_and_preserves_mixed_read_order() {
+        for (ccsid, row, col) in [(37, 5, 10), (939, 8, 14)] {
+            for partial in [false, true] {
+                let mut state = state();
+                state.config.ccsid = ccsid;
+                apply(&mut state, &[4, 0x40]).unwrap();
+                for (standard_row, text) in [(1, [0xc4, 0xc5]), (16, [0xc6, 0xc7])] {
+                    let field = [
+                        4,
+                        0x11,
+                        0,
+                        0,
+                        0x11,
+                        standard_row,
+                        10,
+                        0x1d,
+                        0x48,
+                        0,
+                        0x20,
+                        0,
+                        2,
+                        text[0],
+                        text[1],
+                    ];
+                    apply(&mut state, &field).unwrap();
+                    if standard_row == 1 {
+                        let mut active = W1.to_vec();
+                        active[0] = 1;
+                        order(&mut state, row, col, 0x50, &active).unwrap();
+                    }
+                }
+                let first = state.frame.selections.fields[0].choices[0].unwrap();
+                state.frame.selections.focus = Some(SelectionFocus {
+                    field: 0,
+                    choice: 0,
+                });
+                let command = if partial {
+                    &[4, 3, 20, 5, 0, 1, 10][..]
+                } else {
+                    &[4, 2][..]
+                };
+                let saved = saved_tail(&mut state, command);
+                apply(&mut state, &[4, 0x40]).unwrap();
+                assert!(state.frame.selections.fields.is_empty());
+                apply(&mut state, &saved).unwrap();
+                let field = &state.frame.selections.fields[0];
+                assert_eq!(
+                    state.frame.selections.focus,
+                    Some(SelectionFocus {
+                        field: 0,
+                        choice: 0
+                    })
+                );
+                assert_eq!(field.choices[0], Some(first));
+                assert_eq!(field.choices[2], None);
+                assert_eq!(state.frame.cells[first.text_start].host, 0xc1);
+                let [low, high] = &*state.frame.fields else {
+                    panic!("ordinary fields missing");
+                };
+                assert!(low.order < field.order && field.order < high.order);
+                let reply = logical_reply(&apply(&mut state, &[4, 0x83]).unwrap());
+                let addresses: Vec<_> = reply[3..]
+                    .windows(3)
+                    .filter(|window| window[0] == 0x11)
+                    .map(|window| [window[1], window[2]])
+                    .collect();
+                assert_eq!(addresses, [[1, 11], [row, col + 1], [16, 11]]);
+            }
+        }
+    }
+
+    #[test]
+    fn native_save_rejects_invalid_selection_tail_without_replacing_screen() {
+        let mut state = state();
+        apply(&mut state, &[4, 0x40]).unwrap();
+        order(&mut state, 5, 10, 0x50, W2).unwrap();
+        state.frame.selections.focus = None;
+        let saved = saved_tail(&mut state, &[4, 2]);
+        let tail = 2 + 48 + 1920 * 12;
+        let record = tail + 6;
+        let slots = record + 14 + W2.len();
+        let choices = &state.frame.selections.fields[0].choices;
+        assert_eq!(saved.len(), slots + choices.len());
+        let before = state
+            .screen(&ScreenLimits::default())
+            .unwrap()
+            .snapshot(&ScreenLimits::default())
+            .unwrap();
+        for (at, invalid) in [
+            (tail + 1, 0),     // zero count with flag
+            (tail + 3, 0),     // half-present active reference
+            (record, 0xff),    // invalid origin
+            (record + 3, 255), // operand extent
+            (record + 5, 3),   // slot count
+            (record + 7, 1),   // ordinal exceeds ordinary count
+            (record + 8, 2),   // unknown record flag
+            (record + 9, 1),   // reserved
+            (record + 13, 3),  // unavailable increment
+            (slots, 2),        // impossible selection state
+        ] {
+            let mut bad = saved.clone();
+            bad[at] = invalid;
+            assert!(
+                matches!(
+                    apply(&mut state, &bad),
+                    Err(DisplayError::InvalidSavedPayload)
+                ),
+                "byte {at}"
+            );
+            assert!(
+                state
+                    .screen(&ScreenLimits::default())
+                    .unwrap()
+                    .snapshot(&ScreenLimits::default())
+                    .unwrap()
+                    .cells()
+                    == before.cells()
+            );
+        }
+        for cut in tail..saved.len() {
+            assert!(
+                matches!(
+                    apply(&mut state, &saved[..cut]),
+                    Err(DisplayError::InvalidSavedPayload)
+                ),
+                "cut {cut}"
+            );
+        }
+        let mut limited = DisplayLimits {
+            max_retained_bytes: state.owned_bytes().unwrap() - 1,
+            ..state.limits
+        };
+        let mut target = DisplayState::new(state.config, limited).unwrap();
+        let prior = target
+            .screen(&ScreenLimits::default())
+            .unwrap()
+            .snapshot(&ScreenLimits::default())
+            .unwrap();
+        assert!(matches!(
+            apply(&mut target, &saved),
+            Err(DisplayError::Limit {
+                resource: D::RetainedBytes,
+                ..
+            })
+        ));
+        assert!(
+            target
+                .screen(&ScreenLimits::default())
+                .unwrap()
+                .snapshot(&ScreenLimits::default())
+                .unwrap()
+                .cells()
+                == prior.cells()
+        );
+        limited.max_retained_bytes += 1;
+        let mut target = DisplayState::new(state.config, limited).unwrap();
+        apply(&mut target, &saved).unwrap();
+        assert_eq!(target.frame.selections.fields.len(), 1);
+    }
+
+    #[test]
+    fn native_save_retains_private_pending_aid_without_requiring_a_current_choice() {
+        let mut state = state();
+        state.frame.controls.set_pending_aid(0xd9, None);
+        let saved = saved_tail(&mut state, &[4, 2]);
+        assert_eq!(saved[2 + 30] & 3, 2);
+        assert_eq!(saved[2 + 40], 0xd9);
+        let mut target = DisplayState::new(state.config, state.limits).unwrap();
+        apply(&mut target, &saved).unwrap();
+        assert_eq!(target.frame.controls.pending_aid, 0xd9);
+        assert!(target.frame.selections.fields.is_empty());
+        let mut raw = saved.clone();
+        raw[2 + 30] &= !2;
+        assert!(matches!(
+            apply(&mut target, &raw),
+            Err(DisplayError::InvalidSavedPayload)
+        ));
+        for aid in [0, crate::aid_keys::AidKey::Enter.code().unwrap()] {
+            let mut wrong = saved.clone();
+            wrong[2 + 40] = aid;
+            assert!(matches!(
+                apply(&mut target, &wrong),
+                Err(DisplayError::InvalidSavedPayload)
+            ));
+        }
+    }
+
+    #[test]
+    fn native_save_excludes_retired_button_layout() {
+        let mut state = state();
+        state.config.ccsid = 37;
+        order(
+            &mut state,
+            5,
+            10,
+            0x50,
+            &[
+                0, 0, 0, 0x41, 0x20, 0, 0, 0, 0, 5, 1, 1, 0, 0, 0, 0, 8, 0x10, 0, 0, 0x80, 0xc1,
+                0xc2, 0xc3,
+            ],
+        )
+        .unwrap();
+        assert!(state.frame.selections.fields[0].live);
+        apply(&mut state, &[4, 0x11, 0, 0, 1, 1, 0]).unwrap();
+        assert!(!state.frame.selections.fields[0].live);
+        let saved = saved_tail(&mut state, &[4, 3, 20, 5, 0, 1, 10]);
+        apply(&mut state, &[4, 0x40]).unwrap();
+        apply(&mut state, &saved).unwrap();
+        assert!(state.frame.selections.fields.is_empty());
+        assert_eq!(state.frame.cells[4 * 80 + 10].host, 0);
+    }
+
+    #[test]
+    fn sysreq_release_does_not_rewind_restored_selection_or_redraw_old_planes() {
+        use crate::{
+            aid_keys::AidKey,
+            datastream::input::{InputAction, InputKey},
+        };
+        for (ccsid, row, col) in [(37, 5, 10), (939, 8, 14)] {
+            for offset in [0, 2] {
+                let mut state = state();
+                state.config.ccsid = ccsid;
+                apply(&mut state, &[4, 0x40]).unwrap();
+                let mut next = W1.to_vec();
+                next[0] = 1;
+                next[21..24].fill(0xc4);
+                order(&mut state, row + offset, col, 0x50, &next).unwrap();
+                state.frame.controls.keyboard_locked = false;
+                let next_saved = saved_tail(&mut state, &[4, 2]);
+                apply(&mut state, &[4, 0x40]).unwrap();
+                let mut old = W1.to_vec();
+                old[0] = 1;
+                old[18] = 0x40;
+                old[26] = 0;
+                order(&mut state, row, col, 0x50, &old).unwrap();
+                let old_text = state.frame.selections.fields[0].choices[0]
+                    .unwrap()
+                    .text_start;
+                state.frame.controls.keyboard_locked = false;
+                state.input(InputAction::Aid(AidKey::SysReq)).unwrap();
+                apply(&mut state, &next_saved).unwrap();
+                let fresh = &state.frame.selections.fields[0];
+                let fresh_text = fresh.choices[0].unwrap().text_start;
+                assert_eq!(state.frame.cells[fresh_text].host, 0xc4);
+                assert!(fresh.mdt, "restored selection MDT");
+                assert!(fresh.choices[1].is_some_and(|choice| choice.selected));
+                let reply = logical_reply(&apply(&mut state, &[4, 0x83]).unwrap());
+                assert_eq!(&reply[3..], &[0x11, row + offset, col + 1, 0, 0x21]);
+                state.input(InputAction::Key(InputKey::Reset)).unwrap();
+                assert_eq!(state.frame.cells[old_text].host, 0xc1);
+                assert_eq!(
+                    state.frame.selections.fields[0].choices[0]
+                        .unwrap()
+                        .text_start,
+                    fresh_text
+                );
+                let reply = logical_reply(&apply(&mut state, &[4, 0x83]).unwrap());
+                assert_eq!(&reply[3..], &[0x11, row + offset, col + 1, 0, 0x21]);
+            }
+        }
+    }
+
+    #[test]
+    fn wec_masks_physical_selection_labels_without_retiring_the_field() {
+        for (ccsid, row, col) in [(37, 5, 10), (939, 8, 14)] {
+            for network in [false, true] {
+                let mut state = state();
+                state.config.ccsid = ccsid;
+                apply(&mut state, &[4, 0x11, 0, 0, 1, 4, 0, 0, 0, row]).unwrap();
+                let mut active = W1.to_vec();
+                active[0] = 1;
+                active[18] = 0x40;
+                active[26] = 0;
+                order(&mut state, row, col, 0x50, &active).unwrap();
+                let saved = saved_tail(&mut state, &[4, 2]);
+                let text = state.frame.selections.fields[0].choices[0]
+                    .unwrap()
+                    .text_start;
+                apply(&mut state, &[4, 0x22, col, col + 3, 0x20, 0xe7, 0xe8, 0xe9]).unwrap();
+                assert_eq!(state.frame.cells[text].host, 0xe7);
+                let reply = logical_reply(&apply(&mut state, &[4, 0x83]).unwrap());
+                assert_eq!(&reply[3..], &[0x11, row, col + 1, 0, 0x20]);
+                if network {
+                    apply(&mut state, &saved).unwrap();
+                    assert_eq!(state.frame.cells[text].host, 0xc1);
+                }
+                state.acknowledge_message().unwrap();
+                assert_eq!(state.frame.cells[text].host, 0xc1);
+                let reply = logical_reply(&apply(&mut state, &[4, 0x83]).unwrap());
+                assert_eq!(&reply[3..], &[0x11, row, col + 1, 0, 0x20]);
+            }
+        }
     }
 }

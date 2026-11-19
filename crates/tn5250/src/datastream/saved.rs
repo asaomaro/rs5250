@@ -20,6 +20,7 @@ const FIELD: usize = 17;
 const INVALID: DisplayError = DisplayError::InvalidSavedPayload;
 
 mod grid;
+mod selection;
 mod window;
 
 /// Physical chunks are row-strided; their width may cross a row boundary while every flat chunk stays within the plane.
@@ -144,6 +145,8 @@ pub(super) struct Plan<'a> {
     pub(super) total: usize,
     data: &'a [u8],
     physical_bound: usize,
+    ccsid: u32,
+    selections: selection::SelectionPlan<'a>,
     grid: grid::GridPlan<'a>,
     windows: window::WindowPlan<'a>,
 }
@@ -152,6 +155,10 @@ impl Plan<'_> {
     pub(super) fn grid_bytes(&self, limits: &DisplayLimits) -> Result<usize, DisplayError> {
         self.grid
             .retained_bytes(self.geometry, self.region.full, limits)
+    }
+
+    pub(super) fn selection_bytes(&self) -> usize {
+        self.selections.retained_bytes()
     }
 
     pub(super) fn window_bytes(&self, limits: &DisplayLimits) -> Result<usize, DisplayError> {
@@ -167,6 +174,7 @@ pub(super) struct Decoded {
     pub(super) fields: Box<[FrameField]>,
     grid: grid::DecodedGrids,
     windows: crate::screen::window::WindowSet,
+    selections: super::selection::SelectionSet,
 }
 /// No dynamic wire diagnostic is constructed on malformed native bytes.
 struct Cursor<'a> {
@@ -427,7 +435,15 @@ pub(super) fn plan<'a>(
         return Err(INVALID);
     }
     let flags = c.word()?;
-    if flags & !(31 | grid::SOURCE_FLAG | grid::VISIBLE_FLAG | window::FLAG) != 0 {
+    if flags
+        & !(31
+            | grid::SOURCE_FLAG
+            | grid::VISIBLE_FLAG
+            | window::FLAG
+            | selection::FLAG
+            | selection::HOST_AID_FLAG)
+        != 0
+    {
         return Err(INVALID);
     }
     let cursor = usize::from(c.word()?);
@@ -443,8 +459,8 @@ pub(super) fn plan<'a>(
         return Err(INVALID);
     }
     let pending_aid = c.byte()?;
-    // Only source-reachable direct AID bytes can enter the deferred sender (native-display-input F44/D19).
-    if pending_aid != 0 && crate::aid_keys::aid_key_for_code(pending_aid).is_none() {
+    // Choice definitions can specify a host AID outside the public key vocabulary (selection D5).
+    if selection::is_host_aid(pending_aid) != (flags & selection::HOST_AID_FLAG != 0) {
         return Err(INVALID);
     }
     let pending_read = c.byte()?;
@@ -482,6 +498,7 @@ pub(super) fn plan<'a>(
     }
     let grid = grid::GridPlan::parse(&mut c, geometry, region, flags, limits, ledger)?;
     let windows = window::WindowPlan::parse(&mut c, geometry, flags, limits)?;
+    let selections = selection::SelectionPlan::parse(&mut c, geometry, field_count, flags, ledger)?;
     if c.at != total {
         return Err(INVALID);
     }
@@ -493,6 +510,8 @@ pub(super) fn plan<'a>(
         total,
         data: &bytes[..total],
         physical_bound,
+        ccsid: config.ccsid,
+        selections,
         grid,
         windows,
     })
@@ -522,11 +541,12 @@ pub(super) fn decode(
         cells.push(cell_read(&mut c)?);
     }
     let mut fields = Vec::with_capacity(plan.field_count);
-    for index in 0..plan.field_count {
-        let mut field = field_read(&mut c, plan.physical_bound)?;
-        field.order = (index + 1) * 2;
-        fields.push(field);
+    for _ in 0..plan.field_count {
+        fields.push(field_read(&mut c, plan.physical_bound)?);
     }
+    let selections = plan
+        .selections
+        .decode(plan.geometry, plan.ccsid, &mut fields, ledger)?;
     Ok(Decoded {
         geometry: plan.geometry,
         region: plan.region,
@@ -535,6 +555,7 @@ pub(super) fn decode(
         fields: fields.into_boxed_slice(),
         grid: plan.grid.decode(plan.geometry, limits, ledger)?,
         windows: plan.windows.decode(limits, ledger)?,
+        selections,
     })
 }
 /// Explicit ordinal encoding avoids binding persisted data to Rust's enum discriminants.
@@ -624,12 +645,14 @@ pub(super) fn encode(
     region.validate(frame.geometry)?;
     let grid = grid::Encoding::prepare(frame, region, limits, ledger)?;
     let windows_size = window::size(&frame.windows, limits)?;
+    let selection_size = selection::size(frame, limits)?;
     let total = limits.checked_add(
         D::SavedBytes,
         size(region, frame.fields.len(), limits)?,
         grid.size(limits)?,
     )?;
     let total = limits.checked_add(D::SavedBytes, total, windows_size)?;
+    let total = limits.checked_add(D::SavedBytes, total, selection_size)?;
     ledger.screen.charge(
         R::Work,
         limits
@@ -666,7 +689,9 @@ pub(super) fn encode(
         | u16::from(frame.navigation.cursor_progress) << 3
         | u16::from(c.master_mdt) << 4
         | grid.flags()
-        | (u16::from(windows_size != 0) * window::FLAG);
+        | (u16::from(windows_size != 0) * window::FLAG)
+        | (u16::from(selection_size != 0) * selection::FLAG)
+        | (u16::from(selection::is_host_aid(c.pending_aid)) * selection::HOST_AID_FLAG);
     e.word(usize::from(flags))?;
     e.word(c.cursor)?;
     e.word(c.home)?;
@@ -688,6 +713,7 @@ pub(super) fn encode(
     }
     grid.emit(frame, region, &mut e)?;
     window::emit(&frame.windows, &mut e)?;
+    selection::emit(frame, &mut e)?;
     e.finish()
 }
 /// Restore selected controls without importing live MC/latch/light/external-NLS state from the saved object.
@@ -700,18 +726,20 @@ pub(super) fn restore(
 ) -> Result<(), DisplayError> {
     limits.screen.check(R::Cells, decoded.geometry.len())?;
     let window_bytes = size_of_val(&*decoded.windows.items);
+    let selection_bytes = decoded.selections.owned_bytes();
     ledger.check_retained_with_visuals(
         frame.physical_len().max(decoded.geometry.len()),
         decoded.fields.len(),
         decoded.grid.retained_bytes(decoded.region.full, limits)?,
         window_bytes,
-        frame.selection_bytes(),
+        selection_bytes,
     )?;
     // Even a full active save leaves inactive runtime cells untouched; resolve the actual interval before overwriting its context (D31/D33).
     super::text::translate(frame, config.ccsid, ledger)?;
     frame.resize_flat(decoded.geometry, decoded.fields.len(), limits, ledger)?;
     frame.windows = decoded.windows;
     ledger.set_windows(window_bytes);
+    ledger.set_selections(selection_bytes);
     decoded
         .grid
         .restore(frame, decoded.region, decoded.fields.len(), limits, ledger)?;
@@ -743,6 +771,11 @@ pub(super) fn restore(
     c.cursor_move_input = s.cursor_move;
     c.write_address = decoded.region.restored_sba(decoded.geometry)?;
     super::field::restore_fields(frame, ledger)?;
+    // Saved regions limit ordinary cells. ACS repaints the complete live selection catalog (F11/F14).
+    for field in &decoded.selections.fields {
+        super::selection::paint::draw(frame, field, config.ccsid, ledger)?;
+    }
+    frame.selections = decoded.selections;
     super::write::finalize(frame, ledger)?;
     Ok(())
 }

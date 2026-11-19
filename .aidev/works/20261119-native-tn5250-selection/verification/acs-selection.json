@@ -761,6 +761,74 @@
     "939-mdt-offset-192": [
       "wcc-192-0 cursor=575 wire=000d12a0000004008002080f00ffef ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:true:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
       "wcc-192-1 cursor=575 wire=000d12a0000004008002080f00ffef ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:true:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]"
+    ],
+    "37-wec": [
+      "during-wec cursor=331 wire=length:2558 ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:false:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "during-host 0020 00e7 00e8 00e9",
+      "read-wec cursor=331 wire=001212a0000004008002050b0011050b0000ffef ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:false:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "read-after-wec cursor=331 wire=001212a0000004008002050b0011050b0000ffef ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:false:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "after-host 0021 00c1 00c1 00c1"
+    ],
+    "939-wec-offset": [
+      "during-wec cursor=575 wire=length:2652 ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:false:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "during-host 0020 00e7 00e8 00e9",
+      "read-wec cursor=575 wire=001212a0000004008002080f0011080f0000ffef ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:false:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "read-after-wec cursor=575 wire=001212a0000004008002080f0011080f0000ffef ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:false:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "after-host 0021 00c1 00c1 00c1"
+    ],
+    "37-wec-network": [
+      "during-wec cursor=331 wire=length:2558 ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:false:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "during-host 0020 00e7 00e8 00e9",
+      "read-wec cursor=331 wire=001212a0000004008002050b0011050b0000ffef ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:false:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "restore-wec cursor=331 wire=001212a0000004008002050b0011050b0000ffef ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:false:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "restore-host 0021 00c1 00c1 00c1",
+      "read-after-wec cursor=331 wire=001212a0000004008002050b0011050b0000ffef ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:false:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "after-host 0021 00c1 00c1 00c1"
+    ],
+    "939-wec-network-offset": [
+      "during-wec cursor=575 wire=length:2652 ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:false:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "during-host 0020 00e7 00e8 00e9",
+      "read-wec cursor=575 wire=001212a0000004008002080f0011080f0000ffef ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:false:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "restore-wec cursor=575 wire=001212a0000004008002080f0011080f0000ffef ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:false:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "restore-host 0021 00c1 00c1 00c1",
+      "read-after-wec cursor=575 wire=001212a0000004008002080f0011080f0000ffef ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:false:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "after-host 0021 00c1 00c1 00c1"
+    ],
+    "37-wec-selected": [
+      "before-wec cursor=331 ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:true:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "during-wec cursor=331 wire=length:2570 ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:true:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "during-host 0020 00e7 00e8 00e9",
+      "read-wec cursor=331 wire=001212a0000004008002050b0011050b0020ffef ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:true:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "read-after-wec cursor=331 wire=001212a0000004008002050b0011050b0020ffef ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:true:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "after-host 0021 00c1 00c1 00c1"
+    ],
+    "939-wec-offset-selected": [
+      "before-wec cursor=575 ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:true:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "during-wec cursor=575 wire=length:2664 ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:true:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "during-host 0020 00e7 00e8 00e9",
+      "read-wec cursor=575 wire=001212a0000004008002080f0011080f0020ffef ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:true:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "read-after-wec cursor=575 wire=001212a0000004008002080f0011080f0020ffef ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:true:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "after-host 0021 00c1 00c1 00c1"
+    ],
+    "37-wec-network-selected": [
+      "before-wec cursor=331 ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:true:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "during-wec cursor=331 wire=length:2570 ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:true:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "during-host 0020 00e7 00e8 00e9",
+      "read-wec cursor=331 wire=001212a0000004008002050b0011050b0020ffef ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:true:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "restore-wec cursor=331 wire=001212a0000004008002050b0011050b0020ffef ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:true:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "restore-host 0021 00c1 00c1 00c1",
+      "read-after-wec cursor=331 wire=001212a0000004008002050b0011050b0020ffef ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:true:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "after-host 0021 00c1 00c1 00c1"
+    ],
+    "939-wec-network-offset-selected": [
+      "before-wec cursor=575 ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:true:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "during-wec cursor=575 wire=length:2664 ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:true:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "during-host 0020 00e7 00e8 00e9",
+      "read-wec cursor=575 wire=001212a0000004008002080f0011080f0020ffef ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:true:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "restore-wec cursor=575 wire=001212a0000004008002080f0011080f0020ffef ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:true:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "restore-host 0021 00c1 00c1 00c1",
+      "read-after-wec cursor=575 wire=001212a0000004008002080f0011080f0020ffef ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:true:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "after-host 0021 00c1 00c1 00c1"
     ]
   }
 }

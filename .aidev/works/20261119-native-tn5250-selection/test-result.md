@@ -19,3 +19,7 @@ LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各529
 ## T5
 
 LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各533件、失敗・ignored 0。LinuxのClippyも成功した。F21の標準・選択・標準の順、付属バーの全欄READとMDT READ、F22のWCC変更欄解除を確認した。auto-enterは返信に載った欄だけを生成成功後に解除し、MDTと物理本文を維持する。選択状態の解除を省く変異で回帰試験が失敗し、元へ戻すと通過した。
+
+## T6
+
+LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各539件、失敗・ignored 0。LinuxのClippyも成功した。N5SFの全件・部分復帰、混成READ順、領域外の本文、退役欄、上限の一致・1バイト不足、末尾の切断と不正値、保留中のホストAIDを確認した。F13と同じSBA・異なるSBAでSysReq中の復帰と解除を検証した。F23はCCSID 37/939の2起点でWECの重なりとネット復帰を照合した。保存した順序を無視する変異で回帰試験が失敗し、元へ戻すと通過した。

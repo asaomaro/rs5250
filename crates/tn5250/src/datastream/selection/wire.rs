@@ -9,7 +9,7 @@ use crate::{
 pub(super) const SHAPE: u32 = 0x1005_0113;
 pub(super) const BOUNDS: u32 = 0x1005_0112;
 
-pub(super) struct Definition<'a> {
+pub(in crate::datastream) struct Definition<'a> {
     pub(super) body: &'a [u8],
     pub(super) kind: SelectionKind,
     pub(super) mdt: bool,
@@ -65,21 +65,49 @@ struct Layout {
     scrollbar: Option<SelectionScrollbar>,
 }
 
-pub(super) struct Prepared<'a> {
+pub(in crate::datastream) struct Prepared<'a> {
     definition: Definition<'a>,
     plan: Plan,
     layout: Layout,
 }
 
 impl Prepared<'_> {
-    pub(super) fn retained_bytes(&self) -> usize {
+    pub(in crate::datastream) fn retained_bytes(&self) -> usize {
         size_of::<SelectionField>()
             + self.plan.slots * size_of::<Option<ScreenChoice>>()
             + self.definition.body.len()
     }
 
-    pub(super) fn field_count(&self) -> usize {
+    pub(in crate::datastream) fn field_count(&self) -> usize {
         1 + usize::from(self.layout.scrollbar.is_some())
+    }
+
+    pub(in crate::datastream) fn valid_saved_state(
+        &self,
+        selected: &[u8],
+        focus: Option<usize>,
+        increment: u32,
+    ) -> bool {
+        if selected.len() != self.plan.slots
+            || (increment != 0
+                && !self
+                    .layout
+                    .scrollbar
+                    .is_some_and(|bar| increment == 1 || increment == u32::from(bar.rows)))
+            || focus.is_some_and(|choice| choice >= self.plan.slots)
+        {
+            return false;
+        }
+        let mut slot = 0;
+        let mut valid = true;
+        let layout = self.definition.layout(self.plan, |choice| {
+            let selection = selected[slot];
+            valid &=
+                selection == 0 || (selection == 1 && choice.is_some_and(|choice| choice.available));
+            valid &= focus != Some(slot) || choice.is_some_and(|choice| choice.cursorable);
+            slot += 1;
+        });
+        layout.is_ok() && valid
     }
 
     pub(super) fn cursor_to_input(&self) -> bool {
@@ -100,7 +128,7 @@ impl Prepared<'_> {
     }
 
     /// Retained admission comes first, then exactly sized working storage for materialization.
-    pub(super) fn build(
+    pub(in crate::datastream) fn build(
         &self,
         order: usize,
         ccsid: u32,
@@ -134,7 +162,7 @@ impl Prepared<'_> {
 
 impl<'a> Definition<'a> {
     /// The incoming WDSF owns the complete byte extent before any selection operand is interpreted.
-    pub(super) fn parse(
+    pub(in crate::datastream) fn parse(
         body: &'a [u8],
         origin: usize,
         geometry: Geometry,
@@ -320,7 +348,7 @@ impl<'a> Definition<'a> {
         })
     }
 
-    pub(super) fn prepare(
+    pub(in crate::datastream) fn prepare(
         self,
         ledger: &mut Ledger,
     ) -> Result<Result<Prepared<'a>, u32>, DisplayError> {

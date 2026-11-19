@@ -39,7 +39,7 @@ fn attrs(field: &SelectionField, device: u8) -> [u8; 8] {
     ]
 }
 
-pub(super) fn draw(
+pub(in crate::datastream) fn draw(
     frame: &mut Frame,
     field: &SelectionField,
     ccsid: u32,

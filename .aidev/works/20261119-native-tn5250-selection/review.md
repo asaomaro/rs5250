@@ -43,3 +43,10 @@ CHECK: ok
 FINDINGS: 0
 
 混成READの順序とSBA探索、付属バーの読み出し、送信成功前の状態、WCCのMDT解除を確認した。
+
+### T6 R1
+
+CHECK: ok
+FINDINGS: 0
+
+混成順の保存、借用での形・件数・予算検査、現役欄の再描画、SysReq・WECとホスト指定保留AIDの所有を確認した。

@@ -27,11 +27,11 @@
       依存: T4
       AC: AC1, AC3, AC4
       検証: F4・F7・F10〜F13・F15・F16、単一・複数・付属・混成READ、端の無作用、auto-enterと即時READ、失敗時の原子性
-- [ ] T6: 選択状態をN5SFと内部退避の所有境界に結線する
-      対象: `datastream/{saved,apply}.rs`、`datastream/saved/selection.rs`、`datastream/input/sysreq.rs`
+- [x] T6: 選択状態をN5SFと内部退避の所有境界に結線する
+      対象: `datastream/{saved,apply,selection}.rs`、`datastream/saved/selection.rs`、`datastream/selection/{wire,paint}.rs`
       依存: T3, T5
       AC: AC2, AC3, AC4
-      検証: F5・F11・F13・F14、選択末尾の閉じた形、部分範囲外の再描画、非現役、SysReq中・解除後のSBAとREAD、WEC
+      検証: F5・F11・F13・F14・F21・F23、選択末尾の閉じた形、部分範囲外の再描画、非現役、SysReq中・解除後のSBAとREAD、WEC
 - [ ] T7: 両OSの公開セッションでNode.jsなしの合成対向を検証する
       対象: `crates/tn5250/tests/`、`examples/replay_session_probe.rs`、`docs/reference/`、検証証跡
       依存: T6
