@@ -80,9 +80,9 @@ T1は資料/JSON/数値件数/AC・依存/秘密混入/原典索引/未確認の
   AC: AC1, AC3, AC4, AC5, AC6, AC7
   完了: QGY/NP/本文/EOF/partial/CCSID/取得とdecodeの別予算を確定・実装・検証・deliver。SCS decodeだけを取得成功へしない
 
-- [ ] T9: IFSの一覧/stat/read/text/write/作成/削除/renameを提供する（`native-hostserver-ifs`）
-  実作業: `20261119-native-hostserver-ifs`。ACSの高位と直接の各2回で認証プロフィールの所有付きホーム、一覧・再開と不在OPENを照合。設計対抗レビューの指摘2件を反映し、再確認0件。
-  対象: 未特定（ifs module。research F15、service-anchorsのIFS）
+- [x] T9: IFSの一覧/stat/read/text/write/作成/削除/renameを提供する（`native-hostserver-ifs`）
+  実作業: `20261119-native-hostserver-ifs`。T1〜T8は `dfeb77d`、`d48938b`、`a01f2b4`、`6a01f07`、`9ac0b95`、`86c9933`、`8595576`、`fc6a218`。正式試験延べ5,310件、smoke 12項目、Linux／WindowsネイティブのNode.js無し実機各2回で一覧・本文・内容CCSID・EOF・閉鎖を確認。実機での変更とTLSは未確認。変更は固定対向で確認した。
+  対象: `crates/hostserver/src/ifs`、`client/ifs.rs`、`docs/reference/native-hostserver-ifs.md`
   依存: T3
   AC: AC1, AC3, AC4, AC5, AC6, AC7
   完了: offset/DSL/CCSID/部分I/O/closeと専用資産の変更試験境界を確定・実装・検証・deliver

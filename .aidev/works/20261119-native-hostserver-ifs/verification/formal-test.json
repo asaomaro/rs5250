@@ -1,0 +1,95 @@
+{
+  "revision": "fc6a218",
+  "round": 2,
+  "linux": {
+    "default": {
+      "binaries": 60,
+      "passed": 546,
+      "failed": 0,
+      "ignored": 0
+    },
+    "ebcdic": {
+      "binaries": 6,
+      "passed": 33,
+      "failed": 0,
+      "ignored": 0
+    },
+    "client": {
+      "binaries": 63,
+      "passed": 978,
+      "failed": 0,
+      "ignored": 0
+    },
+    "doc": {
+      "binaries": 1,
+      "passed": 49,
+      "failed": 0,
+      "ignored": 0
+    },
+    "client-doc": {
+      "binaries": 1,
+      "passed": 71,
+      "failed": 0,
+      "ignored": 0
+    },
+    "compiled_nodefree": {
+      "binaries": 63,
+      "passed": 978,
+      "failed": 0,
+      "ignored": 0
+    },
+    "examples_build": true,
+    "clippy": true,
+    "python_nodefree_contracts": 28,
+    "pub400_fresh_read_only_runs": 2
+  },
+  "windows_native": {
+    "default": {
+      "binaries": 60,
+      "passed": 546,
+      "failed": 0,
+      "ignored": 0
+    },
+    "ebcdic": {
+      "binaries": 6,
+      "passed": 33,
+      "failed": 0,
+      "ignored": 0
+    },
+    "client": {
+      "binaries": 63,
+      "passed": 978,
+      "failed": 0,
+      "ignored": 0
+    },
+    "doc": {
+      "binaries": 1,
+      "passed": 49,
+      "failed": 0,
+      "ignored": 0
+    },
+    "client-doc": {
+      "binaries": 1,
+      "passed": 71,
+      "failed": 0,
+      "ignored": 0
+    },
+    "compiled_nodefree": {
+      "binaries": 63,
+      "passed": 978,
+      "failed": 0,
+      "ignored": 0
+    },
+    "examples_build": true,
+    "clippy": true,
+    "python_nodefree_contracts": 28,
+    "pub400_fresh_read_only_runs": 2
+  },
+  "cargo_passed": 5310,
+  "cargo_failed": 0,
+  "cargo_ignored": 0,
+  "linux_smoke_commands": 12,
+  "workspace_build_linux": true,
+  "format_check": true,
+  "node_tools_available_during_compiled_replay": false
+}

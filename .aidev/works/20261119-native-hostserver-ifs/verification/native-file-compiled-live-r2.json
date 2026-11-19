@@ -1,0 +1,25 @@
+{
+  "revision": "fc6a218",
+  "scenario": "ifs",
+  "transport": "plaintext",
+  "scope": "authenticated profile home and bounded existing project fixture",
+  "native_processes": {
+    "linux": 2,
+    "windows": 2
+  },
+  "node_tools_unavailable": true,
+  "common_confirmed_steps": [
+    "file_open",
+    "home_directory",
+    "directory_pages",
+    "absent_stat",
+    "absent_open",
+    "fixture_scope",
+    "body_eof",
+    "content_ccsid",
+    "text_decoded",
+    "handle_closed",
+    "file_closed"
+  ],
+  "mutations": "synthetic_peer"
+}
