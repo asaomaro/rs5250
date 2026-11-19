@@ -1,0 +1,62 @@
+[
+  {
+    "stage": "workspace-build",
+    "exit": 0
+  },
+  {
+    "stage": "scs-examples",
+    "exit": 0
+  },
+  {
+    "stage": "hostserver-examples",
+    "exit": 0
+  },
+  {
+    "stage": "display-examples",
+    "exit": 0
+  },
+  {
+    "stage": "printer-example",
+    "exit": 0
+  },
+  {
+    "stage": "default",
+    "exit": 0,
+    "binaries": 113,
+    "passed": 1069,
+    "failed": 0,
+    "ignored": 0
+  },
+  {
+    "stage": "client",
+    "exit": 0,
+    "binaries": 118,
+    "passed": 1419,
+    "failed": 0,
+    "ignored": 0
+  },
+  {
+    "stage": "clippy",
+    "exit": 0
+  },
+  {
+    "stage": "doc",
+    "exit": 0,
+    "binaries": 1,
+    "passed": 49,
+    "failed": 0,
+    "ignored": 0
+  },
+  {
+    "stage": "fmt",
+    "exit": 0
+  },
+  {
+    "stage": "compiled_nodefree_replay",
+    "binaries": 45,
+    "passed": 501,
+    "failed": 0,
+    "ignored": 0,
+    "node_tools_unavailable": true
+  }
+]
