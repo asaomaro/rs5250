@@ -89,6 +89,7 @@ pub enum IfsStage {
     Open,
     ContentAttributes,
     Read,
+    Write,
     Close,
 }
 
@@ -97,6 +98,8 @@ pub enum IfsStage {
 pub enum IfsFailureKind {
     Input(Error),
     WorkLimit,
+    WriteCountUnconfirmed,
+    TextEncoding(ts5250_ebcdic::strict::StrictError),
     UnexpectedReturnCode { return_code: u16 },
     Transport(ClientError),
     InvalidResponse(Error),
@@ -299,7 +302,9 @@ impl IfsClient {
 mod directory;
 pub use directory::DirectoryCursor;
 mod transfer;
+mod write;
 pub use transfer::{IfsContentTag, IfsFileCleanup, IfsReadEnd, IfsReadResult, IfsTextResult};
+pub use write::{IfsWriteEnd, IfsWriteOpen, IfsWriteResult};
 
 #[cfg(test)]
 mod tests;

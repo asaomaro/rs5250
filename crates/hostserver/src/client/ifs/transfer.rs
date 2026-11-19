@@ -156,21 +156,9 @@ impl IfsClient {
                 None,
             );
         }
-        let Some(framed) = self.framed.take() else {
-            return (
-                IfsReadResult::open_failed(IfsFailure::transport(
-                    IfsStage::Open,
-                    ClientError::new(ClientErrorKind::Closed, PHASE, Delivery::NotSent),
-                )),
-                None,
-            );
-        };
-        let mut operation = FileOperation {
-            owner: &mut self.framed,
-            framed,
-            limits: self.limits,
-            level: self.metadata.level,
-            deadline,
+        let mut operation = match FileOperation::lease(self, deadline) {
+            Ok(operation) => operation,
+            Err(failure) => return (IfsReadResult::open_failed(failure), None),
         };
         let file = match operation.open_file(request, &mut remaining).await {
             Ok(file) => file,
@@ -247,21 +235,42 @@ impl IfsClient {
     }
 }
 
-struct FileOperation<'a> {
+pub(super) struct FileOperation<'a> {
     owner: &'a mut Option<FramedConnection>,
     framed: FramedConnection,
     limits: WireLimits,
     level: u16,
     deadline: Deadline,
 }
-impl FileOperation<'_> {
-    fn release(self) {
+impl<'a> FileOperation<'a> {
+    /// An incomplete future owns the socket and drops it without sending a new request.
+    pub(super) fn lease(client: &'a mut IfsClient, deadline: Deadline) -> Result<Self, IfsFailure> {
+        let framed = client.framed.take().ok_or_else(|| {
+            IfsFailure::transport(
+                IfsStage::Open,
+                ClientError::new(ClientErrorKind::Closed, PHASE, Delivery::NotSent),
+            )
+        })?;
+        Ok(Self {
+            owner: &mut client.framed,
+            framed,
+            limits: client.limits,
+            level: client.metadata.level,
+            deadline,
+        })
+    }
+
+    pub(super) const fn deadline(&self) -> Deadline {
+        self.deadline
+    }
+
+    pub(super) fn release(self) {
         if self.framed.is_open() {
             *self.owner = Some(self.framed);
         }
     }
 
-    async fn start(
+    pub(super) async fn start(
         &mut self,
         request: Request,
         stage: IfsStage,
@@ -284,7 +293,7 @@ impl FileOperation<'_> {
         Ok(exchange)
     }
 
-    async fn open_file(
+    pub(super) async fn open_file(
         &mut self,
         request: Request,
         remaining: &mut usize,
@@ -445,7 +454,7 @@ impl FileOperation<'_> {
         Ok(eof)
     }
 
-    async fn close_file(&mut self, handle: &FileHandle) -> IfsFileCleanup {
+    pub(super) async fn close_file(&mut self, handle: &FileHandle) -> IfsFileCleanup {
         if !self.framed.is_open() {
             return IfsFileCleanup::Unknown(None);
         }
@@ -476,7 +485,7 @@ impl FileOperation<'_> {
     }
 }
 
-async fn receive(
+pub(super) async fn receive(
     exchange: &mut Exchange<'_>,
     stage: IfsStage,
     remaining: &mut usize,
@@ -489,19 +498,19 @@ async fn receive(
     Ok(body)
 }
 
-fn check_deadline(deadline: Deadline, stage: IfsStage) -> Result<(), IfsFailure> {
+pub(super) fn check_deadline(deadline: Deadline, stage: IfsStage) -> Result<(), IfsFailure> {
     deadline
         .check(PHASE, Delivery::ReplyReceived)
         .map_err(|error| IfsFailure::transport(stage, error))
 }
 
-fn finish(exchange: Exchange<'_>, stage: IfsStage) -> Result<(), IfsFailure> {
+pub(super) fn finish(exchange: Exchange<'_>, stage: IfsStage) -> Result<(), IfsFailure> {
     exchange
         .finish()
         .map_err(|error| IfsFailure::transport(stage, error))
 }
 
-fn refusal(
+pub(super) fn refusal(
     exchange: Exchange<'_>,
     stage: IfsStage,
     return_code: u16,

@@ -2,10 +2,10 @@
 use super::*;
 use crate::ifs::{IfsPath, IfsReadLimit, IfsReadOptions};
 
-const HANDLE: [u8; 4] = [0x31, 0x42, 0x53, 0x64];
-const PATH: &str = "/fixture/bytes";
+pub(super) const HANDLE: [u8; 4] = [0x31, 0x42, 0x53, 0x64];
+pub(super) const PATH: &str = "/fixture/bytes";
 
-async fn receive(peer: &mut TcpStream, corr: u32, id: u16, width: usize) -> Vec<u8> {
+pub(super) async fn receive(peer: &mut TcpStream, corr: u32, id: u16, width: usize) -> Vec<u8> {
     let mut header = [0; 20];
     tokio::time::timeout(Duration::from_secs(3), peer.read_exact(&mut header))
         .await
@@ -39,7 +39,7 @@ async fn expected_open(peer: &mut TcpStream, level: u16, corr: u32) {
     assert_eq!(body[width + 6..], name);
 }
 
-async fn opened(peer: &mut TcpStream, level: u16, corr: u32) {
+pub(super) async fn opened(peer: &mut TcpStream, level: u16, corr: u32) {
     let mut reply = vec![0; if level < 16 { 46 } else { 77 }];
     reply[2..6].copy_from_slice(&HANDLE);
     if level < 16 {
@@ -65,7 +65,7 @@ async fn expected_read(peer: &mut TcpStream, level: u16, corr: u32, offset: u64,
     }
 }
 
-async fn expected_close(peer: &mut TcpStream, corr: u32) {
+pub(super) async fn expected_close(peer: &mut TcpStream, corr: u32) {
     let body = receive(peer, corr, 9, 21).await;
     assert_eq!(body.len(), 21);
     assert_eq!(body[2..6], HANDLE);
@@ -77,17 +77,17 @@ async fn data(peer: &mut TcpStream, corr: u32, more: bool, body: &[u8]) {
     send(peer, corr, 0x8003, &[0, u8::from(more), 0, 0], &[(5, body)]).await;
 }
 
-async fn status(peer: &mut TcpStream, corr: u32, kind: u16, rc: u8) {
+pub(super) async fn status(peer: &mut TcpStream, corr: u32, kind: u16, rc: u8) {
     let template = [0, 0, 0, rc, 0, 0, 0, 0];
     let width = if kind == 0x8004 { 8 } else { 4 };
     send(peer, corr, kind, &template[..width], &[]).await;
 }
 
-async fn connect_peer() -> (Connection, TcpStream) {
+pub(super) async fn connect_peer() -> (Connection, TcpStream) {
     connected(Service::File, 0x70500, WireLimits::default()).await
 }
 
-fn path() -> IfsPath {
+pub(super) fn path() -> IfsPath {
     IfsPath::new(PATH).unwrap()
 }
 

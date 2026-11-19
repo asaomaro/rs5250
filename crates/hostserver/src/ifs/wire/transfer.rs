@@ -1,14 +1,17 @@
 //! OPEN, READ and CLOSE layouts follow ACS IFSOpenReq/Rep, IFSReadReq/Rep and IFSCloseReq/Rep (IFS F4).
 use super::*;
-use crate::ifs::IfsOpenAttributes;
+use crate::ifs::{IfsOpenAttributes, IfsWriteMode};
 
 const PATH: u16 = 2;
 const OPEN: u16 = 0x0002;
 const READ: u16 = 0x0003;
+const WRITE: u16 = 0x0004;
 const CLOSE: u16 = 0x0009;
 const OPENED: u16 = 0x8002;
 const DATA: u16 = 0x8003;
 const CLOSED: u16 = 0x8004;
+const WRITTEN: u16 = 0x800b;
+const WRITE_DATA: u16 = 32;
 pub(crate) const DATA_FRAME_OVERHEAD: usize = 30;
 pub(crate) const CLOSE_WIRE_BYTES: usize = (20 + 21) + (20 + 8);
 
@@ -46,16 +49,64 @@ pub(crate) fn open_read(
     level: u16,
     limits: WireLimits,
 ) -> Result<Request> {
+    open_request(path, ccsid, level, limits, OpenAccess::Read)
+}
+
+pub(crate) fn open_write(
+    path: &SecretBytes,
+    path_ccsid: u16,
+    level: u16,
+    limits: WireLimits,
+    mode: IfsWriteMode,
+    data_ccsid: u16,
+) -> Result<Request> {
+    open_request(
+        path,
+        path_ccsid,
+        level,
+        limits,
+        OpenAccess::Write { mode, data_ccsid },
+    )
+}
+
+enum OpenAccess {
+    Read,
+    Write { mode: IfsWriteMode, data_ccsid: u16 },
+}
+
+fn open_request(
+    path: &SecretBytes,
+    path_ccsid: u16,
+    level: u16,
+    limits: WireLimits,
+    access: OpenAccess,
+) -> Result<Request> {
+    let (intent, duplicate, data_ccsid, sharing) = match access {
+        OpenAccess::Read => (1_u16, 8_u16, path_ccsid, u16::MAX),
+        OpenAccess::Write { mode, data_ccsid } => {
+            // ACS checkAccess uses server defaults for an exclusive creation (IFS F5).
+            let (duplicate, sharing) = match mode {
+                IfsWriteMode::CreateNew => (4, 0),
+                IfsWriteMode::ReplaceExisting => (16, u16::MAX),
+                IfsWriteMode::UpdateExisting { .. } => (8, u16::MAX),
+            };
+            (2, duplicate, data_ccsid, sharing)
+        }
+    };
     let mut template = [0_u8; 44];
-    template[2..4].copy_from_slice(&ccsid.to_be_bytes());
+    template[2..4].copy_from_slice(&path_ccsid.to_be_bytes());
     template[4..8].copy_from_slice(&1_u32.to_be_bytes());
-    template[8..10].copy_from_slice(&ccsid.to_be_bytes());
-    template[10..12].copy_from_slice(&1_u16.to_be_bytes());
-    template[12..14].copy_from_slice(&u16::MAX.to_be_bytes());
-    template[16..18].copy_from_slice(&8_u16.to_be_bytes());
+    template[8..10].copy_from_slice(&data_ccsid.to_be_bytes());
+    template[10..12].copy_from_slice(&intent.to_be_bytes());
+    template[12..14].copy_from_slice(&sharing.to_be_bytes());
+    template[16..18].copy_from_slice(&duplicate.to_be_bytes());
     template[26..28].copy_from_slice(&1_u16.to_be_bytes());
     let width = if level < 16 { 36 } else { 44 };
     Request::new(OPEN, &template[..width], &[(PATH, path.expose())], limits)
+}
+
+pub(crate) fn minimum_open_reply(level: u16) -> usize {
+    20 + if level < 16 { 46 } else { 77 }
 }
 
 pub(crate) fn parse_open(
@@ -70,7 +121,7 @@ pub(crate) fn parse_open(
     match view.header().request_id() {
         RETURN_CODE_REPLY => terminal_code(template, points.len()).map(OpenReply::Rejected),
         OPENED if template.starts_with(&[0, 0]) => {
-            if template.len() < if level < 16 { 46 } else { 77 } {
+            if template.len() < minimum_open_reply(level) - 20 {
                 return Err(Error::new(E::Truncated));
             }
             let handle = template[2..6].try_into().expect("admitted OPEN handle");
@@ -138,6 +189,87 @@ pub(crate) fn parse_read(
                 bytes: data.expose_data(),
                 more: template[1] == 1,
             })
+        }
+        _ => Err(Error::new(E::UnexpectedReply)),
+    }
+}
+
+pub(crate) const MINIMUM_WRITE_REPLY: usize = 20 + 12;
+
+pub(crate) fn write_overhead(level: u16) -> usize {
+    20 + write_template(level) + 6
+}
+
+fn write_template(level: u16) -> usize {
+    if level < 16 { 18 } else { 34 }
+}
+
+pub(crate) struct WriteChunk<'a> {
+    pub(crate) offset: u64,
+    pub(crate) data: &'a [u8],
+    pub(crate) more: bool,
+    pub(crate) force_to_storage: bool,
+}
+
+pub(crate) enum WriteReply {
+    Count(usize),
+    Status(u16),
+}
+
+/// IFSWriteReq uses a 32/64-bit offset and raw CCSID independently of the OPEN tag (IFS F5).
+pub(crate) fn write_request(
+    handle: &FileHandle,
+    chunk: WriteChunk<'_>,
+    level: u16,
+    limits: WireLimits,
+) -> Result<Request> {
+    if chunk.offset > max_offset(level) || chunk.data.is_empty() {
+        return Err(Error::new(E::InvalidField));
+    }
+    let mut template = [0; 34];
+    template[1] = u8::from(chunk.more);
+    template[2..6].copy_from_slice(handle.wire_bytes());
+    template[14..16].copy_from_slice(&(2 + u16::from(chunk.force_to_storage)).to_be_bytes());
+    template[16..18].copy_from_slice(&u16::MAX.to_be_bytes());
+    if level < 16 {
+        template[10..14].copy_from_slice(&(chunk.offset as u32).to_be_bytes());
+    } else {
+        template[26..34].copy_from_slice(&chunk.offset.to_be_bytes());
+    }
+    Request::new(
+        WRITE,
+        &template[..write_template(level)],
+        &[(WRITE_DATA, chunk.data)],
+        limits,
+    )
+}
+
+/// Only a correlated IFSWriteRep with a valid unwritten count acknowledges payload bytes.
+pub(crate) fn parse_write(
+    bytes: &[u8],
+    correlation: u32,
+    limits: WireLimits,
+    chunk: usize,
+) -> Result<WriteReply> {
+    let view = file_frame(bytes, correlation, limits)?;
+    let template = view.expose_template();
+    let points = view.parameters()?.len();
+    match view.header().request_id() {
+        RETURN_CODE_REPLY => terminal_code(template, points).map(WriteReply::Status),
+        WRITTEN if template.len() >= MINIMUM_WRITE_REPLY - 20 => {
+            let rc = terminal_code(&template[..4], points)?;
+            if rc != 0 {
+                return Ok(WriteReply::Status(rc));
+            }
+            let count = u32::from_be_bytes(
+                template[8..12]
+                    .try_into()
+                    .expect("admitted unwritten count"),
+            ) as usize;
+            chunk
+                .checked_sub(count)
+                .map(WriteReply::Count)
+                .ok_or_else(|| Error::new(E::InvalidField))
         }
         _ => Err(Error::new(E::UnexpectedReply)),
     }

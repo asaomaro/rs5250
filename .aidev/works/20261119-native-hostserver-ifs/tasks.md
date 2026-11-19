@@ -31,11 +31,12 @@
       AC: AC2, AC4, AC5, AC6
       検証: OA2の範囲・数値、パスCCSIDとの違い、タグ・明示値・未対応、部分本文、文字出力予算と有効なバイト列、両OS
       結果: Hostserver・EBCDIC合計でLinux／Windowsネイティブ各994件、失敗・無視0、追加5件。ACS高位・直接各2回およびLinuxのNode.js無し実機2回で正の本文・EOF・内容タグ・閉鎖。CLOSEを旧解釈に戻した変異は1件失敗。独立点検0件。
-- [ ] T5: 排他的作成・範囲更新と明示置換の書き込みを実装する
+- [x] T5: 排他的作成・範囲更新と明示置換の書き込みを実装する
       対象: crates/hostserver/src/ifs/{write.rs,wire/transfer.rs}、client/ifs/write.rs、client/ifs/transfer.rs、固定対向。D1・D4、F4・F5・F6
       依存: T3, T4
       AC: AC3, AC4, AC5, AC6
       検証: 副作用OPEN前の水準・範囲・全文符号化と上限、ファイル作成・置換・更新、未書込と進展、汎用RC0と送達不明、成立したOPENとWRITE未送信、閉鎖、両OS
+      結果: Linux／Windowsネイティブ各969件、失敗・無視0、追加8件。書込・作成・置換は固定対向で検証。独立点検0件。
 - [ ] T6: 一回のディレクトリー作成・ファイル／ディレクトリー削除・改名を実装する
       対象: crates/hostserver/src/ifs/wire/mutation.rs、client/ifs/mutation.rs、固定対向。D1・D5、F5
       依存: T1, T5

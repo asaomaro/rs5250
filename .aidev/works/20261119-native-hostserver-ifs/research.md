@@ -43,6 +43,7 @@ ACS配布の `acsbundle.jar` 内 `jt400.jar` の `IFSFileDescriptorImplRemote::{
 `IFSOpenReq` の方針は1が未存在なら作成・既存なら開く、2が未存在なら作成・既存なら置換、4が未存在の新規専用、8が存在するものを開く、16が存在するものを置換。 `IFSFileImplRemote::createNewFile` はアクセス2・方針4。 `IFSFileOutputStreamImplRemote::open` は追記なら1、置換なら2を使う。こうしたOPENはWRITEを送る前にも対象を変更し得る。
 
 `IFSWriteReq` `0x0004` は水準16未満でテンプレート18と位置30の32ビット相対位置、16以上でテンプレート34と位置46の64ビット相対位置を使う。データフラグ34、データCCSID 36、本文CP32。ACSの生データはCCSID 65535、書き込みフラグは通常2、強制ストレージ指定で3。 `IFSWriteRep` `0x800b` の位置22にRC、28に未書込バイト数。 `IFSFileDescriptorImplRemote::writeBytes` は要求長から未書込分を引き、進展を返して部分書込を失敗として伝える。汎用RC0から書込量は得られない。
+ `createFileHandle(access, openOption)` の専用作成はデータCCSIDと共有欄が0で、`IFSFileOutputStreamImplRemote::open(int)` は明示した内容CCSIDをOPENへ渡す。 `writeBytes` は次のバイトが残る場合に要求のチェーン欄を1にする。 `IFSWriteRep` では未書込欄の前に従来サイズの欄があり、確認に必要な固定部分は12バイト。既存タグの変更と永続化を示す応答はこの経路では確認できていない。
 
 `IFSCreateDirReq` `0x000d` はテンプレート8・CP1、 `IFSDeleteFileReq` `0x000c` はテンプレート8・CP2、 `IFSDeleteDirReq` `0x000e` はテンプレート10・CP1でフラグ0。 `IFSRenameReq` `0x000f` はテンプレート16、送信元CP3、宛先CP4、置換可否は位置34の値0または1。 `IFSFileImplRemote::renameTo` は置換不可を渡し、対応する汎用応答RC0を確認する。高位の `delete` は種別を試し直す経路を持つため、明示したファイル削除とディレクトリー削除の個別の要求は別々の意図として扱える。
 

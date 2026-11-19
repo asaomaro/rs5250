@@ -11,6 +11,7 @@ pub(crate) mod wire;
 mod directory;
 mod text;
 mod transfer;
+mod write;
 pub use directory::{
     IfsDirectoryPage, IfsEntry, IfsListOptions, IfsNotFound, IfsObjectKind, IfsPageEnd, IfsStat,
     IfsTimestamp,
@@ -21,6 +22,7 @@ pub use text::{IfsText, IfsTextError, IfsTextOptions};
 #[cfg(feature = "client")]
 pub(crate) use transfer::MAX_CHUNK_BYTES;
 pub use transfer::{IfsOpenAttributes, IfsReadLimit, IfsReadOptions};
+pub use write::{IfsWriteMode, IfsWriteOptions};
 
 const MAX_PATH_UNITS: usize = 4096;
 
