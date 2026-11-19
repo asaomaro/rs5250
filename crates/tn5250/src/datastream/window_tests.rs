@@ -313,35 +313,6 @@ fn resumed_wtd_flushes_window_sense_once_and_drops_the_trailing_tape() {
 }
 
 #[test]
-fn pending_window_snapshot_support_refuses_to_silently_drop_the_live_owner() {
-    use super::error::UnsupportedFeature;
-    let mut state = state(DisplayLimits::default());
-    let blank = execute(&mut state, &[4, 2]).unwrap();
-    let restore = blank
-        .effects
-        .iter()
-        .find_map(|effect| match effect {
-            effects::Effect::SendRecord(bytes) => Some(
-                crate::protocol::gds::parse_record(bytes.as_slice())
-                    .unwrap()
-                    .data,
-            ),
-            _ => None,
-        })
-        .unwrap();
-    order(&mut state, 5, 10, 0x51, CREATE);
-    for body in [&[4, 2][..], restore] {
-        assert!(matches!(
-            execute(&mut state, body),
-            Err(DisplayError::UnsupportedFeature(
-                UnsupportedFeature::WindowSnapshot
-            ))
-        ));
-        assert_eq!(state.frame.windows.items.len(), 1);
-    }
-}
-
-#[test]
 fn clearing_the_live_window_during_sysreq_is_not_undone_on_exit() {
     use crate::{aid_keys::AidKey, datastream::input::InputAction};
     let mut state = state(DisplayLimits::default());
@@ -585,4 +556,176 @@ fn only_the_active_restricted_window_changes_arrow_destinations() {
         assert!(state.frame.windows.items[0].cursor_restricted);
         keys(&mut state, [413, 333, 253, 173, 93]);
     }
+}
+
+fn save_response(state: &mut DisplayState, command: &[u8]) -> Vec<u8> {
+    use super::effects::Effect;
+    use crate::protocol::gds::parse_record;
+    let saved = execute(state, command).unwrap();
+    saved
+        .effects
+        .iter()
+        .find_map(|effect| match effect {
+            Effect::SendRecord(bytes) => {
+                Some(parse_record(bytes.as_slice()).unwrap().data.to_vec())
+            }
+            _ => None,
+        })
+        .unwrap()
+}
+
+#[test]
+fn full_window_snapshot_recovers_its_geometry_grid_and_unrestricted_reference() {
+    use crate::screen::grid::GridDirection;
+    let limits = DisplayLimits::default();
+    let mut state = state(limits);
+    state.config.alternate = ScreenSize::Size27x132;
+    order(&mut state, 5, 10, 0x51, CREATE);
+    order(&mut state, 1, 1, 0x52, &[0, 0]);
+    let grid = [1, 0x20, 0, 0x20, 0, 4, 8, 7, 0, 0, 1, 15, 2, 0];
+    let orders = [&[4, 0x11, 0, 0][..], &structured(0x60, &grid)].concat();
+    let base = execute(&mut state, &orders)
+        .unwrap()
+        .screen
+        .snapshot(&limits.screen)
+        .unwrap();
+    let save = save_response(&mut state, &[4, 2]);
+    assert_eq!(save[32] & 0x80, 0);
+    assert_eq!(save[33] & 0xa0, 0xa0);
+    let alternate = execute(&mut state, &[4, 0x20, 0]).unwrap();
+    assert_eq!(alternate.screen.geometry().cols(), 132);
+    order(&mut state, 13, 10, 0x51, CREATE);
+
+    let restored = execute(&mut state, &save)
+        .unwrap()
+        .screen
+        .snapshot(&limits.screen)
+        .unwrap();
+    assert_eq!(base.geometry(), restored.geometry());
+    assert_eq!(base.cells(), restored.cells());
+    assert_eq!(base.windows(), restored.windows());
+    assert_eq!(restored.active_window(), Some(0));
+    assert!(!restored.windows()[0].cursor_restricted);
+    assert_eq!(base.grid(), restored.grid());
+    assert!(restored.grid()[14].stroke(GridDirection::Top).is_some());
+}
+
+#[test]
+fn partial_snapshot_restores_all_windows_and_applies_normal_label_text_bounds() {
+    use crate::screen::model::PublicContent;
+    let limits = DisplayLimits::default();
+    let mut state = state(limits);
+    let label = [8, 0x10, 0x80, 0, 0, 0, 0xc1, 0xc2];
+    order(&mut state, 5, 10, 0x51, &[CREATE, &label].concat());
+    order(&mut state, 12, 10, 0x51, CREATE);
+    order(&mut state, 12, 10, 0x59, &[0, 0, 0]);
+    let original = state.frame.windows.items[0];
+    assert_eq!(state.frame.windows.active, None);
+    let partial = save_response(&mut state, &[4, 3, 1, 1, 0, 1, 5]);
+    assert_eq!(&partial[..6], &[4, 0x13, 0, 0, 4, 0x13]);
+    order(&mut state, 1, 1, 0x5f, &[0, 0, 0]);
+    execute(&mut state, &[4, 0x11, 0, 0, 0x11, 5, 12, 0xc3]).unwrap();
+    assert_eq!(state.frame.cells[331].host, 0xc3);
+
+    let restored = execute(&mut state, &partial)
+        .unwrap()
+        .screen
+        .snapshot(&limits.screen)
+        .unwrap();
+    assert_eq!(restored.windows(), &[original]);
+    assert_eq!(restored.active_window(), None);
+    assert!(matches!(
+        restored.cells()[331].content,
+        PublicContent::Glyph { ch: 'C', .. }
+    ));
+}
+
+#[test]
+fn inner_local_snapshots_keep_the_network_window_lifetime() {
+    use crate::aid_keys::AidKey;
+    use crate::datastream::input::{InputAction, InputKey};
+    let mut state = state(DisplayLimits::default());
+    let blank = save_response(&mut state, &[4, 2]);
+    order(&mut state, 5, 10, 0x51, CREATE);
+    let window = save_response(&mut state, &[4, 2]);
+
+    let opened = state.input(InputAction::Aid(AidKey::SysReq)).unwrap();
+    assert_eq!(opened.applied.screen.windows().len(), 1);
+    let replaced = execute(&mut state, &blank).unwrap();
+    assert!(replaced.status.sysreq);
+    assert!(replaced.screen.windows().is_empty());
+    let closed = state.input(InputAction::Key(InputKey::Reset)).unwrap();
+    assert!(!closed.applied.status.sysreq);
+    assert!(closed.applied.screen.windows().is_empty());
+
+    execute(&mut state, &[4, 0x21, 0xf0]).unwrap();
+    let restored = execute(&mut state, &window).unwrap();
+    assert!(restored.screen.windows()[0].cursor_restricted);
+    assert_eq!(restored.screen.active_window(), Some(0));
+    let acknowledged = state.acknowledge_message().unwrap();
+    assert_eq!(acknowledged.screen.windows(), restored.screen.windows());
+}
+
+#[test]
+fn malformed_native_window_tails_do_not_publish_earlier_orders() {
+    let mut state = state(DisplayLimits::default());
+    order(&mut state, 5, 10, 0x51, CREATE);
+    let expected = state.frame.windows.items.clone();
+    let save = save_response(&mut state, &[4, 2]);
+    let tail = save.len() - 37;
+    for (offset, byte) in [
+        (tail + 1, 0),    // zero count with a declared tail
+        (tail + 3, 1),    // current index outside the list
+        (tail + 4, 0xff), // origin outside the decoded geometry
+        (tail + 8, 0x81), // reserved flag
+        (tail + 32, 1),   // absent label with a nonzero length
+    ] {
+        let mut malformed = save.clone();
+        malformed[offset] = byte;
+        let record = [&[4, 0x11, 0, 0, 0xc2][..], &malformed].concat();
+        assert!(
+            matches!(
+                execute(&mut state, &record),
+                Err(DisplayError::InvalidSavedPayload)
+            ),
+            "offset {offset}"
+        );
+        assert_eq!(state.frame.cells[0].host, 0);
+        assert_eq!(state.frame.windows.items, expected);
+        assert_eq!(state.frame.windows.active, Some(0));
+    }
+    assert!(matches!(
+        execute(&mut state, &save[..save.len() - 1]),
+        Err(DisplayError::InvalidSavedPayload)
+    ));
+}
+
+#[test]
+fn a_window_tail_can_exhaust_saved_and_retained_budgets_atomically() {
+    let mut state = state(DisplayLimits::default());
+    order(&mut state, 5, 10, 0x51, CREATE);
+    order(&mut state, 12, 10, 0x51, CREATE);
+    let save = save_response(&mut state, &[4, 2]);
+    order(&mut state, 12, 10, 0x59, &[0, 0, 0]);
+    let base = state.owned_bytes().unwrap();
+    state.limits.max_retained_bytes = base;
+    assert!(matches!(
+        execute(&mut state, &save),
+        Err(DisplayError::Limit {
+            resource: DisplayResource::RetainedBytes,
+            ..
+        })
+    ));
+    assert_eq!(state.frame.windows.items.len(), 1);
+    assert_eq!(state.frame.windows.active, None);
+    state.limits.max_retained_bytes = DisplayLimits::default().max_retained_bytes;
+    state.limits.max_saved_bytes = save.len() - 3;
+    assert!(matches!(
+        execute(&mut state, &save),
+        Err(DisplayError::Limit {
+            resource: DisplayResource::SavedBytes,
+            ..
+        })
+    ));
+    assert_eq!(state.owned_bytes().unwrap(), base);
 }

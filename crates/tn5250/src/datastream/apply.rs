@@ -246,11 +246,6 @@ impl Run<'_> {
                 if outer == Some(0) {
                     return Ok(());
                 }
-                if !self.frame.windows.items.is_empty() {
-                    return Err(DisplayError::UnsupportedFeature(
-                        UnsupportedFeature::WindowSnapshot,
-                    ));
-                }
                 let bytes = reader.window(outer.unwrap_or(reader.remaining()))?;
                 let plan = saved::plan(
                     bytes,
@@ -268,10 +263,11 @@ impl Run<'_> {
                         UnsupportedFeature::NestedMessage,
                     ));
                 }
-                self.ledger.check_retained_with_grid(
+                self.ledger.check_retained_with_visuals(
                     self.frame.physical_len().max(plan.geometry.len()),
                     plan.field_count,
                     plan.grid_bytes(self.limits)?,
+                    plan.window_bytes(self.limits)?,
                 )?;
                 let decoded = saved::decode(plan, self.limits, self.ledger)?;
                 saved::restore(decoded, self.frame, self.config, self.limits, self.ledger)?;

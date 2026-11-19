@@ -20,6 +20,7 @@ const FIELD: usize = 17;
 const INVALID: DisplayError = DisplayError::InvalidSavedPayload;
 
 mod grid;
+mod window;
 
 /// Physical chunks are row-strided; their width may cross a row boundary while every flat chunk stays within the plane.
 #[derive(Clone, Copy)]
@@ -144,12 +145,17 @@ pub(super) struct Plan<'a> {
     data: &'a [u8],
     physical_bound: usize,
     grid: grid::GridPlan<'a>,
+    windows: window::WindowPlan<'a>,
 }
 
 impl Plan<'_> {
     pub(super) fn grid_bytes(&self, limits: &DisplayLimits) -> Result<usize, DisplayError> {
         self.grid
             .retained_bytes(self.geometry, self.region.full, limits)
+    }
+
+    pub(super) fn window_bytes(&self, limits: &DisplayLimits) -> Result<usize, DisplayError> {
+        self.windows.retained_bytes(limits)
     }
 }
 /// Decode arrays become candidate scratch ownership only after the whole borrowed payload is valid.
@@ -160,6 +166,7 @@ pub(super) struct Decoded {
     pub(super) cells: Box<[PhysicalCell]>,
     pub(super) fields: Box<[FrameField]>,
     grid: grid::DecodedGrids,
+    windows: crate::screen::window::WindowSet,
 }
 /// No dynamic wire diagnostic is constructed on malformed native bytes.
 struct Cursor<'a> {
@@ -419,7 +426,7 @@ pub(super) fn plan<'a>(
         return Err(INVALID);
     }
     let flags = c.word()?;
-    if flags & !(31 | grid::SOURCE_FLAG | grid::VISIBLE_FLAG) != 0 {
+    if flags & !(31 | grid::SOURCE_FLAG | grid::VISIBLE_FLAG | window::FLAG) != 0 {
         return Err(INVALID);
     }
     let cursor = usize::from(c.word()?);
@@ -473,6 +480,7 @@ pub(super) fn plan<'a>(
         field_read(&mut c, physical_bound)?;
     }
     let grid = grid::GridPlan::parse(&mut c, geometry, region, flags, limits, ledger)?;
+    let windows = window::WindowPlan::parse(&mut c, geometry, flags, limits)?;
     if c.at != total {
         return Err(INVALID);
     }
@@ -485,6 +493,7 @@ pub(super) fn plan<'a>(
         data: &bytes[..total],
         physical_bound,
         grid,
+        windows,
     })
 }
 /// Decode repeats only the validated immutable bytes after reserving the actual two owned arrays.
@@ -522,6 +531,7 @@ pub(super) fn decode(
         cells: cells.into_boxed_slice(),
         fields: fields.into_boxed_slice(),
         grid: plan.grid.decode(plan.geometry, limits, ledger)?,
+        windows: plan.windows.decode(limits, ledger)?,
     })
 }
 /// Explicit ordinal encoding avoids binding persisted data to Rust's enum discriminants.
@@ -608,18 +618,25 @@ pub(super) fn encode(
     limits: &DisplayLimits,
     ledger: &mut Ledger,
 ) -> Result<Box<[u8]>, DisplayError> {
-    if !frame.windows.items.is_empty() {
-        return Err(DisplayError::UnsupportedFeature(
-            super::error::UnsupportedFeature::WindowSnapshot,
-        ));
-    }
     region.validate(frame.geometry)?;
     let grid = grid::Encoding::prepare(frame, region, limits, ledger)?;
+    let windows_size = window::size(&frame.windows, limits)?;
     let total = limits.checked_add(
         D::SavedBytes,
         size(region, frame.fields.len(), limits)?,
         grid.size(limits)?,
     )?;
+    let total = limits.checked_add(D::SavedBytes, total, windows_size)?;
+    ledger.screen.charge(
+        R::Work,
+        limits
+            .screen
+            .checked_product(R::Work, frame.windows.items.len(), 4)?,
+    )?;
+    frame
+        .windows
+        .validate(frame.geometry)
+        .map_err(|_| INVALID)?;
     let mut snapshot = frame.scratch_standalone(limits, ledger)?;
     super::text::translate(&mut snapshot, config.ccsid, ledger)?;
     super::write::finalize(&mut snapshot, ledger)?;
@@ -645,7 +662,8 @@ pub(super) fn encode(
         | u16::from(c.cursor_move_input) << 2
         | u16::from(frame.navigation.cursor_progress) << 3
         | u16::from(c.master_mdt) << 4
-        | grid.flags();
+        | grid.flags()
+        | (u16::from(windows_size != 0) * window::FLAG);
     e.word(usize::from(flags))?;
     e.word(c.cursor)?;
     e.word(c.home)?;
@@ -666,6 +684,7 @@ pub(super) fn encode(
         field_write(&mut e, field)?;
     }
     grid.emit(frame, region, &mut e)?;
+    window::emit(&frame.windows, &mut e)?;
     e.finish()
 }
 /// Restore selected controls without importing live MC/latch/light/external-NLS state from the saved object.
@@ -677,14 +696,18 @@ pub(super) fn restore(
     ledger: &mut Ledger,
 ) -> Result<(), DisplayError> {
     limits.screen.check(R::Cells, decoded.geometry.len())?;
-    ledger.check_retained_with_grid(
+    let window_bytes = size_of_val(&*decoded.windows.items);
+    ledger.check_retained_with_visuals(
         frame.physical_len().max(decoded.geometry.len()),
         decoded.fields.len(),
         decoded.grid.retained_bytes(decoded.region.full, limits)?,
+        window_bytes,
     )?;
     // Even a full active save leaves inactive runtime cells untouched; resolve the actual interval before overwriting its context (D31/D33).
     super::text::translate(frame, config.ccsid, ledger)?;
     frame.resize_flat(decoded.geometry, decoded.fields.len(), limits, ledger)?;
+    frame.windows = decoded.windows;
+    ledger.set_windows(window_bytes);
     decoded
         .grid
         .restore(frame, decoded.region, decoded.fields.len(), limits, ledger)?;

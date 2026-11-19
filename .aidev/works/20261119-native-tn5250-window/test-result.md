@@ -25,3 +25,9 @@ LinuxとWindowsネイティブのTN5250 `client,printer` と全ターゲット�
 LinuxとWindowsネイティブのTN5250 `client,printer` と全ターゲットは各35バイナリ・506件に成功しました。LinuxのClippyも通過しました。F4の上下と解除、現在窓の削除で前の窓へ戻らないこと、F12の48通りをCCSID 37と939で照合しました。物理位置477から上で877に至る経路を含みます。
 
 通常移動だけを採用する変異では `window_navigation_matches_the_right_edge_crossover_observations` が失敗し、復元後に成功しました。
+
+## T5
+
+LinuxとWindowsネイティブのTN5250 `client,printer` と全ターゲットは各35バイナリ・510件に成功しました。LinuxのClippyも通過しました。全画面の異寸復帰、罫線と窓末尾の併存、解除済みの現在参照、部分保存の現在参照なしと領域外文字、空の保存、WEC・SysReqの途中とローカル解除、壊れた末尾・保持と保存の上限を確認しました。
+
+復帰で窓一覧を空のままにする変異では `full_window_snapshot_recovers_its_geometry_grid_and_unrestricted_reference` が失敗し、復元後に成功しました。

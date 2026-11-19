@@ -22,8 +22,8 @@
       依存: T2, T3
       AC: AC1, AC3, AC4
       検証: F4とF12のシーケンス、四方向と境界、制約解除・現在参照の消失、窓外とホスト座標、保持と他の入力
-- [ ] T5: ネットワーク保存と復帰に窓一覧と現在参照を含める
-      対象: `datastream/saved.rs`、`saved/window.rs`、必要な候補・SysReq・WECと保存試験
+- [x] T5: ネットワーク保存と復帰に窓一覧と現在参照を含める
+      対象: `datastream/{saved.rs,saved/window.rs,apply.rs,error.rs,window_tests.rs}`
       依存: T3, T4
       AC: AC1, AC2, AC4
       検証: 全画面・部分・空・異寸、明示解除と対象なし、範囲外のラベル本文、途中末尾や容量、ローカル復帰とネット窓の寿命
