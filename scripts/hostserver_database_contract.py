@@ -44,13 +44,18 @@ def failure(value):
 
 
 def transaction(value, count, ok):
-    common.keys(value, (*TRANSACTION_STEPS, "remote_unknown"))
+    common.keys(value, (*TRANSACTION_STEPS, "rows_after_rollback", "remote_unknown"))
     for key in (*TRANSACTION_STEPS, "remote_unknown"):
         common.boolean(value[key])
     for step, completed_at in zip(TRANSACTION_STEPS, TRANSACTION_RECEIPT_COUNTS):
         if (step, count) in (("creation_confirmed", 0), ("drop_acknowledged", 12)):
             continue
         common.require(value[step] == (count >= completed_at))
+    remaining = value["rows_after_rollback"]
+    if count >= 9:
+        common.integer(remaining, 1, 2)
+    else:
+        common.require(remaining is None)
     if not value["creation_confirmed"]:
         common.require(count == 0)
     else:

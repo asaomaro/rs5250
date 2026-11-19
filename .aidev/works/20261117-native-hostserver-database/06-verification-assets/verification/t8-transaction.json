@@ -1,0 +1,24 @@
+{
+  "linux": {
+    "read_only_cases": 2,
+    "lob_cases": 2,
+    "transaction_cases": 9,
+    "cancel_cases": 2,
+    "passed": 15,
+    "nodefree_child": true
+  },
+  "windows": {
+    "read_only_cases": 2,
+    "lob_cases": 2,
+    "transaction_cases": 9,
+    "cancel_cases": 2,
+    "passed": 15,
+    "nodefree_child": true
+  },
+  "harness_unittest_each": 11,
+  "mutation": {
+    "platform": "linux",
+    "oracle": "exact_two_rows",
+    "expected_failure": "rolled_back"
+  }
+}

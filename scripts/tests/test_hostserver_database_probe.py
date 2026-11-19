@@ -374,6 +374,11 @@ def transaction(peer, case):
         peer.shutdown(socket.SHUT_WR)
         assert peer.recv(1) == b""
         return
+    if case == "unclassified_declare":
+        # A negative SQLCA with a successful outer template cannot prove creation or rejection.
+        peer.sendall(reply(correlation, parameters=[(0x3807, sqlca(-302, state="22002"))]))
+        assert peer.recv(1) == b""
+        return
     peer.sendall(reply(correlation, parameters=[(0x3807, sqlca())]))
     if case == "declare_cleanup_lost":
         conversation.take(0x1D02)
@@ -405,13 +410,20 @@ def transaction(peer, case):
     insert(b"INSERT INTO QTEMP.TS5250VFY VALUES (2,20)", 1)
     count(2)
     boundary(0x1808)
-    count(2)
+    remaining = 1 if case == "rolled_back" else 2
+    if case == "invalid_rollback_count":
+        conversation.prepare(b"", integer, COUNT_SQL)
+        conversation.query(integer)
+        conversation.fetch([0], i32(0))
+        assert peer.recv(1) == b""
+        return
+    count(remaining)
     insert(b"INSERT INTO QTEMP.TS5250VFY VALUES (3,30)", 1)
     boundary(0x1807)
     settings = conversation.acknowledge(0x1F80)
     assert settings[0x3824] == bytes([0xE8])
     conversation.acknowledge(0x1F81, [(0x3804, attributes())])
-    count(3)
+    count(remaining + 1)
     if case == "drop_cleanup_lost":
         conversation.prepare(b"", None, b"DROP TABLE QTEMP.TS5250VFY")
         conversation.acknowledge(0x1805, [(0x3807, sqlca(count=0))])
@@ -427,6 +439,7 @@ def transaction(peer, case):
     conflict = (0x3807, sqlca(-901, state="HY000"))
     diagnostics = {
         "accepted": [absence],
+        "rolled_back": [absence],
         "primary_conflict": [conflict, absence],
         "secondary_conflict": [absence, conflict],
     }[case]
@@ -492,8 +505,8 @@ def run_case(binary, scenario, case):
     assert report["requested_runs"] == report["completed_runs"] == 1
     result, = report["runs"]
     assert result["child_stopped"]
-    assert result["status"] == ("verified" if case == "accepted" else "probe_failed"), result["status"]
-    wrong_value = case != "accepted"
+    wrong_value = case not in ("accepted", "rolled_back")
+    assert result["status"] == ("probe_failed" if wrong_value else "verified"), result["status"]
     assert result["exit_code"] == int(wrong_value)
     document = result["receipt"]
     assert document["version"] == 1 and document["scenario"] == scenario
@@ -504,13 +517,24 @@ def run_case(binary, scenario, case):
         completed = (2 if scenario == "read_only" else 0) if wrong_value else 3
         assert document["sql_operations"] == completed
     elif scenario == "transaction":
-        uncertain = case == "uncertain_declare"
+        unclassified = case == "unclassified_declare"
+        uncertain = case == "uncertain_declare" or unclassified
         declare_cleanup = case == "declare_cleanup_lost"
         drop_cleanup = case == "drop_cleanup_lost"
-        if uncertain or declare_cleanup or drop_cleanup:
+        bad_count = case == "invalid_rollback_count"
+        if unclassified:
+            assert document["failure"] == {
+                "error": "unclassified_sql", "phase": "database_exchange",
+                "delivery": "reply_received", "closed": True,
+            }
+            assert document["sql_operations"] == 0
+        elif uncertain or declare_cleanup or drop_cleanup:
             assert document["failure"]["phase"] == "database_exchange"
             assert document["failure"]["delivery"] == "possibly_sent"
             assert document["sql_operations"] == (12 if drop_cleanup else 0)
+        elif bad_count:
+            assert document["failure"] == {"error": "fixture_mismatch", "phase": "database_exchange"}
+            assert document["sql_operations"] == 8
         elif wrong_value:
             assert document["failure"]["error"] == "sql_rejected"
             assert document["failure"]["delivery"] == "reply_received"
@@ -522,8 +546,11 @@ def run_case(binary, scenario, case):
             "creation_confirmed": not uncertain,
             "commit_acknowledged": not (uncertain or declare_cleanup),
             "rollback_acknowledged": not (uncertain or declare_cleanup),
-            "settings_confirmed": not (uncertain or declare_cleanup),
-            "drop_acknowledged": not (uncertain or declare_cleanup),
+            "rows_after_rollback": (
+                None if uncertain or declare_cleanup or bad_count else (1 if case == "rolled_back" else 2)
+            ),
+            "settings_confirmed": not (uncertain or declare_cleanup or bad_count),
+            "drop_acknowledged": not (uncertain or declare_cleanup or bad_count),
             "absence_confirmed": not wrong_value,
             "remote_unknown": wrong_value,
         }
@@ -551,7 +578,8 @@ def main():
     scenarios = {
         "read_only": ("accepted", "wrong_scalar"),
         "lob": ("accepted", "wrong_output"),
-        "transaction": ("accepted", "uncertain_declare", "declare_cleanup_lost", "drop_cleanup_lost",
+        "transaction": ("accepted", "rolled_back", "invalid_rollback_count", "uncertain_declare",
+                        "unclassified_declare", "declare_cleanup_lost", "drop_cleanup_lost",
                         "primary_conflict", "secondary_conflict"),
         "cancel": ("accepted", "rejected"),
     }

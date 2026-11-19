@@ -71,3 +71,15 @@ Windowsのport mapper経由は初回の1回だけ合格し、続く接続は `ma
 一時表の作成結果は未確認です。取消で元の処理が中断する条件も未確認です。WindowsのSCS操作は前面ウィンドウの条件が整った再試験を要します。過去のF59で不明となった一時表の状態は維持し、同じ操作の再試行や他の会話からの後片付けは行っていません。
 
 検証専用ウィンドウを一時的に最前面にするscratch試験も同じ前面検査で停止しました。SCSの既存安全条件を維持し、SQLの親テストを承認せず記録を保存します。別の実機接続を要しない新規保存契約T7は、移行全体の依存を満たすため先に進めます。証跡は `verification/integration-windows-gui-topmost.json` です。
+
+## 親統合の一時表を差し戻す
+
+初回の実機記録は0操作、作成未確認、応答受信、閉鎖済み、状態不明です。プローブはprepareとstart_executeの成功後に初めて不明フラグを立てるため、DECLAREの実行応答処理まで進んだと照合しました。実作成・拒否・診断本文は未確認です。既存の会話を再試行せず、検証資産の子06へ差し戻します。
+
+Source F21の実機結果はmode1の観測です。mode2を用いるRustプローブがrollback後2行を必須とした仮定を修正し、合成対向で1行・2行の両方と未分類応答の停止を確認します。現行のWindows起動・終了とWebViewの成功は一時表やSCS物理操作の成功へ計上しません。
+
+差し戻しの根拠となる初回応答の記録です。
+
+```json
+{"ok":false,"sql_operations":0,"failure":{"closed":true,"delivery":"reply_received","error":"unclassified_sql","phase":"database_exchange"},"transaction":{"absence_confirmed":false,"commit_acknowledged":false,"creation_confirmed":false,"drop_acknowledged":false,"remote_unknown":true,"rollback_acknowledged":false,"settings_confirmed":false}}
+```

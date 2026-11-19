@@ -35,3 +35,5 @@ events:
   - { ts: 2026-11-18T22:14:00Z, phase: test, event: sent_back }
   - { ts: 2026-11-18T22:24:24Z, phase: test, event: smoke, metrics: { result: pass, exit_code: 0, commands: 8 } }
   - { ts: 2026-11-18T22:27:58Z, phase: test, event: start, metrics: { marks: 6 } }
+  - { ts: 2026-11-19T17:57:18Z, phase: test, event: start, metrics: { marks: 8 } }
+  - { ts: 2026-11-19T17:58:14Z, phase: test, event: sent_back }

@@ -49,3 +49,8 @@ Rust exampleの入力・出力をブラックボックスで検証し、対応�
       対象: `docs/reference/native-hostserver-database.md`、`README.md`、`AGENTS.md`、`.aidev/config.yml` — 親design「検証」・research A7/A10
       依存: T6
       AC: AC1, AC6, AC7
+- [x] T8: mode2の一時表検証を観測した件数で継続し、未分類のDECLARE応答で停止する
+      対象: hostserver_database_probeのtransaction、対応するPythonの契約と合成対向
+      依存: T4, T5, T6, T7
+      AC: AC5, AC6, AC7
+      検証: rollback後1行・2行と範囲外、DECLAREの応答受理後に未分類で閉鎖、反復停止と後片付けの不実行、両OSの固定対向

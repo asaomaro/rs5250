@@ -50,6 +50,7 @@ def uncertain():
         "transaction": {
             "creation_confirmed": False, "commit_acknowledged": False,
             "rollback_acknowledged": False, "settings_confirmed": False,
+            "rows_after_rollback": None,
             "drop_acknowledged": False, "absence_confirmed": False, "remote_unknown": True,
         },
     }
@@ -125,18 +126,22 @@ class DatabaseLiveTests(unittest.TestCase):
             self.assertNotIn(secret, json.dumps(report))
 
     def test_unknown_transaction_stops_fresh_attempts_and_keeps_only_its_receipt(self):
-        calls = []
+        for delivery, error in (("possibly_sent", "unexpected_eof"), ("reply_received", "unclassified_sql")):
+            with self.subTest(delivery=delivery):
+                calls = []
+                failure = uncertain()
+                failure["failure"].update(delivery=delivery, error=error)
 
-        def execute(*arguments):
-            calls.append(arguments)
-            return process(uncertain())
+                def execute(*arguments):
+                    calls.append(arguments)
+                    return process(failure)
 
-        report = live.run(options("transaction", "--repeat", "8"), ENVIRONMENT, execute)
-        self.assertFalse(report["ok"])
-        self.assertEqual(len(calls), 1)
-        self.assertEqual(report["completed_runs"], 1)
-        self.assertEqual(report["runs"][0]["status"], "probe_failed")
-        self.assertTrue(report["runs"][0]["receipt"]["transaction"]["remote_unknown"])
+                report = live.run(options("transaction", "--repeat", "8"), ENVIRONMENT, execute)
+                self.assertFalse(report["ok"])
+                self.assertEqual(len(calls), 1)
+                self.assertEqual(report["completed_runs"], 1)
+                self.assertEqual(report["runs"][0]["status"], "probe_failed")
+                self.assertEqual(report["runs"][0]["receipt"], failure)
 
     def test_timeout_stops_without_publishing_unverified_bytes(self):
         def execute(*arguments):
@@ -211,6 +216,7 @@ class DatabaseLiveTests(unittest.TestCase):
             for key, threshold in zip(database.TRANSACTION_STEPS, (1, 4, 8, 11, 13, 14)):
                 details[key] = count >= threshold
             details["remote_unknown"] = count < 14
+            details["rows_after_rollback"] = 1 if count >= 9 else None
             with self.subTest(count=count):
                 self.assertEqual(decode(json.dumps(document).encode(), "transaction"), document)
                 for step in database.TRANSACTION_STEPS:
@@ -221,6 +227,15 @@ class DatabaseLiveTests(unittest.TestCase):
                         with self.assertRaises(InvalidReceipt):
                             decode(json.dumps(document).encode(), "transaction")
                     details[step] = not details[step]
+                for remaining in (None, 0, 1, 2, 3, True, "1"):
+                    details["rows_after_rollback"] = remaining
+                    if (remaining is None and count < 9) or (
+                        type(remaining) is int and 1 <= remaining <= 2 and count >= 9
+                    ):
+                        self.assertEqual(decode(json.dumps(document).encode(), "transaction"), document)
+                    else:
+                        with self.assertRaises(InvalidReceipt):
+                            decode(json.dumps(document).encode(), "transaction")
 
     def test_malformed_receipt_and_exit_mismatch_are_never_published(self):
         valid = json.dumps(read_only()).encode()

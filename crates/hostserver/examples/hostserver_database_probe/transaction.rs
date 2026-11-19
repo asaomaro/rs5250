@@ -1,7 +1,7 @@
 //! The fixture mutates only a temporary table confirmed on this one Database owner (F21).
 use super::{DEFAULT_CCSID, database_failure, fixed_failure, operation_deadline, read_only};
 use serde_json::{Value, json};
-use std::time::Duration;
+use std::{ops::RangeInclusive, time::Duration};
 use ts5250_hostserver::{
     client::database::{
         BusinessCompletion, Database, DatabaseFailure, DatabaseFailureCause, Execution,
@@ -63,6 +63,7 @@ pub(super) struct Evidence {
     creation_confirmed: bool,
     commit_acknowledged: bool,
     rollback_acknowledged: bool,
+    rows_after_rollback: Option<i32>,
     settings_confirmed: bool,
     drop_acknowledged: bool,
     absence_confirmed: bool,
@@ -74,6 +75,7 @@ impl Evidence {
             "creation_confirmed":self.creation_confirmed,
             "commit_acknowledged":self.commit_acknowledged,
             "rollback_acknowledged":self.rollback_acknowledged,
+            "rows_after_rollback":self.rows_after_rollback,
             "settings_confirmed":self.settings_confirmed,
             "drop_acknowledged":self.drop_acknowledged,
             "absence_confirmed":self.absence_confirmed,
@@ -170,9 +172,9 @@ async fn change(
 async fn count(
     db: &mut Database,
     sql: SqlText,
-    expected: i32,
+    expected: RangeInclusive<i32>,
     timeout: Duration,
-) -> Result<(), Value> {
+) -> Result<i32, Value> {
     let statement = db
         .prepare(sql, StatementKind::Query, operation_deadline(timeout)?)
         .await
@@ -184,14 +186,16 @@ async fn count(
         .run(operation_deadline(timeout)?)
         .await
         .map_err(|error| database_failure(error.failure()))?;
+    let mut observed = None;
     read_only::verify_single_row(db, &result, timeout, 1, |batch| {
-        read_only::integer(batch) == Some(expected)
+        observed = read_only::integer(batch).filter(|count| expected.contains(count));
+        observed.is_some()
     })
     .await?;
     db.close_statement(&statement, operation_deadline(timeout)?)
         .await
         .map_err(|error| database_failure(error.failure()))?;
-    Ok(())
+    observed.ok_or_else(mismatch)
 }
 
 /// Source distinguishes explicit DROP and a later SQLSTATE 42704/code -204 (F21).
@@ -246,7 +250,7 @@ pub(super) async fn run(
     ] = fixtures.counts;
     declare(db, fixtures.declare, timeout, evidence).await?;
     *completed += 1;
-    count(db, empty, 0, timeout).await?;
+    count(db, empty, 0..=0, timeout).await?;
     *completed += 1;
     change(db, fixtures.insert_initial, timeout, Some(1), None).await?;
     *completed += 1;
@@ -255,19 +259,20 @@ pub(super) async fn run(
         .map_err(|error| database_failure(error.failure()))?;
     evidence.commit_acknowledged = true;
     *completed += 1;
-    count(db, committed, 1, timeout).await?;
+    count(db, committed, 1..=1, timeout).await?;
     *completed += 1;
     change(db, fixtures.insert_manual, timeout, Some(1), None).await?;
     *completed += 1;
-    count(db, before_rollback, 2, timeout).await?;
+    count(db, before_rollback, 2..=2, timeout).await?;
     *completed += 1;
     db.rollback(operation_deadline(timeout)?)
         .await
         .map_err(|error| database_failure(error.failure()))?;
     evidence.rollback_acknowledged = true;
     *completed += 1;
-    // The Source fixture retained both rows after rollback (F21).
-    count(db, after_rollback, 2, timeout).await?;
+    // F21 retained both rows in mode 1. Mode 2 may preserve or roll back the second row (D28).
+    let remaining = count(db, after_rollback, 1..=2, timeout).await?;
+    evidence.rows_after_rollback = Some(remaining);
     *completed += 1;
     change(db, fixtures.insert_before_auto, timeout, Some(1), None).await?;
     *completed += 1;
@@ -280,7 +285,8 @@ pub(super) async fn run(
     }
     evidence.settings_confirmed = true;
     *completed += 1;
-    count(db, after_auto, 3, timeout).await?;
+    let expected = remaining + 1;
+    count(db, after_auto, expected..=expected, timeout).await?;
     *completed += 1;
     change(
         db,

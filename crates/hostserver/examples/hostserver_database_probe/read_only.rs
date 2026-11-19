@@ -80,7 +80,7 @@ pub(super) async fn verify_single_row(
     execution: &Execution,
     timeout: Duration,
     columns: usize,
-    check: impl Fn(&FetchBatch) -> bool,
+    mut check: impl FnMut(&FetchBatch) -> bool,
 ) -> Result<(), Value> {
     let mismatch = || fixed_failure("fixture_mismatch", "database_exchange");
     let result = execution.current_result().ok_or_else(mismatch)?;

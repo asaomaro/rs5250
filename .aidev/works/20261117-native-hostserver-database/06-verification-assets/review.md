@@ -79,6 +79,13 @@ FINDINGS: 0
 
 事前ビルド、Linux/Windowsの検証入口、実機設定、境界後の資源寿命、未確認の範囲を再点検しました。
 
+### T8
+
+CHECK: ok
+FINDINGS: 0
+
+mode1とは別のmode2の観測、後続件数、閉じたRust・Pythonの証跡、未分類応答での停止を独立点検しました。
+
 ## タスク横断の独立点検
 
 CHECK: ok
