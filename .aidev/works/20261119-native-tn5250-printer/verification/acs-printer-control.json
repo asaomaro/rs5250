@@ -39,5 +39,10 @@
     5,
     6,
     10
-  ]
+  ],
+  "non_exact_flag_zero_body": {
+    "fresh_processes": 2,
+    "matching": true,
+    "staged_as_data": true
+  }
 }

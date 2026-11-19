@@ -10,7 +10,7 @@ ACSの二つの合成経路の記録と、接続・取消について元版が�
 
 ## 作業項目
 
-- [ ] T1: プリンターのGDS開始・終了・通常応答、SCS/HPTの生ジョブ境界をpureに実装する
+- [x] T1: プリンターのGDS開始・終了・通常応答、SCS/HPTの生ジョブ境界をpureに実装する
       対象: 新規 `crates/tn5250/src/printer/` の `core.rs`、`protocol/gds.rs::parse_record_core`、`telnet/startup.rs::parse_startup_response`。research F1〜F4/F9/F10、D1
       依存: なし
       AC: AC1, AC2, AC4

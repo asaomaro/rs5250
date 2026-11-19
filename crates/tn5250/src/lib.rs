@@ -4,6 +4,7 @@ pub mod aid_keys;
 pub mod datastream;
 pub mod limits;
 pub mod model;
+pub mod printer;
 pub mod protocol;
 pub mod screen;
 #[cfg(feature = "client")]

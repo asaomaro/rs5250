@@ -34,31 +34,32 @@ fn name_of(codec: &Codec, bytes: &[u8]) -> Utf16 {
 pub fn parse_startup_response(record: &[u8]) -> Option<StartupResponse> {
     // The header byte bounds at <=261, so fixed-width field offsets cannot overflow.
     let at = 6 + usize::from(record.get(6).copied().unwrap_or(4));
-    if at + 9 > record.len() {
-        return None;
-    }
+    parse_startup_at(record, at + 5)
+}
+
+/// Share diagnostics and name decoding with the printer's fixed-position startup record.
+pub(crate) fn parse_startup_at(record: &[u8], diagnostic: usize) -> Option<StartupResponse> {
+    let diagnostic_end = diagnostic.checked_add(4)?;
     let codec = codec_for_ccsid(37).expect("CP037 is a built-in codec");
-    let code = codec.decode(&record[at + 5..at + 9]);
+    let code = codec.decode(record.get(diagnostic..diagnostic_end)?);
     if code.len() != 4
         || !matches!(code[0],48..=57|65..=90)
         || !code[1..].iter().all(|unit| (48..=57).contains(unit))
     {
         return None;
     }
-    let full = at + 27 <= record.len();
+    let (system, device) = startup_names_at(record, diagnostic_end).unwrap_or_default();
     Some(StartupResponse {
         code,
-        system: if full {
-            name_of(&codec, &record[at + 9..at + 17])
-        } else {
-            Vec::new()
-        },
-        device: if full {
-            name_of(&codec, &record[at + 17..at + 27])
-        } else {
-            Vec::new()
-        },
+        system,
+        device,
     })
+}
+
+pub(crate) fn startup_names_at(record: &[u8], names: usize) -> Option<(Utf16, Utf16)> {
+    let fields = record.get(names..names.checked_add(18)?)?;
+    let codec = codec_for_ccsid(37).expect("CP037 is a built-in codec");
+    Some((name_of(&codec, &fields[..8]), name_of(&codec, &fields[8..])))
 }
 
 /// Code vocabulary uses exact UTF16 comparison; iteration order is not an API contract.
