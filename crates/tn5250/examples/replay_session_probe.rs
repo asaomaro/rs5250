@@ -3,10 +3,11 @@
 use std::{process::ExitCode, time::Duration};
 
 use ts5250_tn5250::{
+    aid_keys::AidKey,
     datastream::{
         DisplayConfig, DisplayState,
         effects::Effect,
-        input::{ChoiceAction, InputAction},
+        input::{ChoiceAction, InputAction, InputOutcome},
         limits::DisplayLimits,
     },
     printer::{
@@ -26,7 +27,7 @@ use ts5250_tn5250::{
     session::{
         client::{CommandOutcome, DisplaySession, SessionState, SessionTiming},
         config::DisplayOptions,
-        interaction::Interaction,
+        interaction::{AidReceipt, Interaction},
         replay::{ReplayEnd, ReplayOutcome, ReplayScript, ReplayStep},
         trace::{TraceCapture, TraceEnd, TraceKind, TraceReader, TraceWriteOutcome},
         transport::TransportFailure,
@@ -101,8 +102,22 @@ async fn display() -> Option<()> {
     .ok()?;
     let sense = build_negative_response(0x1005_0110).ok()?;
     // The second glyph identifies the final publication even if the replay runs ahead of the watcher.
-    let after_restore = [restored_body, &[4, 0x11, 0, 8, 0x11, 1, 2, 0xc3]].concat();
+    let after_restore = [
+        restored_body,
+        &[4, 0x11, 0, 8, 0x11, 1, 2, 0xc3, 4, 0x82, 0, 8],
+    ]
+    .concat();
     let restored = build_record(3, &after_restore, RecordOptions::default()).ok()?;
+    let aid = build_record(
+        3,
+        &[18, 6, 0xf1, 0x11, 17, 5, 0xd5, 0xc5, 0xe6, 0xe9, 0xd8, 0xc2],
+        RecordOptions {
+            flag2: 0x80,
+            ..RecordOptions::default()
+        },
+    )
+    .ok()?;
+    let unlock = build_record(3, &[4, 0x11, 0, 8], RecordOptions::default()).ok()?;
     let script = ReplayScript::new(
         [
             ReplayStep::Receive(Box::new(BINARY)),
@@ -114,6 +129,8 @@ async fn display() -> Option<()> {
             ReplayStep::Receive(frame(&malformed)),
             ReplayStep::ExpectWrite(frame(&sense)),
             ReplayStep::Receive(frame(&restored)),
+            ReplayStep::ExpectWrite(frame(&aid)),
+            ReplayStep::Receive(frame(&unlock)),
             ReplayStep::Shutdown,
         ],
         LIMIT,
@@ -212,6 +229,59 @@ async fn display() -> Option<()> {
     {
         return None;
     }
+    let moved = session
+        .submit(
+            version,
+            Interaction::Input(InputAction::MoveTo { row: 17, column: 4 }),
+        )
+        .ok()?;
+    let CommandOutcome::Applied(moved) = moved.wait().await else {
+        return None;
+    };
+    if moved.outcome != Some(InputOutcome::Accepted) {
+        return None;
+    }
+    let typed = session
+        .submit(
+            moved.next_version,
+            Interaction::Input(InputAction::Character('Q')),
+        )
+        .ok()?;
+    let CommandOutcome::Applied(typed) = typed.wait().await else {
+        return None;
+    };
+    if typed.outcome != Some(InputOutcome::Accepted) {
+        return None;
+    }
+    let sent = session
+        .submit(
+            typed.next_version,
+            Interaction::Input(InputAction::Aid(AidKey::Enter)),
+        )
+        .ok()?;
+    if !matches!(sent.wait().await, CommandOutcome::Applied(receipt) if matches!(receipt.aid, AidReceipt::Flushed))
+    {
+        return None;
+    }
+    let caret = screen.geometry().position(17, 4).ok()?;
+    let version = loop {
+        match session.state() {
+            SessionState::Live {
+                display: Some(view),
+                ..
+            } if !view.status.locked
+                && matches!(
+                    view.screen.snapshot(&limits).ok()?.cells()[caret].content,
+                    PublicContent::Glyph { ch: 'Q', .. }
+                ) =>
+            {
+                break view.version.clone()?;
+            }
+            SessionState::Live { .. } => {}
+            SessionState::Closed(_) => return None,
+        }
+        updates.changed().await?;
+    };
     let changed = session
         .submit(
             version,

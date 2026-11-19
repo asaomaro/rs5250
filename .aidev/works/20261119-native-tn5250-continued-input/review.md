@@ -36,3 +36,10 @@ CHECK: ok
 FINDINGS: 0
 
 継続欄の消去対象と共同予算、カーソルとMDT、Field+・Field−・Dup・Field Mark、DBCSのHome補正を原典と照合した。
+
+### T6 R1
+
+CHECK: ok
+FINDINGS: 0
+
+公開TCPのホスト待受・版の確定、READワイヤと復帰、再生のExpectWrite、既存の選択欄操作と両OSの検証を独立点検した。

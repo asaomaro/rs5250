@@ -25,7 +25,7 @@
       依存: T1, T2, T3, T4
       AC: AC1, AC2, AC3, AC4
       検証: F3〜F8、EOF・Erase Input・Dup、Field Exit/Field±、必須とAID、予算
-- [ ] T6: 継続欄の公開操作と保存・再生を両OSで検証する
+- [x] T6: 継続欄の公開操作と保存・再生を両OSで検証する
       対象: display_session.rs、replay_session_probe.rs、利用文書、親の移行台帳
       依存: T5
       AC: AC1, AC2, AC3, AC4, AC5

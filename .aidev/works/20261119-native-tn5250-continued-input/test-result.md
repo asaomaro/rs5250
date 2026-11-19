@@ -19,3 +19,7 @@ LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各590
 ## T5
 
 LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各594件が通過した。失敗とignoredは0。LinuxのClippyも通過した。実装前の2件は継続欄の消去と制御キーの入口で拒否された。実装後の追加4件で逆SBAを含むEOFとErase Input、Field Exit・Field−、SBCSとOnlyのDup、後続区間へのField Mark、短いEitherのガードとDBCSのHome桁を確認した。
+
+## T6
+
+LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各594件が通過し、失敗とignoredは0件でした。LinuxのClippyも通過しました。両OSの公開TCPでCCSID 37・939、独立欄を挟む3区間への入力、古い世代の拒否、Enterの先頭SBAと連結した生バイト、施錠中の入力拒否、SAVE/CU/RESTORE後の同一READを検証しました。Node.jsなしの合成再生では保存・復帰後の版つきカーソル移動、打鍵、完全なAIDの返信、施錠解除、選択操作と正常なtrace終端を確認しました（verification/t6-public-probe.json）。

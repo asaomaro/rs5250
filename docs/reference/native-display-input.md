@@ -78,6 +78,8 @@ Sysreqは通常のWEC messageとは別のsnapshotを一つだけ所有し、一�
 
 current入力表・snapshot・Detachedに実在するnonDisplay宣言をactiveへclipしてunionし、whole-glyphへ閉じてすべての公開Screenへ適用します。CFで廃止した宣言を永久保持するtaint履歴は作りません。これは製品の秘匿規則で、後述probeの全宣言マスクとは別です。WCC1の欄MDTリセット/消去もglobal欄の実physical ownerを使い、active配列へ切り詰めません。所有・復帰・情報保持差は当workD46–D51が現行契約です。
 
+FCW `0x86` の継続欄は、同じ入力APIで区間の移動と編集ができます。対象の区間と独立欄の区別、合成セッションで検証した返信は[TN5250継続欄の入出力](native-tn5250-continued-fields.md)を参照してください。
+
 ## 保存と費用
 
 native保存はcurrent-only v2で、旧version reader、互換adapter、自動rewrite、初回移行を持ちません。保存する欄はcurrent入力表で、Sysreq modeやHostFormatの参照状態そのものを保存しません。masterはcurrent OR saved OR通常startの復元modified欄でmergeし、start0の利用者変更は保存masterで保持します。復元先の実physicalに依存するmetadataもあるため、self-saveを任意のfresh stateへ運べるportable形式と呼びません。未訪問tailを要求する復元は拒否します。

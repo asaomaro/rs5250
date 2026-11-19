@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "reports": {
+    "linux": {
+      "tn5250_cases": 594,
+      "tcp_continued_input_verified": true,
+      "node_tools_removed_from_path": true,
+      "receipt": {
+        "version": 1,
+        "ok": true,
+        "display": true,
+        "printer": true,
+        "trace": true
+      }
+    },
+    "windows": {
+      "tn5250_cases": 594,
+      "tcp_continued_input_verified": true,
+      "node_tools_removed_from_path": true,
+      "receipt": {
+        "version": 1,
+        "ok": true,
+        "display": true,
+        "printer": true,
+        "trace": true
+      }
+    }
+  }
+}

@@ -11,7 +11,7 @@ use ts5250_tn5250::{
     aid_keys::AidKey,
     datastream::{
         DisplayConfig,
-        input::{ChoiceAction, InputAction, InputKey, ScrollbarTarget},
+        input::{ChoiceAction, InputAction, InputBlock, InputKey, InputOutcome, ScrollbarTarget},
     },
     protocol::gds::{RecordOptions, build_record, parse_record},
     screen::{
@@ -457,13 +457,14 @@ async fn public_continued_fields_preserve_segment_order_and_read_through_restore
             3,
             &[
                 4, 0x11, 0, 8, 0x11, 5, 9, 0x1d, 0x48, 0, 0x86, 1, 0x20, 0, 4, 0xc1, 0, 0xc3, 0,
-                0x11, 8, 9, 0x1d, 0x40, 0, 0x86, 3, 0x20, 0, 4, 0x11, 10, 9, 0x1d, 0x40, 0, 0x86,
-                2, 0x20, 0, 4, 0x11, 8, 10, 0x15, 0, 7, 0xd9, 0x54, 0x80, 0, 0xe7, 0xe9,
+                0x11, 6, 9, 0x1d, 0x40, 0, 0x20, 0, 2, 0xc4, 0xc5, 0x11, 8, 9, 0x1d, 0x40, 0, 0x86,
+                3, 0x20, 0, 4, 0x11, 10, 9, 0x1d, 0x40, 0, 0x86, 2, 0x20, 0, 4, 0x11, 8, 10, 0x15,
+                0, 7, 0xd9, 0x54, 0x80, 0, 0xe7, 0xe9,
             ],
         )
         .await;
         let (version, display) = view(wait_for(&mut updates, |state| {
-            matches!(state, SessionState::Live { display: Some(display), .. } if display.screen.fields().len() == 3)
+            matches!(state, SessionState::Live { display: Some(display), .. } if display.screen.fields().len() == 4)
         }).await);
         assert_ne!(version, initial);
         assert_eq!(
@@ -475,6 +476,7 @@ async fn public_continued_fields_preserve_segment_order_and_read_through_restore
                 .collect::<Vec<_>>(),
             [
                 ContinuedSegment::First,
+                ContinuedSegment::None,
                 ContinuedSegment::Middle,
                 ContinuedSegment::Last
             ]
@@ -484,6 +486,69 @@ async fn public_continued_fields_preserve_segment_order_and_read_through_restore
         send_display_command(&mut peer, 2, &[4, 0x83]).await;
         let reply = read_display_reply(&mut peer).await;
         assert_eq!(&parse_record(&reply).unwrap().data[3..], &expected);
+
+        // A visible marker identifies the READ publication even when the previous reply
+        // and its version reach the watcher first.
+        send_display_command(
+            &mut peer,
+            3,
+            &[4, 0x11, 0, 8, 0x11, 1, 2, 0xc3, 4, 0x82, 0, 8],
+        )
+        .await;
+        let (active, _) = view(
+            wait_for(&mut updates, |state| {
+                matches!(state, SessionState::Live { display: Some(display), .. }
+                if !display.status.locked
+                    && matches!(
+                        display.screen.snapshot(&ScreenLimits::default()).unwrap().cells()[1].content,
+                        PublicContent::Glyph { ch: 'C', .. }
+                    ))
+            })
+            .await,
+        );
+        let q = Interaction::Input(InputAction::Character('Q'));
+        let stale = session.submit(version.clone(), q).unwrap();
+        assert!(matches!(
+            stale.wait().await,
+            CommandOutcome::Refused(InteractionRefusal::StaleDisplay)
+        ));
+        let point = Interaction::Input(InputAction::MoveTo { row: 7, column: 9 });
+        let CommandOutcome::Applied(moved) = session.submit(active, point).unwrap().wait().await
+        else {
+            panic!("continued cursor could not be moved");
+        };
+        assert_eq!(moved.outcome, Some(InputOutcome::Accepted));
+        let CommandOutcome::Applied(typed) =
+            session.submit(moved.next_version, q).unwrap().wait().await
+        else {
+            panic!("continued keystroke was not applied");
+        };
+        assert_eq!(typed.outcome, Some(InputOutcome::Accepted));
+        let enter = Interaction::Input(InputAction::Aid(AidKey::Enter));
+        let CommandOutcome::Applied(sent) = session
+            .submit(typed.next_version, enter)
+            .unwrap()
+            .wait()
+            .await
+        else {
+            panic!("continued input was not sent");
+        };
+        assert!(matches!(sent.aid, AidReceipt::Flushed));
+        let reply = read_display_reply(&mut peer).await;
+        let edited = [0x11, 5, 10, 0xe7, 0, 0xc3, 0, 0xd8];
+        assert_eq!(
+            parse_record(&reply).unwrap().data,
+            [&[8, 11, 0xf1][..], &edited].concat()
+        );
+        let CommandOutcome::Applied(locked) =
+            session.submit(sent.next_version, q).unwrap().wait().await
+        else {
+            panic!("locked keyboard did not report its status");
+        };
+        assert_eq!(
+            locked.outcome,
+            Some(InputOutcome::Ignored(InputBlock::Locked))
+        );
 
         send_display_command(&mut peer, 2, &[4, 2]).await;
         let saved = read_display_reply(&mut peer).await;
@@ -495,12 +560,12 @@ async fn public_continued_fields_preserve_segment_order_and_read_through_restore
         }).await;
         send_display_command(&mut peer, 2, restore).await;
         let (restored, _) = view(wait_for(&mut updates, |state| {
-            matches!(state, SessionState::Live { display: Some(display), .. } if display.screen.fields().len() == 3)
+            matches!(state, SessionState::Live { display: Some(display), .. } if display.screen.fields().len() == 4)
         }).await);
         assert_ne!(restored, version);
         send_display_command(&mut peer, 2, &[4, 0x83]).await;
         let reply = read_display_reply(&mut peer).await;
-        assert_eq!(&parse_record(&reply).unwrap().data[3..], &expected);
+        assert_eq!(&parse_record(&reply).unwrap().data[3..], &edited);
         session.close().await;
     }
 }
