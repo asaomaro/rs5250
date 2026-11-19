@@ -14,6 +14,7 @@ use std::{fmt, time::Duration};
 use ts5250_ebcdic::strict::StrictCodec;
 
 const PHASE: Phase = Phase::Exchange;
+const CPF_DIAGNOSTIC: u16 = 9;
 
 /// Lower-level exchange policy. One absolute duration applies to every complete Print operation.
 #[derive(Clone, Copy, Debug)]
@@ -110,6 +111,10 @@ impl PrintFailure {
     /// Borrow a terminal frame for explicit diagnostics, independently of its higher typed outcome.
     pub fn expose_response(&self) -> Option<&[u8]> {
         self.response.as_ref().map(SecretBytes::expose)
+    }
+
+    fn is_confirmed_refusal(&self) -> bool {
+        matches!(self.kind, PrintFailureKind::HostRefused { .. })
     }
 
     fn input(stage: PrintStage, error: Error) -> Self {
@@ -218,21 +223,8 @@ impl PrintClient {
         let reply = exchange(&mut framed, prepared, limits, deadline).await?;
         let language = if reply.code() == 28 {
             // The ACS server negotiation explicitly permits unavailable NLV.
-            let known_shape = reply
-                .require_code_points(&[wire::CP_ATTRIBUTES])
-                .and_then(|()| {
-                    if reply.code_point(wire::CP_ATTRIBUTES).is_some() {
-                        reply.attributes().map(|_| ())
-                    } else {
-                        Ok(())
-                    }
-                });
-            if let Err(error) = known_shape {
-                return Err(PrintFailure::terminal(
-                    PrintStage::Language,
-                    PrintFailureKind::InvalidResponse(error),
-                    reply,
-                ));
+            if let Err(error) = validate_diagnostic(&reply) {
+                return Err(kind_error(PrintStage::Language, error, reply));
             }
             PrintLanguage::Unavailable
         } else {
@@ -389,7 +381,13 @@ fn kind_error(stage: PrintStage, error: Error, reply: Reply) -> PrintFailure {
     PrintFailure::terminal(stage, PrintFailureKind::InvalidResponse(error), reply)
 }
 
-fn host_error(stage: PrintStage, reply: Reply) -> PrintFailure {
+fn checked_refusal(stage: PrintStage, reply: Reply) -> PrintFailure {
+    if reply.code() > 33 {
+        return unexpected_return_code(stage, reply);
+    }
+    if let Err(error) = validate_diagnostic(&reply) {
+        return kind_error(stage, error, reply);
+    }
     PrintFailure::terminal(
         stage,
         PrintFailureKind::HostRefused {
@@ -397,6 +395,15 @@ fn host_error(stage: PrintStage, reply: Reply) -> PrintFailure {
         },
         reply,
     )
+}
+
+/// A terminal refusal only authorizes reuse after its entire diagnostic has been admitted (spool D2).
+fn validate_diagnostic(reply: &Reply) -> Result<(), Error> {
+    reply.require_code_points(&[wire::CP_ATTRIBUTES])?;
+    if reply.code() == CPF_DIAGNOSTIC || reply.code_point(wire::CP_ATTRIBUTES).is_some() {
+        reply.attributes()?;
+    }
+    Ok(())
 }
 
 fn unexpected_return_code(stage: PrintStage, reply: Reply) -> PrintFailure {
@@ -432,13 +439,8 @@ fn required<T>(
     reply: Reply,
     parse: impl FnOnce(&Reply) -> Result<T, Error>,
 ) -> Result<T, PrintFailure> {
-    let code = reply.code();
-    if code != 0 {
-        return Err(PrintFailure::terminal(
-            stage,
-            PrintFailureKind::HostRefused { return_code: code },
-            reply,
-        ));
+    if reply.code() != 0 {
+        return Err(checked_refusal(stage, reply));
     }
     reply
         .require_code_points(&[wire::CP_ATTRIBUTES])

@@ -3,7 +3,6 @@ use super::*;
 use crate::spool::{RawSpoolAttribute, SpoolId};
 
 const NO_MESSAGE: u16 = 14;
-const CPF_DIAGNOSTIC: u16 = 9;
 const KNOWN_MESSAGE_ATTRIBUTES: [u16; 5] = [
     wire::MESSAGE_ID,
     wire::MESSAGE_TEXT,
@@ -138,11 +137,11 @@ impl PrintClient {
                 Ok(None)
             }
             code if is_spool_refusal(code) => {
-                if let Err(error) = validate_diagnostic(&reply) {
-                    return Err(kind_error(stage, error, reply));
+                let failure = checked_refusal(stage, reply);
+                if failure.is_confirmed_refusal() {
+                    operation.finish(stage, Delivery::ReplyReceived)?;
                 }
-                operation.finish(stage, Delivery::ReplyReceived)?;
-                Err(host_error(stage, reply))
+                Err(failure)
             }
             _ => Err(unexpected_return_code(stage, reply)),
         }
@@ -172,22 +171,27 @@ impl PrintClient {
             Ok(reply) => reply,
             Err(error) => return SpoolMutationOutcome::failed_exchange(error),
         };
-        let code = reply.code();
-        if code != 0
-            && !is_spool_refusal(code)
-            && !(stage == PrintStage::SpoolAnswer && code == NO_MESSAGE)
-        {
-            return SpoolMutationOutcome::Unknown(unexpected_return_code(stage, reply));
-        }
-        if let Err(error) = validate_diagnostic(&reply) {
-            return SpoolMutationOutcome::Unknown(kind_error(stage, error, reply));
-        }
+        let outcome = match reply.code() {
+            0 => {
+                if let Err(error) = validate_diagnostic(&reply) {
+                    return SpoolMutationOutcome::Unknown(kind_error(stage, error, reply));
+                }
+                SpoolMutationOutcome::Acknowledged
+            }
+            code if is_spool_refusal(code)
+                || (stage == PrintStage::SpoolAnswer && code == NO_MESSAGE) =>
+            {
+                let failure = checked_refusal(stage, reply);
+                if !failure.is_confirmed_refusal() {
+                    return SpoolMutationOutcome::Unknown(failure);
+                }
+                SpoolMutationOutcome::Refused(failure)
+            }
+            _ => return SpoolMutationOutcome::Unknown(unexpected_return_code(stage, reply)),
+        };
         // A terminal host disposition remains confirmed if the local socket subsequently retires.
         let _ = operation.finish(stage, Delivery::ReplyReceived);
-        match code {
-            0 => SpoolMutationOutcome::Acknowledged,
-            _ => SpoolMutationOutcome::Refused(host_error(stage, reply)),
-        }
+        outcome
     }
 }
 
@@ -226,15 +230,6 @@ fn parse_message(
         unknown: fields.other_attributes(&KNOWN_MESSAGE_ATTRIBUTES)?,
     };
     Ok((handle, data))
-}
-
-fn validate_diagnostic(reply: &Reply) -> Result<(), Error> {
-    // ACS registers CP8 for answer and delete diagnostics, separate from the terminal code.
-    reply.require_code_points(&[wire::CP_ATTRIBUTES])?;
-    if reply.code() == CPF_DIAGNOSTIC || reply.code_point(wire::CP_ATTRIBUTES).is_some() {
-        reply.attributes()?;
-    }
-    Ok(())
 }
 
 fn is_spool_refusal(code: u16) -> bool {

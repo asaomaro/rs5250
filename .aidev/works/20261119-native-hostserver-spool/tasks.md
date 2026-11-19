@@ -36,3 +36,9 @@
       AC: AC1, AC2, AC3, AC4, AC5
       検証: 閉じた出力と反復中止、両OSの起動と通常回帰、認証ユーザーの完全修飾SCSの受信・EOF・復号・閉鎖を反復し、副作用と実機未確認を記録
       結果: Linux／Windowsネイティブ各929件、失敗・無視0、追加6件。各OSのNode.js無し実機を新規2回、Python契約25件。独立点検0件。
+- [x] T6: 拒否応答の構造・診断をすべてのPrint経路で確認する
+      対象: crates/hostserver/src/client/print.rs、client/print/message.rs、client/print/transfer.rs、固定対向。D2・D3・D4、review R1
+      依存: T1, T2, T3, T4, T5
+      AC: AC2, AC4, AC5
+      検証: 拒否RCとCP族、CPF診断の有無・変位、単独属性と本文・閉鎖・返信・削除、閉鎖の試行と再利用の分離、両OS
+      結果: Linux／Windowsネイティブ各933件、失敗・無視0、追加4件と既存閉鎖試験1件拡張。独立点検0件。

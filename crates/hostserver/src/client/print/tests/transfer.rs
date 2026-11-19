@@ -272,7 +272,7 @@ async fn wire_budget_counts_request_and_reply_and_reserves_one_close() {
 
 #[tokio::test]
 async fn empty_eof_survives_failed_close_on_a_retired_socket() {
-    for mode in 0..3 {
+    for mode in 0..4 {
         let (conn, mut peer) = connected(Service::Print, WireLimits::default()).await;
         let host = async {
             bootstrap(&mut peer).await;
@@ -283,7 +283,7 @@ async fn empty_eof_survives_failed_close_on_a_retired_socket() {
             match mode {
                 0 => close(&mut peer, 7, 3, &[]).await,
                 1 => close(&mut peer, 7, 0, &[(12, HANDLE)]).await,
-                _ => {
+                2 => {
                     assert_eq!(
                         request_for(&mut peer, 7, 1, 5).await,
                         [(12, HANDLE.to_vec())]
@@ -291,6 +291,7 @@ async fn empty_eof_survives_failed_close_on_a_retired_socket() {
                     peer.shutdown().await.unwrap();
                     return;
                 }
+                _ => close(&mut peer, 7, 9, &[(8, &bad_diagnostic())]).await,
             }
             closed(&mut peer).await;
         };
@@ -316,6 +317,11 @@ async fn empty_eof_survives_failed_close_on_a_retired_socket() {
             } else {
                 matches!(result.cleanup(), SpoolCleanup::Unknown(Some(_)))
             });
+            if mode == 3 {
+                assert!(matches!(result.cleanup(), SpoolCleanup::Unknown(Some(e))
+                    if matches!(e.kind(), PrintFailureKind::InvalidResponse(_))
+                    && e.delivery() == Delivery::ReplyReceived));
+            }
             assert!(print.metadata().is_none());
         };
         tokio::join!(call, host);
@@ -508,6 +514,148 @@ async fn read_terminal_bit_cannot_mask_an_additional_reply_flag() {
             if e.delivery() == Delivery::PossiblySent));
         assert!(matches!(result.cleanup(), SpoolCleanup::Unknown(None)));
         assert!(result.body().is_empty());
+        assert!(print.metadata().is_none());
+    };
+    tokio::join!(call, host);
+}
+
+fn bad_diagnostic() -> Vec<u8> {
+    let mut reply = values(&[(147, 5, &encode_text("CPF0001"))]);
+    reply[12..16].copy_from_slice(&5_u32.to_be_bytes());
+    reply
+}
+
+#[tokio::test]
+async fn standalone_refusal_requires_valid_diagnostic_before_a_socket_can_return() {
+    let diagnostic = values(&[(147, 5, &encode_text("CPF0001"))]);
+    let malformed = bad_diagnostic();
+    for (rc, cps, confirmed) in [
+        (3, vec![], true),
+        (9, vec![(8, diagnostic.as_slice())], true),
+        (9, vec![], false),
+        (9, vec![(8, malformed.as_slice())], false),
+        (3, vec![(9, &[1][..])], false),
+    ] {
+        let (conn, mut peer) = connected(Service::Print, WireLimits::default()).await;
+        let host = async {
+            bootstrap(&mut peer).await;
+            request_for(&mut peer, 4, 1, 15).await;
+            spool_reply(&mut peer, 4, 15, rc, &cps).await;
+            if confirmed {
+                attrs(&mut peer, 5, &scs_attributes()).await;
+            }
+            closed(&mut peer).await;
+        };
+        let call = async {
+            let mut print = PrintClient::open(conn, PrintOptions::default())
+                .await
+                .unwrap();
+            let failure = print.retrieve_spool_attributes(&id()).await.unwrap_err();
+            assert_eq!(failure.delivery(), Delivery::ReplyReceived);
+            assert!(failure.expose_response().is_some());
+            if confirmed {
+                assert!(
+                    matches!(failure.kind(), PrintFailureKind::HostRefused { return_code } if return_code == rc)
+                );
+                assert!(print.retrieve_spool_attributes(&id()).await.is_ok());
+                print.close().await.unwrap();
+            } else {
+                assert!(matches!(
+                    failure.kind(),
+                    PrintFailureKind::InvalidResponse(_)
+                ));
+                assert!(print.metadata().is_none());
+                let next = print.retrieve_spool_attributes(&id()).await.unwrap_err();
+                assert_eq!(next.delivery(), Delivery::NotSent);
+            }
+        };
+        tokio::join!(call, host);
+    }
+}
+
+#[tokio::test]
+async fn malformed_read_refusal_allows_one_known_handle_close_but_retires_socket() {
+    let (conn, mut peer) = connected(Service::Print, WireLimits::default()).await;
+    let host = async {
+        bootstrap(&mut peer).await;
+        open(&mut peer, 4).await;
+        attrs(&mut peer, 5, &scs_attributes()).await;
+        read(&mut peer, 6, 8).await;
+        spool_reply(&mut peer, 6, 3, 0, &[(9, &[0xc1])]).await;
+        read(&mut peer, 7, 8).await;
+        spool_reply(&mut peer, 7, 3, 9, &[(8, &bad_diagnostic())]).await;
+        close(&mut peer, 8, 0, &[]).await;
+        closed(&mut peer).await;
+    };
+    let call = async {
+        let mut print = PrintClient::open(conn, PrintOptions::default())
+            .await
+            .unwrap();
+        let outcome = print
+            .read_spooled_file(&id(), SpoolReadOptions::new(64, 8, 8).unwrap())
+            .await;
+        assert_eq!(outcome.body(), &[0xc1]);
+        assert!(matches!(outcome.end(), SpoolTransferEnd::Failed(e)
+            if e.delivery() == Delivery::ReplyReceived
+            && matches!(e.kind(), PrintFailureKind::InvalidResponse(_))));
+        assert!(matches!(outcome.cleanup(), SpoolCleanup::Acknowledged));
+        assert!(print.metadata().is_none());
+    };
+    tokio::join!(call, host);
+}
+
+#[tokio::test]
+async fn refusal_cannot_treat_an_unsolicited_open_handle_as_confirmed() {
+    let (conn, mut peer) = connected(Service::Print, WireLimits::default()).await;
+    let host = async {
+        bootstrap(&mut peer).await;
+        request_for(&mut peer, 4, 1, 2).await;
+        spool_reply(&mut peer, 4, 2, 3, &[(12, HANDLE)]).await;
+        closed(&mut peer).await;
+    };
+    let call = async {
+        let mut print = PrintClient::open(conn, PrintOptions::default())
+            .await
+            .unwrap();
+        let outcome = print
+            .read_spooled_file(&id(), SpoolReadOptions::default())
+            .await;
+        assert!(matches!(outcome.end(), SpoolTransferEnd::Failed(e)
+            if e.stage() == PrintStage::SpoolOpen
+            && matches!(e.kind(), PrintFailureKind::InvalidResponse(_))));
+        assert!(matches!(outcome.cleanup(), SpoolCleanup::Unknown(None)));
+        assert!(print.metadata().is_none());
+    };
+    tokio::join!(call, host);
+}
+
+#[tokio::test]
+async fn over_budget_attributes_can_close_the_handle_without_reusing_an_unchecked_socket() {
+    let (conn, mut peer) = connected(Service::Print, WireLimits::default()).await;
+    let host = async {
+        bootstrap(&mut peer).await;
+        open(&mut peer, 4).await;
+        request_for(&mut peer, 5, 1, 15).await;
+        spool_reply(&mut peer, 5, 15, 3, &[(9, &[1])]).await;
+        close(&mut peer, 6, 0, &[]).await;
+        closed(&mut peer).await;
+    };
+    let call = async {
+        let mut print = PrintClient::open(conn, PrintOptions::default())
+            .await
+            .unwrap();
+        let untransformed = values(&[(184, 5, &encode_text("*YES"))]);
+        let open_request = 32 + 12 + fixture_identity().len() + untransformed.len();
+        let open_reply = 32 + 6 + HANDLE.len();
+        let attr_request = 32 + 12 + fixture_identity().len() + 10;
+        let options = SpoolReadOptions::default()
+            .with_wire_bytes(open_request + open_reply + attr_request)
+            .unwrap();
+        let result = print.read_spooled_file(&id(), options).await;
+        assert!(matches!(result.end(), SpoolTransferEnd::Failed(e)
+            if matches!(e.kind(), PrintFailureKind::WorkLimit)
+            && e.stage() == PrintStage::SpoolAttributes && e.delivery() == Delivery::ReplyReceived));
+        assert!(matches!(result.cleanup(), SpoolCleanup::Acknowledged));
         assert!(print.metadata().is_none());
     };
     tokio::join!(call, host);

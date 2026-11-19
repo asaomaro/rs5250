@@ -104,12 +104,8 @@ impl PrintClient {
             .map_err(|error| PrintFailure::input(stage, error))?;
         let mut operation = self.lease(deadline, stage)?;
         let reply = operation.exchange(request).await?;
-        if reply.code() > 33 {
-            return Err(unexpected_return_code(stage, reply));
-        }
         let result = parse_attributes(reply, codec);
-        if matches!(&result, Err(failure) if matches!(failure.kind(), PrintFailureKind::InvalidResponse(_)))
-        {
+        if matches!(&result, Err(failure) if !failure.is_confirmed_refusal()) {
             return result;
         }
         let finished = operation.finish(stage, Delivery::ReplyReceived);
@@ -151,6 +147,7 @@ struct TransferProgress {
     attributes: Option<SpoolAttributes>,
     body: Zeroizing<Vec<u8>>,
     options: SpoolReadOptions,
+    reply_over_budget: bool,
 }
 
 fn parse_attributes(reply: Reply, codec: StrictCodec) -> Result<SpoolAttributes, PrintFailure> {
@@ -184,6 +181,7 @@ impl PrintOperation<'_> {
             attributes: None,
             body: Zeroizing::new(Vec::new()),
             options,
+            reply_over_budget: false,
         };
         let mut handle = None;
         let completion = match self
@@ -222,6 +220,7 @@ impl PrintOperation<'_> {
         // A verified handle still gets one close after an invalid payload on a correlated envelope.
         if let Some((stage, delivery)) = returned
             && !invalid_response
+            && !progress.reply_over_budget
         {
             // A late return to the caller can retire the socket without revoking confirmed EOF.
             let _ = self.finish(stage, delivery);
@@ -242,11 +241,8 @@ impl PrintOperation<'_> {
     ) -> Result<(), PrintFailure> {
         let stage = PrintStage::SpoolOpen;
         let (reply, within_budget) = self.spool_exchange(open, remaining).await?;
-        if reply.code() > 33 {
-            return Err(unexpected_return_code(stage, reply));
-        }
         if reply.code() != 0 {
-            return Err(host_error(stage, reply));
+            return Err(checked_refusal(stage, reply));
         }
         *handle = match wire::SpoolHandle::from_reply(&reply) {
             Ok(handle) => Some(handle),
@@ -268,6 +264,7 @@ impl PrintOperation<'_> {
         let (reply, within_budget) = self.spool_exchange(attrs, &mut progress.remaining).await?;
         let stage = PrintStage::SpoolAttributes;
         let reply = self.require_known_read_code(stage, reply)?;
+        progress.reply_over_budget = !within_budget;
         progress.attributes = Some(parse_attributes(
             ensure_budget(stage, reply, within_budget)?,
             codec,
@@ -287,6 +284,7 @@ impl PrintOperation<'_> {
                 .spool_exchange(request, &mut progress.remaining)
                 .await?;
             let reply = self.require_known_read_code(stage, reply)?;
+            progress.reply_over_budget = !within_budget;
             let reply = ensure_budget(stage, reply, within_budget)?;
             if reply.code() == 19 {
                 let parsed = reply.require_code_points(&[]);
@@ -296,7 +294,7 @@ impl PrintOperation<'_> {
                 return self.check_deadline(stage, Delivery::ReplyReceived);
             }
             if !matches!(reply.code(), 0 | 18) {
-                return Err(host_error(stage, reply));
+                return Err(checked_refusal(stage, reply));
             }
             let parsed = (|| {
                 reply.require_code_points(&[wire::CP_DATA])?;
@@ -386,8 +384,14 @@ impl PrintOperation<'_> {
                 Ok(()) => SpoolCleanup::Acknowledged,
                 Err(error) => SpoolCleanup::Unknown(Some(kind_error(stage, error, reply))),
             },
-            1..=33 => SpoolCleanup::Failed(host_error(stage, reply)),
-            _ => SpoolCleanup::Unknown(Some(unexpected_return_code(stage, reply))),
+            _ => {
+                let failure = checked_refusal(stage, reply);
+                if failure.is_confirmed_refusal() {
+                    SpoolCleanup::Failed(failure)
+                } else {
+                    SpoolCleanup::Unknown(Some(failure))
+                }
+            }
         }
     }
 }
