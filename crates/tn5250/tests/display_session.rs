@@ -259,6 +259,37 @@ async fn public_choice_actions_read_and_restore_the_display_that_exposed_the_ind
     session.close().await;
 }
 
+#[tokio::test]
+async fn public_scrollbar_click_uses_the_generation_that_exposed_the_bar() {
+    let (mut session, mut peer) = open(options()).await;
+    negotiate(&mut peer).await;
+    let (old, _) = ready(&session).await;
+    send_display_command(
+        &mut peer,
+        3,
+        &[
+            4, 0x11, 0, 8, 0x11, 5, 10, 0x15, 0, 15, 0xd9, 0x53, 0, 0, 0, 0, 1, 0x2c, 0, 0, 0, 100,
+            8,
+        ],
+    )
+    .await;
+    let (version, _) = view(wait_for(&mut session.subscribe(), |state| {
+        matches!(state, SessionState::Live { display: Some(display), .. } if display.screen.scrollbars().len() == 1)
+    }).await);
+    let click = Interaction::Input(InputAction::ScrollbarClick { bar: 0, offset: 3 });
+    let stale = session.submit(old, click).unwrap();
+    assert!(matches!(
+        time::timeout(IO_TIMEOUT, stale.wait()).await.unwrap(),
+        CommandOutcome::Refused(InteractionRefusal::StaleDisplay)
+    ));
+    let current = session.submit(version, click).unwrap();
+    assert!(matches!(
+        time::timeout(IO_TIMEOUT, current.wait()).await.unwrap(),
+        CommandOutcome::Applied(_)
+    ));
+    session.close().await;
+}
+
 async fn closed(updates: &mut SessionUpdates) -> SessionEnd {
     let SessionState::Closed(end) =
         wait_for(updates, |state| matches!(state, SessionState::Closed(_))).await

@@ -24,6 +24,7 @@ fn editing(action: A) -> bool {
         A::Character(_)
             | A::Choose { .. }
             | A::SelectionScroll { .. }
+            | A::ScrollbarClick { .. }
             | A::Key(
                 K::Backspace
                     | K::Delete
@@ -326,7 +327,7 @@ impl DisplayState {
                             )?,
                             true,
                         ),
-                        A::Choose { .. } | A::SelectionScroll { .. } => {
+                        A::Choose { .. } | A::SelectionScroll { .. } | A::ScrollbarClick { .. } => {
                             return Err(DisplayError::InvalidFrame);
                         }
                         A::Key(K::ToggleInsert) => {

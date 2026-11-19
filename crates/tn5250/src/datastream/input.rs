@@ -23,6 +23,11 @@ pub enum InputAction {
         field: usize,
         row: usize,
     },
+    /// The bar indexes the versioned standalone list. Offset is relative to its physical axis.
+    ScrollbarClick {
+        bar: usize,
+        offset: usize,
+    },
 }
 impl std::fmt::Debug for InputAction {
     /// Characters are secret input even before acceptance.
@@ -50,6 +55,11 @@ impl std::fmt::Debug for InputAction {
                 .debug_struct("SelectionScroll")
                 .field("field", field)
                 .field("row", row)
+                .finish(),
+            Self::ScrollbarClick { bar, offset } => f
+                .debug_struct("ScrollbarClick")
+                .field("bar", bar)
+                .field("offset", offset)
                 .finish(),
         }
     }

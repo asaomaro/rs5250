@@ -11,3 +11,7 @@ LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各547
 ## T3
 
 LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各549件、失敗とignored 0。LinuxのClippyも成功した。標準欄・独立バー・選択親・専用付属バーの全欄・変更READ、4バイトの負の量、定義順とSBAを照合した。独立と付属専用のMDTは全件解除と非バイパス解除を区別し、量は維持する。専用付属MDTの条件を外す変異で回帰試験が失敗し、復元後に成功した。
+
+## T4
+
+LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各552件、失敗とignored 0。LinuxのClippyも成功した。F3の縦横、両矢印とページ、つまみ、端、0x40のカーソル移動有無、施錠と必須入力、版付き公開クリックを確認した。横方向はD9/DAを既存AID経路で処理した。左方向を縦AIDに戻す変異で回帰試験が失敗し、復元後に成功した。

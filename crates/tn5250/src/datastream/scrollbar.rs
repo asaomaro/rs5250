@@ -249,6 +249,63 @@ pub(super) fn remove(
     Ok(None)
 }
 
+/// Resolve the active click cells from the bar's flat paint extent. Wrapping paint can have no
+/// corresponding hit cell where ACS's column tests exclude the wrapped positions (F3/F9).
+pub(in crate::datastream) fn click_cell(
+    bar: ScreenScrollbar,
+    offset: usize,
+    pitch: usize,
+) -> Option<usize> {
+    let span = usize::from(bar.span);
+    if offset >= span {
+        return None;
+    }
+    match bar.axis {
+        ScrollbarAxis::Vertical if bar.origin % pitch + 1 < pitch => {
+            Some(bar.origin + offset * pitch + 1)
+        }
+        ScrollbarAxis::Horizontal
+            if (1..span - 1).contains(&offset) && bar.origin % pitch + offset < pitch =>
+        {
+            Some(bar.origin + offset)
+        }
+        _ => None,
+    }
+}
+
+pub(in crate::datastream) struct ScrollStep {
+    pub(in crate::datastream) aid: u8,
+    pub(in crate::datastream) amount: u32,
+}
+
+pub(in crate::datastream) fn click(bar: ScreenScrollbar, offset: usize) -> Option<ScrollStep> {
+    let span = usize::from(bar.span);
+    let horizontal = bar.axis == ScrollbarAxis::Horizontal;
+    let start = usize::from(bar.thumb_offset) - usize::from(horizontal);
+    let end = start + usize::from(bar.thumb_length);
+    let first_arrow = usize::from(horizontal);
+    let last_arrow = span - 1 - usize::from(horizontal);
+    let (forward, amount) = if offset == first_arrow {
+        (bar.first != 0).then_some((false, 1))?
+    } else if offset == last_arrow {
+        let visible = u32::from(bar.span) - 2 * u32::from(horizontal);
+        (bar.first + visible < bar.total).then_some((true, 1))?
+    } else if offset < start {
+        (false, u32::from(bar.span))
+    } else if offset >= end + usize::from(horizontal) {
+        (true, u32::from(bar.span))
+    } else {
+        return None;
+    };
+    let aid = match (bar.axis, forward) {
+        (ScrollbarAxis::Vertical, false) => crate::protocol::constants::aid::PAGE_UP,
+        (ScrollbarAxis::Vertical, true) => crate::protocol::constants::aid::PAGE_DOWN,
+        (ScrollbarAxis::Horizontal, false) => 0xd9,
+        (ScrollbarAxis::Horizontal, true) => 0xda,
+    };
+    Some(ScrollStep { aid, amount })
+}
+
 fn draw(
     frame: &mut Frame,
     bar: ScreenScrollbar,

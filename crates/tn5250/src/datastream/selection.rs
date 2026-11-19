@@ -2269,4 +2269,126 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn click_scrollbar_uses_measured_aid_amount_and_cursor_rules() {
+        use crate::datastream::input::InputAction;
+        const VERTICAL: &[(usize, u8, u8)] = &[
+            (0, 0xf4, 1),
+            (1, 0xf4, 8),
+            (3, 0, 0),
+            (4, 0xf5, 8),
+            (7, 0xf5, 1),
+        ];
+        const HORIZONTAL: &[(usize, u8, u8)] = &[
+            (0, 0, 0),
+            (1, 0xd9, 1),
+            (2, 0, 0),
+            (4, 0xda, 8),
+            (6, 0xda, 1),
+        ];
+        for (ccsid, row, col) in [(37, 5, 10), (939, 8, 14)] {
+            for (direction, clicks) in [(0, VERTICAL), (0x80, HORIZONTAL)] {
+                for cursor_flag in [0, 0x40] {
+                    for &(offset, aid, amount) in clicks {
+                        let mut state = state();
+                        state.config.ccsid = ccsid;
+                        apply(&mut state, &[4, 0x40]).unwrap();
+                        order(
+                            &mut state,
+                            row,
+                            col,
+                            0x53,
+                            &[direction | cursor_flag, 0, 0, 0, 1, 0x2c, 0, 0, 0, 100, 8],
+                        )
+                        .unwrap();
+                        apply(&mut state, &[4, 0x11, 0, 8, 4, 0x52, 0, 8]).unwrap();
+                        state.frame.controls.cursor = 2;
+                        let result = state
+                            .input(InputAction::ScrollbarClick { bar: 0, offset })
+                            .unwrap();
+                        let expected_cursor = if cursor_flag == 0 || (direction != 0 && offset == 0)
+                        {
+                            [1, 3]
+                        } else if direction == 0 {
+                            [row + offset as u8, col + 1]
+                        } else {
+                            [row, col + offset as u8]
+                        };
+                        let bar = &state.frame.selections.scrollbars[0];
+                        assert_eq!(bar.mdt, aid != 0);
+                        assert_eq!(bar.increment, u32::from(amount));
+                        let cursor = state.frame.controls.cursor;
+                        assert_eq!(
+                            [cursor / 80 + 1, cursor % 80 + 1],
+                            expected_cursor.map(usize::from)
+                        );
+                        if aid == 0 {
+                            assert!(result.applied.effects.is_empty());
+                        } else {
+                            assert_eq!(
+                                logical_reply(&result.applied),
+                                [
+                                    expected_cursor[0],
+                                    expected_cursor[1],
+                                    aid,
+                                    0x11,
+                                    row,
+                                    col + 1,
+                                    0,
+                                    0,
+                                    0,
+                                    amount,
+                                ]
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn standalone_click_checks_locked_and_end_cells_without_marking_mdt() {
+        use crate::datastream::input::{InputAction, InputBlock, InputOutcome, InputRejection};
+        let mut state = state();
+        apply(&mut state, &[4, 0x40]).unwrap();
+        order(
+            &mut state,
+            5,
+            10,
+            0x53,
+            &[0, 0, 0, 0, 1, 0x2c, 0, 0, 0, 0, 8],
+        )
+        .unwrap();
+        let action = |offset| InputAction::ScrollbarClick { bar: 0, offset };
+        assert!(matches!(
+            state.input(action(8)),
+            Err(DisplayError::InvalidAddress { .. })
+        ));
+        assert_eq!(
+            state.input(action(7)).unwrap().outcome,
+            InputOutcome::Ignored(InputBlock::Locked)
+        );
+        apply(&mut state, &[4, 0x11, 0, 8, 4, 0x52, 0, 8]).unwrap();
+        let up = state.input(action(0)).unwrap();
+        assert!(up.applied.effects.is_empty());
+        assert!(!state.frame.selections.scrollbars[0].mdt);
+
+        apply(
+            &mut state,
+            &[
+                4, 0x11, 0, 8, 0x11, 1, 2, 0x1d, 0x48, 0x07, 0x20, 0, 3, 0xc1,
+            ],
+        )
+        .unwrap();
+        let required = state.frame.fields[0].spec.start;
+        state.frame.controls.cursor = required;
+        let result = state.input(action(7)).unwrap();
+        assert_eq!(
+            result.outcome,
+            InputOutcome::Rejected(InputRejection::Operator(20))
+        );
+        assert_eq!(state.frame.controls.cursor, required);
+        assert!(!state.frame.selections.scrollbars[0].mdt);
+    }
 }

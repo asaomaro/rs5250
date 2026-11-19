@@ -8,6 +8,7 @@ use crate::{
         error::DisplayError,
         frame::Frame,
         limits::Ledger,
+        scrollbar,
         selection::{ChoiceKeys, SelectionField, command_keys, paint::thumb, redraw},
         text,
         transaction::{HostFormat, Transaction},
@@ -15,6 +16,7 @@ use crate::{
     protocol::constants::aid,
     screen::{
         error::ScreenResource as R,
+        scrollbar::{ScreenScrollbar, ScrollbarAxis},
         selection::{ScreenChoice, SelectionFocus, SelectionKind},
     },
 };
@@ -54,6 +56,13 @@ pub(super) fn validate(frame: &Frame, action: A) -> Result<(), DisplayError> {
         A::SelectionScroll { field, row } => visible_field(frame, field)
             .and_then(|(_, field)| field.registered_scrollbar())
             .filter(|bar| row < usize::from(bar.rows))
+            .map(|_| ())
+            .ok_or_else(invalid),
+        A::ScrollbarClick { bar, offset } => frame
+            .selections
+            .scrollbars
+            .get(bar)
+            .filter(|bar| offset < usize::from(bar.view.span))
             .map(|_| ())
             .ok_or_else(invalid),
         _ => Ok(()),
@@ -232,25 +241,51 @@ fn spin(trial: &mut Transaction, field: usize, row: usize) -> Result<Outcome, Di
         .charge(R::Work, trial.frame.selections.fields.len())?;
     let (index, owner) = visible_field(&trial.frame, field).ok_or_else(invalid)?;
     let bar = owner.registered_scrollbar().ok_or_else(invalid)?;
-    let rows = usize::from(bar.rows);
-    let (start, height) = thumb(bar);
-    let step = match row {
-        0 if bar.rows_above != 0 => Some((AidKey::PageUp, 1)),
-        0 => None,
-        bottom if bottom == rows - 1 && bar.rows_above + u32::from(bar.rows) < bar.total_rows => {
-            Some((AidKey::PageDown, 1))
-        }
-        bottom if bottom == rows - 1 => None,
-        above if above < start => Some((AidKey::PageUp, u32::from(bar.rows))),
-        below if below >= start + height => Some((AidKey::PageDown, u32::from(bar.rows))),
-        _ => None,
+    let (start, length) = thumb(bar);
+    let view = ScreenScrollbar {
+        origin: bar.origin,
+        axis: ScrollbarAxis::Vertical,
+        span: bar.rows,
+        total: bar.total_rows,
+        first: bar.rows_above,
+        thumb_offset: start as u8,
+        thumb_length: length as u8,
+        moves_cursor: false,
     };
-    if let Some((key, increment)) = step {
+    if let Some(step) = scrollbar::click(view, row) {
         let field = &mut trial.frame.selections.fields[index];
-        field.scroll_increment = increment;
+        field.scroll_increment = step.amount;
         field.mdt = true;
         trial.frame.controls.master_mdt = true;
-        Ok(Outcome::Aid(key))
+        Ok(Outcome::HostAid(step.aid))
+    } else {
+        Ok(ACCEPTED)
+    }
+}
+
+fn click_bar(
+    trial: &mut Transaction,
+    index: usize,
+    offset: usize,
+) -> Result<Outcome, DisplayError> {
+    let bar = trial.frame.selections.scrollbars[index].view;
+    let Some(at) = scrollbar::click_cell(bar, offset, trial.frame.geometry.cols()) else {
+        return Ok(ACCEPTED);
+    };
+    let old = trial.frame.controls.cursor;
+    let moved = navigation::selection_move(&mut trial.frame, K::Tab, at, &mut trial.ledger)?;
+    if !matches!(moved, Outcome::Accepted { .. }) {
+        return Ok(moved);
+    }
+    if !bar.moves_cursor {
+        trial.frame.controls.cursor = old;
+    }
+    if let Some(step) = scrollbar::click(bar, offset) {
+        let target = &mut trial.frame.selections.scrollbars[index];
+        target.mdt = true;
+        target.increment = step.amount;
+        trial.frame.controls.master_mdt = true;
+        Ok(Outcome::HostAid(step.aid))
     } else {
         Ok(ACCEPTED)
     }
@@ -401,9 +436,11 @@ pub(super) fn dispatch(
     config: DisplayConfig,
 ) -> Result<Option<Outcome>, DisplayError> {
     if trial.aux.sysreq.is_some() {
-        return Ok(
-            matches!(action, A::Choose { .. } | A::SelectionScroll { .. }).then_some(ACCEPTED),
-        );
+        return Ok(matches!(
+            action,
+            A::Choose { .. } | A::SelectionScroll { .. } | A::ScrollbarClick { .. }
+        )
+        .then_some(ACCEPTED));
     }
     let cursor = trial.frame.controls.cursor;
     let ccsid = config.ccsid;
@@ -453,6 +490,7 @@ pub(super) fn dispatch(
             };
         }
         A::SelectionScroll { field, row } => return spin(trial, field, row).map(Some),
+        A::ScrollbarClick { bar, offset } => return click_bar(trial, bar, offset).map(Some),
         A::Key(K::Left | K::Right | K::Up | K::Down | K::Tab | K::BackTab | K::Delete)
         | A::Character(_)
         | A::Aid(AidKey::Enter) => focus_at(&trial.frame, cursor, &mut trial.ledger)?,
