@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "source": "ACS DS5250P/PSNVT5250P",
+  "jar_sha256": "0db33353452885e019718f5535fe58ba3030a1e3dc65755fd1ccedc56b3b07e6",
+  "routes": [
+    "processPassthru with equivalent header and payload",
+    "tokenizeData with complete synthetic GDS"
+  ],
+  "fresh_processes": 2,
+  "physical_printer_opened": false,
+  "network": false,
+  "primed_status": "synthetic successful data acceptance",
+  "matching": true,
+  "evidence": {
+    "initial": "none",
+    "primed": "000a12a0010204000001ffef",
+    "clear": "000a12a0010204000002ffef",
+    "clear_closed": true,
+    "termination": "000a12a0010204000002ffef",
+    "termination_preserved_job": true,
+    "eoj_empty": "000a12a0010204000002ffef",
+    "empty_closed": true,
+    "eoj_zero": "000a12a0010204000002ffef",
+    "zero_closed": true,
+    "non_exact": "000a12a0010204000002ffef",
+    "non_exact_staged": true
+  },
+  "startup_additional_processes": 5,
+  "startup_ready": {
+    "no_diagnostic": true,
+    "I901": true,
+    "I902": true,
+    "I906": false,
+    "8902": false
+  },
+  "startup_fixed_diagnostic_offset": 16,
+  "startup_header_widths_tested": [
+    4,
+    5,
+    6,
+    10
+  ]
+}
