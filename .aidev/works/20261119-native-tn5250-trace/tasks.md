@@ -16,7 +16,7 @@
       依存: T1
       AC: AC1, AC2, AC4
       検証: 合成streamとローカルTCP/TLSで、読取りの保留、未開始、write保留・取消、flush成功、終端と順序
-- [ ] T3: 有界な入力、応答の照合と終了を持つ合成streamを作る
+- [x] T3: 有界な入力、応答の照合と終了を持つ合成streamを作る
       対象: `crates/tn5250/src/session/{mod,replay,transport}.rs` と再生単体試験
       依存: T2
       AC: AC3, AC4

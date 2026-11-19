@@ -18,6 +18,7 @@ use tokio::{
 use tokio_rustls::TlsConnector;
 use ts5250_base::native_dns::{DnsError, PreparedDns, valid_ascii_dns_name};
 
+use super::replay::{ReplayReader, ReplayScript};
 use super::trace::{Recorder, TraceCapture, TraceEnd, TraceKind, TraceWriteOutcome};
 
 /// The stage where a connection stopped, independent of the address or OS message.
@@ -270,11 +271,7 @@ impl TransportConfig {
     ) -> Result<Transport, TransportError> {
         let mut recorder = capture.start();
         match self.open(deadline).await {
-            Ok(mut transport) => {
-                recorder.record(TraceKind::Opened);
-                transport.trace = Some(recorder);
-                Ok(transport)
-            }
+            Ok(transport) => Ok(transport.with_trace(recorder)),
             Err(error) => {
                 recorder.end(TraceEnd::Failed(error));
                 Err(error)
@@ -376,6 +373,29 @@ pub struct Transport {
     trace: Option<Recorder>,
 }
 impl Transport {
+    /// Open a transport from a validated, in-memory script in a Tokio runtime with timers.
+    pub fn open_replay(
+        script: ReplayScript,
+        capture: Option<TraceCapture>,
+    ) -> (Self, ReplayReader) {
+        let (stream, reader) = script.start();
+        let transport = Self {
+            stream: Some(Box::new(stream)),
+            trace: None,
+        };
+        let transport = match capture {
+            Some(capture) => transport.with_trace(capture.start()),
+            None => transport,
+        };
+        (transport, reader)
+    }
+
+    fn with_trace(mut self, recorder: Recorder) -> Self {
+        recorder.record(TraceKind::Opened);
+        self.trace = Some(recorder);
+        self
+    }
+
     #[cfg(test)]
     pub(crate) fn test_stream(stream: tokio::io::DuplexStream) -> Self {
         Self {

@@ -4,5 +4,6 @@ pub mod client;
 pub mod config;
 pub mod conversation;
 pub mod interaction;
+pub mod replay;
 pub mod trace;
 pub mod transport;

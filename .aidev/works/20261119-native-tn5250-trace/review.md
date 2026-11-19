@@ -21,3 +21,10 @@ CHECK: ok
 FINDINGS: 0
 
 受信待機・期限を過ぎた未送信・途中writeの取消、送信結果と終端が一致し、既存のtransport失敗を保持することを確認しました。
+
+### T3 R1
+
+CHECK: ok
+FINDINGS: 0
+
+合成データの予算と専有、観測値と最初の結果の保持、EOFとshutdown、異常注入の到達条件を照合しました。
