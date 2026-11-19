@@ -11,8 +11,11 @@ use super::{
 };
 use crate::{
     screen::{
-        attributes::DisplayAttribute, error::ScreenResource as R, field::Ffw, geometry::Geometry,
-        grid::GridCell,
+        attributes::DisplayAttribute,
+        error::ScreenResource as R,
+        field::Ffw,
+        geometry::Geometry,
+        grid::{GRID_PLACEMENTS, GridCell},
     },
     terminal_type::ScreenSize,
 };
@@ -91,7 +94,9 @@ impl SavedMessage {
         let owners = visible.get(first_owner..end).unwrap_or_default();
         ledger.screen.charge(
             R::Work,
-            limits.screen.checked_product(R::Work, owners.len(), 8)?,
+            limits
+                .screen
+                .checked_product(R::Work, owners.len(), 2 * GRID_PLACEMENTS.len())?,
         )?;
         let entries = owners.iter().enumerate().filter_map(|(offset, cell)| {
             let owner = first_owner + offset;

@@ -28,8 +28,8 @@ impl Default for DisplayLimits {
             max_saved_bytes: 60000,
             max_reply_bytes: 65535,
             max_retained_bytes: 2 * 1024 * 1024,
-            // A suspended 27x132 Sysreq keeps one cumulative ledger through 130 inputs (native-display-input D50).
-            max_working_bytes: 32 * 1024 * 1024,
+            // The cumulative ledger covers 130 alternate SysReq inputs with both saved and visible grids (grid snapshot D6).
+            max_working_bytes: 64 * 1024 * 1024,
         }
     }
 }

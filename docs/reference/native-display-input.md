@@ -82,7 +82,7 @@ current入力表・snapshot・Detachedに実在するnonDisplay宣言をactive�
 
 native保存はcurrent-only v2で、旧version reader、互換adapter、自動rewrite、初回移行を持ちません。保存する欄はcurrent入力表で、Sysreq modeやHostFormatの参照状態そのものを保存しません。masterはcurrent OR saved OR通常startの復元modified欄でmergeし、start0の利用者変更は保存masterで保持します。復元先の実physicalに依存するmetadataもあるため、self-saveを任意のfresh stateへ運べるportable形式と呼びません。未訪問tailを要求する復元は拒否します。
 
-`DisplayLimits.max_working_bytes` の既定は**32 MiB**です。27×132の通常130文字上書き・Enter・待機WTD再開を、同じ累積Ledgerで完了できるようにした上限です（D50）。drop後も同じ処理区間のWorkingを返さず、明示0/小上限も有効です。RSSや最大同時常駐量が32 MiBという意味ではなく、任意回数の操作成功も保証しません。Retained既定2 MiB、shared Work既定8,388,608、完全reply既定65,535byte（header込み）は別資源です。
+`DisplayLimits.max_working_bytes` の既定は**64 MiB**です。27×132の罫線付きの通常130文字上書き・Enter・待機WTD再開を、同じ累積Ledgerで完了できるようにした上限です（入力work D50と罫線保存work D6）。drop後も同じ処理区間のWorkingを返さず、明示0/小上限も有効です。RSSや最大同時常駐量が64 MiBという意味ではなく、任意回数の操作成功も保証しません。Retained既定2 MiB、shared Work既定8,388,608、完全reply既定65,535byte（header込み）は別資源です。
 
 ## 検証用display_probe
 

@@ -26,8 +26,8 @@
       依存: T2, T3
       AC: AC2, AC3, AC4
       検証: WECの状態、同一レコード先行WTD、内部のネット復帰、元の範囲だけ変更し次のホスト入力で再合成
-- [ ] T5: SysReqの一時面と解除を結線し、受信再開を維持する
-      対象: `crates/tn5250/src/datastream/input/sysreq.rs`、`datastream/{frame,apply,transaction,error}.rs`、`datastream/grid/tests.rs` と `tests/display_session.rs`
+- [x] T5: SysReqの一時面と解除を結線し、受信再開を維持する
+      対象: `crates/tn5250/src/datastream/{input/sysreq.rs,frame.rs,transaction.rs,control.rs,error.rs,limits.rs,grid/tests.rs,saved/grid.rs,saved/grid/tests.rs}`、`src/screen/grid.rs`、`tests/{display_foundation,display_session}.rs`、表示の参照文書
       依存: T3, T4
       AC: AC1, AC2, AC3, AC4
       検証: 入力範囲の可視辺、Reset・Enter、単独解除と保留再開、ネット復帰の入れ子、現在と退避の予算

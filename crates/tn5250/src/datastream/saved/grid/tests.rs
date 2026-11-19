@@ -1,6 +1,7 @@
 use super::*;
 use crate::{
     datastream::{DisplayConfig, DisplayState, saved},
+    screen::grid::GridDirection,
     terminal_type::ScreenSize,
 };
 
@@ -226,6 +227,37 @@ fn visible_runs_must_belong_to_the_saved_presentation_area() {
     let len = bytes.len();
     set_total(&mut bytes, len);
     assert!(matches!(plan(&baseline, &bytes), Err(INVALID)));
+}
+
+#[test]
+fn former_outer_edge_keeps_its_presented_cell_through_partial_save_and_restore() {
+    let mut original = state();
+    let side = GridDirection::Right;
+    let owner = 131;
+    let mut visible = GridPlane::new(original.frame.geometry.len());
+    visible.present_stroke(owner, side, Some(STYLE_B), true);
+    insert_planes(&mut original, GridPlane::default(), Some(visible));
+
+    let region = Region::partial(&original.frame, [2, 46, 0, 1, 1]).unwrap();
+    let payload = encode(&original, region);
+    assert_eq!(flags(&payload) & (SOURCE_FLAG | VISIBLE_FLAG), VISIBLE_FLAG);
+    assert_eq!(
+        &payload[payload.len() - 9..],
+        &[0, 1, 0, 131, 0, 1, 0x80, STYLE_B.color, STYLE_B.line_style]
+    );
+    let mut current = state();
+    let prior_view = grid(&current, &[(owner, side, STYLE_A)]);
+    insert_planes(&mut current, GridPlane::default(), Some(prior_view));
+    restore(&mut current, &payload);
+    let cell = current.frame.visible_grid()[owner];
+    assert_eq!(cell.anchored_stroke(side), Some(STYLE_B));
+    assert_eq!(cell.stroke(side), Some(STYLE_A));
+    assert!(current.frame.grid.cells().is_empty());
+
+    let mut conflicting_source = payload.into_vec();
+    let edited_flags = (flags(&conflicting_source) & !VISIBLE_FLAG) | SOURCE_FLAG;
+    conflicting_source[FLAGS].copy_from_slice(&edited_flags.to_be_bytes());
+    assert!(matches!(plan(&current, &conflicting_source), Err(INVALID)));
 }
 
 #[test]

@@ -58,12 +58,12 @@ ACSの正常な自己復元で末尾Four/Unicode unitやrow1defaultの非表示�
 | native saved payload bytes | 60000 |
 | complete reply bytes（header込み） | 65535 |
 | retained bytes | 2 MiB |
-| working bytes | 32 MiB |
+| working bytes | 64 MiB |
 | Screen cells/fields | 16384 / 1024 |
 | Screen raw bytes/text bytes/query bytes/matches | 65536 / 65536 / 16384 / 16384 |
 | shared Work | 8388608 |
 
-新規field tableはさらに600欄を上限とします。0も有効で、既定値へ置換しません。retained/workingはRSSではなく論理owned量です。Workingはdropで返さず、継続recordのinput/commands/effects/Workと同様にackやSysreq待機中の入力を跨いで累積します。32 MiBは通常27×132/130文字の継続操作に合わせた論理累積上限であり、RSS32 MiBの保証ではありません（入力work D50）。各projectionの出力個数上限だけはその出力ごとに検査します。
+新規field tableはさらに600欄を上限とします。0も有効で、既定値へ置換しません。retained/workingはRSSではなく論理owned量です。Workingはdropで返さず、継続recordのinput/commands/effects/Workと同様にackやSysreq待機中の入力を跨いで累積します。64 MiBは罫線付き27×132/130文字の継続操作に合わせた論理累積上限であり、RSS64 MiBの保証ではありません（入力work D50と罫線保存work D6）。各projectionの出力個数上限だけはその出力ごとに検査します。
 
 ## RAM-only display_probe
 

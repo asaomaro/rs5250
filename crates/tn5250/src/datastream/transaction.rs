@@ -214,10 +214,6 @@ impl Transaction {
     }
     /// One shared final projection accounts for the exact Applied header and immutable public arrays.
     pub(super) fn project(&mut self, limits: &DisplayLimits) -> Result<Screen, DisplayError> {
-        if let Some(snapshot) = &self.aux.sysreq {
-            self.frame.require_snapshot_without_grid()?;
-            snapshot.frame.require_snapshot_without_grid()?;
-        }
         if self.frame.controls.cursor >= self.frame.geometry.len() {
             return Err(DisplayError::InvalidAddress { offset: 0 });
         }

@@ -424,36 +424,193 @@ fn a_message_grid_copy_must_fit_before_the_row_is_replaced() {
 }
 
 #[test]
-fn sysreq_blocks_new_grid_publication_until_its_temporary_frame_is_restored() {
+fn sysreq_locally_hides_and_restores_the_message_row_with_reset_and_enter() {
     use crate::{
         aid_keys::AidKey,
-        datastream::{
-            error::UnsupportedFeature,
-            input::{InputAction, InputKey},
-        },
+        datastream::input::{InputAction, InputKey},
+    };
+    use GridDirection::{Bottom, Top};
+    for exit in [
+        InputAction::Key(InputKey::Reset),
+        InputAction::Aid(AidKey::Enter),
+    ] {
+        let mut state = session(ScreenSize::Size24x80);
+        wtd(&mut state, &major(&[&BOX, &MESSAGE_TOP, &MESSAGE_BOTTOM])).unwrap();
+        let before = state.frame.visible_grid().to_vec();
+        let opened = state.input(InputAction::Aid(AidKey::SysReq)).unwrap();
+        assert!(opened.applied.status.sysreq);
+        assert_eq!(visible_edge(&state, 5, 5, Top), Some(DEFAULT));
+        assert_eq!(visible_edge(&state, 24, 10, Top), None);
+        assert_eq!(visible_edge(&state, 23, 10, Bottom), None);
+        assert_eq!(edge(&state, 23, 10, Bottom), Some(DEFAULT));
+
+        state.input(InputAction::Character('X')).unwrap();
+        let closed = state.input(exit).unwrap();
+        assert!(!closed.applied.status.sysreq);
+        assert_eq!(state.frame.visible_grid(), before);
+    }
+}
+
+#[test]
+fn sysreq_releases_the_original_host_tape_then_recomposes_the_new_grid() {
+    use crate::{
+        aid_keys::AidKey,
+        datastream::input::{InputAction, InputKey},
     };
     let mut state = session(ScreenSize::Size24x80);
     wtd(&mut state, &major(&[&BOX])).unwrap();
-    let unsupported = DisplayError::UnsupportedFeature(UnsupportedFeature::GridSnapshot);
-    assert!(matches!(
-        state.input(InputAction::Aid(AidKey::SysReq)),
-        Err(error) if error == unsupported
-    ));
-    assert!(state.aux.sysreq.is_none());
-    assert_eq!(edge(&state, 5, 5, GridDirection::Top), Some(DEFAULT));
-
-    let mut state = session(ScreenSize::Size24x80);
     state.input(InputAction::Aid(AidKey::SysReq)).unwrap();
-    assert!(state.aux.sysreq.is_some());
-    wtd(&mut state, &major(&[&BOX])).unwrap();
+    wtd(&mut state, &major(&[&MESSAGE_TOP])).unwrap();
     assert!(state.pending.is_some());
-    assert!(state.frame.grid.cells().is_empty());
     assert!(state.aux.sysreq.is_some());
+    assert_eq!(edge(&state, 24, 10, GridDirection::Top), None);
     state.input(InputAction::Key(InputKey::Reset)).unwrap();
     assert!(state.pending.is_none());
     assert!(state.aux.sysreq.is_none());
-    assert_eq!(edge(&state, 5, 5, GridDirection::Top), Some(DEFAULT));
-    assert_eq!(state.frame.visible_grid().len(), 1920);
+    assert_eq!(
+        visible_edge(&state, 24, 10, GridDirection::Top),
+        Some(DEFAULT)
+    );
+    assert_eq!(
+        visible_edge(&state, 5, 5, GridDirection::Top),
+        Some(DEFAULT)
+    );
+}
+
+#[test]
+fn sysreq_ack_after_network_restore_recovers_the_saved_view_only() {
+    use crate::{
+        aid_keys::AidKey,
+        datastream::input::{InputAction, InputKey},
+    };
+    use GridDirection::{Bottom, Top};
+    let mut source = session(ScreenSize::Size24x80);
+    wtd(&mut source, &major(&[&BOX, &MESSAGE_TOP])).unwrap();
+
+    let mut state = session(ScreenSize::Size24x80);
+    wtd(&mut state, &major(&[&MESSAGE_BOTTOM])).unwrap();
+    state.input(InputAction::Aid(AidKey::SysReq)).unwrap();
+    apply(&mut state, &full_restore(&source)).unwrap();
+    assert!(state.aux.sysreq.is_some());
+    assert_eq!(state.frame.visible_grid(), source.frame.visible_grid());
+    state.input(InputAction::Key(InputKey::Reset)).unwrap();
+
+    assert_eq!(visible_edge(&state, 23, 10, Bottom), Some(DEFAULT));
+    assert_eq!(visible_edge(&state, 24, 10, Top), None);
+    assert_eq!(visible_edge(&state, 5, 5, Top), None);
+    assert_eq!(state.frame.grid.cells(), source.frame.grid.cells());
+    apply(&mut state, &[4, 0x40]).unwrap();
+    assert_eq!(state.frame.visible_grid(), source.frame.visible_grid());
+}
+
+#[test]
+fn sysreq_resize_recovers_flat_visible_positions_and_current_host_source() {
+    use crate::{
+        aid_keys::AidKey,
+        datastream::input::{InputAction, InputKey},
+    };
+    use GridDirection::{Bottom, Left, Right, Top};
+    let mut source = session(ScreenSize::Size27x132);
+    wtd(&mut source, &major(&[&BOX])).unwrap();
+    let mut state = session(ScreenSize::Size27x132);
+    apply(&mut state, &[4, 0x20, 0]).unwrap();
+    const OLD_BOTTOM: [u8; 11] = [11, 1, 0, 3, 5, 2, 1, 1, 3, 1, 1];
+    const OLD_RIGHT: [u8; 11] = [11, 3, 0, 1, 80, 1, 1, 2, 6, 1, 1];
+    const OLD_OUTER_RIGHT: [u8; 11] = [11, 3, 0, 1, 132, 1, 1, 4, 7, 1, 1];
+    const CLIPPED: [u8; 11] = [11, 0, 0, 26, 10, 2, 1, 3, 8, 1, 1];
+    wtd(
+        &mut state,
+        &major(&[&OLD_BOTTOM, &OLD_RIGHT, &OLD_OUTER_RIGHT, &CLIPPED]),
+    )
+    .unwrap();
+    let previous = state.frame.geometry;
+    let old_visible = state.frame.visible_grid();
+    let bottom_owner = previous.position(2, 4).unwrap();
+    let right_owner = previous.position(0, 79).unwrap();
+    let bottom = old_visible[bottom_owner].stroke(Bottom).unwrap();
+    let right = old_visible[right_owner].stroke(Right).unwrap();
+    let outer_right = previous.position(0, 131).unwrap();
+    let outer_stroke = old_visible[outer_right].stroke(Right).unwrap();
+    let bottom_position = Bottom.displayed_at(bottom_owner, previous);
+    let right_position = Right.displayed_at(right_owner, previous);
+
+    state.input(InputAction::Aid(AidKey::SysReq)).unwrap();
+    apply(&mut state, &full_restore(&source)).unwrap();
+    state.input(InputAction::Key(InputKey::Reset)).unwrap();
+    let current = state.frame.geometry;
+    let restored = state.frame.visible_grid();
+    assert_eq!((current.rows(), current.cols()), (24, 80));
+    assert_eq!(
+        restored[bottom_position - current.cols()].stroke(Bottom),
+        Some(bottom)
+    );
+    assert_eq!(restored[bottom_owner].stroke(Bottom), None);
+    assert_eq!(restored[right_position].anchored_stroke(Left), Some(right));
+    assert_eq!(
+        restored[outer_right].anchored_stroke(Right),
+        Some(outer_stroke)
+    );
+    assert_eq!(restored[outer_right].stroke(Right), None);
+    assert!(restored.iter().all(|cell| cell.stroke(Top).is_none()));
+    assert_eq!(state.frame.grid.cells(), source.frame.grid.cells());
+}
+
+#[test]
+fn sysreq_grid_copy_and_current_view_share_the_retained_budget() {
+    use crate::{aid_keys::AidKey, datastream::input::InputAction};
+    let mut state = session(ScreenSize::Size24x80);
+    wtd(&mut state, &major(&[&BOX, &MESSAGE_TOP])).unwrap();
+    let before = state.frame.visible_grid().to_vec();
+    let retained = state.owned_bytes().unwrap();
+    let snapshot = state.frame.arrays_bytes(&state.limits).unwrap();
+    state.limits.max_retained_bytes = retained + snapshot;
+    assert!(matches!(
+        state.input(InputAction::Aid(AidKey::SysReq)),
+        Err(DisplayError::Limit {
+            resource: DisplayResource::RetainedBytes,
+            ..
+        })
+    ));
+    assert!(state.aux.sysreq.is_none());
+    assert_eq!(state.frame.visible_grid(), before);
+    assert_eq!(state.owned_bytes().unwrap(), retained);
+}
+
+#[test]
+fn sysreq_continuation_accepts_all_alternate_columns_with_grid() {
+    use crate::{
+        aid_keys::AidKey,
+        datastream::{effects::Effect, input::InputAction},
+        protocol::gds,
+    };
+    let mut state = session(ScreenSize::Size27x132);
+    apply(&mut state, &[4, 0x20, 0]).unwrap();
+    wtd(&mut state, &major(&[&BOX, &MESSAGE_TOP])).unwrap();
+    state.input(InputAction::Aid(AidKey::SysReq)).unwrap();
+    wtd(&mut state, &[0x11, 1, 10, 0xc2]).unwrap();
+    for column in 0..130 {
+        assert!(
+            state.input(InputAction::Character('A')).is_ok(),
+            "input at column {column} with ledger {:?}",
+            state.pending.as_ref().unwrap().usage(),
+        );
+    }
+    let completed = state.input(InputAction::Aid(AidKey::Enter)).unwrap();
+    let reply = completed
+        .applied
+        .effects
+        .iter()
+        .find_map(|effect| match effect {
+            Effect::SendRecord(bytes) => Some(gds::parse_record(bytes.as_slice()).unwrap()),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(reply.data, &[0xc1; 130]);
+    assert!(state.pending.is_none());
+    assert_eq!(
+        visible_edge(&state, 5, 5, GridDirection::Top),
+        Some(DEFAULT)
+    );
 }
 
 #[test]

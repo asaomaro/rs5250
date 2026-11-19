@@ -34,7 +34,6 @@ pub(super) fn open(trial: &mut Transaction, limits: &DisplayLimits) -> Result<()
     if trial.aux.sysreq.is_some() {
         return Ok(());
     }
-    trial.frame.require_snapshot_without_grid()?;
     if trial.aux.message.is_some() {
         super::super::control::acknowledge(
             &mut trial.frame,
@@ -44,12 +43,12 @@ pub(super) fn open(trial: &mut Transaction, limits: &DisplayLimits) -> Result<()
             &mut trial.effects,
         )?;
     }
-    let bytes = trial.frame.arrays_bytes(limits)?;
+    let bytes = trial.frame.sysreq_arrays_bytes(limits)?;
     trial
         .ledger
         .add_aux(bytes, trial.frame.physical_len(), trial.frame.fields.len())?;
     let snapshot = Snapshot {
-        frame: trial.frame.scratch_contents(limits, &mut trial.ledger)?,
+        frame: trial.frame.copy_for_sysreq(limits, &mut trial.ledger)?,
     };
     let cols = trial.frame.geometry.cols();
     let base = (trial.frame.controls.message_row - 1)
@@ -62,6 +61,11 @@ pub(super) fn open(trial: &mut Transaction, limits: &DisplayLimits) -> Result<()
     limits.screen.check(R::Fields, 1)?;
     trial.ledger.reserve(size_of::<FrameField>())?;
     trial.ledger.screen.charge(R::Work, cols + 1)?;
+    trial
+        .frame
+        .erase_grid_view(limits, &mut trial.ledger, |target| {
+            (base..end).contains(&target)
+        })?;
     trial.frame.cells[base..end].fill(super::super::control::blank());
     let attr = DisplayAttribute::new(0x34)?;
     trial.frame.cells[base].host = 0x34;
@@ -126,8 +130,6 @@ pub(in crate::datastream) fn restore(
         }
         return Ok(());
     };
-    frame.require_snapshot_without_grid()?;
-    saved.frame.require_snapshot_without_grid()?;
     if !recovery
         && (frame.geometry.len() > saved.frame.geometry.len()
             || saved.frame.controls.cursor >= frame.geometry.len())
@@ -190,6 +192,7 @@ pub(in crate::datastream) fn restore(
     } else {
         ledger.add_aux(new_aux - old_aux, frame.physical_len(), frame.fields.len())?;
     }
+    frame.restore_grid_view(saved.grid, saved.geometry, limits, ledger)?;
     ledger.check_retained(frame.physical_len(), frame.fields.len())?;
     Ok(())
 }

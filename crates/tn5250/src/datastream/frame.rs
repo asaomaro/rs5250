@@ -2,14 +2,14 @@
 //! NLS/Unicode overlays are added with their actual T6 producers, not unused placeholder state.
 use super::{
     DisplayState,
-    error::{DisplayError, DisplayResource as D, UnsupportedFeature},
+    error::{DisplayError, DisplayResource as D},
     limits::{DisplayLimits, Ledger},
 };
 use crate::screen::{
     attributes::DisplayAttribute,
     field::FieldSpec,
     geometry::Geometry,
-    grid::{GridCell, GridDirection, GridPlane},
+    grid::{GRID_PLACEMENTS, GridCell, GridPlane},
     model::NavigationState,
 };
 
@@ -178,7 +178,11 @@ impl Frame {
     }
 
     pub(super) fn visible_grid(&self) -> &[GridCell] {
-        self.visible_grid.as_ref().unwrap_or(&self.grid).cells()
+        self.grid_view().cells()
+    }
+
+    fn grid_view(&self) -> &GridPlane {
+        self.visible_grid.as_ref().unwrap_or(&self.grid)
     }
 
     /// Preserve what was visible before the first source edit in a candidate record.
@@ -240,9 +244,11 @@ impl Frame {
         }
         ledger.screen.charge(
             Work,
-            limits
-                .screen
-                .checked_product(Work, self.visible_grid().len(), 4)?,
+            limits.screen.checked_product(
+                Work,
+                self.visible_grid().len(),
+                GRID_PLACEMENTS.len(),
+            )?,
         )?;
         self.preserve_grid_view(limits, ledger)?;
         let visible = self
@@ -268,7 +274,9 @@ impl Frame {
         if saved.is_empty() {
             return Ok(());
         }
-        let work = limits.screen.checked_product(Work, saved.len(), 4)?;
+        let work = limits
+            .screen
+            .checked_product(Work, saved.len(), GRID_PLACEMENTS.len())?;
         ledger.screen.charge(Work, work)?;
         if self.visible_grid().is_empty() {
             let len = self.geometry.len();
@@ -284,9 +292,9 @@ impl Frame {
             .as_mut()
             .ok_or(DisplayError::InvalidFrame)?;
         for &(owner, cell) in saved {
-            for direction in GridDirection::ALL {
-                if let Some(stroke) = cell.stroke(direction) {
-                    visible.stroke(owner, direction, Some(stroke));
+            for (side, anchored) in GRID_PLACEMENTS {
+                if let Some(stroke) = cell.get_stroke(side, anchored) {
+                    visible.present_stroke(owner, side, Some(stroke), anchored);
                 }
             }
         }
@@ -294,13 +302,74 @@ impl Frame {
         Ok(())
     }
 
-    /// SysReq's temporary frame still requires grid-free state until it can restore its presentation.
-    pub(super) fn require_snapshot_without_grid(&self) -> Result<(), DisplayError> {
-        if self.grid_bytes() != 0 {
-            return Err(DisplayError::UnsupportedFeature(
-                UnsupportedFeature::GridSnapshot,
-            ));
-        }
+    /// SysReq restores the saved flat prefix using the current screen dimensions (grid snapshot D5).
+    pub(super) fn restore_grid_view(
+        &mut self,
+        saved: GridPlane,
+        previous: Geometry,
+        limits: &DisplayLimits,
+        ledger: &mut Ledger,
+    ) -> Result<(), DisplayError> {
+        use crate::screen::error::ScreenResource::Work;
+
+        let current = self.geometry;
+        let view = if current == previous {
+            saved
+        } else if saved.cells().is_empty()
+            && (current.len() <= previous.len() || self.visible_grid().is_empty())
+        {
+            GridPlane::default()
+        } else {
+            let bytes =
+                limits.checked_product(D::WorkingBytes, current.len(), size_of::<GridCell>())?;
+            let total =
+                limits.checked_add(D::RetainedBytes, size_of_val(self.grid.cells()), bytes)?;
+            ledger.check_retained_with_grid(self.physical_len(), self.fields.len(), total)?;
+            ledger.reserve(bytes)?;
+            let prefix = previous.len().min(current.len());
+            let tail = if current.len() > prefix {
+                self.visible_grid()
+            } else {
+                &[]
+            };
+            let work = limits
+                .screen
+                .checked_add(Work, tail.len(), saved.cells().len())?;
+            let work = limits
+                .screen
+                .checked_product(Work, work, GRID_PLACEMENTS.len())?;
+            ledger
+                .screen
+                .charge(Work, limits.screen.checked_add(Work, work, current.len())?)?;
+            let mut view = GridPlane::new(current.len());
+            // Recovery can have a newly visited tail. Its visible positions still belong to the host.
+            for (owner, cell) in tail.iter().enumerate() {
+                view.replace_cell(
+                    owner,
+                    cell.select_visible(owner, current, |target| target >= prefix),
+                );
+            }
+            for (owner, cell) in saved.cells().iter().enumerate() {
+                for (side, anchored) in GRID_PLACEMENTS {
+                    if let Some(stroke) = cell.get_stroke(side, anchored)
+                        && let Some((destination, direction, fixed)) =
+                            GridCell::rebase_presentation(side, anchored, owner, previous, current)
+                    {
+                        view.present_stroke(destination, direction, Some(stroke), fixed);
+                    }
+                }
+            }
+            view.release_if_empty();
+            view
+        };
+        let total = limits.checked_add(
+            D::RetainedBytes,
+            size_of_val(self.grid.cells()),
+            size_of_val(view.cells()),
+        )?;
+        ledger.check_retained_with_grid(self.physical_len(), self.fields.len(), total)?;
+        self.visible_grid = Some(view);
+        ledger.set_grid(total);
         Ok(())
     }
     /// Deferred translation may finish in a visited inactive tail after CU shrinks the logical plane.
@@ -396,6 +465,17 @@ impl Frame {
     }
     /// Fixed snapshot headers live inline in Aux; count all separately owned arrays here.
     pub(super) fn arrays_bytes(&self, limits: &DisplayLimits) -> Result<usize, DisplayError> {
+        self.bytes_with_grid(self.grid_bytes(), limits)
+    }
+
+    pub(super) fn sysreq_arrays_bytes(
+        &self,
+        limits: &DisplayLimits,
+    ) -> Result<usize, DisplayError> {
+        self.bytes_with_grid(size_of_val(self.visible_grid()), limits)
+    }
+
+    fn bytes_with_grid(&self, bytes: usize, limits: &DisplayLimits) -> Result<usize, DisplayError> {
         let cells = limits.checked_product(
             D::RetainedBytes,
             self.physical_len(),
@@ -406,7 +486,7 @@ impl Frame {
             cells,
             limits.checked_product(D::RetainedBytes, self.fields.len(), size_of::<FrameField>())?,
         )?;
-        limits.checked_add(D::RetainedBytes, arrays, self.grid_bytes())
+        limits.checked_add(D::RetainedBytes, arrays, bytes)
     }
     /// Copy a real nested frame without charging a second DisplayState header.
     pub(super) fn scratch_contents(
@@ -414,18 +494,38 @@ impl Frame {
         limits: &DisplayLimits,
         ledger: &mut Ledger,
     ) -> Result<Self, DisplayError> {
-        ledger.reserve(self.arrays_bytes(limits)?)?;
+        self.copy_contents(&self.grid, self.visible_grid.as_ref(), limits, ledger)
+    }
+
+    /// The earlier source is unnecessary during SysReq. Only its presentation belongs to the snapshot.
+    pub(super) fn copy_for_sysreq(
+        &self,
+        limits: &DisplayLimits,
+        ledger: &mut Ledger,
+    ) -> Result<Self, DisplayError> {
+        self.copy_contents(self.grid_view(), None, limits, ledger)
+    }
+
+    fn copy_contents(
+        &self,
+        grid: &GridPlane,
+        visible_grid: Option<&GridPlane>,
+        limits: &DisplayLimits,
+        ledger: &mut Ledger,
+    ) -> Result<Self, DisplayError> {
+        let grid_bytes = limits.checked_add(
+            D::RetainedBytes,
+            size_of_val(grid.cells()),
+            visible_grid.map_or(0, |view| size_of_val(view.cells())),
+        )?;
+        ledger.reserve(self.bytes_with_grid(grid_bytes, limits)?)?;
         ledger.screen.charge(
             crate::screen::error::ScreenResource::Work,
             self.physical_len()
                 .checked_add(self.fields.len())
-                .and_then(|count| count.checked_add(self.grid.cells().len()))
+                .and_then(|count| count.checked_add(grid.cells().len()))
                 .and_then(|count| {
-                    count.checked_add(
-                        self.visible_grid
-                            .as_ref()
-                            .map_or(0, |grid| grid.cells().len()),
-                    )
+                    count.checked_add(visible_grid.map_or(0, |view| view.cells().len()))
                 })
                 .ok_or(DisplayError::InvalidFrame)?,
         )?;
@@ -436,8 +536,8 @@ impl Frame {
             cells: self.cells.to_vec().into_boxed_slice(),
             inactive: self.inactive.to_vec().into_boxed_slice(),
             fields: self.fields.to_vec().into_boxed_slice(),
-            grid: self.grid.clone(),
-            visible_grid: self.visible_grid.clone(),
+            grid: grid.clone(),
+            visible_grid: visible_grid.cloned(),
             navigation: self.navigation,
             row1_default: self.row1_default,
             controls: self.controls,

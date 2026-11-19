@@ -11,7 +11,6 @@ use ts5250_tn5250::{
     aid_keys::AidKey,
     datastream::{
         DisplayConfig,
-        error::{DisplayError, UnsupportedFeature},
         input::{InputAction, InputKey},
     },
     protocol::gds::{RecordOptions, build_record},
@@ -171,7 +170,7 @@ fn replay_screen(last: ReplayStep, timeout: Duration) -> ReplayScript {
 }
 
 #[tokio::test]
-async fn session_publishes_grid_with_unicode_and_fields_and_refuses_lossy_local_save() {
+async fn session_publishes_grid_with_unicode_and_fields_and_restores_them_after_sysreq() {
     const BODY: &[u8] = &[
         4, 0x11, 0, 8, 0x15, 0, 0x16, 0xd9, 0x60, 1, 0x20, 0, 0x20, 0, 4, 8, 11, 4, 0, 5, 5, 40, 8,
         0xff, 0xff, 0xff, 0xff, 0x15, 0, 10, 0xd9, 0x54, 0x40, 0, 0x04, 0xb0, 0, 0x41, 0x11, 2, 2,
@@ -221,13 +220,30 @@ async fn session_publishes_grid_with_unicode_and_fields_and_refuses_lossy_local_
             Interaction::Input(InputAction::Aid(AidKey::SysReq)),
         )
         .unwrap();
-    assert!(matches!(
-        command.wait().await,
-        CommandOutcome::Refused(InteractionRefusal::Display(
-            DisplayError::UnsupportedFeature(UnsupportedFeature::GridSnapshot)
-        ))
-    ));
-    assert!(matches!(session.state(), SessionState::Live { .. }));
+    assert!(matches!(command.wait().await, CommandOutcome::Applied(_)));
+    let (version, temporary) = view(session.state());
+    assert!(temporary.status.sysreq);
+    assert_eq!(
+        temporary
+            .screen
+            .snapshot(&ScreenLimits::default())
+            .unwrap()
+            .grid(),
+        screen.grid()
+    );
+    let command = session
+        .submit(
+            version,
+            Interaction::Input(InputAction::Key(InputKey::Reset)),
+        )
+        .unwrap();
+    assert!(matches!(command.wait().await, CommandOutcome::Applied(_)));
+    let (_, restored) = view(session.state());
+    assert!(!restored.status.sysreq);
+    let restored_screen = restored.screen.snapshot(&ScreenLimits::default()).unwrap();
+    assert_eq!(restored_screen.cells(), screen.cells());
+    assert_eq!(restored_screen.fields(), screen.fields());
+    assert_eq!(restored_screen.grid(), screen.grid());
     session.close().await;
     assert_eq!(
         replay.wait().await,

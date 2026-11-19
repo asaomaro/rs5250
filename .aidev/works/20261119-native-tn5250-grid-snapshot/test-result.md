@@ -23,3 +23,11 @@ LinuxとWindowsネイティブでTN5250の `client,printer` と全ターゲッ�
 LinuxとWindowsネイティブでTN5250の `client,printer` と全ターゲットは各35バイナリ・481件が成功しました。LinuxのClippyも通過しました。同一レコード中の先行罫線、初回の空行退避、ネット復帰後に行だけを戻すこと、続くWTDまたは同寸クリアの再合成、行の罫線を加えた保持上限超過の原子性を確認しました。
 
 退避していた可視辺を復元しない変異で `wec_ack_after_network_restore_replaces_the_saved_row_only` が失敗し、元の実装では成功しました。
+
+## T5
+
+LinuxとWindowsネイティブでTN5250の `client,printer` と全ターゲットは各35バイナリ・487件が成功しました。LinuxのClippyも通過しました。局所のResetとEnter、ホストWTDの再開、内部ネット復帰とホスト側置き場の維持、27×132から24×80への可視プレフィックス、旧右端の固定、部分復帰で外側の通常辺も残ることを確認しました。
+
+罫線付き27×132の保留テープでは、従来の32 MiB累積Workingで72文字を入力した後、73文字目が上限で拒否されました。既定を64 MiBにして130文字すべてとEnter応答の実データを照合しました。これは累積割当量の上限であり、保持上限は2 MiBです。
+
+旧右端を固定しない変異で `sysreq_resize_recovers_flat_visible_positions_and_current_host_source` が失敗し、元の実装では成功しました。

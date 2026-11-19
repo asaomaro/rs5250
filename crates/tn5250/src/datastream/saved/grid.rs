@@ -10,13 +10,13 @@ use crate::{
     screen::{
         error::ScreenResource::Work,
         geometry::Geometry,
-        grid::{GridCell, GridDirection, GridPlane, GridStroke},
+        grid::{GRID_PLACEMENTS, GridCell, GridPlane, GridStroke},
     },
 };
 
 pub(super) const SOURCE_FLAG: u16 = 0x0020;
 pub(super) const VISIBLE_FLAG: u16 = 0x0040;
-const DIRECTIONS: [GridDirection; 4] = GridDirection::ALL;
+const EDGE_MASK: u8 = 0x0f;
 
 impl Region {
     /// Use the existing flat region; a valid saved row can extend into the next physical row.
@@ -62,16 +62,6 @@ fn runs(cells: usize, at: impl Fn(usize) -> GridCell) -> impl Iterator<Item = Ru
     })
 }
 
-fn mask(cell: GridCell) -> u8 {
-    let mut mask = 0;
-    for (bit, direction) in DIRECTIONS.into_iter().enumerate() {
-        if cell.stroke(direction).is_some() {
-            mask |= 1 << bit;
-        }
-    }
-    mask
-}
-
 #[derive(Clone, Copy)]
 struct Measure {
     size: usize,
@@ -85,7 +75,7 @@ impl Measure {
         let mut length = 2;
         let mut count = 0;
         for run in runs {
-            let size = 5 + 2 * mask(run.cell).count_ones() as usize;
+            let size = 5 + 2 * run.cell.mask().count_ones() as usize;
             length = limits.checked_add(DisplayResource::SavedBytes, length, size)?;
             count += 1;
         }
@@ -100,9 +90,9 @@ impl Measure {
         for run in runs {
             writer.word(run.start)?;
             writer.word(run.count)?;
-            writer.byte(mask(run.cell))?;
-            for direction in DIRECTIONS {
-                if let Some(stroke) = run.cell.stroke(direction) {
+            writer.byte(run.cell.mask())?;
+            for (direction, anchored) in GRID_PLACEMENTS {
+                if let Some(stroke) = run.cell.get_stroke(direction, anchored) {
                     writer.byte(stroke.color)?;
                     writer.byte(stroke.line_style)?;
                 }
@@ -144,7 +134,9 @@ impl Encoding {
             let area = |index| region.contains_displayed(geometry, index);
             ledger.screen.charge(
                 Work,
-                limits.screen.checked_product(Work, geometry.len(), 8)?,
+                limits
+                    .screen
+                    .checked_product(Work, geometry.len(), 2 * GRID_PLACEMENTS.len())?,
             )?;
             let differs = (0..geometry.len()).any(|index| {
                 cell_at(source, index).select_visible(index, geometry, area)
@@ -153,7 +145,11 @@ impl Encoding {
             if differs {
                 ledger.screen.charge(
                     Work,
-                    limits.screen.checked_product(Work, visible.len(), 16)?,
+                    limits.screen.checked_product(
+                        Work,
+                        visible.len(),
+                        4 * GRID_PLACEMENTS.len(),
+                    )?,
                 )?;
                 visible_section = Some(Measure::count(
                     runs(visible.len(), |index| {
@@ -233,10 +229,16 @@ impl<'a> Section<'a> {
             if run.count == 0 || run.start < min || end > geometry.len() {
                 return Err(INVALID);
             }
+            if region.is_none() && run.cell.mask() & !EDGE_MASK != 0 {
+                return Err(INVALID);
+            }
             if let Some(region) = region {
-                ledger
-                    .screen
-                    .charge(Work, limits.screen.checked_product(Work, run.count, 4)?)?;
+                ledger.screen.charge(
+                    Work,
+                    limits
+                        .screen
+                        .checked_product(Work, run.count, GRID_PLACEMENTS.len())?,
+                )?;
                 for index in run.start..end {
                     if run.cell.select_visible(index, geometry, |position| {
                         region.contains_displayed(geometry, position)
@@ -287,17 +289,17 @@ fn read_run(reader: &mut Cursor<'_>) -> Result<Run, DisplayError> {
     let start = usize::from(reader.word()?);
     let count = usize::from(reader.word()?);
     let mask = reader.byte()?;
-    if !(1..=15).contains(&mask) {
+    if mask == 0 {
         return Err(INVALID);
     }
     let mut cell = GridCell::default();
-    for (bit, direction) in DIRECTIONS.into_iter().enumerate() {
+    for (bit, (direction, anchored)) in GRID_PLACEMENTS.into_iter().enumerate() {
         if mask & (1 << bit) != 0 {
             let stroke = GridStroke {
                 color: reader.byte()?,
                 line_style: reader.byte()?,
             };
-            cell = cell.with_stroke(direction, Some(stroke));
+            cell = cell.with_stroke(direction, anchored, Some(stroke));
         }
     }
     Ok(Run { start, count, cell })
@@ -414,18 +416,24 @@ impl DecodedGrids {
             } else {
                 let area = |position| region.contains_displayed(geometry, position);
                 let merged_at = |index| {
-                    let mut cell = cell_at(old, index);
-                    let incoming = cell_at(restored, index);
-                    for side in DIRECTIONS {
-                        if area(side.displayed_at(index, geometry)) {
-                            cell = cell.with_stroke(side, incoming.stroke(side));
+                    let mut cell =
+                        cell_at(old, index)
+                            .select_visible(index, geometry, |position| !area(position));
+                    let incoming = cell_at(restored, index).select_visible(index, geometry, area);
+                    for (side, anchored) in GRID_PLACEMENTS {
+                        if let Some(stroke) = incoming.get_stroke(side, anchored) {
+                            cell = cell.with_stroke(side, anchored, Some(stroke));
                         }
                     }
                     cell
                 };
                 ledger.screen.charge(
                     Work,
-                    limits.screen.checked_product(Work, geometry.len(), 4)?,
+                    limits.screen.checked_product(
+                        Work,
+                        geometry.len(),
+                        3 * GRID_PLACEMENTS.len(),
+                    )?,
                 )?;
                 let mut different = false;
                 let mut nonempty = false;
@@ -446,7 +454,11 @@ impl DecodedGrids {
                     ledger.reserve(bytes)?;
                     ledger.screen.charge(
                         Work,
-                        limits.screen.checked_product(Work, geometry.len(), 5)?,
+                        limits.screen.checked_product(
+                            Work,
+                            geometry.len(),
+                            3 * GRID_PLACEMENTS.len() + 1,
+                        )?,
                     )?;
                     let mut view = GridPlane::new(geometry.len());
                     for index in 0..geometry.len() {
