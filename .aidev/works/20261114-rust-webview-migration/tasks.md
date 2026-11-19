@@ -164,10 +164,11 @@ subtaskへ分割しない。外枠・契約・各プロトコルは独立して�
       依存: T10-4, T10-5, T10-12
       AC: AC3, AC7, AC10, AC11
       根拠: 実装df304c8〜52c81d8。同workのtest-result、review、deliver。両OSの正式テスト延べ6,650件、Linux smoke 12、Node.jsなしの再生と公開TCPを確認した。専用DSMとネイティブGUIの実ポインターは未確認。
-- [ ] T10-14: TN5250の拡張データの書き込みと能力申告をACSで照合する
-      対象: D9/54のEBCDICとUnicode、D9/70の拡張・CCSID・画面寸法の申告、公開セッション、残存するWDSFの調査
+- [x] T10-14: TN5250の拡張データの書き込みと能力申告をACSで照合する
+      対象: D9/54の通常欄EBCDICとUnicode、D9/70・72の能力照合、公開TCP、関連WDSFと申告の未実装範囲を確定
       依存: T10-4, T10-5, T10-11, T10-12, T10-13
       AC: AC3, AC7, AC10, AC11
+      根拠: `20261119-native-tn5250-device-capabilities` の実装ed38bb1〜cbccfd2。正式テスト延べ6,698件、Linux smoke 12、標準PUB400接続2件、両OSで公開TCPとNode.jsなしを確認。専用DSMは未確認。
 - [ ] T10-15: TN5250の継続欄と語送り欄を調査・設計し、Rustへ実装する
       対象: FCW 0x86と0x8680、標準・DBCS継続の鎖、カーソル・READ・MDT・消去・編集・保存、D9/54の区間境界と語送り
       依存: T10-4, T10-5, T10-14
