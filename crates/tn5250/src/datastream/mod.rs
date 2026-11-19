@@ -13,6 +13,7 @@ mod frame;
 mod grid;
 pub mod input;
 pub mod limits;
+mod mouse;
 mod paint;
 mod projection;
 pub mod query_reply;

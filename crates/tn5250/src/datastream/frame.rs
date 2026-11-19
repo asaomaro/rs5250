@@ -170,6 +170,7 @@ pub(super) struct Frame {
     visible_grid: Option<GridPlane>,
     pub(super) windows: WindowSet,
     pub(super) selections: SelectionSet,
+    pub(super) mouse_definitions: super::mouse::Definitions,
     pub(super) navigation: NavigationState,
     pub(super) row1_default: DisplayAttribute,
     pub(super) controls: Controls,
@@ -613,6 +614,7 @@ impl Frame {
             visible_grid: visible_grid.cloned(),
             windows: windows.cloned().unwrap_or_default(),
             selections: selections.cloned().unwrap_or_default(),
+            mouse_definitions: self.mouse_definitions,
             navigation: self.navigation,
             row1_default: self.row1_default,
             controls: self.controls,
@@ -680,6 +682,7 @@ impl Frame {
             visible_grid: None,
             windows: WindowSet::default(),
             selections: SelectionSet::default(),
+            mouse_definitions: super::mouse::Definitions::default(),
             navigation: NavigationState::default(),
             row1_default,
             controls: Controls {

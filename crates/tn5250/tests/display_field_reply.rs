@@ -868,3 +868,31 @@ fn unicode_continuation_insert_at_capacity_leaves_all_members_intact() {
         (0x41..=0x4c).collect::<Vec<_>>()
     );
 }
+
+#[test]
+fn programmable_mouse_orders_accept_defined_length_and_frame_the_next_order() {
+    let mut state = state();
+    let applied = state
+        .apply_record(&record(
+            2,
+            &[
+                4, 0x11, 0, 8, 0x15, 0, 11, 0xd9, 0x55, 0xaa, 0xbb, 0xcc, 0x40, 1, 0, 0x31, 0x11,
+                1, 2, 0xc3,
+            ],
+        ))
+        .unwrap();
+    assert!(applied.effects.is_empty());
+    let screen = applied.screen.snapshot(&ScreenLimits::default()).unwrap();
+    assert!(matches!(
+        screen.cells()[1].content,
+        PublicContent::Glyph { ch: 'C', .. }
+    ));
+
+    let cleared = state
+        .apply_record(&record(
+            2,
+            &[4, 0x11, 0, 8, 0x15, 0, 7, 0xd9, 0x55, 0, 0, 0],
+        ))
+        .unwrap();
+    assert!(cleared.effects.is_empty());
+}

@@ -6,7 +6,7 @@ use super::{
     frame::Frame,
     grid,
     limits::{DisplayLimits, Ledger},
-    scrollbar, selection, text, window, write,
+    mouse, scrollbar, selection, text, window, write,
 };
 
 pub(super) fn apply(
@@ -29,6 +29,7 @@ pub(super) fn apply(
             return text::write_unicode(body, offset, frame, limits, ledger, ccsid);
         }
         (0xd9, 0x54) => return write_ebcdic(body, offset, frame, ledger, ccsid),
+        (0xd9, 0x55) => return mouse::define(frame, body, ledger),
         (0xd9, 0x50) => return selection::define(frame, body, ledger, ccsid),
         (0xd9, 0x51) => return window::define(frame, body, limits, ledger, ccsid),
         (0xd9, 0x52) => return Ok(window::unrestrict(frame, body)),

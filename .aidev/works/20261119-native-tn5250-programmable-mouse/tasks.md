@@ -1,7 +1,7 @@
 # タスク — TN5250のプログラマブルマウス
 
-- [ ] T1: D9/55とFCW 0x8Aの定義を受理する
-      対象: datastream/mouse.rs、structured.rs、field.rs、Frameの初期化・クリア
+- [x] T1: D9/55の定義を受理する
+      対象: datastream/mouse.rs、structured.rs、Frameの初期化・クリア
       依存: なし
       AC: AC1, AC4
       検証: 空の定義、置換の順、予約値、端数、第一イベントの上限、拒否の原子性、Clear UnitとClear Format
@@ -10,10 +10,10 @@
       依存: T1
       AC: AC2, AC3, AC4
       検証: ボタンとShift、無定義、座標、単発と二段階、位置とマーカー、有効なREADの各本文・prefix、コード0
-- [ ] T3: 既存のGUI・ポインター欄とエラー状態に結線する
-      対象: datastream/input/gui.rs、navigation.rs、dispatch.rs
+- [ ] T3: FCW 0x8Aを受理し、既存のGUI・ポインター欄とエラー状態に結線する
+      対象: datastream/field.rs、input/gui.rs、navigation.rs、dispatch.rs
       依存: T1, T2
-      AC: AC2, AC3, AC4
+      AC: AC1, AC2, AC3, AC4
       検証: バー・選択肢・FCW 0x8A・D9/55の先行順、メッセージ行、必須埋め、選択欄とカーソルの既存挙動
 - [ ] T4: ロック中とREAD待ちのAIDを扱う
       対象: datastream/input/aid.rs、control.rs、apply.rs、reply.rs
