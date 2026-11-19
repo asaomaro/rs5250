@@ -13,3 +13,9 @@ LinuxとWindowsネイティブのTN5250 `client,printer` と全ターゲット�
 初回の回帰で、完全な不正D9/5Fを旧来のfatal扱いとしていたテストと、CFTで施錠されたSysReqのResetを解除と見なすテストが失敗しました。前者は完全な指定のsenseと切断された指定の候補破棄の両方を確認し、後者は受理されるAttn経路を使用しました。
 
 窓オーダーの否定応答後も後続オーダーを実行する変異では `window_sense_completes_the_valid_prefix_and_does_not_execute_the_suffix` が失敗し、復元後に成功しました。窓併存時のネット保存・復帰はT5まで明示的な未対応としています。
+
+## T3
+
+LinuxとWindowsネイティブのTN5250 `client,printer` と全ターゲットは各35バイナリ・504件に成功しました。LinuxのClippyも通過しました。F10のセル配置と装飾、CCSID 37/939の通常文字と非表示のラベル、平面をまたぐ右端、窓が覆う罫線だけの消去、F14のD9/59とD9/5Fの各削除後に物理文字が保持されることを確認しました。
+
+ホストが定義した罫線の置き場を消さない変異では `window_painting_erases_only_grid_cells_in_its_flat_extent` が失敗し、復元後に成功しました。

@@ -12,8 +12,8 @@
       依存: T1
       AC: AC1, AC2, AC4
       検証: 現在SBA、既定・枠・ラベルマイナー、包含・順序・タイプ一致、CFT/CU/SOH/5FとD9/52・59、検証範囲とF11の正常プレフィックス・否定応答
-- [ ] T3: 窓の枠・属性・本文と罫線の消去を候補の物理面へ反映する
-      対象: `datastream/window/**` または `window.rs` と `{control,text,write,frame,grid}.rs` の実装接点、公開画面試験
+- [x] T3: 窓の枠・属性・本文と罫線の消去を候補の物理面へ反映する
+      対象: `datastream/window/paint.rs` と `datastream/{window,structured,window_tests}.rs`
       依存: T2
       AC: AC1, AC2, AC4
       検証: F10の物理位置・文字、装飾属性と通常CCSID、枠とラベル、非表示、右端跨ぎ、描画で覆う罫線、削除時の残る画面

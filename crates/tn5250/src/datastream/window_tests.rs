@@ -383,3 +383,126 @@ fn a_window_that_exceeds_retained_budget_does_not_replace_current_state() {
     assert_eq!(state.frame.windows.active, Some(0));
     assert_eq!(state.owned_bytes().unwrap(), occupied);
 }
+
+#[test]
+fn window_border_and_labels_reach_the_physical_and_masked_public_planes() {
+    use crate::screen::model::PublicContent;
+    let limits = DisplayLimits::default();
+    for ccsid in [37, 939] {
+        let mut state = state(limits);
+        state.config.ccsid = ccsid;
+        execute(
+            &mut state,
+            &[4, 0x40, 4, 0x11, 0, 0, 0x11, 6, 13, 0xe7, 0x11, 6, 50, 0xe8],
+        )
+        .unwrap();
+        let labels: &[u8] = &[
+            8, 0x10, 0x80, 0, 0, 0, 0xc1, 0xc2, 8, 0x10, 0x20, 0, 0x27, 0, 0xc1, 0xc2,
+        ];
+        let window = order(&mut state, 5, 10, 0x51, &[CREATE, labels].concat());
+        let screen = window.screen.snapshot(&limits.screen).unwrap();
+        assert_eq!(state.frame.controls.write_address, 329);
+        for (index, expected) in [
+            (329, 58),
+            (330, 75),
+            (331, 193),
+            (332, 194),
+            (409, 58),
+            (410, 122),
+            (411, 32),
+            (412, 0),
+            (434, 32),
+            (809, 58),
+            (810, 122),
+            (820, 39),
+            (821, 193),
+            (822, 194),
+            (823, 58),
+        ] {
+            assert_eq!(
+                state.frame.cells[index].host, expected,
+                "CCSID {ccsid}, cell {index}"
+            );
+        }
+        let public = |index: usize| screen.cells()[index].content;
+        assert!(matches!(public(330), PublicContent::Glyph { ch: '.', .. }));
+        assert!(matches!(public(331), PublicContent::Glyph { ch: 'A', .. }));
+        assert!(matches!(public(410), PublicContent::Glyph { ch: ':', .. }));
+        assert!(matches!(public(449), PublicContent::Glyph { ch: 'Y', .. }));
+        assert_eq!(public(821), PublicContent::Blank);
+        assert_eq!(public(822), PublicContent::Blank);
+        assert_eq!(screen.windows()[0].border[1], 3147);
+    }
+}
+
+#[test]
+fn window_painting_erases_only_grid_cells_in_its_flat_extent() {
+    use crate::screen::grid::GridDirection;
+    let limits = DisplayLimits::default();
+    let mut state = state(limits);
+    let grid = [
+        1, 0x20, 0, 0x20, 0, 4, 8, 7, 0, 0, 6, 15, 2, 0, 7, 0, 0, 12, 15, 2, 0,
+    ];
+    let record = [&[4, 0x11, 0, 0][..], &structured(0x60, &grid)].concat();
+    execute(&mut state, &record).unwrap();
+    let inside = state.frame.geometry.position(5, 14).unwrap();
+    let outside = state.frame.geometry.position(11, 14).unwrap();
+    assert!(
+        state.frame.grid.cells()[inside]
+            .stroke(GridDirection::Top)
+            .is_some()
+    );
+    let w = order(&mut state, 5, 10, 0x51, CREATE);
+    assert!(w.screen.grid()[inside].stroke(GridDirection::Top).is_none());
+    assert!(
+        w.screen.grid()[outside]
+            .stroke(GridDirection::Top)
+            .is_some()
+    );
+    assert!(
+        state.frame.grid.cells()[inside]
+            .stroke(GridDirection::Top)
+            .is_none()
+    );
+    let removed = order(&mut state, 5, 10, 0x59, &[0, 0, 0]).screen;
+    assert!(removed.windows().is_empty());
+    assert_eq!(state.frame.cells[330].host, 75);
+    assert!(removed.grid()[inside].stroke(GridDirection::Top).is_none());
+    assert!(removed.grid()[outside].stroke(GridDirection::Top).is_some());
+}
+
+#[test]
+fn window_frame_crosses_the_right_edge_at_its_flat_physical_positions() {
+    let mut state = state(DisplayLimits::default());
+    let drawn = order(&mut state, 5, 75, 0x51, CREATE);
+    assert_eq!(drawn.screen.windows()[0].origin, 394);
+    assert_eq!(state.frame.cells[394].host, 58);
+    assert_eq!(state.frame.cells[395].host, 75);
+    assert_eq!(state.frame.cells[400].host, 75);
+    assert_eq!(state.frame.cells[418].host, 75);
+    assert_eq!(state.frame.cells[419].host, 32);
+}
+
+#[test]
+fn removing_a_window_preserves_the_current_border_and_label_cells() {
+    let limits = DisplayLimits::default();
+    for (kind, body) in [(0x59, [0, 0, 0]), (0x5f, [0, 0, 0]), (0x5f, [0x80, 0, 0])] {
+        let mut state = state(limits);
+        let label = [8, 0x10, 0x80, 0, 0, 0, 0xc1, 0xc2];
+        order(&mut state, 5, 10, 0x51, &[CREATE, &label].concat());
+        execute(
+            &mut state,
+            &[
+                4, 0x11, 0, 0, 0x11, 5, 11, 0xc4, 0xc3, 0xc2, 0x11, 6, 13, 0xe7,
+            ],
+        )
+        .unwrap();
+        let indices = [330, 331, 332, 412, 434];
+        let host = |state: &DisplayState| indices.map(|at| state.frame.cells[at].host);
+        let before = host(&state);
+        assert_eq!(&before[..4], &[196, 195, 194, 231]);
+        let cleared = order(&mut state, 5, 10, kind, &body);
+        assert!(cleared.screen.windows().is_empty());
+        assert_eq!(host(&state), before);
+    }
+}

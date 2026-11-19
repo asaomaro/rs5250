@@ -25,7 +25,7 @@ pub(super) fn apply(
     let body = &field[2..];
     let result = match (field[0], field[1]) {
         (0xd9, 0x54) => text::write_unicode(body, offset, frame, limits, ledger, ccsid),
-        (0xd9, 0x51) => return window::define(frame, body, limits, ledger),
+        (0xd9, 0x51) => return window::define(frame, body, limits, ledger, ccsid),
         (0xd9, 0x52) => return Ok(window::unrestrict(frame, body)),
         (0xd9, 0x59) => return window::remove(frame, body, limits, ledger),
         (0xd9, 0x60) => grid::define(body, offset, frame, limits, ledger),

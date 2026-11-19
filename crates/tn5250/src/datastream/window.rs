@@ -11,16 +11,32 @@ use crate::screen::{
     window::{Window, WindowLabel, WindowSet},
 };
 
+mod paint;
+
 pub(super) const LENGTH_SENSE: u32 = 0x1005_0110;
 const BOUNDS_SENSE: u32 = 0x1005_0112;
 const SHAPE_SENSE: u32 = 0x1005_0113;
 
 const DEFAULT_BORDER: [u16; 10] = [58, 3147, 4939, 2891, 4730, 4218, 2682, 4427, 3450, 32];
 
-fn parse(origin: usize, geometry: Geometry, body: &[u8]) -> Result<Window, u32> {
+struct LabelWrite<'a> {
+    start: usize,
+    attribute: u8,
+    text: &'a [u8],
+}
+
+struct Definition<'a> {
+    window: Window,
+    title: Option<LabelWrite<'a>>,
+    footer: Option<LabelWrite<'a>>,
+}
+
+fn parse(origin: usize, geometry: Geometry, body: &[u8]) -> Result<Definition<'_>, u32> {
     let [flags, _, _, depth, width, minors @ ..] = body else {
         return Err(SHAPE_SENSE);
     };
+    let mut title = None;
+    let mut footer = None;
     let mut window = Window {
         origin,
         width: *width,
@@ -49,20 +65,37 @@ fn parse(origin: usize, geometry: Geometry, body: &[u8]) -> Result<Window, u32> 
                     }
                 }
             }
-            0x10 if len >= 7 => set_label(&mut window, geometry, minor),
+            0x10 if len >= 7 => {
+                let (is_footer, label) = label_write(window, geometry, minor);
+                let extent = (!label.text.is_empty()).then_some(WindowLabel {
+                    start: label.start,
+                    length: label.text.len() as u16,
+                });
+                if is_footer {
+                    window.footer = extent;
+                    footer = Some(label);
+                } else {
+                    window.title = extent;
+                    title = Some(label);
+                }
+            }
             1 | 0x10 => return Err(SHAPE_SENSE),
             _ => {}
         }
         remaining = &remaining[len..];
     }
     window.validate(geometry).map_err(|_| BOUNDS_SENSE)?;
-    Ok(window)
+    Ok(Definition {
+        window,
+        title,
+        footer,
+    })
 }
 
-fn set_label(window: &mut Window, geometry: Geometry, minor: &[u8]) {
+fn label_write<'a>(window: Window, geometry: Geometry, minor: &'a [u8]) -> (bool, LabelWrite<'a>) {
     let flags = minor[2];
-    let attribute = minor[4] != 0;
-    let width = usize::from(window.width) + 2 * usize::from(!attribute);
+    let attribute = minor[4];
+    let width = usize::from(window.width) + 2 * usize::from(attribute == 0);
     let count = (minor.len() - 6).min(width);
     let remaining = width - count;
     let padding = if flags & 0x40 != 0 {
@@ -74,17 +107,15 @@ fn set_label(window: &mut Window, geometry: Geometry, minor: &[u8]) {
     };
     let footer = flags & 0x20 != 0;
     let row = usize::from(footer) * (usize::from(window.depth) + 1);
-    let start = window.origin + row * geometry.cols() + 2 + padding + usize::from(attribute);
-    // A zero-width attributed label has no physical text extent.
-    let label = (count != 0).then_some(WindowLabel {
-        start,
-        length: count as u16,
-    });
-    if footer {
-        window.footer = label;
-    } else {
-        window.title = label;
-    }
+    let start = window.origin + row * geometry.cols() + 2 + padding + usize::from(attribute != 0);
+    (
+        footer,
+        LabelWrite {
+            start,
+            attribute,
+            text: &minor[6..6 + count],
+        },
+    )
 }
 
 pub(super) fn define(
@@ -92,20 +123,17 @@ pub(super) fn define(
     body: &[u8],
     limits: &DisplayLimits,
     ledger: &mut Ledger,
+    ccsid: u32,
 ) -> Result<Option<u32>, DisplayError> {
     let geometry = frame.geometry;
-    let window = match parse(frame.controls.write_address, geometry, body) {
-        Ok(window) => window,
+    let definition = match parse(frame.controls.write_address, geometry, body) {
+        Ok(definition) => definition,
         Err(sense) => return Ok(Some(sense)),
     };
+    let window = definition.window;
     let last = window.last_cell(geometry)?;
-    let column = window.origin % geometry.cols();
     // Containment is ACS's position and column test, even where a physical edge crosses a row.
-    let contains = |position: usize| {
-        (window.origin..=last).contains(&position)
-            && (column..column + usize::from(window.width) + 6)
-                .contains(&(position % geometry.cols()))
-    };
+    let contains = |position| covers(window, geometry, last, position);
     let keep =
         |old: &&Window| !(contains(old.origin) && old.last_cell(geometry).is_ok_and(contains));
     let old = &frame.windows.items;
@@ -130,7 +158,14 @@ pub(super) fn define(
         active: Some(retained),
     };
     ledger.set_windows(bytes);
+    paint::draw(frame, &definition, ccsid, limits, ledger)?;
     Ok(None)
+}
+
+fn covers(window: Window, geometry: Geometry, last: usize, at: usize) -> bool {
+    let column = window.origin % geometry.cols();
+    (window.origin..=last).contains(&at)
+        && (column..column + usize::from(window.width) + 6).contains(&(at % geometry.cols()))
 }
 
 pub(super) fn unrestrict(frame: &mut Frame, body: &[u8]) -> Option<u32> {
