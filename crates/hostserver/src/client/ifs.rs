@@ -91,6 +91,10 @@ pub enum IfsStage {
     Read,
     Write,
     Close,
+    CreateDirectory,
+    DeleteFile,
+    RemoveDirectory,
+    Rename,
 }
 
 /// Every error class has a fixed vocabulary and an independent delivery classification.
@@ -301,6 +305,8 @@ impl IfsClient {
 
 mod directory;
 pub use directory::DirectoryCursor;
+mod mutation;
+pub use mutation::{IfsMutationOutcome, IfsRenamePolicy};
 mod transfer;
 mod write;
 pub use transfer::{IfsContentTag, IfsFileCleanup, IfsReadEnd, IfsReadResult, IfsTextResult};

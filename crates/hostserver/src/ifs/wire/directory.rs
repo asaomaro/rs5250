@@ -203,9 +203,7 @@ pub(crate) fn content_reply(
     let template = view.expose_template();
     let points = view.parameters()?;
     match view.header().request_id() {
-        RETURN_CODE_REPLY => {
-            super::transfer::terminal_code(template, points.len()).map(ContentReply::Status)
-        }
+        RETURN_CODE_REPLY => terminal_code(template, points.len()).map(ContentReply::Status),
         ROW if template.len() == 8 && template[..2] == [0, 0] => {
             let mut object = points.filter(|p| p.code_point() == 15);
             let Some(attrs) = object.next() else {

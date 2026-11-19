@@ -304,7 +304,7 @@ impl<'a> FileOperation<'a> {
         let raw = receive(&mut exchange, stage, remaining).await?;
         let reply = packets::parse_open(raw.expose(), exchange.correlation(), limits, level)
             .map_err(|error| IfsFailure::invalid(stage, error))?;
-        check_deadline(deadline, stage)?;
+        check_deadline(deadline, stage, Delivery::ReplyReceived)?;
         match reply {
             OpenReply::Opened(file) => {
                 finish(exchange, stage)?;
@@ -352,7 +352,7 @@ impl<'a> FileOperation<'a> {
         let raw = receive(&mut exchange, stage, remaining).await?;
         let reply = directory::content_reply(raw.expose(), exchange.correlation(), limits, level)
             .map_err(|error| IfsFailure::invalid(stage, error))?;
-        check_deadline(deadline, stage)?;
+        check_deadline(deadline, stage, Delivery::ReplyReceived)?;
         let tag = match reply {
             ContentReply::Tag(Some(ccsid)) => IfsContentTag::Present(ccsid),
             ContentReply::Tag(None) | ContentReply::Status(0 | 18) => IfsContentTag::Missing,
@@ -426,7 +426,7 @@ impl<'a> FileOperation<'a> {
             let raw = receive(&mut exchange, stage, remaining).await?;
             let reply = packets::parse_read(raw.expose(), exchange.correlation(), limits)
                 .map_err(|error| IfsFailure::invalid(stage, error))?;
-            check_deadline(deadline, stage)?;
+            check_deadline(deadline, stage, Delivery::ReplyReceived)?;
             match reply {
                 ReadReply::Data { bytes, more } => {
                     if eof || bytes.len() > cap - body.len() {
@@ -477,7 +477,7 @@ impl<'a> FileOperation<'a> {
         let raw = receive(&mut exchange, stage, &mut remaining).await?;
         let code = packets::parse_close(raw.expose(), exchange.correlation(), limits)
             .map_err(|error| IfsFailure::invalid(stage, error))?;
-        check_deadline(deadline, stage)?;
+        check_deadline(deadline, stage, Delivery::ReplyReceived)?;
         if code != 0 {
             return Err(refusal(exchange, stage, code, raw)?);
         }
@@ -498,9 +498,13 @@ pub(super) async fn receive(
     Ok(body)
 }
 
-pub(super) fn check_deadline(deadline: Deadline, stage: IfsStage) -> Result<(), IfsFailure> {
+pub(super) fn check_deadline(
+    deadline: Deadline,
+    stage: IfsStage,
+    delivery: Delivery,
+) -> Result<(), IfsFailure> {
     deadline
-        .check(PHASE, Delivery::ReplyReceived)
+        .check(PHASE, delivery)
         .map_err(|error| IfsFailure::transport(stage, error))
 }
 

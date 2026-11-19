@@ -37,11 +37,12 @@
       AC: AC3, AC4, AC5, AC6
       検証: 副作用OPEN前の水準・範囲・全文符号化と上限、ファイル作成・置換・更新、未書込と進展、汎用RC0と送達不明、成立したOPENとWRITE未送信、閉鎖、両OS
       結果: Linux／Windowsネイティブ各969件、失敗・無視0、追加8件。書込・作成・置換は固定対向で検証。独立点検0件。
-- [ ] T6: 一回のディレクトリー作成・ファイル／ディレクトリー削除・改名を実装する
+- [x] T6: 一回のディレクトリー作成・ファイル／ディレクトリー削除・改名を実装する
       対象: crates/hostserver/src/ifs/wire/mutation.rs、client/ifs/mutation.rs、固定対向。D1・D5、F5
       依存: T1, T5
       AC: AC3, AC4, AC5, AC6
       検証: 4種のテンプレートとCP、置換の明示、ルートと不変パスの拒否、既知拒否、誤形状・取消・送達不明と再送なし、両OS
+      結果: Linux／Windowsネイティブ各974件、失敗・無視0、追加5件。4種の要求と応答異常を固定対向で確認。独立点検0件。
 - [ ] T7: ビルド済みの検証入口・読み取り専用の実機と証跡を整える
       対象: crates/hostserver/examples/hostserver_program_probe、tests、scripts、docs/reference、当workの検証記録と親台帳。D6、F1〜F6
       依存: T1, T2, T3, T4, T5, T6

@@ -9,6 +9,7 @@ use ts5250_ebcdic::strict::StrictCodec;
 use zeroize::Zeroizing;
 
 pub(crate) mod directory;
+pub(crate) mod mutation;
 pub(crate) mod transfer;
 
 pub(crate) const FRAME_CAP: usize = 256 * 1024;
@@ -191,4 +192,12 @@ pub(crate) fn reply_attributes(
         }
         _ => Err(Error::new(E::UnexpectedReply)),
     }
+}
+
+/// Generic File statuses carry only the chain indicator and a return code.
+fn terminal_code(template: &[u8], cps: usize) -> Result<u16> {
+    if template.len() != 4 || template[..2] != [0, 0] || cps != 0 {
+        return Err(Error::new(E::UnexpectedReply));
+    }
+    Ok(u16::from_be_bytes([template[2], template[3]]))
 }

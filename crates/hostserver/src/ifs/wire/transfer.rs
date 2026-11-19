@@ -295,10 +295,3 @@ pub(crate) fn parse_close(frame: &[u8], correlation: u32, limits: WireLimits) ->
         _ => Err(Error::new(E::UnexpectedReply)),
     }
 }
-
-pub(super) fn terminal_code(template: &[u8], cps: usize) -> Result<u16> {
-    if template.len() != 4 || template[..2] != [0, 0] || cps != 0 {
-        return Err(Error::new(E::UnexpectedReply));
-    }
-    Ok(u16::from_be_bytes([template[2], template[3]]))
-}

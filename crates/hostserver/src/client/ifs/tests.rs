@@ -1,5 +1,6 @@
 //! The File bootstrap uses independent wire assertions on an authenticated socket fixture.
 mod directory;
+mod mutation;
 mod transfer;
 mod write;
 use super::*;

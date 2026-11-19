@@ -22,8 +22,8 @@ pub use connection::Connection;
 pub use error::{ClientError, ClientErrorKind, ConnectionState, Delivery, Phase};
 pub use ifs::{
     DirectoryCursor, IfsClient, IfsContentTag, IfsFailure, IfsFailureKind, IfsFileCleanup,
-    IfsMetadata, IfsOptions, IfsReadEnd, IfsReadResult, IfsStage, IfsTextResult, IfsWriteEnd,
-    IfsWriteOpen, IfsWriteResult,
+    IfsMetadata, IfsMutationOutcome, IfsOptions, IfsReadEnd, IfsReadResult, IfsRenamePolicy,
+    IfsStage, IfsTextResult, IfsWriteEnd, IfsWriteOpen, IfsWriteResult,
 };
 pub use print::{
     PrintClient, PrintFailure, PrintFailureKind, PrintLanguage, PrintMetadata, PrintOptions,

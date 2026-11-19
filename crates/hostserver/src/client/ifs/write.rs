@@ -315,7 +315,7 @@ impl WritePlan {
         let raw = receive(&mut exchange, stage, remaining).await?;
         let reply = packets::parse_write(raw.expose(), exchange.correlation(), self.limits, count)
             .map_err(|error| IfsFailure::invalid(stage, error))?;
-        check_deadline(deadline, stage)?;
+        check_deadline(deadline, stage, Delivery::ReplyReceived)?;
         match reply {
             WriteReply::Count(confirmed) => {
                 finish(exchange, stage)?;
