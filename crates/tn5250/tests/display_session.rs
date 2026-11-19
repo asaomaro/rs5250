@@ -2,7 +2,7 @@
 //! Public native session contracts are exercised beside a synthetic local TCP host.
 use std::{net::Ipv4Addr, num::NonZeroU16, sync::Arc, time::Duration};
 use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
+    io::{AsyncReadExt, AsyncWriteExt, BufReader},
     net::{TcpListener, TcpStream},
     sync::oneshot,
     time,
@@ -13,7 +13,7 @@ use ts5250_tn5250::{
         DisplayConfig,
         input::{ChoiceAction, InputAction, InputKey},
     },
-    protocol::gds::{RecordOptions, build_record},
+    protocol::gds::{RecordOptions, build_record, parse_record},
     screen::{
         grid::{GridDirection, GridStroke},
         limits::ScreenLimits,
@@ -144,18 +144,52 @@ async fn ready(session: &DisplaySession) -> (DisplayVersion, Arc<DisplayUpdate>)
     )
 }
 
+async fn send_display_command(peer: &mut TcpStream, opcode: u8, body: &[u8]) {
+    let record = build_record(opcode, body, RecordOptions::default()).unwrap();
+    let mut framed = Vec::with_capacity(record.len() + 2);
+    for byte in record {
+        framed.push(byte);
+        if byte == 255 {
+            framed.push(byte);
+        }
+    }
+    framed.extend([255, 239]);
+    peer.write_all(&framed).await.unwrap();
+}
+
+async fn read_display_reply(peer: &mut TcpStream) -> Vec<u8> {
+    // The synthetic peer sends one command at a time and expects one Telnet record.
+    let mut receiver = BufReader::new(peer);
+    time::timeout(IO_TIMEOUT, async {
+        let mut record = Vec::new();
+        loop {
+            let byte = receiver.read_u8().await.unwrap();
+            if byte == 255 {
+                match receiver.read_u8().await.unwrap() {
+                    239 => return record,
+                    255 => (),
+                    command => panic!("unexpected Telnet command {command}"),
+                }
+            }
+            record.push(byte);
+            assert!(record.len() <= usize::from(u16::MAX));
+        }
+    })
+    .await
+    .unwrap()
+}
+
 #[tokio::test]
-async fn public_choice_actions_are_scoped_to_the_display_that_exposed_the_indexes() {
+async fn public_choice_actions_read_and_restore_the_display_that_exposed_the_indexes() {
     let (mut session, mut peer) = open(options()).await;
     negotiate(&mut peer).await;
     let (old, _) = ready(&session).await;
     let body = [
-        4, 0x11, 0, 8, 0x11, 5, 10, 0x15, 0, 28, 0xd9, 0x50, 0, 0, 0, 0x11, 0xf0, 0, 0, 0, 0, 5, 1,
-        1, 0, 0, 0, 0, 8, 0x10, 0, 0, 0x80, 0xc1, 0xc2, 0xc3,
+        4, 0x11, 0, 8, 0x11, 1, 10, 0x1d, 0x48, 0, 0x20, 0, 2, 0xc4, 0xc5, 0x11, 5, 10, 0x15, 0,
+        28, 0xd9, 0x50, 0, 0, 0, 0x11, 0xf0, 0, 0, 0, 0, 5, 1, 1, 0, 0, 0, 0, 8, 0x10, 0, 0, 0x80,
+        0xc1, 0xc2, 0xc3, 0x11, 16, 10, 0x1d, 0x48, 0, 0x20, 0, 2, 0xc6, 0xc7,
     ];
-    let mut record = build_record(3, &body, RecordOptions::default()).unwrap();
-    record.extend([255, 239]);
-    peer.write_all(&record).await.unwrap();
+    send_display_command(&mut peer, 3, &body).await;
     let (version, _) = view(wait_for(&mut session.subscribe(), |state| {
         matches!(state, SessionState::Live { display: Some(display), .. } if display.screen.selections().len() == 1)
     }).await);
@@ -186,6 +220,42 @@ async fn public_choice_actions_are_scoped_to_the_display_that_exposed_the_indexe
         CommandOutcome::Refused(InteractionRefusal::StaleDisplay)
     ));
     assert!(view(session.state()).1.screen.selections()[0].choices[0].selected);
+
+    let expected = [
+        0x11, 1, 11, 0xc4, 0xc5, 0x11, 5, 11, 0, 0x20, 0x11, 16, 11, 0xc6, 0xc7,
+    ];
+    send_display_command(&mut peer, 2, &[4, 0x83]).await;
+    let raw = read_display_reply(&mut peer).await;
+    assert_eq!(&parse_record(&raw).unwrap().data[3..], &expected);
+    send_display_command(&mut peer, 2, &[4, 2]).await;
+    let raw = read_display_reply(&mut peer).await;
+    let restore = parse_record(&raw).unwrap().data;
+    assert!(restore.starts_with(&[4, 0x12]));
+
+    send_display_command(&mut peer, 2, &[4, 0x40]).await;
+    let (cleared_version, _) = view(wait_for(&mut session.subscribe(), |state| {
+        matches!(state, SessionState::Live { display: Some(display), .. } if display.screen.selections().is_empty())
+    }).await);
+    send_display_command(&mut peer, 2, restore).await;
+    let (_, restored) = view(wait_for(&mut session.subscribe(), |state| {
+        matches!(state, SessionState::Live { display: Some(display), .. } if display.screen.selections().first().is_some_and(|field| field.choices[0].selected))
+    }).await);
+    let screen = restored.screen.snapshot(&ScreenLimits::default()).unwrap();
+    let choice = screen.selections()[0].choices[0];
+    assert!(matches!(
+        screen.cells()[choice.text_start].content,
+        PublicContent::Glyph { ch: 'A', .. }
+    ));
+    let stale = session
+        .submit(cleared_version, choose(ChoiceAction::Deselect))
+        .unwrap();
+    assert!(matches!(
+        time::timeout(IO_TIMEOUT, stale.wait()).await.unwrap(),
+        CommandOutcome::Refused(InteractionRefusal::StaleDisplay)
+    ));
+    send_display_command(&mut peer, 2, &[4, 0x83]).await;
+    let raw = read_display_reply(&mut peer).await;
+    assert_eq!(&parse_record(&raw).unwrap().data[3..], &expected);
     session.close().await;
 }
 

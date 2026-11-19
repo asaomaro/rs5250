@@ -23,3 +23,7 @@ LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各533
 ## T6
 
 LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各539件、失敗・ignored 0。LinuxのClippyも成功した。N5SFの全件・部分復帰、混成READ順、領域外の本文、退役欄、上限の一致・1バイト不足、末尾の切断と不正値、保留中のホストAIDを確認した。F13と同じSBA・異なるSBAでSysReq中の復帰と解除を検証した。F23はCCSID 37/939の2起点でWECの重なりとネット復帰を照合した。保存した順序を無視する変異で回帰試験が失敗し、元へ戻すと通過した。
+
+## T7
+
+LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各539件、失敗・ignored 0。LinuxのClippyも成功した。公開TCPセッションの合成相手で、版付き選択、古い画面版の拒否、標準欄・選択欄・標準欄のREAD応答と保存復帰を確認した。復帰の前後で同じREADバイトを得た。Node.jsをPATHから外した両OSの公開再生で、文字・罫線・窓・選択欄と復帰後の公開入力を確認した。数値と出力は `verification/t7-public-probe.json`。

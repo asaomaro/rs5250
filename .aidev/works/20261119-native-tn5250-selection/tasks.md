@@ -32,7 +32,7 @@
       依存: T3, T5
       AC: AC2, AC3, AC4
       検証: F5・F11・F13・F14・F21・F23、選択末尾の閉じた形、部分範囲外の再描画、非現役、SysReq中・解除後のSBAとREAD、WEC
-- [ ] T7: 両OSの公開セッションでNode.jsなしの合成対向を検証する
+- [x] T7: 両OSの公開セッションでNode.jsなしの合成対向を検証する
       対象: `crates/tn5250/tests/`、`examples/replay_session_probe.rs`、`docs/reference/`、検証証跡
       依存: T6
       AC: AC1, AC2, AC3, AC4, AC5

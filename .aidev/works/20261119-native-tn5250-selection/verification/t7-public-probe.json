@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "scope": "synthetic TCP and replay on native Rust, no IBM i credentials or host connection",
+  "reports": {
+    "linux": {
+      "public_tcp_selection_read_restore": true,
+      "suite": {
+        "passed": 539,
+        "failed": 0,
+        "ignored": 0
+      },
+      "node_tools_removed_from_path": true,
+      "receipt": {
+        "version": 1,
+        "ok": true,
+        "display": true,
+        "printer": true,
+        "trace": true
+      }
+    },
+    "windows": {
+      "public_tcp_selection_read_restore": true,
+      "suite": {
+        "passed": 539,
+        "failed": 0,
+        "ignored": 0
+      },
+      "node_tools_removed_from_path": true,
+      "receipt": {
+        "version": 1,
+        "ok": true,
+        "display": true,
+        "printer": true,
+        "trace": true
+      }
+    }
+  }
+}

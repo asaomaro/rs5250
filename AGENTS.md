@@ -36,6 +36,7 @@
 - TN5250診断と合成再生の公開入口、固定診断の境界は `docs/reference/native-tn5250-trace.md`。合成表示と帳票を確認するsmokeを追加・変更するときは、この文書の事前ビルド手順と `.aidev/config.yml` の実行コマンドを同期する
 - TN5250グリッド罫線の公開モデルと再生確認は `docs/reference/native-tn5250-grid.md`。公開画面で同一境界の隣接セルの辺を別々に保持し、文字・罫線の合成smokeは `replay_session_probe` から検査する
 - TN5250拡張窓の公開モデル、制約、保存の再生確認は `docs/reference/native-tn5250-window.md`。タイトルとフッターは位置情報と既存の秘匿済みセルを使い、窓を追加したときの受信・否定応答・保存は同じ公開世代で検査する
+- TN5250拡張選択欄の公開モデル、版付き入力、混成READと部分復帰は `docs/reference/native-tn5250-selection.md`。本文は秘匿済みセルを参照し、添字は取得した画面の版と一緒に使う
 - SCS native HTML smokeはsystem `/usr/bin/python3` のgi/GTK3/WebKit2 4.1とX11/Xtst・DISPLAYを使う。Waylandだけで成功したと扱わない。WindowsはWindows用workspaceとexamplesを別buildし、`scripts/scs-html-native.ps1 -BinaryRoot <Windows debug領域>` で検証する。必要手順は `docs/reference/scs-compatibility.md`
 - 両OSのGUI probeは直列に実行する。`document.hasFocus` やtrusted native入力が成立しないrunをskip/passへ変えず、環境を整えて再実行する。SCSのDOM Selection/print CSS検証を、OS clipboard・実印刷/PDF・IME・アプリ結線の検証へ読み替えない
 

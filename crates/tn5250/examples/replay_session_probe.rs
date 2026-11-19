@@ -3,7 +3,12 @@
 use std::{process::ExitCode, time::Duration};
 
 use ts5250_tn5250::{
-    datastream::{DisplayConfig, DisplayState, effects::Effect, limits::DisplayLimits},
+    datastream::{
+        DisplayConfig, DisplayState,
+        effects::Effect,
+        input::{ChoiceAction, InputAction},
+        limits::DisplayLimits,
+    },
     printer::{
         client::{PrinterJobReply, PrinterOutputPolicy, PrinterSession},
         connection::PrinterOptions,
@@ -17,8 +22,9 @@ use ts5250_tn5250::{
         model::PublicContent,
     },
     session::{
-        client::{DisplaySession, SessionState, SessionTiming},
+        client::{CommandOutcome, DisplaySession, SessionState, SessionTiming},
         config::DisplayOptions,
+        interaction::Interaction,
         replay::{ReplayEnd, ReplayOutcome, ReplayScript, ReplayStep},
         trace::{TraceCapture, TraceEnd, TraceKind, TraceReader, TraceWriteOutcome},
         transport::TransportFailure,
@@ -50,11 +56,12 @@ async fn main() -> ExitCode {
 }
 
 async fn display() -> Option<()> {
-    // A glyph, a grid stroke, and a window title must survive the same network save.
+    // A glyph, a grid stroke, a window title, and a choice must survive the same network save.
     let body = [
         4, 0x11, 0, 8, 0x11, 1, 1, 0xc1, 0x15, 0, 0x12, 0xd9, 0x60, 1, 0x20, 0, 0x20, 0, 4, 8, 7,
         0, 0, 5, 5, 2, 0, 0x11, 5, 10, 0x15, 0, 17, 0xd9, 0x51, 0x80, 0, 0, 5, 20, 8, 0x10, 0x80,
-        0, 0, 0, 0xe6, 0xc9,
+        0, 0, 0, 0xe6, 0xc9, 0x11, 8, 14, 0x15, 0, 28, 0xd9, 0x50, 0, 0, 0, 0x11, 0xf0, 0, 0, 0, 0,
+        5, 1, 1, 0, 0, 0, 0, 8, 0x10, 0x40, 0, 0x80, 0xc4, 0xc2, 0xc3,
     ];
     let display = build_record(3, &body, RecordOptions::default()).ok()?;
     let save = build_record(2, &[4, 2], RecordOptions::default()).ok()?;
@@ -114,7 +121,7 @@ async fn display() -> Option<()> {
     let mut updates = session.subscribe();
     let mut state = updates.latest();
     let limits = ScreenLimits::default();
-    let screen = loop {
+    let (screen, version) = loop {
         match state {
             SessionState::Live {
                 display: Some(view),
@@ -125,7 +132,7 @@ async fn display() -> Option<()> {
                     screen.cells()[1].content,
                     PublicContent::Glyph { ch: 'C', .. }
                 ) {
-                    break screen;
+                    break (screen, view.version.clone()?);
                 }
             }
             SessionState::Live { .. } => {}
@@ -158,6 +165,36 @@ async fn display() -> Option<()> {
             color: 4,
             line_style: 8,
         })
+    {
+        return None;
+    }
+    let field = screen.selections().first()?;
+    let choice = field.choices.first()?;
+    if screen.selections().len() != 1
+        || !choice.selected
+        || !matches!(
+            screen.cells()[choice.text_start].content,
+            PublicContent::Glyph { ch: 'D', .. }
+        )
+    {
+        return None;
+    }
+    let changed = session
+        .submit(
+            version,
+            Interaction::Input(InputAction::Choose {
+                field: 0,
+                choice: 0,
+                action: ChoiceAction::Deselect,
+            }),
+        )
+        .ok()?;
+    if !matches!(changed.wait().await, CommandOutcome::Applied(_))
+        || !matches!(
+            session.state(),
+            SessionState::Live { display: Some(display), .. }
+                if !display.screen.selections()[0].choices[0].selected
+        )
     {
         return None;
     }
