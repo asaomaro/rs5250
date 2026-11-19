@@ -6,11 +6,15 @@
 
 端末が受け取ったD9/55の定義は、マウス入力とダブルクリック間隔を通して使えます。 [TN5250のプログラマブルマウス](native-tn5250-programmable-mouse.md)
 
+FCW 0x89の強調は公開画面の実効属性と `InputStatus::cursor_visible` に反映されます。カーソルが非表示でも、欄に入った位置から上下に移動できます。画面の全・部分復帰とSysReqの終了後にも強調と入口位置を利用できます。ホストからの0x22はエラー表示を更新し、現在の画面の版を使った `Interaction::AcknowledgeMessage` で解除できます。0x6Aと0x6Cのホスト向け画面印刷返信には罫線・選択ボタン・ポインターの表示位置が含まれます。
+
 ## ネイティブ検証
 
 ```sh
 cargo build -p ts5250-tn5250 --features client --examples --offline --locked
 cargo test -p ts5250-tn5250 --features client --all-targets --offline --locked
+cargo build -p ts5250-tn5250 --features client,printer --example replay_session_probe --offline --locked
+/usr/bin/env PATH=/no-node-runtime target/debug/examples/replay_session_probe --self-check
 cargo build -p ts5250-server --example display_session_probe --offline --locked
 /usr/bin/env PATH=/no-node-runtime target/debug/examples/display_session_probe --self-check
 /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_tn5250_session_live.py

@@ -28,7 +28,7 @@ ACSの実測は research.md と verification/acs-screen-controls.json を使用�
       依存: T3, T4
       AC: AC2, AC3, AC4
       検証: 0x2000、全体・部分、範囲と重複拒否、フォーカス、元の属性、ローカル退避
-- [ ] T6: 公開TCPとNode.js無しの再生を検証する
+- [x] T6: 公開TCPとNode.js無しの再生を検証する
       対象: display_session.rs、replay_session_probe.rs、利用文書と親台帳
       依存: T1, T2, T3, T4, T5
       AC: AC1, AC2, AC3, AC4, AC5

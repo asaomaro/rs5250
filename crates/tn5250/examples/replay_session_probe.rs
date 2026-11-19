@@ -48,6 +48,7 @@ async fn main() -> ExitCode {
     let result = tokio::time::timeout(LIMIT, async {
         display().await?;
         programmed_pointer().await?;
+        screen_controls().await?;
         printer().await
     })
     .await;
@@ -432,6 +433,67 @@ async fn programmed_pointer() -> Option<()> {
     }
     session.close().await;
     (replay.wait().await == ReplayOutcome::Matched(ReplayEnd::Shutdown)).then_some(())
+}
+
+/// Match the entire host print reply after restoring a highlighted field and button.
+async fn screen_controls() -> Option<()> {
+    let config = DisplayConfig {
+        ccsid: 37,
+        alternate: ScreenSize::Size24x80,
+    };
+    let record = |body: &[u8]| build_record(2, body, RecordOptions::default()).ok();
+    let mut source = DisplayState::new(config, DisplayLimits::default()).ok()?;
+    let setup = record(&[
+        4, 0x11, 0, 8, 0x11, 2, 8, 0x1d, 0x46, 0, 0x89, 0x2d, 0x20, 0, 4, 0xc1, 0xc2, 0xc3, 0xc4,
+        0x13, 2, 11, 0x11, 8, 14, 0x15, 0, 28, 0xd9, 0x50, 0, 0, 0, 0x41, 0x20, 0, 0, 0, 0, 5, 1,
+        1, 0, 0, 0, 0, 8, 0x10, 0, 0, 0x80, 0xc1, 0xc2, 0xc3,
+    ])?;
+    source.apply_record(&setup).ok()?;
+    let saved = source.apply_record(&record(&[4, 2])?).ok()?;
+    let [Effect::SendRecord(saved)] = saved.effects.as_ref() else {
+        return None;
+    };
+    let restore = record(parse_record(saved.as_slice()).ok()?.data)?;
+    let request = record(&[4, 0x6c])?;
+    let expected = source.apply_record(&request).ok()?;
+    let [Effect::SendRecord(expected)] = expected.effects.as_ref() else {
+        return None;
+    };
+    let body = parse_record(expected.as_slice()).ok()?.data;
+    if !body
+        .windows(5)
+        .any(|part| part == [0x2d, 0xc1, 0xc2, 0xc3, 0xc4])
+        || !body.windows(16).any(|part| {
+            part == [
+                0x2b, 0xfd, 6, 0, 0, 0x80, 15, 20, 0x2b, 0xfd, 6, 0, 0, 0x40, 15, 20,
+            ]
+        })
+    {
+        return None;
+    }
+    let script = ReplayScript::new(
+        [
+            ReplayStep::Receive(Box::new(BINARY)),
+            ReplayStep::ExpectWrite(Box::new(BINARY_REPLY)),
+            ReplayStep::Receive(frame(&restore)),
+            ReplayStep::Receive(frame(&request)),
+            ReplayStep::ExpectWrite(frame(expected.as_slice())),
+            ReplayStep::Eof,
+        ],
+        LIMIT,
+    )
+    .ok()?;
+    let (mut session, mut replay) = DisplaySession::open_replay(
+        DisplayOptions::new(config),
+        SessionTiming::default(),
+        script,
+        None,
+    )
+    .await
+    .ok()?;
+    let result = replay.wait().await;
+    session.close().await;
+    (result == ReplayOutcome::Matched(ReplayEnd::Eof)).then_some(())
 }
 
 async fn printer() -> Option<()> {

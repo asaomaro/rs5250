@@ -1,0 +1,33 @@
+{
+  "scope": "synthetic TCP and credential-free public display replay",
+  "reports": {
+    "linux": {
+      "package_passed": 665,
+      "package_failed": 0,
+      "package_ignored": 0,
+      "public_tcp_passed": true,
+      "node_tools_removed_from_path": true,
+      "receipt": {
+        "version": 1,
+        "ok": true,
+        "display": true,
+        "printer": true,
+        "trace": true
+      }
+    },
+    "windows": {
+      "package_passed": 665,
+      "package_failed": 0,
+      "package_ignored": 0,
+      "public_tcp_passed": true,
+      "node_tools_removed_from_path": true,
+      "receipt": {
+        "version": 1,
+        "ok": true,
+        "display": true,
+        "printer": true,
+        "trace": true
+      }
+    }
+  }
+}

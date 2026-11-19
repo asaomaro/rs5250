@@ -184,6 +184,134 @@ async fn read_display_reply(peer: &mut TcpStream) -> Vec<u8> {
 }
 
 #[tokio::test]
+async fn public_screen_print_error_and_highlight_round_trip() {
+    let (mut session, mut peer) = open(options()).await;
+    negotiate(&mut peer).await;
+    ready(&session).await;
+    let mut updates = session.subscribe();
+
+    // The focused input-only field and a separate graphical button share a host save.
+    let setup = [
+        4, 0x11, 0, 8, 0x11, 2, 8, 0x1d, 0x46, 0, 0x89, 0x2d, 0x20, 0, 4, 0xc1, 0xc2, 0xc3, 0xc4,
+        0x13, 1, 10, 0x11, 8, 14, 0x15, 0, 28, 0xd9, 0x50, 0, 0, 0, 0x41, 0x20, 0, 0, 0, 0, 5, 1,
+        1, 0, 0, 0, 0, 8, 0x10, 0, 0, 0x80, 0xc1, 0xc2, 0xc3,
+    ];
+    send_display_command(&mut peer, 3, &setup).await;
+    let (version, _) = view(
+        wait_for(&mut updates, |state| {
+            if let SessionState::Closed(end) = state {
+                panic!("screen control setup failed: {end:?}");
+            }
+            matches!(state, SessionState::Live {display: Some(display), ..}
+            if !display.status.locked && display.screen.selections().len() == 1)
+        })
+        .await,
+    );
+    let CommandOutcome::Applied(moved) = session
+        .submit(
+            version.clone(),
+            Interaction::Input(InputAction::MoveTo { row: 1, column: 10 }),
+        )
+        .unwrap()
+        .wait()
+        .await
+    else {
+        panic!("highlight entry was refused");
+    };
+    assert!(!view(session.state()).1.status.cursor_visible);
+    assert_eq!(view(session.state()).1.status.cursor, 88);
+    send_display_command(&mut peer, 2, &[4, 2]).await;
+    let save = read_display_reply(&mut peer).await;
+    let restore = parse_record(&save).unwrap().data;
+    assert_eq!(restore[32] & 0x20, 0x20);
+
+    // 0x22's optional IC moves the physical cursor while ACK retains the field focus.
+    send_display_command(&mut peer, 2, &[4, 0x22, 1, 1, 0x13, 4, 11, 0xd1, 4, 0x62]).await;
+    let reply = read_display_reply(&mut peer).await;
+    let body = parse_record(&reply).unwrap().data;
+    assert_eq!((body[87], body[23 * 80]), (0x2d, 0xd1));
+    let (error_version, error) = view(wait_for(&mut updates, |state| {
+        matches!(state, SessionState::Live {indicators, ..} if indicators.error_message)
+    }).await);
+    assert_eq!(error.status.cursor, 250);
+    assert!(!error.status.cursor_visible);
+    assert!(matches!(
+        session
+            .submit(moved.next_version, Interaction::AcknowledgeMessage)
+            .unwrap()
+            .wait()
+            .await,
+        CommandOutcome::Refused(InteractionRefusal::StaleDisplay)
+    ));
+    let CommandOutcome::Applied(ack) = session
+        .submit(error_version, Interaction::AcknowledgeMessage)
+        .unwrap()
+        .wait()
+        .await
+    else {
+        panic!("error acknowledgement was refused");
+    };
+    assert!(
+        view(session.state())
+            .1
+            .screen
+            .row_text(23, &ScreenLimits::default())
+            .unwrap()
+            .trim()
+            .is_empty()
+    );
+
+    send_display_command(&mut peer, 2, restore).await;
+    let (_, restored) = view(
+        wait_for(&mut updates, |state| {
+            matches!(state, SessionState::Live {display: Some(display), ..}
+            if display.version.as_ref().is_some_and(|version| version != &ack.next_version)
+                && display.status.cursor == 88)
+        })
+        .await,
+    );
+    assert!(!restored.status.cursor_visible);
+    let grid = [
+        0x2b, 0xfd, 6, 0, 0, 0x80, 15, 20, 0x2b, 0xfd, 6, 0, 0, 0x40, 15, 20,
+    ];
+    for command in [0x66, 0x68, 0x6a, 0x6c] {
+        send_display_command(&mut peer, 2, &[4, command]).await;
+        let reply = read_display_reply(&mut peer).await;
+        let record = parse_record(&reply).unwrap();
+        assert_eq!(record.flag2, 0x80);
+        let body = record.data;
+        match command {
+            0x66 => assert_eq!(&body[87..92], &[0x2d, 0xc1, 0xc2, 0xc3, 0xc4]),
+            0x68 => assert!(
+                body.windows(5)
+                    .any(|bytes| bytes == [0x2d, 0xc1, 0xc2, 0xc3, 0xc4])
+            ),
+            0x6a | 0x6c => {
+                let header = body
+                    .windows(grid.len())
+                    .position(|bytes| bytes == grid)
+                    .unwrap()
+                    - 5;
+                assert_eq!(body[header], 7);
+                assert_eq!(&body[header + 3..header + 5], &[0, 16]);
+                assert_eq!(
+                    body.windows(grid.len())
+                        .filter(|bytes| *bytes == grid)
+                        .count(),
+                    1
+                );
+                if command == 0x6c {
+                    let len = usize::from(u16::from_be_bytes([body[header + 1], body[header + 2]]));
+                    assert_eq!(body[header + 4 + len], 0xff);
+                }
+            }
+            _ => unreachable!(),
+        }
+    }
+    session.close().await;
+}
+
+#[tokio::test]
 async fn public_choice_actions_read_and_restore_the_display_that_exposed_the_indexes() {
     let (mut session, mut peer) = open(options()).await;
     negotiate(&mut peer).await;

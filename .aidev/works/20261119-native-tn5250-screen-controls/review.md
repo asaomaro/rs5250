@@ -36,3 +36,10 @@ CHECK: ok
 FINDINGS: 0
 
 全・部分復帰の欄参照とアンカー検証、作業予算、SysReqの出入りを独立点検した。
+
+### T6
+
+CHECK: ok
+FINDINGS: 0
+
+TCPでの画面版とACK、ホストの全返信、Node.jsを外した再生の終端と公開文書を独立点検した。

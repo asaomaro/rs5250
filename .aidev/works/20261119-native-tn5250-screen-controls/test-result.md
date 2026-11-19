@@ -19,3 +19,9 @@ LinuxとWindowsネイティブでTN5250 client・printerの全ターゲット各
 ## T5
 
 LinuxとWindowsネイティブでTN5250 client・printerの全ターゲット各664件、LinuxのClippyが通過した。追加3件で両寸法の全・部分復帰、D9/55拡張との併存、範囲・重複・アンカーの不一致の拒否と原子性、SysReqと元の列、実効属性を確認した。ネットワークのフォーカス復帰を外すと、カーソル非表示の検査が失敗した。
+
+## T6
+
+LinuxとWindowsネイティブでTN5250 client・printerの全ターゲット各665件、LinuxのClippyが通過した。公開TCPでFCW 0x89への入力と画面の版、0x22のICと後続READ、古い版のACK拒否、現在の版の解除、ネットワーク復帰、0x66/68/6A/6Cの実効属性と罫線を検証した。公開再生は両OSでNode.jsを外したPATHで実行し、復帰した罫線と強調欄とTelnetのFFを含む返信全体が一致した。結果は `verification/t6-public-probe.json` に記録した。
+
+最初の合成TCPでは文書化済みのD9/50の予約バイトを1つ書き落とし、`Failure(Display(Truncated { offset: 38 }))` で閉じた。最初の再生ではホストの入力が尽きてもクライアントの終了を要求するShutdownを末尾に置いたため、公開プローブが期限で失敗した。予約バイトとホストEOFを再現する設定に修正し、両OSで再実行した。
