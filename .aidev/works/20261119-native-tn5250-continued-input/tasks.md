@@ -1,6 +1,6 @@
 # タスク — TN5250継続欄の操作
 
-- [ ] T1: 継続欄のカーソルを既存ナビゲーションへ結線する
+- [x] T1: 継続欄のカーソルを既存ナビゲーションへ結線する
       対象: datastream/continued.rs、datastream/input/navigation.rsと既存movement試験
       依存: なし
       AC: AC1, AC4

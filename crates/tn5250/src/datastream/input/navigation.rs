@@ -301,14 +301,13 @@ fn direction(
     let target = window_target(frame, key, target, ledger)?;
     guarded_move(frame, current, target, limits, ledger)
 }
-/// Source End scans to the declared end rather than clipping at the current row's end; signed/Unicode return limits do not replace that Host extent.
-fn end_target(
+/// Source End scans to the declared end; READ capacity does not replace that Host extent.
+fn end_in_segment(
     frame: &Frame,
     id: usize,
     row_origin: usize,
     ledger: &mut Ledger,
 ) -> Result<usize, DisplayError> {
-    use super::super::frame::DbcsRole;
     use crate::screen::{error::ScreenResource as R, field::DbcsType};
     let field = &frame.fields[id];
     let row_start = row_origin / frame.geometry.cols() * frame.geometry.cols();
@@ -325,16 +324,47 @@ fn end_target(
     if upper >= frame.cells.len() || lower >= frame.cells.len() {
         return Err(DisplayError::InvalidFrame);
     }
-    let mut target = lower;
     if lower <= upper {
         for at in (lower..=upper).rev() {
             ledger.screen.charge(R::Work, 1)?;
             if !matches!(frame.cells[at].host, 0 | 64) {
-                target = if at == upper { at } else { at + 1 };
-                break;
+                return Ok(if at == upper { at } else { at + 1 });
             }
         }
     }
+    Ok(lower)
+}
+
+/// Only End consults the full chain. Physical arrows and FFT tab selection retain their own rules.
+fn end_target(
+    frame: &Frame,
+    id: usize,
+    row_origin: usize,
+    ledger: &mut Ledger,
+) -> Result<usize, DisplayError> {
+    use super::super::{continued, frame::DbcsRole};
+    use crate::screen::{error::ScreenResource as R, field::ContinuedSegment};
+
+    let field = &frame.fields[id];
+    let mut target = if field.spec.continued == ContinuedSegment::None {
+        end_in_segment(frame, id, row_origin, ledger)?
+    } else {
+        // FFT5250::getEndPositionOfContField walks backward in registration order (continued-input F2/F9).
+        let chain = continued::chain(&frame.fields, id, ledger)?;
+        let mut target = frame.fields[chain.start].spec.start;
+        for segment in chain.rev() {
+            ledger.screen.charge(R::Work, 1)?;
+            let spec = &frame.fields[segment].spec;
+            if spec.continued == ContinuedSegment::None {
+                continue;
+            }
+            target = end_in_segment(frame, segment, spec.start, ledger)?;
+            if target != spec.start {
+                break;
+            }
+        }
+        target
+    };
     let dynamic_end = field.spec.start
         + super::super::field::effective_input_len(frame, &field.spec, ledger)?
         - 1;
@@ -652,6 +682,78 @@ mod tests {
         terminal_type::ScreenSize,
     };
     use serde_json::Value;
+
+    #[test]
+    fn continued_navigation_preserves_physical_keys_and_finds_the_logical_end() {
+        for (alternate, row, col, clear) in [
+            (ScreenSize::Size24x80, 5, 10, &[4, 0x40][..]),
+            (ScreenSize::Size27x132, 7, 15, &[4, 0x20, 0][..]),
+        ] {
+            for (middle_row, last_row, last_data) in [
+                (row + 2, Some(row + 4), &[][..]),
+                (row + 4, Some(row + 2), &[0xe2, 0xe3][..]),
+                (row + 2, None, &[][..]),
+            ] {
+                let mut state = DisplayState::new(
+                    DisplayConfig {
+                        ccsid: 37,
+                        alternate,
+                    },
+                    DisplayLimits::default(),
+                )
+                .unwrap();
+                let mut body = [clear, &[4, 0x11, 0, 8]].concat();
+                let mut field = |r, segment, bytes: &[u8]| {
+                    body.extend_from_slice(&[0x11, r, col - 1, 0x1d, 0x40, 0]);
+                    if let Some(role) = segment {
+                        body.extend_from_slice(&[0x86, role]);
+                    }
+                    body.extend_from_slice(&[0x20, 0, 8, 0x10, 0, bytes.len() as u8]);
+                    body.extend_from_slice(bytes);
+                };
+                field(row, Some(1), &[0xc1, 0, 0xc3, 0xc4, 0, 0xc6, 0xc7, 0xc8]);
+                field(row + 1, None, &[0xc4, 0xc5]);
+                field(middle_row, Some(3), &[0xe8, 0xe9]);
+                if let Some(last) = last_row {
+                    field(last, Some(2), last_data);
+                }
+                field(row + 5, None, &[0xc6, 0xc7]);
+                let record = build_record(2, &body, RecordOptions::default()).unwrap();
+                state.apply_record(&record).unwrap();
+                let geometry = state.frame.geometry;
+                let at = |r, c| {
+                    geometry
+                        .position(usize::from(r - 1), usize::from(c - 1))
+                        .unwrap()
+                };
+                let mut check = |from, action, expected| {
+                    let mut ledger = Ledger::new(state.limits, 0).unwrap();
+                    state.frame.controls.cursor = from;
+                    let result =
+                        key(&mut state.frame, action, 37, &state.limits, &mut ledger).unwrap();
+                    assert!(matches!(result, Outcome::Accepted { .. }));
+                    assert_eq!(
+                        state.frame.controls.cursor, expected,
+                        "{action:?} from {from}"
+                    );
+                };
+                for from in [Some(row), Some(middle_row), last_row]
+                    .into_iter()
+                    .flatten()
+                {
+                    check(at(from, col), Key::End, at(row + 2, col + 2));
+                }
+                if last_row == Some(row + 4) {
+                    check(at(middle_row, col), Key::Left, at(middle_row, col - 1));
+                    check(at(row, col + 7), Key::Right, at(row, col + 8));
+                    check(at(row, col + 7), Key::Tab, at(row + 1, col));
+                    check(at(middle_row, col + 1), Key::Tab, at(row + 5, col));
+                    check(at(middle_row, col), Key::BackTab, at(row + 1, col));
+                }
+            }
+        }
+    }
+
     /// Saved synthetic Host setup is reconstructed through SF/TD, without adding a mutable public test interface.
     fn state(row: &Value) -> DisplayState {
         let mut s = DisplayState::new(
