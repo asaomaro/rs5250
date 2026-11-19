@@ -1,0 +1,222 @@
+use super::*;
+use crate::{
+    datastream::{DisplayConfig, DisplayState},
+    protocol::gds::{RecordOptions, build_record},
+    terminal_type::ScreenSize,
+};
+
+const BOX: [u8; 11] = [11, 4, 0, 5, 5, 40, 8, 0xff, 0xff, 0xff, 0xff];
+const DEFAULT: GridStroke = GridStroke {
+    color: 4,
+    line_style: 8,
+};
+
+fn session(alternate: ScreenSize) -> DisplayState {
+    DisplayState::new(
+        DisplayConfig {
+            ccsid: 939,
+            alternate,
+        },
+        DisplayLimits::default(),
+    )
+    .unwrap()
+}
+
+fn structured(kind: u8, bytes: &[u8]) -> Vec<u8> {
+    let mut result = vec![0x15];
+    result.extend_from_slice(&u16::try_from(bytes.len() + 4).unwrap().to_be_bytes());
+    result.extend_from_slice(&[0xd9, kind]);
+    result.extend_from_slice(bytes);
+    result
+}
+
+fn major(items: &[&[u8]]) -> Vec<u8> {
+    let mut body = vec![1, 0x20, 0, 0x20, 0, DEFAULT.color, DEFAULT.line_style];
+    for item in items {
+        body.extend_from_slice(item);
+    }
+    structured(0x60, &body)
+}
+
+fn apply(state: &mut DisplayState, body: &[u8]) -> Result<(), DisplayError> {
+    let wire = build_record(2, body, RecordOptions::default()).unwrap();
+    state.apply_record(&wire).map(|_| ())
+}
+
+fn wtd(state: &mut DisplayState, orders: &[u8]) -> Result<(), DisplayError> {
+    apply(state, &[&[4, 0x11, 0, 0][..], orders].concat())
+}
+
+fn edge(state: &DisplayState, row: usize, col: usize, side: GridDirection) -> Option<GridStroke> {
+    let index = state.frame.geometry.position(row - 1, col - 1).unwrap();
+    state
+        .frame
+        .grid
+        .cells()
+        .get(index)
+        .and_then(|cell| cell.stroke(side))
+}
+
+#[test]
+fn all_minor_shapes_use_only_their_directions_and_intervals() {
+    use GridDirection::*;
+    for (kind, expected) in [
+        (0, vec![(4, 5, Top), (6, 5, Top)]),
+        (1, vec![(4, 5, Bottom), (6, 5, Bottom)]),
+        (2, vec![(4, 5, Left), (4, 7, Left)]),
+        (3, vec![(4, 5, Right), (4, 7, Right)]),
+        (
+            4,
+            vec![(4, 5, Top), (7, 5, Bottom), (4, 5, Left), (4, 8, Right)],
+        ),
+        (
+            5,
+            vec![(4, 5, Top), (6, 5, Top), (4, 5, Left), (4, 8, Right)],
+        ),
+        (
+            6,
+            vec![(4, 5, Top), (7, 5, Bottom), (4, 5, Left), (4, 7, Left)],
+        ),
+        (
+            7,
+            vec![(4, 5, Top), (6, 5, Top), (4, 5, Left), (4, 7, Left)],
+        ),
+    ] {
+        let mut state = session(ScreenSize::Size24x80);
+        let field = [11, kind, 0, 4, 5, 4, 4, 0xff, 0xff, 2, 2];
+        wtd(&mut state, &major(&[&field])).unwrap();
+        for (row, col, side) in expected {
+            assert_eq!(edge(&state, row, col, side), Some(DEFAULT), "minor {kind}");
+        }
+        assert_eq!(edge(&state, 3, 5, Top), None);
+        assert_eq!(edge(&state, 9, 5, Left), None);
+        assert_eq!(state.frame.controls.write_address, 0);
+    }
+}
+
+#[test]
+fn reduced_minor_lengths_and_explicit_colors_are_resolved_within_the_fields() {
+    use GridDirection::*;
+    let mut state = session(ScreenSize::Size24x80);
+    let first = [7, 0, 0, 1, 1, 2, 0];
+    let last = [9, 3, 0, 24, 80, 0, 1, 0x17, 0x18];
+    wtd(&mut state, &major(&[&first, &last])).unwrap();
+    assert_eq!(edge(&state, 1, 2, Top), Some(DEFAULT));
+    assert_eq!(edge(&state, 1, 3, Top), None);
+    assert_eq!(
+        edge(&state, 24, 80, Right),
+        Some(GridStroke {
+            color: 0x17,
+            line_style: 0x18
+        })
+    );
+    assert_eq!(edge(&state, 24, 79, Right), None);
+}
+
+#[test]
+fn gui_removal_and_same_size_clear_preserve_grid_but_resize_releases_ownership() {
+    use GridDirection::*;
+    let mut normal = session(ScreenSize::Size24x80);
+    wtd(&mut normal, &major(&[&BOX])).unwrap();
+    wtd(&mut normal, &structured(0x5f, &[0; 3])).unwrap();
+    apply(&mut normal, &[4, 0x40]).unwrap();
+    apply(&mut normal, &[4, 0x20, 0]).unwrap();
+    assert_eq!(edge(&normal, 5, 5, Top), Some(DEFAULT));
+
+    let mut alternate = session(ScreenSize::Size27x132);
+    let before = alternate.owned_bytes().unwrap();
+    wtd(&mut alternate, &major(&[&BOX])).unwrap();
+    assert_eq!(
+        alternate.owned_bytes().unwrap() - before,
+        1920 * size_of::<GridCell>()
+    );
+    apply(&mut alternate, &[4, 0x20, 0]).unwrap();
+    assert_eq!(alternate.frame.geometry.cols(), 132);
+    assert_eq!(alternate.frame.grid_bytes(), 0);
+    apply(&mut alternate, &[4, 0x40]).unwrap();
+    assert_eq!(alternate.frame.geometry.cols(), 80);
+    assert_eq!(edge(&alternate, 5, 5, Top), None);
+}
+
+#[test]
+fn minor_erase_rectangle_and_short_clear_release_only_their_own_edges() {
+    use GridDirection::*;
+    let mut state = session(ScreenSize::Size24x80);
+    wtd(&mut state, &major(&[&BOX])).unwrap();
+    let rect = structured(0x61, &[1, 0, 0, 5, 5, 10, 1]);
+    wtd(&mut state, &rect).unwrap();
+    assert_eq!(edge(&state, 5, 14, Top), None);
+    assert_eq!(edge(&state, 5, 15, Top), Some(DEFAULT));
+    assert_eq!(edge(&state, 6, 5, Left), Some(DEFAULT));
+
+    let mut erase = BOX;
+    erase[2] = 0x80;
+    wtd(&mut state, &major(&[&erase])).unwrap();
+    assert_eq!(state.frame.grid_bytes(), 0);
+    wtd(&mut state, &major(&[&BOX])).unwrap();
+    wtd(&mut state, &structured(0x60, &[1, 0x80, 0, 0, 0])).unwrap();
+    assert_eq!(state.frame.grid_bytes(), 0);
+    wtd(&mut state, &major(&[&BOX])).unwrap();
+    wtd(&mut state, &structured(0x60, &[1, 0, 0, 0x80, 0])).unwrap();
+    assert_eq!(state.frame.grid_bytes(), 0);
+}
+
+#[test]
+fn invalid_minor_does_not_publish_the_previous_minor_or_command_prefix() {
+    use GridDirection::*;
+    let mut state = session(ScreenSize::Size24x80);
+    wtd(&mut state, &[0xc1]).unwrap();
+    wtd(&mut state, &major(&[&BOX])).unwrap();
+    let valid = [7, 0, 0, 1, 1, 1, 0];
+    let invalid = [11, 0, 0, 24, 80, 1, 0, 1, 1, 2, 1];
+    let combined = [&[0xc2][..], &major(&[&valid, &invalid])].concat();
+    assert!(matches!(
+        wtd(&mut state, &combined),
+        Err(DisplayError::InvalidAddress { .. })
+    ));
+    assert_eq!(state.frame.cells[0].host, 0xc1);
+    assert_eq!(state.frame.cells[1].host, 0);
+    assert_eq!(edge(&state, 1, 1, Top), None);
+    assert_eq!(edge(&state, 5, 5, Top), Some(DEFAULT));
+    for body in [
+        vec![1, 0x80, 0, 0, 0, 0],
+        vec![2, 0x80, 0, 0, 0],
+        vec![1, 0x80, 0, 0, 0, 4, 8, 11, 4, 0, 5],
+    ] {
+        assert!(matches!(
+            wtd(&mut state, &structured(0x60, &body)),
+            Err(DisplayError::InvalidOrder { .. })
+        ));
+        assert_eq!(edge(&state, 5, 5, Top), Some(DEFAULT));
+    }
+}
+
+#[test]
+fn retained_and_working_budgets_cover_the_first_grid_allocation() {
+    let mut state = session(ScreenSize::Size24x80);
+    let retained = state.owned_bytes().unwrap();
+    let bytes = 1920 * size_of::<GridCell>();
+    state.limits.max_retained_bytes = retained + bytes - 1;
+    let wtd_box = major(&[&BOX]);
+    assert!(matches!(
+        wtd(&mut state, &wtd_box),
+        Err(DisplayError::Limit {
+            resource: DisplayResource::RetainedBytes,
+            ..
+        })
+    ));
+    assert_eq!(state.owned_bytes().unwrap(), retained);
+    state.limits.max_retained_bytes += 1;
+    state.limits.max_working_bytes = retained * 2 + bytes - 1;
+    assert!(matches!(
+        wtd(&mut state, &wtd_box),
+        Err(DisplayError::Limit {
+            resource: DisplayResource::WorkingBytes,
+            ..
+        })
+    ));
+    assert_eq!(state.owned_bytes().unwrap(), retained);
+    state.limits.max_working_bytes = DisplayLimits::default().max_working_bytes;
+    wtd(&mut state, &wtd_box).unwrap();
+    assert_eq!(state.owned_bytes().unwrap(), retained + bytes);
+}

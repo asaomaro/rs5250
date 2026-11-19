@@ -3,3 +3,9 @@
 ## T1
 
 LinuxとWindowsネイティブでTN5250の `client,printer` と全ターゲットを実行し、各34バイナリ・450件、失敗とignoredは0件でした。WDSF宣言長の境界、0x54の既存入力、D9/5Fの直後に置いた文字、異常な構造後の以前の画面を確認しました。D9/5Fの直後の文字を検査する試験は変更前に `InvalidOrder` で失敗し、分離後に成功しました。
+
+## T2
+
+TN5250の `client,printer` と全ターゲットはLinux・Windowsネイティブで各34バイナリ・456件が成功しました。八つのminor、短い構造、色と線種、矩形と個別消去、同寸のクリアとサイズ変更、先行命令や先行minorを破棄する異常系、保持と作業の上限を確認しました。
+
+サイズ変更時の罫線破棄を外した変異で `gui_removal_and_same_size_clear_preserve_grid_but_resize_releases_ownership` が失敗し、復元後に成功しました。

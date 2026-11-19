@@ -6,7 +6,8 @@ use super::{
     limits::{DisplayLimits, Ledger},
 };
 use crate::screen::{
-    attributes::DisplayAttribute, field::FieldSpec, geometry::Geometry, model::NavigationState,
+    attributes::DisplayAttribute, field::FieldSpec, geometry::Geometry, grid::GridPlane,
+    model::NavigationState,
 };
 
 /// Unit roles describe physical occupation without storing surrogate values in the public scalar model.
@@ -150,6 +151,7 @@ pub(super) struct Frame {
     /// Visited flat cells survive CU shrink without public projection; pending flat translation still reaches them (D33/D34).
     pub(super) inactive: Box<[PhysicalCell]>,
     pub(super) fields: Box<[FrameField]>,
+    pub(super) grid: GridPlane,
     pub(super) navigation: NavigationState,
     pub(super) row1_default: DisplayAttribute,
     pub(super) controls: Controls,
@@ -158,6 +160,10 @@ impl Frame {
     /// Both bounded slices are real private storage; only the active slice belongs to public geometry.
     pub(super) fn physical_len(&self) -> usize {
         self.cells.len() + self.inactive.len()
+    }
+
+    pub(super) fn grid_bytes(&self) -> usize {
+        size_of_val(self.grid.cells())
     }
     /// Deferred translation may finish in a visited inactive tail after CU shrinks the logical plane.
     pub(super) fn physical(&self, at: usize) -> Result<PhysicalCell, DisplayError> {
@@ -193,7 +199,8 @@ impl Frame {
             return Ok(());
         }
         let count = self.physical_len().max(geometry.len());
-        ledger.check_retained(count, field_count)?;
+        // ACS keeps its grid at the same size and discards it on a size transition (grid F2/F4).
+        ledger.check_retained_with_grid(count, field_count, 0)?;
         ledger.reserve(limits.checked_product(
             D::WorkingBytes,
             count,
@@ -226,6 +233,8 @@ impl Frame {
         self.cells = active.into_boxed_slice();
         self.inactive = inactive.into_boxed_slice();
         self.geometry = geometry;
+        self.grid = GridPlane::default();
+        ledger.set_grid(0);
         Ok(())
     }
     /// Reserve the entire scratch owner and all clone work before duplicating private arrays.
@@ -246,18 +255,19 @@ impl Frame {
         ledger.reserve(size_of::<Self>())?;
         self.scratch_contents(limits, ledger)
     }
-    /// Fixed snapshot headers live inline in Aux; only these three owned slices are additional allocation cost.
+    /// Fixed snapshot headers live inline in Aux; count all separately owned arrays here.
     pub(super) fn arrays_bytes(&self, limits: &DisplayLimits) -> Result<usize, DisplayError> {
         let cells = limits.checked_product(
             D::RetainedBytes,
             self.physical_len(),
             size_of::<PhysicalCell>(),
         )?;
-        limits.checked_add(
+        let arrays = limits.checked_add(
             D::RetainedBytes,
             cells,
             limits.checked_product(D::RetainedBytes, self.fields.len(), size_of::<FrameField>())?,
-        )
+        )?;
+        limits.checked_add(D::RetainedBytes, arrays, self.grid_bytes())
     }
     /// Copy a real nested frame without charging a second DisplayState header.
     pub(super) fn scratch_contents(
@@ -270,6 +280,7 @@ impl Frame {
             crate::screen::error::ScreenResource::Work,
             self.physical_len()
                 .checked_add(self.fields.len())
+                .and_then(|count| count.checked_add(self.grid.cells().len()))
                 .ok_or(DisplayError::InvalidFrame)?,
         )?;
         Ok(Self {
@@ -279,6 +290,7 @@ impl Frame {
             cells: self.cells.to_vec().into_boxed_slice(),
             inactive: self.inactive.to_vec().into_boxed_slice(),
             fields: self.fields.to_vec().into_boxed_slice(),
+            grid: self.grid.clone(),
             navigation: self.navigation,
             row1_default: self.row1_default,
             controls: self.controls,
@@ -339,6 +351,7 @@ impl Frame {
             cells,
             inactive: Box::new([]),
             fields: Box::new([]),
+            grid: GridPlane::default(),
             navigation: NavigationState::default(),
             row1_default,
             controls: Controls {

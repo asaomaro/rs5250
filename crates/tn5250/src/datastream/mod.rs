@@ -9,6 +9,7 @@ pub mod effects;
 pub mod error;
 mod field;
 mod frame;
+mod grid;
 pub mod input;
 pub mod limits;
 mod projection;
@@ -69,6 +70,11 @@ impl DisplayState {
             &self.limits,
             self.frame.physical_len(),
             self.frame.fields.len(),
+        )?;
+        bytes = self.limits.checked_add(
+            DisplayResource::RetainedBytes,
+            bytes,
+            self.frame.grid_bytes(),
         )?;
         bytes = self.limits.checked_add(
             DisplayResource::RetainedBytes,

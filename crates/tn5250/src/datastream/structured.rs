@@ -4,6 +4,7 @@ use super::{
     commands::Reader,
     error::{DisplayError, UnsupportedFeature},
     frame::Frame,
+    grid,
     limits::{DisplayLimits, Ledger},
     text,
 };
@@ -24,6 +25,8 @@ pub(super) fn apply(
     let body = &field[2..];
     match (field[0], field[1]) {
         (0xd9, 0x54) => text::write_unicode(body, offset, frame, limits, ledger, ccsid),
+        (0xd9, 0x60) => grid::define(body, offset, frame, limits, ledger),
+        (0xd9, 0x61) => grid::clear_rectangle(body, offset, frame, limits, ledger),
         // ACS D9/5F removes GUI constructs; its three operands have no grid work (grid research F2).
         (0xd9, 0x5f) if body.len() == 3 => Ok(()),
         (0xd9, 0x5f) => Err(DisplayError::InvalidOrder { offset }),

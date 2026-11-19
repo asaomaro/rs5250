@@ -4,6 +4,7 @@ pub mod character_class;
 pub mod error;
 pub mod field;
 pub mod geometry;
+pub mod grid;
 pub mod limits;
 pub mod model;
 pub mod reference;

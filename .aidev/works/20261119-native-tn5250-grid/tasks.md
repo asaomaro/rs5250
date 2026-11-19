@@ -11,7 +11,7 @@ WDSF境界を分離し、物理座標と保持量を持つ罫線を候補画面�
       依存: なし
       AC: AC1, AC4
       検証: 0x54の既存成功・失敗、0x5Fの7バイト全長、class/type・長さ不足、直後の文字オーダーを消費しないこと
-- [ ] T2: 罫線の物理的所有、形状の定義と消去、候補と予算を実装する
+- [x] T2: 罫線の物理的所有、形状の定義と消去、候補と予算を実装する
       対象: `crates/tn5250/src/datastream/{grid,structured,frame,limits,transaction,apply,mod}.rs` と `screen/{mod,grid}.rs` のモデル、候補の単体試験
       依存: T1
       AC: AC1, AC2, AC3, AC4

@@ -102,6 +102,7 @@ pub(super) struct Ledger {
     effects: usize,
     input: usize,
     retained_aux: usize,
+    retained_grid: usize,
 }
 impl Ledger {
     /// Start at original retained ownership for a query, or zero for initial construction.
@@ -115,6 +116,7 @@ impl Ledger {
             effects: 0,
             input: 0,
             retained_aux: 0,
+            retained_grid: 0,
         })
     }
     /// Internal owners use the same immutable limits when reconciling actual retained auxiliaries.
@@ -134,6 +136,10 @@ impl Ledger {
     pub(super) fn set_aux(&mut self, bytes: usize) {
         self.retained_aux = bytes;
     }
+
+    pub(super) fn set_grid(&mut self, bytes: usize) {
+        self.retained_grid = bytes;
+    }
     /// Reserve prospective message/tape ownership without treating allocation lifetime as a refund.
     pub(super) fn add_aux(
         &mut self,
@@ -145,6 +151,9 @@ impl Ledger {
             self.limits
                 .checked_add(DisplayResource::RetainedBytes, self.retained_aux, bytes)?;
         let base = super::frame::retained_bytes(&self.limits, cells, fields)?;
+        let base =
+            self.limits
+                .checked_add(DisplayResource::RetainedBytes, base, self.retained_grid)?;
         self.limits
             .checked_add(DisplayResource::RetainedBytes, base, next)?;
         self.retained_aux = next;
@@ -164,7 +173,20 @@ impl Ledger {
         cells: usize,
         fields: usize,
     ) -> Result<usize, DisplayError> {
+        self.check_retained_with_grid(cells, fields, self.retained_grid)
+    }
+
+    /// A dimension change has a different prospective grid even while the old array exists.
+    pub(super) fn check_retained_with_grid(
+        &self,
+        cells: usize,
+        fields: usize,
+        grid: usize,
+    ) -> Result<usize, DisplayError> {
         let base = super::frame::retained_bytes(&self.limits, cells, fields)?;
+        let base = self
+            .limits
+            .checked_add(DisplayResource::RetainedBytes, base, grid)?;
         self.limits
             .checked_add(DisplayResource::RetainedBytes, base, self.retained_aux)
     }
