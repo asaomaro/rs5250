@@ -1,5 +1,6 @@
 //! EOF, received bytes, and acknowledged handle release have independent outcomes (spool D3).
 use super::*;
+use crate::secret::extend_zeroizing;
 use crate::spool::{SpoolAttributes, SpoolDecodeError, SpoolId, SpoolReadOptions};
 use ts5250_scs::{ScsDecodeResult, ScsDecoder, model::ScsLimits};
 use zeroize::Zeroizing;
@@ -318,7 +319,7 @@ impl PrintOperation<'_> {
                 ));
             }
             self.check_deadline(stage, Delivery::ReplyReceived)?;
-            if let Err(error) = append_body(&mut progress.body, data, options.bytes()) {
+            if let Err(error) = extend_zeroizing(&mut progress.body, data, options.bytes()) {
                 return Err(kind_error(stage, error, reply));
             }
             self.check_deadline(stage, Delivery::ReplyReceived)?;
@@ -410,20 +411,4 @@ fn ensure_budget(
             reply,
         ))
     }
-}
-
-/// Move the prefix to its next admitted allocation before erasing the previous allocation.
-fn append_body(body: &mut Zeroizing<Vec<u8>>, data: &[u8], limit: usize) -> Result<(), Error> {
-    let size = body.len() + data.len();
-    if size > body.capacity() {
-        let capacity = size.next_power_of_two().min(limit);
-        let mut grown = Zeroizing::new(Vec::new());
-        grown
-            .try_reserve_exact(capacity)
-            .map_err(|_| Error::new(E::AllocationFailed))?;
-        grown.extend_from_slice(body);
-        *body = grown;
-    }
-    body.extend_from_slice(data);
-    Ok(())
 }

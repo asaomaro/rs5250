@@ -10,7 +10,7 @@ fn utf16(text: &str) -> Vec<u8> {
     text.encode_utf16().flat_map(u16::to_be_bytes).collect()
 }
 
-async fn bootstrap(peer: &mut TcpStream, level: u16) {
+pub(super) async fn bootstrap(peer: &mut TcpStream, level: u16) {
     request(peer, 16, &[1200, 13488, 61952]).await;
     send(
         peer,

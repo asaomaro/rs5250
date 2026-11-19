@@ -1,19 +1,22 @@
 //! A validated File exchange is the entry point for all authenticated IFS operations.
 use super::{
-    ClientError, Connection, Delivery, Phase,
+    ClientError, ClientErrorKind, Connection, Delivery, Phase,
     config::Deadline,
     connection::{FileParts, FramedConnection},
 };
 use crate::{
     error::{Error, ErrorKind},
-    ifs::wire::{self, AttributesReply},
+    ifs::{
+        MAX_CHUNK_BYTES,
+        wire::{self, AttributesReply},
+    },
     limits::WireLimits,
     secret::SecretBytes,
 };
 use std::{fmt, time::Duration};
+use ts5250_ebcdic::strict::StrictCodec;
 
 const PHASE: Phase = Phase::Exchange;
-const CHUNK_CAP: usize = 32 * 1024;
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// The caller can shorten the absolute deadline for File operations.
@@ -67,7 +70,7 @@ impl IfsMetadata {
 
     /// The data ceiling is tightened further for the overhead of each admitted frame.
     pub fn chunk_bytes(self) -> usize {
-        CHUNK_CAP
+        MAX_CHUNK_BYTES
             .min(self.server_block_bytes as usize)
             .min(self.frame_bytes)
     }
@@ -83,6 +86,9 @@ pub enum IfsStage {
     Attributes,
     Stat,
     List,
+    Open,
+    Read,
+    Close,
 }
 
 /// Every error class has a fixed vocabulary and an independent delivery classification.
@@ -183,7 +189,7 @@ impl std::error::Error for IfsFailure {}
 
 /// A single authenticated, negotiated File conversation.
 pub struct IfsClient {
-    framed: FramedConnection,
+    framed: Option<FramedConnection>,
     limits: WireLimits,
     metadata: IfsMetadata,
     close_timeout: Duration,
@@ -242,7 +248,7 @@ impl IfsClient {
             .finish()
             .map_err(|error| IfsFailure::transport(stage, error))?;
         Ok(Self {
-            framed,
+            framed: Some(framed),
             limits,
             metadata: IfsMetadata {
                 level: attributes.level,
@@ -262,12 +268,28 @@ impl IfsClient {
 
     /// Check whether the local socket can admit another explicit operation.
     pub fn is_open(&self) -> bool {
-        self.framed.is_open()
+        self.framed.as_ref().is_some_and(FramedConnection::is_open)
+    }
+
+    fn conversation(&mut self, stage: IfsStage) -> Result<&mut FramedConnection, IfsFailure> {
+        self.framed.as_mut().ok_or_else(|| {
+            IfsFailure::transport(
+                stage,
+                ClientError::new(ClientErrorKind::Closed, PHASE, Delivery::NotSent),
+            )
+        })
+    }
+
+    fn path_codec(&self) -> StrictCodec {
+        StrictCodec::new(u32::from(self.metadata.path_ccsid())).expect("validated File encoding")
     }
 
     /// Finish the local socket after the caller's operations and handle cleanup have completed.
     pub async fn close(mut self) -> Result<(), ClientError> {
-        self.framed
+        let mut framed = self.framed.take().ok_or_else(|| {
+            ClientError::new(ClientErrorKind::Closed, Phase::Close, Delivery::NotSent)
+        })?;
+        framed
             .close(None, Deadline::after(self.close_timeout))
             .await
     }
@@ -275,6 +297,8 @@ impl IfsClient {
 
 mod directory;
 pub use directory::DirectoryCursor;
+mod transfer;
+pub use transfer::{IfsFileCleanup, IfsReadEnd, IfsReadResult};
 
 #[cfg(test)]
 mod tests;

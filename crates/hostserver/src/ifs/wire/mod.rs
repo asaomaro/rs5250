@@ -9,6 +9,7 @@ use ts5250_ebcdic::strict::StrictCodec;
 use zeroize::Zeroizing;
 
 pub(crate) mod directory;
+pub(crate) mod transfer;
 
 pub(crate) const FRAME_CAP: usize = 256 * 1024;
 pub(crate) const CP_CAP: u16 = 32;
@@ -127,6 +128,16 @@ fn file_frame(buffer: &[u8], correlation: u32, limits: WireLimits) -> Result<Fra
         return Err(Error::new(E::UnexpectedReply));
     }
     Ok(view)
+}
+
+/// File's known business failures are separate from paging, data progress, and EOF.
+pub(crate) fn known_refusal(code: u16) -> bool {
+    matches!(code, 1..=17 | 19..=21 | 23..=25 | 32..=34 | 3391..=3396 | 4636 | 4692 | 4702)
+}
+
+/// Refusals about the conversation prevent reuse even with a fully matched terminal.
+pub(crate) fn usable_after_refusal(code: u16) -> bool {
+    known_refusal(code) && !matches!(code, 15..=17)
 }
 
 pub(crate) fn reply_attributes(

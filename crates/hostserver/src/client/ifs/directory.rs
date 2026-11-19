@@ -5,7 +5,6 @@ use crate::ifs::{
     MAX_DIRECTORY_WIRE,
     wire::directory::{self as packets, DirectoryReply},
 };
-use ts5250_ebcdic::strict::StrictCodec;
 
 const MIN_TERMINAL_BYTES: usize = 24;
 
@@ -113,10 +112,6 @@ impl DirectoryCursor<'_> {
 }
 
 impl IfsClient {
-    fn path_codec(&self) -> StrictCodec {
-        StrictCodec::new(u32::from(self.metadata.path_ccsid())).expect("validated File encoding")
-    }
-
     /// Retrieve the attributes of one exact path, independently of directory pagination.
     pub async fn stat(&mut self, path: &IfsPath) -> Result<IfsStat, IfsFailure> {
         let stage = IfsStage::Stat;
@@ -187,7 +182,7 @@ impl IfsClient {
         let level = self.metadata.datastream_level();
         let limits = self.limits;
         let mut exchange = self
-            .framed
+            .conversation(stage)?
             .begin_exchange(|correlation| Ok(request.bind(correlation)), deadline, PHASE)
             .await
             .map_err(|error| IfsFailure::transport(stage, error))?;
@@ -227,11 +222,11 @@ impl IfsClient {
                             .map_err(|error| IfsFailure::transport(stage, error))?;
                         return Ok((page, end));
                     }
-                    if directory_refusal(code) {
+                    if wire::known_refusal(code) && !matches!(code, 2 | 3) {
                         deadline
                             .check(PHASE, Delivery::ReplyReceived)
                             .map_err(|error| IfsFailure::transport(stage, error))?;
-                        if !matches!(code, 15..=17) {
+                        if wire::usable_after_refusal(code) {
                             exchange
                                 .finish()
                                 .map_err(|error| IfsFailure::transport(stage, error))?;
@@ -252,9 +247,4 @@ impl IfsClient {
             }
         }
     }
-}
-
-fn directory_refusal(code: u16) -> bool {
-    // IFSReturnCodeRep lists these failures separately from directory or data completion.
-    matches!(code, 1 | 4..=17 | 19..=21 | 23..=25 | 32..=34 | 3391..=3396 | 4636 | 4692 | 4702)
 }

@@ -18,11 +18,13 @@
       AC: AC1, AC4, AC5, AC6
       検証: 63行と最終64番目の終端、RC0/18/2/3、空・属性一件・複数異常、CP14の進展と循環、ドットを除く前の最後の行、累積予算と取消、両OS
       結果: Linux／Windowsネイティブ各949件、失敗・無視0、追加9件。LinuxのNode.js無し実機の自分の属性・続き・不在は新規2回。独立点検0件。
-- [ ] T3: 開設・バイト読取り・EOF・閉鎖を実装する
+- [x] T3: 開設・バイト読取り・EOF・閉鎖を実装する
       対象: crates/hostserver/src/ifs/{transfer.rs,wire/transfer.rs}、client/ifs/transfer.rs、固定対向。D1・D3、F4・F6
+      共有箇所: File接続の所有と拒否判定、スプールとIFSが使う消去付き本文バッファ
       依存: T1, T2
       AC: AC2, AC4, AC5, AC6
       検証: 水準16の前後と大きな位置、同じハンドル、短い本文・複数応答・空とRC22、無進展、予算・期限、範囲完了、部分と切断、閉鎖拒否と不明、両OS
+      結果: Linux／Windowsネイティブ各957件、失敗・無視0、追加8件。LinuxのNode.js無し実機で不在OPENと再利用可を新規2回。正の本文は固定対向で確認。独立点検0件。
 - [ ] T4: 同じハンドルの内容CCSIDと厳密な文字変換を提供する
       対象: crates/hostserver/src/ifs/{text.rs,wire/directory.rs}、client/ifs/transfer.rs、固定対向。D3・D4、F6
       依存: T3

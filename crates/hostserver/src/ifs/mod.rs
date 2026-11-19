@@ -9,12 +9,16 @@ use std::fmt;
 pub(crate) mod wire;
 
 mod directory;
+mod transfer;
 pub use directory::{
     IfsDirectoryPage, IfsEntry, IfsListOptions, IfsNotFound, IfsObjectKind, IfsPageEnd, IfsStat,
     IfsTimestamp,
 };
 #[cfg(feature = "client")]
 pub(crate) use directory::{MAX_DIRECTORY_WIRE, MAX_PAGE_ROWS};
+#[cfg(feature = "client")]
+pub(crate) use transfer::MAX_CHUNK_BYTES;
+pub use transfer::{IfsOpenAttributes, IfsReadLimit, IfsReadOptions};
 
 const MAX_PATH_UNITS: usize = 4096;
 

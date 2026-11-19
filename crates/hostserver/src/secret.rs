@@ -43,3 +43,29 @@ impl fmt::Display for SecretBytes {
         f.write_str("SecretBytes { redacted }")
     }
 }
+
+/// Move an admitted prefix to its next allocation so the previous allocation is erased.
+#[cfg(feature = "client")]
+pub(crate) fn extend_zeroizing(
+    body: &mut Zeroizing<Vec<u8>>,
+    bytes: &[u8],
+    cap: usize,
+) -> Result<(), crate::error::Error> {
+    use crate::error::{Error, ErrorKind as E};
+    let size = body
+        .len()
+        .checked_add(bytes.len())
+        .filter(|size| *size <= cap)
+        .ok_or_else(|| Error::new(E::InvalidLimit))?;
+    if size > body.capacity() {
+        let capacity = size.checked_next_power_of_two().unwrap_or(cap).min(cap);
+        let mut grown = Zeroizing::new(Vec::new());
+        grown
+            .try_reserve_exact(capacity)
+            .map_err(|_| Error::new(E::AllocationFailed))?;
+        grown.extend_from_slice(body);
+        *body = grown;
+    }
+    body.extend_from_slice(bytes);
+    Ok(())
+}

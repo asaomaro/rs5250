@@ -1,0 +1,14 @@
+{
+  "platform": "linux",
+  "node_tools_unavailable": true,
+  "new_authenticated_connections": 2,
+  "scope": "read-only selection of a stat-confirmed absent entry under the authenticated profile home",
+  "common_result": {
+    "open_return_code": 2,
+    "handle_opened": false,
+    "body_bytes": 0,
+    "cleanup": "not_opened",
+    "connection_ready_after_refusal": true,
+    "local_close": true
+  }
+}
