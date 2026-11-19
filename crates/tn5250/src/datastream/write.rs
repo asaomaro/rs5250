@@ -146,13 +146,13 @@ pub(super) fn wtd(
     ccsid: u32,
     wcc: (u8, u8),
     aux: &mut super::transaction::Aux,
-) -> Result<(), DisplayError> {
+) -> Result<Option<u32>, DisplayError> {
     super::control::wcc1(frame, wcc.0, ledger)?;
     frame.controls.write_address = 0;
     frame.controls.row1_col0 = false;
-    orders(reader, frame, limits, ledger, ccsid, false, aux)?;
+    let sense = orders(reader, frame, limits, ledger, ccsid, false, aux)?;
     preprocess(frame, wcc.1, ledger)?;
-    Ok(())
+    Ok(sense)
 }
 /// Error text shares real order parsing while IC's cursor effect is immediate only in error mode.
 pub(super) fn orders(
@@ -163,7 +163,7 @@ pub(super) fn orders(
     ccsid: u32,
     error_context: bool,
     aux: &mut super::transaction::Aux,
-) -> Result<(), DisplayError> {
+) -> Result<Option<u32>, DisplayError> {
     let mut next_attribute = None;
     while reader.remaining() > 0 {
         let byte = reader.peek(ledger)?;
@@ -307,7 +307,10 @@ pub(super) fn orders(
             }
             0x15 => {
                 ledger.command()?;
-                super::structured::apply(reader, frame, limits, ledger, ccsid)?;
+                if let Some(sense) = super::structured::apply(reader, frame, limits, ledger, ccsid)?
+                {
+                    return Ok(Some(sense));
+                }
             }
             0x1d => {
                 ledger.command()?;
@@ -343,7 +346,7 @@ pub(super) fn orders(
             }
         }
     }
-    Ok(())
+    Ok(None)
 }
 /// Deferred WCC2 merges retain cursor suppression and message-off precedence until actual command completion.
 pub(super) fn preprocess(

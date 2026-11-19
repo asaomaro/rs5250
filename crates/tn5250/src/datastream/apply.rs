@@ -100,7 +100,7 @@ impl Run<'_> {
             }
             if matches!(command, 2 | 3 | 0x12 | 0x13 | 0xf3) {
                 self.saved_command(command, reader)?;
-                if self.save_only || self.effects.has_sense() {
+                if self.save_only {
                     return Ok(None);
                 }
             } else if command == 0x11 {
@@ -117,7 +117,7 @@ impl Run<'_> {
                         wcc: (cc1, cc2),
                     }));
                 }
-                write::wtd(
+                if let Some(sense) = write::wtd(
                     reader,
                     self.frame,
                     self.limits,
@@ -125,7 +125,9 @@ impl Run<'_> {
                     self.config.ccsid,
                     (cc1, cc2),
                     self.aux,
-                )?;
+                )? {
+                    self.effects.defer_sense(sense);
+                }
             } else {
                 control::command(
                     command,
@@ -139,6 +141,9 @@ impl Run<'_> {
                         effects: self.effects,
                     },
                 )?;
+            }
+            if self.effects.has_sense() {
+                return Ok(None);
             }
         }
         Ok(None)
@@ -240,6 +245,11 @@ impl Run<'_> {
                 };
                 if outer == Some(0) {
                     return Ok(());
+                }
+                if !self.frame.windows.items.is_empty() {
+                    return Err(DisplayError::UnsupportedFeature(
+                        UnsupportedFeature::WindowSnapshot,
+                    ));
                 }
                 let bytes = reader.window(outer.unwrap_or(reader.remaining()))?;
                 let plan = saved::plan(
@@ -359,7 +369,7 @@ impl DisplayState {
             }));
         }
         let mut reader = Reader::new(&pending.tape[pending.offset..], pending.offset);
-        write::wtd(
+        if let Some(sense) = write::wtd(
             &mut reader,
             &mut trial.frame,
             &self.limits,
@@ -367,7 +377,10 @@ impl DisplayState {
             self.config.ccsid,
             (pending.wcc.0, pending.wcc.1),
             &mut trial.aux,
-        )?;
+        )? {
+            trial.effects.defer_sense(sense);
+            return Ok(None);
+        }
         Run {
             frame: &mut trial.frame,
             aux: &mut trial.aux,

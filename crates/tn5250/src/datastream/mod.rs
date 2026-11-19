@@ -23,6 +23,7 @@ mod text_tables;
 mod text_tests;
 mod transaction;
 mod unicode_width;
+mod window;
 mod write;
 use crate::{
     screen::{limits::ScreenLimits, model::Screen},

@@ -1824,6 +1824,96 @@
           878
         ]
       ]
+    },
+    "local_lifetime": {
+      "37": [
+        [
+          1,
+          true,
+          1842,
+          1841,
+          false
+        ],
+        [
+          0,
+          false,
+          1842,
+          1841,
+          true
+        ],
+        [
+          0,
+          false,
+          494,
+          493,
+          false
+        ],
+        [
+          1,
+          true,
+          1842,
+          1841,
+          false
+        ],
+        [
+          0,
+          false,
+          2,
+          1,
+          true
+        ],
+        [
+          0,
+          false,
+          2,
+          1,
+          true
+        ]
+      ],
+      "939": [
+        [
+          1,
+          true,
+          1842,
+          1841,
+          false
+        ],
+        [
+          0,
+          false,
+          1842,
+          1841,
+          true
+        ],
+        [
+          0,
+          false,
+          494,
+          493,
+          false
+        ],
+        [
+          1,
+          true,
+          1842,
+          1841,
+          false
+        ],
+        [
+          0,
+          false,
+          2,
+          1,
+          true
+        ],
+        [
+          0,
+          false,
+          2,
+          1,
+          true
+        ]
+      ]
     }
   },
   "nested_snapshot_cases": [
@@ -1879,5 +1969,13 @@
     "initial_0_based",
     "acs_key_code",
     "result_0_based"
+  ],
+  "local_lifetime_cases": [
+    "CFT_open",
+    "CFT_after_host",
+    "CFT_after_local",
+    "CU_open",
+    "CU_after_host",
+    "CU_after_local"
   ]
 }

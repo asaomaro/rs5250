@@ -608,6 +608,11 @@ pub(super) fn encode(
     limits: &DisplayLimits,
     ledger: &mut Ledger,
 ) -> Result<Box<[u8]>, DisplayError> {
+    if !frame.windows.items.is_empty() {
+        return Err(DisplayError::UnsupportedFeature(
+            super::error::UnsupportedFeature::WindowSnapshot,
+        ));
+    }
     region.validate(frame.geometry)?;
     let grid = grid::Encoding::prepare(frame, region, limits, ledger)?;
     let total = limits.checked_add(

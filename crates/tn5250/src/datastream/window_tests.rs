@@ -146,3 +146,240 @@ fn windows_count_toward_retained_candidate_and_projection_storage() {
         state.frame.arrays_bytes(&limits).unwrap()
     );
 }
+
+const CREATE: &[u8] = &[0x80, 0, 0, 5, 20];
+
+fn structured(kind: u8, body: &[u8]) -> Vec<u8> {
+    let mut bytes = vec![0x15];
+    bytes.extend_from_slice(&u16::try_from(body.len() + 4).unwrap().to_be_bytes());
+    bytes.extend_from_slice(&[0xd9, kind]);
+    bytes.extend_from_slice(body);
+    bytes
+}
+
+fn execute(state: &mut DisplayState, body: &[u8]) -> Result<apply::Applied, DisplayError> {
+    use crate::protocol::gds::{RecordOptions, build_record};
+    state.apply_record(&build_record(2, body, RecordOptions::default()).unwrap())
+}
+
+fn order(state: &mut DisplayState, row: u8, col: u8, kind: u8, body: &[u8]) -> apply::Applied {
+    let prefix = [4, 0x11, 0, 8, 0x11, row, col];
+    execute(state, &[&prefix[..], &structured(kind, body)].concat()).unwrap()
+}
+
+#[test]
+fn wdsf_windows_follow_creation_containment_and_active_removal() {
+    let mut state = state(DisplayLimits::default());
+    order(&mut state, 5, 10, 0x51, CREATE);
+    let two = order(&mut state, 12, 20, 0x51, &[0xc0, 0, 0, 3, 10]).screen;
+    assert_eq!(
+        two.windows()
+            .iter()
+            .map(|window| window.origin)
+            .collect::<Vec<_>>(),
+        [329, 899]
+    );
+    assert_eq!(two.active_window(), Some(1));
+    assert!(two.windows()[1].pull_down);
+    let mismatched = order(&mut state, 12, 20, 0x59, &[0, 0, 0]).screen;
+    assert_eq!(mismatched.windows().len(), 2);
+
+    let removed = order(&mut state, 12, 20, 0x59, &[0x40, 0, 0]).screen;
+    assert_eq!(removed.windows().len(), 1);
+    assert_eq!(removed.active_window(), None);
+    let unaffected = order(&mut state, 1, 1, 0x52, &[0, 0]).screen;
+    assert!(unaffected.windows()[0].cursor_restricted);
+
+    let narrower = order(&mut state, 5, 10, 0x51, &[0x80, 0, 0, 4, 8]).screen;
+    assert_eq!(
+        narrower
+            .windows()
+            .iter()
+            .map(|window| window.width)
+            .collect::<Vec<_>>(),
+        [20, 8]
+    );
+    let replaced = order(&mut state, 5, 10, 0x51, CREATE).screen;
+    assert_eq!(replaced.windows().len(), 1);
+    let unrestricted = order(&mut state, 1, 1, 0x52, &[0, 0]).screen;
+    assert_eq!(unrestricted.active_window(), Some(0));
+    assert!(!unrestricted.windows()[0].cursor_restricted);
+}
+
+#[test]
+fn window_minors_preserve_defaults_and_calculate_label_extents() {
+    let mut state = state(DisplayLimits::default());
+    let minors: &[u8] = &[
+        5, 1, 0x80, 0, 0x38, 8, 0x10, 0x80, 0, 0, 0, 0xc1, 0xc2, 8, 0x10, 0x20, 0, 0x27, 0, 0xc1,
+        0xc2, 2, 0x7e,
+    ];
+    let view = order(&mut state, 5, 10, 0x51, &[CREATE, minors].concat()).screen;
+    let window = &view.windows()[0];
+    assert_eq!(window.border[..3], [0x38, 3147, 4939]);
+    assert_eq!(
+        window.title,
+        Some(WindowLabel {
+            start: 331,
+            length: 2
+        })
+    );
+    assert_eq!(
+        window.footer,
+        Some(WindowLabel {
+            start: 821,
+            length: 2
+        })
+    );
+    let zero = order(&mut state, 6, 20, 0x51, &[0x80, 0, 0, 0, 0]).screen;
+    assert_eq!((zero.windows()[1].width, zero.windows()[1].depth), (0, 0));
+}
+
+#[test]
+fn windows_survive_soh_and_retire_on_explicit_gui_and_unit_clear() {
+    let mut state = state(DisplayLimits::default());
+    state.config.alternate = ScreenSize::Size27x132;
+    for clear in [&[4, 0x50][..], &[4, 0x40], &[4, 0x20, 0]] {
+        order(&mut state, 5, 10, 0x51, CREATE);
+        let soh = execute(&mut state, &[4, 0x11, 0, 0, 1, 1, 0]).unwrap();
+        assert_eq!(soh.screen.windows().len(), 1);
+        let view = execute(&mut state, clear).unwrap().screen;
+        assert!(view.windows().is_empty());
+        assert_eq!(view.active_window(), None);
+    }
+    order(&mut state, 5, 10, 0x51, CREATE);
+    let view = order(&mut state, 1, 1, 0x5f, &[0, 0, 0]).screen;
+    assert!(view.windows().is_empty());
+}
+
+fn assert_sense(applied: &apply::Applied, expected: u32) {
+    use super::effects::Effect;
+    use crate::protocol::gds::build_negative_response;
+    let mut replies = applied.effects.iter().filter_map(|effect| match effect {
+        Effect::SendRecord(bytes) => Some(bytes.as_slice()),
+        _ => None,
+    });
+    assert_eq!(
+        replies.next(),
+        Some(build_negative_response(expected).unwrap().as_slice())
+    );
+    assert_eq!(replies.next(), None);
+}
+
+#[test]
+fn window_sense_completes_the_valid_prefix_and_does_not_execute_the_suffix() {
+    let mut state = state(DisplayLimits::default());
+    order(&mut state, 5, 10, 0x51, CREATE);
+    for (row, col, kind, body, expected) in [
+        (1, 2, 0x52, &[0, 0, 0][..], 0x1005_0110),
+        (1, 2, 0x51, &[0, 0, 0, 5][..], 0x1005_0113),
+        (24, 79, 0x51, CREATE, 0x1005_0112),
+        (1, 2, 0x59, &[0, 0][..], 0x1005_0110),
+        (1, 2, 0x51, &[0x80, 0, 0, 5, 20, 0][..], 0x1005_0113),
+        (1, 2, 0x5f, &[0, 0][..], 0x1005_0110),
+        (1, 2, 0x5f, &[0, 0, 0, 0][..], 0x1005_0110),
+    ] {
+        let prefix = [4, 0x11, 0, 0, 0x11, 1, 2, 0xc1, 0x11, row, col];
+        let suffix = [0x11, 1, 3, 0xc2, 4, 0x40];
+        let record = [&prefix[..], &structured(kind, body), &suffix].concat();
+        let applied = execute(&mut state, &record).unwrap();
+        assert_sense(&applied, expected);
+        assert_eq!(state.frame.cells[1].host, 0xc1);
+        assert_eq!(state.frame.cells[2].host, 0);
+        assert!(applied.screen.windows()[0].cursor_restricted);
+        assert!(state.pending.is_none());
+    }
+    let accepted = order(&mut state, 1, 1, 0x52, &[0, 0]);
+    assert!(!accepted.screen.windows()[0].cursor_restricted);
+}
+
+#[test]
+fn resumed_wtd_flushes_window_sense_once_and_drops_the_trailing_tape() {
+    let mut state = state(DisplayLimits::default());
+    order(&mut state, 5, 10, 0x51, CREATE);
+    let tape = [
+        &[4, 0x21, 0xf0, 4, 0x11, 0, 0, 0x11, 1, 2, 0xc1][..],
+        &structured(0x52, &[0, 0, 0]),
+        &[4, 0x40],
+    ]
+    .concat();
+    let waiting = execute(&mut state, &tape).unwrap();
+    assert_eq!(waiting.progress, apply::Progress::AwaitingMessageAck);
+    let resumed = state.acknowledge_message().unwrap();
+    assert_eq!(resumed.progress, apply::Progress::Complete);
+    assert_sense(&resumed, 0x1005_0110);
+    assert!(resumed.screen.windows()[0].cursor_restricted);
+    assert_eq!(state.frame.cells[1].host, 0xc1);
+    assert!(state.pending.is_none());
+}
+
+#[test]
+fn pending_window_snapshot_support_refuses_to_silently_drop_the_live_owner() {
+    use super::error::UnsupportedFeature;
+    let mut state = state(DisplayLimits::default());
+    let blank = execute(&mut state, &[4, 2]).unwrap();
+    let restore = blank
+        .effects
+        .iter()
+        .find_map(|effect| match effect {
+            effects::Effect::SendRecord(bytes) => Some(
+                crate::protocol::gds::parse_record(bytes.as_slice())
+                    .unwrap()
+                    .data,
+            ),
+            _ => None,
+        })
+        .unwrap();
+    order(&mut state, 5, 10, 0x51, CREATE);
+    for body in [&[4, 2][..], restore] {
+        assert!(matches!(
+            execute(&mut state, body),
+            Err(DisplayError::UnsupportedFeature(
+                UnsupportedFeature::WindowSnapshot
+            ))
+        ));
+        assert_eq!(state.frame.windows.items.len(), 1);
+    }
+}
+
+#[test]
+fn clearing_the_live_window_during_sysreq_is_not_undone_on_exit() {
+    use crate::{aid_keys::AidKey, datastream::input::InputAction};
+    let mut state = state(DisplayLimits::default());
+    for clear in [0x50, 0x40] {
+        order(&mut state, 5, 10, 0x51, CREATE);
+        let opened = state.input(InputAction::Aid(AidKey::SysReq)).unwrap();
+        assert_eq!(opened.applied.screen.windows().len(), 1);
+        let applied = execute(&mut state, &[4, clear]).unwrap();
+        assert!(applied.screen.windows().is_empty());
+        assert_eq!(applied.status.sysreq, clear == 0x50);
+        if applied.status.sysreq {
+            let closed = state.input(InputAction::Aid(AidKey::Attn)).unwrap();
+            assert!(!closed.applied.status.sysreq);
+            assert!(closed.applied.screen.windows().is_empty());
+        }
+    }
+}
+
+#[test]
+fn a_window_that_exceeds_retained_budget_does_not_replace_current_state() {
+    let mut state = state(DisplayLimits::default());
+    order(&mut state, 5, 10, 0x51, CREATE);
+    let old = state.frame.windows.items[0];
+    let occupied = state.owned_bytes().unwrap();
+    state.limits.max_retained_bytes = occupied;
+    let record = [
+        &[4, 0x11, 0, 0, 0x11, 12, 20][..],
+        &structured(0x51, CREATE),
+    ]
+    .concat();
+    assert!(matches!(
+        execute(&mut state, &record),
+        Err(DisplayError::Limit {
+            resource: DisplayResource::RetainedBytes,
+            ..
+        })
+    ));
+    assert_eq!(state.frame.windows.items.as_ref(), &[old]);
+    assert_eq!(state.frame.windows.active, Some(0));
+    assert_eq!(state.owned_bytes().unwrap(), occupied);
+}

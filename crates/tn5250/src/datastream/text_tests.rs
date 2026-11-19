@@ -746,8 +746,6 @@ fn malformed_structured_field_preserves_the_entire_previous_record() {
 
     let field = [
         &[0, 3, 0xd9, 0x5f][..],
-        &[0, 6, 0xd9, 0x5f, 0, 0],
-        &[0, 8, 0xd9, 0x5f, 0, 0, 0, 0],
         &[0, 7, 0xd9, 0x5f, 0, 0],
         &[0, 7, 0xd9, 0x54, 0x40, 0, 0x04],
     ];

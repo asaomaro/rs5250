@@ -7,8 +7,8 @@
       依存: なし
       AC: AC1, AC2, AC4
       検証: 既定と合成窓の幾何、右端跨ぎと0寸法、ラベル範囲、公開画面の所有、保持・実施・公開予算、空の標準データ
-- [ ] T2: WDSFの閉じた形式と窓一覧・解除・削除および画面の寿命を結線する
-      対象: `datastream/{window,structured,write,apply,control}.rs`、関連試験
+- [x] T2: WDSFの閉じた形式と窓一覧・解除・削除および画面の寿命を結線する
+      対象: `datastream/{window,structured,write,apply,control,saved,error,mod,window_tests,text_tests}.rs`
       依存: T1
       AC: AC1, AC2, AC4
       検証: 現在SBA、既定・枠・ラベルマイナー、包含・順序・タイプ一致、CFT/CU/SOH/5FとD9/52・59、検証範囲とF11の正常プレフィックス・否定応答

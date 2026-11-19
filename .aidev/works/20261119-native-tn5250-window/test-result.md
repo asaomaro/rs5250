@@ -5,3 +5,11 @@
 LinuxとWindowsネイティブのTN5250 `client,printer` と全ターゲットは各35バイナリ・492件に成功しました。LinuxのClippyも通過しました。右端をまたぐ宣言、0寸法、ラベル範囲・現在参照の拒否、所有された公開データ、保持・作業上限、SysReqを退避しても現役窓の配列を複製しないことを確認しました。
 
 窓を保持バイトへ算入しない変異では `windows_count_toward_retained_candidate_and_projection_storage` が失敗し、復元後に成功しました。
+
+## T2
+
+LinuxとWindowsネイティブのTN5250 `client,printer` と全ターゲットは各35バイナリ・500件に成功しました。LinuxのClippyも通過しました。D9/51・52・59・5Fの構造・寿命、SOH・CFT・CU・CUA、SysReq中の形式クリアと解除、保持上限、F11の否定応答と先行文字、保留テープの打ち切りを確認しました。
+
+初回の回帰で、完全な不正D9/5Fを旧来のfatal扱いとしていたテストと、CFTで施錠されたSysReqのResetを解除と見なすテストが失敗しました。前者は完全な指定のsenseと切断された指定の候補破棄の両方を確認し、後者は受理されるAttn経路を使用しました。
+
+窓オーダーの否定応答後も後続オーダーを実行する変異では `window_sense_completes_the_valid_prefix_and_does_not_execute_the_suffix` が失敗し、復元後に成功しました。窓併存時のネット保存・復帰はT5まで明示的な未対応としています。

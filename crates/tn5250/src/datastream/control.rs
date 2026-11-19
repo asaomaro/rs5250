@@ -440,6 +440,7 @@ fn clear_unit(
     }
     frame.controls.error_mode = false;
     frame.controls.error_help = false;
+    super::window::clear(frame, ledger);
     clear_format(frame, aux, ledger)?;
     limits.screen.check(R::RawBytes, geometry.len())?;
     limits.screen.check(R::TextBytes, geometry.len())?;
@@ -556,7 +557,10 @@ pub(super) fn command(
             }
             clear_unit(frame, aux, true, *config, limits, ledger, effects)
         }
-        0x50 => clear_format(frame, aux, ledger),
+        0x50 => {
+            super::window::clear(frame, ledger);
+            clear_format(frame, aux, ledger)
+        }
         0x23 => roll(reader, frame, ledger, config.ccsid),
         0x42 | 0x52 | 0x82 => {
             frame.controls.last_cc1 = reader.byte(ledger)?;
@@ -650,18 +654,21 @@ fn write_error(
         *cell = blank();
         cell.unicode = unicode;
     }
-    if let Some(count) = count {
+    let sense = if let Some(count) = count {
         let count = count + usize::from(leading_ic) * 3;
         let at = reader.offset();
         let mut child = Reader::new(reader.window(count)?, at);
-        write::orders(&mut child, frame, limits, ledger, config.ccsid, true, aux)?;
+        let sense = write::orders(&mut child, frame, limits, ledger, config.ccsid, true, aux)?;
         reader.advance(child.offset() - at)?;
-        while reader.remaining() > 0 && reader.peek(ledger)? != 4 {
-            reader.byte(ledger)?;
+        if sense.is_none() {
+            while reader.remaining() > 0 && reader.peek(ledger)? != 4 {
+                reader.byte(ledger)?;
+            }
         }
+        sense
     } else {
-        write::orders(reader, frame, limits, ledger, config.ccsid, true, aux)?;
-    }
+        write::orders(reader, frame, limits, ledger, config.ccsid, true, aux)?
+    };
     let consumed = reader
         .offset()
         .checked_sub(owned_start)
@@ -673,5 +680,8 @@ fn write_error(
     frame.controls.write_address = old_sba;
     aux.message = Some(saved);
     effects.push(Effect::ErrorMessage(true), limits, ledger)?;
+    if let Some(sense) = sense {
+        effects.defer_sense(sense);
+    }
     Ok(())
 }
