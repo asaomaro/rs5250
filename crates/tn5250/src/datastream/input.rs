@@ -193,6 +193,7 @@ pub(super) mod sysreq;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct InputStatus {
     pub cursor: usize,
+    pub cursor_visible: bool,
     pub locked: bool,
     pub insert: bool,
     pub awaiting_help: bool,
@@ -203,6 +204,10 @@ impl InputStatus {
     pub(super) fn from_frame(frame: &Frame, sysreq: bool) -> Self {
         Self {
             cursor: frame.controls.cursor,
+            cursor_visible: frame
+                .controls
+                .highlight_focus
+                .is_none_or(|focus| !focus.hide_cursor),
             locked: frame.controls.keyboard_locked,
             insert: frame.controls.insert_mode,
             awaiting_help: frame.controls.error_help,

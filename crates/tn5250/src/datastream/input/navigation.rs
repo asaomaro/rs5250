@@ -223,6 +223,25 @@ fn direction(
     let cursor = frame.controls.cursor;
     let size = frame.cells.len();
     let cols = frame.geometry.cols();
+    if let Some(hidden) = frame
+        .controls
+        .highlight_focus
+        .filter(|focus| focus.hide_cursor)
+        && let Some(id) = super::super::highlight::focused_field(frame, ledger)?
+    {
+        let field = frame.fields[id];
+        // ACS's I/O field exits skip its hidden extent and retain the entry column vertically (screen-controls F9).
+        let target = match key {
+            Key::Left => (size + field.spec.start - 2) % size,
+            Key::Right => (field.spec.start + field.spec.len + 1) % size,
+            Key::Up => (hidden.anchor + size - cols) % size,
+            Key::Down => (hidden.anchor + cols) % size,
+            _ => return Err(DisplayError::InvalidFrame),
+        };
+        frame.controls.cursor = target;
+        frame.controls.vertical_hint = None;
+        return Ok(Outcome::Accepted { completion: None });
+    }
     let dbcs = wide_caret(frame, current, ccsid);
     let target = match key {
         Key::Left => {

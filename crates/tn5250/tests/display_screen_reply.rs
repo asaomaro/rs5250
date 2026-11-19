@@ -512,3 +512,96 @@ fn continued_highlight_uses_the_head_and_keeps_the_declared_mask() {
         assert_eq!(body[columns * 2 + 7], 0x20);
     }
 }
+
+#[test]
+fn hidden_io_caret_preserves_the_entry_column_for_arrows() {
+    use ts5250_tn5250::datastream::input::{InputAction, InputKey, InputOutcome};
+
+    for alternate in [false, true] {
+        let mut s = state(alternate);
+        let columns = if alternate { 132 } else { 80 };
+        let declaration = [
+            &[4, 0x11, 0, 8][..],
+            &highlighted_field(2, 0x4600, 0x20, &[0x89, 0x2d]),
+            &[0x13, 1, 10],
+        ]
+        .concat();
+        s.apply_record(&record(2, &declaration)).unwrap();
+        for (key, expected) in [
+            (InputKey::Left, columns + 6),
+            (InputKey::Right, columns + 13),
+            (InputKey::Up, 10),
+            (InputKey::Down, columns * 2 + 10),
+        ] {
+            let focused = s
+                .input(InputAction::MoveTo { row: 1, column: 10 })
+                .unwrap()
+                .applied
+                .status;
+            assert_eq!(focused.cursor, columns + 8);
+            assert!(!focused.cursor_visible);
+            assert_eq!(s.input_status(), focused);
+            let moved = s.input(InputAction::Key(key)).unwrap();
+            assert_eq!(moved.outcome, InputOutcome::Accepted);
+            assert_eq!(moved.applied.status.cursor, expected);
+            assert!(moved.applied.status.cursor_visible);
+        }
+    }
+}
+
+#[test]
+fn window_error_moves_the_cursor_without_replacing_hidden_field_focus() {
+    use ts5250_tn5250::datastream::input::{InputAction, InputKey};
+
+    let mut s = state(false);
+    let declaration = [
+        &[4, 0x11, 0, 8][..],
+        &highlighted_field(2, 0x4600, 0x20, &[0x89, 0x2d]),
+        &[0x13, 2, 11],
+    ]
+    .concat();
+    let focused = s.apply_record(&record(2, &declaration)).unwrap();
+    assert_eq!(focused.status.cursor, 88);
+    assert!(!focused.status.cursor_visible);
+    let error = s
+        .apply_record(&record(2, &[4, 0x22, 1, 1, 0x13, 4, 11, 0xc1]))
+        .unwrap();
+    assert_eq!(error.status.cursor, 250);
+    assert!(!error.status.cursor_visible);
+    let reset = s.input(InputAction::Key(InputKey::Reset)).unwrap();
+    assert!(!reset.applied.status.cursor_visible);
+    let active = s.apply_record(&record(2, &[4, 0x62])).unwrap();
+    assert_eq!(bodies(&active.effects)[0][87], 0x2d);
+    let moved = s.input(InputAction::Key(InputKey::Up)).unwrap();
+    assert!(moved.applied.status.cursor_visible);
+    assert_eq!(moved.applied.status.cursor, 10);
+    let focused = s
+        .apply_record(&record(2, &[4, 0x11, 0, 8, 0x14, 2, 11]))
+        .unwrap();
+    assert_eq!(focused.status.cursor, 88);
+    assert!(!focused.status.cursor_visible);
+}
+
+#[test]
+fn hidden_continued_caret_uses_the_head_and_the_entered_segment() {
+    use ts5250_tn5250::datastream::input::{InputAction, InputKey};
+
+    let mut s = state(false);
+    let declaration = [
+        &[4, 0x11, 0, 8][..],
+        &highlighted_field(2, 0x4600, 0x20, &[0x86, 1, 0x89, 0x2d]),
+        &highlighted_field(3, 0x4600, 0x20, &[0x86, 2]),
+        &[0x13, 1, 10],
+    ]
+    .concat();
+    s.apply_record(&record(2, &declaration)).unwrap();
+    let focused = s.input(InputAction::MoveTo { row: 2, column: 10 }).unwrap();
+    assert_eq!(focused.applied.status.cursor, 88);
+    assert!(!focused.applied.status.cursor_visible);
+    let read = s.apply_record(&record(2, &[4, 0x62])).unwrap();
+    assert_eq!(bodies(&read.effects)[0][87], 0x2d);
+    assert_eq!(bodies(&read.effects)[0][167], 0x2d);
+    let exited = s.input(InputAction::Key(InputKey::Down)).unwrap();
+    assert_eq!(exited.applied.status.cursor, 250);
+    assert!(exited.applied.status.cursor_visible);
+}

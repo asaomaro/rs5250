@@ -827,6 +827,7 @@ pub(super) fn restore(
     frame.row1_default = s.row1;
     let c = &mut frame.controls;
     c.cursor = s.cursor;
+    c.highlight_focus = None;
     c.home = s.home;
     c.ic = s.ic;
     c.message_row = s.message_row;

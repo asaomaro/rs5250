@@ -137,10 +137,8 @@ pub(super) fn project(
         .preflight_projection(frame.geometry, ledger)?;
     limits.screen.check(R::Cells, frame.cells.len())?;
     let mut active_fields = 0;
-    let mut has_highlight = false;
     for field in &frame.fields {
         ledger.screen.charge(R::Work, 1)?;
-        has_highlight |= field.highlight.is_some();
         field.spec.validate_physical_shape(frame.physical_len())?;
         if field
             .spec
@@ -156,12 +154,7 @@ pub(super) fn project(
     limits
         .screen
         .checked_add(R::Fields, active_fields, selection_size.fields)?;
-    // The regular projection already visits the field table; charge extra work only for the feature's owner.
-    let highlight = if has_highlight {
-        HighlightLayout::prepare(frame, ledger)?
-    } else {
-        HighlightLayout::default()
-    };
+    let highlight = HighlightLayout::prepare(frame, ledger)?;
     let mut raw = 0;
     let mut text = 0;
     let mut wide_work = 0;

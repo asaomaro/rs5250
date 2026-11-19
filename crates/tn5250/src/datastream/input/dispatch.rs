@@ -262,6 +262,7 @@ impl DisplayState {
         trial
             .ledger
             .reserve(size_of::<InputApplied>() - size_of::<Applied>())?;
+        let before_cursor = trial.frame.controls.cursor;
         let locked = trial.frame.controls.keyboard_locked;
         let pointer_press = matches!(
             action,
@@ -578,6 +579,9 @@ impl DisplayState {
         if locked && !trial.frame.controls.keyboard_locked {
             mouse::release_locked_aid(&mut trial, self.config, &self.limits)?;
         }
+        if trial.frame.controls.cursor != before_cursor {
+            super::super::highlight::settle_cursor(&mut trial.frame, &mut trial.ledger)?;
+        }
         if continuing {
             let applied = self.finish_sysreq_input(trial)?;
             return Ok(InputApplied {
@@ -685,6 +689,7 @@ impl DisplayState {
             &self.limits,
         )?;
         gui::refresh_focus(&mut trial, self.config.ccsid)?;
+        super::super::highlight::settle_cursor(&mut trial.frame, &mut trial.ledger)?;
         self.commit_input(trial).map(Some)
     }
 }

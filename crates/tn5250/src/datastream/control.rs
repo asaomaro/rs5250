@@ -440,6 +440,7 @@ pub(super) fn clear_format(
     table.cursor_move_input = false;
     if current {
         frame.put_format(table);
+        frame.controls.highlight_focus = None;
     } else {
         match &mut aux.host {
             HostFormat::Snapshot => aux

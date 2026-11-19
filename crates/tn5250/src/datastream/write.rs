@@ -174,6 +174,7 @@ pub(super) fn wtd(
     let sense = orders(reader, frame, limits, ledger, ccsid, false, aux)?;
     preprocess(frame, wcc.1, ledger)?;
     super::input::gui::set_host_focus(frame, ledger)?;
+    super::highlight::settle_cursor(frame, ledger)?;
     Ok(sense)
 }
 /// Error text shares real order parsing while IC's cursor effect is immediate only in error mode.

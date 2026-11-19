@@ -600,6 +600,7 @@ mod tests {
             screen: Screen::new(geometry, cells, fields, Default::default(), &limits).unwrap(),
             status: InputStatus {
                 cursor: 100,
+                cursor_visible: true,
                 locked: false,
                 insert: false,
                 awaiting_help: false,

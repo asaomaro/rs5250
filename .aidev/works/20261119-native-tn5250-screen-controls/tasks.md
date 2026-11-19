@@ -18,7 +18,7 @@ ACSの実測は research.md と verification/acs-screen-controls.json を使用�
       依存: T1
       AC: AC1, AC3, AC4
       検証: 属性と継続欄頭、IC・MC・クリックと通常キー、もとの属性とマスク、ワイヤの属性桁
-- [ ] T4: I/O強調欄でカーソルを非表示にして移動を取り扱う
+- [x] T4: I/O強調欄でカーソルを非表示にして移動を取り扱う
       対象: datastream/input.rs、dispatch.rs、navigation.rs、公開表示状態
       依存: T3
       AC: AC3, AC4

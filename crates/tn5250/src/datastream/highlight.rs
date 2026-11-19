@@ -63,6 +63,61 @@ pub(super) fn at(
         .map(|highlight| (chain, highlight)))
 }
 
+/// The selected field and its entry position survive a WEC cursor move (screen-controls F13).
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Focus {
+    pub(super) field_start: usize,
+    pub(super) anchor: usize,
+    pub(super) hide_cursor: bool,
+}
+
+pub(super) fn focused_field(
+    frame: &Frame,
+    ledger: &mut Ledger,
+) -> Result<Option<usize>, DisplayError> {
+    let Some(focus) = frame.controls.highlight_focus else {
+        return Ok(None);
+    };
+    for (index, field) in frame.fields.iter().enumerate() {
+        ledger.screen.charge(R::Work, 1)?;
+        if field.spec.start == focus.field_start
+            && field
+                .highlight
+                .is_some_and(|highlight| highlight.valid_for(field.spec))
+        {
+            return Ok(Some(index));
+        }
+    }
+    Ok(None)
+}
+
+/// Resolve a normal focus change after host or user motion (screen-controls F6/F9/F11).
+pub(super) fn settle_cursor(frame: &mut Frame, ledger: &mut Ledger) -> Result<(), DisplayError> {
+    let cursor = frame.controls.cursor;
+    let target = at(frame, cursor, ledger)?;
+    let Some((chain, highlight)) = target else {
+        frame.controls.highlight_focus = None;
+        return Ok(());
+    };
+    let field_start = frame.fields[chain.start].spec.start;
+    let anchor = frame
+        .controls
+        .highlight_focus
+        .filter(|focus| {
+            focus.hide_cursor && focus.field_start == field_start && cursor == field_start
+        })
+        .map_or(cursor, |focus| focus.anchor);
+    frame.controls.highlight_focus = Some(Focus {
+        field_start,
+        anchor,
+        hide_cursor: highlight.hide_cursor,
+    });
+    if highlight.hide_cursor {
+        frame.controls.cursor = field_start;
+    }
+    Ok(())
+}
+
 #[derive(Default)]
 pub(super) struct Layout {
     style: Box<[Option<DisplayAttribute>]>,
@@ -71,9 +126,13 @@ pub(super) struct Layout {
 impl Layout {
     /// Use the same authored attribute boundaries for display and screen READ (screen-controls F7/F9).
     pub(super) fn prepare(frame: &Frame, ledger: &mut Ledger) -> Result<Self, DisplayError> {
-        let Some((range, highlight)) = at(frame, frame.controls.cursor, ledger)? else {
+        let Some(index) = focused_field(frame, ledger)? else {
             return Ok(Self::default());
         };
+        let highlight = frame.fields[index]
+            .highlight
+            .ok_or(DisplayError::InvalidFrame)?;
+        let range = continued::chain(&frame.fields, index, ledger)?;
         let size = frame.cells.len();
         let limits = ledger.limits();
         ledger.reserve(limits.checked_product(
