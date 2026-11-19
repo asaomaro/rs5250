@@ -643,6 +643,11 @@ pub(super) fn encode(
     ledger: &mut Ledger,
 ) -> Result<Box<[u8]>, DisplayError> {
     region.validate(frame.geometry)?;
+    if !frame.selections.scrollbars.is_empty() {
+        return Err(DisplayError::UnsupportedFeature(
+            super::error::UnsupportedFeature::ScrollbarSnapshot,
+        ));
+    }
     let grid = grid::Encoding::prepare(frame, region, limits, ledger)?;
     let windows_size = window::size(&frame.windows, limits)?;
     let selection_size = selection::size(frame, limits)?;

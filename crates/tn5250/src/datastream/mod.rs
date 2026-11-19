@@ -17,6 +17,7 @@ mod projection;
 pub mod query_reply;
 mod reply;
 mod saved;
+mod scrollbar;
 mod selection;
 mod structured;
 mod text;

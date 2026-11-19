@@ -212,6 +212,11 @@ impl PublicScreen {
         &self.selections.fields
     }
 
+    /// Standalone scrollbars follow their declaration order.
+    pub fn scrollbars(&self) -> &[super::scrollbar::ScreenScrollbar] {
+        &self.selections.scrollbars
+    }
+
     /// Current focus indexes the public field and choice lists.
     pub const fn selection_focus(&self) -> Option<SelectionFocus> {
         self.selections.focus
@@ -449,6 +454,11 @@ impl Screen {
         &self.selections.fields
     }
 
+    /// Standalone scrollbars follow their declaration order.
+    pub fn scrollbars(&self) -> &[super::scrollbar::ScreenScrollbar] {
+        &self.selections.scrollbars
+    }
+
     /// Current focus indexes the same field and choice lists.
     pub const fn selection_focus(&self) -> Option<SelectionFocus> {
         self.selections.focus
@@ -457,6 +467,8 @@ impl Screen {
     pub fn snapshot(&self, limits: &ScreenLimits) -> Result<PublicScreen, ScreenError> {
         let mut budget = Budget::new(*limits);
         budget.charge_all(&[(R::Cells, self.cells.len()), (R::Fields, self.fields.len())])?;
+        budget.charge(R::Fields, self.selections.scrollbars.len())?;
+        budget.charge(R::Work, self.selections.scrollbars.len())?;
         for field in &self.selections.fields {
             budget.charge(R::Fields, 1 + usize::from(field.scrollbar.is_some()))?;
             budget.charge(R::Work, 2)?;

@@ -6,7 +6,7 @@ use super::{
     frame::Frame,
     grid,
     limits::{DisplayLimits, Ledger},
-    selection, text, window,
+    scrollbar, selection, text, window,
 };
 
 pub(super) fn apply(
@@ -24,6 +24,7 @@ pub(super) fn apply(
     let field = reader.bytes(length - 2, ledger)?;
     let body = &field[2..];
     let result = match (field[0], field[1]) {
+        (0xd9, 0x53) => return scrollbar::define(frame, body, ledger, ccsid),
         (0xd9, 0x54) => text::write_unicode(body, offset, frame, limits, ledger, ccsid),
         (0xd9, 0x50) => return selection::define(frame, body, ledger, ccsid),
         (0xd9, 0x51) => return window::define(frame, body, limits, ledger, ccsid),

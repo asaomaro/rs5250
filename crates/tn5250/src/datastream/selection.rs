@@ -16,6 +16,7 @@ use super::{
     error::{DisplayError, DisplayResource as D},
     frame::Frame,
     limits::Ledger,
+    scrollbar::StandaloneBar,
 };
 
 #[derive(Clone)]
@@ -123,6 +124,7 @@ pub(super) fn redraw(
 #[derive(Clone, Default)]
 pub(super) struct SelectionSet {
     pub(super) fields: Box<[SelectionField]>,
+    pub(super) scrollbars: Box<[StandaloneBar]>,
     pub(super) focus: Option<SelectionFocus>,
 }
 
@@ -134,6 +136,14 @@ pub(super) struct ProjectionSize {
 
 impl SelectionSet {
     pub(super) fn owned_bytes(&self) -> usize {
+        self.choice_bytes() + size_of_val(&*self.scrollbars)
+    }
+
+    pub(super) fn choice_fields(&self) -> usize {
+        self.fields.iter().map(SelectionField::field_count).sum()
+    }
+
+    pub(super) fn choice_bytes(&self) -> usize {
         self.fields
             .iter()
             .map(SelectionField::allocated_bytes)
@@ -142,7 +152,8 @@ impl SelectionSet {
 
     /// A clone touches the complete owned catalog, including retired decorations and private bytes.
     pub(super) fn copy_work(&self) -> usize {
-        self.fields.len()
+        self.scrollbars.len()
+            + self.fields.len()
             + self
                 .fields
                 .iter()
@@ -208,9 +219,15 @@ impl SelectionSet {
                 .filter(|choice| choice.cursorable)
                 .ok_or(ScreenError::InvalidModel)?;
         }
+        ledger.screen.charge(R::Work, self.scrollbars.len())?;
+        for entry in &self.scrollbars {
+            geometry.row_col(entry.view.last_cell(geometry.cols()))?;
+        }
         Ok(ProjectionSize {
-            bytes: fields * size_of::<ScreenSelection>() + choices * size_of::<ScreenChoice>(),
-            fields: logical_fields,
+            bytes: fields * size_of::<ScreenSelection>()
+                + choices * size_of::<ScreenChoice>()
+                + self.scrollbars.len() * size_of::<crate::screen::scrollbar::ScreenScrollbar>(),
+            fields: logical_fields + self.scrollbars.len(),
             visible_fields: fields,
         })
     }
@@ -251,6 +268,7 @@ impl SelectionSet {
         SelectionView {
             fields: output.into_boxed_slice(),
             focus,
+            scrollbars: self.scrollbars.iter().map(|entry| entry.view).collect(),
         }
     }
 }
@@ -268,8 +286,13 @@ fn splice(
         R::Work,
         limits.screen.checked_product(R::Work, old.len(), 2)?,
     )?;
-    let mut bytes = to_add.map_or(0, |(prepared, _)| prepared.retained_bytes());
-    let mut fields = to_add.map_or(0, |(prepared, _)| prepared.field_count());
+    let mut bytes = limits.checked_add(
+        D::RetainedBytes,
+        size_of_val(&*frame.selections.scrollbars),
+        to_add.map_or(0, |(prepared, _)| prepared.retained_bytes()),
+    )?;
+    let mut fields = frame.selections.scrollbars.len()
+        + to_add.map_or(0, |(prepared, _)| prepared.field_count());
     let mut count = usize::from(to_add.is_some());
     for (index, field) in old.iter().enumerate() {
         if keep(index, field) {
@@ -323,10 +346,8 @@ fn splice(
         }
     }
     next.extend(added);
-    frame.selections = SelectionSet {
-        fields: next.into_boxed_slice(),
-        focus,
-    };
+    frame.selections.fields = next.into_boxed_slice();
+    frame.selections.focus = focus;
     ledger.set_selections(bytes);
     Ok(())
 }
@@ -496,6 +517,7 @@ mod tests {
             ..field.clone()
         };
         SelectionSet {
+            scrollbars: Box::new([]),
             fields: Box::new([retired, field]),
             focus: Some(SelectionFocus {
                 field: 1,
@@ -1855,6 +1877,119 @@ mod tests {
                     &[0x11, row, col + 1, 0, if restore { 0 } else { 0x20 }]
                 );
             }
+        }
+    }
+    #[test]
+    fn standalone_scrollbars_publish_the_measured_axes_and_physical_cells() {
+        use crate::screen::scrollbar::ScrollbarAxis;
+        const VERTICAL: [u8; 11] = [0, 0, 0, 0, 1, 0x2c, 0, 0, 0, 16, 8];
+        for (ccsid, row, col) in [(37, 5, 10), (939, 8, 14)] {
+            let mut display = state();
+            display.config.ccsid = ccsid;
+            apply(&mut display, &[4, 0x40]).unwrap();
+            order(&mut display, row, col, 0x53, &VERTICAL).unwrap();
+            let mut horizontal = VERTICAL;
+            horizontal[0] = 0xc1;
+            let result = order(&mut display, row + 1, col + 10, 0x53, &horizontal).unwrap();
+            assert!(result.effects.is_empty());
+            let public = result.screen.snapshot(&ScreenLimits::default()).unwrap();
+            let [first, second] = public.scrollbars() else {
+                panic!("both standalone bars should be present");
+            };
+            assert_eq!(first.axis, ScrollbarAxis::Vertical);
+            assert_eq!(second.axis, ScrollbarAxis::Horizontal);
+            assert_eq!((first.span, first.first, first.total), (8, 16, 300));
+            assert_eq!((first.thumb_offset, first.thumb_length), (2, 1));
+            assert_eq!((second.thumb_offset, second.thumb_length), (3, 1));
+            assert!(!first.moves_cursor);
+            assert!(second.moves_cursor);
+            assert_eq!(
+                std::array::from_fn::<_, 8, _>(
+                    |r| display.frame.cells[first.origin + 1 + r * 80].host
+                ),
+                [0xc1, 0x7a, 0x5c, 0x7a, 0x7a, 0x7a, 0x7a, 0xe5],
+            );
+            assert_eq!(
+                std::array::from_fn::<_, 8, _>(|c| display.frame.cells[second.origin + c].host),
+                [0x22, 0x4c, 0x60, 0x5c, 0x60, 0x60, 0x6e, 0x20],
+            );
+            let tight = ScreenLimits {
+                max_fields: 1,
+                ..ScreenLimits::default()
+            };
+            assert!(matches!(
+                result.screen.snapshot(&tight),
+                Err(ScreenError::Limit {
+                    resource: R::Fields,
+                    limit: 1
+                })
+            ));
+            display.limits.screen.max_fields = 2;
+            let before = display.frame.selection_bytes();
+            assert!(matches!(
+                order(&mut display, row + 2, col + 20, 0x53, &horizontal),
+                Err(DisplayError::Screen(ScreenError::Limit {
+                    resource: R::Fields,
+                    limit: 2
+                })),
+            ));
+            assert_eq!(display.frame.selection_bytes(), before);
+            assert_eq!(display.frame.selections.scrollbars.len(), 2);
+        }
+    }
+
+    #[test]
+    fn standalone_scrollbar_checks_closed_shape_and_the_two_terminal_edges() {
+        for (ccsid, rows, cols) in [(37, 24, 80), (939, 27, 132)] {
+            let mut display = state();
+            display.config.ccsid = ccsid;
+            let clear = if rows == 27 {
+                display.config.alternate = ScreenSize::Size27x132;
+                &[4, 0x20, 0][..]
+            } else {
+                &[4, 0x40][..]
+            };
+            let vertical = [0, 0, 0, 0, 1, 0x2c, 0, 0, 0, 16, 2];
+            let horizontal = [0x80, 0, 0, 0, 1, 0x2c, 0, 0, 0, 16, 8];
+            for (row, col, body, sense, active) in [
+                (rows - 2, cols, &horizontal[..], None, true),
+                (rows - 2, cols - 1, &vertical[..], None, true),
+                (rows - 1, cols, &vertical[..], Some(0x1005_0112), false),
+                (rows, 10, &vertical[..], Some(0x1005_0112), false),
+                (rows, cols - 7, &horizontal[..], None, false),
+                (rows, cols - 6, &horizontal[..], Some(0x1005_0112), false),
+                (5, 10, &horizontal[..10], Some(0x1005_0113), false),
+            ] {
+                apply(&mut display, clear).unwrap();
+                let result = order(&mut display, row, col, 0x53, body).unwrap();
+                assert_eq!(
+                    result.screen.scrollbars().len(),
+                    usize::from(active),
+                    "{rows} {row}/{col}"
+                );
+                if let Some(sense) = sense {
+                    assert_sense(&result, sense);
+                } else {
+                    assert!(result.effects.is_empty());
+                }
+            }
+            let mut bounded = horizontal.to_vec();
+            bounded.extend([2, 0x7f]);
+            assert_eq!(
+                order(&mut display, 5, 10, 0x53, &bounded)
+                    .unwrap()
+                    .screen
+                    .scrollbars()
+                    .len(),
+                1
+            );
+            let before = display.frame.selection_bytes();
+            bounded.push(2);
+            assert_sense(
+                &order(&mut display, 7, 14, 0x53, &bounded).unwrap(),
+                0x1005_0113,
+            );
+            assert_eq!(display.frame.selection_bytes(), before);
         }
     }
 }

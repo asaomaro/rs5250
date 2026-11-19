@@ -49,4 +49,5 @@ pub struct SelectionFocus {
 pub(crate) struct SelectionView {
     pub(crate) fields: Box<[ScreenSelection]>,
     pub(crate) focus: Option<SelectionFocus>,
+    pub(crate) scrollbars: Box<[super::scrollbar::ScreenScrollbar]>,
 }

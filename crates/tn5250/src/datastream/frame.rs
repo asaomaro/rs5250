@@ -185,8 +185,14 @@ impl Frame {
     pub(super) fn next_format_order(&self) -> Result<usize, DisplayError> {
         let standard = self.fields.last().map_or(0, |field| field.order);
         let selection = self.selections.fields.last().map_or(0, |field| field.order);
+        let scrollbar = self
+            .selections
+            .scrollbars
+            .last()
+            .map_or(0, |field| field.order);
         standard
             .max(selection)
+            .max(scrollbar)
             .checked_add(2)
             .ok_or(DisplayError::InvalidFrame)
     }

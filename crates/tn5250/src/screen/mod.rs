@@ -8,6 +8,7 @@ pub mod grid;
 pub mod limits;
 pub mod model;
 pub mod reference;
+pub mod scrollbar;
 pub mod search;
 pub mod selection;
 pub mod validation;

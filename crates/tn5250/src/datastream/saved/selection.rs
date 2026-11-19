@@ -178,6 +178,7 @@ impl<'a> SelectionPlan<'a> {
             field.order = (ordinary + offset + self.count + 1) * 2;
         }
         Ok(SelectionSet {
+            scrollbars: Box::new([]),
             fields: selections.into_boxed_slice(),
             focus: self.focus,
         })
