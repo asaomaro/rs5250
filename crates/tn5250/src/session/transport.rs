@@ -18,6 +18,8 @@ use tokio::{
 use tokio_rustls::TlsConnector;
 use ts5250_base::native_dns::{DnsError, PreparedDns, valid_ascii_dns_name};
 
+use super::trace::{Recorder, TraceCapture, TraceEnd, TraceKind};
+
 /// The stage where a connection stopped, independent of the address or OS message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TransportPhase {
@@ -260,6 +262,26 @@ impl TransportConfig {
         }
     }
 
+    /// Open one connection and record its establishment using a single-use capture.
+    pub async fn open_traced(
+        &self,
+        deadline: Instant,
+        capture: TraceCapture,
+    ) -> Result<Transport, TransportError> {
+        let mut recorder = capture.start();
+        match self.open(deadline).await {
+            Ok(mut transport) => {
+                recorder.record(TraceKind::Opened);
+                transport.trace = Some(recorder);
+                Ok(transport)
+            }
+            Err(error) => {
+                recorder.end(TraceEnd::Failed(error));
+                Err(error)
+            }
+        }
+    }
+
     async fn open_addresses(
         &self,
         addresses: &[IpAddr],
@@ -293,6 +315,7 @@ impl TransportConfig {
         };
         Ok(Transport {
             stream: Some(stream),
+            trace: None,
         })
     }
 }
@@ -350,12 +373,14 @@ impl<T: AsyncRead + AsyncWrite + Unpin + Send> Stream for T {}
 /// Own a single connection. A polled write owns the stream until it successfully flushes.
 pub struct Transport {
     stream: Option<Box<dyn Stream>>,
+    trace: Option<Recorder>,
 }
 impl Transport {
     #[cfg(test)]
     pub(crate) fn test_stream(stream: tokio::io::DuplexStream) -> Self {
         Self {
             stream: Some(Box::new(stream)),
+            trace: None,
         }
     }
 

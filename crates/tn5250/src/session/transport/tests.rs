@@ -36,6 +36,34 @@ fn tls_acceptor() -> TlsAcceptor {
     TlsAcceptor::from(Arc::new(config))
 }
 
+#[tokio::test]
+async fn traced_open_reports_establishment_for_each_capture_independently() {
+    let (_listener, port) = listen().await;
+    let config = for_loopback(port, TransportSecurity::Plaintext);
+    let (first, first_reader) = TraceCapture::new(3).unwrap();
+    let (second, second_reader) = TraceCapture::new(3).unwrap();
+    let first = config.open_traced(after_limit(), first).await.unwrap();
+    assert_eq!(first_reader.snapshot().events[0].kind, TraceKind::Opened);
+
+    let error = match config.open_traced(Instant::now(), second).await {
+        Ok(_) => panic!("an expired deadline admitted a connection"),
+        Err(error) => error,
+    };
+    assert_eq!(error.phase, TransportPhase::Connect);
+    assert_eq!(error.failure, TransportFailure::Timeout);
+    drop(first);
+
+    let first = first_reader.snapshot();
+    let second = second_reader.snapshot();
+    assert_eq!(first.events.len(), 2);
+    assert_eq!(first.events[1].kind, TraceKind::Ended(TraceEnd::Dropped));
+    assert_eq!(second.events.len(), 1);
+    assert_eq!(
+        second.events[0].kind,
+        TraceKind::Ended(TraceEnd::Failed(error))
+    );
+}
+
 /// The direct plain transport closes on receive EOF and does not reopen itself.
 #[tokio::test]
 async fn local_tcp_transfer_and_eof_close_the_single_stream() {
@@ -223,6 +251,7 @@ async fn partial_write_timeout_and_future_drop_dispose_the_stream() {
         let (socket, mut peer) = tokio::io::duplex(2);
         let mut transport = Transport {
             stream: Some(Box::new(socket)),
+            trace: None,
         };
         let mut prefix = [0u8; 2];
         if timeout {
