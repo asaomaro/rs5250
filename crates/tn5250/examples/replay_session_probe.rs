@@ -10,7 +10,7 @@ use ts5250_tn5250::{
         core::{PrinterJobEnd, PrinterReply},
         job::PrinterContent,
     },
-    protocol::gds::{RecordOptions, build_record, parse_record},
+    protocol::gds::{RecordOptions, build_negative_response, build_record, parse_record},
     screen::{
         grid::{GridDirection, GridStroke},
         limits::ScreenLimits,
@@ -50,10 +50,11 @@ async fn main() -> ExitCode {
 }
 
 async fn display() -> Option<()> {
-    // A character and a host-styled line must survive the same public WTD publication.
+    // A glyph, a grid stroke, and a window title must survive the same network save.
     let body = [
         4, 0x11, 0, 8, 0x11, 1, 1, 0xc1, 0x15, 0, 0x12, 0xd9, 0x60, 1, 0x20, 0, 0x20, 0, 4, 8, 7,
-        0, 0, 5, 5, 2, 0,
+        0, 0, 5, 5, 2, 0, 0x11, 5, 10, 0x15, 0, 17, 0xd9, 0x51, 0x80, 0, 0, 5, 20, 8, 0x10, 0x80,
+        0, 0, 0, 0xe6, 0xc9,
     ];
     let display = build_record(3, &body, RecordOptions::default()).ok()?;
     let save = build_record(2, &[4, 2], RecordOptions::default()).ok()?;
@@ -72,11 +73,19 @@ async fn display() -> Option<()> {
     let changed = build_record(
         3,
         &[
-            4, 0x11, 0, 0, 0x11, 1, 1, 0xc2, 0x15, 0, 9, 0xd9, 0x60, 1, 0x81, 0, 0, 0,
+            4, 0x11, 0, 0, 0x11, 1, 1, 0xc2, 0x15, 0, 9, 0xd9, 0x60, 1, 0x81, 0, 0, 0, 0x15, 0, 7,
+            0xd9, 0x5f, 0, 0, 0,
         ],
         RecordOptions::default(),
     )
     .ok()?;
+    let malformed = build_record(
+        3,
+        &[4, 0x11, 0, 0, 0x15, 0, 7, 0xd9, 0x52, 0, 0, 0],
+        RecordOptions::default(),
+    )
+    .ok()?;
+    let sense = build_negative_response(0x1005_0110).ok()?;
     // The second glyph identifies the final publication even if the replay runs ahead of the watcher.
     let after_restore = [restored_body, &[4, 0x11, 0, 8, 0x11, 1, 2, 0xc3]].concat();
     let restored = build_record(3, &after_restore, RecordOptions::default()).ok()?;
@@ -88,6 +97,8 @@ async fn display() -> Option<()> {
             ReplayStep::Receive(frame(&save)),
             ReplayStep::ExpectWrite(frame(reply)),
             ReplayStep::Receive(frame(&changed)),
+            ReplayStep::Receive(frame(&malformed)),
+            ReplayStep::ExpectWrite(frame(&sense)),
             ReplayStep::Receive(frame(&restored)),
             ReplayStep::Shutdown,
         ],
@@ -126,6 +137,19 @@ async fn display() -> Option<()> {
         screen.cells()[0].content,
         PublicContent::Glyph { ch: 'A', .. }
     ) {
+        return None;
+    }
+    let window = screen.windows().first()?;
+    let title = window.title?;
+    if screen.windows().len() != 1
+        || screen.active_window() != Some(0)
+        || !window.cursor_restricted
+        || title.start != 331
+        || !matches!(
+            screen.cells()[title.start].content,
+            PublicContent::Glyph { ch: 'W', .. }
+        )
+    {
         return None;
     }
     let cell = screen.geometry().position(4, 4).ok()?;

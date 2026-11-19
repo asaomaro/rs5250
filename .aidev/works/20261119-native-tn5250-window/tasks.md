@@ -27,8 +27,8 @@
       依存: T3, T4
       AC: AC1, AC2, AC4
       検証: 全画面・部分・空・異寸、明示解除と対象なし、範囲外のラベル本文、途中末尾や容量、ローカル復帰とネット窓の寿命
-- [ ] T6: ACS合成と照合し、Node.jsなしの公開セッションから両OSで検証する
-      対象: `crates/tn5250/tests/display_window.rs`、`examples/replay_session_probe.rs`、専用参照文書と検証証跡
+- [x] T6: ACS合成と照合し、Node.jsなしの公開セッションから両OSで検証する
+      対象: `crates/tn5250/tests/display_window.rs`、`examples/replay_session_probe.rs`、`docs/reference/native-tn5250-window.md`、AGENTS.mdと検証証跡
       依存: T5
       AC: AC1, AC2, AC3, AC4, AC5
       検証: WDSF→公開画面・入力→保存・復帰、先行効果と否定応答後の継続、Node.jsなし、旧実機と今回の合成の範囲

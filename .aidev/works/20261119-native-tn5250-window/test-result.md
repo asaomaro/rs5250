@@ -31,3 +31,9 @@ LinuxとWindowsネイティブのTN5250 `client,printer` と全ターゲット�
 LinuxとWindowsネイティブのTN5250 `client,printer` と全ターゲットは各35バイナリ・510件に成功しました。LinuxのClippyも通過しました。全画面の異寸復帰、罫線と窓末尾の併存、解除済みの現在参照、部分保存の現在参照なしと領域外文字、空の保存、WEC・SysReqの途中とローカル解除、壊れた末尾・保持と保存の上限を確認しました。
 
 復帰で窓一覧を空のままにする変異では `full_window_snapshot_recovers_its_geometry_grid_and_unrestricted_reference` が失敗し、復元後に成功しました。
+
+## T6
+
+LinuxとWindowsネイティブで公開 `display_window` の1件が成功しました。正確なsense応答、先行文字と後続WTD、公開画面を読んだ後の移動と上矢印の補正を確認しました。両OSでNode.jsの無いPATHからスタンドアロンの `replay_session_probe --self-check` を起動し、窓・タイトル・罫線を消したあと復帰する画面を確認しました。
+
+自己応答を戻す段で窓一覧だけを復帰させない変異は合成公開プローブが失敗し、復元後は元のJSONで成功しました。
