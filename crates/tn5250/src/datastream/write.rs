@@ -152,6 +152,7 @@ pub(super) fn wtd(
     frame.controls.row1_col0 = false;
     let sense = orders(reader, frame, limits, ledger, ccsid, false, aux)?;
     preprocess(frame, wcc.1, ledger)?;
+    super::input::gui::set_host_focus(frame, ledger)?;
     Ok(sense)
 }
 /// Error text shares real order parsing while IC's cursor effect is immediate only in error mode.
@@ -375,15 +376,19 @@ pub(super) fn preprocess(
         let cursor = if let Some(ic) = frame.controls.ic {
             ic
         } else {
-            let mut target = 0;
+            let mut target = None;
             for field in &frame.fields {
                 ledger.screen.charge(R::Work, 1)?;
                 if !field.spec.ffw.bypass() {
-                    target = field.spec.start;
+                    target = Some(field.spec.start);
                     break;
                 }
             }
-            target
+            if let Some(target) = target {
+                target
+            } else {
+                super::input::gui::first_position(frame, ledger)?.unwrap_or(0)
+            }
         };
         frame.controls.cursor = cursor;
         frame.controls.home = cursor;

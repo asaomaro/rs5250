@@ -479,6 +479,59 @@ pub(super) fn completion_key(
     };
     Ok((outcome, processed))
 }
+/// GUI choices share mandatory-departure checks and the window's measured arrow correction.
+pub(super) fn selection_move(
+    frame: &mut Frame,
+    key: super::InputKey,
+    target: usize,
+    ledger: &mut Ledger,
+) -> Result<Outcome, DisplayError> {
+    let arrow = match key {
+        super::InputKey::Left => Some(Key::Left),
+        super::InputKey::Right => Some(Key::Right),
+        super::InputKey::Up => Some(Key::Up),
+        super::InputKey::Down => Some(Key::Down),
+        _ => None,
+    };
+    let current = edit::field_at(frame, frame.controls.cursor, ledger)?.map(|(id, _)| id);
+    let target = arrow.map_or(Ok(target), |key| window_target(frame, key, target, ledger))?;
+    let limits = ledger.limits();
+    let result = guarded_move(frame, current, target, &limits, ledger)?;
+    if matches!(result, Outcome::Accepted { .. }) {
+        frame.controls.vertical_hint = None;
+    }
+    Ok(result)
+}
+
+fn tab_target(
+    frame: &Frame,
+    cursor: usize,
+    backward: bool,
+    ordinary: Option<usize>,
+    ledger: &mut Ledger,
+) -> Result<Option<usize>, DisplayError> {
+    let Some(choice) = super::gui::tab_candidate(frame, cursor, backward, ledger)? else {
+        return Ok(ordinary);
+    };
+    let count = frame.geometry.len();
+    let distance = |at| {
+        let forward = (count + at - cursor) % count;
+        let distance = if backward {
+            (count - forward) % count
+        } else {
+            forward
+        };
+        if distance == 0 { count } else { distance }
+    };
+    Ok(Some(
+        if let Some(target) = ordinary.filter(|&target| distance(target) <= distance(choice)) {
+            target
+        } else {
+            choice
+        },
+    ))
+}
+
 /// Movement mutates only the documented cursor/runtime flags and returns a real AID intent for Home at home; T8 owns sending and noncharacter footer.
 pub(super) fn key(
     frame: &mut Frame,
@@ -550,13 +603,15 @@ pub(super) fn key(
             if let Some(id) = current {
                 frame.fields[id].exit_ready = true;
             }
-            let Some(selected) = next_field(frame, current, cursor, ledger)? else {
+            let ordinary = next_field(frame, current, cursor, ledger)?
+                .map(|id| input_start(frame, id, ledger))
+                .transpose()?;
+            let Some(target) = tab_target(frame, cursor, false, ordinary, ledger)? else {
                 return Ok(Outcome::Operator {
                     code: 5,
                     cursor: None,
                 });
             };
-            let target = input_start(frame, selected, ledger)?;
             guarded_move(frame, current, target, limits, ledger)
         }
         Key::BackTab => {
@@ -570,14 +625,19 @@ pub(super) fn key(
             }
             // The shared selector uses a pre-decrement cursor with strict <; Source FFT uses n-1 with <= and progress at n. Do not subtract twice (F89).
             let from = edit::field_at(frame, search, ledger)?.map(|(id, _)| id);
-            let Some(selected) = previous_field(frame, from, search, ledger)? else {
+            let selected = previous_field(frame, from, search, ledger)?;
+            let ordinary = selected
+                .map(|id| input_start(frame, id, ledger))
+                .transpose()?;
+            let Some(target) = tab_target(frame, search, true, ordinary, ledger)? else {
                 return Ok(Outcome::Operator {
                     code: 5,
                     cursor: None,
                 });
             };
-            frame.fields[selected].exit_ready = true;
-            let target = input_start(frame, selected, ledger)?;
+            if let Some(id) = selected.filter(|_| ordinary == Some(target)) {
+                frame.fields[id].exit_ready = true;
+            }
             guarded_move(frame, current, target, limits, ledger)
         }
     }

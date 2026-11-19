@@ -33,6 +33,9 @@ pub(super) struct Choice<'a> {
     selected: bool,
     pub(super) text: &'a [u8],
     pub(super) outline: bool,
+    pub(super) aid: u8,
+    pub(super) mnemonic: Option<u8>,
+    pub(super) arrows: u8,
 }
 
 struct Minors<'a>(&'a [u8]);
@@ -119,6 +122,7 @@ impl Prepared<'_> {
             live: true,
             retain_button_edges: !crate::terminal_type::is_dbcs_ccsid(ccsid),
             mdt: self.definition.mdt,
+            scroll_increment: 0,
             choices: choices.into_boxed_slice(),
             scrollbar: self.layout.scrollbar,
             operands: self.definition.body.into(),
@@ -253,14 +257,26 @@ impl<'a> Definition<'a> {
         if self.kind == SelectionKind::PushButtons && self.device != 0x60 && width < self.width {
             width += 2;
         }
+        let text = &part[prefix..prefix + raw.min(self.width)];
         Ok(Some(Choice {
             width,
             new_row: self.kind == SelectionKind::MenuBar && flags & 0x20 != 0,
             available: flags & 0x80 == 0,
             cursorable: raw > 0 && part[3] & 0x80 == 0,
             selected: flags & 0xc0 == 0x40,
-            text: &part[prefix..prefix + raw.min(self.width)],
+            text,
             outline: part[3] & 4 == 0,
+            aid: if flags & 4 != 0 {
+                part[5 + usize::from(flags & 8 != 0)]
+            } else {
+                0
+            },
+            mnemonic: if flags & 8 != 0 {
+                text.get(usize::from(part[5])).copied()
+            } else {
+                None
+            },
+            arrows: part[3] & 0x78,
         }))
     }
 

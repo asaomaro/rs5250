@@ -10,7 +10,7 @@ use super::super::{
 };
 use super::{
     InputAction as A, InputApplied, InputBlock, InputKey as K, InputOutcome, InputRejection, aid,
-    edit, navigation,
+    edit, gui, navigation,
 };
 use crate::{
     aid_keys::AidKey,
@@ -22,6 +22,8 @@ fn editing(action: A) -> bool {
     matches!(
         action,
         A::Character(_)
+            | A::Choose { .. }
+            | A::SelectionScroll { .. }
             | A::Key(
                 K::Backspace
                     | K::Delete
@@ -217,6 +219,7 @@ impl DisplayState {
         if let A::MoveTo { row, column } = action {
             self.frame.geometry.position(row, column)?;
         }
+        gui::validate(&self.frame, action)?;
         // Rejected call shape never started a trial and must not turn a healthy wait fatal (native-display-input D46).
         let sequence = self
             .input_sequence
@@ -296,6 +299,8 @@ impl DisplayState {
                     aid::header(&mut trial, 1, &body, &self.limits)?;
                     trial.effects.mark_input_aid();
                     (edit::Outcome::Accepted { completion: None }, false)
+                } else if let Some(outcome) = gui::dispatch(&mut trial, action, self.config)? {
+                    (outcome, true)
                 } else {
                     match action {
                         A::Character(ch) => (
@@ -321,6 +326,9 @@ impl DisplayState {
                             )?,
                             true,
                         ),
+                        A::Choose { .. } | A::SelectionScroll { .. } => {
+                            return Err(DisplayError::InvalidFrame);
+                        }
                         A::Key(K::ToggleInsert) => {
                             trial.frame.controls.insert_mode = !trial.frame.controls.insert_mode;
                             (edit::Outcome::Accepted { completion: None }, false)
@@ -396,11 +404,26 @@ impl DisplayState {
                     }
                 };
                 // A completed character/control remains processed when its later AID validation refuses; ordinary departure refusals do not.
-                let aid_handoff = matches!(raw, edit::Outcome::Aid(_));
+                let aid_handoff = matches!(raw, edit::Outcome::Aid(_) | edit::Outcome::HostAid(_));
+                let delivered = match raw {
+                    edit::Outcome::Aid(key) => Some(aid::send(
+                        &mut trial,
+                        key,
+                        input_id,
+                        self.config,
+                        &self.limits,
+                    )?),
+                    edit::Outcome::HostAid(code) => Some(aid::send_code(
+                        &mut trial,
+                        code,
+                        input_id,
+                        self.config,
+                        &self.limits,
+                    )?),
+                    _ => None,
+                };
                 let mut aid_cursor_processed = false;
-                let raw = if let edit::Outcome::Aid(key) = raw {
-                    let (result, aid_processed) =
-                        aid::send(&mut trial, key, input_id, self.config, &self.limits)?;
+                let raw = if let Some((result, aid_processed)) = delivered {
                     aid_cursor_processed = aid_processed;
                     if matches!(action, A::Key(K::Home)) {
                         processed = aid_processed;
@@ -443,12 +466,17 @@ impl DisplayState {
                             InputRejection::ReturnCapacity
                         })
                     }
-                    edit::Outcome::Aid(_) => return Err(DisplayError::InvalidFrame),
+                    edit::Outcome::Aid(_) | edit::Outcome::HostAid(_) => {
+                        return Err(DisplayError::InvalidFrame);
+                    }
                 };
                 if !matches!(action, A::Character(_)) {
                     trial.frame.controls.field_exited = false;
                 }
                 footer(&mut trial, action, processed)?;
+                if matches!(outcome, InputOutcome::Accepted) {
+                    gui::refresh_focus(&mut trial, self.config.ccsid)?;
+                }
                 outcome
             }
         };

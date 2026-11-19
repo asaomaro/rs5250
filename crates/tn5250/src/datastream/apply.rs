@@ -178,7 +178,10 @@ impl Run<'_> {
     fn saved_command(&mut self, command: u8, reader: &mut Reader<'_>) -> Result<(), DisplayError> {
         match command {
             2 | 3 => {
-                if self.frame.selections.fields.iter().any(|field| field.live) {
+                let pending = self.frame.controls.pending_aid;
+                if self.frame.selections.fields.iter().any(|field| field.live)
+                    || (pending != 0 && crate::aid_keys::aid_key_for_code(pending).is_none())
+                {
                     return Err(DisplayError::UnsupportedFeature(
                         UnsupportedFeature::SelectionSnapshot,
                     ));

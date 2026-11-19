@@ -11,7 +11,7 @@ use ts5250_tn5250::{
     aid_keys::AidKey,
     datastream::{
         DisplayConfig,
-        input::{InputAction, InputKey},
+        input::{ChoiceAction, InputAction, InputKey},
     },
     protocol::gds::{RecordOptions, build_record},
     screen::{
@@ -142,6 +142,51 @@ async fn ready(session: &DisplaySession) -> (DisplayVersion, Arc<DisplayUpdate>)
         })
         .await,
     )
+}
+
+#[tokio::test]
+async fn public_choice_actions_are_scoped_to_the_display_that_exposed_the_indexes() {
+    let (mut session, mut peer) = open(options()).await;
+    negotiate(&mut peer).await;
+    let (old, _) = ready(&session).await;
+    let body = [
+        4, 0x11, 0, 8, 0x11, 5, 10, 0x15, 0, 28, 0xd9, 0x50, 0, 0, 0, 0x11, 0xf0, 0, 0, 0, 0, 5, 1,
+        1, 0, 0, 0, 0, 8, 0x10, 0, 0, 0x80, 0xc1, 0xc2, 0xc3,
+    ];
+    let mut record = build_record(3, &body, RecordOptions::default()).unwrap();
+    record.extend([255, 239]);
+    peer.write_all(&record).await.unwrap();
+    let (version, _) = view(wait_for(&mut session.subscribe(), |state| {
+        matches!(state, SessionState::Live { display: Some(display), .. } if display.screen.selections().len() == 1)
+    }).await);
+    let choose = |action| {
+        Interaction::Input(InputAction::Choose {
+            field: 0,
+            choice: 0,
+            action,
+        })
+    };
+    let stale = session.submit(old, choose(ChoiceAction::Select)).unwrap();
+    assert!(matches!(
+        time::timeout(IO_TIMEOUT, stale.wait()).await.unwrap(),
+        CommandOutcome::Refused(InteractionRefusal::StaleDisplay)
+    ));
+    let current = session
+        .submit(version.clone(), choose(ChoiceAction::Select))
+        .unwrap();
+    assert!(matches!(
+        time::timeout(IO_TIMEOUT, current.wait()).await.unwrap(),
+        CommandOutcome::Applied(_)
+    ));
+    let old_toggle = session
+        .submit(version, choose(ChoiceAction::Deselect))
+        .unwrap();
+    assert!(matches!(
+        time::timeout(IO_TIMEOUT, old_toggle.wait()).await.unwrap(),
+        CommandOutcome::Refused(InteractionRefusal::StaleDisplay)
+    ));
+    assert!(view(session.state()).1.screen.selections()[0].choices[0].selected);
+    session.close().await;
 }
 
 async fn closed(updates: &mut SessionUpdates) -> SessionEnd {

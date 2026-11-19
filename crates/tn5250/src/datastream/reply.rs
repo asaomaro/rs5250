@@ -365,8 +365,8 @@ pub(super) fn aid_reply(
     effects: &mut Effects,
     aux: &super::transaction::Aux,
 ) -> Result<(), DisplayError> {
-    ledger.screen.charge(R::Work, 37)?;
-    if crate::aid_keys::aid_key_for_code(aid).is_none() {
+    // Typed input, host choice descriptors and the validated saved decoder are the callers.
+    if aid == 0 {
         return Err(DisplayError::ReplyCapacity);
     }
     let request = if prefix_only(aid, frame.controls.pf_keys) {

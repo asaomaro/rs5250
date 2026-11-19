@@ -17,8 +17,8 @@
       依存: T2
       AC: AC1, AC2, AC4
       検証: F3・F9、表示属性と非表示、色と罫線所有、SOHとD9/58のCCSID差、付属バーの物理範囲
-- [ ] T4: キーと版付き選択操作を既存の候補・入力ガードへ結線する
-      対象: `datastream/input/{dispatch,navigation}.rs`、`datastream/input.rs`、`datastream/selection/`、`session/interaction.rs`
+- [x] T4: キーと版付き選択操作を既存の候補・入力ガードへ結線する
+      対象: `datastream/input/{aid,dispatch,edit,gui,navigation}.rs`、`datastream/{apply,input,reply,selection,write}.rs`、`datastream/selection/`、`tests/display_session.rs`
       依存: T3
       AC: AC2, AC3, AC4
       検証: 選択可否、二種の選択、フォーカス・矢印・Tabと窓、Slash・Space・Enter・AID、古い画面版、付属のクリック位置

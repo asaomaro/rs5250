@@ -193,7 +193,7 @@ fn draw_menu_line(
 }
 
 /// Thumb positions are in physical rows. Use wider arithmetic than the wire counters.
-fn thumb(bar: SelectionScrollbar) -> (usize, usize) {
+pub(in crate::datastream) fn thumb(bar: SelectionScrollbar) -> (usize, usize) {
     let rows = u64::from(bar.rows);
     let total = u64::from(bar.total_rows);
     let above = u64::from(bar.rows_above);

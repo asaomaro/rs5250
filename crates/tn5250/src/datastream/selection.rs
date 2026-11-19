@@ -26,7 +26,8 @@ pub(super) struct SelectionField {
     pub(super) kind: SelectionKind,
     pub(super) live: bool,
     retain_button_edges: bool,
-    mdt: bool,
+    pub(super) mdt: bool,
+    pub(super) scroll_increment: u32,
     pub(super) choices: Box<[Option<ScreenChoice>]>,
     pub(super) scrollbar: Option<SelectionScrollbar>,
     pub(super) operands: Box<[u8]>,
@@ -40,6 +41,82 @@ impl SelectionField {
     fn field_count(&self) -> usize {
         usize::from(self.live) * (1 + usize::from(self.scrollbar.is_some()))
     }
+
+    pub(super) fn bounds(&self) -> (usize, usize) {
+        (self.left, self.last)
+    }
+}
+
+#[derive(Default)]
+pub(super) struct ChoiceKeys {
+    pub(super) aid: u8,
+    pub(super) arrows: u8,
+}
+
+/// Host mnemonic offsets refer to private operands, with the same source decoder as labels.
+pub(super) fn command_keys(
+    field: &SelectionField,
+    choice_index: Option<usize>,
+    mnemonic: Option<char>,
+    geometry: Geometry,
+    ccsid: u32,
+    ledger: &mut Ledger,
+) -> Result<Option<(usize, ChoiceKeys)>, DisplayError> {
+    ledger
+        .screen
+        .charge(R::Work, field.operands.len() + field.choices.len())?;
+    let definition = wire::Definition::parse(&field.operands, field.origin, geometry)
+        .map_err(|_| DisplayError::InvalidFrame)?
+        .ok_or(DisplayError::InvalidFrame)?;
+    let mut slots = field
+        .choices
+        .iter()
+        .enumerate()
+        .filter_map(|(index, choice)| choice.as_ref().map(|_| index));
+    for part in definition.parts() {
+        let part = part.map_err(|_| DisplayError::InvalidFrame)?;
+        let Some(choice) = definition
+            .choice(part)
+            .map_err(|_| DisplayError::InvalidFrame)?
+        else {
+            continue;
+        };
+        let slot = slots.next().ok_or(DisplayError::InvalidFrame)?;
+        let matches = if let Some(ch) = mnemonic {
+            choice
+                .mnemonic
+                .map(|byte| super::text::byte_text(ccsid, byte))
+                .transpose()?
+                .is_some_and(|expected| expected.to_uppercase().eq(ch.to_uppercase()))
+        } else {
+            choice_index == Some(slot)
+        };
+        if matches {
+            return Ok(Some((
+                slot,
+                ChoiceKeys {
+                    aid: choice.aid,
+                    arrows: choice.arrows,
+                },
+            )));
+        }
+    }
+    Ok(None)
+}
+
+pub(super) fn redraw(
+    frame: &mut Frame,
+    index: usize,
+    ccsid: u32,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    let fields = std::mem::take(&mut frame.selections.fields);
+    let result = fields
+        .get(index)
+        .ok_or(DisplayError::InvalidFrame)
+        .and_then(|field| paint::draw(frame, field, ccsid, ledger));
+    frame.selections.fields = fields;
+    result
 }
 
 #[derive(Clone, Default)]
@@ -340,6 +417,7 @@ pub(super) fn retire(frame: &mut Frame, ledger: &mut Ledger) -> Result<(), Displ
     for field in &mut frame.selections.fields {
         field.live = false;
         field.mdt = false;
+        field.scroll_increment = 0;
     }
     frame.selections.focus = None;
     Ok(())
@@ -399,6 +477,7 @@ mod tests {
             live: true,
             retain_button_edges: true,
             mdt: false,
+            scroll_increment: 0,
             choices: Box::new([None, Some(CHOICE)]),
             scrollbar: Some(SelectionScrollbar {
                 origin: 344,
@@ -917,6 +996,217 @@ mod tests {
                 );
                 assert_eq!(state.frame.cells[body_cell + 1].host, 0xc1);
             }
+        }
+    }
+
+    #[test]
+    fn selection_arrows_follow_the_measured_two_row_layout() {
+        use crate::datastream::input::{InputAction as Action, InputKey as Key, InputOutcome};
+        const MOVES: [(usize, Key, isize, isize); 16] = [
+            (1, Key::Up, -79, 90),
+            (1, Key::Down, 81, 81),
+            (1, Key::Left, -3, 90),
+            (1, Key::Right, 10, 10),
+            (10, Key::Up, -70, 81),
+            (10, Key::Down, 90, 90),
+            (10, Key::Left, 1, 1),
+            (10, Key::Right, 16, 81),
+            (81, Key::Up, 1, 1),
+            (81, Key::Down, 161, 10),
+            (81, Key::Left, 77, 10),
+            (81, Key::Right, 90, 90),
+            (90, Key::Up, 10, 10),
+            (90, Key::Down, 170, 1),
+            (90, Key::Left, 81, 81),
+            (90, Key::Right, 96, 1),
+        ];
+        for (ccsid, row, col) in [(37, 5, 10), (939, 8, 14)] {
+            for flags in [0, 4] {
+                let mut state = state();
+                state.config.ccsid = ccsid;
+                let mut body = W1[..16].to_vec();
+                body[1] = flags;
+                body[10..12].copy_from_slice(&[2, 2]);
+                for glyph in 0xc1..=0xc4 {
+                    body.extend([8, 0x10, 0, 0, 0x80, glyph, glyph, glyph]);
+                }
+                order(&mut state, row, col, 0x50, &body).unwrap();
+                apply(&mut state, &[4, 0x11, 0, 8]).unwrap();
+                let origin = (usize::from(row) - 1) * 80 + usize::from(col) - 1;
+                for (from, key, plain, wrapped) in MOVES {
+                    let start = origin + from;
+                    state
+                        .input(Action::MoveTo {
+                            row: start / 80,
+                            column: start % 80,
+                        })
+                        .unwrap();
+                    let moved = state.input(Action::Key(key)).unwrap();
+                    assert_eq!(moved.outcome, InputOutcome::Accepted);
+                    assert_eq!(
+                        state.input_status().cursor,
+                        origin
+                            .checked_add_signed(if flags == 0 { plain } else { wrapped })
+                            .unwrap(),
+                        "CCSID {ccsid}, flags {flags}, from {from}, {key:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn keyboard_and_indexed_actions_share_selection_state_and_aid_gates() {
+        use crate::datastream::input::{
+            ChoiceAction, InputAction as Action, InputBlock, InputKey as Key, InputOutcome,
+        };
+        for ccsid in [37, 939] {
+            let mut state = state();
+            state.config.ccsid = ccsid;
+            let mut body = W1.to_vec();
+            body[32 + 2] = 0;
+            order(&mut state, 5, 10, 0x50, &body).unwrap();
+            apply(&mut state, &[4, 0x11, 0, 8]).unwrap();
+            state.input(Action::MoveTo { row: 4, column: 11 }).unwrap();
+            let first = state.input(Action::Character('/')).unwrap();
+            assert!(first.applied.screen.selections()[0].choices[0].selected);
+            state.input(Action::Key(Key::Right)).unwrap();
+            assert_eq!(state.input_status().cursor, 339);
+            let second = state.input(Action::Character('/')).unwrap();
+            assert!(!second.applied.screen.selections()[0].choices[0].selected);
+            assert!(second.applied.screen.selections()[0].choices[1].selected);
+            let toggled = state.input(Action::Character(' ')).unwrap();
+            assert!(!toggled.applied.screen.selections()[0].choices[1].selected);
+            let selected = state
+                .input(Action::Choose {
+                    field: 0,
+                    choice: 0,
+                    action: ChoiceAction::Select,
+                })
+                .unwrap();
+            assert_eq!(
+                selected.applied.screen.selection_focus(),
+                Some(SelectionFocus {
+                    field: 0,
+                    choice: 0
+                })
+            );
+            assert!(state.frame.selections.fields[0].mdt);
+            assert!(matches!(
+                state.input(Action::Choose {
+                    field: 0,
+                    choice: 2,
+                    action: ChoiceAction::Select
+                }),
+                Err(DisplayError::InvalidAddress { .. })
+            ));
+            let ordinary = state.input(Action::Key(Key::Tab)).unwrap();
+            assert!(ordinary.applied.screen.selection_focus().is_none());
+            assert_eq!(
+                state.input_status().cursor,
+                state.frame.fields[0].spec.start
+            );
+            let returned = state.input(Action::Key(Key::BackTab)).unwrap();
+            assert_eq!(
+                returned.applied.screen.selection_focus(),
+                Some(SelectionFocus {
+                    field: 0,
+                    choice: 1
+                })
+            );
+
+            let mut custom = W1[..16].to_vec();
+            custom[10..12].copy_from_slice(&[1, 1]);
+            custom.extend([9, 0x10, 4, 0, 0x80, 0xd9, 0xc1, 0xc2, 0xc3]);
+            order(&mut state, 5, 10, 0x58, &[0, 0]).unwrap();
+            order(&mut state, 5, 10, 0x50, &custom).unwrap();
+            let activated = state
+                .input(Action::Choose {
+                    field: 0,
+                    choice: 0,
+                    action: ChoiceAction::Activate,
+                })
+                .unwrap();
+            assert!(activated.queued_aid.is_some());
+            assert_eq!(state.frame.controls.pending_aid, 0xd9);
+            let locked = state
+                .input(Action::Choose {
+                    field: 0,
+                    choice: 0,
+                    action: ChoiceAction::Deselect,
+                })
+                .unwrap();
+            assert_eq!(locked.outcome, InputOutcome::Ignored(InputBlock::Locked));
+            assert!(locked.applied.screen.selections()[0].choices[0].selected);
+            let read = apply(&mut state, &[4, 0x52, 0, 8]).unwrap();
+            let sent = read
+                .effects
+                .iter()
+                .find_map(|effect| match effect {
+                    crate::datastream::effects::Effect::SendRecord(bytes) => {
+                        Some(crate::protocol::gds::parse_record(bytes.as_slice()).unwrap())
+                    }
+                    _ => None,
+                })
+                .unwrap();
+            assert_eq!(sent.data[2], 0xd9);
+            assert_eq!(state.frame.controls.pending_aid, 0);
+        }
+    }
+
+    #[test]
+    fn attached_scroll_keeps_the_cursor_and_classifies_arrows_and_page_rows() {
+        use crate::datastream::input::InputAction as Action;
+        for (above, row, aid, amount) in [
+            (0, 0, 0, 0),
+            (16, 0, 0xf4, 1),
+            (16, 1, 0xf4, 8),
+            (16, 3, 0xf5, 8),
+            (292, 7, 0, 0),
+        ] {
+            let mut state = state();
+            let mut body = W2.to_vec();
+            body[10] = 8;
+            body[20..24].copy_from_slice(&u32::to_be_bytes(above));
+            order(&mut state, 5, 10, 0x50, &body).unwrap();
+            apply(&mut state, &[4, 0x11, 0, 8]).unwrap();
+            let cursor = state.input_status().cursor;
+            let effect = state
+                .input(Action::SelectionScroll { field: 0, row })
+                .unwrap();
+            assert_eq!(state.input_status().cursor, cursor);
+            assert_eq!(state.frame.controls.pending_aid, aid);
+            assert_eq!(state.frame.selections.fields[0].scroll_increment, amount);
+            assert_eq!(state.frame.selections.fields[0].mdt, aid != 0);
+            assert_eq!(effect.queued_aid.is_some(), aid != 0);
+        }
+    }
+
+    #[test]
+    fn host_default_cursor_uses_choices_when_there_is_no_standard_input() {
+        use crate::datastream::input::{InputAction, InputKey, InputOutcome};
+        for (ccsid, row, column) in [(37, 5, 10), (939, 8, 14)] {
+            let mut state = state();
+            state.config.ccsid = ccsid;
+            let standard = state.frame.fields[0].spec.start;
+            let view = order(&mut state, row, column, 0x50, W1).unwrap().screen;
+            assert_eq!(state.input_status().cursor, standard);
+            assert_eq!(view.selection_focus(), None);
+            apply(&mut state, &[4, 0x40]).unwrap();
+            let view = order(&mut state, row, column, 0x50, W1).unwrap().screen;
+            let first = view.selections()[0].choices[0].text_start;
+            assert_eq!(state.input_status().cursor, first);
+            assert_eq!(
+                view.selection_focus(),
+                Some(SelectionFocus {
+                    field: 0,
+                    choice: 0
+                })
+            );
+            apply(&mut state, &[4, 0x11, 0, 8]).unwrap();
+            let tab = state.input(InputAction::Key(InputKey::Tab)).unwrap();
+            assert_eq!(tab.outcome, InputOutcome::Accepted);
+            assert_eq!(state.input_status().cursor, first);
         }
     }
 }

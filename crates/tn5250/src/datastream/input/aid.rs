@@ -110,8 +110,21 @@ pub(super) fn send(
         return Ok((edit::Outcome::Accepted { completion: None }, false));
     }
     let code = key.code().ok_or(DisplayError::ReplyCapacity)?;
+    send_code(trial, code, id, config, limits)
+}
+
+/// A selection's AID byte is supplied by the host's field descriptor, outside the public key vocabulary.
+pub(super) fn send_code(
+    trial: &mut Transaction,
+    code: u8,
+    id: PendingAidId,
+    config: DisplayConfig,
+    limits: &DisplayLimits,
+) -> Result<(edit::Outcome, bool), DisplayError> {
+    use crate::protocol::constants::aid;
+
     let mut processed = false;
-    if !matches!(key, AidKey::RecordBackspace | AidKey::Help | AidKey::Clear) {
+    if !matches!(code, aid::RECORD_BACKSPACE | aid::HELP | aid::CLEAR) {
         if let Some((id, _)) =
             edit::field_at(&trial.frame, trial.frame.controls.cursor, &mut trial.ledger)?
         {

@@ -9,7 +9,20 @@ pub enum InputAction {
     Character(char),
     Key(InputKey),
     Aid(AidKey),
-    MoveTo { row: usize, column: usize },
+    MoveTo {
+        row: usize,
+        column: usize,
+    },
+    Choose {
+        field: usize,
+        choice: usize,
+        action: ChoiceAction,
+    },
+    /// The row is zero-based within the attached vertical bar.
+    SelectionScroll {
+        field: usize,
+        row: usize,
+    },
 }
 impl std::fmt::Debug for InputAction {
     /// Characters are secret input even before acceptance.
@@ -23,8 +36,31 @@ impl std::fmt::Debug for InputAction {
                 .field("row", row)
                 .field("column", column)
                 .finish(),
+            Self::Choose {
+                field,
+                choice,
+                action,
+            } => f
+                .debug_struct("Choose")
+                .field("field", field)
+                .field("choice", choice)
+                .field("action", action)
+                .finish(),
+            Self::SelectionScroll { field, row } => f
+                .debug_struct("SelectionScroll")
+                .field("field", field)
+                .field("row", row)
+                .finish(),
         }
     }
+}
+
+/// The indexes in Choose refer to the field and choice lists in the submitted display version.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChoiceAction {
+    Select,
+    Deselect,
+    Activate,
 }
 /// Closed native key vocabulary contains no browser or legacy keycodes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,6 +119,7 @@ pub struct InputApplied {
 
 mod aid;
 mod dispatch;
+pub(super) mod gui;
 pub(super) mod sysreq;
 
 /// A committed keyboard/caret view carries no field values, host bytes or pending input text.
