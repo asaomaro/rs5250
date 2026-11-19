@@ -144,3 +144,136 @@ fn acknowledging_a_short_message_restores_the_saved_four_column_character() {
             .all(|cell| cell.content == PublicContent::Trail)
     );
 }
+
+fn screen_reply(applied: &ts5250_tn5250::datastream::apply::Applied) -> &[u8] {
+    let mut packets = applied.effects.iter().filter_map(|effect| match effect {
+        Effect::SendRecord(reply) => Some(reply),
+        _ => None,
+    });
+    let decoded =
+        ts5250_tn5250::protocol::gds::parse_record(packets.next().unwrap().as_slice()).unwrap();
+    assert!(packets.next().is_none());
+    decoded.data
+}
+
+#[test]
+fn extended_window_errors_preserve_the_first_following_read_and_restore_the_message_row() {
+    use ts5250_tn5250::datastream::input::{InputAction, InputKey, InputOutcome};
+
+    let limits = ScreenLimits::default();
+    for (ccsid, alternate, rows, cols) in [
+        (37, ScreenSize::Size24x80, 24u8, 80usize),
+        (939, ScreenSize::Size27x132, 27u8, 132usize),
+    ] {
+        for message_row in [6, rows] {
+            let mut s =
+                DisplayState::new(DisplayConfig { ccsid, alternate }, DisplayLimits::default())
+                    .unwrap();
+            let geometry = if rows == 24 {
+                &[4, 0x40][..]
+            } else {
+                &[4, 0x20, 0][..]
+            };
+            let mut initial = geometry.to_vec();
+            initial.extend([
+                4,
+                0x11,
+                0,
+                8,
+                1,
+                4,
+                0,
+                0,
+                0,
+                message_row,
+                0x11,
+                message_row,
+                2,
+                0xc1,
+                0xc2,
+                0xc3,
+                0xc4,
+                0xc5,
+                0xc6,
+                0xc7,
+                0xc8,
+                0xc9,
+            ]);
+            let display = s.apply_record(&record(&initial)).unwrap();
+            let before = display.screen.snapshot(&limits).unwrap();
+            let with_error = [
+                4, 0x22, 3, 8, 0x13, 2, 10, 0x20, 0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 4, 0x62,
+            ];
+            let applied = s.apply_record(&record(&with_error)).unwrap();
+            assert!(
+                applied
+                    .effects
+                    .iter()
+                    .any(|effect| matches!(effect, Effect::ErrorMessage(true)))
+            );
+            assert_eq!(applied.status.cursor, cols + 9);
+            let reply = screen_reply(&applied);
+            let row = (usize::from(message_row) - 1) * cols;
+            let cells = &reply[row..row + 10];
+            let expected = if message_row == rows {
+                [0x20, 0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0, 0xc7, 0xc8, 0xc9]
+            } else {
+                [0, 0xc1, 0x20, 0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xc8, 0xc9]
+            };
+            assert_eq!(cells, expected);
+            let restored = if message_row == rows {
+                let reset = s.input(InputAction::Key(InputKey::Reset)).unwrap();
+                assert_eq!(reset.outcome, InputOutcome::Accepted);
+                reset.applied
+            } else {
+                s.acknowledge_message().unwrap()
+            };
+            assert!(
+                restored
+                    .effects
+                    .iter()
+                    .any(|effect| matches!(effect, Effect::ErrorMessage(false)))
+            );
+            assert!(
+                restored
+                    .effects
+                    .iter()
+                    .all(|effect| !matches!(effect, Effect::SendRecord(_)))
+            );
+            assert_eq!(
+                restored.screen.snapshot(&limits).unwrap().cells(),
+                before.cells()
+            );
+        }
+    }
+}
+
+#[test]
+fn extended_window_error_rejects_reversed_columns_without_committing_the_prefix() {
+    use ts5250_tn5250::datastream::error::DisplayError;
+
+    let limits = ScreenLimits::default();
+    let mut s = state(37);
+    s.apply_record(&record(&[4, 0x11, 0, 0, 0x11, 1, 2, 0xc1]))
+        .unwrap();
+    let before = s.screen(&limits).unwrap().snapshot(&limits).unwrap();
+    let attempt = [
+        4, 0x11, 0, 0, 0x11, 1, 2, 0xc2, 4, 0x22, 8, 3, 0x20, 0xd1, 0xd2, 0xd3,
+    ];
+    assert!(matches!(
+        s.apply_record(&record(&attempt)),
+        Err(DisplayError::InvalidAddress { .. })
+    ));
+    assert_eq!(
+        s.screen(&limits)
+            .unwrap()
+            .snapshot(&limits)
+            .unwrap()
+            .cells(),
+        before.cells()
+    );
+    assert!(matches!(
+        s.acknowledge_message(),
+        Err(DisplayError::NotAwaitingMessage)
+    ));
+}

@@ -8,7 +8,7 @@ ACSの実測は research.md と verification/acs-screen-controls.json を使用�
       対象: datastream/reply.rs、画面罫線、既存のGUI辺の合成、display_screen_reply.rs
       AC: AC1, AC4
       検証: 0x66/68の現行返信、0x6A/6C、行0、内部行と最終行、右端、132桁、NLS、重なり、長さと予算
-- [ ] T2: 窓向けWECとエラー解除を検証する
+- [x] T2: 窓向けWECとエラー解除を検証する
       対象: datastream/control.rs、display_short_message.rs、SOHとACK
       依存: T1
       AC: AC2, AC4
