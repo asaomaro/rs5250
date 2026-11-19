@@ -7,3 +7,7 @@
 ## T2
 
 LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各599件。失敗とignoredは0件。LinuxのClippyも通過した。新規の公開入力試験は導入前の生バイトに語送りのNULが無く失敗した。導入後は両寸法の打鍵・挿入・Delete・Backspace・Erase EOF、長語と連続する空白、DBCS Openの行末、候補があふれたときに受理済み入力と隣の欄を保つことを確認した。
+
+## T3
+
+LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各602件。失敗とignoredは0件。LinuxのClippyも通過した。導入前は継続欄の打鍵とD9/54の本文に語送りのNULが無く失敗した。導入後は両寸法で通常・逆SBAの登録順、独立欄、Open DBCSのSO/SI・ペア、単独と子SBAへのD9/54、カーソルとMDT、次のWTDを確認した。

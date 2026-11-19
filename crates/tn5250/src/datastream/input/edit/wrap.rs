@@ -1,7 +1,7 @@
 //! A word-wrap candidate is a second change within the accepted edit's transaction.
 //! Row breaks may add NUL padding, while the physical transport and NLS keep their existing owners.
 
-use super::{Buffer, commit_unmodified, field_at, null_cell};
+use super::{Buffer, commit_unmodified, continued::Chain, field_at, null_cell};
 use crate::{
     datastream::{
         error::{DisplayError, DisplayResource},
@@ -139,56 +139,23 @@ fn reflow(
     Ok((caret < width).then_some(caret))
 }
 
-/// The caller supplies the cursor at the accepted character or the deletion site.
-pub(in crate::datastream::input) fn after_edit(
-    frame: &mut Frame,
-    edited: usize,
-    ccsid: u32,
+/// Both geometries use one bounded candidate. Physical NLS and field attributes stay
+/// with their destination positions even when data moves to another member.
+fn plan(
+    original: &[PhysicalCell],
+    row_ends: impl Iterator<Item = usize>,
+    (edited, caret): (usize, usize),
     ledger: &mut Ledger,
-) -> Result<(), DisplayError> {
-    let Some((id, end)) = field_at(frame, edited, ledger)? else {
-        return Ok(());
-    };
-    let field = frame.fields[id];
-    let spec = field.spec;
-    if !field.word_wrap
-        || spec.continued != ContinuedSegment::None
-        || spec.unicode.is_some()
-        || (crate::terminal_type::is_dbcs_ccsid(ccsid)
-            && matches!(
-                spec.dbcs,
-                DbcsType::Only | DbcsType::Pure | DbcsType::Either
-            ))
-    {
-        return Ok(());
-    }
-    let start = spec.start;
-    let width = end - start;
-    let Some(caret) = frame
-        .controls
-        .cursor
-        .checked_sub(start)
-        .filter(|&at| at < width)
-    else {
-        return Ok(());
-    };
-    let original = frame
-        .cells
-        .get(start..end)
-        .ok_or(DisplayError::InvalidFrame)?;
+) -> Result<Option<(Vec<PhysicalCell>, usize)>, DisplayError> {
+    let width = original.len();
     ledger.screen.charge(R::Work, width)?;
     if original
         .iter()
         .any(|cell| cell.field_attribute || cell.input_mdt)
     {
-        return Ok(());
+        return Ok(None);
     }
-    let (mut cells, first_word) = compact(original, edited - start, ledger)?;
-    let columns = frame.geometry.cols();
-    let first_end = width.min(columns - start % columns);
-    let row_ends = std::iter::successors(Some(first_end), |&at| {
-        (at < width).then(|| width.min(at + columns))
-    });
+    let (mut cells, first_word) = compact(original, edited, ledger)?;
     let blank = null_cell(original[0]);
     let Some(caret) = reflow(
         &mut cells,
@@ -199,7 +166,7 @@ pub(in crate::datastream::input) fn after_edit(
         ledger,
     )?
     else {
-        return Ok(());
+        return Ok(None);
     };
     ledger.screen.charge(R::Work, width)?;
     cells.resize(width, blank);
@@ -207,9 +174,185 @@ pub(in crate::datastream::input) fn after_edit(
         cell.nls = physical.nls;
         cell.attribute = physical.attribute;
     }
+    Ok(Some((cells, caret)))
+}
+
+fn standalone(
+    frame: &mut Frame,
+    span: std::ops::Range<usize>,
+    (edited, cursor): (usize, usize),
+    ledger: &mut Ledger,
+) -> Result<usize, DisplayError> {
+    let start = span.start;
+    let width = span.len();
+    let Some(caret) = cursor.checked_sub(start).filter(|&at| at < width) else {
+        return Ok(cursor);
+    };
+    let columns = frame.geometry.cols();
+    let first_end = width.min(columns - start % columns);
+    let row_ends = std::iter::successors(Some(first_end), |&at| {
+        (at < width).then(|| width.min(at + columns))
+    });
+    let original = frame.cells.get(span).ok_or(DisplayError::InvalidFrame)?;
+    let Some((cells, caret)) = plan(original, row_ends, (edited - start, caret), ledger)? else {
+        return Ok(cursor);
+    };
     if cells != original {
         commit_unmodified(frame, Buffer { start, cells }, &ledger.limits(), ledger)?;
     }
-    frame.controls.cursor = start + caret;
+    Ok(start + caret)
+}
+
+/// A physical gap cannot become part of a shifted run or record half of a glyph.
+fn complete_segment(cells: &[PhysicalCell], ledger: &mut Ledger) -> Result<bool, DisplayError> {
+    use crate::datastream::frame::UnicodeRole as U;
+    ledger.screen.charge(R::Work, cells.len())?;
+    if cells
+        .first()
+        .is_some_and(|first| first.dbcs == DbcsRole::Trail || first.unicode == Some(U::Trail))
+        || cells
+            .last()
+            .is_some_and(|last| last.dbcs == DbcsRole::Lead || last.unicode == Some(U::Lead))
+    {
+        return Ok(false);
+    }
+    let mut shifted = false;
+    for cell in cells {
+        match cell.dbcs {
+            DbcsRole::ShiftOut if !shifted => shifted = true,
+            DbcsRole::ShiftIn if shifted => shifted = false,
+            DbcsRole::ShiftIn | DbcsRole::ShiftOut => return Ok(false),
+            _ => {}
+        }
+    }
+    Ok(!shifted)
+}
+
+fn continued(
+    frame: &mut Frame,
+    id: usize,
+    (edited, cursor): (usize, usize),
+    ledger: &mut Ledger,
+) -> Result<usize, DisplayError> {
+    let chain = match Chain::new(frame, id, ledger) {
+        Ok(chain) => chain,
+        Err(DisplayError::InvalidFrame) => return Ok(cursor),
+        Err(error) => return Err(error),
+    };
+    ledger.screen.charge(R::Work, chain.segments.len())?;
+    let mut edited_index = 0;
+    let mut cursor_index = None;
+    for segment in &chain.segments {
+        if frame.fields[segment.id].spec.unicode.is_some() {
+            return Ok(cursor);
+        }
+        // ACS counts slots before the physical edit, even with reversed SBA (F4).
+        edited_index += edited
+            .saturating_sub(segment.physical.start)
+            .min(segment.physical.len());
+        if segment.physical.contains(&cursor) {
+            cursor_index = Some(segment.base + cursor - segment.physical.start);
+        }
+    }
+    let Some(caret) = cursor_index else {
+        return Ok(cursor);
+    };
+    let original = chain.buffer(frame, ledger)?;
+    let ends = chain.segments.iter().map(|segment| segment.logical().end);
+    let Some((cells, caret)) = plan(&original.cells, ends, (edited_index, caret), ledger)? else {
+        return Ok(cursor);
+    };
+    let mut target = cursor;
+    for segment in &chain.segments {
+        let slots = segment.logical();
+        if slots.contains(&caret) {
+            target = segment.physical.start + caret - slots.start;
+        }
+        if cells[slots.clone()] == original.cells[slots.clone()] {
+            continue;
+        }
+        if frame.fields[segment.id].spec.ffw.bypass()
+            || super::glyph_span_in(&cells, slots.start, ledger)?.start < slots.start
+            || super::glyph_span_in(&cells, slots.end - 1, ledger)?.end > slots.end
+            || !complete_segment(&cells[slots], ledger)?
+        {
+            return Ok(cursor);
+        }
+    }
+    if cells != original.cells {
+        chain.write_cells(frame, &Buffer { start: 0, cells }, ledger)?;
+        crate::datastream::write::finalize(frame, ledger)?;
+    }
+    Ok(target)
+}
+
+fn apply(
+    frame: &mut Frame,
+    id: usize,
+    end: usize,
+    (edited, cursor): (usize, usize),
+    ccsid: u32,
+    ledger: &mut Ledger,
+) -> Result<usize, DisplayError> {
+    let field = frame.fields[id];
+    let spec = field.spec;
+    if !field.word_wrap
+        || spec.unicode.is_some()
+        || (crate::terminal_type::is_dbcs_ccsid(ccsid)
+            && matches!(
+                spec.dbcs,
+                DbcsType::Only | DbcsType::Pure | DbcsType::Either
+            ))
+    {
+        return Ok(cursor);
+    }
+    if spec.continued == ContinuedSegment::None {
+        standalone(frame, spec.start..end, (edited, cursor), ledger)
+    } else {
+        continued(frame, id, (edited, cursor), ledger)
+    }
+}
+
+/// The caller supplies the cursor at the accepted character or the deletion site.
+pub(in crate::datastream::input) fn after_edit(
+    frame: &mut Frame,
+    edited: usize,
+    ccsid: u32,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    let Some((id, end)) = field_at(frame, edited, ledger)? else {
+        return Ok(());
+    };
+    frame.controls.cursor = apply(
+        frame,
+        id,
+        end,
+        (edited, frame.controls.cursor),
+        ccsid,
+        ledger,
+    )?;
+    Ok(())
+}
+
+/// D9/54 runs the same plan from its requested field origin and leaves the keyboard cursor and SBA alone (F3).
+pub(in crate::datastream) fn after_host(
+    frame: &mut Frame,
+    id: usize,
+    ccsid: u32,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    let field = frame.fields[id];
+    if field.word_wrap {
+        crate::datastream::text::translate(frame, ccsid, ledger)?;
+        let start = field.spec.start;
+        apply(
+            frame,
+            id,
+            start + field.spec.len,
+            (start, start),
+            ccsid,
+            ledger,
+        )?;
+    }
     Ok(())
 }

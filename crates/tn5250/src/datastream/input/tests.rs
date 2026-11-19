@@ -1139,3 +1139,223 @@ fn word_wrap_does_not_break_a_shifted_run_at_a_physical_row_edge() {
         ]
     );
 }
+
+fn continued_wrap_state(wide: bool, reversed: bool, ccsid: u32) -> (DisplayState, [usize; 3]) {
+    let (cols, row, size) = if wide {
+        (132, 7, ScreenSize::Size27x132)
+    } else {
+        (80, 5, ScreenSize::Size24x80)
+    };
+    let mut state = DisplayState::new(
+        DisplayConfig {
+            ccsid,
+            alternate: size,
+        },
+        DisplayLimits::default(),
+    )
+    .unwrap();
+    if wide {
+        state.apply_record(&record(&[4, 0x20, 0])).unwrap();
+    }
+    let mut body = vec![4, 0x11, 0, 8, 0x11, row, 8, 0x1d, 0x40, 0];
+    if crate::terminal_type::is_dbcs_ccsid(ccsid) {
+        body.extend([0x82, 0x80]);
+    }
+    body.extend([
+        0x86,
+        0x80,
+        0x86,
+        1,
+        0x20,
+        0,
+        11,
+        0x11,
+        row + 1,
+        8,
+        0x1d,
+        0x40,
+        0,
+        0x20,
+        0,
+        4,
+        0xe2,
+        0xe3,
+    ]);
+    if reversed {
+        body.extend([0x11, row + 4, 8, 0x1d, 0x40, 0, 0x86, 3, 0x20, 0, 9]);
+    }
+    body.extend([
+        0x11,
+        row + 2,
+        8,
+        0x1d,
+        0x40,
+        0,
+        0x86,
+        2,
+        0x20,
+        0,
+        if reversed { 10 } else { 19 },
+    ]);
+    assert!(
+        state
+            .apply_record(&record(&body))
+            .unwrap()
+            .effects
+            .is_empty()
+    );
+    let start = (usize::from(row) - 1) * cols + 8;
+    state.frame.controls.cursor = start;
+    (state, [start, start + cols, start + 2 * cols])
+}
+
+#[test]
+fn continued_word_wrap_keeps_registration_order_and_the_independent_field() {
+    for wide in [false, true] {
+        for reversed in [false, true] {
+            let (mut state, [head, independent, tail]) = continued_wrap_state(wide, reversed, 37);
+            for ch in "aaa bbbb cccc dddd".chars() {
+                assert_eq!(
+                    state.input(InputAction::Character(ch)).unwrap().outcome,
+                    InputOutcome::Accepted
+                );
+            }
+            let bytes = |start, len| {
+                state.frame.cells[start..start + len]
+                    .iter()
+                    .map(|cell| cell.host)
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(
+                bytes(head, 11),
+                [0x81, 0x81, 0x81, 0x40, 0x82, 0x82, 0x82, 0x82, 0x40, 0, 0]
+            );
+            let data = [0x83, 0x83, 0x83, 0x83, 0x40, 0x84, 0x84, 0x84, 0x84];
+            if reversed {
+                let middle = tail + 2 * state.frame.geometry.cols();
+                assert_eq!(bytes(middle, 9), data);
+                assert_eq!(bytes(tail, 10), [0; 10]);
+                assert_eq!(state.frame.controls.cursor, tail);
+            } else {
+                assert_eq!(bytes(tail, 9), data);
+                assert_eq!(state.frame.controls.cursor, tail + 9);
+            }
+            assert_eq!(bytes(independent, 2), [0xe2, 0xe3]);
+            assert!(!state.frame.fields[1].spec.ffw.modified());
+        }
+    }
+}
+
+#[test]
+fn host_ebcdic_word_wrap_reflows_but_keeps_cursor_mdt_and_record_continuation() {
+    for wide in [false, true] {
+        for continued in [false, true] {
+            let message = [
+                0x81, 0x81, 0x81, 0x40, 0x82, 0x82, 0x82, 0x82, 0x40, 0x83, 0x83, 0x83, 0x83, 0x40,
+                0x84, 0x84, 0x84, 0x84,
+            ];
+            let (mut state, [mut start, _, mut next]) = continued_wrap_state(wide, false, 37);
+            let cols = state.frame.geometry.cols();
+            let row = if wide { 7 } else { 5 };
+            let mut col = 9;
+            if !continued {
+                col = u8::try_from(cols - 10).unwrap();
+                let geometry = if wide {
+                    &[4, 0x20, 0][..]
+                } else {
+                    &[4, 0x40][..]
+                };
+                state.apply_record(&record(geometry)).unwrap();
+                state
+                    .apply_record(&record(&[
+                        4,
+                        0x11,
+                        0,
+                        8,
+                        0x11,
+                        row,
+                        col - 1,
+                        0x1d,
+                        0x40,
+                        0,
+                        0x86,
+                        0x80,
+                        0x20,
+                        0,
+                        30,
+                    ]))
+                    .unwrap();
+                start = (usize::from(row) - 1) * cols + usize::from(col) - 1;
+                next = start + 11;
+            }
+            state.frame.controls.cursor = start + 3;
+            let mut body = vec![
+                4,
+                0x11,
+                0,
+                8,
+                0x11,
+                if continued { row + 2 } else { row },
+                col,
+                0x15,
+                0,
+                u8::try_from(message.len() + 6).unwrap(),
+                0xd9,
+                0x54,
+                0x80,
+                0,
+            ];
+            body.extend(message);
+            body.extend([0x11, row - 1, 2, 0xf9]);
+            let result = state.apply_record(&record(&body)).unwrap();
+            assert!(result.effects.is_empty());
+            let bytes = |at, len| {
+                state.frame.cells[at..at + len]
+                    .iter()
+                    .map(|cell| cell.host)
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(
+                bytes(start, 11),
+                [0x81, 0x81, 0x81, 0x40, 0x82, 0x82, 0x82, 0x82, 0x40, 0, 0]
+            );
+            assert_eq!(bytes(next, 9), message[9..]);
+            assert_eq!(state.frame.controls.cursor, start + 3);
+            assert!(!state.frame.controls.master_mdt);
+            assert_eq!(
+                state.frame.cells[(usize::from(row) - 2) * cols + 1].host,
+                0xf9
+            );
+        }
+    }
+}
+
+#[test]
+fn continued_word_wrap_keeps_each_open_dbcs_run_complete() {
+    for wide in [false, true] {
+        let (mut state, [head, _, tail]) = continued_wrap_state(wide, false, 939);
+        for ch in "AA BB 一二三四 CC DD".chars() {
+            assert_eq!(
+                state.input(InputAction::Character(ch)).unwrap().outcome,
+                InputOutcome::Accepted
+            );
+        }
+        let bytes = |at, len| {
+            state.frame.cells[at..at + len]
+                .iter()
+                .map(|cell| cell.host)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            bytes(head, 11),
+            [0xc1, 0xc1, 0x40, 0xc2, 0xc2, 0x40, 14, 0x45, 0x41, 15, 0]
+        );
+        assert_eq!(
+            bytes(tail, 14),
+            [
+                14, 0x45, 0x42, 0x45, 0x43, 0x45, 0x44, 15, 0x40, 0xc3, 0xc3, 0x40, 0xc4, 0xc4
+            ]
+        );
+        assert_eq!(state.frame.controls.cursor, tail + 14);
+    }
+}

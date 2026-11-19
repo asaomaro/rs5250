@@ -10,7 +10,7 @@
       依存: T1
       AC: AC2, AC4
       検証: 物理行、空白とNUL、長語、挿入・Delete・Backspace、カーソルとAID、DBCS停止、予算
-- [ ] T3: 継続語送りとホストD9/54を接続する
+- [x] T3: 継続語送りとホストD9/54を接続する
       対象: datastream/inputの語送り、continued/write.rs、structured.rs
       依存: T2
       AC: AC2, AC3, AC4

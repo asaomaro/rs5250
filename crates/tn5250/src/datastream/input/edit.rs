@@ -1505,4 +1505,4 @@ mod operation_tests;
 
 mod continued;
 mod dbcs;
-pub(super) mod wrap;
+pub(in crate::datastream) mod wrap;

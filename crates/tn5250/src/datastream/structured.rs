@@ -77,13 +77,18 @@ fn write_ebcdic(
             continue;
         }
         if spec.continued != ContinuedSegment::None {
-            return super::continued::write::ebcdic(frame, id, data, ccsid, offset, ledger);
+            let sense = super::continued::write::ebcdic(frame, id, data, ccsid, offset, ledger)?;
+            if sense.is_none() {
+                super::input::edit::wrap::after_host(frame, id, ccsid, ledger)?;
+            }
+            return Ok(sense);
         }
         if super::field::host_byte_capacity(spec).is_none_or(|capacity| data.len() > capacity) {
             return Ok(Some(WRITE_DATA_LENGTH));
         }
         super::control::erase_one(frame, id, false, ccsid, ledger)?;
         write::host_bytes(frame, data, ledger, ccsid, offset)?;
+        super::input::edit::wrap::after_host(frame, id, ccsid, ledger)?;
         return Ok(None);
     }
     Ok(Some(WRITE_DATA_FIELD))
