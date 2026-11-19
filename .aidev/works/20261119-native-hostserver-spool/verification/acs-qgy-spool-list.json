@@ -1,0 +1,50 @@
+{
+  "scope": "authenticated user only, read-only list, first two rows",
+  "close_semantics": {
+    "source": "close call returned",
+    "direct": "reply validated and stale handle rejected"
+  },
+  "observations": [
+    {
+      "route": "source",
+      "status": "ok",
+      "total": 45,
+      "returned": 2,
+      "width": null,
+      "closed": true,
+      "stale_refusal": null
+    },
+    {
+      "route": "direct",
+      "status": "ok",
+      "total": 45,
+      "returned": 2,
+      "width": 136,
+      "closed": true,
+      "stale_refusal": true
+    },
+    {
+      "route": "source",
+      "status": "ok",
+      "total": 45,
+      "returned": 2,
+      "width": null,
+      "closed": true,
+      "stale_refusal": null
+    },
+    {
+      "route": "direct",
+      "status": "ok",
+      "total": 45,
+      "returned": 2,
+      "width": 136,
+      "closed": true,
+      "stale_refusal": true
+    }
+  ],
+  "current_owner_selector": {
+    "fresh_repetitions_per_path": 2,
+    "count_and_ownership_match_explicit_profile": true,
+    "closed_handle_rejection_on_direct_path": true
+  }
+}

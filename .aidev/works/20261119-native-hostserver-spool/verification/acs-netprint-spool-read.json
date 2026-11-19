@@ -1,0 +1,38 @@
+{
+  "scope": "read-only, fully identified SCS spool of the authenticated user",
+  "fresh_repetitions_per_path": 2,
+  "paths": [
+    "ACS SpooledFile",
+    "ACS NPConversation with explicit actions"
+  ],
+  "attributes": {
+    "reported_size_present": true,
+    "creation_job_ccsid_present": true,
+    "scs_device": true,
+    "no_waiting_message_return_code": 14
+  },
+  "open": {
+    "return_code": 0,
+    "opaque_handle_bytes": 9
+  },
+  "seek_experiment": {
+    "relative_target": "advertised available size",
+    "seek_return_code": 0,
+    "following_reads": 3,
+    "data_bytes_each": 1,
+    "data_return_code": 0,
+    "eof_observed": false
+  },
+  "read_from_start": {
+    "request_bytes": 4096,
+    "return_code": 0,
+    "data_codepoint": 9,
+    "data_bytes": 3597,
+    "next_return_code": 19,
+    "next_data_codepoint_present": false
+  },
+  "close": {
+    "return_code": 0
+  },
+  "preserved_payload": false
+}

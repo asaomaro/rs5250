@@ -74,6 +74,7 @@ T1は資料/JSON/数値件数/AC・依存/秘密混入/原典索引/未確認の
   完了: typed entry/継続/handle/close、上限・中断時のcleanup結果を実装・検証・deliver
 
 - [ ] T8: spool/netprintの一覧・属性・本文・応答・削除とSCS consumerを提供する（`native-hostserver-spool`）
+  実作業: `20261119-native-hostserver-spool`。ACSでQGY一覧、NetPrint交渉、同じ会話で短い本文→EOF→閉鎖を反復確認し、独立対抗レビューを通過。
   対象: 未特定（spool module。research F19、service-anchorsのspool、既存scs公開decoder/renderer）
   依存: T4, T7
   AC: AC1, AC3, AC4, AC5, AC6, AC7

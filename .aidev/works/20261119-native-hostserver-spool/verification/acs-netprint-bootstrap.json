@@ -1,0 +1,330 @@
+{
+  "scope": "print-service attributes and read-only list owned by authenticated user",
+  "observation": "two fresh workers per route, transparent local in-memory relay, CP lengths without payload",
+  "observations": [
+    {
+      "route": "high",
+      "bootstrap": [
+        {
+          "direction": "request",
+          "operation": 15,
+          "return_code": 0,
+          "cp_widths": [
+            [
+              7,
+              6
+            ],
+            [
+              8,
+              20
+            ]
+          ]
+        },
+        {
+          "direction": "reply",
+          "operation": 15,
+          "return_code": 0,
+          "cp_widths": [
+            [
+              8,
+              20
+            ]
+          ]
+        },
+        {
+          "direction": "request",
+          "operation": 14,
+          "return_code": 0,
+          "cp_widths": [
+            [
+              7,
+              6
+            ],
+            [
+              8,
+              21
+            ]
+          ]
+        },
+        {
+          "direction": "reply",
+          "operation": 14,
+          "return_code": 0,
+          "cp_widths": [
+            [
+              8,
+              21
+            ]
+          ]
+        },
+        {
+          "direction": "request",
+          "operation": 15,
+          "return_code": 0,
+          "cp_widths": [
+            [
+              7,
+              12
+            ]
+          ]
+        },
+        {
+          "direction": "reply",
+          "operation": 15,
+          "return_code": 0,
+          "cp_widths": [
+            [
+              8,
+              88
+            ]
+          ]
+        }
+      ],
+      "listed_rows": 45,
+      "list_replies_with_continuation": 44,
+      "list_terminal_replies": 1
+    },
+    {
+      "route": "direct",
+      "bootstrap": [
+        {
+          "direction": "request",
+          "operation": 15,
+          "return_code": 0,
+          "cp_widths": [
+            [
+              7,
+              6
+            ],
+            [
+              8,
+              20
+            ]
+          ]
+        },
+        {
+          "direction": "reply",
+          "operation": 15,
+          "return_code": 0,
+          "cp_widths": [
+            [
+              8,
+              20
+            ]
+          ]
+        },
+        {
+          "direction": "request",
+          "operation": 14,
+          "return_code": 0,
+          "cp_widths": [
+            [
+              7,
+              6
+            ],
+            [
+              8,
+              21
+            ]
+          ]
+        },
+        {
+          "direction": "reply",
+          "operation": 14,
+          "return_code": 0,
+          "cp_widths": [
+            [
+              8,
+              21
+            ]
+          ]
+        },
+        {
+          "direction": "request",
+          "operation": 15,
+          "return_code": 0,
+          "cp_widths": [
+            [
+              7,
+              12
+            ]
+          ]
+        },
+        {
+          "direction": "reply",
+          "operation": 15,
+          "return_code": 0,
+          "cp_widths": [
+            [
+              8,
+              88
+            ]
+          ]
+        }
+      ],
+      "print_service_ccsid": 273
+    },
+    {
+      "route": "high",
+      "bootstrap": [
+        {
+          "direction": "request",
+          "operation": 15,
+          "return_code": 0,
+          "cp_widths": [
+            [
+              7,
+              6
+            ],
+            [
+              8,
+              20
+            ]
+          ]
+        },
+        {
+          "direction": "reply",
+          "operation": 15,
+          "return_code": 0,
+          "cp_widths": [
+            [
+              8,
+              20
+            ]
+          ]
+        },
+        {
+          "direction": "request",
+          "operation": 14,
+          "return_code": 0,
+          "cp_widths": [
+            [
+              7,
+              6
+            ],
+            [
+              8,
+              21
+            ]
+          ]
+        },
+        {
+          "direction": "reply",
+          "operation": 14,
+          "return_code": 0,
+          "cp_widths": [
+            [
+              8,
+              21
+            ]
+          ]
+        },
+        {
+          "direction": "request",
+          "operation": 15,
+          "return_code": 0,
+          "cp_widths": [
+            [
+              7,
+              12
+            ]
+          ]
+        },
+        {
+          "direction": "reply",
+          "operation": 15,
+          "return_code": 0,
+          "cp_widths": [
+            [
+              8,
+              88
+            ]
+          ]
+        }
+      ],
+      "listed_rows": 45,
+      "list_replies_with_continuation": 44,
+      "list_terminal_replies": 1
+    },
+    {
+      "route": "direct",
+      "bootstrap": [
+        {
+          "direction": "request",
+          "operation": 15,
+          "return_code": 0,
+          "cp_widths": [
+            [
+              7,
+              6
+            ],
+            [
+              8,
+              20
+            ]
+          ]
+        },
+        {
+          "direction": "reply",
+          "operation": 15,
+          "return_code": 0,
+          "cp_widths": [
+            [
+              8,
+              20
+            ]
+          ]
+        },
+        {
+          "direction": "request",
+          "operation": 14,
+          "return_code": 0,
+          "cp_widths": [
+            [
+              7,
+              6
+            ],
+            [
+              8,
+              21
+            ]
+          ]
+        },
+        {
+          "direction": "reply",
+          "operation": 14,
+          "return_code": 0,
+          "cp_widths": [
+            [
+              8,
+              21
+            ]
+          ]
+        },
+        {
+          "direction": "request",
+          "operation": 15,
+          "return_code": 0,
+          "cp_widths": [
+            [
+              7,
+              12
+            ]
+          ]
+        },
+        {
+          "direction": "reply",
+          "operation": 15,
+          "return_code": 0,
+          "cp_widths": [
+            [
+              8,
+              88
+            ]
+          ]
+        }
+      ],
+      "print_service_ccsid": 273
+    }
+  ]
+}
