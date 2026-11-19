@@ -22,6 +22,11 @@ use ts5250_tn5250::{
     },
     session::{
         client::SessionTiming,
+        replay::{
+            ReplayEnd, ReplayFailure, ReplayOperation, ReplayOutcome, ReplayScript, ReplayState,
+            ReplayStep,
+        },
+        trace::{TraceCapture, TraceEnd, TraceKind, TraceWriteOutcome},
         transport::{ConnectTimeouts, TransportConfig, TransportFailure, TransportSecurity},
     },
 };
@@ -43,6 +48,14 @@ async fn session(
     policy: PrinterOutputPolicy,
     timing: SessionTiming,
 ) -> (PrinterSession, TcpStream) {
+    session_with_capture(policy, timing, None).await
+}
+
+async fn session_with_capture(
+    policy: PrinterOutputPolicy,
+    timing: SessionTiming,
+    capture: Option<TraceCapture>,
+) -> (PrinterSession, TcpStream) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = NonZeroU16::new(listener.local_addr().unwrap().port()).unwrap();
     let config = TransportConfig::prepare(
@@ -52,9 +65,14 @@ async fn session(
         ConnectTimeouts::default(),
     )
     .unwrap();
-    let session = PrinterSession::connect(&config, PrinterOptions::new(37), timing, policy)
-        .await
-        .unwrap();
+    let options = PrinterOptions::new(37);
+    let session = match capture {
+        Some(capture) => {
+            PrinterSession::connect_traced(&config, options, timing, policy, capture).await
+        }
+        None => PrinterSession::connect(&config, options, timing, policy).await,
+    }
+    .unwrap();
     let (mut peer, _) = listener.accept().await.unwrap();
     peer.write_all(&[BINARY.as_slice(), &startup(I902)].concat())
         .await
@@ -97,6 +115,114 @@ async fn ended(session: &PrinterSession) -> PrinterEnd {
     })
     .await
     .unwrap()
+}
+
+fn replay_job(end: ReplayStep, timeout: Duration) -> ReplayScript {
+    let reply = framed(PrinterReply::NoError.record());
+    ReplayScript::new(
+        [
+            ReplayStep::Receive(Box::new(BINARY)),
+            ReplayStep::ExpectWrite(Box::new(BINARY_REPLY)),
+            ReplayStep::Receive(startup(I902).into_boxed_slice()),
+            ReplayStep::Receive(printer_record(1, 0, &[0xc1]).into_boxed_slice()),
+            ReplayStep::ExpectWrite(reply.clone().into_boxed_slice()),
+            ReplayStep::Receive(printer_record(1, 8, &[]).into_boxed_slice()),
+            ReplayStep::ExpectWrite(reply.into_boxed_slice()),
+            end,
+        ],
+        timeout,
+    )
+    .unwrap()
+}
+
+#[tokio::test]
+async fn printer_trace_and_replay_keep_independent_results_and_the_same_report() {
+    let timing = SessionTiming::default();
+    let policy = PrinterOutputPolicy::Capture;
+    let (capture, network_trace) = TraceCapture::new(32).unwrap();
+    let (mut network, mut peer) = session_with_capture(policy, timing, Some(capture)).await;
+    peer.write_all(&[printer_record(1, 0, &[0xc1]), printer_record(1, 8, &[])].concat())
+        .await
+        .unwrap();
+    exact(&mut peer, &framed(PrinterReply::NoError.record()).repeat(2)).await;
+    let expected = next_job(&mut network).await;
+    peer.shutdown().await.unwrap();
+    assert!(matches!(ended(&network).await, PrinterEnd::Failure(_)));
+    network.close().await;
+    let network_events = network_trace.snapshot().events;
+    assert_eq!(network_events.first().unwrap().kind, TraceKind::Opened);
+    assert!(
+        matches!(network_events.last().unwrap().kind, TraceKind::Ended(TraceEnd::Failed(error)) if error.failure == TransportFailure::Eof)
+    );
+
+    let (capture, replay_trace) = TraceCapture::new(32).unwrap();
+    let (mut session, mut reader) = PrinterSession::open_replay(
+        PrinterOptions::new(37),
+        timing,
+        policy,
+        replay_job(ReplayStep::Eof, TEST_TIMEOUT),
+        Some(capture),
+    )
+    .await
+    .unwrap();
+    let actual = next_job(&mut session).await;
+    assert_eq!(actual.decoded.end, expected.decoded.end);
+    let scs = |content| match content {
+        PrinterContent::Scs {
+            bytes,
+            pages,
+            truncated_tail,
+        } => (bytes, pages, truncated_tail),
+        PrinterContent::HostTransformed { .. } => panic!("expected a decoded SCS job"),
+    };
+    assert_eq!(scs(actual.decoded.content), scs(expected.decoded.content));
+    assert!(matches!(actual.reply, PrinterJobReply::Flushed));
+    assert_eq!(reader.wait().await, ReplayOutcome::Matched(ReplayEnd::Eof));
+    assert!(matches!(ended(&session).await, PrinterEnd::Failure(_)));
+    let events = replay_trace.snapshot().events;
+    assert_eq!(events.first().unwrap().kind, TraceKind::Opened);
+    assert!(
+        matches!(events.last().unwrap().kind, TraceKind::Ended(TraceEnd::Failed(error)) if error.failure == TransportFailure::Eof)
+    );
+    assert_eq!(
+        events
+            .iter()
+            .filter_map(|event| match event.kind {
+                TraceKind::Write { bytes, outcome } => {
+                    assert_eq!(outcome, TraceWriteOutcome::Flushed);
+                    Some(bytes)
+                }
+                _ => None,
+            })
+            .sum::<usize>(),
+        BINARY_REPLY.len() + 2 * framed(PrinterReply::NoError.record()).len()
+    );
+    assert_eq!(network_trace.snapshot().events, network_events);
+}
+
+#[tokio::test]
+async fn replay_deadline_stops_printer_waiting_for_output_without_a_reader_waiter() {
+    let (mut session, reader) = PrinterSession::open_replay(
+        PrinterOptions::new(37),
+        SessionTiming::default(),
+        confirm(TEST_TIMEOUT, 8, 4096),
+        replay_job(ReplayStep::Eof, Duration::from_millis(400)),
+        None,
+    )
+    .await
+    .unwrap();
+    let job = next_job(&mut session).await;
+    assert!(matches!(job.reply, PrinterJobReply::Awaiting(_)));
+    ended(&session).await;
+    let ReplayState::Finished(ReplayOutcome::Failed {
+        position,
+        reason: ReplayFailure::Deadline,
+    }) = reader.state()
+    else {
+        panic!("replay deadline did not finish before the printer started closing");
+    };
+    assert_eq!(position.next, ReplayOperation::Write);
+    assert!(!position.blocked);
 }
 
 async fn eof(peer: &mut TcpStream) {

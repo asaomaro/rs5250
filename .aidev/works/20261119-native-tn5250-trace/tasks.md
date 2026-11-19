@@ -21,7 +21,7 @@
       依存: T2
       AC: AC3, AC4
       検証: 分割、stepとbyteの総量、送信不一致、過剰な出力、write/flush保留、中断、期限、EOFとshutdown、結果の寿命
-- [ ] T4: 表示・プリンターの通常会話と公開合成入口へ接続する
+- [x] T4: 表示・プリンターの通常会話と公開合成入口へ接続する
       対象: `crates/tn5250/src/session/{client,conversation}.rs`、`printer/{client,connection}.rs`、既存の公開入口テスト
       依存: T2, T3
       AC: AC1, AC2, AC3, AC4

@@ -6,6 +6,8 @@ use super::{
         AidDelivery, AidReceipt, DisplayVersion, Interaction, InteractionReceipt,
         InteractionRefusal, PendingAid,
     },
+    replay::{ReplayReader, ReplayScript},
+    trace::TraceCapture,
     transport::{Transport, TransportConfig, TransportDelivery, TransportError, TransportFailure},
 };
 use crate::{
@@ -161,6 +163,44 @@ impl Conversation {
         options: DisplayOptions,
         deadline: Instant,
     ) -> Result<Self, ConversationError> {
+        let (conversation, ()) = Self::connect_using(options, deadline, async |deadline| {
+            Ok((transport.open(deadline).await?, ()))
+        })
+        .await?;
+        Ok(conversation)
+    }
+
+    /// Open the normal conversation with fixed diagnostics for this connection only.
+    pub async fn connect_traced(
+        transport: &TransportConfig,
+        options: DisplayOptions,
+        deadline: Instant,
+        capture: TraceCapture,
+    ) -> Result<Self, ConversationError> {
+        let (conversation, ()) = Self::connect_using(options, deadline, async move |deadline| {
+            Ok((transport.open_traced(deadline, capture).await?, ()))
+        })
+        .await?;
+        Ok(conversation)
+    }
+
+    pub(super) async fn open_replay(
+        options: DisplayOptions,
+        deadline: Instant,
+        script: ReplayScript,
+        capture: Option<TraceCapture>,
+    ) -> Result<(Self, ReplayReader), ConversationError> {
+        Self::connect_using(options, deadline, async move |_| {
+            Ok(Transport::open_replay(script, capture))
+        })
+        .await
+    }
+
+    async fn connect_using<T>(
+        options: DisplayOptions,
+        deadline: Instant,
+        open: impl AsyncFnOnce(Instant) -> Result<(Transport, T), TransportError>,
+    ) -> Result<(Self, T), ConversationError> {
         let hold_limits = options.hold_limits;
         if hold_limits.bytes > 16 * 1024 * 1024 {
             return Err(ConversationError::HeldLimit);
@@ -179,8 +219,8 @@ impl Conversation {
         let wire = TelnetEngine::new(wire, wire_limits)
             .map_err(|_| ConversationError::Wire)?
             .with_record_mode_events();
-        let transport = transport.open(deadline).await?;
-        Ok(Self {
+        let (transport, extra) = open(deadline).await?;
+        let conversation = Self {
             active: Some(Active {
                 transport,
                 state: State {
@@ -207,7 +247,8 @@ impl Conversation {
                     incomplete_since: None,
                 },
             }),
-        })
+        };
+        Ok((conversation, extra))
     }
 
     /// This value has no live stream after any fatal error or interruption during a batch.

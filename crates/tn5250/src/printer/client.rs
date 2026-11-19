@@ -6,6 +6,8 @@ use super::{
 };
 use crate::session::{
     client::SessionTiming,
+    replay::{ReplayReader, ReplayScript},
+    trace::TraceCapture,
     transport::{TransportConfig, TransportDelivery},
 };
 use std::{fmt, num::NonZeroUsize, sync::Arc, time::Duration};
@@ -175,16 +177,60 @@ impl PrinterSession {
         timing: SessionTiming,
         policy: PrinterOutputPolicy,
     ) -> Result<Self, PrinterSessionError> {
+        Self::validate_policy(policy)?;
+        let conversation = PrinterConversation::connect(transport, options, timing).await?;
+        Ok(Self::start(conversation, policy))
+    }
+
+    /// Open a normal printer session and record fixed diagnostics for this connection.
+    pub async fn connect_traced(
+        transport: &TransportConfig,
+        options: PrinterOptions,
+        timing: SessionTiming,
+        policy: PrinterOutputPolicy,
+        capture: TraceCapture,
+    ) -> Result<Self, PrinterSessionError> {
+        Self::validate_policy(policy)?;
+        let conversation =
+            PrinterConversation::connect_traced(transport, options, timing, capture).await?;
+        Ok(Self::start(conversation, policy))
+    }
+
+    /// Run the normal printer worker against a bounded synthetic peer.
+    pub async fn open_replay(
+        options: PrinterOptions,
+        timing: SessionTiming,
+        policy: PrinterOutputPolicy,
+        script: ReplayScript,
+        capture: Option<TraceCapture>,
+    ) -> Result<(Self, ReplayReader), PrinterSessionError> {
+        Self::validate_policy(policy)?;
+        let (conversation, reader) =
+            PrinterConversation::open_replay(options, timing, script, capture).await?;
+        Ok((
+            Self::start_worker(conversation, policy, Some(reader.clone())),
+            reader,
+        ))
+    }
+
+    fn validate_policy(policy: PrinterOutputPolicy) -> Result<(), PrinterSessionError> {
         if let PrinterOutputPolicy::Confirm { timeout, .. } = policy
             && (timeout.is_zero() || timeout > Duration::from_secs(86_400))
         {
             return Err(PrinterSessionError::InvalidConfirmationTimeout);
         }
-        let conversation = PrinterConversation::connect(transport, options, timing).await?;
-        Ok(Self::start(conversation, policy))
+        Ok(())
     }
 
     fn start(conversation: PrinterConversation, policy: PrinterOutputPolicy) -> Self {
+        Self::start_worker(conversation, policy, None)
+    }
+
+    fn start_worker(
+        conversation: PrinterConversation,
+        policy: PrinterOutputPolicy,
+        replay: Option<ReplayReader>,
+    ) -> Self {
         let (state_sender, state) = watch::channel(PrinterState::Starting);
         let (reports, jobs) = mpsc::channel(1);
         let (decisions, commands) = mpsc::channel(1);
@@ -202,7 +248,11 @@ impl PrinterSession {
             owner: owner.clone(),
             policy,
         };
-        let worker = tokio::spawn(task.run());
+        let work = task.run();
+        let worker = match replay {
+            Some(reader) => tokio::spawn(reader.supervise(work)),
+            None => tokio::spawn(work),
+        };
         Self {
             owner,
             state,

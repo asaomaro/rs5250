@@ -8,6 +8,8 @@ use crate::{
     session::{
         auth::{AuthError, Authentication, Challenge},
         client::SessionTiming,
+        replay::{ReplayReader, ReplayScript},
+        trace::TraceCapture,
         transport::{Transport, TransportConfig, TransportError, TransportFailure},
     },
     telnet::{
@@ -158,9 +160,47 @@ impl PrinterConversation {
     /// Validate the printer profile before opening the shared direct TCP or TLS transport.
     pub async fn connect(
         transport: &TransportConfig,
-        mut options: PrinterOptions,
+        options: PrinterOptions,
         timing: SessionTiming,
     ) -> Result<Self, PrinterConnectionError> {
+        let (conversation, ()) = Self::connect_using(options, timing, async |deadline| {
+            Ok((transport.open(deadline).await?, ()))
+        })
+        .await?;
+        Ok(conversation)
+    }
+
+    /// Open the normal printer conversation with diagnostics for this connection only.
+    pub async fn connect_traced(
+        transport: &TransportConfig,
+        options: PrinterOptions,
+        timing: SessionTiming,
+        capture: TraceCapture,
+    ) -> Result<Self, PrinterConnectionError> {
+        let (conversation, ()) = Self::connect_using(options, timing, async move |deadline| {
+            Ok((transport.open_traced(deadline, capture).await?, ()))
+        })
+        .await?;
+        Ok(conversation)
+    }
+
+    pub(super) async fn open_replay(
+        options: PrinterOptions,
+        timing: SessionTiming,
+        script: ReplayScript,
+        capture: Option<TraceCapture>,
+    ) -> Result<(Self, ReplayReader), PrinterConnectionError> {
+        Self::connect_using(options, timing, async move |_| {
+            Ok(Transport::open_replay(script, capture))
+        })
+        .await
+    }
+
+    async fn connect_using<T>(
+        mut options: PrinterOptions,
+        timing: SessionTiming,
+        open: impl AsyncFnOnce(Instant) -> Result<(Transport, T), TransportError>,
+    ) -> Result<(Self, T), PrinterConnectionError> {
         if options.wire_limits.max_input_bytes == 0 {
             return Err(PrinterConnectionError::Wire);
         }
@@ -192,8 +232,8 @@ impl PrinterConversation {
             .with_record_mode_events();
         let now = Instant::now();
         let startup_deadline = now + timing.startup;
-        let transport = transport.open(startup_deadline).await?;
-        Ok(Self {
+        let (transport, extra) = open(startup_deadline).await?;
+        let conversation = Self {
             active: Some(Active {
                 transport,
                 wire,
@@ -209,7 +249,8 @@ impl PrinterConversation {
                 pending_reply: None,
             }),
             timing,
-        })
+        };
+        Ok((conversation, extra))
     }
 
     pub fn is_closed(&self) -> bool {

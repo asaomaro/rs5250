@@ -9,6 +9,8 @@ use super::{
         AidPublication, AidReceipt, DisplayVersion, Interaction, InteractionReceipt,
         InteractionRefusal,
     },
+    replay::{ReplayReader, ReplayScript},
+    trace::TraceCapture,
     transport::TransportConfig,
 };
 use std::{sync::Arc, time::Duration};
@@ -137,7 +139,44 @@ impl DisplaySession {
         Ok(Self::start(conversation, timing))
     }
 
+    /// Open a normal session and record fixed diagnostics for this connection.
+    pub async fn connect_traced(
+        transport: &TransportConfig,
+        options: DisplayOptions,
+        timing: SessionTiming,
+        capture: TraceCapture,
+    ) -> Result<Self, ConversationError> {
+        let deadline = Instant::now() + timing.startup;
+        let conversation =
+            Conversation::connect_traced(transport, options, deadline, capture).await?;
+        Ok(Self::start(conversation, timing))
+    }
+
+    /// Run the normal display worker against a bounded synthetic peer.
+    pub async fn open_replay(
+        options: DisplayOptions,
+        timing: SessionTiming,
+        script: ReplayScript,
+        capture: Option<TraceCapture>,
+    ) -> Result<(Self, ReplayReader), ConversationError> {
+        let deadline = Instant::now() + timing.startup;
+        let (conversation, reader) =
+            Conversation::open_replay(options, deadline, script, capture).await?;
+        Ok((
+            Self::start_worker(conversation, timing, Some(reader.clone())),
+            reader,
+        ))
+    }
+
     pub(super) fn start(conversation: Conversation, timing: SessionTiming) -> Self {
+        Self::start_worker(conversation, timing, None)
+    }
+
+    fn start_worker(
+        conversation: Conversation,
+        timing: SessionTiming,
+        replay: Option<ReplayReader>,
+    ) -> Self {
         let (commands, receive) = mpsc::channel(1);
         let (state, subscriber) = watch::channel(SessionState::Live {
             presentation: Presentation::Negotiating,
@@ -149,7 +188,11 @@ impl DisplaySession {
             conversation,
             publication: Publication { state, aid: None },
         };
-        let task = tokio::spawn(run(owner, receive, stop_rx, timing));
+        let work = run(owner, receive, stop_rx, timing);
+        let task = match replay {
+            Some(reader) => tokio::spawn(reader.supervise(work)),
+            None => tokio::spawn(work),
+        };
         Self {
             commands,
             state: subscriber,

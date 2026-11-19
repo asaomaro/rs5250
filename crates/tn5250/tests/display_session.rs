@@ -24,6 +24,11 @@ use ts5250_tn5250::{
         config::DisplayOptions,
         conversation::{ConversationError, DisplayUpdate, Presentation},
         interaction::{AidDelivery, AidReceipt, DisplayVersion, Interaction, InteractionRefusal},
+        replay::{
+            ReplayEnd, ReplayFailure, ReplayOperation, ReplayOutcome, ReplayScript, ReplayState,
+            ReplayStep,
+        },
+        trace::{TraceCapture, TraceEnd, TraceKind},
         transport::{ConnectTimeouts, TransportConfig, TransportSecurity},
     },
     terminal_type::ScreenSize,
@@ -44,6 +49,13 @@ fn timing() -> SessionTiming {
 }
 
 async fn open(options: DisplayOptions) -> (DisplaySession, TcpStream) {
+    open_with_capture(options, None).await
+}
+
+async fn open_with_capture(
+    options: DisplayOptions,
+    capture: Option<TraceCapture>,
+) -> (DisplaySession, TcpStream) {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
     let port = NonZeroU16::new(listener.local_addr().unwrap().port()).unwrap();
     let config = TransportConfig::prepare(
@@ -53,9 +65,11 @@ async fn open(options: DisplayOptions) -> (DisplaySession, TcpStream) {
         ConnectTimeouts::default(),
     )
     .unwrap();
-    let session = DisplaySession::connect(&config, options, timing())
-        .await
-        .unwrap();
+    let session = match capture {
+        Some(capture) => DisplaySession::connect_traced(&config, options, timing(), capture).await,
+        None => DisplaySession::connect(&config, options, timing()).await,
+    }
+    .unwrap();
     let (peer, _) = listener.accept().await.unwrap();
     (session, peer)
 }
@@ -133,6 +147,93 @@ async fn closed(updates: &mut SessionUpdates) -> SessionEnd {
         unreachable!();
     };
     end
+}
+
+fn replay_screen(last: ReplayStep, timeout: Duration) -> ReplayScript {
+    ReplayScript::new(
+        [
+            ReplayStep::Receive(Box::new([255])),
+            ReplayStep::Receive(Box::new([253, 0])),
+            ReplayStep::ExpectWrite(Box::new([255, 251, 0])),
+            ReplayStep::Receive(Box::new([255, 251, 0])),
+            ReplayStep::ExpectWrite(Box::new([255, 253, 0])),
+            ReplayStep::Receive(display_record(0xc1).into_boxed_slice()),
+            last,
+        ],
+        timeout,
+    )
+    .unwrap()
+}
+
+#[tokio::test]
+async fn display_trace_is_opt_in_and_replay_renders_through_the_same_actor() {
+    let (capture, network_trace) = TraceCapture::new(32).unwrap();
+    let (mut network, mut peer) = open_with_capture(options(), Some(capture)).await;
+    negotiate(&mut peer).await;
+    let (_, expected) = ready(&network).await;
+    network.close().await;
+    let network_events = network_trace.snapshot().events;
+    assert_eq!(network_events.first().unwrap().kind, TraceKind::Opened);
+    assert_eq!(
+        network_events.last().unwrap().kind,
+        TraceKind::Ended(TraceEnd::Closed)
+    );
+
+    let (capture, replay_trace) = TraceCapture::new(32).unwrap();
+    let (mut session, mut reader) = DisplaySession::open_replay(
+        options(),
+        timing(),
+        replay_screen(ReplayStep::Shutdown, IO_TIMEOUT),
+        Some(capture),
+    )
+    .await
+    .unwrap();
+    let (_, actual) = ready(&session).await;
+    let limits = ScreenLimits::default();
+    let actual = actual.screen.snapshot(&limits).unwrap();
+    let expected = expected.screen.snapshot(&limits).unwrap();
+    assert_eq!(actual.geometry(), expected.geometry());
+    assert_eq!(actual.navigation(), expected.navigation());
+    assert_eq!(actual.cells(), expected.cells());
+    assert_eq!(actual.fields(), expected.fields());
+    session.close().await;
+    assert_eq!(
+        reader.wait().await,
+        ReplayOutcome::Matched(ReplayEnd::Shutdown)
+    );
+    let events = replay_trace.snapshot().events;
+    assert_eq!(events.first().unwrap().kind, TraceKind::Opened);
+    assert_eq!(
+        events.last().unwrap().kind,
+        TraceKind::Ended(TraceEnd::Closed)
+    );
+    assert_eq!(
+        events
+            .iter()
+            .filter(|event| matches!(event.kind, TraceKind::Write { .. }))
+            .count(),
+        2
+    );
+    assert_eq!(network_trace.snapshot().events, network_events);
+}
+
+#[tokio::test]
+async fn replay_deadline_stops_display_waiting_for_input_without_a_reader_waiter() {
+    let script = replay_screen(ReplayStep::HoldWrite, Duration::from_millis(400));
+    let (session, reader) = DisplaySession::open_replay(options(), timing(), script, None)
+        .await
+        .unwrap();
+    ready(&session).await;
+    closed(&mut session.subscribe()).await;
+    let ReplayState::Finished(ReplayOutcome::Failed {
+        position,
+        reason: ReplayFailure::Deadline,
+    }) = reader.state()
+    else {
+        panic!("replay deadline did not finish before the session started closing");
+    };
+    assert_eq!(position.next, ReplayOperation::Write);
+    assert!(!position.blocked);
 }
 
 /// The producer continues through multiple updates while the second observer remains untouched.
@@ -246,6 +347,8 @@ impl AuthProvider for WaitingProvider {
     }
 }
 
+const SYNTHETIC_CHALLENGE: &[u8] = b"\xff\xfa\x27\x01\x03IBMRSEEDTESTSEED\xff\xf0";
+
 /// A retained subscriber has no power to keep a dropped session or its provider alive.
 #[tokio::test]
 async fn dropping_session_cancels_auth_with_a_live_observer() {
@@ -258,16 +361,7 @@ async fn dropping_session_cancels_auth_with_a_live_observer() {
     ));
     let (session, mut peer) = open(options).await;
     let mut observer = session.subscribe();
-    peer.write_all(
-        &[
-            b"\xff\xfa\x27\x01\x03".as_slice(),
-            b"IBMRSEEDTESTSEED",
-            b"\xff\xf0",
-        ]
-        .concat(),
-    )
-    .await
-    .unwrap();
+    peer.write_all(SYNTHETIC_CHALLENGE).await.unwrap();
     time::timeout(IO_TIMEOUT, started).await.unwrap().unwrap();
     drop(session);
     assert_eq!(closed(&mut observer).await, SessionEnd::Requested);
@@ -278,6 +372,41 @@ async fn dropping_session_cancels_auth_with_a_live_observer() {
             .unwrap(),
         0
     );
+}
+
+#[tokio::test]
+async fn replay_deadline_interrupts_an_auth_provider_without_transport_polling() {
+    let (signal, started) = oneshot::channel();
+    let mut options = options();
+    options.authentication = Some(Authentication::new(
+        "FIXTURE".encode_utf16().collect(),
+        SubstituteKind::Sha1,
+        WaitingProvider(Some(signal)),
+    ));
+    let timing = SessionTiming::new(IO_TIMEOUT, IO_TIMEOUT, IO_TIMEOUT).unwrap();
+    let script = ReplayScript::new(
+        [
+            ReplayStep::Receive(SYNTHETIC_CHALLENGE.into()),
+            ReplayStep::HoldWrite,
+        ],
+        Duration::from_millis(400),
+    )
+    .unwrap();
+    let (session, reader) = DisplaySession::open_replay(options, timing, script, None)
+        .await
+        .unwrap();
+    time::timeout(IO_TIMEOUT, started).await.unwrap().unwrap();
+    assert_eq!(
+        closed(&mut session.subscribe()).await,
+        SessionEnd::WorkerStopped
+    );
+    assert!(matches!(
+        reader.state(),
+        ReplayState::Finished(ReplayOutcome::Failed {
+            reason: ReplayFailure::Deadline,
+            ..
+        })
+    ));
 }
 
 /// Even an error returned by a command observes the terminal publication before its response.

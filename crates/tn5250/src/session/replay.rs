@@ -198,6 +198,9 @@ impl ReplayReader {
         let timer = time::sleep_until(self.control.deadline);
         tokio::pin!(timer);
         loop {
+            if Instant::now() >= self.control.deadline {
+                self.control.expire();
+            }
             if let ReplayState::Finished(outcome) = *self.observer.borrow_and_update() {
                 return outcome;
             }
@@ -207,6 +210,19 @@ impl ReplayReader {
                 // The control retains the sender while this observer is waiting.
                 _ = self.observer.changed() => {},
             }
+        }
+    }
+
+    // Session workers can wait on commands or output capacity without polling the transport.
+    pub(crate) async fn supervise(mut self, run: impl Future<Output = ()>) {
+        tokio::select! {
+            biased;
+            _ = async {
+                if !matches!(self.wait().await, ReplayOutcome::Failed { reason: ReplayFailure::Deadline, .. }) {
+                    std::future::pending::<()>().await;
+                }
+            } => {},
+            _ = run => {},
         }
     }
 }
