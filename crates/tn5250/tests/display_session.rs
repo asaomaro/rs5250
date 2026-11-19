@@ -341,6 +341,107 @@ async fn public_scrollbar_uses_one_display_generation_and_restores_signed_read()
     session.close().await;
 }
 
+#[tokio::test]
+async fn public_write_data_and_query_share_the_session_with_host_reads() {
+    let (mut session, mut peer) = open(options()).await;
+    negotiate(&mut peer).await;
+    let (before, _) = ready(&session).await;
+    let mut updates = session.subscribe();
+    let limits = ScreenLimits::default();
+
+    send_display_command(&mut peer, 2, &[4, 0xf3, 0, 5, 0xd9, 0x70, 0]).await;
+    let device = read_display_reply(&mut peer).await;
+    let record = parse_record(&device).unwrap();
+    assert_eq!(device.len(), 81);
+    assert_eq!(record.opcode, 3);
+    assert_eq!(&record.data[..8], &[0, 0, 0x88, 0, 68, 0xd9, 0x70, 0x80]);
+    assert_eq!(record.data[50], 0x11);
+    assert_eq!(&record.data[52..55], &[1, 0, 0]);
+
+    send_display_command(&mut peer, 2, &[4, 0xf3, 0, 6, 0xd9, 0x72, 0x40, 0]).await;
+    let charset = read_display_reply(&mut peer).await;
+    assert_eq!(charset.len(), 25);
+    assert_eq!(&charset[..2], &[0, 27]);
+    assert_eq!(
+        &charset[10..],
+        &[
+            0, 0, 0x88, 0, 12, 0xd9, 0x72, 0xc0, 0, 0x34, 0xb0, 0x44, 0xb0, 0x04, 0xb0
+        ]
+    );
+
+    send_display_command(
+        &mut peer,
+        2,
+        &[
+            4, 0x11, 0, 8, 0x11, 5, 9, 0x1d, 0x48, 0, 0x20, 0, 10, 0xc4, 0xc5, 0x11, 5, 10, 0x15,
+            0, 9, 0xd9, 0x54, 0x80, 0, 0xd5, 0xc5, 0xe6, 0xe9,
+        ],
+    )
+    .await;
+    let (after_ebcdic, _) = view(
+        wait_for(&mut updates, |state| {
+            matches!(state, SessionState::Live { display: Some(display), .. }
+                if display.screen.text(&limits).unwrap().contains("NEWZ"))
+        })
+        .await,
+    );
+    assert_ne!(after_ebcdic, before);
+    send_display_command(&mut peer, 2, &[4, 0x83]).await;
+    let reply = read_display_reply(&mut peer).await;
+    assert_eq!(
+        &parse_record(&reply).unwrap().data[3..],
+        &[0x11, 5, 10, 0xd5, 0xc5, 0xe6, 0xe9]
+    );
+
+    send_display_command(
+        &mut peer,
+        2,
+        &[
+            4, 0x11, 0, 0, 0x11, 5, 11, 0x15, 0, 7, 0xd9, 0x54, 0x80, 0, 0xc1, 0xe7,
+        ],
+    )
+    .await;
+    let sense = read_display_reply(&mut peer).await;
+    assert_eq!(
+        sense,
+        [
+            0, 14, 0x12, 0xa0, 0, 0, 4, 0x80, 0, 0, 0x10, 0x05, 0x01, 0x40
+        ]
+    );
+    send_display_command(&mut peer, 2, &[4, 0x83]).await;
+    let preserved = read_display_reply(&mut peer).await;
+    assert_eq!(
+        &parse_record(&preserved).unwrap().data[3..],
+        &[0x11, 5, 10, 0xd5, 0xc5, 0xe6, 0xe9]
+    );
+
+    send_display_command(
+        &mut peer,
+        2,
+        &[
+            4, 0x11, 0, 0, 0x11, 5, 10, 0x15, 0, 12, 0xd9, 0x54, 0xc0, 0, 0x04, 0xb0, 0, b'A', 0,
+            b'B', 0xe9,
+        ],
+    )
+    .await;
+    let (after_unicode, display) = view(
+        wait_for(&mut updates, |state| {
+            matches!(state, SessionState::Live { display: Some(display), .. }
+                if display.screen.text(&limits).unwrap().contains("ABZ"))
+        })
+        .await,
+    );
+    assert_ne!(after_unicode, after_ebcdic);
+    assert!(!display.screen.text(&limits).unwrap().contains("NEWZ"));
+    send_display_command(&mut peer, 2, &[4, 0x83]).await;
+    let reply = read_display_reply(&mut peer).await;
+    assert_eq!(
+        &parse_record(&reply).unwrap().data[3..],
+        &[0x11, 5, 10, 0xc1, 0xc2, 0xe9]
+    );
+    session.close().await;
+}
+
 async fn closed(updates: &mut SessionUpdates) -> SessionEnd {
     let SessionState::Closed(end) =
         wait_for(updates, |state| matches!(state, SessionState::Closed(_))).await

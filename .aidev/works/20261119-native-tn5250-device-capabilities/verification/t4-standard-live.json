@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "kind": "native_display_verification",
+  "scenario": "anonymous",
+  "platform": "linux",
+  "requested_runs": 2,
+  "completed_runs": 2,
+  "ok": true,
+  "runs": [
+    {
+      "ok": true,
+      "status": "verified",
+      "exit_code": 0,
+      "child_stopped": true,
+      "outcome": "reported",
+      "receipt": {
+        "error": null,
+        "evidence": {
+          "authenticated_menu": false,
+          "connected": true,
+          "credentials_submitted": false,
+          "local_stopped": true,
+          "proof_prepared": false,
+          "signoff_confirmed": false,
+          "signoff_submitted": false,
+          "signon_form": true
+        },
+        "ok": true,
+        "scenario": "anonymous",
+        "version": 1
+      }
+    },
+    {
+      "ok": true,
+      "status": "verified",
+      "exit_code": 0,
+      "child_stopped": true,
+      "outcome": "reported",
+      "receipt": {
+        "error": null,
+        "evidence": {
+          "authenticated_menu": false,
+          "connected": true,
+          "credentials_submitted": false,
+          "local_stopped": true,
+          "proof_prepared": false,
+          "signoff_confirmed": false,
+          "signoff_submitted": false,
+          "signon_form": true
+        },
+        "ok": true,
+        "scenario": "anonymous",
+        "version": 1
+      }
+    }
+  ]
+}

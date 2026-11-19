@@ -15,7 +15,7 @@
       依存: T2
       AC: AC1, AC3, AC4
       検証: F4・F5・F7〜F10、16構成・非申告の8構成と負の返信、能力申告に必要な継続・語送り・マウス・画面印刷の追跡
-- [ ] T4: LinuxとWindowsネイティブの公開TCPで書き込み・照会・READを検証する
+- [x] T4: LinuxとWindowsネイティブの公開TCPで書き込み・照会・READを検証する
       対象: tn5250/tests/display_session.rs、既存Node.jsなし再生、検証記録
       依存: T3
       AC: AC1, AC2, AC3, AC4, AC5

@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "scope": "synthetic public TCP and saved replay in native Linux and Windows",
+  "reports": {
+    "linux": {
+      "public_tcp_write_query_read_and_sense": true,
+      "suite": {
+        "passed": 569,
+        "failed": 0,
+        "ignored": 0
+      },
+      "node_tools_removed_from_path": true,
+      "receipt": {
+        "version": 1,
+        "ok": true,
+        "display": true,
+        "printer": true,
+        "trace": true
+      }
+    },
+    "windows": {
+      "public_tcp_write_query_read_and_sense": true,
+      "suite": {
+        "passed": 569,
+        "failed": 0,
+        "ignored": 0
+      },
+      "node_tools_removed_from_path": true,
+      "receipt": {
+        "version": 1,
+        "ok": true,
+        "display": true,
+        "printer": true,
+        "trace": true
+      }
+    }
+  }
+}
