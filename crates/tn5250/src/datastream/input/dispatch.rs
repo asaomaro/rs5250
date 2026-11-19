@@ -364,6 +364,15 @@ impl DisplayState {
                                 &mut trial.ledger,
                             )?;
                             let processed = matches!(outcome, edit::Outcome::Accepted { .. });
+                            if processed {
+                                let edited = trial.frame.controls.cursor;
+                                edit::wrap::after_edit(
+                                    &mut trial.frame,
+                                    edited,
+                                    self.config.ccsid,
+                                    &mut trial.ledger,
+                                )?;
+                            }
                             (outcome, processed)
                         }
                         A::Key(K::EraseEof | K::EraseField | K::EraseInput) => {

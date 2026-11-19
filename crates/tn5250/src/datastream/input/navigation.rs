@@ -114,6 +114,7 @@ pub(super) fn character(
     limits: &DisplayLimits,
     ledger: &mut Ledger,
 ) -> Result<Outcome, DisplayError> {
+    let edited = frame.controls.cursor;
     match edit::character(frame, ch, ccsid, limits, ledger)? {
         Outcome::Accepted {
             completion: Some(id),
@@ -148,6 +149,10 @@ pub(super) fn character(
             };
             let target = input_start(frame, selected, ledger)?;
             guarded_move(frame, Some(id), target, limits, ledger)
+        }
+        outcome @ Outcome::Accepted { completion: None } => {
+            edit::wrap::after_edit(frame, edited, ccsid, ledger)?;
+            Ok(outcome)
         }
         outcome => Ok(outcome),
     }

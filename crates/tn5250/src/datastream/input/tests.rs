@@ -914,3 +914,228 @@ fn measured_current_aid_checks_match_all_40_source_targets() {
         );
     }
 }
+
+#[test]
+fn standalone_word_wrap_matches_source_plain_edits_on_both_geometries() {
+    let cases = [
+        (
+            "type",
+            20,
+            "818181408282828240000083838383408484848400000000000000000000",
+        ),
+        (
+            "delete",
+            2,
+            "818182828282400000000083838383408484848400000000000000000000",
+        ),
+        (
+            "insert",
+            7,
+            "818181e7e7e7e74000000082828282408383838300000000000000000000",
+        ),
+        (
+            "backspace",
+            14,
+            "818181408282828240000083838300000000000000000000000000000000",
+        ),
+        (
+            "long",
+            26,
+            "818283848586878889919293949596979899a2a3a4a5a6a7a8a900000000",
+        ),
+        (
+            "spaces",
+            21,
+            "818181404082828282404040838383834084848484000000000000000000",
+        ),
+        (
+            "eof",
+            4,
+            "818181400000000000000000000000000000000000000000000000000000",
+        ),
+    ];
+    for (cols, row, size) in [
+        (80, 5, ScreenSize::Size24x80),
+        (132, 7, ScreenSize::Size27x132),
+    ] {
+        for (operation, expected_cursor, expected_host) in cases {
+            let mut state = DisplayState::new(
+                DisplayConfig {
+                    ccsid: 37,
+                    alternate: size,
+                },
+                DisplayLimits::default(),
+            )
+            .unwrap();
+            if cols == 132 {
+                state.apply_record(&record(&[4, 0x20, 0])).unwrap();
+            }
+            let col = cols - 10;
+            let start = (usize::from(row) - 1) * cols + col - 1;
+            let independent = (usize::from(row) + 1) * cols + 8;
+            state
+                .apply_record(&record(&[
+                    4,
+                    0x11,
+                    0,
+                    8,
+                    0x11,
+                    row,
+                    u8::try_from(col - 1).unwrap(),
+                    0x1d,
+                    0x40,
+                    0,
+                    0x86,
+                    0x80,
+                    0x20,
+                    0,
+                    30,
+                    0x11,
+                    row + 2,
+                    8,
+                    0x1d,
+                    0x40,
+                    0,
+                    0x20,
+                    0,
+                    4,
+                    0xe2,
+                    0xe3,
+                ]))
+                .unwrap();
+            state.frame.controls.cursor = start;
+            let input = |state: &mut DisplayState, action| {
+                let result = state.input(action).unwrap();
+                assert_eq!(
+                    result.outcome,
+                    InputOutcome::Accepted,
+                    "{cols} {operation} {action:?}"
+                );
+            };
+            let text = match operation {
+                "long" => "abcdefghijklmnopqrstuvwxyz",
+                "spaces" => "aaa  bbbb   cccc dddd",
+                "insert" => "aaa bbbb cccc",
+                _ => "aaa bbbb cccc dddd",
+            };
+            for ch in text.chars() {
+                input(&mut state, InputAction::Character(ch));
+            }
+            match operation {
+                "delete" => {
+                    state.frame.controls.cursor = start + 2;
+                    for _ in 0..2 {
+                        input(&mut state, InputAction::Key(InputKey::Delete));
+                    }
+                }
+                "insert" => {
+                    state.frame.controls.cursor = start + 3;
+                    input(&mut state, InputAction::Key(InputKey::ToggleInsert));
+                    for ch in "XXXX".chars() {
+                        input(&mut state, InputAction::Character(ch));
+                    }
+                }
+                "backspace" => {
+                    for _ in 0..6 {
+                        input(&mut state, InputAction::Key(InputKey::Backspace));
+                    }
+                }
+                "eof" => {
+                    state.frame.controls.cursor = start + 4;
+                    input(&mut state, InputAction::Key(InputKey::EraseEof));
+                }
+                _ => {}
+            }
+            let (pairs, remainder) = expected_host.as_bytes().as_chunks::<2>();
+            assert!(remainder.is_empty());
+            let expected = pairs
+                .iter()
+                .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
+                .collect::<Vec<_>>();
+            let actual = state.frame.cells[start..start + 30]
+                .iter()
+                .map(|cell| cell.host)
+                .collect::<Vec<_>>();
+            assert_eq!(actual, expected, "{cols} {operation}");
+            assert_eq!(
+                state.frame.controls.cursor,
+                start + expected_cursor,
+                "{cols} {operation}"
+            );
+            assert!(state.frame.fields[0].spec.ffw.modified());
+            assert!(!state.frame.fields[1].spec.ffw.modified());
+            assert_eq!(state.frame.cells[independent].host, 0xe2);
+        }
+    }
+}
+
+#[test]
+fn word_wrap_overflow_keeps_the_accepted_edit_and_next_field() {
+    let mut state = DisplayState::new(
+        DisplayConfig {
+            ccsid: 37,
+            alternate: ScreenSize::Size24x80,
+        },
+        DisplayLimits::default(),
+    )
+    .unwrap();
+    state
+        .apply_record(&record(&[
+            4, 0x11, 0, 8, 0x11, 5, 69, 0x1d, 0x40, 0, 0x86, 0x80, 0x20, 0, 12, 0xc1, 0x40, 0xc2,
+            0xc3, 0xc4, 0xc5, 0xc6, 0xc7, 0xc8, 0xc9, 0xd1, 0xd2, 0x11, 7, 9, 0x1d, 0x40, 0, 0x20,
+            0, 2, 0xe2,
+        ]))
+        .unwrap();
+    let edited = 4 * 80 + 79;
+    state.frame.controls.cursor = edited;
+    let outcome = state.input(InputAction::Character('Q')).unwrap();
+    assert_eq!(outcome.outcome, InputOutcome::Accepted);
+    assert_eq!(outcome.applied.status.cursor, edited + 1);
+    let start = edited - 10;
+    assert_eq!(
+        state.frame.cells[start..start + 12]
+            .iter()
+            .map(|cell| cell.host)
+            .collect::<Vec<_>>(),
+        [
+            0xc1, 0x40, 0xc2, 0xc3, 0xc4, 0xc5, 0xc6, 0xc7, 0xc8, 0xc9, 0xd8, 0xd2
+        ]
+    );
+    assert_eq!(state.frame.cells[6 * 80 + 9].host, 0xe2);
+    assert!(state.frame.fields[0].spec.ffw.modified());
+    assert!(!state.frame.fields[1].spec.ffw.modified());
+}
+
+#[test]
+fn word_wrap_does_not_break_a_shifted_run_at_a_physical_row_edge() {
+    let mut state = DisplayState::new(
+        DisplayConfig {
+            ccsid: 939,
+            alternate: ScreenSize::Size24x80,
+        },
+        DisplayLimits::default(),
+    )
+    .unwrap();
+    state
+        .apply_record(&record(&[
+            4, 0x11, 0, 8, 0x11, 5, 69, 0x1d, 0x40, 0, 0x82, 0x80, 0x86, 0x80, 0x20, 0, 30,
+        ]))
+        .unwrap();
+    let start = 4 * 80 + 69;
+    state.frame.controls.cursor = start;
+    for ch in "AA BB 一二三四 CC DD".chars() {
+        let result = state.input(InputAction::Character(ch)).unwrap();
+        assert_eq!(result.outcome, InputOutcome::Accepted);
+    }
+    assert_eq!(state.frame.controls.cursor, start + 22);
+    assert_eq!(
+        state.frame.cells[start..start + 22]
+            .iter()
+            .map(|cell| cell.host)
+            .collect::<Vec<_>>(),
+        [
+            0xc1, 0xc1, 0x40, 0xc2, 0xc2, 0x40, 14, 0x45, 0x41, 0x45, 0x42, 0x45, 0x43, 0x45, 0x44,
+            15, 0x40, 0xc3, 0xc3, 0x40, 0xc4, 0xc4
+        ]
+    );
+}

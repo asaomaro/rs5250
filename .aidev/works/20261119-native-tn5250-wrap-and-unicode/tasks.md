@@ -5,7 +5,7 @@
       依存: なし
       AC: AC1, AC4
       検証: 単独欄と継続欄、FFW競合、短い欄、両FCW順、子の継承、再SF、全体・部分保存
-- [ ] T2: 単独欄の有界な語送りを編集に接続する
+- [x] T2: 単独欄の有界な語送りを編集に接続する
       対象: datastream/inputの候補列とnavigation・edit
       依存: T1
       AC: AC2, AC4
