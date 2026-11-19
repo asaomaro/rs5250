@@ -109,3 +109,8 @@
 - 背景: 後続`20261117-native-hostserver-database/01-scalar-contracts`のT1がDecimal/packed-zonedを共有numericへ移し、Program/CL/PCMLの参照とadapterも変更する。D17/親R2の477file snapshotとは異なる
 - 決定: D15〜D17と各verificationは当時の観測として保持し、現在コードの正式親統合合格へ補完しない。SQL T1のpackage両OS通常検証はSQL子に記録し、当親の全workspace/最終成果物/live/GUIとは分ける
 - 影響: GUI再開/親test承認前に現在snapshotを固定し、変化の影響に応じて通常/起動/必要安全liveを再確認する。外側T4と親test/review/deliverは引続き未完了。数値所有移動をNode互換/設定移行コードで埋めない
+
+## D19: 現行の起動と安全実機で親統合を再開する
+
+- D16・D17のWindows保留は当時の結果として保持する。現行の必須条件はdesign「検証」とtasksのWindows launcherで、`verification/integration-r3.json` のネイティブ5ケースを採用する。SCSの前面ウィンドウでの失敗は保持し、物理デスクトップの帳票表示と操作は移行T5へ引き継ぐ。Linuxでは既存のSCSを含む起動確認を取り直した。
+- D18に従い、共有数値ownerの変更後の現在のソースで通常回帰と起動を確認し、実機の読み取り専用経路を両OSで各2回取り直した。Sourceの実機比較と同一ジョブで削除・不存在を確認済みの専用QTEMPは当時の証拠として使用する。型付きCLは既知拒否と再利用までを確認した。

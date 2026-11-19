@@ -53,13 +53,13 @@ ACSの実頒布物をrootが直読し、事実だけを持ち帰る。既存TS�
 
 ## 完了条件（受け入れ基準）
 
-- [ ] AC1: command定義/構築・message受信を含むcommand/program/service-program/PCMLの機能割当て・対応型/能力/ABI/圧縮等と未対応境界が原典/観測へ辿れ、新規native公開面と後続責務が明確で旧互換/移行入口が無い
-- [ ] AC2: command定義取得/構築・実行、通常program、service-program、非program message queue受信の要求/返信とhost拒否/メッセージを扱え、共通認証済み接続の実consumerとして通常試験と確認可能な安全実機で実行・結果・closeを検証できる
-- [ ] AC3: 引数usage/領域長/出力/戻り・文字/数値表現を情報を落とさず扱え、不正長/値/能力不足や複数返答・部分結果を明示し、原典の数値条件と正常/境界/異常回帰で確認できる
-- [ ] AC4: PCMLの対応書式/型/参照/配列/長さを有界に検査し、記述と入力に対応するprogram/service-program ownerの呼出しと値取出しを検証でき、未対応/不正な記述から黙って通信/実行しない
-- [ ] AC5: 期限/取消/切断/host失敗/部分送受信で所有接続と資源を収束させ、未送信と送信後の完了不明、正常終了/cleanup失敗を区別し、自動再送無しを反証試験で確認できる
-- [ ] AC6: 不正/過大入力・メッセージ/返答・PCMLと値変換を予算内に保ち、秘密/実識別子の非露出・所有と保証限界、pure/I/Oの依存境界を型/通常試験/意味ある変異で確認できる
-- [ ] AC7: Linux/Windowsのbuild/test/必要examples/compiled Node無し・起動回帰と安全実機の結果/未確認が記録され、親T4と後続QGY/SQL workflow/spoolが具体的な入口/手順/責務を辿れる
+- [x] AC1: command定義/構築・message受信を含むcommand/program/service-program/PCMLの機能割当て・対応型/能力/ABI/圧縮等と未対応境界が原典/観測へ辿れ、新規native公開面と後続責務が明確で旧互換/移行入口が無い
+- [x] AC2: command定義取得/構築・実行、通常program、service-program、非program message queue受信の要求/返信とhost拒否/メッセージを扱え、共通認証済み接続の実consumerとして通常試験と確認可能な安全実機で実行・結果・closeを検証できる
+- [x] AC3: 引数usage/領域長/出力/戻り・文字/数値表現を情報を落とさず扱え、不正長/値/能力不足や複数返答・部分結果を明示し、原典の数値条件と正常/境界/異常回帰で確認できる
+- [x] AC4: PCMLの対応書式/型/参照/配列/長さを有界に検査し、記述と入力に対応するprogram/service-program ownerの呼出しと値取出しを検証でき、未対応/不正な記述から黙って通信/実行しない
+- [x] AC5: 期限/取消/切断/host失敗/部分送受信で所有接続と資源を収束させ、未送信と送信後の完了不明、正常終了/cleanup失敗を区別し、自動再送無しを反証試験で確認できる
+- [x] AC6: 不正/過大入力・メッセージ/返答・PCMLと値変換を予算内に保ち、秘密/実識別子の非露出・所有と保証限界、pure/I/Oの依存境界を型/通常試験/意味ある変異で確認できる
+- [x] AC7: Linux/Windowsのbuild/test/必要examples/compiled Node無し・起動回帰と安全実機の結果/未確認が記録され、親T4と後続QGY/SQL workflow/spoolが具体的な入口/手順/責務を辿れる
 
 ## 用語の訂正（research原典確認）
 

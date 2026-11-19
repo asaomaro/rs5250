@@ -116,3 +116,31 @@ launcherの起動と終了は5ケースで成功した。SCSの全体はexit 1�
 ```
 
 再試行もexit 1。初回の入力時刻変化の発生元は未確認で、再試行では文書フォーカスが成立しなかった。途中まで進んだSCSケースを全体合格へ数えず、親の正式test承認は保留する。OS印刷やIMEの判定はこの検証の範囲外。
+
+
+## 親統合 R3
+
+`9b02c7e` の製品ソースは、TN5250工程R3の正式ビルド時点 `48c6b0d` と同一です。後続SQLで共有数値の所有を移した後の両OS回帰、現在のプログラムの読み取り専用実機確認、ネイティブ起動を採りました。証跡は `verification/integration-r3.json` と `verification/integration-r3-readonly.json` です。
+
+| 構成 | Linux | WindowsネイティブMSVC |
+|---|---:|---:|
+| workspace 既定feature・全ターゲット | 1291 | 1289 |
+| workspace client・printer feature・全ターゲット | 1641 | 1639 |
+| hostserver clientのコンパイル済み63本をNode.js無しで再実行 | 873 | 873 |
+| hostserver doctest | 49 | 49 |
+
+正式承認の延べ7,606件は既定・任意featureの全体回帰とNode.js無し再実行です。失敗とignoredは0件です。両OSでビルド、必要examplesとClippy、Linuxでfmtが成功しました。Linuxの専用Xvfbで起動確認12コマンドが通過し、PCML・プログラムの起動とSCSの表示操作を含みます。Windows launcherは現在のビルドで5ケース通過しました。standaloneはプロセス強制終了、他4ケースは通常終了でした。
+
+Sourceの読み取りと専有QTEMP、当時のLinuxとWindowsの専有QTEMPの各2回は従来の `verification/integration-live.json` に保持しています。現在は新しいLinuxとWindowsネイティブ接続で読み取り専用の11ステップを各2回実行し、通常のコマンド、jobと無引数getter、PCML、定義取得と構築、既知拒否後の接続再利用、ローカル終了を確認しました。事前に削除と不存在を確認した専用キューの実測を採用し、R3でキューは再作成していません。
+
+| 基準 | 判定と根拠 |
+|---|---|
+| AC1 | pass。原典の契約と使用可能な型、Program／CommandClient／PCMLの新規公開入口と後続担当を確認 |
+| AC2 | pass。Source、両OSの安全live、通常peerでプログラム、コマンド、定義、メッセージの返信と終了を確認 |
+| AC3 | pass。型と数値境界、引数バイト長、戻り、ABI、独立したメッセージの合成回帰を現行ビルドで確認 |
+| AC4 | pass。有界PCMLの型・依存・長さ、未対応の拒否、同じProgram入口と実際の取得結果を確認 |
+| AC5 | pass。合成peerと子の反証で期限・部分送受信・取消・cleanupと送達不明の区別、実機の再利用と終了を確認 |
+| AC6 | pass。予算、マスクと閉じた検証出力、依存境界、子の変異で不正入力・異常応答を確認 |
+| AC7 | pass。両OSの現在ビルド・Node.js無しの実行、Linux XvfbとWindows launcher、安全liveと手順を現行snapshotへ結び付けた |
+
+WindowsのSCS対話試験の中断記録は履歴に保持し、実物の画面操作は移行T5の対象です。型付きCLの業務成功、実機TLS、実OSの送信stall、macOS、IME、OS clipboard、実印刷/PDF、長時間運転は未確認です。

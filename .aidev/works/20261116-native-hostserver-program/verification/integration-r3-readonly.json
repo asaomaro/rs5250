@@ -1,0 +1,692 @@
+{
+  "linux": {
+    "version": 1,
+    "kind": "native_program_verification",
+    "scenario": "read_only",
+    "platform": "linux",
+    "requested_runs": 2,
+    "completed_runs": 2,
+    "ok": true,
+    "runs": [
+      {
+        "ok": true,
+        "status": "verified",
+        "exit_code": 0,
+        "child_stopped": true,
+        "outcome": "reported",
+        "receipt": {
+          "close": {
+            "attempted": true,
+            "failure": null,
+            "ok": true
+          },
+          "comparisons": {
+            "getters_equal": true,
+            "job_equal": true
+          },
+          "failure": null,
+          "ok": true,
+          "scenario": "read_only",
+          "steps": [
+            {
+              "api_available": 0,
+              "api_provided": 8,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": null,
+              "failure": null,
+              "ok": true,
+              "step": "job_before",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": null,
+              "api_provided": null,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": null,
+              "failure": null,
+              "ok": true,
+              "step": "existence",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": 0,
+              "api_provided": 8,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": null,
+              "failure": null,
+              "ok": true,
+              "step": "job_after",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": 0,
+              "api_provided": 8,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": null,
+              "failure": null,
+              "ok": true,
+              "step": "pcml_job",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": 0,
+              "api_provided": 0,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": 0,
+              "failure": null,
+              "ok": true,
+              "step": "service_first",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": 0,
+              "api_provided": 0,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": 0,
+              "failure": null,
+              "ok": true,
+              "step": "service_second",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": 0,
+              "api_provided": 0,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": 0,
+              "failure": null,
+              "ok": true,
+              "step": "pcml_first",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": 0,
+              "api_provided": 0,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": 0,
+              "failure": null,
+              "ok": true,
+              "step": "pcml_second",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": null,
+              "api_provided": null,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": null,
+              "failure": null,
+              "ok": true,
+              "step": "definition",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": null,
+              "api_provided": null,
+              "cached": true,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": null,
+              "failure": null,
+              "ok": true,
+              "step": "defined_command",
+              "typed": "expected_host_refusal",
+              "wire_return_code": 1024
+            },
+            {
+              "api_available": 0,
+              "api_provided": 8,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": null,
+              "failure": null,
+              "ok": true,
+              "step": "job_final",
+              "typed": "ok",
+              "wire_return_code": 0
+            }
+          ],
+          "version": 1
+        }
+      },
+      {
+        "ok": true,
+        "status": "verified",
+        "exit_code": 0,
+        "child_stopped": true,
+        "outcome": "reported",
+        "receipt": {
+          "close": {
+            "attempted": true,
+            "failure": null,
+            "ok": true
+          },
+          "comparisons": {
+            "getters_equal": true,
+            "job_equal": true
+          },
+          "failure": null,
+          "ok": true,
+          "scenario": "read_only",
+          "steps": [
+            {
+              "api_available": 0,
+              "api_provided": 8,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": null,
+              "failure": null,
+              "ok": true,
+              "step": "job_before",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": null,
+              "api_provided": null,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": null,
+              "failure": null,
+              "ok": true,
+              "step": "existence",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": 0,
+              "api_provided": 8,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": null,
+              "failure": null,
+              "ok": true,
+              "step": "job_after",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": 0,
+              "api_provided": 8,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": null,
+              "failure": null,
+              "ok": true,
+              "step": "pcml_job",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": 0,
+              "api_provided": 0,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": 0,
+              "failure": null,
+              "ok": true,
+              "step": "service_first",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": 0,
+              "api_provided": 0,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": 0,
+              "failure": null,
+              "ok": true,
+              "step": "service_second",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": 0,
+              "api_provided": 0,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": 0,
+              "failure": null,
+              "ok": true,
+              "step": "pcml_first",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": 0,
+              "api_provided": 0,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": 0,
+              "failure": null,
+              "ok": true,
+              "step": "pcml_second",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": null,
+              "api_provided": null,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": null,
+              "failure": null,
+              "ok": true,
+              "step": "definition",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": null,
+              "api_provided": null,
+              "cached": true,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": null,
+              "failure": null,
+              "ok": true,
+              "step": "defined_command",
+              "typed": "expected_host_refusal",
+              "wire_return_code": 1024
+            },
+            {
+              "api_available": 0,
+              "api_provided": 8,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": null,
+              "failure": null,
+              "ok": true,
+              "step": "job_final",
+              "typed": "ok",
+              "wire_return_code": 0
+            }
+          ],
+          "version": 1
+        }
+      }
+    ]
+  },
+  "windows": {
+    "version": 1,
+    "kind": "native_program_verification",
+    "scenario": "read_only",
+    "platform": "windows",
+    "requested_runs": 2,
+    "completed_runs": 2,
+    "ok": true,
+    "runs": [
+      {
+        "ok": true,
+        "status": "verified",
+        "exit_code": 0,
+        "child_stopped": true,
+        "outcome": "reported",
+        "receipt": {
+          "close": {
+            "attempted": true,
+            "failure": null,
+            "ok": true
+          },
+          "comparisons": {
+            "getters_equal": true,
+            "job_equal": true
+          },
+          "failure": null,
+          "ok": true,
+          "scenario": "read_only",
+          "steps": [
+            {
+              "api_available": 0,
+              "api_provided": 8,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": null,
+              "failure": null,
+              "ok": true,
+              "step": "job_before",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": null,
+              "api_provided": null,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": null,
+              "failure": null,
+              "ok": true,
+              "step": "existence",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": 0,
+              "api_provided": 8,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": null,
+              "failure": null,
+              "ok": true,
+              "step": "job_after",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": 0,
+              "api_provided": 8,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": null,
+              "failure": null,
+              "ok": true,
+              "step": "pcml_job",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": 0,
+              "api_provided": 0,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": 0,
+              "failure": null,
+              "ok": true,
+              "step": "service_first",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": 0,
+              "api_provided": 0,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": 0,
+              "failure": null,
+              "ok": true,
+              "step": "service_second",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": 0,
+              "api_provided": 0,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": 0,
+              "failure": null,
+              "ok": true,
+              "step": "pcml_first",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": 0,
+              "api_provided": 0,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": 0,
+              "failure": null,
+              "ok": true,
+              "step": "pcml_second",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": null,
+              "api_provided": null,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": null,
+              "failure": null,
+              "ok": true,
+              "step": "definition",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": null,
+              "api_provided": null,
+              "cached": true,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": null,
+              "failure": null,
+              "ok": true,
+              "step": "defined_command",
+              "typed": "expected_host_refusal",
+              "wire_return_code": 1024
+            },
+            {
+              "api_available": 0,
+              "api_provided": 8,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": null,
+              "failure": null,
+              "ok": true,
+              "step": "job_final",
+              "typed": "ok",
+              "wire_return_code": 0
+            }
+          ],
+          "version": 1
+        }
+      },
+      {
+        "ok": true,
+        "status": "verified",
+        "exit_code": 0,
+        "child_stopped": true,
+        "outcome": "reported",
+        "receipt": {
+          "close": {
+            "attempted": true,
+            "failure": null,
+            "ok": true
+          },
+          "comparisons": {
+            "getters_equal": true,
+            "job_equal": true
+          },
+          "failure": null,
+          "ok": true,
+          "scenario": "read_only",
+          "steps": [
+            {
+              "api_available": 0,
+              "api_provided": 8,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": null,
+              "failure": null,
+              "ok": true,
+              "step": "job_before",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": null,
+              "api_provided": null,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": null,
+              "failure": null,
+              "ok": true,
+              "step": "existence",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": 0,
+              "api_provided": 8,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": null,
+              "failure": null,
+              "ok": true,
+              "step": "job_after",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": 0,
+              "api_provided": 8,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": null,
+              "failure": null,
+              "ok": true,
+              "step": "pcml_job",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": 0,
+              "api_provided": 0,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": 0,
+              "failure": null,
+              "ok": true,
+              "step": "service_first",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": 0,
+              "api_provided": 0,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": 0,
+              "failure": null,
+              "ok": true,
+              "step": "service_second",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": 0,
+              "api_provided": 0,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": 0,
+              "failure": null,
+              "ok": true,
+              "step": "pcml_first",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": 0,
+              "api_provided": 0,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": 0,
+              "failure": null,
+              "ok": true,
+              "step": "pcml_second",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": null,
+              "api_provided": null,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": null,
+              "failure": null,
+              "ok": true,
+              "step": "definition",
+              "typed": "ok",
+              "wire_return_code": 0
+            },
+            {
+              "api_available": null,
+              "api_provided": null,
+              "cached": true,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": null,
+              "failure": null,
+              "ok": true,
+              "step": "defined_command",
+              "typed": "expected_host_refusal",
+              "wire_return_code": 1024
+            },
+            {
+              "api_available": 0,
+              "api_provided": 8,
+              "cached": false,
+              "delivery": "reply_received",
+              "disposition": "ready",
+              "errno": null,
+              "failure": null,
+              "ok": true,
+              "step": "job_final",
+              "typed": "ok",
+              "wire_return_code": 0
+            }
+          ],
+          "version": 1
+        }
+      }
+    ]
+  }
+}

@@ -46,7 +46,8 @@ T1は資料/JSON/数値件数/AC・依存/秘密混入/原典索引/未確認の
   AC: AC2, AC3, AC4, AC5, AC6, AC7
   完了: I/O feature/期限/取消/相関/完了不明/検証付きTLSを通常試験・両OS・safe liveの可能範囲で検証しdeliver。TLS等未確認を明示
 
-- [ ] T4: command/program/service-program/メッセージ/PCMLを提供する（`native-hostserver-program`）
+- [x] T4: command/program/service-program/メッセージ/PCMLを提供する（`native-hostserver-program`）
+  実作業: `20261116-native-hostserver-program`。5つの子作業を個別に実装・正式レビューし、現行ソース `9b02c7e` で両OSの正式試験延べ7,606件、Node.js無しのhostserver再実行、読み取り専用実機各2回を確認した。型付きCLの業務成功、実機TLSと物理GUIの範囲は同workの `test-result.md` とD19に記録した。
   対象: 未特定（program module。research F17、service-anchorsのcommand/service-program/PCML）
   依存: T3
   AC: AC1, AC3, AC4, AC5, AC6, AC7

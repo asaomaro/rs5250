@@ -41,3 +41,7 @@ QGY／SQL／workflow／spool、HTTP／MCP／設定／UIは、このworkの低位
 ## Windowsの通常デスクトップでの再開
 
 通常デスクトップを確認し、既存手順でlauncherの5ケースが成功した。SCSは初回に入力時刻が変わったため中止し、SCSだけを再試行したところ文書フォーカス検査で停止した。入力の発生元は未確認。SCSは未合格のまま保持する。検証の条件と出力は `verification/windows-launcher-scs-resume.json` と `test-result.md` に記録した。
+
+## 現行ソースの親統合 R3
+
+Program・PCMLに効く共有数値の変更後、両OSの現在のworkspace回帰とhostserverのNode.js無し再実行、LinuxのXvfb、Windowsネイティブのlauncher 5ケースを確認した。WindowsのSCS対話失敗記録は維持し、物理デスクトップのGUIは移行T5へ残す（D19）。当時のSourceおよびネイティブ専用QTEMPの観測に、現在の両OSでの読み取り専用各2回を加えた。実施条件と判定は `test-result.md`、`verification/integration-r3.json`、`verification/integration-r3-readonly.json` にある。
