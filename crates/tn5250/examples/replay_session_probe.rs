@@ -11,7 +11,11 @@ use ts5250_tn5250::{
         job::PrinterContent,
     },
     protocol::gds::{RecordOptions, build_record},
-    screen::{limits::ScreenLimits, model::PublicContent},
+    screen::{
+        grid::{GridDirection, GridStroke},
+        limits::ScreenLimits,
+        model::PublicContent,
+    },
     session::{
         client::{DisplaySession, SessionState, SessionTiming},
         config::DisplayOptions,
@@ -46,7 +50,12 @@ async fn main() -> ExitCode {
 }
 
 async fn display() -> Option<()> {
-    let display = build_record(3, &[4, 17, 0, 8, 17, 1, 1, 0xc1], RecordOptions::default()).ok()?;
+    // A character and a host-styled line must survive the same public WTD publication.
+    let body = [
+        4, 0x11, 0, 8, 0x11, 1, 1, 0xc1, 0x15, 0, 0x12, 0xd9, 0x60, 1, 0x20, 0, 0x20, 0, 4, 8, 7,
+        0, 0, 5, 5, 2, 0,
+    ];
+    let display = build_record(3, &body, RecordOptions::default()).ok()?;
     let script = ReplayScript::new(
         [
             ReplayStep::Receive(Box::new(BINARY)),
@@ -83,6 +92,15 @@ async fn display() -> Option<()> {
         .cells()
         .iter()
         .any(|cell| matches!(cell.content, PublicContent::Glyph { ch: 'A', .. }))
+    {
+        return None;
+    }
+    let cell = screen.geometry().position(4, 4).ok()?;
+    if screen.grid().get(cell)?.stroke(GridDirection::Top)
+        != Some(GridStroke {
+            color: 4,
+            line_style: 8,
+        })
     {
         return None;
     }

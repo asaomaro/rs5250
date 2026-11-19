@@ -26,7 +26,7 @@ WDSF境界を分離し、物理座標と保持量を持つ罫線を候補画面�
       依存: T3
       AC: AC1, AC2, AC3, AC4, AC5
       検証: ACSの95/85/0セル、同寸クリア、境界共有の両軸と四隅、重ね塗り、直後の欄・Unicodeと公開セッションの再生
-- [ ] T5: Node.js無しの両OS公開入口を確認し、使い方と未対応の境界を記録する
+- [x] T5: Node.js無しの両OS公開入口を確認し、使い方と未対応の境界を記録する
       対象: `crates/tn5250/examples/replay_session_probe.rs`、`docs/reference/native-tn5250-grid.md`、`docs/reference/native-tn5250-trace.md`、必要時のAGENTS.mdとaidev起動設定
       依存: T4
       AC: AC2, AC3, AC5

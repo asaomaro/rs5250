@@ -34,6 +34,7 @@
 - 起動確認は `cargo build --workspace`、`cargo build -p ts5250-scs --examples`、`cargo build -p ts5250-hostserver --features client --examples --offline --locked`、`cargo build -p ts5250-server --example display_session_probe --offline --locked`、`cargo build -p ts5250-tn5250 --features client,printer --example printer_session_probe --example replay_session_probe --offline --locked` 後の `aidev smoke`。workspace buildだけでは検証用exampleは生成されない。Rust単独HTTPとLinux native Tauriでrepo内 `web/` の基盤画面をNode無しPATHから起動・終了する。旧Node比較資産は `reference/node-prototype/` の独立workspaceに隔離し、製品から呼ばない。GUIの検証には表示環境が必要。共有WSLgでfocusが維持できない場合はXvfbの専用X11画面を使い、条件を記録する。ホスト接続・OS IME・他OSの確認とは区別する
 
 - TN5250診断と合成再生の公開入口、固定診断の境界は `docs/reference/native-tn5250-trace.md`。合成表示と帳票を確認するsmokeを追加・変更するときは、この文書の事前ビルド手順と `.aidev/config.yml` の実行コマンドを同期する
+- TN5250グリッド罫線の公開モデルと再生確認は `docs/reference/native-tn5250-grid.md`。公開画面で同一境界の隣接セルの辺を別々に保持し、文字・罫線の合成smokeは `replay_session_probe` から検査する
 - SCS native HTML smokeはsystem `/usr/bin/python3` のgi/GTK3/WebKit2 4.1とX11/Xtst・DISPLAYを使う。Waylandだけで成功したと扱わない。WindowsはWindows用workspaceとexamplesを別buildし、`scripts/scs-html-native.ps1 -BinaryRoot <Windows debug領域>` で検証する。必要手順は `docs/reference/scs-compatibility.md`
 - 両OSのGUI probeは直列に実行する。`document.hasFocus` やtrusted native入力が成立しないrunをskip/passへ変えず、環境を整えて再実行する。SCSのDOM Selection/print CSS検証を、OS clipboard・実印刷/PDF・IME・アプリ結線の検証へ読み替えない
 
