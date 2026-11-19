@@ -231,6 +231,62 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(contract.READ_STEPS, tuple(re.findall(r'"([a-z_]+)"', block)))
 
 
+class ListReceiptTests(unittest.TestCase):
+    @staticmethod
+    def success():
+        return {
+            "version": 1, "scenario": "lists", "ok": True, "close": True, "failure": None,
+            "steps": [
+                {"step": label, "ok": True, "entries": count,
+                 "cleanup": "acknowledged", "completion": "max_entries" if label == "pages" else "complete",
+                 "ready": True, "failure": None}
+                for label, count in (("object", 1), ("pages", 2), ("profile", 1),
+                                     ("current_job", 1), ("empty", 0))
+            ],
+        }
+
+    def test_only_complete_ordered_redacted_list_receipts_can_claim_success(self):
+        value = self.success()
+        self.assertEqual(live.checked_run(raw_receipt(value), "lists", set())["status"], "verified")
+        malformed_steps = (
+            None, "x", 5, [{"step": "object"}], [True], [None],
+            [list(value["steps"][0])], value["steps"][:-1], value["steps"][::-1],
+        )
+        for steps in malformed_steps:
+            candidate = {**value, "steps": steps}
+            self.assertEqual(live.checked_run(raw_receipt(candidate), "lists", set())["status"], "invalid_receipt")
+        for changed in (
+            {"entries": True}, {"entries": 2}, {"cleanup": "unknown"}, {"ready": False},
+            {"completion": "max_entries"}, {"raw": "CANARY"}, {"failure": {"secret": "CANARY"}},
+        ):
+            candidate = copy.deepcopy(value)
+            candidate["steps"][0].update(changed)
+            self.assertEqual(live.checked_run(raw_receipt(candidate), "lists", set())["status"], "invalid_receipt")
+
+    def test_list_api_refusal_does_not_retry_or_publish_unsigned_cleanup_as_ack(self):
+        candidate = self.success()
+        candidate.update(ok=False, close=None)
+        candidate["steps"] = [
+            {"step": "object", "ok": False, "entries": 0, "cleanup": "unknown",
+             "completion": "failed", "ready": False,
+             "failure": {"kind": "api_refused", "delivery": "reply_received", "wire_return_code": 0}},
+        ]
+        selected = options("--scenario", "lists", "--repeat", "3")
+        calls = []
+        def fake(argv, data, timeout):
+            request = json.loads(data)
+            self.assertEqual(request["scenario"], "lists")
+            self.assertNotIn(ENV["VERIFY_PASSWORD"], " ".join(argv))
+            calls.append(data)
+            return raw_receipt(candidate)
+        report = live.run(selected, ENV, fake)
+        self.assertFalse(report["ok"])
+        self.assertEqual(len(calls), 1)
+        self.assertTrue(calls[0] and all(byte == 0 for byte in calls[0]))
+        self.assertEqual(report["runs"][0]["status"], "probe_failed")
+        self.assertEqual(report["runs"][0]["receipt"]["steps"][0]["cleanup"], "unknown")
+
+
 class AdmissionTests(unittest.TestCase):
     def test_explicit_env_provider_is_native_bounded_and_never_copies_secrets_to_argv(self):
         environment = {**ENV, "VERIFY_FACTOR": "FACTOR_CANARY"}

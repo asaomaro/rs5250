@@ -16,12 +16,14 @@ use ts5250_hostserver::{
     client::{Client, ClientConfig, CommandClient, CommandOptions},
     handshake::Service,
 };
+#[path = "hostserver_program_probe/lists.rs"]
+mod lists;
 #[path = "hostserver_program_probe/scenario.rs"]
 mod scenario;
 mod support;
 use support::{Configuration, Sensitive, Unsigned, names};
 names!(Field {Version=>"version",Config=>"config",Scenario=>"scenario",User=>"user",Password=>"password",Factor=>"factor",Timeout=>"operation_timeout_ms"});
-names!(Scenario {ReadOnly=>"read_only",Queue=>"queue"});
+names!(Scenario {ReadOnly=>"read_only",Queue=>"queue",Lists=>"lists"});
 const IO_ERROR: &[u8] = b"hostserver_program_probe: local I/O failure\n";
 const ARG_ERROR: &[u8] = b"hostserver_program_probe: invalid arguments\n";
 struct Request {
@@ -91,6 +93,7 @@ struct Admitted {
     factor: Option<AdditionalFactor>,
     options: CommandOptions,
     fixtures: scenario::Fixtures,
+    list_requests: Option<lists::Requests>,
     output: Vec<u8>,
 }
 /// This owner is complete before any DNS/RNG/runtime activity, including malformed late fields and fixed PCML compilation.
@@ -112,11 +115,17 @@ fn admit(bytes: &[u8]) -> Result<Admitted, ()> {
     if matches!(request.scenario, Scenario::Queue) {
         scenario::queue_preflight().map_err(|_| ())?;
     }
-    let maximum = match request.scenario {
-        Scenario::ReadOnly => scenario::maximum_receipt(),
-        Scenario::Queue => scenario::maximum_queue_receipt(),
+    let list_requests = if matches!(request.scenario, Scenario::Lists) {
+        Some(lists::Requests::new(credentials.user_id().expose_normalized()).map_err(|_| ())?)
+    } else {
+        None
     };
-    let output = support::reserve_output(support::count(&maximum)?)?;
+    let maximum = match request.scenario {
+        Scenario::ReadOnly => support::count(&scenario::maximum_receipt())?,
+        Scenario::Queue => support::count(&scenario::maximum_queue_receipt())?,
+        Scenario::Lists => lists::RECEIPT_CAP,
+    };
+    let output = support::reserve_output(maximum)?;
     Ok(Admitted {
         scenario: request.scenario,
         config,
@@ -124,6 +133,7 @@ fn admit(bytes: &[u8]) -> Result<Admitted, ()> {
         factor,
         options,
         fixtures,
+        list_requests,
         output,
     })
 }
@@ -135,6 +145,7 @@ async fn execute(
     factor: Option<AdditionalFactor>,
     options: CommandOptions,
     fixtures: scenario::Fixtures,
+    list_requests: Option<lists::Requests>,
 ) -> (Value, u8) {
     let client = match Client::prepare(config) {
         Ok(client) => client,
@@ -154,6 +165,10 @@ async fn execute(
             drop(fixtures);
             scenario::run_queue(command).await
         }
+        Scenario::Lists => {
+            drop(fixtures);
+            lists::run(command, list_requests.expect("admitted list requests")).await
+        }
     }
 }
 /// Opening failures use the selected closed scenario, without pretending any object was created.
@@ -161,6 +176,7 @@ fn early_failure(scenario: Scenario, failure: Value) -> Value {
     match scenario {
         Scenario::ReadOnly => scenario::early_failure(failure),
         Scenario::Queue => scenario::queue_early_failure(failure),
+        Scenario::Lists => lists::early_failure(failure),
     }
 }
 /// Only admitted requests may construct the caller-owned runtime; no intermediate receipt is published.
@@ -191,6 +207,7 @@ fn exchange(reader: impl Read, writer: impl Write, mut diagnostic: impl Write) -
         factor,
         options,
         fixtures,
+        list_requests,
         output,
     } = admitted;
     let runtime = match tokio::runtime::Builder::new_current_thread()
@@ -210,6 +227,7 @@ fn exchange(reader: impl Read, writer: impl Write, mut diagnostic: impl Write) -
         factor,
         options,
         fixtures,
+        list_requests,
     ));
     match support::encode(&document, output) {
         Ok(output) if support::publish(writer, &output).is_ok() => code,
@@ -223,6 +241,7 @@ fn exchange(reader: impl Read, writer: impl Write, mut diagnostic: impl Write) -
 fn self_check(writer: impl Write, mut diagnostic: impl Write) -> u8 {
     let result = scenario::Fixtures::new().and_then(|fixtures| {
         scenario::queue_preflight()?;
+        lists::Requests::new("VERIFYUSER")?;
         fixtures.self_check()
     });
     let document = match result {

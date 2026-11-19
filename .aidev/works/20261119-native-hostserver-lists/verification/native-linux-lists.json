@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "kind": "native_program_verification",
+  "scenario": "lists",
+  "platform": "linux",
+  "requested_runs": 2,
+  "completed_runs": 2,
+  "ok": true,
+  "runs": [
+    {
+      "ok": true,
+      "status": "verified",
+      "exit_code": 0,
+      "child_stopped": true,
+      "outcome": "reported",
+      "receipt": {
+        "close": true,
+        "failure": null,
+        "ok": true,
+        "scenario": "lists",
+        "steps": [
+          {
+            "cleanup": "acknowledged",
+            "completion": "complete",
+            "entries": 1,
+            "failure": null,
+            "ok": true,
+            "ready": true,
+            "step": "object"
+          },
+          {
+            "cleanup": "acknowledged",
+            "completion": "max_entries",
+            "entries": 2,
+            "failure": null,
+            "ok": true,
+            "ready": true,
+            "step": "pages"
+          },
+          {
+            "cleanup": "acknowledged",
+            "completion": "complete",
+            "entries": 1,
+            "failure": null,
+            "ok": true,
+            "ready": true,
+            "step": "profile"
+          },
+          {
+            "cleanup": "acknowledged",
+            "completion": "complete",
+            "entries": 1,
+            "failure": null,
+            "ok": true,
+            "ready": true,
+            "step": "current_job"
+          },
+          {
+            "cleanup": "acknowledged",
+            "completion": "complete",
+            "entries": 0,
+            "failure": null,
+            "ok": true,
+            "ready": true,
+            "step": "empty"
+          }
+        ],
+        "version": 1
+      }
+    },
+    {
+      "ok": true,
+      "status": "verified",
+      "exit_code": 0,
+      "child_stopped": true,
+      "outcome": "reported",
+      "receipt": {
+        "close": true,
+        "failure": null,
+        "ok": true,
+        "scenario": "lists",
+        "steps": [
+          {
+            "cleanup": "acknowledged",
+            "completion": "complete",
+            "entries": 1,
+            "failure": null,
+            "ok": true,
+            "ready": true,
+            "step": "object"
+          },
+          {
+            "cleanup": "acknowledged",
+            "completion": "max_entries",
+            "entries": 2,
+            "failure": null,
+            "ok": true,
+            "ready": true,
+            "step": "pages"
+          },
+          {
+            "cleanup": "acknowledged",
+            "completion": "complete",
+            "entries": 1,
+            "failure": null,
+            "ok": true,
+            "ready": true,
+            "step": "profile"
+          },
+          {
+            "cleanup": "acknowledged",
+            "completion": "complete",
+            "entries": 1,
+            "failure": null,
+            "ok": true,
+            "ready": true,
+            "step": "current_job"
+          },
+          {
+            "cleanup": "acknowledged",
+            "completion": "complete",
+            "entries": 0,
+            "failure": null,
+            "ok": true,
+            "ready": true,
+            "step": "empty"
+          }
+        ],
+        "version": 1
+      }
+    }
+  ]
+}

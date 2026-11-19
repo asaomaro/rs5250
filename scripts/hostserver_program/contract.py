@@ -257,9 +257,62 @@ def decode_document(raw):
         raise InvalidReceipt("invalid_receipt") from None
 
 
+LIST_STEPS = (("object", 1), ("pages", 2), ("profile", 1), ("current_job", 1), ("empty", 0))
+LIST_FAILURES = ("operation", "program_refused", "api_refused", "invalid_response", "work_limit")
+
+
+def validate_lists(value):
+    """The native list probe reports metadata only and stops at its first unsuccessful case."""
+    keys(value, ("version", "scenario", "ok", "steps", "close", "failure"))
+    require(type(value["version"]) is int and value["version"] == 1 and value["scenario"] == "lists")
+    boolean(value["ok"])
+    steps = value["steps"]
+    require(type(steps) is list and len(steps) <= len(LIST_STEPS))
+    for index, row in enumerate(steps):
+        label, maximum = LIST_STEPS[index]
+        keys(row, ("step", "ok", "entries", "completion", "cleanup", "ready", "failure"))
+        require(row["step"] == label)
+        boolean(row["ok"])
+        integer(row["entries"], 0, max(1, maximum))
+        choice(row["completion"], ("complete", "max_entries", "failed"))
+        choice(row["cleanup"], ("no_list", "acknowledged", "failed", "unknown"))
+        boolean(row["ready"])
+        failure_row = row["failure"]
+        if row["completion"] == "failed":
+            keys(failure_row, ("kind", "delivery", "wire_return_code"))
+            choice(failure_row["kind"], LIST_FAILURES)
+            choice(failure_row["delivery"], DELIVERIES)
+            nullable_integer(failure_row["wire_return_code"], 0, (1 << 16) - 1)
+            if failure_row["wire_return_code"] is not None:
+                require(failure_row["delivery"] == "reply_received")
+        else:
+            require(failure_row is None)
+        if row["ok"]:
+            require(row["entries"] == maximum and row["ready"] and row["cleanup"] == "acknowledged")
+            allowed = ("complete", "max_entries") if label == "pages" else ("complete",)
+            choice(row["completion"], allowed)
+        else:
+            require(index == len(steps) - 1)
+
+    close = value["close"]
+    if close is not None:
+        boolean(close)
+        require(len(steps) == len(LIST_STEPS) and all(row["ok"] for row in steps))
+    if not steps or close is False:
+        require(value["failure"] is not None)
+        failure(value["failure"])
+    else:
+        require(value["failure"] is None)
+    if close is None:
+        require(not steps or not steps[-1]["ok"])
+    require(value["ok"] is (close is True))
+    return value
+
+
 def decode(raw, scenario):
     """Validate the decoded document for the selected native Program scenario."""
     try:
-        return validate(decode_document(raw), scenario)
+        value = decode_document(raw)
+        return validate_lists(value) if scenario == "lists" else validate(value, scenario)
     except (ValueError, TypeError, KeyError, RecursionError):
         raise InvalidReceipt("invalid_receipt") from None

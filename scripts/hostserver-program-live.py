@@ -14,10 +14,10 @@ from hostserver_verification import (
 
 
 def parser():
-    """CLI has one trusted native binary, two fixed scenarios and an explicit credential provider."""
+    """CLI has one trusted native binary, fixed scenarios and an explicit credential provider."""
     p = Parser(prog="hostserver-program-live.py", description=__doc__)
     p.add_argument("--binary", required=True, type=Path)
-    p.add_argument("--scenario", required=True, choices=("read_only", "queue"))
+    p.add_argument("--scenario", required=True, choices=("read_only", "queue", "lists"))
     p.add_argument("--security", required=True, choices=("plaintext", "tls"))
     p.add_argument("--env-prefix", default="VERIFY")
     p.add_argument("--repeat", type=int, default=2)

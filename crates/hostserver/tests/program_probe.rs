@@ -202,3 +202,6 @@ mod definition_control;
 mod admission_oracles;
 #[path = "program_probe/fault_tests.rs"]
 mod fault_tests;
+
+#[path = "program_probe/lists_peer.rs"]
+mod lists_peer;

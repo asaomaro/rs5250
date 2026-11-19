@@ -13,6 +13,7 @@
 | `run_command` / `call_program` / `call_service` | 事前完成した要求を同じ会話で送り、raw／typed／host RC／API error／整数／errnoを分ける | [service ABI](native-program-values.md#serviceの7prefixと結果) |
 | `retrieve_definition` / `run_defined` と `*_with_policy` | 二要求の定義取得、型付きCL構築、明示した接続内snapshot利用 | [定義とCL](native-hostserver-client.md#定義取得型付きcl接続内snapshot) |
 | `receive_message` | 一要求のQMHRCVM、明示selector／key／wait／action、empty／partial／Remove key無効 | [queue](native-hostserver-client.md#message-queue受信) |
+| `list_objects` / `list_users` / `list_jobs` | 認証済み接続上でQGYの一覧取得・閉鎖 | [一覧](native-hostserver-lists.md) |
 | `program::pcml` / `execute_pcml` | schema compile、native input、通常program／serviceへの一要求、raw keeperとtyped結果 | [PCML](native-pcml.md) / [実際にbuildする例](../../crates/hostserver/examples/pcml_native.rs) |
 
 `OperationError::Input` はその操作の未送信拒否、`Conversation` は期限・I/O・構造等で閉じた会話です。有効なhost拒否やtyped拒否はraw付き結果として返る場合があり、`disposition()` と `delivery()` を別に確認します。型解釈成功、RC0、整数0、errno0、local close成功だけから業務完了やremote job終了を推定しません。
@@ -39,7 +40,7 @@ cargo test -p ts5250-hostserver --features client --all-targets --offline --lock
 py -3 -I scripts\tests\test_hostserver_program_live.py
 ```
 
-`--self-check` はstdinを読まず、固定PCMLの3programとqueueを含むpureな準備を検査します。出力は `version,scenario,ok,network,pcml_programs` の5項、`scenario="self_check"`、`network=false` です。runtime、DNS、RNG readiness、接続、認証、実機、GUIの成功にはしません。通常Cargo／合成child試験にNode・Java・ACS・実ホストは不要です。
+`--self-check` はstdinを読まず、固定PCMLの3 programとqueue・一覧の純粋な準備を検査します。出力は `version,scenario,ok,network,pcml_programs` の5項、`scenario="self_check"`、`network=false` です。runtime、DNS、RNG readiness、接続、認証、実機、GUIの成功にはしません。通常Cargo／合成child試験にNode・Java・ACS・実ホストは不要です。
 
 ## compiled probe の閉じた入力
 
@@ -48,7 +49,7 @@ py -3 -I scripts\tests\test_hostserver_program_live.py
 | 必須field | 形式 |
 |---|---|
 | `version` | unsigned整数1 |
-| `scenario` | `read_only` または `queue` |
+| `scenario` | `read_only`、`queue`、`lists` |
 | `config` | [既存native検証config](native-hostserver-client.md#入力)。hostはUTF8 byte配列、securityとCAは明示 |
 | `user`, `password` | UTF16 unitの整数配列。孤立surrogateを拒否し、native資格情報型で検査 |
 | `operation_timeout_ms` | unsigned整数1..30000。各操作のlocal期限 |

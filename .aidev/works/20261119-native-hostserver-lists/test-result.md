@@ -13,3 +13,11 @@ LinuxとWindowsネイティブで同じhostserver回帰試験が各887件通過�
 ## T3。ジョブ一覧
 
 LinuxとWindowsネイティブのhostserver回帰試験が各893件通過した。各63バイナリで失敗・無視0件。追加6件は108バイトの選択、60バイトの行、4バイトの定義とキー数、同じソケットのQUSRJOBIと完全修飾名、0件・複数件で明細を要求せず閉鎖すること、別ジョブの行を採用しないこと、利用不能な行、開設前の通信切断を含む。Linuxの全ターゲットClippyと独立点検は指摘0件。
+
+## T4。検証用の実行入口と実機
+
+LinuxとWindowsネイティブでhostserver回帰試験が各895件通過し、失敗・無視0件。各63バイナリで、コンパイル済みprobeの新規合成対向2件を含む。両OSでNode.js無しPATHのself-checkおよび既存のPythonハーネスの契約23件が通過した。Python側の23件には今回の固定スキーマの受理・拒否、失敗以後の反復中止を含む。独立点検は指摘0件。
+
+安全実機は両OSで新規ワーカー各2回。標準オブジェクト1件、ページサイズ1で異なる2件、自分のプロファイル1件、同じ会話で同定したジョブ1件、空一覧0件を確認した。各回5件のQGY閉鎖応答と、その後の会話の再利用、最後のローカル終了が成立した。証跡は `verification/native-linux-lists.json` と `verification/native-windows-lists.json`。ACSの2経路各2回は `verification/acs-source-lists.json` を参照。
+
+既存Program probeのself-checkが一覧の入力準備も実行し、登録済みPython契約も一覧を検査するため、smokeコマンドは同じ入口を使用する。compiled probeの合成対向と許可された実機は通常回帰・個別実機条件で確認する。
