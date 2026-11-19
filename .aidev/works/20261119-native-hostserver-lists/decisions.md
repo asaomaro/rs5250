@@ -6,3 +6,5 @@
 - 設計の対抗レビューR1はmust 1、should 2、nit 0。Program RCとAPIエラーの検査、固定幅と累積予算、開設応答が不明なときの閉鎖分類を修正する。APIのエラー引数はF8で反復確認した。
 
 - 設計文書点検R1・R2は指摘0、対抗レビューR2は残存must・should・nit各0。
+
+- T3。QGYOLJOBのキー無し定義バッファは、実機2反復とACS `JobList::load` が使った4バイトを採り、戻りのキー数0も検査する。IBMの説明はキー無しの場合の長さを0としている。ジョブ種別の8値と、情報利用不能のL・利用可能の空白は同APIのフィールド定義を参照した。明示条件の名前とユーザーは単一、末尾パターン、全件を区別する。現在ジョブだけの経路は完全修飾名と1行の一致を要求する。[IBM i QGYOLJOB](https://www.ibm.com/docs/en/i/7.5.0?topic=q-open-list-jobs-qgyoljob)

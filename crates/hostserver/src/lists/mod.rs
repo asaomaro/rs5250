@@ -4,6 +4,8 @@ use crate::program::{
     names::ObjectName,
 };
 
+mod jobs;
+pub use jobs::{JobEntry, JobFilter, JobInformation, JobNumber, JobQuery, JobStatus, JobType};
 mod users;
 #[cfg(feature = "client")]
 pub(crate) mod wire;

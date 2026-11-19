@@ -3,7 +3,10 @@ use super::super::tests::{peer_closed, ready_fixture};
 use super::*;
 use crate::{
     limits::WireLimits,
-    lists::{Membership, NameSelection, ObjectLibraries, ProfileKind, UserSelection},
+    lists::{
+        JobFilter, JobInformation, JobNumber, JobStatus, JobType, Membership, NameSelection,
+        ObjectLibraries, ProfileKind, UserSelection,
+    },
     program::names::ObjectName,
     wire::{HeaderFields, encode_frame},
 };
@@ -660,5 +663,319 @@ async fn one_invalid_user_in_a_page_prevents_publication_of_every_row_in_that_pa
         if matches!(f.kind(), ListFailureKind::InvalidResponse(_)) && f.reply().is_some()));
     assert!(result.entries.is_empty());
     assert!(matches!(result.cleanup, ListCleanup::Acknowledged));
+    assert!(!client.is_closed());
+}
+
+fn job_identity_fixture() -> Vec<u8> {
+    let mut identity = ebcdic("TCPJOB", 10);
+    identity.extend_from_slice(&ebcdic("TESTUSER", 10));
+    identity.extend_from_slice(&ebcdic("001234", 6));
+    identity
+}
+
+fn job_anchor_receiver() -> [u8; 128] {
+    let mut payload = [0; 128];
+    payload[..4].copy_from_slice(&86_i32.to_be_bytes());
+    payload[4..8].copy_from_slice(&86_i32.to_be_bytes());
+    payload[8..34].copy_from_slice(&job_identity_fixture());
+    payload
+}
+
+async fn anchor_request(peer: &mut TcpStream) {
+    let args = request(peer, "QUSRJOBI", 1).await;
+    assert_eq!(
+        args,
+        [
+            (22, 128, vec![]),
+            (11, 4, 128_i32.to_be_bytes().to_vec()),
+            (11, 8, ebcdic("JOBI0100", 8)),
+            (11, 26, ebcdic("*", 26)),
+            (11, 16, ebcdic("", 16)),
+            (33, 8, vec![]),
+        ]
+    );
+}
+
+async fn job_open(peer: &mut TcpStream, correlation: u32, expected_selection: &[u8]) {
+    let args = request(peer, "QGYOLJOB", correlation).await;
+    assert_eq!(
+        args,
+        [
+            (11, 0, vec![]),
+            (11, 4, vec![0; 4]),
+            (11, 8, ebcdic("OLJB0200", 8)),
+            (22, 4, vec![]),
+            (11, 4, 4_i32.to_be_bytes().to_vec()),
+            (22, 80, vec![]),
+            (11, 4, vec![0xff; 4]),
+            (11, 4, vec![0; 4]),
+            (11, 108, expected_selection.to_vec()),
+            (11, 4, 108_i32.to_be_bytes().to_vec()),
+            (11, 4, vec![0; 4]),
+            (11, 0, vec![]),
+            (33, 8, vec![]),
+            (11, 8, ebcdic("OLJS0200", 8)),
+        ]
+    );
+}
+
+fn current_job_selection() -> Vec<u8> {
+    let mut selection = job_identity_fixture();
+    selection.extend_from_slice(&ebcdic("*", 1));
+    selection.resize(108, 0);
+    selection
+}
+
+fn job_row() -> [u8; 60] {
+    let mut row = [0; 60];
+    row[..26].copy_from_slice(&job_identity_fixture());
+    row[26..42].fill(0xff);
+    row[42..52].copy_from_slice(&ebcdic("*ACTIVE", 10));
+    row[52] = ebcdic("B", 1)[0];
+    row[53] = ebcdic("J", 1)[0];
+    row[56] = 0x40;
+    row
+}
+
+#[test]
+fn job_basic_row_preserves_numbers_and_distinguishes_missing_information() {
+    let codec = StrictCodec::new(37).unwrap();
+    let mut row = job_row();
+    let job = qgy::job(codec, &row, None).unwrap();
+    assert_eq!(job.name.expose(), "TCPJOB");
+    assert_eq!(job.user.expose(), "TESTUSER");
+    assert_eq!(job.number.expose(), "001234");
+    assert!(!format!("{job:?}").contains("001234"));
+    assert_eq!(
+        job.information,
+        JobInformation::Available {
+            job_type: Some(JobType::Batch),
+            status: Some(JobStatus::Active),
+            subtype: Some('J'),
+        }
+    );
+    row[42..54].fill(0x40);
+    assert_eq!(
+        qgy::job(codec, &row, None).unwrap().information,
+        JobInformation::Available {
+            job_type: None,
+            status: None,
+            subtype: None,
+        }
+    );
+    row[56] = 0xd3;
+    assert_eq!(
+        qgy::job(codec, &row, None).unwrap().information,
+        JobInformation::Unavailable
+    );
+    row[56] = 0xc1;
+    assert!(qgy::job(codec, &row, None).is_err());
+    assert!(qgy::job(codec, &row[..59], None).is_err());
+    for number in ["01234", "0123456", "１２３４５６", "01A234"] {
+        assert!(JobNumber::new(number).is_err());
+    }
+}
+
+#[tokio::test]
+async fn current_job_uses_exact_anchor_with_same_socket_from_lookup_to_close() {
+    let (mut client, mut peer) = ready_fixture().await;
+    let host = async {
+        anchor_request(&mut peer).await;
+        reply(&mut peer, 1, 0, &[&job_anchor_receiver(), &API_OK]).await;
+        job_open(&mut peer, 2, &current_job_selection()).await;
+        reply(
+            &mut peer,
+            2,
+            0,
+            &[&[0; 4], &data_with_width(1, 0xf2, 0, 0, 60), &API_OK],
+        )
+        .await;
+        get_with_width(&mut peer, 3, 1, 1, 60).await;
+        reply(
+            &mut peer,
+            3,
+            0,
+            &[&job_row(), &data_with_width(1, 0xf2, 1, 1, 60), &API_OK],
+        )
+        .await;
+        close(&mut peer, 4, &API_OK).await;
+    };
+    let (result, ()) = tokio::join!(
+        client.list_jobs(JobQuery::Current, ListOptions::default()),
+        host
+    );
+    assert!(
+        matches!(result.completion, ListCompletion::Complete),
+        "{result:?}"
+    );
+    assert!(matches!(result.cleanup, ListCleanup::Acknowledged));
+    assert_eq!(result.entries.len(), 1);
+    assert_eq!(result.entries[0].number.expose(), "001234");
+    assert!(!client.is_closed());
+}
+
+#[tokio::test]
+async fn current_job_closes_without_fetching_when_scope_or_definition_is_wrong() {
+    for (mode, total, def, expected_failure_correlation) in [
+        (0, 0, [0; 4], 2),
+        (0, 2, [0; 4], 2),
+        (1, 2, [0; 4], 3),
+        (0, 1, [0, 0, 0, 1], 2),
+    ] {
+        let (mut client, mut peer) = ready_fixture().await;
+        let host = async {
+            anchor_request(&mut peer).await;
+            reply(&mut peer, 1, 0, &[&job_anchor_receiver(), &API_OK]).await;
+            job_open(&mut peer, 2, &current_job_selection()).await;
+            let info = if mode == 0 {
+                data_with_width(total, 0xf2, 0, 0, 60)
+            } else {
+                data_with_width(0, 0xf1, 0, 0, 0)
+            };
+            reply(&mut peer, 2, 0, &[&def, &info, &API_OK]).await;
+            if mode == 1 {
+                get_with_width(&mut peer, 3, 0, 0, 60).await;
+                reply(
+                    &mut peer,
+                    3,
+                    0,
+                    &[&data_with_width(total, 0xf2, 0, 0, 60), &API_OK],
+                )
+                .await;
+            }
+            close(&mut peer, expected_failure_correlation + 1, &API_OK).await;
+        };
+        let (result, ()) = tokio::join!(
+            client.list_jobs(JobQuery::Current, ListOptions::default()),
+            host
+        );
+        assert!(matches!(result.completion, ListCompletion::Failed(ref f)
+            if matches!(f.kind(), ListFailureKind::InvalidResponse(_)) &&
+                f.reply().is_some_and(|reply| reply.header().correlation() == expected_failure_correlation)));
+        assert!(matches!(result.cleanup, ListCleanup::Acknowledged));
+        assert!(result.entries.is_empty());
+        assert!(!client.is_closed());
+    }
+}
+
+#[tokio::test]
+async fn current_job_rejects_mismatched_row_identity_and_closes_the_verified_list() {
+    let (mut client, mut peer) = ready_fixture().await;
+    let host = async {
+        anchor_request(&mut peer).await;
+        reply(&mut peer, 1, 0, &[&job_anchor_receiver(), &API_OK]).await;
+        job_open(&mut peer, 2, &current_job_selection()).await;
+        reply(
+            &mut peer,
+            2,
+            0,
+            &[&[0; 4], &data_with_width(1, 0xf2, 0, 0, 60), &API_OK],
+        )
+        .await;
+        get_with_width(&mut peer, 3, 1, 1, 60).await;
+        let mut wrong = job_row();
+        wrong[25] = 0xf5;
+        reply(
+            &mut peer,
+            3,
+            0,
+            &[&wrong, &data_with_width(1, 0xf2, 1, 1, 60), &API_OK],
+        )
+        .await;
+        close(&mut peer, 4, &API_OK).await;
+    };
+    let (result, ()) = tokio::join!(
+        client.list_jobs(JobQuery::Current, ListOptions::default()),
+        host
+    );
+    assert!(matches!(result.completion, ListCompletion::Failed(ref f)
+        if matches!(f.kind(), ListFailureKind::InvalidResponse(_))));
+    assert!(result.entries.is_empty());
+    assert!(matches!(result.cleanup, ListCleanup::Acknowledged));
+    assert!(!client.is_closed());
+}
+
+#[tokio::test]
+async fn malformed_current_job_anchor_does_not_open_broad_list_or_mark_cleanup_unknown() {
+    for (available, delivery) in [
+        (10_i32, Delivery::ReplyReceived),
+        (86, Delivery::PossiblySent),
+    ] {
+        let (mut client, mut peer) = ready_fixture().await;
+        let host = async move {
+            anchor_request(&mut peer).await;
+            if delivery == Delivery::ReplyReceived {
+                let mut anchor = job_anchor_receiver();
+                anchor[4..8].copy_from_slice(&available.to_be_bytes());
+                reply(&mut peer, 1, 0, &[&anchor, &API_OK]).await;
+            }
+            peer
+        };
+        let (result, mut peer) = tokio::join!(
+            client.list_jobs(JobQuery::Current, ListOptions::default()),
+            async {
+                let mut peer = host.await;
+                if delivery == Delivery::PossiblySent {
+                    peer.shutdown().await.unwrap();
+                }
+                peer
+            }
+        );
+        assert!(
+            matches!(result.completion, ListCompletion::Failed(ref f) if f.delivery() == delivery)
+        );
+        assert!(result.entries.is_empty());
+        assert!(matches!(result.cleanup, ListCleanup::NoList));
+        assert_eq!(client.is_closed(), delivery == Delivery::PossiblySent);
+        drop(client);
+        peer_closed(&mut peer).await;
+    }
+}
+
+#[tokio::test]
+async fn explicit_job_filter_uses_qualified_selection_and_returns_unavailable_identity() {
+    let (mut client, mut peer) = ready_fixture().await;
+    let host = async {
+        let mut selected = ebcdic("TCP*", 10);
+        selected.extend_from_slice(&ebcdic("TESTUSER", 10));
+        selected.extend_from_slice(&ebcdic("001234", 6));
+        selected.extend_from_slice(&ebcdic("B", 1));
+        selected.resize(108, 0);
+        job_open(&mut peer, 1, &selected).await;
+        reply(
+            &mut peer,
+            1,
+            0,
+            &[&[0; 4], &data_with_width(1, 0xf2, 0, 0, 60), &API_OK],
+        )
+        .await;
+        get_with_width(&mut peer, 2, 1, 1, 60).await;
+        let mut row = job_row();
+        row[42..54].fill(0x40);
+        row[56] = 0xd3;
+        reply(
+            &mut peer,
+            2,
+            0,
+            &[&row, &data_with_width(1, 0xf2, 1, 1, 60), &API_OK],
+        )
+        .await;
+        close(&mut peer, 3, &API_OK).await;
+    };
+    let query = JobQuery::Matching(JobFilter {
+        name: NameSelection::Prefix(ObjectName::new("TCP").unwrap()),
+        user: NameSelection::Exact(ObjectName::new("TESTUSER").unwrap()),
+        number: Some(JobNumber::new("001234").unwrap()),
+        job_type: Some(JobType::Batch),
+    });
+    let (result, ()) = tokio::join!(client.list_jobs(query, ListOptions::default()), host);
+    assert!(
+        matches!(result.completion, ListCompletion::Complete),
+        "{result:?}"
+    );
+    assert!(matches!(result.cleanup, ListCleanup::Acknowledged));
+    assert_eq!(result.entries.len(), 1);
+    assert_eq!(result.entries[0].name.expose(), "TCPJOB");
+    assert_eq!(result.entries[0].information, JobInformation::Unavailable);
     assert!(!client.is_closed());
 }

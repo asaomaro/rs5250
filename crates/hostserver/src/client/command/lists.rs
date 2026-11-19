@@ -4,7 +4,9 @@ use super::{
     OperationGuard, P, Phase, PreparedRequest, ProgramError, ProgramLimits, ReplyDisposition,
     Resource, wire,
 };
-use crate::lists::{ListOptions, ObjectEntry, ObjectQuery, UserEntry, UserQuery, wire as qgy};
+use crate::lists::{
+    JobEntry, JobQuery, ListOptions, ObjectEntry, ObjectQuery, UserEntry, UserQuery, wire as qgy,
+};
 use std::{fmt, time::Duration};
 use ts5250_ebcdic::strict::StrictCodec;
 
@@ -91,6 +93,15 @@ pub struct ListResult<T> {
     pub entries: Vec<T>,
     pub completion: ListCompletion,
     pub cleanup: ListCleanup,
+}
+impl<T> ListResult<T> {
+    fn without_list(failure: ListFailure) -> Self {
+        Self {
+            entries: Vec::new(),
+            completion: ListCompletion::Failed(failure),
+            cleanup: ListCleanup::NoList,
+        }
+    }
 }
 impl<T> fmt::Debug for ListResult<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -179,6 +190,46 @@ impl CommandClient {
         .await
     }
 
+    /// List selected jobs, or resolve the current job and require a one-row exact identity match.
+    pub async fn list_jobs(
+        &mut self,
+        query: JobQuery,
+        options: ListOptions,
+    ) -> ListResult<JobEntry> {
+        match query {
+            JobQuery::Matching(filter) => {
+                self.query_list(
+                    options,
+                    qgy::JOB_LEN,
+                    |codec| qgy::open_matching_jobs(codec, &filter),
+                    |codec, row| qgy::job(codec, row, None),
+                )
+                .await
+            }
+            JobQuery::Current => self.list_current_job(options).await,
+        }
+    }
+
+    async fn list_current_job(&mut self, options: ListOptions) -> ListResult<JobEntry> {
+        let (mut operation, codec, request) = match self.begin_list(qgy::current_job) {
+            Ok(parts) => parts,
+            Err(error) => return ListResult::without_list(ListFailure::operation(error)),
+        };
+        let anchor = match operation.current_job(codec, request).await {
+            Ok(anchor) => anchor,
+            Err(failure) => return operation.finish_without_list(failure),
+        };
+        let open = match qgy::open_current_job(codec, &anchor) {
+            Ok(request) => request,
+            Err(error) => return operation.finish_without_list(input_failure(error)),
+        };
+        operation
+            .collect(open, qgy::JOB_LEN, options, true, |row| {
+                qgy::job(codec, row, Some(&anchor))
+            })
+            .await
+    }
+
     async fn query_list<T>(
         &mut self,
         options: ListOptions,
@@ -189,14 +240,10 @@ impl CommandClient {
         match self.begin_list(build) {
             Ok((operation, codec, open)) => {
                 operation
-                    .collect(open, width, options, |row| decode(codec, row))
+                    .collect(open, width, options, false, |row| decode(codec, row))
                     .await
             }
-            Err(error) => ListResult {
-                entries: Vec::new(),
-                completion: ListCompletion::Failed(ListFailure::operation(error)),
-                cleanup: ListCleanup::NoList,
-            },
+            Err(error) => ListResult::without_list(ListFailure::operation(error)),
         }
     }
 
@@ -230,17 +277,50 @@ impl CommandClient {
 }
 
 impl ListOperation<'_> {
+    async fn current_job(
+        &mut self,
+        codec: StrictCodec,
+        request: qgy::Request,
+    ) -> Result<qgy::CurrentJob, ListFailure> {
+        let error_arg = request.error_arg;
+        let received = self.send(request, false).await?;
+        let anchor = (|| {
+            received.check_api(error_arg)?;
+            received.check_budget()?;
+            qgy::job_anchor(codec, &received.reply).map_err(ListFailureKind::InvalidResponse)
+        })();
+        let anchor = anchor.map_err(|kind| received.failure(kind))?;
+        self.deadline
+            .check(PHASE, Delivery::ReplyReceived)
+            .map_err(|error| ListFailure::operation(error.into()))?;
+        Ok(anchor)
+    }
+
+    fn finish_without_list<T>(self, failure: ListFailure) -> ListResult<T> {
+        // QUSRJOBI can have a terminal failure without ever creating a QGY resource.
+        if self.healthy {
+            let _ = self
+                .guard
+                .finish_with_delivery(self.deadline, PHASE, failure.delivery());
+        }
+        ListResult::without_list(failure)
+    }
+
     async fn collect<T>(
         mut self,
         open: qgy::Request,
         width: usize,
         options: ListOptions,
+        require_single: bool,
         decode: impl Fn(&[u8]) -> crate::program::error::Result<T>,
     ) -> ListResult<T> {
         let mut entries = Vec::new();
         let mut handle = None;
-        let completion = match self.open(open, width, &mut handle).await {
-            Ok(info) => self.read(info, width, options, &decode, &mut entries).await,
+        let completion = match self.open(open, width, require_single, &mut handle).await {
+            Ok(info) => {
+                self.read(info, width, options, require_single, &decode, &mut entries)
+                    .await
+            }
             Err(error) => Err(error),
         };
         let mut completion = match completion {
@@ -279,9 +359,11 @@ impl ListOperation<'_> {
         &mut self,
         request: qgy::Request,
         width: usize,
+        require_single: bool,
         handle: &mut Option<qgy::Handle>,
     ) -> Result<qgy::Info, ListFailure> {
         let info_arg = request.info_arg.expect("open information");
+        let definition_arg = request.definition_arg;
         let error_arg = request.error_arg;
         let received = self.send(request, false).await?;
         match (|| {
@@ -291,9 +373,11 @@ impl ListOperation<'_> {
                 .map_err(ListFailureKind::InvalidResponse)?;
             // The handle is usable for cleanup even if the cumulative ceiling was just crossed.
             *handle = Some(info.handle);
-            if !matches!(info.status, 0xf0..=0xf2) {
-                return Err(ListFailureKind::InvalidResponse(P::InvalidRecord.into()));
+            if let Some(index) = definition_arg {
+                qgy::zero_definition(&received.reply, index)
+                    .map_err(ListFailureKind::InvalidResponse)?;
             }
+            check_status_scope(&info, require_single)?;
             received.check_budget()?;
             Ok(info)
         })() {
@@ -306,6 +390,7 @@ impl ListOperation<'_> {
         &mut self,
         mut info: qgy::Info,
         width: usize,
+        require_single: bool,
     ) -> Result<qgy::Info, ListFailure> {
         for attempt in 1..=MAX_STATUS_CALLS {
             if !matches!(info.status, 0xf0 | 0xf1) {
@@ -323,9 +408,10 @@ impl ListOperation<'_> {
                 let next = received.info(info_arg)?;
                 next.meta_only(width)
                     .map_err(ListFailureKind::InvalidResponse)?;
-                if next.handle != info.handle || !matches!(next.status, 0xf0..=0xf2) {
+                if next.handle != info.handle {
                     return Err(ListFailureKind::InvalidResponse(P::InvalidRecord.into()));
                 }
+                check_status_scope(&next, require_single)?;
                 if attempt == MAX_STATUS_CALLS && next.status != 0xf2 {
                     return Err(ListFailureKind::WorkLimit);
                 }
@@ -341,10 +427,11 @@ impl ListOperation<'_> {
         info: qgy::Info,
         width: usize,
         options: ListOptions,
+        require_single: bool,
         decode: &impl Fn(&[u8]) -> crate::program::error::Result<T>,
         entries: &mut Vec<T>,
     ) -> Result<ListCompletion, ListFailure> {
-        let baseline = self.settled(info, width).await?;
+        let baseline = self.settled(info, width, require_single).await?;
         let target = baseline.total.min(options.max_entries());
         entries
             .try_reserve_exact(target)
@@ -460,6 +547,15 @@ impl ListOperation<'_> {
             within_budget,
         })
     }
+}
+
+fn check_status_scope(info: &qgy::Info, require_single: bool) -> Result<(), ListFailureKind> {
+    if !matches!(info.status, 0xf0..=0xf2)
+        || require_single && info.status == 0xf2 && info.total != 1
+    {
+        return Err(ListFailureKind::InvalidResponse(P::InvalidRecord.into()));
+    }
+    Ok(())
 }
 
 fn input_failure(error: ProgramError) -> ListFailure {

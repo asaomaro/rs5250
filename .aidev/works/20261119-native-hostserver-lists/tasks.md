@@ -18,11 +18,12 @@
       AC: AC1, AC2, AC3, AC4
       検証: 選択とグループ、228バイトと説明・グループ配列、件数0・16・範囲外、通常のQGYGETと閉鎖、両OSの公開入口
       結果: Linux／Windowsネイティブ各887件、失敗・無視0。AUTU0250の追加3件と独立点検（指摘0件）が通過。
-- [ ] T3: ジョブ一覧を追加して、現在のジョブを同じ会話で確認する
+- [x] T3: ジョブ一覧を追加して、現在のジョブを同じ会話で確認する
       対象: crates/hostserver/src/listsのジョブ条件とOLJB0200、client/command/lists.rs、対象package内の合成試験。D1・D3・F5
       依存: T1, T2
       AC: AC1, AC2, AC3, AC4
       検証: 108と60バイト、選択と現在ジョブの26バイト、範囲超過で明細を取らず閉鎖、返却の同一性と利用不能状態、両OSの公開入口
+      結果: Linux／Windowsネイティブ各893件、失敗・無視0。現在ジョブの26バイト照合を含む追加6件と独立点検（指摘0件）が通過。
 - [ ] T4: Node.js無しの検証と安全実機・スプールへの引き継ぎを整備する
       対象: crates/hostserver/examples、scripts、docs/referenceの公開手順、当workの証跡。D4・F6
       依存: T1, T2, T3

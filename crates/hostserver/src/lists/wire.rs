@@ -1,7 +1,7 @@
 //! QGY fixed requests and responses from ACS ListUtilities / ObjectList (lists research F1–F3, F8).
 use super::{
-    Membership, NameSelection, ObjectEntry, ObjectLibraries, ObjectQuery, ProfileKind, UserEntry,
-    UserQuery, UserSelection,
+    JobEntry, JobFilter, JobInformation, JobNumber, JobStatus, JobType, Membership, NameSelection,
+    ObjectEntry, ObjectLibraries, ObjectQuery, ProfileKind, UserEntry, UserQuery, UserSelection,
 };
 use crate::{
     program::{
@@ -20,6 +20,9 @@ pub(crate) const INFO_LEN: usize = 80;
 const ERROR_LEN: usize = 8;
 pub(crate) const OBJECT_LEN: usize = 36;
 pub(crate) const USER_LEN: usize = 228;
+pub(crate) const JOB_LEN: usize = 60;
+const JOB_SELECTION_LEN: usize = 108;
+const CURRENT_JOB_RECEIVER_LEN: usize = 128;
 
 /// The handle is intentionally opaque and is owned only by the current Command operation.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -84,6 +87,7 @@ pub(crate) struct Request {
     pub args: Vec<Parameter>,
     pub info_arg: Option<usize>,
     pub error_arg: usize,
+    pub definition_arg: Option<usize>,
 }
 fn request(
     program: &str,
@@ -99,6 +103,7 @@ fn request(
         args,
         info_arg,
         error_arg,
+        definition_arg: None,
     })
 }
 fn input(bytes: impl Into<Vec<u8>>) -> Parameter {
@@ -206,6 +211,95 @@ pub(crate) fn open_users(codec: StrictCodec, query: &UserQuery) -> Result<Reques
         Some(2),
         7,
     )
+}
+
+/// Use the same connection's QUSRJOBI tuple before issuing a scoped OLJS0200 (F5).
+pub(crate) fn current_job(codec: StrictCodec) -> Result<Request> {
+    request(
+        "QUSRJOBI",
+        vec![
+            Parameter::output(CURRENT_JOB_RECEIVER_LEN)?,
+            number(CURRENT_JOB_RECEIVER_LEN as i32),
+            input(fixed::<8>(codec, "JOBI0100")?),
+            input(fixed::<26>(codec, "*")?),
+            input(fixed::<16>(codec, "")?),
+            error_parameter()?,
+        ],
+        None,
+        5,
+    )
+}
+
+pub(crate) struct CurrentJob(Zeroizing<[u8; 26]>);
+
+pub(crate) fn job_anchor(codec: StrictCodec, reply: &CallReply) -> Result<CurrentJob> {
+    let receiver = output(reply, 0)?;
+    let actual = receiver.actual_len().ok_or(E::InvalidRecord)?;
+    if !(34..=CURRENT_JOB_RECEIVER_LEN).contains(&actual) {
+        return Err(E::InvalidRecord.into());
+    }
+    let mut prefix = Zeroizing::new([0; 34]);
+    receiver.copy_range_into(0..34, &mut *prefix)?;
+    let returned = nonnegative(&*prefix, 0)?;
+    let available = nonnegative(&*prefix, 4)?;
+    if !(34..=actual).contains(&returned) || available < returned {
+        return Err(E::InvalidRecord.into());
+    }
+    job_identity(codec, &prefix[8..])?;
+    let mut identity = Zeroizing::new([0; 26]);
+    identity.copy_from_slice(&prefix[8..]);
+    Ok(CurrentJob(identity))
+}
+
+pub(crate) fn open_matching_jobs(codec: StrictCodec, filter: &JobFilter) -> Result<Request> {
+    let mut record = [0; JOB_SELECTION_LEN];
+    record[..10].copy_from_slice(&selection(codec, &filter.name)?);
+    record[10..20].copy_from_slice(&selection(codec, &filter.user)?);
+    let number = filter.number.as_ref().map_or("*ALL", JobNumber::expose);
+    record[20..26].copy_from_slice(&fixed::<6>(codec, number)?);
+    record[26] = fixed::<1>(codec, filter.job_type.map_or("*", JobType::wire_code))?[0];
+    open_jobs(codec, record)
+}
+
+pub(crate) fn open_current_job(codec: StrictCodec, anchor: &CurrentJob) -> Result<Request> {
+    let mut record = [0; JOB_SELECTION_LEN];
+    record[..26].copy_from_slice(&*anchor.0);
+    record[26] = 0x5c;
+    open_jobs(codec, record)
+}
+
+fn open_jobs(codec: StrictCodec, selection: [u8; JOB_SELECTION_LEN]) -> Result<Request> {
+    // ACS JobList requests the four-byte definition count even with no extra keys (F5).
+    let mut request = request(
+        "QGYOLJOB",
+        vec![
+            input([]),
+            number(0),
+            input(fixed::<8>(codec, "OLJB0200")?),
+            Parameter::output(4)?,
+            number(4),
+            Parameter::output(INFO_LEN)?,
+            number(-1),
+            number(0),
+            input(selection),
+            number(JOB_SELECTION_LEN as i32),
+            number(0),
+            input([]),
+            error_parameter()?,
+            input(fixed::<8>(codec, "OLJS0200")?),
+        ],
+        Some(5),
+        12,
+    )?;
+    request.definition_arg = Some(3);
+    Ok(request)
+}
+
+pub(crate) fn zero_definition(reply: &CallReply, index: usize) -> Result<()> {
+    if fixed_output::<4>(reply, index)? != [0; 4] {
+        return Err(E::InvalidRecord.into());
+    }
+    Ok(())
 }
 
 pub(crate) fn get(handle: Handle, width: usize, count: usize, first: usize) -> Result<Request> {
@@ -369,5 +463,75 @@ pub(crate) fn user(codec: StrictCodec, row: &[u8]) -> Result<UserEntry> {
         has_members,
         description: description(codec, &row[12..62])?,
         groups,
+    })
+}
+
+fn job_identity(
+    codec: StrictCodec,
+    identity: &[u8],
+) -> Result<(ObjectName, ObjectName, JobNumber)> {
+    let mut number = Zeroizing::new([0; 6]);
+    let len = codec
+        .decode_into(&identity[20..26], &mut *number)
+        .map_err(text_error)?;
+    let text = std::str::from_utf8(&number[..len]).map_err(|_| E::InvalidText)?;
+    Ok((
+        name(codec, &identity[..10])?,
+        name(codec, &identity[10..20])?,
+        JobNumber::new(text)?,
+    ))
+}
+
+fn letter(codec: StrictCodec, byte: u8) -> Result<Option<u8>> {
+    if byte == 0x40 {
+        return Ok(None);
+    }
+    let mut output = [0; 1];
+    if codec
+        .decode_into(&[byte], &mut output)
+        .map_err(text_error)?
+        != 1
+        || !output[0].is_ascii_uppercase()
+    {
+        return Err(E::InvalidRecord.into());
+    }
+    Ok(Some(output[0]))
+}
+
+pub(crate) fn job(codec: StrictCodec, row: &[u8], anchor: Option<&CurrentJob>) -> Result<JobEntry> {
+    if row.len() != JOB_LEN || anchor.is_some_and(|a| row[..26] != *a.0) {
+        return Err(E::InvalidRecord.into());
+    }
+    let (name, user, number) = job_identity(codec, &row[..26])?;
+    let information = match row[56] {
+        0xd3 => JobInformation::Unavailable,
+        0x40 => {
+            let mut status = [0; 10];
+            let len = codec
+                .decode_into(&row[42..52], &mut status)
+                .map_err(text_error)?;
+            let status = std::str::from_utf8(&status[..len]).map_err(|_| E::InvalidText)?;
+            let status = match status.trim_end_matches(' ') {
+                "*ACTIVE" => Some(JobStatus::Active),
+                "*JOBQ" => Some(JobStatus::JobQueue),
+                "*OUTQ" => Some(JobStatus::OutputQueue),
+                "" => None,
+                _ => return Err(E::InvalidRecord.into()),
+            };
+            JobInformation::Available {
+                status,
+                job_type: letter(codec, row[52])?
+                    .map(JobType::from_code)
+                    .transpose()?,
+                subtype: letter(codec, row[53])?.map(char::from),
+            }
+        }
+        _ => return Err(E::InvalidRecord.into()),
+    };
+    Ok(JobEntry {
+        name,
+        user,
+        number,
+        information,
     })
 }
