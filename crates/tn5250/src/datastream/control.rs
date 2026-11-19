@@ -198,10 +198,12 @@ fn reset_mdt(frame: &mut Frame, all: bool, ledger: &mut Ledger) -> Result<(), Di
     }
     Ok(())
 }
+
 /// Erasing sets metadata MDT, but only a false-to-true transition repairs the physical bit for start>0.
 fn erase_fields(
     frame: &mut Frame,
     only_mdt: bool,
+    ccsid: u32,
     ledger: &mut Ledger,
 ) -> Result<(), DisplayError> {
     for id in 0..frame.fields.len() {
@@ -210,7 +212,7 @@ fn erase_fields(
             && !frame.fields[id].spec.ffw.bypass()
             && (!only_mdt || frame.fields[id].spec.ffw.modified())
         {
-            erase_one(frame, id, true, ledger)?;
+            erase_one(frame, id, true, ccsid, ledger)?;
         }
     }
     Ok(())
@@ -220,6 +222,7 @@ pub(super) fn erase_one(
     frame: &mut Frame,
     id: usize,
     modified: bool,
+    ccsid: u32,
     ledger: &mut Ledger,
 ) -> Result<(), DisplayError> {
     use crate::screen::field::{ContinuedSegment, DbcsType};
@@ -243,11 +246,13 @@ pub(super) fn erase_one(
         return Ok(());
     }
 
+    // ACS eraseField_Work clears later DBCS roles only for DBCS sessions (continued-format F17).
+    let keep_tail_dbcs = keep_dbcs || !crate::terminal_type::is_dbcs_ccsid(ccsid);
     let chain = super::continued::chain(&frame.fields, id, ledger)?;
     for next in id + 1..chain.end {
         ledger.screen.charge(R::Work, 1)?;
         if frame.fields[next].spec.continued != ContinuedSegment::None {
-            erase_segment(frame, next, shifted, keep_dbcs, true, ledger)?;
+            erase_segment(frame, next, shifted, keep_tail_dbcs, true, ledger)?;
         }
     }
     if modified {
@@ -314,24 +319,29 @@ pub(super) fn blank() -> PhysicalCell {
     }
 }
 /// WCC1's group semantics intentionally differ from initKeyboard's broader state reset.
-pub(super) fn wcc1(frame: &mut Frame, byte: u8, ledger: &mut Ledger) -> Result<(), DisplayError> {
+pub(super) fn wcc1(
+    frame: &mut Frame,
+    byte: u8,
+    ccsid: u32,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
     frame.controls.keyboard_changed = true;
     match byte >> 5 {
         0 => frame.controls.keyboard_changed = false,
         1 => (),
         2 => reset_mdt(frame, false, ledger)?,
         3 => reset_mdt(frame, true, ledger)?,
-        4 => erase_fields(frame, true, ledger)?,
+        4 => erase_fields(frame, true, ccsid, ledger)?,
         5 => {
-            erase_fields(frame, false, ledger)?;
+            erase_fields(frame, false, ccsid, ledger)?;
             reset_mdt(frame, false, ledger)?;
         }
         6 => {
-            erase_fields(frame, true, ledger)?;
+            erase_fields(frame, true, ccsid, ledger)?;
             reset_mdt(frame, false, ledger)?;
         }
         _ => {
-            erase_fields(frame, false, ledger)?;
+            erase_fields(frame, false, ccsid, ledger)?;
             reset_mdt(frame, true, ledger)?;
         }
     }
@@ -759,4 +769,119 @@ fn write_error(
         effects.defer_sense(sense);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod continued_tests {
+    use super::*;
+    use crate::{
+        datastream::{DisplayState, frame::DbcsRole, frame::UnicodeRole},
+        protocol::gds::{RecordOptions, build_record},
+    };
+
+    #[test]
+    fn continued_erase_preserves_sbcs_session_tail_roles() {
+        for ccsid in [37, 939] {
+            for (alternate, row, col, clear) in [
+                (ScreenSize::Size24x80, 5, 10, &[4, 0x40][..]),
+                (ScreenSize::Size27x132, 7, 15, &[4, 0x20, 0][..]),
+            ] {
+                for host_write in [false, true] {
+                    let mut state = DisplayState::new(
+                        DisplayConfig { ccsid, alternate },
+                        DisplayLimits::default(),
+                    )
+                    .unwrap();
+                    let apply = |state: &mut DisplayState, body: &[u8]| {
+                        let wire = build_record(2, body, RecordOptions::default()).unwrap();
+                        state.apply_record(&wire).unwrap();
+                    };
+                    let mut body = [clear, &[4, 0x11, 0, 0]].concat();
+                    for (r, role, ffw, text) in [(row, 1, 8, 0xc1), (row + 2, 2, 0, 0xc3)] {
+                        body.extend_from_slice(&[
+                            0x11,
+                            r,
+                            col - 1,
+                            0x1d,
+                            0x40 | ffw,
+                            0,
+                            0x86,
+                            role,
+                            0x20,
+                            0,
+                            8,
+                            text,
+                            text + 1,
+                        ]);
+                    }
+                    for r in [row, row + 2] {
+                        body.extend_from_slice(&[
+                            0x11,
+                            r,
+                            col + 2,
+                            0x15,
+                            0,
+                            10,
+                            0xd9,
+                            0x54,
+                            0x40,
+                            0,
+                            0x04,
+                            0xb0,
+                            0x30,
+                            0x42,
+                        ]);
+                    }
+                    apply(&mut state, &body);
+                    let geometry = state.frame.geometry;
+                    let at = |r| {
+                        geometry
+                            .position(usize::from(r - 1), usize::from(col + 1))
+                            .unwrap()
+                    };
+                    let head = at(row);
+                    let tail = at(row + 2);
+                    assert!(state.frame.cells[head].dbcs == DbcsRole::Lead);
+                    assert!(state.frame.cells[tail].dbcs == DbcsRole::Lead);
+                    if host_write {
+                        apply(
+                            &mut state,
+                            &[
+                                4, 0x11, 0, 0, 0x11, row, col, 0x15, 0, 7, 0xd9, 0x54, 0x80, 0,
+                                0xe7,
+                            ],
+                        );
+                    } else {
+                        apply(&mut state, &[4, 0x11, 0x80, 0]);
+                    }
+                    let head_role = if ccsid == 37 && host_write {
+                        DbcsRole::Lead
+                    } else {
+                        DbcsRole::None
+                    };
+                    assert!(
+                        state.frame.cells[head].dbcs == head_role,
+                        "head, CCSID {ccsid}, {alternate:?}, D9/54 {host_write}"
+                    );
+                    let tail_roles = if ccsid == 37 {
+                        [DbcsRole::Lead, DbcsRole::Trail]
+                    } else {
+                        [DbcsRole::None, DbcsRole::None]
+                    };
+                    for (cell, (dbcs, unicode)) in state.frame.cells[tail..tail + 2].iter().zip(
+                        tail_roles
+                            .into_iter()
+                            .zip([UnicodeRole::Lead, UnicodeRole::Trail]),
+                    ) {
+                        assert_eq!(cell.host, 0);
+                        assert!(
+                            cell.dbcs == dbcs,
+                            "CCSID {ccsid}, {alternate:?}, D9/54 {host_write}"
+                        );
+                        assert!(cell.unicode == Some(unicode));
+                    }
+                }
+            }
+        }
+    }
 }

@@ -168,7 +168,7 @@ pub(super) fn wtd(
     wcc: (u8, u8),
     aux: &mut super::transaction::Aux,
 ) -> Result<Option<u32>, DisplayError> {
-    super::control::wcc1(frame, wcc.0, ledger)?;
+    super::control::wcc1(frame, wcc.0, ccsid, ledger)?;
     frame.controls.write_address = 0;
     frame.controls.row1_col0 = false;
     let sense = orders(reader, frame, limits, ledger, ccsid, false, aux)?;

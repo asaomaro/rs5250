@@ -82,7 +82,7 @@ fn write_ebcdic(
         if super::field::host_byte_capacity(spec).is_none_or(|capacity| data.len() > capacity) {
             return Ok(Some(WRITE_DATA_LENGTH));
         }
-        super::control::erase_one(frame, id, false, ledger)?;
+        super::control::erase_one(frame, id, false, ccsid, ledger)?;
         write::host_bytes(frame, data, ledger, ccsid, offset)?;
         return Ok(None);
     }

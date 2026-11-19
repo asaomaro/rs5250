@@ -25,3 +25,8 @@
       依存: T4
       AC: AC1, AC2, AC3, AC4, AC5
       検証: 受信・書き込み・READ・復帰・Node.jsなし、合成と実機範囲、キー入力と語送りの残作業
+- [x] T6: WCC・D9/54でSBCSセッションの後続区間のDBCSロールを保持する
+      対象: datastreamのcontrol、write、structured、text、continued/write
+      依存: T1, T2, T3
+      AC: AC3, AC4
+      検証: Unicode幅広文字とTD、37・939、両寸法、先頭と後続の物理plane、WCCとD9/54

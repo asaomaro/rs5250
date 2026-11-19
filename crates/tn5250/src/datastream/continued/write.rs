@@ -144,7 +144,13 @@ pub(in crate::datastream) fn ebcdic(
     let mut scratch = Vec::with_capacity(scratch_width);
     let sba = frame.controls.write_address;
     let default = frame.controls.row1_col0;
-    control::erase_one(frame, id, frame.fields[id].spec.ffw.modified(), ledger)?;
+    control::erase_one(
+        frame,
+        id,
+        frame.fields[id].spec.ffw.modified(),
+        ccsid,
+        ledger,
+    )?;
     for chunk in plan {
         chunk.write(frame, &mut scratch, ledger, ccsid, offset)?;
     }

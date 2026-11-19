@@ -25,6 +25,8 @@ ACSの acshod2.jar からField5250、FFT5250、DS5250、PS5250、Save5250Net、E
 
 - F16. CFT後の空の未完を保存し、新規ACSセッションへ復帰すると未完種別が戻り、新規先頭は0x10050125。先頭がある未完も新規セッションで末尾を追加できた。この別セッション観測では旧先頭の文字をREADで確認できず、F9の同一セッションを物理面の根拠とした。SysReqでは元の開いたPS表が局所入力表から退避され、通常解除で戻った。SysReq中に閉じた別表をネット復帰し解除すると、PSは古い開いた表、DSは復帰した閉じた表を保持した。READはDS側のSBAで、セルは退避から戻ったPSのものだった。両CCSID・寸法・別SBAの32ケースを記録した（acs-continued-snapshots.json）。
 
+- F17. 正式レビューR1の再測定で、頭と末尾の途中にD9/54 Unicodeの幅広文字または透過データのSO・DBCS・SIを置いた。WCC 0x80と頭への短いD9/54 EBCDICの両方で、後続のHost・Textは消えた。CCSID 37のFull Unicodeは後続のDBCSPlaneを保ち、939は消した。37の頭ではWCCで消え、短いD9/54の翻訳ではUnicodeマーカーが残る場合だけDBCSロールが戻った。両画面寸法の64点を記録した（verification/acs-continued-erase-planes.json）。
+
 ## Rustの入口
 
 - SFのFCWと定義はdatastream/field.rs::start_field、静的形はscreen/field.rs::FieldSpec。現役のFormatTableはdatastream/frame.rs、SysReqの所有はdatastream/transaction.rsとinput/sysreq.rs。

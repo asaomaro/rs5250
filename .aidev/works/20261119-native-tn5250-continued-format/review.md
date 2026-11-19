@@ -36,3 +36,21 @@ CHECK: ok
 FINDINGS: 0
 
 公開TCPのSBAとREAD、再生の両端、利用文書と親タスクの追跡を独立点検した。
+
+### タスク横断点検
+
+CHECK: ok
+FINDINGS: 0
+
+登録順と所有、READとD9/54の容量、WCC・保存・復帰の原子性、公開TCPと再生を横断点検した。
+
+## 正式レビュー R1
+
+- [must] CCSID 37で続く区間のDBCSロールをWCCとD9/54が落とす。ACSのFull UnicodeとCCSID 939の差を両画面寸法で再現した — 根拠: datastream/control.rs の erase_segment、ACS PS5250.eraseField_Work [conv:measurement-sanity]
+
+### T6 R1 タスク点検
+
+CHECK: ok
+FINDINGS: 0
+
+WCCとD9/54の消去入口、先頭と後続の違い、既存の欄種、両OSの回帰範囲を独立点検した。

@@ -318,7 +318,7 @@ pub(super) fn write_unicode(
             return Ok(Some(WRITE_DATA_LENGTH));
         }
         if start == spec.start {
-            super::control::erase_one(frame, id, false, ledger)?;
+            super::control::erase_one(frame, id, false, ccsid, ledger)?;
         }
     }
     for &pair in units {
