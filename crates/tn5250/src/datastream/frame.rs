@@ -209,6 +209,39 @@ impl Frame {
         ledger.set_grid(self.grid_bytes());
     }
 
+    pub(super) fn clear_grid_view(&mut self, ledger: &mut Ledger) {
+        self.visible_grid = Some(GridPlane::default());
+        ledger.set_grid(self.grid_bytes());
+    }
+
+    /// Recording a visible-area edit leaves the source grid available for the next host record.
+    pub(super) fn erase_grid_view(
+        &mut self,
+        limits: &DisplayLimits,
+        ledger: &mut Ledger,
+        includes: impl Fn(usize) -> bool,
+    ) -> Result<(), DisplayError> {
+        use crate::screen::error::ScreenResource::Work;
+
+        if self.visible_grid().is_empty() {
+            return Ok(());
+        }
+        ledger.screen.charge(
+            Work,
+            limits
+                .screen
+                .checked_product(Work, self.visible_grid().len(), 4)?,
+        )?;
+        self.preserve_grid_view(limits, ledger)?;
+        let visible = self
+            .visible_grid
+            .as_mut()
+            .ok_or(DisplayError::InvalidFrame)?;
+        visible.erase_visible(self.geometry, includes);
+        ledger.set_grid(self.grid_bytes());
+        Ok(())
+    }
+
     /// Partial and full snapshots predate the grid plane (grid design D6).
     pub(super) fn require_snapshot_without_grid(&self) -> Result<(), DisplayError> {
         if self.grid_bytes() != 0 {

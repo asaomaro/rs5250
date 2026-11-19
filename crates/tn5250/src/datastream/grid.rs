@@ -27,7 +27,11 @@ pub(super) fn define(
     if body[0] != 1 {
         return Err(invalid);
     }
-    if body.len() > 7 || body[1] & 0x80 != 0 || body[3] & 0x80 != 0 {
+    let clear_source = body[1] & 0x80 != 0;
+    if clear_source && body[1] != 0x80 {
+        // ACS's explicit initial flag clears the visible plane as well as the pending grid (D2).
+        frame.clear_grid_view(ledger);
+    } else if body.len() > 7 || clear_source || body[3] & 0x80 != 0 {
         frame.preserve_grid_view(limits, ledger)?;
     }
     let mut painter = Painter {
@@ -35,7 +39,7 @@ pub(super) fn define(
         limits,
         ledger,
     };
-    if body[1] & 0x80 != 0 {
+    if clear_source {
         painter.clear_plane();
     }
     if let [_, _, _, _, _, color, style, minors @ ..] = body {
@@ -98,9 +102,13 @@ pub(super) fn clear_rectangle(
         .ledger
         .screen
         .charge(ScreenResource::Work, rows.len() * cols.len())?;
+    let stride = painter.frame.geometry.cols();
+    painter
+        .frame
+        .erase_grid_view(limits, painter.ledger, |index| {
+            rows.contains(&(index / stride)) && cols.contains(&(index % stride))
+        })?;
     if !painter.frame.grid.cells().is_empty() {
-        painter.frame.preserve_grid_view(limits, painter.ledger)?;
-        let stride = painter.frame.geometry.cols();
         for row in rows {
             for col in cols.clone() {
                 painter.frame.grid.clear_cell(row * stride + col);

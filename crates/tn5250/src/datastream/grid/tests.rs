@@ -426,3 +426,79 @@ fn separate_visible_and_source_owners_share_the_existing_retained_limit() {
     assert_eq!(state.frame.grid_bytes(), grid);
     assert_eq!(state.owned_bytes().unwrap(), current);
 }
+
+#[test]
+fn visible_rectangle_removes_coincident_targets_before_the_source_is_recomposed() {
+    use crate::datastream::transaction::Transaction;
+    use GridDirection::*;
+    for (far, near, retained_owner, direction) in [
+        ([7, 1, 0, 4, 5, 1, 0], [7, 0, 0, 5, 5, 1, 0], (3, 4), Bottom),
+        ([7, 3, 0, 5, 4, 0, 1], [7, 2, 0, 5, 5, 0, 1], (4, 3), Right),
+    ] {
+        let mut state = session(ScreenSize::Size24x80);
+        wtd(&mut state, &major(&[&far, &near])).unwrap();
+        let owner = state
+            .frame
+            .geometry
+            .position(retained_owner.0, retained_owner.1)
+            .unwrap();
+        let mut trial = Transaction::begin(&state, 0).unwrap();
+        clear_rectangle(
+            &[1, 0, 0, 5, 5, 1, 1],
+            0,
+            &mut trial.frame,
+            &state.limits,
+            &mut trial.ledger,
+        )
+        .unwrap();
+        assert_eq!(
+            trial.frame.grid.cells()[owner].stroke(direction),
+            Some(DEFAULT)
+        );
+        assert!(trial.frame.visible_grid().is_empty());
+        assert_eq!(trial.frame.grid_view_bytes(), 0);
+        trial.frame.recompose_grid(&mut trial.ledger);
+        assert_eq!(
+            trial.frame.visible_grid()[owner].stroke(direction),
+            Some(DEFAULT)
+        );
+    }
+}
+
+#[test]
+fn grid_reset_flags_distinguish_erasing_the_source_and_erasing_the_visible_plane() {
+    use crate::datastream::transaction::Transaction;
+    let mut state = session(ScreenSize::Size24x80);
+    wtd(&mut state, &major(&[&BOX])).unwrap();
+    for (before, after, visible) in [(0x80, 0, true), (0x81, 0, false), (0, 0x80, true)] {
+        let mut trial = Transaction::begin(&state, 0).unwrap();
+        define(
+            &[1, before, 0, after, 0],
+            0,
+            &mut trial.frame,
+            &state.limits,
+            &mut trial.ledger,
+        )
+        .unwrap();
+        assert!(trial.frame.grid.cells().is_empty());
+        assert_eq!(!trial.frame.visible_grid().is_empty(), visible);
+        trial.frame.recompose_grid(&mut trial.ledger);
+        assert!(trial.frame.visible_grid().is_empty());
+    }
+}
+
+#[test]
+fn visible_edge_coordinates_do_not_move_past_the_terminal_border() {
+    let geometry = Geometry::new(24, 80, &DisplayLimits::default().screen).unwrap();
+    let corners = [
+        (GridDirection::Top, 0, 0),
+        (GridDirection::Bottom, 1919, 1919),
+        (GridDirection::Right, 79, 79),
+        (GridDirection::Right, 78, 79),
+        (GridDirection::Bottom, 79, 159),
+        (GridDirection::Left, 80, 80),
+    ];
+    for (edge, owner, expected) in corners {
+        assert_eq!(edge.displayed_at(owner, geometry), expected);
+    }
+}

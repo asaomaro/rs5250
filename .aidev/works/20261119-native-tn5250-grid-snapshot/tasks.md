@@ -11,7 +11,7 @@
       依存: なし
       AC: AC1, AC3, AC4
       検証: 同寸・異寸、明示空、候補複製と上限、完了受信と単独ローカル、保留テープの完了
-- [ ] T2: セル所有の辺を表示先で選択できるようにし、D9/60・61を両方の面で処理する
+- [x] T2: セル所有の辺を表示先で選択できるようにし、D9/60・61を両方の面で処理する
       対象: `crates/tn5250/src/screen/grid.rs`、`datastream/{grid,frame}.rs`、`datastream/grid/tests.rs`
       依存: T1
       AC: AC1, AC2, AC3, AC4

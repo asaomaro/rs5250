@@ -1,5 +1,7 @@
 //! Grid edges belong to physical cells and are independent of their character and field content.
 
+use super::geometry::Geometry;
+
 /// An edge is relative to its owner cell. Coincident edges can belong to two different cells.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GridDirection {
@@ -7,6 +9,19 @@ pub enum GridDirection {
     Bottom,
     Left,
     Right,
+}
+
+impl GridDirection {
+    pub(crate) const ALL: [Self; 4] = [Self::Top, Self::Bottom, Self::Left, Self::Right];
+
+    /// ACS presents bottom and right strokes at the next cell unless they are already at the outer edge.
+    pub(crate) fn displayed_at(self, owner: usize, geometry: Geometry) -> usize {
+        match self {
+            Self::Bottom if owner < geometry.len() - geometry.cols() => owner + geometry.cols(),
+            Self::Right if !(owner + 1).is_multiple_of(geometry.cols()) => owner + 1,
+            _ => owner,
+        }
+    }
 }
 
 /// The host's effective DDS codes, after inheriting the major field's defaults.
@@ -60,6 +75,20 @@ impl GridPlane {
     pub(crate) fn clear_cell(&mut self, index: usize) {
         let old = std::mem::take(&mut self.cells[index]);
         self.edges -= old.0.iter().flatten().count();
+    }
+
+    /// Clear by presentation location without moving independently owned strokes.
+    pub(crate) fn erase_visible(&mut self, geometry: Geometry, includes: impl Fn(usize) -> bool) {
+        for (index, cell) in self.cells.iter_mut().enumerate() {
+            for direction in GridDirection::ALL {
+                let stroke = &mut cell.0[direction as usize];
+                if stroke.is_some() && includes(direction.displayed_at(index, geometry)) {
+                    *stroke = None;
+                    self.edges -= 1;
+                }
+            }
+        }
+        self.release_if_empty();
     }
 
     pub(crate) fn release_if_empty(&mut self) {

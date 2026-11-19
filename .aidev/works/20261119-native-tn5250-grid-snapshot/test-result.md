@@ -5,3 +5,9 @@
 LinuxとWindowsネイティブでTN5250の `client,printer` と全ターゲットは各35バイナリ・467件が成功しました。別々の二面、明示空、保持予算と候補の原子性、単独ローカル入力と次のホスト受信、保留テープ再開後の表示を確認しました。
 
 ホストレコード完了時の再合成を外した変異で `an_independent_local_input_preserves_visible_grid_until_the_next_host_record` が失敗し、復元後に成功しました。
+
+## T2
+
+Linux・WindowsネイティブのTN5250 `client,printer` と全ターゲットは各35バイナリ・470件が成功しました。表示先が重なる上下・左右の辺、矩形消去直後とホスト完了の後、画面外に回り込まない最後の行と桁、0x60で置き場と可視面を消す条件を確認しました。
+
+矩形で可視面を消す処理を外した変異では `visible_rectangle_removes_coincident_targets_before_the_source_is_recomposed` が失敗し、復元後に成功しました。
