@@ -7,3 +7,7 @@ LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各580
 ## T2
 
 LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各583件が通過した。失敗とignoredは0。LinuxのClippyも通過した。最初の2試験は実装前に継続欄の編集が拒否されて失敗した。実装後にSBCSの連結挿入・Backspace・READ、逆SBAにおける情報保護、末尾の自動完了とAIDを確認した。F11の再SFは局所の符号位置と保護に対する打鍵・Deleteを確認した。
+
+## T3
+
+LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各587件。失敗とignoredは0。LinuxのClippyを通過した。新規4件でOpenの上書き・挿入・削除、SO/SI・デッド桁、最終NULと空白、逆SBA、返送長の範囲外拒否、F12の次区間の保護とカーソルを確認した。最初の2件は継続欄の編集が対応前に拒否され、実装後に通過した。

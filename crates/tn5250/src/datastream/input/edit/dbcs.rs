@@ -1,6 +1,7 @@
 //! ACS PS5250::inputChar/insertChar/processDeleteChar/eraseField/eraseEOF facts, 20261115-native-display-input F61–F69/D30–D31.
 //! Each plan describes only the touched SO/SI neighborhood; unrelated runs are never reserialized.
 use super::*;
+pub(super) mod continued;
 /// Classification is supplied by the measured role predicate, independently of glyph width or host-byte guesses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Position {

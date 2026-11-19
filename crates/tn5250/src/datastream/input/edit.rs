@@ -682,6 +682,9 @@ pub(in crate::datastream) fn character(
     {
         return continued::character(frame, id, end, ch, ccsid, ledger);
     }
+    if field.spec.continued != ContinuedSegment::None && field.spec.dbcs == DbcsType::Open {
+        return dbcs::continued::character(frame, id, end, ch, ccsid, ledger);
+    }
     supported(&field)?;
     if (field.spec.dbcs != crate::screen::field::DbcsType::None
         || dbcs::has_inline(frame, id, end, ledger)?)
@@ -901,6 +904,15 @@ pub(in crate::datastream) fn delete(
         && !dbcs::has_inline(frame, id, end, ledger)?
     {
         return continued::delete(frame, id, position, ledger);
+    }
+    if field.spec.continued != ContinuedSegment::None && field.spec.dbcs == DbcsType::Open {
+        if field.spec.ffw.bypass() {
+            return Ok(Outcome::Operator {
+                code: 101,
+                cursor: None,
+            });
+        }
+        return dbcs::continued::delete(frame, id, position, ledger);
     }
     supported(&field)?;
     if field.spec.ffw.bypass() {

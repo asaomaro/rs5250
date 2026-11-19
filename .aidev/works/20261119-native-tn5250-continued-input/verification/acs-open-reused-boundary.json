@@ -1,0 +1,280 @@
+{
+  "version": 1,
+  "scope": "ACS offline GDS and local operation, no connection",
+  "records": [
+    {
+      "route": 0,
+      "ccsid": 939,
+      "columns": 80,
+      "action": "type",
+      "row_offset": 6,
+      "before": 335,
+      "after": 489,
+      "replies_during_input": 1,
+      "fields": [
+        {
+          "host": "0e448244840fe700",
+          "dbcs": "20c080c080100008",
+          "mdt": false,
+          "exit_ready": false
+        },
+        {
+          "host": "c4c5000000000000",
+          "dbcs": "0000000000000000",
+          "mdt": false,
+          "exit_ready": false
+        },
+        {
+          "host": "e8e9000000000000",
+          "dbcs": "0000000000000000",
+          "mdt": false,
+          "exit_ready": false
+        },
+        {
+          "host": "0000000000000000",
+          "dbcs": "0000000000000000",
+          "mdt": false,
+          "exit_ready": false
+        },
+        {
+          "host": "c6c7000000000000",
+          "dbcs": "0000000000000000",
+          "mdt": false,
+          "exit_ready": false
+        }
+      ],
+      "wire": [
+        "000c12a00000040100000005ffef",
+        "000d12a0000004008002070a00ffef"
+      ]
+    },
+    {
+      "route": 0,
+      "ccsid": 939,
+      "columns": 80,
+      "action": "type",
+      "row_offset": 7,
+      "before": 336,
+      "after": 489,
+      "replies_during_input": 1,
+      "fields": [
+        {
+          "host": "0e448244840fe700",
+          "dbcs": "20c080c080100000",
+          "mdt": false,
+          "exit_ready": false
+        },
+        {
+          "host": "c4c5000000000000",
+          "dbcs": "0000000000000000",
+          "mdt": false,
+          "exit_ready": false
+        },
+        {
+          "host": "e8e9000000000000",
+          "dbcs": "0000000000000000",
+          "mdt": false,
+          "exit_ready": false
+        },
+        {
+          "host": "0000000000000000",
+          "dbcs": "0000000000000000",
+          "mdt": false,
+          "exit_ready": false
+        },
+        {
+          "host": "c6c7000000000000",
+          "dbcs": "0000000000000000",
+          "mdt": false,
+          "exit_ready": false
+        }
+      ],
+      "wire": [
+        "000c12a00000040100000005ffef",
+        "000d12a0000004008002070a00ffef"
+      ]
+    },
+    {
+      "route": 0,
+      "ccsid": 939,
+      "columns": 80,
+      "action": "insert",
+      "row_offset": 6,
+      "before": 335,
+      "after": 492,
+      "replies_during_input": 0,
+      "fields": [
+        {
+          "host": "0e448244840f0000",
+          "dbcs": "20c080c080100808",
+          "mdt": true,
+          "exit_ready": false
+        },
+        {
+          "host": "c4c5000000000000",
+          "dbcs": "0000000000000000",
+          "mdt": false,
+          "exit_ready": false
+        },
+        {
+          "host": "0e45410fe700e8e9",
+          "dbcs": "20c0801000000000",
+          "mdt": true,
+          "exit_ready": false
+        },
+        {
+          "host": "0000000000000000",
+          "dbcs": "0000000000000000",
+          "mdt": true,
+          "exit_ready": false
+        },
+        {
+          "host": "c6c7000000000000",
+          "dbcs": "0000000000000000",
+          "mdt": false,
+          "exit_ready": false
+        }
+      ],
+      "wire": [
+        "002012a0000004008002070d0011050a0e448244840f00000e45410fe700e8e9ffef"
+      ]
+    },
+    {
+      "route": 1,
+      "ccsid": 939,
+      "columns": 132,
+      "action": "type",
+      "row_offset": 6,
+      "before": 812,
+      "after": 1070,
+      "replies_during_input": 1,
+      "fields": [
+        {
+          "host": "0e448244840fe700",
+          "dbcs": "20c080c080100008",
+          "mdt": false,
+          "exit_ready": false
+        },
+        {
+          "host": "c4c5000000000000",
+          "dbcs": "0000000000000000",
+          "mdt": false,
+          "exit_ready": false
+        },
+        {
+          "host": "e8e9000000000000",
+          "dbcs": "0000000000000000",
+          "mdt": false,
+          "exit_ready": false
+        },
+        {
+          "host": "0000000000000000",
+          "dbcs": "0000000000000000",
+          "mdt": false,
+          "exit_ready": false
+        },
+        {
+          "host": "c6c7000000000000",
+          "dbcs": "0000000000000000",
+          "mdt": false,
+          "exit_ready": false
+        }
+      ],
+      "wire": [
+        "000c12a00000040100000005ffef",
+        "000d12a0000004008002090f00ffef"
+      ]
+    },
+    {
+      "route": 1,
+      "ccsid": 939,
+      "columns": 132,
+      "action": "type",
+      "row_offset": 7,
+      "before": 813,
+      "after": 1070,
+      "replies_during_input": 1,
+      "fields": [
+        {
+          "host": "0e448244840fe700",
+          "dbcs": "20c080c080100000",
+          "mdt": false,
+          "exit_ready": false
+        },
+        {
+          "host": "c4c5000000000000",
+          "dbcs": "0000000000000000",
+          "mdt": false,
+          "exit_ready": false
+        },
+        {
+          "host": "e8e9000000000000",
+          "dbcs": "0000000000000000",
+          "mdt": false,
+          "exit_ready": false
+        },
+        {
+          "host": "0000000000000000",
+          "dbcs": "0000000000000000",
+          "mdt": false,
+          "exit_ready": false
+        },
+        {
+          "host": "c6c7000000000000",
+          "dbcs": "0000000000000000",
+          "mdt": false,
+          "exit_ready": false
+        }
+      ],
+      "wire": [
+        "000c12a00000040100000005ffef",
+        "000d12a0000004008002090f00ffef"
+      ]
+    },
+    {
+      "route": 1,
+      "ccsid": 939,
+      "columns": 132,
+      "action": "insert",
+      "row_offset": 6,
+      "before": 812,
+      "after": 1073,
+      "replies_during_input": 0,
+      "fields": [
+        {
+          "host": "0e448244840f0000",
+          "dbcs": "20c080c080100808",
+          "mdt": true,
+          "exit_ready": false
+        },
+        {
+          "host": "c4c5000000000000",
+          "dbcs": "0000000000000000",
+          "mdt": false,
+          "exit_ready": false
+        },
+        {
+          "host": "0e45410fe700e8e9",
+          "dbcs": "20c0801000000000",
+          "mdt": true,
+          "exit_ready": false
+        },
+        {
+          "host": "0000000000000000",
+          "dbcs": "0000000000000000",
+          "mdt": true,
+          "exit_ready": false
+        },
+        {
+          "host": "c6c7000000000000",
+          "dbcs": "0000000000000000",
+          "mdt": false,
+          "exit_ready": false
+        }
+      ],
+      "wire": [
+        "002012a000000400800209120011070f0e448244840f00000e45410fe700e8e9ffef"
+      ]
+    }
+  ]
+}

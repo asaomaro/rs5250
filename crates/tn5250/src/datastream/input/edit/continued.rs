@@ -17,28 +17,49 @@ use crate::{
 };
 use std::ops::Range;
 
-struct Segment {
-    id: usize,
-    physical: Range<usize>,
-    base: usize,
+pub(super) struct Segment {
+    pub(super) id: usize,
+    pub(super) physical: Range<usize>,
+    pub(super) base: usize,
 }
 
 impl Segment {
     /// Convert this segment's physical width to the corresponding range in the edit buffer.
-    fn logical(&self) -> Range<usize> {
+    pub(super) fn logical(&self) -> Range<usize> {
         self.base..self.base + self.physical.len()
     }
 }
 
-struct Chain {
-    segments: Vec<Segment>,
-    current: usize,
-    width: usize,
+pub(super) struct Chain {
+    pub(super) segments: Vec<Segment>,
+    pub(super) current: usize,
+    pub(super) width: usize,
 }
 
 impl Chain {
     /// Borrowed declarations define admission and bounds before candidate cells are copied.
     fn plain(frame: &Frame, id: usize, ledger: &mut Ledger) -> Result<Self, DisplayError> {
+        let chain = Self::new(frame, id, ledger)?;
+        for segment in &chain.segments {
+            let spec = frame.fields[segment.id].spec;
+            let cells = &frame.cells[segment.physical.clone()];
+            ledger.screen.charge(R::Work, cells.len())?;
+            if spec.dbcs != DbcsType::None
+                || spec.unicode.is_some()
+                || cells
+                    .iter()
+                    .any(|cell| cell.unicode.is_some() || cell.dbcs != DbcsRole::None)
+            {
+                return Err(DisplayError::UnsupportedFeature(
+                    crate::datastream::error::UnsupportedFeature::FieldControl,
+                ));
+            }
+        }
+        Ok(chain)
+    }
+
+    /// Resolve one declared chain into distinct active physical spans before an editor uses it.
+    pub(super) fn new(frame: &Frame, id: usize, ledger: &mut Ledger) -> Result<Self, DisplayError> {
         let range = continued::chain(&frame.fields, id, ledger)?;
         let limits = ledger.limits();
         ledger.reserve(limits.checked_product(
@@ -64,25 +85,13 @@ impl Chain {
                 .cells
                 .get(physical.clone())
                 .ok_or(DisplayError::InvalidFrame)?;
-            ledger
-                .screen
-                .charge(R::Work, cells.len() + segments.len())?;
+            ledger.screen.charge(R::Work, segments.len())?;
             if cells.is_empty()
                 || segments.iter().any(|segment| {
                     segment.physical.start < end && spec.start < segment.physical.end
                 })
             {
                 return Err(DisplayError::InvalidFrame);
-            }
-            if spec.dbcs != DbcsType::None
-                || spec.unicode.is_some()
-                || cells
-                    .iter()
-                    .any(|cell| cell.unicode.is_some() || cell.dbcs != DbcsRole::None)
-            {
-                return Err(DisplayError::UnsupportedFeature(
-                    crate::datastream::error::UnsupportedFeature::FieldControl,
-                ));
             }
             if i == id {
                 current = Some(segments.len());
@@ -102,7 +111,11 @@ impl Chain {
     }
 
     /// Assemble only the cells in the continued field so gap fillers and independent fields stay in place.
-    fn buffer(&self, frame: &Frame, ledger: &mut Ledger) -> Result<Buffer, DisplayError> {
+    pub(super) fn buffer(
+        &self,
+        frame: &Frame,
+        ledger: &mut Ledger,
+    ) -> Result<Buffer, DisplayError> {
         let limits = ledger.limits();
         ledger.reserve(limits.checked_product(
             D::WorkingBytes,
@@ -165,7 +178,7 @@ impl Chain {
     }
 
     /// Charge copying, MDT, and finalization against the candidate's existing transaction budget.
-    fn commit(
+    pub(super) fn commit(
         &self,
         frame: &mut Frame,
         buffer: Buffer,
@@ -176,15 +189,26 @@ impl Chain {
         if cursor >= frame.cells.len() {
             return Err(DisplayError::InvalidAddress { offset: 0 });
         }
-        ledger.screen.charge(R::Work, self.width)?;
-        for segment in &self.segments {
-            frame.cells[segment.physical.clone()].copy_from_slice(&buffer.cells[segment.logical()]);
-        }
+        self.write_cells(frame, &buffer, ledger)?;
         let id = self.segments[self.current].id;
         super::modified(frame, id, ledger)?;
         frame.controls.cursor = cursor;
         write::finalize(frame, ledger)?;
         Ok(super::complete_field(frame, id, completed))
+    }
+
+    /// Copy a bounded candidate without applying keyboard metadata.
+    pub(super) fn write_cells(
+        &self,
+        frame: &mut Frame,
+        buffer: &Buffer,
+        ledger: &mut Ledger,
+    ) -> Result<(), DisplayError> {
+        ledger.screen.charge(R::Work, self.width)?;
+        for segment in &self.segments {
+            frame.cells[segment.physical.clone()].copy_from_slice(&buffer.cells[segment.logical()]);
+        }
+        Ok(())
     }
 }
 

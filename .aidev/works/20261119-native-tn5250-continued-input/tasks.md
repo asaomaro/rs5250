@@ -10,7 +10,7 @@
       依存: T1
       AC: AC1, AC2, AC4
       検証: F3・F4・F8〜F10、区間の押し出し・詰め、Backspace、MDT、書き込み満杯と自動進行
-- [ ] T3: 継続DBCS Openの文字と削除・再配置を実装する
+- [x] T3: 継続DBCS Openの文字と削除・再配置を実装する
       対象: datastream/input/edit/dbcs.rs、継続用の編集と既存DBCS試験
       依存: T2
       AC: AC2, AC3, AC4

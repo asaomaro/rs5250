@@ -23,6 +23,8 @@ ACS同梱 acshod2.jar の PS5250、FFT5250、Field5250 を原典とした。入�
 
 - F11. T2では同じSBAの再SFで符号付きまたはバイパスへ変更した。37と939、各寸法・入口で30件ずつ実行。符号付きの上書きは当該区間の符号の直前で止まりexit-readyを立て、挿入は鎖を移してから局所符号位置へ進む。数字以外は0x10、符号位置の数字は0x11を返した。バイパスへ変更した中間へ先頭の打鍵は進んだが、その中間への打鍵は0x05、Deleteは0x65だった（verification/acs-operator-reused.json）。
 
+- F12. 939のOpenで中間を同一SBAからバイパスへ変え、先頭末尾付近で全角入力を実行した。上書きは次区間で0x05になった。カーソルは次区間の先頭に進み、手前の物理NULはデッド桁に変化した。受信内容・MDTは変化しなかった。同位置の挿入は再配置され、MDTと入力文字を返した。両寸法・操作入口の6件を記録した（verification/acs-open-reused-boundary.json）。
+
 ## Rustの入口
 
 - A1. datastream/continued.rs のchainとframe.rsのfieldsで登録順を参照。screen/reference.rsは既に子をTab候補から省く。
