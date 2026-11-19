@@ -522,6 +522,33 @@ pub(super) fn commit_unmodified(
     commit_cells(frame, &buffer, limits, ledger)?;
     super::super::write::finalize(frame, ledger)
 }
+
+/// A narrow Dup fills the remainder of its chain. Prepare that suffix before publishing its first member.
+pub(super) fn commit_dup_suffix(
+    frame: &mut Frame,
+    id: usize,
+    current: Buffer,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    use super::validation::{Control, put_control};
+
+    let chain = continued::Chain::new(frame, id, ledger)?;
+    let mut buffer = chain.buffer(frame, ledger)?;
+    let original = &chain.segments[chain.current];
+    if current.start != original.physical.start || current.cells.len() != original.physical.len() {
+        return Err(DisplayError::InvalidFrame);
+    }
+    ledger.screen.charge(R::Work, current.cells.len())?;
+    buffer.cells[original.logical()].copy_from_slice(&current.cells);
+    for segment in &chain.segments[chain.current + 1..] {
+        ledger.screen.charge(R::Work, 1)?;
+        for slot in segment.logical() {
+            put_control(&mut buffer, slot, Control::Dup, false, false, ledger)?;
+        }
+    }
+    chain.write_cells(frame, &buffer, ledger)?;
+    super::super::write::finalize(frame, ledger)
+}
 /// All field-format consumers share the same actual combined boundary; ordinary Only/Either additionally reserve their first metadata slot.
 pub(super) fn data_span(
     frame: &Frame,
@@ -955,7 +982,99 @@ pub(in crate::datastream) enum Erase {
     Field,
     Input,
 }
-/// Prepare all selected fields before applying any, so a late unsupported field or allocation failure cannot partially clear the trial.
+struct EraseStep {
+    plan: dbcs::Erasure,
+    owner: Option<usize>,
+}
+
+struct EraseBatch {
+    steps: Vec<EraseStep>,
+    writes: usize,
+}
+
+impl EraseBatch {
+    /// The caller counts the maximum number of distinct physical targets before planning any erase.
+    fn new(capacity: usize, ledger: &mut Ledger) -> Result<Self, DisplayError> {
+        let limits = ledger.limits();
+        ledger.reserve(limits.checked_product(
+            super::super::error::DisplayResource::WorkingBytes,
+            capacity,
+            size_of::<EraseStep>(),
+        )?)?;
+        Ok(Self {
+            steps: Vec::with_capacity(capacity),
+            writes: 0,
+        })
+    }
+
+    /// A continued suffix includes only actual members. MDT belongs to the operation's original member.
+    fn add(
+        &mut self,
+        frame: &Frame,
+        id: usize,
+        kind: Erase,
+        ledger: &mut Ledger,
+    ) -> Result<Result<(), u8>, DisplayError> {
+        use super::super::continued;
+        use crate::screen::field::ContinuedSegment;
+
+        let limits = ledger.limits();
+        let range = continued::chain(&frame.fields, id, ledger)?;
+        let owner = frame.fields[id].spec.start;
+        if owner > 0 {
+            frame.physical(owner - 1)?;
+        }
+        for member in id..range.end {
+            let spec = frame.fields[member].spec;
+            if member != id && spec.continued == ContinuedSegment::None {
+                continue;
+            }
+            let end = spec.start + super::super::field::effective_input_len(frame, &spec, ledger)?;
+            let erase = if member == id { kind } else { Erase::Field };
+            let plan = match dbcs::erasure(frame, member, end, erase, ledger)? {
+                Ok(plan) => plan,
+                Err(code) => return Ok(Err(code)),
+            };
+            self.writes = limits
+                .screen
+                .checked_add(R::Work, self.writes, plan.writes())?;
+            if self.steps.len() == self.steps.capacity() {
+                return Err(DisplayError::InvalidFrame);
+            }
+            self.steps.push(EraseStep { plan, owner: None });
+        }
+        self.steps
+            .last_mut()
+            .ok_or(DisplayError::InvalidFrame)?
+            .owner = Some(id);
+        Ok(Ok(()))
+    }
+
+    /// Only the planned removals are applied, so an overlapping field's untouched bytes cannot be resurrected.
+    fn apply(self, frame: &mut Frame, ledger: &mut Ledger) -> Result<(), DisplayError> {
+        let limits = ledger.limits();
+        let final_work =
+            limits
+                .screen
+                .checked_add(R::Work, frame.cells.len(), frame.fields.len())?;
+        ledger.screen.ensure(
+            R::Work,
+            limits
+                .screen
+                .checked_add(R::Work, self.writes, final_work)?,
+        )?;
+        ledger.screen.charge(R::Work, self.writes)?;
+        for step in self.steps {
+            dbcs::apply_physical_erasure(frame, step.plan)?;
+            if let Some(owner) = step.owner {
+                modified(frame, owner, ledger)?;
+            }
+        }
+        super::super::write::finalize(frame, ledger)
+    }
+}
+
+/// Prepare all selected removals before changing memory, including every affected continued segment.
 pub(in crate::datastream) fn erase(
     frame: &mut Frame,
     kind: Erase,
@@ -982,7 +1101,6 @@ pub(in crate::datastream) fn erase(
         {
             return Err(DisplayError::InvalidAddress { offset: 0 });
         }
-        supported(&field)?;
         if kind == Erase::Eof && dbcs::blocked_eof(frame, id) {
             return Ok(Outcome::Operator {
                 code: 101,
@@ -994,6 +1112,14 @@ pub(in crate::datastream) fn erase(
                 code: 5,
                 cursor: None,
             });
+        }
+        if field.spec.continued != crate::screen::field::ContinuedSegment::None {
+            let mut batch = EraseBatch::new(frame.fields.len(), ledger)?;
+            if let Err(code) = batch.add(frame, id, kind, ledger)? {
+                return Ok(Outcome::Operator { code, cursor: None });
+            }
+            batch.apply(frame, ledger)?;
+            return Ok(Outcome::Accepted { completion: None });
         }
         if field.spec.dbcs != crate::screen::field::DbcsType::None
             || dbcs::has_inline(frame, id, end, ledger)?
@@ -1032,58 +1158,40 @@ pub(in crate::datastream) fn erase(
         let cursor = frame.controls.cursor;
         return commit_buffer(frame, id, buffer, cursor, false, limits, ledger);
     }
+    use super::super::continued::read_owner;
+    use crate::screen::field::ContinuedSegment;
     let mut count = 0;
+    let mut has_continued = false;
     for field in &frame.fields {
         ledger.screen.charge(R::Work, 1)?;
-        if !field.spec.ffw.bypass() && field.spec.ffw.modified() {
-            supported(field)?;
+        if read_owner(field) && !field.spec.ffw.bypass() && field.spec.ffw.modified() {
             count += 1;
+            has_continued |= field.spec.continued == ContinuedSegment::First;
         }
     }
-    let bytes = limits.checked_product(
-        super::super::error::DisplayResource::WorkingBytes,
-        count,
-        size_of::<(usize, dbcs::Erasure)>(),
+    let mut batch = EraseBatch::new(
+        if has_continued {
+            frame.fields.len()
+        } else {
+            count
+        },
+        ledger,
     )?;
-    ledger.reserve(bytes)?;
-    let mut spans = Vec::with_capacity(count);
-    let mut writes = 0;
     for (id, field) in frame.fields.iter().enumerate() {
         ledger.screen.charge(R::Work, 1)?;
-        if field.spec.ffw.bypass() || !field.spec.ffw.modified() {
-            continue;
+        if read_owner(field)
+            && !field.spec.ffw.bypass()
+            && field.spec.ffw.modified()
+            && let Err(code) = batch.add(frame, id, Erase::Field, ledger)?
+        {
+            return Ok(Outcome::Operator { code, cursor: None });
         }
-        let end = field.spec.start
-            + super::super::field::effective_input_len(frame, &field.spec, ledger)?;
-        let plan = match dbcs::erasure(frame, id, end, Erase::Field, ledger)? {
-            Ok(plan) => plan,
-            Err(code) => return Ok(Outcome::Operator { code, cursor: None }),
-        };
-        writes = limits.screen.checked_add(R::Work, writes, plan.writes())?;
-        // All physical targets, including MDT, are validated before any selected field is changed.
-        if field.spec.start > 0 {
-            frame.physical(field.spec.start - 1)?;
-        }
-        spans.push((id, plan));
     }
     if frame.controls.home >= frame.cells.len() {
         return Err(DisplayError::InvalidFrame);
     }
-    let final_work = limits
-        .screen
-        .checked_add(R::Work, frame.cells.len(), frame.fields.len())?;
-    ledger.screen.ensure(
-        R::Work,
-        limits.screen.checked_add(R::Work, writes, final_work)?,
-    )?;
-    ledger.screen.charge(R::Work, writes)?;
-    // Apply only planned removals: copying untouched declared suffixes could resurrect values in an overlapping field.
-    for (id, plan) in spans {
-        dbcs::apply_physical_erasure(frame, plan)?;
-        modified(frame, id, ledger)?;
-    }
+    batch.apply(frame, ledger)?;
     frame.controls.cursor = frame.controls.home;
-    super::super::write::finalize(frame, ledger)?;
     Ok(Outcome::Accepted { completion: None })
 }
 

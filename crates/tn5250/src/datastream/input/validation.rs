@@ -413,14 +413,13 @@ pub(super) fn finish(
     ledger: &mut Ledger,
 ) -> Result<super::edit::Outcome, DisplayError> {
     use super::edit::{self, Outcome};
-    use crate::screen::field::DbcsType;
+    use crate::screen::field::{ContinuedSegment, DbcsType};
     let Some((id, _)) = edit::field_at(frame, frame.controls.cursor, ledger)? else {
         return Ok(Outcome::Operator {
             code: 5,
             cursor: None,
         });
     };
-    edit::supported(&frame.fields[id])?;
     let field = frame.fields[id];
     let cursor = frame.controls.cursor;
     let code = if field.spec.ffw.shift() == Shift::Io {
@@ -435,10 +434,11 @@ pub(super) fn finish(
     {
         Some(20)
     } else if kind == Finish::Minus
-        && !matches!(
-            field.spec.ffw.shift(),
-            Shift::SignedNumeric | Shift::NumericOnly
-        )
+        && (field.spec.continued != ContinuedSegment::None
+            || !matches!(
+                field.spec.ffw.shift(),
+                Shift::SignedNumeric | Shift::NumericOnly
+            ))
     {
         Some(22)
     } else if kind == Finish::Exit
@@ -522,7 +522,7 @@ pub(super) enum Control {
     FieldMark,
 }
 /// Dedicated control output uses one canonical semantic/role producer; wide host1C1C/1E1E display as FF0A/FF1B (F83–F84).
-fn put_control(
+pub(super) fn put_control(
     buffer: &mut super::edit::Buffer,
     at: usize,
     kind: Control,
@@ -567,14 +567,13 @@ pub(super) fn control(
     ledger: &mut Ledger,
 ) -> Result<super::edit::Outcome, DisplayError> {
     use super::edit::{self, Outcome};
-    use crate::screen::field::DbcsType;
+    use crate::screen::field::{ContinuedSegment, DbcsType};
     let Some((id, _)) = edit::field_at(frame, frame.controls.cursor, ledger)? else {
         return Ok(Outcome::Operator {
             code: 5,
             cursor: None,
         });
     };
-    edit::supported(&frame.fields[id])?;
     let field = frame.fields[id];
     let original = frame.controls.cursor;
     let open_start = field.spec.start + usize::from(frame.cells[field.spec.start].host == 14);
@@ -586,12 +585,20 @@ pub(super) fn control(
             cursor: None,
         });
     }
+    let wide = matches!(field.spec.dbcs, DbcsType::Only | DbcsType::Pure)
+        || (field.spec.dbcs == DbcsType::Either && field.either_active);
+    if wide
+        && kind == Control::FieldMark
+        && original + 1 == field.spec.start + field.spec.len
+        && frame.cells[original].host == 15
+        && let Some(successor) = super::super::continued::next_member(&frame.fields, id, ledger)?
+    {
+        return field_mark_after_shift(frame, id, successor, limits, ledger);
+    }
     let data = match edit::data_span(frame, id, ledger)? {
         Ok(span) => span,
         Err(code) => return Ok(Outcome::Operator { code, cursor: None }),
     };
-    let wide = matches!(field.spec.dbcs, DbcsType::Only | DbcsType::Pure)
-        || (field.spec.dbcs == DbcsType::Either && field.either_active);
     let width = if wide { 2 } else { 1 };
     // Open validates its caret at open_start but Source writes controls at the declaration start (F94).
     let write_at = if field.spec.dbcs == DbcsType::Open {
@@ -748,7 +755,11 @@ pub(super) fn control(
             return Ok(Outcome::ReturnCapacity);
         }
     }
-    edit::commit_unmodified(frame, buffer, limits, ledger)?;
+    if kind == Control::Dup && !wide && field.spec.continued != ContinuedSegment::None {
+        edit::commit_dup_suffix(frame, id, buffer, ledger)?;
+    } else {
+        edit::commit_unmodified(frame, buffer, limits, ledger)?;
+    }
     edit::modified(frame, id, ledger)?;
     frame.controls.cursor = if kind == Control::FieldMark && field.spec.dbcs == DbcsType::Open {
         original.checked_add(1).ok_or(DisplayError::InvalidFrame)?
@@ -761,5 +772,64 @@ pub(super) fn control(
     }
     Ok(Outcome::Accepted {
         completion: completed.then_some(id),
+    })
+}
+
+/// A Field Mark on a trailing SI can place a complete control pair in the next declared member.
+fn field_mark_after_shift(
+    frame: &mut Frame,
+    origin: usize,
+    successor: usize,
+    limits: &DisplayLimits,
+    ledger: &mut Ledger,
+) -> Result<super::edit::Outcome, DisplayError> {
+    use super::edit::{self, Outcome};
+    use crate::screen::field::DbcsType;
+
+    let target = frame.fields[successor];
+    let wide = matches!(target.spec.dbcs, DbcsType::Only | DbcsType::Pure)
+        || (target.spec.dbcs == DbcsType::Either && target.either_active);
+    if target.spec.ffw.bypass() || !wide {
+        return Ok(Outcome::Operator {
+            code: 5,
+            cursor: None,
+        });
+    }
+    let span = match edit::data_span(frame, successor, ledger)? {
+        Ok(span) => span,
+        Err(code) => return Ok(Outcome::Operator { code, cursor: None }),
+    };
+    let at = span.start;
+    let end = at + 2;
+    if end > span.end || edit::glyph_span(frame, end - 1, ledger)?.end > end {
+        return Ok(Outcome::Operator {
+            code: 18,
+            cursor: None,
+        });
+    }
+    let mut buffer = edit::Buffer::new(
+        frame,
+        target.spec.start,
+        target.spec.start + target.spec.len,
+        limits,
+        ledger,
+    )?;
+    put_control(
+        &mut buffer,
+        at,
+        Control::FieldMark,
+        true,
+        target.spec.unicode.is_some(),
+        ledger,
+    )?;
+    edit::commit_unmodified(frame, buffer, limits, ledger)?;
+    edit::modified(frame, successor, ledger)?;
+    frame.controls.cursor = end;
+    let crossed = end >= frame.fields[origin].spec.start + frame.fields[origin].spec.len;
+    if crossed && !frame.fields[origin].spec.ffw.auto_enter() {
+        frame.fields[origin].exit_ready = true;
+    }
+    Ok(Outcome::Accepted {
+        completion: crossed.then_some(origin),
     })
 }

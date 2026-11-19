@@ -386,7 +386,7 @@ mod tests {
         datastream::{
             DisplayConfig, DisplayState,
             effects::Effect,
-            input::edit::{Outcome, delete},
+            input::edit::{Erase, Outcome, delete, erase},
             limits::{DisplayLimits, Ledger},
         },
         protocol::gds::{RecordOptions, build_record, parse_record},
@@ -589,5 +589,112 @@ mod tests {
         );
         assert!(!state.frame.controls.master_mdt);
         assert_eq!(state.frame.cells[middle].host, 0xe8);
+    }
+
+    #[test]
+    fn continued_eof_field_exit_and_global_erase_select_the_right_suffix() {
+        let (mut state, middle, last) = fixture(true, 0);
+        let before = bytes(&state, HEAD);
+        state.frame.controls.cursor = middle + 1;
+        let mut ledger = Ledger::new(state.limits, 0).unwrap();
+        assert!(matches!(
+            navigation::key(
+                &mut state.frame,
+                navigation::Key::FieldExit,
+                37,
+                &state.limits,
+                &mut ledger
+            )
+            .unwrap(),
+            Outcome::Accepted { .. }
+        ));
+        assert_eq!(state.frame.controls.cursor, 729);
+        assert_eq!(bytes(&state, HEAD), before);
+        assert_eq!(bytes(&state, middle), [0xe8, 0, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(bytes(&state, last), [0; 8]);
+
+        let mut ledger = Ledger::new(state.limits, 0).unwrap();
+        assert!(matches!(
+            erase(&mut state.frame, Erase::Input, &state.limits, &mut ledger).unwrap(),
+            Outcome::Accepted { .. }
+        ));
+        assert_eq!(bytes(&state, HEAD), [0; 8]);
+        assert_eq!(bytes(&state, middle), [0; 8]);
+        assert_eq!(bytes(&state, INDEPENDENT), [0xc4, 0xc5, 0, 0, 0, 0, 0, 0]);
+        assert!(state.frame.fields[0].spec.ffw.modified());
+
+        let (mut state, middle, _) = fixture(false, 0);
+        apply(
+            &mut state,
+            &[4, 0x11, 0, 8, 0x11, 7, 9, 0x1d, 0x43, 0, 0x20, 0, 8],
+        );
+        let before = bytes(&state, middle);
+        state.frame.controls.cursor = middle + 1;
+        assert_eq!(
+            navigation::key(
+                &mut state.frame,
+                navigation::Key::FieldMinus,
+                37,
+                &state.limits,
+                &mut Ledger::new(state.limits, 0).unwrap()
+            )
+            .unwrap(),
+            Outcome::Operator {
+                code: 22,
+                cursor: None
+            }
+        );
+        assert_eq!(bytes(&state, middle), before);
+    }
+
+    #[test]
+    fn continued_dup_fills_following_segments_while_field_mark_stays_local() {
+        let (mut state, middle, last) = fixture(false, 0);
+        apply(
+            &mut state,
+            &[4, 0x11, 0, 8, 0x11, 5, 9, 0x1d, 0x50, 0, 0x20, 0, 8],
+        );
+        state.frame.controls.cursor = HEAD + 3;
+        let mut ledger = Ledger::new(state.limits, 0).unwrap();
+        assert!(matches!(
+            navigation::key(
+                &mut state.frame,
+                navigation::Key::Dup,
+                37,
+                &state.limits,
+                &mut ledger
+            )
+            .unwrap(),
+            Outcome::Accepted { .. }
+        ));
+        assert_eq!(
+            bytes(&state, HEAD),
+            [0xc1, 0, 0xc3, 0x1c, 0x1c, 0x1c, 0x1c, 0x1c]
+        );
+        assert_eq!(bytes(&state, middle), [0x1c; 8]);
+        assert_eq!(bytes(&state, last), [0x1c; 8]);
+        assert_eq!(state.frame.controls.cursor, INDEPENDENT);
+
+        let (mut state, middle, last) = fixture(false, 0);
+        apply(
+            &mut state,
+            &[4, 0x11, 0, 8, 0x11, 7, 9, 0x1d, 0x50, 0, 0x20, 0, 8],
+        );
+        state.frame.controls.cursor = middle + 1;
+        let mut ledger = Ledger::new(state.limits, 0).unwrap();
+        assert!(matches!(
+            navigation::key(
+                &mut state.frame,
+                navigation::Key::FieldMark,
+                37,
+                &state.limits,
+                &mut ledger
+            )
+            .unwrap(),
+            Outcome::Accepted { .. }
+        ));
+        assert_eq!(bytes(&state, middle), [0xe8, 0x1e, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(bytes(&state, last), [0; 8]);
+        assert_eq!(state.frame.controls.cursor, middle + 2);
     }
 }

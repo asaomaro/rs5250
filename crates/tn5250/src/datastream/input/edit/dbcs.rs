@@ -1038,6 +1038,7 @@ pub(super) struct Erasure {
     pub(super) span: Span,
     preserve: bool,
     closing: bool,
+    retained_shift: Option<usize>,
     unicode: bool,
 }
 impl Erasure {
@@ -1061,7 +1062,7 @@ pub(super) fn erasure(
     kind: Erase,
     ledger: &mut Ledger,
 ) -> Result<Result<Erasure, u8>, DisplayError> {
-    use crate::screen::field::DbcsType;
+    use crate::screen::field::{ContinuedSegment, DbcsType};
     let field = frame.fields[id];
     let usable = match bounds(frame, id, end, ledger)? {
         Ok(span) => span,
@@ -1072,14 +1073,21 @@ pub(super) fn erasure(
     let ordinary_reserved = field.spec.unicode.is_none()
         && (field.spec.dbcs == DbcsType::Only
             || (field.spec.dbcs == DbcsType::Either && field.either_active));
-    // Clearing a short received run must not remove its SI while retaining its SO outside the erase span (D7).
+    let mut retained_shift = None;
+    // Either typing can place SI inside a continued member. Keep that delimiter when
+    // erasing its payload so the retained SO and later members keep their original modes (F14).
     if ordinary_reserved && frame.physical(field.spec.start)?.host == 14 {
         let mut at = field.spec.start + 1;
         while at <= usable.end {
             ledger.screen.charge(R::Work, 1)?;
             if frame.physical(at)?.host == 15 {
                 if at != usable.end {
-                    return Ok(Err(101));
+                    if field.spec.continued == ContinuedSegment::None
+                        || field.spec.dbcs != DbcsType::Either
+                    {
+                        return Ok(Err(101));
+                    }
+                    retained_shift = Some(at);
                 }
                 break;
             }
@@ -1163,6 +1171,7 @@ pub(super) fn erasure(
         },
         preserve,
         closing,
+        retained_shift,
         unicode: field.spec.unicode.is_some(),
     }))
 }
@@ -1181,6 +1190,9 @@ pub(super) fn apply_physical_erasure(frame: &mut Frame, plan: Erasure) -> Result
 }
 fn erase_cell(cell: &mut super::super::super::frame::PhysicalCell, plan: Erasure, at: usize) {
     use super::super::super::frame::{DbcsRole, Translated, UnicodeRole};
+    if Some(at) == plan.retained_shift {
+        return;
+    }
     let old = *cell;
     *cell = null_cell(old);
     if plan.preserve {

@@ -20,7 +20,7 @@
       依存: T2, T3
       AC: AC3, AC4
       検証: F7、各区間のガード、欄境界の全角、Eitherの左右モード、保護
-- [ ] T5: 継続欄の消去・明示完了・返送を実装する
+- [x] T5: 継続欄の消去・明示完了・返送を実装する
       対象: datastream/input/edit.rs、validation.rs、navigation.rs、aid.rsと既存入力・返信試験
       依存: T1, T2, T3, T4
       AC: AC1, AC2, AC3, AC4

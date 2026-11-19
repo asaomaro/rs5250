@@ -193,6 +193,7 @@ mod tests {
         datastream::{
             DisplayConfig, DisplayState,
             input::{
+                InputAction, InputKey,
                 edit::{Outcome, delete},
                 navigation,
             },
@@ -385,5 +386,70 @@ mod tests {
             bytes(&state, MIDDLE),
             [14, 0, 0, 0x44, 0x89, 0x44, 0x8a, 15]
         );
+    }
+
+    #[test]
+    fn only_control_pairs_preserve_guards_and_follow_explicit_completion() {
+        for key in [navigation::Key::Dup, navigation::Key::FieldMark] {
+            let mut state = fixture(0, 0, false);
+            state
+                .apply_record(
+                    &build_record(
+                        2,
+                        &[
+                            4, 0x11, 0, 8, 0x11, 5, 9, 0x1d, 0x50, 0, 0x20, 0, 8, 0x11, 10, 9,
+                            0x1d, 0x40, 0, 0x20, 0, 2,
+                        ],
+                        RecordOptions::default(),
+                    )
+                    .unwrap(),
+                )
+                .unwrap();
+            let before = bytes(&state, FIRST);
+            state.frame.controls.cursor = if key == navigation::Key::Dup {
+                FIRST + 3
+            } else {
+                FIRST + 7
+            };
+            let mut ledger = Ledger::new(state.limits, 0).unwrap();
+            assert!(matches!(
+                navigation::key(&mut state.frame, key, 939, &state.limits, &mut ledger).unwrap(),
+                Outcome::Accepted { .. }
+            ));
+            if key == navigation::Key::Dup {
+                assert_eq!(
+                    bytes(&state, FIRST),
+                    [14, 0x44, 0x82, 0x1c, 0x1c, 0x1c, 0x1c, 15]
+                );
+                assert_eq!(
+                    bytes(&state, MIDDLE),
+                    [14, 0x44, 0x87, 0x44, 0x88, 0, 0, 15]
+                );
+                assert_eq!(state.frame.controls.cursor, FIRST + 80);
+            } else {
+                assert_eq!(bytes(&state, FIRST), before);
+                assert_eq!(
+                    bytes(&state, MIDDLE),
+                    [14, 0x1e, 0x1e, 0x44, 0x88, 0, 0, 15]
+                );
+                assert_eq!(state.frame.controls.cursor, LAST + 80);
+            }
+        }
+    }
+
+    #[test]
+    fn erase_input_accepts_an_either_suffix_with_an_interior_shift_in() {
+        let mut state = fixture(0x40, 0, false);
+        assert!(matches!(
+            type_key(&mut state, LAST, '一', false),
+            Outcome::Accepted { .. }
+        ));
+        state.frame.controls.home = FIRST;
+        state.frame.controls.keyboard_locked = false;
+        state.input(InputAction::Key(InputKey::EraseInput)).unwrap();
+        assert_eq!(bytes(&state, FIRST), [14, 0, 0, 0, 0, 0, 0, 15]);
+        assert_eq!(bytes(&state, MIDDLE), [14, 0, 0, 0, 0, 0, 0, 15]);
+        assert_eq!(bytes(&state, LAST), [14, 0, 0, 15, 0, 0, 0, 0]);
+        assert_eq!(state.frame.controls.cursor, FIRST + 1);
     }
 }

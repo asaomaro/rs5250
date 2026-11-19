@@ -29,3 +29,10 @@ CHECK: ok
 FINDINGS: 0
 
 Only・Pure・Eitherの物理ガードと入力モード、論理順、SBCSと共有した挿入での物理比較、返信と予算を独立点検した。
+
+### T5 R1
+
+CHECK: ok
+FINDINGS: 0
+
+継続欄の消去対象と共同予算、カーソルとMDT、Field+・Field−・Dup・Field Mark、DBCSのHome補正を原典と照合した。

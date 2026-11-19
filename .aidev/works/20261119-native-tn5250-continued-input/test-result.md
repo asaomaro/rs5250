@@ -15,3 +15,7 @@ LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各587
 ## T4
 
 LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各590件が通過した。失敗とignoredは0。LinuxのClippyも通過した。修正前はOnly・Pure・Eitherの編集入口が拒否された。追加の三件でペアとガードを保つ区間編集、Onlyの自動AIDと退出待ち、Eitherの独立したモード切替、逆SBAでペアを失う場合の拒否を確認した。
+
+## T5
+
+LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各594件が通過した。失敗とignoredは0。LinuxのClippyも通過した。実装前の2件は継続欄の消去と制御キーの入口で拒否された。実装後の追加4件で逆SBAを含むEOFとErase Input、Field Exit・Field−、SBCSとOnlyのDup、後続区間へのField Mark、短いEitherのガードとDBCSのHome桁を確認した。

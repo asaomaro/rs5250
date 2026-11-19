@@ -27,6 +27,8 @@ ACS同梱 acshod2.jar の PS5250、FFT5250、Field5250 を原典とした。入�
 
 - F13. Only・Pure・Eitherを昇順と逆SBA、両寸法で384ケース測定した。Onlyは左右のガードを保持してペアを連結して移し、最後のデータペアを上書きすると後続があればその先頭、末尾なら自動AIDでSI、Field Exit待ちでペア先頭に止まった。Eitherのモードは各区間にある。先頭ガード直後の半角でその区間だけSBCSになり、継承でDBCS側の空欄に全角を書くと直後へSIを置いた。OnlyとPureの半角は0x60。逆SBAの挿入は物理比較で中間以前の値を捨てるケースがあり、SBCSと同じ移動計画で保持を判定する。直接ペア後半やSIへ置いた原典入力がペアやガードを壊す場合は、nativeでは完全なペアと欄の領域を保つ（verification/acs-closed-editing.json）。
 
+- F14. Open・Only・Eitherを、昇順と逆SBA、両画面寸法で59ケースずつ追加観測した。両経路で物理位置を相対化すると画面の値・DBCS役割・MDT・カーソル・即時応答数は一致した。Openのガード直後からのDupはSOも置き換えて全後続を埋め、OnlyのDupは現在区間のペアだけを置き換えた。Onlyの末尾SIでField Markは次区間の最初のペアへ入り、その後に続く独立欄へ移動した。Eitherは半角に切り替えた先頭からのDupで、DBCSの後続にも0x1Cを埋めた。Erase InputはDBCSのHomeにSOがあれば次の桁へ進んだ。短いEitherではACSが中間のSIのバイトを消し、役割だけを残した。nativeはバイトも保持してSO/SIの整合を維持する。ペア後半を直接指したErase EOFも、ACSは先行バイトだけを残すためnativeは完全なペアを対象にする（verification/acs-continued-erase-controls.json）。
+
 ## Rustの入口
 
 - A1. datastream/continued.rs のchainとframe.rsのfieldsで登録順を参照。screen/reference.rsは既に子をTab候補から省く。

@@ -381,7 +381,18 @@ impl DisplayState {
                             let outcome = if kind == edit::Erase::Input
                                 && matches!(outcome, edit::Outcome::Accepted { .. })
                             {
-                                gui::erase_input(&mut trial, cursor, self.config.ccsid)?
+                                let outcome =
+                                    gui::erase_input(&mut trial, cursor, self.config.ccsid)?;
+                                // The ACS Erase Input caret skips Home's SO in a DBCS session (F14).
+                                let home = trial.frame.controls.home;
+                                if matches!(outcome, edit::Outcome::Accepted { .. })
+                                    && crate::terminal_type::is_dbcs_ccsid(self.config.ccsid)
+                                    && home + 1 < trial.frame.cells.len()
+                                    && trial.frame.cells[home].host == 14
+                                {
+                                    trial.frame.controls.cursor = home + 1;
+                                }
+                                outcome
                             } else {
                                 outcome
                             };
