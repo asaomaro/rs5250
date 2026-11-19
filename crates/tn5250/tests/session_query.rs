@@ -131,3 +131,45 @@ fn negative_query_reply_obeys_the_display_limits() {
     );
     assert_eq!(display.input_status(), before);
 }
+
+/// ACS couples ENPTUI features in these four bytes. The current profile still advertises
+/// the standard device while the remaining group members are tracked for implementation (D4/D5).
+#[test]
+fn standard_capabilities_exclude_the_incomplete_enptui_groups() {
+    let fixtures = include_str!("data/session-query-enptui.txt");
+    let telnet = TelnetEngine::new(
+        TelnetOptions::new("IBM-3179-2".encode_utf16().collect()),
+        WireLimits::default(),
+    )
+    .unwrap();
+    assert_eq!(fixtures.lines().count(), 8);
+    const FIRST: usize = 13 + 50;
+    const DBCS: usize = 13 + 58;
+    for line in fixtures.lines() {
+        let mut parts = line.split_whitespace();
+        let alternate = match parts.next() {
+            Some("2") => ScreenSize::Size24x80,
+            Some("5") => ScreenSize::Size27x132,
+            _ => panic!("unknown ACS model"),
+        };
+        let ccsid = parts.next().unwrap().parse().unwrap();
+        let unicode = parts.next().unwrap().parse().unwrap();
+        let mut enhanced = decode_hex(parts.next().unwrap());
+        assert!(parts.next().is_none());
+        assert_eq!(&enhanced[FIRST..FIRST + 2], &[0x0f, 0xc8]);
+        let ideographic = u8::from(ccsid == 939);
+        assert_eq!(&enhanced[DBCS..DBCS + 2], &[ideographic; 2]);
+        enhanced[FIRST..FIRST + 2].fill(0);
+        enhanced[DBCS..DBCS + 2].fill(0);
+        let native = query_reply(
+            QueryKind::DeviceCapabilities,
+            DisplayCapabilities {
+                ccsid,
+                alternate,
+                unicode,
+            },
+        )
+        .unwrap();
+        assert_eq!(telnet.send_record(&native).unwrap(), enhanced);
+    }
+}
