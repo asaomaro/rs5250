@@ -186,11 +186,6 @@ pub(super) fn start_field(
                 .map_err(|_| DisplayError::InvalidField { offset })?;
             word_wrap &= start % frame.geometry.cols() + declared > frame.geometry.cols();
         } else {
-            if spec.unicode.is_some() {
-                return Err(DisplayError::UnsupportedFeature(
-                    UnsupportedFeature::FieldControl,
-                ));
-            }
             if spec.validate_for_creation(&frame.geometry).is_err()
                 || spec.ffw.shift() == Shift::SignedNumeric
                 || matches!(spec.ffw.adjust(), 5..=7)

@@ -1,7 +1,9 @@
 //! Real immediate field consumers return logical GDS at their command point; no network or source process is involved.
 use ts5250_tn5250::{
+    aid_keys::AidKey,
     datastream::{
-        DisplayConfig, DisplayState, effects::Effect, error::DisplayError, limits::DisplayLimits,
+        DisplayConfig, DisplayState, effects::Effect, error::DisplayError, input::InputAction,
+        limits::DisplayLimits,
     },
     protocol::gds::{RecordOptions, build_record, parse_record},
     screen::{limits::ScreenLimits, model::PublicContent},
@@ -236,4 +238,239 @@ fn continued_write_data_uses_the_acs_segments_and_preserves_order_boundaries() {
             "{name}"
         );
     }
+}
+
+fn continued_unicode_fixture(head_unicode: bool, tail_unicode: bool, tail_len: u8) -> DisplayState {
+    let mut state = state();
+    let mut body = vec![4, 0x40, 4, 0x11, 0, 8];
+    for (row, role, flag, len, is_unicode) in [
+        (5, 1, 0x48, 8, head_unicode),
+        (6, 0, 0x40, 2, false),
+        (8, 2, 0x40, tail_len, tail_unicode),
+    ] {
+        body.extend([0x11, row, 9, 0x1d, flag, 0]);
+        if role != 0 {
+            body.extend([0x86, role]);
+        }
+        if is_unicode {
+            body.extend([0x90, 4, 0x91, 0xb0]);
+        }
+        body.extend([0x20, 0, len]);
+        if role == 0 {
+            body.extend([0xc4, 0xc5]);
+        }
+    }
+    assert!(
+        state
+            .apply_record(&record(2, &body))
+            .unwrap()
+            .effects
+            .is_empty()
+    );
+    state
+}
+
+fn write_member_unicode(
+    state: &mut DisplayState,
+    row: u8,
+    col: u8,
+    units: &[u16],
+) -> ts5250_tn5250::datastream::apply::Applied {
+    let mut body = vec![
+        4,
+        0x11,
+        0,
+        8,
+        0x11,
+        row,
+        col,
+        0x15,
+        0,
+        u8::try_from(8 + 2 * units.len()).unwrap(),
+        0xd9,
+        0x54,
+        0x40,
+        0,
+        4,
+        0xb0,
+    ];
+    body.extend(units.iter().flat_map(|unit| unit.to_be_bytes()));
+    state.apply_record(&record(2, &body)).unwrap()
+}
+
+#[test]
+fn continued_unicode_reply_uses_one_td_and_keeps_explicit_nul() {
+    let mut empty_child = continued_unicode_fixture(true, true, 8);
+    write_member_unicode(&mut empty_child, 5, 10, &[0x0041, 0]);
+    let full = empty_child.apply_record(&record(2, &[4, 0x72])).unwrap();
+    let packets = replies(&full.effects);
+    assert_eq!(
+        &parse_record(&packets[0]).unwrap().data[3..],
+        &[0, 0x41, 0, 0, 0, 0x20, 0, 0x20, 0xc4, 0xc5]
+    );
+
+    let mut state = continued_unicode_fixture(true, true, 8);
+    write_member_unicode(&mut state, 5, 10, &[0x0041, 0]);
+    write_member_unicode(&mut state, 8, 10, &[0x0042, 0x3042]);
+    let raw = state.apply_record(&record(2, &[4, 0x83])).unwrap();
+    let packets = replies(&raw.effects);
+    assert_eq!(
+        &parse_record(&packets[0]).unwrap().data[3..],
+        &[
+            0x11, 5, 10, 0x10, 0, 12, 0, 0x41, 0, 0, 0, 0, 0, 0, 0, 0x42, 0x30, 0x42
+        ]
+    );
+    state.apply_record(&record(2, &[4, 0x52, 0, 8])).unwrap();
+    let result = state.input(InputAction::Aid(AidKey::Enter)).unwrap();
+    let packets = replies(&result.applied.effects);
+    assert_eq!(
+        &parse_record(&packets[0]).unwrap().data[3..],
+        &[
+            0x11, 5, 10, 0x10, 0, 12, 0, 0x41, 0, 0, 0, 0x20, 0, 0x20, 0, 0x42, 0x30, 0x42
+        ]
+    );
+
+    assert!(matches!(
+        state.apply_record(&record(2, &[4, 0x72])),
+        Err(DisplayError::ReplyCapacity)
+    ));
+    let raw_after = state.apply_record(&record(2, &[4, 0x83])).unwrap();
+    let after = replies(&raw_after.effects);
+    let before = replies(&raw.effects);
+    assert_eq!(
+        parse_record(&after[0]).unwrap().data[3..],
+        parse_record(&before[0]).unwrap().data[3..]
+    );
+}
+
+#[test]
+fn plain_continued_reply_requires_a_lossless_unicode_fallback() {
+    let mut state = continued_unicode_fixture(false, true, 8);
+    write_member_unicode(&mut state, 5, 10, &[0x0041]);
+    write_member_unicode(&mut state, 8, 10, &[0x0042]);
+    let reply = state.apply_record(&record(2, &[4, 0x83])).unwrap();
+    let packets = replies(&reply.effects);
+    assert_eq!(
+        &parse_record(&packets[0]).unwrap().data[3..],
+        &[0x11, 5, 10, 0xc1, 0, 0, 0, 0, 0, 0, 0, 0xc2]
+    );
+    write_member_unicode(&mut state, 8, 10, &[0x3042]);
+    assert!(matches!(
+        state.apply_record(&record(2, &[4, 0x83])),
+        Err(DisplayError::ReplyCapacity)
+    ));
+    assert!(
+        state
+            .screen(&ScreenLimits::default())
+            .unwrap()
+            .text(&ScreenLimits::default())
+            .unwrap()
+            .contains('あ')
+    );
+}
+
+#[test]
+fn continued_unicode_write_checks_declared_bounds_and_whole_glyphs() {
+    let mut state = continued_unicode_fixture(true, false, 4);
+    let first = write_member_unicode(&mut state, 8, 10, &[0x3042]);
+    assert!(first.effects.is_empty());
+    for (column, parts) in [(10, &[0x3044, 0x3042, 0x3046][..]), (11, &[0x0058][..])] {
+        let result = write_member_unicode(&mut state, 8, column, parts);
+        let packets = replies(&result.effects);
+        assert_eq!(
+            parse_record(&packets[0]).unwrap().data,
+            [0x10, 0x05, 0x01, 0x41]
+        );
+        let text = result.screen.text(&ScreenLimits::default()).unwrap();
+        assert!(text.contains('あ'));
+        assert!(!text.contains(['い', 'X']));
+    }
+}
+
+#[test]
+fn continued_ebcdic_write_uses_declared_slots_with_a_longer_unicode_return_limit() {
+    let mut state = state();
+    let result = state
+        .apply_record(&record(
+            2,
+            &[
+                4, 0x40, 4, 0x11, 0, 8, 0x11, 5, 9, 0x1d, 0x48, 0, 0x86, 1, 0x90, 4, 0x91, 0xb0,
+                0x93, 12, 0x20, 0, 4, 0x11, 8, 9, 0x1d, 0x40, 0, 0x86, 2, 0x20, 0, 4, 0x11, 5, 16,
+                0xe9, 0xe8, 0x11, 5, 10, 0x15, 0, 12, 0xd9, 0x54, 0x80, 0, 0xc1, 0xc2, 0xc3, 0xc4,
+                0xc5, 0xc6,
+            ],
+        ))
+        .unwrap();
+    assert!(result.effects.is_empty());
+    let snapshot = result.screen.snapshot(&ScreenLimits::default()).unwrap();
+    for (row, col, expected) in [
+        (4, 9, 'A'),
+        (4, 12, 'D'),
+        (4, 15, 'Z'),
+        (4, 16, 'Y'),
+        (7, 9, 'E'),
+        (7, 10, 'F'),
+    ] {
+        let position = snapshot.geometry().position(row, col).unwrap();
+        assert!(
+            matches!(snapshot.cells()[position].content, PublicContent::Glyph { ch, .. } if ch == expected)
+        );
+    }
+}
+
+#[test]
+fn continued_unicode_save_retains_supplementary_text_and_explicit_nul() {
+    let mut state = continued_unicode_fixture(true, true, 8);
+    write_member_unicode(&mut state, 5, 10, &[0x0041, 0]);
+    write_member_unicode(&mut state, 8, 10, &[0xd83d, 0xde00]);
+    let saved = state.apply_record(&record(2, &[4, 2])).unwrap();
+    let packets = replies(&saved.effects);
+    let saved_body = parse_record(&packets[0]).unwrap().data;
+    state.apply_record(&record(2, &[4, 0x40])).unwrap();
+    state.apply_record(&record(2, saved_body)).unwrap();
+    let restored = state.apply_record(&record(2, &[4, 0x83])).unwrap();
+    let packets = replies(&restored.effects);
+    assert_eq!(
+        &parse_record(&packets[0]).unwrap().data[3..],
+        &[
+            0x11, 5, 10, 0x10, 0, 12, 0, 0x41, 0, 0, 0, 0, 0, 0, 0xd8, 0x3d, 0xde, 0x00
+        ]
+    );
+    assert!(
+        restored
+            .screen
+            .text(&ScreenLimits::default())
+            .unwrap()
+            .contains('😀')
+    );
+    state.apply_record(&record(2, &[4, 0x11, 0x80, 8])).unwrap();
+    let erased = state.apply_record(&record(2, &[4, 0x83])).unwrap();
+    let packets = replies(&erased.effects);
+    assert_eq!(
+        &parse_record(&packets[0]).unwrap().data[3..],
+        &[0x11, 5, 10]
+    );
+}
+
+#[test]
+fn unicode_fallback_is_checked_in_the_emitted_continuation_shift_context() {
+    let mut state = DisplayState::new(
+        DisplayConfig {
+            ccsid: 939,
+            alternate: ScreenSize::Size24x80,
+        },
+        DisplayLimits::default(),
+    )
+    .unwrap();
+    let declaration = [
+        4, 0x11, 0, 8, 0x11, 5, 9, 0x1d, 0x48, 0, 0x86, 1, 0x82, 0x80, 0x20, 0, 8, 0x10, 0, 8, 14,
+        0x45, 0x41, 0x45, 0x42, 0x45, 0x43, 0, 0x11, 8, 9, 0x1d, 0x40, 0, 0x86, 2, 0x90, 4, 0x91,
+        0xb0, 0x20, 0, 8,
+    ];
+    state.apply_record(&record(2, &declaration)).unwrap();
+    write_member_unicode(&mut state, 8, 10, &[0x0042]);
+    assert!(matches!(
+        state.apply_record(&record(2, &[4, 0x83])),
+        Err(DisplayError::ReplyCapacity)
+    ));
 }

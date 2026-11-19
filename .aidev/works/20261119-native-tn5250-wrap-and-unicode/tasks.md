@@ -15,7 +15,7 @@
       依存: T2
       AC: AC2, AC3, AC4
       検証: 登録順と逆SBA、DBCS Open・SO/SI、子からのD9/54とカーソル・SBA・MDTの保持
-- [ ] T4: 複合Unicodeの定義とホスト書き込み・READを実装する
+- [x] T4: 複合Unicodeの定義とホスト書き込み・READを実装する
       対象: datastream/field.rs、text.rs、continued/write.rs、reply.rs
       依存: T1, T3
       AC: AC1, AC3, AC4

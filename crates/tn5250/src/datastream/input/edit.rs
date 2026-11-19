@@ -79,7 +79,7 @@ fn glyph_span_in(
     glyph_span_with(&|at| cells.get(at).copied(), cells.len(), position, ledger)
 }
 /// Global erasure can close glyphs across the visited active/inactive storage seam without copying either slice.
-fn physical_glyph_span(
+pub(in crate::datastream) fn physical_glyph_span(
     frame: &Frame,
     position: usize,
     ledger: &mut Ledger,

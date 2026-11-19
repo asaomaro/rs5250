@@ -56,11 +56,12 @@ impl ReplyField<'_> {
         frame: &Frame,
         standard: &[FrameField],
         family: Family,
+        ccsid: u32,
         sink: &mut impl Sink,
         ledger: &mut Ledger,
     ) -> Result<(), DisplayError> {
         match self {
-            Self::Standard(id, _) => field(frame, standard, id, family, sink, ledger),
+            Self::Standard(id, _) => field(frame, standard, id, family, ccsid, sink, ledger),
             Self::Choice(index, entry) => {
                 base_address(frame, self.address(), family, sink, ledger)?;
                 ledger.screen.charge(R::Work, entry.choices.len())?;
@@ -183,13 +184,14 @@ pub(super) fn walk(
     frame: &Frame,
     fields: &[FrameField],
     family: Family,
+    ccsid: u32,
     sink: &mut impl Sink,
     ledger: &mut Ledger,
 ) -> Result<(), DisplayError> {
     let mut current = next(frame, fields, family, None, ledger)?;
     while let Some(field) = current {
         if !family.modified() || field.modified() {
-            field.emit(frame, fields, family, sink, ledger)?;
+            field.emit(frame, fields, family, ccsid, sink, ledger)?;
         }
         current = next(frame, fields, family, Some(field.address()), ledger)?;
     }

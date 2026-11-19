@@ -22,3 +22,17 @@ CHECK: ok
 FINDINGS: 0
 
 区間の登録順と物理位置、実際のガード、候補の拒否・保存、ホスト入口とカーソル・MDT維持を独立確認した。
+
+### T4 R1
+
+CHECK: findings
+FINDINGS: 1
+
+- [must] EBCDIC頭のフォールバック検査が区間ごとにSO状態を初期化すると、未閉鎖SOに続くUnicode子のSBCSを承認してしまう。実際に送るSI/SOの結合を含む連結ストリームで状態を共有する [conv:-]
+
+### T4 R2
+
+CHECK: ok
+FINDINGS: 0
+
+R1の反例で拒否を回帰試験にし、SI/SOの結合前後、明示NULと端末の空き、空のTD、D9/54と保存の既存契約を独立確認した。

@@ -125,6 +125,9 @@ pub(in crate::datastream) fn ebcdic(
         let Some(capacity) = host_byte_capacity(spec) else {
             return Ok(Some(WRITE_DATA_LENGTH));
         };
+        // A return-length override controls allocation but must not claim the next
+        // physical field's cells (wrap-and-unicode F5/F6).
+        let capacity = capacity.min(spec.len);
         let chunk = Chunk::plan(spec.start, capacity, rest, dbcs, reopen, ledger)?;
         if chunk.width > frame.cells.len().saturating_sub(spec.start) {
             return Err(DisplayError::InvalidAddress { offset });

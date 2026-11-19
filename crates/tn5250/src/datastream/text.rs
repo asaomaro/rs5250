@@ -280,6 +280,7 @@ pub(super) fn write_unicode(
     ccsid: u32,
 ) -> Result<Option<u32>, super::error::DisplayError> {
     use super::{error::DisplayError, structured::WRITE_DATA_LENGTH};
+    use crate::screen::{error::ScreenResource as R, field::ContinuedSegment};
 
     let [_, _, high, low, data @ ..] = body else {
         return Err(DisplayError::InvalidOrder { offset });
@@ -293,18 +294,31 @@ pub(super) fn write_unicode(
     }
 
     let start = frame.controls.write_address;
-    let field = run_field(frame, start, ledger)?.map(|id| (id, frame.fields[id].spec));
+    let mut owner = run_field(frame, start, ledger)?;
+    if owner.is_none() {
+        // A physical address after a Unicode member's current input end still belongs
+        // to that declaration for the host writer (wrap-and-unicode F5/F6).
+        for (id, entry) in frame.fields.iter().enumerate() {
+            ledger.screen.charge(R::Work, 1)?;
+            let spec = entry.spec;
+            if spec.continued != ContinuedSegment::None
+                && (spec.start..spec.start + spec.len).contains(&start)
+            {
+                owner = Some(id);
+                break;
+            }
+        }
+    }
+    let field = owner.map(|id| (id, frame.fields[id].spec));
     if field.is_some_and(|(_, spec)| start == spec.start && units.len() > spec.len) {
         return Ok(Some(WRITE_DATA_LENGTH));
     }
     // Unit count selects the host sense. Physical width protects the complete run and its display extent.
     let mut occupation = 0;
     for &pair in units {
-        ledger
-            .screen
-            .charge(crate::screen::error::ScreenResource::Work, 8)?;
+        ledger.screen.charge(R::Work, 8)?;
         occupation = limits.screen.checked_add(
-            crate::screen::error::ScreenResource::Cells,
+            R::Cells,
             occupation,
             super::unicode_width::count(u16::from_be_bytes(pair)),
         )?;
@@ -312,9 +326,23 @@ pub(super) fn write_unicode(
     if occupation > frame.cells.len().saturating_sub(start) {
         return Err(DisplayError::InvalidAddress { offset });
     }
+    let mut continued = false;
     if let Some((id, spec)) = field {
-        if spec.unicode.is_some() && occupation > spec.len.saturating_sub(start - spec.start) {
+        continued = spec.continued != ContinuedSegment::None;
+        if (spec.unicode.is_some() || continued)
+            && occupation > spec.len.saturating_sub(start - spec.start)
+        {
             // ACS can drop final glyphs at a Unicode field terminator (F11).
+            return Ok(Some(WRITE_DATA_LENGTH));
+        }
+        if continued
+            && occupation > 0
+            && start != spec.start
+            && (super::input::edit::physical_glyph_span(frame, start, ledger)?.start < start
+                || super::input::edit::physical_glyph_span(frame, start + occupation - 1, ledger)?
+                    .end
+                    > start + occupation)
+        {
             return Ok(Some(WRITE_DATA_LENGTH));
         }
         if start == spec.start {
@@ -323,6 +351,7 @@ pub(super) fn write_unicode(
     }
     for &pair in units {
         let unit = u16::from_be_bytes(pair);
+        let at = frame.controls.write_address;
         put_unicode_unit(
             frame,
             ledger,
@@ -330,6 +359,11 @@ pub(super) fn write_unicode(
             super::text_tables::fallback(ccsid, unit)?,
             ccsid,
         )?;
+        if continued && unit == 0 {
+            // Erasure can retain a Unicode role on an empty cell. Keep the explicit NUL
+            // distinct in the value itself so READ and word wrap can recognize it after SAVE.
+            frame.cells[at].translated = super::frame::Translated::Scalar('\0');
+        }
     }
     // Even an empty Unicode write applies the PS modulo transition, including an EA-produced one-past-end SBA (F52).
     frame.controls.write_address %= frame.cells.len();

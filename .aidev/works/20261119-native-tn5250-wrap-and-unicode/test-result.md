@@ -11,3 +11,7 @@ LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各599
 ## T3
 
 LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各602件。失敗とignoredは0件。LinuxのClippyも通過した。導入前は継続欄の打鍵とD9/54の本文に語送りのNULが無く失敗した。導入後は両寸法で通常・逆SBAの登録順、独立欄、Open DBCSのSO/SI・ペア、単独と子SBAへのD9/54、カーソルとMDT、次のWTDを確認した。
+
+## T4
+
+LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各608件が通過し、失敗とignoredは0件。LinuxのClippyも通過した。導入前の試験は複合UnicodeのSFで失敗した。追加6件は区間SBAと宣言幅、長い返送指定、完全な字、EBCDICの可逆なフォールバック、明示長TD、rawとcookedのNUL差、固定幅返送の拒否、補助平面・明示NULの保存と復帰、WCC消去を確認した。R1の未閉鎖SOは修正前に拒否されず、実送信バイトの状態を使う修正後にReplyCapacityとなった。従来のUnsupportedFeature想定の空欄試験を、空のTDでSBAだけを返す契約へ更新した。

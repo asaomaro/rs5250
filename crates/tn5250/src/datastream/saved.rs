@@ -513,7 +513,7 @@ pub(super) fn plan<'a>(
         if spec.continued == ContinuedSegment::None {
             continue;
         }
-        if selected.continuation_orphaned || spec.unicode.is_some() {
+        if selected.continuation_orphaned {
             return Err(INVALID);
         }
         match (spec.continued, open_chain) {

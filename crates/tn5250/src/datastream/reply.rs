@@ -1,6 +1,7 @@
 //! READ facts: DS5250::sendAll/sendAid/checkPendingAid/processReadScreen/processReadScreenEA,
 //! processReadScreenToPrintWithGridline and extended grid formatter (F42); Field5250::getFieldContents/getFieldContentsByUnicode.
 //! native-display-input F14/F29/F37–F44/D15–D19 separate logical reply bytes from Telnet escaping and public masked text.
+mod continued_unicode;
 mod selection;
 
 use super::{
@@ -297,6 +298,7 @@ fn continued_plain(
     fields: &[FrameField],
     id: usize,
     family: Family,
+    ccsid: u32,
     sink: &mut impl Sink,
     ledger: &mut Ledger,
 ) -> Result<(), DisplayError> {
@@ -304,8 +306,9 @@ fn continued_plain(
 
     let chain = super::continued::chain(fields, id, ledger)?;
     let mut zeros = 0;
-    let mut pending_si = false;
+    let mut pending_si = None;
     let mut final_join = false;
+    let mut projection = continued_unicode::PlainProjection::new(ccsid, fields[id].spec.dbcs);
     for field in &fields[chain] {
         ledger.screen.charge(R::Work, 1)?;
         let spec = field.spec;
@@ -315,31 +318,39 @@ fn continued_plain(
         let width = super::field::host_byte_capacity(spec)
             .filter(|&width| width >= spec.len)
             .ok_or(DisplayError::ReplyCapacity)?;
-        let merge = pending_si
+        let merge = pending_si.is_some()
             && matches!(spec.dbcs, DbcsType::Only | DbcsType::Open)
             && frame.physical(spec.start)?.host == 14;
         final_join = merge;
-        if pending_si && !merge {
-            chain_byte(15, &mut zeros, family, sink, ledger)?;
+        if let Some(shift_in) = pending_si.take() {
+            if merge {
+                continued_unicode::PlainProjection::validate_shift(shift_in)?;
+                continued_unicode::PlainProjection::validate_shift(frame.physical(spec.start)?)?;
+            } else {
+                projection.accept(shift_in, ledger)?;
+                chain_byte(15, &mut zeros, family, sink, ledger)?;
+            }
         }
-        pending_si = false;
         ledger.screen.charge(R::Work, width)?;
         for offset in usize::from(merge)..width {
-            let byte = if offset < spec.len {
-                frame.physical(spec.start + offset)?.host
+            let cell = if offset < spec.len {
+                frame.physical(spec.start + offset)?
             } else {
-                0
+                super::control::blank()
             };
-            if offset + 1 == width && byte == 15 {
-                pending_si = true;
+            if offset + 1 == width && cell.host == 15 {
+                pending_si = Some(cell);
             } else {
-                chain_byte(byte, &mut zeros, family, sink, ledger)?;
+                projection.accept(cell, ledger)?;
+                chain_byte(cell.host, &mut zeros, family, sink, ledger)?;
             }
         }
     }
-    if pending_si {
+    if let Some(shift_in) = pending_si {
+        projection.accept(shift_in, ledger)?;
         chain_byte(15, &mut zeros, family, sink, ledger)?;
     }
+    projection.finish()?;
     // ACS returns the last segment's full allocation, including the cells freed by its join (F6).
     if final_join && !family.modified() {
         put(sink, 0x40, ledger)?;
@@ -353,20 +364,22 @@ fn field(
     fields: &[FrameField],
     id: usize,
     family: Family,
+    ccsid: u32,
     sink: &mut impl Sink,
     ledger: &mut Ledger,
 ) -> Result<(), DisplayError> {
     let spec = &fields[id].spec;
-    if spec.continued != ContinuedSegment::None {
-        if spec.continued != ContinuedSegment::First || spec.unicode.is_some() {
-            return Err(DisplayError::UnsupportedFeature(
-                UnsupportedFeature::FieldControl,
-            ));
-        }
-        base_address(frame, spec.start, family, sink, ledger)?;
-        return continued_plain(frame, fields, id, family, sink, ledger);
-    }
     base_address(frame, spec.start, family, sink, ledger)?;
+    if spec.continued != ContinuedSegment::None {
+        if spec.continued != ContinuedSegment::First {
+            return Err(DisplayError::InvalidFrame);
+        }
+        if spec.unicode.is_some() {
+            let range = super::continued::chain(fields, id, ledger)?;
+            return continued_unicode::field(frame, &fields[range], family, sink, ledger);
+        }
+        return continued_plain(frame, fields, id, family, ccsid, sink, ledger);
+    }
     if spec.unicode.is_some() {
         unicode(frame, spec, family, sink, ledger)
     } else {
@@ -403,6 +416,7 @@ fn walk(
     frame: &Frame,
     family: Family,
     aid: u8,
+    ccsid: u32,
     sink: &mut impl Sink,
     ledger: &mut Ledger,
     aux: &super::transaction::Aux,
@@ -418,7 +432,7 @@ fn walk(
     if !frame.selections.scrollbars.is_empty()
         || frame.selections.fields.iter().any(|field| field.live)
     {
-        return selection::walk(frame, fields, family, sink, ledger);
+        return selection::walk(frame, fields, family, ccsid, sink, ledger);
     }
     let Some(first) = fields.first() else {
         return Ok(());
@@ -446,7 +460,7 @@ fn walk(
     }
     while let Some(id) = selected {
         let spec = &fields[id].spec;
-        field(frame, fields, id, family, sink, ledger)?;
+        field(frame, fields, id, family, ccsid, sink, ledger)?;
         previous = spec.start;
         selected = None;
         for (id, entry) in fields.iter().enumerate() {
@@ -554,12 +568,13 @@ enum Request {
 fn visit(
     frame: &Frame,
     request: Request,
+    ccsid: u32,
     sink: &mut impl Sink,
     ledger: &mut Ledger,
     aux: &super::transaction::Aux,
 ) -> Result<(), DisplayError> {
     match request {
-        Request::Field(family, aid) => walk(frame, family, aid, sink, ledger, aux),
+        Request::Field(family, aid) => walk(frame, family, aid, ccsid, sink, ledger, aux),
         Request::Screen(kind) => screen(frame, kind, sink, ledger),
         Request::Prefix(aid) => prefix(frame, aid, sink, ledger),
     }
@@ -717,7 +732,7 @@ fn generate(
         limits,
         consumed: 0,
     };
-    visit(frame, request, &mut count, ledger, aux)?;
+    visit(frame, request, ccsid, &mut count, ledger, aux)?;
     let work = ledger
         .screen
         .used(R::Work)
@@ -745,7 +760,7 @@ fn generate(
             consumed: &mut consumed,
             consumed_limit: count.consumed,
         };
-        visit(frame, request, &mut emit, ledger, aux)?;
+        visit(frame, request, ccsid, &mut emit, ledger, aux)?;
         if emit.bytes.len() != len || emit.consumed.len() != count.consumed {
             return Err(DisplayError::ReplyCapacity);
         }
@@ -1340,7 +1355,7 @@ mod boundary_tests {
             }
         }
     }
-    /// All/master=false is prefix-only; a Unicode continued declaration remains an explicit boundary.
+    /// An empty Unicode body contributes only its SBA to a modified reply, even with an open chain.
     #[test]
     fn empty_master_and_unicode_continued_do_not_invent_payload() {
         let mut s = state(37);
@@ -1381,20 +1396,17 @@ mod boundary_tests {
         assert_eq!(body(e), [1, 1, 0, 17, 1, 3]);
         s.frame.fields[0].spec.continued = ContinuedSegment::First;
         let mut e = Effects::new();
-        assert!(matches!(
-            field_read(
-                &mut s.frame,
-                0x83,
-                0,
-                (37, &crate::datastream::transaction::Aux::default()),
-                &s.limits,
-                &mut Ledger::new(s.limits, 0).unwrap(),
-                &mut e
-            ),
-            Err(DisplayError::UnsupportedFeature(
-                UnsupportedFeature::FieldControl
-            ))
-        ));
+        field_read(
+            &mut s.frame,
+            0x83,
+            0,
+            (37, &crate::datastream::transaction::Aux::default()),
+            &s.limits,
+            &mut Ledger::new(s.limits, 0).unwrap(),
+            &mut e,
+        )
+        .unwrap();
+        assert_eq!(body(e), [1, 1, 0, 17, 1, 3]);
     }
 }
 
