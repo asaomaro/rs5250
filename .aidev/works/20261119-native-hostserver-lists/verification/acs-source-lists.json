@@ -1,0 +1,556 @@
+{
+  "high": {
+    "object": [
+      {
+        "fresh_run": 1,
+        "ok": true,
+        "exit": 0,
+        "stderr_empty": true,
+        "receipt": {
+          "stage": 3,
+          "closed": true,
+          "error": "none",
+          "ok": true
+        }
+      },
+      {
+        "fresh_run": 2,
+        "ok": true,
+        "exit": 0,
+        "stderr_empty": true,
+        "receipt": {
+          "stage": 3,
+          "closed": true,
+          "error": "none",
+          "ok": true
+        }
+      }
+    ],
+    "user": [
+      {
+        "fresh_run": 1,
+        "ok": true,
+        "exit": 0,
+        "stderr_empty": true,
+        "receipt": {
+          "stage": 3,
+          "closed": true,
+          "error": "none",
+          "ok": true
+        }
+      },
+      {
+        "fresh_run": 2,
+        "ok": true,
+        "exit": 0,
+        "stderr_empty": true,
+        "receipt": {
+          "stage": 3,
+          "closed": true,
+          "error": "none",
+          "ok": true
+        }
+      }
+    ],
+    "job": [
+      {
+        "fresh_run": 1,
+        "ok": true,
+        "exit": 0,
+        "stderr_empty": true,
+        "receipt": {
+          "stage": 3,
+          "closed": true,
+          "error": "none",
+          "ok": true
+        }
+      },
+      {
+        "fresh_run": 2,
+        "ok": true,
+        "exit": 0,
+        "stderr_empty": true,
+        "receipt": {
+          "stage": 3,
+          "closed": true,
+          "error": "none",
+          "ok": true
+        }
+      }
+    ],
+    "pages": [
+      {
+        "fresh_run": 1,
+        "ok": true,
+        "exit": 0,
+        "stderr_empty": true,
+        "receipt": {
+          "stage": 3,
+          "closed": true,
+          "error": "none",
+          "ok": true
+        }
+      },
+      {
+        "fresh_run": 2,
+        "ok": true,
+        "exit": 0,
+        "stderr_empty": true,
+        "receipt": {
+          "stage": 3,
+          "closed": true,
+          "error": "none",
+          "ok": true
+        }
+      }
+    ],
+    "empty": [
+      {
+        "fresh_run": 1,
+        "ok": true,
+        "exit": 0,
+        "stderr_empty": true,
+        "receipt": {
+          "stage": 3,
+          "closed": true,
+          "error": "none",
+          "ok": true
+        }
+      },
+      {
+        "fresh_run": 2,
+        "ok": true,
+        "exit": 0,
+        "stderr_empty": true,
+        "receipt": {
+          "stage": 3,
+          "closed": true,
+          "error": "none",
+          "ok": true
+        }
+      }
+    ]
+  },
+  "direct": {
+    "object": [
+      {
+        "fresh_run": 1,
+        "ok": true,
+        "exit": 0,
+        "stderr_empty": true,
+        "receipt": {
+          "stage": 3,
+          "closed": true,
+          "error": "none",
+          "ok": true,
+          "initial": [
+            1,
+            0,
+            36,
+            195,
+            242,
+            0,
+            0
+          ],
+          "queried": [
+            1,
+            0,
+            36,
+            195,
+            242,
+            0,
+            0
+          ],
+          "fetched": [
+            1,
+            1,
+            36,
+            195,
+            242,
+            36,
+            1
+          ],
+          "groups": -1,
+          "close_acknowledged": true,
+          "stale_rejected": true
+        }
+      },
+      {
+        "fresh_run": 2,
+        "ok": true,
+        "exit": 0,
+        "stderr_empty": true,
+        "receipt": {
+          "stage": 3,
+          "closed": true,
+          "error": "none",
+          "ok": true,
+          "initial": [
+            1,
+            0,
+            36,
+            195,
+            242,
+            0,
+            0
+          ],
+          "queried": [
+            1,
+            0,
+            36,
+            195,
+            242,
+            0,
+            0
+          ],
+          "fetched": [
+            1,
+            1,
+            36,
+            195,
+            242,
+            36,
+            1
+          ],
+          "groups": -1,
+          "close_acknowledged": true,
+          "stale_rejected": true
+        }
+      }
+    ],
+    "user": [
+      {
+        "fresh_run": 1,
+        "ok": true,
+        "exit": 0,
+        "stderr_empty": true,
+        "receipt": {
+          "stage": 3,
+          "closed": true,
+          "error": "none",
+          "ok": true,
+          "initial": [
+            1,
+            0,
+            228,
+            195,
+            242,
+            0,
+            0
+          ],
+          "queried": [
+            1,
+            0,
+            228,
+            195,
+            242,
+            0,
+            0
+          ],
+          "fetched": [
+            1,
+            1,
+            228,
+            195,
+            242,
+            228,
+            1
+          ],
+          "groups": 0,
+          "close_acknowledged": true,
+          "stale_rejected": true
+        }
+      },
+      {
+        "fresh_run": 2,
+        "ok": true,
+        "exit": 0,
+        "stderr_empty": true,
+        "receipt": {
+          "stage": 3,
+          "closed": true,
+          "error": "none",
+          "ok": true,
+          "initial": [
+            1,
+            0,
+            228,
+            195,
+            242,
+            0,
+            0
+          ],
+          "queried": [
+            1,
+            0,
+            228,
+            195,
+            242,
+            0,
+            0
+          ],
+          "fetched": [
+            1,
+            1,
+            228,
+            195,
+            242,
+            228,
+            1
+          ],
+          "groups": 0,
+          "close_acknowledged": true,
+          "stale_rejected": true
+        }
+      }
+    ],
+    "job": [
+      {
+        "fresh_run": 1,
+        "ok": true,
+        "exit": 0,
+        "stderr_empty": true,
+        "receipt": {
+          "stage": 3,
+          "closed": true,
+          "error": "none",
+          "ok": true,
+          "initial": [
+            1,
+            0,
+            60,
+            195,
+            242,
+            0,
+            0
+          ],
+          "queried": [
+            1,
+            0,
+            60,
+            195,
+            242,
+            0,
+            0
+          ],
+          "fetched": [
+            1,
+            1,
+            60,
+            195,
+            242,
+            60,
+            1
+          ],
+          "groups": -1,
+          "close_acknowledged": true,
+          "stale_rejected": true
+        }
+      },
+      {
+        "fresh_run": 2,
+        "ok": true,
+        "exit": 0,
+        "stderr_empty": true,
+        "receipt": {
+          "stage": 3,
+          "closed": true,
+          "error": "none",
+          "ok": true,
+          "initial": [
+            1,
+            0,
+            60,
+            195,
+            242,
+            0,
+            0
+          ],
+          "queried": [
+            1,
+            0,
+            60,
+            195,
+            242,
+            0,
+            0
+          ],
+          "fetched": [
+            1,
+            1,
+            60,
+            195,
+            242,
+            60,
+            1
+          ],
+          "groups": -1,
+          "close_acknowledged": true,
+          "stale_rejected": true
+        }
+      }
+    ],
+    "pages": [
+      {
+        "fresh_run": 1,
+        "ok": true,
+        "exit": 0,
+        "stderr_empty": true,
+        "receipt": {
+          "stage": 3,
+          "closed": true,
+          "error": "none",
+          "ok": true,
+          "initial": [
+            36,
+            0,
+            36,
+            195,
+            242,
+            0,
+            0
+          ],
+          "queried": [
+            36,
+            0,
+            36,
+            195,
+            242,
+            0,
+            0
+          ],
+          "fetched": [
+            36,
+            1,
+            36,
+            195,
+            242,
+            36,
+            1
+          ],
+          "groups": -1,
+          "close_acknowledged": true,
+          "stale_rejected": true
+        }
+      },
+      {
+        "fresh_run": 2,
+        "ok": true,
+        "exit": 0,
+        "stderr_empty": true,
+        "receipt": {
+          "stage": 3,
+          "closed": true,
+          "error": "none",
+          "ok": true,
+          "initial": [
+            36,
+            0,
+            36,
+            195,
+            242,
+            0,
+            0
+          ],
+          "queried": [
+            36,
+            0,
+            36,
+            195,
+            242,
+            0,
+            0
+          ],
+          "fetched": [
+            36,
+            1,
+            36,
+            195,
+            242,
+            36,
+            1
+          ],
+          "groups": -1,
+          "close_acknowledged": true,
+          "stale_rejected": true
+        }
+      }
+    ],
+    "empty": [
+      {
+        "fresh_run": 1,
+        "ok": true,
+        "exit": 0,
+        "stderr_empty": true,
+        "receipt": {
+          "stage": 3,
+          "closed": true,
+          "error": "none",
+          "ok": true,
+          "initial": [
+            0,
+            0,
+            36,
+            195,
+            242,
+            0,
+            0
+          ],
+          "queried": [
+            0,
+            0,
+            36,
+            195,
+            242,
+            0,
+            0
+          ],
+          "fetched": null,
+          "groups": -1,
+          "close_acknowledged": true,
+          "stale_rejected": true
+        }
+      },
+      {
+        "fresh_run": 2,
+        "ok": true,
+        "exit": 0,
+        "stderr_empty": true,
+        "receipt": {
+          "stage": 3,
+          "closed": true,
+          "error": "none",
+          "ok": true,
+          "initial": [
+            0,
+            0,
+            36,
+            195,
+            242,
+            0,
+            0
+          ],
+          "queried": [
+            0,
+            0,
+            36,
+            195,
+            242,
+            0,
+            0
+          ],
+          "fetched": null,
+          "groups": -1,
+          "close_acknowledged": true,
+          "stale_rejected": true
+        }
+      }
+    ]
+  },
+  "controls": {
+    "object_source_type_keeps_star": false,
+    "job_current_token_scope_exceeded": true,
+    "job_current_token_entries_fetched": false,
+    "job_current_token_close_acknowledged": true
+  }
+}

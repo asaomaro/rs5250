@@ -1,0 +1,67 @@
+{
+  "order": [
+    "open",
+    "status",
+    "page",
+    "close",
+    "after_close"
+  ],
+  "fresh_runs": [
+    {
+      "ok": true,
+      "closed": true,
+      "error_shapes": [
+        [
+          8,
+          0,
+          0
+        ],
+        [
+          8,
+          0,
+          0
+        ],
+        [
+          8,
+          0,
+          0
+        ],
+        [
+          8,
+          0,
+          0
+        ],
+        null
+      ],
+      "invalid_handle_diagnostic": true
+    },
+    {
+      "ok": true,
+      "closed": true,
+      "error_shapes": [
+        [
+          8,
+          0,
+          0
+        ],
+        [
+          8,
+          0,
+          0
+        ],
+        [
+          8,
+          0,
+          0
+        ],
+        [
+          8,
+          0,
+          0
+        ],
+        null
+      ],
+      "invalid_handle_diagnostic": true
+    }
+  ]
+}
