@@ -5,7 +5,7 @@
       依存: なし
       AC: AC1, AC4
       検証: 空の定義、置換の順、予約値、端数、第一イベントの上限、拒否の原子性、Clear UnitとClear Format
-- [ ] T2: 版付きポインター入力と二段階AIDを返す
+- [x] T2: 版付きポインター入力と二段階AIDを返す
       対象: datastream/input.rsとdispatch、mouse.rs、projection.rs、reply.rs
       依存: T1
       AC: AC2, AC3, AC4

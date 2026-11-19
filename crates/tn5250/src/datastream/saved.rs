@@ -784,6 +784,8 @@ pub(super) fn restore(
     // Even a full active save leaves inactive runtime cells untouched; resolve the actual interval before overwriting its context (D31/D33).
     super::text::translate(frame, config.ccsid, ledger)?;
     frame.resize_flat(decoded.geometry, decoded.fields.len(), limits, ledger)?;
+    frame.mouse.pair = None;
+    frame.mouse.marker = None;
     frame.windows = decoded.windows;
     ledger.set_windows(window_bytes);
     ledger.set_selections(selection_bytes);

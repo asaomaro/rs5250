@@ -3,3 +3,7 @@
 ## T1
 
 LinuxとWindowsネイティブでTN5250 client・printerの全ターゲット各624件が成功し、失敗とignoredは0件。LinuxのClippyも通過した。導入前は合成WTDのD9/55がUnsupportedFeature。追加3件で有効長と次の命令、予約値、定義の累積・置換・解除、第一位置の上限、異常な定義と端数の前の値の維持、Clear Unit・Clear Format・D9/5Fの差を確認した。
+
+## T2
+
+LinuxとWindowsネイティブでTN5250 client・printerの全ターゲット各628件、LinuxのClippyが通過した。追加4件で、ボタン・Shift、0x00の単発・二段階AID、加工・生・全欄・座標のみのREAD、待機READの第一位置、マーカーとホスト罫線、右端の両形状を確認した。実装前は公開二段階と単発に効果が出ず、R1の修正前は非最終行の右端で右辺の回帰が失敗した。F10のACSは両入口で次の行頭を更新した。Rustは元の行の右辺に枠を閉じ、返信の位置を保持する。

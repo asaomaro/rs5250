@@ -10,7 +10,7 @@ use super::super::{
 };
 use super::{
     InputAction as A, InputApplied, InputBlock, InputKey as K, InputOutcome, InputRejection, aid,
-    edit, gui, navigation,
+    edit, gui, mouse, navigation,
 };
 use crate::{
     aid_keys::AidKey,
@@ -218,7 +218,7 @@ impl DisplayState {
         self.limits
             .check(DisplayResource::InputBytes, input_bytes)?;
         self.limits.check(DisplayResource::Commands, 1)?;
-        if let A::MoveTo { row, column } = action {
+        if let A::MoveTo { row, column } | A::Pointer { row, column, .. } = action {
             self.frame.geometry.position(row, column)?;
         }
         gui::validate(&self.frame, action)?;
@@ -328,6 +328,9 @@ impl DisplayState {
                             )?,
                             true,
                         ),
+                        A::Pointer { .. } => {
+                            mouse::dispatch(&mut trial, action, self.config, &self.limits)?
+                        }
                         A::Choose { .. }
                         | A::SelectionScroll { .. }
                         | A::ScrollbarClick { .. }
@@ -445,9 +448,9 @@ impl DisplayState {
                         self.config,
                         &self.limits,
                     )?),
-                    edit::Outcome::HostAid(code) => Some(aid::send_code(
+                    edit::Outcome::HostAid(aid) => Some(aid::send_code(
                         &mut trial,
-                        code,
+                        aid,
                         input_id,
                         self.config,
                         &self.limits,

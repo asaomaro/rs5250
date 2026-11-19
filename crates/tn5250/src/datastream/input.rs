@@ -13,6 +13,14 @@ pub enum InputAction {
         row: usize,
         column: usize,
     },
+    /// Coordinates refer to the versioned presentation, with zero-based row and column.
+    Pointer {
+        row: usize,
+        column: usize,
+        button: PointerButton,
+        phase: PointerPhase,
+        shifted: bool,
+    },
     Choose {
         field: usize,
         choice: usize,
@@ -47,6 +55,20 @@ impl std::fmt::Debug for InputAction {
                 .field("row", row)
                 .field("column", column)
                 .finish(),
+            Self::Pointer {
+                row,
+                column,
+                button,
+                phase,
+                shifted,
+            } => f
+                .debug_struct("Pointer")
+                .field("row", row)
+                .field("column", column)
+                .field("button", button)
+                .field("phase", phase)
+                .field("shifted", shifted)
+                .finish(),
             Self::Choose {
                 field,
                 choice,
@@ -75,6 +97,21 @@ impl std::fmt::Debug for InputAction {
                 .finish(),
         }
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PointerButton {
+    Left,
+    Right,
+    Middle,
+}
+
+/// Click is the committed release of a click. Scrollbar dragging has its own operation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PointerPhase {
+    Press,
+    Click,
+    DoubleClick,
 }
 
 /// An index into either the standalone list or the selection list for this display version.
@@ -149,6 +186,7 @@ pub struct InputApplied {
 mod aid;
 mod dispatch;
 pub(super) mod gui;
+mod mouse;
 pub(super) mod sysreq;
 
 /// A committed keyboard/caret view carries no field values, host bytes or pending input text.

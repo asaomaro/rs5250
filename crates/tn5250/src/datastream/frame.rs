@@ -101,6 +101,7 @@ pub(super) struct Controls {
     pub(super) last_cc2: u8,
     pub(super) pending_aid: u8,
     pub(super) pending_aid_id: Option<super::effects::PendingAidId>,
+    pub(super) pending_aid_first: Option<usize>,
     pub(super) message_waiting: bool,
     pub(super) error_mode: bool,
     /// Input/read global state is not reconstructed from the current FFW collection (native-display-input F7/D9).
@@ -119,6 +120,7 @@ impl Controls {
     pub(super) fn set_pending_aid(&mut self, code: u8, id: Option<super::effects::PendingAidId>) {
         self.pending_aid = code;
         self.pending_aid_id = id;
+        self.pending_aid_first = None;
     }
 }
 /// Detached host formats retain only their real table metadata, never a second copy of text.
@@ -170,7 +172,7 @@ pub(super) struct Frame {
     visible_grid: Option<GridPlane>,
     pub(super) windows: WindowSet,
     pub(super) selections: SelectionSet,
-    pub(super) mouse_definitions: super::mouse::Definitions,
+    pub(super) mouse: super::mouse::Mouse,
     pub(super) navigation: NavigationState,
     pub(super) row1_default: DisplayAttribute,
     pub(super) controls: Controls,
@@ -614,7 +616,7 @@ impl Frame {
             visible_grid: visible_grid.cloned(),
             windows: windows.cloned().unwrap_or_default(),
             selections: selections.cloned().unwrap_or_default(),
-            mouse_definitions: self.mouse_definitions,
+            mouse: self.mouse,
             navigation: self.navigation,
             row1_default: self.row1_default,
             controls: self.controls,
@@ -682,7 +684,7 @@ impl Frame {
             visible_grid: None,
             windows: WindowSet::default(),
             selections: SelectionSet::default(),
-            mouse_definitions: super::mouse::Definitions::default(),
+            mouse: super::mouse::Mouse::default(),
             navigation: NavigationState::default(),
             row1_default,
             controls: Controls {
@@ -708,6 +710,7 @@ impl Frame {
                 last_cc2: 0,
                 pending_aid: 0,
                 pending_aid_id: None,
+                pending_aid_first: None,
                 message_waiting: false,
                 error_mode: false,
                 master_mdt: false,

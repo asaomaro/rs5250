@@ -526,7 +526,7 @@ fn clear_unit(
     frame.controls.error_help = false;
     super::window::clear(frame, ledger);
     super::selection::clear(frame, ledger);
-    frame.mouse_definitions = super::mouse::Definitions::default();
+    frame.mouse = super::mouse::Mouse::default();
     clear_format(frame, aux, ledger)?;
     limits.screen.check(R::RawBytes, geometry.len())?;
     limits.screen.check(R::TextBytes, geometry.len())?;

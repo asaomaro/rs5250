@@ -324,7 +324,7 @@ fn direct_aid_prefix_rules_and_saved_byte_domain_are_closed() {
             let mut e = Effects::new();
             aid_reply(
                 &mut s.frame,
-                aid,
+                ReplyAid::Key(aid),
                 37,
                 &s.limits,
                 &mut Ledger::new(s.limits, 0).unwrap(),

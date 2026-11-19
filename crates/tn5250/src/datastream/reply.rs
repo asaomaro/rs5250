@@ -415,7 +415,7 @@ fn base_address(
 fn walk(
     frame: &Frame,
     family: Family,
-    aid: u8,
+    aid: ReplyAid,
     ccsid: u32,
     sink: &mut impl Sink,
     ledger: &mut Ledger,
@@ -476,10 +476,32 @@ fn walk(
     }
     Ok(())
 }
+/// A host pointer action can supply a zero AID and a separate first position (programmable-mouse F3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::datastream) enum ReplyAid {
+    Key(u8),
+    Pointer { code: u8, first: Option<usize> },
+}
+
+impl ReplyAid {
+    pub(in crate::datastream) fn code(self) -> u8 {
+        match self {
+            Self::Key(code) | Self::Pointer { code, .. } => code,
+        }
+    }
+
+    pub(in crate::datastream) fn first_position(self) -> Option<usize> {
+        match self {
+            Self::Key(_) => None,
+            Self::Pointer { first, .. } => first,
+        }
+    }
+}
+
 /// Cursor coordinates are read at the reply point, before queued-AID WCC cursor movement.
 fn prefix(
     frame: &Frame,
-    aid: u8,
+    aid: ReplyAid,
     sink: &mut impl Sink,
     ledger: &mut Ledger,
 ) -> Result<(), DisplayError> {
@@ -489,7 +511,15 @@ fn prefix(
     }
     put(sink, (cursor / frame.geometry.cols() + 1) as u8, ledger)?;
     put(sink, (cursor % frame.geometry.cols() + 1) as u8, ledger)?;
-    put(sink, aid, ledger)
+    if let Some(first) = aid.first_position() {
+        if first >= frame.geometry.len() {
+            return Err(DisplayError::InvalidFrame);
+        }
+        put(sink, 0x80, ledger)?;
+        put(sink, (first / frame.geometry.cols() + 1) as u8, ledger)?;
+        put(sink, (first % frame.geometry.cols() + 1) as u8, ledger)?;
+    }
+    put(sink, aid.code(), ledger)
 }
 /// Direct special keys and SOH-masked Fn keys omit fields; Enter is not the Fn1 byte (F44/D19).
 pub(super) fn prefix_only(aid: u8, pf: [u8; 3]) -> bool {
@@ -510,7 +540,7 @@ pub(super) fn soh_pf(aid: u8, pf: [u8; 3]) -> bool {
 /// Both the queued footer and later input AIDs use one reply decision, never a second field serializer.
 pub(super) fn aid_reply(
     frame: &mut Frame,
-    aid: u8,
+    aid: ReplyAid,
     ccsid: u32,
     limits: &DisplayLimits,
     ledger: &mut Ledger,
@@ -518,10 +548,10 @@ pub(super) fn aid_reply(
     aux: &super::transaction::Aux,
 ) -> Result<(), DisplayError> {
     // Typed input, host choice descriptors and the validated saved decoder are the callers.
-    if aid == 0 {
+    if matches!(aid, ReplyAid::Key(0)) {
         return Err(DisplayError::ReplyCapacity);
     }
-    let request = if prefix_only(aid, frame.controls.pf_keys) {
+    let request = if prefix_only(aid.code(), frame.controls.pf_keys) {
         Request::Prefix(aid)
     } else {
         Request::Field(Family::of(frame.controls.pending_read)?, aid)
@@ -542,15 +572,15 @@ pub(super) fn queued_aid(
 ) -> Result<(), DisplayError> {
     if frame.controls.pending_aid != 0 && frame.controls.pending_read != 0 {
         frame.controls.keyboard_locked = true;
-        aid_reply(
-            frame,
-            frame.controls.pending_aid,
-            ccsid,
-            limits,
-            ledger,
-            effects,
-            aux,
-        )?;
+        let code = frame.controls.pending_aid;
+        let aid = match frame.controls.pending_aid_first {
+            Some(first) => ReplyAid::Pointer {
+                code,
+                first: Some(first),
+            },
+            None => ReplyAid::Key(code),
+        };
+        aid_reply(frame, aid, ccsid, limits, ledger, effects, aux)?;
         effects.mark_queued_aid(frame.controls.pending_aid_id);
         frame.controls.set_pending_aid(0, None);
         super::write::preprocess(frame, frame.controls.last_cc2, ledger)?;
@@ -560,9 +590,9 @@ pub(super) fn queued_aid(
 /// One formatter identity chooses a real immutable visitor without retaining encoded screen/field copies.
 #[derive(Clone, Copy)]
 enum Request {
-    Field(Family, u8),
+    Field(Family, ReplyAid),
     Screen(u8),
-    Prefix(u8),
+    Prefix(ReplyAid),
 }
 /// Count and emit share the exact visitor, including measured row-header quirks (F41–F43/D18).
 fn visit(
@@ -681,7 +711,7 @@ pub(super) fn field_read(
     let (ccsid, aux) = source;
     generate(
         frame,
-        Request::Field(Family::of(kind)?, aid),
+        Request::Field(Family::of(kind)?, ReplyAid::Key(aid)),
         ccsid,
         limits,
         ledger,

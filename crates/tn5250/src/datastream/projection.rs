@@ -112,7 +112,8 @@ pub(super) fn project(
         return Err(DisplayError::InvalidFrame);
     }
     let button_edges = super::selection::paint::preflight_edges(frame, ledger)?;
-    let grid_count = if button_edges {
+    let mouse_marker = frame.mouse.preflight_marker(frame.cells.len(), ledger)?;
+    let grid_count = if button_edges || mouse_marker {
         frame.cells.len()
     } else {
         grid.len()
@@ -257,7 +258,7 @@ pub(super) fn project(
         .filter(|f| f.spec.start + f.spec.len <= frame.cells.len())
         .map(|f| super::field::projected_field(frame, &f.spec, ledger))
         .collect::<Result<Vec<_>, _>>()?;
-    let mut output_grid = if button_edges && grid.is_empty() {
+    let mut output_grid = if (button_edges || mouse_marker) && grid.is_empty() {
         vec![crate::screen::grid::GridCell::default(); grid_count].into_boxed_slice()
     } else {
         grid.into()
@@ -265,6 +266,9 @@ pub(super) fn project(
     if button_edges {
         super::selection::paint::project_edges(frame, &mut output_grid)?;
     }
+    frame
+        .mouse
+        .project_marker(&mut output_grid, frame.geometry.cols())?;
     Screen::with_budget_masks(
         frame.geometry,
         cells,

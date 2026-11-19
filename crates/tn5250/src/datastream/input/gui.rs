@@ -10,6 +10,7 @@ use crate::{
         error::DisplayError,
         frame::Frame,
         limits::Ledger,
+        reply::ReplyAid,
         scrollbar,
         selection::{ChoiceKeys, SelectionField, command_keys, paint::redraw_scrollbar, redraw},
         text,
@@ -226,7 +227,11 @@ fn choice_at(frame: &Frame, focus: SelectionFocus) -> Result<ScreenChoice, Displ
 }
 
 fn action_aid(keys: ChoiceKeys) -> Outcome {
-    Outcome::HostAid(if keys.aid == 0 { aid::ENTER } else { keys.aid })
+    Outcome::HostAid(ReplyAid::Key(if keys.aid == 0 {
+        aid::ENTER
+    } else {
+        keys.aid
+    }))
 }
 
 fn alter(
@@ -272,7 +277,7 @@ fn spin(trial: &mut Transaction, field: usize, row: usize) -> Result<Outcome, Di
         field.scroll_increment = step.amount;
         field.mdt = true;
         trial.frame.controls.master_mdt = true;
-        Ok(Outcome::HostAid(step.aid))
+        Ok(Outcome::HostAid(ReplyAid::Key(step.aid)))
     } else {
         Ok(ACCEPTED)
     }
@@ -296,7 +301,7 @@ fn click_bar(
         target.mdt = true;
         target.increment = step.amount;
         trial.frame.controls.master_mdt = true;
-        Ok(Outcome::HostAid(step.aid))
+        Ok(Outcome::HostAid(ReplyAid::Key(step.aid)))
     } else {
         Ok(ACCEPTED)
     }
@@ -369,7 +374,7 @@ fn drag_bar(
     }
     if let Some(step) = step {
         trial.frame.controls.master_mdt = true;
-        Ok(Outcome::HostAid(step.aid))
+        Ok(Outcome::HostAid(ReplyAid::Key(step.aid)))
     } else {
         Ok(ACCEPTED)
     }
@@ -393,7 +398,7 @@ fn step(
         _ => (0, 0),
     };
     if keys.arrows & mask != 0 {
-        return Ok(Some(Outcome::HostAid(aid)));
+        return Ok(Some(Outcome::HostAid(ReplyAid::Key(aid))));
     }
     let pitch = frame.geometry.cols();
     let row = slot.origin / pitch;

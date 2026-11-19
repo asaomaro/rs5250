@@ -182,7 +182,7 @@ pub(in crate::datastream) enum Outcome {
     Encoding,
     ReturnCapacity,
     Aid(crate::aid_keys::AidKey),
-    HostAid(u8),
+    HostAid(super::super::reply::ReplyAid),
 }
 /// Mutable candidate ownership is local to one field; diagnostics expose only count and never the cloned input cells.
 pub(super) struct Buffer {

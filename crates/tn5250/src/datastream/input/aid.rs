@@ -110,19 +110,20 @@ pub(super) fn send(
         return Ok((edit::Outcome::Accepted { completion: None }, false));
     }
     let code = key.code().ok_or(DisplayError::ReplyCapacity)?;
-    send_code(trial, code, id, config, limits)
+    send_code(trial, reply::ReplyAid::Key(code), id, config, limits)
 }
 
-/// A selection's AID byte is supplied by the host's field descriptor, outside the public key vocabulary.
+/// Selection and pointer AIDs use host-provided codes with the same field validation.
 pub(super) fn send_code(
     trial: &mut Transaction,
-    code: u8,
+    aid: reply::ReplyAid,
     id: PendingAidId,
     config: DisplayConfig,
     limits: &DisplayLimits,
 ) -> Result<(edit::Outcome, bool), DisplayError> {
     use crate::protocol::constants::aid;
 
+    let code = aid.code();
     let mut processed = false;
     if !matches!(code, aid::RECORD_BACKSPACE | aid::HELP | aid::CLEAR) {
         if let Some((id, _)) =
@@ -182,11 +183,17 @@ pub(super) fn send_code(
     }
     trial.frame.controls.keyboard_locked = true;
     if trial.frame.controls.pending_read == 0 {
-        trial.frame.controls.set_pending_aid(code, Some(id));
+        trial
+            .frame
+            .controls
+            .set_pending_aid(code, (code != 0).then_some(id));
+        if code != 0 {
+            trial.frame.controls.pending_aid_first = aid.first_position();
+        }
     } else {
         reply::aid_reply(
             &mut trial.frame,
-            code,
+            aid,
             config.ccsid,
             limits,
             &mut trial.ledger,

@@ -2,11 +2,14 @@
 use ts5250_tn5250::{
     aid_keys::AidKey,
     datastream::{
-        DisplayConfig, DisplayState, effects::Effect, error::DisplayError, input::InputAction,
+        DisplayConfig, DisplayState,
+        effects::Effect,
+        error::DisplayError,
+        input::{InputAction, PointerButton, PointerPhase},
         limits::DisplayLimits,
     },
     protocol::gds::{RecordOptions, build_record, parse_record},
-    screen::{limits::ScreenLimits, model::PublicContent},
+    screen::{grid::GridDirection, limits::ScreenLimits, model::PublicContent},
     terminal_type::ScreenSize,
 };
 /// Production parsing creates the initial modified non-Unicode field and cursor.
@@ -895,4 +898,229 @@ fn programmable_mouse_orders_accept_defined_length_and_frame_the_next_order() {
         ))
         .unwrap();
     assert!(cleared.effects.is_empty());
+}
+
+fn programmed_pointer(
+    row: usize,
+    column: usize,
+    button: PointerButton,
+    phase: PointerPhase,
+    shifted: bool,
+) -> InputAction {
+    InputAction::Pointer {
+        row,
+        column,
+        button,
+        phase,
+        shifted,
+    }
+}
+
+fn with_programmed_mouse(entries: &[u8], read: u8) -> DisplayState {
+    let mut state = state();
+    let mut body = vec![4, 0x11, 0, 8, 0x15];
+    body.extend(u16::try_from(7 + entries.len()).unwrap().to_be_bytes());
+    body.extend([0xd9, 0x55, 0, 0, 0]);
+    body.extend(entries);
+    body.extend([4, read, 0, 8]);
+    let installed = state.apply_record(&record(2, &body)).unwrap();
+    assert!(installed.effects.is_empty());
+    assert!(!installed.status.locked);
+    state
+}
+
+#[test]
+fn programmable_mouse_pair_keeps_first_position_and_one_read_body() {
+    for (family, field) in [
+        (0x52, &[0x11, 1, 3, 0xc1, 0x40, 0xc2][..]),
+        (0x82, &[0x11, 1, 3, 0xc1, 0, 0xc2][..]),
+        (0x42, &[0xc1, 0x40, 0xc2, 0x40][..]),
+    ] {
+        let mut state = with_programmed_mouse(&[0xd0, 1, 5, 0xf1], family);
+        let first = state
+            .input(programmed_pointer(
+                4,
+                9,
+                PointerButton::Left,
+                PointerPhase::Press,
+                false,
+            ))
+            .unwrap();
+        assert!(first.applied.effects.is_empty());
+        let snapshot = first
+            .applied
+            .screen
+            .snapshot(&ScreenLimits::default())
+            .unwrap();
+        let origin = 4 * 80 + 9;
+        assert!(snapshot.grid()[origin].button_edge(GridDirection::Left));
+        let unrelated = state
+            .input(programmed_pointer(
+                4,
+                10,
+                PointerButton::Middle,
+                PointerPhase::Click,
+                false,
+            ))
+            .unwrap();
+        assert!(unrelated.applied.effects.is_empty());
+        let done = state
+            .input(programmed_pointer(
+                5,
+                11,
+                PointerButton::Right,
+                PointerPhase::Click,
+                false,
+            ))
+            .unwrap();
+        assert!(done.applied.status.locked);
+        let packets = replies(&done.applied.effects);
+        assert_eq!(packets.len(), 1);
+        assert_eq!(
+            parse_record(&packets[0]).unwrap().data,
+            [&[6, 12, 0x80, 5, 10, 0xf1][..], field].concat()
+        );
+        assert!(
+            done.applied
+                .screen
+                .snapshot(&ScreenLimits::default())
+                .unwrap()
+                .grid()
+                .is_empty()
+        );
+    }
+}
+
+#[test]
+fn programmable_mouse_single_retains_origin_cursor_and_can_send_zero_aid() {
+    let mut state = with_programmed_mouse(&[0, 17, 0, 0], 0x82);
+    let cursor = state.input_status().cursor;
+    let undefined = state
+        .input(programmed_pointer(
+            4,
+            9,
+            PointerButton::Middle,
+            PointerPhase::Click,
+            false,
+        ))
+        .unwrap();
+    assert!(undefined.applied.effects.is_empty());
+    let done = state
+        .input(programmed_pointer(
+            4,
+            9,
+            PointerButton::Middle,
+            PointerPhase::Click,
+            true,
+        ))
+        .unwrap();
+    assert_eq!(done.applied.status.cursor, cursor);
+    let packets = replies(&done.applied.effects);
+    assert_eq!(
+        parse_record(&packets[0]).unwrap().data,
+        &[1, 3, 0, 0x11, 1, 3, 0xc1, 0, 0xc2]
+    );
+}
+
+#[test]
+fn programmable_mouse_marker_preserves_the_host_grid_and_stays_inside_the_frame() {
+    for (row, column) in [(4, 9), (4, 79), (23, 79)] {
+        let mut state = with_programmed_mouse(&[0x90, 1, 5, 0], 0x52);
+        state
+            .apply_record(&record(
+                2,
+                &[
+                    4,
+                    0x11,
+                    0,
+                    0,
+                    0x15,
+                    0,
+                    18,
+                    0xd9,
+                    0x60,
+                    1,
+                    0x20,
+                    0,
+                    0x20,
+                    0,
+                    4,
+                    8,
+                    7,
+                    4,
+                    0,
+                    (row + 1) as u8,
+                    (column + 1) as u8,
+                    1,
+                    1,
+                ],
+            ))
+            .unwrap();
+        let limits = ScreenLimits::default();
+        let origin = row * 80 + column;
+        let prior = state.screen(&limits).unwrap().snapshot(&limits).unwrap();
+        let stroke = prior.grid()[origin].stroke(GridDirection::Top);
+        assert!(stroke.is_some());
+        let first = state
+            .input(programmed_pointer(
+                row,
+                column,
+                PointerButton::Left,
+                PointerPhase::Press,
+                false,
+            ))
+            .unwrap();
+        let marked = first.applied.screen.snapshot(&limits).unwrap();
+        assert_eq!(marked.grid()[origin].stroke(GridDirection::Top), stroke);
+        assert!(marked.grid()[origin].button_edge(GridDirection::Left));
+        let right = if column == 79 { origin } else { origin + 1 };
+        assert!(marked.grid()[right].button_edge(GridDirection::Right));
+        if column == 79 && origin + 1 < marked.grid().len() {
+            assert!(!marked.grid()[origin + 1].button_edge(GridDirection::Right));
+        }
+        let done = state
+            .input(programmed_pointer(
+                5,
+                11,
+                PointerButton::Right,
+                PointerPhase::Click,
+                false,
+            ))
+            .unwrap();
+        let restored = done.applied.screen.snapshot(&limits).unwrap();
+        assert_eq!(restored.grid(), prior.grid());
+        let packets = replies(&done.applied.effects);
+        assert_eq!(
+            &parse_record(&packets[0]).unwrap().data[..6],
+            &[1, 3, 0x80, (row + 1) as u8, (column + 1) as u8, 0]
+        );
+    }
+}
+
+#[test]
+fn programmable_mouse_preserves_prefix_only_and_deferred_first_position() {
+    let pointer = |row, col, button, phase| programmed_pointer(row, col, button, phase, false);
+    let first = pointer(4, 9, PointerButton::Left, PointerPhase::Press);
+    let second = pointer(5, 11, PointerButton::Right, PointerPhase::Click);
+    for (code, read) in [(0xbd, 0x52), (0xf1, 0x11)] {
+        let mut state = with_programmed_mouse(&[0xc0, 1, 5, code], read);
+        state.input(first).unwrap();
+        let done = state.input(second).unwrap();
+        let applied = if read == 0x11 {
+            assert!(done.applied.effects.is_empty());
+            assert!(done.queued_aid.is_some());
+            state.apply_record(&record(2, &[4, 0x52, 0, 8])).unwrap()
+        } else {
+            done.applied
+        };
+        let packets = replies(&applied.effects);
+        assert_eq!(packets.len(), 1);
+        let data = parse_record(&packets[0]).unwrap().data;
+        assert_eq!(&data[2..6], &[0x80, 5, 10, code]);
+        if read == 0x11 {
+            assert_eq!(&data[6..], &[0x11, 1, 3, 0xc1, 0x40, 0xc2]);
+        } else {
+            assert_eq!(data, [6, 12, 0x80, 5, 10, code]);
+        }
+    }
 }
