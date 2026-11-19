@@ -3,6 +3,7 @@ use crate::{
     error::{Error, ErrorKind as E},
     limits::WireLimits,
     secret::SecretBytes,
+    spool::{RawSpoolAttribute, SpoolId},
     wire::{FrameView, HeaderFields, encode_frame_into, encoded_frame_len},
 };
 use ts5250_ebcdic::strict::StrictCodec;
@@ -16,10 +17,15 @@ const TEMPLATE_LEN: usize = 12;
 const CP_HEADER_LEN: usize = 6;
 const ATTR_HEADER_LEN: usize = 4;
 const ATTR_ROW_LEN: usize = 12;
+const CP_ID: u16 = 1;
+const CP_SELECTION: u16 = 6;
 const CP_ATTRIBUTE_IDS: u16 = 7;
 pub(crate) const CP_ATTRIBUTES: u16 = 8;
+pub(crate) const CP_DATA: u16 = 9;
+pub(crate) const CP_HANDLE: u16 = 12;
 pub(crate) const HOST_CCSID: u16 = 138;
 pub(crate) const NLV: u16 = 180;
+pub(crate) const SPOOL_DETAILS: [u16; 3] = [90, 125, 334];
 pub(crate) const SERVER_DETAILS: [u16; 4] = [59, 60, 62, 141];
 
 type Result<T> = std::result::Result<T, Error>;
@@ -30,15 +36,25 @@ pub enum PrintStage {
     Ccsid,
     Language,
     ServerDetails,
+    SpoolAttributes,
+    SpoolOpen,
+    SpoolRead,
+    SpoolClose,
 }
 impl PrintStage {
     const fn object(self) -> u16 {
-        8
+        match self {
+            Self::Ccsid | Self::Language | Self::ServerDetails => 8,
+            Self::SpoolAttributes | Self::SpoolOpen | Self::SpoolRead | Self::SpoolClose => 1,
+        }
     }
 
     const fn action(self) -> u16 {
         match self {
-            Self::Ccsid | Self::ServerDetails => 15,
+            Self::Ccsid | Self::ServerDetails | Self::SpoolAttributes => 15,
+            Self::SpoolOpen => 2,
+            Self::SpoolRead => 3,
+            Self::SpoolClose => 5,
             Self::Language => 14,
         }
     }
@@ -51,6 +67,10 @@ pub(crate) struct Request {
 impl Request {
     pub(crate) const fn stage(&self) -> PrintStage {
         self.stage
+    }
+
+    pub(crate) fn frame_len(&self) -> usize {
+        self.frame.len()
     }
 
     /// Bind only the existing transport counter after all frame capacity and contents were admitted.
@@ -219,6 +239,100 @@ pub(crate) fn request_details(limits: WireLimits) -> Result<Request> {
     )
 }
 
+/// ACS NPCPIDSplF qualifies the file with its original system and creation timestamp (F4).
+fn spool_id(codec: StrictCodec, id: &SpoolId) -> Result<Zeroizing<Vec<u8>>> {
+    attributes(
+        &[
+            (104, AttrValue::Text(id.file().expose())),
+            (105, AttrValue::Int(id.number())),
+            (59, AttrValue::Text(id.job_name().expose())),
+            (62, AttrValue::Text(id.job_user().expose())),
+            (60, AttrValue::Text(id.job_number().expose())),
+            (251, AttrValue::Text(id.system().expose())),
+            (34, AttrValue::Text(id.created().date())),
+            (110, AttrValue::Text(id.created().time())),
+        ],
+        Some(codec),
+    )
+}
+
+pub(crate) fn request_spool_attributes(
+    limits: WireLimits,
+    codec: StrictCodec,
+    id: &SpoolId,
+) -> Result<Request> {
+    let identity = spool_id(codec, id)?;
+    let ids = id_list(&SPOOL_DETAILS)?;
+    request(
+        PrintStage::SpoolAttributes,
+        &[(CP_ID, &identity), (CP_ATTRIBUTE_IDS, &ids)],
+        limits,
+    )
+}
+
+pub(crate) fn request_spool_open(
+    limits: WireLimits,
+    codec: StrictCodec,
+    id: &SpoolId,
+) -> Result<Request> {
+    let identity = spool_id(codec, id)?;
+    let select = attributes(&[(184, AttrValue::Text("*YES"))], Some(codec))?;
+    request(
+        PrintStage::SpoolOpen,
+        &[(CP_ID, &identity), (CP_SELECTION, &select)],
+        limits,
+    )
+}
+
+pub(crate) struct SpoolHandle(SecretBytes);
+impl SpoolHandle {
+    /// Accept only the required opaque code point. The host owns the handle's contents.
+    pub(crate) fn from_reply(reply: &Reply) -> Result<Self> {
+        reply.require_code_points(&[CP_HANDLE])?;
+        let source = reply
+            .code_point(CP_HANDLE)
+            .ok_or_else(|| fixed_error(E::MissingParameter))?;
+        if !(1..=64).contains(&source.len()) {
+            return Err(fixed_error(E::InvalidLength));
+        }
+        let mut handle = reserved(source.len())?;
+        handle.copy_from_slice(source);
+        Ok(Self(SecretBytes::new(std::mem::take(&mut *handle))))
+    }
+}
+
+/// Keep a complete CP9 reply within the lowered ceiling of the authenticated transport.
+pub(crate) fn max_spool_read_bytes(limits: WireLimits) -> Result<usize> {
+    let overhead = encoded_frame_len(&[0; TEMPLATE_LEN], &[(CP_DATA, &[])], limits)?;
+    let capacity = limits.max_frame_bytes() - overhead;
+    if capacity == 0 {
+        return Err(fixed_error(E::FrameLimit));
+    }
+    Ok(capacity)
+}
+
+pub(crate) fn request_spool_read(
+    limits: WireLimits,
+    handle: &SpoolHandle,
+    count: usize,
+) -> Result<Request> {
+    let count = i32::try_from(count).map_err(|_| fixed_error(E::InvalidLength))?;
+    let value = attributes(&[(125, AttrValue::Int(count))], None)?;
+    request(
+        PrintStage::SpoolRead,
+        &[(CP_ATTRIBUTES, &value), (CP_HANDLE, handle.0.expose())],
+        limits,
+    )
+}
+
+pub(crate) fn request_spool_close(limits: WireLimits, handle: &SpoolHandle) -> Result<Request> {
+    request(
+        PrintStage::SpoolClose,
+        &[(CP_HANDLE, handle.0.expose())],
+        limits,
+    )
+}
+
 pub(crate) struct Reply {
     raw: SecretBytes,
     code: u16,
@@ -266,6 +380,10 @@ impl Reply {
             });
         }
         Ok(Self { raw, code, cps })
+    }
+
+    pub(crate) fn frame_len(&self) -> usize {
+        self.raw.len()
     }
 
     pub(crate) const fn code(&self) -> u16 {
@@ -369,6 +487,28 @@ impl<'a> Attributes<'a> {
             });
         }
         Ok(Self { raw, fields })
+    }
+
+    /// Preserve the secret wire bytes of unrecognized spool metadata after range validation.
+    pub(crate) fn unknown_spool_attributes(&self) -> Result<Vec<RawSpoolAttribute>> {
+        let extras = self
+            .fields
+            .iter()
+            .filter(|field| !SPOOL_DETAILS.contains(&field.id));
+        let mut attributes = Vec::new();
+        attributes
+            .try_reserve_exact(extras.clone().count())
+            .map_err(|_| fixed_error(E::AllocationFailed))?;
+        for field in extras {
+            let mut data = reserved(field.end - field.start)?;
+            data.copy_from_slice(&self.raw[field.start..field.end]);
+            attributes.push(RawSpoolAttribute {
+                id: field.id,
+                kind: field.kind,
+                data: SecretBytes::new(std::mem::take(&mut *data)),
+            });
+        }
+        Ok(attributes)
     }
 
     pub(crate) fn integer(&self, id: u16) -> Result<Option<i32>> {

@@ -13,6 +13,7 @@ client = ["dep:tokio", "dep:rustls", "dep:tokio-rustls", "dep:ts5250-base", "ts5
 quick-xml = { version = "=0.42.0", default-features = false }
 ts5250-base = { path = "../base", optional = true }
 ts5250-ebcdic = { path = "../ebcdic" }
+ts5250-scs = { path = "../scs" }
 getrandom = { version = "=0.4.3", optional = true }
 tokio = { version = "=1.54.1", optional = true, features = ["net", "time", "io-util", "rt", "sync", "macros"] }
 rustls = { version = "=0.23.46", optional = true, default-features = false, features = ["std", "ring", "tls12"] }

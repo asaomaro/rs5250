@@ -1,6 +1,7 @@
 //! Spool identities cross the QGY and NetPrint services without carrying either service's resource handles.
 #[cfg(feature = "client")]
 pub(crate) mod print_wire;
+mod transfer;
 use crate::{
     lists::JobNumber,
     program::{
@@ -10,6 +11,9 @@ use crate::{
     secret::SecretBytes,
 };
 use std::fmt;
+#[cfg(feature = "client")]
+pub(crate) use transfer::RawSpoolAttribute;
+pub use transfer::{SpoolAttributes, SpoolDecodeError, SpoolReadOptions};
 use zeroize::Zeroizing;
 
 /// The host's local CYYMMDD and HHMMSS identify a file without a time-zone conversion.

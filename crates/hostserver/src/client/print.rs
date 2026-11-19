@@ -84,6 +84,7 @@ pub enum PrintFailureKind {
     Conversation(ClientError),
     InvalidResponse(Error),
     HostRefused { return_code: u16 },
+    WorkLimit,
 }
 
 pub struct PrintFailure {
@@ -137,6 +138,15 @@ impl PrintFailure {
         }
     }
 
+    fn work(stage: PrintStage, delivery: Delivery) -> Self {
+        Self {
+            stage,
+            kind: PrintFailureKind::WorkLimit,
+            delivery,
+            response: None,
+        }
+    }
+
     fn terminal(stage: PrintStage, kind: PrintFailureKind, reply: Reply) -> Self {
         Self {
             stage,
@@ -166,6 +176,7 @@ struct ReadyPrint {
     framed: FramedConnection,
     close_timeout: Duration,
     metadata: PrintMetadata,
+    limits: WireLimits,
 }
 
 /// Ownership is available only after the three NetPrint attribute exchanges succeed.
@@ -261,6 +272,7 @@ impl PrintClient {
             ready: Some(ReadyPrint {
                 framed,
                 close_timeout,
+                limits,
                 metadata: PrintMetadata {
                     ccsid,
                     language,
@@ -298,6 +310,79 @@ impl PrintClient {
             .await
     }
 }
+
+struct PrintOperation<'a> {
+    owner: &'a mut Option<ReadyPrint>,
+    ready: ReadyPrint,
+    deadline: Deadline,
+}
+impl PrintClient {
+    fn start(
+        &self,
+        stage: PrintStage,
+    ) -> Result<(Deadline, StrictCodec, WireLimits), PrintFailure> {
+        let ready = self
+            .ready
+            .as_ref()
+            .filter(|ready| ready.framed.is_open())
+            .ok_or_else(|| PrintFailure::conversation(stage, closed_error()))?;
+        let deadline = Deadline::after(ready.metadata.operation_timeout);
+        let codec =
+            print_codec(ready.metadata.ccsid).map_err(|error| PrintFailure::input(stage, error))?;
+        Ok((deadline, codec, ready.limits))
+    }
+
+    fn lease(
+        &mut self,
+        deadline: Deadline,
+        stage: PrintStage,
+    ) -> Result<PrintOperation<'_>, PrintFailure> {
+        if let Err(error) = deadline.check(PHASE, Delivery::NotSent) {
+            self.ready.take();
+            return Err(PrintFailure::conversation(stage, error));
+        }
+        let ready = self
+            .ready
+            .take()
+            .ok_or_else(|| PrintFailure::conversation(stage, closed_error()))?;
+        Ok(PrintOperation {
+            owner: &mut self.ready,
+            ready,
+            deadline,
+        })
+    }
+}
+impl PrintOperation<'_> {
+    async fn exchange(&mut self, request: Request) -> Result<Reply, PrintFailure> {
+        exchange(
+            &mut self.ready.framed,
+            request,
+            self.ready.limits,
+            self.deadline,
+        )
+        .await
+    }
+
+    fn check_deadline(&self, stage: PrintStage, delivery: Delivery) -> Result<(), PrintFailure> {
+        self.deadline
+            .check(PHASE, delivery)
+            .map_err(|error| PrintFailure::conversation(stage, error))
+    }
+
+    fn finish(self, stage: PrintStage, delivery: Delivery) -> Result<(), PrintFailure> {
+        self.check_deadline(stage, delivery)?;
+        if self.ready.framed.is_open() {
+            *self.owner = Some(self.ready);
+        }
+        Ok(())
+    }
+}
+fn closed_error() -> ClientError {
+    ClientError::new(super::ClientErrorKind::Closed, PHASE, Delivery::NotSent)
+}
+
+mod transfer;
+pub use transfer::{SpoolCleanup, SpoolReadResult, SpoolTransferEnd};
 
 fn print_codec(ccsid: u32) -> Result<StrictCodec, Error> {
     let codec = StrictCodec::new(ccsid).map_err(|_| Error::new(E::UnsupportedLevel))?;

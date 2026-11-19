@@ -18,11 +18,12 @@
       AC: AC2, AC4, AC5
       検証: 12バイトテンプレート、CPと数値・文字列・変位、3初期要求と受理CCSID、NLV 28、終端フォーマットと不正・別サービス・取消、両OSで認証済み所有移譲
       結果: Linux／Windowsネイティブ各907件、失敗・無視0、追加7件。LinuxのNode.js無しの実機初期交渉を新規接続で2回確認。指摘0件。
-- [ ] T3: スプール属性・本文・EOFとSCS復号を結線する
+- [x] T3: スプール属性・本文・EOFとSCS復号を結線する
       対象: crates/hostserver/src/client/print/transfer.rs、spoolの本文・結果、spool/print_wire.rs、crates/hostserver/Cargo.toml、Cargo.lock、固定対向。D3・F4・F6〜F7
       依存: T1, T2
       AC: AC2, AC3, AC5
       検証: 開設・属性・読取り・閉鎖、受信0/18/19と不正、上限ちょうど・超過、予算と同じ期限、SCSと別予算・空・途中・未対応、両OS
+      結果: Linux／Windowsネイティブ各917件、失敗・無視0、追加10件。独立点検2件修正、再点検0件。
 - [ ] T4: 応答待ちの取得、応答と削除を型付きの操作で提供する
       対象: crates/hostserver/src/client/print/message.rs、spool/print_wire.rs、固定対向。D4・F4〜F5・F7
       依存: T1, T2, T3

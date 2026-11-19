@@ -4346,6 +4346,7 @@ dependencies = [
  "tokio-rustls",
  "ts5250-base",
  "ts5250-ebcdic",
+ "ts5250-scs",
  "zeroize",
 ]
 

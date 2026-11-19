@@ -1,4 +1,6 @@
 //! Print bootstrap tests use an authenticated handoff fixture and an independent TCP counterpart.
+mod transfer;
+
 use super::*;
 use crate::{
     client::{PreparedContext, transport::Stream},
@@ -69,6 +71,15 @@ fn values(fields: &[(u16, u16, &[u8])]) -> Vec<u8> {
 }
 
 async fn request(peer: &mut TcpStream, correlation: u32, action: u16) -> Vec<(u16, Vec<u8>)> {
+    request_for(peer, correlation, 8, action).await
+}
+
+async fn request_for(
+    peer: &mut TcpStream,
+    correlation: u32,
+    role: u16,
+    action: u16,
+) -> Vec<(u16, Vec<u8>)> {
     let mut header = [0; 20];
     tokio::time::timeout(Duration::from_secs(3), peer.read_exact(&mut header))
         .await
@@ -84,7 +95,7 @@ async fn request(peer: &mut TcpStream, correlation: u32, action: u16) -> Vec<(u1
     assert_eq!(&bytes[8..12], &[0; 4]);
     assert_eq!(&bytes[12..16], &correlation.to_be_bytes());
     assert_eq!(&bytes[16..18], &12_u16.to_be_bytes());
-    assert_eq!(&bytes[18..20], &8_u16.to_be_bytes());
+    assert_eq!(&bytes[18..20], &role.to_be_bytes());
     assert_eq!(&bytes[20..22], &action.to_be_bytes());
     assert_eq!(&bytes[22..32], &[0; 10]);
     FrameView::parse_exact(&bytes, WireLimits::default())
@@ -103,6 +114,17 @@ async fn reply(
     rc: u16,
     cps: &[(u16, &[u8])],
 ) {
+    reply_for(peer, correlation, (8, action), flags, rc, cps).await;
+}
+
+async fn reply_for(
+    peer: &mut TcpStream,
+    correlation: u32,
+    (role, action): (u16, u16),
+    flags: u32,
+    rc: u16,
+    cps: &[(u16, &[u8])],
+) {
     let mut template = [0; 12];
     template[..2].copy_from_slice(&action.to_be_bytes());
     template[2..6].copy_from_slice(&flags.to_be_bytes());
@@ -113,7 +135,7 @@ async fn reply(
             server_id: 0xe003,
             instance: 0,
             correlation,
-            request_id: 0x8008,
+            request_id: role | 0x8000,
         },
         &template,
         cps,
