@@ -51,6 +51,7 @@ fn put_unicode_unit(
         };
         frame.cells[start + i] = PhysicalCell {
             host,
+            scrollbar: None,
             nls: frame.cells[start + i].nls,
             dbcs: if width == 1 {
                 frame.cells[start + i].dbcs
@@ -386,6 +387,7 @@ pub(super) fn put_shift(
         .charge(crate::screen::error::ScreenResource::Work, 1)?;
     let cell = frame.physical_mut(at)?;
     cell.host = host;
+    cell.scrollbar = None;
     cell.translated = Translated::Scalar(' ');
     cell.unicode = unicode.then_some(UnicodeRole::One);
     cell.dbcs = if host == 14 {

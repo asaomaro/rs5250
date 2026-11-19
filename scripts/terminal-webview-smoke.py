@@ -63,7 +63,7 @@ def host_read(peer):
     raise AssertionError('unexpectedly large host reply')
 
 
-def host(listener, events, profile):
+def host(listener, events, profile, restored):
     try:
         with listener.accept()[0] as peer:
             peer.settimeout(LIMIT)
@@ -75,8 +75,8 @@ def host(listener, events, profile):
             advertised = cap[53:55] == bytes.fromhex('0fc8')
             assert advertised == (profile == 'enhanced')
             assert cap[53:55] in (bytes(2), bytes.fromhex('0fc8'))
-            assert cap[50] == (0x31 if advertised else 0x11)
-            if advertised:
+            assert cap[50] == (0x31 if advertised and restored is None else 0x11), f'unexpected geometry {cap[50]:02x}'
+            if advertised and restored is None:
                 host_write(peer, bytes.fromhex('042000'))
             message = ('ENHANCED' if advertised else 'STANDARD').encode('cp037')
             setup = bytes.fromhex('04110008110101') + message
@@ -100,11 +100,34 @@ def host(listener, events, profile):
                 events.put('pointer')
                 pointer = host_read(peer)
                 assert pointer == bytes([9, 18, 0x31]) + fields, f'unexpected pointer reply {pointer.hex()}'
+                if restored is not None:
+                    verify_scrollbars(peer, events, restored)
             events.put('reply')
             assert peer.recv(1) == b'', 'disconnect did not close the native host'
             events.put('closed')
     except Exception as error:
         events.put(error)
+
+
+def verify_scrollbars(peer, events, restored):
+    # F19/F20 in the native scrollbar work. Use position, direction and amount from the ACS captures.
+    vertical = bytes.fromhex('11051415000fd95300000000012c0000006408')
+    horizontal = bytes.fromhex('11094d15000fd95380000000012c0000006408')
+    host_write(peer, bytes.fromhex('044004110008110101') + 'SCROLL'.encode('cp037')
+               + vertical + horizontal + bytes.fromhex('13010304520008'))
+    events.put('scrollbars')
+    rolled = host_read(peer)
+    assert rolled == bytes.fromhex('0103d911094e00000064'), f'unexpected wrapped drag {rolled.hex()}'
+    host_write(peer, bytes.fromhex('041160000403140500010a'))
+    saved = host_read(peer)
+    assert saved.startswith(bytes.fromhex('041300000413')), 'missing native partial restore payload'
+    host_write(peer, bytes.fromhex('0440') + saved + bytes.fromhex('0411000804520008'))
+    events.put('unpainted')
+    # No AID should arrive when the thumb finishes without moving. This read will also verify no MDT.
+    assert restored.wait(LIMIT), 'stationary drag was not observed in the WebView'
+    host_write(peer, bytes.fromhex('0483'))
+    immediate = host_read(peer)
+    assert len(immediate) == 3 and immediate[2] == 0, f'unexpected stationary drag {immediate.hex()}'
 
 
 def event(events, expected):
@@ -252,7 +275,7 @@ class X11:
         for ch in value:
             self.key('period' if ch == '.' else ch.lower(), 'Shift_L' if ch.isupper() else None)
 
-    def open(self, port, profile):
+    def open(self, port, profile, wide):
         self.key('Tab')  # theme
         self.key('Tab')  # host
         self.enter('127.0.0.1')
@@ -261,7 +284,7 @@ class X11:
         self.enter(str(port))
         self.key('Tab')  # CCSID
         self.key('Tab')  # geometry
-        if profile == 'enhanced':
+        if wide:
             self.key('Down')
         self.key('Tab')  # profile
         if profile == 'enhanced':
@@ -309,7 +332,7 @@ class X11:
 
     def drawn_controls(self, left, top):
         line = self.pixels(left + 40, top + 80, 10, 2)
-        bar = self.pixels(left + 190, top + 80, 10, 160)
+        bar = self.pixels(left + 200, top + 80, 10, 160)
         button = self.pixels(left + 138, top + 298, 62, 22)
         window = self.pixels(left + 365, top + 180, 240, 18)
         focus = self.pixels(left + 80, top + 180, 10, 2)
@@ -321,16 +344,27 @@ class X11:
         left, top = eventually(self.stable_canvas)
         return self.pixels(left + 90, top + 101, 60, 14) == {0x0b151d}
 
-    def click(self):
+    def mouse(self, points):
         position = eventually(self.stable_canvas)
-        x, y, child = ctypes.c_int(), ctypes.c_int(), ctypes.c_ulong()
-        assert self.x.XTranslateCoordinates(self.connection, self.window, self.root,
-                                            position[0] + 175, position[1] + 170,
-                                            ctypes.byref(x), ctypes.byref(y), ctypes.byref(child))
-        assert self.xt.XTestFakeMotionEvent(self.connection, -1, x, y, 0)
+        def move(point):
+            x, y, child = ctypes.c_int(), ctypes.c_int(), ctypes.c_ulong()
+            assert self.x.XTranslateCoordinates(self.connection, self.window, self.root,
+                                                position[0] + point[0], position[1] + point[1],
+                                                ctypes.byref(x), ctypes.byref(y), ctypes.byref(child))
+            assert self.xt.XTestFakeMotionEvent(self.connection, -1, x, y, 0)
+        move(points[0])
         assert self.xt.XTestFakeButtonEvent(self.connection, 1, True, 0)
+        self.x.XFlush(self.connection)
+        for point in points[1:]:
+            time.sleep(0.06)
+            move(point)
+            self.x.XFlush(self.connection)
         assert self.xt.XTestFakeButtonEvent(self.connection, 1, False, 0)
         self.x.XFlush(self.connection)
+
+    def has_color(self, point, color):
+        left, top = eventually(self.stable_canvas)
+        return color in self.pixels(left + point[0], top + point[1], 1, 1)
 
     def disconnect(self):
         self.key('F6', 'Control_L')
@@ -388,17 +422,18 @@ class WebView2:
         for kind in ('mousePressed', 'mouseReleased'):
             self.command('Input.dispatchMouseEvent', type=kind, x=x, y=y, button='left', clickCount=1)
 
-    def open(self, port, profile):
+    def open(self, port, profile, wide):
         self.click_rect('#terminal-host')
         self.command('Input.insertText', text='127.0.0.1')
         self.click_rect('#terminal-port')
         self.key('a', 'KeyA', 65, 2)
         self.command('Input.insertText', text=str(port))
-        if profile == 'enhanced':
-            self.key('Tab', 'Tab', 9)
-            self.key('Tab', 'Tab', 9)
+        self.key('Tab', 'Tab', 9)
+        self.key('Tab', 'Tab', 9)
+        if wide:
             self.key('ArrowDown', 'ArrowDown', 40)
-            self.key('Tab', 'Tab', 9)
+        self.key('Tab', 'Tab', 9)
+        if profile == 'enhanced':
             self.key('ArrowDown', 'ArrowDown', 40)
         self.click_rect('#terminal-open')
 
@@ -422,7 +457,7 @@ class WebView2:
         self.drawing = self.evaluate("""(() => {
           const c = document.getElementById('terminal-screen');
           const ctx = c.getContext('2d');
-          const xscale = c.width / 1320, yscale = c.height / 540;
+          const xscale = c.width / parseFloat(c.style.width), yscale = c.height / parseFloat(c.style.height);
           const has = (x,y,w,h, rgb) => {
             const pixels = ctx.getImageData(x * xscale, y * yscale,
               Math.max(1, w * xscale), Math.max(1, h * yscale)).data;
@@ -431,7 +466,7 @@ class WebView2:
             }
             return false;
           };
-          return [has(40,80,10,2,0xff9294), has(190,80,10,160,0x80a6bc),
+          return [has(40,80,10,2,0xff9294), has(200,80,10,160,0x80a6bc),
             has(138,298,62,22,0x80a6bc), document.getElementById('terminal-text').textContent.includes('WI'),
             has(80,180,10,2,0xff9294),
             document.getElementById('terminal-input').style.left === '80px' &&
@@ -461,8 +496,28 @@ class WebView2:
         eventually(lambda: self.evaluate(
             "document.getElementById('terminal-input').dataset.masked === 'false'"))
 
-    def click(self):
-        self.click_rect('#terminal-screen', 175, 170)
+    def mouse(self, points):
+        rect = self.evaluate("""(() => {
+          const r = document.getElementById('terminal-screen').getBoundingClientRect();
+          return [r.x, r.y];
+        })()""")
+        def dispatch(kind, point, **options):
+            self.command('Input.dispatchMouseEvent', type=kind,
+                         x=rect[0] + point[0], y=rect[1] + point[1], **options)
+        dispatch('mousePressed', points[0], button='left', buttons=1, clickCount=1)
+        for point in points[1:]:
+            time.sleep(0.08)
+            dispatch('mouseMoved', point, buttons=1)
+        dispatch('mouseReleased', points[-1], button='left', clickCount=1)
+
+    def has_color(self, point, color):
+        return self.evaluate(f"""(() => {{
+          const c = document.getElementById('terminal-screen');
+          const x = ({point[0]}) * c.width / parseFloat(c.style.width);
+          const y = ({point[1]}) * c.height / parseFloat(c.style.height);
+          const [r, g, b] = c.getContext('2d').getImageData(x, y, 1, 1).data;
+          return (r << 16 | g << 8 | b) === {color};
+        }})()""")
 
     def disconnect(self):
         self.click_rect('#terminal-close')
@@ -531,7 +586,7 @@ def display_server(binary):
             os.close(write_end)
 
 
-def check(binary, web, profile, display_name):
+def check(binary, web, profile, display_name, scrollbars):
     env = {key: value for key, value in os.environ.items() if
            not any(word in key.upper() for word in ('TS5250_STATE_KEY', 'AS400', 'PUB400', 'SECRET'))}
     windows = sys.platform == 'win32'
@@ -555,7 +610,8 @@ def check(binary, web, profile, display_name):
             listener.listen(1)
             listener.settimeout(3 * LIMIT)
             host_events = queue.Queue()
-            threading.Thread(target=host, args=(listener, host_events, profile), daemon=True).start()
+            restored = threading.Event() if scrollbars else None
+            threading.Thread(target=host, args=(listener, host_events, profile, restored), daemon=True).start()
             with subprocess.Popen([str(binary), '--web-root', str(web), '--smoke-test'],
                                   stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                   text=True, encoding='utf-8', env=env) as child:
@@ -565,7 +621,7 @@ def check(binary, web, profile, display_name):
                     threading.Thread(target=consume, args=(child.stdout, desktop_events), daemon=True).start()
                     origin = wait_desktop(child, desktop_events)
                     browser = WebView2(debug_port, origin) if windows else X11(display_name, child.pid)
-                    browser.open(listener.getsockname()[1], profile)
+                    browser.open(listener.getsockname()[1], profile, profile == 'enhanced' and not scrollbars)
                     event(host_events, 'screen')
                     eventually(lambda: browser.screen_ready(profile.upper()))
                     assert browser.masked(), 'a non-display field was exposed'
@@ -588,14 +644,29 @@ def check(binary, web, profile, display_name):
                                     raise result
                             raise AssertionError(f'extended drawing probe: {details}') from None
                         time.sleep(0.2)
-                        browser.click()
+                        if scrollbars:
+                            browser.mouse([(175, 170), (-5, 170), (175, 170)])
+                            time.sleep(0.5)
+                            assert host_events.empty(), 'a cancelled pointer sent an AID'
+                        browser.mouse([(175, 170)])
+                        if scrollbars:
+                            event(host_events, 'scrollbars')
+                            thumb = (205, 150)
+                            eventually(lambda: browser.has_color(thumb, 0x80a6bc)
+                                       and browser.has_color((22, 182), 0x233b48))
+                            browser.mouse([(795, 170), (35, 190)])
+                            event(host_events, 'unpainted')
+                            eventually(lambda: browser.has_color(thumb, 0x0b151d))
+                            browser.mouse([thumb])
+                            eventually(lambda: browser.has_color(thumb, 0x80a6bc))
+                            restored.set()
                     event(host_events, 'reply')
                     browser.disconnect()
                     event(host_events, 'closed')
                     return {'profile': profile, 'engine': 'webview2' if windows else 'webkitgtk',
                             'node_tools_removed_from_path': True, 'host_query': True, 'keyboard_read': True, 'masked': True,
                             'pointer_aid': profile == 'enhanced', 'extended_draw': profile == 'enhanced',
-                            'composition_mask': windows, 'disconnect': True}
+                            'composition_mask': windows, 'disconnect': True, 'scrollbars': scrollbars}
                 finally:
                     if browser is not None:
                         browser.close()
@@ -607,15 +678,17 @@ def main():
     parser.add_argument('--binary', type=Path, required=True)
     parser.add_argument('--web-root', type=Path, default=ROOT / 'web')
     parser.add_argument('--profile', choices=('standard', 'enhanced', 'both'), default='both')
+    parser.add_argument('--scrollbars', action='store_true', help='exercise the enhanced 80-column pointer and scrollbar path')
     parser.add_argument('--xvfb', default=shutil.which('Xvfb'))
     args = parser.parse_args()
     if sys.platform.startswith('linux') and not args.xvfb:
         parser.error('specify Xvfb with --xvfb')
-    options = ('standard', 'enhanced') if args.profile == 'both' else (args.profile,)
+    options = ('enhanced',) if args.scrollbars else (
+        ('standard', 'enhanced') if args.profile == 'both' else (args.profile,))
     with display_server(args.xvfb) as display_name:
         for profile in options:
             for _ in range(2):
-                result = check(args.binary.resolve(), args.web_root.resolve(), profile, display_name)
+                result = check(args.binary.resolve(), args.web_root.resolve(), profile, display_name, args.scrollbars)
                 print(json.dumps(result), flush=True)
 
 

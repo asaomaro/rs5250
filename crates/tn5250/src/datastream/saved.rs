@@ -12,6 +12,7 @@ use crate::screen::{
     field::{ContinuedSegment, DbcsType, Ffw, FieldSpec, Progression, SelfCheck, UnicodeField},
     geometry::Geometry,
     model::NavigationState,
+    scrollbar::ScrollbarGlyph,
 };
 const MAGIC: &[u8; 4] = b"N5SF";
 const HEADER: usize = 48;
@@ -277,9 +278,10 @@ fn cell_read(c: &mut Cursor<'_>) -> Result<PhysicalCell, DisplayError> {
     let marker = c.byte()?;
     let attribute = DisplayAttribute::new(c.byte()?).map_err(|_| INVALID)?;
     let flags = c.byte()?;
-    if flags & !3 != 0 {
-        return Err(INVALID);
-    }
+    let scrollbar = match flags >> 2 {
+        0 => None,
+        tag => Some(ScrollbarGlyph::from_tag(tag).ok_or(INVALID)?),
+    };
     let nls = match c.byte()? {
         0 => None,
         1 => Some(NlsMarker::Begin),
@@ -314,6 +316,14 @@ fn cell_read(c: &mut Cursor<'_>) -> Result<PhysicalCell, DisplayError> {
         1 => Translated::WireUnit(u16::try_from(value).map_err(|_| INVALID)?),
         _ => return Err(INVALID),
     };
+    if let Some(glyph) = scrollbar
+        && (glyph.paint.wire(glyph.axis).to_be_bytes()[1] != host
+            || !matches!(translated, Translated::Scalar(_))
+            || unicode.is_some()
+            || marker != 0)
+    {
+        return Err(INVALID);
+    }
     let marker = if marker == 0 {
         None
     } else {
@@ -325,6 +335,7 @@ fn cell_read(c: &mut Cursor<'_>) -> Result<PhysicalCell, DisplayError> {
     };
     Ok(PhysicalCell {
         host,
+        scrollbar,
         marker,
         attribute,
         input_mdt: flags & 1 != 0,
@@ -625,7 +636,12 @@ fn cell_write(e: &mut Emit, c: PhysicalCell) -> Result<(), DisplayError> {
     e.byte(c.host)?;
     e.byte(c.marker.map_or(0, DisplayAttribute::raw))?;
     e.byte(c.attribute.raw())?;
-    e.byte(u8::from(c.input_mdt) | u8::from(c.field_attribute) << 1)?;
+    // Restore the physical glyph provenance even if the registered scrollbar is outside the saved region.
+    e.byte(
+        u8::from(c.input_mdt)
+            | u8::from(c.field_attribute) << 1
+            | c.scrollbar.map_or(0, ScrollbarGlyph::tag) << 2,
+    )?;
     e.byte(match c.nls {
         None => 0,
         Some(NlsMarker::Begin) => 1,

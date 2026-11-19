@@ -4,7 +4,10 @@ use super::{SelectionField, SelectionKind, SelectionScrollbar, wire};
 use crate::{
     datastream::{error::DisplayError, frame::Frame, limits::Ledger, paint::Painter, write},
     screen::{
-        error::ScreenResource as R, geometry::Geometry, grid::GridDirection as Edge,
+        error::ScreenResource as R,
+        geometry::Geometry,
+        grid::GridDirection as Edge,
+        scrollbar::{ScrollbarAxis, ScrollbarGlyph, ScrollbarPaint},
         selection::ScreenChoice,
     },
 };
@@ -215,16 +218,24 @@ fn draw_scrollbar(
     for row in 0..rows {
         let origin = bar.origin + row * pitch;
         painter.cell(origin, 0x22)?;
-        let glyph = if row + 1 == rows {
-            0x02e5
+        let paint = if row + 1 == rows {
+            ScrollbarPaint::Next
         } else if row == 0 {
-            0x01c1
+            ScrollbarPaint::Previous
         } else if (start..start + size).contains(&row) {
-            0x195c
+            ScrollbarPaint::Thumb
         } else {
-            0x1a7a
+            ScrollbarPaint::Track
         };
-        painter.cell(origin + 1, glyph)?;
+        painter.scrollbar(
+            origin + 1,
+            1,
+            1,
+            ScrollbarGlyph {
+                axis: ScrollbarAxis::Vertical,
+                paint,
+            },
+        )?;
         if !painter.frame.physical(origin + 2)?.field_attribute {
             painter.cell(origin + 2, 0x20)?;
         }

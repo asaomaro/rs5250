@@ -6,7 +6,9 @@ use super::{
     limits::Ledger,
     text,
 };
-use crate::screen::{attributes::DisplayAttribute, error::ScreenResource as R};
+use crate::screen::{
+    attributes::DisplayAttribute, error::ScreenResource as R, scrollbar::ScrollbarGlyph,
+};
 
 pub(super) struct Painter<'a> {
     pub(super) frame: &'a mut Frame,
@@ -74,6 +76,7 @@ impl<'a> Painter<'a> {
         };
         *self.frame.physical_mut(index)? = PhysicalCell {
             host,
+            scrollbar: None,
             unicode: None,
             nls: None,
             dbcs: DbcsRole::None,
@@ -98,6 +101,21 @@ impl<'a> Painter<'a> {
     ) -> Result<(), DisplayError> {
         for offset in 0..count {
             self.cell(start + offset * stride, value)?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn scrollbar(
+        &mut self,
+        start: usize,
+        stride: usize,
+        count: usize,
+        glyph: ScrollbarGlyph,
+    ) -> Result<(), DisplayError> {
+        for offset in 0..count {
+            let at = start + offset * stride;
+            self.cell(at, glyph.paint.wire(glyph.axis))?;
+            self.frame.physical_mut(at)?.scrollbar = Some(glyph);
         }
         Ok(())
     }

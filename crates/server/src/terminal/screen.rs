@@ -6,8 +6,8 @@ use ts5250_tn5250::{
         error::ScreenError,
         grid::GridDirection,
         limits::ScreenLimits,
-        model::{PublicCell, PublicContent},
-        scrollbar::ScrollbarAxis,
+        model::{PublicCell, PublicContent, Screen},
+        scrollbar::{ScreenScrollbar, ScrollbarAxis, ScrollbarPaint},
         selection::SelectionKind,
         window::WindowLabel,
     },
@@ -24,6 +24,7 @@ pub(super) struct View {
     windows: Vec<Window>,
     selections: Vec<Selection>,
     scrollbars: Vec<Bar>,
+    scrollbar_glyphs: Vec<(usize, &'static str, &'static str)>,
     cursor: Option<usize>,
     caret_position: usize,
     input_masked: bool,
@@ -86,13 +87,31 @@ struct Choice {
 
 #[derive(Serialize)]
 struct Bar {
-    origin: usize,
-    axis: &'static str,
-    span: u8,
-    total: u32,
-    first: u32,
-    thumb_offset: u8,
-    thumb_length: u8,
+    cells: Vec<Option<BarCell>>,
+}
+
+#[derive(Serialize)]
+struct BarCell {
+    at: usize,
+    click: bool,
+    drag: bool,
+}
+
+impl Bar {
+    fn project(screen: &Screen, bar: ScreenScrollbar) -> Self {
+        Self {
+            cells: (0..usize::from(bar.span))
+                .map(|offset| {
+                    let cell = screen.scrollbar_cell(bar, offset)?;
+                    Some(BarCell {
+                        at: cell.at,
+                        click: cell.can_click,
+                        drag: cell.can_drag,
+                    })
+                })
+                .collect(),
+        }
+    }
 }
 
 impl View {
@@ -160,31 +179,28 @@ impl View {
                         focused: focus.is_some_and(|f| f.field == field && f.choice == choice),
                     })
                     .collect(),
-                bar: s.scrollbar.map(|b| Bar {
-                    origin: b.origin,
-                    axis: "vertical",
-                    span: b.rows,
-                    total: b.total_rows,
-                    first: b.rows_above,
-                    thumb_offset: b.thumb_offset,
-                    thumb_length: b.thumb_length,
-                }),
+                bar: s.scrollbar.map(|b| Bar::project(&display.screen, b.into())),
             })
             .collect();
         let scrollbars = screen
             .scrollbars()
             .iter()
-            .map(|b| Bar {
-                origin: b.origin,
-                axis: match b.axis {
+            .map(|&b| Bar::project(&display.screen, b))
+            .collect();
+        let scrollbar_glyphs = (0..geometry.len())
+            .filter_map(|at| {
+                let glyph = display.screen.scrollbar_glyph_at(at)?;
+                let axis = match glyph.axis {
                     ScrollbarAxis::Vertical => "vertical",
                     ScrollbarAxis::Horizontal => "horizontal",
-                },
-                span: b.span,
-                total: b.total,
-                first: b.first,
-                thumb_offset: b.thumb_offset,
-                thumb_length: b.thumb_length,
+                };
+                let paint = match glyph.paint {
+                    ScrollbarPaint::Previous => "previous",
+                    ScrollbarPaint::Track => "track",
+                    ScrollbarPaint::Thumb => "thumb",
+                    ScrollbarPaint::Next => "next",
+                };
+                Some((at, axis, paint))
             })
             .collect();
         let status = display.status;
@@ -197,6 +213,7 @@ impl View {
             windows,
             selections,
             scrollbars,
+            scrollbar_glyphs,
             cursor: status.cursor_visible.then_some(status.cursor),
             caret_position: status.cursor,
             input_masked: display.screen.is_hidden_at(status.cursor).unwrap_or(true),

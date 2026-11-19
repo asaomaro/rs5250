@@ -308,6 +308,7 @@ fn erase_segment(
 pub(super) fn blank() -> PhysicalCell {
     PhysicalCell {
         host: 0,
+        scrollbar: None,
         unicode: None,
         nls: None,
         dbcs: super::frame::DbcsRole::None,
@@ -537,6 +538,7 @@ fn clear_unit(
     frame.row1_default = DisplayAttribute::default();
     frame.cells[0] = PhysicalCell {
         host: 0x20,
+        scrollbar: None,
         unicode: None,
         nls: None,
         dbcs: super::frame::DbcsRole::None,

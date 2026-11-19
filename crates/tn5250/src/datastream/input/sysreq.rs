@@ -72,6 +72,7 @@ pub(super) fn open(trial: &mut Transaction, limits: &DisplayLimits) -> Result<()
     trial.frame.cells[base..end].fill(super::super::control::blank());
     let attr = DisplayAttribute::new(0x34)?;
     trial.frame.cells[base].host = 0x34;
+    trial.frame.cells[base].scrollbar = None;
     trial.frame.cells[base].translated = super::super::frame::Translated::Scalar(' ');
     trial.frame.cells[base].marker = Some(attr);
     trial.frame.cells[base].field_attribute = true;
@@ -108,6 +109,7 @@ pub(super) fn open(trial: &mut Transaction, limits: &DisplayLimits) -> Result<()
     trial.frame.controls.cursor_move_input = false;
     let terminal = base + cols - 1;
     trial.frame.cells[terminal].host = 0x20;
+    trial.frame.cells[terminal].scrollbar = None;
     trial.frame.cells[terminal].translated = super::super::frame::Translated::Scalar(' ');
     trial.frame.cells[terminal].marker = Some(DisplayAttribute::default());
     trial.frame.cells[terminal].field_attribute = true;

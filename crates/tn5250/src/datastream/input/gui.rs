@@ -59,10 +59,7 @@ fn scroll_target(frame: &Frame, target: ScrollbarTarget) -> Option<(usize, Scree
             .map(|bar| (index, bar.view)),
         ScrollbarTarget::Attached(field) => {
             let (index, field) = visible_field(frame, field)?;
-            Some((
-                index,
-                scrollbar::attached_view(field.registered_scrollbar()?),
-            ))
+            Some((index, field.registered_scrollbar()?.into()))
         }
     }
 }
@@ -164,7 +161,7 @@ pub(super) fn pointer_target(
             continue;
         }
         if let Some(bar) = field.registered_scrollbar()
-            && let Some(offset) = scrollbar::click_offset(scrollbar::attached_view(bar), at, pitch)
+            && let Some(offset) = scrollbar::click_offset(bar.into(), at, pitch)
         {
             return Ok(Some(PointerTarget::Bar(
                 ScrollbarTarget::Attached(visible),
@@ -382,7 +379,7 @@ fn spin(trial: &mut Transaction, field: usize, row: usize) -> Result<Outcome, Di
         .charge(R::Work, trial.frame.selections.fields.len())?;
     let (index, owner) = visible_field(&trial.frame, field).ok_or_else(invalid)?;
     let bar = owner.registered_scrollbar().ok_or_else(invalid)?;
-    let view = scrollbar::attached_view(bar);
+    let view = ScreenScrollbar::from(bar);
     if let Some(step) = scrollbar::click(view, row) {
         let field = &mut trial.frame.selections.fields[index];
         field.scroll_increment = step.amount;
@@ -400,7 +397,7 @@ fn click_bar(
     offset: usize,
 ) -> Result<Outcome, DisplayError> {
     let bar = trial.frame.selections.scrollbars[index].view;
-    let Some(at) = scrollbar::click_cell(bar, offset, trial.frame.geometry.cols()) else {
+    let Some(at) = bar.click_cell(offset, trial.frame.geometry.cols()) else {
         return Ok(ACCEPTED);
     };
     let moved = scroll_cursor(trial, at, at, bar.moves_cursor)?;

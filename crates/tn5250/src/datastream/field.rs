@@ -400,6 +400,7 @@ fn set_marker(
     let marker = DisplayAttribute::new(host).ok();
     *frame.physical_mut(at)? = PhysicalCell {
         host,
+        scrollbar: None,
         unicode: old.unicode,
         translated: super::frame::Translated::Scalar(' '),
         nls: old.nls,

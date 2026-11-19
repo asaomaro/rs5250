@@ -307,6 +307,7 @@ pub(super) fn null_cell(
 ) -> super::super::frame::PhysicalCell {
     super::super::frame::PhysicalCell {
         host: 0,
+        scrollbar: None,
         nls: old.nls,
         dbcs: super::super::frame::DbcsRole::None,
         unicode: None,
@@ -434,6 +435,7 @@ pub(super) fn put_prepared(
     for (index, cell) in buffer.cells[range].iter_mut().enumerate() {
         let mut next = null_cell(*cell);
         next.host = bytes[index];
+        next.scrollbar = None;
         next.translated = match (value.display, value.encoding) {
             ('\0', Encoding::Sbcs(_) | Encoding::Dbcs(_)) => Translated::WireUnit(0),
             (display, _) => Translated::Scalar(display),

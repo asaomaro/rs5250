@@ -8,6 +8,7 @@ use super::{
     geometry::Geometry,
     grid::{GRID_PLACEMENTS, GridCell, GridDirection, GridEdge},
     limits::{Budget, ScreenLimits},
+    scrollbar::{ScreenScrollbar, ScrollbarCell, ScrollbarGlyph, ScrollbarPart},
     selection::{ScreenSelection, SelectionFocus, SelectionView},
     window::{Window, WindowSet},
 };
@@ -37,6 +38,7 @@ impl Columns {
 pub struct RawGlyph {
     bytes: [u8; 4],
     len: u8,
+    scrollbar: Option<ScrollbarGlyph>,
 }
 impl RawGlyph {
     /// Reject invalid sizes before copying; every valid glyph carries one to four host bytes.
@@ -49,7 +51,12 @@ impl RawGlyph {
         Ok(Self {
             bytes: stored,
             len: bytes.len() as u8,
+            scrollbar: None,
         })
+    }
+    pub(crate) fn with_scrollbar(mut self, scrollbar: Option<ScrollbarGlyph>) -> Self {
+        self.scrollbar = scrollbar;
+        self
     }
     /// Inspect only the logical byte cost; the owned Screen has no public raw getter.
     pub const fn len(&self) -> usize {
@@ -498,6 +505,36 @@ impl Screen {
     /// Report the same cell mask used by snapshot and semantic text extraction.
     pub fn is_hidden_at(&self, index: usize) -> Option<bool> {
         self.hidden.get(index).copied()
+    }
+
+    /// Preserve hit geometry independently of the painted plane (scrollbar F7/F19/F20).
+    pub fn scrollbar_cell(&self, bar: ScreenScrollbar, offset: usize) -> Option<ScrollbarCell> {
+        if offset >= usize::from(bar.span) {
+            return None;
+        }
+        let cols = self.geometry.cols();
+        let at = bar.coordinate(offset, cols)?;
+        self.cells.get(at)?;
+        let can_click = bar.click_cell(offset, cols).is_some();
+        Some(ScrollbarCell {
+            at,
+            can_click,
+            can_drag: can_click && bar.part(offset) == ScrollbarPart::Thumb,
+        })
+    }
+
+    /// Preserve GUI paint provenance even where a bar is unregistered or a normal byte is identical.
+    pub fn scrollbar_glyph_at(&self, at: usize) -> Option<ScrollbarGlyph> {
+        if let Some(false) = self.is_hidden_at(at)
+            && let CellContent::Glyph {
+                columns: Columns::One,
+                raw,
+                ..
+            } = self.cells[at].content
+        {
+            return raw.scrollbar;
+        }
+        None
     }
 
     /// Publish through the shared mask before counting text costs or allocating output buffers.

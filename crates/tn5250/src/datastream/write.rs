@@ -87,6 +87,7 @@ pub(super) fn put(
     let input_mdt = preserve_mdt && frame.cells[at].input_mdt;
     frame.cells[at] = PhysicalCell {
         host: byte,
+        scrollbar: None,
         unicode: if marker.is_some() {
             old.unicode
         } else if encoded {
@@ -483,6 +484,7 @@ fn erase(
                 let old = *cell;
                 *cell = PhysicalCell {
                     host: 0,
+                    scrollbar: None,
                     translated: super::frame::Translated::WireUnit(0),
                     unicode: old.unicode,
                     dbcs: old.dbcs,

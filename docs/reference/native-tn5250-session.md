@@ -25,6 +25,8 @@ python3 scripts/terminal-webview-smoke.py --binary target/debug/ts5250-desktop
 
 WindowsではWindowsのRustでビルドした `target/debug/ts5250-desktop.exe` を、`py -3 scripts/terminal-webview-smoke.py --binary target/debug/ts5250-desktop.exe` へ渡します。WebView2の検証は、試験プロセスが所有するループバックのデバッグ接続からブラウザーの入力イベントを送ります。合成の変換途中入力を非表示欄でマスクすることと、取消後に確定文字がホストへ送られないことも確認します。日本語IMEの実入力は移行台帳T5で扱います。
 
+両OSで `--scrollbars` を追加すると、拡張24×80で行末をまたぐ横バー、部分復帰した縦バーの再描画、画面外へ離脱したクリックの取消を検証します。
+
 ## ネイティブ検証
 
 ```sh

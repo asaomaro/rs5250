@@ -384,7 +384,13 @@ canvas.addEventListener('pointerdown', event => {
     : null);
 });
 
-canvas.addEventListener('pointerup', event => {
+// WebViews may report motion against the surrounding page even after setting pointer capture.
+window.addEventListener('pointermove', event => {
+  if (view && gesture?.pointerId === event.pointerId && !gesture.released &&
+      !point(canvas, view, event)) cancelPointer();
+}, true);
+
+window.addEventListener('pointerup', event => {
   const pending = gesture;
   if (!view || !pending || pending.pointerId !== event.pointerId) return;
   pending.released = true;
@@ -394,17 +400,19 @@ canvas.addEventListener('pointerup', event => {
     return;
   }
   const band = pending.band;
-  const target = scrollbarAt(view, location);
-  if (!band || !target || pending.button !== 'left' || pending.shifted ||
-      band.index !== target.index || band.attached !== target.attached || band.offset === target.offset) return;
+  if (!band?.bar.cells[band.offset].drag || pending.button !== 'left' || pending.shifted) return;
+  const at = location.row * view.cols + location.column;
+  // Drop location may fold onto the next physical row. It need not be a clickable cell.
+  const target = band.bar.cells.findIndex(cell => cell?.at === at);
   pending.moved = true;
+  if (target === -1) return;
   void enqueue(async () => {
     const pressed = await pending.press;
     if (pending.epoch !== pointerEpoch) return null;
     return apply({type: 'scrollbar_drag', bar: band.index, attached: band.attached,
-      from: band.offset, to: target.offset}, pressed, true);
+      from: band.offset, to: target}, pressed, true);
   });
-});
+}, true);
 
 function release(event) {
   const pending = gesture;
@@ -430,7 +438,9 @@ canvas.addEventListener('wheel', event => {
   const entry = location && scrollbarAt(view, location);
   if (!entry || event.deltaY === 0) return;
   event.preventDefault();
-  const offset = event.deltaY < 0 ? 0 : entry.bar.span - 1;
+  const cells = entry.bar.cells;
+  const offset = event.deltaY < 0
+    ? cells.findIndex(cell => cell?.click) : cells.findLastIndex(cell => cell?.click);
   void act(entry.attached ? {type: 'scroll_choice', field: entry.index, row: offset}
     : {type: 'scrollbar_click', bar: entry.index, offset});
 }, {passive: false});

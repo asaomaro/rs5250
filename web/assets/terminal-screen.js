@@ -95,16 +95,22 @@ function bars(screen) {
 }
 
 function drawBars(context, screen, colors) {
-  for (const {bar} of bars(screen)) {
-    const [x, y] = origin(bar.origin, screen.cols);
-    const vertical = bar.axis === 'vertical';
-    context.fillStyle = colors.track;
-    context.fillRect(x + 2, y + 2, (vertical ? 1 : bar.span) * width - 4, (vertical ? bar.span : 1) * height - 4);
+  for (const [at, axis, paint] of screen.scrollbar_glyphs) {
+    const [x, y] = origin(at, screen.cols);
+    context.fillStyle = paint === 'thumb' ? colors.control : colors.track;
+    context.fillRect(x, y, width, height);
+    if (paint !== 'previous' && paint !== 'next') continue;
+    const towards = paint === 'next' ? 1 : -1;
+    const cx = x + width / 2;
+    const cy = y + height / 2;
+    const dx = axis === 'horizontal' ? towards * 3 : 0;
+    const dy = axis === 'vertical' ? towards * 3 : 0;
     context.fillStyle = colors.control;
-    const offsetX = vertical ? 0 : bar.thumb_offset * width;
-    const offsetY = vertical ? bar.thumb_offset * height : 0;
-    context.fillRect(x + offsetX + 2, y + offsetY + 2,
-      (vertical ? 1 : bar.thumb_length) * width - 4, (vertical ? bar.thumb_length : 1) * height - 4);
+    context.beginPath();
+    context.moveTo(cx + dx, cy + dy);
+    context.lineTo(cx - dx + dy, cy - dy - dx);
+    context.lineTo(cx - dx - dy, cy - dy + dx);
+    context.fill();
   }
 }
 
@@ -154,14 +160,10 @@ export function point(canvas, screen, event) {
 }
 
 export function scrollbarAt(screen, point) {
+  const at = point.row * screen.cols + point.column;
   for (const entry of bars(screen)) {
-    const {bar} = entry;
-    const row = Math.floor(bar.origin / screen.cols);
-    const col = bar.origin % screen.cols;
-    const vertical = bar.axis === 'vertical';
-    const off = vertical ? point.row - row : point.column - col;
-    const across = vertical ? point.column - col : point.row - row;
-    if (across === 0 && off >= 0 && off < bar.span) return {...entry, offset: off};
+    const offset = entry.bar.cells.findIndex(cell => cell?.at === at && cell.click);
+    if (offset !== -1) return {...entry, offset};
   }
   return null;
 }

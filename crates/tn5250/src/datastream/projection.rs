@@ -92,7 +92,7 @@ fn project_cell(
             CellContent::Glyph {
                 ch,
                 columns,
-                raw: RawGlyph::new(&bytes[..span])?,
+                raw: RawGlyph::new(&bytes[..span])?.with_scrollbar(cell.scrollbar),
             }
         }
     };

@@ -293,6 +293,7 @@ fn structural(
     let old = buffer.cells[range.start];
     let mut cell = null_cell(old);
     cell.host = byte;
+    cell.scrollbar = None;
     cell.translated = Translated::Scalar(' ');
     cell.dbcs = if byte == 14 {
         DbcsRole::ShiftOut
@@ -315,6 +316,7 @@ fn space(
     ledger.screen.charge(R::Work, 1)?;
     let mut cell = null_cell(buffer.cells[range.start]);
     cell.host = 64;
+    cell.scrollbar = None;
     cell.translated = Translated::Scalar(' ');
     cell.unicode = unicode.then_some(UnicodeRole::One);
     buffer.cells[range.start] = cell;

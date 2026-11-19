@@ -9,8 +9,9 @@ use super::{
 use crate::screen::{
     error::ScreenResource as R,
     geometry::Geometry,
-    scrollbar::{ScreenScrollbar, ScrollbarAxis},
-    selection::SelectionScrollbar,
+    scrollbar::{
+        ScreenScrollbar, ScrollbarAxis, ScrollbarGlyph, ScrollbarPaint, ScrollbarPart as Part,
+    },
 };
 
 const BOUNDS: u32 = 0x1005_0112;
@@ -61,19 +62,6 @@ pub(in crate::datastream) fn initial_thumb(
         }
     }
     (slider + u32::from(horizontal), thumb_length)
-}
-
-pub(in crate::datastream) fn attached_view(bar: SelectionScrollbar) -> ScreenScrollbar {
-    ScreenScrollbar {
-        origin: bar.origin,
-        axis: ScrollbarAxis::Vertical,
-        span: bar.rows,
-        total: bar.total_rows,
-        first: bar.rows_above,
-        thumb_offset: bar.thumb_offset,
-        thumb_length: bar.thumb_length,
-        moves_cursor: false,
-    }
 }
 
 fn read_definition(body: &[u8], origin: usize, geometry: Geometry) -> Result<ScreenScrollbar, u32> {
@@ -301,34 +289,8 @@ pub(in crate::datastream) fn coordinate(
     offset: usize,
     pitch: usize,
 ) -> usize {
-    match bar.axis {
-        ScrollbarAxis::Vertical => bar.origin + offset * pitch + 1,
-        ScrollbarAxis::Horizontal => bar.origin + offset,
-    }
-}
-
-/// Resolve the active click cells from the bar's flat paint extent. Wrapping paint can have no
-/// corresponding hit cell where ACS's column tests exclude the wrapped positions (F3/F9).
-pub(in crate::datastream) fn click_cell(
-    bar: ScreenScrollbar,
-    offset: usize,
-    pitch: usize,
-) -> Option<usize> {
-    let span = usize::from(bar.span);
-    if offset >= span {
-        return None;
-    }
-    match bar.axis {
-        ScrollbarAxis::Vertical if bar.origin % pitch + 1 < pitch => {
-            Some(coordinate(bar, offset, pitch))
-        }
-        ScrollbarAxis::Horizontal
-            if (1..span - 1).contains(&offset) && bar.origin % pitch + offset < pitch =>
-        {
-            Some(coordinate(bar, offset, pitch))
-        }
-        _ => None,
-    }
+    bar.coordinate(offset, pitch)
+        .expect("validated bar coordinate")
 }
 
 /// Reverse the painted click coordinate so horizontal borders and wrapped cells retain the same hit rules.
@@ -342,37 +304,12 @@ pub(in crate::datastream) fn click_offset(
         ScrollbarAxis::Vertical => delta / pitch,
         ScrollbarAxis::Horizontal => delta,
     };
-    (click_cell(bar, offset, pitch) == Some(at)).then_some(offset)
+    (bar.click_cell(offset, pitch) == Some(at)).then_some(offset)
 }
 
 pub(in crate::datastream) struct ScrollStep {
     pub(in crate::datastream) aid: u8,
     pub(in crate::datastream) amount: u32,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Part {
-    Arrow(bool),
-    Page(bool),
-    Thumb,
-}
-
-fn part(bar: ScreenScrollbar, offset: usize) -> Part {
-    let span = usize::from(bar.span);
-    let horizontal = usize::from(bar.axis == ScrollbarAxis::Horizontal);
-    let start = usize::from(bar.thumb_offset) - horizontal;
-    let end = start + usize::from(bar.thumb_length);
-    if offset == horizontal {
-        Part::Arrow(false)
-    } else if offset == span - 1 - horizontal {
-        Part::Arrow(true)
-    } else if offset < start {
-        Part::Page(false)
-    } else if offset >= end + horizontal {
-        Part::Page(true)
-    } else {
-        Part::Thumb
-    }
 }
 
 fn movement(axis: ScrollbarAxis, forward: bool, amount: u32) -> ScrollStep {
@@ -387,7 +324,7 @@ fn movement(axis: ScrollbarAxis, forward: bool, amount: u32) -> ScrollStep {
 
 pub(in crate::datastream) fn click(bar: ScreenScrollbar, offset: usize) -> Option<ScrollStep> {
     let visible = u32::from(bar.span) - 2 * u32::from(bar.axis == ScrollbarAxis::Horizontal);
-    let (forward, amount) = match part(bar, offset) {
+    let (forward, amount) = match bar.part(offset) {
         Part::Arrow(false) => (bar.first != 0).then_some((false, 1))?,
         Part::Arrow(true) => {
             (bar.first.saturating_add(visible) < bar.total).then_some((true, 1))?
@@ -399,7 +336,7 @@ pub(in crate::datastream) fn click(bar: ScreenScrollbar, offset: usize) -> Optio
 }
 
 pub(in crate::datastream) fn can_drag(bar: ScreenScrollbar, from: usize, pitch: usize) -> bool {
-    click_cell(bar, from, pitch).is_some() && part(bar, from) == Part::Thumb
+    bar.click_cell(from, pitch).is_some() && bar.part(from) == Part::Thumb
 }
 
 fn drag_end(bar: ScreenScrollbar) -> u32 {
@@ -487,6 +424,10 @@ pub(in crate::datastream) fn draw(
         )?;
     }
     let mut painter = Painter::new(frame, ledger, ccsid);
+    let glyph = |paint| ScrollbarGlyph {
+        axis: bar.axis,
+        paint,
+    };
     match bar.axis {
         ScrollbarAxis::Vertical => {
             painter.line(start, pitch, span, 0x22)?;
@@ -497,17 +438,32 @@ pub(in crate::datastream) fn draw(
                     painter.cell(at, 0x20)?;
                 }
             }
-            painter.cell(start + 1, 0x01c1)?;
-            painter.line(start + pitch + 1, pitch, span - 2, 0x1a7a)?;
-            painter.line(start + thumb * pitch + 1, pitch, thumb_length, 0x195c)?;
-            painter.cell(start + (span - 1) * pitch + 1, 0x02e5)?;
+            painter.scrollbar(start + 1, 1, 1, glyph(ScrollbarPaint::Previous))?;
+            painter.scrollbar(
+                start + pitch + 1,
+                pitch,
+                span - 2,
+                glyph(ScrollbarPaint::Track),
+            )?;
+            painter.scrollbar(
+                start + thumb * pitch + 1,
+                pitch,
+                thumb_length,
+                glyph(ScrollbarPaint::Thumb),
+            )?;
+            painter.scrollbar(
+                start + (span - 1) * pitch + 1,
+                1,
+                1,
+                glyph(ScrollbarPaint::Next),
+            )?;
         }
         ScrollbarAxis::Horizontal => {
             painter.cell(start, 0x22)?;
-            painter.cell(start + 1, 0x034c)?;
-            painter.line(start + 2, 1, span - 4, 0x1b60)?;
-            painter.line(start + thumb, 1, thumb_length, 0x1d5c)?;
-            painter.cell(start + span - 2, 0x056e)?;
+            painter.scrollbar(start + 1, 1, 1, glyph(ScrollbarPaint::Previous))?;
+            painter.scrollbar(start + 2, 1, span - 4, glyph(ScrollbarPaint::Track))?;
+            painter.scrollbar(start + thumb, 1, thumb_length, glyph(ScrollbarPaint::Thumb))?;
+            painter.scrollbar(start + span - 2, 1, 1, glyph(ScrollbarPaint::Next))?;
             painter.cell(start + span - 1, 0x20)?;
         }
     }

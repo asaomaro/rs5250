@@ -53,6 +53,7 @@ pub(super) enum Translated {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) struct PhysicalCell {
     pub(super) host: u8,
+    pub(super) scrollbar: Option<crate::screen::scrollbar::ScrollbarGlyph>,
     pub(super) nls: Option<NlsMarker>,
     pub(super) dbcs: DbcsRole,
     pub(super) unicode: Option<UnicodeRole>,
@@ -461,6 +462,7 @@ impl Frame {
             .charge(crate::screen::error::ScreenResource::Work, count)?;
         let null = PhysicalCell {
             host: 0,
+            scrollbar: None,
             nls: None,
             dbcs: DbcsRole::None,
             unicode: None,
@@ -663,6 +665,7 @@ impl Frame {
         let cells = vec![
             PhysicalCell {
                 host: 0,
+                scrollbar: None,
                 unicode: None,
                 nls: None,
                 dbcs: DbcsRole::None,

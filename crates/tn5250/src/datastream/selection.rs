@@ -2824,7 +2824,10 @@ mod tests {
     }
     #[test]
     fn stationary_drag_repaints_a_bar_outside_the_saved_region_without_sending_an_aid() {
-        use crate::datastream::input::{InputAction, ScrollbarTarget};
+        use crate::{
+            datastream::input::{InputAction, ScrollbarTarget},
+            screen::scrollbar::ScrollbarPaint,
+        };
 
         for (ccsid, row, col) in [(37, 5, 10), (939, 8, 14)] {
             let mut state = state();
@@ -2846,6 +2849,11 @@ mod tests {
             assert_eq!(entry.view.thumb_offset, 3);
             let thumb = super::super::scrollbar::coordinate(entry.view, 3, 80);
             assert_eq!(state.frame.cells[thumb].host, 0);
+            let screen = state.screen(&ScreenLimits::default()).unwrap();
+            assert_eq!(screen.scrollbar_glyph_at(thumb), None);
+            let target = screen.scrollbar_cell(entry.view, 3).unwrap();
+            assert!(target.can_click && target.can_drag);
+            assert_eq!(target.at, thumb);
             let moved = state
                 .input(InputAction::ScrollbarDrag {
                     target: ScrollbarTarget::Standalone(0),
@@ -2855,6 +2863,15 @@ mod tests {
                 .unwrap();
             assert!(moved.applied.effects.is_empty());
             assert_eq!(state.frame.cells[thumb].host, 0x5c);
+            assert_eq!(
+                moved
+                    .applied
+                    .screen
+                    .scrollbar_glyph_at(thumb)
+                    .unwrap()
+                    .paint,
+                ScrollbarPaint::Thumb
+            );
             let entry = state.frame.selections.scrollbars[0];
             assert_eq!(
                 (entry.view.thumb_offset, entry.increment, entry.mdt),
@@ -2863,6 +2880,27 @@ mod tests {
             assert_eq!(
                 logical_reply(&apply(&mut state, &[4, 0x83]).unwrap()).len(),
                 3
+            );
+            let previous = entry.view.origin + 1;
+            let saved = saved_tail(&mut state, &[4, 2]);
+            apply(&mut state, &[4, 0x40]).unwrap();
+            let restored = apply(&mut state, &saved).unwrap();
+            assert_eq!(
+                restored.screen.scrollbar_glyph_at(previous).unwrap().paint,
+                ScrollbarPaint::Previous
+            );
+            let overwritten =
+                apply(&mut state, &[4, 0x11, 0, 8, 0x11, row, col + 1, 0xc1]).unwrap();
+            assert_eq!(overwritten.screen.scrollbar_glyph_at(previous), None);
+            assert_eq!(
+                overwritten
+                    .screen
+                    .snapshot(&ScreenLimits::default())
+                    .unwrap()
+                    .cells()[previous]
+                    .content
+                    .semantic(),
+                Some('A')
             );
         }
     }
@@ -2882,7 +2920,7 @@ mod tests {
                     apply(&mut state, &[4, 0x40]).unwrap();
                 }
                 let col = cols - 3;
-                order(
+                let painted = order(
                     &mut state,
                     row,
                     col,
@@ -2890,6 +2928,14 @@ mod tests {
                     &[0x80, 0, 0, 0, 1, 0x2c, 0, 0, 0, 100, 8],
                 )
                 .unwrap();
+                let bar = painted.screen.scrollbars()[0];
+                let target = painted.screen.scrollbar_cell(bar, 7).unwrap();
+                assert_eq!(target.at, usize::from(row) * usize::from(cols) + 3);
+                assert!(!target.can_click && !target.can_drag);
+                assert!(
+                    painted.screen.scrollbar_glyph_at(target.at - 1).is_some(),
+                    "the next arrow remains painted after wrapping"
+                );
                 apply(&mut state, &[4, 0x11, 0, 8, 4, 0x52, 0, 8]).unwrap();
                 state.frame.controls.cursor = 2;
                 let moved = state

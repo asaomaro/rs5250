@@ -6,7 +6,7 @@ use crate::{
     datastream::{
         error::{DisplayError, DisplayResource as D},
         limits::{DisplayLimits, Ledger},
-        scrollbar::{attached_view, valid_saved_increment, valid_saved_thumb},
+        scrollbar::{valid_saved_increment, valid_saved_thumb},
         selection::{
             SelectionField, SelectionSet,
             wire::{Definition, Prepared},
@@ -64,7 +64,7 @@ impl<'a> Record<'a> {
                 && self.thumb == 0
                 && self.increment == 0;
         };
-        let view = attached_view(bar);
+        let view = bar.into();
         !(self.unregistered && self.scrollbar_mdt)
             && (self.thumb == 0 || valid_saved_thumb(view, self.thumb))
             && valid_saved_increment(view, self.increment)
