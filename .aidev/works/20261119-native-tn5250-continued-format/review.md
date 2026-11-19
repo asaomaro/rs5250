@@ -29,3 +29,10 @@ CHECK: ok
 FINDINGS: 0
 
 未完の受付状態、復帰前の順序検査、部分復帰とSysReq中の入出力側の所有を独立点検した。
+
+### T5 R1
+
+CHECK: ok
+FINDINGS: 0
+
+公開TCPのSBAとREAD、再生の両端、利用文書と親タスクの追跡を独立点検した。

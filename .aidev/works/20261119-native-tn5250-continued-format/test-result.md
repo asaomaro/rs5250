@@ -15,3 +15,7 @@ LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各574
 ## T4
 
 LinuxとWindowsネイティブのTN5250 client・printer全ターゲットで各577件が通過し、失敗とignoredは0。LinuxのClippyも通過した。新規3件で空の未完と先頭がある未完の復帰、不正な鎖の原子的拒否、部分復帰とSysReq中の表の所有を検証した。実装前は2件が失敗し、修正後は3件とも通過した。
+
+## T5
+
+LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各578件、失敗とignored 0。LinuxのClippyも通過した。公開TCPでCCSID 37・939を各1回実行し、3区間の投影とF7で観測した書き込み後のREAD、CU、復帰後の再READを確認した。両OSでNode.jsのないPATHから、継続欄を含む保存・復帰の再生を確認した。

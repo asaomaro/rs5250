@@ -15,6 +15,7 @@ use ts5250_tn5250::{
     },
     protocol::gds::{RecordOptions, build_record, parse_record},
     screen::{
+        field::ContinuedSegment,
         grid::{GridDirection, GridStroke},
         limits::ScreenLimits,
         model::PublicContent,
@@ -440,6 +441,68 @@ async fn public_write_data_and_query_share_the_session_with_host_reads() {
         &[0x11, 5, 10, 0xc1, 0xc2, 0xe9]
     );
     session.close().await;
+}
+
+#[tokio::test]
+async fn public_continued_fields_preserve_segment_order_and_read_through_restore() {
+    for ccsid in [37, 939] {
+        let mut config = options();
+        config.display.ccsid = ccsid;
+        let (mut session, mut peer) = open(config).await;
+        negotiate(&mut peer).await;
+        let (initial, _) = ready(&session).await;
+        let mut updates = session.subscribe();
+        send_display_command(
+            &mut peer,
+            3,
+            &[
+                4, 0x11, 0, 8, 0x11, 5, 9, 0x1d, 0x48, 0, 0x86, 1, 0x20, 0, 4, 0xc1, 0, 0xc3, 0,
+                0x11, 8, 9, 0x1d, 0x40, 0, 0x86, 3, 0x20, 0, 4, 0x11, 10, 9, 0x1d, 0x40, 0, 0x86,
+                2, 0x20, 0, 4, 0x11, 8, 10, 0x15, 0, 7, 0xd9, 0x54, 0x80, 0, 0xe7, 0xe9,
+            ],
+        )
+        .await;
+        let (version, display) = view(wait_for(&mut updates, |state| {
+            matches!(state, SessionState::Live { display: Some(display), .. } if display.screen.fields().len() == 3)
+        }).await);
+        assert_ne!(version, initial);
+        assert_eq!(
+            display
+                .screen
+                .fields()
+                .iter()
+                .map(|field| field.continued)
+                .collect::<Vec<_>>(),
+            [
+                ContinuedSegment::First,
+                ContinuedSegment::Middle,
+                ContinuedSegment::Last
+            ]
+        );
+
+        let expected = [0x11, 5, 10, 0xe7, 0, 0xc3, 0, 0xe9];
+        send_display_command(&mut peer, 2, &[4, 0x83]).await;
+        let reply = read_display_reply(&mut peer).await;
+        assert_eq!(&parse_record(&reply).unwrap().data[3..], &expected);
+
+        send_display_command(&mut peer, 2, &[4, 2]).await;
+        let saved = read_display_reply(&mut peer).await;
+        let restore = parse_record(&saved).unwrap().data;
+        assert!(restore.starts_with(&[4, 0x12]));
+        send_display_command(&mut peer, 2, &[4, 0x40]).await;
+        wait_for(&mut updates, |state| {
+            matches!(state, SessionState::Live { display: Some(display), .. } if display.screen.fields().is_empty())
+        }).await;
+        send_display_command(&mut peer, 2, restore).await;
+        let (restored, _) = view(wait_for(&mut updates, |state| {
+            matches!(state, SessionState::Live { display: Some(display), .. } if display.screen.fields().len() == 3)
+        }).await);
+        assert_ne!(restored, version);
+        send_display_command(&mut peer, 2, &[4, 0x83]).await;
+        let reply = read_display_reply(&mut peer).await;
+        assert_eq!(&parse_record(&reply).unwrap().data[3..], &expected);
+        session.close().await;
+    }
 }
 
 async fn closed(updates: &mut SessionUpdates) -> SessionEnd {
