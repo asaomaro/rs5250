@@ -132,7 +132,15 @@ pub(super) fn character(
                 }
                 return Ok(Outcome::Aid(crate::aid_keys::AidKey::Enter));
             }
-            let Some(selected) = next_field(frame, Some(id), frame.controls.cursor, ledger)? else {
+            let (origin, position) = if frame.fields[id].spec.continued
+                == crate::screen::field::ContinuedSegment::None
+            {
+                (id, frame.controls.cursor)
+            } else {
+                let head = super::super::continued::chain(&frame.fields, id, ledger)?.start;
+                (head, frame.fields[head].spec.start)
+            };
+            let Some(selected) = next_field(frame, Some(origin), position, ledger)? else {
                 return Ok(Outcome::Operator {
                     code: 5,
                     cursor: None,

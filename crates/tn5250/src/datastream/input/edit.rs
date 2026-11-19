@@ -318,12 +318,20 @@ pub(super) fn null_cell(
     }
 }
 /// Source setMDT updates the global master even at start0, while repairing a physical bit only on the false-to-true field transition.
-pub(super) fn modified(frame: &mut Frame, id: usize) -> Result<(), DisplayError> {
+pub(super) fn modified(
+    frame: &mut Frame,
+    id: usize,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
     let spec = frame.fields.get(id).ok_or(DisplayError::InvalidFrame)?.spec;
     if !spec.ffw.modified() && spec.start > 0 {
         frame.physical_mut(spec.start - 1)?.input_mdt = true;
     }
-    frame.fields[id].spec.ffw = crate::screen::field::Ffw::new(spec.ffw.raw() | 0x0800);
+    if spec.continued == crate::screen::field::ContinuedSegment::None {
+        frame.fields[id].spec.ffw = crate::screen::field::Ffw::new(spec.ffw.raw() | 0x0800);
+    } else {
+        continued::mark_modified(frame, id, ledger)?;
+    }
     frame.controls.master_mdt = true;
     if spec.ffw.requires_exit() {
         frame.fields[id].exit_ready = false;
@@ -354,7 +362,7 @@ pub(super) fn field_at(
     }
     Ok(None)
 }
-/// Continued segments remain unsupported; DBCS local format is handled by the private T6 planner.
+/// Paths that still require the ordinary editor use this gate until their continued planner is connected.
 pub(super) fn supported(field: &super::super::frame::FrameField) -> Result<(), DisplayError> {
     if field.spec.continued != crate::screen::field::ContinuedSegment::None {
         return Err(DisplayError::UnsupportedFeature(
@@ -462,21 +470,27 @@ fn commit_buffer(
     ledger: &mut Ledger,
 ) -> Result<Outcome, DisplayError> {
     commit_cells(frame, &buffer, limits, ledger)?;
-    modified(frame, id)?;
+    modified(frame, id, ledger)?;
     frame.controls.cursor = cursor;
+    let outcome = complete_field(frame, id, completed);
+    super::super::write::finalize(frame, ledger)?;
+    Ok(outcome)
+}
+
+/// Only the last edit position may satisfy the explicit Field Exit or request automatic completion.
+fn complete_field(frame: &mut Frame, id: usize, completed: bool) -> Outcome {
     let requires_exit = frame.fields[id].spec.ffw.requires_exit();
     if completed && requires_exit {
         frame.fields[id].exit_ready = true;
         frame.controls.field_exited = true;
     }
-    super::super::write::finalize(frame, ledger)?;
-    Ok(Outcome::Accepted {
+    Outcome::Accepted {
         completion: if completed && !requires_exit {
             Some(id)
         } else {
             None
         },
-    })
+    }
 }
 
 /// One owner preflights copy plus finalization before any live payload changes, for editing and no-MDT validation transforms alike.
@@ -650,7 +664,7 @@ pub(in crate::datastream) fn character(
     limits: &super::super::limits::DisplayLimits,
     ledger: &mut Ledger,
 ) -> Result<Outcome, DisplayError> {
-    use crate::screen::field::Shift;
+    use crate::screen::field::{ContinuedSegment, DbcsType, Shift};
     if frame.dirty.is_some() {
         return Err(DisplayError::InvalidFrame);
     }
@@ -662,6 +676,12 @@ pub(in crate::datastream) fn character(
         });
     };
     let field = frame.fields[id];
+    if field.spec.continued != ContinuedSegment::None
+        && field.spec.dbcs == DbcsType::None
+        && !dbcs::has_inline(frame, id, end, ledger)?
+    {
+        return continued::character(frame, id, end, ch, ccsid, ledger);
+    }
     supported(&field)?;
     if (field.spec.dbcs != crate::screen::field::DbcsType::None
         || dbcs::has_inline(frame, id, end, ledger)?)
@@ -850,14 +870,14 @@ pub(in crate::datastream) fn delete(
     limits: &super::super::limits::DisplayLimits,
     ledger: &mut Ledger,
 ) -> Result<Outcome, DisplayError> {
-    use crate::screen::field::Shift;
+    use crate::screen::field::{ContinuedSegment, DbcsType, Shift};
     if frame.dirty.is_some() {
         return Err(DisplayError::InvalidFrame);
     }
     let original = frame.controls.cursor;
     let position = if backspace {
         match dbcs::backspace_target(frame, original, ledger)? {
-            Ok(position) => position,
+            Ok(position) => continued::backspace_target(frame, original, position, ledger)?,
             Err(code) => return Ok(Outcome::Operator { code, cursor: None }),
         }
     } else {
@@ -870,13 +890,19 @@ pub(in crate::datastream) fn delete(
         });
     };
     let field = frame.fields[id];
-    supported(&field)?;
     if field.spec.ffw.shift() == Shift::Io {
         return Ok(Outcome::Operator {
             code: 4,
             cursor: None,
         });
     }
+    if field.spec.continued != ContinuedSegment::None
+        && field.spec.dbcs == DbcsType::None
+        && !dbcs::has_inline(frame, id, end, ledger)?
+    {
+        return continued::delete(frame, id, position, ledger);
+    }
+    supported(&field)?;
     if field.spec.ffw.bypass() {
         return Ok(Outcome::Operator {
             code: 101,
@@ -1031,7 +1057,7 @@ pub(in crate::datastream) fn erase(
     // Apply only planned removals: copying untouched declared suffixes could resurrect values in an overlapping field.
     for (id, plan) in spans {
         dbcs::apply_physical_erasure(frame, plan)?;
-        modified(frame, id)?;
+        modified(frame, id, ledger)?;
     }
     frame.controls.cursor = frame.controls.home;
     super::super::write::finalize(frame, ledger)?;
@@ -1169,13 +1195,13 @@ mod tests {
         last.spec.input_len = 4;
         last.spec.ffw = crate::screen::field::Ffw::new(0x4000);
         s.frame.fields = vec![s.frame.fields[0], last].into_boxed_slice();
-        modified(&mut s.frame, 1).unwrap();
+        let mut ledger = Ledger::new(s.limits, 0).unwrap();
+        modified(&mut s.frame, 1, &mut ledger).unwrap();
         assert!(s.frame.physical(1921).unwrap().input_mdt);
         assert!(s.frame.fields[1].spec.ffw.modified() && s.frame.controls.master_mdt);
         s.frame.fields[1].spec.dbcs = crate::screen::field::DbcsType::Pure;
         s.frame.physical_mut(1922).unwrap().dbcs = DbcsRole::Lead;
         s.frame.cells[2].host = 193;
-        let mut ledger = Ledger::new(s.limits, 0).unwrap();
         assert!(matches!(
             erase(&mut s.frame, Erase::Input, &s.limits, &mut ledger).unwrap(),
             Outcome::Operator { code: 101, .. }
@@ -1346,4 +1372,5 @@ mod tests {
 #[path = "edit_operation_tests.rs"]
 mod operation_tests;
 
+mod continued;
 mod dbcs;

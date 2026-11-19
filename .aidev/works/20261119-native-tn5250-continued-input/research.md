@@ -21,6 +21,8 @@ ACS同梱 acshod2.jar の PS5250、FFT5250、Field5250 を原典とした。入�
 - F9. 先頭→中間→末尾を行5→9→7に登録でき、後続が物理的に前へ戻る並びをCCSID 37・939、両寸法で48件ずつ測った。自然進行・Backspace・DeleteとEndは登録順に進む経路を維持した。Openで中間の最後に全角を入れると上書き0x05、挿入0x12。中間の先頭からOpen挿入が成功した例では、物理位置で除外された末尾が消去され、末尾の元の文字STが失われた。SBCS挿入には物理比較があり、中間の先頭で元のYが消える例と、物理的に前の末尾へ挿入したとき先頭の最終文字Hを中間へも転記する例があった。EOFは登録順で物理的に前の続く区間も消去する。PS5250.reserveRoomForContField、processCharWithDBCSOpenContField、deleteCharInContField。値を落とす候補はnativeでは受理前に拒否する（verification/acs-operator-reversed.json）。
 - F10. 宣言4・最大返送8と2をCCSID 37・939、両位置で42件ずつ測った。SBCSの編集は宣言幅4で、外の番兵を保った。Openの再配置はgetLength側を参照し、最大8の挿入で配列例外を起こした。最大2では途中区間の出力が宣言末尾の値を見なくなる経路があった。Openの上書きはSI位置から欄の外にDBCSの残りとSIを置き、外の番兵を書き換えた。nativeは宣言されたセルだけを所有し、必要な読み書きや移動が範囲外に及ぶか、再配置中に残すべき情報を失う場合は整合したオペレーター拒否とする。正常READの最大返送長と不足時ReplyCapacityは元のホスト契約を用いる（verification/acs-operator-max.json）。
 
+- F11. T2では同じSBAの再SFで符号付きまたはバイパスへ変更した。37と939、各寸法・入口で30件ずつ実行。符号付きの上書きは当該区間の符号の直前で止まりexit-readyを立て、挿入は鎖を移してから局所符号位置へ進む。数字以外は0x10、符号位置の数字は0x11を返した。バイパスへ変更した中間へ先頭の打鍵は進んだが、その中間への打鍵は0x05、Deleteは0x65だった（verification/acs-operator-reused.json）。
+
 ## Rustの入口
 
 - A1. datastream/continued.rs のchainとframe.rsのfieldsで登録順を参照。screen/reference.rsは既に子をTab候補から省く。

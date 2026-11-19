@@ -5,7 +5,7 @@
       依存: なし
       AC: AC1, AC4
       検証: F1・F2・F9、矢印・Tab・BackTab・Home・End、別SBA、通常欄混在、開いた鎖、窓境界
-- [ ] T2: 継続SBCS欄の文字・挿入・削除とMDTを実装する
+- [x] T2: 継続SBCS欄の文字・挿入・削除とMDTを実装する
       対象: datastream/input/edit.rs、継続用の編集、navigation.rsと既存入力試験
       依存: T1
       AC: AC1, AC2, AC4
