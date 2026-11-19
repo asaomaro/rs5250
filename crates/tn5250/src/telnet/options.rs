@@ -17,12 +17,17 @@ pub enum AuthMode {
         user: Utf16,
         password: Utf16,
     },
+    /// The application supplies a validated proof; the wire engine never receives its password.
+    Provider {
+        user: Utf16,
+    },
 }
 impl fmt::Debug for AuthMode {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::None => f.write_str("None"),
             Self::Substitute { .. } => f.write_str("Substitute { .. }"),
+            Self::Provider { .. } => f.write_str("Provider { .. }"),
         }
     }
 }
@@ -96,26 +101,19 @@ struct AuthShape<'a> {
 }
 impl<'a> AuthShape<'a> {
     fn new(auth: &'a AuthMode, limits: &WireLimits) -> Result<Self, WireError> {
-        let (kind, user, password) = match auth {
-            AuthMode::None => (PreparedAuthKind::None, &[][..], &[][..]),
-            AuthMode::Substitute { user, password } => (
-                PreparedAuthKind::Substitute,
-                user.as_slice(),
-                password.as_slice(),
-            ),
+        let (user, strict) = match auth {
+            AuthMode::None => return Ok(Self::disabled()),
+            AuthMode::Substitute { user, password } => {
+                if trim_end_ascii_spaces(password).is_empty() || java_trim(password).len() > 128 {
+                    return Ok(Self::disabled());
+                }
+                (user.as_slice(), false)
+            }
+            AuthMode::Provider { user } => (user.as_slice(), true),
         };
         let user = java_trim(user);
-        let retained_password = trim_end_ascii_spaces(password);
-        if kind == PreparedAuthKind::None
-            || user.is_empty()
-            || retained_password.is_empty()
-            || java_trim(password).len() > 128
-        {
-            return Ok(Self {
-                kind: PreparedAuthKind::None,
-                user: &[],
-                user_len: 0,
-            });
+        if user.is_empty() {
+            return Self::invalid_user(strict);
         }
         // 有効性の10unit判定を先に完了し、不適格値のuppercaseを確保しない。
         // 元の全入力は既にconfigured総量で検査済み。ここは長さだけを数える。
@@ -125,17 +123,29 @@ impl<'a> AuthShape<'a> {
         };
         let user_len = uppercase_length(user, &count_limits, false)?;
         if user_len > 10 {
-            return Ok(Self {
-                kind: PreparedAuthKind::None,
-                user: &[],
-                user_len: 0,
-            });
+            return Self::invalid_user(strict);
         }
         Ok(Self {
-            kind,
+            kind: PreparedAuthKind::Substitute,
             user,
             user_len,
         })
+    }
+    fn disabled() -> Self {
+        Self {
+            kind: PreparedAuthKind::None,
+            user: &[],
+            user_len: 0,
+        }
+    }
+    fn invalid_user(strict: bool) -> Result<Self, WireError> {
+        if strict {
+            Err(WireError::InvalidConfig {
+                field: "authentication user",
+            })
+        } else {
+            Ok(Self::disabled())
+        }
     }
     fn prepare(self, limits: &WireLimits) -> Result<PreparedAuth, WireError> {
         match self.kind {
@@ -181,6 +191,7 @@ impl PreparedOptions {
         }
         match &options.auth {
             AuthMode::None => {}
+            AuthMode::Provider { user } => input.charge(Resource::ConfigTextUnits, user.len())?,
             AuthMode::Substitute { user, password } => input.charge_all(&[
                 (Resource::ConfigTextUnits, user.len()),
                 (Resource::ConfigTextUnits, password.len()),

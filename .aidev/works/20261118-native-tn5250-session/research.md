@@ -21,6 +21,8 @@
 
 - F9: D9/72の異常処理を同一レコードの2命令でもACSで測定した。モデル・CCSID・Unicodeの8組×3行が別JVM2回で一致した。「異常→D9/70」はsenseだけ、「D9/70→異常」は正返信→sense、「異常→異常」はsense 1本。既存Rust `datastream/apply.rs::saved_command` は応答ビット付きD9/72をエラーとして返し、この負の応答を生成していない。レコード内の打ち切りは通信断と区別する。`verification/source-wsf-order.json` を参照。
 
+- F10: `DS5250::tokenizeData` のヘッダーを直読後、2本の匿名ACS接続をRAMリレーで確認した。開始確認は両方とも73バイト、先頭のmisc1=0x90、variable header=5、後ろのflag1=0x60、flag2=6、opcode 0。次の通常表示opcode 3はmisc1とflag1が0。Rust `ParsedRecord` の `reserved[0]` が前者、`raw_flag1` が後者であり、開始扱いに使うのは前者。確認コードがpure parserの候補位置にあったことだけを集計した。`verification/source-live-startup.json`。過去の別経路 `20261115-native-display-datastream/live-display-comparison.json` も同じ通常フラグを2接続で記録している。
+
 ## 影響範囲と実現性
 
 表示セッションの単一所有者を作れば、pure wireと表示ownerを保存層やUIから独立に継続利用できる。状態の世代、通信の受付と結果、auth処理の境界、能力返信で出す機能の選択を先に決める必要がある。実ホストは平文での観測に用い、TLSの正負は管理できる合成peerで検証する。通常試験でACS・Java・Node.jsを起動する必要はない。

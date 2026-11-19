@@ -1,0 +1,61 @@
+{
+  "acs_anonymous_only": true,
+  "higher_layer_input_sent": false,
+  "payload_persisted": false,
+  "runs": [
+    {
+      "exit": 0,
+      "ready": true,
+      "meter_completed": true,
+      "records": [
+        {
+          "length": 73,
+          "misc1": 144,
+          "misc2": 0,
+          "variable_header": 5,
+          "flag1": 96,
+          "flag2": 6,
+          "opcode": 0,
+          "diagnostic_at_expected_offset": true
+        },
+        {
+          "length": 883,
+          "misc1": 0,
+          "misc2": 0,
+          "variable_header": 4,
+          "flag1": 0,
+          "flag2": 0,
+          "opcode": 3,
+          "diagnostic_at_expected_offset": false
+        }
+      ]
+    },
+    {
+      "exit": 0,
+      "ready": true,
+      "meter_completed": true,
+      "records": [
+        {
+          "length": 73,
+          "misc1": 144,
+          "misc2": 0,
+          "variable_header": 5,
+          "flag1": 96,
+          "flag2": 6,
+          "opcode": 0,
+          "diagnostic_at_expected_offset": true
+        },
+        {
+          "length": 883,
+          "misc1": 0,
+          "misc2": 0,
+          "variable_header": 4,
+          "flag1": 0,
+          "flag2": 0,
+          "opcode": 3,
+          "diagnostic_at_expected_offset": false
+        }
+      ]
+    }
+  ]
+}

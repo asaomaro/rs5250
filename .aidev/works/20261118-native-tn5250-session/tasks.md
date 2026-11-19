@@ -22,7 +22,7 @@
       対象: `crates/base/src/` の明示feature、`crates/hostserver/src/client/dns.rs`、新規 `crates/tn5250/src/session/` の接続設定と通信路、関係する `Cargo.toml` — research F1/F6、architecture「所有と依存関係」
       依存: なし
       AC: AC2, AC4, AC5
-- [ ] T4: 起動確認と認証のprovided経路、通常レコードとNVT、純粋な表示および応答を会話に結線する
+- [x] T4: 起動確認と認証のprovided経路、通常レコードとNVT、純粋な表示および応答を会話に結線する
       対象: 新規 `crates/tn5250/src/session/` の会話・認証と `telnet/options.rs` の入力境界 — research F1〜F5、architecture「タスク間の契約」
       依存: T1, T2, T3
       AC: AC1, AC2, AC3, AC4

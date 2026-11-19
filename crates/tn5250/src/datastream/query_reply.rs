@@ -13,6 +13,32 @@ const DEVICE_QUERY: u8 = 0x70;
 const CHARSET_QUERY: u8 = 0x72;
 const DEVICE_FIELD_BYTES: usize = 68;
 const EOR_BYTES: u16 = 2;
+const CHARSET_SUMMARY: [u8; 9] = [0, 9, WSF_CLASS, CHARSET_QUERY, 0x80, 0, 3, 1, 4];
+const CHARSET_UNICODE: [u8; 12] = [
+    0,
+    12,
+    WSF_CLASS,
+    CHARSET_QUERY,
+    0xc0,
+    0,
+    0x34,
+    0xb0,
+    0x44,
+    0xb0,
+    0x04,
+    0xb0,
+];
+const GDS_HEADER_BYTES: usize = 10;
+
+/// Compute the logical reply bound before generating the buffer or adding Telnet framing.
+pub const fn query_reply_gds_len(query: QueryKind) -> usize {
+    let field_len = match query {
+        QueryKind::DeviceCapabilities => DEVICE_FIELD_BYTES,
+        QueryKind::Unicode => CHARSET_UNICODE.len(),
+        QueryKind::CharsetSummary => CHARSET_SUMMARY.len(),
+    };
+    GDS_HEADER_BYTES + INPUT_HEADER.len() + field_len
+}
 
 /// Display capabilities come from the same declaration and geometry as the display owner.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,25 +87,12 @@ pub fn query_reply(
             device = device_field(capabilities);
             &device
         }
-        QueryKind::Unicode => &[
-            0,
-            12,
-            WSF_CLASS,
-            CHARSET_QUERY,
-            0xc0,
-            0,
-            0x34,
-            0xb0,
-            0x44,
-            0xb0,
-            0x04,
-            0xb0,
-        ],
-        QueryKind::CharsetSummary => &[0, 9, WSF_CLASS, CHARSET_QUERY, 0x80, 0, 3, 1, 4],
+        QueryKind::Unicode => &CHARSET_UNICODE,
+        QueryKind::CharsetSummary => &CHARSET_SUMMARY,
     };
     let mut input = [0; INPUT_HEADER.len() + DEVICE_FIELD_BYTES];
     input[..INPUT_HEADER.len()].copy_from_slice(&INPUT_HEADER);
-    let end = INPUT_HEADER.len() + field.len();
+    let end = query_reply_gds_len(query) - GDS_HEADER_BYTES;
     input[INPUT_HEADER.len()..end].copy_from_slice(field);
     let mut reply = gds::build_record(
         PUT_GET,

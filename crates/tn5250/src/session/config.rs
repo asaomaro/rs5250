@@ -1,0 +1,74 @@
+//! Build display and Telnet options from a single terminal declaration.
+use super::auth::{Authentication, Challenge};
+use crate::{
+    Utf16, WireLimits,
+    datastream::{DisplayConfig, limits::DisplayLimits, query_reply::DisplayCapabilities},
+    telnet::{device_name::DeviceNameEnv, options::TelnetOptions},
+    terminal_type::terminal_type_for,
+};
+
+/// Explicit display settings usable by UI, CLI and native verification callers.
+pub struct DisplayOptions {
+    pub display: DisplayConfig,
+    pub unicode: bool,
+    pub device_name: Option<Utf16>,
+    pub device_environment: DeviceNameEnv,
+    pub keyboard: Option<Utf16>,
+    pub code_page: Option<u32>,
+    pub character_set: Option<u32>,
+    pub wire_limits: WireLimits,
+    pub display_limits: DisplayLimits,
+    pub authentication: Option<Authentication>,
+}
+impl DisplayOptions {
+    /// Start with standard display, manual sign-on and existing per-owner limits.
+    pub fn new(display: DisplayConfig) -> Self {
+        Self {
+            display,
+            unicode: true,
+            device_name: None,
+            device_environment: DeviceNameEnv::default(),
+            keyboard: None,
+            code_page: None,
+            character_set: None,
+            wire_limits: WireLimits::default(),
+            display_limits: DisplayLimits::default(),
+            authentication: None,
+        }
+    }
+
+    pub(super) fn prepare(
+        self,
+    ) -> (
+        DisplayCapabilities,
+        WireLimits,
+        DisplayLimits,
+        TelnetOptions,
+        Option<Challenge>,
+    ) {
+        let capabilities = DisplayCapabilities {
+            ccsid: self.display.ccsid,
+            alternate: self.display.alternate,
+            unicode: self.unicode,
+        };
+        let terminal = terminal_type_for(self.display.ccsid, self.display.alternate);
+        let mut wire = TelnetOptions::new(terminal.encode_utf16().collect());
+        wire.device_name = self.device_name;
+        wire.device_env = self.device_environment;
+        wire.kbd_type = self.keyboard;
+        wire.code_page = self.code_page;
+        wire.char_set = self.character_set;
+        let auth = self.authentication.map(|provider| {
+            let (mode, challenge) = provider.into_wire();
+            wire.auth = mode;
+            challenge
+        });
+        (
+            capabilities,
+            self.wire_limits,
+            self.display_limits,
+            wire,
+            auth,
+        )
+    }
+}

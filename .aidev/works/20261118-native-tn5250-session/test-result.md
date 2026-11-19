@@ -26,3 +26,11 @@ error: large size difference between variants
 共有参照を使う最終構成で、LinuxとWindowsネイティブMSVCの3クレート、両client feature、全94バイナリーの1,270件ずつが通過しました。失敗・ignoredは0件。examplesビルド、両OSのClippyとLinuxのfmtも通過です。両OSで通常構成のコンパイルを確認し、Linuxで通常構成からI/O依存を要求しないことを `cargo tree` で確認しました。
 
 合成UDP/TCP DNSは取消・期限・タスクと実ソケットの回収、表示側の合成TLSは信頼鎖と接続名、TCP半閉鎖、接続候補の境界を試験しました。TCP/TLSで成功する送信の後始末と、試験用の容量が限られたストリームでの部分送信・取消を確認しました。証明書の照合名を書き換える、期限後の成功を通す変異を検出し、実装を戻して成功を確認しました。`verification/t3-native.json` と `verification/t3-mutations.json` を参照してください。
+
+## T4. 開始確認、NVT、認証providerと表示
+
+LinuxとWindowsネイティブMSVCのclient全ターゲットで各391件（各27バイナリー）が通過しました。各OSでexamplesビルドとClippy、Linuxでfmtも通過。新規合成loopback 7ケースでNVTの参照専用表示、実測の開始確認、通常画面、固定名拒否と同一ソケットでの名前再候補、seed付きとseedなし、認証の途中取消を確認しました。
+
+T4 R1が指摘した能力返信の上限を合成loopbackで切り分けました。修正前は上限13で表示を受理してテストが終了101。修正後は送信APIの前にGDS長を照合し、接続を閉じ、画面を発行せず、合成peerは交渉返信の後にEOFを観測しました。R2の点検指摘は0です。
+
+原典の実ホスト2接続で観測したmisc1・変動ヘッダーの数値は `verification/source-live-startup.json`。こちらは匿名ACSの計測で、Rustの実機接続試験はT7です。
