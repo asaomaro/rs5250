@@ -72,6 +72,8 @@ pub(super) struct FrameField {
     pub(super) either_active: bool,
     /// Runtime field completion is retained independently of declarative FFW bits (native-display-input D9).
     pub(super) exit_ready: bool,
+    /// The head's FCW 0x8680 governs all members, while a standalone field must cross a row (wrap-and-unicode F1).
+    pub(super) word_wrap: bool,
 }
 /// Only controls currently implemented by WTD/orders are retained; complete keyboard handling is separate.
 #[derive(Debug, Clone, Copy)]

@@ -382,7 +382,7 @@ mod tests {
     }
     /// Current-only v2 preserves independent exit-ready/master while unsaved runtime remains current.
     #[test]
-    fn saved_v2_flags_roundtrip_and_old_reserved_bits_fail_atomically() {
+    fn saved_v2_flags_roundtrip_and_reserved_bits_fail_atomically() {
         let mut s = state();
         modified_exit_field(&mut s, false);
         s.frame.controls.pending_aid = 0xf1;
@@ -405,7 +405,7 @@ mod tests {
         for (at, value) in [
             (2 + 4, 1),
             (2 + 31, 32),
-            (body.len() - 1, 4),
+            (body.len() - 1, 8),
             (body.len() - 1, 3),
         ] {
             let mut bad = body.clone();

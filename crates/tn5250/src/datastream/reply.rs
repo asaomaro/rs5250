@@ -884,12 +884,14 @@ mod tests {
                     ),
                     either_active: false,
                     exit_ready: variant == 1,
+                    word_wrap: false,
                 },
                 FrameField {
                     order: 0,
                     spec: spec(30, 4, 0x4000, false, None),
                     either_active: false,
                     exit_ready: false,
+                    word_wrap: false,
                 },
             ];
             s.frame.fields = fields.into_boxed_slice();
@@ -951,6 +953,7 @@ mod tests {
                     spec: field,
                     either_active: false,
                     exit_ready: false,
+                    word_wrap: false,
                 }]
                 .into_boxed_slice();
                 let mut l = Ledger::new(s.limits, 0).unwrap();
@@ -986,6 +989,7 @@ mod tests {
             spec: spec(2, 4, 0x4800, true, Some(4)),
             either_active: false,
             exit_ready: false,
+            word_wrap: false,
         }]
         .into_boxed_slice();
         s.frame.cells[2].translated = Translated::Scalar('𠀋');
@@ -1118,6 +1122,7 @@ mod boundary_tests {
                     ),
                     either_active: false,
                     exit_ready: false,
+                    word_wrap: false,
                 })
                 .collect();
             s.frame.fields = fields.into_boxed_slice();
@@ -1164,6 +1169,7 @@ mod boundary_tests {
                 spec: spec(2, host.len(), 0x4f00, false, None),
                 either_active: false,
                 exit_ready: true,
+                word_wrap: false,
             }]
             .into_boxed_slice();
             for (i, v) in host.iter().enumerate() {
@@ -1297,6 +1303,7 @@ mod boundary_tests {
                     ),
                     either_active: false,
                     exit_ready: false,
+                    word_wrap: false,
                 })
                 .collect::<Vec<_>>()
                 .into_boxed_slice();
@@ -1342,6 +1349,7 @@ mod boundary_tests {
             spec: spec(2, 4, 0x4800, true, Some(1)),
             either_active: false,
             exit_ready: false,
+            word_wrap: false,
         }]
         .into_boxed_slice();
         for master in [false, true] {

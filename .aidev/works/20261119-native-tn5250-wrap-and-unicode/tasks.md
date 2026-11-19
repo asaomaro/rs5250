@@ -1,6 +1,6 @@
 # タスク — TN5250の語送りと複合Unicode継続欄
 
-- [ ] T1: FCW 0x8680の受付、継承、保存を実装する
+- [x] T1: FCW 0x8680の受付、継承、保存を実装する
       対象: datastream/field.rs、frame.rs、saved.rs
       依存: なし
       AC: AC1, AC4

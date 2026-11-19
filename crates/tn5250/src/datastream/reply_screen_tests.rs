@@ -266,6 +266,7 @@ fn two_hundred_forty_queued_aid_targets_match_body_and_footer_state() {
             spec: super::tests::spec(2, 4, 0x4800, false, None),
             either_active: false,
             exit_ready: false,
+            word_wrap: false,
         }]
         .into_boxed_slice();
         let record = gds::build_record(
@@ -316,6 +317,7 @@ fn direct_aid_prefix_rules_and_saved_byte_domain_are_closed() {
                 spec: super::tests::spec(2, 1, 0x4800, false, None),
                 either_active: false,
                 exit_ready: false,
+                word_wrap: false,
             }]
             .into_boxed_slice();
             s.frame.cells[2].host = 193;

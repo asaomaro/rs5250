@@ -17,6 +17,7 @@ const MAGIC: &[u8; 4] = b"N5SF";
 const HEADER: usize = 48;
 const CELL: usize = 12;
 const FIELD: usize = 17;
+const FIELD_WORD_WRAP: u8 = 0x04;
 const CONTINUATION_ORPHANED: u16 = 0x0800;
 const INVALID: DisplayError = DisplayError::InvalidSavedPayload;
 
@@ -364,7 +365,7 @@ fn field_read(c: &mut Cursor<'_>, physical: usize) -> Result<FrameField, Display
         _ => return Err(INVALID),
     };
     let active = c.byte()?;
-    if active & !3 != 0 || (active & 1 != 0 && dbcs != DbcsType::Either) {
+    if active & !(3 | FIELD_WORD_WRAP) != 0 || (active & 1 != 0 && dbcs != DbcsType::Either) {
         return Err(INVALID);
     }
     let spec = FieldSpec {
@@ -387,6 +388,7 @@ fn field_read(c: &mut Cursor<'_>, physical: usize) -> Result<FrameField, Display
         spec,
         either_active: active & 1 != 0,
         exit_ready: active & 2 != 0,
+        word_wrap: active & FIELD_WORD_WRAP != 0,
     })
 }
 /// Whole-payload validation precedes all decoded array allocations; a trailing command remains borrowed by the dispatcher.
@@ -504,9 +506,10 @@ pub(super) fn plan<'a>(
     for _ in 0..region.cells()? {
         cell_read(&mut c)?;
     }
-    let mut open_chain = false;
+    let mut open_chain = None;
     for _ in 0..field_count {
-        let spec = field_read(&mut c, physical_bound)?.spec;
+        let field = field_read(&mut c, physical_bound)?;
+        let spec = field.spec;
         if spec.continued == ContinuedSegment::None {
             continue;
         }
@@ -514,10 +517,9 @@ pub(super) fn plan<'a>(
             return Err(INVALID);
         }
         match (spec.continued, open_chain) {
-            (ContinuedSegment::First, false) | (ContinuedSegment::Middle, true) => {
-                open_chain = true
-            }
-            (ContinuedSegment::Last, true) => open_chain = false,
+            (ContinuedSegment::First, None) => open_chain = Some(field.word_wrap),
+            (ContinuedSegment::Middle, Some(wrap)) if wrap == field.word_wrap => {}
+            (ContinuedSegment::Last, Some(wrap)) if wrap == field.word_wrap => open_chain = None,
             _ => return Err(INVALID),
         }
     }
@@ -668,7 +670,11 @@ fn field_write(e: &mut Emit, f: &FrameField) -> Result<(), DisplayError> {
         Some(SelfCheck::Mod10) => 1,
         Some(SelfCheck::Mod11) => 2,
     })?;
-    e.byte(u8::from(f.either_active) | (u8::from(f.exit_ready) << 1))
+    e.byte(
+        u8::from(f.either_active)
+            | (u8::from(f.exit_ready) << 1)
+            | (u8::from(f.word_wrap) * FIELD_WORD_WRAP),
+    )
 }
 /// Resolve only pending translation on a budgeted snapshot, preserving the live protocol owner (D31).
 pub(super) fn encode(
@@ -1198,6 +1204,7 @@ mod ownership_tests {
             spec,
             either_active: true,
             exit_ready: false,
+            word_wrap: false,
         }]
         .into_boxed_slice();
         let mut l = Ledger::new(limits, 0).unwrap();
@@ -1793,6 +1800,162 @@ mod continued_tests {
             panic!("missing one logical reply");
         };
         gds::parse_record(reply.as_slice()).unwrap().data
+    }
+
+    #[test]
+    fn wrap_fcw_follows_single_field_and_continued_definition_rules() {
+        for wide in [false, true] {
+            for ffw in [0x4300u16, 0x4500, 0x4600, 0x4700, 0x4005, 0x4007, 0x5000] {
+                let mut source = state(wide);
+                let [high, low] = ffw.to_be_bytes();
+                let invalid = apply(
+                    &mut source,
+                    &[
+                        4, 0x11, 0, 8, 0x11, 5, 9, 0x1d, high, low, 0x86, 0x80, 0x20, 0, 4,
+                    ],
+                );
+                assert_eq!(wire(&invalid), &[0x10, 0x05, 0x01, 0x25]);
+                assert!(source.frame.fields.is_empty());
+            }
+            let mut source = state(wide);
+            if wide {
+                apply(&mut source, &[4, 0x20, 0]);
+            }
+            let terminator_column = u8::try_from(source.frame.geometry.cols() - 11).unwrap();
+            let result = apply(
+                &mut source,
+                &[
+                    4,
+                    0x11,
+                    0,
+                    8,
+                    0x11,
+                    2,
+                    terminator_column,
+                    0x1d,
+                    0x40,
+                    0,
+                    0x86,
+                    0x80,
+                    0x20,
+                    0,
+                    11,
+                    0x11,
+                    3,
+                    terminator_column,
+                    0x1d,
+                    0x40,
+                    0,
+                    0x86,
+                    0x80,
+                    0x20,
+                    0,
+                    12,
+                    0x11,
+                    5,
+                    9,
+                    0x1d,
+                    0x43,
+                    0,
+                    0x86,
+                    0x80,
+                    0x86,
+                    1,
+                    0x20,
+                    0,
+                    4,
+                    0x11,
+                    6,
+                    9,
+                    0x1d,
+                    0x40,
+                    0,
+                    0x86,
+                    2,
+                    0x20,
+                    0,
+                    4,
+                    0x11,
+                    7,
+                    9,
+                    0x1d,
+                    0x40,
+                    0,
+                    0x86,
+                    1,
+                    0x20,
+                    0,
+                    4,
+                    0x11,
+                    8,
+                    9,
+                    0x1d,
+                    0x40,
+                    0,
+                    0x86,
+                    2,
+                    0x86,
+                    0x80,
+                    0x20,
+                    0,
+                    4,
+                ],
+            );
+            assert!(result.effects.is_empty());
+            assert_eq!(
+                source
+                    .frame
+                    .fields
+                    .iter()
+                    .map(|field| field.word_wrap)
+                    .collect::<Vec<_>>(),
+                [false, true, true, true, false, false]
+            );
+            apply(
+                &mut source,
+                &[4, 0x11, 0, 8, 0x11, 5, 9, 0x1d, 0x40, 0, 0x20, 0, 5],
+            );
+            assert!(source.frame.fields[2].word_wrap);
+            assert_eq!(source.frame.fields[2].spec.len, 4);
+        }
+    }
+
+    #[test]
+    fn wrap_metadata_survives_full_and_partial_restore_and_refuses_incoherent_flags() {
+        use super::FIELD_WORD_WRAP;
+
+        for wide in [false, true] {
+            let mut source = state(wide);
+            if wide {
+                apply(&mut source, &[4, 0x20, 0]);
+            }
+            apply(
+                &mut source,
+                &[
+                    4, 0x11, 0, 8, 0x11, 5, 9, 0x1d, 0x40, 0, 0x86, 1, 0x86, 0x80, 0x20, 0, 4,
+                    0x11, 8, 9, 0x1d, 0x40, 0, 0x86, 2, 0x20, 0, 4,
+                ],
+            );
+            for command in [&[4, 2][..], &[4, 3, 20, 5, 0, 1, 10][..]] {
+                let saved = apply(&mut source, command);
+                let mut target = state(wide);
+                if wide {
+                    apply(&mut target, &[4, 0x20, 0]);
+                }
+                apply(&mut target, wire(&saved));
+                assert_eq!(target.frame.fields.len(), 2);
+                assert!(target.frame.fields.iter().all(|field| field.word_wrap));
+            }
+            let flags = 2 + HEADER + source.frame.cells.len() * CELL + FIELD - 1;
+            let saved = apply(&mut source, &[4, 2]);
+            for (offset, replacement) in [(flags + FIELD, 0), (flags, FIELD_WORD_WRAP | 8)] {
+                let mut malformed = wire(&saved).to_vec();
+                malformed[offset] = replacement;
+                let result = source.apply_record(&record(&malformed));
+                assert!(matches!(result, Err(DisplayError::InvalidSavedPayload)));
+                assert!(source.frame.fields.iter().all(|field| field.word_wrap));
+            }
+        }
     }
 
     #[test]

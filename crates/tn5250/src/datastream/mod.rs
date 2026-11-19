@@ -294,6 +294,7 @@ mod tests {
             order: 0,
             either_active: false,
             exit_ready: false,
+            word_wrap: false,
             spec: FieldSpec {
                 start: 0,
                 len: 1,

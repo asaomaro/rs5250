@@ -10,7 +10,9 @@ use crate::{
     screen::{
         attributes::DisplayAttribute,
         error::{ScreenError, ScreenResource as R},
-        field::{ContinuedSegment, DbcsType, Ffw, FieldSpec, Progression, SelfCheck, UnicodeField},
+        field::{
+            ContinuedSegment, DbcsType, Ffw, FieldSpec, Progression, SelfCheck, Shift, UnicodeField,
+        },
     },
     terminal_type::is_dbcs_ccsid,
 };
@@ -33,6 +35,7 @@ pub(super) fn start_field(
     let mut max_return = 0u16;
     let mut self_check = None;
     let mut continuation = None;
+    let mut word_wrap = false;
     if reader.peek(ledger)? >= 0x40 {
         ffw = reader.word(ledger)?;
         let mut count = 0;
@@ -59,7 +62,8 @@ pub(super) fn start_field(
                         DbcsType::None
                     };
                 }
-                0x86 if low != 0x80 => continuation = Some(low),
+                0x86 if low == 0x80 => word_wrap = true,
+                0x86 => continuation = Some(low),
                 0x88 => {
                     progress = if low == 0 {
                         Progression::Sequential
@@ -167,10 +171,21 @@ pub(super) fn start_field(
         };
         let mut either_active = false;
         if continued == ContinuedSegment::None {
+            // Field5250 checks incompatible flags before dropping Wrap on single-row fields (wrap-and-unicode F1).
+            if word_wrap
+                && (matches!(
+                    spec.ffw.shift(),
+                    Shift::SignedNumeric | Shift::Io | Shift::NumericOnly | Shift::DigitsOnly
+                ) || spec.ffw.dup_enabled()
+                    || matches!(spec.ffw.adjust(), 5..=7)
+                    || spec.self_check.is_some())
+            {
+                return Ok(None);
+            }
             spec.validate_for_creation(&frame.geometry)
                 .map_err(|_| DisplayError::InvalidField { offset })?;
+            word_wrap &= start % frame.geometry.cols() + declared > frame.geometry.cols();
         } else {
-            use crate::screen::field::Shift;
             if spec.unicode.is_some() {
                 return Err(DisplayError::UnsupportedFeature(
                     UnsupportedFeature::FieldControl,
@@ -192,6 +207,7 @@ pub(super) fn start_field(
                     spec.dbcs = head.spec.dbcs;
                     spec.progress = head.spec.progress;
                     either_active = head.either_active;
+                    word_wrap = head.word_wrap;
                 }
                 _ => return Ok(None),
             }
@@ -223,6 +239,7 @@ pub(super) fn start_field(
             spec,
             either_active,
             exit_ready: false,
+            word_wrap,
         });
         frame.fields = fields.into_boxed_slice();
         if spec.progress != Progression::None {
@@ -518,6 +535,7 @@ mod restore_tests {
             spec: field,
             either_active: false,
             exit_ready: false,
+            word_wrap: false,
         }]
         .into_boxed_slice();
         state.frame.cells[9].input_mdt = true;
@@ -548,6 +566,7 @@ mod restore_tests {
                 spec: spec(10, 6),
                 either_active: false,
                 exit_ready: false,
+                word_wrap: false,
             }];
             if flag {
                 state.frame.cells[16].field_attribute = true;
@@ -557,6 +576,7 @@ mod restore_tests {
                     spec: spec(17, 2),
                     either_active: false,
                     exit_ready: false,
+                    word_wrap: false,
                 });
             }
             state.frame.fields = fields.into_boxed_slice();
@@ -591,6 +611,7 @@ mod restore_tests {
             spec: field,
             either_active: false,
             exit_ready: false,
+            word_wrap: false,
         }]
         .into_boxed_slice();
         let mut l = Ledger::new(limits, 0).unwrap();
