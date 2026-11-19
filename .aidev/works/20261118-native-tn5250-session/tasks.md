@@ -30,7 +30,7 @@
       対象: `crates/tn5250/src/session/` の稼働ownerと内部I/O回帰 — research F5、design「表示への適用と送信の順序」、D1
       依存: T4
       AC: AC2, AC3, AC4
-- [ ] T6: 端末利用側の公開Rust入口、最新状態、入力と送信結果、終端の型を公開ルートから実証する
+- [x] T6: 端末利用側の公開Rust入口、最新状態、入力と送信結果、終端の型を公開ルートから実証する
       対象: `crates/tn5250/src/session/` の公開入口、`lib.rs`、`crates/tn5250/tests/` の合成接続 — architecture「実行と公開の境界」
       依存: T5
       AC: AC2, AC3, AC4, AC5

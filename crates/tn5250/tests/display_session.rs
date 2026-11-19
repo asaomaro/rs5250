@@ -1,0 +1,325 @@
+#![cfg(feature = "client")]
+//! Public native session contracts are exercised beside a synthetic local TCP host.
+use std::{net::Ipv4Addr, num::NonZeroU16, sync::Arc, time::Duration};
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::{TcpListener, TcpStream},
+    sync::oneshot,
+    time,
+};
+use ts5250_tn5250::{
+    aid_keys::AidKey,
+    datastream::{
+        DisplayConfig,
+        input::{InputAction, InputKey},
+    },
+    protocol::gds::{RecordOptions, build_record},
+    screen::limits::ScreenLimits,
+    session::{
+        auth::{AuthFuture, AuthProvider, Authentication, SubstituteKind},
+        client::{
+            CommandOutcome, DisplaySession, SessionEnd, SessionState, SessionTiming,
+            SessionUpdates, SubmitError,
+        },
+        config::DisplayOptions,
+        conversation::{ConversationError, DisplayUpdate, Presentation},
+        interaction::{DisplayVersion, Interaction, InteractionRefusal},
+        transport::{ConnectTimeouts, TransportConfig, TransportSecurity},
+    },
+    terminal_type::ScreenSize,
+};
+
+const IO_TIMEOUT: Duration = Duration::from_secs(5);
+const WORK: Duration = Duration::from_millis(100);
+
+fn options() -> DisplayOptions {
+    DisplayOptions::new(DisplayConfig {
+        ccsid: 37,
+        alternate: ScreenSize::Size24x80,
+    })
+}
+
+fn timing() -> SessionTiming {
+    SessionTiming::new(Duration::from_secs(3), WORK, Duration::from_secs(1)).unwrap()
+}
+
+async fn open(options: DisplayOptions) -> (DisplaySession, TcpStream) {
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+    let port = NonZeroU16::new(listener.local_addr().unwrap().port()).unwrap();
+    let config = TransportConfig::prepare(
+        "127.0.0.1",
+        port,
+        TransportSecurity::Plaintext,
+        ConnectTimeouts::default(),
+    )
+    .unwrap();
+    let session = DisplaySession::connect(&config, options, timing())
+        .await
+        .unwrap();
+    let (peer, _) = listener.accept().await.unwrap();
+    (session, peer)
+}
+
+fn display_record(byte: u8) -> Vec<u8> {
+    let mut record =
+        build_record(3, &[4, 17, 0, 8, 17, 1, 1, byte], RecordOptions::default()).unwrap();
+    assert!(!record.contains(&255));
+    record.extend_from_slice(&[255, 239]);
+    record
+}
+
+async fn negotiate(peer: &mut TcpStream) {
+    peer.write_all(&[&[255, 253, 0, 255, 251, 0], display_record(0xc1).as_slice()].concat())
+        .await
+        .unwrap();
+    let mut reply = [0; 6];
+    time::timeout(IO_TIMEOUT, peer.read_exact(&mut reply))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(reply, [255, 251, 0, 255, 253, 0]);
+}
+
+async fn wait_for(
+    updates: &mut SessionUpdates,
+    predicate: impl Fn(&SessionState) -> bool,
+) -> SessionState {
+    time::timeout(IO_TIMEOUT, async {
+        let mut state = updates.latest();
+        while !predicate(&state) {
+            state = updates
+                .changed()
+                .await
+                .expect("session terminated before predicate");
+        }
+        state
+    })
+    .await
+    .unwrap()
+}
+
+fn view(state: SessionState) -> (DisplayVersion, Arc<DisplayUpdate>) {
+    let SessionState::Live {
+        presentation: Presentation::Display,
+        display: Some(display),
+        ..
+    } = state
+    else {
+        panic!("no current 5250 display");
+    };
+    (display.version.clone().unwrap(), display)
+}
+
+async fn ready(session: &DisplaySession) -> (DisplayVersion, Arc<DisplayUpdate>) {
+    view(
+        wait_for(&mut session.subscribe(), |state| {
+            matches!(
+                state,
+                SessionState::Live {
+                    presentation: Presentation::Display,
+                    display: Some(_),
+                    ..
+                }
+            )
+        })
+        .await,
+    )
+}
+
+async fn closed(updates: &mut SessionUpdates) -> SessionEnd {
+    let SessionState::Closed(end) =
+        wait_for(updates, |state| matches!(state, SessionState::Closed(_))).await
+    else {
+        unreachable!();
+    };
+    end
+}
+
+/// The producer continues through multiple updates while the second observer remains untouched.
+#[tokio::test]
+async fn slow_subscription_keeps_only_the_terminal_publication() {
+    let (mut session, mut peer) = open(options()).await;
+    let mut lagging = session.subscribe();
+    negotiate(&mut peer).await;
+    let (previous, _) = ready(&session).await;
+    peer.write_all(&[display_record(0xc2), display_record(0xc3)].concat())
+        .await
+        .unwrap();
+    let mut current = session.subscribe();
+    let _ = wait_for(&mut current, |state| {
+        let SessionState::Live {
+            display: Some(screen),
+            ..
+        } = state
+        else {
+            return false;
+        };
+        screen
+            .screen
+            .text(&ScreenLimits::default())
+            .unwrap()
+            .starts_with('C')
+    })
+    .await;
+    peer.shutdown().await.unwrap();
+    assert!(matches!(
+        closed(&mut current).await,
+        SessionEnd::Failure(ConversationError::Transport(_))
+    ));
+    session.close().await;
+    assert!(matches!(
+        lagging.changed().await,
+        Some(SessionState::Closed(_))
+    ));
+    assert!(lagging.changed().await.is_none());
+    let toggle = Interaction::Input(InputAction::Key(InputKey::ToggleInsert));
+    assert!(matches!(
+        session.submit(previous, toggle),
+        Err(SubmitError::Closed)
+    ));
+}
+
+/// Read idleness is separate from the bounded queue and operation clock.
+#[tokio::test]
+async fn state_switch_and_queue_capacity_at_the_application_entry_point() {
+    let (mut session, mut peer) = open(options()).await;
+    negotiate(&mut peer).await;
+    let (old, _) = ready(&session).await;
+    time::sleep(WORK * 2).await;
+    assert!(matches!(session.state(), SessionState::Live { .. }));
+    let toggle = Interaction::Input(InputAction::Key(InputKey::ToggleInsert));
+    let pending = session.submit(old.clone(), toggle).unwrap();
+    assert!(matches!(
+        session.submit(old.clone(), toggle),
+        Err(SubmitError::Busy)
+    ));
+    assert!(matches!(
+        time::timeout(IO_TIMEOUT, pending.wait()).await.unwrap(),
+        CommandOutcome::Applied(_)
+    ));
+    assert!(view(session.state()).1.status.insert);
+    let stale = session.submit(old, toggle).unwrap();
+    assert!(matches!(
+        time::timeout(IO_TIMEOUT, stale.wait()).await.unwrap(),
+        CommandOutcome::Refused(InteractionRefusal::StaleDisplay)
+    ));
+    session.close().await;
+    session.close().await;
+    assert!(matches!(
+        session.state(),
+        SessionState::Closed(SessionEnd::Requested)
+    ));
+    assert_eq!(
+        time::timeout(IO_TIMEOUT, peer.read(&mut [0u8; 1]))
+            .await
+            .unwrap()
+            .unwrap(),
+        0
+    );
+}
+
+/// A partial host frame acquires its own absolute timeout even after the first display.
+#[tokio::test]
+async fn idle_partial_host_frame_expires_and_invalidates_the_view() {
+    let (session, mut peer) = open(options()).await;
+    negotiate(&mut peer).await;
+    ready(&session).await;
+    peer.write_all(&[0, 13, 0x12, 0xa0]).await.unwrap();
+    assert_eq!(
+        closed(&mut session.subscribe()).await,
+        SessionEnd::Failure(ConversationError::Timeout)
+    );
+    assert_eq!(
+        time::timeout(IO_TIMEOUT, peer.read(&mut [0u8; 1]))
+            .await
+            .unwrap()
+            .unwrap(),
+        0
+    );
+}
+
+struct WaitingProvider(Option<oneshot::Sender<()>>);
+impl AuthProvider for WaitingProvider {
+    fn respond(&mut self, _: [u8; 8]) -> AuthFuture<'_> {
+        self.0.take().unwrap().send(()).unwrap();
+        Box::pin(std::future::pending())
+    }
+}
+
+/// A retained subscriber has no power to keep a dropped session or its provider alive.
+#[tokio::test]
+async fn dropping_session_cancels_auth_with_a_live_observer() {
+    let (signal, started) = oneshot::channel();
+    let mut options = options();
+    options.authentication = Some(Authentication::new(
+        "FIXTURE".encode_utf16().collect(),
+        SubstituteKind::Sha1,
+        WaitingProvider(Some(signal)),
+    ));
+    let (session, mut peer) = open(options).await;
+    let mut observer = session.subscribe();
+    peer.write_all(
+        &[
+            b"\xff\xfa\x27\x01\x03".as_slice(),
+            b"IBMRSEEDTESTSEED",
+            b"\xff\xf0",
+        ]
+        .concat(),
+    )
+    .await
+    .unwrap();
+    time::timeout(IO_TIMEOUT, started).await.unwrap().unwrap();
+    drop(session);
+    assert_eq!(closed(&mut observer).await, SessionEnd::Requested);
+    assert_eq!(
+        time::timeout(IO_TIMEOUT, peer.read(&mut [0u8; 1]))
+            .await
+            .unwrap()
+            .unwrap(),
+        0
+    );
+}
+
+/// Even an error returned by a command observes the terminal publication before its response.
+#[tokio::test]
+async fn failed_command_receipt_precedes_no_stale_live_view() {
+    let mut options = options();
+    options.wire_limits.max_outgoing_bytes = 8;
+    let (session, mut peer) = open(options).await;
+    negotiate(&mut peer).await;
+    let (token, _) = ready(&session).await;
+    let pending = session
+        .submit(token, Interaction::Input(InputAction::Aid(AidKey::Enter)))
+        .unwrap();
+    let outcome = time::timeout(IO_TIMEOUT, pending.wait()).await.unwrap();
+    assert!(matches!(
+        outcome,
+        CommandOutcome::Failed(ConversationError::Wire)
+    ));
+    assert!(matches!(
+        session.state(),
+        SessionState::Closed(SessionEnd::Failure(ConversationError::Wire))
+    ));
+}
+
+/// A runtime abort still replaces a previously published display for an owned subscription.
+#[test]
+fn dropping_runtime_without_session_close_invalidates_the_last_view() {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let (session, peer) = runtime.block_on(async {
+        let (session, mut peer) = open(options()).await;
+        negotiate(&mut peer).await;
+        ready(&session).await;
+        (session, peer)
+    });
+    let observer = session.subscribe();
+    drop(runtime);
+    assert!(matches!(
+        observer.latest(),
+        SessionState::Closed(SessionEnd::WorkerStopped)
+    ));
+    drop(peer);
+}

@@ -1,0 +1,292 @@
+//! One application session owns one task and one latest publication. Commands are admitted without waiting.
+use super::{
+    config::DisplayOptions,
+    conversation::{
+        Conversation, ConversationError, DisplayUpdate, Indicators, InteractionResult,
+        Presentation, Received,
+    },
+    interaction::{DisplayVersion, Interaction, InteractionReceipt, InteractionRefusal},
+    transport::TransportConfig,
+};
+use std::{sync::Arc, time::Duration};
+use tokio::{
+    sync::{mpsc, oneshot, watch},
+    task::JoinHandle,
+    time::Instant,
+};
+
+/// Startup, admitted work and local shutdown use independent monotonic budgets.
+#[derive(Debug, Clone, Copy)]
+pub struct SessionTiming {
+    startup: Duration,
+    work: Duration,
+    close: Duration,
+}
+impl SessionTiming {
+    /// Reject durations that cannot represent a useful bounded operation.
+    pub fn new(startup: Duration, work: Duration, close: Duration) -> Option<Self> {
+        if [startup, work, close]
+            .into_iter()
+            .any(|duration| duration.is_zero() || duration > Duration::from_secs(86_400))
+        {
+            return None;
+        }
+        Some(Self {
+            startup,
+            work,
+            close,
+        })
+    }
+}
+impl Default for SessionTiming {
+    fn default() -> Self {
+        Self {
+            startup: Duration::from_secs(20),
+            work: Duration::from_secs(15),
+            close: Duration::from_secs(2),
+        }
+    }
+}
+
+/// An end reason describes the local owner and its communication outcome.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SessionEnd {
+    Requested,
+    Failure(ConversationError),
+    WorkerStopped,
+}
+
+/// A terminal state carries no stale display or input authority.
+#[derive(Debug, Clone)]
+pub enum SessionState {
+    Live {
+        presentation: Presentation,
+        display: Option<Arc<DisplayUpdate>>,
+        indicators: Indicators,
+    },
+    Closed(SessionEnd),
+}
+
+/// A subscription owns no borrow of the watch slot, even while its caller awaits other work.
+pub struct SessionUpdates(watch::Receiver<SessionState>);
+impl SessionUpdates {
+    /// Clone the latest available state without exposing the watch lock.
+    pub fn latest(&self) -> SessionState {
+        self.0.borrow().clone()
+    }
+
+    /// Return the newest unseen state. Slow consumers do not accumulate a history.
+    pub async fn changed(&mut self) -> Option<SessionState> {
+        self.0.changed().await.ok()?;
+        Some(self.0.borrow_and_update().clone())
+    }
+}
+
+/// A saturated queue is reported immediately so callers decide when to request another action.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SubmitError {
+    Busy,
+    Closed,
+}
+
+/// A command that did not run differs from one interrupted while it may have produced output.
+#[derive(Debug)]
+pub enum CommandOutcome {
+    Applied(InteractionReceipt),
+    Refused(InteractionRefusal),
+    Failed(ConversationError),
+    NotStarted,
+    Interrupted,
+}
+
+pub struct PendingCommand(oneshot::Receiver<CommandOutcome>);
+impl PendingCommand {
+    /// Wait for the local outcome. Dropping the wait does not retract an admitted command.
+    pub async fn wait(self) -> CommandOutcome {
+        self.0.await.unwrap_or(CommandOutcome::Interrupted)
+    }
+}
+
+/// Owns an application-grade TN5250 display session in the caller's Tokio runtime.
+pub struct DisplaySession {
+    commands: mpsc::Sender<Command>,
+    state: watch::Receiver<SessionState>,
+    stop: Option<oneshot::Sender<()>>,
+    task: Option<JoinHandle<()>>,
+    work: Duration,
+}
+struct Command {
+    version: DisplayVersion,
+    action: Interaction,
+    deadline: Instant,
+    result: oneshot::Sender<CommandOutcome>,
+}
+
+impl DisplaySession {
+    /// Open and own one socket. Watch the state to observe initial 5250 negotiation and display.
+    pub async fn connect(
+        transport: &TransportConfig,
+        options: DisplayOptions,
+        timing: SessionTiming,
+    ) -> Result<Self, ConversationError> {
+        let conversation =
+            Conversation::connect(transport, options, Instant::now() + timing.startup).await?;
+        Ok(Self::start(conversation, timing))
+    }
+
+    pub(super) fn start(conversation: Conversation, timing: SessionTiming) -> Self {
+        let (commands, receive) = mpsc::channel(1);
+        let (state, subscriber) = watch::channel(SessionState::Live {
+            presentation: Presentation::Negotiating,
+            display: None,
+            indicators: Indicators::default(),
+        });
+        let (stop, stop_rx) = oneshot::channel();
+        let state = Publication { state };
+        let task = tokio::spawn(run(conversation, state, receive, stop_rx, timing));
+        Self {
+            commands,
+            state: subscriber,
+            stop: Some(stop),
+            task: Some(task),
+            work: timing.work,
+        }
+    }
+
+    /// The latest view is cloned by ownership, without retaining an event history.
+    pub fn state(&self) -> SessionState {
+        self.state.borrow().clone()
+    }
+
+    /// Observe the latest state and terminal result without owning the session.
+    pub fn subscribe(&self) -> SessionUpdates {
+        SessionUpdates(self.state.clone())
+    }
+
+    /// Queue at most one waiting action against the supplied version.
+    pub fn submit(
+        &self,
+        version: DisplayVersion,
+        action: Interaction,
+    ) -> Result<PendingCommand, SubmitError> {
+        if matches!(*self.state.borrow(), SessionState::Closed(_)) {
+            return Err(SubmitError::Closed);
+        }
+        let (result, pending) = oneshot::channel();
+        self.commands
+            .try_send(Command {
+                version,
+                action,
+                deadline: Instant::now() + self.work,
+                result,
+            })
+            .map_err(|error| match error {
+                mpsc::error::TrySendError::Full(_) => SubmitError::Busy,
+                mpsc::error::TrySendError::Closed(_) => SubmitError::Closed,
+            })?;
+        Ok(PendingCommand(pending))
+    }
+
+    /// Explicit close waits for local resource release. Dropping the session requests the same stop.
+    pub async fn close(&mut self) {
+        if let Some(stop) = self.stop.take() {
+            let _ = stop.send(());
+        }
+        if let Some(task) = self.task.as_mut() {
+            let _ = task.await;
+            self.task = None;
+        }
+    }
+}
+
+struct Publication {
+    state: watch::Sender<SessionState>,
+}
+impl Publication {
+    fn update(&self, received: Received, conversation: &Conversation) {
+        self.state.send_replace(SessionState::Live {
+            presentation: received.presentation,
+            display: conversation.current(),
+            indicators: received.indicators,
+        });
+    }
+
+    fn close(&self, reason: SessionEnd) {
+        self.state.send_replace(SessionState::Closed(reason));
+    }
+}
+impl Drop for Publication {
+    fn drop(&mut self) {
+        if !matches!(*self.state.borrow(), SessionState::Closed(_)) {
+            self.close(SessionEnd::WorkerStopped);
+        }
+    }
+}
+
+async fn run(
+    mut conversation: Conversation,
+    publication: Publication,
+    mut commands: mpsc::Receiver<Command>,
+    mut stop: oneshot::Receiver<()>,
+    timing: SessionTiming,
+) {
+    let (end, terminal_command) = loop {
+        let next_deadline = conversation.next_deadline(timing.work);
+        if next_deadline.is_some_and(|deadline| Instant::now() >= deadline) {
+            break (SessionEnd::Failure(ConversationError::Timeout), None);
+        }
+        tokio::select! {
+            _ = &mut stop => break (SessionEnd::Requested, None),
+            command = commands.recv() => {
+                let Some(command) = command else { break (SessionEnd::Requested, None); };
+                if Instant::now() >= command.deadline {
+                    let _ = command.result.send(CommandOutcome::NotStarted);
+                    continue;
+                }
+                let deadline = next_deadline.map_or(command.deadline, |deadline| command.deadline.min(deadline));
+                let result = tokio::select! {
+                    biased;
+                    _ = &mut stop => {
+                        break (SessionEnd::Requested, Some((command.result, CommandOutcome::Interrupted)));
+                    }
+                    result = conversation.interact(&command.version, command.action, deadline) => result,
+                };
+                let outcome = match result {
+                    Ok(InteractionResult::Applied {received, receipt}) => {
+                        publication.update(received, &conversation);
+                        CommandOutcome::Applied(receipt)
+                    }
+                    Ok(InteractionResult::Refused(refusal)) => CommandOutcome::Refused(refusal),
+                    Err(error) => {
+                        break (SessionEnd::Failure(error), Some((command.result, CommandOutcome::Failed(error))));
+                    }
+                };
+                let _ = command.result.send(outcome);
+            }
+            read = conversation.read_chunk(next_deadline) => {
+                let local_deadline = Instant::now() + timing.work;
+                let deadline = next_deadline.map_or(local_deadline, |deadline| local_deadline.min(deadline));
+                let result = tokio::select! {
+                    biased;
+                    _ = &mut stop => break (SessionEnd::Requested, None),
+                    result = conversation.dispatch_chunk(read, deadline) => result,
+                };
+                match result {
+                    Ok(received) => publication.update(received, &conversation),
+                    Err(error) => break (SessionEnd::Failure(error), None),
+                }
+            }
+        }
+    };
+    publication.close(end);
+    if let Some((result, outcome)) = terminal_command {
+        let _ = result.send(outcome);
+    }
+    commands.close();
+    while let Ok(command) = commands.try_recv() {
+        let _ = command.result.send(CommandOutcome::NotStarted);
+    }
+    if let Err(error) = conversation.close(Instant::now() + timing.close).await {
+        publication.close(SessionEnd::Failure(error));
+    }
+}

@@ -838,3 +838,62 @@ async fn partial_gds_and_telnet_option_eof_clear_the_current_publication() {
         assert!(session.current().is_none());
     }
 }
+
+/// Once a partial frame starts a deadline, a selected command cannot extend it with a new write budget.
+#[tokio::test]
+async fn incomplete_input_deadline_caps_a_blocked_application_write() {
+    use crate::{
+        aid_keys::AidKey,
+        datastream::input::InputAction,
+        session::client::{
+            CommandOutcome, DisplaySession, SessionEnd, SessionState, SessionTiming,
+        },
+    };
+    let (mut session, mut peer) = connect(default_options()).await;
+    initial_display(&mut session, &mut peer).await;
+    let token = version(&session);
+    peer.write_all(&[0, 13, 0x12, 0xa0]).await.unwrap();
+    while session
+        .active
+        .as_ref()
+        .unwrap()
+        .state
+        .incomplete_since
+        .is_none()
+    {
+        assert!(session.receive(deadline()).await.unwrap().display.is_none());
+    }
+    let work = Duration::from_secs(4);
+    let (stream, mut wire) = tokio::io::duplex(2);
+    let active = session.active.as_mut().unwrap();
+    active.transport = Transport::test_stream(stream);
+    active.state.incomplete_since = Some(Instant::now() - work + Duration::from_millis(500));
+    let timing = SessionTiming::new(work, work, Duration::from_secs(1)).unwrap();
+    let mut owner = DisplaySession::start(session, timing);
+    let result = owner
+        .submit(token, Interaction::Input(InputAction::Aid(AidKey::Enter)))
+        .unwrap();
+    let cutoff = Instant::now() + Duration::from_millis(1750);
+    let mut prefix = [0; 2];
+    time::timeout_at(cutoff, wire.read_exact(&mut prefix))
+        .await
+        .unwrap()
+        .unwrap();
+    let result = time::timeout_at(cutoff, result.wait())
+        .await
+        .expect("command extended the partial input deadline");
+    assert!(
+        matches!(result, CommandOutcome::Failed(ConversationError::Transport(error)) if error.failure == TransportFailure::Timeout && error.delivery == TransportDelivery::PossiblySent)
+    );
+    assert!(matches!(
+        owner.state(),
+        SessionState::Closed(SessionEnd::Failure(_))
+    ));
+    owner.close().await;
+    let mut rest = Vec::new();
+    time::timeout_at(cutoff, wire.read_to_end(&mut rest))
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(rest.len() <= 2);
+}

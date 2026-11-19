@@ -28,7 +28,7 @@ use crate::{
     },
     terminal_type::ScreenSize,
 };
-use std::{collections::VecDeque, fmt, sync::Arc};
+use std::{collections::VecDeque, fmt, sync::Arc, time::Duration};
 use tokio::time::{self, Instant};
 
 const READ_BYTES: usize = 8192;
@@ -81,6 +81,7 @@ pub enum Presentation {
 }
 
 /// One committed, masked display update after the replies in its wire batch have flushed.
+#[derive(Debug)]
 pub struct DisplayUpdate {
     pub version: Option<DisplayVersion>,
     pub screen: Screen,
@@ -117,7 +118,7 @@ pub enum InteractionResult {
 pub(super) struct ReadChunk {
     bytes: [u8; READ_BYTES],
     length: usize,
-    deadline: Instant,
+    read_at: Instant,
 }
 
 pub struct Conversation {
@@ -150,6 +151,7 @@ struct State {
     held_bytes: usize,
     hold_limits: HoldLimits,
     pending_aid: Option<PendingAid>,
+    incomplete_since: Option<Instant>,
 }
 
 impl Conversation {
@@ -202,6 +204,7 @@ impl Conversation {
                     held_bytes: 0,
                     hold_limits,
                     pending_aid: None,
+                    incomplete_since: None,
                 },
             }),
         })
@@ -220,32 +223,40 @@ impl Conversation {
     /// Read a bounded chunk and dispatch its events in wire order. An interrupted read with no
     /// bytes consumed is safe to abandon. An interrupted dispatch consumes the entire conversation.
     pub async fn receive(&mut self, deadline: Instant) -> Result<Received, ConversationError> {
-        let chunk = self.read_chunk(deadline).await;
-        self.dispatch_chunk(chunk).await
+        let chunk = self.read_chunk(Some(deadline)).await;
+        self.dispatch_chunk(chunk, deadline).await
+    }
+
+    /// Return the earliest outstanding lifetime before selecting a read or input.
+    pub(super) fn next_deadline(&self, work: Duration) -> Option<Instant> {
+        let state = &self.active.as_ref()?.state;
+        state.limit_deadline(state.incomplete_since.map(|since| since + work))
     }
 
     pub(super) async fn read_chunk(
         &mut self,
-        deadline: Instant,
+        wait_until: Option<Instant>,
     ) -> Result<ReadChunk, ConversationError> {
         let active = self.active.as_mut().ok_or(ConversationError::Closed)?;
-        let deadline = active.state.limit_deadline(deadline);
+        let deadline = active.state.limit_deadline(wait_until);
         let mut bytes = [0; READ_BYTES];
         let capacity = READ_BYTES.min(active.state.wire_limits.max_input_bytes);
-        let length = until(deadline, async {
-            Ok(active.transport.read(&mut bytes[..capacity]).await?)
-        })
-        .await?;
+        let read = async { Ok(active.transport.read(&mut bytes[..capacity]).await?) };
+        let length = match deadline {
+            Some(deadline) => until(deadline, read).await?,
+            None => read.await?,
+        };
         Ok(ReadChunk {
             bytes,
             length,
-            deadline,
+            read_at: Instant::now(),
         })
     }
 
     pub(super) async fn dispatch_chunk(
         &mut self,
         chunk: Result<ReadChunk, ConversationError>,
+        work_until: Instant,
     ) -> Result<Received, ConversationError> {
         let mut active = self.active.take().ok_or(ConversationError::Closed)?;
         let chunk = match chunk {
@@ -257,12 +268,17 @@ impl Conversation {
             }
             result => result?,
         };
+        let deadline = active
+            .state
+            .limit_deadline(Some(work_until))
+            .unwrap_or(work_until);
         let result = active
             .state
             .dispatch(
                 &mut active.transport,
                 &chunk.bytes[..chunk.length],
-                chunk.deadline,
+                chunk.read_at,
+                deadline,
             )
             .await?;
         self.active = Some(active);
@@ -281,7 +297,10 @@ impl Conversation {
             return Ok(InteractionResult::Refused(InteractionRefusal::StaleDisplay));
         }
         let mut active = self.active.take().ok_or(ConversationError::Closed)?;
-        let deadline = active.state.limit_deadline(deadline);
+        let deadline = active
+            .state
+            .limit_deadline(Some(deadline))
+            .unwrap_or(deadline);
         ensure_deadline(deadline)?;
         let result = active
             .state
@@ -301,13 +320,12 @@ impl Conversation {
 }
 
 impl State {
-    fn limit_deadline(&self, deadline: Instant) -> Instant {
-        let deadline = self
-            .startup_deadline
-            .map_or(deadline, |startup| deadline.min(startup));
-        self.pending_aid
-            .as_ref()
-            .map_or(deadline, |aid| deadline.min(aid.deadline))
+    fn limit_deadline(&self, deadline: Option<Instant>) -> Option<Instant> {
+        deadline
+            .into_iter()
+            .chain(self.startup_deadline)
+            .chain(self.pending_aid.as_ref().map(|aid| aid.deadline))
+            .min()
     }
 
     fn accepts(&self, expected: &DisplayVersion) -> bool {
@@ -423,6 +441,7 @@ impl State {
         &mut self,
         transport: &mut Transport,
         bytes: &[u8],
+        read_at: Instant,
         deadline: Instant,
     ) -> Result<Received, ConversationError> {
         let mut events = self
@@ -431,6 +450,7 @@ impl State {
             .map_err(|_| ConversationError::Wire)?
             .into_iter();
         let mut display = None;
+        let mut frame_completed = false;
         while let Some(event) = events.next() {
             ensure_deadline(deadline)?;
             match event {
@@ -441,6 +461,7 @@ impl State {
                     {
                         return Err(ConversationError::ModeInterrupted);
                     }
+                    frame_completed = true;
                     self.record_mode = active;
                     self.banner = None;
                     display = None;
@@ -451,6 +472,7 @@ impl State {
                     self.presentation = Presentation::Banner;
                 }
                 WireEvent::Record(bytes) => {
+                    frame_completed = true;
                     if self.is_display_record(bytes.as_slice())? {
                         if self.progress != Progress::Complete {
                             self.hold(bytes)?;
@@ -485,6 +507,14 @@ impl State {
             }
         }
         ensure_deadline(deadline)?;
+        // An idle connection may wait indefinitely. A partial wire element starts a separate clock.
+        if self.wire.has_incomplete_input() {
+            if frame_completed || self.incomplete_since.is_none() {
+                self.incomplete_since = Some(read_at);
+            }
+        } else {
+            self.incomplete_since = None;
+        }
         self.publish(display)
     }
 
