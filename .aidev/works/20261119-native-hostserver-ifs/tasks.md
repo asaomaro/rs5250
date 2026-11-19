@@ -6,11 +6,12 @@
 
 ## タスク
 
-- [ ] T1: パスの型と認証済みFile接続・交換属性を実装する
+- [x] T1: パスの型と認証済みFile接続・交換属性を実装する
       対象: crates/hostserver/src/ifs/mod.rs、ifs/wire/mod.rs、client/ifs.rs、client/connection.rs、client/mod.rs、lib.rs、File固定対向。D1・D2、F1・F6
       依存: なし
       AC: AC4, AC5, AC6
       検証: 正確パスの受付と秘匿、File以外の消費拒否、VRM別提示・テンプレートとCP10、現行返信24/1200、1 GiBの交渉値とローカル配置上限、誤相関・範囲・期限・取消と両OSの公開入口
+      結果: Linux／Windowsネイティブ各940件、失敗・無視0、追加7件。LinuxのNode.js無し実機初期交渉は新規2回。独立点検0件。
 - [ ] T2: 単一属性・ディレクトリー一覧と同一接続の再開を実装する
       対象: crates/hostserver/src/ifs/{directory.rs,wire/directory.rs}、client/ifs/directory.rs、受信枠に必要なclient/connection.rs・client/frame.rs、固定対向。D1・D2、F2・F3・F6
       依存: T1

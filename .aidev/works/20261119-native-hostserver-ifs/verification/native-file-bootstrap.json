@@ -1,0 +1,15 @@
+{
+  "platform": "linux",
+  "node_tools_unavailable": true,
+  "new_authenticated_connections": 2,
+  "scope": "File service attributes only",
+  "common_result": {
+    "ok": true,
+    "level": 24,
+    "path_ccsid": 1200,
+    "server_block_bytes": 1073741824,
+    "local_frame_bytes": 262144,
+    "chunk_bytes": 32768,
+    "closed": true
+  }
+}

@@ -1,0 +1,160 @@
+//! File exchange attributes follow ACS IFSExchangeAttrReq/Rep and IFSFileDescriptorImplRemote (IFS F1).
+use crate::{
+    error::{Error, ErrorKind as E},
+    limits::WireLimits,
+    secret::SecretBytes,
+    wire::{FrameView, HeaderFields, encode_frame},
+};
+use ts5250_ebcdic::strict::StrictCodec;
+
+pub(crate) const FRAME_CAP: usize = 256 * 1024;
+pub(crate) const CP_CAP: u16 = 32;
+const SERVER_ID: u16 = 0xe002;
+const CP_CCSIDS: u16 = 10;
+const ATTRIBUTES_REQUEST: u16 = 0x0016;
+const ATTRIBUTES_REPLY: u16 = 0x8009;
+const RETURN_CODE_REPLY: u16 = 0x8001;
+const ATTRIBUTES_TEMPLATE: usize = 10;
+const USE_GMT_AND_PC_PATTERNS: u16 = 0x0006;
+
+type Result<T> = std::result::Result<T, Error>;
+
+/// The selected service limits carry the remote ceiling separately from local admission.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Attributes {
+    pub(crate) level: u16,
+    pub(crate) path_ccsid: u16,
+    pub(crate) maximum_block: u32,
+}
+
+pub(crate) enum AttributesReply {
+    Selected(Attributes),
+    Refused(u16),
+}
+
+fn offer(version: u32) -> (u16, &'static [u16]) {
+    let level = match version {
+        0x60100.. => 16,
+        0x50300.. => 8,
+        0x40500.. => 2,
+        _ => 0,
+    };
+    let encodings: &[u16] = match level {
+        0 => &[61952],
+        2 => &[13488, 61952],
+        _ => &[1200, 13488, 61952],
+    };
+    (level, encodings)
+}
+
+pub(crate) fn request_attributes(
+    version: u32,
+    correlation: u32,
+    limits: WireLimits,
+) -> Result<SecretBytes> {
+    let (level, encodings) = offer(version);
+    let mut template = [0; ATTRIBUTES_TEMPLATE];
+    template[2..4].copy_from_slice(&level.to_be_bytes());
+    template[4..6].copy_from_slice(&USE_GMT_AND_PC_PATTERNS.to_be_bytes());
+    // A host block offer can advertise a gigabyte. Local receive and data limits stay authoritative.
+    template[6..10].copy_from_slice(&u32::MAX.to_be_bytes());
+    let mut encoded = [0; 6];
+    for (dst, ccsid) in encoded.as_chunks_mut::<2>().0.iter_mut().zip(encodings) {
+        dst.copy_from_slice(&ccsid.to_be_bytes());
+    }
+    request(
+        ATTRIBUTES_REQUEST,
+        correlation,
+        &template,
+        &[(CP_CCSIDS, &encoded[..encodings.len() * 2])],
+        limits,
+    )
+}
+
+fn request(
+    id: u16,
+    correlation: u32,
+    template: &[u8],
+    cps: &[(u16, &[u8])],
+    limits: WireLimits,
+) -> Result<SecretBytes> {
+    encode_frame(
+        HeaderFields {
+            attributes: 0,
+            server_id: SERVER_ID,
+            instance: 0,
+            correlation,
+            request_id: id,
+        },
+        template,
+        cps,
+        limits,
+    )
+}
+
+/// Admit a complete File envelope before interpreting its stage-specific template.
+fn file_frame(buffer: &[u8], correlation: u32, limits: WireLimits) -> Result<FrameView<'_>> {
+    let view = FrameView::parse_exact(buffer, limits)?;
+    let header = view.header();
+    if header.server_id() != SERVER_ID
+        || header.correlation() != correlation
+        || header.instance() != 0
+        || header.attributes() != 0
+    {
+        return Err(Error::new(E::UnexpectedReply));
+    }
+    Ok(view)
+}
+
+pub(crate) fn reply_attributes(
+    buffer: &[u8],
+    version: u32,
+    correlation: u32,
+    limits: WireLimits,
+) -> Result<AttributesReply> {
+    let view = file_frame(buffer, correlation, limits)?;
+    let template = view.expose_template();
+    let mut points = view.parameters()?;
+    match view.header().request_id() {
+        RETURN_CODE_REPLY if template.len() == 4 && template[..2] == [0, 0] => {
+            let code = u16::from_be_bytes([template[2], template[3]]);
+            if code == 0 || points.next().is_some() {
+                return Err(Error::new(E::UnexpectedReply));
+            }
+            Ok(AttributesReply::Refused(code))
+        }
+        ATTRIBUTES_REPLY if template.len() == ATTRIBUTES_TEMPLATE && template[..2] == [0, 0] => {
+            let value = points
+                .next()
+                .ok_or_else(|| Error::new(E::MissingParameter))?;
+            if value.code_point() != CP_CCSIDS || points.next().is_some() {
+                return Err(Error::new(E::UnexpectedReply));
+            }
+            let maximum_block =
+                u32::from_be_bytes(template[6..10].try_into().expect("File template"));
+            let flags = u16::from_be_bytes([template[4], template[5]]);
+            if maximum_block == 0 || flags & !USE_GMT_AND_PC_PATTERNS != 0 {
+                return Err(Error::new(E::UnsupportedLevel));
+            }
+            let raw = value.expose_data();
+            let selected = raw
+                .first_chunk()
+                .ok_or_else(|| Error::new(E::InvalidLength))?;
+            if !raw.len().is_multiple_of(2) {
+                return Err(Error::new(E::InvalidLength));
+            }
+            let path_ccsid = u16::from_be_bytes(*selected);
+            if !offer(version).1.contains(&path_ccsid)
+                || !StrictCodec::new(u32::from(path_ccsid)).is_ok_and(|codec| codec.is_utf16())
+            {
+                return Err(Error::new(E::UnsupportedLevel));
+            }
+            Ok(AttributesReply::Selected(Attributes {
+                level: u16::from_be_bytes([template[2], template[3]]),
+                path_ccsid,
+                maximum_block,
+            }))
+        }
+        _ => Err(Error::new(E::UnexpectedReply)),
+    }
+}

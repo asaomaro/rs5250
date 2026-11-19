@@ -5,6 +5,7 @@ pub mod auth;
 pub mod database;
 pub mod error;
 pub mod handshake;
+pub mod ifs;
 pub mod limits;
 pub mod lists;
 pub mod numeric;
