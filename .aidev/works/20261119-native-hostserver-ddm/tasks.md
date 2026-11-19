@@ -6,11 +6,12 @@
 
 ## タスク
 
-- [ ] T1: 固定レコード形式、型付き変換と生本文・NULLを実装する
+- [x] T1: 固定レコード形式、型付き変換と生本文・NULLを実装する
       対象: `crates/hostserver/src/ddm/{mod.rs,record.rs}`、`lib.rs`。D3・F4・F5。
       依存: なし
       AC: AC2, AC5, AC6
       検証: 形式の幅・境界、全対応型、列別CCSID、無効値、負のゼロ、末尾のゼロ、NULL本文とマップ、実ACS合成値、両OS既定/client。
+      結果: Linux／Windowsネイティブで既定各552件、client各1,010件、失敗・無視0、各構成の追加5件。独立点検0件。
 
 - [ ] T2: 物理DSS、LL/CP、分割受信と連鎖の有界な所有を実装する
       対象: `crates/hostserver/src/ddm/wire`、`client/ddm` のDSS入出力と会話。D2・F2。

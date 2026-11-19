@@ -4,6 +4,7 @@
 pub mod auth;
 pub mod data_queue;
 pub mod database;
+pub mod ddm;
 pub mod error;
 pub mod handshake;
 pub mod ifs;
