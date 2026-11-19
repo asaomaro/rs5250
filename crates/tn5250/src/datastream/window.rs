@@ -134,6 +134,7 @@ pub(super) fn define(
     let last = window.last_cell(geometry)?;
     // Containment is ACS's position and column test, even where a physical edge crosses a row.
     let contains = |position| covers(window, geometry, last, position);
+    super::selection::remove_contained(frame, contains, ledger)?;
     let keep =
         |old: &&Window| !(contains(old.origin) && old.last_cell(geometry).is_ok_and(contains));
     let old = &frame.windows.items;
@@ -200,6 +201,7 @@ pub(super) fn remove(
     }) else {
         return Ok(None);
     };
+    let removed = old[index];
     let count = old.len() - 1;
     let bytes = limits.checked_product(D::WorkingBytes, count, size_of::<Window>())?;
     ledger.reserve(bytes)?;
@@ -217,6 +219,13 @@ pub(super) fn remove(
         active,
     };
     ledger.set_windows(bytes);
+    let geometry = frame.geometry;
+    let last = removed.last_cell(geometry)?;
+    super::selection::remove_contained(
+        frame,
+        |position| covers(removed, geometry, last, position),
+        ledger,
+    )?;
     Ok(None)
 }
 

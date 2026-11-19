@@ -7,8 +7,8 @@
       依存: なし
       AC: AC2, AC4
       検証: 位置、範囲、現役順と現在参照、公開候補、ダミーの除外、標準欄との件数、保持とWorkingの独立上限
-- [ ] T2: D9/50とD9/58の閉じた主部・マイナー、各種配置、寿命を処理する
-      対象: `datastream/{selection,structured,control,frame,mod}.rs` と `selection/` 配下
+- [x] T2: D9/50とD9/58の閉じた主部・マイナー、各種配置、寿命を処理する
+      対象: `datastream/{apply,control,error,selection,structured,window}.rs` と `selection/` 配下
       依存: T1
       AC: AC1, AC2, AC4
       検証: F1〜F3・F5・F6・F8、開始SBA、短い完成命令、付属、種別・件数、プレフィックスとsense、複数個の順と窓除去

@@ -178,6 +178,11 @@ impl Run<'_> {
     fn saved_command(&mut self, command: u8, reader: &mut Reader<'_>) -> Result<(), DisplayError> {
         match command {
             2 | 3 => {
+                if self.frame.selections.fields.iter().any(|field| field.live) {
+                    return Err(DisplayError::UnsupportedFeature(
+                        UnsupportedFeature::SelectionSnapshot,
+                    ));
+                }
                 let region = if command == 3 {
                     let b = reader.bytes(5, self.ledger)?;
                     saved::Region::partial(self.frame, [b[0], b[1], b[2], b[3], b[4]])?
@@ -272,6 +277,8 @@ impl Run<'_> {
                 )?;
                 let decoded = saved::decode(plan, self.limits, self.ledger)?;
                 saved::restore(decoded, self.frame, self.config, self.limits, self.ledger)?;
+                // Selection state cannot be restored by the current schema until its dedicated tail is wired.
+                super::selection::clear(self.frame, self.ledger);
                 self.aux.synchronize(self.limits, self.ledger)?;
                 reader.advance(total)?;
             }

@@ -1,5 +1,7 @@
 //! Frame ownership keeps host text and unselectable filler slots out of publication (selection D2).
 
+mod wire;
+
 use crate::screen::{
     error::{ScreenError, ScreenResource as R},
     geometry::Geometry,
@@ -9,16 +11,33 @@ use crate::screen::{
     },
 };
 
-use super::limits::Ledger;
+use super::{
+    error::{DisplayError, DisplayResource as D},
+    frame::Frame,
+    limits::Ledger,
+};
 
 #[derive(Clone)]
 pub(super) struct SelectionField {
     pub(super) origin: usize,
+    left: usize,
+    last: usize,
     pub(super) kind: SelectionKind,
     pub(super) live: bool,
+    mdt: bool,
     pub(super) choices: Box<[Option<ScreenChoice>]>,
     pub(super) scrollbar: Option<SelectionScrollbar>,
     pub(super) operands: Box<[u8]>,
+}
+
+impl SelectionField {
+    fn allocated_bytes(&self) -> usize {
+        size_of::<Self>() + size_of_val(&*self.choices) + self.operands.len()
+    }
+
+    fn field_count(&self) -> usize {
+        usize::from(self.live) * (1 + usize::from(self.scrollbar.is_some()))
+    }
 }
 
 #[derive(Clone, Default)]
@@ -35,12 +54,10 @@ pub(super) struct ProjectionSize {
 
 impl SelectionSet {
     pub(super) fn owned_bytes(&self) -> usize {
-        size_of_val(&*self.fields)
-            + self
-                .fields
-                .iter()
-                .map(|field| size_of_val(&*field.choices) + field.operands.len())
-                .sum::<usize>()
+        self.fields
+            .iter()
+            .map(SelectionField::allocated_bytes)
+            .sum()
     }
 
     /// A clone touches the complete owned catalog, including retired decorations and private bytes.
@@ -158,6 +175,174 @@ impl SelectionSet {
     }
 }
 
+/// Charge the prospective catalog before moving its nested owners into a new boxed slice.
+fn splice(
+    frame: &mut Frame,
+    to_add: Option<&wire::Prepared<'_>>,
+    keep: impl Fn(usize, &SelectionField) -> bool,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    let limits = ledger.limits();
+    let old = &frame.selections.fields;
+    ledger.screen.charge(
+        R::Work,
+        limits.screen.checked_product(R::Work, old.len(), 2)?,
+    )?;
+    let mut bytes = to_add.map_or(0, wire::Prepared::retained_bytes);
+    let mut fields = to_add.map_or(0, wire::Prepared::field_count);
+    let mut count = usize::from(to_add.is_some());
+    for (index, field) in old.iter().enumerate() {
+        if keep(index, field) {
+            count += 1;
+            bytes = limits.checked_add(D::RetainedBytes, bytes, field.allocated_bytes())?;
+            fields += field.field_count();
+        }
+    }
+    limits
+        .screen
+        .checked_add(R::Fields, frame.fields.len(), fields)?;
+    limits.screen.check(R::Fields, count)?;
+    ledger.check_retained_with_visuals(
+        frame.physical_len(),
+        frame.fields.len(),
+        frame.grid_bytes(),
+        frame.window_bytes(),
+        bytes,
+    )?;
+    if to_add.is_none() && count == old.len() {
+        return Ok(());
+    }
+    ledger.reserve(limits.checked_product(
+        D::WorkingBytes,
+        count,
+        size_of::<SelectionField>(),
+    )?)?;
+    let added = to_add
+        .map(|definition| definition.build(ledger))
+        .transpose()?;
+    let mut next = Vec::with_capacity(count);
+    let mut focus = None;
+    let old = std::mem::take(&mut frame.selections.fields);
+    for (index, field) in old.into_vec().into_iter().enumerate() {
+        if keep(index, &field) {
+            if let Some(active) = frame
+                .selections
+                .focus
+                .filter(|active| active.field == index)
+            {
+                focus = Some(SelectionFocus {
+                    field: next.len(),
+                    ..active
+                });
+            }
+            next.push(field);
+        }
+    }
+    next.extend(added);
+    frame.selections = SelectionSet {
+        fields: next.into_boxed_slice(),
+        focus,
+    };
+    ledger.set_selections(bytes);
+    Ok(())
+}
+
+pub(super) fn define(
+    frame: &mut Frame,
+    body: &[u8],
+    ledger: &mut Ledger,
+) -> Result<Option<u32>, DisplayError> {
+    let definition =
+        match wire::Definition::parse(body, frame.controls.write_address, frame.geometry) {
+            Ok(Some(definition)) => definition,
+            Ok(None) => return Ok(None),
+            Err(sense) => return Ok(Some(sense)),
+        };
+    // A closed minor tape is inspected for counts and physical positions before any live owner changes.
+    let work = ledger
+        .limits()
+        .screen
+        .checked_product(R::Work, body.len(), 5)?;
+    ledger.screen.charge(R::Work, work)?;
+    let prepared = match definition.prepare(ledger)? {
+        Ok(prepared) => prepared,
+        Err(sense) => return Ok(Some(sense)),
+    };
+    splice(
+        frame,
+        Some(&prepared),
+        |_, old| !prepared.replaces(old),
+        ledger,
+    )?;
+    frame.controls.master_mdt |= frame
+        .selections
+        .fields
+        .last()
+        .is_some_and(|field| field.mdt);
+    frame.controls.cursor_move_input |= prepared.cursor_to_input();
+    Ok(None)
+}
+
+pub(super) fn remove(
+    frame: &mut Frame,
+    body: &[u8],
+    ledger: &mut Ledger,
+) -> Result<Option<u32>, DisplayError> {
+    if body.len() != 2 {
+        return Ok(Some(super::window::LENGTH_SENSE));
+    }
+    ledger
+        .screen
+        .charge(R::Work, frame.selections.fields.len())?;
+    let origin = frame.controls.write_address;
+    let first = frame
+        .selections
+        .fields
+        .iter()
+        .position(|field| field.origin == origin);
+    if let Some(index) = first {
+        splice(frame, None, |at, _| at != index, ledger)?;
+        frame.selections.focus = None;
+    }
+    Ok(None)
+}
+
+pub(super) fn remove_contained(
+    frame: &mut Frame,
+    contains: impl Fn(usize) -> bool,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    splice(
+        frame,
+        None,
+        |_, field| !(contains(field.left) && contains(field.last)),
+        ledger,
+    )
+}
+
+pub(super) fn retire(frame: &mut Frame, ledger: &mut Ledger) -> Result<(), DisplayError> {
+    splice(
+        frame,
+        None,
+        |_, field| field.kind == SelectionKind::PushButtons,
+        ledger,
+    )?;
+    ledger
+        .screen
+        .charge(R::Work, frame.selections.fields.len())?;
+    for field in &mut frame.selections.fields {
+        field.live = false;
+        field.mdt = false;
+    }
+    frame.selections.focus = None;
+    Ok(())
+}
+
+pub(super) fn clear(frame: &mut Frame, ledger: &mut Ledger) {
+    frame.selections = SelectionSet::default();
+    ledger.set_selections(0);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -201,8 +386,11 @@ mod tests {
     fn catalog() -> SelectionSet {
         let field = SelectionField {
             origin: CHOICE.origin,
+            left: CHOICE.origin,
+            last: CHOICE.origin + 12,
             kind: SelectionKind::SingleChoice,
             live: true,
+            mdt: false,
             choices: Box::new([None, Some(CHOICE)]),
             scrollbar: Some(SelectionScrollbar {
                 origin: 344,
@@ -329,5 +517,240 @@ mod tests {
         let saved = state.frame.copy_for_sysreq(&tight, &mut ledger).unwrap();
         assert!(saved.selections.fields.is_empty());
         assert_eq!(state.frame.selections.fields.len(), 2);
+    }
+
+    const W1: &[u8] = &[
+        0, 0, 0, 0x11, 0, 0, 0, 0, 0, 5, 3, 3, 0, 0, 0, 0, 8, 0x10, 0, 0, 0x80, 0xc1, 0xc1, 0xc1,
+        8, 0x10, 0, 0, 0x40, 0xc2, 0xc2, 0xc2, 8, 0x10, 0x40, 0, 0x80, 0xc3, 0xc3, 0xc3,
+    ];
+    const W2: &[u8] = &[
+        0, 0x80, 0, 0x21, 0, 0, 0, 0, 0, 5, 2, 2, 0, 0, 0, 0, 0, 0, 1, 0x2c, 0, 0, 0, 0x10, 8,
+        0x10, 0, 0, 0x80, 0xc4, 0xc4, 0xc4, 8, 0x10, 0, 0, 0x80, 0xc5, 0xc5, 0xc5,
+    ];
+
+    fn apply(
+        state: &mut DisplayState,
+        bytes: &[u8],
+    ) -> Result<crate::datastream::apply::Applied, DisplayError> {
+        let record = build_record(2, bytes, RecordOptions::default()).unwrap();
+        state.apply_record(&record)
+    }
+
+    fn order(
+        state: &mut DisplayState,
+        row: u8,
+        col: u8,
+        id: u8,
+        body: &[u8],
+    ) -> Result<crate::datastream::apply::Applied, DisplayError> {
+        let header = [4, 0x11, 0, 0, 0x11, row, col, 0x15];
+        let len = u16::try_from(4 + body.len()).unwrap().to_be_bytes();
+        apply(
+            state,
+            &[&header, len.as_slice(), &[0xd9, id], body].concat(),
+        )
+    }
+
+    #[test]
+    fn d9_selection_honors_compaction_filler_types_and_attachment() {
+        for ccsid in [37, 939] {
+            let mut state = state();
+            state.config.ccsid = ccsid;
+            let display = order(&mut state, 5, 10, 0x50, W1).unwrap();
+            let field = &display.screen.selections()[0];
+            assert_eq!(state.frame.controls.write_address, 329);
+            assert_eq!(state.frame.selections.fields[0].choices.len(), 3);
+            assert_eq!(state.frame.selections.fields[0].choices[2], None);
+            assert_eq!(field.kind, SelectionKind::SingleChoice);
+            assert_eq!(
+                field
+                    .choices
+                    .iter()
+                    .map(|choice| choice.origin)
+                    .collect::<Vec<_>>(),
+                [329, 338]
+            );
+            assert!(field.choices[1].selected);
+            order(&mut state, 5, 10, 0x58, &[0, 0]).unwrap();
+
+            let display = order(&mut state, 5, 10, 0x50, W2).unwrap();
+            assert_eq!(
+                display.screen.selections()[0].scrollbar,
+                Some(SelectionScrollbar {
+                    origin: 344,
+                    rows: 2,
+                    total_rows: 300,
+                    rows_above: 16
+                })
+            );
+            let removed = order(&mut state, 5, 10, 0x58, &[0xff, 0x3f]).unwrap();
+            assert!(removed.screen.selections().is_empty());
+
+            for (opcode, expected, style, width) in [
+                (0x01, SelectionKind::MenuBar, 0xf0, 3),
+                (0x12, SelectionKind::MultipleChoice, 0xf0, 3),
+                (0x41, SelectionKind::PushButtons, 0x20, 5),
+                (0x51, SelectionKind::PushButtons, 0x20, 5),
+            ] {
+                let body = [
+                    0, 0, 0, opcode, style, 0, 0, 0, 0, 5, 1, 1, 0, 0, 0, 0, 8, 0x10, 0, 0, 0x80,
+                    0xc1, 0xc2, 0xc3,
+                ];
+                let display = order(&mut state, 8, 14, 0x50, &body).unwrap();
+                let field = &display.screen.selections()[0];
+                assert_eq!(field.kind, expected);
+                assert_eq!(field.choices[0].text_start, 574);
+                assert_eq!(field.choices[0].text_length, width);
+                order(&mut state, 8, 14, 0x58, &[0, 0]).unwrap();
+            }
+        }
+    }
+
+    fn assert_sense(applied: &crate::datastream::apply::Applied, code: u32) {
+        let expected = crate::protocol::gds::build_negative_response(code).unwrap();
+        assert!(applied.effects.iter().any(|effect| matches!(
+            effect,
+            crate::datastream::effects::Effect::SendRecord(data) if data.as_slice() == expected
+        )));
+    }
+
+    #[test]
+    fn selection_shape_senses_preserve_prior_wtd_bytes_and_stop_the_suffix() {
+        let mut state = state();
+        let mut bad = W2.to_vec();
+        bad[3] = 0x11;
+        let result = order(&mut state, 5, 10, 0x50, &bad).unwrap();
+        assert_sense(&result, wire::BOUNDS);
+        let result = order(&mut state, 5, 10, 0x50, &W2[..20]).unwrap();
+        assert_sense(&result, wire::SHAPE);
+        let result = order(&mut state, 5, 10, 0x58, &[0, 0, 0]).unwrap();
+        assert_sense(&result, 0x1005_0110);
+        let before = state.owned_bytes().unwrap();
+        let prefix = [
+            4, 0x11, 0, 0, 0x11, 1, 4, 0xc1, 0x11, 5, 10, 0x15, 0, 23, 0xd9, 0x50,
+        ];
+        let suffix = [0x11, 1, 5, 0xc2];
+        let body = [&prefix[..], &W1[..16], &[3, 0x10, 0x40], &suffix].concat();
+        let result = apply(&mut state, &body).unwrap();
+        assert_sense(&result, wire::SHAPE);
+        assert_eq!(state.frame.cells[3].host, 0xc1);
+        assert_ne!(state.frame.cells[4].host, 0xc2);
+        assert_eq!(state.owned_bytes().unwrap(), before);
+    }
+
+    #[test]
+    fn selection_lifetime_follows_window_removal_and_format_clear() {
+        let mut state = state();
+        order(&mut state, 3, 6, 0x51, &[0x80, 0, 0, 6, 30]).unwrap();
+        order(&mut state, 5, 10, 0x50, W2).unwrap();
+        let mismatch = order(&mut state, 3, 6, 0x59, &[0x40, 0, 0]).unwrap();
+        assert_eq!(mismatch.screen.selections().len(), 1);
+        let removed = order(&mut state, 3, 6, 0x59, &[0, 0, 0]).unwrap();
+        assert!(removed.screen.selections().is_empty());
+        assert!(removed.screen.windows().is_empty());
+        assert!(state.frame.selections.fields.is_empty());
+
+        let mut button = W1.to_vec();
+        button[3] = 0x41;
+        button[4] = 0x20;
+        order(&mut state, 5, 10, 0x50, &button).unwrap();
+        let overwrite = order(&mut state, 5, 10, 0x50, &button).unwrap();
+        assert_eq!(overwrite.screen.selections().len(), 1);
+        apply(&mut state, &[4, 0x11, 0, 0, 1, 1, 0]).unwrap();
+        assert_eq!(state.frame.selections.fields.len(), 1);
+        assert!(!state.frame.selections.fields[0].live);
+        order(&mut state, 5, 10, 0x58, &[0, 0]).unwrap();
+        assert!(state.frame.selections.fields.is_empty());
+        for clear in [
+            &[4, 0x50][..],
+            &[4, 0x40],
+            &[4, 0x20, 0],
+            &[4, 0x11, 0, 0, 0x15, 0, 7, 0xd9, 0x5f, 0, 0, 0],
+        ] {
+            order(&mut state, 5, 10, 0x50, W2).unwrap();
+            assert!(
+                apply(&mut state, clear)
+                    .unwrap()
+                    .screen
+                    .selections()
+                    .is_empty()
+            );
+            assert!(state.frame.selections.fields.is_empty());
+        }
+    }
+
+    #[test]
+    fn rejected_catalog_growth_keeps_the_committed_standard_field() {
+        let mut state = state();
+        state.limits.screen.max_fields = 2;
+        let limits = DisplayLimits {
+            max_working_bytes: 0,
+            ..state.limits
+        };
+        let mut ledger = Ledger::new(limits, 0).unwrap();
+        state.frame.controls.write_address = 329;
+        assert!(matches!(
+            define(&mut state.frame, W2, &mut ledger),
+            Err(DisplayError::Screen(ScreenError::Limit {
+                resource: R::Fields,
+                limit: 2
+            }))
+        ));
+        let before = state.owned_bytes().unwrap();
+        assert!(matches!(
+            order(&mut state, 5, 10, 0x50, W2),
+            Err(DisplayError::Screen(ScreenError::Limit {
+                resource: R::Fields,
+                limit: 2
+            }))
+        ));
+        assert_eq!(state.owned_bytes().unwrap(), before);
+        assert!(state.frame.selections.fields.is_empty());
+        assert_eq!(state.frame.fields.len(), 1);
+    }
+
+    #[test]
+    fn choice_text_crosses_a_row_but_the_last_column_needs_an_indicator() {
+        for (ccsid, row) in [(37, 5), (939, 8)] {
+            let mut state = state();
+            state.config.ccsid = ccsid;
+            let mut body = [
+                0, 0, 0, 0x11, 0xf0, 0, 0, 0, 0, 5, 1, 1, 0, 0, 0, 0, 8, 0x10, 0, 0, 0x80, 0xc1,
+                0xc2, 0xc3,
+            ];
+            for (column, style, accepted) in [
+                (78, 0xf0, true),
+                (79, 0xf0, true),
+                (80, 0xf0, false),
+                (80, 0, true),
+            ] {
+                body[4] = style;
+                let result = order(&mut state, row, column, 0x50, &body).unwrap();
+                if accepted {
+                    let choice = result.screen.selections()[0].choices[0];
+                    assert_eq!(
+                        choice.text_start,
+                        (usize::from(row) - 1) * 80 + usize::from(column)
+                    );
+                    assert_eq!(choice.text_length, 3);
+                    order(&mut state, row, column, 0x58, &[0, 0]).unwrap();
+                } else {
+                    assert_sense(&result, wire::BOUNDS);
+                    assert!(result.screen.selections().is_empty());
+                }
+            }
+            state.config.alternate = ScreenSize::Size27x132;
+            apply(&mut state, &[4, 0x20, 0]).unwrap();
+            assert_eq!(state.frame.geometry.cols(), 132);
+            for style in [0xf0, 0] {
+                body[4] = style;
+                let fit = order(&mut state, row, 128, 0x50, &body).unwrap();
+                assert_eq!(fit.screen.selections().len(), 1);
+                order(&mut state, row, 128, 0x58, &[0, 0]).unwrap();
+                let clipped = order(&mut state, row, 129, 0x50, &body).unwrap();
+                assert_sense(&clipped, wire::BOUNDS);
+                assert!(clipped.screen.selections().is_empty());
+            }
+        }
     }
 }

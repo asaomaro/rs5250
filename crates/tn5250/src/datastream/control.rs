@@ -373,6 +373,7 @@ pub(super) fn clear_format(
     if previous > remaining {
         ledger.remove_aux(previous - remaining)?;
     }
+    super::selection::retire(frame, ledger)?;
     frame.controls.master_mdt = false;
     frame.controls.ic = None;
     frame.controls.mc = None;
@@ -441,6 +442,7 @@ fn clear_unit(
     frame.controls.error_mode = false;
     frame.controls.error_help = false;
     super::window::clear(frame, ledger);
+    super::selection::clear(frame, ledger);
     clear_format(frame, aux, ledger)?;
     limits.screen.check(R::RawBytes, geometry.len())?;
     limits.screen.check(R::TextBytes, geometry.len())?;
