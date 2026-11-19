@@ -162,6 +162,30 @@ impl TelnetEngine {
     pub(crate) fn saw_input_boundary(&self) -> bool {
         self.input_boundary
     }
+
+    /// A paused dispatcher must account for input still owned by the parser, including a deferred ENV request.
+    #[cfg(all(feature = "client", feature = "printer"))]
+    pub(crate) fn retained_input_bytes(&self) -> usize {
+        let prefix = match self.state {
+            State::Data => 0,
+            State::Iac => 1,
+            State::Option(_) | State::Sb => 2,
+            State::SbIac => 3,
+            State::SbOption(_) => 4,
+        };
+        [
+            prefix,
+            self.record.len(),
+            self.nvt.len(),
+            self.sb.len(),
+            self.stash.len(),
+            self.pending
+                .as_ref()
+                .map_or(0, |pending| pending.plan.retained_bytes()),
+        ]
+        .into_iter()
+        .fold(0usize, usize::saturating_add)
+    }
     /// Release retained receive/auth allocations idempotently; already-owned caller batches remain caller-owned.
     pub fn close(&mut self) {
         self.closed = true;

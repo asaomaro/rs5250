@@ -353,7 +353,7 @@ pub struct Transport {
 }
 impl Transport {
     #[cfg(test)]
-    pub(super) fn test_stream(stream: tokio::io::DuplexStream) -> Self {
+    pub(crate) fn test_stream(stream: tokio::io::DuplexStream) -> Self {
         Self {
             stream: Some(Box::new(stream)),
         }

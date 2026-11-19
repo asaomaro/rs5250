@@ -15,7 +15,6 @@ use ts5250_tn5250::{
         core::{PrinterJobEnd, PrinterReady, PrinterRecordError, PrinterReply, PrinterStartup},
         job::{PrinterContent, PrinterDecodeError},
     },
-    protocol::gds::{RecordOptions, build_record},
     session::{
         auth::{AuthFuture, AuthProvider, AuthResponse, Authentication, SubstituteKind},
         client::SessionTiming,
@@ -25,37 +24,12 @@ use ts5250_tn5250::{
     },
 };
 
-const BINARY: [u8; 6] = [255, 253, 0, 255, 251, 0];
-const BINARY_REPLY: [u8; 6] = [255, 251, 0, 255, 253, 0];
+#[path = "support/printer_wire.rs"]
+mod printer_wire;
+use printer_wire::*;
+
 const DEVICE_BUSY: [u8; 4] = [0xf8, 0xf9, 0xf0, 0xf2];
-const I902: [u8; 4] = [0xc9, 0xf9, 0xf0, 0xf2];
 const I906: [u8; 4] = [0xc9, 0xf9, 0xf0, 0xf6];
-const TEST_TIMEOUT: Duration = Duration::from_secs(4);
-
-fn framed(record: &[u8]) -> Vec<u8> {
-    let mut bytes = Vec::new();
-    for &byte in record {
-        bytes.push(byte);
-        if byte == 255 {
-            bytes.push(255);
-        }
-    }
-    bytes.extend_from_slice(&[255, 239]);
-    bytes
-}
-
-fn startup(code: [u8; 4]) -> Vec<u8> {
-    let mut record = build_record(0, &[0x40; 62], RecordOptions::default()).unwrap();
-    record[4] = 0x90;
-    record[16..20].copy_from_slice(&code);
-    framed(&record)
-}
-
-fn printer_record(opcode: u8, flags: u8, bytes: &[u8]) -> Vec<u8> {
-    let mut record = build_record(opcode, bytes, RecordOptions::default()).unwrap();
-    record[7] = flags;
-    framed(&record)
-}
 
 async fn listener(security: TransportSecurity) -> (TcpListener, TransportConfig) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -71,15 +45,6 @@ async fn open(options: PrinterOptions, timing: SessionTiming) -> (PrinterConvers
         .await
         .unwrap();
     (printer, listener.accept().await.unwrap().0)
-}
-
-async fn exact(peer: &mut (impl AsyncRead + Unpin), expected: &[u8]) {
-    let mut actual = vec![0; expected.len()];
-    time::timeout(TEST_TIMEOUT, peer.read_exact(&mut actual))
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(actual, expected);
 }
 
 async fn env_response(peer: &mut (impl AsyncRead + Unpin)) -> Vec<u8> {

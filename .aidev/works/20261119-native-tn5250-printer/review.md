@@ -28,3 +28,17 @@ CHECK: ok
 FINDINGS: 0
 
 同じソケットの起動・認証・ジョブ・返信、途中受信の寿命と、異常時に再使用を拒否する通信路を確認しました。低水準で1件のジョブ返信を所有し、アプリの操作権と出力待ちのEOF監視をT4に残します。
+
+### T4 R1
+
+CHECK: findings
+FINDINGS: 1
+
+- [must] 保留を開始する同じ受信に残った未完了Telnetデータも、操作権の発行前に保留容量へ加える — 根拠: `printer/connection.rs::begin_hold` と `TelnetEngine` の未完了データ所有 [conv:-]
+
+### T4 R2
+
+CHECK: ok
+FINDINGS: 0
+
+保留開始時と各受信の、未完GDS/SB・認証計画と保留入力の所有量も上限へ照合しました。同一受信で試験し、操作権もEOJ応答も出ないことを確認しました。

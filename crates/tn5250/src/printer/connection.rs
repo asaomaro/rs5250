@@ -60,6 +60,7 @@ pub enum PrinterConnectionError {
     IncompleteWire,
     ModeInterrupted,
     Timeout,
+    HoldLimit,
     JobReplyPending,
     NoJobReply,
     Closed,
@@ -111,6 +112,46 @@ struct Active {
     incomplete_since: Option<Instant>,
     last_read_at: Instant,
     pending_reply: Option<PrinterReply>,
+}
+
+pub(super) struct HeldInput {
+    max_events: usize,
+    max_bytes: usize,
+    bytes: usize,
+}
+impl HeldInput {
+    fn charge<'a>(
+        &mut self,
+        count: usize,
+        inbound: usize,
+        retained: usize,
+        mut events: impl Iterator<Item = &'a WireEvent>,
+    ) -> Result<(), PrinterConnectionError> {
+        if count > self.max_events {
+            return Err(PrinterConnectionError::HoldLimit);
+        }
+        let bytes = self
+            .bytes
+            .checked_add(inbound)
+            .ok_or(PrinterConnectionError::HoldLimit)?;
+        self.bytes = events
+            .try_fold(bytes, |total, event| {
+                let body = match event {
+                    WireEvent::Send(body) | WireEvent::Record(body) | WireEvent::NvtText(body) => {
+                        body.as_slice().len()
+                    }
+                    WireEvent::RecordMode(_) | WireEvent::AuthRequest { .. } => 0,
+                };
+                total.checked_add(size_of::<WireEvent>())?.checked_add(body)
+            })
+            .filter(|bytes| {
+                bytes
+                    .checked_add(retained)
+                    .is_some_and(|total| total <= self.max_bytes)
+            })
+            .ok_or(PrinterConnectionError::HoldLimit)?;
+        Ok(())
+    }
 }
 
 impl PrinterConversation {
@@ -175,6 +216,14 @@ impl PrinterConversation {
         self.active.is_none()
     }
 
+    #[cfg(test)]
+    pub(super) fn use_test_stream(&mut self, stream: tokio::io::DuplexStream) {
+        self.active
+            .as_mut()
+            .expect("open test conversation")
+            .transport = Transport::test_stream(stream);
+    }
+
     /// Advance until a startup or job notice. Cancelling an admitted call ends the conversation.
     pub async fn receive(&mut self) -> Result<PrinterNotice, PrinterConnectionError> {
         let active = self.active.as_ref().ok_or(PrinterConnectionError::Closed)?;
@@ -211,6 +260,39 @@ impl PrinterConversation {
         }
         Ok(())
     }
+
+    pub(super) fn begin_hold(
+        &self,
+        max_events: usize,
+        max_bytes: usize,
+    ) -> Result<HeldInput, PrinterConnectionError> {
+        let active = self.active.as_ref().ok_or(PrinterConnectionError::Closed)?;
+        let mut held = HeldInput {
+            max_events,
+            max_bytes,
+            bytes: 0,
+        };
+        held.charge(
+            active.events.len(),
+            0,
+            active.wire.retained_input_bytes(),
+            active.events.iter(),
+        )?;
+        Ok(held)
+    }
+
+    /// Ingest without dispatching anything after the awaiting job. Cancelling an idle read keeps the queue.
+    pub(super) async fn observe_hold(
+        &mut self,
+        held: &mut HeldInput,
+        deadline: Instant,
+    ) -> Result<(), PrinterConnectionError> {
+        let active = self.active.as_mut().ok_or(PrinterConnectionError::Closed)?;
+        let deadline = active
+            .read_deadline(self.timing)
+            .map_or(deadline, |earlier| earlier.min(deadline));
+        active.read_wire(Some(deadline), Some(held)).await
+    }
 }
 
 fn before(deadline: Instant) -> Result<(), PrinterConnectionError> {
@@ -239,7 +321,11 @@ impl Active {
         }
     }
 
-    async fn read_wire(&mut self, deadline: Option<Instant>) -> Result<(), PrinterConnectionError> {
+    async fn read_wire(
+        &mut self,
+        deadline: Option<Instant>,
+        held: Option<&mut HeldInput>,
+    ) -> Result<(), PrinterConnectionError> {
         let mut bytes = [0; READ_BYTES];
         let capacity = READ_BYTES.min(self.wire_limits.max_input_bytes);
         let read = self.transport.read(&mut bytes[..capacity]);
@@ -267,7 +353,20 @@ impl Active {
             .wire
             .feed(&bytes[..size])
             .map_err(|_| PrinterConnectionError::Wire)?;
-        self.events = events.into();
+        if let Some(held) = held {
+            let count = self
+                .events
+                .len()
+                .checked_add(events.len())
+                .ok_or(PrinterConnectionError::HoldLimit)?;
+            held.charge(count, size, self.wire.retained_input_bytes(), events.iter())?;
+            self.events
+                .try_reserve_exact(events.len())
+                .map_err(|_| PrinterConnectionError::HoldLimit)?;
+            self.events.extend(events);
+        } else {
+            self.events = events.into();
+        }
         self.record_partial_wire();
         Ok(())
     }
@@ -292,7 +391,7 @@ impl Active {
         loop {
             let prior = self.read_deadline(timing);
             if self.events.is_empty() {
-                self.read_wire(prior).await?;
+                self.read_wire(prior, None).await?;
             }
             let work = Instant::now() + timing.work;
             let deadline = prior.map_or(work, |prior| prior.min(work));

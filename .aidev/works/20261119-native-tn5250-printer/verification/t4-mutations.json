@@ -1,0 +1,1 @@
+{"runs": [{"change": "ignore_connection_affinity", "case": "a_token_from_another_connection_cannot_resolve_the_same_local_job_number", "exit": 101, "detected": true}, {"change": "lose_started_write_on_abort", "case": "cancelling_after_partial_output_reply_keeps_accepted_decision_and_publishes_closed", "exit": 101, "detected": true}], "restored": true, "restored_passed": 235}

@@ -27,6 +27,14 @@ impl fmt::Debug for EnvPlan {
     }
 }
 impl EnvPlan {
+    /// Count the owned request spans as well as their source bytes while dispatcher effects are paused.
+    #[cfg(all(feature = "client", feature = "printer"))]
+    pub(super) fn retained_bytes(&self) -> usize {
+        self.bytes
+            .len()
+            .saturating_add(self.requests.len().saturating_mul(size_of::<Request>()))
+    }
+
     /// OPT=39/SEND=1を含むSB payloadを受理し、rangeだけを確保する。
     pub fn new(bytes: Vec<u8>, limits: &WireLimits) -> Result<Self, WireError> {
         limits.check(Resource::SubnegotiationBytes, bytes.len())?;
