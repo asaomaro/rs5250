@@ -1,0 +1,381 @@
+{
+  "source": {
+    "inner_jar_sha256": "0db33353452885e019718f5535fe58ba3030a1e3dc65755fd1ccedc56b3b07e6",
+    "paths": [
+      "DS5250.processCommand + PS/DS endOfRecord",
+      "ENPTUI5250.processWSFOrder + mergeGridBuffer"
+    ],
+    "ibm_i_connection": false
+  },
+  "grid_plane_values": [
+    "rows",
+    "cols",
+    "nonzero",
+    "java_array_hash32"
+  ],
+  "repeat_runs_matched": true,
+  "different_style_same_grid_plane": {
+    "minor_color": 4,
+    "minor_line_style": 8,
+    "checks_matched": true
+  },
+  "lifetime": [
+    {
+      "ccsid": 37,
+      "model": 2,
+      "dbcs": false,
+      "enptui": true,
+      "drawn": [
+        24,
+        80,
+        0,
+        0
+      ],
+      "clear_unit": [
+        24,
+        80,
+        0,
+        0
+      ],
+      "clear_rect": [
+        24,
+        80,
+        0,
+        0
+      ],
+      "remove_gui": [
+        24,
+        80,
+        0,
+        0
+      ],
+      "alternate": [
+        24,
+        80,
+        0,
+        0
+      ],
+      "revert": [
+        24,
+        80,
+        0,
+        0
+      ],
+      "direct_drawn": [
+        24,
+        80,
+        95,
+        850760577
+      ],
+      "direct_clear": [
+        24,
+        80,
+        85,
+        1213470217
+      ]
+    },
+    {
+      "ccsid": 37,
+      "model": 5,
+      "dbcs": false,
+      "enptui": true,
+      "drawn": [
+        24,
+        80,
+        0,
+        0
+      ],
+      "clear_unit": [
+        24,
+        80,
+        0,
+        0
+      ],
+      "clear_rect": [
+        24,
+        80,
+        0,
+        0
+      ],
+      "remove_gui": [
+        24,
+        80,
+        0,
+        0
+      ],
+      "alternate": [
+        27,
+        132,
+        0,
+        0
+      ],
+      "revert": [
+        24,
+        80,
+        0,
+        0
+      ],
+      "direct_drawn": [
+        24,
+        80,
+        95,
+        -1737896447
+      ],
+      "direct_clear": [
+        24,
+        80,
+        85,
+        100033673
+      ]
+    },
+    {
+      "ccsid": 939,
+      "model": 2,
+      "dbcs": true,
+      "enptui": true,
+      "drawn": [
+        24,
+        80,
+        95,
+        850760577
+      ],
+      "clear_unit": [
+        24,
+        80,
+        95,
+        850760577
+      ],
+      "clear_rect": [
+        24,
+        80,
+        85,
+        1213470217
+      ],
+      "remove_gui": [
+        24,
+        80,
+        85,
+        1213470217
+      ],
+      "alternate": [
+        24,
+        80,
+        85,
+        1213470217
+      ],
+      "revert": [
+        24,
+        80,
+        85,
+        1213470217
+      ],
+      "direct_drawn": [
+        24,
+        80,
+        95,
+        850760577
+      ],
+      "direct_clear": [
+        24,
+        80,
+        85,
+        1213470217
+      ]
+    },
+    {
+      "ccsid": 939,
+      "model": 5,
+      "dbcs": true,
+      "enptui": true,
+      "drawn": [
+        24,
+        80,
+        95,
+        -1737896447
+      ],
+      "clear_unit": [
+        24,
+        80,
+        95,
+        -1737896447
+      ],
+      "clear_rect": [
+        24,
+        80,
+        85,
+        100033673
+      ],
+      "remove_gui": [
+        24,
+        80,
+        85,
+        100033673
+      ],
+      "alternate": [
+        27,
+        132,
+        0,
+        -151549311
+      ],
+      "revert": [
+        24,
+        80,
+        0,
+        -151549311
+      ],
+      "direct_drawn": [
+        24,
+        80,
+        95,
+        -1737896447
+      ],
+      "direct_clear": [
+        24,
+        80,
+        85,
+        100033673
+      ]
+    }
+  ],
+  "flag_values": [
+    "scenario",
+    "before",
+    "after",
+    "after_same_size_clear_unit"
+  ],
+  "flags": [
+    [
+      "scalar_clear_buffer",
+      [
+        24,
+        80,
+        95,
+        850760577
+      ],
+      [
+        24,
+        80,
+        0,
+        -516943871
+      ],
+      [
+        24,
+        80,
+        0,
+        -516943871
+      ]
+    ],
+    [
+      "scalar_clear_buffer_and_plane",
+      [
+        24,
+        80,
+        95,
+        850760577
+      ],
+      [
+        24,
+        80,
+        0,
+        -516943871
+      ],
+      [
+        24,
+        80,
+        0,
+        -516943871
+      ]
+    ],
+    [
+      "minor_erase_box",
+      [
+        24,
+        80,
+        95,
+        850760577
+      ],
+      [
+        24,
+        80,
+        0,
+        -516943871
+      ],
+      [
+        24,
+        80,
+        0,
+        -516943871
+      ]
+    ],
+    [
+      "after_buffer_clear",
+      [
+        24,
+        80,
+        95,
+        850760577
+      ],
+      [
+        24,
+        80,
+        0,
+        -516943871
+      ],
+      [
+        24,
+        80,
+        0,
+        -516943871
+      ]
+    ],
+    [
+      "clear_rect",
+      [
+        24,
+        80,
+        95,
+        850760577
+      ],
+      [
+        24,
+        80,
+        85,
+        1213470217
+      ],
+      [
+        24,
+        80,
+        85,
+        1213470217
+      ]
+    ]
+  ],
+  "adjacent_erase": {
+    "variants": [
+      "both source owners",
+      "erased near source only",
+      "both sources erased"
+    ],
+    "repeat_runs_matched": true,
+    "observations": [
+      [
+        24,
+        80,
+        1,
+        961691005
+      ],
+      [
+        24,
+        80,
+        1,
+        961691005
+      ],
+      [
+        24,
+        80,
+        0,
+        -516943871
+      ]
+    ]
+  }
+}
