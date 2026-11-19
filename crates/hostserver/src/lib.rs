@@ -11,6 +11,7 @@ pub mod numeric;
 pub mod portmap;
 pub mod program;
 pub mod secret;
+pub mod spool;
 pub mod wire;
 
 #[cfg(feature = "client")]

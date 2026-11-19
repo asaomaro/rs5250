@@ -16,9 +16,9 @@ use tokio::{
 };
 
 const HANDLE: [u8; 4] = [0x00, 0xff, 0x55, 0xaa];
-const API_OK: [u8; 8] = [0; 8];
+pub(super) const API_OK: [u8; 8] = [0; 8];
 
-fn ebcdic(text: &str, size: usize) -> Vec<u8> {
+pub(super) fn ebcdic(text: &str, size: usize) -> Vec<u8> {
     let mut out = vec![0x40; size];
     StrictCodec::new(37)
         .unwrap()
@@ -39,7 +39,13 @@ fn data(total: i32, status: u8, first: i32, returned: i32) -> [u8; 80] {
     data_with_width(total, status, first, returned, qgy::OBJECT_LEN as i32)
 }
 
-fn data_with_width(total: i32, status: u8, first: i32, returned: i32, width: i32) -> [u8; 80] {
+pub(super) fn data_with_width(
+    total: i32,
+    status: u8,
+    first: i32,
+    returned: i32,
+    width: i32,
+) -> [u8; 80] {
     let mut output = [0; 80];
     output[..4].copy_from_slice(&total.to_be_bytes());
     output[4..8].copy_from_slice(&returned.to_be_bytes());
@@ -60,7 +66,11 @@ fn row(name: &str) -> Vec<u8> {
     result
 }
 
-async fn request(peer: &mut TcpStream, name: &str, correlation: u32) -> Vec<(u16, usize, Vec<u8>)> {
+pub(super) async fn request(
+    peer: &mut TcpStream,
+    name: &str,
+    correlation: u32,
+) -> Vec<(u16, usize, Vec<u8>)> {
     let mut header = [0; 20];
     tokio::time::timeout(Duration::from_secs(3), peer.read_exact(&mut header))
         .await
@@ -94,7 +104,7 @@ async fn request(peer: &mut TcpStream, name: &str, correlation: u32) -> Vec<(u16
     records
 }
 
-async fn reply(peer: &mut TcpStream, correlation: u32, rc: u16, bodies: &[&[u8]]) {
+pub(super) async fn reply(peer: &mut TcpStream, correlation: u32, rc: u16, bodies: &[&[u8]]) {
     let fields = HeaderFields {
         attributes: 0,
         server_id: 0xe008,
@@ -158,7 +168,7 @@ async fn get(peer: &mut TcpStream, correlation: u32, first: i32, count: i32) {
     get_with_width(peer, correlation, first, count, qgy::OBJECT_LEN).await;
 }
 
-async fn get_with_width(
+pub(super) async fn get_with_width(
     peer: &mut TcpStream,
     correlation: u32,
     first: i32,
@@ -177,7 +187,7 @@ async fn get_with_width(
     assert_eq!(args[6], (33, 8, vec![]));
 }
 
-async fn close(peer: &mut TcpStream, correlation: u32, api: &[u8]) {
+pub(super) async fn close(peer: &mut TcpStream, correlation: u32, api: &[u8]) {
     let args = request(peer, "QGYCLST", correlation).await;
     assert_eq!(args, [(11, 4, HANDLE.to_vec()), (33, 8, vec![])]);
     reply(peer, correlation, 0, &[api]).await;

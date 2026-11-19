@@ -6,11 +6,12 @@
 
 ## タスク
 
-- [ ] T1: スプールの完全修飾IDと型付きQGY一覧を追加する
+- [x] T1: スプールの完全修飾IDと型付きQGY一覧を追加する
       対象: crates/hostserver/src/spool/mod.rs、lists/wire/spool.rs、client/command/lists.rs、lib.rs、既存QGYの合成対向。D1・F1〜F2
       依存: なし
       AC: AC1, AC4, AC5
       検証: OSPF0100 92バイトと既知文字列、OSPL0300 136バイト、全8項目の日時・数値・名前、不正行の非採用、空と複数ページ・閉鎖、両OSの公開入口
+      結果: Linux／Windowsネイティブ各900件、失敗・無視0、追加5件。独立点検指摘0件。
 - [ ] T2: NetPrintのwireと認証済みPrint接続の初期交渉を実装する
       対象: crates/hostserver/src/spool/print_wire.rs、client/connection.rs、client/print.rs、client/mod.rs、固定TCP対向。D2・F3・F5
       依存: T1

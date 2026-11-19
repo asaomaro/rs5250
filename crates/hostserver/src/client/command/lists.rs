@@ -7,6 +7,7 @@ use super::{
 use crate::lists::{
     JobEntry, JobQuery, ListOptions, ObjectEntry, ObjectQuery, UserEntry, UserQuery, wire as qgy,
 };
+use crate::spool::{SpoolEntry, SpoolQuery};
 use std::{fmt, time::Duration};
 use ts5250_ebcdic::strict::StrictCodec;
 
@@ -228,6 +229,21 @@ impl CommandClient {
                 qgy::job(codec, row, Some(&anchor))
             })
             .await
+    }
+
+    /// Read QGY spool rows through the existing page and close lifecycle.
+    pub async fn list_spooled_files(
+        &mut self,
+        query: SpoolQuery,
+        options: ListOptions,
+    ) -> ListResult<SpoolEntry> {
+        self.query_list(
+            options,
+            qgy::spool::SPOOL_LEN,
+            |codec| qgy::spool::open(codec, &query),
+            qgy::spool::entry,
+        )
+        .await
     }
 
     async fn query_list<T>(
@@ -562,5 +578,7 @@ fn input_failure(error: ProgramError) -> ListFailure {
     ListFailure::operation(OperationError::Input(error))
 }
 
+#[cfg(test)]
+mod spool_tests;
 #[cfg(test)]
 mod tests;

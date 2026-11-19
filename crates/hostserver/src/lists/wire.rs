@@ -1,4 +1,5 @@
 //! QGY fixed requests and responses from ACS ListUtilities / ObjectList (lists research F1–F3, F8).
+pub(crate) mod spool;
 use super::{
     JobEntry, JobFilter, JobInformation, JobNumber, JobStatus, JobType, Membership, NameSelection,
     ObjectEntry, ObjectLibraries, ObjectQuery, ProfileKind, UserEntry, UserQuery, UserSelection,
