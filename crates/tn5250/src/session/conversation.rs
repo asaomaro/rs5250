@@ -411,11 +411,17 @@ impl State {
         }
         ensure_deadline(deadline)?;
         let received = self.publish(Some(display))?;
+        let next_version = received
+            .display
+            .as_ref()
+            .and_then(|display| display.version.clone())
+            .ok_or(ConversationError::ModeInterrupted)?;
         Ok(InteractionResult::Applied {
             received,
             receipt: InteractionReceipt {
                 outcome,
                 aid: receipt,
+                next_version,
             },
         })
     }

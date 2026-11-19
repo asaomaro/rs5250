@@ -4369,6 +4369,8 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tokio",
+ "ts5250-hostserver",
+ "ts5250-tn5250",
  "zeroize",
 ]
 

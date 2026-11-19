@@ -1,0 +1,26 @@
+# TN5250表示セッション
+
+`ts5250-tn5250` の `client` featureでRustアプリから表示端末へ接続できます。`TransportConfig::prepare` で接続先・平文またはTLS・期限を指定し、`DisplaySession::connect` に `DisplayOptions` と `SessionTiming` を渡します。TLSは指定した信頼設定と接続名を検証します。
+
+`subscribe()` の `latest()` と `changed()` は最新の画面、状態、終端を返します。描画や入力欄の参照にはマスク済みの画面を使い、その画面に付属する `DisplayVersion` と `Interaction` を `submit()` に渡します。受理された操作を同じ表示上で続ける際は `InteractionReceipt::next_version` を使えます。別表示に進んだ操作は古い世代として拒否されます。AIDの `Flushed` はローカル送信の確認です。ホストでの処理は後続の表示や終端から確認します。
+
+## ネイティブ検証
+
+```sh
+cargo build -p ts5250-tn5250 --features client --examples --offline --locked
+cargo test -p ts5250-tn5250 --features client --all-targets --offline --locked
+cargo build -p ts5250-server --example display_session_probe --offline --locked
+/usr/bin/env PATH=/no-node-runtime target/debug/examples/display_session_probe --self-check
+/usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_tn5250_session_live.py
+```
+
+Windowsでは同じCargoコマンドをWindowsのツールチェーンで実行し、`target/debug/examples/display_session_probe.exe` をWindows版Pythonから起動します。
+
+実機確認は、許可された平文の検証先を環境プロバイダーから渡して明示的に実行します。既定の接頭辞は `VERIFY` です。匿名シナリオは `VERIFY_HOST` だけを使用し、認証シナリオは `VERIFY_USER` と `VERIFY_PASSWORD` も使用します。ポートの既定は23です。
+
+```sh
+python3 -I scripts/tn5250-session-live.py --binary target/debug/examples/display_session_probe --scenario anonymous --repeat 2
+python3 -I scripts/tn5250-session-live.py --binary target/debug/examples/display_session_probe --scenario seeded_signon --password-level 3 --repeat 1
+```
+
+`anonymous` は標準の英語サインオン欄を表示して閉じます。`seeded_signon` は接続先のパスワードレベルを明示し、その接続のチャレンジから代替パスワードを計算します。メインメニューを確認し、同じ接続のコマンド欄から `SIGNOFF` を送ります。`manual_signon` は画面からのサインオンを受け付けるホスト向けです。PUB400の実測では起動時の代替パスワード方式を使います。指定した回数の途中で失敗した場合はそこで停止します。結果は固定の状態と真偽値で記録します。TLSはローカルの合成対向試験で検証します。

@@ -30,7 +30,7 @@ def _units(value):
     return [int.from_bytes(raw[i:i + 2], "little") for i in range(0, len(raw), 2)]
 
 
-def _native_binary(path):
+def native_binary(path):
     """A native controller must own the native process, not a WSL interoperability relay."""
     path = path.resolve(strict=True)
     with path.open("rb") as file:
@@ -100,7 +100,7 @@ def build_request(options, environment, selected_ports, control_factor=False, mi
                     raise ValueError()
                 value[field_name] = _units(factor)
                 sensitive.append(factor)
-        binary = _native_binary(options.binary)
+        binary = native_binary(options.binary)
         for text in json.JSONEncoder(ensure_ascii=True, separators=(",", ":")).iterencode(value):
             part = text.encode("ascii")
             if len(payload) + len(part) > INPUT_LIMIT:

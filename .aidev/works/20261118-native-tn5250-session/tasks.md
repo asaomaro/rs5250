@@ -34,7 +34,7 @@
       対象: `crates/tn5250/src/session/` の公開入口、`lib.rs`、`crates/tn5250/tests/` の合成接続 — architecture「実行と公開の境界」
       依存: T5
       AC: AC2, AC3, AC4, AC5
-- [ ] T7: LinuxとWindowsネイティブでRust版の表示・標準入力・終了を確認し、次の入口向けの操作を文書化する
-      対象: `crates/tn5250/examples/` の検証入口、`scripts/` の実行・試験、`docs/reference/` の表示セッション手順 — research F7〜F9、design「受け入れ基準との対応」
+- [x] T7: LinuxとWindowsネイティブでRust版の表示・標準入力・終了を確認し、次の入口向けの操作を文書化する
+      対象: `crates/server/examples/display_session_probe.rs` の検証入口、`scripts/` の実行・試験、`docs/reference/` の表示セッション手順 — research F7〜F9、design「受け入れ基準との対応」
       依存: T6
       AC: AC1, AC2, AC3, AC4, AC5

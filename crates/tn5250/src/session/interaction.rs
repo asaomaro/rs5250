@@ -69,6 +69,8 @@ impl AidCompletion {
 pub struct InteractionReceipt {
     pub outcome: Option<InputOutcome>,
     pub aid: AidReceipt,
+    /// Continue a sequence using exactly the publication produced by this action.
+    pub next_version: DisplayVersion,
 }
 
 pub(super) struct PendingAid {

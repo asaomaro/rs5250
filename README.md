@@ -26,6 +26,7 @@ cargo fmt --all -- --check
 cargo build --workspace --locked
 cargo build -p ts5250-scs -p ts5250-tn5250 -p ts5250-hostserver --examples --locked
 cargo build -p ts5250-hostserver --features client --examples --locked
+cargo build -p ts5250-server --example display_session_probe --locked
 cargo test --workspace --all-targets --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 python3 scripts/native-smoke.py
@@ -40,6 +41,7 @@ WindowsはWindows用に別ビルドします。
 cargo build --workspace --locked
 cargo build -p ts5250-scs -p ts5250-tn5250 -p ts5250-hostserver --examples --locked
 cargo build -p ts5250-hostserver --features client --examples --locked
+cargo build -p ts5250-server --example display_session_probe --locked
 cargo test --workspace --all-targets --locked
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows-smoke-checks.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows-smoke.ps1 -BinaryRoot .\target\debug
@@ -56,7 +58,7 @@ smokeは子プロセスをNode無しPATHで実行します。空の基盤画面�
 | base | SQLのUTF8 byte offset、String要約、immutableログcontextと共有sink、識別子/CSV/文字幅/診断 | [baseの境界](docs/reference/base-support-compatibility.md) |
 | ebcdic | raw wire codecとString保存API、ISO8859-1の819、独立したIBM932/943数値表 | [文字コード](docs/reference/ebcdic-compatibility.md) |
 | scs | String本文/HTML、char印字、意味文字対応raw、物理印字履歴/分数罫線、UTF8 byte予算 | [SCSの仕様とnative検査](docs/reference/scs-compatibility.md) |
-| tn5250 | Telnet/GDS、特殊装置名、startup/NVT、ENV/認証待機、owned event。checked画面/欄、秘匿snapshot、FFT参照/検索、静的文字規則/host byte検算、GDS表示命令・message継続・DBCS/Unicode・native保存/復元 | [wireの境界](docs/reference/tn5250-wire-compatibility.md) / [native画面の境界](docs/reference/native-screen-model.md) / [表示datastreamとRAM検証probe](docs/reference/native-display-datastream.md) |
+| tn5250 | Telnet/GDS、特殊装置名、startup/NVT、ENV/認証待機、owned event。checked画面/欄、秘匿snapshot、FFT参照/検索、静的文字規則/host byte検算、GDS表示命令・message継続・DBCS/Unicode・native保存/復元、任意clientのTCP/TLS表示セッション | [wireの境界](docs/reference/tn5250-wire-compatibility.md) / [native画面の境界](docs/reference/native-screen-model.md) / [表示datastreamとRAM検証probe](docs/reference/native-display-datastream.md) / [表示セッションと検証手順](docs/reference/native-tn5250-session.md) |
 | hostserver | pure認証・program値/wire/PCML、任意clientの認証付き接続・同会話command/program/service・定義/CL/queue・検証harness | [pure認証](docs/reference/native-hostserver-auth-core.md) / [native client](docs/reference/native-hostserver-client.md) / [Program](docs/reference/native-hostserver-program.md) / [Databaseと検証手順](docs/reference/native-hostserver-database.md) |
 
 通常のCargo試験はNode・原版・ACSを起動しません。SCSの合成4ケース85操作はLinux GTK/WebKitの専用XvfbとWindows WebView2で確認済みです。これはOS印刷やアプリへのスプール結線の完了ではありません。初期native整理の検証は [当時の記録](.aidev/works/20261115-native-fresh-install/task-results.md)、現在の表示層の境界は [native datastream](docs/reference/native-display-datastream.md) を参照してください。
@@ -65,7 +67,9 @@ smokeは子プロセスをNode無しPATHで実行します。空の基盤画面�
 
 ```sh
 cargo build -p ts5250-hostserver --features client --examples --locked
+cargo build -p ts5250-server --example display_session_probe --locked
 cargo test -p ts5250-hostserver --features client --all-targets --locked
+cargo test -p ts5250-tn5250 --features client --all-targets --locked
 /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_program_probe --self-check
 python3 -I scripts/tests/test_hostserver_program_live.py
 /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_database_probe --self-check

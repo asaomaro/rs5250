@@ -64,3 +64,17 @@ CHECK: ok
 FINDINGS: 0
 
 途中受信、開始、待機AIDの最も早い期限を、通信を読み込む選択と入力処理の両方で共有します。途中送信を制御したテストで、閉鎖と終了結果がその期限内に発行されることを再確認しました。
+
+### T7 R1
+
+CHECK: findings
+FINDINGS: 1
+
+- [must] 資格情報の入力前に両欄のauto-enterを拒否する。最後の入力で発生するAIDを事後確認だけでは防げない — 根拠: `display_session_probe.rs::signon_fields`、`datastream/input/navigation.rs` [conv:-]
+
+### T7 R2
+
+CHECK: ok
+FINDINGS: 0
+
+資格情報を扱う前に両欄を検査し、個々の編集でもauto-enterを拒否します。合成フォームで両欄を個別に変え、検査追加前の失敗と追加後の通過を確認しました。同じ形の画面が観測されただけで認証拒否と判定する点も追加調査で見直しました。
