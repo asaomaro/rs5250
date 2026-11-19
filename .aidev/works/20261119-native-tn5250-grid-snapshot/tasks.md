@@ -21,8 +21,8 @@
       依存: T2
       AC: AC1, AC2, AC4
       検証: 両末尾、明示空と標準、同寸・異寸、部分可視面外を保持、跨る既存flat、長さ・順・重複・範囲・予算
-- [ ] T4: メッセージ行の退避と解除で可視辺を保持する
-      対象: `crates/tn5250/src/datastream/{control,apply,transaction,frame}.rs` とメッセージ・グリッド試験
+- [x] T4: メッセージ行の退避と解除で可視辺を保持する
+      対象: `crates/tn5250/src/datastream/{control,transaction,frame}.rs`、`datastream/{grid/tests.rs,saved/grid.rs}`、`crates/tn5250/src/screen/grid.rs`
       依存: T2, T3
       AC: AC2, AC3, AC4
       検証: WECの状態、同一レコード先行WTD、内部のネット復帰、元の範囲だけ変更し次のホスト入力で再合成

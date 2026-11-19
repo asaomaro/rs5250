@@ -44,6 +44,21 @@ impl GridCell {
         self.0.iter().all(Option::is_none)
     }
 
+    /// Select the strokes presented in a region while retaining their original owner.
+    pub(crate) fn select_visible(
+        mut self,
+        owner: usize,
+        geometry: Geometry,
+        includes: impl Fn(usize) -> bool,
+    ) -> Self {
+        for direction in GridDirection::ALL {
+            if !includes(direction.displayed_at(owner, geometry)) {
+                self.0[direction as usize] = None;
+            }
+        }
+        self
+    }
+
     pub(crate) fn with_stroke(
         mut self,
         direction: GridDirection,

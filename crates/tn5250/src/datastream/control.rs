@@ -12,6 +12,7 @@ use super::{
 use crate::{
     screen::{
         attributes::DisplayAttribute, error::ScreenResource as R, field::Ffw, geometry::Geometry,
+        grid::GridCell,
     },
     terminal_type::ScreenSize,
 };
@@ -66,14 +67,55 @@ impl ErrorText {
         ]
     }
 }
-/// Only the actual message subset is saved: physical columns, home and the old pending read kind.
+/// WEC saves one physical span and the edges presented there, with the old home and pending read.
 pub(super) struct SavedMessage {
     pub(super) position: usize,
     pub(super) cells: Box<[PhysicalCell]>,
+    grid: Box<[(usize, GridCell)]>,
     home: usize,
     pending_read: u8,
 }
 impl SavedMessage {
+    fn capture(
+        frame: &Frame,
+        position: usize,
+        pending_read: u8,
+        limits: &DisplayLimits,
+        ledger: &mut Ledger,
+    ) -> Result<Self, DisplayError> {
+        let cols = frame.geometry.cols();
+        let end = position + cols;
+        // Only the previous row and preceding column can own an edge displayed in this span.
+        let first_owner = position.saturating_sub(cols);
+        let visible = frame.visible_grid();
+        let owners = visible.get(first_owner..end).unwrap_or_default();
+        ledger.screen.charge(
+            R::Work,
+            limits.screen.checked_product(R::Work, owners.len(), 8)?,
+        )?;
+        let entries = owners.iter().enumerate().filter_map(|(offset, cell)| {
+            let owner = first_owner + offset;
+            let cell = cell.select_visible(owner, frame.geometry, |target| {
+                (position..end).contains(&target)
+            });
+            (!cell.is_empty()).then_some((owner, cell))
+        });
+        let grid_cells = entries.clone().count();
+        let bytes = Self::storage_bytes(limits, D::RetainedBytes, cols, grid_cells)?;
+        ledger.add_aux(bytes, frame.physical_len(), frame.fields.len())?;
+        ledger.reserve(bytes)?;
+        ledger.screen.charge(R::Work, cols)?;
+        let mut grid = Vec::with_capacity(grid_cells);
+        grid.extend(entries);
+        Ok(Self {
+            position,
+            cells: frame.cells[position..end].into(),
+            grid: grid.into_boxed_slice(),
+            home: frame.controls.home,
+            pending_read,
+        })
+    }
+
     /// Message arrays are independently cloned for ack rollback; scalar headers live inside DisplayState.
     pub(super) fn scratch(
         &self,
@@ -81,23 +123,33 @@ impl SavedMessage {
         ledger: &mut Ledger,
     ) -> Result<Self, DisplayError> {
         let bytes =
-            limits.checked_product(D::WorkingBytes, self.cells.len(), size_of::<PhysicalCell>())?;
+            Self::storage_bytes(limits, D::WorkingBytes, self.cells.len(), self.grid.len())?;
         ledger.reserve(bytes)?;
-        ledger.screen.charge(R::Work, self.cells.len())?;
+        ledger
+            .screen
+            .charge(R::Work, self.cells.len() + self.grid.len())?;
         Ok(Self {
             position: self.position,
             cells: self.cells.to_vec().into_boxed_slice(),
+            grid: self.grid.clone(),
             home: self.home,
             pending_read: self.pending_read,
         })
     }
     /// Logical ownership excludes allocator overhead and is counted once per retained message.
     pub(super) fn bytes(&self, limits: &DisplayLimits) -> Result<usize, DisplayError> {
-        limits.checked_product(
-            D::RetainedBytes,
-            self.cells.len(),
-            size_of::<PhysicalCell>(),
-        )
+        Self::storage_bytes(limits, D::RetainedBytes, self.cells.len(), self.grid.len())
+    }
+
+    fn storage_bytes(
+        limits: &DisplayLimits,
+        resource: D,
+        cells: usize,
+        grid: usize,
+    ) -> Result<usize, DisplayError> {
+        let cells = limits.checked_product(resource, cells, size_of::<PhysicalCell>())?;
+        let grid = limits.checked_product(resource, grid, size_of::<(usize, GridCell)>())?;
+        limits.checked_add(resource, cells, grid)
     }
 }
 /// FFW and physical MDT bits can differ after overwrites/reuse; reset follows physical truth.
@@ -334,7 +386,6 @@ pub(super) fn acknowledge(
     effects: &mut Effects,
 ) -> Result<(), DisplayError> {
     let saved = message.as_ref().ok_or(DisplayError::NotAwaitingMessage)?;
-    frame.require_snapshot_without_grid()?;
     let end = saved
         .position
         .checked_add(saved.cells.len())
@@ -344,6 +395,7 @@ pub(super) fn acknowledge(
     }
     ledger.screen.charge(R::Work, saved.cells.len())?;
     frame.cells[saved.position..end].copy_from_slice(&saved.cells);
+    frame.restore_grid_region(saved.position..end, &saved.grid, limits, ledger)?;
     frame.controls.error_mode = false;
     frame.controls.error_help = false;
     frame.controls.home = saved.home;
@@ -545,7 +597,6 @@ fn write_error(
         ledger,
         effects,
     } = context;
-    frame.require_snapshot_without_grid()?;
     super::input::sysreq::restore(frame, aux, true, false, limits, ledger, config.ccsid)?;
     if aux.message.is_some() {
         return Err(DisplayError::UnsupportedFeature(
@@ -583,20 +634,12 @@ fn write_error(
     write::init_keyboard(frame);
     frame.controls.write_address = start;
     frame.controls.row1_col0 = false;
-    let bytes = limits.checked_product(D::WorkingBytes, cols, size_of::<PhysicalCell>())?;
-    ledger.add_aux(bytes, frame.physical_len(), frame.fields.len())?;
-    ledger.reserve(bytes)?;
-    ledger.screen.charge(R::Work, cols)?;
-    let saved = SavedMessage {
-        position: start,
-        cells: frame.cells[start..start + cols].to_vec().into_boxed_slice(),
-        home: frame.controls.home,
-        pending_read: saved_read,
-    };
+    let saved = SavedMessage::capture(frame, start, saved_read, limits, ledger)?;
     if end < start || end > frame.cells.len() {
         return Err(DisplayError::InvalidAddress { offset });
     }
     ledger.screen.charge(R::Work, end - start)?;
+    frame.erase_grid_view(limits, ledger, |target| (start..end).contains(&target))?;
     for cell in &mut frame.cells[start..end] {
         let unicode = cell.unicode;
         *cell = blank();

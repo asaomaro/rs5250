@@ -9,7 +9,7 @@ use crate::screen::{
     attributes::DisplayAttribute,
     field::FieldSpec,
     geometry::Geometry,
-    grid::{GridCell, GridPlane},
+    grid::{GridCell, GridDirection, GridPlane},
     model::NavigationState,
 };
 
@@ -254,7 +254,47 @@ impl Frame {
         Ok(())
     }
 
-    /// Partial and full snapshots predate the grid plane (grid design D6).
+    /// Acknowledging WEC replaces only the saved presentation interval (grid snapshot D5).
+    pub(super) fn restore_grid_region(
+        &mut self,
+        range: std::ops::Range<usize>,
+        saved: &[(usize, GridCell)],
+        limits: &DisplayLimits,
+        ledger: &mut Ledger,
+    ) -> Result<(), DisplayError> {
+        use crate::screen::error::ScreenResource::Work;
+
+        self.erase_grid_view(limits, ledger, |position| range.contains(&position))?;
+        if saved.is_empty() {
+            return Ok(());
+        }
+        let work = limits.screen.checked_product(Work, saved.len(), 4)?;
+        ledger.screen.charge(Work, work)?;
+        if self.visible_grid().is_empty() {
+            let len = self.geometry.len();
+            let bytes = limits.checked_product(D::WorkingBytes, len, size_of::<GridCell>())?;
+            let total = limits.checked_add(D::RetainedBytes, self.grid_bytes(), bytes)?;
+            ledger.check_retained_with_grid(self.physical_len(), self.fields.len(), total)?;
+            ledger.reserve(bytes)?;
+            ledger.screen.charge(Work, len)?;
+            self.visible_grid = Some(GridPlane::new(len));
+        }
+        let visible = self
+            .visible_grid
+            .as_mut()
+            .ok_or(DisplayError::InvalidFrame)?;
+        for &(owner, cell) in saved {
+            for direction in GridDirection::ALL {
+                if let Some(stroke) = cell.stroke(direction) {
+                    visible.stroke(owner, direction, Some(stroke));
+                }
+            }
+        }
+        ledger.set_grid(self.grid_bytes());
+        Ok(())
+    }
+
+    /// SysReq's temporary frame still requires grid-free state until it can restore its presentation.
     pub(super) fn require_snapshot_without_grid(&self) -> Result<(), DisplayError> {
         if self.grid_bytes() != 0 {
             return Err(DisplayError::UnsupportedFeature(

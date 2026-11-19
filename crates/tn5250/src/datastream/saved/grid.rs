@@ -33,21 +33,6 @@ fn cell_at(cells: &[GridCell], index: usize) -> GridCell {
     cells.get(index).copied().unwrap_or_default()
 }
 
-fn select(
-    cell: GridCell,
-    geometry: Geometry,
-    index: usize,
-    includes: impl Fn(usize) -> bool,
-) -> GridCell {
-    let mut selected = cell;
-    for direction in DIRECTIONS {
-        if !includes(direction.displayed_at(index, geometry)) {
-            selected = selected.with_stroke(direction, None);
-        }
-    }
-    selected
-}
-
 struct Run {
     start: usize,
     count: usize,
@@ -162,8 +147,8 @@ impl Encoding {
                 limits.screen.checked_product(Work, geometry.len(), 8)?,
             )?;
             let differs = (0..geometry.len()).any(|index| {
-                select(cell_at(source, index), geometry, index, area)
-                    != select(cell_at(visible, index), geometry, index, area)
+                cell_at(source, index).select_visible(index, geometry, area)
+                    != cell_at(visible, index).select_visible(index, geometry, area)
             });
             if differs {
                 ledger.screen.charge(
@@ -172,7 +157,7 @@ impl Encoding {
                 )?;
                 visible_section = Some(Measure::count(
                     runs(visible.len(), |index| {
-                        select(visible[index], geometry, index, area)
+                        visible[index].select_visible(index, geometry, area)
                     }),
                     limits,
                 )?);
@@ -212,7 +197,7 @@ impl Encoding {
             let geometry = frame.geometry;
             visible.emit(
                 runs(cells.len(), |index| {
-                    select(cells[index], geometry, index, |position| {
+                    cells[index].select_visible(index, geometry, |position| {
                         region.contains_displayed(geometry, position)
                     })
                 }),
@@ -253,7 +238,7 @@ impl<'a> Section<'a> {
                     .screen
                     .charge(Work, limits.screen.checked_product(Work, run.count, 4)?)?;
                 for index in run.start..end {
-                    if select(run.cell, geometry, index, |position| {
+                    if run.cell.select_visible(index, geometry, |position| {
                         region.contains_displayed(geometry, position)
                     }) != run.cell
                     {

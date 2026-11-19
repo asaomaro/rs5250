@@ -294,27 +294,133 @@ fn grid_network_snapshots_and_an_empty_restore_apply_without_losing_source_state
     assert_eq!(state.frame.grid_bytes(), 0);
 }
 
-#[test]
-fn message_row_saves_cannot_mix_with_a_grid_in_either_order() {
-    use crate::datastream::error::UnsupportedFeature;
-    let unsupported = Err(DisplayError::UnsupportedFeature(
-        UnsupportedFeature::GridSnapshot,
-    ));
-    let mut state = session(ScreenSize::Size24x80);
-    wtd(&mut state, &major(&[&BOX])).unwrap();
-    assert_eq!(apply(&mut state, &[4, 0x21, 0xc1]), unsupported);
-    assert_eq!(edge(&state, 5, 5, GridDirection::Top), Some(DEFAULT));
-    assert!(state.aux.message.is_none());
+const MESSAGE_TOP: [u8; 11] = [11, 0, 0, 24, 10, 2, 3, 0xff, 0xff, 1, 1];
+const MESSAGE_BOTTOM: [u8; 11] = [11, 1, 0, 23, 10, 6, 2, 0xff, 0xff, 2, 1];
 
+fn visible_edge(
+    state: &DisplayState,
+    row: usize,
+    col: usize,
+    side: GridDirection,
+) -> Option<GridStroke> {
+    let index = state.frame.geometry.position(row - 1, col - 1).unwrap();
+    state.frame.visible_grid().get(index)?.stroke(side)
+}
+
+fn full_restore(source: &DisplayState) -> Vec<u8> {
+    use crate::datastream::saved;
+    let bytes = saved::encode(
+        &source.frame,
+        saved::Region::full(&source.frame),
+        source.config,
+        &source.limits,
+        &mut Ledger::new(source.limits, 0).unwrap(),
+    )
+    .unwrap();
+    [&[4, 0x12][..], &bytes].concat()
+}
+
+#[test]
+fn wec_saves_the_visible_row_before_same_record_grid_edits_are_composed() {
+    use GridDirection::{Bottom, Top};
     let mut state = session(ScreenSize::Size24x80);
-    let message_with_grid = [&[4, 0x21, 0xc1][..], &major(&[&BOX])].concat();
-    assert_eq!(apply(&mut state, &message_with_grid), unsupported);
-    assert!(state.frame.grid.cells().is_empty());
-    assert!(state.aux.message.is_none());
-    apply(&mut state, &[4, 0x21, 0xc1]).unwrap();
+    wtd(&mut state, &major(&[&MESSAGE_BOTTOM])).unwrap();
+    let old = visible_edge(&state, 23, 10, Bottom).unwrap();
+    let record = [
+        &[4, 0x11, 0, 0][..],
+        &major(&[&MESSAGE_TOP]),
+        &[4, 0x21, 0xc1],
+    ]
+    .concat();
+    apply(&mut state, &record).unwrap();
+    let new = visible_edge(&state, 24, 10, Top).unwrap();
+    assert_eq!(visible_edge(&state, 23, 10, Bottom), Some(old));
     assert!(state.aux.message.is_some());
+    assert!(state.pending.is_none());
+
     state.acknowledge_message().unwrap();
     assert!(state.aux.message.is_none());
+    assert_eq!(visible_edge(&state, 23, 10, Bottom), Some(old));
+    assert_eq!(visible_edge(&state, 24, 10, Top), None);
+    assert_eq!(edge(&state, 24, 10, Top), Some(new));
+
+    wtd(&mut state, &[0x11, 1, 10, 0xc2]).unwrap();
+    assert_eq!(visible_edge(&state, 24, 10, Top), Some(new));
+}
+
+#[test]
+fn wec_ack_after_network_restore_replaces_the_saved_row_only() {
+    use GridDirection::{Bottom, Top};
+    let mut source = session(ScreenSize::Size24x80);
+    wtd(&mut source, &major(&[&BOX, &MESSAGE_TOP])).unwrap();
+    let restored = visible_edge(&source, 24, 10, Top).unwrap();
+
+    let mut state = session(ScreenSize::Size24x80);
+    wtd(&mut state, &major(&[&MESSAGE_BOTTOM])).unwrap();
+    let original = visible_edge(&state, 23, 10, Bottom).unwrap();
+    apply(&mut state, &[4, 0x21, 0xc1]).unwrap();
+    apply(&mut state, &full_restore(&source)).unwrap();
+    assert!(state.aux.message.is_some());
+    assert_eq!(visible_edge(&state, 23, 10, Bottom), None);
+    assert_eq!(visible_edge(&state, 24, 10, Top), Some(restored));
+    assert_eq!(visible_edge(&state, 5, 5, Top), Some(DEFAULT));
+
+    state.acknowledge_message().unwrap();
+    assert_eq!(visible_edge(&state, 23, 10, Bottom), Some(original));
+    assert_eq!(visible_edge(&state, 24, 10, Top), None);
+    assert_eq!(visible_edge(&state, 5, 5, Top), Some(DEFAULT));
+    assert_eq!(edge(&state, 23, 10, Bottom), None);
+    assert_eq!(edge(&state, 24, 10, Top), Some(restored));
+
+    apply(&mut state, &[4, 0x40]).unwrap();
+    assert_eq!(visible_edge(&state, 23, 10, Bottom), None);
+    assert_eq!(visible_edge(&state, 24, 10, Top), Some(restored));
+    assert_eq!(visible_edge(&state, 5, 5, Top), Some(DEFAULT));
+}
+
+#[test]
+fn wec_saves_an_empty_row_before_the_first_grid_arrives() {
+    use GridDirection::Top;
+    let mut state = session(ScreenSize::Size24x80);
+    let record = [
+        &[4, 0x11, 0, 0][..],
+        &major(&[&MESSAGE_TOP]),
+        &[4, 0x21, 0xc1],
+    ]
+    .concat();
+    apply(&mut state, &record).unwrap();
+    let drawn = visible_edge(&state, 24, 10, Top).unwrap();
+    state.acknowledge_message().unwrap();
+    assert!(state.frame.visible_grid().is_empty());
+    assert_eq!(edge(&state, 24, 10, Top), Some(drawn));
+    apply(&mut state, &[4, 0x40]).unwrap();
+    assert_eq!(visible_edge(&state, 24, 10, Top), Some(drawn));
+}
+
+#[test]
+fn a_message_grid_copy_must_fit_before_the_row_is_replaced() {
+    use crate::datastream::frame::PhysicalCell;
+    let mut state = session(ScreenSize::Size24x80);
+    wtd(&mut state, &major(&[&MESSAGE_BOTTOM])).unwrap();
+    let geometry = state.frame.geometry;
+    let retained = state.owned_bytes().unwrap();
+    let row_bytes = geometry.cols() * size_of::<PhysicalCell>();
+    let view_bytes = geometry.len() * size_of::<GridCell>();
+    // The original frame, copied view and characters fit. The saved edges themselves do not.
+    state.limits.max_retained_bytes = retained + row_bytes + view_bytes;
+    assert!(matches!(
+        apply(&mut state, &[4, 0x21, 0xc1]),
+        Err(DisplayError::Limit {
+            resource: DisplayResource::RetainedBytes,
+            ..
+        })
+    ));
+    assert_eq!(state.owned_bytes().unwrap(), retained);
+    assert!(state.aux.message.is_none());
+    assert_eq!(
+        visible_edge(&state, 23, 10, GridDirection::Bottom),
+        Some(DEFAULT)
+    );
 }
 
 #[test]

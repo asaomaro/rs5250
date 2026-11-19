@@ -17,3 +17,9 @@ Linux・WindowsネイティブのTN5250 `client,printer` と全ターゲット�
 LinuxとWindowsネイティブでTN5250の `client,printer` と全ターゲットは各35バイナリ・478件が成功しました。LinuxのClippyも通過しました。置き場と可視面の往復、明示空、27行から24行への復帰、行をまたぐ部分領域の外側、末尾の長さ・重複・容量超過、不正復帰時のレコード全体の原子性を確認しました。
 
 部分領域の外側を保持せずに可視面を組み立てる変異で `partial_restore_updates_flat_visible_region_even_when_crossing_a_row` が失敗し、復元後に成功しました。
+
+## T4
+
+LinuxとWindowsネイティブでTN5250の `client,printer` と全ターゲットは各35バイナリ・481件が成功しました。LinuxのClippyも通過しました。同一レコード中の先行罫線、初回の空行退避、ネット復帰後に行だけを戻すこと、続くWTDまたは同寸クリアの再合成、行の罫線を加えた保持上限超過の原子性を確認しました。
+
+退避していた可視辺を復元しない変異で `wec_ack_after_network_restore_replaces_the_saved_row_only` が失敗し、元の実装では成功しました。
