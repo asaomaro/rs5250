@@ -1,0 +1,45 @@
+{
+  "scope": "authenticated profile home directory, owner checked, metadata only",
+  "fresh_repetitions_per_path": 2,
+  "paths": [
+    "ACS IFSFile API",
+    "ACS direct path-attributes requests"
+  ],
+  "attributes_exchange": {
+    "request_id": "0x0016",
+    "reply_id": "0x8009",
+    "template_bytes": 10,
+    "requested_level": 16,
+    "reply_level": 24,
+    "reply_path_ccsid": 1200,
+    "reply_block_limit": 1073741824
+  },
+  "attribute_row": {
+    "reply_id": "0x8005",
+    "observed_template_bytes": 93,
+    "chain": 1
+  },
+  "list_terminal": {
+    "reply_id": "0x8001",
+    "template_bytes": 4,
+    "chain": 0,
+    "exact_present_return_code": 18,
+    "bounded_page_return_code": 0,
+    "exact_absent_return_code": 2
+  },
+  "restart": {
+    "request_codepoint": 14,
+    "bytes": 4,
+    "entries_per_request": 1,
+    "second_identity_distinct": true
+  },
+  "preserved_payload": false,
+  "absent_open": {
+    "fresh_repetitions_per_path": 2,
+    "request_template_bytes": 44,
+    "return_code": 2,
+    "reply_codepoints": 0,
+    "body_reads": 0
+  },
+  "positive_file_fixture": "not_verified"
+}

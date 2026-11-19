@@ -81,6 +81,7 @@ T1は資料/JSON/数値件数/AC・依存/秘密混入/原典索引/未確認の
   完了: QGY/NP/本文/EOF/partial/CCSID/取得とdecodeの別予算を確定・実装・検証・deliver。SCS decodeだけを取得成功へしない
 
 - [ ] T9: IFSの一覧/stat/read/text/write/作成/削除/renameを提供する（`native-hostserver-ifs`）
+  実作業: `20261119-native-hostserver-ifs`。ACSの高位と直接の各2回で認証プロフィールの所有付きホーム、一覧・再開と不在OPENを照合。設計対抗レビューの指摘2件を反映し、再確認0件。
   対象: 未特定（ifs module。research F15、service-anchorsのIFS）
   依存: T3
   AC: AC1, AC3, AC4, AC5, AC6, AC7
