@@ -3,9 +3,12 @@ use crate::{
     error::{Error, ErrorKind as E},
     limits::WireLimits,
     secret::SecretBytes,
-    wire::{FrameView, HeaderFields, encode_frame},
+    wire::{FrameView, HeaderFields, encode_frame_into, encoded_frame_len},
 };
 use ts5250_ebcdic::strict::StrictCodec;
+use zeroize::Zeroizing;
+
+pub(crate) mod directory;
 
 pub(crate) const FRAME_CAP: usize = 256 * 1024;
 pub(crate) const CP_CAP: u16 = 32;
@@ -62,34 +65,54 @@ pub(crate) fn request_attributes(
     for (dst, ccsid) in encoded.as_chunks_mut::<2>().0.iter_mut().zip(encodings) {
         dst.copy_from_slice(&ccsid.to_be_bytes());
     }
-    request(
+    Ok(Request::new(
         ATTRIBUTES_REQUEST,
-        correlation,
         &template,
         &[(CP_CCSIDS, &encoded[..encodings.len() * 2])],
         limits,
-    )
+    )?
+    .bind(correlation))
 }
 
-fn request(
-    id: u16,
-    correlation: u32,
-    template: &[u8],
-    cps: &[(u16, &[u8])],
-    limits: WireLimits,
-) -> Result<SecretBytes> {
-    encode_frame(
-        HeaderFields {
-            attributes: 0,
-            server_id: SERVER_ID,
-            instance: 0,
-            correlation,
-            request_id: id,
-        },
-        template,
-        cps,
-        limits,
-    )
+pub(crate) struct Request(Zeroizing<Vec<u8>>);
+impl Request {
+    fn new(id: u16, template: &[u8], cps: &[(u16, &[u8])], limits: WireLimits) -> Result<Self> {
+        let len = encoded_frame_len(template, cps, limits)?;
+        let mut bytes = buffer(len)?;
+        encode_frame_into(
+            HeaderFields {
+                attributes: 0,
+                server_id: SERVER_ID,
+                instance: 0,
+                correlation: 0,
+                request_id: id,
+            },
+            template,
+            cps,
+            &mut bytes,
+            limits,
+        )?;
+        Ok(Self(bytes))
+    }
+
+    pub(crate) fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    /// The exchange owner installs the correlation after local size admission.
+    pub(crate) fn bind(mut self, correlation: u32) -> SecretBytes {
+        self.0[12..16].copy_from_slice(&correlation.to_be_bytes());
+        SecretBytes::new(std::mem::take(&mut *self.0))
+    }
+}
+
+fn buffer(len: usize) -> Result<Zeroizing<Vec<u8>>> {
+    let mut bytes = Zeroizing::new(Vec::new());
+    bytes
+        .try_reserve_exact(len)
+        .map_err(|_| Error::new(E::AllocationFailed))?;
+    bytes.resize(len, 0);
+    Ok(bytes)
 }
 
 /// Admit a complete File envelope before interpreting its stage-specific template.

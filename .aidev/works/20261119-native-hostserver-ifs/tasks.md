@@ -12,11 +12,12 @@
       AC: AC4, AC5, AC6
       検証: 正確パスの受付と秘匿、File以外の消費拒否、VRM別提示・テンプレートとCP10、現行返信24/1200、1 GiBの交渉値とローカル配置上限、誤相関・範囲・期限・取消と両OSの公開入口
       結果: Linux／Windowsネイティブ各940件、失敗・無視0、追加7件。LinuxのNode.js無し実機初期交渉は新規2回。独立点検0件。
-- [ ] T2: 単一属性・ディレクトリー一覧と同一接続の再開を実装する
+- [x] T2: 単一属性・ディレクトリー一覧と同一接続の再開を実装する
       対象: crates/hostserver/src/ifs/{directory.rs,wire/directory.rs}、client/ifs/directory.rs、受信枠に必要なclient/connection.rs・client/frame.rs、固定対向。D1・D2、F2・F3・F6
       依存: T1
       AC: AC1, AC4, AC5, AC6
       検証: 63行と最終64番目の終端、RC0/18/2/3、空・属性一件・複数異常、CP14の進展と循環、ドットを除く前の最後の行、累積予算と取消、両OS
+      結果: Linux／Windowsネイティブ各949件、失敗・無視0、追加9件。LinuxのNode.js無し実機の自分の属性・続き・不在は新規2回。独立点検0件。
 - [ ] T3: 開設・バイト読取り・EOF・閉鎖を実装する
       対象: crates/hostserver/src/ifs/{transfer.rs,wire/transfer.rs}、client/ifs/transfer.rs、固定対向。D1・D3、F4・F6
       依存: T1, T2

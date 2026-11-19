@@ -1,0 +1,14 @@
+{
+  "platform": "linux",
+  "node_tools_unavailable": true,
+  "new_authenticated_connections": 2,
+  "scope": "read-only authenticated profile home verified by the ACS metadata routes",
+  "common_result": {
+    "ok": true,
+    "exact_directory": true,
+    "paged": 2,
+    "distinct": true,
+    "absent": true,
+    "closed": true
+  }
+}

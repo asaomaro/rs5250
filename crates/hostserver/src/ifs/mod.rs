@@ -8,6 +8,14 @@ use std::fmt;
 #[cfg(feature = "client")]
 pub(crate) mod wire;
 
+mod directory;
+pub use directory::{
+    IfsDirectoryPage, IfsEntry, IfsListOptions, IfsNotFound, IfsObjectKind, IfsPageEnd, IfsStat,
+    IfsTimestamp,
+};
+#[cfg(feature = "client")]
+pub(crate) use directory::{MAX_DIRECTORY_WIRE, MAX_PAGE_ROWS};
+
 const MAX_PATH_UNITS: usize = 4096;
 
 /// An absolute IBM i path suitable for exact selection.

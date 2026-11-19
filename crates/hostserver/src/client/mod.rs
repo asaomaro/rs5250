@@ -20,7 +20,9 @@ pub use command::{
 pub use config::{ClientConfig, Host, PortSelection, Timeouts, TlsTrust};
 pub use connection::Connection;
 pub use error::{ClientError, ClientErrorKind, ConnectionState, Delivery, Phase};
-pub use ifs::{IfsClient, IfsFailure, IfsFailureKind, IfsMetadata, IfsOptions, IfsStage};
+pub use ifs::{
+    DirectoryCursor, IfsClient, IfsFailure, IfsFailureKind, IfsMetadata, IfsOptions, IfsStage,
+};
 pub use print::{
     PrintClient, PrintFailure, PrintFailureKind, PrintLanguage, PrintMetadata, PrintOptions,
     PrintStage, SpoolCleanup, SpoolMutationOutcome, SpoolReadResult, SpoolTransferEnd,

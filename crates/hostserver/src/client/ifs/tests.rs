@@ -1,4 +1,5 @@
 //! The File bootstrap uses independent wire assertions on an authenticated socket fixture.
+mod directory;
 use super::*;
 use crate::{
     client::{ClientErrorKind, PreparedContext, transport::Stream},

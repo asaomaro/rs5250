@@ -7,6 +7,7 @@ use super::{
 use crate::{
     error::{Error, ErrorKind},
     ifs::wire::{self, AttributesReply},
+    limits::WireLimits,
     secret::SecretBytes,
 };
 use std::{fmt, time::Duration};
@@ -80,11 +81,16 @@ impl IfsMetadata {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IfsStage {
     Attributes,
+    Stat,
+    List,
 }
 
 /// Every error class has a fixed vocabulary and an independent delivery classification.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IfsFailureKind {
+    Input(Error),
+    WorkLimit,
+    UnexpectedReturnCode { return_code: u16 },
     Transport(ClientError),
     InvalidResponse(Error),
     HostRefused { return_code: u16 },
@@ -109,9 +115,45 @@ impl IfsFailure {
         self.delivery
     }
 
-    /// Borrow the admitted refusal frame for explicit diagnosis.
+    /// Borrow a complete correlated response for explicit diagnosis.
     pub fn expose_response(&self) -> Option<&[u8]> {
         self.response.as_ref().map(SecretBytes::expose)
+    }
+
+    fn input(stage: IfsStage, error: Error) -> Self {
+        Self {
+            stage,
+            kind: IfsFailureKind::Input(error),
+            delivery: Delivery::NotSent,
+            response: None,
+        }
+    }
+
+    fn invalid(stage: IfsStage, error: Error) -> Self {
+        Self {
+            stage,
+            kind: IfsFailureKind::InvalidResponse(error),
+            delivery: Delivery::PossiblySent,
+            response: None,
+        }
+    }
+
+    fn terminal(stage: IfsStage, kind: IfsFailureKind, reply: SecretBytes) -> Self {
+        Self {
+            stage,
+            kind,
+            delivery: Delivery::ReplyReceived,
+            response: Some(reply),
+        }
+    }
+
+    fn work_limit(stage: IfsStage, delivery: Delivery) -> Self {
+        Self {
+            stage,
+            kind: IfsFailureKind::WorkLimit,
+            delivery,
+            response: None,
+        }
     }
 
     fn transport(stage: IfsStage, error: ClientError) -> Self {
@@ -142,6 +184,7 @@ impl std::error::Error for IfsFailure {}
 /// A single authenticated, negotiated File conversation.
 pub struct IfsClient {
     framed: FramedConnection,
+    limits: WireLimits,
     metadata: IfsMetadata,
     close_timeout: Duration,
 }
@@ -181,24 +224,18 @@ impl IfsClient {
             exchange.correlation(),
             limits,
         )
-        .map_err(|error| IfsFailure {
-            stage,
-            kind: IfsFailureKind::InvalidResponse(error),
-            delivery: Delivery::PossiblySent,
-            response: None,
-        })?;
+        .map_err(|error| IfsFailure::invalid(stage, error))?;
         deadline
             .check(PHASE, Delivery::ReplyReceived)
             .map_err(|error| IfsFailure::transport(stage, error))?;
         let attributes = match attributes {
             AttributesReply::Selected(attributes) => attributes,
             AttributesReply::Refused(return_code) => {
-                return Err(IfsFailure {
+                return Err(IfsFailure::terminal(
                     stage,
-                    kind: IfsFailureKind::HostRefused { return_code },
-                    delivery: Delivery::ReplyReceived,
-                    response: Some(reply),
-                });
+                    IfsFailureKind::HostRefused { return_code },
+                    reply,
+                ));
             }
         };
         exchange
@@ -206,6 +243,7 @@ impl IfsClient {
             .map_err(|error| IfsFailure::transport(stage, error))?;
         Ok(Self {
             framed,
+            limits,
             metadata: IfsMetadata {
                 level: attributes.level,
                 path_ccsid: attributes.path_ccsid,
@@ -222,6 +260,11 @@ impl IfsClient {
         self.metadata
     }
 
+    /// Check whether the local socket can admit another explicit operation.
+    pub fn is_open(&self) -> bool {
+        self.framed.is_open()
+    }
+
     /// Finish the local socket after the caller's operations and handle cleanup have completed.
     pub async fn close(mut self) -> Result<(), ClientError> {
         self.framed
@@ -229,6 +272,9 @@ impl IfsClient {
             .await
     }
 }
+
+mod directory;
+pub use directory::DirectoryCursor;
 
 #[cfg(test)]
 mod tests;

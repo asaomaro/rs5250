@@ -453,6 +453,25 @@ impl Exchange<'_> {
     }
     /// Taking a second local lease means cancelling just this future permanently closes the exchange.
     pub(crate) async fn next_frame(&mut self) -> Result<SecretBytes, ClientError> {
+        self.receive_frame(self.owner.limits).await
+    }
+
+    /// Apply the operation's remaining bytes to header admission before reserving a File reply.
+    pub(crate) async fn next_bounded_frame(
+        &mut self,
+        bytes_remaining: usize,
+    ) -> Result<SecretBytes, ClientError> {
+        let current = self.owner.limits;
+        let bound = WireLimits::new(
+            current.max_frame_bytes().min(bytes_remaining),
+            current.max_parameters(),
+            current.max_diagnostics(),
+        )
+        .map_err(|_| ClientError::new(K::Limit, self.phase, Delivery::PossiblySent))?;
+        self.receive_frame(bound).await
+    }
+
+    async fn receive_frame(&mut self, limits: WireLimits) -> Result<SecretBytes, ClientError> {
         let mut stream = self
             .stream
             .take()
@@ -464,7 +483,7 @@ impl Exchange<'_> {
                 correlation: self.correlation,
                 phase: self.phase,
             },
-            self.owner.limits,
+            limits,
             &mut self.budget,
             self.deadline,
         )
