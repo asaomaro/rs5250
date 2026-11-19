@@ -17,6 +17,9 @@ use crate::{
 use std::{fmt, time::Duration};
 use ts5250_ebcdic::{codec_for_ccsid, strict::StrictCodec};
 
+mod mutation;
+pub use mutation::DataQueueMutationOutcome;
+
 const PHASE: Phase = Phase::Exchange;
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_TIMEOUT: Duration = Duration::from_secs(300);
@@ -82,6 +85,11 @@ pub enum DataQueueStage {
     Attributes,
     Peek,
     Receive,
+    Send,
+    Create,
+    Delete,
+    ClearAll,
+    ClearKey,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -129,10 +137,9 @@ impl DataQueueFailure {
         response: SecretBytes,
     ) -> Self {
         let return_code = status.return_code;
-        let kind = match status
-            .refusal
-            .filter(|reason| *reason != DataQueueRefusal::AlreadyExists)
-        {
+        let kind = match status.refusal.filter(|reason| {
+            *reason != DataQueueRefusal::AlreadyExists || stage == DataQueueStage::Create
+        }) {
             Some(reason) => DataQueueFailureKind::HostRefused {
                 return_code,
                 reason,

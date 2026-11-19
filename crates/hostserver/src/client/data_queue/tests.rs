@@ -262,3 +262,4 @@ async fn open(connection: Connection) -> DataQueueClient {
 
 mod attributes;
 mod entry;
+mod mutation;

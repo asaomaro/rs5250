@@ -7,12 +7,15 @@ pub(crate) mod wire;
 
 mod attributes;
 mod entry;
+mod mutation;
 pub use attributes::{DataQueueAttributes, DataQueueOrder, DataQueueRefusal};
 #[cfg(feature = "client")]
 pub(crate) use attributes::{MAX_ENTRY_BYTES, MAX_KEY_BYTES};
 pub use entry::{
     DataQueueEntry, DataQueueKey, DataQueueRead, DataQueueSearch, DataQueueSelector, DataQueueWait,
 };
+
+pub use mutation::{DataQueueAuthority, DataQueueCreateOptions};
 
 /// A queue selected by an exact library and object name.
 pub struct DataQueueName {

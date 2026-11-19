@@ -29,11 +29,12 @@
       検証: 非キーと全検索、待機0・正・-1、peekと消費、送信者、上限・重複・空と有効な0バイト、期限と取消後の再送抑止、両OS。
       結果: Linux／Windowsネイティブ各997件、失敗・無視0、追加6件。LinuxのNode.js無し実機で不在属性後の非消費peekとローカル終了を新規2回、独立点検0件。
 
-- [ ] T4: 送信・新規作成・消去・削除の明示要求を実装する
+- [x] T4: 送信・新規作成・消去・削除の明示要求を実装する
       対象: `crates/hostserver/src/data_queue/{mutation.rs,wire/mutation.rs}`、`client/data_queue.rs`、固定対向。D2・D4・F2・F4。
       依存: T1, T2, T3
       AC: AC3, AC4, AC5, AC6
       検証: 全テンプレートと権限・説明の事前検査、0xf000、既知拒否、偽肯定・期限・通信断、消去対象を明示、再送無し、両OS。
+      結果: Linux／Windowsネイティブ各1003件、失敗・無視0、追加6件。固定対向で全変更と効果不明、独立点検0件。新規実機の変更は未確認。
 
 - [ ] T5: ビルド済み公開検証入口と両OSの読み取り専用実機を整える
       対象: `crates/hostserver/examples/hostserver_program_probe`、`crates/hostserver/tests/program_probe`、`scripts/hostserver-program-live.py`、`scripts/hostserver_program/contract.py`、`docs/reference`、検証証跡と親台帳。D5・F1〜F5。

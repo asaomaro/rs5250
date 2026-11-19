@@ -2,7 +2,6 @@
 use std::fmt;
 use zeroize::Zeroizing;
 
-#[cfg(feature = "client")]
 pub(crate) const MAX_ENTRY_BYTES: usize = 64_512;
 pub(crate) const MAX_KEY_BYTES: usize = 256;
 

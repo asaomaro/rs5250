@@ -21,8 +21,8 @@ pub use command::{
 pub use config::{ClientConfig, Host, PortSelection, Timeouts, TlsTrust};
 pub use connection::Connection;
 pub use data_queue::{
-    DataQueueClient, DataQueueFailure, DataQueueFailureKind, DataQueueMetadata, DataQueueOptions,
-    DataQueueStage,
+    DataQueueClient, DataQueueFailure, DataQueueFailureKind, DataQueueMetadata,
+    DataQueueMutationOutcome, DataQueueOptions, DataQueueStage,
 };
 pub use error::{ClientError, ClientErrorKind, ConnectionState, Delivery, Phase};
 pub use ifs::{
