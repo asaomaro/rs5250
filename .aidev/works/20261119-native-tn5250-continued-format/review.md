@@ -15,3 +15,10 @@ CHECK: ok
 FINDINGS: 0
 
 通常とGUI混成の列、最初のSBA・区間幅・末尾NUL、DBCSの最終結合、WCCの子への消去とMDTを独立点検した。
+
+### T3 R1
+
+CHECK: ok
+FINDINGS: 0
+
+区間の容量計画とSBA、SO/SI・NUL補完、消去の開始、本文が収まらないときの否定を独立点検した。

@@ -134,17 +134,17 @@ fn field_reply_contains_exact_logical_ff_without_telnet_suffix() {
     assert!(!packets[0].ends_with(&[255, 239]));
 }
 
+fn hex(value: &str) -> Vec<u8> {
+    let (pairs, remainder) = value.as_bytes().as_chunks::<2>();
+    assert!(remainder.is_empty());
+    pairs
+        .iter()
+        .map(|b| u8::from_str_radix(str::from_utf8(b).unwrap(), 16).unwrap())
+        .collect()
+}
+
 #[test]
 fn continued_reads_follow_the_acs_chain_payloads_and_capacity_boundaries() {
-    fn hex(value: &str) -> Vec<u8> {
-        let (pairs, remainder) = value.as_bytes().as_chunks::<2>();
-        assert!(remainder.is_empty());
-        pairs
-            .iter()
-            .map(|b| u8::from_str_radix(str::from_utf8(b).unwrap(), 16).unwrap())
-            .collect()
-    }
-
     let vectors = include_str!("data/display-continued-reads.txt");
     assert_eq!(vectors.lines().count(), 176);
     for line in vectors.lines() {
@@ -182,6 +182,57 @@ fn continued_reads_follow_the_acs_chain_payloads_and_capacity_boundaries() {
             } else {
                 hex(expected)
             },
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn continued_write_data_uses_the_acs_segments_and_preserves_order_boundaries() {
+    let vectors = include_str!("data/display-continued-writes.txt");
+    assert_eq!(vectors.lines().count(), 64);
+    for line in vectors.lines() {
+        let words = line.split_whitespace().collect::<Vec<_>>();
+        let [name, ccsid, model, setup, write, sense, read, expected] = words.as_slice() else {
+            panic!("invalid continued write fixture");
+        };
+        let alternate = match *model {
+            "2" => ScreenSize::Size24x80,
+            "5" => ScreenSize::Size27x132,
+            _ => panic!("unknown geometry for {name}"),
+        };
+        let mut state = DisplayState::new(
+            DisplayConfig {
+                ccsid: ccsid.parse().unwrap(),
+                alternate,
+            },
+            DisplayLimits::default(),
+        )
+        .unwrap();
+        state.apply_record(&record(2, &hex(setup))).unwrap();
+        let applied = state
+            .apply_record(&record(2, &hex(write)))
+            .unwrap_or_else(|error| panic!("{name}: {error:?}"));
+        if *sense == "-" {
+            assert!(applied.effects.is_empty(), "{name}");
+        } else {
+            let expected_sense = u32::from_str_radix(sense, 16).unwrap();
+            let response =
+                ts5250_tn5250::protocol::gds::build_negative_response(expected_sense).unwrap();
+            assert!(
+                matches!(
+                    &applied.effects[..],
+                    [Effect::SendRecord(packet)] if packet.as_slice() == response
+                ),
+                "{name}"
+            );
+        }
+        let result = state.apply_record(&record(2, &hex(read))).unwrap();
+        let packets = replies(&result.effects);
+        assert_eq!(packets.len(), 1, "{name}");
+        assert_eq!(
+            &parse_record(&packets[0]).unwrap().data[3..],
+            hex(expected),
             "{name}"
         );
     }

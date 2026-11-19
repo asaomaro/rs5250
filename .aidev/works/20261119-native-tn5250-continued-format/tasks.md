@@ -10,7 +10,7 @@
       依存: T1
       AC: AC1, AC2, AC4
       検証: F4〜F6・F14、標準とGUI、先頭SBA、NUL、最大返送長、DBCS結合、WCC
-- [ ] T3: D9/54の継続区間へのEBCDIC書き込みを実装する
+- [x] T3: D9/54の継続区間へのEBCDIC書き込みを実装する
       対象: datastreamのstructured、continued、writeと物理面試験
       依存: T1, T2
       AC: AC1, AC3, AC4

@@ -77,15 +77,9 @@ fn write_ebcdic(
             continue;
         }
         if spec.continued != ContinuedSegment::None {
-            return Err(DisplayError::UnsupportedFeature(
-                UnsupportedFeature::FieldControl,
-            ));
+            return super::continued::write::ebcdic(frame, id, data, ccsid, offset, ledger);
         }
-        // An out-of-range maximum is negative in ACS Field5250::getLength (F12).
-        let capacity = spec
-            .max_return_bytes
-            .map_or(Some(spec.len), |size| usize::try_from(size as i16).ok());
-        if capacity.is_none_or(|capacity| data.len() > capacity) {
+        if super::field::host_byte_capacity(spec).is_none_or(|capacity| data.len() > capacity) {
             return Ok(Some(WRITE_DATA_LENGTH));
         }
         super::control::erase_one(frame, id, false, ledger)?;

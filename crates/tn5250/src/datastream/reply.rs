@@ -312,10 +312,7 @@ fn continued_plain(
         if spec.continued == ContinuedSegment::None {
             continue;
         }
-        let width = spec
-            .max_return_bytes
-            .map_or(Some(spec.len), |size| usize::try_from(size as i16).ok());
-        let width = width
+        let width = super::field::host_byte_capacity(spec)
             .filter(|&width| width >= spec.len)
             .ok_or(DisplayError::ReplyCapacity)?;
         let merge = pending_si

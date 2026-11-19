@@ -287,6 +287,12 @@ pub(super) fn start_field(
         .ok_or(DisplayError::InvalidField { offset })
 }
 
+/// Field5250::getLength uses the nonzero maximum return length as a signed short.
+pub(super) fn host_byte_capacity(spec: FieldSpec) -> Option<usize> {
+    spec.max_return_bytes
+        .map_or(Some(spec.len), |size| usize::try_from(size as i16).ok())
+}
+
 /// Unicode input occupation depends on current translated slots, while declared display length remains immutable (D20).
 pub(super) fn effective_input_len(
     frame: &Frame,

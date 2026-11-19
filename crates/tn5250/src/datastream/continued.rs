@@ -1,6 +1,8 @@
 //! The FFT declaration order identifies consecutive chains even when standalone fields intervene.
 //! A cleared, unfinished declaration can leave an admission latch with no live owner (F1/F3).
 
+pub(super) mod write;
+
 use super::{error::DisplayError, frame::FrameField, limits::Ledger};
 use crate::screen::{error::ScreenResource as R, field::ContinuedSegment};
 
