@@ -87,9 +87,9 @@ T1は資料/JSON/数値件数/AC・依存/秘密混入/原典索引/未確認の
   AC: AC1, AC3, AC4, AC5, AC6, AC7
   完了: offset/DSL/CCSID/部分I/O/closeと専用資産の変更試験境界を確定・実装・検証・deliver
 
-- [ ] T10: DTAQの属性/peek/消費/送信/待ち/create/delete/clearを提供する（`native-hostserver-data-queue`）
-  実作業: `20261119-native-hostserver-data-queue`。ACSの高位・直接の各2回で初期交換、不在属性と同じ接続上のpeekを確認し、設計対抗レビューは指摘0件。
-  対象: 未特定（data_queue module。research F16、service-anchorsのDTAQ）
+- [x] T10: DTAQの属性/peek/消費/送信/待ち/create/delete/clearを提供する（`native-hostserver-data-queue`）
+  実作業: `20261119-native-hostserver-data-queue`。T1〜T5は `5332f10`、`bce83ba`、`f1bfc77`、`1d004ee`、`4885238`。正式試験延べ5,420件、smoke 12項目。ACS高位・直接各2回とLinux／WindowsネイティブのNode.js無し各2回で、不在属性、同じ接続の非消費peekを確認した。正の属性・エントリー、消費、変更、TLSの新規実機は未確認。
+  対象: `crates/hostserver/src/data_queue`、`client/data_queue.rs`、`docs/reference/native-hostserver-data-queue.md`
   依存: T3
   AC: AC1, AC3, AC4, AC5, AC6, AC7
   完了: key/entry/no-entry/timeout/取消/破壊的receiveの完了不明と再送禁止を確定・実装・検証・deliver
