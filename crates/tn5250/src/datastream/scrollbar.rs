@@ -76,11 +76,7 @@ pub(in crate::datastream) fn attached_view(bar: SelectionScrollbar) -> ScreenScr
     }
 }
 
-fn read_definition(
-    body: &[u8],
-    origin: usize,
-    geometry: Geometry,
-) -> Result<Option<ScreenScrollbar>, u32> {
+fn read_definition(body: &[u8], origin: usize, geometry: Geometry) -> Result<ScreenScrollbar, u32> {
     let [
         flags,
         _,
@@ -113,7 +109,7 @@ fn read_definition(
     Ok(bar)
 }
 
-/// The saved decoder and D9/53 use the same physical and FFT admission rules.
+/// The saved decoder and D9/53 use the same physical layout rules.
 pub(in crate::datastream) fn standalone_view(
     origin: usize,
     flags: u8,
@@ -121,7 +117,7 @@ pub(in crate::datastream) fn standalone_view(
     total: u32,
     first: u32,
     geometry: Geometry,
-) -> Result<Option<ScreenScrollbar>, u32> {
+) -> Result<ScreenScrollbar, u32> {
     let axis = if flags & 0x80 == 0 {
         ScrollbarAxis::Vertical
     } else {
@@ -156,8 +152,12 @@ pub(in crate::datastream) fn standalone_view(
     if thumb_offset + thumb_length > length {
         return Err(BOUNDS);
     }
-    // A ten-cell FFT definition can fail even when the visual rectangle fits (F13).
-    Ok((origin + 10 <= geometry.len()).then_some(bar))
+    Ok(bar)
+}
+
+/// A valid visual rectangle can exist without a ten-cell FFT declaration (F13/F18).
+pub(in crate::datastream) fn fits_fft(bar: ScreenScrollbar, geometry: Geometry) -> bool {
+    bar.origin + 10 <= geometry.len()
 }
 
 pub(super) fn define(
@@ -167,12 +167,16 @@ pub(super) fn define(
     ccsid: u32,
 ) -> Result<Option<u32>, DisplayError> {
     ledger.screen.charge(R::Work, body.len())?;
-    let view = match read_definition(body, frame.controls.write_address, frame.geometry) {
-        Ok(Some(view)) => view,
-        Ok(None) => return Ok(None),
+    let geometry = frame.geometry;
+    let view = match read_definition(body, frame.controls.write_address, geometry) {
+        Ok(view) => view,
         Err(sense) => return Ok(Some(sense)),
     };
-    let geometry = frame.geometry;
+    if !fits_fft(view, geometry) {
+        // ACS calls draw after a failed registration. The physical fallback remains valid (F18).
+        draw(frame, view, ccsid, ledger)?;
+        return Ok(None);
+    }
     let contains = |position| covers(view, geometry, position);
     super::window::remove_contained(frame, contains, ledger)?;
     super::selection::remove_contained(frame, contains, ledger)?;

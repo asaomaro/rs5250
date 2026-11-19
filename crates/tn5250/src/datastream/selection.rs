@@ -2792,4 +2792,34 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn horizontal_bar_draws_in_the_final_cells_even_when_its_fft_record_cannot_fit() {
+        for (ccsid, rows, cols) in [(37, 24, 80), (939, 27, 132)] {
+            let mut state = state();
+            state.config.ccsid = ccsid;
+            let clear = if rows == 27 {
+                state.config.alternate = ScreenSize::Size27x132;
+                &[4, 0x20, 0][..]
+            } else {
+                &[4, 0x40][..]
+            };
+            for (col, registered) in [(cols - 9, true), (cols - 8, false), (cols - 7, false)] {
+                apply(&mut state, clear).unwrap();
+                let result = order(
+                    &mut state,
+                    rows,
+                    col,
+                    0x53,
+                    &[0x80, 0, 0, 0, 1, 0x2c, 0, 0, 0, 16, 8],
+                )
+                .unwrap();
+                assert!(result.effects.is_empty());
+                assert_eq!(result.screen.scrollbars().len(), usize::from(registered));
+                let origin = usize::from(rows - 1) * usize::from(cols) + usize::from(col - 1);
+                let physical =
+                    std::array::from_fn::<_, 8, _>(|i| state.frame.cells[origin + i].host);
+                assert_eq!(physical, [0x22, 0x4c, 0x60, 0x5c, 0x60, 0x60, 0x6e, 0x20]);
+            }
+        }
+    }
 }

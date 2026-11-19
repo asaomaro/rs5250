@@ -651,6 +651,42 @@
     "939-attached-wcc-192": [
       "attached-wcc-before-192 cursor=576 wire=001d12a00000040080020810f511080f0000000000c011081e000000c0ffef ENPTUIChoiceSelectionField/3/8/2/300/100 573:true:false:[196, 196, 196, 64, 64] 582:true:false:[197, 197, 197, 64, 64] ENPTUIScrollBarField/5/588/true/8/300/100/6/1/false000000c0",
       "attached-wcc-after-192 cursor=575 wire=001412a0000004008002080f0011081e000000c0ffef ENPTUIChoiceSelectionField/3/8/2/300/100 573:true:false:[196, 196, 196, 64, 64] 582:true:false:[197, 197, 197, 64, 64] ENPTUIScrollBarField/5/588/true/8/300/100/6/1/false000000c0"
+    ],
+    "37-fftfinal": [
+      "fft-shape-24-80-71 cursor=1 ENPTUIScrollBarField/5/1910/false/8/300/16/2/1/false00000000",
+      "fft-physical-24-80-71 0022 034c 1b60 1d5c 1b60 1b60 056e 0020",
+      "fft-shape-24-80-72 cursor=1",
+      "fft-physical-24-80-72 0022 034c 1b60 1d5c 1b60 1b60 056e 0020",
+      "fft-shape-24-80-73 cursor=1",
+      "fft-physical-24-80-73 0022 034c 1b60 1d5c 1b60 1b60 056e 0020",
+      "fft-shape-24-80-74 cursor=1 wire=000e12a000000480000010050112ffef",
+      "fft-physical-24-80-74 0000 0000 0000 0000 0000 0000 0000",
+      "fft-shape-27-132-123 cursor=1 ENPTUIScrollBarField/5/3554/false/8/300/16/2/1/false00000000",
+      "fft-physical-27-132-123 0022 034c 1b60 1d5c 1b60 1b60 056e 0020",
+      "fft-shape-27-132-124 cursor=1",
+      "fft-physical-27-132-124 0022 034c 1b60 1d5c 1b60 1b60 056e 0020",
+      "fft-shape-27-132-125 cursor=1",
+      "fft-physical-27-132-125 0022 034c 1b60 1d5c 1b60 1b60 056e 0020",
+      "fft-shape-27-132-126 cursor=1 wire=000e12a000000480000010050112ffef",
+      "fft-physical-27-132-126 0000 0000 0000 0000 0000 0000 0000"
+    ],
+    "939-fftfinal": [
+      "fft-shape-24-80-71 cursor=1 ENPTUIScrollBarField/5/1910/false/8/300/16/2/1/false00000000",
+      "fft-physical-24-80-71 0022 034c 1b60 1d5c 1b60 1b60 056e 0020",
+      "fft-shape-24-80-72 cursor=1",
+      "fft-physical-24-80-72 0022 034c 1b60 1d5c 1b60 1b60 056e 0020",
+      "fft-shape-24-80-73 cursor=1",
+      "fft-physical-24-80-73 0022 034c 1b60 1d5c 1b60 1b60 056e 0020",
+      "fft-shape-24-80-74 cursor=1 wire=000e12a000000480000010050112ffef",
+      "fft-physical-24-80-74 0000 0000 0000 0000 0000 0000 0000",
+      "fft-shape-27-132-123 cursor=1 ENPTUIScrollBarField/5/3554/false/8/300/16/2/1/false00000000",
+      "fft-physical-27-132-123 0022 034c 1b60 1d5c 1b60 1b60 056e 0020",
+      "fft-shape-27-132-124 cursor=1",
+      "fft-physical-27-132-124 0022 034c 1b60 1d5c 1b60 1b60 056e 0020",
+      "fft-shape-27-132-125 cursor=1",
+      "fft-physical-27-132-125 0022 034c 1b60 1d5c 1b60 1b60 056e 0020",
+      "fft-shape-27-132-126 cursor=1 wire=000e12a000000480000010050112ffef",
+      "fft-physical-27-132-126 0000 0000 0000 0000 0000 0000 0000"
     ]
   }
 }

@@ -1,0 +1,119 @@
+[
+  {
+    "stage": "build",
+    "exit": 0,
+    "stderr_empty": true,
+    "receipt": {
+      "stage": "build",
+      "exit": 0
+    },
+    "ok": true
+  },
+  {
+    "stage": "scs-examples",
+    "exit": 0,
+    "stderr_empty": true,
+    "receipt": {
+      "stage": "scs-examples",
+      "exit": 0
+    },
+    "ok": true
+  },
+  {
+    "stage": "hostserver-examples",
+    "exit": 0,
+    "stderr_empty": true,
+    "receipt": {
+      "stage": "hostserver-examples",
+      "exit": 0
+    },
+    "ok": true
+  },
+  {
+    "stage": "display-examples",
+    "exit": 0,
+    "stderr_empty": true,
+    "receipt": {
+      "stage": "display-examples",
+      "exit": 0
+    },
+    "ok": true
+  },
+  {
+    "stage": "printer-example",
+    "exit": 0,
+    "stderr_empty": true,
+    "receipt": {
+      "stage": "printer-example",
+      "exit": 0
+    },
+    "ok": true
+  },
+  {
+    "stage": "default",
+    "exit": 0,
+    "stderr_empty": true,
+    "receipt": {
+      "stage": "default",
+      "exit": 0,
+      "binaries": 115,
+      "passed": 1177,
+      "failed": 0,
+      "ignored": 0
+    },
+    "ok": true
+  },
+  {
+    "stage": "client",
+    "exit": 0,
+    "stderr_empty": true,
+    "receipt": {
+      "stage": "client",
+      "exit": 0,
+      "binaries": 120,
+      "passed": 1527,
+      "failed": 0,
+      "ignored": 0
+    },
+    "ok": true
+  },
+  {
+    "stage": "clippy",
+    "exit": 0,
+    "stderr_empty": true,
+    "receipt": {
+      "stage": "clippy",
+      "exit": 0
+    },
+    "ok": true
+  },
+  {
+    "stage": "doc",
+    "exit": 0,
+    "stderr_empty": true,
+    "receipt": {
+      "stage": "doc",
+      "exit": 0,
+      "binaries": 1,
+      "passed": 49,
+      "failed": 0,
+      "ignored": 0
+    },
+    "ok": true
+  },
+  {
+    "stage": "nodefree",
+    "exit": 0,
+    "stderr_empty": true,
+    "receipt": {
+      "stage": "nodefree_replay",
+      "binaries": 47,
+      "exit": 0,
+      "node_tools_unavailable": true,
+      "passed": 609,
+      "failed": 0,
+      "ignored": 0
+    },
+    "ok": true
+  }
+]

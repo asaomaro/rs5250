@@ -27,3 +27,79 @@ LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各558
 ## T7
 
 LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各558件、失敗とignored 0。LinuxのClippyも成功した。公開TCPで版の拒否、クリック、連続ドラッグの正負量、N5SF復帰後の同じ4バイトを確認した。Node.jsをPATHから外した両OSの再生で罫線、窓、選択欄、独立横バーの復帰を確認した。結果はverification/t7-public-probe.json。
+
+## 正式テスト R1
+
+| 構成 | Linux | Windowsネイティブ MSVC |
+|---|---:|---:|
+| workspaceの既定featureと全ターゲット | 1179 | 1177 |
+| workspaceのclient・printer featureと全ターゲット | 1529 | 1527 |
+| Node.js無しPATHでのコンパイル済み試験の再実行 | 611 | 609 |
+| hostserverのdoctest | 49 | 49 |
+
+正式承認は既定・任意feature・Node.js無し再実行の延べ6632件です。失敗とignoredは0件です。両OSのworkspaceと必要examples、Clippy、Linuxのfmtが通過しました。Linuxの専用Xvfbで `aidev smoke` の12コマンドが成功しました。公開入口は両OSで `verification/t7-public-probe.json` に記録しました。
+
+| 基準 | 判定と根拠 |
+|---|---|
+| AC1 | pass。ACS原典、CCSID 37と939の反復、移行元の実機経路で縦・横のバー、種類、ホスト応答と平面の境界を照合 |
+| AC2 | pass。独立・付属の登録、物理位置、つまみ、窓と属性、全画面・部分の往復を照合 |
+| AC3 | pass。縦横のクリック・ドラッグ、AID、独立・付属MDT、符号付き量、版付き公開入力を照合 |
+| AC4 | pass。WDSFの形とsense、後続停止、候補・保持上限、クリアとSysReq、N5SFの原子性 |
+| AC5 | pass。両OSの通常およびclient・printer、Node.js無し再実行、TCPでクリック・連続ドラッグを送り、負のREADを復帰後に比較する公開セッション |
+
+今回の専用DSMのIBM iでの発行は未確認です。ACSとRustの照合は合成対向で、旧実機記録を根拠に参照しました。拡張機能の申告とTauri上のドラッグ・描画は後続です。macOS実機は未確認です。
+
+### 起動確認
+
+```text
+smoke: 20261119-native-tn5250-scrollbar
+$ python3 scripts/native-smoke.py
+{"scenario": "standalone", "no_node_path": true, "http_contracts": true, "settings_opened": true}
+{"scenario": "signal-exit", "native_gui": true, "no_node_path": true, "settings_opened": true}
+{"scenario": "window-close", "native_gui": true, "no_node_path": true, "settings_opened": true}
+{"scenario": "early-exit", "native_gui": true, "no_node_path": true, "settings_opened": false}
+{"scenario": "missing-assets", "native_gui": true, "no_node_path": true, "settings_opened": false}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/pcml_native
+{"prepared":true,"arguments":2,"frame_bytes":71,"network":false}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_program_probe --self-check
+{"network":false,"ok":true,"pcml_programs":3,"scenario":"self_check","version":1}$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_program_live.py
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_database_probe --self-check
+{"network":false,"ok":true,"scenario":"self_check","scenarios":["read_only","lob","transaction","cancel"],"version":1}$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_database_live.py
+$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_database_probe.py target/debug/examples/hostserver_database_probe
+{"read_only_cases": 2, "lob_cases": 2, "transaction_cases": 6, "cancel_cases": 2, "passed": 12, "nodefree_child": true}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/display_session_probe --self-check
+{"version":1,"ok":true,"network":false}
+$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_tn5250_session_live.py
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/printer_session_probe --self-check
+{"version":1,"ok":true,"loopback":true,"report":true,"reply_flushed":true,"closed":true}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/replay_session_probe --self-check
+{"version":1,"ok":true,"display":true,"printer":true,"trace":true}
+$ /usr/bin/python3 scripts/scs-html-native.py --fixture-binary target/debug/examples/scs_html_fixture
+{"ok":true,"cases":[{"ok":true,"kind":"main","steps":28,"fontCandidates":7},{"ok":true,"kind":"raw-paint","steps":22,"fontCandidates":7},{"ok":true,"kind":"width-mismatch","steps":13,"fontCandidates":7},{"ok":true,"kind":"reading-width","steps":22,"fontCandidates":7}]}
+smoke: pass (exit 0, 12 本)
+.....................
+----------------------------------------------------------------------
+Ran 21 tests in 1.577s
+
+OK
+...........
+----------------------------------------------------------------------
+Ran 11 tests in 0.047s
+
+OK
+....
+----------------------------------------------------------------------
+Ran 4 tests in 0.002s
+
+OK
+/workspaces/ts5250-rust/scripts/scs-html-native.py:234: DeprecationWarning: WebKit2.WebView.run_javascript is deprecated
+  self.view.run_javascript(script, None, completed, None)
+/workspaces/ts5250-rust/scripts/scs-html-native.py:227: DeprecationWarning: WebKit2.WebView.run_javascript_finish is deprecated
+  response = json.loads(view.run_javascript_finish(task).get_js_value().to_string())
+```
+
+R1後のACS追加観測F18〜F20で3件の差が見つかり、T8・T9を追加した。R1の両OSの集計はverification/formal-r1-linux.jsonとverification/formal-r1-windows.jsonに保存した。
+
+## T8
+
+LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各559件、失敗とignored 0。LinuxのClippyも成功した。画面末尾のFFT未登録でも物理面を描くことを2つの画面寸法で確認した。修正前は対象8セルがすべて0で回帰試験に失敗し、修正後に通過した。

@@ -5,7 +5,9 @@ use crate::{
     datastream::{
         error::{DisplayError, DisplayResource as D},
         limits::{DisplayLimits, Ledger},
-        scrollbar::{StandaloneBar, standalone_view, valid_saved_increment, valid_saved_thumb},
+        scrollbar::{
+            StandaloneBar, fits_fft, standalone_view, valid_saved_increment, valid_saved_thumb,
+        },
         selection::SelectionSet,
     },
     screen::{error::ScreenResource as R, geometry::Geometry, scrollbar::ScrollbarAxis},
@@ -35,10 +37,12 @@ fn read_record(
     if flags & !0xc0 != 0 {
         return Err(INVALID);
     }
-    let mut view = standalone_view(origin, flags, span, total, first, geometry)
-        .map_err(|_| INVALID)?
-        .ok_or(INVALID)?;
-    if !valid_saved_thumb(view, offset) || !valid_saved_increment(view, increment) {
+    let mut view =
+        standalone_view(origin, flags, span, total, first, geometry).map_err(|_| INVALID)?;
+    if !fits_fft(view, geometry)
+        || !valid_saved_thumb(view, offset)
+        || !valid_saved_increment(view, increment)
+    {
         return Err(INVALID);
     }
     view.thumb_offset = offset;
