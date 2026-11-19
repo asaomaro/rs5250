@@ -15,11 +15,12 @@
       検証: 0xe007、要求6と応答10、RC・リリース・水準、サービス・相関、物理枠、期限・取消、両OS。ネイティブ実機の初期交換。
       結果: Linux／Windowsネイティブ各984件、失敗・無視0、追加6件。LinuxのNode.js無し実機の新規2回、独立点検0件。
 
-- [ ] T2: 属性・共通応答と安全な会話返却の境界を実装する
+- [x] T2: 属性・共通応答と安全な会話返却の境界を実装する
       対象: `crates/hostserver/src/data_queue/{attributes.rs,wire/attributes.rs,wire/mod.rs}`、`client/data_queue.rs`、固定対向。D1・D2・F2。
       依存: T1
       AC: AC1, AC4, AC5, AC6
       検証: 属性各欄・順序・最大長・キー境界、0x5000の正確な診断位置、既知不在と権限、交渉・構文・未知、別相関・異常後の退役、両OS。
+      結果: Linux／Windowsネイティブ各991件、失敗・無視0、追加7件。LinuxのNode.js無し実機の新規2回で不在拒否と接続再利用、独立点検0件。
 
 - [ ] T3: peekとreceive、キーと待機・本文の判定を実装する
       対象: `crates/hostserver/src/data_queue/{entry.rs,wire/entry.rs}`、`client/data_queue.rs`、固定対向。D2・D3・F2・F3。

@@ -5,8 +5,11 @@ use super::{
     connection::{DataQueueParts, FramedConnection},
 };
 use crate::{
-    data_queue::{DataQueueRelease, wire},
+    data_queue::{DataQueueAttributes, DataQueueName, DataQueueRefusal, DataQueueRelease, wire},
     error::{Error, ErrorKind as E},
+    limits::WireLimits,
+    secret::SecretBytes,
+    wire::FrameView,
 };
 use std::{fmt, time::Duration};
 use ts5250_ebcdic::{codec_for_ccsid, strict::StrictCodec};
@@ -73,6 +76,7 @@ impl DataQueueMetadata {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DataQueueStage {
     Exchange,
+    Attributes,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -80,14 +84,21 @@ pub enum DataQueueFailureKind {
     Input(Error),
     Transport(ClientError),
     InvalidResponse(Error),
+    HostRefused {
+        return_code: u16,
+        reason: DataQueueRefusal,
+    },
+    UnconfirmedStatus {
+        return_code: u16,
+    },
 }
 
 /// The fixed failure classification and the independent wire delivery state.
-#[derive(Debug)]
 pub struct DataQueueFailure {
     stage: DataQueueStage,
     kind: DataQueueFailureKind,
     delivery: Delivery,
+    response: Option<SecretBytes>,
 }
 impl DataQueueFailure {
     pub const fn stage(&self) -> DataQueueStage {
@@ -102,11 +113,41 @@ impl DataQueueFailure {
         self.delivery
     }
 
+    /// Explicitly borrow a complete correlated status for diagnosis.
+    pub fn expose_response(&self) -> Option<&[u8]> {
+        self.response.as_ref().map(SecretBytes::expose)
+    }
+
+    fn status(
+        stage: DataQueueStage,
+        status: wire::attributes::CommonStatus,
+        response: SecretBytes,
+    ) -> Self {
+        let return_code = status.return_code;
+        let kind = match status
+            .refusal
+            .filter(|reason| applicable_refusal(stage, *reason))
+        {
+            Some(reason) => DataQueueFailureKind::HostRefused {
+                return_code,
+                reason,
+            },
+            None => DataQueueFailureKind::UnconfirmedStatus { return_code },
+        };
+        Self {
+            stage,
+            kind,
+            delivery: Delivery::ReplyReceived,
+            response: Some(response),
+        }
+    }
+
     fn input(stage: DataQueueStage, error: Error) -> Self {
         Self {
             stage,
             kind: DataQueueFailureKind::Input(error),
             delivery: Delivery::NotSent,
+            response: None,
         }
     }
 
@@ -115,6 +156,7 @@ impl DataQueueFailure {
             stage,
             kind: DataQueueFailureKind::Transport(error),
             delivery: error.delivery(),
+            response: None,
         }
     }
 
@@ -123,9 +165,28 @@ impl DataQueueFailure {
             stage,
             kind: DataQueueFailureKind::InvalidResponse(error),
             delivery: Delivery::PossiblySent,
+            response: None,
         }
     }
 }
+impl fmt::Debug for DataQueueFailure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DataQueueFailure")
+            .field("stage", &self.stage)
+            .field("kind", &self.kind)
+            .field("delivery", &self.delivery)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Attributes and exchange carry no key-mode or creation intent.
+fn applicable_refusal(_stage: DataQueueStage, reason: DataQueueRefusal) -> bool {
+    !matches!(
+        reason,
+        DataQueueRefusal::AlreadyExists | DataQueueRefusal::QueueTypeMismatch
+    )
+}
+
 impl fmt::Display for DataQueueFailure {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Debug::fmt(self, f)
@@ -137,6 +198,7 @@ impl std::error::Error for DataQueueFailure {}
 pub struct DataQueueClient {
     framed: FramedConnection,
     metadata: DataQueueMetadata,
+    limits: WireLimits,
     close_timeout: Duration,
 }
 impl fmt::Debug for DataQueueClient {
@@ -171,11 +233,17 @@ impl DataQueueClient {
             .next_frame()
             .await
             .map_err(|e| DataQueueFailure::transport(stage, e))?;
-        let release = wire::exchange_reply(raw.expose(), exchange.correlation(), limits, codec)
+        let view = wire::frame(raw.expose(), exchange.correlation(), limits)
             .map_err(|e| DataQueueFailure::invalid(stage, e))?;
-        deadline
-            .check(PHASE, Delivery::ReplyReceived)
-            .map_err(|e| DataQueueFailure::transport(stage, e))?;
+        if view.header().request_id() == wire::COMMON_REPLY {
+            let status = wire::attributes::common_status(view, codec)
+                .map_err(|e| DataQueueFailure::invalid(stage, e))?;
+            check_reply_deadline(deadline, stage)?;
+            return Err(DataQueueFailure::status(stage, status, raw));
+        }
+        let release =
+            wire::exchange_reply(view, codec).map_err(|e| DataQueueFailure::invalid(stage, e))?;
+        check_reply_deadline(deadline, stage)?;
         exchange
             .finish()
             .map_err(|e| DataQueueFailure::transport(stage, e))?;
@@ -187,8 +255,85 @@ impl DataQueueClient {
                 frame_bytes: limits.max_frame_bytes(),
                 operation_timeout: options.timeout,
             },
+            limits,
             close_timeout,
         })
+    }
+
+    /// Read the queue configuration on the negotiated service.
+    pub async fn attributes(
+        &mut self,
+        name: &DataQueueName,
+    ) -> Result<DataQueueAttributes, DataQueueFailure> {
+        let stage = DataQueueStage::Attributes;
+        let deadline = Deadline::after(self.metadata.operation_timeout);
+        let request = wire::attributes::request(name, self.name_codec(), self.limits)
+            .map_err(|error| DataQueueFailure::input(stage, error))?;
+        self.operate(
+            request,
+            deadline,
+            stage,
+            wire::attributes::attributes_reply,
+            |_| None,
+        )
+        .await
+    }
+
+    fn name_codec(&self) -> StrictCodec {
+        StrictCodec::new(self.metadata.name_ccsid).expect("explicit validated Data Queue CCSID")
+    }
+
+    async fn operate<T>(
+        &mut self,
+        request: wire::Request,
+        deadline: Deadline,
+        stage: DataQueueStage,
+        normal: impl FnOnce(FrameView<'_>) -> Result<T, Error>,
+        common_success: impl FnOnce(u16) -> Option<T>,
+    ) -> Result<T, DataQueueFailure> {
+        // Synchronous name conversion and request preparation precede socket leasing.
+        deadline
+            .check(PHASE, Delivery::NotSent)
+            .map_err(|error| DataQueueFailure::transport(stage, error))?;
+        let codec = self.name_codec();
+        let limits = self.limits;
+        let mut exchange = self
+            .framed
+            .begin_exchange(|corr| Ok(request.bind(corr)), deadline, PHASE)
+            .await
+            .map_err(|error| DataQueueFailure::transport(stage, error))?;
+        let raw = exchange
+            .next_frame()
+            .await
+            .map_err(|error| DataQueueFailure::transport(stage, error))?;
+        let view = wire::frame(raw.expose(), exchange.correlation(), limits)
+            .map_err(|error| DataQueueFailure::invalid(stage, error))?;
+        let result = if view.header().request_id() == wire::COMMON_REPLY {
+            let status = wire::attributes::common_status(view, codec)
+                .map_err(|error| DataQueueFailure::invalid(stage, error))?;
+            match common_success(status.return_code) {
+                Some(value) if !status.has_diagnostic => Ok(value),
+                Some(_) => {
+                    return Err(DataQueueFailure::invalid(
+                        stage,
+                        Error::new(E::UnexpectedReply),
+                    ));
+                }
+                None => Err(DataQueueFailure::status(stage, status, raw)),
+            }
+        } else {
+            let value = normal(view).map_err(|error| DataQueueFailure::invalid(stage, error))?;
+            Ok(value)
+        };
+        check_reply_deadline(deadline, stage)?;
+        if result.as_ref().err().is_none_or(|failure| {
+            matches!(failure.kind(), DataQueueFailureKind::HostRefused { .. })
+        }) {
+            exchange
+                .finish()
+                .map_err(|error| DataQueueFailure::transport(stage, error))?;
+        }
+        result
     }
 
     pub const fn metadata(&self) -> DataQueueMetadata {
@@ -205,6 +350,12 @@ impl DataQueueClient {
             .close(None, Deadline::after(self.close_timeout))
             .await
     }
+}
+
+fn check_reply_deadline(deadline: Deadline, stage: DataQueueStage) -> Result<(), DataQueueFailure> {
+    deadline
+        .check(PHASE, Delivery::ReplyReceived)
+        .map_err(|error| DataQueueFailure::transport(stage, error))
 }
 
 #[cfg(test)]

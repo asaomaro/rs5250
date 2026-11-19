@@ -245,3 +245,5 @@ async fn exchange_timeout_and_cancellation_drop_the_owned_socket() {
     }
     closed(&mut peer).await;
 }
+
+mod attributes;

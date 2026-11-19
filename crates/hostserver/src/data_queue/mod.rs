@@ -5,6 +5,11 @@ use std::fmt;
 #[cfg(feature = "client")]
 pub(crate) mod wire;
 
+mod attributes;
+pub use attributes::{DataQueueAttributes, DataQueueOrder, DataQueueRefusal};
+#[cfg(feature = "client")]
+pub(crate) use attributes::{MAX_ENTRY_BYTES, MAX_KEY_BYTES};
+
 /// A queue selected by an exact library and object name.
 pub struct DataQueueName {
     library: ObjectName,

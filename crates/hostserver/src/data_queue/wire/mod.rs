@@ -1,5 +1,5 @@
 //! The Data Queue exchange uses ACS DQDataStream and the fixed normal reply observed in F1.
-use super::DataQueueRelease;
+use super::{DataQueueName, DataQueueRelease};
 use crate::{
     error::{Error, ErrorKind as E},
     limits::WireLimits,
@@ -9,6 +9,9 @@ use crate::{
 use ts5250_ebcdic::strict::StrictCodec;
 use zeroize::Zeroizing;
 
+pub(crate) mod attributes;
+
+pub(crate) const COMMON_REPLY: u16 = 0x8002;
 pub(crate) const FRAME_CAP: usize = 64 * 1024;
 pub(crate) const CP_CAP: u16 = 2;
 pub(crate) const EXCHANGE_REPLY_BYTES: usize = 20 + 10;
@@ -54,7 +57,7 @@ pub(crate) fn exchange_request(limits: WireLimits) -> Result<Request> {
 }
 
 /// Check the Data Queue envelope before interpreting a stage-specific response.
-fn frame(bytes: &[u8], correlation: u32, limits: WireLimits) -> Result<FrameView<'_>> {
+pub(crate) fn frame(bytes: &[u8], correlation: u32, limits: WireLimits) -> Result<FrameView<'_>> {
     let view = FrameView::parse_exact(bytes, limits)?;
     let header = view.header();
     if header.server_id() != SERVER_ID
@@ -68,13 +71,7 @@ fn frame(bytes: &[u8], correlation: u32, limits: WireLimits) -> Result<FrameView
 }
 
 /// Interpret only the correlated normal exchange response and level seen in ACS (DTAQ F1).
-pub(crate) fn exchange_reply(
-    raw: &[u8],
-    correlation: u32,
-    limits: WireLimits,
-    codec: StrictCodec,
-) -> Result<DataQueueRelease> {
-    let view = frame(raw, correlation, limits)?;
+pub(crate) fn exchange_reply(view: FrameView<'_>, codec: StrictCodec) -> Result<DataQueueRelease> {
     let fixed = view.expose_template();
     if view.header().request_id() != 0x8000
         || fixed.len() != 10
@@ -105,4 +102,18 @@ pub(crate) fn exchange_reply(
         }),
         _ => Err(Error::new(E::InvalidField)),
     }
+}
+
+/// A name must fit without cutting a byte sequence or losing a variant character.
+fn target_fields(target: &DataQueueName, codec: StrictCodec) -> Result<Zeroizing<[u8; 20]>> {
+    let mut fields = Zeroizing::new([0x40; 20]);
+    for (name, destination) in [
+        (target.queue().expose(), 0..10),
+        (target.library().expose(), 10..20),
+    ] {
+        codec
+            .encode_into(name, &mut fields[destination])
+            .map_err(|_| Error::new(E::InvalidField))?;
+    }
+    Ok(fields)
 }
