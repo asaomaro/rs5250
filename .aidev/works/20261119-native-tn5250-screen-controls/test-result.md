@@ -15,3 +15,7 @@ LinuxとWindowsネイティブでTN5250 client・printerの全ターゲット各
 ## T4
 
 LinuxとWindowsネイティブでTN5250 client・printerの全ターゲット各661件、公開入口のdisplay_session_probe各3件、LinuxのClippyが通過した。追加3件でI/O強調欄の非表示、上下の入口座標、左右の欄境界、継続欄の頭と入口、WECのICとResetをまたぐ強調と移動を確認した。導入前はホストとローカル移動の両方が生の入口座標を公開した。F13のACS追加28件を独立実行で照合した。
+
+## T5
+
+LinuxとWindowsネイティブでTN5250 client・printerの全ターゲット各664件、LinuxのClippyが通過した。追加3件で両寸法の全・部分復帰、D9/55拡張との併存、範囲・重複・アンカーの不一致の拒否と原子性、SysReqと元の列、実効属性を確認した。ネットワークのフォーカス復帰を外すと、カーソル非表示の検査が失敗した。

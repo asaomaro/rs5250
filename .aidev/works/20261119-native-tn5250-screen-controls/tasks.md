@@ -23,7 +23,7 @@ ACSの実測は research.md と verification/acs-screen-controls.json を使用�
       依存: T3
       AC: AC3, AC4
       検証: I/Oと一般欄、横移動と元の桁からの縦移動、カーソルとエラー解除、通常の入力との独立
-- [ ] T5: 強調を画面保存・復帰とSysReqにつなぐ
+- [x] T5: 強調を画面保存・復帰とSysReqにつなぐ
       対象: datastream/saved.rsの拡張と input/sysreq.rs
       依存: T3, T4
       AC: AC2, AC3, AC4

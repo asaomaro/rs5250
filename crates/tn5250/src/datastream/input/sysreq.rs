@@ -52,6 +52,7 @@ pub(super) fn open(trial: &mut Transaction, limits: &DisplayLimits) -> Result<()
     let snapshot = Snapshot {
         frame: trial.frame.copy_for_sysreq(limits, &mut trial.ledger)?,
     };
+    trial.frame.controls.highlight_focus = None;
     let cols = trial.frame.geometry.cols();
     let base = (trial.frame.controls.message_row - 1)
         .checked_mul(cols)
@@ -187,6 +188,9 @@ pub(in crate::datastream) fn restore(
     frame.put_format(saved.take_format());
     frame.controls.home = saved.controls.home;
     frame.controls.cursor = saved.controls.cursor;
+    frame.controls.highlight_focus = saved.controls.highlight_focus.filter(|focus| {
+        focus.anchor < active && (!focus.hide_cursor || focus.field_start < active)
+    });
     frame.controls.insert_mode = saved.controls.insert_mode;
     frame.controls.keyboard_locked = saved.controls.keyboard_locked;
     frame.controls.master_mdt |= saved.controls.master_mdt;

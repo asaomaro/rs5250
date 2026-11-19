@@ -263,6 +263,7 @@ impl DisplayState {
             .ledger
             .reserve(size_of::<InputApplied>() - size_of::<Applied>())?;
         let before_cursor = trial.frame.controls.cursor;
+        let had_sysreq = trial.aux.sysreq.is_some();
         let locked = trial.frame.controls.keyboard_locked;
         let pointer_press = matches!(
             action,
@@ -579,7 +580,9 @@ impl DisplayState {
         if locked && !trial.frame.controls.keyboard_locked {
             mouse::release_locked_aid(&mut trial, self.config, &self.limits)?;
         }
-        if trial.frame.controls.cursor != before_cursor {
+        if trial.frame.controls.cursor != before_cursor
+            && (!had_sysreq || trial.aux.sysreq.is_some())
+        {
             super::super::highlight::settle_cursor(&mut trial.frame, &mut trial.ledger)?;
         }
         if continuing {

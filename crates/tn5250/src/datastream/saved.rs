@@ -22,6 +22,7 @@ const CONTINUATION_ORPHANED: u16 = 0x0800;
 const INVALID: DisplayError = DisplayError::InvalidSavedPayload;
 
 mod grid;
+mod highlight;
 mod mouse;
 mod scrollbar;
 mod selection;
@@ -154,6 +155,7 @@ pub(super) struct Plan<'a> {
     selections: selection::SelectionPlan<'a>,
     scrollbars: scrollbar::ScrollbarPlan<'a>,
     pointer: mouse::PointerPlan<'a>,
+    highlight: highlight::Plan<'a>,
     grid: grid::GridPlan<'a>,
     windows: window::WindowPlan<'a>,
 }
@@ -188,6 +190,7 @@ pub(super) struct Decoded {
     selections: super::selection::SelectionSet,
     mouse: super::mouse::Mouse,
     pointer_first: Option<usize>,
+    highlight_focus: Option<super::highlight::Focus>,
 }
 /// No dynamic wire diagnostic is constructed on malformed native bytes.
 struct Cursor<'a> {
@@ -460,6 +463,7 @@ pub(super) fn plan<'a>(
             | selection::HOST_AID_FLAG
             | scrollbar::FLAG
             | mouse::FLAG
+            | highlight::FLAG
             | CONTINUATION_ORPHANED)
         != 0
     {
@@ -513,6 +517,7 @@ pub(super) fn plan<'a>(
     for _ in 0..region.cells()? {
         cell_read(&mut c)?;
     }
+    let field_table_start = c.at;
     let mut open_chain = None;
     for _ in 0..field_count {
         let field = field_read(&mut c, physical_bound)?;
@@ -530,6 +535,7 @@ pub(super) fn plan<'a>(
             _ => return Err(INVALID),
         }
     }
+    let field_table = &c.bytes[field_table_start..c.at];
     let grid = grid::GridPlan::parse(&mut c, geometry, region, flags, limits, ledger)?;
     let windows = window::WindowPlan::parse(&mut c, geometry, flags, limits)?;
     let selections = selection::SelectionPlan::parse(&mut c, geometry, field_count, flags, ledger)?;
@@ -543,6 +549,8 @@ pub(super) fn plan<'a>(
     )?;
     let pointer =
         mouse::PointerPlan::parse(&mut c, flags, geometry, region, field_count, pending_aid)?;
+    let highlight =
+        highlight::Plan::parse(&mut c, flags, field_table, geometry, physical_bound, ledger)?;
     if c.at != total {
         return Err(INVALID);
     }
@@ -558,6 +566,7 @@ pub(super) fn plan<'a>(
         selections,
         scrollbars,
         pointer,
+        highlight,
         grid,
         windows,
     })
@@ -596,6 +605,7 @@ pub(super) fn decode(
     plan.scrollbars
         .decode(plan.geometry, &mut fields, &mut selections, ledger)?;
     plan.pointer.decode_fields(&mut fields, ledger)?;
+    plan.highlight.decode_fields(&mut fields, ledger)?;
     Ok(Decoded {
         geometry: plan.geometry,
         region: plan.region,
@@ -607,6 +617,7 @@ pub(super) fn decode(
         selections,
         mouse: plan.pointer.mouse,
         pointer_first: plan.pointer.first,
+        highlight_focus: plan.highlight.focus,
     })
 }
 /// Explicit ordinal encoding avoids binding persisted data to Rust's enum discriminants.
@@ -704,6 +715,8 @@ pub(super) fn encode(
     let scrollbar_size = scrollbar::size(frame, limits)?;
     let pointer = mouse::Encoding::prepare(frame, region, ledger)?;
     let pointer_size = pointer.size(limits)?;
+    let highlight = highlight::Encoding::prepare(frame, ledger)?;
+    let highlight_size = highlight.size(limits)?;
     let total = limits.checked_add(
         D::SavedBytes,
         size(region, frame.fields.len(), limits)?,
@@ -713,6 +726,7 @@ pub(super) fn encode(
     let total = limits.checked_add(D::SavedBytes, total, selection_size)?;
     let total = limits.checked_add(D::SavedBytes, total, scrollbar_size)?;
     let total = limits.checked_add(D::SavedBytes, total, pointer_size)?;
+    let total = limits.checked_add(D::SavedBytes, total, highlight_size)?;
     ledger.screen.charge(
         R::Work,
         limits
@@ -753,6 +767,7 @@ pub(super) fn encode(
         | (u16::from(selection_size != 0) * selection::FLAG)
         | (u16::from(scrollbar_size != 0) * scrollbar::FLAG)
         | (u16::from(pointer_size != 0) * mouse::FLAG)
+        | (u16::from(highlight_size != 0) * highlight::FLAG)
         | (u16::from(selection::is_host_aid(c.pending_aid)) * selection::HOST_AID_FLAG)
         | (u16::from(frame.continuation_orphaned) * CONTINUATION_ORPHANED);
     e.word(usize::from(flags))?;
@@ -780,6 +795,9 @@ pub(super) fn encode(
     scrollbar::emit(frame, &mut e)?;
     if pointer_size != 0 {
         pointer.emit(frame, &mut e)?;
+    }
+    if highlight_size != 0 {
+        highlight.emit(frame, &mut e)?;
     }
     e.finish()
 }
@@ -827,7 +845,7 @@ pub(super) fn restore(
     frame.row1_default = s.row1;
     let c = &mut frame.controls;
     c.cursor = s.cursor;
-    c.highlight_focus = None;
+    c.highlight_focus = decoded.highlight_focus;
     c.home = s.home;
     c.ic = s.ic;
     c.message_row = s.message_row;

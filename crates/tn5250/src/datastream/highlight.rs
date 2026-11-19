@@ -30,6 +30,14 @@ impl Highlight {
         })
     }
 
+    pub(super) fn hides_cursor(self) -> bool {
+        self.hide_cursor
+    }
+
+    pub(super) fn operand(self) -> u8 {
+        (self.attribute.raw() & 0x1f) | (u8::from(self.hide_cursor) << 5)
+    }
+
     /// A continued tail uses its head's declaration. Only I/O fields accept a hidden caret (screen-controls F6/F9).
     pub(super) fn valid_for(self, spec: FieldSpec) -> bool {
         spec.start > 0
@@ -100,6 +108,10 @@ pub(super) fn settle_cursor(frame: &mut Frame, ledger: &mut Ledger) -> Result<()
         return Ok(());
     };
     let field_start = frame.fields[chain.start].spec.start;
+    if highlight.hide_cursor && field_start >= frame.cells.len() {
+        frame.controls.highlight_focus = None;
+        return Ok(());
+    }
     let anchor = frame
         .controls
         .highlight_focus
