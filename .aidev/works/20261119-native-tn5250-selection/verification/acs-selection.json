@@ -851,6 +851,62 @@
       "menu-shape 27 132 27 14 0 cursor=3447 ENPTUIMenuBar/2/1/1/0/0 3445:true:false:[193, 194, 195]",
       "menu-shape 27 132 27 14 1 cursor=1 wire=000e12a000000480000010050112ffef",
       "menu-shape 27 132 27 131 0 cursor=1 wire=000e12a000000480000010050112ffef"
+    ],
+    "37-erase": [
+      "erase-before 0 cursor=331 ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:true:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "erase-key 0 cursor=331 ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:false:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "erase-read 0 cursor=331 wire=000d12a0000004008002050b00ffef ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:false:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "erase-before 1 cursor=331 ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:true:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "erase-key 1 cursor=331 ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:false:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "erase-read 1 cursor=331 wire=001212a0000004008002050b0011050b0000ffef ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:false:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "erase-before 4 cursor=331 ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:true:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "erase-key 4 cursor=331 ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:false:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "erase-read 4 cursor=331 wire=000d12a0000004008002050b00ffef ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:false:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "erase-before 5 cursor=331 ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:true:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "erase-key 5 cursor=331 ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:false:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "erase-read 5 cursor=331 wire=001212a0000004008002050b0011050b0000ffef ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:false:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "erase-before 8 cursor=331 ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:true:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "erase-key 8 cursor=331 wire=000d12a0000004008002050cd9ffef ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:false:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "erase-read 8 cursor=331 wire=000d12a0000004008002050b00ffef ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:false:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "erase-before 9 cursor=331 ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:true:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "erase-key 9 cursor=331 wire=001212a0000004008002050cd911050b0000ffef ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:false:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "erase-read 9 cursor=331 wire=001212a0000004008002050b0011050b0000ffef ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:false:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]"
+    ],
+    "939-erase-offset": [
+      "erase-before 0 cursor=575 ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:true:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "erase-key 0 cursor=575 ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:false:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "erase-read 0 cursor=575 wire=000d12a0000004008002080f00ffef ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:false:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "erase-before 1 cursor=575 ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:true:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "erase-key 1 cursor=575 ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:false:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "erase-read 1 cursor=575 wire=001212a0000004008002080f0011080f0000ffef ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:false:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "erase-before 4 cursor=575 ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:true:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "erase-key 4 cursor=575 ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:false:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "erase-read 4 cursor=575 wire=000d12a0000004008002080f00ffef ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:false:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "erase-before 5 cursor=575 ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:true:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "erase-key 5 cursor=575 ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:false:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "erase-read 5 cursor=575 wire=001212a0000004008002080f0011080f0000ffef ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:false:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "erase-before 8 cursor=575 ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:true:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "erase-key 8 cursor=575 wire=000d12a00000040080020810d9ffef ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:false:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "erase-read 8 cursor=575 wire=000d12a0000004008002080f00ffef ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:false:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "erase-before 9 cursor=575 ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:true:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "erase-key 9 cursor=575 wire=001212a00000040080020810d911080f0000ffef ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:false:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "erase-read 9 cursor=575 wire=001212a0000004008002080f0011080f0000ffef ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:false:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]"
+    ],
+    "37-syserase": [
+      "syserase-before false cursor=1842 wire=length:2563 ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:true:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "syserase-key false cursor=1842 wire=length:2563 ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:true:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "syserase-read false cursor=331 wire=001212a0000004008002050b0011050b0020ffef ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:true:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "syserase-before true cursor=331 wire=length:2563 ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:true:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "syserase-key true cursor=331 wire=length:2563 ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:false:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]",
+      "syserase-read true cursor=331 wire=001212a0000004008002050b0011050b0000ffef ENPTUIChoiceSelectionField/3/3/3/0/0 329:true:false:[193, 193, 193, 64, 64] 338:true:false:[195, 195, 195, 64, 64] 347:false:false:[0, 0, 0, 0, 0]"
+    ],
+    "939-syserase-offset": [
+      "syserase-before false cursor=1842 wire=length:2658 ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:true:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "syserase-key false cursor=1842 wire=length:2658 ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:true:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "syserase-read false cursor=575 wire=001212a0000004008002080f0011080f0020ffef ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:true:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "syserase-before true cursor=575 wire=length:2658 ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:true:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "syserase-key true cursor=575 wire=length:2658 ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:false:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
+      "syserase-read true cursor=575 wire=001212a0000004008002080f0011080f0000ffef ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:false:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]"
     ]
   }
 }

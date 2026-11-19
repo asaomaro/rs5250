@@ -373,6 +373,13 @@ impl DisplayState {
                                 &self.limits,
                                 &mut trial.ledger,
                             )?;
+                            let outcome = if kind == edit::Erase::Input
+                                && matches!(outcome, edit::Outcome::Accepted { .. })
+                            {
+                                gui::erase_input(&mut trial, cursor, self.config.ccsid)?
+                            } else {
+                                outcome
+                            };
                             // EraseField/Input are processed even on refusal; EOF, like Delete, requires actual success.
                             let processed = !matches!(action, A::Key(K::EraseEof))
                                 || matches!(outcome, edit::Outcome::Accepted { .. });
@@ -470,6 +477,9 @@ impl DisplayState {
                         return Err(DisplayError::InvalidFrame);
                     }
                 };
+                if aid_handoff && matches!(action, A::Key(K::EraseInput)) {
+                    trial.frame.controls.cursor = trial.frame.controls.home;
+                }
                 if !matches!(action, A::Character(_)) {
                     trial.frame.controls.field_exited = false;
                 }

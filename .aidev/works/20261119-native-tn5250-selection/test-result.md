@@ -103,3 +103,7 @@ OK
 ## T8
 
 LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各540件、失敗とignored 0。LinuxのClippyも成功した。F24の24×80・27×132で、最下行と二段の区切り、右端の平面内の跨ぎ、否定応答0x10050112、区切りが描かれる絶対行を比較した。修正前の回帰はsenseの不在で失敗し、修正後に通過した。
+
+## T9
+
+LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各542件、失敗とignored 0。LinuxのClippyも成功した。F25の37/939でErase Inputの選択解除、元のMDTあり・なし、Homeへ戻る前の0xD9送信、SysReqの一時表およびネット復帰後のREADを確認した。回帰は修正前に選択状態を保持して失敗し、修正後に通過した。

@@ -10,7 +10,7 @@ use crate::{
         limits::Ledger,
         selection::{ChoiceKeys, SelectionField, command_keys, paint::thumb, redraw},
         text,
-        transaction::Transaction,
+        transaction::{HostFormat, Transaction},
     },
     protocol::constants::aid,
     screen::{
@@ -361,6 +361,38 @@ fn keys(
         &mut trial.ledger,
     )?
     .map_or_else(ChoiceKeys::default, |(_, keys)| keys))
+}
+
+/// Erase Input clears choices globally without changing the selection MDT bits (F25).
+pub(super) fn erase_input(
+    trial: &mut Transaction,
+    cursor: usize,
+    ccsid: u32,
+) -> Result<Outcome, DisplayError> {
+    // The temporary PS table has no selection format until a network RESTORE rebinds it.
+    if trial.aux.sysreq.is_some() && !matches!(trial.aux.host, HostFormat::Current) {
+        return Ok(ACCEPTED);
+    }
+    let automatic = focus_at(&trial.frame, cursor, &mut trial.ledger)?
+        .filter(|focus| trial.frame.selections.fields[focus.field].operands[0] & 8 != 0);
+    for index in 0..trial.frame.selections.fields.len() {
+        trial.ledger.screen.charge(R::Work, 1)?;
+        let field = &mut trial.frame.selections.fields[index];
+        if field.live {
+            trial.ledger.screen.charge(R::Work, field.choices.len())?;
+            for choice in field.choices.iter_mut().flatten() {
+                choice.selected = false;
+            }
+            redraw(&mut trial.frame, index, ccsid, &mut trial.ledger)?;
+        }
+    }
+    if let Some(focus) = automatic {
+        // The AID prefix uses the cursor at the key, before Erase Input returns to Home.
+        trial.frame.controls.cursor = cursor;
+        Ok(action_aid(keys(trial, focus, ccsid)?))
+    } else {
+        Ok(ACCEPTED)
+    }
 }
 
 pub(super) fn dispatch(

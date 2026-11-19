@@ -43,7 +43,7 @@
       依存: T2, T3, T7
       AC: AC1, AC2, AC4
       検証: 24×80と27×132の末尾、平面内の右端跨ぎ、senseと描画位置
-- [ ] T9: Erase Inputで現役欄を解除してACSと同じREADとAIDを返す
+- [x] T9: Erase Inputで現役欄を解除してACSと同じREADとAIDを返す
       対象: `datastream/input/{dispatch,gui}.rs`、`datastream/selection.rs`、F25の合成証跡
       依存: T4, T5, T7, T8
       AC: AC1, AC3, AC4

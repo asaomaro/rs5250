@@ -1767,4 +1767,94 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn erase_input_clears_live_choices_and_keeps_mdt_and_host_auto_enter() {
+        use crate::datastream::input::{InputAction, InputKey};
+        for (ccsid, row, col) in [(37, 5, 10), (939, 8, 14)] {
+            for flags in [0, 1, 4, 5, 8, 9] {
+                let mut state = state();
+                state.config.ccsid = ccsid;
+                apply(&mut state, &[4, 0x40]).unwrap();
+                let mut choice = W1.to_vec();
+                choice[0] = flags;
+                choice[18] = 0x40;
+                choice[26] = 0;
+                if flags & 8 != 0 {
+                    choice[16] = 9;
+                    choice[18] |= 4;
+                    choice.insert(21, 0xd9);
+                }
+                order(&mut state, row, col, 0x50, &choice).unwrap();
+                let lock_and_read = [4, 0x11, 0, 8, 4, 0x52, 0, 8];
+                apply(&mut state, &lock_and_read).unwrap();
+                let key_at = InputAction::MoveTo {
+                    row: usize::from(row - 1),
+                    column: usize::from(col + 1),
+                };
+                state.input(key_at).unwrap();
+                let home = state.frame.controls.home;
+                assert!(
+                    state.frame.selections.fields[0].choices[0]
+                        .unwrap()
+                        .selected
+                );
+                let result = state.input(InputAction::Key(InputKey::EraseInput)).unwrap();
+                let field = &state.frame.selections.fields[0];
+                assert!(
+                    field
+                        .choices
+                        .iter()
+                        .flatten()
+                        .all(|choice| !choice.selected)
+                );
+                assert_eq!(field.mdt, flags & 1 != 0);
+                assert_eq!(state.frame.controls.cursor, home);
+                let data = [0x11, row, col + 1, 0, 0];
+                let expected = if flags & 1 != 0 { data.as_slice() } else { &[] };
+                if flags & 8 != 0 {
+                    let reply = logical_reply(&result.applied);
+                    assert_eq!(&reply[..3], &[row, col + 2, 0xd9]);
+                    assert_eq!(&reply[3..], expected);
+                } else {
+                    assert!(result.applied.effects.is_empty());
+                }
+                let reply = logical_reply(&apply(&mut state, &[4, 0x83]).unwrap());
+                assert_eq!(&reply[3..], expected);
+            }
+        }
+    }
+    #[test]
+    fn erase_input_respects_the_sysreq_ps_table_before_and_after_network_restore() {
+        use crate::{
+            aid_keys::AidKey,
+            datastream::input::{InputAction, InputKey},
+        };
+        for (ccsid, row, col) in [(37, 5, 10), (939, 8, 14)] {
+            for restore in [false, true] {
+                let mut state = state();
+                state.config.ccsid = ccsid;
+                apply(&mut state, &[4, 0x40]).unwrap();
+                let mut choice = W1.to_vec();
+                choice[0] = 1;
+                choice[18] = 0x40;
+                choice[26] = 0;
+                order(&mut state, row, col, 0x50, &choice).unwrap();
+                state.frame.controls.keyboard_locked = false;
+                let saved = saved_tail(&mut state, &[4, 2]);
+                state.input(InputAction::Aid(AidKey::SysReq)).unwrap();
+                if restore {
+                    apply(&mut state, &saved).unwrap();
+                }
+                state.input(InputAction::Key(InputKey::EraseInput)).unwrap();
+                state.input(InputAction::Key(InputKey::Reset)).unwrap();
+                let field = &state.frame.selections.fields[0];
+                assert_eq!(field.choices[0].unwrap().selected, !restore);
+                let reply = logical_reply(&apply(&mut state, &[4, 0x83]).unwrap());
+                assert_eq!(
+                    &reply[3..],
+                    &[0x11, row, col + 1, 0, if restore { 0 } else { 0x20 }]
+                );
+            }
+        }
+    }
 }

@@ -72,3 +72,10 @@ CHECK: ok
 FINDINGS: 0
 
 F24の宣言終端、区切りの実描画、境界の回帰試験を独立点検した。
+
+### T9 R1
+
+CHECK: ok
+FINDINGS: 0
+
+標準欄の既存経路、全現役欄とMDT、Home移動の前の自動AID、SysReq前後の所有を独立点検した。
