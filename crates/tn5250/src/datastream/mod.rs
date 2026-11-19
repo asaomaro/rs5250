@@ -79,6 +79,11 @@ impl DisplayState {
         bytes = self.limits.checked_add(
             DisplayResource::RetainedBytes,
             bytes,
+            self.frame.window_bytes(),
+        )?;
+        bytes = self.limits.checked_add(
+            DisplayResource::RetainedBytes,
+            bytes,
             self.aux.bytes(&self.limits)?,
         )?;
         if let Some(pending) = &self.pending {
@@ -122,6 +127,9 @@ impl DisplayState {
         projection::project(&self.frame, &self.aux, &limits, &mut ledger)
     }
 }
+
+#[cfg(test)]
+mod window_tests;
 
 #[cfg(test)]
 mod tests {

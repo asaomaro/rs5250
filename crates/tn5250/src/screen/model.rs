@@ -8,6 +8,7 @@ use super::{
     geometry::Geometry,
     grid::GridCell,
     limits::{Budget, ScreenLimits},
+    window::{Window, WindowSet},
 };
 use crate::protocol::constants::{control_data_text, is_control_data};
 use std::fmt;
@@ -169,6 +170,7 @@ pub struct PublicScreen {
     cells: Vec<PublicCell>,
     fields: Vec<FieldSpec>,
     grid: Box<[GridCell]>,
+    windows: WindowSet,
 }
 impl PublicScreen {
     /// Geometry continues to describe physical cells rather than scalar or UTF8 length.
@@ -192,6 +194,16 @@ impl PublicScreen {
     pub fn grid(&self) -> &[GridCell] {
         &self.grid
     }
+
+    /// Declared windows in creation order, with labels referring to the masked cell sequence.
+    pub fn windows(&self) -> &[Window] {
+        &self.windows.items
+    }
+
+    /// Index of the current window, even after its cursor restriction has been lifted.
+    pub const fn active_window(&self) -> Option<usize> {
+        self.windows.active
+    }
 }
 impl fmt::Debug for PublicScreen {
     /// Counts are useful diagnostics; the entire visible body is intentionally omitted.
@@ -212,6 +224,7 @@ pub struct Screen {
     fields: Vec<FieldSpec>,
     hidden: Vec<bool>,
     grid: Box<[GridCell]>,
+    windows: WindowSet,
 }
 impl fmt::Debug for Screen {
     /// Hidden host data must not escape merely because an owner logs its screen object.
@@ -358,12 +371,19 @@ impl Screen {
             fields,
             hidden,
             grid: Box::new([]),
+            windows: WindowSet::default(),
         })
     }
 
     /// The datastream producer preflights the shared budget before duplicating the validated plane.
     pub(crate) fn with_grid(mut self, grid: Box<[GridCell]>) -> Self {
         self.grid = grid;
+        self
+    }
+
+    /// The datastream producer validates the references before constructing the publication.
+    pub(crate) fn with_windows(mut self, windows: WindowSet) -> Self {
+        self.windows = windows;
         self
     }
     /// Expose checked physical dimensions without allowing mutation.
@@ -383,6 +403,16 @@ impl Screen {
     pub fn grid(&self) -> &[GridCell] {
         &self.grid
     }
+
+    /// Declared windows in creation order.
+    pub fn windows(&self) -> &[Window] {
+        &self.windows.items
+    }
+
+    /// Index of the current window in the returned declaration order.
+    pub const fn active_window(&self) -> Option<usize> {
+        self.windows.active
+    }
     /// Publish through the shared mask before counting text costs or allocating output buffers.
     pub fn snapshot(&self, limits: &ScreenLimits) -> Result<PublicScreen, ScreenError> {
         let mut budget = Budget::new(*limits);
@@ -398,6 +428,7 @@ impl Screen {
             (R::Work, self.cells.len()),
             (R::Work, self.fields.len()),
             (R::Work, self.grid.len()),
+            (R::Work, self.windows.items.len()),
         ])?;
         Ok(PublicScreen {
             geometry: self.geometry,
@@ -405,6 +436,7 @@ impl Screen {
             cells: self.public_cells().collect(),
             fields: self.fields.clone(),
             grid: self.grid.clone(),
+            windows: self.windows.clone(),
         })
     }
     /// Row consumers start directly at a checked physical range, without a free skipped-prefix scan.

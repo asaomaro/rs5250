@@ -103,6 +103,7 @@ pub(super) struct Ledger {
     input: usize,
     retained_aux: usize,
     retained_grid: usize,
+    retained_windows: usize,
 }
 impl Ledger {
     /// Start at original retained ownership for a query, or zero for initial construction.
@@ -117,6 +118,7 @@ impl Ledger {
             input: 0,
             retained_aux: 0,
             retained_grid: 0,
+            retained_windows: 0,
         })
     }
     /// Internal owners use the same immutable limits when reconciling actual retained auxiliaries.
@@ -140,6 +142,10 @@ impl Ledger {
     pub(super) fn set_grid(&mut self, bytes: usize) {
         self.retained_grid = bytes;
     }
+
+    pub(super) fn set_windows(&mut self, bytes: usize) {
+        self.retained_windows = bytes;
+    }
     /// Reserve prospective message/tape ownership without treating allocation lifetime as a refund.
     pub(super) fn add_aux(
         &mut self,
@@ -154,6 +160,9 @@ impl Ledger {
         let base =
             self.limits
                 .checked_add(DisplayResource::RetainedBytes, base, self.retained_grid)?;
+        let base =
+            self.limits
+                .checked_add(DisplayResource::RetainedBytes, base, self.retained_windows)?;
         self.limits
             .checked_add(DisplayResource::RetainedBytes, base, next)?;
         self.retained_aux = next;
@@ -183,10 +192,24 @@ impl Ledger {
         fields: usize,
         grid: usize,
     ) -> Result<usize, DisplayError> {
+        self.check_retained_with_visuals(cells, fields, grid, self.retained_windows)
+    }
+
+    /// Geometry changes and save restore can replace both visual owners at the same time.
+    pub(super) fn check_retained_with_visuals(
+        &self,
+        cells: usize,
+        fields: usize,
+        grid: usize,
+        windows: usize,
+    ) -> Result<usize, DisplayError> {
         let base = super::frame::retained_bytes(&self.limits, cells, fields)?;
         let base = self
             .limits
             .checked_add(DisplayResource::RetainedBytes, base, grid)?;
+        let base = self
+            .limits
+            .checked_add(DisplayResource::RetainedBytes, base, windows)?;
         self.limits
             .checked_add(DisplayResource::RetainedBytes, base, self.retained_aux)
     }

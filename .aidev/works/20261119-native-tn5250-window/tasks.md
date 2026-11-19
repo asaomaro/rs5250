@@ -2,8 +2,8 @@
 
 現役の窓モデル・公開と予算を作り、受信と物理描画、矢印、ネット保存の順で結線する。各タスクをLinuxとWindowsネイティブで検証し、独立点検の後にローカルコミットする。実装の全段階で拡張の申告は親の後続に残す。
 
-- [ ] T1: 物理位置・窓の公開型、現役一覧と予算を結線する
-      対象: `crates/tn5250/src/screen/{mod,model,window}.rs` と `datastream/{mod,frame,projection,limits,transaction}.rs`、必要なテスト
+- [x] T1: 物理位置・窓の公開型、現役一覧と予算を結線する
+      対象: `crates/tn5250/src/screen/{mod,model,window}.rs` と `datastream/{mod,frame,projection,limits,transaction,window_tests}.rs`
       依存: なし
       AC: AC1, AC2, AC4
       検証: 既定と合成窓の幾何、右端跨ぎと0寸法、ラベル範囲、公開画面の所有、保持・実施・公開予算、空の標準データ

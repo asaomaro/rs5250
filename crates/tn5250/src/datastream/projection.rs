@@ -112,6 +112,14 @@ pub(super) fn project(
         return Err(DisplayError::InvalidFrame);
     }
     ledger.screen.charge(R::Work, grid.len())?;
+    let windows = &frame.windows;
+    ledger.screen.charge(
+        R::Work,
+        limits
+            .screen
+            .checked_product(R::Work, windows.items.len(), 4)?,
+    )?;
+    windows.validate(frame.geometry)?;
     limits.screen.check(R::Cells, frame.cells.len())?;
     let mut active_fields = 0;
     for field in &frame.fields {
@@ -219,6 +227,7 @@ pub(super) fn project(
         limits.checked_add(D::WorkingBytes, fields, mask)?,
     )?;
     let arrays = limits.checked_add(D::WorkingBytes, arrays, size_of_val(grid))?;
+    let arrays = limits.checked_add(D::WorkingBytes, arrays, frame.window_bytes())?;
     let output = limits.checked_add(D::WorkingBytes, size_of::<Screen>(), arrays)?;
     ledger.reserve(output)?;
     ledger.screen.charge(R::Work, emission)?;
@@ -240,6 +249,6 @@ pub(super) fn project(
         &mut ledger.screen,
         aux.hidden_ranges(frame, active_fields != frame.fields.len()),
     )
-    .map(|screen| screen.with_grid(grid.into()))
+    .map(|screen| screen.with_grid(grid.into()).with_windows(windows.clone()))
     .map_err(DisplayError::from)
 }
