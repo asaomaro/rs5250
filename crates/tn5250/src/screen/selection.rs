@@ -27,6 +27,8 @@ pub struct SelectionScrollbar {
     pub rows: u8,
     pub total_rows: u32,
     pub rows_above: u32,
+    pub thumb_offset: u8,
+    pub thumb_length: u8,
 }
 
 /// A live selection field in declaration order, with displayable choices in their public order.

@@ -28,6 +28,12 @@ pub enum InputAction {
         bar: usize,
         offset: usize,
     },
+    /// From and to are physical offsets on the same versioned bar.
+    ScrollbarDrag {
+        target: ScrollbarTarget,
+        from: usize,
+        to: usize,
+    },
 }
 impl std::fmt::Debug for InputAction {
     /// Characters are secret input even before acceptance.
@@ -61,8 +67,21 @@ impl std::fmt::Debug for InputAction {
                 .field("bar", bar)
                 .field("offset", offset)
                 .finish(),
+            Self::ScrollbarDrag { target, from, to } => f
+                .debug_struct("ScrollbarDrag")
+                .field("target", target)
+                .field("from", from)
+                .field("to", to)
+                .finish(),
         }
     }
+}
+
+/// An index into either the standalone list or the selection list for this display version.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScrollbarTarget {
+    Standalone(usize),
+    Attached(usize),
 }
 
 /// The indexes in Choose refer to the field and choice lists in the submitted display version.

@@ -1,6 +1,8 @@
 //! Selection input visits the committed physical layout and uses the same edit and AID candidate.
 
-use super::{ChoiceAction, InputAction as A, InputKey as K, edit::Outcome, navigation};
+use super::{
+    ChoiceAction, InputAction as A, InputKey as K, ScrollbarTarget, edit::Outcome, navigation,
+};
 use crate::{
     aid_keys::AidKey,
     datastream::{
@@ -9,14 +11,14 @@ use crate::{
         frame::Frame,
         limits::Ledger,
         scrollbar,
-        selection::{ChoiceKeys, SelectionField, command_keys, paint::thumb, redraw},
+        selection::{ChoiceKeys, SelectionField, command_keys, paint::redraw_scrollbar, redraw},
         text,
         transaction::{HostFormat, Transaction},
     },
     protocol::constants::aid,
     screen::{
         error::ScreenResource as R,
-        scrollbar::{ScreenScrollbar, ScrollbarAxis},
+        scrollbar::ScreenScrollbar,
         selection::{ScreenChoice, SelectionFocus, SelectionKind},
     },
 };
@@ -46,6 +48,23 @@ fn visible_choice(field: &SelectionField, choice: usize) -> Option<(usize, &Scre
         .nth(choice)
 }
 
+fn scroll_target(frame: &Frame, target: ScrollbarTarget) -> Option<(usize, ScreenScrollbar)> {
+    match target {
+        ScrollbarTarget::Standalone(index) => frame
+            .selections
+            .scrollbars
+            .get(index)
+            .map(|bar| (index, bar.view)),
+        ScrollbarTarget::Attached(field) => {
+            let (index, field) = visible_field(frame, field)?;
+            Some((
+                index,
+                scrollbar::attached_view(field.registered_scrollbar()?),
+            ))
+        }
+    }
+}
+
 /// Validate public indexes before opening a continuation candidate, just like MoveTo.
 pub(super) fn validate(frame: &Frame, action: A) -> Result<(), DisplayError> {
     match action {
@@ -63,6 +82,12 @@ pub(super) fn validate(frame: &Frame, action: A) -> Result<(), DisplayError> {
             .scrollbars
             .get(bar)
             .filter(|bar| offset < usize::from(bar.view.span))
+            .map(|_| ())
+            .ok_or_else(invalid),
+        A::ScrollbarDrag { target, from, to } => scroll_target(frame, target)
+            .filter(|(_, bar)| {
+                to < usize::from(bar.span) && scrollbar::can_drag(*bar, from, frame.geometry.cols())
+            })
             .map(|_| ())
             .ok_or_else(invalid),
         _ => Ok(()),
@@ -241,17 +266,7 @@ fn spin(trial: &mut Transaction, field: usize, row: usize) -> Result<Outcome, Di
         .charge(R::Work, trial.frame.selections.fields.len())?;
     let (index, owner) = visible_field(&trial.frame, field).ok_or_else(invalid)?;
     let bar = owner.registered_scrollbar().ok_or_else(invalid)?;
-    let (start, length) = thumb(bar);
-    let view = ScreenScrollbar {
-        origin: bar.origin,
-        axis: ScrollbarAxis::Vertical,
-        span: bar.rows,
-        total: bar.total_rows,
-        first: bar.rows_above,
-        thumb_offset: start as u8,
-        thumb_length: length as u8,
-        moves_cursor: false,
-    };
+    let view = scrollbar::attached_view(bar);
     if let Some(step) = scrollbar::click(view, row) {
         let field = &mut trial.frame.selections.fields[index];
         field.scroll_increment = step.amount;
@@ -272,13 +287,9 @@ fn click_bar(
     let Some(at) = scrollbar::click_cell(bar, offset, trial.frame.geometry.cols()) else {
         return Ok(ACCEPTED);
     };
-    let old = trial.frame.controls.cursor;
-    let moved = navigation::selection_move(&mut trial.frame, K::Tab, at, &mut trial.ledger)?;
+    let moved = scroll_cursor(trial, at, at, bar.moves_cursor)?;
     if !matches!(moved, Outcome::Accepted { .. }) {
         return Ok(moved);
-    }
-    if !bar.moves_cursor {
-        trial.frame.controls.cursor = old;
     }
     if let Some(step) = scrollbar::click(bar, offset) {
         let target = &mut trial.frame.selections.scrollbars[index];
@@ -289,6 +300,71 @@ fn click_bar(
     } else {
         Ok(ACCEPTED)
     }
+}
+
+fn scroll_cursor(
+    trial: &mut Transaction,
+    release_at: usize,
+    final_at: usize,
+    moves_cursor: bool,
+) -> Result<Outcome, DisplayError> {
+    let old = trial.frame.controls.cursor;
+    let moved =
+        navigation::selection_move(&mut trial.frame, K::Tab, release_at, &mut trial.ledger)?;
+    if matches!(moved, Outcome::Accepted { .. }) {
+        trial.frame.controls.cursor = if moves_cursor { final_at } else { old };
+    }
+    Ok(moved)
+}
+
+fn drag_bar(
+    trial: &mut Transaction,
+    target: ScrollbarTarget,
+    to: usize,
+    ccsid: u32,
+) -> Result<Outcome, DisplayError> {
+    let (index, mut bar) = scroll_target(&trial.frame, target).ok_or_else(invalid)?;
+    if matches!(target, ScrollbarTarget::Attached(_)) {
+        trial
+            .ledger
+            .screen
+            .charge(R::Work, trial.frame.selections.fields.len())?;
+    }
+    let (thumb, step) = scrollbar::drag(bar, to);
+    let pitch = trial.frame.geometry.cols();
+    let moved = scroll_cursor(
+        trial,
+        scrollbar::coordinate(bar, to, pitch),
+        scrollbar::coordinate(bar, usize::from(thumb), pitch),
+        bar.moves_cursor,
+    )?;
+    if !matches!(moved, Outcome::Accepted { .. }) {
+        return Ok(moved);
+    }
+    let Some(step) = step else {
+        return Ok(ACCEPTED);
+    };
+    bar.thumb_offset = thumb;
+    match target {
+        ScrollbarTarget::Standalone(_) => {
+            let entry = &mut trial.frame.selections.scrollbars[index];
+            entry.view = bar;
+            entry.mdt = true;
+            entry.increment = step.amount;
+            scrollbar::draw(&mut trial.frame, bar, ccsid, &mut trial.ledger)?;
+        }
+        ScrollbarTarget::Attached(_) => {
+            let entry = &mut trial.frame.selections.fields[index];
+            let attached = entry.scrollbar.as_mut().ok_or_else(invalid)?;
+            attached.thumb_offset = thumb;
+            let attached = *attached;
+            entry.scrollbar_mdt = true;
+            entry.scroll_increment = step.amount;
+            redraw_scrollbar(&mut trial.frame, attached, ccsid, &mut trial.ledger)?;
+        }
+    }
+    trial.frame.controls.master_mdt = true;
+    Ok(Outcome::HostAid(step.aid))
 }
 
 fn step(
@@ -438,7 +514,10 @@ pub(super) fn dispatch(
     if trial.aux.sysreq.is_some() {
         return Ok(matches!(
             action,
-            A::Choose { .. } | A::SelectionScroll { .. } | A::ScrollbarClick { .. }
+            A::Choose { .. }
+                | A::SelectionScroll { .. }
+                | A::ScrollbarClick { .. }
+                | A::ScrollbarDrag { .. }
         )
         .then_some(ACCEPTED));
     }
@@ -491,6 +570,7 @@ pub(super) fn dispatch(
         }
         A::SelectionScroll { field, row } => return spin(trial, field, row).map(Some),
         A::ScrollbarClick { bar, offset } => return click_bar(trial, bar, offset).map(Some),
+        A::ScrollbarDrag { target, to, .. } => return drag_bar(trial, target, to, ccsid).map(Some),
         A::Key(K::Left | K::Right | K::Up | K::Down | K::Tab | K::BackTab | K::Delete)
         | A::Character(_)
         | A::Aid(AidKey::Enter) => focus_at(&trial.frame, cursor, &mut trial.ledger)?,

@@ -544,6 +544,8 @@ mod tests {
                 rows: 2,
                 total_rows: 300,
                 rows_above: 16,
+                thumb_offset: 1,
+                thumb_length: 1,
             }),
             operands: Box::new(*b"PRIVATE"),
             scrollbar_registered: true,
@@ -731,7 +733,9 @@ mod tests {
                     origin: 344,
                     rows: 2,
                     total_rows: 300,
-                    rows_above: 16
+                    rows_above: 16,
+                    thumb_offset: 1,
+                    thumb_length: 1
                 })
             );
             let removed = order(&mut state, 5, 10, 0x58, &[0xff, 0x3f]).unwrap();
@@ -2390,5 +2394,138 @@ mod tests {
         );
         assert_eq!(state.frame.controls.cursor, required);
         assert!(!state.frame.selections.scrollbars[0].mdt);
+    }
+    #[test]
+    fn standalone_scrollbar_drag_keeps_signed_amounts_and_the_last_host_position() {
+        use crate::datastream::input::{InputAction, ScrollbarTarget};
+        const READ: &[u8] = &[4, 0x11, 0, 8, 4, 0x52, 0, 8];
+        for (ccsid, row, col) in [(37, 5, 10), (939, 8, 14)] {
+            for (orientation, requested, at, aid, signed) in [
+                (0, [6, 5], [6, 5], [0xf5, 0xf4], [192i32, -150]),
+                (0x80, [7, 4], [5, 4], [0xda, 0xd9], [192i32, -125]),
+            ] {
+                for flags in [0, 0x40] {
+                    let mut state = state();
+                    state.config.ccsid = ccsid;
+                    apply(&mut state, &[4, 0x40]).unwrap();
+                    order(
+                        &mut state,
+                        row,
+                        col,
+                        0x53,
+                        &[orientation | flags, 0, 0, 0, 1, 0x2c, 0, 0, 0, 100, 8],
+                    )
+                    .unwrap();
+                    for hop in 0..2 {
+                        apply(&mut state, READ).unwrap();
+                        state.frame.controls.cursor = 2;
+                        let before = state.frame.selections.scrollbars[0].view;
+                        let start = usize::from(before.thumb_offset);
+                        let drag = |from, to| InputAction::ScrollbarDrag {
+                            target: ScrollbarTarget::Standalone(0),
+                            from,
+                            to,
+                        };
+                        assert!(matches!(
+                            state.input(drag(0, requested[hop])),
+                            Err(DisplayError::InvalidAddress { .. })
+                        ));
+                        assert!(matches!(
+                            state.input(drag(start, 8)),
+                            Err(DisplayError::InvalidAddress { .. })
+                        ));
+                        let no_change = state.input(drag(start, start)).unwrap();
+                        assert!(no_change.applied.effects.is_empty());
+                        assert_eq!(state.frame.selections.scrollbars[0].view, before);
+                        state.frame.controls.cursor = 2;
+                        let moved = state.input(drag(start, requested[hop])).unwrap();
+                        let after = state.frame.selections.scrollbars[0];
+                        assert_eq!(after.view.first, 100);
+                        assert_eq!(after.view.thumb_offset, at[hop]);
+                        assert_eq!(after.view.thumb_length, 1);
+                        assert!(after.mdt);
+                        let receipt = signed[hop].to_be_bytes();
+                        let cursor = if flags == 0 {
+                            [1, 3]
+                        } else if orientation == 0 {
+                            [row + at[hop], col + 1]
+                        } else {
+                            [row, col + at[hop]]
+                        };
+                        let reply = logical_reply(&moved.applied);
+                        assert_eq!(
+                            &reply[..6],
+                            &[cursor[0], cursor[1], aid[hop], 0x11, row, col + 1]
+                        );
+                        assert_eq!(&reply[6..], &receipt);
+                        let thumb = super::super::scrollbar::coordinate(
+                            after.view,
+                            usize::from(at[hop]),
+                            80,
+                        );
+                        assert_eq!(state.frame.cells[thumb].host, 0x5c);
+                        let follow = logical_reply(&apply(&mut state, &[4, 0x83]).unwrap());
+                        assert_eq!(&follow[6..], &receipt);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn attached_drag_marks_the_leaf_and_keeps_neighboring_choice_cells() {
+        use crate::datastream::input::{InputAction, ScrollbarTarget};
+        for (ccsid, row, col) in [(37, 5, 10), (939, 8, 14)] {
+            for parent in [false, true] {
+                let mut state = state();
+                state.config.ccsid = ccsid;
+                apply(&mut state, &[4, 0x40]).unwrap();
+                let mut operands = W2.to_vec();
+                operands[0] = u8::from(parent);
+                operands[10] = 8;
+                operands[23] = 100;
+                let created = order(&mut state, row, col, 0x50, &operands).unwrap();
+                let bar = created.screen.selections()[0].scrollbar.unwrap();
+                assert_eq!(bar.thumb_offset, 3);
+                let touched = created.screen.selections()[0].choices[0].text_start;
+                apply(
+                    &mut state,
+                    &[4, 0x11, 0, 8, 0x11, row, col + 1, 0xc8, 4, 0x52, 0, 8],
+                )
+                .unwrap();
+                state.frame.controls.cursor = 2;
+                state.frame.selections.focus = None;
+                let result = state
+                    .input(InputAction::ScrollbarDrag {
+                        target: ScrollbarTarget::Attached(0),
+                        from: 3,
+                        to: 6,
+                    })
+                    .unwrap();
+                let leaf = result.applied.screen.selections()[0].scrollbar.unwrap();
+                assert_eq!(leaf.thumb_offset, 6);
+                assert_eq!(leaf.rows_above, 100);
+                assert_eq!(state.frame.cells[touched].host, 0xc8);
+                assert_eq!(state.frame.cells[leaf.origin + 1 + 6 * 80].host, 0x5c);
+                assert_eq!(state.frame.selections.fields[0].mdt, parent);
+                assert!(state.frame.selections.fields[0].scrollbar_mdt);
+                let wire = logical_reply(&result.applied);
+                assert_eq!(&wire[..3], &[1, 3, 0xf5]);
+                let mut next = Vec::new();
+                if parent {
+                    next.extend([0x11, row, col + 1, 0, 0, 0, 0, 0, 0xc0]);
+                }
+                next.extend([
+                    0x11,
+                    (leaf.origin / 80 + 1) as u8,
+                    (leaf.origin % 80 + 2) as u8,
+                    0,
+                    0,
+                    0,
+                    0xc0,
+                ]);
+                assert_eq!(&wire[3..], next.as_slice());
+            }
+        }
     }
 }

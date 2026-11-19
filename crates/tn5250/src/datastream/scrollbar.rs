@@ -10,6 +10,7 @@ use crate::screen::{
     error::ScreenResource as R,
     geometry::Geometry,
     scrollbar::{ScreenScrollbar, ScrollbarAxis},
+    selection::SelectionScrollbar,
 };
 
 const BOUNDS: u32 = 0x1005_0112;
@@ -21,6 +22,58 @@ pub(super) struct StandaloneBar {
     pub(super) view: ScreenScrollbar,
     pub(super) mdt: bool,
     pub(super) increment: u32,
+}
+
+fn track_size(length: u32, horizontal: bool) -> u32 {
+    if horizontal {
+        length - if length >= 7 { 4 } else { 2 }
+    } else {
+        length - 2 * u32::from(length > 4)
+    }
+}
+
+/// The host's range and the span available to its preceding/following controls differ (F2/F4).
+pub(in crate::datastream) fn initial_thumb(
+    axis: ScrollbarAxis,
+    span: u8,
+    total: u32,
+    first: u32,
+) -> (u32, u32) {
+    let horizontal = axis == ScrollbarAxis::Horizontal;
+    let length = u32::from(span);
+    let visible = length - 2 * u32::from(horizontal);
+    let track = track_size(length, horizontal);
+    let scale = |value: u32| (u64::from(value) * u64::from(track) / u64::from(total)) as u32;
+    let mut thumb_length = scale(visible).max(1);
+    let mut slider = if first == 0 {
+        1
+    } else {
+        scale(first).max(1) + 1
+    };
+    let last = u64::from(first) + u64::from(length);
+    if !horizontal && last == u64::from(total) {
+        thumb_length = length.saturating_sub(slider + 1);
+    } else if slider + thumb_length > track && last < u64::from(total) {
+        if thumb_length > 1 {
+            thumb_length -= 1;
+        } else {
+            slider -= 1;
+        }
+    }
+    (slider + u32::from(horizontal), thumb_length)
+}
+
+pub(in crate::datastream) fn attached_view(bar: SelectionScrollbar) -> ScreenScrollbar {
+    ScreenScrollbar {
+        origin: bar.origin,
+        axis: ScrollbarAxis::Vertical,
+        span: bar.rows,
+        total: bar.total_rows,
+        first: bar.rows_above,
+        thumb_offset: bar.thumb_offset,
+        thumb_length: bar.thumb_length,
+        moves_cursor: false,
+    }
 }
 
 fn read_definition(
@@ -64,30 +117,7 @@ fn read_definition(
         return Err(BOUNDS);
     }
 
-    // ACS ENPTUIScrollBarField distinguishes draw length from logical range.
-    let track = if horizontal {
-        length - if length >= 7 { 4 } else { 2 }
-    } else {
-        length - 2 * u32::from(length > 4)
-    };
-    let scale = |value: u32| (u64::from(value) * u64::from(track) / u64::from(total)) as u32;
-    let mut thumb_length = scale(visible).max(1);
-    let mut slider = if first == 0 {
-        1
-    } else {
-        scale(first).max(1) + 1
-    };
-    if !horizontal && first + length == total {
-        thumb_length = length.saturating_sub(slider + 1);
-    }
-    if slider + thumb_length > track && first + length < total {
-        if thumb_length > 1 {
-            thumb_length -= 1;
-        } else {
-            slider -= 1;
-        }
-    }
-    let thumb_offset = slider + u32::from(horizontal);
+    let (thumb_offset, thumb_length) = initial_thumb(axis, *span, total, first);
     let bar = ScreenScrollbar {
         origin,
         axis,
@@ -249,6 +279,17 @@ pub(super) fn remove(
     Ok(None)
 }
 
+pub(in crate::datastream) fn coordinate(
+    bar: ScreenScrollbar,
+    offset: usize,
+    pitch: usize,
+) -> usize {
+    match bar.axis {
+        ScrollbarAxis::Vertical => bar.origin + offset * pitch + 1,
+        ScrollbarAxis::Horizontal => bar.origin + offset,
+    }
+}
+
 /// Resolve the active click cells from the bar's flat paint extent. Wrapping paint can have no
 /// corresponding hit cell where ACS's column tests exclude the wrapped positions (F3/F9).
 pub(in crate::datastream) fn click_cell(
@@ -262,12 +303,12 @@ pub(in crate::datastream) fn click_cell(
     }
     match bar.axis {
         ScrollbarAxis::Vertical if bar.origin % pitch + 1 < pitch => {
-            Some(bar.origin + offset * pitch + 1)
+            Some(coordinate(bar, offset, pitch))
         }
         ScrollbarAxis::Horizontal
             if (1..span - 1).contains(&offset) && bar.origin % pitch + offset < pitch =>
         {
-            Some(bar.origin + offset)
+            Some(coordinate(bar, offset, pitch))
         }
         _ => None,
     }
@@ -278,35 +319,92 @@ pub(in crate::datastream) struct ScrollStep {
     pub(in crate::datastream) amount: u32,
 }
 
-pub(in crate::datastream) fn click(bar: ScreenScrollbar, offset: usize) -> Option<ScrollStep> {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Part {
+    Arrow(bool),
+    Page(bool),
+    Thumb,
+}
+
+fn part(bar: ScreenScrollbar, offset: usize) -> Part {
     let span = usize::from(bar.span);
-    let horizontal = bar.axis == ScrollbarAxis::Horizontal;
-    let start = usize::from(bar.thumb_offset) - usize::from(horizontal);
+    let horizontal = usize::from(bar.axis == ScrollbarAxis::Horizontal);
+    let start = usize::from(bar.thumb_offset) - horizontal;
     let end = start + usize::from(bar.thumb_length);
-    let first_arrow = usize::from(horizontal);
-    let last_arrow = span - 1 - usize::from(horizontal);
-    let (forward, amount) = if offset == first_arrow {
-        (bar.first != 0).then_some((false, 1))?
-    } else if offset == last_arrow {
-        let visible = u32::from(bar.span) - 2 * u32::from(horizontal);
-        (bar.first + visible < bar.total).then_some((true, 1))?
+    if offset == horizontal {
+        Part::Arrow(false)
+    } else if offset == span - 1 - horizontal {
+        Part::Arrow(true)
     } else if offset < start {
-        (false, u32::from(bar.span))
-    } else if offset >= end + usize::from(horizontal) {
-        (true, u32::from(bar.span))
+        Part::Page(false)
+    } else if offset >= end + horizontal {
+        Part::Page(true)
     } else {
-        return None;
-    };
-    let aid = match (bar.axis, forward) {
+        Part::Thumb
+    }
+}
+
+fn movement(axis: ScrollbarAxis, forward: bool, amount: u32) -> ScrollStep {
+    let aid = match (axis, forward) {
         (ScrollbarAxis::Vertical, false) => crate::protocol::constants::aid::PAGE_UP,
         (ScrollbarAxis::Vertical, true) => crate::protocol::constants::aid::PAGE_DOWN,
         (ScrollbarAxis::Horizontal, false) => 0xd9,
         (ScrollbarAxis::Horizontal, true) => 0xda,
     };
-    Some(ScrollStep { aid, amount })
+    ScrollStep { aid, amount }
 }
 
-fn draw(
+pub(in crate::datastream) fn click(bar: ScreenScrollbar, offset: usize) -> Option<ScrollStep> {
+    let visible = u32::from(bar.span) - 2 * u32::from(bar.axis == ScrollbarAxis::Horizontal);
+    let (forward, amount) = match part(bar, offset) {
+        Part::Arrow(false) => (bar.first != 0).then_some((false, 1))?,
+        Part::Arrow(true) => {
+            (bar.first.saturating_add(visible) < bar.total).then_some((true, 1))?
+        }
+        Part::Page(forward) => (forward, u32::from(bar.span)),
+        Part::Thumb => return None,
+    };
+    Some(movement(bar.axis, forward, amount))
+}
+
+pub(in crate::datastream) fn can_drag(bar: ScreenScrollbar, from: usize, pitch: usize) -> bool {
+    click_cell(bar, from, pitch).is_some() && part(bar, from) == Part::Thumb
+}
+
+/// The drag direction uses the previous thumb. Its signed amount still uses the last host position
+/// when another completed drag arrives before the host changes the bar (F15).
+pub(in crate::datastream) fn drag(bar: ScreenScrollbar, offset: usize) -> (u8, Option<ScrollStep>) {
+    let horizontal = bar.axis == ScrollbarAxis::Horizontal;
+    let margin = u32::from(horizontal);
+    let span = u32::from(bar.span);
+    let boundary = span - 1 - 2 * margin;
+    let thumb_len = u32::from(bar.thumb_length);
+    let max = boundary.saturating_sub(thumb_len).max(1);
+    let target = (offset as u32).saturating_sub(margin).clamp(1, max);
+    let previous = u32::from(bar.thumb_offset) - margin;
+    let physical = (target + margin) as u8;
+    if target == previous {
+        return (physical, None);
+    }
+    let forward = target > previous;
+    let scaled = i64::from(target) * i64::from(bar.total) / i64::from(track_size(span, horizontal));
+    let first = i64::from(bar.first);
+    let increment = if !forward {
+        first - if target == 1 { 0 } else { scaled }
+    } else if target + thumb_len == boundary {
+        i64::from(bar.total) - i64::from(span) - first
+    } else {
+        scaled - first
+    };
+    let amount = if increment == 0 {
+        span
+    } else {
+        increment as u32
+    };
+    (physical, Some(movement(bar.axis, forward, amount)))
+}
+
+pub(in crate::datastream) fn draw(
     frame: &mut Frame,
     bar: ScreenScrollbar,
     ccsid: u32,

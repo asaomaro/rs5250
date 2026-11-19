@@ -644,11 +644,22 @@ pub(super) fn encode(
 ) -> Result<Box<[u8]>, DisplayError> {
     region.validate(frame.geometry)?;
     if !frame.selections.scrollbars.is_empty()
-        || frame
-            .selections
-            .fields
-            .iter()
-            .any(|field| field.live && field.scrollbar.is_some() && !field.scrollbar_registered)
+        || frame.selections.fields.iter().any(|field| {
+            field.live
+                && field.scrollbar.is_some_and(|bar| {
+                    let (initial, _) = super::scrollbar::initial_thumb(
+                        crate::screen::scrollbar::ScrollbarAxis::Vertical,
+                        bar.rows,
+                        bar.total_rows,
+                        bar.rows_above,
+                    );
+                    !field.scrollbar_registered
+                        || field.scrollbar_mdt
+                        || u32::from(bar.thumb_offset) != initial
+                        || !matches!(field.scroll_increment, 0 | 1)
+                            && field.scroll_increment != u32::from(bar.rows)
+                })
+        })
     {
         return Err(DisplayError::UnsupportedFeature(
             super::error::UnsupportedFeature::ScrollbarSnapshot,

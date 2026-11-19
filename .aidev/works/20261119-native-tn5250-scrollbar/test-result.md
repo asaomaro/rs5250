@@ -15,3 +15,7 @@ LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各549
 ## T4
 
 LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各552件、失敗とignored 0。LinuxのClippyも成功した。F3の縦横、両矢印とページ、つまみ、端、0x40のカーソル移動有無、施錠と必須入力、版付き公開クリックを確認した。横方向はD9/DAを既存AID経路で処理した。左方向を縦AIDに戻す変異で回帰試験が失敗し、復元後に成功した。
+
+## T5
+
+LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各554件、失敗とignored 0。LinuxのClippyも成功した。F4・F5・F10・F15の両方向、端、実位置の確認、無移動、連続ドラッグでの符号付き量、付属の専用MDTと親の独立、バーだけの描画を検証した。符号付き量を絶対値に置く変異で回帰試験が失敗し、元へ戻して成功した。

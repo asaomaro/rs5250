@@ -192,28 +192,18 @@ fn draw_menu_line(
     Ok(())
 }
 
-/// Thumb positions are in physical rows. Use wider arithmetic than the wire counters.
-pub(in crate::datastream) fn thumb(bar: SelectionScrollbar) -> (usize, usize) {
-    let rows = u64::from(bar.rows);
-    let total = u64::from(bar.total_rows);
-    let above = u64::from(bar.rows_above);
-    let track = if rows > 4 { rows - 2 } else { rows };
-    let mut size = (rows * track / total).max(1);
-    let mut start = if above == 0 {
-        1
-    } else {
-        (above * track / total).max(1) + 1
-    };
-    if above + rows == total {
-        size = rows.saturating_sub(start + 1);
-    } else if start + size > track {
-        if size > 1 {
-            size -= 1;
-        } else {
-            start -= 1;
-        }
-    }
-    (start as usize, size as usize)
+/// A drag updates the bar alone, even if the host has overwritten a neighboring choice label.
+pub(in crate::datastream) fn redraw_scrollbar(
+    frame: &mut Frame,
+    bar: SelectionScrollbar,
+    ccsid: u32,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    let pitch = frame.geometry.cols();
+    write::finalize(frame, ledger)?;
+    let mut painter = Painter::new(frame, ledger, ccsid);
+    draw_scrollbar(&mut painter, bar, pitch)?;
+    painter.finish_writes()
 }
 
 fn draw_scrollbar(
@@ -222,7 +212,8 @@ fn draw_scrollbar(
     pitch: usize,
 ) -> Result<(), DisplayError> {
     let rows = usize::from(bar.rows);
-    let (start, size) = thumb(bar);
+    let start = usize::from(bar.thumb_offset);
+    let size = usize::from(bar.thumb_length);
     for row in 0..rows {
         let origin = bar.origin + row * pitch;
         painter.cell(origin, 0x22)?;

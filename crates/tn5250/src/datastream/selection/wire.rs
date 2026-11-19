@@ -485,11 +485,19 @@ impl<'a> Definition<'a> {
             self.geometry.row_col(bar_last).map_err(|_| BOUNDS)?;
             bottom = bottom.max(bar_last / pitch);
             right = right.max(bar_last % pitch);
+            let (thumb_offset, thumb_length) = crate::datastream::scrollbar::initial_thumb(
+                crate::screen::scrollbar::ScrollbarAxis::Vertical,
+                self.rows as u8,
+                total_rows,
+                rows_above,
+            );
             Some(SelectionScrollbar {
                 origin,
                 rows: self.rows as u8,
                 total_rows,
                 rows_above,
+                thumb_offset: thumb_offset as u8,
+                thumb_length: thumb_length as u8,
             })
         } else {
             None
