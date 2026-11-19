@@ -61,7 +61,11 @@ fn ebcdic_flag(value: u8) -> Result<bool> {
 }
 
 /// Admit the entire diagnostic region before interpreting a refusal or restoring a socket.
-pub(crate) fn common_status(view: FrameView<'_>, codec: StrictCodec) -> Result<CommonStatus> {
+pub(crate) fn common_status(
+    view: FrameView<'_>,
+    codec: StrictCodec,
+    expected_keyed: Option<bool>,
+) -> Result<CommonStatus> {
     let fixed = view.expose_template();
     if view.header().request_id() != COMMON_REPLY || fixed.len() != 2 {
         return Err(Error::new(E::UnexpectedReply));
@@ -78,7 +82,7 @@ pub(crate) fn common_status(view: FrameView<'_>, codec: StrictCodec) -> Result<C
         None
     };
     let refusal = match return_code {
-        0xf001 => diagnostic.and_then(|bytes| cpf_reason(codec, bytes)),
+        0xf001 => diagnostic.and_then(|bytes| cpf_reason(codec, bytes, expected_keyed)),
         0xf004 => Some(DataQueueRefusal::QueueDestroyed),
         0xf005 => Some(DataQueueRefusal::UnsupportedLength),
         0xf009 => Some(DataQueueRefusal::ExitRejected),
@@ -94,7 +98,11 @@ pub(crate) fn common_status(view: FrameView<'_>, codec: StrictCodec) -> Result<C
     })
 }
 
-fn cpf_reason(codec: StrictCodec, diagnostic: &[u8]) -> Option<DataQueueRefusal> {
+fn cpf_reason(
+    codec: StrictCodec,
+    diagnostic: &[u8],
+    expected_keyed: Option<bool>,
+) -> Option<DataQueueRefusal> {
     let mut id = Zeroizing::new([0_u8; 7]);
     if codec.decode_into(&diagnostic[..7], &mut *id).ok()? != id.len() {
         return None;
@@ -104,7 +112,9 @@ fn cpf_reason(codec: StrictCodec, diagnostic: &[u8]) -> Option<DataQueueRefusal>
         b"CPF9801" | b"CPF2105" => Some(DataQueueRefusal::QueueNotFound),
         b"CPF9802" | b"CPF2189" | b"CPF9820" | b"CPF2182" => Some(DataQueueRefusal::Authority),
         b"CPF9870" => Some(DataQueueRefusal::AlreadyExists),
-        b"CPF9502" | b"CPF9506" => Some(DataQueueRefusal::QueueTypeMismatch),
+        // ACS BaseDataQueueImplRemote::buildException binds this CPF to the requested key mode.
+        b"CPF9502" if expected_keyed == Some(true) => Some(DataQueueRefusal::QueueTypeMismatch),
+        b"CPF9506" if expected_keyed == Some(false) => Some(DataQueueRefusal::QueueTypeMismatch),
         _ => None,
     }
 }

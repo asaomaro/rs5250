@@ -6,9 +6,13 @@ use std::fmt;
 pub(crate) mod wire;
 
 mod attributes;
+mod entry;
 pub use attributes::{DataQueueAttributes, DataQueueOrder, DataQueueRefusal};
 #[cfg(feature = "client")]
 pub(crate) use attributes::{MAX_ENTRY_BYTES, MAX_KEY_BYTES};
+pub use entry::{
+    DataQueueEntry, DataQueueKey, DataQueueRead, DataQueueSearch, DataQueueSelector, DataQueueWait,
+};
 
 /// A queue selected by an exact library and object name.
 pub struct DataQueueName {

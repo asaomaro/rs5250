@@ -1,0 +1,13 @@
+{
+  "platform": "linux",
+  "node_tools_unavailable": true,
+  "fresh_authenticated_connections": 2,
+  "scope": "Read-only Data Queue attributes followed by an immediate nonconsuming peek for an absent object in the authenticated job's temporary library",
+  "per_connection": {
+    "matched_service_exchange": true,
+    "matched_attribute_queue_absent_refusal": true,
+    "matched_peek_queue_absent_refusal": true,
+    "same_connection_remained_open_after_refusals": true,
+    "local_close": true
+  }
+}

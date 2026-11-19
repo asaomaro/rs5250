@@ -4,6 +4,7 @@ use crate::{
     client::{ClientErrorKind, PreparedContext, transport::Stream},
     handshake::{Service, decode_start_service},
     limits::WireLimits,
+    program::names::ObjectName,
     wire::{HeaderFields, encode_frame},
 };
 use std::{net::Ipv4Addr, sync::Arc};
@@ -246,4 +247,18 @@ async fn exchange_timeout_and_cancellation_drop_the_owned_socket() {
     closed(&mut peer).await;
 }
 
+fn target() -> DataQueueName {
+    DataQueueName::new(
+        ObjectName::new("LIB").unwrap(),
+        ObjectName::new("QUEUE").unwrap(),
+    )
+}
+
+async fn open(connection: Connection) -> DataQueueClient {
+    DataQueueClient::open(connection, DataQueueOptions::new(273).unwrap())
+        .await
+        .unwrap()
+}
+
 mod attributes;
+mod entry;

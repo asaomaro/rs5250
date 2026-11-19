@@ -22,11 +22,12 @@
       検証: 属性各欄・順序・最大長・キー境界、0x5000の正確な診断位置、既知不在と権限、交渉・構文・未知、別相関・異常後の退役、両OS。
       結果: Linux／Windowsネイティブ各991件、失敗・無視0、追加7件。LinuxのNode.js無し実機の新規2回で不在拒否と接続再利用、独立点検0件。
 
-- [ ] T3: peekとreceive、キーと待機・本文の判定を実装する
+- [x] T3: peekとreceive、キーと待機・本文の判定を実装する
       対象: `crates/hostserver/src/data_queue/{entry.rs,wire/entry.rs}`、`client/data_queue.rs`、固定対向。D2・D3・F2・F3。
       依存: T1, T2
       AC: AC2, AC4, AC5, AC6
       検証: 非キーと全検索、待機0・正・-1、peekと消費、送信者、上限・重複・空と有効な0バイト、期限と取消後の再送抑止、両OS。
+      結果: Linux／Windowsネイティブ各997件、失敗・無視0、追加6件。LinuxのNode.js無し実機で不在属性後の非消費peekとローカル終了を新規2回、独立点検0件。
 
 - [ ] T4: 送信・新規作成・消去・削除の明示要求を実装する
       対象: `crates/hostserver/src/data_queue/{mutation.rs,wire/mutation.rs}`、`client/data_queue.rs`、固定対向。D2・D4・F2・F4。

@@ -1,12 +1,5 @@
 use super::*;
-use crate::{data_queue::DataQueueOrder, program::names::ObjectName};
-
-fn target() -> DataQueueName {
-    DataQueueName::new(
-        ObjectName::new("LIB").unwrap(),
-        ObjectName::new("QUEUE").unwrap(),
-    )
-}
+use crate::data_queue::DataQueueOrder;
 
 async fn attribute_request(peer: &mut TcpStream, correlation: u8) {
     let mut actual = [0; 40];
@@ -78,12 +71,6 @@ fn normal(order: u8, key_bytes: u16, maximum: u32) -> [u8; 61] {
     value[10] = 0xf0;
     value[11..17].copy_from_slice(b"SECRET");
     value
-}
-
-async fn open(connection: Connection) -> DataQueueClient {
-    DataQueueClient::open(connection, DataQueueOptions::new(273).unwrap())
-        .await
-        .unwrap()
 }
 
 #[tokio::test]

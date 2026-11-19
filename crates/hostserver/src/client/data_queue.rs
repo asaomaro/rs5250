@@ -5,7 +5,10 @@ use super::{
     connection::{DataQueueParts, FramedConnection},
 };
 use crate::{
-    data_queue::{DataQueueAttributes, DataQueueName, DataQueueRefusal, DataQueueRelease, wire},
+    data_queue::{
+        DataQueueAttributes, DataQueueName, DataQueueRead, DataQueueRefusal, DataQueueRelease,
+        DataQueueSelector, DataQueueWait, wire,
+    },
     error::{Error, ErrorKind as E},
     limits::WireLimits,
     secret::SecretBytes,
@@ -77,6 +80,8 @@ impl DataQueueMetadata {
 pub enum DataQueueStage {
     Exchange,
     Attributes,
+    Peek,
+    Receive,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -126,7 +131,7 @@ impl DataQueueFailure {
         let return_code = status.return_code;
         let kind = match status
             .refusal
-            .filter(|reason| applicable_refusal(stage, *reason))
+            .filter(|reason| *reason != DataQueueRefusal::AlreadyExists)
         {
             Some(reason) => DataQueueFailureKind::HostRefused {
                 return_code,
@@ -179,14 +184,6 @@ impl fmt::Debug for DataQueueFailure {
     }
 }
 
-/// Attributes and exchange carry no key-mode or creation intent.
-fn applicable_refusal(_stage: DataQueueStage, reason: DataQueueRefusal) -> bool {
-    !matches!(
-        reason,
-        DataQueueRefusal::AlreadyExists | DataQueueRefusal::QueueTypeMismatch
-    )
-}
-
 impl fmt::Display for DataQueueFailure {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Debug::fmt(self, f)
@@ -236,7 +233,7 @@ impl DataQueueClient {
         let view = wire::frame(raw.expose(), exchange.correlation(), limits)
             .map_err(|e| DataQueueFailure::invalid(stage, e))?;
         if view.header().request_id() == wire::COMMON_REPLY {
-            let status = wire::attributes::common_status(view, codec)
+            let status = wire::attributes::common_status(view, codec, None)
                 .map_err(|e| DataQueueFailure::invalid(stage, e))?;
             check_reply_deadline(deadline, stage)?;
             return Err(DataQueueFailure::status(stage, status, raw));
@@ -273,8 +270,59 @@ impl DataQueueClient {
             request,
             deadline,
             stage,
+            None,
             wire::attributes::attributes_reply,
             |_| None,
+        )
+        .await
+    }
+
+    /// Read a matching entry while leaving it on the host queue.
+    pub async fn peek(
+        &mut self,
+        name: &DataQueueName,
+        selector: DataQueueSelector<'_>,
+        wait: DataQueueWait,
+    ) -> Result<DataQueueRead, DataQueueFailure> {
+        self.read(name, selector, wait, DataQueueStage::Peek).await
+    }
+
+    /// Consume one matching entry. A failed confirmation gives no permission to retry.
+    pub async fn receive(
+        &mut self,
+        name: &DataQueueName,
+        selector: DataQueueSelector<'_>,
+        wait: DataQueueWait,
+    ) -> Result<DataQueueRead, DataQueueFailure> {
+        self.read(name, selector, wait, DataQueueStage::Receive)
+            .await
+    }
+
+    async fn read(
+        &mut self,
+        name: &DataQueueName,
+        selector: DataQueueSelector<'_>,
+        wait: DataQueueWait,
+        stage: DataQueueStage,
+    ) -> Result<DataQueueRead, DataQueueFailure> {
+        let deadline = Deadline::after(self.metadata.operation_timeout);
+        let keyed = selector.is_keyed();
+        let request = wire::entry::request(
+            name,
+            selector,
+            wait,
+            stage == DataQueueStage::Peek,
+            self.name_codec(),
+            self.limits,
+        )
+        .map_err(|error| DataQueueFailure::input(stage, error))?;
+        self.operate(
+            request,
+            deadline,
+            stage,
+            Some(keyed),
+            |view| wire::entry::read_reply(view, keyed),
+            |return_code| (return_code == 0xf006).then_some(DataQueueRead::Empty),
         )
         .await
     }
@@ -288,6 +336,7 @@ impl DataQueueClient {
         request: wire::Request,
         deadline: Deadline,
         stage: DataQueueStage,
+        expected_keyed: Option<bool>,
         normal: impl FnOnce(FrameView<'_>) -> Result<T, Error>,
         common_success: impl FnOnce(u16) -> Option<T>,
     ) -> Result<T, DataQueueFailure> {
@@ -309,7 +358,7 @@ impl DataQueueClient {
         let view = wire::frame(raw.expose(), exchange.correlation(), limits)
             .map_err(|error| DataQueueFailure::invalid(stage, error))?;
         let result = if view.header().request_id() == wire::COMMON_REPLY {
-            let status = wire::attributes::common_status(view, codec)
+            let status = wire::attributes::common_status(view, codec, expected_keyed)
                 .map_err(|error| DataQueueFailure::invalid(stage, error))?;
             match common_success(status.return_code) {
                 Some(value) if !status.has_diagnostic => Ok(value),

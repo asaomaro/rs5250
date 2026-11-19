@@ -4,7 +4,6 @@ use zeroize::Zeroizing;
 
 #[cfg(feature = "client")]
 pub(crate) const MAX_ENTRY_BYTES: usize = 64_512;
-#[cfg(feature = "client")]
 pub(crate) const MAX_KEY_BYTES: usize = 256;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

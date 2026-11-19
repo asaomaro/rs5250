@@ -10,6 +10,7 @@ use ts5250_ebcdic::strict::StrictCodec;
 use zeroize::Zeroizing;
 
 pub(crate) mod attributes;
+pub(crate) mod entry;
 
 pub(crate) const COMMON_REPLY: u16 = 0x8002;
 pub(crate) const FRAME_CAP: usize = 64 * 1024;
