@@ -1,0 +1,27 @@
+{
+  "scenario": "public TCP and native replay of restored programmable pointer definitions",
+  "reports": {
+    "linux": {
+      "receipt": {
+        "version": 1,
+        "ok": true,
+        "display": true,
+        "printer": true,
+        "trace": true
+      },
+      "node_tools_removed_from_path": true,
+      "tn5250_tests_passed": 648
+    },
+    "windows": {
+      "receipt": {
+        "version": 1,
+        "ok": true,
+        "display": true,
+        "printer": true,
+        "trace": true
+      },
+      "node_tools_removed_from_path": true,
+      "tn5250_tests_passed": 648
+    }
+  }
+}

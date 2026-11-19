@@ -1309,3 +1309,106 @@ async fn public_pointer_roundtrip_checks_versions_marker_read_and_disconnect() {
         0
     );
 }
+
+#[tokio::test]
+async fn record_mode_exit_discards_pointer_without_a_delivery_receipt() {
+    for timed in [true, false] {
+        let mut native = options();
+        native.pointer_click_interval = Duration::from_millis(10);
+        let (mut session, mut peer) = open(native).await;
+        peer.write_all(&[255, 253, 0, 255, 251, 0]).await.unwrap();
+        let mut binary = [0; 6];
+        time::timeout(IO_TIMEOUT, peer.read_exact(&mut binary))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(binary, [255, 251, 0, 255, 253, 0]);
+        let mut updates = session.subscribe();
+        let (body, button) = if timed {
+            (
+                &[
+                    4, 0x11, 0, 8, 0x15, 0, 15, 0xd9, 0x55, 0, 0, 0, 0x40, 2, 0, 0x32, 0x40, 3, 0,
+                    0x33,
+                ][..],
+                PointerButton::Left,
+            )
+        } else {
+            (
+                &[
+                    4, 0x11, 0x20, 0, 0x15, 0, 11, 0xd9, 0x55, 0, 0, 0, 0x60, 5, 0, 0x32,
+                ][..],
+                PointerButton::Right,
+            )
+        };
+        send_display_command(&mut peer, 2, body).await;
+        let (version, view_before) = ready(&session).await;
+        assert_eq!(view_before.status.locked, !timed);
+        let reserved = Interaction::Input(InputAction::Pointer {
+            row: 4,
+            column: 9,
+            button,
+            phase: PointerPhase::Click,
+            shifted: false,
+        });
+        let CommandOutcome::Applied(receipt) =
+            session.submit(version, reserved).unwrap().wait().await
+        else {
+            panic!("valid pointer input was refused");
+        };
+        assert_eq!(receipt.outcome, Some(InputOutcome::Accepted));
+        assert!(matches!(receipt.aid, AidReceipt::None));
+        if timed {
+            wait_for(&mut updates, |state| {
+                matches!(state, SessionState::Live {display: Some(display), ..}
+                    if display.aid.pending.is_some())
+            })
+            .await;
+        }
+
+        for (request, response) in [(254, 252), (253, 251)] {
+            peer.write_all(&[255, request, 0]).await.unwrap();
+            let mut received = [0; 3];
+            time::timeout(IO_TIMEOUT, peer.read_exact(&mut received))
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(received, [255, response, 0]);
+            wait_for(&mut updates, |state| {
+                matches!(
+                    state,
+                    SessionState::Live {
+                        presentation: Presentation::Negotiating,
+                        display: None,
+                        ..
+                    }
+                )
+            })
+            .await;
+        }
+
+        send_display_command(&mut peer, 3, &[4, 0x11, 0, 8, 4, 0x52, 0, 8]).await;
+        let (current, resumed) = ready(&session).await;
+        assert!(resumed.aid.pending.is_none());
+        assert!(
+            resumed.aid.queued_record.is_none(),
+            "old AID elapsed, timed={timed}"
+        );
+        assert!(
+            !resumed.status.locked,
+            "obsolete pointer consumed the new mode's READ, timed={timed}"
+        );
+        let command = session
+            .submit(current, Interaction::Input(InputAction::Aid(AidKey::Enter)))
+            .unwrap();
+        assert!(
+            matches!(command.wait().await, CommandOutcome::Applied(r) if matches!(r.aid, AidReceipt::Flushed))
+        );
+        let response = read_display_reply(&mut peer).await;
+        assert_eq!(
+            parse_record(&response).unwrap().data[2],
+            0xf1,
+            "timed={timed}"
+        );
+        session.close().await;
+    }
+}

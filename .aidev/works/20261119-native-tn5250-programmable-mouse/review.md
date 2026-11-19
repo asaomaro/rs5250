@@ -64,3 +64,23 @@ CHECK: ok
 FINDINGS: 0
 
 公開TCPの版と応答、Node.jsなしの復帰再生、利用文書の条件と残件を独立点検した。
+
+### 実装全体の横断点検
+
+CHECK: ok
+FINDINGS: 0
+
+操作IDと第一位置を入力、施錠解除、期限、READとネットワーク保存の境界まで追った。背景罫線とマーカーの所有、候補と版の並び、表示文脈が変わる際の取消に未解消指摘はなかった。
+
+## 正式レビュー R1
+
+対象は `c3878d4..0d07be2` と正式試験の結果。must 1、should 0、nit 0。
+
+- [must] Telnetレコードモードを抜けたとき、既存の終了処理は期限と未完の組を消すが、ロック中の予約を残す。再交渉後のREADと鍵盤解除で旧画面のポインターAIDが送られる。旧画面の予約を取消し、次のREADを公開TCPで検証する（`crates/tn5250/src/session/conversation.rs` のRecordMode、`crates/tn5250/src/datastream/input/dispatch.rs` の取消処理）。
+
+### T8
+
+CHECK: ok
+FINDINGS: 0
+
+BINARY再交渉で失効する入力を、未送出のロック予約と期限後のREAD待ちの両経路で確認した。既に発行した配送結果とホストが復帰したAIDを区別した。

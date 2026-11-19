@@ -1,6 +1,6 @@
 schema: 11
 slug: native-tn5250-programmable-mouse
-current: tasks
+current: coding
 approved: [requirements, research, design, architecture, tasks]
 mode: autonomous
 profile: full

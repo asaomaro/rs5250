@@ -624,6 +624,12 @@ impl DisplayState {
     pub(crate) fn cancel_pointer_transaction(&mut self) {
         self.frame.mouse.delayed = None;
         self.frame.mouse.pair = None;
+        self.frame.mouse.locked_aid = None;
+        // The conversation handles active delivery receipts before ending the record mode.
+        // A locally owned AID can still have come from a pointer timer or from a lock release.
+        if self.frame.controls.pending_aid_id.is_some() {
+            self.frame.controls.set_pending_aid(0, None);
+        }
     }
 
     /// The deadline belongs to one accepted gesture. A message or an earlier AID may temporarily own the interactive format.
