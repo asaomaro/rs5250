@@ -19,6 +19,8 @@ const SHAPE: u32 = 0x1005_0113;
 pub(super) struct StandaloneBar {
     pub(super) order: usize,
     pub(super) view: ScreenScrollbar,
+    pub(super) mdt: bool,
+    pub(super) increment: u32,
 }
 
 fn read_definition(
@@ -165,7 +167,12 @@ pub(super) fn define(
     let old = std::mem::take(&mut frame.selections.scrollbars);
     let mut bars = Vec::with_capacity(count);
     bars.extend(old.into_vec().into_iter().filter(keep));
-    bars.push(StandaloneBar { order, view });
+    bars.push(StandaloneBar {
+        order,
+        view,
+        mdt: false,
+        increment: 0,
+    });
     frame.selections.scrollbars = bars.into_boxed_slice();
     ledger.set_selections(retained);
     Ok(None)
@@ -235,7 +242,7 @@ pub(super) fn remove(
     if let Some(attached) =
         attached.filter(|entry| standalone.is_none_or(|bar| entry.order + 1 < bar.order))
     {
-        attached.scrollbar_registered = false;
+        attached.unregister_scrollbar();
     } else if let Some(order) = standalone.map(|bar| bar.order) {
         retain(frame, |bar| bar.order != order, ledger)?;
     }

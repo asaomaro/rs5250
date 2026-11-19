@@ -12,11 +12,11 @@
       依存: T1
       AC: AC1, AC2, AC4
       検証: F1・F5〜F9・F14・F16、SBA一致、再定義、SOH/CFT、D9/5F、包含・範囲外、物理面の保持
-- [ ] T3: 共有順と独立・親選択欄・付属の変更フラグをREADに結線する
+- [x] T3: 共有順と独立・親選択欄・付属の変更フラグをREADに結線する
       対象: datastreamのframe、reply、control、バー・選択欄内部
       依存: T2
       AC: AC1, AC3, AC4
-      検証: F3〜F7・F10、全欄READと変更READ、付属の2種類のSBAと逆転防止、WCC
+      検証: F3〜F7・F10・F12・F17、全欄READと変更READ、付属の2種類のSBAと逆転防止、WCC
 - [ ] T4: 版付きの独立バークリックと付属クリックの共通計算を追加する
       対象: datastreamのバー内部とinput、sessionの公開操作
       依存: T3

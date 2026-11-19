@@ -611,6 +611,46 @@
       "window-edge-before 003a",
       "window-edge-after 003a",
       "window-edge-constructs cursor=1 ENPTUIWindow/1 ENPTUIScrollBarField/5/578/true/4/300/100/2/1/false00000000"
+    ],
+    "37-attached-wcc-64": [
+      "attached-wcc-before-64 cursor=332 wire=001d12a0000004008002050cf511050b0000000000c011051a000000c0ffef ENPTUIChoiceSelectionField/3/8/2/300/100 329:true:false:[196, 196, 196, 64, 64] 338:true:false:[197, 197, 197, 64, 64] ENPTUIScrollBarField/5/344/true/8/300/100/6/1/false000000c0",
+      "attached-wcc-after-64 cursor=331 wire=001412a0000004008002050b0011051a000000c0ffef ENPTUIChoiceSelectionField/3/8/2/300/100 329:true:false:[196, 196, 196, 64, 64] 338:true:false:[197, 197, 197, 64, 64] ENPTUIScrollBarField/5/344/true/8/300/100/6/1/false000000c0"
+    ],
+    "37-attached-wcc-96": [
+      "attached-wcc-before-96 cursor=332 wire=001d12a0000004008002050cf511050b0000000000c011051a000000c0ffef ENPTUIChoiceSelectionField/3/8/2/300/100 329:true:false:[196, 196, 196, 64, 64] 338:true:false:[197, 197, 197, 64, 64] ENPTUIScrollBarField/5/344/true/8/300/100/6/1/false000000c0",
+      "attached-wcc-after-96 cursor=331 wire=000d12a0000004008002050b00ffef ENPTUIChoiceSelectionField/3/8/2/300/100 329:true:false:[196, 196, 196, 64, 64] 338:true:false:[197, 197, 197, 64, 64] ENPTUIScrollBarField/5/344/true/8/300/100/6/1/false000000c0"
+    ],
+    "37-attached-wcc-128": [
+      "attached-wcc-before-128 cursor=332 wire=001d12a0000004008002050cf511050b0000000000c011051a000000c0ffef ENPTUIChoiceSelectionField/3/8/2/300/100 329:true:false:[196, 196, 196, 64, 64] 338:true:false:[197, 197, 197, 64, 64] ENPTUIScrollBarField/5/344/true/8/300/100/6/1/false000000c0",
+      "attached-wcc-after-128 cursor=331 wire=001d12a0000004008002050b0011050b0000000000c011051a000000c0ffef ENPTUIChoiceSelectionField/3/8/2/300/100 329:true:false:[196, 196, 196, 64, 64] 338:true:false:[197, 197, 197, 64, 64] ENPTUIScrollBarField/5/344/true/8/300/100/6/1/false000000c0"
+    ],
+    "37-attached-wcc-160": [
+      "attached-wcc-before-160 cursor=332 wire=001d12a0000004008002050cf511050b0000000000c011051a000000c0ffef ENPTUIChoiceSelectionField/3/8/2/300/100 329:true:false:[196, 196, 196, 64, 64] 338:true:false:[197, 197, 197, 64, 64] ENPTUIScrollBarField/5/344/true/8/300/100/6/1/false000000c0",
+      "attached-wcc-after-160 cursor=331 wire=001412a0000004008002050b0011051a000000c0ffef ENPTUIChoiceSelectionField/3/8/2/300/100 329:true:false:[196, 196, 196, 64, 64] 338:true:false:[197, 197, 197, 64, 64] ENPTUIScrollBarField/5/344/true/8/300/100/6/1/false000000c0"
+    ],
+    "37-attached-wcc-192": [
+      "attached-wcc-before-192 cursor=332 wire=001d12a0000004008002050cf511050b0000000000c011051a000000c0ffef ENPTUIChoiceSelectionField/3/8/2/300/100 329:true:false:[196, 196, 196, 64, 64] 338:true:false:[197, 197, 197, 64, 64] ENPTUIScrollBarField/5/344/true/8/300/100/6/1/false000000c0",
+      "attached-wcc-after-192 cursor=331 wire=001412a0000004008002050b0011051a000000c0ffef ENPTUIChoiceSelectionField/3/8/2/300/100 329:true:false:[196, 196, 196, 64, 64] 338:true:false:[197, 197, 197, 64, 64] ENPTUIScrollBarField/5/344/true/8/300/100/6/1/false000000c0"
+    ],
+    "939-attached-wcc-64": [
+      "attached-wcc-before-64 cursor=576 wire=001d12a00000040080020810f511080f0000000000c011081e000000c0ffef ENPTUIChoiceSelectionField/3/8/2/300/100 573:true:false:[196, 196, 196, 64, 64] 582:true:false:[197, 197, 197, 64, 64] ENPTUIScrollBarField/5/588/true/8/300/100/6/1/false000000c0",
+      "attached-wcc-after-64 cursor=575 wire=001412a0000004008002080f0011081e000000c0ffef ENPTUIChoiceSelectionField/3/8/2/300/100 573:true:false:[196, 196, 196, 64, 64] 582:true:false:[197, 197, 197, 64, 64] ENPTUIScrollBarField/5/588/true/8/300/100/6/1/false000000c0"
+    ],
+    "939-attached-wcc-96": [
+      "attached-wcc-before-96 cursor=576 wire=001d12a00000040080020810f511080f0000000000c011081e000000c0ffef ENPTUIChoiceSelectionField/3/8/2/300/100 573:true:false:[196, 196, 196, 64, 64] 582:true:false:[197, 197, 197, 64, 64] ENPTUIScrollBarField/5/588/true/8/300/100/6/1/false000000c0",
+      "attached-wcc-after-96 cursor=575 wire=000d12a0000004008002080f00ffef ENPTUIChoiceSelectionField/3/8/2/300/100 573:true:false:[196, 196, 196, 64, 64] 582:true:false:[197, 197, 197, 64, 64] ENPTUIScrollBarField/5/588/true/8/300/100/6/1/false000000c0"
+    ],
+    "939-attached-wcc-128": [
+      "attached-wcc-before-128 cursor=576 wire=001d12a00000040080020810f511080f0000000000c011081e000000c0ffef ENPTUIChoiceSelectionField/3/8/2/300/100 573:true:false:[196, 196, 196, 64, 64] 582:true:false:[197, 197, 197, 64, 64] ENPTUIScrollBarField/5/588/true/8/300/100/6/1/false000000c0",
+      "attached-wcc-after-128 cursor=575 wire=001d12a0000004008002080f0011080f0000000000c011081e000000c0ffef ENPTUIChoiceSelectionField/3/8/2/300/100 573:true:false:[196, 196, 196, 64, 64] 582:true:false:[197, 197, 197, 64, 64] ENPTUIScrollBarField/5/588/true/8/300/100/6/1/false000000c0"
+    ],
+    "939-attached-wcc-160": [
+      "attached-wcc-before-160 cursor=576 wire=001d12a00000040080020810f511080f0000000000c011081e000000c0ffef ENPTUIChoiceSelectionField/3/8/2/300/100 573:true:false:[196, 196, 196, 64, 64] 582:true:false:[197, 197, 197, 64, 64] ENPTUIScrollBarField/5/588/true/8/300/100/6/1/false000000c0",
+      "attached-wcc-after-160 cursor=575 wire=001412a0000004008002080f0011081e000000c0ffef ENPTUIChoiceSelectionField/3/8/2/300/100 573:true:false:[196, 196, 196, 64, 64] 582:true:false:[197, 197, 197, 64, 64] ENPTUIScrollBarField/5/588/true/8/300/100/6/1/false000000c0"
+    ],
+    "939-attached-wcc-192": [
+      "attached-wcc-before-192 cursor=576 wire=001d12a00000040080020810f511080f0000000000c011081e000000c0ffef ENPTUIChoiceSelectionField/3/8/2/300/100 573:true:false:[196, 196, 196, 64, 64] 582:true:false:[197, 197, 197, 64, 64] ENPTUIScrollBarField/5/588/true/8/300/100/6/1/false000000c0",
+      "attached-wcc-after-192 cursor=575 wire=001412a0000004008002080f0011081e000000c0ffef ENPTUIChoiceSelectionField/3/8/2/300/100 573:true:false:[196, 196, 196, 64, 64] 582:true:false:[197, 197, 197, 64, 64] ENPTUIScrollBarField/5/588/true/8/300/100/6/1/false000000c0"
     ]
   }
 }

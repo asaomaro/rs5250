@@ -326,7 +326,9 @@ fn walk(
     ledger
         .screen
         .charge(R::Work, frame.selections.fields.len())?;
-    if frame.selections.fields.iter().any(|field| field.live) {
+    if !frame.selections.scrollbars.is_empty()
+        || frame.selections.fields.iter().any(|field| field.live)
+    {
         return selection::walk(frame, fields, family, sink, ledger);
     }
     let Some(first) = fields.first() else {

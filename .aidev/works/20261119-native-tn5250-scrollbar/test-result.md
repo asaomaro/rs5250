@@ -7,3 +7,7 @@ LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各544
 ## T2
 
 LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各547件、失敗とignored 0。LinuxのClippyも成功した。D9/5BのSBA一致、付属の公開と専用READからの解除、親の量の保持を検証した。両CCSIDでD9/53とD9/50の双方向の包含、窓の内外、窓の右属性、SOH/CFT/D9/5F、消えたバーの物理セルを確認した。付属登録の検査を外す変異で回帰試験が失敗し、復元後に成功した。
+
+## T3
+
+LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各549件、失敗とignored 0。LinuxのClippyも成功した。標準欄・独立バー・選択親・専用付属バーの全欄・変更READ、4バイトの負の量、定義順とSBAを照合した。独立と付属専用のMDTは全件解除と非バイパス解除を区別し、量は維持する。専用付属MDTの条件を外す変異で回帰試験が失敗し、復元後に成功した。

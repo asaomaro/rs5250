@@ -6,6 +6,7 @@ use crate::{
         error::DisplayError,
         frame::{Frame, FrameField},
         limits::Ledger,
+        scrollbar::StandaloneBar,
         selection::SelectionField,
     },
     screen::{
@@ -18,7 +19,8 @@ use crate::{
 enum ReplyField<'a> {
     Standard(&'a FrameField),
     Choice(usize, &'a SelectionField),
-    Scrollbar(&'a SelectionField, SelectionScrollbar),
+    Attached(&'a SelectionField, SelectionScrollbar),
+    Standalone(&'a StandaloneBar),
 }
 
 impl ReplyField<'_> {
@@ -26,7 +28,8 @@ impl ReplyField<'_> {
         match self {
             Self::Standard(field) => field.order,
             Self::Choice(_, field) => field.order,
-            Self::Scrollbar(field, _) => field.order + 1,
+            Self::Attached(field, _) => field.order + 1,
+            Self::Standalone(bar) => bar.order,
         }
     }
 
@@ -34,7 +37,8 @@ impl ReplyField<'_> {
         match self {
             Self::Standard(field) => field.spec.start,
             Self::Choice(_, field) => field.origin + 1,
-            Self::Scrollbar(_, bar) => bar.origin + 1,
+            Self::Attached(_, bar) => bar.origin + 1,
+            Self::Standalone(bar) => bar.view.origin + 1,
         }
     }
 
@@ -42,7 +46,8 @@ impl ReplyField<'_> {
         match self {
             Self::Standard(field) => field.spec.ffw.modified(),
             Self::Choice(_, field) => field.mdt,
-            Self::Scrollbar(_, _) => false, // An attached click marks its owning selection (F12).
+            Self::Attached(owner, _) => owner.scrollbar_mdt,
+            Self::Standalone(bar) => bar.mdt,
         }
     }
 
@@ -90,14 +95,26 @@ impl ReplyField<'_> {
                 }
                 Ok(())
             }
-            Self::Scrollbar(owner, _) => {
-                base_address(frame, self.address(), family, sink, ledger)?;
-                for byte in owner.scroll_increment.to_be_bytes() {
-                    put(sink, byte, ledger)?;
-                }
-                Ok(())
+            Self::Attached(owner, _) => {
+                self.emit_scroll(frame, family, owner.scroll_increment, sink, ledger)
             }
+            Self::Standalone(bar) => self.emit_scroll(frame, family, bar.increment, sink, ledger),
         }
+    }
+
+    fn emit_scroll(
+        self,
+        frame: &Frame,
+        family: Family,
+        increment: u32,
+        sink: &mut impl Sink,
+        ledger: &mut Ledger,
+    ) -> Result<(), DisplayError> {
+        base_address(frame, self.address(), family, sink, ledger)?;
+        for byte in increment.to_be_bytes() {
+            put(sink, byte, ledger)?;
+        }
+        Ok(())
     }
 }
 
@@ -113,12 +130,12 @@ fn next<'a>(
         after
             .is_none_or(|after| entry.address() > after && (!family.modified() || entry.modified()))
     };
-    let mut standard = None;
+    let mut next = None;
     for entry in ordinary {
         ledger.screen.charge(R::Work, 1)?;
         let entry = ReplyField::Standard(entry);
         if accepted(entry) {
-            standard = Some(entry);
+            next = Some(entry);
             break;
         }
     }
@@ -133,16 +150,29 @@ fn next<'a>(
         } else {
             field
                 .registered_scrollbar()
-                .map(|bar| ReplyField::Scrollbar(field, bar))
+                .map(|bar| ReplyField::Attached(field, bar))
                 .filter(|&bar| accepted(bar))
         };
         if let Some(found) = found {
-            return Ok(standard
-                .filter(|field| field.order() <= found.order())
-                .or(Some(found)));
+            next = Some(earlier(next, found));
+            break;
         }
     }
-    Ok(standard)
+    for bar in &frame.selections.scrollbars {
+        ledger.screen.charge(R::Work, 1)?;
+        let entry = ReplyField::Standalone(bar);
+        if accepted(entry) {
+            next = Some(earlier(next, entry));
+            break;
+        }
+    }
+    Ok(next)
+}
+
+fn earlier<'a>(current: Option<ReplyField<'a>>, found: ReplyField<'a>) -> ReplyField<'a> {
+    current
+        .filter(|entry| entry.order() <= found.order())
+        .unwrap_or(found)
 }
 
 pub(super) fn walk(

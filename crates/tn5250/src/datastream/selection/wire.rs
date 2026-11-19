@@ -157,6 +157,7 @@ impl Prepared<'_> {
             choices: choices.into_boxed_slice(),
             scrollbar: self.layout.scrollbar,
             scrollbar_registered: self.layout.scrollbar.is_some(),
+            scrollbar_mdt: false,
             operands: self.definition.body.into(),
         })
     }

@@ -33,6 +33,7 @@ pub(super) struct SelectionField {
     pub(super) choices: Box<[Option<ScreenChoice>]>,
     pub(super) scrollbar: Option<SelectionScrollbar>,
     pub(super) scrollbar_registered: bool,
+    pub(super) scrollbar_mdt: bool,
     pub(super) operands: Box<[u8]>,
 }
 
@@ -48,6 +49,11 @@ impl SelectionField {
     /// D9/5B can remove the attached FFT entry while the original parent still sends its amount.
     pub(super) fn registered_scrollbar(&self) -> Option<SelectionScrollbar> {
         self.scrollbar.filter(|_| self.scrollbar_registered)
+    }
+
+    pub(super) fn unregister_scrollbar(&mut self) {
+        self.scrollbar_registered = false;
+        self.scrollbar_mdt = false;
     }
 
     pub(super) fn bounds(&self) -> (usize, usize) {
@@ -445,7 +451,7 @@ pub(super) fn remove_contained(
             && contains(bar.origin)
             && contains(bar.origin + (usize::from(bar.rows) - 1) * pitch + 2)
         {
-            field.scrollbar_registered = false;
+            field.unregister_scrollbar();
         }
     }
     super::scrollbar::retain(
@@ -470,6 +476,7 @@ pub(super) fn retire(frame: &mut Frame, ledger: &mut Ledger) -> Result<(), Displ
         field.live = false;
         field.mdt = false;
         field.scroll_increment = 0;
+        field.unregister_scrollbar();
     }
     frame.selections.focus = None;
     Ok(())
@@ -540,6 +547,7 @@ mod tests {
             }),
             operands: Box::new(*b"PRIVATE"),
             scrollbar_registered: true,
+            scrollbar_mdt: false,
         };
         let retired = SelectionField {
             kind: SelectionKind::PushButtons,
@@ -2141,6 +2149,124 @@ mod tests {
             assert_eq!(&mdt[3..], &[0x11, row, col + 1, 0, 0, 0, 0, 0, 0]);
             let all = logical_reply(&apply(&mut state, &[4, 0x72]).unwrap());
             assert_eq!(&all[3..], &[0, 0, 0, 0, 0, 0]);
+        }
+    }
+    #[test]
+    fn mixed_read_interleaves_standalone_bars_and_attached_fft_entries() {
+        const BAR: &[u8] = &[0, 0, 0, 0, 1, 0x2c, 0, 0, 0, 100, 8];
+        for (ccsid, row, col) in [(37, 5, 10), (939, 6, 14)] {
+            let mut state = state();
+            state.config.ccsid = ccsid;
+            apply(&mut state, &[4, 0x40]).unwrap();
+            apply(
+                &mut state,
+                &[
+                    4, 0x11, 0, 0, 0x11, 1, 10, 0x1d, 0x48, 0, 0x20, 0, 2, 0xc4, 0xc5,
+                ],
+            )
+            .unwrap();
+            order(&mut state, row, col, 0x53, BAR).unwrap();
+            let mut attached = W2.to_vec();
+            attached[0] = 1;
+            let field = order(&mut state, 9, col + 8, 0x50, &attached).unwrap();
+            let bar = field.screen.selections()[0].scrollbar.unwrap();
+            let attached_address = [(bar.origin / 80 + 1) as u8, (bar.origin % 80 + 2) as u8];
+            apply(
+                &mut state,
+                &[
+                    4, 0x11, 0, 0, 0x11, 17, 10, 0x1d, 0x48, 0, 0x20, 0, 2, 0xc6, 0xc7,
+                ],
+            )
+            .unwrap();
+            state.frame.selections.scrollbars[0].increment = 0xffff_ff6a;
+            state.frame.selections.scrollbars[0].mdt = true;
+            state.frame.selections.fields[0].scroll_increment = 0xc0;
+            state.frame.selections.fields[0].scrollbar_mdt = true;
+            let expected = [
+                0x11,
+                1,
+                11,
+                0xc4,
+                0xc5,
+                0x11,
+                row,
+                col + 1,
+                0xff,
+                0xff,
+                0xff,
+                0x6a,
+                0x11,
+                9,
+                col + 9,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0xc0,
+                0x11,
+                attached_address[0],
+                attached_address[1],
+                0,
+                0,
+                0,
+                0xc0,
+                0x11,
+                17,
+                11,
+                0xc6,
+                0xc7,
+            ];
+            let reply = logical_reply(&apply(&mut state, &[4, 0x83]).unwrap());
+            assert_eq!(&reply[3..], &expected);
+            let all = logical_reply(&apply(&mut state, &[4, 0x72]).unwrap());
+            assert_eq!(
+                &all[3..],
+                &[
+                    0xc4, 0xc5, 0xff, 0xff, 0xff, 0x6a, 0, 0, 0, 0, 0, 0xc0, 0, 0, 0, 0xc0, 0xc6,
+                    0xc7,
+                ]
+            );
+        }
+    }
+
+    #[test]
+    fn wcc_treats_dedicated_scrollbar_mdt_separately_from_the_choice_mdt() {
+        const BAR: &[u8] = &[0, 0, 0, 0, 1, 0x2c, 0, 0, 0, 100, 8];
+        for (ccsid, row, col) in [(37, 5, 10), (939, 8, 14)] {
+            for command in [0x40, 0x60, 0x80, 0xa0, 0xc0] {
+                let mut state = state();
+                state.config.ccsid = ccsid;
+                apply(&mut state, &[4, 0x40]).unwrap();
+                order(&mut state, row - 1, col, 0x53, BAR).unwrap();
+                let mut attached = W2.to_vec();
+                attached[0] = 1;
+                order(&mut state, row + 2, col + 9, 0x50, &attached).unwrap();
+                state.frame.selections.scrollbars[0].increment = 1;
+                state.frame.selections.scrollbars[0].mdt = true;
+                state.frame.selections.fields[0].scroll_increment = 0xc0;
+                state.frame.selections.fields[0].scrollbar_mdt = true;
+                let control = [4, 0x11, command, 0];
+                apply(&mut state, &control).unwrap();
+                let standalone = &state.frame.selections.scrollbars[0];
+                let attached = &state.frame.selections.fields[0];
+                let retained = command != 0x60;
+                assert_eq!(standalone.mdt, retained);
+                assert_eq!(attached.scrollbar_mdt, retained);
+                assert_eq!(attached.mdt, command == 0x80);
+                assert_eq!(standalone.increment, 1);
+                assert_eq!(attached.scroll_increment, 0xc0);
+                assert_eq!(state.frame.controls.master_mdt, retained);
+                let body = logical_reply(&apply(&mut state, &[4, 0x83]).unwrap());
+                assert_eq!(
+                    body.len(),
+                    match command {
+                        0x60 => 3,
+                        0x80 => 26,
+                        _ => 17,
+                    }
+                );
+            }
         }
     }
 }
