@@ -88,6 +88,7 @@ T1は資料/JSON/数値件数/AC・依存/秘密混入/原典索引/未確認の
   完了: offset/DSL/CCSID/部分I/O/closeと専用資産の変更試験境界を確定・実装・検証・deliver
 
 - [ ] T10: DTAQの属性/peek/消費/送信/待ち/create/delete/clearを提供する（`native-hostserver-data-queue`）
+  実作業: `20261119-native-hostserver-data-queue`。ACSの高位・直接の各2回で初期交換、不在属性と同じ接続上のpeekを確認し、設計対抗レビューは指摘0件。
   対象: 未特定（data_queue module。research F16、service-anchorsのDTAQ）
   依存: T3
   AC: AC1, AC3, AC4, AC5, AC6, AC7

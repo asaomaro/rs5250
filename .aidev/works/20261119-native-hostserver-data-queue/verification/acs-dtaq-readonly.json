@@ -1,0 +1,35 @@
+{
+  "scope": "authenticated job temporary library; read-only selection of an absent queue",
+  "fresh_runs": {
+    "acs_high_level": 2,
+    "acs_direct": 2
+  },
+  "exchange": {
+    "request_id": "0x0000",
+    "request_template_bytes": 6,
+    "reply_id": "0x8000",
+    "reply_template_bytes": 10,
+    "success": "0xf000",
+    "observed_level": 0
+  },
+  "attribute_request": {
+    "request_id": "0x0001",
+    "template_bytes": 20
+  },
+  "read_request": {
+    "request_id": "0x0002",
+    "template_bytes": 28,
+    "peek": true,
+    "wait_zero": true,
+    "unkeyed": true
+  },
+  "common_refusal": {
+    "reply_id": "0x8002",
+    "template_bytes": 2,
+    "return_code": "0xf001",
+    "diagnostic_cp": "0x5000",
+    "diagnostic_data_bytes": 53,
+    "object_absent": true
+  },
+  "same_connection_after_initial_refusal": true
+}
