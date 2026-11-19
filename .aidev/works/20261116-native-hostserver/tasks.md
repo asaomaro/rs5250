@@ -54,7 +54,7 @@ T1は資料/JSON/数値件数/AC・依存/秘密混入/原典索引/未確認の
   完了: 引数/戻り/usage/CCSID/圧縮/DSL/PCML schemaとcall、失敗/副作用/cleanupを担当workで確定・実装・検証・deliver。PCMLを別socket serviceにしない
 
 - [ ] T5: SQL/statement/marker/result/意味値/LOB/transactionを提供する（`native-hostserver-database`）
-  実作業: `20261117-native-hostserver-database`。T4のWindows GUI条件待ちを保持し、依存T3充足の独立taskとしてfull×autonomous requirementsを開始。条件不足のT4/T5を完了へ置換しない
+  実作業: `20261117-native-hostserver-database`。~~T4のWindows GUI条件待ち~~はT4の着地で更新した。SQL・LOB・取消の実機範囲と子06の正式回帰は記録済み。一時表の作成状態は未確認であり、親統合は継続中（D27・D28）。
   対象: 未特定（database module。research F14、service-anchorsのSQL/値）
   依存: T3
   AC: AC1, AC3, AC4, AC5, AC6, AC7

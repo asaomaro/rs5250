@@ -139,3 +139,72 @@ LinuxとWindowsネイティブでNode.js無しのコンパイル済みプロー�
 Linuxでrollback後2行固定へ一時的に戻すと1行を返す対向の試験が失敗しました。修正を復元し、コンパイルし直して15ケースを再確認しました。初回のビルドで共有の行確認コールバックの型を適用する関数を取り違え、ケースで露呈して訂正しました。RustとPythonに同じ型と件数制約を適用し、前段階の値、真偽値、文字列と範囲外の件数を拒否しました。
 
 公開する件数は固定した合成行の観測値です。PUB400で状態不明となった初回の作成は再実行していません。証跡は `verification/t8-transaction.json` です。
+
+## 子06の正式テスト R2
+
+| 構成 | Linux | WindowsネイティブMSVC |
+|---|---:|---:|
+| hostserver既定feature・全ターゲット | 544 | 544 |
+| hostserver client feature・全ターゲット | 873 | 873 |
+| コンパイル済み63本をNode.js無しで再実行 | 873 | 873 |
+| doctest | 49 | 49 |
+
+合格延べ4,580件は既定・clientとNode.js無し再実行を合算した結果です。失敗とignoredは0件で、両OSの必要examples、ClippyとLinuxのfmtも通過しました。Linuxの専用Xvfbで起動確認12コマンドが通過し、更新後の一時表を含む合成対向も成功しました。証拠は `verification/formal-t8.json` です。
+
+- AC5。未分類の実行応答を受けた対向で後続SQL無しとソケット閉鎖、8回指定のハーネスが初回で停止すること、作成・削除ackと解放の結果を確認しました。
+- AC6。観測済みの行数だけを許し、真偽値・文字列・範囲外・未到達の値を拒否しました。出力は固定の二つの候補値と閉じた状態です。
+- AC7。両OSのコンパイル済みプローブ、スモーク、公開手順を同期しました。実機の一時表の作成状態は親D27・D28に残ります。
+
+### 失敗の証跡
+
+正式R2の対象試験はすべて通過しました。T8の初回適用と変異の失敗はT8節に記録しました。
+
+### 起動確認 R2
+
+```text
+smoke: 20261117-native-hostserver-database/06-verification-assets
+note: 起動確認は work 全体の性質なので、記録は親 20261117-native-hostserver-database に刻みます
+$ python3 scripts/native-smoke.py
+{"scenario": "standalone", "no_node_path": true, "http_contracts": true, "settings_opened": true}
+{"scenario": "signal-exit", "native_gui": true, "no_node_path": true, "settings_opened": true}
+{"scenario": "window-close", "native_gui": true, "no_node_path": true, "settings_opened": true}
+{"scenario": "early-exit", "native_gui": true, "no_node_path": true, "settings_opened": false}
+{"scenario": "missing-assets", "native_gui": true, "no_node_path": true, "settings_opened": false}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/pcml_native
+{"prepared":true,"arguments":2,"frame_bytes":71,"network":false}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_program_probe --self-check
+{"network":false,"ok":true,"pcml_programs":3,"scenario":"self_check","version":1}$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_program_live.py
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_database_probe --self-check
+{"network":false,"ok":true,"scenario":"self_check","scenarios":["read_only","lob","transaction","cancel"],"version":1}$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_database_live.py
+$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_database_probe.py target/debug/examples/hostserver_database_probe
+{"read_only_cases": 2, "lob_cases": 2, "transaction_cases": 9, "cancel_cases": 2, "passed": 15, "nodefree_child": true}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/display_session_probe --self-check
+{"version":1,"ok":true,"network":false}
+$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_tn5250_session_live.py
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/printer_session_probe --self-check
+{"version":1,"ok":true,"loopback":true,"report":true,"reply_flushed":true,"closed":true}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/replay_session_probe --self-check
+{"version":1,"ok":true,"display":true,"printer":true,"trace":true}
+$ /usr/bin/python3 scripts/scs-html-native.py --fixture-binary target/debug/examples/scs_html_fixture
+{"ok":true,"cases":[{"ok":true,"kind":"main","steps":28,"fontCandidates":7},{"ok":true,"kind":"raw-paint","steps":22,"fontCandidates":7},{"ok":true,"kind":"width-mismatch","steps":13,"fontCandidates":7},{"ok":true,"kind":"reading-width","steps":22,"fontCandidates":7}]}
+smoke: pass (exit 0, 12 本)
+.....................
+----------------------------------------------------------------------
+Ran 21 tests in 1.545s
+
+OK
+...........
+----------------------------------------------------------------------
+Ran 11 tests in 0.049s
+
+OK
+....
+----------------------------------------------------------------------
+Ran 4 tests in 0.002s
+
+OK
+/workspaces/ts5250-rust/scripts/scs-html-native.py:234: DeprecationWarning: WebKit2.WebView.run_javascript is deprecated
+  self.view.run_javascript(script, None, completed, None)
+/workspaces/ts5250-rust/scripts/scs-html-native.py:227: DeprecationWarning: WebKit2.WebView.run_javascript_finish is deprecated
+  response = json.loads(view.run_javascript_finish(task).get_js_value().to_string())
+```

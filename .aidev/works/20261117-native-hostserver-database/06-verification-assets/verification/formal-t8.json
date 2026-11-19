@@ -1,0 +1,94 @@
+{
+  "linux": {
+    "hostserver-examples": {
+      "stage": "hostserver-examples",
+      "exit": 0
+    },
+    "default": {
+      "stage": "default",
+      "exit": 0,
+      "binaries": 60,
+      "passed": 544,
+      "failed": 0,
+      "ignored": 0
+    },
+    "client": {
+      "stage": "client",
+      "exit": 0,
+      "binaries": 63,
+      "passed": 873,
+      "failed": 0,
+      "ignored": 0
+    },
+    "clippy": {
+      "stage": "clippy",
+      "exit": 0
+    },
+    "doc": {
+      "stage": "doc",
+      "exit": 0,
+      "binaries": 1,
+      "passed": 49,
+      "failed": 0,
+      "ignored": 0
+    },
+    "fmt": {
+      "stage": "fmt",
+      "exit": 0
+    },
+    "nodefree": {
+      "stage": "compiled_nodefree_replay",
+      "binaries": 63,
+      "passed": 873,
+      "failed": 0,
+      "ignored": 0,
+      "node_tools_unavailable": true
+    }
+  },
+  "windows": {
+    "hostserver-examples": {
+      "stage": "hostserver-examples",
+      "exit": 0
+    },
+    "default": {
+      "stage": "default",
+      "exit": 0,
+      "binaries": 60,
+      "passed": 544,
+      "failed": 0,
+      "ignored": 0
+    },
+    "client": {
+      "stage": "client",
+      "exit": 0,
+      "binaries": 63,
+      "passed": 873,
+      "failed": 0,
+      "ignored": 0
+    },
+    "clippy": {
+      "stage": "clippy",
+      "exit": 0
+    },
+    "doc": {
+      "stage": "doc",
+      "exit": 0,
+      "binaries": 1,
+      "passed": 49,
+      "failed": 0,
+      "ignored": 0
+    },
+    "nodefree": {
+      "stage": "nodefree_replay",
+      "binaries": 63,
+      "exit": 0,
+      "node_tools_unavailable": true,
+      "passed": 873,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "linux_smoke": 12,
+  "passed": 4580,
+  "failed": 0
+}

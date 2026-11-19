@@ -42,7 +42,7 @@ Set/Connection、output marker LOC、package/array/VLF/old圧縮、mixed CLOB任
       対象: 新規`client/database/{transaction,cancel}.rs`、session/options/registryと既存Exchange — research A2/A3/F5/F6/F21/F26/F32/F38、architecture C5〜C7
       依存: T4
       AC: AC1, AC2, AC4, AC5, AC6
-- [ ] T6: 06-verification-assets — 全consumerのbounded compiled SQL probe、同OS child所有のstdlib live harness/契約・blackbox回帰、phase/容量語彙sync、公開reference/README/AGENTS/smoke事前buildと後続T6への入口を整え、通常検証・reviewする
+- [x] T6: 06-verification-assets — 全consumerのbounded compiled SQL probe、同OS child所有のstdlib live harness/契約・blackbox回帰、phase/容量語彙sync、公開reference/README/AGENTS/smoke事前buildと後続T6への入口を整え、通常検証・reviewする
       対象: 新規`crates/hostserver/examples/hostserver_database_probe.rs`、`scripts/hostserver_database*`/tests、`docs/reference/native-hostserver-database.md`、`README.md`/`AGENTS.md`/`.aidev/config.yml`と既存examples/support — research A7/A10、design検証/後続workflow、architecture tasks申し送り
       依存: T5
       AC: AC1, AC2, AC3, AC4, AC5, AC6, AC7

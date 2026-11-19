@@ -83,3 +83,7 @@ Source F21の実機結果はmode1の観測です。mode2を用いるRustプロ�
 ```json
 {"ok":false,"sql_operations":0,"failure":{"closed":true,"delivery":"reply_received","error":"unclassified_sql","phase":"database_exchange"},"transaction":{"absence_confirmed":false,"commit_acknowledged":false,"creation_confirmed":false,"drop_acknowledged":false,"remote_unknown":true,"rollback_acknowledged":false,"settings_confirmed":false}}
 ```
+
+## 子06の再確認後に残る実機条件
+
+子06の正式R2は、既定・client・Node.js無しの再実行で延べ4,580件、Linuxの起動確認12コマンド、両OSの固定対向15ケースに成功しました。実機初回の未確認状態を保持します。Native mode2で作成応答・固定件数・同一会話での削除と不存在をまとめて確認できる条件は得られていません。安全に着手可能な別のhostserver機能へ進みます。
