@@ -312,8 +312,9 @@ impl Conversation {
 
     /// Ending the local conversation releases its socket and provider, with a bounded TLS shutdown.
     pub async fn close(&mut self, deadline: Instant) -> Result<(), ConversationError> {
-        if let Some(active) = self.active.take() {
-            active.transport.close(deadline).await?;
+        if let Some(Active { transport, state }) = self.active.take() {
+            drop(state);
+            transport.close(deadline).await?;
         }
         Ok(())
     }
@@ -456,7 +457,6 @@ impl State {
             .map_err(|_| ConversationError::Wire)?
             .into_iter();
         let mut display = None;
-        let mut frame_completed = false;
         while let Some(event) = events.next() {
             ensure_deadline(deadline)?;
             match event {
@@ -467,7 +467,6 @@ impl State {
                     {
                         return Err(ConversationError::ModeInterrupted);
                     }
-                    frame_completed = true;
                     self.record_mode = active;
                     self.banner = None;
                     display = None;
@@ -478,7 +477,6 @@ impl State {
                     self.presentation = Presentation::Banner;
                 }
                 WireEvent::Record(bytes) => {
-                    frame_completed = true;
                     if self.is_display_record(bytes.as_slice())? {
                         if self.progress != Progress::Complete {
                             self.hold(bytes)?;
@@ -515,7 +513,7 @@ impl State {
         ensure_deadline(deadline)?;
         // An idle connection may wait indefinitely. A partial wire element starts a separate clock.
         if self.wire.has_incomplete_input() {
-            if frame_completed || self.incomplete_since.is_none() {
+            if self.wire.saw_input_boundary() || self.incomplete_since.is_none() {
                 self.incomplete_since = Some(read_at);
             }
         } else {

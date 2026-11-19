@@ -76,6 +76,7 @@ pub struct TelnetEngine {
     generation: u64,
     closed: bool,
     record_mode_events: bool,
+    input_boundary: bool,
     state: State,
     local: [bool; 256],
     remote: [bool; 256],
@@ -112,6 +113,7 @@ impl TelnetEngine {
             generation: 0,
             closed: false,
             record_mode_events: false,
+            input_boundary: false,
             state: State::Data,
             local: [false; 256],
             remote: [false; 256],
@@ -153,6 +155,12 @@ impl TelnetEngine {
     /// Detect an unfinished command, record or authentication exchange at a transport EOF.
     pub fn has_incomplete_input(&self) -> bool {
         !matches!(self.state, State::Data) || !self.record.is_empty() || self.pending.is_some()
+    }
+
+    /// A new partial lifetime may start only after all previous wire continuations have ended.
+    #[cfg(feature = "client")]
+    pub(crate) fn saw_input_boundary(&self) -> bool {
+        self.input_boundary
     }
     /// Release retained receive/auth allocations idempotently; already-owned caller batches remain caller-owned.
     pub fn close(&mut self) {
@@ -199,6 +207,7 @@ impl TelnetEngine {
         if self.closed {
             return Err(WireError::Closed);
         }
+        self.input_boundary = false;
         let mut budget = Budget::new(self.limits);
         let mut events = vec![];
         let result = self
@@ -498,6 +507,9 @@ impl TelnetEngine {
             if self.pending.is_some() {
                 self.stash(&input[index..])?;
                 return Ok(());
+            }
+            if self.record_mode_events && !self.input_boundary && !self.has_incomplete_input() {
+                self.input_boundary = true;
             }
             match self.state {
                 State::Data => {

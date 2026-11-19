@@ -23,7 +23,7 @@ use ts5250_tn5250::{
         },
         config::DisplayOptions,
         conversation::{ConversationError, DisplayUpdate, Presentation},
-        interaction::{DisplayVersion, Interaction, InteractionRefusal},
+        interaction::{AidDelivery, AidReceipt, DisplayVersion, Interaction, InteractionRefusal},
         transport::{ConnectTimeouts, TransportConfig, TransportSecurity},
     },
     terminal_type::ScreenSize,
@@ -321,5 +321,45 @@ fn dropping_runtime_without_session_close_invalidates_the_last_view() {
         observer.latest(),
         SessionState::Closed(SessionEnd::WorkerStopped)
     ));
+    drop(peer);
+}
+
+/// Dropping the runtime must release a never-written AID after invalidating the current view.
+#[test]
+fn dropping_runtime_settles_a_queued_aid_as_unsent() {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let (session, peer, completion) = runtime.block_on(async {
+        let (session, mut peer) = open(options()).await;
+        negotiate(&mut peer).await;
+        let (old, _) = ready(&session).await;
+        let mut clear_read = build_record(2, &[4, 0xf3, 0, 4, 0xd9, 0x71], RecordOptions::default()).unwrap();
+        clear_read.extend_from_slice(&[255, 239]);
+        peer.write_all(&clear_read).await.unwrap();
+        let mut observer = session.subscribe();
+        let next = wait_for(&mut observer, |state| {
+            matches!(state, SessionState::Live { display: Some(display), .. } if display.version.as_ref().is_some_and(|version| version != &old))
+        }).await;
+        let command = session.submit(view(next).0, Interaction::Input(InputAction::Aid(AidKey::Enter))).unwrap();
+        let result = time::timeout(IO_TIMEOUT, command.wait()).await.unwrap();
+        let CommandOutcome::Applied(receipt) = result else { panic!("expected accepted Enter"); };
+        let AidReceipt::Waiting(completion) = receipt.aid else { panic!("expected READ wait"); };
+        (session, peer, completion)
+    });
+    drop(runtime);
+    assert!(matches!(
+        session.state(),
+        SessionState::Closed(SessionEnd::WorkerStopped)
+    ));
+    let observer = tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .build()
+        .unwrap();
+    assert_eq!(
+        observer.block_on(async { time::timeout(IO_TIMEOUT, completion.wait()).await.unwrap() }),
+        AidDelivery::NotSent
+    );
     drop(peer);
 }

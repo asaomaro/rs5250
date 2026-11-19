@@ -5,7 +5,10 @@ use super::{
         Conversation, ConversationError, DisplayUpdate, Indicators, InteractionResult,
         Presentation, Received,
     },
-    interaction::{DisplayVersion, Interaction, InteractionReceipt, InteractionRefusal},
+    interaction::{
+        AidPublication, AidReceipt, DisplayVersion, Interaction, InteractionReceipt,
+        InteractionRefusal,
+    },
     transport::TransportConfig,
 };
 use std::{sync::Arc, time::Duration};
@@ -142,8 +145,11 @@ impl DisplaySession {
             indicators: Indicators::default(),
         });
         let (stop, stop_rx) = oneshot::channel();
-        let state = Publication { state };
-        let task = tokio::spawn(run(conversation, state, receive, stop_rx, timing));
+        let owner = Worker {
+            conversation,
+            publication: Publication { state, aid: None },
+        };
+        let task = tokio::spawn(run(owner, receive, stop_rx, timing));
         Self {
             commands,
             state: subscriber,
@@ -201,35 +207,55 @@ impl DisplaySession {
 
 struct Publication {
     state: watch::Sender<SessionState>,
+    aid: Option<AidPublication>,
 }
 impl Publication {
-    fn update(&self, received: Received, conversation: &Conversation) {
+    fn update(&mut self, received: Received, conversation: &Conversation) {
         self.state.send_replace(SessionState::Live {
             presentation: received.presentation,
             display: conversation.current(),
             indicators: received.indicators,
         });
+        self.release_aid();
     }
 
-    fn close(&self, reason: SessionEnd) {
+    fn close(&mut self, reason: SessionEnd) {
         self.state.send_replace(SessionState::Closed(reason));
+        self.release_aid();
+    }
+
+    fn release_aid(&mut self) {
+        if self.aid.as_mut().is_some_and(AidPublication::release_ready) {
+            self.aid = None;
+        }
     }
 }
 impl Drop for Publication {
     fn drop(&mut self) {
         if !matches!(*self.state.borrow(), SessionState::Closed(_)) {
             self.close(SessionEnd::WorkerStopped);
+        } else {
+            self.release_aid();
         }
     }
 }
 
-async fn run(
-    mut conversation: Conversation,
+struct Worker {
+    // Struct field drop order settles the inner result before publishing an abort and releasing it.
+    conversation: Conversation,
     publication: Publication,
+}
+
+async fn run(
+    mut owner: Worker,
     mut commands: mpsc::Receiver<Command>,
     mut stop: oneshot::Receiver<()>,
     timing: SessionTiming,
 ) {
+    let Worker {
+        conversation,
+        publication,
+    } = &mut owner;
     let (end, terminal_command) = loop {
         let next_deadline = conversation.next_deadline(timing.work);
         if next_deadline.is_some_and(|deadline| Instant::now() >= deadline) {
@@ -252,8 +278,15 @@ async fn run(
                     result = conversation.interact(&command.version, command.action, deadline) => result,
                 };
                 let outcome = match result {
-                    Ok(InteractionResult::Applied {received, receipt}) => {
-                        publication.update(received, &conversation);
+                    Ok(InteractionResult::Applied {received, mut receipt}) => {
+                        publication.update(received, conversation);
+                        if let AidReceipt::Waiting(completion) = receipt.aid {
+                            // Replacing a waiter in the conversation settles its predecessor during this batch.
+                            let (outward, gate) = completion.after_publication();
+                            publication.aid = Some(gate);
+                            receipt.aid = AidReceipt::Waiting(outward);
+                            publication.release_aid();
+                        }
                         CommandOutcome::Applied(receipt)
                     }
                     Ok(InteractionResult::Refused(refusal)) => CommandOutcome::Refused(refusal),
@@ -272,7 +305,7 @@ async fn run(
                     result = conversation.dispatch_chunk(read, deadline) => result,
                 };
                 match result {
-                    Ok(received) => publication.update(received, &conversation),
+                    Ok(received) => publication.update(received, conversation),
                     Err(error) => break (SessionEnd::Failure(error), None),
                 }
             }
@@ -289,4 +322,5 @@ async fn run(
     if let Err(error) = conversation.close(Instant::now() + timing.close).await {
         publication.close(SessionEnd::Failure(error));
     }
+    publication.release_aid();
 }

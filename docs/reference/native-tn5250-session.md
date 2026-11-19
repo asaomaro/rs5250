@@ -2,7 +2,7 @@
 
 `ts5250-tn5250` の `client` featureでRustアプリから表示端末へ接続できます。`TransportConfig::prepare` で接続先・平文またはTLS・期限を指定し、`DisplaySession::connect` に `DisplayOptions` と `SessionTiming` を渡します。TLSは指定した信頼設定と接続名を検証します。
 
-`subscribe()` の `latest()` と `changed()` は最新の画面、状態、終端を返します。描画や入力欄の参照にはマスク済みの画面を使い、その画面に付属する `DisplayVersion` と `Interaction` を `submit()` に渡します。受理された操作を同じ表示上で続ける際は `InteractionReceipt::next_version` を使えます。別表示に進んだ操作は古い世代として拒否されます。AIDの `Flushed` はローカル送信の確認です。ホストでの処理は後続の表示や終端から確認します。
+`subscribe()` の `latest()` と `changed()` は最新の画面、状態、終端を返します。描画や入力欄の参照にはマスク済みの画面を使い、その画面に付属する `DisplayVersion` と `Interaction` を `submit()` に渡します。受理された操作を同じ表示上で続ける際は `InteractionReceipt::next_version` を使えます。別表示に進んだ操作は古い世代として拒否されます。待機中のAIDの結果は、その処理による画面か終端を公開した後に届きます。AIDの `Flushed` はローカル送信の確認です。ホストでの処理は後続の表示や終端から確認します。
 
 ## ネイティブ検証
 

@@ -897,3 +897,87 @@ async fn incomplete_input_deadline_caps_a_blocked_application_write() {
         .unwrap();
     assert!(rest.len() <= 2);
 }
+
+/// A Telnet command inside a partial subnegotiation cannot renew that element's clock.
+#[tokio::test]
+async fn negotiation_inside_incomplete_sb_preserves_the_original_clock() {
+    let (mut session, mut peer) = connect(default_options()).await;
+    initial_display(&mut session, &mut peer).await;
+    let began = Instant::now() - Duration::from_secs(1);
+    let later = Instant::now();
+    let work = Duration::from_secs(2);
+    for (input, at, expected) in [
+        (&[255, 250, 44][..], began, began),
+        (&[255, 254, 0][..], later, began),
+        (&[255, 253, 0][..], later, began),
+        (&[255, 240, 255, 250, 44][..], later, later),
+    ] {
+        let mut bytes = [0; READ_BYTES];
+        bytes[..input.len()].copy_from_slice(input);
+        session
+            .dispatch_chunk(
+                Ok(ReadChunk {
+                    bytes,
+                    length: input.len(),
+                    read_at: at,
+                }),
+                deadline(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(session.next_deadline(work), Some(expected + work));
+    }
+}
+
+/// A flushed queued AID is released only after the batch publishes its resulting state.
+#[tokio::test]
+async fn queued_aid_receipt_observes_closed_after_a_subsequent_write_fails() {
+    use crate::{
+        aid_keys::AidKey,
+        datastream::input::InputAction,
+        session::client::{
+            CommandOutcome, DisplaySession, SessionEnd, SessionState, SessionTiming,
+        },
+    };
+    let (mut session, mut peer) = connect(default_options()).await;
+    initial_display(&mut session, &mut peer).await;
+    let clear_read =
+        gds::build_record(2, &[4, 0xf3, 0, 4, 0xd9, 0x71], RecordOptions::default()).unwrap();
+    peer.write_all(&framed(&clear_read)).await.unwrap();
+    next_display(&mut session).await;
+    let token = version(&session);
+    let capability =
+        gds::build_record(3, &[4, 0xf3, 0, 5, 0xd9, 0x70, 0], RecordOptions::default()).unwrap();
+    let request = [read_order(), framed(&capability)].concat();
+    let (stream, mut wire) = tokio::io::duplex(request.len());
+    session.active.as_mut().unwrap().transport = Transport::test_stream(stream);
+    let mut owner = DisplaySession::start(session, SessionTiming::default());
+    let result = owner
+        .submit(token, Interaction::Input(InputAction::Aid(AidKey::Enter)))
+        .unwrap();
+    let CommandOutcome::Applied(InteractionReceipt {
+        aid: AidReceipt::Waiting(completion),
+        ..
+    }) = time::timeout_at(deadline(), result.wait()).await.unwrap()
+    else {
+        panic!("expected a queued AID");
+    };
+    let completion = completion.wait();
+    tokio::pin!(completion);
+    wire.write_all(&request).await.unwrap();
+    assert!(
+        time::timeout(Duration::from_millis(80), &mut completion)
+            .await
+            .is_err()
+    );
+    drop(wire);
+    assert_eq!(
+        time::timeout_at(deadline(), completion).await.unwrap(),
+        AidDelivery::Flushed
+    );
+    assert!(matches!(
+        owner.state(),
+        SessionState::Closed(SessionEnd::Failure(_))
+    ));
+    owner.close().await;
+}

@@ -62,6 +62,36 @@ impl AidCompletion {
     pub async fn wait(self) -> AidDelivery {
         self.0.await.unwrap_or(AidDelivery::PossiblySent)
     }
+
+    pub(super) fn after_publication(self) -> (Self, AidPublication) {
+        let (send, receive) = oneshot::channel();
+        (
+            Self(receive),
+            AidPublication {
+                upstream: self.0,
+                result: Some(send),
+            },
+        )
+    }
+}
+
+/// The actor releases its one pending completion after publishing the batch or terminal state.
+pub(super) struct AidPublication {
+    upstream: oneshot::Receiver<AidDelivery>,
+    result: Option<oneshot::Sender<AidDelivery>>,
+}
+impl AidPublication {
+    pub(super) fn release_ready(&mut self) -> bool {
+        let delivery = match self.upstream.try_recv() {
+            Ok(delivery) => delivery,
+            Err(oneshot::error::TryRecvError::Empty) => return false,
+            Err(oneshot::error::TryRecvError::Closed) => AidDelivery::PossiblySent,
+        };
+        if let Some(result) = self.result.take() {
+            let _ = result.send(delivery);
+        }
+        true
+    }
 }
 
 /// An accepted action returns its associated AID information separately from the screen.

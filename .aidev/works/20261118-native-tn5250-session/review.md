@@ -78,3 +78,10 @@ CHECK: ok
 FINDINGS: 0
 
 資格情報を扱う前に両欄を検査し、個々の編集でもauto-enterを拒否します。合成フォームで両欄を個別に変え、検査追加前の失敗と追加後の通過を確認しました。同じ形の画面が観測されただけで認証拒否と判定する点も追加調査で見直しました。
+
+## 正式検証中の対抗レビュー R1
+
+- [must] 待機AIDの失敗通知が終端の公開前に届き得る — 根拠: `session/conversation.rs::dispatch_chunk`、`session/interaction.rs::PendingAid`、`session/client.rs::run` [conv:-]
+- [must] 未完了SBの途中で表示モードの交渉を完了すると、元のSBを保持したまま途中受信の期限が更新される — 根拠: `telnet/engine.rs::process`、`session/conversation.rs::State::dispatch` [conv:-]
+
+再点検で、すでに終端を公開した直後に所有タスクを止めると、内向きの未送信結果を回収せず失う経路を追加で指摘されました。会話を公開係より先に破棄するよう所有を構成し、通信路の終了待機より先に会話状態を破棄します。公開入口でREAD待機中にruntimeを破棄し、`Closed(WorkerStopped)` と `NotSent` を確認しました。修正後の独立点検は未解消の指摘0件です。
