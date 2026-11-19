@@ -1,0 +1,33 @@
+{
+  "scope": "bounded existing project verification fixture, regular non-link file and parent owned by the authenticated profile",
+  "fresh_runs": {
+    "acs_high_level": 2,
+    "acs_direct": 2
+  },
+  "common": {
+    "open": {
+      "reply_id": "0x8002",
+      "template_bytes": 77
+    },
+    "attributes": {
+      "reply_id": "0x8005",
+      "template_bytes": 8,
+      "object_attributes_cp": 15,
+      "object_attributes_bytes": 160
+    },
+    "read": {
+      "reply_id": "0x8003",
+      "template_bytes": 4,
+      "body_cp": 5,
+      "nonempty_body": true,
+      "explicit_empty_eof": true
+    },
+    "close": {
+      "reply_id": "0x8004",
+      "template_bytes": 8,
+      "chain": 0,
+      "parameters": 0,
+      "accepted": true
+    }
+  }
+}

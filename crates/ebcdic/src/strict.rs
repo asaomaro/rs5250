@@ -1,6 +1,9 @@
 //! Full-value conversion for bounded protocol values, without text-file BOM/NEL normalization.
 //! Caller owns allocation, budgets and erasure. Count and emit use one immutable walk (native-hostserver-program architecture C1).
-use crate::codec::{Codec, CodecMode, ScalarBytes};
+use crate::{
+    codec::{Codec, CodecMode, ScalarBytes},
+    tables::{self, MbcsTable, SbcsTable},
+};
 use std::{error::Error as StdError, fmt};
 use zeroize::Zeroizing;
 
@@ -36,6 +39,9 @@ pub(crate) enum Kind {
     Utf8,
     Utf16 { little: bool },
     Ebcdic(Codec),
+    Latin1,
+    Sbcs(&'static SbcsTable),
+    Mbcs(&'static MbcsTable),
 }
 /// Allocation-free conversion configuration contains only an encoding family and immutable table references.
 #[derive(Clone, Copy)]
@@ -58,6 +64,19 @@ impl StrictCodec {
                 crate::pure_dbcs_codec_for_ccsid(ccsid).map_err(|_| StrictError::Unsupported)?,
             ),
             _ => Kind::Ebcdic(crate::codec_for_ccsid(ccsid).map_err(|_| StrictError::Unsupported)?),
+        };
+        Ok(Self { kind })
+    }
+    /// File contents also use PC and ISO encodings outside the protocol-field codec set.
+    pub fn for_text(ccsid: u32) -> Result<Self, StrictError> {
+        let kind = if ccsid == 819 {
+            Kind::Latin1
+        } else if let Some(table) = tables::text_table(ccsid) {
+            Kind::Sbcs(table)
+        } else if let Some(table) = tables::mbcs_table(ccsid) {
+            Kind::Mbcs(table)
+        } else {
+            return Self::new(ccsid);
         };
         Ok(Self { kind })
     }
@@ -114,6 +133,33 @@ impl StrictCodec {
                         unit.to_be_bytes()
                     };
                     output.bytes(&pair)?;
+                }
+            }
+            Kind::Latin1 => {
+                for ch in text.chars() {
+                    let byte = u8::try_from(u32::from(ch)).map_err(|_| StrictError::Unmappable)?;
+                    output.bytes(&[byte])?;
+                }
+            }
+            Kind::Sbcs(table) => {
+                for ch in text.chars() {
+                    let value = u32::from(ch);
+                    let byte = table.encode.get(value).ok_or(StrictError::Unmappable)? as u8;
+                    if table.decode(byte) != value || ch == '\u{fffd}' {
+                        return Err(StrictError::Unmappable);
+                    }
+                    output.bytes(&[byte])?;
+                }
+            }
+            Kind::Mbcs(table) => {
+                for ch in text.chars() {
+                    let value = u32::from(ch);
+                    let key = table.encode.get(value).ok_or(StrictError::Unmappable)?;
+                    if table.decode.get(key) != Some(value) {
+                        return Err(StrictError::Unmappable);
+                    }
+                    let pair = (key as u16).to_be_bytes();
+                    output.bytes(if key >> 16 == 2 { &pair } else { &pair[1..] })?;
                 }
             }
             Kind::Ebcdic(codec) => {

@@ -87,6 +87,7 @@ pub enum IfsStage {
     Stat,
     List,
     Open,
+    ContentAttributes,
     Read,
     Close,
 }
@@ -298,7 +299,7 @@ impl IfsClient {
 mod directory;
 pub use directory::DirectoryCursor;
 mod transfer;
-pub use transfer::{IfsFileCleanup, IfsReadEnd, IfsReadResult};
+pub use transfer::{IfsContentTag, IfsFileCleanup, IfsReadEnd, IfsReadResult, IfsTextResult};
 
 #[cfg(test)]
 mod tests;

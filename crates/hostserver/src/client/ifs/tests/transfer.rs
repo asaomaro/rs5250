@@ -74,18 +74,13 @@ async fn expected_close(peer: &mut TcpStream, corr: u32) {
 }
 
 async fn data(peer: &mut TcpStream, corr: u32, more: bool, body: &[u8]) {
-    send(
-        peer,
-        corr,
-        0x8003,
-        &[0, u8::from(more), 0, 0],
-        &[(0x20, body)],
-    )
-    .await;
+    send(peer, corr, 0x8003, &[0, u8::from(more), 0, 0], &[(5, body)]).await;
 }
 
 async fn status(peer: &mut TcpStream, corr: u32, kind: u16, rc: u8) {
-    send(peer, corr, kind, &[0, 0, 0, rc], &[]).await;
+    let template = [0, 0, 0, rc, 0, 0, 0, 0];
+    let width = if kind == 0x8004 { 8 } else { 4 };
+    send(peer, corr, kind, &template[..width], &[]).await;
 }
 
 async fn connect_peer() -> (Connection, TcpStream) {
@@ -294,7 +289,7 @@ async fn read_wire_budget_reserves_handle_cleanup_after_open() {
         .await
         .unwrap();
     // The entire OPEN and reserved CLOSE fit, leaving no bytes for a READ.
-    let wire = (20 + 44 + 6 + 2 * PATH.len()) + (20 + 77) + (41 + 24);
+    let wire = (20 + 44 + 6 + 2 * PATH.len()) + (20 + 77) + (41 + 28);
     let options = IfsReadOptions::default()
         .with_limits(8, 4, 1, wire)
         .unwrap();
@@ -360,5 +355,231 @@ async fn missing_close_acknowledgement_preserves_confirmed_eof() {
         matches!(result.cleanup(), IfsFileCleanup::Unknown(Some(error)) if error.stage() == IfsStage::Close)
     );
     assert!(!client.is_open());
+    host.await.unwrap();
+}
+
+async fn expected_attributes(peer: &mut TcpStream, corr: u32) {
+    let body = receive(peer, corr, 10, 20).await;
+    assert_eq!(body.len(), 20);
+    assert_eq!(&body[..2], &[0, 0]);
+    assert_eq!(body[2..6], HANDLE);
+    assert_eq!(body[6..], [0, 0, 0, 0, 0, 1, 0, 0, 255, 255, 0, 68, 0, 0]);
+}
+
+async fn content_fixture(peer: &mut TcpStream, corr: u32, level: u16, tag: u16) {
+    let size = match level {
+        0 => 128,
+        0xf4f4 => 144,
+        _ => 136,
+    };
+    let mut content = vec![0xe5; size];
+    content[size - 2..].copy_from_slice(&tag.to_be_bytes());
+    send(peer, corr, 0x8005, &[0; 8], &[(2, &[0xff]), (15, &content)]).await;
+}
+
+#[tokio::test]
+async fn text_uses_the_oa2_offset_for_each_level_and_the_open_read_handle() {
+    use crate::ifs::IfsTextOptions;
+    for level in [0, 24, 0xf4f4] {
+        let (connection, mut peer) = connect_peer().await;
+        let host = tokio::spawn(async move {
+            directory::bootstrap(&mut peer, level).await;
+            expected_open(&mut peer, level, 2).await;
+            opened(&mut peer, level, 2).await;
+            expected_attributes(&mut peer, 3).await;
+            content_fixture(&mut peer, 3, level, 819).await;
+            expected_read(&mut peer, level, 4, 0, 4).await;
+            data(&mut peer, 4, false, &[0x63, 0xe9]).await;
+            expected_read(&mut peer, level, 5, 2, 4).await;
+            data(&mut peer, 5, false, &[]).await;
+            expected_close(&mut peer, 6).await;
+            status(&mut peer, 6, 0x8004, 0).await;
+            closed(&mut peer).await;
+        });
+        let mut client = IfsClient::open(connection, IfsOptions::default())
+            .await
+            .unwrap();
+        let limits = IfsReadOptions::default()
+            .with_limits(16, 4, 4, 2048)
+            .unwrap();
+        let options = IfsTextOptions::default().with_read_limits(limits).unwrap();
+        let result = client.read_text_file(&path(), options).await;
+        assert_eq!(client.metadata().path_ccsid(), 1200);
+        assert!(matches!(result.tag(), Some(IfsContentTag::Present(819))));
+        let text = result.text().unwrap();
+        assert_eq!(text.ccsid(), 819);
+        assert_eq!(text.expose(), "cé");
+        assert!(!format!("{result:?}").contains("cé"));
+        assert_eq!(result.file().body().expose(), &[0x63, 0xe9]);
+        assert!(matches!(
+            result.file().cleanup(),
+            IfsFileCleanup::Acknowledged
+        ));
+        client.close().await.unwrap();
+        host.await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn fixed_text_failures_keep_the_complete_byte_stream_and_close_result() {
+    use crate::ifs::{IfsTextError, IfsTextOptions};
+    use ts5250_ebcdic::strict::StrictError;
+
+    for (case, tag, body) in [
+        (0, None, b"x".as_slice()),
+        (1, Some(65535), b"x".as_slice()),
+        (2, Some(1208), &[0xc3][..]),
+        (3, Some(819), &[0xe9][..]),
+        (4, Some(850), "é".as_bytes()),
+        (5, None, b"x".as_slice()),
+    ] {
+        let (connection, mut peer) = connect_peer().await;
+        let host = tokio::spawn(async move {
+            directory::bootstrap(&mut peer, 24).await;
+            expected_open(&mut peer, 24, 2).await;
+            opened(&mut peer, 24, 2).await;
+            expected_attributes(&mut peer, 3).await;
+            match (case, tag) {
+                (5, _) => status(&mut peer, 3, 0x8001, 5).await,
+                (_, Some(tag)) => content_fixture(&mut peer, 3, 24, tag).await,
+                _ => send(&mut peer, 3, 0x8005, &[0; 8], &[]).await,
+            }
+            expected_read(&mut peer, 24, 4, 0, 8).await;
+            data(&mut peer, 4, false, body).await;
+            expected_read(&mut peer, 24, 5, body.len() as u64, 8).await;
+            status(&mut peer, 5, 0x8001, 22).await;
+            expected_close(&mut peer, 6).await;
+            status(&mut peer, 6, 0x8001, 0).await;
+            closed(&mut peer).await;
+        });
+        let mut client = IfsClient::open(connection, IfsOptions::default())
+            .await
+            .unwrap();
+        let limits = IfsReadOptions::default()
+            .with_limits(32, 8, 3, 1024)
+            .unwrap();
+        let options = IfsTextOptions::default().with_read_limits(limits).unwrap();
+        let options = match case {
+            3 => options.with_output_limit(1).unwrap(),
+            4 => options.with_ccsid(1208),
+            _ => options,
+        };
+        let result = client.read_text_file(&path(), options).await;
+        assert_eq!(result.file().body().expose(), body);
+        assert!(matches!(
+            result.file().cleanup(),
+            IfsFileCleanup::Acknowledged
+        ));
+        if case == 4 {
+            assert!(matches!(result.tag(), Some(IfsContentTag::Present(850))));
+            assert_eq!(result.text().unwrap().expose(), "é");
+            assert_eq!(result.text().unwrap().ccsid(), 1208);
+        } else {
+            let expected = match case {
+                0 => IfsTextError::MissingTag,
+                1 => IfsTextError::UnsupportedCcsid(65535),
+                2 => IfsTextError::InvalidEncoding(StrictError::InvalidText),
+                3 => IfsTextError::OutputLimit,
+                _ => IfsTextError::TagUnavailable,
+            };
+            assert_eq!(result.text().unwrap_err(), expected);
+            if case == 5 {
+                assert!(
+                    matches!(result.tag(), Some(IfsContentTag::Unavailable(error)) if error.kind() == IfsFailureKind::HostRefused { return_code: 5 })
+                );
+            }
+        }
+        client.close().await.unwrap();
+        host.await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn malformed_content_metadata_retires_the_file_handle_before_read() {
+    use crate::ifs::{IfsTextError, IfsTextOptions};
+    for case in 0..3 {
+        let (connection, mut peer) = connect_peer().await;
+        let host = tokio::spawn(async move {
+            directory::bootstrap(&mut peer, 24).await;
+            expected_open(&mut peer, 24, 2).await;
+            opened(&mut peer, 24, 2).await;
+            expected_attributes(&mut peer, 3).await;
+            match case {
+                0 => send(&mut peer, 3, 0x8005, &[0; 8], &[(15, &[0; 135])]).await,
+                1 => {
+                    send(
+                        &mut peer,
+                        3,
+                        0x8005,
+                        &[0; 8],
+                        &[(15, &[0; 160]), (15, &[0; 160])],
+                    )
+                    .await
+                }
+                _ => send(&mut peer, 3, 0x8005, &[0; 93], &[(15, &[0; 160])]).await,
+            }
+            closed(&mut peer).await;
+        });
+        let mut client = IfsClient::open(connection, IfsOptions::default())
+            .await
+            .unwrap();
+        let result = client
+            .read_text_file(&path(), IfsTextOptions::default())
+            .await;
+        assert_eq!(result.text().unwrap_err(), IfsTextError::Incomplete);
+        assert!(result.file().body().is_empty());
+        assert!(result.file().open_attributes().is_some());
+        assert!(
+            matches!(result.file().end(), IfsReadEnd::Failed(error) if error.stage() == IfsStage::ContentAttributes)
+        );
+        assert!(matches!(
+            result.file().cleanup(),
+            IfsFileCleanup::Unknown(None)
+        ));
+        assert!(!client.is_open());
+        host.await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn a_byte_prefix_and_known_tag_do_not_claim_a_complete_text_value() {
+    use crate::ifs::{IfsTextError, IfsTextOptions};
+    assert!(
+        IfsTextOptions::default()
+            .with_read_limits(IfsReadOptions::range(0, 1).unwrap())
+            .is_err()
+    );
+    assert!(
+        IfsTextOptions::default()
+            .with_read_limits(IfsReadOptions::from_offset(1).unwrap())
+            .is_err()
+    );
+    let (connection, mut peer) = connect_peer().await;
+    let host = tokio::spawn(async move {
+        directory::bootstrap(&mut peer, 24).await;
+        expected_open(&mut peer, 24, 2).await;
+        opened(&mut peer, 24, 2).await;
+        expected_attributes(&mut peer, 3).await;
+        content_fixture(&mut peer, 3, 24, 1208).await;
+        expected_read(&mut peer, 24, 4, 0, 3).await;
+        data(&mut peer, 4, true, b"ab").await;
+        peer.shutdown().await.unwrap();
+        closed(&mut peer).await;
+    });
+    let mut client = IfsClient::open(connection, IfsOptions::default())
+        .await
+        .unwrap();
+    let limits = IfsReadOptions::default()
+        .with_limits(16, 3, 3, 2048)
+        .unwrap();
+    let options = IfsTextOptions::default().with_read_limits(limits).unwrap();
+    let result = client.read_text_file(&path(), options).await;
+    assert_eq!(result.text().unwrap_err(), IfsTextError::Incomplete);
+    assert_eq!(result.file().body().expose(), b"ab");
+    assert!(matches!(result.tag(), Some(IfsContentTag::Present(1208))));
+    assert!(matches!(
+        result.file().cleanup(),
+        IfsFileCleanup::Unknown(None)
+    ));
     host.await.unwrap();
 }

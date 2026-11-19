@@ -1,0 +1,14 @@
+{
+  "platform": "linux",
+  "node_tools_unavailable": true,
+  "new_authenticated_connections": 2,
+  "scope": "bounded project verification fixture previously qualified by the ACS metadata routes",
+  "common_result": {
+    "positive_body_matches_exact_stat_size": true,
+    "explicit_eof": true,
+    "content_ccsid_distinct_from_path_ccsid": true,
+    "explicit_text_ccsid": 1208,
+    "handle_close_acknowledged": true,
+    "local_close": true
+  }
+}

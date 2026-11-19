@@ -3,6 +3,7 @@
 use crate::{
     codec::{Codec, CodecMode},
     strict::{Kind, Output, StrictCodec, StrictError},
+    tables::MbcsTable,
 };
 use std::fmt;
 use zeroize::Zeroizing;
@@ -133,9 +134,51 @@ impl State {
             Kind::Utf8 => utf8(self.prefix(), bytes, &mut next, &mut output)?,
             Kind::Utf16 { little } => utf16(input(), little, &mut next, &mut output)?,
             Kind::Ebcdic(codec) => ebcdic(input(), codec, &mut next, &mut output)?,
+            Kind::Latin1 => {
+                for &byte in bytes {
+                    output.scalar(char::from(byte))?;
+                }
+            }
+            Kind::Sbcs(table) => {
+                for &byte in bytes {
+                    let ch = mapped_scalar(Some(table.decode(byte)))?;
+                    output.scalar(ch)?;
+                }
+            }
+            Kind::Mbcs(table) => mbcs(input(), table, &mut next, &mut output)?,
         }
         Ok((next, output.length))
     }
+}
+
+fn mapped_scalar(value: Option<u32>) -> Result<char, StrictError> {
+    value
+        .and_then(char::from_u32)
+        .filter(|ch| *ch != '\u{fffd}')
+        .ok_or(StrictError::InvalidText)
+}
+
+/// Retain a final lead byte only if a subsequent chunk can complete its table lookup.
+fn mbcs(
+    mut bytes: impl Iterator<Item = u8>,
+    table: &MbcsTable,
+    state: &mut State,
+    output: &mut Output<'_, impl FnMut(&[u8])>,
+) -> Result<(), StrictError> {
+    while let Some(first) = bytes.next() {
+        let single = table.decode.get(0x10000 | u32::from(first));
+        let scalar = if single.is_some() {
+            single
+        } else if let Some(second) = bytes.next() {
+            let pair = u32::from(u16::from_be_bytes([first, second]));
+            table.decode.get(0x20000 | pair)
+        } else {
+            state.remember(&[first])?;
+            break;
+        };
+        output.scalar(mapped_scalar(scalar)?)?;
+    }
+    Ok(())
 }
 
 /// Keep the common path on the caller slice. Only a scalar spanning chunks needs stack assembly.

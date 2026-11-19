@@ -4,9 +4,11 @@ use crate::{
     client::connection::Exchange,
     error::ErrorKind as E,
     ifs::{
-        IfsOpenAttributes, IfsPath, IfsReadLimit, IfsReadOptions,
+        IfsOpenAttributes, IfsPath, IfsReadLimit, IfsReadOptions, IfsText, IfsTextError,
+        IfsTextOptions,
         wire::{
             Request,
+            directory::{self, ContentReply},
             transfer::{self as packets, FileHandle, OpenFile, OpenReply, ReadReply},
         },
     },
@@ -15,7 +17,6 @@ use crate::{
 use zeroize::Zeroizing;
 
 const TERMINAL_BYTES: usize = 24;
-const CLOSE_WIRE_BYTES: usize = 41 + TERMINAL_BYTES;
 
 #[derive(Debug)]
 pub enum IfsReadEnd {
@@ -75,27 +76,94 @@ impl IfsReadResult {
     }
 }
 
+/// A received tag is independent of the caller's selected decoding CCSID.
+#[derive(Debug)]
+pub enum IfsContentTag {
+    Present(u16),
+    Missing,
+    Unavailable(IfsFailure),
+}
+
+/// Text or its fixed failure class, alongside the original file outcome.
+#[derive(Debug)]
+pub struct IfsTextResult {
+    file: IfsReadResult,
+    tag: Option<IfsContentTag>,
+    text: Result<IfsText, IfsTextError>,
+}
+impl IfsTextResult {
+    pub const fn file(&self) -> &IfsReadResult {
+        &self.file
+    }
+
+    pub const fn tag(&self) -> Option<&IfsContentTag> {
+        self.tag.as_ref()
+    }
+
+    pub fn text(&self) -> Result<&IfsText, IfsTextError> {
+        self.text.as_ref().map_err(|error| *error)
+    }
+}
+
 impl IfsClient {
     /// Open an existing file read-only and return its admitted bytes and handle cleanup separately.
     pub async fn read_file(&mut self, path: &IfsPath, options: IfsReadOptions) -> IfsReadResult {
+        self.read_transfer(path, options, false).await.0
+    }
+
+    /// Read a whole encoded stream and resolve its content tag on the same open handle.
+    pub async fn read_text_file(
+        &mut self,
+        path: &IfsPath,
+        options: IfsTextOptions,
+    ) -> IfsTextResult {
+        let (file, tag) = self.read_transfer(path, options.read, true).await;
+        let text = if matches!(file.end(), IfsReadEnd::Eof) {
+            let ccsid = options.explicit_ccsid.map_or_else(
+                || match tag.as_ref() {
+                    Some(IfsContentTag::Present(ccsid)) => Ok(*ccsid),
+                    Some(IfsContentTag::Missing) => Err(IfsTextError::MissingTag),
+                    _ => Err(IfsTextError::TagUnavailable),
+                },
+                Ok,
+            );
+            ccsid.and_then(|ccsid| IfsText::decode(ccsid, file.body().expose(), options))
+        } else {
+            Err(IfsTextError::Incomplete)
+        };
+        IfsTextResult { file, tag, text }
+    }
+
+    async fn read_transfer(
+        &mut self,
+        path: &IfsPath,
+        options: IfsReadOptions,
+        want_tag: bool,
+    ) -> (IfsReadResult, Option<IfsContentTag>) {
         let deadline = Deadline::after(self.metadata.operation_timeout);
         let (request, chunk) = match self.prepare_read(path, options) {
             Ok(value) => value,
-            Err(failure) => return IfsReadResult::open_failed(failure),
+            Err(failure) => return (IfsReadResult::open_failed(failure), None),
         };
         // Reserve the final handle cleanup before any request leaves the client.
-        let mut remaining = options.wire_bytes.saturating_sub(CLOSE_WIRE_BYTES);
+        let mut remaining = options.wire_bytes.saturating_sub(packets::CLOSE_WIRE_BYTES);
         if remaining < request.len() + TERMINAL_BYTES {
-            return IfsReadResult::open_failed(IfsFailure::work_limit(
-                IfsStage::Open,
-                Delivery::NotSent,
-            ));
+            return (
+                IfsReadResult::open_failed(IfsFailure::work_limit(
+                    IfsStage::Open,
+                    Delivery::NotSent,
+                )),
+                None,
+            );
         }
         let Some(framed) = self.framed.take() else {
-            return IfsReadResult::open_failed(IfsFailure::transport(
-                IfsStage::Open,
-                ClientError::new(ClientErrorKind::Closed, PHASE, Delivery::NotSent),
-            ));
+            return (
+                IfsReadResult::open_failed(IfsFailure::transport(
+                    IfsStage::Open,
+                    ClientError::new(ClientErrorKind::Closed, PHASE, Delivery::NotSent),
+                )),
+                None,
+            );
         };
         let mut operation = FileOperation {
             owner: &mut self.framed,
@@ -108,23 +176,33 @@ impl IfsClient {
             Ok(file) => file,
             Err(failure) => {
                 operation.release();
-                return IfsReadResult::open_failed(failure);
+                return (IfsReadResult::open_failed(failure), None);
             }
         };
         let mut body = Zeroizing::new(Vec::new());
-        let end = operation
-            .read_range(&file.handle, options, chunk, &mut remaining, &mut body)
+        let (end, tag) = operation
+            .read_body(
+                &file.handle,
+                options,
+                chunk,
+                want_tag,
+                &mut remaining,
+                &mut body,
+            )
             .await;
         let cleanup = operation.close_file(&file.handle).await;
         if matches!(cleanup, IfsFileCleanup::Acknowledged) {
             operation.release();
         }
-        IfsReadResult {
-            body: SecretBytes::new(std::mem::take(&mut *body)),
-            opened: Some(file.attributes),
-            end,
-            cleanup,
-        }
+        (
+            IfsReadResult {
+                body: SecretBytes::new(std::mem::take(&mut *body)),
+                opened: Some(file.attributes),
+                end,
+                cleanup,
+            },
+            tag,
+        )
     }
 
     fn prepare_read(
@@ -225,6 +303,54 @@ impl FileOperation<'_> {
             }
             OpenReply::Rejected(code) => Err(refusal(exchange, stage, code, raw)?),
         }
+    }
+
+    async fn read_body(
+        &mut self,
+        handle: &FileHandle,
+        options: IfsReadOptions,
+        chunk: usize,
+        want_tag: bool,
+        remaining: &mut usize,
+        body: &mut Zeroizing<Vec<u8>>,
+    ) -> (IfsReadEnd, Option<IfsContentTag>) {
+        let mut tag = None;
+        if want_tag {
+            match self.content_tag(handle, remaining).await {
+                Ok(value) => tag = Some(value),
+                Err(failure) if self.framed.is_open() => {
+                    tag = Some(IfsContentTag::Unavailable(failure));
+                }
+                Err(failure) => return (IfsReadEnd::Failed(failure), None),
+            }
+        }
+        let end = self
+            .read_range(handle, options, chunk, remaining, body)
+            .await;
+        (end, tag)
+    }
+
+    async fn content_tag(
+        &mut self,
+        handle: &FileHandle,
+        remaining: &mut usize,
+    ) -> Result<IfsContentTag, IfsFailure> {
+        let stage = IfsStage::ContentAttributes;
+        let (limits, level, deadline) = (self.limits, self.level, self.deadline);
+        let request = directory::content_request(handle, limits)
+            .map_err(|error| IfsFailure::input(stage, error))?;
+        let mut exchange = self.start(request, stage, remaining).await?;
+        let raw = receive(&mut exchange, stage, remaining).await?;
+        let reply = directory::content_reply(raw.expose(), exchange.correlation(), limits, level)
+            .map_err(|error| IfsFailure::invalid(stage, error))?;
+        check_deadline(deadline, stage)?;
+        let tag = match reply {
+            ContentReply::Tag(Some(ccsid)) => IfsContentTag::Present(ccsid),
+            ContentReply::Tag(None) | ContentReply::Status(0 | 18) => IfsContentTag::Missing,
+            ContentReply::Status(code) => return Err(refusal(exchange, stage, code, raw)?),
+        };
+        finish(exchange, stage)?;
+        Ok(tag)
     }
 
     async fn read_range(
@@ -337,7 +463,7 @@ impl FileOperation<'_> {
         let (limits, deadline) = (self.limits, self.deadline);
         let request = packets::close_request(handle, limits)
             .map_err(|error| IfsFailure::input(stage, error))?;
-        let mut remaining = CLOSE_WIRE_BYTES;
+        let mut remaining = packets::CLOSE_WIRE_BYTES;
         let mut exchange = self.start(request, stage, &mut remaining).await?;
         let raw = receive(&mut exchange, stage, &mut remaining).await?;
         let code = packets::parse_close(raw.expose(), exchange.correlation(), limits)

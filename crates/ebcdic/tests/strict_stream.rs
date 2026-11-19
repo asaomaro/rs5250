@@ -189,3 +189,54 @@ fn final_measurement_rejects_a_partial_suffix_without_consuming_carried_bytes() 
     assert_eq!(&output, "一".as_bytes());
     mixed.finish().unwrap();
 }
+
+#[test]
+fn strict_file_text_uses_native_iso_oem_and_ibm_tables() {
+    let cases: &[(u32, &[u8], &str)] = &[
+        (819, &[0x63, 0xe9], "cé"),
+        (850, &[0x63, 0x82], "cé"),
+        (1252, &[0x80], "€"),
+        (943, &[0x41, 0x82, 0xa0], "Aあ"),
+    ];
+    for &(ccsid, bytes, text) in cases {
+        assert!(matches!(
+            StrictCodec::new(ccsid),
+            Err(StrictError::Unsupported)
+        ));
+        let codec = StrictCodec::for_text(ccsid).unwrap();
+        let mut encoded = vec![0; bytes.len()];
+        assert_eq!(codec.encode_into(text, &mut encoded), Ok(bytes.len()));
+        assert_eq!(encoded, bytes);
+        let mut decoded = vec![0; text.len()];
+        assert_eq!(codec.decode_into(bytes, &mut decoded), Ok(text.len()));
+        assert_eq!(decoded, text.as_bytes());
+
+        for split in 0..=bytes.len() {
+            let mut output = vec![0; text.len()];
+            let mut stream = StrictStreamDecoder::new(codec);
+            let at = stream.decode_into(&bytes[..split], &mut output).unwrap();
+            assert_eq!(
+                stream.decode_into(&bytes[split..], &mut output[at..]),
+                Ok(text.len() - at)
+            );
+            stream.finish().unwrap();
+            assert_eq!(output, text.as_bytes());
+        }
+    }
+    assert_eq!(
+        StrictCodec::for_text(943).unwrap().decoded_len(&[0x82]),
+        Err(StrictError::InvalidText)
+    );
+    let mut control = [0; 2];
+    assert_eq!(
+        StrictCodec::for_text(1252)
+            .unwrap()
+            .decode_into(&[0x81], &mut control),
+        Ok(2)
+    );
+    assert_eq!(control, [0xc2, 0x81]);
+    assert_eq!(
+        StrictCodec::for_text(819).unwrap().encoded_len("€"),
+        Err(StrictError::Unmappable)
+    );
+}

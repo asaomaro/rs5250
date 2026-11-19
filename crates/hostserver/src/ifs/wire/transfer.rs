@@ -10,8 +10,14 @@ const OPENED: u16 = 0x8002;
 const DATA: u16 = 0x8003;
 const CLOSED: u16 = 0x8004;
 pub(crate) const DATA_FRAME_OVERHEAD: usize = 30;
+pub(crate) const CLOSE_WIRE_BYTES: usize = (20 + 21) + (20 + 8);
 
 pub(crate) struct FileHandle(Zeroizing<[u8; 4]>);
+impl FileHandle {
+    pub(super) fn wire_bytes(&self) -> &[u8; 4] {
+        &self.0
+    }
+}
 pub(crate) struct OpenFile {
     pub(crate) handle: FileHandle,
     pub(crate) attributes: IfsOpenAttributes,
@@ -148,13 +154,17 @@ pub(crate) fn close_request(handle: &FileHandle, limits: WireLimits) -> Result<R
 
 pub(crate) fn parse_close(frame: &[u8], correlation: u32, limits: WireLimits) -> Result<u16> {
     let view = file_frame(frame, correlation, limits)?;
-    if !matches!(view.header().request_id(), RETURN_CODE_REPLY | CLOSED) {
-        return Err(Error::new(E::UnexpectedReply));
+    let template = view.expose_template();
+    let cps = view.parameters()?.len();
+    match view.header().request_id() {
+        RETURN_CODE_REPLY => terminal_code(template, cps),
+        // The dedicated IFSCloseRep has four more fixed bytes in the live reply (IFS F4).
+        CLOSED if template.len() == 8 => terminal_code(&template[..4], cps),
+        _ => Err(Error::new(E::UnexpectedReply)),
     }
-    terminal_code(view.expose_template(), view.parameters()?.len())
 }
 
-fn terminal_code(template: &[u8], cps: usize) -> Result<u16> {
+pub(super) fn terminal_code(template: &[u8], cps: usize) -> Result<u16> {
     if template.len() != 4 || template[..2] != [0, 0] || cps != 0 {
         return Err(Error::new(E::UnexpectedReply));
     }

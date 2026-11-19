@@ -173,3 +173,59 @@ fn parse_row(
         },
     })
 }
+
+pub(crate) enum ContentReply {
+    Tag(Option<u16>),
+    Status(u16),
+}
+
+/// OA2 requires the open handle and flags distinct from name-based directory selection (IFS F6).
+pub(crate) fn content_request(
+    handle: &super::transfer::FileHandle,
+    limits: WireLimits,
+) -> Result<Request> {
+    let mut template = [0; 20];
+    template[2..6].copy_from_slice(handle.wire_bytes());
+    template[8..12].copy_from_slice(&1_u32.to_be_bytes());
+    template[14..16].copy_from_slice(&u16::MAX.to_be_bytes());
+    template[16..18].copy_from_slice(&0x44_u16.to_be_bytes());
+    Request::new(LIST, &template, &[], limits)
+}
+
+/// Only the terminal OA2 reply for this handle can supply content CCSID (IFS F6).
+pub(crate) fn content_reply(
+    bytes: &[u8],
+    correlation: u32,
+    limits: WireLimits,
+    level: u16,
+) -> Result<ContentReply> {
+    let view = file_frame(bytes, correlation, limits)?;
+    let template = view.expose_template();
+    let points = view.parameters()?;
+    match view.header().request_id() {
+        RETURN_CODE_REPLY => {
+            super::transfer::terminal_code(template, points.len()).map(ContentReply::Status)
+        }
+        ROW if template.len() == 8 && template[..2] == [0, 0] => {
+            let mut object = points.filter(|p| p.code_point() == 15);
+            let Some(attrs) = object.next() else {
+                return Ok(ContentReply::Tag(None));
+            };
+            if object.next().is_some() {
+                return Err(Error::new(E::DuplicateParameter));
+            }
+            let start = match level {
+                0 => 126,
+                0xf4f4 => 142,
+                _ => 134,
+            };
+            let ccsid = attrs
+                .expose_data()
+                .get(start..start + 2)
+                .ok_or_else(|| Error::new(E::Truncated))?;
+            let ccsid = u16::from_be_bytes(ccsid.try_into().expect("bounded CCSID field"));
+            Ok(ContentReply::Tag((ccsid != 0).then_some(ccsid)))
+        }
+        _ => Err(Error::new(E::UnexpectedReply)),
+    }
+}

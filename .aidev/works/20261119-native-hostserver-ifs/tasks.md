@@ -25,11 +25,12 @@
       AC: AC2, AC4, AC5, AC6
       検証: 水準16の前後と大きな位置、同じハンドル、短い本文・複数応答・空とRC22、無進展、予算・期限、範囲完了、部分と切断、閉鎖拒否と不明、両OS
       結果: Linux／Windowsネイティブ各957件、失敗・無視0、追加8件。LinuxのNode.js無し実機で不在OPENと再利用可を新規2回。正の本文は固定対向で確認。独立点検0件。
-- [ ] T4: 同じハンドルの内容CCSIDと厳密な文字変換を提供する
-      対象: crates/hostserver/src/ifs/{text.rs,wire/directory.rs}、client/ifs/transfer.rs、固定対向。D3・D4、F6
+- [x] T4: 同じハンドルの内容CCSIDと厳密な文字変換を提供する
+      対象: crates/hostserver/src/ifs/{text.rs,wire/directory.rs,wire/transfer.rs}、client/ifs/transfer.rs、固定対向、crates/ebcdic/src/strict*.rs。D3・D4、F4・F6
       依存: T3
       AC: AC2, AC4, AC5, AC6
       検証: OA2の範囲・数値、パスCCSIDとの違い、タグ・明示値・未対応、部分本文、文字出力予算と有効なバイト列、両OS
+      結果: Hostserver・EBCDIC合計でLinux／Windowsネイティブ各994件、失敗・無視0、追加5件。ACS高位・直接各2回およびLinuxのNode.js無し実機2回で正の本文・EOF・内容タグ・閉鎖。CLOSEを旧解釈に戻した変異は1件失敗。独立点検0件。
 - [ ] T5: 排他的作成・範囲更新と明示置換の書き込みを実装する
       対象: crates/hostserver/src/ifs/{write.rs,wire/transfer.rs}、client/ifs/write.rs、client/ifs/transfer.rs、固定対向。D1・D4、F4・F5・F6
       依存: T3, T4

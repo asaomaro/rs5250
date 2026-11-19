@@ -21,8 +21,8 @@ pub use config::{ClientConfig, Host, PortSelection, Timeouts, TlsTrust};
 pub use connection::Connection;
 pub use error::{ClientError, ClientErrorKind, ConnectionState, Delivery, Phase};
 pub use ifs::{
-    DirectoryCursor, IfsClient, IfsFailure, IfsFailureKind, IfsFileCleanup, IfsMetadata,
-    IfsOptions, IfsReadEnd, IfsReadResult, IfsStage,
+    DirectoryCursor, IfsClient, IfsContentTag, IfsFailure, IfsFailureKind, IfsFileCleanup,
+    IfsMetadata, IfsOptions, IfsReadEnd, IfsReadResult, IfsStage, IfsTextResult,
 };
 pub use print::{
     PrintClient, PrintFailure, PrintFailureKind, PrintLanguage, PrintMetadata, PrintOptions,

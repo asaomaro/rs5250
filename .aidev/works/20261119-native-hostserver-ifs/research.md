@@ -36,6 +36,8 @@ ACS配布の `acsbundle.jar` 内 `jt400.jar` の `IFSFileDescriptorImplRemote::{
 
 `IFSReadRep` は `0x8003`。テンプレートの後ろ、位置24のLLから6を引くと本文長、本文は位置30。 `IFSFileDescriptorImplRemote::read` は同じ相関のチェーンを読み、空のREAD応答またはRC22でEOFとする。短い正の応答は本文進展として扱う。汎用RC0を受けても本文進展なしなら、呼び出し側が予算を管理する必要がある。 `IFSCloseReq` は `0x0009` テンプレート21。 `IFSCloseRep` `0x8004` と汎用応答のRC0を `IFSFileDescriptorImplRemote::close` が受理する。未確認のハンドルを閉鎖したと扱えない。
 
+既存のプロジェクト検証ファイルのパスを移行元の調査から辿った。プロフィールと親の所有・非リンク、ファイルの所有と種別・非リンク、1〜32バイトの範囲を実機で確認した。ACS高位と直接の各2回で、開設 `0x8002` のテンプレート77、本文 `0x8003` のテンプレート4・CP5と同じCPの空EOF、閉鎖 `0x8004` のテンプレート8・チェーン0・CPなしを観測した。 `IFSCloseRep::getReturnCode` は位置22を読み、汎用 `0x8001` のテンプレート4と専用テンプレートの長さは異なる。 `verification/acs-ifs-bounded-fixture.json`
+
 ### F5。書き込み、作成と名前変更
 
 `IFSOpenReq` の方針は1が未存在なら作成・既存なら開く、2が未存在なら作成・既存なら置換、4が未存在の新規専用、8が存在するものを開く、16が存在するものを置換。 `IFSFileImplRemote::createNewFile` はアクセス2・方針4。 `IFSFileOutputStreamImplRemote::open` は追記なら1、置換なら2を使う。こうしたOPENはWRITEを送る前にも対象を変更し得る。
@@ -47,6 +49,8 @@ ACS配布の `acsbundle.jar` 内 `jt400.jar` の `IFSFileDescriptorImplRemote::{
 ### F6。文字コードとRust側の起点
 
 `IFSFileInputStreamImplRemote::readText` は生の入力ストリームとファイルのCCSIDを `ConvTableReader` に渡す。 `IFSFileDescriptorImplRemote::getCCSID` にはLOOKUPとオブジェクト属性取得の経路がある。属性のOA2はCP15、 `IFSListAttrsRep::{getObjAttrs2,getCCSID}` はパス用CCSIDとは別のデータCCSIDを返す。旧版の `IfsConnection::readTextFile` は同じ取得ハンドルに属性要求を出す。この経路のRust実装にはOA2の境界確認と、ファイルのタグが確認できないときに明示した文字コードで扱う境界が必要になる。
+
+`IFSListAttrsReq(handle, OA2, ...)` はテンプレート20、ハンドル22、作業ディレクトリー28、最大件数65535、属性レベル `0x44`。 `IFSObjAttrs2::determineCCSIDOffset` は交渉水準0で126、`0xf4f4` で142、それ以外で134を選ぶ。専用ファイルの高位取得と直接要求は各2回、`0x8005` のテンプレート8・チェーン0とCP15の160バイト構造体で完了した。高位経路では同じフレームのCP16も受信した。移行元 `20260723-ifs-ccsid-decode/research.md` F2の観測とも一致した。 `verification/acs-ifs-bounded-fixture.json`
 
 Rustの `crates/ebcdic/src/strict.rs` の `StrictCodec` はUTF-8、UTF-16の対応CCSIDと既存のEBCDIC表に対し厳密な符号化・復号を提供する。Rustの `crates/hostserver/src/client/bootstrap.rs` と `handshake/mod.rs` は `Service::File` の認証・一般ハンドシェイクをすでに所有する。 `client/connection.rs` の `FramedConnection::{begin_exchange,close}` と `Exchange::{next_frame,finish}` は絶対期限・相関・連続応答と接続破棄を扱う。 `wire.rs` の `FrameView` は20バイトヘッダーとLL/CPを有界に走査する。 `SecretBytes` は明示借用と消去を支える。共通の `client/frame.rs::Budget::receive` は1要求64フレーム、受信32 MiBまでを認める。IFSのページには行の後に別の終端フレームがあるため、行上限にその1フレームを残す。
 
