@@ -264,8 +264,8 @@ fn grid_projection_is_owned_and_uses_the_snapshot_work_budget() {
 }
 
 #[test]
-fn existing_network_snapshots_resume_once_all_grid_edges_are_removed() {
-    use crate::datastream::{error::UnsupportedFeature, saved};
+fn grid_network_snapshots_and_an_empty_restore_apply_without_losing_source_state() {
+    use crate::datastream::saved;
     let mut state = session(ScreenSize::Size24x80);
     let source = session(ScreenSize::Size24x80);
     let bytes = saved::encode(
@@ -278,13 +278,13 @@ fn existing_network_snapshots_resume_once_all_grid_edges_are_removed() {
     .unwrap();
     let restore = [&[4, 0x12][..], &bytes].concat();
     wtd(&mut state, &major(&[&BOX])).unwrap();
-    let unsupported = Err(DisplayError::UnsupportedFeature(
-        UnsupportedFeature::GridSnapshot,
-    ));
-    assert_eq!(apply(&mut state, &[4, 0x02]), unsupported);
-    assert_eq!(apply(&mut state, &[4, 0x03, 1, 1, 0, 1, 1]), unsupported);
-    assert_eq!(apply(&mut state, &restore), unsupported);
+    apply(&mut state, &[4, 0x02]).unwrap();
+    apply(&mut state, &[4, 0x03, 1, 1, 0, 1, 1]).unwrap();
     assert_eq!(edge(&state, 5, 5, GridDirection::Top), Some(DEFAULT));
+    apply(&mut state, &restore).unwrap();
+    assert_eq!(state.frame.grid_bytes(), 0);
+
+    wtd(&mut state, &major(&[&BOX])).unwrap();
 
     let mut erase = BOX;
     erase[2] = 0x80;

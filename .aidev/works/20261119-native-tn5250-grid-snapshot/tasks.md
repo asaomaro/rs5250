@@ -16,8 +16,8 @@
       依存: T1
       AC: AC1, AC2, AC3, AC4
       検証: 片側の辺と矩形、開始・終了側のクリア、表示先で選んだ辺が異なる側も失わないこと、予算と候補
-- [ ] T3: N5SFに置き場と可視面の末尾を追加し、全画面・部分復帰に結線する
-      対象: `crates/tn5250/src/datastream/{saved,apply,frame}.rs`、`datastream/saved/grid.rs` と保存の単体試験
+- [x] T3: N5SFに置き場と可視面の末尾を追加し、全画面・部分復帰に結線する
+      対象: `crates/tn5250/src/datastream/{saved,apply,frame}.rs`、`datastream/{saved/grid.rs,saved/grid/tests.rs,grid/tests.rs}`、`crates/tn5250/src/screen/grid.rs`
       依存: T2
       AC: AC1, AC2, AC4
       検証: 両末尾、明示空と標準、同寸・異寸、部分可視面外を保持、跨る既存flat、長さ・順・重複・範囲・予算

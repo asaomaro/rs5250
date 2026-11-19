@@ -11,3 +11,9 @@ LinuxとWindowsネイティブでTN5250の `client,printer` と全ターゲッ�
 Linux・WindowsネイティブのTN5250 `client,printer` と全ターゲットは各35バイナリ・470件が成功しました。表示先が重なる上下・左右の辺、矩形消去直後とホスト完了の後、画面外に回り込まない最後の行と桁、0x60で置き場と可視面を消す条件を確認しました。
 
 矩形で可視面を消す処理を外した変異では `visible_rectangle_removes_coincident_targets_before_the_source_is_recomposed` が失敗し、復元後に成功しました。
+
+## T3
+
+LinuxとWindowsネイティブでTN5250の `client,printer` と全ターゲットは各35バイナリ・478件が成功しました。LinuxのClippyも通過しました。置き場と可視面の往復、明示空、27行から24行への復帰、行をまたぐ部分領域の外側、末尾の長さ・重複・容量超過、不正復帰時のレコード全体の原子性を確認しました。
+
+部分領域の外側を保持せずに可視面を組み立てる変異で `partial_restore_updates_flat_visible_region_even_when_crossing_a_row` が失敗し、復元後に成功しました。

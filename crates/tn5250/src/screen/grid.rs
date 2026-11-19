@@ -39,6 +39,19 @@ impl GridCell {
     pub const fn stroke(&self, direction: GridDirection) -> Option<GridStroke> {
         self.0[direction as usize]
     }
+
+    pub(crate) fn is_empty(self) -> bool {
+        self.0.iter().all(Option::is_none)
+    }
+
+    pub(crate) fn with_stroke(
+        mut self,
+        direction: GridDirection,
+        stroke: Option<GridStroke>,
+    ) -> Self {
+        self.0[direction as usize] = stroke;
+        self
+    }
 }
 
 /// Exactly one slot per physical cell while populated, with no allocation for a blank plane.
@@ -58,6 +71,12 @@ impl GridPlane {
 
     pub(crate) fn cells(&self) -> &[GridCell] {
         &self.cells
+    }
+
+    pub(crate) fn replace_cell(&mut self, index: usize, cell: GridCell) {
+        self.clear_cell(index);
+        self.edges += cell.0.iter().flatten().count();
+        self.cells[index] = cell;
     }
 
     pub(crate) fn stroke(

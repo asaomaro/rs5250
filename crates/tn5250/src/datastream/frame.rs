@@ -214,6 +214,18 @@ impl Frame {
         ledger.set_grid(self.grid_bytes());
     }
 
+    /// Snapshot restore has already reserved both owned grids for the target geometry.
+    pub(super) fn replace_saved_grids(
+        &mut self,
+        grid: GridPlane,
+        visible: Option<GridPlane>,
+        ledger: &mut Ledger,
+    ) {
+        self.grid = grid;
+        self.visible_grid = visible;
+        ledger.set_grid(self.grid_bytes());
+    }
+
     /// Recording a visible-area edit leaves the source grid available for the next host record.
     pub(super) fn erase_grid_view(
         &mut self,

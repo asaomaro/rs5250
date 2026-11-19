@@ -173,7 +173,6 @@ impl Run<'_> {
     fn saved_command(&mut self, command: u8, reader: &mut Reader<'_>) -> Result<(), DisplayError> {
         match command {
             2 | 3 => {
-                self.frame.require_snapshot_without_grid()?;
                 let region = if command == 3 {
                     let b = reader.bytes(5, self.ledger)?;
                     saved::Region::partial(self.frame, [b[0], b[1], b[2], b[3], b[4]])?
@@ -242,7 +241,6 @@ impl Run<'_> {
                 if outer == Some(0) {
                     return Ok(());
                 }
-                self.frame.require_snapshot_without_grid()?;
                 let bytes = reader.window(outer.unwrap_or(reader.remaining()))?;
                 let plan = saved::plan(
                     bytes,
@@ -260,9 +258,10 @@ impl Run<'_> {
                         UnsupportedFeature::NestedMessage,
                     ));
                 }
-                self.ledger.check_retained(
+                self.ledger.check_retained_with_grid(
                     self.frame.physical_len().max(plan.geometry.len()),
                     plan.field_count,
+                    plan.grid_bytes(self.limits)?,
                 )?;
                 let decoded = saved::decode(plan, self.limits, self.ledger)?;
                 saved::restore(decoded, self.frame, self.config, self.limits, self.ledger)?;
