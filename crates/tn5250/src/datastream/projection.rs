@@ -107,7 +107,7 @@ pub(super) fn project(
     if frame.cells.len() != frame.geometry.len() {
         return Err(DisplayError::InvalidFrame);
     }
-    let grid = frame.grid.cells();
+    let grid = frame.visible_grid();
     if !grid.is_empty() && grid.len() != frame.cells.len() {
         return Err(DisplayError::InvalidFrame);
     }

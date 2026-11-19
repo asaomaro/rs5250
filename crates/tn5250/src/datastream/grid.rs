@@ -27,6 +27,9 @@ pub(super) fn define(
     if body[0] != 1 {
         return Err(invalid);
     }
+    if body.len() > 7 || body[1] & 0x80 != 0 || body[3] & 0x80 != 0 {
+        frame.preserve_grid_view(limits, ledger)?;
+    }
     let mut painter = Painter {
         frame,
         limits,
@@ -96,6 +99,7 @@ pub(super) fn clear_rectangle(
         .screen
         .charge(ScreenResource::Work, rows.len() * cols.len())?;
     if !painter.frame.grid.cells().is_empty() {
+        painter.frame.preserve_grid_view(limits, painter.ledger)?;
         let stride = painter.frame.geometry.cols();
         for row in rows {
             for col in cols.clone() {
@@ -207,17 +211,22 @@ impl Painter<'_> {
                 geometry.len(),
                 size_of::<GridCell>(),
             )?;
+            let retained = self.limits.checked_add(
+                DisplayResource::RetainedBytes,
+                bytes,
+                self.frame.grid_view_bytes(),
+            )?;
             self.ledger.check_retained_with_grid(
                 self.frame.physical_len(),
                 self.frame.fields.len(),
-                bytes,
+                retained,
             )?;
             self.ledger.reserve(bytes)?;
             self.ledger
                 .screen
                 .charge(ScreenResource::Work, geometry.len())?;
             self.frame.grid = GridPlane::new(geometry.len());
-            self.ledger.set_grid(bytes);
+            self.ledger.set_grid(retained);
         }
         let stride = geometry.cols();
         for variable in varying {
@@ -232,7 +241,7 @@ impl Painter<'_> {
 
     fn clear_plane(&mut self) {
         self.frame.grid = GridPlane::default();
-        self.ledger.set_grid(0);
+        self.ledger.set_grid(self.frame.grid_bytes());
     }
 
     fn release_if_empty(&mut self) {

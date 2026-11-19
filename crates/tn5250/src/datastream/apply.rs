@@ -667,6 +667,9 @@ impl DisplayState {
         }
         if blocked.is_none() {
             super::text::translate(&mut frame, self.config.ccsid, &mut ledger)?;
+            if record.is_some() || tape.is_some() {
+                frame.recompose_grid(&mut ledger);
+            }
         }
         write::finalize(&mut frame, &mut ledger)?;
         let tape = if blocked.is_some() {

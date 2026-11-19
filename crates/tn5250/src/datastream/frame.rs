@@ -6,7 +6,10 @@ use super::{
     limits::{DisplayLimits, Ledger},
 };
 use crate::screen::{
-    attributes::DisplayAttribute, field::FieldSpec, geometry::Geometry, grid::GridPlane,
+    attributes::DisplayAttribute,
+    field::FieldSpec,
+    geometry::Geometry,
+    grid::{GridCell, GridPlane},
     model::NavigationState,
 };
 
@@ -152,6 +155,8 @@ pub(super) struct Frame {
     pub(super) inactive: Box<[PhysicalCell]>,
     pub(super) fields: Box<[FrameField]>,
     pub(super) grid: GridPlane,
+    /// None borrows the source. Some(empty) is a deliberately blank visible plane (grid-snapshot D1).
+    visible_grid: Option<GridPlane>,
     pub(super) navigation: NavigationState,
     pub(super) row1_default: DisplayAttribute,
     pub(super) controls: Controls,
@@ -163,12 +168,50 @@ impl Frame {
     }
 
     pub(super) fn grid_bytes(&self) -> usize {
-        size_of_val(self.grid.cells())
+        size_of_val(self.grid.cells()) + self.grid_view_bytes()
+    }
+
+    pub(super) fn grid_view_bytes(&self) -> usize {
+        self.visible_grid
+            .as_ref()
+            .map_or(0, |grid| size_of_val(grid.cells()))
+    }
+
+    pub(super) fn visible_grid(&self) -> &[GridCell] {
+        self.visible_grid.as_ref().unwrap_or(&self.grid).cells()
+    }
+
+    /// Preserve what was visible before the first source edit in a candidate record.
+    pub(super) fn preserve_grid_view(
+        &mut self,
+        limits: &DisplayLimits,
+        ledger: &mut Ledger,
+    ) -> Result<(), DisplayError> {
+        if self.visible_grid.is_some() {
+            return Ok(());
+        }
+        let visible = size_of_val(self.grid.cells());
+        let total = limits.checked_add(D::RetainedBytes, visible, visible)?;
+        ledger.check_retained_with_grid(self.physical_len(), self.fields.len(), total)?;
+        ledger.reserve(visible)?;
+        ledger.screen.charge(
+            crate::screen::error::ScreenResource::Work,
+            self.grid.cells().len(),
+        )?;
+        self.visible_grid = Some(self.grid.clone());
+        ledger.set_grid(total);
+        Ok(())
+    }
+
+    /// Completed remote processing exposes the source; a local restore can display its own plane.
+    pub(super) fn recompose_grid(&mut self, ledger: &mut Ledger) {
+        self.visible_grid = None;
+        ledger.set_grid(self.grid_bytes());
     }
 
     /// Partial and full snapshots predate the grid plane (grid design D6).
     pub(super) fn require_snapshot_without_grid(&self) -> Result<(), DisplayError> {
-        if !self.grid.cells().is_empty() {
+        if self.grid_bytes() != 0 {
             return Err(DisplayError::UnsupportedFeature(
                 UnsupportedFeature::GridSnapshot,
             ));
@@ -244,6 +287,7 @@ impl Frame {
         self.inactive = inactive.into_boxed_slice();
         self.geometry = geometry;
         self.grid = GridPlane::default();
+        self.visible_grid = None;
         ledger.set_grid(0);
         Ok(())
     }
@@ -291,6 +335,13 @@ impl Frame {
             self.physical_len()
                 .checked_add(self.fields.len())
                 .and_then(|count| count.checked_add(self.grid.cells().len()))
+                .and_then(|count| {
+                    count.checked_add(
+                        self.visible_grid
+                            .as_ref()
+                            .map_or(0, |grid| grid.cells().len()),
+                    )
+                })
                 .ok_or(DisplayError::InvalidFrame)?,
         )?;
         Ok(Self {
@@ -301,6 +352,7 @@ impl Frame {
             inactive: self.inactive.to_vec().into_boxed_slice(),
             fields: self.fields.to_vec().into_boxed_slice(),
             grid: self.grid.clone(),
+            visible_grid: self.visible_grid.clone(),
             navigation: self.navigation,
             row1_default: self.row1_default,
             controls: self.controls,
@@ -362,6 +414,7 @@ impl Frame {
             inactive: Box::new([]),
             fields: Box::new([]),
             grid: GridPlane::default(),
+            visible_grid: None,
             navigation: NavigationState::default(),
             row1_default,
             controls: Controls {

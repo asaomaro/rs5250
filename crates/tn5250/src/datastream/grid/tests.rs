@@ -347,4 +347,82 @@ fn sysreq_blocks_new_grid_publication_until_its_temporary_frame_is_restored() {
     assert!(state.pending.is_none());
     assert!(state.aux.sysreq.is_none());
     assert_eq!(edge(&state, 5, 5, GridDirection::Top), Some(DEFAULT));
+    assert_eq!(state.frame.visible_grid().len(), 1920);
+}
+
+#[test]
+fn in_flight_source_update_can_have_a_deliberately_empty_view() {
+    use crate::{datastream::transaction::Transaction, screen::limits::ScreenLimits};
+    let mut state = session(ScreenSize::Size24x80);
+    let mut trial = Transaction::begin(&state, 0).unwrap();
+    let definition = major(&[&BOX]);
+    define(
+        &definition[5..],
+        0,
+        &mut trial.frame,
+        &state.limits,
+        &mut trial.ledger,
+    )
+    .unwrap();
+    assert_eq!(trial.frame.grid.cells().len(), 1920);
+    assert!(trial.frame.visible_grid().is_empty());
+    assert!(trial.project(&state.limits).unwrap().grid().is_empty());
+
+    wtd(&mut state, &definition).unwrap();
+    assert_eq!(
+        state.screen(&ScreenLimits::default()).unwrap().grid().len(),
+        1920
+    );
+}
+
+#[test]
+fn an_independent_local_input_preserves_visible_grid_until_the_next_host_record() {
+    use crate::{
+        datastream::input::{InputAction, InputKey},
+        screen::limits::ScreenLimits,
+    };
+    let mut state = session(ScreenSize::Size24x80);
+    wtd(&mut state, &major(&[&BOX])).unwrap();
+    let mut ledger = Ledger::new(state.limits, state.owned_bytes().unwrap()).unwrap();
+    state
+        .frame
+        .preserve_grid_view(&state.limits, &mut ledger)
+        .unwrap();
+    state.frame.grid = GridPlane::default();
+
+    let local = state
+        .input(InputAction::Key(InputKey::ToggleInsert))
+        .unwrap();
+    assert_eq!(local.applied.screen.grid().len(), 1920);
+    assert!(state.frame.grid.cells().is_empty());
+    wtd(&mut state, &[0xc1]).unwrap();
+    assert!(
+        state
+            .screen(&ScreenLimits::default())
+            .unwrap()
+            .grid()
+            .is_empty()
+    );
+}
+
+#[test]
+fn separate_visible_and_source_owners_share_the_existing_retained_limit() {
+    let mut state = session(ScreenSize::Size24x80);
+    let definition = major(&[&BOX]);
+    wtd(&mut state, &definition).unwrap();
+    let current = state.owned_bytes().unwrap();
+    let grid = state.frame.grid_bytes();
+    state.limits.max_retained_bytes = current + grid - 1;
+    assert!(matches!(
+        wtd(&mut state, &definition),
+        Err(DisplayError::Limit {
+            resource: DisplayResource::RetainedBytes,
+            ..
+        })
+    ));
+    assert_eq!(state.frame.grid_bytes(), grid);
+    state.limits.max_retained_bytes += 1;
+    wtd(&mut state, &definition).unwrap();
+    assert_eq!(state.frame.grid_bytes(), grid);
+    assert_eq!(state.owned_bytes().unwrap(), current);
 }
