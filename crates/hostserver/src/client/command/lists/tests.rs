@@ -1,0 +1,507 @@
+//! Synthetic QGY counterpart exercises the public CommandClient entry and exact socket ownership.
+use super::super::tests::{peer_closed, ready_fixture};
+use super::*;
+use crate::{
+    limits::WireLimits,
+    lists::{NameSelection, ObjectLibraries},
+    program::names::ObjectName,
+    wire::{HeaderFields, encode_frame},
+};
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::TcpStream,
+};
+
+const HANDLE: [u8; 4] = [0x00, 0xff, 0x55, 0xaa];
+const API_OK: [u8; 8] = [0; 8];
+
+fn ebcdic(text: &str, size: usize) -> Vec<u8> {
+    let mut out = vec![0x40; size];
+    StrictCodec::new(37)
+        .unwrap()
+        .encode_into(text, &mut out)
+        .unwrap();
+    out
+}
+
+fn query() -> ObjectQuery {
+    ObjectQuery {
+        name: NameSelection::Prefix(ObjectName::new("ABC").unwrap()),
+        libraries: ObjectLibraries::Named(ObjectName::new("LIB").unwrap()),
+        object_type: Some(ObjectName::new("PGM").unwrap()),
+    }
+}
+
+fn data(total: i32, status: u8, first: i32, returned: i32) -> [u8; 80] {
+    let mut output = [0; 80];
+    output[..4].copy_from_slice(&total.to_be_bytes());
+    output[4..8].copy_from_slice(&returned.to_be_bytes());
+    output[8..12].copy_from_slice(&HANDLE);
+    output[12..16].copy_from_slice(&36_i32.to_be_bytes());
+    output[16] = 0xc3;
+    output[30] = status;
+    output[32..36].copy_from_slice(&(returned * 36).to_be_bytes());
+    output[36..40].copy_from_slice(&first.to_be_bytes());
+    output
+}
+
+fn row(name: &str) -> Vec<u8> {
+    let mut result = ebcdic(name, 10);
+    result.extend_from_slice(&ebcdic("LIB", 10));
+    result.extend_from_slice(&ebcdic("*PGM", 10));
+    result.extend_from_slice(&[0xf0, 0, 0, 0, 0, 0]);
+    result
+}
+
+async fn request(peer: &mut TcpStream, name: &str, correlation: u32) -> Vec<(u16, usize, Vec<u8>)> {
+    let mut header = [0; 20];
+    tokio::time::timeout(Duration::from_secs(3), peer.read_exact(&mut header))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        u32::from_be_bytes(header[12..16].try_into().unwrap()),
+        correlation
+    );
+    assert_eq!(&header[18..20], &0x1003_u16.to_be_bytes());
+    let mut body = vec![0; u32::from_be_bytes(header[..4].try_into().unwrap()) as usize - 20];
+    peer.read_exact(&mut body).await.unwrap();
+    assert_eq!(&body[..10], ebcdic(name, 10));
+    assert_eq!(&body[10..20], ebcdic("QSYS", 10));
+    let count = u16::from_be_bytes(body[21..23].try_into().unwrap());
+    let mut records = Vec::new();
+    let mut bytes = &body[23..];
+    for _ in 0..count {
+        let length = u32::from_be_bytes(bytes[..4].try_into().unwrap()) as usize;
+        assert_eq!(&bytes[4..6], &0x1103_u16.to_be_bytes());
+        let mut data = bytes[12..length].to_vec();
+        let declared = u32::from_be_bytes(bytes[6..10].try_into().unwrap()) as usize;
+        let usage = u16::from_be_bytes(bytes[10..12].try_into().unwrap());
+        if usage == 11 {
+            data.resize(declared, 0);
+        }
+        records.push((usage, declared, data));
+        bytes = &bytes[length..];
+    }
+    assert!(bytes.is_empty());
+    records
+}
+
+async fn reply(peer: &mut TcpStream, correlation: u32, rc: u16, bodies: &[&[u8]]) {
+    let fields = HeaderFields {
+        attributes: 0,
+        server_id: 0xe008,
+        instance: 0,
+        correlation,
+        request_id: if rc == 0 { 0x8003 } else { 0x9003 },
+    };
+    let mut template = rc.to_be_bytes().to_vec();
+    template.extend_from_slice(&(bodies.len() as u16).to_be_bytes());
+    let records = bodies
+        .iter()
+        .map(|body| {
+            let mut value = (body.len() as u32).to_be_bytes().to_vec();
+            value.extend_from_slice(&12_u16.to_be_bytes());
+            let used = body
+                .iter()
+                .rposition(|&byte| byte != 0)
+                .map_or(0, |last| last + 1);
+            value.extend_from_slice(&body[..used]);
+            (0x1103, value)
+        })
+        .collect::<Vec<_>>();
+    let refs = records
+        .iter()
+        .map(|(code, v)| (*code, v.as_slice()))
+        .collect::<Vec<_>>();
+    let frame = encode_frame(fields, &template, &refs, WireLimits::default()).unwrap();
+    peer.write_all(frame.expose()).await.unwrap();
+}
+
+async fn opened(peer: &mut TcpStream, total: i32, status: u8) {
+    let args = request(peer, "QGYOLOBJ", 1).await;
+    assert_eq!(args.len(), 12);
+    assert_eq!(args[0], (11, 0, vec![]));
+    assert_eq!(args[1], (11, 4, vec![0; 4]));
+    assert_eq!(args[2], (22, 80, vec![]));
+    assert_eq!(args[3], (11, 4, vec![0xff; 4]));
+    assert_eq!(args[4].2, [0; 4]);
+    assert_eq!(&args[5].2[..10], ebcdic("ABC*", 10));
+    assert_eq!(&args[5].2[10..], ebcdic("LIB", 10));
+    assert_eq!(args[6].2, ebcdic("*PGM", 10));
+    assert_eq!(
+        args[7].2,
+        [
+            0, 0, 0, 28, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+        ]
+    );
+    assert_eq!(
+        args[8].2,
+        [
+            0, 0, 0, 21, 0, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 1, 0, 0, 0, 0, 0x5c
+        ]
+    );
+    assert_eq!(args[9].2, [0; 4]);
+    assert_eq!(args[10], (11, 0, vec![]));
+    assert_eq!(args[11], (33, 8, vec![]));
+    reply(peer, 1, 0, &[&data(total, status, 0, 0), &API_OK]).await;
+}
+
+async fn get(peer: &mut TcpStream, correlation: u32, first: i32, count: i32) {
+    let args = request(peer, "QGYGTLE", correlation).await;
+    assert_eq!(args.len(), 7);
+    let amount = (count * 36) as usize;
+    assert_eq!(args[0], (if count == 0 { 11 } else { 22 }, amount, vec![]));
+    assert_eq!(args[1].2, (amount as i32).to_be_bytes());
+    assert_eq!(args[2].2, HANDLE);
+    assert_eq!(args[3], (22, 80, vec![]));
+    assert_eq!(args[4].2, count.to_be_bytes());
+    assert_eq!(args[5].2, first.to_be_bytes());
+    assert_eq!(args[6], (33, 8, vec![]));
+}
+
+async fn close(peer: &mut TcpStream, correlation: u32, api: &[u8]) {
+    let args = request(peer, "QGYCLST", correlation).await;
+    assert_eq!(args, [(11, 4, HANDLE.to_vec()), (33, 8, vec![])]);
+    reply(peer, correlation, 0, &[api]).await;
+}
+
+#[tokio::test]
+async fn two_pages_use_same_socket_and_validate_wire_before_returning_rows() {
+    let (mut client, mut peer) = ready_fixture().await;
+    let host = async {
+        opened(&mut peer, 2, 0xf2).await;
+        get(&mut peer, 2, 1, 1).await;
+        reply(
+            &mut peer,
+            2,
+            0,
+            &[&row("ABC1"), &data(2, 0xf2, 1, 1), &API_OK],
+        )
+        .await;
+        get(&mut peer, 3, 2, 1).await;
+        reply(
+            &mut peer,
+            3,
+            0,
+            &[&row("ABC2"), &data(2, 0xf2, 2, 1), &API_OK],
+        )
+        .await;
+        close(&mut peer, 4, &API_OK).await;
+    };
+    let (result, ()) = tokio::join!(
+        client.list_objects(query(), ListOptions::new(2, 1).unwrap()),
+        host
+    );
+    assert!(
+        matches!(result.completion, ListCompletion::Complete),
+        "{result:?}"
+    );
+    assert!(matches!(result.cleanup, ListCleanup::Acknowledged));
+    assert_eq!(result.entries.len(), 2);
+    assert_eq!(result.entries[0].name.expose(), "ABC1");
+    assert_eq!(result.entries[1].name.expose(), "ABC2");
+    assert_eq!(result.entries[0].library.expose(), "LIB");
+    assert_eq!(result.entries[0].object_type.expose(), "PGM");
+    assert!(!format!("{result:?}").contains("ABC"));
+    assert!(!client.is_closed());
+}
+
+#[tokio::test]
+async fn empty_and_capped_lists_both_wait_for_close_ack() {
+    for total in [0, 4200] {
+        let (mut client, mut peer) = ready_fixture().await;
+        let host = async {
+            opened(&mut peer, total, 0xf2).await;
+            let close_correlation = if total == 0 {
+                2
+            } else {
+                get(&mut peer, 2, 1, 1).await;
+                reply(
+                    &mut peer,
+                    2,
+                    0,
+                    &[&row("ABC"), &data(total, 0xf2, 1, 1), &API_OK],
+                )
+                .await;
+                3
+            };
+            close(&mut peer, close_correlation, &API_OK).await;
+        };
+        let (result, ()) = tokio::join!(
+            client.list_objects(query(), ListOptions::new(1, 2).unwrap()),
+            host
+        );
+        if total == 0 {
+            assert!(matches!(result.completion, ListCompletion::Complete));
+            assert!(result.entries.is_empty());
+        } else {
+            assert!(matches!(
+                result.completion,
+                ListCompletion::MaxEntries { host_total: 4200 }
+            ));
+            assert_eq!(result.entries.len(), 1);
+        }
+        assert!(matches!(result.cleanup, ListCleanup::Acknowledged));
+        assert!(!client.is_closed());
+    }
+}
+
+#[tokio::test]
+async fn malformed_page_is_atomic_and_previous_page_survives() {
+    for mode in 0..6 {
+        let (mut client, mut peer) = ready_fixture().await;
+        let host = async {
+            opened(&mut peer, 3, 0xf2).await;
+            get(&mut peer, 2, 1, 1).await;
+            reply(
+                &mut peer,
+                2,
+                0,
+                &[&row("ABC1"), &data(3, 0xf2, 1, 1), &API_OK],
+            )
+            .await;
+            get(&mut peer, 3, 2, 1).await;
+            let mut info = data(3, 0xf2, 2, 1);
+            let mut object = row("ABC2");
+            let mut api = API_OK;
+            match mode {
+                0 => info[12..16].copy_from_slice(&35_i32.to_be_bytes()),
+                1 => info[36..40].copy_from_slice(&1_i32.to_be_bytes()),
+                2 => object[35] = 1,
+                3 => api[7] = 8,
+                4 => info[8] ^= 1,
+                5 => info[32..36].copy_from_slice(&35_i32.to_be_bytes()),
+                _ => unreachable!(),
+            }
+            reply(&mut peer, 3, 0, &[&object, &info, &api]).await;
+            close(&mut peer, 4, &API_OK).await;
+        };
+        let (result, ()) = tokio::join!(
+            client.list_objects(query(), ListOptions::new(3, 1).unwrap()),
+            host
+        );
+        assert!(matches!(result.completion, ListCompletion::Failed(ref f)
+            if f.delivery() == Delivery::ReplyReceived && f.reply().is_some() &&
+            if mode == 3 { f.kind() == ListFailureKind::ApiRefused } else { matches!(f.kind(), ListFailureKind::InvalidResponse(_)) }));
+        assert!(matches!(result.cleanup, ListCleanup::Acknowledged));
+        assert_eq!(result.entries.len(), 1);
+        assert_eq!(result.entries[0].name.expose(), "ABC1");
+        assert!(!client.is_closed());
+    }
+}
+
+#[tokio::test]
+async fn open_without_verified_handle_cannot_close_and_refuses_reuse() {
+    for rc in [0, 256] {
+        let (mut client, mut peer) = ready_fixture().await;
+        let host = async {
+            request(&mut peer, "QGYOLOBJ", 1).await;
+            if rc == 0 {
+                let mut api = API_OK;
+                api[7] = 8;
+                reply(&mut peer, 1, rc, &[&data(1, 0xf2, 0, 0), &api]).await;
+            } else {
+                reply(&mut peer, 1, rc, &[]).await;
+            }
+            peer_closed(&mut peer).await;
+        };
+        let (result, ()) = tokio::join!(client.list_objects(query(), ListOptions::default()), host);
+        let ListCompletion::Failed(failure) = result.completion else {
+            panic!("open unexpectedly succeeded")
+        };
+        assert_eq!(
+            failure.kind(),
+            if rc == 0 {
+                ListFailureKind::ApiRefused
+            } else {
+                ListFailureKind::ProgramRefused { return_code: rc }
+            }
+        );
+        assert_eq!(failure.delivery(), Delivery::ReplyReceived);
+        assert!(failure.reply().is_some());
+        assert!(matches!(result.cleanup, ListCleanup::Unknown(None)));
+        assert!(client.is_closed());
+    }
+}
+
+#[tokio::test]
+async fn close_api_refusal_drops_the_socket_but_preserves_entries() {
+    let (mut client, mut peer) = ready_fixture().await;
+    let host = async {
+        opened(&mut peer, 1, 0xf2).await;
+        get(&mut peer, 2, 1, 1).await;
+        reply(
+            &mut peer,
+            2,
+            0,
+            &[&row("ABC"), &data(1, 0xf2, 1, 1), &API_OK],
+        )
+        .await;
+        close(&mut peer, 3, &[0, 0, 0, 0, 0, 0, 0, 8]).await;
+        peer_closed(&mut peer).await;
+    };
+    let (result, ()) = tokio::join!(client.list_objects(query(), ListOptions::default()), host);
+    assert!(matches!(result.completion, ListCompletion::Complete));
+    assert!(
+        matches!(result.cleanup, ListCleanup::Failed(ref f) if f.kind() == ListFailureKind::ApiRefused)
+    );
+    assert_eq!(result.entries.len(), 1);
+    assert!(client.is_closed());
+}
+
+#[tokio::test]
+async fn cumulative_ceiling_keeps_first_page_and_allows_separate_close() {
+    let (mut client, mut peer) = ready_fixture().await;
+    client.ready.as_mut().unwrap().options.limits = ProgramLimits::default()
+        .with_limit(Resource::TotalBytes, 765)
+        .unwrap();
+    let host = async {
+        opened(&mut peer, 2, 0xf2).await;
+        get(&mut peer, 2, 1, 1).await;
+        reply(
+            &mut peer,
+            2,
+            0,
+            &[&row("ABC1"), &data(2, 0xf2, 1, 1), &API_OK],
+        )
+        .await;
+        get(&mut peer, 3, 2, 1).await;
+        reply(
+            &mut peer,
+            3,
+            0,
+            &[&row("ABC2"), &data(2, 0xf2, 2, 1), &API_OK],
+        )
+        .await;
+        close(&mut peer, 4, &API_OK).await;
+    };
+    let (result, ()) = tokio::join!(
+        client.list_objects(query(), ListOptions::new(2, 1).unwrap()),
+        host
+    );
+    assert!(matches!(result.completion, ListCompletion::Failed(ref f)
+        if f.kind() == ListFailureKind::WorkLimit && f.delivery() == Delivery::ReplyReceived));
+    assert_eq!(result.entries.len(), 1);
+    assert!(matches!(result.cleanup, ListCleanup::Acknowledged));
+    assert!(!client.is_closed());
+}
+
+#[tokio::test]
+async fn actual_status_poll_precedes_page_while_drop_in_status_sleep_closes() {
+    let (mut client, mut peer) = ready_fixture().await;
+    let host = async {
+        opened(&mut peer, 0, 0xf0).await;
+        get(&mut peer, 2, 0, 0).await;
+        reply(&mut peer, 2, 0, &[&data(1, 0xf2, 0, 0), &API_OK]).await;
+        get(&mut peer, 3, 1, 1).await;
+        reply(
+            &mut peer,
+            3,
+            0,
+            &[&row("ABC"), &data(1, 0xf2, 1, 1), &API_OK],
+        )
+        .await;
+        close(&mut peer, 4, &API_OK).await;
+    };
+    let (result, ()) = tokio::join!(client.list_objects(query(), ListOptions::default()), host);
+    assert!(matches!(result.completion, ListCompletion::Complete));
+    assert!(matches!(result.cleanup, ListCleanup::Acknowledged));
+    assert!(!client.is_closed());
+
+    let (mut client, mut peer) = ready_fixture().await;
+    {
+        let work = client.list_objects(query(), ListOptions::default());
+        tokio::pin!(work);
+        tokio::select! {
+            () = async {
+                opened(&mut peer, 0, 0xf1).await;
+                tokio::time::sleep(Duration::from_millis(30)).await;
+            } => {}
+            result = &mut work => panic!("pending operation completed: {result:?}"),
+        }
+    }
+    assert!(client.is_closed());
+    peer_closed(&mut peer).await;
+}
+
+#[tokio::test]
+async fn drop_after_open_send_and_disconnect_on_page_never_reconnect() {
+    let (mut client, mut peer) = ready_fixture().await;
+    {
+        let work = client.list_objects(query(), ListOptions::default());
+        tokio::pin!(work);
+        tokio::select! {
+            _ = request(&mut peer, "QGYOLOBJ", 1) => {}
+            result = &mut work => panic!("open unexpectedly completed: {result:?}"),
+        }
+    }
+    assert!(client.is_closed());
+    peer_closed(&mut peer).await;
+
+    let (mut client, mut peer) = ready_fixture().await;
+    let host = async move {
+        opened(&mut peer, 1, 0xf2).await;
+        get(&mut peer, 2, 1, 1).await;
+    };
+    let (result, ()) = tokio::join!(client.list_objects(query(), ListOptions::default()), host);
+    assert!(
+        matches!(result.completion, ListCompletion::Failed(ref f) if f.delivery() == Delivery::PossiblySent)
+    );
+    assert!(matches!(result.cleanup, ListCleanup::Unknown(None)));
+    assert!(client.is_closed());
+}
+
+#[tokio::test]
+async fn input_rejection_preserves_existing_owner_without_sending_open() {
+    let (mut client, mut peer) = ready_fixture().await;
+    let mut query = query();
+    query.name = NameSelection::Prefix(ObjectName::new("ABCDEFGHIJ").unwrap());
+    let result = client.list_objects(query, ListOptions::default()).await;
+    assert!(
+        matches!(result.completion, ListCompletion::Failed(ref f) if f.delivery() == Delivery::NotSent)
+    );
+    assert!(matches!(result.cleanup, ListCleanup::NoList));
+    assert!(!client.is_closed());
+    drop(client);
+    peer_closed(&mut peer).await;
+    for (entry, page) in [(0, 1), (4097, 1), (1, 0), (1, 129)] {
+        assert!(ListOptions::new(entry, page).is_err());
+    }
+}
+
+#[tokio::test]
+async fn unusable_open_status_preserves_diagnostics_and_closes_known_handle() {
+    let (mut client, mut peer) = ready_fixture().await;
+    let host = async {
+        opened(&mut peer, 2, 0xf3).await;
+        close(&mut peer, 2, &API_OK).await;
+    };
+    let (result, ()) = tokio::join!(client.list_objects(query(), ListOptions::default()), host);
+    assert!(matches!(result.completion, ListCompletion::Failed(ref f)
+        if matches!(f.kind(), ListFailureKind::InvalidResponse(_)) && f.reply().is_some()));
+    assert!(result.entries.is_empty());
+    assert!(matches!(result.cleanup, ListCleanup::Acknowledged));
+    assert!(!client.is_closed());
+}
+
+#[tokio::test]
+async fn last_pending_status_is_kept_at_the_poll_limit_before_close() {
+    let (mut client, mut peer) = ready_fixture().await;
+    client.ready.as_mut().unwrap().options.timeout = Duration::from_secs(45);
+    let host = async {
+        opened(&mut peer, 0, 0xf1).await;
+        for correlation in 2..=33 {
+            get(&mut peer, correlation, 0, 0).await;
+            reply(&mut peer, correlation, 0, &[&data(0, 0xf1, 0, 0), &API_OK]).await;
+        }
+        close(&mut peer, 34, &API_OK).await;
+    };
+    let (result, ()) = tokio::join!(client.list_objects(query(), ListOptions::default()), host);
+    assert!(matches!(result.completion, ListCompletion::Failed(ref f)
+        if f.kind() == ListFailureKind::WorkLimit
+            && f.reply().is_some_and(|reply| reply.header().correlation() == 33)));
+    assert!(result.entries.is_empty());
+    assert!(matches!(result.cleanup, ListCleanup::Acknowledged));
+    assert!(!client.is_closed());
+}

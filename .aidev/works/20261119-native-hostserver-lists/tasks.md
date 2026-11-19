@@ -6,11 +6,12 @@
 
 ## タスク
 
-- [ ] T1: QGYの一覧情報、取得・閉鎖とオブジェクト一覧を結線する
+- [x] T1: QGYの一覧情報、取得・閉鎖とオブジェクト一覧を結線する
       対象: crates/hostserver/src/lists、client/command/lists.rs、lib.rs、対象package内の合成試験。D1〜D3・F1〜F3・F7〜F8
       依存: なし
       AC: AC1, AC2, AC3, AC4, AC5
       検証: 36バイト、80バイト、引数マッピングとAPIエラー、0行と2ページ、上限、失敗後閉鎖、累積上限と未知の開設、通信途中と待機中の破棄、両OSでオブジェクトの公開入口
+      結果: Linux／Windowsネイティブ各884件（各63バイナリ）、失敗・無視0、QGY合成11件を含む。独立点検R1は1件修正、R2は0件。
 - [ ] T2: ユーザー一覧をQGYの共通会話へ追加する
       対象: crates/hostserver/src/listsのユーザー条件とAUTU0250、client/command/lists.rs、対象package内の合成試験。D1・F4
       依存: T1

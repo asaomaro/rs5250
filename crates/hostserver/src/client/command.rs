@@ -3,6 +3,7 @@
 //! Ownership and RC facts: 20261116-native-hostserver-program architecture C9/C10,
 //! ACS RemoteCommandImplRemote.processReturnCode (accepted warning/refusal differs from envelope support).
 mod definition;
+mod lists;
 mod pcml;
 mod queue;
 use super::{
@@ -28,6 +29,7 @@ use definition::DefinitionCache;
 pub use definition::{
     DefinedOperationReply, DefinitionFailure, DefinitionOperationReply, DefinitionPolicy,
 };
+pub use lists::{ListCleanup, ListCompletion, ListFailure, ListFailureKind, ListResult};
 pub use pcml::PcmlOperationReply;
 pub use queue::QueueOperationReply;
 use std::{error::Error as StdError, fmt, net::IpAddr, time::Duration};

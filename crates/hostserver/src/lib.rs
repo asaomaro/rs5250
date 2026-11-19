@@ -6,6 +6,7 @@ pub mod database;
 pub mod error;
 pub mod handshake;
 pub mod limits;
+pub mod lists;
 pub mod numeric;
 pub mod portmap;
 pub mod program;
