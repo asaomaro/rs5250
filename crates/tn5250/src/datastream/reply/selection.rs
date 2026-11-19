@@ -17,7 +17,7 @@ use crate::{
 
 #[derive(Clone, Copy)]
 enum ReplyField<'a> {
-    Standard(&'a FrameField),
+    Standard(usize, &'a FrameField),
     Choice(usize, &'a SelectionField),
     Attached(&'a SelectionField, SelectionScrollbar),
     Standalone(&'a StandaloneBar),
@@ -26,7 +26,7 @@ enum ReplyField<'a> {
 impl ReplyField<'_> {
     fn order(self) -> usize {
         match self {
-            Self::Standard(field) => field.order,
+            Self::Standard(_, field) => field.order,
             Self::Choice(_, field) => field.order,
             Self::Attached(field, _) => field.order + 1,
             Self::Standalone(bar) => bar.order,
@@ -35,7 +35,7 @@ impl ReplyField<'_> {
 
     fn address(self) -> usize {
         match self {
-            Self::Standard(field) => field.spec.start,
+            Self::Standard(_, field) => field.spec.start,
             Self::Choice(_, field) => field.origin + 1,
             Self::Attached(_, bar) => bar.origin + 1,
             Self::Standalone(bar) => bar.view.origin + 1,
@@ -44,7 +44,7 @@ impl ReplyField<'_> {
 
     fn modified(self) -> bool {
         match self {
-            Self::Standard(field) => field.spec.ffw.modified(),
+            Self::Standard(_, field) => field.spec.ffw.modified(),
             Self::Choice(_, field) => field.mdt,
             Self::Attached(owner, _) => owner.scrollbar_mdt,
             Self::Standalone(bar) => bar.mdt,
@@ -54,12 +54,13 @@ impl ReplyField<'_> {
     fn emit(
         self,
         frame: &Frame,
+        standard: &[FrameField],
         family: Family,
         sink: &mut impl Sink,
         ledger: &mut Ledger,
     ) -> Result<(), DisplayError> {
         match self {
-            Self::Standard(entry) => field(frame, &entry.spec, family, sink, ledger),
+            Self::Standard(id, _) => field(frame, standard, id, family, sink, ledger),
             Self::Choice(index, entry) => {
                 base_address(frame, self.address(), family, sink, ledger)?;
                 ledger.screen.charge(R::Work, entry.choices.len())?;
@@ -131,9 +132,12 @@ fn next<'a>(
             .is_none_or(|after| entry.address() > after && (!family.modified() || entry.modified()))
     };
     let mut next = None;
-    for entry in ordinary {
+    for (id, entry) in ordinary.iter().enumerate() {
         ledger.screen.charge(R::Work, 1)?;
-        let entry = ReplyField::Standard(entry);
+        if !crate::datastream::continued::read_owner(entry) {
+            continue;
+        }
+        let entry = ReplyField::Standard(id, entry);
         if accepted(entry) {
             next = Some(entry);
             break;
@@ -185,7 +189,7 @@ pub(super) fn walk(
     let mut current = next(frame, fields, family, None, ledger)?;
     while let Some(field) = current {
         if !family.modified() || field.modified() {
-            field.emit(frame, family, sink, ledger)?;
+            field.emit(frame, fields, family, sink, ledger)?;
         }
         current = next(frame, fields, family, Some(field.address()), ledger)?;
     }

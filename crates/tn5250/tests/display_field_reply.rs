@@ -133,3 +133,56 @@ fn field_reply_contains_exact_logical_ff_without_telnet_suffix() {
     );
     assert!(!packets[0].ends_with(&[255, 239]));
 }
+
+#[test]
+fn continued_reads_follow_the_acs_chain_payloads_and_capacity_boundaries() {
+    fn hex(value: &str) -> Vec<u8> {
+        let (pairs, remainder) = value.as_bytes().as_chunks::<2>();
+        assert!(remainder.is_empty());
+        pairs
+            .iter()
+            .map(|b| u8::from_str_radix(str::from_utf8(b).unwrap(), 16).unwrap())
+            .collect()
+    }
+
+    let vectors = include_str!("data/display-continued-reads.txt");
+    assert_eq!(vectors.lines().count(), 176);
+    for line in vectors.lines() {
+        let mut parts = line.split_whitespace();
+        let name = parts.next().unwrap();
+        let ccsid = parts.next().unwrap().parse().unwrap();
+        let alternate = match parts.next() {
+            Some("2") => ScreenSize::Size24x80,
+            Some("5") => ScreenSize::Size27x132,
+            _ => panic!("unknown geometry for {name}"),
+        };
+        let mut commands = parts.next().unwrap().split(',');
+        let last = commands.next_back().unwrap();
+        let expected = parts.next().unwrap();
+        let mut state =
+            DisplayState::new(DisplayConfig { ccsid, alternate }, DisplayLimits::default())
+                .unwrap();
+        for prefix in commands {
+            let result = state.apply_record(&record(2, &hex(prefix))).unwrap();
+            assert!(result.effects.is_empty(), "{name}");
+        }
+        let result = state.apply_record(&record(2, &hex(last)));
+        if expected == "capacity" {
+            assert!(matches!(result, Err(DisplayError::ReplyCapacity)), "{name}");
+            continue;
+        }
+        let applied = result.unwrap_or_else(|error| panic!("{name}: {error:?}"));
+        let packets = replies(&applied.effects);
+        assert_eq!(packets.len(), 1, "{name}");
+        let data = parse_record(&packets[0]).unwrap().data;
+        assert_eq!(
+            &data[3..],
+            if expected == "-" {
+                Vec::new()
+            } else {
+                hex(expected)
+            },
+            "{name}"
+        );
+    }
+}

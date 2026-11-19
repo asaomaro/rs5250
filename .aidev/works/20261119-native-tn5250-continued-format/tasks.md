@@ -5,7 +5,7 @@
       依存: なし
       AC: AC1, AC2, AC4
       検証: F1〜F4・F10・F12、複数レコード、継承、SBA再利用、禁止形、sense、CFT・SOH・CU
-- [ ] T2: 継続欄のREADとMDTをホストの列挙に結線する
+- [x] T2: 継続欄のREADとMDTをホストの列挙に結線する
       対象: datastreamのreply、reply/selection、continuedとcontrol
       依存: T1
       AC: AC1, AC2, AC4

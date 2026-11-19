@@ -206,7 +206,8 @@ fn erase_fields(
 ) -> Result<(), DisplayError> {
     for id in 0..frame.fields.len() {
         ledger.screen.charge(R::Work, 1)?;
-        if !frame.fields[id].spec.ffw.bypass()
+        if super::continued::read_owner(&frame.fields[id])
+            && !frame.fields[id].spec.ffw.bypass()
             && (!only_mdt || frame.fields[id].spec.ffw.modified())
         {
             erase_one(frame, id, true, ledger)?;
@@ -214,21 +215,68 @@ fn erase_fields(
     }
     Ok(())
 }
-/// Erasing uses one current input extent, preserves Unicode/NLS roles and never retains erased translated text.
+/// Erase from the addressed segment onward. WCC passes the head; D9/54 can pass a later segment.
 pub(super) fn erase_one(
     frame: &mut Frame,
     id: usize,
     modified: bool,
     ledger: &mut Ledger,
 ) -> Result<(), DisplayError> {
-    use crate::screen::field::DbcsType;
+    use crate::screen::field::{ContinuedSegment, DbcsType};
+
     let spec = frame.fields[id].spec;
     if spec.ffw.bypass() {
         return Ok(());
     }
-    let len = super::field::effective_input_len(frame, &spec, ledger)?;
     let shifted = spec.dbcs == DbcsType::Only
         || (spec.dbcs == DbcsType::Either && frame.fields[id].either_active);
+    let keep_dbcs = shifted || spec.dbcs == DbcsType::Pure;
+    erase_segment(frame, id, shifted, keep_dbcs, false, ledger)?;
+    if spec.continued == ContinuedSegment::None {
+        if modified {
+            frame.controls.master_mdt = true;
+            if !spec.ffw.modified() && spec.start > 0 {
+                frame.physical_mut(spec.start - 1)?.input_mdt = true;
+            }
+            frame.fields[id].spec.ffw = Ffw::new(spec.ffw.raw() | 0x0800);
+        }
+        return Ok(());
+    }
+
+    let chain = super::continued::chain(&frame.fields, id, ledger)?;
+    for next in id + 1..chain.end {
+        ledger.screen.charge(R::Work, 1)?;
+        if frame.fields[next].spec.continued != ContinuedSegment::None {
+            erase_segment(frame, next, shifted, keep_dbcs, true, ledger)?;
+        }
+    }
+    if modified {
+        frame.controls.master_mdt = true;
+        let head = frame.fields[chain.start].spec;
+        if (chain.start != id || !head.ffw.modified()) && head.start > 0 {
+            frame.physical_mut(head.start - 1)?.input_mdt = true;
+        }
+        for entry in &mut frame.fields[chain] {
+            ledger.screen.charge(R::Work, 1)?;
+            if entry.spec.continued != ContinuedSegment::None {
+                entry.spec.ffw = Ffw::new(entry.spec.ffw.raw() | 0x0800);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// PS5250::eraseField_Work retains physical flags in subsequent segments while clearing their text.
+fn erase_segment(
+    frame: &mut Frame,
+    id: usize,
+    shifted: bool,
+    keep_dbcs: bool,
+    continuation_tail: bool,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    let spec = frame.fields[id].spec;
+    let len = super::field::effective_input_len(frame, &spec, ledger)?;
     let (start, end) = if shifted {
         (spec.start + 1, spec.start + len - 1)
     } else {
@@ -240,17 +288,14 @@ pub(super) fn erase_one(
         let mut cell = blank();
         cell.unicode = old.unicode;
         cell.nls = old.nls;
-        if shifted || spec.dbcs == DbcsType::Pure {
+        if keep_dbcs {
             cell.dbcs = old.dbcs;
         }
-        *frame.physical_mut(at)? = cell;
-    }
-    if modified {
-        frame.controls.master_mdt = true;
-        if !spec.ffw.modified() && spec.start > 0 {
-            frame.physical_mut(spec.start - 1)?.input_mdt = true;
+        if continuation_tail {
+            cell.input_mdt = old.input_mdt;
+            cell.field_attribute = old.field_attribute;
         }
-        frame.fields[id].spec.ffw = Ffw::new(spec.ffw.raw() | 0x0800);
+        *frame.physical_mut(at)? = cell;
     }
     Ok(())
 }

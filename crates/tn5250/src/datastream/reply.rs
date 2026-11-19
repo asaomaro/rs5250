@@ -6,7 +6,7 @@ mod selection;
 use super::{
     effects::{Effect, Effects},
     error::{DisplayError, DisplayResource as D, UnsupportedFeature},
-    frame::{Frame, NlsMarker, Translated},
+    frame::{Frame, FrameField, NlsMarker, Translated},
     limits::{DisplayLimits, Ledger},
 };
 use crate::{
@@ -264,18 +264,110 @@ fn plain(
     }
     Ok(())
 }
-/// Selected fields retain unsupported metadata boundaries rather than pretending transparent/continued/resequence support.
-fn field(
-    frame: &Frame,
-    spec: &FieldSpec,
+/// Modified READ discards only the outer tail of NULs, even across several segments (F5/F14).
+fn chain_byte(
+    byte: u8,
+    zeros: &mut usize,
     family: Family,
     sink: &mut impl Sink,
     ledger: &mut Ledger,
 ) -> Result<(), DisplayError> {
+    if family.modified() && byte == 0 {
+        *zeros += 1;
+        return Ok(());
+    }
+    for _ in 0..std::mem::take(zeros) {
+        put(sink, if family.cooked() { 0x40 } else { 0 }, ledger)?;
+    }
+    put(
+        sink,
+        if byte == 0 && family.cooked() {
+            0x40
+        } else {
+            byte
+        },
+        ledger,
+    )
+}
+
+/// A continuing FFT field returns one body. A deferred SI lets the next segment remove the
+/// SI/SO pair only when no maximum-return padding separates it (F6/F14).
+fn continued_plain(
+    frame: &Frame,
+    fields: &[FrameField],
+    id: usize,
+    family: Family,
+    sink: &mut impl Sink,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    use crate::screen::field::DbcsType;
+
+    let chain = super::continued::chain(fields, id, ledger)?;
+    let mut zeros = 0;
+    let mut pending_si = false;
+    let mut final_join = false;
+    for field in &fields[chain] {
+        ledger.screen.charge(R::Work, 1)?;
+        let spec = field.spec;
+        if spec.continued == ContinuedSegment::None {
+            continue;
+        }
+        let width = spec
+            .max_return_bytes
+            .map_or(Some(spec.len), |size| usize::try_from(size as i16).ok());
+        let width = width
+            .filter(|&width| width >= spec.len)
+            .ok_or(DisplayError::ReplyCapacity)?;
+        let merge = pending_si
+            && matches!(spec.dbcs, DbcsType::Only | DbcsType::Open)
+            && frame.physical(spec.start)?.host == 14;
+        final_join = merge;
+        if pending_si && !merge {
+            chain_byte(15, &mut zeros, family, sink, ledger)?;
+        }
+        pending_si = false;
+        ledger.screen.charge(R::Work, width)?;
+        for offset in usize::from(merge)..width {
+            let byte = if offset < spec.len {
+                frame.physical(spec.start + offset)?.host
+            } else {
+                0
+            };
+            if offset + 1 == width && byte == 15 {
+                pending_si = true;
+            } else {
+                chain_byte(byte, &mut zeros, family, sink, ledger)?;
+            }
+        }
+    }
+    if pending_si {
+        chain_byte(15, &mut zeros, family, sink, ledger)?;
+    }
+    // ACS returns the last segment's full allocation, including the cells freed by its join (F6).
+    if final_join && !family.modified() {
+        put(sink, 0x40, ledger)?;
+        put(sink, 0x40, ledger)?;
+    }
+    Ok(())
+}
+
+fn field(
+    frame: &Frame,
+    fields: &[FrameField],
+    id: usize,
+    family: Family,
+    sink: &mut impl Sink,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    let spec = &fields[id].spec;
     if spec.continued != ContinuedSegment::None {
-        return Err(DisplayError::UnsupportedFeature(
-            UnsupportedFeature::FieldControl,
-        ));
+        if spec.continued != ContinuedSegment::First || spec.unicode.is_some() {
+            return Err(DisplayError::UnsupportedFeature(
+                UnsupportedFeature::FieldControl,
+            ));
+        }
+        base_address(frame, spec.start, family, sink, ledger)?;
+        return continued_plain(frame, fields, id, family, sink, ledger);
     }
     base_address(frame, spec.start, family, sink, ledger)?;
     if spec.unicode.is_some() {
@@ -335,7 +427,9 @@ fn walk(
         return Ok(());
     };
     ledger.screen.charge(R::Work, 1)?;
-    let mut selected = if !family.modified() || first.spec.ffw.modified() {
+    let mut selected = if super::continued::read_owner(first)
+        && (!family.modified() || first.spec.ffw.modified())
+    {
         Some(0)
     } else {
         None
@@ -344,7 +438,10 @@ fn walk(
     if selected.is_none() {
         for (id, entry) in fields.iter().enumerate() {
             ledger.screen.charge(R::Work, 1)?;
-            if entry.spec.start > previous && entry.spec.ffw.modified() {
+            if super::continued::read_owner(entry)
+                && entry.spec.start > previous
+                && (!family.modified() || entry.spec.ffw.modified())
+            {
                 selected = Some(id);
                 break;
             }
@@ -352,12 +449,15 @@ fn walk(
     }
     while let Some(id) = selected {
         let spec = &fields[id].spec;
-        field(frame, spec, family, sink, ledger)?;
+        field(frame, fields, id, family, sink, ledger)?;
         previous = spec.start;
         selected = None;
         for (id, entry) in fields.iter().enumerate() {
             ledger.screen.charge(R::Work, 1)?;
-            if entry.spec.start > previous && (!family.modified() || entry.spec.ffw.modified()) {
+            if super::continued::read_owner(entry)
+                && entry.spec.start > previous
+                && (!family.modified() || entry.spec.ffw.modified())
+            {
                 selected = Some(id);
                 break;
             }
@@ -1236,9 +1336,9 @@ mod boundary_tests {
             }
         }
     }
-    /// All/master=false is prefix-only; selected continued metadata stays an explicit unsupported boundary.
+    /// All/master=false is prefix-only; a Unicode continued declaration remains an explicit boundary.
     #[test]
-    fn empty_master_zero_unicode_and_unsupported_continued_do_not_invent_payload() {
+    fn empty_master_and_unicode_continued_do_not_invent_payload() {
         let mut s = state(37);
         s.frame.fields = vec![FrameField {
             order: 0,

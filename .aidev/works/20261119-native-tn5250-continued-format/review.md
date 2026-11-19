@@ -8,3 +8,10 @@ CHECK: ok
 FINDINGS: 0
 
 新規定義と再利用、独立欄が入る鎖、初期FFW・DBCS継承、WTDのsense、FormatTableの未完状態を独立点検した。
+
+### T2 R1
+
+CHECK: ok
+FINDINGS: 0
+
+通常とGUI混成の列、最初のSBA・区間幅・末尾NUL、DBCSの最終結合、WCCの子への消去とMDTを独立点検した。
