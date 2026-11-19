@@ -35,3 +35,8 @@
       依存: T6
       AC: AC1, AC2, AC3, AC4, AC5
       検証: 語送りと複合Unicodeのセッション編集・AID・READ・保存・復帰、LinuxとWindows、Node.js無し、能力申告の残条件
+- [x] T8: 継続欄に書かれた明示的なU+FFFFを保持する
+      対象: datastream/text.rsと公開表示・READ回帰試験
+      依存: T4, T6, T7
+      AC: AC3, AC4
+      検証: 原典の受信と返信、先頭と子の変更READ、保存・復帰、二列の完全な削除、既存フィラーの扱い

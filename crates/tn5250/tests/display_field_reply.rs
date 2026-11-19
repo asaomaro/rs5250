@@ -370,6 +370,46 @@ fn plain_continued_reply_requires_a_lossless_unicode_fallback() {
 }
 
 #[test]
+fn continued_unicode_keeps_an_explicit_host_ffff_through_restore_and_whole_editing() {
+    use ts5250_tn5250::datastream::input::{InputKey, InputOutcome};
+    let mut state = continued_unicode_fixture(true, true, 8);
+    write_member_unicode(&mut state, 5, 10, &[0x0041, 0xffff, 0x0042]);
+    write_member_unicode(&mut state, 8, 10, &[0x0043, 0xffff]);
+    let saved = state.apply_record(&record(2, &[4, 2])).unwrap();
+    let packets = replies(&saved.effects);
+    let saved_body = parse_record(&packets[0]).unwrap().data;
+    state.apply_record(&record(2, &[4, 0x40])).unwrap();
+    state.apply_record(&record(2, saved_body)).unwrap();
+    let read = state.apply_record(&record(2, &[4, 0x83])).unwrap();
+    let packets = replies(&read.effects);
+    assert_eq!(
+        &parse_record(&packets[0]).unwrap().data[3..],
+        &[
+            0x11, 5, 10, 0x10, 0, 12, 0, 0x41, 0xff, 0xff, 0, 0x42, 0, 0, 0, 0x43, 0xff, 0xff
+        ]
+    );
+    state.apply_record(&record(2, &[4, 0x11, 0, 8])).unwrap();
+    state
+        .input(InputAction::MoveTo { row: 7, column: 11 })
+        .unwrap();
+    assert_eq!(
+        state
+            .input(InputAction::Key(InputKey::Delete))
+            .unwrap()
+            .outcome,
+        InputOutcome::Accepted
+    );
+    let read = state.apply_record(&record(2, &[4, 0x83])).unwrap();
+    let packets = replies(&read.effects);
+    assert_eq!(
+        &parse_record(&packets[0]).unwrap().data[3..],
+        &[
+            0x11, 5, 10, 0x10, 0, 10, 0, 0x41, 0xff, 0xff, 0, 0x42, 0, 0, 0, 0x43
+        ]
+    );
+}
+
+#[test]
 fn continued_unicode_write_checks_declared_bounds_and_whole_glyphs() {
     let mut state = continued_unicode_fixture(true, false, 4);
     let first = write_member_unicode(&mut state, 8, 10, &[0x3042]);

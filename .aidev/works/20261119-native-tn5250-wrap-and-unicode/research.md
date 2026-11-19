@@ -24,6 +24,8 @@ IBM ACSの acshod2.jar からField5250、FFT5250、PS5250、DS5250とENPTUI5250�
 
 - F11. PS5250.reserveRoomForContField、deleteCharInContField、processBackspaceを確認した。継続の満杯挿入、補助平面文字へのDelete、物理アドレスが逆順の挿入を両寸法・別入口で18件ずつ再測定した。Unicode三連区間の満杯挿入はエラー18で内容を維持した。逆順では後続の2区間にそれぞれ一桁を送り、先頭のカーソルは挿入した文字の次へ進んだ。補助平面の削除では両入口・両CCSIDのUnicode三連区間で低位サロゲートだけが残り、末尾の文字も欠けた。削除候補は完全なサロゲート単位で扱う。Backspaceの前区間への移動は現在区間の登録開始位置で行い、前区間には有効末尾を使う（verification/acs-unicode-shifts.json）。
 
+- F12. 正式レビューR1の反例をACSの両寸法・両CCSIDで6件ずつ確認した。D9/54を受理し、U+FFFFの物理2桁を両方ともText planeに残した。Unicode頭の変更READはその値を除外し、頭の通常の文字だけ送った。EBCDIC頭では0x4040又は0xFEFEの代替を送った。明示U+FFFFを、内部で使う65535の埋めと同じ値として扱う実装は画面と返信の対応を失うため、受信時に意味のある値を区別する（verification/acs-unicode-reserved-values.json）。
+
 ## Rustの入口
 
 - datastream/field.rsのFCW、FrameField、datastream/saved.rsの固定長欄レコード。通常の画面・ホスト台帳・保存の所有関係を使う。

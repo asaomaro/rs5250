@@ -10,18 +10,26 @@ pub(super) fn display_char(decoded: u32) -> char {
 }
 
 /// Unicode units retain physical fallback and exact wire identity; public scalar grouping happens only during projection.
-pub(super) fn put_unicode_unit(
+fn put_unicode_unit(
     frame: &mut super::frame::Frame,
     ledger: &mut super::limits::Ledger,
     unit: u16,
     fallback: [u8; 2],
     ccsid: u32,
+    continued: bool,
 ) -> Result<(), super::error::DisplayError> {
     use super::{
         error::DisplayError,
         frame::{DbcsRole, PhysicalCell, Translated, UnicodeRole},
     };
     let width = super::unicode_width::count(unit);
+    // Roles can survive erasure. Explicit values that overlap internal fill codes
+    // need their own identity for editing, reply sizing and restoration (F7/F12).
+    let translated = match (continued, unit) {
+        (true, 0) => Translated::Scalar('\0'),
+        (true, 0xffff) => Translated::Scalar('\u{ffff}'),
+        _ => Translated::WireUnit(unit),
+    };
     let start = frame.controls.write_address;
     let end = start
         .checked_add(width)
@@ -52,7 +60,7 @@ pub(super) fn put_unicode_unit(
                 DbcsRole::Trail
             },
             unicode: Some(role),
-            translated: Translated::WireUnit(unit),
+            translated,
             marker: None,
             attribute: frame.cells[start + i].attribute,
             input_mdt: false,
@@ -351,19 +359,14 @@ pub(super) fn write_unicode(
     }
     for &pair in units {
         let unit = u16::from_be_bytes(pair);
-        let at = frame.controls.write_address;
         put_unicode_unit(
             frame,
             ledger,
             unit,
             super::text_tables::fallback(ccsid, unit)?,
             ccsid,
+            continued,
         )?;
-        if continued && unit == 0 {
-            // Erasure can retain a Unicode role on an empty cell. Keep the explicit NUL
-            // distinct in the value itself so READ and word wrap can recognize it after SAVE.
-            frame.cells[at].translated = super::frame::Translated::Scalar('\0');
-        }
     }
     // Even an empty Unicode write applies the PS modulo transition, including an EA-produced one-past-end SBA (F52).
     frame.controls.write_address %= frame.cells.len();

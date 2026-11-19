@@ -26,4 +26,8 @@ LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各619
 
 ## T7
 
-LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各620件、LinuxのClippyが通過した。公開TCPはUnicode継続欄の語送りで子へ移るカーソルを確認し、合成ホストとの全保存・消去・復帰後にNULを打鍵した。Enterの加工READとホストの生READで、頭のSBAと同じ長さのTD、空きの変換、明示NULをバイト単位で検証した。両OSでNode.jsのないPATHから再生プローブを起動し、保存・復帰後にUnicode子を打鍵し、DBCS文字を含むTDが一つ返ることを確認した（verification/t7-public-probe.json）。専用DSMとD9/70の残条件は正式検証の記録と移行台帳に残す。
+LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各620件、LinuxのClippyが通過した。公開TCPはUnicode継続欄の語送りで子へ移るカーソルを確認し、合成ホストとの全保存・消去・復帰後にNULを打鍵した。Enterの加工READとホストの生READで、両返信に共通する先頭のSBAとTDの長さ、空きの変換、明示NULをバイト単位で検証した。両OSでNode.jsのないPATHから再生プローブを起動し、保存・復帰後にUnicode子を打鍵し、全角Unicode文字を含むTDが一つ返ることを確認した（verification/t7-public-probe.json）。専用DSMとD9/70の残条件は正式検証の記録と移行台帳に残す。
+
+## T8
+
+LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各621件、LinuxのClippyが通過した。修正前は先頭と子のU+FFFFが変更READから欠落した。修正後は全体保存・消去・復帰後に両方返り、子の後半列を指定したDeleteでその文字だけが消えた。ACSの別入口・両寸法で各6件を確認した（verification/acs-unicode-reserved-values.json）。
