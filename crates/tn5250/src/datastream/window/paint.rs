@@ -31,7 +31,7 @@ pub(super) fn draw(
     let skipped = usize::from(window.pull_down);
     let origin = window.origin;
     let bottom = origin + (depth + 1) * pitch;
-    let border = window.border;
+    let border = window.visible_border();
     let checks = limits
         .screen
         .checked_product(R::Work, frame.windows.items.len(), 2)?;
@@ -65,10 +65,8 @@ pub(super) fn draw(
     painter.line(origin + pitch + 2, pitch, depth, border[9])?;
     painter.line(origin + pitch + width + 3, pitch, depth, border[0])?;
 
-    let non_display = matches!(border[0], 0x27 | 0x2f | 0x37 | 0x3f);
-    let visible = |index: usize| if non_display { 0x20 } else { border[index] };
     let corner = |index: usize, font: u16| {
-        let value = visible(index);
+        let value = border[index];
         if window.pull_down && value > 0xff {
             (value & 0xff) | font
         } else {
@@ -78,14 +76,14 @@ pub(super) fn draw(
     painter.cell(origin + 1, corner(1, 0x0800))?;
     if !window.pull_down {
         // The optional menu-bar line is owned by a later work (window D3).
-        painter.line(origin + 2, 1, width + 2, visible(2))?;
+        painter.line(origin + 2, 1, width + 2, border[2])?;
     }
     painter.cell(origin + width + 4, corner(3, 0x0700))?;
-    painter.line(origin + pitch + 1, pitch, depth, visible(4))?;
-    painter.line(origin + pitch + width + 4, pitch, depth, visible(5))?;
-    painter.cell(bottom + 1, visible(6))?;
-    painter.line(bottom + 2, 1, width + 2, visible(7))?;
-    painter.cell(bottom + width + 4, visible(8))?;
+    painter.line(origin + pitch + 1, pitch, depth, border[4])?;
+    painter.line(origin + pitch + width + 4, pitch, depth, border[5])?;
+    painter.cell(bottom + 1, border[6])?;
+    painter.line(bottom + 2, 1, width + 2, border[7])?;
+    painter.cell(bottom + width + 4, border[8])?;
     for label in [&definition.title, &definition.footer]
         .into_iter()
         .flatten()

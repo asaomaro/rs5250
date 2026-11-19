@@ -407,6 +407,49 @@ fn window_border_and_labels_reach_the_physical_and_masked_public_planes() {
 }
 
 #[test]
+fn hidden_border_glyphs_stay_private_after_network_save_and_restore() {
+    use crate::screen::model::PublicContent;
+
+    let limits = DisplayLimits::default();
+    for ccsid in [37, 939] {
+        for attr in [0x27, 0x2f, 0x37, 0x3f] {
+            let mut state = state(limits);
+            state.config.ccsid = ccsid;
+            let minor = [
+                13, 1, 0x80, 0, attr, 0xc1, 0xc2, 0xc3, 0xc4, 0xc5, 0xc6, 0xc7, 0xc8,
+            ];
+            let original = order(&mut state, 5, 10, 0x51, &[CREATE, &minor].concat());
+            let wanted = [u16::from(attr), 32, 32, 32, 32, 32, 32, 32, 32, 32];
+            let check = |view: &crate::screen::model::Screen| {
+                assert_eq!(
+                    view.windows()[0].border,
+                    wanted,
+                    "CCSID {ccsid}, attr {attr:#x}"
+                );
+                assert!(!format!("{:?}", view.windows()[0]).contains("193"));
+                let screen = view.snapshot(&limits.screen).unwrap();
+                assert_eq!(screen.windows()[0].border, wanted);
+                assert_eq!(screen.cells()[330].content, PublicContent::Attribute);
+            };
+            check(&original.screen);
+            assert_eq!(
+                state.frame.windows.items[0].border[1..9],
+                [193, 194, 195, 196, 197, 198, 199, 200]
+            );
+
+            let saved = save_response(&mut state, &[4, 2]);
+            execute(&mut state, &[4, 0x40]).unwrap();
+            let restored = execute(&mut state, &saved).unwrap();
+            check(&restored.screen);
+            assert_eq!(
+                state.frame.windows.items[0].border[1..9],
+                [193, 194, 195, 196, 197, 198, 199, 200]
+            );
+        }
+    }
+}
+
+#[test]
 fn window_painting_erases_only_grid_cells_in_its_flat_extent() {
     use crate::screen::grid::GridDirection;
     let limits = DisplayLimits::default();

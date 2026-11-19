@@ -1,6 +1,6 @@
 //! Window positions and labels are physical cell metadata. Text uses the screen's existing mask.
 
-use super::{error::ScreenError, geometry::Geometry};
+use super::{attributes::DisplayAttribute, error::ScreenError, geometry::Geometry};
 
 /// A label occupies a sequence of physical cells on the window's top or bottom edge.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -17,13 +17,27 @@ pub struct Window {
     pub depth: u8,
     pub cursor_restricted: bool,
     pub pull_down: bool,
-    /// Outer attribute, border glyphs in row order, and inner attribute.
+    /// Outer attribute, border glyphs in row order, and inner attribute. Non-display glyphs
+    /// are represented by EBCDIC spaces in a published screen.
     pub border: [u16; 10],
     pub title: Option<WindowLabel>,
     pub footer: Option<WindowLabel>,
 }
 
 impl Window {
+    /// Share the visibility rule between physical painting and the public window metadata.
+    pub(crate) fn visible_border(self) -> [u16; 10] {
+        let mut border = self.border;
+        if u8::try_from(border[0])
+            .ok()
+            .and_then(|raw| DisplayAttribute::new(raw).ok())
+            .is_some_and(DisplayAttribute::non_display)
+        {
+            border[1..9].fill(0x20);
+        }
+        border
+    }
+
     /// Include the surrounding attributes and frame in the flat, row-strided extent.
     pub fn last_cell(self, geometry: Geometry) -> Result<usize, ScreenError> {
         let last = (usize::from(self.depth) + 1)

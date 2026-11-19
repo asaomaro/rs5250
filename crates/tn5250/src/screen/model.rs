@@ -382,8 +382,19 @@ impl Screen {
     }
 
     /// The datastream producer validates the references before constructing the publication.
-    pub(crate) fn with_windows(mut self, windows: WindowSet) -> Self {
-        self.windows = windows;
+    pub(crate) fn with_windows(mut self, windows: &WindowSet) -> Self {
+        // Keep raw decorations in the display frame for network saves (window D3).
+        self.windows = WindowSet {
+            items: windows
+                .items
+                .iter()
+                .map(|window| Window {
+                    border: window.visible_border(),
+                    ..*window
+                })
+                .collect(),
+            active: windows.active,
+        };
         self
     }
     /// Expose checked physical dimensions without allowing mutation.

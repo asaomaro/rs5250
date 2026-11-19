@@ -249,6 +249,6 @@ pub(super) fn project(
         &mut ledger.screen,
         aux.hidden_ranges(frame, active_fields != frame.fields.len()),
     )
-    .map(|screen| screen.with_grid(grid.into()).with_windows(windows.clone()))
+    .map(|screen| screen.with_grid(grid.into()).with_windows(windows))
     .map_err(DisplayError::from)
 }

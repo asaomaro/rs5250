@@ -32,3 +32,8 @@
       依存: T5
       AC: AC1, AC2, AC3, AC4, AC5
       検証: WDSF→公開画面・入力→保存・復帰、先行効果と否定応答後の継続、Node.jsなし、旧実機と今回の合成の範囲
+- [x] T7: 非表示枠の公開値を秘匿し、保存用の元の値を維持する
+      対象: `screen/{model,window}.rs`、`datastream/{projection,window/paint,window_tests}.rs`
+      依存: T3, T5, T6
+      AC: AC2, AC4, AC5
+      検証: 四種の非表示属性、CCSID 37/939、公開窓・Debug・N5SF往復、通常枠の維持
