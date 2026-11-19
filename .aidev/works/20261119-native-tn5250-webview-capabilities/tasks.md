@@ -2,7 +2,7 @@
 
 各タスクでLinuxとWindowsネイティブの対象経路を実行し、独立点検とローカルコミットを済ませてから進む。ACSの再測定はresearch F1、ホストが機能を選ぶ契約はdesign D1・D4に基づく。
 
-- [ ] T1: 標準／拡張プロファイルをD9/70に結ぶ
+- [x] T1: 標準／拡張プロファイルをD9/70に結ぶ
       対象: crates/tn5250/src/datastream/query_reply.rs、session/config.rs、tests/session_query.rs
       AC: AC1, AC2
       検証: 標準と拡張の8構成ずつ、D9/72、端末型、構造化フィールド長、予約とHTML DDS

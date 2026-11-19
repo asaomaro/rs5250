@@ -40,15 +40,24 @@ pub const fn query_reply_gds_len(query: QueryKind) -> usize {
     GDS_HEADER_BYTES + INPUT_HEADER.len() + field_len
 }
 
+/// The caller selects which advertised feature group its presentation can operate.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum DisplayProfile {
+    #[default]
+    Standard,
+    Enhanced,
+}
+
 /// Display capabilities come from the same declaration and geometry as the display owner.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DisplayCapabilities {
     pub ccsid: u32,
     pub alternate: ScreenSize,
     pub unicode: bool,
+    pub profile: DisplayProfile,
 }
 
-/// Compose the observed D9/70 fields without advertising ENPTUI or HTML DDS.
+/// Compose the ACS D9/70 fields from the selected profile (webview-capabilities F1/F2).
 fn device_field(capabilities: DisplayCapabilities) -> [u8; DEVICE_FIELD_BYTES] {
     let mut field = [0; DEVICE_FIELD_BYTES];
     let dbcs = is_dbcs_ccsid(capabilities.ccsid);
@@ -72,6 +81,12 @@ fn device_field(capabilities: DisplayCapabilities) -> [u8; DEVICE_FIELD_BYTES] {
         ScreenSize::Size27x132 => 0x31,
     };
     field[49] = (if dbcs { 0x40 } else { 0 }) | u8::from(capabilities.unicode);
+    if capabilities.profile == DisplayProfile::Enhanced {
+        field[50..52].copy_from_slice(&[0x0f, 0xc8]);
+        if dbcs {
+            field[58..60].fill(1);
+        }
+    }
     field
 }
 

@@ -148,6 +148,7 @@ async fn read_only_nvt_startup_and_capability_then_render_use_one_connection() {
         ccsid: 37,
         alternate: ScreenSize::Size24x80,
         unicode: true,
+        profile: Default::default(),
     };
     assert_reply(
         &mut peer,

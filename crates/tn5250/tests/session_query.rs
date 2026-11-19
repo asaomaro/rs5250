@@ -5,7 +5,7 @@ use ts5250_tn5250::{
         effects::{Effect, QueryKind},
         error::{DisplayError, DisplayResource},
         limits::DisplayLimits,
-        query_reply::{DisplayCapabilities, query_reply},
+        query_reply::{DisplayCapabilities, DisplayProfile, query_reply},
     },
     protocol::gds::{self, RecordOptions},
     telnet::{engine::TelnetEngine, options::TelnetOptions},
@@ -23,7 +23,7 @@ fn decode_hex(value: &str) -> Vec<u8> {
 
 /// Synthetic ACS captures include the unescaped GDS envelope and the following IAC EOR.
 #[test]
-fn capabilities_match_24_acs_wire_vectors() {
+fn standard_device_and_independent_charset_match_acs_wire_vectors() {
     let vectors = include_str!("data/session-query-replies.txt");
     let telnet = TelnetEngine::new(
         TelnetOptions::new("IBM-3179-2".encode_utf16().collect()),
@@ -47,16 +47,26 @@ fn capabilities_match_24_acs_wire_vectors() {
             "4" => QueryKind::Unicode,
             _ => panic!("unknown capability fixture kind"),
         };
-        let gds = query_reply(
-            kind,
-            DisplayCapabilities {
-                ccsid: ccsid.parse().unwrap(),
-                alternate,
-                unicode: unicode.parse().unwrap(),
-            },
-        )
-        .unwrap();
-        assert_eq!(telnet.send_record(&gds).unwrap(), decode_hex(expected));
+        let capabilities = DisplayCapabilities {
+            ccsid: ccsid.parse().unwrap(),
+            alternate,
+            unicode: unicode.parse().unwrap(),
+            profile: DisplayProfile::Standard,
+        };
+        let expected = decode_hex(expected);
+        let standard = query_reply(kind, capabilities).unwrap();
+        assert_eq!(telnet.send_record(&standard).unwrap(), expected);
+        if kind != QueryKind::DeviceCapabilities {
+            let enhanced = query_reply(
+                kind,
+                DisplayCapabilities {
+                    profile: DisplayProfile::Enhanced,
+                    ..capabilities
+                },
+            )
+            .unwrap();
+            assert_eq!(telnet.send_record(&enhanced).unwrap(), expected);
+        }
     }
 }
 
@@ -132,10 +142,10 @@ fn negative_query_reply_obeys_the_display_limits() {
     assert_eq!(display.input_status(), before);
 }
 
-/// ACS couples ENPTUI features in these four bytes. The current profile still advertises
-/// the standard device while the remaining group members are tracked for implementation (D4/D5).
+/// ENPTUI opens several host features together. Compare the whole enhanced reply,
+/// including the independent Unicode and HTML DDS fields (webview-capabilities F1/F2).
 #[test]
-fn standard_capabilities_exclude_the_incomplete_enptui_groups() {
+fn enhanced_device_capabilities_match_acs_wire_vectors() {
     let fixtures = include_str!("data/session-query-enptui.txt");
     let telnet = TelnetEngine::new(
         TelnetOptions::new("IBM-3179-2".encode_utf16().collect()),
@@ -154,19 +164,19 @@ fn standard_capabilities_exclude_the_incomplete_enptui_groups() {
         };
         let ccsid = parts.next().unwrap().parse().unwrap();
         let unicode = parts.next().unwrap().parse().unwrap();
-        let mut enhanced = decode_hex(parts.next().unwrap());
+        let enhanced = decode_hex(parts.next().unwrap());
         assert!(parts.next().is_none());
         assert_eq!(&enhanced[FIRST..FIRST + 2], &[0x0f, 0xc8]);
         let ideographic = u8::from(ccsid == 939);
         assert_eq!(&enhanced[DBCS..DBCS + 2], &[ideographic; 2]);
-        enhanced[FIRST..FIRST + 2].fill(0);
-        enhanced[DBCS..DBCS + 2].fill(0);
+        assert_eq!(enhanced[13 + 65], 0);
         let native = query_reply(
             QueryKind::DeviceCapabilities,
             DisplayCapabilities {
                 ccsid,
                 alternate,
                 unicode,
+                profile: DisplayProfile::Enhanced,
             },
         )
         .unwrap();

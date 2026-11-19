@@ -4,7 +4,11 @@ use std::time::Duration;
 use super::auth::{Authentication, Challenge};
 use crate::{
     Utf16, WireLimits,
-    datastream::{DisplayConfig, limits::DisplayLimits, query_reply::DisplayCapabilities},
+    datastream::{
+        DisplayConfig,
+        limits::DisplayLimits,
+        query_reply::{DisplayCapabilities, DisplayProfile},
+    },
     telnet::{device_name::DeviceNameEnv, options::TelnetOptions},
     terminal_type::terminal_type_for,
 };
@@ -28,6 +32,7 @@ impl Default for HoldLimits {
 pub struct DisplayOptions {
     pub display: DisplayConfig,
     pub unicode: bool,
+    pub profile: DisplayProfile,
     pub device_name: Option<Utf16>,
     pub device_environment: DeviceNameEnv,
     pub keyboard: Option<Utf16>,
@@ -46,6 +51,7 @@ impl DisplayOptions {
         Self {
             display,
             unicode: true,
+            profile: DisplayProfile::Standard,
             device_name: None,
             device_environment: DeviceNameEnv::default(),
             keyboard: None,
@@ -72,6 +78,7 @@ impl DisplayOptions {
             ccsid: self.display.ccsid,
             alternate: self.display.alternate,
             unicode: self.unicode,
+            profile: self.profile,
         };
         let terminal = terminal_type_for(self.display.ccsid, self.display.alternate);
         let mut wire = TelnetOptions::new(terminal.encode_utf16().collect());
