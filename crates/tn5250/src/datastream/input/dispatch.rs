@@ -9,8 +9,8 @@ use super::super::{
     transaction::Transaction,
 };
 use super::{
-    InputAction as A, InputApplied, InputBlock, InputKey as K, InputOutcome, InputRejection, aid,
-    edit, gui, mouse, navigation,
+    InputAction as A, InputApplied, InputBlock, InputKey as K, InputOutcome, InputRejection,
+    PointerButton, PointerPhase, aid, edit, gui, mouse, navigation,
 };
 use crate::{
     aid_keys::AidKey,
@@ -252,6 +252,20 @@ impl DisplayState {
             .ledger
             .reserve(size_of::<InputApplied>() - size_of::<Applied>())?;
         let locked = trial.frame.controls.keyboard_locked;
+        let pointer_press = matches!(
+            action,
+            A::Pointer {
+                phase: PointerPhase::Press,
+                ..
+            }
+        );
+        let pointer_error = trial.frame.controls.error_mode
+            && matches!(action, A::Pointer { .. })
+            && !pointer_press;
+        let pointer_ack = pointer_error
+            && matches!(action,
+            A::Pointer { row, button: PointerButton::Left, phase: PointerPhase::Click, .. }
+                if row + 1 == trial.frame.controls.message_row);
         let allowed = matches!(
             action,
             A::Key(K::ToggleInsert) | A::Aid(AidKey::SysReq | AidKey::Attn)
@@ -263,6 +277,8 @@ impl DisplayState {
             && !arrow(action)
         {
             InputOutcome::Ignored(InputBlock::AwaitingHelp)
+        } else if pointer_error && !pointer_ack {
+            InputOutcome::Ignored(InputBlock::HostError)
         } else {
             if trial.frame.controls.error_help {
                 clear_error(&mut trial, &self.limits)?;
@@ -275,7 +291,7 @@ impl DisplayState {
             } else {
                 let error_help =
                     trial.frame.controls.error_mode && matches!(action, A::Aid(AidKey::Help));
-                if trial.frame.controls.error_mode {
+                if trial.frame.controls.error_mode && !pointer_press {
                     clear_error(&mut trial, &self.limits)?;
                 }
                 // Editing requires the translated current owner, not a second value cache or masked snapshot.
@@ -295,7 +311,10 @@ impl DisplayState {
                     .charge(ScreenResource::Work, trial.frame.fields.len())?;
                 let no_end = matches!(action, A::Key(K::End))
                     && trial.frame.fields.iter().all(|f| f.spec.ffw.bypass());
-                let (raw, mut processed) = if error_help {
+                let mut pointer_caret = None;
+                let (raw, mut processed) = if pointer_ack {
+                    (edit::Outcome::Accepted { completion: None }, false)
+                } else if error_help {
                     trial.frame.controls.error_help = true;
                     let body = trial.frame.controls.error_text.packed();
                     aid::header(&mut trial, 1, &body, &self.limits)?;
@@ -329,7 +348,16 @@ impl DisplayState {
                             true,
                         ),
                         A::Pointer { .. } => {
-                            mouse::dispatch(&mut trial, action, self.config, &self.limits)?
+                            let (outcome, processed, caret) =
+                                mouse::dispatch(&mut trial, action, self.config, &self.limits)?;
+                            pointer_caret = caret;
+                            if pointer_press
+                                && trial.frame.controls.error_mode
+                                && matches!(outcome, edit::Outcome::HostAid(_))
+                            {
+                                clear_error(&mut trial, &self.limits)?;
+                            }
+                            (outcome, processed)
                         }
                         A::Choose { .. }
                         | A::SelectionScroll { .. }
@@ -510,6 +538,11 @@ impl DisplayState {
                 }
                 if !matches!(action, A::Character(_)) {
                     trial.frame.controls.field_exited = false;
+                }
+                if matches!(outcome, InputOutcome::Accepted)
+                    && let Some(caret) = pointer_caret
+                {
+                    trial.frame.controls.cursor = caret;
                 }
                 footer(&mut trial, action, processed)?;
                 if matches!(outcome, InputOutcome::Accepted) {

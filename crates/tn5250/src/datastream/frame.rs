@@ -74,6 +74,7 @@ pub(super) struct FrameField {
     pub(super) exit_ready: bool,
     /// The head's FCW 0x8680 governs all members, while a standalone field must cross a row (wrap-and-unicode F1).
     pub(super) word_wrap: bool,
+    pub(super) pointer_aid: Option<std::num::NonZeroU8>,
 }
 /// Only controls currently implemented by WTD/orders are retained; complete keyboard handling is separate.
 #[derive(Debug, Clone, Copy)]

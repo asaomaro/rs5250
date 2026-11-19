@@ -7,3 +7,7 @@ LinuxとWindowsネイティブでTN5250 client・printerの全ターゲット各
 ## T2
 
 LinuxとWindowsネイティブでTN5250 client・printerの全ターゲット各628件、LinuxのClippyが通過した。追加4件で、ボタン・Shift、0x00の単発・二段階AID、加工・生・全欄・座標のみのREAD、待機READの第一位置、マーカーとホスト罫線、右端の両形状を確認した。実装前は公開二段階と単発に効果が出ず、R1の修正前は非最終行の右端で右辺の回帰が失敗した。F10のACSは両入口で次の行頭を更新した。Rustは元の行の右辺に枠を閉じ、返信の位置を保持する。
+
+## T3
+
+LinuxとWindowsネイティブでTN5250 client・printerの全ターゲット各633件、LinuxのClippyが通過した。追加5件で、GUIの優先順、FCW 0x8A、Shift、メッセージ行のエラー解除、必須埋めと窓をまたぐ絶対クリック、プルダウン解除、自動AID送信後のカーソル復帰を確認した。実装前はバーと選択欄よりD9/55が先に動き、FCW 0x8AはUnsupportedFeature、エラー行以外も入力が受理された。F11のACS追加12件で窓の絶対クリックと選択欄のAIDを照合した。

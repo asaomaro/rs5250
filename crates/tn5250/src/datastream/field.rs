@@ -36,6 +36,7 @@ pub(super) fn start_field(
     let mut self_check = None;
     let mut continuation = None;
     let mut word_wrap = false;
+    let mut pointer_aid = None;
     if reader.peek(ledger)? >= 0x40 {
         ffw = reader.word(ledger)?;
         let mut count = 0;
@@ -69,6 +70,12 @@ pub(super) fn start_field(
                         Progression::Sequential
                     } else {
                         Progression::To(usize::from(low))
+                    }
+                }
+                // Zero is an unused FCW and does not erase an earlier nonzero byte (programmable-mouse F8).
+                0x8a => {
+                    if let Some(aid) = std::num::NonZeroU8::new(low) {
+                        pointer_aid = Some(aid);
                     }
                 }
                 0x90 => ccsid_value = (ccsid_value & 255) | (u16::from(low) << 8),
@@ -235,6 +242,7 @@ pub(super) fn start_field(
             either_active,
             exit_ready: false,
             word_wrap,
+            pointer_aid,
         });
         frame.fields = fields.into_boxed_slice();
         if spec.progress != Progression::None {
@@ -531,6 +539,7 @@ mod restore_tests {
             either_active: false,
             exit_ready: false,
             word_wrap: false,
+            pointer_aid: None,
         }]
         .into_boxed_slice();
         state.frame.cells[9].input_mdt = true;
@@ -562,6 +571,7 @@ mod restore_tests {
                 either_active: false,
                 exit_ready: false,
                 word_wrap: false,
+                pointer_aid: None,
             }];
             if flag {
                 state.frame.cells[16].field_attribute = true;
@@ -572,6 +582,7 @@ mod restore_tests {
                     either_active: false,
                     exit_ready: false,
                     word_wrap: false,
+                    pointer_aid: None,
                 });
             }
             state.frame.fields = fields.into_boxed_slice();
@@ -607,6 +618,7 @@ mod restore_tests {
             either_active: false,
             exit_ready: false,
             word_wrap: false,
+            pointer_aid: None,
         }]
         .into_boxed_slice();
         let mut l = Ledger::new(limits, 0).unwrap();

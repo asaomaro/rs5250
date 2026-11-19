@@ -1,10 +1,15 @@
 //! Pointer events map to the host's closed IDs inside the current display transaction.
 
-use super::{InputAction, PointerButton, PointerPhase, edit::Outcome, navigation};
+use super::{
+    InputAction, PointerButton, PointerPhase,
+    edit::{self, Outcome},
+    gui, navigation,
+};
 use crate::datastream::{
     DisplayConfig, error::DisplayError, limits::DisplayLimits, mouse::Pair, reply::ReplyAid,
     transaction::Transaction,
 };
+use crate::screen::error::ScreenResource as R;
 
 fn event_id(button: PointerButton, phase: PointerPhase, shifted: bool) -> usize {
     let base = match button {
@@ -26,7 +31,7 @@ pub(super) fn dispatch(
     action: InputAction,
     config: DisplayConfig,
     limits: &DisplayLimits,
-) -> Result<(Outcome, bool), DisplayError> {
+) -> Result<(Outcome, bool, Option<usize>), DisplayError> {
     let InputAction::Pointer {
         row,
         column,
@@ -37,9 +42,38 @@ pub(super) fn dispatch(
     else {
         return Err(DisplayError::InvalidFrame);
     };
-    let idle = (Outcome::Accepted { completion: None }, false);
+    let idle = (Outcome::Accepted { completion: None }, false, None);
+    let at = trial.frame.geometry.position(row, column)?;
+    let plain_left = button == PointerButton::Left && !shifted;
+    let plain_click = plain_left && phase == PointerPhase::Click;
     if trial.aux.sysreq.is_some() {
-        return Ok(idle);
+        return if plain_click {
+            finish_click(trial, at, None, config, limits)
+        } else {
+            Ok(idle)
+        };
+    }
+    if plain_left
+        && phase != PointerPhase::DoubleClick
+        && let Some(hit) = gui::pointer_target(
+            &trial.frame,
+            at,
+            phase == PointerPhase::Press,
+            &mut trial.ledger,
+        )?
+    {
+        if phase == PointerPhase::Press {
+            return Ok(idle);
+        }
+        let (outcome, caret) = gui::pointer_click(trial, hit, at, config, limits)?;
+        return Ok((outcome, true, caret));
+    }
+    if plain_click
+        && has_gui(trial)?
+        && let Some((field, _)) = edit::field_at(&trial.frame, at, &mut trial.ledger)?
+        && let Some(code) = trial.frame.fields[field].pointer_aid
+    {
+        return finish_click(trial, at, Some(code.get()), config, limits);
     }
     let id = event_id(button, phase, shifted);
     let current = trial.frame.mouse.pair;
@@ -49,21 +83,20 @@ pub(super) fn dispatch(
         None => trial.frame.mouse.definitions[id],
     };
     let Some(definition) = definition else {
-        return Ok(idle);
+        return if plain_click {
+            let cancel = gui::pointer_cancel_aid(&trial.frame, &mut trial.ledger)?;
+            finish_click(trial, at, cancel, config, limits)
+        } else {
+            Ok(idle)
+        };
     };
     let previous_cursor = trial.frame.controls.cursor;
     let position = if phase == PointerPhase::Press {
-        trial.frame.geometry.position(row, column)?
+        at
     } else {
-        let moved = navigation::key(
-            &mut trial.frame,
-            navigation::Key::MoveTo { row, col: column },
-            config.ccsid,
-            limits,
-            &mut trial.ledger,
-        )?;
+        let moved = move_click(trial, at, config, limits)?;
         if !matches!(moved, Outcome::Accepted { .. }) {
-            return Ok((moved, false));
+            return Ok((moved, false, None));
         }
         trial.frame.controls.cursor
     };
@@ -80,6 +113,7 @@ pub(super) fn dispatch(
         return Ok((
             Outcome::Accepted { completion: None },
             phase != PointerPhase::Press,
+            None,
         ));
     }
 
@@ -99,5 +133,48 @@ pub(super) fn dispatch(
             first,
         }),
         true,
+        None,
     ))
+}
+
+fn has_gui(trial: &mut Transaction) -> Result<bool, DisplayError> {
+    trial
+        .ledger
+        .screen
+        .charge(R::Work, trial.frame.selections.fields.len())?;
+    Ok(!trial.frame.windows.items.is_empty()
+        || !trial.frame.selections.scrollbars.is_empty()
+        || trial.frame.selections.fields.iter().any(|field| field.live))
+}
+
+/// The absolute click path and MoveTo share departure checks and wide-cell correction.
+pub(super) fn move_click(
+    trial: &mut Transaction,
+    at: usize,
+    config: DisplayConfig,
+    limits: &DisplayLimits,
+) -> Result<Outcome, DisplayError> {
+    let (row, col) = trial.frame.geometry.row_col(at)?;
+    navigation::key(
+        &mut trial.frame,
+        navigation::Key::MoveTo { row, col },
+        config.ccsid,
+        limits,
+        &mut trial.ledger,
+    )
+}
+
+fn finish_click(
+    trial: &mut Transaction,
+    at: usize,
+    aid: Option<u8>,
+    config: DisplayConfig,
+    limits: &DisplayLimits,
+) -> Result<(Outcome, bool, Option<usize>), DisplayError> {
+    let mut moved = move_click(trial, at, config, limits)?;
+    let processed = matches!(moved, Outcome::Accepted { .. });
+    if processed && let Some(code) = aid {
+        moved = Outcome::HostAid(ReplyAid::Key(code));
+    }
+    Ok((moved, processed, None))
 }

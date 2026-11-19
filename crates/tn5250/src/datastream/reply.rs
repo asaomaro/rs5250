@@ -930,6 +930,7 @@ mod tests {
                     either_active: false,
                     exit_ready: variant == 1,
                     word_wrap: false,
+                    pointer_aid: None,
                 },
                 FrameField {
                     order: 0,
@@ -937,6 +938,7 @@ mod tests {
                     either_active: false,
                     exit_ready: false,
                     word_wrap: false,
+                    pointer_aid: None,
                 },
             ];
             s.frame.fields = fields.into_boxed_slice();
@@ -999,6 +1001,7 @@ mod tests {
                     either_active: false,
                     exit_ready: false,
                     word_wrap: false,
+                    pointer_aid: None,
                 }]
                 .into_boxed_slice();
                 let mut l = Ledger::new(s.limits, 0).unwrap();
@@ -1035,6 +1038,7 @@ mod tests {
             either_active: false,
             exit_ready: false,
             word_wrap: false,
+            pointer_aid: None,
         }]
         .into_boxed_slice();
         s.frame.cells[2].translated = Translated::Scalar('𠀋');
@@ -1168,6 +1172,7 @@ mod boundary_tests {
                     either_active: false,
                     exit_ready: false,
                     word_wrap: false,
+                    pointer_aid: None,
                 })
                 .collect();
             s.frame.fields = fields.into_boxed_slice();
@@ -1215,6 +1220,7 @@ mod boundary_tests {
                 either_active: false,
                 exit_ready: true,
                 word_wrap: false,
+                pointer_aid: None,
             }]
             .into_boxed_slice();
             for (i, v) in host.iter().enumerate() {
@@ -1349,6 +1355,7 @@ mod boundary_tests {
                     either_active: false,
                     exit_ready: false,
                     word_wrap: false,
+                    pointer_aid: None,
                 })
                 .collect::<Vec<_>>()
                 .into_boxed_slice();
@@ -1395,6 +1402,7 @@ mod boundary_tests {
             either_active: false,
             exit_ready: false,
             word_wrap: false,
+            pointer_aid: None,
         }]
         .into_boxed_slice();
         for master in [false, true] {

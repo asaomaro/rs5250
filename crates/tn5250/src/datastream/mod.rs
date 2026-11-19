@@ -296,6 +296,7 @@ mod tests {
             either_active: false,
             exit_ready: false,
             word_wrap: false,
+            pointer_aid: None,
             spec: FieldSpec {
                 start: 0,
                 len: 1,

@@ -205,6 +205,7 @@ mod tests {
             either_active: false,
             exit_ready: false,
             word_wrap: false,
+            pointer_aid: None,
         }
     }
     /// Preparation is allocation-free for Unicode and wide plain, while narrow plain reserves codec temporary ownership.

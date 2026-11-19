@@ -10,7 +10,7 @@
       依存: T1
       AC: AC2, AC3, AC4
       検証: ボタンとShift、無定義、座標、単発と二段階、位置とマーカー、有効なREADの各本文・prefix、コード0
-- [ ] T3: FCW 0x8Aを受理し、既存のGUI・ポインター欄とエラー状態に結線する
+- [x] T3: FCW 0x8Aを受理し、既存のGUI・ポインター欄とエラー状態に結線する
       対象: datastream/field.rs、input/gui.rs、navigation.rs、dispatch.rs
       依存: T1, T2
       AC: AC1, AC2, AC3, AC4

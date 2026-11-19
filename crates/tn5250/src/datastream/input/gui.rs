@@ -1,7 +1,8 @@
 //! Selection input visits the committed physical layout and uses the same edit and AID candidate.
 
 use super::{
-    ChoiceAction, InputAction as A, InputKey as K, ScrollbarTarget, edit::Outcome, navigation,
+    ChoiceAction, InputAction as A, InputKey as K, ScrollbarTarget, edit::Outcome, mouse,
+    navigation,
 };
 use crate::{
     aid_keys::AidKey,
@@ -9,7 +10,7 @@ use crate::{
         DisplayConfig,
         error::DisplayError,
         frame::Frame,
-        limits::Ledger,
+        limits::{DisplayLimits, Ledger},
         reply::ReplyAid,
         scrollbar,
         selection::{ChoiceKeys, SelectionField, command_keys, paint::redraw_scrollbar, redraw},
@@ -128,6 +129,116 @@ fn focus_at(
         }
     }
     Ok(None)
+}
+
+pub(super) enum PointerTarget {
+    Bar(ScrollbarTarget, usize),
+    Choice(usize),
+    ScrollbarBorder,
+}
+
+/// The unshifted left button resolves its existing controls before a programmed definition (programmable-mouse F5).
+pub(super) fn pointer_target(
+    frame: &Frame,
+    at: usize,
+    press: bool,
+    ledger: &mut Ledger,
+) -> Result<Option<PointerTarget>, DisplayError> {
+    let pitch = frame.geometry.cols();
+    for (index, entry) in frame.selections.scrollbars.iter().enumerate() {
+        ledger.screen.charge(R::Work, 1)?;
+        if let Some(offset) = scrollbar::click_offset(entry.view, at, pitch) {
+            return Ok(Some(PointerTarget::Bar(
+                ScrollbarTarget::Standalone(index),
+                offset,
+            )));
+        }
+        if press && scrollbar::covers(entry.view, frame.geometry, at) {
+            return Ok(Some(PointerTarget::ScrollbarBorder));
+        }
+    }
+    let mut visible = 0;
+    for (index, field) in frame.selections.fields.iter().enumerate() {
+        ledger.screen.charge(R::Work, 1)?;
+        if !field.live {
+            continue;
+        }
+        if let Some(bar) = field.registered_scrollbar()
+            && let Some(offset) = scrollbar::click_offset(scrollbar::attached_view(bar), at, pitch)
+        {
+            return Ok(Some(PointerTarget::Bar(
+                ScrollbarTarget::Attached(visible),
+                offset,
+            )));
+        }
+        let (first, last) = field.bounds();
+        if (first..=last).contains(&at) && (first % pitch..=last % pitch).contains(&(at % pitch)) {
+            return Ok(Some(PointerTarget::Choice(index)));
+        }
+        visible += 1;
+    }
+    Ok(None)
+}
+
+/// Selection clicks share the space action. A no-move flag restores the caret after any immediate AID.
+pub(super) fn pointer_click(
+    trial: &mut Transaction,
+    target: PointerTarget,
+    at: usize,
+    config: DisplayConfig,
+    limits: &DisplayLimits,
+) -> Result<(Outcome, Option<usize>), DisplayError> {
+    let field = match target {
+        PointerTarget::Bar(ScrollbarTarget::Standalone(index), offset) => {
+            return Ok((click_bar(trial, index, offset)?, None));
+        }
+        PointerTarget::Bar(ScrollbarTarget::Attached(index), offset) => {
+            let previous = trial.frame.controls.cursor;
+            let moved = mouse::move_click(trial, at, config, limits)?;
+            if !matches!(moved, Outcome::Accepted { .. }) {
+                return Ok((moved, None));
+            }
+            trial.frame.controls.cursor = previous;
+            return Ok((spin(trial, index, offset)?, None));
+        }
+        PointerTarget::Choice(field) => field,
+        PointerTarget::ScrollbarBorder => return Ok((ACCEPTED, None)),
+    };
+    let previous = trial.frame.controls.cursor;
+    let moved = mouse::move_click(trial, at, config, limits)?;
+    if !matches!(moved, Outcome::Accepted { .. }) {
+        return Ok((moved, None));
+    }
+    let Some(focus) = focus_at(&trial.frame, trial.frame.controls.cursor, &mut trial.ledger)?
+        .filter(|focus| focus.field == field)
+    else {
+        trial.frame.controls.cursor = previous;
+        return Ok((
+            Outcome::Operator {
+                code: 132,
+                cursor: None,
+            },
+            None,
+        ));
+    };
+    let slot = choice_at(&trial.frame, focus)?;
+    let keep = trial.frame.selections.fields[field].operands[1] & 2 != 0;
+    let result = dispatch(trial, A::Character(' '), config)?.ok_or(DisplayError::InvalidFrame)?;
+    let final_pos = if keep { previous } else { slot.text_start };
+    Ok((result, Some(final_pos)))
+}
+
+/// Cancel AID is owned by the focused pull-down selection, and a click on a control is handled before this fallback.
+pub(super) fn pointer_cancel_aid(
+    frame: &Frame,
+    ledger: &mut Ledger,
+) -> Result<Option<u8>, DisplayError> {
+    let Some(focus) = focus_at(frame, frame.controls.cursor, ledger)? else {
+        return Ok(None);
+    };
+    let owner = &frame.selections.fields[focus.field];
+    let code = owner.operands[15];
+    Ok((matches!(owner.operands[3], 0x31 | 0x32 | 0x51) && code != 0).then_some(code))
 }
 
 pub(super) fn refresh_focus(trial: &mut Transaction, ccsid: u32) -> Result<(), DisplayError> {

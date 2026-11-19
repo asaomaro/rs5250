@@ -1124,3 +1124,267 @@ fn programmable_mouse_preserves_prefix_only_and_deferred_first_position() {
         }
     }
 }
+
+fn mouse_gui_field(state: &mut DisplayState, kind: u8, row: u8, column: u8, data: &[u8]) {
+    let mut body = vec![4, 0x11, 0, 8, 0x11, row, column, 0x15];
+    body.extend(u16::try_from(4 + data.len()).unwrap().to_be_bytes());
+    body.extend([0xd9, kind]);
+    body.extend(data);
+    let applied = state.apply_record(&record(2, &body)).unwrap();
+    assert!(applied.effects.is_empty());
+}
+
+const MOUSE_CHOICE: [u8; 24] = [
+    0, 0, 0, 0x11, 0, 0, 0, 0, 0, 5, 1, 1, 0, 0, 0, 0, 8, 0x10, 0, 0, 0x80, 0xc1, 0xc2, 0xc3,
+];
+
+#[test]
+fn programmable_mouse_prioritizes_gui_controls_only_on_plain_left_input() {
+    let mut state = with_programmed_mouse(
+        &[0x40, 1, 0, 0x31, 0x40, 2, 0, 0x31, 0x40, 11, 0, 0x31],
+        0x52,
+    );
+    mouse_gui_field(&mut state, 0x50, 5, 10, &MOUSE_CHOICE);
+    let press = state
+        .input(programmed_pointer(
+            4,
+            9,
+            PointerButton::Left,
+            PointerPhase::Press,
+            false,
+        ))
+        .unwrap();
+    assert!(press.applied.effects.is_empty());
+    let pressed = state
+        .input(programmed_pointer(
+            4,
+            9,
+            PointerButton::Left,
+            PointerPhase::Click,
+            false,
+        ))
+        .unwrap();
+    assert!(pressed.applied.effects.is_empty());
+    assert!(pressed.applied.screen.selections()[0].choices[0].selected);
+    let shifted = state
+        .input(programmed_pointer(
+            4,
+            9,
+            PointerButton::Left,
+            PointerPhase::Click,
+            true,
+        ))
+        .unwrap();
+    assert_eq!(
+        parse_record(&replies(&shifted.applied.effects)[0])
+            .unwrap()
+            .data[2],
+        0x31
+    );
+
+    let mut state = with_programmed_mouse(&[0x40, 2, 0, 0x31], 0x52);
+    mouse_gui_field(
+        &mut state,
+        0x53,
+        5,
+        10,
+        &[0x80, 0, 0, 0, 1, 0x2c, 0, 0, 0, 0x64, 8],
+    );
+    let clicked = state
+        .input(programmed_pointer(
+            4,
+            10,
+            PointerButton::Left,
+            PointerPhase::Click,
+            false,
+        ))
+        .unwrap();
+    assert_eq!(
+        parse_record(&replies(&clicked.applied.effects)[0])
+            .unwrap()
+            .data[2],
+        0xd9
+    );
+}
+
+#[test]
+fn programmable_mouse_pointer_field_precedence_depends_on_gui_context() {
+    for (gui, control, shifted, expected) in [
+        (true, 0x32, false, 0x32),
+        (false, 0x32, false, 0x31),
+        (true, 0, false, 0x31),
+        (true, 0x32, true, 0x31),
+    ] {
+        let mut state = with_programmed_mouse(&[0x40, 2, 0, 0x31, 0x40, 11, 0, 0x31], 0x52);
+        if gui {
+            mouse_gui_field(&mut state, 0x50, 3, 40, &MOUSE_CHOICE);
+        }
+        let setup = state
+            .apply_record(&record(
+                2,
+                &[
+                    4, 0x11, 0, 8, 0x11, 5, 9, 0x1d, 0x40, 0, 0x8a, control, 0x20, 0, 5, 0xc4,
+                    0xc5, 4, 0x52, 0, 8,
+                ],
+            ))
+            .unwrap();
+        assert!(!setup.status.locked);
+        let clicked = state
+            .input(programmed_pointer(
+                4,
+                9,
+                PointerButton::Left,
+                PointerPhase::Click,
+                shifted,
+            ))
+            .unwrap();
+        let packets = replies(&clicked.applied.effects);
+        assert_eq!(
+            &parse_record(&packets[0]).unwrap().data[..3],
+            &[5, 10, expected]
+        );
+    }
+}
+
+#[test]
+fn programmable_mouse_click_acknowledges_errors_only_on_the_message_line() {
+    use ts5250_tn5250::datastream::input::{InputBlock, InputOutcome};
+    let mut state = with_programmed_mouse(&[0x40, 5, 0, 0x31, 0x40, 11, 0, 0x31], 0x52);
+    state.apply_record(&record(2, &[4, 0x21, 0xf0])).unwrap();
+    for (row, button) in [(23, PointerButton::Right), (22, PointerButton::Left)] {
+        let ignored = state
+            .input(programmed_pointer(
+                row,
+                3,
+                button,
+                PointerPhase::Click,
+                true,
+            ))
+            .unwrap();
+        assert_eq!(
+            ignored.outcome,
+            InputOutcome::Ignored(InputBlock::HostError)
+        );
+        assert!(ignored.applied.effects.is_empty());
+    }
+    let acknowledged = state
+        .input(programmed_pointer(
+            23,
+            3,
+            PointerButton::Left,
+            PointerPhase::Click,
+            true,
+        ))
+        .unwrap();
+    assert_eq!(acknowledged.outcome, InputOutcome::Accepted);
+    assert!(matches!(
+        &*acknowledged.applied.effects,
+        [Effect::ErrorMessage(false)]
+    ));
+}
+
+#[test]
+fn programmable_mouse_uses_pull_down_cancel_and_selection_auto_aids() {
+    let mut state = with_programmed_mouse(&[], 0x52);
+    let mut pull_down = MOUSE_CHOICE;
+    pull_down[3] = 0x31;
+    pull_down[15] = 0x32;
+    mouse_gui_field(&mut state, 0x50, 5, 10, &pull_down);
+    state
+        .input(InputAction::MoveTo { row: 4, column: 10 })
+        .unwrap();
+    let cancelled = state
+        .input(programmed_pointer(
+            7,
+            9,
+            PointerButton::Left,
+            PointerPhase::Click,
+            false,
+        ))
+        .unwrap();
+    let packets = replies(&cancelled.applied.effects);
+    assert_eq!(
+        &parse_record(&packets[0]).unwrap().data[..3],
+        &[8, 10, 0x32]
+    );
+
+    let mut state = with_programmed_mouse(&[], 0x52);
+    let mut auto = MOUSE_CHOICE[..16].to_vec();
+    auto[0] = 4;
+    auto[1] = 2;
+    auto.extend([9, 0x10, 4, 0, 0x80, 0x32, 0xc1, 0xc2, 0xc3]);
+    mouse_gui_field(&mut state, 0x50, 5, 10, &auto);
+    let previous = state.input_status().cursor;
+    let selected = state
+        .input(programmed_pointer(
+            4,
+            9,
+            PointerButton::Left,
+            PointerPhase::Click,
+            false,
+        ))
+        .unwrap();
+    let packets = replies(&selected.applied.effects);
+    let body = parse_record(&packets[0]).unwrap().data;
+    assert_eq!(&body[..3], &[5, 10, 0x32]);
+    assert!(body.ends_with(&[0x11, 5, 11, 0, 0x20]));
+    assert_eq!(selected.applied.status.cursor, previous);
+    assert!(!selected.applied.screen.selections()[0].choices[0].selected);
+}
+
+#[test]
+fn programmable_mouse_click_respects_field_departure_and_uses_absolute_window_movement() {
+    use ts5250_tn5250::datastream::input::{InputOutcome, InputRejection};
+    let mut state = with_programmed_mouse(&[0x40, 2, 0, 0x31], 0x52);
+    state
+        .apply_record(&record(
+            2,
+            &[
+                4, 0x11, 0, 8, 0x11, 1, 2, 0x1d, 0x48, 7, 0x20, 0, 4, 0xc1, 0, 0xc2, 0, 4, 0x52, 0,
+                8,
+            ],
+        ))
+        .unwrap();
+    state
+        .input(InputAction::MoveTo { row: 0, column: 2 })
+        .unwrap();
+    let blocked = state
+        .input(programmed_pointer(
+            4,
+            9,
+            PointerButton::Left,
+            PointerPhase::Click,
+            false,
+        ))
+        .unwrap();
+    assert_eq!(
+        blocked.outcome,
+        InputOutcome::Rejected(InputRejection::Operator(20))
+    );
+    assert_eq!(blocked.applied.status.cursor, 2);
+    assert!(!blocked.applied.status.locked);
+
+    let mut state = with_programmed_mouse(&[], 0x52);
+    mouse_gui_field(
+        &mut state,
+        0x51,
+        2,
+        32,
+        &[0x80, 0, 0, 11, 8, 8, 16, 0x80, 0, 0, 0, 0xe6, 0xc9],
+    );
+    state
+        .input(InputAction::MoveTo { row: 2, column: 35 })
+        .unwrap();
+    let moved = state
+        .input(programmed_pointer(
+            4,
+            9,
+            PointerButton::Left,
+            PointerPhase::Click,
+            false,
+        ))
+        .unwrap();
+    assert_eq!(moved.outcome, InputOutcome::Accepted);
+    assert_eq!(moved.applied.status.cursor, 4 * 80 + 9);
+    assert!(moved.applied.effects.is_empty());
+}

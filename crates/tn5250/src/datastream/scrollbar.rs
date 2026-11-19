@@ -225,7 +225,7 @@ pub(super) fn define(
     Ok(None)
 }
 
-fn covers(bar: ScreenScrollbar, geometry: Geometry, at: usize) -> bool {
+pub(in crate::datastream) fn covers(bar: ScreenScrollbar, geometry: Geometry, at: usize) -> bool {
     let pitch = geometry.cols();
     let column = bar.origin % pitch;
     let width = match bar.axis {
@@ -329,6 +329,20 @@ pub(in crate::datastream) fn click_cell(
         }
         _ => None,
     }
+}
+
+/// Reverse the painted click coordinate so horizontal borders and wrapped cells retain the same hit rules.
+pub(in crate::datastream) fn click_offset(
+    bar: ScreenScrollbar,
+    at: usize,
+    pitch: usize,
+) -> Option<usize> {
+    let delta = at.checked_sub(bar.origin)?;
+    let offset = match bar.axis {
+        ScrollbarAxis::Vertical => delta / pitch,
+        ScrollbarAxis::Horizontal => delta,
+    };
+    (click_cell(bar, offset, pitch) == Some(at)).then_some(offset)
 }
 
 pub(in crate::datastream) struct ScrollStep {

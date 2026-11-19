@@ -97,6 +97,7 @@ pub(super) fn open(trial: &mut Transaction, limits: &DisplayLimits) -> Result<()
         either_active: false,
         exit_ready: false,
         word_wrap: false,
+        pointer_aid: None,
     }]
     .into_boxed_slice();
     trial.frame.navigation = NavigationState::default();
