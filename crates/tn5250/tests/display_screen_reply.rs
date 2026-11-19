@@ -234,3 +234,200 @@ fn hidden_field_wire_reply_is_owned_and_debug_stays_redacted() {
     assert!(!debug.contains("ABCD"));
     assert!(!debug.contains("193, 194, 195, 196"));
 }
+
+fn print_row(body: &[u8], target: u8) -> (&[u8], &[u8]) {
+    let mut at = 5;
+    loop {
+        let [row, total_hi, total_lo, grid_hi, grid_lo] =
+            <[u8; 5]>::try_from(&body[at..at + 5]).unwrap();
+        let length = usize::from(u16::from_be_bytes([total_hi, total_lo]));
+        let grid = usize::from(u16::from_be_bytes([grid_hi, grid_lo]));
+        let payload = &body[at + 5..at + 5 + length];
+        if row == target {
+            return payload.split_at(grid);
+        }
+        assert!(row < target);
+        at += 5 + length;
+    }
+}
+
+#[test]
+fn print_reads_include_the_pointer_marker_in_both_screen_sizes() {
+    use ts5250_tn5250::datastream::input::{InputAction, PointerButton, PointerPhase};
+
+    for alternate in [false, true] {
+        let mut s = state(alternate);
+        s.apply_record(&record(
+            2,
+            &[
+                4, 0x11, 0, 8, 0x15, 0, 11, 0xd9, 0x55, 0, 0, 0, 0xd0, 1, 5, 0x31,
+            ],
+        ))
+        .unwrap();
+        let coincident = print_stroke([0, 5, 10, 1, 1, 1, 1]);
+        s.apply_record(&record(2, &coincident)).unwrap();
+        s.input(InputAction::Pointer {
+            row: 4,
+            column: 9,
+            button: PointerButton::Left,
+            phase: PointerPhase::Press,
+            shifted: false,
+        })
+        .unwrap();
+        for kind in [0x6a, 0x6c] {
+            let printed = s.apply_record(&record(2, &[4, kind])).unwrap();
+            let replies = bodies(&printed.effects);
+            let (grid, _) = print_row(&replies[0], 4);
+            assert_eq!(
+                grid,
+                [
+                    0x2b, 0xfd, 6, 0, 0, 0x80, 10, 11, 0x2b, 0xfd, 6, 0, 0, 0x40, 10, 11
+                ]
+            );
+        }
+    }
+}
+
+#[test]
+fn extended_print_places_grid_before_text_and_nls() {
+    use ts5250_tn5250::datastream::input::{InputAction, PointerButton, PointerPhase};
+
+    let mut s = DisplayState::new(
+        DisplayConfig {
+            ccsid: 939,
+            alternate: ScreenSize::Size24x80,
+        },
+        DisplayLimits::default(),
+    )
+    .unwrap();
+    s.apply_record(&record(
+        2,
+        &[
+            4, 0x11, 0, 8, 0x11, 2, 5, 0x12, 5, 0x81, 0x10, 0, 2, 0x42, 0x81, 0x12, 5, 0x80, 0x15,
+            0, 11, 0xd9, 0x55, 0, 0, 0, 0xd0, 1, 5, 0x31,
+        ],
+    ))
+    .unwrap();
+    s.input(InputAction::Pointer {
+        row: 2,
+        column: 4,
+        button: PointerButton::Left,
+        phase: PointerPhase::Press,
+        shifted: false,
+    })
+    .unwrap();
+    let result = s.apply_record(&record(2, &[4, 0x6c])).unwrap();
+    let replies = bodies(&result.effects);
+    let (grid, text) = print_row(&replies[0], 2);
+    assert_eq!(
+        grid,
+        [
+            0x2b, 0xfd, 6, 0, 0, 0x80, 5, 6, 0x2b, 0xfd, 6, 0, 0, 0x40, 5, 6
+        ]
+    );
+    assert_eq!(
+        text,
+        [0, 0, 0, 0, 0x10, 5, 0x81, 0x42, 0x81, 0x10, 5, 0x80, 0xff]
+    );
+}
+
+fn print_stroke(operands: [u8; 7]) -> Vec<u8> {
+    let [direction, row, column, width, depth, repeats, step] = operands;
+    let mut wtd = vec![
+        4, 0x11, 0, 0, 0x15, 0, 22, 0xd9, 0x60, 1, 0x20, 0, 0x20, 0, 4, 0,
+    ];
+    wtd.extend([
+        11, direction, 0, row, column, width, depth, 0xff, 0xff, repeats, step,
+    ]);
+    wtd
+}
+
+#[test]
+fn print_rows_keep_row_zero_and_unsigned_dense_columns() {
+    for alternate in [false, true] {
+        let columns = if alternate { 132u8 } else { 80 };
+        let mut s = state(alternate);
+        for line in [
+            print_stroke([0, 1, 1, 2, 1, 1, 1]),
+            print_stroke([2, 1, 5, 1, 1, 1, 1]),
+            print_stroke([2, 2, 1, 1, 1, columns, 1]),
+            // The horizontal endpoint at the last column is the column itself.
+            print_stroke([0, 2, columns - 1, 2, 1, 1, 1]),
+        ] {
+            s.apply_record(&record(2, &line)).unwrap();
+        }
+        for kind in [0x6a, 0x6c] {
+            let printed = s.apply_record(&record(2, &[4, kind])).unwrap();
+            let replies = bodies(&printed.effects);
+            let (top, terminator) = print_row(&replies[0], 0);
+            assert_eq!(
+                top,
+                [
+                    0x2b, 0xfd, 6, 0, 0, 0x80, 1, 3, 0x2b, 0xfd, 5, 0, 0, 0x40, 5
+                ]
+            );
+            assert_eq!(terminator, if kind == 0x6a { &[][..] } else { &[0xff] });
+            let (next, _) = print_row(&replies[0], 1);
+            assert_eq!(
+                &next[..8],
+                &[0x2b, 0xfd, 6, 0, 0, 0x80, columns - 1, columns]
+            );
+            assert_eq!(&next[8..14], &[0x2b, 0xfd, columns + 4, 0, 0, 0x40]);
+            assert_eq!(next[14..], (1..=columns).collect::<Vec<u8>>());
+        }
+    }
+}
+
+#[test]
+fn grid_print_reply_limit_rejects_the_whole_record() {
+    let mut s = DisplayState::new(
+        DisplayConfig {
+            ccsid: 37,
+            alternate: ScreenSize::Size24x80,
+        },
+        DisplayLimits {
+            max_reply_bytes: 2055,
+            ..DisplayLimits::default()
+        },
+    )
+    .unwrap();
+    let plain = s.apply_record(&record(2, &[4, 0x40, 4, 0x6a])).unwrap();
+    assert_eq!(bodies(&plain.effects)[0].len(), 2045);
+    let grid = print_stroke([0, 1, 1, 2, 1, 1, 1]);
+    s.apply_record(&record(2, &grid)).unwrap();
+    let before = s.apply_record(&record(2, &[4, 0x62])).unwrap();
+    let attempt = [4, 0x11, 0, 0, 0x11, 2, 2, 0xc1, 4, 0x6a];
+    let error = s.apply_record(&record(2, &attempt)).unwrap_err();
+    assert!(
+        matches!(
+            error,
+            DisplayError::Limit {
+                resource: ts5250_tn5250::datastream::error::DisplayResource::ReplyBytes,
+                ..
+            }
+        ),
+        "{error:?}"
+    );
+    let retry = s.apply_record(&record(2, &[4, 0x62])).unwrap();
+    assert_eq!(bodies(&retry.effects), bodies(&before.effects));
+}
+
+#[test]
+fn print_reads_include_push_button_edges() {
+    let mut s = state(false);
+    let button = [
+        4, 0x11, 0, 8, 0x11, 8, 14, 0x15, 0, 28, 0xd9, 0x50, 0, 0, 0, 0x41, 0x20, 0, 0, 0, 0, 5, 1,
+        1, 0, 0, 0, 0, 8, 0x10, 0, 0, 0x80, 0xc1, 0xc2, 0xc3,
+    ];
+    let setup = s.apply_record(&record(2, &button)).unwrap();
+    assert_eq!(setup.screen.selections().len(), 1);
+    let output = s.apply_record(&record(2, &[4, 0x6a])).unwrap();
+    let replies = bodies(&output.effects);
+    let (grid, _) = print_row(&replies[0], 7);
+    assert_eq!(
+        grid,
+        [
+            0x2b, 0xfd, 6, 0, 0, 0x80, 15, 20, 0x2b, 0xfd, 6, 0, 0, 0x40, 15, 20
+        ]
+    );
+}

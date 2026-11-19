@@ -4,6 +4,8 @@
 mod continued_unicode;
 mod selection;
 
+mod print_grid;
+
 use super::{
     effects::{Effect, Effects},
     error::{DisplayError, DisplayResource as D, UnsupportedFeature},
@@ -602,10 +604,11 @@ fn visit(
     sink: &mut impl Sink,
     ledger: &mut Ledger,
     aux: &super::transaction::Aux,
+    print_grid: &print_grid::Plan,
 ) -> Result<(), DisplayError> {
     match request {
         Request::Field(family, aid) => walk(frame, family, aid, ccsid, sink, ledger, aux),
-        Request::Screen(kind) => screen(frame, kind, sink, ledger),
+        Request::Screen(kind) => screen(frame, kind, print_grid, sink, ledger),
         Request::Prefix(aid) => prefix(frame, aid, sink, ledger),
     }
 }
@@ -627,6 +630,7 @@ fn nls(sink: &mut impl Sink, marker: NlsMarker, ledger: &mut Ledger) -> Result<(
 fn screen(
     frame: &Frame,
     kind: u8,
+    print_grid: &print_grid::Plan,
     sink: &mut impl Sink,
     ledger: &mut Ledger,
 ) -> Result<(), DisplayError> {
@@ -635,6 +639,13 @@ fn screen(
     if grid {
         for _ in 0..5 {
             put(sink, 0, ledger)?;
+        }
+        let border = print_grid.row(0, ledger)?;
+        if !border.is_empty() {
+            border.emit(sink, 0, usize::from(extended), ledger)?;
+            if extended {
+                put(sink, 0xff, ledger)?;
+            }
         }
     }
     for (row, cells) in frame.cells.chunks_exact(frame.geometry.cols()).enumerate() {
@@ -662,11 +673,6 @@ fn screen(
             preserved_end
         };
         if grid {
-            put(
-                sink,
-                u8::try_from(row + 1).map_err(|_| DisplayError::ReplyCapacity)?,
-                ledger,
-            )?;
             let length = if extended {
                 let trim = if last { host_end } else { preserved_end };
                 markers
@@ -677,8 +683,12 @@ fn screen(
             } else {
                 cells.len()
             };
-            word(sink, length, ledger)?;
-            word(sink, 0, ledger)?;
+            let border = if last {
+                print_grid::Row::empty()
+            } else {
+                print_grid.row(row + 1, ledger)?
+            };
+            border.emit(sink, row + 1, length, ledger)?;
         }
         for cell in &cells[..emitted] {
             if extended
@@ -756,13 +766,18 @@ fn generate(
 ) -> Result<(), DisplayError> {
     super::text::translate(frame, ccsid, ledger)?;
     super::write::finalize(frame, ledger)?;
+    let print_grid = if matches!(request, Request::Screen(0x6a | 0x6c)) {
+        print_grid::Plan::prepare(frame, ledger)?
+    } else {
+        print_grid::Plan::default()
+    };
     let before = ledger.screen.used(R::Work);
     let mut count = Count {
         len: 0,
         limits,
         consumed: 0,
     };
-    visit(frame, request, ccsid, &mut count, ledger, aux)?;
+    visit(frame, request, ccsid, &mut count, ledger, aux, &print_grid)?;
     let work = ledger
         .screen
         .used(R::Work)
@@ -790,7 +805,7 @@ fn generate(
             consumed: &mut consumed,
             consumed_limit: count.consumed,
         };
-        visit(frame, request, ccsid, &mut emit, ledger, aux)?;
+        visit(frame, request, ccsid, &mut emit, ledger, aux, &print_grid)?;
         if emit.bytes.len() != len || emit.consumed.len() != count.consumed {
             return Err(DisplayError::ReplyCapacity);
         }

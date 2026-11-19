@@ -4,10 +4,7 @@
 use std::time::{Duration, Instant};
 
 use super::{effects::PendingAidId, error::DisplayError, frame::Frame, limits::Ledger};
-use crate::screen::{
-    error::ScreenResource as R,
-    grid::{GridCell, GridDirection},
-};
+use crate::screen::{error::ScreenResource as R, grid::GridDirection};
 
 pub(crate) const DOUBLE_CLICK_INTERVAL: Duration = Duration::from_millis(500);
 
@@ -99,19 +96,22 @@ impl Mouse {
         Ok(self.marker.is_some())
     }
 
-    pub(super) fn project_marker(
+    pub(super) fn visit_marker_edges(
         &self,
-        cells: &mut [GridCell],
+        size: usize,
         columns: usize,
+        mut emit: impl FnMut(usize, GridDirection),
     ) -> Result<(), DisplayError> {
         if let Some(at) = self.marker {
-            let cell = cells.get_mut(at).ok_or(DisplayError::InvalidFrame)?;
+            if at >= size {
+                return Err(DisplayError::InvalidFrame);
+            }
             for side in [
                 GridDirection::Left,
                 GridDirection::Top,
                 GridDirection::Bottom,
             ] {
-                cell.add_button_edge(side);
+                emit(at, side);
             }
             // The next flat cell can be on another row. Draw the real margin in the same row (programmable-mouse F10).
             let right = if (at + 1).is_multiple_of(columns) {
@@ -119,7 +119,7 @@ impl Mouse {
             } else {
                 at + 1
             };
-            cells[right].add_button_edge(GridDirection::Right);
+            emit(right, GridDirection::Right);
         }
         Ok(())
     }

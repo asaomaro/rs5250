@@ -4,9 +4,7 @@ use super::{SelectionField, SelectionKind, SelectionScrollbar, wire};
 use crate::{
     datastream::{error::DisplayError, frame::Frame, limits::Ledger, paint::Painter, write},
     screen::{
-        error::ScreenResource as R,
-        geometry::Geometry,
-        grid::{GridCell, GridDirection as Edge},
+        error::ScreenResource as R, geometry::Geometry, grid::GridDirection as Edge,
         selection::ScreenChoice,
     },
 };
@@ -306,18 +304,18 @@ pub(in crate::datastream) fn preflight_edges(
     Ok(any)
 }
 
-pub(in crate::datastream) fn project_edges(
+pub(in crate::datastream) fn visit_edges(
     frame: &Frame,
-    grid: &mut [GridCell],
+    mut emit: impl FnMut(usize, Edge),
 ) -> Result<(), DisplayError> {
     visit_button_boxes(frame, |slot| {
         let start = slot.text_start;
         let end = start + usize::from(slot.text_length);
-        grid[start].add_button_edge(Edge::Left);
-        grid[end].add_button_edge(Edge::Right);
-        for cell in &mut grid[start..end] {
-            cell.add_button_edge(Edge::Top);
-            cell.add_button_edge(Edge::Bottom);
+        emit(start, Edge::Left);
+        emit(end, Edge::Right);
+        for at in start..end {
+            emit(at, Edge::Top);
+            emit(at, Edge::Bottom);
         }
         Ok(())
     })

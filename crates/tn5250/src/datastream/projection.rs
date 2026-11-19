@@ -264,11 +264,15 @@ pub(super) fn project(
         grid.into()
     };
     if button_edges {
-        super::selection::paint::project_edges(frame, &mut output_grid)?;
+        super::selection::paint::visit_edges(frame, |at, side| {
+            output_grid[at].add_button_edge(side);
+        })?;
     }
     frame
         .mouse
-        .project_marker(&mut output_grid, frame.geometry.cols())?;
+        .visit_marker_edges(frame.cells.len(), frame.geometry.cols(), |at, side| {
+            output_grid[at].add_button_edge(side);
+        })?;
     Screen::with_budget_masks(
         frame.geometry,
         cells,

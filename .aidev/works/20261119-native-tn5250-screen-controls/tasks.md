@@ -4,7 +4,7 @@ ACSの実測は research.md と verification/acs-screen-controls.json を使用�
 
 ## タスク一覧
 
-- [ ] T1: 画面印刷返信へ罫線ブロックを加える
+- [x] T1: 画面印刷返信へ罫線ブロックを加える
       対象: datastream/reply.rs、画面罫線、既存のGUI辺の合成、display_screen_reply.rs
       AC: AC1, AC4
       検証: 0x66/68の現行返信、0x6A/6C、行0、内部行と最終行、右端、132桁、NLS、重なり、長さと予算
