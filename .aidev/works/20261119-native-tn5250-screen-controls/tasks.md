@@ -33,3 +33,8 @@ ACSの実測は research.md と verification/acs-screen-controls.json を使用�
       依存: T1, T2, T3, T4, T5
       AC: AC1, AC2, AC3, AC4, AC5
       検証: 両OSの画面印刷、窓向けエラーと強調、版とワイヤ、既存能力、専用DSMとD9/70の残条件
+- [x] T7: 非表示I/O欄の隣接選択、保存と画面端の移動を修正する
+      対象: highlight.rs、saved/highlight.rs、input/navigation.rs
+      依存: T4, T5, T6
+      AC: AC3, AC4
+      検証: IC・画面内移動の前後1桁、全・部分保存の入口、左右端、両寸法とCCSID

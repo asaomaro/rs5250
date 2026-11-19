@@ -60,14 +60,25 @@ pub(super) fn at(
     if !frame.fields.iter().any(|field| field.highlight.is_some()) {
         return Ok(None);
     }
-    let Some((field, _)) = field_at(frame, position, ledger)? else {
+    let direct = field_at(frame, position, ledger)?;
+    let mut owner = direct;
+    // An unowned cell may select an adjacent hidden I/O field. ACS gives the previous owner priority (F14).
+    if owner.is_none() && position > 0 {
+        owner = field_at(frame, position - 1, ledger)?;
+    }
+    if owner.is_none() && position + 1 < frame.cells.len() {
+        owner = field_at(frame, position + 1, ledger)?;
+    }
+    let Some((field, _)) = owner else {
         return Ok(None);
     };
     let chain = continued::chain(&frame.fields, field, ledger)?;
     let head = frame.fields[chain.start];
     Ok(head
         .highlight
-        .filter(|highlight| highlight.valid_for(head.spec))
+        .filter(|highlight| {
+            highlight.valid_for(head.spec) && (direct.is_some() || highlight.hides_cursor())
+        })
         .map(|highlight| (chain, highlight)))
 }
 

@@ -62,7 +62,7 @@ impl<'a> Plan<'a> {
                 let anchor = usize::from(anchor);
                 if anchor >= geometry.len()
                     || (highlight.hides_cursor() && field.spec.start >= geometry.len())
-                    || !includes_anchor(fields, index, field, anchor, bound, ledger)?
+                    || !includes_anchor(fields, index, field, anchor, highlight, bound, ledger)?
                 {
                     return Err(INVALID);
                 }
@@ -103,13 +103,20 @@ fn includes_anchor(
     index: usize,
     head: FrameField,
     anchor: usize,
+    highlight: Highlight,
     bound: usize,
     ledger: &mut Ledger,
 ) -> Result<bool, DisplayError> {
-    let contains =
-        |field: FrameField| (field.spec.start..field.spec.start + field.spec.len).contains(&anchor);
-    if contains(head) || head.spec.continued == ContinuedSegment::None {
-        return Ok(contains(head));
+    let contains = |field: FrameField| {
+        let start = field.spec.start;
+        let end = start + field.spec.len;
+        // An adjacent empty cell can be the genuine entry column of a hidden I/O field (F14).
+        (start..end).contains(&anchor)
+            || (highlight.hides_cursor() && (anchor + 1 == start || anchor == end))
+    };
+    let in_head = contains(head);
+    if in_head || head.spec.continued == ContinuedSegment::None {
+        return Ok(in_head);
     }
     for bytes in &fields[index + 1..] {
         ledger.screen.charge(R::Work, FIELD)?;
@@ -268,6 +275,79 @@ mod tests {
                 let reported = apply(&mut target, &[4, 0x62]);
                 assert_eq!(packet(&reported)[cols + 7], 0x20);
                 assert_eq!(packet(&reported)[2 * cols + 7], 0x2e);
+            }
+        }
+    }
+
+    #[test]
+    fn io_adjacent_entry_survives_network_restores() {
+        for wide in [false, true] {
+            for host_cursor in [false, true] {
+                for column in [7u8, 12] {
+                    let mut source = state(wide);
+                    let cols = source.frame.geometry.cols();
+                    let mut record = vec![
+                        4, 0x11, 0, 8, 0x11, 2, 8, 0x1d, 0x46, 0, 0x89, 0x2d, 0x20, 0, 4, 0xc1,
+                        0xc2, 0xc3, 0xc4,
+                    ];
+                    record.extend(if host_cursor {
+                        [0x13, 2, column + 1]
+                    } else {
+                        [0x13, 1, 20]
+                    });
+                    apply(&mut source, &record);
+                    if !host_cursor {
+                        source
+                            .input(InputAction::MoveTo {
+                                row: 1,
+                                column: usize::from(column),
+                            })
+                            .unwrap();
+                    }
+                    assert_eq!(source.input_status().cursor, cols + 8);
+                    assert!(!source.input_status().cursor_visible);
+                    for command in [&[4, 2][..], &[4, 3, 2, 1, 0, 2, 18][..]] {
+                        let saved = apply(&mut source, command);
+                        let mut target = state(wide);
+                        apply(&mut target, packet(&saved));
+                        assert!(!target.input_status().cursor_visible);
+                        let moved = target
+                            .input(InputAction::Key(InputKey::Up))
+                            .unwrap()
+                            .applied;
+                        assert_eq!(moved.status.cursor, usize::from(column));
+                        assert!(moved.status.cursor_visible);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn hidden_io_horizontal_exits_use_acs_screen_edge_positions() {
+        for wide in [false, true] {
+            for key in [InputKey::Left, InputKey::Right] {
+                let mut display = state(wide);
+                let geometry = display.frame.geometry;
+                let edge = key == InputKey::Left;
+                let (row, attr) = if edge {
+                    (1, 1)
+                } else {
+                    (geometry.rows() as u8, geometry.cols() as u8 - 4)
+                };
+                let mut record = vec![
+                    4, 0x11, 0, 8, 0x11, row, attr, 0x1d, 0x46, 0, 0x89, 0x2d, 0x20, 0, 4, 0xc1,
+                    0xc2, 0xc3, 0xc4,
+                ];
+                record.extend([0x13, row, attr + 2]);
+                let focused = apply(&mut display, &record);
+                assert!(!focused.status.cursor_visible);
+                let moved = display.input(InputAction::Key(key)).unwrap().applied;
+                assert_eq!(
+                    moved.status.cursor,
+                    if edge { geometry.len() - 2 } else { 2 }
+                );
+                assert!(moved.status.cursor_visible);
             }
         }
     }

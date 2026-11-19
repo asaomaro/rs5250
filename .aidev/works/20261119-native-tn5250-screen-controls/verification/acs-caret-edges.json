@@ -1,0 +1,490 @@
+{
+  "version": 1,
+  "repeated_in_fresh_jvms": true,
+  "routes": [
+    "24x80 pixel input/keyDown",
+    "27x132 row and column input/processCursorMoveEx with publication"
+  ],
+  "observations": [
+    {
+      "route": 0,
+      "ccsid": 37,
+      "case": "mouse-before",
+      "before": {
+        "cursor": 88,
+        "visible": false,
+        "active": true
+      },
+      "after": {
+        "cursor": 7,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 0,
+      "ccsid": 37,
+      "case": "mouse-after",
+      "before": {
+        "cursor": 88,
+        "visible": false,
+        "active": true
+      },
+      "after": {
+        "cursor": 12,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 0,
+      "ccsid": 37,
+      "case": "ic-before",
+      "before": {
+        "cursor": 88,
+        "visible": false,
+        "active": true
+      },
+      "after": {
+        "cursor": 7,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 0,
+      "ccsid": 37,
+      "case": "ic-after",
+      "before": {
+        "cursor": 88,
+        "visible": false,
+        "active": true
+      },
+      "after": {
+        "cursor": 12,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 0,
+      "ccsid": 37,
+      "case": "wrap-left",
+      "before": {
+        "cursor": 1,
+        "visible": false,
+        "active": true
+      },
+      "after": {
+        "cursor": 1918,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 0,
+      "ccsid": 37,
+      "case": "wrap-right",
+      "before": {
+        "cursor": 1916,
+        "visible": false,
+        "active": true
+      },
+      "after": {
+        "cursor": 2,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 0,
+      "ccsid": 37,
+      "case": "wrap-up",
+      "before": {
+        "cursor": 9,
+        "visible": true,
+        "active": true
+      },
+      "after": {
+        "cursor": -71,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 0,
+      "ccsid": 37,
+      "case": "wrap-down",
+      "before": {
+        "cursor": 1848,
+        "visible": false,
+        "active": true
+      },
+      "after": {
+        "cursor": 1929,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 0,
+      "ccsid": 939,
+      "case": "mouse-before",
+      "before": {
+        "cursor": 88,
+        "visible": false,
+        "active": true
+      },
+      "after": {
+        "cursor": 7,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 0,
+      "ccsid": 939,
+      "case": "mouse-after",
+      "before": {
+        "cursor": 88,
+        "visible": false,
+        "active": true
+      },
+      "after": {
+        "cursor": 12,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 0,
+      "ccsid": 939,
+      "case": "ic-before",
+      "before": {
+        "cursor": 88,
+        "visible": false,
+        "active": true
+      },
+      "after": {
+        "cursor": 7,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 0,
+      "ccsid": 939,
+      "case": "ic-after",
+      "before": {
+        "cursor": 88,
+        "visible": false,
+        "active": true
+      },
+      "after": {
+        "cursor": 12,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 0,
+      "ccsid": 939,
+      "case": "wrap-left",
+      "before": {
+        "cursor": 1,
+        "visible": false,
+        "active": true
+      },
+      "after": {
+        "cursor": 1918,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 0,
+      "ccsid": 939,
+      "case": "wrap-right",
+      "before": {
+        "cursor": 1916,
+        "visible": false,
+        "active": true
+      },
+      "after": {
+        "cursor": 2,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 0,
+      "ccsid": 939,
+      "case": "wrap-up",
+      "before": {
+        "cursor": 9,
+        "visible": true,
+        "active": true
+      },
+      "after": {
+        "cursor": -71,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 0,
+      "ccsid": 939,
+      "case": "wrap-down",
+      "before": {
+        "cursor": 1848,
+        "visible": false,
+        "active": true
+      },
+      "after": {
+        "cursor": 1929,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 1,
+      "ccsid": 37,
+      "case": "mouse-before",
+      "before": {
+        "cursor": 140,
+        "visible": false,
+        "active": true
+      },
+      "after": {
+        "cursor": 7,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 1,
+      "ccsid": 37,
+      "case": "mouse-after",
+      "before": {
+        "cursor": 140,
+        "visible": false,
+        "active": true
+      },
+      "after": {
+        "cursor": 12,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 1,
+      "ccsid": 37,
+      "case": "ic-before",
+      "before": {
+        "cursor": 140,
+        "visible": false,
+        "active": true
+      },
+      "after": {
+        "cursor": 7,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 1,
+      "ccsid": 37,
+      "case": "ic-after",
+      "before": {
+        "cursor": 140,
+        "visible": false,
+        "active": true
+      },
+      "after": {
+        "cursor": 12,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 1,
+      "ccsid": 37,
+      "case": "wrap-left",
+      "before": {
+        "cursor": 1,
+        "visible": false,
+        "active": true
+      },
+      "after": {
+        "cursor": 3562,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 1,
+      "ccsid": 37,
+      "case": "wrap-right",
+      "before": {
+        "cursor": 3560,
+        "visible": false,
+        "active": true
+      },
+      "after": {
+        "cursor": 2,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 1,
+      "ccsid": 37,
+      "case": "wrap-up",
+      "before": {
+        "cursor": 9,
+        "visible": true,
+        "active": true
+      },
+      "after": {
+        "cursor": 3563,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 1,
+      "ccsid": 37,
+      "case": "wrap-down",
+      "before": {
+        "cursor": 3440,
+        "visible": false,
+        "active": true
+      },
+      "after": {
+        "cursor": 0,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 1,
+      "ccsid": 939,
+      "case": "mouse-before",
+      "before": {
+        "cursor": 140,
+        "visible": false,
+        "active": true
+      },
+      "after": {
+        "cursor": 7,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 1,
+      "ccsid": 939,
+      "case": "mouse-after",
+      "before": {
+        "cursor": 140,
+        "visible": false,
+        "active": true
+      },
+      "after": {
+        "cursor": 12,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 1,
+      "ccsid": 939,
+      "case": "ic-before",
+      "before": {
+        "cursor": 140,
+        "visible": false,
+        "active": true
+      },
+      "after": {
+        "cursor": 7,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 1,
+      "ccsid": 939,
+      "case": "ic-after",
+      "before": {
+        "cursor": 140,
+        "visible": false,
+        "active": true
+      },
+      "after": {
+        "cursor": 12,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 1,
+      "ccsid": 939,
+      "case": "wrap-left",
+      "before": {
+        "cursor": 1,
+        "visible": false,
+        "active": true
+      },
+      "after": {
+        "cursor": 3562,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 1,
+      "ccsid": 939,
+      "case": "wrap-right",
+      "before": {
+        "cursor": 3560,
+        "visible": false,
+        "active": true
+      },
+      "after": {
+        "cursor": 2,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 1,
+      "ccsid": 939,
+      "case": "wrap-up",
+      "before": {
+        "cursor": 9,
+        "visible": true,
+        "active": true
+      },
+      "after": {
+        "cursor": 3563,
+        "visible": true,
+        "active": false
+      }
+    },
+    {
+      "route": 1,
+      "ccsid": 939,
+      "case": "wrap-down",
+      "before": {
+        "cursor": 3440,
+        "visible": false,
+        "active": true
+      },
+      "after": {
+        "cursor": 0,
+        "visible": true,
+        "active": false
+      }
+    }
+  ]
+}

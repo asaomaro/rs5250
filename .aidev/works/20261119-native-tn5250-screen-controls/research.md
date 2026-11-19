@@ -35,3 +35,5 @@
 - 画面返信のワイヤは `crates/tn5250/src/datastream/reply.rs::visit_screen/screen_read/generate`。 `Frame::visible_grid`、`GridCell::displayed_at`、既存の予約済みカウントと出力を参照する。
 - 窓向けWECは `control.rs::write_error/SavedMessage/acknowledge`、SOHは `write.rs::soh`。公開セッションとWEC試験は `tests/display_short_message.rs` と `tests/display_session.rs`。
 - 強調は `field.rs::start_field` と `FrameField`、欄探索と移動は `input/edit.rs`、`input/navigation.rs`、`continued.rs`。公開画面と状態は `projection.rs` と `InputStatus`。欄属性の保存と復帰は `saved.rs` と `input/sysreq.rs`。
+
+- F14. 独立レビューで指摘されたFCW 0x89のI/O欄を追加測定した。空き桁が前後1桁にあると、GDSのIC、ピクセル入力、行・桁入力のどれでも欄頭を選び非表示となった。上キーは空き桁の列から移った。上下端とは独立に、左端側の欄頭1から左を押すとN−2、最終セルまでの欄から右を押すと2になった。Nは画面セル数。上下端の補足では `keyDown` が範囲外の位置を内部に持つ一方、行・桁経路の公開setterは画面端へ正規化した。両寸法・CCSID37と939の32件を独立JVMで繰り返し、`verification/acs-caret-edges.json` に記録した。欄の先読み順は `PS5250::processSelectionCursorInHiLightField` 、横の折り返しは `PS5250::processCursorMove` を直読した。

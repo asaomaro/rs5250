@@ -230,10 +230,17 @@ fn direction(
         && let Some(id) = super::super::highlight::focused_field(frame, ledger)?
     {
         let field = frame.fields[id];
-        // ACS's I/O field exits skip its hidden extent and retain the entry column vertically (screen-controls F9).
+        // ACS skips the hidden extent and uses the last cell index for horizontal wrapping (F13/F14).
         let target = match key {
-            Key::Left => (size + field.spec.start - 2) % size,
-            Key::Right => (field.spec.start + field.spec.len + 1) % size,
+            Key::Left => field.spec.start.checked_sub(2).unwrap_or(size - 2),
+            Key::Right => {
+                let past_field = field.spec.start + field.spec.len + 1;
+                if past_field < size {
+                    past_field
+                } else {
+                    past_field % (size - 1)
+                }
+            }
             Key::Up => (hidden.anchor + size - cols) % size,
             Key::Down => (hidden.anchor + cols) % size,
             _ => return Err(DisplayError::InvalidFrame),
