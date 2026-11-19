@@ -418,6 +418,28 @@ fn activate(
     null_pairs(buffer, span, ledger)?;
     Ok(span)
 }
+/// Either changes mode only at the dedicated start positions, before inserting into a field.
+pub(super) fn either_switch(
+    field: super::super::super::frame::FrameField,
+    position: usize,
+    wide: bool,
+) -> Result<Option<bool>, u8> {
+    if field.spec.dbcs != crate::screen::field::DbcsType::Either {
+        return Ok(None);
+    }
+    if !field.either_active && wide {
+        return (position == field.spec.start)
+            .then_some(Some(true))
+            .ok_or(97);
+    }
+    if field.either_active && !wide {
+        return (position == field.spec.start + 1)
+            .then_some(Some(false))
+            .ok_or(96);
+    }
+    Ok(None)
+}
+
 /// Exact local field editing returns None only for enforced Unicode's ordinary glyph branch already owned by the T5 kernel.
 pub(super) fn character(
     frame: &mut Frame,
@@ -440,18 +462,9 @@ pub(super) fn character(
     if !wide && (only || pure) {
         return Ok(Some(reject(96)));
     }
-    let switch = if either && !field.either_active && wide {
-        if original != field.spec.start {
-            return Ok(Some(reject(97)));
-        }
-        Some(true)
-    } else if either && field.either_active && !wide {
-        if original != field.spec.start + 1 {
-            return Ok(Some(reject(96)));
-        }
-        Some(false)
-    } else {
-        None
+    let switch = match either_switch(field, original, wide) {
+        Ok(switch) => switch,
+        Err(code) => return Ok(Some(reject(code))),
     };
     if let Some(code) = character_gate(&field.spec, original, end, &value, ledger)? {
         return Ok(Some(reject(code)));

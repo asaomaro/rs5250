@@ -19,3 +19,7 @@ LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各608
 ## T5
 
 LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各614件が通過し、失敗とignoredは0件。LinuxのClippyも通過した。導入前はUnicode継続欄の打鍵がUnsupportedFeature。追加6件で局所有効幅、補助平面、Open・Pure・Only・Either、Field Exitの接尾部消去、Dupの区間別の返送単位、明示NUL、有効幅に基づく語送りとAIDを確認した。F10は両入口36件ずつで、Unicode区間の有効末尾とEBCDIC区間からの継続を区別した。
+
+## T6
+
+LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各619件、LinuxのClippyが通過した。追加5件で、挿入と登録順・逆SBA、DeleteとBackspace、補助平面文字の完全な削除、満杯時の原値維持、Open・Pure・Only・Eitherの挿入を確認した。導入前に挿入と削除の公開試験2件がUnsupportedFeatureだった。F11ではACSを両入口18件ずつ駆動した。

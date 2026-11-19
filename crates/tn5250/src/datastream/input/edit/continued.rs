@@ -411,9 +411,18 @@ pub(super) fn backspace_target(
         )
     {
         let range = continued::chain(&frame.fields, id, ledger)?;
-        for field in frame.fields[range.start..id].iter().rev() {
+        for segment in (range.start..id).rev() {
             ledger.screen.charge(R::Work, 1)?;
+            let field = frame.fields[segment];
             if field.spec.continued != ContinuedSegment::None {
+                if field.spec.unicode.is_some()
+                    && let Ok(span) = super::data_span(frame, segment, ledger)?
+                {
+                    let signed = usize::from(field.spec.ffw.shift() == Shift::SignedNumeric);
+                    if span.end - span.start > signed {
+                        return Ok(span.end - 1 - signed);
+                    }
+                }
                 return field
                     .spec
                     .start

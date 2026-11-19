@@ -759,9 +759,7 @@ pub(in crate::datastream) fn character(
     let chained = field.spec.continued != ContinuedSegment::None;
     let unicode_chain = chained && continued::has_unicode(frame, id, ledger)?;
     if unicode_chain && frame.controls.insert_mode {
-        return Err(DisplayError::UnsupportedFeature(
-            super::super::error::UnsupportedFeature::FieldControl,
-        ));
+        return unicode_chain::insert(frame, id, end, ch, ccsid, limits, ledger);
     }
     if chained
         && !unicode_chain
@@ -1002,6 +1000,10 @@ pub(in crate::datastream) fn delete(
             code: 4,
             cursor: None,
         });
+    }
+    if field.spec.continued != ContinuedSegment::None && continued::has_unicode(frame, id, ledger)?
+    {
+        return unicode_chain::delete(frame, id, position, ledger);
     }
     if field.spec.continued != ContinuedSegment::None
         && field.spec.dbcs == DbcsType::None
@@ -1574,4 +1576,5 @@ mod operation_tests;
 
 mod continued;
 mod dbcs;
+mod unicode_chain;
 pub(in crate::datastream) mod wrap;

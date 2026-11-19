@@ -22,6 +22,8 @@ IBM ACSの acshod2.jar からField5250、FFT5250、PS5250、DS5250とENPTUI5250�
 
 - F10. D4の実装中、Dup・Field Mark・Field Exitと、末尾打鍵の通常／自動Enter／Field Exit指定を両寸法・別入口で36件ずつ測定した。Dupは実効窓を各区間の0x1Cで埋め、Field Markは現在区間の一桁に0x1E、Field Exitは後続も消した。Unicodeの有効末尾はPS5250.processCharKeyStrokeが局所で再計算する。先頭にUnicode属性がある場合、通常の末尾打鍵は次の独立欄へ進み、自動Enterはその区間の末尾でAID、Field Exit指定はその桁に留まった。Unicode属性のない先頭は、同じ鎖にUnicode子があっても後続区間へ進んだ（verification/acs-unicode-local-completion.json）。
 
+- F11. PS5250.reserveRoomForContField、deleteCharInContField、processBackspaceを確認した。継続の満杯挿入、補助平面文字へのDelete、物理アドレスが逆順の挿入を両寸法・別入口で18件ずつ再測定した。Unicode三連区間の満杯挿入はエラー18で内容を維持した。逆順では後続の2区間にそれぞれ一桁を送り、先頭のカーソルは挿入した文字の次へ進んだ。補助平面の削除では両入口・両CCSIDのUnicode三連区間で低位サロゲートだけが残り、末尾の文字も欠けた。削除候補は完全なサロゲート単位で扱う。Backspaceの前区間への移動は現在区間の登録開始位置で行い、前区間には有効末尾を使う（verification/acs-unicode-shifts.json）。
+
 ## Rustの入口
 
 - datastream/field.rsのFCW、FrameField、datastream/saved.rsの固定長欄レコード。通常の画面・ホスト台帳・保存の所有関係を使う。

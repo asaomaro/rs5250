@@ -247,7 +247,10 @@ fn member_fits(
 }
 
 /// A physical gap cannot become part of a shifted run or record half of a glyph.
-fn complete_segment(cells: &[PhysicalCell], ledger: &mut Ledger) -> Result<bool, DisplayError> {
+pub(super) fn complete_segment(
+    cells: &[PhysicalCell],
+    ledger: &mut Ledger,
+) -> Result<bool, DisplayError> {
     use crate::datastream::frame::UnicodeRole as U;
     ledger.screen.charge(R::Work, cells.len())?;
     if cells

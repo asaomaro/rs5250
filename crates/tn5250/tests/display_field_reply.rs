@@ -609,7 +609,16 @@ fn unicode_continued_dup_fills_each_members_return_units() {
 
 #[test]
 fn unicode_continued_overwrite_keeps_open_and_fixed_dbcs_modes() {
-    use ts5250_tn5250::datastream::input::InputOutcome;
+    unicode_continued_typing_keeps_dbcs_modes(false);
+}
+
+#[test]
+fn unicode_continued_insert_keeps_open_and_fixed_dbcs_modes() {
+    unicode_continued_typing_keeps_dbcs_modes(true);
+}
+
+fn unicode_continued_typing_keeps_dbcs_modes(insert: bool) {
+    use ts5250_tn5250::datastream::input::{InputKey, InputOutcome};
     for mode in [0, 0x20, 0x40, 0x80] {
         let mut state = DisplayState::new(
             DisplayConfig {
@@ -632,6 +641,11 @@ fn unicode_continued_overwrite_keeps_open_and_fixed_dbcs_modes() {
         state
             .input(InputAction::MoveTo { row: 4, column: 9 })
             .unwrap();
+        if insert {
+            state
+                .input(InputAction::Key(InputKey::ToggleInsert))
+                .unwrap();
+        }
         let result = state.input(InputAction::Character('一')).unwrap();
         assert_eq!(result.outcome, InputOutcome::Accepted, "mode {mode:02x}");
         assert!(
@@ -692,4 +706,125 @@ fn unicode_continued_local_end_preserves_auto_enter_and_field_exit() {
             );
         }
     }
+}
+
+fn three_unicode_members(middle: u8, last: u8) -> DisplayState {
+    let mut state = state();
+    let mut body = vec![4, 0x40, 4, 0x11, 0, 8];
+    for (row, role) in [(5, 1), (6, 0), (middle, 3), (last, 2)] {
+        body.extend([0x11, row, 9, 0x1d, if role == 1 { 0x48 } else { 0x40 }, 0]);
+        if role == 0 {
+            body.extend([0x20, 0, 2, 0xc4, 0xc5]);
+        } else {
+            body.extend([0x86, role, 0x90, 4, 0x91, 0xb0, 0x20, 0, 8]);
+        }
+    }
+    state.apply_record(&record(2, &body)).unwrap();
+    write_member_unicode(&mut state, 5, 10, &[0x0041, 0x0042]);
+    write_member_unicode(&mut state, middle, 10, &[0x3042, 0x3044]);
+    write_member_unicode(&mut state, last, 10, &[0x26c4, 0x005a]);
+    state
+}
+
+fn continued_unicode_units(state: &mut DisplayState) -> Vec<u16> {
+    let read = state.apply_record(&record(2, &[4, 0x83])).unwrap();
+    let packets = replies(&read.effects);
+    let data = parse_record(&packets[0]).unwrap().data;
+    assert_eq!(&data[3..7], &[0x11, 5, 10, 0x10]);
+    let (words, remainder) = data[9..].as_chunks::<2>();
+    assert!(remainder.is_empty());
+    assert_eq!(
+        usize::from(u16::from_be_bytes([data[7], data[8]])),
+        words.len() * 2
+    );
+    words.iter().copied().map(u16::from_be_bytes).collect()
+}
+
+#[test]
+fn unicode_continuation_insert_moves_only_complete_existing_glyphs() {
+    use ts5250_tn5250::datastream::input::{InputKey, InputOutcome};
+    for (middle, last) in [(7, 9), (9, 7)] {
+        let mut state = three_unicode_members(middle, last);
+        state
+            .input(InputAction::MoveTo { row: 4, column: 10 })
+            .unwrap();
+        state
+            .input(InputAction::Key(InputKey::ToggleInsert))
+            .unwrap();
+        let inserted = state.input(InputAction::Character('Q')).unwrap();
+        assert_eq!(inserted.outcome, InputOutcome::Accepted);
+        assert_eq!(inserted.applied.status.cursor, 4 * 80 + 11);
+        assert_eq!(
+            continued_unicode_units(&mut state),
+            [0x41, 0x51, 0x42, 0, 0, 0x3042, 0x3044, 0, 0, 0x26c4, 0x5a]
+        );
+    }
+}
+
+#[test]
+fn unicode_continuation_delete_and_backspace_follow_effective_member_boundaries() {
+    use ts5250_tn5250::datastream::input::{InputKey, InputOutcome};
+    let mut state = three_unicode_members(7, 9);
+    state
+        .input(InputAction::MoveTo { row: 6, column: 9 })
+        .unwrap();
+    let result = state.input(InputAction::Key(InputKey::Delete)).unwrap();
+    assert_eq!(result.outcome, InputOutcome::Accepted);
+    assert_eq!(result.applied.status.cursor, 6 * 80 + 9);
+    assert_eq!(
+        continued_unicode_units(&mut state),
+        [0x41, 0x42, 0, 0, 0x3044, 0, 0, 0x26c4, 0x5a]
+    );
+    state
+        .input(InputAction::MoveTo { row: 8, column: 9 })
+        .unwrap();
+    let result = state.input(InputAction::Key(InputKey::Backspace)).unwrap();
+    assert_eq!(result.outcome, InputOutcome::Accepted);
+    assert_eq!(result.applied.status.cursor, 6 * 80 + 13);
+    assert_eq!(
+        continued_unicode_units(&mut state),
+        [0x41, 0x42, 0, 0, 0x3044, 0, 0, 0x5a]
+    );
+}
+
+#[test]
+fn unicode_continuation_delete_removes_a_whole_surrogate_pair() {
+    use ts5250_tn5250::datastream::input::{InputKey, InputOutcome};
+    let mut state = three_unicode_members(7, 9);
+    write_member_unicode(&mut state, 7, 10, &[0xd83d, 0xde00, 0x0044]);
+    write_member_unicode(&mut state, 9, 10, &[0x0660, 0x0046]);
+    state
+        .input(InputAction::MoveTo { row: 6, column: 9 })
+        .unwrap();
+    let result = state.input(InputAction::Key(InputKey::Delete)).unwrap();
+    assert_eq!(result.outcome, InputOutcome::Accepted);
+    assert_eq!(
+        continued_unicode_units(&mut state),
+        [0x41, 0x42, 0, 0, 0x44, 0, 0x0660, 0x46]
+    );
+}
+
+#[test]
+fn unicode_continuation_insert_at_capacity_leaves_all_members_intact() {
+    use ts5250_tn5250::datastream::input::{InputKey, InputOutcome, InputRejection};
+    let mut state = three_unicode_members(7, 9);
+    write_member_unicode(&mut state, 5, 10, &[0x41, 0x42, 0x43, 0x44]);
+    write_member_unicode(&mut state, 7, 10, &[0x45, 0x46, 0x47, 0x48]);
+    write_member_unicode(&mut state, 9, 10, &[0x49, 0x4a, 0x4b, 0x4c]);
+    state
+        .input(InputAction::MoveTo { row: 4, column: 10 })
+        .unwrap();
+    state
+        .input(InputAction::Key(InputKey::ToggleInsert))
+        .unwrap();
+    let result = state.input(InputAction::Character('Q')).unwrap();
+    assert_eq!(
+        result.outcome,
+        InputOutcome::Rejected(InputRejection::Operator(18))
+    );
+    assert_eq!(result.applied.status.cursor, 4 * 80 + 10);
+    assert_eq!(
+        continued_unicode_units(&mut state),
+        (0x41..=0x4c).collect::<Vec<_>>()
+    );
 }

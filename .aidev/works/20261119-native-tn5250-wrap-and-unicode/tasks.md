@@ -25,7 +25,7 @@
       依存: T4
       AC: AC2, AC3, AC4
       検証: 物理幅、通常／継続、EOF・Field Exit、MDTとAID、ロック、保護・容量、Unicode語送りの有限性
-- [ ] T6: 複合Unicodeの挿入・Delete・Backspaceを実装する
+- [x] T6: 複合Unicodeの挿入・Delete・Backspaceを実装する
       対象: datastream/inputの継続編集候補
       依存: T5
       AC: AC2, AC3, AC4
