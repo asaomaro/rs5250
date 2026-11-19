@@ -389,6 +389,7 @@ impl<'a> Definition<'a> {
         let mut column = 0;
         let mut line_width = 0;
         let mut first_width = 0;
+        let mut menu_width = 0;
         let mut bottom = self.origin / pitch;
         let mut right = self.origin % pitch;
         for part in Minors(self.minors) {
@@ -410,6 +411,7 @@ impl<'a> Definition<'a> {
                 if row == 0 {
                     first_width = line_width;
                 }
+                menu_width = menu_width.max(line_width);
                 row += 1;
                 column = 0;
                 line_width = 0;
@@ -423,7 +425,7 @@ impl<'a> Definition<'a> {
                     .row_col(text_end + self.padding)
                     .map_err(|_| BOUNDS)?;
             }
-            if !choice_field && text_end / pitch != start / pitch {
+            if self.kind == SelectionKind::PushButtons && text_end / pitch != start / pitch {
                 return Err(BOUNDS);
             }
             bottom = bottom.max(start / pitch);
@@ -490,18 +492,43 @@ impl<'a> Definition<'a> {
             None
         };
         if self.kind == SelectionKind::MenuBar {
+            let mut separator = None;
             for part in Minors(self.minors) {
                 let part = part?;
                 if part[1] == 9 {
-                    let line = (row + 1) * pitch + usize::from(part[4] - 1);
-                    self.geometry.row_col(line).map_err(|_| BOUNDS)?;
+                    separator = Some(part);
                 }
             }
+            self.check_menu_bounds(row, menu_width.max(line_width), separator)?;
         }
         Ok(Layout {
             left,
             last: bottom * pitch + right,
             scrollbar,
         })
+    }
+    /// ACS admits the declaration using flat rectangle endpoints even though the separator paints
+    /// at an absolute screen row. Reserve an extra declaration row when minor 09 is present (F24).
+    fn check_menu_bounds(
+        &self,
+        last_row: usize,
+        widest_row: usize,
+        separator: Option<&[u8]>,
+    ) -> Result<(), u32> {
+        let pitch = self.geometry.cols();
+        let (depth, width) = match separator {
+            Some(line) => {
+                let visual_end = (last_row + 1) * pitch + usize::from(line[4] - 1);
+                self.geometry.row_col(visual_end).map_err(|_| BOUNDS)?;
+                (last_row + 1, usize::from(line[4] - line[3]) + 1)
+            }
+            None => (last_row, widest_row.saturating_sub(self.padding)),
+        };
+        let last = self.origin + depth * pitch + width.checked_sub(1).ok_or(BOUNDS)?;
+        if last <= self.origin {
+            return Err(BOUNDS);
+        }
+        self.geometry.row_col(last).map_err(|_| BOUNDS)?;
+        Ok(())
     }
 }

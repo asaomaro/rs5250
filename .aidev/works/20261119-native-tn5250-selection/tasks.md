@@ -37,3 +37,14 @@
       依存: T6
       AC: AC1, AC2, AC3, AC4, AC5
       検証: D9/50→公開画面・入力→READ・保存復帰、別世代拒否、合成と旧実機の区別、両OSのNo Node
+
+- [x] T8: メニューの区切りと複数行の宣言範囲を補正する
+      対象: `datastream/selection/wire.rs`、`datastream/selection.rs` とF24の合成証跡
+      依存: T2, T3, T7
+      AC: AC1, AC2, AC4
+      検証: 24×80と27×132の末尾、平面内の右端跨ぎ、senseと描画位置
+- [ ] T9: Erase Inputで現役欄を解除してACSと同じREADとAIDを返す
+      対象: `datastream/input/{dispatch,gui}.rs`、`datastream/selection.rs`、F25の合成証跡
+      依存: T4, T5, T7, T8
+      AC: AC1, AC3, AC4
+      検証: 選択状態・再描画、MDTの保持、auto-enter AIDとHome前後のカーソル、両CCSID

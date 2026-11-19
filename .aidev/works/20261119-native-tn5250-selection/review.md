@@ -57,3 +57,18 @@ CHECK: ok
 FINDINGS: 0
 
 公開セッションのTCP整形と期限、混成READの比較、自己保存、版の拒否、公開再生と文書の範囲を確認した。
+
+
+## 対抗レビュー R1
+
+対象は `5a9dd69..bd3a0ff`。返信の二段階生成、公開本文と添字、保持予算、閉じたN5SF末尾、SysReq/WEC、退役欄、罫線合成、証拠の範囲を独立点検した。must 2件、shouldとnitは0件。
+
+- [must] メニュー区切り行が受信時の宣言範囲に含まれていない。最下行に一行メニューと区切りを置くと、親側の合成ACSは0x10050112、Rustは受理した。物理描画の行と、受理に必要な宣言範囲を個別に検査する。根拠 `selection/wire.rs::Definition::layout` と `selection/paint.rs::draw`。［conv:-］
+- [must] Erase Inputが標準欄だけを処理し、選択欄のREAD値が残る。ACSの `ENPTUI5250::processEraseInputKey` と `ENPTUISelectionField::processEraseInputKey` は現役欄を解除して再描画する。根拠 `input/dispatch.rs::input_inner`、`input/edit.rs::erase`。［conv:-］
+
+### T8 R1
+
+CHECK: ok
+FINDINGS: 0
+
+F24の宣言終端、区切りの実描画、境界の回帰試験を独立点検した。

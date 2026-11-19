@@ -829,6 +829,28 @@
       "restore-host 0021 00c1 00c1 00c1",
       "read-after-wec cursor=575 wire=001212a0000004008002080f0011080f0020ffef ENPTUIChoiceSelectionField/3/3/3/0/0 573:true:true:[193, 193, 193, 64, 64] 582:true:false:[195, 195, 195, 64, 64] 591:false:false:[0, 0, 0, 0, 0]",
       "after-host 0021 00c1 00c1 00c1"
+    ],
+    "37-menu-bounds": [
+      "menu-shape 24 80 22 10 3 cursor=1691 ENPTUIMenuBar/2/1/1/0/0 1689:true:false:[193, 194, 195] 1769:true:false:[196, 197, 198]",
+      "menu-shape 24 80 23 10 2 cursor=1771 ENPTUIMenuBar/2/1/1/0/0 1769:true:false:[193, 194, 195] 1849:true:false:[196, 197, 198]",
+      "menu-shape 24 80 23 10 3 cursor=1 wire=000e12a000000480000010050112ffef",
+      "menu-shape 24 80 23 78 1 cursor=1839 ENPTUIMenuBar/2/1/1/0/0 1837:true:false:[193, 194, 195]",
+      "menu-shape 24 80 23 79 0 cursor=1840 ENPTUIMenuBar/2/1/1/0/0 1838:true:false:[193, 194, 195]",
+      "menu-shape 24 80 23 79 1 cursor=1 wire=000e12a000000480000010050112ffef",
+      "menu-shape 24 80 24 10 0 cursor=1851 ENPTUIMenuBar/2/1/1/0/0 1849:true:false:[193, 194, 195]",
+      "menu-shape 24 80 24 10 1 cursor=1 wire=000e12a000000480000010050112ffef",
+      "menu-shape 24 80 24 79 0 cursor=1 wire=000e12a000000480000010050112ffef"
+    ],
+    "939-menu-bounds": [
+      "menu-shape 27 132 25 14 3 cursor=3183 ENPTUIMenuBar/2/1/1/0/0 3181:true:false:[193, 194, 195] 3313:true:false:[196, 197, 198]",
+      "menu-shape 27 132 26 14 2 cursor=3315 ENPTUIMenuBar/2/1/1/0/0 3313:true:false:[193, 194, 195] 3445:true:false:[196, 197, 198]",
+      "menu-shape 27 132 26 14 3 cursor=1 wire=000e12a000000480000010050112ffef",
+      "menu-shape 27 132 26 130 1 cursor=3431 ENPTUIMenuBar/2/1/1/0/0 3429:true:false:[193, 194, 195]",
+      "menu-shape 27 132 26 131 0 cursor=3432 ENPTUIMenuBar/2/1/1/0/0 3430:true:false:[193, 194, 195]",
+      "menu-shape 27 132 26 131 1 cursor=1 wire=000e12a000000480000010050112ffef",
+      "menu-shape 27 132 27 14 0 cursor=3447 ENPTUIMenuBar/2/1/1/0/0 3445:true:false:[193, 194, 195]",
+      "menu-shape 27 132 27 14 1 cursor=1 wire=000e12a000000480000010050112ffef",
+      "menu-shape 27 132 27 131 0 cursor=1 wire=000e12a000000480000010050112ffef"
     ]
   }
 }

@@ -1002,6 +1002,57 @@ mod tests {
     }
 
     #[test]
+    fn menu_separator_checks_declaration_depth_without_moving_its_physical_line() {
+        const MENU: &[u8] = &[
+            0, 0, 0, 1, 0xf0, 0, 0, 0, 0, 5, 1, 1, 0, 0, 0, 0, 8, 0x10, 0, 0, 0x80, 0xc1, 0xc2,
+            0xc3,
+        ];
+        const NEXT_ROW: &[u8] = &[8, 0x10, 0x20, 0, 0x80, 0xc4, 0xc5, 0xc6];
+        const SEPARATOR: &[u8] = &[7, 9, 0, 5, 7, 0, 0x29];
+        for (ccsid, rows, cols, left) in [(37, 24, 80, 10), (939, 27, 132, 14)] {
+            let mut state = state();
+            state.config.ccsid = ccsid;
+            let clear = if rows == 27 {
+                state.config.alternate = ScreenSize::Size27x132;
+                &[4, 0x20, 0][..]
+            } else {
+                &[4, 0x40][..]
+            };
+            for (row, col, second, separator, valid) in [
+                (rows - 2, left, true, true, true),
+                (rows - 1, left, true, false, true),
+                (rows - 1, left, true, true, false),
+                (rows, left, false, false, true),
+                (rows, left, false, true, false),
+                (rows - 1, cols - 2, false, true, true),
+                (rows - 1, cols - 1, false, true, false),
+                (rows - 1, cols - 1, false, false, true),
+                (rows, cols - 1, false, false, false),
+            ] {
+                apply(&mut state, clear).unwrap();
+                let mut menu = MENU.to_vec();
+                if second {
+                    menu.extend_from_slice(NEXT_ROW);
+                }
+                if separator {
+                    menu.extend_from_slice(SEPARATOR);
+                }
+                let result = order(&mut state, row, col, 0x50, &menu).unwrap();
+                if valid {
+                    assert_eq!(result.screen.selections().len(), 1, "{rows} {row}/{col}");
+                    if separator {
+                        let line = (usize::from(second) + 1) * usize::from(cols) + 4;
+                        assert_eq!(state.frame.cells[line].host, 0x29);
+                    }
+                } else {
+                    assert_sense(&result, 0x1005_0112);
+                    assert!(result.screen.selections().is_empty());
+                }
+            }
+        }
+    }
+
+    #[test]
     fn selection_arrows_follow_the_measured_two_row_layout() {
         use crate::datastream::input::{InputAction as Action, InputKey as Key, InputOutcome};
         const MOVES: [(usize, Key, isize, isize); 16] = [
