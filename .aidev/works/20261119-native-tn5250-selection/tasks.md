@@ -1,0 +1,39 @@
+# タスク — TN5250拡張選択欄
+
+公開・予算、ホスト受信と物理描画、入力とREAD、保存と公開セッションの順に結線する。各タスクはWindowsネイティブとLinuxで検証し、独立点検後にローカルコミットする。
+
+- [ ] T1: 選択欄の現役モデルと秘匿済み公開型、保持と候補の予算を結線する
+      対象: `screen/{mod,model,selection}.rs` と `datastream/{selection,frame,limits,projection,transaction}.rs`
+      依存: なし
+      AC: AC2, AC4
+      検証: 位置、範囲、現役順と現在参照、公開候補、ダミーの除外、標準欄との件数、保持とWorkingの独立上限
+- [ ] T2: D9/50とD9/58の閉じた主部・マイナー、各種配置、寿命を処理する
+      対象: `datastream/{selection,structured,control,frame,mod}.rs` と `selection/` 配下
+      依存: T1
+      AC: AC1, AC2, AC4
+      検証: F1〜F3・F5・F6・F8、開始SBA、短い完成命令、付属、種別・件数、プレフィックスとsense、複数個の順と窓除去
+- [ ] T3: 選択肢の文字・属性・指標、メニューバーとボタンの罫線を物理面に描く
+      対象: `datastream/selection/` と `datastream/{grid,projection}.rs`
+      依存: T2
+      AC: AC1, AC2, AC4
+      検証: F3・F9、表示属性と非表示、色と罫線所有、SOHとD9/58のCCSID差、付属バーの物理範囲
+- [ ] T4: キーと版付き選択操作を既存の候補・入力ガードへ結線する
+      対象: `datastream/input/{dispatch,navigation}.rs`、`datastream/input.rs`、`datastream/selection/`、`session/interaction.rs`
+      依存: T3
+      AC: AC2, AC3, AC4
+      検証: 選択可否、二種の選択、フォーカス・矢印・Tabと窓、Slash・Space・Enter・AID、古い画面版、付属のクリック位置
+- [ ] T5: 選択結果のREADとAID・MDT、付属スクロール量を扱う
+      対象: `datastream/{reply,control,apply}.rs`、`datastream/input/aid.rs`、`datastream/selection/`
+      依存: T4
+      AC: AC1, AC3, AC4
+      検証: F4・F7・F10〜F13・F15・F16、単一・複数・付属・混成READ、端の無作用、auto-enterと即時READ、失敗時の原子性
+- [ ] T6: 選択状態をN5SFと内部退避の所有境界に結線する
+      対象: `datastream/{saved,apply}.rs`、`datastream/saved/selection.rs`、`datastream/input/sysreq.rs`
+      依存: T3, T5
+      AC: AC2, AC3, AC4
+      検証: F5・F11・F13・F14、選択末尾の閉じた形、部分範囲外の再描画、非現役、SysReq中・解除後のSBAとREAD、WEC
+- [ ] T7: 両OSの公開セッションでNode.jsなしの合成対向を検証する
+      対象: `crates/tn5250/tests/`、`examples/replay_session_probe.rs`、`docs/reference/`、検証証跡
+      依存: T6
+      AC: AC1, AC2, AC3, AC4, AC5
+      検証: D9/50→公開画面・入力→READ・保存復帰、別世代拒否、合成と旧実機の区別、両OSのNo Node
