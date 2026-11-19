@@ -46,7 +46,7 @@ FINDINGS: 0
 
 ## 正式レビュー R1
 
-- [must] CCSID 37で続く区間のDBCSロールをWCCとD9/54が落とす。ACSのFull UnicodeとCCSID 939の差を両画面寸法で再現した — 根拠: datastream/control.rs の erase_segment、ACS PS5250.eraseField_Work [conv:measurement-sanity]
+- [must] CCSID 37で続く区間のDBCSロールをWCCとD9/54が落とす。ACSのFull UnicodeとCCSID 939の差を両画面寸法で再現した — 根拠: datastream/control.rs の erase_segment、ACS PS5250.eraseField_Work [conv:-]
 
 ### T6 R1 タスク点検
 
