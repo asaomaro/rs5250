@@ -129,9 +129,10 @@ export function draw(canvas, input, text, screen, blinkVisible) {
   context.fillStyle = colors.background;
   context.fillRect(0, 0, source, lines);
   drawContents(context, screen, colors, blinkVisible);
+  // DDS strokes and button edges survive physical scrollbar glyph writes in Rust.
+  drawBars(context, screen, colors);
   drawChoices(context, screen, colors);
   drawGrid(context, screen, colors);
-  drawBars(context, screen, colors);
 
   const [x, y] = origin(screen.caret_position, screen.cols);
   if (screen.cursor !== null && input.dataset.composing !== 'true') {

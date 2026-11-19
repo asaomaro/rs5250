@@ -124,3 +124,83 @@ LinuxとWindowsネイティブの実WebViewで、従来の標準24×80と拡張2
 Linuxの対象全40ターゲットで702件が合格し、失敗とignoredは0件でした。同値のC1による上書き、保存後の物理塗装、80桁と132桁の横位置を対象試験に追加して4件を再実行しました。Clippyとfmtも通過しました。
 
 WebView2では押下後の画面外のポインター移動が周囲のページ要素に届くことを観測し、ページでイベントを受けて取消するようにしました。この取消を一時コピーから外すと、Linuxの試験はホストへの意図しないAIDを検出して失敗しました。証跡は `verification/t7-webview.json` です。
+
+## 正式試験 R2
+
+Linuxは直列、Windowsネイティブは通常構成で全体を実行しました。
+
+| 構成 | Linux | Windowsネイティブ MSVC |
+|---|---:|---:|
+| workspaceの既定featureと全ターゲット | 1291 | 1289 |
+| workspaceのclient・printer featureと全ターゲット | 1641 | 1639 |
+| Node.js無しPATHでのコンパイル済み試験の再実行 | 723 | 721 |
+| hostserverのdoctest | 49 | 49 |
+
+正式承認は既定・任意feature・Node.js無し再実行の延べ7304件です。失敗とignoredは0件です。両OSのworkspaceと必要examples、Clippy、Linuxのfmtが通過しました。Linuxの専用Xvfbで `aidev smoke` の12コマンド、Windowsのネイティブ起動・終了5ケースが通過しました。公開入口は両OSで `verification/t7-webview.json` に記録しました。
+
+| 基準 | 判定と根拠 |
+|---|---|
+| AC1 | pass。ACSの標準・拡張各8組、CCSID・Unicodeと画面寸法、D9/72とHTML DDS、MSVCとLinuxのワイヤを確認 |
+| AC2 | pass。合成ホストが申告によって窓、部分退避、選択、バー、プログラマブルマウス、画面印刷、強調、語送りの経路を選ぶことを確認 |
+| AC3 | pass。実HTTPのHost・Originと接続ハンドル、世代取消、変更前の版からの入力拒否、同一画面の再取得、実WebViewの接続・離脱取消・切断 |
+| AC4 | pass。両実WebViewの画面描画と非表示欄、窓、バー、ボタン、罫線、強調の描画、キーとポインター、バーの行またぎと部分復帰、ホスト応答を確認 |
+| AC5 | pass。LinuxのX11/WebKitGTKとWindowsネイティブのWebView2でNode.js無しの標準・拡張を各2回、拡張24×80でバーを各2回 |
+
+現在のPUB400専用DSM、macOS実機、日本語IMEのOS入力は未確認です。Windowsの試験は実WebView2のDevTools入力イベントで実行し、合成の変換途中入力の秘匿と取消も確認しました。
+
+### 失敗の証跡
+
+正式試験のこのラウンドでは失敗が発生していません。
+
+### 起動確認
+
+```text
+smoke: 20261119-native-tn5250-webview-capabilities
+$ python3 scripts/native-smoke.py
+{"scenario": "standalone", "no_node_path": true, "http_contracts": true, "settings_opened": true}
+{"scenario": "signal-exit", "native_gui": true, "no_node_path": true, "settings_opened": true}
+{"scenario": "window-close", "native_gui": true, "no_node_path": true, "settings_opened": true}
+{"scenario": "early-exit", "native_gui": true, "no_node_path": true, "settings_opened": false}
+{"scenario": "missing-assets", "native_gui": true, "no_node_path": true, "settings_opened": false}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/pcml_native
+{"prepared":true,"arguments":2,"frame_bytes":71,"network":false}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_program_probe --self-check
+{"network":false,"ok":true,"pcml_programs":3,"scenario":"self_check","version":1}$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_program_live.py
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_database_probe --self-check
+{"network":false,"ok":true,"scenario":"self_check","scenarios":["read_only","lob","transaction","cancel"],"version":1}$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_database_live.py
+$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_database_probe.py target/debug/examples/hostserver_database_probe
+{"read_only_cases": 2, "lob_cases": 2, "transaction_cases": 6, "cancel_cases": 2, "passed": 12, "nodefree_child": true}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/display_session_probe --self-check
+{"version":1,"ok":true,"network":false}
+$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_tn5250_session_live.py
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/printer_session_probe --self-check
+{"version":1,"ok":true,"loopback":true,"report":true,"reply_flushed":true,"closed":true}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/replay_session_probe --self-check
+{"version":1,"ok":true,"display":true,"printer":true,"trace":true}
+$ /usr/bin/python3 scripts/scs-html-native.py --fixture-binary target/debug/examples/scs_html_fixture
+{"ok":true,"cases":[{"ok":true,"kind":"main","steps":28,"fontCandidates":7},{"ok":true,"kind":"raw-paint","steps":22,"fontCandidates":7},{"ok":true,"kind":"width-mismatch","steps":13,"fontCandidates":7},{"ok":true,"kind":"reading-width","steps":22,"fontCandidates":7}]}
+smoke: pass (exit 0, 12 本)
+.....................
+----------------------------------------------------------------------
+Ran 21 tests in 1.587s
+
+OK
+...........
+----------------------------------------------------------------------
+Ran 11 tests in 0.048s
+
+OK
+....
+----------------------------------------------------------------------
+Ran 4 tests in 0.002s
+
+OK
+/workspaces/ts5250-rust/scripts/scs-html-native.py:234: DeprecationWarning: WebKit2.WebView.run_javascript is deprecated
+  self.view.run_javascript(script, None, completed, None)
+/workspaces/ts5250-rust/scripts/scs-html-native.py:227: DeprecationWarning: WebKit2.WebView.run_javascript_finish is deprecated
+  response = json.loads(view.run_javascript_finish(task).get_js_value().to_string())
+```
+
+## T8 — バーと同じセルのDDS罫線
+
+合成ホストが同じセルに赤いDDS罫線と縦バーを描き、隣の罫線、重なる罫線、バー、ボタン、窓、カーソルを画素またはウィンドウ表示で確認しました。修正前のLinuxでは重なる罫線だけを検出できませんでした。描画順の修正後、Linuxの実WebKitGTKとWindowsネイティブの実WebView2がそれぞれ6ケースに成功しました。標準24×80と拡張27×132を各2回、拡張24×80のバー経路を各2回検証しました。証跡は `verification/t8-webview.json` です。

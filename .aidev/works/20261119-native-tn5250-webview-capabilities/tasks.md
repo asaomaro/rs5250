@@ -36,3 +36,8 @@
       依存: T3, T4, T5, T6
       AC: AC2, AC3, AC4, AC5
       検証: 縦バーの実列、横バーの行またぎ、折り返し部分の解放、部分復帰と同位置再描画、画面外への離脱・再入場でのクリック取消、版とワイヤ
+- [x] T8: バーと同じ物理セルのDDS罫線をWebViewに表示する
+      対象: web/assets/terminal-screen.js、scripts/terminal-webview-smoke.py
+      依存: T7
+      AC: AC2, AC4, AC5
+      検証: バーと同じセルにホストが定義した赤い罫線と隣のバーを両OSで画素検査する

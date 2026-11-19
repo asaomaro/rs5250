@@ -1,0 +1,195 @@
+{
+  "baseline": {
+    "linux": [
+      {
+        "profile": "standard",
+        "engine": "webkitgtk",
+        "node_tools_removed_from_path": true,
+        "host_query": true,
+        "keyboard_read": true,
+        "masked": true,
+        "pointer_aid": false,
+        "extended_draw": false,
+        "composition_mask": false,
+        "disconnect": true,
+        "scrollbars": false,
+        "dds_over_bar": false
+      },
+      {
+        "profile": "standard",
+        "engine": "webkitgtk",
+        "node_tools_removed_from_path": true,
+        "host_query": true,
+        "keyboard_read": true,
+        "masked": true,
+        "pointer_aid": false,
+        "extended_draw": false,
+        "composition_mask": false,
+        "disconnect": true,
+        "scrollbars": false,
+        "dds_over_bar": false
+      },
+      {
+        "profile": "enhanced",
+        "engine": "webkitgtk",
+        "node_tools_removed_from_path": true,
+        "host_query": true,
+        "keyboard_read": true,
+        "masked": true,
+        "pointer_aid": true,
+        "extended_draw": true,
+        "composition_mask": false,
+        "disconnect": true,
+        "scrollbars": false,
+        "dds_over_bar": true
+      },
+      {
+        "profile": "enhanced",
+        "engine": "webkitgtk",
+        "node_tools_removed_from_path": true,
+        "host_query": true,
+        "keyboard_read": true,
+        "masked": true,
+        "pointer_aid": true,
+        "extended_draw": true,
+        "composition_mask": false,
+        "disconnect": true,
+        "scrollbars": false,
+        "dds_over_bar": true
+      }
+    ],
+    "windows": [
+      {
+        "profile": "standard",
+        "engine": "webview2",
+        "node_tools_removed_from_path": true,
+        "host_query": true,
+        "keyboard_read": true,
+        "masked": true,
+        "pointer_aid": false,
+        "extended_draw": false,
+        "composition_mask": true,
+        "disconnect": true,
+        "scrollbars": false,
+        "dds_over_bar": false
+      },
+      {
+        "profile": "standard",
+        "engine": "webview2",
+        "node_tools_removed_from_path": true,
+        "host_query": true,
+        "keyboard_read": true,
+        "masked": true,
+        "pointer_aid": false,
+        "extended_draw": false,
+        "composition_mask": true,
+        "disconnect": true,
+        "scrollbars": false,
+        "dds_over_bar": false
+      },
+      {
+        "profile": "enhanced",
+        "engine": "webview2",
+        "node_tools_removed_from_path": true,
+        "host_query": true,
+        "keyboard_read": true,
+        "masked": true,
+        "pointer_aid": true,
+        "extended_draw": true,
+        "composition_mask": true,
+        "disconnect": true,
+        "scrollbars": false,
+        "dds_over_bar": true
+      },
+      {
+        "profile": "enhanced",
+        "engine": "webview2",
+        "node_tools_removed_from_path": true,
+        "host_query": true,
+        "keyboard_read": true,
+        "masked": true,
+        "pointer_aid": true,
+        "extended_draw": true,
+        "composition_mask": true,
+        "disconnect": true,
+        "scrollbars": false,
+        "dds_over_bar": true
+      }
+    ]
+  },
+  "scrollbars": {
+    "linux": [
+      {
+        "profile": "enhanced",
+        "engine": "webkitgtk",
+        "node_tools_removed_from_path": true,
+        "host_query": true,
+        "keyboard_read": true,
+        "masked": true,
+        "pointer_aid": true,
+        "extended_draw": true,
+        "composition_mask": false,
+        "disconnect": true,
+        "scrollbars": true,
+        "dds_over_bar": true
+      },
+      {
+        "profile": "enhanced",
+        "engine": "webkitgtk",
+        "node_tools_removed_from_path": true,
+        "host_query": true,
+        "keyboard_read": true,
+        "masked": true,
+        "pointer_aid": true,
+        "extended_draw": true,
+        "composition_mask": false,
+        "disconnect": true,
+        "scrollbars": true,
+        "dds_over_bar": true
+      }
+    ],
+    "windows": [
+      {
+        "profile": "enhanced",
+        "engine": "webview2",
+        "node_tools_removed_from_path": true,
+        "host_query": true,
+        "keyboard_read": true,
+        "masked": true,
+        "pointer_aid": true,
+        "extended_draw": true,
+        "composition_mask": true,
+        "disconnect": true,
+        "scrollbars": true,
+        "dds_over_bar": true
+      },
+      {
+        "profile": "enhanced",
+        "engine": "webview2",
+        "node_tools_removed_from_path": true,
+        "host_query": true,
+        "keyboard_read": true,
+        "masked": true,
+        "pointer_aid": true,
+        "extended_draw": true,
+        "composition_mask": true,
+        "disconnect": true,
+        "scrollbars": true,
+        "dds_over_bar": true
+      }
+    ]
+  },
+  "mutation": {
+    "platform": "linux",
+    "test": "dds-over-bar",
+    "layer_order": "grid-before-bar",
+    "checks": [
+      true,
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  }
+}

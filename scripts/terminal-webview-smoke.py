@@ -94,9 +94,10 @@ def host(listener, events, profile, restored):
                 button = bytes.fromhex('15000bd95500000040020031')
                 window = bytes.fromhex('110a25150011d9510000000514081080000000e6c9')
                 grid = bytes.fromhex('150016d960012000200004000b000005050101ffff0101')
+                grid_on_bar = bytes.fromhex('150016d960012000200004000b000005150101ffff0101')
                 focus = bytes.fromhex('110a081d4600892d200004c1c2c3c4130a0b')
                 settings = bytes.fromhex('04110008110101') + 'POINTER'.encode('cp037')
-                host_write(peer, settings + push + bar + button + window + grid + focus + bytes.fromhex('04520008'))
+                host_write(peer, settings + push + grid_on_bar + bar + button + window + grid + focus + bytes.fromhex('04520008'))
                 events.put('pointer')
                 pointer = host_read(peer)
                 assert pointer == bytes([9, 18, 0x31]) + fields, f'unexpected pointer reply {pointer.hex()}'
@@ -333,10 +334,11 @@ class X11:
     def drawn_controls(self, left, top):
         line = self.pixels(left + 40, top + 80, 10, 2)
         bar = self.pixels(left + 200, top + 80, 10, 160)
+        line_on_bar = self.pixels(left + 200, top + 80, 10, 2)
         button = self.pixels(left + 138, top + 298, 62, 22)
         window = self.pixels(left + 365, top + 180, 240, 18)
         focus = self.pixels(left + 80, top + 180, 10, 2)
-        self.drawing = [0xff9294 in line, 0x80a6bc in bar, 0x80a6bc in button,
+        self.drawing = [0xff9294 in line, 0xff9294 in line_on_bar, 0x80a6bc in bar, 0x80a6bc in button,
                         len(window) > 1, 0xff9294 in focus]
         return all(self.drawing)
 
@@ -466,7 +468,7 @@ class WebView2:
             }
             return false;
           };
-          return [has(40,80,10,2,0xff9294), has(200,80,10,160,0x80a6bc),
+          return [has(40,80,10,2,0xff9294), has(200,80,10,2,0xff9294), has(200,80,10,160,0x80a6bc),
             has(138,298,62,22,0x80a6bc), document.getElementById('terminal-text').textContent.includes('WI'),
             has(80,180,10,2,0xff9294),
             document.getElementById('terminal-input').style.left === '80px' &&
@@ -666,7 +668,8 @@ def check(binary, web, profile, display_name, scrollbars):
                     return {'profile': profile, 'engine': 'webview2' if windows else 'webkitgtk',
                             'node_tools_removed_from_path': True, 'host_query': True, 'keyboard_read': True, 'masked': True,
                             'pointer_aid': profile == 'enhanced', 'extended_draw': profile == 'enhanced',
-                            'composition_mask': windows, 'disconnect': True, 'scrollbars': scrollbars}
+                            'composition_mask': windows, 'disconnect': True, 'scrollbars': scrollbars,
+                            'dds_over_bar': profile == 'enhanced'}
                 finally:
                     if browser is not None:
                         browser.close()
