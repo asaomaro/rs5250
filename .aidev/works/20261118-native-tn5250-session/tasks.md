@@ -26,7 +26,7 @@
       対象: 新規 `crates/tn5250/src/session/` の会話・認証と `telnet/options.rs` の入力境界 — research F1〜F5、architecture「タスク間の契約」
       依存: T1, T2, T3
       AC: AC1, AC2, AC3, AC4
-- [ ] T5: 一つの接続で入力と受信を順序づけ、画面世代、有界保留、部分送信、連続READ、停止を処理する
+- [x] T5: 一つの接続で入力と受信を順序づけ、画面世代、有界保留、部分送信、連続READ、停止を処理する
       対象: `crates/tn5250/src/session/` の稼働ownerと内部I/O回帰 — research F5、design「表示への適用と送信の順序」、D1
       依存: T4
       AC: AC2, AC3, AC4

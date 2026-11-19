@@ -36,3 +36,17 @@ CHECK: ok
 FINDINGS: 0
 
 正の能力返信の論理GDS長を生成前に検査し、上限から外れた場合は送信と画面公開を行わず終端する点を再点検しました。長さの算出は作成経路と共有します。
+
+### T5 R1
+
+CHECK: findings
+FINDINGS: 1
+
+- [should] 件数に余裕を持たせた条件で、保留フレームの合計バイト数ちょうどの受理と1バイト超過の拒否を独立に検査する。拒否後のEOFと画面失効も確認する — 根拠: `session/conversation.rs::hold`、`session/conversation/tests.rs` [conv:-]
+
+### T5 R2
+
+CHECK: ok
+FINDINGS: 0
+
+件数境界に加え、合計バイト数ちょうどの受理と1バイト超過でのEOFとして観測するソケット終端・現在画面の失効を点検しました。Clippyで検出した条件のネストも解消しました。

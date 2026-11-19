@@ -150,6 +150,10 @@ impl TelnetEngine {
     pub fn record_mode(&self) -> bool {
         (self.local[0] && self.remote[0]) || (self.local[25] && self.remote[25])
     }
+    /// Detect an unfinished command, record or authentication exchange at a transport EOF.
+    pub fn has_incomplete_input(&self) -> bool {
+        !matches!(self.state, State::Data) || !self.record.is_empty() || self.pending.is_some()
+    }
     /// Release retained receive/auth allocations idempotently; already-owned caller batches remain caller-owned.
     pub fn close(&mut self) {
         self.closed = true;

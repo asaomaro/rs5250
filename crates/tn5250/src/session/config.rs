@@ -7,6 +7,21 @@ use crate::{
     terminal_type::terminal_type_for,
 };
 
+/// Remaining records held while the display awaits a local acknowledgement or SysReq input.
+#[derive(Debug, Clone, Copy)]
+pub struct HoldLimits {
+    pub records: u8,
+    pub bytes: usize,
+}
+impl Default for HoldLimits {
+    fn default() -> Self {
+        Self {
+            records: 16,
+            bytes: 256 * 1024,
+        }
+    }
+}
+
 /// Explicit display settings usable by UI, CLI and native verification callers.
 pub struct DisplayOptions {
     pub display: DisplayConfig,
@@ -18,6 +33,7 @@ pub struct DisplayOptions {
     pub character_set: Option<u32>,
     pub wire_limits: WireLimits,
     pub display_limits: DisplayLimits,
+    pub hold_limits: HoldLimits,
     pub authentication: Option<Authentication>,
 }
 impl DisplayOptions {
@@ -33,6 +49,7 @@ impl DisplayOptions {
             character_set: None,
             wire_limits: WireLimits::default(),
             display_limits: DisplayLimits::default(),
+            hold_limits: HoldLimits::default(),
             authentication: None,
         }
     }

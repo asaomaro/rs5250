@@ -2,4 +2,5 @@
 pub mod auth;
 pub mod config;
 pub mod conversation;
+pub mod interaction;
 pub mod transport;

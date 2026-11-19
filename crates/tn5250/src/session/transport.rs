@@ -352,6 +352,13 @@ pub struct Transport {
     stream: Option<Box<dyn Stream>>,
 }
 impl Transport {
+    #[cfg(test)]
+    pub(super) fn test_stream(stream: tokio::io::DuplexStream) -> Self {
+        Self {
+            stream: Some(Box::new(stream)),
+        }
+    }
+
     /// A single nonempty read is cancellation-safe while an event owner is idle.
     pub async fn read(&mut self, buffer: &mut [u8]) -> Result<usize, TransportError> {
         let phase = TransportPhase::Read;

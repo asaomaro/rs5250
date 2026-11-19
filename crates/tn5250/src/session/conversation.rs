@@ -1,15 +1,19 @@
 //! A conversation leases the stream for one work batch so interrupted work cannot be resumed.
 use super::{
     auth::{AuthError, Challenge},
-    config::DisplayOptions,
-    transport::{Transport, TransportConfig, TransportError},
+    config::{DisplayOptions, HoldLimits},
+    interaction::{
+        AidDelivery, AidReceipt, DisplayVersion, Interaction, InteractionReceipt,
+        InteractionRefusal, PendingAid,
+    },
+    transport::{Transport, TransportConfig, TransportDelivery, TransportError, TransportFailure},
 };
 use crate::{
-    WireLimits,
+    Bytes, WireLimits,
     datastream::{
         DisplayConfig, DisplayState,
         apply::{Applied, Progress},
-        effects::{AidEffects, Effect},
+        effects::{AidEffects, Effect, PendingAidId},
         error::{DisplayError, DisplayResource},
         input::InputStatus,
         limits::DisplayLimits,
@@ -24,7 +28,7 @@ use crate::{
     },
     terminal_type::ScreenSize,
 };
-use std::fmt;
+use std::{collections::VecDeque, fmt, sync::Arc};
 use tokio::time::{self, Instant};
 
 const READ_BYTES: usize = 8192;
@@ -45,6 +49,10 @@ pub enum ConversationError {
     DeviceInUse,
     StartupRejected,
     PeerTerminated,
+    IncompleteWire,
+    HeldLimit,
+    VersionLimit,
+    ModeInterrupted,
     Closed,
 }
 impl fmt::Display for ConversationError {
@@ -74,6 +82,7 @@ pub enum Presentation {
 
 /// One committed, masked display update after the replies in its wire batch have flushed.
 pub struct DisplayUpdate {
+    pub version: Option<DisplayVersion>,
     pub screen: Screen,
     pub status: InputStatus,
     pub progress: Progress,
@@ -91,8 +100,24 @@ pub struct Indicators {
 /// No display update means this successful batch did not publish a new snapshot.
 pub struct Received {
     pub presentation: Presentation,
-    pub display: Option<DisplayUpdate>,
+    pub display: Option<Arc<DisplayUpdate>>,
     pub indicators: Indicators,
+}
+
+/// Accepted interactions include both the current publication and the action's own result.
+pub enum InteractionResult {
+    Applied {
+        received: Received,
+        receipt: InteractionReceipt,
+    },
+    Refused(InteractionRefusal),
+}
+
+/// A read step is safe to cancel separately from dispatch, which may already own output.
+pub(super) struct ReadChunk {
+    bytes: [u8; READ_BYTES],
+    length: usize,
+    deadline: Instant,
 }
 
 pub struct Conversation {
@@ -117,6 +142,14 @@ struct State {
     record_mode: bool,
     startup_confirmed: bool,
     startup_deadline: Option<Instant>,
+    identity: Arc<()>,
+    revision: u64,
+    current: Option<Arc<DisplayUpdate>>,
+    progress: Progress,
+    held: VecDeque<Bytes>,
+    held_bytes: usize,
+    hold_limits: HoldLimits,
+    pending_aid: Option<PendingAid>,
 }
 
 impl Conversation {
@@ -126,7 +159,14 @@ impl Conversation {
         options: DisplayOptions,
         deadline: Instant,
     ) -> Result<Self, ConversationError> {
+        let hold_limits = options.hold_limits;
+        if hold_limits.bytes > 16 * 1024 * 1024 {
+            return Err(ConversationError::HeldLimit);
+        }
         let (capabilities, wire_limits, display_limits, wire, auth) = options.prepare();
+        if wire_limits.max_input_bytes == 0 {
+            return Err(ConversationError::Wire);
+        }
         let display = DisplayState::new(
             DisplayConfig {
                 ccsid: capabilities.ccsid,
@@ -154,6 +194,14 @@ impl Conversation {
                     record_mode: false,
                     startup_confirmed: false,
                     startup_deadline: Some(deadline),
+                    identity: Arc::new(()),
+                    revision: 0,
+                    current: None,
+                    progress: Progress::Complete,
+                    held: VecDeque::new(),
+                    held_bytes: 0,
+                    hold_limits,
+                    pending_aid: None,
                 },
             }),
         })
@@ -164,29 +212,80 @@ impl Conversation {
         self.active.is_none()
     }
 
+    /// Return a current snapshot only while the conversation still owns its stream.
+    pub fn current(&self) -> Option<Arc<DisplayUpdate>> {
+        self.active.as_ref()?.state.current.clone()
+    }
+
     /// Read a bounded chunk and dispatch its events in wire order. An interrupted read with no
     /// bytes consumed is safe to abandon. An interrupted dispatch consumes the entire conversation.
     pub async fn receive(&mut self, deadline: Instant) -> Result<Received, ConversationError> {
+        let chunk = self.read_chunk(deadline).await;
+        self.dispatch_chunk(chunk).await
+    }
+
+    pub(super) async fn read_chunk(
+        &mut self,
+        deadline: Instant,
+    ) -> Result<ReadChunk, ConversationError> {
         let active = self.active.as_mut().ok_or(ConversationError::Closed)?;
-        let deadline = active
-            .state
-            .startup_deadline
-            .map_or(deadline, |startup| deadline.min(startup));
+        let deadline = active.state.limit_deadline(deadline);
         let mut bytes = [0; READ_BYTES];
-        let length = READ_BYTES.min(active.state.wire_limits.max_input_bytes);
-        if length == 0 {
-            self.active = None;
-            return Err(ConversationError::Wire);
-        }
-        let outcome = until(deadline, async {
-            Ok(active.transport.read(&mut bytes[..length]).await?)
+        let capacity = READ_BYTES.min(active.state.wire_limits.max_input_bytes);
+        let length = until(deadline, async {
+            Ok(active.transport.read(&mut bytes[..capacity]).await?)
         })
-        .await;
+        .await?;
+        Ok(ReadChunk {
+            bytes,
+            length,
+            deadline,
+        })
+    }
+
+    pub(super) async fn dispatch_chunk(
+        &mut self,
+        chunk: Result<ReadChunk, ConversationError>,
+    ) -> Result<Received, ConversationError> {
         let mut active = self.active.take().ok_or(ConversationError::Closed)?;
-        let count = outcome?;
+        let chunk = match chunk {
+            Err(ConversationError::Transport(error))
+                if error.failure == TransportFailure::Eof
+                    && active.state.wire.has_incomplete_input() =>
+            {
+                return Err(ConversationError::IncompleteWire);
+            }
+            result => result?,
+        };
         let result = active
             .state
-            .dispatch(&mut active.transport, &bytes[..count], deadline)
+            .dispatch(
+                &mut active.transport,
+                &chunk.bytes[..chunk.length],
+                chunk.deadline,
+            )
+            .await?;
+        self.active = Some(active);
+        Ok(result)
+    }
+
+    /// Apply one action against the currently issued display version; stale actions never reach the display owner.
+    pub async fn interact(
+        &mut self,
+        version: &DisplayVersion,
+        action: Interaction,
+        deadline: Instant,
+    ) -> Result<InteractionResult, ConversationError> {
+        let active = self.active.as_ref().ok_or(ConversationError::Closed)?;
+        if !active.state.accepts(version) {
+            return Ok(InteractionResult::Refused(InteractionRefusal::StaleDisplay));
+        }
+        let mut active = self.active.take().ok_or(ConversationError::Closed)?;
+        let deadline = active.state.limit_deadline(deadline);
+        ensure_deadline(deadline)?;
+        let result = active
+            .state
+            .interact(&mut active.transport, action, deadline)
             .await?;
         self.active = Some(active);
         Ok(result)
@@ -202,6 +301,124 @@ impl Conversation {
 }
 
 impl State {
+    fn limit_deadline(&self, deadline: Instant) -> Instant {
+        let deadline = self
+            .startup_deadline
+            .map_or(deadline, |startup| deadline.min(startup));
+        self.pending_aid
+            .as_ref()
+            .map_or(deadline, |aid| deadline.min(aid.deadline))
+    }
+
+    fn accepts(&self, expected: &DisplayVersion) -> bool {
+        self.current
+            .as_ref()
+            .and_then(|display| display.version.as_ref())
+            == Some(expected)
+    }
+
+    fn publish(&mut self, display: Option<DisplayUpdate>) -> Result<Received, ConversationError> {
+        let display = match display {
+            Some(mut display) => {
+                if self.presentation == Presentation::Display {
+                    self.revision = self
+                        .revision
+                        .checked_add(1)
+                        .ok_or(ConversationError::VersionLimit)?;
+                    display.version = Some(DisplayVersion {
+                        identity: self.identity.clone(),
+                        generation: self.revision,
+                    });
+                }
+                let display = Arc::new(display);
+                self.current = Some(display.clone());
+                Some(display)
+            }
+            None => {
+                if self.presentation == Presentation::Negotiating {
+                    self.current = None;
+                }
+                None
+            }
+        };
+        Ok(Received {
+            presentation: self.presentation,
+            display,
+            indicators: self.indicators,
+        })
+    }
+
+    async fn interact(
+        &mut self,
+        transport: &mut Transport,
+        action: Interaction,
+        deadline: Instant,
+    ) -> Result<InteractionResult, ConversationError> {
+        let applied = match action {
+            Interaction::Input(action) => self
+                .display
+                .input(action)
+                .map(|result| (result.applied, Some(result.outcome), result.queued_aid)),
+            Interaction::AcknowledgeMessage => self
+                .display
+                .acknowledge_message()
+                .map(|applied| (applied, None, None)),
+        };
+        let (applied, outcome, queued) = match applied {
+            Ok(value) => value,
+            Err(error @ DisplayError::ContinuationFailed { .. }) => return Err(error.into()),
+            Err(error) => {
+                return Ok(InteractionResult::Refused(InteractionRefusal::Display(
+                    error,
+                )));
+            }
+        };
+        let receipt = if let Some(id) = queued {
+            let (pending, completion) = PendingAid::new(id, deadline);
+            self.pending_aid = Some(pending);
+            AidReceipt::Waiting(completion)
+        } else if applied.aid.input_record.is_some() {
+            AidReceipt::Flushed
+        } else {
+            AidReceipt::None
+        };
+        let mut display = self.forward_effects(transport, applied, deadline).await?;
+        while self.progress == Progress::Complete {
+            let Some(next) = self.held.pop_front() else {
+                break;
+            };
+            self.held_bytes -= next.as_slice().len();
+            let applied = self.display.apply_record(next.as_slice())?;
+            display = self.forward_effects(transport, applied, deadline).await?;
+        }
+        ensure_deadline(deadline)?;
+        let received = self.publish(Some(display))?;
+        Ok(InteractionResult::Applied {
+            received,
+            receipt: InteractionReceipt {
+                outcome,
+                aid: receipt,
+            },
+        })
+    }
+
+    fn hold(&mut self, record: Bytes) -> Result<(), ConversationError> {
+        let size = self
+            .held_bytes
+            .checked_add(record.as_slice().len())
+            .ok_or(ConversationError::HeldLimit)?;
+        if self.held.len() >= usize::from(self.hold_limits.records) || size > self.hold_limits.bytes
+        {
+            return Err(ConversationError::HeldLimit);
+        }
+        self.held
+            .try_reserve(1)
+            .map_err(|_| ConversationError::HeldLimit)?;
+        self.held.push_back(record);
+        self.held_bytes = size;
+        Ok(())
+    }
+
     async fn dispatch(
         &mut self,
         transport: &mut Transport,
@@ -219,6 +436,11 @@ impl State {
             match event {
                 WireEvent::Send(bytes) => transport.write(bytes.as_slice(), deadline).await?,
                 WireEvent::RecordMode(active) => {
+                    if !active
+                        && (self.progress != Progress::Complete || self.pending_aid.is_some())
+                    {
+                        return Err(ConversationError::ModeInterrupted);
+                    }
                     self.record_mode = active;
                     self.banner = None;
                     display = None;
@@ -229,10 +451,16 @@ impl State {
                     self.presentation = Presentation::Banner;
                 }
                 WireEvent::Record(bytes) => {
-                    if let Some(applied) = self.record(bytes.as_slice())? {
-                        display = Some(self.forward_effects(transport, applied, deadline).await?);
-                        self.presentation = Presentation::Display;
-                        self.startup_deadline = None;
+                    if self.is_display_record(bytes.as_slice())? {
+                        if self.progress != Progress::Complete {
+                            self.hold(bytes)?;
+                        } else {
+                            let applied = self.display.apply_record(bytes.as_slice())?;
+                            display =
+                                Some(self.forward_effects(transport, applied, deadline).await?);
+                            self.presentation = Presentation::Display;
+                            self.startup_deadline = None;
+                        }
                     }
                 }
                 WireEvent::AuthRequest { token, server_seed } => {
@@ -257,15 +485,11 @@ impl State {
             }
         }
         ensure_deadline(deadline)?;
-        Ok(Received {
-            presentation: self.presentation,
-            display,
-            indicators: self.indicators,
-        })
+        self.publish(display)
     }
 
     /// Miscellaneous GDS flags are before the variable header. F10 confirms these are not raw_flag1.
-    fn record(&mut self, bytes: &[u8]) -> Result<Option<Applied>, ConversationError> {
+    fn is_display_record(&mut self, bytes: &[u8]) -> Result<bool, ConversationError> {
         if !self.record_mode {
             return Err(ConversationError::Wire);
         }
@@ -285,7 +509,7 @@ impl State {
                         parse_startup_response(bytes).ok_or(ConversationError::InvalidStartup)?;
                     if response.code == [b'8' as u16, b'9' as u16, b'0' as u16, b'2' as u16] {
                         if self.wire.can_retry_device_name() {
-                            return Ok(None);
+                            return Ok(false);
                         }
                         return Err(ConversationError::DeviceInUse);
                     }
@@ -294,9 +518,9 @@ impl State {
                     }
                 }
                 self.startup_confirmed = true;
-                Ok(None)
+                Ok(false)
             }
-            _ => Ok(Some(self.display.apply_record(bytes)?)),
+            _ => Ok(true),
         }
     }
 
@@ -321,6 +545,7 @@ impl State {
         let mut status = applied.status;
         status.locked = true;
         Ok(DisplayUpdate {
+            version: None,
             screen: applied.screen,
             status,
             progress: applied.progress,
@@ -334,10 +559,15 @@ impl State {
         applied: Applied,
         deadline: Instant,
     ) -> Result<DisplayUpdate, ConversationError> {
-        for effect in applied.effects {
+        for (index, effect) in applied.effects.into_iter().enumerate() {
             match effect {
                 Effect::SendRecord(record) => {
-                    self.send_record(transport, record.as_slice(), deadline)
+                    let pending = applied
+                        .aid
+                        .queued_record
+                        .filter(|queued| queued.effect == index)
+                        .map(|queued| queued.id);
+                    self.send_record(transport, record.as_slice(), deadline, pending)
                         .await?
                 }
                 Effect::QueryRequest(kind) => {
@@ -345,7 +575,7 @@ impl State {
                         .check(DisplayResource::ReplyBytes, query_reply_gds_len(kind))?;
                     let record = query_reply(kind, self.capabilities)
                         .map_err(|_| ConversationError::Wire)?;
-                    self.send_record(transport, &record, deadline).await?;
+                    self.send_record(transport, &record, deadline, None).await?;
                 }
                 Effect::Alarm => {
                     self.indicators.alarm_count = self.indicators.alarm_count.saturating_add(1)
@@ -354,7 +584,16 @@ impl State {
                 Effect::ErrorMessage(active) => self.indicators.error_message = active,
             }
         }
+        if self
+            .pending_aid
+            .as_ref()
+            .is_some_and(|pending| Some(pending.id) != applied.aid.pending)
+        {
+            self.pending_aid.take();
+        }
+        self.progress = applied.progress;
         Ok(DisplayUpdate {
+            version: None,
             screen: applied.screen,
             status: applied.status,
             progress: applied.progress,
@@ -363,15 +602,35 @@ impl State {
     }
 
     async fn send_record(
-        &self,
+        &mut self,
         transport: &mut Transport,
         record: &[u8],
         deadline: Instant,
+        queued: Option<PendingAidId>,
     ) -> Result<(), ConversationError> {
         let bytes = self
             .wire
             .send_record(record)
             .map_err(|_| ConversationError::Wire)?;
+        if self
+            .pending_aid
+            .as_ref()
+            .is_some_and(|pending| Some(pending.id) == queued)
+            && let Some(mut pending) = self.pending_aid.take()
+        {
+            pending.begin_write();
+            let result = transport
+                .write(&bytes, deadline.min(pending.deadline))
+                .await;
+            let delivery = match &result {
+                Ok(()) => AidDelivery::Flushed,
+                Err(error) if error.delivery == TransportDelivery::NotSent => AidDelivery::NotSent,
+                Err(_) => AidDelivery::PossiblySent,
+            };
+            pending.finish(delivery);
+            result?;
+            return Ok(());
+        }
         transport.write(&bytes, deadline).await?;
         Ok(())
     }

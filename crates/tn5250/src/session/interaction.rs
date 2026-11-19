@@ -1,0 +1,108 @@
+//! Display tokens gate user actions; AID delivery follows the write that actually owns the effect.
+use crate::datastream::{
+    effects::PendingAidId,
+    error::DisplayError,
+    input::{InputAction, InputOutcome},
+};
+use std::{fmt, sync::Arc};
+use tokio::{sync::oneshot, time::Instant};
+
+/// A token is accepted only for the current writable publication on its original connection.
+#[derive(Clone)]
+pub struct DisplayVersion {
+    pub(super) identity: Arc<()>,
+    pub(super) generation: u64,
+}
+impl fmt::Debug for DisplayVersion {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("DisplayVersion { .. }")
+    }
+}
+impl PartialEq for DisplayVersion {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.identity, &other.identity) && self.generation == other.generation
+    }
+}
+impl Eq for DisplayVersion {}
+
+/// Both input and message acknowledgement request a specific current publication.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Interaction {
+    Input(InputAction),
+    AcknowledgeMessage,
+}
+
+/// A local refusal does not close a healthy connection and has no host-side effect.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InteractionRefusal {
+    StaleDisplay,
+    Display(DisplayError),
+}
+
+/// A successful flush only confirms local delivery to the transport.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AidDelivery {
+    Flushed,
+    NotSent,
+    PossiblySent,
+}
+
+/// Separate an immediate reply from a locally held AID waiting for a host READ.
+#[derive(Debug)]
+pub enum AidReceipt {
+    None,
+    Flushed,
+    Waiting(AidCompletion),
+}
+
+#[derive(Debug)]
+pub struct AidCompletion(oneshot::Receiver<AidDelivery>);
+impl AidCompletion {
+    /// This handle is one-shot. Dropping it does not retract a previously admitted action.
+    pub async fn wait(self) -> AidDelivery {
+        self.0.await.unwrap_or(AidDelivery::PossiblySent)
+    }
+}
+
+/// An accepted action returns its associated AID information separately from the screen.
+#[derive(Debug)]
+pub struct InteractionReceipt {
+    pub outcome: Option<InputOutcome>,
+    pub aid: AidReceipt,
+}
+
+pub(super) struct PendingAid {
+    pub id: PendingAidId,
+    pub deadline: Instant,
+    result: Option<oneshot::Sender<AidDelivery>>,
+    delivery: AidDelivery,
+}
+impl PendingAid {
+    pub fn new(id: PendingAidId, deadline: Instant) -> (Self, AidCompletion) {
+        let (send, receive) = oneshot::channel();
+        (
+            Self {
+                id,
+                deadline,
+                result: Some(send),
+                delivery: AidDelivery::NotSent,
+            },
+            AidCompletion(receive),
+        )
+    }
+
+    pub fn begin_write(&mut self) {
+        self.delivery = AidDelivery::PossiblySent;
+    }
+
+    pub fn finish(mut self, delivery: AidDelivery) {
+        self.delivery = delivery;
+    }
+}
+impl Drop for PendingAid {
+    fn drop(&mut self) {
+        if let Some(result) = self.result.take() {
+            let _ = result.send(self.delivery);
+        }
+    }
+}

@@ -466,3 +466,375 @@ async fn a_positive_capability_response_cannot_bypass_the_display_reply_limit() 
         0
     );
 }
+
+fn version(session: &Conversation) -> DisplayVersion {
+    session.current().unwrap().version.clone().unwrap()
+}
+
+async fn initial_display(session: &mut Conversation, peer: &mut TcpStream) {
+    peer.write_all(&[BINARY.as_slice(), &framed(&simple_screen())].concat())
+        .await
+        .unwrap();
+    assert_eq!(
+        next_display(session).await.presentation,
+        Presentation::Display
+    );
+    assert_reply(peer, &BINARY_REPLY).await;
+}
+
+/// Only the current version from the same owner can edit the terminal.
+#[tokio::test]
+async fn old_and_cross_connection_versions_do_not_reach_input() {
+    use crate::datastream::input::{InputAction, InputKey};
+    let (mut session, mut peer) = connect(default_options()).await;
+    let (mut other, mut other_peer) = connect(default_options()).await;
+    initial_display(&mut session, &mut peer).await;
+    initial_display(&mut other, &mut other_peer).await;
+    let foreign = version(&other);
+    let current = version(&session);
+    let toggle = Interaction::Input(InputAction::Key(InputKey::ToggleInsert));
+    assert!(matches!(
+        session
+            .interact(&foreign, toggle, deadline())
+            .await
+            .unwrap(),
+        InteractionResult::Refused(InteractionRefusal::StaleDisplay)
+    ));
+    assert!(matches!(
+        session
+            .interact(&current, toggle, deadline())
+            .await
+            .unwrap(),
+        InteractionResult::Applied { .. }
+    ));
+    assert_ne!(version(&session), current);
+    assert!(matches!(
+        session
+            .interact(&current, toggle, deadline())
+            .await
+            .unwrap(),
+        InteractionResult::Refused(InteractionRefusal::StaleDisplay)
+    ));
+    assert!(session.current().unwrap().status.insert);
+}
+
+fn read_order() -> Vec<u8> {
+    let record = gds::build_record(2, &[4, 0x42, 0, 0], RecordOptions::default()).unwrap();
+    framed(&record)
+}
+
+async fn queue_enter(
+    session: &mut Conversation,
+    peer: &mut TcpStream,
+    deadline: Instant,
+) -> crate::session::interaction::AidCompletion {
+    use crate::{aid_keys::AidKey, datastream::input::InputAction};
+    let clear_read =
+        gds::build_record(2, &[4, 0xf3, 0, 4, 0xd9, 0x71], RecordOptions::default()).unwrap();
+    peer.write_all(&framed(&clear_read)).await.unwrap();
+    next_display(session).await;
+    let amount = session
+        .interact(
+            &version(session),
+            Interaction::Input(InputAction::Aid(AidKey::Enter)),
+            deadline,
+        )
+        .await
+        .unwrap();
+    let InteractionResult::Applied {
+        receipt:
+            InteractionReceipt {
+                aid: AidReceipt::Waiting(completion),
+                ..
+            },
+        ..
+    } = amount
+    else {
+        panic!("AID was not acknowledged as a waiting operation");
+    };
+    completion
+}
+
+/// One queued ticket resolves only when the corresponding READ reply is flushed.
+#[tokio::test]
+async fn pending_aid_receipts_distinguish_read_flush_peer_eof_and_deadline() {
+    for scenario in 0..3 {
+        let (mut session, mut peer) = connect(default_options()).await;
+        initial_display(&mut session, &mut peer).await;
+        let send_deadline = if scenario == 2 {
+            Instant::now() + Duration::from_millis(100)
+        } else {
+            deadline()
+        };
+        let completion = queue_enter(&mut session, &mut peer, send_deadline).await;
+        match scenario {
+            0 => {
+                peer.write_all(&read_order()).await.unwrap();
+                next_display(&mut session).await;
+                assert_eq!(
+                    time::timeout_at(deadline(), completion.wait())
+                        .await
+                        .unwrap(),
+                    AidDelivery::Flushed
+                );
+                let mut wire = [0u8; 15];
+                time::timeout_at(deadline(), peer.read_exact(&mut wire))
+                    .await
+                    .unwrap()
+                    .unwrap();
+                assert_eq!(&wire[wire.len() - 2..], &[255, 239]);
+            }
+            1 => {
+                peer.shutdown().await.unwrap();
+                assert!(matches!(
+                    session.receive(deadline()).await,
+                    Err(ConversationError::Transport(_))
+                ));
+                assert_eq!(completion.wait().await, AidDelivery::NotSent);
+                assert!(session.current().is_none());
+            }
+            _ => {
+                assert!(matches!(
+                    session.receive(deadline()).await,
+                    Err(ConversationError::Timeout)
+                ));
+                assert_eq!(completion.wait().await, AidDelivery::NotSent);
+                assert!(session.current().is_none());
+            }
+        }
+    }
+}
+
+/// Cancelling in a partial write cannot make the outstanding result look unsent or leave a live view.
+#[tokio::test]
+async fn partial_queued_aid_write_cancellation_reports_possible_delivery() {
+    let (mut session, mut peer) = connect(default_options()).await;
+    initial_display(&mut session, &mut peer).await;
+    let completion = queue_enter(&mut session, &mut peer, deadline()).await;
+    let (stream, substitute) = tokio::io::duplex(8);
+    session.active.as_mut().unwrap().transport = Transport::test_stream(stream);
+    let (mut reader, mut writer) = tokio::io::split(substitute);
+    let send = tokio::spawn(async move { writer.write_all(&read_order()).await.unwrap() });
+    let until = deadline();
+    let mut reading = Box::pin(async {
+        loop {
+            let batch = session.receive(until).await.unwrap();
+            assert!(
+                batch.display.is_none(),
+                "incomplete write published a display"
+            );
+        }
+    });
+    let mut prefix = [0u8; 8];
+    tokio::select! {
+        biased;
+        result = time::timeout_at(until, reader.read_exact(&mut prefix)) => { result.unwrap().unwrap(); }
+        _ = &mut reading => panic!("read and dispatch unexpectedly completed"),
+    }
+    drop(reading);
+    assert_eq!(&prefix[2..4], &[0x12, 0xa0]);
+    assert_eq!(
+        time::timeout_at(until, completion.wait()).await.unwrap(),
+        AidDelivery::PossiblySent
+    );
+    assert!(session.is_closed());
+    assert!(session.current().is_none());
+    send.await.unwrap();
+}
+
+fn message_continuation() -> Vec<u8> {
+    let record =
+        gds::build_record(2, &[4, 0x21, 0xf0, 4, 17, 0, 8], RecordOptions::default()).unwrap();
+    framed(&record)
+}
+
+fn write_cell(byte: u8) -> Vec<u8> {
+    let record =
+        gds::build_record(2, &[4, 17, 0, 8, 17, 1, 1, byte], RecordOptions::default()).unwrap();
+    framed(&record)
+}
+
+/// Host frames held by a message are replayed once in arrival order after local acknowledgement.
+#[tokio::test]
+async fn message_ack_releases_held_records_in_order_and_enforces_the_capacity() {
+    let held = [write_cell(0xc2), write_cell(0xc3)];
+    let bare_bytes = held.iter().map(|frame| frame.len() - 2).sum::<usize>();
+    let default_bytes = HoldLimits::default().bytes;
+    for (limits, accepted) in [
+        (
+            HoldLimits {
+                records: 1,
+                bytes: default_bytes,
+            },
+            false,
+        ),
+        (
+            HoldLimits {
+                records: 2,
+                bytes: default_bytes,
+            },
+            true,
+        ),
+        (
+            HoldLimits {
+                records: 3,
+                bytes: bare_bytes - 1,
+            },
+            false,
+        ),
+        (
+            HoldLimits {
+                records: 3,
+                bytes: bare_bytes,
+            },
+            true,
+        ),
+    ] {
+        let mut options = default_options();
+        options.hold_limits = limits;
+        let (mut session, mut peer) = connect(options).await;
+        initial_display(&mut session, &mut peer).await;
+        peer.write_all(&message_continuation()).await.unwrap();
+        let first = next_display(&mut session).await;
+        assert_eq!(
+            first.display.unwrap().progress,
+            Progress::AwaitingMessageAck
+        );
+        let token = version(&session);
+        peer.write_all(&held.concat()).await.unwrap();
+        let until = deadline();
+        loop {
+            match session.receive(until).await {
+                Ok(batch) => {
+                    assert!(batch.display.is_none());
+                    if session.active.as_ref().unwrap().state.held.len() == 2 {
+                        assert!(accepted, "held data exceeded one configured limit");
+                        break;
+                    }
+                }
+                Err(error) => {
+                    assert!(!accepted);
+                    assert_eq!(error, ConversationError::HeldLimit);
+                    break;
+                }
+            }
+        }
+        if accepted {
+            let reply = session
+                .interact(&token, Interaction::AcknowledgeMessage, deadline())
+                .await
+                .unwrap();
+            let InteractionResult::Applied { received, .. } = reply else {
+                panic!("acknowledgement refused");
+            };
+            let current = received.display.unwrap();
+            let text = current.screen.text(&ScreenLimits::default()).unwrap();
+            assert!(text.starts_with('C'));
+            assert_eq!(current.progress, Progress::Complete);
+            assert_ne!(current.version.as_ref().unwrap(), &token);
+        } else {
+            assert!(session.is_closed());
+            assert!(session.current().is_none());
+            assert_eq!(
+                time::timeout_at(deadline(), peer.read(&mut [0u8; 1]))
+                    .await
+                    .unwrap()
+                    .unwrap(),
+                0
+            );
+        }
+    }
+}
+
+/// SysReq input releases a different continuation from the message acknowledgement path.
+#[tokio::test]
+async fn sysreq_enter_leaves_the_overlay_and_releases_a_held_record() {
+    use crate::{aid_keys::AidKey, datastream::input::InputAction};
+    let (mut session, mut peer) = connect(default_options()).await;
+    initial_display(&mut session, &mut peer).await;
+    let result = session
+        .interact(
+            &version(&session),
+            Interaction::Input(InputAction::Aid(AidKey::SysReq)),
+            deadline(),
+        )
+        .await
+        .unwrap();
+    assert!(matches!(
+        result,
+        InteractionResult::Applied {
+            receipt: InteractionReceipt {
+                aid: AidReceipt::None,
+                ..
+            },
+            ..
+        }
+    ));
+    peer.write_all(&write_cell(0xc2)).await.unwrap();
+    let busy = next_display(&mut session).await;
+    assert_eq!(
+        busy.display.unwrap().progress,
+        Progress::AwaitingSystemRequestResponse
+    );
+    peer.write_all(&write_cell(0xc3)).await.unwrap();
+    let until = deadline();
+    while session.active.as_ref().unwrap().state.held.is_empty() {
+        assert!(session.receive(until).await.unwrap().display.is_none());
+    }
+    let result = session
+        .interact(
+            &version(&session),
+            Interaction::Input(InputAction::Aid(AidKey::Enter)),
+            deadline(),
+        )
+        .await
+        .unwrap();
+    let InteractionResult::Applied {
+        received,
+        receipt: InteractionReceipt {
+            aid: AidReceipt::Flushed,
+            ..
+        },
+    } = result
+    else {
+        panic!("SysReq Enter did not leave the overlay");
+    };
+    assert!(
+        received
+            .display
+            .unwrap()
+            .screen
+            .text(&ScreenLimits::default())
+            .unwrap()
+            .starts_with('C')
+    );
+    let mut packet = [0; 12];
+    time::timeout_at(deadline(), peer.read_exact(&mut packet))
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(gds::parse_record(&packet[..10]).unwrap().flags.srq);
+    assert_eq!(&packet[10..], &[255, 239]);
+}
+
+/// Peer EOF distinguishes a partially read Telnet/GDS record from a clean record boundary.
+#[tokio::test]
+async fn partial_gds_and_telnet_option_eof_clear_the_current_publication() {
+    for fragment in [&[0, 13, 0x12, 0xa0][..], &[255, 251][..]] {
+        let (mut session, mut peer) = connect(default_options()).await;
+        initial_display(&mut session, &mut peer).await;
+        peer.write_all(fragment).await.unwrap();
+        peer.shutdown().await.unwrap();
+        let until = deadline();
+        loop {
+            match session.receive(until).await {
+                Ok(batch) => assert!(batch.display.is_none()),
+                Err(error) => {
+                    assert_eq!(error, ConversationError::IncompleteWire);
+                    break;
+                }
+            }
+        }
+        assert!(session.current().is_none());
+    }
+}
