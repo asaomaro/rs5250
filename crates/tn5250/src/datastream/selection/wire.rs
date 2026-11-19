@@ -114,17 +114,18 @@ impl Prepared<'_> {
         self.definition.cursor_to_input
     }
 
-    pub(super) fn replaces(&self, old: &SelectionField) -> bool {
+    pub(super) fn covers(&self, at: usize) -> bool {
         let pitch = self.definition.geometry.cols();
+        (self.layout.left..=self.layout.last).contains(&at)
+            && (self.layout.left % pitch..=self.layout.last % pitch).contains(&(at % pitch))
+    }
+
+    pub(super) fn replaces(&self, old: &SelectionField) -> bool {
         let same_format = self.definition.origin == old.origin
             && self.definition.kind == old.kind
             && self.layout.scrollbar.is_some() == old.scrollbar.is_some()
             && self.definition.body.get(9..13) == old.operands.get(9..13);
-        let contains = |at| {
-            (self.layout.left..=self.layout.last).contains(&at)
-                && (self.layout.left % pitch..=self.layout.last % pitch).contains(&(at % pitch))
-        };
-        same_format || (contains(old.left) && contains(old.last))
+        same_format || (self.covers(old.left) && self.covers(old.last))
     }
 
     /// Retained admission comes first, then exactly sized working storage for materialization.
@@ -155,6 +156,7 @@ impl Prepared<'_> {
             scroll_increment: 0,
             choices: choices.into_boxed_slice(),
             scrollbar: self.layout.scrollbar,
+            scrollbar_registered: self.layout.scrollbar.is_some(),
             operands: self.definition.body.into(),
         })
     }

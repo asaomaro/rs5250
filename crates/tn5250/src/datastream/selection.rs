@@ -32,6 +32,7 @@ pub(super) struct SelectionField {
     pub(super) scroll_increment: u32,
     pub(super) choices: Box<[Option<ScreenChoice>]>,
     pub(super) scrollbar: Option<SelectionScrollbar>,
+    pub(super) scrollbar_registered: bool,
     pub(super) operands: Box<[u8]>,
 }
 
@@ -41,7 +42,12 @@ impl SelectionField {
     }
 
     fn field_count(&self) -> usize {
-        usize::from(self.live) * (1 + usize::from(self.scrollbar.is_some()))
+        usize::from(self.live) * (1 + usize::from(self.scrollbar_registered))
+    }
+
+    /// D9/5B can remove the attached FFT entry while the original parent still sends its amount.
+    pub(super) fn registered_scrollbar(&self) -> Option<SelectionScrollbar> {
+        self.scrollbar.filter(|_| self.scrollbar_registered)
     }
 
     pub(super) fn bounds(&self) -> (usize, usize) {
@@ -185,7 +191,7 @@ impl SelectionSet {
                     .screen
                     .checked_product(R::Work, field.choices.len(), 3)?,
             )?;
-            if let Some(bar) = field.scrollbar {
+            if let Some(bar) = field.registered_scrollbar() {
                 let rows = usize::from(bar.rows);
                 let span = rows.checked_sub(1).ok_or(ScreenError::InvalidModel)? * geometry.cols();
                 let last = bar
@@ -262,7 +268,7 @@ impl SelectionSet {
                 origin: field.origin,
                 kind: field.kind,
                 choices: choices.into_boxed_slice(),
-                scrollbar: field.scrollbar,
+                scrollbar: field.registered_scrollbar(),
             });
         }
         SelectionView {
@@ -374,6 +380,12 @@ pub(super) fn define(
         Ok(prepared) => prepared,
         Err(sense) => return Ok(Some(sense)),
     };
+    let pitch = frame.geometry.cols();
+    super::scrollbar::retain(
+        frame,
+        |bar| !(prepared.covers(bar.view.origin) && prepared.covers(bar.view.last_cell(pitch))),
+        ledger,
+    )?;
     splice(
         frame,
         Some((&prepared, ccsid)),
@@ -423,10 +435,28 @@ pub(super) fn remove_contained(
         None,
         |_, field| !(contains(field.left) && contains(field.last)),
         ledger,
+    )?;
+    let pitch = frame.geometry.cols();
+    ledger
+        .screen
+        .charge(R::Work, frame.selections.fields.len())?;
+    for field in &mut frame.selections.fields {
+        if let Some(bar) = field.registered_scrollbar()
+            && contains(bar.origin)
+            && contains(bar.origin + (usize::from(bar.rows) - 1) * pitch + 2)
+        {
+            field.scrollbar_registered = false;
+        }
+    }
+    super::scrollbar::retain(
+        frame,
+        |bar| !(contains(bar.view.origin) && contains(bar.view.last_cell(pitch))),
+        ledger,
     )
 }
 
 pub(super) fn retire(frame: &mut Frame, ledger: &mut Ledger) -> Result<(), DisplayError> {
+    super::scrollbar::retain(frame, |_| false, ledger)?;
     splice(
         frame,
         None,
@@ -509,6 +539,7 @@ mod tests {
                 rows_above: 16,
             }),
             operands: Box::new(*b"PRIVATE"),
+            scrollbar_registered: true,
         };
         let retired = SelectionField {
             kind: SelectionKind::PushButtons,
@@ -1990,6 +2021,126 @@ mod tests {
                 0x1005_0113,
             );
             assert_eq!(display.frame.selection_bytes(), before);
+        }
+    }
+    #[test]
+    fn standalone_scrollbars_remove_only_the_exact_origin_without_erasing_cells() {
+        const BAR: &[u8] = &[0, 0, 0, 0, 1, 0x2c, 0, 0, 0, 16, 8];
+        for (ccsid, row, col) in [(37, 5, 10), (939, 8, 14)] {
+            for commands in [
+                &[4, 0x50][..],
+                &[4, 0x11, 0, 0, 1, 1, 0][..],
+                &[4, 0x11, 0, 0, 0x15, 0, 7, 0xd9, 0x5f, 0, 0, 0][..],
+            ] {
+                let mut state = state();
+                state.config.ccsid = ccsid;
+                apply(&mut state, &[4, 0x40]).unwrap();
+                order(&mut state, row, col, 0x53, BAR).unwrap();
+                let second = order(&mut state, row + 2, col + 10, 0x53, BAR).unwrap();
+                let first = second.screen.scrollbars()[0];
+                let second = second.screen.scrollbars()[1];
+                let misses = order(&mut state, row, col + 1, 0x5b, &[0, 0]).unwrap();
+                assert_eq!(misses.screen.scrollbars(), &[first, second]);
+                assert_sense(
+                    &order(&mut state, row, col, 0x5b, &[0]).unwrap(),
+                    0x1005_0110,
+                );
+                let removed = order(&mut state, row, col, 0x5b, &[0xff, 7]).unwrap();
+                assert_eq!(removed.screen.scrollbars(), &[second]);
+                assert_eq!(state.frame.cells[first.origin + 1].host, 0xc1);
+                let gone = apply(&mut state, commands).unwrap();
+                assert!(gone.screen.scrollbars().is_empty());
+                assert_eq!(state.frame.cells[second.origin + 1].host, 0xc1);
+            }
+        }
+    }
+
+    #[test]
+    fn standalone_bar_and_window_only_reap_fully_contained_constructs() {
+        const BAR: &[u8] = &[0, 0, 0, 0, 1, 0x2c, 0, 0, 0, 100, 4];
+        const WINDOW: &[u8] = &[0x80, 0, 0, 11, 20, 8, 0x10, 0x80, 0, 0, 0, 0xe6, 0xc9];
+        const NARROW: &[u8] = &[
+            0, 0, 0, 0x11, 0xf0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 6, 0x10, 0, 0, 0x80, 0xc1,
+        ];
+        const WIDE: &[u8] = &[
+            0, 0, 0, 0x11, 0xf0, 0, 0, 0, 0, 5, 1, 1, 0, 0, 0, 0, 8, 0x10, 0, 0, 0x80, 0xc1, 0xc2,
+            0xc3,
+        ];
+        for (ccsid, row, col) in [(37, 5, 10), (939, 8, 14)] {
+            for (width, size) in [(NARROW, 0), (WIDE, 1)] {
+                let mut state = state();
+                state.config.ccsid = ccsid;
+                apply(&mut state, &[4, 0x40]).unwrap();
+                order(&mut state, row, col, 0x50, width).unwrap();
+                let overlapped = order(&mut state, row, col, 0x53, BAR).unwrap();
+                assert_eq!(overlapped.screen.selections().len(), size);
+                assert_eq!(overlapped.screen.scrollbars().len(), 1);
+            }
+            for offset in [0, 1] {
+                let mut state = state();
+                state.config.ccsid = ccsid;
+                apply(&mut state, &[4, 0x40]).unwrap();
+                let mut horizontal = BAR.to_vec();
+                horizontal[0] = 0x80;
+                order(&mut state, row, col, 0x53, &horizontal).unwrap();
+                let overlapped = order(&mut state, row, col + offset, 0x50, WIDE).unwrap();
+                assert_eq!(
+                    overlapped.screen.scrollbars().len(),
+                    usize::from(offset != 0)
+                );
+            }
+            let mut edge = state();
+            edge.config.ccsid = ccsid;
+            apply(&mut edge, &[4, 0x40]).unwrap();
+            let mut window = WINDOW.to_vec();
+            window[4] = 8;
+            order(&mut edge, row - 2, col - 4, 0x51, &window).unwrap();
+            let right = usize::from(row - 1) * 80 + usize::from(col + 6);
+            assert_eq!(edge.frame.cells[right].host, 0x3a);
+            order(&mut edge, row, col + 5, 0x53, BAR).unwrap();
+            assert_eq!(edge.frame.cells[right].host, 0x3a);
+            for offset in [0, 10] {
+                let mut state = state();
+                state.config.ccsid = ccsid;
+                apply(&mut state, &[4, 0x40]).unwrap();
+                order(&mut state, row - 2, col - 2, 0x51, WINDOW).unwrap();
+                order(&mut state, row + offset, col, 0x53, BAR).unwrap();
+                let removed = order(&mut state, row - 2, col - 2, 0x59, &[0, 0, 0]).unwrap();
+                assert!(removed.screen.windows().is_empty());
+                assert_eq!(removed.screen.scrollbars().len(), usize::from(offset != 0));
+            }
+        }
+    }
+
+    #[test]
+    fn unregistering_an_attached_bar_leaves_only_the_parent_read_suffix() {
+        use crate::datastream::input::InputAction;
+        for (ccsid, row, col) in [(37, 5, 10), (939, 8, 14)] {
+            let mut state = state();
+            state.config.ccsid = ccsid;
+            apply(&mut state, &[4, 0x40]).unwrap();
+            let mut attached = W2.to_vec();
+            attached[0] = 1;
+            let parent = order(&mut state, row, col, 0x50, &attached).unwrap();
+            let origin = parent.screen.selections()[0].scrollbar.unwrap().origin;
+            let removed = order(
+                &mut state,
+                (origin / 80 + 1) as u8,
+                (origin % 80 + 1) as u8,
+                0x5b,
+                &[0, 0],
+            )
+            .unwrap();
+            assert!(removed.screen.selections()[0].scrollbar.is_none());
+            assert!(state.frame.selections.fields[0].scrollbar.is_some());
+            assert!(matches!(
+                state.input(InputAction::SelectionScroll { field: 0, row: 0 }),
+                Err(DisplayError::InvalidAddress { .. })
+            ));
+            let mdt = logical_reply(&apply(&mut state, &[4, 0x83]).unwrap());
+            assert_eq!(&mdt[3..], &[0x11, row, col + 1, 0, 0, 0, 0, 0, 0]);
+            let all = logical_reply(&apply(&mut state, &[4, 0x72]).unwrap());
+            assert_eq!(&all[3..], &[0, 0, 0, 0, 0, 0]);
         }
     }
 }

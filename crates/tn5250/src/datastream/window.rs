@@ -11,7 +11,7 @@ use crate::screen::{
     window::{Window, WindowLabel, WindowSet},
 };
 
-mod paint;
+pub(super) mod paint;
 
 pub(super) const LENGTH_SENSE: u32 = 0x1005_0110;
 const BOUNDS_SENSE: u32 = 0x1005_0112;
@@ -227,6 +227,45 @@ pub(super) fn remove(
         ledger,
     )?;
     Ok(None)
+}
+
+/// A newly defined construct retires other GUI rectangles wholly inside its bounds (ACS F14).
+pub(super) fn remove_contained(
+    frame: &mut Frame,
+    contains: impl Fn(usize) -> bool,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    let old = &frame.windows;
+    let geometry = frame.geometry;
+    let keep = |window: &Window| {
+        !(contains(window.origin) && window.last_cell(geometry).is_ok_and(&contains))
+    };
+    ledger.screen.charge(R::Work, old.items.len())?;
+    let count = old.items.iter().filter(|window| keep(window)).count();
+    if count == old.items.len() {
+        return Ok(());
+    }
+    let bytes = ledger
+        .limits()
+        .checked_product(D::WorkingBytes, count, size_of::<Window>())?;
+    ledger.reserve(bytes)?;
+    ledger.screen.charge(R::Work, old.items.len())?;
+    let mut items = Vec::with_capacity(count);
+    let mut active = None;
+    for (index, window) in old.items.iter().enumerate() {
+        if keep(window) {
+            if old.active == Some(index) {
+                active = Some(items.len());
+            }
+            items.push(*window);
+        }
+    }
+    frame.windows = WindowSet {
+        items: items.into_boxed_slice(),
+        active,
+    };
+    ledger.set_windows(bytes);
+    Ok(())
 }
 
 pub(super) fn clear(frame: &mut Frame, ledger: &mut Ledger) {

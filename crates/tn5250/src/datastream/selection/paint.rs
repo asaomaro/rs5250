@@ -102,7 +102,7 @@ pub(in crate::datastream) fn draw(
         let row = (last_start - field.origin) / geometry.cols() + 1;
         draw_menu_line(&mut painter, row * geometry.cols(), line)?;
     }
-    if let Some(scrollbar) = field.scrollbar {
+    if let Some(scrollbar) = field.registered_scrollbar() {
         draw_scrollbar(&mut painter, scrollbar, geometry.cols())?;
     }
     painter.finish_writes()

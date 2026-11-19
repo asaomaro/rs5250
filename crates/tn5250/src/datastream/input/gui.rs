@@ -52,7 +52,7 @@ pub(super) fn validate(frame: &Frame, action: A) -> Result<(), DisplayError> {
             .map(|_| ())
             .ok_or_else(invalid),
         A::SelectionScroll { field, row } => visible_field(frame, field)
-            .and_then(|(_, field)| field.scrollbar)
+            .and_then(|(_, field)| field.registered_scrollbar())
             .filter(|bar| row < usize::from(bar.rows))
             .map(|_| ())
             .ok_or_else(invalid),
@@ -231,7 +231,7 @@ fn spin(trial: &mut Transaction, field: usize, row: usize) -> Result<Outcome, Di
         .screen
         .charge(R::Work, trial.frame.selections.fields.len())?;
     let (index, owner) = visible_field(&trial.frame, field).ok_or_else(invalid)?;
-    let bar = owner.scrollbar.ok_or_else(invalid)?;
+    let bar = owner.registered_scrollbar().ok_or_else(invalid)?;
     let rows = usize::from(bar.rows);
     let (start, height) = thumb(bar);
     let step = match row {

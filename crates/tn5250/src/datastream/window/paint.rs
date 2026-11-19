@@ -111,7 +111,7 @@ fn label_text(
     Ok(())
 }
 
-fn right_border_is_covered(frame: &Frame, at: usize) -> bool {
+pub(in crate::datastream) fn right_border_is_covered(frame: &Frame, at: usize) -> bool {
     let geometry = frame.geometry;
     let right_attribute = |window: &Window| {
         let start = window.origin + usize::from(window.width) + 3;

@@ -31,6 +31,7 @@ pub(super) fn apply(
         (0xd9, 0x52) => return Ok(window::unrestrict(frame, body)),
         (0xd9, 0x58) => return selection::remove(frame, body, ledger),
         (0xd9, 0x59) => return window::remove(frame, body, limits, ledger),
+        (0xd9, 0x5b) => return scrollbar::remove(frame, body, ledger),
         (0xd9, 0x60) => grid::define(body, offset, frame, limits, ledger),
         (0xd9, 0x61) => grid::clear_rectangle(body, offset, frame, limits, ledger),
         // ACS D9/5F removes GUI constructs; its three operands have no grid work (grid research F2).

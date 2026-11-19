@@ -127,6 +127,11 @@ pub(super) fn define(
         Ok(None) => return Ok(None),
         Err(sense) => return Ok(Some(sense)),
     };
+    let geometry = frame.geometry;
+    let contains = |position| covers(view, geometry, position);
+    super::window::remove_contained(frame, contains, ledger)?;
+    super::selection::remove_contained(frame, contains, ledger)?;
+
     let limits = ledger.limits();
     let old = &frame.selections.scrollbars;
     ledger
@@ -166,6 +171,77 @@ pub(super) fn define(
     Ok(None)
 }
 
+fn covers(bar: ScreenScrollbar, geometry: Geometry, at: usize) -> bool {
+    let pitch = geometry.cols();
+    let column = bar.origin % pitch;
+    let width = match bar.axis {
+        ScrollbarAxis::Vertical => 3,
+        ScrollbarAxis::Horizontal => usize::from(bar.span),
+    };
+    (bar.origin..=bar.last_cell(pitch)).contains(&at)
+        && (column..column + width).contains(&(at % pitch))
+}
+
+/// Narrow the active array without releasing its old ownership from the candidate budget early.
+pub(super) fn retain(
+    frame: &mut Frame,
+    keep: impl Fn(&StandaloneBar) -> bool,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    let old = &frame.selections.scrollbars;
+    ledger.screen.charge(R::Work, old.len())?;
+    let count = old.iter().filter(|entry| keep(entry)).count();
+    if count == old.len() {
+        return Ok(());
+    }
+    let bytes =
+        ledger
+            .limits()
+            .checked_product(D::WorkingBytes, count, size_of::<StandaloneBar>())?;
+    ledger.reserve(bytes)?;
+    ledger.screen.charge(R::Work, old.len())?;
+    let old = std::mem::take(&mut frame.selections.scrollbars);
+    let mut bars = Vec::with_capacity(count);
+    bars.extend(old.into_vec().into_iter().filter(keep));
+    frame.selections.scrollbars = bars.into_boxed_slice();
+    ledger.set_selections(frame.selection_bytes());
+    Ok(())
+}
+
+pub(super) fn remove(
+    frame: &mut Frame,
+    body: &[u8],
+    ledger: &mut Ledger,
+) -> Result<Option<u32>, DisplayError> {
+    if body.len() != 2 {
+        return Ok(Some(super::window::LENGTH_SENSE));
+    }
+    let origin = frame.controls.write_address;
+    ledger.screen.charge(
+        R::Work,
+        frame.selections.scrollbars.len() + frame.selections.fields.len(),
+    )?;
+    let standalone = frame
+        .selections
+        .scrollbars
+        .iter()
+        .find(|bar| bar.view.origin == origin);
+    let attached = frame.selections.fields.iter_mut().find(|field| {
+        field.live
+            && field
+                .registered_scrollbar()
+                .is_some_and(|bar| bar.origin == origin)
+    });
+    if let Some(attached) =
+        attached.filter(|entry| standalone.is_none_or(|bar| entry.order + 1 < bar.order))
+    {
+        attached.scrollbar_registered = false;
+    } else if let Some(order) = standalone.map(|bar| bar.order) {
+        retain(frame, |bar| bar.order != order, ledger)?;
+    }
+    Ok(None)
+}
+
 fn draw(
     frame: &mut Frame,
     bar: ScreenScrollbar,
@@ -178,11 +254,26 @@ fn draw(
     let thumb = usize::from(bar.thumb_offset);
     let thumb_length = usize::from(bar.thumb_length);
     super::write::finalize(frame, ledger)?;
+    if bar.axis == ScrollbarAxis::Vertical {
+        let limits = ledger.limits();
+        ledger.screen.charge(
+            R::Work,
+            limits
+                .screen
+                .checked_product(R::Work, span, 3 * frame.windows.items.len())?,
+        )?;
+    }
     let mut painter = Painter::new(frame, ledger, ccsid);
     match bar.axis {
         ScrollbarAxis::Vertical => {
             painter.line(start, pitch, span, 0x22)?;
-            painter.line(start + 2, pitch, span, 0x20)?;
+            // ACS preserves the window's right attribute where the vertical bar touches it (F16).
+            for row in 0..span {
+                let at = start + row * pitch + 2;
+                if !super::window::paint::right_border_is_covered(painter.frame, at) {
+                    painter.cell(at, 0x20)?;
+                }
+            }
             painter.cell(start + 1, 0x01c1)?;
             painter.line(start + pitch + 1, pitch, span - 2, 0x1a7a)?;
             painter.line(start + thumb * pitch + 1, pitch, thumb_length, 0x195c)?;

@@ -587,6 +587,30 @@
     "939-wcc-192": [
       "wcc-before-192 cursor=3 wire=001412a00000040080020103f411080f00000001ffef ENPTUIScrollBarField/5/573/true/8/300/100/3/1/false00000001",
       "wcc-after-192 cursor=1 wire=001412a000000400800201010011080f00000001ffef ENPTUIScrollBarField/5/573/true/8/300/100/3/1/false00000001"
+    ],
+    "37-reverse-containment": [
+      "reverse-before-0 cursor=1 ENPTUIScrollBarField/5/329/false/4/300/100/1/1/false00000000",
+      "reverse-after-0 cursor=1 ENPTUIScrollBarField/0/329/false/4/300/100/1/1/false00000000 ENPTUIChoiceSelectionField/3/1/1/0/0 329:true:false:[193, 194, 195]",
+      "reverse-before-1 cursor=1 ENPTUIScrollBarField/5/329/false/4/300/100/1/1/false00000000",
+      "reverse-after-1 cursor=332 ENPTUIScrollBarField/5/329/false/4/300/100/1/1/false00000000 ENPTUIChoiceSelectionField/3/1/1/0/0 330:true:false:[193, 194, 195]",
+      "border-before 0021",
+      "border-after 0020",
+      "border-constructs cursor=1 ENPTUIChoiceSelectionField/3/1/1/0/0 329:true:false:[193, 194, 195] ENPTUIScrollBarField/5/327/true/4/300/100/2/1/false00000000",
+      "window-edge-before 003a",
+      "window-edge-after 003a",
+      "window-edge-constructs cursor=1 ENPTUIWindow/1 ENPTUIScrollBarField/5/334/true/4/300/100/2/1/false00000000"
+    ],
+    "939-reverse-containment": [
+      "reverse-before-0 cursor=1 ENPTUIScrollBarField/5/573/false/4/300/100/1/1/false00000000",
+      "reverse-after-0 cursor=1 ENPTUIScrollBarField/0/573/false/4/300/100/1/1/false00000000 ENPTUIChoiceSelectionField/3/1/1/0/0 573:true:false:[193, 194, 195]",
+      "reverse-before-1 cursor=1 ENPTUIScrollBarField/5/573/false/4/300/100/1/1/false00000000",
+      "reverse-after-1 cursor=576 ENPTUIScrollBarField/5/573/false/4/300/100/1/1/false00000000 ENPTUIChoiceSelectionField/3/1/1/0/0 574:true:false:[193, 194, 195]",
+      "border-before 0021",
+      "border-after 0020",
+      "border-constructs cursor=1 ENPTUIChoiceSelectionField/3/1/1/0/0 573:true:false:[193, 194, 195] ENPTUIScrollBarField/5/571/true/4/300/100/2/1/false00000000",
+      "window-edge-before 003a",
+      "window-edge-after 003a",
+      "window-edge-constructs cursor=1 ENPTUIWindow/1 ENPTUIScrollBarField/5/578/true/4/300/100/2/1/false00000000"
     ]
   }
 }

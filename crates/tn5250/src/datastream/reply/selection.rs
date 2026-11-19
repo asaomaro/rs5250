@@ -132,7 +132,7 @@ fn next<'a>(
             Some(choice)
         } else {
             field
-                .scrollbar
+                .registered_scrollbar()
                 .map(|bar| ReplyField::Scrollbar(field, bar))
                 .filter(|&bar| accepted(bar))
         };

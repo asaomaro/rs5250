@@ -643,7 +643,13 @@ pub(super) fn encode(
     ledger: &mut Ledger,
 ) -> Result<Box<[u8]>, DisplayError> {
     region.validate(frame.geometry)?;
-    if !frame.selections.scrollbars.is_empty() {
+    if !frame.selections.scrollbars.is_empty()
+        || frame
+            .selections
+            .fields
+            .iter()
+            .any(|field| field.live && field.scrollbar.is_some() && !field.scrollbar_registered)
+    {
         return Err(DisplayError::UnsupportedFeature(
             super::error::UnsupportedFeature::ScrollbarSnapshot,
         ));
