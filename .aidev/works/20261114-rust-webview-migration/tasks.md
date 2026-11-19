@@ -125,13 +125,22 @@ subtaskへ分割しない。外枠・契約・各プロトコルは独立して�
       依存: T10-4
       AC: AC3, AC7, AC10, AC11
       根拠: 実装2b17d81〜907bf7c。同workのtest-result/review/deliver。正式テスト延べ5,724件、Linux smoke 10、両OSで実機の匿名表示と起動時認証・標準入力・サインオフ。実機TLS、手動サインオンの成功、Tauri画面からの操作は未確認。
-- [ ] T10-6: プリンターセッションとSCS・ホスト変換の受信を実装・検証する
-      対象: 既存プリンター宣言、通信路、SCS復号。ACS `DS5250P` / `PSNVT5250P` と移行元 `packages/tn5250/src/session/printer-session.ts`
+- [x] T10-6: プリンターセッションとSCS・ホスト変換の受信を実装し、両OSで合成検証する
+      対象: `20261119-native-tn5250-printer`、`crates/tn5250/src/printer/` とSCS、`docs/reference/native-tn5250-printer.md`
       依存: T9-4, T10-5
       AC: AC3, AC7, AC10, AC11, AC-I4
+      根拠: 実装0c3264e〜cc5e715。同workのtest-result/review/deliver。Linux・Windowsの正式テスト延べ5,880件、Linux smoke 11、Node.js無しの合成対向で両OSの公開入口・SCS帳票・返信を確認した。実機はT10-8に残す。
+- [ ] T10-7: 表示・プリンターの接続診断と合成再生を実装・検証する
+      対象: TN5250の公開Rust診断と再生。移行元 `packages/tn5250/src/trace/` を参照する
+      依存: T10-5, T10-6
+      AC: AC7, AC10, AC11
+- [ ] T10-8: 許可された実機プリンター装置で専用帳票の受信と返信を確認する
+      対象: 指定実機で利用を許された装置と作業専用の帳票。既存の装置・他利用者のジョブには触れない
+      依存: T10-6
+      AC: AC3, AC10, AC11, AC-I4
 - [ ] T10: ACS原典と実機測定に基づきTN5250全領域を追加設計・実装・検証する
-      対象: 表示の標準動作と公開セッションはT10-1〜T10-5で完了。プリンターはT10-6。公開トレース、未対応の表示拡張、新端末UIへの結線は追加research/designで分解する（移行元 `packages/tn5250`）
-      依存: T9, T10-1, T10-2, T10-3, T10-4, T10-5, T10-6
+      対象: 表示の標準動作と公開セッションはT10-1〜T10-5、プリンター基盤はT10-6で完了。診断・再生と実機プリンターはT10-7、T10-8で追跡。未対応の表示拡張と新端末UIへの結線は追加research/designで分解する（移行元 `packages/tn5250`）
+      依存: T9, T10-1, T10-2, T10-3, T10-4, T10-5, T10-6, T10-7, T10-8
       AC: AC3, AC7, AC10, AC11, AC-I2, AC-I3, AC-I5
 - [ ] T11: hostserverの各サービスを追加設計し、Rustで契約・認可・実機互換を検証する
       対象: `20261116-native-hostserver` が全体境界/原典/機能台帳を所有し、同work T2–T11の独立full work群で詳細設計・実装、T12で統合する。T11は全service完了まで未チェック
