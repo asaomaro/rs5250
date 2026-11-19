@@ -16,6 +16,8 @@ use ts5250_hostserver::{
     client::{Client, ClientConfig, CommandClient, CommandOptions},
     handshake::Service,
 };
+#[path = "hostserver_program_probe/ifs.rs"]
+mod ifs;
 #[path = "hostserver_program_probe/lists.rs"]
 mod lists;
 #[path = "hostserver_program_probe/scenario.rs"]
@@ -24,8 +26,8 @@ mod scenario;
 mod spool;
 mod support;
 use support::{Configuration, Sensitive, Unsigned, names};
-names!(Field {Version=>"version",Config=>"config",Scenario=>"scenario",User=>"user",Password=>"password",Factor=>"factor",Timeout=>"operation_timeout_ms"});
-names!(Scenario {ReadOnly=>"read_only",Queue=>"queue",Lists=>"lists",Spool=>"spool"});
+names!(Field {Version=>"version",Config=>"config",Scenario=>"scenario",User=>"user",Password=>"password",Factor=>"factor",Timeout=>"operation_timeout_ms",IfsFixture=>"ifs_fixture",IfsCcsid=>"ifs_ccsid"});
+names!(Scenario {ReadOnly=>"read_only",Queue=>"queue",Lists=>"lists",Spool=>"spool",Ifs=>"ifs"});
 const IO_ERROR: &[u8] = b"hostserver_program_probe: local I/O failure\n";
 const ARG_ERROR: &[u8] = b"hostserver_program_probe: invalid arguments\n";
 struct Request {
@@ -35,6 +37,8 @@ struct Request {
     password: Sensitive<u16>,
     factor: Option<Sensitive<u16>>,
     timeout: u32,
+    ifs_fixture: Option<Sensitive<u8>>,
+    ifs_ccsid: Option<u16>,
 }
 impl<'de> Deserialize<'de> for Request {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
@@ -53,7 +57,9 @@ impl<'de> Deserialize<'de> for Request {
                     mut password,
                     mut factor,
                     mut timeout,
-                ) = (None, None, None, None, None, None, None);
+                    mut ifs_fixture,
+                    mut ifs_ccsid,
+                ) = (None, None, None, None, None, None, None, None, None);
                 let mut bits = 0;
                 while let Some(field) = map.next_key::<Field>()? {
                     support::mark_seen(&mut bits, field as u32)?;
@@ -65,6 +71,8 @@ impl<'de> Deserialize<'de> for Request {
                         Field::Password => password = Some(map.next_value()?),
                         Field::Factor => factor = Some(map.next_value()?),
                         Field::Timeout => timeout = Some(map.next_value::<Unsigned<u32>>()?.0),
+                        Field::IfsFixture => ifs_fixture = Some(map.next_value()?),
+                        Field::IfsCcsid => ifs_ccsid = Some(map.next_value::<Unsigned<u16>>()?.0),
                     }
                 }
                 if support::required(version)? != 1 {
@@ -75,6 +83,13 @@ impl<'de> Deserialize<'de> for Request {
                 if !(1..=30000).contains(&timeout) {
                     return Err(de::Error::custom("operation timeout bound"));
                 }
+                if matches!(scenario, Scenario::Ifs) {
+                    if ifs_fixture.is_none() || ifs_ccsid.is_none() {
+                        return Err(de::Error::custom("incomplete fixture"));
+                    }
+                } else if ifs_fixture.is_some() || ifs_ccsid.is_some() {
+                    return Err(de::Error::custom("unexpected fixture"));
+                }
                 Ok(Request {
                     scenario,
                     config: support::required(config)?,
@@ -82,6 +97,8 @@ impl<'de> Deserialize<'de> for Request {
                     password: support::required(password)?,
                     factor,
                     timeout,
+                    ifs_fixture,
+                    ifs_ccsid,
                 })
             }
         }
@@ -93,6 +110,7 @@ enum Plan {
     Queue,
     Lists(lists::Requests),
     Spool(spool::Requests),
+    Ifs(ifs::Requests),
 }
 struct Admitted {
     scenario: Scenario,
@@ -153,6 +171,15 @@ fn admit(bytes: &[u8]) -> Result<Admitted, ()> {
             ),
             spool::RECEIPT_CAP,
         ),
+        Scenario::Ifs => (
+            Plan::Ifs(ifs::Requests::new(
+                profile,
+                &request.ifs_fixture.ok_or(())?.0,
+                request.ifs_ccsid.ok_or(())?,
+                timeout,
+            )?),
+            ifs::RECEIPT_CAP,
+        ),
     };
     let output = support::reserve_output(maximum)?;
     Ok(Admitted {
@@ -178,6 +205,9 @@ async fn execute(
         Ok(client) => client,
         Err(error) => return (early_failure(scenario, support::failure(error)), 1),
     };
+    if let Plan::Ifs(requests) = plan {
+        return ifs::run(client, credentials, factor, requests).await;
+    }
     let connection = match client.connect(Service::Command, credentials, factor).await {
         Ok(connection) => connection,
         Err(error) => return (early_failure(scenario, support::failure(error)), 1),
@@ -191,6 +221,7 @@ async fn execute(
         Plan::Queue => scenario::run_queue(command).await,
         Plan::Lists(requests) => lists::run(command, requests).await,
         Plan::Spool(requests) => spool::run(client, command, requests).await,
+        Plan::Ifs(_) => unreachable!("File uses its own service"),
     }
 }
 /// Opening failures use the selected closed scenario, without pretending any object was created.
@@ -200,6 +231,7 @@ fn early_failure(scenario: Scenario, failure: Value) -> Value {
         Scenario::Queue => scenario::queue_early_failure(failure),
         Scenario::Lists => lists::early_failure(failure),
         Scenario::Spool => spool::early_failure(),
+        Scenario::Ifs => ifs::early_failure(),
     }
 }
 /// Only admitted requests may construct the caller-owned runtime; no intermediate receipt is published.
@@ -265,6 +297,13 @@ fn self_check(writer: impl Write, mut diagnostic: impl Write) -> u8 {
         lists::Requests::new("VERIFYUSER")?;
         spool::Policy::new(Duration::from_secs(10))
             .map_err(|_| ts5250_hostserver::program::error::ErrorKind::InvalidLimit)?;
+        ifs::Requests::new(
+            "VERIFYUSER",
+            b"fixtures/sample.txt",
+            1208,
+            Duration::from_secs(10),
+        )
+        .map_err(|_| ts5250_hostserver::program::error::ErrorKind::InvalidLimit)?;
         fixtures.self_check()
     });
     let document = match result {

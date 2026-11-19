@@ -43,8 +43,9 @@
       AC: AC3, AC4, AC5, AC6
       検証: 4種のテンプレートとCP、置換の明示、ルートと不変パスの拒否、既知拒否、誤形状・取消・送達不明と再送なし、両OS
       結果: Linux／Windowsネイティブ各974件、失敗・無視0、追加5件。4種の要求と応答異常を固定対向で確認。独立点検0件。
-- [ ] T7: ビルド済みの検証入口・読み取り専用の実機と証跡を整える
+- [x] T7: ビルド済みの検証入口・読み取り専用の実機と証跡を整える
       対象: crates/hostserver/examples/hostserver_program_probe、tests、scripts、docs/reference、当workの検証記録と親台帳。D6、F1〜F6
       依存: T1, T2, T3, T4, T5, T6
       AC: AC1, AC2, AC3, AC4, AC5, AC6
       検証: 両OSのNode.js無しPATH、閉じた入出力、停止と反復中止、認証プロフィールのホーム属性・一覧・再開、同じホームでの不在OPEN、ローカル終了を新規各2回。変更操作と本文、実機TLSの確認範囲を記録
+      結果: Linux／Windowsネイティブ各976件、失敗・無視0、追加2件。Python契約は各28件。Node.js無し実機の新規各2回で同一File接続の11段階。独立点検0件。

@@ -353,6 +353,35 @@ def validate_spool(value):
     return value
 
 
+IFS_STEPS = tuple(
+    "file_open home_directory directory_pages absent_stat absent_open fixture_scope "
+    "body_eof content_ccsid text_decoded handle_closed file_closed".split()
+)
+IFS_FAILURES = (
+    "unavailable", "scope_unavailable", "page_unconfirmed", "absent_unconfirmed",
+    "absent_unconfirmed", "scope_unavailable", "body_unconfirmed", "tag_unconfirmed",
+    "text_unconfirmed", "handle_close_unconfirmed", "local_close",
+)
+
+
+def validate_ifs(value):
+    """File receipts use only the confirmed stage prefix and its fixed failure value."""
+    keys(value, ("version", "scenario", "ok", "steps", "failure"))
+    require(type(value["version"]) is int and value["version"] == 1 and value["scenario"] == "ifs")
+    boolean(value["ok"])
+    steps = value["steps"]
+    require(type(steps) is list and steps == list(IFS_STEPS[:len(steps)]))
+    if len(steps) == len(IFS_STEPS):
+        require(value["ok"] and value["failure"] is None)
+        return value
+    require(not value["ok"])
+    failure = value["failure"]
+    keys(failure, ("step", "kind"))
+    require(failure["step"] == IFS_STEPS[len(steps)])
+    require(failure["kind"] == IFS_FAILURES[len(steps)])
+    return value
+
+
 def decode(raw, scenario):
     """Validate the decoded document for the selected native Program scenario."""
     try:
@@ -361,6 +390,8 @@ def decode(raw, scenario):
             return validate_lists(value)
         if scenario == "spool":
             return validate_spool(value)
+        if scenario == "ifs":
+            return validate_ifs(value)
         return validate(value, scenario)
     except (ValueError, TypeError, KeyError, RecursionError):
         raise InvalidReceipt("invalid_receipt") from None

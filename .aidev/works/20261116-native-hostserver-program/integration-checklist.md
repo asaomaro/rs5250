@@ -25,6 +25,8 @@
 
 ## 後続実装への境界
 
+IFSの型とFileサービスの実装・公開probeは後続のIFS workで扱う。LinuxとWindowsネイティブのNode.js無しのread-only各2回で、範囲を確認した本人の検証データの一覧・不在OPEN・EOF・内容CCSID・閉鎖を確認した。接続条件と対応範囲は [IFS検証記録](../20261119-native-hostserver-ifs/verification/native-file-compiled-live.json) に記録した。
+
 QGY／SQL／workflow／spool、HTTP／MCP／設定／UIは、このworkの低位native ownerを使う後続実装である。原典／業務固有ABI・成功判定、list/transaction等の資源、公開認可、秘密と信頼設定は各domainで追加所有する。具体的入口は[公開reference](../../../docs/reference/native-hostserver-program.md)を参照する。
 
 根拠: 子01/02 test-result「未検証の穴」、子03 test-result「R2の未検証の穴」/review「正式レビューR2」、子04 test-result「受け入れ基準ごとの判定」「未検証の穴」/review「正式レビューR1」、子05 D6→D14→D15/D16と個別verification、親tasks「親の統合着地」。この表は親testで実施後に証拠と判定を追記し、未確認を推測で埋めない。

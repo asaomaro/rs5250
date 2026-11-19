@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Node不要のnative program検証。秘密は明示envからstdinへ、記録は閉じたmetadataだけ。"""
 from pathlib import Path
+import re
 import sys
 
 # Only trusted modules beside this checkout-owned script are loaded in isolated Python mode.
@@ -17,7 +18,7 @@ def parser():
     """CLI has one trusted native binary, fixed scenarios and an explicit credential provider."""
     p = Parser(prog="hostserver-program-live.py", description=__doc__)
     p.add_argument("--binary", required=True, type=Path)
-    p.add_argument("--scenario", required=True, choices=("read_only", "queue", "lists", "spool"))
+    p.add_argument("--scenario", required=True, choices=("read_only", "queue", "lists", "spool", "ifs"))
     p.add_argument("--security", required=True, choices=("plaintext", "tls"))
     p.add_argument("--env-prefix", default="VERIFY")
     p.add_argument("--repeat", type=int, default=2)
@@ -27,15 +28,33 @@ def parser():
     p.add_argument("--signon-port", type=int)
     p.add_argument("--command-port", type=int)
     p.add_argument("--print-port", type=int)
+    p.add_argument("--file-port", type=int)
     p.add_argument("--ca-der", type=Path, action="append", default=[])
     return p
 
 
+def ifs_fields(field):
+    """Admit one project-owned fixture beneath the authenticated profile's home."""
+    fixture = field("IFS_FIXTURE")
+    ccsid = field("IFS_CCSID")
+    names = fixture.split("/")
+    if len(names) != 2 or any(
+        name in (".", "..") or re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", name) is None
+        for name in names
+    ):
+        raise ValueError()
+    if re.fullmatch(r"[0-9]{1,5}", ccsid) is None or not 1 <= int(ccsid) < 65535:
+        raise ValueError()
+    return {"ifs_fixture": list(fixture.encode("ascii")), "ifs_ccsid": int(ccsid)}, [fixture, *names]
+
+
 def request(options, environment):
-    return build_request(
-        options, environment,
-        (("signon", options.signon_port), ("command", options.command_port), ("print", options.print_port)),
+    ports = (
+        ("signon", options.signon_port), ("command", options.command_port),
+        ("print", options.print_port), ("file", options.file_port),
     )
+    extra = ifs_fields if options.scenario == "ifs" else None
+    return build_request(options, environment, ports, extra=extra)
 
 
 def checked_run(raw, scenario, forbidden):

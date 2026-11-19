@@ -46,7 +46,7 @@ def native_binary(path):
     return path
 
 
-def build_request(options, environment, selected_ports, control_factor=False, minimum_runs=2):
+def build_request(options, environment, selected_ports, control_factor=False, minimum_runs=2, extra=None):
     """Admit the native executable, explicit settings and payload before launch."""
     payload = bytearray()
     try:
@@ -100,6 +100,10 @@ def build_request(options, environment, selected_ports, control_factor=False, mi
                     raise ValueError()
                 value[field_name] = _units(factor)
                 sensitive.append(factor)
+        if extra is not None:
+            fields, protected = extra(field)
+            value.update(fields)
+            sensitive.extend(protected)
         binary = native_binary(options.binary)
         for text in json.JSONEncoder(ensure_ascii=True, separators=(",", ":")).iterencode(value):
             part = text.encode("ascii")

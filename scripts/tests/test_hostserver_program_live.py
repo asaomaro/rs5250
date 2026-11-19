@@ -545,5 +545,62 @@ class ProcessTests(unittest.TestCase):
             self.assertNotIn(directory, json.dumps(result))
 
 
+class IfsContract(unittest.TestCase):
+    STEPS = [
+        "file_open", "home_directory", "directory_pages", "absent_stat", "absent_open",
+        "fixture_scope", "body_eof", "content_ccsid", "text_decoded", "handle_closed", "file_closed",
+    ]
+    ENVIRONMENT = {**ENV, "VERIFY_IFS_FIXTURE": "my-fixtures/FIXTURE_CANARY", "VERIFY_IFS_CCSID": "1208"}
+
+    def test_fixture_admission_and_ports_are_explicit_and_bounded(self):
+        selected = options("--scenario", "ifs", "--file-port", "8473")
+        _, serialized, protected = live.request(selected, self.ENVIRONMENT)
+        value = json.loads(serialized)
+        self.assertEqual(value["ifs_fixture"], list(b"my-fixtures/FIXTURE_CANARY"))
+        self.assertEqual(value["ifs_ccsid"], 1208)
+        self.assertEqual(value["config"]["ports"], {"file": 8473})
+        self.assertIn("FIXTURE_CANARY", protected)
+        _, other, _ = live.request(options(), self.ENVIRONMENT)
+        self.assertNotIn("ifs_fixture", json.loads(other))
+        self.assertNotIn("ifs_ccsid", json.loads(other))
+
+    def test_invalid_fixture_never_launches_a_child(self):
+        selected = options("--scenario", "ifs")
+        for key, value in (
+            ("VERIFY_IFS_FIXTURE", None), ("VERIFY_IFS_FIXTURE", "/dir/file"),
+            ("VERIFY_IFS_FIXTURE", "../leaf"), ("VERIFY_IFS_FIXTURE", "dir/../leaf"),
+            ("VERIFY_IFS_FIXTURE", "dir/*"), ("VERIFY_IFS_FIXTURE", "dir/file\\extra"),
+            ("VERIFY_IFS_CCSID", "65535"), ("VERIFY_IFS_CCSID", "0"),
+            ("VERIFY_IFS_CCSID", " 1208"),
+        ):
+            with self.subTest(key=key):
+                variables = {**self.ENVIRONMENT, key: value}
+                launch = mock.Mock()
+                with self.assertRaisesRegex(live.ConfigurationError, "invalid_configuration"):
+                    live.run(selected, variables, executor=launch)
+                launch.assert_not_called()
+
+    def test_ifs_receipt_is_an_ordered_prefix_and_repetition_stops_at_failure(self):
+        ok = {"version": 1, "scenario": "ifs", "ok": True, "steps": self.STEPS, "failure": None}
+        self.assertTrue(live.checked_run(raw_receipt(ok), "ifs", set())["ok"])
+        for invalid in (
+            {**ok, "body": "FIXTURE_CANARY"},
+            {**ok, "steps": self.STEPS[:-1]},
+            {**ok, "steps": ["home_directory", *self.STEPS[1:]]},
+            {**ok, "failure": {"step": "file_closed", "kind": "local_close"}},
+        ):
+            outcome = live.checked_run(raw_receipt(invalid), "ifs", {b"FIXTURE_CANARY"})
+            self.assertFalse(outcome["ok"])
+            self.assertNotIn("FIXTURE_CANARY", json.dumps(outcome))
+        failure = {**ok, "ok": False, "steps": self.STEPS[:5],
+                   "failure": {"step": "fixture_scope", "kind": "scope_unavailable"}}
+        launch = mock.Mock(side_effect=(raw_receipt(ok), raw_receipt(failure)))
+        result = live.run(options("--scenario", "ifs", "--repeat", "3"), self.ENVIRONMENT, executor=launch)
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["completed_runs"], 2)
+        self.assertEqual(launch.call_count, 2)
+        self.assertNotIn("FIXTURE_CANARY", json.dumps(result))
+
+
 if __name__ == "__main__":
     unittest.main()

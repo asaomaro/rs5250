@@ -208,3 +208,6 @@ mod lists_peer;
 
 #[path = "program_probe/spool_peer.rs"]
 mod spool_peer;
+
+#[path = "program_probe/ifs_peer.rs"]
+mod ifs_peer;
