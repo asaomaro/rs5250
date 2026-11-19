@@ -45,9 +45,19 @@ pub(crate) const GRID_PLACEMENTS: [(GridDirection, bool); 8] = [
 pub struct GridCell {
     strokes: [GridStroke; GRID_PLACEMENTS.len()],
     occupancy: u8,
+    button_edges: u8,
 }
 
 impl GridCell {
+    /// The choice box can share a physical edge with a DDS stroke without replacing its style.
+    pub const fn button_edge(&self, direction: GridDirection) -> bool {
+        self.button_edges & (1 << direction as u8) != 0
+    }
+
+    pub(crate) fn add_button_edge(&mut self, direction: GridDirection) {
+        self.button_edges |= 1 << direction as u8;
+    }
+
     /// Read an edge by its DDS cell owner. A neighbor's coincident edge remains separate.
     pub const fn stroke(&self, direction: GridDirection) -> Option<GridStroke> {
         self.get_stroke(direction, false)

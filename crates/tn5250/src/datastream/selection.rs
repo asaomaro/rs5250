@@ -1,5 +1,6 @@
 //! Frame ownership keeps host text and unselectable filler slots out of publication (selection D2).
 
+pub(super) mod paint;
 mod wire;
 
 use crate::screen::{
@@ -24,6 +25,7 @@ pub(super) struct SelectionField {
     last: usize,
     pub(super) kind: SelectionKind,
     pub(super) live: bool,
+    retain_button_edges: bool,
     mdt: bool,
     pub(super) choices: Box<[Option<ScreenChoice>]>,
     pub(super) scrollbar: Option<SelectionScrollbar>,
@@ -178,7 +180,7 @@ impl SelectionSet {
 /// Charge the prospective catalog before moving its nested owners into a new boxed slice.
 fn splice(
     frame: &mut Frame,
-    to_add: Option<&wire::Prepared<'_>>,
+    to_add: Option<(&wire::Prepared<'_>, u32)>,
     keep: impl Fn(usize, &SelectionField) -> bool,
     ledger: &mut Ledger,
 ) -> Result<(), DisplayError> {
@@ -188,8 +190,8 @@ fn splice(
         R::Work,
         limits.screen.checked_product(R::Work, old.len(), 2)?,
     )?;
-    let mut bytes = to_add.map_or(0, wire::Prepared::retained_bytes);
-    let mut fields = to_add.map_or(0, wire::Prepared::field_count);
+    let mut bytes = to_add.map_or(0, |(prepared, _)| prepared.retained_bytes());
+    let mut fields = to_add.map_or(0, |(prepared, _)| prepared.field_count());
     let mut count = usize::from(to_add.is_some());
     for (index, field) in old.iter().enumerate() {
         if keep(index, field) {
@@ -218,7 +220,11 @@ fn splice(
         size_of::<SelectionField>(),
     )?)?;
     let added = to_add
-        .map(|definition| definition.build(ledger))
+        .map(|(definition, ccsid)| {
+            let field = definition.build(ccsid, ledger)?;
+            paint::draw(frame, &field, ccsid, ledger)?;
+            Ok::<_, DisplayError>(field)
+        })
         .transpose()?;
     let mut next = Vec::with_capacity(count);
     let mut focus = None;
@@ -251,6 +257,7 @@ pub(super) fn define(
     frame: &mut Frame,
     body: &[u8],
     ledger: &mut Ledger,
+    ccsid: u32,
 ) -> Result<Option<u32>, DisplayError> {
     let definition =
         match wire::Definition::parse(body, frame.controls.write_address, frame.geometry) {
@@ -270,7 +277,7 @@ pub(super) fn define(
     };
     splice(
         frame,
-        Some(&prepared),
+        Some((&prepared, ccsid)),
         |_, old| !prepared.replaces(old),
         ledger,
     )?;
@@ -390,6 +397,7 @@ mod tests {
             last: CHOICE.origin + 12,
             kind: SelectionKind::SingleChoice,
             live: true,
+            retain_button_edges: true,
             mdt: false,
             choices: Box::new([None, Some(CHOICE)]),
             scrollbar: Some(SelectionScrollbar {
@@ -403,6 +411,7 @@ mod tests {
         let retired = SelectionField {
             kind: SelectionKind::PushButtons,
             live: false,
+            retain_button_edges: false,
             ..field.clone()
         };
         SelectionSet {
@@ -690,7 +699,7 @@ mod tests {
         let mut ledger = Ledger::new(limits, 0).unwrap();
         state.frame.controls.write_address = 329;
         assert!(matches!(
-            define(&mut state.frame, W2, &mut ledger),
+            define(&mut state.frame, W2, &mut ledger, 37),
             Err(DisplayError::Screen(ScreenError::Limit {
                 resource: R::Fields,
                 limit: 2
@@ -750,6 +759,163 @@ mod tests {
                 let clipped = order(&mut state, row, 129, 0x50, &body).unwrap();
                 assert_sense(&clipped, wire::BOUNDS);
                 assert!(clipped.screen.selections().is_empty());
+            }
+        }
+    }
+
+    #[test]
+    fn choice_labels_and_attached_scrollbar_write_physical_cells() {
+        for ccsid in [37, 939] {
+            let mut state = state();
+            state.config.ccsid = ccsid;
+            let result = order(&mut state, 5, 10, 0x50, W1).unwrap();
+            let host = |index: usize| state.frame.cells[index].host;
+            for (index, expected) in [
+                (327, 0x20),
+                (328, 0x4b),
+                (330, 0xc1),
+                (332, 0xc1),
+                (333, 0x40),
+                (337, 0x61),
+                (339, 0xc3),
+                (341, 0xc3),
+            ] {
+                assert_eq!(
+                    host(index),
+                    expected,
+                    "CCSID {ccsid}, physical cell {index}"
+                );
+            }
+            let screen = result.screen.snapshot(&state.limits.screen).unwrap();
+            assert!(matches!(
+                screen.cells()[330].content,
+                PublicContent::Glyph { ch: 'A', .. }
+            ));
+            assert!(matches!(
+                screen.cells()[339].content,
+                PublicContent::Glyph { ch: 'C', .. }
+            ));
+            order(&mut state, 5, 10, 0x58, &[0, 0]).unwrap();
+            assert_eq!(state.frame.cells[339].host, 0xc3);
+
+            let result = order(&mut state, 7, 14, 0x50, W2).unwrap();
+            let bar = result.screen.selections()[0].scrollbar.unwrap();
+            assert_eq!(bar.origin, 508);
+            assert_eq!(state.frame.cells[bar.origin].host, 0x22);
+            assert_eq!(state.frame.cells[bar.origin + 1].host, 0xc1);
+            assert_eq!(state.frame.cells[bar.origin + 2].host, 0x20);
+            assert_eq!(state.frame.cells[bar.origin + 81].host, 0xe5);
+        }
+    }
+
+    #[test]
+    fn choice_non_display_attributes_mask_the_text_without_copying_it() {
+        for ccsid in [37, 939] {
+            let mut state = state();
+            state.config.ccsid = ccsid;
+            let mut body = W1[..16].to_vec();
+            body[10] = 1;
+            body[11] = 1;
+            body.extend([
+                17, 1, 0x80, 0, 0x27, 0, 0x27, 0, 0x27, 0, 0x27, 0, 0x27, 0, 0x27, 0, 0x20,
+            ]);
+            body.extend([8, 0x10, 0, 0, 0x80, 0xc4, 0xc5, 0xc6]);
+            let result = order(&mut state, 5, 10, 0x50, &body).unwrap();
+            let screen = result.screen.snapshot(&state.limits.screen).unwrap();
+            let choice = screen.selections()[0].choices[0];
+            assert_eq!(choice.text_start, 330);
+            assert_eq!(choice.text_length, 3);
+            assert_eq!(state.frame.cells[330].host, 0xc4);
+            assert!(
+                screen.cells()[330..333]
+                    .iter()
+                    .all(|cell| cell.content == PublicContent::Blank)
+            );
+        }
+    }
+
+    #[test]
+    fn button_edges_preserve_dds_edges_and_retire_by_ccsid() {
+        use crate::screen::grid::{GridCell, GridDirection as Edge, GridPlane, GridStroke};
+
+        const BUTTON: &[u8] = &[
+            0, 0, 0, 0x41, 0x20, 0, 0, 0, 0, 5, 1, 1, 0, 0, 0, 0, 8, 0x10, 0, 0, 0x80, 0xc1, 0xc2,
+            0xc3,
+        ];
+        let stroke = GridStroke {
+            color: 3,
+            line_style: 2,
+        };
+        for ccsid in [37, 939] {
+            let mut state = state();
+            state.config.ccsid = ccsid;
+            state.frame.grid = GridPlane::new(state.frame.geometry.len());
+            state.frame.grid.replace_cell(
+                330,
+                GridCell::default().with_stroke(Edge::Top, false, Some(stroke)),
+            );
+            let made = order(&mut state, 5, 10, 0x50, BUTTON).unwrap();
+            let grid = made.screen.grid();
+            assert_eq!(grid[330].stroke(Edge::Top), Some(stroke));
+            assert!(grid[330].button_edge(Edge::Top));
+            assert!(grid[330].button_edge(Edge::Left));
+            assert!(grid[335].button_edge(Edge::Right));
+            assert_eq!(
+                state.frame.cells[330..335]
+                    .iter()
+                    .map(|cell| cell.host)
+                    .collect::<Vec<_>>(),
+                [0x40, 0xc1, 0xc2, 0xc3, 0x40]
+            );
+            let format = apply(&mut state, &[4, 0x11, 0, 0, 1, 1, 0]).unwrap();
+            assert_eq!(
+                format.screen.grid()[330].button_edge(Edge::Top),
+                ccsid == 37
+            );
+            assert!(format.screen.selections().is_empty());
+            let removed = order(&mut state, 5, 10, 0x58, &[0, 0]).unwrap();
+            assert_eq!(removed.screen.grid()[330].stroke(Edge::Top), Some(stroke));
+            assert!(!removed.screen.grid()[330].button_edge(Edge::Top));
+            assert_eq!(state.frame.cells[331].host, 0xc1);
+            let mut no_outline = BUTTON.to_vec();
+            no_outline[19] = 4;
+            let made = order(&mut state, 5, 10, 0x50, &no_outline).unwrap();
+            assert!(!made.screen.grid()[330].button_edge(Edge::Top));
+        }
+    }
+
+    #[test]
+    fn menu_separator_and_button_removal_follow_the_physical_plane() {
+        use crate::screen::grid::GridDirection as Edge;
+        let menu = [
+            0, 0, 0, 1, 0xf0, 0, 0, 0, 0, 5, 1, 1, 0, 0, 0, 0, 8, 0x10, 0, 0, 0x80, 0xc1, 0xc2,
+            0xc3, 7, 9, 0, 5, 7, 0, 0x29,
+        ];
+        for (ccsid, row, column) in [(37, 5, 10), (939, 8, 14)] {
+            let mut state = state();
+            state.config.ccsid = ccsid;
+            order(&mut state, row, column, 0x50, &menu).unwrap();
+            assert_eq!(state.frame.cells[84].host, 0x29);
+            assert_eq!(state.frame.cells[85].host, 0x4b);
+            assert_eq!(state.frame.cells[86].host, 0x20);
+            let mut button = menu[..24].to_vec();
+            button[3] = 0x41;
+            button[4] = 0x20;
+            let body_cell = usize::from(row - 1) * 80 + usize::from(column);
+            for command in [
+                &[4, 0x50][..],
+                &[4, 0x11, 0, 0, 0x15, 0, 7, 0xd9, 0x5f, 0, 0, 0],
+                &[4, 0x11, 0, 0, 0x15, 0, 7, 0xd9, 0x5f, 0x80, 0, 0],
+            ] {
+                order(&mut state, row, column, 0x50, &button).unwrap();
+                let view = apply(&mut state, command).unwrap().screen;
+                assert_eq!(
+                    view.grid()
+                        .get(body_cell)
+                        .is_some_and(|cell| cell.button_edge(Edge::Top)),
+                    ccsid == 37 && command == [4, 0x50]
+                );
+                assert_eq!(state.frame.cells[body_cell + 1].host, 0xc1);
             }
         }
     }

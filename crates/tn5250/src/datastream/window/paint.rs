@@ -5,9 +5,10 @@ use super::{Definition, LabelWrite, covers};
 use crate::{
     datastream::{
         error::{DisplayError, DisplayResource as D},
-        frame::{DbcsRole, Frame, PhysicalCell, Translated},
+        frame::Frame,
         limits::{DisplayLimits, Ledger},
-        text, write,
+        paint::Painter,
+        write,
     },
     screen::{
         attributes::DisplayAttribute, error::ScreenResource as R, geometry::Geometry,
@@ -49,12 +50,7 @@ pub(super) fn draw(
     old_right
         .extend((0..height).map(|row| frame.cells[origin + row * pitch + width + 5].attribute));
 
-    let mut painter = Painter {
-        frame,
-        ledger,
-        ccsid,
-        extended: false,
-    };
+    let mut painter = Painter::new(frame, ledger, ccsid);
     painter.line(origin + skipped * pitch, pitch, height - skipped, border[0])?;
     for (row, attr) in old_right.into_iter().enumerate().skip(skipped) {
         let at = origin + row * pitch + width + 5;
@@ -88,84 +84,31 @@ pub(super) fn draw(
         .into_iter()
         .flatten()
     {
-        painter.label(label, border[0])?;
+        label_text(&mut painter, label, border[0])?;
     }
     for row in 1..=depth {
         painter.line(origin + row * pitch + 3, 1, width, 0)?;
     }
     let length = window.last_cell(geometry)? - origin + 1;
-    text::finish_run(
-        painter.frame,
-        origin,
-        length,
-        painter.extended,
-        ccsid,
-        painter.ledger,
-    )?;
-    erase_grid(painter.frame, window, limits, painter.ledger)
+    painter.finish(origin, length)?;
+    erase_grid(frame, window, limits, ledger)
 }
 
-struct Painter<'a> {
-    frame: &'a mut Frame,
-    ledger: &'a mut Ledger,
-    ccsid: u32,
-    extended: bool,
-}
-
-impl Painter<'_> {
-    fn cell(&mut self, index: usize, value: u16) -> Result<(), DisplayError> {
-        self.ledger.screen.charge(R::Work, 1)?;
-        let old = self.frame.physical(index)?;
-        let host = (value & 0xff) as u8;
-        let marker = u8::try_from(value)
-            .ok()
-            .and_then(|byte| DisplayAttribute::new(byte).ok());
-        self.extended |=
-            old.dbcs != DbcsRole::None || old.field_attribute || matches!(host, 14 | 15);
-        let translated = match (marker, host) {
-            (_, 0) => Translated::WireUnit(0),
-            (Some(_), _) => Translated::Scalar(' '),
-            _ => Translated::Scalar(text::byte_text(self.ccsid, host)?),
-        };
-        *self.frame.physical_mut(index)? = PhysicalCell {
-            host,
-            unicode: None,
-            nls: None,
-            dbcs: DbcsRole::None,
-            translated,
-            marker,
-            attribute: old.attribute,
-            input_mdt: false,
-            field_attribute: marker.is_some(),
-        };
-        Ok(())
+fn label_text(
+    painter: &mut Painter<'_>,
+    label: &LabelWrite<'_>,
+    border: u16,
+) -> Result<(), DisplayError> {
+    if label.attribute != 0 {
+        painter.cell(label.start - 1, u16::from(label.attribute))?;
     }
-
-    fn line(
-        &mut self,
-        start: usize,
-        stride: usize,
-        count: usize,
-        value: u16,
-    ) -> Result<(), DisplayError> {
-        for offset in 0..count {
-            self.cell(start + offset * stride, value)?;
-        }
-        Ok(())
+    for (offset, &byte) in label.text.iter().enumerate() {
+        painter.cell(label.start + offset, u16::from(byte))?;
     }
-
-    fn label(&mut self, label: &LabelWrite<'_>, border: u16) -> Result<(), DisplayError> {
-        if label.attribute != 0 {
-            self.cell(label.start - 1, u16::from(label.attribute))?;
-        }
-        for (offset, &byte) in label.text.iter().enumerate() {
-            self.cell(label.start + offset, u16::from(byte))?;
-        }
-        if label.attribute != 0 {
-            self.cell(label.start + label.text.len(), border)?;
-        }
-        Ok(())
+    if label.attribute != 0 {
+        painter.cell(label.start + label.text.len(), border)?;
     }
+    Ok(())
 }
 
 fn right_border_is_covered(frame: &Frame, at: usize) -> bool {

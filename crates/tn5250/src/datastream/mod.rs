@@ -12,6 +12,7 @@ mod frame;
 mod grid;
 pub mod input;
 pub mod limits;
+mod paint;
 mod projection;
 pub mod query_reply;
 mod reply;

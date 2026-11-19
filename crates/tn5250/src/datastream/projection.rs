@@ -111,7 +111,13 @@ pub(super) fn project(
     if !grid.is_empty() && grid.len() != frame.cells.len() {
         return Err(DisplayError::InvalidFrame);
     }
-    ledger.screen.charge(R::Work, grid.len())?;
+    let button_edges = super::selection::paint::preflight_edges(frame, ledger)?;
+    let grid_count = if button_edges {
+        frame.cells.len()
+    } else {
+        grid.len()
+    };
+    ledger.screen.charge(R::Work, grid_count)?;
     let windows = &frame.windows;
     ledger.screen.charge(
         R::Work,
@@ -231,7 +237,12 @@ pub(super) fn project(
         physical,
         limits.checked_add(D::WorkingBytes, fields, mask)?,
     )?;
-    let arrays = limits.checked_add(D::WorkingBytes, arrays, size_of_val(grid))?;
+    let grid_bytes = limits.checked_product(
+        D::WorkingBytes,
+        grid_count,
+        size_of::<crate::screen::grid::GridCell>(),
+    )?;
+    let arrays = limits.checked_add(D::WorkingBytes, arrays, grid_bytes)?;
     let arrays = limits.checked_add(D::WorkingBytes, arrays, frame.window_bytes())?;
     let arrays = limits.checked_add(D::WorkingBytes, arrays, selection_size.bytes)?;
     let output = limits.checked_add(D::WorkingBytes, size_of::<Screen>(), arrays)?;
@@ -246,6 +257,14 @@ pub(super) fn project(
         .filter(|f| f.spec.start + f.spec.len <= frame.cells.len())
         .map(|f| super::field::projected_field(frame, &f.spec, ledger))
         .collect::<Result<Vec<_>, _>>()?;
+    let mut output_grid = if button_edges && grid.is_empty() {
+        vec![crate::screen::grid::GridCell::default(); grid_count].into_boxed_slice()
+    } else {
+        grid.into()
+    };
+    if button_edges {
+        super::selection::paint::project_edges(frame, &mut output_grid)?;
+    }
     Screen::with_budget_masks(
         frame.geometry,
         cells,
@@ -257,7 +276,7 @@ pub(super) fn project(
     )
     .map(|screen| {
         screen
-            .with_grid(grid.into())
+            .with_grid(output_grid)
             .with_windows(windows)
             .with_selections(frame.selections.project(selection_size))
     })

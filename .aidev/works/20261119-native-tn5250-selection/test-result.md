@@ -7,3 +7,7 @@ LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各515
 ## T2
 
 LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各520件、失敗・ignored 0。Linuxの同対象Clippyも成功した。選択肢・種別・付属、先行効果付きのsense、窓の型照合と選択欄の寿命を検証した。CCSID 37/939、24×80・27×132で右端の許容と否定応答を合成ACSのF17と照合した。Workingを0にした回帰で、共通件数を超過した命令がWorkingを消費する前に件数のエラーになることを確認した。
+
+## T3
+
+LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各524件、失敗・ignored 0。Linuxの同対象Clippyも成功した。F9・F18のラベル・指示子・メニュー線・ボタン・付属バーと、SOH/CFT、D9/58、D9/5Fの物理面を比較した。合成DDS罫線とボタン枠が同じ位置にあっても、ホストの色・線種が維持される。非表示属性0x27を適用しない変異では公開本文の回帰が失敗し、元に戻すと通過した。

@@ -12,8 +12,8 @@
       依存: T1
       AC: AC1, AC2, AC4
       検証: F1〜F3・F5・F6・F8、開始SBA、短い完成命令、付属、種別・件数、プレフィックスとsense、複数個の順と窓除去
-- [ ] T3: 選択肢の文字・属性・指標、メニューバーとボタンの罫線を物理面に描く
-      対象: `datastream/selection/` と `datastream/{grid,projection}.rs`
+- [x] T3: 選択肢の文字・属性・指標、メニューバーとボタンの罫線を物理面に描く
+      対象: `datastream/{paint,projection,selection,structured,mod}.rs`、`datastream/{selection,window}/`、`screen/grid.rs`
       依存: T2
       AC: AC1, AC2, AC4
       検証: F3・F9、表示属性と非表示、色と罫線所有、SOHとD9/58のCCSID差、付属バーの物理範囲

@@ -565,6 +565,18 @@
       "host 0000 0000 0000 0000",
       "at-8-132-00 cursor=1 wire=000e12a000000480000010050112ffef",
       "host 0000 0000 0000 0000"
+    ],
+    "37-decoration": [
+      "cft 000d 0040 00c1",
+      "clear 0000 0040 00c1",
+      "redraw-clear 0000 0040 00c1",
+      "menu 0029 114b 0020"
+    ],
+    "939-decoration-offset": [
+      "cft 0000 0040 00c1",
+      "clear 0000 0040 00c1",
+      "redraw-clear 0000 0040 00c1",
+      "menu 0029 114b 0020"
     ]
   }
 }

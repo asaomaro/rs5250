@@ -16,21 +16,23 @@ pub(super) struct Definition<'a> {
     pub(super) cursor_to_input: bool,
     origin: usize,
     geometry: Geometry,
-    device: u8,
+    pub(super) device: u8,
     columns: usize,
     rows: usize,
     width: usize,
-    padding: usize,
+    pub(super) padding: usize,
     scroll: Option<(u32, u32)>,
     minors: &'a [u8],
 }
 
-struct Choice {
+pub(super) struct Choice<'a> {
     width: usize,
     new_row: bool,
     available: bool,
     cursorable: bool,
     selected: bool,
+    pub(super) text: &'a [u8],
+    pub(super) outline: bool,
 }
 
 struct Minors<'a>(&'a [u8]);
@@ -95,7 +97,11 @@ impl Prepared<'_> {
     }
 
     /// Retained admission comes first, then exactly sized working storage for materialization.
-    pub(super) fn build(&self, ledger: &mut Ledger) -> Result<SelectionField, DisplayError> {
+    pub(super) fn build(
+        &self,
+        ccsid: u32,
+        ledger: &mut Ledger,
+    ) -> Result<SelectionField, DisplayError> {
         ledger.reserve(self.retained_bytes() - size_of::<SelectionField>())?;
         ledger.screen.charge(R::Work, self.plan.slots)?;
         let mut choices = Vec::with_capacity(self.plan.slots);
@@ -111,6 +117,7 @@ impl Prepared<'_> {
             last: self.layout.last,
             kind: self.definition.kind,
             live: true,
+            retain_button_edges: !crate::terminal_type::is_dbcs_ccsid(ccsid),
             mdt: self.definition.mdt,
             choices: choices.into_boxed_slice(),
             scrollbar: self.layout.scrollbar,
@@ -209,7 +216,11 @@ impl<'a> Definition<'a> {
         }))
     }
 
-    fn choice(&self, part: &[u8]) -> Result<Option<Choice>, u32> {
+    pub(super) fn parts(&self) -> impl Iterator<Item = Result<&'a [u8], u32>> {
+        Minors(self.minors)
+    }
+
+    pub(super) fn choice(&self, part: &'a [u8]) -> Result<Option<Choice<'a>>, u32> {
         match part[1] {
             1 if !(4..=19).contains(&part.len()) => return Err(SHAPE),
             9 if self.kind == SelectionKind::MenuBar => {
@@ -248,6 +259,8 @@ impl<'a> Definition<'a> {
             available: flags & 0x80 == 0,
             cursorable: raw > 0 && part[3] & 0x80 == 0,
             selected: flags & 0xc0 == 0x40,
+            text: &part[prefix..prefix + raw.min(self.width)],
+            outline: part[3] & 4 == 0,
         }))
     }
 
@@ -358,6 +371,11 @@ impl<'a> Definition<'a> {
             let text_start = start + 1;
             let text_end = text_start + choice.width;
             self.geometry.row_col(text_end).map_err(|_| BOUNDS)?;
+            if self.kind == SelectionKind::MenuBar {
+                self.geometry
+                    .row_col(text_end + self.padding)
+                    .map_err(|_| BOUNDS)?;
+            }
             if !choice_field && text_end / pitch != start / pitch {
                 return Err(BOUNDS);
             }
