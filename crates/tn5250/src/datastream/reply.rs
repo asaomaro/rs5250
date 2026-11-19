@@ -596,6 +596,12 @@ enum Request {
     Screen(u8),
     Prefix(ReplyAid),
 }
+/// Presentation data used only by screen READs. Field replies keep their canonical owners.
+#[derive(Default)]
+struct ScreenPlan {
+    grid: print_grid::Plan,
+    highlight: super::highlight::Layout,
+}
 /// Count and emit share the exact visitor, including measured row-header quirks (F41–F43/D18).
 fn visit(
     frame: &Frame,
@@ -604,11 +610,11 @@ fn visit(
     sink: &mut impl Sink,
     ledger: &mut Ledger,
     aux: &super::transaction::Aux,
-    print_grid: &print_grid::Plan,
+    plan: &ScreenPlan,
 ) -> Result<(), DisplayError> {
     match request {
         Request::Field(family, aid) => walk(frame, family, aid, ccsid, sink, ledger, aux),
-        Request::Screen(kind) => screen(frame, kind, print_grid, sink, ledger),
+        Request::Screen(kind) => screen(frame, kind, plan, sink, ledger),
         Request::Prefix(aid) => prefix(frame, aid, sink, ledger),
     }
 }
@@ -630,7 +636,7 @@ fn nls(sink: &mut impl Sink, marker: NlsMarker, ledger: &mut Ledger) -> Result<(
 fn screen(
     frame: &Frame,
     kind: u8,
-    print_grid: &print_grid::Plan,
+    plan: &ScreenPlan,
     sink: &mut impl Sink,
     ledger: &mut Ledger,
 ) -> Result<(), DisplayError> {
@@ -640,7 +646,7 @@ fn screen(
         for _ in 0..5 {
             put(sink, 0, ledger)?;
         }
-        let border = print_grid.row(0, ledger)?;
+        let border = plan.grid.row(0, ledger)?;
         if !border.is_empty() {
             border.emit(sink, 0, usize::from(extended), ledger)?;
             if extended {
@@ -686,18 +692,19 @@ fn screen(
             let border = if last {
                 print_grid::Row::empty()
             } else {
-                print_grid.row(row + 1, ledger)?
+                plan.grid.row(row + 1, ledger)?
             };
             border.emit(sink, row + 1, length, ledger)?;
         }
-        for cell in &cells[..emitted] {
+        for (column, cell) in cells[..emitted].iter().enumerate() {
             if extended
                 && let Some(marker) = cell.nls
                 && (!grid || last || marker == NlsMarker::Begin)
             {
                 nls(sink, marker, ledger)?;
             }
-            put(sink, cell.host, ledger)?;
+            let at = row * frame.geometry.cols() + column;
+            put(sink, plan.highlight.host_byte(at, cell), ledger)?;
             if extended && grid && !last && cell.nls == Some(NlsMarker::End) {
                 nls(sink, NlsMarker::End, ledger)?;
             }
@@ -766,10 +773,17 @@ fn generate(
 ) -> Result<(), DisplayError> {
     super::text::translate(frame, ccsid, ledger)?;
     super::write::finalize(frame, ledger)?;
-    let print_grid = if matches!(request, Request::Screen(0x6a | 0x6c)) {
-        print_grid::Plan::prepare(frame, ledger)?
+    let plan = if let Request::Screen(kind) = request {
+        ScreenPlan {
+            grid: if matches!(kind, 0x6a | 0x6c) {
+                print_grid::Plan::prepare(frame, ledger)?
+            } else {
+                print_grid::Plan::default()
+            },
+            highlight: super::highlight::Layout::prepare(frame, ledger)?,
+        }
     } else {
-        print_grid::Plan::default()
+        ScreenPlan::default()
     };
     let before = ledger.screen.used(R::Work);
     let mut count = Count {
@@ -777,7 +791,7 @@ fn generate(
         limits,
         consumed: 0,
     };
-    visit(frame, request, ccsid, &mut count, ledger, aux, &print_grid)?;
+    visit(frame, request, ccsid, &mut count, ledger, aux, &plan)?;
     let work = ledger
         .screen
         .used(R::Work)
@@ -805,7 +819,7 @@ fn generate(
             consumed: &mut consumed,
             consumed_limit: count.consumed,
         };
-        visit(frame, request, ccsid, &mut emit, ledger, aux, &print_grid)?;
+        visit(frame, request, ccsid, &mut emit, ledger, aux, &plan)?;
         if emit.bytes.len() != len || emit.consumed.len() != count.consumed {
             return Err(DisplayError::ReplyCapacity);
         }
@@ -946,6 +960,7 @@ mod tests {
                     exit_ready: variant == 1,
                     word_wrap: false,
                     pointer_aid: None,
+                    highlight: None,
                 },
                 FrameField {
                     order: 0,
@@ -954,6 +969,7 @@ mod tests {
                     exit_ready: false,
                     word_wrap: false,
                     pointer_aid: None,
+                    highlight: None,
                 },
             ];
             s.frame.fields = fields.into_boxed_slice();
@@ -1017,6 +1033,7 @@ mod tests {
                     exit_ready: false,
                     word_wrap: false,
                     pointer_aid: None,
+                    highlight: None,
                 }]
                 .into_boxed_slice();
                 let mut l = Ledger::new(s.limits, 0).unwrap();
@@ -1054,6 +1071,7 @@ mod tests {
             exit_ready: false,
             word_wrap: false,
             pointer_aid: None,
+            highlight: None,
         }]
         .into_boxed_slice();
         s.frame.cells[2].translated = Translated::Scalar('𠀋');
@@ -1188,6 +1206,7 @@ mod boundary_tests {
                     exit_ready: false,
                     word_wrap: false,
                     pointer_aid: None,
+                    highlight: None,
                 })
                 .collect();
             s.frame.fields = fields.into_boxed_slice();
@@ -1236,6 +1255,7 @@ mod boundary_tests {
                 exit_ready: true,
                 word_wrap: false,
                 pointer_aid: None,
+                highlight: None,
             }]
             .into_boxed_slice();
             for (i, v) in host.iter().enumerate() {
@@ -1371,6 +1391,7 @@ mod boundary_tests {
                     exit_ready: false,
                     word_wrap: false,
                     pointer_aid: None,
+                    highlight: None,
                 })
                 .collect::<Vec<_>>()
                 .into_boxed_slice();
@@ -1418,6 +1439,7 @@ mod boundary_tests {
             exit_ready: false,
             word_wrap: false,
             pointer_aid: None,
+            highlight: None,
         }]
         .into_boxed_slice();
         for master in [false, true] {

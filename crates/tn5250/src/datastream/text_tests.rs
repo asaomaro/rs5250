@@ -520,6 +520,7 @@ fn codec_supplementary_scalar_is_two_columns_and_wire_span_privacy_closes_all_fo
         exit_ready: false,
         word_wrap: false,
         pointer_aid: None,
+        highlight: None,
         spec: FieldSpec {
             start: 3,
             len: 1,

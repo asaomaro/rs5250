@@ -11,6 +11,7 @@ pub mod error;
 mod field;
 mod frame;
 mod grid;
+mod highlight;
 pub mod input;
 pub mod limits;
 mod mouse;
@@ -299,6 +300,7 @@ mod tests {
             exit_ready: false,
             word_wrap: false,
             pointer_aid: None,
+            highlight: None,
             spec: FieldSpec {
                 start: 0,
                 len: 1,

@@ -37,6 +37,7 @@ pub(super) fn start_field(
     let mut continuation = None;
     let mut word_wrap = false;
     let mut pointer_aid = None;
+    let mut highlight = None;
     if reader.peek(ledger)? >= 0x40 {
         ffw = reader.word(ledger)?;
         let mut count = 0;
@@ -72,6 +73,7 @@ pub(super) fn start_field(
                         Progression::To(usize::from(low))
                     }
                 }
+                0x89 => highlight = Some(super::highlight::Highlight::from_operand(low)?),
                 // Zero is an unused FCW and does not erase an earlier nonzero byte (programmable-mouse F8).
                 0x8a => {
                     if let Some(aid) = std::num::NonZeroU8::new(low) {
@@ -243,6 +245,7 @@ pub(super) fn start_field(
             exit_ready: false,
             word_wrap,
             pointer_aid,
+            highlight: highlight.filter(|highlight| highlight.valid_for(spec)),
         });
         frame.fields = fields.into_boxed_slice();
         if spec.progress != Progression::None {
@@ -540,6 +543,7 @@ mod restore_tests {
             exit_ready: false,
             word_wrap: false,
             pointer_aid: None,
+            highlight: None,
         }]
         .into_boxed_slice();
         state.frame.cells[9].input_mdt = true;
@@ -572,6 +576,7 @@ mod restore_tests {
                 exit_ready: false,
                 word_wrap: false,
                 pointer_aid: None,
+                highlight: None,
             }];
             if flag {
                 state.frame.cells[16].field_attribute = true;
@@ -583,6 +588,7 @@ mod restore_tests {
                     exit_ready: false,
                     word_wrap: false,
                     pointer_aid: None,
+                    highlight: None,
                 });
             }
             state.frame.fields = fields.into_boxed_slice();
@@ -619,6 +625,7 @@ mod restore_tests {
             exit_ready: false,
             word_wrap: false,
             pointer_aid: None,
+            highlight: None,
         }]
         .into_boxed_slice();
         let mut l = Ledger::new(limits, 0).unwrap();

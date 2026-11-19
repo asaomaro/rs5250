@@ -2,6 +2,7 @@
 use super::{
     error::{DisplayError, DisplayResource as D},
     frame::Frame,
+    highlight::Layout as HighlightLayout,
     limits::{DisplayLimits, Ledger},
 };
 use crate::{
@@ -26,7 +27,11 @@ fn scalar(value: super::frame::Translated) -> char {
     }
 }
 /// The same immutable stack projection is used for count and emit, including orphan-span information preservation.
-fn project_cell(frame: &Frame, index: usize) -> Result<CellSpec, DisplayError> {
+fn project_cell(
+    frame: &Frame,
+    highlight: &HighlightLayout,
+    index: usize,
+) -> Result<CellSpec, DisplayError> {
     use super::frame::{DbcsRole as D, Translated as T, UnicodeRole as U};
     let cell = frame.cells[index];
     let content = if let Some(marker) = cell.marker {
@@ -93,7 +98,7 @@ fn project_cell(frame: &Frame, index: usize) -> Result<CellSpec, DisplayError> {
     };
     Ok(CellSpec {
         content,
-        attribute: cell.attribute,
+        attribute: highlight.presented(index, cell.attribute),
     })
 }
 /// Count borrowed input costs, reserve output and emission before materializing any screen arrays.
@@ -132,8 +137,10 @@ pub(super) fn project(
         .preflight_projection(frame.geometry, ledger)?;
     limits.screen.check(R::Cells, frame.cells.len())?;
     let mut active_fields = 0;
+    let mut has_highlight = false;
     for field in &frame.fields {
         ledger.screen.charge(R::Work, 1)?;
+        has_highlight |= field.highlight.is_some();
         field.spec.validate_physical_shape(frame.physical_len())?;
         if field
             .spec
@@ -149,12 +156,18 @@ pub(super) fn project(
     limits
         .screen
         .checked_add(R::Fields, active_fields, selection_size.fields)?;
+    // The regular projection already visits the field table; charge extra work only for the feature's owner.
+    let highlight = if has_highlight {
+        HighlightLayout::prepare(frame, ledger)?
+    } else {
+        HighlightLayout::default()
+    };
     let mut raw = 0;
     let mut text = 0;
     let mut wide_work = 0;
     for i in 0..frame.cells.len() {
         ledger.screen.charge(R::Work, 1)?;
-        let cell = project_cell(frame, i)?;
+        let cell = project_cell(frame, &highlight, i)?;
         if let CellContent::Glyph { columns, .. } = cell.content
             && columns != Columns::One
         {
@@ -250,7 +263,7 @@ pub(super) fn project(
     ledger.reserve(output)?;
     ledger.screen.charge(R::Work, emission)?;
     let cells = (0..frame.cells.len())
-        .map(|i| project_cell(frame, i))
+        .map(|i| project_cell(frame, &highlight, i))
         .collect::<Result<Vec<_>, _>>()?;
     let fields = frame
         .fields

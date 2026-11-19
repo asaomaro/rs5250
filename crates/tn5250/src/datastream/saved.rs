@@ -394,6 +394,7 @@ fn field_read(c: &mut Cursor<'_>, physical: usize) -> Result<FrameField, Display
         exit_ready: active & 2 != 0,
         word_wrap: active & FIELD_WORD_WRAP != 0,
         pointer_aid: None,
+        highlight: None,
     })
 }
 /// Whole-payload validation precedes all decoded array allocations; a trailing command remains borrowed by the dispatcher.
@@ -1227,6 +1228,7 @@ mod ownership_tests {
             exit_ready: false,
             word_wrap: false,
             pointer_aid: None,
+            highlight: None,
         }]
         .into_boxed_slice();
         let mut l = Ledger::new(limits, 0).unwrap();

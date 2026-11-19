@@ -340,7 +340,7 @@ pub(super) fn modified(
 }
 
 /// First declared input extent wins; declaration/privacy length and READ return length are separate policies.
-pub(super) fn field_at(
+pub(in crate::datastream) fn field_at(
     frame: &Frame,
     position: usize,
     ledger: &mut Ledger,

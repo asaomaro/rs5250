@@ -431,3 +431,84 @@ fn print_reads_include_push_button_edges() {
         ]
     );
 }
+
+fn highlighted_field(row: u8, ffw: u16, attribute: u8, controls: &[u8]) -> Vec<u8> {
+    let mut body = vec![0x11, row, 8, 0x1d];
+    body.extend(ffw.to_be_bytes());
+    body.extend(controls);
+    body.extend([attribute, 0, 4, 0xc1, 0xc2, 0xc3, 0xc4]);
+    body
+}
+
+#[test]
+fn highlighted_field_follows_host_and_local_focus_in_screen_reads() {
+    use ts5250_tn5250::datastream::input::{InputAction, InputKey};
+
+    for alternate in [false, true] {
+        let mut s = state(alternate);
+        let columns = if alternate { 132 } else { 80 };
+        let log = [
+            &[4, 0x11, 0, 8][..],
+            &highlighted_field(2, 0x4800, 0x20, &[0x89, 0x0d]),
+            &highlighted_field(3, 0x4800, 0x20, &[0x89, 0x2d]),
+            &[0x13, 2, 10, 4, 0x62],
+        ]
+        .concat();
+        let opened = s.apply_record(&record(2, &log)).unwrap();
+        assert_eq!(bodies(&opened.effects)[0][columns + 7], 0x2d);
+        let screen = opened.screen.snapshot(&ScreenLimits::default()).unwrap();
+        assert_eq!(screen.cells()[columns + 8].attribute.raw(), 0x2d);
+
+        let next = s.input(InputAction::Key(InputKey::Tab)).unwrap();
+        let screen = next
+            .applied
+            .screen
+            .snapshot(&ScreenLimits::default())
+            .unwrap();
+        assert_eq!(screen.cells()[columns + 8].attribute.raw(), 0x20);
+        assert_eq!(screen.cells()[columns * 2 + 8].attribute.raw(), 0x20);
+        let moved = s
+            .apply_record(&record(2, &[4, 0x11, 0, 8, 0x14, 2, 10, 4, 0x66]))
+            .unwrap();
+        assert_eq!(bodies(&moved.effects)[0][columns + 7], 0x2d);
+    }
+}
+
+#[test]
+fn continued_highlight_uses_the_head_and_keeps_the_declared_mask() {
+    use ts5250_tn5250::{datastream::input::InputAction, screen::model::PublicContent};
+    for alternate in [false, true] {
+        let columns = if alternate { 132 } else { 80 };
+        let mut s = state(alternate);
+        let input = [
+            &[4, 0x11, 0, 8][..],
+            &highlighted_field(2, 0x4800, 0x27, &[0x86, 1, 0x89, 0x0d]),
+            &highlighted_field(3, 0x4800, 0x20, &[0x86, 2]),
+            &[0x13, 1, 10],
+        ]
+        .concat();
+        s.apply_record(&record(2, &input)).unwrap();
+        let focused = s.input(InputAction::MoveTo { row: 2, column: 9 }).unwrap();
+        let snap = focused
+            .applied
+            .screen
+            .snapshot(&ScreenLimits::default())
+            .unwrap();
+        assert!(matches!(
+            snap.cells()[columns + 8].content,
+            PublicContent::Blank
+        ));
+        let printed = s.apply_record(&record(2, &[4, 0x62])).unwrap();
+        let bodies = bodies(&printed.effects);
+        assert_eq!(bodies[0][columns + 7], 0x2d);
+        assert_eq!(bodies[0][columns * 2 + 7], 0x2d);
+        s.input(InputAction::MoveTo { row: 3, column: 9 }).unwrap();
+        let read = s.apply_record(&record(2, &[4, 0x62])).unwrap();
+        let [Effect::SendRecord(reply)] = read.effects.as_ref() else {
+            panic!("one logical reply required");
+        };
+        let body = parse_record(reply.as_slice()).unwrap().data;
+        assert_eq!(body[columns + 7], 0x27);
+        assert_eq!(body[columns * 2 + 7], 0x20);
+    }
+}

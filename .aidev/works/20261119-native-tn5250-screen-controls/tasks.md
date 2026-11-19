@@ -13,7 +13,7 @@ ACSの実測は research.md と verification/acs-screen-controls.json を使用�
       依存: T1
       AC: AC2, AC4
       検証: 最終と非最終行、IC、0x22の後続命令、復帰と秘匿、異常時の原子性
-- [ ] T3: FCW 0x89と強調属性を公開画面・画面READへ接続する
+- [x] T3: FCW 0x89と強調属性を公開画面・画面READへ接続する
       対象: datastream/field.rs、frame.rs、projection.rs、reply.rs、入力でのフォーカス更新
       依存: T1
       AC: AC1, AC3, AC4

@@ -7,3 +7,7 @@ LinuxとWindowsネイティブでTN5250 client・printerの全ターゲット各
 ## T2
 
 LinuxとWindowsネイティブでTN5250 client・printerの全ターゲット各656件、LinuxのClippyが通過した。合成GDSの0x22で、両寸法のSOH指定行と最終行、先行IC、直後の0x62、ACK・Reset後の物理桁、逆順桁の拒否をF5と照合した。追加2件はいずれも既存処理で通過した。
+
+## T3
+
+LinuxとWindowsネイティブでTN5250 client・printerの全ターゲット各658件、LinuxのClippyが通過した。追加2件でホストIC・MC、ローカルのTabと位置指定、継続欄の両段、実効属性の画面READ、元の属性への復帰と非表示欄のマスクを確認した。導入前はFCW 0x89がUnsupportedFeatureだった。中間実装では既存の9606 Work境界で通常描画が失敗した。既存の欄検査内で強調宣言を検出し、強調欄の無い画面の検査を元の費用に戻した。
