@@ -1,0 +1,33 @@
+# 調査 — TN5250継続欄の操作
+
+## 原典と観測
+
+ACS同梱 acshod2.jar の PS5250、FFT5250、Field5250 を原典とした。入力欄をWTDで登録し、READ MDTの待受にしてからACSの実際の入力処理を呼んだ。元のTypeScript版にある社内IBM iでのACSコア記録（20260928-cont-o-cells、20260930-cont-o-edge、20260930-cont-o-nul）はOpenの境界を確認する補助資料とした。現PUB400の専用DSM画面は未確認。
+
+キー分配→24×80の第5行10列と、各操作の入口→27×132の第7行15列で各294ケースを実行。CCSID 37・939、普通、Open、Pure、Only、Eitherを通し、区間前後に独立欄を置いた。各経路の6件は符号付き継続欄の新規定義で0x10050125、残り288件で終了位置と5つの欄のHost/DBCS/MDT/exit-ready、操作中とREADの線上出力を採取。両経路の実行288件は画面位置を相対化すると各欄の内容、カーソル、施錠、即時応答件数が一致した（verification/acs-operator-observations.json）。
+
+## 観測事実
+
+- F1. FFTの次区間は登録順。通常の矢印は物理座標を動く。Tab・BackTabは子を候補から省き、次や前の通常欄または先頭へ動く。連続した頭の直後に独立欄を置くと自動で末尾を越えた打鍵は頭からその独立欄を選ぶ一方、途中の区間からの明示Field Exitは元のカーソルから次を選んだ。PS5250.processCharKeyStroke/processTab/processBacktab/processFieldPlusMinusAndExit、FFT5250.nextNonByPassInputFieldPos。
+- F2. Endは起点がどの区間でも後ろから内容を走査し、空の末尾を遡る。中間が「YZ＋NUL」の場合、先頭・中間・末尾のいずれからも中間のY・Zの次へ着いた。FFT5250.getEndPositionOfContFieldは各区間の先頭とField5250.getEndPositionの戻りが同じであるうちは遡る。各区間で末尾NULと0x40を除き、既存のDBCSカーソル補正はPS側で適用される。
+- F3. 打鍵が中間までの最終桁を満たすと次区間へ移動し、頭のFFWに自動送信やField Exit必須があっても途中では止まらない。末尾の自動送信では末尾カーソルでEnter AIDを一度送り施錠した。MDTは物理ヘッダー更新を行う現区間と先頭、FFWを立てる全区間、局所exit-readyのリセットを分ける。READは先頭のSBAから一度返し、独立欄は別項目になる。PS5250.processCharKeyStroke/setMDT、FFT5250.getFieldContents。
+- F4. SBCS挿入・Deleteは、物理的に飛び地の間を通らず鎖のセル順で押し出し、または詰める。Backspaceは区間の頭で前の区間の末尾へ戻ってDeleteを行う。カーソルの区間以後のErase EOFは後続を消し、頭から見た既存接頭部を保持した。Erase InputはMDTのない欄を維持した。PS5250.insertCharInContField/deleteCharInContField/processBackspace/eraseToEOF_Work。
+- F5. Field ExitとField+は必要な場合にErase EOFを通る。継続欄のField−には0x16、必須入力のある未編集欄のField Exitには0x21、IO欄のField−には0x04が返った。Dupを許可したSBCS欄では現在桁以降を0x1Cで埋め、独立欄へ移った。Field Markは一つの0x1Eで、区間の終わりを越えれば明示完了として移動した。PS5250.processFieldPlusMinusAndExit/processDupFM。
+- F6. DBCS Openの上書きでSO/DBCS/SIの必要幅が不足すると、現在の区間の残りにデッド桁を構成して次区間で打ち直す。挿入はSO/SIをまたぐ連続バイトを作り、隣接するSI・SOのみを除く。続く区間へ再割付して、必要なSI/SOとデッド桁を入れる。TypeScript版に残る社内IBM iのACS測定と、今回の挿入・上書き・Delete・Backspace・Erase EOFの両観測を照合した。Openで末尾のNULは空き、0x40は挿入対象の既存内容として保持する。PS5250.processCharWithDBCSOpenContField/checkWordsFitDBCSOpenContField。
+- F7. PureとOnly、DBCS側のEitherはDBCS幅と各区間のガード桁が違う。Onlyの区間間削除はSO/SIガードを飛ばす。SO/SIが単独のときは0x65が返る。Erase EOFで後続のOnly区間は囲いのSO/SIを残す。Eitherは空の最後で最初の全角を打つとSOとSIを作った。直接カーソルをDBCSペアの後半に置いた観測は通常の矢印・座標入口と分け、正規のcaretからの経路も検証する。PS5250.processDeleteChar/deleteCharInContField/eraseToEOF_Work/inputChar。
+
+- F8. 容量境界の追加試験を42件ずつ実行した。SBCS挿入は末尾の0x40を空きと判定し、Open挿入では内容として残す。尾が全非空のときは0x12で拒否した。Openの片側の残り1桁に挿入するとACSは文字・MDTを確定した後、存在しない次区間を読んで例外を起こした。両入口で書いた桁とREADは確定しており、nativeは末尾に留めてその情報を保持する。SBCS継続では同じ最後1桁で入力前に0x12だった。Field Exit指定の最終桁ではカーソルが留まり、末尾のexit-readyが立った。MDTありのErase Inputで鎖を消去した後もMDTは立った（verification/acs-operator-bounds.json）。
+
+- F9. 先頭→中間→末尾を行5→9→7に登録でき、後続が物理的に前へ戻る並びをCCSID 37・939、両寸法で48件ずつ測った。自然進行・Backspace・DeleteとEndは登録順に進む経路を維持した。Openで中間の最後に全角を入れると上書き0x05、挿入0x12。中間の先頭からOpen挿入が成功した例では、物理位置で除外された末尾が消去され、末尾の元の文字STが失われた。SBCS挿入には物理比較があり、中間の先頭で元のYが消える例と、物理的に前の末尾へ挿入したとき先頭の最終文字Hを中間へも転記する例があった。EOFは登録順で物理的に前の続く区間も消去する。PS5250.reserveRoomForContField、processCharWithDBCSOpenContField、deleteCharInContField。値を落とす候補はnativeでは受理前に拒否する（verification/acs-operator-reversed.json）。
+- F10. 宣言4・最大返送8と2をCCSID 37・939、両位置で42件ずつ測った。SBCSの編集は宣言幅4で、外の番兵を保った。Openの再配置はgetLength側を参照し、最大8の挿入で配列例外を起こした。最大2では途中区間の出力が宣言末尾の値を見なくなる経路があった。Openの上書きはSI位置から欄の外にDBCSの残りとSIを置き、外の番兵を書き換えた。nativeは宣言されたセルだけを所有し、必要な読み書きや移動が範囲外に及ぶか、再配置中に残すべき情報を失う場合は整合したオペレーター拒否とする。正常READの最大返送長と不足時ReplyCapacityは元のホスト契約を用いる（verification/acs-operator-max.json）。
+
+## Rustの入口
+
+- A1. datastream/continued.rs のchainとframe.rsのfieldsで登録順を参照。screen/reference.rsは既に子をTab候補から省く。
+- A2. datastream/input/navigation.rsのguarded_move、character、end_target、complete_explicit、keyがカーソルと完了を扱う。
+- A3. datastream/input/edit.rsのmodified、character、delete、eraseと、edit/dbcs.rsの物理整形。edit.rsのsupportedが継続欄の文字編集を拒否している。
+- A4. datastream/input/validation.rsのfinish・controlと、session/client.rsの公開起点。既存のdisplay_session公開TCPとreplay_session_probeを利用できる。
+
+## 実装時の注意
+
+ホストのFormatTableとSysReq中の表示側の表はすでに分離される。新規の編集では局所表を選ぶ。ソフトウェアに独立した論理テキストの可変状態を増やさず、既存physical plane・登録順から計画を作る。操作の途中でしきい値が落ちたときの候補巻き戻しと、入力が受理された後に移動やAIDが拒否されるケースを既存のトランザクションに合わせる。語送り・複合Unicodeは親の第三段に続く。
