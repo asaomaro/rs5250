@@ -17,6 +17,7 @@ const MAGIC: &[u8; 4] = b"N5SF";
 const HEADER: usize = 48;
 const CELL: usize = 12;
 const FIELD: usize = 17;
+const CONTINUATION_ORPHANED: u16 = 0x0800;
 const INVALID: DisplayError = DisplayError::InvalidSavedPayload;
 
 mod grid;
@@ -135,6 +136,7 @@ pub(super) struct Selected {
     pub(super) insert: bool,
     pub(super) locked: bool,
     pub(super) cursor_move: bool,
+    pub(super) continuation_orphaned: bool,
     pub(super) navigation: NavigationState,
 }
 /// A borrowed checked plan contains no host-body debug implementation or input-sized allocation.
@@ -448,7 +450,8 @@ pub(super) fn plan<'a>(
             | window::FLAG
             | selection::FLAG
             | selection::HOST_AID_FLAG
-            | scrollbar::FLAG)
+            | scrollbar::FLAG
+            | CONTINUATION_ORPHANED)
         != 0
     {
         return Err(INVALID);
@@ -492,6 +495,7 @@ pub(super) fn plan<'a>(
         insert: flags & 1 != 0,
         locked: flags & 2 != 0,
         cursor_move: flags & 4 != 0,
+        continuation_orphaned: flags & CONTINUATION_ORPHANED != 0,
         navigation: NavigationState {
             cursor_progress: flags & 8 != 0,
         },
@@ -500,8 +504,22 @@ pub(super) fn plan<'a>(
     for _ in 0..region.cells()? {
         cell_read(&mut c)?;
     }
+    let mut open_chain = false;
     for _ in 0..field_count {
-        field_read(&mut c, physical_bound)?;
+        let spec = field_read(&mut c, physical_bound)?.spec;
+        if spec.continued == ContinuedSegment::None {
+            continue;
+        }
+        if selected.continuation_orphaned || spec.unicode.is_some() {
+            return Err(INVALID);
+        }
+        match (spec.continued, open_chain) {
+            (ContinuedSegment::First, false) | (ContinuedSegment::Middle, true) => {
+                open_chain = true
+            }
+            (ContinuedSegment::Last, true) => open_chain = false,
+            _ => return Err(INVALID),
+        }
     }
     let grid = grid::GridPlan::parse(&mut c, geometry, region, flags, limits, ledger)?;
     let windows = window::WindowPlan::parse(&mut c, geometry, flags, limits)?;
@@ -712,7 +730,8 @@ pub(super) fn encode(
         | (u16::from(windows_size != 0) * window::FLAG)
         | (u16::from(selection_size != 0) * selection::FLAG)
         | (u16::from(scrollbar_size != 0) * scrollbar::FLAG)
-        | (u16::from(selection::is_host_aid(c.pending_aid)) * selection::HOST_AID_FLAG);
+        | (u16::from(selection::is_host_aid(c.pending_aid)) * selection::HOST_AID_FLAG)
+        | (u16::from(frame.continuation_orphaned) * CONTINUATION_ORPHANED);
     e.word(usize::from(flags))?;
     e.word(c.cursor)?;
     e.word(c.home)?;
@@ -777,6 +796,7 @@ pub(super) fn restore(
     frame.dirty = None;
     let s = decoded.selected;
     frame.navigation = s.navigation;
+    frame.continuation_orphaned = s.continuation_orphaned;
     frame.row1_default = s.row1;
     let c = &mut frame.controls;
     c.cursor = s.cursor;
@@ -1718,6 +1738,155 @@ mod restored_field_facts {
             let text = applied.screen.text(&limits.screen).unwrap();
             assert_eq!(text.contains('A'), pure);
             assert_eq!(text.contains('B'), pure);
+        }
+    }
+}
+
+#[cfg(test)]
+mod continued_tests {
+    use super::*;
+    use crate::{
+        aid_keys::AidKey,
+        datastream::{
+            DisplayState,
+            apply::Applied,
+            effects::Effect,
+            input::{InputAction, InputKey},
+            transaction::HostFormat,
+        },
+        protocol::gds::{self, RecordOptions},
+        terminal_type::ScreenSize,
+    };
+
+    fn state(wide: bool) -> DisplayState {
+        let config = if wide {
+            DisplayConfig {
+                ccsid: 939,
+                alternate: ScreenSize::Size27x132,
+            }
+        } else {
+            DisplayConfig {
+                ccsid: 37,
+                alternate: ScreenSize::Size24x80,
+            }
+        };
+        DisplayState::new(config, DisplayLimits::default()).unwrap()
+    }
+
+    fn record(body: &[u8]) -> Vec<u8> {
+        gds::build_record(2, body, RecordOptions::default()).unwrap()
+    }
+
+    fn apply(state: &mut DisplayState, body: &[u8]) -> Applied {
+        state.apply_record(&record(body)).unwrap()
+    }
+
+    fn segment(state: &mut DisplayState, row: u8, kind: u8, data: [u8; 4]) -> Applied {
+        let positions = [
+            4, 0x11, 0, 8, 0x11, row, 9, 0x1d, 0x48, 0, 0x86, kind, 0x20, 0, 4,
+        ];
+        apply(state, &[&positions[..], &data].concat())
+    }
+
+    fn wire(applied: &Applied) -> &[u8] {
+        let [Effect::SendRecord(reply)] = applied.effects.as_ref() else {
+            panic!("missing one logical reply");
+        };
+        gds::parse_record(reply.as_slice()).unwrap().data
+    }
+
+    #[test]
+    fn continued_save_restores_live_and_cleared_unfinished_tables() {
+        for wide in [false, true] {
+            for cleared in [false, true] {
+                let mut source = state(wide);
+                if wide {
+                    apply(&mut source, &[4, 0x20, 0]);
+                }
+                segment(&mut source, 5, 1, [0xc1, 0xc2, 0xc3, 0xc4]);
+                if cleared {
+                    apply(&mut source, &[4, 0x50]);
+                }
+                let saved = apply(&mut source, &[4, 2]);
+                let bytes = wire(&saved);
+                let mut target = state(wide);
+                apply(&mut target, bytes);
+                let value = u16::from_be_bytes([bytes[32], bytes[33]]);
+                assert_eq!(value & 0x0800, if cleared { 0x0800 } else { 0 });
+                assert_eq!(target.frame.continuation_orphaned, cleared);
+                if cleared {
+                    let rejected = segment(&mut target, 6, 1, [0xc5; 4]);
+                    assert_eq!(wire(&rejected), &[0x10, 0x05, 0x01, 0x25]);
+                    assert!(target.frame.fields.is_empty());
+                } else {
+                    let result = segment(&mut target, 8, 2, [0xc5; 4]);
+                    assert!(result.effects.is_empty());
+                    let read = apply(&mut target, &[4, 0x83]);
+                    assert_eq!(
+                        &wire(&read)[3..],
+                        &[0x11, 5, 10, 0xc1, 0xc2, 0xc3, 0xc4, 0xc5, 0xc5, 0xc5, 0xc5]
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn continued_snapshot_preflight_rejects_orphans_and_mixed_latches_atomically() {
+        let mut source = state(false);
+        segment(&mut source, 5, 1, [0xc1; 4]);
+        segment(&mut source, 8, 2, [0xc2; 4]);
+        let captured = apply(&mut source, &[4, 2]);
+        let first_role = 2 + HEADER + 1920 * CELL + 7;
+        for (offset, replacement) in [(first_role, 2), (first_role + FIELD, 1), (32, 0x08)] {
+            let mut malformed = wire(&captured).to_vec();
+            malformed[offset] = replacement;
+            let mut target = state(false);
+            apply(&mut target, &[4, 0x11, 0, 0, 0xc3]);
+            let inputs = [&[4, 0x11, 0, 0, 0xc4][..], &malformed].concat();
+            assert!(matches!(
+                target.apply_record(&record(&inputs)),
+                Err(DisplayError::InvalidSavedPayload)
+            ));
+            assert_eq!(target.frame.cells[0].host, 0xc3);
+            assert!(target.frame.fields.is_empty());
+            assert!(!target.frame.continuation_orphaned);
+        }
+    }
+
+    #[test]
+    fn continued_partial_save_and_sysreq_keep_the_correct_format_owner() {
+        for wide in [false, true] {
+            let mut source = state(wide);
+            if wide {
+                apply(&mut source, &[4, 0x20, 0]);
+            }
+            segment(&mut source, 5, 1, [0xc1; 4]);
+            segment(&mut source, 8, 2, [0xc2; 4]);
+            let captured = apply(&mut source, &[4, 3, 20, 5, 0, 1, 10]);
+            let saved = wire(&captured);
+            let mut target = state(wide);
+            apply(&mut target, saved);
+            let result = apply(&mut target, &[4, 0x72]);
+            assert_eq!(&wire(&result)[3..], &[0x40; 8]);
+            assert_eq!(target.frame.fields.len(), 2);
+            let mut target = state(wide);
+            if wide {
+                apply(&mut target, &[4, 0x20, 0]);
+            }
+            segment(&mut target, 12, 1, [0xc3; 4]);
+            target.frame.controls.keyboard_locked = false;
+            target.input(InputAction::Aid(AidKey::SysReq)).unwrap();
+            apply(&mut target, saved);
+            target.input(InputAction::Key(InputKey::Reset)).unwrap();
+            let HostFormat::Detached(owner) = &target.aux.host else {
+                panic!("DS table should retain the network-restored format");
+            };
+            assert_eq!(owner.fields.len(), 2);
+            assert!(!owner.continuation_orphaned);
+            assert_eq!(target.frame.fields.len(), 1);
+            let result = apply(&mut target, &[4, 0x83]);
+            assert_eq!(&wire(&result)[3..], &[0x11, 5, 10]);
         }
     }
 }

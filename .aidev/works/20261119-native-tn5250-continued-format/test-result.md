@@ -11,3 +11,7 @@ LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各573
 ## T3
 
 LinuxとWindowsネイティブのTN5250 client・printer全ターゲット各574件、失敗とignored 0。LinuxのClippyも通過した。64本の合成ワイヤで、区間単位のSBCS、DBCSのSO/SIとNUL補完、空、最大幅、指定SBAと後続、0x10050141後の内容を確認した。未消費本文の拒否を外す変異で回帰試験が失敗し、復元後に通過した。
+
+## T4
+
+LinuxとWindowsネイティブのTN5250 client・printer全ターゲットで各577件が通過し、失敗とignoredは0。LinuxのClippyも通過した。新規3件で空の未完と先頭がある未完の復帰、不正な鎖の原子的拒否、部分復帰とSysReq中の表の所有を検証した。実装前は2件が失敗し、修正後は3件とも通過した。

@@ -23,6 +23,8 @@ ACSの acshod2.jar からField5250、FFT5250、DS5250、PS5250、Save5250Net、E
 
 - F15. 頭の後に独立バー、次に標準欄、末尾を登録した。全件READは鎖の8バイト、バーの4ゼロ、標準欄の順。変更READは鎖先頭と標準欄のSBAだけだった。末尾へ再SFしてMDTを下げた直後にWCC1 0x80を送ると、頭のMDTで全区間を消去して末尾のMDTも再設定した。両CCSID・寸法と別SBAの24ケースをverification/acs-continued-mixed-reads.jsonへ保存した。
 
+- F16. CFT後の空の未完を保存し、新規ACSセッションへ復帰すると未完種別が戻り、新規先頭は0x10050125。先頭がある未完も新規セッションで末尾を追加できた。この別セッション観測では旧先頭の文字をREADで確認できず、F9の同一セッションを物理面の根拠とした。SysReqでは元の開いたPS表が局所入力表から退避され、通常解除で戻った。SysReq中に閉じた別表をネット復帰し解除すると、PSは古い開いた表、DSは復帰した閉じた表を保持した。READはDS側のSBAで、セルは退避から戻ったPSのものだった。両CCSID・寸法・別SBAの32ケースを記録した（acs-continued-snapshots.json）。
+
 ## Rustの入口
 
 - SFのFCWと定義はdatastream/field.rs::start_field、静的形はscreen/field.rs::FieldSpec。現役のFormatTableはdatastream/frame.rs、SysReqの所有はdatastream/transaction.rsとinput/sysreq.rs。

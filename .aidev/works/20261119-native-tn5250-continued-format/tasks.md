@@ -15,7 +15,7 @@
       依存: T1, T2
       AC: AC1, AC3, AC4
       検証: F7・F8・F13・F14、先頭・中間・末尾、SBA、容量、DBCS補完、本文境界と後続停止
-- [ ] T4: 保存・復帰とSysReqで継続欄の所有を検証する
+- [x] T4: 保存・復帰とSysReqで継続欄の所有を検証する
       対象: datastreamのsaved、frame、continued、input/sysreq
       依存: T1, T2, T3
       AC: AC2, AC3, AC4
