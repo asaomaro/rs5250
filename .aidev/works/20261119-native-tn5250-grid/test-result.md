@@ -15,3 +15,9 @@ TN5250の `client,printer` と全ターゲットはLinux・Windowsネイティ�
 TN5250の `client,printer` と全ターゲットはLinux・Windowsネイティブで各34バイナリ・460件が成功しました。公開画面の罫線の所有と作業予算、通常保存と復帰、メッセージ行の両順の拒否、SysReqの退避中に受けた描画が復帰後に適用されることを確認しました。罫線をすべて消した後で、旧来のnative保存と復帰を完了できました。
 
 候補の内部退避と罫線の共存検査を外した変異では `message_row_saves_cannot_mix_with_a_grid_in_either_order` が失敗し、復元後に成功しました。
+
+## T4
+
+Linux・WindowsネイティブのTN5250 `client,printer` と全ターゲットは各35バイナリ・464件が成功しました。LinuxのClippyも通過しました。公開画面の罫線をACSの可視面の位置へ投影し、CCSID939で95・85・同寸と異寸を照合しました。隣接する辺の上下・左右で2つの色と線種、片側のminor消去・矩形消去、同寸クリア、最後の四隅を試しました。ACSの左右の独立再測定はF9と `verification/acs-grid.json` に記録しました。
+
+公開表示セッションで罫線、UnicodeのA、入力欄を同じ画面に表示しました。SysReqを選んだときは専用理由で拒否し、セッションを維持してローカル終了しました。

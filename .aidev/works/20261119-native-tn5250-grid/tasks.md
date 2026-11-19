@@ -21,7 +21,7 @@ WDSF境界を分離し、物理座標と保持量を持つ罫線を候補画面�
       依存: T2
       AC: AC2, AC3, AC4
       検証: 旧payload・WEC・SysReqと罫線の共存防止、逆順での罫線受信の保留・拒否、全消去後の通常保存、公開画面を取った後の独立と計上
-- [ ] T4: ACSの結果を独立fixtureにし、同じ公開セッションで照合する
+- [x] T4: ACSの結果を独立fixtureにし、同じ公開セッションで照合する
       対象: `crates/tn5250/tests/{display_grid,display_session}.rs`、このworkの検証証跡
       依存: T3
       AC: AC1, AC2, AC3, AC4, AC5

@@ -28,3 +28,10 @@ CHECK: ok
 FINDINGS: 0
 
 公開モデルとスナップショットの複製、既存の保存payload、SysReqとWECの候補と退避、全消去後の通常経路を照合しました。
+
+### T4 R1
+
+CHECK: ok
+FINDINGS: 0
+
+ACSの合成2経路・公開面の記録とRustの公開投影、両軸と四隅、保存を伴う操作の拒否を比較しました。

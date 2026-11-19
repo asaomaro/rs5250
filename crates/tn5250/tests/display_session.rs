@@ -11,10 +11,15 @@ use ts5250_tn5250::{
     aid_keys::AidKey,
     datastream::{
         DisplayConfig,
+        error::{DisplayError, UnsupportedFeature},
         input::{InputAction, InputKey},
     },
     protocol::gds::{RecordOptions, build_record},
-    screen::limits::ScreenLimits,
+    screen::{
+        grid::{GridDirection, GridStroke},
+        limits::ScreenLimits,
+        model::PublicContent,
+    },
     session::{
         auth::{AuthFuture, AuthProvider, Authentication, SubstituteKind},
         client::{
@@ -163,6 +168,71 @@ fn replay_screen(last: ReplayStep, timeout: Duration) -> ReplayScript {
         timeout,
     )
     .unwrap()
+}
+
+#[tokio::test]
+async fn session_publishes_grid_with_unicode_and_fields_and_refuses_lossy_local_save() {
+    const BODY: &[u8] = &[
+        4, 0x11, 0, 8, 0x15, 0, 0x16, 0xd9, 0x60, 1, 0x20, 0, 0x20, 0, 4, 8, 11, 4, 0, 5, 5, 40, 8,
+        0xff, 0xff, 0xff, 0xff, 0x15, 0, 10, 0xd9, 0x54, 0x40, 0, 0x04, 0xb0, 0, 0x41, 0x11, 2, 2,
+        0x1d, 0x40, 0, 0x20, 0, 4,
+    ];
+    let record = build_record(3, BODY, RecordOptions::default()).unwrap();
+    let mut framed = Vec::new();
+    for byte in record {
+        framed.push(byte);
+        if byte == 255 {
+            framed.push(byte);
+        }
+    }
+    framed.extend_from_slice(&[255, 239]);
+    let script = ReplayScript::new(
+        [
+            ReplayStep::Receive(Box::new([255, 253, 0, 255, 251, 0])),
+            ReplayStep::ExpectWrite(Box::new([255, 251, 0, 255, 253, 0])),
+            ReplayStep::Receive(framed.into_boxed_slice()),
+            ReplayStep::Shutdown,
+        ],
+        IO_TIMEOUT,
+    )
+    .unwrap();
+    let (mut session, mut replay) = DisplaySession::open_replay(options(), timing(), script, None)
+        .await
+        .unwrap();
+    let (version, update) = ready(&session).await;
+    let screen = update.screen.snapshot(&ScreenLimits::default()).unwrap();
+    assert!(matches!(
+        screen.cells()[0].content,
+        PublicContent::Glyph { ch: 'A', .. }
+    ));
+    assert_eq!(screen.fields().len(), 1);
+    let cell = screen.geometry().position(4, 4).unwrap();
+    assert_eq!(
+        screen.grid()[cell].stroke(GridDirection::Top),
+        Some(GridStroke {
+            color: 4,
+            line_style: 8
+        })
+    );
+
+    let command = session
+        .submit(
+            version,
+            Interaction::Input(InputAction::Aid(AidKey::SysReq)),
+        )
+        .unwrap();
+    assert!(matches!(
+        command.wait().await,
+        CommandOutcome::Refused(InteractionRefusal::Display(
+            DisplayError::UnsupportedFeature(UnsupportedFeature::GridSnapshot)
+        ))
+    ));
+    assert!(matches!(session.state(), SessionState::Live { .. }));
+    session.close().await;
+    assert_eq!(
+        replay.wait().await,
+        ReplayOutcome::Matched(ReplayEnd::Shutdown)
+    );
 }
 
 #[tokio::test]
