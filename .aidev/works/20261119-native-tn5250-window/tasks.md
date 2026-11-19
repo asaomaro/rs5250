@@ -1,0 +1,34 @@
+# タスク — TN5250拡張窓
+
+現役の窓モデル・公開と予算を作り、受信と物理描画、矢印、ネット保存の順で結線する。各タスクをLinuxとWindowsネイティブで検証し、独立点検の後にローカルコミットする。実装の全段階で拡張の申告は親の後続に残す。
+
+- [ ] T1: 物理位置・窓の公開型、現役一覧と予算を結線する
+      対象: `crates/tn5250/src/screen/{mod,model,window}.rs` と `datastream/{mod,frame,projection,limits,transaction}.rs`、必要なテスト
+      依存: なし
+      AC: AC1, AC2, AC4
+      検証: 既定と合成窓の幾何、右端跨ぎと0寸法、ラベル範囲、公開画面の所有、保持・実施・公開予算、空の標準データ
+- [ ] T2: WDSFの閉じた形式と窓一覧・解除・削除および画面の寿命を結線する
+      対象: `datastream/{window,structured,write,apply,control}.rs`、関連試験
+      依存: T1
+      AC: AC1, AC2, AC4
+      検証: 現在SBA、既定・枠・ラベルマイナー、包含・順序・タイプ一致、CFT/CU/SOH/5FとD9/52・59、検証範囲とF11の正常プレフィックス・否定応答
+- [ ] T3: 窓の枠・属性・本文と罫線の消去を候補の物理面へ反映する
+      対象: `datastream/window/**` または `window.rs` と `{control,text,write,frame,grid}.rs` の実装接点、公開画面試験
+      依存: T2
+      AC: AC1, AC2, AC4
+      検証: F10の物理位置・文字、装飾属性と通常CCSID、枠とラベル、非表示、右端跨ぎ、描画で覆う罫線、削除時の残る画面
+- [ ] T4: 矢印での窓制約と原典の位置補正を既存入力へ結線する
+      対象: `datastream/input/navigation.rs` と窓の補正、通常入力の回帰
+      依存: T2, T3
+      AC: AC1, AC3, AC4
+      検証: F4とF12のシーケンス、四方向と境界、制約解除・現在参照の消失、窓外とホスト座標、保持と他の入力
+- [ ] T5: ネットワーク保存と復帰に窓一覧と現在参照を含める
+      対象: `datastream/saved.rs`、`saved/window.rs`、必要な候補・SysReq・WECと保存試験
+      依存: T3, T4
+      AC: AC1, AC2, AC4
+      検証: 全画面・部分・空・異寸、明示解除と対象なし、範囲外のラベル本文、途中末尾や容量、ローカル復帰とネット窓の寿命
+- [ ] T6: ACS合成と照合し、Node.jsなしの公開セッションから両OSで検証する
+      対象: `crates/tn5250/tests/display_window.rs`、`examples/replay_session_probe.rs`、専用参照文書と検証証跡
+      依存: T5
+      AC: AC1, AC2, AC3, AC4, AC5
+      検証: WDSF→公開画面・入力→保存・復帰、先行効果と否定応答後の継続、Node.jsなし、旧実機と今回の合成の範囲
