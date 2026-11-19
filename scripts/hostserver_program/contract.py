@@ -1,6 +1,6 @@
 """Admit only the compiled native probe's fixed receipt, independently of its serializer.
 
-The owner is hostserver_program_probe/{scenario,queue}.rs and support/mod.rs
+The owner is hostserver_program_probe/{scenario,queue,lists,spool}.rs and support/mod.rs
 (child05 T5). This intentionally has no generic native value or old Node JSON codec.
 """
 import json
@@ -309,10 +309,58 @@ def validate_lists(value):
     return value
 
 
+SPOOL_STEPS = tuple(
+    "command_open own_list command_closed print_open scs_attributes no_waiting_message "
+    "eof spool_closed scs_decoded print_closed".split()
+)
+PRINT_FAILURES = frozenset("input conversation invalid_response host_refused unexpected_return_code work_limit".split())
+SPOOL_FAILURES = (
+    {"unavailable"}, {"unconfirmed_list", "scope_unavailable"}, {"local_close"},
+    PRINT_FAILURES | {"unavailable"}, PRINT_FAILURES | {"scs_unavailable"},
+    PRINT_FAILURES | {"waiting_message"}, PRINT_FAILURES, PRINT_FAILURES | {"unconfirmed_spool_close"},
+    {"scs_unavailable", "scs_decode"}, {"local_close"},
+)
+
+
+def validate_spool(value):
+    """Recognize only confirmed stage prefixes and payload-free failure metadata."""
+    keys(value, ("version", "scenario", "ok", "steps", "body_size", "failure"))
+    require(type(value["version"]) is int and value["version"] == 1 and value["scenario"] == "spool")
+    boolean(value["ok"])
+    steps = value["steps"]
+    require(type(steps) is list and steps == list(SPOOL_STEPS[:len(steps)]))
+    if len(steps) >= 7:
+        choice(value["body_size"], ("empty", "up_to_4_kib", "over_4_kib"))
+    else:
+        require(value["body_size"] is None)
+    if len(steps) == len(SPOOL_STEPS):
+        require(value["ok"] and value["failure"] is None and value["body_size"] != "empty")
+        return value
+    require(not value["ok"])
+    report = value["failure"]
+    keys(report, ("step", "kind", "delivery", "return_code"))
+    require(report["step"] == SPOOL_STEPS[len(steps)])
+    choice(report["kind"], SPOOL_FAILURES[len(steps)])
+    if report["kind"] in PRINT_FAILURES:
+        choice(report["delivery"], DELIVERIES)
+    else:
+        require(report["delivery"] is None)
+    if report["kind"] in ("host_refused", "unexpected_return_code"):
+        integer(report["return_code"], 1, 65535)
+        require(report["delivery"] == "reply_received")
+    else:
+        require(report["return_code"] is None)
+    return value
+
+
 def decode(raw, scenario):
     """Validate the decoded document for the selected native Program scenario."""
     try:
         value = decode_document(raw)
-        return validate_lists(value) if scenario == "lists" else validate(value, scenario)
+        if scenario == "lists":
+            return validate_lists(value)
+        if scenario == "spool":
+            return validate_spool(value)
+        return validate(value, scenario)
     except (ValueError, TypeError, KeyError, RecursionError):
         raise InvalidReceipt("invalid_receipt") from None

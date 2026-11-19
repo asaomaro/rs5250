@@ -29,7 +29,10 @@
     "data_codepoint": 9,
     "data_bytes": 3597,
     "next_return_code": 19,
-    "next_data_codepoint_present": false
+    "next_data_codepoint_present": false,
+    "data_reply_flags": "0x40000000",
+    "eof_reply_flags": "0x40000000",
+    "continuation_bit_present": false
   },
   "close": {
     "return_code": 0

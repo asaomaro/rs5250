@@ -111,11 +111,11 @@ async fn separate_attributes_and_short_positive_reads_use_exact_identity_until_e
         open(&mut peer, 5).await;
         attrs(&mut peer, 6, &scs_attributes()).await;
         read(&mut peer, 7, 8).await;
-        spool_reply(&mut peer, 7, 3, 0, &[(9, &[0xc1])]).await;
+        reply_for(&mut peer, 7, (1, 3), 0x4000_0000, 0, &[(9, &[0xc1])]).await;
         read(&mut peer, 8, 8).await;
         spool_reply(&mut peer, 8, 3, 18, &[(9, &[0xc2])]).await;
         read(&mut peer, 9, 8).await;
-        spool_reply(&mut peer, 9, 3, 19, &[]).await;
+        reply_for(&mut peer, 9, (1, 3), 0x4000_0000, 19, &[]).await;
         close(&mut peer, 10, 0, &[]).await;
         let extra = values(&[(1002, 17, b"EXTRA_CANARY")]);
         attrs(&mut peer, 11, &extra).await;
@@ -482,6 +482,33 @@ async fn invalid_standalone_attribute_reply_retires_the_socket() {
         assert!(print.metadata().is_none());
         let next = print.retrieve_spool_attributes(&id()).await.unwrap_err();
         assert_eq!(next.delivery(), Delivery::NotSent);
+    };
+    tokio::join!(call, host);
+}
+
+#[tokio::test]
+async fn read_terminal_bit_cannot_mask_an_additional_reply_flag() {
+    let (conn, mut peer) = connected(Service::Print, WireLimits::default()).await;
+    let host = async {
+        bootstrap(&mut peer).await;
+        open(&mut peer, 4).await;
+        attrs(&mut peer, 5, &scs_attributes()).await;
+        read(&mut peer, 6, 8).await;
+        reply_for(&mut peer, 6, (1, 3), 0xc000_0000, 0, &[(9, &[0xc1])]).await;
+        closed(&mut peer).await;
+    };
+    let call = async {
+        let mut print = PrintClient::open(conn, PrintOptions::default())
+            .await
+            .unwrap();
+        let result = print
+            .read_spooled_file(&id(), SpoolReadOptions::new(64, 8, 8).unwrap())
+            .await;
+        assert!(matches!(result.end(), SpoolTransferEnd::Failed(e)
+            if e.delivery() == Delivery::PossiblySent));
+        assert!(matches!(result.cleanup(), SpoolCleanup::Unknown(None)));
+        assert!(result.body().is_empty());
+        assert!(print.metadata().is_none());
     };
     tokio::join!(call, host);
 }

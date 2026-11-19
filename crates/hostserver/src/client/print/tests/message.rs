@@ -49,8 +49,8 @@ async fn answer_request(peer: &mut TcpStream, seq: u32, handle: &[u8], expected:
     assert_eq!(
         request_for(peer, seq, 1, 18).await,
         [
-            (13, handle.to_vec()),
-            (8, values(&[(130, 5, &encode_text(expected))]))
+            (8, values(&[(130, 5, &encode_text(expected))])),
+            (13, handle.to_vec())
         ]
     );
 }

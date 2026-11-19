@@ -5,7 +5,7 @@ use std::{io::Write, net::TcpStream};
 use ts5250_ebcdic::strict::StrictCodec;
 
 const HANDLE: [u8; 4] = [1, 91, 67, 5];
-fn text(value: &str, width: usize) -> Vec<u8> {
+pub(super) fn text(value: &str, width: usize) -> Vec<u8> {
     let mut bytes = vec![0x40; width];
     StrictCodec::new(37)
         .unwrap()
@@ -53,7 +53,7 @@ fn job() -> Vec<u8> {
     bytes
 }
 
-fn info(total: i32, width: i32, first: i32) -> Vec<u8> {
+pub(super) fn info(total: i32, width: i32, first: i32) -> Vec<u8> {
     let mut bytes = vec![0; 80];
     let returned: i32 = if first == 0 { 0 } else { 1 };
     bytes[..4].copy_from_slice(&total.to_be_bytes());
@@ -67,14 +67,18 @@ fn info(total: i32, width: i32, first: i32) -> Vec<u8> {
     bytes
 }
 
-fn command(stream: &mut TcpStream, correlation: u32, program: &str) -> Vec<(u32, u16, Vec<u8>)> {
+pub(super) fn command(
+    stream: &mut TcpStream,
+    correlation: u32,
+    program: &str,
+) -> Vec<(u32, u16, Vec<u8>)> {
     let bytes = peer::request(stream, 0x1003, correlation);
     assert_eq!(bytes[20..30], text(program, 10));
     assert_eq!(bytes[30..40], text("QSYS", 10));
     peer::records(&bytes)
 }
 
-fn response(stream: &mut TcpStream, correlation: u32, outputs: &[Vec<u8>]) {
+pub(super) fn response(stream: &mut TcpStream, correlation: u32, outputs: &[Vec<u8>]) {
     let records: Vec<_> = outputs
         .iter()
         .map(|value| {
@@ -98,7 +102,13 @@ fn begin_object(stream: &mut TcpStream, correlation: u32, name: &str, total: i32
     response(stream, correlation, &[info(total, 36, 0), vec![0; 8]]);
 }
 
-fn page(stream: &mut TcpStream, correlation: u32, total: i32, first: i32, record: Vec<u8>) {
+pub(super) fn page(
+    stream: &mut TcpStream,
+    correlation: u32,
+    total: i32,
+    first: i32,
+    record: Vec<u8>,
+) {
     let args = command(stream, correlation, "QGYGTLE");
     assert_eq!(args[0].0 as usize, record.len());
     assert_eq!(args[2].2, HANDLE);
@@ -108,7 +118,7 @@ fn page(stream: &mut TcpStream, correlation: u32, total: i32, first: i32, record
     response(stream, correlation, &[record, meta, vec![0; 8]]);
 }
 
-fn close(stream: &mut TcpStream, correlation: u32) {
+pub(super) fn close(stream: &mut TcpStream, correlation: u32) {
     let args = command(stream, correlation, "QGYCLST");
     assert_eq!(args[0].2, HANDLE);
     response(stream, correlation, &[vec![0; 8]]);

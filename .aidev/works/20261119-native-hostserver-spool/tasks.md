@@ -30,8 +30,9 @@
       AC: AC4, AC5
       検証: 14と正のCP13、同一接続によるハンドル借用と一回の応答、強いIDの削除、拒否・取消・送達不明、両OS
       結果: Linux／Windowsネイティブ各923件、失敗・無視0、追加6件。client featureのLinux doctest 71件。独立点検0件。
-- [ ] T5: 固定対向、Node.js無しのネイティブ実行と安全実機を整える
+- [x] T5: 固定対向、Node.js無しのネイティブ実行と安全実機を整える
       対象: crates/hostserver/examples、tests、scripts、docs/reference、当workの証跡と親台帳。D5・F2〜F7
       依存: T1, T2, T3, T4
       AC: AC1, AC2, AC3, AC4, AC5
       検証: 閉じた出力と反復中止、両OSの起動と通常回帰、認証ユーザーの完全修飾SCSの受信・EOF・復号・閉鎖を反復し、副作用と実機未確認を記録
+      結果: Linux／Windowsネイティブ各929件、失敗・無視0、追加6件。各OSのNode.js無し実機を新規2回、Python契約25件。独立点検0件。

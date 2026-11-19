@@ -49,7 +49,7 @@ py -3 -I scripts\tests\test_hostserver_program_live.py
 | 必須field | 形式 |
 |---|---|
 | `version` | unsigned整数1 |
-| `scenario` | `read_only`、`queue`、`lists` |
+| `scenario` | `read_only`、`queue`、`lists`、`spool` |
 | `config` | [既存native検証config](native-hostserver-client.md#入力)。hostはUTF8 byte配列、securityとCAは明示 |
 | `user`, `password` | UTF16 unitの整数配列。孤立surrogateを拒否し、native資格情報型で検査 |
 | `operation_timeout_ms` | unsigned整数1..30000。各操作のlocal期限 |
@@ -88,6 +88,10 @@ job identityの42byteとgetter整数はRAM内だけで比較します。fresh ru
 作成成功、作成後job一致、Ready会話、削除直前job一致がすべて揃うときだけ同じsocketで削除します。main失敗でもこの条件ならfinally cleanupを行います。作成未確認、job不一致／未確認、会話破損、取消では削除・別接続・再送を行わず、remote結果不明を残します。既存queueを削除しません。
 
 receiptは `ownership={creation,job,remote_unknown}` と `cleanup={attempted,job_checked,ok,deleted,absence_confirmed,reason}` をmain／local closeから分離します。作成確認後は削除してもcreationはconfirmedのまま、deletedとabsence_confirmedも別です。main失敗＋cleanup成功は正当な失敗結果です。本文、key、実job名、資格情報、接続先、digestを含めません。
+
+### lists、spool
+
+QGYのオブジェクト・ユーザー・ジョブの確認は `lists` を使います。認証ユーザー自身のスプールを読み取る場合は `spool` を使います。対象と確認手順を各文書に示します。 [QGY一覧](native-hostserver-lists.md) [スプール](native-hostserver-spool.md)
 
 ## Node不要の別process harness
 

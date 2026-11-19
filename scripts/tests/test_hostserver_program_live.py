@@ -287,6 +287,60 @@ class ListReceiptTests(unittest.TestCase):
         self.assertEqual(report["runs"][0]["receipt"]["steps"][0]["cleanup"], "unknown")
 
 
+class SpoolReceiptTests(unittest.TestCase):
+    stages = (
+        "command_open", "own_list", "command_closed", "print_open", "scs_attributes",
+        "no_waiting_message", "eof", "spool_closed", "scs_decoded", "print_closed",
+    )
+
+    def test_only_ordered_complete_private_spool_receipts_claim_success(self):
+        ok = {"version": 1, "scenario": "spool", "ok": True, "body_size": "up_to_4_kib",
+              "steps": list(self.stages), "failure": None}
+        self.assertEqual(live.checked_run(raw_receipt(ok), "spool", set())["status"], "verified")
+        for changed in (
+            {"steps": None}, {"steps": list(reversed(self.stages))},
+            {"steps": [*self.stages, "other"]}, {"steps": list(self.stages[:-1])},
+            {"body_size": "empty"}, {"body_size": 32}, {"raw_data": "SPOOL_CANARY"},
+            {"failure": {"raw": "SPOOL_CANARY"}},
+        ):
+            invalid = {**ok, **changed}
+            report = live.checked_run(raw_receipt(invalid), "spool", {b"SPOOL_CANARY"})
+            self.assertIn(report["status"], ("invalid_receipt", "secret_output"))
+            self.assertIsNone(report["receipt"])
+
+    def test_waiting_message_or_unconfirmed_close_stops_fresh_workers(self):
+        for position, reason, size in (
+            (5, "waiting_message", None), (7, "unconfirmed_spool_close", "up_to_4_kib"),
+        ):
+            receipt = {"version": 1, "scenario": "spool", "ok": False, "body_size": size,
+                       "steps": list(self.stages[:position]),
+                       "failure": {"step": self.stages[position], "kind": reason,
+                                   "delivery": None, "return_code": None}}
+            selected = options("--scenario", "spool", "--repeat", "3", "--print-port", "8474")
+            calls = []
+
+            def fake(argv, data, timeout):
+                request = json.loads(data)
+                self.assertEqual(request["config"]["ports"], {"print": 8474})
+                self.assertEqual(request["scenario"], "spool")
+                self.assertNotIn(ENV["VERIFY_PASSWORD"], " ".join(argv))
+                calls.append(data)
+                return raw_receipt(receipt)
+
+            report = live.run(selected, ENV, fake)
+            self.assertFalse(report["ok"])
+            self.assertEqual(report["completed_runs"], 1)
+            self.assertEqual(len(calls), 1)
+            self.assertTrue(calls[0] and all(byte == 0 for byte in calls[0]))
+            self.assertEqual(report["runs"][0]["status"], "probe_failed")
+            self.assertEqual(report["runs"][0]["receipt"], receipt)
+            for changed in ({"step": ("spool_closed" if position == 5 else "eof")},
+                            {"return_code": 14}, {"kind": "USERCANARY"}):
+                invalid = {**receipt, "failure": {**receipt["failure"], **changed}}
+                self.assertEqual(live.checked_run(raw_receipt(invalid), "spool", set())["status"],
+                                 "invalid_receipt")
+
+
 class AdmissionTests(unittest.TestCase):
     def test_explicit_env_provider_is_native_bounded_and_never_copies_secrets_to_argv(self):
         environment = {**ENV, "VERIFY_FACTOR": "FACTOR_CANARY"}

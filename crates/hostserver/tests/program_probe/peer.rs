@@ -88,53 +88,67 @@ pub(super) fn close(stream: &mut TcpStream) {
     assert_eq!(request(stream, 0x1004, 0).len(), 20);
     closed(stream);
 }
-/// A shared fixture gives root's independent tests a real public bootstrap and Command attributes without exposing any product raw stream API.
+pub(super) fn signon(listener: &TcpListener) {
+    let mut auth = accept(listener);
+    request(&mut auth, 0x7003, 0);
+    auth.write_all(&frame(
+        0xe009,
+        0xf003,
+        0,
+        &[0; 4],
+        &[
+            (0x1101, 0x70501u32.to_be_bytes().to_vec()),
+            (0x1102, 18u16.to_be_bytes().to_vec()),
+            (0x1119, vec![2]),
+            (0x1103, vec![8, 7, 6, 5, 4, 3, 2, 1]),
+        ],
+    ))
+    .unwrap();
+    request(&mut auth, 0x7006, 0);
+    closed(&mut auth);
+}
+
+pub(super) fn authenticated_service(listener: &TcpListener, server: u16) -> TcpStream {
+    let mut stream = accept(listener);
+    request(&mut stream, 0x7001, 0);
+    let mut seed = vec![0; 4];
+    seed.extend_from_slice(&[1; 8]);
+    stream
+        .write_all(&frame(server, 0xf001, 0, &seed, &[]))
+        .unwrap();
+    request(&mut stream, 0x7002, 0);
+    stream
+        .write_all(&frame(server, 0xf002, 0, &[0; 4], &[]))
+        .unwrap();
+    stream
+}
+
+pub(super) fn command_attributes(stream: &mut TcpStream) {
+    request(stream, 0x1001, 1);
+    let mut attributes = vec![0; 16];
+    attributes[2..6].copy_from_slice(&37u32.to_be_bytes());
+    attributes[14..].copy_from_slice(&11u16.to_be_bytes());
+    stream
+        .write_all(&frame(0xe008, 0x8001, 1, &attributes, &[]))
+        .unwrap();
+}
+
+/// A shared fixture uses the real public bootstrap and Command capabilities on a bounded loopback peer.
 pub(super) fn start(
     handler: impl FnOnce(TcpStream) + Send + 'static,
 ) -> (Value, thread::JoinHandle<()>) {
-    let signon = TcpListener::bind("127.0.0.1:0").unwrap();
+    let auth = TcpListener::bind("127.0.0.1:0").unwrap();
     let service = TcpListener::bind("127.0.0.1:0").unwrap();
-    let cfg = json!({"host":[49,50,55,46,48,46,48,46,49],"security":"plaintext","ca":[],"ports":{"signon":signon.local_addr().unwrap().port(),"command":service.local_addr().unwrap().port()},"timeout_ms":2000});
+    let cfg = json!({"host":[49,50,55,46,48,46,48,46,49],"security":"plaintext","ca":[],"ports":{"signon":auth.local_addr().unwrap().port(),"command":service.local_addr().unwrap().port()},"timeout_ms":2000});
     let task = thread::spawn(move || {
-        let mut auth = accept(&signon);
-        request(&mut auth, 0x7003, 0);
-        auth.write_all(&frame(
-            0xe009,
-            0xf003,
-            0,
-            &[0; 4],
-            &[
-                (0x1101, 0x70501u32.to_be_bytes().to_vec()),
-                (0x1102, 18u16.to_be_bytes().to_vec()),
-                (0x1119, vec![2]),
-                (0x1103, vec![8, 7, 6, 5, 4, 3, 2, 1]),
-            ],
-        ))
-        .unwrap();
-        request(&mut auth, 0x7006, 0);
-        closed(&mut auth);
-        let mut stream = accept(&service);
-        request(&mut stream, 0x7001, 0);
-        let mut seed = vec![0; 4];
-        seed.extend_from_slice(&[1; 8]);
-        stream
-            .write_all(&frame(0xe008, 0xf001, 0, &seed, &[]))
-            .unwrap();
-        request(&mut stream, 0x7002, 0);
-        stream
-            .write_all(&frame(0xe008, 0xf002, 0, &[0; 4], &[]))
-            .unwrap();
-        request(&mut stream, 0x1001, 1);
-        let mut attributes = vec![0; 16];
-        attributes[2..6].copy_from_slice(&37u32.to_be_bytes());
-        attributes[14..].copy_from_slice(&11u16.to_be_bytes());
-        stream
-            .write_all(&frame(0xe008, 0x8001, 1, &attributes, &[]))
-            .unwrap();
+        signon(&auth);
+        let mut stream = authenticated_service(&service, 0xe008);
+        command_attributes(&mut stream);
         handler(stream);
     });
     (cfg, task)
 }
+
 pub(super) fn input(config: Value) -> Vec<u8> {
     serde_json::to_vec(&json!({"version":1,"scenario":"read_only","config":config,"user":[85],"password":[65],"operation_timeout_ms":2000})).unwrap()
 }

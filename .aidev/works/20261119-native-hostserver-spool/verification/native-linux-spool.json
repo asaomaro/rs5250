@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "kind": "native_program_verification",
+  "scenario": "spool",
+  "platform": "linux",
+  "requested_runs": 2,
+  "completed_runs": 2,
+  "ok": true,
+  "runs": [
+    {
+      "ok": true,
+      "status": "verified",
+      "exit_code": 0,
+      "child_stopped": true,
+      "outcome": "reported",
+      "receipt": {
+        "body_size": "up_to_4_kib",
+        "failure": null,
+        "ok": true,
+        "scenario": "spool",
+        "steps": [
+          "command_open",
+          "own_list",
+          "command_closed",
+          "print_open",
+          "scs_attributes",
+          "no_waiting_message",
+          "eof",
+          "spool_closed",
+          "scs_decoded",
+          "print_closed"
+        ],
+        "version": 1
+      }
+    },
+    {
+      "ok": true,
+      "status": "verified",
+      "exit_code": 0,
+      "child_stopped": true,
+      "outcome": "reported",
+      "receipt": {
+        "body_size": "up_to_4_kib",
+        "failure": null,
+        "ok": true,
+        "scenario": "spool",
+        "steps": [
+          "command_open",
+          "own_list",
+          "command_closed",
+          "print_open",
+          "scs_attributes",
+          "no_waiting_message",
+          "eof",
+          "spool_closed",
+          "scs_decoded",
+          "print_closed"
+        ],
+        "version": 1
+      }
+    }
+  ]
+}

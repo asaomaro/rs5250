@@ -20,10 +20,12 @@ use ts5250_hostserver::{
 mod lists;
 #[path = "hostserver_program_probe/scenario.rs"]
 mod scenario;
+#[path = "hostserver_program_probe/spool.rs"]
+mod spool;
 mod support;
 use support::{Configuration, Sensitive, Unsigned, names};
 names!(Field {Version=>"version",Config=>"config",Scenario=>"scenario",User=>"user",Password=>"password",Factor=>"factor",Timeout=>"operation_timeout_ms"});
-names!(Scenario {ReadOnly=>"read_only",Queue=>"queue",Lists=>"lists"});
+names!(Scenario {ReadOnly=>"read_only",Queue=>"queue",Lists=>"lists",Spool=>"spool"});
 const IO_ERROR: &[u8] = b"hostserver_program_probe: local I/O failure\n";
 const ARG_ERROR: &[u8] = b"hostserver_program_probe: invalid arguments\n";
 struct Request {
@@ -86,14 +88,19 @@ impl<'de> Deserialize<'de> for Request {
         d.deserialize_map(RequestVisitor)
     }
 }
+enum Plan {
+    ReadOnly(scenario::Fixtures),
+    Queue,
+    Lists(lists::Requests),
+    Spool(spool::Requests),
+}
 struct Admitted {
     scenario: Scenario,
     config: ClientConfig,
     credentials: Credentials,
     factor: Option<AdditionalFactor>,
     options: CommandOptions,
-    fixtures: scenario::Fixtures,
-    list_requests: Option<lists::Requests>,
+    plan: Plan,
     output: Vec<u8>,
 }
 /// This owner is complete before any DNS/RNG/runtime activity, including malformed late fields and fixed PCML compilation.
@@ -103,27 +110,49 @@ fn admit(bytes: &[u8]) -> Result<Admitted, ()> {
     }
     let request: Request = serde_json::from_slice(bytes).map_err(|_| ())?;
     let config = request.config.admit()?;
+    let print_credentials = if matches!(request.scenario, Scenario::Spool) {
+        Some(support::admit_credentials_from_units(
+            &request.user.0,
+            &request.password.0,
+            request.factor.as_ref().map(|factor| factor.0.as_slice()),
+        )?)
+    } else {
+        None
+    };
     let (credentials, factor) =
         support::admit_credentials(request.user, request.password, request.factor)?;
+    let timeout = Duration::from_millis(u64::from(request.timeout));
     let options = CommandOptions::default()
-        .with_timeout(Duration::from_millis(u64::from(request.timeout)))
+        .with_timeout(timeout)
         .map_err(|_| ())?;
     let fixtures = scenario::Fixtures::new().map_err(|_| ())?;
     if fixtures.self_check().map_err(|_| ())? != 3 {
         return Err(());
     }
-    if matches!(request.scenario, Scenario::Queue) {
-        scenario::queue_preflight().map_err(|_| ())?;
-    }
-    let list_requests = if matches!(request.scenario, Scenario::Lists) {
-        Some(lists::Requests::new(credentials.user_id().expose_normalized()).map_err(|_| ())?)
-    } else {
-        None
-    };
-    let maximum = match request.scenario {
-        Scenario::ReadOnly => support::count(&scenario::maximum_receipt())?,
-        Scenario::Queue => support::count(&scenario::maximum_queue_receipt())?,
-        Scenario::Lists => lists::RECEIPT_CAP,
+    let profile = credentials.user_id().expose_normalized();
+    let (plan, maximum) = match request.scenario {
+        Scenario::ReadOnly => (
+            Plan::ReadOnly(fixtures),
+            support::count(&scenario::maximum_receipt())?,
+        ),
+        Scenario::Queue => {
+            scenario::queue_preflight().map_err(|_| ())?;
+            (
+                Plan::Queue,
+                support::count(&scenario::maximum_queue_receipt())?,
+            )
+        }
+        Scenario::Lists => (
+            Plan::Lists(lists::Requests::new(profile).map_err(|_| ())?),
+            lists::RECEIPT_CAP,
+        ),
+        Scenario::Spool => (
+            Plan::Spool(
+                spool::Requests::new(profile, timeout, print_credentials.ok_or(())?)
+                    .map_err(|_| ())?,
+            ),
+            spool::RECEIPT_CAP,
+        ),
     };
     let output = support::reserve_output(maximum)?;
     Ok(Admitted {
@@ -132,8 +161,7 @@ fn admit(bytes: &[u8]) -> Result<Admitted, ()> {
         credentials,
         factor,
         options,
-        fixtures,
-        list_requests,
+        plan,
         output,
     })
 }
@@ -144,8 +172,7 @@ async fn execute(
     credentials: Credentials,
     factor: Option<AdditionalFactor>,
     options: CommandOptions,
-    fixtures: scenario::Fixtures,
-    list_requests: Option<lists::Requests>,
+    plan: Plan,
 ) -> (Value, u8) {
     let client = match Client::prepare(config) {
         Ok(client) => client,
@@ -159,16 +186,11 @@ async fn execute(
         Ok(command) => command,
         Err(error) => return (early_failure(scenario, support::failure(error.error())), 1),
     };
-    match scenario {
-        Scenario::ReadOnly => scenario::run(command, fixtures).await,
-        Scenario::Queue => {
-            drop(fixtures);
-            scenario::run_queue(command).await
-        }
-        Scenario::Lists => {
-            drop(fixtures);
-            lists::run(command, list_requests.expect("admitted list requests")).await
-        }
+    match plan {
+        Plan::ReadOnly(fixtures) => scenario::run(command, fixtures).await,
+        Plan::Queue => scenario::run_queue(command).await,
+        Plan::Lists(requests) => lists::run(command, requests).await,
+        Plan::Spool(requests) => spool::run(client, command, requests).await,
     }
 }
 /// Opening failures use the selected closed scenario, without pretending any object was created.
@@ -177,6 +199,7 @@ fn early_failure(scenario: Scenario, failure: Value) -> Value {
         Scenario::ReadOnly => scenario::early_failure(failure),
         Scenario::Queue => scenario::queue_early_failure(failure),
         Scenario::Lists => lists::early_failure(failure),
+        Scenario::Spool => spool::early_failure(),
     }
 }
 /// Only admitted requests may construct the caller-owned runtime; no intermediate receipt is published.
@@ -206,8 +229,7 @@ fn exchange(reader: impl Read, writer: impl Write, mut diagnostic: impl Write) -
         credentials,
         factor,
         options,
-        fixtures,
-        list_requests,
+        plan,
         output,
     } = admitted;
     let runtime = match tokio::runtime::Builder::new_current_thread()
@@ -226,8 +248,7 @@ fn exchange(reader: impl Read, writer: impl Write, mut diagnostic: impl Write) -
         credentials,
         factor,
         options,
-        fixtures,
-        list_requests,
+        plan,
     ));
     match support::encode(&document, output) {
         Ok(output) if support::publish(writer, &output).is_ok() => code,
@@ -242,6 +263,8 @@ fn self_check(writer: impl Write, mut diagnostic: impl Write) -> u8 {
     let result = scenario::Fixtures::new().and_then(|fixtures| {
         scenario::queue_preflight()?;
         lists::Requests::new("VERIFYUSER")?;
+        spool::Policy::new(Duration::from_secs(10))
+            .map_err(|_| ts5250_hostserver::program::error::ErrorKind::InvalidLimit)?;
         fixtures.self_check()
     });
     let document = match result {

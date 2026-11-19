@@ -205,3 +205,6 @@ mod fault_tests;
 
 #[path = "program_probe/lists_peer.rs"]
 mod lists_peer;
+
+#[path = "program_probe/spool_peer.rs"]
+mod spool_peer;

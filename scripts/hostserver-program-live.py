@@ -17,7 +17,7 @@ def parser():
     """CLI has one trusted native binary, fixed scenarios and an explicit credential provider."""
     p = Parser(prog="hostserver-program-live.py", description=__doc__)
     p.add_argument("--binary", required=True, type=Path)
-    p.add_argument("--scenario", required=True, choices=("read_only", "queue", "lists"))
+    p.add_argument("--scenario", required=True, choices=("read_only", "queue", "lists", "spool"))
     p.add_argument("--security", required=True, choices=("plaintext", "tls"))
     p.add_argument("--env-prefix", default="VERIFY")
     p.add_argument("--repeat", type=int, default=2)
@@ -26,6 +26,7 @@ def parser():
     p.add_argument("--bootstrap-timeout-ms", type=int, default=10_000)
     p.add_argument("--signon-port", type=int)
     p.add_argument("--command-port", type=int)
+    p.add_argument("--print-port", type=int)
     p.add_argument("--ca-der", type=Path, action="append", default=[])
     return p
 
@@ -33,7 +34,7 @@ def parser():
 def request(options, environment):
     return build_request(
         options, environment,
-        (("signon", options.signon_port), ("command", options.command_port)),
+        (("signon", options.signon_port), ("command", options.command_port), ("print", options.print_port)),
     )
 
 

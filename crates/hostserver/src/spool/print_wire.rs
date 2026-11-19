@@ -17,6 +17,8 @@ const TEMPLATE_LEN: usize = 12;
 const CP_HEADER_LEN: usize = 6;
 const ATTR_HEADER_LEN: usize = 4;
 const ATTR_ROW_LEN: usize = 12;
+// Both ACS routes observed this bit on terminal READ data and EOF (spool F7).
+const READ_REPLY_FLAG: u32 = 0x4000_0000;
 const CP_ID: u16 = 1;
 const CP_SELECTION: u16 = 6;
 const CP_ATTRIBUTE_IDS: u16 = 7;
@@ -375,8 +377,8 @@ pub(crate) fn request_spool_answer(
     request(
         PrintStage::SpoolAnswer,
         &[
-            (CP_MESSAGE_HANDLE, handle.0.expose()),
             (CP_ATTRIBUTES, &payload),
+            (CP_MESSAGE_HANDLE, handle.0.expose()),
         ],
         limits,
     )
@@ -449,9 +451,12 @@ impl Reply {
             || header.request_id() != (stage.object() | 0x8000)
             || template.len() != TEMPLATE_LEN
             || u16::from_be_bytes([template[0], template[1]]) != stage.action()
-            || template[2..6] != [0; 4]
             || template[8..12] != [0; 4]
         {
+            return Err(fixed_error(E::UnexpectedReply));
+        }
+        let flags = u32::from_be_bytes(template[2..6].try_into().expect("Print template"));
+        if flags != 0 && !(stage == PrintStage::SpoolRead && flags == READ_REPLY_FLAG) {
             return Err(fixed_error(E::UnexpectedReply));
         }
         let code = u16::from_be_bytes([template[6], template[7]]);
