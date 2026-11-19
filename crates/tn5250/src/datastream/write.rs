@@ -328,7 +328,11 @@ pub(super) fn orders(
                     frame.controls.write_address = next;
                     frame.controls.row1_col0 = false;
                 }
-                let next = super::field::start_field(reader, frame, limits, ledger, at, ccsid)?;
+                let Some(next) =
+                    super::field::start_field(reader, frame, limits, ledger, at, ccsid)?
+                else {
+                    return Ok(Some(super::field::FIELD_DEFINITION_SENSE));
+                };
                 // DS's remembered address zero means no reposition, even for retained start-zero reuse (F25).
                 next_attribute = (next != 0).then_some(next);
             }

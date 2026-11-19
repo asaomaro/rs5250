@@ -1,6 +1,6 @@
 # タスク — TN5250継続欄の定義とホスト入出力
 
-- [ ] T1: 継続欄のSF登録とクリア時の未完状態を実装する
+- [x] T1: 継続欄のSF登録とクリア時の未完状態を実装する
       対象: datastreamのfield、continued、frame、control、writeと物理面試験
       依存: なし
       AC: AC1, AC2, AC4

@@ -337,3 +337,142 @@ fn cut_headers_and_nested_byte_budgets_never_publish_an_accepted_prefix() {
     });
     assert!(s.apply_record(&bytes).is_ok());
 }
+
+fn continued_field(row: u8, col: u8, length: u8, ffw: u8, role: u8) -> [u8; 11] {
+    [
+        0x11,
+        row,
+        col - 1,
+        0x1d,
+        ffw,
+        0,
+        0x86,
+        role,
+        0x20,
+        0,
+        length,
+    ]
+}
+
+#[test]
+fn continued_fields_keep_ownership_across_records_and_regular_fields() {
+    use ts5250_tn5250::screen::field::ContinuedSegment;
+
+    let limits = DisplayLimits::default();
+    for (ccsid, alternate, clear, cols, row, col) in [
+        (37, ScreenSize::Size24x80, &[4, 0x40][..], 80, 5, 10),
+        (939, ScreenSize::Size27x132, &[4, 0x20, 0][..], 132, 6, 11),
+    ] {
+        let mut display = DisplayState::new(DisplayConfig { ccsid, alternate }, limits).unwrap();
+        display.apply_record(&record(clear)).unwrap();
+        let first = continued_field(row, col, 4, 0x48, 1);
+        let record_head = &[4, 0x11, 0, 0][..];
+        display
+            .apply_record(&record(&[record_head, &first].concat()))
+            .unwrap();
+        let independent = [0x11, row + 1, col - 1, 0x1d, 0x40, 0, 0x20, 0, 6];
+        let middle = continued_field(row + 2, col, 4, 0x40, 3);
+        display
+            .apply_record(&record(&[record_head, &independent, &middle].concat()))
+            .unwrap();
+        let last = continued_field(row + 3, col, 5, 0x40, 2);
+        let applied = display
+            .apply_record(&record(&[record_head, &last].concat()))
+            .unwrap();
+        assert!(applied.effects.is_empty());
+        let fields = applied.screen.fields();
+        let at = (usize::from(row) - 1) * cols + usize::from(col) - 1;
+        assert_eq!(
+            fields
+                .iter()
+                .map(|field| (field.start, field.len, field.continued, field.ffw.raw()))
+                .collect::<Vec<_>>(),
+            [
+                (at, 4, ContinuedSegment::First, 0x4800),
+                (at + cols, 6, ContinuedSegment::None, 0x4000),
+                (at + 2 * cols, 4, ContinuedSegment::Middle, 0x4800),
+                (at + 3 * cols, 5, ContinuedSegment::Last, 0x4800),
+            ]
+        );
+        let reused = continued_field(row + 2, col, 9, 0x40, 1);
+        let applied = display
+            .apply_record(&record(&[record_head, &reused].concat()))
+            .unwrap();
+        let middle = applied.screen.fields()[2];
+        assert_eq!(
+            (middle.len, middle.continued, middle.ffw.raw()),
+            (4, ContinuedSegment::Middle, 0x4000)
+        );
+    }
+}
+
+#[test]
+fn illegal_continued_fields_send_sense_without_rolling_back_prior_orders() {
+    use ts5250_tn5250::{
+        datastream::effects::Effect, protocol::gds::build_negative_response,
+        screen::field::ContinuedSegment,
+    };
+    let prefix = &[4, 0x11, 0, 0, 0xc1][..];
+    for (role, col) in [(3, 10), (2, 10), (4, 10), (1, 79)] {
+        let mut display = state(DisplayLimits::default());
+        let bad = continued_field(5, col, 4, 0x40, role);
+        let applied = display
+            .apply_record(&record(&[prefix, &bad, &[0xe9]].concat()))
+            .unwrap();
+        let sense = build_negative_response(0x10050125).unwrap();
+        assert!(
+            matches!(&applied.effects[..], [Effect::SendRecord(payload)] if payload.as_slice() == sense)
+        );
+        assert!(applied.screen.fields().is_empty());
+        assert!(text(&display).starts_with('A'));
+        assert!(!text(&display).contains('Z'));
+    }
+    let mut display = state(DisplayLimits::default());
+    let first = continued_field(5, 10, 4, 0x40, 1);
+    let duplicate = continued_field(6, 10, 4, 0x40, 1);
+    let applied = display
+        .apply_record(&record(&[prefix, &first, &duplicate].concat()))
+        .unwrap();
+    assert_eq!(applied.screen.fields().len(), 1);
+    assert_eq!(
+        applied.screen.fields()[0].continued,
+        ContinuedSegment::First
+    );
+    assert!(
+        matches!(&applied.effects[..], [Effect::SendRecord(payload)] if payload.as_slice() == build_negative_response(0x10050125).unwrap())
+    );
+}
+
+#[test]
+fn clearing_an_incomplete_continued_definition_keeps_the_pending_fft_state() {
+    use ts5250_tn5250::{datastream::effects::Effect, protocol::gds::build_negative_response};
+    for clear in [&[4, 0x50][..], &[4, 0x40], &[4, 0x11, 0, 0, 1, 1, 0]] {
+        for complete in [false, true] {
+            let mut display = state(DisplayLimits::default());
+            let first = continued_field(5, 10, 4, 0x40, 1);
+            let last = continued_field(8, 10, 4, 0x40, 2);
+            let body = [
+                &[4, 0x11, 0, 0][..],
+                &first,
+                if complete { &last[..] } else { &[] },
+            ]
+            .concat();
+            display.apply_record(&record(&body)).unwrap();
+            let cleared = display.apply_record(&record(clear)).unwrap();
+            assert!(cleared.screen.fields().is_empty());
+            let later = continued_field(11, 10, 4, 0x40, 1);
+            let result = display
+                .apply_record(&record(&[&[4, 0x11, 0, 0][..], &later].concat()))
+                .unwrap();
+            if complete {
+                assert_eq!(result.screen.fields().len(), 1);
+                assert!(result.effects.is_empty());
+            } else {
+                assert!(result.screen.fields().is_empty());
+                assert!(
+                    matches!(&result.effects[..], [Effect::SendRecord(payload)] if payload.as_slice() == build_negative_response(0x10050125).unwrap())
+                );
+            }
+        }
+    }
+}

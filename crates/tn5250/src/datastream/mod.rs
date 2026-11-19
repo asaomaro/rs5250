@@ -2,6 +2,7 @@
 //! No socket, callbacks, environment or GUI access occurs here.
 pub mod apply;
 mod commands;
+mod continued;
 mod control;
 #[cfg(test)]
 mod control_tests;

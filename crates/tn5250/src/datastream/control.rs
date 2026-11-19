@@ -356,6 +356,7 @@ pub(super) fn clear_format(
                 f,
                 super::frame::FormatTable {
                     fields: Box::new([]),
+                    continuation_orphaned: false,
                     navigation: Default::default(),
                     cursor_move_input: false,
                 },
@@ -364,7 +365,15 @@ pub(super) fn clear_format(
         }
     };
     for field in &table.fields {
+        use crate::screen::field::ContinuedSegment;
         ledger.screen.charge(R::Work, 1)?;
+        match field.spec.continued {
+            ContinuedSegment::First | ContinuedSegment::Middle => {
+                table.continuation_orphaned = true
+            }
+            ContinuedSegment::Last => table.continuation_orphaned = false,
+            ContinuedSegment::None => {}
+        }
         if field.spec.start > 0 {
             let cell = frame.physical_mut(field.spec.start - 1)?;
             if cell.field_attribute || cell.input_mdt {

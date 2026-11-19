@@ -122,6 +122,8 @@ impl Controls {
 /// Detached host formats retain only their real table metadata, never a second copy of text.
 pub(super) struct FormatTable {
     pub(super) fields: Box<[FrameField]>,
+    /// Clearing an unfinished FFT chain retains its admission latch (continued-format F3).
+    pub(super) continuation_orphaned: bool,
     pub(super) navigation: NavigationState,
     pub(super) cursor_move_input: bool,
 }
@@ -143,6 +145,7 @@ impl FormatTable {
         )?;
         Ok(Self {
             fields: self.fields.to_vec().into_boxed_slice(),
+            continuation_orphaned: self.continuation_orphaned,
             navigation: self.navigation,
             cursor_move_input: self.cursor_move_input,
         })
@@ -158,6 +161,8 @@ pub(super) struct Frame {
     /// Visited flat cells survive CU shrink without public projection; pending flat translation still reaches them (D33/D34).
     pub(super) inactive: Box<[PhysicalCell]>,
     pub(super) fields: Box<[FrameField]>,
+    /// Clearing an unfinished FFT chain retains its admission latch (continued-format F3).
+    pub(super) continuation_orphaned: bool,
     pub(super) grid: GridPlane,
     /// None borrows the source. Some(empty) is a deliberately blank visible plane (grid-snapshot D1).
     visible_grid: Option<GridPlane>,
@@ -601,6 +606,7 @@ impl Frame {
             cells: self.cells.to_vec().into_boxed_slice(),
             inactive: self.inactive.to_vec().into_boxed_slice(),
             fields: self.fields.to_vec().into_boxed_slice(),
+            continuation_orphaned: self.continuation_orphaned,
             grid: grid.clone(),
             visible_grid: visible_grid.cloned(),
             windows: windows.cloned().unwrap_or_default(),
@@ -614,6 +620,7 @@ impl Frame {
     pub(super) fn take_format(&mut self) -> FormatTable {
         FormatTable {
             fields: std::mem::replace(&mut self.fields, Box::new([])),
+            continuation_orphaned: std::mem::take(&mut self.continuation_orphaned),
             navigation: self.navigation,
             cursor_move_input: self.controls.cursor_move_input,
         }
@@ -621,6 +628,7 @@ impl Frame {
     /// Rebinding PS changes only table-owned metadata, never unrelated DS runtime.
     pub(super) fn put_format(&mut self, table: FormatTable) {
         self.fields = table.fields;
+        self.continuation_orphaned = table.continuation_orphaned;
         self.navigation = table.navigation;
         self.controls.cursor_move_input = table.cursor_move_input;
     }
@@ -665,6 +673,7 @@ impl Frame {
             cells,
             inactive: Box::new([]),
             fields: Box::new([]),
+            continuation_orphaned: false,
             grid: GridPlane::default(),
             visible_grid: None,
             windows: WindowSet::default(),

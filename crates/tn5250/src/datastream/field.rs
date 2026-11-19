@@ -15,7 +15,9 @@ use crate::{
     terminal_type::is_dbcs_ccsid,
 };
 
-/// Read all controls before changing scratch metadata, then distinguish exact reuse, forward reuse and creation.
+pub(super) const FIELD_DEFINITION_SENSE: u32 = 0x10050125;
+
+/// None is a rejected new continuation definition; the completed WTD prefix remains available.
 pub(super) fn start_field(
     reader: &mut Reader<'_>,
     frame: &mut Frame,
@@ -23,13 +25,14 @@ pub(super) fn start_field(
     ledger: &mut Ledger,
     offset: usize,
     ccsid: u32,
-) -> Result<usize, DisplayError> {
+) -> Result<Option<usize>, DisplayError> {
     let mut ffw = 0;
     let mut dbcs = DbcsType::None;
     let mut progress = Progression::None;
     let mut ccsid_value = 0u16;
     let mut max_return = 0u16;
     let mut self_check = None;
+    let mut continuation = None;
     if reader.peek(ledger)? >= 0x40 {
         ffw = reader.word(ledger)?;
         let mut count = 0;
@@ -56,6 +59,7 @@ pub(super) fn start_field(
                         DbcsType::None
                     };
                 }
+                0x86 if low != 0x80 => continuation = Some(low),
                 0x88 => {
                     progress = if low == 0 {
                         Progression::Sequential
@@ -133,14 +137,21 @@ pub(super) fn start_field(
         }
         frame.fields[id].spec.len
     } else {
-        let spec = FieldSpec {
+        let continued = match continuation {
+            None => ContinuedSegment::None,
+            Some(1) => ContinuedSegment::First,
+            Some(3) => ContinuedSegment::Middle,
+            Some(2) => ContinuedSegment::Last,
+            Some(_) => return Ok(None),
+        };
+        let mut spec = FieldSpec {
             start,
             len: declared,
             input_len: declared,
             ffw: Ffw::new(ffw),
             attribute,
             dbcs,
-            continued: ContinuedSegment::None,
+            continued,
             progress,
             unicode: if ccsid_value == 0 {
                 None
@@ -154,8 +165,37 @@ pub(super) fn start_field(
             },
             self_check,
         };
-        spec.validate_for_creation(&frame.geometry)
-            .map_err(|_| DisplayError::InvalidField { offset })?;
+        let mut either_active = false;
+        if continued == ContinuedSegment::None {
+            spec.validate_for_creation(&frame.geometry)
+                .map_err(|_| DisplayError::InvalidField { offset })?;
+        } else {
+            use crate::screen::field::Shift;
+            if spec.unicode.is_some() {
+                return Err(DisplayError::UnsupportedFeature(
+                    UnsupportedFeature::FieldControl,
+                ));
+            }
+            if spec.validate_for_creation(&frame.geometry).is_err()
+                || spec.ffw.shift() == Shift::SignedNumeric
+                || matches!(spec.ffw.adjust(), 5..=7)
+                || spec.self_check.is_some()
+                || frame.continuation_orphaned
+            {
+                return Ok(None);
+            }
+            let head = super::continued::open_head(&frame.fields, ledger)?;
+            match (continued, head) {
+                (ContinuedSegment::First, None) => {}
+                (ContinuedSegment::Middle | ContinuedSegment::Last, Some(head)) => {
+                    spec.ffw = head.spec.ffw;
+                    spec.dbcs = head.spec.dbcs;
+                    spec.progress = head.spec.progress;
+                    either_active = head.either_active;
+                }
+                _ => return Ok(None),
+            }
+        }
         let count = frame
             .fields
             .len()
@@ -181,11 +221,11 @@ pub(super) fn start_field(
         fields.push(FrameField {
             order: frame.next_format_order()?,
             spec,
-            either_active: false,
+            either_active,
             exit_ready: false,
         });
         frame.fields = fields.into_boxed_slice();
-        if progress != Progression::None {
+        if spec.progress != Progression::None {
             frame.navigation.cursor_progress = true;
         }
         declared
@@ -208,18 +248,14 @@ pub(super) fn start_field(
             ledger,
         )?;
     }
-    let kind = selected.map_or(dbcs, |(id, _)| frame.fields[id].spec.dbcs);
     let id = selected.map_or(frame.fields.len() - 1, |(id, _)| id);
+    let kind = frame.fields[id].spec.dbcs;
     initialize_dbcs(frame, id, ledger)?;
     if start > 0 {
         frame.cells[start - 1].dbcs = field_role(kind);
     }
     if start > 0 {
-        let final_ffw = if let Some((id, _)) = selected {
-            frame.fields[id].spec.ffw.raw()
-        } else {
-            ffw
-        };
+        let final_ffw = frame.fields[id].spec.ffw.raw();
         if final_ffw & 0x0800 != 0 {
             frame.cells[start - 1].input_mdt = true;
             frame.controls.master_mdt = true;
@@ -247,6 +283,7 @@ pub(super) fn start_field(
     }
     start
         .checked_add(declared)
+        .map(Some)
         .ok_or(DisplayError::InvalidField { offset })
 }
 

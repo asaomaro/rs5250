@@ -94,7 +94,7 @@ fn immediate_latches_control_real_record_count() {
 /// Unsupported metadata after an earlier reply causes the entire uncommitted result/latch/state to roll back.
 #[test]
 fn later_unsupported_fcw_discards_uncommitted_reply_and_latch() {
-    for fcw in [0x80, 0x84, 0x86] {
+    for (fcw, operand) in [(0x80, 0), (0x84, 0), (0x86, 0x80)] {
         let mut s = state();
         let before = s
             .screen(&ScreenLimits::default())
@@ -103,7 +103,7 @@ fn later_unsupported_fcw_discards_uncommitted_reply_and_latch() {
             .unwrap();
         let result = s.apply_record(&record(
             2,
-            &[4, 0x72, 4, 17, 0, 0, 29, 64, 0, fcw, 0, 32, 0, 4],
+            &[4, 0x72, 4, 17, 0, 0, 29, 64, 0, fcw, operand, 32, 0, 4],
         ));
         assert!(matches!(result, Err(DisplayError::UnsupportedFeature(_))));
         assert_eq!(
