@@ -80,3 +80,73 @@ test result: FAILED. 14 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out;
 LinuxとWindowsネイティブでTN5250のclient・printer全ターゲット各512件が成功しました。CCSID 37と939それぞれで4種の非表示属性を確認しました。修正前の回帰試験は公開に193〜200が残るため失敗し、修正後は公開窓と公開スナップショットの8枠値が空白です。ネット保存・復帰後の内部値は一致しました。
 
 R1のサーバー試験は既存のテストバイナリで単体30回と全15件を12回再実行し、再現しませんでした。原因は未確認です。正式再試験では起動確認とworkspaceテストの実行を重ねません。
+
+## 正式テスト
+
+| 構成 | Linux | Windowsネイティブ MSVC |
+|---|---:|---:|
+| workspaceの既定featureと全ターゲット | 1133 | 1131 |
+| workspaceのclient・printer featureと全ターゲット | 1483 | 1481 |
+| Node.js無しPATHでのコンパイル済み試験の再実行 | 565 | 563 |
+| hostserverのdoctest | 49 | 49 |
+
+正式承認は既定・任意feature・Node.js無し再実行の延べ6356件です。失敗とignoredは0件です。両OSのworkspaceと必要examples、Clippy、Linuxのfmtが通過しました。Linuxの専用Xvfbで `aidev smoke` の12コマンドが成功しました。公開入口は両OSで `verification/t6-public-probe.json` に記録しました。
+
+| 基準 | 判定と根拠 |
+|---|---|
+| AC1 | pass。ACS原典、CCSID 37と939の反復、移行元の実機経路で窓・制約・除去・命令の境界を照合 |
+| AC2 | pass。公開の作成・除去・制約参照、枠とラベル位置、非表示属性、全画面・部分の往復を照合 |
+| AC3 | pass。四方向、右端跨ぎ、通常窓と制約解除後、公開セッションの向きと現在参照を照合 |
+| AC4 | pass。WDSFの形とsense、後続停止、候補・保持上限、クリアとSysReq、N5SFの原子性 |
+| AC5 | pass。両OSの通常およびclient・printer、Node.js無し再実行、否定応答後と保存を戻す公開セッション |
+
+今回の専用DSMのIBM iでの発行は未確認です。ACSとRustの照合は合成対向で、旧実機記録を根拠に参照しました。拡張機能の申告、選択欄・スクロールバーとTauriの窓描画は後続です。macOS実機は未確認です。
+
+### 起動確認
+
+```text
+smoke: 20261119-native-tn5250-window
+$ python3 scripts/native-smoke.py
+{"scenario": "standalone", "no_node_path": true, "http_contracts": true, "settings_opened": true}
+{"scenario": "signal-exit", "native_gui": true, "no_node_path": true, "settings_opened": true}
+{"scenario": "window-close", "native_gui": true, "no_node_path": true, "settings_opened": true}
+{"scenario": "early-exit", "native_gui": true, "no_node_path": true, "settings_opened": false}
+{"scenario": "missing-assets", "native_gui": true, "no_node_path": true, "settings_opened": false}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/pcml_native
+{"prepared":true,"arguments":2,"frame_bytes":71,"network":false}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_program_probe --self-check
+{"network":false,"ok":true,"pcml_programs":3,"scenario":"self_check","version":1}$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_program_live.py
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_database_probe --self-check
+{"network":false,"ok":true,"scenario":"self_check","scenarios":["read_only","lob","transaction","cancel"],"version":1}$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_database_live.py
+$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_database_probe.py target/debug/examples/hostserver_database_probe
+{"read_only_cases": 2, "lob_cases": 2, "transaction_cases": 6, "cancel_cases": 2, "passed": 12, "nodefree_child": true}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/display_session_probe --self-check
+{"version":1,"ok":true,"network":false}
+$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_tn5250_session_live.py
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/printer_session_probe --self-check
+{"version":1,"ok":true,"loopback":true,"report":true,"reply_flushed":true,"closed":true}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/replay_session_probe --self-check
+{"version":1,"ok":true,"display":true,"printer":true,"trace":true}
+$ /usr/bin/python3 scripts/scs-html-native.py --fixture-binary target/debug/examples/scs_html_fixture
+{"ok":true,"cases":[{"ok":true,"kind":"main","steps":28,"fontCandidates":7},{"ok":true,"kind":"raw-paint","steps":22,"fontCandidates":7},{"ok":true,"kind":"width-mismatch","steps":13,"fontCandidates":7},{"ok":true,"kind":"reading-width","steps":22,"fontCandidates":7}]}
+smoke: pass (exit 0, 12 本)
+.....................
+----------------------------------------------------------------------
+Ran 21 tests in 3.111s
+
+OK
+...........
+----------------------------------------------------------------------
+Ran 11 tests in 0.142s
+
+OK
+....
+----------------------------------------------------------------------
+Ran 4 tests in 0.010s
+
+OK
+/workspaces/ts5250-rust/scripts/scs-html-native.py:234: DeprecationWarning: WebKit2.WebView.run_javascript is deprecated
+  self.view.run_javascript(script, None, completed, None)
+/workspaces/ts5250-rust/scripts/scs-html-native.py:227: DeprecationWarning: WebKit2.WebView.run_javascript_finish is deprecated
+  response = json.loads(view.run_javascript_finish(task).get_js_value().to_string())
+```
