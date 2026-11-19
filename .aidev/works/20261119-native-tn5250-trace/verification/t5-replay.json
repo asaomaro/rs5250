@@ -1,0 +1,25 @@
+{
+  "method": "public in-memory display and printer sessions; no host connection",
+  "reports": {
+    "linux": {
+      "node_tools_removed_from_path": true,
+      "receipt": {
+        "version": 1,
+        "ok": true,
+        "display": true,
+        "printer": true,
+        "trace": true
+      }
+    },
+    "windows_msvc": {
+      "node_tools_removed_from_path": true,
+      "receipt": {
+        "version": 1,
+        "ok": true,
+        "display": true,
+        "printer": true,
+        "trace": true
+      }
+    }
+  }
+}

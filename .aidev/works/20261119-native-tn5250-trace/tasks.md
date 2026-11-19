@@ -26,7 +26,7 @@
       依存: T2, T3
       AC: AC1, AC2, AC3, AC4
       検証: 通常接続を維持し、診断の表示・プリンター間分離と、合成通信での状態・送信期待・終端とactorが待機したままの絶対期限を両者で確認
-- [ ] T5: 両OSでNode.js無しの使い方と動作範囲を検証する
+- [x] T5: 両OSでNode.js無しの使い方と動作範囲を検証する
       対象: `docs/reference/native-tn5250-trace.md`、`crates/tn5250/examples/`、`AGENTS.md`、aidev起動設定と検証証跡
       依存: T4
       AC: AC1, AC2, AC3, AC4, AC5

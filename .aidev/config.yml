@@ -10,5 +10,6 @@ smokeCommands:
   - /usr/bin/env PATH=/no-node-runtime target/debug/examples/display_session_probe --self-check
   - /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_tn5250_session_live.py
   - /usr/bin/env PATH=/no-node-runtime target/debug/examples/printer_session_probe --self-check
+  - /usr/bin/env PATH=/no-node-runtime target/debug/examples/replay_session_probe --self-check
   - /usr/bin/python3 scripts/scs-html-native.py --fixture-binary target/debug/examples/scs_html_fixture
 tracker: none

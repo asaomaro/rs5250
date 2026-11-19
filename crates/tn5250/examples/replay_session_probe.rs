@@ -1,0 +1,172 @@
+//! Synthetic public-session smoke check. The fixture requires no sockets or credentials.
+
+use std::{process::ExitCode, time::Duration};
+
+use ts5250_tn5250::{
+    datastream::DisplayConfig,
+    printer::{
+        client::{PrinterJobReply, PrinterOutputPolicy, PrinterSession},
+        connection::PrinterOptions,
+        core::{PrinterJobEnd, PrinterReply},
+        job::PrinterContent,
+    },
+    protocol::gds::{RecordOptions, build_record},
+    screen::{limits::ScreenLimits, model::PublicContent},
+    session::{
+        client::{DisplaySession, SessionState, SessionTiming},
+        config::DisplayOptions,
+        replay::{ReplayEnd, ReplayOutcome, ReplayScript, ReplayStep},
+        trace::{TraceCapture, TraceEnd, TraceKind, TraceReader, TraceWriteOutcome},
+        transport::TransportFailure,
+    },
+    terminal_type::ScreenSize,
+};
+
+const BINARY: [u8; 6] = [255, 253, 0, 255, 251, 0];
+const BINARY_REPLY: [u8; 6] = [255, 251, 0, 255, 253, 0];
+const LIMIT: Duration = Duration::from_secs(5);
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> ExitCode {
+    if !std::env::args_os().skip(1).eq(["--self-check"]) {
+        eprintln!("usage: replay_session_probe --self-check");
+        return ExitCode::from(64);
+    }
+    let result = tokio::time::timeout(LIMIT, async {
+        display().await?;
+        printer().await
+    })
+    .await;
+    if !matches!(result, Ok(Some(()))) {
+        eprintln!("TN5250 synthetic session check failed");
+        return ExitCode::FAILURE;
+    }
+    println!(r#"{{"version":1,"ok":true,"display":true,"printer":true,"trace":true}}"#);
+    ExitCode::SUCCESS
+}
+
+async fn display() -> Option<()> {
+    let display = build_record(3, &[4, 17, 0, 8, 17, 1, 1, 0xc1], RecordOptions::default()).ok()?;
+    let script = ReplayScript::new(
+        [
+            ReplayStep::Receive(Box::new(BINARY)),
+            ReplayStep::ExpectWrite(Box::new(BINARY_REPLY)),
+            ReplayStep::Receive(frame(&display)),
+            ReplayStep::Shutdown,
+        ],
+        LIMIT,
+    )
+    .ok()?;
+    let (capture, trace) = TraceCapture::new(32).ok()?;
+    let options = DisplayOptions::new(DisplayConfig {
+        ccsid: 37,
+        alternate: ScreenSize::Size24x80,
+    });
+    let (mut session, mut replay) =
+        DisplaySession::open_replay(options, SessionTiming::default(), script, Some(capture))
+            .await
+            .ok()?;
+    let mut updates = session.subscribe();
+    let mut state = updates.latest();
+    let screen = loop {
+        match state {
+            SessionState::Live {
+                display: Some(view),
+                ..
+            } => break view,
+            SessionState::Live { .. } => state = updates.changed().await?,
+            SessionState::Closed(_) => return None,
+        }
+    };
+    let screen = screen.screen.snapshot(&ScreenLimits::default()).ok()?;
+    if !screen
+        .cells()
+        .iter()
+        .any(|cell| matches!(cell.content, PublicContent::Glyph { ch: 'A', .. }))
+    {
+        return None;
+    }
+    session.close().await;
+    (replay.wait().await == ReplayOutcome::Matched(ReplayEnd::Shutdown)
+        && trace_end(&trace) == Some(TraceEnd::Closed))
+    .then_some(())
+}
+
+async fn printer() -> Option<()> {
+    let mut startup = build_record(0, &[0x40; 62], RecordOptions::default()).ok()?;
+    startup[4] = 0x90;
+    startup[16..20].copy_from_slice(&[0xc9, 0xf9, 0xf0, 0xf2]);
+    let reply = frame(PrinterReply::NoError.record());
+    let data = build_record(1, &[0xc1], RecordOptions::default()).ok()?;
+    let mut end = build_record(1, &[], RecordOptions::default()).ok()?;
+    end[7] = 0x08;
+    let script = ReplayScript::new(
+        [
+            ReplayStep::Receive(Box::new(BINARY)),
+            ReplayStep::ExpectWrite(Box::new(BINARY_REPLY)),
+            ReplayStep::Receive(frame(&startup)),
+            ReplayStep::Receive(frame(&data)),
+            ReplayStep::ExpectWrite(reply.clone()),
+            ReplayStep::Receive(frame(&end)),
+            ReplayStep::ExpectWrite(reply),
+            ReplayStep::Eof,
+        ],
+        LIMIT,
+    )
+    .ok()?;
+    let (capture, trace) = TraceCapture::new(32).ok()?;
+    let (mut session, mut replay) = PrinterSession::open_replay(
+        PrinterOptions::new(37),
+        SessionTiming::default(),
+        PrinterOutputPolicy::Capture,
+        script,
+        Some(capture),
+    )
+    .await
+    .ok()?;
+    let job = session.next_job().await?;
+    if job.decoded.end != PrinterJobEnd::EndOfJob
+        || !matches!(job.reply, PrinterJobReply::Flushed)
+        || !matches!(job.decoded.content, PrinterContent::Scs { bytes, pages, truncated_tail: false } if bytes == [0xc1] && pages.first().and_then(|page| page.lines.first()).is_some_and(|line| line == "A"))
+        || replay.wait().await != ReplayOutcome::Matched(ReplayEnd::Eof)
+    {
+        return None;
+    }
+    session.close().await;
+    matches!(trace_end(&trace), Some(TraceEnd::Failed(error)) if error.failure == TransportFailure::Eof)
+        .then_some(())
+}
+
+fn trace_end(trace: &TraceReader) -> Option<TraceEnd> {
+    let snapshot = trace.snapshot();
+    if snapshot.evicted != 0
+        || snapshot.events.first()?.kind != TraceKind::Opened
+        || !snapshot.events.iter().any(|event| {
+            matches!(
+                event.kind,
+                TraceKind::Write {
+                    outcome: TraceWriteOutcome::Flushed,
+                    ..
+                }
+            )
+        })
+    {
+        return None;
+    }
+    match snapshot.events.last()?.kind {
+        TraceKind::Ended(end) => Some(end),
+        _ => None,
+    }
+}
+
+fn frame(record: &[u8]) -> Box<[u8]> {
+    let mut bytes = Vec::new();
+    for &byte in record {
+        bytes.push(byte);
+        if byte == 255 {
+            bytes.push(255);
+        }
+    }
+    bytes.extend_from_slice(&[255, 239]);
+    bytes.into_boxed_slice()
+}

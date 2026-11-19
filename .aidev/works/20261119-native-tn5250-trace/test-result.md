@@ -19,3 +19,7 @@ TN5250の `client,printer` と全ターゲットはLinux・Windowsネイティ�
 TN5250の `client,printer` と全ターゲットはLinux・Windowsネイティブで各33バイナリ・448件が成功しました。公開のTCP接続と合成再生で、画面のセル・欄・ナビゲーションとプリンターのSCSバイト・帳票ページ・完了状態を照合しました。接続単位で診断が独立し、プリンターではホスト側EOF、表示では呼出側shutdownを検証しました。認証providerが通信路をpollせず待機している場合、画面入力待ち、プリンターの出力判断待ちを独立の再生期限で終了しました。
 
 表示の再生監視を外した変異では `replay_deadline_interrupts_an_auth_provider_without_transport_polling` が失敗しました。実装の復元後に成功を再確認しました。
+
+## T5
+
+LinuxとWindowsネイティブMSVCで `replay_session_probe` をoffline・lockedでビルドし、Node.js系ツールのないPATHで実行しました。固定応答は両OSで一致し、合成画面、SCS帳票とflush、診断の終端を確認しました。証跡は `verification/t5-replay.json` です。
