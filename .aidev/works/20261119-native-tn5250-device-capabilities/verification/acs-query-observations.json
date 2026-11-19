@@ -1,0 +1,880 @@
+{
+  "scope": "independent GDS runs A and B were identical; direct DS5250 comparison",
+  "configuration_count": 16,
+  "cases_per_gds_run": 96,
+  "direct_positive_or_no_reply_agreements": 80,
+  "requests": [
+    "0442000004f30005d97000",
+    "0442000004f30005d97001",
+    "0442000004f30004d971",
+    "0442000004f30006d9720000",
+    "0442000004f30006d9724000",
+    "0442000004f30006d9728000"
+  ],
+  "cases": [
+    {
+      "size": 2,
+      "ccsid": 37,
+      "unicode": false,
+      "enptui": false,
+      "request": 0,
+      "record_reply": "005112a00000040080030000880044d9708006000302000000000000000000000000000000000001f3f1f7f9f0f0f20101000000701201f40000007b110000000000000000000000000000000000000000ffef",
+      "direct_reply": "005112a00000040080030000880044d9708006000302000000000000000000000000000000000001f3f1f7f9f0f0f20101000000701201f40000007b110000000000000000000000000000000000000000ffef"
+    },
+    {
+      "size": 2,
+      "ccsid": 37,
+      "unicode": false,
+      "enptui": false,
+      "request": 1,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 2,
+      "ccsid": 37,
+      "unicode": false,
+      "enptui": false,
+      "request": 2,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 2,
+      "ccsid": 37,
+      "unicode": false,
+      "enptui": false,
+      "request": 3,
+      "record_reply": "001812a00000040080030000880009d9728000030104ffef",
+      "direct_reply": "001812a00000040080030000880009d9728000030104ffef"
+    },
+    {
+      "size": 2,
+      "ccsid": 37,
+      "unicode": false,
+      "enptui": false,
+      "request": 4,
+      "record_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef",
+      "direct_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef"
+    },
+    {
+      "size": 2,
+      "ccsid": 37,
+      "unicode": false,
+      "enptui": false,
+      "request": 5,
+      "record_reply": "000e12a000000480000010050112ffef",
+      "direct_reply": "-"
+    },
+    {
+      "size": 2,
+      "ccsid": 37,
+      "unicode": false,
+      "enptui": true,
+      "request": 0,
+      "record_reply": "005112a00000040080030000880044d9708006000302000000000000000000000000000000000001f3f1f7f9f0f0f20101000000701201f40000007b1100000fc800000000000000000000000000000000ffef",
+      "direct_reply": "005112a00000040080030000880044d9708006000302000000000000000000000000000000000001f3f1f7f9f0f0f20101000000701201f40000007b1100000fc800000000000000000000000000000000ffef"
+    },
+    {
+      "size": 2,
+      "ccsid": 37,
+      "unicode": false,
+      "enptui": true,
+      "request": 1,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 2,
+      "ccsid": 37,
+      "unicode": false,
+      "enptui": true,
+      "request": 2,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 2,
+      "ccsid": 37,
+      "unicode": false,
+      "enptui": true,
+      "request": 3,
+      "record_reply": "001812a00000040080030000880009d9728000030104ffef",
+      "direct_reply": "001812a00000040080030000880009d9728000030104ffef"
+    },
+    {
+      "size": 2,
+      "ccsid": 37,
+      "unicode": false,
+      "enptui": true,
+      "request": 4,
+      "record_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef",
+      "direct_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef"
+    },
+    {
+      "size": 2,
+      "ccsid": 37,
+      "unicode": false,
+      "enptui": true,
+      "request": 5,
+      "record_reply": "000e12a000000480000010050112ffef",
+      "direct_reply": "-"
+    },
+    {
+      "size": 2,
+      "ccsid": 37,
+      "unicode": true,
+      "enptui": false,
+      "request": 0,
+      "record_reply": "005112a00000040080030000880044d9708006000302000000000000000000000000000000000001f3f1f7f9f0f0f20101000000701201f44000007b110001000000000000000000000000000000000000ffef",
+      "direct_reply": "005112a00000040080030000880044d9708006000302000000000000000000000000000000000001f3f1f7f9f0f0f20101000000701201f44000007b110001000000000000000000000000000000000000ffef"
+    },
+    {
+      "size": 2,
+      "ccsid": 37,
+      "unicode": true,
+      "enptui": false,
+      "request": 1,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 2,
+      "ccsid": 37,
+      "unicode": true,
+      "enptui": false,
+      "request": 2,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 2,
+      "ccsid": 37,
+      "unicode": true,
+      "enptui": false,
+      "request": 3,
+      "record_reply": "001812a00000040080030000880009d9728000030104ffef",
+      "direct_reply": "001812a00000040080030000880009d9728000030104ffef"
+    },
+    {
+      "size": 2,
+      "ccsid": 37,
+      "unicode": true,
+      "enptui": false,
+      "request": 4,
+      "record_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef",
+      "direct_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef"
+    },
+    {
+      "size": 2,
+      "ccsid": 37,
+      "unicode": true,
+      "enptui": false,
+      "request": 5,
+      "record_reply": "000e12a000000480000010050112ffef",
+      "direct_reply": "-"
+    },
+    {
+      "size": 2,
+      "ccsid": 37,
+      "unicode": true,
+      "enptui": true,
+      "request": 0,
+      "record_reply": "005112a00000040080030000880044d9708006000302000000000000000000000000000000000001f3f1f7f9f0f0f20101000000701201f44000007b1100010fc800000000000000000000000000000000ffef",
+      "direct_reply": "005112a00000040080030000880044d9708006000302000000000000000000000000000000000001f3f1f7f9f0f0f20101000000701201f44000007b1100010fc800000000000000000000000000000000ffef"
+    },
+    {
+      "size": 2,
+      "ccsid": 37,
+      "unicode": true,
+      "enptui": true,
+      "request": 1,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 2,
+      "ccsid": 37,
+      "unicode": true,
+      "enptui": true,
+      "request": 2,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 2,
+      "ccsid": 37,
+      "unicode": true,
+      "enptui": true,
+      "request": 3,
+      "record_reply": "001812a00000040080030000880009d9728000030104ffef",
+      "direct_reply": "001812a00000040080030000880009d9728000030104ffef"
+    },
+    {
+      "size": 2,
+      "ccsid": 37,
+      "unicode": true,
+      "enptui": true,
+      "request": 4,
+      "record_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef",
+      "direct_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef"
+    },
+    {
+      "size": 2,
+      "ccsid": 37,
+      "unicode": true,
+      "enptui": true,
+      "request": 5,
+      "record_reply": "000e12a000000480000010050112ffef",
+      "direct_reply": "-"
+    },
+    {
+      "size": 2,
+      "ccsid": 939,
+      "unicode": false,
+      "enptui": false,
+      "request": 0,
+      "record_reply": "005112a00000040080030000880044d9708005000302000000000000000000000000000000000001f5f5f5f5c3f0f10101000000701201f40000007b110040000000000000000000000000000000000000ffef",
+      "direct_reply": "005112a00000040080030000880044d9708005000302000000000000000000000000000000000001f5f5f5f5c3f0f10101000000701201f40000007b110040000000000000000000000000000000000000ffef"
+    },
+    {
+      "size": 2,
+      "ccsid": 939,
+      "unicode": false,
+      "enptui": false,
+      "request": 1,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 2,
+      "ccsid": 939,
+      "unicode": false,
+      "enptui": false,
+      "request": 2,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 2,
+      "ccsid": 939,
+      "unicode": false,
+      "enptui": false,
+      "request": 3,
+      "record_reply": "001812a00000040080030000880009d9728000030104ffef",
+      "direct_reply": "001812a00000040080030000880009d9728000030104ffef"
+    },
+    {
+      "size": 2,
+      "ccsid": 939,
+      "unicode": false,
+      "enptui": false,
+      "request": 4,
+      "record_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef",
+      "direct_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef"
+    },
+    {
+      "size": 2,
+      "ccsid": 939,
+      "unicode": false,
+      "enptui": false,
+      "request": 5,
+      "record_reply": "000e12a000000480000010050112ffef",
+      "direct_reply": "-"
+    },
+    {
+      "size": 2,
+      "ccsid": 939,
+      "unicode": false,
+      "enptui": true,
+      "request": 0,
+      "record_reply": "005112a00000040080030000880044d9708005000302000000000000000000000000000000000001f5f5f5f5c3f0f10101000000701201f40000007b1100400fc800000000000001010000000000000000ffef",
+      "direct_reply": "005112a00000040080030000880044d9708005000302000000000000000000000000000000000001f5f5f5f5c3f0f10101000000701201f40000007b1100400fc800000000000001010000000000000000ffef"
+    },
+    {
+      "size": 2,
+      "ccsid": 939,
+      "unicode": false,
+      "enptui": true,
+      "request": 1,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 2,
+      "ccsid": 939,
+      "unicode": false,
+      "enptui": true,
+      "request": 2,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 2,
+      "ccsid": 939,
+      "unicode": false,
+      "enptui": true,
+      "request": 3,
+      "record_reply": "001812a00000040080030000880009d9728000030104ffef",
+      "direct_reply": "001812a00000040080030000880009d9728000030104ffef"
+    },
+    {
+      "size": 2,
+      "ccsid": 939,
+      "unicode": false,
+      "enptui": true,
+      "request": 4,
+      "record_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef",
+      "direct_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef"
+    },
+    {
+      "size": 2,
+      "ccsid": 939,
+      "unicode": false,
+      "enptui": true,
+      "request": 5,
+      "record_reply": "000e12a000000480000010050112ffef",
+      "direct_reply": "-"
+    },
+    {
+      "size": 2,
+      "ccsid": 939,
+      "unicode": true,
+      "enptui": false,
+      "request": 0,
+      "record_reply": "005112a00000040080030000880044d9708005000302000000000000000000000000000000000001f5f5f5f5c3f0f10101000000701201f44000007b110041000000000000000000000000000000000000ffef",
+      "direct_reply": "005112a00000040080030000880044d9708005000302000000000000000000000000000000000001f5f5f5f5c3f0f10101000000701201f44000007b110041000000000000000000000000000000000000ffef"
+    },
+    {
+      "size": 2,
+      "ccsid": 939,
+      "unicode": true,
+      "enptui": false,
+      "request": 1,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 2,
+      "ccsid": 939,
+      "unicode": true,
+      "enptui": false,
+      "request": 2,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 2,
+      "ccsid": 939,
+      "unicode": true,
+      "enptui": false,
+      "request": 3,
+      "record_reply": "001812a00000040080030000880009d9728000030104ffef",
+      "direct_reply": "001812a00000040080030000880009d9728000030104ffef"
+    },
+    {
+      "size": 2,
+      "ccsid": 939,
+      "unicode": true,
+      "enptui": false,
+      "request": 4,
+      "record_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef",
+      "direct_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef"
+    },
+    {
+      "size": 2,
+      "ccsid": 939,
+      "unicode": true,
+      "enptui": false,
+      "request": 5,
+      "record_reply": "000e12a000000480000010050112ffef",
+      "direct_reply": "-"
+    },
+    {
+      "size": 2,
+      "ccsid": 939,
+      "unicode": true,
+      "enptui": true,
+      "request": 0,
+      "record_reply": "005112a00000040080030000880044d9708005000302000000000000000000000000000000000001f5f5f5f5c3f0f10101000000701201f44000007b1100410fc800000000000001010000000000000000ffef",
+      "direct_reply": "005112a00000040080030000880044d9708005000302000000000000000000000000000000000001f5f5f5f5c3f0f10101000000701201f44000007b1100410fc800000000000001010000000000000000ffef"
+    },
+    {
+      "size": 2,
+      "ccsid": 939,
+      "unicode": true,
+      "enptui": true,
+      "request": 1,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 2,
+      "ccsid": 939,
+      "unicode": true,
+      "enptui": true,
+      "request": 2,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 2,
+      "ccsid": 939,
+      "unicode": true,
+      "enptui": true,
+      "request": 3,
+      "record_reply": "001812a00000040080030000880009d9728000030104ffef",
+      "direct_reply": "001812a00000040080030000880009d9728000030104ffef"
+    },
+    {
+      "size": 2,
+      "ccsid": 939,
+      "unicode": true,
+      "enptui": true,
+      "request": 4,
+      "record_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef",
+      "direct_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef"
+    },
+    {
+      "size": 2,
+      "ccsid": 939,
+      "unicode": true,
+      "enptui": true,
+      "request": 5,
+      "record_reply": "000e12a000000480000010050112ffef",
+      "direct_reply": "-"
+    },
+    {
+      "size": 5,
+      "ccsid": 37,
+      "unicode": false,
+      "enptui": false,
+      "request": 0,
+      "record_reply": "005112a00000040080030000880044d9708006000302000000000000000000000000000000000001f3f1f7f9f0f0f20101000000701201f40000007b310000000000000000000000000000000000000000ffef",
+      "direct_reply": "005112a00000040080030000880044d9708006000302000000000000000000000000000000000001f3f1f7f9f0f0f20101000000701201f40000007b310000000000000000000000000000000000000000ffef"
+    },
+    {
+      "size": 5,
+      "ccsid": 37,
+      "unicode": false,
+      "enptui": false,
+      "request": 1,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 5,
+      "ccsid": 37,
+      "unicode": false,
+      "enptui": false,
+      "request": 2,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 5,
+      "ccsid": 37,
+      "unicode": false,
+      "enptui": false,
+      "request": 3,
+      "record_reply": "001812a00000040080030000880009d9728000030104ffef",
+      "direct_reply": "001812a00000040080030000880009d9728000030104ffef"
+    },
+    {
+      "size": 5,
+      "ccsid": 37,
+      "unicode": false,
+      "enptui": false,
+      "request": 4,
+      "record_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef",
+      "direct_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef"
+    },
+    {
+      "size": 5,
+      "ccsid": 37,
+      "unicode": false,
+      "enptui": false,
+      "request": 5,
+      "record_reply": "000e12a000000480000010050112ffef",
+      "direct_reply": "-"
+    },
+    {
+      "size": 5,
+      "ccsid": 37,
+      "unicode": false,
+      "enptui": true,
+      "request": 0,
+      "record_reply": "005112a00000040080030000880044d9708006000302000000000000000000000000000000000001f3f1f7f9f0f0f20101000000701201f40000007b3100000fc800000000000000000000000000000000ffef",
+      "direct_reply": "005112a00000040080030000880044d9708006000302000000000000000000000000000000000001f3f1f7f9f0f0f20101000000701201f40000007b3100000fc800000000000000000000000000000000ffef"
+    },
+    {
+      "size": 5,
+      "ccsid": 37,
+      "unicode": false,
+      "enptui": true,
+      "request": 1,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 5,
+      "ccsid": 37,
+      "unicode": false,
+      "enptui": true,
+      "request": 2,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 5,
+      "ccsid": 37,
+      "unicode": false,
+      "enptui": true,
+      "request": 3,
+      "record_reply": "001812a00000040080030000880009d9728000030104ffef",
+      "direct_reply": "001812a00000040080030000880009d9728000030104ffef"
+    },
+    {
+      "size": 5,
+      "ccsid": 37,
+      "unicode": false,
+      "enptui": true,
+      "request": 4,
+      "record_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef",
+      "direct_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef"
+    },
+    {
+      "size": 5,
+      "ccsid": 37,
+      "unicode": false,
+      "enptui": true,
+      "request": 5,
+      "record_reply": "000e12a000000480000010050112ffef",
+      "direct_reply": "-"
+    },
+    {
+      "size": 5,
+      "ccsid": 37,
+      "unicode": true,
+      "enptui": false,
+      "request": 0,
+      "record_reply": "005112a00000040080030000880044d9708006000302000000000000000000000000000000000001f3f1f7f9f0f0f20101000000701201f44000007b310001000000000000000000000000000000000000ffef",
+      "direct_reply": "005112a00000040080030000880044d9708006000302000000000000000000000000000000000001f3f1f7f9f0f0f20101000000701201f44000007b310001000000000000000000000000000000000000ffef"
+    },
+    {
+      "size": 5,
+      "ccsid": 37,
+      "unicode": true,
+      "enptui": false,
+      "request": 1,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 5,
+      "ccsid": 37,
+      "unicode": true,
+      "enptui": false,
+      "request": 2,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 5,
+      "ccsid": 37,
+      "unicode": true,
+      "enptui": false,
+      "request": 3,
+      "record_reply": "001812a00000040080030000880009d9728000030104ffef",
+      "direct_reply": "001812a00000040080030000880009d9728000030104ffef"
+    },
+    {
+      "size": 5,
+      "ccsid": 37,
+      "unicode": true,
+      "enptui": false,
+      "request": 4,
+      "record_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef",
+      "direct_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef"
+    },
+    {
+      "size": 5,
+      "ccsid": 37,
+      "unicode": true,
+      "enptui": false,
+      "request": 5,
+      "record_reply": "000e12a000000480000010050112ffef",
+      "direct_reply": "-"
+    },
+    {
+      "size": 5,
+      "ccsid": 37,
+      "unicode": true,
+      "enptui": true,
+      "request": 0,
+      "record_reply": "005112a00000040080030000880044d9708006000302000000000000000000000000000000000001f3f1f7f9f0f0f20101000000701201f44000007b3100010fc800000000000000000000000000000000ffef",
+      "direct_reply": "005112a00000040080030000880044d9708006000302000000000000000000000000000000000001f3f1f7f9f0f0f20101000000701201f44000007b3100010fc800000000000000000000000000000000ffef"
+    },
+    {
+      "size": 5,
+      "ccsid": 37,
+      "unicode": true,
+      "enptui": true,
+      "request": 1,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 5,
+      "ccsid": 37,
+      "unicode": true,
+      "enptui": true,
+      "request": 2,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 5,
+      "ccsid": 37,
+      "unicode": true,
+      "enptui": true,
+      "request": 3,
+      "record_reply": "001812a00000040080030000880009d9728000030104ffef",
+      "direct_reply": "001812a00000040080030000880009d9728000030104ffef"
+    },
+    {
+      "size": 5,
+      "ccsid": 37,
+      "unicode": true,
+      "enptui": true,
+      "request": 4,
+      "record_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef",
+      "direct_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef"
+    },
+    {
+      "size": 5,
+      "ccsid": 37,
+      "unicode": true,
+      "enptui": true,
+      "request": 5,
+      "record_reply": "000e12a000000480000010050112ffef",
+      "direct_reply": "-"
+    },
+    {
+      "size": 5,
+      "ccsid": 939,
+      "unicode": false,
+      "enptui": false,
+      "request": 0,
+      "record_reply": "005112a00000040080030000880044d9708005000302000000000000000000000000000000000001f5f5f5f5c3f0f10101000000701201f40000007b310040000000000000000000000000000000000000ffef",
+      "direct_reply": "005112a00000040080030000880044d9708005000302000000000000000000000000000000000001f5f5f5f5c3f0f10101000000701201f40000007b310040000000000000000000000000000000000000ffef"
+    },
+    {
+      "size": 5,
+      "ccsid": 939,
+      "unicode": false,
+      "enptui": false,
+      "request": 1,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 5,
+      "ccsid": 939,
+      "unicode": false,
+      "enptui": false,
+      "request": 2,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 5,
+      "ccsid": 939,
+      "unicode": false,
+      "enptui": false,
+      "request": 3,
+      "record_reply": "001812a00000040080030000880009d9728000030104ffef",
+      "direct_reply": "001812a00000040080030000880009d9728000030104ffef"
+    },
+    {
+      "size": 5,
+      "ccsid": 939,
+      "unicode": false,
+      "enptui": false,
+      "request": 4,
+      "record_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef",
+      "direct_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef"
+    },
+    {
+      "size": 5,
+      "ccsid": 939,
+      "unicode": false,
+      "enptui": false,
+      "request": 5,
+      "record_reply": "000e12a000000480000010050112ffef",
+      "direct_reply": "-"
+    },
+    {
+      "size": 5,
+      "ccsid": 939,
+      "unicode": false,
+      "enptui": true,
+      "request": 0,
+      "record_reply": "005112a00000040080030000880044d9708005000302000000000000000000000000000000000001f5f5f5f5c3f0f10101000000701201f40000007b3100400fc800000000000001010000000000000000ffef",
+      "direct_reply": "005112a00000040080030000880044d9708005000302000000000000000000000000000000000001f5f5f5f5c3f0f10101000000701201f40000007b3100400fc800000000000001010000000000000000ffef"
+    },
+    {
+      "size": 5,
+      "ccsid": 939,
+      "unicode": false,
+      "enptui": true,
+      "request": 1,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 5,
+      "ccsid": 939,
+      "unicode": false,
+      "enptui": true,
+      "request": 2,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 5,
+      "ccsid": 939,
+      "unicode": false,
+      "enptui": true,
+      "request": 3,
+      "record_reply": "001812a00000040080030000880009d9728000030104ffef",
+      "direct_reply": "001812a00000040080030000880009d9728000030104ffef"
+    },
+    {
+      "size": 5,
+      "ccsid": 939,
+      "unicode": false,
+      "enptui": true,
+      "request": 4,
+      "record_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef",
+      "direct_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef"
+    },
+    {
+      "size": 5,
+      "ccsid": 939,
+      "unicode": false,
+      "enptui": true,
+      "request": 5,
+      "record_reply": "000e12a000000480000010050112ffef",
+      "direct_reply": "-"
+    },
+    {
+      "size": 5,
+      "ccsid": 939,
+      "unicode": true,
+      "enptui": false,
+      "request": 0,
+      "record_reply": "005112a00000040080030000880044d9708005000302000000000000000000000000000000000001f5f5f5f5c3f0f10101000000701201f44000007b310041000000000000000000000000000000000000ffef",
+      "direct_reply": "005112a00000040080030000880044d9708005000302000000000000000000000000000000000001f5f5f5f5c3f0f10101000000701201f44000007b310041000000000000000000000000000000000000ffef"
+    },
+    {
+      "size": 5,
+      "ccsid": 939,
+      "unicode": true,
+      "enptui": false,
+      "request": 1,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 5,
+      "ccsid": 939,
+      "unicode": true,
+      "enptui": false,
+      "request": 2,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 5,
+      "ccsid": 939,
+      "unicode": true,
+      "enptui": false,
+      "request": 3,
+      "record_reply": "001812a00000040080030000880009d9728000030104ffef",
+      "direct_reply": "001812a00000040080030000880009d9728000030104ffef"
+    },
+    {
+      "size": 5,
+      "ccsid": 939,
+      "unicode": true,
+      "enptui": false,
+      "request": 4,
+      "record_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef",
+      "direct_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef"
+    },
+    {
+      "size": 5,
+      "ccsid": 939,
+      "unicode": true,
+      "enptui": false,
+      "request": 5,
+      "record_reply": "000e12a000000480000010050112ffef",
+      "direct_reply": "-"
+    },
+    {
+      "size": 5,
+      "ccsid": 939,
+      "unicode": true,
+      "enptui": true,
+      "request": 0,
+      "record_reply": "005112a00000040080030000880044d9708005000302000000000000000000000000000000000001f5f5f5f5c3f0f10101000000701201f44000007b3100410fc800000000000001010000000000000000ffef",
+      "direct_reply": "005112a00000040080030000880044d9708005000302000000000000000000000000000000000001f5f5f5f5c3f0f10101000000701201f44000007b3100410fc800000000000001010000000000000000ffef"
+    },
+    {
+      "size": 5,
+      "ccsid": 939,
+      "unicode": true,
+      "enptui": true,
+      "request": 1,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 5,
+      "ccsid": 939,
+      "unicode": true,
+      "enptui": true,
+      "request": 2,
+      "record_reply": "-",
+      "direct_reply": "-"
+    },
+    {
+      "size": 5,
+      "ccsid": 939,
+      "unicode": true,
+      "enptui": true,
+      "request": 3,
+      "record_reply": "001812a00000040080030000880009d9728000030104ffef",
+      "direct_reply": "001812a00000040080030000880009d9728000030104ffef"
+    },
+    {
+      "size": 5,
+      "ccsid": 939,
+      "unicode": true,
+      "enptui": true,
+      "request": 4,
+      "record_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef",
+      "direct_reply": "001b12a0000004008003000088000cd972c00034b044b004b0ffef"
+    },
+    {
+      "size": 5,
+      "ccsid": 939,
+      "unicode": true,
+      "enptui": true,
+      "request": 5,
+      "record_reply": "000e12a000000480000010050112ffef",
+      "direct_reply": "-"
+    }
+  ]
+}
