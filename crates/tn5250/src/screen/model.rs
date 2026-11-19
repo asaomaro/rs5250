@@ -6,7 +6,7 @@ use super::{
     error::{ScreenError, ScreenResource as R},
     field::FieldSpec,
     geometry::Geometry,
-    grid::GridCell,
+    grid::{GRID_PLACEMENTS, GridCell, GridEdge},
     limits::{Budget, ScreenLimits},
     selection::{ScreenSelection, SelectionFocus, SelectionView},
     window::{Window, WindowSet},
@@ -138,8 +138,8 @@ impl fmt::Debug for PublicContent {
     }
 }
 impl PublicContent {
-    /// Count semantic UTF8 cost without allocating text or conflating it with physical cells.
-    pub(super) const fn semantic(self) -> Option<char> {
+    /// A screen's masked scalar for text extraction. A continuation cell adds no scalar.
+    pub const fn semantic(self) -> Option<char> {
         match self {
             Self::Glyph { ch, .. } => Some(ch),
             Self::Trail => None,
@@ -195,6 +195,29 @@ impl PublicScreen {
     /// Empty when clear, otherwise one entry per physical cell in row-major order.
     pub fn grid(&self) -> &[GridCell] {
         &self.grid
+    }
+
+    /// Visible DDS strokes and GUI edges, including coincident edges with independent styles.
+    pub fn grid_edges(&self) -> impl Iterator<Item = GridEdge> + '_ {
+        self.grid.iter().enumerate().flat_map(move |(owner, cell)| {
+            let strokes = GRID_PLACEMENTS
+                .into_iter()
+                .filter_map(move |(side, anchored)| {
+                    cell.get_stroke(side, anchored).map(|stroke| GridEdge {
+                        cell: GridCell::displayed_at(side, anchored, owner, self.geometry),
+                        side,
+                        stroke: Some(stroke),
+                    })
+                });
+            let buttons = GRID_PLACEMENTS[..4].iter().filter_map(move |&(side, _)| {
+                cell.button_edge(side).then_some(GridEdge {
+                    cell: owner,
+                    side,
+                    stroke: None,
+                })
+            });
+            strokes.chain(buttons)
+        })
     }
 
     /// Declared windows in creation order, with labels referring to the masked cell sequence.

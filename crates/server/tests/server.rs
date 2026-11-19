@@ -63,15 +63,26 @@ struct Reply {
 
 /// URIを正規化するclientを避け、encoded traversalの原文を実HTTPへ渡す。
 fn request(server: &RunningServer, method: &str, path: &str) -> Reply {
+    request_with(server, method, path, &[("Host", "localhost")], &[])
+}
+
+fn request_with(
+    server: &RunningServer,
+    method: &str,
+    path: &str,
+    headers: &[(&str, &str)],
+    body: &[u8],
+) -> Reply {
     let mut socket = TcpStream::connect_timeout(&address(server), Duration::from_secs(2)).unwrap();
     socket
         .set_read_timeout(Some(Duration::from_secs(3)))
         .unwrap();
-    write!(
-        socket,
-        "{method} {path} HTTP/1.0\r\nHost: localhost\r\nConnection: close\r\n\r\n"
-    )
-    .unwrap();
+    write!(socket, "{method} {path} HTTP/1.0\r\nConnection: close\r\n").unwrap();
+    for (name, value) in headers {
+        write!(socket, "{name}: {value}\r\n").unwrap();
+    }
+    write!(socket, "Content-Length: {}\r\n\r\n", body.len()).unwrap();
+    socket.write_all(body).unwrap();
     let mut bytes = Vec::new();
     socket.read_to_end(&mut bytes).unwrap();
     let split = bytes.windows(4).position(|v| v == b"\r\n\r\n").unwrap();
@@ -646,4 +657,316 @@ fn repo_foundation_assets_are_served_directly_without_a_frontend_build() {
         serde_json::from_slice::<Value>(&request(&server, "GET", "/healthz").body).unwrap(),
         json!({"status":"ok"})
     );
+}
+
+fn terminal_request(
+    server: &RunningServer,
+    method: &str,
+    suffix: &str,
+    handle: Option<&str>,
+    body: Option<Value>,
+) -> Reply {
+    let authority = address(server).to_string();
+    let origin = server.url().trim_end_matches('/');
+    let mut headers = vec![("Host", authority.as_str()), ("Origin", origin)];
+    if let Some(handle) = handle {
+        headers.push(("X-Ts5250-Connection", handle));
+    }
+    let json = body.map_or_else(Vec::new, |body| {
+        headers.push(("Content-Type", "application/json"));
+        serde_json::to_vec(&body).unwrap()
+    });
+    request_with(
+        server,
+        method,
+        &format!("/api/terminal{suffix}"),
+        &headers,
+        &json,
+    )
+}
+
+fn terminal_json(reply: &Reply, status: u16) -> Value {
+    assert_eq!(reply.status, status);
+    assert_eq!(reply.headers["cache-control"], "no-store");
+    serde_json::from_slice(&reply.body).unwrap()
+}
+
+fn terminal_view(
+    server: &RunningServer,
+    handle: &str,
+    predicate: impl Fn(&Value) -> bool,
+) -> Value {
+    let until = Instant::now() + Duration::from_secs(3);
+    loop {
+        let reply = terminal_request(server, "GET", "", Some(handle), None);
+        let display = terminal_json(&reply, 200);
+        assert_ne!(display["state"], "failed");
+        if predicate(&display["view"]) {
+            return display["view"].clone();
+        }
+        assert!(Instant::now() <= until, "display did not publish");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+fn terminal_peer(listener: &TcpListener) -> TcpStream {
+    let until = Instant::now() + Duration::from_secs(3);
+    loop {
+        match listener.accept() {
+            Ok((peer, _)) => {
+                peer.set_nonblocking(false).unwrap();
+                peer.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+                return peer;
+            }
+            Err(error)
+                if error.kind() == std::io::ErrorKind::WouldBlock && Instant::now() < until =>
+            {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            Err(error) => panic!("terminal peer did not connect: {error}"),
+        }
+    }
+}
+
+fn terminal_host_record(peer: &mut TcpStream, body: &[u8]) {
+    use ts5250_tn5250::protocol::gds::{RecordOptions, build_record};
+    let mut data = Vec::new();
+    for byte in build_record(2, body, RecordOptions::default()).unwrap() {
+        data.push(byte);
+        if byte == 255 {
+            data.push(byte);
+        }
+    }
+    data.extend([255, 239]);
+    peer.write_all(&data).unwrap();
+}
+
+fn terminal_host_reply(peer: &mut TcpStream) -> Vec<u8> {
+    let mut data = Vec::new();
+    loop {
+        let mut byte = [0];
+        peer.read_exact(&mut byte).unwrap();
+        if byte == [255] {
+            peer.read_exact(&mut byte).unwrap();
+            if byte == [239] {
+                return data;
+            }
+            assert_eq!(byte, [255]);
+        }
+        data.push(byte[0]);
+        assert!(data.len() <= usize::from(u16::MAX));
+    }
+}
+
+#[test]
+fn terminal_api_bounds_its_origin_and_exposes_only_the_masked_versioned_screen() {
+    use ts5250_tn5250::protocol::gds::parse_record;
+
+    let root = dist();
+    let mut server = start(root.path());
+    let host = TcpListener::bind("127.0.0.1:0").unwrap();
+    host.set_nonblocking(true).unwrap();
+    let port = host.local_addr().unwrap().port();
+    let config = json!({
+        "host":"127.0.0.1", "port":port, "ccsid":37, "size":"normal", "profile":"enhanced",
+    });
+    let raw = serde_json::to_vec(&config).unwrap();
+    let authority = address(&server).to_string();
+    let origin = server.url().trim_end_matches('/');
+    let path = "/api/terminal";
+    for headers in [
+        vec![
+            ("Host", authority.as_str()),
+            ("Origin", "http://other.invalid"),
+            ("Content-Type", "application/json"),
+        ],
+        vec![
+            ("Host", "other.invalid"),
+            ("Origin", origin),
+            ("Content-Type", "application/json"),
+        ],
+        vec![
+            ("Host", authority.as_str()),
+            ("Content-Type", "application/json"),
+        ],
+        vec![
+            ("Host", authority.as_str()),
+            ("Origin", origin),
+            ("Origin", origin),
+            ("Content-Type", "application/json"),
+        ],
+    ] {
+        let reply = request_with(&server, "POST", path, &headers, &raw);
+        assert_eq!(terminal_json(&reply, 403)["error"], "FORBIDDEN");
+        assert!(!reply.headers.contains_key("access-control-allow-origin"));
+        assert_eq!(
+            host.accept().unwrap_err().kind(),
+            std::io::ErrorKind::WouldBlock
+        );
+    }
+    let reply = request_with(
+        &server,
+        "POST",
+        path,
+        &[
+            ("Host", authority.as_str()),
+            ("Origin", origin),
+            ("Content-Type", "application/json"),
+        ],
+        &[b' '; 4097],
+    );
+    assert_eq!(terminal_json(&reply, 400)["error"], "INVALID_INPUT");
+    let mut invalid = config.clone();
+    invalid["password"] = json!("SYNTHETIC-REJECTED");
+    let denied = terminal_request(&server, "POST", "", None, Some(invalid));
+    assert_eq!(terminal_json(&denied, 400)["error"], "INVALID_INPUT");
+    assert!(!String::from_utf8_lossy(&denied.body).contains("SYNTHETIC-REJECTED"));
+
+    let connected = terminal_request(&server, "POST", "", None, Some(config.clone()));
+    let handle = terminal_json(&connected, 202)["handle"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_eq!(handle.len(), 32);
+    let busy = terminal_request(&server, "POST", "", None, Some(config.clone()));
+    assert_eq!(terminal_json(&busy, 409)["error"], "BUSY");
+    let unknown = terminal_request(&server, "GET", "", Some("unowned-handle"), None);
+    assert_eq!(
+        terminal_json(&unknown, 404)["error"],
+        "CONNECTION_NOT_FOUND"
+    );
+
+    let mut peer = terminal_peer(&host);
+    peer.write_all(&[255, 253, 0, 255, 251, 0]).unwrap();
+    let mut reply = [0; 6];
+    peer.read_exact(&mut reply).unwrap();
+    assert_eq!(reply, [255, 251, 0, 255, 253, 0]);
+    terminal_host_record(&mut peer, &[4, 0xf3, 0, 5, 0xd9, 0x70, 0]);
+    let raw = terminal_host_reply(&mut peer);
+    assert_eq!(&parse_record(&raw).unwrap().data[53..55], &[0x0f, 0xc8]);
+
+    terminal_host_record(
+        &mut peer,
+        &[
+            4, 0x11, 0, 8, 0x11, 1, 1, 0xc1, 0x11, 4, 9, 0x1d, 0x48, 0, 0x20, 0, 6, 0x11, 6, 9,
+            0x1d, 0x48, 0, 0x27, 0, 6, 0xe2, 0xc5, 0xc3, 0xd9, 0xc5, 0xe3, 0x13, 4, 10,
+        ],
+    );
+    let initial = terminal_view(&server, &handle, |view| view["cursor"] == 249);
+    let page = terminal_request(&server, "GET", "", Some(&handle), None);
+    let unchanged = request_with(
+        &server,
+        "GET",
+        path,
+        &[
+            ("Host", authority.as_str()),
+            ("X-Ts5250-Connection", &handle),
+            ("If-None-Match", &page.headers["etag"]),
+        ],
+        &[],
+    );
+    assert_eq!(unchanged.status, 304);
+    assert!(unchanged.body.is_empty());
+    assert_eq!(
+        (initial["rows"].as_u64(), initial["cols"].as_u64()),
+        (Some(24), Some(80))
+    );
+    assert_eq!(initial["cells"][0][0], "A");
+    let hidden = |view: &Value| {
+        assert!((409..415).all(|at| view["cells"][at][0] == " "));
+    };
+    hidden(&initial);
+    let send = |version: &Value, action: Value| {
+        terminal_request(
+            &server,
+            "POST",
+            "/input",
+            Some(&handle),
+            Some(json!({ "version": version, "action": action })),
+        )
+    };
+    let bad = send(
+        &initial["version"],
+        json!({"type":"text","text":"A".repeat(65)}),
+    );
+    assert_eq!(terminal_json(&bad, 400)["error"], "INVALID_INPUT");
+    let first = send(&initial["version"], json!({"type":"text","text":"XY"}));
+    let first = terminal_json(&first, 200);
+    assert_eq!(first["applied"], 2);
+    assert_eq!(first["outcome"], "accepted");
+    let visible = &first["next"]["view"];
+    assert_eq!(
+        (
+            visible["cells"][249][0].as_str(),
+            visible["cells"][250][0].as_str()
+        ),
+        (Some("X"), Some("Y"))
+    );
+    hidden(visible);
+    let stale = send(&initial["version"], json!({"type":"text","text":"Q"}));
+    assert_eq!(terminal_json(&stale, 409)["error"], "STALE_DISPLAY");
+
+    let tab = send(&visible["version"], json!({"type":"key","key":"tab"}));
+    let tab = terminal_json(&tab, 200);
+    let private = &tab["next"]["view"];
+    assert_eq!(private["cursor"], 409);
+    let private = send(&private["version"], json!({"type":"text","text":"QZ"}));
+    let private = terminal_json(&private, 200);
+    assert_eq!(private["applied"], 2);
+    hidden(&private["next"]["view"]);
+    terminal_host_record(&mut peer, &[4, 0x62]);
+    let read = terminal_host_reply(&mut peer);
+    assert_eq!(&parse_record(&read).unwrap().data[409..411], &[0xd8, 0xe9]);
+
+    terminal_host_record(
+        &mut peer,
+        &[
+            4, 0x11, 0, 8, 0x11, 8, 14, 0x15, 0, 28, 0xd9, 0x50, 0, 0, 0, 0x41, 0x20, 0, 0, 0, 0,
+            5, 1, 1, 0, 0, 0, 0, 8, 0x10, 0, 0, 0x80, 0xc1, 0xc2, 0xc3,
+        ],
+    );
+    let enhanced = terminal_view(&server, &handle, |view| {
+        view["selections"][0]["kind"] == "button"
+    });
+    assert!(
+        enhanced["grid"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|edge| edge == &json!([574, "top", null]))
+    );
+    hidden(&enhanced);
+    let changed = request_with(
+        &server,
+        "GET",
+        path,
+        &[
+            ("Host", authority.as_str()),
+            ("X-Ts5250-Connection", &handle),
+            ("If-None-Match", &page.headers["etag"]),
+        ],
+        &[],
+    );
+    assert_ne!(changed.headers["etag"], page.headers["etag"]);
+    assert_eq!(
+        terminal_json(&changed, 200)["view"]["selections"][0]["kind"],
+        "button"
+    );
+
+    let closed = terminal_request(&server, "DELETE", "", Some(&handle), None);
+    assert_eq!(terminal_json(&closed, 200)["state"], "closed");
+    assert_eq!(peer.read(&mut reply).unwrap(), 0);
+    let gone = terminal_request(&server, "GET", "", Some(&handle), None);
+    assert_eq!(terminal_json(&gone, 404)["error"], "CONNECTION_NOT_FOUND");
+    let next = terminal_request(&server, "POST", "", None, Some(config));
+    let next = terminal_json(&next, 202);
+    assert_ne!(next["handle"], handle);
+    let expired = terminal_request(&server, "DELETE", "", Some(&handle), None);
+    assert_eq!(
+        terminal_json(&expired, 404)["error"],
+        "CONNECTION_NOT_FOUND"
+    );
+    let mut second = terminal_peer(&host);
+    server.shutdown();
+    assert_eq!(second.read(&mut reply).unwrap(), 0);
 }

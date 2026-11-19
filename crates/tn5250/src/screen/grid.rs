@@ -29,6 +29,14 @@ pub struct GridStroke {
     pub line_style: u8,
 }
 
+/// A visible edge at its physical draw cell. A GUI button or marker has no DDS stroke.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GridEdge {
+    pub cell: usize,
+    pub side: GridDirection,
+    pub stroke: Option<GridStroke>,
+}
+
 /// The first four slots preserve the DDS owners. The second four retain presentation across a reshape.
 pub(crate) const GRID_PLACEMENTS: [(GridDirection, bool); 8] = [
     (GridDirection::Top, false),

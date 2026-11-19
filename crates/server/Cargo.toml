@@ -13,8 +13,8 @@ serde_json.workspace = true
 ring = "=0.17.14"
 zeroize = "1"
 ctrlc.workspace = true
+ts5250-tn5250 = { path = "../tn5250", features = ["client"] }
 tempfile = "=3.27.0"
 
 [dev-dependencies]
 ts5250-hostserver = { path = "../hostserver" }
-ts5250-tn5250 = { path = "../tn5250", features = ["client"] }

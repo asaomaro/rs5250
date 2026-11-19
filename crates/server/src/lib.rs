@@ -3,6 +3,7 @@
 pub mod arguments;
 mod assets;
 pub mod settings;
+mod terminal;
 
 use assets::Snapshot;
 use axum::{
@@ -97,10 +98,8 @@ impl RunningServer {
         check_cancelled(cancelled)?;
         let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, options.port))
             .map_err(|_| ServerError::Bind)?;
-        let url = format!(
-            "http://{}/",
-            listener.local_addr().map_err(|_| ServerError::Bind)?
-        );
+        let address = listener.local_addr().map_err(|_| ServerError::Bind)?;
+        let url = format!("http://{address}/");
         listener
             .set_nonblocking(true)
             .map_err(|_| ServerError::Bind)?;
@@ -117,10 +116,15 @@ impl RunningServer {
         };
         let (stop, stop_rx) = oneshot::channel();
         let task = runtime.spawn(async move {
-            let app = Router::new().fallback(handle).with_state(snapshot);
+            let terminal = terminal::Terminal::new(address);
+            let app = Router::new()
+                .fallback(handle)
+                .with_state(snapshot)
+                .merge(terminal.clone().routes());
             let _ = axum::serve(listener, app)
-                .with_graceful_shutdown(async {
+                .with_graceful_shutdown(async move {
                     let _ = stop_rx.await;
+                    terminal.shutdown().await;
                 })
                 .await;
         });
@@ -295,6 +299,12 @@ async fn handle(State(snapshot): State<Snapshot>, method: Method, uri: Uri) -> R
             response.headers_mut().insert(
                 header::CACHE_CONTROL,
                 header::HeaderValue::from_static("no-cache"),
+            );
+            response.headers_mut().insert(
+                header::CONTENT_SECURITY_POLICY,
+                header::HeaderValue::from_static(
+                    "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+                ),
             );
         }
         response
