@@ -271,28 +271,26 @@ pub(super) fn finish_run(
     Ok(())
 }
 /// Only measured CCSID-based UTF16 data is supported; odd trailing bytes are rejected instead of silently discarded.
-pub(super) fn wdsf(
-    reader: &mut super::commands::Reader<'_>,
+pub(super) fn write_unicode(
+    body: &[u8],
+    offset: usize,
     frame: &mut super::frame::Frame,
     limits: &super::limits::DisplayLimits,
     ledger: &mut super::limits::Ledger,
     ccsid: u32,
 ) -> Result<(), super::error::DisplayError> {
     use super::error::{DisplayError, UnsupportedFeature};
-    let offset = reader.offset();
-    let length = usize::from(reader.word(ledger)?);
-    if length < 8 {
+    if body.len() < 4 {
         return Err(DisplayError::InvalidOrder { offset });
     }
-    let body = reader.bytes(length - 2, ledger)?;
-    if body[0] != 0xd9 || body[1] != 0x54 || body[2] & 0x40 == 0 {
+    if body[0] & 0x40 == 0 {
         return Err(DisplayError::UnsupportedFeature(UnsupportedFeature::Order));
     }
-    let encoding = u16::from_be_bytes([body[4], body[5]]);
+    let encoding = u16::from_be_bytes([body[2], body[3]]);
     if !matches!(encoding, 13488 | 17584 | 1200) {
         return Err(DisplayError::Encoding);
     }
-    let data = &body[6..];
+    let data = &body[4..];
     if !data.len().is_multiple_of(2) {
         return Err(DisplayError::InvalidOrder { offset });
     }

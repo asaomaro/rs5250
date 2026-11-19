@@ -307,7 +307,7 @@ pub(super) fn orders(
             }
             0x15 => {
                 ledger.command()?;
-                super::text::wdsf(reader, frame, limits, ledger, ccsid)?;
+                super::structured::apply(reader, frame, limits, ledger, ccsid)?;
             }
             0x1d => {
                 ledger.command()?;

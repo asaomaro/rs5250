@@ -725,3 +725,40 @@ fn wea_end_rejects_the_exclusive_plane_endpoint_atomically() {
         );
     }
 }
+
+#[test]
+fn remove_gui_field_does_not_consume_the_next_wtd_order() {
+    let mut state = state(37);
+    let body = [4, 0x11, 0, 0, 0x15, 0, 7, 0xd9, 0x5f, 0, 0, 0, 0xc1];
+    let wire = build_record(2, &body, RecordOptions::default()).unwrap();
+    state.apply_record(&wire).unwrap();
+    assert_eq!(state.frame.cells[0].host, 0xc1);
+    assert_eq!(state.frame.controls.write_address, 1);
+}
+
+#[test]
+fn malformed_structured_field_preserves_the_entire_previous_record() {
+    use super::error::DisplayError;
+
+    let mut state = state(37);
+    let wire = build_record(2, &[4, 0x11, 0, 0, 0xc1], RecordOptions::default()).unwrap();
+    state.apply_record(&wire).unwrap();
+
+    let field = [
+        &[0, 3, 0xd9, 0x5f][..],
+        &[0, 6, 0xd9, 0x5f, 0, 0],
+        &[0, 8, 0xd9, 0x5f, 0, 0, 0, 0],
+        &[0, 7, 0xd9, 0x5f, 0, 0],
+        &[0, 7, 0xd9, 0x54, 0x40, 0, 0x04],
+    ];
+    for field in field {
+        let body = [&[4, 0x11, 0, 0, 0xc2, 0x15][..], field].concat();
+        let wire = build_record(2, &body, RecordOptions::default()).unwrap();
+        assert!(matches!(
+            state.apply_record(&wire),
+            Err(DisplayError::InvalidOrder { .. } | DisplayError::Truncated { .. })
+        ));
+        assert_eq!(state.frame.cells[0].host, 0xc1);
+        assert_eq!(state.frame.controls.write_address, 1);
+    }
+}

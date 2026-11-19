@@ -6,7 +6,7 @@ WDSF境界を分離し、物理座標と保持量を持つ罫線を候補画面�
 
 ## タスク
 
-- [ ] T1: WDSFオーダーの全長と型を共通で切り出し、Unicodeを維持する
+- [x] T1: WDSFオーダーの全長と型を共通で切り出し、Unicodeを維持する
       対象: `crates/tn5250/src/datastream/{mod,structured,write,text}.rs` とWTD/Unicode試験
       依存: なし
       AC: AC1, AC4

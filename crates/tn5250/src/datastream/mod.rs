@@ -15,6 +15,7 @@ mod projection;
 pub mod query_reply;
 mod reply;
 mod saved;
+mod structured;
 mod text;
 mod text_tables;
 #[cfg(test)]
