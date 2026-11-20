@@ -104,6 +104,53 @@ async fn negotiate(peer: &mut TcpStream) {
 }
 
 #[tokio::test]
+async fn saved_display_options_carry_the_associated_printer_on_the_native_wire() {
+    for name in [None, Some("PR@_01")] {
+        let mut configuration = options();
+        configuration.associated_printer = name.map(|value| value.encode_utf16().collect());
+        let (mut session, mut peer) = open(configuration).await;
+        peer.write_all(&[255, 253, 39]).await.unwrap();
+        let mut will = [0; 3];
+        time::timeout(IO_TIMEOUT, peer.read_exact(&mut will))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(will, [255, 251, 39]);
+
+        let mut request = vec![255, 250, 39, 1, 3];
+        request.extend_from_slice(b"IBMASSOCPRT");
+        request.extend_from_slice(&[255, 240]);
+        peer.write_all(&request).await.unwrap();
+
+        let mut reply = vec![255, 250, 39, 0, 3];
+        reply.extend_from_slice(b"IBMASSOCPRT");
+        if let Some(name) = name {
+            reply.push(1);
+            reply.extend_from_slice(name.as_bytes());
+        }
+        reply.extend_from_slice(&[255, 240]);
+        let mut actual = vec![0; reply.len()];
+        time::timeout(IO_TIMEOUT, peer.read_exact(&mut actual))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(actual, reply);
+
+        negotiate(&mut peer).await;
+        ready(&session).await;
+        session.close().await;
+        let mut tail = [0; 1];
+        assert_eq!(
+            time::timeout(IO_TIMEOUT, peer.read(&mut tail))
+                .await
+                .unwrap()
+                .unwrap(),
+            0
+        );
+    }
+}
+
+#[tokio::test]
 async fn guarded_worker_refuses_before_any_native_interaction() {
     let (mut session, mut peer) = open(options()).await;
     negotiate(&mut peer).await;

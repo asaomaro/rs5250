@@ -34,6 +34,8 @@ pub struct DisplayOptions {
     pub unicode: bool,
     pub profile: DisplayProfile,
     pub device_name: Option<Utf16>,
+    /// Optional host printer device advertised during this display's NEW-ENVIRON exchange.
+    pub associated_printer: Option<Utf16>,
     pub device_environment: DeviceNameEnv,
     pub keyboard: Option<Utf16>,
     pub code_page: Option<u32>,
@@ -53,6 +55,7 @@ impl DisplayOptions {
             unicode: true,
             profile: DisplayProfile::Standard,
             device_name: None,
+            associated_printer: None,
             device_environment: DeviceNameEnv::default(),
             keyboard: None,
             code_page: None,
@@ -83,6 +86,7 @@ impl DisplayOptions {
         let terminal = terminal_type_for(self.display.ccsid, self.display.alternate);
         let mut wire = TelnetOptions::new(terminal.encode_utf16().collect());
         wire.device_name = self.device_name;
+        wire.associated_printer = self.associated_printer;
         wire.device_env = self.device_environment;
         wire.kbd_type = self.keyboard;
         wire.code_page = self.code_page;

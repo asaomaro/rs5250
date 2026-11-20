@@ -14,7 +14,7 @@
 
 ## タスク
 
-- [ ] T1: 高水準TN5250表示設定から既存の環境応答へ関連装置名を渡す。指定有無と実TCP上の `IBMASSOCPRT` の値を検証する。
+- [x] T1: 高水準TN5250表示設定から既存の環境応答へ関連装置名を渡す。指定有無と実TCP上の `IBMASSOCPRT` の値を検証する。
       対象: `crates/tn5250/src/session/config.rs::DisplayOptions::prepare`、`crates/tn5250/tests/display_session.rs` の `open` と固定対向 / 根拠: research A1
       依存: なし
       AC: AC2, AC5
@@ -34,3 +34,5 @@
       対象: `crates/server/tests/server.rs`、`scripts/terminal-webview-smoke.py`、`docs/reference/native-application-authority.md` / 根拠: research A5、F7
       依存: T4
       AC: AC1, AC2, AC3, AC4, AC5
+
+T1はLinuxとWindows各665件合格。実TCPのNEW-ENVIRONで装置名付き、名前だけの応答と、その後の画面成立を照合した。ネイティブ設定の配線を故意に外すと同じ固定対向試験が失敗した。Linux Clippy合格。
