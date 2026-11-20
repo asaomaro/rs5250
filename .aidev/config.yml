@@ -2,6 +2,7 @@
 smokeCommands:
   - python3 scripts/native-smoke.py
   - /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/native-authority-smoke.py
+  - /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/native-multiprotocol-live.py --self-check
   - /usr/bin/env PATH=/no-node-runtime target/debug/examples/pcml_native
   - /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_program_probe --self-check
   - /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_program_live.py

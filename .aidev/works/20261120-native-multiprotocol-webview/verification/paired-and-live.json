@@ -1,0 +1,158 @@
+{
+  "webview": {
+    "linux": [
+      {
+        "engine": "webkitgtk",
+        "node_tools_removed_from_path": true,
+        "mixed_saved_roles": 2,
+        "tn3270_aid_and_mask": true,
+        "vt_ordered_keys": true,
+        "vt_paste": "x11_clipboard",
+        "vt_resize_and_active_logout": true,
+        "composition_mask": false
+      },
+      {
+        "engine": "webkitgtk",
+        "node_tools_removed_from_path": true,
+        "mixed_saved_roles": 2,
+        "tn3270_aid_and_mask": true,
+        "vt_ordered_keys": true,
+        "vt_paste": "x11_clipboard",
+        "vt_resize_and_active_logout": true,
+        "composition_mask": false
+      }
+    ],
+    "windows": [
+      {
+        "engine": "webview2",
+        "node_tools_removed_from_path": true,
+        "mixed_saved_roles": 2,
+        "tn3270_aid_and_mask": true,
+        "vt_ordered_keys": true,
+        "vt_paste": "webview_event",
+        "vt_resize_and_active_logout": true,
+        "composition_mask": true
+      },
+      {
+        "engine": "webview2",
+        "node_tools_removed_from_path": true,
+        "mixed_saved_roles": 2,
+        "tn3270_aid_and_mask": true,
+        "vt_ordered_keys": true,
+        "vt_paste": "webview_event",
+        "vt_resize_and_active_logout": true,
+        "composition_mask": true
+      }
+    ]
+  },
+  "webview_observed_canvas_css_px": {
+    "before": [
+      810,
+      500
+    ],
+    "after": [
+      820,
+      520
+    ]
+  },
+  "anonymous_saved_api": {
+    "linux": [
+      {
+        "os": "linux",
+        "protocol": "tn3270",
+        "attempt": 1,
+        "initial_screen": true,
+        "application_input": false,
+        "configured_security": "plaintext",
+        "local_close": true,
+        "node_tools_removed_from_path": true
+      },
+      {
+        "os": "linux",
+        "protocol": "tn3270",
+        "attempt": 2,
+        "initial_screen": true,
+        "application_input": false,
+        "configured_security": "plaintext",
+        "local_close": true,
+        "node_tools_removed_from_path": true
+      },
+      {
+        "os": "linux",
+        "protocol": "vt",
+        "attempt": 1,
+        "initial_screen": true,
+        "application_input": false,
+        "configured_security": "plaintext",
+        "local_close": true,
+        "node_tools_removed_from_path": true
+      },
+      {
+        "os": "linux",
+        "protocol": "vt",
+        "attempt": 2,
+        "initial_screen": true,
+        "application_input": false,
+        "configured_security": "plaintext",
+        "local_close": true,
+        "node_tools_removed_from_path": true
+      }
+    ],
+    "windows": [
+      {
+        "os": "win32",
+        "protocol": "tn3270",
+        "attempt": 1,
+        "initial_screen": true,
+        "application_input": false,
+        "configured_security": "plaintext",
+        "local_close": true,
+        "node_tools_removed_from_path": true
+      },
+      {
+        "os": "win32",
+        "protocol": "tn3270",
+        "attempt": 2,
+        "initial_screen": true,
+        "application_input": false,
+        "configured_security": "plaintext",
+        "local_close": true,
+        "node_tools_removed_from_path": true
+      },
+      {
+        "os": "win32",
+        "protocol": "vt",
+        "attempt": 1,
+        "initial_screen": true,
+        "application_input": false,
+        "configured_security": "plaintext",
+        "local_close": true,
+        "node_tools_removed_from_path": true
+      },
+      {
+        "os": "win32",
+        "protocol": "vt",
+        "attempt": 2,
+        "initial_screen": true,
+        "application_input": false,
+        "configured_security": "plaintext",
+        "local_close": true,
+        "node_tools_removed_from_path": true
+      }
+    ]
+  },
+  "standalone_browser_linux": [
+    {
+      "engine": "standalone_webkitgtk",
+      "local_saved": true,
+      "tn3270_aid_and_mask": true,
+      "vt_keys_paste_resize": true,
+      "both_disconnects": true
+    }
+  ],
+  "node_tools_removed_from_build_path": {
+    "linux": true,
+    "windows": true
+  },
+  "anonymous_prompts_classifier_mutation_detected": true
+}

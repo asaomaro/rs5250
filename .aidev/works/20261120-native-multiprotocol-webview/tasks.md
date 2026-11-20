@@ -34,7 +34,7 @@
       対象: `web/assets/{terminal,terminal-screen}.js` の `display`、入力と接続先一覧、連動するページとCSS / 根拠: research A4
       依存: T4
       AC: AC1, AC2, AC3, AC4, AC5
-- [ ] T6: 固定対向とLinux・WindowsのネイティブWebViewを同じ証拠に結ぶ。匿名の実機プローブ、Nodeなしの起動試験、公開利用資料、検証結果の記録先を整える。
+- [x] T6: 固定対向とLinux・WindowsのネイティブWebViewを同じ証拠に結ぶ。匿名の実機プローブ、Nodeなしの起動試験、公開利用資料、検証結果の記録先を整える。
       対象: `scripts/terminal-webview-smoke.py` と、ネイティブ実機の `crates/{tn3270,vt}/examples`、`docs/reference/native-application-authority.md` / 根拠: research A5・F7
       依存: T5
       AC: AC1, AC2, AC3, AC4, AC5, AC6
@@ -48,3 +48,5 @@ T3の検証はLinux 74件、Windows 72件合格、Linux Clippy合格。切断前
 T4の検証はLinux 285件、Windows 283件合格、Linux Clippy合格。固定対向で3270の代替寸法と隠蔽、AID、VTの入力版、NAWSと最大寸法、3種の混在所有者枠、TLS信頼元・ホスト名、固定の障害分類を照合した。
 
 T5の検証は実WebKitGTKと実WebView2で各1組。保存一覧からTN3270とVTを開き、物理／WebViewのキー経由でTN3270のAID、およびVTの連続文字とF2の順序を対向で確認した。Linuxで既存TN5250の標準・拡張を各2回再確認した。起動した製品からNode.jsツールを除去した。
+
+T6の検証は両OSで管理者・一般利用者のWebViewを各2組、匿名初期画面を各プロトコル2回。WebViewで変更前後のキャンバス幅・高さとNAWSを照合した。独立したLinuxのWebKitGTKブラウザーからも単体HTTPの保存先を操作した。

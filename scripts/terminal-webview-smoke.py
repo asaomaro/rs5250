@@ -48,19 +48,24 @@ def host_write(peer, body):
     peer.sendall(record.replace(b'\xff', b'\xff\xff') + b'\xff\xef')
 
 
-def host_read(peer):
+def telnet_record(peer):
     record = bytearray()
     while len(record) < 65536:
         byte = read_exact(peer, 1)
         if byte == b'\xff':
             mark = read_exact(peer, 1)
             if mark == b'\xef':
-                assert int.from_bytes(record[:2], 'big') == len(record)
-                assert record[2:4] == b'\x12\xa0'
-                return bytes(record[10:])
+                return bytes(record)
             assert mark == b'\xff'
         record.extend(byte)
     raise AssertionError('unexpectedly large host reply')
+
+
+def host_read(peer):
+    record = telnet_record(peer)
+    assert int.from_bytes(record[:2], 'big') == len(record)
+    assert record[2:4] == b'\x12\xa0'
+    return record[10:]
 
 
 def host(listener, events, profile, restored, saved=False):
@@ -486,7 +491,7 @@ class WebView2:
           const canvas = document.getElementById('terminal-screen');
           const ctx = canvas.getContext('2d');
           return canvas.getBoundingClientRect().height > 450 &&
-            ctx.getImageData(0, 30, 1, 1).data[0] === 11;
+            ctx.getImageData(0, Math.floor(30 * canvas.height / parseFloat(canvas.style.height)), 1, 1).data[0] === 11;
         })()""")
 
     def screen_ready(self, label):
@@ -630,7 +635,7 @@ def display_server(binary):
 SYNTHETIC_PASSWORD = 'testauthoritysample'
 
 
-def configure_accounts(origin, port):
+def configure_accounts(origin, port, multiprotocol=False):
     def api(method, path, value=None, cookie=None):
         headers = {'Origin': origin.rstrip('/')}
         if value is not None:
@@ -653,6 +658,13 @@ def configure_accounts(origin, port):
             }}],
             'sessions': [{'id': 'fixture', 'label': label, 'system': 'fixture', 'kind': 'display', 'ccsid': 37}],
         }
+        if multiprotocol:
+            configuration['sessions'] = [
+                {'id':'mainframe', 'label':label+' 3270', 'system':'fixture', 'kind':'tn3270',
+                 'display_options':{'protocol':'tn3270', 'model':5}},
+                {'id':'shell', 'label':label+' VT', 'system':'fixture', 'kind':'vt',
+                 'display_options':{'protocol':'vt', 'rows':25, 'columns':81}},
+            ]
         api('PUT', route, {'configuration': configuration, 'version': current['version']}, administrator)
 
 
@@ -698,7 +710,171 @@ def verify_accounts(browser, child, origin, port, host_events, desktop_events, w
         ui_role(child, desktop_events, 'guest', 0)
 
 
-def check(binary, web, profile, display_name, scrollbars, account_binary=None):
+def multiprotocol_host(listener, events, protocol):
+    try:
+        with listener.accept()[0] as peer:
+            peer.settimeout(LIMIT)
+            if protocol == 'tn3270':
+                peer.sendall(bytes.fromhex('fffd19fffb19fffd00fffb00'))
+                assert read_exact(peer, 12) == bytes.fromhex('fffb19fffd19fffb00fffd00')
+                setup = bytes.fromhex('7ec21de0c1c2c311404a1dc0131140501dcc')
+                setup += 'HIDDEN'.encode('cp037') + bytes.fromhex('11405e1de0')
+                peer.sendall(setup + b'\xff\xef')
+                events.put('3270 ready')
+                aid = telnet_record(peer)
+                assert aid[0] == 0x7d
+                assert bytes.fromhex('11404bd8') in aid
+                assert bytes.fromhex('1140d1e9') in aid
+            else:
+                peer.sendall(bytes.fromhex('fffd1f'))
+                assert read_exact(peer, 12) == bytes.fromhex('fffb1ffffa1f00510019fff0')
+                peer.sendall(b'\x1b[48;2;20;44;69mVT OK\x1b[0m\x1b[?2004h')
+                events.put('vt ready')
+                assert read_exact(peer, 5) == b'hi\x1bOQ'
+                events.put('vt typed')
+                assert read_exact(peer, 17) == b'\x1b[200~PASTE\x1b[201~'
+                events.put('vt pasted')
+                assert read_exact(peer, 9) == bytes.fromhex('fffa1f0052001afff0')
+            events.put('reply')
+            assert peer.recv(1) == b'', 'the saved native socket stayed open'
+            events.put('closed')
+    except Exception as error:
+        events.put(error)
+
+
+def choose_saved(browser, index, windows):
+    if windows:
+        eventually(lambda: browser.evaluate("!document.getElementById('terminal-open-saved').disabled"))
+        browser.evaluate(f"document.getElementById('terminal-selection').selectedIndex={index}")
+        browser.click_rect('#terminal-open-saved')
+    else:
+        browser.key('Home')
+        for _ in range(index):
+            browser.key('Down')
+        browser.open_saved(False)
+
+
+@contextmanager
+def paste_native(browser, windows, display_name):
+    if windows:
+        browser.evaluate("""(() => {
+          const data = new DataTransfer();
+          data.setData('text/plain', 'PASTE');
+          document.getElementById('terminal-input').dispatchEvent(
+            new ClipboardEvent('paste', {clipboardData: data, bubbles: true, cancelable: true}));
+        })()""")
+        yield
+        return
+    tool = shutil.which('xclip')
+    assert tool, 'xclip is required for the isolated X11 clipboard'
+    env = {**os.environ, 'DISPLAY': display_name}
+    owner = subprocess.Popen([tool, '-quiet', '-selection', 'clipboard', '-i'], env=env,
+                             stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        owner.stdin.write(b'PASTE')
+        owner.stdin.close()
+        def ready():
+            if owner.poll() is not None:
+                raise AssertionError('the X11 clipboard owner exited')
+            status = subprocess.run([tool, '-selection', 'clipboard', '-o'], env=env,
+                                    capture_output=True, timeout=2)
+            return status.returncode == 0 and status.stdout == b'PASTE'
+        eventually(ready)
+        browser.key('v', 'Control_L')
+        yield
+    finally:
+        if owner.poll() is None:
+            owner.terminate()
+            owner.wait(timeout=3)
+
+
+def resize_vt(browser, windows):
+    if windows:
+        for field, value in [('rows', '26'), ('columns', '82')]:
+            browser.click_rect('#terminal-' + field)
+            browser.key('a', 'KeyA', 65, 2)
+            browser.enter(value)
+        browser.click_rect('#terminal-resize button')
+    else:
+        browser.key('F6', 'Control_L')
+        browser.key('Tab')  # focus button
+        browser.key('Tab')  # rows
+        browser.key('a', 'Control_L')
+        browser.enter('26')
+        browser.key('Tab')  # columns
+        browser.key('a', 'Control_L')
+        browser.enter('82')
+        browser.key('Tab')  # apply button
+        browser.key('Return')
+
+
+def expect_vt_size(events, width, height):
+    def check():
+        while not events.empty():
+            sample = events.get_nowait()
+            if sample.get('event') == 'vt-size' and (sample['width'], sample['height']) == (width, height):
+                return True
+        return False
+    eventually(check)
+
+
+def verify_multiprotocol(browser, child, origin, port, host_events, desktop_events, windows, display_name):
+    configure_accounts(origin, port, multiprotocol=True)
+    ui_role(child, desktop_events, 'guest', 0)
+    for role, username, first, choices in [
+        ('administrator', 'testadmin', 2, 4),
+        ('user', 'testuser', 0, 2),
+    ]:
+        browser.sign_in(username, SYNTHETIC_PASSWORD)
+        ui_role(child, desktop_events, role, choices)
+        choose_saved(browser, first, windows)
+        event(host_events, '3270 ready')
+        eventually(lambda: browser.screen_ready(' ABC'))
+        if windows:
+            assert browser.evaluate("document.getElementById('terminal-screen').style.width === '1320px'")
+            assert browser.masked()
+            browser.composition_mask()
+        else:
+            left, top = browser.stable_canvas()
+            assert browser.pixels(left + 171, top + 1, 53, 14) == {0x0b151d}
+        browser.enter('Q')
+        if windows:
+            browser.key('Tab', 'Tab', 9)
+        else:
+            browser.key('Tab')
+        browser.enter('Z')
+        if windows:
+            browser.key('Enter', 'Enter', 13)
+        else:
+            browser.key('Return')
+        event(host_events, 'reply')
+        browser.disconnect()
+        event(host_events, 'closed')
+        choose_saved(browser, first + 1, windows)
+        event(host_events, 'vt ready')
+        eventually(lambda: browser.screen_ready('VT OK'))
+        assert browser.has_color((45, 0), 0x142c45)
+        expect_vt_size(desktop_events, 810, 500)
+        browser.enter('hi')
+        if windows:
+            browser.key('F2', 'F2', 113)
+        else:
+            browser.key('F2')
+        event(host_events, 'vt typed')
+        with paste_native(browser, windows, display_name):
+            event(host_events, 'vt pasted')
+        resize_vt(browser, windows)
+        event(host_events, 'reply')
+        expect_vt_size(desktop_events, 820, 520)
+        if not windows:
+            # The apply button retains focus. Return focus to the terminal before logout.
+            browser.mouse([(75, 40)])
+        browser.log_out()
+        event(host_events, 'closed')
+        ui_role(child, desktop_events, 'guest', 0)
+
+
+def check(binary, web, profile, display_name, scrollbars, account_binary=None, multiprotocol=False):
     env = {key: value for key, value in os.environ.items() if
            not any(word in key.upper() for word in ('TS5250_STATE_KEY', 'AS400', 'PUB400', 'SECRET'))}
     windows = sys.platform == 'win32'
@@ -733,6 +909,10 @@ def check(binary, web, profile, display_name, scrollbars, account_binary=None):
             host_events = queue.Queue()
             restored = threading.Event() if scrollbars else None
             def host_cases():
+                if multiprotocol:
+                    for protocol in ('tn3270', 'vt') * 2:
+                        multiprotocol_host(listener, host_events, protocol)
+                    return
                 for _ in range(2 if account_binary else 1):
                     host(listener, host_events, profile, restored, bool(account_binary))
             threading.Thread(target=host_cases, daemon=True).start()
@@ -745,6 +925,14 @@ def check(binary, web, profile, display_name, scrollbars, account_binary=None):
                     threading.Thread(target=consume, args=(child.stdout, desktop_events), daemon=True).start()
                     origin = wait_desktop(child, desktop_events)
                     browser = WebView2(debug_port, origin) if windows else X11(display_name, child.pid)
+                    if multiprotocol:
+                        verify_multiprotocol(browser, child, origin, listener.getsockname()[1], host_events,
+                                             desktop_events, windows, display_name)
+                        return {'engine': 'webview2' if windows else 'webkitgtk',
+                                'node_tools_removed_from_path': True, 'mixed_saved_roles': 2,
+                                'tn3270_aid_and_mask': True, 'vt_ordered_keys': True,
+                                'vt_paste': 'webview_event' if windows else 'x11_clipboard',
+                                'vt_resize_and_active_logout': True, 'composition_mask': windows}
                     if account_binary:
                         verify_accounts(browser, child, origin, listener.getsockname()[1], host_events, desktop_events, windows)
                         return {'profile': profile, 'engine': 'webview2' if windows else 'webkitgtk',
@@ -803,7 +991,10 @@ def main():
     parser.add_argument('--scrollbars', action='store_true', help='exercise the enhanced 80-column pointer and scrollbar path')
     parser.add_argument('--xvfb', default=shutil.which('Xvfb'))
     parser.add_argument('--account-server', type=Path, help='exercise native account sign-in and saved connection selection')
+    parser.add_argument('--multiprotocol', action='store_true', help='exercise native 3270 and VT in both roles')
     args = parser.parse_args()
+    if args.multiprotocol and not args.account_server:
+        parser.error('--multiprotocol requires --account-server')
     if sys.platform.startswith('linux') and not args.xvfb:
         parser.error('specify Xvfb with --xvfb')
     if args.account_server and args.scrollbars:
@@ -814,7 +1005,7 @@ def main():
         for profile in options:
             for _ in range(2):
                 result = check(args.binary.resolve(), args.web_root.resolve(), profile, display_name, args.scrollbars,
-                               args.account_server.resolve() if args.account_server else None)
+                               args.account_server.resolve() if args.account_server else None, args.multiprotocol)
                 print(json.dumps(result), flush=True)
 
 

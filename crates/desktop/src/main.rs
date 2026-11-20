@@ -84,6 +84,23 @@ const DOM_PROBE: &str = r#"(() => {
       document.title='TS5250_PROBE:'+JSON.stringify({event:'authority-ui',role,choices:choices.options.length,origin:location.origin});
     },50);
   };
+  const observeSize=() => {
+    let previous='';
+    setInterval(() => {
+      const panel=document.getElementById('terminal-view');
+      const canvas=document.getElementById('terminal-screen');
+      if(panel.hidden || panel.dataset.protocol!=='vt' || !canvas.width || !canvas.height) {
+        previous='';
+        return;
+      }
+      const {width,height}=canvas.getBoundingClientRect();
+      if(!Number.isInteger(width) || !Number.isInteger(height) || width<=0 || height<=0) return;
+      const geometry=width+'x'+height;
+      if(geometry===previous) return;
+      previous=geometry;
+      document.title='TS5250_PROBE:'+JSON.stringify({event:'vt-size',width,height,origin:location.origin});
+    },50);
+  };
   const probe=async () => {
     const root=document.getElementById('foundation');
     const status=document.getElementById('foundation-status');
@@ -104,6 +121,7 @@ const DOM_PROBE: &str = r#"(() => {
            Object.keys(health).length!==1 || health.status!=='ok') throw new Error('health');
         document.title='TS5250_PROBE:'+JSON.stringify({event:'webview-ready',foundation:true,health:true,noticeVisible:true,terminalAvailable:true,origin:location.origin});
         if(root.dataset.access==='accounts') observeAccess();
+        observeSize();
         return;
       } catch {} finally {clearTimeout(timeout);}
     }
@@ -283,6 +301,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                                     && value["choices"].as_u64().is_some_and(|count| count<=2048)
                                     && expected.as_ref().is_some_and(|url| value["origin"]==url.origin().ascii_serialization()) {
                                     println!("{}",serde_json::json!({"event":"authority-ui","role":value["role"],"choices":value["choices"]}));
+                                } else if event==Some("vt-size")
+                                    && ["width","height"].into_iter().all(|key| value[key].as_u64().is_some_and(|size| (1..=8192).contains(&size)))
+                                    && expected.as_ref().is_some_and(|url| value["origin"]==url.origin().ascii_serialization()) {
+                                    println!("{}",serde_json::json!({"event":"vt-size","width":value["width"],"height":value["height"]}));
                                 } else if matches!(event,Some("status-visible"|"webview-timeout")) {
                                     println!("{}",serde_json::json!({"event":event.unwrap()}));
                                 }

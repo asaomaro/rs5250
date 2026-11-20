@@ -1,6 +1,6 @@
 # ネイティブサーバーの認証と設定
 
-Rust サーバーと Tauri デスクトップは同じ設定を使います。既定では `127.0.0.1` で単一利用者として動作し、5250 端末へホストを直接指定できます。`--accounts` を指定すると、サインイン後に自分に許可された保存済み接続先を選択できます。
+Rust サーバーと Tauri デスクトップは同じ設定を使います。既定では `127.0.0.1` で単一利用者として動作し、5250端末へホストを直接指定できます。保存済み接続先では5250端末、TN3270、VTを選べます。`--accounts` を指定すると、サインイン後に自分に許可された保存済み接続先を選択できます。
 
 ## 起動
 
@@ -48,7 +48,7 @@ $state = Join-Path $env:LOCALAPPDATA 'ts5250-state'
 | 共有設定、他の利用者の設定 | `/api/settings?scope=shared` と `/api/settings?owner=<id>` | 共有はローカルまたは管理者、他者の設定は管理者 |
 | ホスト資格情報の設定と有無の確認 | `/api/settings/credentials/<system>` の `GET`、`PUT`、`DELETE` | ローカル、管理者 |
 | プリンターポリシーの設定と参照 | `/api/settings/printer-policy/<session>` の `GET`、`PUT`、`DELETE` | ローカル、管理者 |
-| 保存済みの 5250 端末への接続と一覧 | `/api/terminals` の `GET` と `POST` | ローカル、許可された利用者 |
+| 保存済み端末への接続と一覧 | `/api/terminals` の `GET` と `POST` | ローカル、許可された利用者 |
 | 端末の表示、入力、切断 | `GET /api/terminals/<handle>`、`POST /api/terminals/<handle>/input`、`DELETE /api/terminals/<handle>` | 作成した利用者、管理者。作成元の資格情報が有効な接続 |
 | アカウントの参照と変更、Bearer の発行・失効 | `/api/accounts` と `/<id>`、`/<id>/role`、`/<id>/password`、`/<id>/bearer` | 管理者 |
 
@@ -68,25 +68,54 @@ $state = Join-Path $env:LOCALAPPDATA 'ts5250-state'
 
 認証付きの待受けはローカルに限定しています。Cookie の名前には待受けポートが入り、同じ実装を複数起動しても名前の衝突を避けられます。ブラウザーは同じホスト名の別ポートにも Cookie を送るため、運用の信頼境界は同じローカル環境です。 [RFC 6265 §8.5](https://www.rfc-editor.org/rfc/rfc6265.html#section-8.5)
 
-保存済み接続の初期対象は 5250 ディスプレイです。デスクトップの設定選択は個人設定と許可された共有設定を表示します。
+## 保存する端末設定
+
+ブラウザーとデスクトップの接続先一覧に、個人設定と許可された共有設定が表示されます。システムごとにホスト、ポート、平文またはTLSを指定します。
+
+| `sessions[].kind` | 端末 | `display_options` |
+| --- | --- | --- |
+| `display` | 5250端末 | 省略。CCSIDと装置名の設定を利用 |
+| `tn3270` | TN3270 | `protocol: "tn3270"`、モデル `2`〜`5`、`host_profile: "generic"` または `"ibm_i"` |
+| `vt` | VT | `protocol: "vt"`、`rows`、`columns`、`encoding: "utf8"`、`"shift_jis"` または `"euc_jp"`、`host_profile: "generic"` または `"ibm_i"` |
+
+TN3270の既定はモデル2、CCSID 37です。入力欄はTabとShift+Tabで移動し、EnterとF1〜F24でAIDを送信します。VTの既定は24行80列、UTF-8です。VT画面の行・列を入力して適用すると、接続先がウィンドウサイズ通知を受諾している場合に新しい寸法を送ります。VTのIBM iプロファイルではCCSIDと装置名をTelnet環境に使い、入力の送信間隔を20ミリ秒にします。
+
+入力APIは画面の `view.version` と操作を送ります。VTの文字、キー、貼り付けは `view.input_version` を使用します。この版は通常の画面更新で保持され、入力方法や端末寸法の変更で失効します。位置に依存する操作とVTの寸法変更には画面版を使用します。結果の `aid` が `flushed` の場合はローカルの送信が完了しています。`unknown` の場合はホストの状態を確認してから次の操作を判断してください。
+
+保存端末は全体で32接続、利用者ごとに4接続を同時に利用できます。各端末で同時に実行できる入力は1件です。利用中の枠が埋まると `BUSY` を返します。
 
 ## 固定対向での確認
 
 Rust のネイティブビルドを行い、単体サーバーの起動・再起動・設定保存と、WebView から行うサインイン・端末入力・ログアウトを確認します。試験は一時ディレクトリの合成資格情報とループバックの固定対向を使います。
 
-Linux では Xvfb と WebKitGTK を利用します。
+LinuxではXvfbとWebKitGTKを利用します。VTのクリップボード試験には、隔離したX11画面で `xclip` を使用します。
 
 ```bash
 cargo build --locked -p ts5250-server -p ts5250-desktop
 python3 -I scripts/native-authority-smoke.py
 python3 scripts/terminal-webview-smoke.py --binary target/debug/ts5250-desktop \
   --account-server target/debug/ts5250-server
+python3 scripts/terminal-webview-smoke.py --binary target/debug/ts5250-desktop \
+  --account-server target/debug/ts5250-server --multiprotocol
 ```
 
-Windows では x64 MSVC の開発環境、WebView2 と Python の `websocket-client` を利用します。
+Windowsではx64 MSVCの開発環境、WebView2、Pythonの `websocket-client` を使います。貼り付けはWebView2内の合成イベントで検証します。WindowsのOSクリップボードと日本語IMEの実操作は未確認です。
 
 ```powershell
 cargo build --locked -p ts5250-server -p ts5250-desktop
 python -I scripts/native-authority-smoke.py --binary .\target\debug\ts5250-server.exe
 python scripts/terminal-webview-smoke.py --binary .\target\debug\ts5250-desktop.exe --account-server .\target\debug\ts5250-server.exe
+python scripts/terminal-webview-smoke.py --binary .\target\debug\ts5250-desktop.exe --account-server .\target\debug\ts5250-server.exe --multiprotocol
+```
+
+## 匿名初期画面の実機確認
+
+確認を許可された接続先を起動環境の `PUB400_HOST` に設定します。プローブは一時的なローカル設定からポート23へ平文で接続し、TN3270とVTの匿名の初期画面を各2回確認して切断します。ユーザー名、パスワード、操作キーは送信しません。一時設定は実行後に破棄し、標準出力は条件の成否とOS、プロトコル、試行番号だけを返します。
+
+```bash
+python3 -I scripts/native-multiprotocol-live.py --binary target/debug/ts5250-server
+```
+
+```powershell
+python -I scripts/native-multiprotocol-live.py --binary .\target\debug\ts5250-server.exe
 ```

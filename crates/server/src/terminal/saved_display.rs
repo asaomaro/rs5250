@@ -148,6 +148,7 @@ const ITALIC: u16 = 1 << 5;
 const STRIKE: u16 = 1 << 6;
 const PROTECTED: u16 = 1 << 7;
 const HIDDEN: u16 = 1 << 8;
+const FIELD: u16 = 1 << 9;
 
 impl Frame {
     pub(super) fn from_3270(view: View3270) -> Self {
@@ -180,6 +181,11 @@ impl Frame {
                     }
                     | if cell.kind == CellKind::Hidden {
                         HIDDEN
+                    } else {
+                        0
+                    }
+                    | if cell.kind == CellKind::Field {
+                        FIELD
                     } else {
                         0
                     };
