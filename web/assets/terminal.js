@@ -1,4 +1,4 @@
-import {draw, point, scrollbarAt} from './terminal-screen.js';
+import {draw, drawSaved, hasBlink, point, scrollbarAt} from './terminal-screen.js';
 import {applicationRequest, observeAccess, refreshAccess} from './app.js';
 
 const element = id => document.getElementById(`terminal-${id}`);
@@ -15,20 +15,34 @@ const text = element('text');
 const ack = element('ack');
 const status = element('status');
 const indicators = element('indicators');
+const dimensions = element('resize');
+const rows = element('rows');
+const columns = element('columns');
 const storageKey = 'ts5250.connection';
+const protocols = {
+  display: '5250端末',
+  tn3270: 'TN3270',
+  vt: 'VT',
+};
 const messages = {
   connecting: '接続しています',
   negotiating: '端末を準備しています',
   connected: '接続しました',
   disconnected: '切断しました',
   failed: '接続できませんでした',
-  busy: '別の5250端末が接続中です',
+  busy: '端末の操作枠が使用中です',
   refused: '操作を受け付けられませんでした',
   stale: '画面が更新されました 操作をやり直してください',
   unknown: '操作の結果を確認できませんでした',
   aidUnknown: 'AIDが届いたか確認できません ホストの状態を確認してください',
   aidUnsent: 'AIDは送信されていません',
   aidFlushed: 'AIDを送信しました 画面更新を確認できません',
+  inputUnknown: '入力が届いたか確認できません ホストの状態を確認してください',
+  tls: 'ホストのTLSを確認できませんでした',
+  negotiation: '端末の交渉を完了できませんでした',
+  protocol: 'ホストの応答を処理できませんでした',
+  communication: 'ホストとの通信を継続できませんでした',
+  sizeLimit: '行数と列数の積を65,536以下にしてください',
   textLimit: '一度に入力できる文字は64文字までです',
   choicesFailed: '保存した接続先を確認できませんでした',
   noChoices: '保存した接続先がありません',
@@ -38,6 +52,10 @@ const keys = new Map(Object.entries({
   Home: 'home', End: 'end', Insert: 'insert', Backspace: 'backspace', Delete: 'delete',
   Escape: 'reset',
 }));
+const vtKeys = new Map([
+  ...keys, ['Escape', 'escape'], ['Tab', 'tab'], ['Enter', 'enter'],
+  ['PageUp', 'page_up'], ['PageDown', 'page_down'],
+]);
 
 let handle = null;
 let transport = null;
@@ -45,6 +63,8 @@ let access = null;
 let accessRevision = 0;
 const saved = new Map();
 let view = null;
+let protocol = 'tn5250';
+let deliveryWarning = null;
 let etag = null;
 // Only a host publication, connection change, or an uncertain/AID operation breaks the local input chain.
 let epoch = 0;
@@ -80,13 +100,9 @@ function storage(value) {
   return null;
 }
 
-function remember(value, kind = transport) {
-  handle = value;
-  transport = value ? kind : null;
+function clearPresentation() {
   view = null;
-  etag = null;
-  epoch++;
-  requestNumber++;
+  protocol = 'tn5250';
   cancelPointer();
   composition = null;
   compositionNumber++;
@@ -95,19 +111,33 @@ function remember(value, kind = transport) {
   input.dataset.composing = 'false';
   input.dataset.masked = 'true';
   panel.hidden = true;
+  dimensions.hidden = true;
+  delete panel.dataset.protocol;
   text.textContent = '';
   indicators.textContent = '';
   canvas.width = canvas.width;
+}
+
+function remember(value, kind = transport) {
+  handle = value;
+  transport = value ? kind : null;
+  etag = null;
+  deliveryWarning = null;
+  epoch++;
+  requestNumber++;
+  clearPresentation();
   if (kind === 'direct') storage(value);
   controls();
 }
 
 function capture() {
-  return view && handle ? {handle, transport, epoch, version: view.version} : null;
+  return view && handle
+    ? {handle, transport, protocol, epoch, version: view.version, inputVersion: view.input_version}
+    : null;
 }
 
 function sameConnection(captured) {
-  return captured?.handle === handle && captured.epoch === epoch && view !== null;
+  return captured?.handle === handle && captured.protocol === protocol && captured.epoch === epoch && view !== null;
 }
 
 function target(kind, active, suffix) {
@@ -160,7 +190,10 @@ function terminalFocus() {
 }
 
 function paint() {
-  if (view) draw(canvas, input, text, view, reducedMotion.matches || blinkVisible);
+  if (view) {
+    const render = protocol === 'tn5250' ? draw : drawSaved;
+    render(canvas, input, text, view, reducedMotion.matches || blinkVisible);
+  }
 }
 
 function display(snapshot, hostUpdate) {
@@ -169,27 +202,40 @@ function display(snapshot, hostUpdate) {
       report(messages.connecting);
       return;
     case 'failed':
-    case 'closed':
+    case 'closed': {
+      const message = snapshot.state === 'failed' ? (messages[snapshot.reason] ?? messages.failed) : messages.disconnected;
+      const warning = deliveryWarning;
       remember(null);
-      report(snapshot.state === 'failed' ? messages.failed : messages.disconnected);
+      report(warning ? `${message}　${warning}` : message);
       focusConnection();
       return;
+    }
     case 'open':
       if (!snapshot.view) {
         if (view) {
           epoch++;
-          view = null;
-          panel.hidden = true;
+          clearPresentation();
         }
         report(messages.negotiating);
         return;
       }
-      if (hostUpdate && view?.version !== snapshot.view.version) epoch++;
+      const nextProtocol = snapshot.protocol ?? 'tn5250';
+      if (view && (nextProtocol !== protocol || (nextProtocol === 'vt'
+        ? view.input_version !== snapshot.view.input_version
+        : hostUpdate && view.version !== snapshot.view.version))) epoch++;
       const entering = panel.hidden;
+      const resized = view?.rows !== snapshot.view.rows || view?.cols !== snapshot.view.cols;
+      protocol = nextProtocol;
       view = snapshot.view;
+      panel.dataset.protocol = protocol;
+      dimensions.hidden = protocol !== 'vt';
+      if (!dimensions.hidden && resized) {
+        rows.value = view.rows;
+        columns.value = view.cols;
+      }
       input.dataset.masked = String(view.input_masked || composition?.masked === true);
       panel.hidden = false;
-      ack.hidden = !view.error_message;
+      ack.hidden = protocol !== 'tn5250' || !view.error_message;
       const active = [
         view.locked && '入力待機中', view.insert && '挿入', view.sysreq && 'システム要求',
         view.error_message && 'エラー表示中', view.message_waiting && 'メッセージあり',
@@ -216,8 +262,7 @@ async function refresh() {
     if (permissionLost(result, kind)) {
       accessRevoked();
     } else if (result.status === 404) {
-      remember(null);
-      report(messages.disconnected);
+      display({state: 'closed'}, true);
     } else if (result.ok) {
       etag = result.etag;
       display(result.value, true);
@@ -230,32 +275,38 @@ async function refresh() {
 }
 
 async function apply(action, captured, exact = false) {
-  if (!sameConnection(captured) || (exact && captured.version !== view.version)) return null;
-  const result = await request('POST', captured.transport, captured.handle, '/input', {version: view.version, action});
+  if (!sameConnection(captured)) return null;
+  const stream = captured.protocol === 'vt' && action.type !== 'resize';
+  if (stream ? captured.inputVersion !== view.input_version : exact && captured.version !== view.version) return null;
+  const version = stream ? captured.inputVersion : view.version;
+  const result = await request('POST', captured.transport, captured.handle, '/input', {version, action});
   if (handle !== captured.handle || close.disabled) return null;
   if (permissionLost(result, captured.transport)) {
     accessRevoked();
     return null;
   }
-  if (!result.ok || result.value.outcome !== 'accepted' || result.value.aid !== 'none') {
+  if (!result.ok || result.value.outcome !== 'accepted' || (!stream && result.value.aid !== 'none')) {
     epoch++;
   }
   etag = null;
   if (!result.ok) {
-    report(result.value.error === 'STALE_DISPLAY' ? messages.stale : messages.refused);
+    report(result.value.error === 'STALE_DISPLAY' ? messages.stale
+      : result.value.error === 'BUSY' ? messages.busy : messages.refused);
     return null;
   }
   if (result.value.next) display(result.value.next, false);
-  else epoch++;
+  else if (!stream) epoch++;
   if (result.value.outcome !== 'accepted') {
     const {aid, outcome} = result.value;
-    if (aid === 'unknown') report(messages.aidUnknown);
-    else if (aid === 'flushed') report(messages.aidFlushed);
+    if (aid === 'unknown') {
+      deliveryWarning = stream || action.type === 'resize' ? messages.inputUnknown : messages.aidUnknown;
+      report(deliveryWarning);
+    } else if (aid === 'flushed') report(messages.aidFlushed);
     else if (outcome === 'interrupted' && action.type === 'aid') report(messages.aidUnsent);
     else report(outcome === 'stale' ? messages.stale : messages.refused);
     return null;
   }
-  return result.value.next ? capture() : null;
+  return result.value.next || stream ? capture() : null;
 }
 
 /** A queued key may advance only along successful local receipts, never across a newer host view. */
@@ -295,7 +346,7 @@ function act(action, captured = capture(), exact = false) {
 
 function type(textValue, captured, exact) {
   if (!textValue) return;
-  if (Array.from(textValue).length > 64) {
+  if (captured?.protocol !== 'vt' && Array.from(textValue).length > 64) {
     report(messages.textLimit);
     return;
   }
@@ -377,10 +428,20 @@ ack.addEventListener('click', () => {
   terminalFocus();
 });
 
+dimensions.addEventListener('submit', event => {
+  event.preventDefault();
+  if (protocol !== 'vt' || !view) return;
+  if (rows.valueAsNumber * columns.valueAsNumber > 65_536) {
+    report(messages.sizeLimit);
+    return;
+  }
+  void act({type: 'resize', rows: rows.valueAsNumber, columns: columns.valueAsNumber}, capture(), true);
+});
+
 input.addEventListener('compositionstart', () => {
   const source = capture();
   // The typing position can change while a key receipt is still pending.
-  const masked = busy || (view?.input_masked ?? true);
+  const masked = (protocol !== 'vt' && busy) || (view?.input_masked ?? true);
   composition = source ? {...source, masked} : null;
   input.dataset.masked = String(masked);
   compositionNumber++;
@@ -411,6 +472,22 @@ input.addEventListener('input', event => {
   type(typed, capture(), false);
 });
 
+input.addEventListener('paste', event => {
+  if (protocol !== 'vt' || !view) return;
+  event.preventDefault();
+  const pasted = event.clipboardData?.getData('text/plain');
+  if (pasted) void act({type: 'paste', text: pasted});
+});
+
+function vtKey(event) {
+  const key = event.key;
+  if (event.ctrlKey && key.toLowerCase() === 'v') return null;
+  const named = vtKeys.get(key);
+  if (named) return named;
+  if (/^F([1-9]|1[0-9]|20)$/.test(key)) return key;
+  return event.ctrlKey && /^[a-zA-Z@\[\\\]\^_? ]$/.test(key) ? key : null;
+}
+
 input.addEventListener('keydown', event => {
   if (event.isComposing || input.dataset.composing === 'true' || finishing || event.keyCode === 229) return;
   if (event.ctrlKey && event.key === 'F6') {
@@ -418,11 +495,23 @@ input.addEventListener('keydown', event => {
     focusConnection();
     return;
   }
-  if (event.ctrlKey || event.altKey || event.metaKey || !view) return;
+  if (event.metaKey || !view) return;
+  if (protocol === 'vt') {
+    const key = vtKey(event);
+    if (key !== null) {
+      event.preventDefault();
+      void act({type: 'key', key, modifiers: {
+        shift: event.shiftKey, alt: event.altKey, control: event.ctrlKey,
+      }});
+    }
+    return;
+  }
+  if (event.ctrlKey || event.altKey) return;
   let operation;
   if (event.key === 'Tab') operation = {type: 'key', key: event.shiftKey ? 'back_tab' : 'tab'};
-  else if (keys.has(event.key)) operation = {type: 'key', key: keys.get(event.key)};
-  else if (event.key === 'Enter' || event.key === 'PageUp' || event.key === 'PageDown') {
+  else if (keys.has(event.key) && (protocol === 'tn5250' || !['End', 'Escape'].includes(event.key))) {
+    operation = {type: 'key', key: keys.get(event.key)};
+  } else if (event.key === 'Enter' || (protocol === 'tn5250' && ['PageUp', 'PageDown'].includes(event.key))) {
     operation = {type: 'aid', key: event.key};
   } else if (/^F([1-9]|1[0-9]|2[0-4])$/.test(event.key)) {
     const n = Number(event.key.slice(1));
@@ -447,6 +536,12 @@ canvas.addEventListener('pointerdown', event => {
   if (!location) return;
   event.preventDefault();
   terminalFocus();
+  if (protocol !== 'tn5250') {
+    if (protocol === 'tn3270' && event.button === 0) {
+      void act({type: 'cursor', ...location}, capture(), true);
+    }
+    return;
+  }
   const captured = capture();
   const button = buttons[event.button];
   const held = {pointerId: event.pointerId, button, moved: false, released: false,
@@ -507,7 +602,7 @@ canvas.addEventListener('auxclick', release);
 canvas.addEventListener('contextmenu', event => event.preventDefault());
 canvas.addEventListener('pointercancel', cancelPointer);
 canvas.addEventListener('wheel', event => {
-  if (!view) return;
+  if (!view || protocol !== 'tn5250') return;
   const location = point(canvas, view, event);
   const entry = location && scrollbarAt(view, location);
   if (!entry || event.deltaY === 0) return;
@@ -540,12 +635,14 @@ async function loadSaved(value, revision) {
     if (responses.some(result => !result.ok)) throw new Error('settings');
     for (const [index, scope] of scopes.entries()) {
       for (const item of responses[index].value.configuration.sessions) {
-        if (item.kind !== 'display') continue;
+        const name = protocols[item.kind];
+        if (!name) continue;
         const key = scope + ':' + item.id;
         saved.set(key, {session: item.id, selection: {scope}});
         const option = document.createElement('option');
         option.value = key;
-        option.textContent = scopes.length > 1 ? item.label + (scope === 'shared' ? '（共有）' : '（個人）') : item.label;
+        const visibility = scopes.length > 1 ? (scope === 'shared' ? '・共有' : '・個人') : '';
+        option.textContent = `${item.label}（${name}${visibility}）`;
         selection.append(option);
       }
     }
@@ -578,7 +675,7 @@ observeAccess(value => {
 controls();
 setInterval(refresh, 160);
 setInterval(() => {
-  if (!reducedMotion.matches && view?.cells.some(cell => (cell[3] & 4) !== 0)) {
+  if (view && !reducedMotion.matches && hasBlink(view, protocol)) {
     blinkVisible = !blinkVisible;
     paint();
   }

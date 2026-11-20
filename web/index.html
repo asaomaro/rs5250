@@ -23,7 +23,7 @@
       </label>
     </header>
     <section class="panel" aria-labelledby="foundation-heading">
-      <h1 id="foundation-heading">5250端末</h1>
+      <h1 id="foundation-heading">端末接続</h1>
       <p id="foundation-status" role="status" aria-live="polite">サーバーの状態を確認しています</p>
       <p id="foundation-note">接続先を入力して5250端末を開きます</p>
       <form id="account-signin" class="connection-form" aria-label="サインイン" autocomplete="off" hidden>
@@ -67,17 +67,26 @@
       <button id="terminal-close" type="button" hidden>切断</button>
       <p id="terminal-status" role="status" aria-live="polite"></p>
     </section>
-    <section id="terminal-view" aria-label="5250端末画面" hidden>
+    <section id="terminal-view" aria-label="端末画面" hidden>
       <div class="terminal-toolbar">
         <button id="terminal-focus" type="button">端末にフォーカス</button>
         <button id="terminal-ack" type="button" hidden>エラー表示を解除</button>
         <output id="terminal-indicators" aria-live="polite"></output>
+        <form id="terminal-resize" class="terminal-dimensions" aria-label="VT画面の寸法" hidden>
+          <label for="terminal-rows">行
+            <input id="terminal-rows" type="number" min="1" max="256" required>
+          </label>
+          <label for="terminal-columns">列
+            <input id="terminal-columns" type="number" min="1" max="512" required>
+          </label>
+          <button type="submit">適用</button>
+        </form>
       </div>
       <p id="terminal-key-help">Ctrl+F6で接続操作に戻ります</p>
       <div class="terminal-viewport">
         <div id="terminal-surface">
           <canvas id="terminal-screen" aria-hidden="true"></canvas>
-          <textarea id="terminal-input" aria-label="5250端末入力" aria-describedby="terminal-key-help" rows="1"
+          <textarea id="terminal-input" aria-label="端末入力" aria-describedby="terminal-key-help" rows="1"
             autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
         </div>
       </div>

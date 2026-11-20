@@ -3,6 +3,8 @@ const width = 10;
 const height = 20;
 const font = '16px "Cascadia Mono", Consolas, Menlo, "Noto Sans Mono CJK JP", monospace';
 const glyphColors = ['green', 'white', 'red', 'turquoise', 'yellow', 'pink', 'blue'];
+const ansi = ['black', 'red', 'green', 'yellow', 'blue', 'pink', 'turquoise', 'white'];
+const bright = ansi.map(name => `bright-${name}`);
 // DDS GRDATR color codes have a different order from text attributes.
 const strokeColors = ['blue', 'green', 'turquoise', 'red', 'pink', 'yellow', 'white', 'white'];
 
@@ -12,7 +14,7 @@ function origin(at, cols) {
 
 function terminalColors() {
   const css = getComputedStyle(document.documentElement);
-  return Object.fromEntries(['background', 'track', 'control', ...glyphColors].map(name => [
+  return Object.fromEntries(['background', 'track', 'control', ...ansi, ...bright].map(name => [
     name, css.getPropertyValue(`--term-${name}`).trim(),
   ]));
 }
@@ -114,10 +116,9 @@ function drawBars(context, screen, colors) {
   }
 }
 
-export function draw(canvas, input, text, screen, blinkVisible) {
+function surface(canvas, screen, ratio) {
   const source = screen.cols * width;
   const lines = screen.rows * height;
-  const ratio = window.devicePixelRatio || 1;
   canvas.width = Math.round(source * ratio);
   canvas.height = Math.round(lines * ratio);
   canvas.style.width = `${source}px`;
@@ -128,29 +129,92 @@ export function draw(canvas, input, text, screen, blinkVisible) {
   context.font = font;
   context.fillStyle = colors.background;
   context.fillRect(0, 0, source, lines);
+  return {context, colors};
+}
+
+function caret(context, colors, input, screen, position) {
+  const [x, y] = origin(position, screen.cols);
+  if (input.dataset.composing === 'true') return;
+  if (screen.cursor !== null) {
+    context.fillStyle = colors.white;
+    context.globalCompositeOperation = 'difference';
+    context.fillRect(x, y + (screen.insert ? 10 : 17), width, screen.insert ? 10 : 2);
+    context.globalCompositeOperation = 'source-over';
+  }
+  input.style.left = `${x}px`;
+  input.style.top = `${y}px`;
+}
+
+function screenText(element, screen, glyph) {
+  const rows = [];
+  for (let first = 0; first < screen.cells.length; first += screen.cols) {
+    rows.push(screen.cells.slice(first, first + screen.cols).map(glyph).join('').trimEnd());
+  }
+  const accessible = rows.join('\n');
+  if (element.textContent !== accessible) element.textContent = accessible;
+}
+
+export function draw(canvas, input, text, screen, blinkVisible) {
+  const {context, colors} = surface(canvas, screen, window.devicePixelRatio || 1);
   drawContents(context, screen, colors, blinkVisible);
   // DDS strokes and button edges survive physical scrollbar glyph writes in Rust.
   drawBars(context, screen, colors);
   drawChoices(context, screen, colors);
   drawGrid(context, screen, colors);
 
-  const [x, y] = origin(screen.caret_position, screen.cols);
-  if (screen.cursor !== null && input.dataset.composing !== 'true') {
-    context.fillStyle = colors.white;
-    context.globalCompositeOperation = 'difference';
-    context.fillRect(x, y + (screen.insert ? 10 : 17), width, screen.insert ? 10 : 2);
-    context.globalCompositeOperation = 'source-over';
+  caret(context, colors, input, screen, screen.caret_position);
+  screenText(text, screen, ([glyph]) => glyph ?? '');
+}
+
+const levels = [0, 95, 135, 175, 215, 255];
+const style = {reverse: 1, underline: 2, blink: 4, bold: 8, dim: 16, italic: 32, strike: 64, hidden: 256};
+
+export function hasBlink(screen, protocol) {
+  const flags = protocol === 'tn5250' ? 3 : 4;
+  return screen.cells.some(cell => (cell[flags] & style.blink) !== 0);
+}
+
+function ink(color, colors, fallback) {
+  if (Array.isArray(color)) return `rgb(${color.join(',')})`;
+  if (!Number.isInteger(color)) return fallback;
+  if (color < 8) return colors[ansi[color]];
+  if (color < 16) return colors[bright[color - 8]];
+  if (color < 232) {
+    const index = color - 16;
+    return `rgb(${levels[Math.floor(index / 36)]},${levels[Math.floor(index / 6) % 6]},${levels[index % 6]})`;
   }
-  if (input.dataset.composing !== 'true') {
-    input.style.left = `${x}px`;
-    input.style.top = `${y}px`;
+  const grey = 8 + (color - 232) * 10;
+  return `rgb(${grey},${grey},${grey})`;
+}
+
+/** Use the server's shared TN3270/VT style flags and cell geometry. */
+export function drawSaved(canvas, input, text, screen, blinkVisible) {
+  const source = screen.cols * width;
+  const lines = screen.rows * height;
+  // Bound the backing store on high-DPI WebViews at the largest VT dimensions.
+  const ratio = Math.min(window.devicePixelRatio || 1, Math.sqrt(16_000_000 / (source * lines)),
+    8192 / source, 8192 / lines);
+  const {context, colors} = surface(canvas, screen, ratio);
+  for (const [at, [, , fg, bg, flags]] of screen.cells.entries()) {
+    const fill = flags & style.reverse ? ink(fg, colors, colors.white) : ink(bg, colors, colors.background);
+    if (fill === colors.background) continue;
+    const [x, y] = origin(at, screen.cols);
+    context.fillStyle = fill;
+    context.fillRect(x, y, width, height);
   }
-  const rows = [];
-  for (let first = 0; first < screen.cells.length; first += screen.cols) {
-    rows.push(screen.cells.slice(first, first + screen.cols).map(([glyph]) => glyph ?? '').join('').trimEnd());
+  for (const [at, [glyph, span, fg, bg, flags]] of screen.cells.entries()) {
+    if (!span || flags & style.hidden || ((flags & style.blink) && !blinkVisible)) continue;
+    const [x, y] = origin(at, screen.cols);
+    context.fillStyle = flags & style.reverse ? ink(bg, colors, colors.background) : ink(fg, colors, colors.white);
+    context.globalAlpha = flags & style.dim ? .55 : 1;
+    context.font = `${flags & style.italic ? 'italic ' : ''}${flags & style.bold ? 'bold ' : ''}${font}`;
+    if (glyph && glyph !== ' ') context.fillText(glyph, x, y + 15, span * width);
+    if (flags & style.underline) context.fillRect(x, y + height - 2, span * width, 1);
+    if (flags & style.strike) context.fillRect(x, y + 10, span * width, 1);
   }
-  const accessible = rows.join('\n');
-  if (text.textContent !== accessible) text.textContent = accessible;
+  context.globalAlpha = 1;
+  caret(context, colors, input, screen, screen.cursor ?? 0);
+  screenText(text, screen, ([glyph, span]) => span ? glyph ?? ' ' : '');
 }
 
 export function point(canvas, screen, event) {

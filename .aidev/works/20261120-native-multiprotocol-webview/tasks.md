@@ -30,7 +30,7 @@
       対象: `crates/server/src/terminal/registry/runner.rs` の所有ループ、`crates/server/src/terminal/{input,screen,mod}.rs` の変換と公開 / 根拠: research A2〜A4
       依存: T1, T3
       AC: AC1, AC2, AC3, AC4, AC5
-- [ ] T5: 同じ接続ページで保存済み3種を選択して操作できるようにする。端末表示、フォーカス、VT入力列、表示版、入力版、IME、貼り付けと明示的な寸法操作を検証する。
+- [x] T5: 同じ接続ページで保存済み3種を選択して操作できるようにする。端末表示、フォーカス、VT入力列、表示版、入力版、IME、貼り付けと明示的な寸法操作を検証する。
       対象: `web/assets/{terminal,terminal-screen}.js` の `display`、入力と接続先一覧、連動するページとCSS / 根拠: research A4
       依存: T4
       AC: AC1, AC2, AC3, AC4, AC5
@@ -46,3 +46,5 @@ T2の検証はLinux 73件、Windows 71件合格、Linux Clippy合格。ネイテ
 T3の検証はLinux 74件、Windows 72件合格、Linux Clippy合格。切断前に構築した応答を切断後に公開できないことと、本文の複製を含む最終の解放まで枠が保持されることを照合した。
 
 T4の検証はLinux 285件、Windows 283件合格、Linux Clippy合格。固定対向で3270の代替寸法と隠蔽、AID、VTの入力版、NAWSと最大寸法、3種の混在所有者枠、TLS信頼元・ホスト名、固定の障害分類を照合した。
+
+T5の検証は実WebKitGTKと実WebView2で各1組。保存一覧からTN3270とVTを開き、物理／WebViewのキー経由でTN3270のAID、およびVTの連続文字とF2の順序を対向で確認した。Linuxで既存TN5250の標準・拡張を各2回再確認した。起動した製品からNode.jsツールを除去した。

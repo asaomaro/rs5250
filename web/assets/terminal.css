@@ -7,6 +7,15 @@
   --term-yellow: #f1d879;
   --term-pink: #ebb8ee;
   --term-blue: #9fbfff;
+  --term-black: #020509;
+  --term-bright-black: #5f7581;
+  --term-bright-red: #ffb9ba;
+  --term-bright-green: #d1ffda;
+  --term-bright-yellow: #fff0a8;
+  --term-bright-blue: #c7d9ff;
+  --term-bright-pink: #fad9fc;
+  --term-bright-turquoise: #b1fff9;
+  --term-bright-white: #fff;
   --term-track: #233b48;
   --term-control: #80a6bc;
 }
@@ -22,7 +31,7 @@
 .connection-form label { display: grid; gap: 4px; font-size: 13px; }
 #terminal-connect label:first-child { flex: 1 1 11rem; }
 .connection-form input, .connection-form select, .connection-form button, .terminal-toolbar button,
-#account-logout, #terminal-close {
+.terminal-dimensions input, #account-logout, #terminal-close {
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border);
@@ -41,6 +50,10 @@
 #terminal-status, #account-status { min-height: 1.35em; margin: 9px 0 0; font-size: 13px; }
 #terminal-view { margin-top: 12px; }
 .terminal-toolbar { align-items: center; gap: 10px; }
+.terminal-dimensions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.terminal-dimensions[hidden] { display: none; }
+.terminal-dimensions label { display: flex; align-items: center; gap: 4px; font-size: 13px; }
+.terminal-dimensions input { width: 4.7rem; }
 #terminal-indicators, #terminal-key-help { color: var(--muted); font-size: 13px; }
 #terminal-key-help { margin: 6px 0; }
 .terminal-viewport {
