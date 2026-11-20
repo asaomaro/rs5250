@@ -1,0 +1,46 @@
+{
+  "verification_revision": "7724829",
+  "rust_revision": "48a77f4",
+  "cargo": {
+    "linux": {
+      "workspace": 2044,
+      "doc": 71,
+      "nodefree": 72
+    },
+    "windows": {
+      "workspace": 2042,
+      "doc": 71,
+      "nodefree": 70
+    }
+  },
+  "passed": 4370,
+  "failed": 0,
+  "ignored": 0,
+  "clippy_deny_warnings_per_os": true,
+  "standalone_account_probe_per_os": true,
+  "direct_nodefree_test_executables_per_os": 6,
+  "smoke_commands_linux": 17,
+  "legacy_windows_startup_scenarios": 5,
+  "webview": {
+    "linux": {
+      "account_rounds": 2,
+      "active_account_logouts": 4,
+      "standard_local_rounds": 2,
+      "enhanced_local_rounds": 2,
+      "composition_mask": false
+    },
+    "windows": {
+      "account_rounds": 2,
+      "active_account_logouts": 4,
+      "standard_local_rounds": 2,
+      "enhanced_local_rounds": 2,
+      "composition_mask": true
+    }
+  },
+  "linux_graphics_environment": {
+    "LIBGL_ALWAYS_SOFTWARE": "1",
+    "WEBKIT_DISABLE_DMABUF_RENDERER": "1"
+  },
+  "fixed_peers_only": true,
+  "macos_native_run": false
+}
