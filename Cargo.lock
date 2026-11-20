@@ -4376,6 +4376,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ts5250-tn3270"
+version = "0.1.0"
+dependencies = [
+ "zeroize",
+]
+
+[[package]]
 name = "ts5250-tn5250"
 version = "0.1.0"
 dependencies = [

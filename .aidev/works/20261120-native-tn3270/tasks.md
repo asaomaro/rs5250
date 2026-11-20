@@ -6,11 +6,12 @@
 
 ## タスク一覧
 
-- [ ] T1: Rustクレート、有効なモデルと画面アドレス、Telnetの分割語彙を揃える
+- [x] T1: Rustクレート、有効なモデルと画面アドレス、Telnetの分割語彙を揃える
       対象: `Cargo.toml`、`crates/tn3270/src/{lib.rs,geometry.rs,telnet/framing.rs}`、D1・D2・D5、F1・F2・F4。
       依存: なし
       AC: AC1, AC2, AC5, AC6
       検証: ACSのモデルとアドレス、有効画面の境界、標準・代替、12/14ビット、IACの全分割、SB内のIAC、EOR、欠落・上限と秘匿済み表示。既定featureを両OSで実行。
+      結果: Linux／Windowsネイティブの既定構成各7件、失敗・無視0件。LinuxのClippyと独立点検を通過。14ビット解釈の退行注入で1件が失敗。
 
 - [ ] T2: 基本TN3270と基本TN3270Eの合意、環境設定とレコード化を実装する
       対象: `crates/tn3270/src/{terminal.rs,telnet}`、D1・D5、F1〜F3。

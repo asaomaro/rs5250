@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/base", "crates/ebcdic", "crates/scs", "crates/tn5250", "crates/hostserver", "crates/server", "crates/desktop"]
+members = ["crates/base", "crates/ebcdic", "crates/scs", "crates/tn5250", "crates/hostserver", "crates/server", "crates/desktop", "crates/tn3270"]
 default-members = ["crates/server"]
 exclude = ["reference/node-prototype"]
 
