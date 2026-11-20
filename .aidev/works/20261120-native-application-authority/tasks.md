@@ -44,8 +44,9 @@
       検証: 4役割の表示・ログイン・選択・接続・ログアウト。Cookieの送受信とブラウザーストレージ、各OSの実WebViewと物理入力の既存経路。一般利用者の自己端末選択・操作を通し、共有設定編集と他者端末への操作をUIとHTTPで拒否する。
       結果: LinuxとWindowsで認証付き各2反復、ローカル標準・拡張各2反復、両OSのClippyと独立再点検が通過。認証付きは各反復で管理者と一般利用者が入力し、接続中にログアウトした。
 
-- [ ] T7: 両OSの公開入口の固定対向と運用手順を検証する
+- [x] T7: 両OSの公開入口の固定対向と運用手順を検証する
       対象: `crates/server/tests`、`scripts`、`.aidev/config.yml`、`docs/reference/native-application-authority.md`、D1〜D6。
       依存: T6
       AC: AC1, AC2, AC3, AC4, AC5, AC6
       検証: Node.js無しのサーバー・Tauri起動と固定対向、設定とアカウントの保存、失効と送信・公開の全競合、両OSの既存起動、共有レシートの秘匿と後続T13範囲を記録。
+      結果: LinuxとWindows MSVCの実standaloneをNode.js無しで反復起動し、Cookie失効、Bearerと設定の再起動・失効、版の拒否を確認した。運用と検証手順を記録し、独立再点検も通過した。
