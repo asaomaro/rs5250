@@ -44,6 +44,7 @@ pub enum Failure {
     Eof,
     Closed,
     Cancelled,
+    AdmissionDenied,
     SessionConfig(ConfigError),
     Session(Fault),
     Input(InputError),
@@ -135,6 +136,13 @@ pub struct Connection {
     last_user_write: Option<Instant>,
 }
 
+/// Operator input whose preparation has no socket effects.
+pub enum ApplicationInput<'a> {
+    Key { key: Key, modifiers: Modifiers },
+    Text { text: &'a str, alt: bool },
+    Paste(&'a str),
+}
+
 impl Connection {
     /// Establish TCP or verified TLS within one deadline. Telnet is advanced
     /// by polling and does not hold startup open on a quiet server.
@@ -205,14 +213,20 @@ impl Connection {
         )
     }
 
+    pub fn window_size_negotiated(&self) -> bool {
+        self.session.telnet().window_size_negotiated()
+    }
+
     pub async fn send_key(
         &mut self,
         key: Key,
         modifiers: Modifiers,
         deadline: Instant,
     ) -> Result<Sent, ClientError> {
-        self.send(deadline, |session| session.prepare_key(key, modifiers))
-            .await
+        self.send(deadline, None::<fn() -> bool>, |session| {
+            session.prepare_key(key, modifiers)
+        })
+        .await
     }
 
     pub async fn send_text(
@@ -221,13 +235,17 @@ impl Connection {
         alt: bool,
         deadline: Instant,
     ) -> Result<Sent, ClientError> {
-        self.send(deadline, |session| session.prepare_text(text, alt))
-            .await
+        self.send(deadline, None::<fn() -> bool>, |session| {
+            session.prepare_text(text, alt)
+        })
+        .await
     }
 
     pub async fn send_paste(&mut self, text: &str, deadline: Instant) -> Result<Sent, ClientError> {
-        self.send(deadline, |session| session.prepare_paste(text))
-            .await
+        self.send(deadline, None::<fn() -> bool>, |session| {
+            session.prepare_paste(text)
+        })
+        .await
     }
 
     pub async fn send_mouse(
@@ -235,13 +253,33 @@ impl Connection {
         event: MouseEvent,
         deadline: Instant,
     ) -> Result<Sent, ClientError> {
-        self.send(deadline, |session| session.prepare_mouse(event))
-            .await
+        self.send(deadline, None::<fn() -> bool>, |session| {
+            session.prepare_mouse(event)
+        })
+        .await
+    }
+
+    /// Check admission after preparation and pacing, before the first write.
+    /// The caller owns any permit until this operation returns. An input
+    /// whose pacing already exceeds the deadline is refused before it starts.
+    pub async fn send_guarded(
+        &mut self,
+        input: ApplicationInput<'_>,
+        deadline: Instant,
+        admit: impl FnOnce() -> bool,
+    ) -> Result<Sent, ClientError> {
+        self.send(deadline, Some(admit), |session| match input {
+            ApplicationInput::Key { key, modifiers } => session.prepare_key(key, modifiers),
+            ApplicationInput::Text { text, alt } => session.prepare_text(text, alt),
+            ApplicationInput::Paste(text) => session.prepare_paste(text),
+        })
+        .await
     }
 
     async fn send(
         &mut self,
         deadline: Instant,
+        admit: Option<impl FnOnce() -> bool>,
         prepare: impl FnOnce(&Session) -> Result<Prepared, PrepareError>,
     ) -> Result<Sent, ClientError> {
         self.transport.require_open(Phase::Write)?;
@@ -252,7 +290,7 @@ impl Connection {
             PrepareError::Closed => ClientError::local(Phase::Write, Failure::Closed),
             PrepareError::Input(reason) => ClientError::local(Phase::Write, Failure::Input(reason)),
         })?;
-        self.send_prepared(&input, deadline).await?;
+        self.send_prepared(&input, deadline, admit).await?;
         Ok(Sent {
             application_bytes: input.expose().len(),
             replacements: input.replacements,

@@ -349,6 +349,49 @@ fn memory_connection() -> (Connection, DuplexStream) {
 }
 
 #[tokio::test]
+async fn service_yields_before_read_but_finishes_an_inflight_host_reply() {
+    use std::{future::ready, ops::ControlFlow};
+
+    let mut session = Session::new(options(HostProfile::Generic)).unwrap();
+    session.receive(OPTIONS, Instant::now().into_std()).unwrap();
+    let (socket, mut peer) = tokio::io::duplex(64);
+    let mut client = Connection::from_socket(Box::new(socket), session);
+    frame(&mut peer, QUERY).await;
+    let reply_timeout = Duration::from_secs(1);
+    assert_eq!(
+        client
+            .service_or(ready(5), Duration::MAX)
+            .await
+            .unwrap_err()
+            .error,
+        ClientError::invalid()
+    );
+    assert_eq!(
+        client.service_or(ready(5), reply_timeout).await.unwrap(),
+        ControlFlow::Break(5)
+    );
+
+    let (wake, mut pending) = oneshot::channel();
+    let observe = async {
+        let first = peer.read_u8().await.unwrap();
+        assert_eq!(first, 0x88);
+        wake.send(9).unwrap();
+        assert!(record(&mut peer).await.len() > 64);
+    };
+    let (received, ()) = time::timeout(reply_timeout, async {
+        tokio::join!(client.service_or(&mut pending, reply_timeout), observe)
+    })
+    .await
+    .unwrap();
+    assert!(matches!(received.unwrap(), ControlFlow::Continue(_)));
+    assert_eq!(
+        client.service_or(pending, reply_timeout).await.unwrap(),
+        ControlFlow::Break(Ok(9))
+    );
+    assert_eq!(client.mode(), Mode::Basic3270);
+}
+
+#[tokio::test]
 async fn dropping_an_inflight_partial_write_retires_the_session_without_retry() {
     let (mut connection, mut peer) = memory_connection();
     let mut send = Box::pin(connection.send_aid(Aid::Enter, deadline()));

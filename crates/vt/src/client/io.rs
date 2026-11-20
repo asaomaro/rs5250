@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{convert::Infallible, future::pending, ops::ControlFlow, time::Duration};
 
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -7,7 +7,7 @@ use tokio::{
 use zeroize::Zeroizing;
 
 use crate::{
-    input::Prepared,
+    input::{InputError, Prepared},
     session::{Notice, State},
     telnet::WireBytes,
     trace::{Direction, End, Trace},
@@ -19,6 +19,14 @@ use super::{
 };
 
 const READ_BLOCK: usize = 8192;
+
+enum ReadTiming {
+    Absolute(Instant),
+    Reply {
+        timeout: Duration,
+        fallback: Instant,
+    },
+}
 
 pub(super) struct Transport {
     socket: Option<Socket>,
@@ -106,85 +114,135 @@ impl Connection {
     /// Wait for notices, a final EOF batch, or the deadline. Read timeout
     /// retains a quiet connection. A failed reply returns only prior notices.
     pub async fn poll(&mut self, deadline: Instant) -> Result<Vec<Notice>, ClientFailure> {
-        self.transport.require_open(Phase::Read)?;
-        let mut bytes = Zeroizing::new([0; READ_BLOCK]);
         loop {
-            let socket = self.transport.socket(Phase::Read)?;
-            let count = before(deadline, Phase::Read, async {
-                socket
-                    .read(bytes.as_mut())
-                    .await
-                    .map_err(|_| ClientError::local(Phase::Read, Failure::Io))
-            })
-            .await;
-            let count = match count {
-                Ok(count) => count,
-                Err(error) => {
-                    if error.failure != Failure::Timeout {
-                        self.transport.retire(error);
-                        self.session.retire();
-                    }
-                    return Err(error.into());
+            match self
+                .read_or(ReadTiming::Absolute(deadline), pending::<Infallible>())
+                .await?
+            {
+                ControlFlow::Continue(notices) if !notices.is_empty() || !self.is_open() => {
+                    return Ok(notices);
                 }
-            };
-            if count == 0 {
-                let eof = self.session.finish();
-                if let State::Failed(fault) = eof.state {
-                    let error = ClientError::local(Phase::Read, Failure::Session(fault));
-                    self.transport.retire(error);
-                    return Err(ClientFailure {
-                        error,
-                        notices: eof.notices,
-                    });
-                }
-                self.transport
-                    .retire(ClientError::local(Phase::Read, Failure::Eof));
-                return Ok(eof.notices);
-            }
-
-            self.transport.record(Direction::Received, &bytes[..count]);
-            let mut notices = Vec::new();
-            let result = {
-                let protocol = &mut self.session;
-                let transport = &mut self.transport;
-                match protocol.receive(&bytes[..count]) {
-                    Ok(mut block) => loop {
-                        let progress = block.advance();
-                        notices.extend(progress.notices);
-                        match progress.state {
-                            State::Reply(reply) => {
-                                if let Err(error) = transport.reply(reply, deadline).await {
-                                    // Dropping the block discards its unread suffix.
-                                    break Err(error);
-                                }
-                            }
-                            State::Complete => break Ok(()),
-                            State::Failed(fault) => {
-                                break Err(ClientError::local(
-                                    Phase::Read,
-                                    Failure::Session(fault),
-                                ));
-                            }
-                        }
-                    },
-                    Err(fault) => Err(ClientError::local(Phase::Read, Failure::Session(fault))),
-                }
-            };
-            if let Err(error) = result {
-                self.transport.retire(error);
-                self.session.retire();
-                return Err(ClientFailure { error, notices });
-            }
-            if !notices.is_empty() {
-                return Ok(notices);
+                ControlFlow::Continue(_) => {}
+                ControlFlow::Break(never) => match never {},
             }
         }
+    }
+
+    /// Process one block even if it produces no notice, or yield before its
+    /// read. An interruption that becomes ready during a reply waits for the
+    /// next call, so an unread suffix cannot be abandoned by operator input.
+    pub async fn service_or<T>(
+        &mut self,
+        interrupt: impl Future<Output = T>,
+        reply_timeout: Duration,
+    ) -> Result<ControlFlow<T, Vec<Notice>>, ClientFailure> {
+        let fallback = Instant::now()
+            .checked_add(reply_timeout)
+            .ok_or_else(ClientError::invalid)?;
+        self.read_or(
+            ReadTiming::Reply {
+                timeout: reply_timeout,
+                fallback,
+            },
+            interrupt,
+        )
+        .await
+    }
+
+    async fn read_or<T>(
+        &mut self,
+        timing: ReadTiming,
+        interrupt: impl Future<Output = T>,
+    ) -> Result<ControlFlow<T, Vec<Notice>>, ClientFailure> {
+        let mut bytes = Zeroizing::new([0; READ_BLOCK]);
+        let socket = self.transport.socket(Phase::Read)?;
+        let read = async {
+            socket
+                .read(bytes.as_mut())
+                .await
+                .map_err(|_| ClientError::local(Phase::Read, Failure::Io))
+        };
+        let count = tokio::select! {
+            biased;
+            value = interrupt => return Ok(ControlFlow::Break(value)),
+            result = async {
+                match timing {
+                    ReadTiming::Absolute(deadline) => before(deadline, Phase::Read, read).await,
+                    ReadTiming::Reply { .. } => read.await,
+                }
+            } => result,
+        };
+        let count = match count {
+            Ok(count) => count,
+            Err(error) => {
+                if error.failure != Failure::Timeout {
+                    self.transport.retire(error);
+                    self.session.retire();
+                }
+                return Err(error.into());
+            }
+        };
+        if count == 0 {
+            let eof = self.session.finish();
+            if let State::Failed(fault) = eof.state {
+                let error = ClientError::local(Phase::Read, Failure::Session(fault));
+                self.transport.retire(error);
+                return Err(ClientFailure {
+                    error,
+                    notices: eof.notices,
+                });
+            }
+            self.transport
+                .retire(ClientError::local(Phase::Read, Failure::Eof));
+            return Ok(ControlFlow::Continue(eof.notices));
+        }
+
+        let deadline = match timing {
+            ReadTiming::Absolute(deadline) => deadline,
+            // A representable entry deadline remains safe if the clock advances
+            // past the representable range for this duration while waiting.
+            ReadTiming::Reply { timeout, fallback } => {
+                Instant::now().checked_add(timeout).unwrap_or(fallback)
+            }
+        };
+        self.transport.record(Direction::Received, &bytes[..count]);
+        let mut notices = Vec::new();
+        let result = {
+            let protocol = &mut self.session;
+            let transport = &mut self.transport;
+            match protocol.receive(&bytes[..count]) {
+                Ok(mut block) => loop {
+                    let progress = block.advance();
+                    notices.extend(progress.notices);
+                    match progress.state {
+                        State::Reply(reply) => {
+                            if let Err(error) = transport.reply(reply, deadline).await {
+                                // Dropping the block discards its unread suffix.
+                                break Err(error);
+                            }
+                        }
+                        State::Complete => break Ok(()),
+                        State::Failed(fault) => {
+                            break Err(ClientError::local(Phase::Read, Failure::Session(fault)));
+                        }
+                    }
+                },
+                Err(fault) => Err(ClientError::local(Phase::Read, Failure::Session(fault))),
+            }
+        };
+        if let Err(error) = result {
+            self.transport.retire(error);
+            self.session.retire();
+            return Err(ClientFailure { error, notices });
+        }
+        Ok(ControlFlow::Continue(notices))
     }
 
     pub(super) async fn send_prepared(
         &mut self,
         input: &Prepared,
         deadline: Instant,
+        mut admit: Option<impl FnOnce() -> bool>,
     ) -> Result<(), ClientError> {
         let mut units = self
             .session
@@ -193,17 +251,38 @@ impl Connection {
         if input.expose().is_empty() {
             return Ok(());
         }
+        let mut remaining_pace = if admit.is_some() && !self.delay.is_zero() {
+            let gaps = (units.clone().count() - 1) as u32;
+            let duration = self.delay.saturating_mul(gaps);
+            require_pacing_budget(
+                next_write(self.last_user_write, self.delay),
+                duration,
+                deadline,
+            )?;
+            Some(duration)
+        } else {
+            None
+        };
         let mut write = Write::new(&mut self.transport, false)?;
         let result = if self.delay.is_zero() {
             let mut packet = Zeroizing::new(Vec::with_capacity(input.expose().len() * 2));
             for unit in units {
                 packet.extend_from_slice(unit.expose());
             }
-            write.bytes(&packet, deadline).await
+            match check_admission(&mut admit, deadline) {
+                Ok(()) => write.bytes(&packet, deadline).await,
+                Err(error) => Err(error),
+            }
         } else {
             async {
                 for unit in &mut units {
                     wait_for_pace(self.last_user_write, self.delay, deadline).await?;
+                    if let Some(remaining) = remaining_pace.take() {
+                        // A late initial wake can exhaust the available pace budget.
+                        require_pacing_budget(Some(Instant::now()), remaining, deadline)?;
+                        check_admission(&mut admit, deadline)?;
+                        require_pacing_budget(Some(Instant::now()), remaining, deadline)?;
+                    }
                     write.bytes(unit.expose(), deadline).await?;
                     self.last_user_write = Some(Instant::now());
                 }
@@ -239,6 +318,23 @@ impl Connection {
     }
 }
 
+fn require_pacing_budget(
+    first: Option<Instant>,
+    remaining: Duration,
+    deadline: Instant,
+) -> Result<(), ClientError> {
+    if first
+        .and_then(|first| first.checked_add(remaining))
+        .is_none_or(|last| last >= deadline)
+    {
+        return Err(ClientError::local(
+            Phase::Write,
+            Failure::Input(InputError::Limit),
+        ));
+    }
+    Ok(())
+}
+
 struct Closing<'a>(&'a mut Transport);
 
 impl Drop for Closing<'_> {
@@ -247,6 +343,29 @@ impl Drop for Closing<'_> {
             self.0
                 .retire(ClientError::local(Phase::Close, Failure::Cancelled));
         }
+    }
+}
+
+fn check_admission(
+    admit: &mut Option<impl FnOnce() -> bool>,
+    deadline: Instant,
+) -> Result<(), ClientError> {
+    if let Some(admit) = admit.take() {
+        if Instant::now() >= deadline {
+            return Err(ClientError::local(Phase::Write, Failure::Timeout));
+        }
+        if !admit() {
+            return Err(ClientError::local(Phase::Write, Failure::AdmissionDenied));
+        }
+    }
+    Ok(())
+}
+
+fn next_write(last: Option<Instant>, delay: Duration) -> Option<Instant> {
+    let now = Instant::now();
+    match last {
+        Some(last) => last.checked_add(delay).map(|eligible| now.max(eligible)),
+        None => Some(now),
     }
 }
 

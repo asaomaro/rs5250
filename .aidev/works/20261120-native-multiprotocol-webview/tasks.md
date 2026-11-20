@@ -14,7 +14,7 @@
 
 ## タスク
 
-- [ ] T1: TN3270とVTのクライアントに、受信前の待機だけを割り込める入口を追加する。既存pollと受信済み返信の順序と期限を保つ。VTの送信許可、ペーシングの事前判定、確定済みNAWS状態を固定対向で検証する。
+- [x] T1: TN3270とVTのクライアントに、受信前の待機だけを割り込める入口を追加する。既存pollと受信済み返信の順序と期限を保つ。VTの送信許可、ペーシングの事前判定、確定済みNAWS状態を固定対向で検証する。
       対象: `crates/{tn3270,vt}/src/client/{mod,io}.rs` の `Connection::poll`、`crates/vt/src/telnet/mod.rs` / 根拠: research A3
       依存: なし
       AC: AC2, AC3, AC4
@@ -38,3 +38,5 @@
       対象: `scripts/terminal-webview-smoke.py` と、ネイティブ実機の `crates/{tn3270,vt}/examples`、`docs/reference/native-application-authority.md` / 根拠: research A5・F7
       依存: T5
       AC: AC1, AC2, AC3, AC4, AC5, AC6
+
+T1の検証はLinux・Windows各204件合格。両クライアントの対向で返信の完了と次回待機への割込みを、VTの固定時計で許可の時刻、遅延、未送信を照合した。LinuxのClippyも合格した。

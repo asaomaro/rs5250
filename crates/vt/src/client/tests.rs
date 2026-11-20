@@ -397,6 +397,122 @@ async fn suspend(mut future: Pin<&mut impl Future>) {
     .await;
 }
 
+#[tokio::test]
+async fn service_finishes_naws_reply_and_reports_negotiation_without_a_display() {
+    use std::{future::ready, ops::ControlFlow};
+    use tokio::sync::oneshot;
+
+    let (socket, mut peer) = tokio::io::duplex(4);
+    let mut client = Connection::from_socket(
+        Box::new(socket),
+        Session::new(Config::default()).unwrap(),
+        Duration::ZERO,
+    );
+    peer.write_all(b"\xff\xfd\x1f").await.unwrap();
+    let reply_timeout = Duration::from_secs(1);
+    assert_eq!(
+        client
+            .service_or(ready(3), Duration::MAX)
+            .await
+            .unwrap_err()
+            .error,
+        ClientError::invalid()
+    );
+    assert_eq!(
+        client.service_or(ready(3), reply_timeout).await.unwrap(),
+        ControlFlow::Break(3)
+    );
+    assert!(!client.window_size_negotiated());
+
+    let (wake, mut pending) = oneshot::channel();
+    let observe = async {
+        assert_eq!(peer.read_u8().await.unwrap(), 255);
+        wake.send(7).unwrap();
+        let mut rest = [0; 11];
+        peer.read_exact(&mut rest).await.unwrap();
+        assert_eq!(&rest, b"\xfb\x1f\xff\xfa\x1f\x00\x50\x00\x18\xff\xf0");
+    };
+    let (received, ()) = time::timeout(reply_timeout, async {
+        tokio::join!(client.service_or(&mut pending, reply_timeout), observe)
+    })
+    .await
+    .unwrap();
+    assert!(matches!(received.unwrap(), ControlFlow::Continue(_)));
+    assert_eq!(client.generation(), 0);
+    assert!(client.window_size_negotiated());
+    assert_eq!(
+        client.service_or(pending, reply_timeout).await.unwrap(),
+        ControlFlow::Break(Ok(7))
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn guarded_pacing_checks_budget_and_uses_admission_only_after_the_first_delay() {
+    use std::cell::Cell;
+
+    let interval = Duration::from_millis(20);
+    let (mut client, seen) = scripted(None, Policy::All, interval, Config::default());
+    client.send_text("A", false, deadline()).await.unwrap();
+    let start = Instant::now();
+    let impossible = client
+        .send_guarded(ApplicationInput::Paste("BC"), start + interval * 2, || {
+            panic!("admission after an impossible pace budget")
+        })
+        .await
+        .unwrap_err();
+    assert_eq!(impossible.failure, Failure::Input(InputError::Limit));
+    assert_eq!(impossible.delivery, Delivery::NotSent);
+    assert_eq!(Instant::now(), start);
+    let refused = client
+        .send_guarded(ApplicationInput::Paste("DE"), deadline(), || {
+            assert_eq!(Instant::now(), start + interval);
+            false
+        })
+        .await
+        .unwrap_err();
+    assert_eq!(refused.failure, Failure::AdmissionDenied);
+    assert_eq!(refused.delivery, Delivery::NotSent);
+    assert_eq!(seen.lock().unwrap().write_polls, 1);
+    assert!(client.is_open());
+
+    let calls = Cell::new(0);
+    let sent = client
+        .send_guarded(ApplicationInput::Paste("FG"), deadline(), || {
+            calls.set(calls.get() + 1);
+            true
+        })
+        .await
+        .unwrap();
+    assert_eq!(calls.get(), 1);
+    assert_eq!(sent.application_bytes, 2);
+    assert_eq!(
+        seen.lock().unwrap().written,
+        [
+            (start, b"A".to_vec()),
+            (start + interval, b"F".to_vec()),
+            (start + interval * 2, b"G".to_vec()),
+        ],
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_late_initial_pace_wake_can_refuse_the_entire_input() {
+    let interval = Duration::from_millis(20);
+    let (mut client, seen) = scripted(None, Policy::All, interval, Config::default());
+    client.send_text("A", false, deadline()).await.unwrap();
+    let end = Instant::now() + Duration::from_millis(45);
+    let mut send = Box::pin(client.send_guarded(ApplicationInput::Paste("BC"), end, || {
+        panic!("the first pace woke too late to emit both bytes")
+    }));
+    suspend(send.as_mut()).await;
+    advance(Duration::from_millis(30)).await;
+    let refused = send.await.unwrap_err();
+    assert_eq!(refused.failure, Failure::Input(InputError::Limit));
+    assert_eq!(refused.delivery, Delivery::NotSent);
+    assert_eq!(seen.lock().unwrap().write_polls, 1);
+    assert!(client.is_open());
+}
+
 #[tokio::test(start_paused = true)]
 async fn user_pacing_spans_calls_preserves_pairs_and_does_not_delay_replies() {
     let interval = Duration::from_millis(20);

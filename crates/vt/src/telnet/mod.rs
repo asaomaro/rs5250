@@ -225,6 +225,10 @@ impl Telnet {
         self.remote[usize::from(BINARY)] == Agreement::Enabled
     }
 
+    pub fn window_size_negotiated(&self) -> bool {
+        self.local[usize::from(NAWS)] == Agreement::Enabled
+    }
+
     pub const fn size(&self) -> Size {
         self.size
     }
@@ -233,8 +237,7 @@ impl Telnet {
     pub fn resize(&mut self, size: Size) -> Option<WireBytes> {
         let changed = self.size != size;
         self.size = size;
-        (changed && self.local[usize::from(NAWS)] == Agreement::Enabled)
-            .then(|| self.naws(Vec::new()))
+        (changed && self.window_size_negotiated()).then(|| self.naws(Vec::new()))
     }
 
     /// Feed application bytes in groups that must stay adjacent during pacing.
@@ -362,6 +365,7 @@ fn subnegotiation(mut bytes: Vec<u8>, code: u8, body: &[u8]) -> WireBytes {
     WireBytes(Zeroizing::new(bytes))
 }
 
+#[derive(Clone)]
 pub struct ApplicationUnits<'a> {
     bytes: &'a [u8],
     nvt: bool,

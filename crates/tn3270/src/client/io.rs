@@ -1,3 +1,5 @@
+use std::{convert::Infallible, future::pending, ops::ControlFlow, time::Duration};
+
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     time::{self, Instant},
@@ -15,6 +17,14 @@ use super::{
 };
 
 const READ_BLOCK: usize = 8192;
+
+enum ReadTiming {
+    Absolute(Instant),
+    Reply {
+        timeout: Duration,
+        fallback: Instant,
+    },
+}
 
 impl Connection {
     /// Wait for a published event or the supplied read deadline. A quiet read
@@ -37,8 +47,62 @@ impl Connection {
         deadline: Instant,
         phase: Phase,
     ) -> Result<Vec<SessionEvent>, ClientFailure> {
+        match self
+            .read_or(
+                ReadTiming::Absolute(deadline),
+                phase,
+                pending::<Infallible>(),
+            )
+            .await?
+        {
+            ControlFlow::Continue(events) => Ok(events),
+            ControlFlow::Break(never) => match never {},
+        }
+    }
+
+    /// Process one received block, or yield to an interruption before reading it.
+    /// The caller must await this operation after a read. A ready interruption
+    /// during an automatic reply is considered on the next call.
+    pub async fn service_or<T>(
+        &mut self,
+        interrupt: impl Future<Output = T>,
+        reply_timeout: Duration,
+    ) -> Result<ControlFlow<T, Vec<SessionEvent>>, ClientFailure> {
+        self.require_open(Phase::Read).map_err(ClientFailure::new)?;
+        let fallback = Instant::now()
+            .checked_add(reply_timeout)
+            .ok_or_else(|| ClientFailure::new(ClientError::invalid()))?;
+        if !self.startup.is_empty() {
+            return tokio::select! {
+                biased;
+                value = interrupt => Ok(ControlFlow::Break(value)),
+                () = std::future::ready(()) => Ok(ControlFlow::Continue(std::mem::take(&mut self.startup))),
+            };
+        }
+        self.read_or(
+            ReadTiming::Reply {
+                timeout: reply_timeout,
+                fallback,
+            },
+            Phase::Read,
+            interrupt,
+        )
+        .await
+    }
+
+    async fn read_or<T>(
+        &mut self,
+        timing: ReadTiming,
+        phase: Phase,
+        interrupt: impl Future<Output = T>,
+    ) -> Result<ControlFlow<T, Vec<SessionEvent>>, ClientFailure> {
         let key_end = self.session.pending_key_deadline().map(Instant::from_std);
-        let wake = key_end.map_or(deadline, |end| deadline.min(end));
+        let wake = match timing {
+            ReadTiming::Absolute(deadline) => {
+                Some(key_end.map_or(deadline, |end| deadline.min(end)))
+            }
+            ReadTiming::Reply { .. } => key_end,
+        };
         let socket = self.socket.as_mut().ok_or_else(|| {
             ClientFailure::new(
                 self.end
@@ -48,15 +112,24 @@ impl Connection {
         let mut bytes = Zeroizing::new([0; READ_BLOCK]);
         let received = tokio::select! {
             biased;
-            () = time::sleep_until(wake) => {
-                if key_end.is_some_and(|end| end <= deadline)
+            value = interrupt => return Ok(ControlFlow::Break(value)),
+            () = sleep_if_set(wake) => {
+                if key_end == wake
                     && let Some(event) = self.session.poll_deadline(Instant::now().into_std())
                 {
-                    return Ok(vec![event]);
+                    return Ok(ControlFlow::Continue(vec![event]));
                 }
                 return Err(ClientFailure::new(ClientError::local(phase, Failure::Timeout)));
             }
             result = socket.read(&mut bytes[..]) => result,
+        };
+        let deadline = match timing {
+            ReadTiming::Absolute(deadline) => deadline,
+            // A representable entry deadline remains safe if the clock advances
+            // past the representable range for this duration while waiting.
+            ReadTiming::Reply { timeout, fallback } => {
+                Instant::now().checked_add(timeout).unwrap_or(fallback)
+            }
         };
         let n = match received {
             Ok(0) => {
@@ -123,7 +196,7 @@ impl Connection {
                 events: published,
             });
         }
-        Ok(published)
+        Ok(ControlFlow::Continue(published))
     }
 
     pub(super) async fn flush(
@@ -209,6 +282,13 @@ impl Connection {
             self.end = Some(error);
         }
         result
+    }
+}
+
+async fn sleep_if_set(deadline: Option<Instant>) {
+    match deadline {
+        Some(deadline) => time::sleep_until(deadline).await,
+        None => pending().await,
     }
 }
 
