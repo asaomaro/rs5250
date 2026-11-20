@@ -4307,6 +4307,7 @@ version = "0.1.0"
 dependencies = [
  "hickory-resolver",
  "tokio",
+ "zeroize",
 ]
 
 [[package]]
@@ -4403,6 +4404,14 @@ dependencies = [
  "ts5250-base",
  "ts5250-ebcdic",
  "ts5250-scs",
+]
+
+[[package]]
+name = "ts5250-vt"
+version = "0.1.0"
+dependencies = [
+ "ts5250-base",
+ "zeroize",
 ]
 
 [[package]]

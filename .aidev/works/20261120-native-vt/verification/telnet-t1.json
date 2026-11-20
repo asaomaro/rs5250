@@ -1,0 +1,40 @@
+{
+  "command": "cargo test -p ts5250-vt -p ts5250-tn3270 -p ts5250-base --features ts5250-tn3270/client --all-targets --offline --locked",
+  "platforms": [
+    "linux_wsl",
+    "windows_native_x64_msvc"
+  ],
+  "each_platform": {
+    "vt_passed": 12,
+    "tn3270_client_passed": 96,
+    "base_passed": 13,
+    "failed": 0,
+    "ignored": 0
+  },
+  "isolated_mutations_detected": [
+    "cell_product",
+    "inbound_binary_direction",
+    "naws_iac",
+    "rejected_sb_allocation",
+    "undefined_env"
+  ],
+  "independent_check_findings": [
+    2,
+    0
+  ],
+  "live": {
+    "platform": "linux_wsl",
+    "route": "Rust Telnet with temporary native TCP caller",
+    "empty_path": true,
+    "repetitions": 2,
+    "plaintext": true,
+    "vt220": true,
+    "configured_environment": true,
+    "echo": true,
+    "suppress_go_ahead": true,
+    "binary": false,
+    "anonymous_ansi_screen": true,
+    "application_input": false,
+    "local_close": true
+  }
+}

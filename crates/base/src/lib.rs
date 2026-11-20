@@ -8,4 +8,6 @@ pub mod log;
 #[cfg(feature = "native-dns")]
 pub mod native_dns;
 pub mod sql;
+#[cfg(feature = "telnet-environment")]
+pub mod telnet_environment;
 pub mod width;

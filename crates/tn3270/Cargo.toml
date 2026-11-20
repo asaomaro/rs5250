@@ -10,7 +10,7 @@ client = ["ts5250-base/native-dns", "dep:rustls", "dep:socket2", "dep:tokio", "d
 
 [dependencies]
 zeroize = { version = "=1.9.1", default-features = false, features = ["alloc"] }
-ts5250-base = { path = "../base" }
+ts5250-base = { path = "../base", features = ["telnet-environment"] }
 ts5250-ebcdic = { path = "../ebcdic" }
 
 rustls = { version = "=0.23.46", optional = true, default-features = false, features = ["std", "ring", "tls12"] }

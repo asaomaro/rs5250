@@ -2,11 +2,13 @@
 
 作業境界ごとに合成試験と独立点検を終え、ローカルコミットする。順番は依存行に従う。単独で使える製品単位はVT端末であるため、純粋部と接続部の統合を一つのworkで評価する。
 
-- [ ] T1: 有効寸法、Telnetの分割、方向別交渉と端末申告を作る
-      対象: `Cargo.toml`、`crates/vt/src/{geometry,telnet}`、`base::device_env`、D1とF1・F2。
+- [x] T1: 有効寸法、Telnetの分割、方向別交渉と端末申告を作る
+      対象: `Cargo.toml`、`crates/vt/src/{geometry,telnet}`、`base::device_env` と共通NEW-ENVIRON、TN3270の同パーサ利用、D1とF1・F2。
       依存: なし
       AC: AC1, AC4, AC6
-      検証: 行・列・セル積それぞれの有効上限と超過、トークンの全分割位置、IACのエスケープ、BINARYと非BINARYのCR処理、方向と撤回、重複、TTYPE候補、NAWSの初回・変更・再合意、明示環境、上限復帰とEOF。
+      検証: 行・列・セル積それぞれの有効上限と超過、トークンの全分割位置、IACのエスケープ、BINARYと非BINARYのCR処理、方向と撤回、重複、TTYPE候補、NAWSの初回・変更・再合意、明示環境の要求順・未定義名・重複・エスケープ、入力と応答の上限、破棄した割当ての解放とEOF、TN3270の回帰。
+
+      結果: Linux／WindowsネイティブでVT 12件、TN3270 client 96件、base 13件ずつ。独立再点検0件、退行注入5件。Linuxの空PATHから新規のソケットで匿名初期画面2回。 [結果](verification/telnet-t1.json)
 
 - [ ] T2: VTの文字変換を用意する
       対象: `crates/vt/src/codec` とそのcrate依存、D2とF3。

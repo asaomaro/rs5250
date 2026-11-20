@@ -1,0 +1,10 @@
+[package]
+name = "ts5250-vt"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+ts5250-base = { path = "../base", features = ["telnet-environment"] }
+zeroize = { version = "=1.9.1", default-features = false, features = ["alloc"] }

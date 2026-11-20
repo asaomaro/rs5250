@@ -7,7 +7,9 @@ license.workspace = true
 
 [features]
 native-dns = ["dep:hickory-resolver", "dep:tokio"]
+telnet-environment = ["dep:zeroize"]
 
 [dependencies]
 hickory-resolver = { version = "=0.26.3", optional = true, default-features = false, features = ["tokio", "system-config"] }
 tokio = { version = "=1.54.1", optional = true, features = ["net", "time", "io-util", "rt", "sync", "macros"] }
+zeroize = { version = "=1.9.1", optional = true, default-features = false, features = ["alloc"] }
