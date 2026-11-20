@@ -41,3 +41,9 @@ Linuxの独立Pythonソケットから平文で新規接続を2組、各2回実�
 
 - 移行元のTelnet、文字変換、パーサ、画面、入力、セッション、トレースはF2〜F4のファイル。移植先は `crates/vt`。共通の `base::device_env`、`base::width`、任意の `base::native_dns` を利用できる。
 - 指定実機に新規バイナリで接続する試験は実装後に実施する。今回の観測はLinuxの独立検査まで。ログイン、本番の画面やマウス、TLS実機、OS IME、長時間の定量比較は未確認。
+
+### F4補測。物理桁、余白と端末属性
+
+合成対向のtmux 3.4を新規に起動し、G0とG1の罫線1文字とASCII 1文字が2桁進むこと、3〜6行の余白の内側からのCUUとCUDが各境界に止まること、余白の外側から外へ動く場合は画面縁で止まることを各2回確認した。同じ行または逆転した余白指定は既存余白を保ち、画面を超える下端は最下行へ揃った。VTE 0.76でCJK曖昧幅を2にした場合は同じDEC罫線3文字が6桁となった。採用する動作はDECが固定桁の文字へ置換する契約とtmux観測に従う。通常入力のUnicode幅には既存の日本語幅規則を適用する。 [DEC VT220 Technical Manual](https://zx.net.nz/computers/dec/vt220/doc/ek-vt220-tm-001.pdf) [DEC Special Graphicsの1桁の例](https://www.zx.net.nz/mirror/h30266.www3.hp.com/odl/i64os/opsys/vmsos84/6020/6020pro_034.html) [VT220 §4.7と§4.17](https://www.zx.net.nz/computers/dec/vt220/doc/vt220-rm/chapter4.html)
+
+DA1はサービスクラス2とANSI色、DA2はVT220を返す。実際の寸法切替は所有側のリサイズに従うため、申告はANSI色に限定する。 [XTerm Device Attributes](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html) [xtermの上下余白の範囲処理](https://github.com/ThomasDickey/xterm-snapshots/blob/master/charproc.c#L1255)

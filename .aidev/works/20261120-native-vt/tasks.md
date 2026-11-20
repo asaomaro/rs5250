@@ -65,3 +65,11 @@
       検証: ACK前にローカルで進んだ部分書込みと受信直後の交換を記録、I/O接頭部と切詰め、Node.js無しビルドとビルド済み往復・合成再生、指定ホストの匿名実機を両OS各2回、秘匿レシート、既存全体のsmoke。
 
       結果: Linux／Windowsネイティブでclient各99件、既定各79件、固定対向とレシート各5件。Node.js無しビルドと起動、匿名初期画面各2回。全体スモーク16本。独立点検の3件は対応済み。 [結果](verification/trace-t8.json)
+
+- [x] T9: 正式レビューの画面桁・余白・端末能力の指摘を解消する
+      対象: `crates/vt/src/screen/{buffer,charset,terminal}`、D3とF4、T5のDA。
+      依存: T5, T8
+      AC: AC3, AC4, AC5, AC6
+      検証: DEC G0/G1の1桁と通常Unicodeの幅、物理CPR、領域内外の相対移動、無効余白の保持、DA1/DA2の機能・型と有効要求。
+
+      結果: Linux／Windowsネイティブでclient各104件とClippy、tmuxの固定8ケース各2回、退行注入7件、独立再点検0件。 [結果](verification/display-attributes-t9.json)

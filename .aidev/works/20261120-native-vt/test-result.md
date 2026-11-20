@@ -61,3 +61,104 @@ Linux／Windowsネイティブでclient各99件、既定各79件、Clippy、固�
 ## 横断点検の再試験
 
 可視の基底文字に通常・隠蔽・隠蔽解除後の結合文字を順に受信し、画面とスクロール履歴の両方で可視の2文字だけを保持することを確認した。カーソルは元の物理桁に留まる。LinuxとWindowsネイティブのclient各100件とClippy、退行注入1件を確認。横断再点検の指摘0件。
+
+## 正式テスト R1
+
+対象は横断点検の修正を含む `22af3a3`。Cargoの全体回帰、VTの既定とclient、ビルド済み実行ファイルの空PATHでの再実行を行った。Cargoは延べ2,560件に成功し、失敗・無視0件。Linuxのworkspaceは2,000件。VT単独の既定各80件、clientと空PATH再実行が各100件。両OSの固定対向・レシート各5件、指定実機の新規匿名接続各2回、Clippyが通った。 [正式試験の結果](verification/formal-test-r1.json)
+
+| 条件 | 判定と根拠 |
+|---|---|
+| AC1 | 合格。Telnetの全分割、方向切替、TTYPEとNAWS、明示IBM i環境、既存TN3270の回帰。両OSの実機初期画面でVT220、ECHOとSGAを確認。 |
+| AC2 | 合格。UTF-8・Shift_JIS・EUC-JPの全分割と往復、単体ISO-2022-JPの受信、置換数、半角と全角。分解形の結合とSGR隠蔽の画面・履歴を検証。 |
+| AC3 | 合格。固定入力で画面と履歴、モード、色、代替表示、カーソル、応答を確認。制御列と履歴、受信と作業予算の境界を確認。 |
+| AC4 | 合格。20機能キー、修飾、入力モード、貼り付け、X10とSGR、表示リサイズとNAWS。固定対向で送信と応答を照合。 |
+| AC5 | 合格。TCPとTLSの固定対向、証明書の信頼鎖・名前・時刻、期限、送達区分、取消、返信位置、EOFとペーシング。 |
+| AC6 | 合格。両OSのNode.js無しビルドと起動、固定対向、明示トレースと合成再生、匿名実機各2回、用途を限定したレシート。 |
+
+### 起動確認
+
+```text
+smoke: 20261120-native-vt
+$ python3 scripts/native-smoke.py
+{"scenario": "standalone", "no_node_path": true, "http_contracts": true, "settings_opened": true}
+{"scenario": "signal-exit", "native_gui": true, "no_node_path": true, "settings_opened": true}
+{"scenario": "window-close", "native_gui": true, "no_node_path": true, "settings_opened": true}
+{"scenario": "early-exit", "native_gui": true, "no_node_path": true, "settings_opened": false}
+{"scenario": "missing-assets", "native_gui": true, "no_node_path": true, "settings_opened": false}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/pcml_native
+{"prepared":true,"arguments":2,"frame_bytes":71,"network":false}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_program_probe --self-check
+{"network":false,"ok":true,"pcml_programs":3,"scenario":"self_check","version":1}$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_program_live.py
+..................................
+----------------------------------------------------------------------
+Ran 34 tests in 1.760s
+
+OK
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_database_probe --self-check
+{"network":false,"ok":true,"scenario":"self_check","scenarios":["read_only","lob","transaction","cancel"],"version":1}$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_database_live.py
+...........
+----------------------------------------------------------------------
+Ran 11 tests in 0.040s
+
+OK
+$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_database_probe.py target/debug/examples/hostserver_database_probe
+{"read_only_cases": 2, "lob_cases": 2, "transaction_cases": 9, "cancel_cases": 2, "passed": 15, "nodefree_child": true}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/display_session_probe --self-check
+{"version":1,"ok":true,"network":false}
+$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_tn5250_session_live.py
+....
+----------------------------------------------------------------------
+Ran 4 tests in 0.002s
+
+OK
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/tn3270_session_probe --self-check
+{"ok":true,"scenario":"self_check","basic_tcp":true,"extended_tls":true,"query_reply":true,"edit_and_aid":true,"local_close":true}
+$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_tn3270_probe.py target/debug/examples/tn3270_session_probe
+.......
+----------------------------------------------------------------------
+Ran 7 tests in 0.343s
+
+OK
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/vt_session_probe --self-check
+{"local_close":true,"ok":true,"ordered_reply":true,"replay":true,"scenario":"self_check","tcp":true,"trace":true,"user_input":true}
+$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_vt_probe.py target/debug/examples/vt_session_probe
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 0.528s
+
+OK
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/printer_session_probe --self-check
+{"version":1,"ok":true,"loopback":true,"report":true,"reply_flushed":true,"closed":true}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/replay_session_probe --self-check
+{"version":1,"ok":true,"display":true,"printer":true,"trace":true}
+$ /usr/bin/python3 scripts/scs-html-native.py --fixture-binary target/debug/examples/scs_html_fixture
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+/workspaces/ts5250-rust/scripts/scs-html-native.py:234: DeprecationWarning: WebKit2.WebView.run_javascript is deprecated
+  self.view.run_javascript(script, None, completed, None)
+/workspaces/ts5250-rust/scripts/scs-html-native.py:227: DeprecationWarning: WebKit2.WebView.run_javascript_finish is deprecated
+  response = json.loads(view.run_javascript_finish(task).get_js_value().to_string())
+{"ok":true,"cases":[{"ok":true,"kind":"main","steps":28,"fontCandidates":7},{"ok":true,"kind":"raw-paint","steps":22,"fontCandidates":7},{"ok":true,"kind":"width-mismatch","steps":13,"fontCandidates":7},{"ok":true,"kind":"reading-width","steps":22,"fontCandidates":7}]}
+smoke: pass (exit 0, 16 本)
+```
+
+### 失敗の証跡
+
+正式R1では失敗が発生していない。T8準備時に既存SCSのWebKit検査が一時失敗し、固定対向を変更せず単独再測定と全体再実行で通過した。
+
+```text
+$ aidev smoke
+{"ok":false,"error":"wheel_reveals_paint","case":"raw-paint","step":20,"stage":"verify"}
+smoke: fail (exit 1, 16 本)
+```
+
+### 未検証の穴
+
+- 実機の匿名初期画面は平文で検証した。ログイン以降の操作、実機TLS、長時間運用は検証していない。TLSはプライベートCAを使う固定対向で別に検証した。
+- TauriとWebのVT操作、WindowsのIME、macOSの実機確認は親の統合範囲。
+
+## T9。正式レビューの修正
+
+DEC G0/G1の置換文字は1桁に収まり、直接入力した箱線と日本語のUnicode幅を保つ。固定対向のtmuxで物理桁、原点モードがオフの相対移動、余白の内外、失敗で状態を保つ余白指定、最下行での下端の丸めを各2回照合した。DA1とDA2をVT220相当の種類と実装済みの機能へ合わせ、実寸法は既存どおり所有側から変更する。
+
+Linux／Windowsネイティブでclient各104件とClippy、退行注入7件を確認した。独立再点検は0件。 [結果](verification/display-attributes-t9.json)

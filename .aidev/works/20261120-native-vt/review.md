@@ -49,3 +49,14 @@
 - [should][conv:-] `docs/reference/native-vt.md` 受信した生データと確定した表示の再生条件が曖昧だった。 / 対応: 修正済（T8。合成再生は応答完了を仮定すること、実通信の未完了応答で純粋ブロックを止める方法を明記）
 - [should][conv:-] `crates/vt/src/trace/mod.rs` 返信バイトが全部残ってもflushの成否は分からない点を再点検で補足した。 / 対応: 修正済（T8 R2。Rustdocと参照文書へ記録単体の限界を明記し、全返信バイトを記録後のflush失敗で後続未適用となる回帰を追加）
 - [must][conv:-] `crates/vt/src/screen/terminal.rs` SGR隠蔽中の結合文字が、直前の可視セルの属性を継いで公開された。 / 対応: 修正済（横断点検。受信時の属性を格子へ渡し、可視の基底文字と元の結合列を保ったまま隠蔽中の結合文字を画面・履歴へ出さない）
+- [should][conv:-] `crates/vt/src/screen/terminal.rs` 所有側の寸法変更が必要な132桁をDA1で申告した。 / 対応: 修正済（T9。DA1はVT220クラスとANSI色のみ）
+- [should][conv:-] `crates/vt/src/screen/terminal.rs` 最下行を超えるDECSTBMの下端を拒否した。 / 対応: 修正済（T9。tmuxの2反復とxtermの実装に従い、最下行に丸めて有効な範囲だけ採用）
+
+## ラウンド 1（2026-11-20）
+
+`e938102..22af3a3` を独立レビューした。正式試験2,560件と16本の起動確認は通過。追加の固定対向と一次資料の照合でmust 2、should 2を確認した。
+
+- [must][conv:-] `crates/vt/src/screen/terminal.rs` DEC Special Graphicsの置換先Unicodeを日本語の幅規則で数え、1桁分の罫線が2桁になった。 / 対応: T9で1桁の表示とCPRを検証済み
+- [must][conv:-] `crates/vt/src/screen/terminal.rs` 原点モードがオフのCUU・CUDが余白の内側から領域を越えた。 / 対応: T9で相対移動の停止位置を検証済み
+- [should][conv:-] `crates/vt/src/screen/terminal.rs` 無効なDECSTBMが既存余白を消してカーソルを移した。 / 対応: T9で余白とカーソルの維持を検証済み
+- [should][conv:-] `crates/vt/src/screen/terminal.rs` DA1が未実装のプリンターと選択消去を申告した。 / 対応: T9で実装範囲とDAの値を照合済み

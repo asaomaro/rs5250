@@ -203,8 +203,12 @@ impl Buffer {
         );
     }
 
+    pub(super) fn valid_margins(&self, top: u16, bottom: u16) -> bool {
+        top < bottom && bottom < self.size().rows()
+    }
+
     pub fn set_margins(&mut self, top: u16, bottom: u16) -> bool {
-        if top >= bottom || bottom >= self.size().rows() {
+        if !self.valid_margins(top, bottom) {
             return false;
         }
         let screen = self.active_mut();
@@ -222,18 +226,18 @@ impl Buffer {
     /// Leave the cursor at the right margin until a subsequent printable
     /// scalar wraps. A width-two glyph cannot occupy a one-column screen.
     pub fn write(&mut self, scalar: char, style: Style, auto_wrap: bool) {
-        self.write_text_cell(scalar, style, auto_wrap, false);
+        self.write_text_cell(Glyph::unicode(scalar), style, auto_wrap, false);
     }
 
     pub(super) fn write_text_cell(
         &mut self,
-        scalar: char,
+        glyph: Glyph,
         style: Style,
         auto_wrap: bool,
         insert: bool,
     ) {
         let columns = self.size().columns();
-        let width = glyph_width(scalar);
+        let Glyph { scalar, width } = glyph;
         if width > columns {
             return;
         }
@@ -282,10 +286,9 @@ impl Buffer {
         usize::from(rows) + 2 * usize::from(count.min(rows)) * usize::from(self.size().columns())
     }
 
-    pub(super) fn print_cost(&self, scalar: char, auto_wrap: bool, insert: bool) -> usize {
+    pub(super) fn print_cost(&self, glyph: Glyph, auto_wrap: bool, insert: bool) -> usize {
         let columns = self.size().columns();
-        let wide_at_margin =
-            glyph_width(scalar) == 2 && columns > 1 && self.cursor().column == columns - 1;
+        let wide_at_margin = glyph.width == 2 && columns > 1 && self.cursor().column == columns - 1;
         let scroll = auto_wrap
             && (self.wrap_pending() || wide_at_margin)
             && self.cursor().row == self.margins().1;
@@ -549,9 +552,26 @@ impl Buffer {
     }
 }
 
-fn glyph_width(scalar: char) -> u16 {
-    let mut utf8 = [0; 4];
-    1 + u16::from(is_full_width(scalar.encode_utf8(&mut utf8)))
+#[derive(Clone, Copy)]
+pub(super) struct Glyph {
+    scalar: char,
+    width: u16,
+}
+
+impl Glyph {
+    pub(super) fn unicode(scalar: char) -> Self {
+        let mut utf8 = [0; 4];
+        Self {
+            scalar,
+            width: 1 + u16::from(is_full_width(scalar.encode_utf8(&mut utf8))),
+        }
+    }
+
+    /// VT220 GL replacements use the original ASCII cell width even when the
+    /// Unicode scalar used for presentation is ambiguous in a Japanese grid.
+    pub(super) const fn replaced(scalar: char) -> Self {
+        Self { scalar, width: 1 }
+    }
 }
 
 fn blank_line(columns: u16, style: Style) -> Line {

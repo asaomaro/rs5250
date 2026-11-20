@@ -1,0 +1,78 @@
+{
+  "native_tests": {
+    "linux_wsl_client": 104,
+    "windows_native_x64_msvc_client": 104,
+    "failed": 0,
+    "ignored": 0
+  },
+  "clippy_deny_warnings": {
+    "linux_wsl": true,
+    "windows_native_x64_msvc": true
+  },
+  "initial_formal_review_findings": {
+    "must": 2,
+    "should": 2
+  },
+  "reference": {
+    "tmux_version": "3.4",
+    "fresh_repetitions_per_case": 2,
+    "cursor_column_row": {
+      "g0": [
+        2,
+        0
+      ],
+      "g1": [
+        2,
+        0
+      ],
+      "inside_up": [
+        2,
+        2
+      ],
+      "inside_down": [
+        2,
+        5
+      ],
+      "above_up": [
+        2,
+        0
+      ],
+      "below_down": [
+        2,
+        8
+      ],
+      "oversized_bottom": [
+        2,
+        8
+      ],
+      "invalid_margins": [
+        2,
+        2
+      ]
+    },
+    "vte_0_76_cjk_ambiguous_width_2": {
+      "fresh_repetitions": 2,
+      "dec_graphics_3_glyphs_column": 6
+    }
+  },
+  "device_attributes": {
+    "da1_class": 62,
+    "da1_features": [
+      22
+    ],
+    "da2_model": 1
+  },
+  "isolated_mutations_detected": [
+    "dec_replacement_unicode_width",
+    "relative_margins_ignored_when_decom_off",
+    "decstbm_invalid_resets",
+    "unimplemented_da_capabilities",
+    "da_request_admission",
+    "unsupported_automatic_132_mode",
+    "oversized_margin_end_unclamped"
+  ],
+  "independent_task_check_findings": [
+    2,
+    0
+  ]
+}

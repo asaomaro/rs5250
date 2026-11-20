@@ -11,13 +11,15 @@ use crate::{
 };
 
 use super::{
-    Buffer, Cursor, Erase, InvalidHistory, Modes, MouseEncoding, MouseMode, Style,
+    Buffer, Cursor, Erase, InvalidHistory, Modes, MouseEncoding, MouseMode, Style, buffer::Glyph,
     charset::Charset, sgr,
 };
 
 const MAX_CELL_WORK: usize = 1_048_576;
-const DA1: &[u8] = b"\x1b[?64;1;2;6;22c";
-const DA2: &[u8] = b"\x1b[>41;0;0c";
+// DEC service class 2 with ANSI colour. The owner controls the actual
+// dimensions, so host-directed 80/132 switching is absent from DA (F4).
+const DA1: &[u8] = b"\x1b[?62;22c";
+const DA2: &[u8] = b"\x1b[>1;0;0c";
 
 pub struct Budget {
     remaining: usize,
@@ -227,17 +229,15 @@ impl Terminal {
                     continue;
                 }
             }
-            let scalar = self.charsets[self.gl].map(scalar);
+            let glyph = self.charsets[self.gl]
+                .map(scalar)
+                .map_or_else(|| Glyph::unicode(scalar), Glyph::replaced);
             let cost = self
                 .buffer
-                .print_cost(scalar, self.modes.auto_wrap, self.modes.insert);
+                .print_cost(glyph, self.modes.auto_wrap, self.modes.insert);
             budget.charge(cost).map_err(error)?;
-            self.buffer.write_text_cell(
-                scalar,
-                self.style,
-                self.modes.auto_wrap,
-                self.modes.insert,
-            );
+            self.buffer
+                .write_text_cell(glyph, self.style, self.modes.auto_wrap, self.modes.insert);
         }
         Ok(Effect::Changed)
     }
@@ -371,7 +371,9 @@ impl Terminal {
             return match (prefix, command) {
                 (b'?', b'h' | b'l') => self.dec_modes(params, command == b'h', budget),
                 (b'?', b'n') => budget.checked_effect(self.status(first, true)),
-                (b'>', b'c') => budget.checked_effect(Effect::Reply(DA2.to_vec())),
+                (b'>', b'c') if device_query(params) => {
+                    budget.checked_effect(Effect::Reply(DA2.to_vec()))
+                }
                 _ => Ok(Effect::None),
             };
         }
@@ -429,7 +431,9 @@ impl Terminal {
                     _ => self.buffer.scroll_down(count, self.style),
                 }
             }
-            b'c' => return budget.checked_effect(Effect::Reply(DA1.to_vec())),
+            b'c' if device_query(params) => {
+                return budget.checked_effect(Effect::Reply(DA1.to_vec()));
+            }
             b'g' => {
                 match first.unwrap_or_default() {
                     0 => self.tabs[usize::from(cursor.column)] = false,
@@ -444,10 +448,7 @@ impl Terminal {
                 return Ok(Effect::None);
             }
             b'n' => return budget.checked_effect(self.status(first, false)),
-            b'r' => {
-                budget.edit(1)?;
-                self.set_region(first, raw(1));
-            }
+            b'r' => return self.set_region(params, budget),
             b's' => return Ok(self.save()),
             b'u' => {
                 budget.edit(1)?;
@@ -560,16 +561,36 @@ impl Terminal {
         }
     }
 
-    fn set_region(&mut self, top: Option<u16>, bottom: Option<u16>) {
-        let top = default_one(top) - 1;
-        let bottom = bottom
-            .filter(|&part| part != 0)
-            .unwrap_or(self.buffer.size().rows())
-            - 1;
-        if !self.buffer.set_margins(top, bottom) {
-            self.buffer.reset_margins();
+    fn set_region(
+        &mut self,
+        params: &[Parameter],
+        budget: &mut Budget,
+    ) -> Result<Effect, ApplyError> {
+        if params.len() > 2
+            || params
+                .iter()
+                .any(|parameter| matches!(parameter, Parameter::Group(_)))
+        {
+            return Ok(Effect::None);
         }
+        let top = default_one(params.first().and_then(value)) - 1;
+        let rows = self.buffer.size().rows();
+        // DEC and xterm validate the usable region; clamp an oversized bottom
+        // to the visible screen before rejecting an equal or reversed range.
+        let bottom = params
+            .get(1)
+            .and_then(value)
+            .filter(|&part| part != 0)
+            .unwrap_or(rows)
+            .min(rows)
+            - 1;
+        if !self.buffer.valid_margins(top, bottom) {
+            return Ok(Effect::None);
+        }
+        budget.edit(1)?;
+        self.buffer.set_margins(top, bottom);
         self.position(1, 1);
+        Ok(Effect::Changed)
     }
 
     fn position(&mut self, row: u16, column: u16) {
@@ -586,13 +607,22 @@ impl Terminal {
     }
 
     fn vertical(&mut self, amount: i32, column: u16) {
-        let target = i32::from(self.buffer.cursor().row) + amount;
-        let row = if self.modes.origin {
-            let (top, bottom) = self.buffer.margins();
-            target.clamp(i32::from(top), i32::from(bottom))
+        let cursor = self.buffer.cursor().row;
+        let (top, bottom) = self.buffer.margins();
+        // The relative movement encounters a scroll margin in its direction
+        // even with DECOM off. A cursor outside that margin stays outside
+        // when moving away from it (VT220 §4.7).
+        let min_row = if self.modes.origin || cursor >= top {
+            top
         } else {
-            target
+            0
         };
+        let max_row = if self.modes.origin || cursor <= bottom {
+            bottom
+        } else {
+            self.buffer.size().rows() - 1
+        };
+        let row = (i32::from(cursor) + amount).clamp(i32::from(min_row), i32::from(max_row));
         self.buffer.move_to(row, i32::from(column));
     }
 
@@ -720,6 +750,10 @@ fn value(parameter: &Parameter) -> Option<u16> {
         Parameter::Value(number) => number,
         Parameter::Group(_) => None,
     }
+}
+
+fn device_query(params: &[Parameter]) -> bool {
+    matches!(params, [] | [Parameter::Value(None | Some(0))])
 }
 
 fn default_one(value: Option<u16>) -> u16 {

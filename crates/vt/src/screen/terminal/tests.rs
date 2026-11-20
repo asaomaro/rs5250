@@ -95,7 +95,7 @@ fn origin_motion_and_reports_share_physical_columns() {
 fn g0_g1_shift_and_alignment_respect_escape_intermediates() {
     let mut screen = terminal(2, 12);
     run(&mut screen, b"\x1b(0lqk\x1b)A\x0e#\x0fx\x1b%c");
-    assert_eq!(row(&screen, 0), "┌─┐£│   ");
+    assert_eq!(row(&screen, 0), "┌─┐£│       ");
     run(&mut screen, b"\x1b#8");
     assert_eq!(row(&screen, 0), "EEEEEEEEEEEE");
     assert_eq!(row(&screen, 1), "EEEEEEEEEEEE");
@@ -381,4 +381,87 @@ fn zero_cell_work_rejects_simple_c0_before_cursor_changes() {
         );
         assert_cursor(&screen, 0, 3);
     }
+}
+
+#[test]
+fn dec_graphics_advance_one_cell_and_leave_unicode_width_unchanged() {
+    let mut screen = terminal(3, 4);
+    let replies = run(&mut screen, b"\x1b(0lq\x1b)0\x0ek\x0f\x1b(BX\x1b[6n");
+    assert_eq!(replies.last(), Some(&Effect::Reply(b"\x1b[1;4R".to_vec())));
+    assert_eq!(row(&screen, 0), "┌─┐X");
+    assert!(
+        screen
+            .buffer()
+            .row(0)
+            .unwrap()
+            .all(|cell| cell.width == Width::Single)
+    );
+    run(&mut screen, "日┌");
+    assert_eq!(screen.buffer().cell(1, 0).unwrap().width, Width::Wide);
+    assert_eq!(screen.buffer().cell(1, 2).unwrap().width, Width::Wide);
+    run(&mut screen, b"\x1b(A#");
+    assert_eq!(screen.buffer().cell(2, 0).unwrap().scalar, Some('£'));
+    assert_eq!(screen.buffer().cell(2, 0).unwrap().width, Width::Single);
+}
+
+#[test]
+fn relative_cursor_motion_respects_the_relevant_margin_with_origin_off() {
+    let mut screen = terminal(9, 5);
+    run(&mut screen, b"\x1b[3;6r");
+    for (input, row, column) in [
+        (b"\x1b[4;3H\x1b[8A".as_slice(), 2, 2),
+        (b"\x1b[4;3H\x1b[8B", 5, 2),
+        (b"\x1b[2;3H\x1b[8A", 0, 2),
+        (b"\x1b[8;3H\x1b[8B", 8, 2),
+        (b"\x1b[4;3H\x1b[8E", 5, 0),
+        (b"\x1b[4;3H\x1b[8F", 2, 0),
+    ] {
+        run(&mut screen, input);
+        assert_cursor(&screen, row, column);
+    }
+}
+
+#[test]
+fn invalid_scroll_margins_have_no_effect_on_existing_state() {
+    let mut screen = terminal(9, 5);
+    run(&mut screen, b"\x1b[3;6r\x1b[4;3H");
+    let bounds = screen.buffer().margins();
+    for invalid in [
+        b"\x1b[2;2r".as_slice(),
+        b"\x1b[7;1r",
+        b"\x1b[10;10r",
+        b"\x1b[2:3;6r",
+        b"\x1b[2;3;4r",
+    ] {
+        assert_eq!(run(&mut screen, invalid), [Effect::None]);
+        assert_eq!(screen.buffer().margins(), bounds);
+        assert_cursor(&screen, 3, 2);
+    }
+    assert_eq!(run(&mut screen, b"\x1b[1;10r"), [Effect::Changed]);
+    assert_eq!(screen.buffer().margins(), (0, 8));
+    run(&mut screen, b"\x1b[3;6r\x1b[4;1H");
+    assert_eq!(run(&mut screen, b"\x1b[r"), [Effect::Changed]);
+    assert_eq!(screen.buffer().margins(), (0, 8));
+    assert_cursor(&screen, 0, 0);
+}
+
+#[test]
+fn device_attributes_report_the_vt220_class_and_implemented_capabilities() {
+    let mut screen = terminal(24, 80);
+    run(&mut screen, b"\x1b[?3h");
+    assert!(screen.modes().columns_132);
+    assert_eq!(screen.buffer().size().columns(), 80);
+    assert_eq!(
+        run(&mut screen, b"\x1b[c\x1b[0c\x1b[>c\x1b[>0c"),
+        [
+            Effect::Reply(b"\x1b[?62;22c".to_vec()),
+            Effect::Reply(b"\x1b[?62;22c".to_vec()),
+            Effect::Reply(b"\x1b[>1;0;0c".to_vec()),
+            Effect::Reply(b"\x1b[>1;0;0c".to_vec()),
+        ]
+    );
+    assert_eq!(
+        run(&mut screen, b"\x1b[1c\x1b[>5c\x1b[>:c"),
+        [Effect::None, Effect::None, Effect::None]
+    );
 }

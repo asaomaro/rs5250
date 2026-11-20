@@ -1,0 +1,39 @@
+{
+  "source_revision": "22af3a3",
+  "cargo": {
+    "linux_wsl": {
+      "workspace": 2000,
+      "default": 80,
+      "client": 100,
+      "compiled_client_empty_path": 100,
+      "doctests": 0
+    },
+    "windows_native_x64_msvc": {
+      "default": 80,
+      "client": 100,
+      "compiled_client_empty_path": 100,
+      "doctests": 0
+    },
+    "failed": 0,
+    "ignored": 0,
+    "total_passed": 2560
+  },
+  "workspace_features": [
+    "ts5250-vt/client",
+    "ts5250-tn3270/client",
+    "ts5250-hostserver/client",
+    "ts5250-tn5250/client",
+    "ts5250-tn5250/printer"
+  ],
+  "examples_built_per_os": true,
+  "clippy_deny_warnings_per_os": true,
+  "direct_test_executables_per_os": 2,
+  "python_contracts_per_os": 5,
+  "new_anonymous_attempts_per_os": 2,
+  "linux_smoke_commands": 16,
+  "cross_check_findings": [
+    1,
+    0
+  ],
+  "isolated_mutations_since_t8": 9
+}

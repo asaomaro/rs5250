@@ -17,13 +17,13 @@ impl Charset {
         }
     }
 
-    pub(super) fn map(self, scalar: char) -> char {
+    pub(super) fn map(self, scalar: char) -> Option<char> {
         match self {
-            Self::British if scalar == '#' => '£',
+            Self::British if scalar == '#' => Some('£'),
             Self::Graphics if ('_'..='~').contains(&scalar) => {
-                GRAPHICS[scalar as usize - usize::from(b'_')]
+                Some(GRAPHICS[scalar as usize - usize::from(b'_')])
             }
-            _ => scalar,
+            _ => None,
         }
     }
 }
