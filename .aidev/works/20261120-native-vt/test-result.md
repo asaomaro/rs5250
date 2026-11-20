@@ -162,3 +162,88 @@ smoke: fail (exit 1, 16 本)
 DEC G0/G1の置換文字は1桁に収まり、直接入力した箱線と日本語のUnicode幅を保つ。固定対向のtmuxで物理桁、原点モードがオフの相対移動、余白の内外、失敗で状態を保つ余白指定、最下行での下端の丸めを各2回照合した。DA1とDA2をVT220相当の種類と実装済みの機能へ合わせ、実寸法は既存どおり所有側から変更する。
 
 Linux／Windowsネイティブでclient各104件とClippy、退行注入7件を確認した。独立再点検は0件。 [結果](verification/display-attributes-t9.json)
+
+## 正式R2の起動確認の失敗
+
+```text
+$ /usr/bin/python3 scripts/scs-html-native.py --fixture-binary target/debug/examples/scs_html_fixture
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+smoke: fail (exit 1, 16 本)
+```
+
+LinuxのWebKit検査はケース結果を印字しないまま終了した。先行する15コマンドとVTのRust試験、固定対向、指定実機の匿名接続は通過した。
+
+同じSCS検査を、既存端末GUIテストがWSLで指定するソフトウェア描画とDMABUF無効の設定で単独実行したところ、4面85ステップが通過した。起動確認の再実行にも同じ環境を使う。アプリやSCSのコード、検査項目の変更はない。
+
+## 正式テスト R2の再検証
+
+対象はレビューの修正を含む `b246b8c`。AC1〜AC6を再検証し、Cargoは延べ2,588件成功、失敗・無視0件。Linux workspaceは2,004件。VT単独は両OSで既定各84件、client各104件、空PATHの2バイナリ各104件。固定対向とレシート各5件、指定実機の新規匿名接続各2回、Clippyが通過した。未検証範囲はR1を引き継ぐ。 [正式再試験の結果](verification/formal-test-r2.json)
+
+### 起動確認
+
+```text
+$ LIBGL_ALWAYS_SOFTWARE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 aidev smoke
+smoke: 20261120-native-vt
+$ python3 scripts/native-smoke.py
+{"scenario": "standalone", "no_node_path": true, "http_contracts": true, "settings_opened": true}
+{"scenario": "signal-exit", "native_gui": true, "no_node_path": true, "settings_opened": true}
+{"scenario": "window-close", "native_gui": true, "no_node_path": true, "settings_opened": true}
+{"scenario": "early-exit", "native_gui": true, "no_node_path": true, "settings_opened": false}
+{"scenario": "missing-assets", "native_gui": true, "no_node_path": true, "settings_opened": false}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/pcml_native
+{"prepared":true,"arguments":2,"frame_bytes":71,"network":false}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_program_probe --self-check
+{"network":false,"ok":true,"pcml_programs":3,"scenario":"self_check","version":1}$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_program_live.py
+..................................
+----------------------------------------------------------------------
+Ran 34 tests in 1.641s
+
+OK
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_database_probe --self-check
+{"network":false,"ok":true,"scenario":"self_check","scenarios":["read_only","lob","transaction","cancel"],"version":1}$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_database_live.py
+...........
+----------------------------------------------------------------------
+Ran 11 tests in 0.050s
+
+OK
+$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_database_probe.py target/debug/examples/hostserver_database_probe
+{"read_only_cases": 2, "lob_cases": 2, "transaction_cases": 9, "cancel_cases": 2, "passed": 15, "nodefree_child": true}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/display_session_probe --self-check
+{"version":1,"ok":true,"network":false}
+$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_tn5250_session_live.py
+....
+----------------------------------------------------------------------
+Ran 4 tests in 0.002s
+
+OK
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/tn3270_session_probe --self-check
+{"ok":true,"scenario":"self_check","basic_tcp":true,"extended_tls":true,"query_reply":true,"edit_and_aid":true,"local_close":true}
+$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_tn3270_probe.py target/debug/examples/tn3270_session_probe
+.......
+----------------------------------------------------------------------
+Ran 7 tests in 0.317s
+
+OK
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/vt_session_probe --self-check
+{"local_close":true,"ok":true,"ordered_reply":true,"replay":true,"scenario":"self_check","tcp":true,"trace":true,"user_input":true}
+$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_vt_probe.py target/debug/examples/vt_session_probe
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 0.535s
+
+OK
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/printer_session_probe --self-check
+{"version":1,"ok":true,"loopback":true,"report":true,"reply_flushed":true,"closed":true}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/replay_session_probe --self-check
+{"version":1,"ok":true,"display":true,"printer":true,"trace":true}
+$ /usr/bin/python3 scripts/scs-html-native.py --fixture-binary target/debug/examples/scs_html_fixture
+/workspaces/ts5250-rust/scripts/scs-html-native.py:234: DeprecationWarning: WebKit2.WebView.run_javascript is deprecated
+  self.view.run_javascript(script, None, completed, None)
+/workspaces/ts5250-rust/scripts/scs-html-native.py:227: DeprecationWarning: WebKit2.WebView.run_javascript_finish is deprecated
+  response = json.loads(view.run_javascript_finish(task).get_js_value().to_string())
+{"ok":true,"cases":[{"ok":true,"kind":"main","steps":28,"fontCandidates":7},{"ok":true,"kind":"raw-paint","steps":22,"fontCandidates":7},{"ok":true,"kind":"width-mismatch","steps":13,"fontCandidates":7},{"ok":true,"kind":"reading-width","steps":22,"fontCandidates":7}]}
+smoke: pass (exit 0, 16 本)
+```
+
+再実行の16本はすべて通過した。

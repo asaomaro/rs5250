@@ -60,3 +60,7 @@
 - [must][conv:-] `crates/vt/src/screen/terminal.rs` 原点モードがオフのCUU・CUDが余白の内側から領域を越えた。 / 対応: T9で相対移動の停止位置を検証済み
 - [should][conv:-] `crates/vt/src/screen/terminal.rs` 無効なDECSTBMが既存余白を消してカーソルを移した。 / 対応: T9で余白とカーソルの維持を検証済み
 - [should][conv:-] `crates/vt/src/screen/terminal.rs` DA1が未実装のプリンターと選択消去を申告した。 / 対応: T9で実装範囲とDAの値を照合済み
+
+## ラウンド 2（2026-11-20）
+
+`22af3a3..b246b8c` の独立再点検で、DEC文字集合の物理桁と直接Unicodeの幅、余白の保持と丸め、相対移動、DA申告の4指摘を解消したことを確認した。T9点検の追加2件も解消した。AC1〜AC6は設計とタスクに対応し、正式再試験2,588件、起動確認16本、両OSの匿名初期画面各2回が通過した。未解決のmust、should、nitはいずれも0件。
