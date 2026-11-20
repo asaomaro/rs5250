@@ -22,7 +22,7 @@
       対象: `crates/server/src/settings/{model,store}.rs` の `Session`、`crates/server/src/application/settings.rs` の `resolve_display` と `crates/server/src/lib.rs` の `open_host_trust` / 根拠: research A1
       依存: なし
       AC: AC1, AC5
-- [ ] T3: 保存端末のRegistryで共通の枠、作成と取得、入力許可、終了と公開を扱う。既存TN5250で閉鎖・引渡し競合と本文枠を検証する。
+- [x] T3: 保存端末のRegistryで共通の枠、作成と取得、入力許可、終了と公開を扱う。既存TN5250で閉鎖・引渡し競合と本文枠を検証する。
       対象: `crates/server/src/terminal/registry/{mod,runner}.rs` の `Registry::start` と `RegisteredTerminal`、`crates/server/src/application/terminals.rs` の各ルートと公開 / 根拠: research A2
       依存: T2
       AC: AC1, AC4, AC5
@@ -42,3 +42,5 @@
 T1の検証はLinux・Windows各204件合格。両クライアントの対向で返信の完了と次回待機への割込みを、VTの固定時計で許可の時刻、遅延、未送信を照合した。LinuxのClippyも合格した。
 
 T2の検証はLinux 73件、Windows 71件合格、Linux Clippy合格。ネイティブ設定の読戻しとCAS、異種設定・配列・不正寸法の拒否、平文とTLS信頼設定の準備をHTTPで照合した。
+
+T3の検証はLinux 74件、Windows 72件合格、Linux Clippy合格。切断前に構築した応答を切断後に公開できないことと、本文の複製を含む最終の解放まで枠が保持されることを照合した。

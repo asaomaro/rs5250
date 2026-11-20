@@ -8,6 +8,7 @@ use crate::{
 };
 use axum::{
     Extension, Router,
+    body::{Body, Bytes, to_bytes},
     extract::{Path, Request, State, rejection::PathRejection},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
@@ -15,9 +16,10 @@ use axum::{
 };
 use serde::Deserialize;
 use std::sync::Arc;
-use tokio::sync::oneshot;
+use tokio::sync::{OwnedSemaphorePermit, oneshot};
 
 const MAX_INPUT_BODY: usize = 4096;
+const MAX_SAVED_REPLY: usize = 8 * 1024 * 1024;
 
 impl IntoResponse for RegistryError {
     fn into_response(self) -> Response {
@@ -41,10 +43,19 @@ async fn list(State(api): State<Api>, Extension(access): Extension<Access>) -> R
         Ok(actor) => actor,
         Err(error) => return error.into_response(),
     };
-    match api.terminals.list(&api.authority, &actor) {
-        Ok((entries, grants)) => api.publish_for(&actor, &grants, json(StatusCode::OK, entries)),
-        Err(error) => error.into_response(),
-    }
+    let permit = match api.terminals.reserve_http() {
+        Ok(permit) => permit,
+        Err(error) => return error.into_response(),
+    };
+    let listed = match api.terminals.list(&api.authority, &actor) {
+        Ok(listed) => listed,
+        Err(error) => return error.into_response(),
+    };
+    let grants: Vec<_> = listed.entries.iter().map(|entry| entry.creator()).collect();
+    let reply = hold_body(json(StatusCode::OK, listed.rows), permit).await;
+    api.terminals
+        .publish_list(&listed.entries, || api.publish_for(&actor, &grants, reply))
+        .unwrap_or_else(|error| api.publish_for(&actor, &grants, error.into_response()))
 }
 
 #[derive(Deserialize)]
@@ -80,7 +91,7 @@ async fn start(
             handle: entry.handle().into(),
         },
     );
-    Ok(api.publish_for(&actor, &[entry.creator()], reply))
+    Ok(publish_entry(&api, &actor, &entry, reply))
 }
 
 type Handle = Result<Path<String>, PathRejection>;
@@ -115,6 +126,10 @@ async fn snapshot(
         Ok(found) => found,
         Err(error) => return error.into_response(),
     };
+    let permit = match api.terminals.reserve_http() {
+        Ok(permit) => permit,
+        Err(error) => return error.into_response(),
+    };
     if let Err(error) = entry.claim(&api.authority, &actor) {
         return error.into_response();
     }
@@ -124,7 +139,8 @@ async fn snapshot(
             terminal::snapshot_response(publication.ok_or(terminal::Error::Missing)?, &headers)
         })
         .unwrap_or_else(IntoResponse::into_response);
-    api.publish_for(&actor, &[entry.creator()], reply)
+    let reply = hold_body(reply, permit).await;
+    publish_entry(&api, &actor, &entry, reply)
 }
 
 async fn input(
@@ -135,6 +151,10 @@ async fn input(
 ) -> Response {
     let (actor, entry) = match find(&api, access, handle) {
         Ok(found) => found,
+        Err(error) => return error.into_response(),
+    };
+    let permit = match api.terminals.reserve_http() {
+        Ok(permit) => permit,
         Err(error) => return error.into_response(),
     };
     let command: InputCommand = match decode_with_limit(request, MAX_INPUT_BODY).await {
@@ -152,7 +172,46 @@ async fn input(
         },
         Err(error) => error.into_response(),
     };
-    api.publish_for(&actor, &[entry.creator()], reply)
+    let reply = hold_body(reply, permit).await;
+    publish_entry(&api, &actor, &entry, reply)
+}
+
+fn publish_entry(
+    api: &Api,
+    actor: &Principal,
+    entry: &RegisteredTerminal,
+    reply: Response,
+) -> Response {
+    entry
+        .publish_response(|| api.publish_for(actor, &[entry.creator()], reply))
+        .unwrap_or_else(|error| api.publish_for(actor, &[entry.creator()], error.into_response()))
+}
+
+struct LeasedBody {
+    bytes: Bytes,
+    _permit: OwnedSemaphorePermit,
+}
+
+impl AsRef<[u8]> for LeasedBody {
+    fn as_ref(&self) -> &[u8] {
+        &self.bytes
+    }
+}
+
+async fn hold_body(reply: Response, permit: OwnedSemaphorePermit) -> Response {
+    let (parts, body) = reply.into_parts();
+    let Ok(bytes) = to_bytes(body, MAX_SAVED_REPLY).await else {
+        return terminal::Error::Unavailable.into_response();
+    };
+    if bytes.is_empty() {
+        return Response::from_parts(parts, Body::empty());
+    }
+    // The permit follows the emitted frame, including clones retained by HTTP I/O.
+    let frame = Bytes::from_owner(LeasedBody {
+        bytes,
+        _permit: permit,
+    });
+    Response::from_parts(parts, Body::from(frame))
 }
 
 async fn disconnect(
@@ -182,4 +241,30 @@ async fn disconnect(
         _ => terminal::Error::Unavailable.into_response(),
     };
     api.publish_for(&actor, &[proof], reply)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::terminal::Registry;
+
+    #[tokio::test]
+    async fn saved_reply_capacity_follows_frames_until_the_last_clone_is_released() {
+        let registry = Registry::default();
+        let mut frames = Vec::new();
+        for _ in 0..8 {
+            let reply = json(StatusCode::OK, serde_json::json!({"state": "open"}));
+            let held = hold_body(reply, registry.reserve_http().unwrap()).await;
+            frames.push(to_bytes(held.into_body(), MAX_SAVED_REPLY).await.unwrap());
+        }
+        let data = frames.pop().unwrap();
+        let delayed = data.clone();
+        drop(data);
+        assert!(matches!(
+            registry.reserve_http(),
+            Err(terminal::Error::Busy)
+        ));
+        drop(delayed);
+        assert!(registry.reserve_http().is_ok());
+    }
 }

@@ -261,7 +261,7 @@ pub(crate) struct Mutation {
     next: Option<Snapshot>,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) enum Error {
     Invalid,
     Missing,

@@ -17,7 +17,7 @@ use std::{
     time::Duration,
 };
 use tokio::{
-    sync::{mpsc, oneshot, watch},
+    sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot, watch},
     time::Instant,
 };
 use ts5250_tn5250::session::{client::SessionUpdates, interaction::Interaction};
@@ -27,10 +27,20 @@ const OWNER_CONNECTIONS: usize = 4;
 const HISTORY_LIMIT: usize = 32;
 const HISTORY_AGE: Duration = Duration::from_secs(30);
 const ACQUISITION_WAIT: Duration = Duration::from_secs(10);
+const HTTP_SAVED_OPERATIONS: usize = 8;
 
-#[derive(Default)]
 pub(crate) struct Registry {
     book: Mutex<Book>,
+    http: Arc<Semaphore>,
+}
+
+impl Default for Registry {
+    fn default() -> Self {
+        Self {
+            book: Mutex::default(),
+            http: Arc::new(Semaphore::new(HTTP_SAVED_OPERATIONS)),
+        }
+    }
 }
 
 #[derive(Default)]
@@ -74,6 +84,11 @@ pub(crate) struct ListedTerminal {
     pub(crate) state: &'static str,
 }
 
+pub(crate) struct ListedTerminals {
+    pub(crate) rows: Vec<ListedTerminal>,
+    pub(crate) entries: Vec<Arc<RegisteredTerminal>>,
+}
+
 pub(crate) enum RegistryError {
     Access(AccessError),
     Terminal(Error),
@@ -92,6 +107,13 @@ impl From<Error> for RegistryError {
 }
 
 impl Registry {
+    pub(crate) fn reserve_http(&self) -> Result<OwnedSemaphorePermit, Error> {
+        self.http
+            .clone()
+            .try_acquire_owned()
+            .map_err(|_| Error::Busy)
+    }
+
     pub(crate) fn start(
         self: &Arc<Self>,
         authority: Authority,
@@ -185,15 +207,17 @@ impl Registry {
         &self,
         authority: &Authority,
         principal: &Principal,
-    ) -> Result<(Vec<ListedTerminal>, Vec<GrantId>), RegistryError> {
+    ) -> Result<ListedTerminals, RegistryError> {
         let actor = authority.actor(principal)?;
         let entries: Vec<_> = {
             let mut book = self.book.lock().expect("terminal registry");
             book.prune();
             book.entries.values().cloned().collect()
         };
-        let mut terminal_list = Vec::new();
-        let mut creators = Vec::new();
+        let mut listed = ListedTerminals {
+            rows: Vec::new(),
+            entries: Vec::new(),
+        };
         for entry in entries {
             if !can_see(&actor, &entry.owner) || authority.actor(&entry.creator).is_err() {
                 continue;
@@ -211,14 +235,41 @@ impl Registry {
                     SessionState::Closed(_) => "closed",
                 },
             };
-            terminal_list.push(ListedTerminal {
+            listed.rows.push(ListedTerminal {
                 handle: entry.handle.clone(),
                 label: entry.label.clone(),
                 state: phase,
             });
-            creators.push(entry.creator());
+            drop(state);
+            listed.entries.push(entry);
         }
-        Ok((terminal_list, creators))
+        Ok(listed)
+    }
+
+    /// Hold each listed entry through handoff so explicit close and publication
+    /// have one ordering. Serialize before entering this short lock scope.
+    pub(crate) fn publish_list<T>(
+        &self,
+        entries: &[Arc<RegisteredTerminal>],
+        handoff: impl FnOnce() -> T,
+    ) -> Result<T, Error> {
+        let book = self.book.lock().expect("terminal registry");
+        let mut held = Vec::with_capacity(entries.len());
+        for entry in entries {
+            if !book
+                .entries
+                .get(entry.handle())
+                .is_some_and(|installed| Arc::ptr_eq(installed, entry))
+            {
+                return Err(Error::Missing);
+            }
+            let state = entry.state.lock().expect("registered terminal");
+            if state.closing {
+                return Err(Error::Missing);
+            }
+            held.push(state);
+        }
+        Ok(handoff())
     }
 
     pub(crate) fn cancel_startups(&self, grants: &[GrantId]) {
@@ -335,6 +386,22 @@ impl RegisteredTerminal {
 
     pub(crate) fn creator(&self) -> GrantId {
         self.creator.grant()
+    }
+
+    fn admit_step(&self, authority: &Authority, actor: &Principal) -> Option<OperationPermit> {
+        let state = self.state.lock().expect("registered terminal");
+        if state.closing || state.busy != Some(actor.grant()) {
+            return None;
+        }
+        authority.admit(actor, Some(self.creator())).ok()
+    }
+
+    pub(crate) fn publish_response<T>(&self, handoff: impl FnOnce() -> T) -> Result<T, Error> {
+        let state = self.state.lock().expect("registered terminal");
+        if state.closing {
+            return Err(Error::Missing);
+        }
+        Ok(handoff())
     }
 
     /// A first authorized view proves the caller received the newly issued handle.
@@ -457,5 +524,58 @@ impl RegisteredTerminal {
             _ => None,
         };
         Ok(Some(Publication::Open(presentation, current, indicators)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::terminal::{ConnectTimeouts, TransportSecurity};
+    use std::num::NonZeroU16;
+    use ts5250_tn5250::{datastream::DisplayConfig, terminal_type::ScreenSize};
+
+    #[tokio::test]
+    async fn explicit_close_invalidates_an_already_prepared_snapshot_and_list() {
+        let authority = Authority::local().unwrap();
+        let actor = authority.local_principal().unwrap();
+        let registry = Arc::new(Registry::default());
+        let peer = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
+            .await
+            .unwrap();
+        let transport = TransportConfig::prepare(
+            "127.0.0.1",
+            NonZeroU16::new(peer.local_addr().unwrap().port()).unwrap(),
+            TransportSecurity::Plaintext,
+            ConnectTimeouts::default(),
+        )
+        .unwrap();
+        let entry = registry
+            .start(
+                authority.clone(),
+                actor.clone(),
+                Label::new("synthetic terminal").ok().unwrap(),
+                transport,
+                DisplayOptions::new(DisplayConfig {
+                    ccsid: 37,
+                    alternate: ScreenSize::Size27x132,
+                }),
+            )
+            .ok()
+            .unwrap();
+        let prepared = entry.publication(None).ok().flatten().unwrap();
+        let listed = registry.list(&authority, &actor).ok().unwrap();
+        assert_eq!(listed.entries.len(), 1);
+        assert!(entry.publish_response(|| true).unwrap());
+        let closing = entry.disconnect(&authority, &actor).ok().unwrap();
+        assert!(matches!(
+            entry.publish_response(|| prepared),
+            Err(Error::Missing)
+        ));
+        assert!(matches!(
+            registry.publish_list(&listed.entries, || listed.rows),
+            Err(Error::Missing)
+        ));
+        entry.wait_closed().await;
+        drop(closing);
     }
 }

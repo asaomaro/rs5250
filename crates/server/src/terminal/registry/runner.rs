@@ -210,14 +210,7 @@ struct StepAdmission {
 
 impl StepAdmission {
     fn start(&self) -> bool {
-        let state = self.entry.state.lock().expect("registered terminal");
-        if state.closing || state.busy != Some(self.actor.grant()) {
-            return false;
-        }
-        let Ok(permit) = self
-            .authority
-            .admit(&self.actor, Some(self.entry.creator()))
-        else {
+        let Some(permit) = self.entry.admit_step(&self.authority, &self.actor) else {
             return false;
         };
         *self.effect.lock().expect("terminal effect") = Some(permit);
