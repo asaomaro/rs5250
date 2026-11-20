@@ -1,6 +1,50 @@
 use super::{Data, FieldAttributes, Screen, Slot};
 
 impl Screen {
+    pub(crate) fn data_at(&self, position: u16) -> Option<Data> {
+        match self.slots[usize::from(position)] {
+            Slot::Data(data) => Some(data),
+            Slot::Field(_) => None,
+        }
+    }
+
+    pub(crate) fn replace_data(&mut self, position: u16, data: Data) {
+        let slot = &mut self.slots[usize::from(position)];
+        debug_assert!(matches!(slot, Slot::Data(_)));
+        *slot = Slot::Data(data);
+    }
+
+    pub(crate) fn mark_modified(&mut self, field_position: Option<u16>) {
+        if let Some(position) = field_position
+            && let Slot::Field(field) = &mut self.slots[usize::from(position)]
+        {
+            field.set_modified();
+        }
+    }
+
+    pub(crate) fn clear_input(&mut self) -> bool {
+        let mut owner = self.field_index(0).map(|index| index as u16);
+        let mut protected = owner
+            .and_then(|index| self.attribute_at(index))
+            .is_some_and(FieldAttributes::is_protected);
+        let mut changed = false;
+        for position in 0..self.dimensions.cells() {
+            match self.slots[usize::from(position)] {
+                Slot::Field(attributes) => {
+                    owner = Some(position);
+                    protected = attributes.is_protected();
+                }
+                Slot::Data(data) if !protected && (data.byte != 0 || data.graphic) => {
+                    self.slots[usize::from(position)] = Slot::default();
+                    self.mark_modified(owner);
+                    changed = true;
+                }
+                Slot::Data(_) => {}
+            }
+        }
+        changed
+    }
+
     pub(crate) fn dbcs_enabled(&self) -> bool {
         self.codec.is_dbcs()
     }

@@ -62,6 +62,10 @@ EAUの新規2回は入力を解錠し、カーソルを0に戻し、保護され
 
 旧 `session.ts` の移動、文字単位入力、挿入、後退、消去、削除、EOF消去、DUP、Field Markは別操作。既存の部分入力は、収まった文字まで確定し失敗文字の位置を返す。画面位置、欄保護、DBCS対とシフト境界、MDT、ロックを両方の参照対向で比較する。 `crates/ebcdic` は既存CCSIDと厳密・混在変換を所有する。グラフィックエスケープは別文字集合で、通常EBCDICだけでは足りない。
 
+配布ACSの同じSBCS固定対向で左矢印、Backspace、Delete、Erase EOF、Erase Inputを新規各2回測定した。左矢印は桁の移動、Backspaceは手前の文字を消して後続を詰め、Deleteは現在の文字を消して後続を詰めた。 `PS3270::processBackspaceKey` から `entryAssist_generatedDBCSSOSI` を通ることとも一致する。旧s3270のBackspaceを移動だけとする挙動は左矢印で提供する。
+
+CCSID 939の混在欄6桁では、新規2回とも3文字のうち2文字とSO/SIが残った。ACSはこの試行後に次欄へ移動し、RustのAPIは適用済み2文字を返して残りの失敗を通知し、最後に確定した位置を維持する。純DBCS欄のDUPとField Markは各2回で `00 1c`・`00 1e` の2桁を使い、内部表示は全角の `＊`・`；`、Enter応答は非ゼロ桁のみだった。Rustも同じ2桁と返信を使う。 [編集操作の合成測定](verification/reference-editor.json)
+
 ### F6。読み取り・AID・IBM iのキー
 
 ACS `DS3270::process3270DS` でRead Buffer、Read Modified、Read Modified Allは異なる転送モードへ入る。 `sendAid` はEnterなど通常応答、Clear・PAの短い経路、行や欄を伴う応答を分ける。 `sendData` はIACの二重化とEORを付ける。旧製品はField／Extended Field／Characterの3応答モードを保持し、文字モードでは指定属性を使う。Erase/WriteにWCC Resetがあると既定へ戻ることを旧独立対向で観測した。`DS3270::sendAll` のRMAと通常変更欄転送はどちらもMDTを持つ欄を選ぶ。PA/Clear後のRMは短形式だが、RMAは同じ保持中AIDにカーソルと変更欄を続け、Read Bufferは全面と属性を返す。ACSの `processWCC` でRestoreは保持中AIDを0x60に戻し、EAUも同じ初期値へ戻す。旧 `e2e-rma-eau.test.ts` はs3270対向でPA1、RM、RMA、RB、EAU後の順を照合した。転送モード、NULL省略、属性とGE・DBCSの保持、WCCによる復帰は固定対向で送信内容まで照合する。

@@ -41,11 +41,12 @@
       検証: Query／Query Listと能力、寸法・日本語・未知要求、各応答モード、短PA/Clearと保持AID、RMとRMAの形の違い、EAU後、読み取りのGE・DBCS・NULL。合成両対向の応答を数値で照合。
       結果: Linux／Windowsネイティブ各58件、失敗・無視0、追加12件。Linux Clippy、退行注入6件、独立再点検0件。固定対向のACSとs3270の対象例を各2回。Linuxの空PATHから指定実機の匿名初期画面に新規2回到達。
 
-- [ ] T6: 編集、純粋セッションとホスト固有キーの進行を実装する
+- [x] T6: 編集、純粋セッションとホスト固有キーの進行を実装する
       対象: `crates/tn3270/src/{edit,session}`、D1〜D5、F3・F5・F6。
       依存: T2, T3, T4, T5
       AC: AC1, AC2, AC3, AC4, AC5, AC6
       検証: 保護とロック、各編集・移動とDBCSの原子性、適用済み文字数、IBM iのPA1→解錠→PF、途中期限と切断、NVTからの遷移、出力と画面の順序・世代。
+      結果: Linux／Windowsネイティブ各78件、失敗・無視0、追加20件。Linux Clippy、退行注入7件、独立再点検0件。固定対向の配布ACSでSBCS操作、混在・純DBCS入力、全角のDUPとField Markを条件ごと2回確認。IBM iのキーは合成で送信順と期限を照合。
 
 - [ ] T7: TCP/TLSと切断・取消・絶対期限をネイティブ接続に結線する
       対象: `crates/tn3270/src/client`、任意featureと公開Rust入口、D5、F7。

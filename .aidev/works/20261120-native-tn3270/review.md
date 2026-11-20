@@ -13,3 +13,9 @@
 - [should][conv:-] `crates/tn3270/src/datastream/structured.rs` 短い反復命令の展開後処理と連続フィールド数に上限が無かった。 / 対応: 修正済（T4。256件と1,048,576桁相当で反復前に検査）
 - [must][conv:-] `crates/tn3270/src/datastream/structured.rs` Reply Modeの重複属性が保持され、後の各桁で線形に探索された。 / 対応: 修正済（T5。実装済み種類だけの固定上限の集合に変換し、6万件の入力で検証）
 - [should][conv:-] `crates/tn3270/src/datastream/query.rs` 再送Summaryを昇順にしていた。 / 対応: 修正済（T5。初回は昇順、再送はACSの返信順）
+- [must][conv:-] `crates/tn3270/src/session/receive.rs` 後続の壊れたレコードが完結済みの先行イベントを消した。 / 対応: 修正済（T6。成功した電文までを順に保持し、未完の電文のイベントだけを巻き戻す）
+- [must][conv:-] `crates/tn3270/src/edit/typing.rs` 混在欄のDBCS先頭にSBCSを挿入して対を壊した。 / 対応: 修正済（T6。セルを変更する前に1バイト挿入を拒否し、整列した2バイト挿入は保持）
+- [should][conv:-] `crates/tn3270/src/edit/typing.rs` 単一欄を一周すると次の入力が接頭部を上書きした。 / 対応: 修正済（T6。欄内の残り桁が減らなくなった時点で入力済み件数とFullを返す）
+- [should][conv:-] `crates/tn3270/src/edit/movement.rs` 別の区間のSIをEOF消去の終了桁に採った。 / 対応: 修正済（T6。消去位置までの最新SO/SIだけで判定）
+- [should][conv:-] `crates/tn3270/src/edit/movement.rs` 空欄の消去がMDTを立てた。 / 対応: 修正済（T6。実際に消すデータがある場合だけ変更し、空欄の世代も保持）
+- [should][conv:-] `crates/tn3270/src/session/mod.rs` AIDのフレーム化失敗で画面・ロックだけが確定した。 / 対応: 修正済（T6。フレーム化の成功後にClear・保持AIDとロックを確定）

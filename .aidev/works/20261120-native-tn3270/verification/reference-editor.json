@@ -1,0 +1,100 @@
+{
+  "source": "distributed ACS synthetic fixed local TCP",
+  "fresh_runs_for_each_case": 2,
+  "sbcs": {
+    "left": {
+      "cursor": 2,
+      "cells_at_positions_1_through_4": [
+        193,
+        194,
+        195,
+        196
+      ]
+    },
+    "backspace": {
+      "cursor": 2,
+      "cells_at_positions_1_through_4": [
+        193,
+        195,
+        196,
+        0
+      ]
+    },
+    "delete": {
+      "cursor": 3,
+      "cells_at_positions_1_through_4": [
+        193,
+        194,
+        196,
+        0
+      ]
+    },
+    "eraseeof": {
+      "cursor": 3,
+      "cells_at_positions_1_through_4": [
+        193,
+        194,
+        0,
+        0
+      ]
+    },
+    "erinp": {
+      "cursor": 1,
+      "cells_at_positions_1_through_4": [
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "mixed_input": {
+    "field_data_capacity": 6,
+    "requested_scalars": 3,
+    "accepted_scalars": 2,
+    "host_bytes": [
+      14,
+      69,
+      98,
+      69,
+      102,
+      15
+    ],
+    "acs_cursor_after_attempt": 8
+  },
+  "pure_dbcs": {
+    "field_data_capacity": 6,
+    "host_bytes_after_three_dbcs_scalars": [
+      69,
+      98,
+      69,
+      102,
+      72,
+      231
+    ],
+    "markers": {
+      "dup": {
+        "scalar": 65290,
+        "positions": [
+          0,
+          28
+        ],
+        "cursor": 3,
+        "shortened_field_data_in_enter": [
+          28
+        ]
+      },
+      "fieldmark": {
+        "scalar": 65307,
+        "positions": [
+          0,
+          30
+        ],
+        "cursor": 3,
+        "shortened_field_data_in_enter": [
+          30
+        ]
+      }
+    }
+  }
+}

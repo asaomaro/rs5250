@@ -51,6 +51,10 @@ impl FieldAttributes {
         self.basic &= !MODIFIED;
     }
 
+    pub(super) fn set_modified(&mut self) {
+        self.basic |= MODIFIED;
+    }
+
     pub const fn display(self) -> Display {
         match self.basic & 0x0c {
             0x04 => Display::Detectable,

@@ -1,7 +1,7 @@
 use std::fmt;
-use ts5250_ebcdic::{Codec, SI, SO};
+use ts5250_ebcdic::Codec;
 
-use super::{Data, Display, ExtendedAttributes, FieldAttributes, Screen, Slot, is_attribute};
+use super::{Display, ExtendedAttributes, Field, Screen, Slot};
 use crate::geometry::Dimensions;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -40,6 +40,7 @@ pub struct Snapshot {
     pub dimensions: Dimensions,
     pub cursor: u16,
     pub cells: Vec<Cell>,
+    pub fields: Vec<Field>,
 }
 
 impl fmt::Debug for Snapshot {
@@ -53,23 +54,32 @@ impl fmt::Debug for Snapshot {
 }
 
 impl Screen {
-    /// Project physical cells in row-major order. The traversal starts at a
-    /// real field or shift boundary so runs can cross either kind of line end.
+    /// Project physical cells in row-major order. Field ownership starts with
+    /// the final field when its data wraps onto the first row.
     pub fn snapshot(&self) -> Snapshot {
-        let mut cells = vec![Cell::default(); self.slots.len()];
-        let length = self.slots.len();
-        let start = projection_start(&self.slots);
-        let mut field = FieldAttributes::default();
-        let mut shifted = false;
-        let mut lead = None;
-        for offset in 0..length {
-            let index = (start + offset) % length;
+        let kinds = self.cell_kinds();
+        let mut cells = Vec::with_capacity(self.slots.len());
+        let mut fields: Vec<Field> = Vec::new();
+        let mut field = self
+            .field_at(0)
+            .map_or_else(Default::default, |field| field.attributes);
+        for (index, kind) in kinds.into_iter().enumerate() {
             let data = match self.slots[index] {
                 Slot::Field(attributes) => {
                     field = attributes;
-                    shifted = false;
-                    lead = None;
-                    cells[index].kind = CellKind::Field;
+                    let position = index as u16;
+                    if let Some(previous) = fields.last_mut() {
+                        previous.length = position - previous.position - 1;
+                    }
+                    fields.push(Field {
+                        position,
+                        length: 0,
+                        attributes,
+                    });
+                    cells.push(Cell {
+                        kind: CellKind::Field,
+                        ..Cell::default()
+                    });
                     continue;
                 }
                 Slot::Data(data) => data,
@@ -77,87 +87,54 @@ impl Screen {
             let display = field.display();
             let protected = field.is_protected();
             if display == Display::Hidden {
-                // Mask the entire field before decoding or projecting character attributes.
-                cells[index] = Cell {
+                // Mask before publishing position roles, attributes, or characters.
+                cells.push(Cell {
                     kind: CellKind::Hidden,
                     display,
                     protected,
                     ..Cell::default()
-                };
+                });
                 continue;
             }
-            let attributes = data.attributes.inherited_from(field.extended);
-            let mut cell = Cell {
-                kind: CellKind::Single,
-                character: None,
+
+            let character = match kind {
+                CellKind::Single => single_character(self.codec, data.byte),
+                CellKind::Graphic => super::graphic::decode(data.byte),
+                CellKind::DbcsLead => {
+                    let next = (index + 1) % self.slots.len();
+                    let Slot::Data(second) = self.slots[next] else {
+                        unreachable!("a DBCS pair cannot include a field attribute");
+                    };
+                    match (data.byte, second.byte) {
+                        (0, 0x1c) => Some('＊'),
+                        (0, 0x1e) => Some('；'),
+                        (first, second) if pair(first, second) => self
+                            .codec
+                            .decode_dbcs_pair(first, second)
+                            .and_then(char::from_u32),
+                        _ => None,
+                    }
+                }
+                _ => None,
+            };
+            cells.push(Cell {
+                kind,
+                character,
                 display,
                 protected,
-                attributes,
-            };
-            if is_graphic(data, attributes) {
-                lead = None;
-                cell.kind = CellKind::Graphic;
-                cell.character = super::graphic::decode(data.byte);
-            } else if let Some(shift) = shift_control(data, attributes) {
-                lead = None;
-                shifted = self.codec.is_dbcs() && shift == CellKind::ShiftOut;
-                cell.kind = shift;
-            } else if self.codec.is_dbcs() && (shifted || attributes.is_dbcs()) {
-                if let Some((first_index, first_byte)) = lead.take() {
-                    let first: &mut Cell = &mut cells[first_index];
-                    first.kind = CellKind::DbcsLead;
-                    first.character = pair(first_byte, data.byte)
-                        .then(|| self.codec.decode_dbcs_pair(first_byte, data.byte))
-                        .flatten()
-                        .and_then(char::from_u32);
-                    cell.kind = CellKind::DbcsTrail;
-                } else {
-                    lead = Some((index, data.byte));
-                    cell.kind = CellKind::IncompleteDbcs;
-                }
-            } else {
-                lead = None;
-                cell.character = single_character(self.codec, data.byte);
-            }
-            cells[index] = cell;
+                attributes: data.attributes.inherited_from(field.extended),
+            });
+        }
+        if let Some(first) = fields.first().map(|field| field.position) {
+            let last = fields.last_mut().expect("there is a first field");
+            last.length = self.dimensions.cells() - last.position - 1 + first;
         }
         Snapshot {
             dimensions: self.dimensions,
             cursor: self.cursor,
             cells,
+            fields,
         }
-    }
-}
-
-fn projection_start(slots: &[Slot]) -> usize {
-    if let Some(index) = slots.iter().position(is_attribute) {
-        return index;
-    }
-    if let Some(index) = slots.iter().position(
-        |slot| matches!(slot, Slot::Data(data) if shift_control(*data, data.attributes).is_some()),
-    ) {
-        return index;
-    }
-    slots
-        .iter()
-        .position(
-            |slot| matches!(slot, Slot::Data(data) if data.graphic || !data.attributes.is_dbcs()),
-        )
-        .unwrap_or(0)
-}
-
-fn is_graphic(data: Data, effective: ExtendedAttributes) -> bool {
-    data.graphic || effective.charset == 0xf1
-}
-
-fn shift_control(data: Data, effective: ExtendedAttributes) -> Option<CellKind> {
-    if is_graphic(data, effective) {
-        return None;
-    }
-    match data.byte {
-        SO => Some(CellKind::ShiftOut),
-        SI => Some(CellKind::ShiftIn),
-        _ => None,
     }
 }
 
