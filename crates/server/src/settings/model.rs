@@ -1,6 +1,11 @@
 use super::SettingsError;
 use serde::{Deserialize, Deserializer, Serialize};
 use std::{collections::BTreeSet, net::Ipv6Addr, num::NonZeroU16};
+use ts5250_tn3270::{
+    geometry::Model,
+    terminal::{HostProfile, TerminalOptions},
+};
+use ts5250_vt::{codec::Encoding, geometry::Size, session::Config, telnet::Options};
 
 /// IDs are opaque keys within a scope and are never used as file paths.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
@@ -112,7 +117,7 @@ fn deserialize_host<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String
     Ok(host)
 }
 
-/// The negotiated 5250 name is produced by the protocol's pattern expansion.
+/// TN5250 expands the pattern. Other display types validate a literal name.
 #[derive(Clone, PartialEq, Eq, Serialize)]
 #[serde(transparent)]
 pub struct DevicePattern(String);
@@ -154,7 +159,69 @@ pub struct System {
 #[serde(rename_all = "snake_case")]
 pub enum SessionKind {
     Display,
+    Tn3270,
+    Vt,
     Printer,
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DisplayHost {
+    #[default]
+    Generic,
+    IbmI,
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum VtEncoding {
+    #[default]
+    Utf8,
+    ShiftJis,
+    EucJp,
+}
+
+/// Each options document belongs to exactly one of the additional display types.
+#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "protocol", rename_all = "snake_case", deny_unknown_fields)]
+pub enum SavedDisplayOptions {
+    Tn3270 {
+        #[serde(default = "default_model")]
+        model: u8,
+        #[serde(default)]
+        host_profile: DisplayHost,
+    },
+    Vt {
+        #[serde(default = "default_rows")]
+        rows: u16,
+        #[serde(default = "default_columns")]
+        columns: u16,
+        #[serde(default)]
+        encoding: VtEncoding,
+        #[serde(default)]
+        host_profile: DisplayHost,
+    },
+}
+
+const fn default_model() -> u8 {
+    2
+}
+
+const fn default_rows() -> u16 {
+    Size::STANDARD.rows()
+}
+
+const fn default_columns() -> u16 {
+    Size::STANDARD.columns()
+}
+
+pub(crate) enum DisplaySpec {
+    Tn5250 {
+        ccsid: u32,
+        device_name: Option<Vec<u16>>,
+    },
+    Tn3270(TerminalOptions),
+    Vt(Config),
 }
 
 /// Session inputs contain only settings that can be used in either scope.
@@ -167,6 +234,97 @@ pub struct Session {
     pub kind: SessionKind,
     pub ccsid: Option<NonZeroU16>,
     pub device: Option<DevicePattern>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "super::accounts::deserialize_optional_object"
+    )]
+    pub display_options: Option<SavedDisplayOptions>,
+}
+
+impl Session {
+    pub(crate) fn display_spec(&self) -> Result<Option<DisplaySpec>, SettingsError> {
+        use SavedDisplayOptions::{Tn3270, Vt};
+
+        let ccsid = self.ccsid.map_or(37, |ccsid| u32::from(ccsid.get()));
+        let name = self.device.as_ref().map(DevicePattern::as_str);
+        let spec = match (self.kind, self.display_options) {
+            (SessionKind::Printer, None) => return Ok(None),
+            (SessionKind::Display, None) => DisplaySpec::Tn5250 {
+                ccsid,
+                device_name: name.map(|pattern| pattern.encode_utf16().collect()),
+            },
+            (SessionKind::Tn3270, configured) => {
+                let (model, host) = match configured {
+                    None => (default_model(), DisplayHost::Generic),
+                    Some(Tn3270 {
+                        model,
+                        host_profile,
+                    }) => (model, host_profile),
+                    _ => return Err(SettingsError::InvalidDisplayOptions),
+                };
+                let model = match model {
+                    2 => Model::Two,
+                    3 => Model::Three,
+                    4 => Model::Four,
+                    5 => Model::Five,
+                    _ => return Err(SettingsError::InvalidDisplayOptions),
+                };
+                let profile = match host {
+                    DisplayHost::Generic => HostProfile::Generic,
+                    DisplayHost::IbmI => HostProfile::IbmI,
+                };
+                let mut options = TerminalOptions::new(model, ccsid, profile)
+                    .map_err(|_| SettingsError::InvalidDisplayOptions)?;
+                if let Some(name) = name {
+                    options = options
+                        .with_name(name)
+                        .map_err(|_| SettingsError::InvalidDisplayOptions)?;
+                }
+                DisplaySpec::Tn3270(options)
+            }
+            (SessionKind::Vt, configured) => {
+                let (size, encoding, host) = match configured {
+                    None => (Size::STANDARD, VtEncoding::Utf8, DisplayHost::Generic),
+                    Some(Vt {
+                        rows,
+                        columns,
+                        encoding,
+                        host_profile,
+                    }) => (
+                        Size::new(rows, columns)
+                            .map_err(|_| SettingsError::InvalidDisplayOptions)?,
+                        encoding,
+                        host_profile,
+                    ),
+                    _ => return Err(SettingsError::InvalidDisplayOptions),
+                };
+                let telnet = match host {
+                    DisplayHost::Generic if self.ccsid.is_none() && name.is_none() => {
+                        Options::generic()
+                    }
+                    DisplayHost::Generic => return Err(SettingsError::InvalidDisplayOptions),
+                    DisplayHost::IbmI => Options::ibm_i(ccsid, name)
+                        .map_err(|_| SettingsError::InvalidDisplayOptions)?,
+                };
+                let encoding = match encoding {
+                    VtEncoding::Utf8 => Encoding::Utf8,
+                    VtEncoding::ShiftJis => Encoding::ShiftJis,
+                    VtEncoding::EucJp => Encoding::EucJp,
+                };
+                DisplaySpec::Vt(Config {
+                    size,
+                    encoding,
+                    telnet,
+                    // The saved-session projection retains only its current view.
+                    history_rows: 0,
+                    ..Config::default()
+                })
+            }
+            _ => return Err(SettingsError::InvalidDisplayOptions),
+        };
+        Ok(Some(spec))
+    }
 }
 
 /// An independently validated set of systems and their sessions in one scope.
@@ -198,6 +356,7 @@ impl Configuration {
             if !sessions.insert(&session.id) {
                 return Err(SettingsError::DuplicateIdentifier);
             }
+            session.display_spec()?;
         }
         Ok(())
     }

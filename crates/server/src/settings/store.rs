@@ -563,6 +563,7 @@ mod tests {
                 label: Label::new("Terminal").unwrap(),
                 system: id("system"),
                 kind: SessionKind::Display,
+                display_options: None,
                 ccsid: None,
                 device: None,
             }],

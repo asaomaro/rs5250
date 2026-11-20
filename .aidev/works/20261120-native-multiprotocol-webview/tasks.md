@@ -18,7 +18,7 @@
       対象: `crates/{tn3270,vt}/src/client/{mod,io}.rs` の `Connection::poll`、`crates/vt/src/telnet/mod.rs` / 根拠: research A3
       依存: なし
       AC: AC2, AC3, AC4
-- [ ] T2: TN3270・VTの保存設定、既定値、種別の検証、CAと型付き接続計画を作成する。設定CASと既存のネイティブTN5250設定を検証する。
+- [x] T2: TN3270・VTの保存設定、既定値、種別の検証、CAと型付き接続計画を作成する。設定CASと既存のネイティブTN5250設定を検証する。
       対象: `crates/server/src/settings/{model,store}.rs` の `Session`、`crates/server/src/application/settings.rs` の `resolve_display` と `crates/server/src/lib.rs` の `open_host_trust` / 根拠: research A1
       依存: なし
       AC: AC1, AC5
@@ -40,3 +40,5 @@
       AC: AC1, AC2, AC3, AC4, AC5, AC6
 
 T1の検証はLinux・Windows各204件合格。両クライアントの対向で返信の完了と次回待機への割込みを、VTの固定時計で許可の時刻、遅延、未送信を照合した。LinuxのClippyも合格した。
+
+T2の検証はLinux 73件、Windows 71件合格、Linux Clippy合格。ネイティブ設定の読戻しとCAS、異種設定・配列・不正寸法の拒否、平文とTLS信頼設定の準備をHTTPで照合した。

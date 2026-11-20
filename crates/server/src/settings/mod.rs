@@ -13,9 +13,10 @@ pub use accounts::initialize_accounts;
 pub(crate) use accounts::{deserialize_object, deserialize_objects};
 #[cfg(test)]
 pub(crate) use disk::WriteFault;
+pub(crate) use model::DisplaySpec;
 pub use model::{
-    Configuration, DevicePattern, Endpoint, Identifier, Label, Security, Session, SessionKind,
-    System,
+    Configuration, DevicePattern, DisplayHost, Endpoint, Identifier, Label, SavedDisplayOptions,
+    Security, Session, SessionKind, System, VtEncoding,
 };
 pub use secret::{CredentialInput, PlainSecret, SecretKey};
 pub use shared::PrinterPolicy;
@@ -33,6 +34,7 @@ pub enum SettingsError {
     InvalidHost,
     InvalidPort,
     InvalidDevicePattern,
+    InvalidDisplayOptions,
     DuplicateIdentifier,
     MissingSystem,
     SettingsNotFound,
@@ -62,6 +64,7 @@ impl SettingsError {
             Self::InvalidHost => "invalid_host",
             Self::InvalidPort => "invalid_port",
             Self::InvalidDevicePattern => "invalid_device_pattern",
+            Self::InvalidDisplayOptions => "invalid_display_options",
             Self::DuplicateIdentifier => "duplicate_identifier",
             Self::MissingSystem => "missing_system",
             Self::SettingsNotFound => "settings_not_found",

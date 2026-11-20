@@ -215,6 +215,13 @@ pub(crate) fn deserialize_objects<'de, D: Deserializer<'de>, T: Deserialize<'de>
         .map(|objects| objects.into_iter().map(|JsonObject(value)| value).collect())
 }
 
+pub(super) fn deserialize_optional_object<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+    deserializer: D,
+) -> Result<Option<T>, D::Error> {
+    Option::<JsonObject<T>>::deserialize(deserializer)
+        .map(|object| object.map(|JsonObject(value)| value))
+}
+
 fn deserialize_accounts<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Vec<Account>, D::Error> {

@@ -2,8 +2,8 @@ use super::{Api, ApiError, access::Access, commit_label, decode, decode_with_lim
 use crate::{
     authority::Principal,
     settings::{
-        Actor, Configuration, CredentialInput, Endpoint, Identifier, PlainSecret, PrinterPolicy,
-        Scope, Security, SessionKind, SettingsStore,
+        Actor, Configuration, CredentialInput, DisplaySpec, Endpoint, Identifier, PlainSecret,
+        PrinterPolicy, Scope, Security, SettingsStore,
     },
 };
 use axum::{
@@ -21,6 +21,7 @@ use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, oneshot};
+use ts5250_tn3270::client as tn3270;
 use ts5250_tn5250::{
     datastream::DisplayConfig,
     session::{
@@ -29,22 +30,41 @@ use ts5250_tn5250::{
     },
     terminal_type::ScreenSize,
 };
+use ts5250_vt::client as vt;
 
 const MAX_CONFIG_BODY: usize = 4 * 1024 * 1024;
 const SETTINGS_OPERATIONS: usize = 4;
 
 #[derive(Clone)]
+pub(crate) struct HostTrust {
+    tn5250: TlsTrust,
+    tn3270: tn3270::TlsTrust,
+    vt: vt::TlsTrust,
+}
+
+impl HostTrust {
+    pub(crate) fn from_der(der: &[u8]) -> Option<Self> {
+        let certificates = &[der];
+        Some(Self {
+            tn5250: TlsTrust::from_der(certificates).ok()?,
+            tn3270: tn3270::TlsTrust::from_der(certificates).ok()?,
+            vt: vt::TlsTrust::from_der(certificates).ok()?,
+        })
+    }
+}
+
+#[derive(Clone)]
 pub(crate) struct SettingsApi {
     store: Arc<Mutex<SettingsStore>>,
     boot: u128,
-    trust: Option<TlsTrust>,
+    trust: Option<HostTrust>,
     operations: Arc<Semaphore>,
 }
 
 impl SettingsApi {
     pub(crate) fn new(
         store: Arc<Mutex<SettingsStore>>,
-        trust: Option<TlsTrust>,
+        trust: Option<HostTrust>,
     ) -> Result<Self, ApiError> {
         let mut boot = [0; 16];
         SystemRandom::new()
@@ -94,12 +114,11 @@ impl SettingsApi {
     }
 
     fn prepare(&self, endpoint: &Endpoint) -> Result<TransportConfig, Readiness> {
-        let security = match endpoint.security {
-            Security::Plaintext => TransportSecurity::Plaintext,
-            Security::Tls => {
-                TransportSecurity::Tls(self.trust.clone().ok_or(Readiness::TrustRequired)?)
-            }
-        };
+        let security = self
+            .trust_for(endpoint)?
+            .map_or(TransportSecurity::Plaintext, |trust| {
+                TransportSecurity::Tls(trust.tn5250.clone())
+            });
         TransportConfig::prepare(
             endpoint.host(),
             endpoint.port,
@@ -107,6 +126,37 @@ impl SettingsApi {
             ConnectTimeouts::default(),
         )
         .map_err(|_| Readiness::Unusable)
+    }
+
+    fn prepare_tn3270(&self, endpoint: &Endpoint) -> Result<tn3270::ConnectionConfig, Readiness> {
+        let security = self
+            .trust_for(endpoint)?
+            .map_or(tn3270::Security::Plaintext, |trust| {
+                tn3270::Security::Tls(trust.tn3270.clone())
+            });
+        tn3270::ConnectionConfig::prepare(endpoint.host(), endpoint.port, security)
+            .map_err(|_| Readiness::Unusable)
+    }
+
+    fn prepare_vt(&self, endpoint: &Endpoint) -> Result<vt::ConnectionConfig, Readiness> {
+        let security = self
+            .trust_for(endpoint)?
+            .map_or(vt::Security::Plaintext, |trust| {
+                vt::Security::Tls(trust.vt.clone())
+            });
+        vt::ConnectionConfig::prepare(endpoint.host(), endpoint.port, security)
+            .map_err(|_| Readiness::Unusable)
+    }
+
+    fn trust_for(&self, endpoint: &Endpoint) -> Result<Option<&HostTrust>, Readiness> {
+        match endpoint.security {
+            Security::Plaintext => Ok(None),
+            Security::Tls => self
+                .trust
+                .as_ref()
+                .map(Some)
+                .ok_or(Readiness::TrustRequired),
+        }
     }
 
     fn replace(
@@ -216,9 +266,11 @@ pub(super) async fn resolve_display(
         let (session, system) = store
             .resolve_session(&actor, &scope, &id)
             .map_err(super::Error::from)?;
-        if session.kind != SessionKind::Display {
+        let Some(DisplaySpec::Tn5250 { ccsid, device_name }) =
+            session.display_spec().map_err(super::Error::from)?
+        else {
             return Err(ApiError::Conflict);
-        }
+        };
         let transport = owner
             .prepare(&system.endpoint)
             .map_err(|readiness| match readiness {
@@ -226,13 +278,10 @@ pub(super) async fn resolve_display(
                 _ => ApiError::BadRequest,
             })?;
         let mut options = DisplayOptions::new(DisplayConfig {
-            ccsid: session.ccsid.map_or(37, |ccsid| u32::from(ccsid.get())),
+            ccsid,
             alternate: ScreenSize::Size27x132,
         });
-        options.device_name = session
-            .device
-            .as_ref()
-            .map(|pattern| pattern.as_str().encode_utf16().collect());
+        options.device_name = device_name;
         Ok((session.label.clone(), transport, options))
     })
     .await
@@ -328,13 +377,17 @@ async fn session(
         let (session, system) = store
             .resolve_session(actor, &scope, &id)
             .map_err(super::Error::from)?;
-        let readiness = match session.kind {
-            SessionKind::Display => match owner.prepare(&system.endpoint) {
-                Ok(_) => Readiness::Ready,
-                Err(status) => status,
-            },
-            SessionKind::Printer => Readiness::Printer,
+        let prepared = match session.display_spec().map_err(super::Error::from)? {
+            Some(DisplaySpec::Tn5250 { .. }) => owner.prepare(&system.endpoint).map(drop),
+            Some(DisplaySpec::Tn3270(options)) => owner
+                .prepare_tn3270(&system.endpoint)
+                .map(|transport| drop((transport, options))),
+            Some(DisplaySpec::Vt(options)) => owner
+                .prepare_vt(&system.endpoint)
+                .map(|transport| drop((transport, options))),
+            None => Err(Readiness::Printer),
         };
+        let readiness = prepared.err().unwrap_or(Readiness::Ready);
         Ok(json(
             StatusCode::OK,
             serde_json::json!({ "session": session, "readiness": readiness }),

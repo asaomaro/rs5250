@@ -30,7 +30,6 @@ use std::{
     time::Duration,
 };
 use tokio::{runtime, sync::oneshot, task::AbortHandle};
-use ts5250_tn5250::session::transport::TlsTrust;
 use zeroize::Zeroizing;
 
 #[derive(Clone, Debug)]
@@ -288,7 +287,7 @@ fn open_settings(
     SettingsStore::open(root, authentication, key).map_err(ServerError::Settings)
 }
 
-fn open_host_trust(path: &Path) -> Result<TlsTrust, ServerError> {
+fn open_host_trust(path: &Path) -> Result<application::HostTrust, ServerError> {
     const MAX_DER: u64 = 65_536;
     let metadata = fs::metadata(path).map_err(|_| ServerError::InvalidHostCa)?;
     if !metadata.is_file() || metadata.len() == 0 || metadata.len() > MAX_DER {
@@ -300,7 +299,7 @@ fn open_host_trust(path: &Path) -> Result<TlsTrust, ServerError> {
         .take(MAX_DER + 1)
         .read_to_end(&mut der)
         .map_err(|_| ServerError::InvalidHostCa)?;
-    TlsTrust::from_der(&[&der]).map_err(|_| ServerError::InvalidHostCa)
+    application::HostTrust::from_der(&der).ok_or(ServerError::InvalidHostCa)
 }
 
 /// 同期起動の各境界で同じ中止判定を使い、GUI終了後の資産読込を続けない。

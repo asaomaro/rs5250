@@ -6,7 +6,7 @@ mod settings;
 mod terminals;
 mod writes;
 
-pub(super) use settings::SettingsApi;
+pub(super) use settings::{HostTrust, SettingsApi};
 pub(super) use writes::Writes;
 
 use crate::{
@@ -189,6 +189,7 @@ impl From<Error> for ApiError {
                 | SettingsError::InvalidHost
                 | SettingsError::InvalidPort
                 | SettingsError::InvalidDevicePattern
+                | SettingsError::InvalidDisplayOptions
                 | SettingsError::InvalidLabel
                 | SettingsError::MissingSystem
                 | SettingsError::InvalidTrustedSetting

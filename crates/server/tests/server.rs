@@ -559,6 +559,19 @@ fn settings_fixture(security: &str) -> Value {
     })
 }
 
+fn multiprotocol_settings(security: &str) -> Value {
+    let mut fixture = settings_fixture(security);
+    fixture["sessions"].as_array_mut().unwrap().extend([
+        json!({"id":"mainframe","label":"3270","system":"terminal-system","kind":"tn3270",
+        "ccsid":37,"device":"LU123","display_options":{
+            "protocol":"tn3270","model":5,"host_profile":"generic"
+        }}),
+        json!({"id":"shell","label":"VT","system":"terminal-system","kind":"vt",
+            "display_options":{"protocol":"vt","rows":35,"columns":100,"encoding":"shift_jis"}}),
+    ]);
+    fixture
+}
+
 fn read_settings(server: &RunningServer, path: &str, proof: &[(&str, &str)]) -> Value {
     account_json(
         &account_request(server, "GET", path, false, proof, None),
@@ -864,14 +877,14 @@ fn local_settings_and_explicit_der_trust_share_the_native_startup_path() {
             shared,
             &[],
             &current["version"],
-            settings_fixture("tls"),
+            multiprotocol_settings("tls"),
         ),
         200,
     );
-    assert_eq!(
-        read_settings(&server, "/api/settings/sessions/display?scope=shared", &[])["readiness"],
-        "ready"
-    );
+    for id in ["display", "mainframe", "shell"] {
+        let path = format!("/api/settings/sessions/{id}?scope=shared");
+        assert_eq!(read_settings(&server, &path, &[])["readiness"], "ready");
+    }
     account_json(
         &account_request(
             &server,
@@ -885,6 +898,85 @@ fn local_settings_and_explicit_der_trust_share_the_native_startup_path() {
     );
     let without_state = start(web.path());
     account_json(&request(&without_state, "GET", "/api/settings"), 404);
+}
+
+#[test]
+fn saved_protocol_options_are_versioned_and_validated_before_publication() {
+    let web = dist();
+    let data = tempfile::tempdir().unwrap();
+    let server = RunningServer::start_with_access(
+        &ServerOptions {
+            web_root: web.path().into(),
+            port: 0,
+            state_dir: Some(data.path().join("state")),
+        },
+        Authentication::Local,
+        None,
+        &AtomicBool::new(false),
+    )
+    .unwrap();
+    let path = "/api/settings";
+    let version = read_settings(&server, path, &[])["version"].clone();
+    let valid = multiprotocol_settings("plaintext");
+    for (position, detail) in [
+        (0, json!({"protocol":"vt"})),
+        (1, json!({"protocol":"tn3270"})),
+        (2, json!({"protocol":"tn3270","model":6})),
+        (2, json!({"protocol":"tn3270","encoding":"utf8"})),
+        (2, json!({"protocol":"vt"})),
+        (3, json!({"protocol":"vt","rows":256,"columns":512})),
+        (3, json!({"protocol":"vt","rows":0})),
+        (3, json!({"protocol":"vt","encoding":"iso2022_jp"})),
+        (
+            3,
+            json!({"protocol":"vt","password":"synthetic-invalid-settings-field"}),
+        ),
+        (3, json!(["vt", 20, 80])),
+    ] {
+        let mut invalid = valid.clone();
+        invalid["sessions"][position]["display_options"] = detail.clone();
+        let rejected = save_settings(&server, path, &[], &version, invalid);
+        assert_eq!(
+            rejected.status, 400,
+            "options at position {position}: {detail}"
+        );
+        assert_eq!(account_json(&rejected, 400)["code"], "INVALID_REQUEST");
+        assert_eq!(read_settings(&server, path, &[])["version"], version);
+    }
+    for (position, key, value) in [
+        (2, "ccsid", json!(65535)),
+        (2, "device", json!("invalid name")),
+        (3, "ccsid", json!(37)),
+        (3, "device", json!("UNUSABLE")),
+    ] {
+        let mut invalid = valid.clone();
+        invalid["sessions"][position][key] = value;
+        let rejected = save_settings(&server, path, &[], &version, invalid);
+        assert_eq!(rejected.status, 400, "{key} at position {position}");
+        assert_eq!(account_json(&rejected, 400)["code"], "INVALID_REQUEST");
+    }
+    account_json(&save_settings(&server, path, &[], &version, valid), 200);
+    let installed = read_settings(&server, path, &[]);
+    let sessions = &installed["configuration"]["sessions"];
+    assert!(sessions[0].get("display_options").is_none());
+    assert_eq!(sessions[2]["display_options"]["model"], 5);
+    assert_eq!(sessions[3]["display_options"]["encoding"], "shift_jis");
+    for id in ["display", "mainframe", "shell"] {
+        let path = format!("/api/settings/sessions/{id}");
+        assert_eq!(read_settings(&server, &path, &[])["readiness"], "ready");
+    }
+    let version = installed["version"].clone();
+    account_json(
+        &save_settings(&server, path, &[], &version, multiprotocol_settings("tls")),
+        200,
+    );
+    for id in ["display", "mainframe", "shell"] {
+        let path = format!("/api/settings/sessions/{id}");
+        assert_eq!(
+            read_settings(&server, &path, &[])["readiness"],
+            "trust_required"
+        );
+    }
 }
 
 #[test]
