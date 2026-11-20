@@ -27,14 +27,14 @@ pub enum ReplyMode {
 }
 
 #[derive(Clone, Copy, Default)]
-struct Data {
-    byte: u8,
-    attributes: ExtendedAttributes,
-    graphic: bool,
+pub(crate) struct Data {
+    pub(crate) byte: u8,
+    pub(crate) attributes: ExtendedAttributes,
+    pub(crate) graphic: bool,
 }
 
 #[derive(Clone, Copy)]
-enum Slot {
+pub(crate) enum Slot {
     Data(Data),
     Field(FieldAttributes),
 }
@@ -80,6 +80,7 @@ pub struct Screen {
     pub(crate) write_address: u16,
     pub(crate) keyboard_locked: bool,
     pub(crate) aid: u8,
+    pub(crate) query_pending: bool,
     pub(crate) reply_mode: ReplyMode,
     codec: Codec,
     slots: Vec<Slot>,
@@ -117,6 +118,7 @@ impl Screen {
             write_address: 0,
             keyboard_locked: true,
             aid: 0x60,
+            query_pending: false,
             reply_mode: ReplyMode::Field,
             codec,
             slots: vec![Slot::default(); usize::from(dimensions.cells())],
@@ -125,6 +127,18 @@ impl Screen {
 
     pub fn dimensions(&self) -> Dimensions {
         self.dimensions
+    }
+
+    pub(crate) fn alternate_dimensions(&self) -> Dimensions {
+        self.model.alternate()
+    }
+
+    pub(crate) fn ccsid(&self) -> u32 {
+        self.codec.ccsid()
+    }
+
+    pub(crate) fn slots(&self) -> &[Slot] {
+        &self.slots
     }
 
     pub fn cursor(&self) -> u16 {

@@ -11,3 +11,5 @@
 - [must][conv:-] `crates/tn3270/src/datastream/structured.rs` 読取り時点の画面と応答モードが残らなかった。 / 対応: 修正済（T4。各フィールド位置で準備し、全体成功時にだけ結果と画面を渡す）
 - [must][conv:-] `crates/tn3270/src/datastream/inbound.rs` SOからSIまでオーダーをデータとして取り込んだ。 / 対応: 修正済（T4。オーダーを独立に解析し、オペランド欠落で全体を破棄）
 - [should][conv:-] `crates/tn3270/src/datastream/structured.rs` 短い反復命令の展開後処理と連続フィールド数に上限が無かった。 / 対応: 修正済（T4。256件と1,048,576桁相当で反復前に検査）
+- [must][conv:-] `crates/tn3270/src/datastream/structured.rs` Reply Modeの重複属性が保持され、後の各桁で線形に探索された。 / 対応: 修正済（T5。実装済み種類だけの固定上限の集合に変換し、6万件の入力で検証）
+- [should][conv:-] `crates/tn3270/src/datastream/query.rs` 再送Summaryを昇順にしていた。 / 対応: 修正済（T5。初回は昇順、再送はACSの返信順）

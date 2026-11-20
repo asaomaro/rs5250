@@ -1,0 +1,191 @@
+{
+  "fixed_counterparts": {
+    "acs_runs_per_case": 2,
+    "query": {
+      "sbcs_full_codes": [
+        129,
+        132,
+        133,
+        134,
+        135,
+        136,
+        149,
+        153,
+        166,
+        128
+      ],
+      "sbcs_alternate_width_and_height": [
+        132,
+        27
+      ],
+      "listed_codes": [
+        133,
+        134,
+        128
+      ],
+      "null_reply_code": 255,
+      "equivalent_codes": [
+        129,
+        132,
+        133,
+        134,
+        135,
+        136,
+        149,
+        153,
+        166,
+        128
+      ],
+      "plain_read_modified_after_query_codes": [
+        129,
+        166,
+        134,
+        135,
+        136,
+        168,
+        153,
+        133,
+        128
+      ],
+      "japanese_charset_descriptor_size": 11,
+      "japanese_sbcs_cgcsgid": {
+        "930": [
+          4,
+          148,
+          1,
+          34
+        ],
+        "939": [
+          4,
+          148,
+          4,
+          3
+        ],
+        "1399": [
+          255,
+          255,
+          4,
+          3
+        ]
+      },
+      "japanese_dbcs_cgcsgid": {
+        "930": [
+          1,
+          114,
+          1,
+          44
+        ],
+        "939": [
+          1,
+          114,
+          1,
+          44
+        ],
+        "1399": [
+          255,
+          255,
+          1,
+          44
+        ]
+      }
+    },
+    "read_response_bytes": {
+      "rb": 1927,
+      "rm": 14,
+      "rb_extended": 1935,
+      "rb_character": 1947,
+      "rm_character": 26,
+      "rm_partition": 14
+    },
+    "partition_read_modified_aid": 97,
+    "reply_mode_attribute_preservation": {
+      "acs_retains_background": false,
+      "acs_emits_requested_charset_order": false,
+      "s3270_runs": 2,
+      "s3270_retains_background": true,
+      "s3270_emits_requested_charset_order": true,
+      "acs_reply_bytes": 1927,
+      "s3270_reply_bytes": 1940
+    },
+    "acs_aid": {
+      "fresh_runs_per_key": 2,
+      "keys": {
+        "pa1": {
+          "sent": [
+            108
+          ],
+          "rm": [
+            108
+          ],
+          "rma": [
+            108,
+            64,
+            194,
+            17,
+            64,
+            193,
+            193
+          ],
+          "rb_prefix": [
+            108,
+            64,
+            194,
+            29,
+            193,
+            193
+          ],
+          "post_eau_prefix": [
+            96,
+            64,
+            64,
+            29,
+            193,
+            0
+          ]
+        },
+        "clear": {
+          "sent": [
+            109
+          ],
+          "rm": [
+            109
+          ],
+          "rma": [
+            109,
+            64,
+            64
+          ],
+          "rb_prefix": [
+            109,
+            64,
+            64,
+            0,
+            0,
+            0
+          ],
+          "post_eau_prefix": [
+            96,
+            64,
+            64,
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    }
+  },
+  "live_anonymous_initial_screen": {
+    "linux_native_runs": 2,
+    "acs_physical_count_runs": 2,
+    "native_path_contains_no_programs": true,
+    "rows": 24,
+    "columns": 80,
+    "native_physical_attributes": 12,
+    "acs_physical_attributes": 12,
+    "acs_field_list_length": 13,
+    "native_reply_bytes": 130,
+    "masked_and_visible_input_detected": true,
+    "local_close": true
+  }
+}

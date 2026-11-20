@@ -58,6 +58,10 @@ pub struct WireBytes {
 }
 
 impl WireBytes {
+    pub(crate) fn from_owned(data: Zeroizing<Vec<u8>>) -> Self {
+        Self { data, offset: 0 }
+    }
+
     pub fn expose(&self) -> &[u8] {
         &self.data[self.offset..]
     }
@@ -313,7 +317,13 @@ impl Engine {
                 return Err(TelnetError::NegotiationLost);
             }
         }
-        Ok(answer.map(|answer| Event::Send(wire(Zeroizing::new(vec![IAC, answer as u8, option])))))
+        Ok(answer.map(|answer| {
+            Event::Send(WireBytes::from_owned(Zeroizing::new(vec![
+                IAC,
+                answer as u8,
+                option,
+            ])))
+        }))
     }
 
     fn subnegotiation(&mut self, option: &Subnegotiation) -> Result<Option<Event>, TelnetError> {
@@ -363,10 +373,6 @@ impl Engine {
     }
 }
 
-fn wire(data: Zeroizing<Vec<u8>>) -> WireBytes {
-    WireBytes { data, offset: 0 }
-}
-
 fn record(header: &[u8], payload: &[u8]) -> Result<WireBytes, TelnetError> {
     if payload.len() > MAX_RECORD_BYTES - header.len() {
         return Err(TelnetError::RecordLimit);
@@ -389,7 +395,7 @@ fn escaped_frame(prefix: &[u8], body: &[u8], suffix: [u8; 2]) -> Result<WireByte
         }
     }
     data.extend_from_slice(&suffix);
-    Ok(wire(data))
+    Ok(WireBytes::from_owned(data))
 }
 
 #[cfg(test)]

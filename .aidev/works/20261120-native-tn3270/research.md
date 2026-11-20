@@ -68,6 +68,14 @@ ACS `DS3270::process3270DS` でRead Buffer、Read Modified、Read Modified All�
 
 旧IBM i実測はF1〜F12にPA1と入力許可待ち、続くPF1〜PF12を使い、F13〜F24は対応するPFを使った。基本3270の通常PF操作は残り、IBM iのFキーはホスト固有操作。IBM iでのAttn・SysReq・Help・Printも旧実測から使用条件を確認する。この調査の実機では画面を読むところまでで、これらのキーや業務入力を送っていない。
 
+配布ACSの固定対向で Query、指定リスト、同等リスト、Null、Query直後の通常RMを各2回観測した。通常の応答順はACSの実装に合わせ、Summaryは製品が実際に送れる記述子から生成する。指定リストに該当なしなら `0xff` のNullを返す。Query直後の通常RMは能力を再送し、通常書込みが続けば状態を戻す。再送は `DS3270::reply_send` の順序を採る。CCSID 930・939・1399は各2回、文字セット記述子の両コードページと範囲を確認した。 [応答の合成測定](verification/reference-replies.json)
+
+ACSのRead Buffer／Modified、拡張欄と文字の応答を各2回測定した。欄モードのSF、拡張のSFE、文字属性の順序は合成回帰の先頭域を実測と照合している。ACSは選択済み背景色と文字セットのSAを返信から落とす。同じデータでs3270を2回測定すると、背景色と文字セットの変化を保持した。Rustでは明示された属性を保持し、文字セットをSAで伝える桁へ重複したGEを付けない。個別GEは生バイトとともに返す。 [応答の合成測定](verification/reference-replies.json)
+
+固定対向のACSにPA1とClearを入力して各2回読み取った。AID送信と直後のRMは1バイト、RMAは保持AIDと両アドレス桁を含み、PA1の時だけ変更された欄が続いた。RBも保持AIDを返し、EAU後は `0x60` に戻った。 [応答の合成測定](verification/reference-replies.json)
+
+Linuxでコンパイル済みのnative探針を空PATHから新規2回起動し、指定実機に能力応答130バイトを返して匿名初期画面まで進んだ。24×80、物理属性12桁、固定ラベルと非表示の入力欄、ローカル終了を検査した。ACSの欄一覧13件との数の違いは、ACSの物理属性を数えた新規2回も12桁だったことで解消した。初期プロトコルと投影を確認した範囲で、ログイン、GUI、Windowsの実機接続は後工程。 [応答と初期画面の結果](verification/reference-replies.json)
+
 ### F7。I/Oと検証の単位
 
 移植先の `crates/base` はnative DNS、ドメイン誤りと共有の文字処理を提供する。 `crates/tn5250` はpureと任意 `client` featureを分け、TCP/TLS、期限、低いエラー露出、合成再生の運用例を持つ。兄弟の3270・5250は端末状態やプロトコルの相互依存を作らない。共通化は所有元と利用箇所を確認してから行う。Rustの新規試験は実機の生データと旧形式の読み込みに依存せず、既知の事実を合成する。ローカルの固定対向はBINARY・EOR独立のTN3270E、両系列の命令、異常系を確かめられる。新規実機はOSごとに範囲を分けて記録する。

@@ -47,6 +47,7 @@ pub enum Request {
         from_partition: bool,
     },
     Query(structured::QueryRequest),
+    QueryResend,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -179,13 +180,18 @@ pub(super) fn apply_with<T>(
         Command::Structured => structured::apply(&mut staged, &mut reader, &mut application)?,
         Command::Read(kind) => {
             reader.end()?;
-            application.emit(
-                &staged,
-                Effect::Request(Request::Read {
+            let request = if kind == ReadKind::Modified && staged.query_pending {
+                Request::QueryResend
+            } else {
+                if kind == ReadKind::Modified {
+                    staged.keyboard_locked = true;
+                }
+                Request::Read {
                     kind,
                     from_partition: false,
-                }),
-            )?;
+                }
+            };
+            application.emit(&staged, Effect::Request(request))?;
         }
         _ => apply_write(&mut staged, command, &mut reader, &mut application, false)?,
     }
@@ -219,6 +225,7 @@ pub(super) fn apply_write(
     application: &mut Application<'_>,
     in_partition: bool,
 ) -> Result<(), RecordError> {
+    screen.query_pending = false;
     match command {
         Command::Write => {}
         // Erase/Write enclosed by Outbound 3270DS works in the existing

@@ -97,6 +97,18 @@ fn read_partition(
     };
     field.end()?;
     screen.keyboard_locked = true;
+    if matches!(request, Request::Query(_)) {
+        screen.query_pending = true;
+    }
+    if let Request::Read {
+        kind: ReadKind::Modified | ReadKind::ModifiedAll,
+        ..
+    } = request
+    {
+        // ACS stores the partition read AID for these reads. Read Buffer uses
+        // the already-held value without changing it (F6).
+        screen.aid = 0x61;
+    }
     application.emit(screen, Effect::Request(request))
 }
 
@@ -141,10 +153,9 @@ fn set_reply_mode(screen: &mut Screen, field: &mut Reader<'_>) -> Result<(), Rec
         0x01 => ReplyMode::ExtendedField,
         0x02 => {
             let codes = field.take(field.remaining().len())?;
-            let attributes = codes
-                .iter()
-                .copied()
-                .filter(|code| (0x41..=0x46).contains(code))
+            let attributes = [0x41, 0x42, 0x43, 0x45]
+                .into_iter()
+                .filter(|code| codes.contains(code))
                 .collect();
             ReplyMode::Character { attributes }
         }

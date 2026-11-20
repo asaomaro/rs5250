@@ -34,11 +34,12 @@
       検証: SNA/EBCDIC対応、全書込み命令とオーダー、WCC、境界と途中破損、長さ0の構造化フィールド、既知の入れ子とReply Mode、先行変更の巻き戻し。
       結果: Linux／Windowsネイティブ各46件、失敗・無視0、追加16件。Linux Clippy、退行注入6件、独立再点検0件。固定対向のACSでWrite位置、PT・RA、EAUの表示とRead Buffer、入れ子EWの寸法とReply Modeを各2回確認。
 
-- [ ] T5: Query、Read Buffer／Modified／Modified AllとAID応答を実装する
+- [x] T5: Query、Read Buffer／Modified／Modified AllとAID応答を実装する
       対象: `crates/tn3270/src/datastream/{outbound.rs,query.rs}`、D3・D4、F4〜F6。
       依存: T3, T4
       AC: AC2, AC4, AC5, AC6
       検証: Query／Query Listと能力、寸法・日本語・未知要求、各応答モード、短PA/Clearと保持AID、RMとRMAの形の違い、EAU後、読み取りのGE・DBCS・NULL。合成両対向の応答を数値で照合。
+      結果: Linux／Windowsネイティブ各58件、失敗・無視0、追加12件。Linux Clippy、退行注入6件、独立再点検0件。固定対向のACSとs3270の対象例を各2回。Linuxの空PATHから指定実機の匿名初期画面に新規2回到達。
 
 - [ ] T6: 編集、純粋セッションとホスト固有キーの進行を実装する
       対象: `crates/tn3270/src/{edit,session}`、D1〜D5、F3・F5・F6。
