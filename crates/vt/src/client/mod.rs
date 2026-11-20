@@ -13,6 +13,7 @@ use crate::{
     input::{InputError, Key, Modifiers, MouseEvent, Prepared},
     screen::Terminal,
     session::{Config, ConfigError, Fault, Notice, PrepareError, Session},
+    trace::Trace,
 };
 
 pub use config::{ConnectionConfig, Security, TlsTrust};
@@ -181,6 +182,27 @@ impl Connection {
 
     pub fn end_reason(&self) -> Option<ClientError> {
         self.transport.end_reason()
+    }
+
+    /// Hand an explicitly created capture to this connection. A previous
+    /// recording, if present, is detached and returned to the caller.
+    pub fn attach_trace(&mut self, trace: Trace) -> Result<Option<Trace>, ClientError> {
+        self.transport.attach_trace(trace)
+    }
+
+    pub fn take_trace(&mut self) -> Option<Trace> {
+        self.transport.take_trace()
+    }
+
+    pub fn host_suppresses_go_ahead(&self) -> bool {
+        self.session.telnet().host_suppresses_go_ahead()
+    }
+
+    pub fn binary_mode(&self) -> (bool, bool) {
+        (
+            self.session.telnet().inbound_binary(),
+            self.session.telnet().outbound_binary(),
+        )
     }
 
     pub async fn send_key(

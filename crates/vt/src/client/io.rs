@@ -10,6 +10,7 @@ use crate::{
     input::Prepared,
     session::{Notice, State},
     telnet::WireBytes,
+    trace::{Direction, End, Trace},
 };
 
 use super::{
@@ -22,6 +23,7 @@ const READ_BLOCK: usize = 8192;
 pub(super) struct Transport {
     socket: Option<Socket>,
     end: Option<ClientError>,
+    trace: Option<Trace>,
 }
 
 impl Transport {
@@ -29,6 +31,7 @@ impl Transport {
         Self {
             socket: Some(socket),
             end: None,
+            trace: None,
         }
     }
 
@@ -50,9 +53,42 @@ impl Transport {
             .ok_or_else(|| ClientError::local(phase, Failure::Closed))
     }
 
+    pub(super) fn attach_trace(&mut self, trace: Trace) -> Result<Option<Trace>, ClientError> {
+        self.require_open(Phase::Read)?;
+        if trace.summary().end.is_some() {
+            return Err(ClientError::invalid());
+        }
+        let previous = self.take_trace();
+        self.trace = Some(trace);
+        Ok(previous)
+    }
+
+    pub(super) fn take_trace(&mut self) -> Option<Trace> {
+        let mut trace = self.trace.take()?;
+        trace.finish(End::Detached);
+        Some(trace)
+    }
+
+    fn record(&mut self, direction: Direction, bytes: &[u8]) {
+        if let Some(trace) = &mut self.trace {
+            trace.record(direction, bytes);
+        }
+    }
+
     fn retire(&mut self, error: ClientError) {
         self.socket = None;
         self.end = Some(error);
+        if let Some(trace) = &mut self.trace {
+            let reason = match error.failure {
+                Failure::Eof => End::PeerEof,
+                Failure::Closed => End::LocalClose,
+                Failure::Timeout => End::Timeout,
+                Failure::Cancelled => End::Cancelled,
+                Failure::Session(_) => End::Protocol,
+                _ => End::Transport,
+            };
+            trace.finish(reason);
+        }
     }
 
     pub(super) async fn reply(
@@ -106,6 +142,7 @@ impl Connection {
                 return Ok(eof.notices);
             }
 
+            self.transport.record(Direction::Received, &bytes[..count]);
             let mut notices = Vec::new();
             let result = {
                 let protocol = &mut self.session;
@@ -189,7 +226,7 @@ impl Connection {
         };
         self.session.retire();
         let closed = ClientError::local(Phase::Close, Failure::Closed);
-        self.transport.end = Some(closed);
+        let closing = Closing(&mut self.transport);
         let result = before(deadline, Phase::Close, async {
             socket
                 .shutdown()
@@ -197,10 +234,19 @@ impl Connection {
                 .map_err(|_| ClientError::local(Phase::Close, Failure::Io))
         })
         .await;
-        if let Err(error) = result {
-            self.transport.end = Some(error);
-        }
+        closing.0.retire(result.err().unwrap_or(closed));
         result
+    }
+}
+
+struct Closing<'a>(&'a mut Transport);
+
+impl Drop for Closing<'_> {
+    fn drop(&mut self) {
+        if self.0.end.is_none() {
+            self.0
+                .retire(ClientError::local(Phase::Close, Failure::Cancelled));
+        }
     }
 }
 
@@ -257,6 +303,7 @@ impl<'a> Write<'a> {
             if count == 0 {
                 return Err(ClientError::local(Phase::Write, Failure::Io));
             }
+            self.transport.record(Direction::Sent, &payload[..count]);
             payload = &payload[count..];
         }
         before(deadline, Phase::Write, async {

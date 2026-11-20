@@ -1,0 +1,54 @@
+{
+  "native_tests": {
+    "linux_wsl_client": 99,
+    "linux_wsl_pure": 79,
+    "windows_native_x64_msvc_client": 99,
+    "windows_native_x64_msvc_pure": 79,
+    "failed": 0,
+    "ignored": 0
+  },
+  "clippy_deny_warnings": {
+    "linux_wsl": true,
+    "windows_native_x64_msvc": true
+  },
+  "independent_check_findings": [
+    2,
+    1
+  ],
+  "independent_check_findings_resolved": 3,
+  "isolated_mutations_detected": [
+    "write_bytes_not_recorded",
+    "unaccepted_write_suffix_recorded",
+    "read_bytes_not_recorded",
+    "byte_limit",
+    "frame_limit",
+    "replay_prefix_eof",
+    "flush_failure_ignored",
+    "loose_label_match"
+  ],
+  "node_not_on_build_path": true,
+  "node_not_on_application_path": true,
+  "loopback_and_receipt_contracts_by_platform": 5,
+  "live": {
+    "routes": [
+      "linux_wsl",
+      "windows_native_x64_msvc"
+    ],
+    "repetitions_per_route": 2,
+    "plaintext": true,
+    "initial_screen": true,
+    "rows": 24,
+    "columns": 80,
+    "vt220": true,
+    "echo": true,
+    "sga": true,
+    "binary": false,
+    "application_input": false,
+    "trace_enabled": false,
+    "local_close": true
+  },
+  "smoke": {
+    "passed": 16,
+    "recovered_existing_webkit_wheel_check": true
+  }
+}

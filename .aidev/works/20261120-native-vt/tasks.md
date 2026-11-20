@@ -58,8 +58,10 @@
 
       結果: Linux／Windowsネイティブでclient各91件とClippy合格。退行注入9件、独立再点検0件。 [結果](verification/client-t7.json)
 
-- [ ] T8: 明示トレース、固定対向、実機初期画面と起動確認を用意する
+- [x] T8: 明示トレース、固定対向、実機初期画面と起動確認を用意する
       対象: `crates/vt/src/{trace,client}`、`crates/vt/examples`、`scripts`、`docs/reference/native-vt.md`、`.aidev/config.yml`、D6。
       依存: T7
       AC: AC1, AC2, AC3, AC4, AC5, AC6
       検証: ACK前にローカルで進んだ部分書込みと受信直後の交換を記録、I/O接頭部と切詰め、Node.js無しビルドとビルド済み往復・合成再生、指定ホストの匿名実機を両OS各2回、秘匿レシート、既存全体のsmoke。
+
+      結果: Linux／Windowsネイティブでclient各99件、既定各79件、固定対向とレシート各5件。Node.js無しビルドと起動、匿名初期画面各2回。全体スモーク16本。独立点検の3件は対応済み。 [結果](verification/trace-t8.json)

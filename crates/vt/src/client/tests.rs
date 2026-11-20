@@ -284,6 +284,7 @@ async fn preparation_and_resolution_classify_failures_without_endpoint_text() {
 #[derive(Clone, Copy)]
 enum Policy {
     All,
+    FailOnFlush,
     FailAfter(usize),
     WaitAfter(usize),
 }
@@ -328,7 +329,7 @@ impl AsyncWrite for Scripted {
         let mut seen = self.seen.lock().unwrap();
         seen.write_polls += 1;
         let available = match self.policy {
-            Policy::All => payload.len(),
+            Policy::All | Policy::FailOnFlush => payload.len(),
             Policy::FailAfter(total) | Policy::WaitAfter(total) => {
                 let accepted: usize = seen.written.iter().map(|(_, bytes)| bytes.len()).sum();
                 if accepted == total {
@@ -347,7 +348,11 @@ impl AsyncWrite for Scripted {
     }
 
     fn poll_flush(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
-        Poll::Ready(Ok(()))
+        Poll::Ready(if matches!(self.policy, Policy::FailOnFlush) {
+            Err(io::ErrorKind::BrokenPipe.into())
+        } else {
+            Ok(())
+        })
     }
 
     fn poll_shutdown(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
@@ -680,4 +685,107 @@ async fn failed_negotiation_does_not_publish_echo_or_terminal_type() {
     assert!(failure.notices.is_empty());
     assert_eq!(terminal.terminal_type(), None);
     assert_eq!(terminal.generation(), 0);
+}
+
+#[tokio::test]
+async fn io_trace_captures_read_and_locally_written_prefix_before_a_failure() {
+    use crate::trace::{Direction, End, Trace};
+    let wire = b"pre\x1b[6npost";
+    let (mut connection, _) = scripted(
+        Some(wire),
+        Policy::FailAfter(2),
+        Duration::ZERO,
+        Config::default(),
+    );
+    assert!(connection.take_trace().is_none());
+    connection
+        .attach_trace(Trace::new(256, 8).unwrap())
+        .unwrap();
+    let failure = connection.poll(deadline()).await.unwrap_err();
+    assert_eq!(failure.notices, [Notice::Display { generation: 1 }]);
+    let trace = connection.take_trace().unwrap();
+    assert_eq!(trace.summary().end, Some(End::Transport));
+    let entries: Vec<_> = trace
+        .frames()
+        .iter()
+        .map(|frame| (frame.direction(), frame.expose()))
+        .collect();
+    assert_eq!(
+        entries,
+        [
+            (Direction::Received, wire.as_slice()),
+            (Direction::Sent, b"\x1b[")
+        ]
+    );
+}
+
+#[tokio::test]
+async fn trace_cutoff_does_not_interrupt_the_session_or_replace_the_reason() {
+    use crate::trace::{End, Trace};
+    let (mut connection, seen) = scripted(
+        Some(b"\xff\xfb\x01Q"),
+        Policy::All,
+        Duration::ZERO,
+        Config::default(),
+    );
+    connection.attach_trace(Trace::new(2, 8).unwrap()).unwrap();
+    assert_eq!(
+        connection.poll(deadline()).await.unwrap(),
+        [Notice::Display { generation: 1 }]
+    );
+    assert!(connection.host_echoes());
+    connection
+        .send_text("still", false, deadline())
+        .await
+        .unwrap();
+    connection.close(deadline()).await.unwrap();
+    let trace = connection.take_trace().unwrap();
+    assert_eq!(trace.summary().end, Some(End::Truncated));
+    assert_eq!(trace.frames()[0].expose(), b"\xff\xfb");
+    assert_eq!(seen.lock().unwrap().written.last().unwrap().1, b"still");
+}
+
+#[tokio::test]
+async fn cancelled_reply_ends_trace_with_only_the_accepted_output() {
+    use crate::trace::{End, Trace};
+    let (mut connection, _) = scripted(
+        Some(b"pre\x1b[5n"),
+        Policy::WaitAfter(1),
+        Duration::ZERO,
+        Config::default(),
+    );
+    connection
+        .attach_trace(Trace::new(256, 8).unwrap())
+        .unwrap();
+    {
+        let mut future = Box::pin(connection.poll(deadline()));
+        suspend(future.as_mut()).await;
+    }
+    let trace = connection.take_trace().unwrap();
+    assert_eq!(trace.summary().end, Some(End::Cancelled));
+    assert_eq!(trace.frames()[1].expose(), b"\x1b");
+}
+
+#[tokio::test]
+async fn a_full_traced_reply_can_precede_a_failed_flush() {
+    use crate::trace::{End, Trace};
+    let (mut connection, _) = scripted(
+        Some(b"pre\x1b[5npost"),
+        Policy::FailOnFlush,
+        Duration::ZERO,
+        Config::default(),
+    );
+    connection
+        .attach_trace(Trace::new(256, 8).unwrap())
+        .unwrap();
+    let failure = connection.poll(deadline()).await.unwrap_err();
+    assert_eq!(failure.error, ClientError::writing(Failure::Io, true));
+    assert_eq!(failure.notices, [Notice::Display { generation: 1 }]);
+    assert_eq!(
+        connection.terminal().buffer().cell(0, 3).unwrap().scalar,
+        Some(' ')
+    );
+    let trace = connection.take_trace().unwrap();
+    assert_eq!(trace.summary().end, Some(End::Transport));
+    assert_eq!(trace.frames()[1].expose(), b"\x1b[0n");
 }

@@ -45,3 +45,6 @@
 - [should][conv:-] `crates/vt/src/screen/terminal.rs` 作業上限でも単純なC0でカーソルが移動した。 / 対応: 修正済（T6。C0の移動を処理前に計上し、0残量で4種の操作を確認）
 - [must][conv:-] `crates/vt/src/client/io.rs` 退役後の別の送信に前回の送達不明を返した。 / 対応: 修正済（T7。新規操作はClosed・未送信、履歴はend_reasonに保持）
 - [should][conv:-] `crates/vt/src/session/mod.rs` 書込みが成立しない交渉返信でも合意が公開された。 / 対応: 修正済（T7。返信完了を示す受信再開時に状態を確定し、失敗と取消では前回値を保持）
+- [must][conv:-] `crates/vt/examples/vt_session_probe.rs` 画面中の単語だけで匿名サインオンと判定した。 / 対応: 修正済（T8。再実測した入力カーソル、利用者ラベルと隣接する資格情報ラベル、空欄を照合。通常の文章を固定対向で拒否）
+- [should][conv:-] `docs/reference/native-vt.md` 受信した生データと確定した表示の再生条件が曖昧だった。 / 対応: 修正済（T8。合成再生は応答完了を仮定すること、実通信の未完了応答で純粋ブロックを止める方法を明記）
+- [should][conv:-] `crates/vt/src/trace/mod.rs` 返信バイトが全部残ってもflushの成否は分からない点を再点検で補足した。 / 対応: 修正済（T8 R2。Rustdocと参照文書へ記録単体の限界を明記し、全返信バイトを記録後のflush失敗で後続未適用となる回帰を追加）

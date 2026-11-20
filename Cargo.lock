@@ -4438,6 +4438,8 @@ version = "0.1.0"
 dependencies = [
  "encoding_rs",
  "rustls",
+ "serde",
+ "serde_json",
  "socket2",
  "tokio",
  "tokio-rustls",

@@ -10,3 +10,4 @@ pub mod parser;
 pub mod screen;
 pub mod session;
 pub mod telnet;
+pub mod trace;
