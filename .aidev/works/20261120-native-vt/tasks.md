@@ -1,0 +1,51 @@
+# タスク — VT端末のRust移植
+
+作業境界ごとに合成試験と独立点検を終え、ローカルコミットする。順番は依存行に従う。単独で使える製品単位はVT端末であるため、純粋部と接続部の統合を一つのworkで評価する。
+
+- [ ] T1: 有効寸法、Telnetの分割、方向別交渉と端末申告を作る
+      対象: `Cargo.toml`、`crates/vt/src/{geometry,telnet}`、`base::device_env`、D1とF1・F2。
+      依存: なし
+      AC: AC1, AC4, AC6
+      検証: 行・列・セル積それぞれの有効上限と超過、トークンの全分割位置、IACのエスケープ、BINARYと非BINARYのCR処理、方向と撤回、重複、TTYPE候補、NAWSの初回・変更・再合意、明示環境、上限復帰とEOF。
+
+- [ ] T2: VTの文字変換を用意する
+      対象: `crates/vt/src/codec` とそのcrate依存、D2とF3。
+      依存: T1
+      AC: AC2, AC6
+      検証: UTF-8・Shift_JIS・EUC-JP・単体ISO-2022-JP、JIS X 0212の逆引き、分割とEOF、変換不能数と本文を出さない診断。
+
+- [ ] T3: 有界なVTパーサで端末命令と文字を分ける
+      対象: `crates/vt/src/parser`、D2とF3、T2のデコーダー。
+      依存: T2
+      AC: AC2, AC3, AC6
+      検証: C0・ESC・CSI・OSC・DCS・SOS/PM/APC、単体C1、7ビット制御とマルチバイトの混在、コロンと空引数、文字列・パラメータ超過、CAN/SUBとST/BELでの分割復帰。
+
+- [ ] T4: 物理桁、主/代替画面と有界なスクロール履歴を作る
+      対象: `crates/vt/src/screen/{buffer,types}`、`base::width`、D3とF4。
+      依存: T1
+      AC: AC2, AC3, AC4, AC6
+      検証: 幅2の上書き・切詰め・折返し・結合、1桁面、セル操作・領域スクロール、消去背景、主/代替の寸法更新、履歴の行数とセル数を超えた時の処理、投影の秘匿。
+
+- [ ] T5: VT制御、モード、属性と端末応答を結ぶ
+      対象: `crates/vt/src/screen/{terminal,sgr,charset,modes}`、D2〜D3とF4。
+      依存: T3, T4
+      AC: AC2, AC3, AC4, AC6
+      検証: F4の機能表を固定入力で照合し、動作と無視の範囲を記録。複数のSGRと色・個別解除、原点と余白、1049の繰返し、初期化と制御内の状態、DA/DSR/CPR、タイトルとベル、未対応OSC処理。
+
+- [ ] T6: キーと貼付け・マウス、純粋セッションを結ぶ
+      対象: `crates/vt/src/{input,session}`、D1・D3・D4、F2・F4。
+      依存: T1, T5
+      AC: AC1, AC2, AC3, AC4, AC5, AC6
+      検証: 入力一覧と修飾、マウスの境界、貼付け、入力文字の先行検査。複数の自動応答を挟む同一ブロックの消費位置と予算、画面世代、接頭順序、分割とEOF、リサイズ後のNAWS、効果件数・受信長・画面作業の予算と限界。
+
+- [ ] T7: ネイティブTCP/TLSと期限・ペーシングを実装する
+      対象: `crates/vt/src/client`、Cargoの任意feature、`base::native_dns`、D5とF2、T6の逐次入口。
+      依存: T6
+      AC: AC1, AC4, AC5, AC6
+      検証: TCP／TLSと信頼の拒否、段階別期限、無通信で開始、途中EOF、キャンセルと送達範囲、1バイト連続呼出しと返信の順序、CR LF・CR NUL・IACの送信単位、待機中に期限を越えた書込みの再ポーリング抑止、先行する確定イベント、ホストや本文を含めないエラー。
+
+- [ ] T8: 明示トレース、固定対向、実機初期画面と起動確認を用意する
+      対象: `crates/vt/src/{trace,client}`、`crates/vt/examples`、`scripts`、`docs/reference/native-vt.md`、`.aidev/config.yml`、D6。
+      依存: T7
+      AC: AC1, AC2, AC3, AC4, AC5, AC6
+      検証: ACK前にローカルで進んだ部分書込みと受信直後の交換を記録、I/O接頭部と切詰め、Node.js無しビルドとビルド済み往復・合成再生、指定ホストの匿名実機を両OS各2回、秘匿レシート、既存全体のsmoke。

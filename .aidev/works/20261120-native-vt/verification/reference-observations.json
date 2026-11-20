@@ -1,0 +1,44 @@
+{
+  "acs_bundle": {
+    "archives": "emulator archives in the distributed bundle",
+    "vt_dispatch": "com.ibm.eNetwork.ECL.vt.PSVT",
+    "class_lookup_runs": 2,
+    "vt_presentation_space_found": false,
+    "tn3270_positive_control_found": true
+  },
+  "anonymous_reference": {
+    "platform": "linux_wsl",
+    "route": "standalone Python socket and Telnet scanner",
+    "attempts": 2,
+    "plaintext": true,
+    "terminal_type": "VT220",
+    "terminal_type_requests_per_attempt": 1,
+    "ibm_i_environment_sent": true,
+    "peer_echo": true,
+    "peer_suppress_go_ahead": true,
+    "fixed_ascii_labels": true,
+    "ansi_screen": true,
+    "application_input_sent": false,
+    "local_close": true,
+    "additional_binary_detection_attempts": 2,
+    "incoming_binary_requested": false,
+    "outgoing_binary_requested": false
+  },
+  "tmux": {
+    "version": "3.4",
+    "independent_local_runs": 2,
+    "alternate_screen": true,
+    "uses_sgr_color": true,
+    "primary_restored": true
+  },
+  "encoding_rs": {
+    "version": "0.8.44",
+    "synthetic_character_all_split_positions": [
+      "UTF-8",
+      "Shift_JIS",
+      "EUC-JP",
+      "ISO-2022-JP"
+    ],
+    "jis0212_decoding_only_in_dependency": true
+  }
+}
