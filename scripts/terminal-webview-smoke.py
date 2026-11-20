@@ -1337,6 +1337,8 @@ def verify_associated(browser, child, origin, display_port, printer_port, host_e
     event(host_events, 'screen')
     event(printer_events, 'report')
     association_ui(child, desktop_events, terminal=True, available=True, focused=True)
+    eventually(lambda: browser.screen_ready('STANDARD'))
+    assert browser.masked()
 
     def show_report():
         if windows:
@@ -1366,16 +1368,21 @@ def verify_associated(browser, child, origin, display_port, printer_port, host_e
               return fetchOriginal(path, options);
             window.fetch = fetchOriginal;
             const reply = await fetchOriginal(path, options);
+            const {applied, outcome} = await reply.clone().json();
+            window.fixtureInputReceipt = {status:reply.status, applied, outcome};
             return new Promise(resolve => { window.releaseFixtureInput = () => resolve(reply); });
           };
         })()""")
         browser.enter('Q')
         eventually(lambda: browser.evaluate("Boolean(window.releaseFixtureInput)"))
+        receipt = browser.evaluate("window.fixtureInputReceipt")
+        assert receipt == {'status': 200, 'applied': 1, 'outcome': 'accepted'}, receipt
         assert browser.evaluate("document.getElementById('terminal-associated-printer').disabled")
         browser.click_rect('#terminal-associated-printer')
         assert browser.evaluate("document.getElementById('printer-view').hidden")
-        browser.evaluate("window.releaseFixtureInput(); delete window.releaseFixtureInput;")
+        browser.evaluate("window.releaseFixtureInput(); delete window.releaseFixtureInput; delete window.fixtureInputReceipt;")
         eventually(lambda: browser.evaluate("!document.getElementById('terminal-associated-printer').disabled"))
+        eventually(lambda: browser.evaluate("document.getElementById('terminal-text').textContent.split('\\n')[3]?.[9] === 'Q'"))
     show_report()
     assert host_events.empty(), 'switching panes sent a display key'
     if windows:
@@ -1385,6 +1392,7 @@ def verify_associated(browser, child, origin, display_port, printer_port, host_e
         browser.key('Return')
     association_ui(child, desktop_events, terminal=True, printer=False, focused=True, cleared=True)
     if windows:
+        assert browser.evaluate("document.getElementById('terminal-text').textContent.split('\\n')[3]?.[9] === 'Q'")
         browser.key('Enter', 'Enter', 13)
     else:
         browser.enter('Q')

@@ -105,3 +105,43 @@ smoke: pass (exit 0, 18 本)
 - 専用実機プリンターと帳票での関連付け、実機プリンターへのTLS、物理出力。合成TCP/TLSとACS原典を照合し、実機条件を親T10-8に残した。
 - Windowsのシステム印刷取消は手動プリンター作業で追跡する。この作業ではWebViewの関連帳票の操作を検証した。
 - macOSの実機検証は環境がない。日本語のOS入力は親のOS操作検証で扱う。
+
+## 第2回の失敗の証跡
+
+Windows WebView2の関連切り替えで、表示に戻った後のEnterが想定した位置と1桁違った。
+
+```text
+$ python scripts/terminal-webview-smoke.py --binary target/debug/ts5250-desktop.exe --account-server target/debug/ts5250-server.exe --associated-printer
+python.exe : Traceback (most recent call last):
+発生場所 \\wsl.localhost\Ubuntu\tmp\ts5250-association-t6-r2-nodefree-windows.ps1:37 文字:2
++  & $py @argsList *> ($prefix+$Stage+'.log')
++  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Traceback (most recent call last)::String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+  File "\\wsl.localhost\Ubuntu\workspaces\ts5250-rust\scripts\terminal-webview-smoke.py", line 1605, in <module>
+    main()
+    ~~~~^^
+  File "\\wsl.localhost\Ubuntu\workspaces\ts5250-rust\scripts\terminal-webview-smoke.py", line 1597, in main
+    result = check(args.binary.resolve(), args.web_root.resolve(), profile, display_name, args.scrollbars,
+                   args.account_server.resolve() if args.account_server else None,
+                   args.multiprotocol, args.printer, args.printer_io, args.printer_download_only,
+                   args.associated_printer)
+  File "\\wsl.localhost\Ubuntu\workspaces\ts5250-rust\scripts\terminal-webview-smoke.py", line 1488, in check
+    verify_associated(browser, child, origin, listener.getsockname()[1],
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                      printer_listener.getsockname()[1], host_events, printer_events,
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                      desktop_events, windows)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "\\wsl.localhost\Ubuntu\workspaces\ts5250-rust\scripts\terminal-webview-smoke.py", line 1392, in verify_associat
+ed
+    event(host_events, 'reply')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "\\wsl.localhost\Ubuntu\workspaces\ts5250-rust\scripts\terminal-webview-smoke.py", line 149, in event
+    raise value
+  File "\\wsl.localhost\Ubuntu\workspaces\ts5250-rust\scripts\terminal-webview-smoke.py", line 100, in host
+    assert keyboard[:3] == bytes.fromhex('040bf1'), f'wrong Enter position or AID {keyboard[:3].hex()}'
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: wrong Enter position or AID 040af1
+```

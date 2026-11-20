@@ -38,6 +38,10 @@
       対象: `crates/server/src/printer/{mod,association}.rs`、`crates/server/src/application/terminals.rs`、`crates/server/tests/server.rs`
       依存: T5
       AC: AC3, AC4
+- [x] T7: Windows実WebViewの遅延入力試験で表示の準備と入力受理を明示的に同期し、帳票切り替えの前後で入力した文字とEnter位置を照合する。
+      対象: `scripts/terminal-webview-smoke.py::verify_associated`
+      依存: T6
+      AC: AC4
 
 T1はLinuxとWindows各665件合格。実TCPのNEW-ENVIRONで装置名付き、名前だけの応答と、その後の画面成立を照合した。ネイティブ設定の配線を故意に外すと同じ固定対向試験が失敗した。Linux Clippy合格。
 
@@ -50,3 +54,5 @@ T4はサーバー回帰試験Linux 97件、Windows 95件とLinux Clippyが合格
 T5はプリンターTLS・表示平文と、表示TLS・プリンター平文を両OSの固定対向で照合した。名前不一致と信頼元不一致を拒否し、表示TLSが失敗した場合に関連回線を解放した。OS別のWebView実測は `verification/association-webviews.json` に記録した。
 
 T6はサーバーの回帰試験Linux 98件、Windows 96件とLinux Clippyが合格。表示の取得前と関連先の公開前の不可視、同一利用者の別Grantでの一覧・プレビュー・取得・出力判断の拒否を確認した。独立差分点検は指摘0件。
+
+T7は画面の準備と入力応答の受理を待つ条件を追加した。Windows WebView2とLinux WebKitGTKで各2回、帳票の往復とEnter位置のワイヤ検証に合格した。独立点検は指摘0件。
