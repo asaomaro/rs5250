@@ -1,6 +1,7 @@
 //! Native settings use validated inputs and explicit authorization before reaching persistence.
 mod access;
 pub(crate) mod accounts;
+mod association;
 mod disk;
 mod model;
 mod printer;
@@ -12,6 +13,7 @@ mod store;
 pub use access::{Actor, Authentication, Scope};
 pub use accounts::initialize_accounts;
 pub(crate) use accounts::{deserialize_object, deserialize_objects};
+pub use association::{AssociatedDeviceName, SavedAssociation};
 #[cfg(test)]
 pub(crate) use disk::WriteFault;
 pub(crate) use model::DisplaySpec;
@@ -39,6 +41,7 @@ pub enum SettingsError {
     InvalidDevicePattern,
     InvalidDisplayOptions,
     InvalidPrinterOptions,
+    InvalidAssociation,
     DuplicateIdentifier,
     MissingSystem,
     SettingsNotFound,
@@ -70,6 +73,7 @@ impl SettingsError {
             Self::InvalidDevicePattern => "invalid_device_pattern",
             Self::InvalidDisplayOptions => "invalid_display_options",
             Self::InvalidPrinterOptions => "invalid_printer_options",
+            Self::InvalidAssociation => "invalid_association",
             Self::DuplicateIdentifier => "duplicate_identifier",
             Self::MissingSystem => "missing_system",
             Self::SettingsNotFound => "settings_not_found",

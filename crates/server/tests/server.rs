@@ -988,6 +988,121 @@ fn saved_protocol_options_are_versioned_and_validated_before_publication() {
 }
 
 #[test]
+fn saved_display_association_validates_scope_name_and_transport_before_publication() {
+    let (_web, _data, server) = native_terminals_server(None);
+    let listener = fixed_listener();
+    let mut valid = settings_fixture("plaintext");
+    valid["systems"][0]["endpoint"]["port"] = json!(listener.local_addr().unwrap().port());
+    let direct =
+        json!({"protocol":"tn5250","associated_printer":{"kind":"device","name":"PR@_01"}});
+    let linked = |id: &str| json!({"protocol":"tn5250","associated_printer":{"kind":"session","session":id}});
+    let local = "/api/settings";
+    let shared = "/api/settings?scope=shared";
+    let mut shared_document = valid.clone();
+    shared_document["sessions"][1]["id"] = json!("shared-printer");
+    let shared_version = read_settings(&server, shared, &[])["version"].clone();
+    account_json(
+        &save_settings(&server, shared, &[], &shared_version, shared_document),
+        200,
+    );
+    let revision = read_settings(&server, local, &[])["version"].clone();
+    for (index, options) in [
+        (0, json!({"protocol":"tn5250","associated_printer":[]})),
+        (
+            0,
+            json!({"protocol":"tn5250","associated_printer":{"kind":"device","name":"lower"}}),
+        ),
+        (
+            0,
+            json!({"protocol":"tn5250","associated_printer":{"kind":"device","name":"EXCESSNAME1"}}),
+        ),
+        (
+            0,
+            json!({"protocol":"tn5250","associated_printer":{"kind":"device","name":"名前"}}),
+        ),
+        (
+            0,
+            json!({"protocol":"tn5250","associated_printer":{"kind":"device","name":"PRINT1","session":"printer"}}),
+        ),
+        (0, linked("missing")),
+        (0, linked("display")),
+        (0, linked("shared-printer")),
+        (1, direct.clone()),
+    ] {
+        let mut invalid = valid.clone();
+        invalid["sessions"][index]["display_options"] = options;
+        let rejected = save_settings(&server, local, &[], &revision, invalid);
+        assert_eq!(account_json(&rejected, 400)["code"], "INVALID_REQUEST");
+        assert_eq!(read_settings(&server, local, &[])["version"], revision);
+    }
+    let mut separate_host = valid.clone();
+    separate_host["systems"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({
+            "id":"different", "label":"Different printer", "endpoint":{
+                "host":"127.0.0.2", "port":2323, "security":"plaintext"
+            }
+        }));
+    separate_host["sessions"][0]["display_options"] = linked("printer");
+    separate_host["sessions"][1]["system"] = json!("different");
+    account_json(
+        &save_settings(&server, local, &[], &revision, separate_host),
+        400,
+    );
+
+    valid["sessions"][0]["display_options"] = direct.clone();
+    account_json(
+        &save_settings(&server, local, &[], &revision, valid.clone()),
+        200,
+    );
+    let selected = read_settings(&server, "/api/settings/sessions/display", &[]);
+    assert_eq!(selected["readiness"], "ready");
+    assert_eq!(selected["session"]["display_options"], direct);
+    let handle = saved_connect(&server, &[]);
+    let path = format!("/api/terminals/{handle}");
+    let mut peer = terminal_peer(&listener);
+    peer.write_all(&[255, 253, 39]).unwrap();
+    let mut greeting = [0; 3];
+    peer.read_exact(&mut greeting).unwrap();
+    assert_eq!(greeting, [255, 251, 39]);
+    let mut query = vec![255, 250, 39, 1, 3];
+    query.extend_from_slice(b"IBMASSOCPRT");
+    query.extend_from_slice(&[255, 240]);
+    peer.write_all(&query).unwrap();
+    let mut expected = vec![255, 250, 39, 0, 3];
+    expected.extend_from_slice(b"IBMASSOCPRT\x01PR@_01");
+    expected.extend_from_slice(&[255, 240]);
+    let mut received = vec![0; expected.len()];
+    peer.read_exact(&mut received).unwrap();
+    assert_eq!(received, expected);
+    configured_terminal_peer(&mut peer);
+    saved_display(&server, &[], &path, |view| !view["view"].is_null());
+    account_json(
+        &account_request(&server, "DELETE", &path, true, &[], None),
+        200,
+    );
+    peer_closed(&mut peer);
+
+    valid["systems"].as_array_mut().unwrap().push(json!({
+        "id":"tls-printer", "label":"TLS printer", "endpoint":{
+            "host":"127.0.0.1", "port":992, "security":"tls"
+        }
+    }));
+    valid["sessions"][0]["display_options"] = linked("printer");
+    valid["sessions"][1]["system"] = json!("tls-printer");
+    let current = read_settings(&server, local, &[])["version"].clone();
+    account_json(
+        &save_settings(&server, local, &[], &revision, valid.clone()),
+        409,
+    );
+    account_json(&save_settings(&server, local, &[], &current, valid), 200);
+    let selected = read_settings(&server, "/api/settings/sessions/display", &[]);
+    assert_eq!(selected["readiness"], "trust_required");
+    assert_eq!(selected["session"]["display_options"], linked("printer"));
+}
+
+#[test]
 fn saved_printer_options_are_scoped_validated_and_committed_as_one_snapshot() {
     let web = dist();
     let data = tempfile::tempdir().unwrap();

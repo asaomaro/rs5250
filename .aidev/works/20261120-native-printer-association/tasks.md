@@ -18,7 +18,7 @@
       対象: `crates/tn5250/src/session/config.rs::DisplayOptions::prepare`、`crates/tn5250/tests/display_session.rs` の `open` と固定対向 / 根拠: research A1
       依存: なし
       AC: AC2, AC5
-- [ ] T2: ネイティブ保存設定に直接指定と関連セッション指定を加える。種別、名前、ホスト、参照、設定CAS、TLSの計画を検証する。
+- [x] T2: ネイティブ保存設定に直接指定と関連セッション指定を加える。種別、名前、ホスト、参照、設定CAS、TLSの計画を検証する。
       対象: `crates/server/src/settings/{model,store}.rs` の `Configuration::validate` と `resolve_session`、`crates/server/src/application/settings.rs::resolve_saved` / 根拠: research A2
       依存: T1
       AC: AC1, AC2, AC3
@@ -36,3 +36,5 @@
       AC: AC1, AC2, AC3, AC4, AC5
 
 T1はLinuxとWindows各665件合格。実TCPのNEW-ENVIRONで装置名付き、名前だけの応答と、その後の画面成立を照合した。ネイティブ設定の配線を故意に外すと同じ固定対向試験が失敗した。Linux Clippy合格。
+
+T2はLinux 90件、Windows 88件合格。設定CAS、範囲・種別・ホスト境界、同じホストの独立TLS設定と信頼がない場合の拒否、直接指定の実ワイヤを確認した。Linux Clippy合格。

@@ -204,6 +204,7 @@ impl From<Error> for ApiError {
                 | SettingsError::InvalidDevicePattern
                 | SettingsError::InvalidDisplayOptions
                 | SettingsError::InvalidPrinterOptions
+                | SettingsError::InvalidAssociation
                 | SettingsError::InvalidLabel
                 | SettingsError::MissingSystem
                 | SettingsError::InvalidTrustedSetting

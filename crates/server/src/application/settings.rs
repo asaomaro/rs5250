@@ -4,7 +4,8 @@ use crate::{
     printer,
     settings::{
         Actor, Configuration, CredentialInput, DisplaySpec, Endpoint, Identifier, Label,
-        PlainSecret, PrinterPolicy, Scope, Security, Session, SessionKind, SettingsStore,
+        PlainSecret, PrinterPolicy, SavedAssociation, Scope, Security, Session, SessionKind,
+        SettingsStore,
     },
     terminal::ConnectPlan,
 };
@@ -155,15 +156,34 @@ impl SettingsApi {
         &self,
         endpoint: &Endpoint,
         spec: Option<DisplaySpec>,
+        selected: &SavedLookup<'_>,
     ) -> Result<ConnectPlan, Readiness> {
         match spec {
-            Some(DisplaySpec::Tn5250 { ccsid, device_name }) => {
+            Some(DisplaySpec::Tn5250 {
+                ccsid,
+                device_name,
+                associated_printer,
+            }) => {
                 let transport = self.prepare(endpoint)?;
                 let mut options = DisplayOptions::new(DisplayConfig {
                     ccsid,
                     alternate: ScreenSize::Size27x132,
                 });
                 options.device_name = device_name;
+                match associated_printer {
+                    Some(SavedAssociation::Device { name }) => {
+                        options.associated_printer = Some(name.as_str().encode_utf16().collect());
+                    }
+                    Some(SavedAssociation::Session { session }) => {
+                        let (printer, system) = selected
+                            .store
+                            .resolve_session(selected.actor, selected.scope, &session)
+                            .map_err(|_| Readiness::Unusable)?;
+                        let spec = printer.printer_spec().map_err(|_| Readiness::Unusable)?;
+                        self.prepare_printer(&system.endpoint, spec)?;
+                    }
+                    None => {}
+                }
                 Ok(ConnectPlan::Tn5250(Box::new((transport, options))))
             }
             Some(DisplaySpec::Tn3270(options)) => {
@@ -292,12 +312,30 @@ pub(super) async fn resolve_display(
     selection: Selection,
     id: Identifier,
 ) -> Result<(Label, ConnectPlan), ApiError> {
-    resolve_saved(api, principal, selection, id, |owner, session, endpoint| {
-        let spec = session.display_spec().map_err(super::Error::from)?;
-        owner
-            .prepare_display(endpoint, spec)
-            .map_err(readiness_error)
-    })
+    resolve_saved(
+        api,
+        principal,
+        selection,
+        id,
+        |owner, session, endpoint, selected| {
+            let spec = session.display_spec().map_err(super::Error::from)?;
+            let requires_printer_owner = matches!(
+                &spec,
+                Some(DisplaySpec::Tn5250 {
+                    associated_printer: Some(SavedAssociation::Session { .. }),
+                    ..
+                })
+            );
+            let plan = owner
+                .prepare_display(endpoint, spec, selected)
+                .map_err(readiness_error)?;
+            // A saved association needs the printer owner before any display negotiation starts.
+            if requires_printer_owner {
+                return Err(ApiError::Conflict);
+            }
+            Ok(plan)
+        },
+    )
     .await
 }
 
@@ -307,12 +345,18 @@ pub(super) async fn resolve_printer(
     selection: Selection,
     id: Identifier,
 ) -> Result<(Label, printer::Plan), ApiError> {
-    resolve_saved(api, principal, selection, id, |owner, session, endpoint| {
-        let spec = session.printer_spec().map_err(super::Error::from)?;
-        owner
-            .prepare_printer(endpoint, spec)
-            .map_err(readiness_error)
-    })
+    resolve_saved(
+        api,
+        principal,
+        selection,
+        id,
+        |owner, session, endpoint, _| {
+            let spec = session.printer_spec().map_err(super::Error::from)?;
+            owner
+                .prepare_printer(endpoint, spec)
+                .map_err(readiness_error)
+        },
+    )
     .await
 }
 
@@ -323,12 +367,20 @@ fn readiness_error(readiness: Readiness) -> ApiError {
     }
 }
 
+struct SavedLookup<'a> {
+    store: &'a SettingsStore,
+    actor: &'a Actor,
+    scope: &'a Scope,
+}
+
 async fn resolve_saved<T: Send + 'static>(
     api: &Api,
     principal: &Principal,
     selection: Selection,
     id: Identifier,
-    prepare: impl FnOnce(&SettingsApi, &Session, &Endpoint) -> Result<T, ApiError> + Send + 'static,
+    prepare: impl FnOnce(&SettingsApi, &Session, &Endpoint, &SavedLookup<'_>) -> Result<T, ApiError>
+    + Send
+    + 'static,
 ) -> Result<(Label, T), ApiError> {
     let owner = api.settings.clone().ok_or(ApiError::Missing)?;
     let access = owner.admit(principal.clone())?;
@@ -341,7 +393,12 @@ async fn resolve_saved<T: Send + 'static>(
         let (session, system) = store
             .resolve_session(&actor, &scope, &id)
             .map_err(super::Error::from)?;
-        let plan = prepare(&owner, session, &system.endpoint)?;
+        let selected = SavedLookup {
+            store: &store,
+            actor: &actor,
+            scope: &scope,
+        };
+        let plan = prepare(&owner, session, &system.endpoint, &selected)?;
         Ok((session.label.clone(), plan))
     })
     .await
@@ -442,7 +499,14 @@ async fn session(
             owner.prepare_printer(&system.endpoint, spec).map(|_| ())
         } else {
             let spec = session.display_spec().map_err(super::Error::from)?;
-            owner.prepare_display(&system.endpoint, spec).map(|_| ())
+            let selected = SavedLookup {
+                store,
+                actor,
+                scope: &scope,
+            };
+            owner
+                .prepare_display(&system.endpoint, spec, &selected)
+                .map(|_| ())
         }
         .err()
         .unwrap_or(Readiness::Ready);

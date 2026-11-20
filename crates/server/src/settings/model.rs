@@ -1,6 +1,6 @@
-use super::{SavedPrinterOptions, SettingsError};
+use super::{SavedAssociation, SavedPrinterOptions, SettingsError};
 use serde::{Deserialize, Deserializer, Serialize};
-use std::{collections::BTreeSet, net::Ipv6Addr, num::NonZeroU16};
+use std::{collections::BTreeMap, net::Ipv6Addr, num::NonZeroU16};
 use ts5250_tn3270::{
     geometry::Model,
     terminal::{HostProfile, TerminalOptions},
@@ -181,10 +181,18 @@ pub enum VtEncoding {
     EucJp,
 }
 
-/// Each options document belongs to exactly one of the additional display types.
-#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// Each options document belongs to exactly one display type.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "protocol", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SavedDisplayOptions {
+    Tn5250 {
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "super::accounts::deserialize_optional_object"
+        )]
+        associated_printer: Option<SavedAssociation>,
+    },
     Tn3270 {
         #[serde(default = "default_model")]
         model: u8,
@@ -219,6 +227,7 @@ pub(crate) enum DisplaySpec {
     Tn5250 {
         ccsid: u32,
         device_name: Option<Vec<u16>>,
+        associated_printer: Option<SavedAssociation>,
     },
     Tn3270(TerminalOptions),
     Vt(Config),
@@ -254,12 +263,20 @@ impl Session {
 
         let ccsid = self.ccsid.map_or(37, |ccsid| u32::from(ccsid.get()));
         let name = self.device.as_ref().map(DevicePattern::as_str);
-        let spec = match (self.kind, self.display_options) {
+        let spec = match (self.kind, self.display_options.clone()) {
             (SessionKind::Printer, None) => return Ok(None),
-            (SessionKind::Display, None) => DisplaySpec::Tn5250 {
-                ccsid,
-                device_name: name.map(|pattern| pattern.encode_utf16().collect()),
-            },
+            (SessionKind::Display, configured) => {
+                let associated_printer = match configured {
+                    None => None,
+                    Some(SavedDisplayOptions::Tn5250 { associated_printer }) => associated_printer,
+                    _ => return Err(SettingsError::InvalidDisplayOptions),
+                };
+                DisplaySpec::Tn5250 {
+                    ccsid,
+                    device_name: name.map(|pattern| pattern.encode_utf16().collect()),
+                    associated_printer,
+                }
+            }
             (SessionKind::Tn3270, configured) => {
                 let (model, host) = match configured {
                     None => (default_model(), DisplayHost::Generic),
@@ -348,22 +365,41 @@ impl Configuration {
         if self.systems.len() > 1024 || self.sessions.len() > 1024 {
             return Err(SettingsError::StorageLimit);
         }
-        let mut systems = BTreeSet::new();
+        let mut systems = BTreeMap::new();
         for system in &self.systems {
-            if !systems.insert(&system.id) {
+            if systems.insert(&system.id, system).is_some() {
                 return Err(SettingsError::DuplicateIdentifier);
             }
         }
-        let mut sessions = BTreeSet::new();
+        let mut sessions = BTreeMap::new();
         for session in &self.sessions {
-            if !systems.contains(&session.system) {
+            if !systems.contains_key(&session.system) {
                 return Err(SettingsError::MissingSystem);
             }
-            if !sessions.insert(&session.id) {
+            if sessions.insert(&session.id, session).is_some() {
                 return Err(SettingsError::DuplicateIdentifier);
             }
             session.display_spec()?;
             session.printer_spec()?;
+        }
+        for display in &self.sessions {
+            let Some(SavedDisplayOptions::Tn5250 {
+                associated_printer: Some(SavedAssociation::Session { session }),
+            }) = &display.display_options
+            else {
+                continue;
+            };
+            let printer = sessions
+                .get(session)
+                .ok_or(SettingsError::InvalidAssociation)?;
+            if printer.kind != SessionKind::Printer
+                || !systems[&display.system]
+                    .endpoint
+                    .host()
+                    .eq_ignore_ascii_case(systems[&printer.system].endpoint.host())
+            {
+                return Err(SettingsError::InvalidAssociation);
+            }
         }
         Ok(())
     }
