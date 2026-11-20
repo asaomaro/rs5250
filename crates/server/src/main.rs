@@ -1,18 +1,30 @@
 use std::{
+    ffi::OsString,
+    io::{self, IsTerminal},
+    path::Path,
+    process::ExitCode,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
     },
     time::Duration,
 };
+use ts5250_server::settings::{CommitStatus, Identifier, initialize_accounts};
 use ts5250_server::{RunningServer, ServerError, arguments};
 
-fn main() -> std::process::ExitCode {
+fn main() -> ExitCode {
     let input: Vec<_> = std::env::args_os().skip(1).collect();
+    if input
+        .first()
+        .is_some_and(|argument| argument == "account-init")
+    {
+        return account_init(&input[1..]);
+    }
     if input.len() == 1 && (input[0] == "--help" || input[0] == "-h") {
         eprintln!(
             "ts5250-server --web-root <web-directory> [--port <0..65535>] [--state-dir <directory>]"
         );
+        eprintln!("ts5250-server account-init --state-dir <directory> --user <id>");
         return std::process::ExitCode::SUCCESS;
     }
     let parsed = match arguments::parse(input, &[]) {
@@ -56,4 +68,49 @@ fn main() -> std::process::ExitCode {
     }
     server.shutdown();
     std::process::ExitCode::SUCCESS
+}
+
+fn account_init(input: &[OsString]) -> ExitCode {
+    let [state_flag, state_dir, user_flag, user] = input else {
+        eprintln!("account-init --state-dir <directory> --user <id>");
+        return ExitCode::from(2);
+    };
+    let (state_dir, user) = match (state_flag.to_str(), user_flag.to_str()) {
+        (Some("--state-dir"), Some("--user")) => (state_dir, user),
+        (Some("--user"), Some("--state-dir")) => (user, state_dir),
+        _ => {
+            eprintln!("account-init --state-dir <directory> --user <id>");
+            return ExitCode::from(2);
+        }
+    };
+    if state_dir.is_empty() {
+        eprintln!("保存先を指定してください");
+        return ExitCode::from(2);
+    }
+    let Some(id) = user.to_str().and_then(|user| Identifier::new(user).ok()) else {
+        eprintln!("利用者IDが不正です");
+        return ExitCode::from(2);
+    };
+    let stdin = io::stdin();
+    if stdin.is_terminal() {
+        eprintln!("パスワードは非表示で取得し、パイプで標準入力に渡してください");
+        return ExitCode::from(2);
+    }
+    match initialize_accounts(Path::new(state_dir), id, stdin.lock()) {
+        Ok(status) => {
+            eprintln!(
+                "{}",
+                match status {
+                    CommitStatus::DirectorySynced => "管理者を作成しました",
+                    CommitStatus::DirectorySyncUnconfirmed =>
+                        "管理者を作成しました（ディレクトリ同期未確認）",
+                }
+            );
+            ExitCode::SUCCESS
+        }
+        Err(error) => {
+            eprintln!("管理者を作成できません（{}）", error.code());
+            ExitCode::FAILURE
+        }
+    }
 }

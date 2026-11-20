@@ -1,5 +1,6 @@
 //! Native settings use validated inputs and explicit authorization before reaching persistence.
 mod access;
+mod accounts;
 mod disk;
 mod model;
 mod secret;
@@ -8,6 +9,7 @@ mod state;
 mod store;
 
 pub use access::{Actor, Authentication, Scope};
+pub use accounts::initialize_accounts;
 pub use model::{
     Configuration, DevicePattern, Endpoint, Identifier, Label, Security, Session, SessionKind,
     System,
@@ -42,6 +44,8 @@ pub enum SettingsError {
     SecretAuthentication,
     InvalidTrustedSetting,
     InvalidAppearance,
+    InvalidPassword,
+    AccountsAlreadyInitialized,
 }
 
 impl SettingsError {
@@ -68,6 +72,8 @@ impl SettingsError {
             Self::SecretAuthentication => "secret_authentication",
             Self::InvalidTrustedSetting => "invalid_trusted_setting",
             Self::InvalidAppearance => "invalid_appearance",
+            Self::InvalidPassword => "invalid_password",
+            Self::AccountsAlreadyInitialized => "accounts_already_initialized",
         }
     }
 }

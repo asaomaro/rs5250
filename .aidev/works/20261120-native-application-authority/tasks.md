@@ -2,11 +2,12 @@
 
 依存順に実装し、各タスクの固定対向・独立点検をローカルコミットする。LinuxとWindowsの実動作を計測する。外部の認証アカウントやホストデータは試験に使わない。
 
-- [ ] T1: アカウントのネイティブ文書、KDF、初期管理者の作成を実装する
+- [x] T1: アカウントのネイティブ文書、KDF、初期管理者の作成を実装する
       対象: `crates/server/Cargo.toml`、`src/settings/{accounts,disk,store}`、`src/main.rs` と初期化専用の引数、D1・D2とF2・F5。
       依存: なし
       AC: AC1, AC2, AC6
       検証: 固定KDFと秘密の有界入力、初期管理者の正負、文書の版・必須・上限、一意と最後の管理者、再初期化拒否、ロック、置換前の失敗と置換後の状態、Node.js無しの終了するCLI。
+      結果: Linux 41件とWindows MSVC 40件、両OSのClippy、独立再点検が通過。Node.jsを探せないPATHでCLIを起動し、LinuxのPTYで直接入力拒否を確認した。
 
 - [ ] T2: Cookie、Bearer、権限の世代・許可と失効を実装する
       対象: `crates/server/src/authority`、`settings/accounts`、D2〜D4とF3・F4。

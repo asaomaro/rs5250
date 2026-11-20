@@ -29,6 +29,7 @@ pub(super) enum DocumentName {
     Shared,
     Personal,
     State,
+    Accounts,
 }
 
 impl DocumentName {
@@ -37,6 +38,7 @@ impl DocumentName {
             Self::Shared => "server-settings.json",
             Self::Personal => "personal-settings.json",
             Self::State => "personal-state.json",
+            Self::Accounts => "accounts.json",
         }
     }
 }
