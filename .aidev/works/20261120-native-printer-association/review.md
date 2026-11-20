@@ -14,3 +14,7 @@
 ## 正式レビュー第1回
 
 - [must] 管理付きプリンターを内部取得した時点で、表示が取得されていなくても `GET /api/printers` から参照できる。同じ利用者の別Grantが通常の取得経路で帳票本文へ接触できるため、内部取得と公開を分け、作成元Grantで関連先と帳票の利用を制限する。 — 根拠: requirements.md「対象」、`crates/server/src/printer/mod.rs` の `Registry::list`・`Registry::find` [conv:-]
+
+## 正式レビュー第2回
+
+- [should] 関連帳票の資格情報が変わった場合の403で表示全体が切断扱いになる。同じ利用者の別Grantから表示そのものを利用できる場合は、関連帳票だけを閉じて表示のGETで主回線の資格情報を確認する。 — 根拠: `web/assets/terminal.js` の `refreshPrinterLink` [conv:-]

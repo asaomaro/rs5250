@@ -43,5 +43,47 @@
         "delayed_input_blocks_switch": true
       }
     ]
+  },
+  "final_retest": {
+    "implementation": "99e9a46",
+    "fixture": "b9a5996",
+    "runs": {
+      "linux": [
+        {
+          "engine": "webkitgtk",
+          "node_tools_removed_from_path": true,
+          "associated_printer_wire": true,
+          "preview_switch_and_input_focus": true,
+          "logout_releases_both": true,
+          "delayed_input_blocks_switch": false
+        },
+        {
+          "engine": "webkitgtk",
+          "node_tools_removed_from_path": true,
+          "associated_printer_wire": true,
+          "preview_switch_and_input_focus": true,
+          "logout_releases_both": true,
+          "delayed_input_blocks_switch": false
+        }
+      ],
+      "windows": [
+        {
+          "engine": "webview2",
+          "node_tools_removed_from_path": true,
+          "associated_printer_wire": true,
+          "preview_switch_and_input_focus": true,
+          "logout_releases_both": true,
+          "delayed_input_blocks_switch": true
+        },
+        {
+          "engine": "webview2",
+          "node_tools_removed_from_path": true,
+          "associated_printer_wire": true,
+          "preview_switch_and_input_focus": true,
+          "logout_releases_both": true,
+          "delayed_input_blocks_switch": true
+        }
+      ]
+    }
   }
 }

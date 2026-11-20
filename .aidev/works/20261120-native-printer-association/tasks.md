@@ -42,6 +42,10 @@
       対象: `scripts/terminal-webview-smoke.py::verify_associated`
       依存: T6
       AC: AC4
+- [x] T8: 関連帳票の認可と主表示の認可をWebViewで個別に扱い、同じ利用者が別Grantになった場合も主接続を保持する。
+      対象: `web/assets/terminal.js` と `scripts/terminal-webview-smoke.py::verify_associated`
+      依存: T7
+      AC: AC3, AC4
 
 T1はLinuxとWindows各665件合格。実TCPのNEW-ENVIRONで装置名付き、名前だけの応答と、その後の画面成立を照合した。ネイティブ設定の配線を故意に外すと同じ固定対向試験が失敗した。Linux Clippy合格。
 
@@ -56,3 +60,5 @@ T5はプリンターTLS・表示平文と、表示TLS・プリンター平文を
 T6はサーバーの回帰試験Linux 98件、Windows 96件とLinux Clippyが合格。表示の取得前と関連先の公開前の不可視、同一利用者の別Grantでの一覧・プレビュー・取得・出力判断の拒否を確認した。独立差分点検は指摘0件。
 
 T7は画面の準備と入力応答の受理を待つ条件を追加した。Windows WebView2とLinux WebKitGTKで各2回、帳票の往復とEnter位置のワイヤ検証に合格した。独立点検は指摘0件。
+
+T8は両OSの関連帳票回帰を各2回通した。Windows WebView2は同じ合成アカウントに別Cookieを発行し、関連帳票が消え、認証済み表示と入力フォーカスが残ることを確認した。元のCookieに戻すと再び帳票を開けた。独立点検は指摘0件。

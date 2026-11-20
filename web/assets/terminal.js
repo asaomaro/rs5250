@@ -224,6 +224,14 @@ function clearPrinterLink(restoreFocus = false) {
   closeLinkedPrinter(restoreFocus);
 }
 
+function losePrinterLink() {
+  const wasOpen = printerPaneOpen;
+  clearPrinterLink(wasOpen);
+  if (wasOpen) report(messages.associatedPrinterClosed);
+  // A replacement grant can keep the display while losing access to its related reports.
+  void refresh();
+}
+
 /** The saved display stays connected and continues receiving host updates while reports are open. */
 async function refreshPrinterLink() {
   if (printerPolling || printerLinkAbsent || close.disabled || !handle || !view
@@ -232,29 +240,22 @@ async function refreshPrinterLink() {
   const active = handle;
   const revision = printerLinkRevision;
   const sameProbe = () => active === handle && revision === printerLinkRevision && !close.disabled;
-  const loseLink = () => {
-    const wasOpen = printerPaneOpen;
-    clearPrinterLink(wasOpen);
-    if (wasOpen) report(messages.associatedPrinterClosed);
-  };
   try {
     const link = await request('GET', 'saved', active, '/printer');
     if (!sameProbe()) return;
-    if (permissionLost(link, 'saved')) { accessRevoked(); return; }
     if (link.ok && ['none', 'device', 'unavailable'].includes(link.value.state)) printerLinkAbsent = true;
-    if (!link.ok || link.value.state !== 'ready') { loseLink(); return; }
+    if (!link.ok || link.value.state !== 'ready') { losePrinterLink(); return; }
     if (printerLink && printerLink !== link.value.handle) closeLinkedPrinter(true);
     printerLink = link.value.handle;
     associatedPrinter.hidden = false;
     if (!printerPaneOpen) return;
     const result = await request('GET', 'printer', printerLink);
     if (!sameProbe()) return;
-    if (permissionLost(result, 'printer')) { accessRevoked(); return; }
-    if (!result.ok || ['closing', 'closed', 'failed'].includes(result.value.state)) { loseLink(); return; }
-    renderPrinter(printerLink, result.value, accessRevoked);
+    if (!result.ok || ['closing', 'closed', 'failed'].includes(result.value.state)) { losePrinterLink(); return; }
+    renderPrinter(printerLink, result.value, losePrinterLink);
     report(printerStatus(result.value));
   } catch {
-    if (sameProbe()) loseLink();
+    if (sameProbe()) losePrinterLink();
   } finally {
     printerPolling = false;
   }
@@ -274,7 +275,7 @@ associatedPrinter.addEventListener('click', () => {
   printerPaneOpen = true;
   panel.hidden = true;
   returnFromPrinter.hidden = false;
-  renderPrinter(printerLink, {jobs: []}, accessRevoked);
+  renderPrinter(printerLink, {jobs: []}, losePrinterLink);
   void refreshPrinterLink();
 });
 

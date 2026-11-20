@@ -1332,6 +1332,8 @@ def verify_associated(browser, child, origin, display_port, printer_port, host_e
     event(host_events, 'reply')
     browser.disconnect()
     event(host_events, 'closed')
+    if windows:
+        eventually(lambda: browser.evaluate("!document.getElementById('terminal-open-saved').disabled"))
 
     browser.open_saved(True)
     event(host_events, 'screen')
@@ -1400,6 +1402,23 @@ def verify_associated(browser, child, origin, display_port, printer_port, host_e
     event(host_events, 'reply')
     show_report()
     if windows:
+        original, = [cookie for cookie in browser.command('Network.getCookies', urls=[origin])['cookies']
+                     if cookie['name'].startswith('ts5250_session_')]
+        credentials = json.dumps({'id': 'testadmin', 'password': SYNTHETIC_PASSWORD})
+        replacement = browser.command('Runtime.evaluate', expression=f"""
+          fetch('/api/access/sessions', {{
+            method:'POST', headers:{{'Content-Type':'application/json'}},
+            body:JSON.stringify({credentials})
+          }}).then(reply => reply.status)
+        """, awaitPromise=True, returnByValue=True)
+        assert replacement['result']['value'] == 201
+        association_ui(child, desktop_events, terminal=True, printer=False, cleared=True,
+                       available=False, signedOut=False, focused=True)
+        assert host_events.empty() and printer_events.empty(), 'replacement grant closed the original session'
+        assert browser.command('Network.setCookie', name=original['name'], value=original['value'],
+                               url=origin, httpOnly=True, sameSite=original['sameSite'])['success']
+        association_ui(child, desktop_events, terminal=True, available=True, focused=True)
+        show_report()
         browser.log_out()
     else:
         for _ in range(4):  # jobs, return, disconnect, saved selection, logout
@@ -1499,7 +1518,8 @@ def check(binary, web, profile, display_name, scrollbars, account_binary=None, m
                         return {'engine': 'webview2' if windows else 'webkitgtk',
                                 'node_tools_removed_from_path': True, 'associated_printer_wire': True,
                                 'preview_switch_and_input_focus': True, 'logout_releases_both': True,
-                                'delayed_input_blocks_switch': windows}
+                                'delayed_input_blocks_switch': windows,
+                                'replacement_grant_preserves_display': windows}
                     if printer:
                         saved_name = verify_printer(
                             browser, child, origin, listener.getsockname()[1], host_events,
