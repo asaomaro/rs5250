@@ -1,11 +1,6 @@
 //! ACS ClassDecoupler and DDM{EXCSAT,ACCSEC,SECCHK} define the dedicated exchange (DDM F1).
 use super::*;
-use crate::{
-    auth::{AdditionalFactor, PasswordLevel, Seed, Substitute, UserId},
-    limits::WireLimits,
-    secret::SecretBytes,
-};
-use zeroize::Zeroizing;
+use crate::auth::{AdditionalFactor, PasswordLevel, Seed, Substitute, UserId};
 
 const MGR_LEVELS: [(u16, u16); 23] = [
     (0x1403, 3),
@@ -47,7 +42,9 @@ pub(crate) fn exchange_request(limits: WireLimits) -> Result<SecretBytes> {
     // These are this client's fixed EBCDIC identifiers, outside the authenticated job identity.
     let external_name = [0xe3, 0xe2, 0xf5, 0xf2, 0xf5];
     let server_name = [0, 7, 0, 9, 0xe3, 0xe2, 0xf5];
-    command(
+    encode_request(
+        0,
+        false,
         0x1041,
         &[
             (0x115e, &external_name),
@@ -76,7 +73,9 @@ pub(crate) fn seed_request(
     seed: &Seed,
     limits: WireLimits,
 ) -> Result<SecretBytes> {
-    command(
+    encode_request(
+        0,
+        false,
         0x106d,
         &[
             (MECHANISM, &mechanism(level).to_be_bytes()),
@@ -138,17 +137,19 @@ pub(crate) fn check_request(
     ];
     if let Some(factor) = factor {
         let bytes = factor.expose().as_bytes();
-        let mut parameter = Zeroizing::new(allocation(8 + bytes.len())?);
+        let mut parameter = Zeroizing::new(allocate(8 + bytes.len())?);
         parameter.extend([0, 0, 0, 0, 4, 0xb8]);
         parameter.extend((bytes.len() as u16).to_be_bytes());
         parameter.extend_from_slice(bytes);
-        command(
+        encode_request(
+            0,
+            false,
             0x106e,
             &[core[0], core[1], core[2], (0xd142, &parameter)],
             limits,
         )
     } else {
-        command(0x106e, &core, limits)
+        encode_request(0, false, 0x106e, &core, limits)
     }
 }
 
@@ -189,40 +190,4 @@ fn set_once<T>(slot: &mut Option<T>, value: T) -> Result<()> {
         return Err(Error::new(E::DuplicateParameter));
     }
     Ok(())
-}
-
-fn allocation(length: usize) -> Result<Vec<u8>> {
-    let mut bytes = Vec::new();
-    bytes
-        .try_reserve_exact(length)
-        .map_err(|_| Error::new(E::AllocationFailed))?;
-    Ok(bytes)
-}
-
-fn command(code_point: u16, fields: &[(u16, &[u8])], limits: WireLimits) -> Result<SecretBytes> {
-    let mut length = 4_usize;
-    if fields.len() > usize::from(limits.max_parameters()) {
-        return Err(Error::new(E::ParameterLimit));
-    }
-    for (_, bytes) in fields {
-        length = length
-            .checked_add(4)
-            .and_then(|remaining| remaining.checked_add(bytes.len()))
-            .ok_or(Error::new(E::FrameLimit))?;
-    }
-    let header = DssHeader::encode(DssKind::Request, 0, length, false)?;
-    let total = DSS_HEADER_BYTES + length;
-    if total > limits.max_frame_bytes() {
-        return Err(Error::new(E::FrameLimit));
-    }
-    let mut frame = Zeroizing::new(allocation(total)?);
-    frame.extend(header);
-    frame.extend((length as u16).to_be_bytes());
-    frame.extend(code_point.to_be_bytes());
-    for (parameter, data) in fields {
-        frame.extend(((data.len() + 4) as u16).to_be_bytes());
-        frame.extend(parameter.to_be_bytes());
-        frame.extend_from_slice(data);
-    }
-    Ok(SecretBytes::new(std::mem::take(&mut *frame)))
 }

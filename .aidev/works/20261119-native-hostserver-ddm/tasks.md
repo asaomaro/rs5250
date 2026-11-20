@@ -27,11 +27,12 @@
       検証: EXCSAT/ACCSEC/SECCHK、全パスワードレベルと通常の置換値、追加要素条件、TLS選定、異種・別相関・拒否、実I/Oの途切れ・期限・取消と再試行なし、両OS。
       結果: Linux／Windowsネイティブのclient各1,022件、失敗・無視0、追加6件。LinuxのNode.js無し実機を新規2回、独立点検0件。
 
-- [ ] T4: 指定メンバーのS38OPEN、ハンドルとS38CLOSEを実装する
+- [x] T4: 指定メンバーのS38OPEN、ハンドルとS38CLOSEを実装する
       対象: `ddm/wire/member.rs`、`client/ddm/member.rs`。D3・D4・F3・F4。
       依存: T1, T2, T3
       AC: AC2, AC3, AC4, AC5, AC6
       検証: ACS合成UFCB・ACK、不在拒否、対象・種別・幅・間隔・マップ、終端、出力バッファ値0、別ハンドル防止、閉鎖未確認・Drop退役、両OS。
+      結果: Linux／Windowsネイティブのclient各1,027件、失敗・無視0、追加5件。OPEN型の退行注入1件、独立再点検0件。
 
 - [ ] T5: 単件と分割バッチの書込み・結果範囲を実装する
       対象: `ddm/wire/write.rs`、`client/ddm/write.rs`。D3〜D5・F2〜F5。

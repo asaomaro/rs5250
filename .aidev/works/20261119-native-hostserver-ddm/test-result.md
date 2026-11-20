@@ -23,3 +23,11 @@ Linux／WindowsネイティブのHostserver clientは各1,016件・63バイナ�
 LinuxのNode.js無しPATHで既定の平文DDMポートへ新規接続を2回行い、専用認証とローカル終了を確認した。実機でファイル操作は行っていない。 [実機証跡](verification/native-ddm-session.json)
 
 Linux／WindowsネイティブのHostserver clientは各1,022件・63バイナリ、失敗・無視0件、追加6件。Linuxの既定チェックとclient全ターゲットClippyが通過し、独立点検は0件。
+
+## T4。指定メンバーの開閉
+
+固定対向でACS合成の順次書込UFCB、DCLNAMと相関の一致、閉鎖で対象DCLNAMを使うことを照合した。Reply／ObjectのS38OPNFB、出力バッファ値0、要求数とホスト数の上限、別対象・異種・異相関・不正な本文幅・間隔・NULL位置を検査した。閉鎖は正しい相関と構造を持つseverity 0でだけ成立し、拒否、矛盾した診断、異相関、破棄後には接続を利用しない。実機の正の書込OPENとS38CLOSEは未確認。
+
+S38OPNFBをObject型だけに絞る変更を隔離ツリーに注入すると、Reply型でも正しい相関、CP、対象、幅を持つ応答を受理する試験が1件失敗した。本体には注入していない。
+
+Linux／WindowsネイティブのHostserver clientは各1,027件・63バイナリ、失敗・無視0件、追加5件。Linuxの既定チェックとclient全ターゲットClippyが通過し、独立再点検は0件。

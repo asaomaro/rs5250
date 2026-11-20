@@ -441,3 +441,5 @@ fn direct_ports_use_the_configured_security_mode_and_explicit_override() {
     assert_eq!(plaintext.with_ddm_port(override_port).ddm_port(), 5555);
     assert_eq!(tls.with_ddm_port(override_port).ddm_port(), 5555);
 }
+
+mod member;

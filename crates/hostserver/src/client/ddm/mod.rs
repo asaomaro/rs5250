@@ -1,5 +1,8 @@
 //! Dedicated DDM authentication uses the sign-on peer and three DSS exchanges (DDM D1).
 mod io;
+mod member;
+
+pub use member::{DdmMember, DdmMemberFailure, DdmMemberFailureKind, DdmMemberOperation};
 
 use super::{
     Client, ClientError, ClientErrorKind as K, Delivery, Phase,
@@ -12,6 +15,7 @@ use crate::{
     auth::{AdditionalFactor, Credentials, PasswordLevel, password_substitute},
     ddm::wire::{DSS_MAX_LOGICAL_BYTES, DssKind, auth},
     error::{Error, ErrorKind as E},
+    limits::WireLimits,
     secret::SecretBytes,
 };
 use std::{fmt, time::Duration};
@@ -79,6 +83,8 @@ impl DdmMetadata {
 /// One authenticated DDM conversation; no credentials or job identity remain after open.
 pub struct DdmClient {
     stream: Option<Stream>,
+    next_correlation: u16,
+    limits: WireLimits,
     metadata: DdmMetadata,
     close_timeout: Duration,
 }
@@ -220,6 +226,8 @@ pub(super) async fn connect(
     }
     Ok(DdmClient {
         stream: Some(stream),
+        next_correlation: 1,
+        limits,
         metadata: DdmMetadata {
             ccsid: options.ccsid,
             version,

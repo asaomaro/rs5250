@@ -5,6 +5,13 @@ use std::fmt;
 
 #[cfg(feature = "client")]
 pub(crate) mod auth;
+#[cfg(feature = "client")]
+pub(crate) mod member;
+
+#[cfg(feature = "client")]
+use crate::{limits::WireLimits, secret::SecretBytes};
+#[cfg(feature = "client")]
+use zeroize::Zeroizing;
 
 pub const DSS_HEADER_BYTES: usize = 6;
 pub const DSS_SEGMENT_BYTES: usize = 32_767;
@@ -337,6 +344,50 @@ fn object(bytes: &[u8]) -> Result<(DdmObject<'_>, usize)> {
     };
     let bytes = bytes.get(header..end).ok_or(Error::new(E::Truncated))?;
     Ok((DdmObject { code_point, bytes }, end))
+}
+
+#[cfg(feature = "client")]
+fn allocate(length: usize) -> Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    bytes
+        .try_reserve_exact(length)
+        .map_err(|_| Error::new(E::AllocationFailed))?;
+    Ok(bytes)
+}
+
+#[cfg(feature = "client")]
+fn encode_request(
+    correlation: u16,
+    chained: bool,
+    code_point: u16,
+    fields: &[(u16, &[u8])],
+    limits: WireLimits,
+) -> Result<SecretBytes> {
+    let mut length = 4_usize;
+    if fields.len() > usize::from(limits.max_parameters()) {
+        return Err(Error::new(E::ParameterLimit));
+    }
+    for (_, bytes) in fields {
+        length = length
+            .checked_add(4)
+            .and_then(|remaining| remaining.checked_add(bytes.len()))
+            .ok_or(Error::new(E::FrameLimit))?;
+    }
+    let header = DssHeader::encode(DssKind::Request, correlation, length, chained)?;
+    let total = DSS_HEADER_BYTES + length;
+    if total > limits.max_frame_bytes() {
+        return Err(Error::new(E::FrameLimit));
+    }
+    let mut frame = Zeroizing::new(allocate(total)?);
+    frame.extend(header);
+    frame.extend((length as u16).to_be_bytes());
+    frame.extend(code_point.to_be_bytes());
+    for (parameter, data) in fields {
+        frame.extend(((data.len() + 4) as u16).to_be_bytes());
+        frame.extend(parameter.to_be_bytes());
+        frame.extend_from_slice(data);
+    }
+    Ok(SecretBytes::new(std::mem::take(&mut *frame)))
 }
 
 #[cfg(test)]

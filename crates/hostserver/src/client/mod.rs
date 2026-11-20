@@ -25,7 +25,10 @@ pub use data_queue::{
     DataQueueClient, DataQueueFailure, DataQueueFailureKind, DataQueueMetadata,
     DataQueueMutationOutcome, DataQueueOptions, DataQueueStage,
 };
-pub use ddm::{DdmClient, DdmMetadata, DdmOptions};
+pub use ddm::{
+    DdmClient, DdmMember, DdmMemberFailure, DdmMemberFailureKind, DdmMemberOperation, DdmMetadata,
+    DdmOptions,
+};
 pub use error::{ClientError, ClientErrorKind, ConnectionState, Delivery, Phase};
 pub use ifs::{
     DirectoryCursor, IfsClient, IfsContentTag, IfsFailure, IfsFailureKind, IfsFileCleanup,
