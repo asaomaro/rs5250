@@ -13,17 +13,18 @@
       検証: 形式の幅・境界、全対応型、列別CCSID、無効値、負のゼロ、末尾のゼロ、NULL本文とマップ、実ACS合成値、両OS既定/client。
       結果: Linux／Windowsネイティブで既定各552件、client各1,010件、失敗・無視0、各構成の追加5件。独立点検0件。
 
-- [ ] T2: 物理DSS、LL/CP、分割受信と連鎖の有界な所有を実装する
-      対象: `crates/hostserver/src/ddm/wire`、`client/ddm` のDSS入出力と会話。D2・F2。
+- [x] T2: 物理DSS、LL/CP、分割と連鎖を有界に検査するcodecを実装する
+      対象: `crates/hostserver/src/ddm/wire`。物理prefixと応答進行の純粋な検査を先に用意する。D2・F2。
       依存: なし
       AC: AC1, AC3, AC4, AC5, AC6
-      検証: 独立固定バイト、先頭・途中・終端継続長、相関、連鎖、途中切断と異常な長さ、累積、期限と取消、両OS。一般20バイト接続の回帰。
+      検証: 独立固定バイト、先頭・途中・終端継続長、相関、連鎖、切り詰めと異常な長さ、累積、両OS。一般20バイト接続の回帰。
+      結果: Linux／Windowsネイティブのclient各1,016件、失敗・無視0、追加6件。相関の退行注入2件、独立点検0件。
 
 - [ ] T3: 共通サインオン情報を使ってDDMを別ポート・同一ピアで認証する
       対象: `ddm/wire/auth.rs`、`client/ddm`、`client/{bootstrap.rs,config.rs,transport.rs,mod.rs}`。D1・D2・F1。
       依存: T2
       AC: AC1, AC4, AC5, AC6
-      検証: EXCSAT/ACCSEC/SECCHK、全パスワードレベルと通常の置換値、追加要素条件、TLS選定、異種・別相関・拒否と再試行なし、両OS。
+      検証: EXCSAT/ACCSEC/SECCHK、全パスワードレベルと通常の置換値、追加要素条件、TLS選定、異種・別相関・拒否、実I/Oの途切れ・期限・取消と再試行なし、両OS。
 
 - [ ] T4: 指定メンバーのS38OPEN、ハンドルとS38CLOSEを実装する
       対象: `ddm/wire/member.rs`、`client/ddm/member.rs`。D3・D4・F3・F4。

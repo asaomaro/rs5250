@@ -22,7 +22,7 @@
 
 `DDMDataStream::{getLength,write,construct}` のDSSは全長u16、`0xd0`、形式とフラグ、相関u16の6バイト。その内部の通常オブジェクトはLL/CP各u16でLLに4バイトのヘッダーを含む。形式の下位2ビットは要求1・応答2・オブジェクト3、chainedは0x40、同一相関は0x10、エラー継続は0x20。ACSは最初の32767バイトに後続があるとLL `0xffff`、続きには長さu16と本体だけを置き、途中は `0xffff`、末尾は2以上32767以下の長さを置く。合成70,000バイトで長さ `ffff,ffff,1176` を実ACSで確認した。S38BUFの32763バイト超の本文で内部LL `0x8008` と追加u32長が付くのは `DDMObjectDataStream::getObjectS38BUF`。物理DSSの後続セグメントと、相関を持つ別DSSの連鎖は独立する。
 
-`AS400FileImplRemote::newCorrelationId` は操作用に1〜32767を使う。 `sendRequestAndReceiveReplies` は同じ要求の連鎖を終端まで受け取る。 `DDMEXCSAT/ACCSEC/SECCHK` の新規実機はすべて相関0、オープンが同じソケットの相関1。受付前の長さ・許容型、受信完了の相関とチェーン終端を個別に検査できる。
+`AS400FileImplRemote::newCorrelationId` は操作用に1〜32767を使う。 `sendRequestAndReceiveReplies` は同じ要求の連鎖を終端まで受け取る。`AS400NoThreadServer::receive` は各DSSに記載された相関値を照合し、SAMEフラグを連鎖受信の条件にしない。 `DDMEXCSAT/ACCSEC/SECCHK` の新規実機はすべて相関0、オープンが同じソケットの相関1。受付前の長さ・許容型、受信完了の相関とチェーン終端を個別に検査できる。
 
 ### F3。S38OPENとS38CLOSE
 

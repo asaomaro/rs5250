@@ -2,3 +2,5 @@
 mod record;
 
 pub use record::{DdmColumn, DdmFieldType, DdmFieldValue, DdmRecord, DdmRecordLayout};
+
+pub mod wire;
