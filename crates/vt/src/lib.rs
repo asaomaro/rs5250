@@ -3,6 +3,8 @@
 
 pub mod codec;
 pub mod geometry;
+pub mod input;
 pub mod parser;
 pub mod screen;
+pub mod session;
 pub mod telnet;

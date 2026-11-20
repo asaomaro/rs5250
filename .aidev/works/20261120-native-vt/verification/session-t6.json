@@ -1,0 +1,30 @@
+{
+  "native_tests": {
+    "linux_wsl": 75,
+    "windows_native_x64_msvc": 75,
+    "failed": 0,
+    "ignored": 0
+  },
+  "clippy_deny_warnings": {
+    "linux_wsl": true,
+    "windows_native_x64_msvc": true
+  },
+  "independent_check_findings": [
+    3,
+    0
+  ],
+  "receive_byte_ceiling": 65536,
+  "receive_effect_ceiling": 512,
+  "isolated_mutations_detected": [
+    "flush_before_telnet",
+    "reply_pause",
+    "drop_after_reply",
+    "negotiation_effect_count",
+    "work_budget_resume",
+    "paste_control_guard",
+    "x10_column_maximum",
+    "noop_at_effect_limit",
+    "commit_before_slot",
+    "c0_cursor_work"
+  ]
+}

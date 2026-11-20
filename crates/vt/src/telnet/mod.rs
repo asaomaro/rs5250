@@ -75,6 +75,35 @@ enum Agreement {
     Refused,
 }
 
+/// A complete token whose protocol state has yet to be committed. This
+/// keeps negotiations invisible when their response cannot be published.
+pub(crate) struct Pending {
+    pub(crate) event: Option<Event>,
+    update: Update,
+}
+
+#[derive(Default)]
+enum Update {
+    #[default]
+    None,
+    DataCr(bool),
+    Agreement {
+        local: bool,
+        code: u8,
+        next: Agreement,
+    },
+    TypeSent(usize),
+}
+
+impl From<Event> for Pending {
+    fn from(event: Event) -> Self {
+        Self {
+            event: Some(event),
+            update: Update::None,
+        }
+    }
+}
+
 pub struct Telnet {
     options: Options,
     frame: Framer,
@@ -104,20 +133,70 @@ impl Telnet {
 
     /// Application bytes and requests remain in wire order across calls.
     pub fn push(&mut self, byte: u8) -> Option<Event> {
+        let pending = self.stage(byte)?;
+        self.commit(pending)
+    }
+
+    pub(crate) fn stage(&mut self, byte: u8) -> Option<Pending> {
         match self.frame.push(byte)? {
-            Token::Option { verb, code } => self.negotiate(verb, code).map(Event::Send),
+            Token::Option { verb, code } => self.negotiate(verb, code),
             Token::Sub { code, bytes } => self.subnegotiate(code, &bytes),
-            Token::Warning(reason) => Some(Event::Warning(reason)),
+            Token::Warning(reason) => Some(Event::Warning(reason).into()),
             Token::Data(byte) => {
-                let previous_was_cr = self.after_cr;
-                self.after_cr = !self.inbound_binary() && byte == b'\r';
-                (self.inbound_binary() || !previous_was_cr || byte != 0)
-                    .then_some(Event::Byte(byte))
+                let binary = self.inbound_binary();
+                Some(Pending {
+                    event: (binary || !self.after_cr || byte != 0).then_some(Event::Byte(byte)),
+                    update: Update::DataCr(!binary && byte == b'\r'),
+                })
+            }
+        }
+    }
+
+    pub(crate) fn commit(&mut self, pending: Pending) -> Option<Event> {
+        self.apply_update(pending.update);
+        pending.event
+    }
+
+    fn apply_update(&mut self, update: Update) {
+        match update {
+            Update::None => {}
+            Update::DataCr(pending) => self.after_cr = pending,
+            Update::Agreement { local, code, next } => {
+                if local {
+                    self.local[usize::from(code)] = next;
+                    if code == TERMINAL_TYPE && next == Agreement::Disabled {
+                        self.type_cursor = 0;
+                        self.last_type = None;
+                        self.repeated_end = false;
+                    }
+                } else {
+                    self.remote[usize::from(code)] = next;
+                    if code == BINARY {
+                        self.after_cr = false;
+                    }
+                }
+            }
+            Update::TypeSent(index) => {
+                self.last_type = Some(index);
+                // RFC 1091 uses the repeated last name as an end marker.
+                // A further SEND restarts the list.
+                if index + 1 < self.options.types.len() {
+                    self.type_cursor += 1;
+                } else if self.repeated_end {
+                    self.repeated_end = false;
+                    self.type_cursor = 0;
+                } else {
+                    self.repeated_end = true;
+                }
             }
         }
     }
 
     pub fn finish(self) -> Result<(), Warning> {
+        self.check_eof()
+    }
+
+    pub(crate) fn check_eof(&self) -> Result<(), Warning> {
         if self.frame.complete() {
             Ok(())
         } else {
@@ -168,7 +247,16 @@ impl Telnet {
         }
     }
 
-    fn negotiate(&mut self, verb: u8, code: u8) -> Option<WireBytes> {
+    pub(crate) fn frame_reply(&self, mut bytes: Vec<u8>) -> WireBytes {
+        let mut escaped = Zeroizing::new(Vec::with_capacity(bytes.len() * 2));
+        for unit in self.application_units(&bytes) {
+            escaped.extend_from_slice(unit.expose());
+        }
+        bytes.zeroize();
+        WireBytes(escaped)
+    }
+
+    fn negotiate(&self, verb: u8, code: u8) -> Option<Pending> {
         let local = matches!(verb, DO | DONT);
         let allowed = match (local, code) {
             (_, BINARY) => self.options.binary,
@@ -176,14 +264,9 @@ impl Telnet {
             (false, ECHO | SGA) => true,
             _ => false,
         };
-        let states = if local {
-            &mut self.local
-        } else {
-            &mut self.remote
-        };
-        let state = &mut states[usize::from(code)];
+        let states = if local { &self.local } else { &self.remote };
         let positive = matches!(verb, DO | WILL);
-        let previous = *state;
+        let previous = states[usize::from(code)];
         let next = match (positive, allowed) {
             (true, true) => Agreement::Enabled,
             (true, false) => Agreement::Refused,
@@ -192,17 +275,12 @@ impl Telnet {
         if previous == next {
             return None;
         }
-        *state = next;
-        if !local && code == BINARY {
-            self.after_cr = false;
-        }
-        if local && code == TERMINAL_TYPE && next == Agreement::Disabled {
-            self.type_cursor = 0;
-            self.last_type = None;
-            self.repeated_end = false;
-        }
+        let update = Update::Agreement { local, code, next };
         if !positive && previous != Agreement::Enabled {
-            return None;
+            return Some(Pending {
+                event: None,
+                update,
+            });
         }
         let response = match (local, next == Agreement::Enabled) {
             (true, true) => WILL,
@@ -210,55 +288,59 @@ impl Telnet {
             (false, true) => DO,
             (false, false) => DONT,
         };
-        let bytes = vec![IAC, response, code];
-        if local && code == NAWS && next == Agreement::Enabled {
-            return Some(self.naws(bytes));
-        }
-        Some(WireBytes(Zeroizing::new(bytes)))
+        let prefix = vec![IAC, response, code];
+        let bytes = if local && code == NAWS && next == Agreement::Enabled {
+            self.naws(prefix)
+        } else {
+            WireBytes(Zeroizing::new(prefix))
+        };
+        Some(Pending {
+            event: Some(Event::Send(bytes)),
+            update,
+        })
     }
 
-    fn subnegotiate(&mut self, code: u8, bytes: &[u8]) -> Option<Event> {
+    fn subnegotiate(&self, code: u8, bytes: &[u8]) -> Option<Pending> {
         if self.local[usize::from(code)] != Agreement::Enabled {
             return None;
         }
         let data = match (code, bytes) {
-            (TERMINAL_TYPE, [SEND]) => self.send_type(),
+            (TERMINAL_TYPE, [SEND]) => return Some(self.send_type()),
             (TERMINAL_SPEED, [SEND]) => subnegotiation(Vec::new(), code, b"\x0038400,38400"),
             (NEW_ENVIRON, [SEND, ..]) => {
                 match options::environment_reply(self.options.ibm_i.as_ref(), bytes) {
                     Ok(body) => subnegotiation(Vec::new(), code, &body),
                     Err(error) => {
-                        return Some(Event::Warning(match error {
-                            EnvironmentError::Malformed => Warning::MalformedSubnegotiation,
-                            EnvironmentError::Limit => Warning::SubnegotiationLimit,
-                            EnvironmentError::Allocation => Warning::Allocation,
-                        }));
+                        return Some(
+                            Event::Warning(match error {
+                                EnvironmentError::Malformed => Warning::MalformedSubnegotiation,
+                                EnvironmentError::Limit => Warning::SubnegotiationLimit,
+                                EnvironmentError::Allocation => Warning::Allocation,
+                            })
+                            .into(),
+                        );
                     }
                 }
             }
             _ => return None,
         };
-        Some(Event::Send(data))
+        Some(Event::Send(data).into())
     }
 
-    fn send_type(&mut self) -> WireBytes {
+    fn send_type(&self) -> Pending {
         let index = self.type_cursor;
         let name = self.options.types[index].as_bytes();
         let mut body = Vec::with_capacity(name.len() + 1);
         body.push(0); // IS
         body.extend(name);
-        self.last_type = Some(index);
-        // RFC 1091 uses the repeated last name as an end marker. A further
-        // SEND asks us to go back to the start of the candidate list.
-        if index + 1 < self.options.types.len() {
-            self.type_cursor += 1;
-        } else if self.repeated_end {
-            self.repeated_end = false;
-            self.type_cursor = 0;
-        } else {
-            self.repeated_end = true;
+        Pending {
+            event: Some(Event::Send(subnegotiation(
+                Vec::new(),
+                TERMINAL_TYPE,
+                &body,
+            ))),
+            update: Update::TypeSent(index),
         }
-        subnegotiation(Vec::new(), TERMINAL_TYPE, &body)
     }
 
     fn naws(&self, prefix: Vec<u8>) -> WireBytes {

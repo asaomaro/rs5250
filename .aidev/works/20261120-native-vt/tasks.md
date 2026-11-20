@@ -42,11 +42,13 @@
 
       結果: Linux／Windowsネイティブで各58件とClippy合格。退行注入7件、独立再点検0件。 [結果](verification/terminal-t5.json)
 
-- [ ] T6: キーと貼付け・マウス、純粋セッションを結ぶ
+- [x] T6: キーと貼付け・マウス、純粋セッションを結ぶ
       対象: `crates/vt/src/{input,session}`、D1・D3・D4、F2・F4。
       依存: T1, T5
       AC: AC1, AC2, AC3, AC4, AC5, AC6
       検証: 入力一覧と修飾、マウスの境界、貼付け、入力文字の先行検査。複数の自動応答を挟む同一ブロックの消費位置と予算、画面世代、接頭順序、分割とEOF、リサイズ後のNAWS、効果件数・受信長・画面作業の予算と限界。
+
+      結果: Linux／Windowsネイティブで各75件とClippy合格。退行注入10件、独立再点検0件。 [結果](verification/session-t6.json)
 
 - [ ] T7: ネイティブTCP/TLSと期限・ペーシングを実装する
       対象: `crates/vt/src/client`、Cargoの任意feature、`base::native_dns`、D5とF2、T6の逐次入口。

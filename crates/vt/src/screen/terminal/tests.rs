@@ -14,7 +14,7 @@ fn apply(
     terminal: &mut Terminal,
     bytes: &[u8],
     budget: &mut Budget,
-) -> Vec<Result<Effect, WorkLimit>> {
+) -> Vec<Result<Effect, ApplyError>> {
     let mut parser = Parser::new(Encoding::Utf8).unwrap();
     let mut effects = Vec::new();
     let mut handle = |event| effects.push(terminal.apply(event, budget));
@@ -260,22 +260,53 @@ fn insert_mode_wraps_before_opening_two_physical_columns() {
 #[test]
 fn receive_work_error_retains_the_printed_prefix_and_checks_mutations_first() {
     let mut screen = terminal(2, 4);
-    let result = apply(&mut screen, b"ABCDE", &mut Budget { remaining: 8 });
-    assert_eq!(result, [Err(WorkLimit { changed: true })]);
+    let result = apply(
+        &mut screen,
+        b"ABCDE",
+        &mut Budget {
+            remaining: 8,
+            ..Budget::default()
+        },
+    );
+    assert_eq!(result, [Err(ApplyError::Work(WorkLimit { changed: true }))]);
     assert_eq!(row(&screen, 0), "AB  ");
-    let result = apply(&mut screen, b"\x1b[?1;3h", &mut Budget { remaining: 1 });
-    assert_eq!(result, [Err(WorkLimit { changed: false })]);
+    let result = apply(
+        &mut screen,
+        b"\x1b[?1;3h",
+        &mut Budget {
+            remaining: 1,
+            ..Budget::default()
+        },
+    );
+    assert_eq!(
+        result,
+        [Err(ApplyError::Work(WorkLimit { changed: false }))]
+    );
     assert!(!screen.modes().application_cursor);
     assert_eq!(row(&screen, 0), "AB  ");
     run(&mut screen, b"\x1b[2;1H");
     assert_eq!(
-        apply(&mut screen, b"\n", &mut Budget { remaining: 1 }),
-        [Err(WorkLimit { changed: false })]
+        apply(
+            &mut screen,
+            b"\n",
+            &mut Budget {
+                remaining: 1,
+                ..Budget::default()
+            }
+        ),
+        [Err(ApplyError::Work(WorkLimit { changed: false }))]
     );
     assert_eq!(screen.buffer().history_len(), 0);
     assert_eq!(
-        apply(&mut screen, b"\t", &mut Budget { remaining: 1 }),
-        [Err(WorkLimit { changed: false })]
+        apply(
+            &mut screen,
+            b"\t",
+            &mut Budget {
+                remaining: 1,
+                ..Budget::default()
+            }
+        ),
+        [Err(ApplyError::Work(WorkLimit { changed: false }))]
     );
     assert_cursor(&screen, 1, 0);
 }
@@ -333,4 +364,21 @@ fn reply_debug_does_not_project_wire_bytes() {
     let reply = run(&mut screen, b"\x1b[2;4H\x1b[6n").pop().unwrap();
     assert_eq!(format!("{reply:?}"), "Reply(<redacted>)");
     assert_eq!(reply, Effect::Reply(b"\x1b[2;4R".to_vec()));
+}
+
+#[test]
+fn zero_cell_work_rejects_simple_c0_before_cursor_changes() {
+    let mut screen = terminal(2, 6);
+    run(&mut screen, b"ABC");
+    for byte in [0x08, b'\r', b'\n', b'\t'] {
+        let mut budget = Budget {
+            remaining: 0,
+            ..Budget::default()
+        };
+        assert_eq!(
+            apply(&mut screen, &[byte], &mut budget),
+            [Err(ApplyError::Work(WorkLimit { changed: false }))]
+        );
+        assert_cursor(&screen, 0, 3);
+    }
 }

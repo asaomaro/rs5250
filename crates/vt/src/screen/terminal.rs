@@ -21,17 +21,44 @@ const DA2: &[u8] = b"\x1b[>41;0;0c";
 
 pub struct Budget {
     remaining: usize,
+    effect_available: bool,
 }
 
 impl Default for Budget {
     fn default() -> Self {
         Self {
             remaining: MAX_CELL_WORK,
+            effect_available: true,
         }
     }
 }
 
 impl Budget {
+    pub(crate) fn set_effect_available(&mut self, available: bool) {
+        self.effect_available = available;
+    }
+
+    fn require_effect(&self) -> Result<(), ApplyError> {
+        if self.effect_available {
+            Ok(())
+        } else {
+            Err(ApplyError::EffectLimit)
+        }
+    }
+
+    fn checked_effect(&self, effect: Effect) -> Result<Effect, ApplyError> {
+        if effect != Effect::None {
+            self.require_effect()?;
+        }
+        Ok(effect)
+    }
+
+    fn edit(&mut self, cells: usize) -> Result<(), ApplyError> {
+        self.require_effect()?;
+        self.charge(cells)?;
+        Ok(())
+    }
+
     fn charge(&mut self, cells: usize) -> Result<(), WorkLimit> {
         self.remaining = self
             .remaining
@@ -54,6 +81,29 @@ impl fmt::Display for WorkLimit {
 }
 
 impl std::error::Error for WorkLimit {}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ApplyError {
+    Work(WorkLimit),
+    EffectLimit,
+}
+
+impl From<WorkLimit> for ApplyError {
+    fn from(error: WorkLimit) -> Self {
+        Self::Work(error)
+    }
+}
+
+impl fmt::Display for ApplyError {
+    fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Work(error) => error.fmt(output),
+            Self::EffectLimit => output.write_str("VT display effect limit reached"),
+        }
+    }
+}
+
+impl std::error::Error for ApplyError {}
 
 #[derive(Eq, PartialEq)]
 pub enum Effect {
@@ -138,7 +188,7 @@ impl Terminal {
     }
 
     /// Apply one event with the caller's current receive-block budget.
-    pub fn apply(&mut self, event: Event, budget: &mut Budget) -> Result<Effect, WorkLimit> {
+    pub fn apply(&mut self, event: Event, budget: &mut Budget) -> Result<Effect, ApplyError> {
         match event {
             Event::Print(text) => self.print(text.expose(), budget),
             Event::Execute(code) => self.execute(code, budget),
@@ -148,6 +198,7 @@ impl Terminal {
                 command: 0 | 2,
                 content,
             } => {
+                budget.require_effect()?;
                 self.title.zeroize();
                 self.title.extend(
                     content
@@ -161,7 +212,11 @@ impl Terminal {
         }
     }
 
-    fn print(&mut self, text: &str, budget: &mut Budget) -> Result<Effect, WorkLimit> {
+    fn print(&mut self, text: &str, budget: &mut Budget) -> Result<Effect, ApplyError> {
+        if text.is_empty() {
+            return Ok(Effect::None);
+        }
+        budget.require_effect()?;
         for (index, scalar) in text.chars().enumerate() {
             let error = |_| WorkLimit {
                 changed: index != 0,
@@ -184,26 +239,32 @@ impl Terminal {
                 self.modes.insert,
             );
         }
-        Ok(if text.is_empty() {
-            Effect::None
-        } else {
-            Effect::Changed
-        })
+        Ok(Effect::Changed)
     }
 
-    fn execute(&mut self, code: u8, budget: &mut Budget) -> Result<Effect, WorkLimit> {
+    fn execute(&mut self, code: u8, budget: &mut Budget) -> Result<Effect, ApplyError> {
         match code {
-            0x07 => return Ok(Effect::Bell),
+            0x07 => return budget.checked_effect(Effect::Bell),
             0x08 => {
+                budget.edit(1)?;
                 if self.buffer.wrap_pending() {
                     self.buffer.clear_wrap_pending();
                 } else {
                     self.buffer.move_by(0, -1);
                 }
             }
-            0x09 => self.tab(1, true, budget)?,
-            0x0a..=0x0c => self.line_feed(self.modes.new_line, budget)?,
-            b'\r' => self.buffer.move_to(i32::from(self.buffer.cursor().row), 0),
+            0x09 => {
+                budget.edit(1)?;
+                self.tab(1, true, budget)?;
+            }
+            0x0a..=0x0c => {
+                budget.edit(1)?;
+                self.line_feed(self.modes.new_line, budget)?;
+            }
+            b'\r' => {
+                budget.edit(1)?;
+                self.buffer.move_to(i32::from(self.buffer.cursor().row), 0);
+            }
             0x0e | 0x0f => {
                 self.gl = usize::from(code == 0x0e);
                 return Ok(Effect::None);
@@ -224,7 +285,7 @@ impl Terminal {
         Ok(())
     }
 
-    fn escape(&mut self, sequence: Sequence, budget: &mut Budget) -> Result<Effect, WorkLimit> {
+    fn escape(&mut self, sequence: Sequence, budget: &mut Budget) -> Result<Effect, ApplyError> {
         let command = sequence.final_byte;
         match sequence.intermediates.as_slice() {
             [b'('] | [b')'] => {
@@ -233,7 +294,7 @@ impl Terminal {
                 return Ok(Effect::None);
             }
             [b'#'] if command == b'8' => {
-                budget.charge(self.buffer.size().cells())?;
+                budget.edit(self.buffer.size().cells())?;
                 self.buffer.alignment_test(self.style);
                 return Ok(Effect::Changed);
             }
@@ -242,9 +303,16 @@ impl Terminal {
         }
         match command {
             b'7' => return Ok(self.save()),
-            b'8' => self.restore_saved(),
-            b'D' | b'E' => self.line_feed(command == b'E', budget)?,
+            b'8' => {
+                budget.edit(1)?;
+                self.restore_saved();
+            }
+            b'D' | b'E' => {
+                budget.edit(1)?;
+                self.line_feed(command == b'E', budget)?;
+            }
             b'M' => {
+                budget.edit(1)?;
                 if self.buffer.cursor().row == self.buffer.margins().0 {
                     budget.charge(self.buffer.scroll_cost(1))?;
                 }
@@ -254,11 +322,18 @@ impl Terminal {
                 self.tabs[usize::from(self.buffer.cursor().column)] = true;
                 return Ok(Effect::None);
             }
-            b'=' | b'>' => self.modes.application_keypad = command == b'=',
+            b'=' | b'>' => {
+                let enabled = command == b'=';
+                if self.modes.application_keypad == enabled {
+                    return Ok(Effect::None);
+                }
+                budget.require_effect()?;
+                self.modes.application_keypad = enabled;
+            }
             b'c' => {
                 let size = self.buffer.size();
                 let surfaces = 1 + usize::from(self.buffer.alternate());
-                budget.charge(
+                budget.edit(
                     surfaces * size.cells()
                         + self.buffer.history_len() * usize::from(size.columns()),
                 )?;
@@ -274,11 +349,12 @@ impl Terminal {
         Ok(Effect::Changed)
     }
 
-    fn csi(&mut self, sequence: Sequence, budget: &mut Budget) -> Result<Effect, WorkLimit> {
+    fn csi(&mut self, sequence: Sequence, budget: &mut Budget) -> Result<Effect, ApplyError> {
         if sequence.intermediates == b"!"
             && sequence.prefix.is_none()
             && sequence.final_byte == b'p'
         {
+            budget.edit(1)?;
             self.soft_reset();
             return Ok(Effect::Changed);
         }
@@ -294,8 +370,8 @@ impl Terminal {
         if let Some(prefix) = sequence.prefix {
             return match (prefix, command) {
                 (b'?', b'h' | b'l') => self.dec_modes(params, command == b'h', budget),
-                (b'?', b'n') => Ok(self.status(first, true)),
-                (b'>', b'c') => Ok(Effect::Reply(DA2.to_vec())),
+                (b'?', b'n') => budget.checked_effect(self.status(first, true)),
+                (b'>', b'c') => budget.checked_effect(Effect::Reply(DA2.to_vec())),
                 _ => Ok(Effect::None),
             };
         }
@@ -303,42 +379,49 @@ impl Terminal {
         let cursor = self.buffer.cursor();
         match command {
             b'@' | b'P' | b'X' => {
-                budget.charge(usize::from(self.buffer.size().columns()) + 2)?;
+                budget.edit(usize::from(self.buffer.size().columns()) + 2)?;
                 match command {
                     b'@' => self.buffer.insert_chars(count, self.style),
                     b'P' => self.buffer.delete_chars(count, self.style),
                     _ => self.buffer.erase_chars(count, self.style),
                 }
             }
-            b'A' => self.vertical(-i32::from(count), cursor.column),
-            b'B' | b'e' => self.vertical(i32::from(count), cursor.column),
-            b'C' | b'a' => self.buffer.move_by(0, i32::from(count)),
-            b'D' => self.buffer.move_by(0, -i32::from(count)),
-            b'E' => self.vertical(i32::from(count), 0),
-            b'F' => self.vertical(-i32::from(count), 0),
-            b'G' | b'\x60' => self
-                .buffer
-                .move_to(i32::from(cursor.row), i32::from(count - 1)),
-            b'H' | b'f' => self.position(count, default_one(raw(1))),
-            b'I' | b'Z' => self.tab(count, command == b'I', budget)?,
+            b'A' | b'B' | b'e' | b'C' | b'a' | b'D' | b'E' | b'F' | b'G' | b'`' | b'H' | b'f'
+            | b'd' => {
+                budget.edit(1)?;
+                let distance = i32::from(count);
+                match command {
+                    b'A' => self.vertical(-distance, cursor.column),
+                    b'B' | b'e' => self.vertical(distance, cursor.column),
+                    b'C' | b'a' => self.buffer.move_by(0, distance),
+                    b'D' => self.buffer.move_by(0, -distance),
+                    b'E' => self.vertical(distance, 0),
+                    b'F' => self.vertical(-distance, 0),
+                    b'G' | b'`' => self.buffer.move_to(i32::from(cursor.row), distance - 1),
+                    b'd' => self.position(count, cursor.column + 1),
+                    _ => self.position(count, default_one(raw(1))),
+                }
+            }
+            b'I' | b'Z' => {
+                budget.edit(1)?;
+                self.tab(count, command == b'I', budget)?;
+            }
             b'J' if first == Some(3) => {
-                budget.charge(
-                    self.buffer.history_len() * usize::from(self.buffer.size().columns()),
-                )?;
+                budget
+                    .edit(self.buffer.history_len() * usize::from(self.buffer.size().columns()))?;
                 self.buffer.clear_history();
             }
             b'J' => {
-                budget.charge(
-                    self.buffer.size().cells() + usize::from(self.buffer.size().columns()),
-                )?;
+                budget
+                    .edit(self.buffer.size().cells() + usize::from(self.buffer.size().columns()))?;
                 self.buffer.erase_display(erase_mode(first), self.style);
             }
             b'K' => {
-                budget.charge(usize::from(self.buffer.size().columns()) + 2)?;
+                budget.edit(usize::from(self.buffer.size().columns()) + 2)?;
                 self.buffer.erase_line(erase_mode(first), self.style);
             }
             b'L' | b'M' | b'S' | b'T' => {
-                budget.charge(self.buffer.scroll_cost(count))?;
+                budget.edit(self.buffer.scroll_cost(count))?;
                 match command {
                     b'L' => self.buffer.insert_lines(count, self.style),
                     b'M' => self.buffer.delete_lines(count, self.style),
@@ -346,8 +429,7 @@ impl Terminal {
                     _ => self.buffer.scroll_down(count, self.style),
                 }
             }
-            b'c' => return Ok(Effect::Reply(DA1.to_vec())),
-            b'd' => self.position(count, cursor.column + 1),
+            b'c' => return budget.checked_effect(Effect::Reply(DA1.to_vec())),
             b'g' => {
                 match first.unwrap_or_default() {
                     0 => self.tabs[usize::from(cursor.column)] = false,
@@ -356,15 +438,21 @@ impl Terminal {
                 }
                 return Ok(Effect::None);
             }
-            b'h' | b'l' => return Ok(self.ansi_modes(params, command == b'h')),
+            b'h' | b'l' => return self.ansi_modes(params, command == b'h', budget),
             b'm' => {
                 self.style = sgr::apply(self.style, params);
                 return Ok(Effect::None);
             }
-            b'n' => return Ok(self.status(first, false)),
-            b'r' => self.set_region(first, raw(1)),
+            b'n' => return budget.checked_effect(self.status(first, false)),
+            b'r' => {
+                budget.edit(1)?;
+                self.set_region(first, raw(1));
+            }
             b's' => return Ok(self.save()),
-            b'u' => self.restore_saved(),
+            b'u' => {
+                budget.edit(1)?;
+                self.restore_saved();
+            }
             _ => return Ok(Effect::None),
         }
         Ok(Effect::Changed)
@@ -375,89 +463,100 @@ impl Terminal {
         params: &[Parameter],
         enabled: bool,
         budget: &mut Budget,
-    ) -> Result<Effect, WorkLimit> {
+    ) -> Result<Effect, ApplyError> {
+        let mut next = self.modes;
         let mut clears = 0;
         let mut receives_alternate = false;
+        let mut moves_cursor = false;
         for mode in params.iter().filter_map(value) {
-            if mode == 3 {
-                clears += 1;
-            }
+            clears += usize::from(mode == 3);
             receives_alternate |= matches!(mode, 47 | 1047 | 1049);
+            moves_cursor |= mode == 6 || (mode == 1048 && !enabled);
+            Self::set_dec_flag(&mut next, mode, enabled);
         }
-        let toggles_alternate = receives_alternate && enabled != self.buffer.alternate();
-        let size = self.buffer.size();
-        budget.charge(
-            clears * (size.cells() + usize::from(size.columns()))
-                + usize::from(toggles_alternate) * size.cells(),
-        )?;
 
-        let modes_before = self.modes;
-        let mut display_action = clears > 0 || toggles_alternate;
+        let toggles_alternate = receives_alternate && enabled != self.buffer.alternate();
+        let display_action = clears > 0 || toggles_alternate || moves_cursor;
+        let changed = display_action || next != self.modes;
+        if changed {
+            let size = self.buffer.size();
+            budget.edit(
+                clears * (size.cells() + usize::from(size.columns()))
+                    + usize::from(toggles_alternate) * size.cells()
+                    + usize::from(moves_cursor),
+            )?;
+        }
+
+        // Restore and capture take effect at their position in a mode list.
         for mode in params.iter().filter_map(value) {
+            Self::set_dec_flag(&mut self.modes, mode, enabled);
             match mode {
-                1 => self.modes.application_cursor = enabled,
                 3 => {
                     // The owner chooses the dimensions and reports them
                     // through NAWS, while DECCOLM clears this presentation.
-                    self.modes.columns_132 = enabled;
                     self.buffer.erase_display(Erase::All, self.style);
                     self.buffer.move_to(0, 0);
                 }
-                5 => self.modes.reverse_video = enabled,
-                6 => {
-                    self.modes.origin = enabled;
-                    self.position(1, 1);
-                    display_action = true;
-                }
-                7 => {
-                    self.modes.auto_wrap = enabled;
-                    if !enabled {
-                        self.buffer.clear_wrap_pending();
-                    }
-                }
-                25 => self.modes.cursor_visible = enabled,
+                6 => self.position(1, 1),
+                7 if !enabled => self.buffer.clear_wrap_pending(),
                 47 | 1047 | 1049 => self.change_surface(enabled, mode == 1049),
                 1048 if enabled => {
                     self.save();
                 }
-                1048 => {
-                    self.restore_saved();
-                    display_action = true;
-                }
-                1000 => self.set_mouse(MouseMode::Click, enabled),
-                1002 => self.set_mouse(MouseMode::Drag, enabled),
-                1003 => self.set_mouse(MouseMode::Any, enabled),
-                1006 => {
-                    self.modes.mouse_encoding = if enabled {
-                        MouseEncoding::Sgr
-                    } else {
-                        MouseEncoding::X10
-                    }
-                }
-                2004 => self.modes.bracketed_paste = enabled,
+                1048 => self.restore_saved(),
                 _ => {}
             }
         }
-        Ok(change_effect(display_action || self.modes != modes_before))
+        Ok(change_effect(changed))
     }
 
-    fn ansi_modes(&mut self, params: &[Parameter], enabled: bool) -> Effect {
-        let modes_before = self.modes;
+    fn set_dec_flag(modes: &mut Modes, mode: u16, enabled: bool) {
+        match mode {
+            1 => modes.application_cursor = enabled,
+            3 => modes.columns_132 = enabled,
+            5 => modes.reverse_video = enabled,
+            6 => modes.origin = enabled,
+            7 => modes.auto_wrap = enabled,
+            25 => modes.cursor_visible = enabled,
+            1000 => Self::set_mouse(modes, MouseMode::Click, enabled),
+            1002 => Self::set_mouse(modes, MouseMode::Drag, enabled),
+            1003 => Self::set_mouse(modes, MouseMode::Any, enabled),
+            1006 => {
+                modes.mouse_encoding = if enabled {
+                    MouseEncoding::Sgr
+                } else {
+                    MouseEncoding::X10
+                }
+            }
+            2004 => modes.bracketed_paste = enabled,
+            _ => {}
+        }
+    }
+
+    fn ansi_modes(
+        &mut self,
+        params: &[Parameter],
+        enabled: bool,
+        budget: &Budget,
+    ) -> Result<Effect, ApplyError> {
+        let mut next = self.modes;
         for mode in params.iter().filter_map(value) {
             match mode {
-                4 => self.modes.insert = enabled,
-                20 => self.modes.new_line = enabled,
+                4 => next.insert = enabled,
+                20 => next.new_line = enabled,
                 _ => {}
             }
         }
-        change_effect(self.modes != modes_before)
+        let effect = budget.checked_effect(change_effect(next != self.modes))?;
+        self.modes = next;
+        Ok(effect)
     }
 
-    fn set_mouse(&mut self, mode: MouseMode, enabled: bool) {
+    fn set_mouse(modes: &mut Modes, mode: MouseMode, enabled: bool) {
         if enabled {
-            self.modes.mouse = mode;
-        } else if self.modes.mouse == mode {
-            self.modes.mouse = MouseMode::Off;
+            modes.mouse = mode;
+        } else if modes.mouse == mode {
+            modes.mouse = MouseMode::Off;
         }
     }
 
