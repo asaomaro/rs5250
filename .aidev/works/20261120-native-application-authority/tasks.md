@@ -9,11 +9,12 @@
       検証: 固定KDFと秘密の有界入力、初期管理者の正負、文書の版・必須・上限、一意と最後の管理者、再初期化拒否、ロック、置換前の失敗と置換後の状態、Node.js無しの終了するCLI。
       結果: Linux 41件とWindows MSVC 40件、両OSのClippy、独立再点検が通過。Node.jsを探せないPATHでCLIを起動し、LinuxのPTYで直接入力拒否を確認した。
 
-- [ ] T2: Cookie、Bearer、権限の世代・許可と失効を実装する
+- [x] T2: Cookie、Bearer、権限の世代・許可と失効を実装する
       対象: `crates/server/src/authority`、`settings/accounts`、D2〜D4とF3・F4。
       依存: T1
       AC: AC2, AC3, AC4, AC6
       検証: 照合と発行の世代競合、期限と枠、未知アカウントのKDF、Cookie・Bearerの変化、既存権限の確認、撤回予定にした時点と公開の直列化、無関係な権限の生存、操作を持つ場合の待機と期限。成功・拒否・取消を固定時計で検査。
+      結果: Linux 51件とWindows MSVC 50件、両OSのClippy、独立再点検が通過。
 
 - [ ] T3: サーバー起動、HTTP境界、サインインとアカウント管理を結ぶ
       対象: `crates/server/src/{application,lib.rs,arguments.rs,main.rs}`、`crates/desktop/src/main.rs`、D1〜D4。

@@ -18,7 +18,7 @@ pub(super) struct Disk {
 
 #[cfg(test)]
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum WriteFault {
+pub(crate) enum WriteFault {
     PartialWrite,
     Replace,
     DirectorySync,

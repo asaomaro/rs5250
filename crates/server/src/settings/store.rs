@@ -2,6 +2,7 @@ use super::{
     Actor, Appearance, Authentication, CommitStatus, Configuration, CredentialInput, Identifier,
     MacroPayload, MacroSummary, PlainSecret, PrinterPolicy, Scope, SecretKey, Session, SessionKind,
     SettingsError, System,
+    accounts::AccountDocument,
     disk::{Disk, DocumentName},
     secret::{MAX_CREDENTIAL_BYTES, aad},
     shared::{
@@ -61,6 +62,25 @@ pub struct SettingsStore {
 }
 
 impl SettingsStore {
+    #[cfg(test)]
+    pub(crate) fn write_fault(&mut self, fault: Option<super::WriteFault>) {
+        self.disk.fault.set(fault);
+    }
+
+    pub(crate) fn load_accounts(&self) -> Result<AccountDocument, SettingsError> {
+        if self.authentication != Authentication::Authenticated {
+            return Err(SettingsError::Forbidden);
+        }
+        AccountDocument::load(&self.disk)?.ok_or(SettingsError::AccountsUninitialized)
+    }
+
+    pub(crate) fn persist_accounts(
+        &self,
+        candidate: &AccountDocument,
+    ) -> Result<CommitStatus, SettingsError> {
+        candidate.persist(&self.disk)
+    }
+
     /// Load and validate all documents before providing any settings, including those of other owners.
     pub fn open(
         root: &Path,

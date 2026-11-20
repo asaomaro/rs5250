@@ -1,6 +1,6 @@
 //! Native settings use validated inputs and explicit authorization before reaching persistence.
 mod access;
-mod accounts;
+pub(crate) mod accounts;
 mod disk;
 mod model;
 mod secret;
@@ -10,6 +10,8 @@ mod store;
 
 pub use access::{Actor, Authentication, Scope};
 pub use accounts::initialize_accounts;
+#[cfg(test)]
+pub(crate) use disk::WriteFault;
 pub use model::{
     Configuration, DevicePattern, Endpoint, Identifier, Label, Security, Session, SessionKind,
     System,
@@ -46,6 +48,7 @@ pub enum SettingsError {
     InvalidAppearance,
     InvalidPassword,
     AccountsAlreadyInitialized,
+    AccountsUninitialized,
 }
 
 impl SettingsError {
@@ -74,6 +77,7 @@ impl SettingsError {
             Self::InvalidAppearance => "invalid_appearance",
             Self::InvalidPassword => "invalid_password",
             Self::AccountsAlreadyInitialized => "accounts_already_initialized",
+            Self::AccountsUninitialized => "accounts_uninitialized",
         }
     }
 }

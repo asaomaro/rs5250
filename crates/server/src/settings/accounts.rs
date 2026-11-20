@@ -19,39 +19,39 @@ const MIN_PASSWORD_CHARS: usize = 15;
 
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
-enum Role {
+pub enum Role {
     Administrator,
     User,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct PasswordRecord {
-    salt: [u8; 16],
-    digest: [u8; 32],
+pub(crate) struct PasswordRecord {
+    pub(crate) salt: [u8; 16],
+    pub(crate) digest: [u8; 32],
 }
 
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct Account {
-    id: Identifier,
-    role: Role,
+pub(crate) struct Account {
+    pub(crate) id: Identifier,
+    pub(crate) role: Role,
     #[serde(deserialize_with = "deserialize_object")]
-    password: PasswordRecord,
+    pub(crate) password: PasswordRecord,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    bearer_digest: Option<[u8; 32]>,
+    pub(crate) bearer_digest: Option<[u8; 32]>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct AccountDocument {
+pub(crate) struct AccountDocument {
     version: u16,
     #[serde(deserialize_with = "deserialize_accounts")]
-    accounts: Vec<Account>,
+    pub(crate) accounts: Vec<Account>,
 }
 
 impl AccountDocument {
-    fn load(disk: &Disk) -> Result<Option<Self>, SettingsError> {
+    pub(super) fn load(disk: &Disk) -> Result<Option<Self>, SettingsError> {
         let document = disk.read::<JsonObject<Self>>(DocumentName::Accounts)?;
         document
             .map(|JsonObject(document)| {
@@ -61,7 +61,7 @@ impl AccountDocument {
             .transpose()
     }
 
-    fn validate(&self) -> Result<(), SettingsError> {
+    pub(crate) fn validate(&self) -> Result<(), SettingsError> {
         if self.version != DOCUMENT_VERSION {
             return Err(SettingsError::InvalidStorage);
         }
@@ -90,7 +90,7 @@ impl AccountDocument {
         Ok(())
     }
 
-    fn persist(&self, disk: &Disk) -> Result<CommitStatus, SettingsError> {
+    pub(super) fn persist(&self, disk: &Disk) -> Result<CommitStatus, SettingsError> {
         self.validate()?;
         disk.replace(DocumentName::Accounts, self)
     }
@@ -115,15 +115,7 @@ fn initialize(
     if AccountDocument::load(disk)?.is_some() {
         return Err(SettingsError::AccountsAlreadyInitialized);
     }
-    let password = password_line(input)?;
-    let mut salt = [0; 16];
-    SystemRandom::new()
-        .fill(&mut salt)
-        .map_err(|_| SettingsError::SecretUnavailable)?;
-    let password = PasswordRecord {
-        salt,
-        digest: derive_password(&password, &salt)?,
-    };
+    let password = hash_password(&password_line(input)?)?;
     let document = AccountDocument {
         version: DOCUMENT_VERSION,
         accounts: vec![Account {
@@ -134,6 +126,18 @@ fn initialize(
         }],
     };
     document.persist(disk)
+}
+
+pub(crate) fn hash_password(password: &[u8]) -> Result<PasswordRecord, SettingsError> {
+    validate_password(password)?;
+    let mut salt = [0; 16];
+    SystemRandom::new()
+        .fill(&mut salt)
+        .map_err(|_| SettingsError::SecretUnavailable)?;
+    Ok(PasswordRecord {
+        salt,
+        digest: derive_password(password, &salt)?,
+    })
 }
 
 fn password_line(input: impl BufRead) -> Result<Zeroizing<Vec<u8>>, SettingsError> {
@@ -153,7 +157,7 @@ fn password_line(input: impl BufRead) -> Result<Zeroizing<Vec<u8>>, SettingsErro
     Ok(password)
 }
 
-fn validate_password(password: &[u8]) -> Result<(), SettingsError> {
+pub(crate) fn validate_password(password: &[u8]) -> Result<(), SettingsError> {
     let text = std::str::from_utf8(password).map_err(|_| SettingsError::InvalidPassword)?;
     if password.len() > MAX_PASSWORD_BYTES
         || text.chars().take(MIN_PASSWORD_CHARS).count() < MIN_PASSWORD_CHARS
@@ -163,7 +167,7 @@ fn validate_password(password: &[u8]) -> Result<(), SettingsError> {
     Ok(())
 }
 
-fn derive_password(password: &[u8], salt: &[u8; 16]) -> Result<[u8; 32], SettingsError> {
+pub(crate) fn derive_password(password: &[u8], salt: &[u8; 16]) -> Result<[u8; 32], SettingsError> {
     // D2 fixes the KDF per document version. Zeroize work memory on every return path.
     let params = Params::new(19 * 1024, 2, 1, Some(32)).expect("valid v1 password parameters");
     let mut memory = Zeroizing::new(vec![Block::default(); params.block_count()]);
