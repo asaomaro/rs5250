@@ -56,5 +56,6 @@
 - QGY一覧の検証は `docs/reference/native-hostserver-lists.md`。既存Program probeの `--scenario lists` で既知オブジェクト、自分のプロファイルと同じ接続のジョブ、空一覧に限定する。Node無しPATHのself-checkでは入力準備だけを検査する。実機の識別子・ハンドル・明細は証跡へ出さない
 - スプールの検証は `docs/reference/native-hostserver-spool.md`。Program probeの `--scenario spool` は完全修飾した認証ユーザー自身のSCSを1件だけ読み、待ちメッセージなし・EOF・閉鎖・復号を確認する。実機へ返信・削除は送らない。Node無しPATHのself-checkとPython契約は既存のProgram smokeを使う。
 - IFSの検証は `docs/reference/native-hostserver-ifs.md`。Program probeの `--scenario ifs` は本人が管理する有界な検証ファイルを明示指定し、認証プロフィールのホーム属性・一覧・不在OPEN・内容CCSID・EOF・閉鎖を読み取り専用で確認する。実機記録は固定分類だけを出力する。変更は固定対向で検証する。
+- DDMの検証手順は `docs/reference/native-hostserver-ddm.md`。Program probeの `--scenario ddm` は専用認証とローカル終了だけを確認する。実機の正のメンバー開閉や書込みは専用の検証対象が必要。固定対向の結果と分けて記録する。
 - Databaseの検証手順は `docs/reference/native-hostserver-database.md`。同じclient examplesの事前ビルドでSQL probeを生成する。smokeにはNode無しPATHのSQL self-check、stdlib契約試験、コンパイル済みprobeを用いる合成TCP loopbackを含める。実ホストとの接続、SQL実行、GUIの結果はそれぞれ実測を記録する
 - Source/Linux/Windowsの2fresh安全live、全workspace/必要examples/Node無し、Windows launcher/GUIの親統合は`.aidev/works/20261116-native-hostserver-program/integration-checklist.md`へ証拠と共に記録する。子単独の合成結果、過去snapshot、異なるjob間の値を実機成功へ補完せず、秘密/raw/実識別子/digestは記録しない

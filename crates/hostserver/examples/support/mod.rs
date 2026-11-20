@@ -43,7 +43,7 @@ macro_rules! names {
     };
 }
 pub(super) use names;
-names!(ConfigField {Host=>"host",Security=>"security",Ca=>"ca",Ports=>"ports",Timeout=>"timeout_ms",Signon=>"signon",Central=>"central",File=>"file",Print=>"print",Database=>"database",DataQueue=>"data_queue",Command=>"command",Mapper=>"mapper"});
+names!(ConfigField {Host=>"host",Security=>"security",Ca=>"ca",Ports=>"ports",Timeout=>"timeout_ms",Signon=>"signon",Central=>"central",File=>"file",Print=>"print",Database=>"database",DataQueue=>"data_queue",Command=>"command",Mapper=>"mapper",Ddm=>"ddm"});
 names!(Security {Plaintext=>"plaintext",Tls=>"tls"});
 /// Reject duplicate members before deserializing a second possibly secret value.
 pub(super) fn mark_seen<E: de::Error>(bits: &mut u64, field: u32) -> Result<(), E> {
@@ -139,7 +139,7 @@ pub(super) fn text(units: &[u16]) -> Result<Zeroizing<String>, ()> {
     Ok(out)
 }
 #[derive(Default)]
-struct Ports([Option<NonZeroU16>; 8]);
+struct Ports([Option<NonZeroU16>; 9]);
 impl<'de> Deserialize<'de> for Ports {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         struct PortVisitor;
@@ -162,6 +162,7 @@ impl<'de> Deserialize<'de> for Ports {
                         ConfigField::DataQueue => 5,
                         ConfigField::Command => 6,
                         ConfigField::Mapper => 7,
+                        ConfigField::Ddm => 8,
                         _ => return Err(de::Error::custom("unexpected port field")),
                     };
                     ports.0[slot] = Some(
@@ -293,6 +294,9 @@ impl Configuration {
         }
         if let Some(port) = self.ports.0[7] {
             config = config.with_mapper_port(port);
+        }
+        if let Some(port) = self.ports.0[8] {
+            config = config.with_ddm_port(port);
         }
         if let Some(ms) = self.timeout {
             if !(1..=30000).contains(&ms) {

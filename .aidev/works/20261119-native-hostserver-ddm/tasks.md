@@ -41,8 +41,9 @@
       検証: 伴うDSSと相関、本文・0余白・NULL、全事前検査、上限、ACKと後続エラー、部分済み・結果不明・未送信、期限・通信断・取消、再送なし、両OS。
       結果: Linux／Windowsネイティブのclient各1,033件、失敗・無視0、追加6件。受信残量の退行注入1件、独立再点検0件。
 
-- [ ] T6: ビルド済み公開検証入口、両OSの実機と参照手順を整える
+- [x] T6: ビルド済み公開検証入口、両OSの実機と参照手順を整える
       対象: `crates/hostserver/examples/hostserver_program_probe`、`crates/hostserver/tests/program_probe`、`scripts/hostserver-program-live.py`、`scripts/hostserver_program/contract.py`、`docs/reference`、検証証跡と親台帳。D6・F1〜F6。
       依存: T1, T2, T3, T4, T5
       AC: AC1, AC2, AC3, AC4, AC5, AC6
       検証: 閉じたレシートと反復停止、ビルド済みLinux／WindowsネイティブでNode.js無しの新規実機を各2回。正のOPEN・書込み・閉鎖・TLS等の未確認範囲を記録。
+      結果: Linux／Windowsネイティブのclient各1,035件、失敗・無視0、追加2件。Node.js無しのPython契約各34件、平文実機の専用認証とローカル終了は新規各2回。独立点検0件。

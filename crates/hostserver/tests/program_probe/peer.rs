@@ -7,7 +7,7 @@ use std::{
     time::{Duration, Instant},
 };
 /// Never leave a blocked accept thread behind when a compiled consumer rejects too early.
-fn accept(listener: &TcpListener) -> TcpStream {
+pub(super) fn accept(listener: &TcpListener) -> TcpStream {
     listener.set_nonblocking(true).unwrap();
     let end = Instant::now() + Duration::from_secs(10);
     loop {

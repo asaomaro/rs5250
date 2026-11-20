@@ -1,0 +1,13 @@
+{
+  "security": "plaintext",
+  "scope": "Dedicated default-ported DDM authentication followed by local shutdown. No file commands.",
+  "native_processes": {
+    "linux": 2,
+    "windows": 2
+  },
+  "node_tools_unavailable": true,
+  "steps_per_process": [
+    "ddm_authenticated",
+    "ddm_closed"
+  ]
+}

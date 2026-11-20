@@ -1,6 +1,6 @@
 """Admit only the compiled native probe's fixed receipt, independently of its serializer.
 
-The owner is hostserver_program_probe/{scenario,queue,lists,spool,ifs,data_queue}.rs and support/mod.rs
+The owner is hostserver_program_probe/{scenario,queue,lists,spool,ifs,data_queue,ddm}.rs and support/mod.rs
 (child05 T5). This intentionally has no generic native value or old Node JSON codec.
 """
 import json
@@ -368,6 +368,10 @@ DATA_QUEUE_STEPS = ("data_queue_open", "absent_attributes", "absent_peek", "data
 DATA_QUEUE_FAILURES = ("unavailable", "absence_unconfirmed", "absence_unconfirmed", "local_close")
 
 
+DDM_STEPS = ("ddm_authenticated", "ddm_closed")
+DDM_FAILURES = ("unavailable", "local_close")
+
+
 def validate_stage_prefix(value, scenario, expected_steps, failures):
     """Read-only receipts use only the confirmed stage prefix and its fixed failure value."""
     keys(value, ("version", "scenario", "ok", "steps", "failure"))
@@ -398,6 +402,8 @@ def decode(raw, scenario):
             return validate_stage_prefix(value, scenario, IFS_STEPS, IFS_FAILURES)
         if scenario == "data_queue":
             return validate_stage_prefix(value, scenario, DATA_QUEUE_STEPS, DATA_QUEUE_FAILURES)
+        if scenario == "ddm":
+            return validate_stage_prefix(value, scenario, DDM_STEPS, DDM_FAILURES)
         return validate(value, scenario)
     except (ValueError, TypeError, KeyError, RecursionError):
         raise InvalidReceipt("invalid_receipt") from None

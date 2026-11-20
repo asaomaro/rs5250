@@ -214,3 +214,6 @@ mod ifs_peer;
 
 #[path = "program_probe/data_queue_peer.rs"]
 mod data_queue_peer;
+
+#[path = "program_probe/ddm_peer.rs"]
+mod ddm_peer;

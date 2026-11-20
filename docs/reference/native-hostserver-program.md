@@ -40,7 +40,7 @@ cargo test -p ts5250-hostserver --features client --all-targets --offline --lock
 py -3 -I scripts\tests\test_hostserver_program_live.py
 ```
 
-`--self-check` はstdinを読まず、固定PCMLの3 programとqueue・一覧の純粋な準備を検査します。出力は `version,scenario,ok,network,pcml_programs` の5項、`scenario="self_check"`、`network=false` です。runtime、DNS、RNG readiness、接続、認証、実機、GUIの成功にはしません。通常Cargo／合成child試験にNode・Java・ACS・実ホストは不要です。
+`--self-check` はstdinを読まず、固定PCMLの3 program、各シナリオの入力・要求の準備を検査します。出力は `version,scenario,ok,network,pcml_programs` の5項、`scenario="self_check"`、`network=false` です。runtime、DNS、RNG readiness、接続、認証、実機、GUIの成功にはしません。通常Cargo／合成child試験にNode・Java・ACS・実ホストは不要です。
 
 ## compiled probe の閉じた入力
 
@@ -49,12 +49,12 @@ py -3 -I scripts\tests\test_hostserver_program_live.py
 | 必須field | 形式 |
 |---|---|
 | `version` | unsigned整数1 |
-| `scenario` | `read_only`、`queue`、`lists`、`spool` |
+| `scenario` | `read_only`、`queue`、`lists`、`spool`、`ifs`、`data_queue`、`ddm` |
 | `config` | [既存native検証config](native-hostserver-client.md#入力)。hostはUTF8 byte配列、securityとCAは明示 |
 | `user`, `password` | UTF16 unitの整数配列。孤立surrogateを拒否し、native資格情報型で検査 |
 | `operation_timeout_ms` | unsigned整数1..30000。各操作のlocal期限 |
 
-任意 `factor:[u16...]` は欠落と空を区別します。nullや空factorは拒否です。passwordの空配列をschema側で一律拒否せず、交渉したpassword levelに固有の制約はnative側で判断します。任意host command、外部PCML、queue名、業務payloadを入力する入口はありません。
+任意 `factor:[u16...]` は欠落と空を区別します。nullや空factorは拒否です。passwordの空配列をschema側で一律拒否せず、交渉したpassword levelに固有の制約はnative側で判断します。`queue` は固定の検証名を使います。`data_queue` と `ifs` の入力はそれぞれの検証用対象に限定します。`ddm` は `ddm_ccsid` を必須とし、`config.ports.ddm` で専用ポートを明示できます。
 
 stdinは1MiB、stdoutは64KiBです。最後のwrite／flushで部分出力が残る可能性があるため、受信側は完全JSONと終了codeの両方を検査してください。
 
@@ -146,3 +146,5 @@ harnessはstdin EOF、両pipeの保持上限、期限、子とpipeの回収、�
 以上のdomain固有ABI・protocol・業務成功は未実装または別workの責務です。ACS原典と実機で確定し、旧TSの型／APIを維持するための再輸出やwrapperを作りません。
 
 子単独の合成成功を親の実機・全workspace・Windows launcher／GUI成功へ広げません。[親の統合確認表](../../.aidev/works/20261116-native-hostserver-program/integration-checklist.md)で状態を管理します。詳細証跡は同work子05の `verification/t2`〜`t5-verification.json` とdecisions D5〜D16です。実機TLS、OS由来send-stall、macOS実機、IME／clipboard／実印刷／PDF／長時間運転は、それぞれ確認した事実だけを記録します。
+
+DDMの認証とローカル終了は、専用の `--scenario ddm` を使います。接続先の既定ポートと設定は [DDMの実機確認](native-hostserver-ddm.md#実機での認証とローカル終了) を参照してください。

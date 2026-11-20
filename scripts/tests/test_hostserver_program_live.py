@@ -660,5 +660,59 @@ class DataQueueContract(unittest.TestCase):
         self.assertNotIn("DQCANARY", json.dumps(result))
 
 
+class DdmContract(unittest.TestCase):
+    SCENARIO = "ddm"
+    STEPS = ["ddm_authenticated", "ddm_closed"]
+    ENVIRONMENT = {**ENV, "VERIFY_DDM_CCSID": "273"}
+
+    def test_probe_request_has_ccsid_and_optional_port_without_file_scope(self):
+        selected = options("--scenario", self.SCENARIO, "--ddm-port", "446")
+        _, payload, _ = live.request(selected, self.ENVIRONMENT)
+        request = json.loads(payload)
+        self.assertEqual(request["ddm_ccsid"], 273)
+        self.assertEqual(request["config"]["ports"], {"ddm": 446})
+        self.assertEqual({name for name in request if name.startswith("ddm_")}, {"ddm_ccsid"})
+        _, payload, _ = live.request(options("--scenario", self.SCENARIO), self.ENVIRONMENT)
+        self.assertNotIn("ddm", json.loads(payload)["config"]["ports"])
+        _, payload, _ = live.request(options(), self.ENVIRONMENT)
+        self.assertNotIn("ddm_ccsid", json.loads(payload))
+
+    def test_wrong_port_scope_and_malformed_settings_reject_before_launch(self):
+        selected = options("--scenario", self.SCENARIO)
+        launch = mock.Mock()
+        for ccsid in (None, "0", " 273", "65535", "01 7"):
+            with self.subTest(ccsid=ccsid), self.assertRaises(live.ConfigurationError):
+                live.run(selected, {**ENV, "VERIFY_DDM_CCSID": ccsid}, executor=launch)
+        for setting in (options("--ddm-port", "446"),
+                        options("--scenario", self.SCENARIO, "--ddm-port", "0")):
+            with self.assertRaises(live.ConfigurationError):
+                live.run(setting, self.ENVIRONMENT, executor=launch)
+        launch.assert_not_called()
+
+    def test_ddm_fixed_stage_receipt_rejects_extra_data_and_stops_on_failure(self):
+        ok = {"version": 1, "scenario": self.SCENARIO, "ok": True,
+              "steps": self.STEPS, "failure": None}
+        failure = {**ok, "ok": False, "steps": self.STEPS[:1],
+                   "failure": {"step": self.STEPS[1], "kind": "local_close"}}
+        self.assertTrue(live.checked_run(raw_receipt(ok), self.SCENARIO, set())["ok"])
+        for invalid in (
+            {**ok, "steps": [*self.STEPS, "member_open"]},
+            {**ok, "steps": self.STEPS[:1]},
+            {**ok, "member": "CANARY"},
+            {**failure, "failure": {"step": self.STEPS[1], "kind": "CANARY"}},
+            {**failure, "steps": []},
+        ):
+            bad = live.checked_run(raw_receipt(invalid), self.SCENARIO, {b"CANARY"})
+            self.assertFalse(bad["ok"])
+            self.assertIsNone(bad["receipt"])
+            self.assertNotIn("CANARY", json.dumps(bad))
+        launch = mock.Mock(side_effect=(raw_receipt(ok), raw_receipt(failure)))
+        result = live.run(options("--scenario", self.SCENARIO, "--repeat", "3"),
+                          self.ENVIRONMENT, executor=launch)
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["completed_runs"], 2)
+        self.assertEqual(launch.call_count, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

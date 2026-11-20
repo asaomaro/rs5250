@@ -13,11 +13,13 @@ use std::{
 };
 use ts5250_hostserver::{
     auth::{AdditionalFactor, Credentials},
-    client::{Client, ClientConfig, CommandClient, CommandOptions},
+    client::{Client, ClientConfig, CommandClient, CommandOptions, DdmOptions},
     handshake::Service,
 };
 #[path = "hostserver_program_probe/data_queue.rs"]
 mod data_queue;
+#[path = "hostserver_program_probe/ddm.rs"]
+mod ddm;
 #[path = "hostserver_program_probe/ifs.rs"]
 mod ifs;
 #[path = "hostserver_program_probe/lists.rs"]
@@ -28,8 +30,8 @@ mod scenario;
 mod spool;
 mod support;
 use support::{Configuration, Sensitive, Unsigned, names};
-names!(Field {Version=>"version",Config=>"config",Scenario=>"scenario",User=>"user",Password=>"password",Factor=>"factor",Timeout=>"operation_timeout_ms",IfsFixture=>"ifs_fixture",IfsCcsid=>"ifs_ccsid",DataQueueName=>"data_queue_name",DataQueueCcsid=>"data_queue_ccsid"});
-names!(Scenario {ReadOnly=>"read_only",Queue=>"queue",Lists=>"lists",Spool=>"spool",Ifs=>"ifs",DataQueue=>"data_queue"});
+names!(Field {Version=>"version",Config=>"config",Scenario=>"scenario",User=>"user",Password=>"password",Factor=>"factor",Timeout=>"operation_timeout_ms",IfsFixture=>"ifs_fixture",IfsCcsid=>"ifs_ccsid",DataQueueName=>"data_queue_name",DataQueueCcsid=>"data_queue_ccsid",DdmCcsid=>"ddm_ccsid"});
+names!(Scenario {ReadOnly=>"read_only",Queue=>"queue",Lists=>"lists",Spool=>"spool",Ifs=>"ifs",DataQueue=>"data_queue",Ddm=>"ddm"});
 const IO_ERROR: &[u8] = b"hostserver_program_probe: local I/O failure\n";
 const ARG_ERROR: &[u8] = b"hostserver_program_probe: invalid arguments\n";
 struct Request {
@@ -43,6 +45,7 @@ struct Request {
     ifs_ccsid: Option<u16>,
     data_queue_name: Option<Sensitive<u8>>,
     data_queue_ccsid: Option<u16>,
+    ddm_ccsid: Option<u16>,
 }
 impl<'de> Deserialize<'de> for Request {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
@@ -65,8 +68,9 @@ impl<'de> Deserialize<'de> for Request {
                     mut ifs_ccsid,
                     mut data_queue_name,
                     mut data_queue_ccsid,
+                    mut ddm_ccsid,
                 ) = (
-                    None, None, None, None, None, None, None, None, None, None, None,
+                    None, None, None, None, None, None, None, None, None, None, None, None,
                 );
                 let mut bits = 0;
                 while let Some(field) = map.next_key::<Field>()? {
@@ -85,6 +89,7 @@ impl<'de> Deserialize<'de> for Request {
                         Field::DataQueueCcsid => {
                             data_queue_ccsid = Some(map.next_value::<Unsigned<u16>>()?.0)
                         }
+                        Field::DdmCcsid => ddm_ccsid = Some(map.next_value::<Unsigned<u16>>()?.0),
                     }
                 }
                 if support::required(version)? != 1 {
@@ -109,6 +114,9 @@ impl<'de> Deserialize<'de> for Request {
                 } else if data_queue_name.is_some() || data_queue_ccsid.is_some() {
                     return Err(de::Error::custom("unexpected data queue target"));
                 }
+                if matches!(scenario, Scenario::Ddm) != ddm_ccsid.is_some() {
+                    return Err(de::Error::custom("unexpected DDM system CCSID scope"));
+                }
                 Ok(Request {
                     scenario,
                     config: support::required(config)?,
@@ -120,6 +128,7 @@ impl<'de> Deserialize<'de> for Request {
                     ifs_ccsid,
                     data_queue_name,
                     data_queue_ccsid,
+                    ddm_ccsid,
                 })
             }
         }
@@ -133,6 +142,7 @@ enum Plan {
     Spool(spool::Requests),
     Ifs(ifs::Requests),
     DataQueue(data_queue::Requests),
+    Ddm(DdmOptions),
 }
 struct Admitted {
     scenario: Scenario,
@@ -210,6 +220,10 @@ fn admit(bytes: &[u8]) -> Result<Admitted, ()> {
             )?),
             data_queue::RECEIPT_CAP,
         ),
+        Scenario::Ddm => (
+            Plan::Ddm(ddm::options(request.ddm_ccsid.ok_or(())?, timeout)?),
+            ddm::RECEIPT_CAP,
+        ),
     };
     let output = support::reserve_output(maximum)?;
     Ok(Admitted {
@@ -241,6 +255,9 @@ async fn execute(
     if let Plan::DataQueue(requests) = plan {
         return data_queue::run(client, credentials, factor, requests).await;
     }
+    if let Plan::Ddm(options) = plan {
+        return ddm::run(client, credentials, factor, options).await;
+    }
     let connection = match client.connect(Service::Command, credentials, factor).await {
         Ok(connection) => connection,
         Err(error) => return (early_failure(scenario, support::failure(error)), 1),
@@ -254,7 +271,9 @@ async fn execute(
         Plan::Queue => scenario::run_queue(command).await,
         Plan::Lists(requests) => lists::run(command, requests).await,
         Plan::Spool(requests) => spool::run(client, command, requests).await,
-        Plan::Ifs(_) | Plan::DataQueue(_) => unreachable!("these scenarios use dedicated services"),
+        Plan::Ifs(_) | Plan::DataQueue(_) | Plan::Ddm(_) => {
+            unreachable!("these scenarios use dedicated services")
+        }
     }
 }
 /// Opening failures use the selected closed scenario, without pretending any object was created.
@@ -266,6 +285,7 @@ fn early_failure(scenario: Scenario, failure: Value) -> Value {
         Scenario::Spool => spool::early_failure(),
         Scenario::Ifs => ifs::early_failure(),
         Scenario::DataQueue => data_queue::early_failure(),
+        Scenario::Ddm => ddm::early_failure(),
     }
 }
 /// Only admitted requests may construct the caller-owned runtime; no intermediate receipt is published.
@@ -339,6 +359,8 @@ fn self_check(writer: impl Write, mut diagnostic: impl Write) -> u8 {
         )
         .map_err(|_| ts5250_hostserver::program::error::ErrorKind::InvalidLimit)?;
         data_queue::Requests::new(b"VERIFYDQ", 273, Duration::from_secs(10))
+            .map_err(|_| ts5250_hostserver::program::error::ErrorKind::InvalidLimit)?;
+        ddm::options(37, Duration::from_secs(10))
             .map_err(|_| ts5250_hostserver::program::error::ErrorKind::InvalidLimit)?;
         fixtures.self_check()
     });

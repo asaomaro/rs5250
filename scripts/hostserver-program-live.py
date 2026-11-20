@@ -18,7 +18,7 @@ def parser():
     """CLI has one trusted native binary, fixed scenarios and an explicit credential provider."""
     p = Parser(prog="hostserver-program-live.py", description=__doc__)
     p.add_argument("--binary", required=True, type=Path)
-    p.add_argument("--scenario", required=True, choices=("read_only", "queue", "lists", "spool", "ifs", "data_queue"))
+    p.add_argument("--scenario", required=True, choices=("read_only", "queue", "lists", "spool", "ifs", "data_queue", "ddm"))
     p.add_argument("--security", required=True, choices=("plaintext", "tls"))
     p.add_argument("--env-prefix", default="VERIFY")
     p.add_argument("--repeat", type=int, default=2)
@@ -30,6 +30,7 @@ def parser():
     p.add_argument("--print-port", type=int)
     p.add_argument("--file-port", type=int)
     p.add_argument("--data-queue-port", type=int)
+    p.add_argument("--ddm-port", type=int)
     p.add_argument("--ca-der", type=Path, action="append", default=[])
     return p
 
@@ -60,13 +61,23 @@ def data_queue_fields(field):
     return {"data_queue_name": list(name.encode("ascii")), "data_queue_ccsid": int(ccsid)}, [name]
 
 
+def ddm_fields(field):
+    """The DDM verification request carries only the system CCSID."""
+    ccsid = field("DDM_CCSID")
+    if re.fullmatch(r"[0-9]{1,5}", ccsid) is None or not 1 <= int(ccsid) < 65535:
+        raise ValueError()
+    return {"ddm_ccsid": int(ccsid)}, []
+
+
 def request(options, environment):
+    if options.ddm_port is not None and options.scenario != "ddm":
+        raise ConfigurationError("invalid_configuration")
     ports = (
         ("signon", options.signon_port), ("command", options.command_port),
         ("print", options.print_port), ("file", options.file_port),
-        ("data_queue", options.data_queue_port),
+        ("data_queue", options.data_queue_port), ("ddm", options.ddm_port),
     )
-    extra = {"ifs": ifs_fields, "data_queue": data_queue_fields}.get(options.scenario)
+    extra = {"ifs": ifs_fields, "data_queue": data_queue_fields, "ddm": ddm_fields}.get(options.scenario)
     return build_request(options, environment, ports, extra=extra)
 
 

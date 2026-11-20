@@ -39,3 +39,11 @@ Linux／WindowsネイティブのHostserver clientは各1,027件・63バイナ�
 書込み全体の受信残量の更新を隔離ツリーから取り除き、受信DSSの上限に達した後の送信停止を検査する試験が1件失敗することを確認した。本体には注入していない。
 
 Linux／WindowsネイティブのHostserver clientは各1,033件・63バイナリ、失敗・無視0件、追加6件。Linuxの既定チェックとclient全ターゲットClippyが通過し、独立再点検は0件。
+
+## T6。ビルド済み検証入口と実機
+
+Program probeの `ddm` は専用認証とローカル終了までを実行する。入力にシステムCCSIDを要求し、任意のDDMポートを指定できる。ビルド済み固定対向で、成功時と認証拒否時のDSSの順序・固定レシート・直後のEOF、対象名や書込入力・不正なポート／CCSIDを検出した時の未接続を確認した。Python契約では入力とレシートの項目、成功した接頭工程と失敗分類、失敗直後の反復停止を確認した。
+
+Linux／WindowsネイティブでNode.js無しのビルド済み入口をそれぞれ2回新規起動した。既定の平文DDMポートで各2回、専用認証とローカル終了を確認した。Windows初回のWSL相互運用は受け付けタイムアウトとなり、有効なWSL interop経路でネイティブビルドから再実行した。既存ACSでは専用認証・終了と、別接続の読み取り専用不在応答を高位と直接経路の各2回で確認した。正の書込み用メンバーオープン・書込み・S38CLOSE・TLSの実機は未確認。 [native実機証跡](verification/native-ddm-compiled-live.json) [ACS実機証跡](verification/acs-ddm-readonly.json)
+
+Linux／WindowsネイティブのHostserver clientは各1,035件・63バイナリ、失敗・無視0件。追加はビルド済み対向の2件。LinuxのClippy、両OSのNode.js無しのPython契約各34件と独立点検が通過した。
