@@ -92,6 +92,29 @@
       </div>
       <pre id="terminal-text" class="visually-hidden" aria-label="端末画面のテキスト"></pre>
     </section>
+    <section id="printer-view" aria-label="プリンターの帳票" tabindex="-1" hidden>
+      <div class="printer-toolbar">
+        <label for="printer-jobs">受信した帳票
+          <select id="printer-jobs" disabled></select>
+        </label>
+        <a id="printer-download" download hidden>ファイルを取得</a>
+        <button id="printer-print" type="button" disabled hidden>帳票を印刷</button>
+        <button id="printer-reload" type="button" hidden>プレビューを再読み込み</button>
+        <button id="printer-written" type="button" disabled>出力済みとして応答</button>
+        <button id="printer-cancel" type="button" disabled>帳票を破棄して応答</button>
+      </div>
+      <p id="printer-details" aria-live="polite"></p>
+      <p id="printer-evictions" role="status"></p>
+      <p id="printer-outcome" role="status"></p>
+      <div id="printer-preview"></div>
+      <dialog id="printer-confirmation" aria-labelledby="printer-confirmation-text">
+        <p id="printer-confirmation-text"></p>
+        <div class="printer-toolbar">
+          <button id="printer-dismiss" type="button">戻る</button>
+          <button id="printer-accept" type="button"></button>
+        </div>
+      </dialog>
+    </section>
   </main>
 </body>
 </html>

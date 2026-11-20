@@ -1,5 +1,6 @@
 import {draw, drawSaved, hasBlink, point, scrollbarAt} from './terminal-screen.js';
 import {applicationRequest, observeAccess, refreshAccess} from './app.js';
+import {printerStatus, renderPrinter, resetPrinter} from './printer.js';
 
 const element = id => document.getElementById(`terminal-${id}`);
 const form = element('connect');
@@ -23,6 +24,7 @@ const protocols = {
   display: '5250端末',
   tn3270: 'TN3270',
   vt: 'VT',
+  printer: 'プリンター',
 };
 const messages = {
   connecting: '接続しています',
@@ -126,6 +128,7 @@ function remember(value, kind = transport) {
   epoch++;
   requestNumber++;
   clearPresentation();
+  resetPrinter();
   if (kind === 'direct') storage(value);
   controls();
 }
@@ -142,6 +145,7 @@ function sameConnection(captured) {
 
 function target(kind, active, suffix) {
   if (kind === 'saved') return '/api/terminals' + (active ? '/' + encodeURIComponent(active) : '') + suffix;
+  if (kind === 'printer') return '/api/printers' + (active ? '/' + encodeURIComponent(active) : '') + suffix;
   return '/api/terminal' + suffix;
 }
 
@@ -182,7 +186,7 @@ function accessRevoked(reload = true) {
 }
 
 function permissionLost(result, kind) {
-  return kind === 'saved' && (result.status === 401 || result.status === 403);
+  return kind !== 'direct' && (result.status === 401 || result.status === 403);
 }
 
 function terminalFocus() {
@@ -265,7 +269,19 @@ async function refresh() {
       display({state: 'closed'}, true);
     } else if (result.ok) {
       etag = result.etag;
-      display(result.value, true);
+      if (kind === 'printer') {
+        const snapshot = result.value;
+        const message = printerStatus(snapshot);
+        if (snapshot.state === 'closed' || snapshot.state === 'failed') {
+          remember(null);
+          focusConnection();
+        } else {
+          renderPrinter(active, snapshot, accessRevoked);
+        }
+        report(message);
+      } else {
+        display(result.value, true);
+      }
     }
   } catch {
     if (handle === active && observedRequest === requestNumber) report(messages.unknown);
@@ -368,7 +384,8 @@ async function connect(kind, body) {
     } else if (permissionLost(result, kind)) {
       accessRevoked();
     } else {
-      report(result.value.error === 'BUSY' ? messages.busy : messages.failed);
+      report(result.value.error === 'BUSY' ? messages.busy
+        : result.value.code === 'PRINTER_BUSY' ? result.value.message : messages.failed);
     }
   } catch {
     if (revision === accessRevision) report(messages.failed);
@@ -391,7 +408,7 @@ form.addEventListener('submit', event => {
 savedForm.addEventListener('submit', event => {
   event.preventDefault();
   const choice = saved.get(selection.value);
-  if (choice) void connect('saved', choice);
+  if (choice) void connect(choice.kind === 'printer' ? 'printer' : 'saved', choice.request);
 });
 
 selection.addEventListener('change', controls);
@@ -403,12 +420,25 @@ close.addEventListener('click', async () => {
   close.disabled = true;
   epoch++;
   requestNumber++;
+  if (kind === 'printer') resetPrinter();
   try {
     const result = await request('DELETE', kind, active);
     if (handle !== active) return;
     if (result.ok || result.status === 404) {
+      let message = messages.disconnected;
+      if (kind === 'printer' && result.ok) {
+        try {
+          const terminal = await request('GET', kind, active);
+          if (handle !== active) return;
+          if (permissionLost(terminal, kind)) {
+            accessRevoked();
+            return;
+          }
+          if (terminal.ok) message = printerStatus(terminal.value);
+        } catch {}
+      }
       remember(null);
-      report(messages.disconnected);
+      report(message);
       focusConnection();
     } else if (permissionLost(result, kind)) {
       accessRevoked();
@@ -617,6 +647,7 @@ window.addEventListener('blur', cancelPointer);
 window.addEventListener('resize', paint);
 window.addEventListener('pagehide', () => {
   if (!handle) return;
+  if (transport === 'printer') resetPrinter();
   const headers = transport === 'direct' ? {'X-Ts5250-Connection': handle} : undefined;
   void fetch(target(transport, handle, ''), {method: 'DELETE', keepalive: true, headers}).catch(() => {});
 });
@@ -638,7 +669,7 @@ async function loadSaved(value, revision) {
         const name = protocols[item.kind];
         if (!name) continue;
         const key = scope + ':' + item.id;
-        saved.set(key, {session: item.id, selection: {scope}});
+        saved.set(key, {kind: item.kind, request: {session: item.id, selection: {scope}}});
         const option = document.createElement('option');
         option.value = key;
         const visibility = scopes.length > 1 ? (scope === 'shared' ? '・共有' : '・個人') : '';

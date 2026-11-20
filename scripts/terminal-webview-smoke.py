@@ -635,7 +635,7 @@ def display_server(binary):
 SYNTHETIC_PASSWORD = 'testauthoritysample'
 
 
-def configure_accounts(origin, port, multiprotocol=False):
+def configure_accounts(origin, port, multiprotocol=False, printer=False):
     def api(method, path, value=None, cookie=None):
         headers = {'Origin': origin.rstrip('/')}
         if value is not None:
@@ -664,6 +664,11 @@ def configure_accounts(origin, port, multiprotocol=False):
                  'display_options':{'protocol':'tn3270', 'model':5}},
                 {'id':'shell', 'label':label+' VT', 'system':'fixture', 'kind':'vt',
                  'display_options':{'protocol':'vt', 'rows':25, 'columns':81}},
+            ]
+        if printer:
+            configuration['sessions'] = [
+                {'id': 'reports', 'label': label, 'system': 'fixture', 'kind': 'printer', 'ccsid': 939,
+                 'printer_options': {'output_mode': 'confirm'}},
             ]
         api('PUT', route, {'configuration': configuration, 'version': current['version']}, administrator)
 
@@ -874,7 +879,149 @@ def verify_multiprotocol(browser, child, origin, port, host_events, desktop_even
         ui_role(child, desktop_events, 'guest', 0)
 
 
-def check(binary, web, profile, display_name, scrollbars, account_binary=None, multiprotocol=False):
+def printer_record(opcode, flags, payload=b'', diagnostic=0):
+    size = (len(payload) + 10).to_bytes(2, 'big')
+    record = size + bytes([0x12, 0xa0, diagnostic, 0, 4, flags, 0, opcode]) + payload
+    return record.replace(b'\xff', b'\xff\xff') + b'\xff\xef'
+
+
+def printer_host(listener, events, check_decision_fetch_failure):
+    try:
+        with listener.accept()[0] as peer:
+            peer.settimeout(2 * LIMIT)
+            peer.sendall(bytes.fromhex('fffd00fffb00'))
+            assert read_exact(peer, 6) == bytes.fromhex('fffb00fffd00')
+            startup = bytearray(b'\x40' * 62)
+            startup[6:10] = 'I902'.encode('cp037')
+            peer.sendall(printer_record(0, 0, startup, 0x90))
+            peer.sendall(printer_record(1, 0, bytes.fromhex('4c0e45410f0cc2')))
+            expected = bytes.fromhex('000a12a0010204000001')
+            assert telnet_record(peer) == expected
+            peer.sendall(printer_record(1, 8))
+            events.put('report')
+            assert telnet_record(peer) == expected
+            events.put('printed decision')
+            if check_decision_fetch_failure:
+                peer.sendall(printer_record(1, 0, bytes.fromhex('c3')))
+                assert telnet_record(peer) == expected
+                peer.sendall(printer_record(1, 8))
+                events.put('second report')
+            assert peer.recv(1) == b'', 'the saved printer stayed open'
+            events.put('closed')
+    except Exception as error:
+        events.put(error)
+
+
+def printer_ui(child, events, predicate):
+    def check_state():
+        while not events.empty():
+            item = events.get_nowait()
+            if item.get('event') == 'printer-ui' and predicate(item):
+                return item
+        assert child.poll() is None
+        return None
+    return eventually(check_state)
+
+
+def verify_printer(browser, child, origin, port, host_events, desktop_events, windows):
+    configure_accounts(origin, port, printer=True)
+    ui_role(child, desktop_events, 'guest', 0)
+    browser.sign_in('testadmin', SYNTHETIC_PASSWORD)
+    ui_role(child, desktop_events, 'administrator', 2)
+    browser.open_saved(True)
+    event(host_events, 'report')
+    received = printer_ui(child, desktop_events, lambda item: item['visible'] and item['jobs'] == 1)
+    if windows:
+        browser.evaluate("""(() => {
+          const frame = HTMLIFrameElement.prototype;
+          const original = Object.getOwnPropertyDescriptor(frame, 'src');
+          let first = true;
+          Object.defineProperty(frame, 'src', {...original, set(value) {
+            if (first && value.endsWith('/preview')) {
+              first = false;
+              original.set.call(this, value + '-failed-fixture');
+            } else original.set.call(this, value);
+          }});
+        })()""")
+        browser.evaluate("document.getElementById('printer-jobs').focus()")
+        browser.key('ArrowDown', 'ArrowDown', 40)
+        eventually(lambda: browser.evaluate("!document.getElementById('printer-reload').hidden"))
+        browser.click_rect('#printer-reload')
+    else:
+        if received['focused'] != 'printer-jobs':
+            browser.key('Tab')
+        browser.key('Down')
+    printer_ui(child, desktop_events, lambda item: item['preview'] and item['canPrint'])
+    if windows:
+        browser.click_rect('#printer-written')
+    else:
+        for _ in range(3):
+            browser.key('Tab')
+        browser.key('Return')
+    printer_ui(child, desktop_events,
+               lambda item: item['confirming'] and item['focused'] == 'printer-dismiss')
+    if windows:
+        browser.key('Escape', 'Escape', 27)
+    else:
+        browser.key('Escape')
+    printer_ui(child, desktop_events,
+               lambda item: not item['confirming'] and item['focused'] == 'printer-written')
+    assert host_events.empty(), 'Escape released the host output decision'
+    if windows:
+        browser.click_rect('#printer-written')
+    else:
+        browser.key('Return')
+    printer_ui(child, desktop_events, lambda item: item['confirming'])
+    if windows:
+        browser.click_rect('#printer-accept')
+    else:
+        browser.key('Tab')
+        browser.key('Return')
+    event(host_events, 'printed decision')
+    printer_ui(child, desktop_events, lambda item: item['sent'] and item['focused'] == 'printer-jobs')
+    if windows:
+        event(host_events, 'second report')
+        printer_ui(child, desktop_events, lambda item: item['jobs'] == 2)
+        browser.evaluate("""(() => {
+          const jobs = document.getElementById('printer-jobs');
+          jobs.value = '2';
+          jobs.dispatchEvent(new Event('change'));
+          const previous = window.fetch;
+          window.fetch = (url, options) =>
+            options?.method === 'POST' && url.endsWith('/jobs/2/decision')
+              ? Promise.reject(new Error('fixture result unavailable')) : previous(url, options);
+        })()""")
+        browser.click_rect('#printer-written')
+        printer_ui(child, desktop_events, lambda item: item['confirming'])
+        browser.click_rect('#printer-accept')
+        eventually(lambda: browser.evaluate("""(() => {
+          return document.getElementById('printer-outcome').textContent.includes('確認できませんでした')
+            && document.getElementById('printer-written').disabled
+            && document.getElementById('printer-cancel').disabled;
+        })()"""))
+        browser.evaluate("""(() => {
+          const jobs = document.getElementById('printer-jobs');
+          for (const selected of ['1', '2']) {
+            jobs.value = selected;
+            jobs.dispatchEvent(new Event('change'));
+          }
+        })()""")
+        assert browser.evaluate("""(() => {
+          return document.getElementById('printer-details').textContent.includes('確認できませんでした')
+            && document.getElementById('printer-written').disabled
+            && document.getElementById('printer-cancel').disabled;
+        })()""")
+        assert host_events.empty(), 'the unconfirmed job had an EOJ response'
+        browser.click_rect('#terminal-close')
+    else:
+        browser.key('Tab', 'Shift_L')
+        browser.key('Return')
+    event(host_events, 'closed')
+    printer_ui(child, desktop_events,
+               lambda item: not item['visible'] and not item['preview'] and item['focused'] == 'terminal-selection')
+
+
+def check(binary, web, profile, display_name, scrollbars, account_binary=None, multiprotocol=False, printer=False):
     env = {key: value for key, value in os.environ.items() if
            not any(word in key.upper() for word in ('TS5250_STATE_KEY', 'AS400', 'PUB400', 'SECRET'))}
     windows = sys.platform == 'win32'
@@ -909,6 +1056,9 @@ def check(binary, web, profile, display_name, scrollbars, account_binary=None, m
             host_events = queue.Queue()
             restored = threading.Event() if scrollbars else None
             def host_cases():
+                if printer:
+                    printer_host(listener, host_events, windows)
+                    return
                 if multiprotocol:
                     for protocol in ('tn3270', 'vt') * 2:
                         multiprotocol_host(listener, host_events, protocol)
@@ -925,6 +1075,13 @@ def check(binary, web, profile, display_name, scrollbars, account_binary=None, m
                     threading.Thread(target=consume, args=(child.stdout, desktop_events), daemon=True).start()
                     origin = wait_desktop(child, desktop_events)
                     browser = WebView2(debug_port, origin) if windows else X11(display_name, child.pid)
+                    if printer:
+                        verify_printer(browser, child, origin, listener.getsockname()[1], host_events,
+                                       desktop_events, windows)
+                        return {'engine': 'webview2' if windows else 'webkitgtk',
+                                'node_tools_removed_from_path': True, 'printer_preview': True,
+                                'printer_confirmation_escape_and_focus': True,
+                                'printer_confirmation_wire': True, 'printer_disconnect': True}
                     if multiprotocol:
                         verify_multiprotocol(browser, child, origin, listener.getsockname()[1], host_events,
                                              desktop_events, windows, display_name)
@@ -992,9 +1149,12 @@ def main():
     parser.add_argument('--xvfb', default=shutil.which('Xvfb'))
     parser.add_argument('--account-server', type=Path, help='exercise native account sign-in and saved connection selection')
     parser.add_argument('--multiprotocol', action='store_true', help='exercise native 3270 and VT in both roles')
+    parser.add_argument('--printer', action='store_true', help='exercise the saved native printer pane')
     args = parser.parse_args()
     if args.multiprotocol and not args.account_server:
         parser.error('--multiprotocol requires --account-server')
+    if args.printer and (not args.account_server or args.multiprotocol):
+        parser.error('--printer requires --account-server and its own run')
     if sys.platform.startswith('linux') and not args.xvfb:
         parser.error('specify Xvfb with --xvfb')
     if args.account_server and args.scrollbars:
@@ -1005,7 +1165,8 @@ def main():
         for profile in options:
             for _ in range(2):
                 result = check(args.binary.resolve(), args.web_root.resolve(), profile, display_name, args.scrollbars,
-                               args.account_server.resolve() if args.account_server else None, args.multiprotocol)
+                               args.account_server.resolve() if args.account_server else None,
+                               args.multiprotocol, args.printer)
                 print(json.dumps(result), flush=True)
 
 

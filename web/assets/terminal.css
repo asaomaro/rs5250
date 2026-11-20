@@ -89,3 +89,39 @@
 #terminal-input[data-composing="true"][data-masked="false"] { color: var(--term-white); caret-color: var(--term-white); }
 #terminal-input[data-masked="true"] { -webkit-text-security: disc; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: pre; }
+
+#printer-view { margin-top: 12px; }
+.printer-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.printer-toolbar label { display: grid; gap: 4px; font-size: 13px; }
+.printer-toolbar :is(select, button, a) {
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+  padding: 7px 9px;
+  min-height: 34px;
+}
+.printer-toolbar :is(a, button) { cursor: pointer; }
+.printer-toolbar a { display: inline-flex; align-items: center; color: var(--accent); text-decoration: none; }
+.printer-toolbar [hidden] { display: none; }
+.printer-toolbar :disabled { cursor: default; opacity: .55; }
+#printer-details, #printer-evictions, #printer-outcome { margin: 8px 0; font-size: 13px; }
+#printer-preview iframe {
+  display: block;
+  width: 100%;
+  height: clamp(18rem, 62vh, 50rem);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+#printer-confirmation {
+  width: min(30rem, calc(100% - 2rem));
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 18px;
+}
+#printer-confirmation::backdrop { background: var(--overlay, rgb(0 0 0 / 45%)); }
+#printer-confirmation-text { margin: 0 0 14px; }

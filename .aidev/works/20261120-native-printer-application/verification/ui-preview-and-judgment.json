@@ -1,0 +1,43 @@
+{
+  "linux": [
+    {
+      "engine": "webkitgtk",
+      "node_tools_removed_from_path": true,
+      "printer_preview": true,
+      "printer_confirmation_escape_and_focus": true,
+      "printer_confirmation_wire": true,
+      "printer_disconnect": true
+    },
+    {
+      "engine": "webkitgtk",
+      "node_tools_removed_from_path": true,
+      "printer_preview": true,
+      "printer_confirmation_escape_and_focus": true,
+      "printer_confirmation_wire": true,
+      "printer_disconnect": true
+    }
+  ],
+  "windows": [
+    {
+      "engine": "webview2",
+      "node_tools_removed_from_path": true,
+      "printer_preview": true,
+      "printer_confirmation_escape_and_focus": true,
+      "printer_confirmation_wire": true,
+      "printer_disconnect": true
+    },
+    {
+      "engine": "webview2",
+      "node_tools_removed_from_path": true,
+      "printer_preview": true,
+      "printer_confirmation_escape_and_focus": true,
+      "printer_confirmation_wire": true,
+      "printer_disconnect": true
+    }
+  ],
+  "windows_fixture": {
+    "one_preview_request_redirected_to_missing_same_origin_path": true,
+    "decision_fetch_rejected_prior_to_synthetic_post": true,
+    "reselection_preserved_unknown_status": true
+  }
+}

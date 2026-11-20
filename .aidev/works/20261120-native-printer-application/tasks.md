@@ -30,7 +30,7 @@
       対象: `crates/server/src/{application/printers.rs,printer}` の要約、ジョブと本文処理（新規）、`crates/scs/src/spool_html.rs` の `render_spool_html_with_limits` / 根拠: research A1、A2、A4
       依存: T3
       AC: AC2, AC3, AC4
-- [ ] T5: 同じ接続選択に帳票ペインを加え、表示、取得、印刷、確認ダイアログ、終了時の復帰と保護データの消去を結ぶ。
+- [x] T5: 同じ接続選択に帳票ペインを加え、表示、取得、印刷、確認ダイアログ、終了時の復帰と保護データの消去を結ぶ。
       対象: `web/index.html`、`web/assets/{app,terminal,printer}.js` の接続選択と帳票ペイン（新規） / 根拠: research A5
       依存: T4
       AC: AC1, AC2, AC3, AC4, AC5
@@ -46,3 +46,5 @@ T2の検証はLinux 79件、Windows 77件合格、Linux Clippy合格。保存設
 T3の検証はLinux 84件、Windows 82件合格、Linux Clippy合格。固定対向で6件連続の帳票、CLEAR、保持境界、接続枠と補充、取得期限、資格情報ごとの停止を照合した。ログイン時の退役漏れと保持枠の混在は意図的な変更で回帰試験を失敗させて検出した。
 
 T4の検証はLinux 87件、Windows 85件合格、Linux Clippy合格。日本語と複数ページ、HTMLの隔離・エスケープ、HPT全バイト、認可、本文枠の寿命、判断の重複・切断・送達を固定対向とHTTPで照合した。
+
+T5の検証はLinux WebKitGTK・Windows WebView2各2回。保存されたプリンターを選び、帳票、実プレビュー、キーボードでの確認取消とフォーカス復帰、固定対向でのEOJ応答、終了時の本文消去を照合した。Windowsでは一時取得失敗と再読込、および送信前に通信結果を失った場面で別帳票を選んで戻る場合も確認した。

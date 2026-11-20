@@ -101,6 +101,31 @@ const DOM_PROBE: &str = r#"(() => {
       document.title='TS5250_PROBE:'+JSON.stringify({event:'vt-size',width,height,origin:location.origin});
     },50);
   };
+  const observePrinter=() => {
+    let previous='';
+    let participated=false;
+    setInterval(() => {
+      const panel=document.getElementById('printer-view');
+      if(!panel || (panel.hidden && !participated)) return;
+      if(!panel.hidden) participated=true;
+      const jobs=document.getElementById('printer-jobs');
+      const frame=panel.querySelector('iframe');
+      const print=document.getElementById('printer-print');
+      const current={
+        visible:!panel.hidden,
+        jobs:Math.max(0,jobs.options.length-1),
+        preview:Boolean(frame?.contentDocument?.querySelector('.page .pg')),
+        canPrint:!print.hidden && !print.disabled,
+        confirming:document.getElementById('printer-confirmation').open,
+        focused:document.activeElement?.id || '',
+        sent:document.getElementById('printer-outcome').textContent.includes('ホストに応答を送信しました'),
+      };
+      const signature=JSON.stringify(current);
+      if(previous===signature) return;
+      previous=signature;
+      document.title='TS5250_PROBE:'+JSON.stringify({event:'printer-ui',...current,origin:location.origin});
+    },50);
+  };
   const probe=async () => {
     const root=document.getElementById('foundation');
     const status=document.getElementById('foundation-status');
@@ -122,6 +147,7 @@ const DOM_PROBE: &str = r#"(() => {
         document.title='TS5250_PROBE:'+JSON.stringify({event:'webview-ready',foundation:true,health:true,noticeVisible:true,terminalAvailable:true,origin:location.origin});
         if(root.dataset.access==='accounts') observeAccess();
         observeSize();
+        observePrinter();
         return;
       } catch {} finally {clearTimeout(timeout);}
     }
@@ -305,6 +331,18 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                                     && ["width","height"].into_iter().all(|key| value[key].as_u64().is_some_and(|size| (1..=8192).contains(&size)))
                                     && expected.as_ref().is_some_and(|url| value["origin"]==url.origin().ascii_serialization()) {
                                     println!("{}",serde_json::json!({"event":"vt-size","width":value["width"],"height":value["height"]}));
+                                } else if event==Some("printer-ui")
+                                    && value["jobs"].as_u64().is_some_and(|jobs| jobs<=4)
+                                    && ["visible","preview","canPrint","confirming","sent"].into_iter().all(|key| value[key].is_boolean())
+                                    && expected.as_ref().is_some_and(|url| value["origin"]==url.origin().ascii_serialization()) {
+                                    let focused=value["focused"].as_str().filter(|id| matches!(
+                                        *id, "printer-view"|"printer-jobs"|"printer-written"|"printer-cancel"|
+                                        "printer-download"|"printer-print"|"printer-dismiss"|"printer-accept"|
+                                        "terminal-close"|"terminal-selection"
+                                    )).unwrap_or("");
+                                    println!("{}",serde_json::json!({"event":"printer-ui","focused":focused,
+                                        "visible":value["visible"],"jobs":value["jobs"],"preview":value["preview"],
+                                        "canPrint":value["canPrint"],"confirming":value["confirming"],"sent":value["sent"]}));
                                 } else if matches!(event,Some("status-visible"|"webview-timeout")) {
                                     println!("{}",serde_json::json!({"event":event.unwrap()}));
                                 }
