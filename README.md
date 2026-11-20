@@ -2,7 +2,7 @@
 
 RustとTauriのOS WebViewで、Node.jsを使わない端末製品を開発しています。**新規ユーザー向け**です。旧Node.js版のAPI・設定形式・TSライブラリとの互換層や初回移行処理は持ちません。必要なコンバータは別プログラムとして扱います。
 
-現在はRust HTTP/Tauriの起動基盤、base/EBCDIC/SCS、TN5250のpure wire・native画面/表示/入力、ホストサーバーのpure認証と任意client featureを実装しています。clientはsign-onと6サービスの認証付き接続、検証TLS・明示平文、期限・取消・正常終了を扱います。同じCommand会話のcommand/program/service、定義・型付きCL、非program message queue、PCMLと閉じた検証probeも実装しています。Databaseの型付きSQLをRustライブラリと専用probeから検証できます。新規利用者向けの設定・秘密・個人状態をRustの保存層で扱います。端末Session、IFS等の業務操作、HTTP/MCPと画面への接続機能は開発中です。
+Rust HTTPとTauriから5250・TN3270・VTの保存済み端末を開けます。5250プリンターはSCSプレビュー、HPTのファイル取得、手動の出力判断と、表示端末から関連帳票を開く操作を提供します。設定、秘密、個人状態はRustで保存します。ホストサービスのRustライブラリは認証、Command／Program／PCML、型付きSQL、QGY、spool、IFS、DTAQ、DDMを扱います。ホストサービスを製品から使う操作経路、ツール連携、配布は開発中です。 [現在の操作手順](docs/reference/native-application-authority.md) / [移行の作業棚卸し](.aidev/works/20261114-rust-webview-migration/progress-inventory.md)
 
 ## 起動
 
