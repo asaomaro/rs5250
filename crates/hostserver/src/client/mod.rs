@@ -27,7 +27,7 @@ pub use data_queue::{
 };
 pub use ddm::{
     DdmClient, DdmMember, DdmMemberFailure, DdmMemberFailureKind, DdmMemberOperation, DdmMetadata,
-    DdmOptions,
+    DdmOptions, DdmWriteReport,
 };
 pub use error::{ClientError, ClientErrorKind, ConnectionState, Delivery, Phase};
 pub use ifs::{

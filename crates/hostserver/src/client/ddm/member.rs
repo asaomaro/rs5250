@@ -14,12 +14,13 @@ use zeroize::Zeroizing;
 pub enum DdmMemberOperation {
     Open,
     Close,
+    Write,
 }
 
 impl DdmMemberOperation {
     fn phase(self) -> Phase {
         match self {
-            Self::Open => Phase::Exchange,
+            Self::Open | Self::Write => Phase::Exchange,
             Self::Close => Phase::Close,
         }
     }
@@ -54,7 +55,7 @@ impl DdmMemberFailure {
         self.delivery
     }
 
-    fn input(operation: DdmMemberOperation, error: Error) -> Self {
+    pub(super) fn input(operation: DdmMemberOperation, error: Error) -> Self {
         Self {
             operation,
             kind: DdmMemberFailureKind::Input(error),
@@ -62,7 +63,7 @@ impl DdmMemberFailure {
         }
     }
 
-    fn transport(operation: DdmMemberOperation, error: ClientError) -> Self {
+    pub(super) fn transport(operation: DdmMemberOperation, error: ClientError) -> Self {
         Self {
             operation,
             kind: DdmMemberFailureKind::Transport(error),
@@ -70,7 +71,7 @@ impl DdmMemberFailure {
         }
     }
 
-    fn invalid(operation: DdmMemberOperation, error: Error) -> Self {
+    pub(super) fn invalid(operation: DdmMemberOperation, error: Error) -> Self {
         Self {
             operation,
             kind: DdmMemberFailureKind::InvalidResponse(error),
@@ -78,7 +79,7 @@ impl DdmMemberFailure {
         }
     }
 
-    fn refused(operation: DdmMemberOperation, message: packets::Message) -> Self {
+    pub(super) fn refused(operation: DdmMemberOperation, message: packets::Message) -> Self {
         Self {
             operation,
             kind: DdmMemberFailureKind::Refused {
@@ -134,10 +135,15 @@ impl DdmMember<'_> {
         let codec = self.client.name_codec();
         let request = packets::close_request(correlation, &self.declaration, limits)
             .map_err(|error| DdmMemberFailure::input(operation, error))?;
+        let mut receive_remaining = DssReplyAllowance::default();
         self.client
-            .exchange(operation, deadline, &[request], |frames| {
-                close_reply(frames, codec, limits)
-            })
+            .exchange(
+                operation,
+                deadline,
+                &[request],
+                &mut receive_remaining,
+                |frames| close_reply(frames, codec, limits),
+            )
             .await?;
         self.is_closed = true;
         Ok(())
@@ -170,10 +176,15 @@ impl DdmClient {
         let declaration = packets::declaration(correlation);
         let request = packets::open_request(correlation, &selection, &declaration, options, limits)
             .map_err(|error| DdmMemberFailure::input(operation, error))?;
+        let mut receive_remaining = DssReplyAllowance::default();
         let metadata = self
-            .exchange(operation, deadline, &[request], |frames| {
-                open_reply(frames, &selection, layout, options, codec, limits)
-            })
+            .exchange(
+                operation,
+                deadline,
+                &[request],
+                &mut receive_remaining,
+                |frames| open_reply(frames, &selection, layout, options, codec, limits),
+            )
             .await?;
         Ok(DdmMember {
             client: self,
@@ -184,7 +195,7 @@ impl DdmClient {
         })
     }
 
-    fn name_codec(&self) -> StrictCodec {
+    pub(super) fn name_codec(&self) -> StrictCodec {
         StrictCodec::new(self.metadata.ccsid).expect("explicit validated DDM CCSID")
     }
 
@@ -212,10 +223,14 @@ impl DdmClient {
         operation: DdmMemberOperation,
         deadline: Deadline,
         requests: &[SecretBytes],
+        receive_remaining: &mut DssReplyAllowance,
         interpret: impl FnOnce(&[io::ReplyFrame]) -> Result<T, DdmMemberFailure>,
     ) -> Result<T, DdmMemberFailure> {
         let phase = operation.phase();
         let transport = |error| DdmMemberFailure::transport(operation, error);
+        receive_remaining
+            .check_next_reply()
+            .map_err(|error| DdmMemberFailure::input(operation, error))?;
         deadline
             .check(phase, Delivery::NotSent)
             .map_err(transport)?;
@@ -235,6 +250,7 @@ impl DdmClient {
             &mut stream,
             correlation,
             self.metadata.frame_bytes,
+            receive_remaining,
             deadline,
             phase,
         )
@@ -251,7 +267,10 @@ impl DdmClient {
     }
 }
 
-fn single_object(frame: &io::ReplyFrame, limits: WireLimits) -> Result<DdmObject<'_>, Error> {
+pub(super) fn single_object(
+    frame: &io::ReplyFrame,
+    limits: WireLimits,
+) -> Result<DdmObject<'_>, Error> {
     let mut objects = DdmObjects::parse(frame.body.expose(), usize::from(limits.max_parameters()))?;
     let object = objects.next().ok_or(Error::new(E::MissingParameter))?;
     if objects.next().is_some() {

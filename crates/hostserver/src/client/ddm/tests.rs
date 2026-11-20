@@ -443,3 +443,4 @@ fn direct_ports_use_the_configured_security_mode_and_explicit_override() {
 }
 
 mod member;
+mod write;

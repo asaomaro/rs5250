@@ -6,7 +6,9 @@ use crate::{
         error::codec,
         transport::{Stream, io_error},
     },
-    ddm::wire::{DSS_HEADER_BYTES, DssBoundary, DssHeader, DssKind, DssReplyBudget},
+    ddm::wire::{
+        DSS_HEADER_BYTES, DssBoundary, DssHeader, DssKind, DssReplyAllowance, DssReplyBudget,
+    },
     secret::{SecretBytes, extend_zeroizing},
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -50,13 +52,17 @@ pub(super) async fn reply_chain(
     stream: &mut Stream,
     correlation: u16,
     logical_limit: usize,
+    receive_remaining: &mut DssReplyAllowance,
     deadline: Deadline,
     phase: Phase,
 ) -> Result<Vec<ReplyFrame>, ClientError> {
     let wire_error = |error| codec(error, phase, Delivery::PossiblySent);
-    let mut budget = DssReplyBudget::new(correlation, logical_limit).map_err(wire_error)?;
+    let mut budget = DssReplyBudget::new(correlation, logical_limit)
+        .map_err(wire_error)?
+        .with_allowance(*receive_remaining);
     let mut replies = Vec::new();
     while budget.next() != DssBoundary::Complete {
+        budget.admit_prefix(DSS_HEADER_BYTES).map_err(wire_error)?;
         let mut raw = [0; DSS_HEADER_BYTES];
         read(stream, &mut raw, deadline, phase).await?;
         let header = DssHeader::parse(raw).map_err(wire_error)?;
@@ -79,6 +85,7 @@ pub(super) async fn reply_chain(
         )
         .await?;
         while budget.next() == DssBoundary::Continuation {
+            budget.admit_prefix(2).map_err(wire_error)?;
             let mut length = [0; 2];
             read(stream, &mut length, deadline, phase).await?;
             let continuation = budget.admit_continuation(length).map_err(wire_error)?;
@@ -100,6 +107,7 @@ pub(super) async fn reply_chain(
             body: SecretBytes::new(std::mem::take(&mut *body)),
         });
     }
+    *receive_remaining = budget.remaining();
     Ok(replies)
 }
 

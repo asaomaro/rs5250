@@ -7,6 +7,8 @@ use std::fmt;
 pub(crate) mod auth;
 #[cfg(feature = "client")]
 pub(crate) mod member;
+#[cfg(feature = "client")]
+pub(crate) mod write;
 
 #[cfg(feature = "client")]
 use crate::{limits::WireLimits, secret::SecretBytes};
@@ -162,10 +164,39 @@ pub enum DssBoundary {
     Complete,
 }
 
+/// Remaining per-operation receive capacity, shared by correlated exchanges.
+#[derive(Clone, Copy)]
+pub(crate) struct DssReplyAllowance {
+    wire_bytes: usize,
+    frames: usize,
+    segments: usize,
+}
+
+impl Default for DssReplyAllowance {
+    fn default() -> Self {
+        Self {
+            wire_bytes: DSS_MAX_REPLY_BYTES,
+            frames: DSS_MAX_REPLY_FRAMES,
+            segments: DSS_MAX_SEGMENTS,
+        }
+    }
+}
+
+impl DssReplyAllowance {
+    #[cfg(feature = "client")]
+    pub(crate) fn check_next_reply(self) -> Result<()> {
+        if self.wire_bytes < DSS_HEADER_BYTES + 4 || self.frames == 0 || self.segments == 0 {
+            return Err(Error::new(E::FrameLimit));
+        }
+        Ok(())
+    }
+}
+
 /// A single correlated reply's structural budget. Admit a prefix before any carrier reads its body.
 pub struct DssReplyBudget {
     correlation: u16,
     logical_limit: usize,
+    allowance: DssReplyAllowance,
     logical_bytes: usize,
     wire_bytes: usize,
     frames: usize,
@@ -184,6 +215,7 @@ impl DssReplyBudget {
         Ok(Self {
             correlation,
             logical_limit,
+            allowance: DssReplyAllowance::default(),
             logical_bytes: 0,
             wire_bytes: 0,
             frames: 0,
@@ -191,6 +223,32 @@ impl DssReplyBudget {
             next: DssBoundary::Header,
             chained: false,
         })
+    }
+
+    #[cfg(feature = "client")]
+    pub(crate) fn with_allowance(mut self, allowance: DssReplyAllowance) -> Self {
+        self.allowance = allowance;
+        self
+    }
+
+    #[cfg(feature = "client")]
+    pub(crate) fn admit_prefix(&self, prefix_bytes: usize) -> Result<()> {
+        if prefix_bytes > self.allowance.wire_bytes - self.wire_bytes
+            || self.segments == self.allowance.segments
+            || (self.next == DssBoundary::Header && self.frames == self.allowance.frames)
+        {
+            return Err(Error::new(E::FrameLimit));
+        }
+        Ok(())
+    }
+
+    #[cfg(feature = "client")]
+    pub(crate) fn remaining(&self) -> DssReplyAllowance {
+        DssReplyAllowance {
+            wire_bytes: self.allowance.wire_bytes - self.wire_bytes,
+            frames: self.allowance.frames - self.frames,
+            segments: self.allowance.segments - self.segments,
+        }
     }
 
     pub const fn next(&self) -> DssBoundary {
@@ -206,7 +264,7 @@ impl DssReplyBudget {
         {
             return Err(Error::new(E::UnexpectedReply));
         }
-        if self.frames == DSS_MAX_REPLY_FRAMES {
+        if self.frames == self.allowance.frames {
             return Err(Error::new(E::FrameLimit));
         }
         let segment = header.segment();
@@ -229,8 +287,8 @@ impl DssReplyBudget {
 
     fn admit_segment(&mut self, segment: DssSegment, logical: usize, chained: bool) -> Result<()> {
         if logical > self.logical_limit
-            || self.wire_bytes + segment.wire_bytes() > DSS_MAX_REPLY_BYTES
-            || self.segments == DSS_MAX_SEGMENTS
+            || self.wire_bytes + segment.wire_bytes() > self.allowance.wire_bytes
+            || self.segments == self.allowance.segments
         {
             return Err(Error::new(E::FrameLimit));
         }

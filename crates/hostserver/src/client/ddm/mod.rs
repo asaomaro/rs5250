@@ -1,8 +1,10 @@
 //! Dedicated DDM authentication uses the sign-on peer and three DSS exchanges (DDM D1).
 mod io;
 mod member;
+mod write;
 
 pub use member::{DdmMember, DdmMemberFailure, DdmMemberFailureKind, DdmMemberOperation};
+pub use write::DdmWriteReport;
 
 use super::{
     Client, ClientError, ClientErrorKind as K, Delivery, Phase,
@@ -13,7 +15,7 @@ use super::{
 };
 use crate::{
     auth::{AdditionalFactor, Credentials, PasswordLevel, password_substitute},
-    ddm::wire::{DSS_MAX_LOGICAL_BYTES, DssKind, auth},
+    ddm::wire::{DSS_MAX_LOGICAL_BYTES, DssKind, DssReplyAllowance, auth},
     error::{Error, ErrorKind as E},
     limits::WireLimits,
     secret::SecretBytes,
@@ -249,7 +251,16 @@ async fn handshake_reply(
 ) -> Result<SecretBytes, ClientError> {
     io::send(stream, &request, deadline, phase).await?;
     drop(request);
-    let mut frames = io::reply_chain(stream, 0, frame_bytes, deadline, phase).await?;
+    let mut receive_remaining = DssReplyAllowance::default();
+    let mut frames = io::reply_chain(
+        stream,
+        0,
+        frame_bytes,
+        &mut receive_remaining,
+        deadline,
+        phase,
+    )
+    .await?;
     if frames.len() == 1 && frames[0].kind == expected_kind {
         Ok(frames.pop().expect("one reply frame").body)
     } else {

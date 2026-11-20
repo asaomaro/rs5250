@@ -34,11 +34,12 @@
       検証: ACS合成UFCB・ACK、不在拒否、対象・種別・幅・間隔・マップ、終端、出力バッファ値0、別ハンドル防止、閉鎖未確認・Drop退役、両OS。
       結果: Linux／Windowsネイティブのclient各1,027件、失敗・無視0、追加5件。OPEN型の退行注入1件、独立再点検0件。
 
-- [ ] T5: 単件と分割バッチの書込み・結果範囲を実装する
+- [x] T5: 単件と分割バッチの書込み・結果範囲を実装する
       対象: `ddm/wire/write.rs`、`client/ddm/write.rs`。D3〜D5・F2〜F5。
       依存: T1, T2, T4
       AC: AC2, AC3, AC4, AC5, AC6
       検証: 伴うDSSと相関、本文・0余白・NULL、全事前検査、上限、ACKと後続エラー、部分済み・結果不明・未送信、期限・通信断・取消、再送なし、両OS。
+      結果: Linux／Windowsネイティブのclient各1,033件、失敗・無視0、追加6件。受信残量の退行注入1件、独立再点検0件。
 
 - [ ] T6: ビルド済み公開検証入口、両OSの実機と参照手順を整える
       対象: `crates/hostserver/examples/hostserver_program_probe`、`crates/hostserver/tests/program_probe`、`scripts/hostserver-program-live.py`、`scripts/hostserver_program/contract.py`、`docs/reference`、検証証跡と親台帳。D6・F1〜F6。
