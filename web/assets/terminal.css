@@ -16,11 +16,13 @@
 #foundation > .panel { margin-top: 16px; padding: 18px 20px; }
 #foundation-heading { font-size: 21px; margin-bottom: 6px; }
 #foundation-status, #foundation-note { display: inline-block; font-size: 13px; margin: 0 12px 0 0; }
-#terminal-connect, .terminal-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
-#terminal-connect { margin-top: 15px; }
-#terminal-connect label { display: grid; gap: 4px; font-size: 13px; }
+.connection-form, .terminal-toolbar, #account-member { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.connection-form[hidden], #account-member[hidden] { display: none; }
+.connection-form, #account-member, #terminal-close { margin-top: 15px; }
+.connection-form label { display: grid; gap: 4px; font-size: 13px; }
 #terminal-connect label:first-child { flex: 1 1 11rem; }
-#terminal-connect input, #terminal-connect select, #terminal-connect button, .terminal-toolbar button {
+.connection-form input, .connection-form select, .connection-form button, .terminal-toolbar button,
+#account-logout, #terminal-close {
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border);
@@ -30,10 +32,13 @@
   min-height: 34px;
 }
 #terminal-connect input[type="number"] { width: 5.4rem; }
-#terminal-connect button, .terminal-toolbar button { cursor: pointer; }
-#terminal-connect button:disabled { cursor: default; opacity: .55; }
-#terminal-open:not(:disabled) { border-color: var(--accent); color: var(--accent); font-weight: 600; }
-#terminal-status { min-height: 1.35em; margin: 9px 0 0; font-size: 13px; }
+.connection-form button, .terminal-toolbar button, #account-logout, #terminal-close { cursor: pointer; }
+.connection-form button:disabled, #account-logout:disabled, #terminal-close:disabled { cursor: default; opacity: .55; }
+#terminal-open:not(:disabled), #terminal-open-saved:not(:disabled), #account-submit:not(:disabled) {
+  border-color: var(--accent); color: var(--accent); font-weight: 600;
+}
+#account-member { align-items: center; font-size: 13px; }
+#terminal-status, #account-status { min-height: 1.35em; margin: 9px 0 0; font-size: 13px; }
 #terminal-view { margin-top: 12px; }
 .terminal-toolbar { align-items: center; gap: 10px; }
 #terminal-indicators, #terminal-key-help { color: var(--muted); font-size: 13px; }

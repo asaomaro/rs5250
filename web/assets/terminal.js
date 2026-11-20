@@ -1,8 +1,12 @@
 import {draw, point, scrollbarAt} from './terminal-screen.js';
+import {applicationRequest, observeAccess, refreshAccess} from './app.js';
 
 const element = id => document.getElementById(`terminal-${id}`);
 const form = element('connect');
 const open = element('open');
+const savedForm = element('saved');
+const savedOpen = element('open-saved');
+const selection = element('selection');
 const close = element('close');
 const panel = element('view');
 const canvas = element('screen');
@@ -11,7 +15,6 @@ const text = element('text');
 const ack = element('ack');
 const status = element('status');
 const indicators = element('indicators');
-const endpoint = '/api/terminal';
 const storageKey = 'ts5250.connection';
 const messages = {
   connecting: '接続しています',
@@ -23,7 +26,12 @@ const messages = {
   refused: '操作を受け付けられませんでした',
   stale: '画面が更新されました 操作をやり直してください',
   unknown: '操作の結果を確認できませんでした',
+  aidUnknown: 'AIDが届いたか確認できません ホストの状態を確認してください',
+  aidUnsent: 'AIDは送信されていません',
+  aidFlushed: 'AIDを送信しました 画面更新を確認できません',
   textLimit: '一度に入力できる文字は64文字までです',
+  choicesFailed: '保存した接続先を確認できませんでした',
+  noChoices: '保存した接続先がありません',
 };
 const keys = new Map(Object.entries({
   ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
@@ -32,6 +40,10 @@ const keys = new Map(Object.entries({
 }));
 
 let handle = null;
+let transport = null;
+let access = null;
+let accessRevision = 0;
+const saved = new Map();
 let view = null;
 let etag = null;
 // Only a host publication, connection change, or an uncertain/AID operation breaks the local input chain.
@@ -54,7 +66,8 @@ function report(message) {
 }
 
 function controls() {
-  open.disabled = connecting || handle !== null;
+  open.disabled = access?.mode !== 'local' || connecting || handle !== null;
+  savedOpen.disabled = connecting || handle !== null || !saved.has(selection.value);
   close.hidden = !handle;
 }
 
@@ -67,8 +80,9 @@ function storage(value) {
   return null;
 }
 
-function remember(value) {
+function remember(value, kind = transport) {
   handle = value;
+  transport = value ? kind : null;
   view = null;
   etag = null;
   epoch++;
@@ -81,28 +95,36 @@ function remember(value) {
   input.dataset.composing = 'false';
   input.dataset.masked = 'true';
   panel.hidden = true;
-  storage(value);
+  text.textContent = '';
+  indicators.textContent = '';
+  canvas.width = canvas.width;
+  if (kind === 'direct') storage(value);
   controls();
 }
 
 function capture() {
-  return view && handle ? {handle, epoch, version: view.version} : null;
+  return view && handle ? {handle, transport, epoch, version: view.version} : null;
 }
 
 function sameConnection(captured) {
   return captured?.handle === handle && captured.epoch === epoch && view !== null;
 }
 
-async function request(method, active, suffix = '', body, tag) {
+function target(kind, active, suffix) {
+  if (kind === 'saved') return '/api/terminals' + (active ? '/' + encodeURIComponent(active) : '') + suffix;
+  return '/api/terminal' + suffix;
+}
+
+async function request(method, kind, active, suffix = '', body, tag) {
   const headers = {};
-  if (active) headers['X-Ts5250-Connection'] = active;
+  if (active && kind === 'direct') headers['X-Ts5250-Connection'] = active;
   if (tag) headers['If-None-Match'] = tag;
   if (body) headers['Content-Type'] = 'application/json';
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 8000);
   try {
-    const response = await fetch(endpoint + suffix, {
-      method, headers, cache: 'no-store', signal: controller.signal,
+    const response = await fetch(target(kind, active, suffix), {
+      method, headers, credentials: 'same-origin', cache: 'no-store', signal: controller.signal,
       body: body && JSON.stringify(body),
     });
     const value = response.status === 304 ? null : await response.json();
@@ -110,6 +132,27 @@ async function request(method, active, suffix = '', body, tag) {
   } finally {
     clearTimeout(timeout);
   }
+}
+
+function focusConnection() {
+  if (handle && !close.hidden) close.focus();
+  else if (!savedForm.hidden) selection.focus();
+  else if (!form.hidden) open.focus();
+}
+
+function accessRevoked(reload = true) {
+  ++accessRevision;
+  remember(null);
+  saved.clear();
+  selection.replaceChildren();
+  savedForm.hidden = true;
+  controls();
+  report(messages.disconnected);
+  void refreshAccess(reload);
+}
+
+function permissionLost(result, kind) {
+  return kind === 'saved' && (result.status === 401 || result.status === 403);
 }
 
 function terminalFocus() {
@@ -129,7 +172,7 @@ function display(snapshot, hostUpdate) {
     case 'closed':
       remember(null);
       report(snapshot.state === 'failed' ? messages.failed : messages.disconnected);
-      open.focus();
+      focusConnection();
       return;
     case 'open':
       if (!snapshot.view) {
@@ -165,11 +208,14 @@ async function refresh() {
   if (polling || busy || !handle || close.disabled) return;
   polling = true;
   const active = handle;
+  const kind = transport;
   const observedRequest = requestNumber;
   try {
-    const result = await request('GET', active, '', undefined, etag);
+    const result = await request('GET', kind, active, '', undefined, etag);
     if (handle !== active || observedRequest !== requestNumber) return;
-    if (result.status === 404) {
+    if (permissionLost(result, kind)) {
+      accessRevoked();
+    } else if (result.status === 404) {
       remember(null);
       report(messages.disconnected);
     } else if (result.ok) {
@@ -185,8 +231,12 @@ async function refresh() {
 
 async function apply(action, captured, exact = false) {
   if (!sameConnection(captured) || (exact && captured.version !== view.version)) return null;
-  const result = await request('POST', captured.handle, '/input', {version: view.version, action});
+  const result = await request('POST', captured.transport, captured.handle, '/input', {version: view.version, action});
   if (handle !== captured.handle || close.disabled) return null;
+  if (permissionLost(result, captured.transport)) {
+    accessRevoked();
+    return null;
+  }
   if (!result.ok || result.value.outcome !== 'accepted' || result.value.aid !== 'none') {
     epoch++;
   }
@@ -198,7 +248,11 @@ async function apply(action, captured, exact = false) {
   if (result.value.next) display(result.value.next, false);
   else epoch++;
   if (result.value.outcome !== 'accepted') {
-    report(result.value.outcome === 'stale' ? messages.stale : messages.refused);
+    const {aid, outcome} = result.value;
+    if (aid === 'unknown') report(messages.aidUnknown);
+    else if (aid === 'flushed') report(messages.aidFlushed);
+    else if (outcome === 'interrupted' && action.type === 'aid') report(messages.aidUnsent);
+    else report(outcome === 'stale' ? messages.stale : messages.refused);
     return null;
   }
   return result.value.next ? capture() : null;
@@ -248,45 +302,65 @@ function type(textValue, captured, exact) {
   void act({type: 'text', text: textValue}, captured, exact);
 }
 
-form.addEventListener('submit', async event => {
-  event.preventDefault();
+async function connect(kind, body) {
   if (connecting || handle) return;
+  const revision = accessRevision;
   connecting = true;
   controls();
   report(messages.connecting);
-  const data = new FormData(form);
   try {
-    const result = await request('POST', null, '', {
-      host: data.get('host').trim(), port: Number(data.get('port')), ccsid: Number(data.get('ccsid')),
-      size: data.get('size'), profile: data.get('profile'),
-    });
+    const result = await request('POST', kind, null, '', body);
+    if (revision !== accessRevision) return;
     if (result.ok) {
-      remember(result.value.handle);
+      remember(result.value.handle, kind);
       void refresh();
+    } else if (permissionLost(result, kind)) {
+      accessRevoked();
     } else {
       report(result.value.error === 'BUSY' ? messages.busy : messages.failed);
     }
   } catch {
-    report(messages.failed);
+    if (revision === accessRevision) report(messages.failed);
   } finally {
     connecting = false;
     controls();
   }
+}
+
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  if (access?.mode !== 'local') return;
+  const data = new FormData(form);
+  void connect('direct', {
+    host: data.get('host').trim(), port: Number(data.get('port')), ccsid: Number(data.get('ccsid')),
+    size: data.get('size'), profile: data.get('profile'),
+  });
 });
+
+savedForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const choice = saved.get(selection.value);
+  if (choice) void connect('saved', choice);
+});
+
+selection.addEventListener('change', controls);
 
 close.addEventListener('click', async () => {
   const active = handle;
+  const kind = transport;
   if (!active || close.disabled) return;
   close.disabled = true;
   epoch++;
   requestNumber++;
   try {
-    const result = await request('DELETE', active);
+    const result = await request('DELETE', kind, active);
     if (handle !== active) return;
     if (result.ok || result.status === 404) {
       remember(null);
       report(messages.disconnected);
-      open.focus();
+      focusConnection();
+    } else if (permissionLost(result, kind)) {
+      accessRevoked();
     } else {
       report(messages.unknown);
     }
@@ -341,7 +415,7 @@ input.addEventListener('keydown', event => {
   if (event.isComposing || input.dataset.composing === 'true' || finishing || event.keyCode === 229) return;
   if (event.ctrlKey && event.key === 'F6') {
     event.preventDefault();
-    (handle ? close : open).focus();
+    focusConnection();
     return;
   }
   if (event.ctrlKey || event.altKey || event.metaKey || !view) return;
@@ -447,15 +521,61 @@ canvas.addEventListener('wheel', event => {
 window.addEventListener('blur', cancelPointer);
 window.addEventListener('resize', paint);
 window.addEventListener('pagehide', () => {
-  if (handle) {
-    void fetch(endpoint, {method: 'DELETE', keepalive: true, headers: {'X-Ts5250-Connection': handle}}).catch(() => {});
-  }
+  if (!handle) return;
+  const headers = transport === 'direct' ? {'X-Ts5250-Connection': handle} : undefined;
+  void fetch(target(transport, handle, ''), {method: 'DELETE', keepalive: true, headers}).catch(() => {});
 });
 
-const existing = storage();
-if (existing) remember(existing);
+async function loadSaved(value, revision) {
+  const local = value.mode === 'local';
+  const scopes = local || value.user?.role === 'administrator' ? ['personal', 'shared'] : ['personal'];
+  try {
+    const responses = await Promise.all(scopes.map(scope => applicationRequest('/api/settings?scope=' + scope)));
+    if (accessRevision !== revision) return;
+    if (responses.some(result => permissionLost(result, 'saved'))) {
+      accessRevoked(false);
+      return;
+    }
+    if (local && responses.every(result => result.status === 404)) return;
+    if (responses.some(result => !result.ok)) throw new Error('settings');
+    for (const [index, scope] of scopes.entries()) {
+      for (const item of responses[index].value.configuration.sessions) {
+        if (item.kind !== 'display') continue;
+        const key = scope + ':' + item.id;
+        saved.set(key, {session: item.id, selection: {scope}});
+        const option = document.createElement('option');
+        option.value = key;
+        option.textContent = scopes.length > 1 ? item.label + (scope === 'shared' ? '（共有）' : '（個人）') : item.label;
+        selection.append(option);
+      }
+    }
+    savedForm.hidden = saved.size === 0;
+    if (!local && saved.size === 0) report(messages.noChoices);
+    if (!local && saved.size && document.activeElement === document.body) selection.focus();
+    controls();
+  } catch {
+    if (accessRevision === revision && !local) report(messages.choicesFailed);
+  }
+}
+
+observeAccess(value => {
+  const revision = ++accessRevision;
+  access = value;
+  remember(null);
+  saved.clear();
+  selection.replaceChildren();
+  savedForm.hidden = true;
+  form.hidden = value.mode !== 'local';
+  report('');
+  if (value.mode === 'local') {
+    const existing = storage();
+    if (existing) remember(existing, 'direct');
+  }
+  controls();
+  if (value.user) void loadSaved(value, revision);
+  void refresh();
+});
 controls();
-void refresh();
 setInterval(refresh, 160);
 setInterval(() => {
   if (!reducedMotion.matches && view?.cells.some(cell => (cell[3] & 4) !== 0)) {

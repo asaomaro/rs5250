@@ -63,7 +63,7 @@ def host_read(peer):
     raise AssertionError('unexpectedly large host reply')
 
 
-def host(listener, events, profile, restored):
+def host(listener, events, profile, restored, saved=False):
     try:
         with listener.accept()[0] as peer:
             peer.settimeout(LIMIT)
@@ -75,7 +75,7 @@ def host(listener, events, profile, restored):
             advertised = cap[53:55] == bytes.fromhex('0fc8')
             assert advertised == (profile == 'enhanced')
             assert cap[53:55] in (bytes(2), bytes.fromhex('0fc8'))
-            assert cap[50] == (0x31 if advertised and restored is None else 0x11), f'unexpected geometry {cap[50]:02x}'
+            assert cap[50] == (0x31 if saved or advertised and restored is None else 0x11), f'unexpected geometry {cap[50]:02x}'
             if advertised and restored is None:
                 host_write(peer, bytes.fromhex('042000'))
             message = ('ENHANCED' if advertised else 'STANDARD').encode('cp037')
@@ -293,6 +293,25 @@ class X11:
         self.key('Tab')  # connect
         self.key('Return')
 
+    def sign_in(self, user, password):
+        self.key('a', 'Control_L')
+        self.enter(user)
+        self.key('Tab')
+        self.enter(password)
+        self.key('Return')
+
+    def open_saved(self, shared):
+        if shared:
+            self.key('Down')
+        self.key('Tab')
+        self.key('Return')
+
+    def log_out(self):
+        self.key('F6', 'Control_L')
+        self.key('Tab', 'Shift_L')
+        self.key('Tab', 'Shift_L')
+        self.key('Return')
+
     def stable_canvas(self):
         # The viewport and canvas share the terminal background. Their fixed padding is 10px.
         background = 0x0b151d
@@ -438,6 +457,26 @@ class WebView2:
         if profile == 'enhanced':
             self.key('ArrowDown', 'ArrowDown', 40)
         self.click_rect('#terminal-open')
+
+    def sign_in(self, user, password):
+        self.click_rect('#account-id')
+        self.key('a', 'KeyA', 65, 2)
+        self.enter(user)
+        self.click_rect('#account-password')
+        self.enter(password)
+        self.click_rect('#account-submit')
+
+    def open_saved(self, shared):
+        if shared:
+            self.evaluate("""(() => {
+              const list = document.getElementById('terminal-selection');
+              list.value = Array.from(list.options).find(option => option.value.startsWith('shared:')).value;
+              list.dispatchEvent(new Event('change'));
+            })()""")
+        self.click_rect('#terminal-open-saved')
+
+    def log_out(self):
+        self.click_rect('#account-logout')
 
     def enter(self, value):
         self.command('Input.insertText', text=value)
@@ -588,7 +627,78 @@ def display_server(binary):
             os.close(write_end)
 
 
-def check(binary, web, profile, display_name, scrollbars):
+SYNTHETIC_PASSWORD = 'testauthoritysample'
+
+
+def configure_accounts(origin, port):
+    def api(method, path, value=None, cookie=None):
+        headers = {'Origin': origin.rstrip('/')}
+        if value is not None:
+            headers['Content-Type'] = 'application/json'
+        if cookie:
+            headers['Cookie'] = cookie
+        payload = json.dumps(value).encode('ascii') if value is not None else None
+        request = urllib.request.Request(origin + 'api/' + path, data=payload, headers=headers, method=method)
+        with urllib.request.urlopen(request, timeout=LIMIT) as response:
+            return json.load(response), response.headers.get('Set-Cookie', '').split(';')[0]
+
+    _, administrator = api('POST', 'access/sessions', {'id': 'testadmin', 'password': SYNTHETIC_PASSWORD})
+    api('POST', 'accounts', {'id': 'testuser', 'password': SYNTHETIC_PASSWORD, 'role': 'user'}, administrator)
+    for scope, label in [('personal', 'private'), ('shared', 'shared'), ('personal&owner=testuser', 'own')]:
+        route = 'settings?scope=' + scope
+        current, _ = api('GET', route, cookie=administrator)
+        configuration = {
+            'systems': [{'id': 'fixture', 'label': label, 'endpoint': {
+                'host': '127.0.0.1', 'port': port, 'security': 'plaintext',
+            }}],
+            'sessions': [{'id': 'fixture', 'label': label, 'system': 'fixture', 'kind': 'display', 'ccsid': 37}],
+        }
+        api('PUT', route, {'configuration': configuration, 'version': current['version']}, administrator)
+
+
+def ui_role(child, events, role, choices):
+    def check():
+        while not events.empty():
+            item = events.get_nowait()
+            if item.get('event') == 'authority-ui' and item.get('role') == role:
+                assert item.get('choices') == choices
+                return True
+        assert child.poll() is None
+        return False
+    eventually(check)
+
+
+def enter_and_read(browser, events, profile, windows):
+    event(events, 'screen')
+    eventually(lambda: browser.screen_ready(profile.upper()))
+    assert browser.masked(), 'a non-display field was exposed'
+    if windows:
+        browser.composition_mask()
+    browser.enter('Q')
+    if windows:
+        browser.key('Enter', 'Enter', 13)
+    else:
+        browser.key('Return')
+
+
+def verify_accounts(browser, child, origin, port, host_events, desktop_events, windows):
+    configure_accounts(origin, port)
+    ui_role(child, desktop_events, 'guest', 0)
+    for role, username, shared, choices in [
+        ('administrator', 'testadmin', True, 2),
+        ('user', 'testuser', False, 1),
+    ]:
+        browser.sign_in(username, SYNTHETIC_PASSWORD)
+        ui_role(child, desktop_events, role, choices)
+        browser.open_saved(shared)
+        enter_and_read(browser, host_events, 'standard', windows)
+        event(host_events, 'reply')
+        browser.log_out()
+        event(host_events, 'closed')
+        ui_role(child, desktop_events, 'guest', 0)
+
+
+def check(binary, web, profile, display_name, scrollbars, account_binary=None):
     env = {key: value for key, value in os.environ.items() if
            not any(word in key.upper() for word in ('TS5250_STATE_KEY', 'AS400', 'PUB400', 'SECRET'))}
     windows = sys.platform == 'win32'
@@ -607,14 +717,26 @@ def check(binary, web, profile, display_name, scrollbars):
             env['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'] = (
                 f'--remote-debugging-port={debug_port} --remote-debugging-address=127.0.0.1')
             env['WEBVIEW2_USER_DATA_FOLDER'] = str(Path(temp) / 'browser')
+        startup = []
+        if account_binary:
+            state = str(Path(temp) / 'state')
+            bootstrap = subprocess.run(
+                [str(account_binary), 'account-init', '--state-dir', state, '--user', 'testadmin'],
+                input=(SYNTHETIC_PASSWORD + '\n').encode('ascii'), capture_output=True, env=env, timeout=LIMIT,
+            )
+            assert bootstrap.returncode == 0 and not bootstrap.stdout
+            startup = ['--accounts', '--state-dir', state]
         with socket.socket() as listener:
             listener.bind(('127.0.0.1', 0))
             listener.listen(1)
             listener.settimeout(3 * LIMIT)
             host_events = queue.Queue()
             restored = threading.Event() if scrollbars else None
-            threading.Thread(target=host, args=(listener, host_events, profile, restored), daemon=True).start()
-            with subprocess.Popen([str(binary), '--web-root', str(web), '--smoke-test'],
+            def host_cases():
+                for _ in range(2 if account_binary else 1):
+                    host(listener, host_events, profile, restored, bool(account_binary))
+            threading.Thread(target=host_cases, daemon=True).start()
+            with subprocess.Popen([str(binary), '--web-root', str(web), '--smoke-test', *startup],
                                   stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                   text=True, encoding='utf-8', env=env) as child:
                 browser = None
@@ -623,17 +745,14 @@ def check(binary, web, profile, display_name, scrollbars):
                     threading.Thread(target=consume, args=(child.stdout, desktop_events), daemon=True).start()
                     origin = wait_desktop(child, desktop_events)
                     browser = WebView2(debug_port, origin) if windows else X11(display_name, child.pid)
+                    if account_binary:
+                        verify_accounts(browser, child, origin, listener.getsockname()[1], host_events, desktop_events, windows)
+                        return {'profile': profile, 'engine': 'webview2' if windows else 'webkitgtk',
+                                'node_tools_removed_from_path': True, 'host_query': True, 'keyboard_read': True,
+                                'masked': True, 'account_roles': True, 'active_logout': True,
+                                'composition_mask': windows, 'user_owned_session': True}
                     browser.open(listener.getsockname()[1], profile, profile == 'enhanced' and not scrollbars)
-                    event(host_events, 'screen')
-                    eventually(lambda: browser.screen_ready(profile.upper()))
-                    assert browser.masked(), 'a non-display field was exposed'
-                    if windows:
-                        browser.composition_mask()
-                    browser.enter('Q')
-                    if windows:
-                        browser.key('Enter', 'Enter', 13)
-                    else:
-                        browser.key('Return')
+                    enter_and_read(browser, host_events, profile, windows)
                     if profile == 'enhanced':
                         event(host_events, 'pointer')
                         try:
@@ -669,7 +788,7 @@ def check(binary, web, profile, display_name, scrollbars):
                             'node_tools_removed_from_path': True, 'host_query': True, 'keyboard_read': True, 'masked': True,
                             'pointer_aid': profile == 'enhanced', 'extended_draw': profile == 'enhanced',
                             'composition_mask': windows, 'disconnect': True, 'scrollbars': scrollbars,
-                            'dds_over_bar': profile == 'enhanced'}
+                            'dds_over_bar': profile == 'enhanced', 'account_roles': bool(account_binary)}
                 finally:
                     if browser is not None:
                         browser.close()
@@ -683,15 +802,19 @@ def main():
     parser.add_argument('--profile', choices=('standard', 'enhanced', 'both'), default='both')
     parser.add_argument('--scrollbars', action='store_true', help='exercise the enhanced 80-column pointer and scrollbar path')
     parser.add_argument('--xvfb', default=shutil.which('Xvfb'))
+    parser.add_argument('--account-server', type=Path, help='exercise native account sign-in and saved connection selection')
     args = parser.parse_args()
     if sys.platform.startswith('linux') and not args.xvfb:
         parser.error('specify Xvfb with --xvfb')
-    options = ('enhanced',) if args.scrollbars else (
+    if args.account_server and args.scrollbars:
+        parser.error('the account probe uses the standard saved profile')
+    options = ('standard',) if args.account_server else ('enhanced',) if args.scrollbars else (
         ('standard', 'enhanced') if args.profile == 'both' else (args.profile,))
     with display_server(args.xvfb) as display_name:
         for profile in options:
             for _ in range(2):
-                result = check(args.binary.resolve(), args.web_root.resolve(), profile, display_name, args.scrollbars)
+                result = check(args.binary.resolve(), args.web_root.resolve(), profile, display_name, args.scrollbars,
+                               args.account_server.resolve() if args.account_server else None)
                 print(json.dumps(result), flush=True)
 
 

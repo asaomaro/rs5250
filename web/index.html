@@ -26,7 +26,21 @@
       <h1 id="foundation-heading">5250端末</h1>
       <p id="foundation-status" role="status" aria-live="polite">サーバーの状態を確認しています</p>
       <p id="foundation-note">接続先を入力して5250端末を開きます</p>
-      <form id="terminal-connect">
+      <form id="account-signin" class="connection-form" aria-label="サインイン" autocomplete="off" hidden>
+        <label for="account-id">利用者ID
+          <input id="account-id" name="id" required maxlength="64" spellcheck="false" autocapitalize="off">
+        </label>
+        <label for="account-password">パスワード
+          <input id="account-password" name="password" type="password" required maxlength="1024" autocomplete="off">
+        </label>
+        <button id="account-submit" type="submit">サインイン</button>
+      </form>
+      <div id="account-member" hidden>
+        <span id="account-identity"></span>
+        <button id="account-logout" type="button">ログアウト</button>
+      </div>
+      <p id="account-status" role="status" aria-live="polite" hidden></p>
+      <form id="terminal-connect" class="connection-form" hidden>
         <label for="terminal-host">ホスト
           <input id="terminal-host" name="host" required maxlength="253" autocomplete="off" spellcheck="false">
         </label>
@@ -43,8 +57,14 @@
           <select id="terminal-profile" name="profile"><option value="standard">標準</option><option value="enhanced">拡張</option></select>
         </label>
         <button id="terminal-open" type="submit" disabled>接続</button>
-        <button id="terminal-close" type="button" hidden>切断</button>
       </form>
+      <form id="terminal-saved" class="connection-form" hidden>
+        <label for="terminal-selection">保存した接続先
+          <select id="terminal-selection" required></select>
+        </label>
+        <button id="terminal-open-saved" type="submit" disabled>接続</button>
+      </form>
+      <button id="terminal-close" type="button" hidden>切断</button>
       <p id="terminal-status" role="status" aria-live="polite"></p>
     </section>
     <section id="terminal-view" aria-label="5250端末画面" hidden>

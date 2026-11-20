@@ -63,12 +63,36 @@ fn show_status(window: &tauri::WebviewWindow, message: &str, smoke: bool) {
 const DOM_PROBE: &str = r#"(() => {
   if(!document.getElementById('foundation')) return;
   let attempts=0;
+  const observeAccess=() => {
+    let previous='';
+    setInterval(() => {
+      const root=document.getElementById('foundation');
+      const role=root.dataset.role;
+      if(!['guest','administrator','user'].includes(role) || role===previous) return;
+      const visible=id => {
+        const element=document.getElementById(id);
+        return element && !element.hidden && element.getBoundingClientRect().height>0;
+      };
+      const choices=document.getElementById('terminal-selection');
+      const password=document.getElementById('account-password');
+      if(visible('terminal-connect') || password.value || localStorage.length || sessionStorage.length) return;
+      if(role==='guest' && (!visible('account-signin') || visible('account-member') || visible('terminal-saved') ||
+        visible('terminal-view') || document.getElementById('terminal-text').textContent)) return;
+      if(role!=='guest' && (visible('account-signin') || !visible('account-member') || !visible('terminal-saved'))) return;
+      if(role==='user' && Array.from(choices.options).some(option=>option.value.startsWith('shared:'))) return;
+      previous=role;
+      document.title='TS5250_PROBE:'+JSON.stringify({event:'authority-ui',role,choices:choices.options.length,origin:location.origin});
+    },50);
+  };
   const probe=async () => {
     const root=document.getElementById('foundation');
     const status=document.getElementById('foundation-status');
     const notice=document.getElementById('foundation-note');
     const open=document.getElementById('terminal-open');
-    if(root && root.dataset.ready==='true' && status && notice && open && !open.disabled &&
+    const signin=document.getElementById('account-signin');
+    const ready=root?.dataset.access==='local' && open && !open.disabled ||
+      root?.dataset.access==='accounts' && signin && !signin.hidden;
+    if(root && root.dataset.ready==='true' && status && notice && ready &&
        status.getBoundingClientRect().height>0 && notice.getBoundingClientRect().height>0 &&
        status.textContent.trim() && notice.textContent.trim()) {
       const controller=new AbortController();
@@ -79,6 +103,7 @@ const DOM_PROBE: &str = r#"(() => {
         if(!response.ok || !health || typeof health!=='object' || Array.isArray(health) ||
            Object.keys(health).length!==1 || health.status!=='ok') throw new Error('health');
         document.title='TS5250_PROBE:'+JSON.stringify({event:'webview-ready',foundation:true,health:true,noticeVisible:true,terminalAvailable:true,origin:location.origin});
+        if(root.dataset.access==='accounts') observeAccess();
         return;
       } catch {} finally {clearTimeout(timeout);}
     }
@@ -253,6 +278,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                                     println!("{}",serde_json::json!({"event":"webview-ready","foundation":true,"health":true,"noticeVisible":true,"terminalAvailable":true}));
                                     let _=window.set_title("ts5250");
                                     if close_on_ready { let _=window.close(); }
+                                } else if event==Some("authority-ui")
+                                    && matches!(value["role"].as_str(), Some("guest"|"administrator"|"user"))
+                                    && value["choices"].as_u64().is_some_and(|count| count<=2048)
+                                    && expected.as_ref().is_some_and(|url| value["origin"]==url.origin().ascii_serialization()) {
+                                    println!("{}",serde_json::json!({"event":"authority-ui","role":value["role"],"choices":value["choices"]}));
                                 } else if matches!(event,Some("status-visible"|"webview-timeout")) {
                                     println!("{}",serde_json::json!({"event":event.unwrap()}));
                                 }
