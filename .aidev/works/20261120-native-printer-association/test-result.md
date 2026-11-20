@@ -226,3 +226,81 @@ $ /usr/bin/python3 scripts/scs-html-native.py --fixture-binary target/debug/exam
 {"ok":true,"cases":[{"ok":true,"kind":"main","steps":28,"fontCandidates":7},{"ok":true,"kind":"raw-paint","steps":22,"fontCandidates":7},{"ok":true,"kind":"width-mismatch","steps":13,"fontCandidates":7},{"ok":true,"kind":"reading-width","steps":22,"fontCandidates":7}]}
 smoke: pass (exit 0, 18 本)
 ```
+
+## 正式試験第4回（`71e0e41`）
+
+WebViewの認可処理と変更した操作試験を対象に再検証した。Node.jsなしの環境でLinux WebKitGTKとWindows WebView2を各2回起動し、関連帳票の表示、端末に戻って入力、実ワイヤ、ログアウト時の消去と両回線の解放を確認した。
+
+Windowsではプレビューを開いたまま同じ合成利用者に別のCookieを発行した。プレビュー・取得先が消えて端末表示と入力フォーカスが残り、元のCookieに戻して帳票を開いてからログアウトすると両回線が終わった。
+
+実WebView 4件合格、失敗0件。サーバーとネイティブプロトコルに差分はなく、第3回の回帰結果を参照する。
+
+### 第4回の起動確認（smoke）
+
+```text
+$ LIBGL_ALWAYS_SOFTWARE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 aidev smoke
+smoke: 20261120-native-printer-association
+$ python3 scripts/native-smoke.py
+{"scenario": "standalone", "no_node_path": true, "http_contracts": true, "settings_opened": true}
+{"scenario": "signal-exit", "native_gui": true, "no_node_path": true, "settings_opened": true}
+{"scenario": "window-close", "native_gui": true, "no_node_path": true, "settings_opened": true}
+{"scenario": "early-exit", "native_gui": true, "no_node_path": true, "settings_opened": false}
+{"scenario": "missing-assets", "native_gui": true, "no_node_path": true, "settings_opened": false}
+$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/native-authority-smoke.py
+{"accounts": true, "cookie_revocation": true, "bearer_restart_and_revocation": true, "settings_restart_and_conflict": true, "node_tools_removed_from_path": true}
+$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/native-multiprotocol-live.py --self-check
+{"anonymous_prompt_classifier": true, "network_used": false}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/pcml_native
+{"prepared":true,"arguments":2,"frame_bytes":71,"network":false}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_program_probe --self-check
+{"network":false,"ok":true,"pcml_programs":3,"scenario":"self_check","version":1}$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_program_live.py
+..................................
+----------------------------------------------------------------------
+Ran 34 tests in 1.639s
+
+OK
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_database_probe --self-check
+{"network":false,"ok":true,"scenario":"self_check","scenarios":["read_only","lob","transaction","cancel"],"version":1}$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_database_live.py
+...........
+----------------------------------------------------------------------
+Ran 11 tests in 0.057s
+
+OK
+$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_database_probe.py target/debug/examples/hostserver_database_probe
+{"read_only_cases": 2, "lob_cases": 2, "transaction_cases": 9, "cancel_cases": 2, "passed": 15, "nodefree_child": true}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/display_session_probe --self-check
+{"version":1,"ok":true,"network":false}
+$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_tn5250_session_live.py
+....
+----------------------------------------------------------------------
+Ran 4 tests in 0.002s
+
+OK
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/tn3270_session_probe --self-check
+{"ok":true,"scenario":"self_check","basic_tcp":true,"extended_tls":true,"query_reply":true,"edit_and_aid":true,"local_close":true}
+$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_tn3270_probe.py target/debug/examples/tn3270_session_probe
+.......
+----------------------------------------------------------------------
+Ran 7 tests in 0.281s
+
+OK
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/vt_session_probe --self-check
+{"local_close":true,"ok":true,"ordered_reply":true,"replay":true,"scenario":"self_check","tcp":true,"trace":true,"user_input":true}
+$ /usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_vt_probe.py target/debug/examples/vt_session_probe
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 0.524s
+
+OK
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/printer_session_probe --self-check
+{"version":1,"ok":true,"loopback":true,"report":true,"reply_flushed":true,"closed":true}
+$ /usr/bin/env PATH=/no-node-runtime target/debug/examples/replay_session_probe --self-check
+{"version":1,"ok":true,"display":true,"printer":true,"trace":true}
+$ /usr/bin/python3 scripts/scs-html-native.py --fixture-binary target/debug/examples/scs_html_fixture
+/workspaces/ts5250-rust/scripts/scs-html-native.py:234: DeprecationWarning: WebKit2.WebView.run_javascript is deprecated
+  self.view.run_javascript(script, None, completed, None)
+/workspaces/ts5250-rust/scripts/scs-html-native.py:227: DeprecationWarning: WebKit2.WebView.run_javascript_finish is deprecated
+  response = json.loads(view.run_javascript_finish(task).get_js_value().to_string())
+{"ok":true,"cases":[{"ok":true,"kind":"main","steps":28,"fontCandidates":7},{"ok":true,"kind":"raw-paint","steps":22,"fontCandidates":7},{"ok":true,"kind":"width-mismatch","steps":13,"fontCandidates":7},{"ok":true,"kind":"reading-width","steps":22,"fontCandidates":7}]}
+smoke: pass (exit 0, 18 本)
+```

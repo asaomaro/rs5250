@@ -44,7 +44,7 @@
       }
     ]
   },
-  "final_retest": {
+  "round3": {
     "implementation": "99e9a46",
     "fixture": "b9a5996",
     "runs": {
@@ -82,6 +82,54 @@
           "preview_switch_and_input_focus": true,
           "logout_releases_both": true,
           "delayed_input_blocks_switch": true
+        }
+      ]
+    }
+  },
+  "final_retest": {
+    "revision": "71e0e41",
+    "replacement_grant_scenario_executed_on": [
+      "windows"
+    ],
+    "runs": {
+      "linux": [
+        {
+          "engine": "webkitgtk",
+          "node_tools_removed_from_path": true,
+          "associated_printer_wire": true,
+          "preview_switch_and_input_focus": true,
+          "logout_releases_both": true,
+          "delayed_input_blocks_switch": false,
+          "replacement_grant_preserves_display": false
+        },
+        {
+          "engine": "webkitgtk",
+          "node_tools_removed_from_path": true,
+          "associated_printer_wire": true,
+          "preview_switch_and_input_focus": true,
+          "logout_releases_both": true,
+          "delayed_input_blocks_switch": false,
+          "replacement_grant_preserves_display": false
+        }
+      ],
+      "windows": [
+        {
+          "engine": "webview2",
+          "node_tools_removed_from_path": true,
+          "associated_printer_wire": true,
+          "preview_switch_and_input_focus": true,
+          "logout_releases_both": true,
+          "delayed_input_blocks_switch": true,
+          "replacement_grant_preserves_display": true
+        },
+        {
+          "engine": "webview2",
+          "node_tools_removed_from_path": true,
+          "associated_printer_wire": true,
+          "preview_switch_and_input_focus": true,
+          "logout_releases_both": true,
+          "delayed_input_blocks_switch": true,
+          "replacement_grant_preserves_display": true
         }
       ]
     }

@@ -222,6 +222,7 @@ subtaskへ分割しない。外枠・契約・各プロトコルは独立して�
 - [ ] T13: GUI非依存のRustサーバーと全提供形態をnative APIで接続し、認可・秘密・MCP等を検証する
       対象: 新規Rust server、参照: 移行元 `packages/server` / `packages/cli` / `packages/terminal` / `vscode-extension` / `crates/hllapi`（research F3/F4）
       進捗: `20261120-native-application-authority` でアカウント認証、ローカルHTTPの信頼境界、設定の保存範囲・競合、TN5250の所有・失効、認証付きWebViewを実装した。正式試験は延べ4,370件、Linux起動確認17本、両OSで認証付き各2反復と既存ローカル標準・拡張各2反復。続く `20261120-native-multiprotocol-webview` でTN3270とVTを同じ所有・枠・失効の経路からWebViewへ結んだ。正式試験は延べ4,416件、Linux起動確認18本。両OSで管理者・一般利用者のWebViewを各2反復、匿名実機を各プロトコル2反復確認した。`20261120-native-printer-application` で手動プリンターの保存設定、接続と帳票の所有、SCSプレビュー、HPTのファイル取得、認可付きの出力判断を実装した。子タスク6件中5件が完了し、Linuxの印刷取消・両OSのファイル保存を実測済み。Windowsの印刷取消は通常デスクトップでの検証待ち。後続はプリンターの自動出力・表示との関連付け、ホストサービス、CLI・MCP・VS Code・HLLAPIの製品接続。
+      関連付けは `20261120-native-printer-association` の8タスクを完了し、`583a697`〜`71e0e41` の実装を正式レビューした。両OSの実WebViewで帳票・入力復帰・ログアウト、Windowsで別Grantへ切り替えた際の帳票消去と主表示の維持を確認。専用プリンターでの実機確認はT10-8。
       依存: T7, T10, T11, T12
       AC: AC3, AC5, AC7, AC8, AC10
 - [ ] T14: OS/CPU別配布・ランタイム・新規インストール・新製品データ保全を検証し、配布の受け入れ結果を記録する
