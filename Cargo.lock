@@ -4449,6 +4449,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "ts5250-hostserver",
+ "ts5250-scs",
  "ts5250-tn3270",
  "ts5250-tn5250",
  "ts5250-vt",

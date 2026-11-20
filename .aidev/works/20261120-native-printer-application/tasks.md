@@ -18,7 +18,7 @@
       対象: `crates/tn5250/src/printer/client.rs` の `PrinterSession::submit_decision`、`Worker::reply`、`crates/tn5250/tests/printer_session.rs` / 根拠: research A1、A6
       依存: なし
       AC: AC3, AC4
-- [ ] T2: プリンターの設定型、装置名、HPT、確認の上限、TLSを保存と接続計画に結ぶ。既存設定CASと共有向け信頼領域を検証する。
+- [x] T2: プリンターの設定型、装置名、HPT、確認の上限、TLSを保存と接続計画に結ぶ。既存設定CASと共有向け信頼領域を検証する。
       対象: `crates/server/src/settings/{model,store}.rs` の `Session` と `crates/server/src/application/settings.rs` の `SettingsApi::prepare` / 根拠: research A2、A3
       依存: なし
       AC: AC1, AC3, AC4, AC6
@@ -40,3 +40,5 @@
       AC: AC1, AC2, AC3, AC4, AC5, AC6
 
 T1の検証はLinux 664件、Windows 664件合格、Linux Clippy合格。許可拒否後に応答を送らず、後続の有効な判断で保留を解けることを実TCPで確認した。独立の有界duplexで部分送信、停止・期限と対向EOFを照合した。停止確認の除去と許可の早期解放はどちらも回帰試験が検出した。
+
+T2の検証はLinux 79件、Windows 77件合格、Linux Clippy合格。保存設定の版、入力の形と保存先、型別オプション、ネイティブ装置名、TLS信頼の有無、受信・確認モードの上限を確認した。

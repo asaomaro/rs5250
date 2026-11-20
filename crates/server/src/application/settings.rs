@@ -3,7 +3,7 @@ use crate::{
     authority::Principal,
     settings::{
         Actor, Configuration, CredentialInput, DisplaySpec, Endpoint, Identifier, PlainSecret,
-        PrinterPolicy, Scope, Security, SettingsStore,
+        PrinterPolicy, Scope, Security, SessionKind, SettingsStore,
     },
     terminal::ConnectPlan,
 };
@@ -25,6 +25,7 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore, oneshot};
 use ts5250_tn3270::client as tn3270;
 use ts5250_tn5250::{
     datastream::DisplayConfig,
+    printer::{client::PrinterOutputPolicy, connection::PrinterOptions},
     session::{
         config::DisplayOptions,
         transport::{ConnectTimeouts, TlsTrust, TransportConfig, TransportSecurity},
@@ -170,8 +171,17 @@ impl SettingsApi {
             Some(DisplaySpec::Vt(options)) => {
                 Ok(ConnectPlan::Vt(self.prepare_vt(endpoint)?, options))
             }
-            None => Err(Readiness::Printer),
+            None => Err(Readiness::WrongKind),
         }
+    }
+
+    fn prepare_printer(
+        &self,
+        endpoint: &Endpoint,
+        spec: Option<(PrinterOptions, PrinterOutputPolicy)>,
+    ) -> Result<(TransportConfig, PrinterOptions, PrinterOutputPolicy), Readiness> {
+        let (options, policy) = spec.ok_or(Readiness::WrongKind)?;
+        Ok((self.prepare(endpoint)?, options, policy))
     }
 
     fn trust_for(&self, endpoint: &Endpoint) -> Result<Option<&HostTrust>, Readiness> {
@@ -296,7 +306,7 @@ pub(super) async fn resolve_display(
         let plan = owner
             .prepare_display(&system.endpoint, spec)
             .map_err(|readiness| match readiness {
-                Readiness::TrustRequired | Readiness::Printer => ApiError::Conflict,
+                Readiness::TrustRequired | Readiness::WrongKind => ApiError::Conflict,
                 _ => ApiError::BadRequest,
             })?;
         Ok((session.label.clone(), plan))
@@ -378,7 +388,7 @@ enum Readiness {
     Ready,
     TrustRequired,
     Unusable,
-    Printer,
+    WrongKind,
 }
 
 async fn session(
@@ -394,11 +404,15 @@ async fn session(
         let (session, system) = store
             .resolve_session(actor, &scope, &id)
             .map_err(super::Error::from)?;
-        let spec = session.display_spec().map_err(super::Error::from)?;
-        let readiness = owner
-            .prepare_display(&system.endpoint, spec)
-            .err()
-            .unwrap_or(Readiness::Ready);
+        let readiness = if session.kind == SessionKind::Printer {
+            let spec = session.printer_spec().map_err(super::Error::from)?;
+            owner.prepare_printer(&system.endpoint, spec).map(|_| ())
+        } else {
+            let spec = session.display_spec().map_err(super::Error::from)?;
+            owner.prepare_display(&system.endpoint, spec).map(|_| ())
+        }
+        .err()
+        .unwrap_or(Readiness::Ready);
         Ok(json(
             StatusCode::OK,
             serde_json::json!({ "session": session, "readiness": readiness }),

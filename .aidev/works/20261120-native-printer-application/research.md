@@ -19,6 +19,8 @@
 
 - F9。独立したGTK WebKit2で、同一オリジンのサンドボックス付きプレビューに印刷を要求すると、エンジンの印刷シグナルに到達することを2回観測した。シグナル側で中断したため、実ダイアログと物理出力は未測定。Tauriの実WebViewとWebView2での確認は検証工程で行う。
 
+- F10。ACSの `NVT5250` のHPT用の申告表はモデル用の `IBMMFRTYPMDL` を持つ。保存値は `*HP4` のような識別子に絞り、ネイティブ申告が落とすラベル接尾辞を受け付けない。対応モデルはホストで決まる。 [IBMのHPTモデル識別子一覧](https://www.ibm.com/support/pages/printer-model-settings-host-print-transform-hpt)
+
 ## 影響範囲と実装アンカー
 
 - A1。 `crates/tn5250/src/printer/client.rs::PrinterSession::{submit_decision,next_job,close}` と `Worker::reply` は保留の認可と送達の起点。

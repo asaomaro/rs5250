@@ -15,7 +15,8 @@ ring = "=0.17.14"
 subtle = "=2.6.1"
 zeroize = "1"
 ctrlc.workspace = true
-ts5250-tn5250 = { path = "../tn5250", features = ["client"] }
+ts5250-tn5250 = { path = "../tn5250", features = ["client", "printer"] }
+ts5250-scs = { path = "../scs" }
 ts5250-tn3270 = { path = "../tn3270", features = ["client"] }
 ts5250-vt = { path = "../vt", features = ["client"] }
 tempfile = "=3.27.0"

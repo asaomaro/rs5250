@@ -699,7 +699,7 @@ fn settings_versions_are_scoped_and_across_restart_old_edits_conflict() {
     assert_eq!(selection["session"]["system"], "terminal-system");
     assert_eq!(
         read_settings(&server, "/api/settings/sessions/printer", &owner)["readiness"],
-        "printer"
+        "ready"
     );
     let not_found = account_request(
         &server,
@@ -764,6 +764,14 @@ fn shared_trust_is_authorized_and_secret_projections_are_presence_only() {
     let selection = "/api/settings/sessions/display?scope=shared";
     assert_eq!(
         read_settings(&server, selection, &admin)["readiness"],
+        "trust_required"
+    );
+    assert_eq!(
+        read_settings(
+            &server,
+            "/api/settings/sessions/printer?scope=shared",
+            &admin
+        )["readiness"],
         "trust_required"
     );
     let credential = "/api/settings/credentials/terminal-system";
@@ -881,7 +889,7 @@ fn local_settings_and_explicit_der_trust_share_the_native_startup_path() {
         ),
         200,
     );
-    for id in ["display", "mainframe", "shell"] {
+    for id in ["display", "printer", "mainframe", "shell"] {
         let path = format!("/api/settings/sessions/{id}?scope=shared");
         assert_eq!(read_settings(&server, &path, &[])["readiness"], "ready");
     }
@@ -977,6 +985,76 @@ fn saved_protocol_options_are_versioned_and_validated_before_publication() {
             "trust_required"
         );
     }
+}
+
+#[test]
+fn saved_printer_options_are_scoped_validated_and_committed_as_one_snapshot() {
+    let web = dist();
+    let data = tempfile::tempdir().unwrap();
+    let server = RunningServer::start_with_access(
+        &ServerOptions {
+            web_root: web.path().into(),
+            port: 0,
+            state_dir: Some(data.path().join("state")),
+        },
+        Authentication::Local,
+        None,
+        &AtomicBool::new(false),
+    )
+    .unwrap();
+    let path = "/api/settings";
+    let version = read_settings(&server, path, &[])["version"].clone();
+    let mut fixture = settings_fixture("plaintext");
+    for (session, options) in [
+        (0, json!({})),
+        (1, json!([])),
+        (1, json!("confirm")),
+        (1, json!({"output_mode":"automatic"})),
+        (1, json!({"transform_to":"*HP4_suffix"})),
+        (1, json!({"transform_to":"*"})),
+        (1, json!({"transform_to":"../synthetic"})),
+        (1, json!({"auto_pdf_directory":"synthetic-directory"})),
+        (1, json!({"printer_queue":"synthetic-queue"})),
+        (1, json!({"password":"synthetic-invalid-settings-field"})),
+    ] {
+        let mut invalid = fixture.clone();
+        invalid["sessions"][session]["printer_options"] = options;
+        let rejected = save_settings(&server, path, &[], &version, invalid);
+        assert_eq!(account_json(&rejected, 400)["code"], "INVALID_REQUEST");
+        assert_eq!(read_settings(&server, path, &[])["version"], version);
+    }
+    let mut invalid = fixture.clone();
+    invalid["sessions"][1]["ccsid"] = json!(65535);
+    account_json(&save_settings(&server, path, &[], &version, invalid), 400);
+    let mut invalid = fixture.clone();
+    invalid["sessions"][1]["device"] = json!("PR==");
+    account_json(&save_settings(&server, path, &[], &version, invalid), 400);
+    assert_eq!(read_settings(&server, path, &[])["version"], version);
+    fixture["sessions"][1]["device"] = json!("PRINT1");
+    fixture["sessions"][1]["ccsid"] = json!(939);
+    let printer_options = json!({"output_mode":"confirm","transform_to":"*HP4"});
+    fixture["sessions"][1]["printer_options"] = printer_options.clone();
+    account_json(
+        &save_settings(&server, path, &[], &version, fixture.clone()),
+        200,
+    );
+    account_json(&save_settings(&server, path, &[], &version, fixture), 409);
+    let saved = read_settings(&server, "/api/settings/sessions/printer", &[]);
+    assert_eq!(saved["readiness"], "ready");
+    assert_eq!(saved["session"]["printer_options"], printer_options);
+    assert_eq!(saved["session"]["ccsid"], 939);
+    assert_eq!(saved["session"]["device"], "PRINT1");
+    account_json(
+        &account_request(
+            &server,
+            "GET",
+            "/api/settings/sessions/printer?scope=shared",
+            false,
+            &[],
+            None,
+        ),
+        404,
+    );
 }
 
 #[test]

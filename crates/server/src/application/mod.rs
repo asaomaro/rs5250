@@ -190,6 +190,7 @@ impl From<Error> for ApiError {
                 | SettingsError::InvalidPort
                 | SettingsError::InvalidDevicePattern
                 | SettingsError::InvalidDisplayOptions
+                | SettingsError::InvalidPrinterOptions
                 | SettingsError::InvalidLabel
                 | SettingsError::MissingSystem
                 | SettingsError::InvalidTrustedSetting

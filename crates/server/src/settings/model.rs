@@ -1,4 +1,4 @@
-use super::SettingsError;
+use super::{SavedPrinterOptions, SettingsError};
 use serde::{Deserialize, Deserializer, Serialize};
 use std::{collections::BTreeSet, net::Ipv6Addr, num::NonZeroU16};
 use ts5250_tn3270::{
@@ -240,6 +240,12 @@ pub struct Session {
         deserialize_with = "super::accounts::deserialize_optional_object"
     )]
     pub display_options: Option<SavedDisplayOptions>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "super::accounts::deserialize_optional_object"
+    )]
+    pub printer_options: Option<SavedPrinterOptions>,
 }
 
 impl Session {
@@ -357,6 +363,7 @@ impl Configuration {
                 return Err(SettingsError::DuplicateIdentifier);
             }
             session.display_spec()?;
+            session.printer_spec()?;
         }
         Ok(())
     }

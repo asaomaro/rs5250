@@ -564,6 +564,7 @@ mod tests {
                 system: id("system"),
                 kind: SessionKind::Display,
                 display_options: None,
+                printer_options: None,
                 ccsid: None,
                 device: None,
             }],

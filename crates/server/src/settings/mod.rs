@@ -3,6 +3,7 @@ mod access;
 pub(crate) mod accounts;
 mod disk;
 mod model;
+mod printer;
 mod secret;
 mod shared;
 mod state;
@@ -18,6 +19,7 @@ pub use model::{
     Configuration, DevicePattern, DisplayHost, Endpoint, Identifier, Label, SavedDisplayOptions,
     Security, Session, SessionKind, System, VtEncoding,
 };
+pub use printer::{PrinterOutputMode, SavedPrinterOptions};
 pub use secret::{CredentialInput, PlainSecret, SecretKey};
 pub use shared::PrinterPolicy;
 pub use state::{Appearance, MacroPayload, MacroSummary, Theme};
@@ -35,6 +37,7 @@ pub enum SettingsError {
     InvalidPort,
     InvalidDevicePattern,
     InvalidDisplayOptions,
+    InvalidPrinterOptions,
     DuplicateIdentifier,
     MissingSystem,
     SettingsNotFound,
@@ -65,6 +68,7 @@ impl SettingsError {
             Self::InvalidPort => "invalid_port",
             Self::InvalidDevicePattern => "invalid_device_pattern",
             Self::InvalidDisplayOptions => "invalid_display_options",
+            Self::InvalidPrinterOptions => "invalid_printer_options",
             Self::DuplicateIdentifier => "duplicate_identifier",
             Self::MissingSystem => "missing_system",
             Self::SettingsNotFound => "settings_not_found",
