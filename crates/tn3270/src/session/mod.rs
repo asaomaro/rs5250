@@ -70,8 +70,16 @@ pub struct View {
 #[derive(Eq, PartialEq)]
 pub enum SessionEvent {
     Send(WireBytes),
+    DeferredFunction {
+        data: WireBytes,
+        function: FunctionKey,
+        expires_at: Instant,
+    },
     Screen(View),
-    Nvt { data: WireBytes, reset: bool },
+    Nvt {
+        data: WireBytes,
+        reset: bool,
+    },
     Greeting(u8),
     Alarm,
     FunctionKeyExpired(FunctionKey),
@@ -82,6 +90,11 @@ impl fmt::Debug for SessionEvent {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Send(frame) => formatter.debug_tuple("Send").field(frame).finish(),
+            Self::DeferredFunction { data, function, .. } => formatter
+                .debug_struct("DeferredFunction")
+                .field("data", data)
+                .field("function", function)
+                .finish_non_exhaustive(),
             Self::Screen(view) => formatter.debug_tuple("Screen").field(view).finish(),
             Self::Nvt { data, reset } => formatter
                 .debug_struct("Nvt")

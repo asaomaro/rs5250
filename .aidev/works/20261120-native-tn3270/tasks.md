@@ -48,11 +48,12 @@
       検証: 保護とロック、各編集・移動とDBCSの原子性、適用済み文字数、IBM iのPA1→解錠→PF、途中期限と切断、NVTからの遷移、出力と画面の順序・世代。
       結果: Linux／Windowsネイティブ各78件、失敗・無視0、追加20件。Linux Clippy、退行注入7件、独立再点検0件。固定対向の配布ACSでSBCS操作、混在・純DBCS入力、全角のDUPとField Markを条件ごと2回確認。IBM iのキーは合成で送信順と期限を照合。
 
-- [ ] T7: TCP/TLSと切断・取消・絶対期限をネイティブ接続に結線する
+- [x] T7: TCP/TLSと切断・取消・絶対期限をネイティブ接続に結線する
       対象: `crates/tn3270/src/client`、任意featureと公開Rust入口、D5、F7。
       依存: T6
       AC: AC1, AC4, AC5, AC6
       検証: 同じ公開セッションの固定TCPとTLS、CA・ホスト名、拒否、遅延・途中切断・取消、送信進行、close後の接続と繰返し無し、両OSの既定/client。
+      結果: Linux／Windowsネイティブで既定79件、client 92件ずつ、失敗・無視0。Linux Clippy、独立点検の4件を修正、退行注入5件。平文／検証付きTLSの固定対向と、送信保留後に期限と書込み可能の両方が成立する対向を確認。
 
 - [ ] T8: ビルド済み検証と秘匿証跡、参照手順を揃える
       対象: `crates/tn3270/{examples,tests}`、`scripts` の検証入口、`docs/reference/native-tn3270.md`、D6、F1〜F7。

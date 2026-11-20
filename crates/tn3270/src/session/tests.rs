@@ -383,7 +383,11 @@ fn ibm_i_function_sequence_waits_for_restore_and_cancels_exactly_at_deadline() {
         matches!(quiet.as_slice(), [SessionEvent::Screen(view)] if view.pending_key == Some(key))
     );
     let got = deliver(&mut session, &[0xf1, 2], now + Duration::from_millis(500));
-    let [SessionEvent::Send(pf), SessionEvent::Screen(view)] = got.as_slice() else {
+    let [
+        SessionEvent::DeferredFunction { data: pf, .. },
+        SessionEvent::Screen(view),
+    ] = got.as_slice()
+    else {
         panic!("second stage ordering");
     };
     assert_eq!(&pf.expose()[..3], &[0xf3, 0x40, 0xc1]);
@@ -495,7 +499,10 @@ fn transport_chunks_preserve_order_and_fatal_records_retire_pending_work() {
     record.extend(frame(&[0xf1, 2, 0x11, 0x40]));
     let failure = session.receive(&record, now).unwrap_err();
     assert!(matches!(failure.error, SessionError::Record(_)));
-    let [SessionEvent::Send(pf), SessionEvent::Screen(committed)] = failure.events.as_slice()
+    let [
+        SessionEvent::DeferredFunction { data: pf, .. },
+        SessionEvent::Screen(committed),
+    ] = failure.events.as_slice()
     else {
         panic!("confirmed prefix of the socket read was lost");
     };
@@ -708,4 +715,23 @@ fn failure_to_frame_an_aid_keeps_the_old_screen_and_keyboard() {
     );
     assert_eq!(session.view(), before);
     assert_eq!(session.screen.aid, 0x60);
+}
+
+#[test]
+fn tiny_nvt_events_are_charged_for_the_owned_record_allocation() {
+    let now = Instant::now();
+    let mut session = enhanced(HostProfile::Generic, now);
+    let records = frame(&[5, 0, 0, 0, 0, b'X']).repeat(40);
+    let failure = session.receive(&records, now).unwrap_err();
+    assert_eq!(failure.error, SessionError::WorkLimit);
+    let stored_bytes: usize = failure
+        .events
+        .iter()
+        .filter_map(|event| match event {
+            SessionEvent::Nvt { data, .. } => Some(data.retained_bytes()),
+            _ => None,
+        })
+        .sum();
+    assert!(stored_bytes > 1_000_000 && stored_bytes <= 2 * 1024 * 1024);
+    assert_eq!(session.mode(), Mode::Closed);
 }

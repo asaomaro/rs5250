@@ -4379,6 +4379,10 @@ dependencies = [
 name = "ts5250-tn3270"
 version = "0.1.0"
 dependencies = [
+ "rustls",
+ "socket2",
+ "tokio",
+ "tokio-rustls",
  "ts5250-base",
  "ts5250-ebcdic",
  "zeroize",

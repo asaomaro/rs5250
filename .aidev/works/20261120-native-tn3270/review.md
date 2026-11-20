@@ -19,3 +19,7 @@
 - [should][conv:-] `crates/tn3270/src/edit/movement.rs` 別の区間のSIをEOF消去の終了桁に採った。 / 対応: 修正済（T6。消去位置までの最新SO/SIだけで判定）
 - [should][conv:-] `crates/tn3270/src/edit/movement.rs` 空欄の消去がMDTを立てた。 / 対応: 修正済（T6。実際に消すデータがある場合だけ変更し、空欄の世代も保持）
 - [should][conv:-] `crates/tn3270/src/session/mod.rs` AIDのフレーム化失敗で画面・ロックだけが確定した。 / 対応: 修正済（T6。フレーム化の成功後にClear・保持AIDとロックを確定）
+- [must][conv:-] `crates/tn3270/src/client/io.rs` 先行応答に待たされたPFがキー期限後にも送られ得た。 / 対応: 修正済（T7。PFの期限をフレームとともに渡し、実際の送信開始・途中にも適用）
+- [should][conv:-] `crates/tn3270/src/client/mod.rs` 接続中の異常が先行する確定済みイベントも捨てた。 / 対応: 修正済（T7。操作開始と同じ失敗型に確定済みの接頭部を含める）
+- [should][conv:-] `crates/tn3270/src/session/receive.rs` NVTイベントが保持する受信バッファ容量を予算に数えなかった。 / 対応: 修正済（T7。送受信イベントを実際に所有する容量で計上）
+- [must][conv:-] `crates/tn3270/src/client/config.rs` 待機中のI/OをTokioのタイマーより先に再ポーリングできた。 / 対応: 修正済（T7。個々の書込みで期限を先に判定し、期限後に書込みが可能になっても次のポーリングを行わない）

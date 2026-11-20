@@ -62,6 +62,10 @@ impl WireBytes {
         Self { data, offset: 0 }
     }
 
+    pub(crate) fn retained_bytes(&self) -> usize {
+        self.data.capacity()
+    }
+
     pub fn expose(&self) -> &[u8] {
         &self.data[self.offset..]
     }

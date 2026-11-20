@@ -69,7 +69,7 @@ impl Session {
     fn accept_event(&mut self, event: Event, events: &mut EventBuffer) -> Result<(), SessionError> {
         match event {
             Event::Send(data) => {
-                let len = data.expose().len();
+                let len = data.retained_bytes();
                 events.push(SessionEvent::Send(data), len)?;
             }
             Event::Display { bytes, reset } => {
@@ -86,7 +86,7 @@ impl Session {
                                 .engine()?
                                 .encode_display(data.expose())
                                 .map_err(SessionError::Telnet)?;
-                            let len = frame.expose().len();
+                            let len = frame.retained_bytes();
                             events.push(SessionEvent::Send(frame), len)?;
                         }
                         HostEvent::KeyboardRestored => self.editor.insert = false,
@@ -97,8 +97,15 @@ impl Session {
                     && let Some(pending) = self.pending.take()
                 {
                     let data = self.queue_aid(Aid::Pf(pending.function))?;
-                    let len = data.expose().len();
-                    events.push(SessionEvent::Send(data), len)?;
+                    let len = data.retained_bytes();
+                    events.push(
+                        SessionEvent::DeferredFunction {
+                            data,
+                            function: pending.function,
+                            expires_at: pending.expires_at,
+                        },
+                        len,
+                    )?;
                 }
                 self.changed();
                 self.push_view(events)?;
@@ -109,7 +116,7 @@ impl Session {
                     self.changed();
                     self.push_view(events)?;
                 }
-                let len = bytes.expose().len();
+                let len = bytes.retained_bytes();
                 events.push(SessionEvent::Nvt { data: bytes, reset }, len)?;
             }
             Event::Greeting(byte) => events.push(SessionEvent::Greeting(byte), 1)?,
