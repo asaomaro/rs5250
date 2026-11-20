@@ -55,8 +55,9 @@
       検証: 同じ公開セッションの固定TCPとTLS、CA・ホスト名、拒否、遅延・途中切断・取消、送信進行、close後の接続と繰返し無し、両OSの既定/client。
       結果: Linux／Windowsネイティブで既定79件、client 92件ずつ、失敗・無視0。Linux Clippy、独立点検の4件を修正、退行注入5件。平文／検証付きTLSの固定対向と、送信保留後に期限と書込み可能の両方が成立する対向を確認。
 
-- [ ] T8: ビルド済み検証と秘匿証跡、参照手順を揃える
+- [x] T8: ビルド済み検証と秘匿証跡、参照手順を揃える
       対象: `crates/tn3270/{examples,tests}`、`scripts` の検証入口、`docs/reference/native-tn3270.md`、D6、F1〜F7。
       依存: T1, T2, T3, T4, T5, T6, T7
       AC: AC1, AC2, AC3, AC4, AC5, AC6
       検証: Linux/Windows通常とNode.js無しの固定対向、窓口の閉じた入力とレシート、指定ホストに匿名で初期画面まで各2回、smoke、未確認範囲と親T12へ引継ぎ。
+      結果: LinuxとWindowsネイティブで空PATHの契約7件と匿名初期画面2回ずつ、固定対向のTCPと検証付きTLS、Linux smoke 14本。独立点検5件を修正し、退行注入6件を検出。 [結果](verification/native-probe.json)

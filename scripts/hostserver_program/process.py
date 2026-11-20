@@ -156,13 +156,15 @@ def _stop(process, job):
     return good and process.returncode is not None
 
 
-def execute(argv, payload, timeout_ms):
+def execute(argv, payload, timeout_ms, *, output_limit=OUTPUT_LIMIT, stderr_limit=STDERR_LIMIT):
     """Return bounded private buffers, never print them; validate before publication.
 
     Popen and OS setup cannot be immediately preempted. The monotonic deadline
     includes them; cleanup has a separate finite grace. Use native OS Python,
     so a Windows relay cannot outlive a WSL kill.
     """
+    if not 1 <= output_limit <= OUTPUT_LIMIT or not 1 <= stderr_limit <= STDERR_LIMIT:
+        raise ValueError("output_limit")
     began = time.monotonic()
     process = job = writer = None
     drains = []
@@ -184,8 +186,8 @@ def execute(argv, payload, timeout_ms):
                     # The known probe is blocked on stdin until assignment completes.
                     job.assign(process.pid)
                 overflow = threading.Event()
-                drains.append(_Drain(process.stdout, OUTPUT_LIMIT, overflow))
-                drains.append(_Drain(process.stderr, STDERR_LIMIT, overflow))
+                drains.append(_Drain(process.stdout, output_limit, overflow))
+                drains.append(_Drain(process.stderr, stderr_limit, overflow))
                 writer = _Writer(process.stdin, payload)
                 deadline = began + timeout_ms / 1000
                 while True:
@@ -217,7 +219,7 @@ def execute(argv, payload, timeout_ms):
                         reason = reason or "process_io"
                     if drains:
                         output, error = (drain.data for drain in drains)
-                        if len(output) > OUTPUT_LIMIT or len(error) > STDERR_LIMIT:
+                        if len(output) > output_limit or len(error) > stderr_limit:
                             reason = reason or "output_limit"
                     # Setup can fail before a worker takes ownership of its pipe.
                     if not writer:

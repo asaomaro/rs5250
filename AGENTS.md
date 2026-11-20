@@ -33,6 +33,8 @@
 - ターン終了前に `aidev verify --strict` を実行する
 - 起動確認は `cargo build --workspace`、`cargo build -p ts5250-scs --examples`、`cargo build -p ts5250-hostserver --features client --examples --offline --locked`、`cargo build -p ts5250-server --example display_session_probe --offline --locked`、`cargo build -p ts5250-tn5250 --features client,printer --example printer_session_probe --example replay_session_probe --offline --locked` 後の `aidev smoke`。workspace buildだけでは検証用exampleは生成されない。Rust単独HTTPとLinux native Tauriでrepo内 `web/` の基盤画面をNode無しPATHから起動・終了する。旧Node比較資産は `reference/node-prototype/` の独立workspaceに隔離し、製品から呼ばない。GUIの検証には表示環境が必要。共有WSLgでfocusが維持できない場合はXvfbの専用X11画面を使い、条件を記録する。ホスト接続・OS IME・他OSの確認とは区別する
 
+- TN3270の固定対向smokeには事前に `cargo build -p ts5250-tn3270 --features client --example tn3270_session_probe --offline --locked` を実行する。両OSで使用するネイティブ成果物と検証の範囲は `docs/reference/native-tn3270.md` に揃える。平文の実機検査は匿名初期画面で終了する
+
 - TN5250診断と合成再生の公開入口、固定診断の境界は `docs/reference/native-tn5250-trace.md`。合成表示と帳票を確認するsmokeを追加・変更するときは、この文書の事前ビルド手順と `.aidev/config.yml` の実行コマンドを同期する
 - TN5250グリッド罫線の公開モデルと再生確認は `docs/reference/native-tn5250-grid.md`。公開画面で同一境界の隣接セルの辺を別々に保持し、文字・罫線の合成smokeは `replay_session_probe` から検査する
 - TN5250拡張窓の公開モデル、制約、保存の再生確認は `docs/reference/native-tn5250-window.md`。タイトルとフッターは位置情報と既存の秘匿済みセルを使い、窓を追加したときの受信・否定応答・保存は同じ公開世代で検査する

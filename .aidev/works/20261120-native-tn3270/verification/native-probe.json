@@ -1,0 +1,56 @@
+{
+  "scenario": "compiled_native_tn3270",
+  "commands": [
+    "cargo build -p ts5250-tn3270 --features client --example tn3270_session_probe --offline --locked",
+    "python3 -I scripts/tests/test_tn3270_probe.py <native-binary>",
+    "python3 -I scripts/tn3270-live.py --binary <native-binary> --repeat 2",
+    "aidev smoke"
+  ],
+  "platforms": [
+    {
+      "name": "linux_wsl",
+      "contract_passed": 7,
+      "live_initial_screen_passed": 2
+    },
+    {
+      "name": "windows_native_x64_msvc",
+      "contract_passed": 7,
+      "live_initial_screen_passed": 2
+    }
+  ],
+  "runtime": {
+    "empty_path": true,
+    "plaintext_live": true,
+    "anonymous_live": true,
+    "live_user_input_sent": false
+  },
+  "each_live_attempt": {
+    "rows": 24,
+    "columns": 80,
+    "physical_attributes": 12,
+    "fixed_labels": true,
+    "masked_input": true,
+    "visible_input": true,
+    "local_close": true
+  },
+  "short_readiness_check": {
+    "basic_tcp": true,
+    "extended_tls": true,
+    "query_reply": true,
+    "edit_and_aid": true,
+    "local_close": true
+  },
+  "detected_regressions": [
+    "map_only",
+    "whole_label",
+    "qualified_label",
+    "protected_spacer",
+    "owner_stdout_bound",
+    "fixed_cli_diagnostics"
+  ],
+  "smoke": {
+    "platform": "linux_wsl",
+    "passed_commands": 14,
+    "exit_code": 0
+  }
+}

@@ -23,3 +23,8 @@
 - [should][conv:-] `crates/tn3270/src/client/mod.rs` 接続中の異常が先行する確定済みイベントも捨てた。 / 対応: 修正済（T7。操作開始と同じ失敗型に確定済みの接頭部を含める）
 - [should][conv:-] `crates/tn3270/src/session/receive.rs` NVTイベントが保持する受信バッファ容量を予算に数えなかった。 / 対応: 修正済（T7。送受信イベントを実際に所有する容量で計上）
 - [must][conv:-] `crates/tn3270/src/client/config.rs` 待機中のI/OをTokioのタイマーより先に再ポーリングできた。 / 対応: 修正済（T7。個々の書込みで期限を先に判定し、期限後に書込みが可能になっても次のポーリングを行わない）
+- [must][conv:-] `crates/tn3270/examples/tn3270_session_probe.rs` 位置指定のJSON配列が3キーの入力契約を迂回した。 / 対応: 修正済（T8。オブジェクトを確認し、配列の接続前拒否を試験）
+- [should][conv:-] `scripts/tn3270-live.py` 出力を読み切った後でしか容量を検査しなかった。 / 対応: 修正済（T8。OSネイティブ成果物の検査と共通の所有プロセス、両パイプ512バイトの上限を使用）
+- [should][conv:-] `scripts/tn3270-live.py` 不正なargvが既定のstderrに出た。 / 対応: 修正済（T8。省略を認めず、固定レシートだけを返す共通Parser）
+- [should][conv:-] `crates/tn3270/examples/tn3270_session_probe.rs` ラベルの部分一致・行またぎと別欄を許した。 / 対応: 修正済（T8。同一行の単語と直後の対応欄を照合し、偽陽性3例を拒否）
+- [should][conv:-] `crates/tn3270/examples/tn3270_session_probe.rs` 実機ラベルの補足語とラベル・欄間の保護属性を受理できなかった。 / 対応: 修正済（T8。実機配置を別の純粋投影でも新規2回確認。コロン前の補足語と保護属性を許し、同じ行の最初の編集欄までの余白と表示区分を検査）

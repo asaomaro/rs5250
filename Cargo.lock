@@ -4380,6 +4380,8 @@ name = "ts5250-tn3270"
 version = "0.1.0"
 dependencies = [
  "rustls",
+ "serde",
+ "serde_json",
  "socket2",
  "tokio",
  "tokio-rustls",
