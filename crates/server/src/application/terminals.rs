@@ -115,6 +115,9 @@ async fn snapshot(
         Ok(found) => found,
         Err(error) => return error.into_response(),
     };
+    if let Err(error) = entry.claim(&api.authority, &actor) {
+        return error.into_response();
+    }
     let reply = entry
         .publication(None)
         .and_then(|publication| {

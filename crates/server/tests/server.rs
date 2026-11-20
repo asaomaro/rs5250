@@ -1829,6 +1829,49 @@ fn ended_saved_terminals_release_the_owner_capacity_without_manual_disconnect() 
 }
 
 #[test]
+fn abandoned_saved_connect_releases_the_host_and_the_unclaimed_slot() {
+    let web = dist();
+    let data = tempfile::tempdir().unwrap();
+    let server = RunningServer::start(&ServerOptions {
+        web_root: web.path().into(),
+        port: 0,
+        state_dir: Some(data.path().join("state")),
+    })
+    .unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let path = "/api/settings";
+    let mut config = settings_fixture("plaintext");
+    config["systems"][0]["endpoint"]["port"] = json!(listener.local_addr().unwrap().port());
+    let version = read_settings(&server, path, &[])["version"].clone();
+    account_json(&save_settings(&server, path, &[], &version, config), 200);
+    let mut opening = TcpStream::connect(address(&server)).unwrap();
+    let body = br#"{"session":"display"}"#;
+    write!(opening,
+        "POST /api/terminals HTTP/1.0\r\nHost: {}\r\nOrigin: {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
+        address(&server), server.url().trim_end_matches('/'), body.len()
+    ).unwrap();
+    opening.write_all(body).unwrap();
+    let mut host = terminal_peer(&listener);
+    // The View abandoned the POST without acquiring its response handle.
+    drop(opening);
+    host.set_read_timeout(Some(Duration::from_secs(14)))
+        .unwrap();
+    peer_closed(&mut host);
+    saved_display(&server, &[], "/api/terminals", |list| list == &json!([]));
+    let replacement = saved_connect(&server, &[]);
+    let path = format!("/api/terminals/{replacement}");
+    let mut host = terminal_peer(&listener);
+    configured_terminal_peer(&mut host);
+    saved_display(&server, &[], &path, |snapshot| !snapshot["view"].is_null());
+    account_json(
+        &account_request(&server, "DELETE", &path, true, &[], None),
+        200,
+    );
+    peer_closed(&mut host);
+}
+
+#[test]
 fn saved_terminal_registry_enforces_ownership_and_retires_only_the_revoked_grant() {
     let (_web, _data, server) = accounts_server();
     let admin_login = sign_in(&server, "root-admin", ACCOUNT_PASSWORD);

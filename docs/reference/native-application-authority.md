@@ -54,6 +54,8 @@ $state = Join-Path $env:LOCALAPPDATA 'ts5250-state'
 
 サインイン本文は `id` と `password` です。管理者はアカウント作成時に `role` も指定します。登録できる役割は `administrator` と `user` です。接続作成本文は `{"session":"display"}` です。共有設定から接続する場合は `"selection":{"scope":"shared"}` を加えます。
 
+接続作成後は、返された `handle` で10秒以内に最初の `GET /api/terminals/<handle>` を送ります。最初の表示要求が届かなかった接続はこの時間で回収します。
+
 保存時は `GET /api/settings` が返す `version` と編集した `configuration` を一緒に `PUT` します。設定には `systems` と `sessions` があり、セッションの `system` は同じ保存範囲のシステムを参照します。公開版が古い場合は409になります。個人設定などが残っている利用者IDは、アカウントを削除した後も再登録が拒否されます。
 
 | 条件 | 形式 |

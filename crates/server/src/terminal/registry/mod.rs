@@ -26,6 +26,7 @@ const TOTAL_CONNECTIONS: usize = 32;
 const OWNER_CONNECTIONS: usize = 4;
 const HISTORY_LIMIT: usize = 32;
 const HISTORY_AGE: Duration = Duration::from_secs(30);
+const ACQUISITION_WAIT: Duration = Duration::from_secs(10);
 
 #[derive(Default)]
 pub(crate) struct Registry {
@@ -47,6 +48,8 @@ pub(crate) struct RegisteredTerminal {
     input: mpsc::Sender<runner::Job>,
     stop: watch::Sender<bool>,
     finished: watch::Sender<bool>,
+    claimed: watch::Sender<bool>,
+    claim_deadline: Instant,
 }
 
 struct EntryState {
@@ -124,6 +127,7 @@ impl Registry {
         let startup = authority.admit(&creator, None)?;
         let (input, incoming) = mpsc::channel(1);
         let (stop, stopping) = watch::channel(false);
+        let (claimed, acquiring) = watch::channel(false);
         let entry = Arc::new(RegisteredTerminal {
             handle: handle.clone(),
             label,
@@ -139,6 +143,8 @@ impl Registry {
             input,
             stop,
             finished: watch::channel(false).0,
+            claimed,
+            claim_deadline: Instant::now() + ACQUISITION_WAIT,
         });
         book.entries.insert(handle, entry.clone());
         let runner = runner::Runner {
@@ -147,6 +153,7 @@ impl Registry {
             authority,
             incoming,
             stopping,
+            acquiring,
         };
         tokio::spawn(runner.run(transport, options, startup));
         Ok(entry)
@@ -328,6 +335,27 @@ impl RegisteredTerminal {
 
     pub(crate) fn creator(&self) -> GrantId {
         self.creator.grant()
+    }
+
+    /// A first authorized view proves the caller received the newly issued handle.
+    pub(crate) fn claim(
+        &self,
+        authority: &Authority,
+        actor: &Principal,
+    ) -> Result<(), RegistryError> {
+        let mut state = self.state.lock().expect("registered terminal");
+        let _admitted = authority.admit(actor, Some(self.creator()))?;
+        if state.closing {
+            return Err(Error::Missing.into());
+        }
+        if !*self.claimed.borrow() {
+            if Instant::now() >= self.claim_deadline && state.finished_at.is_none() {
+                self.begin_close(&mut state);
+                return Err(Error::Missing.into());
+            }
+            self.claimed.send_replace(true);
+        }
+        Ok(())
     }
 
     fn begin_close(&self, state: &mut EntryState) {

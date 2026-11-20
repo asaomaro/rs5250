@@ -33,6 +33,7 @@ pub(super) struct Runner {
     pub(super) authority: Authority,
     pub(super) incoming: mpsc::Receiver<Job>,
     pub(super) stopping: watch::Receiver<bool>,
+    pub(super) acquiring: watch::Receiver<bool>,
 }
 
 impl Runner {
@@ -50,6 +51,10 @@ impl Runner {
         let result = tokio::select! {
             biased;
             _ = stopping(&mut self.stopping) => None,
+            _ = unclaimed(self.entry.claim_deadline, &mut self.acquiring) => {
+                self.entry.signal_stop();
+                None
+            },
             result = DisplaySession::connect(&transport, options, SessionTiming::default()) => Some(result),
         };
         let mut session = match result {
@@ -75,6 +80,10 @@ impl Runner {
             let job = tokio::select! {
                 biased;
                 _ = stopping(&mut self.stopping) => break,
+                _ = unclaimed(self.entry.claim_deadline, &mut self.acquiring) => {
+                    self.entry.signal_stop();
+                    break;
+                },
                 input = self.incoming.recv() => input,
                 next = latest.changed() => {
                     if matches!(next, Some(SessionState::Live { .. })) {
@@ -218,6 +227,16 @@ impl StepAdmission {
 
 async fn stopping(stop: &mut watch::Receiver<bool>) {
     let _ = stop.wait_for(|stop| *stop).await;
+}
+
+async fn unclaimed(deadline: Instant, acquiring: &mut watch::Receiver<bool>) {
+    if timeout_at(deadline, acquiring.wait_for(|claimed| *claimed))
+        .await
+        .is_ok()
+        || *acquiring.borrow()
+    {
+        std::future::pending::<()>().await;
+    }
 }
 
 async fn until<T>(
