@@ -2,5 +2,6 @@
 #![forbid(unsafe_code)]
 
 pub mod geometry;
+pub mod screen;
 pub mod telnet;
 pub mod terminal;

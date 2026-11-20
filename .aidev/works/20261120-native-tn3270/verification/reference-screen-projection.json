@@ -1,0 +1,71 @@
+{
+  "source": "synthetic fixed local TCP sessions",
+  "acs_dbcs": {
+    "fresh_runs": 2,
+    "ccsid": 939,
+    "scalar": 26085,
+    "so_si": {
+      "shift_out": 78,
+      "lead": 79,
+      "trail": 80,
+      "shift_in": 81
+    },
+    "field_charset_f8": {
+      "attribute": 120,
+      "lead": 121,
+      "trail": 122
+    },
+    "character_charset_f8": {
+      "lead": 160,
+      "trail": 161
+    },
+    "text_plane_duplicates_the_scalar_at_both_physical_positions": true
+  },
+  "acs_graphic_escape": {
+    "fresh_runs": 2,
+    "ccsid": 37,
+    "byte_range": [
+      64,
+      255
+    ],
+    "distinct_bytes_for_lower_left_and_upper_left": [
+      196,
+      197
+    ],
+    "ecl_aliases": [
+      42,
+      42
+    ],
+    "matching_nonblank_pixels_in_8_by_16_apl_raster": true
+  },
+  "s3270_graphic_escape": {
+    "version": "4.1ga10",
+    "fresh_runs": 2,
+    "byte_range": [
+      64,
+      255
+    ],
+    "nonblank_scalars": 113,
+    "distinct_unicode_corners": [
+      9492,
+      9484
+    ],
+    "projection_table_matches_all_positions": true
+  },
+  "acs_markers": {
+    "fresh_runs": 2,
+    "ccsid": 37,
+    "host_bytes": [
+      28,
+      30
+    ],
+    "ecl_returned_values": [
+      28,
+      30
+    ],
+    "default_internal_display_scalars": [
+      42,
+      59
+    ]
+  }
+}

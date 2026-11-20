@@ -48,6 +48,12 @@ T2のnative平文2経路でも最初のQueryを確認し、パーティション
 
 `PS3270::{writeAttribute,getFieldAttribute,getNextFieldPos,getFieldEndPos}` は画面の属性位置と回り込みから欄を求める。 `PS3270::{IsDBCSChar,IsInDBCSSubfield,setAttributeForDBCSWrite,setTextDBCS,entryAssist_generatedDBCSSOSI}` は文字属性とDBCSの文脈を参照する。既存実装が集めた独立例は、SO/SI区間、SFEの文字セットで指定された欄全体、SA指定の連続区間、行またぎの対、混在入力用のInput Control、純DBCS入力を含む。対の所有を行単位でリセットすると行をまたぐ例が壊れる。生バイトと表示上のセルは別情報で、非表示欄の秘匿は画面投影と診断の境界で必要。ACSの数値チェックには設定による分岐があり、既存実機で許可される文字の狭窄を推測で追加しない。
 
+固定対向の配布ACS（CCSID 939、新規2回）に合成画面を送り、SO/SIの行末をまたぐ対、SFE文字セットの欄、SA文字セットの並びでそれぞれ `45 62` が「日」になった。ECLテキスト面は対の各桁に同じUnicode値を返す。描画側のスナップショットには先頭桁の文字と後続桁の位置を渡す。画面終端の回り込みと途中破損はRustの合成回帰試験で確認する。 [画面の合成測定](verification/reference-screen-projection.json)
+
+配布ACSの `DS3270::process3270DS` は通常のGEをテキスト面の描画用符号にし、`ScreenText::HODDrawChars` は専用の `APL3270` を使う。GEの192コードを新規2回送ると、下左角 `c4` と上左角 `c5` は同じテキスト面符号になる。その符号を実物の8×16 APL3270 rasterで描くと両方の画素が一致した。s3270の独立した固定対向は、同じ192コードを新規2回表示し、両角を別のUnicode値で返した。RustはこのUnicode表を全192桁で照合し、送受信上のGEの元バイトも保持する。 [画面の合成測定](verification/reference-screen-projection.json) [IBM GA27-2837-5](https://bitsavers.org/pdf/ibm/3270/GA27-2837-5_3270_Character_Set_Reference_Sep1983.pdf)
+
+配布ACSの固定対向でDUPとField Markを送った2回は、ECLの公開読取りが制御符号28・30、既定の内部描画面が `*`・`;` を返した。Rustは既定の表示記号を採り、元のコードはホスト応答用に保持する。 `PS3270::getParameter` の既定色に必要な欄の保護状態も投影へ渡す。 [画面の合成測定](verification/reference-screen-projection.json)
+
 旧 `session.ts` の移動、文字単位入力、挿入、後退、消去、削除、EOF消去、DUP、Field Markは別操作。既存の部分入力は、収まった文字まで確定し失敗文字の位置を返す。画面位置、欄保護、DBCS対とシフト境界、MDT、ロックを両方の参照対向で比較する。 `crates/ebcdic` は既存CCSIDと厳密・混在変換を所有する。グラフィックエスケープは別文字集合で、通常EBCDICだけでは足りない。
 
 ### F6。読み取り・AID・IBM iのキー

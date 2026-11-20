@@ -20,11 +20,12 @@
       検証: 基本のTERMINAL-TYPE無要求、方向別BINARY/EOR、別オプション無しのE、正しいDEVICE-TYPE/FUNCTIONS順と失敗、NVT切替、明示のIBM iとDEVNAME、エスケープと取消・上限。
       結果: Linux／Windowsネイティブ各18件、失敗・無視0、追加11件。退行注入4件、独立再点検0件。LinuxのNode.js無し初期Queryを新規2回確認。
 
-- [ ] T3: 画面のセル・欄、EBCDIC／DBCSと秘匿済み投影を揃える
+- [x] T3: 画面のセル・欄、EBCDIC／DBCSと秘匿済み投影を揃える
       対象: `crates/tn3270/src/screen`、`crates/ebcdic` の公開変換の利用、D2、F4・F5・F7。
       依存: T1
       AC: AC2, AC3, AC5, AC6
       検証: 保護と秘匿、属性セルと欄の環状範囲、全機種寸法、SO/SI・SFE・SAの3経路、GE、DBCS行またぎ・終端・破損、秘匿済みセルと生桁の整合。
+      結果: Linux／Windowsネイティブ各30件、失敗・無視0、追加12件。Linux Clippy、退行注入6件、独立再点検0件。配布ACSのDBCS・GE・DUP/FMとs3270のGEを新規2回ずつ固定対向で観測。
 
 - [ ] T4: 完全なデータストリームを検査し、画面とWSFへ適用する
       対象: `crates/tn3270/src/datastream/{inbound.rs,structured.rs}`、D2・D3、F4・F5。
