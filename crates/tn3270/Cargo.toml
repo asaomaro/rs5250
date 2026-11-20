@@ -7,3 +7,5 @@ license.workspace = true
 
 [dependencies]
 zeroize = { version = "=1.9.1", default-features = false, features = ["alloc"] }
+ts5250-base = { path = "../base" }
+ts5250-ebcdic = { path = "../ebcdic" }

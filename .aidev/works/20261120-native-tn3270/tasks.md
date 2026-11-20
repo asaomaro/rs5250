@@ -13,11 +13,12 @@
       検証: ACSのモデルとアドレス、有効画面の境界、標準・代替、12/14ビット、IACの全分割、SB内のIAC、EOR、欠落・上限と秘匿済み表示。既定featureを両OSで実行。
       結果: Linux／Windowsネイティブの既定構成各7件、失敗・無視0件。LinuxのClippyと独立点検を通過。14ビット解釈の退行注入で1件が失敗。
 
-- [ ] T2: 基本TN3270と基本TN3270Eの合意、環境設定とレコード化を実装する
+- [x] T2: 基本TN3270と基本TN3270Eの合意、環境設定とレコード化を実装する
       対象: `crates/tn3270/src/{terminal.rs,telnet}`、D1・D5、F1〜F3。
       依存: T1
       AC: AC1, AC5, AC6
       検証: 基本のTERMINAL-TYPE無要求、方向別BINARY/EOR、別オプション無しのE、正しいDEVICE-TYPE/FUNCTIONS順と失敗、NVT切替、明示のIBM iとDEVNAME、エスケープと取消・上限。
+      結果: Linux／Windowsネイティブ各18件、失敗・無視0、追加11件。退行注入4件、独立再点検0件。LinuxのNode.js無し初期Queryを新規2回確認。
 
 - [ ] T3: 画面のセル・欄、EBCDIC／DBCSと秘匿済み投影を揃える
       対象: `crates/tn3270/src/screen`、`crates/ebcdic` の公開変換の利用、D2、F4・F5・F7。

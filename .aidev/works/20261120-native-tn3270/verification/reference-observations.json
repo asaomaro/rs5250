@@ -304,5 +304,10 @@
       "position": 384,
       "acs_display_matches": true
     }
-  ]
+  ],
+  "local_basic_tn3270e_without_assigned_name": {
+    "acs_fresh_runs": 2,
+    "display_rendered": true,
+    "device_type_is_includes_connect": false
+  }
 }

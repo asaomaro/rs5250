@@ -24,6 +24,8 @@ ACSの `ECLSession::loadPS` は通常3270の表示に `PSNVT3270` を読み込�
 
 ACSは `SESSION_TN_ENHANCED` を設定した場合、`Telnet3270E` のoption 40を扱う。DEVICE-TYPEは `SEND`、`REQUEST`、`IS` または `REJECT`、LU指定は `CONNECT` で別に送る。FUNCTIONSは機能集合を交渉する。実ACS・s3270はともに最初は複数の任意機能を要求した。ローカル対向が空集合を再提案すると、両方とも空集合で合意して3270画面を表示した。両対向とも新規2回。BINARY・EORを別途交渉する電文は送っていない。旧製品で基本用のBINARY/EORをTN3270E成立の共通条件にしていたが、別途交渉を要求するとこの検証経路は成立しない。
 
+DEVICE-TYPE ISを正しい型名だけにし、CONNECTを省いた固定対向でも、ACSはFUNCTIONSを進めて画面を表示した。T2独立点検を受けて新規2回を追加確認した。
+
 RFC 2355の基本は空集合の合意、5バイトヘッダー、`3270-DATA` と `NVT-DATA`、未使用フラグ／順序番号。ACSのNVT経路は `NVT3270`、`PSNVT3270` とTN3270Eデータ種別を通す。新規のローカル対向で確認した内容は基本交渉と3270-DATAの表示。NVT遷移、異常・拒否、送信時の順序は本体タスクの固定対向に残す。 [RFC 2355](https://www.rfc-editor.org/rfc/rfc2355) [対向の結果](verification/reference-observations.json)
 
 ### F3。IBM iの環境と現在の実機観測
@@ -37,6 +39,8 @@ RFC 2355の基本は空集合の合意、5バイトヘッダー、`3270-DATA` �
 `DS3270::process3270DS` はSNA系とEBCDIC系のコマンドを認識し、WCCのリセット／解除とErase/Writeの画面変更を別処理する。12ビットのコード化アドレスと14ビットの2バイトアドレス、SBA、SF、SFE、SA、MF、IC、PT、RA、EUA、GEの読み取りを持つ。範囲外アドレスは画面に適用できない。基本属性はデータ桁ひとつを占め、カーソルと次の入力先は別の状態。この作業が扱う書込み・読み取り命令は8系統。Read PartitionのQuery／Query List、Outbound 3270DS、Set Reply Mode、Erase/Resetの適用範囲は既存TSとACSで個別に確認する。
 
 関連する合成ACSの2経路では、アドレス `c6 40` と `01 80` をそれぞれ送って同じ桁384に表示した（0始まり）。14ビットは先頭下位6ビットに第2バイトの8ビット全部を連結する。旧 `protocol/address.ts` の14ビット解釈は6ビットずつをつなぐため、この例を64にしてしまう。
+
+T2のnative平文2経路でも最初のQueryを確認し、パーティション255、宣言LLは0（残り全体を使った有効長5）だった。 [nativeワイヤ結果](verification/native-wire-initial.json)
 
 実機で最初のホストレコードはSNAのWSF `0x11`、Read Partition `0x01` のQuery操作 `0x02`。ACSは `0x88` の構造化応答を返した。続いて同じWSFにOutbound 3270DS `0x40`（内部Erase/Write `0xf5`）とSet Reply Mode `0x09` が並んだ。 `DS3270::{set3270ReplyCodes,newreply_send_internal}` に選択と長さの根拠があり、SBCSの実測応答は158バイト、種別順は `81,84,85,86,87,88,95,99,a6,80`。ACSが持つ全能力の一括申告を製品の実装範囲とはみなさない。既存のQuery Replyで色・ハイライト・代替寸法・日本語文字セットが必要。Reply Modeは既存TSで受信実装があるため、元のコメントだけで能力を判断しない。 [実機の投影](verification/reference-observations.json)
 

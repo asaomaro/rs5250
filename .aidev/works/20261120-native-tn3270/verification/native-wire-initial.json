@@ -1,0 +1,15 @@
+{
+  "scope": "Native TN3270 Telnet negotiation and first structured Query only",
+  "platform": "linux",
+  "node_tools_unavailable": true,
+  "fresh_connections": 2,
+  "per_connection": {
+    "mode": "basic_3270",
+    "negotiation_responses": 8,
+    "configured_environment_sent": true,
+    "first_query_operation": 2,
+    "read_partition": 255,
+    "declared_field_length": 0,
+    "local_close": true
+  }
+}
