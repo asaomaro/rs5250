@@ -1,0 +1,30 @@
+{
+  "source_revision": "caf6e82",
+  "cargo": {
+    "linux": {
+      "workspace": 2058,
+      "doctests": 71,
+      "nodefree": 81
+    },
+    "windows": {
+      "workspace": 2056,
+      "doctests": 71,
+      "nodefree": 79
+    }
+  },
+  "total_passed": 4416,
+  "failed": 0,
+  "ignored": 0,
+  "clippy_deny_warnings_per_os": true,
+  "examples_built_per_os": true,
+  "direct_command_binaries_per_os": 6,
+  "linux_aidev_smoke_commands": 18,
+  "mixed_global_slots_fixed_peer": {
+    "configured_owners": 9,
+    "usable_slots": 32,
+    "mixed_protocol_families": 3,
+    "unrelated_ninth_owner_denied": true,
+    "replacement_succeeded_after_retirement": true
+  },
+  "paired_webview_and_anonymous_evidence": "paired-and-live.json"
+}
