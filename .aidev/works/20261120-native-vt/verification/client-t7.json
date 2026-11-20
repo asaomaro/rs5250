@@ -1,0 +1,37 @@
+{
+  "native_tests": {
+    "linux_wsl_client": 91,
+    "windows_native_x64_msvc_client": 91,
+    "windows_native_x64_msvc_pure": 75,
+    "failed": 0,
+    "ignored": 0
+  },
+  "clippy_deny_warnings": {
+    "linux_wsl": true,
+    "windows_native_x64_msvc": true
+  },
+  "independent_check_findings": [
+    2,
+    0
+  ],
+  "loopback_transports": [
+    "TCP",
+    "TLS"
+  ],
+  "tls_rejects": [
+    "untrusted_chain",
+    "wrong_name",
+    "expired"
+  ],
+  "isolated_mutations_detected": [
+    "cross_call_pacing",
+    "silent_read_retirement",
+    "incorrect_delivery",
+    "reply_suffix_before_write",
+    "cancelled_write_reuse",
+    "ibm_i_default_delay",
+    "unsent_timeout_force_close",
+    "stale_delivery_for_new_send",
+    "negotiation_before_reply_ack"
+  ]
+}

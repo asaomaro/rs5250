@@ -43,3 +43,5 @@
 - [must][conv:-] `crates/vt/src/session/mod.rs` 効果512件後、効果を持たないNULや未対応OSCも失敗した。 / 対応: 修正済（T6。実際に効果を出す端末操作だけが適用前に枠を要求する）
 - [must][conv:-] `crates/vt/src/telnet/mod.rs` 返信の効果枠がないときも交渉状態が公開された。 / 対応: 修正済（T6。Telnetトークンの状態更新を保留し、先行印字と効果枠の確定後に反映）
 - [should][conv:-] `crates/vt/src/screen/terminal.rs` 作業上限でも単純なC0でカーソルが移動した。 / 対応: 修正済（T6。C0の移動を処理前に計上し、0残量で4種の操作を確認）
+- [must][conv:-] `crates/vt/src/client/io.rs` 退役後の別の送信に前回の送達不明を返した。 / 対応: 修正済（T7。新規操作はClosed・未送信、履歴はend_reasonに保持）
+- [should][conv:-] `crates/vt/src/session/mod.rs` 書込みが成立しない交渉返信でも合意が公開された。 / 対応: 修正済（T7。返信完了を示す受信再開時に状態を確定し、失敗と取消では前回値を保持）

@@ -50,11 +50,13 @@
 
       結果: Linux／Windowsネイティブで各75件とClippy合格。退行注入10件、独立再点検0件。 [結果](verification/session-t6.json)
 
-- [ ] T7: ネイティブTCP/TLSと期限・ペーシングを実装する
+- [x] T7: ネイティブTCP/TLSと期限・ペーシングを実装する
       対象: `crates/vt/src/client`、Cargoの任意feature、`base::native_dns`、D5とF2、T6の逐次入口。
       依存: T6
       AC: AC1, AC4, AC5, AC6
       検証: TCP／TLSと信頼の拒否、段階別期限、無通信で開始、途中EOF、キャンセルと送達範囲、1バイト連続呼出しと返信の順序、CR LF・CR NUL・IACの送信単位、待機中に期限を越えた書込みの再ポーリング抑止、先行する確定イベント、ホストや本文を含めないエラー。
+
+      結果: Linux／Windowsネイティブでclient各91件とClippy合格。退行注入9件、独立再点検0件。 [結果](verification/client-t7.json)
 
 - [ ] T8: 明示トレース、固定対向、実機初期画面と起動確認を用意する
       対象: `crates/vt/src/{trace,client}`、`crates/vt/examples`、`scripts`、`docs/reference/native-vt.md`、`.aidev/config.yml`、D6。

@@ -4437,6 +4437,10 @@ name = "ts5250-vt"
 version = "0.1.0"
 dependencies = [
  "encoding_rs",
+ "rustls",
+ "socket2",
+ "tokio",
+ "tokio-rustls",
  "ts5250-base",
  "zeroize",
 ]

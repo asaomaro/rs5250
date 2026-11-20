@@ -9,7 +9,9 @@ use crate::{
     input::{self, Backspace, InputError, Key, Modifiers, MouseEvent, Prepared},
     parser::{Event as ParserEvent, Parser},
     screen::{ApplyError, Budget, Effect, InvalidHistory, Terminal},
-    telnet::{ApplicationUnits, Event as TelnetEvent, Options, Telnet, Warning, WireBytes},
+    telnet::{
+        ApplicationUnits, Event as TelnetEvent, Options, Pending, Telnet, Warning, WireBytes,
+    },
 };
 
 pub const MAX_RECEIVE_BYTES: usize = 64 * 1024;
@@ -177,6 +179,7 @@ impl Session {
             done: false,
             budget: BlockBudget::default(),
             parsed: Vec::with_capacity(3),
+            reply_update: None,
         })
     }
 
@@ -346,6 +349,7 @@ pub struct Receive<'session, 'wire> {
     done: bool,
     budget: BlockBudget,
     parsed: Vec<ParserEvent>,
+    reply_update: Option<Pending>,
 }
 
 impl Receive<'_, '_> {
@@ -378,19 +382,31 @@ impl Receive<'_, '_> {
             return self.session.require_open().map(|()| None);
         }
 
+        if let Some(staged) = self.reply_update.take() {
+            // Resuming acknowledges that the complete reply was written.
+            self.session.telnet.commit(staged);
+        }
+
         while let Some(&byte) = self.bytes.get(self.offset) {
             self.offset += 1;
-            let Some(staged) = self.session.telnet.stage(byte) else {
+            let Some(mut staged) = self.session.telnet.stage(byte) else {
                 continue;
             };
             if matches!(
                 staged.event,
                 Some(TelnetEvent::Send(_) | TelnetEvent::Warning(_))
             ) {
-                // Publish preceding text and reserve a slot before committing
-                // negotiation state. A scalar may span Telnet commands.
+                // Publish preceding text before a protocol effect. A scalar
+                // may span Telnet commands without ending its text run.
                 self.flush(sink)?;
                 self.budget.check_effect()?;
+            }
+            if matches!(staged.event, Some(TelnetEvent::Send(_)))
+                && let Some(TelnetEvent::Send(reply)) = staged.event.take()
+            {
+                self.budget.effects += 1;
+                self.reply_update = Some(staged);
+                return Ok(Some(reply));
             }
             let pending = match self.session.telnet.commit(staged) {
                 Some(TelnetEvent::Byte(byte)) => {
@@ -402,10 +418,7 @@ impl Receive<'_, '_> {
                     result.map_err(Fault::Codec)?;
                     reply
                 }
-                Some(TelnetEvent::Send(reply)) => {
-                    self.budget.effects += 1;
-                    Some(reply)
-                }
+                Some(TelnetEvent::Send(_)) => unreachable!("replies pause the read block"),
                 Some(TelnetEvent::Warning(warning)) => {
                     self.budget.publish(sink, Notice::TelnetWarning(warning))?;
                     None
