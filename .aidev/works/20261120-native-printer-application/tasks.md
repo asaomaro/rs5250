@@ -48,3 +48,5 @@ T3の検証はLinux 84件、Windows 82件合格、Linux Clippy合格。固定対
 T4の検証はLinux 87件、Windows 85件合格、Linux Clippy合格。日本語と複数ページ、HTMLの隔離・エスケープ、HPT全バイト、認可、本文枠の寿命、判断の重複・切断・送達を固定対向とHTTPで照合した。
 
 T5の検証はLinux WebKitGTK・Windows WebView2各2回。保存されたプリンターを選び、帳票、実プレビュー、キーボードでの確認取消とフォーカス復帰、固定対向でのEOJ応答、終了時の本文消去を照合した。Windowsでは一時取得失敗と再読込、および送信前に通信結果を失った場面で別帳票を選んで戻る場合も確認した。
+
+T6の途中検証ではLinuxの実WebKitGTKでプレビューからの保存と印刷ダイアログの取消を各2回、Windowsの実WebView2でプレビューから隔離先へのファイル保存を2回確認した。通常のWindows入力デスクトップでの印刷ダイアログ取消が未確認。コード点検は第2回の未解決指摘0件。証拠は `verification/native-printing.json`。

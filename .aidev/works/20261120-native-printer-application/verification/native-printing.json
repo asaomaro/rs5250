@@ -1,0 +1,138 @@
+{
+  "linux": [
+    {
+      "engine": "webkitgtk",
+      "node_tools_removed_from_path": true,
+      "printer_preview": true,
+      "printer_confirmation_escape_and_focus": true,
+      "printer_confirmation_wire": true,
+      "printer_disconnect": true,
+      "printer_file_saved": true,
+      "printer_dialog_cancelled": true,
+      "fixture_filename": "ts5250-report-1.html"
+    },
+    {
+      "engine": "webkitgtk",
+      "node_tools_removed_from_path": true,
+      "printer_preview": true,
+      "printer_confirmation_escape_and_focus": true,
+      "printer_confirmation_wire": true,
+      "printer_disconnect": true,
+      "printer_file_saved": true,
+      "printer_dialog_cancelled": true,
+      "fixture_filename": "ts5250-report-1.html"
+    }
+  ],
+  "windows_download_only": [
+    {
+      "engine": "webview2",
+      "node_tools_removed_from_path": true,
+      "printer_preview": true,
+      "printer_confirmation_escape_and_focus": true,
+      "printer_confirmation_wire": true,
+      "printer_disconnect": true,
+      "printer_file_saved": true,
+      "printer_dialog_cancelled": false,
+      "fixture_filename": "ts5250-report-1 (1).html"
+    },
+    {
+      "engine": "webview2",
+      "node_tools_removed_from_path": true,
+      "printer_preview": true,
+      "printer_confirmation_escape_and_focus": true,
+      "printer_confirmation_wire": true,
+      "printer_disconnect": true,
+      "printer_file_saved": true,
+      "printer_dialog_cancelled": false,
+      "fixture_filename": "ts5250-report-1 (1).html"
+    }
+  ],
+  "windows_print_dialog": "awaiting_normal_interactive_desktop",
+  "physical_output": "not_attempted",
+  "macos": "not_tested",
+  "linux_legacy_display": [
+    {
+      "profile": "standard",
+      "engine": "webkitgtk",
+      "node_tools_removed_from_path": true,
+      "host_query": true,
+      "keyboard_read": true,
+      "masked": true,
+      "pointer_aid": false,
+      "extended_draw": false,
+      "composition_mask": false,
+      "disconnect": true,
+      "scrollbars": false,
+      "dds_over_bar": false,
+      "account_roles": false
+    },
+    {
+      "profile": "standard",
+      "engine": "webkitgtk",
+      "node_tools_removed_from_path": true,
+      "host_query": true,
+      "keyboard_read": true,
+      "masked": true,
+      "pointer_aid": false,
+      "extended_draw": false,
+      "composition_mask": false,
+      "disconnect": true,
+      "scrollbars": false,
+      "dds_over_bar": false,
+      "account_roles": false
+    },
+    {
+      "profile": "enhanced",
+      "engine": "webkitgtk",
+      "node_tools_removed_from_path": true,
+      "host_query": true,
+      "keyboard_read": true,
+      "masked": true,
+      "pointer_aid": true,
+      "extended_draw": true,
+      "composition_mask": false,
+      "disconnect": true,
+      "scrollbars": false,
+      "dds_over_bar": true,
+      "account_roles": false
+    },
+    {
+      "profile": "enhanced",
+      "engine": "webkitgtk",
+      "node_tools_removed_from_path": true,
+      "host_query": true,
+      "keyboard_read": true,
+      "masked": true,
+      "pointer_aid": true,
+      "extended_draw": true,
+      "composition_mask": false,
+      "disconnect": true,
+      "scrollbars": false,
+      "dds_over_bar": true,
+      "account_roles": false
+    }
+  ],
+  "linux_multiprotocol_display": [
+    {
+      "engine": "webkitgtk",
+      "node_tools_removed_from_path": true,
+      "mixed_saved_roles": 2,
+      "tn3270_aid_and_mask": true,
+      "vt_ordered_keys": true,
+      "vt_paste": "x11_clipboard",
+      "vt_resize_and_active_logout": true,
+      "composition_mask": false
+    },
+    {
+      "engine": "webkitgtk",
+      "node_tools_removed_from_path": true,
+      "mixed_saved_roles": 2,
+      "tn3270_aid_and_mask": true,
+      "vt_ordered_keys": true,
+      "vt_paste": "x11_clipboard",
+      "vt_resize_and_active_logout": true,
+      "composition_mask": false
+    }
+  ],
+  "linux_smoke_commands": 18
+}

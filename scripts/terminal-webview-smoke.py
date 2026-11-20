@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import queue
+import re
 import select
 import secrets
 import shutil
@@ -174,6 +175,21 @@ def consume(output, events):
             events.put(item)
 
 
+class XWindowAttributes(ctypes.Structure):
+    _fields_ = [
+        ('x', ctypes.c_int), ('y', ctypes.c_int), ('width', ctypes.c_int),
+        ('height', ctypes.c_int), ('border_width', ctypes.c_int), ('depth', ctypes.c_int),
+        ('visual', ctypes.c_void_p), ('root', ctypes.c_ulong), ('kind', ctypes.c_int),
+        ('bit_gravity', ctypes.c_int), ('win_gravity', ctypes.c_int), ('backing_store', ctypes.c_int),
+        ('backing_planes', ctypes.c_ulong), ('backing_pixel', ctypes.c_ulong),
+        ('save_under', ctypes.c_int), ('colormap', ctypes.c_ulong),
+        ('map_installed', ctypes.c_int), ('map_state', ctypes.c_int),
+        ('all_event_masks', ctypes.c_long), ('your_event_mask', ctypes.c_long),
+        ('do_not_propagate_mask', ctypes.c_long), ('override_redirect', ctypes.c_int),
+        ('screen', ctypes.c_void_p),
+    ]
+
+
 class X11:
     """Send actual window-system events within the dedicated Xvfb display."""
 
@@ -194,6 +210,8 @@ class X11:
                   ctypes.c_long, integer, ulong, pulong, pint, pulong, pulong,
                   ctypes.POINTER(pointer))
         self.bind(self.x, 'XSetInputFocus', integer, pointer, ulong, integer, ulong)
+        self.bind(self.x, 'XGetInputFocus', integer, pointer, pulong, pint)
+        self.bind(self.x, 'XGetWindowAttributes', integer, pointer, ulong, ctypes.POINTER(XWindowAttributes))
         self.bind(self.x, 'XTranslateCoordinates', integer, pointer, ulong, ulong,
                   integer, integer, pint, pint, pulong)
         self.bind(self.x, 'XGetImage', pointer, pointer, ulong, integer, integer,
@@ -261,6 +279,58 @@ class X11:
         finally:
             if entries:
                 self.x.XFree(entries)
+
+    def print_dialog(self):
+        root, parent = ctypes.c_ulong(), ctypes.c_ulong()
+        entries = ctypes.POINTER(ctypes.c_ulong)()
+        count = ctypes.c_uint()
+        assert self.x.XQueryTree(
+            self.connection, self.root, ctypes.byref(root), ctypes.byref(parent),
+            ctypes.byref(entries), ctypes.byref(count))
+        try:
+            for window in entries[:count.value]:
+                if window == self.window or not self.owns(window):
+                    continue
+                name = ctypes.c_char_p()
+                if self.x.XFetchName(self.connection, window, ctypes.byref(name)):
+                    try:
+                        if name.value == b'Print' and self.viewable(window):
+                            return window
+                    finally:
+                        self.x.XFree(name)
+            return None
+        finally:
+            if entries:
+                self.x.XFree(entries)
+
+    def viewable(self, window):
+        state = XWindowAttributes()
+        return self.x.XGetWindowAttributes(self.connection, window, ctypes.byref(state)) and state.map_state == 2
+
+    def has_focus(self, window):
+        focused = ctypes.c_ulong()
+        revert = ctypes.c_int()
+        self.x.XGetInputFocus(self.connection, ctypes.byref(focused), ctypes.byref(revert))
+        candidate = focused.value
+        while candidate not in (0, 1, self.root):
+            if candidate == window:
+                return True
+            root, parent = ctypes.c_ulong(), ctypes.c_ulong()
+            entries = ctypes.POINTER(ctypes.c_ulong)()
+            count = ctypes.c_uint()
+            found = self.x.XQueryTree(self.connection, candidate, ctypes.byref(root),
+                                      ctypes.byref(parent), ctypes.byref(entries), ctypes.byref(count))
+            if entries:
+                self.x.XFree(entries)
+            if not found:
+                return False
+            candidate = parent.value
+        return False
+
+    def focus_owned(self, window):
+        assert self.owns(window) and self.viewable(window)
+        self.x.XSetInputFocus(self.connection, window, 2, 0)
+        self.x.XFlush(self.connection)
 
     def key(self, key, extra=None):
         def press(name, pressed):
@@ -888,7 +958,7 @@ def printer_record(opcode, flags, payload=b'', diagnostic=0):
 def printer_host(listener, events, check_decision_fetch_failure):
     try:
         with listener.accept()[0] as peer:
-            peer.settimeout(2 * LIMIT)
+            peer.settimeout(4 * LIMIT)
             peer.sendall(bytes.fromhex('fffd00fffb00'))
             assert read_exact(peer, 6) == bytes.fromhex('fffb00fffd00')
             startup = bytearray(b'\x40' * 62)
@@ -923,7 +993,180 @@ def printer_ui(child, events, predicate):
     return eventually(check_state)
 
 
-def verify_printer(browser, child, origin, port, host_events, desktop_events, windows):
+def windows_child_processes(pid):
+    from ctypes import wintypes as w
+
+    class ProcessEntry(ctypes.Structure):
+        _fields_ = [
+            ('size', w.DWORD), ('usage', w.DWORD), ('pid', w.DWORD),
+            ('heap', ctypes.c_size_t), ('module', w.DWORD), ('threads', w.DWORD),
+            ('parent', w.DWORD), ('classbase', w.LONG), ('flags', w.DWORD),
+            ('name', w.WCHAR * 260),
+        ]
+
+    kernel = ctypes.windll.kernel32
+    kernel.CreateToolhelp32Snapshot.argtypes = (w.DWORD, w.DWORD)
+    kernel.CreateToolhelp32Snapshot.restype = w.HANDLE
+    kernel.Process32FirstW.argtypes = (w.HANDLE, ctypes.POINTER(ProcessEntry))
+    kernel.Process32NextW.argtypes = (w.HANDLE, ctypes.POINTER(ProcessEntry))
+    kernel.CloseHandle.argtypes = (w.HANDLE,)
+    snapshot = kernel.CreateToolhelp32Snapshot(2, 0)
+    assert snapshot and snapshot != ctypes.c_void_p(-1).value
+    try:
+        entry = ProcessEntry()
+        entry.size = ctypes.sizeof(entry)
+        owners = {}
+        valid = kernel.Process32FirstW(snapshot, ctypes.byref(entry))
+        while valid:
+            owners[entry.pid] = entry.parent
+            valid = kernel.Process32NextW(snapshot, ctypes.byref(entry))
+    finally:
+        kernel.CloseHandle(snapshot)
+    owned = {pid}
+    while children := {process for process, parent in owners.items() if parent in owned} - owned:
+        owned.update(children)
+    return owned
+
+
+def windows_owned_windows(pid):
+    user = ctypes.windll.user32
+    pointer = ctypes.c_void_p
+    user.GetAncestor.argtypes = (pointer, ctypes.c_uint)
+    user.GetAncestor.restype = pointer
+    callback_type = ctypes.WINFUNCTYPE(ctypes.c_int, pointer, pointer)
+    result = {}
+    processes = windows_child_processes(pid)
+
+    @callback_type
+    def inspect(window, _parameter):
+        if not user.IsWindowVisible(pointer(window)):
+            return 1
+        root = user.GetAncestor(pointer(window), 3) or window
+        owner, process = ctypes.c_ulong(), ctypes.c_ulong()
+        user.GetWindowThreadProcessId(pointer(root), ctypes.byref(owner))
+        user.GetWindowThreadProcessId(pointer(window), ctypes.byref(process))
+        if owner.value not in processes and process.value not in processes:
+            return 1
+        title = ctypes.create_unicode_buffer(256)
+        user.GetWindowTextW(pointer(window), title, len(title))
+        kind = ctypes.create_unicode_buffer(256)
+        user.GetClassNameW(pointer(window), kind, len(kind))
+        result[window] = {
+            'owned_root': root != window,
+            'application_process': process.value == pid,
+            'kind': kind.value,
+            'print_title': title.value.casefold().strip() in ('print', 'print preview', '印刷', '印刷プレビュー'),
+        }
+        return 1
+
+    user.EnumWindows(inspect, None)
+    return result
+
+
+def cancel_windows_print(browser, child):
+    cancelled = queue.Queue()
+    existing = windows_owned_windows(child.pid)
+    seen = {}
+
+    def find_dialog():
+        current = windows_owned_windows(child.pid)
+        matching = []
+        for window, traits in current.items():
+            if window in existing:
+                continue
+            seen[window] = traits
+            if traits['print_title'] and (traits['owned_root'] or not traits['application_process']):
+                matching.append(window)
+        return matching[0] if len(matching) == 1 else None
+
+    def cancel_dialog():
+        try:
+            window = eventually(find_dialog)
+            assert child.poll() is None and find_dialog() == window, 'the owned print window changed'
+            assert ctypes.windll.user32.PostMessageW(ctypes.c_void_p(window), 0x0010, 0, 0)
+            eventually(lambda: not ctypes.windll.user32.IsWindowVisible(ctypes.c_void_p(window)))
+            cancelled.put('closed')
+        except Exception as error:
+            print(json.dumps({'fixture_print_windows': list(seen.values())}), flush=True)
+            cancelled.put(error)
+
+    threading.Thread(target=cancel_dialog, daemon=True).start()
+    # WebView2's print invocation can block the pointer response until the native dialog closes.
+    browser.socket.settimeout(LIMIT + 1)
+    try:
+        browser.click_rect('#printer-print')
+        event(cancelled, 'closed')
+    finally:
+        browser.socket.settimeout(3)
+
+
+def verify_printer_artifacts(browser, child, host_events, desktop_events, windows, directory, print_dialog):
+    if windows:
+        assert browser.evaluate("document.getElementById('printer-download').href.endsWith('/jobs/1/file')")
+        browser.click_rect('#printer-download')
+    else:
+        browser.key('Tab')
+        printer_ui(child, desktop_events, lambda item: item['focused'] == 'printer-download')
+        browser.key('Return')
+    filename = directory / 'ts5250-report-1.html'
+    def received_file():
+        if windows:
+            candidates = [candidate for candidate in directory.iterdir() if candidate.is_file()]
+            if len(candidates) == 1:
+                probe = candidates[0]
+            else:
+                probe = filename
+        else:
+            probe = filename
+        if not probe.is_file():
+            return None
+        if not re.fullmatch(r'ts5250-report-1(?: \([1-9][0-9]*\))?\.html', probe.name):
+            return None
+        try:
+            body = probe.read_text(encoding='utf8')
+        except (OSError, UnicodeError):
+            return None
+        if '一' in body and '&lt;' in body and 'id="pg1"' in body and body.endswith('</body></html>'):
+            return probe
+    try:
+        saved = eventually(received_file)
+    except AssertionError as error:
+        print(json.dumps({'fixture_downloads': [
+                             {'name': candidate.name, 'bytes': candidate.stat().st_size}
+                             for candidate in directory.iterdir()],
+                          'native_download_started': any(item.get('event') == 'printer-download-start'
+                                                         for item in list(desktop_events.queue)),
+                          'native_download_finished': [item.get('success') for item in list(desktop_events.queue)
+                                                       if item.get('event') == 'printer-download-end']}))
+        raise error
+    if not print_dialog:
+        assert host_events.empty(), 'downloading sent a host output judgment'
+        return saved.name
+    if windows:
+        cancel_windows_print(browser, child)
+        eventually(lambda: browser.evaluate("document.activeElement.id === 'printer-print'"))
+    else:
+        browser.key('Tab')
+        printer_ui(child, desktop_events, lambda item: item['focused'] == 'printer-print')
+        browser.key('Return')
+        dialog = eventually(browser.print_dialog)
+        # Xvfb has no window manager to give the newly opened GTK dialog focus.
+        if not browser.has_focus(dialog):
+            browser.focus_owned(dialog)
+        eventually(lambda: browser.has_focus(dialog))
+        browser.key('Escape')
+        eventually(lambda: browser.print_dialog() is None)
+        if not browser.has_focus(browser.window):
+            browser.focus_owned(browser.window)
+        eventually(lambda: browser.has_focus(browser.window))
+        browser.key('Tab')
+        printer_ui(child, desktop_events, lambda item: item['focused'] == 'printer-written')
+    assert host_events.empty(), 'printing or downloading sent a host output judgment'
+    return saved.name
+
+
+def verify_printer(browser, child, origin, port, host_events, desktop_events, windows,
+                   artifacts=None, print_dialog=False):
     configure_accounts(origin, port, printer=True)
     ui_role(child, desktop_events, 'guest', 0)
     browser.sign_in('testadmin', SYNTHETIC_PASSWORD)
@@ -952,10 +1195,14 @@ def verify_printer(browser, child, origin, port, host_events, desktop_events, wi
             browser.key('Tab')
         browser.key('Down')
     printer_ui(child, desktop_events, lambda item: item['preview'] and item['canPrint'])
+    saved_name = None
+    if artifacts:
+        saved_name = verify_printer_artifacts(
+            browser, child, host_events, desktop_events, windows, artifacts, print_dialog)
     if windows:
         browser.click_rect('#printer-written')
     else:
-        for _ in range(3):
+        for _ in range(0 if print_dialog else 2 if artifacts else 3):
             browser.key('Tab')
         browser.key('Return')
     printer_ui(child, desktop_events,
@@ -978,10 +1225,12 @@ def verify_printer(browser, child, origin, port, host_events, desktop_events, wi
         browser.key('Tab')
         browser.key('Return')
     event(host_events, 'printed decision')
-    printer_ui(child, desktop_events, lambda item: item['sent'] and item['focused'] == 'printer-jobs')
+    responded = printer_ui(child, desktop_events,
+                           lambda item: item['sent'] and item['focused'] == 'printer-jobs')
     if windows:
         event(host_events, 'second report')
-        printer_ui(child, desktop_events, lambda item: item['jobs'] == 2)
+        if responded['jobs'] != 2:
+            printer_ui(child, desktop_events, lambda item: item['jobs'] == 2)
         browser.evaluate("""(() => {
           const jobs = document.getElementById('printer-jobs');
           jobs.value = '2';
@@ -1019,9 +1268,11 @@ def verify_printer(browser, child, origin, port, host_events, desktop_events, wi
     event(host_events, 'closed')
     printer_ui(child, desktop_events,
                lambda item: not item['visible'] and not item['preview'] and item['focused'] == 'terminal-selection')
+    return saved_name
 
 
-def check(binary, web, profile, display_name, scrollbars, account_binary=None, multiprotocol=False, printer=False):
+def check(binary, web, profile, display_name, scrollbars, account_binary=None, multiprotocol=False,
+          printer=False, printer_io=False, printer_download=False):
     env = {key: value for key, value in os.environ.items() if
            not any(word in key.upper() for word in ('TS5250_STATE_KEY', 'AS400', 'PUB400', 'SECRET'))}
     windows = sys.platform == 'win32'
@@ -1029,6 +1280,18 @@ def check(binary, web, profile, display_name, scrollbars, account_binary=None, m
         env['PATH'] = str(Path(env['SYSTEMROOT']) / 'System32') if windows else temp
         assert all(shutil.which(tool, path=env['PATH']) is None for tool in ('node', 'npm', 'npx'))
         debug_port = None
+        downloads = None
+        if printer_io or printer_download:
+            if not windows:
+                downloads = Path(temp) / 'downloads'
+                downloads.mkdir()
+            env['LC_ALL'] = 'C.UTF-8'
+            if not windows:
+                user_config = Path(temp) / 'xdg-config'
+                user_config.mkdir()
+                (user_config / 'user-dirs.dirs').write_text(
+                    f'XDG_DOWNLOAD_DIR="{downloads}"\n', encoding='utf8')
+                env['XDG_CONFIG_HOME'] = str(user_config)
         if not windows:
             env.update(DISPLAY=display_name, GDK_BACKEND='x11', LIBGL_ALWAYS_SOFTWARE='1',
                        WEBKIT_DISABLE_DMABUF_RENDERER='1')
@@ -1048,6 +1311,9 @@ def check(binary, web, profile, display_name, scrollbars, account_binary=None, m
                 input=(SYNTHETIC_PASSWORD + '\n').encode('ascii'), capture_output=True, env=env, timeout=LIMIT,
             )
             assert bootstrap.returncode == 0 and not bootstrap.stdout
+            if (printer_io or printer_download) and windows:
+                downloads = Path(state) / 'downloads'
+                downloads.mkdir()
             startup = ['--accounts', '--state-dir', state]
         with socket.socket() as listener:
             listener.bind(('127.0.0.1', 0))
@@ -1076,12 +1342,15 @@ def check(binary, web, profile, display_name, scrollbars, account_binary=None, m
                     origin = wait_desktop(child, desktop_events)
                     browser = WebView2(debug_port, origin) if windows else X11(display_name, child.pid)
                     if printer:
-                        verify_printer(browser, child, origin, listener.getsockname()[1], host_events,
-                                       desktop_events, windows)
+                        saved_name = verify_printer(
+                            browser, child, origin, listener.getsockname()[1], host_events,
+                            desktop_events, windows, downloads, printer_io)
                         return {'engine': 'webview2' if windows else 'webkitgtk',
                                 'node_tools_removed_from_path': True, 'printer_preview': True,
                                 'printer_confirmation_escape_and_focus': True,
-                                'printer_confirmation_wire': True, 'printer_disconnect': True}
+                                'printer_confirmation_wire': True, 'printer_disconnect': True,
+                                'printer_file_saved': saved_name is not None, 'printer_dialog_cancelled': printer_io,
+                                'fixture_filename': saved_name}
                     if multiprotocol:
                         verify_multiprotocol(browser, child, origin, listener.getsockname()[1], host_events,
                                              desktop_events, windows, display_name)
@@ -1150,11 +1419,18 @@ def main():
     parser.add_argument('--account-server', type=Path, help='exercise native account sign-in and saved connection selection')
     parser.add_argument('--multiprotocol', action='store_true', help='exercise native 3270 and VT in both roles')
     parser.add_argument('--printer', action='store_true', help='exercise the saved native printer pane')
+    parser.add_argument('--printer-io', action='store_true', help='also save a fixture and cancel system printing')
+    parser.add_argument('--printer-download-only', action='store_true',
+                        help='save a fixture without opening native system printing')
     args = parser.parse_args()
     if args.multiprotocol and not args.account_server:
         parser.error('--multiprotocol requires --account-server')
     if args.printer and (not args.account_server or args.multiprotocol):
         parser.error('--printer requires --account-server and its own run')
+    if (args.printer_io or args.printer_download_only) and not args.printer:
+        parser.error('printer file tests require --printer')
+    if args.printer_io and args.printer_download_only:
+        parser.error('choose one printer file test mode')
     if sys.platform.startswith('linux') and not args.xvfb:
         parser.error('specify Xvfb with --xvfb')
     if args.account_server and args.scrollbars:
@@ -1166,7 +1442,7 @@ def main():
             for _ in range(2):
                 result = check(args.binary.resolve(), args.web_root.resolve(), profile, display_name, args.scrollbars,
                                args.account_server.resolve() if args.account_server else None,
-                               args.multiprotocol, args.printer)
+                               args.multiprotocol, args.printer, args.printer_io, args.printer_download_only)
                 print(json.dumps(result), flush=True)
 
 

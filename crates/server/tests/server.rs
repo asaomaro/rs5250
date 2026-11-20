@@ -2595,12 +2595,14 @@ fn printer_host_record(peer: &mut impl Write, opcode: u8, flags: u8, body: &[u8]
 
 fn configured_printer(peer: &mut (impl Read + Write)) {
     peer.write_all(&[255, 253, 0, 255, 251, 0]).unwrap();
+    peer.flush().unwrap();
     let mut greeting = [0; 6];
     peer.read_exact(&mut greeting).unwrap();
     assert_eq!(greeting, [255, 251, 0, 255, 253, 0]);
     let mut status = [0x40; 62];
     status[6..10].copy_from_slice(&[0xc9, 0xf9, 0xf0, 0xf2]);
     printer_host_record(peer, 0, 0, &status);
+    peer.flush().unwrap();
 }
 
 fn start_saved_printer(server: &RunningServer, proof: &[(&str, &str)], session: &str) -> Reply {
@@ -3102,6 +3104,150 @@ fn printer_jobs_expose_sandboxed_scs_and_gate_each_confirmation_to_one_eoj() {
         request(&server, "GET", &format!("{printer}/jobs/1/preview")).status,
         404
     );
+}
+
+#[test]
+fn saved_printer_global_capacity_counts_native_sessions_across_owners() {
+    let (_web, _data, server) = accounts_server();
+    let login = sign_in(&server, "root-admin", ACCOUNT_PASSWORD);
+    let administrator = [("Cookie", wire_cookie(&login))];
+    let listener = fixed_listener();
+    let mut sessions: Vec<(String, TcpStream)> = Vec::new();
+    for number in 0..5 {
+        let id = format!("print-fixture-{number}");
+        account_json(
+            &account_request(
+                &server,
+                "POST",
+                "/api/accounts",
+                true,
+                &administrator,
+                Some(json!({"id":id, "role":"user", "password":ACCOUNT_PASSWORD})),
+            ),
+            200,
+        );
+        let login = sign_in(&server, &id, ACCOUNT_PASSWORD);
+        let owner = [("Cookie", wire_cookie(&login))];
+        save_printer_fixture(&server, &owner, &listener);
+        if number == 4 {
+            let blocked = start_saved_printer(&server, &owner, "printer");
+            assert_eq!(account_json(&blocked, 409)["code"], "PRINTER_BUSY");
+            assert_eq!(
+                listener.accept().unwrap_err().kind(),
+                std::io::ErrorKind::WouldBlock
+            );
+            let (path, mut socket) = sessions.pop().unwrap();
+            account_json(
+                &account_request(&server, "DELETE", &path, true, &administrator, None),
+                200,
+            );
+            peer_closed(&mut socket);
+
+            let replacement = printer_path(&start_saved_printer(&server, &owner, "printer"));
+            let mut socket = terminal_peer(&listener);
+            configured_printer(&mut socket);
+            saved_display(&server, &owner, &replacement, |view| {
+                view["state"] == "ready"
+            });
+            sessions.push((replacement, socket));
+        } else {
+            for _ in 0..2 {
+                let path = printer_path(&start_saved_printer(&server, &owner, "printer"));
+                let mut socket = terminal_peer(&listener);
+                configured_printer(&mut socket);
+                saved_display(&server, &owner, &path, |view| view["state"] == "ready");
+                sessions.push((path, socket));
+            }
+        }
+    }
+    for (path, mut socket) in sessions {
+        account_json(
+            &account_request(&server, "DELETE", &path, true, &administrator, None),
+            200,
+        );
+        peer_closed(&mut socket);
+    }
+}
+
+#[test]
+fn saved_printer_tls_verifies_name_and_ca_without_a_plaintext_retry() {
+    use ts5250_tn5250::printer::core::PrinterReply;
+    const CA: &[u8] = include_bytes!("../../hostserver/tests/data/client_tls/ca.der");
+    const OTHER_CA: &[u8] = include_bytes!("../../hostserver/tests/data/client_tls/other-ca.der");
+    const VALID: &[u8] = include_bytes!("../../hostserver/tests/data/client_tls/server.der");
+    const VALID_KEY: &[u8] =
+        include_bytes!("../../hostserver/tests/data/client_tls/server-key.der");
+    const WRONG_NAME: &[u8] =
+        include_bytes!("../../hostserver/tests/data/client_tls/wrong-name.der");
+    const WRONG_KEY: &[u8] =
+        include_bytes!("../../hostserver/tests/data/client_tls/wrong-name-key.der");
+
+    for (ca, certificate, key, accepted) in [
+        (CA, VALID, VALID_KEY, true),
+        (CA, WRONG_NAME, WRONG_KEY, false),
+        (OTHER_CA, VALID, VALID_KEY, false),
+    ] {
+        let trust_dir = tempfile::tempdir().unwrap();
+        let trust = trust_dir.path().join("printer-fixture-ca.der");
+        fs::write(&trust, ca).unwrap();
+        let (_web, _data, server) = native_terminals_server(Some(&trust));
+        let listener = fixed_listener();
+        let mut settings = settings_fixture("tls");
+        settings["systems"][0]["endpoint"]["port"] = json!(listener.local_addr().unwrap().port());
+        let version = read_settings(&server, "/api/settings", &[])["version"].clone();
+        account_json(
+            &save_settings(&server, "/api/settings", &[], &version, settings),
+            200,
+        );
+        let printer = printer_path(&start_saved_printer(&server, &[], "printer"));
+        let mut socket = terminal_peer(&listener);
+        let mut tls =
+            rustls::ServerConnection::new(tls_host(certificate.to_vec(), key.to_vec())).unwrap();
+        if !accepted {
+            assert!(tls.complete_io(&mut socket).is_err());
+            let failure = saved_display(&server, &[], &printer, |view| view["state"] == "failed");
+            assert_eq!(failure["failure"], "connection");
+            assert_eq!(failure["jobs"], json!([]));
+            assert_eq!(
+                listener.accept().unwrap_err().kind(),
+                std::io::ErrorKind::WouldBlock
+            );
+            continue;
+        }
+        let host = std::thread::spawn(move || {
+            let mut peer = rustls::StreamOwned::new(tls, socket);
+            configured_printer(&mut peer);
+            printer_host_record(&mut peer, 1, 0, &[0xc1]);
+            peer.flush().unwrap();
+            assert_eq!(
+                terminal_host_reply(&mut peer),
+                PrinterReply::NoError.record()
+            );
+            printer_host_record(&mut peer, 1, 8, &[]);
+            peer.flush().unwrap();
+            assert_eq!(
+                terminal_host_reply(&mut peer),
+                PrinterReply::NoError.record()
+            );
+            match peer.read(&mut [0]) {
+                Ok(0) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::UnexpectedEof => {}
+                _ => panic!("verified printer stream was not released"),
+            }
+        });
+        saved_display(&server, &[], &printer, |view| {
+            view["jobs"][0]["available"] == true
+        });
+        assert_eq!(
+            request(&server, "GET", &format!("{printer}/jobs/1/preview")).status,
+            200
+        );
+        account_json(
+            &account_request(&server, "DELETE", &printer, true, &[], None),
+            200,
+        );
+        host.join().unwrap();
+    }
 }
 
 #[test]

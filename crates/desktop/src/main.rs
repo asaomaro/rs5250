@@ -262,6 +262,14 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     if close_on_ready && !smoke {
         return Err("--smoke-closeは--smoke-testと一緒に指定してください".into());
     }
+    // WebView2 chooses a destination before the smoke test can scope it to its own temporary state.
+    let fixture_downloads = parsed
+        .options
+        .state_dir
+        .as_ref()
+        .filter(|_| smoke && cfg!(windows))
+        .map(|state| state.join("downloads"))
+        .filter(|path| path.is_absolute() && path.is_dir());
     let session = Arc::new(Session {
         stopped: AtomicBool::new(false),
         server: Mutex::new(None),
@@ -281,6 +289,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             let nav_session = setup_session.clone();
             let load_session = setup_session.clone();
             let title_session = setup_session.clone();
+            let download_session = setup_session.clone();
             let window=WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("ts5250")
                 .inner_size(1100.0, 760.0)
@@ -292,6 +301,26 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 })
                 // 外部リンクと印刷windowの製品対応はT5で個別に検証する。
                 .on_new_window(|_, _| NewWindowResponse::Deny)
+                .on_download(move |_, event| {
+                    let Some(directory) = fixture_downloads.as_ref() else { return true; };
+                    match event {
+                        tauri::webview::DownloadEvent::Requested { url, destination } => {
+                            let origin = download_session.origin.lock().unwrap();
+                            if !origin.as_ref().is_some_and(|expected| expected.origin() == url.origin())
+                                || !url.path().starts_with("/api/printers/") || !url.path().ends_with("/file") {
+                                return false;
+                            }
+                            let Some(file) = destination.file_name() else { return false; };
+                            *destination = directory.join(file);
+                            println!("{}", serde_json::json!({"event":"printer-download-start"}));
+                        }
+                        tauri::webview::DownloadEvent::Finished { success, .. } => {
+                            println!("{}", serde_json::json!({"event":"printer-download-end","success":success}));
+                        }
+                        _ => {}
+                    }
+                    true
+                })
                 .on_page_load(move |window, payload| {
                     if payload.event() == PageLoadEvent::Finished {
                         let is_server = load_session
