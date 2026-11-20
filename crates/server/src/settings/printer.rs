@@ -10,7 +10,7 @@ use ts5250_tn5250::{
 };
 
 const MAX_JOB_BYTES: NonZeroUsize = NonZeroUsize::new(1024 * 1024).unwrap();
-const SCS_LIMITS: ScsLimits = ScsLimits {
+pub(crate) const SCS_LIMITS: ScsLimits = ScsLimits {
     max_input_bytes: MAX_JOB_BYTES.get(),
     max_pages: 128,
     max_materialized_cells: 131_072,

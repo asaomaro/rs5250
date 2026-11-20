@@ -141,6 +141,15 @@ impl Authority {
         self.inner.local_grant.map(|grant| self.mint(grant))
     }
 
+    #[cfg(test)]
+    pub(crate) fn expire_test_cookie(&self, id: GrantId) {
+        let mut state = self.state().unwrap();
+        let GrantKind::Cookie { expires, .. } = &mut state.grants.get_mut(&id).unwrap().kind else {
+            panic!("test grant must be a cookie");
+        };
+        *expires = Instant::now();
+    }
+
     pub fn authenticate(
         &self,
         kind: CredentialKind,

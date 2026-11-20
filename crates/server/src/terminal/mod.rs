@@ -376,7 +376,7 @@ pub(crate) fn closed_response() -> Response {
     response(StatusCode::OK, Snapshot::Closed)
 }
 
-fn random_handle() -> Result<String, Error> {
+pub(crate) fn random_handle() -> Result<String, Error> {
     let mut random = [0_u8; 16];
     SystemRandom::new()
         .fill(&mut random)

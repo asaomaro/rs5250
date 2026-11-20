@@ -3,6 +3,7 @@ mod application;
 pub mod arguments;
 mod assets;
 pub mod authority;
+mod printer;
 pub mod settings;
 mod terminal;
 

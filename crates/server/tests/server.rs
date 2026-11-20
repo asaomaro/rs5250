@@ -2575,6 +2575,347 @@ fn saved_terminal_registry_enforces_ownership_and_retires_only_the_revoked_grant
     peer_closed(&mut second_peer);
 }
 
+fn printer_host_record(peer: &mut impl Write, opcode: u8, flags: u8, body: &[u8]) {
+    use ts5250_tn5250::protocol::gds::{RecordOptions, build_record};
+    let mut record = build_record(opcode, body, RecordOptions::default()).unwrap();
+    record[7] = flags;
+    if opcode == 0 {
+        record[4] = 0x90;
+    }
+    let mut escaped = Vec::new();
+    for byte in record {
+        escaped.push(byte);
+        if byte == 255 {
+            escaped.push(255);
+        }
+    }
+    escaped.extend([255, 239]);
+    peer.write_all(&escaped).unwrap();
+}
+
+fn configured_printer(peer: &mut (impl Read + Write)) {
+    peer.write_all(&[255, 253, 0, 255, 251, 0]).unwrap();
+    let mut greeting = [0; 6];
+    peer.read_exact(&mut greeting).unwrap();
+    assert_eq!(greeting, [255, 251, 0, 255, 253, 0]);
+    let mut status = [0x40; 62];
+    status[6..10].copy_from_slice(&[0xc9, 0xf9, 0xf0, 0xf2]);
+    printer_host_record(peer, 0, 0, &status);
+}
+
+fn start_saved_printer(server: &RunningServer, proof: &[(&str, &str)], session: &str) -> Reply {
+    account_request(
+        server,
+        "POST",
+        "/api/printers",
+        true,
+        proof,
+        Some(json!({"session": session})),
+    )
+}
+
+fn printer_path(started: &Reply) -> String {
+    let reply = account_json(started, 202);
+    format!("/api/printers/{}", reply["handle"].as_str().unwrap())
+}
+
+fn save_printer_fixture(server: &RunningServer, proof: &[(&str, &str)], peer: &TcpListener) {
+    let mut saved = settings_fixture("plaintext");
+    saved["systems"][0]["endpoint"]["port"] = json!(peer.local_addr().unwrap().port());
+    let path = "/api/settings";
+    let version = read_settings(server, path, proof)["version"].clone();
+    account_json(&save_settings(server, path, proof, &version, saved), 200);
+}
+
+#[test]
+fn printer_retention_publishes_the_eviction_boundary_and_clears_protected_jobs_on_close() {
+    use ts5250_tn5250::printer::core::PrinterReply;
+    let web = dist();
+    let data = tempfile::tempdir().unwrap();
+    let mut server = RunningServer::start(&ServerOptions {
+        web_root: web.path().into(),
+        port: 0,
+        state_dir: Some(data.path().join("state")),
+    })
+    .unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    save_printer_fixture(&server, &[], &listener);
+    account_json(&start_saved_printer(&server, &[], "display"), 409);
+    let printer = printer_path(&start_saved_printer(&server, &[], "printer"));
+    let mut peer = terminal_peer(&listener);
+    configured_printer(&mut peer);
+    assert_eq!(read_settings(&server, "/api/printers", &[]), json!([]));
+    saved_display(&server, &[], &printer, |view| view["state"] == "ready");
+    let no_error = PrinterReply::NoError.record();
+    for id in 1..=6 {
+        printer_host_record(&mut peer, 1, 0, &[0xc1, 0x0c, 0xc2]);
+        assert_eq!(terminal_host_reply(&mut peer), no_error);
+        let clear = id == 6;
+        printer_host_record(
+            &mut peer,
+            if clear { 2 } else { 1 },
+            if clear { 0 } else { 8 },
+            &[],
+        );
+        let expected = if clear {
+            PrinterReply::ClearProcessed.record()
+        } else {
+            no_error
+        };
+        assert_eq!(terminal_host_reply(&mut peer), expected);
+        saved_display(&server, &[], &printer, |view| {
+            view["jobs"]
+                .as_array()
+                .unwrap()
+                .last()
+                .is_some_and(|job| job["id"] == id)
+        });
+    }
+    let current = read_settings(&server, &printer, &[]);
+    assert_eq!(current["evicted_jobs"], 2);
+    assert_eq!(current["last_evicted_job"], 2);
+    let jobs = current["jobs"].as_array().unwrap();
+    assert_eq!(
+        jobs.iter()
+            .map(|job| job["id"].as_u64().unwrap())
+            .collect::<Vec<_>>(),
+        [3, 4, 5, 6]
+    );
+    assert_eq!(jobs[0]["format"], "scs");
+    assert_eq!(jobs[0]["pages"], 2);
+    assert_eq!(jobs[0]["available"], true);
+    assert_eq!(jobs[3]["boundary"], "clear");
+    assert_eq!(jobs[3]["judgment"], "flushed");
+    let second = printer_path(&start_saved_printer(&server, &[], "printer"));
+    let mut second_peer = terminal_peer(&listener);
+    configured_printer(&mut second_peer);
+    saved_display(&server, &[], &second, |view| view["state"] == "ready");
+    account_json(&start_saved_printer(&server, &[], "printer"), 409);
+    assert_eq!(
+        listener.accept().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+    account_json(
+        &account_request(&server, "DELETE", &printer, true, &[], None),
+        200,
+    );
+    peer_closed(&mut peer);
+    let end = read_settings(&server, &printer, &[]);
+    assert_eq!(end["state"], "closed");
+    assert_eq!(end["jobs"], json!([]));
+    assert_eq!(end["evicted_jobs"], 2);
+    let replacement = printer_path(&start_saved_printer(&server, &[], "printer"));
+    let mut replacement_peer = terminal_peer(&listener);
+    configured_printer(&mut replacement_peer);
+    saved_display(&server, &[], &replacement, |view| view["state"] == "ready");
+    server.shutdown();
+    peer_closed(&mut replacement_peer);
+    peer_closed(&mut second_peer);
+}
+
+#[test]
+fn printer_scope_and_logout_fence_one_grant_and_allow_a_separate_grant_of_its_owner() {
+    let (_web, _data, server) = accounts_server();
+    let login = sign_in(&server, "root-admin", ACCOUNT_PASSWORD);
+    let admin = [("Cookie", wire_cookie(&login))];
+    for id in ["printer-owner", "printer-visitor"] {
+        account_json(
+            &account_request(
+                &server,
+                "POST",
+                "/api/accounts",
+                true,
+                &admin,
+                Some(json!({"id":id,"role":"user","password":ACCOUNT_PASSWORD})),
+            ),
+            200,
+        );
+    }
+    let login = sign_in(&server, "printer-owner", ACCOUNT_PASSWORD);
+    let owner = [("Cookie", wire_cookie(&login))];
+    let login = sign_in(&server, "printer-visitor", ACCOUNT_PASSWORD);
+    let visitor = [("Cookie", wire_cookie(&login))];
+    let issue = account_request(
+        &server,
+        "POST",
+        "/api/accounts/printer-owner/bearer",
+        true,
+        &admin,
+        None,
+    );
+    let bearer = format!(
+        "Bearer {}",
+        account_json(&issue, 200)["bearer"].as_str().unwrap()
+    );
+    let alternate = [("Authorization", bearer.as_str())];
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    save_printer_fixture(&server, &owner, &listener);
+
+    let first = printer_path(&start_saved_printer(&server, &owner, "printer"));
+    let mut first_peer = terminal_peer(&listener);
+    configured_printer(&mut first_peer);
+    saved_display(&server, &owner, &first, |view| view["state"] == "ready");
+    let second = printer_path(&start_saved_printer(&server, &alternate, "printer"));
+    let mut second_peer = terminal_peer(&listener);
+    configured_printer(&mut second_peer);
+    saved_display(&server, &alternate, &second, |view| {
+        view["state"] == "ready"
+    });
+
+    assert_eq!(read_settings(&server, "/api/printers", &visitor), json!([]));
+    assert_eq!(
+        read_settings(&server, "/api/printers", &admin)
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    for method in ["GET", "DELETE"] {
+        account_json(
+            &account_request(&server, method, &first, true, &visitor, None),
+            403,
+        );
+    }
+    let forbidden = account_request(
+        &server,
+        "POST",
+        "/api/printers",
+        true,
+        &visitor,
+        Some(json!({
+            "session":"printer", "selection":{"owner":"printer-owner"}
+        })),
+    );
+    account_json(&forbidden, 403);
+    let logged_out = account_request(
+        &server,
+        "DELETE",
+        "/api/access/sessions/current",
+        true,
+        &owner,
+        None,
+    );
+    assert_eq!(logged_out.status, 204);
+    peer_closed(&mut first_peer);
+    assert!(matches!(
+        account_request(&server, "GET", &first, false, &admin, None).status,
+        401 | 404
+    ));
+    assert_eq!(
+        read_settings(&server, &second, &alternate)["state"],
+        "ready"
+    );
+    account_json(
+        &account_request(&server, "DELETE", &second, false, &alternate, None),
+        200,
+    );
+    peer_closed(&mut second_peer);
+}
+
+#[test]
+fn unclaimed_printer_never_enters_visible_history_and_releases_its_socket() {
+    let web = dist();
+    let data = tempfile::tempdir().unwrap();
+    let server = RunningServer::start(&ServerOptions {
+        web_root: web.path().into(),
+        port: 0,
+        state_dir: Some(data.path().join("state")),
+    })
+    .unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    save_printer_fixture(&server, &[], &listener);
+    let printer = printer_path(&start_saved_printer(&server, &[], "printer"));
+    let mut peer = terminal_peer(&listener);
+    configured_printer(&mut peer);
+    assert_eq!(read_settings(&server, "/api/printers", &[]), json!([]));
+    peer.set_read_timeout(Some(Duration::from_secs(14)))
+        .unwrap();
+    peer_closed(&mut peer);
+    assert_eq!(read_settings(&server, "/api/printers", &[]), json!([]));
+    account_json(
+        &account_request(&server, "GET", &printer, false, &[], None),
+        404,
+    );
+    let replacement = printer_path(&start_saved_printer(&server, &[], "printer"));
+    let mut replacement_peer = terminal_peer(&listener);
+    configured_printer(&mut replacement_peer);
+    saved_display(&server, &[], &replacement, |view| view["state"] == "ready");
+    account_json(
+        &account_request(&server, "DELETE", &replacement, true, &[], None),
+        200,
+    );
+    peer_closed(&mut replacement_peer);
+}
+
+#[test]
+fn unclaimed_printer_failures_do_not_evict_a_claimed_terminal_summary() {
+    let web = dist();
+    let data = tempfile::tempdir().unwrap();
+    let server = RunningServer::start(&ServerOptions {
+        web_root: web.path().into(),
+        port: 0,
+        state_dir: Some(data.path().join("state")),
+    })
+    .unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    save_printer_fixture(&server, &[], &listener);
+    let claimed = printer_path(&start_saved_printer(&server, &[], "printer"));
+    let mut peer = terminal_peer(&listener);
+    configured_printer(&mut peer);
+    saved_display(&server, &[], &claimed, |view| view["state"] == "ready");
+    account_json(
+        &account_request(&server, "DELETE", &claimed, true, &[], None),
+        200,
+    );
+    peer_closed(&mut peer);
+
+    let mut failed = Vec::new();
+    for _ in 0..10 {
+        let deadline = Instant::now() + Duration::from_secs(3);
+        let path = loop {
+            let reply = start_saved_printer(&server, &[], "printer");
+            if reply.status == 202 {
+                break printer_path(&reply);
+            }
+            assert_eq!(reply.status, 409);
+            assert!(
+                Instant::now() < deadline,
+                "failed native printer did not retire"
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        };
+        let mut peer = terminal_peer(&listener);
+        peer.write_all(&[255, 253, 0, 255, 251, 0]).unwrap();
+        let mut bytes = [0; 6];
+        peer.read_exact(&mut bytes).unwrap();
+        let mut rejected = [0x40; 62];
+        rejected[6..10].copy_from_slice(&[0xc9, 0xf9, 0xf0, 0xf3]);
+        printer_host_record(&mut peer, 0, 0, &rejected);
+        peer_closed(&mut peer);
+        failed.push(path);
+    }
+    assert_eq!(read_settings(&server, &claimed, &[])["state"], "closed");
+    assert_eq!(
+        read_settings(&server, "/api/printers", &[])
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    account_json(
+        &account_request(&server, "GET", &failed[0], false, &[], None),
+        404,
+    );
+    assert_eq!(
+        read_settings(&server, failed.last().unwrap(), &[])["state"],
+        "failed"
+    );
+}
+
 #[test]
 fn terminal_api_bounds_its_origin_and_exposes_only_the_masked_versioned_screen() {
     use ts5250_tn5250::protocol::gds::parse_record;

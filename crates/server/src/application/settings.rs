@@ -1,9 +1,10 @@
 use super::{Api, ApiError, access::Access, commit_label, decode, decode_with_limit, json};
 use crate::{
     authority::Principal,
+    printer,
     settings::{
-        Actor, Configuration, CredentialInput, DisplaySpec, Endpoint, Identifier, PlainSecret,
-        PrinterPolicy, Scope, Security, SessionKind, SettingsStore,
+        Actor, Configuration, CredentialInput, DisplaySpec, Endpoint, Identifier, Label,
+        PlainSecret, PrinterPolicy, Scope, Security, Session, SessionKind, SettingsStore,
     },
     terminal::ConnectPlan,
 };
@@ -179,7 +180,7 @@ impl SettingsApi {
         &self,
         endpoint: &Endpoint,
         spec: Option<(PrinterOptions, PrinterOutputPolicy)>,
-    ) -> Result<(TransportConfig, PrinterOptions, PrinterOutputPolicy), Readiness> {
+    ) -> Result<printer::Plan, Readiness> {
         let (options, policy) = spec.ok_or(Readiness::WrongKind)?;
         Ok((self.prepare(endpoint)?, options, policy))
     }
@@ -290,7 +291,45 @@ pub(super) async fn resolve_display(
     principal: &Principal,
     selection: Selection,
     id: Identifier,
-) -> Result<(crate::settings::Label, ConnectPlan), ApiError> {
+) -> Result<(Label, ConnectPlan), ApiError> {
+    resolve_saved(api, principal, selection, id, |owner, session, endpoint| {
+        let spec = session.display_spec().map_err(super::Error::from)?;
+        owner
+            .prepare_display(endpoint, spec)
+            .map_err(readiness_error)
+    })
+    .await
+}
+
+pub(super) async fn resolve_printer(
+    api: &Api,
+    principal: &Principal,
+    selection: Selection,
+    id: Identifier,
+) -> Result<(Label, printer::Plan), ApiError> {
+    resolve_saved(api, principal, selection, id, |owner, session, endpoint| {
+        let spec = session.printer_spec().map_err(super::Error::from)?;
+        owner
+            .prepare_printer(endpoint, spec)
+            .map_err(readiness_error)
+    })
+    .await
+}
+
+fn readiness_error(readiness: Readiness) -> ApiError {
+    match readiness {
+        Readiness::TrustRequired | Readiness::WrongKind => ApiError::Conflict,
+        _ => ApiError::BadRequest,
+    }
+}
+
+async fn resolve_saved<T: Send + 'static>(
+    api: &Api,
+    principal: &Principal,
+    selection: Selection,
+    id: Identifier,
+    prepare: impl FnOnce(&SettingsApi, &Session, &Endpoint) -> Result<T, ApiError> + Send + 'static,
+) -> Result<(Label, T), ApiError> {
     let owner = api.settings.clone().ok_or(ApiError::Missing)?;
     let access = owner.admit(principal.clone())?;
     let authority = api.authority.clone();
@@ -302,13 +341,7 @@ pub(super) async fn resolve_display(
         let (session, system) = store
             .resolve_session(&actor, &scope, &id)
             .map_err(super::Error::from)?;
-        let spec = session.display_spec().map_err(super::Error::from)?;
-        let plan = owner
-            .prepare_display(&system.endpoint, spec)
-            .map_err(|readiness| match readiness {
-                Readiness::TrustRequired | Readiness::WrongKind => ApiError::Conflict,
-                _ => ApiError::BadRequest,
-            })?;
+        let plan = prepare(&owner, session, &system.endpoint)?;
         Ok((session.label.clone(), plan))
     })
     .await

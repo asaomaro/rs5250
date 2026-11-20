@@ -215,7 +215,7 @@ async fn persist(
     })
     .await
     .map_err(|_| ApiError::Unavailable)??;
-    api.terminals.retire(&result.retired);
+    api.retire_grants(&result.retired);
     Ok(result)
 }
 

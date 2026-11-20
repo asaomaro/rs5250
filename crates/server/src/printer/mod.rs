@@ -1,0 +1,530 @@
+//! The application owns printer leases and report retention independently of display terminals.
+mod report;
+
+use crate::{
+    authority::{Authority, Error as AccessError, GrantId, OperationPermit, Principal},
+    settings::{Actor, Label},
+    terminal::random_handle,
+};
+use report::{Report, ReportSummary};
+use serde::Serialize;
+use std::{
+    collections::{BTreeMap, VecDeque},
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+use tokio::{
+    sync::{Semaphore, watch},
+    time::{self, Instant},
+};
+use ts5250_tn5250::{
+    printer::{
+        client::{
+            PrinterEnd, PrinterOutputPolicy, PrinterSession, PrinterSessionError, PrinterState,
+        },
+        connection::{PrinterConnectionError, PrinterOptions},
+    },
+    session::{client::SessionTiming, transport::TransportConfig},
+};
+
+const TOTAL_CONNECTIONS: usize = 8;
+const OWNER_CONNECTIONS: usize = 2;
+const ACQUISITION_WAIT: Duration = Duration::from_secs(10);
+const SUMMARY_AGE: Duration = Duration::from_secs(60);
+const REPORT_COUNT: usize = 4;
+const REPORT_BYTES: usize = 8 * 1024 * 1024;
+
+pub(crate) type Plan = (TransportConfig, PrinterOptions, PrinterOutputPolicy);
+
+pub(crate) struct Registry {
+    book: Mutex<Book>,
+    rendering: Arc<Semaphore>,
+}
+
+impl Default for Registry {
+    fn default() -> Self {
+        Self {
+            book: Mutex::default(),
+            rendering: Arc::new(Semaphore::new(2)),
+        }
+    }
+}
+
+#[derive(Default)]
+struct Book {
+    closed: bool,
+    entries: BTreeMap<String, Arc<Entry>>,
+}
+
+pub(crate) struct Entry {
+    handle: String,
+    label: Label,
+    owner: Actor,
+    creator: Principal,
+    state: Mutex<State>,
+    stop: watch::Sender<bool>,
+    finished: watch::Sender<bool>,
+    claimed: watch::Sender<bool>,
+    claim_deadline: Instant,
+}
+
+struct State {
+    phase: Phase,
+    error: Option<&'static str>,
+    hidden: bool,
+    closing: bool,
+    finished_at: Option<Instant>,
+    reports: VecDeque<Report>,
+    bytes: usize,
+    evicted: u64,
+    last_evicted: Option<u64>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Phase {
+    Connecting,
+    Ready,
+    WaitingForOutput,
+    ResolvingOutput,
+    Closing,
+    Closed,
+    Failed,
+}
+
+#[derive(Serialize)]
+pub(crate) struct Summary {
+    handle: String,
+    label: Label,
+    state: Phase,
+    failure: Option<&'static str>,
+    jobs: Vec<ReportSummary>,
+    evicted_jobs: u64,
+    last_evicted_job: Option<u64>,
+}
+
+#[derive(Debug)]
+pub(crate) enum Error {
+    Access(AccessError),
+    Missing,
+    Busy,
+    Unavailable,
+}
+
+impl From<AccessError> for Error {
+    fn from(error: AccessError) -> Self {
+        Self::Access(error)
+    }
+}
+
+impl Registry {
+    pub(crate) fn start(
+        self: &Arc<Self>,
+        authority: Authority,
+        creator: Principal,
+        label: Label,
+        plan: Plan,
+    ) -> Result<Arc<Entry>, Error> {
+        let owner = authority.actor(&creator)?;
+        let handle = random_handle().map_err(|_| Error::Unavailable)?;
+        let mut book = self.book.lock().map_err(|_| Error::Unavailable)?;
+        book.prune();
+        if book.closed || book.entries.contains_key(&handle) {
+            return Err(Error::Unavailable);
+        }
+        let mut total = 0;
+        let mut owned = 0;
+        for entry in book.entries.values() {
+            if !*entry.finished.borrow() {
+                total += 1;
+                owned += usize::from(entry.owner == owner);
+            }
+        }
+        if total >= TOTAL_CONNECTIONS || owned >= OWNER_CONNECTIONS {
+            return Err(Error::Busy);
+        }
+        let startup = authority.admit(&creator, None)?;
+        let entry = Arc::new(Entry {
+            handle: handle.clone(),
+            label,
+            owner,
+            creator,
+            state: Mutex::new(State {
+                phase: Phase::Connecting,
+                error: None,
+                hidden: false,
+                closing: false,
+                finished_at: None,
+                reports: VecDeque::new(),
+                bytes: 0,
+                evicted: 0,
+                last_evicted: None,
+            }),
+            stop: watch::channel(false).0,
+            finished: watch::channel(false).0,
+            claimed: watch::channel(false).0,
+            claim_deadline: Instant::now() + ACQUISITION_WAIT,
+        });
+        book.entries.insert(handle, entry.clone());
+        let worker = entry.clone();
+        let rendering = self.rendering.clone();
+        tokio::spawn(async move {
+            worker.run(authority, plan, startup, rendering).await;
+        });
+        Ok(entry)
+    }
+
+    pub(crate) fn find(
+        &self,
+        authority: &Authority,
+        principal: &Principal,
+        handle: &str,
+    ) -> Result<Arc<Entry>, Error> {
+        let actor = authority.actor(principal)?;
+        let entry = {
+            let mut book = self.book.lock().map_err(|_| Error::Unavailable)?;
+            book.prune();
+            book.entries.get(handle).cloned().ok_or(Error::Missing)?
+        };
+        if !entry.visible_to(&actor) {
+            return Err(AccessError::Forbidden.into());
+        }
+        authority.actor(&entry.creator)?;
+        Ok(entry)
+    }
+
+    pub(crate) fn list<T>(
+        &self,
+        authority: &Authority,
+        principal: &Principal,
+        handoff: impl FnOnce(Vec<Summary>, &[GrantId]) -> T,
+    ) -> Result<T, Error> {
+        let actor = authority.actor(principal)?;
+        let mut book = self.book.lock().map_err(|_| Error::Unavailable)?;
+        book.prune();
+        let mut held = Vec::new();
+        let mut rows = Vec::new();
+        let mut grants = Vec::new();
+        for entry in book.entries.values() {
+            if !entry.visible_to(&actor) || authority.actor(&entry.creator).is_err() {
+                continue;
+            }
+            let current = entry.state.lock().map_err(|_| Error::Unavailable)?;
+            if current.hidden || !*entry.claimed.borrow() {
+                continue;
+            }
+            rows.push(entry.summary(&current));
+            grants.push(entry.creator());
+            held.push(current);
+        }
+        Ok(handoff(rows, &grants))
+    }
+
+    pub(crate) fn retire(&self, grants: &[GrantId]) {
+        let Ok(mut book) = self.book.lock() else {
+            return;
+        };
+        for entry in book.entries.values() {
+            if grants.contains(&entry.creator()) {
+                entry.signal_stop(true);
+            }
+        }
+        book.prune();
+    }
+
+    pub(crate) async fn shutdown(&self) {
+        let entries = {
+            let Ok(mut book) = self.book.lock() else {
+                return;
+            };
+            book.closed = true;
+            book.entries.values().cloned().collect::<Vec<_>>()
+        };
+        for entry in &entries {
+            entry.signal_stop(true);
+        }
+        for entry in entries {
+            entry.wait_closed().await;
+        }
+    }
+}
+
+impl Book {
+    fn prune(&mut self) {
+        let now = Instant::now();
+        let entries: Vec<_> = self.entries.values().cloned().collect();
+        let mut finished_groups = [Vec::new(), Vec::new()];
+        for entry in &entries {
+            let Ok(mut current) = entry.state.lock() else {
+                self.entries.remove(entry.handle());
+                continue;
+            };
+            let Some(finished) = current.finished_at else {
+                continue;
+            };
+            let claimed = *entry.claimed.borrow();
+            let expired = if claimed {
+                now.duration_since(finished) >= SUMMARY_AGE
+            } else {
+                now >= entry.claim_deadline
+            };
+            if current.hidden || expired {
+                current.hidden = true;
+                self.entries.remove(entry.handle());
+                continue;
+            }
+            // A GET can already hold this entry outside the book. Keep its claim
+            // locked until pruning has committed against the selected group.
+            finished_groups[usize::from(claimed)].push((finished, entry.handle(), current));
+        }
+        for mut group in finished_groups {
+            group.sort_unstable_by_key(|(finished, handle, _)| (*finished, *handle));
+            let excess = group.len().saturating_sub(TOTAL_CONNECTIONS);
+            for (_, handle, mut current) in group.into_iter().take(excess) {
+                current.hidden = true;
+                self.entries.remove(handle);
+            }
+        }
+    }
+}
+
+impl Entry {
+    pub(crate) fn handle(&self) -> &str {
+        &self.handle
+    }
+
+    pub(crate) fn creator(&self) -> GrantId {
+        self.creator.grant()
+    }
+
+    fn visible_to(&self, actor: &Actor) -> bool {
+        actor == &self.owner || matches!(actor, Actor::Administrator(_))
+    }
+
+    pub(crate) fn publish_start<T>(&self, handoff: impl FnOnce() -> T) -> Result<T, Error> {
+        let current = self.state.lock().map_err(|_| Error::Unavailable)?;
+        if current.closing || current.hidden {
+            return Err(Error::Missing);
+        }
+        Ok(handoff())
+    }
+
+    pub(crate) fn snapshot<T>(
+        &self,
+        publish: impl FnOnce(Summary) -> (T, bool),
+    ) -> Result<T, Error> {
+        let mut current = self.state.lock().map_err(|_| Error::Unavailable)?;
+        if current.hidden {
+            return Err(Error::Missing);
+        }
+        let acquired = *self.claimed.borrow();
+        if !acquired && Instant::now() >= self.claim_deadline {
+            self.begin_close(&mut current, true);
+            return Err(Error::Missing);
+        }
+        let (result, published) = publish(self.summary(&current));
+        if published && !acquired {
+            self.claimed.send_replace(true);
+        }
+        Ok(result)
+    }
+
+    pub(crate) fn disconnect(
+        &self,
+        authority: &Authority,
+        actor: &Principal,
+    ) -> Result<OperationPermit, Error> {
+        let mut current = self.state.lock().map_err(|_| Error::Unavailable)?;
+        if current.hidden {
+            return Err(Error::Missing);
+        }
+        let proof = authority.admit(actor, Some(self.creator()))?;
+        let hide = !*self.claimed.borrow();
+        self.begin_close(&mut current, hide);
+        Ok(proof)
+    }
+
+    pub(crate) async fn wait_closed(&self) {
+        let _ = self
+            .finished
+            .subscribe()
+            .wait_for(|finished| *finished)
+            .await;
+    }
+
+    fn summary(&self, current: &State) -> Summary {
+        Summary {
+            handle: self.handle.clone(),
+            label: self.label.clone(),
+            state: current.phase,
+            failure: current.error,
+            jobs: current
+                .reports
+                .iter()
+                .map(|report| report.summary.clone())
+                .collect(),
+            evicted_jobs: current.evicted,
+            last_evicted_job: current.last_evicted,
+        }
+    }
+
+    fn signal_stop(&self, hide: bool) {
+        if let Ok(mut current) = self.state.lock() {
+            self.begin_close(&mut current, hide);
+        }
+    }
+
+    fn begin_close(&self, current: &mut State, hide: bool) {
+        current.hidden |= hide;
+        current.closing = true;
+        if current.finished_at.is_none() {
+            current.phase = Phase::Closing;
+        }
+        current.reports.clear();
+        current.bytes = 0;
+        self.stop.send_replace(true);
+    }
+
+    async fn expire_unclaimed(&self) {
+        time::sleep_until(self.claim_deadline).await;
+        if let Ok(mut current) = self.state.lock()
+            && !*self.claimed.borrow()
+        {
+            self.begin_close(&mut current, true);
+            return;
+        }
+        std::future::pending::<()>().await;
+    }
+
+    async fn run(
+        &self,
+        authority: Authority,
+        (transport, options, policy): Plan,
+        startup: OperationPermit,
+        rendering: Arc<Semaphore>,
+    ) {
+        let mut stopping = self.stop.subscribe();
+        let connected = tokio::select! {
+            biased;
+            _ = stopping.wait_for(|stop| *stop) => None,
+            _ = self.expire_unclaimed() => None,
+            result = async {
+                if authority.actor(&self.creator).is_err() {
+                    return None;
+                }
+                Some(PrinterSession::connect(&transport, options, SessionTiming::default(), policy).await)
+            } => result,
+        };
+        drop(startup);
+        let end = match connected {
+            Some(Ok(mut session)) => {
+                let end = self.read_reports(&mut session, rendering).await;
+                self.signal_stop(false);
+                session.close().await;
+                end
+            }
+            Some(Err(error)) => Some(failure(&error)),
+            None => None,
+        };
+        self.finish(end);
+    }
+
+    async fn read_reports(
+        &self,
+        session: &mut PrinterSession,
+        rendering: Arc<Semaphore>,
+    ) -> Option<&'static str> {
+        let mut stopping = self.stop.subscribe();
+        let mut updates = session.subscribe();
+        loop {
+            let native = updates.latest();
+            let phase = match native {
+                PrinterState::Starting | PrinterState::AwaitingDeviceRequest => Phase::Connecting,
+                PrinterState::Ready(_) => Phase::Ready,
+                PrinterState::WaitingForOutput(_) => Phase::WaitingForOutput,
+                PrinterState::ResolvingOutput(_) => Phase::ResolvingOutput,
+                PrinterState::Closed(PrinterEnd::Failure(error)) => return Some(failure(&error)),
+                PrinterState::Closed(_) => return None,
+            };
+            {
+                let Ok(mut current) = self.state.lock() else {
+                    return Some("unavailable");
+                };
+                if current.closing {
+                    return None;
+                }
+                current.phase = phase;
+            }
+            let job = tokio::select! {
+                biased;
+                _ = stopping.wait_for(|stop| *stop) => return None,
+                _ = self.expire_unclaimed(), if !*self.claimed.borrow() => return None,
+                changed = updates.changed() => {
+                    if changed.is_none() {
+                        return Some("connection");
+                    }
+                    continue;
+                },
+                job = session.next_job() => job,
+            };
+            let Some(job) = job else { continue };
+            let report = tokio::select! {
+                biased;
+                _ = stopping.wait_for(|stop| *stop) => return None,
+                _ = self.expire_unclaimed(), if !*self.claimed.borrow() => return None,
+                report = Report::prepare(job, rendering.clone()) => report,
+            };
+            if matches!(session.state(), PrinterState::Closed(_)) {
+                continue;
+            }
+            let Ok(mut current) = self.state.lock() else {
+                return Some("unavailable");
+            };
+            if current.closing {
+                return None;
+            }
+            current.retain(report);
+        }
+    }
+
+    fn finish(&self, error: Option<&'static str>) {
+        if let Ok(mut current) = self.state.lock() {
+            current.phase = if error.is_some() {
+                Phase::Failed
+            } else {
+                Phase::Closed
+            };
+            current.error = error;
+            current.closing = true;
+            current.reports.clear();
+            current.bytes = 0;
+            current.finished_at = Some(Instant::now());
+            self.finished.send_replace(true);
+        }
+    }
+}
+
+impl State {
+    fn retain(&mut self, report: Report) {
+        let size = report.bytes();
+        while self.reports.len() >= REPORT_COUNT || self.bytes + size > REPORT_BYTES {
+            let Some(old) = self.reports.pop_front() else {
+                return;
+            };
+            self.bytes -= old.bytes();
+            self.evicted = self.evicted.saturating_add(1);
+            self.last_evicted = Some(old.summary.id);
+        }
+        self.bytes += size;
+        self.reports.push_back(report);
+    }
+}
+
+fn failure(error: &PrinterSessionError) -> &'static str {
+    match error {
+        PrinterSessionError::ConfirmationTimeout => "confirmation_timeout",
+        PrinterSessionError::Connection(PrinterConnectionError::HoldLimit) => "hold_limit",
+        PrinterSessionError::ReportQueueFull => "report_queue_full",
+        _ => "connection",
+    }
+}

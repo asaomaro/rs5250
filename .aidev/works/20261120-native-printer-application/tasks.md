@@ -22,7 +22,7 @@
       対象: `crates/server/src/settings/{model,store}.rs` の `Session` と `crates/server/src/application/settings.rs` の `SettingsApi::prepare` / 根拠: research A2、A3
       依存: なし
       AC: AC1, AC3, AC4, AC6
-- [ ] T3: プリンターの所有台帳と接続・要約APIを作る。開始、取得、枠、ジョブ取り込み、回収通知、終了、アプリ停止と資格情報の失効を接続する。
+- [x] T3: プリンターの所有台帳と接続・要約APIを作る。開始、取得、枠、ジョブ取り込み、回収通知、終了、アプリ停止と資格情報の失効を接続する。
       対象: `crates/server/src/application/{mod,printers}.rs` の `Api::drain` とプリンタールート（新規）、`crates/server/src/printer` の所有者・台帳（新規） / 根拠: research A1、A2、A6
       依存: T1, T2
       AC: AC1, AC2, AC3, AC4
@@ -42,3 +42,5 @@
 T1の検証はLinux 664件、Windows 664件合格、Linux Clippy合格。許可拒否後に応答を送らず、後続の有効な判断で保留を解けることを実TCPで確認した。独立の有界duplexで部分送信、停止・期限と対向EOFを照合した。停止確認の除去と許可の早期解放はどちらも回帰試験が検出した。
 
 T2の検証はLinux 79件、Windows 77件合格、Linux Clippy合格。保存設定の版、入力の形と保存先、型別オプション、ネイティブ装置名、TLS信頼の有無、受信・確認モードの上限を確認した。
+
+T3の検証はLinux 84件、Windows 82件合格、Linux Clippy合格。固定対向で6件連続の帳票、CLEAR、保持境界、接続枠と補充、取得期限、資格情報ごとの停止を照合した。ログイン時の退役漏れと保持枠の混在は意図的な変更で回帰試験を失敗させて検出した。

@@ -214,7 +214,7 @@ async fn login(State(api): State<Api>, request: Request) -> Result<Response, Api
         .authority
         .login(id, Zeroizing::new(password.into_bytes()))
         .await;
-    api.terminals.retire(&expired);
+    api.retire_grants(&expired);
     let login = result?;
     let actor = api.authority.actor(&login.principal)?;
     let value = login.credential.to_hex();
@@ -264,4 +264,124 @@ fn cookie(name: &str, value: &str, max_age: u64) -> Result<HeaderValue, ApiError
     let mut header = HeaderValue::from_str(&header).map_err(|_| ApiError::Unavailable)?;
     header.set_sensitive(true);
     Ok(header)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        authority::Authority,
+        settings::{Authentication, Label, SettingsStore, initialize_accounts},
+    };
+    use std::{num::NonZeroU16, time::Duration};
+    use tokio::{
+        io::{AsyncReadExt, AsyncWriteExt},
+        net::TcpListener,
+        time,
+    };
+    use ts5250_tn5250::{
+        printer::{client::PrinterOutputPolicy, connection::PrinterOptions},
+        protocol::gds::{RecordOptions, build_record},
+        session::transport::{ConnectTimeouts, TransportConfig, TransportSecurity},
+    };
+
+    #[tokio::test]
+    async fn login_reaping_expired_cookie_retires_its_claimed_printer_without_a_sweep() {
+        let data = tempfile::tempdir().unwrap();
+        let id = Identifier::new("root-fixture").unwrap();
+        let password = "synthetic-expiry-password";
+        let state = data.path().join("state");
+        initialize_accounts(&state, id.clone(), password.as_bytes()).unwrap();
+        let settings = SettingsStore::open(&state, Authentication::Authenticated, None).unwrap();
+        let authority = Authority::authenticated(settings).unwrap();
+        let actor = authority
+            .login(id.clone(), Zeroizing::new(password.as_bytes().to_vec()))
+            .await
+            .result
+            .unwrap()
+            .principal;
+        let api = Api::new(
+            "127.0.0.1:49000".parse().unwrap(),
+            authority,
+            Default::default(),
+            None,
+        );
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let transport = TransportConfig::prepare(
+            "127.0.0.1",
+            NonZeroU16::new(listener.local_addr().unwrap().port()).unwrap(),
+            TransportSecurity::Plaintext,
+            ConnectTimeouts::default(),
+        )
+        .unwrap();
+        let entry = api
+            .printers
+            .start(
+                api.authority.clone(),
+                actor,
+                Label::new("Expiry fixture").unwrap(),
+                (
+                    transport,
+                    PrinterOptions::new(37),
+                    PrinterOutputPolicy::Capture,
+                ),
+            )
+            .unwrap();
+        let (mut peer, _) = time::timeout(Duration::from_secs(2), listener.accept())
+            .await
+            .unwrap()
+            .unwrap();
+        let mut status = [0x40; 62];
+        status[6..10].copy_from_slice(&[0xc9, 0xf9, 0xf0, 0xf2]);
+        let mut startup = build_record(0, &status, RecordOptions::default()).unwrap();
+        startup[4] = 0x90;
+        peer.write_all(
+            &[
+                &[255, 253, 0, 255, 251, 0][..],
+                startup.as_slice(),
+                &[255, 239],
+            ]
+            .concat(),
+        )
+        .await
+        .unwrap();
+        let mut greeting = [0; 6];
+        peer.read_exact(&mut greeting).await.unwrap();
+        assert_eq!(greeting, [255, 251, 0, 255, 253, 0]);
+        time::timeout(Duration::from_secs(2), async {
+            loop {
+                let ready = entry
+                    .snapshot(|summary| {
+                        (
+                            serde_json::to_value(summary).unwrap()["state"] == "ready",
+                            true,
+                        )
+                    })
+                    .unwrap();
+                if ready {
+                    break;
+                }
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .unwrap();
+
+        api.authority.expire_test_cookie(entry.creator());
+        let request = Request::builder()
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(axum::body::Body::from(
+                serde_json::json!({ "id": id, "password": password }).to_string(),
+            ))
+            .unwrap();
+        let reply = login(State(api.clone()), request).await.unwrap();
+        assert_eq!(reply.status(), StatusCode::CREATED);
+        let count = time::timeout(Duration::from_secs(2), peer.read(&mut [0u8]))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(count, 0);
+        entry.wait_closed().await;
+        assert!(entry.snapshot(|_| ((), true)).is_err());
+    }
 }

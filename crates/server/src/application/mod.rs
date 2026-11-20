@@ -2,6 +2,7 @@
 //! Managed writes own their work independently of the caller's response channel.
 mod access;
 mod accounts;
+mod printers;
 mod settings;
 mod terminals;
 mod writes;
@@ -11,7 +12,7 @@ pub(super) use writes::Writes;
 
 use crate::{
     authority::{Authority, CookieRevocation, Error, GrantId, Principal},
-    json_error,
+    json_error, printer,
     settings::{CommitStatus, SettingsError},
     terminal::{Registry, Terminal},
 };
@@ -38,6 +39,7 @@ pub(super) struct Api {
     writes: Arc<Writes>,
     settings: Option<SettingsApi>,
     terminals: Arc<Registry>,
+    printers: Arc<printer::Registry>,
 }
 
 impl Api {
@@ -53,6 +55,7 @@ impl Api {
             writes,
             settings,
             terminals: Arc::new(Registry::default()),
+            printers: Arc::new(printer::Registry::default()),
         }
     }
 
@@ -60,6 +63,7 @@ impl Api {
         let mut routes = access::routes(self.clone())
             .merge(accounts::routes(self.clone()))
             .merge(settings::routes(self.clone()))
+            .merge(printers::routes(self.clone()))
             .merge(terminals::routes(self.clone()));
         // Raw endpoint parameters are reserved for the trusted local form.
         if let Some(terminal) = direct_terminal.filter(|_| self.authority.is_local()) {
@@ -88,7 +92,12 @@ impl Api {
     }
 
     pub(super) async fn shutdown(&self) {
-        self.terminals.shutdown().await;
+        tokio::join!(self.terminals.shutdown(), self.printers.shutdown());
+    }
+
+    fn retire_grants(&self, ids: &[GrantId]) {
+        self.terminals.retire(ids);
+        self.printers.retire(ids);
     }
 
     async fn drain<F: Future<Output = Result<(), Error>>>(
@@ -97,6 +106,7 @@ impl Api {
         wait: impl Fn(tokio::time::Instant) -> F,
     ) -> Result<(), Error> {
         self.terminals.cancel_startups(ids);
+        self.printers.retire(ids);
         let first = tokio::time::Instant::now() + EFFECT_WAIT;
         match wait(first).await {
             Err(Error::Busy) => {
@@ -115,11 +125,11 @@ impl Api {
         {
             Ok(()) => {
                 change.commit()?;
-                self.terminals.retire(&[id]);
+                self.retire_grants(&[id]);
                 Ok(())
             }
             Err(Error::Busy) => {
-                let terminal = self.terminals.clone();
+                let api = self.clone();
                 // Keep this grant stopped until all of its operations report a native settlement.
                 tokio::spawn(async move {
                     loop {
@@ -133,7 +143,7 @@ impl Api {
                         }
                     }
                     if expired && change.commit().is_ok() {
-                        terminal.retire(&[id]);
+                        api.retire_grants(&[id]);
                     }
                 });
                 Err(ApiError::Unavailable)

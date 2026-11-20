@@ -19,6 +19,7 @@ pub use model::{
     Configuration, DevicePattern, DisplayHost, Endpoint, Identifier, Label, SavedDisplayOptions,
     Security, Session, SessionKind, System, VtEncoding,
 };
+pub(crate) use printer::SCS_LIMITS;
 pub use printer::{PrinterOutputMode, SavedPrinterOptions};
 pub use secret::{CredentialInput, PlainSecret, SecretKey};
 pub use shared::PrinterPolicy;

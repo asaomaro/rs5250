@@ -32,6 +32,13 @@ pub enum PrinterOutputPolicy {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PrinterJobId(u64);
 
+impl PrinterJobId {
+    /// Return the connection-local serial number for a presentation adapter.
+    pub const fn get(self) -> u64 {
+        self.0
+    }
+}
+
 /// An output judgment can be applied once, on its original connection.
 #[derive(Clone)]
 pub struct PrinterOutputToken {
