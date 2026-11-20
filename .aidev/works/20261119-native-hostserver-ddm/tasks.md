@@ -20,11 +20,12 @@
       検証: 独立固定バイト、先頭・途中・終端継続長、相関、連鎖、切り詰めと異常な長さ、累積、両OS。一般20バイト接続の回帰。
       結果: Linux／Windowsネイティブのclient各1,016件、失敗・無視0、追加6件。相関の退行注入2件、独立点検0件。
 
-- [ ] T3: 共通サインオン情報を使ってDDMを別ポート・同一ピアで認証する
+- [x] T3: 共通サインオン情報を使ってDDMを別ポート・同一ピアで認証する
       対象: `ddm/wire/auth.rs`、`client/ddm`、`client/{bootstrap.rs,config.rs,transport.rs,mod.rs}`。D1・D2・F1。
       依存: T2
       AC: AC1, AC4, AC5, AC6
       検証: EXCSAT/ACCSEC/SECCHK、全パスワードレベルと通常の置換値、追加要素条件、TLS選定、異種・別相関・拒否、実I/Oの途切れ・期限・取消と再試行なし、両OS。
+      結果: Linux／Windowsネイティブのclient各1,022件、失敗・無視0、追加6件。LinuxのNode.js無し実機を新規2回、独立点検0件。
 
 - [ ] T4: 指定メンバーのS38OPEN、ハンドルとS38CLOSEを実装する
       対象: `ddm/wire/member.rs`、`client/ddm/member.rs`。D3・D4・F3・F4。

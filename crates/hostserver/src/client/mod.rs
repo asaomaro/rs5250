@@ -5,6 +5,7 @@ mod config;
 mod connection;
 mod data_queue;
 pub mod database;
+mod ddm;
 mod dns;
 mod error;
 mod frame;
@@ -24,6 +25,7 @@ pub use data_queue::{
     DataQueueClient, DataQueueFailure, DataQueueFailureKind, DataQueueMetadata,
     DataQueueMutationOutcome, DataQueueOptions, DataQueueStage,
 };
+pub use ddm::{DdmClient, DdmMetadata, DdmOptions};
 pub use error::{ClientError, ClientErrorKind, ConnectionState, Delivery, Phase};
 pub use ifs::{
     DirectoryCursor, IfsClient, IfsContentTag, IfsFailure, IfsFailureKind, IfsFileCleanup,
@@ -97,6 +99,15 @@ impl Client {
         factor: Option<crate::auth::AdditionalFactor>,
     ) -> Result<Connection, ClientError> {
         bootstrap::connect(self, service, credentials, factor).await
+    }
+    /// Authenticate a dedicated DDM socket pinned to the sign-on peer.
+    pub async fn connect_ddm(
+        &self,
+        options: DdmOptions,
+        credentials: crate::auth::Credentials,
+        factor: Option<crate::auth::AdditionalFactor>,
+    ) -> Result<DdmClient, ClientError> {
+        ddm::connect(self, options, credentials, factor).await
     }
 }
 impl std::fmt::Debug for Client {

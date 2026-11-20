@@ -1,0 +1,10 @@
+{
+  "platform": "linux",
+  "node_tools_unavailable": true,
+  "fresh_authenticated_connections": 2,
+  "scope": "Plaintext direct default DDM endpoint; authentication and local close only",
+  "per_connection": {
+    "dedicated_authentication_completed": true,
+    "local_close": true
+  }
+}

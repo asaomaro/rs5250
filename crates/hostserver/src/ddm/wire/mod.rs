@@ -3,6 +3,9 @@
 use crate::error::{Error, ErrorKind as E};
 use std::fmt;
 
+#[cfg(feature = "client")]
+pub(crate) mod auth;
+
 pub const DSS_HEADER_BYTES: usize = 6;
 pub const DSS_SEGMENT_BYTES: usize = 32_767;
 pub const DSS_MAX_LOGICAL_BYTES: usize = 1024 * 1024;

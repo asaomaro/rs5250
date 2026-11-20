@@ -180,6 +180,32 @@ async fn open_addresses(
     } else {
         first
     };
+    secure_socket(config, socket, ip, overall).await
+}
+
+/// DDM uses the sign-on peer and the ACS direct endpoints (DDM F1).
+pub(crate) async fn open_ddm(
+    config: &ClientConfig,
+    peer: IpAddr,
+    overall: Deadline,
+) -> Result<Opened, ClientError> {
+    let socket = tcp(
+        peer,
+        config.ddm_port(),
+        overall.stage(config.timeouts.tcp()),
+        Phase::Tcp,
+    )
+    .await?;
+    secure_socket(config, socket, peer, overall).await
+}
+
+/// Apply one trust and server-name policy to every service, including direct DDM.
+async fn secure_socket(
+    config: &ClientConfig,
+    socket: TcpStream,
+    ip: IpAddr,
+    overall: Deadline,
+) -> Result<Opened, ClientError> {
     match &config.security {
         Security::Plaintext => Ok(Opened {
             stream: Stream::Plain(socket),

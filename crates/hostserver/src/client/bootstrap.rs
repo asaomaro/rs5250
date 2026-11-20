@@ -102,15 +102,19 @@ pub(crate) async fn verify_signon(
     close_signon(&mut connection, overall.stage(config.timeouts.close())).await?;
     Ok(reply)
 }
-/// Resolve/select once, close sign-on, then bootstrap the requested service on exactly that selected peer.
-pub(crate) async fn connect(
+/// Anonymous sign-on attributes and the one peer permitted for a subsequent service handshake.
+pub(crate) struct ServiceAttributes {
+    pub(crate) peer: std::net::IpAddr,
+    pub(crate) level: PasswordLevel,
+    pub(crate) version: u32,
+    pub(crate) mfa: Option<bool>,
+}
+
+pub(crate) async fn service_attributes(
     client: &Client,
-    service: Service,
-    credentials: Credentials,
-    factor: Option<AdditionalFactor>,
-) -> Result<Connection, ClientError> {
+    overall: Deadline,
+) -> Result<ServiceAttributes, ClientError> {
     let config = &client.config;
-    let overall = Deadline::after(config.timeouts.overall());
     let opened = transport::open(config, client.dns.as_ref(), Target::Signon, overall).await?;
     let peer = opened.peer;
     let mut signon = FramedConnection::new(opened.stream, 0xe009, config.wire_limits);
@@ -124,20 +128,39 @@ pub(crate) async fn connect(
     )
     .await?;
     drop(attributes_seed);
-    let (level, version) = checked(
+    let value = checked(
         attributes_deadline,
         Phase::Attributes,
         Delivery::ReplyReceived,
         || {
-            Ok((
-                password_level(&attributes)?,
-                required(attributes.version(), Phase::Attributes)?,
-            ))
+            Ok(ServiceAttributes {
+                peer,
+                level: password_level(&attributes)?,
+                version: required(attributes.version(), Phase::Attributes)?,
+                mfa: attributes.mfa(),
+            })
         },
     )?;
     drop(attributes);
     close_signon(&mut signon, overall.stage(config.timeouts.close())).await?;
-    drop(signon);
+    Ok(value)
+}
+
+/// Resolve/select once, close sign-on, then bootstrap the requested service on exactly that selected peer.
+pub(crate) async fn connect(
+    client: &Client,
+    service: Service,
+    credentials: Credentials,
+    factor: Option<AdditionalFactor>,
+) -> Result<Connection, ClientError> {
+    let config = &client.config;
+    let overall = Deadline::after(config.timeouts.overall());
+    let ServiceAttributes {
+        peer,
+        level,
+        version,
+        ..
+    } = service_attributes(client, overall).await?;
     let opened = transport::open_pinned(config, peer, Target::General(service), overall).await?;
     let mut framed = FramedConnection::new(opened.stream, service.server_id(), config.wire_limits);
     let seed_deadline = overall.stage(config.timeouts.handshake());

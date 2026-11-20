@@ -172,6 +172,7 @@ pub struct ClientConfig {
     pub(crate) security: Security,
     ports: [PortSelection; 7],
     pub(crate) mapper_port: NonZeroU16,
+    ddm_port: Option<NonZeroU16>,
     pub(crate) timeouts: Timeouts,
     pub(crate) wire_limits: WireLimits,
 }
@@ -182,6 +183,7 @@ impl ClientConfig {
             host,
             security: Security::Plaintext,
             ports: [PortSelection::Discover; 7],
+            ddm_port: None,
             mapper_port: NonZeroU16::new(MAPPER_PORT).expect("nonzero protocol constant"),
             timeouts: Timeouts::default(),
             wire_limits: WireLimits::default(),
@@ -209,6 +211,20 @@ impl ClientConfig {
     pub fn with_service_port(mut self, service: Service, port: PortSelection) -> Self {
         self.ports[index(Target::General(service))] = port;
         self
+    }
+    /// Select an explicit port for the separate DDM service.
+    pub fn with_ddm_port(mut self, port: NonZeroU16) -> Self {
+        self.ddm_port = Some(port);
+        self
+    }
+    /// DDM uses its direct standard endpoint when no explicit port was selected (DDM F1).
+    pub(crate) fn ddm_port(&self) -> u16 {
+        self.ddm_port
+            .map(NonZeroU16::get)
+            .unwrap_or(match self.security {
+                Security::Plaintext => 446,
+                Security::Tls(_) => 448,
+            })
     }
     /// Override the mapper endpoint without choosing a default service fallback.
     pub fn with_mapper_port(mut self, port: NonZeroU16) -> Self {
