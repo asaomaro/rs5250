@@ -214,7 +214,7 @@ subtaskへ分割しない。外枠・契約・各プロトコルは独立して�
       依存: T9
       AC: AC7, AC8, AC11
 - [ ] T12: TN3270・VTをそれぞれ追加設計し、Rustで既存契約を検証する
-      対象: 未特定（既存起点は移行元 `packages/tn3270` / `packages/vt`。プロトコルごとに追加分解）
+      対象: TN3270は `20261120-native-tn3270` で設計と8タスクを確定。VTは独立の詳細workへ分解する（移行元 `packages/tn3270` / `packages/vt`）。
       依存: T8
       AC: AC3, AC7, AC11
 - [ ] T13: GUI非依存のRustサーバーと全提供形態をnative APIで接続し、認可・秘密・MCP等を検証する

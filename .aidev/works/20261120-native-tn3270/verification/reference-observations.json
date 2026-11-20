@@ -1,0 +1,308 @@
+{
+  "scope": "Plaintext, initial anonymous sign-on screen; no input or authentication",
+  "acs_direct_runs": 2,
+  "acs_wire_projection_runs": 2,
+  "s3270_direct_runs": 2,
+  "acs_screen": {
+    "rows": 24,
+    "columns": 80,
+    "fields": 13,
+    "visible_input": true,
+    "hidden_input": true,
+    "input_enabled": true,
+    "local_close": true
+  },
+  "host_frames": [
+    {
+      "direction": "host",
+      "kind": "option",
+      "verb": 253,
+      "option": 39
+    },
+    {
+      "direction": "host",
+      "kind": "option",
+      "verb": 253,
+      "option": 24
+    },
+    {
+      "direction": "host",
+      "kind": "sb",
+      "option": 39,
+      "bytes": 20,
+      "operation": 1,
+      "known_names": []
+    },
+    {
+      "direction": "host",
+      "kind": "sb",
+      "option": 24,
+      "bytes": 1,
+      "operation": 1,
+      "static_terminal_type": null
+    },
+    {
+      "direction": "host",
+      "kind": "option",
+      "verb": 253,
+      "option": 25
+    },
+    {
+      "direction": "host",
+      "kind": "option",
+      "verb": 251,
+      "option": 25
+    },
+    {
+      "direction": "host",
+      "kind": "option",
+      "verb": 253,
+      "option": 0
+    },
+    {
+      "direction": "host",
+      "kind": "option",
+      "verb": 251,
+      "option": 0
+    },
+    {
+      "direction": "host",
+      "kind": "eor",
+      "bytes": 6,
+      "initial_code": 17,
+      "structured_fields": [
+        {
+          "bytes": 5,
+          "id": 1,
+          "read_partition_operation": 2
+        }
+      ],
+      "valid_fields": true
+    },
+    {
+      "direction": "host",
+      "kind": "eor",
+      "bytes": 795,
+      "initial_code": 17,
+      "structured_fields": [
+        {
+          "bytes": 789,
+          "id": 64,
+          "outbound_command": 245
+        },
+        {
+          "bytes": 5,
+          "id": 9
+        }
+      ],
+      "valid_fields": true
+    }
+  ],
+  "acs_frames": [
+    {
+      "direction": "acs",
+      "kind": "option",
+      "verb": 251,
+      "option": 39
+    },
+    {
+      "direction": "acs",
+      "kind": "option",
+      "verb": 251,
+      "option": 24
+    },
+    {
+      "direction": "acs",
+      "kind": "sb",
+      "option": 39,
+      "bytes": 57,
+      "operation": 0,
+      "known_names": [
+        "IBMELF"
+      ]
+    },
+    {
+      "direction": "acs",
+      "kind": "sb",
+      "option": 24,
+      "bytes": 13,
+      "operation": 0,
+      "static_terminal_type": "IBM-3278-2-E"
+    },
+    {
+      "direction": "acs",
+      "kind": "option",
+      "verb": 251,
+      "option": 25
+    },
+    {
+      "direction": "acs",
+      "kind": "option",
+      "verb": 253,
+      "option": 25
+    },
+    {
+      "direction": "acs",
+      "kind": "option",
+      "verb": 251,
+      "option": 0
+    },
+    {
+      "direction": "acs",
+      "kind": "option",
+      "verb": 253,
+      "option": 0
+    },
+    {
+      "direction": "acs",
+      "kind": "eor",
+      "bytes": 158,
+      "initial_code": 136,
+      "structured_fields": [
+        {
+          "bytes": 23,
+          "id": 129,
+          "query_reply_type": 129
+        },
+        {
+          "bytes": 8,
+          "id": 129,
+          "query_reply_type": 132
+        },
+        {
+          "bytes": 27,
+          "id": 129,
+          "query_reply_type": 133
+        },
+        {
+          "bytes": 22,
+          "id": 129,
+          "query_reply_type": 134
+        },
+        {
+          "bytes": 13,
+          "id": 129,
+          "query_reply_type": 135
+        },
+        {
+          "bytes": 7,
+          "id": 129,
+          "query_reply_type": 136
+        },
+        {
+          "bytes": 12,
+          "id": 129,
+          "query_reply_type": 149
+        },
+        {
+          "bytes": 6,
+          "id": 129,
+          "query_reply_type": 153
+        },
+        {
+          "bytes": 17,
+          "id": 129,
+          "query_reply_type": 166
+        },
+        {
+          "bytes": 22,
+          "id": 129,
+          "query_reply_type": 128
+        }
+      ],
+      "valid_fields": true
+    }
+  ],
+  "local_basic_tn3270e": [
+    {
+      "engine": "acs",
+      "separate_binary_eor": false,
+      "accepted_empty_functions": true,
+      "terminal_type": "IBM-3278-2-E",
+      "proposal_codes": [
+        0,
+        2,
+        4,
+        5
+      ],
+      "screen_rendered": true,
+      "local_eof": true
+    },
+    {
+      "engine": "acs",
+      "separate_binary_eor": false,
+      "accepted_empty_functions": true,
+      "terminal_type": "IBM-3278-2-E",
+      "proposal_codes": [
+        0,
+        2,
+        4,
+        5
+      ],
+      "screen_rendered": true,
+      "local_eof": true
+    },
+    {
+      "engine": "s3270",
+      "separate_binary_eor": false,
+      "accepted_empty_functions": true,
+      "terminal_type": "IBM-3278-2-E",
+      "proposal_codes": [
+        0,
+        2,
+        4
+      ],
+      "screen_rendered": true,
+      "local_eof": true
+    },
+    {
+      "engine": "s3270",
+      "separate_binary_eor": false,
+      "accepted_empty_functions": true,
+      "terminal_type": "IBM-3278-2-E",
+      "proposal_codes": [
+        0,
+        2,
+        4
+      ],
+      "screen_rendered": true,
+      "local_eof": true
+    }
+  ],
+  "local_basic_tn3270_without_terminal_type": [
+    {
+      "engine": "acs",
+      "terminal_type_requested": false,
+      "bilateral_binary_eor": true,
+      "screen_rendered": true,
+      "local_eof": true
+    },
+    {
+      "engine": "acs",
+      "terminal_type_requested": false,
+      "bilateral_binary_eor": true,
+      "screen_rendered": true,
+      "local_eof": true
+    }
+  ],
+  "local_buffer_address": [
+    {
+      "encoding": "coded12",
+      "bytes": [
+        198,
+        64
+      ],
+      "position": 384,
+      "acs_display_matches": true
+    },
+    {
+      "encoding": "binary14",
+      "bytes": [
+        1,
+        128
+      ],
+      "position": 384,
+      "acs_display_matches": true
+    }
+  ]
+}
