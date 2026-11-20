@@ -113,11 +113,12 @@ def assert_closed(url):
         assert connection.connect_ex(endpoint(url)) != 0, 'HTTP待受けが残っています'
 
 
-def request(url, path, method='GET'):
+def request(url, path, method='GET', *, same_origin=False):
     """pathを正規化せず実HTTPへ渡す。応答bodyは合成／空設定だけを扱う。"""
     connection = http.client.HTTPConnection(*endpoint(url), timeout=3)
     try:
-        connection.request(method, path)
+        headers = {'Origin': url.rstrip('/')} if same_origin else {}
+        connection.request(method, path, headers=headers)
         response = connection.getresponse()
         return response.status, dict(response.getheaders()), response.read()
     finally:
@@ -160,9 +161,11 @@ def verify_http(url):
         ('GET', '/ws', 501), ('GET', '/assets/missing.js', 404),
         ('GET', '/assets/%2e%2e/.env', 400),
     ]:
-        status, headers, body = request(url, path, method)
+        status, headers, body = request(url, path, method, same_origin=method == 'POST')
         assert status == expected and 'error' in json.loads(body)
         assert headers['content-type'] == 'application/json'
+    status, _, body = request(url, '/api/systems', 'POST')
+    assert status == 403 and json.loads(body)['code'] == 'FORBIDDEN'
 
 
 def standalone(web_root, state_root):

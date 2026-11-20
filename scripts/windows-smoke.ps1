@@ -178,7 +178,7 @@ function Assert-ListenerClosed([string]$Url) {
 }
 
 # HTTP/1.0 and raw paths prevent client URI normalization from hiding traversal.
-function Invoke-OwnedRequest([string]$Url, [string]$Path, [string]$Method = 'GET') {
+function Invoke-OwnedRequest([string]$Url, [string]$Path, [string]$Method = 'GET', [switch]$SameOrigin) {
     $uri = Assert-OwnedUri $Url
     Assert-Check ($Path.StartsWith('/') -and -not $Path.Contains("`r") -and -not $Path.Contains("`n")) 'invalid_request_path'
     Assert-Check ($Method -in @('GET', 'HEAD', 'POST')) 'invalid_request_method'
@@ -189,7 +189,8 @@ function Invoke-OwnedRequest([string]$Url, [string]$Path, [string]$Method = 'GET
         $stream = $client.GetStream()
         $stream.ReadTimeout = 3000
         $stream.WriteTimeout = 3000
-        $request = [Text.Encoding]::ASCII.GetBytes("$Method $Path HTTP/1.0`r`nHost: 127.0.0.1`r`nConnection: close`r`n`r`n")
+        $origin = if ($SameOrigin) { "Origin: http://$($uri.Authority)`r`n" } else { '' }
+        $request = [Text.Encoding]::ASCII.GetBytes("$Method $Path HTTP/1.0`r`nHost: $($uri.Authority)`r`n${origin}Connection: close`r`n`r`n")
         $stream.Write($request, 0, $request.Length)
         $buffer = New-Object byte[] 8192
         $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -289,9 +290,11 @@ function Verify-Http([string]$Url) {
         @{ Method = 'GET'; Path = '/assets/missing.js'; Status = 404 },
         @{ Method = 'GET'; Path = '/assets/%2e%2e/.env'; Status = 400 }
     )) {
-        $value = Read-JsonResponse (Invoke-OwnedRequest $Url $item.Path $item.Method) $item.Status
+        $value = Read-JsonResponse (Invoke-OwnedRequest $Url $item.Path $item.Method -SameOrigin:($item.Method -eq 'POST')) $item.Status
         Assert-Check ((Read-Property $value 'error') -is [string]) 'error_shape_mismatch'
     }
+    $denied = Read-JsonResponse (Invoke-OwnedRequest $Url '/api/systems' 'POST') 403
+    Assert-Check ($denied.code -eq 'FORBIDDEN') 'api_origin_boundary_mismatch'
 }
 
 function Wait-OwnedExit($Child, [bool]$Normal) {

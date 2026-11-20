@@ -50,3 +50,10 @@
       AC: AC1, AC2, AC3, AC4, AC5, AC6
       検証: Node.js無しのサーバー・Tauri起動と固定対向、設定とアカウントの保存、失効と送信・公開の全競合、両OSの既存起動、共有レシートの秘匿と後続T13範囲を記録。
       結果: LinuxとWindows MSVCの実standaloneをNode.js無しで反復起動し、Cookie失効、Bearerと設定の再起動・失効、版の拒否を確認した。運用と検証手順を記録し、独立再点検も通過した。
+
+- [x] T8: 既存の両OS起動確認を新しいHTTP境界に合わせる
+      対象: `scripts/native-smoke.py` と `scripts/windows-smoke.ps1`。正式試験R1の差し戻し。
+      依存: T7
+      AC: AC1, AC4, AC6
+      検証: 正規Hostと同一Originの未対応POSTは404、Originを省略したPOSTは403。両OSの試験に同じ対向を置く。
+      結果: LinuxとWindows各5つの既存起動ケースと独立点検が通過。
