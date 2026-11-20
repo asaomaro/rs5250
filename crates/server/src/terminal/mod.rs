@@ -2,7 +2,11 @@
 //! The slot lock protects identity and admission. Native connection, receipt and close waits run outside it.
 
 mod input;
+mod registry;
 mod screen;
+
+pub(crate) use input::Command as InputCommand;
+pub(crate) use registry::{RegisteredTerminal, Registry, RegistryError};
 
 use std::{
     num::NonZeroU16,
@@ -76,14 +80,21 @@ struct Ready {
 impl Ready {
     /// Assign an HTTP version only to a native publication actually obtained for this connection.
     fn mark(&mut self, native: &DisplayVersion) -> Result<u64, Error> {
-        let number = match self.version.as_ref() {
-            Some((seen, number)) if seen == native => return Ok(*number),
-            Some((_, number)) => number.checked_add(1).ok_or(Error::Unavailable)?,
-            None => 1,
-        };
-        self.version = Some((native.clone(), number));
-        Ok(number)
+        mark_version(&mut self.version, native)
     }
+}
+
+fn mark_version(
+    version: &mut Option<(DisplayVersion, u64)>,
+    native: &DisplayVersion,
+) -> Result<u64, Error> {
+    let number = match version.as_ref() {
+        Some((seen, number)) if seen == native => return Ok(*number),
+        Some((_, number)) => number.checked_add(1).ok_or(Error::Unavailable)?,
+        None => 1,
+    };
+    *version = Some((native.clone(), number));
+    Ok(number)
 }
 
 impl Connection {
@@ -174,8 +185,8 @@ impl Connect {
 }
 
 #[derive(Serialize)]
-struct Connected {
-    handle: String,
+pub(crate) struct Connected {
+    pub(crate) handle: String,
 }
 
 #[derive(Serialize)]
@@ -191,7 +202,7 @@ enum Snapshot {
 }
 
 /// Native data is cloned under the slot lock; serialization happens after releasing it.
-enum Publication {
+pub(crate) enum Publication {
     Connecting,
     Open(Presentation, Option<(Arc<DisplayUpdate>, u64)>, Indicators),
     Closed,
@@ -208,7 +219,7 @@ fn presentation_name(presentation: Presentation) -> &'static str {
 
 impl Publication {
     /// Even when the screen is identical, a changed indicator must reach a polling frontend.
-    fn tag(&self) -> String {
+    pub(crate) fn tag(&self) -> String {
         match self {
             Self::Connecting => "\"connecting\"".to_owned(),
             Self::Closed => "\"closed\"".to_owned(),
@@ -243,7 +254,7 @@ impl Publication {
 }
 
 #[derive(Serialize)]
-struct Mutation {
+pub(crate) struct Mutation {
     applied: usize,
     outcome: &'static str,
     aid: &'static str,
@@ -251,7 +262,7 @@ struct Mutation {
 }
 
 #[derive(Clone, Copy)]
-enum Error {
+pub(crate) enum Error {
     Invalid,
     Missing,
     Busy,
@@ -284,11 +295,44 @@ fn response(status: StatusCode, value: impl Serialize) -> Response {
     response
 }
 
-fn one_header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
+pub(crate) fn one_header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     let all = headers.get_all(name);
     let mut values = all.iter();
     let value = values.next()?.to_str().ok()?;
     values.next().is_none().then_some(value)
+}
+
+pub(crate) fn snapshot_response(
+    publication: Publication,
+    headers: &HeaderMap,
+) -> Result<Response, Error> {
+    let tag = publication.tag();
+    let mut reply = if one_header(headers, "if-none-match") == Some(tag.as_str()) {
+        let mut reply = StatusCode::NOT_MODIFIED.into_response();
+        reply
+            .headers_mut()
+            .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+        reply
+    } else {
+        response(StatusCode::OK, publication.into_snapshot()?)
+    };
+    reply.headers_mut().insert(
+        header::ETAG,
+        HeaderValue::from_str(&tag).map_err(|_| Error::Unavailable)?,
+    );
+    Ok(reply)
+}
+
+pub(crate) fn closed_response() -> Response {
+    response(StatusCode::OK, Snapshot::Closed)
+}
+
+fn random_handle() -> Result<String, Error> {
+    let mut random = [0_u8; 16];
+    SystemRandom::new()
+        .fill(&mut random)
+        .map_err(|_| Error::Unavailable)?;
+    Ok(random.iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
 impl Terminal {
@@ -309,14 +353,7 @@ impl Terminal {
     /// Reserve the slot before spawning a task that might finish immediately.
     fn start(self: &Arc<Self>, request: Connect) -> Result<Connected, Error> {
         let (transport, options) = request.prepare()?;
-        let mut random = [0_u8; 16];
-        SystemRandom::new()
-            .fill(&mut random)
-            .map_err(|_| Error::Unavailable)?;
-        let handle = random
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect::<String>();
+        let handle = random_handle()?;
         let mut state = self.state.lock().unwrap();
         if state.stopped {
             return Err(Error::Unavailable);
@@ -457,21 +494,7 @@ async fn snapshot(
 ) -> Result<Response, Error> {
     let handle = one_header(&headers, HANDLE).ok_or(Error::Missing)?;
     let publication = terminal.publication(handle, None)?.ok_or(Error::Missing)?;
-    let tag = publication.tag();
-    let mut reply = if one_header(&headers, "if-none-match") == Some(tag.as_str()) {
-        let mut reply = StatusCode::NOT_MODIFIED.into_response();
-        reply
-            .headers_mut()
-            .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
-        reply
-    } else {
-        response(StatusCode::OK, publication.into_snapshot()?)
-    };
-    reply.headers_mut().insert(
-        header::ETAG,
-        HeaderValue::from_str(&tag).map_err(|_| Error::Unavailable)?,
-    );
-    Ok(reply)
+    snapshot_response(publication, &headers)
 }
 
 async fn disconnect(

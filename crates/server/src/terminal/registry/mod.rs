@@ -1,0 +1,433 @@
+//! Each registered entry has one connection owner and at most one admitted input job.
+//! Registry and entry locks are short. Workers settle native effects before releasing permits.
+mod runner;
+
+use super::{
+    DisplayOptions, DisplayVersion, Error, INPUT_WAIT, Publication, SessionState, TransportConfig,
+    mark_version, random_handle,
+};
+use crate::{
+    authority::{Authority, Error as AccessError, GrantId, OperationPermit, Principal},
+    settings::{Actor, Label},
+};
+use serde::Serialize;
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, Mutex, Weak},
+    time::Duration,
+};
+use tokio::{
+    sync::{mpsc, oneshot, watch},
+    time::Instant,
+};
+use ts5250_tn5250::session::{client::SessionUpdates, interaction::Interaction};
+
+const TOTAL_CONNECTIONS: usize = 32;
+const OWNER_CONNECTIONS: usize = 4;
+const HISTORY_LIMIT: usize = 32;
+const HISTORY_AGE: Duration = Duration::from_secs(30);
+
+#[derive(Default)]
+pub(crate) struct Registry {
+    book: Mutex<Book>,
+}
+
+#[derive(Default)]
+struct Book {
+    closed: bool,
+    entries: BTreeMap<String, Arc<RegisteredTerminal>>,
+}
+
+pub(crate) struct RegisteredTerminal {
+    handle: String,
+    label: Label,
+    owner: Actor,
+    creator: Principal,
+    state: Mutex<EntryState>,
+    input: mpsc::Sender<runner::Job>,
+    stop: watch::Sender<bool>,
+    finished: watch::Sender<bool>,
+}
+
+struct EntryState {
+    phase: Phase,
+    published: Option<(DisplayVersion, u64)>,
+    closing: bool,
+    busy: Option<GrantId>,
+    finished_at: Option<Instant>,
+}
+
+enum Phase {
+    Connecting,
+    Live(SessionUpdates),
+    Failed,
+    Closed,
+}
+
+#[derive(Serialize)]
+pub(crate) struct ListedTerminal {
+    pub(crate) handle: String,
+    pub(crate) label: Label,
+    pub(crate) state: &'static str,
+}
+
+pub(crate) enum RegistryError {
+    Access(AccessError),
+    Terminal(Error),
+}
+
+impl From<AccessError> for RegistryError {
+    fn from(error: AccessError) -> Self {
+        Self::Access(error)
+    }
+}
+
+impl From<Error> for RegistryError {
+    fn from(error: Error) -> Self {
+        Self::Terminal(error)
+    }
+}
+
+impl Registry {
+    pub(crate) fn start(
+        self: &Arc<Self>,
+        authority: Authority,
+        creator: Principal,
+        label: Label,
+        transport: TransportConfig,
+        options: DisplayOptions,
+    ) -> Result<Arc<RegisteredTerminal>, RegistryError> {
+        let owner = authority.actor(&creator)?;
+        let handle = random_handle()?;
+        let mut book = self.book.lock().expect("terminal registry");
+        book.prune();
+        if book.closed || book.entries.contains_key(&handle) {
+            return Err(Error::Unavailable.into());
+        }
+        let mut live = 0;
+        let mut owned = 0;
+        for entry in book.entries.values() {
+            if entry
+                .state
+                .lock()
+                .expect("registered terminal")
+                .finished_at
+                .is_none()
+            {
+                live += 1;
+                owned += usize::from(entry.owner == owner);
+            }
+        }
+        if live >= TOTAL_CONNECTIONS || owned >= OWNER_CONNECTIONS {
+            return Err(Error::Busy.into());
+        }
+        let startup = authority.admit(&creator, None)?;
+        let (input, incoming) = mpsc::channel(1);
+        let (stop, stopping) = watch::channel(false);
+        let entry = Arc::new(RegisteredTerminal {
+            handle: handle.clone(),
+            label,
+            owner,
+            creator,
+            state: Mutex::new(EntryState {
+                phase: Phase::Connecting,
+                published: None,
+                closing: false,
+                busy: None,
+                finished_at: None,
+            }),
+            input,
+            stop,
+            finished: watch::channel(false).0,
+        });
+        book.entries.insert(handle, entry.clone());
+        let runner = runner::Runner {
+            registry: Arc::downgrade(self),
+            entry: entry.clone(),
+            authority,
+            incoming,
+            stopping,
+        };
+        tokio::spawn(runner.run(transport, options, startup));
+        Ok(entry)
+    }
+
+    pub(crate) fn find(
+        &self,
+        authority: &Authority,
+        principal: &Principal,
+        handle: &str,
+    ) -> Result<Arc<RegisteredTerminal>, RegistryError> {
+        let actor = authority.actor(principal)?;
+        let entry = {
+            let mut book = self.book.lock().expect("terminal registry");
+            book.prune();
+            book.entries.get(handle).cloned().ok_or(Error::Missing)?
+        };
+        if !can_see(&actor, &entry.owner) {
+            return Err(AccessError::Forbidden.into());
+        }
+        authority.actor(&entry.creator)?;
+        if entry.state.lock().expect("registered terminal").closing {
+            return Err(Error::Missing.into());
+        }
+        Ok(entry)
+    }
+
+    pub(crate) fn list(
+        &self,
+        authority: &Authority,
+        principal: &Principal,
+    ) -> Result<(Vec<ListedTerminal>, Vec<GrantId>), RegistryError> {
+        let actor = authority.actor(principal)?;
+        let entries: Vec<_> = {
+            let mut book = self.book.lock().expect("terminal registry");
+            book.prune();
+            book.entries.values().cloned().collect()
+        };
+        let mut terminal_list = Vec::new();
+        let mut creators = Vec::new();
+        for entry in entries {
+            if !can_see(&actor, &entry.owner) || authority.actor(&entry.creator).is_err() {
+                continue;
+            }
+            let state = entry.state.lock().expect("registered terminal");
+            if state.closing {
+                continue;
+            }
+            let phase = match &state.phase {
+                Phase::Connecting => "connecting",
+                Phase::Failed => "failed",
+                Phase::Closed => "closed",
+                Phase::Live(updates) => match updates.latest() {
+                    SessionState::Live { .. } => "open",
+                    SessionState::Closed(_) => "closed",
+                },
+            };
+            terminal_list.push(ListedTerminal {
+                handle: entry.handle.clone(),
+                label: entry.label.clone(),
+                state: phase,
+            });
+            creators.push(entry.creator());
+        }
+        Ok((terminal_list, creators))
+    }
+
+    pub(crate) fn cancel_startups(&self, grants: &[GrantId]) {
+        self.signal(|entry, state| {
+            grants.contains(&entry.creator()) && matches!(state.phase, Phase::Connecting)
+        });
+    }
+
+    pub(crate) fn force_effects(&self, grants: &[GrantId]) {
+        self.signal(|entry, state| {
+            matches!(state.phase, Phase::Connecting) && grants.contains(&entry.creator())
+                || state.busy.is_some_and(|actor| {
+                    grants.contains(&actor) || grants.contains(&entry.creator())
+                })
+        });
+    }
+
+    pub(crate) fn retire(&self, grants: &[GrantId]) {
+        self.signal(|entry, _| grants.contains(&entry.creator()));
+    }
+
+    fn signal(&self, needed: impl Fn(&RegisteredTerminal, &EntryState) -> bool) {
+        let mut book = self.book.lock().expect("terminal registry");
+        book.entries.retain(|_, entry| {
+            let mut state = entry.state.lock().expect("registered terminal");
+            if needed(entry, &state) {
+                entry.begin_close(&mut state);
+            }
+            !state.closing || state.finished_at.is_none()
+        });
+    }
+
+    pub(crate) async fn shutdown(&self) {
+        let entries: Vec<_> = {
+            let mut book = self.book.lock().expect("terminal registry");
+            book.closed = true;
+            book.entries.values().cloned().collect()
+        };
+        for entry in &entries {
+            entry.signal_stop();
+        }
+        for entry in entries {
+            entry.wait_closed().await;
+        }
+    }
+
+    pub(crate) fn forget_closed(&self, entry: &Arc<RegisteredTerminal>) {
+        let mut book = self.book.lock().expect("terminal registry");
+        if book
+            .entries
+            .get(entry.handle())
+            .is_some_and(|installed| Arc::ptr_eq(installed, entry))
+            && entry
+                .state
+                .lock()
+                .expect("registered terminal")
+                .finished_at
+                .is_some()
+        {
+            book.entries.remove(entry.handle());
+        }
+    }
+
+    fn settled(registry: &Weak<Self>, entry: &Arc<RegisteredTerminal>, final_phase: Phase) {
+        if let Some(registry) = registry.upgrade() {
+            let mut book = registry.book.lock().expect("terminal registry");
+            let closing = {
+                let mut current = entry.state.lock().expect("registered terminal");
+                current.phase = final_phase;
+                current.finished_at = Some(Instant::now());
+                current.closing
+            };
+            if closing {
+                book.entries.remove(entry.handle());
+            }
+            book.prune();
+        }
+        entry.finished.send_replace(true);
+    }
+}
+
+impl Book {
+    fn prune(&mut self) {
+        let now = Instant::now();
+        let mut recent = Vec::new();
+        self.entries.retain(|handle, entry| {
+            let state = entry.state.lock().expect("registered terminal");
+            if let Some(at) = state.finished_at {
+                if now.duration_since(at) >= HISTORY_AGE {
+                    return false;
+                }
+                recent.push((at, handle.clone()));
+            }
+            true
+        });
+        if recent.len() > HISTORY_LIMIT {
+            let extra = recent.len() - HISTORY_LIMIT;
+            recent.sort_unstable();
+            for (_, handle) in recent.into_iter().take(extra) {
+                self.entries.remove(&handle);
+            }
+        }
+    }
+}
+
+fn can_see(actor: &Actor, owner: &Actor) -> bool {
+    actor == owner || matches!(actor, Actor::Administrator(_))
+}
+
+impl RegisteredTerminal {
+    pub(crate) fn handle(&self) -> &str {
+        &self.handle
+    }
+
+    pub(crate) fn creator(&self) -> GrantId {
+        self.creator.grant()
+    }
+
+    fn begin_close(&self, state: &mut EntryState) {
+        if !state.closing {
+            state.closing = true;
+            self.stop.send_replace(true);
+        }
+    }
+
+    fn signal_stop(&self) {
+        self.begin_close(&mut self.state.lock().expect("registered terminal"));
+    }
+
+    pub(crate) fn disconnect(
+        &self,
+        authority: &Authority,
+        actor: &Principal,
+    ) -> Result<OperationPermit, RegistryError> {
+        let mut state = self.state.lock().expect("registered terminal");
+        let permit = authority.admit(actor, Some(self.creator()))?;
+        self.begin_close(&mut state);
+        Ok(permit)
+    }
+
+    pub(crate) async fn wait_closed(&self) {
+        let _ = self.finished.subscribe().wait_for(|closed| *closed).await;
+    }
+
+    pub(crate) fn enqueue(
+        &self,
+        authority: &Authority,
+        actor: Principal,
+        wanted: &str,
+        actions: Vec<Interaction>,
+    ) -> Result<oneshot::Receiver<super::Mutation>, RegistryError> {
+        let mut state = self.state.lock().expect("registered terminal");
+        if state.closing {
+            return Err(Error::Missing.into());
+        }
+        if state.busy.is_some() {
+            return Err(Error::Busy.into());
+        }
+        if state.finished_at.is_some() {
+            return Err(Error::Missing.into());
+        }
+        let (native, revision) = state.published.as_ref().ok_or(Error::Stale)?;
+        if wanted != revision.to_string() {
+            return Err(Error::Stale.into());
+        }
+        // This preliminary check holds only through enqueue; the worker re-admits at execution.
+        let _preflight = authority.admit(&actor, Some(self.creator()))?;
+        let (result, response) = oneshot::channel();
+        let native = native.clone();
+        let actor_id = actor.grant();
+        let job = runner::Job {
+            actor,
+            native,
+            actions,
+            result,
+            deadline: Instant::now() + INPUT_WAIT,
+        };
+        self.input.try_send(job).map_err(|_| Error::Unavailable)?;
+        state.busy = Some(actor_id);
+        Ok(response)
+    }
+
+    pub(crate) fn publication(
+        &self,
+        wanted: Option<&DisplayVersion>,
+    ) -> Result<Option<Publication>, Error> {
+        let mut state = self.state.lock().expect("registered terminal");
+        let latest = match &state.phase {
+            Phase::Connecting => return Ok(wanted.is_none().then_some(Publication::Connecting)),
+            Phase::Failed => return Ok(wanted.is_none().then_some(Publication::Failed)),
+            Phase::Closed => return Ok(wanted.is_none().then_some(Publication::Closed)),
+            Phase::Live(updates) => updates.latest(),
+        };
+        if state.closing {
+            return Ok(wanted.is_none().then_some(Publication::Closed));
+        }
+        let SessionState::Live {
+            presentation,
+            display,
+            indicators,
+        } = latest
+        else {
+            return Ok(wanted.is_none().then_some(Publication::Closed));
+        };
+        let current = match display {
+            Some(display) if display.version.is_some() => {
+                let version = display.version.as_ref().expect("checked version");
+                if wanted.is_some_and(|wanted| wanted != version) {
+                    return Ok(None);
+                }
+                let number = mark_version(&mut state.published, version)?;
+                Some((display, number))
+            }
+            _ if wanted.is_some() => return Ok(None),
+            _ => None,
+        };
+        Ok(Some(Publication::Open(presentation, current, indicators)))
+    }
+}

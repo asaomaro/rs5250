@@ -1,4 +1,4 @@
-use super::{Api, ApiError, DRAIN_WAIT, decode, json, protect_headers};
+use super::{Api, ApiError, decode, json, protect_headers};
 use crate::{
     authority::{COOKIE_LIFETIME, Credential, CredentialKind, Error, LoginAttempt, Principal},
     settings::{Actor, Identifier},
@@ -210,10 +210,11 @@ async fn login(State(api): State<Api>, request: Request) -> Result<Response, Api
         return Err(ApiError::Forbidden);
     }
     let SignIn { id, password } = decode(request).await?;
-    let LoginAttempt { result, expired: _ } = api
+    let LoginAttempt { result, expired } = api
         .authority
         .login(id, Zeroizing::new(password.into_bytes()))
         .await;
+    api.terminals.retire(&expired);
     let login = result?;
     let actor = api.authority.actor(&login.principal)?;
     let value = login.credential.to_hex();
@@ -246,10 +247,7 @@ async fn logout(
 
 async fn retire(api: &Api, principal: &Principal) -> Result<Response, ApiError> {
     let change = api.authority.begin_logout(principal)?;
-    change
-        .wait_drained(tokio::time::Instant::now() + DRAIN_WAIT)
-        .await?;
-    change.commit()?;
+    api.finish_cookie(change, false).await?;
     // This reply acknowledges its own revocation with a fixed cookie deletion and no user data.
     let mut reply = StatusCode::NO_CONTENT.into_response();
     reply.headers_mut().insert(

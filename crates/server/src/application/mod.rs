@@ -3,16 +3,17 @@
 mod access;
 mod accounts;
 mod settings;
+mod terminals;
 mod writes;
 
 pub(super) use settings::SettingsApi;
 pub(super) use writes::Writes;
 
 use crate::{
-    authority::{Authority, Error, Principal},
+    authority::{Authority, CookieRevocation, Error, GrantId, Principal},
     json_error,
     settings::{CommitStatus, SettingsError},
-    terminal::Terminal,
+    terminal::{Registry, Terminal},
 };
 use axum::{
     Json, Router,
@@ -27,7 +28,8 @@ use std::{net::SocketAddr, sync::Arc, time::Duration};
 use tokio::sync::oneshot;
 
 const MAX_ACCOUNT_BODY: usize = 8192;
-const DRAIN_WAIT: Duration = Duration::from_secs(7);
+const EFFECT_WAIT: Duration = Duration::from_secs(5);
+const RETIRE_WAIT: Duration = Duration::from_secs(2);
 
 #[derive(Clone)]
 pub(super) struct Api {
@@ -35,6 +37,7 @@ pub(super) struct Api {
     boundary: Arc<access::Boundary>,
     writes: Arc<Writes>,
     settings: Option<SettingsApi>,
+    terminals: Arc<Registry>,
 }
 
 impl Api {
@@ -49,15 +52,16 @@ impl Api {
             boundary: Arc::new(access::Boundary::new(address)),
             writes,
             settings,
+            terminals: Arc::new(Registry::default()),
         }
     }
 
     pub(super) fn routes(&self, direct_terminal: Option<Arc<Terminal>>) -> Router {
         let mut routes = access::routes(self.clone())
             .merge(accounts::routes(self.clone()))
-            .merge(settings::routes(self.clone()));
-        // D5 enables only the scoped saved-reference route in accounts mode. Its terminal owner
-        // is introduced together with authorization rather than exposing the direct terminal here.
+            .merge(settings::routes(self.clone()))
+            .merge(terminals::routes(self.clone()));
+        // Raw endpoint parameters are reserved for the trusted local form.
         if let Some(terminal) = direct_terminal.filter(|_| self.authority.is_local()) {
             routes = routes.merge(terminal.routes());
         }
@@ -74,17 +78,77 @@ impl Api {
             let _ = self.authority.resume_drained_quarantines();
             if let Ok(expired) = self.authority.begin_expirations() {
                 for expiration in expired {
-                    // Accounts mode has no terminal routes at this step. The terminal owner will
-                    // join this path when its scoped sessions are enabled.
-                    let _ = expiration.commit();
+                    let api = self.clone();
+                    tokio::spawn(async move {
+                        let _ = api.finish_cookie(expiration, true).await;
+                    });
                 }
             }
         }
     }
 
+    pub(super) async fn shutdown(&self) {
+        self.terminals.shutdown().await;
+    }
+
+    async fn drain<F: Future<Output = Result<(), Error>>>(
+        &self,
+        ids: &[GrantId],
+        wait: impl Fn(tokio::time::Instant) -> F,
+    ) -> Result<(), Error> {
+        self.terminals.cancel_startups(ids);
+        let first = tokio::time::Instant::now() + EFFECT_WAIT;
+        match wait(first).await {
+            Err(Error::Busy) => {
+                self.terminals.force_effects(ids);
+                wait(first + RETIRE_WAIT).await
+            }
+            result => result,
+        }
+    }
+
+    async fn finish_cookie(&self, change: CookieRevocation, expired: bool) -> Result<(), ApiError> {
+        let id = change.grant();
+        match self
+            .drain(&[id], |deadline| change.wait_drained(deadline))
+            .await
+        {
+            Ok(()) => {
+                change.commit()?;
+                self.terminals.retire(&[id]);
+                Ok(())
+            }
+            Err(Error::Busy) => {
+                let terminal = self.terminals.clone();
+                // Keep this grant stopped until all of its operations report a native settlement.
+                tokio::spawn(async move {
+                    loop {
+                        match change
+                            .wait_drained(tokio::time::Instant::now() + RETIRE_WAIT)
+                            .await
+                        {
+                            Ok(()) => break,
+                            Err(Error::Busy) => {}
+                            Err(_) => return,
+                        }
+                    }
+                    if expired && change.commit().is_ok() {
+                        terminal.retire(&[id]);
+                    }
+                });
+                Err(ApiError::Unavailable)
+            }
+            Err(error) => Err(error.into()),
+        }
+    }
+
     fn publish(&self, actor: &Principal, reply: Response) -> Response {
+        self.publish_for(actor, &[], reply)
+    }
+
+    fn publish_for(&self, actor: &Principal, creators: &[GrantId], reply: Response) -> Response {
         let (sender, mut receiver) = oneshot::channel();
-        match self.authority.publish(actor, None, reply, sender) {
+        match self.authority.publish_many(actor, creators, reply, sender) {
             Ok(()) => receiver
                 .try_recv()
                 .unwrap_or_else(|_| ApiError::Unavailable.into_response()),

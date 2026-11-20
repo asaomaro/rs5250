@@ -103,6 +103,86 @@ async fn negotiate(peer: &mut TcpStream) {
     assert_eq!(reply, [255, 251, 0, 255, 253, 0]);
 }
 
+#[tokio::test]
+async fn guarded_worker_refuses_before_any_native_interaction() {
+    let (mut session, mut peer) = open(options()).await;
+    negotiate(&mut peer).await;
+    let (version, _) = ready(&session).await;
+    let queued = session
+        .submit_guarded(
+            version,
+            Interaction::Input(InputAction::Aid(AidKey::Enter)),
+            || false,
+        )
+        .unwrap();
+    let delivery = queued.delivery();
+    assert!(matches!(queued.wait().await, CommandOutcome::NotStarted));
+    assert_eq!(delivery.latest(), AidDelivery::NotSent);
+    assert!(matches!(session.state(), SessionState::Live { .. }));
+    assert!(
+        time::timeout(Duration::from_millis(50), peer.read_u8())
+            .await
+            .is_err()
+    );
+    session.close().await;
+}
+
+#[tokio::test]
+async fn guarded_deferred_aid_is_discarded_if_authority_changes_before_host_dispatch() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    let (mut session, mut peer) = open(options()).await;
+    negotiate(&mut peer).await;
+    let (initial, _) = ready(&session).await;
+    let mut clear =
+        build_record(2, &[4, 0xf3, 0, 4, 0xd9, 0x71], RecordOptions::default()).unwrap();
+    clear.extend([255, 239]);
+    peer.write_all(&clear).await.unwrap();
+    let mut updates = session.subscribe();
+    let (version, _) = view(
+        wait_for(&mut updates, |state| {
+            matches!(state, SessionState::Live { display: Some(display), .. }
+            if display.version.as_ref().is_some_and(|version| version != &initial))
+        })
+        .await,
+    );
+    let active = Arc::new(AtomicBool::new(true));
+    let proof = active.clone();
+    let command = session
+        .submit_guarded(
+            version,
+            Interaction::Input(InputAction::Aid(AidKey::Enter)),
+            move || proof.load(Ordering::Acquire),
+        )
+        .unwrap();
+    let CommandOutcome::Applied(receipt) = command.wait().await else {
+        panic!("AID was not admitted")
+    };
+    let AidReceipt::Waiting(delivery) = receipt.aid else {
+        panic!("expected deferred AID")
+    };
+    active.store(false, Ordering::Release);
+    let mut read = build_record(2, &[4, 0x42, 0, 0], RecordOptions::default()).unwrap();
+    read.extend([255, 239]);
+    peer.write_all(&read).await.unwrap();
+    assert_eq!(
+        time::timeout(IO_TIMEOUT, delivery.wait()).await.unwrap(),
+        AidDelivery::NotSent
+    );
+    time::timeout(IO_TIMEOUT, session.wait_closed())
+        .await
+        .unwrap();
+    assert!(matches!(session.state(), SessionState::Closed(_)));
+    let mut byte = [0];
+    assert_eq!(
+        time::timeout(IO_TIMEOUT, peer.read(&mut byte))
+            .await
+            .unwrap()
+            .unwrap(),
+        0
+    );
+}
+
 async fn wait_for(
     updates: &mut SessionUpdates,
     predicate: impl Fn(&SessionState) -> bool,

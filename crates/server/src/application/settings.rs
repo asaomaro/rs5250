@@ -21,8 +21,13 @@ use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, oneshot};
-use ts5250_tn5250::session::transport::{
-    ConnectTimeouts, TlsTrust, TransportConfig, TransportSecurity,
+use ts5250_tn5250::{
+    datastream::DisplayConfig,
+    session::{
+        config::DisplayOptions,
+        transport::{ConnectTimeouts, TlsTrust, TransportConfig, TransportSecurity},
+    },
+    terminal_type::ScreenSize,
 };
 
 const MAX_CONFIG_BODY: usize = 4 * 1024 * 1024;
@@ -168,7 +173,7 @@ async fn limit(
 
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Selection {
+pub(super) struct Selection {
     scope: Option<Lane>,
     owner: Option<Identifier>,
 }
@@ -192,6 +197,46 @@ impl Selection {
             }
         }
     }
+}
+
+pub(super) async fn resolve_display(
+    api: &Api,
+    principal: &Principal,
+    selection: Selection,
+    id: Identifier,
+) -> Result<(crate::settings::Label, TransportConfig, DisplayOptions), ApiError> {
+    let owner = api.settings.clone().ok_or(ApiError::Missing)?;
+    let access = owner.admit(principal.clone())?;
+    let authority = api.authority.clone();
+    tokio::task::spawn_blocking(move || {
+        let SettingsRequest { principal, _slot } = access;
+        let store = owner.store.lock().map_err(|_| ApiError::Unavailable)?;
+        let actor = authority.actor(&principal)?;
+        let scope = selection.scope(&actor)?;
+        let (session, system) = store
+            .resolve_session(&actor, &scope, &id)
+            .map_err(super::Error::from)?;
+        if session.kind != SessionKind::Display {
+            return Err(ApiError::Conflict);
+        }
+        let transport = owner
+            .prepare(&system.endpoint)
+            .map_err(|readiness| match readiness {
+                Readiness::TrustRequired => ApiError::Conflict,
+                _ => ApiError::BadRequest,
+            })?;
+        let mut options = DisplayOptions::new(DisplayConfig {
+            ccsid: session.ccsid.map_or(37, |ccsid| u32::from(ccsid.get())),
+            alternate: ScreenSize::Size27x132,
+        });
+        options.device_name = session
+            .device
+            .as_ref()
+            .map(|pattern| pattern.as_str().encode_utf16().collect());
+        Ok((session.label.clone(), transport, options))
+    })
+    .await
+    .map_err(|_| ApiError::Unavailable)?
 }
 
 type Selector = Result<Query<Selection>, QueryRejection>;

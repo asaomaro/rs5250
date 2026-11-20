@@ -6,8 +6,8 @@ use super::{
         Presentation, Received,
     },
     interaction::{
-        AidPublication, AidReceipt, DisplayVersion, Interaction, InteractionReceipt,
-        InteractionRefusal,
+        Admission, AidPublication, AidReceipt, CommandDelivery, DisplayVersion, InputGate,
+        Interaction, InteractionReceipt, InteractionRefusal,
     },
     replay::{ReplayReader, ReplayScript},
     trace::TraceCapture,
@@ -104,11 +104,19 @@ pub enum CommandOutcome {
     Interrupted,
 }
 
-pub struct PendingCommand(oneshot::Receiver<CommandOutcome>);
+pub struct PendingCommand {
+    result: oneshot::Receiver<CommandOutcome>,
+    delivery: CommandDelivery,
+}
 impl PendingCommand {
     /// Wait for the local outcome. Dropping the wait does not retract an admitted command.
     pub async fn wait(self) -> CommandOutcome {
-        self.0.await.unwrap_or(CommandOutcome::Interrupted)
+        self.result.await.unwrap_or(CommandOutcome::Interrupted)
+    }
+
+    /// Read separately from the reply so cancellation cannot conflate admission with delivery.
+    pub fn delivery(&self) -> CommandDelivery {
+        self.delivery.clone()
     }
 }
 
@@ -120,11 +128,13 @@ pub struct DisplaySession {
     task: Option<JoinHandle<()>>,
     work: Duration,
 }
+
 struct Command {
     version: DisplayVersion,
     action: Interaction,
     deadline: Instant,
     result: oneshot::Sender<CommandOutcome>,
+    gate: InputGate,
 }
 
 impl DisplaySession {
@@ -218,29 +228,74 @@ impl DisplaySession {
         version: DisplayVersion,
         action: Interaction,
     ) -> Result<PendingCommand, SubmitError> {
+        self.queue(version, action, None)
+    }
+
+    /// Check external admission in the worker before beginning interaction or sending a deferred AID.
+    /// A refused command has no effects. Refusing a deferred AID retires the connection to settle it.
+    pub fn submit_guarded(
+        &self,
+        version: DisplayVersion,
+        action: Interaction,
+        admit: impl Fn() -> bool + Send + Sync + 'static,
+    ) -> Result<PendingCommand, SubmitError> {
+        self.queue(version, action, Some(Arc::new(admit)))
+    }
+
+    fn queue(
+        &self,
+        version: DisplayVersion,
+        action: Interaction,
+        admission: Option<Admission>,
+    ) -> Result<PendingCommand, SubmitError> {
         if matches!(*self.state.borrow(), SessionState::Closed(_)) {
             return Err(SubmitError::Closed);
         }
         let (result, pending) = oneshot::channel();
+        let delivery = CommandDelivery::default();
         self.commands
             .try_send(Command {
                 version,
                 action,
                 deadline: Instant::now() + self.work,
                 result,
+                gate: InputGate {
+                    admission,
+                    delivery: delivery.clone(),
+                },
             })
             .map_err(|error| match error {
                 mpsc::error::TrySendError::Full(_) => SubmitError::Busy,
                 mpsc::error::TrySendError::Closed(_) => SubmitError::Closed,
             })?;
-        Ok(PendingCommand(pending))
+        Ok(PendingCommand {
+            result: pending,
+            delivery,
+        })
     }
 
     /// Explicit close waits for local resource release. Dropping the session requests the same stop.
     pub async fn close(&mut self) {
+        self.request_close();
+        self.wait_closed().await;
+    }
+
+    fn request_close(&mut self) {
         if let Some(stop) = self.stop.take() {
             let _ = stop.send(());
         }
+    }
+
+    /// Request immediate abort. Await `wait_closed` before treating the socket as released.
+    pub fn abort(&mut self) {
+        self.request_close();
+        if let Some(task) = &self.task {
+            task.abort();
+        }
+    }
+
+    /// Join the worker without losing its handle if this wait is cancelled.
+    pub async fn wait_closed(&mut self) {
         if let Some(task) = self.task.as_mut() {
             let _ = task.await;
             self.task = None;
@@ -357,6 +412,10 @@ async fn run(
                     let _ = command.result.send(CommandOutcome::NotStarted);
                     continue;
                 }
+                if !command.gate.allowed() {
+                    let _ = command.result.send(CommandOutcome::NotStarted);
+                    continue;
+                }
                 let deadline = next_deadline
                     .map_or(command.deadline, |deadline| command.deadline.min(deadline));
                 let result = tokio::select! {
@@ -364,7 +423,7 @@ async fn run(
                     _ = &mut stop => {
                         break (SessionEnd::Requested, Some((command.result, CommandOutcome::Interrupted)));
                     }
-                    result = conversation.interact(&command.version, command.action, deadline) => result,
+                    result = conversation.interact_with_gate(&command.version, command.action, deadline, Some(&command.gate)) => result,
                 };
                 let outcome = match result {
                     Ok(InteractionResult::Applied {

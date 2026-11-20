@@ -170,13 +170,14 @@ impl RunningServer {
                 .fallback(handle)
                 .with_state(snapshot)
                 .nest("/api", api.routes(terminal.clone()));
-            let expiry = tokio::spawn(api.sweep());
+            let expiry = tokio::spawn(api.clone().sweep());
             let _ = axum::serve(listener, app)
                 .with_graceful_shutdown(async move {
                     let _ = stop_rx.await;
                     if let Some(terminal) = terminal {
                         terminal.shutdown().await;
                     }
+                    api.shutdown().await;
                 })
                 .await;
             expiry.abort();

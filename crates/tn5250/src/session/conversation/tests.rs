@@ -606,6 +606,79 @@ async fn pending_aid_receipts_distinguish_read_flush_peer_eof_and_deadline() {
     }
 }
 
+#[tokio::test]
+async fn queued_aid_rechecks_after_a_prior_reply_finishes() {
+    use crate::{aid_keys::AidKey, datastream::input::InputAction};
+    use std::sync::atomic::AtomicBool;
+
+    let (mut session, mut peer) = connect(default_options()).await;
+    initial_display(&mut session, &mut peer).await;
+    let clear =
+        gds::build_record(2, &[4, 0xf3, 0, 4, 0xd9, 0x71], RecordOptions::default()).unwrap();
+    peer.write_all(&framed(&clear)).await.unwrap();
+    next_display(&mut session).await;
+    let valid = Arc::new(AtomicBool::new(true));
+    let proof = valid.clone();
+    let delivery = CommandDelivery::default();
+    let gate = InputGate {
+        admission: Some(Arc::new(move || proof.load(Ordering::Acquire))),
+        delivery: delivery.clone(),
+    };
+    let queued = session
+        .interact_with_gate(
+            &version(&session),
+            Interaction::Input(InputAction::Aid(AidKey::Enter)),
+            deadline(),
+            Some(&gate),
+        )
+        .await
+        .unwrap();
+    let InteractionResult::Applied {
+        receipt:
+            InteractionReceipt {
+                aid: AidReceipt::Waiting(completion),
+                ..
+            },
+        ..
+    } = queued
+    else {
+        panic!("expected a queued AID");
+    };
+    let capabilities = session.active.as_ref().unwrap().state.capabilities;
+    let expected_prior = framed(&query_reply(QueryKind::DeviceCapabilities, capabilities).unwrap());
+    let capability =
+        gds::build_record(3, &[4, 0xf3, 0, 5, 0xd9, 0x70, 0], RecordOptions::default()).unwrap();
+    let combined = [framed(&capability), read_order()].concat();
+    let mut bytes = [0; READ_BYTES];
+    bytes[..combined.len()].copy_from_slice(&combined);
+    let (stream, mut output) = tokio::io::duplex(2);
+    session.active.as_mut().unwrap().transport = Transport::test_stream(stream);
+    let work = session.dispatch_chunk(
+        Ok(ReadChunk {
+            bytes,
+            length: combined.len(),
+            read_at: Instant::now(),
+        }),
+        deadline(),
+    );
+    tokio::pin!(work);
+    let first = tokio::select! {
+        biased;
+        first = output.read_u8() => first.unwrap(),
+        _ = &mut work => panic!("dispatch finished before its blocked prior reply"),
+    };
+    assert_eq!(first, expected_prior[0]);
+    assert_eq!(delivery.latest(), AidDelivery::NotSent);
+    valid.store(false, Ordering::Release);
+    let mut rest = Vec::new();
+    let (result, read) = tokio::join!(&mut work, output.read_to_end(&mut rest));
+    assert!(matches!(result, Err(ConversationError::InputRevoked)));
+    read.unwrap();
+    assert_eq!(rest, expected_prior[1..]);
+    assert_eq!(completion.wait().await, AidDelivery::NotSent);
+    assert_eq!(delivery.latest(), AidDelivery::NotSent);
+}
+
 /// Cancelling in a partial write cannot make the outstanding result look unsent or leave a live view.
 #[tokio::test]
 async fn partial_queued_aid_write_cancellation_reports_possible_delivery() {

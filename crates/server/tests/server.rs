@@ -1584,7 +1584,7 @@ fn terminal_peer(listener: &TcpListener) -> TcpStream {
     }
 }
 
-fn terminal_host_record(peer: &mut TcpStream, body: &[u8]) {
+fn terminal_host_record(peer: &mut impl Write, body: &[u8]) {
     use ts5250_tn5250::protocol::gds::{RecordOptions, build_record};
     let mut data = Vec::new();
     for byte in build_record(2, body, RecordOptions::default()).unwrap() {
@@ -1597,7 +1597,7 @@ fn terminal_host_record(peer: &mut TcpStream, body: &[u8]) {
     peer.write_all(&data).unwrap();
 }
 
-fn terminal_host_reply(peer: &mut TcpStream) -> Vec<u8> {
+fn terminal_host_reply(peer: &mut impl Read) -> Vec<u8> {
     let mut data = Vec::new();
     loop {
         let mut byte = [0];
@@ -1612,6 +1612,352 @@ fn terminal_host_reply(peer: &mut TcpStream) -> Vec<u8> {
         data.push(byte[0]);
         assert!(data.len() <= usize::from(u16::MAX));
     }
+}
+
+fn configured_terminal_peer(peer: &mut (impl Read + Write)) {
+    peer.write_all(&[255, 253, 0, 255, 251, 0]).unwrap();
+    let mut bytes = [0; 6];
+    peer.read_exact(&mut bytes).unwrap();
+    assert_eq!(bytes, [255, 251, 0, 255, 253, 0]);
+    terminal_host_record(
+        peer,
+        &[
+            4, 0x11, 0, 8, 0x11, 1, 1, 0xc1, 0x11, 4, 9, 0x1d, 0x48, 0, 0x20, 0, 6, 0x13, 4, 10,
+        ],
+    );
+    peer.flush().unwrap();
+}
+
+fn saved_connect(server: &RunningServer, proof: &[(&str, &str)]) -> String {
+    let reply = account_request(
+        server,
+        "POST",
+        "/api/terminals",
+        true,
+        proof,
+        Some(json!({"session":"display"})),
+    );
+    account_json(&reply, 202)["handle"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+fn saved_display(
+    server: &RunningServer,
+    proof: &[(&str, &str)],
+    path: &str,
+    ready: impl Fn(&Value) -> bool,
+) -> Value {
+    let deadline = Instant::now() + Duration::from_secs(3);
+    loop {
+        let current = read_settings(server, path, proof);
+        if ready(&current) {
+            return current;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "saved terminal did not publish the expected state"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+fn peer_closed(peer: &mut TcpStream) {
+    match peer.read(&mut [0]) {
+        Ok(0) => {}
+        Err(error)
+            if matches!(
+                error.kind(),
+                std::io::ErrorKind::ConnectionReset | std::io::ErrorKind::ConnectionAborted
+            ) => {}
+        _ => panic!("terminal socket was not released without sending an extra byte"),
+    }
+}
+
+fn tls_host(cert: Vec<u8>, key: Vec<u8>) -> std::sync::Arc<rustls::ServerConfig> {
+    use rustls::{
+        ServerConfig,
+        pki_types::{CertificateDer, PrivatePkcs8KeyDer},
+    };
+    let config = ServerConfig::builder_with_provider(std::sync::Arc::new(
+        rustls::crypto::ring::default_provider(),
+    ))
+    .with_safe_default_protocol_versions()
+    .unwrap()
+    .with_no_client_auth()
+    .with_single_cert(
+        vec![CertificateDer::from(cert)],
+        PrivatePkcs8KeyDer::from(key).into(),
+    )
+    .unwrap();
+    std::sync::Arc::new(config)
+}
+
+#[test]
+fn saved_tls_uses_verified_transport_and_does_not_retry_in_plaintext() {
+    const CA: &[u8] = include_bytes!("../../hostserver/tests/data/client_tls/ca.der");
+    let web = dist();
+    let data = tempfile::tempdir().unwrap();
+    let root = data.path().join("state");
+    let ca = data.path().join("fixture-ca.der");
+    fs::write(&ca, CA).unwrap();
+    let options = ServerOptions {
+        web_root: web.path().into(),
+        port: 0,
+        state_dir: Some(root),
+    };
+    let mut server = RunningServer::start_with_access(
+        &options,
+        Authentication::Local,
+        Some(&ca),
+        &AtomicBool::new(false),
+    )
+    .unwrap();
+    let path = "/api/settings";
+    for (valid, cert, key) in [
+        (
+            true,
+            include_bytes!("../../hostserver/tests/data/client_tls/server.der").as_slice(),
+            include_bytes!("../../hostserver/tests/data/client_tls/server-key.der").as_slice(),
+        ),
+        (
+            false,
+            include_bytes!("../../hostserver/tests/data/client_tls/wrong-name.der").as_slice(),
+            include_bytes!("../../hostserver/tests/data/client_tls/wrong-name-key.der").as_slice(),
+        ),
+    ] {
+        let socket = TcpListener::bind("127.0.0.1:0").unwrap();
+        socket.set_nonblocking(true).unwrap();
+        let config = tls_host(cert.to_vec(), key.to_vec());
+        let mut saved = settings_fixture("tls");
+        saved["systems"][0]["endpoint"]["port"] = json!(socket.local_addr().unwrap().port());
+        let settings = read_settings(&server, path, &[]);
+        account_json(
+            &save_settings(&server, path, &[], &settings["version"], saved),
+            200,
+        );
+        let handle = saved_connect(&server, &[]);
+        let session = format!("/api/terminals/{handle}");
+        let mut peer = terminal_peer(&socket);
+        if valid {
+            let peer = std::thread::spawn(move || {
+                let connection = rustls::ServerConnection::new(config).unwrap();
+                let mut stream = rustls::StreamOwned::new(connection, peer);
+                configured_terminal_peer(&mut stream);
+                match stream.read(&mut [0]) {
+                    Ok(0) => {}
+                    Err(error)
+                        if matches!(
+                            error.kind(),
+                            std::io::ErrorKind::UnexpectedEof | std::io::ErrorKind::ConnectionReset
+                        ) => {}
+                    _ => panic!("native TLS connection did not close"),
+                }
+            });
+            let view = saved_display(&server, &[], &session, |state| !state["view"].is_null());
+            assert_eq!(view["view"]["cells"][0][0], "A");
+            let closed = account_request(&server, "DELETE", &session, true, &[], None);
+            assert_eq!(account_json(&closed, 200)["state"], "closed");
+            peer.join().unwrap();
+        } else {
+            let mut tls = rustls::ServerConnection::new(config).unwrap();
+            assert!(tls.complete_io(&mut peer).is_err());
+            assert_eq!(
+                saved_display(&server, &[], &session, |state| state["state"] == "failed")["state"],
+                "failed"
+            );
+            assert_eq!(
+                socket.accept().unwrap_err().kind(),
+                std::io::ErrorKind::WouldBlock
+            );
+        }
+    }
+    server.shutdown();
+}
+
+#[test]
+fn ended_saved_terminals_release_the_owner_capacity_without_manual_disconnect() {
+    let web = dist();
+    let root = tempfile::tempdir().unwrap();
+    let server = RunningServer::start(&ServerOptions {
+        web_root: web.path().into(),
+        port: 0,
+        state_dir: Some(root.path().join("state")),
+    })
+    .unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let mut fixture = settings_fixture("plaintext");
+    fixture["systems"][0]["endpoint"]["port"] = json!(listener.local_addr().unwrap().port());
+    let path = "/api/settings";
+    let version = read_settings(&server, path, &[]);
+    account_json(
+        &save_settings(&server, path, &[], &version["version"], fixture),
+        200,
+    );
+    let mut history = Vec::new();
+    for _ in 0..6 {
+        let handle = saved_connect(&server, &[]);
+        let mut peer = terminal_peer(&listener);
+        configured_terminal_peer(&mut peer);
+        let path = format!("/api/terminals/{handle}");
+        saved_display(&server, &[], &path, |snapshot| !snapshot["view"].is_null());
+        drop(peer);
+        saved_display(&server, &[], &path, |snapshot| {
+            snapshot["state"] == "closed"
+        });
+        history.push(handle);
+    }
+    let list = read_settings(&server, "/api/terminals", &[]);
+    assert!(
+        list.as_array()
+            .unwrap()
+            .iter()
+            .all(|entry| entry["state"] == "closed")
+    );
+    assert_eq!(list.as_array().unwrap().len(), history.len());
+    let goodbye = format!("/api/terminals/{}", history[0]);
+    account_json(
+        &account_request(&server, "DELETE", &goodbye, true, &[], None),
+        200,
+    );
+    terminal_json(
+        &account_request(&server, "GET", &goodbye, false, &[], None),
+        404,
+    );
+}
+
+#[test]
+fn saved_terminal_registry_enforces_ownership_and_retires_only_the_revoked_grant() {
+    let (_web, _data, server) = accounts_server();
+    let admin_login = sign_in(&server, "root-admin", ACCOUNT_PASSWORD);
+    let admin = [("Cookie", wire_cookie(&admin_login))];
+    for id in ["owner", "visitor"] {
+        let reply = account_request(
+            &server,
+            "POST",
+            "/api/accounts",
+            true,
+            &admin,
+            Some(json!({"id":id,"role":"user","password":ACCOUNT_PASSWORD})),
+        );
+        account_json(&reply, 200);
+    }
+    let owner_login = sign_in(&server, "owner", ACCOUNT_PASSWORD);
+    let owner = [("Cookie", wire_cookie(&owner_login))];
+    let visitor_login = sign_in(&server, "visitor", ACCOUNT_PASSWORD);
+    let visitor = [("Cookie", wire_cookie(&visitor_login))];
+    let issue = account_request(
+        &server,
+        "POST",
+        "/api/accounts/owner/bearer",
+        true,
+        &admin,
+        None,
+    );
+    let token = account_json(&issue, 200);
+    let authorization = format!("Bearer {}", token["bearer"].as_str().unwrap());
+    let alternate = [("Authorization", authorization.as_str())];
+    let peer = TcpListener::bind("127.0.0.1:0").unwrap();
+    peer.set_nonblocking(true).unwrap();
+    let mut config = settings_fixture("plaintext");
+    config["systems"][0]["endpoint"]["port"] = json!(peer.local_addr().unwrap().port());
+    let current = read_settings(&server, "/api/settings", &owner);
+    account_json(
+        &save_settings(
+            &server,
+            "/api/settings",
+            &owner,
+            &current["version"],
+            config,
+        ),
+        200,
+    );
+    let wrong = account_request(
+        &server,
+        "POST",
+        "/api/terminals",
+        true,
+        &visitor,
+        Some(json!({
+            "session":"display","selection":{"owner":"owner"}
+        })),
+    );
+    account_json(&wrong, 403);
+    let first = saved_connect(&server, &owner);
+    let mut first_peer = terminal_peer(&peer);
+    configured_terminal_peer(&mut first_peer);
+    let second = saved_connect(&server, &alternate);
+    let mut second_peer = terminal_peer(&peer);
+    configured_terminal_peer(&mut second_peer);
+    let first_path = format!("/api/terminals/{first}");
+    let second_path = format!("/api/terminals/{second}");
+    let first_view = saved_display(&server, &owner, &first_path, |state| {
+        !state["view"].is_null()
+    });
+    let second_view = saved_display(&server, &alternate, &second_path, |state| {
+        !state["view"].is_null()
+    });
+    assert_eq!(first_view["view"]["cells"][0][0], "A");
+    assert_eq!(second_view["view"]["cells"][0][0], "A");
+    assert_eq!(
+        read_settings(&server, "/api/terminals", &visitor),
+        json!([])
+    );
+    assert_eq!(
+        read_settings(&server, "/api/terminals", &admin)
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    for (method, path) in [
+        ("GET", first_path.clone()),
+        ("DELETE", first_path.clone()),
+        ("POST", format!("{first_path}/input")),
+    ] {
+        account_json(
+            &account_request(&server, method, &path, true, &visitor, None),
+            403,
+        );
+    }
+    let input = format!("{first_path}/input");
+    let text =
+        json!({"version": first_view["view"]["version"], "action":{"type":"text","text":"Q"}});
+    let applied = account_json(
+        &account_request(&server, "POST", &input, true, &admin, Some(text.clone())),
+        200,
+    );
+    assert_eq!(applied["applied"], 1);
+    let stale = account_request(&server, "POST", &input, true, &owner, Some(text));
+    assert_eq!(terminal_json(&stale, 409)["error"], "STALE_DISPLAY");
+    let logged_out = account_request(
+        &server,
+        "DELETE",
+        "/api/access/sessions/current",
+        true,
+        &owner,
+        None,
+    );
+    assert_eq!(logged_out.status, 204);
+    peer_closed(&mut first_peer);
+    let gone = account_request(&server, "GET", &first_path, false, &admin, None);
+    assert!(matches!(gone.status, 401 | 404));
+    assert_eq!(
+        read_settings(&server, &second_path, &alternate)["state"],
+        "open"
+    );
+    assert_eq!(
+        read_settings(&server, "/api/terminals", &admin)
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    let disconnected = account_request(&server, "DELETE", &second_path, false, &alternate, None);
+    assert_eq!(account_json(&disconnected, 200)["state"], "closed");
+    peer_closed(&mut second_peer);
 }
 
 #[test]

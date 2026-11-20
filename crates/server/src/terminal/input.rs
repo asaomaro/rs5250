@@ -13,14 +13,14 @@ pub(super) const MAX_TEXT_CHARS: usize = 64;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct Command {
+pub(crate) struct Command {
     pub version: String,
     pub action: Action,
 }
 
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
-pub(super) enum Action {
+pub(crate) enum Action {
     Text {
         text: String,
     },
@@ -61,7 +61,7 @@ pub(super) enum Action {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub(super) enum Button {
+pub(crate) enum Button {
     Left,
     Middle,
     Right,
@@ -69,7 +69,7 @@ pub(super) enum Button {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub(super) enum Phase {
+pub(crate) enum Phase {
     Press,
     Click,
     DoubleClick,
@@ -77,7 +77,7 @@ pub(super) enum Phase {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub(super) enum Choice {
+pub(crate) enum Choice {
     Select,
     Deselect,
     Activate,
@@ -85,7 +85,7 @@ pub(super) enum Choice {
 
 impl Action {
     /// Validate the entire HTTP input before admitting the first native action.
-    pub(super) fn into_steps(self) -> Option<Vec<Interaction>> {
+    pub(crate) fn into_steps(self) -> Option<Vec<Interaction>> {
         let action = match self {
             Self::Text { text } => {
                 let count = text.chars().count();

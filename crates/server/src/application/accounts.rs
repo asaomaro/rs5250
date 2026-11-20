@@ -1,4 +1,4 @@
-use super::{Api, ApiError, DRAIN_WAIT, access::Access, commit_label, decode, json};
+use super::{Api, ApiError, access::Access, commit_label, decode, json};
 use crate::{
     authority::{AccountChange, Error, Principal, Role, UpdateResult},
     settings::{Actor, Identifier},
@@ -196,8 +196,9 @@ async fn persist(
     change: AccountChange,
 ) -> Result<UpdateResult, ApiError> {
     let update = api.authority.begin_account_update(actor, change).await?;
-    match update
-        .wait_drained(tokio::time::Instant::now() + DRAIN_WAIT)
+    let affected = update.affected_grants()?;
+    match api
+        .drain(&affected, |deadline| update.wait_drained(deadline))
         .await
     {
         Ok(()) => {}
@@ -208,13 +209,14 @@ async fn persist(
         Err(error) => return Err(error.into()),
     }
     let lease = api.writes.admit()?;
-    tokio::task::spawn_blocking(move || {
+    let result = tokio::task::spawn_blocking(move || {
         let _lease = lease;
         update.commit()
     })
     .await
-    .map_err(|_| ApiError::Unavailable)?
-    .map_err(Into::into)
+    .map_err(|_| ApiError::Unavailable)??;
+    api.terminals.retire(&result.retired);
+    Ok(result)
 }
 
 #[derive(Serialize)]
@@ -379,6 +381,34 @@ mod tests {
                     .authenticate(CredentialKind::Bearer, &old)
                     .is_err()
             );
+        });
+    }
+
+    #[test]
+    fn retirement_timeout_leaves_the_document_and_keeps_the_grant_stopped() {
+        run(async {
+            let (root, api, admin) = application().await;
+            let actor = api
+                .authority
+                .login(id("sample"), password())
+                .await
+                .result
+                .unwrap()
+                .principal;
+            let never_settled = api.authority.admit(&actor, None).unwrap();
+            let path = root.path().join("state/accounts.json");
+            let baseline = std::fs::read(&path).unwrap();
+            tokio::time::pause();
+            let changed = persist(&api, &admin, AccountChange::Delete { id: id("sample") }).await;
+            assert!(matches!(changed, Err(ApiError::Unavailable)));
+            assert_eq!(std::fs::read(&path).unwrap(), baseline);
+            assert!(api.authority.actor(&actor).is_err());
+            api.authority.resume_drained_quarantines().unwrap();
+            assert!(api.authority.actor(&actor).is_err());
+            drop(never_settled);
+            api.authority.resume_drained_quarantines().unwrap();
+            assert!(matches!(api.authority.actor(&actor), Ok(Actor::User(_))));
+            assert_eq!(std::fs::read(&path).unwrap(), baseline);
         });
     }
 }

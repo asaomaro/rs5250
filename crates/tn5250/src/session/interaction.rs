@@ -4,7 +4,13 @@ use crate::datastream::{
     error::DisplayError,
     input::{InputAction, InputOutcome},
 };
-use std::{fmt, sync::Arc};
+use std::{
+    fmt,
+    sync::{
+        Arc,
+        atomic::{AtomicU8, Ordering},
+    },
+};
 use tokio::{sync::oneshot, time::Instant};
 
 /// A token is accepted only for the current writable publication on its original connection.
@@ -45,6 +51,45 @@ pub enum AidDelivery {
     Flushed,
     NotSent,
     PossiblySent,
+}
+
+/// Observe the command's own AID independently of authorization or other reply writes.
+#[derive(Clone, Default)]
+pub struct CommandDelivery(Arc<AtomicU8>);
+
+impl CommandDelivery {
+    pub fn latest(&self) -> AidDelivery {
+        match self.0.load(Ordering::Acquire) {
+            2 => AidDelivery::Flushed,
+            1 => AidDelivery::PossiblySent,
+            _ => AidDelivery::NotSent,
+        }
+    }
+
+    pub(super) fn record(&self, delivery: AidDelivery) {
+        self.0.store(
+            match delivery {
+                AidDelivery::NotSent => 0,
+                AidDelivery::PossiblySent => 1,
+                AidDelivery::Flushed => 2,
+            },
+            Ordering::Release,
+        );
+    }
+}
+
+pub(super) type Admission = Arc<dyn Fn() -> bool + Send + Sync>;
+
+#[derive(Clone)]
+pub(super) struct InputGate {
+    pub(super) admission: Option<Admission>,
+    pub(super) delivery: CommandDelivery,
+}
+
+impl InputGate {
+    pub(super) fn allowed(&self) -> bool {
+        self.admission.as_ref().is_none_or(|admit| admit())
+    }
 }
 
 /// Track the delivery of an AID accepted for transmission. A gesture awaiting an unlock or double-click expiry is still input state.
@@ -108,9 +153,14 @@ pub(super) struct PendingAid {
     pub deadline: Instant,
     result: Option<oneshot::Sender<AidDelivery>>,
     delivery: AidDelivery,
+    pub(super) gate: Option<InputGate>,
 }
 impl PendingAid {
-    pub fn new(id: PendingAidId, deadline: Instant) -> (Self, AidCompletion) {
+    pub fn new(
+        id: PendingAidId,
+        deadline: Instant,
+        gate: Option<InputGate>,
+    ) -> (Self, AidCompletion) {
         let (send, receive) = oneshot::channel();
         (
             Self {
@@ -118,6 +168,7 @@ impl PendingAid {
                 deadline,
                 result: Some(send),
                 delivery: AidDelivery::NotSent,
+                gate,
             },
             AidCompletion(receive),
         )

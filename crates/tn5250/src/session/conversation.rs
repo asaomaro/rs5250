@@ -3,8 +3,8 @@ use super::{
     auth::{AuthError, Challenge},
     config::{DisplayOptions, HoldLimits},
     interaction::{
-        AidDelivery, AidReceipt, DisplayVersion, Interaction, InteractionReceipt,
-        InteractionRefusal, PendingAid,
+        AidDelivery, AidReceipt, CommandDelivery, DisplayVersion, InputGate, Interaction,
+        InteractionReceipt, InteractionRefusal, PendingAid,
     },
     replay::{ReplayReader, ReplayScript},
     trace::TraceCapture,
@@ -55,6 +55,7 @@ pub enum ConversationError {
     HeldLimit,
     VersionLimit,
     ModeInterrupted,
+    InputRevoked,
     Closed,
 }
 impl fmt::Display for ConversationError {
@@ -319,7 +320,7 @@ impl Conversation {
         {
             let display = active
                 .state
-                .forward_effects(&mut active.transport, applied, deadline)
+                .forward_effects(&mut active.transport, applied, deadline, None)
                 .await?;
             Some(active.state.publish(Some(display))?)
         } else {
@@ -388,6 +389,17 @@ impl Conversation {
         action: Interaction,
         deadline: Instant,
     ) -> Result<InteractionResult, ConversationError> {
+        self.interact_with_gate(version, action, deadline, None)
+            .await
+    }
+
+    pub(super) async fn interact_with_gate(
+        &mut self,
+        version: &DisplayVersion,
+        action: Interaction,
+        deadline: Instant,
+        gate: Option<&InputGate>,
+    ) -> Result<InteractionResult, ConversationError> {
         let active = self.active.as_ref().ok_or(ConversationError::Closed)?;
         if !active.state.accepts(version) {
             return Ok(InteractionResult::Refused(InteractionRefusal::StaleDisplay));
@@ -400,7 +412,7 @@ impl Conversation {
         ensure_deadline(deadline)?;
         let result = active
             .state
-            .interact(&mut active.transport, action, deadline)
+            .interact(&mut active.transport, action, deadline, gate)
             .await?;
         self.active = Some(active);
         Ok(result)
@@ -468,6 +480,7 @@ impl State {
         transport: &mut Transport,
         action: Interaction,
         deadline: Instant,
+        gate: Option<&InputGate>,
     ) -> Result<InteractionResult, ConversationError> {
         let applied = match action {
             Interaction::Input(action) => self
@@ -489,7 +502,7 @@ impl State {
             }
         };
         let receipt = if let Some(id) = queued {
-            let (pending, completion) = PendingAid::new(id, deadline);
+            let (pending, completion) = PendingAid::new(id, deadline, gate.cloned());
             self.pending_aid = Some(pending);
             AidReceipt::Waiting(completion)
         } else if applied.aid.input_record.is_some() {
@@ -497,14 +510,18 @@ impl State {
         } else {
             AidReceipt::None
         };
-        let mut display = self.forward_effects(transport, applied, deadline).await?;
+        let mut display = self
+            .forward_effects(transport, applied, deadline, gate)
+            .await?;
         while self.progress == Progress::Complete {
             let Some(next) = self.held.pop_front() else {
                 break;
             };
             self.held_bytes -= next.as_slice().len();
             let applied = self.display.apply_record(next.as_slice())?;
-            display = self.forward_effects(transport, applied, deadline).await?;
+            display = self
+                .forward_effects(transport, applied, deadline, None)
+                .await?;
         }
         ensure_deadline(deadline)?;
         let received = self.publish(Some(display))?;
@@ -581,8 +598,10 @@ impl State {
                             self.hold(bytes)?;
                         } else {
                             let applied = self.display.apply_record(bytes.as_slice())?;
-                            display =
-                                Some(self.forward_effects(transport, applied, deadline).await?);
+                            display = Some(
+                                self.forward_effects(transport, applied, deadline, None)
+                                    .await?,
+                            );
                             self.presentation = Presentation::Display;
                             self.startup_deadline = None;
                         }
@@ -691,6 +710,7 @@ impl State {
         transport: &mut Transport,
         applied: Applied,
         deadline: Instant,
+        local: Option<&InputGate>,
     ) -> Result<DisplayUpdate, ConversationError> {
         for (index, effect) in applied.effects.into_iter().enumerate() {
             match effect {
@@ -700,7 +720,8 @@ impl State {
                         .queued_record
                         .filter(|queued| queued.effect == index)
                         .map(|queued| queued.id);
-                    self.send_record(transport, record.as_slice(), deadline, pending)
+                    let immediate = local.filter(|_| applied.aid.input_record == Some(index));
+                    self.send_record(transport, record.as_slice(), deadline, pending, immediate)
                         .await?
                 }
                 Effect::QueryRequest(kind) => {
@@ -708,7 +729,8 @@ impl State {
                         .check(DisplayResource::ReplyBytes, query_reply_gds_len(kind))?;
                     let record = query_reply(kind, self.capabilities)
                         .map_err(|_| ConversationError::Wire)?;
-                    self.send_record(transport, &record, deadline, None).await?;
+                    self.send_record(transport, &record, deadline, None, None)
+                        .await?;
                 }
                 Effect::Alarm => {
                     self.indicators.alarm_count = self.indicators.alarm_count.saturating_add(1)
@@ -740,6 +762,7 @@ impl State {
         record: &[u8],
         deadline: Instant,
         queued: Option<PendingAidId>,
+        immediate: Option<&InputGate>,
     ) -> Result<(), ConversationError> {
         let bytes = self
             .wire
@@ -751,21 +774,56 @@ impl State {
             .is_some_and(|pending| Some(pending.id) == queued)
             && let Some(mut pending) = self.pending_aid.take()
         {
+            // The batch can wait on earlier replies. Check this AID at its own write boundary.
+            if pending.gate.as_ref().is_some_and(|gate| !gate.allowed()) {
+                return Err(ConversationError::InputRevoked);
+            }
             pending.begin_write();
-            let result = transport
-                .write(&bytes, deadline.min(pending.deadline))
-                .await;
-            let delivery = match &result {
-                Ok(()) => AidDelivery::Flushed,
-                Err(error) if error.delivery == TransportDelivery::NotSent => AidDelivery::NotSent,
-                Err(_) => AidDelivery::PossiblySent,
-            };
-            pending.finish(delivery);
+            let observation = pending.gate.as_ref().map(|gate| &gate.delivery);
+            let result = write_aid(
+                transport,
+                &bytes,
+                deadline.min(pending.deadline),
+                observation,
+            )
+            .await;
+            pending.finish(delivery_of(&result));
             result?;
             return Ok(());
         }
-        transport.write(&bytes, deadline).await?;
+        if let Some(gate) = immediate {
+            if !gate.allowed() {
+                return Err(ConversationError::InputRevoked);
+            }
+            write_aid(transport, &bytes, deadline, Some(&gate.delivery)).await?;
+        } else {
+            transport.write(&bytes, deadline).await?;
+        }
         Ok(())
+    }
+}
+
+async fn write_aid(
+    transport: &mut Transport,
+    bytes: &[u8],
+    deadline: Instant,
+    observer: Option<&CommandDelivery>,
+) -> Result<(), TransportError> {
+    if let Some(observer) = observer {
+        observer.record(AidDelivery::PossiblySent);
+    }
+    let result = transport.write(bytes, deadline).await;
+    if let Some(observer) = observer {
+        observer.record(delivery_of(&result));
+    }
+    result
+}
+
+fn delivery_of(result: &Result<(), TransportError>) -> AidDelivery {
+    match result {
+        Ok(()) => AidDelivery::Flushed,
+        Err(error) if error.delivery == TransportDelivery::NotSent => AidDelivery::NotSent,
+        Err(_) => AidDelivery::PossiblySent,
     }
 }
 

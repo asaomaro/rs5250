@@ -294,12 +294,22 @@ impl Authority {
         response: T,
         sender: oneshot::Sender<T>,
     ) -> Result<(), Error> {
+        self.publish_many(principal, creator.as_slice(), response, sender)
+    }
+
+    pub(crate) fn publish_many<T>(
+        &self,
+        principal: &Principal,
+        creators: &[GrantId],
+        response: T,
+        sender: oneshot::Sender<T>,
+    ) -> Result<(), Error> {
         let requester = self.check_owner(principal)?;
         let state = self.state()?;
         let now = Instant::now();
         state.active(requester, now)?;
-        if let Some(id) = creator {
-            state.active(id, now)?;
+        for id in creators {
+            state.active(*id, now)?;
         }
         let delivery = sender.send(response);
         drop(state);
