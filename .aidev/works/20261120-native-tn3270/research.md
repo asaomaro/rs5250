@@ -44,6 +44,12 @@ T2のnative平文2経路でも最初のQueryを確認し、パーティション
 
 実機で最初のホストレコードはSNAのWSF `0x11`、Read Partition `0x01` のQuery操作 `0x02`。ACSは `0x88` の構造化応答を返した。続いて同じWSFにOutbound 3270DS `0x40`（内部Erase/Write `0xf5`）とSet Reply Mode `0x09` が並んだ。 `DS3270::{set3270ReplyCodes,newreply_send_internal}` に選択と長さの根拠があり、SBCSの実測応答は158バイト、種別順は `81,84,85,86,87,88,95,99,a6,80`。ACSが持つ全能力の一括申告を製品の実装範囲とはみなさない。既存のQuery Replyで色・ハイライト・代替寸法・日本語文字セットが必要。Reply Modeは既存TSで受信実装があるため、元のコメントだけで能力を判断しない。 [実機の投影](verification/reference-observations.json)
 
+合成固定対向の配布ACSを各条件2回ずつ観測した。通常Writeの先頭は前レコードの書込み末尾102でなく現カーソル100で、`PS3270::setDefaultSBA` と一致する。PTは直前が普通のデータなら次の欄へ移るまでに元欄の残りをヌルにする。同じケースでRAのGEは指定した4桁で描画用符号を出した。
+
+EAUの新規2回は入力を解錠し、カーソルを0に戻し、保護されないデータだけを消した。Read Bufferを追加した別の新規2回ではカーソル0と、欄3件すべてのMDT保持を確認した。 `PS3270::eraseUnprotectedTo` が欄索引の最終位置を初期化した後、`DS3270::process3270DS` がタグ消去と最初の欄の検索を呼ぶ順序と整合する。WriteのWCCによるMDT要求とは別の処理とする。
+
+モデル5の外側EWAで27×132にした後、Outbound 3270DS内の標準EWを送ると27×132のままだった。別の新規2回で拡張欄応答を指定してからリセットビット付きの入れ子EWを送った場合、Read Bufferの最初のオーダーはSFEだった。 `DS3270::processWCC` と `process3270DS` はWSF内と外側を分ける。Rustは未知の正しい長さのWSFを飛ばし、壊れたレコードの影響は一括で破棄する。 [合成データストリームの結果](verification/reference-datastream.json) [IBM GA23-0059-0](https://www.bitsavers.org/pdf/ibm/3270/GA23-0059-0_3270_Data_Stream_Programmers_Reference_Jan1981.pdf)
+
 ### F5。画面・DBCS・編集
 
 `PS3270::{writeAttribute,getFieldAttribute,getNextFieldPos,getFieldEndPos}` は画面の属性位置と回り込みから欄を求める。 `PS3270::{IsDBCSChar,IsInDBCSSubfield,setAttributeForDBCSWrite,setTextDBCS,entryAssist_generatedDBCSSOSI}` は文字属性とDBCSの文脈を参照する。既存実装が集めた独立例は、SO/SI区間、SFEの文字セットで指定された欄全体、SA指定の連続区間、行またぎの対、混在入力用のInput Control、純DBCS入力を含む。対の所有を行単位でリセットすると行をまたぐ例が壊れる。生バイトと表示上のセルは別情報で、非表示欄の秘匿は画面投影と診断の境界で必要。ACSの数値チェックには設定による分岐があり、既存実機で許可される文字の狭窄を推測で追加しない。

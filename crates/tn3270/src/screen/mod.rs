@@ -4,6 +4,7 @@
 mod attributes;
 mod graphic;
 mod projection;
+mod write;
 
 use std::fmt;
 use ts5250_ebcdic::{Codec, CodecError, codec_for_ccsid};
@@ -13,6 +14,17 @@ use crate::geometry::{Dimensions, Model};
 
 pub use attributes::{Display, ExtendedAttributes, FieldAttributes};
 pub use projection::{Cell, CellKind, Snapshot};
+
+/// Field format is the 3270 default after Erase/Reset.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub enum ReplyMode {
+    #[default]
+    Field,
+    ExtendedField,
+    Character {
+        attributes: Box<[u8]>,
+    },
+}
 
 #[derive(Clone, Copy, Default)]
 struct Data {
@@ -65,6 +77,10 @@ pub struct Screen {
     size: Size,
     dimensions: Dimensions,
     cursor: u16,
+    pub(crate) write_address: u16,
+    pub(crate) keyboard_locked: bool,
+    pub(crate) aid: u8,
+    pub(crate) reply_mode: ReplyMode,
     codec: Codec,
     slots: Vec<Slot>,
 }
@@ -98,6 +114,10 @@ impl Screen {
             size: Size::Primary,
             dimensions,
             cursor: 0,
+            write_address: 0,
+            keyboard_locked: true,
+            aid: 0x60,
+            reply_mode: ReplyMode::Field,
             codec,
             slots: vec![Slot::default(); usize::from(dimensions.cells())],
         })
@@ -109,6 +129,14 @@ impl Screen {
 
     pub fn cursor(&self) -> u16 {
         self.cursor
+    }
+
+    pub fn keyboard_locked(&self) -> bool {
+        self.keyboard_locked
+    }
+
+    pub fn reply_mode(&self) -> &ReplyMode {
+        &self.reply_mode
     }
 
     /// Move the cursor only when the target fits the current dimensions.
@@ -127,7 +155,12 @@ impl Screen {
             Size::Primary => Dimensions::PRIMARY,
             Size::Alternate => self.model.alternate(),
         };
+        self.erase_contents();
+    }
+
+    pub(crate) fn erase_contents(&mut self) {
         self.cursor = 0;
+        self.write_address = 0;
         self.slots.zeroize();
         self.slots
             .resize(usize::from(self.dimensions.cells()), Slot::default());
@@ -166,14 +199,7 @@ impl Screen {
 
     /// Locate the owning field by searching backward through at most one screen.
     pub fn field_at(&self, position: u16) -> Option<Field> {
-        let index = usize::from(position);
-        let before = self.slots.get(..=index)?;
-        let field_index = before.iter().rposition(is_attribute).or_else(|| {
-            self.slots[index + 1..]
-                .iter()
-                .rposition(is_attribute)
-                .map(|i| i + index + 1)
-        })?;
+        let field_index = self.field_index(position)?;
         let Slot::Field(attributes) = self.slots[field_index] else {
             unreachable!("field lookup returned an attribute position");
         };
@@ -186,6 +212,16 @@ impl Screen {
             position: field_index as u16,
             length: length as u16,
             attributes,
+        })
+    }
+    fn field_index(&self, position: u16) -> Option<usize> {
+        let index = usize::from(position);
+        let before = self.slots.get(..=index)?;
+        before.iter().rposition(is_attribute).or_else(|| {
+            self.slots[index + 1..]
+                .iter()
+                .rposition(is_attribute)
+                .map(|offset| index + 1 + offset)
         })
     }
 }

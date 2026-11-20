@@ -1,0 +1,51 @@
+{
+  "source": "distributed ACS, synthetic fixed local TCP sessions",
+  "normal_write": {
+    "fresh_runs": 2,
+    "initial_cursor": 100,
+    "previous_write_position": 102,
+    "replaced_position": 100,
+    "positions_0_100_101": [
+      83,
+      81,
+      66
+    ]
+  },
+  "program_tab_and_graphic_repeat": {
+    "fresh_runs": 2,
+    "tab_written_position": 11,
+    "nulled_data_positions": [
+      2,
+      3,
+      4
+    ],
+    "protected_data_position": 9,
+    "graphic_range": [
+      79,
+      82
+    ],
+    "graphic_alias": 42
+  },
+  "erase_all_unprotected": {
+    "screen_runs": 2,
+    "read_buffer_runs": 2,
+    "cursor": 0,
+    "keyboard_enabled_without_subsequent_read": true,
+    "field_mdt_after_erase": [
+      1,
+      1,
+      1
+    ],
+    "protected_data_retained": true
+  },
+  "outbound_3270ds_erase_write": {
+    "size_runs": 2,
+    "reply_mode_runs": 2,
+    "dimensions_before_and_after": [
+      27,
+      132
+    ],
+    "field_order_in_read_buffer": 41,
+    "wcc_reset_bit": true
+  }
+}

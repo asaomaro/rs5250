@@ -27,11 +27,12 @@
       検証: 保護と秘匿、属性セルと欄の環状範囲、全機種寸法、SO/SI・SFE・SAの3経路、GE、DBCS行またぎ・終端・破損、秘匿済みセルと生桁の整合。
       結果: Linux／Windowsネイティブ各30件、失敗・無視0、追加12件。Linux Clippy、退行注入6件、独立再点検0件。配布ACSのDBCS・GE・DUP/FMとs3270のGEを新規2回ずつ固定対向で観測。
 
-- [ ] T4: 完全なデータストリームを検査し、画面とWSFへ適用する
+- [x] T4: 完全なデータストリームを検査し、画面とWSFへ適用する
       対象: `crates/tn3270/src/datastream/{inbound.rs,structured.rs}`、D2・D3、F4・F5。
       依存: T1, T3
       AC: AC2, AC4, AC5, AC6
       検証: SNA/EBCDIC対応、全書込み命令とオーダー、WCC、境界と途中破損、長さ0の構造化フィールド、既知の入れ子とReply Mode、先行変更の巻き戻し。
+      結果: Linux／Windowsネイティブ各46件、失敗・無視0、追加16件。Linux Clippy、退行注入6件、独立再点検0件。固定対向のACSでWrite位置、PT・RA、EAUの表示とRead Buffer、入れ子EWの寸法とReply Modeを各2回確認。
 
 - [ ] T5: Query、Read Buffer／Modified／Modified AllとAID応答を実装する
       対象: `crates/tn3270/src/datastream/{outbound.rs,query.rs}`、D3・D4、F4〜F6。

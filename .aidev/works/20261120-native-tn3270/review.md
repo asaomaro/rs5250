@@ -8,3 +8,6 @@
 - [should][conv:-] `crates/tn3270/src/screen/projection.rs` APLの0x0fを走査開始のSIに誤認した。 / 対応: 修正済（T3。走査開始と投影でGE判定を共有）
 - [should][conv:-] `crates/tn3270/src/screen/projection.rs` ホストのDUPとField Markが空白になった。 / 対応: 修正済（T3。ACSが保持する制御コードを描画用の記号へ投影）
 - [should][conv:-] `crates/tn3270/src/screen/projection.rs` 既定色を決める欄保護情報が表示セルから失われた。 / 対応: 修正済（T3。ホストの色指定を保ったまま表示セルにも欄の保護状態を渡す）
+- [must][conv:-] `crates/tn3270/src/datastream/structured.rs` 読取り時点の画面と応答モードが残らなかった。 / 対応: 修正済（T4。各フィールド位置で準備し、全体成功時にだけ結果と画面を渡す）
+- [must][conv:-] `crates/tn3270/src/datastream/inbound.rs` SOからSIまでオーダーをデータとして取り込んだ。 / 対応: 修正済（T4。オーダーを独立に解析し、オペランド欠落で全体を破棄）
+- [should][conv:-] `crates/tn3270/src/datastream/structured.rs` 短い反復命令の展開後処理と連続フィールド数に上限が無かった。 / 対応: 修正済（T4。256件と1,048,576桁相当で反復前に検査）
