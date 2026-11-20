@@ -149,6 +149,10 @@ impl Session {
         self.engine.as_ref().map_or(Mode::Closed, Engine::mode)
     }
 
+    pub const fn generation(&self) -> u64 {
+        self.generation
+    }
+
     pub fn view(&self) -> View {
         View {
             generation: self.generation,

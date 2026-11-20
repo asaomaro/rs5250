@@ -1,7 +1,7 @@
-use super::{Phase, RegisteredTerminal, Registry};
+use super::{ExpectedVersion, NativeVersion, Phase, RegisteredTerminal, Registry, native};
 use crate::{
     authority::{Authority, OperationPermit, Principal},
-    terminal::{DisplayOptions, Mutation, TransportConfig},
+    terminal::{ConnectPlan, DisplayOptions, Mutation, SavedAction, TransportConfig},
 };
 use std::{
     sync::{Arc, Mutex, Weak},
@@ -15,14 +15,14 @@ use ts5250_tn5250::{
     datastream::input::InputOutcome,
     session::{
         client::{CommandOutcome, DisplaySession, SessionState, SessionTiming},
-        interaction::{AidDelivery, AidReceipt, DisplayVersion, Interaction, InteractionRefusal},
+        interaction::{AidDelivery, AidReceipt, InteractionRefusal},
     },
 };
 
 pub(super) struct Job {
     pub(super) actor: Principal,
-    pub(super) native: DisplayVersion,
-    pub(super) actions: Vec<Interaction>,
+    pub(super) expected: ExpectedVersion,
+    pub(super) action: SavedAction,
     pub(super) result: oneshot::Sender<Mutation>,
     pub(super) deadline: Instant,
 }
@@ -37,17 +37,35 @@ pub(super) struct Runner {
 }
 
 impl Runner {
-    pub(super) async fn run(
-        mut self,
-        transport: TransportConfig,
-        options: DisplayOptions,
-        startup: OperationPermit,
-    ) {
+    pub(super) async fn run(mut self, plan: ConnectPlan, startup: OperationPermit) {
         if self.authority.actor(&self.entry.creator).is_err() || *self.stopping.borrow() {
             drop(startup);
             Registry::settled(&self.registry, &self.entry, Phase::Closed);
             return;
         }
+        let phase = match plan {
+            ConnectPlan::Tn5250(plan) => {
+                let (transport, options) = *plan;
+                self.run_5250(transport, options, startup).await
+            }
+            ConnectPlan::Tn3270(transport, options) => {
+                self.run_native(native::connect_3270(transport, options), startup)
+                    .await
+            }
+            ConnectPlan::Vt(transport, options) => {
+                self.run_native(native::connect_vt(transport, options), startup)
+                    .await
+            }
+        };
+        Registry::settled(&self.registry, &self.entry, phase);
+    }
+
+    async fn run_5250(
+        &mut self,
+        transport: TransportConfig,
+        options: DisplayOptions,
+        startup: OperationPermit,
+    ) -> Phase {
         let result = tokio::select! {
             biased;
             _ = stopping(&mut self.stopping) => None,
@@ -65,13 +83,12 @@ impl Runner {
             }
             other => {
                 let phase = if other.is_some() {
-                    Phase::Failed
+                    Phase::Failed(None)
                 } else {
                     Phase::Closed
                 };
                 drop(startup);
-                Registry::settled(&self.registry, &self.entry, phase);
-                return;
+                return phase;
             }
         };
         drop(startup);
@@ -93,22 +110,30 @@ impl Runner {
                 },
             };
             let Some(job) = job else { break };
-            if !self.apply(&mut session, job).await {
+            if !self.apply_5250(&mut session, job).await {
                 break;
             }
         }
         settle(&mut session).await;
-        Registry::settled(&self.registry, &self.entry, Phase::Closed);
+        Phase::Closed
     }
 
-    async fn apply(&mut self, session: &mut DisplaySession, job: Job) -> bool {
+    async fn apply_5250(&mut self, session: &mut DisplaySession, job: Job) -> bool {
         let Job {
             actor,
-            mut native,
-            actions,
+            expected,
+            action,
             result,
             deadline,
         } = job;
+        let (
+            ExpectedVersion::Screen(NativeVersion::Tn5250(mut native)),
+            SavedAction::Tn5250(actions),
+        ) = (expected, action)
+        else {
+            self.finish_job(result, Mutation::new("rejected"));
+            return true;
+        };
         let mut mutation = Mutation {
             applied: 0,
             outcome: "accepted",
@@ -190,13 +215,17 @@ impl Runner {
         }
         mutation.next = self
             .entry
-            .publication(Some(&native))
+            .current(Some(&NativeVersion::Tn5250(native)))
             .ok()
             .flatten()
             .and_then(|current| current.into_snapshot().ok());
+        self.finish_job(result, mutation);
+        running
+    }
+
+    pub(super) fn finish_job(&self, result: oneshot::Sender<Mutation>, mutation: Mutation) {
         self.entry.state.lock().expect("registered terminal").busy = None;
         let _ = result.send(mutation);
-        running
     }
 }
 
@@ -218,11 +247,11 @@ impl StepAdmission {
     }
 }
 
-async fn stopping(stop: &mut watch::Receiver<bool>) {
+pub(super) async fn stopping(stop: &mut watch::Receiver<bool>) {
     let _ = stop.wait_for(|stop| *stop).await;
 }
 
-async fn unclaimed(deadline: Instant, acquiring: &mut watch::Receiver<bool>) {
+pub(super) async fn unclaimed(deadline: Instant, acquiring: &mut watch::Receiver<bool>) {
     if timeout_at(deadline, acquiring.wait_for(|claimed| *claimed))
         .await
         .is_ok()

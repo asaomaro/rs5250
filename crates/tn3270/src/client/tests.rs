@@ -349,6 +349,22 @@ fn memory_connection() -> (Connection, DuplexStream) {
 }
 
 #[tokio::test]
+async fn an_automatic_reply_can_time_out_during_initial_negotiation() {
+    let session = Session::new(options(HostProfile::Generic)).unwrap();
+    let (socket, mut peer) = tokio::io::duplex(3);
+    let connection = Connection::from_socket(Box::new(socket), session);
+    let (opening, fed) = tokio::join!(
+        connection.await_ready(Instant::now() + Duration::from_millis(150)),
+        peer.write_all(&OPTIONS[..6]),
+    );
+    fed.unwrap();
+    let failure = opening.err().unwrap().error;
+    assert_eq!(failure.phase, Phase::Write);
+    assert_eq!(failure.failure, Failure::Timeout);
+    assert_eq!(failure.delivery, Delivery::PossiblySent);
+}
+
+#[tokio::test]
 async fn service_yields_before_read_but_finishes_an_inflight_host_reply() {
     use std::{future::ready, ops::ControlFlow};
 

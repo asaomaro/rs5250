@@ -1721,20 +1721,24 @@ fn configured_terminal_peer(peer: &mut (impl Read + Write)) {
 }
 
 fn saved_connect(server: &RunningServer, proof: &[(&str, &str)]) -> String {
-    let reply = account_request(
-        server,
-        "POST",
-        "/api/terminals",
-        true,
-        proof,
-        Some(json!({"session":"display"})),
-    );
-    account_json(&reply, 202)["handle"]
+    account_json(&start_saved(server, proof, "display"), 202)["handle"]
         .as_str()
         .unwrap()
         .to_owned()
 }
 
+fn start_saved(server: &RunningServer, proof: &[(&str, &str)], session: &str) -> Reply {
+    account_request(
+        server,
+        "POST",
+        "/api/terminals",
+        true,
+        proof,
+        Some(json!({"session": session})),
+    )
+}
+
+#[track_caller]
 fn saved_display(
     server: &RunningServer,
     proof: &[(&str, &str)],
@@ -1784,6 +1788,404 @@ fn tls_host(cert: Vec<u8>, key: Vec<u8>) -> std::sync::Arc<rustls::ServerConfig>
     )
     .unwrap();
     std::sync::Arc::new(config)
+}
+
+fn host_3270_frame(peer: &mut impl Write, body: &[u8]) {
+    let mut encoded = Vec::new();
+    for &byte in body {
+        encoded.push(byte);
+        if byte == 255 {
+            encoded.push(byte);
+        }
+    }
+    encoded.extend([255, 239]);
+    peer.write_all(&encoded).unwrap();
+    peer.flush().unwrap();
+}
+
+fn host_3270_screen(peer: &mut (impl Read + Write)) {
+    peer.write_all(&[255, 253, 25, 255, 251, 25, 255, 253, 0, 255, 251, 0])
+        .unwrap();
+    peer.flush().unwrap();
+    let mut negotiation = [0; 12];
+    peer.read_exact(&mut negotiation).unwrap();
+    assert_eq!(
+        negotiation,
+        [255, 251, 25, 255, 253, 25, 255, 251, 0, 255, 253, 0]
+    );
+    // Alternate write. A protected label, two editable fields including a
+    // hidden field, and a final protected field share the first row.
+    host_3270_frame(
+        peer,
+        &[
+            0x7e, 0xc2, 0x1d, 0xe0, 0x28, 0x42, 0xf6, 0xc1, 0x11, 0x40, 0x4a, 0x1d, 0xc0, 0x13,
+            0x11, 0x40, 0x50, 0x1d, 0xcc, 0xe2, 0xc5, 0xc3, 0xd9, 0xc5, 0xe3, 0x11, 0x40, 0x5e,
+            0x1d, 0xe0,
+        ],
+    );
+}
+
+fn native_terminals_server(ca: Option<&Path>) -> (TempDir, TempDir, RunningServer) {
+    let web = dist();
+    let data = tempfile::tempdir().unwrap();
+    let server = RunningServer::start_with_access(
+        &ServerOptions {
+            web_root: web.path().into(),
+            port: 0,
+            state_dir: Some(data.path().join("state")),
+        },
+        Authentication::Local,
+        ca,
+        &AtomicBool::new(false),
+    )
+    .unwrap();
+    (web, data, server)
+}
+
+fn install_native_terminals(server: &RunningServer, listener: &TcpListener, security: &str) {
+    let version = read_settings(server, "/api/settings", &[])["version"].clone();
+    let mut fixture = multiprotocol_settings(security);
+    fixture["systems"][0]["endpoint"]["port"] = json!(listener.local_addr().unwrap().port());
+    fixture["sessions"][3]["display_options"] =
+        json!({"protocol":"vt","rows":25,"columns":81,"encoding":"utf8"});
+    account_json(
+        &save_settings(server, "/api/settings", &[], &version, fixture),
+        200,
+    );
+}
+
+fn native_terminal_path(server: &RunningServer, session: &str) -> String {
+    let started = account_json(&start_saved(server, &[], session), 202);
+    format!("/api/terminals/{}", started["handle"].as_str().unwrap())
+}
+
+fn native_terminal_input(
+    server: &RunningServer,
+    path: &str,
+    version: &Value,
+    action: Value,
+) -> Reply {
+    account_request(
+        server,
+        "POST",
+        &format!("{path}/input"),
+        true,
+        &[],
+        Some(json!({"version":version, "action":action})),
+    )
+}
+
+fn fixed_listener() -> TcpListener {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    listener
+}
+
+#[test]
+fn saved_tn3270_projects_fields_and_uses_native_edit_and_aid() {
+    let (_web, _data, server) = native_terminals_server(None);
+    let listener = fixed_listener();
+    install_native_terminals(&server, &listener, "plaintext");
+    let path = native_terminal_path(&server, "mainframe");
+    let mut peer = terminal_peer(&listener);
+    host_3270_screen(&mut peer);
+    let open = saved_display(&server, &[], &path, |state| state["view"]["rows"] == 27);
+    assert_eq!(open["protocol"], "tn3270");
+    let screen = &open["view"];
+    assert_eq!(screen["cols"], 132);
+    assert_eq!(screen["cursor"], 11);
+    assert_eq!(screen["locked"], false);
+    assert_eq!(screen["cells"][1], json!(["A", 1, 3, null, 128]));
+    for cell in &screen["cells"].as_array().unwrap()[17..23] {
+        assert_eq!(cell, &json!([null, 1, null, null, 256]));
+    }
+    let start = &screen["version"];
+    let edit = account_json(
+        &native_terminal_input(&server, &path, start, json!({"type":"text","text":"B"})),
+        200,
+    );
+    assert_eq!(edit["aid"], "none");
+    assert_eq!(edit["next"]["view"]["cells"][11][0], "B");
+    let stale = native_terminal_input(&server, &path, start, json!({"type":"key","key":"tab"}));
+    assert_eq!(account_json(&stale, 409)["error"], "STALE_DISPLAY");
+    let tab = account_json(
+        &native_terminal_input(
+            &server,
+            &path,
+            &edit["next"]["view"]["version"],
+            json!({"type":"key","key":"tab"}),
+        ),
+        200,
+    );
+    assert_eq!(tab["next"]["view"]["input_masked"], true);
+    let typed = account_json(
+        &native_terminal_input(
+            &server,
+            &path,
+            &tab["next"]["view"]["version"],
+            json!({"type":"text","text":"D"}),
+        ),
+        200,
+    );
+    assert_eq!(typed["next"]["view"]["cells"][17][0], Value::Null);
+    let aid = account_json(
+        &native_terminal_input(
+            &server,
+            &path,
+            &typed["next"]["view"]["version"],
+            json!({"type":"aid","key":"Enter"}),
+        ),
+        200,
+    );
+    assert_eq!(aid["aid"], "flushed");
+    assert_eq!(aid["next"]["view"]["locked"], true);
+    let wire = terminal_host_reply(&mut peer);
+    assert_eq!(wire[0], 0x7d);
+    assert!(
+        wire.windows(4)
+            .any(|field| field == [0x11, 0x40, 0x4b, 0xc2])
+    );
+    assert!(
+        wire.windows(4)
+            .any(|field| field == [0x11, 0x40, 0xd1, 0xc4])
+    );
+    let locked = account_json(
+        &native_terminal_input(
+            &server,
+            &path,
+            &aid["next"]["view"]["version"],
+            json!({"type":"key","key":"tab"}),
+        ),
+        200,
+    );
+    assert_eq!(locked["outcome"], "rejected");
+    account_json(
+        &account_request(&server, "DELETE", &path, true, &[], None),
+        200,
+    );
+    peer_closed(&mut peer);
+}
+
+#[test]
+fn saved_vt_keeps_stream_input_order_and_fences_confirmed_mode_changes() {
+    let (_web, _data, server) = native_terminals_server(None);
+    let listener = fixed_listener();
+    install_native_terminals(&server, &listener, "plaintext");
+    let path = native_terminal_path(&server, "shell");
+    let mut peer = terminal_peer(&listener);
+    peer.write_all("\x1b[31;48;2;1;2;3mX\x1b[0m界\x1b[8mZ\x1b[0m\r\nB".as_bytes())
+        .unwrap();
+    let open = saved_display(&server, &[], &path, |state| {
+        state["view"]["cells"][0][0] == "X"
+    });
+    assert_eq!(open["protocol"], "vt");
+    let view = &open["view"];
+    assert_eq!(
+        (view["rows"].as_u64(), view["cols"].as_u64()),
+        (Some(25), Some(81))
+    );
+    assert_eq!(view["cells"][0], json!(["X", 1, 1, [1, 2, 3], 0]));
+    assert_eq!(view["cells"][1][0], "界");
+    assert_eq!(view["cells"][1][1], 2);
+    assert_eq!(view["cells"][2][1], 0);
+    assert_eq!(view["cells"][3][0], Value::Null);
+    assert_eq!(view["cells"][81][0], "B");
+    let original_token = view["input_version"].clone();
+    peer.write_all(b"Q").unwrap();
+    let newer = saved_display(&server, &[], &path, |state| {
+        state["view"]["cells"][82][0] == "Q"
+    });
+    assert_ne!(newer["view"]["version"], view["version"]);
+    assert_eq!(newer["view"]["input_version"], original_token);
+    let text = native_terminal_input(
+        &server,
+        &path,
+        &original_token,
+        json!({"type":"text","text":"hi"}),
+    );
+    assert_eq!(account_json(&text, 200)["aid"], "flushed");
+    let key = native_terminal_input(
+        &server,
+        &path,
+        &original_token,
+        json!({"type":"key","key":"F2"}),
+    );
+    assert_eq!(account_json(&key, 200)["aid"], "flushed");
+    let mut input = [0; 5];
+    peer.read_exact(&mut input).unwrap();
+    assert_eq!(&input, b"hi\x1bOQ");
+
+    peer.write_all(&[255, 253, 31]).unwrap();
+    let mut window = [0; 12];
+    peer.read_exact(&mut window).unwrap();
+    assert_eq!(window, [255, 251, 31, 255, 250, 31, 0, 81, 0, 25, 255, 240]);
+    let negotiated = saved_display(&server, &[], &path, |state| {
+        state["view"]["input_version"] != original_token
+    });
+    assert_ne!(negotiated["view"]["version"], newer["view"]["version"]);
+    let stale = native_terminal_input(
+        &server,
+        &path,
+        &original_token,
+        json!({"type":"key","key":"enter"}),
+    );
+    assert_eq!(account_json(&stale, 409)["error"], "STALE_DISPLAY");
+    peer.write_all(b"\x1b[?1049h\x1b[?2004h\x1b[?25l\x1b[HA")
+        .unwrap();
+    let alternate = saved_display(&server, &[], &path, |state| {
+        state["view"]["cells"][0][0] == "A"
+    });
+    assert_eq!(alternate["view"]["alternate"], true);
+    assert_eq!(alternate["view"]["cursor"], Value::Null);
+    let token = &alternate["view"]["input_version"];
+    let paste = native_terminal_input(&server, &path, token, json!({"type":"paste","text":"CD"}));
+    let paste = account_json(&paste, 200);
+    assert_eq!(paste["aid"], "flushed");
+    let mut wire = [0; 14];
+    peer.read_exact(&mut wire).unwrap();
+    assert_eq!(&wire, b"\x1b[200~CD\x1b[201~");
+    let resize = native_terminal_input(
+        &server,
+        &path,
+        &paste["next"]["view"]["version"],
+        json!({"type":"resize","rows":128,"columns":512}),
+    );
+    let resized = account_json(&resize, 200);
+    assert_eq!(resized["aid"], "flushed");
+    let screen = &resized["next"]["view"];
+    assert_eq!(screen["cells"].as_array().unwrap().len(), 65_536);
+    assert_ne!(screen["input_version"], *token);
+    let mut wire = [0; 9];
+    peer.read_exact(&mut wire).unwrap();
+    assert_eq!(wire, [255, 250, 31, 2, 0, 0, 128, 255, 240]);
+    account_json(
+        &account_request(&server, "DELETE", &path, true, &[], None),
+        200,
+    );
+    peer_closed(&mut peer);
+}
+
+#[test]
+fn saved_terminal_owner_limit_is_shared_by_all_three_protocols() {
+    let (_web, _data, server) = native_terminals_server(None);
+    let listener = fixed_listener();
+    install_native_terminals(&server, &listener, "plaintext");
+    let mut live = Vec::new();
+    for session in ["display", "mainframe", "shell", "shell"] {
+        let path = native_terminal_path(&server, session);
+        let mut peer = terminal_peer(&listener);
+        match session {
+            "display" => configured_terminal_peer(&mut peer),
+            "mainframe" => host_3270_screen(&mut peer),
+            _ => peer.write_all(b"VT").unwrap(),
+        }
+        saved_display(&server, &[], &path, |state| !state["view"].is_null());
+        live.push((path, peer));
+    }
+    assert_eq!(
+        account_json(&start_saved(&server, &[], "mainframe"), 409)["error"],
+        "BUSY"
+    );
+    let list = read_settings(&server, "/api/terminals", &[]);
+    let mut protocols: Vec<_> = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| row["protocol"].as_str().unwrap())
+        .collect();
+    protocols.sort_unstable();
+    assert_eq!(protocols, ["tn3270", "tn5250", "vt", "vt"]);
+    for (path, mut peer) in live {
+        account_json(
+            &account_request(&server, "DELETE", &path, true, &[], None),
+            200,
+        );
+        peer_closed(&mut peer);
+    }
+}
+
+#[test]
+fn saved_tn3270_and_vt_verify_tls_identity_without_plaintext_fallback() {
+    const CA: &[u8] = include_bytes!("../../hostserver/tests/data/client_tls/ca.der");
+    const OTHER_CA: &[u8] = include_bytes!("../../hostserver/tests/data/client_tls/other-ca.der");
+    const CERT: &[u8] = include_bytes!("../../hostserver/tests/data/client_tls/server.der");
+    const KEY: &[u8] = include_bytes!("../../hostserver/tests/data/client_tls/server-key.der");
+    const WRONG_NAME: &[u8] =
+        include_bytes!("../../hostserver/tests/data/client_tls/wrong-name.der");
+    const WRONG_KEY: &[u8] =
+        include_bytes!("../../hostserver/tests/data/client_tls/wrong-name-key.der");
+    let certs = tempfile::tempdir().unwrap();
+    let trust = certs.path().join("ca.der");
+    for (ca, cert, key, valid) in [
+        (CA, CERT, KEY, true),
+        (CA, WRONG_NAME, WRONG_KEY, false),
+        (OTHER_CA, CERT, KEY, false),
+    ] {
+        fs::write(&trust, ca).unwrap();
+        for session in ["mainframe", "shell"] {
+            let (_web, _data, server) = native_terminals_server(Some(&trust));
+            let listener = fixed_listener();
+            let config = tls_host(cert.to_vec(), key.to_vec());
+            install_native_terminals(&server, &listener, "tls");
+            let path = native_terminal_path(&server, session);
+            let mut peer = terminal_peer(&listener);
+            if valid {
+                let peer = std::thread::spawn(move || {
+                    let connection = rustls::ServerConnection::new(config).unwrap();
+                    let mut stream = rustls::StreamOwned::new(connection, peer);
+                    if session == "mainframe" {
+                        host_3270_screen(&mut stream);
+                    } else {
+                        stream.write_all(b"VT").unwrap();
+                        stream.flush().unwrap();
+                    }
+                    match stream.read(&mut [0]) {
+                        Ok(0) => {}
+                        Err(error)
+                            if matches!(
+                                error.kind(),
+                                std::io::ErrorKind::UnexpectedEof
+                                    | std::io::ErrorKind::ConnectionReset
+                            ) => {}
+                        _ => panic!("native TLS did not close"),
+                    }
+                });
+                saved_display(&server, &[], &path, |state| {
+                    state["view"]["cells"][usize::from(session == "mainframe")][0].as_str()
+                        == Some(if session == "mainframe" { "A" } else { "V" })
+                });
+                account_json(
+                    &account_request(&server, "DELETE", &path, true, &[], None),
+                    200,
+                );
+                peer.join().unwrap();
+            } else {
+                let mut tls = rustls::ServerConnection::new(config).unwrap();
+                assert!(tls.complete_io(&mut peer).is_err());
+                let failed = saved_display(&server, &[], &path, |state| state["state"] == "failed");
+                assert_eq!(failed, json!({"state":"failed","reason":"tls"}));
+                assert_eq!(
+                    listener.accept().unwrap_err().kind(),
+                    std::io::ErrorKind::WouldBlock
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn saved_tn3270_protocol_failure_replaces_its_previous_view() {
+    let (_web, _data, server) = native_terminals_server(None);
+    let listener = fixed_listener();
+    install_native_terminals(&server, &listener, "plaintext");
+    let path = native_terminal_path(&server, "mainframe");
+    let mut peer = terminal_peer(&listener);
+    host_3270_screen(&mut peer);
+    saved_display(&server, &[], &path, |state| state["view"]["rows"] == 27);
+    host_3270_frame(&mut peer, &[0xf5, 0xc2, 0x11]);
+    let failed = saved_display(&server, &[], &path, |state| state["state"] == "failed");
+    assert_eq!(failed, json!({"state":"failed","reason":"protocol"}));
+    peer_closed(&mut peer);
 }
 
 #[test]

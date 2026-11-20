@@ -26,7 +26,7 @@
       対象: `crates/server/src/terminal/registry/{mod,runner}.rs` の `Registry::start` と `RegisteredTerminal`、`crates/server/src/application/terminals.rs` の各ルートと公開 / 根拠: research A2
       依存: T2
       AC: AC1, AC4, AC5
-- [ ] T4: TN3270・VTを共通Registryに結び、公開投影、専用入力、VTの入力条件を接続する。3種混在の枠、古い版、送達と閉鎖、TLSをAPI固定対向で照合する。
+- [x] T4: TN3270・VTを共通Registryに結び、公開投影、専用入力、VTの入力条件を接続する。3種混在の枠、古い版、送達と閉鎖、TLSをAPI固定対向で照合する。
       対象: `crates/server/src/terminal/registry/runner.rs` の所有ループ、`crates/server/src/terminal/{input,screen,mod}.rs` の変換と公開 / 根拠: research A2〜A4
       依存: T1, T3
       AC: AC1, AC2, AC3, AC4, AC5
@@ -44,3 +44,5 @@ T1の検証はLinux・Windows各204件合格。両クライアントの対向で
 T2の検証はLinux 73件、Windows 71件合格、Linux Clippy合格。ネイティブ設定の読戻しとCAS、異種設定・配列・不正寸法の拒否、平文とTLS信頼設定の準備をHTTPで照合した。
 
 T3の検証はLinux 74件、Windows 72件合格、Linux Clippy合格。切断前に構築した応答を切断後に公開できないことと、本文の複製を含む最終の解放まで枠が保持されることを照合した。
+
+T4の検証はLinux 285件、Windows 283件合格、Linux Clippy合格。固定対向で3270の代替寸法と隠蔽、AID、VTの入力版、NAWSと最大寸法、3種の混在所有者枠、TLS信頼元・ホスト名、固定の障害分類を照合した。

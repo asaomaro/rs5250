@@ -4,7 +4,10 @@ use super::{
 use crate::{
     authority::Principal,
     settings::Identifier,
-    terminal::{self, Connected, InputCommand, RegisteredTerminal, RegistryError},
+    terminal::{
+        self, Connected, DisplayProtocol, InputCommand, RegisteredTerminal, RegistryError,
+        SavedAction, Tn3270Action, VtAction,
+    },
 };
 use axum::{
     Extension, Router,
@@ -73,15 +76,11 @@ async fn start(
 ) -> Result<Response, ApiError> {
     let actor = access.require()?;
     let Saved { session, selection } = decode_with_limit(request, MAX_INPUT_BODY).await?;
-    let (label, transport, options) =
-        settings::resolve_display(&api, &actor, selection, session).await?;
-    let entry = match api.terminals.start(
-        api.authority.clone(),
-        actor.clone(),
-        label,
-        transport,
-        options,
-    ) {
+    let (label, plan) = settings::resolve_display(&api, &actor, selection, session).await?;
+    let entry = match api
+        .terminals
+        .start(api.authority.clone(), actor.clone(), label, plan)
+    {
         Ok(entry) => entry,
         Err(error) => return Ok(error.into_response()),
     };
@@ -134,7 +133,7 @@ async fn snapshot(
         return error.into_response();
     }
     let reply = entry
-        .publication(None)
+        .publication()
         .and_then(|publication| {
             terminal::snapshot_response(publication.ok_or(terminal::Error::Missing)?, &headers)
         })
@@ -157,14 +156,14 @@ async fn input(
         Ok(permit) => permit,
         Err(error) => return error.into_response(),
     };
-    let command: InputCommand = match decode_with_limit(request, MAX_INPUT_BODY).await {
+    let (version, action) = match decode_input(entry.protocol(), request).await {
         Ok(command) => command,
         Err(error) => return error.into_response(),
     };
-    let Some(actions) = command.action.into_steps() else {
+    let Some(action) = action else {
         return terminal::Error::Invalid.into_response();
     };
-    let pending = entry.enqueue(&api.authority, actor.clone(), &command.version, actions);
+    let pending = entry.enqueue(&api.authority, actor.clone(), &version, action);
     let reply = match pending {
         Ok(pending) => match pending.await {
             Ok(mutation) => json(StatusCode::OK, mutation),
@@ -174,6 +173,31 @@ async fn input(
     };
     let reply = hold_body(reply, permit).await;
     publish_entry(&api, &actor, &entry, reply)
+}
+
+async fn decode_input(
+    protocol: DisplayProtocol,
+    request: Request,
+) -> Result<(String, Option<SavedAction>), ApiError> {
+    Ok(match protocol {
+        DisplayProtocol::Tn5250 => {
+            let command: InputCommand = decode_with_limit(request, MAX_INPUT_BODY).await?;
+            (
+                command.version,
+                command.action.into_steps().map(SavedAction::Tn5250),
+            )
+        }
+        DisplayProtocol::Tn3270 => {
+            let command: InputCommand<Tn3270Action> =
+                decode_with_limit(request, MAX_INPUT_BODY).await?;
+            (command.version, command.action.validated())
+        }
+        DisplayProtocol::Vt => {
+            let command: InputCommand<VtAction> =
+                decode_with_limit(request, MAX_INPUT_BODY).await?;
+            (command.version, command.action.validated())
+        }
+    })
 }
 
 fn publish_entry(

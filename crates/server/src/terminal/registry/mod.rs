@@ -1,10 +1,12 @@
 //! Each registered entry has one connection owner and at most one admitted input job.
 //! Registry and entry locks are short. Workers settle native effects before releasing permits.
+mod native;
 mod runner;
 
 use super::{
-    DisplayOptions, DisplayVersion, Error, INPUT_WAIT, Publication, SessionState, TransportConfig,
-    mark_version, random_handle,
+    ConnectPlan, DisplayProtocol, DisplayVersion, Error, INPUT_WAIT, Publication, SavedAction,
+    SessionState, mark_version, random_handle,
+    saved_display::{FailedConnection, Frame, VersionedFrame, input_token},
 };
 use crate::{
     authority::{Authority, Error as AccessError, GrantId, OperationPermit, Principal},
@@ -20,7 +22,8 @@ use tokio::{
     sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot, watch},
     time::Instant,
 };
-use ts5250_tn5250::session::{client::SessionUpdates, interaction::Interaction};
+use ts5250_tn3270::telnet::Mode as Mode3270;
+use ts5250_tn5250::session::client::SessionUpdates;
 
 const TOTAL_CONNECTIONS: usize = 32;
 const OWNER_CONNECTIONS: usize = 4;
@@ -52,6 +55,7 @@ struct Book {
 pub(crate) struct RegisteredTerminal {
     handle: String,
     label: Label,
+    protocol: DisplayProtocol,
     owner: Actor,
     creator: Principal,
     state: Mutex<EntryState>,
@@ -64,7 +68,7 @@ pub(crate) struct RegisteredTerminal {
 
 struct EntryState {
     phase: Phase,
-    published: Option<(DisplayVersion, u64)>,
+    published: Option<(NativeVersion, u64)>,
     closing: bool,
     busy: Option<GrantId>,
     finished_at: Option<Instant>,
@@ -73,8 +77,39 @@ struct EntryState {
 enum Phase {
     Connecting,
     Live(SessionUpdates),
-    Failed,
+    Saved(Option<(NativeVersion, Arc<Frame>)>),
+    Failed(Option<FailedConnection>),
     Closed,
+}
+
+#[derive(Clone, PartialEq, Eq)]
+enum NativeVersion {
+    Tn5250(DisplayVersion),
+    Tn3270 { generation: u64, mode: Mode3270 },
+    Vt { generation: u64, input: u64 },
+}
+
+impl NativeVersion {
+    fn input(&self) -> Option<u64> {
+        match self {
+            Self::Vt { input, .. } => Some(*input),
+            _ => None,
+        }
+    }
+}
+
+enum ExpectedVersion {
+    Screen(NativeVersion),
+    VtInput(u64),
+}
+
+impl ExpectedVersion {
+    fn matches(&self, current: Option<&NativeVersion>) -> bool {
+        match self {
+            Self::Screen(wanted) => current == Some(wanted),
+            Self::VtInput(wanted) => current.and_then(NativeVersion::input) == Some(*wanted),
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -82,6 +117,7 @@ pub(crate) struct ListedTerminal {
     pub(crate) handle: String,
     pub(crate) label: Label,
     pub(crate) state: &'static str,
+    pub(crate) protocol: DisplayProtocol,
 }
 
 pub(crate) struct ListedTerminals {
@@ -119,8 +155,7 @@ impl Registry {
         authority: Authority,
         creator: Principal,
         label: Label,
-        transport: TransportConfig,
-        options: DisplayOptions,
+        plan: ConnectPlan,
     ) -> Result<Arc<RegisteredTerminal>, RegistryError> {
         let owner = authority.actor(&creator)?;
         let handle = random_handle()?;
@@ -153,6 +188,7 @@ impl Registry {
         let entry = Arc::new(RegisteredTerminal {
             handle: handle.clone(),
             label,
+            protocol: plan.protocol(),
             owner,
             creator,
             state: Mutex::new(EntryState {
@@ -177,7 +213,7 @@ impl Registry {
             stopping,
             acquiring,
         };
-        tokio::spawn(runner.run(transport, options, startup));
+        tokio::spawn(runner.run(plan, startup));
         Ok(entry)
     }
 
@@ -228,8 +264,9 @@ impl Registry {
             }
             let phase = match &state.phase {
                 Phase::Connecting => "connecting",
-                Phase::Failed => "failed",
+                Phase::Failed(_) => "failed",
                 Phase::Closed => "closed",
+                Phase::Saved(_) => "open",
                 Phase::Live(updates) => match updates.latest() {
                     SessionState::Live { .. } => "open",
                     SessionState::Closed(_) => "closed",
@@ -239,6 +276,7 @@ impl Registry {
                 handle: entry.handle.clone(),
                 label: entry.label.clone(),
                 state: phase,
+                protocol: entry.protocol,
             });
             drop(state);
             listed.entries.push(entry);
@@ -339,6 +377,7 @@ impl Registry {
             let closing = {
                 let mut current = entry.state.lock().expect("registered terminal");
                 current.phase = final_phase;
+                current.busy = None;
                 current.finished_at = Some(Instant::now());
                 current.closing
             };
@@ -386,6 +425,10 @@ impl RegisteredTerminal {
 
     pub(crate) fn creator(&self) -> GrantId {
         self.creator.grant()
+    }
+
+    pub(crate) fn protocol(&self) -> DisplayProtocol {
+        self.protocol
     }
 
     fn admit_step(&self, authority: &Authority, actor: &Principal) -> Option<OperationPermit> {
@@ -456,7 +499,7 @@ impl RegisteredTerminal {
         authority: &Authority,
         actor: Principal,
         wanted: &str,
-        actions: Vec<Interaction>,
+        action: SavedAction,
     ) -> Result<oneshot::Receiver<super::Mutation>, RegistryError> {
         let mut state = self.state.lock().expect("registered terminal");
         if state.closing {
@@ -469,18 +512,26 @@ impl RegisteredTerminal {
             return Err(Error::Missing.into());
         }
         let (native, revision) = state.published.as_ref().ok_or(Error::Stale)?;
-        if wanted != revision.to_string() {
-            return Err(Error::Stale.into());
-        }
+        let expected = if action.uses_vt_input_version() {
+            let input = native.input().ok_or(Error::Stale)?;
+            if wanted != input_token(input) {
+                return Err(Error::Stale.into());
+            }
+            ExpectedVersion::VtInput(input)
+        } else {
+            if wanted != revision.to_string() {
+                return Err(Error::Stale.into());
+            }
+            ExpectedVersion::Screen(native.clone())
+        };
         // This preliminary check holds only through enqueue; the worker re-admits at execution.
         let _preflight = authority.admit(&actor, Some(self.creator()))?;
         let (result, response) = oneshot::channel();
-        let native = native.clone();
         let actor_id = actor.grant();
         let job = runner::Job {
             actor,
-            native,
-            actions,
+            expected,
+            action,
             result,
             deadline: Instant::now() + INPUT_WAIT,
         };
@@ -489,20 +540,42 @@ impl RegisteredTerminal {
         Ok(response)
     }
 
-    pub(crate) fn publication(
-        &self,
-        wanted: Option<&DisplayVersion>,
-    ) -> Result<Option<Publication>, Error> {
+    pub(crate) fn publication(&self) -> Result<Option<Publication>, Error> {
+        self.current(None)
+    }
+
+    fn current(&self, wanted: Option<&NativeVersion>) -> Result<Option<Publication>, Error> {
         let mut state = self.state.lock().expect("registered terminal");
-        let latest = match &state.phase {
-            Phase::Connecting => return Ok(wanted.is_none().then_some(Publication::Connecting)),
-            Phase::Failed => return Ok(wanted.is_none().then_some(Publication::Failed)),
-            Phase::Closed => return Ok(wanted.is_none().then_some(Publication::Closed)),
-            Phase::Live(updates) => updates.latest(),
-        };
         if state.closing {
             return Ok(wanted.is_none().then_some(Publication::Closed));
         }
+        let latest = match &state.phase {
+            Phase::Connecting => return Ok(wanted.is_none().then_some(Publication::Connecting)),
+            Phase::Failed(reason) => {
+                return Ok(wanted
+                    .is_none()
+                    .then_some(reason.map_or(Publication::Failed, Publication::FailedWith)));
+            }
+            Phase::Closed => return Ok(wanted.is_none().then_some(Publication::Closed)),
+            Phase::Live(updates) => updates.latest(),
+            Phase::Saved(current) => {
+                let frame = match current {
+                    Some((version, frame)) if wanted.is_none_or(|wanted| wanted == version) => {
+                        let version = version.clone();
+                        let frame = frame.clone();
+                        let display = mark_version(&mut state.published, &version)?;
+                        Some(VersionedFrame {
+                            display,
+                            input: version.input(),
+                            frame,
+                        })
+                    }
+                    _ if wanted.is_some() => return Ok(None),
+                    _ => None,
+                };
+                return Ok(Some(Publication::Saved(self.protocol, frame)));
+            }
+        };
         let SessionState::Live {
             presentation,
             display,
@@ -513,11 +586,12 @@ impl RegisteredTerminal {
         };
         let current = match display {
             Some(display) if display.version.is_some() => {
-                let version = display.version.as_ref().expect("checked version");
-                if wanted.is_some_and(|wanted| wanted != version) {
+                let version =
+                    NativeVersion::Tn5250(display.version.clone().expect("checked version"));
+                if wanted.is_some_and(|wanted| wanted != &version) {
                     return Ok(None);
                 }
-                let number = mark_version(&mut state.published, version)?;
+                let number = mark_version(&mut state.published, &version)?;
                 Some((display, number))
             }
             _ if wanted.is_some() => return Ok(None),
@@ -525,12 +599,19 @@ impl RegisteredTerminal {
         };
         Ok(Some(Publication::Open(presentation, current, indicators)))
     }
+
+    fn install_saved(&self, frame: Option<(NativeVersion, Arc<Frame>)>) {
+        let mut state = self.state.lock().expect("registered terminal");
+        if !state.closing {
+            state.phase = Phase::Saved(frame);
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::terminal::{ConnectTimeouts, TransportSecurity};
+    use crate::terminal::{ConnectTimeouts, DisplayOptions, TransportConfig, TransportSecurity};
     use std::num::NonZeroU16;
     use ts5250_tn5250::{datastream::DisplayConfig, terminal_type::ScreenSize};
 
@@ -554,15 +635,17 @@ mod tests {
                 authority.clone(),
                 actor.clone(),
                 Label::new("synthetic terminal").ok().unwrap(),
-                transport,
-                DisplayOptions::new(DisplayConfig {
-                    ccsid: 37,
-                    alternate: ScreenSize::Size27x132,
-                }),
+                ConnectPlan::Tn5250(Box::new((
+                    transport,
+                    DisplayOptions::new(DisplayConfig {
+                        ccsid: 37,
+                        alternate: ScreenSize::Size27x132,
+                    }),
+                ))),
             )
             .ok()
             .unwrap();
-        let prepared = entry.publication(None).ok().flatten().unwrap();
+        let prepared = entry.publication().ok().flatten().unwrap();
         let listed = registry.list(&authority, &actor).ok().unwrap();
         assert_eq!(listed.entries.len(), 1);
         assert!(entry.publish_response(|| true).unwrap());

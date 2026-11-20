@@ -190,6 +190,10 @@ impl Connection {
         self.socket.as_ref().map(|_| self.session.view())
     }
 
+    pub const fn generation(&self) -> u64 {
+        self.session.generation()
+    }
+
     pub fn field_at(&self, position: u16) -> Option<Field> {
         self.socket.as_ref()?;
         self.session.field_at(position)

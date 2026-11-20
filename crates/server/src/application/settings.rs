@@ -5,6 +5,7 @@ use crate::{
         Actor, Configuration, CredentialInput, DisplaySpec, Endpoint, Identifier, PlainSecret,
         PrinterPolicy, Scope, Security, SettingsStore,
     },
+    terminal::ConnectPlan,
 };
 use axum::{
     Extension, Router,
@@ -148,6 +149,31 @@ impl SettingsApi {
             .map_err(|_| Readiness::Unusable)
     }
 
+    fn prepare_display(
+        &self,
+        endpoint: &Endpoint,
+        spec: Option<DisplaySpec>,
+    ) -> Result<ConnectPlan, Readiness> {
+        match spec {
+            Some(DisplaySpec::Tn5250 { ccsid, device_name }) => {
+                let transport = self.prepare(endpoint)?;
+                let mut options = DisplayOptions::new(DisplayConfig {
+                    ccsid,
+                    alternate: ScreenSize::Size27x132,
+                });
+                options.device_name = device_name;
+                Ok(ConnectPlan::Tn5250(Box::new((transport, options))))
+            }
+            Some(DisplaySpec::Tn3270(options)) => {
+                Ok(ConnectPlan::Tn3270(self.prepare_tn3270(endpoint)?, options))
+            }
+            Some(DisplaySpec::Vt(options)) => {
+                Ok(ConnectPlan::Vt(self.prepare_vt(endpoint)?, options))
+            }
+            None => Err(Readiness::Printer),
+        }
+    }
+
     fn trust_for(&self, endpoint: &Endpoint) -> Result<Option<&HostTrust>, Readiness> {
         match endpoint.security {
             Security::Plaintext => Ok(None),
@@ -254,7 +280,7 @@ pub(super) async fn resolve_display(
     principal: &Principal,
     selection: Selection,
     id: Identifier,
-) -> Result<(crate::settings::Label, TransportConfig, DisplayOptions), ApiError> {
+) -> Result<(crate::settings::Label, ConnectPlan), ApiError> {
     let owner = api.settings.clone().ok_or(ApiError::Missing)?;
     let access = owner.admit(principal.clone())?;
     let authority = api.authority.clone();
@@ -266,23 +292,14 @@ pub(super) async fn resolve_display(
         let (session, system) = store
             .resolve_session(&actor, &scope, &id)
             .map_err(super::Error::from)?;
-        let Some(DisplaySpec::Tn5250 { ccsid, device_name }) =
-            session.display_spec().map_err(super::Error::from)?
-        else {
-            return Err(ApiError::Conflict);
-        };
-        let transport = owner
-            .prepare(&system.endpoint)
+        let spec = session.display_spec().map_err(super::Error::from)?;
+        let plan = owner
+            .prepare_display(&system.endpoint, spec)
             .map_err(|readiness| match readiness {
-                Readiness::TrustRequired => ApiError::Conflict,
+                Readiness::TrustRequired | Readiness::Printer => ApiError::Conflict,
                 _ => ApiError::BadRequest,
             })?;
-        let mut options = DisplayOptions::new(DisplayConfig {
-            ccsid,
-            alternate: ScreenSize::Size27x132,
-        });
-        options.device_name = device_name;
-        Ok((session.label.clone(), transport, options))
+        Ok((session.label.clone(), plan))
     })
     .await
     .map_err(|_| ApiError::Unavailable)?
@@ -377,17 +394,11 @@ async fn session(
         let (session, system) = store
             .resolve_session(actor, &scope, &id)
             .map_err(super::Error::from)?;
-        let prepared = match session.display_spec().map_err(super::Error::from)? {
-            Some(DisplaySpec::Tn5250 { .. }) => owner.prepare(&system.endpoint).map(drop),
-            Some(DisplaySpec::Tn3270(options)) => owner
-                .prepare_tn3270(&system.endpoint)
-                .map(|transport| drop((transport, options))),
-            Some(DisplaySpec::Vt(options)) => owner
-                .prepare_vt(&system.endpoint)
-                .map(|transport| drop((transport, options))),
-            None => Err(Readiness::Printer),
-        };
-        let readiness = prepared.err().unwrap_or(Readiness::Ready);
+        let spec = session.display_spec().map_err(super::Error::from)?;
+        let readiness = owner
+            .prepare_display(&system.endpoint, spec)
+            .err()
+            .unwrap_or(Readiness::Ready);
         Ok(json(
             StatusCode::OK,
             serde_json::json!({ "session": session, "readiness": readiness }),

@@ -3,10 +3,13 @@
 
 mod input;
 mod registry;
+mod saved_display;
 mod screen;
 
 pub(crate) use input::Command as InputCommand;
+pub(crate) use input::{SavedAction, Tn3270Action, VtAction};
 pub(crate) use registry::{RegisteredTerminal, Registry, RegistryError};
+pub(crate) use saved_display::{ConnectPlan, DisplayProtocol};
 
 use std::{
     num::NonZeroU16,
@@ -45,6 +48,7 @@ use ts5250_tn5250::{
 
 use crate::settings::{Endpoint, Security};
 use input::Command;
+use saved_display::{FailedConnection, VersionedFrame};
 use screen::View;
 
 const HANDLE: &str = "x-ts5250-connection";
@@ -84,9 +88,9 @@ impl Ready {
     }
 }
 
-fn mark_version(
-    version: &mut Option<(DisplayVersion, u64)>,
-    native: &DisplayVersion,
+fn mark_version<T: Clone + PartialEq>(
+    version: &mut Option<(T, u64)>,
+    native: &T,
 ) -> Result<u64, Error> {
     let number = match version.as_ref() {
         Some((seen, number)) if seen == native => return Ok(*number),
@@ -195,18 +199,32 @@ enum Snapshot {
     Connecting,
     Open {
         presentation: &'static str,
-        view: Option<Box<View>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        protocol: Option<DisplayProtocol>,
+        view: Option<SnapshotView>,
     },
     Closed,
-    Failed,
+    Failed {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        reason: Option<FailedConnection>,
+    },
+}
+
+#[derive(Serialize)]
+#[serde(untagged)]
+enum SnapshotView {
+    Tn5250(Box<View>),
+    Saved(VersionedFrame),
 }
 
 /// Native data is cloned under the slot lock; serialization happens after releasing it.
 pub(crate) enum Publication {
     Connecting,
     Open(Presentation, Option<(Arc<DisplayUpdate>, u64)>, Indicators),
+    Saved(DisplayProtocol, Option<VersionedFrame>),
     Closed,
     Failed,
+    FailedWith(FailedConnection),
 }
 
 fn presentation_name(presentation: Presentation) -> &'static str {
@@ -224,6 +242,12 @@ impl Publication {
             Self::Connecting => "\"connecting\"".to_owned(),
             Self::Closed => "\"closed\"".to_owned(),
             Self::Failed => "\"failed\"".to_owned(),
+            Self::FailedWith(reason) => format!("\"failed-{}\"", reason.name()),
+            Self::Saved(protocol, frame) => format!(
+                "\"{}-{}\"",
+                protocol.name(),
+                frame.as_ref().map_or(0, |frame| frame.display),
+            ),
             Self::Open(presentation, view, indicators) => format!(
                 "\"{}-{}-{}-{}-{}\"",
                 presentation_name(*presentation),
@@ -238,16 +262,30 @@ impl Publication {
     fn into_snapshot(self) -> Result<Snapshot, Error> {
         Ok(match self {
             Self::Connecting => Snapshot::Connecting,
-            Self::Failed => Snapshot::Failed,
+            Self::Failed => Snapshot::Failed { reason: None },
+            Self::FailedWith(reason) => Snapshot::Failed {
+                reason: Some(reason),
+            },
             Self::Closed => Snapshot::Closed,
             Self::Open(presentation, current, indicators) => Snapshot::Open {
                 presentation: presentation_name(presentation),
+                protocol: None,
                 view: current
                     .map(|(display, number)| {
-                        View::project(&display, number.to_string(), indicators).map(Box::new)
+                        View::project(&display, number.to_string(), indicators)
+                            .map(|view| SnapshotView::Tn5250(Box::new(view)))
                     })
                     .transpose()
                     .map_err(|_| Error::Unavailable)?,
+            },
+            Self::Saved(protocol, frame) => Snapshot::Open {
+                presentation: if frame.is_some() {
+                    "display"
+                } else {
+                    "negotiating"
+                },
+                protocol: Some(protocol),
+                view: frame.map(SnapshotView::Saved),
             },
         })
     }
@@ -259,6 +297,17 @@ pub(crate) struct Mutation {
     outcome: &'static str,
     aid: &'static str,
     next: Option<Snapshot>,
+}
+
+impl Mutation {
+    fn new(outcome: &'static str) -> Self {
+        Self {
+            applied: 0,
+            outcome,
+            aid: "none",
+            next: None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
