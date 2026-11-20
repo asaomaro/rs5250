@@ -61,3 +61,10 @@
       AC: AC1, AC2, AC3, AC4, AC5, AC6
       検証: Linux/Windows通常とNode.js無しの固定対向、窓口の閉じた入力とレシート、指定ホストに匿名で初期画面まで各2回、smoke、未確認範囲と親T12へ引継ぎ。
       結果: LinuxとWindowsネイティブで空PATHの契約7件と匿名初期画面2回ずつ、固定対向のTCPと検証付きTLS、Linux smoke 14本。独立点検5件を修正し、退行注入6件を検出。 [結果](verification/native-probe.json)
+
+- [x] T9: 正式レビューのDBCS反復・局所入力・投影予算を修正する
+      対象: `crates/tn3270/src/{datastream,edit,screen,session}`、D2〜D5。
+      依存: T8
+      AC: AC2, AC3, AC4, AC5, AC6
+      検証: ACS固定対向のRAと文字セット別の入力を各2回、Rustの混在DBCS・入力と送信・投影容量を合成、両OS試験と退行注入。
+      結果: 両OSで既定83件・client 96件と空PATHのclient 96件ずつ、匿名実機各2回。独立再点検0件、退行注入5件を検出。 [ACSの証跡](verification/reference-review-boundaries.json)

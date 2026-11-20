@@ -59,7 +59,13 @@ impl Screen {
     pub fn snapshot(&self) -> Snapshot {
         let kinds = self.cell_kinds();
         let mut cells = Vec::with_capacity(self.slots.len());
-        let mut fields: Vec<Field> = Vec::new();
+        // The receive budget counts at most one field per physical slot.
+        // An incremental Vec growth could reserve more slots than that bound.
+        let field_count = kinds
+            .iter()
+            .filter(|&&kind| kind == CellKind::Field)
+            .count();
+        let mut fields: Vec<Field> = Vec::with_capacity(field_count);
         let mut field = self
             .field_at(0)
             .map_or_else(Default::default, |field| field.attributes);

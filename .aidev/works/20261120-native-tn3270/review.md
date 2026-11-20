@@ -28,3 +28,13 @@
 - [should][conv:-] `scripts/tn3270-live.py` 不正なargvが既定のstderrに出た。 / 対応: 修正済（T8。省略を認めず、固定レシートだけを返す共通Parser）
 - [should][conv:-] `crates/tn3270/examples/tn3270_session_probe.rs` ラベルの部分一致・行またぎと別欄を許した。 / 対応: 修正済（T8。同一行の単語と直後の対応欄を照合し、偽陽性3例を拒否）
 - [should][conv:-] `crates/tn3270/examples/tn3270_session_probe.rs` 実機ラベルの補足語とラベル・欄間の保護属性を受理できなかった。 / 対応: 修正済（T8。実機配置を別の純粋投影でも新規2回確認。コロン前の補足語と保護属性を許し、同じ行の最初の編集欄までの余白と表示区分を検査）
+
+- [must][conv:-] `crates/tn3270/src/datastream/inbound.rs` RAの第1バイト上限を全CCSIDで0x7fにしたためCCSID 1399の有効な対を分断した。 / 対応: 修正済（T9。各コードページの直接判定、SA・SFE・混在のACS対向を反復し、Queryと構文の上限を共有）
+
+## ラウンド 1（2026-11-20T03:13:52Z）
+
+`84b531c..2c17442` を独立対抗レビューし、must 2、should 1、nit 0を記録した。
+
+- [must][conv:-] `crates/tn3270/src/datastream/inbound.rs:401` RAが書込み先のSO/SIを無視して混在DBCSの対を分断する。 / 対応: T9で修正済。書込み先とコードページで対を識別し、奇数の停止桁も物理値と照合した。
+- [must][conv:-] `crates/tn3270/src/edit/typing.rs:157` 局所入力が旧桁のAPL charsetを引き継ぎ、入力結果の表示と返信を変える。 / 対応: T9で修正済。上書きと挿入の新しい文字を通常セットにし、移動したAPL桁を保つ。
+- [should][conv:-] `crates/tn3270/src/screen/projection.rs:62` 欄が密な画面で欄一覧の容量が受信イベントの見積りを超える。 / 対応: T9で修正済。欄数を先に数えて確保し、最大寸法の全桁属性で容量を確認した。

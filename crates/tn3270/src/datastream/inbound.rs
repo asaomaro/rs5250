@@ -398,39 +398,52 @@ impl Orders<'_> {
             }
             return Ok(());
         }
-        let dbcs = if self.screen.dbcs_enabled() && first >= 0x40 {
-            let charset = if self.attributes.charset == 0 {
-                application.charge(dimensions.cells() * 2, reader)?;
-                self.screen
-                    .field_at(start)
-                    .map_or(0, |field| field.attributes.extended.charset)
-            } else {
-                self.attributes.charset
-            };
-            charset == 0xf8
+        let first = if matches!(first, 0x01 | 0xff) {
+            0
         } else {
-            false
+            first
         };
-        if dbcs {
-            let second = reader.byte()?;
-            if !count.is_multiple_of(2) {
-                return Err(reader.error(RecordErrorKind::InvalidStructure));
+        let mut trail = None;
+        let lead_max = super::dbcs_lead_max(self.screen.ccsid());
+        if self.screen.dbcs_enabled()
+            && self.attributes.charset != 0xf1
+            && (first == 0 || (0x40..=lead_max).contains(&first))
+        {
+            if self.attributes.charset != 0xf8 {
+                application.charge(dimensions.cells() * 2, reader)?;
             }
-            for _ in 0..count / 2 {
-                self.put(first, false);
-                self.put(second, false);
-            }
-        } else {
-            let byte = if matches!(first, 0x01 | 0xff) {
-                0
-            } else {
-                first
-            };
-            for _ in 0..count {
-                self.put(byte, false);
+            if self.screen.repeat_uses_dbcs(start, self.attributes) {
+                match reader.remaining().first().copied() {
+                    Some(second) if repeat_pair(first, second, lead_max) => {
+                        trail = Some(reader.byte()?)
+                    }
+                    None if first != 0 => return Err(reader.error(RecordErrorKind::Truncated)),
+                    _ => {}
+                }
             }
         }
+        let operand = [first, trail.unwrap_or(first)];
+        for offset in 0..count {
+            self.put(operand[usize::from(offset % 2)], false);
+        }
+        // ACS completes a DBCS pair over an odd stop but leaves the write
+        // address there for the next order (F4).
+        if let Some(trail) = trail.filter(|_| !count.is_multiple_of(2)) {
+            application.charge(1, reader)?;
+            self.screen.write_data(end, trail, self.attributes, false);
+        }
         Ok(())
+    }
+}
+
+fn repeat_pair(first: u8, second: u8, lead_max: u8) -> bool {
+    // The RA grammar accepts the DBCS space, the control pairs, and the
+    // graphic range independently of the page's assigned characters (F4).
+    match first {
+        0 => matches!(second, 0 | 0x0c | 0x0d | 0x15 | 0x19 | 0x1c | 0x1e),
+        0x40 => second == 0x40,
+        0x41.. if first <= lead_max => (0x41..=0xfe).contains(&second),
+        _ => false,
     }
 }
 

@@ -156,7 +156,14 @@ impl Editor {
 
         for (offset, &byte) in output[..usize::from(width)].iter().enumerate() {
             let current = position(screen, at, offset as i32);
-            let old = data(screen, current);
+            let mut old = data(screen, current);
+            // A typed scalar replaces APL rather than inheriting it (F5).
+            // An explicit base set also overrides a containing APL field.
+            if old.attributes.charset == 0xf1
+                || (old.attributes.charset == 0 && attributes.charset == 0xf1)
+            {
+                old.attributes.charset = if attributes.charset == 0xf1 { 0xf0 } else { 0 };
+            }
             screen.replace_data(
                 current,
                 Data {

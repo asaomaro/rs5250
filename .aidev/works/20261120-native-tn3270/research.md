@@ -50,6 +50,8 @@ EAUの新規2回は入力を解錠し、カーソルを0に戻し、保護され
 
 モデル5の外側EWAで27×132にした後、Outbound 3270DS内の標準EWを送ると27×132のままだった。別の新規2回で拡張欄応答を指定してからリセットビット付きの入れ子EWを送った場合、Read Bufferの最初のオーダーはSFEだった。 `DS3270::processWCC` と `process3270DS` はWSF内と外側を分ける。Rustは未知の正しい長さのWSFを飛ばし、壊れたレコードの影響は一括で破棄する。 [合成データストリームの結果](verification/reference-datastream.json) [IBM GA23-0059-0](https://www.bitsavers.org/pdf/ibm/3270/GA23-0059-0_3270_Data_Stream_Programmers_Reference_Jan1981.pdf)
 
+正式レビュー後、配布ACSの CCSID 939 を固定対向に接続し、RAの8ケースを各2回確認した。SOの後は混在欄でもDBCS対と全角の制御値の両バイトを消費する。SIまたは次の欄を越えた後は1バイトに戻る。単独のNULと次のSBA、奇数桁のRAの末尾対と次の命令の位置をそれぞれRead Bufferの物理値で確認した。CodePageの65,536通りの判定をコードページごとに別に2回照合した。全角空白を除くと先頭は930・939で0x41〜0x7f、1399で0x41〜0xfe。両者を分けるB3 42をSA、SFE、混在の固定対向でも各2回確認した。 [正式レビューのACS固定対向](verification/reference-review-boundaries.json)
+
 ### F5。画面・DBCS・編集
 
 `PS3270::{writeAttribute,getFieldAttribute,getNextFieldPos,getFieldEndPos}` は画面の属性位置と回り込みから欄を求める。 `PS3270::{IsDBCSChar,IsInDBCSSubfield,setAttributeForDBCSWrite,setTextDBCS,entryAssist_generatedDBCSSOSI}` は文字属性とDBCSの文脈を参照する。既存実装が集めた独立例は、SO/SI区間、SFEの文字セットで指定された欄全体、SA指定の連続区間、行またぎの対、混在入力用のInput Control、純DBCS入力を含む。対の所有を行単位でリセットすると行をまたぐ例が壊れる。生バイトと表示上のセルは別情報で、非表示欄の秘匿は画面投影と診断の境界で必要。ACSの数値チェックには設定による分岐があり、既存実機で許可される文字の狭窄を推測で追加しない。
@@ -65,6 +67,8 @@ EAUの新規2回は入力を解錠し、カーソルを0に戻し、保護され
 配布ACSの同じSBCS固定対向で左矢印、Backspace、Delete、Erase EOF、Erase Inputを新規各2回測定した。左矢印は桁の移動、Backspaceは手前の文字を消して後続を詰め、Deleteは現在の文字を消して後続を詰めた。 `PS3270::processBackspaceKey` から `entryAssist_generatedDBCSSOSI` を通ることとも一致する。旧s3270のBackspaceを移動だけとする挙動は左矢印で提供する。
 
 CCSID 939の混在欄6桁では、新規2回とも3文字のうち2文字とSO/SIが残った。ACSはこの試行後に次欄へ移動し、RustのAPIは適用済み2文字を返して残りの失敗を通知し、最後に確定した位置を維持する。純DBCS欄のDUPとField Markは各2回で `00 1c`・`00 1e` の2桁を使い、内部表示は全角の `＊`・`；`、Enter応答は非ゼロ桁のみだった。Rustも同じ2桁と返信を使う。 [編集操作の合成測定](verification/reference-editor.json)
+
+ACSの合成欄でSA、SFE、GE由来のAPL桁へ半角・全角を上書きまたは挿入するケースを各2回確認した。半角は正常文字になり、全角はSO・対・SIとなる。挿入された文字は以前のAPL属性を受け継がず、移動した元の文字にはAPLが残る。応答の別観測でも通常入力のバイトにGEが付かなかった。Rustは元のSFEを残すため、APLの親欄を上書きした桁には明示的な基本セットを持たせる。
 
 ### F6。読み取り・AID・IBM iのキー
 

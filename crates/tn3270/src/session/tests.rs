@@ -229,6 +229,65 @@ fn mixed(now: Instant, length: u8) -> Session {
 }
 
 #[test]
+fn normal_input_replaces_apl_charset_in_display_and_aid() {
+    let now = Instant::now();
+    for (field, graphics) in [
+        (
+            &[0x29, 2, 0xc0, 0xc0, 0xfe, 1][..],
+            &[0x28, 0x43, 0xf1, 0xc5, 0xc4, 0xc5, 0xc4, 0x28, 0, 0][..],
+        ),
+        (
+            &[0x29, 3, 0xc0, 0xc0, 0xfe, 1, 0x43, 0xf1],
+            &[0xc5, 0xc4, 0xc5, 0xc4],
+        ),
+        (
+            &[0x29, 2, 0xc0, 0xc0, 0xfe, 1],
+            &[0x08, 0xc5, 0x08, 0xc4, 0x08, 0xc5, 0x08, 0xc4],
+        ),
+    ] {
+        for (text, wire, kinds) in [
+            ("A", &[0xc1][..], &[CellKind::Single][..]),
+            (
+                "日",
+                &[0x0e, 0x45, 0x62, 0x0f],
+                &[
+                    CellKind::ShiftOut,
+                    CellKind::DbcsLead,
+                    CellKind::DbcsTrail,
+                    CellKind::ShiftIn,
+                ],
+            ),
+        ] {
+            for insert in [false, true] {
+                let mut session = basic(Model::Two, 939, HostProfile::Generic, now);
+                let mut write = vec![0xf5, 0xc2];
+                write.extend(field);
+                write.extend(graphics);
+                write.extend([0x11, 0x40, 0xc1, 0x13, 0x11, 0x40, 0x4c, 0x1d, 0xe0]);
+                deliver(&mut session, &write, now);
+                let before = session.view();
+                session.edit(EditKey::Insert(insert)).unwrap();
+                assert_eq!(session.type_text(text), Ok(1));
+                let after = session.view();
+                for (cell, kind) in after.screen.cells[1..].iter().zip(kinds) {
+                    assert_eq!(cell.kind, *kind);
+                }
+                let character_cell = if text == "A" { 1 } else { 2 };
+                assert_eq!(
+                    after.screen.cells[character_cell].character,
+                    text.chars().next()
+                );
+                if insert {
+                    assert_eq!(after.screen.cells[1 + kinds.len()], before.screen.cells[1]);
+                }
+                let aid = session.send_aid(Aid::Enter).unwrap();
+                assert_eq!(&aid.expose()[6..][..wire.len()], wire);
+            }
+        }
+    }
+}
+
+#[test]
 fn mixed_dbcs_input_extends_one_shift_run_and_failed_wide_scalar_is_atomic() {
     let now = Instant::now();
     let mut session = mixed(now, 6);

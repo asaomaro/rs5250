@@ -175,6 +175,76 @@ fn repeat_to_address_wraps_and_supports_graphic_and_dbcs_operands() {
 }
 
 #[test]
+fn repeat_operand_uses_the_destination_shift_and_keeps_the_next_order() {
+    for (orders, observed) in [
+        (
+            &[0x0e, 0x3c, 0x40, 0xc6, 0x45, 0x62, 0x0f, 0xc1][..],
+            &[0x0e, 0x45, 0x62, 0x45, 0x62, 0x0f, 0xc1][..],
+        ),
+        (
+            &[0x0e, 0x3c, 0x40, 0xc6, 0, 0x1e, 0x0f, 0xc1],
+            &[0x0e, 0, 0x1e, 0, 0x1e, 0x0f, 0xc1],
+        ),
+        (
+            &[0x0e, 0x45, 0x62, 0x0f, 0x3c, 0x40, 0xc8, 0xc1, 0xc2],
+            &[0x0e, 0x45, 0x62, 0x0f, 0xc1, 0xc1, 0xc1, 0xc2],
+        ),
+        (
+            &[0x0e, 0x3c, 0x40, 0xc5, 0x45, 0x62],
+            &[0x0e, 0x45, 0x62, 0x45, 0x62, 0],
+        ),
+        (
+            &[0x0e, 0x3c, 0x40, 0xc5, 0x45, 0x62, 0x0f, 0xc1],
+            &[0x0e, 0x45, 0x62, 0x45, 0x0f, 0xc1],
+        ),
+        (
+            &[0x0e, 0x3c, 0x40, 0xc6, 0, 0x11, 0x40, 0xc8, 0x0f, 0xc1],
+            &[0x0e, 0, 0, 0, 0, 0, 0, 0x0f, 0xc1],
+        ),
+        (
+            &[0x0e, 0x45, 0x62, 0x1d, 0xc0, 0x3c, 0x40, 0xc8, 0xc1, 0xc2],
+            &[0x0e, 0x45, 0x62, 0x1d, 0x40, 0xc1, 0xc1, 0xc1, 0xc2],
+        ),
+    ] {
+        let mut display = Screen::new(Model::Two, 939).unwrap();
+        let mut record = vec![0xf5, 0xc2, 0x1d, 0xc0];
+        record.extend(orders);
+        apply_record(&mut display, &record).unwrap();
+        let events = apply_host_record(&mut display, &[0xf2], false).unwrap();
+        let [HostEvent::Send(reply)] = events.as_slice() else {
+            panic!("Read Buffer must return exactly one payload");
+        };
+        assert_eq!(&reply.expose()[5..][..observed.len()], observed);
+    }
+}
+
+#[test]
+fn repeat_lead_range_matches_the_active_code_page() {
+    for (ccsid, expected) in [
+        (930, [0xb3, 0xb3, 0xb3, 0xb3, 0x42]),
+        (939, [0xb3, 0xb3, 0xb3, 0xb3, 0x42]),
+        (1399, [0xb3, 0x42, 0xb3, 0x42, 0]),
+    ] {
+        for (prefix, stop, start) in [
+            (&[0x1d, 0xc0, 0x0e][..], 0xc6, 6),
+            (&[0x1d, 0xc0, 0x28, 0x43, 0xf8], 0xc5, 5),
+            (&[0x29, 2, 0xc0, 0xc0, 0x43, 0xf8], 0xc5, 5),
+        ] {
+            let mut display = Screen::new(Model::Two, ccsid).unwrap();
+            let mut record = vec![0xf5, 0xc2];
+            record.extend(prefix);
+            record.extend([0x3c, 0x40, stop, 0xb3, 0x42]);
+            apply_record(&mut display, &record).unwrap();
+            let events = apply_host_record(&mut display, &[0xf2], false).unwrap();
+            let [HostEvent::Send(reply)] = events.as_slice() else {
+                panic!("Read Buffer must return exactly one payload");
+            };
+            assert_eq!(&reply.expose()[start..][..expected.len()], &expected);
+        }
+    }
+}
+
+#[test]
 fn erase_unprotected_orders_keep_protected_data_and_field_definitions() {
     for eau in [0x0f, 0x6f] {
         let mut display = screen();

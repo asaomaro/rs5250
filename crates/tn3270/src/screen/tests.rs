@@ -48,6 +48,20 @@ fn erase_changes_size_without_moving_the_host_cursor_during_ordinary_writes() {
 }
 
 #[test]
+fn dense_field_projection_fits_the_receive_reservation() {
+    let mut screen = Screen::new(Model::Five, 37).unwrap();
+    screen.erase(Size::Alternate);
+    for position in 0..screen.dimensions().cells() {
+        screen.write_field(position, FieldAttributes::default());
+    }
+    let snapshot = screen.snapshot();
+    let slots = usize::from(snapshot.dimensions.cells());
+    assert_eq!(snapshot.fields.len(), slots);
+    assert_eq!(snapshot.fields.capacity(), slots);
+    assert_eq!(snapshot.cells.capacity(), slots);
+}
+
+#[test]
 fn attributes_take_one_physical_slot_and_own_wrapping_and_empty_fields() {
     let mut screen = Screen::new(Model::Two, 37).unwrap();
     assert_eq!(screen.field_at(0), None);

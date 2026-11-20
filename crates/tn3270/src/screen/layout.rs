@@ -6,6 +6,35 @@ use ts5250_ebcdic::{SI, SO};
 use super::{CellKind, Data, ExtendedAttributes, Screen, Slot, is_attribute};
 
 impl Screen {
+    /// RA interprets its operand at the destination, including an existing
+    /// SO/SI run that a separate write or SBA can enter (research F4).
+    pub(crate) fn repeat_uses_dbcs(&self, position: u16, active: ExtendedAttributes) -> bool {
+        if active.charset == 0xf8 {
+            return true;
+        }
+        let field = self.field_index(position);
+        let index = usize::from(position);
+        let inherited = field
+            .and_then(|owner| self.attribute_at(owner as u16))
+            .map_or_else(ExtendedAttributes::default, |field| field.extended);
+        if active.inherited_from(inherited).is_dbcs() {
+            return true;
+        }
+        if field == Some(index) {
+            return false;
+        }
+        self.slots[..index]
+            .iter()
+            .rev()
+            .chain(self.slots[index + 1..].iter().rev())
+            .take_while(|slot| !is_attribute(slot))
+            .find_map(|slot| match slot {
+                Slot::Data(data) => shift_control(*data, data.attributes.inherited_from(inherited)),
+                Slot::Field(_) => None,
+            })
+            == Some(CellKind::ShiftOut)
+    }
+
     pub(crate) fn cell_kinds(&self) -> Vec<CellKind> {
         let mut kinds = vec![CellKind::Single; self.slots.len()];
         let length = self.slots.len();

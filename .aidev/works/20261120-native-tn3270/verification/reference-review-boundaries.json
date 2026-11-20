@@ -1,0 +1,81 @@
+{
+  "source": "Distributed IBM ACS TN3270 synthetic peers and CodePage",
+  "ccsid": 939,
+  "repeat_to_address": {
+    "route": "ACS native Telnet into Read Buffer projection",
+    "repetitions_per_case": 2,
+    "cases": [
+      "mixed_shift",
+      "mixed_null",
+      "mixed_field_mark",
+      "mixed_shift_reset",
+      "odd_stop_terminal_pair",
+      "odd_stop_following_order_overwrite",
+      "mixed_null_then_sba",
+      "mixed_field_boundary"
+    ],
+    "character_pair_syntax": {
+      "direct_codepage_sweeps": 2,
+      "combinations_per_sweep": 65536,
+      "space": [
+        64,
+        64
+      ],
+      "ordinary_trail": [
+        65,
+        254
+      ],
+      "ordinary_lead_by_ccsid": {
+        "930": [
+          65,
+          127
+        ],
+        "939": [
+          65,
+          127
+        ],
+        "1399": [
+          65,
+          254
+        ]
+      }
+    },
+    "higher_lead": {
+      "byte_pair": [
+        179,
+        66
+      ],
+      "ccsids": [
+        930,
+        939,
+        1399
+      ],
+      "scenarios": [
+        "SA",
+        "SFE",
+        "shift"
+      ],
+      "repetitions_per_case": 2
+    }
+  },
+  "local_ordinary_input": {
+    "apl_origins": [
+      "SA",
+      "SFE",
+      "GE"
+    ],
+    "modes": [
+      "overwrite",
+      "insert"
+    ],
+    "input_widths": [
+      1,
+      2
+    ],
+    "repetitions_per_case": 2,
+    "typed_scalar_is_ordinary": true,
+    "displaced_apl_stays_graphic": true,
+    "reply_repetitions_per_apl_origin": 2,
+    "typed_sbcs_does_not_emit_ge": true
+  }
+}

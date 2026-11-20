@@ -180,11 +180,8 @@ fn character_sets(ccsid: u32, dbcs: bool, [width, height]: [u8; 2]) -> Vec<u8> {
         [sbcs_set, sbcs_page],
     );
     if dbcs {
-        let (range_end, set) = if ccsid == 1399 {
-            (0xfe, 0xffff)
-        } else {
-            (0x7f, 370)
-        };
+        let range_end = super::dbcs_lead_max(ccsid);
+        let set = if ccsid == 1399 { 0xffff } else { 370 };
         charset_descriptor(
             &mut bytes,
             [0x80, 0x20, 0xf8],
