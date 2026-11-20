@@ -170,21 +170,23 @@ impl SettingsApi {
                     alternate: ScreenSize::Size27x132,
                 });
                 options.device_name = device_name;
-                match associated_printer {
+                let associated = match associated_printer {
                     Some(SavedAssociation::Device { name }) => {
                         options.associated_printer = Some(name.as_str().encode_utf16().collect());
+                        None
                     }
                     Some(SavedAssociation::Session { session }) => {
                         let (printer, system) = selected
                             .store
                             .resolve_session(selected.actor, selected.scope, &session)
                             .map_err(|_| Readiness::Unusable)?;
-                        let spec = printer.printer_spec().map_err(|_| Readiness::Unusable)?;
-                        self.prepare_printer(&system.endpoint, spec)?;
+                        Some(self.prepare_saved_printer(printer, &system.endpoint, selected)?)
                     }
-                    None => {}
-                }
-                Ok(ConnectPlan::Tn5250(Box::new((transport, options))))
+                    None => None,
+                };
+                Ok(ConnectPlan::Tn5250(Box::new((
+                    transport, options, associated,
+                ))))
             }
             Some(DisplaySpec::Tn3270(options)) => {
                 Ok(ConnectPlan::Tn3270(self.prepare_tn3270(endpoint)?, options))
@@ -203,6 +205,29 @@ impl SettingsApi {
     ) -> Result<printer::Plan, Readiness> {
         let (options, policy) = spec.ok_or(Readiness::WrongKind)?;
         Ok((self.prepare(endpoint)?, options, policy))
+    }
+
+    fn prepare_saved_printer(
+        &self,
+        session: &Session,
+        endpoint: &Endpoint,
+        selected: &SavedLookup<'_>,
+    ) -> Result<printer::Prepared, Readiness> {
+        let spec = session.printer_spec().map_err(|_| Readiness::Unusable)?;
+        let plan = self.prepare_printer(endpoint, spec)?;
+        let revision = selected
+            .store
+            .configuration_revision(selected.actor, selected.scope)
+            .map_err(|_| Readiness::Unusable)?;
+        Ok(printer::Prepared {
+            label: session.label.clone(),
+            target: printer::Target {
+                scope: selected.scope.clone(),
+                revision,
+                session: session.id.clone(),
+            },
+            plan,
+        })
     }
 
     fn trust_for(&self, endpoint: &Endpoint) -> Result<Option<&HostTrust>, Readiness> {
@@ -319,21 +344,9 @@ pub(super) async fn resolve_display(
         id,
         |owner, session, endpoint, selected| {
             let spec = session.display_spec().map_err(super::Error::from)?;
-            let requires_printer_owner = matches!(
-                &spec,
-                Some(DisplaySpec::Tn5250 {
-                    associated_printer: Some(SavedAssociation::Session { .. }),
-                    ..
-                })
-            );
-            let plan = owner
+            owner
                 .prepare_display(endpoint, spec, selected)
-                .map_err(readiness_error)?;
-            // A saved association needs the printer owner before any display negotiation starts.
-            if requires_printer_owner {
-                return Err(ApiError::Conflict);
-            }
-            Ok(plan)
+                .map_err(readiness_error)
         },
     )
     .await
@@ -344,20 +357,20 @@ pub(super) async fn resolve_printer(
     principal: &Principal,
     selection: Selection,
     id: Identifier,
-) -> Result<(Label, printer::Plan), ApiError> {
-    resolve_saved(
+) -> Result<printer::Prepared, ApiError> {
+    let (_, prepared) = resolve_saved(
         api,
         principal,
         selection,
         id,
-        |owner, session, endpoint, _| {
-            let spec = session.printer_spec().map_err(super::Error::from)?;
+        |owner, session, endpoint, selected| {
             owner
-                .prepare_printer(endpoint, spec)
+                .prepare_saved_printer(session, endpoint, selected)
                 .map_err(readiness_error)
         },
     )
-    .await
+    .await?;
+    Ok(prepared)
 }
 
 fn readiness_error(readiness: Readiness) -> ApiError {

@@ -271,7 +271,8 @@ mod tests {
     use super::*;
     use crate::{
         authority::Authority,
-        settings::{Authentication, Label, SettingsStore, initialize_accounts},
+        printer::{Prepared, Target},
+        settings::{Authentication, Label, Scope, SettingsStore, initialize_accounts},
     };
     use std::{num::NonZeroU16, time::Duration};
     use tokio::{
@@ -319,12 +320,19 @@ mod tests {
             .start(
                 api.authority.clone(),
                 actor,
-                Label::new("Expiry fixture").unwrap(),
-                (
-                    transport,
-                    PrinterOptions::new(37),
-                    PrinterOutputPolicy::Capture,
-                ),
+                Prepared {
+                    label: Label::new("Expiry fixture").unwrap(),
+                    target: Target {
+                        scope: Scope::Shared,
+                        revision: 0,
+                        session: id.clone(),
+                    },
+                    plan: (
+                        transport,
+                        PrinterOptions::new(37),
+                        PrinterOutputPolicy::Capture,
+                    ),
+                },
             )
             .unwrap();
         let (mut peer, _) = time::timeout(Duration::from_secs(2), listener.accept())

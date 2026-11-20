@@ -109,6 +109,7 @@ pub enum PrinterState {
 }
 
 /// Copy the latest state without exposing a watch reference across an await.
+#[derive(Clone)]
 pub struct PrinterUpdates(watch::Receiver<PrinterState>);
 impl PrinterUpdates {
     /// Return the most recent state without keeping the publication locked.
@@ -164,6 +165,7 @@ impl PendingPrinterDecision {
 pub struct PrinterSession {
     owner: Arc<()>,
     state: watch::Receiver<PrinterState>,
+    startup: watch::Receiver<Option<Arc<PrinterStartup>>>,
     jobs: mpsc::Receiver<PrinterJob>,
     decisions: mpsc::Sender<DecisionCommand>,
     stop: Option<oneshot::Sender<()>>,
@@ -243,6 +245,7 @@ impl PrinterSession {
         replay: Option<ReplayReader>,
     ) -> Self {
         let (state_sender, state) = watch::channel(PrinterState::Starting);
+        let (startup_sender, startup) = watch::channel(None);
         let (reports, jobs) = mpsc::channel(1);
         let (decisions, commands) = mpsc::channel(1);
         let (stop, stopped) = oneshot::channel();
@@ -254,6 +257,7 @@ impl PrinterSession {
                 accepted: None,
             },
             retiring_permit: None,
+            startup: startup_sender,
             reports,
             commands,
             stopped,
@@ -268,6 +272,7 @@ impl PrinterSession {
         Self {
             owner,
             state,
+            startup,
             jobs,
             decisions,
             stop: Some(stop),
@@ -278,6 +283,11 @@ impl PrinterSession {
     /// Snapshot the owner's current printer state.
     pub fn state(&self) -> PrinterState {
         self.state.borrow().clone()
+    }
+
+    /// Read the confirmed startup even if a job has superseded the ready state.
+    pub fn startup(&self) -> Option<Arc<PrinterStartup>> {
+        self.startup.borrow().clone()
     }
 
     /// Observe the printer without keeping its connection alive.
@@ -403,6 +413,7 @@ struct Worker {
     publication: Publication,
     // Admission may acquire a permit just as the held connection needs to retire.
     retiring_permit: Option<DecisionPermit>,
+    startup: watch::Sender<Option<Arc<PrinterStartup>>>,
     reports: mpsc::Sender<PrinterJob>,
     commands: mpsc::Receiver<DecisionCommand>,
     stopped: oneshot::Receiver<()>,
@@ -447,7 +458,11 @@ impl Worker {
             let decoded = match notice {
                 PrinterNotice::Startup(startup) => {
                     ready = match startup {
-                        PrinterStartup::Ready { .. } => PrinterState::Ready(Arc::new(startup)),
+                        PrinterStartup::Ready { .. } => {
+                            let startup = Arc::new(startup);
+                            self.startup.send_replace(Some(startup.clone()));
+                            PrinterState::Ready(startup)
+                        }
                         PrinterStartup::AwaitingDeviceRequest => {
                             PrinterState::AwaitingDeviceRequest
                         }

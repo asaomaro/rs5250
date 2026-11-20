@@ -35,14 +35,12 @@ const HTTP_SAVED_OPERATIONS: usize = 8;
 pub(crate) struct Registry {
     book: Mutex<Book>,
     http: Arc<Semaphore>,
+    printers: Arc<crate::printer::Registry>,
 }
 
 impl Default for Registry {
     fn default() -> Self {
-        Self {
-            book: Mutex::default(),
-            http: Arc::new(Semaphore::new(HTTP_SAVED_OPERATIONS)),
-        }
+        Self::with_printers(Arc::new(crate::printer::Registry::default()))
     }
 }
 
@@ -143,6 +141,14 @@ impl From<Error> for RegistryError {
 }
 
 impl Registry {
+    pub(crate) fn with_printers(printers: Arc<crate::printer::Registry>) -> Self {
+        Self {
+            book: Mutex::default(),
+            http: Arc::new(Semaphore::new(HTTP_SAVED_OPERATIONS)),
+            printers,
+        }
+    }
+
     pub(crate) fn reserve_http(&self) -> Result<OwnedSemaphorePermit, Error> {
         self.http
             .clone()
@@ -207,6 +213,7 @@ impl Registry {
         book.entries.insert(handle, entry.clone());
         let runner = runner::Runner {
             registry: Arc::downgrade(self),
+            printers: self.printers.clone(),
             entry: entry.clone(),
             authority,
             incoming,
@@ -641,6 +648,7 @@ mod tests {
                         ccsid: 37,
                         alternate: ScreenSize::Size27x132,
                     }),
+                    None,
                 ))),
             )
             .ok()

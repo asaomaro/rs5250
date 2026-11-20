@@ -1,7 +1,10 @@
 use super::{ExpectedVersion, NativeVersion, Phase, RegisteredTerminal, Registry, native};
 use crate::{
     authority::{Authority, OperationPermit, Principal},
-    terminal::{ConnectPlan, DisplayOptions, Mutation, SavedAction, TransportConfig},
+    printer,
+    terminal::{
+        ConnectPlan, DisplayOptions, FailedConnection, Mutation, SavedAction, TransportConfig,
+    },
 };
 use std::{
     sync::{Arc, Mutex, Weak},
@@ -9,15 +12,22 @@ use std::{
 };
 use tokio::{
     sync::{mpsc, oneshot, watch},
-    time::{Instant, timeout_at},
+    time::{Instant, sleep_until, timeout_at},
 };
 use ts5250_tn5250::{
     datastream::input::InputOutcome,
     session::{
         client::{CommandOutcome, DisplaySession, SessionState, SessionTiming},
+        conversation::Presentation,
         interaction::{AidDelivery, AidReceipt, InteractionRefusal},
     },
 };
+
+const ASSOCIATED_DEVICE_WAIT: Duration = Duration::from_secs(10);
+
+fn associated_failure() -> Phase {
+    Phase::Failed(Some(FailedConnection::AssociatedPrinter))
+}
 
 pub(super) struct Job {
     pub(super) actor: Principal,
@@ -29,6 +39,7 @@ pub(super) struct Job {
 
 pub(super) struct Runner {
     pub(super) registry: Weak<Registry>,
+    pub(super) printers: Arc<printer::Registry>,
     pub(super) entry: Arc<RegisteredTerminal>,
     pub(super) authority: Authority,
     pub(super) incoming: mpsc::Receiver<Job>,
@@ -45,8 +56,14 @@ impl Runner {
         }
         let phase = match plan {
             ConnectPlan::Tn5250(plan) => {
-                let (transport, options) = *plan;
-                self.run_5250(transport, options, startup).await
+                let (transport, options, associated) = *plan;
+                match associated {
+                    Some(prepared) => {
+                        self.run_associated(transport, options, startup, prepared)
+                            .await
+                    }
+                    None => self.run_5250(transport, options, startup, None).await,
+                }
             }
             ConnectPlan::Tn3270(transport, options) => {
                 self.run_native(native::connect_3270(transport, options), startup)
@@ -60,11 +77,55 @@ impl Runner {
         Registry::settled(&self.registry, &self.entry, phase);
     }
 
+    async fn run_associated(
+        &mut self,
+        transport: TransportConfig,
+        mut options: DisplayOptions,
+        startup: OperationPermit,
+        prepared: printer::Prepared,
+    ) -> Phase {
+        let Ok(printer) =
+            self.printers
+                .attach(self.authority.clone(), self.entry.creator.clone(), prepared)
+        else {
+            return associated_failure();
+        };
+        // ACS waits for the printer's confirmed workstation name before opening the display.
+        let deadline = Instant::now() + ASSOCIATED_DEVICE_WAIT;
+        let device = tokio::select! {
+            biased;
+            _ = stopping(&mut self.stopping) => None,
+            _ = unclaimed(self.entry.claim_deadline, &mut self.acquiring) => {
+                self.entry.signal_stop();
+                None
+            },
+            result = before_deadline(printer.device(), deadline) => Some(result.and_then(Result::ok)),
+        };
+        let phase = match device {
+            Some(Some(name)) => {
+                options.associated_printer = Some(name.as_str().encode_utf16().collect());
+                self.run_5250(transport, options, startup, Some(&printer))
+                    .await
+            }
+            other => {
+                drop(startup);
+                if other.is_some() {
+                    associated_failure()
+                } else {
+                    Phase::Closed
+                }
+            }
+        };
+        printer.close().await;
+        phase
+    }
+
     async fn run_5250(
         &mut self,
         transport: TransportConfig,
         options: DisplayOptions,
         startup: OperationPermit,
+        printer: Option<&printer::AssociatedUse>,
     ) -> Phase {
         let result = tokio::select! {
             biased;
@@ -73,14 +134,11 @@ impl Runner {
                 self.entry.signal_stop();
                 None
             },
+            _ = association_lost(printer) => return associated_failure(),
             result = DisplaySession::connect(&transport, options, SessionTiming::default()) => Some(result),
         };
         let mut session = match result {
-            Some(Ok(session)) => {
-                self.entry.state.lock().expect("registered terminal").phase =
-                    Phase::Live(session.subscribe());
-                session
-            }
+            Some(Ok(session)) => session,
             other => {
                 let phase = if other.is_some() {
                     Phase::Failed(None)
@@ -91,6 +149,15 @@ impl Runner {
                 return phase;
             }
         };
+        if let Some(printer) = printer {
+            if let Err(phase) = self.establish_associated(&session, printer).await {
+                session.abort();
+                session.wait_closed().await;
+                return phase;
+            }
+        } else {
+            self.publish_live(&session);
+        }
         drop(startup);
         let mut latest = session.subscribe();
         loop {
@@ -116,6 +183,49 @@ impl Runner {
         }
         settle(&mut session).await;
         Phase::Closed
+    }
+
+    fn publish_live(&self, session: &DisplaySession) {
+        self.entry.state.lock().expect("registered terminal").phase =
+            Phase::Live(session.subscribe());
+    }
+
+    async fn establish_associated(
+        &mut self,
+        session: &DisplaySession,
+        printer: &printer::AssociatedUse,
+    ) -> Result<(), Phase> {
+        let mut updates = session.subscribe();
+        let opened = async {
+            loop {
+                match updates.latest() {
+                    SessionState::Live {
+                        presentation: Presentation::Display,
+                        ..
+                    } => return true,
+                    SessionState::Closed(_) => return false,
+                    _ => {}
+                }
+                if updates.changed().await.is_none() {
+                    return false;
+                }
+            }
+        };
+        tokio::select! {
+            biased;
+            _ = stopping(&mut self.stopping) => Err(Phase::Closed),
+            _ = unclaimed(self.entry.claim_deadline, &mut self.acquiring) => {
+                self.entry.signal_stop();
+                Err(Phase::Closed)
+            }
+            _ = printer.lost() => Err(associated_failure()),
+            established = opened => {
+                if !established { return Err(Phase::Failed(None)); }
+                if !printer.can_establish_display() { return Err(associated_failure()); }
+                self.publish_live(session);
+                Ok(())
+            }
+        }
     }
 
     async fn apply_5250(&mut self, session: &mut DisplaySession, job: Job) -> bool {
@@ -227,6 +337,36 @@ impl Runner {
         self.entry.state.lock().expect("registered terminal").busy = None;
         let _ = result.send(mutation);
     }
+}
+
+async fn association_lost(printer: Option<&printer::AssociatedUse>) {
+    match printer {
+        Some(printer) => printer.lost().await,
+        None => std::future::pending().await,
+    }
+}
+
+async fn before_deadline<T>(ready: impl Future<Output = T>, deadline: Instant) -> Option<T> {
+    tokio::select! {
+        biased;
+        _ = sleep_until(deadline) => None,
+        value = ready => (Instant::now() < deadline).then_some(value),
+    }
+}
+
+#[cfg(test)]
+#[tokio::test(start_paused = true)]
+async fn association_deadline_wins_against_a_simultaneously_ready_device() {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    assert_eq!(
+        before_deadline(std::future::ready("DEVICE"), deadline).await,
+        Some("DEVICE")
+    );
+    tokio::time::advance(Duration::from_secs(10)).await;
+    assert_eq!(
+        before_deadline(std::future::ready("DEVICE"), deadline).await,
+        None
+    );
 }
 
 #[derive(Clone)]

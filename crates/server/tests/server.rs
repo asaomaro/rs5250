@@ -1062,20 +1062,7 @@ fn saved_display_association_validates_scope_name_and_transport_before_publicati
     let handle = saved_connect(&server, &[]);
     let path = format!("/api/terminals/{handle}");
     let mut peer = terminal_peer(&listener);
-    peer.write_all(&[255, 253, 39]).unwrap();
-    let mut greeting = [0; 3];
-    peer.read_exact(&mut greeting).unwrap();
-    assert_eq!(greeting, [255, 251, 39]);
-    let mut query = vec![255, 250, 39, 1, 3];
-    query.extend_from_slice(b"IBMASSOCPRT");
-    query.extend_from_slice(&[255, 240]);
-    peer.write_all(&query).unwrap();
-    let mut expected = vec![255, 250, 39, 0, 3];
-    expected.extend_from_slice(b"IBMASSOCPRT\x01PR@_01");
-    expected.extend_from_slice(&[255, 240]);
-    let mut received = vec![0; expected.len()];
-    peer.read_exact(&mut received).unwrap();
-    assert_eq!(received, expected);
+    expect_associated_device(&mut peer, b"PR@_01");
     configured_terminal_peer(&mut peer);
     saved_display(&server, &[], &path, |view| !view["view"].is_null());
     account_json(
@@ -1100,6 +1087,24 @@ fn saved_display_association_validates_scope_name_and_transport_before_publicati
     let selected = read_settings(&server, "/api/settings/sessions/display", &[]);
     assert_eq!(selected["readiness"], "trust_required");
     assert_eq!(selected["session"]["display_options"], linked("printer"));
+}
+
+fn expect_associated_device(peer: &mut TcpStream, device: &[u8]) {
+    peer.write_all(&[255, 253, 39]).unwrap();
+    let mut greeting = [0; 3];
+    peer.read_exact(&mut greeting).unwrap();
+    assert_eq!(greeting, [255, 251, 39]);
+    let mut query = vec![255, 250, 39, 1, 3];
+    query.extend_from_slice(b"IBMASSOCPRT");
+    query.extend_from_slice(&[255, 240]);
+    peer.write_all(&query).unwrap();
+    let mut expected = vec![255, 250, 39, 0, 3];
+    expected.extend_from_slice(b"IBMASSOCPRT\x01");
+    expected.extend_from_slice(device);
+    expected.extend_from_slice(&[255, 240]);
+    let mut received = vec![0; expected.len()];
+    peer.read_exact(&mut received).unwrap();
+    assert_eq!(received, expected);
 }
 
 #[test]
@@ -2709,6 +2714,10 @@ fn printer_host_record(peer: &mut impl Write, opcode: u8, flags: u8, body: &[u8]
 }
 
 fn configured_printer(peer: &mut (impl Read + Write)) {
+    configure_named_printer(peer, &[]);
+}
+
+fn configure_named_printer(peer: &mut (impl Read + Write), name: &[u8]) {
     peer.write_all(&[255, 253, 0, 255, 251, 0]).unwrap();
     peer.flush().unwrap();
     let mut greeting = [0; 6];
@@ -2716,6 +2725,7 @@ fn configured_printer(peer: &mut (impl Read + Write)) {
     assert_eq!(greeting, [255, 251, 0, 255, 253, 0]);
     let mut status = [0x40; 62];
     status[6..10].copy_from_slice(&[0xc9, 0xf9, 0xf0, 0xf2]);
+    status[18..][..name.len()].copy_from_slice(name);
     printer_host_record(peer, 0, 0, &status);
     peer.flush().unwrap();
 }
@@ -2742,6 +2752,321 @@ fn save_printer_fixture(server: &RunningServer, proof: &[(&str, &str)], peer: &T
     let path = "/api/settings";
     let version = read_settings(server, path, proof)["version"].clone();
     account_json(&save_settings(server, path, proof, &version, saved), 200);
+}
+
+fn associated_settings(display: &TcpListener, printer: &TcpListener) -> Value {
+    let mut saved = settings_fixture("plaintext");
+    saved["systems"][0]["endpoint"]["port"] = json!(display.local_addr().unwrap().port());
+    saved["systems"].as_array_mut().unwrap().push(json!({
+        "id":"printer-system","label":"Printer endpoint","endpoint":{
+            "host":"127.0.0.1","port":printer.local_addr().unwrap().port(),"security":"plaintext"
+        }
+    }));
+    saved["sessions"][1]["system"] = json!("printer-system");
+    saved["sessions"][1]["device"] = json!("REQUESTED");
+    saved["sessions"][0]["display_options"] = json!({
+        "protocol":"tn5250","associated_printer":{"kind":"session","session":"printer"}
+    });
+    saved
+}
+
+fn save_associated_fixture(server: &RunningServer, display: &TcpListener, printer: &TcpListener) {
+    let path = "/api/settings";
+    let version = read_settings(server, path, &[])["version"].clone();
+    let response = save_settings(
+        server,
+        path,
+        &[],
+        &version,
+        associated_settings(display, printer),
+    );
+    account_json(&response, 200);
+}
+
+const ACTUAL_PRINTER_DEVICE: &[u8] = &[0xc1, 0xc3, 0xe3, 0xe4, 0xc1, 0xd3, 0xf1];
+
+fn open_associated_display(
+    server: &RunningServer,
+    listener: &TcpListener,
+    path: &str,
+) -> TcpStream {
+    let mut display = terminal_peer(listener);
+    expect_associated_device(&mut display, b"ACTUAL1");
+    configured_terminal_peer(&mut display);
+    saved_display(server, &[], path, |snapshot| !snapshot["view"].is_null());
+    display
+}
+
+#[test]
+fn associated_displays_wait_for_host_name_and_release_one_shared_printer() {
+    let (_web, _data, server) = native_terminals_server(None);
+    let display_listener = fixed_listener();
+    let printer_listener = fixed_listener();
+    save_associated_fixture(&server, &display_listener, &printer_listener);
+
+    let first = format!("/api/terminals/{}", saved_connect(&server, &[]));
+    let mut printer = terminal_peer(&printer_listener);
+    assert_eq!(read_settings(&server, &first, &[])["state"], "connecting");
+    let second = format!("/api/terminals/{}", saved_connect(&server, &[]));
+    assert_eq!(read_settings(&server, &second, &[])["state"], "connecting");
+    assert_eq!(
+        display_listener.accept().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+    configure_named_printer(&mut printer, ACTUAL_PRINTER_DEVICE);
+    let mut displays = [
+        terminal_peer(&display_listener),
+        terminal_peer(&display_listener),
+    ];
+    for display in &mut displays {
+        expect_associated_device(display, b"ACTUAL1");
+        configured_terminal_peer(display);
+    }
+    for path in [&first, &second] {
+        saved_display(&server, &[], path, |snapshot| !snapshot["view"].is_null());
+    }
+    assert_eq!(
+        printer_listener.accept().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+    let printers = read_settings(&server, "/api/printers", &[]);
+    let printers = printers.as_array().unwrap();
+    assert_eq!(printers.len(), 1);
+    let path = format!("/api/printers/{}", printers[0]["handle"].as_str().unwrap());
+    account_json(
+        &account_request(&server, "DELETE", &path, true, &[], None),
+        409,
+    );
+    account_json(
+        &account_request(&server, "DELETE", &first, true, &[], None),
+        200,
+    );
+    assert_eq!(read_settings(&server, &second, &[])["state"], "open");
+    printer_host_record(&mut printer, 1, 0, &[0xc1]);
+    assert_eq!(
+        terminal_host_reply(&mut printer),
+        ts5250_tn5250::printer::core::PrinterReply::NoError.record()
+    );
+    account_json(
+        &account_request(&server, "DELETE", &second, true, &[], None),
+        200,
+    );
+    peer_closed(&mut printer);
+    for display in &mut displays {
+        peer_closed(display);
+    }
+}
+
+#[test]
+fn associated_display_requires_a_name_and_keeps_manual_printer_ownership() {
+    let (_web, _data, server) = native_terminals_server(None);
+    let display_listener = fixed_listener();
+    let printer_listener = fixed_listener();
+    save_associated_fixture(&server, &display_listener, &printer_listener);
+
+    let unnamed = format!("/api/terminals/{}", saved_connect(&server, &[]));
+    let mut printer = terminal_peer(&printer_listener);
+    read_settings(&server, &unnamed, &[]);
+    configured_printer(&mut printer);
+    let failed = saved_display(&server, &[], &unnamed, |snapshot| {
+        snapshot["state"] == "failed"
+    });
+    assert_eq!(failed["reason"], "associated_printer");
+    assert_eq!(
+        display_listener.accept().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+    peer_closed(&mut printer);
+
+    let path = printer_path(&start_saved_printer(&server, &[], "printer"));
+    let mut printer = terminal_peer(&printer_listener);
+    configure_named_printer(&mut printer, ACTUAL_PRINTER_DEVICE);
+    saved_display(&server, &[], &path, |snapshot| snapshot["state"] == "ready");
+    let first = format!("/api/terminals/{}", saved_connect(&server, &[]));
+    let mut display = open_associated_display(&server, &display_listener, &first);
+    account_json(
+        &account_request(&server, "DELETE", &first, true, &[], None),
+        200,
+    );
+    peer_closed(&mut display);
+    assert_eq!(read_settings(&server, &path, &[])["state"], "ready");
+
+    let next = format!("/api/terminals/{}", saved_connect(&server, &[]));
+    let mut display = open_associated_display(&server, &display_listener, &next);
+    assert_eq!(
+        printer_listener.accept().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+    account_json(
+        &account_request(&server, "DELETE", &path, true, &[], None),
+        200,
+    );
+    peer_closed(&mut printer);
+    assert_eq!(read_settings(&server, &next, &[])["state"], "open");
+    account_json(
+        &account_request(&server, "DELETE", &next, true, &[], None),
+        200,
+    );
+    peer_closed(&mut display);
+}
+
+#[test]
+fn associated_display_prefers_a_named_manual_printer_and_aborts_before_its_first_screen() {
+    let (_web, _data, server) = native_terminals_server(None);
+    let display_listener = fixed_listener();
+    let printer_listener = fixed_listener();
+    save_associated_fixture(&server, &display_listener, &printer_listener);
+    let first = printer_path(&start_saved_printer(&server, &[], "printer"));
+    let first_peer = terminal_peer(&printer_listener);
+    let second = printer_path(&start_saved_printer(&server, &[], "printer"));
+    let second_peer = terminal_peer(&printer_listener);
+    // A handle-ordered implementation would choose the unnamed station.
+    let ((unnamed, mut unnamed_peer), (named, mut named_peer)) = if first < second {
+        ((first, first_peer), (second, second_peer))
+    } else {
+        ((second, second_peer), (first, first_peer))
+    };
+    configured_printer(&mut unnamed_peer);
+    configure_named_printer(&mut named_peer, ACTUAL_PRINTER_DEVICE);
+    for path in [&unnamed, &named] {
+        saved_display(&server, &[], path, |snapshot| snapshot["state"] == "ready");
+    }
+    let path = format!("/api/terminals/{}", saved_connect(&server, &[]));
+    assert_eq!(read_settings(&server, &path, &[])["state"], "connecting");
+    let mut display = terminal_peer(&display_listener);
+    expect_associated_device(&mut display, b"ACTUAL1");
+
+    account_json(
+        &account_request(&server, "DELETE", &named, true, &[], None),
+        200,
+    );
+    peer_closed(&mut named_peer);
+    peer_closed(&mut display);
+    let view = saved_display(&server, &[], &path, |item| item["state"] == "failed");
+    assert_eq!(view["reason"], "associated_printer");
+    assert_eq!(read_settings(&server, &unnamed, &[])["state"], "ready");
+    account_json(
+        &account_request(&server, "DELETE", &unnamed, true, &[], None),
+        200,
+    );
+    peer_closed(&mut unnamed_peer);
+}
+
+#[test]
+fn unclaimed_associated_display_releases_both_native_connections() {
+    let (_web, _data, server) = native_terminals_server(None);
+    let display_listener = fixed_listener();
+    let printer_listener = fixed_listener();
+    save_associated_fixture(&server, &display_listener, &printer_listener);
+
+    let handle = saved_connect(&server, &[]);
+    let mut printer = terminal_peer(&printer_listener);
+    configure_named_printer(&mut printer, ACTUAL_PRINTER_DEVICE);
+    let mut display = terminal_peer(&display_listener);
+    expect_associated_device(&mut display, b"ACTUAL1");
+    configured_terminal_peer(&mut display);
+    for socket in [&display, &printer] {
+        socket
+            .set_read_timeout(Some(Duration::from_secs(13)))
+            .unwrap();
+    }
+    peer_closed(&mut display);
+    peer_closed(&mut printer);
+    let path = format!("/api/terminals/{handle}");
+    account_json(
+        &account_request(&server, "GET", &path, false, &[], None),
+        404,
+    );
+    let replacement = format!("/api/terminals/{}", saved_connect(&server, &[]));
+    let mut printer = terminal_peer(&printer_listener);
+    configure_named_printer(&mut printer, ACTUAL_PRINTER_DEVICE);
+    let mut display = open_associated_display(&server, &display_listener, &replacement);
+    account_json(
+        &account_request(&server, "DELETE", &replacement, true, &[], None),
+        200,
+    );
+    peer_closed(&mut display);
+    peer_closed(&mut printer);
+}
+
+#[test]
+fn associated_printers_share_neither_grants_nor_revisions_and_respect_native_capacity() {
+    let (_web, _data, server) = accounts_server();
+    let first_login = sign_in(&server, "root-admin", ACCOUNT_PASSWORD);
+    let first = [("Cookie", wire_cookie(&first_login))];
+    let second_login = sign_in(&server, "root-admin", ACCOUNT_PASSWORD);
+    let second = [("Cookie", wire_cookie(&second_login))];
+    let display_listener = fixed_listener();
+    let printer_listener = fixed_listener();
+    let settings = "/api/settings";
+    let revision = read_settings(&server, settings, &first)["version"].clone();
+    let mut fixture = associated_settings(&display_listener, &printer_listener);
+    account_json(
+        &save_settings(&server, settings, &first, &revision, fixture.clone()),
+        200,
+    );
+
+    let open = |principal: &[(&str, &str)]| {
+        let path = format!("/api/terminals/{}", saved_connect(&server, principal));
+        read_settings(&server, &path, principal);
+        let mut printer = terminal_peer(&printer_listener);
+        configure_named_printer(&mut printer, ACTUAL_PRINTER_DEVICE);
+        let mut display = terminal_peer(&display_listener);
+        expect_associated_device(&mut display, b"ACTUAL1");
+        configured_terminal_peer(&mut display);
+        saved_display(&server, principal, &path, |item| !item["view"].is_null());
+        (path, display, printer)
+    };
+    let (_, mut display_one, mut printer_one) = open(&first);
+    let (display_two_path, mut display_two, mut printer_two) = open(&second);
+    let revision = read_settings(&server, settings, &second)["version"].clone();
+    fixture["sessions"][1]["label"] = json!("Next revision");
+    account_json(
+        &save_settings(&server, settings, &second, &revision, fixture),
+        200,
+    );
+    let saturated = format!("/api/terminals/{}", saved_connect(&server, &second));
+    let refused = saved_display(&server, &second, &saturated, |item| {
+        item["state"] == "failed"
+    });
+    assert_eq!(refused["reason"], "associated_printer");
+    for listener in [&display_listener, &printer_listener] {
+        assert_eq!(
+            listener.accept().unwrap_err().kind(),
+            std::io::ErrorKind::WouldBlock
+        );
+    }
+
+    let logout = account_request(
+        &server,
+        "DELETE",
+        "/api/access/sessions/current",
+        true,
+        &first,
+        None,
+    );
+    assert_eq!(logout.status, 204);
+    peer_closed(&mut display_one);
+    peer_closed(&mut printer_one);
+    assert_eq!(
+        read_settings(&server, &display_two_path, &second)["state"],
+        "open"
+    );
+    let (replacement, mut display_three, mut printer_three) = open(&second);
+    for path in [&display_two_path, &replacement] {
+        account_json(
+            &account_request(&server, "DELETE", path, true, &second, None),
+            200,
+        );
+    }
+    for socket in [
+        &mut display_two,
+        &mut printer_two,
+        &mut display_three,
+        &mut printer_three,
+    ] {
+        peer_closed(socket);
+    }
 }
 
 #[test]

@@ -49,13 +49,14 @@ impl Api {
         writes: Arc<Writes>,
         settings: Option<SettingsApi>,
     ) -> Self {
+        let printers = Arc::new(printer::Registry::default());
         Self {
             authority,
             boundary: Arc::new(access::Boundary::new(address)),
             writes,
             settings,
-            terminals: Arc::new(Registry::default()),
-            printers: Arc::new(printer::Registry::default()),
+            terminals: Arc::new(Registry::with_printers(printers.clone())),
+            printers,
         }
     }
 

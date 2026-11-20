@@ -1,10 +1,12 @@
 //! The application owns printer leases and report retention independently of display terminals.
+mod association;
+pub(crate) use association::AssociatedUse;
 mod decision;
 mod report;
 
 use crate::{
     authority::{Authority, Error as AccessError, GrantId, OperationPermit, Principal},
-    settings::{Actor, Label},
+    settings::{Actor, AssociatedDeviceName, Identifier, Label, Scope},
     terminal::random_handle,
 };
 use axum::body::Bytes;
@@ -28,6 +30,7 @@ use ts5250_tn5250::{
             PrinterState,
         },
         connection::{PrinterConnectionError, PrinterOptions},
+        core::PrinterStartup,
     },
     session::{client::SessionTiming, transport::TransportConfig},
 };
@@ -41,6 +44,29 @@ const REPORT_BYTES: usize = 8 * 1024 * 1024;
 const BODY_SLOTS: usize = 8;
 
 pub(crate) type Plan = (TransportConfig, PrinterOptions, PrinterOutputPolicy);
+
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) struct Target {
+    pub(crate) scope: Scope,
+    pub(crate) revision: u64,
+    pub(crate) session: Identifier,
+}
+
+pub(crate) struct Prepared {
+    pub(crate) label: Label,
+    pub(crate) plan: Plan,
+    pub(crate) target: Target,
+}
+
+#[derive(Clone)]
+enum DeviceState {
+    Starting,
+    Ready {
+        name: AssociatedDeviceName,
+        native: ts5250_tn5250::printer::client::PrinterUpdates,
+    },
+    Unavailable,
+}
 
 pub(crate) struct Registry {
     book: Mutex<Book>,
@@ -69,6 +95,9 @@ pub(crate) struct Entry {
     label: Label,
     owner: Actor,
     creator: Principal,
+    target: Target,
+    managed: bool,
+    device: watch::Sender<DeviceState>,
     state: Mutex<State>,
     stop: watch::Sender<bool>,
     finished: watch::Sender<bool>,
@@ -83,6 +112,7 @@ struct State {
     hidden: bool,
     closing: bool,
     busy: Option<GrantId>,
+    display_uses: usize,
     finished_at: Option<Instant>,
     reports: VecDeque<Report>,
     bytes: usize,
@@ -145,13 +175,27 @@ impl Registry {
         self: &Arc<Self>,
         authority: Authority,
         creator: Principal,
-        label: Label,
-        plan: Plan,
+        prepared: Prepared,
+    ) -> Result<Arc<Entry>, Error> {
+        let mut book = self.book.lock().map_err(|_| Error::Unavailable)?;
+        book.prune();
+        self.allocate(&mut book, authority, creator, prepared, false)
+    }
+
+    fn allocate(
+        &self,
+        book: &mut Book,
+        authority: Authority,
+        creator: Principal,
+        Prepared {
+            label,
+            plan,
+            target,
+        }: Prepared,
+        managed: bool,
     ) -> Result<Arc<Entry>, Error> {
         let owner = authority.actor(&creator)?;
         let handle = random_handle().map_err(|_| Error::Unavailable)?;
-        let mut book = self.book.lock().map_err(|_| Error::Unavailable)?;
-        book.prune();
         if book.closed || book.entries.contains_key(&handle) {
             return Err(Error::Unavailable);
         }
@@ -173,12 +217,16 @@ impl Registry {
             label,
             owner,
             creator,
+            target,
+            managed,
+            device: watch::channel(DeviceState::Starting).0,
             state: Mutex::new(State {
                 phase: Phase::Connecting,
                 error: None,
                 hidden: false,
                 closing: false,
                 busy: None,
+                display_uses: usize::from(managed),
                 finished_at: None,
                 reports: VecDeque::new(),
                 bytes: 0,
@@ -190,7 +238,7 @@ impl Registry {
             }),
             stop: watch::channel(false).0,
             finished: watch::channel(false).0,
-            claimed: watch::channel(false).0,
+            claimed: watch::channel(managed).0,
             claim_deadline: Instant::now() + ACQUISITION_WAIT,
             decisions,
         });
@@ -381,6 +429,9 @@ impl Entry {
             return Err(Error::Missing);
         }
         let proof = authority.admit(actor, Some(self.creator()))?;
+        if self.managed && current.display_uses != 0 {
+            return Err(Error::Busy);
+        }
         let hide = !*self.claimed.borrow();
         self.begin_close(&mut current, hide);
         Ok(proof)
@@ -452,6 +503,7 @@ impl Entry {
         }
         current.reports.clear();
         current.bytes = 0;
+        self.device.send_replace(DeviceState::Unavailable);
         self.stop.send_replace(true);
     }
 
@@ -536,6 +588,22 @@ impl Entry {
                 if current.closing {
                     return None;
                 }
+                let awaiting_device = matches!(*self.device.borrow(), DeviceState::Starting);
+                if awaiting_device
+                    && let Some(startup) = session.startup()
+                    && let PrinterStartup::Ready { device, .. } = &*startup
+                {
+                    let name = String::from_utf16(device)
+                        .ok()
+                        .and_then(|text| AssociatedDeviceName::new(&text).ok());
+                    self.device
+                        .send_replace(name.map_or(DeviceState::Unavailable, |name| {
+                            DeviceState::Ready {
+                                name,
+                                native: session.subscribe(),
+                            }
+                        }));
+                }
                 current.phase = phase;
                 if let PrinterState::WaitingForOutput(job) = native {
                     current.held_job = Some(job.get());
@@ -594,6 +662,7 @@ impl Entry {
                 Phase::Closed
             };
             current.error = error;
+            self.device.send_replace(DeviceState::Unavailable);
             current.busy = None;
             if let Some(held) = current.held_job.take() {
                 current.abandoned_decision = Some(Receipt::unsent(held));

@@ -67,10 +67,10 @@ async fn start(
 ) -> Result<Response, ApiError> {
     let actor = access.require()?;
     let Saved { session, selection } = decode_with_limit(request, MAX_BODY).await?;
-    let (label, plan) = settings::resolve_printer(&api, &actor, selection, session).await?;
+    let prepared = settings::resolve_printer(&api, &actor, selection, session).await?;
     let entry = api
         .printers
-        .start(api.authority.clone(), actor.clone(), label, plan)?;
+        .start(api.authority.clone(), actor.clone(), prepared)?;
     let reply = json(
         StatusCode::ACCEPTED,
         serde_json::json!({

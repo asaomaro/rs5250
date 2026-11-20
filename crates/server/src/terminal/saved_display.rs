@@ -39,7 +39,13 @@ impl DisplayProtocol {
 /// Each variant carries the native transport and options from the same saved
 /// configuration. The protocol cannot be changed by a later input request.
 pub(crate) enum ConnectPlan {
-    Tn5250(Box<(TransportConfig, DisplayOptions)>),
+    Tn5250(
+        Box<(
+            TransportConfig,
+            DisplayOptions,
+            Option<crate::printer::Prepared>,
+        )>,
+    ),
     Tn3270(tn3270::ConnectionConfig, TerminalOptions),
     Vt(vt::ConnectionConfig, VtConfig),
 }
@@ -62,6 +68,7 @@ pub(crate) enum FailedConnection {
     Tls,
     Protocol,
     Communication,
+    AssociatedPrinter,
 }
 
 impl FailedConnection {
@@ -72,6 +79,7 @@ impl FailedConnection {
             Self::Tls => "tls",
             Self::Protocol => "protocol",
             Self::Communication => "communication",
+            Self::AssociatedPrinter => "associated_printer",
         }
     }
 }

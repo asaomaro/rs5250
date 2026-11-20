@@ -22,7 +22,7 @@
       対象: `crates/server/src/settings/{model,store}.rs` の `Configuration::validate` と `resolve_session`、`crates/server/src/application/settings.rs::resolve_saved` / 根拠: research A2
       依存: T1
       AC: AC1, AC2, AC3
-- [ ] T3: 表示所有者が同じGrant・設定版の関連プリンターを取得・共有する。実装置名待ち、未取得、最後の解放、切断、失効と容量を固定対向で検証する。
+- [x] T3: 表示所有者が同じGrant・設定版の関連プリンターを取得・共有する。実装置名待ち、未取得、最後の解放、切断、失効と容量を固定対向で検証する。
       対象: `crates/server/src/printer/mod.rs::{Registry,Entry}`、`crates/server/src/terminal/registry/{mod,runner}.rs` の開設と終了 / 根拠: research A3、A5
       依存: T2
       AC: AC2, AC3
@@ -38,3 +38,5 @@
 T1はLinuxとWindows各665件合格。実TCPのNEW-ENVIRONで装置名付き、名前だけの応答と、その後の画面成立を照合した。ネイティブ設定の配線を故意に外すと同じ固定対向試験が失敗した。Linux Clippy合格。
 
 T2はLinux 90件、Windows 88件合格。設定CAS、範囲・種別・ホスト境界、同じホストの独立TLS設定と信頼がない場合の拒否、直接指定の実ワイヤを確認した。Linux Clippy合格。
+
+T3はサーバーとTN5250を合わせてLinux 762件、Windows 760件合格。Linux Clippy合格。装置名確定とワイヤ申告の順序、共有中の切断、独立接続の保持、設定版・Grantの分離、枠と回線の返却を固定対向で確認した。独立点検の4件は修正と回帰試験を実施し、内容を `review.md` に記録した。
