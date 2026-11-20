@@ -163,9 +163,13 @@ pub struct PrinterSession {
     worker: Option<JoinHandle<()>>,
 }
 
+type DecisionPermit = Box<dyn Send>;
+type AdmitDecision = Box<dyn FnOnce() -> Option<DecisionPermit> + Send>;
+
 struct DecisionCommand {
     token: PrinterOutputToken,
     decision: PrinterDecision,
+    admit: AdmitDecision,
     response: oneshot::Sender<PrinterDecisionOutcome>,
 }
 
@@ -242,6 +246,7 @@ impl PrinterSession {
                 state: state_sender,
                 accepted: None,
             },
+            retiring_permit: None,
             reports,
             commands,
             stopped,
@@ -284,6 +289,30 @@ impl PrinterSession {
         token: PrinterOutputToken,
         decision: PrinterDecision,
     ) -> Result<PendingPrinterDecision, PrinterSubmitError> {
+        self.queue_decision(token, decision, Box::new(|| Some(Box::new(()))))
+    }
+
+    /// Obtain a permit in the owner task immediately before resolving the held EOJ.
+    /// Refusal keeps the EOJ pending. The permit lives through reply completion or stream closure.
+    pub fn submit_guarded<P: Send + 'static>(
+        &self,
+        token: PrinterOutputToken,
+        decision: PrinterDecision,
+        admit: impl FnOnce() -> Option<P> + Send + 'static,
+    ) -> Result<PendingPrinterDecision, PrinterSubmitError> {
+        self.queue_decision(
+            token,
+            decision,
+            Box::new(move || admit().map(|permit| Box::new(permit) as DecisionPermit)),
+        )
+    }
+
+    fn queue_decision(
+        &self,
+        token: PrinterOutputToken,
+        decision: PrinterDecision,
+        admit: AdmitDecision,
+    ) -> Result<PendingPrinterDecision, PrinterSubmitError> {
         // Keep this synchronous borrow through admission so no request can enter after Resolving.
         let state = self.state.borrow();
         match &*state {
@@ -296,6 +325,7 @@ impl PrinterSession {
             .try_send(DecisionCommand {
                 token,
                 decision,
+                admit,
                 response,
             })
             .map_err(|error| match error {
@@ -320,6 +350,7 @@ impl PrinterSession {
 struct AcceptedDecision {
     decision: PrinterDecision,
     delivery: PrinterReplyDelivery,
+    permit: DecisionPermit,
     response: oneshot::Sender<PrinterDecisionOutcome>,
 }
 struct Publication {
@@ -341,23 +372,21 @@ impl Publication {
         if let Some(AcceptedDecision {
             decision,
             delivery,
+            permit,
             response,
         }) = self.accepted.take()
         {
+            drop(permit);
             let _ = response.send(PrinterDecisionOutcome::Accepted { decision, delivery });
         }
-    }
-
-    fn close(&mut self, end: PrinterEnd) {
-        self.replace(PrinterState::Closed(end));
-        self.finish();
     }
 }
 impl Drop for Publication {
     fn drop(&mut self) {
         if !matches!(*self.state.borrow(), PrinterState::Closed(_)) {
-            self.close(PrinterEnd::WorkerStopped);
+            self.replace(PrinterState::Closed(PrinterEnd::WorkerStopped));
         }
+        self.finish();
     }
 }
 
@@ -365,6 +394,8 @@ struct Worker {
     // Drop the stream lease before the publication sends a receipt on task cancellation.
     conversation: PrinterConversation,
     publication: Publication,
+    // Admission may acquire a permit just as the held connection needs to retire.
+    retiring_permit: Option<DecisionPermit>,
     reports: mpsc::Sender<PrinterJob>,
     commands: mpsc::Receiver<DecisionCommand>,
     stopped: oneshot::Receiver<()>,
@@ -378,13 +409,17 @@ impl Worker {
             Ok(()) => PrinterEnd::Requested,
             Err(error) => PrinterEnd::Failure(Arc::new(error)),
         };
-        self.publication.close(end);
+        self.publication.replace(PrinterState::Closed(end));
         self.commands.close();
         self.reject_queued();
         if let Err(error) = self.conversation.close().await {
             self.publication
-                .close(PrinterEnd::Failure(Arc::new(error.into())));
+                .replace(PrinterState::Closed(PrinterEnd::Failure(Arc::new(
+                    error.into(),
+                ))));
         }
+        drop(self.retiring_permit.take());
+        self.publication.finish();
     }
 
     fn reject_queued(&mut self) {
@@ -467,8 +502,16 @@ impl Worker {
                     let Some(command) = command else {
                         return Ok(());
                     };
+                    let permit =
+                        if Instant::now() < deadline && command.token.matches(&self.owner, id) {
+                            (command.admit)()
+                        } else {
+                            None
+                        };
+                    // A contended admission must not extend the host's confirmation deadline.
                     if Instant::now() >= deadline {
                         // Keep this unaccepted command until the terminal state has been published.
+                        self.retiring_permit = permit;
                         self.publication
                             .replace(PrinterState::Closed(PrinterEnd::Failure(Arc::new(
                                 PrinterSessionError::ConfirmationTimeout,
@@ -476,13 +519,24 @@ impl Worker {
                         let _ = command.response.send(PrinterDecisionOutcome::NotAccepted);
                         return Err(PrinterSessionError::ConfirmationTimeout);
                     }
-                    if !command.token.matches(&self.owner, id) {
+                    if !matches!(
+                        self.stopped.try_recv(),
+                        Err(oneshot::error::TryRecvError::Empty)
+                    ) {
+                        self.retiring_permit = permit;
+                        self.publication
+                            .replace(PrinterState::Closed(PrinterEnd::Requested));
+                        let _ = command.response.send(PrinterDecisionOutcome::NotAccepted);
+                        return Ok(());
+                    }
+                    let Some(permit) = permit else {
                         let _ = command.response.send(PrinterDecisionOutcome::NotAccepted);
                         continue;
-                    }
+                    };
                     self.publication.accepted = Some(AcceptedDecision {
                         decision: command.decision,
                         delivery: PrinterReplyDelivery::NotSent,
+                        permit,
                         response: command.response,
                     });
                     self.publication.replace(PrinterState::ResolvingOutput(id));

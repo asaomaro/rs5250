@@ -297,6 +297,40 @@ async fn explicit_cancel_replies_to_the_held_eoj_before_later_clear_and_data() {
 }
 
 #[tokio::test]
+async fn denied_external_admission_does_not_send_or_consume_the_held_reply() {
+    let (mut session, mut peer) =
+        session(confirm(TEST_TIMEOUT, 16, 4096), SessionTiming::default()).await;
+    let token = awaiting(&mut session, &mut peer).await;
+    let denied = session
+        .submit_guarded(token.clone(), PrinterDecision::Written, || None::<()>)
+        .unwrap();
+    assert_eq!(
+        time::timeout(TEST_TIMEOUT, denied.wait()).await.unwrap(),
+        PrinterDecisionOutcome::NotAccepted
+    );
+    assert!(matches!(session.state(), PrinterState::WaitingForOutput(_)));
+    assert!(
+        time::timeout(Duration::from_millis(30), peer.read_u8())
+            .await
+            .is_err()
+    );
+
+    let allowed = session
+        .submit_guarded(token, PrinterDecision::Cancel, || Some(()))
+        .unwrap();
+    exact(&mut peer, &framed(PrinterReply::NoError.record())).await;
+    assert_eq!(
+        time::timeout(TEST_TIMEOUT, allowed.wait()).await.unwrap(),
+        PrinterDecisionOutcome::Accepted {
+            decision: PrinterDecision::Cancel,
+            delivery: PrinterReplyDelivery::Flushed,
+        }
+    );
+    session.close().await;
+    eof(&mut peer).await;
+}
+
+#[tokio::test]
 async fn a_token_from_another_connection_cannot_resolve_the_same_local_job_number() {
     let policy = confirm(TEST_TIMEOUT, 16, 4096);
     let (mut a, mut peer_a) = session(policy, SessionTiming::default()).await;
