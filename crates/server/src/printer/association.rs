@@ -133,13 +133,16 @@ impl Entry {
     /// Publish only the identity of a live, confirmed printer already owned by the display.
     pub(crate) fn publish_associated<T>(
         &self,
-        handoff: impl FnOnce(&str, &crate::settings::Label) -> T,
+        handoff: impl FnOnce(&str, &crate::settings::Label) -> (T, bool),
     ) -> Option<T> {
-        let state = self.state.lock().ok()?;
+        let mut state = self.state.lock().ok()?;
         if state.closing || state.hidden || !*self.claimed.borrow() || !self.native_ready() {
             return None;
         }
-        Some(handoff(self.handle(), &self.label))
+        let (reply, published) = handoff(self.handle(), &self.label);
+        // Internal acquisition keeps the connection alive. Only the authorized display can publish it.
+        state.published_association |= published;
+        Some(reply)
     }
 
     fn native_ready(&self) -> bool {
@@ -200,8 +203,8 @@ mod tests {
                 let principal = authority.local_principal().unwrap();
                 let lease = registry
                     .attach(
-                        authority,
-                        principal,
+                        authority.clone(),
+                        principal.clone(),
                         Prepared {
                             label: Label::new("synthetic printer").ok().unwrap(),
                             target: super::super::Target {
@@ -237,6 +240,11 @@ mod tests {
                 let name = timeout(limit, lease.device()).await.unwrap().ok().unwrap();
                 assert_eq!(name.as_str(), "PRT1");
                 assert!(lease.can_establish_display());
+                let handle = lease.entry.as_ref().unwrap().handle();
+                assert!(matches!(
+                    registry.find(&authority, &principal, handle),
+                    Err(Error::Missing)
+                ));
 
                 let data = build_record(1, &[0xc1], RecordOptions::default()).unwrap();
                 let mut end = build_record(1, &[], RecordOptions::default()).unwrap();

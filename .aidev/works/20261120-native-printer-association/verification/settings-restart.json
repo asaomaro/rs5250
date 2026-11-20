@@ -1,0 +1,20 @@
+{
+  "method": "save both configurations and re-read them after native standalone server restart",
+  "data": "isolated synthetic account and local storage, no IBM i session",
+  "verification": [
+    {
+      "os": "linux",
+      "restarted": true,
+      "personal_and_shared": true,
+      "direct_and_linked": true,
+      "node_tools_unavailable": true
+    },
+    {
+      "os": "win32",
+      "restarted": true,
+      "personal_and_shared": true,
+      "direct_and_linked": true,
+      "node_tools_unavailable": true
+    }
+  ]
+}

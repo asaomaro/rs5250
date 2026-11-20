@@ -2921,6 +2921,7 @@ fn associated_displays_wait_for_host_name_and_release_one_shared_printer() {
     let first = format!("/api/terminals/{}", saved_connect(&server, &[]));
     let mut printer = terminal_peer(&printer_listener);
     let first_link = format!("{first}/printer");
+    assert_eq!(read_settings(&server, "/api/printers", &[]), json!([]));
     assert_eq!(
         account_request(&server, "GET", &first_link, false, &[], None).status,
         404
@@ -2953,11 +2954,12 @@ fn associated_displays_wait_for_host_name_and_release_one_shared_printer() {
         printer_listener.accept().unwrap_err().kind(),
         std::io::ErrorKind::WouldBlock
     );
+    assert_eq!(read_settings(&server, "/api/printers", &[]), json!([]));
+    let linked = read_settings(&server, &first_link, &[]);
     let printers = read_settings(&server, "/api/printers", &[]);
     let printers = printers.as_array().unwrap();
     assert_eq!(printers.len(), 1);
     let path = format!("/api/printers/{}", printers[0]["handle"].as_str().unwrap());
-    let linked = read_settings(&server, &first_link, &[]);
     assert_eq!(
         linked,
         json!({"state":"ready","handle":printers[0]["handle"],"label":"プリンター"})
@@ -3200,6 +3202,64 @@ fn associated_printers_share_neither_grants_nor_revisions_and_respect_native_cap
     let second_associated = read_settings(&server, &second_link, &second);
     assert_ne!(first_associated["handle"], second_associated["handle"]);
     assert_eq!(
+        account_request(&server, "GET", &first_link, false, &second, None).status,
+        403
+    );
+    let visible = read_settings(&server, "/api/printers", &second);
+    assert_eq!(visible.as_array().unwrap().len(), 1);
+    assert_eq!(visible[0]["handle"], second_associated["handle"]);
+    let private_printer = format!(
+        "/api/printers/{}",
+        first_associated["handle"].as_str().unwrap()
+    );
+    let reply = ts5250_tn5250::printer::core::PrinterReply::NoError.record();
+    printer_host_record(&mut printer_one, 1, 0, &[0xc1]);
+    assert_eq!(terminal_host_reply(&mut printer_one), reply);
+    printer_host_record(&mut printer_one, 1, 8, &[]);
+    assert_eq!(terminal_host_reply(&mut printer_one), reply);
+    saved_display(&server, &first, &private_printer, |item| {
+        item["jobs"][0]["available"] == true
+    });
+    let job = format!("{private_printer}/jobs/1");
+    assert_eq!(
+        account_request(
+            &server,
+            "GET",
+            &format!("{job}/preview"),
+            false,
+            &first,
+            None
+        )
+        .status,
+        200
+    );
+    for suffix in ["preview", "file"] {
+        assert_eq!(
+            account_request(
+                &server,
+                "GET",
+                &format!("{job}/{suffix}"),
+                false,
+                &second,
+                None
+            )
+            .status,
+            403
+        );
+    }
+    assert_eq!(
+        account_request(
+            &server,
+            "POST",
+            &format!("{job}/decision"),
+            true,
+            &second,
+            Some(json!({"decision":"cancel"}))
+        )
+        .status,
+        403
+    );
+    assert_eq!(
         account_request(&server, "GET", &first_link, false, &other, None).status,
         403
     );
@@ -3238,7 +3298,7 @@ fn associated_printers_share_neither_grants_nor_revisions_and_respect_native_cap
     peer_closed(&mut printer_one);
     assert!(matches!(
         account_request(&server, "GET", &first_link, false, &second, None).status,
-        401 | 404
+        401 | 403 | 404
     ));
     assert_eq!(
         read_settings(&server, &display_two_path, &second)["state"],

@@ -123,6 +123,9 @@ async fn associated_printer(
     handle: Handle,
 ) -> Result<Response, RegistryError> {
     let (actor, display) = find(&api, access, handle)?;
+    if actor.grant() != display.creator() {
+        return Err(crate::authority::Error::Forbidden.into());
+    }
     Ok(display.publish_association(|view| {
         let status = match view {
             AssociationView::None => "none",
@@ -131,14 +134,16 @@ async fn associated_printer(
             AssociationView::Unavailable => "unavailable",
             AssociationView::Linked(printer) => {
                 if let Some(reply) = printer.publish_associated(|handle, label| {
-                    api.publish_for(
+                    let reply = api.publish_for(
                         &actor,
                         &[display.creator(), printer.creator()],
                         json(
                             StatusCode::OK,
                             serde_json::json!({"state":"ready", "handle":handle, "label":label}),
                         ),
-                    )
+                    );
+                    let published = reply.status() == StatusCode::OK;
+                    (reply, published)
                 }) {
                     return reply;
                 }

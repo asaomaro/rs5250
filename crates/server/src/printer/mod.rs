@@ -113,6 +113,7 @@ struct State {
     closing: bool,
     busy: Option<GrantId>,
     display_uses: usize,
+    published_association: bool,
     finished_at: Option<Instant>,
     reports: VecDeque<Report>,
     bytes: usize,
@@ -227,6 +228,7 @@ impl Registry {
                 closing: false,
                 busy: None,
                 display_uses: usize::from(managed),
+                published_association: false,
                 finished_at: None,
                 reports: VecDeque::new(),
                 bytes: 0,
@@ -265,10 +267,19 @@ impl Registry {
             book.prune();
             book.entries.get(handle).cloned().ok_or(Error::Missing)?
         };
-        if !entry.visible_to(&actor) {
+        if !entry.visible_to(&actor, principal.grant()) {
             return Err(AccessError::Forbidden.into());
         }
         authority.actor(&entry.creator)?;
+        if entry.managed
+            && !entry
+                .state
+                .lock()
+                .map_err(|_| Error::Unavailable)?
+                .published_association
+        {
+            return Err(Error::Missing);
+        }
         Ok(entry)
     }
 
@@ -285,11 +296,16 @@ impl Registry {
         let mut rows = Vec::new();
         let mut grants = Vec::new();
         for entry in book.entries.values() {
-            if !entry.visible_to(&actor) || authority.actor(&entry.creator).is_err() {
+            if !entry.visible_to(&actor, principal.grant())
+                || authority.actor(&entry.creator).is_err()
+            {
                 continue;
             }
             let current = entry.state.lock().map_err(|_| Error::Unavailable)?;
-            if current.hidden || !*entry.claimed.borrow() {
+            if current.hidden
+                || !*entry.claimed.borrow()
+                || entry.managed && !current.published_association
+            {
                 continue;
             }
             rows.push(entry.summary(&current));
@@ -387,7 +403,10 @@ impl Entry {
         self.creator.grant()
     }
 
-    fn visible_to(&self, actor: &Actor) -> bool {
+    fn visible_to(&self, actor: &Actor, grant: GrantId) -> bool {
+        if self.managed {
+            return self.creator() == grant;
+        }
         actor == &self.owner || matches!(actor, Actor::Administrator(_))
     }
 

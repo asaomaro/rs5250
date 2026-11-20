@@ -34,6 +34,10 @@
       対象: `crates/server/tests/server.rs`、`scripts/terminal-webview-smoke.py`、`docs/reference/native-application-authority.md` / 根拠: research A5、F7
       依存: T4
       AC: AC1, AC2, AC3, AC4, AC5
+- [x] T6: 正式レビューのコメントを反映し、関連回線の内部取得と帳票の公開を分ける。表示の作成元Grantと異なる有効な資格情報による取得・出力判断を拒否する。
+      対象: `crates/server/src/printer/{mod,association}.rs`、`crates/server/src/application/terminals.rs`、`crates/server/tests/server.rs`
+      依存: T5
+      AC: AC3, AC4
 
 T1はLinuxとWindows各665件合格。実TCPのNEW-ENVIRONで装置名付き、名前だけの応答と、その後の画面成立を照合した。ネイティブ設定の配線を故意に外すと同じ固定対向試験が失敗した。Linux Clippy合格。
 
@@ -44,3 +48,5 @@ T3はサーバーとTN5250を合わせてLinux 762件、Windows 760件合格。L
 T4はサーバー回帰試験Linux 97件、Windows 95件とLinux Clippyが合格。両OSの実WebViewをNode.jsなしで各2回起動し、プレビュー、端末の入力フォーカス復帰、Enterの実ワイヤ、プレビュー表示中のログアウトによる本文・取得先の消去と2本の回線解放を確認した。Windowsでは実際の入力HTTP応答を保留する回帰も合格した。
 
 T5はプリンターTLS・表示平文と、表示TLS・プリンター平文を両OSの固定対向で照合した。名前不一致と信頼元不一致を拒否し、表示TLSが失敗した場合に関連回線を解放した。OS別のWebView実測は `verification/association-webviews.json` に記録した。
+
+T6はサーバーの回帰試験Linux 98件、Windows 96件とLinux Clippyが合格。表示の取得前と関連先の公開前の不可視、同一利用者の別Grantでの一覧・プレビュー・取得・出力判断の拒否を確認した。独立差分点検は指摘0件。

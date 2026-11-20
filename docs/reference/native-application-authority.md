@@ -50,7 +50,7 @@ $state = Join-Path $env:LOCALAPPDATA 'ts5250-state'
 | プリンターポリシーの設定と参照 | `/api/settings/printer-policy/<session>` の `GET`、`PUT`、`DELETE` | ローカル、管理者 |
 | 保存済み端末への接続と一覧 | `/api/terminals` の `GET` と `POST` | ローカル、許可された利用者 |
 | 端末の表示、入力、切断 | `GET /api/terminals/<handle>`、`POST /api/terminals/<handle>/input`、`DELETE /api/terminals/<handle>` | 作成した利用者、管理者。作成元の資格情報が有効な接続 |
-| 5250端末の関連プリンター | `GET /api/terminals/<handle>/printer` | 取得済みの表示を利用でき、両方の作成元の資格情報が有効な利用者 |
+| 5250端末の関連プリンター | `GET /api/terminals/<handle>/printer` | 取得済み表示の作成元の資格情報でアクセスし、両回線の作成元が有効な利用者 |
 | 保存済みプリンターへの接続と一覧 | `GET /api/printers`、`POST /api/printers` | ローカル、許可された利用者 |
 | プリンターの帳票一覧と切断 | `GET /api/printers/<handle>`、`DELETE /api/printers/<handle>` | 作成した利用者、管理者。作成元の資格情報が有効な接続 |
 | 帳票の閲覧、取得、出力判断 | `GET /api/printers/<handle>/jobs/<job>/preview`、`GET /api/printers/<handle>/jobs/<job>/file`、`POST /api/printers/<handle>/jobs/<job>/decision` | 同じ接続で利用が許可された利用者 |
@@ -109,7 +109,7 @@ APIから独立したプリンターへ接続する場合は `POST /api/printers
 
 装置名はASCII大文字、数字、`#`、`$`、`_`、`@` の1〜10文字です。保存済みプリンターは表示と同じ保存範囲に置き、同じホストを指定します。ポートとTLSは回線ごとに設定できます。保存済みプリンター方式で関連が成立するとツールバーに「関連帳票」が現れます。「端末に戻る」で最新の画面と入力フォーカスに戻ります。
 
-関連先のAPIは `state` に `none`、`device`、`connecting`、`unavailable`、`ready` のいずれかを返します。`ready` の応答に含む `handle` と `label` を使って、通常のプリンターAPIから帳票を参照できます。同じ設定版と作成元の資格情報で回線を共有できます。関連付けが作成した回線は最後の表示終了時に解放します。先に手動で開いた回線を再利用する場合、そのプリンターは手動で管理します。
+関連先のAPIは `state` に `none`、`device`、`connecting`、`unavailable`、`ready` のいずれかを返します。`ready` の応答に含む `handle` と `label` を使って、通常のプリンターAPIから帳票を参照できます。関連付けが作成した回線は、この取得後に同じ資格情報の一覧へ表示され、帳票の取得・操作にもその資格情報を使います。同じ設定版と作成元の資格情報で回線を共有し、最後の表示終了時に解放します。先に手動で開いたプリンターは通常の認可で管理できます。
 
 自動PDFとOSプリンターへの自動出力は別工程で扱います。
 
