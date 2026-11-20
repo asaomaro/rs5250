@@ -119,6 +119,10 @@ impl Decoder {
         Ok(decoded)
     }
 
+    pub(crate) fn complete(&mut self, bytes: &[u8]) -> Result<Decoded, CodecError> {
+        self.decode(bytes, true)
+    }
+
     fn decode(&mut self, bytes: &[u8], last: bool) -> Result<Decoded, CodecError> {
         if bytes.len() > MAX_DECODE_CHUNK {
             return Err(CodecError::Limit);

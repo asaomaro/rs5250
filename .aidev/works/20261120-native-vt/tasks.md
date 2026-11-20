@@ -18,11 +18,13 @@
 
       結果: Linux／Windowsネイティブに各20件。Shift_JIS 9,398文字とEUC-JP 13,303文字が各2回の合成往復で一致。退行注入6件、独立再点検0件。 [結果](verification/codec-t2.json)
 
-- [ ] T3: 有界なVTパーサで端末命令と文字を分ける
+- [x] T3: 有界なVTパーサで端末命令と文字を分ける
       対象: `crates/vt/src/parser`、D2とF3、T2のデコーダー。
       依存: T2
       AC: AC2, AC3, AC6
       検証: C0・ESC・CSI・OSC・DCS・SOS/PM/APC、単体C1、7ビット制御とマルチバイトの混在、コロンと空引数、文字列・パラメータ超過、CAN/SUBとST/BELでの分割復帰。
+
+      結果: Linux／Windowsネイティブで各30件とClippy合格。独立再点検0件、退行注入9件。 [結果](verification/parser-t3.json)
 
 - [ ] T4: 物理桁、主/代替画面と有界なスクロール履歴を作る
       対象: `crates/vt/src/screen/{buffer,types}`、`base::width`、D3とF4。

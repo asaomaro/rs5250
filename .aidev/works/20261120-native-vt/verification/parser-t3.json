@@ -1,0 +1,42 @@
+{
+  "native_tests": {
+    "linux_wsl": 30,
+    "windows_native_x64_msvc": 30,
+    "failed": 0,
+    "ignored": 0
+  },
+  "syntax": {
+    "max_header_bytes": 256,
+    "max_parameters": 32,
+    "max_subparameters": 8,
+    "largest_number": 65535,
+    "max_control_string_bytes": 8192,
+    "print_chunk_bytes": 1024
+  },
+  "checked": [
+    "seven_bit_controls",
+    "explicit_c1",
+    "utf8_sjis_euc_multibyte",
+    "csi_dcs_osc",
+    "sos_pm_apc",
+    "limits",
+    "discarded_command_side_effects",
+    "eof",
+    "redaction"
+  ],
+  "independent_check_findings": [
+    1,
+    0
+  ],
+  "isolated_mutations_detected": [
+    "csi_header",
+    "c1_selection",
+    "split_text",
+    "cancel_string",
+    "control_string_limit",
+    "debug_payload",
+    "discarded_c0",
+    "parameter_count",
+    "numeric_limit"
+  ]
+}
