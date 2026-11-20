@@ -48,7 +48,7 @@ fn wrap_is_deferred_and_combining_at_the_margin_obeys_wrap_mode() {
     assert_eq!(buffer.cursor(), Cursor { row: 0, column: 2 });
     assert!(buffer.wrap_pending());
     assert_eq!(text(&buffer, 1), "   ");
-    assert!(buffer.combine('\u{301}'));
+    assert!(buffer.combine('\u{301}', Style::default()));
     assert_eq!(buffer.cell(0, 2).unwrap().combining, ['\u{301}']);
     buffer.write('D', Style::default(), true);
     assert_eq!(text(&buffer, 0), "ABC");
@@ -57,7 +57,7 @@ fn wrap_is_deferred_and_combining_at_the_margin_obeys_wrap_mode() {
     buffer.move_to(1, 2);
     buffer.write('E', Style::default(), false);
     assert!(!buffer.wrap_pending());
-    assert!(buffer.combine('\u{302}'));
+    assert!(buffer.combine('\u{302}', Style::default()));
     assert_eq!(buffer.cell(1, 1).unwrap().combining, ['\u{302}']);
     assert!(buffer.cell(1, 2).unwrap().combining.is_empty());
     buffer.write('F', Style::default(), false);
@@ -292,7 +292,7 @@ fn concealment_masks_base_character_marks_and_history_and_has_a_mark_limit() {
         },
         true,
     );
-    assert!(buffer.combine('\u{301}'));
+    assert!(buffer.combine('\u{301}', Style::default()));
     let hidden = buffer.cell(0, 0).unwrap();
     assert_eq!(hidden.width, Width::Wide);
     assert!(hidden.scalar.is_none());
@@ -300,7 +300,7 @@ fn concealment_masks_base_character_marks_and_history_and_has_a_mark_limit() {
     assert!(!format!("{hidden:?}").contains('秘'));
     buffer.write('L', Style::default(), true);
     for _ in 0..12 {
-        assert!(buffer.combine('\u{301}'));
+        assert!(buffer.combine('\u{301}', Style::default()));
     }
     assert_eq!(buffer.cell(0, 2).unwrap().combining.len(), 8);
     buffer.scroll_up(1, Style::default());

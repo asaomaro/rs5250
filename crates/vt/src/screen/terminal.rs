@@ -223,7 +223,7 @@ impl Terminal {
             };
             if is_combining(scalar) {
                 budget.charge(1).map_err(error)?;
-                if self.buffer.combine(scalar) {
+                if self.buffer.combine(scalar, self.style) {
                     continue;
                 }
             }

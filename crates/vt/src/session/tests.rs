@@ -314,3 +314,26 @@ fn overflow_after_flush_cannot_commit_a_terminal_type_response() {
     assert_eq!(session.telnet().terminal_type(), None);
     assert_eq!(row(&session, 0), "X     ");
 }
+
+#[test]
+fn a_concealed_mark_never_joins_a_public_base_or_its_history() {
+    let mut session = session(Size::new(2, 6).unwrap());
+    process(&mut session, "A\u{0300}\x1b[8m".as_bytes());
+    process(&mut session, "\u{0301}\x1b[28m\u{0302}".as_bytes());
+    let screen = session.terminal().buffer();
+    let cell = screen.cell(0, 0).unwrap();
+    assert_eq!(cell.scalar, Some('A'));
+    assert_eq!(cell.combining, ['\u{0300}', '\u{0302}']);
+    assert_eq!(screen.cursor().column, 1);
+
+    process(&mut session, b"\r\nB\r\n");
+    let cell = session
+        .terminal()
+        .buffer()
+        .history_row(0)
+        .unwrap()
+        .next()
+        .unwrap();
+    assert_eq!(cell.scalar, Some('A'));
+    assert_eq!(cell.combining, ['\u{0300}', '\u{0302}']);
+}

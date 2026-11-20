@@ -295,7 +295,7 @@ impl Buffer {
 
     /// Attach to the previous glyph, even if its right slot is the margin.
     /// Additional marks past the per-cell limit consume no extra slot.
-    pub fn combine(&mut self, scalar: char) -> bool {
+    pub fn combine(&mut self, scalar: char, style: Style) -> bool {
         let screen = self.active_mut();
         let column = screen.cursor.column;
         let previous = if screen.wrap_pending {
@@ -313,7 +313,9 @@ impl Buffer {
         if cell.scalar.is_none() {
             return false;
         }
-        if cell.combining.as_deref().unwrap_or_default().len() < MAX_MARKS {
+        // A concealed mark cannot inherit the visibility of its base cell.
+        // Consume it without changing the visible glyph or cursor.
+        if !style.hidden && cell.combining.as_deref().unwrap_or_default().len() < MAX_MARKS {
             let mut marks = cell.combining.take().map_or_else(Vec::new, Vec::from);
             marks.push(scalar);
             cell.combining = Some(marks.into_boxed_slice());
