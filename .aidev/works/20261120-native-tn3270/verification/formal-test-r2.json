@@ -1,0 +1,37 @@
+{
+  "source_revision": "1213a2a",
+  "cargo": {
+    "linux_wsl": {
+      "workspace": 1900,
+      "default": 83,
+      "client": 96,
+      "compiled_client_empty_path": 96,
+      "doctests": 0
+    },
+    "windows_native_x64_msvc": {
+      "default": 83,
+      "client": 96,
+      "compiled_client_empty_path": 96,
+      "doctests": 0
+    },
+    "failed": 0,
+    "ignored": 0,
+    "total_passed": 2450
+  },
+  "commands": [
+    "cargo test --workspace --features ts5250-tn3270/client,ts5250-hostserver/client,ts5250-tn5250/client,ts5250-tn5250/printer --all-targets --offline --locked",
+    "cargo test -p ts5250-tn3270 --all-targets --offline --locked",
+    "cargo test -p ts5250-tn3270 --features client --all-targets --offline --locked",
+    "cargo test -p ts5250-tn3270 --features client --all-targets --offline --locked --no-run --message-format=json",
+    "cargo test -p ts5250-tn3270 --doc --offline --locked",
+    "cargo test -p ts5250-tn3270 --features client --doc --offline --locked",
+    "cargo clippy -p ts5250-tn3270 --features client --all-targets --offline --locked -- -D warnings",
+    "cargo fmt --all --check",
+    "aidev smoke"
+  ],
+  "direct_test_executables_per_os": 2,
+  "python_contracts_per_os": 7,
+  "anonymous_attempts_per_os": 2,
+  "linux_smoke_commands": 14,
+  "mutations_detected": 5
+}
