@@ -26,11 +26,13 @@
 
       結果: Linux／Windowsネイティブで各30件とClippy合格。独立再点検0件、退行注入9件。 [結果](verification/parser-t3.json)
 
-- [ ] T4: 物理桁、主/代替画面と有界なスクロール履歴を作る
+- [x] T4: 物理桁、主/代替画面と有界なスクロール履歴を作る
       対象: `crates/vt/src/screen/{buffer,types}`、`base::width`、D3とF4。
       依存: T1
       AC: AC2, AC3, AC4, AC6
       検証: 幅2の上書き・切詰め・折返し・結合、1桁面、セル操作・領域スクロール、消去背景、主/代替の寸法更新、履歴の行数とセル数を超えた時の処理、投影の秘匿。
+
+      結果: Linux／Windowsネイティブで各42件とClippy合格。tmuxの合成各2回、退行注入8件、独立再点検0件。 [結果](verification/screen-t4.json)
 
 - [ ] T5: VT制御、モード、属性と端末応答を結ぶ
       対象: `crates/vt/src/screen/{terminal,sgr,charset,modes}`、D2〜D3とF4。

@@ -34,3 +34,5 @@
 - [should][conv:-] `crates/vt/src/telnet/framing.rs` 不正なSBを捨てている間も都度大きなバッファを消去した。 / 対応: 修正済（T1。最初の拒否で割当てを退役し、終端まで再保持しない）
 - [must][conv:-] `crates/vt/src/codec/mod.rs` Shift_JISの復号専用外字を送ろうとすると置換された。 / 対応: 修正済（T2。全バイト候補の厳密復号と別方向の発見、10先行バイト×188後続バイトの逆写像と全件の試験）
 - [must][conv:-] `crates/vt/src/parser/mod.rs` 上限超過後にもCSI内のベルが実行された。 / 対応: 修正済（T3。数値・件数・ヘッダー長を受信時に検査し、拒否した列では復帰境界まで埋込C0を抑止）
+- [must][conv:-] `crates/vt/src/screen/buffer.rs` 全角先頭からの右移動が後続セルで同じ位置へ戻った。 / 対応: 修正済（T4。相対右移動だけ次の表示桁へ進め、右端と左移動の境界を検証）
+- [should][conv:-] `crates/vt/src/screen/buffer.rs` 履歴保持0で全領域スクロールの累計を失った。 / 対応: 修正済（T4。主画面の変化を保持前に計上し、0行と累計が両立することを確認）

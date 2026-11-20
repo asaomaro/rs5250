@@ -1,0 +1,32 @@
+{
+  "native_tests": {
+    "linux_wsl": 42,
+    "windows_native_x64_msvc": 42,
+    "failed": 0,
+    "ignored": 0
+  },
+  "history_row_ceiling": 4096,
+  "history_cell_ceiling": 262144,
+  "max_combining_scalars_per_glyph": 8,
+  "tmux": {
+    "version": "3.4",
+    "repetitions_per_case": 2,
+    "deferred_wrap": true,
+    "wide_at_margin": true,
+    "nowrap_combining_previous_column": true
+  },
+  "independent_check_findings": [
+    2,
+    0
+  ],
+  "isolated_mutations_detected": [
+    "pair_splice",
+    "history_cells",
+    "cursor_resize",
+    "concealment",
+    "pending_wrap_combining",
+    "background_only",
+    "wide_relative_move",
+    "zero_history_total"
+  ]
+}
