@@ -222,10 +222,19 @@ impl Buffer {
     /// Leave the cursor at the right margin until a subsequent printable
     /// scalar wraps. A width-two glyph cannot occupy a one-column screen.
     pub fn write(&mut self, scalar: char, style: Style, auto_wrap: bool) {
+        self.write_text_cell(scalar, style, auto_wrap, false);
+    }
+
+    pub(super) fn write_text_cell(
+        &mut self,
+        scalar: char,
+        style: Style,
+        auto_wrap: bool,
+        insert: bool,
+    ) {
         let columns = self.size().columns();
-        let mut utf8 = [0; 4];
-        let wide = is_full_width(scalar.encode_utf8(&mut utf8));
-        if wide && columns == 1 {
+        let width = glyph_width(scalar);
+        if width > columns {
             return;
         }
 
@@ -234,7 +243,7 @@ impl Buffer {
             self.active_mut().cursor.column = 0;
             self.line_feed(blank);
         }
-        if wide && self.cursor().column == columns - 1 {
+        if width == 2 && self.cursor().column == columns - 1 {
             if !auto_wrap {
                 return;
             }
@@ -245,14 +254,18 @@ impl Buffer {
             self.line_feed(blank);
         }
 
+        // In insertion mode the shifted cells belong to the destination row,
+        // after both deferred and width-two margin wrapping have completed.
+        if insert {
+            self.insert_chars(width, style);
+        }
         let screen = self.active_mut();
         let start = usize::from(screen.cursor.column);
-        let width = 1 + usize::from(wide);
-        let end = start + width;
+        let end = start + usize::from(width);
         let line = screen.line();
         split_pair(line, start, blank);
         split_pair(line, end, blank);
-        if wide {
+        if width == 2 {
             line[start] = Cell::new(Some(scalar), Width::Wide, style);
             line[start + 1] = Cell::new(None, Width::Continuation, style);
         } else {
@@ -260,6 +273,24 @@ impl Buffer {
         }
         screen.cursor.column = (end as u16).min(columns - 1);
         screen.wrap_pending = end == usize::from(columns) && auto_wrap;
+    }
+
+    /// Count row rotations and replaced cells before editing the display.
+    pub(super) fn scroll_cost(&self, count: u16) -> usize {
+        let (top, bottom) = self.margins();
+        let rows = bottom - top + 1;
+        usize::from(rows) + 2 * usize::from(count.min(rows)) * usize::from(self.size().columns())
+    }
+
+    pub(super) fn print_cost(&self, scalar: char, auto_wrap: bool, insert: bool) -> usize {
+        let columns = self.size().columns();
+        let wide_at_margin =
+            glyph_width(scalar) == 2 && columns > 1 && self.cursor().column == columns - 1;
+        let scroll = auto_wrap
+            && (self.wrap_pending() || wide_at_margin)
+            && self.cursor().row == self.margins().1;
+        4 + if insert { usize::from(columns) } else { 0 }
+            + if scroll { self.scroll_cost(1) } else { 0 }
     }
 
     /// Attach to the previous glyph, even if its right slot is the margin.
@@ -484,6 +515,14 @@ impl Buffer {
         self.primary = Surface::new(self.size(), style);
     }
 
+    pub(super) fn alignment_test(&mut self, style: Style) {
+        let screen = self.active_mut();
+        for line in &mut screen.lines {
+            line.fill(Cell::new(Some('E'), Width::Single, style));
+        }
+        screen.move_to(0, 0, false);
+    }
+
     fn active(&self) -> &Surface {
         self.alternate.as_ref().unwrap_or(&self.primary)
     }
@@ -506,6 +545,11 @@ impl Buffer {
             self.history.push_back(line);
         }
     }
+}
+
+fn glyph_width(scalar: char) -> u16 {
+    let mut utf8 = [0; 4];
+    1 + u16::from(is_full_width(scalar.encode_utf8(&mut utf8)))
 }
 
 fn blank_line(columns: u16, style: Style) -> Line {

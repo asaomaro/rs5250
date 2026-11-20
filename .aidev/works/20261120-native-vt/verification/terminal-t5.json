@@ -1,0 +1,26 @@
+{
+  "native_tests": {
+    "linux_wsl": 58,
+    "windows_native_x64_msvc": 58,
+    "failed": 0,
+    "ignored": 0
+  },
+  "clippy_deny_warnings": {
+    "linux_wsl": true,
+    "windows_native_x64_msvc": true
+  },
+  "independent_check_findings": [
+    4,
+    0
+  ],
+  "terminal_cell_work_per_receive": 1048576,
+  "isolated_mutations_detected": [
+    "pre_resize_coordinates",
+    "dakuten_spacing",
+    "unsupported_mode_generation",
+    "reply_debug_bytes",
+    "attributes_reset_on_alt",
+    "atomic_mode_budget",
+    "wide_insert_slots"
+  ]
+}

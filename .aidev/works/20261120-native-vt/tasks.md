@@ -34,11 +34,13 @@
 
       結果: Linux／Windowsネイティブで各42件とClippy合格。tmuxの合成各2回、退行注入8件、独立再点検0件。 [結果](verification/screen-t4.json)
 
-- [ ] T5: VT制御、モード、属性と端末応答を結ぶ
+- [x] T5: VT制御、モード、属性と端末応答を結ぶ
       対象: `crates/vt/src/screen/{terminal,sgr,charset,modes}`、D2〜D3とF4。
       依存: T3, T4
       AC: AC2, AC3, AC4, AC6
       検証: F4の機能表を固定入力で照合し、動作と無視の範囲を記録。複数のSGRと色・個別解除、原点と余白、1049の繰返し、初期化と制御内の状態、DA/DSR/CPR、タイトルとベル、未対応OSC処理。
+
+      結果: Linux／Windowsネイティブで各58件とClippy合格。退行注入7件、独立再点検0件。 [結果](verification/terminal-t5.json)
 
 - [ ] T6: キーと貼付け・マウス、純粋セッションを結ぶ
       対象: `crates/vt/src/{input,session}`、D1・D3・D4、F2・F4。

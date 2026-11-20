@@ -36,3 +36,7 @@
 - [must][conv:-] `crates/vt/src/parser/mod.rs` 上限超過後にもCSI内のベルが実行された。 / 対応: 修正済（T3。数値・件数・ヘッダー長を受信時に検査し、拒否した列では復帰境界まで埋込C0を抑止）
 - [must][conv:-] `crates/vt/src/screen/buffer.rs` 全角先頭からの右移動が後続セルで同じ位置へ戻った。 / 対応: 修正済（T4。相対右移動だけ次の表示桁へ進め、右端と左移動の境界を検証）
 - [should][conv:-] `crates/vt/src/screen/buffer.rs` 履歴保持0で全領域スクロールの累計を失った。 / 対応: 修正済（T4。主画面の変化を保持前に計上し、0行と累計が両立することを確認）
+- [must][conv:-] `crates/vt/src/screen/terminal.rs` 1049終了時にリサイズ前の座標が復帰した。 / 対応: 修正済（T5。主画面が保持する補正後の座標と退避属性を復帰）
+- [must][conv:-] `crates/vt/src/screen/terminal.rs` 分解形の濁点と半濁点が独立セルになった。 / 対応: 修正済（T5。U+3099/U+309Aを幅2の基底セルの結合列へ追加）
+- [should][conv:-] `crates/vt/src/screen/terminal.rs` 未対応モードが表示通知を発行した。 / 対応: 修正済（T5。モード値か表示操作に変更がある場合に通知）
+- [should][conv:-] `crates/vt/src/screen/terminal.rs` 応答のDebugがカーソル座標を含むバイトを表示した。 / 対応: 修正済（T5。Debugには種別を表示し、送信側でのみ明示取得）
