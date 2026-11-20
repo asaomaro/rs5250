@@ -1,0 +1,36 @@
+# タスク — ネイティブ5250端末と関連プリンター
+
+## 実装方針
+
+既存のTelnet申告、同一版からの設定解決、両台帳の寿命、既存のプリンター画面を順に結ぶ。二つの回線を最後に単一の固定対向で検証する。関連回線、設定、表示の公開を個別に検証して、タスクごとにコミットする。
+
+## 作業順序と依存関係
+
+下の依存欄に従う。関連付けの成立を二つの接続で共同検証するため、別workへ分けない。
+
+## リスクとテスト方針
+
+設定版とGrantの競合、途中で確定しない装置名、初回GET期限、同時取得・最終解放とDELETE、先行の独立プリンター保護を固定対向で照合する。主表示を変えずに帳票を開く操作とフォーカス復帰はWebKitGTKとWebView2で確認する。
+
+## タスク
+
+- [ ] T1: 高水準TN5250表示設定から既存の環境応答へ関連装置名を渡す。指定有無と実TCP上の `IBMASSOCPRT` の値を検証する。
+      対象: `crates/tn5250/src/session/config.rs::DisplayOptions::prepare`、`crates/tn5250/tests/display_session.rs` の `open` と固定対向 / 根拠: research A1
+      依存: なし
+      AC: AC2, AC5
+- [ ] T2: ネイティブ保存設定に直接指定と関連セッション指定を加える。種別、名前、ホスト、参照、設定CAS、TLSの計画を検証する。
+      対象: `crates/server/src/settings/{model,store}.rs` の `Configuration::validate` と `resolve_session`、`crates/server/src/application/settings.rs::resolve_saved` / 根拠: research A2
+      依存: T1
+      AC: AC1, AC2, AC3
+- [ ] T3: 表示所有者が同じGrant・設定版の関連プリンターを取得・共有する。実装置名待ち、未取得、最後の解放、切断、失効と容量を固定対向で検証する。
+      対象: `crates/server/src/printer/mod.rs::{Registry,Entry}`、`crates/server/src/terminal/registry/{mod,runner}.rs` の開設と終了 / 根拠: research A3、A5
+      依存: T2
+      AC: AC2, AC3
+- [ ] T4: 許可された関連先をHTTPから公開し、WebViewで表示を保ったまま帳票を開けるようにする。表示キー、フォーカス復帰、本文・ハンドルの失効を検証する。
+      対象: `crates/server/src/application/{terminals,printers}.rs`、`web/assets/{terminal,printer}.js`、`web/index.html` / 根拠: research A4
+      依存: T3
+      AC: AC3, AC4
+- [ ] T5: 二つの固定対向と両OSのWebViewを同じ証拠に結ぶ。直接指定、TLS、保護の失効、Nodeなしの実行、文書と実機確認範囲をまとめる。
+      対象: `crates/server/tests/server.rs`、`scripts/terminal-webview-smoke.py`、`docs/reference/native-application-authority.md` / 根拠: research A5、F7
+      依存: T4
+      AC: AC1, AC2, AC3, AC4, AC5
