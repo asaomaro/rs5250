@@ -94,8 +94,8 @@ T1は資料/JSON/数値件数/AC・依存/秘密混入/原典索引/未確認の
   AC: AC1, AC3, AC4, AC5, AC6, AC7
   完了: key/entry/no-entry/timeout/取消/破壊的receiveの完了不明と再送禁止を確定・実装・検証・deliver
 
-- [ ] T11: DDMの専用接続/record layout/encoding/write/batch/closeを提供する（`native-hostserver-ddm`）
-  実作業: `20261119-native-hostserver-ddm`。ACS高位・直接で平文の専用認証と読み取り専用の不在OPENをそれぞれ各2回。対抗レビューの出力バッファ上限・文字余白を修正済み。元の追記に含まれないread/position/lockを対象外とし、6タスクで実装する。
+- [x] T11: DDMの専用接続/record layout/encoding/write/batch/closeを提供する（`native-hostserver-ddm`）
+  実作業: `20261119-native-hostserver-ddm`。T1〜T6は `80b35d1`、`c7d09b7`、`ffcb104`、`1285149`、`a8ae023`、`0007480`。正式試験5,562件、smoke 12項目。Linux／WindowsネイティブのNode.js無し各2回で専用認証とローカル終了、ACS高位・直接各2回で認証と別接続での読み取り専用不在OPENを確認した。正のメンバー開閉・書込みとTLSの実機は未確認。
   対象: `crates/hostserver/src/ddm`、`client/ddm`、既存Program probeと公開手順
   依存: T2, T3
   AC: AC1, AC3, AC4, AC5, AC6, AC7
