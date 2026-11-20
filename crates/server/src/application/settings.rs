@@ -1,0 +1,680 @@
+use super::{Api, ApiError, access::Access, commit_label, decode, decode_with_limit, json};
+use crate::{
+    authority::Principal,
+    settings::{
+        Actor, Configuration, CredentialInput, Endpoint, Identifier, PlainSecret, PrinterPolicy,
+        Scope, Security, SessionKind, SettingsStore,
+    },
+};
+use axum::{
+    Extension, Router,
+    extract::{
+        Path, Query, Request, State,
+        rejection::{PathRejection, QueryRejection},
+    },
+    http::{StatusCode, Uri},
+    middleware::{self, Next},
+    response::{IntoResponse, Response},
+    routing::get,
+};
+use ring::rand::{SecureRandom, SystemRandom};
+use serde::{Deserialize, Serialize};
+use std::sync::{Arc, Mutex};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, oneshot};
+use ts5250_tn5250::session::transport::{
+    ConnectTimeouts, TlsTrust, TransportConfig, TransportSecurity,
+};
+
+const MAX_CONFIG_BODY: usize = 4 * 1024 * 1024;
+const SETTINGS_OPERATIONS: usize = 4;
+
+#[derive(Clone)]
+pub(crate) struct SettingsApi {
+    store: Arc<Mutex<SettingsStore>>,
+    boot: u128,
+    trust: Option<TlsTrust>,
+    operations: Arc<Semaphore>,
+}
+
+impl SettingsApi {
+    pub(crate) fn new(
+        store: Arc<Mutex<SettingsStore>>,
+        trust: Option<TlsTrust>,
+    ) -> Result<Self, ApiError> {
+        let mut boot = [0; 16];
+        SystemRandom::new()
+            .fill(&mut boot)
+            .map_err(|_| ApiError::Unavailable)?;
+        Ok(Self {
+            store,
+            boot: u128::from_be_bytes(boot),
+            trust,
+            operations: Arc::new(Semaphore::new(SETTINGS_OPERATIONS)),
+        })
+    }
+
+    fn admit(&self, principal: Principal) -> Result<SettingsRequest, ApiError> {
+        let slot = self
+            .operations
+            .clone()
+            .try_acquire_owned()
+            .map_err(|_| ApiError::Unavailable)?;
+        Ok(SettingsRequest {
+            principal,
+            _slot: Arc::new(slot),
+        })
+    }
+
+    fn version(
+        &self,
+        store: &SettingsStore,
+        actor: &Actor,
+        scope: &Scope,
+    ) -> Result<String, ApiError> {
+        let revision = store
+            .configuration_revision(actor, scope)
+            .map_err(super::Error::from)?;
+        let scope = match scope {
+            Scope::LocalPersonal => "local",
+            Scope::Shared => "shared",
+            Scope::Owned(id) => {
+                return Ok(format!(
+                    "{:032x}-owner-{}-{revision:x}",
+                    self.boot,
+                    id.as_str()
+                ));
+            }
+        };
+        Ok(format!("{:032x}-{scope}-{revision:x}", self.boot))
+    }
+
+    fn prepare(&self, endpoint: &Endpoint) -> Result<TransportConfig, Readiness> {
+        let security = match endpoint.security {
+            Security::Plaintext => TransportSecurity::Plaintext,
+            Security::Tls => {
+                TransportSecurity::Tls(self.trust.clone().ok_or(Readiness::TrustRequired)?)
+            }
+        };
+        TransportConfig::prepare(
+            endpoint.host(),
+            endpoint.port,
+            security,
+            ConnectTimeouts::default(),
+        )
+        .map_err(|_| Readiness::Unusable)
+    }
+
+    fn replace(
+        &self,
+        store: &mut SettingsStore,
+        actor: &Actor,
+        scope: &Scope,
+        input: Replacement,
+    ) -> Result<Response, ApiError> {
+        if input.version != self.version(store, actor, scope)? {
+            return Err(ApiError::Conflict);
+        }
+        let storage = store
+            .replace_configuration(actor, scope, input.configuration)
+            .map_err(super::Error::from)?;
+        let version = self.version(store, actor, scope)?;
+        Ok(json(
+            StatusCode::OK,
+            serde_json::json!({"storage":commit_label(storage), "version":version}),
+        ))
+    }
+}
+
+pub(super) fn routes(api: Api) -> Router {
+    Router::new()
+        .route("/settings", get(configuration).put(replace))
+        .route("/settings/sessions/{id}", get(session))
+        .route(
+            "/settings/credentials/{id}",
+            get(credential)
+                .put(set_credential)
+                .delete(remove_credential),
+        )
+        .route(
+            "/settings/printer-policy/{id}",
+            get(printer).put(set_printer).delete(remove_printer),
+        )
+        .route_layer(middleware::from_fn_with_state(api.clone(), limit))
+        .with_state(api)
+}
+
+#[derive(Clone)]
+struct SettingsRequest {
+    principal: Principal,
+    _slot: Arc<OwnedSemaphorePermit>,
+}
+
+async fn limit(
+    State(api): State<Api>,
+    mut request: Request,
+    next: Next,
+) -> Result<Response, ApiError> {
+    // Apply backpressure before a body is read or a job can block on the store.
+    let principal = request
+        .extensions()
+        .get::<Access>()
+        .cloned()
+        .ok_or(ApiError::Unauthorized)?
+        .require()?;
+    let owner = api.settings.as_ref().ok_or(ApiError::Missing)?;
+    request.extensions_mut().insert(owner.admit(principal)?);
+    Ok(next.run(request).await)
+}
+
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Selection {
+    scope: Option<Lane>,
+    owner: Option<Identifier>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Lane {
+    Personal,
+    Shared,
+}
+
+impl Selection {
+    fn scope(self, actor: &Actor) -> Result<Scope, ApiError> {
+        match (self.scope.unwrap_or(Lane::Personal), self.owner, actor) {
+            (Lane::Shared, None, _) => Ok(Scope::Shared),
+            (Lane::Shared, Some(_), _) => Err(ApiError::BadRequest),
+            (Lane::Personal, Some(owner), _) => Ok(Scope::Owned(owner)),
+            (Lane::Personal, None, Actor::Local) => Ok(Scope::LocalPersonal),
+            (Lane::Personal, None, Actor::Administrator(id) | Actor::User(id)) => {
+                Ok(Scope::Owned(id.clone()))
+            }
+        }
+    }
+}
+
+type Selector = Result<Query<Selection>, QueryRejection>;
+type Resource = Result<Path<Identifier>, PathRejection>;
+
+fn selection(selector: Selector) -> Result<Selection, ApiError> {
+    selector
+        .map(|Query(selection)| selection)
+        .map_err(|_| ApiError::BadRequest)
+}
+
+fn resource(path: Resource) -> Result<Identifier, ApiError> {
+    path.map(|Path(id)| id).map_err(|_| ApiError::BadRequest)
+}
+
+#[derive(Serialize)]
+struct Snapshot<'a> {
+    version: String,
+    configuration: &'a Configuration,
+}
+
+async fn configuration(
+    State(api): State<Api>,
+    Extension(access): Extension<SettingsRequest>,
+    selector: Selector,
+) -> Result<Response, ApiError> {
+    let chosen = selection(selector)?;
+    read(&api, access, move |owner, store, actor| {
+        let scope = chosen.scope(actor)?;
+        let version = owner.version(store, actor, &scope)?;
+        let empty = Configuration::default();
+        let current = store
+            .configuration(actor, &scope)
+            .map_err(super::Error::from)?
+            .unwrap_or(&empty);
+        Ok(json(
+            StatusCode::OK,
+            Snapshot {
+                version,
+                configuration: current,
+            },
+        ))
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Replacement {
+    version: String,
+    #[serde(deserialize_with = "crate::settings::deserialize_object")]
+    configuration: Configuration,
+}
+
+async fn replace(
+    State(api): State<Api>,
+    Extension(access): Extension<SettingsRequest>,
+    selector: Selector,
+    request: Request,
+) -> Result<Response, ApiError> {
+    let chosen = selection(selector)?;
+    let input: Replacement = decode_with_limit(request, MAX_CONFIG_BODY).await?;
+    write(api, access, move |owner, store, actor| {
+        let scope = chosen.scope(actor)?;
+        owner.replace(store, actor, &scope, input)
+    })
+    .await
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Readiness {
+    Ready,
+    TrustRequired,
+    Unusable,
+    Printer,
+}
+
+async fn session(
+    State(api): State<Api>,
+    Extension(access): Extension<SettingsRequest>,
+    selector: Selector,
+    path: Resource,
+) -> Result<Response, ApiError> {
+    let chosen = selection(selector)?;
+    let id = resource(path)?;
+    read(&api, access, move |owner, store, actor| {
+        let scope = chosen.scope(actor)?;
+        let (session, system) = store
+            .resolve_session(actor, &scope, &id)
+            .map_err(super::Error::from)?;
+        let readiness = match session.kind {
+            SessionKind::Display => match owner.prepare(&system.endpoint) {
+                Ok(_) => Readiness::Ready,
+                Err(status) => status,
+            },
+            SessionKind::Printer => Readiness::Printer,
+        };
+        Ok(json(
+            StatusCode::OK,
+            serde_json::json!({ "session": session, "readiness": readiness }),
+        ))
+    })
+    .await
+}
+
+#[derive(Serialize)]
+struct Presence {
+    present: bool,
+}
+
+async fn credential(
+    State(api): State<Api>,
+    Extension(access): Extension<SettingsRequest>,
+    path: Resource,
+    uri: Uri,
+) -> Result<Response, ApiError> {
+    let permitted = shared_authority(&api, access, &uri)?;
+    let id = resource(path)?;
+    read(&api, permitted, move |_, store, actor| {
+        let present = store
+            .has_shared_credential(actor, &id)
+            .map_err(super::Error::from)?;
+        Ok(json(StatusCode::OK, Presence { present }))
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+enum NewCredential {
+    Password { password: String },
+    Environment { provider: String },
+}
+
+async fn set_credential(
+    State(api): State<Api>,
+    Extension(access): Extension<SettingsRequest>,
+    path: Resource,
+    request: Request,
+) -> Result<Response, ApiError> {
+    let permitted = shared_authority(&api, access, request.uri())?;
+    let id = resource(path)?;
+    let input = match decode(request).await? {
+        NewCredential::Password { password } => CredentialChange::Store(
+            PlainSecret::new(password.into_bytes()).map_err(super::Error::from)?,
+        ),
+        NewCredential::Environment { provider } => CredentialChange::Environment(provider),
+    };
+    apply_credential(api, permitted, id, input).await
+}
+
+async fn remove_credential(
+    State(api): State<Api>,
+    Extension(access): Extension<SettingsRequest>,
+    path: Resource,
+    uri: Uri,
+) -> Result<Response, ApiError> {
+    let permitted = shared_authority(&api, access, &uri)?;
+    apply_credential(api, permitted, resource(path)?, CredentialChange::Remove).await
+}
+
+enum CredentialChange {
+    Store(PlainSecret),
+    Environment(String),
+    Remove,
+}
+
+async fn apply_credential(
+    api: Api,
+    access: SettingsRequest,
+    id: Identifier,
+    change: CredentialChange,
+) -> Result<Response, ApiError> {
+    write(api, access, move |_, store, actor| {
+        let input = match &change {
+            CredentialChange::Store(secret) => CredentialInput::Store(secret),
+            CredentialChange::Environment(provider) => CredentialInput::Environment(provider),
+            CredentialChange::Remove => CredentialInput::Remove,
+        };
+        let storage = store
+            .set_shared_credential(actor, &id, input)
+            .map_err(super::Error::from)?;
+        let present = !matches!(change, CredentialChange::Remove);
+        Ok(json(
+            StatusCode::OK,
+            serde_json::json!({"storage":commit_label(storage), "present":present}),
+        ))
+    })
+    .await
+}
+
+async fn printer(
+    State(api): State<Api>,
+    Extension(access): Extension<SettingsRequest>,
+    path: Resource,
+    uri: Uri,
+) -> Result<Response, ApiError> {
+    let permitted = shared_authority(&api, access, &uri)?;
+    let id = resource(path)?;
+    read(&api, permitted, move |_, store, actor| {
+        let policy = store
+            .shared_printer_policy(actor, &id)
+            .map_err(super::Error::from)?;
+        Ok(json(StatusCode::OK, serde_json::json!({ "policy":policy })))
+    })
+    .await
+}
+
+async fn set_printer(
+    State(api): State<Api>,
+    Extension(access): Extension<SettingsRequest>,
+    path: Resource,
+    request: Request,
+) -> Result<Response, ApiError> {
+    let permitted = shared_authority(&api, access, request.uri())?;
+    let id = resource(path)?;
+    let policy: PrinterPolicy = decode(request).await?;
+    apply_printer(api, permitted, id, Some(policy)).await
+}
+
+async fn remove_printer(
+    State(api): State<Api>,
+    Extension(access): Extension<SettingsRequest>,
+    path: Resource,
+    uri: Uri,
+) -> Result<Response, ApiError> {
+    let permitted = shared_authority(&api, access, &uri)?;
+    apply_printer(api, permitted, resource(path)?, None).await
+}
+
+async fn apply_printer(
+    api: Api,
+    access: SettingsRequest,
+    id: Identifier,
+    policy: Option<PrinterPolicy>,
+) -> Result<Response, ApiError> {
+    write(api, access, move |_, store, actor| {
+        let storage = store
+            .set_shared_printer_policy(actor, &id, policy)
+            .map_err(super::Error::from)?;
+        Ok(json(
+            StatusCode::OK,
+            serde_json::json!({"storage":commit_label(storage)}),
+        ))
+    })
+    .await
+}
+
+fn shared_authority(
+    api: &Api,
+    access: SettingsRequest,
+    uri: &Uri,
+) -> Result<SettingsRequest, ApiError> {
+    if !matches!(
+        api.authority.actor(&access.principal)?,
+        Actor::Local | Actor::Administrator(_)
+    ) {
+        return Err(ApiError::Forbidden);
+    }
+    if uri.query().is_some() {
+        return Err(ApiError::BadRequest);
+    }
+    Ok(access)
+}
+
+async fn read(
+    api: &Api,
+    access: SettingsRequest,
+    operation: impl FnOnce(&SettingsApi, &SettingsStore, &Actor) -> Result<Response, ApiError>
+    + Send
+    + 'static,
+) -> Result<Response, ApiError> {
+    let owner = api.settings.clone().ok_or(ApiError::Missing)?;
+    let authority = api.authority.clone();
+    let principal = access.principal.clone();
+    let reply = tokio::task::spawn_blocking(move || {
+        let SettingsRequest {
+            principal: caller,
+            _slot,
+        } = access;
+        let store = owner.store.lock().map_err(|_| ApiError::Unavailable)?;
+        let actor = authority.actor(&caller)?;
+        operation(&owner, &store, &actor)
+    })
+    .await
+    .map_err(|_| ApiError::Unavailable)?;
+    Ok(api.publish(
+        &principal,
+        reply.unwrap_or_else(IntoResponse::into_response),
+    ))
+}
+
+async fn write(
+    api: Api,
+    access: SettingsRequest,
+    operation: impl FnOnce(&SettingsApi, &mut SettingsStore, &Actor) -> Result<Response, ApiError>
+    + Send
+    + 'static,
+) -> Result<Response, ApiError> {
+    let owner = api.settings.clone().ok_or(ApiError::Missing)?;
+    let (send, received) = oneshot::channel();
+    tokio::spawn(async move {
+        let authority = api.authority.clone();
+        let principal = access.principal.clone();
+        let reply = match api.writes.admit() {
+            Ok(lease) => tokio::task::spawn_blocking(move || {
+                let _lease = lease;
+                let SettingsRequest {
+                    principal: caller,
+                    _slot,
+                } = access;
+                let mut store = owner.store.lock().map_err(|_| ApiError::Unavailable)?;
+                let actor = authority.actor(&caller)?;
+                let _permit = authority.admit(&caller, None)?;
+                operation(&owner, &mut store, &actor)
+            })
+            .await
+            .unwrap_or(Err(ApiError::Unavailable)),
+            Err(error) => Err(error),
+        };
+        let reply = reply.unwrap_or_else(IntoResponse::into_response);
+        let _ = api.authority.publish(&principal, None, reply, send);
+    });
+    received.await.map_err(|_| ApiError::Unauthorized)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        authority::Authority,
+        settings::{Authentication, WriteFault, initialize_accounts},
+    };
+    use std::time::Duration;
+    use zeroize::Zeroizing;
+
+    fn path() -> (tempfile::TempDir, std::path::PathBuf) {
+        let root = tempfile::tempdir().unwrap();
+        let state = root.path().join("state");
+        (root, state)
+    }
+
+    fn fixture() -> Configuration {
+        serde_json::from_value(serde_json::json!({
+            "systems":[{"id":"fixture","label":"端末","endpoint":{"host":"127.0.0.1","port":23,"security":"plaintext"}}],
+            "sessions":[]
+        })).unwrap()
+    }
+
+    #[test]
+    fn settings_compare_and_swap_keeps_version_on_failed_replacement() {
+        let (_root, path) = path();
+        let store = SettingsStore::open(&path, Authentication::Local, None).unwrap();
+        let owner = SettingsApi::new(Arc::new(Mutex::new(store)), None).unwrap();
+        let mut store = owner.store.lock().unwrap();
+        let actor = Actor::Local;
+        let scope = Scope::Shared;
+        let version = owner.version(&store, &actor, &scope).unwrap();
+        let input = || Replacement {
+            version: version.clone(),
+            configuration: fixture(),
+        };
+        store.write_fault(Some(WriteFault::Replace));
+        assert!(matches!(
+            owner.replace(&mut store, &actor, &scope, input()),
+            Err(ApiError::Unavailable)
+        ));
+        assert_eq!(owner.version(&store, &actor, &scope).unwrap(), version);
+        assert!(
+            store
+                .configuration(&actor, &scope)
+                .unwrap()
+                .unwrap()
+                .systems
+                .is_empty()
+        );
+        assert!(!path.join("server-settings.json").exists());
+        store.write_fault(Some(WriteFault::DirectorySync));
+        let receipt = owner.replace(&mut store, &actor, &scope, input()).unwrap();
+        assert_eq!(receipt.status(), StatusCode::OK);
+        assert_ne!(owner.version(&store, &actor, &scope).unwrap(), version);
+        assert_eq!(
+            store
+                .configuration(&actor, &scope)
+                .unwrap()
+                .unwrap()
+                .systems
+                .len(),
+            1
+        );
+        assert!(matches!(
+            owner.replace(&mut store, &actor, &scope, input()),
+            Err(ApiError::Conflict)
+        ));
+    }
+
+    #[test]
+    fn settings_slots_reject_saturation_until_the_owned_clone_settles() {
+        let (_root, state) = path();
+        let store = SettingsStore::open(&state, Authentication::Local, None).unwrap();
+        let owner = SettingsApi::new(Arc::new(Mutex::new(store)), None).unwrap();
+        let auth = Authority::local().unwrap();
+        let principal = auth.local_principal().unwrap();
+        let mut leases: Vec<_> = (0..SETTINGS_OPERATIONS)
+            .map(|_| owner.admit(principal.clone()).unwrap())
+            .collect();
+        assert!(matches!(
+            owner.admit(principal.clone()),
+            Err(ApiError::Unavailable)
+        ));
+        let blocked_request = leases.pop().unwrap();
+        let worker = blocked_request.clone();
+        drop(blocked_request);
+        assert!(matches!(
+            owner.admit(principal.clone()),
+            Err(ApiError::Unavailable)
+        ));
+        drop(worker);
+        assert!(owner.admit(principal).is_ok());
+    }
+
+    #[test]
+    fn settings_write_waiting_for_store_loses_admission_when_cookie_is_revoked() {
+        let (_root, path) = path();
+        let user = Identifier::new("fixture-admin").unwrap();
+        let password = b"synthetic-waiting-write";
+        initialize_accounts(&path, user.clone(), password.as_slice()).unwrap();
+        let store = SettingsStore::open(&path, Authentication::Authenticated, None).unwrap();
+        let auth = Authority::authenticated(store).unwrap();
+        let owner = SettingsApi::new(auth.settings().unwrap(), None).unwrap();
+        let api = Api::new(
+            "127.0.0.1:49000".parse().unwrap(),
+            auth.clone(),
+            Default::default(),
+            Some(owner.clone()),
+        );
+        tokio::runtime::Builder::new_current_thread()
+            .enable_time()
+            .build()
+            .unwrap()
+            .block_on(async {
+                let principal = auth
+                    .login(user, Zeroizing::new(password.to_vec()))
+                    .await
+                    .result
+                    .unwrap()
+                    .principal;
+                let (locked, held) = oneshot::channel();
+                let (unlock, release) = std::sync::mpsc::channel();
+                let thread = std::thread::spawn(move || {
+                    let _lock = owner.store.lock().unwrap();
+                    locked.send(()).unwrap();
+                    release.recv().unwrap();
+                });
+                held.await.unwrap();
+                let task = tokio::spawn(write(
+                    api.clone(),
+                    api.settings
+                        .as_ref()
+                        .unwrap()
+                        .admit(principal.clone())
+                        .unwrap(),
+                    |_, store, actor| {
+                        store
+                            .replace_configuration(actor, &Scope::Shared, fixture())
+                            .map_err(super::super::Error::from)?;
+                        Ok(StatusCode::OK.into_response())
+                    },
+                ));
+                tokio::time::timeout(Duration::from_secs(2), async {
+                    while api.writes.active() == 0 {
+                        tokio::task::yield_now().await;
+                    }
+                })
+                .await
+                .unwrap();
+                let logout = auth.begin_logout(&principal).unwrap();
+                unlock.send(()).unwrap();
+                thread.join().unwrap();
+                assert!(matches!(task.await.unwrap(), Err(ApiError::Unauthorized)));
+                assert!(!path.join("server-settings.json").exists());
+                logout.commit().unwrap();
+            });
+    }
+}

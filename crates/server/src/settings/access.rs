@@ -16,7 +16,7 @@ pub enum Actor {
 }
 
 /// Personal data has one explicit owner in authenticated mode and a separate local scope.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Scope {
     Shared,
     LocalPersonal,

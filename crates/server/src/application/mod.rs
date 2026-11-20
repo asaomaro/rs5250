@@ -2,14 +2,16 @@
 //! Managed writes own their work independently of the caller's response channel.
 mod access;
 mod accounts;
+mod settings;
 mod writes;
 
+pub(super) use settings::SettingsApi;
 pub(super) use writes::Writes;
 
 use crate::{
     authority::{Authority, Error, Principal},
     json_error,
-    settings::SettingsError,
+    settings::{CommitStatus, SettingsError},
     terminal::Terminal,
 };
 use axum::{
@@ -32,19 +34,28 @@ pub(super) struct Api {
     authority: Authority,
     boundary: Arc<access::Boundary>,
     writes: Arc<Writes>,
+    settings: Option<SettingsApi>,
 }
 
 impl Api {
-    pub(super) fn new(address: SocketAddr, authority: Authority, writes: Arc<Writes>) -> Self {
+    pub(super) fn new(
+        address: SocketAddr,
+        authority: Authority,
+        writes: Arc<Writes>,
+        settings: Option<SettingsApi>,
+    ) -> Self {
         Self {
             authority,
             boundary: Arc::new(access::Boundary::new(address)),
             writes,
+            settings,
         }
     }
 
     pub(super) fn routes(&self, direct_terminal: Option<Arc<Terminal>>) -> Router {
-        let mut routes = access::routes(self.clone()).merge(accounts::routes(self.clone()));
+        let mut routes = access::routes(self.clone())
+            .merge(accounts::routes(self.clone()))
+            .merge(settings::routes(self.clone()));
         // D5 enables only the scoped saved-reference route in accounts mode. Its terminal owner
         // is introduced together with authorization rather than exposing the direct terminal here.
         if let Some(terminal) = direct_terminal.filter(|_| self.authority.is_local()) {
@@ -83,7 +94,7 @@ impl Api {
 }
 
 #[derive(Clone, Copy, Debug)]
-enum ApiError {
+pub(super) enum ApiError {
     BadRequest,
     InvalidBoundary,
     Unauthorized,
@@ -100,15 +111,25 @@ impl From<Error> for ApiError {
         match error {
             Error::InvalidCredential => Self::Unauthorized,
             Error::Forbidden | Error::Settings(SettingsError::Forbidden) => Self::Forbidden,
-            Error::AccountMissing => Self::Missing,
+            Error::AccountMissing | Error::Settings(SettingsError::SettingsNotFound) => {
+                Self::Missing
+            }
             Error::Conflict
             | Error::Settings(SettingsError::DuplicateIdentifier | SettingsError::InvalidStorage) => {
                 Self::Conflict
             }
             Error::Capacity | Error::Settings(SettingsError::StorageLimit) => Self::Capacity,
-            Error::Settings(SettingsError::InvalidPassword | SettingsError::InvalidIdentifier) => {
-                Self::BadRequest
-            }
+            Error::Settings(
+                SettingsError::InvalidPassword
+                | SettingsError::InvalidIdentifier
+                | SettingsError::InvalidHost
+                | SettingsError::InvalidPort
+                | SettingsError::InvalidDevicePattern
+                | SettingsError::InvalidLabel
+                | SettingsError::MissingSystem
+                | SettingsError::InvalidTrustedSetting
+                | SettingsError::InvalidProviderName,
+            ) => Self::BadRequest,
             Error::Busy | Error::Unavailable | Error::Settings(_) => Self::Unavailable,
         }
     }
@@ -167,14 +188,28 @@ fn json(status: StatusCode, value: impl Serialize) -> Response {
     (status, Json(value)).into_response()
 }
 
+fn commit_label(status: CommitStatus) -> &'static str {
+    match status {
+        CommitStatus::DirectorySynced => "directory_synced",
+        CommitStatus::DirectorySyncUnconfirmed => "directory_sync_unconfirmed",
+    }
+}
+
 async fn decode<T: DeserializeOwned>(request: Request) -> Result<T, ApiError> {
+    decode_with_limit(request, MAX_ACCOUNT_BODY).await
+}
+
+async fn decode_with_limit<T: DeserializeOwned>(
+    request: Request,
+    max: usize,
+) -> Result<T, ApiError> {
     let content_type = access::one_header(request.headers(), header::CONTENT_TYPE)
         .map_err(|_| ApiError::BadRequest)?
         .and_then(|value| value.split(';').next());
     if !content_type.is_some_and(|value| value.trim().eq_ignore_ascii_case("application/json")) {
         return Err(ApiError::BadRequest);
     }
-    let bytes = to_bytes(request.into_body(), MAX_ACCOUNT_BODY)
+    let bytes = to_bytes(request.into_body(), max)
         .await
         .map_err(|_| ApiError::Large)?;
     if bytes.iter().find(|byte| !byte.is_ascii_whitespace()) != Some(&b'{') {

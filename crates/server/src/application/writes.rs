@@ -18,6 +18,11 @@ pub(crate) struct Writes {
 pub(super) struct Lease(Arc<Writes>);
 
 impl Writes {
+    #[cfg(test)]
+    pub(super) fn active(&self) -> usize {
+        self.state.lock().expect("write gate").active
+    }
+
     pub(super) fn admit(self: &Arc<Self>) -> Result<Lease, ApiError> {
         let mut state = self.state.lock().expect("write gate");
         if state.closed {

@@ -5,6 +5,7 @@ use std::{collections::BTreeSet, ffi::OsString, path::PathBuf};
 pub struct ParsedArguments {
     pub options: ServerOptions,
     pub authentication: Authentication,
+    pub host_ca_der: Option<PathBuf>,
     pub switches: BTreeSet<String>,
 }
 
@@ -16,6 +17,7 @@ pub fn parse(
     let mut input = input.into_iter();
     let mut web_root = None;
     let mut state_dir = None;
+    let mut host_ca_der = None;
     let mut port = None;
     let mut accounts = false;
     let mut enabled = BTreeSet::new();
@@ -34,6 +36,13 @@ pub fn parse(
                     return Err("設定の保存先を指定してください");
                 }
                 state_dir = Some(PathBuf::from(value));
+            }
+            Some("--host-ca-der") if host_ca_der.is_none() => {
+                let value = input.next().ok_or("ホストCAのファイルを指定してください")?;
+                if value.is_empty() || value.to_str().is_some_and(|s| s.starts_with("--")) {
+                    return Err("ホストCAのファイルを指定してください");
+                }
+                host_ca_der = Some(PathBuf::from(value));
             }
             Some("--port") if port.is_none() => {
                 let value = input.next().ok_or("ポートの指定がありません")?;
@@ -67,6 +76,7 @@ pub fn parse(
         } else {
             Authentication::Local
         },
+        host_ca_der,
         switches: enabled,
     })
 }

@@ -145,6 +145,7 @@ impl<'de> Deserialize<'de> for DevicePattern {
 pub struct System {
     pub id: Identifier,
     pub label: Label,
+    #[serde(deserialize_with = "super::deserialize_object")]
     pub endpoint: Endpoint,
 }
 
@@ -172,7 +173,9 @@ pub struct Session {
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Configuration {
+    #[serde(deserialize_with = "super::deserialize_objects")]
     pub systems: Vec<System>,
+    #[serde(deserialize_with = "super::deserialize_objects")]
     pub sessions: Vec<Session>,
 }
 

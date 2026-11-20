@@ -12,7 +12,10 @@ use super::{
     state::{self, MAX_MACRO_BYTES, MacroRecord, PersonalStates},
 };
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeSet, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
 
 const VERSION: u16 = 1;
 
@@ -59,6 +62,7 @@ pub struct SettingsStore {
     key: Option<SecretKey>,
     personal: Vec<PersonalConfiguration>,
     state: PersonalStates,
+    revisions: BTreeMap<Scope, u64>,
 }
 
 impl SettingsStore {
@@ -77,7 +81,15 @@ impl SettingsStore {
     pub(crate) fn persist_accounts(
         &self,
         candidate: &AccountDocument,
+        creating: Option<&Identifier>,
     ) -> Result<CommitStatus, SettingsError> {
+        if let Some(id) = creating
+            && (self.personal_configuration(Some(id)).is_some()
+                || self.state.entry(&Owner::User(id.clone())).is_some())
+        {
+            // D5: a new account must never inherit another generation's personal data.
+            return Err(SettingsError::DuplicateIdentifier);
+        }
         candidate.persist(&self.disk)
     }
 
@@ -116,6 +128,7 @@ impl SettingsStore {
             shared,
             personal,
             state,
+            revisions: BTreeMap::new(),
         })
     }
 
@@ -163,7 +176,29 @@ impl SettingsStore {
         scope: &Scope,
         next: Configuration,
     ) -> Result<CommitStatus, SettingsError> {
+        let next_revision = self
+            .configuration_revision(actor, scope)?
+            .checked_add(1)
+            .ok_or(SettingsError::StorageLimit)?;
+        let outcome = self.write_configuration(scope, next)?;
+        self.revisions.insert(scope.clone(), next_revision);
+        Ok(outcome)
+    }
+
+    pub(crate) fn configuration_revision(
+        &self,
+        actor: &Actor,
+        scope: &Scope,
+    ) -> Result<u64, SettingsError> {
         self.authentication.authorize(actor, scope)?;
+        Ok(self.revisions.get(scope).copied().unwrap_or_default())
+    }
+
+    fn write_configuration(
+        &mut self,
+        scope: &Scope,
+        next: Configuration,
+    ) -> Result<CommitStatus, SettingsError> {
         next.validate()?;
         let owner = match scope {
             Scope::Shared => {

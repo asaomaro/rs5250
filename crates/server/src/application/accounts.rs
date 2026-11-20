@@ -1,7 +1,7 @@
-use super::{Api, ApiError, DRAIN_WAIT, access::Access, decode, json};
+use super::{Api, ApiError, DRAIN_WAIT, access::Access, commit_label, decode, json};
 use crate::{
     authority::{AccountChange, Error, Principal, Role, UpdateResult},
-    settings::{Actor, CommitStatus, Identifier},
+    settings::{Actor, Identifier},
 };
 use axum::{
     Extension, Router,
@@ -225,10 +225,7 @@ struct Applied<'a> {
 }
 
 fn update_reply(updated: UpdateResult) -> Response {
-    let storage = match updated.storage {
-        CommitStatus::DirectorySynced => "directory_synced",
-        CommitStatus::DirectorySyncUnconfirmed => "directory_sync_unconfirmed",
-    };
+    let storage = commit_label(updated.storage);
     let bearer = updated.bearer.map(|credential| credential.to_hex());
     json(
         StatusCode::OK,
@@ -278,7 +275,12 @@ mod tests {
             .result
             .unwrap()
             .principal;
-        let api = Api::new("127.0.0.1:49000".parse().unwrap(), auth, Default::default());
+        let api = Api::new(
+            "127.0.0.1:49000".parse().unwrap(),
+            auth,
+            Default::default(),
+            None,
+        );
         let create = AccountChange::Create {
             id: id("sample"),
             role: Role::User,

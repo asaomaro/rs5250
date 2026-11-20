@@ -188,7 +188,7 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for JsonObject<T> {
     }
 }
 
-fn deserialize_object<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+pub(crate) fn deserialize_object<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
     deserializer: D,
 ) -> Result<T, D::Error> {
     struct ObjectVisitor<T>(PhantomData<T>);
@@ -206,6 +206,13 @@ fn deserialize_object<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
     }
 
     deserializer.deserialize_map(ObjectVisitor(PhantomData))
+}
+
+pub(crate) fn deserialize_objects<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+    deserializer: D,
+) -> Result<Vec<T>, D::Error> {
+    Vec::<JsonObject<T>>::deserialize(deserializer)
+        .map(|objects| objects.into_iter().map(|JsonObject(value)| value).collect())
 }
 
 fn deserialize_accounts<'de, D: Deserializer<'de>>(

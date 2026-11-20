@@ -127,6 +127,7 @@ fn strict_start(options: &ServerOptions) -> Result<RunningServer, ServerError> {
     RunningServer::start_with_access(
         options,
         Authentication::Authenticated,
+        None,
         &AtomicBool::new(false),
     )
 }
@@ -544,6 +545,424 @@ fn committed_self_password_update_acknowledges_success_without_a_credential() {
     assert_eq!(account_json(&stale, 200)["user"], Value::Null);
     account_json(&sign_in(&server, "root-admin", ACCOUNT_PASSWORD), 401);
     account_json(&sign_in(&server, "root-admin", replacement), 201);
+}
+
+fn settings_fixture(security: &str) -> Value {
+    json!({
+        "systems":[{"id":"terminal-system","label":"合成接続先","endpoint":{
+            "host":"127.0.0.1","port":2323,"security":security
+        }}],
+        "sessions":[
+            {"id":"display","label":"端末","system":"terminal-system","kind":"display","ccsid":37},
+            {"id":"printer","label":"プリンター","system":"terminal-system","kind":"printer"}
+        ]
+    })
+}
+
+fn read_settings(server: &RunningServer, path: &str, proof: &[(&str, &str)]) -> Value {
+    account_json(
+        &account_request(server, "GET", path, false, proof, None),
+        200,
+    )
+}
+
+fn save_settings(
+    server: &RunningServer,
+    path: &str,
+    proof: &[(&str, &str)],
+    version: &Value,
+    configuration: Value,
+) -> Reply {
+    account_request(
+        server,
+        "PUT",
+        path,
+        true,
+        proof,
+        Some(json!({"version":version,"configuration":configuration})),
+    )
+}
+
+#[test]
+fn settings_versions_are_scoped_and_across_restart_old_edits_conflict() {
+    let (web, data, server) = accounts_server();
+    let login = sign_in(&server, "root-admin", ACCOUNT_PASSWORD);
+    let admin = [("Cookie", wire_cookie(&login))];
+    let create = account_request(
+        &server,
+        "POST",
+        "/api/accounts",
+        true,
+        &admin,
+        Some(json!({
+            "id":"owner","role":"user","password":ACCOUNT_PASSWORD
+        })),
+    );
+    account_json(&create, 200);
+    let owner_login = sign_in(&server, "owner", ACCOUNT_PASSWORD);
+    let owner = [("Cookie", wire_cookie(&owner_login))];
+    let personal = "/api/settings";
+    let managed = "/api/settings?owner=owner";
+    let shared = "/api/settings?scope=shared";
+    let shared_snapshot = read_settings(&server, shared, &admin);
+    let initial = read_settings(&server, personal, &owner);
+    assert_eq!(
+        read_settings(&server, managed, &admin)["version"],
+        initial["version"]
+    );
+    assert_ne!(initial["version"], shared_snapshot["version"]);
+    let fixture = settings_fixture("plaintext");
+    for path in [
+        shared,
+        "/api/settings?owner=root-admin",
+        "/api/settings/sessions/display?scope=shared",
+    ] {
+        account_json(
+            &account_request(&server, "GET", path, true, &owner, None),
+            403,
+        );
+    }
+    account_json(
+        &save_settings(
+            &server,
+            shared,
+            &owner,
+            &initial["version"],
+            fixture.clone(),
+        ),
+        403,
+    );
+    account_json(
+        &save_settings(
+            &server,
+            shared,
+            &admin,
+            &initial["version"],
+            fixture.clone(),
+        ),
+        409,
+    );
+    for invalid in [
+        json!([fixture["systems"], fixture["sessions"]]),
+        json!({"systems":[["other","label",{"host":"127.0.0.1","port":23,"security":"plaintext"}]],"sessions":[]}),
+        json!({"systems":[{"id":"x","label":"label","endpoint":["127.0.0.1",23,"plaintext"]}],"sessions":[]}),
+        json!({"systems":[],"sessions":fixture["sessions"]}),
+    ] {
+        account_json(
+            &save_settings(&server, personal, &owner, &initial["version"], invalid),
+            400,
+        );
+    }
+    let applied = account_json(
+        &save_settings(
+            &server,
+            personal,
+            &owner,
+            &initial["version"],
+            fixture.clone(),
+        ),
+        200,
+    );
+    let current = read_settings(&server, managed, &admin);
+    assert_eq!(current["version"], applied["version"]);
+    assert_ne!(current["version"], initial["version"]);
+    assert_eq!(current["configuration"]["sessions"][0]["id"], "display");
+    assert_eq!(
+        read_settings(&server, shared, &admin)["version"],
+        shared_snapshot["version"]
+    );
+    account_json(
+        &save_settings(
+            &server,
+            personal,
+            &owner,
+            &initial["version"],
+            fixture.clone(),
+        ),
+        409,
+    );
+    let selection = read_settings(&server, "/api/settings/sessions/display", &owner);
+    assert_eq!(selection["readiness"], "ready");
+    assert_eq!(selection["session"]["system"], "terminal-system");
+    assert_eq!(
+        read_settings(&server, "/api/settings/sessions/printer", &owner)["readiness"],
+        "printer"
+    );
+    let not_found = account_request(
+        &server,
+        "GET",
+        "/api/settings/sessions/unknown",
+        true,
+        &owner,
+        None,
+    );
+    account_json(&not_found, 404);
+    drop(server);
+    let restarted = strict_start(&ServerOptions {
+        web_root: web.path().into(),
+        port: 0,
+        state_dir: Some(data.path().join("state")),
+    })
+    .unwrap();
+    let login = sign_in(&restarted, "owner", ACCOUNT_PASSWORD);
+    let owner = [("Cookie", wire_cookie(&login))];
+    let restarted_snapshot = read_settings(&restarted, personal, &owner);
+    assert_eq!(
+        restarted_snapshot["configuration"],
+        current["configuration"]
+    );
+    assert_ne!(restarted_snapshot["version"], current["version"]);
+    account_json(
+        &save_settings(&restarted, personal, &owner, &current["version"], fixture),
+        409,
+    );
+}
+
+#[test]
+fn shared_trust_is_authorized_and_secret_projections_are_presence_only() {
+    let (_web, _data, server) = accounts_server();
+    let login = sign_in(&server, "root-admin", ACCOUNT_PASSWORD);
+    let admin = [("Cookie", wire_cookie(&login))];
+    let create = account_request(
+        &server,
+        "POST",
+        "/api/accounts",
+        true,
+        &admin,
+        Some(json!({
+            "id":"ordinary","role":"user","password":ACCOUNT_PASSWORD
+        })),
+    );
+    account_json(&create, 200);
+    let user_login = sign_in(&server, "ordinary", ACCOUNT_PASSWORD);
+    let user = [("Cookie", wire_cookie(&user_login))];
+    let shared = "/api/settings?scope=shared";
+    let current = read_settings(&server, shared, &admin);
+    account_json(
+        &save_settings(
+            &server,
+            shared,
+            &admin,
+            &current["version"],
+            settings_fixture("tls"),
+        ),
+        200,
+    );
+    let selection = "/api/settings/sessions/display?scope=shared";
+    assert_eq!(
+        read_settings(&server, selection, &admin)["readiness"],
+        "trust_required"
+    );
+    let credential = "/api/settings/credentials/terminal-system";
+    let printer = "/api/settings/printer-policy/printer";
+    assert_eq!(
+        read_settings(&server, credential, &admin),
+        json!({"present":false})
+    );
+    let provider = "TS5250_HOST_CREDENTIAL_FIXTURE";
+    let provided = json!({"kind":"environment","provider":provider});
+    let policy = json!({"auto_print":true,"auto_pdf_directory":null});
+    account_json(
+        &account_request(
+            &server,
+            "PUT",
+            &format!("{credential}?scope=personal"),
+            true,
+            &admin,
+            Some(provided.clone()),
+        ),
+        400,
+    );
+    for (path, input) in [(credential, provided.clone()), (printer, policy.clone())] {
+        account_json(
+            &account_request(&server, "GET", path, false, &user, None),
+            403,
+        );
+        account_json(
+            &account_request(&server, "PUT", path, true, &user, Some(input)),
+            403,
+        );
+        account_json(
+            &account_request(&server, "DELETE", path, true, &user, None),
+            403,
+        );
+        account_json(
+            &account_request(&server, "GET", path, false, &[], None),
+            401,
+        );
+    }
+    let accepted = account_json(
+        &account_request(&server, "PUT", credential, true, &admin, Some(provided)),
+        200,
+    );
+    assert_eq!(accepted["present"], true);
+    assert_eq!(
+        read_settings(&server, credential, &admin),
+        json!({"present":true})
+    );
+    assert!(
+        !read_settings(&server, shared, &admin)
+            .to_string()
+            .contains(provider)
+    );
+    account_json(
+        &account_request(&server, "PUT", printer, true, &admin, Some(policy.clone())),
+        200,
+    );
+    assert_eq!(read_settings(&server, printer, &admin)["policy"], policy);
+    account_json(
+        &account_request(&server, "DELETE", credential, true, &admin, None),
+        200,
+    );
+    assert_eq!(
+        read_settings(&server, credential, &admin),
+        json!({"present":false})
+    );
+    account_json(
+        &account_request(&server, "DELETE", printer, true, &admin, None),
+        200,
+    );
+    assert_eq!(
+        read_settings(&server, printer, &admin)["policy"],
+        Value::Null
+    );
+}
+
+#[test]
+fn local_settings_and_explicit_der_trust_share_the_native_startup_path() {
+    let web = dist();
+    let data = tempfile::tempdir().unwrap();
+    let options = ServerOptions {
+        web_root: web.path().into(),
+        port: 0,
+        state_dir: Some(data.path().join("state")),
+    };
+    let false_ca = data.path().join("wrong.der");
+    fs::write(&false_ca, b"not a certificate").unwrap();
+    let run = |ca: &Path| {
+        RunningServer::start_with_access(
+            &options,
+            Authentication::Local,
+            Some(ca),
+            &AtomicBool::new(false),
+        )
+    };
+    assert!(matches!(run(&false_ca), Err(ServerError::InvalidHostCa)));
+    assert!(matches!(run(data.path()), Err(ServerError::InvalidHostCa)));
+    let ca = data.path().join("fixture.der");
+    fs::write(
+        &ca,
+        include_bytes!("../../hostserver/tests/data/client_tls/ca.der"),
+    )
+    .unwrap();
+    let server = run(&ca).unwrap();
+    let shared = "/api/settings?scope=shared";
+    let current = read_settings(&server, shared, &[]);
+    account_json(
+        &save_settings(
+            &server,
+            shared,
+            &[],
+            &current["version"],
+            settings_fixture("tls"),
+        ),
+        200,
+    );
+    assert_eq!(
+        read_settings(&server, "/api/settings/sessions/display?scope=shared", &[])["readiness"],
+        "ready"
+    );
+    account_json(
+        &account_request(
+            &server,
+            "GET",
+            "/api/settings?owner=elsewhere",
+            false,
+            &[],
+            None,
+        ),
+        403,
+    );
+    let without_state = start(web.path());
+    account_json(&request(&without_state, "GET", "/api/settings"), 404);
+}
+
+#[test]
+fn recreating_an_id_never_inherits_retained_personal_settings() {
+    let (web, data, server) = accounts_server();
+    let login = sign_in(&server, "root-admin", ACCOUNT_PASSWORD);
+    let admin = [("Cookie", wire_cookie(&login))];
+    let account = || json!({"id":"former-owner","role":"user","password":ACCOUNT_PASSWORD});
+    account_json(
+        &account_request(
+            &server,
+            "POST",
+            "/api/accounts",
+            true,
+            &admin,
+            Some(account()),
+        ),
+        200,
+    );
+    let login = sign_in(&server, "former-owner", ACCOUNT_PASSWORD);
+    let user = [("Cookie", wire_cookie(&login))];
+    let baseline = read_settings(&server, "/api/settings", &user);
+    account_json(
+        &save_settings(
+            &server,
+            "/api/settings",
+            &user,
+            &baseline["version"],
+            settings_fixture("plaintext"),
+        ),
+        200,
+    );
+    account_json(
+        &account_request(
+            &server,
+            "DELETE",
+            "/api/accounts/former-owner",
+            true,
+            &admin,
+            None,
+        ),
+        200,
+    );
+    account_json(
+        &account_request(
+            &server,
+            "POST",
+            "/api/accounts",
+            true,
+            &admin,
+            Some(account()),
+        ),
+        409,
+    );
+    account_json(&sign_in(&server, "former-owner", ACCOUNT_PASSWORD), 401);
+    drop(server);
+    let restored = strict_start(&ServerOptions {
+        web_root: web.path().into(),
+        port: 0,
+        state_dir: Some(data.path().join("state")),
+    })
+    .unwrap();
+    let login = sign_in(&restored, "root-admin", ACCOUNT_PASSWORD);
+    let admin = [("Cookie", wire_cookie(&login))];
+    account_json(
+        &account_request(
+            &restored,
+            "POST",
+            "/api/accounts",
+            true,
+            &admin,
+            Some(account()),
+        ),
+        409,
+    );
+    account_json(&sign_in(&restored, "former-owner", ACCOUNT_PASSWORD), 401);
+    let old = read_settings(&restored, "/api/settings?owner=former-owner", &admin);
+    assert_eq!(old["configuration"]["sessions"][0]["id"], "display");
 }
 
 #[test]

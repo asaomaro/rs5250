@@ -18,6 +18,7 @@ use serde_json::json;
 use settings::{Authentication, SecretKey, SettingsError, SettingsStore};
 use std::{
     fmt, fs, io,
+    io::Read,
     net::TcpListener,
     path::{Path, PathBuf},
     sync::{
@@ -29,6 +30,7 @@ use std::{
     time::Duration,
 };
 use tokio::{runtime, sync::oneshot, task::AbortHandle};
+use ts5250_tn5250::session::transport::TlsTrust;
 use zeroize::Zeroizing;
 
 #[derive(Clone, Debug)]
@@ -47,6 +49,7 @@ pub enum ServerError {
     Bind,
     Runtime,
     AccountStateRequired,
+    InvalidHostCa,
     Settings(SettingsError),
 }
 
@@ -59,6 +62,7 @@ impl fmt::Display for ServerError {
             Self::Bind => "サーバーの待受けを開始できません",
             Self::Runtime => "サーバーの実行環境を開始できません",
             Self::AccountStateRequired => "認証付き起動には設定の保存先を指定してください",
+            Self::InvalidHostCa => "ホストのCA証明書を読み込めません",
             Self::Settings(error) => {
                 return write!(f, "設定の保存先を開けません（{}）", error.code());
             }
@@ -89,13 +93,14 @@ impl RunningServer {
         options: &ServerOptions,
         cancelled: &AtomicBool,
     ) -> Result<Self, ServerError> {
-        Self::start_with_access(options, Authentication::Local, cancelled)
+        Self::start_with_access(options, Authentication::Local, None, cancelled)
     }
 
     /// Choose the application's trust mode before binding an HTTP listener.
     pub fn start_with_access(
         options: &ServerOptions,
         authentication: Authentication,
+        host_ca_der: Option<&Path>,
         cancelled: &AtomicBool,
     ) -> Result<Self, ServerError> {
         check_cancelled(cancelled)?;
@@ -107,6 +112,7 @@ impl RunningServer {
         }
         let snapshot = Snapshot::load(&options.web_root, cancelled)?;
         check_cancelled(cancelled)?;
+        let host_trust = host_ca_der.map(open_host_trust).transpose()?;
         let store = options
             .state_dir
             .as_deref()
@@ -129,6 +135,12 @@ impl RunningServer {
                 (authority, settings)
             }
         };
+        let settings_api = settings
+            .as_ref()
+            .cloned()
+            .map(|store| application::SettingsApi::new(store, host_trust))
+            .transpose()
+            .map_err(|_| ServerError::Runtime)?;
         check_cancelled(cancelled)?;
         let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, options.port))
             .map_err(|_| ServerError::Bind)?;
@@ -153,7 +165,7 @@ impl RunningServer {
         let api_writes = writes.clone();
         let task = runtime.spawn(async move {
             let terminal = authority.is_local().then(terminal::Terminal::new);
-            let api = application::Api::new(address, authority, api_writes);
+            let api = application::Api::new(address, authority, api_writes, settings_api);
             let app = Router::new()
                 .fallback(handle)
                 .with_state(snapshot)
@@ -273,6 +285,21 @@ fn open_settings(
         .transpose()
         .map_err(ServerError::Settings)?;
     SettingsStore::open(root, authentication, key).map_err(ServerError::Settings)
+}
+
+fn open_host_trust(path: &Path) -> Result<TlsTrust, ServerError> {
+    const MAX_DER: u64 = 65_536;
+    let metadata = fs::metadata(path).map_err(|_| ServerError::InvalidHostCa)?;
+    if !metadata.is_file() || metadata.len() == 0 || metadata.len() > MAX_DER {
+        return Err(ServerError::InvalidHostCa);
+    }
+    let mut der = Vec::new();
+    fs::File::open(path)
+        .map_err(|_| ServerError::InvalidHostCa)?
+        .take(MAX_DER + 1)
+        .read_to_end(&mut der)
+        .map_err(|_| ServerError::InvalidHostCa)?;
+    TlsTrust::from_der(&[&der]).map_err(|_| ServerError::InvalidHostCa)
 }
 
 /// 同期起動の各境界で同じ中止判定を使い、GUI終了後の資産読込を続けない。

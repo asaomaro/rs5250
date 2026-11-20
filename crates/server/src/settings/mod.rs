@@ -10,6 +10,7 @@ mod store;
 
 pub use access::{Actor, Authentication, Scope};
 pub use accounts::initialize_accounts;
+pub(crate) use accounts::{deserialize_object, deserialize_objects};
 #[cfg(test)]
 pub(crate) use disk::WriteFault;
 pub use model::{

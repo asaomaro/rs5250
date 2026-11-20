@@ -71,6 +71,7 @@ struct Candidate {
     target: Target,
     revision: GrantId,
     bearer: Option<Credential>,
+    creating: bool,
 }
 
 #[derive(Clone)]
@@ -166,6 +167,7 @@ impl Authority {
             return Err(Error::Conflict);
         }
         let mut document = state.accounts.as_ref().ok_or(Error::Forbidden)?.clone();
+        let creating = matches!(&prepared, Prepared::Create(..));
         let bearer = prepared.apply(&mut document, &target.user)?;
         document.validate()?;
         let revision = allocate_generation()?;
@@ -179,6 +181,7 @@ impl Authority {
                 target,
                 revision,
                 bearer,
+                creating,
             }),
             _actor: actor,
         })
@@ -294,7 +297,10 @@ impl AccountUpdate {
         let storage = settings
             .lock()
             .map_err(|_| Error::Unavailable)?
-            .persist_accounts(&candidate.document)?;
+            .persist_accounts(
+                &candidate.document,
+                candidate.creating.then_some(&candidate.target.user),
+            )?;
         let candidate = self.candidate.take().expect("persisted update");
         let mut state = self.authority.state()?;
         let mut retired = Vec::new();

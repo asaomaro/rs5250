@@ -6,7 +6,7 @@ use std::sync::{
     Arc, Mutex,
     atomic::{AtomicBool, Ordering},
 };
-use std::{thread, time::Duration};
+use std::{path::PathBuf, thread, time::Duration};
 use tauri::{
     Manager, RunEvent, WebviewUrl, WebviewWindowBuilder,
     webview::{NewWindowResponse, PageLoadEvent},
@@ -93,13 +93,19 @@ fn start_worker(
     session: Arc<Session>,
     options: ServerOptions,
     authentication: ts5250_server::settings::Authentication,
+    host_ca_der: Option<PathBuf>,
     smoke: bool,
 ) -> thread::JoinHandle<()> {
     thread::spawn(move || {
         if session.stopped.load(Ordering::Relaxed) {
             return;
         }
-        let result = RunningServer::start_with_access(&options, authentication, &session.stopped);
+        let result = RunningServer::start_with_access(
+            &options,
+            authentication,
+            host_ca_der.as_deref(),
+            &session.stopped,
+        );
         match result {
             Ok(server) => {
                 let url: tauri::Url = server.url().parse().unwrap();
@@ -177,7 +183,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let input: Vec<_> = std::env::args_os().skip(1).collect();
     if input.len() == 1 && (input[0] == "--help" || input[0] == "-h") {
         println!(
-            "使用法: ts5250-desktop --web-root <web-directory> [--port <0..65535>] [--state-dir <directory>] [--accounts] [--smoke-test]"
+            "使用法: ts5250-desktop --web-root <web-directory> [--port <0..65535>] [--state-dir <directory>] [--accounts] [--host-ca-der <file>] [--smoke-test]"
         );
         return Ok(());
     }
@@ -260,6 +266,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 setup_session.clone(),
                 parsed.options,
                 parsed.authentication,
+                parsed.host_ca_der,
                 smoke,
             ));
             let handle = app.handle().clone();
