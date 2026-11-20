@@ -9,14 +9,14 @@ use tokio::{
 };
 use ts5250_scs::spool_html::{SpoolHtmlMeta, SpoolHtmlStyle, render_spool_html_with_limits};
 use ts5250_tn5250::printer::{
-    client::{PrinterJob, PrinterJobReply},
+    client::{PrinterJob, PrinterJobReply, PrinterOutputToken},
     core::PrinterJobEnd,
     job::PrinterContent,
 };
 
 #[derive(Clone, Copy, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub(super) enum Format {
+pub(crate) enum Format {
     Scs,
     HostTransformed,
 }
@@ -24,24 +24,25 @@ pub(super) enum Format {
 #[derive(Clone, Serialize)]
 pub(super) struct ReportSummary {
     pub(super) id: u64,
-    format: Format,
+    pub(super) format: Format,
     pages: Option<usize>,
     boundary: &'static str,
     truncated: bool,
-    available: bool,
+    pub(super) available: bool,
     pub(super) judgment: &'static str,
 }
 
 pub(super) struct Report {
     pub(super) summary: ReportSummary,
-    artifact: Option<Bytes>,
+    pub(super) artifact: Option<Bytes>,
+    pub(super) token: Option<PrinterOutputToken>,
 }
 
 impl Report {
     pub(super) async fn prepare(job: PrinterJob, rendering: Arc<Semaphore>) -> Self {
-        let judgment = match job.reply {
-            PrinterJobReply::Flushed => "flushed",
-            PrinterJobReply::Awaiting(_) => "awaiting",
+        let (judgment, token) = match job.reply {
+            PrinterJobReply::Flushed => ("flushed", None),
+            PrinterJobReply::Awaiting(token) => ("awaiting", Some(token)),
         };
         let boundary = match job.decoded.end {
             PrinterJobEnd::EndOfJob => "eoj",
@@ -96,6 +97,7 @@ impl Report {
                 judgment,
             },
             artifact,
+            token,
         }
     }
 

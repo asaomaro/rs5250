@@ -1,27 +1,32 @@
 //! Saved printer endpoints use the same origin, settings, and grant proofs as display.
 use super::{
-    Api, ApiError, EFFECT_WAIT, RETIRE_WAIT, access::Access, decode_with_limit, json, settings,
+    Api, ApiError, EFFECT_WAIT, RETIRE_WAIT, access::Access, decode_with_limit, json, leased_bytes,
+    settings,
 };
 use crate::{authority::Principal, printer, settings::Identifier};
 use axum::{
     Extension, Router,
+    body::{Body, Bytes},
     extract::{Path, Request, State, rejection::PathRejection},
-    http::StatusCode,
+    http::{HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{get, post},
 };
 use serde::Deserialize;
 use std::sync::Arc;
-use tokio::sync::oneshot;
+use tokio::sync::{OwnedSemaphorePermit, oneshot};
 
 const MAX_BODY: usize = 4096;
+const PREVIEW_POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; sandbox allow-same-origin allow-modals";
+const FILE_POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; sandbox";
 
 impl From<printer::Error> for ApiError {
     fn from(error: printer::Error) -> Self {
         match error {
             printer::Error::Access(error) => error.into(),
             printer::Error::Missing => Self::Missing,
-            printer::Error::Busy => Self::Conflict,
+            printer::Error::Busy => Self::PrinterBusy,
+            printer::Error::Stale => Self::StaleJob,
             printer::Error::Unavailable => Self::Unavailable,
         }
     }
@@ -31,6 +36,9 @@ pub(super) fn routes(api: Api) -> Router {
     Router::new()
         .route("/printers", get(list).post(start))
         .route("/printers/{handle}", get(snapshot).delete(disconnect))
+        .route("/printers/{handle}/jobs/{job}/preview", get(preview))
+        .route("/printers/{handle}/jobs/{job}/file", get(file))
+        .route("/printers/{handle}/jobs/{job}/decision", post(decide))
         .with_state(api)
 }
 
@@ -82,6 +90,11 @@ fn find(
 ) -> Result<(Principal, Arc<printer::Entry>), ApiError> {
     let actor = access.require()?;
     let Path(handle) = handle.map_err(|_| ApiError::Missing)?;
+    let entry = find_entry(api, &actor, &handle)?;
+    Ok((actor, entry))
+}
+
+fn find_entry(api: &Api, actor: &Principal, handle: &str) -> Result<Arc<printer::Entry>, ApiError> {
     if handle.len() != 32
         || !handle
             .bytes()
@@ -89,10 +102,101 @@ fn find(
     {
         return Err(ApiError::Missing);
     }
-    Ok((
-        actor.clone(),
-        api.printers.find(&api.authority, &actor, &handle)?,
-    ))
+    Ok(api.printers.find(&api.authority, actor, handle)?)
+}
+
+type Job = Result<Path<(String, u64)>, PathRejection>;
+
+fn find_job(
+    api: &Api,
+    access: Access,
+    job: Job,
+) -> Result<(Principal, Arc<printer::Entry>, u64), ApiError> {
+    let actor = access.require()?;
+    let Path((handle, job)) = job.map_err(|_| ApiError::Missing)?;
+    let entry = find_entry(api, &actor, &handle)?;
+    Ok((actor, entry, job))
+}
+
+async fn preview(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    job: Job,
+) -> Result<Response, ApiError> {
+    report(&api, access, job, true)
+}
+
+async fn file(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    job: Job,
+) -> Result<Response, ApiError> {
+    report(&api, access, job, false)
+}
+
+fn report(api: &Api, access: Access, job: Job, preview: bool) -> Result<Response, ApiError> {
+    let (actor, entry, job) = find_job(api, access, job)?;
+    let permit = api.printers.reserve_body()?;
+    Ok(entry.publish_report(job, |format, bytes| {
+        let reply = document(format, bytes, permit, job, preview)?;
+        Ok(api.publish_for(&actor, &[entry.creator()], reply))
+    })?)
+}
+
+fn document(
+    format: printer::Format,
+    bytes: Bytes,
+    permit: OwnedSemaphorePermit,
+    job: u64,
+    preview: bool,
+) -> Result<Response, printer::Error> {
+    let (media, extension) = match format {
+        printer::Format::Scs => ("text/html; charset=utf-8", "html"),
+        printer::Format::HostTransformed if !preview => ("application/octet-stream", "prn"),
+        printer::Format::HostTransformed => return Err(printer::Error::Missing),
+    };
+    let mut reply = Response::new(Body::from(leased_bytes(bytes, permit)));
+    let headers = reply.headers_mut();
+    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(media));
+    headers.insert(
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("no-referrer"),
+    );
+    headers.insert(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static(if preview { PREVIEW_POLICY } else { FILE_POLICY }),
+    );
+    let disposition = if preview {
+        HeaderValue::from_static("inline")
+    } else {
+        HeaderValue::from_str(&format!(
+            "attachment; filename=\"ts5250-report-{job}.{extension}\""
+        ))
+        .map_err(|_| printer::Error::Unavailable)?
+    };
+    headers.insert(header::CONTENT_DISPOSITION, disposition);
+    Ok(reply)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Decision {
+    decision: printer::Choice,
+}
+
+async fn decide(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    job: Job,
+    request: Request,
+) -> Result<Response, ApiError> {
+    let (actor, entry, job) = find_job(&api, access, job)?;
+    let Decision { decision } = decode_with_limit(request, MAX_BODY).await?;
+    let pending = entry.enqueue(&api.authority, actor.clone(), job, decision)?;
+    let receipt = pending.await.map_err(|_| ApiError::Unavailable)?;
+    Ok(entry.publish_receipt(|| {
+        api.publish_for(&actor, &[entry.creator()], json(StatusCode::OK, receipt))
+    })?)
 }
 
 async fn snapshot(
@@ -127,4 +231,36 @@ async fn disconnect(
         _ => ApiError::Unavailable.into_response(),
     };
     Ok(api.publish_for(&actor, &[proof], reply))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn report_body_reservations_survive_response_destruction_and_frame_clones() {
+        let registry = printer::Registry::default();
+        let mut frames = Vec::new();
+        for job in 1..=8 {
+            let document = document(
+                printer::Format::HostTransformed,
+                Bytes::from_static(b"fixture"),
+                registry.reserve_body().unwrap(),
+                job,
+                false,
+            )
+            .unwrap();
+            frames.push(
+                axum::body::to_bytes(document.into_body(), 16)
+                    .await
+                    .unwrap(),
+            );
+        }
+        let frame = frames.pop().unwrap();
+        let shared = frame.clone();
+        drop(frame);
+        assert!(matches!(registry.reserve_body(), Err(printer::Error::Busy)));
+        drop(shared);
+        assert!(registry.reserve_body().is_ok());
+    }
 }

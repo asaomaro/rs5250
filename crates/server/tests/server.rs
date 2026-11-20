@@ -2716,6 +2716,7 @@ fn printer_retention_publishes_the_eviction_boundary_and_clears_protected_jobs_o
 
 #[test]
 fn printer_scope_and_logout_fence_one_grant_and_allow_a_separate_grant_of_its_owner() {
+    use ts5250_tn5250::printer::core::PrinterReply;
     let (_web, _data, server) = accounts_server();
     let login = sign_in(&server, "root-admin", ACCOUNT_PASSWORD);
     let admin = [("Cookie", wire_cookie(&login))];
@@ -2764,6 +2765,31 @@ fn printer_scope_and_logout_fence_one_grant_and_allow_a_separate_grant_of_its_ow
         view["state"] == "ready"
     });
 
+    printer_host_record(&mut first_peer, 1, 0, &[0xc1]);
+    assert_eq!(
+        terminal_host_reply(&mut first_peer),
+        PrinterReply::NoError.record()
+    );
+    printer_host_record(&mut first_peer, 1, 8, &[]);
+    assert_eq!(
+        terminal_host_reply(&mut first_peer),
+        PrinterReply::NoError.record()
+    );
+    saved_display(&server, &owner, &first, |view| {
+        view["jobs"][0]["available"] == true
+    });
+    let artifact = format!("{first}/jobs/1/preview");
+    for proof in [&owner, &alternate, &admin] {
+        assert_eq!(
+            account_request(&server, "GET", &artifact, false, proof, None).status,
+            200
+        );
+    }
+    assert_eq!(
+        account_request(&server, "GET", &artifact, false, &visitor, None).status,
+        403
+    );
+
     assert_eq!(read_settings(&server, "/api/printers", &visitor), json!([]));
     assert_eq!(
         read_settings(&server, "/api/printers", &admin)
@@ -2799,6 +2825,10 @@ fn printer_scope_and_logout_fence_one_grant_and_allow_a_separate_grant_of_its_ow
     );
     assert_eq!(logged_out.status, 204);
     peer_closed(&mut first_peer);
+    assert!(matches!(
+        account_request(&server, "GET", &artifact, false, &admin, None).status,
+        401 | 404
+    ));
     assert!(matches!(
         account_request(&server, "GET", &first, false, &admin, None).status,
         401 | 404
@@ -2914,6 +2944,234 @@ fn unclaimed_printer_failures_do_not_evict_a_claimed_terminal_summary() {
         read_settings(&server, failed.last().unwrap(), &[])["state"],
         "failed"
     );
+}
+
+#[test]
+fn printer_jobs_expose_sandboxed_scs_and_gate_each_confirmation_to_one_eoj() {
+    use ts5250_tn5250::printer::core::PrinterReply;
+    let web = dist();
+    let data = tempfile::tempdir().unwrap();
+    let server = RunningServer::start(&ServerOptions {
+        web_root: web.path().into(),
+        port: 0,
+        state_dir: Some(data.path().join("state")),
+    })
+    .unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let mut settings = settings_fixture("plaintext");
+    settings["systems"][0]["endpoint"]["port"] = json!(listener.local_addr().unwrap().port());
+    settings["sessions"][1]["ccsid"] = json!(939);
+    settings["sessions"][1]["printer_options"] = json!({"output_mode":"confirm"});
+    let version = read_settings(&server, "/api/settings", &[])["version"].clone();
+    account_json(
+        &save_settings(&server, "/api/settings", &[], &version, settings),
+        200,
+    );
+    let printer = printer_path(&start_saved_printer(&server, &[], "printer"));
+    let mut host = terminal_peer(&listener);
+    configured_printer(&mut host);
+    saved_display(&server, &[], &printer, |view| view["state"] == "ready");
+    let accepted = PrinterReply::NoError.record();
+    for (id, action) in [(1, "written"), (2, "cancel")] {
+        // CCSID 939 mixed-SBCS/DBCS prints '<一' on page 1 and B on page 2.
+        printer_host_record(&mut host, 1, 0, &[0x4c, 0x0e, 0x45, 0x41, 0x0f, 0x0c, 0xc2]);
+        assert_eq!(terminal_host_reply(&mut host), accepted);
+        printer_host_record(&mut host, 1, 8, &[]);
+        let ready = saved_display(&server, &[], &printer, |view| {
+            view["jobs"]
+                .as_array()
+                .unwrap()
+                .last()
+                .is_some_and(|job| job["id"] == id)
+        });
+        let job = ready["jobs"].as_array().unwrap().last().unwrap();
+        assert_eq!(job["judgment"], "awaiting");
+        assert_eq!(job["pages"], 2);
+        let root = format!("{printer}/jobs/{id}");
+        let preview = request(&server, "GET", &format!("{root}/preview"));
+        assert_eq!(preview.status, 200);
+        assert_eq!(preview.headers["content-type"], "text/html; charset=utf-8");
+        assert_eq!(preview.headers["cache-control"], "no-store");
+        assert_eq!(preview.headers["x-content-type-options"], "nosniff");
+        assert_eq!(preview.headers["referrer-policy"], "no-referrer");
+        assert_eq!(preview.headers["content-disposition"], "inline");
+        assert_eq!(
+            preview.headers["content-security-policy"],
+            "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; sandbox allow-same-origin allow-modals"
+        );
+        let html = std::str::from_utf8(&preview.body).unwrap();
+        assert!(html.contains("一"));
+        assert!(html.contains("&lt;"));
+        assert!(html.contains("id=\"pg1\""));
+        assert!(!html.contains("<script"));
+        let download = request(&server, "GET", &format!("{root}/file"));
+        assert_eq!(download.status, 200);
+        assert_eq!(
+            download.headers["content-disposition"],
+            format!("attachment; filename=\"ts5250-report-{id}.html\"")
+        );
+        assert_eq!(download.body, preview.body);
+
+        if id == 2 {
+            let stale = account_request(
+                &server,
+                "POST",
+                &format!("{printer}/jobs/1/decision"),
+                true,
+                &[],
+                Some(json!({"decision":"written"})),
+            );
+            assert_eq!(account_json(&stale, 409)["code"], "STALE_JOB");
+        }
+        let invalid = account_request(
+            &server,
+            "POST",
+            &format!("{root}/decision"),
+            true,
+            &[],
+            Some(json!({"decision":action,"job":100})),
+        );
+        assert_eq!(invalid.status, 400);
+        host.set_read_timeout(Some(Duration::from_millis(50)))
+            .unwrap();
+        assert!(
+            matches!(host.read(&mut [0]), Err(error) if matches!(error.kind(), std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock))
+        );
+        host.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+
+        let operated = account_request(
+            &server,
+            "POST",
+            &format!("{root}/decision"),
+            true,
+            &[],
+            Some(json!({"decision":action})),
+        );
+        let expected = json!({"job":id,"decision":action,"accepted":true,"delivery":"flushed"});
+        assert_eq!(account_json(&operated, 200), expected);
+        assert_eq!(terminal_host_reply(&mut host), accepted);
+        let current = read_settings(&server, &printer, &[]);
+        assert_eq!(current["last_decision"], expected);
+        assert_eq!(
+            current["jobs"].as_array().unwrap().last().unwrap()["available"],
+            id == 1
+        );
+        if id == 2 {
+            assert_eq!(request(&server, "GET", &format!("{root}/file")).status, 404);
+        }
+    }
+    let duplicate = account_request(
+        &server,
+        "POST",
+        &format!("{printer}/jobs/2/decision"),
+        true,
+        &[],
+        Some(json!({"decision":"cancel"})),
+    );
+    assert_eq!(account_json(&duplicate, 409)["code"], "STALE_JOB");
+    printer_host_record(&mut host, 1, 0, &[0xc3]);
+    assert_eq!(terminal_host_reply(&mut host), accepted);
+    printer_host_record(&mut host, 1, 8, &[]);
+    saved_display(&server, &[], &printer, |view| {
+        view["jobs"]
+            .as_array()
+            .unwrap()
+            .last()
+            .is_some_and(|job| job["id"] == 3)
+    });
+    account_json(
+        &account_request(&server, "DELETE", &printer, true, &[], None),
+        200,
+    );
+    peer_closed(&mut host);
+    let terminal = read_settings(&server, &printer, &[]);
+    assert_eq!(
+        terminal["last_decision"],
+        json!({
+            "job":2, "decision":"cancel", "accepted":true, "delivery":"flushed",
+        })
+    );
+    assert_eq!(
+        terminal["abandoned_decision"],
+        json!({
+            "job":3, "decision":null, "accepted":false, "delivery":"not_sent",
+        })
+    );
+    assert_eq!(
+        request(&server, "GET", &format!("{printer}/jobs/1/preview")).status,
+        404
+    );
+}
+
+#[test]
+fn printer_host_transformed_download_preserves_opaque_bytes_and_has_no_preview() {
+    use ts5250_tn5250::printer::core::PrinterReply;
+    let web = dist();
+    let data = tempfile::tempdir().unwrap();
+    let server = RunningServer::start(&ServerOptions {
+        web_root: web.path().into(),
+        port: 0,
+        state_dir: Some(data.path().join("state")),
+    })
+    .unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let mut settings = settings_fixture("plaintext");
+    settings["systems"][0]["endpoint"]["port"] = json!(listener.local_addr().unwrap().port());
+    settings["sessions"][1]["printer_options"] = json!({"transform_to":"*HP4"});
+    let version = read_settings(&server, "/api/settings", &[])["version"].clone();
+    account_json(
+        &save_settings(&server, "/api/settings", &[], &version, settings),
+        200,
+    );
+    let printer = printer_path(&start_saved_printer(&server, &[], "printer"));
+    let mut host = terminal_peer(&listener);
+    configured_printer(&mut host);
+    saved_display(&server, &[], &printer, |view| view["state"] == "ready");
+    let bytes = [0x1b, 0x25, 0xff, 0, 0xfe, 0x3c, 0x42, 0x3e];
+    printer_host_record(&mut host, 1, 0, &bytes);
+    assert_eq!(
+        terminal_host_reply(&mut host),
+        PrinterReply::NoError.record()
+    );
+    printer_host_record(&mut host, 1, 8, &[]);
+    assert_eq!(
+        terminal_host_reply(&mut host),
+        PrinterReply::NoError.record()
+    );
+    let view = saved_display(&server, &[], &printer, |view| view["jobs"][0]["id"] == 1);
+    assert_eq!(view["jobs"][0]["format"], "host_transformed");
+    assert!(view["jobs"][0]["pages"].is_null());
+    let root = format!("{printer}/jobs/1");
+    assert_eq!(
+        request(&server, "GET", &format!("{root}/preview")).status,
+        404
+    );
+    let download = request(&server, "GET", &format!("{root}/file"));
+    assert_eq!(download.status, 200);
+    assert_eq!(download.headers["content-type"], "application/octet-stream");
+    assert_eq!(
+        download.headers["content-disposition"],
+        "attachment; filename=\"ts5250-report-1.prn\""
+    );
+    assert_eq!(download.body, bytes);
+    let skipped_get = request_with(
+        &server,
+        "GET",
+        &format!("{root}/file"),
+        &[
+            ("Host", &address(&server).to_string()),
+            ("Origin", "http://synthetic.invalid"),
+        ],
+        &[],
+    );
+    assert_eq!(skipped_get.status, 403);
+    account_json(
+        &account_request(&server, "DELETE", &printer, true, &[], None),
+        200,
+    );
+    peer_closed(&mut host);
 }
 
 #[test]

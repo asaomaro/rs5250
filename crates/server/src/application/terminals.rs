@@ -1,5 +1,6 @@
 use super::{
-    Api, ApiError, EFFECT_WAIT, RETIRE_WAIT, access::Access, decode_with_limit, json, settings,
+    Api, ApiError, EFFECT_WAIT, RETIRE_WAIT, access::Access, decode_with_limit, json, leased_bytes,
+    settings,
 };
 use crate::{
     authority::Principal,
@@ -11,7 +12,7 @@ use crate::{
 };
 use axum::{
     Extension, Router,
-    body::{Body, Bytes, to_bytes},
+    body::{Body, to_bytes},
     extract::{Path, Request, State, rejection::PathRejection},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
@@ -211,17 +212,6 @@ fn publish_entry(
         .unwrap_or_else(|error| api.publish_for(actor, &[entry.creator()], error.into_response()))
 }
 
-struct LeasedBody {
-    bytes: Bytes,
-    _permit: OwnedSemaphorePermit,
-}
-
-impl AsRef<[u8]> for LeasedBody {
-    fn as_ref(&self) -> &[u8] {
-        &self.bytes
-    }
-}
-
 async fn hold_body(reply: Response, permit: OwnedSemaphorePermit) -> Response {
     let (parts, body) = reply.into_parts();
     let Ok(bytes) = to_bytes(body, MAX_SAVED_REPLY).await else {
@@ -230,11 +220,7 @@ async fn hold_body(reply: Response, permit: OwnedSemaphorePermit) -> Response {
     if bytes.is_empty() {
         return Response::from_parts(parts, Body::empty());
     }
-    // The permit follows the emitted frame, including clones retained by HTTP I/O.
-    let frame = Bytes::from_owner(LeasedBody {
-        bytes,
-        _permit: permit,
-    });
+    let frame = leased_bytes(bytes, permit);
     Response::from_parts(parts, Body::from(frame))
 }
 

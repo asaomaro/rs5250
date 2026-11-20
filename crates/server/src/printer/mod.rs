@@ -1,4 +1,5 @@
 //! The application owns printer leases and report retention independently of display terminals.
+mod decision;
 mod report;
 
 use crate::{
@@ -6,6 +7,9 @@ use crate::{
     settings::{Actor, Label},
     terminal::random_handle,
 };
+use axum::body::Bytes;
+pub(crate) use decision::{Choice, Receipt};
+pub(crate) use report::Format;
 use report::{Report, ReportSummary};
 use serde::Serialize;
 use std::{
@@ -14,13 +18,14 @@ use std::{
     time::Duration,
 };
 use tokio::{
-    sync::{Semaphore, watch},
+    sync::{OwnedSemaphorePermit, Semaphore, mpsc, watch},
     time::{self, Instant},
 };
 use ts5250_tn5250::{
     printer::{
         client::{
-            PrinterEnd, PrinterOutputPolicy, PrinterSession, PrinterSessionError, PrinterState,
+            PrinterEnd, PrinterJob, PrinterOutputPolicy, PrinterSession, PrinterSessionError,
+            PrinterState,
         },
         connection::{PrinterConnectionError, PrinterOptions},
     },
@@ -33,12 +38,14 @@ const ACQUISITION_WAIT: Duration = Duration::from_secs(10);
 const SUMMARY_AGE: Duration = Duration::from_secs(60);
 const REPORT_COUNT: usize = 4;
 const REPORT_BYTES: usize = 8 * 1024 * 1024;
+const BODY_SLOTS: usize = 8;
 
 pub(crate) type Plan = (TransportConfig, PrinterOptions, PrinterOutputPolicy);
 
 pub(crate) struct Registry {
     book: Mutex<Book>,
     rendering: Arc<Semaphore>,
+    bodies: Arc<Semaphore>,
 }
 
 impl Default for Registry {
@@ -46,6 +53,7 @@ impl Default for Registry {
         Self {
             book: Mutex::default(),
             rendering: Arc::new(Semaphore::new(2)),
+            bodies: Arc::new(Semaphore::new(BODY_SLOTS)),
         }
     }
 }
@@ -66,6 +74,7 @@ pub(crate) struct Entry {
     finished: watch::Sender<bool>,
     claimed: watch::Sender<bool>,
     claim_deadline: Instant,
+    decisions: mpsc::Sender<decision::Request>,
 }
 
 struct State {
@@ -73,11 +82,15 @@ struct State {
     error: Option<&'static str>,
     hidden: bool,
     closing: bool,
+    busy: Option<GrantId>,
     finished_at: Option<Instant>,
     reports: VecDeque<Report>,
     bytes: usize,
     evicted: u64,
     last_evicted: Option<u64>,
+    held_job: Option<u64>,
+    last_decision: Option<Receipt>,
+    abandoned_decision: Option<Receipt>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Serialize)]
@@ -101,6 +114,8 @@ pub(crate) struct Summary {
     jobs: Vec<ReportSummary>,
     evicted_jobs: u64,
     last_evicted_job: Option<u64>,
+    last_decision: Option<Receipt>,
+    abandoned_decision: Option<Receipt>,
 }
 
 #[derive(Debug)]
@@ -108,6 +123,7 @@ pub(crate) enum Error {
     Access(AccessError),
     Missing,
     Busy,
+    Stale,
     Unavailable,
 }
 
@@ -118,6 +134,13 @@ impl From<AccessError> for Error {
 }
 
 impl Registry {
+    pub(crate) fn reserve_body(&self) -> Result<OwnedSemaphorePermit, Error> {
+        self.bodies
+            .clone()
+            .try_acquire_owned()
+            .map_err(|_| Error::Busy)
+    }
+
     pub(crate) fn start(
         self: &Arc<Self>,
         authority: Authority,
@@ -144,6 +167,7 @@ impl Registry {
             return Err(Error::Busy);
         }
         let startup = authority.admit(&creator, None)?;
+        let (decisions, incoming) = mpsc::channel(1);
         let entry = Arc::new(Entry {
             handle: handle.clone(),
             label,
@@ -154,22 +178,29 @@ impl Registry {
                 error: None,
                 hidden: false,
                 closing: false,
+                busy: None,
                 finished_at: None,
                 reports: VecDeque::new(),
                 bytes: 0,
                 evicted: 0,
                 last_evicted: None,
+                held_job: None,
+                last_decision: None,
+                abandoned_decision: None,
             }),
             stop: watch::channel(false).0,
             finished: watch::channel(false).0,
             claimed: watch::channel(false).0,
             claim_deadline: Instant::now() + ACQUISITION_WAIT,
+            decisions,
         });
         book.entries.insert(handle, entry.clone());
         let worker = entry.clone();
         let rendering = self.rendering.clone();
         tokio::spawn(async move {
-            worker.run(authority, plan, startup, rendering).await;
+            worker
+                .run(authority, plan, startup, rendering, incoming)
+                .await;
         });
         Ok(entry)
     }
@@ -230,6 +261,17 @@ impl Registry {
             }
         }
         book.prune();
+    }
+
+    pub(crate) fn force_effects(&self, grants: &[GrantId]) {
+        let Ok(book) = self.book.lock() else { return };
+        for entry in book.entries.values() {
+            if let Ok(mut current) = entry.state.lock()
+                && current.busy.is_some_and(|actor| grants.contains(&actor))
+            {
+                entry.begin_close(&mut current, false);
+            }
+        }
     }
 
     pub(crate) async fn shutdown(&self) {
@@ -344,6 +386,32 @@ impl Entry {
         Ok(proof)
     }
 
+    pub(crate) fn publish_report<T>(
+        &self,
+        job: u64,
+        publish: impl FnOnce(Format, Bytes) -> Result<T, Error>,
+    ) -> Result<T, Error> {
+        let current = self.state.lock().map_err(|_| Error::Unavailable)?;
+        if current.closing || current.hidden || !*self.claimed.borrow() {
+            return Err(Error::Missing);
+        }
+        let report = current
+            .reports
+            .iter()
+            .find(|report| report.summary.id == job)
+            .ok_or(Error::Missing)?;
+        let bytes = report.artifact.clone().ok_or(Error::Missing)?;
+        publish(report.summary.format, bytes)
+    }
+
+    pub(crate) fn publish_receipt<T>(&self, publish: impl FnOnce() -> T) -> Result<T, Error> {
+        let current = self.state.lock().map_err(|_| Error::Unavailable)?;
+        if current.hidden {
+            return Err(Error::Missing);
+        }
+        Ok(publish())
+    }
+
     pub(crate) async fn wait_closed(&self) {
         let _ = self
             .finished
@@ -365,6 +433,8 @@ impl Entry {
                 .collect(),
             evicted_jobs: current.evicted,
             last_evicted_job: current.last_evicted,
+            last_decision: current.last_decision,
+            abandoned_decision: current.abandoned_decision,
         }
     }
 
@@ -397,11 +467,12 @@ impl Entry {
     }
 
     async fn run(
-        &self,
+        self: &Arc<Self>,
         authority: Authority,
         (transport, options, policy): Plan,
         startup: OperationPermit,
         rendering: Arc<Semaphore>,
+        mut incoming: mpsc::Receiver<decision::Request>,
     ) {
         let mut stopping = self.stop.subscribe();
         let connected = tokio::select! {
@@ -418,7 +489,9 @@ impl Entry {
         drop(startup);
         let end = match connected {
             Some(Ok(mut session)) => {
-                let end = self.read_reports(&mut session, rendering).await;
+                let end = self
+                    .read_reports(&authority, &mut session, rendering, &mut incoming)
+                    .await;
                 self.signal_stop(false);
                 session.close().await;
                 end
@@ -427,13 +500,23 @@ impl Entry {
             None => None,
         };
         self.finish(end);
+        incoming.close();
+        while let Ok(pending) = incoming.try_recv() {
+            pending.reject();
+        }
     }
 
     async fn read_reports(
-        &self,
+        self: &Arc<Self>,
+        authority: &Authority,
         session: &mut PrinterSession,
         rendering: Arc<Semaphore>,
+        incoming: &mut mpsc::Receiver<decision::Request>,
     ) -> Option<&'static str> {
+        enum Activity {
+            Decide(decision::Request),
+            Report(PrinterJob),
+        }
         let mut stopping = self.stop.subscribe();
         let mut updates = session.subscribe();
         loop {
@@ -454,8 +537,11 @@ impl Entry {
                     return None;
                 }
                 current.phase = phase;
+                if let PrinterState::WaitingForOutput(job) = native {
+                    current.held_job = Some(job.get());
+                }
             }
-            let job = tokio::select! {
+            let activity = tokio::select! {
                 biased;
                 _ = stopping.wait_for(|stop| *stop) => return None,
                 _ = self.expire_unclaimed(), if !*self.claimed.borrow() => return None,
@@ -465,9 +551,22 @@ impl Entry {
                     }
                     continue;
                 },
-                job = session.next_job() => job,
+                request = incoming.recv() => match request {
+                    Some(request) => Activity::Decide(request),
+                    None => return None,
+                },
+                job = session.next_job() => match job {
+                    Some(job) => Activity::Report(job),
+                    None => continue,
+                },
             };
-            let Some(job) = job else { continue };
+            let job = match activity {
+                Activity::Report(job) => job,
+                Activity::Decide(request) => {
+                    self.decide(authority, session, request).await;
+                    continue;
+                }
+            };
             let report = tokio::select! {
                 biased;
                 _ = stopping.wait_for(|stop| *stop) => return None,
@@ -495,6 +594,10 @@ impl Entry {
                 Phase::Closed
             };
             current.error = error;
+            current.busy = None;
+            if let Some(held) = current.held_job.take() {
+                current.abandoned_decision = Some(Receipt::unsent(held));
+            }
             current.closing = true;
             current.reports.clear();
             current.bytes = 0;
@@ -516,6 +619,9 @@ impl State {
             self.last_evicted = Some(old.summary.id);
         }
         self.bytes += size;
+        if report.token.is_some() {
+            self.held_job = Some(report.summary.id);
+        }
         self.reports.push_back(report);
     }
 }

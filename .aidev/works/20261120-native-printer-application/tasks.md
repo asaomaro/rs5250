@@ -26,7 +26,7 @@
       対象: `crates/server/src/application/{mod,printers}.rs` の `Api::drain` とプリンタールート（新規）、`crates/server/src/printer` の所有者・台帳（新規） / 根拠: research A1、A2、A6
       依存: T1, T2
       AC: AC1, AC2, AC3, AC4
-- [ ] T4: SCSの本文、HPTの添付と出力判断のHTTPを接続する。レンダリング・本文枠、引渡し、ジョブ境界、拒否と送達結果を固定対向で照合する。
+- [x] T4: SCSの本文、HPTの添付と出力判断のHTTPを接続する。レンダリング・本文枠、引渡し、ジョブ境界、拒否と送達結果を固定対向で照合する。
       対象: `crates/server/src/{application/printers.rs,printer}` の要約、ジョブと本文処理（新規）、`crates/scs/src/spool_html.rs` の `render_spool_html_with_limits` / 根拠: research A1、A2、A4
       依存: T3
       AC: AC2, AC3, AC4
@@ -44,3 +44,5 @@ T1の検証はLinux 664件、Windows 664件合格、Linux Clippy合格。許可�
 T2の検証はLinux 79件、Windows 77件合格、Linux Clippy合格。保存設定の版、入力の形と保存先、型別オプション、ネイティブ装置名、TLS信頼の有無、受信・確認モードの上限を確認した。
 
 T3の検証はLinux 84件、Windows 82件合格、Linux Clippy合格。固定対向で6件連続の帳票、CLEAR、保持境界、接続枠と補充、取得期限、資格情報ごとの停止を照合した。ログイン時の退役漏れと保持枠の混在は意図的な変更で回帰試験を失敗させて検出した。
+
+T4の検証はLinux 87件、Windows 85件合格、Linux Clippy合格。日本語と複数ページ、HTMLの隔離・エスケープ、HPT全バイト、認可、本文枠の寿命、判断の重複・切断・送達を固定対向とHTTPで照合した。

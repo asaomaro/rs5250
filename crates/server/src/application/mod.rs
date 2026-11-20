@@ -18,7 +18,7 @@ use crate::{
 };
 use axum::{
     Json, Router,
-    body::to_bytes,
+    body::{Bytes, to_bytes},
     extract::Request,
     http::{HeaderValue, StatusCode, header},
     middleware,
@@ -26,7 +26,7 @@ use axum::{
 };
 use serde::{Serialize, de::DeserializeOwned};
 use std::{net::SocketAddr, sync::Arc, time::Duration};
-use tokio::sync::oneshot;
+use tokio::sync::{OwnedSemaphorePermit, oneshot};
 
 const MAX_ACCOUNT_BODY: usize = 8192;
 const EFFECT_WAIT: Duration = Duration::from_secs(5);
@@ -111,6 +111,7 @@ impl Api {
         match wait(first).await {
             Err(Error::Busy) => {
                 self.terminals.force_effects(ids);
+                self.printers.force_effects(ids);
                 wait(first + RETIRE_WAIT).await
             }
             result => result,
@@ -175,6 +176,8 @@ pub(super) enum ApiError {
     Forbidden,
     Missing,
     Conflict,
+    PrinterBusy,
+    StaleJob,
     Capacity,
     Unavailable,
     Large,
@@ -240,6 +243,16 @@ impl IntoResponse for ApiError {
                 "CONFLICT",
                 "現在の設定では変更できません",
             ),
+            Self::PrinterBusy => (
+                StatusCode::CONFLICT,
+                "PRINTER_BUSY",
+                "プリンターは現在使用中です",
+            ),
+            Self::StaleJob => (
+                StatusCode::CONFLICT,
+                "STALE_JOB",
+                "この帳票は出力判断を受け付けていません",
+            ),
             Self::Capacity => (
                 StatusCode::TOO_MANY_REQUESTS,
                 "CAPACITY",
@@ -262,6 +275,25 @@ impl IntoResponse for ApiError {
 
 fn json(status: StatusCode, value: impl Serialize) -> Response {
     (status, Json(value)).into_response()
+}
+
+struct LeasedBody {
+    bytes: Bytes,
+    _permit: OwnedSemaphorePermit,
+}
+
+impl AsRef<[u8]> for LeasedBody {
+    fn as_ref(&self) -> &[u8] {
+        &self.bytes
+    }
+}
+
+fn leased_bytes(bytes: Bytes, permit: OwnedSemaphorePermit) -> Bytes {
+    // Ownership of the response frame follows all references retained by HTTP I/O.
+    Bytes::from_owner(LeasedBody {
+        bytes,
+        _permit: permit,
+    })
 }
 
 fn commit_label(status: CommitStatus) -> &'static str {
