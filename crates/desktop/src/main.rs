@@ -126,6 +126,38 @@ const DOM_PROBE: &str = r#"(() => {
       document.title='TS5250_PROBE:'+JSON.stringify({event:'printer-ui',...current,origin:location.origin});
     },50);
   };
+  const observeAssociation=() => {
+    let previous='';
+    let printerWasOpen=false;
+    setInterval(() => {
+      const button=document.getElementById('terminal-associated-printer');
+      const terminal=document.getElementById('terminal-view');
+      const printer=document.getElementById('printer-view');
+      if(!button || !terminal || !printer) return;
+      // The printer observer already reports focus and preview while its pane is open.
+      if(!printer.hidden) {
+        if(document.getElementById('terminal-return-from-printer').hidden) return;
+        printerWasOpen=true;
+        previous='';
+        return;
+      }
+      if(terminal.hidden && !printerWasOpen) return;
+      const current={
+        available:!button.hidden && !button.disabled,
+        terminal:!terminal.hidden && terminal.getBoundingClientRect().height>0,
+        printer:!printer.hidden && printer.getBoundingClientRect().height>0,
+        focused:document.activeElement?.id==='terminal-input',
+        cleared:!printer.querySelector('iframe') &&
+          !document.getElementById('printer-download').hasAttribute('href') &&
+          document.getElementById('terminal-return-from-printer').hidden,
+        signedOut:document.getElementById('foundation').dataset.role==='guest',
+      };
+      const signature=JSON.stringify(current);
+      if(previous===signature) return;
+      previous=signature;
+      document.title='TS5250_PROBE:'+JSON.stringify({event:'association-ui',...current,origin:location.origin});
+    },50);
+  };
   const probe=async () => {
     const root=document.getElementById('foundation');
     const status=document.getElementById('foundation-status');
@@ -148,6 +180,7 @@ const DOM_PROBE: &str = r#"(() => {
         if(root.dataset.access==='accounts') observeAccess();
         observeSize();
         observePrinter();
+        observeAssociation();
         return;
       } catch {} finally {clearTimeout(timeout);}
     }
@@ -372,6 +405,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                                     println!("{}",serde_json::json!({"event":"printer-ui","focused":focused,
                                         "visible":value["visible"],"jobs":value["jobs"],"preview":value["preview"],
                                         "canPrint":value["canPrint"],"confirming":value["confirming"],"sent":value["sent"]}));
+                                } else if event==Some("association-ui")
+                                    && ["available","terminal","printer","focused","cleared","signedOut"].into_iter().all(|key| value[key].is_boolean())
+                                    && expected.as_ref().is_some_and(|url| value["origin"]==url.origin().ascii_serialization()) {
+                                    println!("{}",serde_json::json!({"event":"association-ui","available":value["available"],
+                                        "terminal":value["terminal"],"printer":value["printer"],
+                                        "focused":value["focused"],"cleared":value["cleared"],"signedOut":value["signedOut"]}));
                                 } else if matches!(event,Some("status-visible"|"webview-timeout")) {
                                     println!("{}",serde_json::json!({"event":event.unwrap()}));
                                 }

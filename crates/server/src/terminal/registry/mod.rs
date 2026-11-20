@@ -66,10 +66,26 @@ pub(crate) struct RegisteredTerminal {
 
 struct EntryState {
     phase: Phase,
+    association: PrinterAssociation,
     published: Option<(NativeVersion, u64)>,
     closing: bool,
     busy: Option<GrantId>,
     finished_at: Option<Instant>,
+}
+
+enum PrinterAssociation {
+    None,
+    Device,
+    Starting,
+    Linked(Weak<crate::printer::Entry>),
+}
+
+pub(crate) enum AssociationView {
+    None,
+    Device,
+    Connecting,
+    Unavailable,
+    Linked(Arc<crate::printer::Entry>),
 }
 
 enum Phase {
@@ -188,6 +204,13 @@ impl Registry {
             return Err(Error::Busy.into());
         }
         let startup = authority.admit(&creator, None)?;
+        let association = match &plan {
+            ConnectPlan::Tn5250(plan) if plan.2.is_some() => PrinterAssociation::Starting,
+            ConnectPlan::Tn5250(plan) if plan.1.associated_printer.is_some() => {
+                PrinterAssociation::Device
+            }
+            _ => PrinterAssociation::None,
+        };
         let (input, incoming) = mpsc::channel(1);
         let (stop, stopping) = watch::channel(false);
         let (claimed, acquiring) = watch::channel(false);
@@ -199,6 +222,7 @@ impl Registry {
             creator,
             state: Mutex::new(EntryState {
                 phase: Phase::Connecting,
+                association,
                 published: None,
                 closing: false,
                 busy: None,
@@ -452,6 +476,39 @@ impl RegisteredTerminal {
             return Err(Error::Missing);
         }
         Ok(handoff())
+    }
+
+    /// Hold the display through handoff so an associated handle cannot escape a closing display.
+    pub(crate) fn publish_association<T>(
+        &self,
+        handoff: impl FnOnce(AssociationView) -> T,
+    ) -> Result<T, Error> {
+        let state = self.state.lock().expect("registered terminal");
+        if state.closing || !*self.claimed.borrow() {
+            return Err(Error::Missing);
+        }
+        let view = match &state.association {
+            PrinterAssociation::None => AssociationView::None,
+            PrinterAssociation::Device => AssociationView::Device,
+            PrinterAssociation::Starting if state.finished_at.is_none() => {
+                AssociationView::Connecting
+            }
+            PrinterAssociation::Starting => AssociationView::Unavailable,
+            PrinterAssociation::Linked(printer) => match &state.phase {
+                Phase::Live(updates)
+                    if matches!(
+                        updates.latest(),
+                        ts5250_tn5250::session::client::SessionState::Live { .. }
+                    ) =>
+                {
+                    printer
+                        .upgrade()
+                        .map_or(AssociationView::Unavailable, AssociationView::Linked)
+                }
+                _ => AssociationView::Unavailable,
+            },
+        };
+        Ok(handoff(view))
     }
 
     /// A first authorized view proves the caller received the newly issued handle.

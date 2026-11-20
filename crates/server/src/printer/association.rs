@@ -63,6 +63,9 @@ impl Registry {
 }
 
 impl AssociatedUse {
+    pub(crate) fn weak_entry(&self) -> std::sync::Weak<Entry> {
+        self.entry.as_ref().map(Arc::downgrade).unwrap_or_default()
+    }
     pub(crate) async fn device(&self) -> Result<AssociatedDeviceName, Error> {
         let entry = self.entry.as_ref().ok_or(Error::Missing)?;
         let mut updates = entry.device.subscribe();
@@ -126,6 +129,23 @@ impl AssociatedUse {
     }
 }
 
+impl Entry {
+    /// Publish only the identity of a live, confirmed printer already owned by the display.
+    pub(crate) fn publish_associated<T>(
+        &self,
+        handoff: impl FnOnce(&str, &crate::settings::Label) -> T,
+    ) -> Option<T> {
+        let state = self.state.lock().ok()?;
+        if state.closing || state.hidden || !*self.claimed.borrow() || !self.native_ready() {
+            return None;
+        }
+        Some(handoff(self.handle(), &self.label))
+    }
+
+    fn native_ready(&self) -> bool {
+        matches!(*self.device.borrow(), DeviceState::Ready { ref native, .. } if native_live(native))
+    }
+}
 fn native_live(native: &PrinterUpdates) -> bool {
     !matches!(native.latest(), PrinterState::Closed(_))
 }

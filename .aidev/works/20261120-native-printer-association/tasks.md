@@ -26,7 +26,7 @@
       対象: `crates/server/src/printer/mod.rs::{Registry,Entry}`、`crates/server/src/terminal/registry/{mod,runner}.rs` の開設と終了 / 根拠: research A3、A5
       依存: T2
       AC: AC2, AC3
-- [ ] T4: 許可された関連先をHTTPから公開し、WebViewで表示を保ったまま帳票を開けるようにする。表示キー、フォーカス復帰、本文・ハンドルの失効を検証する。
+- [x] T4: 許可された関連先をHTTPから公開し、WebViewで表示を保ったまま帳票を開けるようにする。表示キー、フォーカス復帰、本文・ハンドルの失効を検証する。
       対象: `crates/server/src/application/{terminals,printers}.rs`、`web/assets/{terminal,printer}.js`、`web/index.html` / 根拠: research A4
       依存: T3
       AC: AC3, AC4
@@ -40,3 +40,5 @@ T1はLinuxとWindows各665件合格。実TCPのNEW-ENVIRONで装置名付き、�
 T2はLinux 90件、Windows 88件合格。設定CAS、範囲・種別・ホスト境界、同じホストの独立TLS設定と信頼がない場合の拒否、直接指定の実ワイヤを確認した。Linux Clippy合格。
 
 T3はサーバーとTN5250を合わせてLinux 762件、Windows 760件合格。Linux Clippy合格。装置名確定とワイヤ申告の順序、共有中の切断、独立接続の保持、設定版・Grantの分離、枠と回線の返却を固定対向で確認した。独立点検の4件は修正と回帰試験を実施し、内容を `review.md` に記録した。
+
+T4はサーバー回帰試験Linux 97件、Windows 95件とLinux Clippyが合格。両OSの実WebViewをNode.jsなしで各2回起動し、プレビュー、端末の入力フォーカス復帰、Enterの実ワイヤ、プレビュー表示中のログアウトによる本文・取得先の消去と2本の回線解放を確認した。Windowsでは実際の入力HTTP応答を保留する回帰も合格した。

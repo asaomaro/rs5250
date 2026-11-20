@@ -70,6 +70,7 @@
     <section id="terminal-view" aria-label="端末画面" hidden>
       <div class="terminal-toolbar">
         <button id="terminal-focus" type="button">端末にフォーカス</button>
+        <button id="terminal-associated-printer" type="button" hidden>関連帳票</button>
         <button id="terminal-ack" type="button" hidden>エラー表示を解除</button>
         <output id="terminal-indicators" aria-live="polite"></output>
         <form id="terminal-resize" class="terminal-dimensions" aria-label="VT画面の寸法" hidden>
@@ -94,6 +95,7 @@
     </section>
     <section id="printer-view" aria-label="プリンターの帳票" tabindex="-1" hidden>
       <div class="printer-toolbar">
+        <button id="terminal-return-from-printer" type="button" hidden>端末に戻る</button>
         <label for="printer-jobs">受信した帳票
           <select id="printer-jobs" disabled></select>
         </label>

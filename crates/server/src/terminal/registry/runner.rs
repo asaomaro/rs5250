@@ -1,4 +1,6 @@
-use super::{ExpectedVersion, NativeVersion, Phase, RegisteredTerminal, Registry, native};
+use super::{
+    ExpectedVersion, NativeVersion, Phase, PrinterAssociation, RegisteredTerminal, Registry, native,
+};
 use crate::{
     authority::{Authority, OperationPermit, Principal},
     printer,
@@ -221,8 +223,12 @@ impl Runner {
             _ = printer.lost() => Err(associated_failure()),
             established = opened => {
                 if !established { return Err(Phase::Failed(None)); }
+                // The HTTP handoff takes the same display-to-printer lock order.
+                let mut state = self.entry.state.lock().expect("registered terminal");
+                if state.closing { return Err(Phase::Closed); }
                 if !printer.can_establish_display() { return Err(associated_failure()); }
-                self.publish_live(session);
+                state.association = PrinterAssociation::Linked(printer.weak_entry());
+                state.phase = Phase::Live(session.subscribe());
                 Ok(())
             }
         }

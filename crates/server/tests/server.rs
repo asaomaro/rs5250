@@ -1065,6 +1065,10 @@ fn saved_display_association_validates_scope_name_and_transport_before_publicati
     expect_associated_device(&mut peer, b"PR@_01");
     configured_terminal_peer(&mut peer);
     saved_display(&server, &[], &path, |view| !view["view"].is_null());
+    assert_eq!(
+        read_settings(&server, &format!("{path}/printer"), &[]),
+        json!({"state":"device"})
+    );
     account_json(
         &account_request(&server, "DELETE", &path, true, &[], None),
         200,
@@ -2806,8 +2810,18 @@ fn associated_displays_wait_for_host_name_and_release_one_shared_printer() {
 
     let first = format!("/api/terminals/{}", saved_connect(&server, &[]));
     let mut printer = terminal_peer(&printer_listener);
+    let first_link = format!("{first}/printer");
+    assert_eq!(
+        account_request(&server, "GET", &first_link, false, &[], None).status,
+        404
+    );
     assert_eq!(read_settings(&server, &first, &[])["state"], "connecting");
+    assert_eq!(
+        read_settings(&server, &first_link, &[]),
+        json!({"state":"connecting"})
+    );
     let second = format!("/api/terminals/{}", saved_connect(&server, &[]));
+    let second_link = format!("{second}/printer");
     assert_eq!(read_settings(&server, &second, &[])["state"], "connecting");
     assert_eq!(
         display_listener.accept().unwrap_err().kind(),
@@ -2833,6 +2847,12 @@ fn associated_displays_wait_for_host_name_and_release_one_shared_printer() {
     let printers = printers.as_array().unwrap();
     assert_eq!(printers.len(), 1);
     let path = format!("/api/printers/{}", printers[0]["handle"].as_str().unwrap());
+    let linked = read_settings(&server, &first_link, &[]);
+    assert_eq!(
+        linked,
+        json!({"state":"ready","handle":printers[0]["handle"],"label":"プリンター"})
+    );
+    assert_eq!(read_settings(&server, &second_link, &[]), linked);
     account_json(
         &account_request(&server, "DELETE", &path, true, &[], None),
         409,
@@ -2841,17 +2861,39 @@ fn associated_displays_wait_for_host_name_and_release_one_shared_printer() {
         &account_request(&server, "DELETE", &first, true, &[], None),
         200,
     );
+    assert_eq!(
+        account_request(&server, "GET", &first_link, false, &[], None).status,
+        404
+    );
+    assert_eq!(read_settings(&server, &second_link, &[]), linked);
     assert_eq!(read_settings(&server, &second, &[])["state"], "open");
     printer_host_record(&mut printer, 1, 0, &[0xc1]);
     assert_eq!(
         terminal_host_reply(&mut printer),
         ts5250_tn5250::printer::core::PrinterReply::NoError.record()
     );
+    printer_host_record(&mut printer, 1, 8, &[]);
+    assert_eq!(
+        terminal_host_reply(&mut printer),
+        ts5250_tn5250::printer::core::PrinterReply::NoError.record()
+    );
+    saved_display(&server, &[], &path, |item| {
+        item["jobs"][0]["available"] == true
+    });
+    let preview = format!("{path}/jobs/1/preview");
+    assert_eq!(
+        account_request(&server, "GET", &preview, false, &[], None).status,
+        200
+    );
     account_json(
         &account_request(&server, "DELETE", &second, true, &[], None),
         200,
     );
     peer_closed(&mut printer);
+    assert_eq!(
+        account_request(&server, "GET", &preview, false, &[], None).status,
+        404
+    );
     for display in &mut displays {
         peer_closed(display);
     }
@@ -2873,6 +2915,10 @@ fn associated_display_requires_a_name_and_keeps_manual_printer_ownership() {
     });
     assert_eq!(failed["reason"], "associated_printer");
     assert_eq!(
+        read_settings(&server, &format!("{unnamed}/printer"), &[]),
+        json!({"state":"unavailable"})
+    );
+    assert_eq!(
         display_listener.accept().unwrap_err().kind(),
         std::io::ErrorKind::WouldBlock
     );
@@ -2893,6 +2939,8 @@ fn associated_display_requires_a_name_and_keeps_manual_printer_ownership() {
 
     let next = format!("/api/terminals/{}", saved_connect(&server, &[]));
     let mut display = open_associated_display(&server, &display_listener, &next);
+    let link = format!("{next}/printer");
+    assert_eq!(read_settings(&server, &link, &[])["state"], "ready");
     assert_eq!(
         printer_listener.accept().unwrap_err().kind(),
         std::io::ErrorKind::WouldBlock
@@ -2903,6 +2951,10 @@ fn associated_display_requires_a_name_and_keeps_manual_printer_ownership() {
     );
     peer_closed(&mut printer);
     assert_eq!(read_settings(&server, &next, &[])["state"], "open");
+    assert_eq!(
+        read_settings(&server, &link, &[]),
+        json!({"state":"unavailable"})
+    );
     account_json(
         &account_request(&server, "DELETE", &next, true, &[], None),
         200,
@@ -2996,6 +3048,19 @@ fn associated_printers_share_neither_grants_nor_revisions_and_respect_native_cap
     let first = [("Cookie", wire_cookie(&first_login))];
     let second_login = sign_in(&server, "root-admin", ACCOUNT_PASSWORD);
     let second = [("Cookie", wire_cookie(&second_login))];
+    account_json(
+        &account_request(
+            &server,
+            "POST",
+            "/api/accounts",
+            true,
+            &first,
+            Some(json!({"id":"other-user","role":"user","password":ACCOUNT_PASSWORD})),
+        ),
+        200,
+    );
+    let other_login = sign_in(&server, "other-user", ACCOUNT_PASSWORD);
+    let other = [("Cookie", wire_cookie(&other_login))];
     let display_listener = fixed_listener();
     let printer_listener = fixed_listener();
     let settings = "/api/settings";
@@ -3017,8 +3082,21 @@ fn associated_printers_share_neither_grants_nor_revisions_and_respect_native_cap
         saved_display(&server, principal, &path, |item| !item["view"].is_null());
         (path, display, printer)
     };
-    let (_, mut display_one, mut printer_one) = open(&first);
+    let (display_one_path, mut display_one, mut printer_one) = open(&first);
     let (display_two_path, mut display_two, mut printer_two) = open(&second);
+    let first_link = format!("{display_one_path}/printer");
+    let second_link = format!("{display_two_path}/printer");
+    let first_associated = read_settings(&server, &first_link, &first);
+    let second_associated = read_settings(&server, &second_link, &second);
+    assert_ne!(first_associated["handle"], second_associated["handle"]);
+    assert_eq!(
+        account_request(&server, "GET", &first_link, false, &other, None).status,
+        403
+    );
+    assert_eq!(
+        account_request(&server, "GET", &first_link, false, &[], None).status,
+        401
+    );
     let revision = read_settings(&server, settings, &second)["version"].clone();
     fixture["sessions"][1]["label"] = json!("Next revision");
     account_json(
@@ -3048,9 +3126,17 @@ fn associated_printers_share_neither_grants_nor_revisions_and_respect_native_cap
     assert_eq!(logout.status, 204);
     peer_closed(&mut display_one);
     peer_closed(&mut printer_one);
+    assert!(matches!(
+        account_request(&server, "GET", &first_link, false, &second, None).status,
+        401 | 404
+    ));
     assert_eq!(
         read_settings(&server, &display_two_path, &second)["state"],
         "open"
+    );
+    assert_eq!(
+        read_settings(&server, &second_link, &second),
+        second_associated
     );
     let (replacement, mut display_three, mut printer_three) = open(&second);
     for path in [&display_two_path, &replacement] {

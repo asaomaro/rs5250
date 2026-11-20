@@ -8,7 +8,7 @@ mod screen;
 
 pub(crate) use input::Command as InputCommand;
 pub(crate) use input::{SavedAction, Tn3270Action, VtAction};
-pub(crate) use registry::{RegisteredTerminal, Registry, RegistryError};
+pub(crate) use registry::{AssociationView, RegisteredTerminal, Registry, RegistryError};
 pub(crate) use saved_display::{ConnectPlan, DisplayProtocol};
 
 use std::{

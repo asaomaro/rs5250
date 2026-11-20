@@ -19,6 +19,8 @@ const indicators = element('indicators');
 const dimensions = element('resize');
 const rows = element('rows');
 const columns = element('columns');
+const associatedPrinter = element('associated-printer');
+const returnFromPrinter = element('return-from-printer');
 const storageKey = 'ts5250.connection';
 const protocols = {
   display: '5250端末',
@@ -44,6 +46,8 @@ const messages = {
   negotiation: '端末の交渉を完了できませんでした',
   protocol: 'ホストの応答を処理できませんでした',
   communication: 'ホストとの通信を継続できませんでした',
+  associated_printer: '関連プリンターを準備できませんでした',
+  associatedPrinterClosed: '関連プリンターの接続を確認できませんでした',
   sizeLimit: '行数と列数の積を65,536以下にしてください',
   textLimit: '一度に入力できる文字は64文字までです',
   choicesFailed: '保存した接続先を確認できませんでした',
@@ -74,6 +78,11 @@ let requestNumber = 0;
 let polling = false;
 let busy = false;
 let connecting = false;
+let printerLink = null;
+let printerLinkAbsent = false;
+let printerPaneOpen = false;
+let printerLinkRevision = 0;
+let printerPolling = false;
 let composition = null;
 let compositionNumber = 0;
 let finishing = false;
@@ -91,6 +100,7 @@ function controls() {
   open.disabled = access?.mode !== 'local' || connecting || handle !== null;
   savedOpen.disabled = connecting || handle !== null || !saved.has(selection.value);
   close.hidden = !handle;
+  associatedPrinter.disabled = busy || close.disabled;
 }
 
 function storage(value) {
@@ -104,6 +114,8 @@ function storage(value) {
 
 function clearPresentation() {
   view = null;
+  printerLinkAbsent = false;
+  clearPrinterLink();
   protocol = 'tn5250';
   cancelPointer();
   composition = null;
@@ -134,13 +146,14 @@ function remember(value, kind = transport) {
 }
 
 function capture() {
-  return view && handle
+  return view && handle && !printerPaneOpen
     ? {handle, transport, protocol, epoch, version: view.version, inputVersion: view.input_version}
     : null;
 }
 
 function sameConnection(captured) {
-  return captured?.handle === handle && captured.protocol === protocol && captured.epoch === epoch && view !== null;
+  return captured?.handle === handle && captured.protocol === protocol && captured.epoch === epoch
+    && view !== null && !printerPaneOpen;
 }
 
 function target(kind, active, suffix) {
@@ -193,6 +206,83 @@ function terminalFocus() {
   if (!panel.hidden) input.focus({preventScroll: true});
 }
 
+function closeLinkedPrinter(restoreFocus) {
+  if (!printerPaneOpen) return;
+  printerLinkRevision++;
+  printerPaneOpen = false;
+  returnFromPrinter.hidden = true;
+  resetPrinter();
+  panel.hidden = view === null;
+  if (view) paint();
+  if (restoreFocus) terminalFocus();
+}
+
+function clearPrinterLink(restoreFocus = false) {
+  printerLinkRevision++;
+  printerLink = null;
+  associatedPrinter.hidden = true;
+  closeLinkedPrinter(restoreFocus);
+}
+
+/** The saved display stays connected and continues receiving host updates while reports are open. */
+async function refreshPrinterLink() {
+  if (printerPolling || printerLinkAbsent || close.disabled || !handle || !view
+      || transport !== 'saved' || protocol !== 'tn5250') return;
+  printerPolling = true;
+  const active = handle;
+  const revision = printerLinkRevision;
+  const sameProbe = () => active === handle && revision === printerLinkRevision && !close.disabled;
+  const loseLink = () => {
+    const wasOpen = printerPaneOpen;
+    clearPrinterLink(wasOpen);
+    if (wasOpen) report(messages.associatedPrinterClosed);
+  };
+  try {
+    const link = await request('GET', 'saved', active, '/printer');
+    if (!sameProbe()) return;
+    if (permissionLost(link, 'saved')) { accessRevoked(); return; }
+    if (link.ok && ['none', 'device', 'unavailable'].includes(link.value.state)) printerLinkAbsent = true;
+    if (!link.ok || link.value.state !== 'ready') { loseLink(); return; }
+    if (printerLink && printerLink !== link.value.handle) closeLinkedPrinter(true);
+    printerLink = link.value.handle;
+    associatedPrinter.hidden = false;
+    if (!printerPaneOpen) return;
+    const result = await request('GET', 'printer', printerLink);
+    if (!sameProbe()) return;
+    if (permissionLost(result, 'printer')) { accessRevoked(); return; }
+    if (!result.ok || ['closing', 'closed', 'failed'].includes(result.value.state)) { loseLink(); return; }
+    renderPrinter(printerLink, result.value, accessRevoked);
+    report(printerStatus(result.value));
+  } catch {
+    if (sameProbe()) loseLink();
+  } finally {
+    printerPolling = false;
+  }
+}
+
+associatedPrinter.addEventListener('click', () => {
+  // A submitted key must finish updating its last terminal snapshot before switching panes.
+  if (!printerLink || printerPaneOpen || !view || busy || close.disabled) return;
+  printerLinkRevision++;
+  epoch++;
+  cancelPointer();
+  composition = null;
+  compositionNumber++;
+  finishing = false;
+  input.value = '';
+  input.dataset.composing = 'false';
+  printerPaneOpen = true;
+  panel.hidden = true;
+  returnFromPrinter.hidden = false;
+  renderPrinter(printerLink, {jobs: []}, accessRevoked);
+  void refreshPrinterLink();
+});
+
+returnFromPrinter.addEventListener('click', () => {
+  closeLinkedPrinter(true);
+  report(messages.connected);
+});
+
 function paint() {
   if (view) {
     const render = protocol === 'tn5250' ? draw : drawSaved;
@@ -227,7 +317,7 @@ function display(snapshot, hostUpdate) {
       if (view && (nextProtocol !== protocol || (nextProtocol === 'vt'
         ? view.input_version !== snapshot.view.input_version
         : hostUpdate && view.version !== snapshot.view.version))) epoch++;
-      const entering = panel.hidden;
+      const entering = panel.hidden && !printerPaneOpen;
       const resized = view?.rows !== snapshot.view.rows || view?.cols !== snapshot.view.cols;
       protocol = nextProtocol;
       view = snapshot.view;
@@ -238,7 +328,7 @@ function display(snapshot, hostUpdate) {
         columns.value = view.cols;
       }
       input.dataset.masked = String(view.input_masked || composition?.masked === true);
-      panel.hidden = false;
+      panel.hidden = printerPaneOpen;
       ack.hidden = protocol !== 'tn5250' || !view.error_message;
       const active = [
         view.locked && '入力待機中', view.insert && '挿入', view.sysreq && 'システム要求',
@@ -249,6 +339,7 @@ function display(snapshot, hostUpdate) {
       if (entering) {
         report(messages.connected);
         terminalFocus();
+        void refreshPrinterLink();
       }
       break;
   }
@@ -340,6 +431,7 @@ function enqueue(operation) {
 async function drain() {
   if (busy) return;
   busy = true;
+  controls();
   requestNumber++;
   while (queue.length) {
     const {operation, resolve} = queue.shift();
@@ -353,6 +445,7 @@ async function drain() {
     }
   }
   busy = false;
+  controls();
   void refresh();
 }
 
@@ -418,8 +511,10 @@ close.addEventListener('click', async () => {
   const kind = transport;
   if (!active || close.disabled) return;
   close.disabled = true;
+  controls();
   epoch++;
   requestNumber++;
+  clearPrinterLink();
   if (kind === 'printer') resetPrinter();
   try {
     const result = await request('DELETE', kind, active);
@@ -449,6 +544,7 @@ close.addEventListener('click', async () => {
     report(messages.unknown);
   } finally {
     close.disabled = false;
+    controls();
   }
 });
 
@@ -647,6 +743,7 @@ window.addEventListener('blur', cancelPointer);
 window.addEventListener('resize', paint);
 window.addEventListener('pagehide', () => {
   if (!handle) return;
+  clearPrinterLink();
   if (transport === 'printer') resetPrinter();
   const headers = transport === 'direct' ? {'X-Ts5250-Connection': handle} : undefined;
   void fetch(target(transport, handle, ''), {method: 'DELETE', keepalive: true, headers}).catch(() => {});
@@ -705,6 +802,7 @@ observeAccess(value => {
 });
 controls();
 setInterval(refresh, 160);
+setInterval(refreshPrinterLink, 400);
 setInterval(() => {
   if (view && !reducedMotion.matches && hasBlink(view, protocol)) {
     blinkVisible = !blinkVisible;

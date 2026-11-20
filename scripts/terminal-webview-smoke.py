@@ -3,7 +3,7 @@
 
 import argparse
 import ctypes
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 import json
 import os
 from pathlib import Path
@@ -69,10 +69,16 @@ def host_read(peer):
     return record[10:]
 
 
-def host(listener, events, profile, restored, saved=False):
+def host(listener, events, profile, restored, saved=False, associated_device=None):
     try:
         with listener.accept()[0] as peer:
             peer.settimeout(LIMIT)
+            if associated_device:
+                peer.sendall(b'\xff\xfd\x27')
+                assert read_exact(peer, 3) == b'\xff\xfb\x27'
+                peer.sendall(b'\xff\xfa\x27\x01\x03IBMASSOCPRT\xff\xf0')
+                expected = b'\xff\xfa\x27\x00\x03IBMASSOCPRT\x01' + associated_device + b'\xff\xf0'
+                assert read_exact(peer, len(expected)) == expected
             peer.sendall(bytes.fromhex('fffd00fffb00'))
             assert read_exact(peer, 6) == bytes.fromhex('fffb00fffd00')
             host_write(peer, bytes.fromhex('04f30005d97000'))
@@ -705,7 +711,7 @@ def display_server(binary):
 SYNTHETIC_PASSWORD = 'testauthoritysample'
 
 
-def configure_accounts(origin, port, multiprotocol=False, printer=False):
+def configure_accounts(origin, port, multiprotocol=False, printer=False, associated_port=None):
     def api(method, path, value=None, cookie=None):
         headers = {'Origin': origin.rstrip('/')}
         if value is not None:
@@ -740,6 +746,16 @@ def configure_accounts(origin, port, multiprotocol=False, printer=False):
                 {'id': 'reports', 'label': label, 'system': 'fixture', 'kind': 'printer', 'ccsid': 939,
                  'printer_options': {'output_mode': 'confirm'}},
             ]
+        if associated_port is not None and scope == 'shared':
+            configuration['systems'].append({'id':'reports', 'label':'Reports', 'endpoint':{
+                'host':'127.0.0.1', 'port':associated_port, 'security':'plaintext',
+            }})
+            configuration['sessions'][0]['display_options'] = {
+                'protocol':'tn5250', 'associated_printer':{'kind':'session', 'session':'reports'},
+            }
+            configuration['sessions'].append({
+                'id':'reports', 'label':'Report printer', 'system':'reports', 'kind':'printer', 'ccsid':939,
+            })
         api('PUT', route, {'configuration': configuration, 'version': current['version']}, administrator)
 
 
@@ -980,6 +996,39 @@ def printer_host(listener, events, check_decision_fetch_failure):
             events.put('closed')
     except Exception as error:
         events.put(error)
+
+
+def associated_printer_host(listener, events):
+    try:
+        with listener.accept()[0] as peer:
+            peer.settimeout(3 * LIMIT)
+            peer.sendall(bytes.fromhex('fffd00fffb00'))
+            assert read_exact(peer, 6) == bytes.fromhex('fffb00fffd00')
+            startup = bytearray(b'\x40' * 62)
+            startup[6:10] = 'I902'.encode('cp037')
+            startup[18:25] = 'REPORT1'.encode('cp037')
+            peer.sendall(printer_record(0, 0, startup, 0x90))
+            peer.sendall(printer_record(1, 0, bytes.fromhex('4c0e45410f0cc2')))
+            expected = bytes.fromhex('000a12a0010204000001')
+            assert telnet_record(peer) == expected
+            peer.sendall(printer_record(1, 8))
+            assert telnet_record(peer) == expected
+            events.put('report')
+            assert peer.recv(1) == b'', 'logout kept the related printer open'
+            events.put('closed')
+    except Exception as error:
+        events.put(error)
+
+
+def association_ui(child, events, **wanted):
+    def read():
+        while not events.empty():
+            item = events.get_nowait()
+            if item.get('event') == 'association-ui' and all(item[key] == value for key, value in wanted.items()):
+                return True
+        assert child.poll() is None
+        return False
+    eventually(read)
 
 
 def printer_ui(child, events, predicate):
@@ -1271,8 +1320,91 @@ def verify_printer(browser, child, origin, port, host_events, desktop_events, wi
     return saved_name
 
 
+def verify_associated(browser, child, origin, display_port, printer_port, host_events,
+                      printer_events, desktop_events, windows):
+    configure_accounts(origin, display_port, associated_port=printer_port)
+    ui_role(child, desktop_events, 'guest', 0)
+    browser.sign_in('testadmin', SYNTHETIC_PASSWORD)
+    ui_role(child, desktop_events, 'administrator', 3)
+    browser.open_saved(False)
+    enter_and_read(browser, host_events, 'standard', windows)
+    association_ui(child, desktop_events, terminal=True, available=False)
+    event(host_events, 'reply')
+    browser.disconnect()
+    event(host_events, 'closed')
+
+    browser.open_saved(True)
+    event(host_events, 'screen')
+    event(printer_events, 'report')
+    association_ui(child, desktop_events, terminal=True, available=True, focused=True)
+
+    def show_report():
+        if windows:
+            browser.click_rect('#terminal-associated-printer')
+        else:
+            browser.key('F6', 'Control_L')
+            browser.key('Tab')
+            browser.key('Tab')
+            browser.key('Return')
+        received = printer_ui(child, desktop_events, lambda item: item['visible'] and item['jobs'] == 1)
+        if windows:
+            browser.evaluate("document.getElementById('printer-jobs').focus()")
+            browser.key('ArrowDown', 'ArrowDown', 40)
+        else:
+            if received['focused'] != 'printer-jobs':
+                browser.key('Tab')  # return to terminal
+                browser.key('Tab')  # jobs
+            browser.key('Down')
+        printer_ui(child, desktop_events, lambda item: item['preview'] and item['canPrint'])
+
+    if windows:
+        # Release the real input response only after attempting to open the reports.
+        browser.evaluate("""(() => {
+          const fetchOriginal = window.fetch;
+          window.fetch = async (path, options) => {
+            if (options?.method !== 'POST' || !String(path).endsWith('/input'))
+              return fetchOriginal(path, options);
+            window.fetch = fetchOriginal;
+            const reply = await fetchOriginal(path, options);
+            return new Promise(resolve => { window.releaseFixtureInput = () => resolve(reply); });
+          };
+        })()""")
+        browser.enter('Q')
+        eventually(lambda: browser.evaluate("Boolean(window.releaseFixtureInput)"))
+        assert browser.evaluate("document.getElementById('terminal-associated-printer').disabled")
+        browser.click_rect('#terminal-associated-printer')
+        assert browser.evaluate("document.getElementById('printer-view').hidden")
+        browser.evaluate("window.releaseFixtureInput(); delete window.releaseFixtureInput;")
+        eventually(lambda: browser.evaluate("!document.getElementById('terminal-associated-printer').disabled"))
+    show_report()
+    assert host_events.empty(), 'switching panes sent a display key'
+    if windows:
+        browser.click_rect('#terminal-return-from-printer')
+    else:
+        browser.key('Tab', 'Shift_L')
+        browser.key('Return')
+    association_ui(child, desktop_events, terminal=True, printer=False, focused=True, cleared=True)
+    if windows:
+        browser.key('Enter', 'Enter', 13)
+    else:
+        browser.enter('Q')
+        browser.key('Return')
+    event(host_events, 'reply')
+    show_report()
+    if windows:
+        browser.log_out()
+    else:
+        for _ in range(4):  # jobs, return, disconnect, saved selection, logout
+            browser.key('Tab', 'Shift_L')
+        browser.key('Return')
+    event(host_events, 'closed')
+    event(printer_events, 'closed')
+    association_ui(child, desktop_events, terminal=False, printer=False, cleared=True,
+                   available=False, signedOut=True)
+
+
 def check(binary, web, profile, display_name, scrollbars, account_binary=None, multiprotocol=False,
-          printer=False, printer_io=False, printer_download=False):
+          printer=False, printer_io=False, printer_download=False, associated=False):
     env = {key: value for key, value in os.environ.items() if
            not any(word in key.upper() for word in ('TS5250_STATE_KEY', 'AS400', 'PUB400', 'SECRET'))}
     windows = sys.platform == 'win32'
@@ -1315,13 +1447,24 @@ def check(binary, web, profile, display_name, scrollbars, account_binary=None, m
                 downloads = Path(state) / 'downloads'
                 downloads.mkdir()
             startup = ['--accounts', '--state-dir', state]
-        with socket.socket() as listener:
+        with socket.socket() as listener, (socket.socket() if associated else nullcontext()) as printer_listener:
             listener.bind(('127.0.0.1', 0))
             listener.listen(1)
             listener.settimeout(3 * LIMIT)
             host_events = queue.Queue()
+            printer_events = queue.Queue()
+            if printer_listener is not None:
+                printer_listener.bind(('127.0.0.1', 0))
+                printer_listener.listen(1)
+                printer_listener.settimeout(3 * LIMIT)
+                threading.Thread(target=associated_printer_host, args=(printer_listener, printer_events),
+                                 daemon=True).start()
             restored = threading.Event() if scrollbars else None
             def host_cases():
+                if associated:
+                    host(listener, host_events, profile, restored, saved=True)
+                    host(listener, host_events, profile, restored, saved=True, associated_device=b'REPORT1')
+                    return
                 if printer:
                     printer_host(listener, host_events, windows)
                     return
@@ -1341,6 +1484,14 @@ def check(binary, web, profile, display_name, scrollbars, account_binary=None, m
                     threading.Thread(target=consume, args=(child.stdout, desktop_events), daemon=True).start()
                     origin = wait_desktop(child, desktop_events)
                     browser = WebView2(debug_port, origin) if windows else X11(display_name, child.pid)
+                    if associated:
+                        verify_associated(browser, child, origin, listener.getsockname()[1],
+                                          printer_listener.getsockname()[1], host_events, printer_events,
+                                          desktop_events, windows)
+                        return {'engine': 'webview2' if windows else 'webkitgtk',
+                                'node_tools_removed_from_path': True, 'associated_printer_wire': True,
+                                'preview_switch_and_input_focus': True, 'logout_releases_both': True,
+                                'delayed_input_blocks_switch': windows}
                     if printer:
                         saved_name = verify_printer(
                             browser, child, origin, listener.getsockname()[1], host_events,
@@ -1419,6 +1570,7 @@ def main():
     parser.add_argument('--account-server', type=Path, help='exercise native account sign-in and saved connection selection')
     parser.add_argument('--multiprotocol', action='store_true', help='exercise native 3270 and VT in both roles')
     parser.add_argument('--printer', action='store_true', help='exercise the saved native printer pane')
+    parser.add_argument('--associated-printer', action='store_true', help='switch between a saved display and its reports')
     parser.add_argument('--printer-io', action='store_true', help='also save a fixture and cancel system printing')
     parser.add_argument('--printer-download-only', action='store_true',
                         help='save a fixture without opening native system printing')
@@ -1427,6 +1579,8 @@ def main():
         parser.error('--multiprotocol requires --account-server')
     if args.printer and (not args.account_server or args.multiprotocol):
         parser.error('--printer requires --account-server and its own run')
+    if args.associated_printer and (not args.account_server or args.printer or args.multiprotocol):
+        parser.error('--associated-printer requires --account-server and its own run')
     if (args.printer_io or args.printer_download_only) and not args.printer:
         parser.error('printer file tests require --printer')
     if args.printer_io and args.printer_download_only:
@@ -1442,7 +1596,8 @@ def main():
             for _ in range(2):
                 result = check(args.binary.resolve(), args.web_root.resolve(), profile, display_name, args.scrollbars,
                                args.account_server.resolve() if args.account_server else None,
-                               args.multiprotocol, args.printer, args.printer_io, args.printer_download_only)
+                               args.multiprotocol, args.printer, args.printer_io, args.printer_download_only,
+                               args.associated_printer)
                 print(json.dumps(result), flush=True)
 
 

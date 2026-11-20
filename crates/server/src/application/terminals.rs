@@ -6,8 +6,8 @@ use crate::{
     authority::Principal,
     settings::Identifier,
     terminal::{
-        self, Connected, DisplayProtocol, InputCommand, RegisteredTerminal, RegistryError,
-        SavedAction, Tn3270Action, VtAction,
+        self, AssociationView, Connected, DisplayProtocol, InputCommand, RegisteredTerminal,
+        RegistryError, SavedAction, Tn3270Action, VtAction,
     },
 };
 use axum::{
@@ -38,6 +38,7 @@ pub(super) fn routes(api: Api) -> Router {
     Router::new()
         .route("/terminals", get(list).post(start))
         .route("/terminals/{handle}", get(snapshot).delete(disconnect))
+        .route("/terminals/{handle}/printer", get(associated_printer))
         .route("/terminals/{handle}/input", post(input))
         .with_state(api)
 }
@@ -114,6 +115,42 @@ fn find(
     }
     let entry = api.terminals.find(&api.authority, &actor, &handle)?;
     Ok((actor, entry))
+}
+
+async fn associated_printer(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    handle: Handle,
+) -> Result<Response, RegistryError> {
+    let (actor, display) = find(&api, access, handle)?;
+    Ok(display.publish_association(|view| {
+        let status = match view {
+            AssociationView::None => "none",
+            AssociationView::Device => "device",
+            AssociationView::Connecting => "connecting",
+            AssociationView::Unavailable => "unavailable",
+            AssociationView::Linked(printer) => {
+                if let Some(reply) = printer.publish_associated(|handle, label| {
+                    api.publish_for(
+                        &actor,
+                        &[display.creator(), printer.creator()],
+                        json(
+                            StatusCode::OK,
+                            serde_json::json!({"state":"ready", "handle":handle, "label":label}),
+                        ),
+                    )
+                }) {
+                    return reply;
+                }
+                "unavailable"
+            }
+        };
+        api.publish_for(
+            &actor,
+            &[display.creator()],
+            json(StatusCode::OK, serde_json::json!({"state":status})),
+        )
+    })?)
 }
 
 async fn snapshot(
