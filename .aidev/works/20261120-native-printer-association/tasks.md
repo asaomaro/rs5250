@@ -30,7 +30,7 @@
       対象: `crates/server/src/application/{terminals,printers}.rs`、`web/assets/{terminal,printer}.js`、`web/index.html` / 根拠: research A4
       依存: T3
       AC: AC3, AC4
-- [ ] T5: 二つの固定対向と両OSのWebViewを同じ証拠に結ぶ。直接指定、TLS、保護の失効、Nodeなしの実行、文書と実機確認範囲をまとめる。
+- [x] T5: 二つの固定対向と両OSのWebViewを同じ証拠に結ぶ。直接指定、TLS、保護の失効、Nodeなしの実行、文書と実機確認範囲をまとめる。
       対象: `crates/server/tests/server.rs`、`scripts/terminal-webview-smoke.py`、`docs/reference/native-application-authority.md` / 根拠: research A5、F7
       依存: T4
       AC: AC1, AC2, AC3, AC4, AC5
@@ -42,3 +42,5 @@ T2はLinux 90件、Windows 88件合格。設定CAS、範囲・種別・ホスト
 T3はサーバーとTN5250を合わせてLinux 762件、Windows 760件合格。Linux Clippy合格。装置名確定とワイヤ申告の順序、共有中の切断、独立接続の保持、設定版・Grantの分離、枠と回線の返却を固定対向で確認した。独立点検の4件は修正と回帰試験を実施し、内容を `review.md` に記録した。
 
 T4はサーバー回帰試験Linux 97件、Windows 95件とLinux Clippyが合格。両OSの実WebViewをNode.jsなしで各2回起動し、プレビュー、端末の入力フォーカス復帰、Enterの実ワイヤ、プレビュー表示中のログアウトによる本文・取得先の消去と2本の回線解放を確認した。Windowsでは実際の入力HTTP応答を保留する回帰も合格した。
+
+T5はプリンターTLS・表示平文と、表示TLS・プリンター平文を両OSの固定対向で照合した。名前不一致と信頼元不一致を拒否し、表示TLSが失敗した場合に関連回線を解放した。OS別のWebView実測は `verification/association-webviews.json` に記録した。

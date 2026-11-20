@@ -1093,8 +1093,9 @@ fn saved_display_association_validates_scope_name_and_transport_before_publicati
     assert_eq!(selected["session"]["display_options"], linked("printer"));
 }
 
-fn expect_associated_device(peer: &mut TcpStream, device: &[u8]) {
+fn expect_associated_device(peer: &mut (impl Read + Write), device: &[u8]) {
     peer.write_all(&[255, 253, 39]).unwrap();
+    peer.flush().unwrap();
     let mut greeting = [0; 3];
     peer.read_exact(&mut greeting).unwrap();
     assert_eq!(greeting, [255, 251, 39]);
@@ -1102,6 +1103,7 @@ fn expect_associated_device(peer: &mut TcpStream, device: &[u8]) {
     query.extend_from_slice(b"IBMASSOCPRT");
     query.extend_from_slice(&[255, 240]);
     peer.write_all(&query).unwrap();
+    peer.flush().unwrap();
     let mut expected = vec![255, 250, 39, 0, 3];
     expected.extend_from_slice(b"IBMASSOCPRT\x01");
     expected.extend_from_slice(device);
@@ -2788,6 +2790,114 @@ fn save_associated_fixture(server: &RunningServer, display: &TcpListener, printe
 }
 
 const ACTUAL_PRINTER_DEVICE: &[u8] = &[0xc1, 0xc3, 0xe3, 0xe4, 0xc1, 0xd3, 0xf1];
+
+#[test]
+fn association_respects_tls_on_either_connection_without_fallback() {
+    const CA: &[u8] = include_bytes!("../../hostserver/tests/data/client_tls/ca.der");
+    const OTHER_CA: &[u8] = include_bytes!("../../hostserver/tests/data/client_tls/other-ca.der");
+    const VALID: &[u8] = include_bytes!("../../hostserver/tests/data/client_tls/server.der");
+    const VALID_KEY: &[u8] =
+        include_bytes!("../../hostserver/tests/data/client_tls/server-key.der");
+    const WRONG_NAME: &[u8] =
+        include_bytes!("../../hostserver/tests/data/client_tls/wrong-name.der");
+    const WRONG_KEY: &[u8] =
+        include_bytes!("../../hostserver/tests/data/client_tls/wrong-name-key.der");
+
+    for (ca, certificate, key, accepted, printer_tls) in [
+        (CA, VALID, VALID_KEY, true, true),
+        (CA, WRONG_NAME, WRONG_KEY, false, true),
+        (OTHER_CA, VALID, VALID_KEY, false, true),
+        (CA, VALID, VALID_KEY, true, false),
+        (CA, WRONG_NAME, WRONG_KEY, false, false),
+    ] {
+        let trust_dir = tempfile::tempdir().unwrap();
+        let trust = trust_dir.path().join("association-fixture-ca.der");
+        fs::write(&trust, ca).unwrap();
+        let (_web, _data, server) = native_terminals_server(Some(&trust));
+        let display_listener = fixed_listener();
+        let printer_listener = fixed_listener();
+        let mut fixture = associated_settings(&display_listener, &printer_listener);
+        let tls_system = usize::from(printer_tls);
+        fixture["systems"][tls_system]["endpoint"]["security"] = json!("tls");
+        let settings = "/api/settings";
+        let version = read_settings(&server, settings, &[])["version"].clone();
+        account_json(
+            &save_settings(&server, settings, &[], &version, fixture),
+            200,
+        );
+        let path = format!("/api/terminals/{}", saved_connect(&server, &[]));
+        read_settings(&server, &path, &[]);
+        let mut printer = terminal_peer(&printer_listener);
+        let mut tls =
+            rustls::ServerConnection::new(tls_host(certificate.to_vec(), key.to_vec())).unwrap();
+        assert_eq!(
+            display_listener.accept().unwrap_err().kind(),
+            std::io::ErrorKind::WouldBlock
+        );
+        let settle_ready = || {
+            saved_display(&server, &[], &path, |item| !item["view"].is_null());
+            assert_eq!(
+                read_settings(&server, &format!("{path}/printer"), &[])["state"],
+                "ready"
+            );
+            account_json(
+                &account_request(&server, "DELETE", &path, true, &[], None),
+                200,
+            );
+        };
+        let settle_failed = || {
+            let failed = saved_display(&server, &[], &path, |item| item["state"] == "failed");
+            assert_eq!(
+                read_settings(&server, &format!("{path}/printer"), &[]),
+                json!({"state":"unavailable"})
+            );
+            failed
+        };
+        if printer_tls {
+            if accepted {
+                let mut printer = rustls::StreamOwned::new(tls, printer);
+                configure_named_printer(&mut printer, ACTUAL_PRINTER_DEVICE);
+                let mut display = terminal_peer(&display_listener);
+                expect_associated_device(&mut display, b"ACTUAL1");
+                configured_terminal_peer(&mut display);
+                settle_ready();
+                peer_closed(&mut display);
+                tls_peer_closed(&mut printer);
+            } else {
+                assert!(tls.complete_io(&mut printer).is_err());
+                assert_eq!(settle_failed()["reason"], "associated_printer");
+            }
+        } else {
+            configure_named_printer(&mut printer, ACTUAL_PRINTER_DEVICE);
+            let mut display = terminal_peer(&display_listener);
+            if accepted {
+                let mut display = rustls::StreamOwned::new(tls, display);
+                expect_associated_device(&mut display, b"ACTUAL1");
+                configured_terminal_peer(&mut display);
+                settle_ready();
+                tls_peer_closed(&mut display);
+            } else {
+                assert!(tls.complete_io(&mut display).is_err());
+                settle_failed();
+            }
+            peer_closed(&mut printer);
+        }
+        for listener in [&display_listener, &printer_listener] {
+            assert_eq!(
+                listener.accept().unwrap_err().kind(),
+                std::io::ErrorKind::WouldBlock
+            );
+        }
+    }
+}
+
+fn tls_peer_closed(peer: &mut impl Read) {
+    match peer.read(&mut [0]) {
+        Ok(0) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::UnexpectedEof => {}
+        _ => panic!("verified TLS stream was not released"),
+    }
+}
 
 fn open_associated_display(
     server: &RunningServer,

@@ -50,6 +50,7 @@ $state = Join-Path $env:LOCALAPPDATA 'ts5250-state'
 | プリンターポリシーの設定と参照 | `/api/settings/printer-policy/<session>` の `GET`、`PUT`、`DELETE` | ローカル、管理者 |
 | 保存済み端末への接続と一覧 | `/api/terminals` の `GET` と `POST` | ローカル、許可された利用者 |
 | 端末の表示、入力、切断 | `GET /api/terminals/<handle>`、`POST /api/terminals/<handle>/input`、`DELETE /api/terminals/<handle>` | 作成した利用者、管理者。作成元の資格情報が有効な接続 |
+| 5250端末の関連プリンター | `GET /api/terminals/<handle>/printer` | 取得済みの表示を利用でき、両方の作成元の資格情報が有効な利用者 |
 | 保存済みプリンターへの接続と一覧 | `GET /api/printers`、`POST /api/printers` | ローカル、許可された利用者 |
 | プリンターの帳票一覧と切断 | `GET /api/printers/<handle>`、`DELETE /api/printers/<handle>` | 作成した利用者、管理者。作成元の資格情報が有効な接続 |
 | 帳票の閲覧、取得、出力判断 | `GET /api/printers/<handle>/jobs/<job>/preview`、`GET /api/printers/<handle>/jobs/<job>/file`、`POST /api/printers/<handle>/jobs/<job>/decision` | 同じ接続で利用が許可された利用者 |
@@ -77,7 +78,7 @@ $state = Join-Path $env:LOCALAPPDATA 'ts5250-state'
 
 | `sessions[].kind` | 端末 | `display_options` |
 | --- | --- | --- |
-| `display` | 5250端末 | 省略。CCSIDと装置名の設定を利用 |
+| `display` | 5250端末 | 省略可。関連プリンターを設定する場合は `protocol: "tn5250"` と `associated_printer` |
 | `tn3270` | TN3270 | `protocol: "tn3270"`、モデル `2`〜`5`、`host_profile: "generic"` または `"ibm_i"` |
 | `vt` | VT | `protocol: "vt"`、`rows`、`columns`、`encoding: "utf8"`、`"shift_jis"` または `"euc_jp"`、`host_profile: "generic"` または `"ibm_i"` |
 
@@ -95,7 +96,22 @@ TN3270の既定はモデル2、CCSID 37です。入力欄はTabとShift+Tabで�
 
 `printer_options.output_mode` は既定の `capture` または `confirm` を指定します。`confirm` では帳票の終了応答を最大120秒待ちます。ファイルの取得や印刷画面の操作は帳票の出力判断と独立しています。出力後は「出力済みとして応答」、破棄する場合は「帳票を破棄して応答」を選びます。APIを直接使う場合は `decision` に `written` または `cancel` を送ります。通信結果の `flushed` はクライアントから応答を書き出せたことを表します。結果不明を表示した場合はホストの状態を確認してください。
 
-APIから接続する場合は `POST /api/printers` に `{"session":"printer"}` のように保存済み設定のIDを渡し、返された `handle` を使って10秒以内に最初のGETを送ります。現時点のプリンター画面は手動の操作を提供します。自動PDF、OSプリンターへの自動出力、表示端末からの自動起動は別工程で接続します。
+APIから独立したプリンターへ接続する場合は `POST /api/printers` に `{"session":"printer"}` のように保存済み設定のIDを渡し、返された `handle` を使って10秒以内に最初のGETを送ります。
+
+### 5250端末からの関連付け
+
+保存済みの表示設定 `display_options.associated_printer` には、以下のいずれかを指定できます。
+
+| 方式 | 設定例 | 接続時の動作 |
+| --- | --- | --- |
+| ホスト上の装置を指定 | `{"kind":"device","name":"PRINT01"}` | 5250端末がこの装置名をホストに伝えます |
+| 保存済みのプリンターを指定 | `{"kind":"session","session":"reports"}` | プリンターの回線を用意し、ホストが確定した装置名を受け取ってから5250端末を接続します |
+
+装置名はASCII大文字、数字、`#`、`$`、`_`、`@` の1〜10文字です。保存済みプリンターは表示と同じ保存範囲に置き、同じホストを指定します。ポートとTLSは回線ごとに設定できます。保存済みプリンター方式で関連が成立するとツールバーに「関連帳票」が現れます。「端末に戻る」で最新の画面と入力フォーカスに戻ります。
+
+関連先のAPIは `state` に `none`、`device`、`connecting`、`unavailable`、`ready` のいずれかを返します。`ready` の応答に含む `handle` と `label` を使って、通常のプリンターAPIから帳票を参照できます。同じ設定版と作成元の資格情報で回線を共有できます。関連付けが作成した回線は最後の表示終了時に解放します。先に手動で開いた回線を再利用する場合、そのプリンターは手動で管理します。
+
+自動PDFとOSプリンターへの自動出力は別工程で扱います。
 
 ## 固定対向での確認
 
@@ -112,6 +128,8 @@ python3 scripts/terminal-webview-smoke.py --binary target/debug/ts5250-desktop \
   --account-server target/debug/ts5250-server --multiprotocol
 python3 scripts/terminal-webview-smoke.py --binary target/debug/ts5250-desktop \
   --account-server target/debug/ts5250-server --printer --printer-io
+python3 scripts/terminal-webview-smoke.py --binary target/debug/ts5250-desktop \
+  --account-server target/debug/ts5250-server --associated-printer
 ```
 
 Windowsではx64 MSVCの開発環境、WebView2、Pythonの `websocket-client` を使います。システムの印刷画面まで検証する場合は通常のデスクトップを表示します。ファイル取得までを検証する場合は `--printer-download-only` を使います。貼り付けはWebView2内の合成イベントで検証します。WindowsのOSクリップボードと日本語IMEの実操作は未確認です。
@@ -122,7 +140,10 @@ python -I scripts/native-authority-smoke.py --binary .\target\debug\ts5250-serve
 python scripts/terminal-webview-smoke.py --binary .\target\debug\ts5250-desktop.exe --account-server .\target\debug\ts5250-server.exe
 python scripts/terminal-webview-smoke.py --binary .\target\debug\ts5250-desktop.exe --account-server .\target\debug\ts5250-server.exe --multiprotocol
 python scripts/terminal-webview-smoke.py --binary .\target\debug\ts5250-desktop.exe --account-server .\target\debug\ts5250-server.exe --printer --printer-io
+python scripts/terminal-webview-smoke.py --binary .\target\debug\ts5250-desktop.exe --account-server .\target\debug\ts5250-server.exe --associated-printer
 ```
+
+関連帳票の試験は、表示とプリンターの二つの固定対向で `IBMASSOCPRT` の値、帳票の表示、端末への復帰と実際の入力、ログアウト時の消去と両回線の解放を確認します。Windowsでは表示入力のHTTP応答を保留するケースも試験します。関連付けによる実機プリンターの動作は専用装置での確認が必要です。
 
 ## 匿名初期画面の実機確認
 

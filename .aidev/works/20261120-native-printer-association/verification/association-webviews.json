@@ -1,0 +1,47 @@
+{
+  "fixture": "scripts/terminal-webview-smoke.py --associated-printer",
+  "workload": "loopback with a saved display, saved printer, and synthetic account",
+  "linux_input": "isolated Xvfb and native X11 keys",
+  "windows_input": "WebView2 DevTools input and a delayed input HTTP response",
+  "delayed_input_blocks_switch_executed_on": [
+    "windows"
+  ],
+  "runs": {
+    "linux": [
+      {
+        "engine": "webkitgtk",
+        "node_tools_removed_from_path": true,
+        "associated_printer_wire": true,
+        "preview_switch_and_input_focus": true,
+        "logout_releases_both": true,
+        "delayed_input_blocks_switch": false
+      },
+      {
+        "engine": "webkitgtk",
+        "node_tools_removed_from_path": true,
+        "associated_printer_wire": true,
+        "preview_switch_and_input_focus": true,
+        "logout_releases_both": true,
+        "delayed_input_blocks_switch": false
+      }
+    ],
+    "windows": [
+      {
+        "engine": "webview2",
+        "node_tools_removed_from_path": true,
+        "associated_printer_wire": true,
+        "preview_switch_and_input_focus": true,
+        "logout_releases_both": true,
+        "delayed_input_blocks_switch": true
+      },
+      {
+        "engine": "webview2",
+        "node_tools_removed_from_path": true,
+        "associated_printer_wire": true,
+        "preview_switch_and_input_focus": true,
+        "logout_releases_both": true,
+        "delayed_input_blocks_switch": true
+      }
+    ]
+  }
+}
