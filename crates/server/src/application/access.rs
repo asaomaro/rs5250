@@ -1,0 +1,269 @@
+use super::{Api, ApiError, DRAIN_WAIT, decode, json, protect_headers};
+use crate::{
+    authority::{COOKIE_LIFETIME, Credential, CredentialKind, Error, LoginAttempt, Principal},
+    settings::{Actor, Identifier},
+};
+use axum::{
+    Extension, Router,
+    extract::{Request, State},
+    http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header},
+    middleware::Next,
+    response::{IntoResponse, Response},
+    routing::{delete, get, post},
+};
+use serde::{Deserialize, Serialize};
+use std::net::SocketAddr;
+use zeroize::Zeroizing;
+
+const COOKIE_ATTRIBUTES: &str = "HttpOnly; SameSite=Strict; Path=/";
+
+pub(super) struct Boundary {
+    authority: String,
+    origin: String,
+    cookie_name: String,
+}
+
+impl Boundary {
+    pub(super) fn new(address: SocketAddr) -> Self {
+        Self {
+            authority: address.to_string(),
+            origin: format!("http://{address}"),
+            // Browsers share cookie names across ports under the same hostname.
+            cookie_name: format!("ts5250_session_{}", address.port()),
+        }
+    }
+}
+
+#[derive(Clone)]
+pub(super) struct Access(Option<Principal>);
+
+impl Access {
+    pub(super) fn require(self) -> Result<Principal, ApiError> {
+        self.0.ok_or(ApiError::Unauthorized)
+    }
+}
+
+pub(super) fn routes(api: Api) -> Router {
+    Router::new()
+        .route("/access", get(current))
+        .route("/access/sessions", post(login))
+        .route("/access/sessions/current", delete(logout))
+        .with_state(api)
+}
+
+pub(super) async fn check(State(api): State<Api>, mut request: Request, next: Next) -> Response {
+    let access = match check_inner(&api, &request) {
+        Ok(access) => access,
+        Err(error) => {
+            let mut reply = error.into_response();
+            protect_headers(&mut reply);
+            return reply;
+        }
+    };
+    request.extensions_mut().insert(access);
+    let mut reply = next.run(request).await;
+    protect_headers(&mut reply);
+    reply
+}
+
+fn check_inner(api: &Api, request: &Request) -> Result<Access, ApiError> {
+    let headers = request.headers();
+    let boundary = &api.boundary;
+    let uri = request.uri();
+    if one_header(headers, header::HOST).map_err(|_| ApiError::InvalidBoundary)?
+        != Some(&boundary.authority)
+        || uri
+            .authority()
+            .is_some_and(|origin| origin.as_str() != boundary.authority)
+        || uri.scheme_str().is_some_and(|scheme| scheme != "http")
+    {
+        return Err(ApiError::InvalidBoundary);
+    }
+    let origin = one_header(headers, header::ORIGIN).map_err(|_| ApiError::InvalidBoundary)?;
+    if origin.is_some_and(|origin| origin != boundary.origin) {
+        return Err(ApiError::InvalidBoundary);
+    }
+    let credential = credentials(headers, &boundary.cookie_name)?;
+    let (principal, bearer) = match (api.authority.local_principal(), credential) {
+        (Some(_), Some((CredentialKind::Bearer, _))) => return Err(ApiError::Unauthorized),
+        (Some(local), _) => (Some(local), false),
+        (None, Some((kind, credential))) => match api.authority.authenticate(kind, &credential) {
+            Ok(principal) => (Some(principal), kind == CredentialKind::Bearer),
+            Err(Error::InvalidCredential) if kind == CredentialKind::Cookie => (None, false),
+            Err(error) => return Err(error.into()),
+        },
+        (None, None) => (None, false),
+    };
+    let safe = matches!(
+        *request.method(),
+        Method::GET | Method::HEAD | Method::OPTIONS
+    );
+    if !safe && origin.is_none() && !bearer {
+        return Err(ApiError::InvalidBoundary);
+    }
+    Ok(Access(principal))
+}
+
+pub(super) fn one_header(headers: &HeaderMap, name: HeaderName) -> Result<Option<&str>, ()> {
+    let mut values = headers.get_all(name).iter();
+    let Some(value) = values.next() else {
+        return Ok(None);
+    };
+    if values.next().is_some() {
+        return Err(());
+    }
+    value.to_str().map(Some).map_err(|_| ())
+}
+
+fn credentials(
+    headers: &HeaderMap,
+    cookie_name: &str,
+) -> Result<Option<(CredentialKind, Credential)>, ApiError> {
+    let authorization =
+        one_header(headers, header::AUTHORIZATION).map_err(|_| ApiError::BadRequest)?;
+    let mut session = None;
+    for header in headers.get_all(header::COOKIE) {
+        let value = header.to_str().map_err(|_| ApiError::BadRequest)?;
+        for item in value.split(';').map(str::trim) {
+            let Some((name, value)) = item.split_once('=') else {
+                if item == cookie_name {
+                    return Err(ApiError::BadRequest);
+                }
+                continue;
+            };
+            if name.trim() == cookie_name {
+                if session.is_some() || authorization.is_some() || name != cookie_name {
+                    return Err(ApiError::BadRequest);
+                }
+                session = Some(Credential::parse(value).map_err(|_| ApiError::BadRequest)?);
+            }
+        }
+    }
+    if let Some(value) = authorization {
+        let (kind, proof) = value.split_once(' ').ok_or(ApiError::BadRequest)?;
+        if !kind.eq_ignore_ascii_case("Bearer") {
+            return Err(ApiError::BadRequest);
+        }
+        let proof = Credential::parse(proof).map_err(|_| ApiError::BadRequest)?;
+        Ok(Some((CredentialKind::Bearer, proof)))
+    } else {
+        Ok(session.map(|value| (CredentialKind::Cookie, value)))
+    }
+}
+
+#[derive(Serialize)]
+struct Identity {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    id: Option<Identifier>,
+    role: &'static str,
+}
+
+impl From<Actor> for Identity {
+    fn from(actor: Actor) -> Self {
+        let (id, role) = match actor {
+            Actor::Local => (None, "local"),
+            Actor::Administrator(id) => (Some(id), "administrator"),
+            Actor::User(id) => (Some(id), "user"),
+        };
+        Self { id, role }
+    }
+}
+
+#[derive(Serialize)]
+struct AccessView {
+    mode: &'static str,
+    user: Option<Identity>,
+}
+
+async fn current(State(api): State<Api>, Extension(access): Extension<Access>) -> Response {
+    let mode = if api.authority.is_local() {
+        "local"
+    } else {
+        "accounts"
+    };
+    let Some(principal) = access.0 else {
+        return json(StatusCode::OK, AccessView { mode, user: None });
+    };
+    let actor = match api.authority.actor(&principal) {
+        Ok(actor) => actor,
+        Err(error) => return ApiError::from(error).into_response(),
+    };
+    let reply = json(
+        StatusCode::OK,
+        AccessView {
+            mode,
+            user: Some(actor.into()),
+        },
+    );
+    api.publish(&principal, reply)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SignIn {
+    id: Identifier,
+    password: String,
+}
+
+async fn login(State(api): State<Api>, request: Request) -> Result<Response, ApiError> {
+    if api.authority.is_local() {
+        return Err(ApiError::Forbidden);
+    }
+    let SignIn { id, password } = decode(request).await?;
+    let LoginAttempt { result, expired: _ } = api
+        .authority
+        .login(id, Zeroizing::new(password.into_bytes()))
+        .await;
+    let login = result?;
+    let actor = api.authority.actor(&login.principal)?;
+    let value = login.credential.to_hex();
+    let mut reply = json(
+        StatusCode::CREATED,
+        AccessView {
+            mode: "accounts",
+            user: Some(actor.into()),
+        },
+    );
+    reply.headers_mut().insert(
+        header::SET_COOKIE,
+        cookie(&api.boundary.cookie_name, &value, COOKIE_LIFETIME.as_secs())?,
+    );
+    Ok(api.publish(&login.principal, reply))
+}
+
+async fn logout(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+) -> Result<Response, ApiError> {
+    let principal = access.require()?;
+    let (complete, finished) = tokio::sync::oneshot::channel();
+    tokio::spawn(async move {
+        let result = retire(&api, &principal).await;
+        let _ = complete.send(result);
+    });
+    finished.await.map_err(|_| ApiError::Unavailable)?
+}
+
+async fn retire(api: &Api, principal: &Principal) -> Result<Response, ApiError> {
+    let change = api.authority.begin_logout(principal)?;
+    change
+        .wait_drained(tokio::time::Instant::now() + DRAIN_WAIT)
+        .await?;
+    change.commit()?;
+    // This reply acknowledges its own revocation with a fixed cookie deletion and no user data.
+    let mut reply = StatusCode::NO_CONTENT.into_response();
+    reply.headers_mut().insert(
+        header::SET_COOKIE,
+        cookie(&api.boundary.cookie_name, "", 0)?,
+    );
+    Ok(reply)
+}
+
+fn cookie(name: &str, value: &str, max_age: u64) -> Result<HeaderValue, ApiError> {
+    let header = Zeroizing::new(format!(
+        "{name}={value}; {COOKIE_ATTRIBUTES}; Max-Age={max_age}"
+    ));
+    let mut header = HeaderValue::from_str(&header).map_err(|_| ApiError::Unavailable)?;
+    header.set_sensitive(true);
+    Ok(header)
+}

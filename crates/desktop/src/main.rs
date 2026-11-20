@@ -92,13 +92,14 @@ fn start_worker(
     app: tauri::AppHandle,
     session: Arc<Session>,
     options: ServerOptions,
+    authentication: ts5250_server::settings::Authentication,
     smoke: bool,
 ) -> thread::JoinHandle<()> {
     thread::spawn(move || {
         if session.stopped.load(Ordering::Relaxed) {
             return;
         }
-        let result = RunningServer::start_cancellable(&options, &session.stopped);
+        let result = RunningServer::start_with_access(&options, authentication, &session.stopped);
         match result {
             Ok(server) => {
                 let url: tauri::Url = server.url().parse().unwrap();
@@ -171,12 +172,12 @@ fn start_worker(
     })
 }
 
-/// RustサーバーとGUIを起動する。利用者の設定や秘密ファイルは読み込まない。
+/// Rustサーバーが状態の所有者になり、GUIを実際のloopback URLへ接続する。
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let input: Vec<_> = std::env::args_os().skip(1).collect();
     if input.len() == 1 && (input[0] == "--help" || input[0] == "-h") {
         println!(
-            "使用法: ts5250-desktop --web-root <web-directory> [--port <0..65535>] [--state-dir <directory>] [--smoke-test]"
+            "使用法: ts5250-desktop --web-root <web-directory> [--port <0..65535>] [--state-dir <directory>] [--accounts] [--smoke-test]"
         );
         return Ok(());
     }
@@ -258,6 +259,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 app.handle().clone(),
                 setup_session.clone(),
                 parsed.options,
+                parsed.authentication,
                 smoke,
             ));
             let handle = app.handle().clone();

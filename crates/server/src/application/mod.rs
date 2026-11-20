@@ -1,0 +1,194 @@
+//! The HTTP boundary validates the loopback origin before minting a request identity.
+//! Managed writes own their work independently of the caller's response channel.
+mod access;
+mod accounts;
+mod writes;
+
+pub(super) use writes::Writes;
+
+use crate::{
+    authority::{Authority, Error, Principal},
+    json_error,
+    settings::SettingsError,
+    terminal::Terminal,
+};
+use axum::{
+    Json, Router,
+    body::to_bytes,
+    extract::Request,
+    http::{HeaderValue, StatusCode, header},
+    middleware,
+    response::{IntoResponse, Response},
+};
+use serde::{Serialize, de::DeserializeOwned};
+use std::{net::SocketAddr, sync::Arc, time::Duration};
+use tokio::sync::oneshot;
+
+const MAX_ACCOUNT_BODY: usize = 8192;
+const DRAIN_WAIT: Duration = Duration::from_secs(7);
+
+#[derive(Clone)]
+pub(super) struct Api {
+    authority: Authority,
+    boundary: Arc<access::Boundary>,
+    writes: Arc<Writes>,
+}
+
+impl Api {
+    pub(super) fn new(address: SocketAddr, authority: Authority, writes: Arc<Writes>) -> Self {
+        Self {
+            authority,
+            boundary: Arc::new(access::Boundary::new(address)),
+            writes,
+        }
+    }
+
+    pub(super) fn routes(&self, direct_terminal: Option<Arc<Terminal>>) -> Router {
+        let mut routes = access::routes(self.clone()).merge(accounts::routes(self.clone()));
+        // D5 enables only the scoped saved-reference route in accounts mode. Its terminal owner
+        // is introduced together with authorization rather than exposing the direct terminal here.
+        if let Some(terminal) = direct_terminal.filter(|_| self.authority.is_local()) {
+            routes = routes.merge(terminal.routes());
+        }
+        routes
+            .fallback(|| async { ApiError::Missing.into_response() })
+            .layer(middleware::from_fn_with_state(self.clone(), access::check))
+    }
+
+    pub(super) async fn sweep(self) {
+        let mut ticks = tokio::time::interval(Duration::from_secs(1));
+        ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        loop {
+            ticks.tick().await;
+            let _ = self.authority.resume_drained_quarantines();
+            if let Ok(expired) = self.authority.begin_expirations() {
+                for expiration in expired {
+                    // Accounts mode has no terminal routes at this step. The terminal owner will
+                    // join this path when its scoped sessions are enabled.
+                    let _ = expiration.commit();
+                }
+            }
+        }
+    }
+
+    fn publish(&self, actor: &Principal, reply: Response) -> Response {
+        let (sender, mut receiver) = oneshot::channel();
+        match self.authority.publish(actor, None, reply, sender) {
+            Ok(()) => receiver
+                .try_recv()
+                .unwrap_or_else(|_| ApiError::Unavailable.into_response()),
+            Err(error) => ApiError::from(error).into_response(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+enum ApiError {
+    BadRequest,
+    InvalidBoundary,
+    Unauthorized,
+    Forbidden,
+    Missing,
+    Conflict,
+    Capacity,
+    Unavailable,
+    Large,
+}
+
+impl From<Error> for ApiError {
+    fn from(error: Error) -> Self {
+        match error {
+            Error::InvalidCredential => Self::Unauthorized,
+            Error::Forbidden | Error::Settings(SettingsError::Forbidden) => Self::Forbidden,
+            Error::AccountMissing => Self::Missing,
+            Error::Conflict
+            | Error::Settings(SettingsError::DuplicateIdentifier | SettingsError::InvalidStorage) => {
+                Self::Conflict
+            }
+            Error::Capacity | Error::Settings(SettingsError::StorageLimit) => Self::Capacity,
+            Error::Settings(SettingsError::InvalidPassword | SettingsError::InvalidIdentifier) => {
+                Self::BadRequest
+            }
+            Error::Busy | Error::Unavailable | Error::Settings(_) => Self::Unavailable,
+        }
+    }
+}
+
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        let (status, code, message) = match self {
+            Self::BadRequest => (
+                StatusCode::BAD_REQUEST,
+                "INVALID_REQUEST",
+                "要求の形式が不正です",
+            ),
+            Self::InvalidBoundary => (StatusCode::FORBIDDEN, "FORBIDDEN", "要求元を確認できません"),
+            Self::Unauthorized => (
+                StatusCode::UNAUTHORIZED,
+                "AUTH_REQUIRED",
+                "利用者を確認できません",
+            ),
+            Self::Forbidden => (
+                StatusCode::FORBIDDEN,
+                "FORBIDDEN",
+                "この操作の権限がありません",
+            ),
+            Self::Missing => (
+                StatusCode::NOT_FOUND,
+                "NOT_FOUND",
+                "要求された対象がありません",
+            ),
+            Self::Conflict => (
+                StatusCode::CONFLICT,
+                "CONFLICT",
+                "現在の設定では変更できません",
+            ),
+            Self::Capacity => (
+                StatusCode::TOO_MANY_REQUESTS,
+                "CAPACITY",
+                "利用できる枠の上限に達しました",
+            ),
+            Self::Unavailable => (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "UNAVAILABLE",
+                "現在この操作を完了できません",
+            ),
+            Self::Large => (
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "TOO_LARGE",
+                "要求が大きすぎます",
+            ),
+        };
+        json_error(status, code, message)
+    }
+}
+
+fn json(status: StatusCode, value: impl Serialize) -> Response {
+    (status, Json(value)).into_response()
+}
+
+async fn decode<T: DeserializeOwned>(request: Request) -> Result<T, ApiError> {
+    let content_type = access::one_header(request.headers(), header::CONTENT_TYPE)
+        .map_err(|_| ApiError::BadRequest)?
+        .and_then(|value| value.split(';').next());
+    if !content_type.is_some_and(|value| value.trim().eq_ignore_ascii_case("application/json")) {
+        return Err(ApiError::BadRequest);
+    }
+    let bytes = to_bytes(request.into_body(), MAX_ACCOUNT_BODY)
+        .await
+        .map_err(|_| ApiError::Large)?;
+    if bytes.iter().find(|byte| !byte.is_ascii_whitespace()) != Some(&b'{') {
+        return Err(ApiError::BadRequest);
+    }
+    serde_json::from_slice(&bytes).map_err(|_| ApiError::BadRequest)
+}
+
+fn protect_headers(reply: &mut Response) {
+    reply
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    reply.headers_mut().insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+}

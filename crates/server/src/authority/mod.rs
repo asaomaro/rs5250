@@ -32,7 +32,7 @@ use tokio::sync::{Semaphore, oneshot, watch};
 use updates::Target;
 use zeroize::Zeroizing;
 
-const COOKIE_LIFETIME: Duration = Duration::from_secs(12 * 60 * 60);
+pub(crate) const COOKIE_LIFETIME: Duration = Duration::from_secs(12 * 60 * 60);
 const COOKIE_LIMIT: usize = 128;
 const USER_COOKIE_LIMIT: usize = 8;
 const PASSWORD_WORKERS: usize = 2;
@@ -131,6 +131,10 @@ impl Authority {
 
     pub fn is_local(&self) -> bool {
         self.inner.local_grant.is_some()
+    }
+
+    pub(crate) fn settings(&self) -> Option<Arc<Mutex<SettingsStore>>> {
+        self.inner.settings.clone()
     }
 
     pub fn local_principal(&self) -> Option<Principal> {

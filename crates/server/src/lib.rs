@@ -1,5 +1,5 @@
-//! 新規利用者向け静的foundation。端末・設定・認証の実装完了とは区別する。
-//! snapshotは起動時だけ読み、HTTPは同一プロセスのruntimeが所有する（spec: native-server-foundation）。
+//! Rust owns the loopback HTTP service, native settings and application authority.
+mod application;
 pub mod arguments;
 mod assets;
 pub mod authority;
@@ -21,6 +21,7 @@ use std::{
     net::TcpListener,
     path::{Path, PathBuf},
     sync::{
+        Arc, Mutex, MutexGuard,
         atomic::{AtomicBool, Ordering},
         mpsc,
     },
@@ -45,6 +46,7 @@ pub enum ServerError {
     AssetLimit,
     Bind,
     Runtime,
+    AccountStateRequired,
     Settings(SettingsError),
 }
 
@@ -56,6 +58,7 @@ impl fmt::Display for ServerError {
             Self::AssetLimit => "静的資産が読込上限を超えています",
             Self::Bind => "サーバーの待受けを開始できません",
             Self::Runtime => "サーバーの実行環境を開始できません",
+            Self::AccountStateRequired => "認証付き起動には設定の保存先を指定してください",
             Self::Settings(error) => {
                 return write!(f, "設定の保存先を開けません（{}）", error.code());
             }
@@ -70,7 +73,8 @@ pub struct RunningServer {
     task: AbortHandle,
     finished: mpsc::Receiver<()>,
     thread: Option<thread::JoinHandle<()>>,
-    settings: Option<SettingsStore>,
+    settings: Option<Arc<Mutex<SettingsStore>>>,
+    writes: Arc<application::Writes>,
 }
 
 impl RunningServer {
@@ -85,17 +89,46 @@ impl RunningServer {
         options: &ServerOptions,
         cancelled: &AtomicBool,
     ) -> Result<Self, ServerError> {
+        Self::start_with_access(options, Authentication::Local, cancelled)
+    }
+
+    /// Choose the application's trust mode before binding an HTTP listener.
+    pub fn start_with_access(
+        options: &ServerOptions,
+        authentication: Authentication,
+        cancelled: &AtomicBool,
+    ) -> Result<Self, ServerError> {
         check_cancelled(cancelled)?;
+        if authentication == Authentication::Authenticated && options.state_dir.is_none() {
+            return Err(ServerError::AccountStateRequired);
+        }
         if let Some(root) = options.state_dir.as_deref() {
             reject_state_inside_assets(root, &options.web_root)?;
         }
         let snapshot = Snapshot::load(&options.web_root, cancelled)?;
         check_cancelled(cancelled)?;
-        let settings = options
+        let store = options
             .state_dir
             .as_deref()
-            .map(open_local_settings)
+            .map(|root| open_settings(root, authentication))
             .transpose()?;
+        let (authority, settings) = match authentication {
+            Authentication::Local => (
+                authority::Authority::local().map_err(|_| ServerError::Runtime)?,
+                store.map(|store| Arc::new(Mutex::new(store))),
+            ),
+            Authentication::Authenticated => {
+                let authority = authority::Authority::authenticated(
+                    store.ok_or(ServerError::AccountStateRequired)?,
+                )
+                .map_err(|error| match error {
+                    authority::Error::Settings(error) => ServerError::Settings(error),
+                    _ => ServerError::Runtime,
+                })?;
+                let settings = authority.settings();
+                (authority, settings)
+            }
+        };
         check_cancelled(cancelled)?;
         let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, options.port))
             .map_err(|_| ServerError::Bind)?;
@@ -116,28 +149,38 @@ impl RunningServer {
             tokio::net::TcpListener::from_std(listener).map_err(|_| ServerError::Bind)?
         };
         let (stop, stop_rx) = oneshot::channel();
+        let writes = Arc::new(application::Writes::default());
+        let api_writes = writes.clone();
         let task = runtime.spawn(async move {
-            let terminal = terminal::Terminal::new(address);
+            let terminal = authority.is_local().then(terminal::Terminal::new);
+            let api = application::Api::new(address, authority, api_writes);
             let app = Router::new()
                 .fallback(handle)
                 .with_state(snapshot)
-                .merge(terminal.clone().routes());
+                .nest("/api", api.routes(terminal.clone()));
+            let expiry = tokio::spawn(api.sweep());
             let _ = axum::serve(listener, app)
                 .with_graceful_shutdown(async move {
                     let _ = stop_rx.await;
-                    terminal.shutdown().await;
+                    if let Some(terminal) = terminal {
+                        terminal.shutdown().await;
+                    }
                 })
                 .await;
+            expiry.abort();
         });
         let abort = task.abort_handle();
         let (finished_tx, finished) = mpsc::channel();
+        let owner_writes = writes.clone();
         // Runtimeは専用threadで停止する。GUI側や既存Tokio task内からDropしても
         // nested block_on／runtime破棄のpanicを起こさないため。
         let thread = thread::Builder::new()
             .name("ts5250-http-owner".to_owned())
             .spawn(move || {
                 let _ = runtime.block_on(task);
+                owner_writes.close();
                 runtime.shutdown_timeout(Duration::from_millis(100));
+                owner_writes.wait();
                 let _ = finished_tx.send(());
             })
             .map_err(|_| ServerError::Runtime)?;
@@ -148,6 +191,7 @@ impl RunningServer {
             finished,
             thread: Some(thread),
             settings,
+            writes,
         };
         if cancelled.load(Ordering::Acquire) {
             server.shutdown();
@@ -169,15 +213,16 @@ impl RunningServer {
     }
 
     /// Borrow the configured state owned by this server instance.
-    pub fn settings(&self) -> Option<&SettingsStore> {
-        self.settings.as_ref()
+    pub fn settings(&self) -> Option<MutexGuard<'_, SettingsStore>> {
+        self.settings.as_ref()?.lock().ok()
     }
 
-    /// graceful停止を2秒待ち、残った接続taskはruntimeごと停止する。複数回呼べる。
+    /// Stop accepting writes before shutdown. Accepted disk commits retain ownership until settled.
     pub fn shutdown(&mut self) {
         let Some(thread) = self.thread.take() else {
             return;
         };
+        self.writes.close();
         if let Some(stop) = self.stop.take() {
             let _ = stop.send(());
         }
@@ -213,7 +258,10 @@ fn reject_state_inside_assets(root: &Path, web_root: &Path) -> Result<(), Server
     Ok(())
 }
 
-fn open_local_settings(root: &Path) -> Result<SettingsStore, ServerError> {
+fn open_settings(
+    root: &Path,
+    authentication: Authentication,
+) -> Result<SettingsStore, ServerError> {
     let key = std::env::var_os("TS5250_STATE_KEY")
         .map(|value| {
             let text = value
@@ -224,7 +272,7 @@ fn open_local_settings(root: &Path) -> Result<SettingsStore, ServerError> {
         })
         .transpose()
         .map_err(ServerError::Settings)?;
-    SettingsStore::open(root, Authentication::Local, key).map_err(ServerError::Settings)
+    SettingsStore::open(root, authentication, key).map_err(ServerError::Settings)
 }
 
 /// 同期起動の各境界で同じ中止判定を使い、GUI終了後の資産読込を続けない。

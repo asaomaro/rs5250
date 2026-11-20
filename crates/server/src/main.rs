@@ -22,7 +22,7 @@ fn main() -> ExitCode {
     }
     if input.len() == 1 && (input[0] == "--help" || input[0] == "-h") {
         eprintln!(
-            "ts5250-server --web-root <web-directory> [--port <0..65535>] [--state-dir <directory>]"
+            "ts5250-server --web-root <web-directory> [--port <0..65535>] [--state-dir <directory>] [--accounts]"
         );
         eprintln!("ts5250-server account-init --state-dir <directory> --user <id>");
         return std::process::ExitCode::SUCCESS;
@@ -44,16 +44,17 @@ fn main() -> ExitCode {
         eprintln!("終了操作を初期化できません");
         return std::process::ExitCode::FAILURE;
     }
-    let mut server = match RunningServer::start_cancellable(&parsed.options, &stopped) {
-        Ok(server) => server,
-        Err(ServerError::Cancelled) if stopped.load(Ordering::Acquire) => {
-            return std::process::ExitCode::SUCCESS;
-        }
-        Err(error) => {
-            eprintln!("{error}");
-            return std::process::ExitCode::FAILURE;
-        }
-    };
+    let mut server =
+        match RunningServer::start_with_access(&parsed.options, parsed.authentication, &stopped) {
+            Ok(server) => server,
+            Err(ServerError::Cancelled) if stopped.load(Ordering::Acquire) => {
+                return std::process::ExitCode::SUCCESS;
+            }
+            Err(error) => {
+                eprintln!("{error}");
+                return std::process::ExitCode::FAILURE;
+            }
+        };
     if stopped.load(Ordering::Acquire) {
         server.shutdown();
         return std::process::ExitCode::SUCCESS;

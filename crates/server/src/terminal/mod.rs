@@ -5,7 +5,6 @@ mod input;
 mod screen;
 
 use std::{
-    net::SocketAddr,
     num::NonZeroU16,
     sync::{Arc, Mutex},
     time::Duration,
@@ -49,8 +48,6 @@ const MAX_REQUEST: usize = 4096;
 const INPUT_WAIT: Duration = Duration::from_secs(5);
 
 pub(super) struct Terminal {
-    authority: String,
-    origin: String,
     state: Mutex<Slot>,
 }
 
@@ -255,7 +252,6 @@ struct Mutation {
 
 #[derive(Clone, Copy)]
 enum Error {
-    Forbidden,
     Invalid,
     Missing,
     Busy,
@@ -266,7 +262,6 @@ enum Error {
 impl IntoResponse for Error {
     fn into_response(self) -> Response {
         let (status, code) = match self {
-            Self::Forbidden => (StatusCode::FORBIDDEN, "FORBIDDEN"),
             Self::Invalid => (StatusCode::BAD_REQUEST, "INVALID_INPUT"),
             Self::Missing => (StatusCode::NOT_FOUND, "CONNECTION_NOT_FOUND"),
             Self::Busy => (StatusCode::CONFLICT, "BUSY"),
@@ -297,33 +292,18 @@ fn one_header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
 }
 
 impl Terminal {
-    pub(super) fn new(address: SocketAddr) -> Arc<Self> {
+    pub(super) fn new() -> Arc<Self> {
         Arc::new(Self {
-            authority: address.to_string(),
-            origin: format!("http://{address}"),
             state: Mutex::new(Slot::default()),
         })
     }
 
     pub(super) fn routes(self: Arc<Self>) -> Router {
         Router::new()
-            .route(
-                "/api/terminal",
-                get(snapshot).post(connect).delete(disconnect),
-            )
-            .route("/api/terminal/input", post(input))
+            .route("/terminal", get(snapshot).post(connect).delete(disconnect))
+            .route("/terminal/input", post(input))
             .layer(DefaultBodyLimit::max(MAX_REQUEST))
             .with_state(self)
-    }
-
-    fn same_origin(&self, headers: &HeaderMap, write: bool) -> Result<(), Error> {
-        if one_header(headers, "host") != Some(self.authority.as_str())
-            || (write || headers.contains_key("origin"))
-                && one_header(headers, "origin") != Some(self.origin.as_str())
-        {
-            return Err(Error::Forbidden);
-        }
-        Ok(())
     }
 
     /// Reserve the slot before spawning a task that might finish immediately.
@@ -465,10 +445,8 @@ impl Terminal {
 
 async fn connect(
     State(terminal): State<Arc<Terminal>>,
-    headers: HeaderMap,
     body: Result<Json<Connect>, JsonRejection>,
 ) -> Result<Response, Error> {
-    terminal.same_origin(&headers, true)?;
     let Json(request) = body.map_err(|_| Error::Invalid)?;
     Ok(response(StatusCode::ACCEPTED, terminal.start(request)?))
 }
@@ -477,7 +455,6 @@ async fn snapshot(
     State(terminal): State<Arc<Terminal>>,
     headers: HeaderMap,
 ) -> Result<Response, Error> {
-    terminal.same_origin(&headers, false)?;
     let handle = one_header(&headers, HANDLE).ok_or(Error::Missing)?;
     let publication = terminal.publication(handle, None)?.ok_or(Error::Missing)?;
     let tag = publication.tag();
@@ -501,7 +478,6 @@ async fn disconnect(
     State(terminal): State<Arc<Terminal>>,
     headers: HeaderMap,
 ) -> Result<Response, Error> {
-    terminal.same_origin(&headers, true)?;
     let handle = one_header(&headers, HANDLE).ok_or(Error::Missing)?;
     let connection = terminal.remove(handle)?;
     connection.close().await;
@@ -513,7 +489,6 @@ async fn input(
     headers: HeaderMap,
     body: Result<Json<Command>, JsonRejection>,
 ) -> Result<Response, Error> {
-    terminal.same_origin(&headers, true)?;
     let handle = one_header(&headers, HANDLE).ok_or(Error::Missing)?;
     let Json(command) = body.map_err(|_| Error::Invalid)?;
     let actions = command.action.into_steps().ok_or(Error::Invalid)?;
@@ -604,7 +579,7 @@ mod tests {
             .build()
             .unwrap()
             .block_on(async {
-                let terminal = Terminal::new("127.0.0.1:49000".parse().unwrap());
+                let terminal = Terminal::new();
                 let (started, ready) = oneshot::channel();
                 let (cancellation, stopped) = oneshot::channel::<()>();
                 let connect = tokio::spawn(async move {

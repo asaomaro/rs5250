@@ -16,11 +16,12 @@
       検証: 照合と発行の世代競合、期限と枠、未知アカウントのKDF、Cookie・Bearerの変化、既存権限の確認、撤回予定にした時点と公開の直列化、無関係な権限の生存、操作を持つ場合の待機と期限。成功・拒否・取消を固定時計で検査。
       結果: Linux 51件とWindows MSVC 50件、両OSのClippy、独立再点検が通過。
 
-- [ ] T3: サーバー起動、HTTP境界、サインインとアカウント管理を結ぶ
+- [x] T3: サーバー起動、HTTP境界、サインインとアカウント管理を結ぶ
       対象: `crates/server/src/{application,lib.rs,arguments.rs,main.rs}`、`crates/desktop/src/main.rs`、D1〜D4。
       依存: T2
       AC: AC1, AC2, AC4, AC6
       検証: 既定ローカルと認証付き、設定漏れ、Host／Origin／重複、Cookie属性、BearerのCLI入口、4役割、管理の拒否と1回だけの発行応答、途中取消の所有、応答と失効の順序。次タスクとの間に認証付きでローカル専用の端末入口へ入れないことを検査。
+      結果: Linux 60件とWindows MSVC 58件、両OSのClippy、HTTP固定対向、独立再点検が通過。
 
 - [ ] T4: 共有・個人設定、信頼設定と接続解決を公開する
       対象: `crates/server/src/application/settings`、`SettingsStore` の既存入口、D5とF2。

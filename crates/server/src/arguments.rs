@@ -1,9 +1,10 @@
 //! GUIとstandaloneの入力を共有し、Node起動オプションが製品へ戻るのを防ぐ。
-use crate::ServerOptions;
+use crate::{ServerOptions, settings::Authentication};
 use std::{collections::BTreeSet, ffi::OsString, path::PathBuf};
 
 pub struct ParsedArguments {
     pub options: ServerOptions,
+    pub authentication: Authentication,
     pub switches: BTreeSet<String>,
 }
 
@@ -16,6 +17,7 @@ pub fn parse(
     let mut web_root = None;
     let mut state_dir = None;
     let mut port = None;
+    let mut accounts = false;
     let mut enabled = BTreeSet::new();
     while let Some(flag) = input.next() {
         match flag.to_str() {
@@ -44,17 +46,26 @@ pub fn parse(
                         .map_err(|_| "ポートは0〜65535で指定してください")?,
                 );
             }
+            Some("--accounts") if !accounts => accounts = true,
             Some(flag) if switches.contains(&flag) && !enabled.contains(flag) => {
                 enabled.insert(flag.to_owned());
             }
             _ => return Err("不明な引数または重複した指定があります"),
         }
     }
+    if accounts && state_dir.is_none() {
+        return Err("--accountsには--state-dirを指定してください");
+    }
     Ok(ParsedArguments {
         options: ServerOptions {
             web_root: web_root.ok_or("--web-rootを指定してください")?,
             port: port.unwrap_or(0),
             state_dir,
+        },
+        authentication: if accounts {
+            Authentication::Authenticated
+        } else {
+            Authentication::Local
         },
         switches: enabled,
     })

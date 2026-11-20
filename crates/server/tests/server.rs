@@ -7,10 +7,13 @@ use std::{
     net::{SocketAddr, TcpListener, TcpStream},
     path::Path,
     process::{Command, Stdio},
+    sync::atomic::AtomicBool,
     time::{Duration, Instant},
 };
 use tempfile::TempDir;
-use ts5250_server::settings::{Authentication, SettingsError, SettingsStore};
+use ts5250_server::settings::{
+    Authentication, Identifier, SettingsError, SettingsStore, initialize_accounts,
+};
 use ts5250_server::{RunningServer, ServerError, ServerOptions, arguments};
 
 fn dist() -> TempDir {
@@ -63,7 +66,16 @@ struct Reply {
 
 /// URIを正規化するclientを避け、encoded traversalの原文を実HTTPへ渡す。
 fn request(server: &RunningServer, method: &str, path: &str) -> Reply {
-    request_with(server, method, path, &[("Host", "localhost")], &[])
+    request_with(
+        server,
+        method,
+        path,
+        &[
+            ("Host", &address(server).to_string()),
+            ("Origin", server.url().trim_end_matches('/')),
+        ],
+        &[],
+    )
 }
 
 fn request_with(
@@ -107,6 +119,431 @@ fn request_with(
         headers,
         body: bytes[split + 4..].to_vec(),
     }
+}
+
+const ACCOUNT_PASSWORD: &str = "synthetic-http-password";
+
+fn strict_start(options: &ServerOptions) -> Result<RunningServer, ServerError> {
+    RunningServer::start_with_access(
+        options,
+        Authentication::Authenticated,
+        &AtomicBool::new(false),
+    )
+}
+
+fn accounts_server() -> (TempDir, TempDir, RunningServer) {
+    let web = dist();
+    let data = tempfile::tempdir().unwrap();
+    let root = data.path().join("state");
+    initialize_accounts(
+        &root,
+        Identifier::new("root-admin").unwrap(),
+        ACCOUNT_PASSWORD.as_bytes(),
+    )
+    .unwrap();
+    let server = strict_start(&ServerOptions {
+        web_root: web.path().into(),
+        port: 0,
+        state_dir: Some(root),
+    })
+    .unwrap();
+    (web, data, server)
+}
+
+fn account_request(
+    server: &RunningServer,
+    method: &str,
+    path: &str,
+    origin: bool,
+    extra: &[(&str, &str)],
+    body: Option<Value>,
+) -> Reply {
+    let authority = address(server).to_string();
+    let mut headers = vec![("Host", authority.as_str())];
+    if origin {
+        headers.push(("Origin", server.url().trim_end_matches('/')));
+    }
+    headers.extend_from_slice(extra);
+    let bytes = body.map_or_else(Vec::new, |body| {
+        headers.push(("Content-Type", "application/json"));
+        serde_json::to_vec(&body).unwrap()
+    });
+    request_with(server, method, path, &headers, &bytes)
+}
+
+fn account_json(reply: &Reply, status: u16) -> Value {
+    assert_eq!(reply.status, status);
+    assert_eq!(reply.headers["cache-control"], "no-store");
+    assert!(!reply.headers.contains_key("access-control-allow-origin"));
+    serde_json::from_slice(&reply.body).unwrap()
+}
+
+fn sign_in(server: &RunningServer, id: &str, password: &str) -> Reply {
+    account_request(
+        server,
+        "POST",
+        "/api/access/sessions",
+        true,
+        &[],
+        Some(json!({ "id":id, "password":password })),
+    )
+}
+
+fn wire_cookie(reply: &Reply) -> &str {
+    reply.headers["set-cookie"].split(';').next().unwrap()
+}
+
+#[test]
+fn authenticated_startup_has_no_implicit_accounts_or_fallback() {
+    let web = dist();
+    let parent = tempfile::tempdir().unwrap();
+    let mut options = ServerOptions {
+        web_root: web.path().into(),
+        port: 0,
+        state_dir: None,
+    };
+    assert!(matches!(
+        strict_start(&options),
+        Err(ServerError::AccountStateRequired)
+    ));
+    let root = parent.path().join("state");
+    options.state_dir = Some(root.clone());
+    assert!(matches!(
+        strict_start(&options),
+        Err(ServerError::Settings(SettingsError::AccountsUninitialized))
+    ));
+    initialize_accounts(
+        &root,
+        Identifier::new("administrator").unwrap(),
+        ACCOUNT_PASSWORD.as_bytes(),
+    )
+    .unwrap();
+    let server = RunningServer::start(&options).unwrap();
+    let local = account_json(&request(&server, "GET", "/api/access"), 200);
+    assert_eq!(local, json!({"mode":"local","user":{"role":"local"}}));
+    account_json(&request(&server, "GET", "/api/accounts"), 403);
+    assert!(matches!(
+        strict_start(&options),
+        Err(ServerError::Settings(SettingsError::StorageBusy))
+    ));
+    drop(server);
+    let server = strict_start(&options).unwrap();
+    assert_eq!(
+        account_json(&request(&server, "GET", "/api/access"), 200),
+        json!({"mode":"accounts","user":null})
+    );
+    account_json(&request(&server, "GET", "/api/accounts"), 401);
+    let parsed = arguments::parse(
+        ["--web-root", "x", "--state-dir", "state", "--accounts"].map(OsString::from),
+        &[],
+    )
+    .unwrap();
+    assert!(parsed.authentication == Authentication::Authenticated);
+    for input in [
+        ["--web-root", "x", "--accounts"].as_slice(),
+        [
+            "--web-root",
+            "x",
+            "--state-dir",
+            "state",
+            "--accounts",
+            "--accounts",
+        ]
+        .as_slice(),
+    ] {
+        assert!(arguments::parse(input.iter().map(OsString::from), &[]).is_err());
+    }
+}
+
+#[test]
+fn account_http_rejects_untrusted_hosts_origins_headers_and_body_shapes() {
+    let (_web, _data, server) = accounts_server();
+    let authority = address(&server).to_string();
+    let origin = server.url().trim_end_matches('/');
+    let normal = [
+        ("Host", authority.as_str()),
+        ("Origin", origin),
+        ("Content-Type", "application/json"),
+    ];
+    let body = serde_json::to_vec(&json!({"id":"root-admin","password":ACCOUNT_PASSWORD})).unwrap();
+    let path = "/api/access/sessions";
+    for headers in [
+        vec![],
+        vec![("Host", "elsewhere.invalid"), ("Origin", origin)],
+        vec![
+            ("Host", authority.as_str()),
+            ("Host", authority.as_str()),
+            ("Origin", origin),
+        ],
+        vec![("Host", authority.as_str()), ("Origin", "null")],
+        vec![
+            ("Host", authority.as_str()),
+            ("Origin", "http://elsewhere.invalid"),
+        ],
+        vec![
+            ("Host", authority.as_str()),
+            ("Origin", origin),
+            ("Origin", origin),
+        ],
+        vec![("Host", authority.as_str())],
+    ] {
+        let response = request_with(&server, "POST", path, &headers, &body);
+        assert!(matches!(response.status, 400 | 403));
+        assert!(!response.headers.contains_key("access-control-allow-origin"));
+        assert!(!response.headers.contains_key("set-cookie"));
+    }
+    let absolute = format!("http://elsewhere.invalid{path}");
+    let spoof = request_with(&server, "POST", &absolute, &normal, &body);
+    assert!(matches!(spoof.status, 400 | 403));
+    assert!(!spoof.headers.contains_key("set-cookie"));
+    for body in [
+        b"[]".as_slice(),
+        br#"{"id":"root-admin","id":"duplicate","password":"synthetic"}"#,
+        br#"{"id":"root-admin","password":"synthetic","owner":"admin"}"#,
+    ] {
+        account_json(&request_with(&server, "POST", path, &normal, body), 400);
+    }
+    let huge = serde_json::to_vec(&json!({"id":"root-admin","password":"x".repeat(9000)})).unwrap();
+    account_json(&request_with(&server, "POST", path, &normal, &huge), 413);
+    let wrong = sign_in(&server, "root-admin", "synthetic-wrong-password");
+    account_json(&wrong, 401);
+    let unknown = sign_in(&server, "missing-id", ACCOUNT_PASSWORD);
+    assert_eq!(wrong.body, unknown.body);
+    let login = sign_in(&server, "root-admin", ACCOUNT_PASSWORD);
+    account_json(&login, 201);
+    let cookie = wire_cookie(&login);
+    let malformed_cookie = format!("{}=bad", cookie.split_once('=').unwrap().0);
+    let authorization = format!("Bearer {}", "1".repeat(64));
+    for extra in [
+        vec![("Cookie", cookie), ("Cookie", cookie)],
+        vec![
+            ("Cookie", cookie),
+            ("Authorization", authorization.as_str()),
+        ],
+        vec![
+            ("Authorization", authorization.as_str()),
+            ("Authorization", authorization.as_str()),
+        ],
+        vec![("Cookie", malformed_cookie.as_str())],
+    ] {
+        account_json(
+            &account_request(&server, "GET", "/api/access", false, &extra, None),
+            400,
+        );
+    }
+    account_json(
+        &account_request(
+            &server,
+            "GET",
+            "/api/access",
+            false,
+            &[("Authorization", &authorization)],
+            None,
+        ),
+        401,
+    );
+    let unrelated = format!("another=value; {cookie}");
+    let result = account_request(
+        &server,
+        "GET",
+        "/api/access",
+        false,
+        &[("Cookie", &unrelated)],
+        None,
+    );
+    assert_eq!(account_json(&result, 200)["user"]["role"], "administrator");
+}
+
+#[test]
+fn native_account_routes_enforce_roles_revoke_tokens_and_keep_raw_terminal_closed() {
+    let (_web, _data, server) = accounts_server();
+    let administrator = sign_in(&server, "root-admin", ACCOUNT_PASSWORD);
+    assert_eq!(
+        account_json(&administrator, 201)["user"]["id"],
+        "root-admin"
+    );
+    let cookie_header = &administrator.headers["set-cookie"];
+    for attribute in ["HttpOnly", "SameSite=Strict", "Path=/", "Max-Age=43200"] {
+        assert!(cookie_header.contains(attribute));
+    }
+    assert!(!cookie_header.contains("Domain="));
+    let admin = [("Cookie", wire_cookie(&administrator))];
+    let create = account_request(
+        &server,
+        "POST",
+        "/api/accounts",
+        true,
+        &admin,
+        Some(json!({
+            "id":"terminal-user","role":"user","password":ACCOUNT_PASSWORD
+        })),
+    );
+    account_json(&create, 200);
+    let list = account_request(&server, "GET", "/api/accounts", false, &admin, None);
+    let accounts = account_json(&list, 200);
+    assert_eq!(accounts.as_array().unwrap().len(), 2);
+    for account in accounts.as_array().unwrap() {
+        assert_eq!(account.as_object().unwrap().len(), 3);
+    }
+    let user = sign_in(&server, "terminal-user", ACCOUNT_PASSWORD);
+    assert_eq!(account_json(&user, 201)["user"]["role"], "user");
+    let user_cookie = [("Cookie", wire_cookie(&user))];
+    for (method, path) in [
+        ("GET", "/api/accounts"),
+        ("DELETE", "/api/accounts/root-admin"),
+    ] {
+        account_json(
+            &account_request(&server, method, path, true, &user_cookie, None),
+            403,
+        );
+    }
+    for (method, path) in [
+        ("POST", "/api/terminal"),
+        ("GET", "/api/terminal"),
+        ("POST", "/api/terminal/input"),
+    ] {
+        account_json(
+            &account_request(&server, method, path, true, &admin, None),
+            404,
+        );
+    }
+    let own_token = "/api/accounts/root-admin/bearer";
+    let user_token = "/api/accounts/terminal-user/bearer";
+    let issued = account_request(&server, "POST", own_token, true, &admin, None);
+    let issued = account_json(&issued, 200);
+    let admin_bearer_value = format!("bEaReR {}", issued["bearer"].as_str().unwrap());
+    let admin_bearer = [("Authorization", admin_bearer_value.as_str())];
+    account_json(
+        &account_request(&server, "POST", own_token, false, &admin_bearer, None),
+        403,
+    );
+    let issued = account_json(
+        &account_request(&server, "POST", user_token, false, &admin_bearer, None),
+        200,
+    );
+    let user_bearer_value = format!("Bearer {}", issued["bearer"].as_str().unwrap());
+    let user_bearer = [("Authorization", user_bearer_value.as_str())];
+    assert_eq!(
+        account_json(
+            &account_request(&server, "GET", "/api/access", false, &user_bearer, None),
+            200
+        )["user"]["role"],
+        "user"
+    );
+    assert!(
+        !String::from_utf8_lossy(
+            &account_request(&server, "GET", "/api/accounts", false, &admin, None).body
+        )
+        .contains(issued["bearer"].as_str().unwrap())
+    );
+    let revoked = account_request(&server, "DELETE", user_token, false, &admin_bearer, None);
+    assert!(account_json(&revoked, 200).get("bearer").is_none());
+    account_json(
+        &account_request(&server, "GET", "/api/access", false, &user_bearer, None),
+        401,
+    );
+    assert_eq!(
+        account_json(
+            &account_request(&server, "GET", "/api/access", false, &user_cookie, None),
+            200
+        )["user"]["role"],
+        "user"
+    );
+    let logout = account_request(
+        &server,
+        "DELETE",
+        "/api/access/sessions/current",
+        true,
+        &user_cookie,
+        None,
+    );
+    assert_eq!(logout.status, 204);
+    assert!(logout.headers["set-cookie"].contains("Max-Age=0"));
+    assert_eq!(
+        account_json(
+            &account_request(&server, "GET", "/api/access", false, &user_cookie, None),
+            200
+        )["user"],
+        Value::Null
+    );
+    account_json(
+        &account_request(
+            &server,
+            "DELETE",
+            "/api/accounts/root-admin",
+            false,
+            &admin_bearer,
+            None,
+        ),
+        409,
+    );
+}
+
+#[test]
+fn browser_cookie_names_and_identity_are_independent_between_instances() {
+    let (_one_web, _one_data, one) = accounts_server();
+    let (_two_web, _two_data, two) = accounts_server();
+    let one_login = sign_in(&one, "root-admin", ACCOUNT_PASSWORD);
+    let two_login = sign_in(&two, "root-admin", ACCOUNT_PASSWORD);
+    let first = wire_cookie(&one_login);
+    let second = wire_cookie(&two_login);
+    let (first_name, first_token) = first.split_once('=').unwrap();
+    let (second_name, _) = second.split_once('=').unwrap();
+    assert_ne!(first_name, second_name);
+    let other = account_request(
+        &two,
+        "GET",
+        "/api/access",
+        false,
+        &[("Cookie", first)],
+        None,
+    );
+    assert_eq!(account_json(&other, 200)["user"], Value::Null);
+    let renamed = format!("{second_name}={first_token}");
+    let other = account_request(
+        &two,
+        "GET",
+        "/api/access",
+        false,
+        &[("Cookie", &renamed)],
+        None,
+    );
+    assert_eq!(account_json(&other, 200)["user"], Value::Null);
+    let browser = format!("{first}; {second}");
+    for server in [&one, &two] {
+        let identity = account_request(
+            server,
+            "GET",
+            "/api/access",
+            false,
+            &[("Cookie", &browser)],
+            None,
+        );
+        assert_eq!(account_json(&identity, 200)["user"]["id"], "root-admin");
+    }
+}
+
+#[test]
+fn committed_self_password_update_acknowledges_success_without_a_credential() {
+    let (_web, _data, server) = accounts_server();
+    let login = sign_in(&server, "root-admin", ACCOUNT_PASSWORD);
+    let cookie = [("Cookie", wire_cookie(&login))];
+    let replacement = "synthetic-replacement-password";
+    let response = account_request(
+        &server,
+        "PATCH",
+        "/api/accounts/root-admin/password",
+        true,
+        &cookie,
+        Some(json!({"password":replacement})),
+    );
+    assert_eq!(response.status, 204);
+    assert!(response.body.is_empty());
+    assert!(!response.headers.contains_key("set-cookie"));
+    let stale = account_request(&server, "GET", "/api/access", false, &cookie, None);
+    assert_eq!(account_json(&stale, 200)["user"], Value::Null);
+    account_json(&sign_in(&server, "root-admin", ACCOUNT_PASSWORD), 401);
+    account_json(&sign_in(&server, "root-admin", replacement), 201);
 }
 
 #[test]
@@ -797,7 +1234,7 @@ fn terminal_api_bounds_its_origin_and_exposes_only_the_masked_versioned_screen()
         ],
     ] {
         let reply = request_with(&server, "POST", path, &headers, &raw);
-        assert_eq!(terminal_json(&reply, 403)["error"], "FORBIDDEN");
+        assert_eq!(terminal_json(&reply, 403)["code"], "FORBIDDEN");
         assert!(!reply.headers.contains_key("access-control-allow-origin"));
         assert_eq!(
             host.accept().unwrap_err().kind(),
