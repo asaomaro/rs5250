@@ -10,11 +10,13 @@
 
       結果: Linux／WindowsネイティブでVT 12件、TN3270 client 96件、base 13件ずつ。独立再点検0件、退行注入5件。Linuxの空PATHから新規のソケットで匿名初期画面2回。 [結果](verification/telnet-t1.json)
 
-- [ ] T2: VTの文字変換を用意する
+- [x] T2: VTの文字変換を用意する
       対象: `crates/vt/src/codec` とそのcrate依存、D2とF3。
       依存: T1
       AC: AC2, AC6
-      検証: UTF-8・Shift_JIS・EUC-JP・単体ISO-2022-JP、JIS X 0212の逆引き、分割とEOF、変換不能数と本文を出さない診断。
+      検証: UTF-8・Shift_JIS・EUC-JP・単体ISO-2022-JP、Shift_JIS外字、JIS X 0212の逆引き、分割とEOF、変換不能数と本文を出さない診断。
+
+      結果: Linux／Windowsネイティブに各20件。Shift_JIS 9,398文字とEUC-JP 13,303文字が各2回の合成往復で一致。退行注入6件、独立再点検0件。 [結果](verification/codec-t2.json)
 
 - [ ] T3: 有界なVTパーサで端末命令と文字を分ける
       対象: `crates/vt/src/parser`、D2とF3、T2のデコーダー。

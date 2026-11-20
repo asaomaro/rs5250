@@ -32,3 +32,4 @@
 
 - [must][conv:-] `crates/vt/src/telnet/options.rs` NEW-ENVIRONの明示要求が順序と重複、未定義名を失った。 / 対応: 修正済（T1。TN3270で検証済みのパーサをbaseの任意featureへ移し、両端末が使用。値の供給元はそれぞれ既存の許可済み設定）
 - [should][conv:-] `crates/vt/src/telnet/framing.rs` 不正なSBを捨てている間も都度大きなバッファを消去した。 / 対応: 修正済（T1。最初の拒否で割当てを退役し、終端まで再保持しない）
+- [must][conv:-] `crates/vt/src/codec/mod.rs` Shift_JISの復号専用外字を送ろうとすると置換された。 / 対応: 修正済（T2。全バイト候補の厳密復号と別方向の発見、10先行バイト×188後続バイトの逆写像と全件の試験）

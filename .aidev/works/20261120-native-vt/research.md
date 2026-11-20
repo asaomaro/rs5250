@@ -20,6 +20,8 @@ Linuxの独立Pythonソケットから平文で新規接続を2組、各2回実�
 
 移行元 `packages/vt/src/text/codec.ts` はUTF-8、Shift_JIS、EUC-JPの双方向と、単体ISO-2022-JPの受信を公開する。変換不能文字を疑問符へ置換し、置換した文字を追跡する。EUC-JPの逆引きはJIS X 0212の3バイトも列挙する。Linuxの `encoding_rs` 0.8.44で4種の独立した復号を全分割点で確認した。JIS X 0212は同ライブラリの標準EUC-JPエンコーダーの対象外で、デコーダーから長さ3の逆引きを構築できる。ISO-2022-JPのESCと端末のESCは同じバイトを使うため、往復する端末の設定と独立デコーダーの入口を区別する必要がある。 [WHATWG Encoding](https://encoding.spec.whatwg.org/) [合成の結果](verification/reference-observations.json)
 
+固定したencoding_rsのShift_JISとEUC-JPで全Unicodeスカラーを符号化し、成功値の復号結果を照合する検査を各2回行った。Shift_JISで7,521件、EUC-JPで7,520件の成功値を確認した。往復値が異なったのは両方でU+00A5・U+203E・U+2212の3文字。新しい送信入口では元の文字に再現できるJIS X 0212があれば使用し、他は疑問符と置換数で通知する。EUC-JPの合成 `8f a2 c2` はiconvとRustの別経路でともにU+00A1だった。 全バイト候補から厳密に1文字へ復号できる値を起点にする別検査を各2回行った。Shift_JISの9,398文字のうち標準エンコーダーの逆写像に欠けた1,880文字はU+E000〜U+E757の外字だった。EUC-JPの13,303文字のうち欠けた5,786文字はJIS X 0212の3バイトだった。標準のShift_JISが別バイトを選んでも同じ文字へ復号する値は373件。 [符号化の検証](verification/codec-t2.json)
+
 移行元 `packages/vt/src/protocol/parser.ts` はデコードの前にC0、ESC、CSI、OSC、DCS、SOS/PM/APCを識別する。C1は明示設定で既定無効。CAN/SUBやSTで終了できる。文字列は8,192バイトを上限とする一方、パラメータと中間バイトは累積する。CSIのコロン付きSGRは入れ子のパラメータとして渡す。古い生データの切れ目や誤りの経路は `test/parser.test.ts` と `test/codec.test.ts` にある。 [Digital VT220 Programmer Reference Manual](https://www.zx.net.nz/computers/dec/vt220/doc/ek-vt220-rm-001.pdf) [XTerm Control Sequences](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html)
 
 ## F4。画面と入力の機能表

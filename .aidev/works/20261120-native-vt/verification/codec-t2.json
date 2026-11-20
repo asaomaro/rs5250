@@ -1,0 +1,38 @@
+{
+  "native_tests": {
+    "linux_wsl": 20,
+    "windows_native_x64_msvc": 20,
+    "failed": 0,
+    "ignored": 0
+  },
+  "dependency": "encoding_rs 0.8.44",
+  "synthetic_sweeps_per_encoding": 2,
+  "from_native_encoder": {
+    "shift_jis_successful": 7521,
+    "euc_jp_successful": 7520,
+    "best_fit_aliases": [
+      "U+00A5",
+      "U+203E",
+      "U+2212"
+    ]
+  },
+  "strict_decode_and_rust_roundtrip": {
+    "shift_jis": 9398,
+    "shift_jis_private_use_pairs": 1880,
+    "euc_jp": 13303,
+    "euc_jp_jis0212_supplement": 5786,
+    "shift_jis_equal_scalar_alternate_native_bytes": 373
+  },
+  "isolated_mutations_detected": [
+    "decode_split",
+    "initial_bom",
+    "jis0212_inverse",
+    "best_fit_replacement",
+    "decode_limit",
+    "shift_jis_private_use"
+  ],
+  "independent_check_findings": [
+    1,
+    0
+  ]
+}
