@@ -12,8 +12,8 @@
       対象: scripts/migration-progress.py、scripts/tests/test_migration_progress.py、docs/migration/progress.md、research A2
       依存: T1
       AC: AC2, AC3
-- [ ] T3: 更新規約、aidev運用、旧進捗の案内を同期する。
-      対象: docs/migration/policy.md、README.md、AGENTS.md、親progress-inventory.mdとtasks.md、.aidev/config.yml、research A3
+- [x] T3: 更新規約、aidev運用、旧進捗の案内を同期する。
+      対象: docs/migration/policy.md、README.md、AGENTS.md、親progress-inventory.mdとtasks.md、.aidev/config.yml、scripts/tests/test_migration_progress.py（更新時のfixture分離）、research A3
       依存: T2
       AC: AC4
 

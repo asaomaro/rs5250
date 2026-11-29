@@ -18,8 +18,9 @@ spec.loader.exec_module(m)
 
 class AcceptanceProgress(unittest.TestCase):
     def setUp(self):
-        self.data = m.load(m.DEFAULT)
-        self.previous = m.load(m.repo_path(self.data['previous']))
+        self.previous = m.load(m.ROOT / 'docs/migration/snapshots/initial.json')
+        # Corruption/transition fixtures stay fixed when the live ledger advances.
+        self.data = copy.deepcopy(self.previous)
 
     def rejected(self, mutate, message):
         mutate(self.data)
@@ -133,12 +134,13 @@ class AcceptanceProgress(unittest.TestCase):
     def test_cli_json_check_and_stale_report(self):
         result = subprocess.run([sys.executable, str(SCRIPT), '--json'], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(json.loads(result.stdout)['accepted_weight'], '1121/120')
+        live = m.load(m.DEFAULT)
+        self.assertEqual(Fraction(json.loads(result.stdout)['accepted_weight']), sum(m.validate(live).values(), Fraction()))
         result = subprocess.run([sys.executable, str(SCRIPT), '--check'], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         with tempfile.TemporaryDirectory() as tmp:
             changed = Path(tmp) / 'changed.json'
-            self.data['as_of'] = '2026-11-30'
+            self.data['as_of'] = '1900-01-01'
             changed.write_text(json.dumps(self.data))
             result = subprocess.run([sys.executable, str(SCRIPT), '--data', str(changed), '--check'], capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)

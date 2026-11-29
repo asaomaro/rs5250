@@ -2,7 +2,14 @@
 
 RustとTauriのOS WebViewで、Node.jsを使わない端末製品を開発しています。**新規ユーザー向け**です。旧Node.js版のAPI・設定形式・TSライブラリとの互換層や初回移行処理は持ちません。必要なコンバータは別プログラムとして扱います。
 
-Rust HTTPとTauriから5250・TN3270・VTの保存済み端末を開けます。5250プリンターはSCSプレビュー、HPTのファイル取得、手動の出力判断と、表示端末から関連帳票を開く操作を提供します。設定、秘密、個人状態はRustで保存します。ホストサービスのRustライブラリは認証、Command／Program／PCML、型付きSQL、QGY、spool、IFS、DTAQ、DDMを扱います。ホストサービスを製品から使う操作経路、ツール連携、配布は開発中です。 [現在の操作手順](docs/reference/native-application-authority.md) / [移行の作業棚卸し](.aidev/works/20261114-rust-webview-migration/progress-inventory.md)
+Rust HTTPとTauriから5250・TN3270・VTの保存済み端末を開けます。5250プリンターはSCSプレビュー、HPTのファイル取得、手動の出力判断と、表示端末から関連帳票を開く操作を提供します。設定、秘密、個人状態はRustで保存します。ホストサービスのRustライブラリは認証、Command／Program／PCML、型付きSQL、QGY、spool、IFS、DTAQ、DDMを扱います。ホストサービスを製品から使う操作経路、ツール連携、配布は開発中です。 [現在の操作手順](docs/reference/native-application-authority.md) / [利用経路別の受入進捗](docs/migration/progress.md) / [作業棚卸しの履歴](.aidev/works/20261114-rust-webview-migration/progress-inventory.md)
+
+進捗の主指標は部分受入を含む利用経路別の受入達成度、補助は分類の完全受入率です。14分類の固定分数と実装・結合検証・独立レビューの証拠で計算します。工数・納期比ではありません。 [JSON台帳](docs/migration/progress.json) / [更新規約](docs/migration/policy.md)
+
+```sh
+python3 scripts/migration-progress.py --json
+python3 scripts/migration-progress.py --check
+```
 
 ## 起動
 
