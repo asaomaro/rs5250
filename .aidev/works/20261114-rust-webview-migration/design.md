@@ -25,4 +25,4 @@ ACS原典を直読し、実機で確定できる事実は複数経路で確定�
 ## 検証とAC対応
 AC1は機能一覧と各work、AC2/9は採用済み構成の資源測定、AC3/5はOS別の導入・起動・直接ホスト接続と終了、AC4は新規保存の原子性、AC6はnative印刷/保存/clipboard、AC7は新APIと各caller、AC8は認可3条件と秘密、AC10はRust共有編集、AC11はACS/実測の根拠で検証する。AC-I1〜5は実WebView/OS入力/IME/DBCS/focus/ダイアログを実操作で確認する。
 
-空画面smoke、pure replay、DOM Selection/print CSSを、実端末/OS clipboard/紙出力の合格へ拡張しない。Windows必須、LinuxはWSL環境、Mac実機は無く未確認。性能値は採用を覆すゲートにしない。タスク別local commit後も未完了へ続け、全体完成前のpushは行わない。
+空画面smoke、pure replay、DOM Selection/print CSSを、実端末/OS clipboard/紙出力の合格へ拡張しない。Windows必須、LinuxはWSL環境、Mac実機は無く未確認。性能値は採用を覆すゲートにしない。タスク別local commit後は、その都度GitHubへpushし、未完了の作業へ続ける（2026-11-29ユーザー指示）。
