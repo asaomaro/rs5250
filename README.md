@@ -88,7 +88,7 @@ Windowsは同じclient featureでexamplesを事前にビルドし、Windows版�
 
 原版 `../ts5250` は読取専用の調査対象です。ACS配布物はignore済みの `acs/` に置き、`acsbundle.jar` 内の `plugins/emulator/acshod2.jar` を原典として確認します。IBMのコードやコメントは写さず、展開・デコンパイル成果物をコミットしません。
 
-タスクごとに検証・独立点検・ローカルコミットを行い、全体完成まで続けます。ローカルコミット後は、その都度GitHubへpushします。この環境のaidev CLI:
+タスクごとに検証・独立点検・ローカルコミットを行い、全体完成まで続けます。ローカルコミット後は、その都度GitHubへpushします。Rust移行ではPRを作成せず、検証済みの作業ブランチをmainへ自律的にマージしてpushします。この環境のaidev CLI:
 
 ```sh
 /workspaces/public_docs/docs/ClaudeCode/skills/aidev/aidev-docs/bin/aidev status
