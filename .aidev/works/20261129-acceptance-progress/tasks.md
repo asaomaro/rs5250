@@ -8,7 +8,7 @@
       対象: docs/migration/{progress.json,progress-basis-v1.json,snapshots/initial.json}、research A1
       依存: なし
       AC: AC1, AC2
-- [ ] T2: 再計算CLI、生成レポート、不正入力と版・細分化の回帰試験を実装する。
+- [x] T2: 再計算CLI、生成レポート、不正入力と版・細分化の回帰試験を実装する。
       対象: scripts/migration-progress.py、scripts/tests/test_migration_progress.py、docs/migration/progress.md、research A2
       依存: T1
       AC: AC2, AC3

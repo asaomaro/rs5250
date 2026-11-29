@@ -1,0 +1,722 @@
+# rs5250の利用経路別受入進捗
+
+基準版 rs5250-acceptance-v1、集計日 2026-11-29、製品証拠の基準commit `eef65ee1e6afaf53f23f3f80890f83dc148f8582`。
+
+**受入達成度 66.7％**（受入重み 1121/120／14）。
+補助の完全受入率 50.0％（全経路受入済み 7／14分類）。
+
+固定された受入範囲の達成度を示す。工数、納期、タスク・work・テスト・commit件数は計算に使用しない。
+旧概算60％、旧親チェック8／14とは基準が異なり比較不能。初版の再算定による数字の差は開発増分へ加算しない。
+
+同一基準の前回差 0／14（+0.0ポイント）。
+新たな受入経路 なし。
+受入の取り消し なし。
+
+前回の公表JSONを保存して比較する。初版の比較元は同じ初回スナップショットであり、差は0となる。
+
+| 分類 | 対象 | 受入重み／1 | 完全受入 |
+|---|---|---:|---|
+| T1 | Cargo workspace・toolchainと移行対象一覧を整備する | 1 | 済 |
+| T2 | GUI非依存のsidecar所有ライブラリと寿命bootstrapを実装・単体検証する | 1 | 済 |
+| T3 | 比較CLIと実起動smoke・プロセス異常系試験を実装する | 1 | 済 |
+| T4 | Tauri候補の外枠を追加し、同一originの既存Vueをnative engineで表示する | 1 | 済 |
+| T5 | OS別の端末操作・印刷・保存とGUI寿命を検証する | 2/5 | 残あり |
+| T6 | 全プロセスの反復計測と長時間運転を行い、採用済みTauriの実運用条件を記録する | 0 | 残あり |
+| T7 | 新規設定・秘密・永続状態の保存と失敗原子性を設計・実装・検証する | 1 | 済 |
+| T8 | wireとTS公開APIの互換範囲を整理し、合成fixtureと契約を言語から独立させる | 1/2 | 残あり |
+| T9 | base・EBCDIC・SCSのRust移植を領域別に追加設計し、互換検証する | 1 | 済 |
+| T10 | ACS原典と実機測定に基づきTN5250全領域を追加設計・実装・検証する | 2/3 | 残あり |
+| T11 | hostserverの各サービスを追加設計し、Rustで契約・認可・実機互換を検証する | 21/40 | 残あり |
+| T12 | TN3270・VTをそれぞれ追加設計し、Rustで既存契約を検証する | 1 | 済 |
+| T13 | GUI非依存のRustサーバーと全提供形態をnative APIで接続し、認可・秘密・MCP等を検証する | 1/4 | 残あり |
+| T14 | OS/CPU別配布・ランタイム・新規インストール・新製品データ保全を検証し、配布の受け入れ結果を記録する | 0 | 残あり |
+
+## 経路と証拠
+
+### T1 Cargo workspace・toolchainと移行対象一覧を整備する
+
+既存の独立受入2単位へ均等配分。
+
+- `T1.workspace` [受入済み] 開発者がNodeなしで製品workspaceをビルドする（Linux / Windows、重み 1/2）
+  - 受入条件 — Rustの通常ビルドから旧Node試作を除外し、現行の製品とサンプルを起動できる。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [Cargo.toml](../../Cargo.toml)
+  - integration — [.aidev/works/20261115-native-fresh-install/test-result.md](../../.aidev/works/20261115-native-fresh-install/test-result.md)
+  - review — [.aidev/works/20261115-native-fresh-install/review.md](../../.aidev/works/20261115-native-fresh-install/review.md)
+- `T1.inventory` [受入済み] 開発者が移行対象と公開境界を特定する（資料・独立契約、重み 1/2）
+  - 受入条件 — 機能一覧と言語非依存の契約索引を参照し、移行対象と後続の所有元を判別できる。
+  - 判定 — 一覧と独立契約の整理を対象とする。HTTP/MCP等の製品実装はT13で別途受け入れる。
+  - implementation — [docs/reference/migration-inventory.json](../../docs/reference/migration-inventory.json)
+  - integration — [.aidev/works/20261114-native-api-contracts/test-result.md](../../.aidev/works/20261114-native-api-contracts/test-result.md)
+  - review — [.aidev/works/20261114-native-api-contracts/review.md](../../.aidev/works/20261114-native-api-contracts/review.md)
+
+### T2 GUI非依存のsidecar所有ライブラリと寿命bootstrapを実装・単体検証する
+
+現行の起動所有をOS別、正常終了と異常回収の2操作へ均等配分。Node試作の履歴件数は使わない。
+
+- `T2.owned-start-stop-linux` [受入済み] 利用者が起動・画面閉鎖して所有listenerを終了する（linux x86_64、重み 1/4）
+  - 受入条件 — NodeなしでRust単独HTTP/Tauriを起動し、ウィンドウ閉鎖で所有サーバーを回収する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/desktop/src/main.rs](../../crates/desktop/src/main.rs)
+  - integration — [.aidev/works/20261115-native-fresh-install/test-result.md](../../.aidev/works/20261115-native-fresh-install/test-result.md)
+  - review — [.aidev/works/20261115-native-fresh-install/review.md](../../.aidev/works/20261115-native-fresh-install/review.md)
+- `T2.owned-start-stop-windows` [受入済み] 利用者が起動・画面閉鎖して所有listenerを終了する（windows x86_64、重み 1/4）
+  - 受入条件 — NodeなしでRust単独HTTP/Tauriを起動し、ウィンドウ閉鎖で所有サーバーを回収する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/desktop/src/main.rs](../../crates/desktop/src/main.rs)
+  - integration — [.aidev/works/20261115-native-fresh-install/test-result.md](../../.aidev/works/20261115-native-fresh-install/test-result.md)
+  - review — [.aidev/works/20261115-native-fresh-install/review.md](../../.aidev/works/20261115-native-fresh-install/review.md)
+- `T2.owned-failure-linux` [受入済み] 利用者が起動失敗から終了し資源を回収する（linux x86_64、重み 1/4）
+  - 受入条件 — 資産不足、サーバー早期終了・異常終了で固定エラーを表示し、所有したプロセス・listenerを解放する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [scripts/native-smoke.py](../../scripts/native-smoke.py)
+  - integration — [.aidev/works/20261115-native-fresh-install/test-result.md](../../.aidev/works/20261115-native-fresh-install/test-result.md)
+  - review — [.aidev/works/20261115-native-fresh-install/review.md](../../.aidev/works/20261115-native-fresh-install/review.md)
+- `T2.owned-failure-windows` [受入済み] 利用者が起動失敗から終了し資源を回収する（windows x86_64、重み 1/4）
+  - 受入条件 — 資産不足、サーバー早期終了・異常終了で固定エラーを表示し、所有したプロセス・listenerを解放する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [scripts/native-smoke.py](../../scripts/native-smoke.py)
+  - integration — [.aidev/works/20261115-native-fresh-install/test-result.md](../../.aidev/works/20261115-native-fresh-install/test-result.md)
+  - review — [.aidev/works/20261115-native-fresh-install/review.md](../../.aidev/works/20261115-native-fresh-install/review.md)
+
+### T3 比較CLIと実起動smoke・プロセス異常系試験を実装する
+
+診断・回帰の独立利用を2経路へ均等配分。通常のCLI端末はT13。
+
+- `T3.startup-probe` [受入済み] 開発者が起動smokeで正常・異常終了を検査する（Linux / Windows、重み 1/2）
+  - 受入条件 — 検証用コマンドを実行し、Nodeなしで各起動シナリオの結果と終了を得る。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [scripts/native-smoke.py](../../scripts/native-smoke.py)
+  - integration — [.aidev/works/20261115-native-fresh-install/test-result.md](../../.aidev/works/20261115-native-fresh-install/test-result.md)
+  - review — [.aidev/works/20261115-native-fresh-install/review.md](../../.aidev/works/20261115-native-fresh-install/review.md)
+- `T3.session-replay` [受入済み] 開発者がセッション診断を採取・合成再生する（Linux / Windows、重み 1/2）
+  - 受入条件 — 表示とプリンターの有界トレースを記録・再生し、機密境界、入力誤り、EOFと終了を検証する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/tn5250/src/session/trace.rs](../../crates/tn5250/src/session/trace.rs)
+  - integration — [.aidev/works/20261119-native-tn5250-trace/test-result.md](../../.aidev/works/20261119-native-tn5250-trace/test-result.md)
+  - review — [.aidev/works/20261119-native-tn5250-trace/review.md](../../.aidev/works/20261119-native-tn5250-trace/review.md)
+
+### T4 Tauri候補の外枠を追加し、同一originの既存Vueをnative engineで表示する
+
+現行Tauriの入口を必須OSの2経路へ均等配分。実OS入力はT5、インストーラーはT14。
+
+- `T4.desktop-linux` [受入済み] 利用者がTauriを起動してローカル画面を操作し閉じる（linux x86_64、重み 1/2）
+  - 受入条件 — Nodeなしの製品をビルド・起動し、同一originの画面と起動エラーを表示し、閉じる。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/desktop/src/main.rs](../../crates/desktop/src/main.rs)
+  - integration — [.aidev/works/20261115-native-fresh-install/test-result.md](../../.aidev/works/20261115-native-fresh-install/test-result.md)
+  - review — [.aidev/works/20261115-native-fresh-install/review.md](../../.aidev/works/20261115-native-fresh-install/review.md)
+- `T4.desktop-windows` [受入済み] 利用者がTauriを起動してローカル画面を操作し閉じる（windows x86_64、重み 1/2）
+  - 受入条件 — Nodeなしの製品をビルド・起動し、同一originの画面と起動エラーを表示し、閉じる。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/desktop/src/main.rs](../../crates/desktop/src/main.rs)
+  - integration — [.aidev/works/20261115-native-fresh-install/test-result.md](../../.aidev/works/20261115-native-fresh-install/test-result.md)
+  - review — [.aidev/works/20261115-native-fresh-install/review.md](../../.aidev/works/20261115-native-fresh-install/review.md)
+
+### T5 OS別の端末操作・印刷・保存とGUI寿命を検証する
+
+必須OSの各7操作と、未確定macOSの1独立受入単位を均等配分。
+
+- `T5.keyboard-linux` [受入済み] 保存端末でキー入力・欄移動・切断する（linux x86_64、重み 1/15）
+  - 受入条件 — 5250のTab/Shift+Tab/矢印/Enter/Fキーを実WebViewで入力し、ホスト応答と切断を確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [web/assets/terminal.js](../../web/assets/terminal.js)
+  - integration — [.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md](../../.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md)
+  - review — [.aidev/works/20261119-native-tn5250-webview-capabilities/review.md](../../.aidev/works/20261119-native-tn5250-webview-capabilities/review.md)
+- `T5.keyboard-windows` [受入済み] 保存端末でキー入力・欄移動・切断する（windows x86_64、重み 1/15）
+  - 受入条件 — 5250のTab/Shift+Tab/矢印/Enter/Fキーを実WebViewで入力し、ホスト応答と切断を確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [web/assets/terminal.js](../../web/assets/terminal.js)
+  - integration — [.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md](../../.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md)
+  - review — [.aidev/works/20261119-native-tn5250-webview-capabilities/review.md](../../.aidev/works/20261119-native-tn5250-webview-capabilities/review.md)
+- `T5.extended-linux` [受入済み] 拡張欄とポインターを操作して表示に戻る（linux x86_64、重み 1/15）
+  - 受入条件 — 固定対向が能力申告を受けて拡張画面を送り、実WebViewの選択・スクロールバー・マウスの入力結果を受け取る。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [web/assets/terminal-screen.js](../../web/assets/terminal-screen.js)
+  - integration — [.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md](../../.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md)
+  - review — [.aidev/works/20261119-native-tn5250-webview-capabilities/review.md](../../.aidev/works/20261119-native-tn5250-webview-capabilities/review.md)
+- `T5.extended-windows` [受入済み] 拡張欄とポインターを操作して表示に戻る（windows x86_64、重み 1/15）
+  - 受入条件 — 固定対向が能力申告を受けて拡張画面を送り、実WebViewの選択・スクロールバー・マウスの入力結果を受け取る。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [web/assets/terminal-screen.js](../../web/assets/terminal-screen.js)
+  - integration — [.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md](../../.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md)
+  - review — [.aidev/works/20261119-native-tn5250-webview-capabilities/review.md](../../.aidev/works/20261119-native-tn5250-webview-capabilities/review.md)
+- `T5.ime-linux` [未検証] 日本語IMEでDBCS欄へ入力し確定・取消する（linux x86_64、重み 1/15）
+  - 受入条件 — 実OSの日本語IME、行跨ぎDBCS、選択置換、挿入・上書き、Enter/Escの非誤送信を一連で確認する。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+- `T5.ime-windows` [未検証] 日本語IMEでDBCS欄へ入力し確定・取消する（windows x86_64、重み 1/15）
+  - 受入条件 — 実OSの日本語IME、行跨ぎDBCS、選択置換、挿入・上書き、Enter/Escの非誤送信を一連で確認する。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+- `T5.clipboard-linux` [受入済み] VTへOSクリップボードから貼り付ける（linux x86_64 / X11、重み 1/15）
+  - 受入条件 — 隔離X11の実クリップボードからVTへ貼り付け、ホストのbracketed pasteと終了を確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [scripts/terminal-webview-smoke.py](../../scripts/terminal-webview-smoke.py)
+  - integration — [.aidev/works/20261120-native-multiprotocol-webview/test-result.md](../../.aidev/works/20261120-native-multiprotocol-webview/test-result.md)
+  - review — [.aidev/works/20261120-native-multiprotocol-webview/review.md](../../.aidev/works/20261120-native-multiprotocol-webview/review.md)
+- `T5.clipboard-windows` [未検証] VTへOSクリップボードから貼り付ける（windows x86_64、重み 1/15）
+  - 受入条件 — Windows実クリップボードから貼り付け、本文・予約キー・終了を確認する。
+  - 判定 — WebView2の合成pasteイベントはあるが、OSクリップボードの結合確認は未実施。
+- `T5.save-dialog-linux` [未検証] 保存ダイアログを確定・取消して入力へ戻る（linux x86_64、重み 1/15）
+  - 受入条件 — 実OSの保存先選択、既存データを保つ取消・失敗通知、入力フォーカス復帰まで確認する。
+  - 判定 — ダウンロード成功は確認済み。保存先ダイアログの取消・既存ファイル保全の全条件は未確認。
+- `T5.save-dialog-windows` [未検証] 保存ダイアログを確定・取消して入力へ戻る（windows x86_64、重み 1/15）
+  - 受入条件 — 実OSの保存先選択、既存データを保つ取消・失敗通知、入力フォーカス復帰まで確認する。
+  - 判定 — ダウンロード成功は確認済み。保存先ダイアログの取消・既存ファイル保全の全条件は未確認。
+- `T5.print-linux` [受入済み] 帳票のOS印刷を取消して入力へ戻る（linux x86_64 / WebKitGTK、重み 1/15）
+  - 受入条件 — 実印刷ダイアログを開いて取消し、入力フォーカス復帰とEOJ非送信を確認する。
+  - 判定 — T6はWindows条件待ち。Linuxの独立OS印刷取消はnative-printing.jsonとtaskcheck・reviewで確認。
+  - implementation — [web/assets/printer.js](../../web/assets/printer.js)
+  - integration — [.aidev/works/20261120-native-printer-application/verification/native-printing.json](../../.aidev/works/20261120-native-printer-application/verification/native-printing.json)
+  - review — [.aidev/works/20261120-native-printer-application/review.md](../../.aidev/works/20261120-native-printer-application/review.md)
+- `T5.print-windows` [未検証] 帳票のOS印刷を取消して入力へ戻る（windows x86_64 / WebView2、重み 1/15）
+  - 受入条件 — 実印刷ダイアログの取消、フォーカス復帰とEOJ非送信を確認する。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+- `T5.lifecycle-linux` [未検証] 通常終了・二重起動・クラッシュ後の利用を確認する（linux x86_64、重み 1/15）
+  - 受入条件 — 実端末接続中の通常終了、二重起動、サーバー異常、デスクトップクラッシュと新規保存の保全をOS上で一連に確認する。
+  - 判定 — 個別の起動・失効・正常閉鎖は合格。親AC5の全状態遷移の統合確認は残る。
+- `T5.lifecycle-windows` [未検証] 通常終了・二重起動・クラッシュ後の利用を確認する（windows x86_64、重み 1/15）
+  - 受入条件 — 実端末接続中の通常終了、二重起動、サーバー異常、デスクトップクラッシュと新規保存の保全をOS上で一連に確認する。
+  - 判定 — 個別の起動・失効・正常閉鎖は合格。親AC5の全状態遷移の統合確認は残る。
+- `T5.macos-scope` [範囲不明] macOSの対象条件と利用経路を確定し受け入れる（macOS / CPU未確定、重み 1/15）
+  - 受入条件 — 対応するOS/CPUと検証環境を確定し、起動・接続・入力・保存・終了を確認する。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+
+### T6 全プロセスの反復計測と長時間運転を行い、採用済みTauriの実運用条件を記録する
+
+採用済みRust構成の必須OS×待機・操作・長時間の3経路へ均等配分。
+
+- `T6.idle-linux` [未検証] 待機・起動の総資源を反復計測する（linux x86_64、重み 1/6）
+  - 受入条件 — 現行Rust製品の全関連プロセスを同条件で2回以上測り、条件・運用目標・制約を記録して独立確認する。
+  - 判定 — 旧Nodeの短期値と旧Node共用の外枠比較は履歴。現行Rust版のこの測定の受入証拠は未完。
+- `T6.idle-windows` [未検証] 待機・起動の総資源を反復計測する（windows x86_64、重み 1/6）
+  - 受入条件 — 現行Rust製品の全関連プロセスを同条件で2回以上測り、条件・運用目標・制約を記録して独立確認する。
+  - 判定 — 旧Nodeの短期値と旧Node共用の外枠比較は履歴。現行Rust版のこの測定の受入証拠は未完。
+- `T6.active-linux` [未検証] 端末・帳票操作の総資源を反復計測する（linux x86_64、重み 1/6）
+  - 受入条件 — 現行Rust製品の全関連プロセスを同条件で2回以上測り、条件・運用目標・制約を記録して独立確認する。
+  - 判定 — 旧Nodeの短期値と旧Node共用の外枠比較は履歴。現行Rust版のこの測定の受入証拠は未完。
+- `T6.active-windows` [未検証] 端末・帳票操作の総資源を反復計測する（windows x86_64、重み 1/6）
+  - 受入条件 — 現行Rust製品の全関連プロセスを同条件で2回以上測り、条件・運用目標・制約を記録して独立確認する。
+  - 判定 — 旧Nodeの短期値と旧Node共用の外枠比較は履歴。現行Rust版のこの測定の受入証拠は未完。
+- `T6.long-run-linux` [未検証] 多接続と長時間運転の回収を計測する（linux x86_64、重み 1/6）
+  - 受入条件 — 現行Rust製品の全関連プロセスを同条件で2回以上測り、条件・運用目標・制約を記録して独立確認する。
+  - 判定 — 旧Nodeの短期値と旧Node共用の外枠比較は履歴。現行Rust版のこの測定の受入証拠は未完。
+- `T6.long-run-windows` [未検証] 多接続と長時間運転の回収を計測する（windows x86_64、重み 1/6）
+  - 受入条件 — 現行Rust製品の全関連プロセスを同条件で2回以上測り、条件・運用目標・制約を記録して独立確認する。
+  - 判定 — 旧Nodeの短期値と旧Node共用の外枠比較は履歴。現行Rust版のこの測定の受入証拠は未完。
+
+### T7 新規設定・秘密・永続状態の保存と失敗原子性を設計・実装・検証する
+
+新規永続化の独立4契約へ均等配分。操作画面への結線はT13。
+
+- `T7.config` [受入済み] 開発者が設定を保存・再起動し競合を拒否する（Linux / Windows / Rust保存API、重み 1/4）
+  - 受入条件 — 新規形式の公開保存APIで対象操作を実行し、再読込・権限・機密・失敗原子性を確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/server/src/settings](../../crates/server/src/settings)
+  - integration — [.aidev/works/20261118-native-settings-state/test-result.md](../../.aidev/works/20261118-native-settings-state/test-result.md)
+  - review — [.aidev/works/20261118-native-settings-state/review.md](../../.aidev/works/20261118-native-settings-state/review.md)
+- `T7.secret` [受入済み] 運用者が資格情報を暗号化保存・解決する（Linux / Windows / Rust保存API、重み 1/4）
+  - 受入条件 — 新規形式の公開保存APIで対象操作を実行し、再読込・権限・機密・失敗原子性を確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/server/src/settings](../../crates/server/src/settings)
+  - integration — [.aidev/works/20261118-native-settings-state/test-result.md](../../.aidev/works/20261118-native-settings-state/test-result.md)
+  - review — [.aidev/works/20261118-native-settings-state/review.md](../../.aidev/works/20261118-native-settings-state/review.md)
+- `T7.personal` [受入済み] 利用者別の外観・キー・マクロ状態を保存する（Linux / Windows / Rust保存API、重み 1/4）
+  - 受入条件 — 新規形式の公開保存APIで対象操作を実行し、再読込・権限・機密・失敗原子性を確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/server/src/settings](../../crates/server/src/settings)
+  - integration — [.aidev/works/20261118-native-settings-state/test-result.md](../../.aidev/works/20261118-native-settings-state/test-result.md)
+  - review — [.aidev/works/20261118-native-settings-state/review.md](../../.aidev/works/20261118-native-settings-state/review.md)
+- `T7.atomic` [受入済み] 保存失敗・再起動時に既存データを維持する（Linux / Windows / Rust保存API、重み 1/4）
+  - 受入条件 — 新規形式の公開保存APIで対象操作を実行し、再読込・権限・機密・失敗原子性を確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/server/src/settings](../../crates/server/src/settings)
+  - integration — [.aidev/works/20261118-native-settings-state/test-result.md](../../.aidev/works/20261118-native-settings-state/test-result.md)
+  - review — [.aidev/works/20261118-native-settings-state/review.md](../../.aidev/works/20261118-native-settings-state/review.md)
+
+### T8 wireとTS公開APIの互換範囲を整理し、合成fixtureと契約を言語から独立させる
+
+公開境界の調査と新native契約の成立を各1/2へ配分。旧TS互換の件数は使わない。
+
+- `T8.contract-inventory` [受入済み] 開発者が外部公開境界の移行対象を列挙する（独立契約、重み 1/2）
+  - 受入条件 — 旧版の機能・提供形態を列挙し、nativeの公開境界と後続の所有元を区別する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [contracts](../../contracts)
+  - integration — [.aidev/works/20261114-native-api-contracts/test-result.md](../../.aidev/works/20261114-native-api-contracts/test-result.md)
+  - review — [.aidev/works/20261114-native-api-contracts/review.md](../../.aidev/works/20261114-native-api-contracts/review.md)
+- `T8.native-contracts` [未実装] 全提供形態のnative公開契約を利用側から検証する（HTTP / WS / MCP / CLI / VS Code / HLLAPI、重み 1/2）
+  - 受入条件 — 対象提供形態の新契約と利用側の実装、認可・入力境界の結合を検証する。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+
+### T9 base・EBCDIC・SCSのRust移植を領域別に追加設計し、互換検証する
+
+独立ライブラリの4公開契約へ均等配分。アプリ経路はT10/T13。
+
+- `T9.base` [受入済み] CSV・SQL分割・幅と識別子を扱う（Linux / Windows / Rustライブラリ、重み 1/4）
+  - 受入条件 — 公開APIから入力を変換し、出力・不正入力・費用上限と秘匿を独立契約・原典照合で検証する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/base/src](../../crates/base/src)
+  - integration — [.aidev/works/20261114-native-base-primitives/test-result.md](../../.aidev/works/20261114-native-base-primitives/test-result.md)
+  - review — [.aidev/works/20261114-native-base-primitives/review.md](../../.aidev/works/20261114-native-base-primitives/review.md)
+- `T9.logging` [受入済み] 共有ログ・診断・設定補助を使う（Linux / Windows / Rustライブラリ、重み 1/4）
+  - 受入条件 — 公開APIから入力を変換し、出力・不正入力・費用上限と秘匿を独立契約・原典照合で検証する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/base/src](../../crates/base/src)
+  - integration — [.aidev/works/20261114-native-base-support/test-result.md](../../.aidev/works/20261114-native-base-support/test-result.md)
+  - review — [.aidev/works/20261114-native-base-support/review.md](../../.aidev/works/20261114-native-base-support/review.md)
+- `T9.encoding` [受入済み] CCSID・SBCS・DBCSを変換する（Linux / Windows / Rustライブラリ、重み 1/4）
+  - 受入条件 — 公開APIから入力を変換し、出力・不正入力・費用上限と秘匿を独立契約・原典照合で検証する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/ebcdic/src](../../crates/ebcdic/src)
+  - integration — [.aidev/works/20261114-native-ebcdic/test-result.md](../../.aidev/works/20261114-native-ebcdic/test-result.md)
+  - review — [.aidev/works/20261114-native-ebcdic/review.md](../../.aidev/works/20261114-native-ebcdic/review.md)
+- `T9.scs` [受入済み] SCSを論理ページと帳票HTMLへ変換する（Linux / Windows / Rustライブラリ、重み 1/4）
+  - 受入条件 — 公開APIから入力を変換し、出力・不正入力・費用上限と秘匿を独立契約・原典照合で検証する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/scs/src](../../crates/scs/src)
+  - integration — [.aidev/works/20261114-native-scs/test-result.md](../../.aidev/works/20261114-native-scs/test-result.md)
+  - review — [.aidev/works/20261114-native-scs/review.md](../../.aidev/works/20261114-native-scs/review.md)
+
+### T10 ACS原典と実機測定に基づきTN5250全領域を追加設計・実装・検証する
+
+TN5250を表示・拡張・診断・プリンター・関連失敗・実機の6独立目的へ均等配分し、OSを対称に展開する。
+
+- `T10.display-linux` [受入済み] 公開端末を接続・表示・編集・AID・切断する（linux x86_64、重み 1/12）
+  - 受入条件 — 固定対向とHTTP経由のネイティブTN5250で表示、READ、非表示欄、TLS検証と切断を確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/tn5250/src/session](../../crates/tn5250/src/session)
+  - integration — [.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md](../../.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md)
+  - review — [.aidev/works/20261119-native-tn5250-webview-capabilities/review.md](../../.aidev/works/20261119-native-tn5250-webview-capabilities/review.md)
+- `T10.display-windows` [受入済み] 公開端末を接続・表示・編集・AID・切断する（windows x86_64、重み 1/12）
+  - 受入条件 — 固定対向とHTTP経由のネイティブTN5250で表示、READ、非表示欄、TLS検証と切断を確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/tn5250/src/session](../../crates/tn5250/src/session)
+  - integration — [.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md](../../.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md)
+  - review — [.aidev/works/20261119-native-tn5250-webview-capabilities/review.md](../../.aidev/works/20261119-native-tn5250-webview-capabilities/review.md)
+- `T10.extended-linux` [受入済み] 公開端末で拡張欄・保存復帰・ポインターを使う（linux x86_64、重み 1/12）
+  - 受入条件 — 能力申告を受けた固定対向で拡張画面を選び、実WebView入力と保存復帰・ワイヤを確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/tn5250/src/datastream](../../crates/tn5250/src/datastream)
+  - integration — [.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md](../../.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md)
+  - review — [.aidev/works/20261119-native-tn5250-webview-capabilities/review.md](../../.aidev/works/20261119-native-tn5250-webview-capabilities/review.md)
+- `T10.extended-windows` [受入済み] 公開端末で拡張欄・保存復帰・ポインターを使う（windows x86_64、重み 1/12）
+  - 受入条件 — 能力申告を受けた固定対向で拡張画面を選び、実WebView入力と保存復帰・ワイヤを確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/tn5250/src/datastream](../../crates/tn5250/src/datastream)
+  - integration — [.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md](../../.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md)
+  - review — [.aidev/works/20261119-native-tn5250-webview-capabilities/review.md](../../.aidev/works/20261119-native-tn5250-webview-capabilities/review.md)
+- `T10.trace-linux` [受入済み] 表示・プリンターの診断と合成再生を使う（linux x86_64、重み 1/12）
+  - 受入条件 — 公開probeで有界トレース・再生・停止を検証し、機密を投影へ出さない。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/tn5250/src/session/trace.rs](../../crates/tn5250/src/session/trace.rs)
+  - integration — [.aidev/works/20261119-native-tn5250-trace/test-result.md](../../.aidev/works/20261119-native-tn5250-trace/test-result.md)
+  - review — [.aidev/works/20261119-native-tn5250-trace/review.md](../../.aidev/works/20261119-native-tn5250-trace/review.md)
+- `T10.trace-windows` [受入済み] 表示・プリンターの診断と合成再生を使う（windows x86_64、重み 1/12）
+  - 受入条件 — 公開probeで有界トレース・再生・停止を検証し、機密を投影へ出さない。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/tn5250/src/session/trace.rs](../../crates/tn5250/src/session/trace.rs)
+  - integration — [.aidev/works/20261119-native-tn5250-trace/test-result.md](../../.aidev/works/20261119-native-tn5250-trace/test-result.md)
+  - review — [.aidev/works/20261119-native-tn5250-trace/review.md](../../.aidev/works/20261119-native-tn5250-trace/review.md)
+- `T10.printer-linux` [受入済み] プリンターセッションでSCS/HPTを受信・応答する（linux x86_64、重み 1/12）
+  - 受入条件 — 固定対向からSCS/HPTを受信し、EOJ・CLEAR・明示判断・部分送信・終了を確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/tn5250/src/printer](../../crates/tn5250/src/printer)
+  - integration — [.aidev/works/20261119-native-tn5250-printer/test-result.md](../../.aidev/works/20261119-native-tn5250-printer/test-result.md)
+  - review — [.aidev/works/20261119-native-tn5250-printer/review.md](../../.aidev/works/20261119-native-tn5250-printer/review.md)
+- `T10.printer-windows` [受入済み] プリンターセッションでSCS/HPTを受信・応答する（windows x86_64、重み 1/12）
+  - 受入条件 — 固定対向からSCS/HPTを受信し、EOJ・CLEAR・明示判断・部分送信・終了を確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/tn5250/src/printer](../../crates/tn5250/src/printer)
+  - integration — [.aidev/works/20261119-native-tn5250-printer/test-result.md](../../.aidev/works/20261119-native-tn5250-printer/test-result.md)
+  - review — [.aidev/works/20261119-native-tn5250-printer/review.md](../../.aidev/works/20261119-native-tn5250-printer/review.md)
+- `T10.association-failure-linux` [未検証] 関連プリンター失敗時にもACSに沿う表示動作を得る（linux x86_64、重み 1/12）
+  - 受入条件 — 装置名待ちの失敗・期限切れをACSのタイマー経路と実通信で照合し、通知と表示起動を確認する。
+  - 判定 — 成功時の関連起動は実装・受入済み。失敗時は旧TypeScript/ACSとの相違が着地後に判明。修正と再受入が残る。
+- `T10.association-failure-windows` [未検証] 関連プリンター失敗時にもACSに沿う表示動作を得る（windows x86_64、重み 1/12）
+  - 受入条件 — 装置名待ちの失敗・期限切れをACSのタイマー経路と実通信で照合し、通知と表示起動を確認する。
+  - 判定 — 成功時の関連起動は実装・受入済み。失敗時は旧TypeScript/ACSとの相違が着地後に判明。修正と再受入が残る。
+- `T10.live-host-linux` [未検証] 専用実機の拡張画面とプリンターを操作する（linux x86_64、重み 1/12）
+  - 受入条件 — 専用DSMの拡張画面・保存復帰と専用プリンターの帳票受信・返信・関連付けを実機で確認する。
+  - 判定 — 通常表示の実機ログインは合格。専用DSMと実機プリンターの条件は未確認。
+- `T10.live-host-windows` [未検証] 専用実機の拡張画面とプリンターを操作する（windows x86_64、重み 1/12）
+  - 受入条件 — 専用DSMの拡張画面・保存復帰と専用プリンターの帳票受信・返信・関連付けを実機で確認する。
+  - 判定 — 通常表示の実機ログインは合格。専用DSMと実機プリンターの条件は未確認。
+
+### T11 hostserverの各サービスを追加設計し、Rustで契約・認可・実機互換を検証する
+
+ホストサービス10目的に各1/10。各目的をライブラリの完結操作と実機操作に各1/2、必須OSごとに各1/2で配分する。
+
+- `T11.session-api-linux` [受入済み] 認証・接続・終了をnative API/probeで完了する（linux x86_64、重み 1/40）
+  - 受入条件 — 公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/hostserver/src/client](../../crates/hostserver/src/client)
+  - integration — [.aidev/works/20261116-native-hostserver-client/test-result.md](../../.aidev/works/20261116-native-hostserver-client/test-result.md)
+  - review — [.aidev/works/20261116-native-hostserver-client/review.md](../../.aidev/works/20261116-native-hostserver-client/review.md)
+- `T11.session-api-windows` [受入済み] 認証・接続・終了をnative API/probeで完了する（windows x86_64、重み 1/40）
+  - 受入条件 — 公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/hostserver/src/client](../../crates/hostserver/src/client)
+  - integration — [.aidev/works/20261116-native-hostserver-client/test-result.md](../../.aidev/works/20261116-native-hostserver-client/test-result.md)
+  - review — [.aidev/works/20261116-native-hostserver-client/review.md](../../.aidev/works/20261116-native-hostserver-client/review.md)
+- `T11.session-live-linux` [受入済み] 認証・接続・終了を実機で完了する（linux x86_64、重み 1/40）
+  - 受入条件 — 明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。
+  - 判定 — 実機の認証・読み取り専用呼出／一覧の受入に限定する。変更を伴う業務操作は別経路。
+  - implementation — [crates/hostserver/src/client](../../crates/hostserver/src/client)
+  - integration — [.aidev/works/20261116-native-hostserver-client/test-result.md](../../.aidev/works/20261116-native-hostserver-client/test-result.md)
+  - review — [.aidev/works/20261116-native-hostserver-client/review.md](../../.aidev/works/20261116-native-hostserver-client/review.md)
+- `T11.session-live-windows` [受入済み] 認証・接続・終了を実機で完了する（windows x86_64、重み 1/40）
+  - 受入条件 — 明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。
+  - 判定 — 実機の認証・読み取り専用呼出／一覧の受入に限定する。変更を伴う業務操作は別経路。
+  - implementation — [crates/hostserver/src/client](../../crates/hostserver/src/client)
+  - integration — [.aidev/works/20261116-native-hostserver-client/test-result.md](../../.aidev/works/20261116-native-hostserver-client/test-result.md)
+  - review — [.aidev/works/20261116-native-hostserver-client/review.md](../../.aidev/works/20261116-native-hostserver-client/review.md)
+- `T11.program-api-linux` [受入済み] Command/Program/PCML呼出と結果回収をnative API/probeで完了する（linux x86_64、重み 1/40）
+  - 受入条件 — 公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/hostserver/src/client/command](../../crates/hostserver/src/client/command)
+  - integration — [.aidev/works/20261116-native-hostserver-program/test-result.md](../../.aidev/works/20261116-native-hostserver-program/test-result.md)
+  - review — [.aidev/works/20261116-native-hostserver-program/review.md](../../.aidev/works/20261116-native-hostserver-program/review.md)
+- `T11.program-api-windows` [受入済み] Command/Program/PCML呼出と結果回収をnative API/probeで完了する（windows x86_64、重み 1/40）
+  - 受入条件 — 公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/hostserver/src/client/command](../../crates/hostserver/src/client/command)
+  - integration — [.aidev/works/20261116-native-hostserver-program/test-result.md](../../.aidev/works/20261116-native-hostserver-program/test-result.md)
+  - review — [.aidev/works/20261116-native-hostserver-program/review.md](../../.aidev/works/20261116-native-hostserver-program/review.md)
+- `T11.program-live-linux` [受入済み] 読み取り専用Program/PCMLの実機呼出を完了する（linux x86_64、重み 1/80）
+  - 受入条件 — 明示された読み取り専用シナリオを実機で実行し、返値・メッセージと終了を確認する。型付きCLの業務変更は残件。
+  - 判定 — 実機の認証・読み取り専用呼出／一覧の受入に限定する。変更を伴う業務操作は別経路。
+  - implementation — [crates/hostserver/src/client/command](../../crates/hostserver/src/client/command)
+  - integration — [.aidev/works/20261116-native-hostserver-program/test-result.md](../../.aidev/works/20261116-native-hostserver-program/test-result.md)
+  - review — [.aidev/works/20261116-native-hostserver-program/review.md](../../.aidev/works/20261116-native-hostserver-program/review.md)
+- `T11.program-live-windows` [受入済み] 読み取り専用Program/PCMLの実機呼出を完了する（windows x86_64、重み 1/80）
+  - 受入条件 — 明示された読み取り専用シナリオを実機で実行し、返値・メッセージと終了を確認する。型付きCLの業務変更は残件。
+  - 判定 — 実機の認証・読み取り専用呼出／一覧の受入に限定する。変更を伴う業務操作は別経路。
+  - implementation — [crates/hostserver/src/client/command](../../crates/hostserver/src/client/command)
+  - integration — [.aidev/works/20261116-native-hostserver-program/test-result.md](../../.aidev/works/20261116-native-hostserver-program/test-result.md)
+  - review — [.aidev/works/20261116-native-hostserver-program/review.md](../../.aidev/works/20261116-native-hostserver-program/review.md)
+- `T11.sql-api-linux` [受入済み] SQL準備・実行・行/LOB取得・取消をnative API/probeで完了する（linux x86_64、重み 1/40）
+  - 受入条件 — 公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/hostserver/src/client/database](../../crates/hostserver/src/client/database)
+  - integration — [.aidev/works/20261117-native-hostserver-database/06-verification-assets/test-result.md](../../.aidev/works/20261117-native-hostserver-database/06-verification-assets/test-result.md)
+  - review — [.aidev/works/20261117-native-hostserver-database/06-verification-assets/review.md](../../.aidev/works/20261117-native-hostserver-database/06-verification-assets/review.md)
+- `T11.sql-api-windows` [受入済み] SQL準備・実行・行/LOB取得・取消をnative API/probeで完了する（windows x86_64、重み 1/40）
+  - 受入条件 — 公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/hostserver/src/client/database](../../crates/hostserver/src/client/database)
+  - integration — [.aidev/works/20261117-native-hostserver-database/06-verification-assets/test-result.md](../../.aidev/works/20261117-native-hostserver-database/06-verification-assets/test-result.md)
+  - review — [.aidev/works/20261117-native-hostserver-database/06-verification-assets/review.md](../../.aidev/works/20261117-native-hostserver-database/06-verification-assets/review.md)
+- `T11.sql-live-linux` [未検証] SQL準備・実行・行/LOB取得・取消を実機で完了する（linux x86_64、重み 1/40）
+  - 受入条件 — 明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。
+  - 判定 — 一部の実機読み取り・不在応答やSQL/LOBは確認済み。タイトルの全操作、正のエントリー、transactionや変更結果の実機受入は未完。
+- `T11.sql-live-windows` [未検証] SQL準備・実行・行/LOB取得・取消を実機で完了する（windows x86_64、重み 1/40）
+  - 受入条件 — 明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。
+  - 判定 — 一部の実機読み取り・不在応答やSQL/LOBは確認済み。タイトルの全操作、正のエントリー、transactionや変更結果の実機受入は未完。
+- `T11.lists-api-linux` [受入済み] QGYオブジェクト・利用者・ジョブ一覧をnative API/probeで完了する（linux x86_64、重み 1/40）
+  - 受入条件 — 公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/hostserver/src/lists](../../crates/hostserver/src/lists)
+  - integration — [.aidev/works/20261119-native-hostserver-lists/test-result.md](../../.aidev/works/20261119-native-hostserver-lists/test-result.md)
+  - review — [.aidev/works/20261119-native-hostserver-lists/review.md](../../.aidev/works/20261119-native-hostserver-lists/review.md)
+- `T11.lists-api-windows` [受入済み] QGYオブジェクト・利用者・ジョブ一覧をnative API/probeで完了する（windows x86_64、重み 1/40）
+  - 受入条件 — 公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/hostserver/src/lists](../../crates/hostserver/src/lists)
+  - integration — [.aidev/works/20261119-native-hostserver-lists/test-result.md](../../.aidev/works/20261119-native-hostserver-lists/test-result.md)
+  - review — [.aidev/works/20261119-native-hostserver-lists/review.md](../../.aidev/works/20261119-native-hostserver-lists/review.md)
+- `T11.lists-live-linux` [受入済み] QGYオブジェクト・利用者・ジョブ一覧を実機で完了する（linux x86_64、重み 1/40）
+  - 受入条件 — 明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。
+  - 判定 — 実機の認証・読み取り専用呼出／一覧の受入に限定する。変更を伴う業務操作は別経路。
+  - implementation — [crates/hostserver/src/lists](../../crates/hostserver/src/lists)
+  - integration — [.aidev/works/20261119-native-hostserver-lists/test-result.md](../../.aidev/works/20261119-native-hostserver-lists/test-result.md)
+  - review — [.aidev/works/20261119-native-hostserver-lists/review.md](../../.aidev/works/20261119-native-hostserver-lists/review.md)
+- `T11.lists-live-windows` [受入済み] QGYオブジェクト・利用者・ジョブ一覧を実機で完了する（windows x86_64、重み 1/40）
+  - 受入条件 — 明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。
+  - 判定 — 実機の認証・読み取り専用呼出／一覧の受入に限定する。変更を伴う業務操作は別経路。
+  - implementation — [crates/hostserver/src/lists](../../crates/hostserver/src/lists)
+  - integration — [.aidev/works/20261119-native-hostserver-lists/test-result.md](../../.aidev/works/20261119-native-hostserver-lists/test-result.md)
+  - review — [.aidev/works/20261119-native-hostserver-lists/review.md](../../.aidev/works/20261119-native-hostserver-lists/review.md)
+- `T11.spool-api-linux` [受入済み] spool本文取得・返信・削除をnative API/probeで完了する（linux x86_64、重み 1/40）
+  - 受入条件 — 公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/hostserver/src/spool](../../crates/hostserver/src/spool)
+  - integration — [.aidev/works/20261119-native-hostserver-spool/test-result.md](../../.aidev/works/20261119-native-hostserver-spool/test-result.md)
+  - review — [.aidev/works/20261119-native-hostserver-spool/review.md](../../.aidev/works/20261119-native-hostserver-spool/review.md)
+- `T11.spool-api-windows` [受入済み] spool本文取得・返信・削除をnative API/probeで完了する（windows x86_64、重み 1/40）
+  - 受入条件 — 公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/hostserver/src/spool](../../crates/hostserver/src/spool)
+  - integration — [.aidev/works/20261119-native-hostserver-spool/test-result.md](../../.aidev/works/20261119-native-hostserver-spool/test-result.md)
+  - review — [.aidev/works/20261119-native-hostserver-spool/review.md](../../.aidev/works/20261119-native-hostserver-spool/review.md)
+- `T11.spool-live-linux` [未検証] spool本文取得・返信・削除を実機で完了する（linux x86_64、重み 1/40）
+  - 受入条件 — 明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。
+  - 判定 — 一部の実機読み取り・不在応答やSQL/LOBは確認済み。タイトルの全操作、正のエントリー、transactionや変更結果の実機受入は未完。
+- `T11.spool-live-windows` [未検証] spool本文取得・返信・削除を実機で完了する（windows x86_64、重み 1/40）
+  - 受入条件 — 明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。
+  - 判定 — 一部の実機読み取り・不在応答やSQL/LOBは確認済み。タイトルの全操作、正のエントリー、transactionや変更結果の実機受入は未完。
+- `T11.ifs-api-linux` [受入済み] IFS一覧・読書き・変更・閉鎖をnative API/probeで完了する（linux x86_64、重み 1/40）
+  - 受入条件 — 公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/hostserver/src/ifs](../../crates/hostserver/src/ifs)
+  - integration — [.aidev/works/20261119-native-hostserver-ifs/test-result.md](../../.aidev/works/20261119-native-hostserver-ifs/test-result.md)
+  - review — [.aidev/works/20261119-native-hostserver-ifs/review.md](../../.aidev/works/20261119-native-hostserver-ifs/review.md)
+- `T11.ifs-api-windows` [受入済み] IFS一覧・読書き・変更・閉鎖をnative API/probeで完了する（windows x86_64、重み 1/40）
+  - 受入条件 — 公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/hostserver/src/ifs](../../crates/hostserver/src/ifs)
+  - integration — [.aidev/works/20261119-native-hostserver-ifs/test-result.md](../../.aidev/works/20261119-native-hostserver-ifs/test-result.md)
+  - review — [.aidev/works/20261119-native-hostserver-ifs/review.md](../../.aidev/works/20261119-native-hostserver-ifs/review.md)
+- `T11.ifs-live-linux` [未検証] IFS一覧・読書き・変更・閉鎖を実機で完了する（linux x86_64、重み 1/40）
+  - 受入条件 — 明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。
+  - 判定 — 一部の実機読み取り・不在応答やSQL/LOBは確認済み。タイトルの全操作、正のエントリー、transactionや変更結果の実機受入は未完。
+- `T11.ifs-live-windows` [未検証] IFS一覧・読書き・変更・閉鎖を実機で完了する（windows x86_64、重み 1/40）
+  - 受入条件 — 明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。
+  - 判定 — 一部の実機読み取り・不在応答やSQL/LOBは確認済み。タイトルの全操作、正のエントリー、transactionや変更結果の実機受入は未完。
+- `T11.dtaq-api-linux` [受入済み] DTAQ送受信・待機・作成・削除をnative API/probeで完了する（linux x86_64、重み 1/40）
+  - 受入条件 — 公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/hostserver/src/data_queue](../../crates/hostserver/src/data_queue)
+  - integration — [.aidev/works/20261119-native-hostserver-data-queue/test-result.md](../../.aidev/works/20261119-native-hostserver-data-queue/test-result.md)
+  - review — [.aidev/works/20261119-native-hostserver-data-queue/review.md](../../.aidev/works/20261119-native-hostserver-data-queue/review.md)
+- `T11.dtaq-api-windows` [受入済み] DTAQ送受信・待機・作成・削除をnative API/probeで完了する（windows x86_64、重み 1/40）
+  - 受入条件 — 公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/hostserver/src/data_queue](../../crates/hostserver/src/data_queue)
+  - integration — [.aidev/works/20261119-native-hostserver-data-queue/test-result.md](../../.aidev/works/20261119-native-hostserver-data-queue/test-result.md)
+  - review — [.aidev/works/20261119-native-hostserver-data-queue/review.md](../../.aidev/works/20261119-native-hostserver-data-queue/review.md)
+- `T11.dtaq-live-linux` [未検証] DTAQ送受信・待機・作成・削除を実機で完了する（linux x86_64、重み 1/40）
+  - 受入条件 — 明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。
+  - 判定 — 一部の実機読み取り・不在応答やSQL/LOBは確認済み。タイトルの全操作、正のエントリー、transactionや変更結果の実機受入は未完。
+- `T11.dtaq-live-windows` [未検証] DTAQ送受信・待機・作成・削除を実機で完了する（windows x86_64、重み 1/40）
+  - 受入条件 — 明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。
+  - 判定 — 一部の実機読み取り・不在応答やSQL/LOBは確認済み。タイトルの全操作、正のエントリー、transactionや変更結果の実機受入は未完。
+- `T11.ddm-api-linux` [受入済み] DDMメンバー開閉・レコード書込みをnative API/probeで完了する（linux x86_64、重み 1/40）
+  - 受入条件 — 公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/hostserver/src/ddm](../../crates/hostserver/src/ddm)
+  - integration — [.aidev/works/20261119-native-hostserver-ddm/test-result.md](../../.aidev/works/20261119-native-hostserver-ddm/test-result.md)
+  - review — [.aidev/works/20261119-native-hostserver-ddm/review.md](../../.aidev/works/20261119-native-hostserver-ddm/review.md)
+- `T11.ddm-api-windows` [受入済み] DDMメンバー開閉・レコード書込みをnative API/probeで完了する（windows x86_64、重み 1/40）
+  - 受入条件 — 公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/hostserver/src/ddm](../../crates/hostserver/src/ddm)
+  - integration — [.aidev/works/20261119-native-hostserver-ddm/test-result.md](../../.aidev/works/20261119-native-hostserver-ddm/test-result.md)
+  - review — [.aidev/works/20261119-native-hostserver-ddm/review.md](../../.aidev/works/20261119-native-hostserver-ddm/review.md)
+- `T11.ddm-live-linux` [未検証] DDMメンバー開閉・レコード書込みを実機で完了する（linux x86_64、重み 1/40）
+  - 受入条件 — 明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。
+  - 判定 — 一部の実機読み取り・不在応答やSQL/LOBは確認済み。タイトルの全操作、正のエントリー、transactionや変更結果の実機受入は未完。
+- `T11.ddm-live-windows` [未検証] DDMメンバー開閉・レコード書込みを実機で完了する（windows x86_64、重み 1/40）
+  - 受入条件 — 明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。
+  - 判定 — 一部の実機読み取り・不在応答やSQL/LOBは確認済み。タイトルの全操作、正のエントリー、transactionや変更結果の実機受入は未完。
+- `T11.sql-workflow-api-linux` [未実装] SQL取込・INSERT・バッチをnative API/probeで完了する（linux x86_64、重み 1/40）
+  - 受入条件 — 公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+- `T11.sql-workflow-api-windows` [未実装] SQL取込・INSERT・バッチをnative API/probeで完了する（windows x86_64、重み 1/40）
+  - 受入条件 — 公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+- `T11.sql-workflow-live-linux` [未実装] SQL取込・INSERT・バッチを実機で完了する（linux x86_64、重み 1/40）
+  - 受入条件 — 明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。
+  - 判定 — 一部の実機読み取り・不在応答やSQL/LOBは確認済み。タイトルの全操作、正のエントリー、transactionや変更結果の実機受入は未完。
+- `T11.sql-workflow-live-windows` [未実装] SQL取込・INSERT・バッチを実機で完了する（windows x86_64、重み 1/40）
+  - 受入条件 — 明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。
+  - 判定 — 一部の実機読み取り・不在応答やSQL/LOBは確認済み。タイトルの全操作、正のエントリー、transactionや変更結果の実機受入は未完。
+- `T11.sql-plan-api-linux` [未実装] SQLプラン・キャッシュ・取得をnative API/probeで完了する（linux x86_64、重み 1/40）
+  - 受入条件 — 公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+- `T11.sql-plan-api-windows` [未実装] SQLプラン・キャッシュ・取得をnative API/probeで完了する（windows x86_64、重み 1/40）
+  - 受入条件 — 公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+- `T11.sql-plan-live-linux` [未実装] SQLプラン・キャッシュ・取得を実機で完了する（linux x86_64、重み 1/40）
+  - 受入条件 — 明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。
+  - 判定 — 一部の実機読み取り・不在応答やSQL/LOBは確認済み。タイトルの全操作、正のエントリー、transactionや変更結果の実機受入は未完。
+- `T11.sql-plan-live-windows` [未実装] SQLプラン・キャッシュ・取得を実機で完了する（windows x86_64、重み 1/40）
+  - 受入条件 — 明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。
+  - 判定 — 一部の実機読み取り・不在応答やSQL/LOBは確認済み。タイトルの全操作、正のエントリー、transactionや変更結果の実機受入は未完。
+- `T11.program-business-linux` [未検証] 型付きCLの業務操作を実機で完了する（linux x86_64、重み 1/80）
+  - 受入条件 — 専用対象で型付きCLの業務結果と後片付けを確認する。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+- `T11.program-business-windows` [未検証] 型付きCLの業務操作を実機で完了する（windows x86_64、重み 1/80）
+  - 受入条件 — 専用対象で型付きCLの業務結果と後片付けを確認する。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+
+### T12 TN3270・VTをそれぞれ追加設計し、Rustで既存契約を検証する
+
+2プロトコル×2必須OS×固定対向の操作と匿名実機接続へ均等配分。
+
+- `T12.tn3270-operation-linux` [受入済み] TN3270を表示・入力・送信・切断する（linux x86_64、重み 1/8）
+  - 受入条件 — 公開端末と固定対向で表示、入力、キーとAID／VT貼り付け・寸法通知、秘匿、終了を検証する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [web/assets/terminal.js](../../web/assets/terminal.js)
+  - integration — [.aidev/works/20261120-native-multiprotocol-webview/test-result.md](../../.aidev/works/20261120-native-multiprotocol-webview/test-result.md)
+  - review — [.aidev/works/20261120-native-multiprotocol-webview/review.md](../../.aidev/works/20261120-native-multiprotocol-webview/review.md)
+- `T12.tn3270-operation-windows` [受入済み] TN3270を表示・入力・送信・切断する（windows x86_64、重み 1/8）
+  - 受入条件 — 公開端末と固定対向で表示、入力、キーとAID／VT貼り付け・寸法通知、秘匿、終了を検証する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [web/assets/terminal.js](../../web/assets/terminal.js)
+  - integration — [.aidev/works/20261120-native-multiprotocol-webview/test-result.md](../../.aidev/works/20261120-native-multiprotocol-webview/test-result.md)
+  - review — [.aidev/works/20261120-native-multiprotocol-webview/review.md](../../.aidev/works/20261120-native-multiprotocol-webview/review.md)
+- `T12.tn3270-anonymous-linux` [受入済み] TN3270の匿名実機初期画面を取得し終了する（linux x86_64、重み 1/8）
+  - 受入条件 — 匿名初期画面を実ホストから取得し、ラベルと秘匿を照合して閉じる。実機での認証・業務入力はこの単位に含めない。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [scripts/native-multiprotocol-live.py](../../scripts/native-multiprotocol-live.py)
+  - integration — [.aidev/works/20261120-native-multiprotocol-webview/test-result.md](../../.aidev/works/20261120-native-multiprotocol-webview/test-result.md)
+  - review — [.aidev/works/20261120-native-multiprotocol-webview/review.md](../../.aidev/works/20261120-native-multiprotocol-webview/review.md)
+- `T12.tn3270-anonymous-windows` [受入済み] TN3270の匿名実機初期画面を取得し終了する（windows x86_64、重み 1/8）
+  - 受入条件 — 匿名初期画面を実ホストから取得し、ラベルと秘匿を照合して閉じる。実機での認証・業務入力はこの単位に含めない。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [scripts/native-multiprotocol-live.py](../../scripts/native-multiprotocol-live.py)
+  - integration — [.aidev/works/20261120-native-multiprotocol-webview/test-result.md](../../.aidev/works/20261120-native-multiprotocol-webview/test-result.md)
+  - review — [.aidev/works/20261120-native-multiprotocol-webview/review.md](../../.aidev/works/20261120-native-multiprotocol-webview/review.md)
+- `T12.vt-operation-linux` [受入済み] VTを表示・入力・送信・切断する（linux x86_64、重み 1/8）
+  - 受入条件 — 公開端末と固定対向で表示、入力、キーとAID／VT貼り付け・寸法通知、秘匿、終了を検証する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [web/assets/terminal.js](../../web/assets/terminal.js)
+  - integration — [.aidev/works/20261120-native-multiprotocol-webview/test-result.md](../../.aidev/works/20261120-native-multiprotocol-webview/test-result.md)
+  - review — [.aidev/works/20261120-native-multiprotocol-webview/review.md](../../.aidev/works/20261120-native-multiprotocol-webview/review.md)
+- `T12.vt-operation-windows` [受入済み] VTを表示・入力・送信・切断する（windows x86_64、重み 1/8）
+  - 受入条件 — 公開端末と固定対向で表示、入力、キーとAID／VT貼り付け・寸法通知、秘匿、終了を検証する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [web/assets/terminal.js](../../web/assets/terminal.js)
+  - integration — [.aidev/works/20261120-native-multiprotocol-webview/test-result.md](../../.aidev/works/20261120-native-multiprotocol-webview/test-result.md)
+  - review — [.aidev/works/20261120-native-multiprotocol-webview/review.md](../../.aidev/works/20261120-native-multiprotocol-webview/review.md)
+- `T12.vt-anonymous-linux` [受入済み] VTの匿名実機初期画面を取得し終了する（linux x86_64、重み 1/8）
+  - 受入条件 — 匿名初期画面を実ホストから取得し、ラベルと秘匿を照合して閉じる。実機での認証・業務入力はこの単位に含めない。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [scripts/native-multiprotocol-live.py](../../scripts/native-multiprotocol-live.py)
+  - integration — [.aidev/works/20261120-native-multiprotocol-webview/test-result.md](../../.aidev/works/20261120-native-multiprotocol-webview/test-result.md)
+  - review — [.aidev/works/20261120-native-multiprotocol-webview/review.md](../../.aidev/works/20261120-native-multiprotocol-webview/review.md)
+- `T12.vt-anonymous-windows` [受入済み] VTの匿名実機初期画面を取得し終了する（windows x86_64、重み 1/8）
+  - 受入条件 — 匿名初期画面を実ホストから取得し、ラベルと秘匿を照合して閉じる。実機での認証・業務入力はこの単位に含めない。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [scripts/native-multiprotocol-live.py](../../scripts/native-multiprotocol-live.py)
+  - integration — [.aidev/works/20261120-native-multiprotocol-webview/test-result.md](../../.aidev/works/20261120-native-multiprotocol-webview/test-result.md)
+  - review — [.aidev/works/20261120-native-multiprotocol-webview/review.md](../../.aidev/works/20261120-native-multiprotocol-webview/review.md)
+
+### T13 GUI非依存のRustサーバーと全提供形態をnative APIで接続し、認可・秘密・MCP等を検証する
+
+製品入口を14の目的へ均等配分。OS依存のGUI目的はLinux/Windowsへ同じ重みで展開する。
+
+- `T13.access-linux` [受入済み] サインイン・設定選択・接続・ログアウトする（linux x86_64、重み 1/28）
+  - 受入条件 — ローカル、管理者、一般利用者が保存先を選び、端末入力後に失効・画面消去・回線終了を確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/server/src/application](../../crates/server/src/application)
+  - integration — [.aidev/works/20261120-native-application-authority/test-result.md](../../.aidev/works/20261120-native-application-authority/test-result.md)
+  - review — [.aidev/works/20261120-native-application-authority/review.md](../../.aidev/works/20261120-native-application-authority/review.md)
+- `T13.access-windows` [受入済み] サインイン・設定選択・接続・ログアウトする（windows x86_64、重み 1/28）
+  - 受入条件 — ローカル、管理者、一般利用者が保存先を選び、端末入力後に失効・画面消去・回線終了を確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/server/src/application](../../crates/server/src/application)
+  - integration — [.aidev/works/20261120-native-application-authority/test-result.md](../../.aidev/works/20261120-native-application-authority/test-result.md)
+  - review — [.aidev/works/20261120-native-application-authority/review.md](../../.aidev/works/20261120-native-application-authority/review.md)
+- `T13.terminal-linux` [受入済み] 3種類の保存端末をWebViewから操作する（linux x86_64、重み 1/28）
+  - 受入条件 — 5250・3270・VTを保存設定から開き、操作・ホスト応答・切断を同じ所有境界で確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [web/assets/terminal.js](../../web/assets/terminal.js)
+  - integration — [.aidev/works/20261120-native-multiprotocol-webview/test-result.md](../../.aidev/works/20261120-native-multiprotocol-webview/test-result.md)
+  - review — [.aidev/works/20261120-native-multiprotocol-webview/review.md](../../.aidev/works/20261120-native-multiprotocol-webview/review.md)
+- `T13.terminal-windows` [受入済み] 3種類の保存端末をWebViewから操作する（windows x86_64、重み 1/28）
+  - 受入条件 — 5250・3270・VTを保存設定から開き、操作・ホスト応答・切断を同じ所有境界で確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [web/assets/terminal.js](../../web/assets/terminal.js)
+  - integration — [.aidev/works/20261120-native-multiprotocol-webview/test-result.md](../../.aidev/works/20261120-native-multiprotocol-webview/test-result.md)
+  - review — [.aidev/works/20261120-native-multiprotocol-webview/review.md](../../.aidev/works/20261120-native-multiprotocol-webview/review.md)
+- `T13.printer-manual-linux` [受入済み] SCS帳票を選びプレビュー・取得・出力判断する（linux x86_64、重み 1/56）
+  - 受入条件 — 保存プリンターでSCSプレビュー、HTML取得、明示EOJ判断と失効時の本文消去を確認する。
+  - 判定 — 手動の独立経路はT1〜T5の差分点検と両OSの実測で確認。システム印刷取消はT5の別単位。
+  - implementation — [web/assets/printer.js](../../web/assets/printer.js)
+  - integration — [.aidev/works/20261120-native-printer-application/verification/native-printing.json](../../.aidev/works/20261120-native-printer-application/verification/native-printing.json)
+  - review — [.aidev/works/20261120-native-printer-application/review.md](../../.aidev/works/20261120-native-printer-application/review.md)
+- `T13.printer-manual-windows` [受入済み] SCS帳票を選びプレビュー・取得・出力判断する（windows x86_64、重み 1/56）
+  - 受入条件 — 保存プリンターでSCSプレビュー、HTML取得、明示EOJ判断と失効時の本文消去を確認する。
+  - 判定 — 手動の独立経路はT1〜T5の差分点検と両OSの実測で確認。システム印刷取消はT5の別単位。
+  - implementation — [web/assets/printer.js](../../web/assets/printer.js)
+  - integration — [.aidev/works/20261120-native-printer-application/verification/native-printing.json](../../.aidev/works/20261120-native-printer-application/verification/native-printing.json)
+  - review — [.aidev/works/20261120-native-printer-application/review.md](../../.aidev/works/20261120-native-printer-application/review.md)
+- `T13.printer-hpt-linux` [未検証] HPT帳票を選びファイル取得する（linux x86_64、重み 1/56）
+  - 受入条件 — 保存プリンターのHPT形式を実WebViewから取得し、本文と明示EOJ・失効時の消去を確認する。
+  - 判定 — ライブラリ受信は検証済み。HPTの製品WebView結合は未確認。
+- `T13.printer-hpt-windows` [未検証] HPT帳票を選びファイル取得する（windows x86_64、重み 1/56）
+  - 受入条件 — 保存プリンターのHPT形式を実WebViewから取得し、本文と明示EOJ・失効時の消去を確認する。
+  - 判定 — ライブラリ受信は検証済み。HPTの製品WebView結合は未確認。
+- `T13.printer-linked-linux` [受入済み] 端末を維持して関連帳票を開き入力へ戻る（linux x86_64、重み 1/28）
+  - 受入条件 — 装置名確定後の成功時の表示・関連帳票、入力復帰、同一利用者の別Grantとログアウト時の回線・本文消去を確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/server/src/printer/association.rs](../../crates/server/src/printer/association.rs)
+  - integration — [.aidev/works/20261120-native-printer-association/test-result.md](../../.aidev/works/20261120-native-printer-association/test-result.md)
+  - review — [.aidev/works/20261120-native-printer-association/review.md](../../.aidev/works/20261120-native-printer-association/review.md)
+- `T13.printer-linked-windows` [受入済み] 端末を維持して関連帳票を開き入力へ戻る（windows x86_64、重み 1/28）
+  - 受入条件 — 装置名確定後の成功時の表示・関連帳票、入力復帰、同一利用者の別Grantとログアウト時の回線・本文消去を確認する。
+  - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
+  - implementation — [crates/server/src/printer/association.rs](../../crates/server/src/printer/association.rs)
+  - integration — [.aidev/works/20261120-native-printer-association/test-result.md](../../.aidev/works/20261120-native-printer-association/test-result.md)
+  - review — [.aidev/works/20261120-native-printer-association/review.md](../../.aidev/works/20261120-native-printer-association/review.md)
+- `T13.auto-pdf-linux` [未実装] 帳票を信頼済み保存先へ自動PDF出力する（linux x86_64、重み 1/28）
+  - 受入条件 — 製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+- `T13.auto-pdf-windows` [未実装] 帳票を信頼済み保存先へ自動PDF出力する（windows x86_64、重み 1/28）
+  - 受入条件 — 製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+- `T13.auto-print-linux` [未実装] 帳票を指定OSプリンターへ自動出力する（linux x86_64、重み 1/28）
+  - 受入条件 — 製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+- `T13.auto-print-windows` [未実装] 帳票を指定OSプリンターへ自動出力する（windows x86_64、重み 1/28）
+  - 受入条件 — 製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+- `T13.host-api` [未実装] 認可付き製品APIからホストサービス操作を完了する（HTTP、重み 1/14）
+  - 受入条件 — 製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+- `T13.host-ui-linux` [未実装] WebViewからホスト一覧・SQL・IFS等の操作を完了する（linux x86_64、重み 1/28）
+  - 受入条件 — 製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+- `T13.host-ui-windows` [未実装] WebViewからホスト一覧・SQL・IFS等の操作を完了する（windows x86_64、重み 1/28）
+  - 受入条件 — 製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+- `T13.cli-tui-linux` [未実装] CLI/TUIで接続・端末操作・切断する（linux x86_64、重み 1/28）
+  - 受入条件 — 製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+- `T13.cli-tui-windows` [未実装] CLI/TUIで接続・端末操作・切断する（windows x86_64、重み 1/28）
+  - 受入条件 — 製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+- `T13.mcp-stdio` [未実装] MCP stdioクライアントから端末・ホスト操作する（stdio、重み 1/14）
+  - 受入条件 — 製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+- `T13.mcp-http` [未実装] MCP HTTPクライアントから認可付きで操作する（HTTP、重み 1/14）
+  - 受入条件 — 製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+- `T13.vscode` [範囲不明] VS Codeからnative端末・ホスト操作する（VS Code / 方式未確定、重み 1/14）
+  - 受入条件 — 製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+- `T13.hllapi` [未実装] HLLAPI利用側から端末取得・入力・終了する（Windows native、重み 1/14）
+  - 受入条件 — 製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+- `T13.customization-linux` [未実装] 外観・キー割当・マクロを画面から保存・再利用する（linux x86_64、重み 1/28）
+  - 受入条件 — 製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+- `T13.customization-windows` [未実装] 外観・キー割当・マクロを画面から保存・再利用する（windows x86_64、重み 1/28）
+  - 受入条件 — 製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+
+### T14 OS/CPU別配布・ランタイム・新規インストール・新製品データ保全を検証し、配布の受け入れ結果を記録する
+
+Linux/Windowsの新規導入・更新保全と、macOSの範囲確定を5独立単位へ均等配分。
+
+- `T14.install-linux` [未実装] 配布物をクリーン環境へ導入しホスト接続する（linux x86_64、重み 1/5）
+  - 受入条件 — OS/CPU・ランタイム要件を確定し、配布物からNodeなしで初回起動・ホスト接続・端末入力・削除を確認する。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+- `T14.install-windows` [未実装] 配布物をクリーン環境へ導入しホスト接続する（windows x86_64、重み 1/5）
+  - 受入条件 — OS/CPU・ランタイム要件を確定し、配布物からNodeなしで初回起動・ホスト接続・端末入力・削除を確認する。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+- `T14.update-linux` [未実装] 配布物の更新・終了で新規データを保全する（linux x86_64、重み 1/5）
+  - 受入条件 — 新規製品データをインストーラーの更新・終了・再起動後に保持し、失敗時の保全を確認する。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+- `T14.update-windows` [未実装] 配布物の更新・終了で新規データを保全する（windows x86_64、重み 1/5）
+  - 受入条件 — 新規製品データをインストーラーの更新・終了・再起動後に保持し、失敗時の保全を確認する。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+- `T14.macos` [範囲不明] macOS配布範囲を確定して新規導入を確認する（macOS / CPU未確定、重み 1/5）
+  - 受入条件 — 対応対象と環境を確定し、配布・導入・更新とデータ保全を確認する。
+  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+
+## 残り経路
+
+T5.ime-linux、T5.ime-windows、T5.clipboard-windows、T5.save-dialog-linux、T5.save-dialog-windows、T5.print-windows、T5.lifecycle-linux、T5.lifecycle-windows、T5.macos-scope、T6.idle-linux、T6.idle-windows、T6.active-linux、T6.active-windows、T6.long-run-linux、T6.long-run-windows、T8.native-contracts、T10.association-failure-linux、T10.association-failure-windows、T10.live-host-linux、T10.live-host-windows、T11.sql-live-linux、T11.sql-live-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ifs-live-linux、T11.ifs-live-windows、T11.dtaq-live-linux、T11.dtaq-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T11.sql-workflow-api-linux、T11.sql-workflow-api-windows、T11.sql-workflow-live-linux、T11.sql-workflow-live-windows、T11.sql-plan-api-linux、T11.sql-plan-api-windows、T11.sql-plan-live-linux、T11.sql-plan-live-windows、T11.program-business-linux、T11.program-business-windows、T13.printer-hpt-linux、T13.printer-hpt-windows、T13.auto-pdf-linux、T13.auto-pdf-windows、T13.auto-print-linux、T13.auto-print-windows、T13.host-api、T13.host-ui-linux、T13.host-ui-windows、T13.cli-tui-linux、T13.cli-tui-windows、T13.mcp-stdio、T13.mcp-http、T13.vscode、T13.hllapi、T13.customization-linux、T13.customization-windows、T14.install-linux、T14.install-windows、T14.update-linux、T14.update-windows、T14.macos
+
+[更新規約](policy.md) / [JSON台帳](progress.json) / [固定重みの基準](progress-basis-v1.json)

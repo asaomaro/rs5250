@@ -1,0 +1,14 @@
+# 決定記録
+
+## D1: 手動帳票のHPT取得は未検証として初版から残す
+
+- 背景: 独立点検で、実WebViewのダウンロード記録はSCS由来HTMLだけで、HPT結合を証明していないと判明した
+- 決定: 元の手動帳票1/14をSCS/HPT・Linux/Windowsの各1/56へ配分する。HPTは加点しない
+- 根拠: native-printer-application/verification/native-printing.jsonとscripts/terminal-webview-smoke.pyのダウンロード検査
+- 影響: 初回公表前の棚卸し補正であり、受入取消や開発増分として比較しない
+
+## D2: 固定basisの指紋を各スナップショットへ保存する
+
+- 背景: basisへの参照先だけを検査すると、そのファイルの意図しない変更を見逃す
+- 決定: basis_sha256をJSONへ記録し、CLIが実体の指紋と比較する。旧basisとスナップショットは更新しない
+- 影響: 重み保存と同版定義比較に加え、単独のbasis編集も拒否する
