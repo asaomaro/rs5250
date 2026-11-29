@@ -18,3 +18,9 @@
 - 背景: T3点検で、初版得点を最新JSONへassertしているため正当な受入更新でも回帰試験が失敗すると判明
 - 決定: 不正台帳・遷移のfixtureは初版snapshotから作り、最新CLIの得点は現在のFraction合計と照合する
 - 影響: T3の対象へfixture修正を追加。公表時の試験を省略せず継続できる
+
+## D4: ユーザー指示どおりPRなしでmainへ着地する
+
+- 決定: タスク別commit・pushの履歴を保持し、正式検証と独立reviewを通したworkをmainへマージ・pushする
+- 根拠: 2026-11-29ユーザー指示とAGENTS.mdのaidev運用
+- 影響: deliver skillの一般的なPR停止手順より明示指示を優先する。backlogディレクトリはなく同期対象なし
