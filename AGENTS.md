@@ -65,3 +65,15 @@
 - DDMの検証手順は `docs/reference/native-hostserver-ddm.md`。Program probeの `--scenario ddm` は専用認証とローカル終了だけを確認する。実機の正のメンバー開閉や書込みは専用の検証対象が必要。固定対向の結果と分けて記録する。
 - Databaseの検証手順は `docs/reference/native-hostserver-database.md`。同じclient examplesの事前ビルドでSQL probeを生成する。smokeにはNode無しPATHのSQL self-check、stdlib契約試験、コンパイル済みprobeを用いる合成TCP loopbackを含める。実ホストとの接続、SQL実行、GUIの結果はそれぞれ実測を記録する
 - Source/Linux/Windowsの2fresh安全live、全workspace/必要examples/Node無し、Windows launcher/GUIの親統合は`.aidev/works/20261116-native-hostserver-program/integration-checklist.md`へ証拠と共に記録する。子単独の合成結果、過去snapshot、異なるjob間の値を実機成功へ補完せず、秘密/raw/実識別子/digestは記録しない
+
+
+## 検証と記録を変更規模に合わせる（2026-12-04ユーザー指示）
+
+Sodashitsu Rust化PJで見直した方針を、このRust化PJにも適用する。以下は既存の検証手順を実行する範囲と回数を定める。ACSの一次照合、秘密管理、実機・固定対向・実OSの区別、必要なexamplesの事前build、安全境界は維持する。
+
+- tasksで変更箇所・壊れ得る利用操作・対応する既存試験を結び付ける。変更したcrate/機能を一度検証し、未変更領域の全体再試験を固定セットにしない。全workspace/全examples/両OSの一括手順は、正式な全体受入や共有経路変更など必要な範囲で使う。既存のtarget/profile/featureと成果物を再利用し、関係するexamplesだけを事前buildする。競合解消や実際の退行の疑いがあれば、その影響範囲を追加する。
+- task内の確認は新規・高リスク部分に絞り、同じ候補の全ケース結合を途中・結合・正式の各段階で重複実行しない。正式な結合・起動確認にまとめる。修正後の再実行は、変更した範囲と失敗した条件に絞る。
+- 負対照は、不具合修正の回帰テストが修正前に失敗することを確かめる際に行う。新機能の全ガードを意図的に外す変異試験を、一律の完了条件にしない。権限・取消・結果不明など必要な異常系は残す。
+- taskcheckは重要な状態・保存・権限・所有の変更に限定する。文書・見た目・試験追加だけはcrossへまとめる。crossはtask間の契約だけ、fresh finalは最終差分と受入条件・検証証拠を点検し、同じ全面点検や試験を二重に依頼しない。独立最終レビューは省かず、修正再レビューは修正差分と影響範囲に絞る。nitだけでは差し戻さない。
+- 証跡は対象HEAD、変更有無、コマンド、終了結果、必要な配布物・fixtureの識別と安全なログ参照を基本にする。同じbinary/fixtureのSHAは一度記録して参照し、通常runごとの全source/全runtime manifestや成功ログ全文の複製を作らない。負対照では変更ファイルのbytes/mode復元と同一positiveの識別、秘密を含まない失敗の証拠を残す。秘密・実機本文の記録禁止は緩めない。
+- 既存の型・API・試験・fixtureを再利用し、workごとの汎用検証基盤や重複文書を新設しない。文書は差分固有の判断・AC・対象・検証範囲に絞る。移行元にない便利操作や未変更領域の堅牢化を移行の必須範囲に追加しない。workは利用者が一連の操作を完了できる単位にまとめる。
