@@ -1,0 +1,499 @@
+//! Vue owns an unsubmitted draft; this owner validates its semantic edits in one native candidate.
+//! Character replay is deliberately avoided: field completion must not emit an intermediate auto-AID.
+use super::{
+    InputApplied, InputBlock, InputOutcome, InputRejection, aid, character, edit, validation,
+};
+use crate::{
+    aid_keys::AidKey,
+    datastream::{
+        DisplayState,
+        effects::{Effect, PendingAidId},
+        error::{DisplayError, DisplayResource as R, UnsupportedFeature},
+        frame::{DbcsRole, Frame},
+        limits::Ledger,
+        transaction::Transaction,
+    },
+    screen::{
+        error::ScreenResource,
+        field::{ContinuedSegment, DbcsType},
+    },
+};
+use std::fmt;
+
+/// A session consumer must pair this request with the publication's DisplayVersion.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Draft {
+    pub fields: Vec<FieldDraft>,
+    pub cursor: usize,
+    pub aid: AidKey,
+}
+
+impl fmt::Debug for Draft {
+    /// Even rejected drafts can contain passwords; only counts belong in diagnostics.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Draft")
+            .field("fields", &self.fields.len())
+            .finish_non_exhaustive()
+    }
+}
+
+/// Declaration identity and sorted, non-overlapping physical edits belong to one base publication.
+#[derive(Clone, PartialEq, Eq)]
+pub struct FieldDraft {
+    pub start: usize,
+    pub length: usize,
+    pub edits: Vec<DraftEdit>,
+    pub completion: Option<Completion>,
+}
+impl fmt::Debug for FieldDraft {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("FieldDraft")
+            .field("edits", &self.edits.len())
+            .finish_non_exhaustive()
+    }
+}
+
+/// Completion carries the actual key and pre-completion caret, never a client assertion of validation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Completion {
+    pub offset: usize,
+    pub key: CompletionKey,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CompletionKey {
+    Exit,
+    Plus,
+    Minus,
+}
+
+/// Offsets address cells in this same field; omitted cells keep their original private contents.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct DraftEdit {
+    pub offset: usize,
+    pub value: DraftValue,
+}
+impl fmt::Debug for DraftEdit {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("DraftEdit { .. }")
+    }
+}
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum DraftValue {
+    Character(char),
+    Null,
+    /// Resolve only within this field in the unchanged base frame, including masked contents.
+    Retain {
+        source: usize,
+        length: usize,
+    },
+    Dup,
+    FieldMark,
+}
+impl fmt::Debug for DraftValue {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("DraftValue(<redacted>)")
+    }
+}
+
+/// The initial producer handles ordinary SBCS fields explicitly; complex NLS is never flattened.
+fn ordinary(frame: &Frame, id: usize, ledger: &mut Ledger) -> Result<(), DisplayError> {
+    let field = frame.fields[id];
+    if field.spec.dbcs != DbcsType::None
+        || field.spec.unicode.is_some()
+        || field.spec.continued != ContinuedSegment::None
+    {
+        return Err(DisplayError::UnsupportedFeature(
+            UnsupportedFeature::FieldControl,
+        ));
+    }
+    let cells = frame
+        .cells
+        .get(field.spec.start..field.spec.start + field.spec.len)
+        .ok_or(DisplayError::InvalidFrame)?;
+    ledger.screen.charge(ScreenResource::Work, cells.len())?;
+    if cells.iter().any(|c| {
+        c.dbcs != DbcsRole::None
+            || c.unicode.is_some()
+            || c.marker.is_some()
+            || c.field_attribute
+            || c.nls.is_some()
+            || c.scrollbar.is_some()
+    }) {
+        return Err(DisplayError::UnsupportedFeature(
+            UnsupportedFeature::FieldControl,
+        ));
+    }
+    Ok(())
+}
+
+/// Declaration identity is resolved independently of overlapping containing-field lookup.
+fn field_id(frame: &Frame, field: &FieldDraft, ledger: &mut Ledger) -> Result<usize, DisplayError> {
+    for (id, original) in frame.fields.iter().enumerate() {
+        ledger.screen.charge(ScreenResource::Work, 1)?;
+        if original.spec.start == field.start && original.spec.len == field.length {
+            return Ok(id);
+        }
+    }
+    Err(DisplayError::InvalidField { offset: 0 })
+}
+
+impl DisplayState {
+    /// Validate all drafts before the single AID decision; structural/resource failures commit nothing.
+    pub fn commit_draft(&mut self, draft: &Draft) -> Result<InputApplied, DisplayError> {
+        // SysReq and saved message continuations retain their existing specialized input owner.
+        if self.pending.is_some() || self.aux.sysreq.is_some() {
+            return Err(DisplayError::Busy);
+        }
+        if draft.cursor >= self.frame.cells.len() {
+            return Err(DisplayError::InvalidAddress { offset: 0 });
+        }
+        let flag = matches!(draft.aid, AidKey::Attn | AidKey::SysReq);
+        if self.frame.controls.keyboard_locked && flag && !draft.fields.is_empty() {
+            return Err(DisplayError::InvalidField { offset: 0 });
+        }
+        // InputBytes measures logical operands; host-independent Vec/enum layout is not wire input.
+        let mut cost = 1 + size_of::<usize>();
+        self.limits.check(R::FieldControls, draft.fields.len())?;
+        for field in &draft.fields {
+            cost = self
+                .limits
+                .checked_add(R::InputBytes, cost, 3 * size_of::<usize>() + 1)?;
+            self.limits.check(R::Commands, field.edits.len())?;
+            for edit in &field.edits {
+                let payload = match edit.value {
+                    DraftValue::Character(ch) => ch.len_utf8(),
+                    DraftValue::Retain { .. } => 2 * size_of::<usize>(),
+                    _ => 1,
+                };
+                cost =
+                    self.limits
+                        .checked_add(R::InputBytes, cost, size_of::<usize>() + payload)?;
+            }
+        }
+        self.limits.check(R::InputBytes, cost)?;
+        let sequence = self
+            .input_sequence
+            .checked_add(1)
+            .and_then(std::num::NonZeroU64::new)
+            .ok_or(DisplayError::ReplyCapacity)?;
+        let input_id = PendingAidId(sequence);
+        let mut trial = self.input_transaction(cost)?;
+        trial
+            .ledger
+            .reserve(size_of::<InputApplied>() - size_of::<super::super::apply::Applied>())?;
+        let outcome = if trial.frame.controls.keyboard_locked && !flag {
+            InputOutcome::Ignored(InputBlock::Locked)
+        } else if trial.frame.controls.error_help {
+            InputOutcome::Ignored(InputBlock::AwaitingHelp)
+        } else if trial.frame.controls.error_mode {
+            trial
+                .effects
+                .push(Effect::Alarm, &self.limits, &mut trial.ledger)?;
+            InputOutcome::Ignored(InputBlock::HostError)
+        } else {
+            super::super::text::translate(&mut trial.frame, self.config.ccsid, &mut trial.ledger)?;
+            super::super::write::finalize(&mut trial.frame, &mut trial.ledger)?;
+            self.apply_draft(&mut trial, draft)?;
+            let mut outcome = InputOutcome::Accepted;
+            for field in &draft.fields {
+                let Some(completion) = field.completion else {
+                    continue;
+                };
+                trial.frame.controls.cursor = field
+                    .start
+                    .checked_add(completion.offset)
+                    .ok_or(DisplayError::InvalidFrame)?;
+                trial.frame.controls.field_exited = false;
+                let raw = validation::finish(
+                    &mut trial.frame,
+                    match completion.key {
+                        CompletionKey::Exit => validation::Finish::Exit,
+                        CompletionKey::Plus => validation::Finish::Plus,
+                        CompletionKey::Minus => validation::Finish::Minus,
+                    },
+                    self.config.ccsid,
+                    &self.limits,
+                    &mut trial.ledger,
+                )?;
+                outcome = self.draft_outcome(&mut trial, raw)?;
+                if outcome != InputOutcome::Accepted {
+                    break;
+                }
+            }
+            if outcome == InputOutcome::Accepted {
+                let destination = edit::field_at(&trial.frame, draft.cursor, &mut trial.ledger)?
+                    .map(|(id, _)| id);
+                // Reaching the final field necessarily left the other edited fields. A missing
+                // completion claim cannot skip the same mandatory/modulus gate used by native movement.
+                for field in &draft.fields {
+                    let id = field_id(&trial.frame, field, &mut trial.ledger)?;
+                    if Some(id) != destination
+                        && (!field.edits.is_empty() || field.completion.is_some())
+                        && let Some(code) =
+                            validation::leaving(&trial.frame, id, &self.limits, &mut trial.ledger)?
+                    {
+                        outcome = self.draft_outcome(
+                            &mut trial,
+                            edit::Outcome::Operator {
+                                code,
+                                cursor: Some(field.start),
+                            },
+                        )?;
+                        break;
+                    }
+                }
+            }
+            if outcome == InputOutcome::Accepted {
+                trial.frame.controls.cursor = draft.cursor;
+                trial.frame.controls.vertical_hint = None;
+                // Completion of another field cannot waive the final caret field's FE check.
+                trial.frame.controls.field_exited = false;
+                let (raw, _) =
+                    aid::send(&mut trial, draft.aid, input_id, self.config, &self.limits)?;
+                outcome = self.draft_outcome(&mut trial, raw)?;
+            }
+            super::super::highlight::settle_cursor(&mut trial.frame, &mut trial.ledger)?;
+            outcome
+        };
+        let applied = self.commit_input(trial)?;
+        self.input_sequence = sequence.get();
+        Ok(InputApplied {
+            queued_aid: applied.aid.pending.filter(|&id| id == input_id),
+            applied,
+            outcome,
+        })
+    }
+
+    /// Both draft and single-action paths attach the native operator notification to accepted edits.
+    fn draft_outcome(
+        &self,
+        trial: &mut Transaction,
+        raw: edit::Outcome,
+    ) -> Result<InputOutcome, DisplayError> {
+        Ok(match raw {
+            edit::Outcome::Accepted { .. } => InputOutcome::Accepted,
+            edit::Outcome::Operator { code, cursor } => {
+                if let Some(cursor) = cursor {
+                    trial.frame.controls.cursor = cursor;
+                }
+                aid::operator(trial, code, self.config.ccsid, &self.limits)?;
+                InputOutcome::Rejected(InputRejection::Operator(code))
+            }
+            edit::Outcome::Encoding | edit::Outcome::ReturnCapacity => {
+                trial
+                    .effects
+                    .push(Effect::Alarm, &self.limits, &mut trial.ledger)?;
+                InputOutcome::Rejected(if matches!(raw, edit::Outcome::Encoding) {
+                    InputRejection::Encoding
+                } else {
+                    InputRejection::ReturnCapacity
+                })
+            }
+            // Explicit completion is deliberately not passed to navigation/auto-enter.
+            edit::Outcome::Aid(_) | edit::Outcome::HostAid(_) => {
+                return Err(DisplayError::InvalidFrame);
+            }
+        })
+    }
+
+    /// All retain reads use the untouched base frame, so earlier edits cannot become another read's source.
+    fn apply_draft(&self, trial: &mut Transaction, draft: &Draft) -> Result<(), DisplayError> {
+        // Privacy is a union of physical attributes and overlapping/saved declarations.
+        // Reuse the publication owner rather than approximating it from this field's FFW.
+        let privacy = if draft.fields.iter().any(|f| {
+            f.edits
+                .iter()
+                .any(|e| matches!(e.value, DraftValue::Retain { .. }))
+        }) {
+            Some(trial.project(&self.limits)?)
+        } else {
+            None
+        };
+        let mut previous_end = 0;
+        for field in &draft.fields {
+            trial.ledger.command()?;
+            if field.start < previous_end || field.length == 0 {
+                return Err(DisplayError::InvalidField { offset: 0 });
+            }
+            let id = field_id(&trial.frame, field, &mut trial.ledger)?;
+            let spec = trial.frame.fields[id].spec;
+            if spec.ffw.bypass() || spec.ffw.shift() == crate::screen::field::Shift::Io {
+                return Err(DisplayError::InvalidField { offset: 0 });
+            }
+            ordinary(&trial.frame, id, &mut trial.ledger)?;
+            let len =
+                super::super::field::effective_input_len(&trial.frame, &spec, &mut trial.ledger)?;
+            previous_end = field
+                .start
+                .checked_add(field.length)
+                .ok_or(DisplayError::InvalidFrame)?;
+            if let Some(completion) = field.completion
+                && completion.offset >= len
+            {
+                return Err(DisplayError::InvalidAddress { offset: 0 });
+            }
+            if let Some(completion) = field.completion
+                && edit::field_at(
+                    &trial.frame,
+                    field.start + completion.offset,
+                    &mut trial.ledger,
+                )?
+                .map(|(owner, _)| owner)
+                    != Some(id)
+            {
+                return Err(DisplayError::InvalidField { offset: 0 });
+            }
+            let mut buffer = edit::Buffer::new(
+                &trial.frame,
+                field.start,
+                previous_end,
+                &self.limits,
+                &mut trial.ledger,
+            )?;
+            let baseline = if field
+                .edits
+                .iter()
+                .any(|e| matches!(e.value, DraftValue::Retain { .. }))
+            {
+                Some(edit::Buffer::new(
+                    &trial.frame,
+                    field.start,
+                    previous_end,
+                    &self.limits,
+                    &mut trial.ledger,
+                )?)
+            } else {
+                None
+            };
+            let mut written = 0;
+            for edit in &field.edits {
+                trial.ledger.command()?;
+                let width = match edit.value {
+                    DraftValue::Retain { length, .. } => length,
+                    _ => 1,
+                };
+                let end = edit
+                    .offset
+                    .checked_add(width)
+                    .ok_or(DisplayError::InvalidFrame)?;
+                if width == 0 || edit.offset < written || end > len {
+                    return Err(DisplayError::InvalidAddress { offset: 0 });
+                }
+                written = end;
+                let at = field.start + edit.offset;
+                match edit.value {
+                    DraftValue::Character(ch) => {
+                        if ch.is_control() {
+                            return Err(DisplayError::Encoding);
+                        }
+                        let value = character::classify(
+                            ch,
+                            &trial.frame.fields[id],
+                            self.config.ccsid,
+                            &mut trial.ledger,
+                        )?;
+                        if edit::character_gate(
+                            &spec,
+                            at,
+                            field.start + len,
+                            &value,
+                            &mut trial.ledger,
+                        )?
+                        .is_some()
+                            || value.columns.count() != 1
+                        {
+                            return Err(DisplayError::Encoding);
+                        }
+                        edit::put_prepared(
+                            &mut buffer,
+                            at,
+                            character::encode(value, &mut trial.ledger)?,
+                            &mut trial.ledger,
+                        )?;
+                    }
+                    DraftValue::Null => buffer.clear(at, at + 1, &mut trial.ledger)?,
+                    DraftValue::Retain { source, length } => {
+                        let source_end = source
+                            .checked_add(length)
+                            .ok_or(DisplayError::InvalidFrame)?;
+                        if source_end > len {
+                            return Err(DisplayError::InvalidAddress { offset: 0 });
+                        }
+                        trial.ledger.screen.charge(ScreenResource::Work, length)?;
+                        let privacy = privacy.as_ref().ok_or(DisplayError::InvalidFrame)?;
+                        for step in 0..length {
+                            trial.ledger.screen.charge(ScreenResource::Work, 1)?;
+                            if privacy.is_hidden_at(field.start + source + step) != Some(false)
+                                && privacy.is_hidden_at(at + step) != Some(true)
+                            {
+                                return Err(DisplayError::InvalidField { offset: 0 });
+                            }
+                        }
+                        let original = baseline
+                            .as_ref()
+                            .ok_or(DisplayError::InvalidFrame)?
+                            .cells
+                            .get(source..source_end)
+                            .ok_or(DisplayError::InvalidFrame)?;
+                        // Retaining in place preserves host edit-mask literals. Moving them is new input.
+                        if source != edit.offset {
+                            for (index, cell) in original.iter().enumerate() {
+                                let ch = match cell.translated {
+                                    super::super::frame::Translated::Scalar(ch) => ch,
+                                    super::super::frame::Translated::WireUnit(0) => continue,
+                                    _ => return Err(DisplayError::Encoding),
+                                };
+                                if ch.is_control() || matches!(cell.host, 28 | 30) {
+                                    return Err(DisplayError::Encoding);
+                                }
+                                let value = character::classify(
+                                    ch,
+                                    &trial.frame.fields[id],
+                                    self.config.ccsid,
+                                    &mut trial.ledger,
+                                )?;
+                                if edit::character_gate(
+                                    &spec,
+                                    at + index,
+                                    field.start + len,
+                                    &value,
+                                    &mut trial.ledger,
+                                )?
+                                .is_some()
+                                {
+                                    return Err(DisplayError::Encoding);
+                                }
+                            }
+                        }
+                        buffer.cells[edit.offset..end].copy_from_slice(original);
+                    }
+                    DraftValue::Dup | DraftValue::FieldMark => {
+                        if !spec.ffw.dup_enabled() {
+                            return Err(DisplayError::InvalidField { offset: 0 });
+                        }
+                        validation::put_control(
+                            &mut buffer,
+                            at,
+                            if edit.value == DraftValue::Dup {
+                                validation::Control::Dup
+                            } else {
+                                validation::Control::FieldMark
+                            },
+                            false,
+                            false,
+                            &mut trial.ledger,
+                        )?;
+                    }
+                }
+            }
+            edit::commit_unmodified(&mut trial.frame, buffer, &self.limits, &mut trial.ledger)?;
+            if !field.edits.is_empty() {
+                edit::modified(&mut trial.frame, id, &mut trial.ledger)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests;

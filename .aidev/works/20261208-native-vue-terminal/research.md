@@ -21,3 +21,7 @@
 
 ## 未確認と後続
 BunビルドのWindows実行、元Vueとnative表示の全field対応、実OS入力と元画面の画像比較、再利用後の機能回帰は未確認。scratchのbuild成功だけで通常製品やNodeなしの独立再ビルドを受入済みにしない。
+
+## F9: 下書き確定の所有境界（root一次確認）
+元ScreenGrid::onInputKeydown/onPasteとsession-controller::sendKey、元session::setFieldを直接確認。前者はローカル編集をAIDへ束ね、後者は隠し保持・文字検証・幅確認後に設定する。現native datastream/input::InputActionに欄確定操作は無い。session/conversation::State::interactは同じ版/gateの下でinput_atとforward_effectsを処理する。input/dispatch::input_innerは一候補を所有し、character::classify/encode、edit::modified、validation、aid::send、commit_inputへつながる。新draftもこの所有境界と検証を共有する必要がある。
+ACS配布物からscratchへPS5250を展開し、CFR 0.152で原典のprocessAIDCode（582〜648行）を直接読んだ。確認した事実はMF→符号/右調整のFE→modulus→CA例外付きMEの検査後にsendAidへ進む手順。表現は持ち帰らない。実機の新しい測定は行っておらず、入力体験やワイヤの成功は未確認。

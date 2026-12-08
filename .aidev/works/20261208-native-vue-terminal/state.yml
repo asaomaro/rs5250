@@ -1,7 +1,7 @@
 schema: 11
 slug: native-vue-terminal
-current: design
-approved: [requirements, research]
+current: tasks
+approved: [requirements, research, design, architecture, tasks]
 mode: autonomous
 profile: full
 humanGates: []

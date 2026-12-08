@@ -373,7 +373,7 @@ pub(super) fn supported(field: &super::super::frame::FrameField) -> Result<(), D
     Ok(())
 }
 /// Static field character checks use the shared numeric character vocabulary without the public checker's unrelated codec/return contract.
-fn character_gate(
+pub(super) fn character_gate(
     spec: &crate::screen::field::FieldSpec,
     position: usize,
     end: usize,

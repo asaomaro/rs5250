@@ -31,3 +31,15 @@ ui/src/macro-engine.ts(38,37): error TS7006: Parameter 't' implicitly has an 'an
 ## 設計差し戻し
 
 T3の接続前に元Vueの編集所有とnative InputActionの違いを具体化した。input-ownership.mdを独立点検（指摘0）し、利用者にA/Bを提示。design/architecture/tasksの承認はCLIで取り消し、T3/T4を未完了で保持する。製品配信先を変更せず、progressの受入状態は変更なし。
+
+## T3: 下書きのnative受理入口と元認証storeの接続
+- A案で設計を再開し、design/architecture/tasksの2回目の独立doccheckは各0件。元の4タスク計画はD4で5タスクへ更新。tasksの3回目doccheckはCLIが上限2で拒否したため追加ラウンドを作らず、計画差分をT3再点検と最終reviewへ渡す。workの範囲は元Vueで接続→操作→切断のまま
+- 通常SBCS欄の型付き位置編集・Null/保持参照/Dup/FieldMark・欄終了・最終カーソル/AIDを一候補で扱う。既存native character/edit/validation/aidとSessionの版/admission/期限/送信結果を共有。DBCS/Unicode/継続欄・属性等の複合編集は明示拒否し、T4での残件。文字打鍵の再生や旧sentinelのサーバー解釈は追加しない
+- `cargo test -p ts5250-tn5250 --features client --lib --test display_session --offline --locked`: 402 unit +25 loopback Session成功。その後のcompletion owner/離脱対象/HostError alarmの限定変更は `cargo test -q -p ts5250-tn5250 --lib --offline --locked datastream::input::draft`: 10成功。全workspace/両OS/全examplesは繰り返さない
+- core負例: 後続欄不正の全体rollback、bypass/範囲/重複/保持参照の逸脱、補助hidden formatから可視桁への移動、入力予算超過。正例: 複数欄で中間auto-enterなし・単一AID、masked保持・候補基底の保持、native欄終了。最終カーソル別欄でMF/modulusを回避する指摘は修正し負例化
+- `cargo test -p ts5250-server --lib --offline --locked terminal::input::draft_tests`: 2成功（意味編集を一つのowned intentへ、未知/不正shape・重複・範囲・control文字拒否）。HTTP本文上限256KiBと欄/操作数、nativeの資源予算で有界化
+- `bun test ui/test/native-auth.test.ts ui/test/native-api.test.ts`: 9成功。元Vue認証storeを現native URLへ最小接続し、認証確認失敗時に無認証へ落とさない。下書きは一回の版付き要求にまとまる。実HTTPの下書きE2Eは未実施
+- `PATH=/no-node-runtime .../bun ui/build.ts`: 公式vue-tscとVite成功、273 modules。元App/ScreenGridの入力制御・通常配信先は変更していない。authの元hashと差分理由をprovenanceへ記録
+- 実機・OS IME・元Vue端末の一連操作・両OS比較はT4/T5へ残す。全体の受入経路に変更なし、progress加点なし
+
+T3独立点検はround1でmust1を修正、round2で0件。T3を完了、Vue全結線/複合欄/比較はT4/T5未完了として継続する。

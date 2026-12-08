@@ -487,6 +487,10 @@ impl State {
                 .display
                 .input_at(action, Instant::now().into_std())
                 .map(|result| (result.applied, Some(result.outcome), result.queued_aid)),
+            Interaction::CommitDraft(draft) => self
+                .display
+                .commit_draft(&draft)
+                .map(|result| (result.applied, Some(result.outcome), result.queued_aid)),
             Interaction::AcknowledgeMessage => self
                 .display
                 .acknowledge_message()

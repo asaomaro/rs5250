@@ -9,6 +9,7 @@ use ts5250_tn5250::{
     aid_keys::AidKey,
     datastream::input::{
         ChoiceAction, InputAction, InputKey, PointerButton, PointerPhase, ScrollbarTarget,
+        draft::{Completion, CompletionKey, Draft, DraftEdit, DraftValue, FieldDraft},
     },
     session::interaction::Interaction,
 };
@@ -190,6 +191,11 @@ fn valid_text(text: &str) -> bool {
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum Action {
+    CommitDraft {
+        fields: Vec<DraftField>,
+        cursor: u16,
+        aid: String,
+    },
     Text {
         text: String,
     },
@@ -229,6 +235,133 @@ pub(crate) enum Action {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct DraftField {
+    start: u16,
+    length: u16,
+    edits: Vec<DraftCell>,
+    completion: Option<DraftCompletion>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DraftCell {
+    offset: u16,
+    value: DraftCellValue,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+enum DraftCellValue {
+    Character { character: char },
+    Null,
+    Retain { source: u16, length: u16 },
+    Dup,
+    FieldMark,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DraftCompletion {
+    offset: u16,
+    key: DraftCompletionKey,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum DraftCompletionKey {
+    Exit,
+    Plus,
+    Minus,
+}
+
+/// Contextual field, glyph and character checks remain with the native candidate owner.
+fn draft(fields: Vec<DraftField>, cursor: u16, aid: String) -> Option<Draft> {
+    let aid = AidKey::parse(&aid)?;
+    if fields.len() > 128 || usize::from(cursor) >= 27 * 132 {
+        return None;
+    }
+    let mut count = 0usize;
+    let mut end = 0usize;
+    let mut native = Vec::with_capacity(fields.len());
+    for field in fields {
+        let start = usize::from(field.start);
+        let length = usize::from(field.length);
+        count = count.checked_add(field.edits.len())?;
+        if count > 4096 || length == 0 || start < end {
+            return None;
+        }
+        end = start.checked_add(length)?;
+        if end > 27 * 132
+            || field
+                .completion
+                .as_ref()
+                .is_some_and(|c| usize::from(c.offset) >= length)
+        {
+            return None;
+        }
+        let mut edits = Vec::with_capacity(field.edits.len());
+        let mut written = 0;
+        for cell in field.edits {
+            let offset = usize::from(cell.offset);
+            let (value, width) = match cell.value {
+                DraftCellValue::Character { character } if !character.is_control() => {
+                    (DraftValue::Character(character), 1)
+                }
+                DraftCellValue::Character { .. } => return None,
+                DraftCellValue::Null => (DraftValue::Null, 1),
+                DraftCellValue::Retain {
+                    source,
+                    length: retained,
+                } => {
+                    let source = usize::from(source);
+                    let retained = usize::from(retained);
+                    if retained == 0 || source.checked_add(retained)? > length {
+                        return None;
+                    }
+                    (
+                        DraftValue::Retain {
+                            source,
+                            length: retained,
+                        },
+                        retained,
+                    )
+                }
+                DraftCellValue::Dup => (DraftValue::Dup, 1),
+                DraftCellValue::FieldMark => (DraftValue::FieldMark, 1),
+            };
+            if offset < written {
+                return None;
+            }
+            written = offset.checked_add(width)?;
+            if written > length {
+                return None;
+            }
+            edits.push(DraftEdit { offset, value });
+        }
+        let completion = field.completion.map(|completion| Completion {
+            offset: usize::from(completion.offset),
+            key: match completion.key {
+                DraftCompletionKey::Exit => CompletionKey::Exit,
+                DraftCompletionKey::Plus => CompletionKey::Plus,
+                DraftCompletionKey::Minus => CompletionKey::Minus,
+            },
+        });
+        native.push(FieldDraft {
+            start,
+            length,
+            edits,
+            completion,
+        });
+    }
+    Some(Draft {
+        fields: native,
+        cursor: usize::from(cursor),
+        aid,
+    })
+}
+
+#[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Button {
     Left,
@@ -256,6 +389,15 @@ impl Action {
     /// Validate the entire HTTP input before admitting the first native action.
     pub(crate) fn into_steps(self) -> Option<Vec<Interaction>> {
         let action = match self {
+            Self::CommitDraft {
+                fields,
+                cursor,
+                aid,
+            } => {
+                return Some(vec![Interaction::CommitDraft(std::sync::Arc::new(draft(
+                    fields, cursor, aid,
+                )?))]);
+            }
             Self::Text { text } => {
                 if !valid_text(&text) {
                     return None;
@@ -354,5 +496,60 @@ impl Action {
             }
         };
         Some(vec![Interaction::Input(action)])
+    }
+}
+
+#[cfg(test)]
+mod draft_tests {
+    use super::*;
+    use serde_json::{Value, json};
+
+    fn command(value: Value) -> Option<Vec<Interaction>> {
+        serde_json::from_value::<Action>(value).ok()?.into_steps()
+    }
+    fn value(edits: Value) -> Value {
+        json!({"type":"commit_draft", "cursor":2, "aid":"Enter", "fields":[{"start":2,"length":4,"edits":edits}]})
+    }
+
+    #[test]
+    fn semantic_draft_is_one_owned_session_intent() {
+        let steps = command(value(json!([
+            {"offset":0,"value":{"kind":"character","character":"A"}},
+            {"offset":1,"value":{"kind":"retain","source":2,"length":2}},
+            {"offset":3,"value":{"kind":"null"}}
+        ])))
+        .unwrap();
+        assert_eq!(steps.len(), 1);
+        let Interaction::CommitDraft(draft) = &steps[0] else {
+            panic!("expected draft")
+        };
+        assert_eq!(draft.fields.len(), 1);
+        assert_eq!(draft.fields[0].edits.len(), 3);
+        assert!(!format!("{steps:?}").contains("Character"));
+    }
+
+    #[test]
+    fn draft_rejects_ambiguous_shape_and_foreign_retention() {
+        for edits in [
+            json!([{"offset":0,"value":{"kind":"character","character":"AB"}}]),
+            json!([{"offset":0,"value":{"kind":"character","character":"\n"}}]),
+            json!([{"offset":0,"value":{"kind":"retain","source":3,"length":2}}]),
+            json!([{"offset":0,"value":{"kind":"retain","source":0,"length":0}}]),
+            json!([{"offset":0,"value":{"kind":"retain","source":0,"length":2}},{"offset":1,"value":{"kind":"null"}}]),
+            json!([{"offset":0,"value":{"kind":"raw","bytes":[193]}}]),
+            json!([{"offset":0,"value":{"kind":"character","character":"A","wire":"A"}}]),
+            json!([{"offset":-1,"value":{"kind":"null"}}]),
+            json!([{"offset":65536,"value":{"kind":"null"}}]),
+            json!({}),
+        ] {
+            assert!(command(value(edits)).is_none());
+        }
+        let mut duplicate = value(json!([]));
+        duplicate["fields"] =
+            json!([{"start":2,"length":4,"edits":[]},{"start":2,"length":4,"edits":[]}]);
+        assert!(command(duplicate).is_none());
+        let mut invalid = value(json!([]));
+        invalid["fields"][0]["completion"] = json!({"offset":4,"key":"exit"});
+        assert!(command(invalid).is_none());
     }
 }

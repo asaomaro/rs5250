@@ -2,7 +2,7 @@
 use crate::datastream::{
     effects::PendingAidId,
     error::DisplayError,
-    input::{InputAction, InputOutcome},
+    input::{InputAction, InputOutcome, draft::Draft},
 };
 use std::{
     fmt,
@@ -32,9 +32,11 @@ impl PartialEq for DisplayVersion {
 impl Eq for DisplayVersion {}
 
 /// Both input and message acknowledgement request a specific current publication.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Interaction {
     Input(InputAction),
+    /// Own a complete draft until the actor validates its original publication and admission.
+    CommitDraft(Arc<Draft>),
     AcknowledgeMessage,
 }
 

@@ -1,4 +1,7 @@
 import { reactive } from "vue";
+import { NativeApi } from "../native/api.js";
+
+const api = new NativeApi();
 
 export interface AuthUser {
   username: string;
@@ -16,34 +19,37 @@ export const authStore = reactive({
   /** サーバーに認証要否と現在ユーザーを問い合わせる */
   async refresh(): Promise<void> {
     try {
-      const res = await fetch("/api/me");
-      const body = (await res.json()) as { enabled: boolean; user?: AuthUser | null; hasToken?: boolean };
-      this.enabled = body.enabled;
-      this.user = body.user ?? undefined;
-      this.hasToken = body.hasToken ?? false;
+      const access = await api.access();
+      this.enabled = access.mode === "accounts";
+      this.user = access.user?.id ? {
+        username: access.user.id,
+        role: access.user.role === "administrator" ? "admin" : "user"
+      } : undefined;
+      this.hasToken = false;
     } catch {
-      this.enabled = false;
+      // 接続失敗を無認証モードと扱うと、保存設定や本文へ進む導線が開いてしまう。
+      this.enabled = true;
       this.user = undefined;
+      this.hasToken = false;
     }
     this.loaded = true;
   },
 
   /** ログイン。成功で user を設定し true を返す */
   async login(username: string, password: string): Promise<boolean> {
-    const res = await fetch("/api/login", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ username, password })
-    });
-    if (!res.ok) return false;
-    const body = (await res.json()) as { user: AuthUser };
-    this.user = body.user;
-    return true;
+    try {
+      await api.signIn(username, password);
+      await this.refresh();
+      return this.user !== undefined;
+    } catch {
+      this.user = undefined;
+      return false;
+    }
   },
 
   async logout(): Promise<void> {
-    await fetch("/api/logout", { method: "POST" }).catch(() => {});
-    this.user = undefined;
+    try { await api.signOut(); }
+    finally { this.user = undefined; this.hasToken = false; }
   },
 
   /** ログイン画面を出すべきか（認証有効かつ未ログイン） */

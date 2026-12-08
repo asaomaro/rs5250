@@ -390,11 +390,15 @@ async fn host_selects_screen_controls_from_the_advertised_display_profile() {
                     action: ChoiceAction::Select,
                 });
                 assert!(matches!(
-                    session.submit(initial, choose).unwrap().wait().await,
+                    session
+                        .submit(initial, choose.clone())
+                        .unwrap()
+                        .wait()
+                        .await,
                     CommandOutcome::Refused(InteractionRefusal::StaleDisplay)
                 ));
                 assert!(matches!(
-                    session.submit(version, choose).unwrap().wait().await,
+                    session.submit(version, choose.clone()).unwrap().wait().await,
                     CommandOutcome::Applied(receipt) if receipt.outcome == Some(InputOutcome::Accepted)
                 ));
                 send_display_command(&mut peer, 2, &[4, 0x83]).await;
@@ -679,12 +683,12 @@ async fn public_scrollbar_uses_one_display_generation_and_restores_signed_read()
         matches!(state, SessionState::Live { display: Some(display), .. } if display.screen.scrollbars().len() == 1)
     }).await);
     let click = Interaction::Input(InputAction::ScrollbarClick { bar: 0, offset: 1 });
-    let stale = session.submit(old, click).unwrap();
+    let stale = session.submit(old, click.clone()).unwrap();
     assert!(matches!(
         time::timeout(IO_TIMEOUT, stale.wait()).await.unwrap(),
         CommandOutcome::Refused(InteractionRefusal::StaleDisplay)
     ));
-    let current = session.submit(version, click).unwrap();
+    let current = session.submit(version, click.clone()).unwrap();
     assert!(matches!(
         time::timeout(IO_TIMEOUT, current.wait()).await.unwrap(),
         CommandOutcome::Applied(_)
@@ -908,7 +912,7 @@ async fn public_continued_fields_preserve_segment_order_and_read_through_restore
             .await,
         );
         let q = Interaction::Input(InputAction::Character('Q'));
-        let stale = session.submit(version.clone(), q).unwrap();
+        let stale = session.submit(version.clone(), q.clone()).unwrap();
         assert!(matches!(
             stale.wait().await,
             CommandOutcome::Refused(InteractionRefusal::StaleDisplay)
@@ -919,8 +923,11 @@ async fn public_continued_fields_preserve_segment_order_and_read_through_restore
             panic!("continued cursor could not be moved");
         };
         assert_eq!(moved.outcome, Some(InputOutcome::Accepted));
-        let CommandOutcome::Applied(typed) =
-            session.submit(moved.next_version, q).unwrap().wait().await
+        let CommandOutcome::Applied(typed) = session
+            .submit(moved.next_version, q.clone())
+            .unwrap()
+            .wait()
+            .await
         else {
             panic!("continued keystroke was not applied");
         };
@@ -941,8 +948,11 @@ async fn public_continued_fields_preserve_segment_order_and_read_through_restore
             parse_record(&reply).unwrap().data,
             [&[8, 11, 0xf1][..], &edited].concat()
         );
-        let CommandOutcome::Applied(locked) =
-            session.submit(sent.next_version, q).unwrap().wait().await
+        let CommandOutcome::Applied(locked) = session
+            .submit(sent.next_version, q.clone())
+            .unwrap()
+            .wait()
+            .await
         else {
             panic!("locked keyboard did not report its status");
         };
@@ -1300,9 +1310,9 @@ async fn state_switch_and_queue_capacity_at_the_application_entry_point() {
     time::sleep(WORK * 2).await;
     assert!(matches!(session.state(), SessionState::Live { .. }));
     let toggle = Interaction::Input(InputAction::Key(InputKey::ToggleInsert));
-    let pending = session.submit(old.clone(), toggle).unwrap();
+    let pending = session.submit(old.clone(), toggle.clone()).unwrap();
     assert!(matches!(
-        session.submit(old.clone(), toggle),
+        session.submit(old.clone(), toggle.clone()),
         Err(SubmitError::Busy)
     ));
     assert!(matches!(
@@ -1328,6 +1338,70 @@ async fn state_switch_and_queue_capacity_at_the_application_entry_point() {
             .unwrap(),
         0
     );
+}
+
+/// A whole draft has the same stale/admission gate and one actual AID flush as single-action input.
+#[tokio::test]
+async fn draft_commit_uses_the_publication_gate_and_single_wire_reply() {
+    use ts5250_tn5250::datastream::input::draft::{Draft, DraftEdit, DraftValue, FieldDraft};
+    let (mut session, mut peer) = open(options()).await;
+    negotiate(&mut peer).await;
+    let (initial, _) = ready(&session).await;
+    send_display_command(
+        &mut peer,
+        2,
+        &[
+            4, 64, 4, 17, 0, 8, 17, 1, 2, 29, 0x40, 0, 32, 0, 4, 19, 1, 3, 4, 0x42, 0, 0,
+        ],
+    )
+    .await;
+    let (version, _) = view(wait_for(&mut session.subscribe(), |state| {
+        matches!(state, SessionState::Live {display: Some(display), ..}
+            if display.version.as_ref().is_some_and(|v| v != &initial) && display.screen.fields().len() == 1)
+    }).await);
+    let draft = Interaction::CommitDraft(Arc::new(Draft {
+        fields: vec![FieldDraft {
+            start: 2,
+            length: 4,
+            edits: vec![DraftEdit {
+                offset: 0,
+                value: DraftValue::Character('Q'),
+            }],
+            completion: None,
+        }],
+        cursor: 2,
+        aid: AidKey::Enter,
+    }));
+    assert!(matches!(
+        session.submit(initial, draft.clone()).unwrap().wait().await,
+        CommandOutcome::Refused(InteractionRefusal::StaleDisplay)
+    ));
+    let refused = session
+        .submit_guarded(version.clone(), draft.clone(), || false)
+        .unwrap();
+    let refused_delivery = refused.delivery();
+    assert!(matches!(refused.wait().await, CommandOutcome::NotStarted));
+    assert_eq!(refused_delivery.latest(), AidDelivery::NotSent);
+    assert!(
+        time::timeout(Duration::from_millis(50), peer.read_u8())
+            .await
+            .is_err()
+    );
+    let accepted = session.submit(version, draft).unwrap();
+    let delivery = accepted.delivery();
+    assert!(
+        matches!(accepted.wait().await, CommandOutcome::Applied(receipt)
+        if receipt.outcome == Some(InputOutcome::Accepted) && matches!(receipt.aid, AidReceipt::Flushed))
+    );
+    assert_eq!(delivery.latest(), AidDelivery::Flushed);
+    let reply = read_display_reply(&mut peer).await;
+    assert!(parse_record(&reply).unwrap().data.contains(&0xd8));
+    assert!(
+        time::timeout(Duration::from_millis(50), peer.read_u8())
+            .await
+            .is_err()
+    );
+    session.close().await;
 }
 
 /// A partial host frame acquires its own absolute timeout even after the first display.
@@ -1609,7 +1683,7 @@ async fn public_pointer_roundtrip_checks_versions_marker_read_and_disconnect() {
     let first = pointer(4, 9, PointerButton::Left, PointerPhase::Press, true);
     let second = pointer(5, 11, PointerButton::Right, PointerPhase::Click, false);
     assert!(matches!(
-        session.submit(initial, first).unwrap().wait().await,
+        session.submit(initial, first.clone()).unwrap().wait().await,
         CommandOutcome::Refused(InteractionRefusal::StaleDisplay)
     ));
     assert!(matches!(
@@ -1623,8 +1697,11 @@ async fn public_pointer_roundtrip_checks_versions_marker_read_and_disconnect() {
             .await,
         CommandOutcome::Refused(InteractionRefusal::Display(_))
     ));
-    let CommandOutcome::Applied(first_receipt) =
-        session.submit(installed, first).unwrap().wait().await
+    let CommandOutcome::Applied(first_receipt) = session
+        .submit(installed, first.clone())
+        .unwrap()
+        .wait()
+        .await
     else {
         panic!("first pointer was refused");
     };
@@ -1642,8 +1719,11 @@ async fn public_pointer_roundtrip_checks_versions_marker_read_and_disconnect() {
     send_display_command(&mut peer, 2, &[4, 2]).await;
     let saved = read_display_reply(&mut peer).await;
     let saved_version = view(wait_for(&mut updates, revised(&first_receipt.next_version)).await).0;
-    let CommandOutcome::Applied(receipt) =
-        session.submit(saved_version, second).unwrap().wait().await
+    let CommandOutcome::Applied(receipt) = session
+        .submit(saved_version, second.clone())
+        .unwrap()
+        .wait()
+        .await
     else {
         panic!("second pointer was refused");
     };
@@ -1658,13 +1738,17 @@ async fn public_pointer_roundtrip_checks_versions_marker_read_and_disconnect() {
     send_display_command(&mut peer, 3, parse_record(&saved).unwrap().data).await;
     let (restored, state) = view(wait_for(&mut updates, revised(&receipt.next_version)).await);
     assert!(marked(&state));
-    let CommandOutcome::Applied(no_pair) = session.submit(restored, second).unwrap().wait().await
+    let CommandOutcome::Applied(no_pair) = session
+        .submit(restored, second.clone())
+        .unwrap()
+        .wait()
+        .await
     else {
         panic!("restored display was not ready");
     };
     assert!(matches!(no_pair.aid, AidReceipt::None));
     let CommandOutcome::Applied(new_pair) = session
-        .submit(no_pair.next_version, first)
+        .submit(no_pair.next_version, first.clone())
         .unwrap()
         .wait()
         .await
@@ -1672,7 +1756,7 @@ async fn public_pointer_roundtrip_checks_versions_marker_read_and_disconnect() {
         panic!("restored definition was not ready");
     };
     let CommandOutcome::Applied(done) = session
-        .submit(new_pair.next_version, second)
+        .submit(new_pair.next_version, second.clone())
         .unwrap()
         .wait()
         .await

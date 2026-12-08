@@ -601,7 +601,7 @@ impl DisplayState {
         })
     }
 
-    fn commit_input(&mut self, mut trial: Transaction) -> Result<Applied, DisplayError> {
+    pub(super) fn commit_input(&mut self, mut trial: Transaction) -> Result<Applied, DisplayError> {
         let screen = trial.project(&self.limits)?;
         let status = trial.status();
         let aid = trial.effects.aid(trial.frame.controls.pending_aid_id);

@@ -10,11 +10,23 @@ export interface NativeSettings {
   configuration: {systems: unknown[]; sessions: unknown[]};
 }
 export type NativeAction =
+  | {type: 'commit_draft'; fields: NativeFieldDraft[]; cursor: number; aid: string}
   | {type: 'text'; text: string}
   | {type: 'key'; key: string}
   | {type: 'aid'; key: string}
   | {type: 'acknowledge'}
   | {type: 'pointer'; row: number; column: number; button: 'left' | 'middle' | 'right'; phase: 'press' | 'click' | 'double_click'; shifted: boolean};
+
+export type NativeDraftValue =
+  | {kind: 'character'; character: string}
+  | {kind: 'null' | 'dup' | 'field_mark'}
+  | {kind: 'retain'; source: number; length: number};
+export interface NativeFieldDraft {
+  start: number;
+  length: number;
+  edits: {offset: number; value: NativeDraftValue}[];
+  completion?: {offset: number; key: 'exit' | 'plus' | 'minus'};
+}
 
 export class NativeRequestError extends Error {
   constructor(public readonly status: number, public readonly code: string) {

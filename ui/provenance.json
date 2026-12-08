@@ -667,7 +667,9 @@
       "source": "packages/web-ui/src/stores/auth.ts",
       "target": "ui/src/stores/auth.ts",
       "sha256": "34e3ba4606357ed8cdd6295b42c025a580a103d9a8f65a281980a9f839da65f0",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "f212efd8767b0280fb17f7861f6fa27e08f3cd4700782c6c4b5ad53c5d2cb5ed",
+      "change": "既存Vue storeを維持し、Rust native認証APIへ接続。失敗時は認証必須として閉じる。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/stores/embed.ts",

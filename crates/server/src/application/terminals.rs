@@ -23,6 +23,8 @@ use std::sync::Arc;
 use tokio::sync::{OwnedSemaphorePermit, oneshot};
 
 const MAX_INPUT_BODY: usize = 4096;
+// A full alternate-screen draft is one bounded intent, never a sequence of input HTTP requests.
+const MAX_DRAFT_BODY: usize = 256 * 1024;
 const MAX_SAVED_REPLY: usize = 8 * 1024 * 1024;
 
 impl IntoResponse for RegistryError {
@@ -224,7 +226,7 @@ async fn decode_input(
 ) -> Result<(String, Option<SavedAction>), ApiError> {
     Ok(match protocol {
         DisplayProtocol::Tn5250 => {
-            let command: InputCommand = decode_with_limit(request, MAX_INPUT_BODY).await?;
+            let command: InputCommand = decode_with_limit(request, MAX_DRAFT_BODY).await?;
             (
                 command.version,
                 command.action.into_steps().map(SavedAction::Tn5250),

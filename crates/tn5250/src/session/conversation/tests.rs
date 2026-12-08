@@ -496,14 +496,14 @@ async fn old_and_cross_connection_versions_do_not_reach_input() {
     let toggle = Interaction::Input(InputAction::Key(InputKey::ToggleInsert));
     assert!(matches!(
         session
-            .interact(&foreign, toggle, deadline())
+            .interact(&foreign, toggle.clone(), deadline())
             .await
             .unwrap(),
         InteractionResult::Refused(InteractionRefusal::StaleDisplay)
     ));
     assert!(matches!(
         session
-            .interact(&current, toggle, deadline())
+            .interact(&current, toggle.clone(), deadline())
             .await
             .unwrap(),
         InteractionResult::Applied { .. }

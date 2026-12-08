@@ -9,7 +9,7 @@ flowchart LR
   A --> E[元EmulatorPane / ScreenGrid / style]
   E --> N[NativeTerminalClient]
   N --> R[既存Rust認可 / 保存 / Terminal API]
-  R --> D[DisplaySession / InputAction]
+  R --> D[DisplaySession / Draft commit / InputAction]
   R --> P[マスク済み画面とfield metadata]
   P --> V[UI内部表示モデルへの投影]
   V --> E
@@ -20,7 +20,7 @@ flowchart LR
 - frontend native boundary: 既存auth/systems/session storesが新Rust APIを呼ぶ。workspaceのタブと表示設定は既存Vueが所有する。旧WsClientの旧wireメッセージを擬似生成する互換層を置かない
 - NativeTerminalClient: タブごとの接続handleとgrant、取得・入力・切断を所有。各操作は接続世代・画面版・入力版を捕捉。切断/失効で待機を無効化し、古い完了を新しいタブへ適用しない
 - 公開投影: RustはPublicScreenのマスク済みcellと本文なしfield metadataを同じ世代から投影する。UI側はそれをScreenGridの内部表示データへ写す。rawや非表示本文を公開しない
-- 端末UI: 元のDOM/input、選択・描画・styleとキーマップを再利用。native操作を扱う境界でローカル編集の二重適用を止め、Rust側で確定した版を再描画する。元のUIの操作を維持できないケースは黙って別動作にせず残件へ出す
+- 端末UI: 元のDOM/input、選択・描画・styleとキーマップを再利用。ローカルdraftと確定状態を分け、打鍵は既存Vueだけが下書きへ適用する。AID時に基底版付き意味編集をRustへ送り、確定した版を再描画する。元のUIの操作を維持できないケースは黙って別動作にせず残件へ出す
 - tests: 元のcomponent操作、既存認証/固定対向/実WebView probeを再利用。新UI用の汎用試験基盤は作らない
 
 ## データと順序
@@ -28,7 +28,7 @@ flowchart LR
 2. /api/settingsの認可済みscopeから元Launcherの内部システム/セッション表示を作る。既存の設定URLを復活しない
 3. タブ作成時にnative接続を開始し、同じタブ/接続世代だけに応答を適用する
 4. native publicationをUIのsnapshotへ変換し、文字/field/カーソル/罫線を同じ版で描く。元のUIに必要だがnativeから未公開の属性は、source ownerへ追加し、推測のdefaultで同等としない
-5. 画面入力は同じ捕捉版のInputActionとしてRustへ送り、確定結果だけを表示状態へ戻す。IME中の確定とAID、選択と移動の二重適用を防ぐ
+5. 画面入力は既存Vueのdraftへ保持する。AID時の欄集合・カーソル・終了操作を同じ基底版のDraftとして送る。Sessionの既存gate内の一候補でnative符号化/検証/保持参照解決/AIDを行う。Character列への再生と途中送信を避け、確定結果だけを表示へ戻す
 6. タブを隠すときは接続を維持。閉鎖・失効・ログアウトでは取得/入力/本文を無効化し、owned回線を終了する
 
 ## エラーと運用
@@ -39,3 +39,6 @@ flowchart LR
 
 ## 参照
 research F1〜F8、designの各境界とAC対応が入力。新しいネットワークサービスを増やさず、既存Rust APIの安全と既存VueのUI資産を両立させる。
+
+## 下書きと確定の境界
+Vueは既存の未送信編集を所有し、Rustはホストに対する確定状態・入力規則・送信を所有する。Draft型はdatastreamの公開native意味型で、SessionのInteractionはそれを所有して版/gateの中で処理する。HTTPは上限付きで型へ変換するだけとし、別の編集エンジンを持たない。既存InputActionはCLI等の逐次操作用として保つ。詳細はdesign「編集確定のnative契約」。

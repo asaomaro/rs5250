@@ -11,6 +11,16 @@ function fixture(replies: unknown[], status = 200) {
   return {api: new NativeApi(transport), calls};
 }
 describe('current Rust API boundary', () => {
+  it('submits all field drafts and their AID as one versioned intent', async () => {
+    const {api, calls} = fixture([{outcome: 'accepted'}]);
+    const action = {type: 'commit_draft' as const, cursor: 2, aid: 'Enter', fields: [
+      {start: 2, length: 4, edits: [{offset: 0, value: {kind: 'character' as const, character: 'A'}}]},
+      {start: 8, length: 4, edits: [{offset: 0, value: {kind: 'retain' as const, source: 1, length: 2}}]},
+    ]};
+    await api.input(connection, '7', action);
+    expect(calls).toHaveLength(1);
+    expect(JSON.parse(calls[0]!.init.body as string)).toEqual({version: '7', action});
+  });
   it('uses current access, settings and saved-terminal contracts, with no old API fallback', async () => {
     const {api, calls} = fixture([
       {mode: 'local', user: {role: 'local'}},
