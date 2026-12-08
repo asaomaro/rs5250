@@ -4,6 +4,7 @@ use serde::Serialize;
 use ts5250_tn5250::{
     screen::{
         error::ScreenError,
+        field::{ContinuedSegment, DbcsType, FieldSpec, Progression, SelfCheck, Shift},
         grid::GridDirection,
         limits::ScreenLimits,
         model::{PublicCell, PublicContent, Screen},
@@ -20,6 +21,8 @@ pub(super) struct View {
     rows: usize,
     cols: usize,
     cells: Vec<Cell>,
+    cell_kinds: Vec<&'static str>,
+    fields: Vec<FieldMetadata>,
     grid: Vec<Edge>,
     windows: Vec<Window>,
     selections: Vec<Selection>,
@@ -38,6 +41,112 @@ pub(super) struct View {
 
 #[derive(Serialize)]
 struct Cell(Option<char>, usize, u8, u8);
+
+/// Vue needs field geometry and restrictions, but never a second copy of field contents.
+#[derive(Serialize)]
+struct FieldMetadata {
+    start: usize,
+    length: usize,
+    input_length: usize,
+    character_mode: &'static str,
+    bypass: bool,
+    hidden: bool,
+    modified: bool,
+    dup_enabled: bool,
+    auto_enter: bool,
+    field_exit_required: bool,
+    requires_field_exit: bool,
+    adjust: Option<&'static str>,
+    monocase: bool,
+    mandatory_enter: bool,
+    dbcs: &'static str,
+    continued: Option<&'static str>,
+    progression: Option<usize>,
+    sequential_progression: bool,
+    unicode_ccsid: Option<u16>,
+    maximum_return_bytes: Option<u16>,
+    self_check: Option<&'static str>,
+}
+
+impl From<&FieldSpec> for FieldMetadata {
+    fn from(field: &FieldSpec) -> Self {
+        let flags = field.ffw;
+        Self {
+            start: field.start,
+            length: field.len,
+            input_length: field.input_len,
+            character_mode: match flags.shift() {
+                Shift::Alpha => "alpha",
+                Shift::AlphaOnly => "alpha_only",
+                Shift::NumericShift => "numeric_shift",
+                Shift::NumericOnly => "numeric_only",
+                Shift::Katakana => "katakana",
+                Shift::DigitsOnly => "digits_only",
+                Shift::Io => "inhibited",
+                Shift::SignedNumeric => "signed_numeric",
+            },
+            bypass: flags.bypass(),
+            hidden: field.attribute.non_display(),
+            modified: flags.modified(),
+            dup_enabled: flags.dup_enabled(),
+            auto_enter: flags.auto_enter(),
+            field_exit_required: flags.field_exit_required(),
+            requires_field_exit: flags.requires_exit(),
+            adjust: if flags.mandatory_fill() {
+                Some("mandatory_fill")
+            } else if flags.right_adjust_zero_fill() {
+                Some("right_zero")
+            } else if flags.right_adjust_blank_fill() {
+                Some("right_blank")
+            } else {
+                None
+            },
+            monocase: flags.monocase(),
+            mandatory_enter: flags.mandatory_enter(),
+            dbcs: match field.dbcs {
+                DbcsType::None => "none",
+                DbcsType::Only => "only",
+                DbcsType::Pure => "pure",
+                DbcsType::Either => "either",
+                DbcsType::Open => "open",
+            },
+            continued: match field.continued {
+                ContinuedSegment::None => None,
+                ContinuedSegment::First => Some("first"),
+                ContinuedSegment::Middle => Some("middle"),
+                ContinuedSegment::Last => Some("last"),
+            },
+            // Keep the native progression declaration instead of inventing browser tab links.
+            progression: match field.progress {
+                Progression::To(target) => Some(target),
+                _ => None,
+            },
+            sequential_progression: field.progress == Progression::Sequential,
+            unicode_ccsid: field.unicode.map(|unicode| unicode.ccsid),
+            maximum_return_bytes: field.max_return_bytes,
+            self_check: field.self_check.map(|check| match check {
+                SelfCheck::Mod10 => "mod10",
+                SelfCheck::Mod11 => "mod11",
+            }),
+        }
+    }
+}
+
+/// Classify only the sanitized public content, so hidden cell kinds cannot reveal original bytes.
+fn cell_kind(cell: &PublicCell) -> &'static str {
+    match cell.content {
+        PublicContent::Blank => "masked",
+        PublicContent::Null => "null",
+        PublicContent::Glyph { columns, .. } if columns.count() == 2 => "wide",
+        PublicContent::Glyph { .. } => "glyph",
+        PublicContent::Trail => "trail",
+        PublicContent::Attribute => "attribute",
+        PublicContent::ShiftOut => "shift_out",
+        PublicContent::ShiftIn => "shift_in",
+        PublicContent::Control(0x1f) => "unmappable",
+        PublicContent::Control(_) => "control",
+    }
+}
 
 impl From<&PublicCell> for Cell {
     fn from(cell: &PublicCell) -> Self {
@@ -124,6 +233,8 @@ impl View {
         let screen = display.screen.snapshot(&ScreenLimits::default())?;
         let geometry = screen.geometry();
         let cells = screen.cells().iter().map(Cell::from).collect();
+        let cell_kinds = screen.cells().iter().map(cell_kind).collect();
+        let fields = screen.fields().iter().map(FieldMetadata::from).collect();
         let grid = screen
             .grid_edges()
             .map(|edge| {
@@ -209,6 +320,8 @@ impl View {
             rows: geometry.rows(),
             cols: geometry.cols(),
             cells,
+            cell_kinds,
+            fields,
             grid,
             windows,
             selections,
@@ -224,5 +337,98 @@ impl View {
             message_waiting: indicators.message_waiting,
             alarm_count: indicators.alarm_count,
         })
+    }
+}
+
+#[cfg(test)]
+mod vue_metadata_tests {
+    use super::*;
+    use ts5250_tn5250::screen::{
+        attributes::DisplayAttribute,
+        field::{Ffw, UnicodeField},
+        geometry::Geometry,
+        model::{CellContent, CellSpec, Columns, NavigationState, RawGlyph},
+    };
+
+    fn field() -> FieldSpec {
+        FieldSpec {
+            start: 3,
+            len: 2,
+            input_len: 2,
+            ffw: Ffw::new(0x5708),
+            attribute: DisplayAttribute::new(0x27).unwrap(),
+            dbcs: DbcsType::Open,
+            continued: ContinuedSegment::First,
+            progress: Progression::To(2),
+            unicode: Some(UnicodeField { ccsid: 1200 }),
+            max_return_bytes: Some(12),
+            self_check: Some(SelfCheck::Mod11),
+        }
+    }
+
+    #[test]
+    fn field_metadata_is_layout_and_restrictions_without_a_value_channel() {
+        let value = serde_json::to_value(FieldMetadata::from(&field())).unwrap();
+        assert_eq!(value["start"], 3);
+        assert_eq!(value["length"], 2);
+        assert_eq!(value["character_mode"], "signed_numeric");
+        assert_eq!(value["hidden"], true);
+        assert_eq!(value["dup_enabled"], true);
+        assert_eq!(value["mandatory_enter"], true);
+        assert_eq!(value["field_exit_required"], false);
+        assert_eq!(value["requires_field_exit"], true);
+        assert_eq!(value["dbcs"], "open");
+        assert_eq!(value["continued"], "first");
+        assert_eq!(value["progression"], 2);
+        assert_eq!(value["unicode_ccsid"], 1200);
+        assert_eq!(value["self_check"], "mod11");
+        assert!(value.get("value").is_none());
+        assert!(value.get("raw").is_none());
+    }
+
+    #[test]
+    fn hidden_native_content_is_masked_before_cell_kind_and_text_projection() {
+        let limits = ScreenLimits::default();
+        let geometry = Geometry::new(2, 8, &limits).unwrap();
+        let mut cells = vec![
+            CellSpec {
+                content: CellContent::Null,
+                attribute: DisplayAttribute::default(),
+            };
+            geometry.len()
+        ];
+        cells[3].content = CellContent::Glyph {
+            ch: 'Z',
+            columns: Columns::One,
+            raw: RawGlyph::new(&[0xe9]).unwrap(),
+        };
+        let screen = Screen::new(
+            geometry,
+            cells,
+            vec![field()],
+            NavigationState::default(),
+            &limits,
+        )
+        .unwrap();
+        let public = screen.snapshot(&limits).unwrap();
+        assert_eq!(cell_kind(&public.cells()[3]), "masked");
+        assert_eq!(cell_kind(&public.cells()[4]), "masked");
+        let cell = serde_json::to_value(Cell::from(&public.cells()[3])).unwrap();
+        assert_eq!(cell[0], " ");
+        assert!(!serde_json::to_string(&cell).unwrap().contains('Z'));
+        assert_eq!(cell_kind(&public.cells()[2]), "null");
+    }
+
+    #[test]
+    fn progression_none_is_distinct_from_sequential() {
+        let mut f = field();
+        f.progress = Progression::None;
+        let none = serde_json::to_value(FieldMetadata::from(&f)).unwrap();
+        f.progress = Progression::Sequential;
+        let sequential = serde_json::to_value(FieldMetadata::from(&f)).unwrap();
+        assert_eq!(none["progression"], serde_json::Value::Null);
+        assert_eq!(sequential["progression"], serde_json::Value::Null);
+        assert_eq!(none["sequential_progression"], false);
+        assert_eq!(sequential["sequential_progression"], true);
     }
 }

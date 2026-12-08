@@ -8,7 +8,7 @@
       対象: ui/、.gitignore、READMEの開発手順、research A1
       依存: なし
       AC: AC1, AC5
-- [ ] T2: 元Vueに必要なnative公開metadataと接続・認証・設定client境界を用意し、秘匿・認可・画面版を維持する。
+- [x] T2: 元Vueに必要なnative公開metadataと接続・認証・設定client境界を用意し、秘匿・認可・画面版を維持する。
       対象: crates/server/src/{terminal/screen.rs,application/{access,settings,terminals}.rs}、ui/srcまたはui/packages/web-ui/srcのnative clientとstores、research A2/A3
       依存: T1
       AC: AC2, AC3, AC5, AC-I2
