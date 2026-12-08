@@ -11,6 +11,8 @@ python3 scripts/migration-progress.py --json
 python3 scripts/migration-progress.py --check
 ```
 
+既存Vueの再利用作業は [ui/README.md](ui/README.md) に記録しています。Nodeなしの型検査・Vueビルドを整備中で、native端末への結線は未受入です。
+
 ## 起動
 
 Rust 1.100.0を使用します。LinuxのTauri開発にはGTK/WebKitGTK開発パッケージと表示環境、WindowsにはMSVCとWebView2が必要です。静的画面はこのリポジトリの `web/` にあり、Node.jsや元リポジトリのビルドは不要です。

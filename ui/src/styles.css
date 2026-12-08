@@ -1,0 +1,549 @@
+/* ts5250 基本スタイル＋テーマトークン（design D7/テーマ節・モック準拠） */
+
+/* クローム用のモダン等幅（自ホスト）。IBM i にちなみ IBM Plex Mono。ラテンのみのサブセットで、
+   日本語は --mono の後続（CJK 等幅）へ**字ごとにフォールバック**する（クロームは桁揃え不要）。
+   画面グリッド(--screen-mono)には使わない——欧文専用は和文と 1:2 比が合わず桁がずれるため。 */
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./assets/fonts/ibm-plex-mono-latin-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("./assets/fonts/ibm-plex-mono-latin-600.woff2") format("woff2");
+}
+
+:root {
+  --paper: #f2f5f1;
+  --card: #ffffff;
+  --ink: #1a231d;
+  --muted: #5b6b5e;
+  --line: #d8e0d6;
+  --accent: #178a48;
+  --accent-soft: #e3f0e7;
+
+  /**
+   * **システムカラーのパレット**（`20260802-tabs-own-system`）。
+   *
+   * 異なるシステムのタブを並べたときの見分け。設定は**番号だけ**を持ち、
+   * 色の実体はここにある——設定ファイルに hex を書くと、テーマを変えるたびに
+   * 設定を直して回ることになる。
+   *
+   * **1 組だけ定義し、スキンごとには用意しない。** スキンは 10 種以上あり、
+   * そのたびに 8 色を揃えるのは維持できない。色の役割（システムの識別）は
+   * スキンに依らないので、暗い地の上で沈まないよう**ダークで明度だけ 1 段上げる**。
+   *
+   * **純粋な赤と黄は入れない。** このアプリでは赤＝エラー・黄＝注意で、
+   * 印としての意味が濁る。
+   *
+   * 使うのは 3px の帯と小さな点だけなので、要求するコントラストは文字ほど厳しくない。
+   */
+  --sys-1: #2f80ed; /* 青 */
+  --sys-2: #1c9c92; /* 青緑 */
+  --sys-3: #2e9e4f; /* 緑 */
+  --sys-4: #8b5cf6; /* 紫 */
+  --sys-5: #d4568a; /* 桃 */
+  --sys-6: #c2761c; /* 橙 */
+  --sys-7: #a3603f; /* 茶 */
+  --sys-8: #6b7a8f; /* 灰青 */
+
+  /**
+   * **タブグループのパレット**（`20260804-tab-groups`）。
+   *
+   * **`--sys-*` を流用しない。** あちらは「どのシステムか」の識別で、こちらは「どの作業か」。
+   * 同じ 8 色を両方に使うと **「同じ色＝同じシステム」の読みが壊れる**（同じ帯の中に
+   * 2 種類の意味の色が並ぶため）。設計方針だけは踏襲する——1 組だけ定義し、
+   * 状態は**番号だけ**を持ち、**純粋な赤と黄は入れない**（赤＝エラー・黄＝注意）。
+   *
+   * 色相は `--sys-*` からずらしてある（青緑→水色、紫→藤、緑→若草…）。チップの塗りと
+   * タブの薄い背景に使うので、`--sys-*`（3px の帯と点）より**面で見える**——
+   * 彩度を一段落として、タブの文字を邪魔しない濃さにする。
+   */
+  --tg-1: #4a7fd4; /* 青 */
+  --tg-2: #3aa0b8; /* 水色 */
+  --tg-3: #4f9e63; /* 若草 */
+  --tg-4: #7d6fd1; /* 藤 */
+  --tg-5: #c56aa0; /* 牡丹 */
+  --tg-6: #cf8340; /* 杏 */
+  --tg-7: #8d7a5e; /* 砂 */
+  --tg-8: #7b8794; /* 石 */
+
+  /**
+   * ヘッダーとタブ帯の 1 行の高さ。**両方がここを見る**（利用者の指摘: 揃えてほしい）。
+   * 片方に数字を書くと、もう片方を直したときにずれる。
+   */
+  --chrome-row-h: 28px;
+
+  /*
+   * 端末（ダーク・既定＝「5250 端末 クラシック」）。**ACS の標準色そのもの**。
+   *
+   * 値は ACS の `ColorRemapModel5250` の既定（Java の `Color.green` / `white` / `red` / `cyan` /
+   * `yellow` / `magenta`、青だけは `CUSTOMBLUE` = rgb(120,144,240)、地色 `Color.black`）で、
+   * 利用者の ACS 実画面の画素とも一致する。以前の既定（淡いフォスファ調）は
+   * 「5250 端末 ソフト」として下の `[data-skin="t5250-soft"]` に残してある。
+   * 枠・OIA の面は地色に合わせて**色味の無い**暗灰にする（ACS の画面に緑の色味は無い）。
+   */
+  --crt: #000000;
+  --crt-bezel: #111111;
+  --crt-line: #2a2a2a;
+  --t-green: #00ff00;
+  --t-white: #ffffff;
+  --t-red: #ff0000;
+  --t-turquoise: #00ffff;
+  --t-yellow: #ffff00;
+  --t-pink: #ff00ff;
+  --t-blue: #7890f0;
+  /* CRT のにじみ。3px は文字がぼやけて読みにくいので抑えめにする */
+  --t-glow: 0 0 1px;
+
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, "BIZ UDGothic", "Noto Sans Mono CJK JP", monospace;
+  /*
+   * エミュレーター画面・スプール画面用の日本語対応等幅フォント。
+   *
+   * **半角:全角 = 1:2 の等幅**が必須——エミュレーターの桁位置は `ch` 単位で、DBCS を
+   * ちょうど 2ch と仮定して重ねる（ScreenGrid）。この比を崩すと桁がずれる。
+   * そのため「欧文だけの等幅を先頭に置いて日本語をフォールバックさせる」形は使わず、
+   * **和欧ともに 1:2 を保つフォント**を並べる（どれが当たっても比が崩れない）。
+   *
+   * 選定（`おすすめ 日本語 等幅` の調査より・いずれも 1:2 の正統派等幅）:
+   *  HackGen(白源) / UDEV Gothic / PlemolJP / Cica / Sarasa / Firge …導入者の多い現代的コーディングフォント
+   *  BIZ UDGothic(Win10+同梱) / Osaka-Mono(mac) / Noto Sans Mono CJK JP(Linux 等)…OS 同梱・入手容易
+   *  MS Gothic …**最低優先度**（ユーザー指定。Windows に必ずある古株）
+   *  monospace …総称。**必ずいずれかの等幅が適用される**ことの最終保証
+   */
+  /* 既定の日本語対応等幅スタック（1:2）。画面フォント設定はこの後ろへ選択フォントを足すだけ
+     （常に 1:2 のフォールバックが残るよう、別トークンに切り出しておく）。 */
+  --screen-mono-stack:
+    "HackGen Console NF", "HackGen Console", "HackGen",
+    "UDEV Gothic", "PlemolJP Console NF", "PlemolJP Console", "PlemolJP",
+    "Cica", "Firge35", "Firge",
+    "Sarasa Term J", "Sarasa Mono J",
+    "BIZ UDGothic", "Osaka-Mono", "Noto Sans Mono CJK JP", "Migu 1M",
+    "MS Gothic", "ＭＳ ゴシック",
+    monospace;
+  --screen-mono: var(--screen-mono-stack);
+  --sans: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+}
+
+:root[data-theme="dark"] {
+  --paper: #0e1310;
+  --card: #141b16;
+  --ink: #d9e3da;
+  --muted: #8fa093;
+  --line: #24302a;
+  --accent: #21c862;
+  --accent-soft: #16281d;
+
+  /* 暗い地の上で沈まないよう明度だけ上げる（色相はライトと同じ＝同じシステムは同じ色に見える） */
+  --sys-1: #62a5ff;
+  --sys-2: #3fc4b8;
+  --sys-3: #56c977;
+  --sys-4: #b18cff;
+  --sys-5: #f284b2;
+  --sys-6: #e0a049;
+  --sys-7: #cb8a67;
+  --sys-8: #9aabbf;
+
+  /* タブグループも同じ扱い（色相はライトと同じ・明度だけ上げる） */
+  --tg-1: #7aa6ec;
+  --tg-2: #5cc3d8;
+  --tg-3: #74c489;
+  --tg-4: #a294ef;
+  --tg-5: #e18cc0;
+  --tg-6: #eda66a;
+  --tg-7: #b3a184;
+  --tg-8: #a4b0bd;
+}
+
+/*
+ * 「5250 端末 ソフト」のダーク（以前の既定＝淡いフォスファ調）。
+ * **ダークのときだけ**差し替える——通常モードはクラシックと同じペーパー調（下の規則）を使う。
+ * ACS には通常（明るい地）の配色が無いので、クラシックとソフトで分ける対象が無い。
+ */
+:root[data-skin="t5250-soft"]:not([data-theme="light"]) {
+  --crt: #050d09;
+  --crt-bezel: #0c1710;
+  --crt-line: #16281d;
+  --t-green: #3ddc84;
+  --t-white: #e8f0e8;
+  --t-red: #ff6161;
+  --t-turquoise: #4dd8d8;
+  --t-yellow: #e8d44d;
+  --t-pink: #ff8ad8;
+  --t-blue: #6ea8ff;
+}
+
+/*
+ * **下線の濃さ**（文字色に対する割合。`.a-underline` / 入力欄の下線が `var(--t-underline, 55%)` で読む）。
+ * クラシックのダークだけ ACS と同じ**文字色そのまま**にする（`ScreenText` は前景色で線を引く）。
+ * それ以外（ソフト・通常モード・Web スキン）は値を持たず、以前の見え方（55%）のまま。
+ * `:root` に置かないのは、Web スキンも `:root` の値を継いでしまうため。
+ */
+:root:not([data-skin]):not([data-theme="light"]) {
+  --t-underline: 100%;
+}
+
+/*
+ * **クラシックのダークだけ、ボタン等クロームの --accent を ACS の緑相に揃える**（利用者の指摘）。
+ * クラシック・ソフトはどちらも --accent を自分では上書きしないため、直すまでは共通の値
+ * （青みのある `#21c862`）を使っていて、クラシックのダークでもソフトのダーク色
+ * （`--t-green: #3ddc84`。青みあり）に寄って見えていた。ソフトは元の値のままにしたいので、
+ * 別の規則に分ける（上の `--t-underline` の規則と同じ集合を指すが、`vars(':root:not([data-skin])…')`
+ * の厳密一致を見るテスト `terminal-palette.test.ts` を巻き込まないよう、セレクタの並びを変えてある）。
+ * 青成分を 0 にして ACS クラシックの `--t-green: #00ff00` と同じ純粋な緑相へ揃え、UI 全面の
+ * ボタン・枠・フォーカスリングで使っても眩しすぎない明度に落とす。
+ */
+:root[data-theme="dark"]:not([data-skin]) {
+  --accent: #00c800;
+  --accent-soft: #0f2410;
+}
+
+/* 端末の通常モード（ペーパー調・暗色 7 色・グローなし）。クラシック・ソフト共通 */
+:root[data-theme="light"] {
+  --crt: #f7f8f4;
+  --crt-bezel: #eceee8;
+  --crt-line: #d3d9cf;
+  --t-green: #1a7f37;
+  --t-white: #1f2937;
+  --t-red: #c62828;
+  --t-turquoise: #007c8a;
+  --t-yellow: #9a6b00;
+  --t-pink: #c02679;
+  --t-blue: #2456c4;
+  --t-glow: 0 0 0;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 14px;
+}
+
+/*
+ * **スクロールバーをアプリの配色に合わせる。**
+ *
+ * OS 既定のままだと、暗い画面に明るいスクロールバーが出て浮く。とくに Electron で
+ * ウィンドウを小さくしたときに出る**文書全体のスクロールバー**が目立つ（利用者の指摘）。
+ *
+ * 色は既存のトークンから作る——テーマ（通常/ダーク）もスキン（Notion/Slack/…）も
+ * それぞれ `--muted` / `--line` を持っているので、**新しいトークンを足さなくても全部に追従する**。
+ *
+ * 標準の `scrollbar-color` と WebKit の疑似要素を**両方**書く。Chromium は 121 以降で
+ * 標準側を読み（読んだ場合は疑似要素を無視する）、それ以前と古い WebKit は疑似要素を読む。
+ * 幅は指定しない——**細くするのは好みの問題**で、ここで直したいのは色だけ。
+ */
+* {
+  scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--muted) 45%, transparent);
+  border-radius: 6px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--muted) 70%, transparent);
+}
+
+/* 5250 属性カラー（セルの class にマップ。ScreenGrid が付与）。
+   --cell は反転(背景色)時の背景に使う（color を crt に上書きしても背景色を保てるように別変数で保持）。 */
+.c-green { color: var(--t-green); --cell: var(--t-green); }
+.c-white { color: var(--t-white); --cell: var(--t-white); }
+.c-red { color: var(--t-red); --cell: var(--t-red); }
+.c-turquoise { color: var(--t-turquoise); --cell: var(--t-turquoise); }
+.c-yellow { color: var(--t-yellow); --cell: var(--t-yellow); }
+.c-pink { color: var(--t-pink); --cell: var(--t-pink); }
+.c-blue { color: var(--t-blue); --cell: var(--t-blue); }
+/*
+ * **`border-bottom` で引く（`text-decoration: underline` は使わない）。**
+ *
+ * EDTMSK で分解された継続入力欄（`年月度` 欄の `22/22`）は、区切り文字 `/` だけが
+ * 欄の外＝入力欄でない素の `.grid-span` になる。`.grid-input.a-underline`（下記）は
+ * 二重下線を避けるため `border-bottom` で下線を引いており、こちらだけ
+ * `text-decoration: underline` のままだと、
+ *   1. 縦位置が揃わない（text-underline-offset とボーダーの位置は別物）
+ *   2. ブラウザ既定の text-decoration-skip-ink が `/` の斜めの画素を避けて線を欠く
+ * の二重の理由で `/` の下線だけ浮いて見える（利用者のスクリーンショット報告）。
+ * ACS は 1 本の連続した線に見えるので、入力欄と同じ `border-bottom` に揃える。
+ */
+/* 濃さは端末の配色が決める（`--t-underline`。クラシックのダーク＝ACS と同じ文字色そのまま、
+   それ以外は値を持たず 55%＝以前の見え方）。 */
+.a-underline { border-bottom: 1px solid color-mix(in srgb, currentColor var(--t-underline, 55%), transparent); }
+/* 反転(背景色): 背景をセル色、文字を CRT 地色にして前景/背景を入れ替える
+   （旧実装は background:currentColor で文字色＝背景色になり文字が見えなかった）。 */
+/* --cell-bg は input 側（.grid-input）が背景を受け取るための橋渡し。
+   input は既定背景を消す必要があるが、直に transparent と書くとこの反転を潰してしまう。 */
+/* **行間（line-height の余白）は文字要素の背景では塗られない**（CSS の仕様。半行送り分が
+   地色のまま透けて見える）。1 行だけなら気付かないが、罫線状に複数行連続する反転
+   （例: サインオン splash のロゴ）では行と行の間に地色の隙間が横線として並んで見える
+   ——ACS は隙間なく繋がって見えるので、そこだけ別物になっていた。
+   **塗る高さは `ScreenGrid.vue` の文字ランの箱（行送りぶん）で決める**——ここで
+   box-shadow 等の固定量を足してはいけない。足りるかどうかは**フォントの内容領域の高さ**
+   （ascent+descent）次第で、1em を前提にした固定量は内容領域の広いフォントで隣の行へはみ出す
+   （実測: Noto Sans Mono CJK JP で行送り 18.75px に対し塗り 25px）。 */
+.a-reverse { --cell-bg: var(--cell); background: var(--cell-bg); color: var(--crt); }
+.a-reverse .grid-link { color: var(--crt); }
+/*
+ * **SO/SI マーク（`{ }`）は淡く描く。** ホストのデータに本物の `{ }` が混ざると、
+ * 同じ色では**どちらが制御桁か見分けが付かない**（利用者の指摘。SEU のソースで実際に混ざる）。
+ *
+ * 色は「桁の色（--cell）を地色（--crt）へ寄せて」作る。`color` の値の中の `currentColor` は
+ * **親から継いだ色**に解決されるため使えない——属性色（.c-*）は同じ要素／親の .grid-span に
+ * 載っているので、--cell を見るのが唯一ぶれない足場になる。
+ * 詳細度は属性色と同じ (0,1,0) なので、**必ず .c-* より後ろに置く**（前だと色が勝てない）。
+ */
+.a-shift { color: color-mix(in srgb, var(--cell, currentColor) 30%, var(--crt)); }
+/* 反転桁は前景と背景が入れ替わるため、薄める向きも逆にする（地色を桁の色へ寄せる）。
+   同一要素（オーバーレイのラン）と親子（素のラン内のマーク）の両方が起こる。 */
+.a-reverse .a-shift,
+.a-reverse.a-shift { color: color-mix(in srgb, var(--crt) 30%, var(--cell)); }
+/*
+ * **濃目**（画面設定「SO/SI 表示＝濃目」）。薄目の 30% では読み取りにくい環境
+ * （明るい部屋・低コントラストの配色）向けに濃くするが、**桁の色そのままにはしない**
+ * ——同じ色にすると本物の `{ }` と区別が付かなくなり、色を分けた意味が消える。
+ * だから薄目（30%）とふつうの文字（100%）の間（65%）に置く。
+ *
+ * `.a-shift` に**重ねて**効かせる（詳細度 (0,2,0)）ので、必ず上の 2 規則より後ろに置く
+ * ——`.a-reverse .a-shift` も (0,2,0) で、同点なら後勝ちになる。反転桁の側は (0,3,0)。
+ */
+.a-shift.a-shift-strong { color: color-mix(in srgb, var(--cell, currentColor) 65%, var(--crt)); }
+.a-reverse .a-shift.a-shift-strong,
+.a-reverse.a-shift.a-shift-strong { color: color-mix(in srgb, var(--crt) 65%, var(--cell)); }
+/* **表せない文字**（ホストが 0x1F で潰してきた桁）。文字色で塗り潰す——ACS と同じ見せ方。
+   **字を入れずに背景で描く**のが要点で、█ 等を入れると和文フォントで全角になり桁がずれる
+   （実測で 1.5〜2 倍）。反転（.a-reverse）が掛かっている桁でも読めるよう色は --cell に従う */
+.a-unmappable { background: var(--cell-bg, var(--cell)); }
+.a-blink { animation: blink5250 1.1s steps(1) infinite; }
+@keyframes blink5250 {
+  50% { opacity: 0.25; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .a-blink { animation: none; }
+}
+
+/* ---- フォーム部品の既定スタイル ----
+   これまで select / input / button に既定を置いていなかったため、ブラウザ既定の
+   白い部品がダークテーマの上に浮いていた。トークンで統一する。 */
+/* **5250 の入力欄（.grid-input）は除外する。**
+   `input[type="text"]` は詳細度 (0,1,1) で、属性色のクラス `.c-green` (0,1,0) に勝ってしまい、
+   ホストが送った色を潰す。角丸が下線の端に出ていたのも同じ理由。 */
+select:not(.grid-input),
+input[type="text"]:not(.grid-input),
+input[type="number"]:not(.grid-input),
+input[type="password"]:not(.grid-input),
+input[type="search"]:not(.grid-input),
+input:not([type]):not(.grid-input) {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font: inherit;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+select:not(.grid-input) {
+  /* ネイティブの矢印は配色が効かないので自前で描く */
+  appearance: none;
+  padding-right: 24px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    calc(100% - 14px) calc(50% + 1px),
+    calc(100% - 9px) calc(50% + 1px);
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+/**
+ * チェックボックスをトグルスイッチに描き直す。
+ *
+ * ネイティブのままだと**配色が OS 任せ**で、自前で描いている select・入力欄と並んだときに
+ * 明らかに浮く（利用者の指摘）。select の矢印を自前で描いているのと同じ理由で、ここも描く。
+ *
+ * 入り/切りが**形でも分かる**ようにしてある（色だけに頼らない）——つまみが左右に動くので、
+ * 色の区別が付きにくい環境でも状態が読める。
+ */
+input[type="checkbox"]:not(.grid-input) {
+  appearance: none;
+  flex: none;
+  width: 34px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  cursor: pointer;
+  position: relative;
+  transition:
+    background-color 0.12s ease,
+    border-color 0.12s ease;
+}
+/* つまみ */
+input[type="checkbox"]:not(.grid-input)::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--muted);
+  transform: translateY(-50%);
+  transition:
+    left 0.12s ease,
+    background-color 0.12s ease;
+}
+input[type="checkbox"]:not(.grid-input):checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+input[type="checkbox"]:not(.grid-input):checked::after {
+  left: 18px;
+  background: var(--card);
+}
+input[type="checkbox"]:not(.grid-input):disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+select:not(.grid-input):focus-visible,
+input:not(.grid-input):focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+select:not(.grid-input):hover,
+input:not(.grid-input):hover {
+  border-color: var(--accent);
+}
+
+/* 既定のボタン。用途別のクラス（.btn / .link / .theme-btn 等）は各所で上書きする */
+button {
+  font: inherit;
+  font-size: 0.82rem;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button:disabled:hover {
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+/* =====================================================================
+ * 画面スキン（見た目テーマ）: data-skin でクローム＋端末パレットを差し替える。
+ * グリッド配置・DOM は不変。5250 端末（クラシック＝data-skin 無し／ソフト＝t5250-soft）は
+ * useTheme に従う（ソフトはダークの端末色だけを上の規則で差し替える）。
+ * OIA/F キーは背景＝端末(--crt/--crt-bezel)・文字＝クローム(--muted) の混在のため、
+ * 各スキンはクロームと端末の明暗を揃える（可読性の担保）。
+ * ===================================================================== */
+:root[data-skin="notion"] {
+  --paper:#ffffff; --card:#ffffff; --ink:#37352f; --muted:#787774; --line:#ededec; --accent:#2383e2; --accent-soft:#e8f2fb;
+  --crt:#f7f6f3; --crt-bezel:#f0efea; --crt-line:#e6e5e0; --t-glow:0 0 0;
+  --t-green:#448361; --t-white:#37352f; --t-red:#c4554d; --t-turquoise:#337ea9; --t-yellow:#b8830f; --t-pink:#9065b0; --t-blue:#337ea9;
+}
+:root[data-skin="slack"] {
+  --paper:#f7f6f7; --card:#ffffff; --ink:#1d1c1d; --muted:#616061; --line:#e6e4e6; --accent:#611f69; --accent-soft:#f0e9f0;
+  --crt:#ffffff; --crt-bezel:#f4f0f4; --crt-line:#e6e0e6; --t-glow:0 0 0;
+  --t-green:#2eb67d; --t-white:#1d1c1d; --t-red:#e01e5a; --t-turquoise:#0e8dbd; --t-yellow:#a8790f; --t-pink:#e01e5a; --t-blue:#1264a3;
+}
+:root[data-skin="linear"] {
+  --paper:#0d0e10; --card:#16171b; --ink:#e6e6e9; --muted:#8a8f98; --line:#26272c; --accent:#5e6ad2; --accent-soft:#1c1d31;
+  --crt:#0c0d11; --crt-bezel:#101116; --crt-line:#1e1f25; --t-glow:0 0 0;
+  --t-green:#4cc38a; --t-white:#f3f4f8; --t-red:#eb5757; --t-turquoise:#4ea9d6; --t-yellow:#e0b341; --t-pink:#b18aff; --t-blue:#8f9bff;
+}
+:root[data-skin="stripe"] {
+  --paper:#f6f9fc; --card:#ffffff; --ink:#0a2540; --muted:#697386; --line:#e6ebf1; --accent:#635bff; --accent-soft:#eeedfe;
+  --crt:#ffffff; --crt-bezel:#f6f9fc; --crt-line:#e6ebf1; --t-glow:0 0 0;
+  --t-green:#0e9f6e; --t-white:#0a2540; --t-red:#df1b41; --t-turquoise:#0aa5c0; --t-yellow:#a17400; --t-pink:#7a3fd6; --t-blue:#635bff;
+}
+:root[data-skin="github"] {
+  --paper:#0d1117; --card:#161b22; --ink:#e6edf3; --muted:#8b949e; --line:#30363d; --accent:#2f81f7; --accent-soft:#132a3f;
+  --crt:#0d1117; --crt-bezel:#161b22; --crt-line:#30363d; --t-glow:0 0 0;
+  --t-green:#7ee787; --t-white:#e6edf3; --t-red:#ff7b72; --t-turquoise:#56d4dd; --t-yellow:#e3b341; --t-pink:#d2a8ff; --t-blue:#79c0ff;
+}
+:root[data-skin="vercel"] {
+  --paper:#000000; --card:#0a0a0a; --ink:#ffffff; --muted:#8f8f8f; --line:#262626; --accent:#fafafa; --accent-soft:#1a1a1a;
+  --crt:#0a0a0a; --crt-bezel:#111111; --crt-line:#262626; --t-glow:0 0 0;
+  --t-green:#62c073; --t-white:#ffffff; --t-red:#ff6166; --t-turquoise:#3ec7d6; --t-yellow:#f5c451; --t-pink:#ff7ac6; --t-blue:#6aa7ff;
+}
+:root[data-skin="discord"] {
+  --paper:#2b2d31; --card:#313338; --ink:#f2f3f5; --muted:#b5bac1; --line:#232428; --accent:#5865f2; --accent-soft:#3a3d63;
+  --crt:#1e1f22; --crt-bezel:#232428; --crt-line:#111214; --t-glow:0 0 0;
+  --t-green:#3ba55d; --t-white:#ffffff; --t-red:#f23f43; --t-turquoise:#3fd0d8; --t-yellow:#f0b232; --t-pink:#eb459e; --t-blue:#00a8fc;
+}
+:root[data-skin="material"] {
+  --paper:#f7f2fa; --card:#fef7ff; --ink:#1d1b20; --muted:#49454f; --line:#e7e0ec; --accent:#6750a4; --accent-soft:#e8def8;
+  --crt:#ffffff; --crt-bezel:#f7f2fa; --crt-line:#e7e0ec; --t-glow:0 0 0;
+  --t-green:#146c2e; --t-white:#1d1b20; --t-red:#b3261e; --t-turquoise:#00696e; --t-yellow:#7d5700; --t-pink:#8e4585; --t-blue:#6750a4;
+}
+:root[data-skin="figma"] {
+  --paper:#f5f5f5; --card:#ffffff; --ink:#1e1e1e; --muted:#6b6b6b; --line:#e6e6e6; --accent:#0d99ff; --accent-soft:#e5f4ff;
+  --crt:#ffffff; --crt-bezel:#f5f5f5; --crt-line:#e6e6e6; --t-glow:0 0 0;
+  --t-green:#0f9d63; --t-white:#1e1e1e; --t-red:#f24e1e; --t-turquoise:#149cc9; --t-yellow:#b07d00; --t-pink:#a259ff; --t-blue:#0d99ff;
+}
+:root[data-skin="apple"] {
+  --paper:#ececee; --card:#ffffff; --ink:#1d1d1f; --muted:#6e6e73; --line:#d6d6db; --accent:#007aff; --accent-soft:#e5f0ff;
+  --crt:#ffffff; --crt-bezel:#f5f5f7; --crt-line:#e2e2e7; --t-glow:0 0 0;
+  --t-green:#248a3d; --t-white:#1d1d1f; --t-red:#d70015; --t-turquoise:#0071a4; --t-yellow:#a15c00; --t-pink:#af52de; --t-blue:#007aff;
+}
+
+/* CRT 画面に重ねるポップオーバーの**共通の意匠**（面・枠・端末調）。
+   オプション欄の選択肢（`.opt-hints`）と日付・時刻ピッカー（`.dtp`）が共有する——
+   同じ画面に重なる部品どうしで見た目が食い違うと落ち着かないため（decisions D7）。
+   **位置・並び・寸法は各部品側が持つ。ここは「面」だけを決める。**
+   意匠の選択は要素の `data-pop`（= 画面設定の値）で切り替える。`panel` は素の状態。 */
+.crt-pop {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 28%);
+  font-family: var(--sans);
+}
+/* 枠: 面を持たず輪郭だけ。画面の内容を隠しすぎたくないとき */
+.crt-pop[data-pop="outline"] {
+  background: var(--paper);
+  border-color: var(--accent);
+  box-shadow: none;
+}
+/* 端末調: CRT の緑に寄せる。画面と地続きに見せたいとき */
+.crt-pop[data-pop="crt"] {
+  background: var(--crt-bezel);
+  color: var(--t-green);
+  border-color: var(--crt-line);
+  font-family: var(--screen-mono);
+}
+
+/* コントロール表現（プレーン/下線/塗り/枠）は ScreenGrid.vue の scoped 側で定義する
+   （.grid-input と同じ scope に置くことで、scoped の詳細度に確実に勝たせるため）。 */

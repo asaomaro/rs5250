@@ -1,0 +1,21 @@
+{
+  "name": "rs5250-vue",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.5",
+  "scripts": {
+    "typecheck": "bun --bun ./node_modules/vue-tsc/bin/vue-tsc.js --noEmit",
+    "build": "bun ./build.ts"
+  },
+  "dependencies": {
+    "vue": "3.5.39"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "6.0.8",
+    "vite": "8.1.4",
+    "typescript": "6.0.3",
+    "vue-tsc": "3.3.7",
+    "@types/node": "26.6.6",
+    "zod": "4.4.3"
+  }
+}
