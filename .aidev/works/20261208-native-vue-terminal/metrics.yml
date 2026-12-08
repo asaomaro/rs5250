@@ -20,3 +20,8 @@ events:
   - { ts: 2026-12-08T12:32:18Z, phase: coding, event: start }
   - { ts: 2026-12-08T12:44:33Z, phase: coding, event: taskcheck, metrics: { stage: start, task: T2, mode: delegated } }
   - { ts: 2026-12-08T12:48:32Z, phase: coding, event: taskcheck, metrics: { stage: report, task: T2, findings: 0 } }
+  - { ts: 2026-12-08T12:51:10Z, phase: coding, event: sent_back }
+  - { ts: 2026-12-08T12:51:10Z, phase: tasks, event: sent_back, metrics: { by: unapprove } }
+  - { ts: 2026-12-08T12:51:10Z, phase: architecture, event: sent_back, metrics: { by: unapprove } }
+  - { ts: 2026-12-08T12:51:10Z, phase: design, event: sent_back, metrics: { by: unapprove } }
+  - { ts: 2026-12-08T12:51:10Z, phase: design, event: start }

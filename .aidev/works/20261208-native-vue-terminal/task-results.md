@@ -27,3 +27,7 @@ ui/src/macro-engine.ts(38,37): error TS7006: Parameter 't' implicitly has an 'an
 - 実HTTP初回は、試験側のCookie jarがlogoutのMax-Age=0を空値Cookieとして再送し400になった。削除属性を守るfixtureに修正し成功。clientのerrorは実serverのcode欄、logoutは/access/sessions/current、local identityはid未付与という現契約を一次コードで確認して揃えた
 - 独立T2点検: CHECK ok / FINDINGS 0。公開metadataはPublicScreen/FieldSpecから同じ版で取得し、rawやfield本文を追加しない
 - native Vueの実操作はT3/T4へ残る。これらの対象試験を全体・両OS受入に読み替えず、進捗は加点しない
+
+## 設計差し戻し
+
+T3の接続前に元Vueの編集所有とnative InputActionの違いを具体化した。input-ownership.mdを独立点検（指摘0）し、利用者にA/Bを提示。design/architecture/tasksの承認はCLIで取り消し、T3/T4を未完了で保持する。製品配信先を変更せず、progressの受入状態は変更なし。
