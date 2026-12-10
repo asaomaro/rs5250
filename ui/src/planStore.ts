@@ -21,8 +21,8 @@ export const MAX_SAVED = 20;
 /** 履歴の上限（このアプリで採った計画） */
 export const MAX_HISTORY = 20;
 
-const SAVED_KEY = "ts5250.plans.saved";
-const HISTORY_KEY = "ts5250.plans.history";
+const SAVED_KEY = "rs5250.plans.saved";
+const HISTORY_KEY = "rs5250.plans.history";
 
 export interface StoredPlan {
   /** 保存時に振る id（localStorage 内で一意） */
@@ -34,7 +34,7 @@ export interface StoredPlan {
 
 /** JSON 入出力の形。**版を付ける**——形を変えたときに黙って壊れないように */
 export interface PlanExport {
-  kind: "ts5250.plan";
+  kind: "rs5250.plan";
   version: 1;
   plans: StoredPlan[];
 }
@@ -161,7 +161,7 @@ export function clearHistory(): void {
 
 /** 保存分を JSON にする（共有・退避用） */
 export function exportPlans(plans: StoredPlan[]): string {
-  const payload: PlanExport = { kind: "ts5250.plan", version: 1, plans };
+  const payload: PlanExport = { kind: "rs5250.plan", version: 1, plans };
   return JSON.stringify(payload, null, 2);
 }
 
@@ -179,7 +179,7 @@ export function importPlans(text: string): StoredPlan[] {
     throw new Error("JSON として読めません");
   }
   const p = parsed as Partial<PlanExport>;
-  if (p?.kind !== "ts5250.plan") throw new Error("この JSON は実行計画の書き出しではありません");
+  if (p?.kind !== "rs5250.plan") throw new Error("この JSON は実行計画の書き出しではありません");
   if (p.version !== 1) throw new Error(`対応していない版です（version=${String(p.version)}）`);
   if (!Array.isArray(p.plans)) throw new Error("plans がありません");
   const added: StoredPlan[] = [];

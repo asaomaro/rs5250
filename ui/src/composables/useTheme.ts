@@ -2,7 +2,7 @@ import { ref } from "vue";
 
 export type ThemeMode = "system" | "light" | "dark";
 
-const STORAGE_KEY = "as400.theme";
+const STORAGE_KEY = "rs5250.theme";
 const mode = ref<ThemeMode>("system");
 
 function systemPrefersDark(): boolean {

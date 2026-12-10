@@ -25,3 +25,8 @@ BunビルドのWindows実行、元Vueとnative表示の全field対応、実OS入
 ## F9: 下書き確定の所有境界（root一次確認）
 元ScreenGrid::onInputKeydown/onPasteとsession-controller::sendKey、元session::setFieldを直接確認。前者はローカル編集をAIDへ束ね、後者は隠し保持・文字検証・幅確認後に設定する。現native datastream/input::InputActionに欄確定操作は無い。session/conversation::State::interactは同じ版/gateの下でinput_atとforward_effectsを処理する。input/dispatch::input_innerは一候補を所有し、character::classify/encode、edit::modified、validation、aid::send、commit_inputへつながる。新draftもこの所有境界と検証を共有する必要がある。
 ACS配布物からscratchへPS5250を展開し、CFR 0.152で原典のprocessAIDCode（582〜648行）を直接読んだ。確認した事実はMF→符号/右調整のFE→modulus→CA例外付きMEの検査後にsendAidへ進む手順。表現は持ち帰らない。実機の新しい測定は行っておらず、入力体験やワイヤの成功は未確認。
+
+## F10: 元Vue結線で必要な追加metadataと終了操作の区別
+- ScreenGrid/EmulatorPaneは欄の値だけでなく、Home位置・SOHのCA指定・cursor-input-only・語送り・Either状態・欄終了の状態を使う。元buffer::snapshot/fieldValue、ScreenGrid::logicalFromCells/fieldExitKey/fieldSignKey、EmulatorPane::noteFieldExited/離脱watchをrootが直接読んだ。nativeのInputStatus/FrameField/DisplayStateを同じpublicationで公開する境界を追加し、UIで既定を推測しない。実効CCSIDはmutableな保存設定からでなくSessionのDisplayStateから得る
+- ACS原典PS5250::moveCursorWithMandFillCheck（1642行以降）とprocessFieldPlusMinusAndExit（4148行以降）を直接確認した。前者は欄を跨ぐ移動にMF/modulusを掛ける。後者は自分のMF/符号/整形検査後に次欄へ直接移り、その移動でmodulusを追加しない。表現は持ち帰らない。元EmulatorPaneのviaFieldExitによる離脱検査抑止と、native navigation::completion_keyもこの区別を持つ
+- 新draftはcompletion省略で通常離脱を回避させない一方、受理した明示終了へ追加のmodulus検査を掛けないよう区別する。元のカーソル欄から最終欄へ移るだけの要求も既存leavingで検査する。今回の証拠は原典・native単体・合成対向で、ACS/実ホストでの新しい測定は未実施

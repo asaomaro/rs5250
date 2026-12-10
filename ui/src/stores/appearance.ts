@@ -9,7 +9,7 @@ import { reactive } from "vue";
  *
  * 置き場所は `外観` メニュー。保存は `localStorage`。
  */
-const STORAGE_KEY = "as400.appearance";
+const STORAGE_KEY = "rs5250.appearance";
 
 export interface Appearance {
   /**

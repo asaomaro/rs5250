@@ -57,6 +57,7 @@ const CLOSE_EVENT_GRACE_MS = 3_000;
  * 送受信を logStore にフックし、送信時は hidden フィールド値を伏字化してから記録する。
  */
 export class WsClient {
+  readonly kind = 'websocket' as const;
   private ws: WebSocket | undefined;
   private sessionLabel: string;
   private hiddenIndexes = new Set<number>();

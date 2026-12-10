@@ -1,5 +1,8 @@
-import { reactive } from "vue";
+import { reactive, watch } from "vue";
 import { systemColorIndex } from "../composables/systemColor.js";
+import { authStore } from "./auth.js";
+import { NativeApi, NativeRequestError, type NativeScope, type NativeSettings, type NativeSystem, type NativeSession } from "../native/api.js";
+import { settingsForVue, parseSettingsRef, settingsRef } from "../native/settings.js";
 import type {
   PublicSystem,
   PublicSession,
@@ -9,6 +12,53 @@ import type {
   DtaqWatchSpec,
   MsgWatchSpec
 } from "@ts5250/server";
+
+const api = new NativeApi();
+let refreshGeneration = 0;
+const snapshots = new Map<NativeScope, NativeSettings>();
+let writing: AbortController | undefined;
+
+/** Write one captured scope/version. Authentication changes abort the request and discard late publication. */
+async function changeSettings(scope: NativeScope, change: (configuration: NativeSettings['configuration']) => void): Promise<void> {
+  const base = snapshots.get(scope), identity = authStore.identity;
+  if (!base || !authStore.loaded || authStore.needsLogin) throw new NativeRequestError(0, 'INVALID_STATE');
+  if (scope === 'shared' && authStore.enabled && !authStore.isAdmin) throw new NativeRequestError(403, 'FORBIDDEN');
+  if (writing) throw new NativeRequestError(0, 'BUSY');
+  const controller = new AbortController(); writing = controller;
+  try {
+    const next = structuredClone(base);
+    change(next.configuration);
+    await api.replaceSettings(scope, next, controller.signal);
+    if (authStore.identity !== identity || controller.signal.aborted) throw new NativeRequestError(0, 'CLOSED');
+    await systemsStore.refresh();
+    if (authStore.identity !== identity) throw new NativeRequestError(0, 'CLOSED');
+  } finally { if (writing === controller) writing = undefined; }
+}
+
+function selectedRef(reference: string) {
+  const result = parseSettingsRef(reference);
+  if (!result) throw new NativeRequestError(0, 'INVALID_SETTINGS_REFERENCE');
+  return result;
+}
+
+/** Only current native endpoint properties are sent; credentials remain a separate authority resource. */
+function systemValue(id: string, form: SystemForm): NativeSystem {
+  if (form.autoSignon || form.password || form.signonUser || form.ifsPath || form.sqlInitial || form.color !== undefined || form.ccsid !== undefined || form.spoolCcsid !== undefined || form.katakanaVariant !== undefined) {
+    throw new NativeRequestError(0, 'UNSUPPORTED_SETTINGS');
+  }
+  return {id, label: form.name, endpoint: {host: form.host, port: form.port ?? (form.tls ? 992 : 23), security: form.tls ? 'tls' : 'plaintext'}};
+}
+
+/** Basic saved display properties use the current Rust shape; unsupported options are never silently stored as working. */
+function sessionValue(id: string, system: string, form: SessionConfigForm, previous?: NativeSession): NativeSession {
+  if (form.sessionType !== 'display' || (form.terminal !== undefined && form.terminal !== '5250') ||
+      form.katakanaVariant === 'katakana-ex' || form.deviceNameRetry || form.keepAlive || form.keepAliveOptions ||
+      (form.connectionHold !== undefined && form.connectionHold !== 'never') || form.enhanced ||
+      form.associatedPrinter || form.associatedPrinterSession || form.watermark || form.pcCommand || form.webhook ||
+      (form.idleTimeout !== undefined && form.idleTimeout !== 'never')) throw new NativeRequestError(0, 'UNSUPPORTED_SETTINGS');
+  if (previous && previous.kind !== 'display') throw new NativeRequestError(0, 'UNSUPPORTED_SETTINGS');
+  return {...previous, id, label: form.name, system, kind: 'display', ccsid: form.ccsid ?? null, device: form.deviceName || null};
+}
 
 /**
  * システムとセッション設定（サーバー保存・単一の真実）。
@@ -152,25 +202,6 @@ export interface SessionConfigForm {
   };
 }
 
-async function readError(res: Response): Promise<string> {
-  try {
-    const body = (await res.json()) as { error?: string };
-    return body.error ?? `HTTP ${res.status}`;
-  } catch {
-    return `HTTP ${res.status}`;
-  }
-}
-
-async function send(url: string, method: string, body: unknown): Promise<unknown> {
-  const res = await fetch(url, {
-    method,
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body)
-  });
-  if (!res.ok) throw new Error(await readError(res));
-  return res.json();
-}
-
 export const systemsStore = reactive({
   systems: [] as PublicSystem[],
   sessions: [] as PublicSession[],
@@ -221,21 +252,33 @@ export const systemsStore = reactive({
   },
 
   async refresh(): Promise<void> {
+    const generation = ++refreshGeneration;
+    const account = authStore.user;
+    const enabled = authStore.enabled;
     try {
-      const [sysRes, sesRes] = await Promise.all([
-        fetch("/api/systems"),
-        fetch("/api/sessions-config")
-      ]);
-      if (!sysRes.ok || !sesRes.ok) {
+      if (!authStore.loaded || authStore.needsLogin) {
+        snapshots.clear();
         this.systems = [];
         this.sessions = [];
+        this.editable = false;
         return;
       }
-      const sysBody = (await sysRes.json()) as { systems: PublicSystem[]; editable: boolean };
-      const sesBody = (await sesRes.json()) as { sessions: PublicSession[] };
-      this.systems = sysBody.systems;
-      this.sessions = sesBody.sessions;
-      this.editable = sysBody.editable;
+      const scopes: NativeScope[] = !enabled || authStore.isAdmin ? ["personal", "shared"] : ["personal"];
+      const resources = await Promise.all(scopes.map(async scope => ({scope, settings: await api.settings(scope)})));
+      const values = resources.map(({scope, settings}) => settingsForVue(settings, scope));
+      // ログアウト・別利用者への切替・新しい取得の後に、古い設定一覧を適用しない。
+      if (generation !== refreshGeneration) return;
+      if (authStore.user !== account || authStore.enabled !== enabled) {
+        this.systems = [];
+        this.sessions = [];
+        this.editable = false;
+        return;
+      }
+      snapshots.clear();
+      for (const {scope, settings} of resources) snapshots.set(scope, settings);
+      this.systems = values.flatMap(value => value.systems);
+      this.sessions = values.flatMap(value => value.sessions);
+      this.editable = !enabled || authStore.isAdmin;
       this.loaded = true;
       // 選択が消えていたら外す（削除・権限変更のあと）
       if (this.menuSystem && !this.systems.some((s) => s.ref === this.menuSystem)) {
@@ -244,49 +287,82 @@ export const systemsStore = reactive({
       // 1 つしか無いなら選ぶ手間を省く
       if (!this.menuSystem && this.systems.length === 1) this.menuSystem = this.systems[0]!.ref;
     } catch {
+      if (generation !== refreshGeneration) return;
+      snapshots.clear();
       this.systems = [];
       this.sessions = [];
+      this.editable = false;
     }
   },
 
   async createSystem(form: SystemForm): Promise<PublicSystem> {
-    const body = (await send("/api/systems", "POST", form)) as { system: PublicSystem };
-    await this.refresh();
-    return body.system;
+    const scope = form.source === 'server' ? 'shared' : 'personal';
+    const id = crypto.randomUUID();
+    await changeSettings(scope, config => { config.systems.push(systemValue(id, form)); });
+    const result = this.systems.find(row => row.ref === settingsRef(scope, id));
+    if (!result) throw new NativeRequestError(0, 'SETTINGS_UNAVAILABLE');
+    return result;
   },
 
   async updateSystem(ref: string, form: SystemForm): Promise<PublicSystem> {
-    const body = (await send(`/api/systems/${encodeURIComponent(ref)}`, "PUT", form)) as {
-      system: PublicSystem;
-    };
-    await this.refresh();
-    return body.system;
+    const {scope, id} = selectedRef(ref);
+    await changeSettings(scope, config => {
+      const index = config.systems.findIndex(row => row.id === id);
+      if (index < 0) throw new NativeRequestError(0, 'STALE_SETTINGS');
+      config.systems[index] = systemValue(id, form);
+    });
+    const result = this.systems.find(row => row.ref === ref);
+    if (!result) throw new NativeRequestError(0, 'SETTINGS_UNAVAILABLE');
+    return result;
   },
 
   async removeSystem(ref: string): Promise<void> {
-    const res = await fetch(`/api/systems/${encodeURIComponent(ref)}`, { method: "DELETE" });
-    if (!res.ok) throw new Error(await readError(res));
-    if (this.menuSystem === ref) this.menuSystem = undefined;
-    await this.refresh();
+    const {scope, id} = selectedRef(ref);
+    await changeSettings(scope, config => {
+      if (config.sessions.some(row => row.system === id)) throw new NativeRequestError(0, 'SYSTEM_IN_USE');
+      if (!config.systems.some(row => row.id === id)) throw new NativeRequestError(0, 'STALE_SETTINGS');
+      config.systems = config.systems.filter(row => row.id !== id);
+    });
   },
 
   async createSession(form: SessionConfigForm): Promise<PublicSession> {
-    const body = (await send("/api/sessions-config", "POST", form)) as { session: PublicSession };
-    await this.refresh();
-    return body.session;
+    const {scope, id: parent} = selectedRef(form.system), id = crypto.randomUUID();
+    await changeSettings(scope, config => {
+      if (!config.systems.some(row => row.id === parent)) throw new NativeRequestError(0, 'STALE_SETTINGS');
+      config.sessions.push(sessionValue(id, parent, form));
+    });
+    const result = this.sessions.find(row => row.ref === settingsRef(scope, id));
+    if (!result) throw new NativeRequestError(0, 'SETTINGS_UNAVAILABLE');
+    return result;
   },
 
   async updateSession(ref: string, form: SessionConfigForm): Promise<PublicSession> {
-    const body = (await send(`/api/sessions-config/${encodeURIComponent(ref)}`, "PUT", form)) as {
-      session: PublicSession;
-    };
-    await this.refresh();
-    return body.session;
+    const {scope, id} = selectedRef(ref), parent = selectedRef(form.system);
+    if (parent.scope !== scope) throw new NativeRequestError(0, 'INVALID_SETTINGS_REFERENCE');
+    await changeSettings(scope, config => {
+      const index = config.sessions.findIndex(row => row.id === id);
+      if (index < 0 || !config.systems.some(row => row.id === parent.id)) throw new NativeRequestError(0, 'STALE_SETTINGS');
+      config.sessions[index] = sessionValue(id, parent.id, form, config.sessions[index]);
+    });
+    const result = this.sessions.find(row => row.ref === ref);
+    if (!result) throw new NativeRequestError(0, 'SETTINGS_UNAVAILABLE');
+    return result;
   },
 
   async removeSession(ref: string): Promise<void> {
-    const res = await fetch(`/api/sessions-config/${encodeURIComponent(ref)}`, { method: "DELETE" });
-    if (!res.ok) throw new Error(await readError(res));
-    await this.refresh();
+    const {scope, id} = selectedRef(ref);
+    await changeSettings(scope, config => {
+      if (!config.sessions.some(row => row.id === id)) throw new NativeRequestError(0, 'STALE_SETTINGS');
+      config.sessions = config.sessions.filter(row => row.id !== id);
+    });
   }
+
 });
+
+watch(() => authStore.identity, () => {
+  refreshGeneration++;
+  writing?.abort(); snapshots.clear();
+  systemsStore.systems = []; systemsStore.sessions = [];
+  systemsStore.editable = false; systemsStore.loaded = false;
+  systemsStore.menuSystem = undefined;
+}, {flush: "sync"});

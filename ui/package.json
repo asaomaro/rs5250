@@ -4,7 +4,7 @@
   "type": "module",
   "packageManager": "bun@1.4.5",
   "scripts": {
-    "typecheck": "bun --bun ./node_modules/vue-tsc/bin/vue-tsc.js --noEmit",
+    "typecheck": "bun ./typecheck.ts --noEmit -p tsconfig.json",
     "build": "bun ./build.ts"
   },
   "dependencies": {

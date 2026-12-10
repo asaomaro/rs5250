@@ -241,6 +241,8 @@ pub(crate) struct DraftField {
     length: u16,
     edits: Vec<DraftCell>,
     completion: Option<DraftCompletion>,
+    #[serde(default)]
+    either_active: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -258,6 +260,8 @@ enum DraftCellValue {
     Retain { source: u16, length: u16 },
     Dup,
     FieldMark,
+    ShiftOut,
+    ShiftIn,
 }
 
 #[derive(Deserialize)]
@@ -296,7 +300,7 @@ fn draft(fields: Vec<DraftField>, cursor: u16, aid: String) -> Option<Draft> {
             || field
                 .completion
                 .as_ref()
-                .is_some_and(|c| usize::from(c.offset) >= length)
+                .is_some_and(|c| usize::from(c.offset) > length)
         {
             return None;
         }
@@ -329,6 +333,8 @@ fn draft(fields: Vec<DraftField>, cursor: u16, aid: String) -> Option<Draft> {
                 }
                 DraftCellValue::Dup => (DraftValue::Dup, 1),
                 DraftCellValue::FieldMark => (DraftValue::FieldMark, 1),
+                DraftCellValue::ShiftOut => (DraftValue::ShiftOut, 1),
+                DraftCellValue::ShiftIn => (DraftValue::ShiftIn, 1),
             };
             if offset < written {
                 return None;
@@ -352,6 +358,7 @@ fn draft(fields: Vec<DraftField>, cursor: u16, aid: String) -> Option<Draft> {
             length,
             edits,
             completion,
+            either_active: field.either_active,
         });
     }
     Some(Draft {
@@ -548,8 +555,11 @@ mod draft_tests {
         duplicate["fields"] =
             json!([{"start":2,"length":4,"edits":[]},{"start":2,"length":4,"edits":[]}]);
         assert!(command(duplicate).is_none());
+        let mut virtual_end = value(json!([]));
+        virtual_end["fields"][0]["completion"] = json!({"offset":4,"key":"exit"});
+        assert!(command(virtual_end).is_some());
         let mut invalid = value(json!([]));
-        invalid["fields"][0]["completion"] = json!({"offset":4,"key":"exit"});
+        invalid["fields"][0]["completion"] = json!({"offset":5,"key":"exit"});
         assert!(command(invalid).is_none());
     }
 }

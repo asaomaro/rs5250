@@ -11,6 +11,18 @@ function fixture(replies: unknown[], status = 200) {
   return {api: new NativeApi(transport), calls};
 }
 describe('current Rust API boundary', () => {
+  it('writes the selected settings version once and preserves a conflict without fallback', async () => {
+    const settings = {version: 'shown-version', configuration: {systems: [], sessions: []}};
+    const success = fixture([{version: 'new-version', storage: 'persisted'}]);
+    expect(await success.api.replaceSettings('personal', settings)).toBe('new-version');
+    expect(success.calls[0]!.url).toBe('/api/settings?scope=personal');
+    expect(success.calls[0]!.init.method).toBe('PUT');
+    expect(JSON.parse(success.calls[0]!.init.body as string)).toEqual(settings);
+    const conflict = fixture([{code: 'CONFLICT'}], 409);
+    await expect(conflict.api.replaceSettings('shared', settings)).rejects.toBeInstanceOf(NativeRequestError);
+    expect(conflict.calls).toHaveLength(1);
+    expect(conflict.calls[0]!.url).toBe('/api/settings?scope=shared');
+  });
   it('submits all field drafts and their AID as one versioned intent', async () => {
     const {api, calls} = fixture([{outcome: 'accepted'}]);
     const action = {type: 'commit_draft' as const, cursor: 2, aid: 'Enter', fields: [

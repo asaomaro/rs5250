@@ -16,6 +16,7 @@
  * - **打鍵は意味のまま送る**。バイト列への符号化はサーバーがモードを見て行う（spec D4）
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { MSG_NATIVE_UNAVAILABLE } from "../composables/opMessages.js";
 import { sessionsStore } from "../stores/sessions.js";
 import { vtStore, type VtRunView } from "../stores/vt.js";
 import type { WsVtInput, WsVtStyle } from "@ts5250/server";
@@ -185,6 +186,7 @@ const composing = ref(false);
 function send(msg: Omit<WsVtInput, "type">): void {
   const s = session.value;
   if (!s?.connected || s.readOnly) return;
+  if (s.client.kind === "native") { s.notice = MSG_NATIVE_UNAVAILABLE; return; }
   s.client.send({ type: "vt-input", ...msg } as WsVtInput);
 }
 
@@ -267,6 +269,7 @@ function scheduleResize(): void {
     const v = view.value;
     const s = session.value;
     if (m === undefined || v === undefined || s === undefined) return;
+    if (s.client.kind === "native") { s.notice = MSG_NATIVE_UNAVAILABLE; return; }
     if (m.rows === v.rows && m.cols === v.cols) return;
     s.client.send({ type: "vt-resize", rows: m.rows, cols: m.cols });
   }, 150);

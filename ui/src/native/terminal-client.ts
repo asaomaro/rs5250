@@ -1,0 +1,157 @@
+/** One Vue tab owns one native handle. Requests never become old WebSocket frames. */
+import {NativeApi, NativeRequestError, type NativeAction, type NativeScope} from './api.js';
+import {nativeView, type NativeView} from './screen.js';
+
+export interface NativeTerminalEvents {
+  view(view: NativeView, origin: 'host' | 'input'): void;
+  ended(reason: 'closed' | 'failed' | 'unavailable'): void;
+}
+
+export class NativeTerminalClient {
+  readonly kind = 'native' as const;
+  private readonly lifetime = new AbortController();
+  private reading: AbortController | undefined;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private handle: string | undefined;
+  private latest: NativeView | undefined;
+  private etag: string | undefined;
+  private epoch = 0;
+  private phase: 'new' | 'connecting' | 'open' | 'closed' = 'new';
+  private mutating = false;
+
+  constructor(private readonly events: NativeTerminalEvents, private readonly api = new NativeApi()) {}
+
+  get connection(): string | undefined { return this.handle; }
+  get version(): string | undefined { return this.latest?.version; }
+
+  /** Initial acquisition has one deadline and one open request, including a close racing its reply. */
+  async connect(session: string, scope: NativeScope): Promise<NativeView> {
+    if (this.phase !== 'new') throw new NativeRequestError(0, 'INVALID_STATE');
+    this.phase = 'connecting';
+    const epoch = this.epoch;
+    try {
+      const handle = await this.api.open(session, scope, this.lifetime.signal);
+      if (!this.active(epoch)) {
+        await this.api.close(handle);
+        throw new NativeRequestError(0, 'CLOSED');
+      }
+      this.handle = handle;
+      const deadline = Date.now() + 30000;
+      while (this.active(epoch)) {
+        const response = await this.api.poll(handle, this.etag, this.lifetime.signal);
+        if (!this.active(epoch)) break;
+        this.etag = response.etag;
+        const view = this.consume(response.snapshot);
+        if (view) {
+          this.phase = 'open';
+          this.schedule();
+          return view;
+        }
+        if (Date.now() >= deadline) throw new NativeRequestError(0, 'CONNECT_TIMEOUT');
+        await this.pause(100);
+      }
+      throw new NativeRequestError(0, 'CLOSED');
+    } catch (error) {
+      await this.close().catch(() => {});
+      throw error;
+    }
+  }
+
+  /** Capture the draft's original publication. Aborting a GET never retries an AID. */
+  async input(version: string, action: NativeAction): Promise<'accepted' | 'rejected' | 'ignored' | 'stale' | 'interrupted'> {
+    if (this.phase !== 'open' || !this.handle || this.mutating) throw new NativeRequestError(0, 'INVALID_STATE');
+    if (version !== this.latest?.version) throw new NativeRequestError(409, 'STALE_DISPLAY');
+    this.mutating = true;
+    this.cancelRead();
+    const epoch = ++this.epoch;
+    try {
+      const reply = await this.api.input(this.handle, version, action, this.lifetime.signal);
+      if (!this.active(epoch)) throw new NativeRequestError(0, 'CLOSED');
+      const outcome = reply.outcome;
+      if (typeof outcome !== 'string' || !['accepted', 'rejected', 'ignored', 'stale', 'interrupted'].includes(outcome)) throw new NativeRequestError(0, 'INVALID_REPLY');
+      this.etag = undefined;
+      if (reply.next !== null && reply.next !== undefined) this.consume(reply.next, 'input');
+      if (outcome === 'interrupted') {
+        this.events.ended('unavailable');
+        await this.close().catch(() => {});
+      }
+      return outcome as 'accepted' | 'rejected' | 'ignored' | 'stale' | 'interrupted';
+    } catch (error) {
+      // The server might have accepted the AID. Close this owned handle without another input.
+      if (this.active(epoch)) this.events.ended('unavailable');
+      await this.close().catch(() => {});
+      throw error;
+    } finally {
+      this.mutating = false;
+      this.schedule();
+    }
+  }
+
+  /** Retire local ownership before DELETE, so a late read/input cannot publish into another tab. */
+  async close(keepalive = false): Promise<void> {
+    if (this.phase === 'closed') return;
+    this.phase = 'closed';
+    this.epoch++;
+    this.cancelRead();
+    this.lifetime.abort();
+    this.latest = undefined;
+    const handle = this.handle;
+    this.handle = undefined;
+    if (handle) await this.api.close(handle, undefined, keepalive);
+  }
+
+  private active(epoch: number): boolean { return this.phase !== 'closed' && this.epoch === epoch; }
+  private cancelRead(): void {
+    this.reading?.abort(); this.reading = undefined;
+    if (this.timer !== undefined) clearTimeout(this.timer);
+    this.timer = undefined;
+  }
+  private async pause(ms: number): Promise<void> {
+    await new Promise<void>(resolve => {
+      const timer = setTimeout(done, ms);
+      const signal = this.lifetime.signal;
+      function done() { clearTimeout(timer); signal.removeEventListener('abort', done); resolve(); }
+      if (signal.aborted) done(); else signal.addEventListener('abort', done, {once: true});
+    });
+  }
+  private consume(snapshot: unknown, origin: 'host' | 'input' = 'host'): NativeView | undefined {
+    if (snapshot === null) return undefined;
+    if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) throw new NativeRequestError(0, 'INVALID_REPLY');
+    const value = snapshot as Record<string, unknown>;
+    if (value.state === 'connecting') return undefined;
+    if (value.state === 'closed' || value.state === 'failed') {
+      void this.close().catch(() => {});
+      this.events.ended(value.state);
+      throw new NativeRequestError(0, 'CONNECTION_ENDED');
+    }
+    if (value.state !== 'open') throw new NativeRequestError(0, 'INVALID_REPLY');
+    if (value.view === null) return undefined;
+    const view = nativeView(value.view);
+    // A changed ETag can carry only indicators. The store preserves drafts when the version is unchanged.
+    this.latest = view;
+    this.events.view(view, origin);
+    return view;
+  }
+  private schedule(): void {
+    if (this.phase !== 'open' || this.mutating || this.timer !== undefined) return;
+    this.timer = setTimeout(() => { this.timer = undefined; void this.read(); }, 200);
+  }
+  private async read(): Promise<void> {
+    if (this.phase !== 'open' || this.mutating || !this.handle) return;
+    const epoch = this.epoch, controller = new AbortController();
+    this.reading = controller;
+    try {
+      const response = await this.api.poll(this.handle, this.etag, AbortSignal.any([controller.signal, this.lifetime.signal]));
+      if (!this.active(epoch) || controller.signal.aborted) return;
+      this.etag = response.etag;
+      this.consume(response.snapshot);
+    } catch {
+      if (!this.active(epoch) || controller.signal.aborted) return;
+      this.events.ended('unavailable');
+      await this.close().catch(() => {});
+    } finally {
+      if (this.reading === controller) this.reading = undefined;
+      this.schedule();
+    }
+  }
+}

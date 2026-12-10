@@ -104,7 +104,7 @@ const currentNode = computed(() => tree.nodeAt(currentPath.value));
  * （壊れていても・使えなくても、既定で動く。サーバーや設定ファイルへは出さない）。
  * 並べ替えるのは読み込み済みの分だけ（`ifsSort.ts`）。続きを読むと並べ直される
  */
-const SORT_STORAGE = "ts5250.ifs.sort";
+const SORT_STORAGE = "rs5250.ifs.sort";
 function loadSort(): { key: IfsSortKey; dir: IfsSortDir } {
   try {
     const v = JSON.parse(localStorage.getItem(SORT_STORAGE) ?? "null") as { key?: unknown; dir?: unknown } | null;

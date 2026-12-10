@@ -23,6 +23,11 @@ import type { RejectReason } from "@ts5250/tn5250/edit/fieldValidate";
  */
 /** ACS: "Cursor in protected area of display." */
 export const MSG_PROTECTED = "カーソルが保護された区域にあるため入力できません";
+export const MSG_NATIVE_UNAVAILABLE = "この操作はRust版へまだ接続されていません";
+export const MSG_NATIVE_DISPLAY_CHANGED = "画面が更新されたため、未送信の入力を取り消しました";
+export const MSG_NATIVE_RESULT_UNKNOWN = "入力結果を確認できませんでした。再送せず接続を終了しました";
+export const MSG_NATIVE_INPUT_REJECTED = "入力が受け付けられませんでした";
+export const MSG_NATIVE_INPUT_IGNORED = "現在の状態では入力できません";
 
 /** オプション欄の選択肢（画面の凡例から作る一覧）のラベル */
 export const MSG_OPT_HINTS = "オプションの選択肢";

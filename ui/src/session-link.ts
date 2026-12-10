@@ -237,7 +237,7 @@ export function isCurrentAttempt(current: Attempt | undefined, a: Attempt): bool
  * （上の `Attempt` と下の `acceptsFrame` の注記）、名前が無いまま呼び出し側に
  * `=== client` と書かれていた。
  */
-export function isSessionClient(live: WsClient | undefined, from: WsClient): boolean {
+export function isSessionClient(live: object | undefined, from: object): boolean {
   return live === from;
 }
 
@@ -266,8 +266,8 @@ export function isSessionClient(live: WsClient | undefined, from: WsClient): boo
 export function acceptsFrame(
   current: Attempt | undefined,
   a: Attempt,
-  live: WsClient | undefined,
-  from: WsClient,
+  live: object | undefined,
+  from: object,
   link: SessionLink | undefined
 ): boolean {
   return isCurrentAttempt(current, a) || acceptsFromSession(link, live, from);
@@ -284,8 +284,8 @@ export function acceptsFrame(
  */
 export function acceptsFromSession(
   link: SessionLink | undefined,
-  live: WsClient | undefined,
-  from: WsClient
+  live: object | undefined,
+  from: object
 ): boolean {
   return link?.state === "connected" && isSessionClient(live, from);
 }

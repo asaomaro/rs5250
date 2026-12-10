@@ -1,0 +1,85 @@
+import {describe, expect, it} from 'bun:test';
+import {NativeApi, NativeRequestError} from '../src/native/api.js';
+import {NativeTerminalClient} from '../src/native/terminal-client.js';
+
+const handle = 'a'.repeat(32);
+const page = (version = '7', message_waiting = false) => ({state: 'open', presentation: 'display', view: {
+  ccsid: 37, version, rows: 24, cols: 80, cells: Array.from({length: 24 * 80}, () => [null, 1, 0, 0]),
+  cell_kinds: Array(24 * 80).fill('null'), fields: [], cursor: 0, caret_position: 0,
+  locked: false, insert: false, home: 0, cursor_input_only: false, command_attention: [],
+  sysreq: false, error_message: false, message_waiting, alarm_count: 0,
+  grid: [], windows: [], selections: [], scrollbars: [],
+}});
+const json = (value: unknown, etag?: string) => new Response(JSON.stringify(value), {headers: etag ? {ETag: etag} : {}});
+
+describe('native terminal request ownership', () => {
+  it('sends one captured version and rejects a stale draft before network input', async () => {
+    const calls: {url: string; init: RequestInit | undefined}[] = [];
+    const replies = [json({handle}), json(page(), '"v7"'), json({outcome: 'accepted', next: page('8')}), json({})];
+    const api = new NativeApi((async (url, init) => { calls.push({url: String(url), init}); return replies.shift()!; }) as typeof fetch);
+    const seen: string[] = [];
+    const client = new NativeTerminalClient({view: view => seen.push(view.version), ended: () => {}}, api);
+    await client.connect('display', 'personal');
+    await expect(client.input('6', {type: 'aid', key: 'Enter'})).rejects.toBeInstanceOf(NativeRequestError);
+    expect(calls).toHaveLength(2);
+    expect(await client.input('7', {type: 'commit_draft', fields: [], cursor: 0, aid: 'Enter'})).toBe('accepted');
+    expect(seen).toEqual(['7', '8']);
+    expect(JSON.parse(calls[2]!.init!.body as string).version).toBe('7');
+    await client.close();
+    expect(calls.filter(call => call.url.endsWith('/input'))).toHaveLength(1);
+    expect(client.connection).toBeUndefined();
+  });
+  it('retires an open reply that arrives after the tab was closed', async () => {
+    let release!: (response: Response) => void;
+    const calls: string[] = [];
+    const api = new NativeApi((async (url, init) => {
+      calls.push(init?.method + ' ' + String(url));
+      if (init?.method === 'POST') return new Promise<Response>(resolve => { release = resolve; });
+      return json({});
+    }) as typeof fetch);
+    const client = new NativeTerminalClient({view: () => { throw new Error('late view'); }, ended: () => {}}, api);
+    const pending = client.connect('display', 'personal');
+    await client.close();
+    release(json({handle}));
+    await expect(pending).rejects.toBeInstanceOf(NativeRequestError);
+    expect(calls).toEqual(['POST /api/terminals', 'DELETE /api/terminals/' + handle]);
+    expect(client.connection).toBeUndefined();
+  });
+  it('does not retry input after a lost response and retires its owned connection', async () => {
+    let inputs = 0, deletes = 0;
+    const api = new NativeApi((async (url, init) => {
+      if (String(url).endsWith('/input')) { inputs++; throw new Error('synthetic response loss'); }
+      if (init?.method === 'DELETE') { deletes++; return json({}); }
+      return json(init?.method === 'POST' ? {handle} : page());
+    }) as typeof fetch);
+    const ended: string[] = [];
+    const client = new NativeTerminalClient({view: () => {}, ended: reason => ended.push(reason)}, api);
+    await client.connect('display', 'personal');
+    await expect(client.input('7', {type: 'aid', key: 'Enter'})).rejects.toThrow();
+    expect(inputs).toBe(1); expect(deletes).toBe(1);
+    expect(ended).toEqual(['unavailable']);
+    expect(client.version).toBeUndefined();
+  });
+  it('does not publish a late input response after close', async () => {
+    let release!: (response: Response) => void;
+    const api = new NativeApi((async (url, init) => {
+      if (String(url).endsWith('/input')) return new Promise<Response>(resolve => { release = resolve; });
+      return json(init?.method === 'POST' ? {handle} : init?.method === 'DELETE' ? {} : page());
+    }) as typeof fetch);
+    const versions: string[] = [];
+    const client = new NativeTerminalClient({view: view => versions.push(view.version), ended: () => {}}, api);
+    await client.connect('display', 'personal');
+    const pending = client.input('7', {type: 'aid', key: 'Enter'});
+    await client.close();
+    release(json({outcome: 'accepted', next: page('8')}));
+    await expect(pending).rejects.toBeInstanceOf(NativeRequestError);
+    expect(versions).toEqual(['7']);
+    expect(client.connection).toBeUndefined();
+  });
+  it('handles conditional reads without decoding a 304 body', async () => {
+    let request: RequestInit | undefined;
+    const api = new NativeApi((async (_url, init) => { request = init; return new Response(null, {status: 304}); }) as typeof fetch);
+    expect(await api.poll(handle, '"v7"')).toEqual({etag: '"v7"', snapshot: null});
+    expect(new Headers(request?.headers).get('If-None-Match')).toBe('"v7"');
+  });
+});

@@ -61,6 +61,59 @@ fn show_status(window: &tauri::WebviewWindow, message: &str, smoke: bool) {
 
 /// 操作テスト時だけDOM描画をtitleイベントで観測する。native IPCの権限を増やさない。
 const DOM_PROBE: &str = r#"(() => {
+  if(document.getElementById('app')) {
+    let ready=false, previous='', busy=false;
+    const started=performance.now();
+    const publish=value => document.title='TS5250_PROBE:'+JSON.stringify({...value,origin:location.origin});
+    const rectangle=element => {
+      if(!element || element.disabled) return null;
+      const r=element.getBoundingClientRect();
+      if(r.width<=0 || r.height<=0 || r.x<0 || r.y<0 || r.right>innerWidth || r.bottom>innerHeight) return null;
+      return [r.x,r.y,r.width,r.height].map(Math.round);
+    };
+    const timer=setInterval(async () => {
+      if(busy) return;
+      const root=document.querySelector('.app-shell');
+      if(!root || document.fonts.status!=='loaded') {
+        if(performance.now()-started>10000) { clearInterval(timer); publish({event:'webview-timeout'}); }
+        return;
+      }
+      const login=root.querySelector('.login form');
+      const launcher=root.querySelector('.launcher');
+      const grid=root.querySelector('.grid');
+      const phase=login?'signin':grid?'terminal':launcher?(launcher.querySelector('.ticon')?'launcher':'systems'):'workspace';
+      if(!ready) {
+        busy=true;
+        const controller=new AbortController();
+        const timeout=setTimeout(()=>controller.abort(),2000);
+        try {
+          const reply=await fetch('/healthz',{signal:controller.signal,cache:'no-store'});
+          const health=await reply.json();
+          if(!reply.ok || !health || Array.isArray(health) || Object.keys(health).length!==1 || health.status!=='ok') throw new Error('health');
+          ready=true;
+          publish({event:'vue-ready',vue:true,health:true});
+        } catch {} finally { clearTimeout(timeout); busy=false; }
+        return;
+      }
+      const role=login?'guest':root.querySelector('.whoami')?(root.querySelector('.whoami').textContent.includes('(admin)')?'administrator':'user'):'local';
+      const elements={user:login?.querySelector('[autocomplete=username]'),password:login?.querySelector('[autocomplete=current-password]'),
+        signin:login?.querySelector('button'),choice:launcher?.querySelector('.card .actions .btn'),
+        add:launcher?.querySelector('button.add'),edit_name:launcher?.querySelector('.card.editing .fgrid input'),
+        save:launcher?.querySelector('.card.editing .editfoot .btn:not(.ghost):not(.danger)'),
+        field:grid?.querySelector('.grid-input[data-field-index="1"]'),close:root.querySelector('button.x[title="閉じる"]'),
+        account:root.querySelector('.whoami button'),logout:root.querySelector('.account .foot button')};
+      const controls=Object.fromEntries(Object.entries(elements).map(([name,element])=>[name,rectangle(element)]));
+      const focus=Object.entries(elements).find(([,element])=>element && element===document.activeElement)?.[0] ?? 'other';
+      const current={event:'vue-ui',role,phase,focused:document.hasFocus(),focus,
+        notice:!!launcher?.querySelector('.err'),
+        choices:launcher?.querySelectorAll('.cards .card').length ?? 0,
+        fields:grid?.querySelectorAll('.grid-input').length ?? 0,rows:grid?.querySelectorAll('.grid-row').length ?? 0,
+        viewport:[innerWidth,innerHeight,devicePixelRatio],controls};
+      const signature=JSON.stringify(current);
+      if(signature!==previous) { previous=signature; publish(current); }
+    },100);
+    return;
+  }
   if(!document.getElementById('foundation')) return;
   let attempts=0;
   const observeAccess=() => {
@@ -384,6 +437,25 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                                     println!("{}",serde_json::json!({"event":"webview-ready","foundation":true,"health":true,"noticeVisible":true,"terminalAvailable":true}));
                                     let _=window.set_title("ts5250");
                                     if close_on_ready { let _=window.close(); }
+                                } else if event==Some("vue-ready") && value["vue"]==true && value["health"]==true
+                                    && expected.as_ref().is_some_and(|url| value["origin"]==url.origin().ascii_serialization()) {
+                                    println!("{}",serde_json::json!({"event":"vue-ready","vue":true,"health":true}));
+                                    let _=window.set_title("ts5250");
+                                    if close_on_ready { let _=window.close(); }
+                                } else if event==Some("vue-ui")
+                                    && matches!(value["role"].as_str(),Some("guest"|"administrator"|"user"|"local"))
+                                    && matches!(value["phase"].as_str(),Some("signin"|"systems"|"launcher"|"terminal"|"workspace"))
+                                    && matches!(value["focus"].as_str(),Some("user"|"password"|"signin"|"choice"|"add"|"edit_name"|"save"|"field"|"close"|"account"|"logout"|"other"))
+                                    && value["focused"].is_boolean()
+                                    && value["fields"].as_u64().is_some_and(|n| n<=4096)
+                                    && value["choices"].as_u64().is_some_and(|n| n<=2048)
+                                    && value["notice"].is_boolean()
+                                    && value["rows"].as_u64().is_some_and(|n| n<=27)
+                                    && value["viewport"].as_array().is_some_and(|v| v.len()==3 && v[..2].iter().all(|n| n.as_u64().is_some_and(|n| (1..=8192).contains(&n))) && v[2].as_f64().is_some_and(|n| n.is_finite() && (0.25..=8.0).contains(&n)))
+                                    && value["controls"].as_object().is_some_and(|controls| controls.len()==11 && ["user","password","signin","choice","add","edit_name","save","field","close","account","logout"].iter().all(|key| controls.get(*key).is_some_and(|r| r.is_null() || r.as_array().is_some_and(|r| r.len()==4 && r.iter().all(|n| n.as_u64().is_some_and(|n| n<=8192))))))
+                                    && expected.as_ref().is_some_and(|url| value["origin"]==url.origin().ascii_serialization()) {
+                                    println!("{}",serde_json::json!({"event":"vue-ui","role":value["role"],"phase":value["phase"],"focus":value["focus"],"focused":value["focused"],"fields":value["fields"],"choices":value["choices"],"notice":value["notice"],"rows":value["rows"],"viewport":value["viewport"],"controls":value["controls"]}));
+                                    let _=window.set_title("ts5250");
                                 } else if event==Some("authority-ui")
                                     && matches!(value["role"].as_str(), Some("guest"|"administrator"|"user"))
                                     && value["choices"].as_u64().is_some_and(|count| count<=2048)

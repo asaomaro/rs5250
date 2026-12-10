@@ -16,14 +16,15 @@ import SystemDot from "./SystemDot.vue";
 import { makePaneTabId } from "../paneLabels.js";
 import { authStore } from "../stores/auth.js";
 import { openedSession, useOpenConfigured } from "../composables/openConfigured.js";
+import { MSG_NATIVE_UNAVAILABLE } from "../composables/opMessages.js";
 import ConfigCard from "./ConfigCard.vue";
 import { FEATURES } from "../features.js";
 
 /** 開く処理は共有（ランチャーとサービス一覧で同じ判断を使う） */
 const openConfigured = useOpenConfigured();
 
-/** カード / 一覧の表示切り替え（端末ごとに localStorage で保持。旧 UI から引き継ぐ） */
-const VIEW_KEY = "as400.launcherView";
+/** カード / 一覧の表示切り替え（端末ごとに新製品の localStorage へ保持） */
+const VIEW_KEY = "rs5250.launcherView";
 const viewMode = ref<"card" | "list">(
   typeof localStorage !== "undefined" && localStorage.getItem(VIEW_KEY) === "list" ? "list" : "card"
 );
@@ -102,16 +103,9 @@ function tabIdFor(id: string, scoped: boolean): string {
  * **実行済みの結果が別システムのものに化ける**ということ。いまは (機能, システム) の
  * 組ごとに別のタブなので、付け替える必要そのものが無い。
  */
-function openFeature(id: string, scoped = true): void {
-  const tab = tabIdFor(id, scoped);
-  const existing = workspaceStore.groups().find((g) => g.tabs.includes(tab));
-  if (existing) {
-    workspaceStore.setActiveTab(existing.id, tab);
-    workspaceStore.focus(existing.id);
-  } else {
-    workspaceStore.addSession(tab, scoped ? systemsStore.menuSystem : undefined);
-  }
-  workspaceStore.showLauncher = false;
+function openFeature(_id: string, _scoped = true): void {
+  // Unwired host-service / admin panes remain in source without falling back to legacy APIs.
+  openConfigured.error.value = MSG_NATIVE_UNAVAILABLE;
 }
 
 /**

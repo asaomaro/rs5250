@@ -53,6 +53,7 @@ fn field(start: usize, edits: &[(usize, DraftValue)]) -> FieldDraft {
             .map(|&(offset, value)| DraftEdit { offset, value })
             .collect(),
         completion: None,
+        either_active: None,
     }
 }
 fn request(fields: Vec<FieldDraft>) -> Draft {
@@ -192,7 +193,7 @@ fn bypass_overlap_foreign_retention_and_complex_fields_are_rejected() {
             .is_err()
     );
     let mut state = display(0x4000, 0x4000, false);
-    state.frame.fields[0].spec.dbcs = DbcsType::Open;
+    state.frame.cells[2].field_attribute = true;
     assert!(matches!(
         state.commit_draft(&request(vec![field(2, &[])])),
         Err(DisplayError::UnsupportedFeature(_))
@@ -254,6 +255,48 @@ fn final_cursor_cannot_skip_an_edited_fields_mandatory_or_modulus_gate() {
         assert_eq!(state.input_status().cursor, 2);
         assert_eq!(state.frame.cells[8].host, 0xe9);
     }
+}
+
+#[test]
+fn explicit_field_exit_keeps_its_distinct_checksum_path() {
+    let mut state = display(0x4000, 0x4000, false);
+    state.frame.fields[0].spec.self_check = Some(crate::screen::field::SelfCheck::Mod10);
+    let mut first = field(
+        2,
+        &[
+            (0, DraftValue::Character('1')),
+            (1, DraftValue::Character('2')),
+        ],
+    );
+    first.completion = Some(Completion {
+        offset: 2,
+        key: CompletionKey::Exit,
+    });
+    let mut draft = request(vec![first, field(8, &[(0, DraftValue::Character('Z'))])]);
+    draft.cursor = 8;
+    let result = state.commit_draft(&draft).unwrap();
+    assert_eq!(result.outcome, InputOutcome::Accepted);
+    assert_eq!(result.applied.aid.input_record, Some(0));
+}
+
+#[test]
+fn cursor_only_departure_cannot_skip_the_original_field_guard() {
+    let mut state = display(0x4000, 0x4000, false);
+    state.frame.fields[0].spec.self_check = Some(crate::screen::field::SelfCheck::Mod10);
+    state
+        .input(super::super::InputAction::Character('1'))
+        .unwrap();
+    state
+        .input(super::super::InputAction::Character('2'))
+        .unwrap();
+    let mut draft = request(vec![]);
+    draft.cursor = 8;
+    let result = state.commit_draft(&draft).unwrap();
+    assert_eq!(
+        result.outcome,
+        InputOutcome::Rejected(InputRejection::Operator(21))
+    );
+    assert_eq!(result.applied.aid.input_record, None);
 }
 
 #[test]
@@ -375,4 +418,173 @@ fn overlapping_hidden_declaration_cannot_be_moved_into_a_visible_cell() {
     );
     assert_eq!(state.frame.cells[2].host, 0xe2);
     assert!(!state.input_status().locked);
+}
+
+#[test]
+fn virtual_end_completion_preserves_last_cell_and_rejects_past_end() {
+    let mut state = display(0x4000 | ffw::FIELD_EXIT_REQUIRED, 0x4000, false);
+    let mut full = field(
+        2,
+        &[
+            (0, DraftValue::Character('1')),
+            (1, DraftValue::Character('2')),
+            (2, DraftValue::Character('3')),
+            (3, DraftValue::Character('4')),
+        ],
+    );
+    full.completion = Some(Completion {
+        offset: 5,
+        key: CompletionKey::Exit,
+    });
+    assert!(matches!(
+        state.commit_draft(&request(vec![full.clone()])),
+        Err(DisplayError::InvalidAddress { .. })
+    ));
+    full.completion = Some(Completion {
+        offset: 4,
+        key: CompletionKey::Exit,
+    });
+    let mut draft = request(vec![full]);
+    draft.cursor = 8;
+    let result = state.commit_draft(&draft).unwrap();
+    assert_eq!(result.outcome, InputOutcome::Accepted);
+    let Effect::SendRecord(record) = &result.applied.effects[0] else {
+        panic!("expected reply")
+    };
+    assert!(
+        record
+            .as_slice()
+            .windows(4)
+            .any(|bytes| bytes == [0xf1, 0xf2, 0xf3, 0xf4])
+    );
+}
+
+#[test]
+fn dbcs_open_draft_commits_shift_and_wide_glyph_and_rejects_half_retain() {
+    let mut state = DisplayState::new(
+        DisplayConfig {
+            ccsid: 939,
+            alternate: ScreenSize::Size24x80,
+        },
+        DisplayLimits::default(),
+    )
+    .unwrap();
+    // 6-cell DBCS Open field at row 1 col 2 (start=2, len=6)
+    let mut body = vec![4, 64, 4, 17, 0, 8];
+    body.extend([17, 1, 2, 29, 0x40, 0x00, 0x20, 0, 6]);
+    body.extend([19, 1, 3, 4, 0x42, 0, 0]);
+    state
+        .apply_record(&build_record(2, &body, RecordOptions::default()).unwrap())
+        .unwrap();
+    state.frame.fields[0].spec.dbcs = DbcsType::Open;
+    let draft = Draft {
+        fields: vec![FieldDraft {
+            start: 2,
+            length: 6,
+            edits: vec![
+                DraftEdit {
+                    offset: 0,
+                    value: DraftValue::ShiftOut,
+                },
+                DraftEdit {
+                    offset: 1,
+                    value: DraftValue::Character('あ'),
+                },
+                DraftEdit {
+                    offset: 3,
+                    value: DraftValue::ShiftIn,
+                },
+                DraftEdit {
+                    offset: 4,
+                    value: DraftValue::Character('A'),
+                },
+            ],
+            completion: None,
+            either_active: None,
+        }],
+        cursor: 2,
+        aid: AidKey::Enter,
+    };
+    let result = state.commit_draft(&draft).unwrap();
+    assert_eq!(result.outcome, InputOutcome::Accepted);
+    let Effect::SendRecord(record) = &result.applied.effects[0] else {
+        panic!("expected reply")
+    };
+    assert!(record.as_slice().contains(&0x0e));
+    assert!(record.as_slice().contains(&0x0f));
+    // ShiftOut in an ordinary SBCS field must be rejected
+    let mut sbcs = display(0x4000, 0x4000, false);
+    assert!(matches!(
+        sbcs.commit_draft(&request(vec![field(2, &[(0, DraftValue::ShiftOut)])])),
+        Err(DisplayError::Encoding)
+    ));
+    // Splitting an existing 2-cell DBCS glyph by overwriting only its trail cell must be rejected
+    state.frame.controls.keyboard_locked = false;
+    assert!(matches!(
+        state.commit_draft(&Draft {
+            fields: vec![FieldDraft {
+                start: 2,
+                length: 6,
+                edits: vec![DraftEdit {
+                    offset: 2,
+                    value: DraftValue::Null,
+                }],
+                completion: None,
+                either_active: None,
+            }],
+            cursor: 2,
+            aid: AidKey::Enter,
+        }),
+        Err(DisplayError::InvalidAddress { .. })
+    ));
+    // Huge edit.offset must return InvalidAddress rather than overflowing field.start + edit.offset
+    assert!(matches!(
+        sbcs.commit_draft(&request(vec![field(2, &[(usize::MAX, DraftValue::Null)])])),
+        Err(DisplayError::InvalidAddress { .. })
+    ));
+    // Full DBCS Only field ending with SI must accept virtual-end completion without operator 101
+    let mut only = DisplayState::new(
+        DisplayConfig {
+            ccsid: 939,
+            alternate: ScreenSize::Size24x80,
+        },
+        DisplayLimits::default(),
+    )
+    .unwrap();
+    let mut only_body = vec![4, 64, 4, 17, 0, 8];
+    only_body.extend([17, 1, 2, 29, 0x40, 0x40, 0x20, 0, 4]);
+    only_body.extend([19, 1, 3, 4, 0x42, 0, 0]);
+    only.apply_record(&build_record(2, &only_body, RecordOptions::default()).unwrap())
+        .unwrap();
+    only.frame.fields[0].spec.dbcs = DbcsType::Only;
+    let only_res = only
+        .commit_draft(&Draft {
+            fields: vec![FieldDraft {
+                start: 2,
+                length: 4,
+                edits: vec![
+                    DraftEdit {
+                        offset: 0,
+                        value: DraftValue::ShiftOut,
+                    },
+                    DraftEdit {
+                        offset: 1,
+                        value: DraftValue::Character('あ'),
+                    },
+                    DraftEdit {
+                        offset: 3,
+                        value: DraftValue::ShiftIn,
+                    },
+                ],
+                completion: Some(Completion {
+                    offset: 4,
+                    key: CompletionKey::Exit,
+                }),
+                either_active: None,
+            }],
+            cursor: 2,
+            aid: AidKey::Enter,
+        })
+        .unwrap();
+    assert_eq!(only_res.outcome, InputOutcome::Accepted);
 }

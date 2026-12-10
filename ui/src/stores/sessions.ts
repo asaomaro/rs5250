@@ -9,6 +9,16 @@ import {
 import type { ScreenSnapshot } from "@ts5250/tn5250";
 import type { ServiceState, Watermark } from "@ts5250/server";
 import type { WsClient } from "../ws-client.js";
+import type { NativeTerminalClient } from "../native/terminal-client.js";
+import type { NativeView } from "../native/screen.js";
+
+/** Native確定時に整形を二度行わないための、元エディターの明示終了操作。本文はRAMだけに保持する。 */
+export interface NativeCompletion {
+  before: string;
+  after: string;
+  offset: number;
+  key: 'exit' | 'plus' | 'minus';
+}
 
 /** プリンターセッションが受信した 1 スプール（等幅ページ列） */
 export interface SpoolReportView {
@@ -150,6 +160,7 @@ export interface SessionState {
   snapshot: ScreenSnapshot | undefined;
   /** ローカル編集差分（fieldIndex → value）。AID 送信時に載せる */
   edits: Map<number, string>;
+  nativeCompletions?: Map<number, NativeCompletion>;
   /**
    * **E（either）欄の全角・半角の状態**（`edits` と対になる。画面の側がいま知っている状態を
    * `edits` と同じライフサイクルで持ち、AID 送信時に core へ渡す。`20260927-either-field-so`）。
@@ -187,7 +198,9 @@ export interface SessionState {
    * 「誰が触っているか」を出す必要がある。
    */
   reservedBy?: string;
-  client: WsClient;
+  client: WsClient | NativeTerminalClient;
+  /** Native版と元Vueの表示モデルを同じpublicationで保持する */
+  nativeView?: NativeView;
   /**
    * ジョブ識別子。**接続と同時に `name`（＝装置名）だけ入ることがある**——
    * ユーザーと番号はサーバーが背後で引けたときに遅れて届く（画面には触れない）
@@ -516,6 +529,7 @@ export const sessionsStore = reactive({
     if (by !== undefined) {
       s.reservedBy = by;
       s.edits.clear();
+      delete s.nativeCompletions;
       delete s.eitherDbcsOn; // edits と同じライフサイクル
       delete s.wire;
       delete s.awaitingFieldExit; // 打ちかけを捨てたので、欄を出る待ちも無い
@@ -560,6 +574,7 @@ export const sessionsStore = reactive({
     applyLink(s, { to: "connected" });
     // ホスト発の新画面が来たらローカル編集差分はクリア（新フォーマット）
     s.edits.clear();
+    delete s.nativeCompletions;
     delete s.eitherDbcsOn; // edits と同じライフサイクル
     delete s.wire;
     delete s.awaitingFieldExit; // 打ちかけと一緒に捨てる（ACS も新しい欄は「出た」状態で作る）

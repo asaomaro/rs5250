@@ -7,3 +7,12 @@
 - T3 round1 [must]: completion省略と最終カーソル変更による変更欄MF/modulus回避を指摘。各変更欄から最終欄への離脱を既存validation::leavingへ通し、MFとmodulusの複数欄負例を追加して修正 [conv:-]
 
 - T3 round2: CHECK ok / FINDINGS 0。離脱検証の修正・負例、保持の秘匿、completionの所有、HostError通知、元auth storeの失敗時拒否、5タスク計画の受入範囲維持を確認
+
+- T4 round1 [must]: `apply_draft` の `field.start + edit.offset` 検査なし加算を `checked_add` へ修正し過大 offset の負例を追加 [conv:-]
+- T4 round1 [must]: 満杯 DBCS Only/Either 末尾 SI での virtual-end completion の Operator 101 誤拒否を最終データ桁後退で修正し回帰テスト追加 [conv:-]
+- T4 round1 [must]: `apply_draft` 確定前に全セル走査で DBCS/Unicode 2桁グリフ分断（孤立 Lead/Trail）を拒否するよう修正し負例追加 [conv:-]
+- T4 round1 [must]: `ScreenGrid.vue` の `field-completion` 通知を非DBCS欄へ限定し、`draft.ts` でも DBCS completion を拒否して SO/SI・wire との齟齬を解消 [conv:-]
+- T4 round1 [should]: `screenForVue` の `field.value` 生成で `shift_out`/`shift_in` を `SO_MARK`/`SI_MARK` へ保持するよう修正 [conv:-]
+- T4 round1 [should]: `sendNativeSysReqSubmit` 複数往復の間 `busy` を立てて競合を防止し、`closeSession` で `pendingGuiActivate` を消去 [conv:-]
+
+- T4 round2: CHECK ok / FINDINGS 0。6件の修正（checked_add・満杯DBCS末尾SIのvirtual-end・2桁グリフ分断拒否・DBCS field-completion抑止・SO/SI保持・SysReq busy/pendingGuiActivate消去）と回帰テスト・provenance整合を確認

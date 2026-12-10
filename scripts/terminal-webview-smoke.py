@@ -69,7 +69,7 @@ def host_read(peer):
     return record[10:]
 
 
-def host(listener, events, profile, restored, saved=False, associated_device=None):
+def host(listener, events, profile, restored, saved=False, associated_device=None, vue_numeric=False):
     try:
         with listener.accept()[0] as peer:
             peer.settimeout(LIMIT)
@@ -92,13 +92,15 @@ def host(listener, events, profile, restored, saved=False, associated_device=Non
                 host_write(peer, bytes.fromhex('042000'))
             message = ('ENHANCED' if advertised else 'STANDARD').encode('cp037')
             setup = bytes.fromhex('04110008110101') + message
-            setup += bytes.fromhex('1104091d48002000061106091d4800270006')
+            setup += bytes.fromhex('1104091d48052000061106091d4800270006' if vue_numeric else '1104091d48002000061106091d4800270006')
             setup += 'HIDDEN'.encode('cp037') + bytes.fromhex('13040a')
             host_write(peer, setup + bytes.fromhex('04520008'))
             events.put('screen')
             keyboard = host_read(peer)
-            assert keyboard[:3] == bytes.fromhex('040bf1'), f'wrong Enter position or AID {keyboard[:3].hex()}'
-            fields = bytes.fromhex('11040ad811060a') + 'HIDDEN'.encode('cp037')
+            expected_cursor = bytes.fromhex('060af1' if vue_numeric else '040bf1')
+            assert keyboard[:3] == expected_cursor, f'wrong Enter position or AID {keyboard[:3].hex()}'
+            fields = bytes.fromhex('11040a') + ('000012'.encode('cp037') if vue_numeric else bytes.fromhex('d8'))
+            fields += bytes.fromhex('11060a') + 'HIDDEN'.encode('cp037')
             assert keyboard[3:] == fields, f'wrong field bytes {keyboard.hex()}'
             if advertised:
                 push = bytes.fromhex('11100e15001cd950000000412000000000050101000000000810000080c1c2c3')
@@ -150,7 +152,7 @@ def event(events, expected):
     assert value == expected, (value, expected)
 
 
-def wait_desktop(child, events):
+def wait_desktop(child, events, vue=False):
     origin = None
 
     def collect():
@@ -162,6 +164,9 @@ def wait_desktop(child, events):
                 assert origin.startswith('http://127.0.0.1:') and origin.endswith('/')
             if item.get('event') == 'webview-ready':
                 assert child.poll() is None and item.get('terminalAvailable') is True and origin is not None
+                return origin
+            if vue and item.get('event') == 'vue-ready':
+                assert child.poll() is None and item.get('vue') is True and item.get('health') is True and origin is not None
                 return origin
             assert item.get('event') != 'webview-timeout'
         assert child.poll() is None, 'desktop exited before showing the terminal form'
@@ -467,6 +472,45 @@ class X11:
     def has_color(self, point, color):
         left, top = eventually(self.stable_canvas)
         return color in self.pixels(left + point[0], top + point[1], 1, 1)
+
+    def click_vue(self, rectangle, viewport):
+        """Resolve the actual WebKit child origin instead of guessing GTK title-bar offsets."""
+        width, height, scale = viewport
+        expected = (round(width * scale), round(height * scale))
+        budget = [512]
+
+        def find(window):
+            budget[0] -= 1
+            assert budget[0] >= 0, 'too many native child windows'
+            attributes = XWindowAttributes()
+            if not self.x.XGetWindowAttributes(self.connection, window, ctypes.byref(attributes)):
+                return None
+            if (attributes.width, attributes.height) == expected and attributes.map_state == 2:
+                return window
+            root, parent = ctypes.c_ulong(), ctypes.c_ulong()
+            children = ctypes.POINTER(ctypes.c_ulong)()
+            count = ctypes.c_uint()
+            assert self.x.XQueryTree(self.connection, window, ctypes.byref(root), ctypes.byref(parent), ctypes.byref(children), ctypes.byref(count))
+            try:
+                for child in children[:count.value]:
+                    match = find(child)
+                    if match is not None:
+                        return match
+            finally:
+                if children:
+                    self.x.XFree(children)
+            return None
+
+        content = find(self.window)
+        assert content is not None, 'the WebView viewport origin could not be confirmed'
+        left, top, w, h = rectangle
+        x, y, child = ctypes.c_int(), ctypes.c_int(), ctypes.c_ulong()
+        assert self.x.XTranslateCoordinates(self.connection, content, self.root, round((left + w / 2) * scale), round((top + h / 2) * scale), ctypes.byref(x), ctypes.byref(y), ctypes.byref(child))
+        self.focus_owned(self.window)
+        assert self.xt.XTestFakeMotionEvent(self.connection, -1, x.value, y.value, 0)
+        assert self.xt.XTestFakeButtonEvent(self.connection, 1, True, 0)
+        assert self.xt.XTestFakeButtonEvent(self.connection, 1, False, 0)
+        self.x.XFlush(self.connection)
 
     def disconnect(self):
         self.key('F6', 'Control_L')
@@ -1430,8 +1474,123 @@ def verify_associated(browser, child, origin, display_port, printer_port, host_e
                    available=False, signedOut=True)
 
 
+def verify_vue(browser, child, origin, port, host_events, desktop_events, windows):
+    """Use original Vue controls and trusted events; the synthetic peer independently checks AID bytes."""
+    configure_accounts(origin, port)
+    latest = None
+
+    def state(role=None, phases=None, focus=None, fields=None):
+        nonlocal latest
+        while not desktop_events.empty():
+            item = desktop_events.get_nowait()
+            if item.get('event') == 'vue-ui':
+                latest = item
+            assert item.get('event') != 'webview-timeout'
+        assert child.poll() is None, 'native Vue window closed unexpectedly'
+        if not latest or not latest['focused']:
+            return None
+        if role is not None and latest['role'] != role:
+            return None
+        if phases is not None and latest['phase'] not in phases:
+            return None
+        if focus is not None and latest['focus'] != focus:
+            return None
+        if fields is not None and latest['fields'] != fields:
+            return None
+        return latest
+
+    def click(name, role, phases):
+        stable = None
+        since = time.monotonic()
+        def settled_control():
+            nonlocal stable, since
+            observed = state(role, phases)
+            signature = None if observed is None else (observed['phase'], observed['controls'][name], observed['viewport'])
+            if signature is None or signature != stable:
+                stable, since = signature, time.monotonic()
+                return None
+            return observed if signature[1] is not None and time.monotonic() - since >= 0.2 else None
+        observed = eventually(settled_control)
+        rectangle = observed['controls'][name]
+        assert rectangle is not None, f'native Vue control {name} was unavailable'
+        if name == 'field':
+            # Place the caret at the visible input's leading edge. Home is a
+            # host AID when the original editor is already at the home position.
+            rectangle = [rectangle[0], rectangle[1], min(rectangle[2], 1), rectangle[3]]
+        if windows:
+            left, top, width, height = rectangle
+            x, y = left + width / 2, top + height / 2
+            browser.command('Input.dispatchMouseEvent', type='mousePressed', x=x, y=y, button='left', clickCount=1)
+            browser.command('Input.dispatchMouseEvent', type='mouseReleased', x=x, y=y, button='left', clickCount=1)
+        else:
+            browser.click_vue(rectangle, observed['viewport'])
+
+    def enter():
+        if windows:
+            browser.key('Enter', 'Enter', 13)
+        else:
+            browser.key('Return')
+
+    for role, username in [('administrator', 'testadmin'), ('user', 'testuser')]:
+        click('user', 'guest', ('signin',))
+        eventually(lambda: state('guest', ('signin',), 'user'))
+        browser.enter(username)
+        click('password', 'guest', ('signin',))
+        eventually(lambda: state('guest', ('signin',), 'password'))
+        browser.enter(SYNTHETIC_PASSWORD)
+        enter()
+        expected_choices = 2 if role == 'administrator' else 1
+        def saved_choices():
+            observed = state(role, ('systems', 'launcher'))
+            return observed if observed and observed['choices'] == expected_choices else None
+        observed = eventually(saved_choices)
+        if observed['phase'] == 'systems':
+            click('choice', role, ('systems',))
+            eventually(lambda: state(role, ('launcher',)))
+        if role == 'user':
+            click('add', role, ('launcher',))
+            eventually(lambda: state(role, ('launcher',)) and latest['controls']['edit_name'])
+            click('edit_name', role, ('launcher',))
+            eventually(lambda: state(role, ('launcher',), 'edit_name'))
+            browser.enter('Extra5250')
+            click('save', role, ('launcher',))
+            eventually(lambda: state(role, ('launcher',)) and latest['choices'] == 2)
+        click('choice', role, ('launcher',))
+        try:
+            event(host_events, 'screen')
+        except queue.Empty:
+            state()
+            raise AssertionError(f'Vue saved connection did not reach the peer: role={role}, state={latest}') from None
+        observed = eventually(lambda: state(role, ('terminal',), fields=2))
+        assert observed['rows'] == 24
+        click('field', role, ('terminal',))
+        eventually(lambda: state(role, ('terminal',), 'field', 2))
+        browser.enter('12' if role == 'user' else 'Q')
+        if role == 'user':
+            if windows:
+                browser.key('Enter', 'Enter', 13, modifiers=2)
+            else:
+                browser.key('Return', 'Control_L')
+        enter()
+        event(host_events, 'reply')
+        click('close', role, ('terminal',))
+        event(host_events, 'closed')
+        eventually(lambda: state(role, ('launcher', 'systems'), fields=0))
+        click('account', role, ('launcher', 'systems'))
+        eventually(lambda: state(role, ('launcher', 'systems'), 'account'))
+        # The popover adds a new control; wait for its measured visible rectangle.
+        eventually(lambda: state(role, ('launcher', 'systems')) and latest['controls']['logout'])
+        click('logout', role, ('launcher', 'systems'))
+        eventually(lambda: state('guest', ('signin',), fields=0))
+    return {'engine': 'webview2' if windows else 'webkitgtk', 'original_vue': True,
+            'node_tools_removed_from_path': True, 'native_signin_two_roles': True,
+            'saved_selection': True, 'trusted_text_and_enter': True,
+            'single_aid_and_hidden_retention_wire': True, 'field_exit_right_zero_wire': True, 'tab_disconnect': True,
+            'gui_settings_create': True, 'logout_returns_to_signin': True}
+
+
 def check(binary, web, profile, display_name, scrollbars, account_binary=None, multiprotocol=False,
-          printer=False, printer_io=False, printer_download=False, associated=False):
+          printer=False, printer_io=False, printer_download=False, associated=False, vue=False):
     env = {key: value for key, value in os.environ.items() if
            not any(word in key.upper() for word in ('TS5250_STATE_KEY', 'AS400', 'PUB400', 'SECRET'))}
     windows = sys.platform == 'win32'
@@ -1499,8 +1658,8 @@ def check(binary, web, profile, display_name, scrollbars, account_binary=None, m
                     for protocol in ('tn3270', 'vt') * 2:
                         multiprotocol_host(listener, host_events, protocol)
                     return
-                for _ in range(2 if account_binary else 1):
-                    host(listener, host_events, profile, restored, bool(account_binary))
+                for index in range(2 if account_binary else 1):
+                    host(listener, host_events, profile, restored, bool(account_binary), vue_numeric=vue and index == 1)
             threading.Thread(target=host_cases, daemon=True).start()
             with subprocess.Popen([str(binary), '--web-root', str(web), '--smoke-test', *startup],
                                   stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
@@ -1509,8 +1668,10 @@ def check(binary, web, profile, display_name, scrollbars, account_binary=None, m
                 try:
                     desktop_events = queue.Queue()
                     threading.Thread(target=consume, args=(child.stdout, desktop_events), daemon=True).start()
-                    origin = wait_desktop(child, desktop_events)
+                    origin = wait_desktop(child, desktop_events, vue)
                     browser = WebView2(debug_port, origin) if windows else X11(display_name, child.pid)
+                    if vue:
+                        return verify_vue(browser, child, origin, listener.getsockname()[1], host_events, desktop_events, windows)
                     if associated:
                         verify_associated(browser, child, origin, listener.getsockname()[1],
                                           printer_listener.getsockname()[1], host_events, printer_events,
@@ -1596,6 +1757,7 @@ def main():
     parser.add_argument('--scrollbars', action='store_true', help='exercise the enhanced 80-column pointer and scrollbar path')
     parser.add_argument('--xvfb', default=shutil.which('Xvfb'))
     parser.add_argument('--account-server', type=Path, help='exercise native account sign-in and saved connection selection')
+    parser.add_argument('--vue', action='store_true', help='exercise the reused Vue login, saved terminal, edit and close path')
     parser.add_argument('--multiprotocol', action='store_true', help='exercise native 3270 and VT in both roles')
     parser.add_argument('--printer', action='store_true', help='exercise the saved native printer pane')
     parser.add_argument('--associated-printer', action='store_true', help='switch between a saved display and its reports')
@@ -1603,6 +1765,8 @@ def main():
     parser.add_argument('--printer-download-only', action='store_true',
                         help='save a fixture without opening native system printing')
     args = parser.parse_args()
+    if args.vue and (not args.account_server or args.multiprotocol or args.printer or args.associated_printer or args.scrollbars):
+        parser.error('--vue requires its own basic --account-server run')
     if args.multiprotocol and not args.account_server:
         parser.error('--multiprotocol requires --account-server')
     if args.printer and (not args.account_server or args.multiprotocol):
@@ -1621,11 +1785,11 @@ def main():
         ('standard', 'enhanced') if args.profile == 'both' else (args.profile,))
     with display_server(args.xvfb) as display_name:
         for profile in options:
-            for _ in range(2):
+            for _ in range(1 if args.vue else 2):
                 result = check(args.binary.resolve(), args.web_root.resolve(), profile, display_name, args.scrollbars,
                                args.account_server.resolve() if args.account_server else None,
                                args.multiprotocol, args.printer, args.printer_io, args.printer_download_only,
-                               args.associated_printer)
+                               args.associated_printer, args.vue)
                 print(json.dumps(result), flush=True)
 
 

@@ -7,7 +7,9 @@
       "source": "packages/web-ui/src/App.vue",
       "target": "ui/src/App.vue",
       "sha256": "81ff6cab573e33205320f0a89fed7f3ff9640e344c6d742d8a2e1991c2297db5",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "d17942bca58d5d2e334b3ab85b5d17b832c7930f013d3222f01156f25876d619",
+      "change": "元画面・導線を保持。native認証→設定の初期化順と認証切替時のアカウント画面破棄を追加。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/EmbedApp.vue",
@@ -55,7 +57,9 @@
       "source": "packages/web-ui/src/components/ConfigCard.vue",
       "target": "ui/src/components/ConfigCard.vue",
       "sha256": "d32adcfd1236c5b0e7dc37a9fbdcf06428a5a85da5254dde827f4619bc2b940e",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "6d153b25cd5fea29529fd371f5ad4059ccde8ee471b8130ca9a7716654355671",
+      "change": "元のカード/その場編集/保存導線を保持。native shared参照と基本設定項目を結線し、保存契約が未結線の詳細操作を能力に合わせて抑止。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/components/ConnectionTimingFields.vue",
@@ -85,7 +89,9 @@
       "source": "packages/web-ui/src/components/EmulatorPane.vue",
       "target": "ui/src/components/EmulatorPane.vue",
       "sha256": "78a9f060229edf479d85ab39afad38fdfad95e559487d90ffb014778be81b099",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "37711dd5092c5862ce0032321cdb9c3735cb329db2b57605eb9bef4b78af3231",
+      "change": "元の編集・移動・入力検証を保持。native時だけ整形前下書きと実際の欄終了キーをRAMへ記録し、Reset/SysReqをnative制御へ結線。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/components/HostListPane.vue",
@@ -97,7 +103,9 @@
       "source": "packages/web-ui/src/components/IfsPane.vue",
       "target": "ui/src/components/IfsPane.vue",
       "sha256": "ff4f83a03fb7da157b56e1ec5469cb3f9edbaefcf37317e3c406f9a4563f4d35",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "4b0e0c0c8d57f8828f790076a0633a7a384d0918bacc458a329aadde80664f6d",
+      "change": "元のUI動作を保持し、保存識別子を新製品rs5250 namespaceへ分離。旧保存値の変換やfallbackは追加しない。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/components/InfoPopover.vue",
@@ -115,7 +123,9 @@
       "source": "packages/web-ui/src/components/LauncherPane.vue",
       "target": "ui/src/components/LauncherPane.vue",
       "sha256": "10b9db2cb81a59fa1fff4bcda9820dafd86f4720c9596fb657e4b8e4f795b8df",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "e4ad1f9f81590568e282aa69faebe9616f1083fa52e85a123b30bc670b93473d",
+      "change": "元のUI動作を保持し、保存識別子を新製品rs5250 namespaceへ分離。未結線ホストサービス機能を明示抑止。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/components/LoadingBar.vue",
@@ -217,7 +227,9 @@
       "source": "packages/web-ui/src/components/ScreenGrid.vue",
       "target": "ui/src/components/ScreenGrid.vue",
       "sha256": "5c5455d4750177df654e29aa15782b47c4b599cd949d53a7621eec693c3485af",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "9d8ed6aac748486d66a42d2790aaa2ab4873a38de03e68fa106aa28049b17cbd",
+      "change": "元の編集・IME・caret・Field Exit/符号の算法を保持。native二重整形を防ぐ整形前後/実キーの通知と、カーソル同期と実編集の区別を追加。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/components/ServicesPane.vue",
@@ -307,7 +319,9 @@
       "source": "packages/web-ui/src/components/VtPane.vue",
       "target": "ui/src/components/VtPane.vue",
       "sha256": "bd33d2f8c93f45539f22087424789c94f28e70009c31156d47c69bd5c1c34448",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "ec4900ee2876be15a0a67490c3caa4cb90df8d38701ba40be466066fedc2d17c",
+      "change": "元のVTペインを保持。未結線native clientへ旧WS制御を送らず、未対応を通知する型/能力ガードを追加。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/components/WatchPane.vue",
@@ -385,13 +399,17 @@
       "source": "packages/web-ui/src/composables/opMessages.ts",
       "target": "ui/src/composables/opMessages.ts",
       "sha256": "6fe59690a771530e4ece2dc9f5a3401da8f2c1340a6cb1a71dca646703ec6081",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "93604c767cc74fcee77c411bafa6c8c6e9f65ac94ce870b2add6b6d665a3d431",
+      "change": "元の日本語メッセージ集へnative版交代・拒否・結果不明の固定文言を追加。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/composables/openConfigured.ts",
       "target": "ui/src/composables/openConfigured.ts",
       "sha256": "6690c08dc2f2b6d33904d4910a41a26e494a89c2f4e2536c32aaf411f7504c60",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "34c27fc3c3dfc9ac57ceadb6773340f4fa0b2c03802b25907e351606f902be6d",
+      "change": "元保存設定の選択・タブ再利用を保持。5250接続をnative handle所有経路へ結線、監視・未結線種別は明示拒否。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/composables/openedPanes.ts",
@@ -481,13 +499,17 @@
       "source": "packages/web-ui/src/composables/useSkin.ts",
       "target": "ui/src/composables/useSkin.ts",
       "sha256": "f6c0fd0ecb42259328beb508d9137e42ce55e204f4f35c70738da347d1d41645",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "e102a66fee5b46275a4d41eb269ecdbbdda43e3a575bf658ad31aa2057a07c9a",
+      "change": "元のUI動作を保持し、保存識別子を新製品rs5250 namespaceへ分離。旧保存値の変換やfallbackは追加しない。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/composables/useTheme.ts",
       "target": "ui/src/composables/useTheme.ts",
       "sha256": "4e19bccbbae163b8439da76ae574aff83709702c5786c03f7598c16a2575665a",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "ada8fda63613164b7434356a8414676e4126d9b2c864ebcada4bf9d72f518b06",
+      "change": "元のUI動作を保持し、保存識別子を新製品rs5250 namespaceへ分離。旧保存値の変換やfallbackは追加しない。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/composables/watermark.ts",
@@ -529,7 +551,9 @@
       "source": "packages/web-ui/src/embed.ts",
       "target": "ui/src/embed.ts",
       "sha256": "032665ebae8b859a12f4749675e0405ef947076d555a47cb8d6b24adfdbda6cb",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "911e5339c478d53ff0e6bd41d9f45c5ab6fa83c14b2124e5c166dd9f06148ea6",
+      "change": "元embed初期化を保持。native認証完了後に設定を取得。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/env.d.ts",
@@ -601,7 +625,9 @@
       "source": "packages/web-ui/src/planStore.ts",
       "target": "ui/src/planStore.ts",
       "sha256": "cc50c0e5dce64083d5a107b886e7713caadcd2b5a9bf8f203ae87e2f4987cb4d",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "f98b62dd34602bfa8280fa112766272616bb3452a1675d90d50c0ec117b18c90",
+      "change": "元のUI動作を保持し、保存識別子を新製品rs5250 namespaceへ分離。旧保存値の変換やfallbackは追加しない。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/screenExport.ts",
@@ -619,13 +645,17 @@
       "source": "packages/web-ui/src/session-controller.ts",
       "target": "ui/src/session-controller.ts",
       "sha256": "1c2131ad6060732cbcefc5bcac6d6ceaa6686ae30d4a07f58f6f76cf622c736f",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "3fb743ac7c0a5010810f2831cdcb48c93f397b5eaf4c50d2330aae88e3e276c7",
+      "change": "元のローカル編集・送信前検査を保持。native版付き一括draft・Reset/Ack/SysReq・GUI選択・切断へ結線、未結線制御を明示拒否。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/session-link.ts",
       "target": "ui/src/session-link.ts",
       "sha256": "b13b6367e5d552587bd8426fe7f1f504e482a288792081b1b20660deaa98673f",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "833f580780a8aba85aba7c2ecbe84165743889f399a77d1f151d0ef44d4983f5",
+      "change": "元リンク遷移を保持。client所有の同一性判定をnativeにも適用。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/settingsLayout.ts",
@@ -661,15 +691,17 @@
       "source": "packages/web-ui/src/stores/appearance.ts",
       "target": "ui/src/stores/appearance.ts",
       "sha256": "a717b30b295c82a275aa1dd5896b61cdee8338c8d91ffa5cd83299cd63d4268d",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "8aed92b19a3ebac2e7a3aeb8c2af9dd281548380f1051e11c09a401f18ec7ec6",
+      "change": "元のUI動作を保持し、保存識別子を新製品rs5250 namespaceへ分離。旧保存値の変換やfallbackは追加しない。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/stores/auth.ts",
       "target": "ui/src/stores/auth.ts",
       "sha256": "34e3ba4606357ed8cdd6295b42c025a580a103d9a8f65a281980a9f839da65f0",
       "kind": "source_adapted",
-      "current_sha256": "f212efd8767b0280fb17f7861f6fa27e08f3cd4700782c6c4b5ad53c5d2cb5ed",
-      "change": "既存Vue storeを維持し、Rust native認証APIへ接続。失敗時は認証必須として閉じる。sha256は取り込み時の原典hash"
+      "current_sha256": "e8dc118695375e76f180717e2529c1cc1bace4b3eafc4b6dbeac04b092e986df",
+      "change": "元の認証storeをnative APIへ結線。失敗時は閉じ、認証世代で古い成功/失敗を破棄。進行中signinの発行完了後にlogoutし、新しいsigninと競合させない。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/stores/embed.ts",
@@ -681,7 +713,9 @@
       "source": "packages/web-ui/src/stores/keybindings.ts",
       "target": "ui/src/stores/keybindings.ts",
       "sha256": "f7a92877c49ef6ef1d647862a8549f3360bb46541a1464957df8b57686ba937a",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "b768dcd75f3dd10fc70e41ed12a96223a429c254a6af9c355c17f73b4a443f08",
+      "change": "元の現行既定とキー操作を保持。新製品namespaceへ分離し旧版混ぜ込み・訂正・移行の読書きを撤去。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/stores/log.ts",
@@ -705,19 +739,25 @@
       "source": "packages/web-ui/src/stores/sessions.ts",
       "target": "ui/src/stores/sessions.ts",
       "sha256": "4f8804eb265f5d5320523c4624eff46ff7bf443b34c04aa1d0b90d53d6691a2f",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "e670ec2df37a7719c7cd013f12ccb274ff729a39f196f67f1180d80218f6c38f",
+      "change": "元session/workspace管理を保持。native clientと同一版表示情報を所有。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/stores/systems.ts",
       "target": "ui/src/stores/systems.ts",
       "sha256": "ec0c014ea0cdc458dde1709d32c79d68cc4ee64b4c0a00499820ac718cf0e98f",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "6adfecccfa59ee7889c85cb6a2e2f075b6da492690ed809825a70884c97946e9",
+      "change": "元の設定storeをnative scope/version資源へ結線。基本CRUD・古い応答破棄・認証境界消去・競合の非再送を追加。未結線詳細設定は明示拒否。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/stores/viewSettings.ts",
       "target": "ui/src/stores/viewSettings.ts",
       "sha256": "ad7aef878a8dcf5b0daa617d8dce5cae59c765ce681e9dfd7fab3a7751f929de",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "9269fe6a357d51d92cbd7f761ffa228e5c81252c77f4ead131df884a32d4ac21",
+      "change": "元表示設定を保持。新製品namespaceへ分離し旧値の自動移行を撤去。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/stores/vt.ts",
@@ -753,7 +793,9 @@
       "source": "packages/web-ui/src/ws-client.ts",
       "target": "ui/src/ws-client.ts",
       "sha256": "2d85fd5b60cdedc71c4c361c1c172fc08822337c93d1003c80dcf1761240f202",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "3610da8cd197c6a47e831fb58c984f74cfe399677bc6c48bdeb3e1ca5cb8a617",
+      "change": "既存WebSocketクライアントとnativeクライアントの所有型を明示するkindのみ追加。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/public/apple-touch-icon.png",

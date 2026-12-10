@@ -15,7 +15,8 @@ use crate::{
     },
     screen::{
         error::ScreenResource,
-        field::{ContinuedSegment, DbcsType},
+        field::DbcsType,
+        model::Columns,
     },
 };
 use std::fmt;
@@ -44,6 +45,7 @@ pub struct FieldDraft {
     pub length: usize,
     pub edits: Vec<DraftEdit>,
     pub completion: Option<Completion>,
+    pub either_active: Option<bool>,
 }
 impl fmt::Debug for FieldDraft {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -88,6 +90,8 @@ pub enum DraftValue {
     },
     Dup,
     FieldMark,
+    ShiftOut,
+    ShiftIn,
 }
 impl fmt::Debug for DraftValue {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -95,29 +99,16 @@ impl fmt::Debug for DraftValue {
     }
 }
 
-/// The initial producer handles ordinary SBCS fields explicitly; complex NLS is never flattened.
-fn ordinary(frame: &Frame, id: usize, ledger: &mut Ledger) -> Result<(), DisplayError> {
+/// Complex NLS (DBCS/Unicode/continued) is validated per cell; embedded controls stay rejected.
+fn editable_cells(frame: &Frame, id: usize, ledger: &mut Ledger) -> Result<(), DisplayError> {
     let field = frame.fields[id];
-    if field.spec.dbcs != DbcsType::None
-        || field.spec.unicode.is_some()
-        || field.spec.continued != ContinuedSegment::None
-    {
-        return Err(DisplayError::UnsupportedFeature(
-            UnsupportedFeature::FieldControl,
-        ));
-    }
     let cells = frame
         .cells
         .get(field.spec.start..field.spec.start + field.spec.len)
         .ok_or(DisplayError::InvalidFrame)?;
     ledger.screen.charge(ScreenResource::Work, cells.len())?;
     if cells.iter().any(|c| {
-        c.dbcs != DbcsRole::None
-            || c.unicode.is_some()
-            || c.marker.is_some()
-            || c.field_attribute
-            || c.nls.is_some()
-            || c.scrollbar.is_some()
+        c.marker.is_some() || c.field_attribute || c.nls.is_some() || c.scrollbar.is_some()
     }) {
         return Err(DisplayError::UnsupportedFeature(
             UnsupportedFeature::FieldControl,
@@ -178,6 +169,7 @@ impl DisplayState {
             .ok_or(DisplayError::ReplyCapacity)?;
         let input_id = PendingAidId(sequence);
         let mut trial = self.input_transaction(cost)?;
+        let initial_cursor = trial.frame.controls.cursor;
         trial
             .ledger
             .reserve(size_of::<InputApplied>() - size_of::<super::super::apply::Applied>())?;
@@ -199,11 +191,35 @@ impl DisplayState {
                 let Some(completion) = field.completion else {
                     continue;
                 };
-                trial.frame.controls.cursor = field
-                    .start
-                    .checked_add(completion.offset)
-                    .ok_or(DisplayError::InvalidFrame)?;
-                trial.frame.controls.field_exited = false;
+                let id = field_id(&trial.frame, field, &mut trial.ledger)?;
+                let spec = trial.frame.fields[id].spec;
+                let len = super::super::field::effective_input_len(
+                    &trial.frame,
+                    &spec,
+                    &mut trial.ledger,
+                )?;
+                let virtual_end = completion.offset == len;
+                trial.frame.controls.cursor = if virtual_end {
+                    let mut end_pos = field
+                        .start
+                        .checked_add(len.checked_sub(1).ok_or(DisplayError::InvalidFrame)?)
+                        .ok_or(DisplayError::InvalidFrame)?;
+                    // A full DBCS Only/Either field ends with SI (0x0F); step back onto the last data cell
+                    // so validation::finish does not trigger operator 101 while field_exited skips erase(Eof).
+                    if matches!(spec.dbcs, DbcsType::Only | DbcsType::Either)
+                        && len >= 2
+                        && trial.frame.cells[end_pos].host == 15
+                    {
+                        end_pos -= 1;
+                    }
+                    end_pos
+                } else {
+                    field
+                        .start
+                        .checked_add(completion.offset)
+                        .ok_or(DisplayError::InvalidFrame)?
+                };
+                trial.frame.controls.field_exited = virtual_end;
                 let raw = validation::finish(
                     &mut trial.frame,
                     match completion.key {
@@ -223,12 +239,45 @@ impl DisplayState {
             if outcome == InputOutcome::Accepted {
                 let destination = edit::field_at(&trial.frame, draft.cursor, &mut trial.ledger)?
                     .map(|(id, _)| id);
+                let origin = edit::field_at(&trial.frame, initial_cursor, &mut trial.ledger)?
+                    .map(|(id, _)| id);
+                // ACS moveCursorWithMandFillCheck also guards a cursor-only departure. Its
+                // explicit Field Exit path validates completion then chooses the next field directly.
+                if let Some(id) = origin.filter(|origin| Some(*origin) != destination) {
+                    let spec = trial.frame.fields[id].spec;
+                    trial
+                        .ledger
+                        .screen
+                        .charge(ScreenResource::Work, draft.fields.len())?;
+                    let completed = draft.fields.iter().any(|field| {
+                        field.start == spec.start
+                            && field.length == spec.len
+                            && field.completion.is_some()
+                    });
+                    if !completed
+                        && let Some(code) =
+                            validation::leaving(&trial.frame, id, &self.limits, &mut trial.ledger)?
+                    {
+                        outcome = self.draft_outcome(
+                            &mut trial,
+                            edit::Outcome::Operator {
+                                code,
+                                cursor: Some(spec.start),
+                            },
+                        )?;
+                    }
+                }
                 // Reaching the final field necessarily left the other edited fields. A missing
                 // completion claim cannot skip the same mandatory/modulus gate used by native movement.
                 for field in &draft.fields {
+                    if outcome != InputOutcome::Accepted {
+                        break;
+                    }
                     let id = field_id(&trial.frame, field, &mut trial.ledger)?;
                     if Some(id) != destination
-                        && (!field.edits.is_empty() || field.completion.is_some())
+                        && Some(id) != origin
+                        && !field.edits.is_empty()
+                        && field.completion.is_none()
                         && let Some(code) =
                             validation::leaving(&trial.frame, id, &self.limits, &mut trial.ledger)?
                     {
@@ -320,28 +369,34 @@ impl DisplayState {
             if spec.ffw.bypass() || spec.ffw.shift() == crate::screen::field::Shift::Io {
                 return Err(DisplayError::InvalidField { offset: 0 });
             }
-            ordinary(&trial.frame, id, &mut trial.ledger)?;
+            editable_cells(&trial.frame, id, &mut trial.ledger)?;
+            if let Some(active) = field.either_active {
+                if spec.dbcs != DbcsType::Either {
+                    return Err(DisplayError::InvalidField { offset: 0 });
+                }
+                trial.frame.fields[id].either_active = active;
+            }
             let len =
                 super::super::field::effective_input_len(&trial.frame, &spec, &mut trial.ledger)?;
             previous_end = field
                 .start
                 .checked_add(field.length)
                 .ok_or(DisplayError::InvalidFrame)?;
-            if let Some(completion) = field.completion
-                && completion.offset >= len
-            {
-                return Err(DisplayError::InvalidAddress { offset: 0 });
-            }
-            if let Some(completion) = field.completion
-                && edit::field_at(
-                    &trial.frame,
-                    field.start + completion.offset,
-                    &mut trial.ledger,
-                )?
-                .map(|(owner, _)| owner)
+            if let Some(completion) = field.completion {
+                if completion.offset > len || (completion.offset == len && len == 0) {
+                    return Err(DisplayError::InvalidAddress { offset: 0 });
+                }
+                let owner_at = if completion.offset == len {
+                    field.start + len - 1
+                } else {
+                    field.start + completion.offset
+                };
+                if edit::field_at(&trial.frame, owner_at, &mut trial.ledger)?
+                    .map(|(owner, _)| owner)
                     != Some(id)
-            {
-                return Err(DisplayError::InvalidField { offset: 0 });
+                {
+                    return Err(DisplayError::InvalidField { offset: 0 });
+                }
             }
             let mut buffer = edit::Buffer::new(
                 &trial.frame,
@@ -365,22 +420,15 @@ impl DisplayState {
             } else {
                 None
             };
+            let wide_control = matches!(spec.dbcs, DbcsType::Only | DbcsType::Pure)
+                || (spec.dbcs == DbcsType::Either && trial.frame.fields[id].either_active);
             let mut written = 0;
             for edit in &field.edits {
                 trial.ledger.command()?;
-                let width = match edit.value {
-                    DraftValue::Retain { length, .. } => length,
-                    _ => 1,
-                };
-                let end = edit
-                    .offset
-                    .checked_add(width)
-                    .ok_or(DisplayError::InvalidFrame)?;
-                if width == 0 || edit.offset < written || end > len {
-                    return Err(DisplayError::InvalidAddress { offset: 0 });
-                }
-                written = end;
-                let at = field.start + edit.offset;
+                let at = field
+                    .start
+                    .checked_add(edit.offset)
+                    .ok_or(DisplayError::InvalidAddress { offset: 0 })?;
                 match edit.value {
                     DraftValue::Character(ch) => {
                         if ch.is_control() {
@@ -392,18 +440,37 @@ impl DisplayState {
                             self.config.ccsid,
                             &mut trial.ledger,
                         )?;
-                        if edit::character_gate(
-                            &spec,
-                            at,
-                            field.start + len,
-                            &value,
-                            &mut trial.ledger,
-                        )?
-                        .is_some()
-                            || value.columns.count() != 1
+                        let width = value.columns.count();
+                        let end = edit
+                            .offset
+                            .checked_add(width)
+                            .ok_or(DisplayError::InvalidFrame)?;
+                        if width == 0 || edit.offset < written || end > len {
+                            return Err(DisplayError::InvalidAddress { offset: 0 });
+                        }
+                        let dbcs_mismatch = match spec.dbcs {
+                            DbcsType::Only | DbcsType::Pure => value.columns != Columns::Two,
+                            DbcsType::Either => {
+                                (trial.frame.fields[id].either_active
+                                    && value.columns != Columns::Two)
+                                    || (!trial.frame.fields[id].either_active
+                                        && value.columns != Columns::One)
+                            }
+                            DbcsType::None | DbcsType::Open => false,
+                        };
+                        if dbcs_mismatch
+                            || edit::character_gate(
+                                &spec,
+                                at,
+                                field.start + len,
+                                &value,
+                                &mut trial.ledger,
+                            )?
+                            .is_some()
                         {
                             return Err(DisplayError::Encoding);
                         }
+                        written = end;
                         edit::put_prepared(
                             &mut buffer,
                             at,
@@ -411,12 +478,65 @@ impl DisplayState {
                             &mut trial.ledger,
                         )?;
                     }
-                    DraftValue::Null => buffer.clear(at, at + 1, &mut trial.ledger)?,
+                    DraftValue::Null => {
+                        let end = edit
+                            .offset
+                            .checked_add(1)
+                            .ok_or(DisplayError::InvalidFrame)?;
+                        if edit.offset < written || end > len {
+                            return Err(DisplayError::InvalidAddress { offset: 0 });
+                        }
+                        written = end;
+                        buffer.clear(at, at + 1, &mut trial.ledger)?;
+                    }
+                    DraftValue::ShiftOut | DraftValue::ShiftIn => {
+                        let end = edit
+                            .offset
+                            .checked_add(1)
+                            .ok_or(DisplayError::InvalidFrame)?;
+                        if edit.offset < written || end > len {
+                            return Err(DisplayError::InvalidAddress { offset: 0 });
+                        }
+                        if !crate::terminal_type::is_dbcs_ccsid(self.config.ccsid)
+                            || !matches!(
+                                spec.dbcs,
+                                DbcsType::Open | DbcsType::Either | DbcsType::Only
+                            )
+                        {
+                            return Err(DisplayError::Encoding);
+                        }
+                        written = end;
+                        edit::put_shift(
+                            &mut buffer,
+                            at,
+                            matches!(edit.value, DraftValue::ShiftOut),
+                            &mut trial.ledger,
+                        )?;
+                    }
                     DraftValue::Retain { source, length } => {
+                        let end = edit
+                            .offset
+                            .checked_add(length)
+                            .ok_or(DisplayError::InvalidFrame)?;
+                        if length == 0 || edit.offset < written || end > len {
+                            return Err(DisplayError::InvalidAddress { offset: 0 });
+                        }
                         let source_end = source
                             .checked_add(length)
                             .ok_or(DisplayError::InvalidFrame)?;
                         if source_end > len {
+                            return Err(DisplayError::InvalidAddress { offset: 0 });
+                        }
+                        let first_span =
+                            edit::glyph_span(&trial.frame, field.start + source, &mut trial.ledger)?;
+                        let last_span = edit::glyph_span(
+                            &trial.frame,
+                            field.start + source_end - 1,
+                            &mut trial.ledger,
+                        )?;
+                        if first_span.start != field.start + source
+                            || last_span.end != field.start + source_end
+                        {
                             return Err(DisplayError::InvalidAddress { offset: 0 });
                         }
                         trial.ledger.screen.charge(ScreenResource::Work, length)?;
@@ -438,6 +558,12 @@ impl DisplayState {
                         // Retaining in place preserves host edit-mask literals. Moving them is new input.
                         if source != edit.offset {
                             for (index, cell) in original.iter().enumerate() {
+                                if cell.dbcs == DbcsRole::Trail {
+                                    continue;
+                                }
+                                if matches!(cell.dbcs, DbcsRole::ShiftOut | DbcsRole::ShiftIn) {
+                                    continue;
+                                }
                                 let ch = match cell.translated {
                                     super::super::frame::Translated::Scalar(ch) => ch,
                                     super::super::frame::Translated::WireUnit(0) => continue,
@@ -465,12 +591,22 @@ impl DisplayState {
                                 }
                             }
                         }
+                        written = end;
                         buffer.cells[edit.offset..end].copy_from_slice(original);
                     }
                     DraftValue::Dup | DraftValue::FieldMark => {
+                        let width = if wide_control { 2 } else { 1 };
+                        let end = edit
+                            .offset
+                            .checked_add(width)
+                            .ok_or(DisplayError::InvalidFrame)?;
+                        if edit.offset < written || end > len {
+                            return Err(DisplayError::InvalidAddress { offset: 0 });
+                        }
                         if !spec.ffw.dup_enabled() {
                             return Err(DisplayError::InvalidField { offset: 0 });
                         }
+                        written = end;
                         validation::put_control(
                             &mut buffer,
                             at,
@@ -479,11 +615,41 @@ impl DisplayState {
                             } else {
                                 validation::Control::FieldMark
                             },
-                            false,
-                            false,
+                            wide_control,
+                            spec.unicode.is_some(),
                             &mut trial.ledger,
                         )?;
                     }
+                }
+            }
+            // Verify no edit split a 2-cell DBCS or Unicode glyph in the committed buffer.
+            trial
+                .ledger
+                .screen
+                .charge(ScreenResource::Work, buffer.cells.len())?;
+            let mut idx = 0;
+            while idx < buffer.cells.len() {
+                let cell = buffer.cells[idx];
+                if cell.dbcs == DbcsRole::Trail
+                    || cell.unicode == Some(super::super::frame::UnicodeRole::Trail)
+                {
+                    return Err(DisplayError::InvalidAddress { offset: 0 });
+                }
+                let wide_dbcs = cell.dbcs == DbcsRole::Lead;
+                let wide_uni = cell.unicode == Some(super::super::frame::UnicodeRole::Lead);
+                if wide_dbcs || wide_uni {
+                    let Some(next) = buffer.cells.get(idx + 1) else {
+                        return Err(DisplayError::InvalidAddress { offset: 0 });
+                    };
+                    if (wide_dbcs && next.dbcs != DbcsRole::Trail)
+                        || (wide_uni
+                            && next.unicode != Some(super::super::frame::UnicodeRole::Trail))
+                    {
+                        return Err(DisplayError::InvalidAddress { offset: 0 });
+                    }
+                    idx += 2;
+                } else {
+                    idx += 1;
                 }
             }
             edit::commit_unmodified(&mut trial.frame, buffer, &self.limits, &mut trial.ledger)?;

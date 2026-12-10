@@ -16,7 +16,7 @@
       対象: crates/tn5250/src/datastream/input/ とsession/、crates/server/src/terminal/input.rsとapplication/terminals.rs、ui/src/native/api.tsとstores/auth.ts、各対象試験、research F9
       依存: T2
       AC: AC2, AC3, AC5, AC-I2
-- [ ] T4: 元App/Launcher/EmulatorPane/ScreenGridをnative経路へ結び、表示・入力・タブ・focus・失効の操作を完成する。DBCS/継続欄等のnative意味編集と必要な公開metadataは実際の元Vue操作に合わせて拡張する。新Canvasへの代用や旧保存移行を入れない。
+- [x] T4: 元App/Launcher/EmulatorPane/ScreenGridをnative経路へ結び、表示・入力・タブ・focus・失効の操作を完成する。DBCS/継続欄等のnative意味編集と必要な公開metadataは実際の元Vue操作に合わせて拡張する。新Canvasへの代用や旧保存移行を入れない。
       対象: ui/の既存component/stores/入力結線、元theme/表示namespaceの必要差分、crates/tn5250/src/datastream/input/とnative公開metadata、research A3/F9
       依存: T3
       AC: AC1, AC2, AC3, AC4, AC-I1, AC-I2, AC-I3, AC-I4, AC-I5

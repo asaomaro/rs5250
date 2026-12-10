@@ -89,6 +89,8 @@ pub struct DisplayUpdate {
     pub version: Option<DisplayVersion>,
     pub screen: Screen,
     pub status: InputStatus,
+    pub input_fields: Box<[crate::datastream::input::FieldInputInfo]>,
+    pub ccsid: u32,
     pub progress: Progress,
     pub aid: AidEffects,
 }
@@ -704,6 +706,8 @@ impl State {
             version: None,
             screen: applied.screen,
             status,
+            input_fields: banner.input_fields().collect(),
+            ccsid: banner.input_ccsid(),
             progress: applied.progress,
             aid: applied.aid,
         })
@@ -755,6 +759,8 @@ impl State {
             version: None,
             screen: applied.screen,
             status: applied.status,
+            input_fields: self.display.input_fields().collect(),
+            ccsid: self.display.input_ccsid(),
             progress: applied.progress,
             aid: applied.aid,
         })

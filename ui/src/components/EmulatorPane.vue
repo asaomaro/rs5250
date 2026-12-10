@@ -24,6 +24,8 @@ import { charBindingOf,
 import { moveCursor, fieldAt, fieldAtCaret, caretInField, roundToDbcsLead, nextWordStart, endInProtectedField, type Dir, type CursorBounds } from "../composables/useCursor.js";
 import {
   sendKey,
+  sendNativeReset,
+  sendNativeSysReqOpen,
   selectGuiChoice,
   submitGuiSelection,
   noteActivity,
@@ -35,7 +37,7 @@ import { blocksManualInput } from "../macro-record.js";
 import { isKatakanaCcsid } from "../hostCodePages.js";
 import { isDbcsCcsid, progressionTarget, progressionNumberOf, progressionStuck } from "@ts5250/tn5250/browser";
 import { OVERLAY_SELECTOR } from "../composables/focusTrap.js";
-import { MSG_PROTECTED, MSG_RESERVE_BREAK, msgReserved, isOperatorError, MSG_MANDATORY_FILL, MSG_SELF_CHECK, MSG_SYSREQ_KEY_INVALID } from "../composables/opMessages.js";
+import { MSG_PROTECTED, MSG_RESERVE_BREAK, msgReserved, isOperatorError, MSG_MANDATORY_FILL, MSG_SELF_CHECK, MSG_SYSREQ_KEY_INVALID, MSG_NATIVE_UNAVAILABLE } from "../composables/opMessages.js";
 import { findFieldViolation, needsFieldExit, type MandatoryFinding } from "@ts5250/tn5250/edit/mandatoryCheck";
 import { fieldSlices, fieldSpan, posOfOffset } from "@ts5250/tn5250/edit/fieldSlices";
 import { continuedRunOf, isTabStopField } from "@ts5250/tn5250/edit/continuedRun";
@@ -146,9 +148,11 @@ const is5250 = computed(() => (state.value?.meta?.terminal ?? "5250") === "5250"
 /** IBM i の 3270 でだけ割り当てのあるキー（サーバーの `tn3270-adapt.ts` の `IBMI_ONLY` と同じ集合） */
 const IBMI_ONLY_3270: ReadonlySet<string> = new Set(["Attn", "SysReq", "Help", "Print"]);
 
-function onEdit(fieldIndex: number, value: string, eitherMeta?: { eitherDbcsOn?: boolean; wire?: string }): void {
+function onEdit(fieldIndex: number, value: string, eitherMeta?: { eitherDbcsOn?: boolean; wire?: string; typed?: boolean }): void {
   const s = state.value;
   if (!s) return;
+  const completed = s.nativeCompletions?.get(fieldIndex);
+  if (completed && (completed.after !== value || eitherMeta?.typed !== false)) s.nativeCompletions?.delete(fieldIndex);
   s.edits.set(fieldIndex, value);
   // E 欄の状態（`eitherMeta`。`20260927-either-field-so`）を持ち回り、AID 送信時に core へ渡す
   if (eitherMeta?.eitherDbcsOn !== undefined) (s.eitherDbcsOn ??= new Map()).set(fieldIndex, eitherMeta.eitherDbcsOn);
@@ -157,6 +161,14 @@ function onEdit(fieldIndex: number, value: string, eitherMeta?: { eitherDbcsOn?:
   if (eitherMeta?.wire !== undefined) (s.wire ??= new Map()).set(fieldIndex, eitherMeta.wire);
   else s.wire?.delete(fieldIndex);
   noteFieldTyped(fieldIndex);
+}
+
+/** 元エディターは即座に整形する。Rustへは整形前の下書きと実際のキーを一度だけ渡す。 */
+function onFieldCompletion(index: number, before: string, after: string, offset: number, key: 'exit' | 'plus' | 'minus'): void {
+  const s = state.value;
+  if (!s || s.client.kind !== 'native') return;
+  s.edits.set(index, after);
+  (s.nativeCompletions ??= new Map()).set(index, {before, after, offset, key});
 }
 
 /*
@@ -884,15 +896,22 @@ function focusMandatoryViolation(hit: MandatoryFinding | undefined): void {
 /** セッションが行を開いたと返したか（`snapshot.sysReqLine`。下の watch） */
 let sysReqLineSeen = false;
 function openSysReqLine(): void {
+  const st = state.value;
+  const client = st?.client;
+  if (!st || !client) return;
   if (sysReqOpen.value) return; // 開いていれば何もしない（ACS `processSysReq` も同じ）
   sysReqOpen.value = true;
   sysReqLineSeen = false; // 前に開いた行の返事（開いた→閉じた）が遅れて届いても、この行を閉じない
-  state.value?.client?.send({ type: "sysreq-line", open: true });
+  if (client.kind === 'native') { sendNativeSysReqOpen(st.sessionId); return; }
+  client.send({ type: "sysreq-line", open: true });
 }
 function closeSysReqLine(notify: boolean): void {
   if (!sysReqOpen.value) return;
   sysReqOpen.value = false;
-  if (notify) state.value?.client?.send({ type: "sysreq-line", open: false });
+  const st = state.value;
+  const client = st?.client;
+  if (notify && st && client?.kind === 'native' && st.nativeView?.sysreq) { sendNativeReset(st.sessionId); return; }
+  if (notify && client?.kind === 'websocket') client.send({ type: "sysreq-line", open: false });
 }
 
 /** 行を出している間に実行キー以外の AID が来た: 行を閉じて操作員エラー 0006（ACS `processAIDCode`）。フッターのボタン（`StatusBar`）からも来る */
@@ -1081,6 +1100,7 @@ function exitErrorMode(): void {
   const st = state.value, seq = snapshot.value?.systemMessageSeq;
   if (hostErrorActive.value && st && seq !== undefined) {
     st.hostErrorDismissedSeq = seq;
+    if (st.client.kind === 'native') { sendNativeReset(st.sessionId); return; }
     // **セッションにも伝える**——ACS はエラーのメッセージの間ホストの WTD を止めて待ち、抜けてから流す（`checkContention`。
     // `20260927-host-error-hold`）。伝えないと止めた画面が流れない。AID で抜けるときも、キーより先にこれが届く（同じ WebSocket の順）
     st.client?.send({ type: "dismiss-host-error", seq });
@@ -1097,7 +1117,7 @@ watch(
   ([snap]) => {
     const st = state.value;
     if (!snap || !st || snap.systemMessage === undefined || snap.systemMessageSeq === undefined) return;
-    if (snap.systemMessageSeq === st.hostErrorDismissedSeq) st.client?.send({ type: "dismiss-host-error", seq: snap.systemMessageSeq });
+    if (snap.systemMessageSeq === st.hostErrorDismissedSeq && st.client.kind === 'websocket') st.client.send({ type: "dismiss-host-error", seq: snap.systemMessageSeq });
   }
 );
 /*
@@ -1365,7 +1385,12 @@ let leftCtrlAlone = false;
 function resetKey(): void {
   insertMode.value = false;
   discardTypeAhead(); // 溜めた先打ちを捨てる（`ECLPS.reset`。実機でも Reset の後は再生されなかった）
+  const hadHostError = hostErrorActive.value;
   exitErrorMode();
+  const st = state.value;
+  if (!hadHostError && st && st.client.kind === "native" && (st.nativeView?.error_message || st.nativeView?.sysreq)) {
+    sendNativeReset(st.sessionId);
+  }
 }
 
 /**
@@ -1755,6 +1780,7 @@ function onWheel(ev: WheelEvent): void {
         :rule-style="view.ruleStyle"
         :col-sep="view.colSep"
         @edit="onEdit"
+        @field-completion="onFieldCompletion"
         @cursor="onCursor"
         @field-full="onFieldFull"
         @field-exited="noteFieldExited"

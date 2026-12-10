@@ -20,3 +20,28 @@
 ## D4: T3の安全な受理境界とVue全経路の結線を別タスクで確認する
 - 元Vueを一連で使うworkの範囲は維持する。欄集合を受ける入口は重要な状態・秘匿・認可の変更であり、通常SBCSの限定入口と失敗時の原子性を先に独立点検してcommit/pushする。元のT3からこの部分をT3として切り出し、UI結線と必要な複合欄拡張をT4、元の結合確認をT5とする（全5タスク）
 - T3の成功はVue操作の受入ではない。DBCS/Unicode/継続欄は明示拒否のままT4へ残し、全workの受入・進捗は加点しない。tasksの2回のdoccheckは既に使用しており、追加点検の上限を変更しない。計画差分をT3再点検と後続最終reviewへ渡す
+
+## D5: 下書き確定は通常離脱と明示終了の検証経路を区別する
+- T3の点検修正を「~~すべての変更欄に同じ離脱検査を掛ける~~」という一般則へ広げない。F10のACS原典と元Vue/native既存の終了経路により、受理したField Exit/±はその終了検査だけを通し、modulusの追加は行わない。終了申告が無い変更欄と、元のカーソル欄からの通常離脱の検査は残す
+- T3の一括確定コアをT4で修正し、明示終了と、入力値を含まないカーソル変更の負例を追加する。ACS原典の手順という事実に基づく修正であり、実機測定済みとは記録しない
+
+
+## D6: 元Vueの明示終了は整形前下書きとキーをnative確定へ渡す
+- 背景: ScreenGridはField Exit/±の時点でローカル値を整形する。整形済み値へnative finishを再度掛けると右寄せ値が二重消去される
+- 決定: 元の算法を保ち、sync後/AID前に整形前後・caret・実キーを通知するhookを追加。native tabだけRAMに保持し、再編集・版交代・取消で破棄する。満杯直後/複合欄は未対応を隠さず残す
+- 理由 / 代替案: 整形済み値の直接信用やclient検証済みflagを採らず、Rustの既存finishで検証・正規化を一度行う。UIの現在のSBCS送信規則と同じく末尾の表示paddingは意味Nullと区別するためtrimする
+- 影響: T4の原Editorへの最小hookとnative draft組立に限定。通常SBCSの右ゼロ寄せは実WebViewと合成wireで検証。旧版互換/自動移行は追加しない
+
+
+## D7: 認証の公開にも世代を持たせ、終了前のsignin発行をlogoutで回収する
+- 背景: T4 coding途中の対抗点検でshould 1。古いaccessがlogout後にuser/isAdmin/identityを復活させることを確認。systems/clientの世代管理だけではauth state自体の巻戻しを防げない
+- 決定: access成功/失敗は取得世代一致時だけ公開。login/logoutで世代を切り替え、logoutはローカル所有を先に退役し、進行中signin応答によるCookie発行を待ってからDELETE。logout中の新規signinと定期refreshは開始しない
+- 理由 / 代替案: 遅い応答を受けた後でタブを再クリアする方式では、認証画面そのものが巻き戻る。取得入口で古い完了を拒否し、Cookieを持つ認証変更は順序を守る
+- 影響: 元auth storeのAPI境界へ限定。deferred成功/失敗・pending signin→logoutの3試験追加。世代ガードの負対照で回帰失敗、source bytes/mode復元。今回の途中点検はtask完了前の補助で、正式taskcheck/finalは未実施
+
+
+## D8: 旧Bun起動のexit0をVue型検査の証拠から撤回し、公式変換を事前適用する
+- 背景: .vue scriptへ故意のnever代入を入れても旧vue-tsc/bin起動がexit0だった。固定版Volar runTscはfs.readFileSyncを差し替えてTS入口を変換するが、BunのCJS読み込みはこのhookを使わなかった。TSファイルは検査されてもVue script/templateは抜けていた
+- 決定: 過去T1〜T4の「Vue本体の型検査成功」という解釈を撤回する。build/Viteの実行成功や実GUI/wireの観測は有効のまま。ui/typecheck.tsで公式Volar transformTscContentを一時入口へ事前適用し、公式vue-tsc.runのpluginとcompilerで検査する。生成入口はTypeScript lib隣へ置き親が削除し、Nodeを起動しない
+- 理由 / 代替案: Node導入・独自Vue compiler/型検査器・型検査省略は採らない。公式配布の変換処理をBunの読み込み前へ移す。原典は導入済み@volar/typescript/lib/quickstart/runTsc.jsとvue-tsc/index.js。script/templateの2つの型エラーの負対照で検出を確認し、元source bytes/modeを復元
+- 影響: build/typecheck入口とREADMEを更新。新しい検査で見つかった6箇所の未結線WS送信はsource editorを変えずnative能力ガードで修正。修正後の公式型検査とViteが成功。新旧checkerの成功を混ぜず、Windowsの同入口は未検証

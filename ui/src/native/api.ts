@@ -7,7 +7,22 @@ export interface NativeAccess {
 }
 export interface NativeSettings {
   version: string;
-  configuration: {systems: unknown[]; sessions: unknown[]};
+  configuration: {systems: NativeSystem[]; sessions: NativeSession[]};
+}
+export interface NativeSystem {
+  id: string;
+  label: string;
+  endpoint: {host: string; port: number; security: 'plaintext' | 'tls'};
+}
+export interface NativeSession {
+  id: string;
+  label: string;
+  system: string;
+  kind: 'display' | 'tn3270' | 'vt' | 'printer';
+  ccsid: number | null;
+  device: string | null;
+  display_options?: Record<string, unknown>;
+  printer_options?: Record<string, unknown>;
 }
 export type NativeAction =
   | {type: 'commit_draft'; fields: NativeFieldDraft[]; cursor: number; aid: string}
@@ -15,17 +30,22 @@ export type NativeAction =
   | {type: 'key'; key: string}
   | {type: 'aid'; key: string}
   | {type: 'acknowledge'}
-  | {type: 'pointer'; row: number; column: number; button: 'left' | 'middle' | 'right'; phase: 'press' | 'click' | 'double_click'; shifted: boolean};
+  | {type: 'pointer'; row: number; column: number; button: 'left' | 'middle' | 'right'; phase: 'press' | 'click' | 'double_click'; shifted: boolean}
+  | {type: 'choose'; field: number; choice: number; operation: 'select' | 'deselect' | 'activate'}
+  | {type: 'scroll_choice'; field: number; row: number}
+  | {type: 'scrollbar_click'; bar: number; offset: number}
+  | {type: 'scrollbar_drag'; bar: number; attached: boolean; from: number; to: number};
 
 export type NativeDraftValue =
   | {kind: 'character'; character: string}
-  | {kind: 'null' | 'dup' | 'field_mark'}
+  | {kind: 'null' | 'dup' | 'field_mark' | 'shift_out' | 'shift_in'}
   | {kind: 'retain'; source: number; length: number};
 export interface NativeFieldDraft {
   start: number;
   length: number;
   edits: {offset: number; value: NativeDraftValue}[];
   completion?: {offset: number; key: 'exit' | 'plus' | 'minus'};
+  either_active?: boolean;
 }
 
 export class NativeRequestError extends Error {
@@ -47,18 +67,48 @@ function handle(value: string): string {
   if (!/^[0-9a-f]{32}$/.test(value)) throw new NativeRequestError(0, 'INVALID_HANDLE');
   return value;
 }
+function identifier(value: unknown): string {
+  const result = string(value);
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(result)) throw new NativeRequestError(0, 'INVALID_REPLY');
+  return result;
+}
+function integer(value: unknown, min: number, max: number): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) throw new NativeRequestError(0, 'INVALID_REPLY');
+  return value;
+}
+function system(value: unknown): NativeSystem {
+  const row = object(value), endpoint = object(row.endpoint);
+  if (endpoint.security !== 'plaintext' && endpoint.security !== 'tls') throw new NativeRequestError(0, 'INVALID_REPLY');
+  return {id: identifier(row.id), label: string(row.label), endpoint: {
+    host: string(endpoint.host), port: integer(endpoint.port, 1, 65535), security: endpoint.security,
+  }};
+}
+function session(value: unknown): NativeSession {
+  const row = object(value);
+  if (row.kind !== 'display' && row.kind !== 'tn3270' && row.kind !== 'vt' && row.kind !== 'printer') throw new NativeRequestError(0, 'INVALID_REPLY');
+  return {id: identifier(row.id), label: string(row.label), system: identifier(row.system), kind: row.kind,
+    ccsid: row.ccsid === null ? null : integer(row.ccsid, 1, 65535),
+    device: row.device === null ? null : string(row.device),
+    ...(row.display_options === undefined ? {} : {display_options: object(row.display_options)}),
+    ...(row.printer_options === undefined ? {} : {printer_options: object(row.printer_options)}),
+  };
+}
 
 /** Each operation owns a bounded request; aborts never trigger a second host operation. */
 export class NativeApi {
-  constructor(private readonly transport: typeof fetch = globalThis.fetch.bind(globalThis)) {}
+  constructor(private readonly transport: typeof fetch = (input, init) => globalThis.fetch(input, init)) {}
 
-  private async request(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<unknown> {
+  private async perform(method: string, path: string, body?: unknown, signal?: AbortSignal, extra?: {headers?: Record<string, string>; keepalive?: boolean}): Promise<Response> {
     const timeout = AbortSignal.timeout(8000);
-    const response = await this.transport('/api' + path, {
+    return this.transport('/api' + path, {
       method, credentials: 'same-origin', cache: 'no-store',
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-      ...(body === undefined ? {} : {headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}),
+      headers: {...extra?.headers, ...(body === undefined ? {} : {'Content-Type': 'application/json'})},
+      ...(body === undefined ? {} : {body: JSON.stringify(body)}),
+      ...(extra?.keepalive === undefined ? {} : {keepalive: extra.keepalive}),
     });
+  }
+  private async decode(response: Response): Promise<unknown> {
     const value: unknown = response.status === 204 ? null : await response.json();
     if (!response.ok) {
       const code = object(value).code;
@@ -66,6 +116,9 @@ export class NativeApi {
       throw new NativeRequestError(response.status, typeof code === 'string' && /^[A-Z_]{1,64}$/.test(code) ? code : 'REQUEST_FAILED');
     }
     return value;
+  }
+  private async request(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<unknown> {
+    return this.decode(await this.perform(method, path, body, signal));
   }
 
   async access(signal?: AbortSignal): Promise<NativeAccess> {
@@ -89,7 +142,17 @@ export class NativeApi {
     const value = object(await this.request('GET', '/settings?scope=' + scope, undefined, signal));
     const configuration = object(value.configuration);
     if (!Array.isArray(configuration.systems) || !Array.isArray(configuration.sessions)) throw new NativeRequestError(0, 'INVALID_REPLY');
-    return {version: string(value.version), configuration: {systems: configuration.systems, sessions: configuration.sessions}};
+    const systems = configuration.systems.map(system), sessions = configuration.sessions.map(session);
+    const ids = new Set(systems.map(row => row.id));
+    if (ids.size !== systems.length || new Set(sessions.map(row => row.id)).size !== sessions.length || sessions.some(row => !ids.has(row.system))) {
+      throw new NativeRequestError(0, 'INVALID_REPLY');
+    }
+    return {version: string(value.version), configuration: {systems, sessions}};
+  }
+  /** Replace the exact scope/version shown to the editor. A conflict is returned without retrying a write. */
+  async replaceSettings(scope: NativeScope, settings: NativeSettings, signal?: AbortSignal): Promise<string> {
+    const value = object(await this.request('PUT', '/settings?scope=' + scope, settings, signal));
+    return string(value.version);
   }
   async open(session: string, scope: NativeScope, signal?: AbortSignal): Promise<string> {
     const value = object(await this.request('POST', '/terminals', {session, selection: {scope}}, signal));
@@ -98,10 +161,17 @@ export class NativeApi {
   async snapshot(connection: string, signal?: AbortSignal): Promise<JsonObject> {
     return object(await this.request('GET', '/terminals/' + handle(connection), undefined, signal));
   }
+  async poll(connection: string, etag?: string, signal?: AbortSignal): Promise<{etag: string | undefined; snapshot: JsonObject | null}> {
+    const response = await this.perform('GET', '/terminals/' + handle(connection), undefined, signal, {headers: etag ? {'If-None-Match': etag} : {}});
+    if (response.status === 304) return {etag, snapshot: null};
+    const next = response.headers.get('ETag');
+    if (next !== null && next.length > 256) throw new NativeRequestError(0, 'INVALID_REPLY');
+    return {etag: next ?? undefined, snapshot: object(await this.decode(response))};
+  }
   async input(connection: string, version: string, action: NativeAction, signal?: AbortSignal): Promise<JsonObject> {
     return object(await this.request('POST', '/terminals/' + handle(connection) + '/input', {version, action}, signal));
   }
-  async close(connection: string, signal?: AbortSignal): Promise<void> {
-    await this.request('DELETE', '/terminals/' + handle(connection), undefined, signal);
+  async close(connection: string, signal?: AbortSignal, keepalive = false): Promise<void> {
+    await this.decode(await this.perform('DELETE', '/terminals/' + handle(connection), undefined, signal, {keepalive}));
   }
 }

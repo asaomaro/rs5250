@@ -15,6 +15,41 @@ use crate::{
 fn record(body: &[u8]) -> Vec<u8> {
     gds::build_record(2, body, RecordOptions::default()).unwrap()
 }
+
+/// A frontend receives format flags from the same owner as the native key/field validation.
+#[test]
+fn local_editor_metadata_preserves_native_home_ca_and_field_runtime() {
+    let mut display = state(0x4000, 0);
+    display.frame.controls.home = 2;
+    display.frame.controls.cursor_move_input = true;
+    display.frame.controls.pf_keys = [0x80, 1, 4];
+    display.frame.fields[0].word_wrap = true;
+    display.frame.fields[0].either_active = true;
+    display.frame.fields[0].exit_ready = false;
+    let status = display.input_status();
+    assert_eq!(status.home, 2);
+    assert!(status.cursor_input_only);
+    assert_eq!(
+        status
+            .command_attention
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &active)| active.then_some(i + 1))
+            .collect::<Vec<_>>(),
+        [3, 9, 24]
+    );
+    let fields: Vec<_> = display.input_fields().collect();
+    assert_eq!(
+        fields,
+        [FieldInputInfo {
+            start: 2,
+            length: 4,
+            word_wrap: true,
+            either_active: true,
+            exit_ready: false
+        }]
+    );
+}
 /// Normal unlocked fields retain actual host bytes and READ context without public test setters.
 fn state(ffw: u16, pending: u8) -> DisplayState {
     let mut s = DisplayState::new(

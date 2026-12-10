@@ -236,7 +236,9 @@ const emit = defineEmits<{
    * （`eitherDbcsOn` 関数と同じ判定）。空にした欄でもコアが正しい状態を復元できるように渡す
    * （`20260927-either-field-so`）
    */
-  (e: "edit", fieldIndex: number, value: string, eitherMeta?: { eitherDbcsOn?: boolean; wire?: string }): void;
+  (e: "edit", fieldIndex: number, value: string, eitherMeta?: { eitherDbcsOn?: boolean; wire?: string; typed?: boolean }): void;
+  /** 元の欄終了の整形前後を通知し、native確定側で二重整形を防ぐ。 */
+  (e: "field-completion", index: number, before: string, after: string, offset: number, key: "exit" | "plus" | "minus"): void;
   (e: "cursor", row: number, col: number): void;
   (e: "gui-select", fieldId: number, choiceIndex: number, selected: boolean): void;
   (e: "gui-submit", fieldId: number): void;
@@ -2850,7 +2852,7 @@ function sync(inputEl: HTMLInputElement, f: Field): void {
   insertMode.value = edit.insertMode;
   // **値が変わったか、字を置いたときに編集を発火**（カーソル移動だけでは MDT にしない・バグ1。字を置けば同じ値でも MDT＝`mdtKeyed`）
   const placed = takeMdtKeyed(); // 先に下ろす（値が変わった回でも印を次の同期へ持ち越さない）
-  if (trimmed !== baselineValue(f) || placed) emit("edit", f.index, trimmed);
+  if (trimmed !== baselineValue(f) || placed) emit("edit", f.index, trimmed, { typed: placed });
   // 欄内のキャレット移動・入力で論理カーソルも追従させる（AID 送信位置・オーバーレイ整合）。
   // 末尾（cursor===visLen）は欄の右端境界を指し、reconcileFocus がそれを「欄の末尾」として欄内に留める。
   const pos = posOfOffset(f, Math.min(edit.cursor, visLen(f)), props.snapshot.cols, props.snapshot.rows);
@@ -2997,6 +2999,7 @@ function fieldExitKey(): void {
     return;
   }
   if (rejectExit(t)) return;
+  const beforeCompletion = editValue(edit).replace(/ +$/, "");
   const base = exitedBase(t.f, edit); // 満杯まで打った直後なら最終桁は消さない（ACS `fieldExited`）
   // 満杯まで打った直後（`fieldExited`）は ACS が `eraseToEOF` を通らない＝MDT も立てない。それ以外は消す（消えるものが無くても）ので MDT
   const erases = fieldExitedIndex !== t.f.index;
@@ -3005,6 +3008,7 @@ function fieldExitKey(): void {
   edit = isDbcsEdit(t.f) ? eraseToEndDbcs(t.f, edit) : fieldExit(base, t.f);
   if (erases) fillFollowingSegments(t.f, " "); // 継続欄は続く区間も消える（ACS `eraseToEOF_Work`）。右寄せはカーソルの区間だけ（上の `fieldExit`）
   sync(t.el, t.f); // 値が変わるか、消す操作をしたら emit("edit") が出る＝MDT が立つ
+  if (!isDbcsEdit(t.f)) emit("field-completion", t.f.index, beforeCompletion, editValue(edit).replace(/ +$/, ""), base.cursor, "exit");
   // AUTO_ENTER 欄は**次欄へ移らず Enter を送る**（原典は Field Exit / Field± / Dup の
   // すべてで同じ形。GNU tn5250 `display.c:1637`）。FER 欄でも Field Exit なら出られるので、
   // ここは advanceIfFull と違って FER を見ない。
@@ -3043,6 +3047,7 @@ function fieldSignKey(negative: boolean): void {
     emit("notice", MSG_FIELD_MINUS_INVALID);
     return;
   }
+  const beforeCompletion = editValue(edit).replace(/ +$/, "");
   const base = exitedBase(t.f, edit); // Field Exit と同じく、満杯まで打った直後なら最終桁は消さない
   const erases = fieldExitedIndex !== t.f.index; // Field Exit と同じ（`fieldExited` のときは `eraseToEOF` を通らない）
   mdtKeyed = erases;
@@ -3050,6 +3055,7 @@ function fieldSignKey(negative: boolean): void {
   edit = isDbcsEdit(t.f) ? eraseToEndDbcs(t.f, edit) : fieldSign(base, { ...t.f, numericOnly }, negative);
   if (erases) fillFollowingSegments(t.f, " "); // 継続欄は続く区間も消える（Field+。Field− は継続欄では上で拒否する）
   sync(t.el, t.f);
+  if (!isDbcsEdit(t.f)) emit("field-completion", t.f.index, beforeCompletion, editValue(edit).replace(/ +$/, ""), base.cursor, negative ? "minus" : "plus");
   if (t.f.autoEnter) {
     emit("aid", "Enter");
     return;

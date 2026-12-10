@@ -42,7 +42,7 @@ export const SKIN_META: readonly SkinMeta[] = [
   { id: "apple", name: "Apple", tag: "macOS", swatch: "#007aff", group: "web" },
 ];
 
-const SKIN_KEY = "as400.skin";
+const SKIN_KEY = "rs5250.skin";
 const SKIN_IDS = SKIN_META.map((s) => s.id) as string[];
 
 const skin = ref<Skin>("t5250");

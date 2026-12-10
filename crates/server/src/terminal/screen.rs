@@ -2,6 +2,7 @@
 
 use serde::Serialize;
 use ts5250_tn5250::{
+    datastream::input::FieldInputInfo,
     screen::{
         error::ScreenError,
         field::{ContinuedSegment, DbcsType, FieldSpec, Progression, SelfCheck, Shift},
@@ -18,6 +19,7 @@ use ts5250_tn5250::{
 #[derive(Serialize)]
 pub(super) struct View {
     version: String,
+    ccsid: u32,
     rows: usize,
     cols: usize,
     cells: Vec<Cell>,
@@ -30,6 +32,9 @@ pub(super) struct View {
     scrollbar_glyphs: Vec<(usize, &'static str, &'static str)>,
     cursor: Option<usize>,
     caret_position: usize,
+    home: usize,
+    cursor_input_only: bool,
+    command_attention: Vec<usize>,
     input_masked: bool,
     locked: bool,
     insert: bool,
@@ -52,6 +57,9 @@ struct FieldMetadata {
     bypass: bool,
     hidden: bool,
     modified: bool,
+    word_wrap: bool,
+    either_active: bool,
+    exit_ready: bool,
     dup_enabled: bool,
     auto_enter: bool,
     field_exit_required: bool,
@@ -68,8 +76,8 @@ struct FieldMetadata {
     self_check: Option<&'static str>,
 }
 
-impl From<&FieldSpec> for FieldMetadata {
-    fn from(field: &FieldSpec) -> Self {
+impl FieldMetadata {
+    fn new(field: &FieldSpec, input: &FieldInputInfo) -> Self {
         let flags = field.ffw;
         Self {
             start: field.start,
@@ -88,6 +96,9 @@ impl From<&FieldSpec> for FieldMetadata {
             bypass: flags.bypass(),
             hidden: field.attribute.non_display(),
             modified: flags.modified(),
+            word_wrap: input.word_wrap,
+            either_active: input.either_active,
+            exit_ready: input.exit_ready,
             dup_enabled: flags.dup_enabled(),
             auto_enter: flags.auto_enter(),
             field_exit_required: flags.field_exit_required(),
@@ -234,7 +245,21 @@ impl View {
         let geometry = screen.geometry();
         let cells = screen.cells().iter().map(Cell::from).collect();
         let cell_kinds = screen.cells().iter().map(cell_kind).collect();
-        let fields = screen.fields().iter().map(FieldMetadata::from).collect();
+        if screen.fields().len() != display.input_fields.len()
+            || screen
+                .fields()
+                .iter()
+                .zip(display.input_fields.iter())
+                .any(|(field, input)| field.start != input.start || field.len != input.length)
+        {
+            return Err(ScreenError::InvalidModel);
+        }
+        let fields = screen
+            .fields()
+            .iter()
+            .zip(display.input_fields.iter())
+            .map(|(field, input)| FieldMetadata::new(field, input))
+            .collect();
         let grid = screen
             .grid_edges()
             .map(|edge| {
@@ -317,6 +342,7 @@ impl View {
         let status = display.status;
         Ok(Self {
             version,
+            ccsid: display.ccsid,
             rows: geometry.rows(),
             cols: geometry.cols(),
             cells,
@@ -329,6 +355,14 @@ impl View {
             scrollbar_glyphs,
             cursor: status.cursor_visible.then_some(status.cursor),
             caret_position: status.cursor,
+            home: status.home,
+            cursor_input_only: status.cursor_input_only,
+            command_attention: status
+                .command_attention
+                .iter()
+                .enumerate()
+                .filter_map(|(i, &active)| active.then_some(i + 1))
+                .collect(),
             input_masked: display.screen.is_hidden_at(status.cursor).unwrap_or(true),
             locked: status.locked,
             insert: status.insert,
@@ -366,13 +400,26 @@ mod vue_metadata_tests {
         }
     }
 
+    fn input() -> FieldInputInfo {
+        FieldInputInfo {
+            start: 3,
+            length: 2,
+            word_wrap: true,
+            either_active: true,
+            exit_ready: false,
+        }
+    }
+
     #[test]
     fn field_metadata_is_layout_and_restrictions_without_a_value_channel() {
-        let value = serde_json::to_value(FieldMetadata::from(&field())).unwrap();
+        let value = serde_json::to_value(FieldMetadata::new(&field(), &input())).unwrap();
         assert_eq!(value["start"], 3);
         assert_eq!(value["length"], 2);
         assert_eq!(value["character_mode"], "signed_numeric");
         assert_eq!(value["hidden"], true);
+        assert_eq!(value["word_wrap"], true);
+        assert_eq!(value["either_active"], true);
+        assert_eq!(value["exit_ready"], false);
         assert_eq!(value["dup_enabled"], true);
         assert_eq!(value["mandatory_enter"], true);
         assert_eq!(value["field_exit_required"], false);
@@ -423,9 +470,9 @@ mod vue_metadata_tests {
     fn progression_none_is_distinct_from_sequential() {
         let mut f = field();
         f.progress = Progression::None;
-        let none = serde_json::to_value(FieldMetadata::from(&f)).unwrap();
+        let none = serde_json::to_value(FieldMetadata::new(&f, &input())).unwrap();
         f.progress = Progression::Sequential;
-        let sequential = serde_json::to_value(FieldMetadata::from(&f)).unwrap();
+        let sequential = serde_json::to_value(FieldMetadata::new(&f, &input())).unwrap();
         assert_eq!(none["progression"], serde_json::Value::Null);
         assert_eq!(sequential["progression"], serde_json::Value::Null);
         assert_eq!(none["sequential_progression"], false);

@@ -194,6 +194,10 @@ pub(super) mod sysreq;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct InputStatus {
     pub cursor: usize,
+    pub home: usize,
+    pub cursor_input_only: bool,
+    /// SOH declares command-attention semantics independently of the field's mandatory-entry bit.
+    pub command_attention: [bool; 24],
     pub cursor_visible: bool,
     pub locked: bool,
     pub insert: bool,
@@ -205,6 +209,14 @@ impl InputStatus {
     pub(super) fn from_frame(frame: &Frame, sysreq: bool) -> Self {
         Self {
             cursor: frame.controls.cursor,
+            home: frame.controls.home,
+            cursor_input_only: frame.controls.cursor_move_input,
+            command_attention: std::array::from_fn(|index| {
+                // AidKey's closed vocabulary stores F1..F24 immediately after Enter.
+                AidKey::ALL[index + 1]
+                    .code()
+                    .is_some_and(|code| super::reply::soh_pf(code, frame.controls.pf_keys))
+            }),
             cursor_visible: frame
                 .controls
                 .highlight_focus
@@ -214,6 +226,38 @@ impl InputStatus {
             awaiting_help: frame.controls.error_help,
             sysreq,
         }
+    }
+}
+
+/// Format and completion metadata needed by a local draft editor, without field contents or host bytes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FieldInputInfo {
+    pub start: usize,
+    pub length: usize,
+    pub word_wrap: bool,
+    pub either_active: bool,
+    pub exit_ready: bool,
+}
+
+impl super::DisplayState {
+    /// The local editor needs the actual session code page, independently of a mutable saved configuration.
+    pub const fn input_ccsid(&self) -> u32 {
+        self.config.ccsid
+    }
+
+    /// Borrow the same active declarations used by screen projection; the session pairs them with that publication.
+    pub fn input_fields(&self) -> impl Iterator<Item = FieldInputInfo> + '_ {
+        self.frame
+            .fields
+            .iter()
+            .filter(|field| field.spec.start + field.spec.len <= self.frame.cells.len())
+            .map(|field| FieldInputInfo {
+                start: field.spec.start,
+                length: field.spec.len,
+                word_wrap: field.word_wrap,
+                either_active: field.either_active,
+                exit_ready: field.exit_ready,
+            })
     }
 }
 

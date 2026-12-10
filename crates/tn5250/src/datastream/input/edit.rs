@@ -460,6 +460,30 @@ pub(super) fn put_prepared(
     }
     Ok(())
 }
+/// Write a canonical DBCS Shift-Out (0x0E) or Shift-In (0x0F) cell without exposing raw host bytes.
+pub(super) fn put_shift(
+    buffer: &mut Buffer,
+    position: usize,
+    shift_out: bool,
+    ledger: &mut Ledger,
+) -> Result<(), DisplayError> {
+    use super::super::frame::{DbcsRole, Translated};
+    let end = position.checked_add(1).ok_or(DisplayError::InvalidFrame)?;
+    let range = buffer.range(position, end)?;
+    ledger.screen.charge(R::Work, 1)?;
+    let cell = &mut buffer.cells[range.start];
+    let mut next = null_cell(*cell);
+    next.host = if shift_out { 14 } else { 15 };
+    next.dbcs = if shift_out {
+        DbcsRole::ShiftOut
+    } else {
+        DbcsRole::ShiftIn
+    };
+    next.translated = Translated::Scalar(' ');
+    next.scrollbar = None;
+    *cell = next;
+    Ok(())
+}
 /// Preflight every final write/attribute pass before changing even one original cell or runtime flag.
 fn commit_buffer(
     frame: &mut Frame,

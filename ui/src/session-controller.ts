@@ -1,9 +1,17 @@
-import type { SpoolReportMsg, WsKeyField, WsOpen, WsServerMessage } from "@ts5250/server";
+import type { SpoolReportMsg, WsKeyField, WsOpen, WsServerMessage, WsClientMessage } from "@ts5250/server";
+import { nativeDraft } from "./native/draft.js";
+import { closeNativeAcquisitions, retireNativeSession } from "./native/vue-session.js";
+import { NativeRequestError, type NativeAction } from "./native/api.js";
 import { viewSettings } from "./stores/viewSettings.js";
 import type { AidKey } from "@ts5250/tn5250";
 import { WsClient, wsUrl } from "./ws-client.js";
 import {
   MSG_CONNECTION_LOST,
+  MSG_NATIVE_UNAVAILABLE,
+  MSG_NATIVE_DISPLAY_CHANGED,
+  MSG_NATIVE_RESULT_UNKNOWN,
+  MSG_NATIVE_INPUT_REJECTED,
+  MSG_NATIVE_INPUT_IGNORED,
   MSG_NO_RESPONSE,
   MSG_NOT_CONNECTED,
   MSG_PC_COMMAND_DENIED,
@@ -104,10 +112,108 @@ const ACTIVITY_THROTTLE_MS = 15_000;
 export function noteActivity(sessionId: string): void {
   const s = sessionsStore.get(sessionId);
   if (!s) return;
+  if (s.client.kind === "native") return;
   const t = Date.now();
   if (s.activitySentAt !== undefined && t - s.activitySentAt < ACTIVITY_THROTTLE_MS) return;
   s.activitySentAt = t;
   s.client.send({ type: "activity" });
+}
+
+/** Unconnected service controls are explicit; they never become compatibility requests to Rust. */
+function legacyServiceControl(sessionId: string, message: WsClientMessage): void {
+  const state = sessionsStore.get(sessionId);
+  if (!state) return;
+  if (state.client.kind === "native") { state.notice = MSG_NATIVE_UNAVAILABLE; return; }
+  state.client.send(message);
+}
+
+const pendingGuiActivate = new Map<string, {fieldId: number; choiceIndex: number}>();
+
+/** Shared native single-action sender preserving version, busy and no-retry semantics. */
+async function sendNativeAction(state: SessionState, action: NativeAction, busy: boolean): Promise<'accepted' | 'rejected' | 'ignored' | 'stale' | 'interrupted' | undefined> {
+  const client = state.client, version = client.kind === "native" ? (client.version ?? state.nativeView?.version) : undefined;
+  if (client.kind !== "native" || !version) return undefined;
+  if (busy) setBusy(state.sessionId, true);
+  try {
+    const outcome = await client.input(version, action);
+    const live = sessionsStore.get(state.sessionId);
+    if (live?.client !== client) return undefined;
+    if (outcome === "stale") live.notice = MSG_NATIVE_DISPLAY_CHANGED;
+    else if (outcome === "rejected") live.notice = MSG_NATIVE_INPUT_REJECTED;
+    else if (outcome === "ignored") live.notice = MSG_NATIVE_INPUT_IGNORED;
+    else if (outcome === "interrupted") live.notice = MSG_NATIVE_RESULT_UNKNOWN;
+    return outcome;
+  } catch (error) {
+    const live = sessionsStore.get(state.sessionId);
+    if (live?.client === client) live.notice = error instanceof NativeRequestError && error.code === "STALE_DISPLAY" ? MSG_NATIVE_DISPLAY_CHANGED
+      : error instanceof NativeRequestError && error.code === "INVALID_STATE" ? MSG_NATIVE_INPUT_IGNORED : MSG_NATIVE_RESULT_UNKNOWN;
+    return undefined;
+  } finally {
+    if (busy && sessionsStore.get(state.sessionId)?.client === client) setBusy(state.sessionId, false);
+  }
+}
+
+/** Send native Reset to clear host error_mode, insert mode, or an open SysReq overlay. */
+export function sendNativeReset(sessionId: string): void {
+  const state = sessionsStore.get(sessionId);
+  if (!state || state.client.kind !== "native") return;
+  void sendNativeAction(state, {type: "key", key: "reset"}, false);
+}
+
+/** Send native AcknowledgeMessage to release a held message continuation. */
+export function sendNativeAcknowledge(sessionId: string): void {
+  const state = sessionsStore.get(sessionId);
+  if (!state || state.client.kind !== "native") return;
+  void sendNativeAction(state, {type: "acknowledge"}, false);
+}
+
+/** Open the native SysReq line overlay on the server. */
+export function sendNativeSysReqOpen(sessionId: string): void {
+  const state = sessionsStore.get(sessionId);
+  if (!state || state.client.kind !== "native") return;
+  if (state.nativeView?.sysreq) return;
+  void sendNativeAction(state, {type: "aid", key: "SysReq"}, false);
+}
+
+/** Submit optional SysReq text through the native SysReq overlay, then send Enter. */
+async function sendNativeSysReqSubmit(state: SessionState, text: string): Promise<void> {
+  const client = state.client;
+  if (client.kind !== "native") return;
+  setBusy(state.sessionId, true);
+  try {
+    if (!state.nativeView?.sysreq) {
+      const opened = await sendNativeAction(state, {type: "aid", key: "SysReq"}, false);
+      if (opened !== "accepted" || sessionsStore.get(state.sessionId)?.client !== client) return;
+    }
+    const chars = [...text];
+    for (let i = 0; i < chars.length; i += 64) {
+      const chunk = chars.slice(i, i + 64).join("");
+      const typed = await sendNativeAction(state, {type: "text", text: chunk}, false);
+      if (typed !== "accepted" || sessionsStore.get(state.sessionId)?.client !== client) return;
+    }
+    await sendNativeAction(state, {type: "aid", key: "Enter"}, false);
+  } finally {
+    if (sessionsStore.get(state.sessionId)?.client === client) setBusy(state.sessionId, false);
+  }
+}
+
+/** The existing local editor supplies one draft; request completion never replays input. */
+async function sendNativeKey(state: SessionState, key: AidKey, cursor: {row: number; col: number}, carryFields: boolean, sysReqText?: string): Promise<void> {
+  const client = state.client, view = state.nativeView;
+  if (client.kind !== "native" || !view) return;
+  if (sysReqText !== undefined) {
+    await sendNativeSysReqSubmit(state, sysReqText);
+    return;
+  }
+  if (view.sysreq) {
+    if (key === "SysReq") { await sendNativeAction(state, {type: "aid", key: "Enter"}, false); return; }
+    state.notice = MSG_NATIVE_UNAVAILABLE;
+    return;
+  }
+  let action: ReturnType<typeof nativeDraft>;
+  try { action = nativeDraft(state, key, cursor, carryFields); }
+  catch { state.notice = MSG_NATIVE_UNAVAILABLE; return; }
+  await sendNativeAction(state, action, !isFlagKey(key));
 }
 
 /** 通信中フラグを設定。busy 中は入力プロテクト、0.5 秒超でローディング表示 */
@@ -1148,11 +1254,11 @@ export function breakReservation(sessionId: string): void {
   // **繋がっていなければ送らない。** 死んだ口へ投げても捨てられるだけで、
   // 覆いが外れたように見えて実際は外れていない、という食い違いになる
   if (!s || refuseIfDisconnected(s)) return;
-  s.client.send({ type: "reserve-break" });
+  legacyServiceControl(sessionId, { type: "reserve-break" });
 }
 
 export function setPrinterOutput(sessionId: string, enabled: boolean): void {
-  sessionsStore.get(sessionId)?.client.send({ type: "printer-output", enabled });
+  legacyServiceControl(sessionId, { type: "printer-output", enabled });
 }
 
 /**
@@ -1160,10 +1266,10 @@ export function setPrinterOutput(sessionId: string, enabled: boolean): void {
  * `20260921-printer-hold-response`）。結果は `printer-output-result` で届く
  */
 export function retryPrinterOutput(sessionId: string): void {
-  sessionsStore.get(sessionId)?.client.send({ type: "printer-output-retry" });
+  legacyServiceControl(sessionId, { type: "printer-output-retry" });
 }
 export function cancelPrinterOutput(sessionId: string): void {
-  sessionsStore.get(sessionId)?.client.send({ type: "printer-output-cancel" });
+  legacyServiceControl(sessionId, { type: "printer-output-cancel" });
 }
 
 /**
@@ -1174,7 +1280,7 @@ export function cancelPrinterOutput(sessionId: string): void {
  * 数秒かかる失敗の間だけ画面が固まる。
  */
 export function startPrinter(sessionId: string): void {
-  sessionsStore.get(sessionId)?.client.send({ type: "printer-start", sessionId });
+  legacyServiceControl(sessionId, { type: "printer-start", sessionId });
 }
 
 /**
@@ -1182,7 +1288,7 @@ export function startPrinter(sessionId: string): void {
  * 停止は「いま消費しない」であって「取りこぼす」ではない（スプールはホストの OUTQ に残る）。
  */
 export function stopPrinter(sessionId: string): void {
-  sessionsStore.get(sessionId)?.client.send({ type: "printer-stop", sessionId });
+  legacyServiceControl(sessionId, { type: "printer-stop", sessionId });
 }
 
 /**
@@ -1308,6 +1414,7 @@ export function sendKey(
   // push した窓では、**サーバーは書けるのに欄が届かない**。広い側に倒しているのは
   // 「打ちかけの値を無駄に流さない」を優先したため（`20260920-restore-screen-parity` review ラウンド 3）。
   const carryFields = !isFlagKey(key) || !inputInhibited(s);
+  if (s.client.kind === "native") { void sendNativeKey(s, key, cursor ?? s.cursor, carryFields, sysReqText); return; }
   const fields = carryFields
     ? [...s.edits.entries()].map(([field, value]) => ({
         field,
@@ -1355,6 +1462,7 @@ export function sendKeyWithFields(
   if (!s || s.busy) return;
   if (refuseIfDisconnected(s)) return;
   delete s.notice;
+  if (s.client.kind === "native") { s.notice = MSG_NATIVE_UNAVAILABLE; return; }
   s.client.send({
     type: "key",
     key,
@@ -1383,7 +1491,17 @@ export function selectGuiChoice(
   if (refuseIfDisconnected(s)) return;
   if (blocksManualInput(sessionId)) return; // 再生中の手入力は通さない
   noteUnrecordable(sessionId);
-  s.client.send({ type: "gui-select", fieldId, choiceIndex, selected });
+  if (s.client.kind === "native") {
+    const field = s.snapshot?.gui?.selectionFields.find(f => f.id === fieldId);
+    if (field && (field.kind === "pushbutton" || field.kind === "menu")) {
+      // ScreenGrid emits gui-select immediately followed by gui-submit; collapse into one native activate.
+      pendingGuiActivate.set(sessionId, {fieldId, choiceIndex});
+      return;
+    }
+    void sendNativeAction(s, {type: "choose", field: fieldId, choice: choiceIndex, operation: selected ? "select" : "deselect"}, false);
+    return;
+  }
+  legacyServiceControl(sessionId, { type: "gui-select", fieldId, choiceIndex, selected });
 }
 
 /**
@@ -1402,6 +1520,15 @@ export function submitGuiSelection(
   if (refuseIfDisconnected(s)) return;
   if (blocksManualInput(sessionId)) return; // 再生中の手入力は通さない
   noteUnrecordable(sessionId);
+  if (s.client.kind === "native") {
+    const pending = pendingGuiActivate.get(sessionId);
+    pendingGuiActivate.delete(sessionId);
+    const choiceIndex = pending && pending.fieldId === fieldId
+      ? pending.choiceIndex
+      : (s.nativeView?.selections[fieldId]?.choices.findIndex(c => c.focused || c.selected) ?? 0);
+    void sendNativeAction(s, {type: "choose", field: fieldId, choice: Math.max(0, choiceIndex), operation: "activate"}, true);
+    return;
+  }
   s.client.send({ type: "gui-submit", fieldId, ...(cursor ? { cursor } : {}) });
   setBusy(sessionId, true);
 }
@@ -1418,8 +1545,9 @@ export function closeSession(sessionId: string): void {
     clearTimeout(timer);
     loadingTimers.delete(sessionId);
   }
-  s.client.send({ type: "close" });
-  s.client.close();
+  pendingGuiActivate.delete(sessionId);
+  if (s.client.kind === "native") { retireNativeSession(sessionId); return; }
+  else { s.client.send({ type: "close" }); s.client.close(); }
   sessionsStore.remove(sessionId);
   workspaceStore.closeSession(sessionId);
   // このセッションだけの表示設定も捨てる（`20260802-appearance-and-view-cascade`）。
@@ -1442,7 +1570,9 @@ export function closeSession(sessionId: string): void {
  */
 export function closeAllOnPageHide(ev: { persisted?: boolean } = {}): void {
   if (ev.persisted) return;
+  closeNativeAcquisitions();
   for (const s of sessionsStore.all) {
+    if (s.client.kind === "native") { void s.client.close(true).catch(() => {}); continue; }
     if (s.connected) {
       s.client.send({ type: "close" });
       s.client.close();

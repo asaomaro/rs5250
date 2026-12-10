@@ -4,7 +4,9 @@ import { sessionsStore } from "../stores/sessions.js";
 import { workspaceStore } from "../stores/workspace.js";
 import { watchesStore } from "../stores/watches.js";
 import { makePaneTabId } from "../paneLabels.js";
-import { openSession, openPrinterSession, openVtSession } from "../session-controller.js";
+import { openNativeSession } from "../native/vue-session.js";
+import { parseSettingsRef } from "../native/settings.js";
+import { MSG_NATIVE_UNAVAILABLE } from "./opMessages.js";
 
 /**
  * **保存済みセッション設定を開く唯一の経路**（`20260802-printer-report-history`）。
@@ -79,21 +81,7 @@ async function open(ref: string, force = false): Promise<void> {
   // 誤って「使用中」に見えるうえ、そもそも 1 装置 1 接続の制約が無い（research F5）。
   // 監視はサーバーのレジストリが所有するので、セッションとしては開かない
   if (s.sessionType === "dtaqwatch" || s.sessionType === "msgwatch") {
-    connecting.value = s.ref;
-    openError.value = "";
-    try {
-      // **同じ設定の待ち受けを二重に始めない。** データ待ち行列は消費するので、2 本掛かると
-      // 1 本ぶんのエントリを取り合って両方が欠ける（セッションで「開いていればタブへ戻す」のと同じ判断）。
-      // メッセージ側は消費しないが、**同じものが 2 度通知される**ので同じく 1 本にする
-      const already = watchesStore.watches.some((x) => x.ref === s.ref);
-      if (!already) await watchesStore.start(s.ref);
-      else await watchesStore.connect();
-      openWatchConsole(s.system); // 監視コンソールを開く（開いていればそこへ移動）
-    } catch (e) {
-      openError.value = e instanceof Error ? e.message : String(e);
-    } finally {
-      connecting.value = "";
-    }
+    openError.value = MSG_NATIVE_UNAVAILABLE;
     return;
   }
   const busyLabel = deviceNameInUse(s.deviceName);
@@ -106,22 +94,6 @@ async function open(ref: string, force = false): Promise<void> {
   connecting.value = s.ref;
   openError.value = "";
   try {
-    // **端末の種類を載せる**——サーバーはこれを見て 3270 の経路へ振り分ける。
-    // 5250 のときは付けない（既定なので、載せても意味が同じで読み手を惑わす）
-    const openMsg = {
-      type: "open" as const,
-      kind: s.sessionType,
-      session: s.ref,
-      ...(s.terminal === "3270" ? { terminal: "3270" as const, model: s.model3270 ?? 2 } : {}),
-      // **VT は大きさをここでは決めない。** ペインが載ってから測って `vt-resize` で伝える
-      // ——開く前にペインは存在しないので、測りようがない
-      ...(s.terminal === "vt"
-        ? {
-            terminal: "vt" as const,
-            ...(s.vtEncoding !== undefined ? { encoding: s.vtEncoding } : {})
-          }
-        : {})
-    };
     const sys = systemsStore.systems.find((x) => x.ref === s.system);
     const meta = {
       // **そのセッション自身のシステムから引く**（選択中システムではない）。
@@ -137,13 +109,8 @@ async function open(ref: string, force = false): Promise<void> {
       // あり、QSYSOPR には無関係な他ジョブのメッセージしか無かった
       ...(sys?.signonUser !== undefined ? { signonUser: sys.signonUser } : {})
     };
-    if (s.sessionType === "printer") {
-      await openPrinterSession(openMsg, s.name, meta, s.system, s.ref);
-    } else if (s.terminal === "vt") {
-      await openVtSession(openMsg, s.name, meta, s.system, s.ref);
-    } else {
-      await openSession(openMsg, s.name, meta, s.system, s.ref);
-    }
+    if (!parseSettingsRef(s.ref) || s.sessionType !== "display" || (s.terminal !== undefined && s.terminal !== "5250")) throw new Error(MSG_NATIVE_UNAVAILABLE);
+    await openNativeSession(s.ref, s.name, meta, s.system);
     workspaceStore.showLauncher = false;
   } catch (e) {
     openError.value = e instanceof Error ? e.message : String(e);

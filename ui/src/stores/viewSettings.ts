@@ -383,8 +383,8 @@ export function viewItem(key: string): ViewItemDef | undefined {
   return VIEW_ITEMS.find((i) => i.key === key);
 }
 
-// 単層の保存キー（旧二層の as400.view.defaults とは分ける＝新しい初期値をクリーンに適用）。
-const STORAGE_KEY = "as400.view.settings";
+// 新製品の表示設定だけを保存し、別製品のブラウザー保存値は読まない。
+const STORAGE_KEY = "rs5250.view.settings";
 const FALLBACK: ViewSettings = {
   sosi: "none", // 非表示
   kana: "auto", // ホストの表のまま
@@ -430,50 +430,6 @@ function persist(): void {
   } catch {
     /* localStorage 不可でも動作は継続 */
   }
-}
-
-/** 保存済みの旧値を現行の値へ読み替える。`rich` は「枠」の意匠そのままなので `box` に対応する
- *  （spec D8「旧値の移行」）。利用者から見た変化は無い。 */
-function migrate(v: ViewSettings): ViewSettings {
-  const out = { ...v };
-  // 旧 `kana: boolean`（2 値）を 3 値へ。**利用者から見た挙動は変えない**——
-  // 旧 false（英）は再解釈しない挙動だったので `auto`、旧 true（カナ）は `kana` に対応する
-  // （カナ系ホストでは resolveSbcsView が `host` に倒すので、こちらも従来どおり無変化）。
-  if (typeof (out.kana as unknown) === "boolean") {
-    out.kana = (out.kana as unknown as boolean) ? "kana" : "auto";
-  }
-  // 旧 `sosi: boolean`（2 値）を 3 値へ。**利用者から見た見え方は変えない**——
-  // 旧 true は #381 以降「淡色で出す」挙動なので `dim`、旧 false はそのまま `none`。
-  if (typeof (out.sosi as unknown) === "boolean") {
-    out.sosi = (out.sosi as unknown as boolean) ? "dim" : "none";
-  }
-  // 濃目を「桁の色そのまま」で作っていた頃の値。**読めない値は黙って薄目に倒れる**ので
-  // （`view.sosi === "strong"` に一致せず既定の `dim` になる）、濃目にしたつもりが
-  // 薄目のまま——という食い違いになる。保存値を現行の名前へ寄せて断ち切る。
-  if ((out.sosi as string) === "full") out.sosi = "strong";
-  if ((out.controls as string) === "rich") out.controls = "box";
-  if ((out.buttons as string) === "rich") out.buttons = "box";
-  // 廃止した `promptHint`（F4 の導線）。**保存値から落とす**——残しても読む側が
-  // 無くなっただけなので害は無いが、persist() が書き戻し続けて設定が古いまま残る
-  delete (out as unknown as { promptHint?: unknown }).promptHint;
-  // 旧 `windowView`（ウィンドウと背景が 1 項目だった頃）を 2 項目へ分解する
-  const legacy = (v as unknown as { windowView?: string }).windowView;
-  if (legacy) {
-    const map: Record<string, [WindowFrame, WindowBackdrop]> = {
-      none: ["none", "none"],
-      shadow: ["shadow", "none"],
-      smoke: ["none", "smoke"],
-      smokeShadow: ["shadow", "smoke"],
-      raised: ["raised", "none"],
-      outline: ["outline", "none"],
-    };
-    const m = map[legacy];
-    if (m) {
-      out.windowFrame = m[0];
-      out.windowBackdrop = m[1];
-    }
-  }
-  return out;
 }
 
 export const viewSettings = {
@@ -548,7 +504,7 @@ export function initViewSettings(): void {
     const raw = typeof localStorage !== "undefined" ? localStorage.getItem(STORAGE_KEY) : null;
     // 保存値が無ければ**既定へ戻す**（何もしないと前の状態が残る）。起動時は元から既定なので
     // 実挙動は変わらないが、「読み込み or 既定」を保証しておく方が再初期化に強い。
-    state.settings = raw ? migrate({ ...FALLBACK, ...(JSON.parse(raw) as Partial<ViewSettings>) }) : { ...FALLBACK };
+    state.settings = raw ? { ...FALLBACK, ...(JSON.parse(raw) as Partial<ViewSettings>) } : { ...FALLBACK };
   } catch {
     /* 壊れていれば既定のまま */
   }

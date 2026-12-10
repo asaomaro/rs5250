@@ -71,6 +71,9 @@ const error = ref("");
 const notice = ref("");
 
 /** サーバー設定に置くか。編集可能なときだけ選べる（既定は自分の設定） */
+// Native設定で保存できる項目だけを編集する。未結線の項目を成功扱いで捨てない。
+const nativeSettingsCapabilities = { systemDefaults: false, connectionOptions: false, watermark: false, trusted: false };
+
 const source = ref<"server" | "personal">("personal");
 /** チェック 1 つで表す（既定は自分の設定）。保存経路は従来どおり `source` を見る */
 const isServerSource = computed({
@@ -277,10 +280,10 @@ const WM_VAR_HINT = WATERMARK_VARS.map((v) => `{${v.key}}=${v.label}`).join(" / 
 const isServer = computed(() => {
   if (props.kind === "system") {
     const r = props.system?.ref;
-    return r ? r.startsWith("srv:") : source.value === "server";
+    return r ? r.startsWith("shared:") : source.value === "server";
   }
   const r = props.session?.ref ?? sesForm.system;
-  return r?.startsWith("srv:") ?? false;
+  return r?.startsWith("shared:") ?? false;
 });
 /**
  * この設定を編集できるか。**サーバー設定は編集権限があるときだけ**——
@@ -322,14 +325,14 @@ const sesCodePageId = computed<string>({
 
 /** printer 出力（信頼設定）を編集できるか。**サーバー設定のプリンターセッションかつ編集権限があるときだけ** */
 const canEditPrinter = computed(
-  () => props.kind === "session" && isServer.value && systemsStore.editable && sesForm.sessionType === "printer"
+  () => nativeSettingsCapabilities.trusted && props.kind === "session" && isServer.value && systemsStore.editable && sesForm.sessionType === "printer"
 );
 /**
  * 転送設定を編集できるか。**サーバー設定の待ち行列監視かつ編集権限があるときだけ**。
  * `canEditPrinter` と同じ形——**新しい認可条件を作らない**（散らすと食い違う）。
  */
 const canEditWebhook = computed(
-  () => props.kind === "session" && isServer.value && systemsStore.editable && sesForm.sessionType === "dtaqwatch"
+  () => nativeSettingsCapabilities.trusted && props.kind === "session" && isServer.value && systemsStore.editable && sesForm.sessionType === "dtaqwatch"
 );
 /** PC コマンドは 5250 画面の標識で届くので、**表示セッションだけ**が持つ */
 const canEditPcCommand = computed(
@@ -337,7 +340,7 @@ const canEditPcCommand = computed(
     // **セッションカードだけ。** `sesForm.sessionType` は初期値が `display` なので、
     // システムカードでも真になり **PC コマンド欄がシステムに出ていた**（利用者の報告）。
     // PC コマンドは 5250 画面の標識で届くもので、システム（接続先）の設定ではない
-    props.kind === "session" &&
+    nativeSettingsCapabilities.trusted && props.kind === "session" &&
     isServer.value &&
     systemsStore.editable &&
     sesForm.sessionType === "display"
@@ -540,7 +543,8 @@ async function save(): Promise<void> {
   notice.value = "";
   try {
     if (props.kind === "system") {
-      const form = { ...sysForm, name: sysForm.name!.trim(), host: sysForm.host!.trim() } as SystemForm;
+      const form: SystemForm = {name: sysForm.name!.trim(), host: sysForm.host!.trim(),
+        ...(sysForm.port === undefined ? {} : {port: sysForm.port}), tls: sysForm.tls === true};
       if (form.ifsPath?.trim()) form.ifsPath = form.ifsPath.trim();
       else delete form.ifsPath;
       if (!form.sqlInitial?.trim()) delete form.sqlInitial;
@@ -560,7 +564,11 @@ async function save(): Promise<void> {
         await systemsStore.updateSystem(props.system!.ref, form);
       }
     } else {
-      const form = { ...sesForm, name: sesForm.name!.trim() } as SessionConfigForm;
+      const form: SessionConfigForm = {name: sesForm.name!.trim(), system: sesForm.system!, sessionType: sesForm.sessionType!,
+        ...(sesForm.terminal === undefined ? {} : {terminal: sesForm.terminal}),
+        ...(sesForm.ccsid === undefined ? {} : {ccsid: sesForm.ccsid}),
+        ...(sesForm.katakanaVariant === undefined ? {} : {katakanaVariant: sesForm.katakanaVariant}),
+        ...(sesForm.deviceName === undefined ? {} : {deviceName: sesForm.deviceName})};
       if (form.sessionType !== "display" || form.terminal !== "5250") delete form.connectionHold;
       if (sesForm.sessionType !== "printer" && !(sesForm.sessionType === "display" && sesForm.terminal === "5250")) delete form.deviceNameRetry;
       // transformTo は printer 専用。空文字だとサーバーの min(1) で 400 になるので、
@@ -786,7 +794,7 @@ const infoRows = computed(() => {
     const o = props.system;
     if (!o) return rows;
     rows.push({ label: "名称", value: o.name });
-    rows.push({ label: "区分", value: o.ref.startsWith("srv:") ? "サーバー設定" : "自分の設定" });
+    rows.push({ label: "区分", value: o.ref.startsWith("shared:") ? "サーバー設定" : "自分の設定" });
     rows.push({ label: "ホスト", value: `${o.host}${o.port ? ":" + o.port : ""}` });
     if (o.tls) rows.push({ label: "TLS", value: "有効" });
     if (o.ccsid !== undefined) rows.push({ label: "既定 CCSID", value: String(o.ccsid) });
@@ -801,7 +809,7 @@ const infoRows = computed(() => {
   if (!o) return rows;
   const parent = systemsStore.systems.find((x) => x.ref === o.system);
   rows.push({ label: "名称", value: o.name });
-  rows.push({ label: "区分", value: o.ref.startsWith("srv:") ? "サーバー設定" : "自分の設定" });
+  rows.push({ label: "区分", value: o.ref.startsWith("shared:") ? "サーバー設定" : "自分の設定" });
   // 札（`typeLabel`）と同じ言い方にする。**別々に書くと必ず片方だけ直し忘れる**
   rows.push({ label: "種別", value: typeLabel.value });
   if (o.dtaqWatch) {
@@ -877,7 +885,7 @@ const infoRows = computed(() => {
       <div class="nm">
         <span v-if="kind === 'session'" class="ticon" :title="typeLabel" aria-hidden="true">{{ typeIcon }}</span>
         {{ kind === "system" ? system?.name : session?.name }}
-        <span v-if="kind === 'system' && system?.ref.startsWith('srv:')" class="chip">サーバー設定</span>
+        <span v-if="kind === 'system' && system?.ref.startsWith('shared:')" class="chip">サーバー設定</span>
         <span v-if="kind === 'session'" class="chip type">{{ typeLabel }}</span>
       </div>
       <div v-if="kind === 'system'" class="meta">
@@ -957,12 +965,14 @@ const infoRows = computed(() => {
           ><span class="cap">TLS</span><input v-model="sysForm.tls" type="checkbox" />
           <span class="hint">証明書を検証して接続</span></label
         >
+        <p class="hint">文字コードはセッション設定で指定します</p>
+        <template v-if="nativeSettingsCapabilities.systemDefaults">
         <!-- ACS の「ホスト・コード・ページ」一覧と同じ 1 本の選択肢（`20260922-katakana-selector-merge`）。
              930 の Katakana / Katakana Extended も、ここのエントリとして並ぶ（独立した項目には分けない） -->
         <label class="row">
           <span class="cap">既定 CCSID</span>
           <select v-model="sysCodePageId">
-            <option v-for="o in HOST_CODE_PAGE_OPTIONS" :key="o.id" :value="o.id">{{ o.label }}</option>
+            <option v-for="o in HOST_CODE_PAGE_OPTIONS" :key="o.id" :value="o.id" :disabled="o.katakanaVariant === 'katakana-ex'">{{ o.label }}</option>
           </select>
           <span class="hint">利用者の ACS の「ホスト・コード・ページ」の選択に合わせてください</span>
         </label>
@@ -1029,6 +1039,7 @@ const infoRows = computed(() => {
             <input v-model="sysForm.password" type="password" :placeholder="system?.autoSignon ? '変更しない' : ''" />
           </label>
         </template>
+        </template>
       </div>
 
       <div v-else class="fgrid">
@@ -1050,17 +1061,17 @@ const infoRows = computed(() => {
           <span class="cap">種類</span>
           <select v-model="sesForm.sessionType" :disabled="!creating">
             <option value="display">表示（画面）</option>
-            <option value="printer">プリンター</option>
-            <option value="dtaqwatch">待ち行列監視</option>
-            <option value="msgwatch">メッセージ待ち受け</option>
+            <option value="printer" disabled>プリンター（準備中）</option>
+            <option value="dtaqwatch" disabled>待ち行列監視（準備中）</option>
+            <option value="msgwatch" disabled>メッセージ待ち受け（準備中）</option>
           </select>
         </label>
         <label v-if="sesForm.sessionType === 'display'" class="row">
           <span class="cap">端末の種類</span>
           <select v-model="sesForm.terminal">
             <option value="5250">5250（IBM i）</option>
-            <option value="3270">3270（メインフレーム）</option>
-            <option value="vt">VT（文字モード）</option>
+            <option value="3270" disabled>3270（メインフレーム）（準備中）</option>
+            <option value="vt" disabled>VT（文字モード）（準備中）</option>
           </select>
         </label>
         <!--
@@ -1081,6 +1092,7 @@ const infoRows = computed(() => {
           </select>
         </label>
         <label class="row"><span class="cap">装置名</span><input v-model="sesForm.deviceName" /></label>
+        <template v-if="nativeSettingsCapabilities.connectionOptions">
         <label v-if="sesForm.sessionType === 'printer' || (sesForm.sessionType === 'display' && sesForm.terminal === '5250')" class="row">
           <span class="cap">装置名競合回避</span>
           <span class="tv"><input v-model="sesForm.deviceNameRetry" data-setting="deviceNameRetry" type="checkbox" /> 使用中なら番号を繰り上げて再試行</span>
@@ -1229,15 +1241,17 @@ const infoRows = computed(() => {
             <option :value="5">5（27x132）</option>
           </select>
         </label>
+        </template>
         <!-- システム設定と同じ、ACS の「ホスト・コード・ページ」一覧に倣った 1 本の選択肢
              （`20260922-katakana-selector-merge`）。930 の Katakana / Katakana Extended もここのエントリ -->
         <label class="row">
           <span class="cap">CCSID</span>
           <select v-model="sesCodePageId">
-            <option value="inherit">システムの既定</option>
-            <option v-for="o in HOST_CODE_PAGE_OPTIONS" :key="o.id" :value="o.id">{{ o.label }}</option>
+            <option value="inherit">既定（37）</option>
+            <option v-for="o in HOST_CODE_PAGE_OPTIONS" :key="o.id" :value="o.id" :disabled="o.katakanaVariant === 'katakana-ex'">{{ o.label }}</option>
           </select>
         </label>
+        <template v-if="nativeSettingsCapabilities.connectionOptions">
         <!--
           無操作で切るまでの時間。**「サーバー既定に従う」と「切らない」を別の選択肢にする**——
           既定は切らないが、運用者が --idle-timeout で有限に変えている場合があり、
@@ -1252,13 +1266,15 @@ const infoRows = computed(() => {
             <option v-for="m in idleMinuteOptions" :key="m" :value="m">{{ m }} 分</option>
           </select>
         </label>
+        </template>
+        <p class="hint">接続の詳細設定は準備中です</p>
       </div>
 
       <!--
         ウォーターマーク（表示セッションのみ）。文字を入れて初めて設定になるので、
         文字を先頭に置き、細かい見え方は文字があるときだけ出す。
       -->
-      <div v-if="kind === 'session' && sesForm.sessionType === 'display'" class="wmsec">
+      <div v-if="nativeSettingsCapabilities.watermark && kind === 'session' && sesForm.sessionType === 'display'" class="wmsec">
         <div class="wmlabel">ウォーターマーク（画面に重ねる透かし）</div>
         <div class="fgrid">
           <!-- 文字が設定の本体。長い説明を折り返さずに置くため 1 行を全幅で使う -->
@@ -1414,7 +1430,7 @@ const infoRows = computed(() => {
         <button class="btn" :disabled="busy" @click="save">保存</button>
         <button class="btn ghost" :disabled="busy" @click="cancel">取消</button>
         <button v-if="!creating" class="btn danger" :disabled="busy" @click="remove">削除</button>
-        <span v-if="kind === 'session'" class="rest">ホスト・ユーザー・パスワードはシステムが持つ</span>
+        <span v-if="kind === 'session'" class="rest">接続先はシステムで設定します</span>
       </div>
     </template>
   </div>

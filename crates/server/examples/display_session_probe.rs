@@ -597,9 +597,23 @@ mod tests {
         ];
         DisplayUpdate {
             version: None,
+            ccsid: 37,
+            input_fields: fields
+                .iter()
+                .map(|field| ts5250_tn5250::datastream::input::FieldInputInfo {
+                    start: field.start,
+                    length: field.len,
+                    word_wrap: false,
+                    either_active: false,
+                    exit_ready: false,
+                })
+                .collect(),
             screen: Screen::new(geometry, cells, fields, Default::default(), &limits).unwrap(),
             status: InputStatus {
                 cursor: 100,
+                home: 0,
+                cursor_input_only: false,
+                command_attention: [false; 24],
                 cursor_visible: true,
                 locked: false,
                 insert: false,
