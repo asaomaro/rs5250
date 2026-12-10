@@ -19,3 +19,7 @@
 
 - cross round1 [must]: サーバーの事前版不一致（HTTP 409 `STALE_DISPLAY`）で `NativeTerminalClient.input()` が生存中セッションを誤切断していた契約不整合を修正し、切断せず `'stale'` を返して次ポーリングで新画面へ追従するよう変更・回帰テスト追加 [conv:-]
 - cross round2 [must]: 実サーバーの端末エラー応答形式 `{"error": "STALE_DISPLAY"}` と `NativeApi.decode()`（`code` のみ参照）の不整合を修正し、`/^[A-Z_]{1,64}$/` に一致する `error` も受理・回帰テストを実形式へ更新 [conv:-]
+
+## ラウンド 1（独立最終レビュー）
+- 判定: pass（must 0 / should 0 / nit 0）
+- 所見: AC1〜AC5・AC-I1〜AC-I5 の実装・検証証拠・未検証の穴（Windows・OS IME・実機・外観ピクセル比較・他プロトコル/ホストサービス）が `test-result.md`・`README.md`・`ui/README.md` に誠実に記録され、通常配信先 `web/` の維持・進捗非加点・Node 非依存・旧形式非互換の規約に適合。D9（`c6e335e`）の `{"error": "STALE_DISPLAY"}` 受理と 409 非切断・非再送が実サーバー実装と整合することを確認。
