@@ -6,3 +6,10 @@
 - `PATH=/no-node-runtime <Bun> test ui/test/native-systems.test.ts ui/test/native-provenance.test.ts`: 6 pass / 920 expect
 - `cd ui && PATH=/no-node-runtime <Bun> typecheck.ts --noEmit -p tsconfig.json`: exit 0
 - T1 独立点検: round 1（must 2 / should 1）を修正、round 2 CHECK ok / FINDINGS 0。進捗台帳は未変更
+
+## T2: TN3270・VT の VersionedFrame 投影とクライアント/入力結線
+- `ui/src/native/frame.ts` を新設し、TN3270 `screenFor3270`（データセル側 `PROTECTED` 判定・ANSI 色・wrap フィールド・`HIDDEN` 秘匿）および VT `vtFrameForVue`（スタイル畳み込み・幅2 `HIDDEN` の桁幅維持）を実装
+- `ui/src/native/terminal-client.ts` に `connectDisplay()`・`frame` イベント・VT `input_version`/`version` 区別・400 `INVALID_INPUT` 非切断を追加。`vue-session.ts`・`openConfigured.ts`・`session-controller.ts`・`VtPane.vue` を結線し、3270 の送信前 `edits` スナップショットと VT の ASCII/制御文字検査を実装
+- `PATH=/no-node-runtime <Bun> test ui/test/native-frame.test.ts ui/test/native-terminal-client.test.ts ui/test/native-provenance.test.ts`: 12 pass / 947 expect
+- `cd ui && PATH=/no-node-runtime <Bun> typecheck.ts --noEmit -p tsconfig.json`: exit 0
+- T2 独立点検: round 1（must 4 / should 2 / nit 1）を全修正、round 2 CHECK ok / FINDINGS 0。進捗台帳は未変更

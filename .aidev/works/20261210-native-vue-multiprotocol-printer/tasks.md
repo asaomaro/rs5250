@@ -8,7 +8,7 @@
       対象: `ui/src/stores/systems.ts`, `ui/src/components/ConfigCard.vue`, `ui/test/native-systems.test.ts`, `ui/provenance.json`
       依存: なし
       AC: AC1, AC2
-- [ ] T2: TN3270・VT の `VersionedFrame` 投影（`ui/src/native/frame.ts`）とクライアント/入力結線（`api.ts`, `terminal-client.ts`, `vue-session.ts`, `openConfigured.ts`, `session-controller.ts`, `VtPane.vue`）を実装し、非表示セル秘匿・`input_version`/`version` 区別・409 非切断・閉鎖/ログアウト破棄を単体検証する。
+- [x] T2: TN3270・VT の `VersionedFrame` 投影（`ui/src/native/frame.ts`）とクライアント/入力結線（`api.ts`, `terminal-client.ts`, `vue-session.ts`, `openConfigured.ts`, `session-controller.ts`, `VtPane.vue`）を実装し、非表示セル秘匿・`input_version`/`version` 区別・409 非切断・閉鎖/ログアウト破棄を単体検証する。
       対象: `ui/src/native/{api.ts,frame.ts,terminal-client.ts,vue-session.ts}`, `ui/src/composables/openConfigured.ts`, `ui/src/session-controller.ts`, `ui/src/components/VtPane.vue`, `ui/test/{native-frame.test.ts,native-terminal-client.test.ts}`, `ui/provenance.json`
       依存: T1
       AC: AC1, AC2, AC3, AC-I1, AC-I2, AC-I3, AC-I4

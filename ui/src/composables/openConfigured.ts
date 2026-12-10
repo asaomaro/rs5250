@@ -109,7 +109,7 @@ async function open(ref: string, force = false): Promise<void> {
       // あり、QSYSOPR には無関係な他ジョブのメッセージしか無かった
       ...(sys?.signonUser !== undefined ? { signonUser: sys.signonUser } : {})
     };
-    if (!parseSettingsRef(s.ref) || s.sessionType !== "display" || (s.terminal !== undefined && s.terminal !== "5250")) throw new Error(MSG_NATIVE_UNAVAILABLE);
+    if (!parseSettingsRef(s.ref) || s.sessionType !== "display") throw new Error(MSG_NATIVE_UNAVAILABLE);
     await openNativeSession(s.ref, s.name, meta, s.system);
     workspaceStore.showLauncher = false;
   } catch (e) {

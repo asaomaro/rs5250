@@ -6,3 +6,12 @@
 - T1 round1 [must]: `ConfigCard.vue` の `sesForm.terminal` `<select>` に `:disabled="!creating"` を追加し、既存セッション編集時の `kind` 変更を UI 上で抑止 [conv:-]
 - T1 round1 [should]: `native-systems.test.ts` に TN3270・VT・5250 プリンターの正常な `updateSession`（既存 `display_options` 保持含む）と非既定オプション拒否の検証を追加 [conv:-]
 - T1 round2: CHECK ok / FINDINGS 0。3件の修正とテスト・provenance 整合を確認
+
+- T2 round1 [must]: `screenFor3270` の `PROTECTED` 判定をデータセル側ビットも検査するよう修正 [conv:-]
+- T2 round1 [must]: `screenFor3270` の `COLOR_3270` を Rust サーバー出力の ANSI インデックス順へ修正 [conv:-]
+- T2 round1 [must]: `screenFor3270` でバッファ末尾属性から `(1,1)` へ wrap するフィールドを欠落させないよう修正 [conv:-]
+- T2 round1 [must]: `sendNative3270Key` で送信前に `state.edits` と `snapshot.fields` をスナップショットし `carryFields` を引き継ぐよう修正 [conv:-]
+- T2 round1 [should]: `vtFrameForVue` で幅2の `HIDDEN` セルを `' '.repeat(width)` で桁幅維持するよう修正 [conv:-]
+- T2 round1 [should]: `sendNativeVtInput` の `control` 1バイト ASCII・制御文字除外検査と `terminal-client.ts` の 400 `INVALID_INPUT` 非切断を追加 [conv:-]
+- T2 round1 [nit]: `ui/provenance.json` の `VtPane.vue`・`openConfigured.ts`・`session-controller.ts` の `change` 説明文を更新 [conv:-]
+- T2 round2: CHECK ok / FINDINGS 0。7件の修正と回帰テスト・provenance 整合を確認

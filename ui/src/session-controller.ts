@@ -1,4 +1,4 @@
-import type { SpoolReportMsg, WsKeyField, WsOpen, WsServerMessage, WsClientMessage } from "@ts5250/server";
+import type { SpoolReportMsg, WsKeyField, WsOpen, WsServerMessage, WsClientMessage, WsVtInput } from "@ts5250/server";
 import { nativeDraft } from "./native/draft.js";
 import { closeNativeAcquisitions, retireNativeSession } from "./native/vue-session.js";
 import { NativeRequestError, type NativeAction } from "./native/api.js";
@@ -130,8 +130,9 @@ function legacyServiceControl(sessionId: string, message: WsClientMessage): void
 const pendingGuiActivate = new Map<string, {fieldId: number; choiceIndex: number}>();
 
 /** Shared native single-action sender preserving version, busy and no-retry semantics. */
-async function sendNativeAction(state: SessionState, action: NativeAction, busy: boolean): Promise<'accepted' | 'rejected' | 'ignored' | 'stale' | 'interrupted' | undefined> {
-  const client = state.client, version = client.kind === "native" ? (client.version ?? state.nativeView?.version) : undefined;
+async function sendNativeAction(state: SessionState, action: NativeAction, busy: boolean, explicitVersion?: string): Promise<'accepted' | 'rejected' | 'ignored' | 'stale' | 'interrupted' | undefined> {
+  const client = state.client;
+  const version = explicitVersion ?? (client.kind === "native" ? (client.version ?? state.nativeView?.version ?? state.nativeFrame?.version) : undefined);
   if (client.kind !== "native" || !version) return undefined;
   if (busy) setBusy(state.sessionId, true);
   try {
@@ -150,6 +151,79 @@ async function sendNativeAction(state: SessionState, action: NativeAction, busy:
     return undefined;
   } finally {
     if (busy && sessionsStore.get(state.sessionId)?.client === client) setBusy(state.sessionId, false);
+  }
+}
+
+const VT_KEY_MAP: Readonly<Record<string, string>> = {
+  Enter: "enter", Tab: "tab", Backspace: "backspace", Escape: "escape",
+  Delete: "delete", Insert: "insert", ArrowUp: "up", ArrowDown: "down",
+  ArrowLeft: "left", ArrowRight: "right", Home: "home", End: "end",
+  PageUp: "page_up", PageDown: "page_down",
+};
+
+/** Send VT text, paste, or key input using the native VT input_version contract. */
+export function sendNativeVtInput(sessionId: string, msg: Omit<WsVtInput, "type">): void {
+  const state = sessionsStore.get(sessionId);
+  if (!state || state.client.kind !== "native") return;
+  const version = state.client.inputVersion;
+  if (!version) return;
+  const modifiers = {shift: msg.shift === true, alt: msg.alt === true, control: msg.ctrl === true};
+  let action: NativeAction | undefined;
+  if (msg.paste !== undefined && msg.paste.length > 0) {
+    action = {type: "paste", text: msg.paste};
+  } else if (msg.key !== undefined) {
+    const mapped = VT_KEY_MAP[msg.key] ?? (/^F([1-9]|1\d|20)$/.test(msg.key) ? msg.key : undefined);
+    if (mapped) action = {type: "key", key: mapped, modifiers};
+  } else if (msg.text !== undefined && msg.text.length > 0) {
+    if (modifiers.control && msg.text.length === 1 && msg.text.charCodeAt(0) < 0x80) {
+      action = {type: "key", key: msg.text, modifiers};
+    } else if (!modifiers.control && !modifiers.alt && !/[\x00-\x1f\x7f-\x9f]/.test(msg.text)) {
+      action = {type: "text", text: msg.text};
+    }
+  }
+  if (!action) { state.notice = MSG_NATIVE_UNAVAILABLE; return; }
+  void sendNativeAction(state, action, false, version);
+}
+
+/** Send VT resize using the native display version (never input_version). */
+export function sendNativeVtResize(sessionId: string, rows: number, columns: number): void {
+  const state = sessionsStore.get(sessionId);
+  if (!state || state.client.kind !== "native") return;
+  const version = state.client.version;
+  if (!version) return;
+  void sendNativeAction(state, {type: "resize", rows, columns}, false, version);
+}
+
+/** Submit edited TN3270 fields and AID sequentially using the server's versioned Tn3270Action contract. */
+async function sendNative3270Key(state: SessionState, key: AidKey, cursor: {row: number; col: number}, carryFields: boolean): Promise<void> {
+  const client = state.client, snapshot = state.snapshot;
+  if (client.kind !== "native" || !snapshot) return;
+  const mappedAid = key === "Enter" || key === "Clear" || /^PA[1-3]$/.test(key) || /^F([1-9]|1\d|2[0-4])$/.test(key) ? key : undefined;
+  if (!mappedAid) { state.notice = MSG_NATIVE_UNAVAILABLE; return; }
+  // Snapshot pending edits before the first round-trip clears state.edits via updateScreen.
+  const pendingEdits = carryFields ? [...state.edits.entries()] : [];
+  const fields = snapshot.fields;
+  setBusy(state.sessionId, true);
+  try {
+    for (const [index, value] of pendingEdits) {
+      const field = fields.find(f => f.index === index);
+      if (!field || field.protected) continue;
+      const moved = await sendNativeAction(state, {type: "cursor", row: field.row - 1, column: field.col - 1}, false);
+      if (moved !== "accepted" || sessionsStore.get(state.sessionId)?.client !== client) return;
+      const erased = await sendNativeAction(state, {type: "key", key: "erase_eof"}, false);
+      if (erased !== "accepted" || sessionsStore.get(state.sessionId)?.client !== client) return;
+      const chars = [...value];
+      for (let i = 0; i < chars.length; i += 64) {
+        const chunk = chars.slice(i, i + 64).join("");
+        const typed = await sendNativeAction(state, {type: "text", text: chunk}, false);
+        if (typed !== "accepted" || sessionsStore.get(state.sessionId)?.client !== client) return;
+      }
+    }
+    const moved = await sendNativeAction(state, {type: "cursor", row: cursor.row - 1, column: cursor.col - 1}, false);
+    if (moved !== "accepted" || sessionsStore.get(state.sessionId)?.client !== client) return;
+    await sendNativeAction(state, {type: "aid", key: mappedAid}, false);
+  } finally {
+    if (sessionsStore.get(state.sessionId)?.client === client) setBusy(state.sessionId, false);
   }
 }
 
@@ -199,8 +273,14 @@ async function sendNativeSysReqSubmit(state: SessionState, text: string): Promis
 
 /** The existing local editor supplies one draft; request completion never replays input. */
 async function sendNativeKey(state: SessionState, key: AidKey, cursor: {row: number; col: number}, carryFields: boolean, sysReqText?: string): Promise<void> {
-  const client = state.client, view = state.nativeView;
-  if (client.kind !== "native" || !view) return;
+  const client = state.client;
+  if (client.kind !== "native") return;
+  if (state.meta?.terminal === "3270") {
+    await sendNative3270Key(state, key, cursor, carryFields);
+    return;
+  }
+  const view = state.nativeView;
+  if (!view) return;
   if (sysReqText !== undefined) {
     await sendNativeSysReqSubmit(state, sysReqText);
     return;

@@ -1,9 +1,15 @@
 /** One Vue tab owns one native handle. Requests never become old WebSocket frames. */
 import {NativeApi, NativeRequestError, type NativeAction, type NativeScope} from './api.js';
 import {nativeView, type NativeView} from './screen.js';
+import {nativeFrame, type NativeFrame} from './frame.js';
+
+export type NativeDisplayPayload =
+  | {protocol: 'tn5250'; view: NativeView}
+  | {protocol: 'tn3270' | 'vt'; frame: NativeFrame};
 
 export interface NativeTerminalEvents {
   view(view: NativeView, origin: 'host' | 'input'): void;
+  frame?(protocol: 'tn3270' | 'vt', frame: NativeFrame, origin: 'host' | 'input'): void;
   ended(reason: 'closed' | 'failed' | 'unavailable'): void;
 }
 
@@ -14,6 +20,8 @@ export class NativeTerminalClient {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private handle: string | undefined;
   private latest: NativeView | undefined;
+  private latestFrame: NativeFrame | undefined;
+  private protocol: 'tn5250' | 'tn3270' | 'vt' = 'tn5250';
   private etag: string | undefined;
   private epoch = 0;
   private phase: 'new' | 'connecting' | 'open' | 'closed' = 'new';
@@ -22,10 +30,18 @@ export class NativeTerminalClient {
   constructor(private readonly events: NativeTerminalEvents, private readonly api = new NativeApi()) {}
 
   get connection(): string | undefined { return this.handle; }
-  get version(): string | undefined { return this.latest?.version; }
+  get version(): string | undefined { return this.latest?.version ?? this.latestFrame?.version; }
+  get inputVersion(): string | undefined { return this.latestFrame?.input_version; }
 
   /** Initial acquisition has one deadline and one open request, including a close racing its reply. */
   async connect(session: string, scope: NativeScope): Promise<NativeView> {
+    const payload = await this.connectDisplay(session, scope);
+    if (payload.protocol !== 'tn5250') throw new NativeRequestError(0, 'INVALID_REPLY');
+    return payload.view;
+  }
+
+  /** Acquire any saved display protocol (5250, TN3270, VT) under one bounded ownership lifecycle. */
+  async connectDisplay(session: string, scope: NativeScope): Promise<NativeDisplayPayload> {
     if (this.phase !== 'new') throw new NativeRequestError(0, 'INVALID_STATE');
     this.phase = 'connecting';
     const epoch = this.epoch;
@@ -41,11 +57,11 @@ export class NativeTerminalClient {
         const response = await this.api.poll(handle, this.etag, this.lifetime.signal);
         if (!this.active(epoch)) break;
         this.etag = response.etag;
-        const view = this.consume(response.snapshot);
-        if (view) {
+        const payload = this.consume(response.snapshot);
+        if (payload) {
           this.phase = 'open';
           this.schedule();
-          return view;
+          return payload;
         }
         if (Date.now() >= deadline) throw new NativeRequestError(0, 'CONNECT_TIMEOUT');
         await this.pause(100);
@@ -60,7 +76,10 @@ export class NativeTerminalClient {
   /** Capture the draft's original publication. Aborting a GET never retries an AID. */
   async input(version: string, action: NativeAction): Promise<'accepted' | 'rejected' | 'ignored' | 'stale' | 'interrupted'> {
     if (this.phase !== 'open' || !this.handle || this.mutating) throw new NativeRequestError(0, 'INVALID_STATE');
-    if (version !== this.latest?.version) throw new NativeRequestError(409, 'STALE_DISPLAY');
+    const expected = this.protocol === 'vt' && (action.type === 'text' || action.type === 'paste' || action.type === 'key')
+      ? this.latestFrame?.input_version
+      : this.version;
+    if (version !== expected) throw new NativeRequestError(409, 'STALE_DISPLAY');
     this.mutating = true;
     this.cancelRead();
     const epoch = ++this.epoch;
@@ -82,6 +101,9 @@ export class NativeTerminalClient {
         this.etag = undefined;
         return 'stale';
       }
+      if (error instanceof NativeRequestError && error.status === 400 && error.code === 'INVALID_INPUT') {
+        return 'rejected';
+      }
       // The server might have accepted the AID. Close this owned handle without another input.
       if (this.active(epoch)) this.events.ended('unavailable');
       await this.close().catch(() => {});
@@ -100,6 +122,7 @@ export class NativeTerminalClient {
     this.cancelRead();
     this.lifetime.abort();
     this.latest = undefined;
+    this.latestFrame = undefined;
     const handle = this.handle;
     this.handle = undefined;
     if (handle) await this.api.close(handle, undefined, keepalive);
@@ -119,7 +142,7 @@ export class NativeTerminalClient {
       if (signal.aborted) done(); else signal.addEventListener('abort', done, {once: true});
     });
   }
-  private consume(snapshot: unknown, origin: 'host' | 'input' = 'host'): NativeView | undefined {
+  private consume(snapshot: unknown, origin: 'host' | 'input' = 'host'): NativeDisplayPayload | undefined {
     if (snapshot === null) return undefined;
     if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) throw new NativeRequestError(0, 'INVALID_REPLY');
     const value = snapshot as Record<string, unknown>;
@@ -131,11 +154,21 @@ export class NativeTerminalClient {
     }
     if (value.state !== 'open') throw new NativeRequestError(0, 'INVALID_REPLY');
     if (value.view === null) return undefined;
+    if (value.protocol === 'tn3270' || value.protocol === 'vt') {
+      this.protocol = value.protocol;
+      const frame = nativeFrame(value.view);
+      this.latest = undefined;
+      this.latestFrame = frame;
+      this.events.frame?.(value.protocol, frame, origin);
+      return {protocol: value.protocol, frame};
+    }
+    this.protocol = 'tn5250';
     const view = nativeView(value.view);
     // A changed ETag can carry only indicators. The store preserves drafts when the version is unchanged.
+    this.latestFrame = undefined;
     this.latest = view;
     this.events.view(view, origin);
-    return view;
+    return {protocol: 'tn5250', view};
   }
   private schedule(): void {
     if (this.phase !== 'open' || this.mutating || this.timer !== undefined) return;

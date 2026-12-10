@@ -27,8 +27,11 @@ export interface NativeSession {
 export type NativeAction =
   | {type: 'commit_draft'; fields: NativeFieldDraft[]; cursor: number; aid: string}
   | {type: 'text'; text: string}
-  | {type: 'key'; key: string}
+  | {type: 'paste'; text: string}
+  | {type: 'key'; key: string; modifiers?: {shift: boolean; alt: boolean; control: boolean}}
   | {type: 'aid'; key: string}
+  | {type: 'cursor'; row: number; column: number}
+  | {type: 'resize'; rows: number; columns: number}
   | {type: 'acknowledge'}
   | {type: 'pointer'; row: number; column: number; button: 'left' | 'middle' | 'right'; phase: 'press' | 'click' | 'double_click'; shifted: boolean}
   | {type: 'choose'; field: number; choice: number; operation: 'select' | 'deselect' | 'activate'}

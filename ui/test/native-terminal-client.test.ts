@@ -98,4 +98,33 @@ describe('native terminal request ownership', () => {
     expect(client.connection).toBe(handle);
     await client.close();
   });
+  it('uses VT input_version for text/key/paste and display version for resize', async () => {
+    const sent: {version: string; type: string}[] = [];
+    const vtPage = (version: string, inputVersion: string) => ({
+      state: 'open', protocol: 'vt', view: {
+        version, input_version: inputVersion, rows: 24, cols: 80,
+        cells: Array.from({length: 1920}, () => [null, 1, null, null, 0]),
+        cursor: 0, input_masked: false, locked: false, insert: false, alternate: false,
+      },
+    });
+    const api = new NativeApi((async (url, init) => {
+      if (String(url).endsWith('/input')) {
+        const body = JSON.parse(String(init?.body)) as {version: string; action: {type: string}};
+        sent.push({version: body.version, type: body.action.type});
+        return json({outcome: 'accepted', next: vtPage('8', 'vt-10')});
+      }
+      if (init?.method === 'DELETE') return new Response(null, {status: 204});
+      return json(init?.method === 'POST' ? {handle} : vtPage('7', 'vt-9'));
+    }) as typeof fetch);
+    const client = new NativeTerminalClient({view: () => {}, frame: () => {}, ended: () => {}}, api);
+    const payload = await client.connectDisplay('vt-shell', 'personal');
+    expect(payload.protocol).toBe('vt');
+    expect(client.version).toBe('7');
+    expect(client.inputVersion).toBe('vt-9');
+    await expect(client.input('7', {type: 'text', text: 'a'})).rejects.toBeInstanceOf(NativeRequestError);
+    expect(await client.input('vt-9', {type: 'text', text: 'a'})).toBe('accepted');
+    expect(await client.input('8', {type: 'resize', rows: 30, columns: 100})).toBe('accepted');
+    expect(sent).toEqual([{version: 'vt-9', type: 'text'}, {version: '8', type: 'resize'}]);
+    await client.close();
+  });
 });

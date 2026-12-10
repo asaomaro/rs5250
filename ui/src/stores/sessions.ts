@@ -11,6 +11,7 @@ import type { ServiceState, Watermark } from "@ts5250/server";
 import type { WsClient } from "../ws-client.js";
 import type { NativeTerminalClient } from "../native/terminal-client.js";
 import type { NativeView } from "../native/screen.js";
+import type { NativeFrame } from "../native/frame.js";
 
 /** Native確定時に整形を二度行わないための、元エディターの明示終了操作。本文はRAMだけに保持する。 */
 export interface NativeCompletion {
@@ -201,6 +202,8 @@ export interface SessionState {
   client: WsClient | NativeTerminalClient;
   /** Native版と元Vueの表示モデルを同じpublicationで保持する */
   nativeView?: NativeView;
+  /** TN3270/VT の native VersionedFrame を保持する */
+  nativeFrame?: NativeFrame;
   /**
    * ジョブ識別子。**接続と同時に `name`（＝装置名）だけ入ることがある**——
    * ユーザーと番号はサーバーが背後で引けたときに遅れて届く（画面には触れない）

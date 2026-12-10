@@ -320,8 +320,8 @@
       "target": "ui/src/components/VtPane.vue",
       "sha256": "bd33d2f8c93f45539f22087424789c94f28e70009c31156d47c69bd5c1c34448",
       "kind": "source_adapted",
-      "current_sha256": "ec4900ee2876be15a0a67490c3caa4cb90df8d38701ba40be466066fedc2d17c",
-      "change": "元のVTペインを保持。未結線native clientへ旧WS制御を送らず、未対応を通知する型/能力ガードを追加。sha256は取り込み時の原典hash"
+      "current_sha256": "0be6dccfd44c2d78d5eed2be78a9b89e910f819d2ae3530ad54c971e100a51ff",
+      "change": "元のVTペインを保持。native client時にsendNativeVtInput/sendNativeVtResizeへ結線。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/components/WatchPane.vue",
@@ -408,8 +408,8 @@
       "target": "ui/src/composables/openConfigured.ts",
       "sha256": "6690c08dc2f2b6d33904d4910a41a26e494a89c2f4e2536c32aaf411f7504c60",
       "kind": "source_adapted",
-      "current_sha256": "34c27fc3c3dfc9ac57ceadb6773340f4fa0b2c03802b25907e351606f902be6d",
-      "change": "元保存設定の選択・タブ再利用を保持。5250接続をnative handle所有経路へ結線、監視・未結線種別は明示拒否。sha256は取り込み時の原典hash"
+      "current_sha256": "22bc22e49a48ebbc6b992e6bd446e9125f4c5081d820cf6d24ca03c1a34a29b3",
+      "change": "元保存設定の選択・タブ再利用を保持。5250/3270/VT接続をnative handle所有経路へ結線、監視・未結線種別は明示拒否。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/composables/openedPanes.ts",
@@ -646,8 +646,8 @@
       "target": "ui/src/session-controller.ts",
       "sha256": "1c2131ad6060732cbcefc5bcac6d6ceaa6686ae30d4a07f58f6f76cf622c736f",
       "kind": "source_adapted",
-      "current_sha256": "3fb743ac7c0a5010810f2831cdcb48c93f397b5eaf4c50d2330aae88e3e276c7",
-      "change": "元のローカル編集・送信前検査を保持。native版付き一括draft・Reset/Ack/SysReq・GUI選択・切断へ結線、未結線制御を明示拒否。sha256は取り込み時の原典hash"
+      "current_sha256": "1028a0894403afad1664887c709b6ce764c977f9b16f1fcefd28a4d929daea3b",
+      "change": "元のローカル編集・送信前検査を保持。native 5250一括draft・3270逐次送信・VT入力/リサイズ・Reset/Ack/SysReq・GUI選択・切断へ結線。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/session-link.ts",
@@ -740,7 +740,7 @@
       "target": "ui/src/stores/sessions.ts",
       "sha256": "4f8804eb265f5d5320523c4624eff46ff7bf443b34c04aa1d0b90d53d6691a2f",
       "kind": "source_adapted",
-      "current_sha256": "e670ec2df37a7719c7cd013f12ccb274ff729a39f196f67f1180d80218f6c38f",
+      "current_sha256": "67e7ec78da569fb39f44a8ab9aba9b37fc35eddfe4fc4e7ff78548340cc3eef9",
       "change": "元session/workspace管理を保持。native clientと同一版表示情報を所有。sha256は取り込み時の原典hash"
     },
     {
