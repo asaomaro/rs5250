@@ -11,7 +11,13 @@ python3 scripts/migration-progress.py --json
 python3 scripts/migration-progress.py --check
 ```
 
-既存Vueの再利用作業は [ui/README.md](ui/README.md) に記録しています。Nodeなしの型検査・Vueビルドを整備中で、native端末への結線は未受入です。
+既存Vueの再利用作業は [ui/README.md](ui/README.md) に記録しています。BunによるNodeなしの公式Vue型検査・Viteビルドと、Linux WebKitGTK実WebViewでの保存5250接続・設定作成・入力・Field Exit・切断・ログアウト（合成ホスト）を確認済みです。通常配信先 `web/` は未切替で、Windows・OS IME・実機・他プロトコルは未確認のため受入進捗へ加点していません。
+
+```sh
+# 再利用Vue（ui/dist）を配信して起動する場合
+cargo run -p ts5250-server -- --web-root ui/dist
+cargo run -p ts5250-desktop -- --web-root ui/dist
+```
 
 ## 起動
 

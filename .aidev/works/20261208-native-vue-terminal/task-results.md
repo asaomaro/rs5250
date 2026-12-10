@@ -87,3 +87,10 @@ T3独立点検はround1でmust1を修正、round2で0件。T3を完了、Vue全�
 - 対象試験: `cargo test -p ts5250-tn5250 --lib datastream::input::draft` 14 passed、`cargo test -p ts5250-server --lib terminal::input::draft_tests` 2 passed、`bun test` 8ファイル34 passed、`PATH=/no-node-runtime <Bun> ui/build.ts`（公式Vue型検査＋Vite 278 modules）exit0
 - 実結合: `native-vue-client-smoke.py` exit0。Linux実WebView（WebKitGTK + 専用Xvfb）`terminal-webview-smoke.py --vue` で、管理者/一般の2役割ログイン・一般利用者のConfigCard実GUI設定追加（`+ 追加`→`Extra5250`→`保存`）・5250接続・単一AID/非表示保持・`12`→Field Exit→`000012`・切断・ログアウトを確認（合成localhostのみ、Windows/OS IME/実機は未検証）
 - 正式T4独立点検: round1（must4・should2）を全件修正＋回帰テスト追加・provenance同期、round2 CHECK ok / FINDINGS 0。T4完了。通常配信先 `web/` と progress 受入加点はT5へ残す
+
+## T5: 比較・結合・配信手順・受入証拠・進捗同期
+- `ui/test/native-provenance.test.ts` を追加。`provenance.json` の全追跡ファイル（160件以上）の sha256 一致、元 `styles.css`・同梱 IBM Plex Mono フォント 2 ファイルの byte 一致（`source_copy`）、`ui/dist` 生成物の HTML/CSS/font 存在と Node.js 組み込み import ゼロを機械検証（`bun test` 全9ファイル 36 pass / 1049 expect）
+- `README.md` と `ui/README.md` に `ui/dist` 配信手順と確認済み範囲（Linux WebKitGTK 合成ホストの 2 役割・設定 GUI 作成・5250 接続・単一 AID・非表示保持・Field Exit 000012・切断・ログアウト）、未確認範囲（Windows・OS IME・実機・ピクセル外観比較・他プロトコル/ホストサービス）を明記
+- 通常配信先 `web/` は既存受入経路（3270/VT/プリンター/Windows）保全のため本 work では切り替えず維持
+- 受入進捗（`docs/migration/progress.json`）: Windows・実機・OS IME が未検証のため経路変更なし・加点なし。`python3 scripts/migration-progress.py --check`（OK 66.7% / full 50.0%）と `python3 -I scripts/tests/test_migration_progress.py`（12 tests OK）を確認
+- 12月4日規約により試験追加・文書同期のみの T5 は個別 taskcheck を置かず、全タスク横断の `cross` 点検と最終 `review` で点検する
