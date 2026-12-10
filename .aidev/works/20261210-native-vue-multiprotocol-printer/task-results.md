@@ -20,3 +20,13 @@
 - `PATH=/no-node-runtime <Bun> test ui/test/native-printer-client.test.ts ui/test/native-provenance.test.ts`: 4 pass / 909 expect
 - `PATH=/no-node-runtime <Bun> ui/build.ts`: 公式 Vue 型検査＋Vite ビルド（280 modules）exit 0
 - T3 独立点検: round 1（must 2 / should 1）を修正、round 2 CHECK ok / FINDINGS 0。進捗台帳は未変更
+
+## T4: 実 HTTP 合成対向・Linux 実 WebView・provenance/Node なしビルド・README 同期
+- `scripts/native-vue-client-smoke.py` と `ui/test/native-session-live.ts` を拡張し、実 `ts5250-server`＋合成対向4系統（5250回帰・TN3270投影/編集/AID・VT投影/入力/リサイズ・5250プリンターSCSプレビュー/ファイル/明示EOJ判断）＋切断/ログアウト時のソケット回収とスコープ消去を Node 無し PATH で完走確認
+- `README.md` と `ui/README.md` を 5250＋TN3270＋VT＋5250 プリンター結線済み・通常配信先 `web/` 未切替・未検証範囲明記へ同期
+- `PATH=/no-node-runtime <Bun> ui/build.ts`: 公式 Vue 型検査＋Vite ビルド（280 modules）exit 0
+- `PATH=/no-node-runtime <Bun> test ui/test/`: 44 pass / 0 fail / 1103 expect（`native-provenance.test.ts` 含む）
+- `python3 scripts/native-vue-client-smoke.py --server target/debug/ts5250-server --bun <Bun>`: exit 0（全11項目 `true`）
+- `python3 scripts/terminal-webview-smoke.py --binary target/debug/ts5250-desktop --web-root ui/dist --account-server target/debug/ts5250-server --vue --xvfb <Xvfb>`: exit 0（全11項目 `true`、Linux WebKitGTK + Xvfb）
+- `python3 scripts/migration-progress.py --check` (`OK 66.7% / full 50.0%`) と `python3 -I scripts/tests/test_migration_progress.py` (12 tests OK)。通常配信先 `web/` と進捗台帳 `docs/migration/progress.json` は未変更
+- 12月4日規約と `tasks.md` 方針に従い、T4（試験追加・文書同期）の独立点検は次段の横断 `cross` と最終 `review` にまとめる

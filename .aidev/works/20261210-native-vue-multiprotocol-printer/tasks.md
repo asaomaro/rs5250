@@ -16,7 +16,7 @@
       対象: `ui/src/native/{api.ts,printer-client.ts,vue-session.ts}`, `ui/src/composables/openConfigured.ts`, `ui/src/stores/sessions.ts`, `ui/src/components/PrinterPane.vue`, `ui/test/native-printer-client.test.ts`, `ui/provenance.json`
       依存: T2
       AC: AC1, AC2, AC4, AC-I1, AC-I2, AC-I4
-- [ ] T4: 実 HTTP 合成対向（3270/VT/5250 プリンター＋既存 5250 回帰）・Linux 実 WebView（`ui/dist`）・provenance/Node なしビルド・進捗非加点と README 同期を完了する。
+- [x] T4: 実 HTTP 合成対向（3270/VT/5250 プリンター＋既存 5250 回帰）・Linux 実 WebView（`ui/dist`）・provenance/Node なしビルド・進捗非加点と README 同期を完了する。
       対象: `scripts/native-vue-client-smoke.py`, `ui/test/native-session-live.ts`, `ui/test/native-provenance.test.ts`, `README.md`, `ui/README.md`
       依存: T3
       AC: AC1, AC2, AC3, AC4, AC5, AC-I1, AC-I2, AC-I3, AC-I4
