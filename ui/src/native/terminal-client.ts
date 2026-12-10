@@ -77,6 +77,11 @@ export class NativeTerminalClient {
       }
       return outcome as 'accepted' | 'rejected' | 'ignored' | 'stale' | 'interrupted';
     } catch (error) {
+      if (error instanceof NativeRequestError && error.status === 409 && error.code === 'STALE_DISPLAY') {
+        // Server rejected before admitting input; keep the live handle and fetch the newer view.
+        this.etag = undefined;
+        return 'stale';
+      }
       // The server might have accepted the AID. Close this owned handle without another input.
       if (this.active(epoch)) this.events.ended('unavailable');
       await this.close().catch(() => {});

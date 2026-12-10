@@ -45,3 +45,9 @@
 - 決定: 過去T1〜T4の「Vue本体の型検査成功」という解釈を撤回する。build/Viteの実行成功や実GUI/wireの観測は有効のまま。ui/typecheck.tsで公式Volar transformTscContentを一時入口へ事前適用し、公式vue-tsc.runのpluginとcompilerで検査する。生成入口はTypeScript lib隣へ置き親が削除し、Nodeを起動しない
 - 理由 / 代替案: Node導入・独自Vue compiler/型検査器・型検査省略は採らない。公式配布の変換処理をBunの読み込み前へ移す。原典は導入済み@volar/typescript/lib/quickstart/runTsc.jsとvue-tsc/index.js。script/templateの2つの型エラーの負対照で検出を確認し、元source bytes/modeを復元
 - 影響: build/typecheck入口とREADMEを更新。新しい検査で見つかった6箇所の未結線WS送信はsource editorを変えずnative能力ガードで修正。修正後の公式型検査とViteが成功。新旧checkerの成功を混ぜず、Windowsの同入口は未検証
+
+## D9: 端末APIの409 STALE_DISPLAYを事前拒否として扱い、実応答のerrorキーも固定コード受理する
+- 背景: cross点検round1でHTTP 409 STALE_DISPLAY時の誤切断、round2で実サーバーの端末エラー応答形式 `{"error": "STALE_DISPLAY"}` と `NativeApi.decode()`（`code`のみ参照）の不整合を検出
+- 決定: `NativeTerminalClient.input()` は `409 STALE_DISPLAY` でセッションを切断せず `'stale'` を返して次ポーリングへ追従する。`NativeApi.decode()` は `code` 不在時に `/^[A-Z_]{1,64}$/` に一致する `error` も固定コードとして受理する
+- 理由 / 代替案: 任意エラー本文の露出防止を維持しつつ、access/settings系の `code` と terminals系の `error` の双方と整合させる。cross点検が上限2に達したため、修正・回帰テストの最終確認は 60 review に委ねる
+- 影響: `ui/src/native/api.ts`, `ui/src/native/terminal-client.ts`, `ui/test/native-terminal-client.test.ts` のみ。既存の切断・非再送契約は不変

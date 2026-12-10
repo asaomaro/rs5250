@@ -82,4 +82,20 @@ describe('native terminal request ownership', () => {
     expect(await api.poll(handle, '"v7"')).toEqual({etag: '"v7"', snapshot: null});
     expect(new Headers(request?.headers).get('If-None-Match')).toBe('"v7"');
   });
+  it('keeps the live session open on server 409 STALE_DISPLAY and returns stale', async () => {
+    const ended: string[] = [];
+    let deletes = 0;
+    const api = new NativeApi((async (url, init) => {
+      if (String(url).endsWith('/input')) return new Response(JSON.stringify({error: 'STALE_DISPLAY'}), {status: 409, headers: {'Content-Type': 'application/json'}});
+      if (init?.method === 'DELETE') { deletes++; return new Response(null, {status: 204}); }
+      return json(init?.method === 'POST' ? {handle} : page('7'));
+    }) as typeof fetch);
+    const client = new NativeTerminalClient({view: () => {}, ended: reason => ended.push(reason)}, api);
+    await client.connect('display', 'personal');
+    expect(await client.input('7', {type: 'aid', key: 'Enter'})).toBe('stale');
+    expect(ended).toEqual([]);
+    expect(deletes).toBe(0);
+    expect(client.connection).toBe(handle);
+    await client.close();
+  });
 });

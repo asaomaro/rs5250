@@ -16,3 +16,6 @@
 - T4 round1 [should]: `sendNativeSysReqSubmit` 複数往復の間 `busy` を立てて競合を防止し、`closeSession` で `pendingGuiActivate` を消去 [conv:-]
 
 - T4 round2: CHECK ok / FINDINGS 0。6件の修正（checked_add・満杯DBCS末尾SIのvirtual-end・2桁グリフ分断拒否・DBCS field-completion抑止・SO/SI保持・SysReq busy/pendingGuiActivate消去）と回帰テスト・provenance整合を確認
+
+- cross round1 [must]: サーバーの事前版不一致（HTTP 409 `STALE_DISPLAY`）で `NativeTerminalClient.input()` が生存中セッションを誤切断していた契約不整合を修正し、切断せず `'stale'` を返して次ポーリングで新画面へ追従するよう変更・回帰テスト追加 [conv:-]
+- cross round2 [must]: 実サーバーの端末エラー応答形式 `{"error": "STALE_DISPLAY"}` と `NativeApi.decode()`（`code` のみ参照）の不整合を修正し、`/^[A-Z_]{1,64}$/` に一致する `error` も受理・回帰テストを実形式へ更新 [conv:-]

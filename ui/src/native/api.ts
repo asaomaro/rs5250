@@ -111,9 +111,10 @@ export class NativeApi {
   private async decode(response: Response): Promise<unknown> {
     const value: unknown = response.status === 204 ? null : await response.json();
     if (!response.ok) {
-      const code = object(value).code;
+      const row = object(value);
+      const code = typeof row.code === 'string' ? row.code : typeof row.error === 'string' ? row.error : undefined;
       // Never expose an arbitrary server message or submitted field contents as a browser error.
-      throw new NativeRequestError(response.status, typeof code === 'string' && /^[A-Z_]{1,64}$/.test(code) ? code : 'REQUEST_FAILED');
+      throw new NativeRequestError(response.status, code !== undefined && /^[A-Z_]{1,64}$/.test(code) ? code : 'REQUEST_FAILED');
     }
     return value;
   }
