@@ -17,9 +17,9 @@
    - `python3 scripts/native-vue-client-smoke.py --server target/debug/ts5250-server --bun /tmp/rs5250-vue-research/bun-linux-x64/bun`
    - 結果: exit 0（Node 無し PATH）
    - 出力: `{"vue_stores_native_http": true, "native_settings_crud": true, "saved_selection": true, "typed_draft_single_aid": true, "tn3270_projection_edit_aid": true, "vt_projection_input_resize": true, "printer_scs_preview_file_eoj": true, "disconnect": true, "logout_clears_content_and_scopes": true, "synthetic_only": true, "node_absent": true}`
-4. Linux 実 WebView（WebKitGTK + 専用 Xvfb）:
+4. Linux 実 WebView（WebKitGTK + 専用 Xvfb、既存 5250 回帰）:
    - `LD_LIBRARY_PATH=/tmp/rs5250-native-xvfb/root/usr/lib/x86_64-linux-gnu python3 scripts/terminal-webview-smoke.py --binary target/debug/ts5250-desktop --web-root ui/dist --account-server target/debug/ts5250-server --vue --xvfb /tmp/rs5250-native-xvfb/root/usr/bin/Xvfb`
-   - 結果: exit 0（全 11 項目 `true`、`original_vue: true`, `node_tools_removed_from_path: true`）
+   - 結果: exit 0（全 11 項目 `true`、`original_vue: true`, `node_tools_removed_from_path: true`。確認範囲はサインイン・設定作成・5250 表示/入力/AID・切断・ログアウトの既存 5250 回帰であり、TN3270・VT・5250 プリンターの DOM 結合は含まない）
 5. 全体 smoke（専用 Xvfb `DISPLAY=:98`）:
    - `DISPLAY=:98 aidev smoke`
    - 結果: `smoke: pass (exit 0, 19 本)`
@@ -30,6 +30,7 @@
    - 本 work による受入経路の変更・加点なし（通常配信先 `web/` 未切替および未検証項目残存のため）
 
 ## 未検証の穴（明示）
+- TN3270・VT・5250 プリンターの Linux 実 WebView DOM 結合（`scripts/terminal-webview-smoke.py --vue` は既存 5250 回帰のみ。3 系統は `scripts/native-vue-client-smoke.py` による実 HTTP 合成対向＋Bun ストア結合で確認済み）
 - Windows（WebView2）での `ui/dist` 起動・操作・外観比較
 - 実機 IBM i（5250 / TN3270 / VT / 5250 プリンター）対向での実測
 - OS IME 変換・確定入力
