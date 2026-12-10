@@ -65,7 +65,7 @@ check(!systemsStore.systems.some(row => row.ref === disposable.ref), 'disposable
 const sys3270 = await systemsStore.createSystem({name: 'Fixture 3270', host: '127.0.0.1', port: input.port3270, tls: false});
 const ses3270 = await systemsStore.createSession({name: 'Mainframe 3270', system: sys3270.ref, sessionType: 'display', terminal: '3270'});
 const sysVt = await systemsStore.createSystem({name: 'Fixture VT', host: '127.0.0.1', port: input.portVt, tls: false});
-const sesVt = await systemsStore.createSession({name: 'Shell VT', system: sysVt.ref, sessionType: 'display', terminal: 'vt', vtCols: 81, vtRows: 25, vtEncoding: 'utf-8'});
+const sesVt = await systemsStore.createSession({name: 'Shell VT', system: sysVt.ref, sessionType: 'display', terminal: 'vt', vtEncoding: 'utf-8'});
 const sysPrt = await systemsStore.createSystem({name: 'Fixture Printer', host: '127.0.0.1', port: input.portPrinter, tls: false});
 const sesPrt = await systemsStore.createSession({name: 'SCS Printer', system: sysPrt.ref, sessionType: 'printer', ccsid: 939});
 const personalSettings = await api.settings('personal');
