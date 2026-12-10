@@ -13,11 +13,7 @@ use crate::{
         limits::Ledger,
         transaction::Transaction,
     },
-    screen::{
-        error::ScreenResource,
-        field::DbcsType,
-        model::Columns,
-    },
+    screen::{error::ScreenResource, field::DbcsType, model::Columns},
 };
 use std::fmt;
 
@@ -527,8 +523,11 @@ impl DisplayState {
                         if source_end > len {
                             return Err(DisplayError::InvalidAddress { offset: 0 });
                         }
-                        let first_span =
-                            edit::glyph_span(&trial.frame, field.start + source, &mut trial.ledger)?;
+                        let first_span = edit::glyph_span(
+                            &trial.frame,
+                            field.start + source,
+                            &mut trial.ledger,
+                        )?;
                         let last_span = edit::glyph_span(
                             &trial.frame,
                             field.start + source_end - 1,

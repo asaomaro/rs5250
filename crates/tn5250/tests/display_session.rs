@@ -1368,6 +1368,7 @@ async fn draft_commit_uses_the_publication_gate_and_single_wire_reply() {
                 value: DraftValue::Character('Q'),
             }],
             completion: None,
+            either_active: None,
         }],
         cursor: 2,
         aid: AidKey::Enter,
