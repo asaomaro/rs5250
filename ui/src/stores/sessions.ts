@@ -10,6 +10,8 @@ import type { ScreenSnapshot } from "@ts5250/tn5250";
 import type { ServiceState, Watermark } from "@ts5250/server";
 import type { WsClient } from "../ws-client.js";
 import type { NativeTerminalClient } from "../native/terminal-client.js";
+import type { NativePrinterClient } from "../native/printer-client.js";
+import type { NativePrinterJob, NativePrinterReceipt, NativePrinterSummary } from "../native/api.js";
 import type { NativeView } from "../native/screen.js";
 import type { NativeFrame } from "../native/frame.js";
 
@@ -199,11 +201,19 @@ export interface SessionState {
    * 「誰が触っているか」を出す必要がある。
    */
   reservedBy?: string;
-  client: WsClient | NativeTerminalClient;
+  client: WsClient | NativeTerminalClient | NativePrinterClient;
   /** Native版と元Vueの表示モデルを同じpublicationで保持する */
   nativeView?: NativeView;
   /** TN3270/VT の native VersionedFrame を保持する */
   nativeFrame?: NativeFrame;
+  /** 5250 プリンターの native 状態とジョブ一覧を保持する */
+  nativePrinter?: {
+    handle: string;
+    state: NativePrinterSummary['state'];
+    failure: string | null;
+    jobs: NativePrinterJob[];
+    lastDecision: NativePrinterReceipt | null;
+  };
   /**
    * ジョブ識別子。**接続と同時に `name`（＝装置名）だけ入ることがある**——
    * ユーザーと番号はサーバーが背後で引けたときに遅れて届く（画面には触れない）

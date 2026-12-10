@@ -187,7 +187,7 @@ function send(msg: Omit<WsVtInput, "type">): void {
   const s = session.value;
   if (!s?.connected || s.readOnly) return;
   if (s.client.kind === "native") { sendNativeVtInput(props.sessionId, msg); return; }
-  s.client.send({ type: "vt-input", ...msg } as WsVtInput);
+  if (s.client.kind === "websocket") s.client.send({ type: "vt-input", ...msg } as WsVtInput);
 }
 
 function onKeydown(e: KeyboardEvent): void {
@@ -271,7 +271,7 @@ function scheduleResize(): void {
     if (m === undefined || v === undefined || s === undefined) return;
     if (m.rows === v.rows && m.cols === v.cols) return;
     if (s.client.kind === "native") { sendNativeVtResize(props.sessionId, m.rows, m.cols); return; }
-    s.client.send({ type: "vt-resize", rows: m.rows, cols: m.cols });
+    if (s.client.kind === "websocket") s.client.send({ type: "vt-resize", rows: m.rows, cols: m.cols });
   }, 150);
 }
 

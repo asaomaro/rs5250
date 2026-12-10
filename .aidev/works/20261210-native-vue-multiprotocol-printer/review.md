@@ -15,3 +15,8 @@
 - T2 round1 [should]: `sendNativeVtInput` の `control` 1バイト ASCII・制御文字除外検査と `terminal-client.ts` の 400 `INVALID_INPUT` 非切断を追加 [conv:-]
 - T2 round1 [nit]: `ui/provenance.json` の `VtPane.vue`・`openConfigured.ts`・`session-controller.ts` の `change` 説明文を更新 [conv:-]
 - T2 round2: CHECK ok / FINDINGS 0。7件の修正と回帰テスト・provenance 整合を確認
+
+- T3 round1 [must]: `GET /api/printers/{handle}` の `state` 契約を Rust `Phase` 7 状態（`connecting`/`ready`/`waiting_for_output`/`resolving_output`/`closing`/`closed`/`failed`）へ修正 [conv:-]
+- T3 round1 [must]: `jobs[].judgment` に `written`/`cancelled` を受理するよう修正し、テストのモックも実サーバー契約（`waiting_for_output`/`ready`/`written`/`flushed`）へ統一 [conv:-]
+- T3 round1 [should]: `PrinterPane.vue` のジョブ一覧で `cancelled` を「取消済」として「完了」と区別表示 [conv:-]
+- T3 round2: CHECK ok / FINDINGS 0。3件の契約整合修正とビルド・provenance 整合を確認

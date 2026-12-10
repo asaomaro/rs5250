@@ -112,7 +112,7 @@ const ACTIVITY_THROTTLE_MS = 15_000;
 export function noteActivity(sessionId: string): void {
   const s = sessionsStore.get(sessionId);
   if (!s) return;
-  if (s.client.kind === "native") return;
+  if (s.client.kind !== "websocket") return;
   const t = Date.now();
   if (s.activitySentAt !== undefined && t - s.activitySentAt < ACTIVITY_THROTTLE_MS) return;
   s.activitySentAt = t;
@@ -123,8 +123,24 @@ export function noteActivity(sessionId: string): void {
 function legacyServiceControl(sessionId: string, message: WsClientMessage): void {
   const state = sessionsStore.get(sessionId);
   if (!state) return;
-  if (state.client.kind === "native") { state.notice = MSG_NATIVE_UNAVAILABLE; return; }
+  if (state.client.kind !== "websocket") { state.notice = MSG_NATIVE_UNAVAILABLE; return; }
   state.client.send(message);
+}
+
+/** Submit an explicit EOJ decision for a native 5250 printer job without retrying on conflict. */
+export async function decideNativePrinter(sessionId: string, jobId: number, decision: "written" | "cancel"): Promise<void> {
+  const state = sessionsStore.get(sessionId);
+  if (!state || state.client.kind !== "native-printer") return;
+  const client = state.client;
+  try {
+    const result = await client.decide(jobId, decision);
+    const live = sessionsStore.get(sessionId);
+    if (live?.client !== client) return;
+    if (result === "conflict") live.notice = MSG_NATIVE_DISPLAY_CHANGED;
+  } catch {
+    const live = sessionsStore.get(sessionId);
+    if (live?.client === client) live.notice = MSG_NATIVE_RESULT_UNKNOWN;
+  }
 }
 
 const pendingGuiActivate = new Map<string, {fieldId: number; choiceIndex: number}>();
@@ -1495,6 +1511,7 @@ export function sendKey(
   // 「打ちかけの値を無駄に流さない」を優先したため（`20260920-restore-screen-parity` review ラウンド 3）。
   const carryFields = !isFlagKey(key) || !inputInhibited(s);
   if (s.client.kind === "native") { void sendNativeKey(s, key, cursor ?? s.cursor, carryFields, sysReqText); return; }
+  if (s.client.kind !== "websocket") return;
   const fields = carryFields
     ? [...s.edits.entries()].map(([field, value]) => ({
         field,
@@ -1542,7 +1559,7 @@ export function sendKeyWithFields(
   if (!s || s.busy) return;
   if (refuseIfDisconnected(s)) return;
   delete s.notice;
-  if (s.client.kind === "native") { s.notice = MSG_NATIVE_UNAVAILABLE; return; }
+  if (s.client.kind !== "websocket") { s.notice = MSG_NATIVE_UNAVAILABLE; return; }
   s.client.send({
     type: "key",
     key,
@@ -1609,6 +1626,7 @@ export function submitGuiSelection(
     void sendNativeAction(s, {type: "choose", field: fieldId, choice: Math.max(0, choiceIndex), operation: "activate"}, true);
     return;
   }
+  if (s.client.kind !== "websocket") return;
   s.client.send({ type: "gui-submit", fieldId, ...(cursor ? { cursor } : {}) });
   setBusy(sessionId, true);
 }
@@ -1626,7 +1644,7 @@ export function closeSession(sessionId: string): void {
     loadingTimers.delete(sessionId);
   }
   pendingGuiActivate.delete(sessionId);
-  if (s.client.kind === "native") { retireNativeSession(sessionId); return; }
+  if (s.client.kind === "native" || s.client.kind === "native-printer") { retireNativeSession(sessionId); return; }
   else { s.client.send({ type: "close" }); s.client.close(); }
   sessionsStore.remove(sessionId);
   workspaceStore.closeSession(sessionId);
@@ -1652,7 +1670,7 @@ export function closeAllOnPageHide(ev: { persisted?: boolean } = {}): void {
   if (ev.persisted) return;
   closeNativeAcquisitions();
   for (const s of sessionsStore.all) {
-    if (s.client.kind === "native") { void s.client.close(true).catch(() => {}); continue; }
+    if (s.client.kind === "native" || s.client.kind === "native-printer") { void s.client.close(true).catch(() => {}); continue; }
     if (s.connected) {
       s.client.send({ type: "close" });
       s.client.close();

@@ -903,7 +903,7 @@ function openSysReqLine(): void {
   sysReqOpen.value = true;
   sysReqLineSeen = false; // 前に開いた行の返事（開いた→閉じた）が遅れて届いても、この行を閉じない
   if (client.kind === 'native') { sendNativeSysReqOpen(st.sessionId); return; }
-  client.send({ type: "sysreq-line", open: true });
+  if (client.kind === 'websocket') client.send({ type: "sysreq-line", open: true });
 }
 function closeSysReqLine(notify: boolean): void {
   if (!sysReqOpen.value) return;
@@ -1103,7 +1103,7 @@ function exitErrorMode(): void {
     if (st.client.kind === 'native') { sendNativeReset(st.sessionId); return; }
     // **セッションにも伝える**——ACS はエラーのメッセージの間ホストの WTD を止めて待ち、抜けてから流す（`checkContention`。
     // `20260927-host-error-hold`）。伝えないと止めた画面が流れない。AID で抜けるときも、キーより先にこれが届く（同じ WebSocket の順）
-    st.client?.send({ type: "dismiss-host-error", seq });
+    if (st.client.kind === 'websocket') st.client.send({ type: "dismiss-host-error", seq });
   }
 }
 /**

@@ -12,7 +12,7 @@
       対象: `ui/src/native/{api.ts,frame.ts,terminal-client.ts,vue-session.ts}`, `ui/src/composables/openConfigured.ts`, `ui/src/session-controller.ts`, `ui/src/components/VtPane.vue`, `ui/test/{native-frame.test.ts,native-terminal-client.test.ts}`, `ui/provenance.json`
       依存: T1
       AC: AC1, AC2, AC3, AC-I1, AC-I2, AC-I3, AC-I4
-- [ ] T3: 5250 プリンターの native クライアント（`api.ts`, `printer-client.ts`, `vue-session.ts`, `openConfigured.ts`, `sessions.ts`）と元 `PrinterPane.vue` の SCS プレビュー・ファイル取得・明示 EOJ 判断・切断/ログアウト時消去を結線し、単体検証する。
+- [x] T3: 5250 プリンターの native クライアント（`api.ts`, `printer-client.ts`, `vue-session.ts`, `openConfigured.ts`, `sessions.ts`）と元 `PrinterPane.vue` の SCS プレビュー・ファイル取得・明示 EOJ 判断・切断/ログアウト時消去を結線し、単体検証する。
       対象: `ui/src/native/{api.ts,printer-client.ts,vue-session.ts}`, `ui/src/composables/openConfigured.ts`, `ui/src/stores/sessions.ts`, `ui/src/components/PrinterPane.vue`, `ui/test/native-printer-client.test.ts`, `ui/provenance.json`
       依存: T2
       AC: AC1, AC2, AC4, AC-I1, AC-I2, AC-I4

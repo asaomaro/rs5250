@@ -2,7 +2,7 @@
 import { computed, ref, watch, onMounted } from "vue";
 import ReportText from "./ReportText.vue";
 import { sessionsStore, type SpoolReportView } from "../stores/sessions.js";
-import { setPrinterOutput, startPrinter, stopPrinter, retryPrinterOutput, cancelPrinterOutput } from "../session-controller.js";
+import { setPrinterOutput, startPrinter, stopPrinter, retryPrinterOutput, cancelPrinterOutput, decideNativePrinter } from "../session-controller.js";
 import {
   MSG_PRINTER_HELD,
   MSG_PRINTER_RETRY,
@@ -21,6 +21,19 @@ const props = defineProps<{ sessionId: string; focused?: boolean }>();
 const emit = defineEmits<{ (e: "focus"): void }>();
 
 const session = computed(() => sessionsStore.get(props.sessionId));
+const isNativePrinter = computed(() => session.value?.client.kind === "native-printer");
+const nativeJobs = computed(() => session.value?.nativePrinter?.jobs ?? []);
+const selectedNativeJob = computed(() => nativeJobs.value.find((j) => String(j.id) === selectedId.value));
+const awaitingNativeJob = computed(() => nativeJobs.value.find((j) => j.judgment === "awaiting"));
+const nativePreviewUrl = computed(() => {
+  const c = session.value?.client, job = selectedNativeJob.value;
+  return c?.kind === "native-printer" && job && job.format === "scs" && job.available ? c.previewUrl(job.id) : undefined;
+});
+const nativeFileUrl = computed(() => {
+  const c = session.value?.client, job = selectedNativeJob.value;
+  return c?.kind === "native-printer" && job && job.available ? c.fileUrl(job.id) : undefined;
+});
+const nativeFrameEl = ref<HTMLIFrameElement | null>(null);
 const reports = computed(() => session.value?.reports ?? []);
 
 /**
@@ -33,6 +46,7 @@ const reports = computed(() => session.value?.reports ?? []);
  * サービス一覧（`ServicesPane`）の `帳票 N 件（保持 M）` と同じ形にしてある。
  */
 const countLabel = computed(() => {
+  if (isNativePrinter.value) return `受信 ${nativeJobs.value.length} 件`;
   const held = reports.value.length;
   const total = session.value?.receivedTotal ?? held;
   return total > held ? `受信 ${total} 件（保持 ${held}）` : `受信 ${held} 件`;
@@ -275,7 +289,26 @@ function spoolStyle(): Parameters<typeof renderSpoolHtml>[2] {
   };
 }
 
+function decideNative(decision: "written" | "cancel"): void {
+  const job = awaitingNativeJob.value;
+  if (!job) return;
+  void decideNativePrinter(props.sessionId, job.id, decision);
+}
+
+function downloadNativeFile(): void {
+  const url = nativeFileUrl.value;
+  if (!url) return;
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "";
+  a.click();
+}
+
 function printReport(): void {
+  if (isNativePrinter.value) {
+    nativeFrameEl.value?.contentWindow?.print();
+    return;
+  }
   const r = selected.value;
   if (!r) return;
   const w = window.open("", "_blank");
@@ -318,6 +351,7 @@ function printReport(): void {
         スプールはホストの OUTQ に残るので、停止は「いま消費しない」であって「取りこぼす」ではない
       -->
       <button
+        v-if="!isNativePrinter"
         class="run-toggle"
         :class="{ on: listening }"
         :disabled="pending"
@@ -336,9 +370,21 @@ function printReport(): void {
       >
         自動出力: <span class="onoff">{{ outputEnabled ? "ON" : "OFF" }}</span>
       </button>
-      <button :disabled="!selected" @click="saveText">テキスト保存</button>
-      <button :disabled="!selected" @click="downloadPdf">PDF ダウンロード</button>
-      <button :disabled="!selected" @click="printReport">印刷</button>
+      <template v-if="isNativePrinter">
+        <button :disabled="!nativeFileUrl" @click="downloadNativeFile">ファイル取得</button>
+        <button :disabled="!nativePreviewUrl" @click="printReport">印刷</button>
+      </template>
+      <template v-else>
+        <button :disabled="!selected" @click="saveText">テキスト保存</button>
+        <button :disabled="!selected" @click="downloadPdf">PDF ダウンロード</button>
+        <button :disabled="!selected" @click="printReport">印刷</button>
+      </template>
+    </div>
+    <div v-if="isNativePrinter && awaitingNativeJob" class="held-bar" role="alert">
+      <span class="warn-icon">⚠</span>
+      <span class="warn-msg">ジョブ #{{ awaitingNativeJob.id }} の出力判断待ちです（応答を送るまで次の帳票は届きません）</span>
+      <button class="held-btn" @click="decideNative('written')">出力完了 (written)</button>
+      <button class="held-btn" @click="decideNative('cancel')">取消 (cancel)</button>
     </div>
     <!-- 出力に失敗して応答を止めている帳票。再試行か取消を選ぶまで、ホストはスプールを印刷済みにしない -->
     <div v-if="heldStatus" class="held-bar" role="alert">
@@ -361,7 +407,29 @@ function printReport(): void {
         <div class="filter">
           <input v-model="filter" type="search" placeholder="スプールを絞り込み（名称/本文）" />
         </div>
-        <ul class="list">
+        <ul v-if="isNativePrinter" class="list">
+          <li v-if="nativeJobs.length === 0 && !listening" class="empty">
+            <strong>{{ stateLabel }}</strong>
+          </li>
+          <li v-else-if="nativeJobs.length === 0" class="empty">
+            スプール待ち受け中…
+          </li>
+          <li
+            v-for="j in nativeJobs"
+            :key="j.id"
+            :class="{ sel: String(j.id) === selectedId }"
+            @click="selectReport(String(j.id))"
+          >
+            <div class="row1">
+              <span class="idx">#{{ j.id }}</span>
+              <span class="title">{{ j.format === "scs" ? "SCS 帳票" : "ホスト変換 (HPT)" }}</span>
+            </div>
+            <div class="row2">
+              <span class="meta">{{ j.pages !== null ? `${j.pages}ページ` : "バイナリ" }}・{{ j.judgment === "awaiting" ? "判断待ち" : j.judgment === "cancelled" ? "取消済" : "完了" }}</span>
+            </div>
+          </li>
+        </ul>
+        <ul v-else class="list">
           <!-- **停止中に「待ち受け中…」と出さない。** 待っていないのに待っていると書くのは嘘で、
                帳票が来ないのを装置やホストのせいだと思わせる -->
           <li v-if="reports.length === 0 && !listening" class="empty">
@@ -408,7 +476,22 @@ function printReport(): void {
           </li>
         </ul>
       </div>
-      <div class="viewer">
+      <div v-if="isNativePrinter" class="viewer">
+        <iframe
+          v-if="nativePreviewUrl"
+          ref="nativeFrameEl"
+          class="native-preview"
+          sandbox="allow-same-origin allow-modals"
+          :src="nativePreviewUrl"
+          title="SCS 帳票プレビュー"
+        ></iframe>
+        <div v-else-if="selectedNativeJob && selectedNativeJob.format === 'host_transformed'" class="viewer-empty raw">
+          <p><strong>ホスト変換済みの印刷データです。</strong></p>
+          <p>画面プレビューは利用できません。「ファイル取得」から印刷データを保存してください。</p>
+        </div>
+        <div v-else class="viewer-empty">スプールを選択すると帳票を表示します</div>
+      </div>
+      <div v-else class="viewer">
         <!-- 選択スプールの自動出力の詳細（保存先・プリンター名・失敗理由） -->
         <div v-if="selectedStatusLines.length" class="status-detail">
           <div v-for="(l, i) in selectedStatusLines" :key="i" class="st-line" :class="l.cls">{{ l.text }}</div>
@@ -447,6 +530,12 @@ function printReport(): void {
   flex-direction: column;
   height: 100%;
   outline: none;
+}
+.native-preview {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
 }
 .toolbar {
   display: flex;

@@ -13,3 +13,10 @@
 - `PATH=/no-node-runtime <Bun> test ui/test/native-frame.test.ts ui/test/native-terminal-client.test.ts ui/test/native-provenance.test.ts`: 12 pass / 947 expect
 - `cd ui && PATH=/no-node-runtime <Bun> typecheck.ts --noEmit -p tsconfig.json`: exit 0
 - T2 独立点検: round 1（must 4 / should 2 / nit 1）を全修正、round 2 CHECK ok / FINDINGS 0。進捗台帳は未変更
+
+## T3: 5250 プリンターの native クライアントと PrinterPane.vue 結線
+- `ui/src/native/api.ts` へ `/api/printers` クライアント（`Phase` 7 状態・`judgment` 4 値・`openPrinter`/`printerSnapshot`/`printerDecision`/`closePrinter`）を追加し、`ui/src/native/printer-client.ts` で 1 タブ 1 ハンドル所有・409 非切断/非再送・閉鎖後遅延応答無視を実装
+- `ui/src/native/vue-session.ts`・`openConfigured.ts`・`sessions.ts`・`session-controller.ts`・`PrinterPane.vue` を結線し、SCS 帳票の sandboxed iframe プレビュー、`/file` ダウンロード、明示 EOJ 判断（`written`/`cancel`）、HPT 非プレビュー案内、ログアウト/閉鎖時破棄を実装
+- `PATH=/no-node-runtime <Bun> test ui/test/native-printer-client.test.ts ui/test/native-provenance.test.ts`: 4 pass / 909 expect
+- `PATH=/no-node-runtime <Bun> ui/build.ts`: 公式 Vue 型検査＋Vite ビルド（280 modules）exit 0
+- T3 独立点検: round 1（must 2 / should 1）を修正、round 2 CHECK ok / FINDINGS 0。進捗台帳は未変更

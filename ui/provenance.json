@@ -90,7 +90,7 @@
       "target": "ui/src/components/EmulatorPane.vue",
       "sha256": "78a9f060229edf479d85ab39afad38fdfad95e559487d90ffb014778be81b099",
       "kind": "source_adapted",
-      "current_sha256": "37711dd5092c5862ce0032321cdb9c3735cb329db2b57605eb9bef4b78af3231",
+      "current_sha256": "e794517a8afdd641c7f5920b6769e147e22c493e6e8d03a64a30feacabca27c1",
       "change": "元の編集・移動・入力検証を保持。native時だけ整形前下書きと実際の欄終了キーをRAMへ記録し、Reset/SysReqをnative制御へ結線。sha256は取り込み時の原典hash"
     },
     {
@@ -209,7 +209,9 @@
       "source": "packages/web-ui/src/components/PrinterPane.vue",
       "target": "ui/src/components/PrinterPane.vue",
       "sha256": "c7059e62381d0005baa3cffda5f33ec1f4d01ef05258b5361798e82416570bd1",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "change": "元のプリンターペインを保持。nativeプリンター時は/api/printersのジョブ一覧・SCS sandboxed iframeプレビュー・ファイル取得・明示EOJ判断へ結線。sha256は取り込み時の原典hash",
+      "current_sha256": "261dd4d7a922a06e4c6516e92e8804204396b04012622fe06586bf911ab3741e"
     },
     {
       "source": "packages/web-ui/src/components/ProgramPane.vue",
@@ -320,7 +322,7 @@
       "target": "ui/src/components/VtPane.vue",
       "sha256": "bd33d2f8c93f45539f22087424789c94f28e70009c31156d47c69bd5c1c34448",
       "kind": "source_adapted",
-      "current_sha256": "0be6dccfd44c2d78d5eed2be78a9b89e910f819d2ae3530ad54c971e100a51ff",
+      "current_sha256": "1fbdcd01441e905fc28882a60d2676cd8b1b08b6eec5c20e03671766cd5493f6",
       "change": "元のVTペインを保持。native client時にsendNativeVtInput/sendNativeVtResizeへ結線。sha256は取り込み時の原典hash"
     },
     {
@@ -408,8 +410,8 @@
       "target": "ui/src/composables/openConfigured.ts",
       "sha256": "6690c08dc2f2b6d33904d4910a41a26e494a89c2f4e2536c32aaf411f7504c60",
       "kind": "source_adapted",
-      "current_sha256": "22bc22e49a48ebbc6b992e6bd446e9125f4c5081d820cf6d24ca03c1a34a29b3",
-      "change": "元保存設定の選択・タブ再利用を保持。5250/3270/VT接続をnative handle所有経路へ結線、監視・未結線種別は明示拒否。sha256は取り込み時の原典hash"
+      "current_sha256": "abfc3a9663d671091887c632efa604aee89e0485cc275167217b9f4aa5cba7de",
+      "change": "元保存設定の選択・タブ再利用を保持。5250/3270/VT/5250プリンター接続をnative handle所有経路へ結線、監視・未結線種別は明示拒否。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/composables/openedPanes.ts",
@@ -646,8 +648,8 @@
       "target": "ui/src/session-controller.ts",
       "sha256": "1c2131ad6060732cbcefc5bcac6d6ceaa6686ae30d4a07f58f6f76cf622c736f",
       "kind": "source_adapted",
-      "current_sha256": "1028a0894403afad1664887c709b6ce764c977f9b16f1fcefd28a4d929daea3b",
-      "change": "元のローカル編集・送信前検査を保持。native 5250一括draft・3270逐次送信・VT入力/リサイズ・Reset/Ack/SysReq・GUI選択・切断へ結線。sha256は取り込み時の原典hash"
+      "current_sha256": "b4e97a51cfb63d0e34c1da75776a5c2c99a03b101531bc7cbddd28f5dd75f603",
+      "change": "元のローカル編集・送信前検査を保持。native 5250一括draft・3270逐次送信・VT入力/リサイズ・5250プリンターEOJ判断・Reset/Ack/SysReq・GUI選択・切断へ結線。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/session-link.ts",
@@ -740,8 +742,8 @@
       "target": "ui/src/stores/sessions.ts",
       "sha256": "4f8804eb265f5d5320523c4624eff46ff7bf443b34c04aa1d0b90d53d6691a2f",
       "kind": "source_adapted",
-      "current_sha256": "67e7ec78da569fb39f44a8ab9aba9b37fc35eddfe4fc4e7ff78548340cc3eef9",
-      "change": "元session/workspace管理を保持。native clientと同一版表示情報を所有。sha256は取り込み時の原典hash"
+      "current_sha256": "d8af306624de8ddaa0a606726b8be4f1a8cdab065b04aa75dbe8f8ef4a35e689",
+      "change": "元session/workspace管理を保持。native端末/プリンターclientと同一版表示・ジョブ情報を所有。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/stores/systems.ts",

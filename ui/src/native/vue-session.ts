@@ -1,5 +1,6 @@
 /** Keep the original Vue workspace/store lifetime; replace only the native connection boundary. */
 import {NativeTerminalClient} from './terminal-client.js';
+import {NativePrinterClient} from './printer-client.js';
 import {watch} from 'vue';
 import {NativeRequestError} from './api.js';
 import {parseSettingsRef} from './settings.js';
@@ -13,10 +14,14 @@ import {workspaceStore} from '../stores/workspace.js';
 import {MSG_CONNECTION_LOST, MSG_SESSION_ENDED, MSG_NATIVE_DISPLAY_CHANGED} from '../composables/opMessages.js';
 
 const opening = new Set<NativeTerminalClient>();
+const openingPrinters = new Set<NativePrinterClient>();
 
-function clearContent(state: Pick<SessionState, 'snapshot' | 'edits' | 'nativeCompletions' | 'nativeView' | 'nativeFrame' | 'wire' | 'eitherDbcsOn' | 'awaitingFieldExit' | 'busy' | 'loading'>): void {
+function clearContent(state: Pick<SessionState, 'snapshot' | 'edits' | 'nativeCompletions' | 'nativeView' | 'nativeFrame' | 'nativePrinter' | 'reports' | 'selectedReportId' | 'wire' | 'eitherDbcsOn' | 'awaitingFieldExit' | 'busy' | 'loading'>): void {
   state.snapshot = undefined; state.edits.clear();
-  delete state.nativeCompletions; delete state.nativeView; delete state.nativeFrame; delete state.wire; delete state.eitherDbcsOn; delete state.awaitingFieldExit;
+  delete state.nativeCompletions; delete state.nativeView; delete state.nativeFrame; delete state.nativePrinter;
+  if (state.reports) state.reports = [];
+  delete state.selectedReportId;
+  delete state.wire; delete state.eitherDbcsOn; delete state.awaitingFieldExit;
   state.busy = false; state.loading = false;
 }
 
@@ -105,15 +110,74 @@ export async function openNativeSession(reference: string, label: string, meta?:
   } finally { opening.delete(client); }
 }
 
+/** Open a saved 5250 printer via /api/printers under one tab-owned handle. */
+export async function openNativePrinter(reference: string, label: string, meta?: SessionMeta, systemRef?: string): Promise<string> {
+  const selected = parseSettingsRef(reference);
+  if (!selected) throw new NativeRequestError(0, 'INVALID_SESSION');
+  const client = new NativePrinterClient({
+    summary(summary) {
+      const handle = client.connection;
+      const state = handle ? sessionsStore.get(handle) : undefined;
+      if (!state || state.client !== client) return;
+      state.nativePrinter = {
+        handle: summary.handle,
+        state: summary.state,
+        failure: summary.failure,
+        jobs: summary.jobs,
+        lastDecision: summary.last_decision,
+      };
+      const live = summary.state === 'ready' || summary.state === 'waiting_for_output' || summary.state === 'resolving_output';
+      state.state = live ? 'listening' : summary.state === 'failed' ? 'error' : 'stopped';
+      state.stateSeq = (state.stateSeq ?? 0) + 1;
+      if (!state.selectedReportId && summary.jobs.length > 0) {
+        state.selectedReportId = String(summary.jobs[summary.jobs.length - 1]!.id);
+      }
+    },
+    ended(reason) {
+      const state = sessionsStore.all.find(s => s.client === client);
+      if (!state) return;
+      sessionsStore.markLost(state.sessionId, reason === 'closed' ? 'hostEnded' : 'transport');
+      state.state = reason === 'closed' ? 'stopped' : 'error';
+      state.stateSeq = (state.stateSeq ?? 0) + 1;
+      clearContent(state);
+      state.notice = reason === 'closed' ? MSG_SESSION_ENDED : MSG_CONNECTION_LOST;
+    },
+  });
+  openingPrinters.add(client);
+  try {
+    const summary = await client.connect(selected.id, selected.scope);
+    const handle = client.connection;
+    if (!handle) throw new NativeRequestError(0, 'CLOSED');
+    sessionsStore.add({
+      sessionId: handle, label, snapshot: undefined, kind: 'printer', state: 'listening', stateSeq: 1,
+      reports: [], edits: new Map(), cursor: {row: 1, col: 1}, link: {state: 'connected'},
+      resumability: 'not-resumable', readOnly: false, client,
+      nativePrinter: {
+        handle: summary.handle, state: summary.state, failure: summary.failure,
+        jobs: summary.jobs, lastDecision: summary.last_decision,
+      },
+      ...(summary.jobs.length > 0 ? {selectedReportId: String(summary.jobs[summary.jobs.length - 1]!.id)} : {}),
+      configRef: reference, ...(systemRef === undefined ? {} : {systemRef}),
+      ...(meta === undefined ? {} : {meta}),
+    });
+    workspaceStore.addSession(handle, systemRef);
+    return handle;
+  } catch (error) {
+    await client.close().catch(() => {});
+    throw error;
+  } finally { openingPrinters.delete(client); }
+}
+
 /** Page exit also retires acquisitions that have not yet become a workspace tab. */
 export function closeNativeAcquisitions(): void {
   for (const client of opening) void client.close(true).catch(() => {});
+  for (const client of openingPrinters) void client.close(true).catch(() => {});
 }
 
 /** All native close paths retire the same tab, content and local view ownership. */
 export function retireNativeSession(id: string): void {
   const state = sessionsStore.get(id);
-  if (!state || state.client.kind !== 'native') return;
+  if (!state || (state.client.kind !== 'native' && state.client.kind !== 'native-printer')) return;
   void state.client.close().catch(() => {});
   clearContent(state);
   vtStore.remove(id);

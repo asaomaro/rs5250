@@ -51,6 +51,32 @@ export interface NativeFieldDraft {
   either_active?: boolean;
 }
 
+export type NativePrinterPhase = 'connecting' | 'ready' | 'waiting_for_output' | 'resolving_output' | 'closing' | 'closed' | 'failed';
+export interface NativePrinterJob {
+  id: number;
+  format: 'scs' | 'host_transformed';
+  pages: number | null;
+  boundary: 'eoj' | 'clear';
+  truncated: boolean;
+  available: boolean;
+  judgment: 'flushed' | 'awaiting' | 'written' | 'cancelled';
+}
+export interface NativePrinterReceipt {
+  job: number;
+  decision: 'written' | 'cancel' | null;
+  accepted: boolean;
+  delivery: string;
+}
+export interface NativePrinterSummary {
+  handle: string;
+  state: NativePrinterPhase;
+  failure: string | null;
+  jobs: NativePrinterJob[];
+  evicted_jobs: number;
+  last_decision: NativePrinterReceipt | null;
+  abandoned_decision: NativePrinterReceipt | null;
+}
+
 export class NativeRequestError extends Error {
   constructor(public readonly status: number, public readonly code: string) {
     super('Rustサーバーへの操作を完了できませんでした');
@@ -177,5 +203,63 @@ export class NativeApi {
   }
   async close(connection: string, signal?: AbortSignal, keepalive = false): Promise<void> {
     await this.decode(await this.perform('DELETE', '/terminals/' + handle(connection), undefined, signal, {keepalive}));
+  }
+  async openPrinter(session: string, scope: NativeScope, signal?: AbortSignal): Promise<string> {
+    const value = object(await this.request('POST', '/printers', {session, selection: {scope}}, signal));
+    return handle(string(value.handle));
+  }
+  async printerSnapshot(connection: string, signal?: AbortSignal): Promise<NativePrinterSummary> {
+    const value = object(await this.request('GET', '/printers/' + handle(connection), undefined, signal));
+    const state = value.state;
+    if (state !== 'connecting' && state !== 'ready' && state !== 'waiting_for_output' && state !== 'resolving_output' && state !== 'closing' && state !== 'closed' && state !== 'failed') {
+      throw new NativeRequestError(0, 'INVALID_REPLY');
+    }
+    if (!Array.isArray(value.jobs)) throw new NativeRequestError(0, 'INVALID_REPLY');
+    const jobs: NativePrinterJob[] = value.jobs.map(entry => {
+      const row = object(entry);
+      const format = row.format;
+      const boundary = row.boundary;
+      const judgment = row.judgment;
+      if ((format !== 'scs' && format !== 'host_transformed') || (boundary !== 'eoj' && boundary !== 'clear')
+          || (judgment !== 'flushed' && judgment !== 'awaiting' && judgment !== 'written' && judgment !== 'cancelled')) {
+        throw new NativeRequestError(0, 'INVALID_REPLY');
+      }
+      if (typeof row.truncated !== 'boolean' || typeof row.available !== 'boolean') throw new NativeRequestError(0, 'INVALID_REPLY');
+      return {
+        id: integer(row.id, 1, Number.MAX_SAFE_INTEGER),
+        format,
+        pages: row.pages === null ? null : integer(row.pages, 0, 100000),
+        boundary,
+        truncated: row.truncated,
+        available: row.available,
+        judgment,
+      };
+    });
+    const parseReceipt = (raw: unknown): NativePrinterReceipt | null => {
+      if (raw === null || raw === undefined) return null;
+      const r = object(raw);
+      const decision = r.decision === null ? null : r.decision === 'written' || r.decision === 'cancel' ? r.decision : undefined;
+      if (decision === undefined || typeof r.accepted !== 'boolean' || typeof r.delivery !== 'string') throw new NativeRequestError(0, 'INVALID_REPLY');
+      return {job: integer(r.job, 1, Number.MAX_SAFE_INTEGER), decision, accepted: r.accepted, delivery: r.delivery};
+    };
+    return {
+      handle: handle(string(value.handle)),
+      state,
+      failure: value.failure === null || value.failure === undefined ? null : string(value.failure),
+      jobs,
+      evicted_jobs: integer(value.evicted_jobs, 0, Number.MAX_SAFE_INTEGER),
+      last_decision: parseReceipt(value.last_decision),
+      abandoned_decision: parseReceipt(value.abandoned_decision),
+    };
+  }
+  async printerDecision(connection: string, job: number, decision: 'written' | 'cancel', signal?: AbortSignal): Promise<NativePrinterReceipt> {
+    const id = integer(job, 1, Number.MAX_SAFE_INTEGER);
+    const r = object(await this.request('POST', '/printers/' + handle(connection) + '/jobs/' + id + '/decision', {decision}, signal));
+    const d = r.decision === null ? null : r.decision === 'written' || r.decision === 'cancel' ? r.decision : undefined;
+    if (d === undefined || typeof r.accepted !== 'boolean' || typeof r.delivery !== 'string') throw new NativeRequestError(0, 'INVALID_REPLY');
+    return {job: integer(r.job, 1, Number.MAX_SAFE_INTEGER), decision: d, accepted: r.accepted, delivery: r.delivery};
+  }
+  async closePrinter(connection: string, signal?: AbortSignal, keepalive = false): Promise<void> {
+    await this.decode(await this.perform('DELETE', '/printers/' + handle(connection), undefined, signal, {keepalive}));
   }
 }

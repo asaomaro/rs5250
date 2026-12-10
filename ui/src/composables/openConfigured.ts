@@ -4,7 +4,7 @@ import { sessionsStore } from "../stores/sessions.js";
 import { workspaceStore } from "../stores/workspace.js";
 import { watchesStore } from "../stores/watches.js";
 import { makePaneTabId } from "../paneLabels.js";
-import { openNativeSession } from "../native/vue-session.js";
+import { openNativePrinter, openNativeSession } from "../native/vue-session.js";
 import { parseSettingsRef } from "../native/settings.js";
 import { MSG_NATIVE_UNAVAILABLE } from "./opMessages.js";
 
@@ -109,8 +109,14 @@ async function open(ref: string, force = false): Promise<void> {
       // あり、QSYSOPR には無関係な他ジョブのメッセージしか無かった
       ...(sys?.signonUser !== undefined ? { signonUser: sys.signonUser } : {})
     };
-    if (!parseSettingsRef(s.ref) || s.sessionType !== "display") throw new Error(MSG_NATIVE_UNAVAILABLE);
-    await openNativeSession(s.ref, s.name, meta, s.system);
+    if (!parseSettingsRef(s.ref)) throw new Error(MSG_NATIVE_UNAVAILABLE);
+    if (s.sessionType === "printer") {
+      await openNativePrinter(s.ref, s.name, meta, s.system);
+    } else if (s.sessionType === "display") {
+      await openNativeSession(s.ref, s.name, meta, s.system);
+    } else {
+      throw new Error(MSG_NATIVE_UNAVAILABLE);
+    }
     workspaceStore.showLauncher = false;
   } catch (e) {
     openError.value = e instanceof Error ? e.message : String(e);
