@@ -60,6 +60,28 @@ describe('reused settings store writes native versioned resources', () => {
     const before = writes.length;
     await expect(systemsStore.updateSession('personal:mainframe', {name: 'Invalid', system: 'shared:existing', sessionType: 'display'})).rejects.toBeInstanceOf(NativeRequestError);
     await expect(systemsStore.createSession({name: 'Unsupported', system: 'personal:existing', sessionType: 'display', enhanced: true})).rejects.toBeInstanceOf(NativeRequestError);
+    await expect(systemsStore.createSession({name: 'Watch', system: 'personal:existing', sessionType: 'dtaqwatch'})).rejects.toBeInstanceOf(NativeRequestError);
+    await expect(systemsStore.createSession({name: 'Hpt', system: 'personal:existing', sessionType: 'printer', transformTo: '*HP4'})).rejects.toBeInstanceOf(NativeRequestError);
+    await expect(systemsStore.createSession({name: 'VtSjis', system: 'personal:existing', sessionType: 'display', terminal: 'vt', vtEncoding: 'shift_jis'})).rejects.toBeInstanceOf(NativeRequestError);
+    await expect(systemsStore.createSession({name: 'M5', system: 'personal:existing', sessionType: 'display', terminal: '3270', model3270: 5})).rejects.toBeInstanceOf(NativeRequestError);
     expect(writes).toHaveLength(before);
+  });
+  it('creates and updates TN3270, VT, and 5250 printer sessions while preserving native options and rejecting kind changes', async () => {
+    await systemsStore.refresh();
+    const s3270 = await systemsStore.createSession({name: 'Mainframe', system: 'personal:existing', sessionType: 'display', terminal: '3270', model3270: 2});
+    const svt = await systemsStore.createSession({name: 'Shell', system: 'personal:existing', sessionType: 'display', terminal: 'vt', vtEncoding: 'utf-8'});
+    const sprt = await systemsStore.createSession({name: 'Printer', system: 'personal:existing', sessionType: 'printer', deviceName: 'PRT01', ccsid: 939});
+    expect(scopes.personal.configuration.sessions.find(r => r.label === 'Mainframe')?.kind).toBe('tn3270');
+    expect(scopes.personal.configuration.sessions.find(r => r.label === 'Shell')?.kind).toBe('vt');
+    expect(scopes.personal.configuration.sessions.find(r => r.label === 'Printer')).toMatchObject({kind: 'printer', device: 'PRT01', ccsid: 939});
+    await systemsStore.updateSession('personal:mainframe', {name: 'Updated 3270', system: 'personal:existing', sessionType: 'display', terminal: '3270', model3270: 2});
+    expect(scopes.personal.configuration.sessions.find(r => r.id === 'mainframe')?.display_options).toEqual({protocol: 'tn3270', model: 5, host_profile: 'generic'});
+    await systemsStore.updateSession(svt.ref, {name: 'Updated VT', system: 'personal:existing', sessionType: 'display', terminal: 'vt', vtEncoding: 'utf-8'});
+    await systemsStore.updateSession(sprt.ref, {name: 'Updated Printer', system: 'personal:existing', sessionType: 'printer', deviceName: 'PRT02', ccsid: 37});
+    expect(scopes.personal.configuration.sessions.find(r => r.label === 'Updated Printer')).toMatchObject({kind: 'printer', device: 'PRT02', ccsid: 37});
+    await expect(systemsStore.updateSession(s3270.ref, {name: 'Bad', system: 'personal:existing', sessionType: 'display', terminal: 'vt'})).rejects.toBeInstanceOf(NativeRequestError);
+    await systemsStore.removeSession(s3270.ref);
+    await systemsStore.removeSession(svt.ref);
+    await systemsStore.removeSession(sprt.ref);
   });
 });

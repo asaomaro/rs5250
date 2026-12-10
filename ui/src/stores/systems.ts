@@ -49,15 +49,23 @@ function systemValue(id: string, form: SystemForm): NativeSystem {
   return {id, label: form.name, endpoint: {host: form.host, port: form.port ?? (form.tls ? 992 : 23), security: form.tls ? 'tls' : 'plaintext'}};
 }
 
-/** Basic saved display properties use the current Rust shape; unsupported options are never silently stored as working. */
+/** Basic saved display/3270/VT/printer properties use the current Rust shape; unsupported options are rejected. */
 function sessionValue(id: string, system: string, form: SessionConfigForm, previous?: NativeSession): NativeSession {
-  if (form.sessionType !== 'display' || (form.terminal !== undefined && form.terminal !== '5250') ||
+  const kind: NativeSession['kind'] | undefined = form.sessionType === 'printer' ? 'printer'
+    : form.sessionType === 'display'
+      ? (form.terminal === '3270' ? 'tn3270' : form.terminal === 'vt' ? 'vt' : 'display')
+      : undefined;
+  if (!kind ||
       form.katakanaVariant === 'katakana-ex' || form.deviceNameRetry || form.keepAlive || form.keepAliveOptions ||
       (form.connectionHold !== undefined && form.connectionHold !== 'never') || form.enhanced ||
       form.associatedPrinter || form.associatedPrinterSession || form.watermark || form.pcCommand || form.webhook ||
+      form.printer || form.transformTo || form.dtaqWatch || form.msgWatch ||
+      (form.vtEncoding !== undefined && form.vtEncoding !== 'utf-8') ||
+      (form.model3270 !== undefined && form.model3270 !== 2) ||
+      form.rescueAction !== undefined || form.autoStart === false ||
       (form.idleTimeout !== undefined && form.idleTimeout !== 'never')) throw new NativeRequestError(0, 'UNSUPPORTED_SETTINGS');
-  if (previous && previous.kind !== 'display') throw new NativeRequestError(0, 'UNSUPPORTED_SETTINGS');
-  return {...previous, id, label: form.name, system, kind: 'display', ccsid: form.ccsid ?? null, device: form.deviceName || null};
+  if (previous && previous.kind !== kind) throw new NativeRequestError(0, 'UNSUPPORTED_SETTINGS');
+  return {...previous, id, label: form.name, system, kind, ccsid: form.ccsid ?? null, device: form.deviceName || null};
 }
 
 /**

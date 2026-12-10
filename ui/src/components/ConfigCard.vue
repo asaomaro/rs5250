@@ -1061,24 +1061,24 @@ const infoRows = computed(() => {
           <span class="cap">種類</span>
           <select v-model="sesForm.sessionType" :disabled="!creating">
             <option value="display">表示（画面）</option>
-            <option value="printer" disabled>プリンター（準備中）</option>
+            <option value="printer">プリンター</option>
             <option value="dtaqwatch" disabled>待ち行列監視（準備中）</option>
             <option value="msgwatch" disabled>メッセージ待ち受け（準備中）</option>
           </select>
         </label>
         <label v-if="sesForm.sessionType === 'display'" class="row">
           <span class="cap">端末の種類</span>
-          <select v-model="sesForm.terminal">
+          <select v-model="sesForm.terminal" :disabled="!creating">
             <option value="5250">5250（IBM i）</option>
-            <option value="3270" disabled>3270（メインフレーム）（準備中）</option>
-            <option value="vt" disabled>VT（文字モード）（準備中）</option>
+            <option value="3270">3270（メインフレーム）</option>
+            <option value="vt">VT（文字モード）</option>
           </select>
         </label>
         <!--
           VT の符号化。**CCSID とは軸が違う**——あちらは IBM i にコードページを申告する
           ためのもので、こちらは画面に流れるバイト列の読み方
         -->
-        <label v-if="sesForm.sessionType === 'display' && sesForm.terminal === 'vt'" class="row">
+        <label v-if="nativeSettingsCapabilities.connectionOptions && sesForm.sessionType === 'display' && sesForm.terminal === 'vt'" class="row">
           <span
             class="cap"
             title="画面に流れるバイト列の読み方です。IBM i の PASE や AIX の日本語ロケールでは Shift_JIS / EUC-JP が使われます"

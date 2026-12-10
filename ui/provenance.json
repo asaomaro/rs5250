@@ -58,7 +58,7 @@
       "target": "ui/src/components/ConfigCard.vue",
       "sha256": "d32adcfd1236c5b0e7dc37a9fbdcf06428a5a85da5254dde827f4619bc2b940e",
       "kind": "source_adapted",
-      "current_sha256": "6d153b25cd5fea29529fd371f5ad4059ccde8ee471b8130ca9a7716654355671",
+      "current_sha256": "5579daba60748233293a222ef9e60f1f4e93c240240c9cb919441144a6caf7fa",
       "change": "元のカード/その場編集/保存導線を保持。native shared参照と基本設定項目を結線し、保存契約が未結線の詳細操作を能力に合わせて抑止。sha256は取り込み時の原典hash"
     },
     {
@@ -748,7 +748,7 @@
       "target": "ui/src/stores/systems.ts",
       "sha256": "ec0c014ea0cdc458dde1709d32c79d68cc4ee64b4c0a00499820ac718cf0e98f",
       "kind": "source_adapted",
-      "current_sha256": "6adfecccfa59ee7889c85cb6a2e2f075b6da492690ed809825a70884c97946e9",
+      "current_sha256": "587955468a0db18408da4314c19b23bafa8d386dca944304dc691ebecae9f2e5",
       "change": "元の設定storeをnative scope/version資源へ結線。基本CRUD・古い応答破棄・認証境界消去・競合の非再送を追加。未結線詳細設定は明示拒否。sha256は取り込み時の原典hash"
     },
     {
