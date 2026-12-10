@@ -1,0 +1,6 @@
+# 判断ログ: 20261210-native-vue-multiprotocol-printer
+
+- **D1（設定 CRUD の `kind` 固定と未結線オプション拒否）**: `systems.ts` の `sessionValue()` で既存セッションの `kind` 変更（5250↔TN3270↔VT↔プリンター）を拒否し、`ConfigCard.vue` でも `:disabled="!creating"` とした。未結線オプション（監視・`transformTo`・`printer`・非既定 `vtEncoding`/`model3270`・`rescueAction`・`autoStart=false` 等）は暗黙の握り潰しを避け `UNSUPPORTED_SETTINGS` で拒否した。
+- **D2（TN3270/VT 投影の Rust サーバー契約準拠）**: `ui/src/native/frame.ts` は `crates/server/src/terminal/saved_display.rs` の `VersionedFrame` 契約に合わせ、TN3270 はデータセル側 `PROTECTED` 判定・ANSI 色・wrap フィールド・`HIDDEN` 秘匿を実装し、VT は `input_version`（`text`/`paste`/`key`）と `version`（`resize`）を分離し、幅2 `HIDDEN` セルの桁幅を空白で保持した。
+- **D3（5250 プリンターの 1 タブ 1 ハンドル所有と明示 EOJ 判断）**: `ui/src/native/printer-client.ts` は `/api/printers` の `Phase` 7 状態と `judgment` 4 値（`flushed`/`awaiting`/`written`/`cancelled`）を厳密に検査し、409 衝突時は切断も自動再送も行わない。SCS は sandboxed iframe `/preview` と `/file` で表示・取得し、ログアウト・タブ閉鎖時に必ず `DELETE` とローカル状態消去を行う。
+- **D4（通常配信先 `web/` と進捗台帳 `docs/migration/progress.json` の据え置き）**: TN3270・VT・5250 プリンターの Linux 実 WebView DOM 結合、Windows（WebView2）、実機 IBM i、OS IME、HPT WebView 結合が未検証であるため、`web/` の切替および受入進捗への加点は行わず、検証範囲と未検証の穴を `README.md`・`ui/README.md`・`test-result.md` に明記した。

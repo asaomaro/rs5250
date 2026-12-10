@@ -20,3 +20,12 @@
 - T3 round1 [must]: `jobs[].judgment` に `written`/`cancelled` を受理するよう修正し、テストのモックも実サーバー契約（`waiting_for_output`/`ready`/`written`/`flushed`）へ統一 [conv:-]
 - T3 round1 [should]: `PrinterPane.vue` のジョブ一覧で `cancelled` を「取消済」として「完了」と区別表示 [conv:-]
 - T3 round2: CHECK ok / FINDINGS 0。3件の契約整合修正とビルド・provenance 整合を確認
+
+## 横断点検（cross）
+- cross round1: CHECK ok / FINDINGS 1（nit 1: `ui/test/native-session-live.ts` の未宣言プロパティ `vtCols`/`vtRows` を除去し `90cb7d6` で修正・再検証済み）
+
+## 独立最終レビュー
+- round1: VERDICT request-changes / MUST 1 / SHOULD 0 / NIT 1
+  - [must] `README.md` と `test-result.md` において、Linux WebKitGTK 実 WebView（`terminal-webview-smoke.py --vue`）の確認範囲が既存 5250 回帰のみであること（TN3270・VT・5250 プリンターは `native-vue-client-smoke.py` による実 HTTP 合成対向検証であり、Linux 実 WebView DOM 結合は未実施）を正確に揃えて明記する [conv:-] → `0c32e26` で修正
+  - [nit] `PrinterPane.vue` のサイドバー検索入力が `isNativePrinter` 時に `nativeJobs` へ未接続（既存テンプレート流用に伴う軽微事項、差し戻し対象外） [conv:-]
+- round2（修正差分再レビュー）: VERDICT approve / MUST 0 / SHOULD 0 / NIT 1
