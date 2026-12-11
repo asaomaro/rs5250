@@ -11,7 +11,7 @@
 - 実行前提: Linux 専用、Node 無し PATH（`PATH=/no-node-runtime` または一時空ディレクトリ）、専用 Xvfb（`--xvfb` 引数、`scripts/terminal-webview-smoke.py` と同様の `display_server` 管理）、`--desktop`（既定 `target/debug/ts5250-desktop`）・`--server`（既定 `target/debug/ts5250-server`）・`--web-root`（既定 `web`）。
 - 1 回の実行で 2 ラウンド連続検証を行い、各ラウンドごとに独立した一時 `--state-dir` を作成して `ts5250-server account-init --state-dir <state> --user testadmin` を実行する（1 ラウンド内では全 4 フェーズが同一 `<state>` を共有し、ラウンド間では状態を分離する）:
   1. **フェーズ 1（実端末接続中の通常終了）**:
-     - 1 台目の `ts5250-desktop --web-root <web> --accounts --state-dir <state> --smoke-test` を起動し、`server-ready`・`webview-ready`（`crates/desktop/src/main.rs:94-110`）を確認する。
+     - 1 台目の `ts5250-desktop --web-root <web> --accounts --state-dir <state> --smoke-test` を起動し、`server-ready`・`authority-ui` (`role == 'guest'`、`crates/desktop/src/main.rs:216-244` の `webview-ready` 後に起動) を確認する。
      - 同一 origin API で `testadmin` サインイン → 個人設定へシステム `primary`（合成 5250 ホスト宛）・セッション `main`（5250, CCSID 37）を新規保存（`PUT /api/settings?scope=personal`）。
      - `POST /api/terminals` で `main` を開き、合成 5250 ホストが初期画面を送出して `GET /api/terminals/{handle}` が `open`・入力可能（`!locked`）になることを確認する。
      - 端末を切断せず接続中のまま `ts5250-desktop` へ `SIGTERM` を送り、終了コード `0`・HTTP 待受け閉鎖（`connect_ex != 0`）・合成 5250 ホスト側 TCP ソケット EOF（`recv(1) == b''`）を確認する。
