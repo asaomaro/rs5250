@@ -1,0 +1,4 @@
+# 判断ログ: 20261211-native-association-failure
+
+- **D1（ACS タイマー経路準拠のフォールバックと認可境界の分離）**: ACS `acshod2.jar` の `AssociatedPrinterSession5250::{startTheTimer, run, createAndRunTerminal}` と移行元 `ws-handler.ts::prepareAssociation` に合わせ、非認可の関連プリンター失敗・10 秒期限切れ時はプリンターを回収しつつ `IBMASSOCPRT` なしで 5250 表示端末を起動し、`/api/terminals/{handle}/printer` へ `{"state":"unavailable","reason":"failed"|"timeout"}` を返す契約とした。一方、`attach()` の `printer::Error::Access(_)`（認可失効）や `stopping`/`unclaimed` では表示端末を起動せず `Phase::Closed` とし、`IBMASSOCPRT` 宣言済み後の初回画面到達前プリンター喪失の中断契約も維持した。
+- **D2（進捗台帳 `T10.association-failure-linux` のみ加点）**: T1 taskcheck（round 2 `FINDINGS: 0`）・T2 Linux 実 WebView 2 回連続検証・T1+T2 `cross` 点検（`CHECK ok`、`0b03725`）を先にコミット確定したうえで前回スナップショットを保存し、`T10.association-failure-linux`（重み 1/12）のみを受入済みへ更新した（67.3% → 67.9%）。Windows・実機は未検証のまま据え置いた。
