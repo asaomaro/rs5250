@@ -4,7 +4,7 @@
 Linux 実 WebView の HPT 検証（T1）、再利用 Vue の実 HTTP HPT 検証（T2）、進捗台帳同期と回帰確認（T3）の 3 タスクで直列に実装・検証・commit/push する。12月4日規約に従い、試験・検証スクリプトと台帳更新が中心の本 work では、T1・T2 完了後の横断 `cross` と最終独立 `review` で点検を行う（製品コードの権限・状態遷移を変更する場合はそのタスクで taskcheck を実施する）。
 
 ## 実装タスク
-- [ ] T1: `scripts/terminal-webview-smoke.py` に `--printer-hpt`（`configure_accounts` の `transform_to: "*HP4"`、`printer_hpt_host`、`verify_printer_hpt`）を追加し、Linux 実 WebView（WebKitGTK + 専用 Xvfb、Node 無し PATH）で非プレビュー・`ts5250-report-1.prn` バイト一致・ダウンロード時 EOJ 判断応答未送信・明示 `written`/`cancel`・切断後 `/file` 404 とログアウト失効を 2 回連続検証し、既存 SCS `--printer --printer-download-only` の無退行も確認する。
+- [x] T1: `scripts/terminal-webview-smoke.py` に `--printer-hpt`（`configure_accounts` の `transform_to: "*HP4"`、`printer_hpt_host`、`verify_printer_hpt`）を追加し、Linux 実 WebView（WebKitGTK + 専用 Xvfb、Node 無し PATH）で非プレビュー・`ts5250-report-1.prn` バイト一致・ダウンロード時 EOJ 判断応答未送信・明示 `written`/`cancel`・切断後 `/file` 404 とログアウト失効を 2 回連続検証し、既存 SCS `--printer --printer-download-only` の無退行も確認する。
       対象: `scripts/terminal-webview-smoke.py`
       依存: なし
       AC: AC1, AC2, AC4

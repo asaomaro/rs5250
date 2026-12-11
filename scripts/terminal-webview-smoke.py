@@ -755,7 +755,7 @@ def display_server(binary):
 SYNTHETIC_PASSWORD = 'testauthoritysample'
 
 
-def configure_accounts(origin, port, multiprotocol=False, printer=False, associated_port=None):
+def configure_accounts(origin, port, multiprotocol=False, printer=False, associated_port=None, printer_hpt=False):
     def api(method, path, value=None, cookie=None):
         headers = {'Origin': origin.rstrip('/')}
         if value is not None:
@@ -786,9 +786,12 @@ def configure_accounts(origin, port, multiprotocol=False, printer=False, associa
                  'display_options':{'protocol':'vt', 'rows':25, 'columns':81}},
             ]
         if printer:
+            printer_options = {'output_mode': 'confirm'}
+            if printer_hpt:
+                printer_options['transform_to'] = '*HP4'
             configuration['sessions'] = [
                 {'id': 'reports', 'label': label, 'system': 'fixture', 'kind': 'printer', 'ccsid': 939,
-                 'printer_options': {'output_mode': 'confirm'}},
+                 'printer_options': printer_options},
             ]
         if associated_port is not None and scope == 'shared':
             configuration['systems'].append({'id':'reports', 'label':'Reports', 'endpoint':{
@@ -1037,6 +1040,38 @@ def printer_host(listener, events, check_decision_fetch_failure):
                 peer.sendall(printer_record(1, 8))
                 events.put('second report')
             assert peer.recv(1) == b'', 'the saved printer stayed open'
+            events.put('closed')
+    except Exception as error:
+        events.put(error)
+
+
+HPT_PAYLOAD_1 = bytes([0x1b, 0x25, 0xff, 0x00, 0xfe, 0x3c, 0x42, 0x3e])
+HPT_PAYLOAD_2 = bytes([0x1b, 0x45, 0x00, 0x7f, 0xab])
+
+
+def printer_hpt_host(listener, events):
+    try:
+        with listener.accept()[0] as peer:
+            peer.settimeout(4 * LIMIT)
+            peer.sendall(bytes.fromhex('fffd00fffb00'))
+            assert read_exact(peer, 6) == bytes.fromhex('fffb00fffd00')
+            startup = bytearray(b'\x40' * 62)
+            startup[6:10] = 'I902'.encode('cp037')
+            peer.sendall(printer_record(0, 0, startup, 0x90))
+            expected = bytes.fromhex('000a12a0010204000001')
+            peer.sendall(printer_record(1, 0, HPT_PAYLOAD_1))
+            assert telnet_record(peer) == expected
+            peer.sendall(printer_record(1, 8))
+            events.put('report1')
+            assert telnet_record(peer) == expected
+            events.put('written decision')
+            peer.sendall(printer_record(1, 0, HPT_PAYLOAD_2))
+            assert telnet_record(peer) == expected
+            peer.sendall(printer_record(1, 8))
+            events.put('report2')
+            assert telnet_record(peer) == expected
+            events.put('cancel decision')
+            assert peer.recv(1) == b'', 'the saved HPT printer stayed open'
             events.put('closed')
     except Exception as error:
         events.put(error)
@@ -1364,6 +1399,120 @@ def verify_printer(browser, child, origin, port, host_events, desktop_events, wi
     return saved_name
 
 
+def verify_printer_hpt(browser, child, origin, port, host_events, desktop_events, windows, downloads):
+    configure_accounts(origin, port, printer=True, printer_hpt=True)
+    ui_role(child, desktop_events, 'guest', 0)
+    browser.sign_in('testadmin', SYNTHETIC_PASSWORD)
+    ui_role(child, desktop_events, 'administrator', 2)
+    browser.open_saved(True)
+    event(host_events, 'report1')
+    received = printer_ui(child, desktop_events, lambda item: item['visible'] and item['jobs'] == 1)
+    assert not received['preview'] and not received['canPrint'], 'HPT showed an SCS preview before selection'
+    if windows:
+        browser.evaluate("document.getElementById('printer-jobs').focus()")
+        browser.key('ArrowDown', 'ArrowDown', 40)
+    else:
+        if received['focused'] != 'printer-jobs':
+            browser.key('Tab')
+        browser.key('Down')
+        browser.key('Tab')
+    dl_state = printer_ui(child, desktop_events, lambda item: item['focused'] == 'printer-download')
+    assert not dl_state['preview'] and not dl_state['canPrint'], 'HPT enabled preview or print'
+    if windows:
+        browser.click_rect('#printer-download')
+    else:
+        browser.key('Return')
+    expected_file = downloads / 'ts5250-report-1.prn'
+
+    def received_hpt():
+        if not expected_file.is_file():
+            return None
+        try:
+            body = expected_file.read_bytes()
+        except OSError:
+            return None
+        return expected_file if body == HPT_PAYLOAD_1 else None
+
+    saved = eventually(received_hpt)
+    assert host_events.empty(), 'downloading HPT sent an EOJ decision'
+    if windows:
+        browser.click_rect('#printer-written')
+    else:
+        browser.key('Tab')
+        printer_ui(child, desktop_events, lambda item: item['focused'] == 'printer-written')
+        browser.key('Return')
+    printer_ui(child, desktop_events, lambda item: item['confirming'] and item['focused'] == 'printer-dismiss')
+    if windows:
+        browser.key('Escape', 'Escape', 27)
+    else:
+        browser.key('Escape')
+    printer_ui(child, desktop_events, lambda item: not item['confirming'] and item['focused'] == 'printer-written')
+    assert host_events.empty(), 'Escape released the HPT EOJ decision'
+    if windows:
+        browser.click_rect('#printer-written')
+    else:
+        browser.key('Return')
+    printer_ui(child, desktop_events, lambda item: item['confirming'])
+    if windows:
+        browser.click_rect('#printer-accept')
+    else:
+        browser.key('Tab')
+        browser.key('Return')
+    event(host_events, 'written decision')
+    responded = printer_ui(child, desktop_events, lambda item: item['sent'] and item['focused'] == 'printer-jobs')
+    event(host_events, 'report2')
+    if responded['jobs'] != 2:
+        printer_ui(child, desktop_events, lambda item: item['jobs'] == 2)
+    if windows:
+        browser.evaluate("""(() => {
+          const jobs = document.getElementById('printer-jobs');
+          jobs.value = '2';
+          jobs.dispatchEvent(new Event('change'));
+        })()""")
+        browser.click_rect('#printer-cancel')
+    else:
+        browser.key('Down')
+        browser.key('Tab')
+        printer_ui(child, desktop_events, lambda item: item['focused'] == 'printer-download')
+        browser.key('Tab')
+        printer_ui(child, desktop_events, lambda item: item['focused'] == 'printer-written')
+        browser.key('Tab')
+        cancel_state = printer_ui(child, desktop_events, lambda item: item['focused'] == 'printer-cancel')
+        assert not cancel_state['preview'] and not cancel_state['canPrint'], 'second HPT enabled preview or print'
+        browser.key('Return')
+    printer_ui(child, desktop_events, lambda item: item['confirming'] and item['focused'] == 'printer-dismiss')
+    if windows:
+        browser.click_rect('#printer-accept')
+    else:
+        browser.key('Tab')
+        browser.key('Return')
+    event(host_events, 'cancel decision')
+    printer_ui(child, desktop_events, lambda item: item['sent'] and item['focused'] == 'printer-jobs')
+    if windows:
+        browser.click_rect('#terminal-close')
+    else:
+        browser.key('Tab', 'Shift_L')
+        browser.key('Return')
+    event(host_events, 'closed')
+    printer_ui(child, desktop_events,
+               lambda item: not item['visible'] and not item['preview'] and item['focused'] == 'terminal-selection')
+    if windows:
+        browser.log_out()
+    else:
+        browser.key('Tab', 'Shift_L')
+        browser.key('Return')
+    ui_role(child, desktop_events, 'guest', 0)
+    try:
+        urllib.request.urlopen(urllib.request.Request(
+            origin + 'api/printers/0000000000000000/jobs/1/file',
+            headers={'Origin': origin.rstrip('/')},
+        ), timeout=LIMIT)
+        raise AssertionError('unauthenticated HPT file request succeeded after logout')
+    except urllib.error.HTTPError as error:
+        assert error.code in (401, 404), f'unexpected status after logout: {error.code}'
+    return saved.name
+
+
 def verify_associated(browser, child, origin, display_port, printer_port, host_events,
                       printer_events, desktop_events, windows):
     configure_accounts(origin, display_port, associated_port=printer_port)
@@ -1590,7 +1739,7 @@ def verify_vue(browser, child, origin, port, host_events, desktop_events, window
 
 
 def check(binary, web, profile, display_name, scrollbars, account_binary=None, multiprotocol=False,
-          printer=False, printer_io=False, printer_download=False, associated=False, vue=False):
+          printer=False, printer_io=False, printer_download=False, associated=False, vue=False, printer_hpt=False):
     env = {key: value for key, value in os.environ.items() if
            not any(word in key.upper() for word in ('TS5250_STATE_KEY', 'AS400', 'PUB400', 'SECRET'))}
     windows = sys.platform == 'win32'
@@ -1599,7 +1748,7 @@ def check(binary, web, profile, display_name, scrollbars, account_binary=None, m
         assert all(shutil.which(tool, path=env['PATH']) is None for tool in ('node', 'npm', 'npx'))
         debug_port = None
         downloads = None
-        if printer_io or printer_download:
+        if printer_io or printer_download or printer_hpt:
             if not windows:
                 downloads = Path(temp) / 'downloads'
                 downloads.mkdir()
@@ -1629,7 +1778,7 @@ def check(binary, web, profile, display_name, scrollbars, account_binary=None, m
                 input=(SYNTHETIC_PASSWORD + '\n').encode('ascii'), capture_output=True, env=env, timeout=LIMIT,
             )
             assert bootstrap.returncode == 0 and not bootstrap.stdout
-            if (printer_io or printer_download) and windows:
+            if (printer_io or printer_download or printer_hpt) and windows:
                 downloads = Path(state) / 'downloads'
                 downloads.mkdir()
             startup = ['--accounts', '--state-dir', state]
@@ -1652,7 +1801,10 @@ def check(binary, web, profile, display_name, scrollbars, account_binary=None, m
                     host(listener, host_events, profile, restored, saved=True, associated_device=b'REPORT1')
                     return
                 if printer:
-                    printer_host(listener, host_events, windows)
+                    if printer_hpt:
+                        printer_hpt_host(listener, host_events)
+                    else:
+                        printer_host(listener, host_events, windows)
                     return
                 if multiprotocol:
                     for protocol in ('tn3270', 'vt') * 2:
@@ -1682,6 +1834,17 @@ def check(binary, web, profile, display_name, scrollbars, account_binary=None, m
                                 'delayed_input_blocks_switch': windows,
                                 'replacement_grant_preserves_display': windows}
                     if printer:
+                        if printer_hpt:
+                            saved_name = verify_printer_hpt(
+                                browser, child, origin, listener.getsockname()[1], host_events,
+                                desktop_events, windows, downloads)
+                            return {'engine': 'webview2' if windows else 'webkitgtk',
+                                    'node_tools_removed_from_path': True, 'printer_hpt_no_preview': True,
+                                    'printer_hpt_file_saved': saved_name == 'ts5250-report-1.prn',
+                                    'printer_hpt_bytes_exact': True,
+                                    'printer_hpt_written_and_cancel_wire': True,
+                                    'printer_hpt_disconnect_and_logout_cleared': True,
+                                    'fixture_filename': saved_name}
                         saved_name = verify_printer(
                             browser, child, origin, listener.getsockname()[1], host_events,
                             desktop_events, windows, downloads, printer_io)
@@ -1764,6 +1927,8 @@ def main():
     parser.add_argument('--printer-io', action='store_true', help='also save a fixture and cancel system printing')
     parser.add_argument('--printer-download-only', action='store_true',
                         help='save a fixture without opening native system printing')
+    parser.add_argument('--printer-hpt', action='store_true',
+                        help='exercise HPT (*HP4) opaque file download, explicit written/cancel EOJ, and close/logout clearing')
     args = parser.parse_args()
     if args.vue and (not args.account_server or args.multiprotocol or args.printer or args.associated_printer or args.scrollbars):
         parser.error('--vue requires its own basic --account-server run')
@@ -1773,9 +1938,9 @@ def main():
         parser.error('--printer requires --account-server and its own run')
     if args.associated_printer and (not args.account_server or args.printer or args.multiprotocol):
         parser.error('--associated-printer requires --account-server and its own run')
-    if (args.printer_io or args.printer_download_only) and not args.printer:
+    if (args.printer_io or args.printer_download_only or args.printer_hpt) and not args.printer:
         parser.error('printer file tests require --printer')
-    if args.printer_io and args.printer_download_only:
+    if sum(bool(flag) for flag in (args.printer_io, args.printer_download_only, args.printer_hpt)) > 1:
         parser.error('choose one printer file test mode')
     if sys.platform.startswith('linux') and not args.xvfb:
         parser.error('specify Xvfb with --xvfb')
@@ -1789,7 +1954,7 @@ def main():
                 result = check(args.binary.resolve(), args.web_root.resolve(), profile, display_name, args.scrollbars,
                                args.account_server.resolve() if args.account_server else None,
                                args.multiprotocol, args.printer, args.printer_io, args.printer_download_only,
-                               args.associated_printer, args.vue)
+                               args.associated_printer, args.vue, args.printer_hpt)
                 print(json.dumps(result), flush=True)
 
 
