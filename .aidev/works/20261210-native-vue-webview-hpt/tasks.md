@@ -8,7 +8,7 @@ Linux 実 WebView の HPT 検証（T1）、再利用 Vue の実 HTTP HPT 検証�
       対象: `scripts/terminal-webview-smoke.py`
       依存: なし
       AC: AC1, AC2, AC4
-- [ ] T2: `scripts/native-vue-client-smoke.py` と `ui/test/native-session-live.ts` に HPT 合成対向（5 系統目）を追加し、再利用 Vue ストア経由で `host_transformed`・`/preview` 404・`/file` 不透明バイト一致・明示 `cancel` 判断・ログアウト回収を Node 無し PATH で検証する。
+- [x] T2: `scripts/native-vue-client-smoke.py` と `ui/test/native-session-live.ts` に HPT 合成対向（5 系統目）を追加し、再利用 Vue ストア経由で `host_transformed`・`/preview` 404・`/file` 不透明バイト一致・明示 `cancel` 判断・ログアウト回収を Node 無し PATH で検証する。
       対象: `scripts/native-vue-client-smoke.py`, `ui/test/native-session-live.ts`
       依存: T1
       AC: AC3, AC4

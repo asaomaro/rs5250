@@ -7,3 +7,10 @@
 - SCS 回帰: 同 `--printer --printer-download-only`
   - 結果: exit 0（2 回連続成功、`fixture_filename: "ts5250-report-1.html"`）
 - 製品コード（`crates/`・`web/`）への修正不要を確認
+
+## T2: 再利用 Vue の実 HTTP HPT 検証（`scripts/native-vue-client-smoke.py`）
+- `scripts/native-vue-client-smoke.py` に 5 系統目の合成対向 `listener_printer_hpt` を追加し、`ui/test/native-session-live.ts` で `transform_to: "*HP4"`, `output_mode: "confirm"` の保存プリンターを `openNativePrinter` で接続し、`format === 'host_transformed'`・`pages === null`・`/preview` 404・`/file` 不透明バイト一致・`decideNativePrinter(..., 'cancel')` 後の `judgment === 'cancelled'` / `available === false` / `/file` 404・ログアウト時のソケット EOF とストア消去を検証
+- 実行: `python3 scripts/native-vue-client-smoke.py --server target/debug/ts5250-server --bun /tmp/rs5250-vue-research/bun-linux-x64/bun`
+  - 結果: exit 0（全 12 項目 `true`、`printer_hpt_file_cancel_eoj: true`, `node_absent: true`）
+- 実行: `PATH=/no-node-runtime /tmp/rs5250-vue-research/bun-linux-x64/bun test ui/test/`
+  - 結果: exit 0（44 pass / 0 fail / 1103 expect）

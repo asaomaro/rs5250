@@ -8,6 +8,7 @@ const input = JSON.parse(await Bun.stdin.text()) as {
   port3270: number;
   portVt: number;
   portPrinter: number;
+  portPrinterHpt: number;
 };
 const validPort = (value: unknown) => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 65535;
 if (
@@ -16,7 +17,8 @@ if (
   !validPort(input.port) ||
   !validPort(input.port3270) ||
   !validPort(input.portVt) ||
-  !validPort(input.portPrinter)
+  !validPort(input.portPrinter) ||
+  !validPort(input.portPrinterHpt)
 ) throw new Error('invalid isolated fixture');
 const original = globalThis.fetch;
 let cookie = '';
@@ -68,14 +70,19 @@ const sysVt = await systemsStore.createSystem({name: 'Fixture VT', host: '127.0.
 const sesVt = await systemsStore.createSession({name: 'Shell VT', system: sysVt.ref, sessionType: 'display', terminal: 'vt', vtEncoding: 'utf-8'});
 const sysPrt = await systemsStore.createSystem({name: 'Fixture Printer', host: '127.0.0.1', port: input.portPrinter, tls: false});
 const sesPrt = await systemsStore.createSession({name: 'SCS Printer', system: sysPrt.ref, sessionType: 'printer', ccsid: 939});
+const sysHpt = await systemsStore.createSystem({name: 'Fixture HPT Printer', host: '127.0.0.1', port: input.portPrinterHpt, tls: false});
+const sesHpt = await systemsStore.createSession({name: 'HPT Printer', system: sysHpt.ref, sessionType: 'printer', ccsid: 939});
 const personalSettings = await api.settings('personal');
 const prtId = sesPrt.ref.slice('personal:'.length);
+const hptId = sesHpt.ref.slice('personal:'.length);
 await api.replaceSettings('personal', {
   version: personalSettings.version,
   configuration: {
     systems: personalSettings.configuration.systems,
     sessions: personalSettings.configuration.sessions.map(row =>
-      row.id === prtId ? {...row, printer_options: {output_mode: 'confirm'}} : row,
+      row.id === prtId ? {...row, printer_options: {output_mode: 'confirm'}}
+      : row.id === hptId ? {...row, printer_options: {output_mode: 'confirm', transform_to: '*HP4'}}
+      : row,
     ),
   },
 });
@@ -150,15 +157,35 @@ check(fileRes.status === 200 && (await fileRes.text()) === previewHtml, 'printer
 await decideNativePrinter(handlePrt, job.id, 'written');
 await eventually(() => statePrt.nativePrinter?.jobs[0]?.judgment === 'written', 'printer judgment written');
 
-// 6. Logout closes both active 5250 display and 5250 printer handles and clears scopes
+// 5b. 5250 HPT Printer live roundtrip (non-preview + opaque /file + explicit cancel EOJ)
+const handleHpt = await openNativePrinter(sesHpt.ref, 'HPT Printer', {terminal: '5250'}, sysHpt.ref);
+const stateHpt = sessionsStore.get(handleHpt)!;
+check(stateHpt && stateHpt.kind === 'printer' && stateHpt.client.kind === 'native-printer', 'HPT printer kind');
+await eventually(() => stateHpt.nativePrinter?.state === 'waiting_for_output' && stateHpt.nativePrinter.jobs.length === 1 && stateHpt.nativePrinter.jobs[0]?.judgment === 'awaiting', 'HPT awaiting');
+const hptJob = stateHpt.nativePrinter!.jobs[0]!;
+check(hptJob.format === 'host_transformed' && hptJob.pages === null && hptJob.available === true, 'HPT job flags');
+const hptPreviewRes = await fetch(`/api/printers/${encodeURIComponent(handleHpt)}/jobs/${hptJob.id}/preview`);
+check(hptPreviewRes.status === 404, 'HPT preview 404');
+const hptFileRes = await fetch(`/api/printers/${encodeURIComponent(handleHpt)}/jobs/${hptJob.id}/file`);
+check(hptFileRes.status === 200, 'HPT file 200');
+const hptBytes = new Uint8Array(await hptFileRes.arrayBuffer());
+const expectedHpt = new Uint8Array([0x1b, 0x25, 0xff, 0x00, 0xfe, 0x3c, 0x42, 0x3e]);
+check(hptBytes.length === expectedHpt.length && hptBytes.every((b, i) => b === expectedHpt[i]), 'HPT opaque bytes exact');
+await decideNativePrinter(handleHpt, hptJob.id, 'cancel');
+await eventually(() => stateHpt.nativePrinter?.jobs[0]?.judgment === 'cancelled' && stateHpt.nativePrinter.jobs[0]?.available === false, 'HPT judgment cancelled');
+const hptAfterCancel = await fetch(`/api/printers/${encodeURIComponent(handleHpt)}/jobs/${hptJob.id}/file`);
+check(hptAfterCancel.status === 404, 'HPT file 404 after cancel');
+
+// 6. Logout closes active 5250 display, SCS printer, and HPT printer handles and clears scopes
 const second = await openNativeSession(configured.ref, 'Fixture display', {terminal: '5250'}, system.ref);
 const secondState = sessionsStore.get(second)!;
 await eventually(() => secondState.nativeView?.fields.length === 2 && !secondState.nativeView.locked, 'second 5250 ready');
 await authStore.logout();
 check(sessionsStore.get(second) === undefined && secondState.snapshot === undefined && secondState.nativeView === undefined, 'logout cleared 5250');
 check(sessionsStore.get(handlePrt) === undefined && statePrt.nativePrinter === undefined, 'logout cleared printer');
+check(sessionsStore.get(handleHpt) === undefined && stateHpt.nativePrinter === undefined, 'logout cleared HPT printer');
 check(systemsStore.systems.length === 0 && systemsStore.sessions.length === 0 && systemsStore.menuSystem === undefined, 'logout cleared scopes');
-check(!workspaceStore.groups().some(group => group.tabs.includes(second) || group.tabs.includes(handlePrt)), 'logout cleared tabs');
+check(!workspaceStore.groups().some(group => group.tabs.includes(second) || group.tabs.includes(handlePrt) || group.tabs.includes(handleHpt)), 'logout cleared tabs');
 check((await api.access()).user === null, 'logout cleared access');
 await Bun.write(Bun.stdout, JSON.stringify({
   vue_stores_native_http: true,
@@ -168,6 +195,7 @@ await Bun.write(Bun.stdout, JSON.stringify({
   tn3270_projection_edit_aid: true,
   vt_projection_input_resize: true,
   printer_scs_preview_file_eoj: true,
+  printer_hpt_file_cancel_eoj: true,
   disconnect: true,
   logout_clears_content_and_scopes: true,
   synthetic_only: true,

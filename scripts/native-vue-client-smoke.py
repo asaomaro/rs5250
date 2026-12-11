@@ -85,10 +85,11 @@ def main():
         socket.socket() as listener_3270,
         socket.socket() as listener_vt,
         socket.socket() as listener_printer,
+        socket.socket() as listener_printer_hpt,
     ):
         state = Path(temporary) / 'state'
         authority.initialize(args.server.resolve(), state, environment)
-        for sock in (listener_5250, listener_3270, listener_vt, listener_printer):
+        for sock in (listener_5250, listener_3270, listener_vt, listener_printer, listener_printer_hpt):
             sock.bind(('127.0.0.1', 0))
             sock.listen(1)
             sock.settimeout(25)
@@ -166,9 +167,29 @@ def main():
             except BaseException as error:
                 results.put(('printer', error))
 
+        def peer_printer_hpt():
+            try:
+                with listener_printer_hpt.accept()[0] as connection:
+                    connection.settimeout(20)
+                    connection.sendall(bytes([255, 253, 0, 255, 251, 0]))
+                    assert wire.read_exact(connection, 6) == bytes([255, 251, 0, 255, 253, 0])
+                    status = bytearray([0x40] * 62)
+                    status[6:10] = bytes([0xc9, 0xf9, 0xf0, 0xf2])
+                    send_printer_record(connection, 0, 0, bytes(status))
+                    send_printer_record(connection, 1, 0, bytes([0x1b, 0x25, 0xff, 0x00, 0xfe, 0x3c, 0x42, 0x3e]))
+                    data_ack = read_eor_frame(connection)
+                    assert len(data_ack) >= 10, 'HPT printer data ack too short'
+                    send_printer_record(connection, 1, 8, b'')
+                    eoj_ack = read_eor_frame(connection)
+                    assert len(eoj_ack) >= 10, 'HPT printer EOJ ack too short'
+                    assert connection.recv(1) == b'', 'native Vue HPT printer logout did not retire its socket'
+                results.put(('printer_hpt', True))
+            except BaseException as error:
+                results.put(('printer_hpt', error))
+
         threads = [
             threading.Thread(target=fn, daemon=True)
-            for fn in (peer_5250, peer_3270, peer_vt, peer_printer)
+            for fn in (peer_5250, peer_3270, peer_vt, peer_printer, peer_printer_hpt)
         ]
         for thread in threads:
             thread.start()
@@ -180,6 +201,7 @@ def main():
                 'port3270': listener_3270.getsockname()[1],
                 'portVt': listener_vt.getsockname()[1],
                 'portPrinter': listener_printer.getsockname()[1],
+                'portPrinterHpt': listener_printer_hpt.getsockname()[1],
             }
             completed = subprocess.run(
                 [str(args.bun.resolve()), str(ROOT / 'ui/test/native-session-live.ts')],
@@ -190,7 +212,7 @@ def main():
                 raise RuntimeError(completed.stderr)
             evidence = json.loads(completed.stdout)
             assert all(evidence.values())
-            for _ in range(4):
+            for _ in range(5):
                 name, outcome = results.get(timeout=20)
                 if isinstance(outcome, BaseException):
                     raise RuntimeError(f'peer {name} failed: {outcome}') from outcome
