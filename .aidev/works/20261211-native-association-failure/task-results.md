@@ -6,3 +6,10 @@
 - `cargo fmt -p ts5250-server -- --check`: exit 0
 - `cargo test -p ts5250-server -j 2 --offline --locked`: 104 passed（50 unit + 2 account_init + 52 integration、0 failed、0 warnings）
 - T1 独立 taskcheck: round 1（must 1: `printer::Error::Access(_)` 認可境界修正）→ round 2 `CHECK ok / FINDINGS 0`
+
+## T2: 通常配信画面通知と Linux 実 WebView 結合検証
+- `web/assets/terminal.js`: `/printer` の `state === 'unavailable'` かつ `reason === 'failed' | 'timeout'` 時に「関連帳票」ボタン非表示のまま `#terminal-status` へ日本語通知を表示し、表示端末のフォーカスと入力を継続
+- `crates/desktop/src/main.rs`: `--smoke-test` 専用 `association-ui` へ `notice`（`"" | "failed" | "timeout"`）を追加（`cargo fmt -p ts5250-desktop -- --check` exit 0）
+- `scripts/terminal-webview-smoke.py`: `--associated-failure`（無名失敗＋10 秒期限切れ、RFC 1572 `IBMASSOCPRT` 非送出確認、通知・入力・AID・切断）を追加
+- 実行: `--associated-failure`（Linux WebKitGTK + 専用 Xvfb、Node 無し PATH）: exit 0（2 回連続全項目 `true`）
+- 回帰: `--associated-printer`（成功経路）: exit 0（2 回連続成功）

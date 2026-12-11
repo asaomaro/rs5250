@@ -8,7 +8,7 @@ Rust サーバーの関連付け失敗・期限切れフォールバックと統
       対象: `crates/server/src/terminal/registry/mod.rs`, `crates/server/src/terminal/registry/runner.rs`, `crates/server/src/application/terminals.rs`, `crates/server/tests/server.rs`
       依存: なし
       AC: AC1, AC2, AC4
-- [ ] T2: `web/assets/terminal.js` で `/printer` の `reason`（`failed` / `timeout`）受信時に「関連帳票」ボタン非表示のまま `#terminal-status` へ通知して表示端末入力を継続させ、`crates/desktop/src/main.rs` の `--smoke-test` 専用 `association-ui` へ `notice` を追加し、`scripts/terminal-webview-smoke.py` に `--associated-failure` を追加して Linux 実 WebView（WebKitGTK + 専用 Xvfb、Node 無し PATH）で失敗・期限切れの両方を 2 回連続検証し、既存 `--associated-printer` 成功経路の無退行も確認する。
+- [x] T2: `web/assets/terminal.js` で `/printer` の `reason`（`failed` / `timeout`）受信時に「関連帳票」ボタン非表示のまま `#terminal-status` へ通知して表示端末入力を継続させ、`crates/desktop/src/main.rs` の `--smoke-test` 専用 `association-ui` へ `notice` を追加し、`scripts/terminal-webview-smoke.py` に `--associated-failure` を追加して Linux 実 WebView（WebKitGTK + 専用 Xvfb、Node 無し PATH）で失敗・期限切れの両方を 2 回連続検証し、既存 `--associated-printer` 成功経路の無退行も確認する。
       対象: `web/assets/terminal.js`, `crates/desktop/src/main.rs`, `scripts/terminal-webview-smoke.py`
       依存: T1
       AC: AC3, AC4

@@ -48,6 +48,8 @@ const messages = {
   communication: 'ホストとの通信を継続できませんでした',
   associated_printer: '関連プリンターを準備できませんでした',
   associatedPrinterClosed: '関連プリンターの接続を確認できませんでした',
+  associatedPrinterFailed: '関連プリンターを準備できなかったため表示端末のみで接続しました',
+  associatedPrinterTimeout: '関連プリンターの待機が期限切れになったため表示端末のみで接続しました',
   sizeLimit: '行数と列数の積を65,536以下にしてください',
   textLimit: '一度に入力できる文字は64文字までです',
   choicesFailed: '保存した接続先を確認できませんでした',
@@ -244,7 +246,13 @@ async function refreshPrinterLink() {
     const link = await request('GET', 'saved', active, '/printer');
     if (!sameProbe()) return;
     if (link.ok && ['none', 'device', 'unavailable'].includes(link.value.state)) printerLinkAbsent = true;
-    if (!link.ok || link.value.state !== 'ready') { losePrinterLink(); return; }
+    if (!link.ok || link.value.state !== 'ready') {
+      const reason = link.ok && link.value.state === 'unavailable' ? link.value.reason : null;
+      losePrinterLink();
+      if (reason === 'failed') report(messages.associatedPrinterFailed);
+      else if (reason === 'timeout') report(messages.associatedPrinterTimeout);
+      return;
+    }
     if (printerLink && printerLink !== link.value.handle) closeLinkedPrinter(true);
     printerLink = link.value.handle;
     associatedPrinter.hidden = false;

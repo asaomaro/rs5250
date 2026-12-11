@@ -73,11 +73,14 @@ def host(listener, events, profile, restored, saved=False, associated_device=Non
     try:
         with listener.accept()[0] as peer:
             peer.settimeout(LIMIT)
-            if associated_device:
+            if associated_device is not None:
                 peer.sendall(b'\xff\xfd\x27')
                 assert read_exact(peer, 3) == b'\xff\xfb\x27'
                 peer.sendall(b'\xff\xfa\x27\x01\x03IBMASSOCPRT\xff\xf0')
-                expected = b'\xff\xfa\x27\x00\x03IBMASSOCPRT\x01' + associated_device + b'\xff\xf0'
+                if associated_device == b'':
+                    expected = b'\xff\xfa\x27\x00\x03IBMASSOCPRT\xff\xf0'
+                else:
+                    expected = b'\xff\xfa\x27\x00\x03IBMASSOCPRT\x01' + associated_device + b'\xff\xf0'
                 assert read_exact(peer, len(expected)) == expected
             peer.sendall(bytes.fromhex('fffd00fffb00'))
             assert read_exact(peer, 6) == bytes.fromhex('fffb00fffd00')
@@ -1078,6 +1081,27 @@ def printer_hpt_host(listener, events):
         events.put(error)
 
 
+def associated_failure_printer_host(listener, events):
+    try:
+        # 1. Unnamed printer -> server rejects unnamed startup and falls back with reason=failed.
+        with listener.accept()[0] as peer:
+            peer.settimeout(4 * LIMIT)
+            peer.sendall(bytes.fromhex('fffd00fffb00'))
+            assert read_exact(peer, 6) == bytes.fromhex('fffb00fffd00')
+            startup = bytearray(b'\x40' * 62)
+            startup[6:10] = 'I902'.encode('cp037')
+            peer.sendall(printer_record(0, 0, startup, 0x90))
+            assert peer.recv(1) == b'', 'unnamed associated printer stayed open'
+            events.put('printer-failed-closed')
+        # 2. Silent printer -> 10s ASSOCIATED_DEVICE_WAIT expires and falls back with reason=timeout.
+        with listener.accept()[0] as peer:
+            peer.settimeout(4 * LIMIT)
+            assert peer.recv(1) == b'', 'timed-out associated printer stayed open'
+            events.put('printer-timeout-closed')
+    except Exception as error:
+        events.put(error)
+
+
 def associated_printer_host(listener, events):
     try:
         with listener.accept()[0] as peer:
@@ -1525,6 +1549,34 @@ def verify_printer_hpt(browser, child, origin, port, host_events, desktop_events
     return saved.name
 
 
+def verify_associated_failure(browser, child, origin, display_port, printer_port, host_events,
+                              printer_events, desktop_events, windows):
+    configure_accounts(origin, display_port, associated_port=printer_port)
+    ui_role(child, desktop_events, 'guest', 0)
+    browser.sign_in('testadmin', SYNTHETIC_PASSWORD)
+    ui_role(child, desktop_events, 'administrator', 3)
+    for index, (expected_printer_event, expected_notice) in enumerate([
+        ('printer-failed-closed', 'failed'),
+        ('printer-timeout-closed', 'timeout'),
+    ]):
+        browser.open_saved(True if windows else index == 0)
+        event(printer_events, expected_printer_event)
+        enter_and_read(browser, host_events, 'standard', windows)
+        association_ui(child, desktop_events, terminal=True, available=False,
+                       focused=True, notice=expected_notice)
+        event(host_events, 'reply')
+        browser.disconnect()
+        event(host_events, 'closed')
+        if windows:
+            eventually(lambda: browser.evaluate("!document.getElementById('terminal-open-saved').disabled"))
+    if windows:
+        browser.log_out()
+    else:
+        browser.key('Tab', 'Shift_L')
+        browser.key('Return')
+    ui_role(child, desktop_events, 'guest', 0)
+
+
 def verify_associated(browser, child, origin, display_port, printer_port, host_events,
                       printer_events, desktop_events, windows):
     configure_accounts(origin, display_port, associated_port=printer_port)
@@ -1751,7 +1803,8 @@ def verify_vue(browser, child, origin, port, host_events, desktop_events, window
 
 
 def check(binary, web, profile, display_name, scrollbars, account_binary=None, multiprotocol=False,
-          printer=False, printer_io=False, printer_download=False, associated=False, vue=False, printer_hpt=False):
+          printer=False, printer_io=False, printer_download=False, associated=False, vue=False,
+          printer_hpt=False, associated_failure=False):
     env = {key: value for key, value in os.environ.items() if
            not any(word in key.upper() for word in ('TS5250_STATE_KEY', 'AS400', 'PUB400', 'SECRET'))}
     windows = sys.platform == 'win32'
@@ -1794,7 +1847,7 @@ def check(binary, web, profile, display_name, scrollbars, account_binary=None, m
                 downloads = Path(state) / 'downloads'
                 downloads.mkdir()
             startup = ['--accounts', '--state-dir', state]
-        with socket.socket() as listener, (socket.socket() if associated else nullcontext()) as printer_listener:
+        with socket.socket() as listener, (socket.socket() if (associated or associated_failure) else nullcontext()) as printer_listener:
             listener.bind(('127.0.0.1', 0))
             listener.listen(1)
             listener.settimeout(3 * LIMIT)
@@ -1804,10 +1857,15 @@ def check(binary, web, profile, display_name, scrollbars, account_binary=None, m
                 printer_listener.bind(('127.0.0.1', 0))
                 printer_listener.listen(1)
                 printer_listener.settimeout(3 * LIMIT)
-                threading.Thread(target=associated_printer_host, args=(printer_listener, printer_events),
+                target = associated_failure_printer_host if associated_failure else associated_printer_host
+                threading.Thread(target=target, args=(printer_listener, printer_events),
                                  daemon=True).start()
             restored = threading.Event() if scrollbars else None
             def host_cases():
+                if associated_failure:
+                    for _ in range(2):
+                        host(listener, host_events, profile, restored, saved=True, associated_device=b'')
+                    return
                 if associated:
                     host(listener, host_events, profile, restored, saved=True)
                     host(listener, host_events, profile, restored, saved=True, associated_device=b'REPORT1')
@@ -1836,6 +1894,16 @@ def check(binary, web, profile, display_name, scrollbars, account_binary=None, m
                     browser = WebView2(debug_port, origin) if windows else X11(display_name, child.pid)
                     if vue:
                         return verify_vue(browser, child, origin, listener.getsockname()[1], host_events, desktop_events, windows)
+                    if associated_failure:
+                        verify_associated_failure(browser, child, origin, listener.getsockname()[1],
+                                                  printer_listener.getsockname()[1], host_events,
+                                                  printer_events, desktop_events, windows)
+                        return {'engine': 'webview2' if windows else 'webkitgtk',
+                                'node_tools_removed_from_path': True,
+                                'associated_failed_fallback_display_and_notice': True,
+                                'associated_timeout_fallback_display_and_notice': True,
+                                'no_ibmassocprt_wire': True,
+                                'keyboard_aid_and_disconnect': True}
                     if associated:
                         verify_associated(browser, child, origin, listener.getsockname()[1],
                                           printer_listener.getsockname()[1], host_events, printer_events,
@@ -1936,20 +2004,23 @@ def main():
     parser.add_argument('--multiprotocol', action='store_true', help='exercise native 3270 and VT in both roles')
     parser.add_argument('--printer', action='store_true', help='exercise the saved native printer pane')
     parser.add_argument('--associated-printer', action='store_true', help='switch between a saved display and its reports')
+    parser.add_argument('--associated-failure', action='store_true', help='verify ACS fallback display and notice on associated printer failure and timeout')
     parser.add_argument('--printer-io', action='store_true', help='also save a fixture and cancel system printing')
     parser.add_argument('--printer-download-only', action='store_true',
                         help='save a fixture without opening native system printing')
     parser.add_argument('--printer-hpt', action='store_true',
                         help='exercise HPT (*HP4) opaque file download, explicit written/cancel EOJ, and close/logout clearing')
     args = parser.parse_args()
-    if args.vue and (not args.account_server or args.multiprotocol or args.printer or args.associated_printer or args.scrollbars):
+    if args.vue and (not args.account_server or args.multiprotocol or args.printer or args.associated_printer or args.associated_failure or args.scrollbars):
         parser.error('--vue requires its own basic --account-server run')
     if args.multiprotocol and not args.account_server:
         parser.error('--multiprotocol requires --account-server')
     if args.printer and (not args.account_server or args.multiprotocol):
         parser.error('--printer requires --account-server and its own run')
-    if args.associated_printer and (not args.account_server or args.printer or args.multiprotocol):
+    if args.associated_printer and (not args.account_server or args.printer or args.multiprotocol or args.associated_failure):
         parser.error('--associated-printer requires --account-server and its own run')
+    if args.associated_failure and (not args.account_server or args.printer or args.multiprotocol or args.associated_printer):
+        parser.error('--associated-failure requires --account-server and its own run')
     if (args.printer_io or args.printer_download_only or args.printer_hpt) and not args.printer:
         parser.error('printer file tests require --printer')
     if sum(bool(flag) for flag in (args.printer_io, args.printer_download_only, args.printer_hpt)) > 1:
@@ -1966,7 +2037,7 @@ def main():
                 result = check(args.binary.resolve(), args.web_root.resolve(), profile, display_name, args.scrollbars,
                                args.account_server.resolve() if args.account_server else None,
                                args.multiprotocol, args.printer, args.printer_io, args.printer_download_only,
-                               args.associated_printer, args.vue, args.printer_hpt)
+                               args.associated_printer, args.vue, args.printer_hpt, args.associated_failure)
                 print(json.dumps(result), flush=True)
 
 

@@ -197,6 +197,12 @@ const DOM_PROBE: &str = r#"(() => {
         return;
       }
       if(terminal.hidden && !printerWasOpen) return;
+      const statusText=document.getElementById('terminal-status')?.textContent || '';
+      const notice=statusText.includes('関連プリンターを準備できなかったため表示端末のみで接続しました')
+        ? 'failed'
+        : statusText.includes('関連プリンターの待機が期限切れになったため表示端末のみで接続しました')
+          ? 'timeout'
+          : '';
       const current={
         available:!button.hidden && !button.disabled,
         terminal:!terminal.hidden && terminal.getBoundingClientRect().height>0,
@@ -206,6 +212,7 @@ const DOM_PROBE: &str = r#"(() => {
           !document.getElementById('printer-download').hasAttribute('href') &&
           document.getElementById('terminal-return-from-printer').hidden,
         signedOut:document.getElementById('foundation').dataset.role==='guest',
+        notice,
       };
       const signature=JSON.stringify(current);
       if(previous===signature) return;
@@ -483,10 +490,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                                         "downloadPath":value["downloadPath"]}));
                                 } else if event==Some("association-ui")
                                     && ["available","terminal","printer","focused","cleared","signedOut"].into_iter().all(|key| value[key].is_boolean())
+                                    && value["notice"].as_str().is_some_and(|n| matches!(n, ""|"failed"|"timeout"))
                                     && expected.as_ref().is_some_and(|url| value["origin"]==url.origin().ascii_serialization()) {
                                     println!("{}",serde_json::json!({"event":"association-ui","available":value["available"],
                                         "terminal":value["terminal"],"printer":value["printer"],
-                                        "focused":value["focused"],"cleared":value["cleared"],"signedOut":value["signedOut"]}));
+                                        "focused":value["focused"],"cleared":value["cleared"],"signedOut":value["signedOut"],
+                                        "notice":value["notice"]}));
                                 } else if matches!(event,Some("status-visible"|"webview-timeout")) {
                                     println!("{}",serde_json::json!({"event":event.unwrap()}));
                                 }
