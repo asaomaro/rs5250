@@ -741,17 +741,17 @@ def main():
             'rounds': idle,
             'median_ui_ready_ms': statistics.median(r['ui_ready_ms'] for r in idle),
             'max_idle_rss_kb': max(r['after_idle_5s']['rss_kb'] for r in idle),
-            'max_idle_pss_kb': max(r['after_idle_5s']['pss_kb'] for r in idle if r['after_idle_5s']['pss_kb'] is not None),
+            'max_idle_pss_kb': max((r['after_idle_5s']['pss_kb'] for r in idle if r['after_idle_5s']['pss_kb'] is not None), default=None),
         },
         'active': {
             'rounds': active,
             'max_active_rss_kb': max(r['during_active']['rss_kb'] for r in active),
-            'max_active_pss_kb': max(r['during_active']['pss_kb'] for r in active if r['during_active']['pss_kb'] is not None),
+            'max_active_pss_kb': max((r['during_active']['pss_kb'] for r in active if r['during_active']['pss_kb'] is not None), default=None),
         },
         'long_run': {
             'rounds': long_run,
             'max_settle_rss_kb': max(r['after_settle_5s']['rss_kb'] for r in long_run),
-            'max_settle_pss_kb': max(r['after_settle_5s']['pss_kb'] for r in long_run if r['after_settle_5s']['pss_kb'] is not None),
+            'max_settle_pss_kb': max((r['after_settle_5s']['pss_kb'] for r in long_run if r['after_settle_5s']['pss_kb'] is not None), default=None),
             'max_fd_delta_settle_vs_baseline': max(r['fd_delta_settle_vs_baseline'] for r in long_run),
         },
     }
