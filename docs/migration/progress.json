@@ -4,10 +4,10 @@
     "version": "rs5250-acceptance-v1",
     "reason": "利用経路の独立受入へ再算定。旧概算60％や親チェック8/14との実開発差を算出しない。"
   },
-  "as_of": "2026-12-11",
-  "source_revision": "d4620f1b80f5fd942d387bc5a7138c4ceef8461e",
+  "as_of": "2026-12-12",
+  "source_revision": "0b03725f959d2c7f90f5fbdbc6aea0a311a56173",
   "basis": "docs/migration/progress-basis-v1.json",
-  "previous": "docs/migration/snapshots/before-20261211-lifecycle-linux.json",
+  "previous": "docs/migration/snapshots/before-20261212-association-failure-linux.json",
   "legacy": {
     "parent_complete": 8,
     "parent_count": 14,
@@ -1040,10 +1040,23 @@
           "environment": "linux x86_64",
           "acceptance": "装置名待ちの失敗・期限切れをACSのタイマー経路と実通信で照合し、通知と表示起動を確認する。",
           "weight": "1/12",
-          "status": "remaining",
-          "remaining_kind": "unverified",
-          "note": "成功時の関連起動は実装・受入済み。失敗時は旧TypeScript/ACSとの相違が着地後に判明。修正と再受入が残る。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "ACS AssociatedPrinterSession5250のタイマー経路と照合し、装置名待ちの失敗（無名応答・TLS失敗・接続拒否・容量到達）および10秒期限切れでプリンターを回収しつつIBMASSOCPRTなしで5250表示端末を起動し/printerのreason経由で通知する動作をRustサーバーとweb/へ実装。crates/server 104件とLinux WebKitGTK実WebView（--associated-failure 2回連続、--associated-printer回帰2回連続）で確認。Windows・実機は未確認。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/terminal/registry/runner.rs",
+              "crates/server/src/application/terminals.rs",
+              "web/assets/terminal.js"
+            ],
+            "integration": [
+              ".aidev/works/20261211-native-association-failure/task-results.md",
+              "scripts/terminal-webview-smoke.py"
+            ],
+            "review": [
+              ".aidev/works/20261211-native-association-failure/review.md"
+            ]
+          }
         },
         {
           "id": "T10.association-failure-windows",

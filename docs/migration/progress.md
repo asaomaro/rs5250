@@ -1,15 +1,15 @@
 # rs5250の利用経路別受入進捗
 
-基準版 rs5250-acceptance-v1、集計日 2026-12-11、製品証拠の基準commit `d4620f1b80f5fd942d387bc5a7138c4ceef8461e`。
+基準版 rs5250-acceptance-v1、集計日 2026-12-12、製品証拠の基準commit `0b03725f959d2c7f90f5fbdbc6aea0a311a56173`。
 
-**受入達成度 67.3％**（受入重み 3959/420／14）。
+**受入達成度 67.9％**（受入重み 1997/210／14）。
 補助の完全受入率 50.0％（全経路受入済み 7／14分類）。
 
 固定された受入範囲の達成度を示す。工数、納期、タスク・work・テスト・commit件数は計算に使用しない。
 旧概算60％、旧親チェック8／14とは基準が異なり比較不能。初版の再算定による数字の差は開発増分へ加算しない。
 
-同一基準の前回差 1/15／14（+0.5ポイント）。
-新たな受入経路 T5.lifecycle-linux。
+同一基準の前回差 1/12／14（+0.6ポイント）。
+新たな受入経路 T10.association-failure-linux。
 受入の取り消し なし。
 
 前回の公表JSONを保存して比較する。初版の比較元は同じ初回スナップショットであり、差は0となる。
@@ -25,7 +25,7 @@
 | T7 | 新規設定・秘密・永続状態の保存と失敗原子性を設計・実装・検証する | 1 | 済 |
 | T8 | wireとTS公開APIの互換範囲を整理し、合成fixtureと契約を言語から独立させる | 1/2 | 残あり |
 | T9 | base・EBCDIC・SCSのRust移植を領域別に追加設計し、互換検証する | 1 | 済 |
-| T10 | ACS原典と実機測定に基づきTN5250全領域を追加設計・実装・検証する | 2/3 | 残あり |
+| T10 | ACS原典と実機測定に基づきTN5250全領域を追加設計・実装・検証する | 3/4 | 残あり |
 | T11 | hostserverの各サービスを追加設計し、Rustで契約・認可・実機互換を検証する | 21/40 | 残あり |
 | T12 | TN3270・VTをそれぞれ追加設計し、Rustで既存契約を検証する | 1 | 済 |
 | T13 | GUI非依存のRustサーバーと全提供形態をnative APIで接続し、認可・秘密・MCP等を検証する | 15/56 | 残あり |
@@ -331,9 +331,12 @@ TN5250を表示・拡張・診断・プリンター・関連失敗・実機の6�
   - implementation — [crates/tn5250/src/printer](../../crates/tn5250/src/printer)
   - integration — [.aidev/works/20261119-native-tn5250-printer/test-result.md](../../.aidev/works/20261119-native-tn5250-printer/test-result.md)
   - review — [.aidev/works/20261119-native-tn5250-printer/review.md](../../.aidev/works/20261119-native-tn5250-printer/review.md)
-- `T10.association-failure-linux` [未検証] 関連プリンター失敗時にもACSに沿う表示動作を得る（linux x86_64、重み 1/12）
+- `T10.association-failure-linux` [受入済み] 関連プリンター失敗時にもACSに沿う表示動作を得る（linux x86_64、重み 1/12）
   - 受入条件 — 装置名待ちの失敗・期限切れをACSのタイマー経路と実通信で照合し、通知と表示起動を確認する。
-  - 判定 — 成功時の関連起動は実装・受入済み。失敗時は旧TypeScript/ACSとの相違が着地後に判明。修正と再受入が残る。
+  - 判定 — ACS AssociatedPrinterSession5250のタイマー経路と照合し、装置名待ちの失敗（無名応答・TLS失敗・接続拒否・容量到達）および10秒期限切れでプリンターを回収しつつIBMASSOCPRTなしで5250表示端末を起動し/printerのreason経由で通知する動作をRustサーバーとweb/へ実装。crates/server 104件とLinux WebKitGTK実WebView（--associated-failure 2回連続、--associated-printer回帰2回連続）で確認。Windows・実機は未確認。
+  - implementation — [crates/server/src/terminal/registry/runner.rs](../../crates/server/src/terminal/registry/runner.rs)、[crates/server/src/application/terminals.rs](../../crates/server/src/application/terminals.rs)、[web/assets/terminal.js](../../web/assets/terminal.js)
+  - integration — [.aidev/works/20261211-native-association-failure/task-results.md](../../.aidev/works/20261211-native-association-failure/task-results.md)、[scripts/terminal-webview-smoke.py](../../scripts/terminal-webview-smoke.py)
+  - review — [.aidev/works/20261211-native-association-failure/review.md](../../.aidev/works/20261211-native-association-failure/review.md)
 - `T10.association-failure-windows` [未検証] 関連プリンター失敗時にもACSに沿う表示動作を得る（windows x86_64、重み 1/12）
   - 受入条件 — 装置名待ちの失敗・期限切れをACSのタイマー経路と実通信で照合し、通知と表示起動を確認する。
   - 判定 — 成功時の関連起動は実装・受入済み。失敗時は旧TypeScript/ACSとの相違が着地後に判明。修正と再受入が残る。
@@ -723,6 +726,6 @@ Linux/Windowsの新規導入・更新保全と、macOSの範囲確定を5独立�
 
 ## 残り経路
 
-T5.ime-linux、T5.ime-windows、T5.clipboard-windows、T5.save-dialog-linux、T5.save-dialog-windows、T5.print-windows、T5.lifecycle-windows、T5.macos-scope、T6.idle-linux、T6.idle-windows、T6.active-linux、T6.active-windows、T6.long-run-linux、T6.long-run-windows、T8.native-contracts、T10.association-failure-linux、T10.association-failure-windows、T10.live-host-linux、T10.live-host-windows、T11.sql-live-linux、T11.sql-live-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ifs-live-linux、T11.ifs-live-windows、T11.dtaq-live-linux、T11.dtaq-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T11.sql-workflow-api-linux、T11.sql-workflow-api-windows、T11.sql-workflow-live-linux、T11.sql-workflow-live-windows、T11.sql-plan-api-linux、T11.sql-plan-api-windows、T11.sql-plan-live-linux、T11.sql-plan-live-windows、T11.program-business-linux、T11.program-business-windows、T13.printer-hpt-windows、T13.auto-pdf-linux、T13.auto-pdf-windows、T13.auto-print-linux、T13.auto-print-windows、T13.host-api、T13.host-ui-linux、T13.host-ui-windows、T13.cli-tui-linux、T13.cli-tui-windows、T13.mcp-stdio、T13.mcp-http、T13.vscode、T13.hllapi、T13.customization-linux、T13.customization-windows、T14.install-linux、T14.install-windows、T14.update-linux、T14.update-windows、T14.macos
+T5.ime-linux、T5.ime-windows、T5.clipboard-windows、T5.save-dialog-linux、T5.save-dialog-windows、T5.print-windows、T5.lifecycle-windows、T5.macos-scope、T6.idle-linux、T6.idle-windows、T6.active-linux、T6.active-windows、T6.long-run-linux、T6.long-run-windows、T8.native-contracts、T10.association-failure-windows、T10.live-host-linux、T10.live-host-windows、T11.sql-live-linux、T11.sql-live-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ifs-live-linux、T11.ifs-live-windows、T11.dtaq-live-linux、T11.dtaq-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T11.sql-workflow-api-linux、T11.sql-workflow-api-windows、T11.sql-workflow-live-linux、T11.sql-workflow-live-windows、T11.sql-plan-api-linux、T11.sql-plan-api-windows、T11.sql-plan-live-linux、T11.sql-plan-live-windows、T11.program-business-linux、T11.program-business-windows、T13.printer-hpt-windows、T13.auto-pdf-linux、T13.auto-pdf-windows、T13.auto-print-linux、T13.auto-print-windows、T13.host-api、T13.host-ui-linux、T13.host-ui-windows、T13.cli-tui-linux、T13.cli-tui-windows、T13.mcp-stdio、T13.mcp-http、T13.vscode、T13.hllapi、T13.customization-linux、T13.customization-windows、T14.install-linux、T14.install-windows、T14.update-linux、T14.update-windows、T14.macos
 
 [更新規約](policy.md) / [JSON台帳](progress.json) / [固定重みの基準](progress-basis-v1.json)

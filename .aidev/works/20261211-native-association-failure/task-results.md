@@ -13,3 +13,8 @@
 - `scripts/terminal-webview-smoke.py`: `--associated-failure`（無名失敗＋10 秒期限切れ、RFC 1572 `IBMASSOCPRT` 非送出確認、通知・入力・AID・切断）を追加
 - 実行: `--associated-failure`（Linux WebKitGTK + 専用 Xvfb、Node 無し PATH）: exit 0（2 回連続全項目 `true`）
 - 回帰: `--associated-printer`（成功経路）: exit 0（2 回連続成功）
+
+## T3: 進捗台帳更新（`T10.association-failure-linux`）と回帰確認
+- T1・T2 横断 `cross` 点検（`CHECK ok`、`0b03725`）をコミット確定したうえで、前回スナップショットを `docs/migration/snapshots/before-20261212-association-failure-linux.json` に保存
+- `docs/migration/progress.json` の `T10.association-failure-linux`（重み 1/12）のみを `accepted` へ更新（`source_revision`: `0b03725f959d2c7f90f5fbdbc6aea0a311a56173`、`T10.association-failure-windows` や他未検証経路は未変更）
+- `python3 scripts/migration-progress.py --write && python3 scripts/migration-progress.py --check && python3 -I scripts/tests/test_migration_progress.py`: `OK 67.9% / full 50.0%`、12 tests OK

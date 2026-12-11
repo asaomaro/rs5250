@@ -12,7 +12,7 @@ Rust サーバーの関連付け失敗・期限切れフォールバックと統
       対象: `web/assets/terminal.js`, `crates/desktop/src/main.rs`, `scripts/terminal-webview-smoke.py`
       依存: T1
       AC: AC3, AC4
-- [ ] T3: T1・T2 の実装・検証・独立 `cross` 点検をコミット確定したうえで、`docs/migration/policy.md` に従い前回スナップショットを保存して `docs/migration/progress.json` の `T10.association-failure-linux` のみを受入済みへ更新し、`migration-progress.py --write` / `--check`・`test_migration_progress.py`・`DISPLAY=:98 aidev smoke` の通過を確認する（`T10.association-failure-windows` や他未検証経路は未変更）。
+- [x] T3: T1・T2 の実装・検証・独立 `cross` 点検をコミット確定したうえで、`docs/migration/policy.md` に従い前回スナップショットを保存して `docs/migration/progress.json` の `T10.association-failure-linux` のみを受入済みへ更新し、`migration-progress.py --write` / `--check`・`test_migration_progress.py`・`DISPLAY=:98 aidev smoke` の通過を確認する（`T10.association-failure-windows` や他未検証経路は未変更）。
       対象: `docs/migration/progress.json`, `docs/migration/progress.md`, `docs/migration/snapshots/before-20261212-association-failure-linux.json`
       依存: T2
       AC: AC4, AC5
