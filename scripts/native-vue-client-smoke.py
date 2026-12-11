@@ -176,12 +176,13 @@ def main():
                     status = bytearray([0x40] * 62)
                     status[6:10] = bytes([0xc9, 0xf9, 0xf0, 0xf2])
                     send_printer_record(connection, 0, 0, bytes(status))
+                    expected_ack = bytes.fromhex('000a12a0010204000001')
                     send_printer_record(connection, 1, 0, bytes([0x1b, 0x25, 0xff, 0x00, 0xfe, 0x3c, 0x42, 0x3e]))
                     data_ack = read_eor_frame(connection)
-                    assert len(data_ack) >= 10, 'HPT printer data ack too short'
+                    assert data_ack == expected_ack, f'unexpected HPT printer data ack: {data_ack.hex()}'
                     send_printer_record(connection, 1, 8, b'')
                     eoj_ack = read_eor_frame(connection)
-                    assert len(eoj_ack) >= 10, 'HPT printer EOJ ack too short'
+                    assert eoj_ack == expected_ack, f'unexpected HPT printer EOJ ack: {eoj_ack.hex()}'
                     assert connection.recv(1) == b'', 'native Vue HPT printer logout did not retire its socket'
                 results.put(('printer_hpt', True))
             except BaseException as error:

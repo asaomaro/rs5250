@@ -804,6 +804,7 @@ def configure_accounts(origin, port, multiprotocol=False, printer=False, associa
                 'id':'reports', 'label':'Report printer', 'system':'reports', 'kind':'printer', 'ccsid':939,
             })
         api('PUT', route, {'configuration': configuration, 'version': current['version']}, administrator)
+    return administrator
 
 
 def ui_role(child, events, role, choices):
@@ -1400,7 +1401,7 @@ def verify_printer(browser, child, origin, port, host_events, desktop_events, wi
 
 
 def verify_printer_hpt(browser, child, origin, port, host_events, desktop_events, windows, downloads):
-    configure_accounts(origin, port, printer=True, printer_hpt=True)
+    admin_cookie = configure_accounts(origin, port, printer=True, printer_hpt=True)
     ui_role(child, desktop_events, 'guest', 0)
     browser.sign_in('testadmin', SYNTHETIC_PASSWORD)
     ui_role(child, desktop_events, 'administrator', 2)
@@ -1417,7 +1418,9 @@ def verify_printer_hpt(browser, child, origin, port, host_events, desktop_events
         browser.key('Down')
         browser.key('Tab')
     dl_state = printer_ui(child, desktop_events, lambda item: item['focused'] == 'printer-download')
+    actual_file_path = dl_state['downloadPath']
     assert not dl_state['preview'] and not dl_state['canPrint'], 'HPT enabled preview or print'
+    assert re.fullmatch(r'/api/printers/[A-Za-z0-9_-]+/jobs/1/file', actual_file_path), f'unexpected path: {actual_file_path}'
     if windows:
         browser.click_rect('#printer-download')
     else:
@@ -1495,7 +1498,16 @@ def verify_printer_hpt(browser, child, origin, port, host_events, desktop_events
         browser.key('Return')
     event(host_events, 'closed')
     printer_ui(child, desktop_events,
-               lambda item: not item['visible'] and not item['preview'] and item['focused'] == 'terminal-selection')
+               lambda item: not item['visible'] and not item['preview'] and item['jobs'] == 0
+               and item['downloadPath'] == '' and item['focused'] == 'terminal-selection')
+    try:
+        urllib.request.urlopen(urllib.request.Request(
+            origin.rstrip('/') + actual_file_path,
+            headers={'Origin': origin.rstrip('/'), 'Cookie': admin_cookie},
+        ), timeout=LIMIT)
+        raise AssertionError('closed HPT handle file request succeeded while authenticated')
+    except urllib.error.HTTPError as error:
+        assert error.code == 404, f'expected 404 for closed HPT handle, got {error.code}'
     if windows:
         browser.log_out()
     else:
@@ -1504,12 +1516,12 @@ def verify_printer_hpt(browser, child, origin, port, host_events, desktop_events
     ui_role(child, desktop_events, 'guest', 0)
     try:
         urllib.request.urlopen(urllib.request.Request(
-            origin + 'api/printers/0000000000000000/jobs/1/file',
+            origin.rstrip('/') + actual_file_path,
             headers={'Origin': origin.rstrip('/')},
         ), timeout=LIMIT)
         raise AssertionError('unauthenticated HPT file request succeeded after logout')
     except urllib.error.HTTPError as error:
-        assert error.code in (401, 404), f'unexpected status after logout: {error.code}'
+        assert error.code == 401, f'expected 401 after logout, got {error.code}'
     return saved.name
 
 

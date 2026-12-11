@@ -172,6 +172,8 @@ const DOM_PROBE: &str = r#"(() => {
         confirming:document.getElementById('printer-confirmation').open,
         focused:document.activeElement?.id || '',
         sent:document.getElementById('printer-outcome').textContent.includes('ホストに応答を送信しました'),
+        downloadPath:document.getElementById('printer-download').hasAttribute('href')
+          ? new URL(document.getElementById('printer-download').href).pathname : '',
       };
       const signature=JSON.stringify(current);
       if(previous===signature) return;
@@ -398,7 +400,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                             }
                             let Some(file) = destination.file_name() else { return false; };
                             *destination = directory.join(file);
-                            println!("{}", serde_json::json!({"event":"printer-download-start"}));
+                            println!("{}", serde_json::json!({"event":"printer-download-start","path":url.path()}));
                         }
                         tauri::webview::DownloadEvent::Finished { success, .. } => {
                             println!("{}", serde_json::json!({"event":"printer-download-end","success":success}));
@@ -468,6 +470,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                                 } else if event==Some("printer-ui")
                                     && value["jobs"].as_u64().is_some_and(|jobs| jobs<=4)
                                     && ["visible","preview","canPrint","confirming","sent"].into_iter().all(|key| value[key].is_boolean())
+                                    && value["downloadPath"].as_str().is_some_and(|path| path.is_empty() || (path.starts_with("/api/printers/") && path.ends_with("/file") && path.len()<=128))
                                     && expected.as_ref().is_some_and(|url| value["origin"]==url.origin().ascii_serialization()) {
                                     let focused=value["focused"].as_str().filter(|id| matches!(
                                         *id, "printer-view"|"printer-jobs"|"printer-written"|"printer-cancel"|
@@ -476,7 +479,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                                     )).unwrap_or("");
                                     println!("{}",serde_json::json!({"event":"printer-ui","focused":focused,
                                         "visible":value["visible"],"jobs":value["jobs"],"preview":value["preview"],
-                                        "canPrint":value["canPrint"],"confirming":value["confirming"],"sent":value["sent"]}));
+                                        "canPrint":value["canPrint"],"confirming":value["confirming"],"sent":value["sent"],
+                                        "downloadPath":value["downloadPath"]}));
                                 } else if event==Some("association-ui")
                                     && ["available","terminal","printer","focused","cleared","signedOut"].into_iter().all(|key| value[key].is_boolean())
                                     && expected.as_ref().is_some_and(|url| value["origin"]==url.origin().ascii_serialization()) {

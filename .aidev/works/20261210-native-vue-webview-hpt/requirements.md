@@ -10,7 +10,7 @@
 1. `scripts/terminal-webview-smoke.py` へ `--printer-hpt` 検証経路を追加し、Linux 実 WebView（WebKitGTK + Xvfb）で以下を検証する:
    - `transform_to: "*HP4"` の保存プリンター設定から接続し、不透明バイト列（例: PCL 風エスケープを含むバイナリ）を HPT 帳票として受信する。
    - プレビュー iframe が生成されず印刷ボタンが無効であること（HPT 非プレビュー契約）。
-   - 実 WebView のダウンロード操作（`#printer-download`）で `ts5250-report-1.bin` が取得され、受信バイト列がホスト送出値と完全一致すること。
+   - 実 WebView のダウンロード操作（`#printer-download`）で `ts5250-report-1.prn` が取得され、受信バイト列がホスト送出値と完全一致すること。
    - ダウンロードだけではホストへ EOJ 応答を送らないこと。
    - 明示 EOJ 判断（1 件目 `written`、2 件目 `cancel`）がホストへ正しい応答コードで送信されること。
    - 切断・ログアウト（セッション失効）後に画面のダウンロードリンク・帳票一覧が消去され、サーバー側でも `/file` が再取得できないこと。
