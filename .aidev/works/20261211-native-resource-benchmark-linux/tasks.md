@@ -12,7 +12,7 @@ Linux 全プロセスツリー資源計測スクリプトの実装と 3 シナ�
       対象: `docs/reference/native-resource-operations-linux.md`
       依存: T1
       AC: AC4
-- [ ] T3: T1・T2 の実装・計測・文書化・独立 `cross` 点検をコミット確定したうえで、`docs/migration/policy.md` に従い前回スナップショット `docs/migration/snapshots/before-20261212-t6-linux.json` を保存して `docs/migration/progress.json` の `T6.idle-linux`・`T6.active-linux`・`T6.long-run-linux` のみを受入済みへ更新し、`migration-progress.py --write` / `--check`・`test_migration_progress.py`・`DISPLAY=:98 aidev smoke` を通過させる（`T6.*-windows` や他未検証経路は未変更）。
+- [x] T3: T1・T2 の実装・計測・文書化・独立 `cross` 点検をコミット確定したうえで、`docs/migration/policy.md` に従い前回スナップショット `docs/migration/snapshots/before-20261212-t6-linux.json` を保存して `docs/migration/progress.json` の `T6.idle-linux`・`T6.active-linux`・`T6.long-run-linux` のみを受入済みへ更新し、`migration-progress.py --write` / `--check`・`test_migration_progress.py`・`DISPLAY=:98 aidev smoke` を通過させる（`T6.*-windows` や他未検証経路は未変更）。
       対象: `docs/migration/progress.json`, `docs/migration/progress.md`, `docs/migration/snapshots/before-20261212-t6-linux.json`
       依存: T2
       AC: AC4, AC5

@@ -5,9 +5,9 @@
     "reason": "利用経路の独立受入へ再算定。旧概算60％や親チェック8/14との実開発差を算出しない。"
   },
   "as_of": "2026-12-12",
-  "source_revision": "0b03725f959d2c7f90f5fbdbc6aea0a311a56173",
+  "source_revision": "182ade76a480d3299e2acaa46d580bc605532303",
   "basis": "docs/migration/progress-basis-v1.json",
-  "previous": "docs/migration/snapshots/before-20261212-association-failure-linux.json",
+  "previous": "docs/migration/snapshots/before-20261212-t6-linux.json",
   "legacy": {
     "parent_complete": 8,
     "parent_count": 14,
@@ -546,10 +546,21 @@
           "environment": "linux x86_64",
           "acceptance": "現行Rust製品の全関連プロセスを同条件で2回以上測り、条件・運用目標・制約を記録して独立確認する。",
           "weight": "1/6",
-          "status": "remaining",
-          "remaining_kind": "unverified",
-          "note": "旧Nodeの短期値と旧Node共用の外枠比較は履歴。現行Rust版のこの測定の受入証拠は未完。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Linux x86_64・Node無しPATH・専用Xvfb上でts5250-desktop＋WebKitWebProcess＋WebKitNetworkProcess（計3プロセス）の起動・5秒待機を3回反復計測（UI到達中央値1,095ms、最大PSS 228,002kB、終了後残存0）し、運用目標と制約を記録・独立確認。Windows・GPU・実機は未確認。",
+          "evidence": {
+            "implementation": [
+              "scripts/native-resource-benchmark-linux.py",
+              "docs/reference/native-resource-operations-linux.md"
+            ],
+            "integration": [
+              ".aidev/works/20261211-native-resource-benchmark-linux/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261211-native-resource-benchmark-linux/review.md"
+            ]
+          }
         },
         {
           "id": "T6.idle-windows",
@@ -570,10 +581,21 @@
           "environment": "linux x86_64",
           "acceptance": "現行Rust製品の全関連プロセスを同条件で2回以上測り、条件・運用目標・制約を記録して独立確認する。",
           "weight": "1/6",
-          "status": "remaining",
-          "remaining_kind": "unverified",
-          "note": "旧Nodeの短期値と旧Node共用の外枠比較は履歴。現行Rust版のこの測定の受入証拠は未完。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Linux x86_64・Node無しPATH・専用Xvfb上で5250表示＋5250 SCSプリンター同時操作（AID・プレビュー・ファイル取得・明示EOJ）を2回反復計測（操作中最大PSS 231,527kB、切断/ログアウト後FD回収94→92・全ホストEOF・終了後残存0）し、運用目標と制約を記録・独立確認。Windows・GPU・実機は未確認。",
+          "evidence": {
+            "implementation": [
+              "scripts/native-resource-benchmark-linux.py",
+              "docs/reference/native-resource-operations-linux.md"
+            ],
+            "integration": [
+              ".aidev/works/20261211-native-resource-benchmark-linux/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261211-native-resource-benchmark-linux/review.md"
+            ]
+          }
         },
         {
           "id": "T6.active-windows",
@@ -594,10 +616,21 @@
           "environment": "linux x86_64",
           "acceptance": "現行Rust製品の全関連プロセスを同条件で2回以上測り、条件・運用目標・制約を記録して独立確認する。",
           "weight": "1/6",
-          "status": "remaining",
-          "remaining_kind": "unverified",
-          "note": "旧Nodeの短期値と旧Node共用の外枠比較は履歴。現行Rust版のこの測定の受入証拠は未完。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Linux x86_64・Node無しPATH・専用Xvfb上で4系統（5250・TN3270・VT・5250 SCSプリンター）同時×5サイクル＝各20セッションを2回反復計測（計40セッション、サイクル1→5 FD増0・PSS増0.4MiB未満、5秒静定後最大PSS 234,499kB、全ホストEOF・終了後残存0）し、運用目標と制約を記録・独立確認。Windows・実機数時間運転は未確認。",
+          "evidence": {
+            "implementation": [
+              "scripts/native-resource-benchmark-linux.py",
+              "docs/reference/native-resource-operations-linux.md"
+            ],
+            "integration": [
+              ".aidev/works/20261211-native-resource-benchmark-linux/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261211-native-resource-benchmark-linux/review.md"
+            ]
+          }
         },
         {
           "id": "T6.long-run-windows",

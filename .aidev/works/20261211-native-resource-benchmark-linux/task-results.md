@@ -20,3 +20,8 @@
 ## T2: 実運用条件・制約ドキュメント作成と無退行確認
 - `docs/reference/native-resource-operations-linux.md` を作成し、T1 実測値（全ラウンド・中央値・最大値・回収後差分）・計測条件・Linux 運用目標・制約・未確認範囲（Windows WebView2・実 GPU・実機長時間運転）を記録
 - `DISPLAY=:98 aidev smoke`: `smoke: pass (exit 0, 19 本)`
+
+## T3: 進捗台帳更新（`T6.idle-linux`, `T6.active-linux`, `T6.long-run-linux`）と回帰確認
+- T1・T2 横断 `cross` 点検（`CHECK ok`、`182ade7`）をコミット確定したうえで、前回スナップショットを `docs/migration/snapshots/before-20261212-t6-linux.json` に保存
+- `docs/migration/progress.json` の `T6.idle-linux`・`T6.active-linux`・`T6.long-run-linux`（各 `1/6`・合計 `1/2`）のみを受入済みへ更新（`source_revision`: `182ade76a480d3299e2acaa46d580bc605532303`、`T6.*-windows` や他未検証経路は未変更）
+- `python3 scripts/migration-progress.py --write && python3 scripts/migration-progress.py --check && python3 -I scripts/tests/test_migration_progress.py`: `OK 71.5% / full 50.0%`、12 tests OK
