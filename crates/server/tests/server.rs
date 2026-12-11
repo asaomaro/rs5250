@@ -1113,6 +1113,26 @@ fn expect_associated_device(peer: &mut (impl Read + Write), device: &[u8]) {
     assert_eq!(received, expected);
 }
 
+fn expect_no_associated_device(peer: &mut (impl Read + Write)) {
+    peer.write_all(&[255, 253, 39]).unwrap();
+    peer.flush().unwrap();
+    let mut greeting = [0; 3];
+    peer.read_exact(&mut greeting).unwrap();
+    assert_eq!(greeting, [255, 251, 39]);
+    let mut query = vec![255, 250, 39, 1, 3];
+    query.extend_from_slice(b"IBMASSOCPRT");
+    query.extend_from_slice(&[255, 240]);
+    peer.write_all(&query).unwrap();
+    peer.flush().unwrap();
+    // RFC 1572: undefined USERVAR is replied with IS USERVAR <name> SE (no VALUE byte 0x01).
+    let mut expected = vec![255, 250, 39, 0, 3];
+    expected.extend_from_slice(b"IBMASSOCPRT");
+    expected.extend_from_slice(&[255, 240]);
+    let mut received = vec![0; expected.len()];
+    peer.read_exact(&mut received).unwrap();
+    assert_eq!(received, expected);
+}
+
 #[test]
 fn saved_printer_options_are_scoped_validated_and_committed_as_one_snapshot() {
     let web = dist();
@@ -2865,7 +2885,19 @@ fn association_respects_tls_on_either_connection_without_fallback() {
                 tls_peer_closed(&mut printer);
             } else {
                 assert!(tls.complete_io(&mut printer).is_err());
-                assert_eq!(settle_failed()["reason"], "associated_printer");
+                let mut display = terminal_peer(&display_listener);
+                expect_no_associated_device(&mut display);
+                configured_terminal_peer(&mut display);
+                saved_display(&server, &[], &path, |item| !item["view"].is_null());
+                assert_eq!(
+                    read_settings(&server, &format!("{path}/printer"), &[]),
+                    json!({"state":"unavailable","reason":"failed"})
+                );
+                account_json(
+                    &account_request(&server, "DELETE", &path, true, &[], None),
+                    200,
+                );
+                peer_closed(&mut display);
             }
         } else {
             configure_named_printer(&mut printer, ACTUAL_PRINTER_DEVICE);
@@ -3022,19 +3054,23 @@ fn associated_display_requires_a_name_and_keeps_manual_printer_ownership() {
     let mut printer = terminal_peer(&printer_listener);
     read_settings(&server, &unnamed, &[]);
     configured_printer(&mut printer);
-    let failed = saved_display(&server, &[], &unnamed, |snapshot| {
-        snapshot["state"] == "failed"
+    peer_closed(&mut printer);
+    let mut display = terminal_peer(&display_listener);
+    expect_no_associated_device(&mut display);
+    configured_terminal_peer(&mut display);
+    let opened = saved_display(&server, &[], &unnamed, |snapshot| {
+        snapshot["state"] == "open" && !snapshot["view"].is_null()
     });
-    assert_eq!(failed["reason"], "associated_printer");
+    assert_eq!(opened["state"], "open");
     assert_eq!(
         read_settings(&server, &format!("{unnamed}/printer"), &[]),
-        json!({"state":"unavailable"})
+        json!({"state":"unavailable","reason":"failed"})
     );
-    assert_eq!(
-        display_listener.accept().unwrap_err().kind(),
-        std::io::ErrorKind::WouldBlock
+    account_json(
+        &account_request(&server, "DELETE", &unnamed, true, &[], None),
+        200,
     );
-    peer_closed(&mut printer);
+    peer_closed(&mut display);
 
     let path = printer_path(&start_saved_printer(&server, &[], "printer"));
     let mut printer = terminal_peer(&printer_listener);
@@ -3072,6 +3108,127 @@ fn associated_display_requires_a_name_and_keeps_manual_printer_ownership() {
         200,
     );
     peer_closed(&mut display);
+}
+
+#[test]
+fn associated_display_falls_back_on_timeout_and_distinguishes_display_failure_and_cancel() {
+    let (_web, _data, server) = native_terminals_server(None);
+    let display_listener = fixed_listener();
+
+    // 1. Printer connection refused -> display opens without IBMASSOCPRT and reports reason=failed.
+    let closed_port_listener = fixed_listener();
+    save_associated_fixture(&server, &display_listener, &closed_port_listener);
+    drop(closed_port_listener);
+    let refused = format!("/api/terminals/{}", saved_connect(&server, &[]));
+    read_settings(&server, &refused, &[]);
+    let mut display = terminal_peer(&display_listener);
+    expect_no_associated_device(&mut display);
+    configured_terminal_peer(&mut display);
+    saved_display(&server, &[], &refused, |s| {
+        s["state"] == "open" && !s["view"].is_null()
+    });
+    assert_eq!(
+        read_settings(&server, &format!("{refused}/printer"), &[]),
+        json!({"state":"unavailable","reason":"failed"})
+    );
+    account_json(
+        &account_request(&server, "DELETE", &refused, true, &[], None),
+        200,
+    );
+    peer_closed(&mut display);
+
+    // 2. Printer attach failure (printer capacity saturated) -> display still opens with reason=failed.
+    let printer_listener = fixed_listener();
+    save_associated_fixture(&server, &display_listener, &printer_listener);
+    let mut blockers = Vec::new();
+    let mut blocker_peers = Vec::new();
+    loop {
+        let reply = start_saved_printer(&server, &[], "printer");
+        if reply.status != 202 {
+            assert_eq!(reply.status, 409);
+            break;
+        }
+        let p = printer_path(&reply);
+        read_settings(&server, &p, &[]);
+        let mut peer = terminal_peer(&printer_listener);
+        configured_printer(&mut peer);
+        saved_display(&server, &[], &p, |s| s["state"] == "ready");
+        blockers.push(p);
+        blocker_peers.push(peer);
+    }
+    let saturated = format!("/api/terminals/{}", saved_connect(&server, &[]));
+    read_settings(&server, &saturated, &[]);
+    let mut display = terminal_peer(&display_listener);
+    expect_no_associated_device(&mut display);
+    configured_terminal_peer(&mut display);
+    saved_display(&server, &[], &saturated, |s| {
+        s["state"] == "open" && !s["view"].is_null()
+    });
+    assert_eq!(
+        read_settings(&server, &format!("{saturated}/printer"), &[]),
+        json!({"state":"unavailable","reason":"failed"})
+    );
+    account_json(
+        &account_request(&server, "DELETE", &saturated, true, &[], None),
+        200,
+    );
+    peer_closed(&mut display);
+    for (p, mut peer) in blockers.into_iter().zip(blocker_peers) {
+        account_json(
+            &account_request(&server, "DELETE", &p, true, &[], None),
+            200,
+        );
+        peer_closed(&mut peer);
+    }
+
+    // 3. Printer device-wait timeout (10s) -> silent printer closed, display opens without IBMASSOCPRT, reason=timeout.
+    let timed = format!("/api/terminals/{}", saved_connect(&server, &[]));
+    read_settings(&server, &timed, &[]);
+    let mut silent_printer = terminal_peer(&printer_listener);
+    silent_printer
+        .set_read_timeout(Some(Duration::from_secs(15)))
+        .unwrap();
+    peer_closed(&mut silent_printer);
+    let mut display = terminal_peer(&display_listener);
+    expect_no_associated_device(&mut display);
+    configured_terminal_peer(&mut display);
+    saved_display(&server, &[], &timed, |s| {
+        s["state"] == "open" && !s["view"].is_null()
+    });
+    assert_eq!(
+        read_settings(&server, &format!("{timed}/printer"), &[]),
+        json!({"state":"unavailable","reason":"timeout"})
+    );
+    account_json(
+        &account_request(&server, "DELETE", &timed, true, &[], None),
+        200,
+    );
+    peer_closed(&mut display);
+
+    // 4. Stopping (DELETE) while waiting for printer device -> printer closed, display never dialed.
+    let cancelled = format!("/api/terminals/{}", saved_connect(&server, &[]));
+    read_settings(&server, &cancelled, &[]);
+    let mut waiting_printer = terminal_peer(&printer_listener);
+    account_json(
+        &account_request(&server, "DELETE", &cancelled, true, &[], None),
+        200,
+    );
+    peer_closed(&mut waiting_printer);
+    assert_eq!(
+        display_listener.accept().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+
+    // 5. Display's own connection failure is distinguished from association failure.
+    let dead_display = fixed_listener();
+    let dead_printer = fixed_listener();
+    save_associated_fixture(&server, &dead_display, &dead_printer);
+    drop(dead_display);
+    drop(dead_printer);
+    let both_dead = format!("/api/terminals/{}", saved_connect(&server, &[]));
+    read_settings(&server, &both_dead, &[]);
+    let failed = saved_display(&server, &[], &both_dead, |s| s["state"] == "failed");
+    assert_ne!(failed["reason"], "associated_printer");
 }
 
 #[test]
@@ -3274,16 +3431,26 @@ fn associated_printers_share_neither_grants_nor_revisions_and_respect_native_cap
         200,
     );
     let saturated = format!("/api/terminals/{}", saved_connect(&server, &second));
-    let refused = saved_display(&server, &second, &saturated, |item| {
-        item["state"] == "failed"
+    read_settings(&server, &saturated, &second);
+    let mut saturated_display = terminal_peer(&display_listener);
+    expect_no_associated_device(&mut saturated_display);
+    configured_terminal_peer(&mut saturated_display);
+    saved_display(&server, &second, &saturated, |item| {
+        item["state"] == "open" && !item["view"].is_null()
     });
-    assert_eq!(refused["reason"], "associated_printer");
-    for listener in [&display_listener, &printer_listener] {
-        assert_eq!(
-            listener.accept().unwrap_err().kind(),
-            std::io::ErrorKind::WouldBlock
-        );
-    }
+    assert_eq!(
+        read_settings(&server, &format!("{saturated}/printer"), &second),
+        json!({"state":"unavailable","reason":"failed"})
+    );
+    assert_eq!(
+        printer_listener.accept().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+    account_json(
+        &account_request(&server, "DELETE", &saturated, true, &second, None),
+        200,
+    );
+    peer_closed(&mut saturated_display);
 
     let logout = account_request(
         &server,

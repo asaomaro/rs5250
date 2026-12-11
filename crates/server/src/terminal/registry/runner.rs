@@ -1,5 +1,6 @@
 use super::{
-    ExpectedVersion, NativeVersion, Phase, PrinterAssociation, RegisteredTerminal, Registry, native,
+    AssociationIssue, ExpectedVersion, NativeVersion, Phase, PrinterAssociation,
+    RegisteredTerminal, Registry, native,
 };
 use crate::{
     authority::{Authority, OperationPermit, Principal},
@@ -86,40 +87,71 @@ impl Runner {
         startup: OperationPermit,
         prepared: printer::Prepared,
     ) -> Phase {
-        let Ok(printer) =
-            self.printers
+        let printer =
+            match self
+                .printers
                 .attach(self.authority.clone(), self.entry.creator.clone(), prepared)
-        else {
-            return associated_failure();
-        };
-        // ACS waits for the printer's confirmed workstation name before opening the display.
+            {
+                Ok(printer) => printer,
+                // Authorization loss must never fall back to opening the display session.
+                Err(printer::Error::Access(_)) => {
+                    drop(startup);
+                    return Phase::Closed;
+                }
+                Err(_) => {
+                    self.record_association_issue(AssociationIssue::Failed);
+                    return self.run_5250(transport, options, startup, None).await;
+                }
+            };
+        // ACS AssociatedPrinterSession5250 waits up to its timer for the printer workstation name,
+        // then falls back to starting the display session without IBMASSOCPRT on timeout/failure.
+        enum DeviceWait {
+            Cancelled,
+            Ready(crate::settings::AssociatedDeviceName),
+            Issue(AssociationIssue),
+        }
         let deadline = Instant::now() + ASSOCIATED_DEVICE_WAIT;
-        let device = tokio::select! {
+        let outcome = tokio::select! {
             biased;
-            _ = stopping(&mut self.stopping) => None,
+            _ = stopping(&mut self.stopping) => DeviceWait::Cancelled,
             _ = unclaimed(self.entry.claim_deadline, &mut self.acquiring) => {
                 self.entry.signal_stop();
-                None
+                DeviceWait::Cancelled
             },
-            result = before_deadline(printer.device(), deadline) => Some(result.and_then(Result::ok)),
+            result = before_deadline(printer.device(), deadline) => match result {
+                Some(Ok(name)) => DeviceWait::Ready(name),
+                Some(Err(_)) => DeviceWait::Issue(AssociationIssue::Failed),
+                None => DeviceWait::Issue(AssociationIssue::Timeout),
+            },
         };
-        let phase = match device {
-            Some(Some(name)) => {
+        match outcome {
+            DeviceWait::Ready(name) => {
                 options.associated_printer = Some(name.as_str().encode_utf16().collect());
-                self.run_5250(transport, options, startup, Some(&printer))
-                    .await
+                let phase = self
+                    .run_5250(transport, options, startup, Some(&printer))
+                    .await;
+                printer.close().await;
+                phase
             }
-            other => {
+            DeviceWait::Issue(issue) => {
+                printer.close().await;
+                self.record_association_issue(issue);
+                self.run_5250(transport, options, startup, None).await
+            }
+            DeviceWait::Cancelled => {
                 drop(startup);
-                if other.is_some() {
-                    associated_failure()
-                } else {
-                    Phase::Closed
-                }
+                printer.close().await;
+                Phase::Closed
             }
-        };
-        printer.close().await;
-        phase
+        }
+    }
+
+    fn record_association_issue(&self, issue: AssociationIssue) {
+        self.entry
+            .state
+            .lock()
+            .expect("registered terminal")
+            .association = PrinterAssociation::Unavailable(issue);
     }
 
     async fn run_5250(

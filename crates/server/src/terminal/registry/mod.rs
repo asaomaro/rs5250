@@ -73,10 +73,26 @@ struct EntryState {
     finished_at: Option<Instant>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AssociationIssue {
+    Failed,
+    Timeout,
+}
+
+impl AssociationIssue {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Failed => "failed",
+            Self::Timeout => "timeout",
+        }
+    }
+}
+
 enum PrinterAssociation {
     None,
     Device,
     Starting,
+    Unavailable(AssociationIssue),
     Linked(Weak<crate::printer::Entry>),
 }
 
@@ -84,7 +100,7 @@ pub(crate) enum AssociationView {
     None,
     Device,
     Connecting,
-    Unavailable,
+    Unavailable(Option<AssociationIssue>),
     Linked(Arc<crate::printer::Entry>),
 }
 
@@ -493,7 +509,8 @@ impl RegisteredTerminal {
             PrinterAssociation::Starting if state.finished_at.is_none() => {
                 AssociationView::Connecting
             }
-            PrinterAssociation::Starting => AssociationView::Unavailable,
+            PrinterAssociation::Starting => AssociationView::Unavailable(None),
+            PrinterAssociation::Unavailable(issue) => AssociationView::Unavailable(Some(*issue)),
             PrinterAssociation::Linked(printer) => match &state.phase {
                 Phase::Live(updates)
                     if matches!(
@@ -503,9 +520,9 @@ impl RegisteredTerminal {
                 {
                     printer
                         .upgrade()
-                        .map_or(AssociationView::Unavailable, AssociationView::Linked)
+                        .map_or(AssociationView::Unavailable(None), AssociationView::Linked)
                 }
-                _ => AssociationView::Unavailable,
+                _ => AssociationView::Unavailable(None),
             },
         };
         Ok(handoff(view))

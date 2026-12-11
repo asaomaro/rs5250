@@ -4,7 +4,7 @@
 Rust サーバーの関連付け失敗・期限切れフォールバックと統合試験（T1）、通常配信画面通知・Linux 実 WebView 結合検証（T2）、T1・T2 横断の `cross` 点検後の進捗台帳 `T10.association-failure-linux` 更新（T3）の 3 タスクで直列に実装・検証・commit/push する。状態遷移・資源所有を変更する T1 は個別 taskcheck を実施し、T2 完了後に T1・T2 横断の `cross`、最後に T3 を含む独立最終 `review` を行う。
 
 ## 実装タスク
-- [ ] T1: `crates/server/src/terminal/registry/{mod.rs,runner.rs}` と `crates/server/src/application/terminals.rs` に `AssociationIssue::{Failed, Timeout}`・`PrinterAssociation::Unavailable(AssociationIssue)`・`run_associated` の失敗/期限切れフォールバック（プリンター回収・`IBMASSOCPRT` なしで 5250 表示起動・`stopping`/`unclaimed` は非起動で `Closed`・`/printer` へ `reason` 返却）を実装し、`crates/server/tests/server.rs` で無名応答・接続拒否・attach 失敗・期限切れ・表示側失敗区別・待ち中 `DELETE` を検証する。
+- [x] T1: `crates/server/src/terminal/registry/{mod.rs,runner.rs}` と `crates/server/src/application/terminals.rs` に `AssociationIssue::{Failed, Timeout}`・`PrinterAssociation::Unavailable(AssociationIssue)`・`run_associated` の失敗/期限切れフォールバック（プリンター回収・`IBMASSOCPRT` なしで 5250 表示起動・`stopping`/`unclaimed` は非起動で `Closed`・`/printer` へ `reason` 返却）を実装し、`crates/server/tests/server.rs` で無名応答・接続拒否・attach 失敗・期限切れ・表示側失敗区別・待ち中 `DELETE` を検証する。
       対象: `crates/server/src/terminal/registry/mod.rs`, `crates/server/src/terminal/registry/runner.rs`, `crates/server/src/application/terminals.rs`, `crates/server/tests/server.rs`
       依存: なし
       AC: AC1, AC2, AC4

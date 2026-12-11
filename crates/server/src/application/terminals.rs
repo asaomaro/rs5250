@@ -129,11 +129,11 @@ async fn associated_printer(
         return Err(crate::authority::Error::Forbidden.into());
     }
     Ok(display.publish_association(|view| {
-        let status = match view {
-            AssociationView::None => "none",
-            AssociationView::Device => "device",
-            AssociationView::Connecting => "connecting",
-            AssociationView::Unavailable => "unavailable",
+        let (status, reason) = match view {
+            AssociationView::None => ("none", None),
+            AssociationView::Device => ("device", None),
+            AssociationView::Connecting => ("connecting", None),
+            AssociationView::Unavailable(issue) => ("unavailable", issue.map(|item| item.as_str())),
             AssociationView::Linked(printer) => {
                 if let Some(reply) = printer.publish_associated(|handle, label| {
                     let reply = api.publish_for(
@@ -149,14 +149,14 @@ async fn associated_printer(
                 }) {
                     return reply;
                 }
-                "unavailable"
+                ("unavailable", None)
             }
         };
-        api.publish_for(
-            &actor,
-            &[display.creator()],
-            json(StatusCode::OK, serde_json::json!({"state":status})),
-        )
+        let body = match reason {
+            Some(reason) => serde_json::json!({"state":status, "reason":reason}),
+            None => serde_json::json!({"state":status}),
+        };
+        api.publish_for(&actor, &[display.creator()], json(StatusCode::OK, body))
     })?)
 }
 
