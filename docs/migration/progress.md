@@ -1,15 +1,15 @@
 # rs5250の利用経路別受入進捗
 
-基準版 rs5250-acceptance-v1、集計日 2026-12-11、製品証拠の基準commit `e2ad86c66d617f584bc81436e4ab9bbeb975d5aa`。
+基準版 rs5250-acceptance-v1、集計日 2026-12-11、製品証拠の基準commit `d4620f1b80f5fd942d387bc5a7138c4ceef8461e`。
 
-**受入達成度 66.9％**（受入重み 3931/420／14）。
+**受入達成度 67.3％**（受入重み 3959/420／14）。
 補助の完全受入率 50.0％（全経路受入済み 7／14分類）。
 
 固定された受入範囲の達成度を示す。工数、納期、タスク・work・テスト・commit件数は計算に使用しない。
 旧概算60％、旧親チェック8／14とは基準が異なり比較不能。初版の再算定による数字の差は開発増分へ加算しない。
 
-同一基準の前回差 1/56／14（+0.1ポイント）。
-新たな受入経路 T13.printer-hpt-linux。
+同一基準の前回差 1/15／14（+0.5ポイント）。
+新たな受入経路 T5.lifecycle-linux。
 受入の取り消し なし。
 
 前回の公表JSONを保存して比較する。初版の比較元は同じ初回スナップショットであり、差は0となる。
@@ -20,7 +20,7 @@
 | T2 | GUI非依存のsidecar所有ライブラリと寿命bootstrapを実装・単体検証する | 1 | 済 |
 | T3 | 比較CLIと実起動smoke・プロセス異常系試験を実装する | 1 | 済 |
 | T4 | Tauri候補の外枠を追加し、同一originの既存Vueをnative engineで表示する | 1 | 済 |
-| T5 | OS別の端末操作・印刷・保存とGUI寿命を検証する | 2/5 | 残あり |
+| T5 | OS別の端末操作・印刷・保存とGUI寿命を検証する | 7/15 | 残あり |
 | T6 | 全プロセスの反復計測と長時間運転を行い、採用済みTauriの実運用条件を記録する | 0 | 残あり |
 | T7 | 新規設定・秘密・永続状態の保存と失敗原子性を設計・実装・検証する | 1 | 済 |
 | T8 | wireとTS公開APIの互換範囲を整理し、合成fixtureと契約を言語から独立させる | 1/2 | 残あり |
@@ -171,9 +171,12 @@
 - `T5.print-windows` [未検証] 帳票のOS印刷を取消して入力へ戻る（windows x86_64 / WebView2、重み 1/15）
   - 受入条件 — 実印刷ダイアログの取消、フォーカス復帰とEOJ非送信を確認する。
   - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
-- `T5.lifecycle-linux` [未検証] 通常終了・二重起動・クラッシュ後の利用を確認する（linux x86_64、重み 1/15）
+- `T5.lifecycle-linux` [受入済み] 通常終了・二重起動・クラッシュ後の利用を確認する（linux x86_64、重み 1/15）
   - 受入条件 — 実端末接続中の通常終了、二重起動、サーバー異常、デスクトップクラッシュと新規保存の保全をOS上で一連に確認する。
-  - 判定 — 個別の起動・失効・正常閉鎖は合格。親AC5の全状態遷移の統合確認は残る。
+  - 判定 — Linux WebKitGTK実デスクトップと同一--state-dir上で、実5250接続中のSIGTERM通常終了（待受け閉鎖・TCP EOF）、二重起動のsettings.lock排他と1台目継続、クラッシュ直前新規保存＋SIGKILL後の再起動復元と新規5250 AID、サーバー異常起動（early-exit/missing-assets）を2ラウンド連続確認。Windows・実機は未確認。
+  - implementation — [crates/desktop/src/main.rs](../../crates/desktop/src/main.rs)、[crates/server/src/settings/disk.rs](../../crates/server/src/settings/disk.rs)
+  - integration — [.aidev/works/20261211-native-lifecycle-linux/task-results.md](../../.aidev/works/20261211-native-lifecycle-linux/task-results.md)、[scripts/native-lifecycle-linux.py](../../scripts/native-lifecycle-linux.py)
+  - review — [.aidev/works/20261211-native-lifecycle-linux/review.md](../../.aidev/works/20261211-native-lifecycle-linux/review.md)
 - `T5.lifecycle-windows` [未検証] 通常終了・二重起動・クラッシュ後の利用を確認する（windows x86_64、重み 1/15）
   - 受入条件 — 実端末接続中の通常終了、二重起動、サーバー異常、デスクトップクラッシュと新規保存の保全をOS上で一連に確認する。
   - 判定 — 個別の起動・失効・正常閉鎖は合格。親AC5の全状態遷移の統合確認は残る。
@@ -720,6 +723,6 @@ Linux/Windowsの新規導入・更新保全と、macOSの範囲確定を5独立�
 
 ## 残り経路
 
-T5.ime-linux、T5.ime-windows、T5.clipboard-windows、T5.save-dialog-linux、T5.save-dialog-windows、T5.print-windows、T5.lifecycle-linux、T5.lifecycle-windows、T5.macos-scope、T6.idle-linux、T6.idle-windows、T6.active-linux、T6.active-windows、T6.long-run-linux、T6.long-run-windows、T8.native-contracts、T10.association-failure-linux、T10.association-failure-windows、T10.live-host-linux、T10.live-host-windows、T11.sql-live-linux、T11.sql-live-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ifs-live-linux、T11.ifs-live-windows、T11.dtaq-live-linux、T11.dtaq-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T11.sql-workflow-api-linux、T11.sql-workflow-api-windows、T11.sql-workflow-live-linux、T11.sql-workflow-live-windows、T11.sql-plan-api-linux、T11.sql-plan-api-windows、T11.sql-plan-live-linux、T11.sql-plan-live-windows、T11.program-business-linux、T11.program-business-windows、T13.printer-hpt-windows、T13.auto-pdf-linux、T13.auto-pdf-windows、T13.auto-print-linux、T13.auto-print-windows、T13.host-api、T13.host-ui-linux、T13.host-ui-windows、T13.cli-tui-linux、T13.cli-tui-windows、T13.mcp-stdio、T13.mcp-http、T13.vscode、T13.hllapi、T13.customization-linux、T13.customization-windows、T14.install-linux、T14.install-windows、T14.update-linux、T14.update-windows、T14.macos
+T5.ime-linux、T5.ime-windows、T5.clipboard-windows、T5.save-dialog-linux、T5.save-dialog-windows、T5.print-windows、T5.lifecycle-windows、T5.macos-scope、T6.idle-linux、T6.idle-windows、T6.active-linux、T6.active-windows、T6.long-run-linux、T6.long-run-windows、T8.native-contracts、T10.association-failure-linux、T10.association-failure-windows、T10.live-host-linux、T10.live-host-windows、T11.sql-live-linux、T11.sql-live-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ifs-live-linux、T11.ifs-live-windows、T11.dtaq-live-linux、T11.dtaq-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T11.sql-workflow-api-linux、T11.sql-workflow-api-windows、T11.sql-workflow-live-linux、T11.sql-workflow-live-windows、T11.sql-plan-api-linux、T11.sql-plan-api-windows、T11.sql-plan-live-linux、T11.sql-plan-live-windows、T11.program-business-linux、T11.program-business-windows、T13.printer-hpt-windows、T13.auto-pdf-linux、T13.auto-pdf-windows、T13.auto-print-linux、T13.auto-print-windows、T13.host-api、T13.host-ui-linux、T13.host-ui-windows、T13.cli-tui-linux、T13.cli-tui-windows、T13.mcp-stdio、T13.mcp-http、T13.vscode、T13.hllapi、T13.customization-linux、T13.customization-windows、T14.install-linux、T14.install-windows、T14.update-linux、T14.update-windows、T14.macos
 
 [更新規約](policy.md) / [JSON台帳](progress.json) / [固定重みの基準](progress-basis-v1.json)

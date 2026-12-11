@@ -8,7 +8,7 @@ Linux 実デスクトップの寿命統合検証スクリプト実装・2 ラウ
       対象: `scripts/native-lifecycle-linux.py`
       依存: なし
       AC: AC1, AC2, AC3, AC4
-- [ ] T2: T1 の実装・検証・独立 `cross` 点検をコミット確定したうえで、`docs/migration/policy.md` に従い前回スナップショットを保存して `docs/migration/progress.json` の `T5.lifecycle-linux` のみを受入済みへ更新し、`migration-progress.py --write` / `--check`・`test_migration_progress.py`・`aidev smoke` を通過させる（`T5.lifecycle-windows` や他未検証経路は未変更）。
+- [x] T2: T1 の実装・検証・独立 `cross` 点検をコミット確定したうえで、`docs/migration/policy.md` に従い前回スナップショットを保存して `docs/migration/progress.json` の `T5.lifecycle-linux` のみを受入済みへ更新し、`migration-progress.py --write` / `--check`・`test_migration_progress.py`・`aidev smoke` を通過させる（`T5.lifecycle-windows` や他未検証経路は未変更）。
       対象: `docs/migration/progress.json`, `docs/migration/progress.md`, `docs/migration/snapshots/before-20261211-lifecycle-linux.json`
       依存: T1
       AC: AC4, AC5

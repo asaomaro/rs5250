@@ -5,9 +5,9 @@
     "reason": "利用経路の独立受入へ再算定。旧概算60％や親チェック8/14との実開発差を算出しない。"
   },
   "as_of": "2026-12-11",
-  "source_revision": "e2ad86c66d617f584bc81436e4ab9bbeb975d5aa",
+  "source_revision": "d4620f1b80f5fd942d387bc5a7138c4ceef8461e",
   "basis": "docs/migration/progress-basis-v1.json",
-  "previous": "docs/migration/snapshots/before-20261211-printer-hpt-linux.json",
+  "previous": "docs/migration/snapshots/before-20261211-lifecycle-linux.json",
   "legacy": {
     "parent_complete": 8,
     "parent_count": 14,
@@ -489,10 +489,22 @@
           "environment": "linux x86_64",
           "acceptance": "実端末接続中の通常終了、二重起動、サーバー異常、デスクトップクラッシュと新規保存の保全をOS上で一連に確認する。",
           "weight": "1/15",
-          "status": "remaining",
-          "remaining_kind": "unverified",
-          "note": "個別の起動・失効・正常閉鎖は合格。親AC5の全状態遷移の統合確認は残る。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Linux WebKitGTK実デスクトップと同一--state-dir上で、実5250接続中のSIGTERM通常終了（待受け閉鎖・TCP EOF）、二重起動のsettings.lock排他と1台目継続、クラッシュ直前新規保存＋SIGKILL後の再起動復元と新規5250 AID、サーバー異常起動（early-exit/missing-assets）を2ラウンド連続確認。Windows・実機は未確認。",
+          "evidence": {
+            "implementation": [
+              "crates/desktop/src/main.rs",
+              "crates/server/src/settings/disk.rs"
+            ],
+            "integration": [
+              ".aidev/works/20261211-native-lifecycle-linux/task-results.md",
+              "scripts/native-lifecycle-linux.py"
+            ],
+            "review": [
+              ".aidev/works/20261211-native-lifecycle-linux/review.md"
+            ]
+          }
         },
         {
           "id": "T5.lifecycle-windows",

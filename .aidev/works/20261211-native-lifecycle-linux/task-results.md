@@ -12,3 +12,8 @@
   - `PATH=/no-node-runtime /tmp/rs5250-vue-research/bun-linux-x64/bun test ui/test/`: 44 pass / 0 fail / 1103 expect
   - `DISPLAY=:98 aidev smoke`: `smoke: pass (exit 0, 19 本)`
 - 製品コード（`crates/`・`web/`・`ui/src/`）の変更不要を確認
+
+## T2: 進捗台帳更新（`T5.lifecycle-linux`）と回帰確認
+- 独立 `cross` 点検（`CHECK ok`、`d4620f1`）をコミット確定したうえで、前回スナップショットを `docs/migration/snapshots/before-20261211-lifecycle-linux.json` に保存
+- `docs/migration/progress.json` の `T5.lifecycle-linux`（重み 1/15）のみを `accepted` へ更新（`source_revision`: `d4620f1b80f5fd942d387bc5a7138c4ceef8461e`、`T5.lifecycle-windows` や他未検証経路は未変更）
+- `python3 scripts/migration-progress.py --write && python3 scripts/migration-progress.py --check && python3 -I scripts/tests/test_migration_progress.py`: `OK 67.3% / full 50.0%`、12 tests OK
