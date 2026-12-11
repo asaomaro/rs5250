@@ -4,7 +4,7 @@
 Linux 実デスクトップの寿命統合検証スクリプト実装・2 ラウンド連続検証・無退行確認（T1）を実施し、独立 `cross` 点検と証拠コミットを確定したうえで進捗台帳 `T5.lifecycle-linux` を更新する（T2）。製品コードの権限・状態遷移を変更する場合はそのタスクで taskcheck を実施する。
 
 ## 実装タスク
-- [ ] T1: `scripts/native-lifecycle-linux.py` を新設し、Node 無し PATH・専用 Xvfb・ラウンド別一時 `--state-dir` で全 4 フェーズ（実端末接続中の `SIGTERM` 通常終了、同一 `--state-dir` 二重起動の `settings.lock`/`StorageBusy` 排他、クラッシュ直前新規保存＋`SIGKILL`＋再起動復元・新規 5250 接続/AID、サーバー異常起動 `early-exit`/`missing-assets`）を 2 ラウンド連続検証し、既存 `aidev smoke`（19 本）と Vue 44 本テストの無退行も確認する。
+- [x] T1: `scripts/native-lifecycle-linux.py` を新設し、Node 無し PATH・専用 Xvfb・ラウンド別一時 `--state-dir` で全 4 フェーズ（実端末接続中の `SIGTERM` 通常終了、同一 `--state-dir` 二重起動の `settings.lock`/`StorageBusy` 排他、クラッシュ直前新規保存＋`SIGKILL`＋再起動復元・新規 5250 接続/AID、サーバー異常起動 `early-exit`/`missing-assets`）を 2 ラウンド連続検証し、既存 `aidev smoke`（19 本）と Vue 44 本テストの無退行も確認する。
       対象: `scripts/native-lifecycle-linux.py`
       依存: なし
       AC: AC1, AC2, AC3, AC4
