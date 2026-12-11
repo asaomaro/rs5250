@@ -4,7 +4,7 @@
 Linux 全プロセスツリー資源計測スクリプトの実装と 3 シナリオ反復実測（T1）、実測結果に基づく運用条件・制約ドキュメント作成と無退行確認（T2）、T1・T2 横断 `cross` 点検後の進捗台帳 `T6.{idle,active,long-run}-linux` 更新（T3）の 3 タスクで直列に実装・検証・commit/push する。
 
 ## 実装タスク
-- [ ] T1: `scripts/native-resource-benchmark-linux.py` を新設し、Node 無し PATH・専用 Xvfb・`start_new_session=True`・ラウンド別一時 `--state-dir` 上で `idle`（3 ラウンド）・`active`（2 ラウンド）・`long-run`（2 ラウンド×5 サイクル×4 系統＝各ラウンド 20 セッション・計 40 セッション）の全プロセスツリー資源（RSS/PSS・FD・スレッド・起動時間）および終了後残存プロセス 0（`(pid, starttime)`＋`pgrp` 検査）を反復実測する。
+- [x] T1: `scripts/native-resource-benchmark-linux.py` を新設し、Node 無し PATH・専用 Xvfb・`start_new_session=True`・ラウンド別一時 `--state-dir` 上で `idle`（3 ラウンド）・`active`（2 ラウンド）・`long-run`（2 ラウンド×5 サイクル×4 系統＝各ラウンド 20 セッション・計 40 セッション）の全プロセスツリー資源（RSS/PSS・FD・スレッド・起動時間）および終了後残存プロセス 0（`(pid, starttime)`＋`pgrp` 検査）を反復実測する。
       対象: `scripts/native-resource-benchmark-linux.py`
       依存: なし
       AC: AC1, AC2, AC3

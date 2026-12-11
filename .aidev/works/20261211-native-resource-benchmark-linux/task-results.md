@@ -1,0 +1,18 @@
+# タスク検証
+
+## T1: Linux 全プロセスツリー資源の反復実測（`scripts/native-resource-benchmark-linux.py`）
+- 実行: `LD_LIBRARY_PATH=/tmp/rs5250-native-xvfb/root/usr/lib/x86_64-linux-gnu python3 scripts/native-resource-benchmark-linux.py --xvfb /tmp/rs5250-native-xvfb/root/usr/bin/Xvfb`
+- 条件: Linux `6.6.87.2-microsoft-standard-WSL2` (`x86_64`, 24 CPU), `target/debug/ts5250-desktop`, Node 無し PATH, Xvfb ソフトウェア描画（`LIBGL_ALWAYS_SOFTWARE=1`, `WEBKIT_DISABLE_DMABUF_RENDERER=1`）, `start_new_session=True`
+- 全プロセスツリー構成（3 プロセス）: `ts5250-desktop` (1) + `WebKitWebProcess` (1) + `WebKitNetworkProcess` (1)
+- 実測結果（exit 0、所要 44s）:
+  - **`idle`（3 ラウンド）**:
+    - `server_ready_ms`: `379 / 137 / 148 ms`（中央値 `148 ms`）
+    - `ui_ready_ms`: `1443 / 1095 / 1089 ms`（中央値 `1095 ms`）
+    - `after_idle_5s`: RSS `388040 / 387992 / 387156 kB`（最大 `388040 kB`）、PSS `227715 / 228002 / 227532 kB`（最大 `228002 kB`）、FD `94 / 98 / 98`、スレッド `49 / 49 / 49`、終了後残存プロセス `0`（全 3 ラウンド）
+  - **`active`（2 ラウンド、5250 表示＋5250 SCS プリンター同時操作）**:
+    - `during_active`: RSS `392732 / 393260 kB`（最大 `393260 kB`）、PSS `231345 / 231527 kB`（最大 `231527 kB`）、FD `94 / 94`、スレッド `47 / 47`
+    - `after_logout`（2 秒静定）: RSS `393680 / 393824 kB`、PSS `232616 / 232811 kB`、FD `92 / 92`（親プロセス FD `41 → 39` へ回収）、全ホスト TCP EOF、終了後残存プロセス `0`
+  - **`long-run`（2 ラウンド×5 サイクル×4 系統＝各ラウンド 20 セッション・計 40 セッション）**:
+    - `baseline`: PSS `229250 / 228998 kB`、FD `92 / 92`
+    - `cycle_1 → cycle_last (5)`: PSS `231866 → 232022 kB`（+156 kB）/ `231848 → 232213 kB`（+365 kB）、FD `92 → 92` / `92 → 92`（サイクル間 FD 増加 `0`）
+    - `after_settle_5s`: RSS `394776 / 394124 kB`（最大 `394776 kB`）、PSS `233475 / 234499 kB`（最大 `234499 kB`）、FD `98 / 98`（ベースライン比 `+6`、`idle` 5 秒後と同等）、全ホスト TCP EOF、終了後残存プロセス `0`
