@@ -1,15 +1,15 @@
 # rs5250の利用経路別受入進捗
 
-基準版 rs5250-acceptance-v1、集計日 2026-11-29、製品証拠の基準commit `eef65ee1e6afaf53f23f3f80890f83dc148f8582`。
+基準版 rs5250-acceptance-v1、集計日 2026-12-11、製品証拠の基準commit `e2ad86c66d617f584bc81436e4ab9bbeb975d5aa`。
 
-**受入達成度 66.7％**（受入重み 1121/120／14）。
+**受入達成度 66.9％**（受入重み 3931/420／14）。
 補助の完全受入率 50.0％（全経路受入済み 7／14分類）。
 
 固定された受入範囲の達成度を示す。工数、納期、タスク・work・テスト・commit件数は計算に使用しない。
 旧概算60％、旧親チェック8／14とは基準が異なり比較不能。初版の再算定による数字の差は開発増分へ加算しない。
 
-同一基準の前回差 0／14（+0.0ポイント）。
-新たな受入経路 なし。
+同一基準の前回差 1/56／14（+0.1ポイント）。
+新たな受入経路 T13.printer-hpt-linux。
 受入の取り消し なし。
 
 前回の公表JSONを保存して比較する。初版の比較元は同じ初回スナップショットであり、差は0となる。
@@ -28,7 +28,7 @@
 | T10 | ACS原典と実機測定に基づきTN5250全領域を追加設計・実装・検証する | 2/3 | 残あり |
 | T11 | hostserverの各サービスを追加設計し、Rustで契約・認可・実機互換を検証する | 21/40 | 残あり |
 | T12 | TN3270・VTをそれぞれ追加設計し、Rustで既存契約を検証する | 1 | 済 |
-| T13 | GUI非依存のRustサーバーと全提供形態をnative APIで接続し、認可・秘密・MCP等を検証する | 1/4 | 残あり |
+| T13 | GUI非依存のRustサーバーと全提供形態をnative APIで接続し、認可・秘密・MCP等を検証する | 15/56 | 残あり |
 | T14 | OS/CPU別配布・ランタイム・新規インストール・新製品データ保全を検証し、配布の受け入れ結果を記録する | 0 | 残あり |
 
 ## 経路と証拠
@@ -631,9 +631,12 @@ TN5250を表示・拡張・診断・プリンター・関連失敗・実機の6�
   - implementation — [web/assets/printer.js](../../web/assets/printer.js)
   - integration — [.aidev/works/20261120-native-printer-application/verification/native-printing.json](../../.aidev/works/20261120-native-printer-application/verification/native-printing.json)
   - review — [.aidev/works/20261120-native-printer-application/review.md](../../.aidev/works/20261120-native-printer-application/review.md)
-- `T13.printer-hpt-linux` [未検証] HPT帳票を選びファイル取得する（linux x86_64、重み 1/56）
+- `T13.printer-hpt-linux` [受入済み] HPT帳票を選びファイル取得する（linux x86_64、重み 1/56）
   - 受入条件 — 保存プリンターのHPT形式を実WebViewから取得し、本文と明示EOJ・失効時の消去を確認する。
-  - 判定 — ライブラリ受信は検証済み。HPTの製品WebView結合は未確認。
+  - 判定 — Linux WebKitGTK実WebViewでHPT（*HP4）の非プレビュー、ts5250-report-1.prn不透明バイト一致、ダウンロード時EOJ未送信、明示written/cancel応答、切断後DOM消去と認証済み/file 404、ログアウト後401を2回連続確認。Windows・実機・自動印刷は未確認。
+  - implementation — [web/assets/printer.js](../../web/assets/printer.js)、[crates/server/src/settings/printer.rs](../../crates/server/src/settings/printer.rs)
+  - integration — [.aidev/works/20261210-native-vue-webview-hpt/task-results.md](../../.aidev/works/20261210-native-vue-webview-hpt/task-results.md)、[scripts/terminal-webview-smoke.py](../../scripts/terminal-webview-smoke.py)
+  - review — [.aidev/works/20261210-native-vue-webview-hpt/review.md](../../.aidev/works/20261210-native-vue-webview-hpt/review.md)
 - `T13.printer-hpt-windows` [未検証] HPT帳票を選びファイル取得する（windows x86_64、重み 1/56）
   - 受入条件 — 保存プリンターのHPT形式を実WebViewから取得し、本文と明示EOJ・失効時の消去を確認する。
   - 判定 — ライブラリ受信は検証済み。HPTの製品WebView結合は未確認。
@@ -717,6 +720,6 @@ Linux/Windowsの新規導入・更新保全と、macOSの範囲確定を5独立�
 
 ## 残り経路
 
-T5.ime-linux、T5.ime-windows、T5.clipboard-windows、T5.save-dialog-linux、T5.save-dialog-windows、T5.print-windows、T5.lifecycle-linux、T5.lifecycle-windows、T5.macos-scope、T6.idle-linux、T6.idle-windows、T6.active-linux、T6.active-windows、T6.long-run-linux、T6.long-run-windows、T8.native-contracts、T10.association-failure-linux、T10.association-failure-windows、T10.live-host-linux、T10.live-host-windows、T11.sql-live-linux、T11.sql-live-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ifs-live-linux、T11.ifs-live-windows、T11.dtaq-live-linux、T11.dtaq-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T11.sql-workflow-api-linux、T11.sql-workflow-api-windows、T11.sql-workflow-live-linux、T11.sql-workflow-live-windows、T11.sql-plan-api-linux、T11.sql-plan-api-windows、T11.sql-plan-live-linux、T11.sql-plan-live-windows、T11.program-business-linux、T11.program-business-windows、T13.printer-hpt-linux、T13.printer-hpt-windows、T13.auto-pdf-linux、T13.auto-pdf-windows、T13.auto-print-linux、T13.auto-print-windows、T13.host-api、T13.host-ui-linux、T13.host-ui-windows、T13.cli-tui-linux、T13.cli-tui-windows、T13.mcp-stdio、T13.mcp-http、T13.vscode、T13.hllapi、T13.customization-linux、T13.customization-windows、T14.install-linux、T14.install-windows、T14.update-linux、T14.update-windows、T14.macos
+T5.ime-linux、T5.ime-windows、T5.clipboard-windows、T5.save-dialog-linux、T5.save-dialog-windows、T5.print-windows、T5.lifecycle-linux、T5.lifecycle-windows、T5.macos-scope、T6.idle-linux、T6.idle-windows、T6.active-linux、T6.active-windows、T6.long-run-linux、T6.long-run-windows、T8.native-contracts、T10.association-failure-linux、T10.association-failure-windows、T10.live-host-linux、T10.live-host-windows、T11.sql-live-linux、T11.sql-live-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ifs-live-linux、T11.ifs-live-windows、T11.dtaq-live-linux、T11.dtaq-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T11.sql-workflow-api-linux、T11.sql-workflow-api-windows、T11.sql-workflow-live-linux、T11.sql-workflow-live-windows、T11.sql-plan-api-linux、T11.sql-plan-api-windows、T11.sql-plan-live-linux、T11.sql-plan-live-windows、T11.program-business-linux、T11.program-business-windows、T13.printer-hpt-windows、T13.auto-pdf-linux、T13.auto-pdf-windows、T13.auto-print-linux、T13.auto-print-windows、T13.host-api、T13.host-ui-linux、T13.host-ui-windows、T13.cli-tui-linux、T13.cli-tui-windows、T13.mcp-stdio、T13.mcp-http、T13.vscode、T13.hllapi、T13.customization-linux、T13.customization-windows、T14.install-linux、T14.install-windows、T14.update-linux、T14.update-windows、T14.macos
 
 [更新規約](policy.md) / [JSON台帳](progress.json) / [固定重みの基準](progress-basis-v1.json)

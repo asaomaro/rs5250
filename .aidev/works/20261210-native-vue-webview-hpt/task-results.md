@@ -14,3 +14,8 @@
   - 結果: exit 0（全 12 項目 `true`、`printer_hpt_file_cancel_eoj: true`, `node_absent: true`）
 - 実行: `PATH=/no-node-runtime /tmp/rs5250-vue-research/bun-linux-x64/bun test ui/test/`
   - 結果: exit 0（44 pass / 0 fail / 1103 expect）
+
+## T3: 進捗台帳更新（`T13.printer-hpt-linux`）と回帰確認
+- `cross` 独立点検（round 1 指摘 3 件を `d7a5d84` で修正・Linux 実 WebView 2 回連続再検証・round 2 `CHECK ok / FINDINGS 0` を `e2ad86c` でコミット確定）のうえで、前回スナップショットを `docs/migration/snapshots/before-20261211-printer-hpt-linux.json` に保存
+- `docs/migration/progress.json` の `T13.printer-hpt-linux`（重み 1/56）を `accepted` へ更新（`source_revision`: `e2ad86c66d617f584bc81436e4ab9bbeb975d5aa`、`T13.printer-hpt-windows` や他未検証経路は未変更）
+- `python3 scripts/migration-progress.py --write && python3 scripts/migration-progress.py --check && python3 -I scripts/tests/test_migration_progress.py`: `OK 66.9% / full 50.0%`、12 tests OK

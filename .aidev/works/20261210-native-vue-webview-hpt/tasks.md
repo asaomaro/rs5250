@@ -12,7 +12,7 @@ Linux 実 WebView の HPT 検証（T1）、再利用 Vue の実 HTTP HPT 検証�
       対象: `scripts/native-vue-client-smoke.py`, `ui/test/native-session-live.ts`
       依存: T1
       AC: AC3, AC4
-- [ ] T3: `docs/migration/policy.md` に従い前回スナップショットを保存したうえで `docs/migration/progress.json` の `T13.printer-hpt-linux` を受入済みへ更新し、`migration-progress.py --write` / `--check`・`test_migration_progress.py`・`aidev smoke`・Vue 44 本テストの通過を確認する（`T13.printer-hpt-windows` や未検証項目は未変更）。
+- [x] T3: `docs/migration/policy.md` に従い前回スナップショットを保存したうえで `docs/migration/progress.json` の `T13.printer-hpt-linux` を受入済みへ更新し、`migration-progress.py --write` / `--check`・`test_migration_progress.py`・`aidev smoke`・Vue 44 本テストの通過を確認する（`T13.printer-hpt-windows` や未検証項目は未変更）。
       対象: `docs/migration/progress.json`, `docs/migration/progress.md`, `docs/migration/snapshots/`
       依存: T2
       AC: AC4, AC5

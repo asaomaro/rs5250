@@ -4,10 +4,10 @@
     "version": "rs5250-acceptance-v1",
     "reason": "利用経路の独立受入へ再算定。旧概算60％や親チェック8/14との実開発差を算出しない。"
   },
-  "as_of": "2026-11-29",
-  "source_revision": "eef65ee1e6afaf53f23f3f80890f83dc148f8582",
+  "as_of": "2026-12-11",
+  "source_revision": "e2ad86c66d617f584bc81436e4ab9bbeb975d5aa",
   "basis": "docs/migration/progress-basis-v1.json",
-  "previous": "docs/migration/snapshots/initial.json",
+  "previous": "docs/migration/snapshots/before-20261211-printer-hpt-linux.json",
   "legacy": {
     "parent_complete": 8,
     "parent_count": 14,
@@ -2135,10 +2135,22 @@
           "environment": "linux x86_64",
           "acceptance": "保存プリンターのHPT形式を実WebViewから取得し、本文と明示EOJ・失効時の消去を確認する。",
           "weight": "1/56",
-          "status": "remaining",
-          "remaining_kind": "unverified",
-          "note": "ライブラリ受信は検証済み。HPTの製品WebView結合は未確認。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Linux WebKitGTK実WebViewでHPT（*HP4）の非プレビュー、ts5250-report-1.prn不透明バイト一致、ダウンロード時EOJ未送信、明示written/cancel応答、切断後DOM消去と認証済み/file 404、ログアウト後401を2回連続確認。Windows・実機・自動印刷は未確認。",
+          "evidence": {
+            "implementation": [
+              "web/assets/printer.js",
+              "crates/server/src/settings/printer.rs"
+            ],
+            "integration": [
+              ".aidev/works/20261210-native-vue-webview-hpt/task-results.md",
+              "scripts/terminal-webview-smoke.py"
+            ],
+            "review": [
+              ".aidev/works/20261210-native-vue-webview-hpt/review.md"
+            ]
+          }
         },
         {
           "id": "T13.printer-hpt-windows",
