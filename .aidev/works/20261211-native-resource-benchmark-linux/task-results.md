@@ -16,3 +16,7 @@
     - `baseline`: PSS `229250 / 228998 kB`、FD `92 / 92`
     - `cycle_1 → cycle_last (5)`: PSS `231866 → 232022 kB`（+156 kB）/ `231848 → 232213 kB`（+365 kB）、FD `92 → 92` / `92 → 92`（サイクル間 FD 増加 `0`）
     - `after_settle_5s`: RSS `394776 / 394124 kB`（最大 `394776 kB`）、PSS `233475 / 234499 kB`（最大 `234499 kB`）、FD `98 / 98`（ベースライン比 `+6`、`idle` 5 秒後と同等）、全ホスト TCP EOF、終了後残存プロセス `0`
+
+## T2: 実運用条件・制約ドキュメント作成と無退行確認
+- `docs/reference/native-resource-operations-linux.md` を作成し、T1 実測値（全ラウンド・中央値・最大値・回収後差分）・計測条件・Linux 運用目標・制約・未確認範囲（Windows WebView2・実 GPU・実機長時間運転）を記録
+- `DISPLAY=:98 aidev smoke`: `smoke: pass (exit 0, 19 本)`

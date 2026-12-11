@@ -8,7 +8,7 @@ Linux 全プロセスツリー資源計測スクリプトの実装と 3 シナ�
       対象: `scripts/native-resource-benchmark-linux.py`
       依存: なし
       AC: AC1, AC2, AC3
-- [ ] T2: T1 の反復実測値から `docs/reference/native-resource-operations-linux.md` を作成し、計測条件・反復値（全ラウンド・中央値・最大値・回収後差分）・運用目標・制約・未計測範囲（Windows・GPU・実機）を記録し、`DISPLAY=:98 aidev smoke`（19 本）の無退行を確認する。
+- [x] T2: T1 の反復実測値から `docs/reference/native-resource-operations-linux.md` を作成し、計測条件・反復値（全ラウンド・中央値・最大値・回収後差分）・運用目標・制約・未計測範囲（Windows・GPU・実機）を記録し、`DISPLAY=:98 aidev smoke`（19 本）の無退行を確認する。
       対象: `docs/reference/native-resource-operations-linux.md`
       依存: T1
       AC: AC4
