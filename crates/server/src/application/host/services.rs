@@ -107,7 +107,7 @@ struct CommandResponse {
     messages: Vec<CommandMessageView>,
 }
 
-pub(super) async fn command(
+pub(in crate::application) async fn command(
     State(api): State<Api>,
     Extension(access): Extension<Access>,
     request: Request,
@@ -265,7 +265,7 @@ struct ListResponse<T> {
     cleanup: &'static str,
 }
 
-pub(super) async fn list_objects(
+pub(in crate::application) async fn list_objects(
     State(api): State<Api>,
     Extension(access): Extension<Access>,
     request: Request,
@@ -922,7 +922,7 @@ fn format_scaled(unscaled: i128, scale: i16) -> String {
     if negative { format!("-{body}") } else { body }
 }
 
-pub(super) async fn sql_query(
+pub(in crate::application) async fn sql_query(
     State(api): State<Api>,
     Extension(access): Extension<Access>,
     request: Request,
@@ -1109,7 +1109,7 @@ fn ifs_kind_name(kind: IfsObjectKind) -> &'static str {
     }
 }
 
-pub(super) async fn ifs_list(
+pub(in crate::application) async fn ifs_list(
     State(api): State<Api>,
     Extension(access): Extension<Access>,
     request: Request,
@@ -1231,7 +1231,7 @@ struct IfsReadResponse {
     eof: bool,
 }
 
-pub(super) async fn ifs_read(
+pub(in crate::application) async fn ifs_read(
     State(api): State<Api>,
     Extension(access): Extension<Access>,
     request: Request,

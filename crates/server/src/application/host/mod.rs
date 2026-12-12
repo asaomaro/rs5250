@@ -5,6 +5,9 @@ mod error;
 mod ops;
 mod services;
 
+pub(super) use ops::{attributes, signon_verify};
+pub(super) use services::{command, ifs_list, ifs_read, list_objects, sql_query};
+
 use super::{Api, ApiError, access::Access, decode_with_limit, json, settings};
 use crate::{authority::GrantId, settings::Identifier};
 use axum::{

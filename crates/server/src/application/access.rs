@@ -38,6 +38,10 @@ impl Boundary {
 pub(super) struct Access(Option<Principal>);
 
 impl Access {
+    pub(super) fn from_principal(principal: Principal) -> Self {
+        Self(Some(principal))
+    }
+
     pub(super) fn require(self) -> Result<Principal, ApiError> {
         self.0.ok_or(ApiError::Unauthorized)
     }

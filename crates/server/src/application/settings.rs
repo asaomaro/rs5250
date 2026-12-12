@@ -507,6 +507,32 @@ struct Snapshot<'a> {
     configuration: &'a Configuration,
 }
 
+pub(super) async fn configuration_snapshot(
+    api: &Api,
+    principal: &Principal,
+    chosen: Selection,
+) -> Result<Response, ApiError> {
+    let owner = api.settings.as_ref().ok_or(ApiError::Missing)?;
+    let access = owner.admit(principal.clone())?;
+    read(api, access, move |owner, store, actor| {
+        let scope = chosen.scope(actor)?;
+        let version = owner.version(store, actor, &scope)?;
+        let empty = Configuration::default();
+        let current = store
+            .configuration(actor, &scope)
+            .map_err(super::Error::from)?
+            .unwrap_or(&empty);
+        Ok(json(
+            StatusCode::OK,
+            Snapshot {
+                version,
+                configuration: current,
+            },
+        ))
+    })
+    .await
+}
+
 async fn configuration(
     State(api): State<Api>,
     Extension(access): Extension<SettingsRequest>,

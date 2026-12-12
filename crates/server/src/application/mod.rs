@@ -3,6 +3,7 @@
 mod access;
 mod accounts;
 mod host;
+mod mcp;
 mod printers;
 mod settings;
 mod terminals;
@@ -69,7 +70,8 @@ impl Api {
             .merge(settings::routes(self.clone()))
             .merge(printers::routes(self.clone()))
             .merge(terminals::routes(self.clone()))
-            .merge(host::routes(self.clone()));
+            .merge(host::routes(self.clone()))
+            .merge(mcp::routes(self.clone()));
         // Raw endpoint parameters are reserved for the trusted local form.
         if let Some(terminal) = direct_terminal.filter(|_| self.authority.is_local()) {
             routes = routes.merge(terminal.routes());

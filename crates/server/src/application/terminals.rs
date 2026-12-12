@@ -45,6 +45,54 @@ pub(super) fn routes(api: Api) -> Router {
         .with_state(api)
 }
 
+pub(super) async fn call_list(api: Api, principal: Principal) -> Response {
+    list(State(api), Extension(Access::from_principal(principal))).await
+}
+
+pub(super) async fn call_start(api: Api, principal: Principal, request: Request) -> Response {
+    start(
+        State(api),
+        Extension(Access::from_principal(principal)),
+        request,
+    )
+    .await
+    .unwrap_or_else(IntoResponse::into_response)
+}
+
+pub(super) async fn call_snapshot(api: Api, principal: Principal, handle: String) -> Response {
+    snapshot(
+        State(api),
+        Extension(Access::from_principal(principal)),
+        Ok(Path(handle)),
+        HeaderMap::new(),
+    )
+    .await
+}
+
+pub(super) async fn call_input(
+    api: Api,
+    principal: Principal,
+    handle: String,
+    request: Request,
+) -> Response {
+    input(
+        State(api),
+        Extension(Access::from_principal(principal)),
+        Ok(Path(handle)),
+        request,
+    )
+    .await
+}
+
+pub(super) async fn call_disconnect(api: Api, principal: Principal, handle: String) -> Response {
+    disconnect(
+        State(api),
+        Extension(Access::from_principal(principal)),
+        Ok(Path(handle)),
+    )
+    .await
+}
+
 async fn list(State(api): State<Api>, Extension(access): Extension<Access>) -> Response {
     let actor = match access.require() {
         Ok(actor) => actor,

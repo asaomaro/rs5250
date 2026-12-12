@@ -132,7 +132,7 @@ struct AttributesResponse {
     mfa: Option<bool>,
 }
 
-pub(super) async fn attributes(
+pub(in crate::application) async fn attributes(
     State(api): State<Api>,
     Extension(access): Extension<Access>,
     request: Request,
@@ -196,7 +196,7 @@ struct SignonVerifyResponse {
     has_password_expiration_date: bool,
 }
 
-pub(super) async fn signon_verify(
+pub(in crate::application) async fn signon_verify(
     State(api): State<Api>,
     Extension(access): Extension<Access>,
     request: Request,
