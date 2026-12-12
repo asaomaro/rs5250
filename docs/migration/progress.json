@@ -2685,10 +2685,22 @@
           "environment": "windows x86_64",
           "acceptance": "OS/CPU・ランタイム要件を確定し、配布物からNodeなしで初回起動・ホスト接続・端末入力・削除を確認する。",
           "weight": "1/5",
-          "status": "remaining",
-          "remaining_kind": "unimplemented",
-          "note": "この条件の実装・結合検証・独立レビューが揃っていない。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "native Windows x86_64 MSVC 配布物 (.zip + install.ps1/uninstall.ps1) のクリーン導入・Node なし初回起動・TN5250 Enter 往復・明示切断・WebView2 デスクトップ起動・削除と --state-dir 保全・独立最終レビューを通過。",
+          "evidence": {
+            "implementation": [
+              "docs/reference/windows-distribution.md",
+              "scripts/package-windows.py"
+            ],
+            "integration": [
+              "scripts/windows-distribution-smoke.py",
+              ".aidev/works/20261212-native-distribution-windows/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-distribution-windows/review.md"
+            ]
+          }
         },
         {
           "id": "T14.update-linux",
@@ -2721,10 +2733,22 @@
           "environment": "windows x86_64",
           "acceptance": "新規製品データをインストーラーの更新・終了・再起動後に保持し、失敗時の保全を確認する。",
           "weight": "1/5",
-          "status": "remaining",
-          "remaining_kind": "unimplemented",
-          "note": "この条件の実装・結合検証・独立レビューが揃っていない。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "v0.1.0→v0.1.1 更新・再起動後の全製品データ保持、3 種の失敗経路（改ざん / ACL 拒否 / ロック済み実行ファイル切替え途中ロールバック）での既存版・データ保全と失敗後再起動・独立最終レビューを通過。",
+          "evidence": {
+            "implementation": [
+              "docs/reference/windows-distribution.md",
+              "scripts/package-windows.py"
+            ],
+            "integration": [
+              "scripts/windows-distribution-smoke.py",
+              ".aidev/works/20261212-native-distribution-windows/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-distribution-windows/review.md"
+            ]
+          }
         },
         {
           "id": "T14.macos",
@@ -2743,5 +2767,5 @@
   ],
   "basis_sha256": "ae053aeb18dc95bee09b0373a73a484578e18510eb5d76df1d9c7f237fac6b07",
   "updated_at": "2026-12-12",
-  "previous_snapshot": "docs/migration/snapshots/before-20261212-sql-workflow-plan-windows.json"
+  "previous_snapshot": "docs/migration/snapshots/before-20261212-distribution-windows.json"
 }

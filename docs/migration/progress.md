@@ -2,14 +2,14 @@
 
 基準版 rs5250-acceptance-v1、集計日 2026-12-12、製品証拠の基準commit `8337cf5d064542e76df791a89fb54f9307b18a73`。
 
-**受入達成度 78.4％**（受入重み 4607/420／14）。
+**受入達成度 81.2％**（受入重み 955/84／14）。
 補助の完全受入率 50.0％（全経路受入済み 7／14分類）。
 
 固定された受入範囲の達成度を示す。工数、納期、タスク・work・テスト・commit件数は計算に使用しない。
 旧概算60％、旧親チェック8／14とは基準が異なり比較不能。初版の再算定による数字の差は開発増分へ加算しない。
 
-同一基準の前回差 1/10／14（+0.7ポイント）。
-新たな受入経路 T11.sql-plan-api-linux、T11.sql-plan-api-windows、T11.sql-workflow-api-linux、T11.sql-workflow-api-windows。
+同一基準の前回差 1/2／14（+3.6ポイント）。
+新たな受入経路 T11.sql-plan-api-linux、T11.sql-plan-api-windows、T11.sql-workflow-api-linux、T11.sql-workflow-api-windows、T14.install-windows、T14.update-windows。
 受入の取り消し なし。
 
 前回の公表JSONを保存して比較する。初版の比較元は同じ初回スナップショットであり、差は0となる。
@@ -29,7 +29,7 @@
 | T11 | hostserverの各サービスを追加設計し、Rustで契約・認可・実機互換を検証する | 5/8 | 残あり |
 | T12 | TN3270・VTをそれぞれ追加設計し、Rustで既存契約を検証する | 1 | 済 |
 | T13 | GUI非依存のRustサーバーと全提供形態をnative APIで接続し、認可・秘密・MCP等を検証する | 37/56 | 残あり |
-| T14 | OS/CPU別配布・ランタイム・新規インストール・新製品データ保全を検証し、配布の受け入れ結果を記録する | 2/5 | 残あり |
+| T14 | OS/CPU別配布・ランタイム・新規インストール・新製品データ保全を検証し、配布の受け入れ結果を記録する | 4/5 | 残あり |
 
 ## 経路と証拠
 
@@ -762,24 +762,30 @@ Linux/Windowsの新規導入・更新保全と、macOSの範囲確定を5独立�
   - implementation — [docs/reference/linux-distribution.md](../../docs/reference/linux-distribution.md)、[scripts/package-linux.py](../../scripts/package-linux.py)
   - integration — [scripts/linux-distribution-smoke.py](../../scripts/linux-distribution-smoke.py)、[.aidev/works/20261212-native-distribution-linux/task-results.md](../../.aidev/works/20261212-native-distribution-linux/task-results.md)
   - review — [.aidev/works/20261212-native-distribution-linux/review.md](../../.aidev/works/20261212-native-distribution-linux/review.md)
-- `T14.install-windows` [未実装] 配布物をクリーン環境へ導入しホスト接続する（windows x86_64、重み 1/5）
+- `T14.install-windows` [受入済み] 配布物をクリーン環境へ導入しホスト接続する（windows x86_64、重み 1/5）
   - 受入条件 — OS/CPU・ランタイム要件を確定し、配布物からNodeなしで初回起動・ホスト接続・端末入力・削除を確認する。
-  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+  - 判定 — native Windows x86_64 MSVC 配布物 (.zip + install.ps1/uninstall.ps1) のクリーン導入・Node なし初回起動・TN5250 Enter 往復・明示切断・WebView2 デスクトップ起動・削除と --state-dir 保全・独立最終レビューを通過。
+  - implementation — [docs/reference/windows-distribution.md](../../docs/reference/windows-distribution.md)、[scripts/package-windows.py](../../scripts/package-windows.py)
+  - integration — [scripts/windows-distribution-smoke.py](../../scripts/windows-distribution-smoke.py)、[.aidev/works/20261212-native-distribution-windows/test-result.md](../../.aidev/works/20261212-native-distribution-windows/test-result.md)
+  - review — [.aidev/works/20261212-native-distribution-windows/review.md](../../.aidev/works/20261212-native-distribution-windows/review.md)
 - `T14.update-linux` [受入済み] 配布物の更新・終了で新規データを保全する（linux x86_64、重み 1/5）
   - 受入条件 — 新規製品データをインストーラーの更新・終了・再起動後に保持し、失敗時の保全を確認する。
   - 判定 — v0.1.0導入後の新規製品データ（アカウント・システム・セッション・外観・暗号化マクロ）が改ざんアーカイブ(Step 1 fail-closed)・0555導入先(Step 2 fail-closed)・0555 bin切替途中ロールバック(Step 3)でバイト単位保全され、v0.1.1正常更新・再起動後も全件保持されることを結合検証し独立最終レビュー承認済み。Windows/macOS配布・実IBM iホストは対象外。
   - implementation — [docs/reference/linux-distribution.md](../../docs/reference/linux-distribution.md)、[scripts/package-linux.py](../../scripts/package-linux.py)
   - integration — [scripts/linux-distribution-smoke.py](../../scripts/linux-distribution-smoke.py)、[.aidev/works/20261212-native-distribution-linux/task-results.md](../../.aidev/works/20261212-native-distribution-linux/task-results.md)
   - review — [.aidev/works/20261212-native-distribution-linux/review.md](../../.aidev/works/20261212-native-distribution-linux/review.md)
-- `T14.update-windows` [未実装] 配布物の更新・終了で新規データを保全する（windows x86_64、重み 1/5）
+- `T14.update-windows` [受入済み] 配布物の更新・終了で新規データを保全する（windows x86_64、重み 1/5）
   - 受入条件 — 新規製品データをインストーラーの更新・終了・再起動後に保持し、失敗時の保全を確認する。
-  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+  - 判定 — v0.1.0→v0.1.1 更新・再起動後の全製品データ保持、3 種の失敗経路（改ざん / ACL 拒否 / ロック済み実行ファイル切替え途中ロールバック）での既存版・データ保全と失敗後再起動・独立最終レビューを通過。
+  - implementation — [docs/reference/windows-distribution.md](../../docs/reference/windows-distribution.md)、[scripts/package-windows.py](../../scripts/package-windows.py)
+  - integration — [scripts/windows-distribution-smoke.py](../../scripts/windows-distribution-smoke.py)、[.aidev/works/20261212-native-distribution-windows/test-result.md](../../.aidev/works/20261212-native-distribution-windows/test-result.md)
+  - review — [.aidev/works/20261212-native-distribution-windows/review.md](../../.aidev/works/20261212-native-distribution-windows/review.md)
 - `T14.macos` [範囲不明] macOS配布範囲を確定して新規導入を確認する（macOS / CPU未確定、重み 1/5）
   - 受入条件 — 対応対象と環境を確定し、配布・導入・更新とデータ保全を確認する。
   - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
 
 ## 残り経路
 
-T5.ime-linux、T5.ime-windows、T5.clipboard-windows、T5.save-dialog-windows、T5.print-windows、T5.lifecycle-windows、T5.macos-scope、T6.idle-windows、T6.active-windows、T6.long-run-windows、T8.native-contracts、T10.association-failure-windows、T10.live-host-linux、T10.live-host-windows、T11.sql-live-linux、T11.sql-live-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ifs-live-linux、T11.ifs-live-windows、T11.dtaq-live-linux、T11.dtaq-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T11.sql-workflow-live-linux、T11.sql-workflow-live-windows、T11.sql-plan-live-linux、T11.sql-plan-live-windows、T11.program-business-linux、T11.program-business-windows、T13.printer-hpt-windows、T13.auto-pdf-windows、T13.auto-print-windows、T13.host-ui-windows、T13.cli-tui-windows、T13.vscode、T13.hllapi、T13.customization-windows、T14.install-windows、T14.update-windows、T14.macos
+T5.ime-linux、T5.ime-windows、T5.clipboard-windows、T5.save-dialog-windows、T5.print-windows、T5.lifecycle-windows、T5.macos-scope、T6.idle-windows、T6.active-windows、T6.long-run-windows、T8.native-contracts、T10.association-failure-windows、T10.live-host-linux、T10.live-host-windows、T11.sql-live-linux、T11.sql-live-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ifs-live-linux、T11.ifs-live-windows、T11.dtaq-live-linux、T11.dtaq-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T11.sql-workflow-live-linux、T11.sql-workflow-live-windows、T11.sql-plan-live-linux、T11.sql-plan-live-windows、T11.program-business-linux、T11.program-business-windows、T13.printer-hpt-windows、T13.auto-pdf-windows、T13.auto-print-windows、T13.host-ui-windows、T13.cli-tui-windows、T13.vscode、T13.hllapi、T13.customization-windows、T14.macos
 
 [更新規約](policy.md) / [JSON台帳](progress.json) / [固定重みの基準](progress-basis-v1.json)
