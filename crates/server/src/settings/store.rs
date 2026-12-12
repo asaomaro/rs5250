@@ -380,6 +380,11 @@ impl SettingsStore {
         Ok(outcome)
     }
 
+    /// Whether a master secret key is loaded for encrypting personal macros and credentials.
+    pub fn has_key(&self) -> bool {
+        self.key.is_some()
+    }
+
     /// Read the requested personal appearance after checking its owner.
     pub fn appearance(&self, actor: &Actor, scope: &Scope) -> Result<Appearance, SettingsError> {
         let owner = self.personal_state_owner(actor, scope)?;

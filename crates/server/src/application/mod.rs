@@ -3,6 +3,7 @@
 mod access;
 mod accounts;
 mod host;
+mod macros;
 pub(crate) mod mcp;
 mod printers;
 mod settings;
@@ -68,6 +69,7 @@ impl Api {
         let mut routes = access::routes(self.clone())
             .merge(accounts::routes(self.clone()))
             .merge(settings::routes(self.clone()))
+            .merge(macros::routes(self.clone()))
             .merge(printers::routes(self.clone()))
             .merge(terminals::routes(self.clone()))
             .merge(host::routes(self.clone()))
@@ -189,6 +191,7 @@ pub(super) enum ApiError {
     Forbidden,
     Missing,
     Conflict,
+    MissingKey,
     PrinterBusy,
     StaleJob,
     Capacity,
@@ -208,6 +211,7 @@ impl From<Error> for ApiError {
             | Error::Settings(SettingsError::DuplicateIdentifier | SettingsError::InvalidStorage) => {
                 Self::Conflict
             }
+            Error::Settings(SettingsError::MissingKey) => Self::MissingKey,
             Error::Capacity | Error::Settings(SettingsError::StorageLimit) => Self::Capacity,
             Error::Settings(
                 SettingsError::InvalidPassword
@@ -219,6 +223,7 @@ impl From<Error> for ApiError {
                 | SettingsError::InvalidPrinterOptions
                 | SettingsError::InvalidAssociation
                 | SettingsError::InvalidLabel
+                | SettingsError::InvalidAppearance
                 | SettingsError::MissingSystem
                 | SettingsError::InvalidTrustedSetting
                 | SettingsError::InvalidProviderName,
@@ -256,6 +261,11 @@ impl IntoResponse for ApiError {
                 StatusCode::CONFLICT,
                 "CONFLICT",
                 "現在の設定では変更できません",
+            ),
+            Self::MissingKey => (
+                StatusCode::CONFLICT,
+                "MISSING_KEY",
+                "暗号鍵が設定されていないため保存できません",
             ),
             Self::PrinterBusy => (
                 StatusCode::CONFLICT,

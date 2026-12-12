@@ -7,7 +7,9 @@ mod saved_display;
 mod screen;
 
 pub(crate) use input::Command as InputCommand;
-pub(crate) use input::{SavedAction, Tn3270Action, VtAction};
+pub(crate) use input::{
+    DraftField, SavedAction, Tn3270Action, VtAction, commit_draft_steps, secret_draft_field,
+};
 pub(crate) use registry::{AssociationView, RegisteredTerminal, Registry, RegistryError};
 pub(crate) use saved_display::{ConnectPlan, DisplayProtocol};
 

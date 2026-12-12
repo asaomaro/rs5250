@@ -1,13 +1,14 @@
 use super::{
     Api, ApiError, EFFECT_WAIT, RETIRE_WAIT, access::Access, decode_with_limit, json, leased_bytes,
-    settings,
+    macros, settings,
 };
 use crate::{
     authority::Principal,
     settings::Identifier,
     terminal::{
-        self, AssociationView, Connected, DisplayProtocol, InputCommand, RegisteredTerminal,
-        RegistryError, SavedAction, Tn3270Action, VtAction,
+        self, AssociationView, Connected, DisplayProtocol, DraftField, InputCommand,
+        RegisteredTerminal, RegistryError, SavedAction, Tn3270Action, VtAction, commit_draft_steps,
+        secret_draft_field,
     },
 };
 use axum::{
@@ -42,6 +43,7 @@ pub(super) fn routes(api: Api) -> Router {
         .route("/terminals/{handle}", get(snapshot).delete(disconnect))
         .route("/terminals/{handle}/printer", get(associated_printer))
         .route("/terminals/{handle}/input", post(input))
+        .route("/terminals/{handle}/macro-step", post(macro_step))
         .with_state(api)
 }
 
@@ -257,6 +259,94 @@ async fn input(
         return terminal::Error::Invalid.into_response();
     };
     let pending = entry.enqueue(&api.authority, actor.clone(), &version, action);
+    let reply = match pending {
+        Ok(pending) => match pending.await {
+            Ok(mutation) => json(StatusCode::OK, mutation),
+            Err(_) => terminal::Error::Unavailable.into_response(),
+        },
+        Err(error) => error.into_response(),
+    };
+    let reply = hold_body(reply, permit).await;
+    publish_entry(&api, &actor, &entry, reply)
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct MacroSecretRef {
+    start: u16,
+    length: u16,
+    macro_id: Identifier,
+    step: usize,
+    field: u16,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+enum MacroStepField {
+    Draft(DraftField),
+    Secret(MacroSecretRef),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MacroStepCommand {
+    version: String,
+    aid: String,
+    cursor: u16,
+    #[serde(default)]
+    fields: Vec<MacroStepField>,
+}
+
+async fn macro_step(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    handle: Handle,
+    request: Request,
+) -> Response {
+    let (actor, entry) = match find(&api, access, handle) {
+        Ok(found) => found,
+        Err(error) => return error.into_response(),
+    };
+    let permit = match api.terminals.reserve_http() {
+        Ok(permit) => permit,
+        Err(error) => return error.into_response(),
+    };
+    if entry.protocol() != DisplayProtocol::Tn5250 {
+        return terminal::Error::Invalid.into_response();
+    }
+    let command: MacroStepCommand = match decode_with_limit(request, MAX_DRAFT_BODY).await {
+        Ok(command) => command,
+        Err(error) => return error.into_response(),
+    };
+    if command.fields.len() > 128 {
+        return terminal::Error::Invalid.into_response();
+    }
+    let mut drafts = Vec::with_capacity(command.fields.len());
+    let mut secret_specs = Vec::new();
+    let mut secret_requests = Vec::new();
+    for item in command.fields {
+        match item {
+            MacroStepField::Draft(field) => drafts.push(field),
+            MacroStepField::Secret(secret) => {
+                secret_specs.push((secret.start, secret.length));
+                secret_requests.push((secret.macro_id, secret.step, secret.field));
+            }
+        }
+    }
+    let secret_values = match macros::resolve_secret_values(&api, &actor, secret_requests).await {
+        Ok(values) => values,
+        Err(error) => return error.into_response(),
+    };
+    for ((start, length), value) in secret_specs.into_iter().zip(secret_values.into_iter()) {
+        let Some(field) = secret_draft_field(start, length, value.as_str()) else {
+            return terminal::Error::Invalid.into_response();
+        };
+        drafts.push(field);
+    }
+    let Some(action) = commit_draft_steps(drafts, command.cursor, command.aid) else {
+        return terminal::Error::Invalid.into_response();
+    };
+    let pending = entry.enqueue(&api.authority, actor.clone(), &command.version, action);
     let reply = match pending {
         Ok(pending) => match pending.await {
             Ok(mutation) => json(StatusCode::OK, mutation),

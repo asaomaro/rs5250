@@ -3,9 +3,9 @@ use crate::{
     authority::Principal,
     printer,
     settings::{
-        Actor, Configuration, CredentialInput, DisplaySpec, Endpoint, Identifier, Label,
-        PlainSecret, PrinterPolicy, SavedAssociation, Scope, Security, Session, SessionKind,
-        SettingsStore,
+        Actor, Appearance, Configuration, CredentialInput, DisplaySpec, Endpoint, Identifier,
+        Label, PlainSecret, PrinterPolicy, SavedAssociation, Scope, Security, Session, SessionKind,
+        SettingsStore, Theme,
     },
     terminal::ConnectPlan,
 };
@@ -62,7 +62,7 @@ impl HostTrust {
 
 #[derive(Clone)]
 pub(crate) struct SettingsApi {
-    store: Arc<Mutex<SettingsStore>>,
+    pub(super) store: Arc<Mutex<SettingsStore>>,
     boot: u128,
     trust: Option<HostTrust>,
     operations: Arc<Semaphore>,
@@ -85,7 +85,7 @@ impl SettingsApi {
         })
     }
 
-    fn admit(&self, principal: Principal) -> Result<SettingsRequest, ApiError> {
+    pub(super) fn admit(&self, principal: Principal) -> Result<SettingsRequest, ApiError> {
         let slot = self
             .operations
             .clone()
@@ -268,6 +268,7 @@ impl SettingsApi {
 pub(super) fn routes(api: Api) -> Router {
     Router::new()
         .route("/settings", get(configuration).put(replace))
+        .route("/settings/appearance", get(appearance).put(set_appearance))
         .route("/settings/sessions/{id}", get(session))
         .route(
             "/settings/credentials/{id}",
@@ -284,12 +285,12 @@ pub(super) fn routes(api: Api) -> Router {
 }
 
 #[derive(Clone)]
-struct SettingsRequest {
-    principal: Principal,
-    _slot: Arc<OwnedSemaphorePermit>,
+pub(super) struct SettingsRequest {
+    pub(super) principal: Principal,
+    pub(super) _slot: Arc<OwnedSemaphorePermit>,
 }
 
-async fn limit(
+pub(super) async fn limit(
     State(api): State<Api>,
     mut request: Request,
     next: Next,
@@ -787,7 +788,57 @@ fn shared_authority(
     Ok(access)
 }
 
-async fn read(
+pub(super) fn personal_scope(actor: &Actor) -> Scope {
+    match actor {
+        Actor::Local => Scope::LocalPersonal,
+        Actor::Administrator(id) | Actor::User(id) => Scope::Owned(id.clone()),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AppearanceUpdate {
+    theme: Theme,
+    #[serde(default)]
+    font_points: Option<u8>,
+}
+
+async fn appearance(
+    State(api): State<Api>,
+    Extension(access): Extension<SettingsRequest>,
+) -> Result<Response, ApiError> {
+    read(&api, access, |_, store, actor| {
+        let scope = personal_scope(actor);
+        let value = store
+            .appearance(actor, &scope)
+            .map_err(super::Error::from)?;
+        Ok(json(StatusCode::OK, value))
+    })
+    .await
+}
+
+async fn set_appearance(
+    State(api): State<Api>,
+    Extension(access): Extension<SettingsRequest>,
+    request: Request,
+) -> Result<Response, ApiError> {
+    let update: AppearanceUpdate = decode_with_limit(request, 1024).await?;
+    write(api, access, move |_, store, actor| {
+        let scope = personal_scope(actor);
+        let current = store
+            .appearance(actor, &scope)
+            .map_err(super::Error::from)?;
+        let points = update.font_points.unwrap_or_else(|| current.font_points());
+        let next = Appearance::new(update.theme, points).map_err(super::Error::from)?;
+        let _ = store
+            .set_appearance(actor, &scope, next)
+            .map_err(super::Error::from)?;
+        Ok(json(StatusCode::OK, next))
+    })
+    .await
+}
+
+pub(super) async fn read(
     api: &Api,
     access: SettingsRequest,
     operation: impl FnOnce(&SettingsApi, &SettingsStore, &Actor) -> Result<Response, ApiError>
@@ -814,7 +865,7 @@ async fn read(
     ))
 }
 
-async fn write(
+pub(super) async fn write(
     api: Api,
     access: SettingsRequest,
     operation: impl FnOnce(&SettingsApi, &mut SettingsStore, &Actor) -> Result<Response, ApiError>

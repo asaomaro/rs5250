@@ -237,12 +237,62 @@ pub(crate) enum Action {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct DraftField {
-    start: u16,
+    pub(crate) start: u16,
     length: u16,
     edits: Vec<DraftCell>,
     completion: Option<DraftCompletion>,
     #[serde(default)]
     either_active: Option<bool>,
+}
+
+/// Build a single `DraftField` from a server-resolved secret string, rejecting control characters or overflow.
+pub(crate) fn secret_draft_field(start: u16, length: u16, text: &str) -> Option<DraftField> {
+    let len = usize::from(length);
+    if len == 0 {
+        return None;
+    }
+    let mut edits = Vec::with_capacity(len);
+    let mut offset = 0usize;
+    for ch in text.chars() {
+        if ch.is_control() || offset >= len {
+            return None;
+        }
+        edits.push(DraftCell {
+            offset: u16::try_from(offset).ok()?,
+            value: DraftCellValue::Character { character: ch },
+        });
+        offset += 1;
+    }
+    while offset < len {
+        edits.push(DraftCell {
+            offset: u16::try_from(offset).ok()?,
+            value: DraftCellValue::Null,
+        });
+        offset += 1;
+    }
+    Some(DraftField {
+        start,
+        length,
+        edits,
+        completion: None,
+        either_active: None,
+    })
+}
+
+/// Convert validated `DraftField`s, cursor, and AID into TN5250 `SavedAction`.
+pub(crate) fn commit_draft_steps(
+    mut fields: Vec<DraftField>,
+    cursor: u16,
+    aid: String,
+) -> Option<SavedAction> {
+    fields.sort_by_key(|field| field.start);
+    Action::CommitDraft {
+        fields,
+        cursor,
+        aid,
+    }
+    .into_steps()
+    .map(SavedAction::Tn5250)
 }
 
 #[derive(Deserialize)]
