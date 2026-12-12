@@ -47,7 +47,7 @@ impl Drop for HostCredentials {
 }
 
 impl HostCredentials {
-    fn validate(&self) -> Result<bool, HostApiError> {
+    pub(super) fn validate(&self) -> Result<bool, HostApiError> {
         if self.user.is_empty() {
             return Err(ApiError::BadRequest.into());
         }
@@ -58,7 +58,7 @@ impl HostCredentials {
         }
     }
 
-    fn into_credentials(
+    pub(super) fn into_credentials(
         mut self,
         stored: Option<PlainSecret>,
     ) -> Result<Credentials, HostApiError> {
@@ -75,7 +75,7 @@ impl HostCredentials {
     }
 }
 
-fn resolve_timeout(timeout_ms: Option<u64>) -> Result<Duration, HostApiError> {
+pub(super) fn resolve_timeout(timeout_ms: Option<u64>) -> Result<Duration, HostApiError> {
     let ms = timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS);
     if ms == 0 || ms > MAX_TIMEOUT_MS {
         return Err(ApiError::BadRequest.into());
@@ -83,7 +83,7 @@ fn resolve_timeout(timeout_ms: Option<u64>) -> Result<Duration, HostApiError> {
     Ok(Duration::from_millis(ms))
 }
 
-fn build_client(
+pub(super) fn build_client(
     target: &HostTarget,
     ports: Option<&PortOverrides>,
     service: Option<Service>,

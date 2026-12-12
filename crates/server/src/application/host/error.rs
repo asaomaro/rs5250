@@ -135,8 +135,8 @@ impl From<ListFailure> for HostApiError {
     }
 }
 
-impl From<DatabaseFailure> for HostApiError {
-    fn from(failure: DatabaseFailure) -> Self {
+impl From<&DatabaseFailure> for HostApiError {
+    fn from(failure: &DatabaseFailure) -> Self {
         let phase = database_stage_name(failure.stage());
         let delivery = delivery_name(failure.delivery());
         match failure.cause() {
@@ -214,6 +214,12 @@ impl From<DatabaseFailure> for HostApiError {
                 },
             },
         }
+    }
+}
+
+impl From<DatabaseFailure> for HostApiError {
+    fn from(failure: DatabaseFailure) -> Self {
+        Self::from(&failure)
     }
 }
 

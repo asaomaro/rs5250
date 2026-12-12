@@ -1,0 +1,1830 @@
+//! Authenticated IBM i Host Server service endpoints (`/api/host/{command,lists,sql,ifs,spool,dtaq}/*`).
+use super::{
+    Api, ApiError, HostApiError, base64, execute_host_op,
+    ops::{HostCredentials, PortOverrides, build_client, resolve_timeout},
+    settings,
+};
+use crate::{application::access::Access, settings::Identifier};
+use axum::{
+    Extension,
+    extract::{Request, State},
+    http::StatusCode,
+    response::Response,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::num::NonZeroU32;
+use ts5250_hostserver::{
+    client::{
+        CommandClient, CommandOptions, DataQueueClient, DataQueueMutationOutcome, DataQueueOptions,
+        IfsClient, IfsContentTag, IfsOptions, IfsReadEnd, ListCleanup, ListCompletion, PrintClient,
+        PrintOptions, ReplyDisposition, SpoolCleanup, SpoolTransferEnd,
+        database::{
+            Database, DatabaseOptions, Deadline, ExecutionOutcome, FetchState, ResultCell,
+            UpdateCount,
+        },
+    },
+    data_queue::{
+        DataQueueKey, DataQueueName, DataQueueOrder, DataQueueRead, DataQueueSearch,
+        DataQueueSelector, DataQueueWait,
+    },
+    database::{
+        attributes::CommitmentControl,
+        cell::CellRef,
+        format::MetadataRecordRef,
+        limits::{DatabaseLimits, RetainedLedger, WorkBudget},
+        request::{SqlText, StatementKind, TextMode},
+        value::ValueRef,
+    },
+    handshake::Service,
+    ifs::{IfsListOptions, IfsObjectKind, IfsPageEnd, IfsPath, IfsReadOptions, IfsTextOptions},
+    lists::{
+        JobFilter, JobInformation, JobNumber, JobQuery, JobStatus, JobType, ListOptions,
+        Membership, NameSelection, ObjectLibraries, ObjectQuery, ProfileKind, UserQuery,
+        UserSelection,
+    },
+    program::{names::ObjectName, wire::MessageOption},
+    secret::SecretBytes,
+    spool::{
+        SpoolCreatedAt, SpoolForm, SpoolId, SpoolQuery, SpoolQueue, SpoolReadOptions, SpoolStatus,
+        SpoolText, SpoolUsers,
+    },
+};
+
+const DEFAULT_LIST_MAX_ENTRIES: usize = 200;
+const MAX_LIST_ENTRIES: usize = 1000;
+const DEFAULT_LIST_PAGE_SIZE: usize = 100;
+const MAX_LIST_PAGE_SIZE: usize = 128;
+const DEFAULT_SQL_MAX_ROWS: usize = 200;
+const MAX_SQL_ROWS: usize = 1000;
+const DEFAULT_SQL_CCSID: u16 = 1208;
+const DEFAULT_READ_MAX_BYTES: usize = 64 * 1024;
+const MAX_READ_BYTES: usize = 256 * 1024;
+const MAX_DTAQ_WAIT_SECONDS: u32 = 30;
+const MAX_DTAQ_ENTRY_BYTES: usize = 64 * 1024;
+const MAX_DTAQ_KEY_BYTES: usize = 256;
+const DEFAULT_DTAQ_CCSID: u32 = 37;
+
+// ---------------------------------------------------------------------------
+// 3. POST /api/host/command
+// ---------------------------------------------------------------------------
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CommandRequest {
+    system: Identifier,
+    #[serde(default, deserialize_with = "crate::settings::deserialize_object")]
+    selection: settings::Selection,
+    #[serde(default)]
+    ports: Option<PortOverrides>,
+    timeout_ms: Option<u64>,
+    credentials: HostCredentials,
+    command: String,
+    #[serde(default)]
+    message_option: Option<CommandMessageOption>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum CommandMessageOption {
+    None,
+    Last,
+    All,
+}
+
+#[derive(Serialize)]
+struct CommandMessageView {
+    code_point: u16,
+    severity: Option<u32>,
+    field_count: usize,
+    fields_base64: Vec<String>,
+}
+
+#[derive(Serialize)]
+struct CommandResponse {
+    return_code: u16,
+    disposition: &'static str,
+    messages: Vec<CommandMessageView>,
+}
+
+pub(super) async fn command(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    request: Request,
+) -> Response {
+    execute_host_op(
+        api,
+        access,
+        request,
+        |req: &CommandRequest| {
+            let _ = resolve_timeout(req.timeout_ms)?;
+            if req.command.is_empty() {
+                return Err(ApiError::BadRequest.into());
+            }
+            let use_stored = req.credentials.validate()?;
+            Ok((req.system.clone(), req.selection.clone(), use_stored))
+        },
+        |req, target| async move {
+            let timeout = resolve_timeout(req.timeout_ms)?;
+            let client =
+                build_client(&target, req.ports.as_ref(), Some(Service::Command), timeout)?;
+            let credentials = req.credentials.into_credentials(target.stored_password)?;
+            let conn = client.connect(Service::Command, credentials, None).await?;
+            let options = CommandOptions::default()
+                .with_timeout(timeout)
+                .map_err(|_| ApiError::BadRequest)?;
+            let mut cmd = CommandClient::open(conn, options).await?;
+            let msg_opt = match req.message_option {
+                None | Some(CommandMessageOption::All) => MessageOption::All,
+                Some(CommandMessageOption::None) => MessageOption::None,
+                Some(CommandMessageOption::Last) => MessageOption::Last,
+            };
+            let reply = cmd.run_command(req.command, msg_opt).await?;
+            let disposition = match reply.disposition() {
+                ReplyDisposition::Ready => "ready",
+                ReplyDisposition::Closed => "closed",
+            };
+            let return_code = reply.reply().return_code();
+            let messages = reply
+                .reply()
+                .messages()
+                .map(|m| {
+                    let fields_base64 = (0..m.field_count())
+                        .filter_map(|i| m.expose_field(i))
+                        .map(base64::encode)
+                        .collect();
+                    CommandMessageView {
+                        code_point: m.code_point(),
+                        severity: m.severity(),
+                        field_count: m.field_count(),
+                        fields_base64,
+                    }
+                })
+                .collect();
+            if !cmd.is_closed() {
+                let _ = cmd.close().await;
+            }
+            Ok(CommandResponse {
+                return_code,
+                disposition,
+                messages,
+            })
+        },
+    )
+    .await
+}
+
+// ---------------------------------------------------------------------------
+// 4–7. POST /api/host/lists/{objects,users,jobs,spools}
+// ---------------------------------------------------------------------------
+
+fn parse_list_options(
+    max_entries: Option<usize>,
+    page_size: Option<usize>,
+) -> Result<ListOptions, HostApiError> {
+    let max_entries = max_entries.unwrap_or(DEFAULT_LIST_MAX_ENTRIES);
+    let page_size = page_size.unwrap_or(DEFAULT_LIST_PAGE_SIZE);
+    if max_entries == 0
+        || max_entries > MAX_LIST_ENTRIES
+        || page_size == 0
+        || page_size > MAX_LIST_PAGE_SIZE
+    {
+        return Err(ApiError::BadRequest.into());
+    }
+    ListOptions::new(max_entries, page_size).map_err(|_| ApiError::BadRequest.into())
+}
+
+fn parse_name_selection(value: Option<&str>) -> Result<NameSelection, HostApiError> {
+    match value {
+        None | Some("*ALL") => Ok(NameSelection::All),
+        Some(raw) if raw.ends_with('*') && raw.len() > 1 => {
+            let prefix = &raw[..raw.len() - 1];
+            Ok(NameSelection::Prefix(
+                ObjectName::new(prefix).map_err(|_| ApiError::BadRequest)?,
+            ))
+        }
+        Some(raw) => Ok(NameSelection::Exact(
+            ObjectName::new(raw).map_err(|_| ApiError::BadRequest)?,
+        )),
+    }
+}
+
+fn list_completion_label(
+    completion: ListCompletion,
+) -> Result<(&'static str, Option<usize>), HostApiError> {
+    match completion {
+        ListCompletion::Complete => Ok(("complete", None)),
+        ListCompletion::MaxEntries { host_total } => Ok(("max_entries", Some(host_total))),
+        ListCompletion::Failed(failure) => Err(HostApiError::from(failure)),
+    }
+}
+
+fn list_cleanup_label(cleanup: &ListCleanup) -> &'static str {
+    match cleanup {
+        ListCleanup::NoList => "no_list",
+        ListCleanup::Acknowledged => "acknowledged",
+        ListCleanup::Failed(_) => "failed",
+        ListCleanup::Unknown(_) => "unknown",
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ListObjectsRequest {
+    system: Identifier,
+    #[serde(default, deserialize_with = "crate::settings::deserialize_object")]
+    selection: settings::Selection,
+    #[serde(default)]
+    ports: Option<PortOverrides>,
+    timeout_ms: Option<u64>,
+    credentials: HostCredentials,
+    library: String,
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
+    object_type: Option<String>,
+    #[serde(default)]
+    max_entries: Option<usize>,
+    #[serde(default)]
+    page_size: Option<usize>,
+}
+
+#[derive(Serialize)]
+struct ObjectEntryView {
+    name: String,
+    library: String,
+    object_type: String,
+}
+
+#[derive(Serialize)]
+struct ListResponse<T> {
+    entries: Vec<T>,
+    completion: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    host_total: Option<usize>,
+    cleanup: &'static str,
+}
+
+pub(super) async fn list_objects(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    request: Request,
+) -> Response {
+    execute_host_op(
+        api,
+        access,
+        request,
+        |req: &ListObjectsRequest| {
+            let _ = resolve_timeout(req.timeout_ms)?;
+            let _ = parse_list_options(req.max_entries, req.page_size)?;
+            let _ = parse_name_selection(req.name.as_deref())?;
+            if req.library != "*LIBL" {
+                ObjectName::new(&req.library).map_err(|_| ApiError::BadRequest)?;
+            }
+            if let Some(ty) = req.object_type.as_deref() {
+                let cleaned = ty.strip_prefix('*').unwrap_or(ty);
+                if cleaned != "ALL" {
+                    ObjectName::new(cleaned).map_err(|_| ApiError::BadRequest)?;
+                }
+            }
+            let use_stored = req.credentials.validate()?;
+            Ok((req.system.clone(), req.selection.clone(), use_stored))
+        },
+        |req, target| async move {
+            let timeout = resolve_timeout(req.timeout_ms)?;
+            let list_opts = parse_list_options(req.max_entries, req.page_size)?;
+            let libraries = if req.library == "*LIBL" {
+                ObjectLibraries::LibraryList
+            } else {
+                ObjectLibraries::Named(
+                    ObjectName::new(&req.library).map_err(|_| ApiError::BadRequest)?,
+                )
+            };
+            let object_type = match req.object_type.as_deref() {
+                None => None,
+                Some(ty) => {
+                    let cleaned = ty.strip_prefix('*').unwrap_or(ty);
+                    if cleaned == "ALL" {
+                        None
+                    } else {
+                        Some(ObjectName::new(cleaned).map_err(|_| ApiError::BadRequest)?)
+                    }
+                }
+            };
+            let query = ObjectQuery {
+                name: parse_name_selection(req.name.as_deref())?,
+                libraries,
+                object_type,
+            };
+            let client =
+                build_client(&target, req.ports.as_ref(), Some(Service::Command), timeout)?;
+            let credentials = req.credentials.into_credentials(target.stored_password)?;
+            let conn = client.connect(Service::Command, credentials, None).await?;
+            let options = CommandOptions::default()
+                .with_timeout(timeout)
+                .map_err(|_| ApiError::BadRequest)?;
+            let mut cmd = CommandClient::open(conn, options).await?;
+            let result = cmd.list_objects(query, list_opts).await;
+            if !cmd.is_closed() {
+                let _ = cmd.close().await;
+            }
+            let cleanup = list_cleanup_label(&result.cleanup);
+            let (completion, host_total) = list_completion_label(result.completion)?;
+            let entries = result
+                .entries
+                .into_iter()
+                .map(|e| ObjectEntryView {
+                    name: e.name.expose().to_owned(),
+                    library: e.library.expose().to_owned(),
+                    object_type: e.object_type.expose().to_owned(),
+                })
+                .collect();
+            Ok(ListResponse {
+                entries,
+                completion,
+                host_total,
+                cleanup,
+            })
+        },
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ListUsersRequest {
+    system: Identifier,
+    #[serde(default, deserialize_with = "crate::settings::deserialize_object")]
+    selection: settings::Selection,
+    #[serde(default)]
+    ports: Option<PortOverrides>,
+    timeout_ms: Option<u64>,
+    credentials: HostCredentials,
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
+    kind: Option<UserSelectionKind>,
+    #[serde(default)]
+    group: Option<String>,
+    #[serde(default)]
+    max_entries: Option<usize>,
+    #[serde(default)]
+    page_size: Option<usize>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum UserSelectionKind {
+    All,
+    Users,
+    Groups,
+    Members,
+    NoGroup,
+}
+
+#[derive(Serialize)]
+struct UserEntryView {
+    profile: String,
+    kind: &'static str,
+    has_members: bool,
+    description: String,
+    groups: Vec<String>,
+}
+
+fn build_user_selection(
+    kind: Option<UserSelectionKind>,
+    group: Option<&str>,
+) -> Result<UserSelection, HostApiError> {
+    match (kind.unwrap_or(UserSelectionKind::All), group) {
+        (UserSelectionKind::All, None) => Ok(UserSelection::All),
+        (UserSelectionKind::Users, None) => Ok(UserSelection::Users),
+        (UserSelectionKind::Groups, None) => Ok(UserSelection::Groups),
+        (UserSelectionKind::NoGroup, None) => Ok(UserSelection::Members(Membership::NoGroup)),
+        (UserSelectionKind::Members, Some(grp)) => Ok(UserSelection::Members(Membership::Group(
+            ObjectName::new(grp).map_err(|_| ApiError::BadRequest)?,
+        ))),
+        _ => Err(ApiError::BadRequest.into()),
+    }
+}
+
+pub(super) async fn list_users(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    request: Request,
+) -> Response {
+    execute_host_op(
+        api,
+        access,
+        request,
+        |req: &ListUsersRequest| {
+            let _ = resolve_timeout(req.timeout_ms)?;
+            let _ = parse_list_options(req.max_entries, req.page_size)?;
+            let _ = parse_name_selection(req.name.as_deref())?;
+            let _ = build_user_selection(req.kind, req.group.as_deref())?;
+            let use_stored = req.credentials.validate()?;
+            Ok((req.system.clone(), req.selection.clone(), use_stored))
+        },
+        |req, target| async move {
+            let timeout = resolve_timeout(req.timeout_ms)?;
+            let list_opts = parse_list_options(req.max_entries, req.page_size)?;
+            let query = UserQuery {
+                name: parse_name_selection(req.name.as_deref())?,
+                selection: build_user_selection(req.kind, req.group.as_deref())?,
+            };
+            let client =
+                build_client(&target, req.ports.as_ref(), Some(Service::Command), timeout)?;
+            let credentials = req.credentials.into_credentials(target.stored_password)?;
+            let conn = client.connect(Service::Command, credentials, None).await?;
+            let options = CommandOptions::default()
+                .with_timeout(timeout)
+                .map_err(|_| ApiError::BadRequest)?;
+            let mut cmd = CommandClient::open(conn, options).await?;
+            let result = cmd.list_users(query, list_opts).await;
+            if !cmd.is_closed() {
+                let _ = cmd.close().await;
+            }
+            let cleanup = list_cleanup_label(&result.cleanup);
+            let (completion, host_total) = list_completion_label(result.completion)?;
+            let entries = result
+                .entries
+                .into_iter()
+                .map(|e| UserEntryView {
+                    profile: e.name().expose().to_owned(),
+                    kind: match e.kind() {
+                        ProfileKind::User => "user",
+                        ProfileKind::Group => "group",
+                    },
+                    has_members: e.has_members(),
+                    description: e.description().to_owned(),
+                    groups: e.groups().iter().map(|g| g.expose().to_owned()).collect(),
+                })
+                .collect();
+            Ok(ListResponse {
+                entries,
+                completion,
+                host_total,
+                cleanup,
+            })
+        },
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ListJobsRequest {
+    system: Identifier,
+    #[serde(default, deserialize_with = "crate::settings::deserialize_object")]
+    selection: settings::Selection,
+    #[serde(default)]
+    ports: Option<PortOverrides>,
+    timeout_ms: Option<u64>,
+    credentials: HostCredentials,
+    #[serde(default)]
+    current: bool,
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
+    user: Option<String>,
+    #[serde(default)]
+    number: Option<String>,
+    #[serde(default)]
+    job_type: Option<JobTypeParam>,
+    #[serde(default)]
+    max_entries: Option<usize>,
+    #[serde(default)]
+    page_size: Option<usize>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum JobTypeParam {
+    Autostart,
+    Batch,
+    Interactive,
+    SubsystemMonitor,
+    SpooledReader,
+    System,
+    SpooledWriter,
+    StartControlProgram,
+}
+
+impl From<JobTypeParam> for JobType {
+    fn from(value: JobTypeParam) -> Self {
+        match value {
+            JobTypeParam::Autostart => Self::Autostart,
+            JobTypeParam::Batch => Self::Batch,
+            JobTypeParam::Interactive => Self::Interactive,
+            JobTypeParam::SubsystemMonitor => Self::SubsystemMonitor,
+            JobTypeParam::SpooledReader => Self::SpooledReader,
+            JobTypeParam::System => Self::System,
+            JobTypeParam::SpooledWriter => Self::SpooledWriter,
+            JobTypeParam::StartControlProgram => Self::StartControlProgram,
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct JobEntryView {
+    name: String,
+    user: String,
+    number: String,
+    status: Option<&'static str>,
+    job_type: Option<&'static str>,
+    subtype: Option<String>,
+}
+
+fn build_job_query(req: &ListJobsRequest) -> Result<JobQuery, HostApiError> {
+    if req.current {
+        if req.name.is_some()
+            || req.user.is_some()
+            || req.number.is_some()
+            || req.job_type.is_some()
+        {
+            return Err(ApiError::BadRequest.into());
+        }
+        return Ok(JobQuery::Current);
+    }
+    let number = match req.number.as_deref() {
+        None => None,
+        Some(n) => Some(JobNumber::new(n).map_err(|_| ApiError::BadRequest)?),
+    };
+    Ok(JobQuery::Matching(JobFilter {
+        name: parse_name_selection(req.name.as_deref())?,
+        user: parse_name_selection(req.user.as_deref())?,
+        number,
+        job_type: req.job_type.map(JobType::from),
+    }))
+}
+
+pub(super) async fn list_jobs(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    request: Request,
+) -> Response {
+    execute_host_op(
+        api,
+        access,
+        request,
+        |req: &ListJobsRequest| {
+            let _ = resolve_timeout(req.timeout_ms)?;
+            let _ = parse_list_options(req.max_entries, req.page_size)?;
+            let _ = build_job_query(req)?;
+            let use_stored = req.credentials.validate()?;
+            Ok((req.system.clone(), req.selection.clone(), use_stored))
+        },
+        |req, target| async move {
+            let timeout = resolve_timeout(req.timeout_ms)?;
+            let list_opts = parse_list_options(req.max_entries, req.page_size)?;
+            let query = build_job_query(&req)?;
+            let client =
+                build_client(&target, req.ports.as_ref(), Some(Service::Command), timeout)?;
+            let credentials = req.credentials.into_credentials(target.stored_password)?;
+            let conn = client.connect(Service::Command, credentials, None).await?;
+            let options = CommandOptions::default()
+                .with_timeout(timeout)
+                .map_err(|_| ApiError::BadRequest)?;
+            let mut cmd = CommandClient::open(conn, options).await?;
+            let result = cmd.list_jobs(query, list_opts).await;
+            if !cmd.is_closed() {
+                let _ = cmd.close().await;
+            }
+            let cleanup = list_cleanup_label(&result.cleanup);
+            let (completion, host_total) = list_completion_label(result.completion)?;
+            let entries = result
+                .entries
+                .into_iter()
+                .map(|e| {
+                    let (status, job_type, subtype) = match e.information {
+                        JobInformation::Unavailable => (None, None, None),
+                        JobInformation::Available {
+                            status,
+                            job_type,
+                            subtype,
+                        } => (
+                            status.map(|s| match s {
+                                JobStatus::Active => "active",
+                                JobStatus::JobQueue => "job_queue",
+                                JobStatus::OutputQueue => "output_queue",
+                            }),
+                            job_type.map(|t| match t {
+                                JobType::Autostart => "autostart",
+                                JobType::Batch => "batch",
+                                JobType::Interactive => "interactive",
+                                JobType::SubsystemMonitor => "subsystem_monitor",
+                                JobType::SpooledReader => "spooled_reader",
+                                JobType::System => "system",
+                                JobType::SpooledWriter => "spooled_writer",
+                                JobType::StartControlProgram => "start_control_program",
+                            }),
+                            subtype.map(|c| c.to_string()),
+                        ),
+                    };
+                    JobEntryView {
+                        name: e.name.expose().to_owned(),
+                        user: e.user.expose().to_owned(),
+                        number: e.number.expose().to_owned(),
+                        status,
+                        job_type,
+                        subtype,
+                    }
+                })
+                .collect();
+            Ok(ListResponse {
+                entries,
+                completion,
+                host_total,
+                cleanup,
+            })
+        },
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ListSpoolsRequest {
+    system: Identifier,
+    #[serde(default, deserialize_with = "crate::settings::deserialize_object")]
+    selection: settings::Selection,
+    #[serde(default)]
+    ports: Option<PortOverrides>,
+    timeout_ms: Option<u64>,
+    credentials: HostCredentials,
+    #[serde(default)]
+    user: Option<String>,
+    #[serde(default)]
+    output_queue: Option<String>,
+    #[serde(default)]
+    output_queue_library: Option<String>,
+    #[serde(default)]
+    form_type: Option<String>,
+    #[serde(default)]
+    user_data: Option<String>,
+    #[serde(default)]
+    max_entries: Option<usize>,
+    #[serde(default)]
+    page_size: Option<usize>,
+}
+
+#[derive(Serialize)]
+struct SpoolEntryView {
+    name: String,
+    spool_number: i32,
+    job_name: String,
+    job_user: String,
+    job_number: String,
+    system_name: String,
+    created_date: String,
+    created_time: String,
+    status: String,
+    total_pages: i32,
+    size_bytes: u64,
+    output_queue: String,
+    output_queue_library: String,
+    user_data: String,
+    form_type: String,
+}
+
+fn build_spool_query(req: &ListSpoolsRequest) -> Result<SpoolQuery, HostApiError> {
+    let users = match req.user.as_deref() {
+        None | Some("*CURRENT") => SpoolUsers::Current,
+        Some("*ALL") => SpoolUsers::All,
+        Some(name) => SpoolUsers::Named(ObjectName::new(name).map_err(|_| ApiError::BadRequest)?),
+    };
+    let queue = match (
+        req.output_queue.as_deref(),
+        req.output_queue_library.as_deref(),
+    ) {
+        (None, None) => None,
+        (Some(q), Some(lib)) => Some(SpoolQueue {
+            name: ObjectName::new(q).map_err(|_| ApiError::BadRequest)?,
+            library: ObjectName::new(lib).map_err(|_| ApiError::BadRequest)?,
+        }),
+        _ => return Err(ApiError::BadRequest.into()),
+    };
+    let form = match req.form_type.as_deref() {
+        None | Some("*ALL") => SpoolForm::All,
+        Some("*STD") => SpoolForm::Standard,
+        Some(f) => SpoolForm::Exact(SpoolText::new(f).map_err(|_| ApiError::BadRequest)?),
+    };
+    let user_data = match req.user_data.as_deref() {
+        None => None,
+        Some(u) => Some(SpoolText::new(u).map_err(|_| ApiError::BadRequest)?),
+    };
+    Ok(SpoolQuery {
+        users,
+        queue,
+        status: None,
+        form,
+        user_data,
+    })
+}
+
+fn spool_status_name(status: SpoolStatus) -> String {
+    match status {
+        SpoolStatus::Ready => "ready".to_owned(),
+        SpoolStatus::Open => "open".to_owned(),
+        SpoolStatus::Closed => "closed".to_owned(),
+        SpoolStatus::Saved => "saved".to_owned(),
+        SpoolStatus::Writing => "writing".to_owned(),
+        SpoolStatus::Held => "held".to_owned(),
+        SpoolStatus::MessageWaiting => "message_waiting".to_owned(),
+        SpoolStatus::Pending => "pending".to_owned(),
+        SpoolStatus::Printing => "printing".to_owned(),
+        SpoolStatus::Finished => "finished".to_owned(),
+        SpoolStatus::Sending => "sending".to_owned(),
+        SpoolStatus::Deferred => "deferred".to_owned(),
+        SpoolStatus::Unknown(code) => format!("unknown({code})"),
+    }
+}
+
+pub(super) async fn list_spools(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    request: Request,
+) -> Response {
+    execute_host_op(
+        api,
+        access,
+        request,
+        |req: &ListSpoolsRequest| {
+            let _ = resolve_timeout(req.timeout_ms)?;
+            let _ = parse_list_options(req.max_entries, req.page_size)?;
+            let _ = build_spool_query(req)?;
+            let use_stored = req.credentials.validate()?;
+            Ok((req.system.clone(), req.selection.clone(), use_stored))
+        },
+        |req, target| async move {
+            let timeout = resolve_timeout(req.timeout_ms)?;
+            let list_opts = parse_list_options(req.max_entries, req.page_size)?;
+            let query = build_spool_query(&req)?;
+            let client =
+                build_client(&target, req.ports.as_ref(), Some(Service::Command), timeout)?;
+            let credentials = req.credentials.into_credentials(target.stored_password)?;
+            let conn = client.connect(Service::Command, credentials, None).await?;
+            let options = CommandOptions::default()
+                .with_timeout(timeout)
+                .map_err(|_| ApiError::BadRequest)?;
+            let mut cmd = CommandClient::open(conn, options).await?;
+            let result = cmd.list_spooled_files(query, list_opts).await;
+            if !cmd.is_closed() {
+                let _ = cmd.close().await;
+            }
+            let cleanup = list_cleanup_label(&result.cleanup);
+            let (completion, host_total) = list_completion_label(result.completion)?;
+            let entries = result
+                .entries
+                .into_iter()
+                .map(|e| SpoolEntryView {
+                    name: e.id.file().expose().to_owned(),
+                    spool_number: e.id.number(),
+                    job_name: e.id.job_name().expose().to_owned(),
+                    job_user: e.id.job_user().expose().to_owned(),
+                    job_number: e.id.job_number().expose().to_owned(),
+                    system_name: e.id.system().expose().to_owned(),
+                    created_date: e.id.created().date().to_owned(),
+                    created_time: e.id.created().time().to_owned(),
+                    status: spool_status_name(e.status),
+                    total_pages: e.total_pages,
+                    size_bytes: e.size_bytes,
+                    output_queue: e.queue.name.expose().to_owned(),
+                    output_queue_library: e.queue.library.expose().to_owned(),
+                    user_data: e.user_data.expose().to_owned(),
+                    form_type: e.form.expose().to_owned(),
+                })
+                .collect();
+            Ok(ListResponse {
+                entries,
+                completion,
+                host_total,
+                cleanup,
+            })
+        },
+    )
+    .await
+}
+
+// ---------------------------------------------------------------------------
+// 8. POST /api/host/sql/query
+// ---------------------------------------------------------------------------
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SqlQueryRequest {
+    system: Identifier,
+    #[serde(default, deserialize_with = "crate::settings::deserialize_object")]
+    selection: settings::Selection,
+    #[serde(default)]
+    ports: Option<PortOverrides>,
+    timeout_ms: Option<u64>,
+    credentials: HostCredentials,
+    sql: String,
+    #[serde(default)]
+    max_rows: Option<usize>,
+    #[serde(default)]
+    ccsid: Option<u16>,
+}
+
+#[derive(Serialize)]
+struct SqlColumnView {
+    name: String,
+    type_code: u16,
+}
+
+#[derive(Serialize)]
+struct SqlQueryResponse {
+    columns: Vec<SqlColumnView>,
+    rows: Vec<Vec<Value>>,
+    truncated: bool,
+    update_count: Option<u64>,
+}
+
+fn cell_to_json(cell: ResultCell<'_>) -> Value {
+    match cell {
+        ResultCell::Scalar(scalar) => match scalar.expose() {
+            CellRef::Null { .. } | CellRef::MappingError { .. } | CellRef::Unsupported { .. } => {
+                Value::Null
+            }
+            CellRef::Value { value: val, .. } => match val.expose() {
+                ValueRef::Null => Value::Null,
+                ValueRef::I16 { unscaled, scale } => {
+                    if scale == 0 {
+                        Value::from(*unscaled)
+                    } else {
+                        Value::String(format_scaled(i128::from(*unscaled), scale))
+                    }
+                }
+                ValueRef::I32 { unscaled, scale } => {
+                    if scale == 0 {
+                        Value::from(*unscaled)
+                    } else {
+                        Value::String(format_scaled(i128::from(*unscaled), scale))
+                    }
+                }
+                ValueRef::I64 { unscaled, scale } => {
+                    if scale == 0 {
+                        Value::from(*unscaled)
+                    } else {
+                        Value::String(format_scaled(i128::from(*unscaled), scale))
+                    }
+                }
+                ValueRef::F32Bits(bits) => {
+                    let v = f32::from_bits(*bits);
+                    serde_json::Number::from_f64(f64::from(v))
+                        .map(Value::Number)
+                        .unwrap_or(Value::Null)
+                }
+                ValueRef::F64Bits(bits) => {
+                    let v = f64::from_bits(*bits);
+                    serde_json::Number::from_f64(v)
+                        .map(Value::Number)
+                        .unwrap_or(Value::Null)
+                }
+                ValueRef::Decimal(d) => Value::String(d.to_string()),
+                ValueRef::Text(s) | ValueRef::Clob(s) | ValueRef::Dbclob(s) => {
+                    Value::String(s.to_owned())
+                }
+                ValueRef::Binary(b) | ValueRef::Blob(b) => Value::String(base64::encode(b)),
+                ValueRef::Boolean(b) => Value::Bool(*b),
+                ValueRef::Date(d) => {
+                    let [y, m, day] = *d.components();
+                    Value::String(format!("{y:04}-{m:02}-{day:02}"))
+                }
+                ValueRef::Time(t) => {
+                    let [h, m, s] = *t.components();
+                    Value::String(format!("{h:02}:{m:02}:{s:02}"))
+                }
+                ValueRef::Timestamp(ts) => {
+                    let [y, mo, day] = *ts.date().components();
+                    let [h, mi, s] = *ts.time().components();
+                    Value::String(format!("{y:04}-{mo:02}-{day:02}T{h:02}:{mi:02}:{s:02}"))
+                }
+            },
+        },
+        ResultCell::Lob(_) | ResultCell::UnavailableLocator(_) => Value::Null,
+    }
+}
+
+fn format_scaled(unscaled: i128, scale: i16) -> String {
+    if scale <= 0 {
+        return unscaled.to_string();
+    }
+    let negative = unscaled < 0;
+    let digits = unscaled.unsigned_abs().to_string();
+    let scale = usize::try_from(scale).unwrap_or(0);
+    let body = if digits.len() <= scale {
+        format!("0.{}{digits}", "0".repeat(scale - digits.len()))
+    } else {
+        let split = digits.len() - scale;
+        format!("{}.{}", &digits[..split], &digits[split..])
+    };
+    if negative { format!("-{body}") } else { body }
+}
+
+pub(super) async fn sql_query(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    request: Request,
+) -> Response {
+    execute_host_op(
+        api,
+        access,
+        request,
+        |req: &SqlQueryRequest| {
+            let _ = resolve_timeout(req.timeout_ms)?;
+            if req.sql.trim().is_empty() {
+                return Err(ApiError::BadRequest.into());
+            }
+            let max_rows = req.max_rows.unwrap_or(DEFAULT_SQL_MAX_ROWS);
+            if max_rows == 0 || max_rows > MAX_SQL_ROWS {
+                return Err(ApiError::BadRequest.into());
+            }
+            let use_stored = req.credentials.validate()?;
+            Ok((req.system.clone(), req.selection.clone(), use_stored))
+        },
+        |req, target| async move {
+            let timeout = resolve_timeout(req.timeout_ms)?;
+            let max_rows = req.max_rows.unwrap_or(DEFAULT_SQL_MAX_ROWS);
+            let ccsid = req.ccsid.unwrap_or(DEFAULT_SQL_CCSID);
+            let limits = DatabaseLimits::default();
+            let ledger = RetainedLedger::new(&limits);
+            let mut session = WorkBudget::new(limits);
+            let mut execution_budget = session.execution();
+            let mut work = execution_budget
+                .operation(&mut session)
+                .map_err(|_| ApiError::Unavailable)?;
+            let sql_text = SqlText::new(&req.sql, ccsid, TextMode::Short, &ledger, &mut work)
+                .map_err(|_| ApiError::BadRequest)?;
+            drop(work);
+            drop(execution_budget);
+
+            let client = build_client(
+                &target,
+                req.ports.as_ref(),
+                Some(Service::Database),
+                timeout,
+            )?;
+            let credentials = req.credentials.into_credentials(target.stored_password)?;
+            let conn = client.connect(Service::Database, credentials, None).await?;
+            let deadline = Deadline::after(timeout).map_err(|_| ApiError::BadRequest)?;
+            let db_opts =
+                DatabaseOptions::new(ccsid, DatabaseLimits::default(), CommitmentControl::None)
+                    .map_err(|_| ApiError::BadRequest)?;
+            let mut db = Database::open(conn, db_opts, deadline).await?;
+            let statement = db.prepare(sql_text, StatementKind::Query, deadline).await?;
+            let pending = db.start_execute(&statement, &[])?;
+            let exec = pending
+                .run(deadline)
+                .await
+                .map_err(|e| HostApiError::from(e.failure()))?;
+            let update_count = match exec.outcome() {
+                ExecutionOutcome::Update(UpdateCount::Known(rows)) => Some(rows),
+                _ => None,
+            };
+
+            let mut columns = Vec::new();
+            let mut rows = Vec::new();
+            let mut truncated = false;
+
+            if let Some(meta) = exec.evidence().metadata() {
+                for rec_idx in 0..meta.record_count() {
+                    if let Some(MetadataRecordRef::Descriptors(set)) = meta.record(rec_idx) {
+                        for idx in 0..set.len() {
+                            if let Some(col) = set.field(idx) {
+                                columns.push(SqlColumnView {
+                                    name: format!("COL{}", idx + 1),
+                                    type_code: col.native().sql_type(),
+                                });
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
+
+            if let Some(result) = exec.current_result() {
+                loop {
+                    let remaining = max_rows.saturating_sub(rows.len());
+                    if remaining == 0 {
+                        truncated = true;
+                        break;
+                    }
+                    let fetch_count =
+                        NonZeroU32::new(u32::try_from(remaining.min(128)).unwrap_or(1))
+                            .unwrap_or(NonZeroU32::MIN);
+                    let fetch = db.start_fetch(result, fetch_count)?;
+                    let batch = fetch
+                        .run(deadline)
+                        .await
+                        .map_err(|e| HostApiError::from(e.failure()))?;
+                    let col_count = columns.len();
+                    for r in 0..batch.row_count() {
+                        if rows.len() >= max_rows {
+                            truncated = true;
+                            break;
+                        }
+                        let width = if col_count > 0 {
+                            col_count
+                        } else {
+                            batch
+                                .rows()
+                                .and_then(|rb| rb.row(r))
+                                .map(|row| row.len())
+                                .unwrap_or(0)
+                        };
+                        let mut row_vals = Vec::with_capacity(width);
+                        for c in 0..width {
+                            let val = batch.cell(r, c).map(cell_to_json).unwrap_or(Value::Null);
+                            row_vals.push(val);
+                        }
+                        rows.push(row_vals);
+                    }
+                    if batch.state() != FetchState::More {
+                        break;
+                    }
+                    if rows.len() >= max_rows {
+                        truncated = true;
+                        break;
+                    }
+                }
+                let _ = db.close_result(result, deadline).await;
+            }
+            let _ = db.close_statement(&statement, deadline).await;
+            let _ = db.close(deadline).await;
+            Ok(SqlQueryResponse {
+                columns,
+                rows,
+                truncated,
+                update_count,
+            })
+        },
+    )
+    .await
+}
+
+// ---------------------------------------------------------------------------
+// 9–10. POST /api/host/ifs/{list,read}
+// ---------------------------------------------------------------------------
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct IfsListRequest {
+    system: Identifier,
+    #[serde(default, deserialize_with = "crate::settings::deserialize_object")]
+    selection: settings::Selection,
+    #[serde(default)]
+    ports: Option<PortOverrides>,
+    timeout_ms: Option<u64>,
+    credentials: HostCredentials,
+    path: String,
+    #[serde(default)]
+    max_entries: Option<usize>,
+}
+
+#[derive(Serialize)]
+struct IfsEntryView {
+    name: String,
+    kind: &'static str,
+    size_bytes: u64,
+}
+
+#[derive(Serialize)]
+struct IfsListResponse {
+    entries: Vec<IfsEntryView>,
+    truncated: bool,
+}
+
+fn ifs_kind_name(kind: IfsObjectKind) -> &'static str {
+    match kind {
+        IfsObjectKind::File => "file",
+        IfsObjectKind::Directory => "directory",
+        IfsObjectKind::SymbolicLink => "symlink",
+        IfsObjectKind::SystemObject => "system_object",
+        IfsObjectKind::Fifo => "fifo",
+        IfsObjectKind::CharacterDevice => "char_device",
+        IfsObjectKind::BlockDevice => "block_device",
+        IfsObjectKind::Socket => "socket",
+        IfsObjectKind::Unknown(_) => "unknown",
+    }
+}
+
+pub(super) async fn ifs_list(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    request: Request,
+) -> Response {
+    execute_host_op(
+        api,
+        access,
+        request,
+        |req: &IfsListRequest| {
+            let _ = resolve_timeout(req.timeout_ms)?;
+            IfsPath::new(&req.path).map_err(|_| ApiError::BadRequest)?;
+            let max_entries = req.max_entries.unwrap_or(DEFAULT_LIST_MAX_ENTRIES);
+            if max_entries == 0 || max_entries > MAX_LIST_ENTRIES {
+                return Err(ApiError::BadRequest.into());
+            }
+            let use_stored = req.credentials.validate()?;
+            Ok((req.system.clone(), req.selection.clone(), use_stored))
+        },
+        |req, target| async move {
+            let timeout = resolve_timeout(req.timeout_ms)?;
+            let max_entries = req.max_entries.unwrap_or(DEFAULT_LIST_MAX_ENTRIES);
+            let path = IfsPath::new(&req.path).map_err(|_| ApiError::BadRequest)?;
+            let client = build_client(&target, req.ports.as_ref(), Some(Service::File), timeout)?;
+            let credentials = req.credentials.into_credentials(target.stored_password)?;
+            let conn = client.connect(Service::File, credentials, None).await?;
+            let ifs_timeout = timeout.min(std::time::Duration::from_secs(30));
+            let options = IfsOptions::default()
+                .with_timeout(ifs_timeout)
+                .map_err(|_| ApiError::BadRequest)?;
+            let mut ifs = IfsClient::open(conn, options).await?;
+            let list_opts = IfsListOptions::default();
+            let mut entries = Vec::new();
+            let mut truncated = false;
+            {
+                let mut cursor = ifs.list_directory(&path, list_opts)?;
+                while let Some(page) = cursor.next_page().await? {
+                    for entry in page.entries {
+                        if entries.len() >= max_entries {
+                            truncated = true;
+                            break;
+                        }
+                        entries.push(IfsEntryView {
+                            name: entry.name().to_owned(),
+                            kind: ifs_kind_name(entry.kind),
+                            size_bytes: entry.size_bytes,
+                        });
+                    }
+                    match page.end {
+                        IfsPageEnd::Complete => break,
+                        IfsPageEnd::PageLimit => {
+                            truncated = true;
+                            break;
+                        }
+                        IfsPageEnd::Missing(_) => {
+                            return Err(HostApiError::Host {
+                                status: StatusCode::UNPROCESSABLE_ENTITY,
+                                code: "HOST_REJECTED",
+                                message: "指定されたIFSパスが見つかりません",
+                                kind: "not_found",
+                                phase: "ifs_list",
+                                delivery: "reply_received",
+                                host_return_code: None,
+                            });
+                        }
+                        IfsPageEnd::More => {
+                            if entries.len() >= max_entries {
+                                truncated = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            if ifs.is_open() {
+                let _ = ifs.close().await;
+            }
+            Ok(IfsListResponse { entries, truncated })
+        },
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct IfsReadRequest {
+    system: Identifier,
+    #[serde(default, deserialize_with = "crate::settings::deserialize_object")]
+    selection: settings::Selection,
+    #[serde(default)]
+    ports: Option<PortOverrides>,
+    timeout_ms: Option<u64>,
+    credentials: HostCredentials,
+    path: String,
+    #[serde(default)]
+    mode: Option<IfsReadMode>,
+    #[serde(default)]
+    ccsid: Option<u16>,
+    #[serde(default)]
+    max_bytes: Option<usize>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum IfsReadMode {
+    Text,
+    Bytes,
+}
+
+#[derive(Serialize)]
+struct IfsReadResponse {
+    mode: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    text: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bytes_base64: Option<String>,
+    bytes_read: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ccsid: Option<u16>,
+    eof: bool,
+}
+
+pub(super) async fn ifs_read(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    request: Request,
+) -> Response {
+    execute_host_op(
+        api,
+        access,
+        request,
+        |req: &IfsReadRequest| {
+            let _ = resolve_timeout(req.timeout_ms)?;
+            IfsPath::new(&req.path).map_err(|_| ApiError::BadRequest)?;
+            let max_bytes = req.max_bytes.unwrap_or(DEFAULT_READ_MAX_BYTES);
+            if max_bytes == 0 || max_bytes > MAX_READ_BYTES {
+                return Err(ApiError::BadRequest.into());
+            }
+            let use_stored = req.credentials.validate()?;
+            Ok((req.system.clone(), req.selection.clone(), use_stored))
+        },
+        |req, target| async move {
+            let timeout = resolve_timeout(req.timeout_ms)?;
+            let max_bytes = req.max_bytes.unwrap_or(DEFAULT_READ_MAX_BYTES);
+            let mode = req.mode.unwrap_or(IfsReadMode::Text);
+            let path = IfsPath::new(&req.path).map_err(|_| ApiError::BadRequest)?;
+            let client = build_client(&target, req.ports.as_ref(), Some(Service::File), timeout)?;
+            let credentials = req.credentials.into_credentials(target.stored_password)?;
+            let conn = client.connect(Service::File, credentials, None).await?;
+            let ifs_timeout = timeout.min(std::time::Duration::from_secs(30));
+            let options = IfsOptions::default()
+                .with_timeout(ifs_timeout)
+                .map_err(|_| ApiError::BadRequest)?;
+            let mut ifs = IfsClient::open(conn, options).await?;
+            let read_opts = IfsReadOptions::default()
+                .with_limits(
+                    max_bytes,
+                    16 * 1024,
+                    64,
+                    max_bytes.saturating_mul(2).max(65536),
+                )
+                .map_err(|_| ApiError::BadRequest)?;
+
+            let response = match mode {
+                IfsReadMode::Bytes => {
+                    let result = ifs.read_file(&path, read_opts).await;
+                    if let IfsReadEnd::Failed(failure) = result.end() {
+                        if ifs.is_open() {
+                            let _ = ifs.close().await;
+                        }
+                        return Err(HostApiError::Host {
+                            status: StatusCode::BAD_GATEWAY,
+                            code: "HOST_ERROR",
+                            message: "IFSファイルの読取りに失敗しました",
+                            kind: "ifs_read_failed",
+                            phase: "ifs_read",
+                            delivery: match failure.delivery() {
+                                ts5250_hostserver::client::Delivery::NotSent => "not_sent",
+                                ts5250_hostserver::client::Delivery::PossiblySent => {
+                                    "possibly_sent"
+                                }
+                                ts5250_hostserver::client::Delivery::ReplyReceived => {
+                                    "reply_received"
+                                }
+                            },
+                            host_return_code: None,
+                        });
+                    }
+                    let raw = result.body().expose();
+                    IfsReadResponse {
+                        mode: "bytes",
+                        text: None,
+                        bytes_base64: Some(base64::encode(raw)),
+                        bytes_read: raw.len(),
+                        ccsid: None,
+                        eof: matches!(result.end(), IfsReadEnd::Eof),
+                    }
+                }
+                IfsReadMode::Text => {
+                    let mut text_opts = IfsTextOptions::default()
+                        .with_read_limits(read_opts)
+                        .map_err(|_| ApiError::BadRequest)?
+                        .with_output_limit(max_bytes.saturating_mul(4))
+                        .map_err(|_| ApiError::BadRequest)?;
+                    if let Some(ccsid) = req.ccsid {
+                        text_opts = text_opts.with_ccsid(ccsid);
+                    }
+                    let result = ifs.read_text_file(&path, text_opts).await;
+                    if let IfsReadEnd::Failed(failure) = result.file().end() {
+                        if ifs.is_open() {
+                            let _ = ifs.close().await;
+                        }
+                        return Err(HostApiError::Host {
+                            status: StatusCode::BAD_GATEWAY,
+                            code: "HOST_ERROR",
+                            message: "IFSファイルの読取りに失敗しました",
+                            kind: "ifs_read_failed",
+                            phase: "ifs_read",
+                            delivery: match failure.delivery() {
+                                ts5250_hostserver::client::Delivery::NotSent => "not_sent",
+                                ts5250_hostserver::client::Delivery::PossiblySent => {
+                                    "possibly_sent"
+                                }
+                                ts5250_hostserver::client::Delivery::ReplyReceived => {
+                                    "reply_received"
+                                }
+                            },
+                            host_return_code: None,
+                        });
+                    }
+                    let decoded = result.text().map_err(|_| HostApiError::Host {
+                        status: StatusCode::BAD_GATEWAY,
+                        code: "HOST_ERROR",
+                        message: "IFSテキストの文字変換に失敗しました",
+                        kind: "text_encoding",
+                        phase: "ifs_read",
+                        delivery: "reply_received",
+                        host_return_code: None,
+                    })?;
+                    let ccsid = match result.tag() {
+                        Some(IfsContentTag::Present(c)) => Some(*c),
+                        _ => req.ccsid,
+                    };
+                    IfsReadResponse {
+                        mode: "text",
+                        text: Some(decoded.expose().to_owned()),
+                        bytes_base64: None,
+                        bytes_read: result.file().body().len(),
+                        ccsid,
+                        eof: matches!(result.file().end(), IfsReadEnd::Eof),
+                    }
+                }
+            };
+            if ifs.is_open() {
+                let _ = ifs.close().await;
+            }
+            Ok(response)
+        },
+    )
+    .await
+}
+
+// ---------------------------------------------------------------------------
+// 11. POST /api/host/spool/read
+// ---------------------------------------------------------------------------
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SpoolReadRequest {
+    system: Identifier,
+    #[serde(default, deserialize_with = "crate::settings::deserialize_object")]
+    selection: settings::Selection,
+    #[serde(default)]
+    ports: Option<PortOverrides>,
+    timeout_ms: Option<u64>,
+    credentials: HostCredentials,
+    spool_name: String,
+    spool_number: i32,
+    job_name: String,
+    job_user: String,
+    job_number: String,
+    system_name: String,
+    created_date: String,
+    created_time: String,
+    #[serde(default)]
+    max_bytes: Option<usize>,
+}
+
+#[derive(Serialize)]
+struct SpoolReadResponse {
+    bytes_base64: String,
+    bytes_read: usize,
+    eof: bool,
+    cleanup: &'static str,
+}
+
+fn build_spool_id(req: &SpoolReadRequest) -> Result<SpoolId, HostApiError> {
+    let file = ObjectName::new(&req.spool_name).map_err(|_| ApiError::BadRequest)?;
+    let job_name = ObjectName::new(&req.job_name).map_err(|_| ApiError::BadRequest)?;
+    let job_user = ObjectName::new(&req.job_user).map_err(|_| ApiError::BadRequest)?;
+    let job_number = JobNumber::new(&req.job_number).map_err(|_| ApiError::BadRequest)?;
+    let system = ObjectName::new(&req.system_name).map_err(|_| ApiError::BadRequest)?;
+    let created = SpoolCreatedAt::new(&req.created_date, &req.created_time)
+        .map_err(|_| ApiError::BadRequest)?;
+    SpoolId::new(
+        file,
+        req.spool_number,
+        job_name,
+        job_user,
+        job_number,
+        system,
+        created,
+    )
+    .map_err(|_| ApiError::BadRequest.into())
+}
+
+pub(super) async fn spool_read(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    request: Request,
+) -> Response {
+    execute_host_op(
+        api,
+        access,
+        request,
+        |req: &SpoolReadRequest| {
+            let _ = resolve_timeout(req.timeout_ms)?;
+            let _ = build_spool_id(req)?;
+            let max_bytes = req.max_bytes.unwrap_or(DEFAULT_READ_MAX_BYTES);
+            if max_bytes == 0 || max_bytes > MAX_READ_BYTES {
+                return Err(ApiError::BadRequest.into());
+            }
+            let use_stored = req.credentials.validate()?;
+            Ok((req.system.clone(), req.selection.clone(), use_stored))
+        },
+        |req, target| async move {
+            let timeout = resolve_timeout(req.timeout_ms)?;
+            let max_bytes = req.max_bytes.unwrap_or(DEFAULT_READ_MAX_BYTES);
+            let id = build_spool_id(&req)?;
+            let client = build_client(&target, req.ports.as_ref(), Some(Service::Print), timeout)?;
+            let credentials = req.credentials.into_credentials(target.stored_password)?;
+            let conn = client.connect(Service::Print, credentials, None).await?;
+            let print_opts = PrintOptions::default()
+                .with_timeout(timeout)
+                .map_err(|_| ApiError::BadRequest)?;
+            let mut print = PrintClient::open(conn, print_opts).await?;
+            let read_opts = SpoolReadOptions::new(max_bytes, 4096, 128)
+                .and_then(|o| o.with_wire_bytes(max_bytes.saturating_mul(2).max(65536)))
+                .map_err(|_| ApiError::BadRequest)?;
+            let result = print.read_spooled_file(&id, read_opts).await;
+            let _ = print.close().await;
+            if let SpoolTransferEnd::Failed(failure) = result.end() {
+                return Err(HostApiError::Host {
+                    status: StatusCode::BAD_GATEWAY,
+                    code: "HOST_ERROR",
+                    message: "スプールの読取りに失敗しました",
+                    kind: "spool_read_failed",
+                    phase: "print_spool_read",
+                    delivery: match failure.delivery() {
+                        ts5250_hostserver::client::Delivery::NotSent => "not_sent",
+                        ts5250_hostserver::client::Delivery::PossiblySent => "possibly_sent",
+                        ts5250_hostserver::client::Delivery::ReplyReceived => "reply_received",
+                    },
+                    host_return_code: None,
+                });
+            }
+            let cleanup = match result.cleanup() {
+                SpoolCleanup::NotOpened => "not_opened",
+                SpoolCleanup::Acknowledged => "acknowledged",
+                SpoolCleanup::Failed(_) => "failed",
+                SpoolCleanup::Unknown(_) => "unknown",
+            };
+            let raw = result.body();
+            Ok(SpoolReadResponse {
+                bytes_base64: base64::encode(raw),
+                bytes_read: raw.len(),
+                eof: matches!(result.end(), SpoolTransferEnd::Eof),
+                cleanup,
+            })
+        },
+    )
+    .await
+}
+
+// ---------------------------------------------------------------------------
+// 12–14. POST /api/host/dtaq/{attributes,send,receive}
+// ---------------------------------------------------------------------------
+
+fn build_dtaq_name(library: &str, name: &str) -> Result<DataQueueName, HostApiError> {
+    let lib = ObjectName::new(library).map_err(|_| ApiError::BadRequest)?;
+    let queue = ObjectName::new(name).map_err(|_| ApiError::BadRequest)?;
+    Ok(DataQueueName::new(lib, queue))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DtaqAttributesRequest {
+    system: Identifier,
+    #[serde(default, deserialize_with = "crate::settings::deserialize_object")]
+    selection: settings::Selection,
+    #[serde(default)]
+    ports: Option<PortOverrides>,
+    timeout_ms: Option<u64>,
+    credentials: HostCredentials,
+    library: String,
+    name: String,
+    #[serde(default)]
+    ccsid: Option<u32>,
+}
+
+#[derive(Serialize)]
+struct DtaqAttributesResponse {
+    max_entry_length: u32,
+    keyed: bool,
+    key_length: u16,
+    sender_id: bool,
+    force_storage: bool,
+    sequence: &'static str,
+    description_base64: String,
+}
+
+pub(super) async fn dtaq_attributes(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    request: Request,
+) -> Response {
+    execute_host_op(
+        api,
+        access,
+        request,
+        |req: &DtaqAttributesRequest| {
+            let _ = resolve_timeout(req.timeout_ms)?;
+            let _ = build_dtaq_name(&req.library, &req.name)?;
+            let _ = DataQueueOptions::new(req.ccsid.unwrap_or(DEFAULT_DTAQ_CCSID))
+                .map_err(|_| ApiError::BadRequest)?;
+            let use_stored = req.credentials.validate()?;
+            Ok((req.system.clone(), req.selection.clone(), use_stored))
+        },
+        |req, target| async move {
+            let timeout = resolve_timeout(req.timeout_ms)?;
+            let queue = build_dtaq_name(&req.library, &req.name)?;
+            let opts = DataQueueOptions::new(req.ccsid.unwrap_or(DEFAULT_DTAQ_CCSID))
+                .and_then(|o| o.with_timeout(timeout))
+                .map_err(|_| ApiError::BadRequest)?;
+            let client = build_client(
+                &target,
+                req.ports.as_ref(),
+                Some(Service::DataQueue),
+                timeout,
+            )?;
+            let credentials = req.credentials.into_credentials(target.stored_password)?;
+            let conn = client
+                .connect(Service::DataQueue, credentials, None)
+                .await?;
+            let mut dtaq = DataQueueClient::open(conn, opts).await?;
+            let attrs = dtaq.attributes(&queue).await?;
+            let _ = dtaq.close().await;
+            let (sequence, keyed, key_length) = match attrs.order() {
+                DataQueueOrder::Fifo => ("fifo", false, 0),
+                DataQueueOrder::Lifo => ("lifo", false, 0),
+                DataQueueOrder::Keyed { key_bytes } => ("keyed", true, key_bytes),
+            };
+            Ok(DtaqAttributesResponse {
+                max_entry_length: attrs.maximum_entry_bytes(),
+                keyed,
+                key_length,
+                sender_id: attrs.saves_sender(),
+                force_storage: attrs.forces_storage(),
+                sequence,
+                description_base64: base64::encode(attrs.expose_description()),
+            })
+        },
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DtaqSendRequest {
+    system: Identifier,
+    #[serde(default, deserialize_with = "crate::settings::deserialize_object")]
+    selection: settings::Selection,
+    #[serde(default)]
+    ports: Option<PortOverrides>,
+    timeout_ms: Option<u64>,
+    credentials: HostCredentials,
+    library: String,
+    name: String,
+    #[serde(default)]
+    ccsid: Option<u32>,
+    data_base64: String,
+    #[serde(default)]
+    key_base64: Option<String>,
+}
+
+#[derive(Serialize)]
+struct DtaqSendResponse {
+    outcome: &'static str,
+}
+
+pub(super) async fn dtaq_send(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    request: Request,
+) -> Response {
+    execute_host_op(
+        api,
+        access,
+        request,
+        |req: &DtaqSendRequest| {
+            let _ = resolve_timeout(req.timeout_ms)?;
+            let _ = build_dtaq_name(&req.library, &req.name)?;
+            let _ = DataQueueOptions::new(req.ccsid.unwrap_or(DEFAULT_DTAQ_CCSID))
+                .map_err(|_| ApiError::BadRequest)?;
+            base64::decode(&req.data_base64, MAX_DTAQ_ENTRY_BYTES).ok_or(ApiError::BadRequest)?;
+            if let Some(key) = req.key_base64.as_deref() {
+                let bytes = base64::decode(key, MAX_DTAQ_KEY_BYTES).ok_or(ApiError::BadRequest)?;
+                DataQueueKey::new(SecretBytes::new(bytes)).map_err(|_| ApiError::BadRequest)?;
+            }
+            let use_stored = req.credentials.validate()?;
+            Ok((req.system.clone(), req.selection.clone(), use_stored))
+        },
+        |req, target| async move {
+            let timeout = resolve_timeout(req.timeout_ms)?;
+            let queue = build_dtaq_name(&req.library, &req.name)?;
+            let opts = DataQueueOptions::new(req.ccsid.unwrap_or(DEFAULT_DTAQ_CCSID))
+                .and_then(|o| o.with_timeout(timeout))
+                .map_err(|_| ApiError::BadRequest)?;
+            let body = base64::decode(&req.data_base64, MAX_DTAQ_ENTRY_BYTES)
+                .ok_or(ApiError::BadRequest)?;
+            let key = match req.key_base64.as_deref() {
+                None => None,
+                Some(k) => {
+                    let bytes =
+                        base64::decode(k, MAX_DTAQ_KEY_BYTES).ok_or(ApiError::BadRequest)?;
+                    Some(
+                        DataQueueKey::new(SecretBytes::new(bytes))
+                            .map_err(|_| ApiError::BadRequest)?,
+                    )
+                }
+            };
+            let client = build_client(
+                &target,
+                req.ports.as_ref(),
+                Some(Service::DataQueue),
+                timeout,
+            )?;
+            let credentials = req.credentials.into_credentials(target.stored_password)?;
+            let conn = client
+                .connect(Service::DataQueue, credentials, None)
+                .await?;
+            let mut dtaq = DataQueueClient::open(conn, opts).await?;
+            let outcome = dtaq.send(&queue, &body, key.as_ref()).await;
+            let _ = dtaq.close().await;
+            match outcome {
+                DataQueueMutationOutcome::Acknowledged => Ok(DtaqSendResponse {
+                    outcome: "acknowledged",
+                }),
+                DataQueueMutationOutcome::NotSent(err)
+                | DataQueueMutationOutcome::Refused(err)
+                | DataQueueMutationOutcome::Unknown(err) => Err(HostApiError::from(err)),
+            }
+        },
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DtaqReceiveRequest {
+    system: Identifier,
+    #[serde(default, deserialize_with = "crate::settings::deserialize_object")]
+    selection: settings::Selection,
+    #[serde(default)]
+    ports: Option<PortOverrides>,
+    timeout_ms: Option<u64>,
+    credentials: HostCredentials,
+    library: String,
+    name: String,
+    #[serde(default)]
+    ccsid: Option<u32>,
+    #[serde(default)]
+    peek: bool,
+    #[serde(default)]
+    wait_seconds: Option<u32>,
+    #[serde(default)]
+    key_order: Option<DtaqKeyOrder>,
+    #[serde(default)]
+    key_base64: Option<String>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum DtaqKeyOrder {
+    Eq,
+    Ne,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+}
+
+impl From<DtaqKeyOrder> for DataQueueSearch {
+    fn from(order: DtaqKeyOrder) -> Self {
+        match order {
+            DtaqKeyOrder::Eq => Self::Equal,
+            DtaqKeyOrder::Ne => Self::NotEqual,
+            DtaqKeyOrder::Lt => Self::LessThan,
+            DtaqKeyOrder::Le => Self::LessOrEqual,
+            DtaqKeyOrder::Gt => Self::GreaterThan,
+            DtaqKeyOrder::Ge => Self::GreaterOrEqual,
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct DtaqReceiveResponse {
+    status: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    data_base64: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    key_base64: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sender_id_base64: Option<String>,
+}
+
+pub(super) async fn dtaq_receive(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    request: Request,
+) -> Response {
+    execute_host_op(
+        api,
+        access,
+        request,
+        |req: &DtaqReceiveRequest| {
+            let _ = resolve_timeout(req.timeout_ms)?;
+            let _ = build_dtaq_name(&req.library, &req.name)?;
+            let _ = DataQueueOptions::new(req.ccsid.unwrap_or(DEFAULT_DTAQ_CCSID))
+                .map_err(|_| ApiError::BadRequest)?;
+            if req.wait_seconds.is_some_and(|s| s > MAX_DTAQ_WAIT_SECONDS) {
+                return Err(ApiError::BadRequest.into());
+            }
+            match (req.key_order, req.key_base64.as_deref()) {
+                (None, None) => {}
+                (Some(_), Some(k)) => {
+                    let bytes =
+                        base64::decode(k, MAX_DTAQ_KEY_BYTES).ok_or(ApiError::BadRequest)?;
+                    DataQueueKey::new(SecretBytes::new(bytes)).map_err(|_| ApiError::BadRequest)?;
+                }
+                _ => return Err(ApiError::BadRequest.into()),
+            }
+            let use_stored = req.credentials.validate()?;
+            Ok((req.system.clone(), req.selection.clone(), use_stored))
+        },
+        |req, target| async move {
+            let timeout = resolve_timeout(req.timeout_ms)?;
+            let queue = build_dtaq_name(&req.library, &req.name)?;
+            let opts = DataQueueOptions::new(req.ccsid.unwrap_or(DEFAULT_DTAQ_CCSID))
+                .and_then(|o| o.with_timeout(timeout))
+                .map_err(|_| ApiError::BadRequest)?;
+            let wait = match req.wait_seconds {
+                None | Some(0) => DataQueueWait::IMMEDIATE,
+                Some(sec) => DataQueueWait::seconds(sec).map_err(|_| ApiError::BadRequest)?,
+            };
+            let key = match req.key_base64.as_deref() {
+                None => None,
+                Some(k) => {
+                    let bytes =
+                        base64::decode(k, MAX_DTAQ_KEY_BYTES).ok_or(ApiError::BadRequest)?;
+                    Some(
+                        DataQueueKey::new(SecretBytes::new(bytes))
+                            .map_err(|_| ApiError::BadRequest)?,
+                    )
+                }
+            };
+            let selector = match (req.key_order, key.as_ref()) {
+                (Some(order), Some(key)) => DataQueueSelector::Keyed {
+                    search: order.into(),
+                    key,
+                },
+                (None, None) => DataQueueSelector::Unkeyed,
+                _ => return Err(ApiError::BadRequest.into()),
+            };
+            let client = build_client(
+                &target,
+                req.ports.as_ref(),
+                Some(Service::DataQueue),
+                timeout,
+            )?;
+            let credentials = req.credentials.into_credentials(target.stored_password)?;
+            let conn = client
+                .connect(Service::DataQueue, credentials, None)
+                .await?;
+            let mut dtaq = DataQueueClient::open(conn, opts).await?;
+            let read = if req.peek {
+                dtaq.peek(&queue, selector, wait).await?
+            } else {
+                dtaq.receive(&queue, selector, wait).await?
+            };
+            let _ = dtaq.close().await;
+            match read {
+                DataQueueRead::Empty => Ok(DtaqReceiveResponse {
+                    status: "empty",
+                    data_base64: None,
+                    key_base64: None,
+                    sender_id_base64: None,
+                }),
+                DataQueueRead::Entry(entry) => Ok(DtaqReceiveResponse {
+                    status: "entry",
+                    data_base64: Some(base64::encode(entry.expose_body())),
+                    key_base64: entry.expose_key().map(base64::encode),
+                    sender_id_base64: entry.expose_sender().map(|s| base64::encode(s)),
+                }),
+            }
+        },
+    )
+    .await
+}

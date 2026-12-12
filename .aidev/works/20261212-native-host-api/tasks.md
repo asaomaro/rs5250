@@ -8,7 +8,7 @@ T1（依存・信頼境界・ライフサイクル/取消・安全エラー・at
       対象: `crates/server/Cargo.toml`, `crates/server/src/application/mod.rs`, `crates/server/src/application/settings.rs`, `crates/server/src/application/host/mod.rs`, `crates/server/src/application/host/error.rs`, `crates/server/src/application/host/ops.rs`
       依存: なし
       AC: AC1, AC2, AC3, AC4, AC5
-- [ ] T2: 残り12の `/api/host/*` エンドポイント（CL コマンド、QGY 一覧4種、SQL クエリ、IFS 一覧/読取、スプール読取、データキュー属性/送信/受信）を `crates/server/src/application/host/` に実装する。
+- [x] T2: 残り12の `/api/host/*` エンドポイント（CL コマンド、QGY 一覧4種、SQL クエリ、IFS 一覧/読取、スプール読取、データキュー属性/送信/受信）を `crates/server/src/application/host/` に実装する。
       対象: `crates/server/src/application/host/ops.rs`, `crates/server/src/application/host/mod.rs`, `crates/server/src/application/host/error.rs`
       依存: T1
       AC: AC1, AC2, AC3, AC4, AC5

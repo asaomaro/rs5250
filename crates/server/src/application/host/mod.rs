@@ -1,7 +1,9 @@
 //! Authorized HTTP gateway for native IBM i Host Server operations (`/api/host/*`).
 //! Registers cancellation before `Authority::admit` and drops hostserver sockets before releasing permits.
+mod base64;
 mod error;
 mod ops;
+mod services;
 
 use super::{Api, ApiError, access::Access, decode_with_limit, json, settings};
 use crate::{authority::GrantId, settings::Identifier};
@@ -141,6 +143,18 @@ pub(super) fn routes(api: Api) -> Router {
     Router::new()
         .route("/host/attributes", post(ops::attributes))
         .route("/host/signon/verify", post(ops::signon_verify))
+        .route("/host/command", post(services::command))
+        .route("/host/lists/objects", post(services::list_objects))
+        .route("/host/lists/users", post(services::list_users))
+        .route("/host/lists/jobs", post(services::list_jobs))
+        .route("/host/lists/spools", post(services::list_spools))
+        .route("/host/sql/query", post(services::sql_query))
+        .route("/host/ifs/list", post(services::ifs_list))
+        .route("/host/ifs/read", post(services::ifs_read))
+        .route("/host/spool/read", post(services::spool_read))
+        .route("/host/dtaq/attributes", post(services::dtaq_attributes))
+        .route("/host/dtaq/send", post(services::dtaq_send))
+        .route("/host/dtaq/receive", post(services::dtaq_receive))
         .with_state(api)
 }
 
