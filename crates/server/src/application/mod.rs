@@ -3,7 +3,7 @@
 mod access;
 mod accounts;
 mod host;
-mod mcp;
+pub(crate) mod mcp;
 mod printers;
 mod settings;
 mod terminals;

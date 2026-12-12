@@ -3,6 +3,7 @@ mod application;
 pub mod arguments;
 mod assets;
 pub mod authority;
+pub mod mcp_stdio;
 mod printer;
 pub mod settings;
 mod terminal;
@@ -271,7 +272,7 @@ fn reject_state_inside_assets(root: &Path, web_root: &Path) -> Result<(), Server
     Ok(())
 }
 
-fn open_settings(
+pub(crate) fn open_settings(
     root: &Path,
     authentication: Authentication,
 ) -> Result<SettingsStore, ServerError> {
@@ -288,7 +289,7 @@ fn open_settings(
     SettingsStore::open(root, authentication, key).map_err(ServerError::Settings)
 }
 
-fn open_host_trust(path: &Path) -> Result<application::HostTrust, ServerError> {
+pub(crate) fn open_host_trust(path: &Path) -> Result<application::HostTrust, ServerError> {
     const MAX_DER: u64 = 65_536;
     let metadata = fs::metadata(path).map_err(|_| ServerError::InvalidHostCa)?;
     if !metadata.is_file() || metadata.len() == 0 || metadata.len() > MAX_DER {
