@@ -5,9 +5,9 @@
     "reason": "利用経路の独立受入へ再算定。旧概算60％や親チェック8/14との実開発差を算出しない。"
   },
   "as_of": "2026-12-12",
-  "source_revision": "182ade76a480d3299e2acaa46d580bc605532303",
+  "source_revision": "8092e0840a5df39667f1294db5026a4970af66aa",
   "basis": "docs/migration/progress-basis-v1.json",
-  "previous": "docs/migration/snapshots/before-20261212-t6-linux.json",
+  "previous": "docs/migration/snapshots/before-20261212-host-api.json",
   "legacy": {
     "parent_complete": 8,
     "parent_count": 14,
@@ -2321,10 +2321,25 @@
           "environment": "HTTP",
           "acceptance": "製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。",
           "weight": "1/14",
-          "status": "remaining",
-          "remaining_kind": "unimplemented",
-          "note": "この条件の実装・結合検証・独立レビューが揃っていない。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "ts5250-serverへ認可付きネイティブHTTP API（/api/host/*、POST+JSON全14経路: attributes・signon/verify・command・lists/{objects,users,jobs,spools}・sql/query・ifs/{list,read}・spool/read・dtaq/{attributes,send,receive}）をts5250-hostserver clientで実装。SettingsStoreのscope/owner認可・共有資格情報境界・HostTrust TLS必須（平文フォールバックなし）・16並列上限（429）・ログアウト/終了/切断時の即時取消とOperationPermit解放順序・機密非露出をcrates/server 111件（host_api 5結合試験含む）とDISPLAY=:98 aidev smoke（19本）で検証。実IBM i実機は未確認。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/application/host/mod.rs",
+              "crates/server/src/application/host/ops.rs",
+              "crates/server/src/application/host/services.rs",
+              "crates/server/src/application/host/error.rs",
+              "crates/server/src/application/settings.rs"
+            ],
+            "integration": [
+              "crates/server/tests/host_api.rs",
+              ".aidev/works/20261212-native-host-api/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-host-api/review.md"
+            ]
+          }
         },
         {
           "id": "T13.host-ui-linux",

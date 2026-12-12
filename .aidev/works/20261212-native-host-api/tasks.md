@@ -16,7 +16,7 @@ T1（依存・信頼境界・ライフサイクル/取消・安全エラー・at
       対象: `crates/server/tests/host_api.rs`
       依存: T2
       AC: AC1, AC2, AC3, AC4, AC5, AC6
-- [ ] T4: T1〜T3 の実装・結合検証（`cargo test -p ts5250-server` + `DISPLAY=:98 aidev smoke`）・独立点検（T1 taskcheck + `cross`）をコミット確定したうえで、`docs/migration/policy.md` に従い前回スナップショットを保存して `docs/migration/progress.json` の `T13.host-api` のみを受入済みへ更新し、`migration-progress.py --write` / `--check` と `test_migration_progress.py` を通過させる（独立最終 `review` は `coding` 完了後に実施）。
+- [x] T4: T1〜T3 の実装・結合検証（`cargo test -p ts5250-server` + `DISPLAY=:98 aidev smoke`）・独立点検（T1 taskcheck + `cross`）をコミット確定したうえで、`docs/migration/policy.md` に従い前回スナップショットを保存して `docs/migration/progress.json` の `T13.host-api` のみを受入済みへ更新し、`migration-progress.py --write` / `--check` と `test_migration_progress.py` を通過させる（独立最終 `review` は `coding` 完了後に実施）。
       対象: `docs/migration/snapshots/before-20261212-host-api.json`, `docs/migration/progress.json`, `docs/migration/progress.md`
       依存: T3
       AC: AC6

@@ -14,3 +14,8 @@
 ## T3
 - Added `crates/server/tests/host_api.rs` (5 integration test functions covering auth/scope/role/missing-store/validation/stored-credentials, TLS valid + missing-trust 409 + untrusted CA / hostname mismatch without plaintext fallback, cancellation on logout + server shutdown + HTTP client disconnect, timeout 504 + host refusal 422 + 16-slot concurrency saturation 429 + secret non-disclosure, and end-to-end loopback execution of all 14 `/api/host/*` endpoints including IFS refusal 422 and `dtaq/receive` `wait_seconds > 30` 400).
 - Verification: `cargo test -p ts5250-server -j 2 --offline --locked` (51 lib + 3 account_init + 5 host_api + 52 server = 111 passed, 0 failed), `cargo fmt -p ts5250-server -- --check`, `DISPLAY=:98 aidev smoke` (pass, exit 0, 19 checks), and independent delegated `cross` taskcheck (1 MUST fixed + re-verified).
+
+## T4
+- Saved prior snapshot `docs/migration/snapshots/before-20261212-host-api.json`.
+- Updated `docs/migration/progress.json` (`T13.host-api` -> `accepted`, `source_revision: 8092e0840a5df39667f1294db5026a4970af66aa`) and regenerated `docs/migration/progress.md`.
+- Verification: `python3 scripts/migration-progress.py --write && python3 scripts/migration-progress.py --check` (`OK 72.0% / full 50.0%`), `python3 -I scripts/tests/test_migration_progress.py` (12 tests OK).

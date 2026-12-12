@@ -1,15 +1,15 @@
 # rs5250の利用経路別受入進捗
 
-基準版 rs5250-acceptance-v1、集計日 2026-12-12、製品証拠の基準commit `182ade76a480d3299e2acaa46d580bc605532303`。
+基準版 rs5250-acceptance-v1、集計日 2026-12-12、製品証拠の基準commit `8092e0840a5df39667f1294db5026a4970af66aa`。
 
-**受入達成度 71.5％**（受入重み 1051/105／14）。
+**受入達成度 72.0％**（受入重み 2117/210／14）。
 補助の完全受入率 50.0％（全経路受入済み 7／14分類）。
 
 固定された受入範囲の達成度を示す。工数、納期、タスク・work・テスト・commit件数は計算に使用しない。
 旧概算60％、旧親チェック8／14とは基準が異なり比較不能。初版の再算定による数字の差は開発増分へ加算しない。
 
-同一基準の前回差 1/2／14（+3.6ポイント）。
-新たな受入経路 T6.active-linux、T6.idle-linux、T6.long-run-linux。
+同一基準の前回差 1/14／14（+0.5ポイント）。
+新たな受入経路 T13.host-api。
 受入の取り消し なし。
 
 前回の公表JSONを保存して比較する。初版の比較元は同じ初回スナップショットであり、差は0となる。
@@ -28,7 +28,7 @@
 | T10 | ACS原典と実機測定に基づきTN5250全領域を追加設計・実装・検証する | 3/4 | 残あり |
 | T11 | hostserverの各サービスを追加設計し、Rustで契約・認可・実機互換を検証する | 21/40 | 残あり |
 | T12 | TN3270・VTをそれぞれ追加設計し、Rustで既存契約を検証する | 1 | 済 |
-| T13 | GUI非依存のRustサーバーと全提供形態をnative APIで接続し、認可・秘密・MCP等を検証する | 15/56 | 残あり |
+| T13 | GUI非依存のRustサーバーと全提供形態をnative APIで接続し、認可・秘密・MCP等を検証する | 19/56 | 残あり |
 | T14 | OS/CPU別配布・ランタイム・新規インストール・新製品データ保全を検証し、配布の受け入れ結果を記録する | 0 | 残あり |
 
 ## 経路と証拠
@@ -679,9 +679,12 @@ TN5250を表示・拡張・診断・プリンター・関連失敗・実機の6�
 - `T13.auto-print-windows` [未実装] 帳票を指定OSプリンターへ自動出力する（windows x86_64、重み 1/28）
   - 受入条件 — 製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。
   - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
-- `T13.host-api` [未実装] 認可付き製品APIからホストサービス操作を完了する（HTTP、重み 1/14）
+- `T13.host-api` [受入済み] 認可付き製品APIからホストサービス操作を完了する（HTTP、重み 1/14）
   - 受入条件 — 製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。
-  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+  - 判定 — ts5250-serverへ認可付きネイティブHTTP API（/api/host/*、POST+JSON全14経路: attributes・signon/verify・command・lists/{objects,users,jobs,spools}・sql/query・ifs/{list,read}・spool/read・dtaq/{attributes,send,receive}）をts5250-hostserver clientで実装。SettingsStoreのscope/owner認可・共有資格情報境界・HostTrust TLS必須（平文フォールバックなし）・16並列上限（429）・ログアウト/終了/切断時の即時取消とOperationPermit解放順序・機密非露出をcrates/server 111件（host_api 5結合試験含む）とDISPLAY=:98 aidev smoke（19本）で検証。実IBM i実機は未確認。
+  - implementation — [crates/server/src/application/host/mod.rs](../../crates/server/src/application/host/mod.rs)、[crates/server/src/application/host/ops.rs](../../crates/server/src/application/host/ops.rs)、[crates/server/src/application/host/services.rs](../../crates/server/src/application/host/services.rs)、[crates/server/src/application/host/error.rs](../../crates/server/src/application/host/error.rs)、[crates/server/src/application/settings.rs](../../crates/server/src/application/settings.rs)
+  - integration — [crates/server/tests/host_api.rs](../../crates/server/tests/host_api.rs)、[.aidev/works/20261212-native-host-api/task-results.md](../../.aidev/works/20261212-native-host-api/task-results.md)
+  - review — [.aidev/works/20261212-native-host-api/review.md](../../.aidev/works/20261212-native-host-api/review.md)
 - `T13.host-ui-linux` [未実装] WebViewからホスト一覧・SQL・IFS等の操作を完了する（linux x86_64、重み 1/28）
   - 受入条件 — 製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。
   - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
@@ -735,6 +738,6 @@ Linux/Windowsの新規導入・更新保全と、macOSの範囲確定を5独立�
 
 ## 残り経路
 
-T5.ime-linux、T5.ime-windows、T5.clipboard-windows、T5.save-dialog-linux、T5.save-dialog-windows、T5.print-windows、T5.lifecycle-windows、T5.macos-scope、T6.idle-windows、T6.active-windows、T6.long-run-windows、T8.native-contracts、T10.association-failure-windows、T10.live-host-linux、T10.live-host-windows、T11.sql-live-linux、T11.sql-live-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ifs-live-linux、T11.ifs-live-windows、T11.dtaq-live-linux、T11.dtaq-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T11.sql-workflow-api-linux、T11.sql-workflow-api-windows、T11.sql-workflow-live-linux、T11.sql-workflow-live-windows、T11.sql-plan-api-linux、T11.sql-plan-api-windows、T11.sql-plan-live-linux、T11.sql-plan-live-windows、T11.program-business-linux、T11.program-business-windows、T13.printer-hpt-windows、T13.auto-pdf-linux、T13.auto-pdf-windows、T13.auto-print-linux、T13.auto-print-windows、T13.host-api、T13.host-ui-linux、T13.host-ui-windows、T13.cli-tui-linux、T13.cli-tui-windows、T13.mcp-stdio、T13.mcp-http、T13.vscode、T13.hllapi、T13.customization-linux、T13.customization-windows、T14.install-linux、T14.install-windows、T14.update-linux、T14.update-windows、T14.macos
+T5.ime-linux、T5.ime-windows、T5.clipboard-windows、T5.save-dialog-linux、T5.save-dialog-windows、T5.print-windows、T5.lifecycle-windows、T5.macos-scope、T6.idle-windows、T6.active-windows、T6.long-run-windows、T8.native-contracts、T10.association-failure-windows、T10.live-host-linux、T10.live-host-windows、T11.sql-live-linux、T11.sql-live-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ifs-live-linux、T11.ifs-live-windows、T11.dtaq-live-linux、T11.dtaq-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T11.sql-workflow-api-linux、T11.sql-workflow-api-windows、T11.sql-workflow-live-linux、T11.sql-workflow-live-windows、T11.sql-plan-api-linux、T11.sql-plan-api-windows、T11.sql-plan-live-linux、T11.sql-plan-live-windows、T11.program-business-linux、T11.program-business-windows、T13.printer-hpt-windows、T13.auto-pdf-linux、T13.auto-pdf-windows、T13.auto-print-linux、T13.auto-print-windows、T13.host-ui-linux、T13.host-ui-windows、T13.cli-tui-linux、T13.cli-tui-windows、T13.mcp-stdio、T13.mcp-http、T13.vscode、T13.hllapi、T13.customization-linux、T13.customization-windows、T14.install-linux、T14.install-windows、T14.update-linux、T14.update-windows、T14.macos
 
 [更新規約](policy.md) / [JSON台帳](progress.json) / [固定重みの基準](progress-basis-v1.json)
