@@ -1160,10 +1160,24 @@
           "environment": "windows x86_64",
           "acceptance": "装置名待ちの失敗・期限切れをACSのタイマー経路と実通信で照合し、通知と表示起動を確認する。",
           "weight": "1/12",
-          "status": "remaining",
-          "remaining_kind": "unverified",
-          "note": "成功時の関連起動は実装・受入済み。失敗時は旧TypeScript/ACSとの相違が着地後に判明。修正と再受入が残る。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows 11 x86_64 MSVC（server associated 6試験全通過）および実WebView2（py -3 -I scripts/terminal-webview-smoke.py --associated-failure 2回連続・standard/enhanced両プロファイル・Node無しPATH）で関連プリンター失敗・期限切れ時のIBMASSOCPRTなし5250表示フォールバックと通知・独立最終レビューを確認。実機は対象外。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/terminal/registry/runner.rs",
+              "crates/server/src/application/terminals.rs",
+              "scripts/terminal-webview-smoke.py"
+            ],
+            "integration": [
+              "crates/server/tests/server.rs",
+              ".aidev/works/20261212-native-webview2-windows-batch/task-results.md",
+              ".aidev/works/20261212-native-webview2-windows-batch/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-webview2-windows-batch/review.md"
+            ]
+          }
         },
         {
           "id": "T10.live-host-linux",
@@ -2341,10 +2355,22 @@
           "environment": "windows x86_64",
           "acceptance": "保存プリンターのHPT形式を実WebViewから取得し、本文と明示EOJ・失効時の消去を確認する。",
           "weight": "1/56",
-          "status": "remaining",
-          "remaining_kind": "unverified",
-          "note": "ライブラリ受信は検証済み。HPTの製品WebView結合は未確認。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows 11 x86_64実WebView2（py -3 -I scripts/terminal-webview-smoke.py --printer --printer-hpt 2回連続・standard/enhanced両プロファイル・Node無しPATH）でHPT(*HP4)非プレビュー・ts5250-report-1.prn不透明バイト一致・ダウンロード時EOJ未送信・明示written/cancel・切断後DOM消去と/file 404・ログアウト後401・独立最終レビューを確認。実機・自動印刷は対象外。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/settings/printer.rs",
+              "scripts/terminal-webview-smoke.py"
+            ],
+            "integration": [
+              ".aidev/works/20261212-native-webview2-windows-batch/task-results.md",
+              ".aidev/works/20261212-native-webview2-windows-batch/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-webview2-windows-batch/review.md"
+            ]
+          }
         },
         {
           "id": "T13.printer-linked-linux",
@@ -2849,5 +2875,5 @@
   ],
   "basis_sha256": "ae053aeb18dc95bee09b0373a73a484578e18510eb5d76df1d9c7f237fac6b07",
   "updated_at": "2026-12-13",
-  "previous_snapshot": "docs/migration/snapshots/before-20261212-lifecycle-windows.json"
+  "previous_snapshot": "docs/migration/snapshots/before-20261212-webview2-windows-batch.json"
 }

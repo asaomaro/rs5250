@@ -523,11 +523,129 @@ class X11:
         self.x.XCloseDisplay(self.connection)
 
 
+class _StdlibWebSocket:
+    """Minimal RFC 6455 client using Python stdlib only for WebView2 DevTools Protocol."""
+
+    _GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
+
+    def __init__(self, url, timeout=3):
+        import base64
+        import hashlib
+        from urllib.parse import urlsplit
+        parsed = urlsplit(url)
+        host = parsed.hostname or '127.0.0.1'
+        port = parsed.port or (443 if parsed.scheme == 'wss' else 80)
+        path = parsed.path or '/'
+        if parsed.query:
+            path = f'{path}?{parsed.query}'
+        self._sock = socket.create_connection((host, port), timeout=timeout)
+        self._sock.settimeout(timeout)
+        key = base64.b64encode(os.urandom(16)).decode('ascii')
+        req = (
+            f'GET {path} HTTP/1.1\r\n'
+            f'Host: {host}:{port}\r\n'
+            f'Upgrade: websocket\r\n'
+            f'Connection: Upgrade\r\n'
+            f'Sec-WebSocket-Key: {key}\r\n'
+            f'Sec-WebSocket-Version: 13\r\n\r\n'
+        ).encode('ascii')
+        self._sock.sendall(req)
+        self._buf = bytearray()
+        while b'\r\n\r\n' not in self._buf:
+            chunk = self._sock.recv(4096)
+            if not chunk:
+                raise ConnectionError('WebSocket handshake closed before headers')
+            self._buf.extend(chunk)
+        sep = self._buf.index(b'\r\n\r\n')
+        head = bytes(self._buf[:sep]).decode('latin-1')
+        del self._buf[:sep + 4]
+        lines = head.split('\r\n')
+        assert '101' in lines[0], f'WebSocket upgrade rejected: {lines[0]}'
+        expected = base64.b64encode(
+            hashlib.sha1((key + self._GUID).encode('ascii')).digest()
+        ).decode('ascii')
+        headers = {k.strip().lower(): v.strip() for line in lines[1:] if ':' in line for k, v in [line.split(':', 1)]}
+        assert headers.get('sec-websocket-accept') == expected, 'WebSocket accept mismatch'
+
+    def _read_exact(self, n):
+        while len(self._buf) < n:
+            chunk = self._sock.recv(max(4096, n - len(self._buf)))
+            if not chunk:
+                raise ConnectionError('WebSocket closed unexpectedly')
+            self._buf.extend(chunk)
+        out = bytes(self._buf[:n])
+        del self._buf[:n]
+        return out
+
+    def _send_frame(self, opcode, payload: bytes):
+        mask = os.urandom(4)
+        header = bytearray([0x80 | (opcode & 0x0F)])
+        n = len(payload)
+        if n < 126:
+            header.append(0x80 | n)
+        elif n < 65536:
+            header.append(0x80 | 126)
+            header.extend(n.to_bytes(2, 'big'))
+        else:
+            header.append(0x80 | 127)
+            header.extend(n.to_bytes(8, 'big'))
+        header.extend(mask)
+        masked = bytes(b ^ mask[i & 3] for i, b in enumerate(payload))
+        self._sock.sendall(bytes(header) + masked)
+
+    def send(self, text: str):
+        self._send_frame(0x1, text.encode('utf-8'))
+
+    def recv(self) -> str:
+        chunks = bytearray()
+        while True:
+            b1, b2 = self._read_exact(2)
+            fin = (b1 & 0x80) != 0
+            opcode = b1 & 0x0F
+            masked = (b2 & 0x80) != 0
+            length = b2 & 0x7F
+            if length == 126:
+                length = int.from_bytes(self._read_exact(2), 'big')
+            elif length == 127:
+                length = int.from_bytes(self._read_exact(8), 'big')
+            mask = self._read_exact(4) if masked else b''
+            payload = self._read_exact(length)
+            if masked:
+                payload = bytes(b ^ mask[i & 3] for i, b in enumerate(payload))
+            if opcode == 0x9:  # PING -> masked PONG
+                self._send_frame(0xA, payload)
+                continue
+            if opcode == 0xA:  # PONG
+                continue
+            if opcode == 0x8:  # CLOSE
+                raise ConnectionError('WebSocket closed by peer')
+            chunks.extend(payload)
+            if fin:
+                return chunks.decode('utf-8')
+
+    def settimeout(self, timeout):
+        self._sock.settimeout(timeout)
+
+    def close(self):
+        try:
+            self._send_frame(0x8, b'')
+        except OSError:
+            pass
+        try:
+            self._sock.close()
+        except OSError:
+            pass
+
+
 class WebView2:
     """Drive the owned native WebView2 with trusted DevTools input events."""
 
     def __init__(self, debug_port, origin):
-        import websocket
+        try:
+            import websocket
+            connect = lambda url: websocket.create_connection(url, timeout=3, suppress_origin=True)
+        except ModuleNotFoundError:
+            connect = lambda url: _StdlibWebSocket(url, timeout=3)
         def target():
             try:
                 with urllib.request.urlopen(f'http://127.0.0.1:{debug_port}/json/list', timeout=1) as reply:
@@ -536,7 +654,7 @@ class WebView2:
                              page.get('type') == 'page' and page.get('url') == origin), None)
             except OSError:
                 return None
-        self.socket = websocket.create_connection(eventually(target), timeout=3, suppress_origin=True)
+        self.socket = connect(eventually(target))
         self.sequence = 0
         self.command('Page.bringToFront')
 
@@ -1436,6 +1554,7 @@ def verify_printer_hpt(browser, child, origin, port, host_events, desktop_events
     if windows:
         browser.evaluate("document.getElementById('printer-jobs').focus()")
         browser.key('ArrowDown', 'ArrowDown', 40)
+        browser.key('Tab', 'Tab', 9)
     else:
         if received['focused'] != 'printer-jobs':
             browser.key('Tab')

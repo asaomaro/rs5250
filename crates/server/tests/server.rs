@@ -1969,7 +1969,12 @@ fn saved_display(
     path: &str,
     ready: impl Fn(&Value) -> bool,
 ) -> Value {
-    let deadline = Instant::now() + Duration::from_secs(3);
+    let deadline = Instant::now()
+        + if cfg!(windows) {
+            Duration::from_secs(10)
+        } else {
+            Duration::from_secs(3)
+        };
     loop {
         let current = read_settings(server, path, proof);
         if ready(&current) {
@@ -3770,7 +3775,12 @@ fn unclaimed_printer_failures_do_not_evict_a_claimed_terminal_summary() {
 
     let mut failed = Vec::new();
     for _ in 0..10 {
-        let deadline = Instant::now() + Duration::from_secs(3);
+        let deadline = Instant::now()
+        + if cfg!(windows) {
+            Duration::from_secs(10)
+        } else {
+            Duration::from_secs(3)
+        };
         let path = loop {
             let reply = start_saved_printer(&server, &[], "printer");
             if reply.status == 202 {

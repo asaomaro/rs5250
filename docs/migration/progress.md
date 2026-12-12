@@ -2,14 +2,14 @@
 
 基準版 rs5250-acceptance-v1、集計日 2026-12-12、製品証拠の基準commit `8337cf5d064542e76df791a89fb54f9307b18a73`。
 
-**受入達成度 86.0％**（受入重み 843/70／14）。
+**受入達成度 86.7％**（受入重み 10201/840／14）。
 補助の完全受入率 57.1％（全経路受入済み 8／14分類）。
 
 固定された受入範囲の達成度を示す。工数、納期、タスク・work・テスト・commit件数は計算に使用しない。
 旧概算60％、旧親チェック8／14とは基準が異なり比較不能。初版の再算定による数字の差は開発増分へ加算しない。
 
-同一基準の前回差 493/420／14（+8.4ポイント）。
-新たな受入経路 T11.sql-plan-api-linux、T11.sql-plan-api-windows、T11.sql-workflow-api-linux、T11.sql-workflow-api-windows、T13.auto-pdf-windows、T13.auto-print-windows、T13.cli-tui-windows、T14.install-windows、T14.update-windows、T5.lifecycle-windows、T6.active-windows、T6.idle-windows、T6.long-run-windows。
+同一基準の前回差 51/40／14（+9.1ポイント）。
+新たな受入経路 T10.association-failure-windows、T11.sql-plan-api-linux、T11.sql-plan-api-windows、T11.sql-workflow-api-linux、T11.sql-workflow-api-windows、T13.auto-pdf-windows、T13.auto-print-windows、T13.cli-tui-windows、T13.printer-hpt-windows、T14.install-windows、T14.update-windows、T5.lifecycle-windows、T6.active-windows、T6.idle-windows、T6.long-run-windows。
 受入の取り消し なし。
 
 前回の公表JSONを保存して比較する。初版の比較元は同じ初回スナップショットであり、差は0となる。
@@ -25,10 +25,10 @@
 | T7 | 新規設定・秘密・永続状態の保存と失敗原子性を設計・実装・検証する | 1 | 済 |
 | T8 | wireとTS公開APIの互換範囲を整理し、合成fixtureと契約を言語から独立させる | 1/2 | 残あり |
 | T9 | base・EBCDIC・SCSのRust移植を領域別に追加設計し、互換検証する | 1 | 済 |
-| T10 | ACS原典と実機測定に基づきTN5250全領域を追加設計・実装・検証する | 3/4 | 残あり |
+| T10 | ACS原典と実機測定に基づきTN5250全領域を追加設計・実装・検証する | 5/6 | 残あり |
 | T11 | hostserverの各サービスを追加設計し、Rustで契約・認可・実機互換を検証する | 5/8 | 残あり |
 | T12 | TN3270・VTをそれぞれ追加設計し、Rustで既存契約を検証する | 1 | 済 |
-| T13 | GUI非依存のRustサーバーと全提供形態をnative APIで接続し、認可・秘密・MCP等を検証する | 43/56 | 残あり |
+| T13 | GUI非依存のRustサーバーと全提供形態をnative APIで接続し、認可・秘密・MCP等を検証する | 11/14 | 残あり |
 | T14 | OS/CPU別配布・ランタイム・新規インストール・新製品データ保全を検証し、配布の受け入れ結果を記録する | 4/5 | 残あり |
 
 ## 経路と証拠
@@ -361,9 +361,12 @@ TN5250を表示・拡張・診断・プリンター・関連失敗・実機の6�
   - implementation — [crates/server/src/terminal/registry/runner.rs](../../crates/server/src/terminal/registry/runner.rs)、[crates/server/src/application/terminals.rs](../../crates/server/src/application/terminals.rs)、[web/assets/terminal.js](../../web/assets/terminal.js)
   - integration — [.aidev/works/20261211-native-association-failure/task-results.md](../../.aidev/works/20261211-native-association-failure/task-results.md)、[scripts/terminal-webview-smoke.py](../../scripts/terminal-webview-smoke.py)
   - review — [.aidev/works/20261211-native-association-failure/review.md](../../.aidev/works/20261211-native-association-failure/review.md)
-- `T10.association-failure-windows` [未検証] 関連プリンター失敗時にもACSに沿う表示動作を得る（windows x86_64、重み 1/12）
+- `T10.association-failure-windows` [受入済み] 関連プリンター失敗時にもACSに沿う表示動作を得る（windows x86_64、重み 1/12）
   - 受入条件 — 装置名待ちの失敗・期限切れをACSのタイマー経路と実通信で照合し、通知と表示起動を確認する。
-  - 判定 — 成功時の関連起動は実装・受入済み。失敗時は旧TypeScript/ACSとの相違が着地後に判明。修正と再受入が残る。
+  - 判定 — Windows 11 x86_64 MSVC（server associated 6試験全通過）および実WebView2（py -3 -I scripts/terminal-webview-smoke.py --associated-failure 2回連続・standard/enhanced両プロファイル・Node無しPATH）で関連プリンター失敗・期限切れ時のIBMASSOCPRTなし5250表示フォールバックと通知・独立最終レビューを確認。実機は対象外。
+  - implementation — [crates/server/src/terminal/registry/runner.rs](../../crates/server/src/terminal/registry/runner.rs)、[crates/server/src/application/terminals.rs](../../crates/server/src/application/terminals.rs)、[scripts/terminal-webview-smoke.py](../../scripts/terminal-webview-smoke.py)
+  - integration — [crates/server/tests/server.rs](../../crates/server/tests/server.rs)、[.aidev/works/20261212-native-webview2-windows-batch/task-results.md](../../.aidev/works/20261212-native-webview2-windows-batch/task-results.md)、[.aidev/works/20261212-native-webview2-windows-batch/test-result.md](../../.aidev/works/20261212-native-webview2-windows-batch/test-result.md)
+  - review — [.aidev/works/20261212-native-webview2-windows-batch/review.md](../../.aidev/works/20261212-native-webview2-windows-batch/review.md)
 - `T10.live-host-linux` [未検証] 専用実機の拡張画面とプリンターを操作する（linux x86_64、重み 1/12）
   - 受入条件 — 専用DSMの拡張画面・保存復帰と専用プリンターの帳票受信・返信・関連付けを実機で確認する。
   - 判定 — 通常表示の実機ログインは合格。専用DSMと実機プリンターの条件は未確認。
@@ -679,9 +682,12 @@ TN5250を表示・拡張・診断・プリンター・関連失敗・実機の6�
   - implementation — [web/assets/printer.js](../../web/assets/printer.js)、[crates/server/src/settings/printer.rs](../../crates/server/src/settings/printer.rs)
   - integration — [.aidev/works/20261210-native-vue-webview-hpt/task-results.md](../../.aidev/works/20261210-native-vue-webview-hpt/task-results.md)、[scripts/terminal-webview-smoke.py](../../scripts/terminal-webview-smoke.py)
   - review — [.aidev/works/20261210-native-vue-webview-hpt/review.md](../../.aidev/works/20261210-native-vue-webview-hpt/review.md)
-- `T13.printer-hpt-windows` [未検証] HPT帳票を選びファイル取得する（windows x86_64、重み 1/56）
+- `T13.printer-hpt-windows` [受入済み] HPT帳票を選びファイル取得する（windows x86_64、重み 1/56）
   - 受入条件 — 保存プリンターのHPT形式を実WebViewから取得し、本文と明示EOJ・失効時の消去を確認する。
-  - 判定 — ライブラリ受信は検証済み。HPTの製品WebView結合は未確認。
+  - 判定 — Windows 11 x86_64実WebView2（py -3 -I scripts/terminal-webview-smoke.py --printer --printer-hpt 2回連続・standard/enhanced両プロファイル・Node無しPATH）でHPT(*HP4)非プレビュー・ts5250-report-1.prn不透明バイト一致・ダウンロード時EOJ未送信・明示written/cancel・切断後DOM消去と/file 404・ログアウト後401・独立最終レビューを確認。実機・自動印刷は対象外。
+  - implementation — [crates/server/src/settings/printer.rs](../../crates/server/src/settings/printer.rs)、[scripts/terminal-webview-smoke.py](../../scripts/terminal-webview-smoke.py)
+  - integration — [.aidev/works/20261212-native-webview2-windows-batch/task-results.md](../../.aidev/works/20261212-native-webview2-windows-batch/task-results.md)、[.aidev/works/20261212-native-webview2-windows-batch/test-result.md](../../.aidev/works/20261212-native-webview2-windows-batch/test-result.md)
+  - review — [.aidev/works/20261212-native-webview2-windows-batch/review.md](../../.aidev/works/20261212-native-webview2-windows-batch/review.md)
 - `T13.printer-linked-linux` [受入済み] 端末を維持して関連帳票を開き入力へ戻る（linux x86_64、重み 1/28）
   - 受入条件 — 装置名確定後の成功時の表示・関連帳票、入力復帰、同一利用者の別Grantとログアウト時の回線・本文消去を確認する。
   - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
@@ -807,6 +813,6 @@ Linux/Windowsの新規導入・更新保全と、macOSの範囲確定を5独立�
 
 ## 残り経路
 
-T5.ime-linux、T5.ime-windows、T5.clipboard-windows、T5.save-dialog-windows、T5.print-windows、T5.macos-scope、T8.native-contracts、T10.association-failure-windows、T10.live-host-linux、T10.live-host-windows、T11.sql-live-linux、T11.sql-live-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ifs-live-linux、T11.ifs-live-windows、T11.dtaq-live-linux、T11.dtaq-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T11.sql-workflow-live-linux、T11.sql-workflow-live-windows、T11.sql-plan-live-linux、T11.sql-plan-live-windows、T11.program-business-linux、T11.program-business-windows、T13.printer-hpt-windows、T13.host-ui-windows、T13.vscode、T13.hllapi、T13.customization-windows、T14.macos
+T5.ime-linux、T5.ime-windows、T5.clipboard-windows、T5.save-dialog-windows、T5.print-windows、T5.macos-scope、T8.native-contracts、T10.live-host-linux、T10.live-host-windows、T11.sql-live-linux、T11.sql-live-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ifs-live-linux、T11.ifs-live-windows、T11.dtaq-live-linux、T11.dtaq-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T11.sql-workflow-live-linux、T11.sql-workflow-live-windows、T11.sql-plan-live-linux、T11.sql-plan-live-windows、T11.program-business-linux、T11.program-business-windows、T13.host-ui-windows、T13.vscode、T13.hllapi、T13.customization-windows、T14.macos
 
 [更新規約](policy.md) / [JSON台帳](progress.json) / [固定重みの基準](progress-basis-v1.json)
