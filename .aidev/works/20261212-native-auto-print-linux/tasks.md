@@ -12,7 +12,7 @@ T1（`settings/shared.rs` の `auto_print_printer` 追加・`validate_printer_na
       対象: `crates/server/tests/auto_print.rs`
       依存: T1
       AC: AC1, AC2, AC3, AC4
-- [ ] T3: 独立最終 `review` を完了したうえで、`docs/migration/policy.md` に従い前回スナップショットを保存して `docs/migration/progress.json` の `T13.auto-print-linux` を受入済みへ更新し、`migration-progress.py --write` / `--check` と `test_migration_progress.py` を通過させる。
+- [x] T3: 独立最終 `review` を完了したうえで、`docs/migration/policy.md` に従い前回スナップショットを保存して `docs/migration/progress.json` の `T13.auto-print-linux` を受入済みへ更新し、`migration-progress.py --write` / `--check` と `test_migration_progress.py` を通過させる。
       対象: `docs/migration/snapshots/before-20261212-auto-print-linux.json`, `docs/migration/progress.json`, `docs/migration/progress.md`
       依存: T2
       AC: AC4

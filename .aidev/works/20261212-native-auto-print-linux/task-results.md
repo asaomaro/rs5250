@@ -15,3 +15,9 @@
   - `DISPLAY=:98 aidev smoke` → exit 0 (19/19 pass)
   - 独立 `cross` taskcheck (`CHECK: ok`, 0 findings)
 - 未検証範囲: Windows OS プリンター自動印刷 (`T13.auto-print-windows`)、実 CUPS サーバー・物理プリンター、実 IBM i ホスト。
+
+## T3 (独立最終レビュー・進捗台帳更新)
+- 独立最終レビュー: APPROVED (`MUST 0 / SHOULD 0 / NIT 2`)
+- スナップショット保存: `docs/migration/snapshots/before-20261212-auto-print-linux.json`
+- 受入追加経路: `T13.auto-print-linux` (`1/28`)
+- 台帳検証: `python3 scripts/migration-progress.py --write && python3 scripts/migration-progress.py --check && python3 -I scripts/tests/test_migration_progress.py`

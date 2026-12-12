@@ -5,9 +5,9 @@
     "reason": "利用経路の独立受入へ再算定。旧概算60％や親チェック8/14との実開発差を算出しない。"
   },
   "as_of": "2026-12-12",
-  "source_revision": "3748f3673a75749dec5adbc3cd572fb931f5ee26",
+  "source_revision": "0685ad40f0fb1530890afd557b61fbe4bd431c3e",
   "basis": "docs/migration/progress-basis-v1.json",
-  "previous": "docs/migration/snapshots/before-20261212-distribution-linux.json",
+  "previous": "docs/migration/snapshots/before-20261212-auto-print-linux.json",
   "legacy": {
     "parent_complete": 8,
     "parent_count": 14,
@@ -2325,10 +2325,25 @@
           "environment": "linux x86_64",
           "acceptance": "製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。",
           "weight": "1/28",
-          "status": "remaining",
-          "remaining_kind": "unimplemented",
-          "note": "この条件の実装・結合検証・独立レビューが揃っていない。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "共有スコープ PrinterPolicy（管理者/ローカル限定、一般ユーザー 403、個人スコープ非継承）へ auto_print_printer と単一真実源 validate_printer_name を追加し、Linux lp による SCS PDF（lp -d <printer> -- <tmp>.pdf）および HPT raw（lp -d <printer> -o raw -- <tmp>.prn）自動出力、0600 一時ファイル RAII、Stdio::null()、タイムアウト/取消の kill+wait 回収、auto_pdf 併用時の短絡と fail-closed（Choice::Cancel / available=false）を実装。合成 TN5250 プリンター対向結合試験と独立最終レビューを確認。Windows 自動印刷・実 CUPS サーバー・物理プリンター・実 IBM i ホストは未検証。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/settings/shared.rs",
+              "crates/server/src/application/settings.rs",
+              "crates/server/src/printer/os_print.rs",
+              "crates/server/src/printer/report.rs",
+              "crates/server/src/printer/mod.rs"
+            ],
+            "integration": [
+              "crates/server/tests/auto_print.rs",
+              ".aidev/works/20261212-native-auto-print-linux/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-auto-print-linux/review.md"
+            ]
+          }
         },
         {
           "id": "T13.auto-print-windows",
