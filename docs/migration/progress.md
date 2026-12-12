@@ -1,15 +1,15 @@
 # rs5250の利用経路別受入進捗
 
-基準版 rs5250-acceptance-v1、集計日 2026-12-12、製品証拠の基準commit `2ca069920bc8f34ad4ffa1030e9ee54c670ff532`。
+基準版 rs5250-acceptance-v1、集計日 2026-12-12、製品証拠の基準commit `3748f3673a75749dec5adbc3cd572fb931f5ee26`。
 
-**受入達成度 74.5％**（受入重み 313/30／14）。
+**受入達成度 77.4％**（受入重み 65/6／14）。
 補助の完全受入率 50.0％（全経路受入済み 7／14分類）。
 
 固定された受入範囲の達成度を示す。工数、納期、タスク・work・テスト・commit件数は計算に使用しない。
 旧概算60％、旧親チェック8／14とは基準が異なり比較不能。初版の再算定による数字の差は開発増分へ加算しない。
 
-同一基準の前回差 1/28／14（+0.3ポイント）。
-新たな受入経路 T13.auto-pdf-linux。
+同一基準の前回差 2/5／14（+2.9ポイント）。
+新たな受入経路 T14.install-linux、T14.update-linux。
 受入の取り消し なし。
 
 前回の公表JSONを保存して比較する。初版の比較元は同じ初回スナップショットであり、差は0となる。
@@ -29,7 +29,7 @@
 | T11 | hostserverの各サービスを追加設計し、Rustで契約・認可・実機互換を検証する | 21/40 | 残あり |
 | T12 | TN3270・VTをそれぞれ追加設計し、Rustで既存契約を検証する | 1 | 済 |
 | T13 | GUI非依存のRustサーバーと全提供形態をnative APIで接続し、認可・秘密・MCP等を検証する | 5/8 | 残あり |
-| T14 | OS/CPU別配布・ランタイム・新規インストール・新製品データ保全を検証し、配布の受け入れ結果を記録する | 0 | 残あり |
+| T14 | OS/CPU別配布・ランタイム・新規インストール・新製品データ保全を検証し、配布の受け入れ結果を記録する | 2/5 | 残あり |
 
 ## 経路と証拠
 
@@ -741,15 +741,21 @@ TN5250を表示・拡張・診断・プリンター・関連失敗・実機の6�
 
 Linux/Windowsの新規導入・更新保全と、macOSの範囲確定を5独立単位へ均等配分。
 
-- `T14.install-linux` [未実装] 配布物をクリーン環境へ導入しホスト接続する（linux x86_64、重み 1/5）
+- `T14.install-linux` [受入済み] 配布物をクリーン環境へ導入しホスト接続する（linux x86_64、重み 1/5）
   - 受入条件 — OS/CPU・ランタイム要件を確定し、配布物からNodeなしで初回起動・ホスト接続・端末入力・削除を確認する。
-  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+  - 判定 — Linux x86_64配布要件文書・標準ライブラリ製アーカイブ生成・POSIX sh導入/削除・リポジトリ外クリーン環境でのNodeなし導入/初回起動（ts5250-server + 合成TN5250接続・Enter 0xF1往復、ts5250-desktop on Xvfb :98）/削除（--state-dir保持）を結合検証し独立最終レビュー承認済み。Windows/macOS配布・実IBM iホスト・OS IME・.deb/.rpm署名は対象外。
+  - implementation — [docs/reference/linux-distribution.md](../../docs/reference/linux-distribution.md)、[scripts/package-linux.py](../../scripts/package-linux.py)
+  - integration — [scripts/linux-distribution-smoke.py](../../scripts/linux-distribution-smoke.py)、[.aidev/works/20261212-native-distribution-linux/task-results.md](../../.aidev/works/20261212-native-distribution-linux/task-results.md)
+  - review — [.aidev/works/20261212-native-distribution-linux/review.md](../../.aidev/works/20261212-native-distribution-linux/review.md)
 - `T14.install-windows` [未実装] 配布物をクリーン環境へ導入しホスト接続する（windows x86_64、重み 1/5）
   - 受入条件 — OS/CPU・ランタイム要件を確定し、配布物からNodeなしで初回起動・ホスト接続・端末入力・削除を確認する。
   - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
-- `T14.update-linux` [未実装] 配布物の更新・終了で新規データを保全する（linux x86_64、重み 1/5）
+- `T14.update-linux` [受入済み] 配布物の更新・終了で新規データを保全する（linux x86_64、重み 1/5）
   - 受入条件 — 新規製品データをインストーラーの更新・終了・再起動後に保持し、失敗時の保全を確認する。
-  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+  - 判定 — v0.1.0導入後の新規製品データ（アカウント・システム・セッション・外観・暗号化マクロ）が改ざんアーカイブ(Step 1 fail-closed)・0555導入先(Step 2 fail-closed)・0555 bin切替途中ロールバック(Step 3)でバイト単位保全され、v0.1.1正常更新・再起動後も全件保持されることを結合検証し独立最終レビュー承認済み。Windows/macOS配布・実IBM iホストは対象外。
+  - implementation — [docs/reference/linux-distribution.md](../../docs/reference/linux-distribution.md)、[scripts/package-linux.py](../../scripts/package-linux.py)
+  - integration — [scripts/linux-distribution-smoke.py](../../scripts/linux-distribution-smoke.py)、[.aidev/works/20261212-native-distribution-linux/task-results.md](../../.aidev/works/20261212-native-distribution-linux/task-results.md)
+  - review — [.aidev/works/20261212-native-distribution-linux/review.md](../../.aidev/works/20261212-native-distribution-linux/review.md)
 - `T14.update-windows` [未実装] 配布物の更新・終了で新規データを保全する（windows x86_64、重み 1/5）
   - 受入条件 — 新規製品データをインストーラーの更新・終了・再起動後に保持し、失敗時の保全を確認する。
   - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
@@ -759,6 +765,6 @@ Linux/Windowsの新規導入・更新保全と、macOSの範囲確定を5独立�
 
 ## 残り経路
 
-T5.ime-linux、T5.ime-windows、T5.clipboard-windows、T5.save-dialog-windows、T5.print-windows、T5.lifecycle-windows、T5.macos-scope、T6.idle-windows、T6.active-windows、T6.long-run-windows、T8.native-contracts、T10.association-failure-windows、T10.live-host-linux、T10.live-host-windows、T11.sql-live-linux、T11.sql-live-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ifs-live-linux、T11.ifs-live-windows、T11.dtaq-live-linux、T11.dtaq-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T11.sql-workflow-api-linux、T11.sql-workflow-api-windows、T11.sql-workflow-live-linux、T11.sql-workflow-live-windows、T11.sql-plan-api-linux、T11.sql-plan-api-windows、T11.sql-plan-live-linux、T11.sql-plan-live-windows、T11.program-business-linux、T11.program-business-windows、T13.printer-hpt-windows、T13.auto-pdf-windows、T13.auto-print-linux、T13.auto-print-windows、T13.host-ui-windows、T13.cli-tui-windows、T13.vscode、T13.hllapi、T13.customization-windows、T14.install-linux、T14.install-windows、T14.update-linux、T14.update-windows、T14.macos
+T5.ime-linux、T5.ime-windows、T5.clipboard-windows、T5.save-dialog-windows、T5.print-windows、T5.lifecycle-windows、T5.macos-scope、T6.idle-windows、T6.active-windows、T6.long-run-windows、T8.native-contracts、T10.association-failure-windows、T10.live-host-linux、T10.live-host-windows、T11.sql-live-linux、T11.sql-live-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ifs-live-linux、T11.ifs-live-windows、T11.dtaq-live-linux、T11.dtaq-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T11.sql-workflow-api-linux、T11.sql-workflow-api-windows、T11.sql-workflow-live-linux、T11.sql-workflow-live-windows、T11.sql-plan-api-linux、T11.sql-plan-api-windows、T11.sql-plan-live-linux、T11.sql-plan-live-windows、T11.program-business-linux、T11.program-business-windows、T13.printer-hpt-windows、T13.auto-pdf-windows、T13.auto-print-linux、T13.auto-print-windows、T13.host-ui-windows、T13.cli-tui-windows、T13.vscode、T13.hllapi、T13.customization-windows、T14.install-windows、T14.update-windows、T14.macos
 
 [更新規約](policy.md) / [JSON台帳](progress.json) / [固定重みの基準](progress-basis-v1.json)

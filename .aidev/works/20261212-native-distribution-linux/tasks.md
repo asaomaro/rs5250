@@ -12,7 +12,7 @@ T1（`docs/reference/linux-distribution.md` と `scripts/package-linux.py`（POS
       対象: `scripts/linux-distribution-smoke.py`
       依存: T1
       AC: AC2, AC3, AC4, AC5
-- [ ] T3: 独立最終 `review` を完了したうえで、`docs/migration/policy.md` に従い前回スナップショットを保存して `docs/migration/progress.json` の `T14.install-linux` および `T14.update-linux` を受入済みへ更新し、`migration-progress.py --write` / `--check` と `test_migration_progress.py` を通過させる。
+- [x] T3: 独立最終 `review` を完了したうえで、`docs/migration/policy.md` に従い前回スナップショットを保存して `docs/migration/progress.json` の `T14.install-linux` および `T14.update-linux` を受入済みへ更新し、`migration-progress.py --write` / `--check` と `test_migration_progress.py` を通過させる。
       対象: `docs/migration/snapshots/before-20261212-distribution-linux.json`, `docs/migration/progress.json`, `docs/migration/progress.md`
       依存: T2
       AC: AC5

@@ -16,3 +16,9 @@
   - `DISPLAY=:98 aidev smoke` → exit 0 (19/19 pass)
   - 独立 `cross` taskcheck (3件) の全指摘を修正し、`linux-distribution-smoke.py` 再実行で exit 0 確認済み。
 - 未検証範囲: Windows 配布物 (`T14.install-windows`, `T14.update-windows`)、macOS 配布範囲 (`T14.macos`)、実 IBM i ホスト、OS IME、`.deb`/`.rpm` 署名。
+
+## T3 (独立最終レビュー・進捗台帳更新)
+- 独立最終レビュー: APPROVED (`MUST 0 / SHOULD 0 / NIT 2`)
+- スナップショット保存: `docs/migration/snapshots/before-20261212-distribution-linux.json`
+- 受入追加経路: `T14.install-linux` (`1/5`), `T14.update-linux` (`1/5`)
+- 台帳検証: `python3 scripts/migration-progress.py --write && python3 scripts/migration-progress.py --check && python3 -I scripts/tests/test_migration_progress.py`

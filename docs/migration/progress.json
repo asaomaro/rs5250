@@ -5,9 +5,9 @@
     "reason": "利用経路の独立受入へ再算定。旧概算60％や親チェック8/14との実開発差を算出しない。"
   },
   "as_of": "2026-12-12",
-  "source_revision": "2ca069920bc8f34ad4ffa1030e9ee54c670ff532",
+  "source_revision": "3748f3673a75749dec5adbc3cd572fb931f5ee26",
   "basis": "docs/migration/progress-basis-v1.json",
-  "previous": "docs/migration/snapshots/before-20261212-auto-pdf-linux.json",
+  "previous": "docs/migration/snapshots/before-20261212-distribution-linux.json",
   "legacy": {
     "parent_complete": 8,
     "parent_count": 14,
@@ -2584,10 +2584,22 @@
           "environment": "linux x86_64",
           "acceptance": "OS/CPU・ランタイム要件を確定し、配布物からNodeなしで初回起動・ホスト接続・端末入力・削除を確認する。",
           "weight": "1/5",
-          "status": "remaining",
-          "remaining_kind": "unimplemented",
-          "note": "この条件の実装・結合検証・独立レビューが揃っていない。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Linux x86_64配布要件文書・標準ライブラリ製アーカイブ生成・POSIX sh導入/削除・リポジトリ外クリーン環境でのNodeなし導入/初回起動（ts5250-server + 合成TN5250接続・Enter 0xF1往復、ts5250-desktop on Xvfb :98）/削除（--state-dir保持）を結合検証し独立最終レビュー承認済み。Windows/macOS配布・実IBM iホスト・OS IME・.deb/.rpm署名は対象外。",
+          "evidence": {
+            "implementation": [
+              "docs/reference/linux-distribution.md",
+              "scripts/package-linux.py"
+            ],
+            "integration": [
+              "scripts/linux-distribution-smoke.py",
+              ".aidev/works/20261212-native-distribution-linux/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-distribution-linux/review.md"
+            ]
+          }
         },
         {
           "id": "T14.install-windows",
@@ -2608,10 +2620,22 @@
           "environment": "linux x86_64",
           "acceptance": "新規製品データをインストーラーの更新・終了・再起動後に保持し、失敗時の保全を確認する。",
           "weight": "1/5",
-          "status": "remaining",
-          "remaining_kind": "unimplemented",
-          "note": "この条件の実装・結合検証・独立レビューが揃っていない。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "v0.1.0導入後の新規製品データ（アカウント・システム・セッション・外観・暗号化マクロ）が改ざんアーカイブ(Step 1 fail-closed)・0555導入先(Step 2 fail-closed)・0555 bin切替途中ロールバック(Step 3)でバイト単位保全され、v0.1.1正常更新・再起動後も全件保持されることを結合検証し独立最終レビュー承認済み。Windows/macOS配布・実IBM iホストは対象外。",
+          "evidence": {
+            "implementation": [
+              "docs/reference/linux-distribution.md",
+              "scripts/package-linux.py"
+            ],
+            "integration": [
+              "scripts/linux-distribution-smoke.py",
+              ".aidev/works/20261212-native-distribution-linux/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-distribution-linux/review.md"
+            ]
+          }
         },
         {
           "id": "T14.update-windows",
