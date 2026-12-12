@@ -8,7 +8,7 @@ T1（`crates/desktop` の `policy::allowed_download`・`save_dialog.rs`・`main.
       対象: `crates/desktop/Cargo.toml`, `Cargo.lock`, `crates/desktop/src/policy.rs`, `crates/desktop/src/save_dialog.rs`, `crates/desktop/src/main.rs`
       依存: なし
       AC: AC1, AC2, AC3
-- [ ] T2: Linux Xvfb (`DISPLAY=:98`) 上で Node なし PATH にて実 `ts5250-desktop` と実 OS GTK3 保存ダイアログを X11/Xtst で駆動する結合試験 `scripts/save-dialog-linux-smoke.py`（取消＋既存ファイル保全＋実打鍵復帰、確定保存＋内容一致＋実打鍵復帰、`readonly.txt` 指定による書込み失敗通知＋既存ファイル保全＋実打鍵復帰）を追加・実行し、`DISPLAY=:98 aidev smoke` と独立 `cross` 点検を完了する。
+- [x] T2: Linux Xvfb (`DISPLAY=:98`) 上で Node なし PATH にて実 `ts5250-desktop` と実 OS GTK3 保存ダイアログを X11/Xtst で駆動する結合試験 `scripts/save-dialog-linux-smoke.py`（取消＋既存ファイル保全＋実打鍵復帰、確定保存＋内容一致＋実打鍵復帰、`readonly.txt` 指定による書込み失敗通知＋既存ファイル保全＋実打鍵復帰）を追加・実行し、`DISPLAY=:98 aidev smoke` と独立 `cross` 点検を完了する。
       対象: `scripts/save-dialog-linux-smoke.py`
       依存: T1
       AC: AC1, AC2, AC3, AC4
