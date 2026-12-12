@@ -12,7 +12,7 @@ T1（`crates/server/src/mcp_stdio.rs`・`application/mod.rs`・`lib.rs`・`main.
       対象: `crates/server/tests/mcp_stdio.rs`
       依存: T1
       AC: AC1, AC2, AC3, AC4, AC5, AC6
-- [ ] T3: T1〜T2 の実装・結合検証・独立点検をコミット確定したうえで、`docs/migration/policy.md` に従い前回スナップショットを保存して `docs/migration/progress.json` の `T13.mcp-stdio` のみを受入済みへ更新し、`migration-progress.py --write` / `--check` と `test_migration_progress.py` を通過させる（独立最終 `review` は `coding` 完了後に実施）。
+- [x] T3: T1〜T2 の実装・結合検証・独立点検をコミット確定したうえで、`docs/migration/policy.md` に従い前回スナップショットを保存して `docs/migration/progress.json` の `T13.mcp-stdio` のみを受入済みへ更新し、`migration-progress.py --write` / `--check` と `test_migration_progress.py` を通過させる（独立最終 `review` は `coding` 完了後に実施）。
       対象: `docs/migration/snapshots/before-20261212-mcp-stdio.json`, `docs/migration/progress.json`, `docs/migration/progress.md`
       依存: T2
       AC: AC6

@@ -5,9 +5,9 @@
     "reason": "利用経路の独立受入へ再算定。旧概算60％や親チェック8/14との実開発差を算出しない。"
   },
   "as_of": "2026-12-12",
-  "source_revision": "dbf11faa3606b4b6639b5e7aa5343971f6a1d327",
+  "source_revision": "c61dc6c21575d21cda1deedba4e208214b004c35",
   "basis": "docs/migration/progress-basis-v1.json",
-  "previous": "docs/migration/snapshots/before-20261212-mcp-http.json",
+  "previous": "docs/migration/snapshots/before-20261212-mcp-stdio.json",
   "legacy": {
     "parent_complete": 8,
     "parent_count": 14,
@@ -2396,10 +2396,24 @@
           "environment": "stdio",
           "acceptance": "製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。",
           "weight": "1/14",
-          "status": "remaining",
-          "remaining_kind": "unimplemented",
-          "note": "この条件の実装・結合検証・独立レビューが揃っていない。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "ts5250-serverへネイティブMCP stdioサブコマンド（ts5250-server mcp-stdio [--state-dir] [--host-ca-der]）を実装。HTTP非待受け・stdoutプロトコル専用・stderr診断分離・64KiB有界バイト行読取と超過復帰・逐次JSON-RPC 2.0ディスパッチ・通知無出力・既存application::mcp 13ツール委譲（5250秘匿欄マスク・全7ホストサービス・TLS未設定/未信頼CA fail-closed・機密非露出）・EOF/SIGTERM/BrokenPipe時のソケット切断およびsettings.lock解放をNodeなしサブプロセス結合試験（mcp_stdio 5本含むcrates/server 127件）とaidev smoke（19本）で検証。実IBM i実機・Windowsは未確認。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/mcp_stdio.rs",
+              "crates/server/src/main.rs",
+              "crates/server/src/lib.rs",
+              "crates/server/src/application/mod.rs"
+            ],
+            "integration": [
+              "crates/server/tests/mcp_stdio.rs",
+              ".aidev/works/20261212-native-mcp-stdio/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-mcp-stdio/review.md"
+            ]
+          }
         },
         {
           "id": "T13.mcp-http",

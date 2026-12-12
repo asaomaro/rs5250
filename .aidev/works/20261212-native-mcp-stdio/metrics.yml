@@ -14,3 +14,11 @@ events:
   - { ts: 2026-12-12T05:10:47Z, phase: coding, event: start }
   - { ts: 2026-12-12T05:14:37Z, phase: tasks, event: doccheck, metrics: { stage: start, phase: tasks, mode: same_session, size: 2981 } }
   - { ts: 2026-12-12T05:14:37Z, phase: tasks, event: doccheck, metrics: { stage: report, phase: tasks, findings: 0 } }
+  - { ts: 2026-12-12T05:21:41Z, phase: test, event: smoke, metrics: { result: pass, exit_code: 0, commands: 19 } }
+  - { ts: 2026-12-12T05:25:39Z, phase: coding, event: approved }
+  - { ts: 2026-12-12T05:25:40Z, phase: test, event: start, metrics: { marks: 0 } }
+  - { ts: 2026-12-12T05:25:40Z, phase: test, event: approved }
+  - { ts: 2026-12-12T05:25:40Z, phase: review, event: start, metrics: { marks: 0 } }
+  - { ts: 2026-12-12T05:27:33Z, phase: review, event: approved, metrics: { ac_total: 6, ac_covered: 6, tasks_no_ac: 0, tasks_ac_none: 0 } }
+  - { ts: 2026-12-12T05:27:33Z, phase: deliver, event: start }
+  - { ts: 2026-12-12T06:07:42Z, phase: deliver, event: approved }
