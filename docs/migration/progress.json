@@ -516,10 +516,22 @@
           "environment": "windows x86_64 / WebView2",
           "acceptance": "実印刷ダイアログの取消、フォーカス復帰とEOJ非送信を確認する。",
           "weight": "1/15",
-          "status": "remaining",
-          "remaining_kind": "unverified",
-          "note": "この条件の実装・結合検証・独立レビューが揃っていない。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows 11 native ts5250-desktop.exe（WebView2・Node 非依存 PATH）上で合成 TN5250 プリンターセッションの帳票 HTML プレビューから実印刷プレビュー（edge://print/）を開き、Escape で取消して印刷プレビュー消滅・#printer-print へのフォーカス復帰＋Tab による #printer-written 遷移・EOJ 非送信（host_events.empty()）・後続の明示的出力判定電文到達を 2 ラウンド連続で確認。既存 Vue UI（ui/src/components/PrinterPane.vue:307-311）の同一 contentWindow.print() 経路整合、Linux aidev smoke 19/19、独立最終レビューを通過。実物理プリンター紙出力・macOS・OS IME・実 IBM i ホストは対象外。",
+          "evidence": {
+            "implementation": [
+              "web/assets/printer.js",
+              "ui/src/components/PrinterPane.vue"
+            ],
+            "integration": [
+              "scripts/terminal-webview-smoke.py",
+              ".aidev/works/20261212-native-print-windows/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-print-windows/review.md"
+            ]
+          }
         },
         {
           "id": "T5.lifecycle-linux",
@@ -2931,5 +2943,5 @@
   ],
   "basis_sha256": "ae053aeb18dc95bee09b0373a73a484578e18510eb5d76df1d9c7f237fac6b07",
   "updated_at": "2026-12-13",
-  "previous_snapshot": "docs/migration/snapshots/before-20261212-save-dialog-windows.json"
+  "previous_snapshot": "docs/migration/snapshots/before-20261212-print-windows.json"
 }

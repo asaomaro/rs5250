@@ -654,6 +654,8 @@ class WebView2:
                              page.get('type') == 'page' and page.get('url') == origin), None)
             except OSError:
                 return None
+        self.debug_port = debug_port
+        self._connect = connect
         self.socket = connect(eventually(target))
         self.sequence = 0
         self.command('Page.bringToFront')
@@ -1334,12 +1336,33 @@ def windows_owned_windows(pid):
     return result
 
 
+def find_webview2_print_preview(debug_port):
+    try:
+        with urllib.request.urlopen(f'http://127.0.0.1:{debug_port}/json/list', timeout=1) as reply:
+            pages = json.load(reply)
+        return next(
+            (
+                page['webSocketDebuggerUrl']
+                for page in pages
+                if page.get('type') == 'page'
+                and page.get('url', '').startswith('edge://print')
+                and page.get('webSocketDebuggerUrl')
+            ),
+            None,
+        )
+    except OSError:
+        return None
+
+
 def cancel_windows_print(browser, child):
     cancelled = queue.Queue()
     existing = windows_owned_windows(child.pid)
     seen = {}
 
     def find_dialog():
+        preview_ws = find_webview2_print_preview(browser.debug_port)
+        if preview_ws:
+            return ('edge-print', preview_ws)
         current = windows_owned_windows(child.pid)
         matching = []
         for window, traits in current.items():
@@ -1348,14 +1371,45 @@ def cancel_windows_print(browser, child):
             seen[window] = traits
             if traits['print_title'] and (traits['owned_root'] or not traits['application_process']):
                 matching.append(window)
-        return matching[0] if len(matching) == 1 else None
+        return ('win32', matching[0]) if len(matching) == 1 else None
 
     def cancel_dialog():
         try:
-            window = eventually(find_dialog)
-            assert child.poll() is None and find_dialog() == window, 'the owned print window changed'
-            assert ctypes.windll.user32.PostMessageW(ctypes.c_void_p(window), 0x0010, 0, 0)
-            eventually(lambda: not ctypes.windll.user32.IsWindowVisible(ctypes.c_void_p(window)))
+            kind, handle = eventually(find_dialog)
+            assert child.poll() is None, 'desktop exited while print dialog was open'
+            if kind == 'edge-print':
+                time.sleep(0.3)
+                preview = browser._connect(handle)
+                try:
+                    preview.send(json.dumps({
+                        'id': 1,
+                        'method': 'Input.dispatchKeyEvent',
+                        'params': {
+                            'type': 'rawKeyDown',
+                            'key': 'Escape',
+                            'code': 'Escape',
+                            'windowsVirtualKeyCode': 27,
+                            'nativeVirtualKeyCode': 27,
+                        },
+                    }))
+                    preview.send(json.dumps({
+                        'id': 2,
+                        'method': 'Input.dispatchKeyEvent',
+                        'params': {
+                            'type': 'keyUp',
+                            'key': 'Escape',
+                            'code': 'Escape',
+                            'windowsVirtualKeyCode': 27,
+                            'nativeVirtualKeyCode': 27,
+                        },
+                    }))
+                finally:
+                    preview.close()
+                eventually(lambda: find_webview2_print_preview(browser.debug_port) is None)
+            else:
+                assert find_dialog() == ('win32', handle), 'the owned print window changed'
+                assert ctypes.windll.user32.PostMessageW(ctypes.c_void_p(handle), 0x0010, 0, 0)
+                eventually(lambda: not ctypes.windll.user32.IsWindowVisible(ctypes.c_void_p(handle)))
             cancelled.put('closed')
         except Exception as error:
             print(json.dumps({'fixture_print_windows': list(seen.values())}), flush=True)
@@ -1416,6 +1470,8 @@ def verify_printer_artifacts(browser, child, host_events, desktop_events, window
     if windows:
         cancel_windows_print(browser, child)
         eventually(lambda: browser.evaluate("document.activeElement.id === 'printer-print'"))
+        browser.key('Tab', 'Tab', 9)
+        eventually(lambda: browser.evaluate("document.activeElement.id === 'printer-written'"))
     else:
         browser.key('Tab')
         printer_ui(child, desktop_events, lambda item: item['focused'] == 'printer-print')

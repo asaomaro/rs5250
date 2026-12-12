@@ -2,14 +2,14 @@
 
 基準版 rs5250-acceptance-v1、集計日 2026-12-12、製品証拠の基準commit `8337cf5d064542e76df791a89fb54f9307b18a73`。
 
-**受入達成度 88.2％**（受入重み 10373/840／14）。
+**受入達成度 88.7％**（受入重み 10429/840／14）。
 補助の完全受入率 57.1％（全経路受入済み 8／14分類）。
 
 固定された受入範囲の達成度を示す。工数、納期、タスク・work・テスト・commit件数は計算に使用しない。
 旧概算60％、旧親チェック8／14とは基準が異なり比較不能。初版の再算定による数字の差は開発増分へ加算しない。
 
-同一基準の前回差 1243/840／14（+10.6ポイント）。
-新たな受入経路 T10.association-failure-windows、T11.sql-plan-api-linux、T11.sql-plan-api-windows、T11.sql-workflow-api-linux、T11.sql-workflow-api-windows、T13.auto-pdf-windows、T13.auto-print-windows、T13.cli-tui-windows、T13.customization-windows、T13.host-ui-windows、T13.printer-hpt-windows、T14.install-windows、T14.update-windows、T5.clipboard-windows、T5.lifecycle-windows、T5.save-dialog-windows、T6.active-windows、T6.idle-windows、T6.long-run-windows。
+同一基準の前回差 433/280／14（+11.0ポイント）。
+新たな受入経路 T10.association-failure-windows、T11.sql-plan-api-linux、T11.sql-plan-api-windows、T11.sql-workflow-api-linux、T11.sql-workflow-api-windows、T13.auto-pdf-windows、T13.auto-print-windows、T13.cli-tui-windows、T13.customization-windows、T13.host-ui-windows、T13.printer-hpt-windows、T14.install-windows、T14.update-windows、T5.clipboard-windows、T5.lifecycle-windows、T5.print-windows、T5.save-dialog-windows、T6.active-windows、T6.idle-windows、T6.long-run-windows。
 受入の取り消し なし。
 
 前回の公表JSONを保存して比較する。初版の比較元は同じ初回スナップショットであり、差は0となる。
@@ -20,7 +20,7 @@
 | T2 | GUI非依存のsidecar所有ライブラリと寿命bootstrapを実装・単体検証する | 1 | 済 |
 | T3 | 比較CLIと実起動smoke・プロセス異常系試験を実装する | 1 | 済 |
 | T4 | Tauri候補の外枠を追加し、同一originの既存Vueをnative engineで表示する | 1 | 済 |
-| T5 | OS別の端末操作・印刷・保存とGUI寿命を検証する | 11/15 | 残あり |
+| T5 | OS別の端末操作・印刷・保存とGUI寿命を検証する | 4/5 | 残あり |
 | T6 | 全プロセスの反復計測と長時間運転を行い、採用済みTauriの実運用条件を記録する | 1 | 済 |
 | T7 | 新規設定・秘密・永続状態の保存と失敗原子性を設計・実装・検証する | 1 | 済 |
 | T8 | wireとTS公開APIの互換範囲を整理し、合成fixtureと契約を言語から独立させる | 1/2 | 残あり |
@@ -177,9 +177,12 @@
   - implementation — [web/assets/printer.js](../../web/assets/printer.js)
   - integration — [.aidev/works/20261120-native-printer-application/verification/native-printing.json](../../.aidev/works/20261120-native-printer-application/verification/native-printing.json)
   - review — [.aidev/works/20261120-native-printer-application/review.md](../../.aidev/works/20261120-native-printer-application/review.md)
-- `T5.print-windows` [未検証] 帳票のOS印刷を取消して入力へ戻る（windows x86_64 / WebView2、重み 1/15）
+- `T5.print-windows` [受入済み] 帳票のOS印刷を取消して入力へ戻る（windows x86_64 / WebView2、重み 1/15）
   - 受入条件 — 実印刷ダイアログの取消、フォーカス復帰とEOJ非送信を確認する。
-  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+  - 判定 — Windows 11 native ts5250-desktop.exe（WebView2・Node 非依存 PATH）上で合成 TN5250 プリンターセッションの帳票 HTML プレビューから実印刷プレビュー（edge://print/）を開き、Escape で取消して印刷プレビュー消滅・#printer-print へのフォーカス復帰＋Tab による #printer-written 遷移・EOJ 非送信（host_events.empty()）・後続の明示的出力判定電文到達を 2 ラウンド連続で確認。既存 Vue UI（ui/src/components/PrinterPane.vue:307-311）の同一 contentWindow.print() 経路整合、Linux aidev smoke 19/19、独立最終レビューを通過。実物理プリンター紙出力・macOS・OS IME・実 IBM i ホストは対象外。
+  - implementation — [web/assets/printer.js](../../web/assets/printer.js)、[ui/src/components/PrinterPane.vue](../../ui/src/components/PrinterPane.vue)
+  - integration — [scripts/terminal-webview-smoke.py](../../scripts/terminal-webview-smoke.py)、[.aidev/works/20261212-native-print-windows/test-result.md](../../.aidev/works/20261212-native-print-windows/test-result.md)
+  - review — [.aidev/works/20261212-native-print-windows/review.md](../../.aidev/works/20261212-native-print-windows/review.md)
 - `T5.lifecycle-linux` [受入済み] 通常終了・二重起動・クラッシュ後の利用を確認する（linux x86_64、重み 1/15）
   - 受入条件 — 実端末接続中の通常終了、二重起動、サーバー異常、デスクトップクラッシュと新規保存の保全をOS上で一連に確認する。
   - 判定 — Linux WebKitGTK実デスクトップと同一--state-dir上で、実5250接続中のSIGTERM通常終了（待受け閉鎖・TCP EOF）、二重起動のsettings.lock排他と1台目継続、クラッシュ直前新規保存＋SIGKILL後の再起動復元と新規5250 AID、サーバー異常起動（early-exit/missing-assets）を2ラウンド連続確認。Windows・実機は未確認。
@@ -825,6 +828,6 @@ Linux/Windowsの新規導入・更新保全と、macOSの範囲確定を5独立�
 
 ## 残り経路
 
-T5.ime-linux、T5.ime-windows、T5.print-windows、T5.macos-scope、T8.native-contracts、T10.live-host-linux、T10.live-host-windows、T11.sql-live-linux、T11.sql-live-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ifs-live-linux、T11.ifs-live-windows、T11.dtaq-live-linux、T11.dtaq-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T11.sql-workflow-live-linux、T11.sql-workflow-live-windows、T11.sql-plan-live-linux、T11.sql-plan-live-windows、T11.program-business-linux、T11.program-business-windows、T13.vscode、T13.hllapi、T14.macos
+T5.ime-linux、T5.ime-windows、T5.macos-scope、T8.native-contracts、T10.live-host-linux、T10.live-host-windows、T11.sql-live-linux、T11.sql-live-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ifs-live-linux、T11.ifs-live-windows、T11.dtaq-live-linux、T11.dtaq-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T11.sql-workflow-live-linux、T11.sql-workflow-live-windows、T11.sql-plan-live-linux、T11.sql-plan-live-windows、T11.program-business-linux、T11.program-business-windows、T13.vscode、T13.hllapi、T14.macos
 
 [更新規約](policy.md) / [JSON台帳](progress.json) / [固定重みの基準](progress-basis-v1.json)
