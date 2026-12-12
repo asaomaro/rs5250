@@ -16,3 +16,9 @@
   - `DISPLAY=:98 aidev smoke`: `smoke: pass (exit 0, 19 本)`
   - 独立 `cross` 点検（`eb0a84e9-1457-4959-b12e-7e42082f4b0c`）: `VERDICT: PASS` (`MUST: 0 / SHOULD: 1 / NIT: 1`)、NIT（Test 2 の `last_decision.decision == "written"` 検証）も反映・再テスト済み
 - **進捗台帳への影響**: 独立最終 `review` 後に T3 で更新する。
+
+## T3: 独立最終レビュー完了・移行進捗台帳の更新 (`T13.auto-pdf-linux`)
+- **変更ファイル**: `docs/migration/snapshots/before-20261212-auto-pdf-linux.json`, `docs/migration/progress.json`, `docs/migration/progress.md`, `.aidev/works/20261212-native-auto-pdf-linux/{test-result.md,review.md,tasks.md,task-results.md}`
+- **検証**:
+  - 独立最終レビュー（`3cc424e9-89d0-4585-9941-8b931eab944a`）: `VERDICT: APPROVED` (`MUST: 0 / SHOULD: 0 / NIT: 1`)
+  - `python3 scripts/migration-progress.py --write && python3 scripts/migration-progress.py --check && python3 -I scripts/tests/test_migration_progress.py`: pass (`T13.auto-pdf-linux` 受入済みへ更新)

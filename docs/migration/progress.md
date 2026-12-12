@@ -1,15 +1,15 @@
 # rs5250の利用経路別受入進捗
 
-基準版 rs5250-acceptance-v1、集計日 2026-12-12、製品証拠の基準commit `26aaa51ac9a96cb010440c9c491bb18e48fc2f01`。
+基準版 rs5250-acceptance-v1、集計日 2026-12-12、製品証拠の基準commit `2ca069920bc8f34ad4ffa1030e9ee54c670ff532`。
 
-**受入達成度 74.3％**（受入重み 4367/420／14）。
+**受入達成度 74.5％**（受入重み 313/30／14）。
 補助の完全受入率 50.0％（全経路受入済み 7／14分類）。
 
 固定された受入範囲の達成度を示す。工数、納期、タスク・work・テスト・commit件数は計算に使用しない。
 旧概算60％、旧親チェック8／14とは基準が異なり比較不能。初版の再算定による数字の差は開発増分へ加算しない。
 
-同一基準の前回差 1/15／14（+0.5ポイント）。
-新たな受入経路 T5.save-dialog-linux。
+同一基準の前回差 1/28／14（+0.3ポイント）。
+新たな受入経路 T13.auto-pdf-linux。
 受入の取り消し なし。
 
 前回の公表JSONを保存して比較する。初版の比較元は同じ初回スナップショットであり、差は0となる。
@@ -28,7 +28,7 @@
 | T10 | ACS原典と実機測定に基づきTN5250全領域を追加設計・実装・検証する | 3/4 | 残あり |
 | T11 | hostserverの各サービスを追加設計し、Rustで契約・認可・実機互換を検証する | 21/40 | 残あり |
 | T12 | TN3270・VTをそれぞれ追加設計し、Rustで既存契約を検証する | 1 | 済 |
-| T13 | GUI非依存のRustサーバーと全提供形態をnative APIで接続し、認可・秘密・MCP等を検証する | 33/56 | 残あり |
+| T13 | GUI非依存のRustサーバーと全提供形態をnative APIで接続し、認可・秘密・MCP等を検証する | 5/8 | 残あり |
 | T14 | OS/CPU別配布・ランタイム・新規インストール・新製品データ保全を検証し、配布の受け入れ結果を記録する | 0 | 残あり |
 
 ## 経路と証拠
@@ -670,9 +670,12 @@ TN5250を表示・拡張・診断・プリンター・関連失敗・実機の6�
   - implementation — [crates/server/src/printer/association.rs](../../crates/server/src/printer/association.rs)
   - integration — [.aidev/works/20261120-native-printer-association/test-result.md](../../.aidev/works/20261120-native-printer-association/test-result.md)
   - review — [.aidev/works/20261120-native-printer-association/review.md](../../.aidev/works/20261120-native-printer-association/review.md)
-- `T13.auto-pdf-linux` [未実装] 帳票を信頼済み保存先へ自動PDF出力する（linux x86_64、重み 1/28）
+- `T13.auto-pdf-linux` [受入済み] 帳票を信頼済み保存先へ自動PDF出力する（linux x86_64、重み 1/28）
   - 受入条件 — 製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。
-  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+  - 判定 — 共有スコープ PrinterPolicy（管理者/ローカル限定、一般ユーザー 403）の auto_pdf_directory に対し、純 Rust PDF 1.4 生成・canonicalize 非 symlink 検証・create_new+hard_link 非上書き原子的公開・Confirm EOJ 自動確定/取消を実装。合成 TN5250 プリンター対向結合試験（権限/個人スコープ分離/連番非上書き/読取専用・symlink・不在 fail-closed/HostTransformed 非適用/実パス非露出）と独立最終レビューを確認。Windows・自動印刷・CJK 埋め込みフォント・実機は未検証。
+  - implementation — [crates/server/src/printer/pdf.rs](../../crates/server/src/printer/pdf.rs)、[crates/server/src/printer/report.rs](../../crates/server/src/printer/report.rs)、[crates/server/src/printer/decision.rs](../../crates/server/src/printer/decision.rs)、[crates/server/src/printer/mod.rs](../../crates/server/src/printer/mod.rs)、[crates/server/src/application/settings.rs](../../crates/server/src/application/settings.rs)
+  - integration — [crates/server/tests/auto_pdf.rs](../../crates/server/tests/auto_pdf.rs)、[.aidev/works/20261212-native-auto-pdf-linux/test-result.md](../../.aidev/works/20261212-native-auto-pdf-linux/test-result.md)
+  - review — [.aidev/works/20261212-native-auto-pdf-linux/review.md](../../.aidev/works/20261212-native-auto-pdf-linux/review.md)
 - `T13.auto-pdf-windows` [未実装] 帳票を信頼済み保存先へ自動PDF出力する（windows x86_64、重み 1/28）
   - 受入条件 — 製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。
   - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
@@ -756,6 +759,6 @@ Linux/Windowsの新規導入・更新保全と、macOSの範囲確定を5独立�
 
 ## 残り経路
 
-T5.ime-linux、T5.ime-windows、T5.clipboard-windows、T5.save-dialog-windows、T5.print-windows、T5.lifecycle-windows、T5.macos-scope、T6.idle-windows、T6.active-windows、T6.long-run-windows、T8.native-contracts、T10.association-failure-windows、T10.live-host-linux、T10.live-host-windows、T11.sql-live-linux、T11.sql-live-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ifs-live-linux、T11.ifs-live-windows、T11.dtaq-live-linux、T11.dtaq-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T11.sql-workflow-api-linux、T11.sql-workflow-api-windows、T11.sql-workflow-live-linux、T11.sql-workflow-live-windows、T11.sql-plan-api-linux、T11.sql-plan-api-windows、T11.sql-plan-live-linux、T11.sql-plan-live-windows、T11.program-business-linux、T11.program-business-windows、T13.printer-hpt-windows、T13.auto-pdf-linux、T13.auto-pdf-windows、T13.auto-print-linux、T13.auto-print-windows、T13.host-ui-windows、T13.cli-tui-windows、T13.vscode、T13.hllapi、T13.customization-windows、T14.install-linux、T14.install-windows、T14.update-linux、T14.update-windows、T14.macos
+T5.ime-linux、T5.ime-windows、T5.clipboard-windows、T5.save-dialog-windows、T5.print-windows、T5.lifecycle-windows、T5.macos-scope、T6.idle-windows、T6.active-windows、T6.long-run-windows、T8.native-contracts、T10.association-failure-windows、T10.live-host-linux、T10.live-host-windows、T11.sql-live-linux、T11.sql-live-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ifs-live-linux、T11.ifs-live-windows、T11.dtaq-live-linux、T11.dtaq-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T11.sql-workflow-api-linux、T11.sql-workflow-api-windows、T11.sql-workflow-live-linux、T11.sql-workflow-live-windows、T11.sql-plan-api-linux、T11.sql-plan-api-windows、T11.sql-plan-live-linux、T11.sql-plan-live-windows、T11.program-business-linux、T11.program-business-windows、T13.printer-hpt-windows、T13.auto-pdf-windows、T13.auto-print-linux、T13.auto-print-windows、T13.host-ui-windows、T13.cli-tui-windows、T13.vscode、T13.hllapi、T13.customization-windows、T14.install-linux、T14.install-windows、T14.update-linux、T14.update-windows、T14.macos
 
 [更新規約](policy.md) / [JSON台帳](progress.json) / [固定重みの基準](progress-basis-v1.json)

@@ -5,9 +5,9 @@
     "reason": "利用経路の独立受入へ再算定。旧概算60％や親チェック8/14との実開発差を算出しない。"
   },
   "as_of": "2026-12-12",
-  "source_revision": "26aaa51ac9a96cb010440c9c491bb18e48fc2f01",
+  "source_revision": "2ca069920bc8f34ad4ffa1030e9ee54c670ff532",
   "basis": "docs/migration/progress-basis-v1.json",
-  "previous": "docs/migration/snapshots/before-20261212-save-dialog-linux.json",
+  "previous": "docs/migration/snapshots/before-20261212-auto-pdf-linux.json",
   "legacy": {
     "parent_complete": 8,
     "parent_count": 14,
@@ -2286,10 +2286,25 @@
           "environment": "linux x86_64",
           "acceptance": "製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。",
           "weight": "1/28",
-          "status": "remaining",
-          "remaining_kind": "unimplemented",
-          "note": "この条件の実装・結合検証・独立レビューが揃っていない。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "共有スコープ PrinterPolicy（管理者/ローカル限定、一般ユーザー 403）の auto_pdf_directory に対し、純 Rust PDF 1.4 生成・canonicalize 非 symlink 検証・create_new+hard_link 非上書き原子的公開・Confirm EOJ 自動確定/取消を実装。合成 TN5250 プリンター対向結合試験（権限/個人スコープ分離/連番非上書き/読取専用・symlink・不在 fail-closed/HostTransformed 非適用/実パス非露出）と独立最終レビューを確認。Windows・自動印刷・CJK 埋め込みフォント・実機は未検証。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/printer/pdf.rs",
+              "crates/server/src/printer/report.rs",
+              "crates/server/src/printer/decision.rs",
+              "crates/server/src/printer/mod.rs",
+              "crates/server/src/application/settings.rs"
+            ],
+            "integration": [
+              "crates/server/tests/auto_pdf.rs",
+              ".aidev/works/20261212-native-auto-pdf-linux/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-auto-pdf-linux/review.md"
+            ]
+          }
         },
         {
           "id": "T13.auto-pdf-windows",
