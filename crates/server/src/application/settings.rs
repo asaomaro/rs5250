@@ -222,6 +222,15 @@ impl SettingsApi {
             .store
             .configuration_revision(selected.actor, selected.scope)
             .map_err(|_| Readiness::Unusable)?;
+        let auto_pdf_directory = if matches!(selected.scope, Scope::Shared) {
+            selected
+                .store
+                .shared_printer_policy(selected.actor, &session.id)
+                .map_err(|_| Readiness::Unusable)?
+                .and_then(|policy| policy.auto_pdf_directory.clone())
+        } else {
+            None
+        };
         Ok(printer::Prepared {
             label: session.label.clone(),
             target: printer::Target {
@@ -230,6 +239,7 @@ impl SettingsApi {
                 session: session.id.clone(),
             },
             plan,
+            auto_pdf_directory,
         })
     }
 

@@ -125,6 +125,35 @@ impl Entry {
             actor,
             response,
         } = request;
+        let receipt = self
+            .submit_decision(authority, session, job, choice, token, actor)
+            .await;
+        let _ = response.send(receipt);
+    }
+
+    pub(super) async fn auto_decide(
+        self: &Arc<Self>,
+        authority: &Authority,
+        session: &mut PrinterSession,
+        job: u64,
+        token: PrinterOutputToken,
+        choice: Choice,
+    ) {
+        let actor = self.creator.clone();
+        let _ = self
+            .submit_decision(authority, session, job, choice, token, actor)
+            .await;
+    }
+
+    async fn submit_decision(
+        self: &Arc<Self>,
+        authority: &Authority,
+        session: &mut PrinterSession,
+        job: u64,
+        choice: Choice,
+        token: PrinterOutputToken,
+        actor: Principal,
+    ) -> Receipt {
         let entry = self.clone();
         let authority = authority.clone();
         let queued = session.submit_guarded(token, choice.into(), move || {
@@ -163,7 +192,7 @@ impl Entry {
         if let Ok(mut state) = self.state.lock() {
             state.finish_decision(receipt);
         }
-        let _ = response.send(receipt);
+        receipt
     }
 }
 
