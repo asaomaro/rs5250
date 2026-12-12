@@ -8,7 +8,7 @@ T1（MCP JSON-RPC 2.0 プロトコル層・`POST /api/mcp`・既存 `settings`/`
       対象: `crates/server/src/application/mcp/protocol.rs`, `crates/server/src/application/mcp/mod.rs`, `crates/server/src/application/mod.rs`, `crates/server/src/application/access.rs`, `crates/server/src/application/settings.rs`, `crates/server/src/application/terminals.rs`, `crates/server/src/application/host/mod.rs`
       依存: なし
       AC: AC1, AC2, AC3, AC4, AC5
-- [ ] T2: ループバック結合試験 `crates/server/tests/mcp_http.rs` を追加し、認可/Bearer/Cookie/Origin/`Content-Type`/メソッド/サイズ拒否（400/401/403/405/413）、JSON-RPC エラー（-32700/-32600/-32601/-32602・バッチ・`id: null`）、MCP ライフサイクル、5250 端末一連操作（秘匿欄マスク含む）、ホストサービス7ツール、スコープ/ロール隔離、TLS 未設定409、Bearer トークン取消およびサーバー終了時の即時取消、機密非露出を検証し、`cargo test -p ts5250-server --offline --locked`・`aidev smoke`（X11/Xvfb `DISPLAY`）・独立 `cross` 点検を完了する。
+- [x] T2: ループバック結合試験 `crates/server/tests/mcp_http.rs` を追加し、認可/Bearer/Cookie/Origin/`Content-Type`/メソッド/サイズ拒否（400/401/403/405/413）、JSON-RPC エラー（-32700/-32600/-32601/-32602・バッチ・`id: null`）、MCP ライフサイクル、5250 端末一連操作（秘匿欄マスク含む）、ホストサービス7ツール、スコープ/ロール隔離、TLS 未設定409、Bearer トークン取消およびサーバー終了時の即時取消、機密非露出を検証し、`cargo test -p ts5250-server --offline --locked`・`aidev smoke`（X11/Xvfb `DISPLAY`）・独立 `cross` 点検を完了する。
       対象: `crates/server/tests/mcp_http.rs`
       依存: T1
       AC: AC1, AC2, AC3, AC4, AC5, AC6
