@@ -340,7 +340,7 @@ export class NativeHostApi {
         credentials: "same-origin",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
-        signal
+        ...(signal ? { signal } : {})
       });
     } catch (error) {
       if (signal?.aborted || isHostApiCancelled(error)) {

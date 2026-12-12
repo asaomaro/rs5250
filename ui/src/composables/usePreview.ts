@@ -9,6 +9,8 @@
 import { ref, onBeforeUnmount } from "vue";
 import type { LineEnding } from "@ts5250/ebcdic/catalog";
 import { download, readFile, IfsRequestError, type IfsSource } from "../ifsApi.js";
+import { isHostApiCancelled } from "../native/host-api.js";
+import { hostCredentialsStore } from "../stores/hostCredentials.js";
 
 export type PreviewKind = "text" | "pdf" | "image" | "binary";
 
@@ -119,6 +121,7 @@ export function usePreview(
    * ここでは「応答は待つが、使わない」に徹する。
    */
   let latest = 0;
+  let activeController: AbortController | undefined;
 
   /** 表示中の blob URL を解放する。表示を差し替える前と、破棄時に呼ぶ */
   function revoke(): void {
@@ -126,6 +129,8 @@ export function usePreview(
   }
 
   function clear(): void {
+    activeController?.abort();
+    activeController = undefined;
     revoke();
     state.value = undefined;
     error.value = "";
@@ -192,9 +197,13 @@ export function usePreview(
 
     loading.value = true;
     error.value = "";
+    const controller = new AbortController();
+    activeController?.abort();
+    activeController = controller;
+    hostCredentialsStore.trackAbort(controller);
     try {
       if (kind === "text") {
-        const result = await readFile(source(), path, "utf8", ccsid);
+        const result = await readFile(source(), path, "utf8", ccsid, controller.signal);
         if (isStale()) return;
         revoke();
         state.value = {
@@ -233,21 +242,24 @@ export function usePreview(
         undecodable: false
       };
     } catch (e) {
-      // 古い要求の失敗で、新しい要求の表示を消さない
-      if (isStale()) return;
+      // 古い要求の失敗・キャンセルで、新しい要求の表示を消さない
+      if (isStale() || isHostApiCancelled(e)) return;
       error.value =
         e instanceof IfsRequestError ? e.message : e instanceof Error ? e.message : String(e);
       revoke();
       state.value = undefined;
     } finally {
-      // **ここも門番が要る。** 守らないと、新しい要求の実行中に古い応答が
-      // ローディング表示を消す（読み込み中なのに何も起きていないように見える）
+      hostCredentialsStore.untrackAbort(controller);
+      if (activeController === controller) activeController = undefined;
       if (!isStale()) loading.value = false;
     }
   }
 
-  // ペインを閉じたら解放する（開いたまま残すと、タブを消すたびに漏れる）
-  onBeforeUnmount(revoke);
+  onBeforeUnmount(() => {
+    activeController?.abort();
+    activeController = undefined;
+    revoke();
+  });
 
-  return { state, loading, error, show, reload, clear };
+  return { state, loading, error, show, reload, clear, cancel: () => activeController?.abort() };
 }

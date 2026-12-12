@@ -8,7 +8,7 @@ T1（`ui/src/native/host-api.ts`・`ui/src/stores/hostCredentials.ts`・`ui/src/
       対象: `ui/src/native/host-api.ts`, `ui/src/stores/hostCredentials.ts`, `ui/src/components/HostCredentialBar.vue`, `ui/test/native-host-api.test.ts`
       依存: なし
       AC: AC2, AC3, AC4
-- [ ] T2: 既存 Vue コンポーネント（`LauncherPane.vue`, `HostListPane.vue`, `SqlPane.vue`, `sqlColumns.ts`, `IfsPane.vue`, `ifsApi.ts`, `useIfsTree.ts`, `usePreview.ts`, `SpoolPane.vue`, `CommandPane.vue`）を `native/host-api.ts` と `HostCredentialBar.vue` へ最小結線し、未結線サブ操作および暗黙の旧 URL 自動通信をすべて抑止したうえで、`ui/provenance.json` と `ui/README.md` を更新し、`PATH=/no-node-runtime bun ui/build.ts`（公式 `vue-tsc` + Vite）と全 Bun 試験を通過させる。
+- [x] T2: 既存 Vue コンポーネント（`LauncherPane.vue`, `HostListPane.vue`, `SqlPane.vue`, `sqlColumns.ts`, `IfsPane.vue`, `ifsApi.ts`, `useIfsTree.ts`, `usePreview.ts`, `SpoolPane.vue`, `CommandPane.vue`）を `native/host-api.ts` と `HostCredentialBar.vue` へ最小結線し、未結線サブ操作および暗黙の旧 URL 自動通信をすべて抑止したうえで、`ui/provenance.json` と `ui/README.md` を更新し、`PATH=/no-node-runtime bun ui/build.ts`（公式 `vue-tsc` + Vite）と全 Bun 試験を通過させる。
       対象: `ui/src/components/LauncherPane.vue`, `ui/src/components/HostListPane.vue`, `ui/src/components/SqlPane.vue`, `ui/src/sqlColumns.ts`, `ui/src/components/IfsPane.vue`, `ui/src/ifsApi.ts`, `ui/src/composables/useIfsTree.ts`, `ui/src/composables/usePreview.ts`, `ui/src/components/SpoolPane.vue`, `ui/src/components/CommandPane.vue`, `ui/provenance.json`, `ui/README.md`
       依存: T1
       AC: AC1, AC2, AC3, AC4, AC5

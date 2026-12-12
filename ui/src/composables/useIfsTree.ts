@@ -9,8 +9,10 @@
  * - `canContinue` を見ずに `nextRestartId` を渡し続けると無限ループする
  *   （`/QSYS.LIB` は全エントリの Restart ID が 0 で返る）
  */
-import { ref } from "vue";
+import { ref, onBeforeUnmount } from "vue";
 import { listFiles, IfsRequestError, type IfsEntry, type IfsSource } from "../ifsApi.js";
+import { isHostApiCancelled } from "../native/host-api.js";
+import { hostCredentialsStore } from "../stores/hostCredentials.js";
 
 /** 1 回の要求で取る件数。巨大ディレクトリ対策（`/QSYS.LIB` は直下 21,192 件） */
 const PAGE_SIZE = 1000;
@@ -68,23 +70,35 @@ export function useIfsTree(source: () => IfsSource) {
    * **空のページでも続きがあれば `partial` のままにする**——ここで `loaded` にすると、
    * `.` と `..` だけで枠を使い切ったディレクトリが空に見える。
    */
+  let activeController: AbortController | undefined;
+
+  function cancel(): void {
+    activeController?.abort();
+    activeController = undefined;
+  }
+
+  onBeforeUnmount(cancel);
+
   async function loadPage(path: string, restartId?: number): Promise<void> {
+    cancel();
+    const controller = new AbortController();
+    activeController = controller;
+    hostCredentialsStore.trackAbort(controller);
     update(path, { state: "loading" });
     try {
       const page = await listFiles(source(), path, {
         maxCount: PAGE_SIZE,
-        ...(restartId !== undefined ? { restartId } : {})
+        ...(restartId !== undefined ? { restartId } : {}),
+        signal: controller.signal
       });
       const before = restartId === undefined ? [] : nodeAt(path).entries;
       const entries = [...before, ...page.entries];
 
       if (!page.hasMore) {
-        // 成功したら前の失敗を消す。残すと、後から `error` を読む実装を足した瞬間に古い文言が出る
         update(path, { state: "loaded", entries, blocked: false, error: undefined });
         return;
       }
       if (!page.canContinue || page.nextRestartId === undefined) {
-        // まだあるが辿れない。**空でも「終わった」ことにしない**
         update(path, { state: "partial", entries, blocked: true, error: undefined });
         return;
       }
@@ -96,9 +110,16 @@ export function useIfsTree(source: () => IfsSource) {
         nextRestartId: page.nextRestartId
       });
     } catch (e) {
+      if (isHostApiCancelled(e)) {
+        update(path, { state: "unloaded", error: undefined });
+        return;
+      }
       const message =
         e instanceof IfsRequestError ? e.message : e instanceof Error ? e.message : String(e);
       update(path, { state: "error", error: message });
+    } finally {
+      hostCredentialsStore.untrackAbort(controller);
+      if (activeController === controller) activeController = undefined;
     }
   }
 
@@ -156,5 +177,5 @@ export function useIfsTree(source: () => IfsSource) {
     expanded.value = new Set();
   }
 
-  return { nodes, expanded, nodeAt, load, loadMore, loadAll, toggle, refresh, reset };
+  return { nodes, expanded, nodeAt, load, loadMore, loadAll, toggle, refresh, reset, cancel };
 }

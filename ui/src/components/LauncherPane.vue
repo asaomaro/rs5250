@@ -103,7 +103,30 @@ function tabIdFor(id: string, scoped: boolean): string {
  * **実行済みの結果が別システムのものに化ける**ということ。いまは (機能, システム) の
  * 組ごとに別のタブなので、付け替える必要そのものが無い。
  */
-function openFeature(_id: string, _scoped = true): void {
+const NATIVE_HOST_FEATURES = new Set([
+  "list:jobs",
+  "list:objects",
+  "list:users",
+  "sql:query",
+  "ifs:files",
+  "spool:files",
+  "cmd:prompt"
+]);
+
+function openFeature(id: string, scoped = true): void {
+  if (scoped && NATIVE_HOST_FEATURES.has(id) && systemsStore.menuSystem) {
+    const tab = tabIdFor(id, true);
+    const existing = workspaceStore.groupOf(tab);
+    if (existing) {
+      workspaceStore.setActiveTab(existing.id, tab);
+      workspaceStore.focus(existing.id);
+    } else {
+      workspaceStore.addSession(tab, systemsStore.menuSystem);
+    }
+    workspaceStore.showLauncher = false;
+    openConfigured.error.value = "";
+    return;
+  }
   // Unwired host-service / admin panes remain in source without falling back to legacy APIs.
   openConfigured.error.value = MSG_NATIVE_UNAVAILABLE;
 }

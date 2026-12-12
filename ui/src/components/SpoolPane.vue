@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from "vue";
+import { ref, computed, onMounted, onUnmounted } from "vue";
 import ReportText from "./ReportText.vue";
 import { systemsStore } from "../stores/systems.js";
-import { MSG_SYSTEM_GONE } from "../composables/opMessages.js";
+import { hostCredentialsStore } from "../stores/hostCredentials.js";
+import { MSG_NATIVE_UNAVAILABLE, MSG_SYSTEM_GONE } from "../composables/opMessages.js";
+import { decodeSpoolPages, isHostApiCancelled, nativeHostApi } from "../native/host-api.js";
+import HostCredentialBar from "./HostCredentialBar.vue";
 import LoadingBar from "./LoadingBar.vue";
 import PaneSplitter from "./PaneSplitter.vue";
 import { usePaneSplit } from "../composables/usePaneSplit.js";
@@ -46,6 +49,7 @@ interface SpoolRow {
   jobName: string;
   jobUser: string;
   jobNumber: string;
+  systemName: string;
   fileName: string;
   fileNumber: number;
   outputQueue: string;
@@ -89,6 +93,19 @@ const contentError = ref("");
  */
 let listSeq = 0;
 let contentSeq = 0;
+let listController: AbortController | undefined;
+let contentController: AbortController | undefined;
+
+function cancelAll(): void {
+  listController?.abort();
+  listController = undefined;
+  contentController?.abort();
+  contentController = undefined;
+}
+
+onUnmounted(() => {
+  cancelAll();
+});
 
 // 絞り込み（SpoolListFilter の 6 項目に 1:1 で対応）
 const fUser = ref("");
@@ -122,67 +139,80 @@ const COLUMNS = [
   "ユーザーデータ"
 ] as const;
 
-/**
- * 取得元。**選択中システムをそのまま使う**——HostListPane と同じ考え方で、
- * 接続元をこのペインで選び直す必要はない。
- */
-function sourceBody(): Record<string, string> {
-  return props.system ? { system: props.system } : {};
-}
-
-/** 空欄は送らない。core 側が未指定の項目に *ALL を補うため、空文字を渡すと絞り込んでしまう */
-function filterBody(): Record<string, string> {
-  const f: Record<string, string> = {};
-  if (fUser.value) f["user"] = fUser.value;
-  if (fOutq.value) f["outputQueue"] = fOutq.value;
-  if (fOutqLib.value) f["outputQueueLibrary"] = fOutqLib.value;
-  if (fStatus.value) f["status"] = fStatus.value;
-  if (fFormType.value) f["formType"] = fFormType.value;
-  if (fUserData.value) f["userData"] = fUserData.value;
-  return f;
-}
-
 async function load(): Promise<void> {
-  // **「システムを選んでください」ではない**（`20260802-tabs-own-system`）。
-  // タブは 1 つのシステムへの窓なので、ここが空なのは**設定から消えた**ときだけ。
-  // 利用者に選び直す手立ては無いので、文言は共通の定数に寄せる
   if (!props.system) {
     error.value = MSG_SYSTEM_GONE;
     return;
   }
+  const outq = fOutq.value.trim();
+  const outqLib = fOutqLib.value.trim();
+  if ((outq && !outqLib) || (!outq && outqLib)) {
+    error.value = "OUTQ とライブラリーは両方指定するか両方空欄にしてください";
+    return;
+  }
+  let credentials;
+  try {
+    credentials = hostCredentialsStore.requireFor(props.system);
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+    return;
+  }
+  listController?.abort();
+  const controller = new AbortController();
+  listController = controller;
+  hostCredentialsStore.trackAbort(controller);
   error.value = "";
   selected.value = undefined;
   pages.value = [];
   contentError.value = "";
-  // 列の並びは固定だが、取り直しのたびに手動幅を捨てて中身に合わせ直す
   clearColWidths();
   const seq = ++listSeq;
   await run(async () => {
     try {
-      const res = await fetch("/api/host/spools", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ source: sourceBody(), filter: filterBody() })
-      });
-      const data = await res.json();
-      // 追い越されていたら捨てる。書き戻すと、切り替えたはずの旧システムの行が復活し、
-      // その行を押すと**新しいシステムに旧システムの id を送る**ことになる
+      const data = await nativeHostApi.listSpools(
+        props.system!,
+        credentials,
+        {
+          ...(fUser.value.trim() ? { user: fUser.value.trim() } : {}),
+          ...(outq && outqLib ? { output_queue: outq, output_queue_library: outqLib } : {}),
+          ...(fFormType.value.trim() ? { form_type: fFormType.value.trim() } : {}),
+          ...(fUserData.value.trim() ? { user_data: fUserData.value.trim() } : {}),
+          max_entries: 200
+        },
+        controller.signal
+      );
       if (seq !== listSeq) return;
-      if (!res.ok) {
-        error.value = data.error ?? "取得に失敗しました";
-        rows.value = [];
-        truncated.value = false;
-        return;
+      let mapped: SpoolRow[] = data.entries.map((e) => ({
+        jobName: e.job_name,
+        jobUser: e.job_user,
+        jobNumber: e.job_number,
+        systemName: e.system_name,
+        fileName: e.name,
+        fileNumber: e.spool_number,
+        outputQueue: e.output_queue,
+        outputQueueLibrary: e.output_queue_library,
+        status: e.status,
+        totalPages: e.total_pages,
+        userData: e.user_data,
+        formType: e.form_type,
+        dateOpened: e.created_date,
+        timeOpened: e.created_time,
+        size: e.size_bytes
+      }));
+      if (fStatus.value) {
+        const wanted = fStatus.value.replace(/^\*/, "").toUpperCase();
+        mapped = mapped.filter((r) => r.status.toUpperCase().includes(wanted));
       }
-      rows.value = data.items ?? [];
-      truncated.value = Boolean(data.truncated);
+      rows.value = mapped;
+      truncated.value = data.completion !== "complete";
     } catch (e) {
-      if (seq !== listSeq) return;
-      // 失敗したら行も捨てる。残すとエラー帯の下に前回の結果が並び、
-      // どちらが今の内容か分からなくなる
+      if (seq !== listSeq || isHostApiCancelled(e)) return;
       rows.value = [];
       truncated.value = false;
-      error.value = `取得に失敗しました: ${String(e)}`;
+      error.value = e instanceof Error ? e.message : `取得に失敗しました: ${String(e)}`;
+    } finally {
+      hostCredentialsStore.untrackAbort(controller);
+      if (listController === controller) listController = undefined;
     }
   });
 }
@@ -207,40 +237,51 @@ function cellsOf(r: SpoolRow): (string | number)[] {
   ];
 }
 
-/** 一覧の行から、中身取得に渡す識別子（5 要素の複合キー）を作る */
-function idOf(r: SpoolRow): Record<string, unknown> {
-  return {
-    jobName: r.jobName,
-    jobUser: r.jobUser,
-    jobNumber: r.jobNumber,
-    fileName: r.fileName,
-    fileNumber: r.fileNumber
-  };
-}
-
 async function select(r: SpoolRow): Promise<void> {
+  if (!props.system) {
+    contentError.value = MSG_SYSTEM_GONE;
+    return;
+  }
+  let credentials;
+  try {
+    credentials = hostCredentialsStore.requireFor(props.system);
+  } catch (e) {
+    contentError.value = e instanceof Error ? e.message : String(e);
+    return;
+  }
   selected.value = r;
   contentError.value = "";
   pages.value = [];
+  contentController?.abort();
+  const controller = new AbortController();
+  contentController = controller;
+  hostCredentialsStore.trackAbort(controller);
   const seq = ++contentSeq;
   await runContent(async () => {
     try {
-      const res = await fetch("/api/host/spool/content", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ source: sourceBody(), id: idOf(r) })
-      });
-      const data = await res.json();
-      // 別の行が選ばれていたら捨てる（応答は選んだ順に返るとは限らない）
+      const data = await nativeHostApi.readSpool(
+        props.system!,
+        credentials,
+        {
+          spool_name: r.fileName,
+          spool_number: r.fileNumber,
+          job_name: r.jobName,
+          job_user: r.jobUser,
+          job_number: r.jobNumber,
+          system_name: r.systemName,
+          created_date: r.dateOpened,
+          created_time: r.timeOpened
+        },
+        controller.signal
+      );
       if (seq !== contentSeq) return;
-      if (!res.ok) {
-        contentError.value = data.error ?? "中身を取得できませんでした";
-        return;
-      }
-      pages.value = data.pages ?? [];
+      pages.value = decodeSpoolPages(data.bytes_base64);
     } catch (e) {
-      if (seq !== contentSeq) return;
-      contentError.value = `中身を取得できませんでした: ${String(e)}`;
+      if (seq !== contentSeq || isHostApiCancelled(e)) return;
+      contentError.value = e instanceof Error ? e.message : `中身を取得できませんでした: ${String(e)}`;
+    } finally {
+      hostCredentialsStore.untrackAbort(controller);
+      if (contentController === controller) contentController = undefined;
     }
   });
 }
@@ -263,34 +304,8 @@ const selectedText = computed(() =>
  * 使い分け: PDF は紙に落とす・配る用（ページサイズと字形が確定する）。
  * HTML は画面で読む・探す・差分を取る用（サーバーに CJK フォントが要らず、実測で PDF の約 4 割）。
  */
-async function download(kind: "pdf" | "html"): Promise<void> {
-  const r = selected.value;
-  if (!r) return;
-  const label = kind.toUpperCase();
-  contentError.value = "";
-  try {
-    const res = await fetch(`/api/host/spool/${kind}`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ source: sourceBody(), id: idOf(r) })
-    });
-    if (!res.ok) {
-      // **黙って諦めない**——プリンターペインは !res.ok で無言 return しており、
-      // 失敗したのかボタンが効いていないのかを利用者が区別できない
-      const data = await res.json().catch(() => ({}));
-      contentError.value = data.error ?? `${label} を作成できませんでした`;
-      return;
-    }
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${r.fileName}-${r.jobName}-${r.fileNumber}.${kind}`;
-    a.click();
-    URL.revokeObjectURL(url);
-  } catch (e) {
-    contentError.value = `${label} を作成できませんでした: ${String(e)}`;
-  }
+async function download(_kind: "pdf" | "html"): Promise<void> {
+  contentError.value = MSG_NATIVE_UNAVAILABLE;
 }
 
 /**
@@ -323,6 +338,7 @@ onMounted(() => {
 
 <template>
   <div class="spool-pane admin">
+    <HostCredentialBar :system="props.system" :busy="loading || contentLoading" @cancel="cancelAll" />
     <header>
       <h2>スプール</h2>
       <label>
@@ -430,15 +446,15 @@ onMounted(() => {
           {{ split.maximized.value ? "◱ 元に戻す" : "⛶ 最大化" }}
         </button>
         <button
-          :disabled="contentLoading || pages.length === 0"
-          title="紙に落とす・配る用（ページサイズと字形が確定する）"
+          disabled
+          :title="MSG_NATIVE_UNAVAILABLE"
           @click="download('pdf')"
         >
           PDF
         </button>
         <button
-          :disabled="contentLoading || pages.length === 0"
-          title="画面で読む・探す・差分を取る用（ブラウザで開ける自己完結 HTML）"
+          disabled
+          :title="MSG_NATIVE_UNAVAILABLE"
           @click="download('html')"
         >
           HTML

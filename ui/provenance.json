@@ -51,7 +51,9 @@
       "source": "packages/web-ui/src/components/CommandPane.vue",
       "target": "ui/src/components/CommandPane.vue",
       "sha256": "84dc1fa43261aad849e6b84e28ef783d070def2256dd30917394b21a2cb9c023",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "7ba8a1ec38c2fa2d0856740b6b30b707add37bf148f8094b13a4384c31bd6fcf",
+      "change": "既存画面・結果表示を保持。直接CLコマンド入力・実行（/api/host/command）とHostCredentialBarを追加し、template/build/旧runを抑止。"
     },
     {
       "source": "packages/web-ui/src/components/ConfigCard.vue",
@@ -97,15 +99,17 @@
       "source": "packages/web-ui/src/components/HostListPane.vue",
       "target": "ui/src/components/HostListPane.vue",
       "sha256": "eb17571192e70afa6a05fcffb27098c2ec1276f3287db31a3b353a7f2270215c",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "e174d09d4065fd3aae35a83dc134866bdf93af5512a3e2e0618ed932d552d6e0",
+      "change": "既存表・フィルタ・スタイルを保持。/api/host/lists/{jobs,objects,users}へ結線、HostCredentialBar追加、/api/host/actionを抑止。"
     },
     {
       "source": "packages/web-ui/src/components/IfsPane.vue",
       "target": "ui/src/components/IfsPane.vue",
       "sha256": "ff4f83a03fb7da157b56e1ec5469cb3f9edbaefcf37317e3c406f9a4563f4d35",
       "kind": "source_adapted",
-      "current_sha256": "4b0e0c0c8d57f8828f790076a0633a7a384d0918bacc458a329aadde80664f6d",
-      "change": "元のUI動作を保持し、保存識別子を新製品rs5250 namespaceへ分離。旧保存値の変換やfallbackは追加しない。sha256は取り込み時の原典hash"
+      "current_sha256": "b06be15fbf745824c803f46b190ed3eea08cb2583d45dceb930cdf97f6eca979",
+      "change": "既存ツリー・一覧・プレビューを保持。HostCredentialBar追加、未入力時の自動通信と未結線書込系ボタンを抑止。"
     },
     {
       "source": "packages/web-ui/src/components/InfoPopover.vue",
@@ -124,8 +128,8 @@
       "target": "ui/src/components/LauncherPane.vue",
       "sha256": "10b9db2cb81a59fa1fff4bcda9820dafd86f4720c9596fb657e4b8e4f795b8df",
       "kind": "source_adapted",
-      "current_sha256": "e4ad1f9f81590568e282aa69faebe9616f1083fa52e85a123b30bc670b93473d",
-      "change": "元のUI動作を保持し、保存識別子を新製品rs5250 namespaceへ分離。未結線ホストサービス機能を明示抑止。sha256は取り込み時の原典hash"
+      "current_sha256": "d9c9c3c6e5f51bf4e9ce4d71395b9577aa6fc89e2a17a0adce042e54c3615eb4",
+      "change": "既存画面・導線を保持。結線済みホストサービス7入口（list/sql/ifs/spool/cmd）のみworkspaceタブを開き、未結線は明示抑止。"
     },
     {
       "source": "packages/web-ui/src/components/LoadingBar.vue",
@@ -255,7 +259,9 @@
       "source": "packages/web-ui/src/components/SpoolPane.vue",
       "target": "ui/src/components/SpoolPane.vue",
       "sha256": "5b6e43643687c6f25a65ad4d4f48e1be7d36ca0635d35a6453ede6a5176f177f",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "82e78b5a48a76dd46a1a06f86c6a365b12ec0a75e4253ddef874738ca6174637",
+      "change": "既存一覧・ReportTextプレビューを保持。/api/host/lists/spoolsと/api/host/spool/readへ結線、HostCredentialBar追加、PDF/HTMLダウンロードを抑止。"
     },
     {
       "source": "packages/web-ui/src/components/SqlCompletion.vue",
@@ -273,7 +279,9 @@
       "source": "packages/web-ui/src/components/SqlPane.vue",
       "target": "ui/src/components/SqlPane.vue",
       "sha256": "959edef91a3d4f252f04428dbe54d41f592a7799e98f6ba2a62f0c1cec7de2c1",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "21dc6be158e131d6986f87010458bbbc49714d13518d6febfdcee30f99570a67",
+      "change": "既存エディタ・結果表・CSV出力を保持。/api/host/sql/queryへ結線、HostCredentialBar追加、warm/DELETE/next/explain/createIndexを抑止。"
     },
     {
       "source": "packages/web-ui/src/components/SqlResultTable.vue",
@@ -477,7 +485,9 @@
       "source": "packages/web-ui/src/composables/useIfsTree.ts",
       "target": "ui/src/composables/useIfsTree.ts",
       "sha256": "206547f7c8c9e36e3999645579a25450211862ecdfbeadcb14d6cc9a6717bc83",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "8312fd29ab435356bfc2bddc1c32dd41fa20aaf671e4711c9719eddc566c86e1",
+      "change": "既存ツリー状態管理を保持。AbortControllerとキャンセル非エラー処理を追加。"
     },
     {
       "source": "packages/web-ui/src/composables/useKeymap.ts",
@@ -495,7 +505,9 @@
       "source": "packages/web-ui/src/composables/usePreview.ts",
       "target": "ui/src/composables/usePreview.ts",
       "sha256": "3d443ad059212a5992a2a1b527e28d1a02e1d6a452ff968f99c7b896561eaee9",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "5ee705592f22a963a43b7390d9a158d9b8b7cff9f7971a58d4368d317584e4bc",
+      "change": "既存プレビュー・blob寿命管理を保持。AbortControllerとキャンセル非エラー処理を追加。"
     },
     {
       "source": "packages/web-ui/src/composables/useSkin.ts",
@@ -579,7 +591,9 @@
       "source": "packages/web-ui/src/ifsApi.ts",
       "target": "ui/src/ifsApi.ts",
       "sha256": "bf948694603d60b2f0b647521e5369773e0ea1e1fc2ae9b67ea0c201a7741452",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "7905fceff18d884e6a4341370620431489709a3368c7cbe48607577850bf06f9",
+      "change": "既存型・エラー分類を保持。listFiles/readFileを/api/host/ifs/{list,read}へ結線し、limitsおよび書込/削除系を抑止。"
     },
     {
       "source": "packages/web-ui/src/keepVisible.ts",
@@ -669,7 +683,9 @@
       "source": "packages/web-ui/src/sqlColumns.ts",
       "target": "ui/src/sqlColumns.ts",
       "sha256": "458b399db57cdb23518a7df9f142018c454430d93f7d1de761f3a0ac1a0cf57b",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "8b78214e5ca9b077857114c47a509888bfa57c18aa6e4af5a671b414c1b939e7",
+      "change": "補完用の暗黙/api/host/sql自動通信を抑止。"
     },
     {
       "source": "packages/web-ui/src/sqlEdit.ts",

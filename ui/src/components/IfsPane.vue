@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { ref, computed, watch } from "vue";
+import HostCredentialBar from "./HostCredentialBar.vue";
 import LoadingBar from "./LoadingBar.vue";
+import { hostCredentialsStore } from "../stores/hostCredentials.js";
+import { MSG_NATIVE_UNAVAILABLE } from "../composables/opMessages.js";
 import PaneSplitter from "./PaneSplitter.vue";
 import { usePaneSplit } from "../composables/usePaneSplit.js";
 import { useDelayedLoading } from "../composables/useDelayedLoading.js";
@@ -814,16 +817,21 @@ function onDrop(ev: DragEvent): void {
  */
 defineExpose({ uploadFiles, uploadPicked });
 
+function cancelIfs(): void {
+  tree.cancel();
+  preview.cancel();
+}
+
 void (async () => {
-  // 初期フォルダーは最初に読む場所そのもの。ルートを表示してから移動すると不要な取得とちらつきが出る。
+  if (!hostCredentialsStore.isReady(props.system)) return;
   await openPath(props.initialPath?.replace(/\/+$/, "") || ROOT);
-  // ルートは常に開いた状態で見せる（ツリーが空から始まると何も操作できない）
   if (!tree.expanded.value.has(ROOT)) await tree.toggle(ROOT);
 })();
 </script>
 
 <template>
   <div class="ifs admin" @dragover="onDragOver" @dragleave="dragging = false" @drop="onDrop">
+    <HostCredentialBar :system="props.system" :busy="busy || preview.loading.value" @cancel="cancelIfs" />
     <header>
       <h2>IFS</h2>
       <nav class="crumbs">
@@ -861,8 +869,8 @@ void (async () => {
       >
         {{ sortDir === "asc" ? "↑" : "↓" }}
       </button>
-      <button :disabled="disabled" @click="createFolder">新規フォルダ</button>
-      <button :disabled="disabled" @click="downloadFolder">まとめてダウンロード</button>
+      <button disabled :title="MSG_NATIVE_UNAVAILABLE" @click="createFolder">新規フォルダ</button>
+      <button disabled :title="MSG_NATIVE_UNAVAILABLE" @click="downloadFolder">まとめてダウンロード</button>
       <!-- label ではなく button から input を叩く。hidden な input はキーボードで到達できない -->
       <button :disabled="disabled" @click="fileInput?.click()">アップロード</button>
       <input

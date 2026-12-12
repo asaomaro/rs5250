@@ -12,6 +12,9 @@
 // **`import type` なので実行時にもバンドルにも入らない**。
 import type { IfsEntry, IfsListResult } from "@ts5250/hostserver";
 import type { LineEnding } from "@ts5250/ebcdic/catalog";
+import { MSG_NATIVE_UNAVAILABLE } from "./composables/opMessages.js";
+import { hostCredentialsStore } from "./stores/hostCredentials.js";
+import { HostApiError, nativeHostApi } from "./native/host-api.js";
 
 /** サーバーが返すエラー本文 */
 export interface IfsError {
@@ -169,30 +172,15 @@ export interface IfsReadResult {
   code?: string;
 }
 
-async function post(route: string, body: Record<string, unknown>): Promise<Response> {
-  const res = await fetch(`/api/host/ifs/${route}`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body)
-  });
-  if (!res.ok) {
-    const parsed = (await res.json().catch(() => ({ error: res.statusText }))) as IfsError;
-    throw new IfsRequestError(res.status, parsed);
-  }
-  return res;
+function unsupported(): never {
+  throw new IfsRequestError(501, { code: "UNSUPPORTED", error: MSG_NATIVE_UNAVAILABLE });
 }
 
 export interface IfsSource {
-  /**
-   * **そのタブのシステム**（`20260802-tabs-own-system`）。
-   * `undefined` を許すのは、**設定から消えたとき**に空で来るため——呼び出し側が
-   * その場合は要求を出さない（出せば別システムへ飛びかねない）。
-   */
   system?: string | undefined;
   session?: string | undefined;
 }
 
-/** サーバーの実効上限。すべて解決済みの値（`GET /api/host/ifs/limits`） */
 export interface IfsLimits {
   readMaxBytes: number;
   zipMaxBytes: number;
@@ -202,24 +190,22 @@ export interface IfsLimits {
   deleteMaxDirectories: number;
 }
 
-/**
- * 上限を引く。**接続を要しない**（サーバー設定を返すだけ）ので、ホスト未選択でも呼べる。
- *
- * これを先に知らないと「読みに行く前に大きすぎると断る」ができない——
- * 413 の応答にも上限は載るが、それは**一度失敗した後**なので体感は改善しない。
- */
+/** 現行 Rust API には `/api/host/ifs/limits` が無いため、安全な既定上限を返し旧 URL へ通信しない。 */
 export async function fetchLimits(): Promise<IfsLimits> {
-  const res = await fetch("/api/host/ifs/limits");
-  if (!res.ok) {
-    const parsed = (await res.json().catch(() => ({ error: res.statusText }))) as IfsError;
-    throw new IfsRequestError(res.status, parsed);
-  }
-  return (await res.json()) as IfsLimits;
+  return {
+    readMaxBytes: 64 * 1024,
+    zipMaxBytes: 0,
+    zipMaxFiles: 0,
+    zipMaxDirectories: 0,
+    deleteMaxEntries: 0,
+    deleteMaxDirectories: 0
+  };
 }
 
 export interface ListOptions {
   maxCount?: number;
   restartId?: number;
+  signal?: AbortSignal;
 }
 
 export async function listFiles(
@@ -227,27 +213,66 @@ export async function listFiles(
   path: string,
   opts: ListOptions = {}
 ): Promise<IfsListResult> {
-  const res = await post("list", { source, path, ...opts });
-  return (await res.json()) as IfsListResult;
+  if (!source.system) {
+    throw new IfsRequestError(400, { code: "INVALID_SYSTEM", error: "接続先システムが未指定です" });
+  }
+  const credentials = hostCredentialsStore.requireFor(source.system);
+  try {
+    const res = await nativeHostApi.listIfs(
+      source.system,
+      credentials,
+      { path, ...(opts.maxCount !== undefined ? { max_entries: opts.maxCount } : {}) },
+      opts.signal
+    );
+    const entries: IfsEntry[] = res.entries.map((e, idx) => ({
+      name: e.name,
+      isDirectory: e.kind === "directory",
+      isSymlink: e.kind === "symlink",
+      size: e.size_bytes,
+      modifiedAt: 0,
+      restartId: idx + 1
+    }));
+    return { entries, hasMore: res.truncated, canContinue: false };
+  } catch (e) {
+    if (e instanceof HostApiError) {
+      throw new IfsRequestError(e.status, { code: e.code, error: e.message });
+    }
+    throw e;
+  }
 }
 
 export async function readFile(
   source: IfsSource,
   path: string,
   encoding: "utf8" | "base64" = "utf8",
-  /** 自動判定（中身 → タグ）が外れたときに、利用者が選んだ文字コード */
-  ccsid?: number
+  _ccsid?: number,
+  signal?: AbortSignal
 ): Promise<IfsReadResult> {
-  const res = await post("read", {
-    source,
-    path,
-    encoding,
-    ...(ccsid !== undefined ? { ccsid } : {})
-  });
-  return (await res.json()) as IfsReadResult;
+  if (!source.system) {
+    throw new IfsRequestError(400, { code: "INVALID_SYSTEM", error: "接続先システムが未指定です" });
+  }
+  const credentials = hostCredentialsStore.requireFor(source.system);
+  try {
+    const res = await nativeHostApi.readIfs(
+      source.system,
+      credentials,
+      { path, mode: encoding === "base64" ? "bytes" : "text" },
+      signal
+    );
+    return {
+      content: encoding === "base64" ? (res.bytes_base64 ?? null) : (res.text ?? null),
+      encoding,
+      bytes: res.bytes_read,
+      ...(res.ccsid !== undefined ? { ccsid: res.ccsid, tagCcsid: res.ccsid } : {})
+    };
+  } catch (e) {
+    if (e instanceof HostApiError) {
+      throw new IfsRequestError(e.status, { code: e.code, error: e.message });
+    }
+    throw e;
+  }
 }
 
-/** 保存の追加指定。**読んだときの値をそのまま返す**と、元のファイルの流儀のまま書き戻せる */
 export interface WriteTextOptions {
   ccsid?: number;
   newline?: LineEnding;
@@ -255,37 +280,23 @@ export interface WriteTextOptions {
 }
 
 export async function writeFile(
-  source: IfsSource,
-  path: string,
-  content: string,
-  encoding: "utf8" | "base64" = "utf8",
-  opts: WriteTextOptions = {}
+  _source: IfsSource,
+  _path: string,
+  _content: string,
+  _encoding: "utf8" | "base64" = "utf8",
+  _opts: WriteTextOptions = {}
 ): Promise<{ bytes: number; substituted?: number }> {
-  const res = await post("write", {
-    source,
-    path,
-    content,
-    encoding,
-    ...(opts.ccsid !== undefined ? { ccsid: opts.ccsid } : {}),
-    ...(opts.newline !== undefined ? { newline: opts.newline } : {}),
-    ...(opts.bom !== undefined ? { bom: opts.bom } : {})
-  });
-  return (await res.json()) as { bytes: number; substituted?: number };
+  unsupported();
 }
 
-export async function makeDirectory(source: IfsSource, path: string): Promise<void> {
-  await post("mkdir", { source, path });
+export async function makeDirectory(_source: IfsSource, _path: string): Promise<void> {
+  unsupported();
 }
 
-/**
- * フォルダごと置くときの 1 項目。`path` は置き先からの**相対パス**
- * （`webkitRelativePath` の形。先頭が対象フォルダ名になる）。
- */
 export type IfsUploadEntry =
   | { kind: "directory"; path: string }
   | { kind: "file"; path: string; content: string };
 
-/** 一括アップロードの結果。**失敗は件数ではなくパスで返す**（どれが落ちたか要る） */
 export interface IfsUploadResult {
   directories: number;
   files: number;
@@ -293,49 +304,27 @@ export interface IfsUploadResult {
   failed: { path: string; error: string; code: string }[];
 }
 
-/**
- * フォルダをまとめて置く。**1 要求で 1 接続**——ファイルごとに `writeFile` を呼ぶと
- * 実機では接続・認証だけで 1 件 4.5 秒かかり、フォルダの投入が実用にならない。
- */
 export async function uploadTree(
-  source: IfsSource,
-  base: string,
-  entries: readonly IfsUploadEntry[]
+  _source: IfsSource,
+  _base: string,
+  _entries: readonly IfsUploadEntry[]
 ): Promise<IfsUploadResult> {
-  const res = await post("upload", { source, base, entries });
-  return (await res.json()) as IfsUploadResult;
+  unsupported();
 }
 
-/** 削除の結果。**種別の判断はサーバー側**なので、UI は消えた件数だけを見る */
 export interface IfsDeleteResult {
   files: number;
   directories: number;
 }
 
-/**
- * 削除。フォルダも同じ口で消す（種別はサーバーが判定する）。
- *
- * `recursive` を付けないとフォルダは**空のときだけ**消え、中身があれば `NOT_EMPTY` で返る。
- */
 export async function deleteFile(
-  source: IfsSource,
-  path: string,
-  opts: { recursive?: boolean } = {}
+  _source: IfsSource,
+  _path: string,
+  _opts: { recursive?: boolean } = {}
 ): Promise<IfsDeleteResult> {
-  const res = await post("delete", {
-    source,
-    path,
-    ...(opts.recursive !== undefined ? { recursive: opts.recursive } : {})
-  });
-  return (await res.json()) as IfsDeleteResult;
+  unsupported();
 }
 
-/**
- * 削除の規模を先に数える（**まだ消さない**）。確認ダイアログに件数を出すために使う。
- *
- * 上限を超えている場合は**エラーではなく `blocked`** で返る——「消せない」という事実であって、
- * 通信の失敗ではないため。
- */
 export interface IfsDeletePlan {
   files?: number;
   directories?: number;
@@ -345,29 +334,24 @@ export interface IfsDeletePlan {
   code?: string;
 }
 
-export async function deletePlan(source: IfsSource, path: string): Promise<IfsDeletePlan> {
-  const res = await post("delete-plan", { source, path });
-  return (await res.json()) as IfsDeletePlan;
+export async function deletePlan(_source: IfsSource, _path: string): Promise<IfsDeletePlan> {
+  unsupported();
 }
 
-/** 名前を変える。`newName` は**名前だけ**（`/` を含めない。移動は出来ない） */
 export async function renamePath(
-  source: IfsSource,
-  path: string,
-  newName: string
+  _source: IfsSource,
+  _path: string,
+  _newName: string
 ): Promise<{ path: string }> {
-  const res = await post("rename", { source, path, newName });
-  return (await res.json()) as { path: string };
+  unsupported();
 }
 
-/** 単一ファイルのバイト列。ダウンロードとプレビューの両方に使う */
-export async function download(source: IfsSource, path: string): Promise<Blob> {
-  return (await post("download", { source, path })).blob();
+export async function download(_source: IfsSource, _path: string): Promise<Blob> {
+  unsupported();
 }
 
-/** フォルダを zip で取得する */
-export async function zipFolder(source: IfsSource, path: string): Promise<Blob> {
-  return (await post("zip", { source, path })).blob();
+export async function zipFolder(_source: IfsSource, _path: string): Promise<Blob> {
+  unsupported();
 }
 
 export type { IfsEntry, IfsListResult };

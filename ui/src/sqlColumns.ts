@@ -49,16 +49,9 @@ function once(key: string, run: () => Promise<Candidate[]>): Promise<Candidate[]
   return task.then((e) => e.items);
 }
 
-/** `/api/host/sql` に投げて行を取る。失敗は空配列（例外にしない） */
-async function rowsOf(source: string, sql: string): Promise<Record<string, unknown>[]> {
-  const res = await fetch("/api/host/sql", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ source: { system: source }, sql, pageSize: 500 })
-  });
-  if (!res.ok) return [];
-  const data: { rows?: Record<string, unknown>[] } = await res.json();
-  return data.rows ?? [];
+/** 補完用の暗黙 SQL 自動発行は旧 `/api/host/sql` への未認可通信を防ぐため抑止する。 */
+async function rowsOf(_source: string, _sql: string): Promise<Record<string, unknown>[]> {
+  return [];
 }
 
 const str = (row: Record<string, unknown>, key: string): string =>

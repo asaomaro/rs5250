@@ -8,7 +8,11 @@
  * **引用と検証はサーバーがやる**——規則を写すと二重管理になり、片方だけ直る。
  * この画面は値の入れ物で、**組み上がった文字列を見せる**のが仕事。
  */
-import { ref, computed } from "vue";
+import { ref, computed, onUnmounted } from "vue";
+import { hostCredentialsStore } from "../stores/hostCredentials.js";
+import { MSG_NATIVE_UNAVAILABLE, MSG_SYSTEM_GONE } from "../composables/opMessages.js";
+import { isHostApiCancelled, nativeHostApi } from "../native/host-api.js";
+import HostCredentialBar from "./HostCredentialBar.vue";
 import LoadingBar from "./LoadingBar.vue";
 import { useDelayedLoading } from "../composables/useDelayedLoading.js";
 
@@ -36,10 +40,22 @@ interface Template {
 
 const command = ref("CRTLIB");
 const library = ref("*LIBL");
+const directCommand = ref("DSPLIBL");
 const tpl = ref<Template | undefined>();
 const values = ref<Record<string, string>>({});
 const { visible: loading, busy, run: withBusy } = useDelayedLoading();
 const error = ref("");
+let activeController: AbortController | undefined;
+let runSeq = 0;
+
+function cancelRun(): void {
+  activeController?.abort();
+  activeController = undefined;
+}
+
+onUnmounted(() => {
+  cancelRun();
+});
 /** サーバーが組んだ正確な文字列（「確かめる」の結果） */
 const built = ref("");
 const result = ref<
@@ -74,8 +90,9 @@ const missing = computed(() =>
   shown.value.filter((p) => p.required && (values.value[p.keyword] ?? "").trim() === "")
 );
 
-const canFetch = computed(() => !!props.system && command.value.trim() !== "");
+const canFetch = computed(() => false);
 const canRun = computed(() => tpl.value !== undefined && missing.value.length === 0 && !busy.value);
+const canRunDirect = computed(() => !!props.system && directCommand.value.trim() !== "" && !busy.value);
 
 /**
  * 組み上がりの**下書き**。引用の規則はサーバーにしかないので、ここは「だいたいこう出る」。
@@ -93,100 +110,98 @@ const preview = computed(() => {
 });
 
 async function fetchTemplate(): Promise<void> {
-  if (!canFetch.value || busy.value) return;
-  error.value = "";
-  result.value = undefined;
-  await withBusy(async () => {
-    const res = await fetch("/api/host/command/template", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        source: { system: props.system },
-        command: command.value.trim().toUpperCase(),
-        library: library.value.trim().toUpperCase()
-      })
-    });
-    const body = await res.json();
-    if (!res.ok) {
-      error.value = `${body.code ?? "エラー"}: ${body.error ?? res.statusText}`;
-      tpl.value = undefined;
-      return;
-    }
-    tpl.value = body as Template;
-    // **既定値は欄に入れない**——空欄＝ホストの既定、が CL の作法。
-    // 入れてしまうと「消したのに既定が効かない」ことになる
-    values.value = {};
-  }).catch((e: unknown) => {
-    error.value = e instanceof Error ? e.message : String(e);
-  });
+  error.value = MSG_NATIVE_UNAVAILABLE;
 }
 
-/** サーバーに**組ませるだけ**（実行しない）。F4 の値打ちは実行前に目で見られること */
 async function build(): Promise<void> {
-  if (tpl.value === undefined || busy.value) return;
-  error.value = "";
-  await withBusy(async () => {
-    const res = await fetch("/api/host/command/build", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        source: { system: props.system },
-        command: tpl.value!.name,
-        library: library.value.trim().toUpperCase(),
-        values: values.value
-      })
-    });
-    const body = await res.json();
-    if (!res.ok) {
-      error.value = `${body.code ?? "エラー"}: ${body.error ?? res.statusText}`;
-      built.value = "";
-      return;
-    }
-    built.value = body.command as string;
-  }).catch((e: unknown) => {
-    error.value = e instanceof Error ? e.message : String(e);
-  });
+  error.value = MSG_NATIVE_UNAVAILABLE;
 }
 
 async function run(): Promise<void> {
-  if (!canRun.value || tpl.value === undefined) return;
+  error.value = MSG_NATIVE_UNAVAILABLE;
+}
+
+/** 現行 Rust `/api/host/command` へ直接 CL コマンド文字列を送って実行する。 */
+async function runDirect(): Promise<void> {
+  if (!props.system) {
+    error.value = MSG_SYSTEM_GONE;
+    return;
+  }
+  const cmdText = directCommand.value.trim();
+  if (!cmdText) return;
+  let credentials;
+  try {
+    credentials = hostCredentialsStore.requireFor(props.system);
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+    return;
+  }
+  cancelRun();
+  const controller = new AbortController();
+  activeController = controller;
+  hostCredentialsStore.trackAbort(controller);
+  const seq = ++runSeq;
   error.value = "";
   result.value = undefined;
   await withBusy(async () => {
-    const res = await fetch("/api/host/command/run", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        source: { system: props.system },
-        command: tpl.value!.name,
-        library: library.value.trim().toUpperCase(),
-        values: values.value
-      })
-    });
-    const body = await res.json();
-    if (!res.ok) {
-      error.value = `${body.code ?? "エラー"}: ${body.error ?? res.statusText}`;
-      return;
+    try {
+      const res = await nativeHostApi.runCommand(
+        props.system!,
+        credentials,
+        { command: cmdText, message_option: "all" },
+        controller.signal
+      );
+      if (seq !== runSeq) return;
+      result.value = {
+        command: cmdText,
+        success: res.return_code === 0,
+        returnCode: res.return_code,
+        messages: res.messages.map((m) => ({
+          id: `0x${m.code_point.toString(16).toUpperCase()}`,
+          ...(m.severity !== null ? { severity: m.severity } : {}),
+          text: `fields=${m.field_count}`
+        }))
+      };
+    } catch (e) {
+      if (seq !== runSeq || isHostApiCancelled(e)) return;
+      error.value = e instanceof Error ? e.message : String(e);
+    } finally {
+      hostCredentialsStore.untrackAbort(controller);
+      if (activeController === controller) activeController = undefined;
     }
-    result.value = body;
-  }).catch((e: unknown) => {
-    error.value = e instanceof Error ? e.message : String(e);
   });
 }
 </script>
 
 <template>
   <div class="pane" :data-tab="props.tabId">
+    <HostCredentialBar :system="props.system" :busy="busy" @cancel="cancelRun" />
     <LoadingBar v-if="loading" />
     <div class="head">
-      <b>コマンドの入力支援</b>
-      <span class="note">コマンドの定義を引いて欄を並べる（実機の F4 に当たる）</span>
+      <b>CL コマンド実行</b>
+      <span class="note">CL コマンド文字列を直接送信して実行します（テンプレート取得は未対応）</span>
     </div>
 
     <div class="form">
-      <label>コマンド <input v-model="command" size="10" placeholder="CRTLIB" /></label>
-      <label>ライブラリー <input v-model="library" size="10" placeholder="*LIBL" /></label>
-      <button :disabled="!canFetch || busy" @click="fetchTemplate">引く</button>
+      <label>
+        CL コマンド
+        <input
+          v-model="directCommand"
+          size="40"
+          placeholder="DSPLIBL"
+          data-cmd-direct
+          @keydown.enter.prevent="runDirect"
+        />
+      </label>
+      <button :disabled="!canRunDirect" data-cmd-run @click="runDirect">
+        {{ busy ? "実行中…" : "実行" }}
+      </button>
+    </div>
+
+    <div class="form">
+      <label>コマンド <input v-model="command" size="10" placeholder="CRTLIB" disabled /></label>
+      <label>ライブラリー <input v-model="library" size="10" placeholder="*LIBL" disabled /></label>
+      <button :disabled="!canFetch || busy" :title="MSG_NATIVE_UNAVAILABLE" @click="fetchTemplate">引く（未対応）</button>
     </div>
 
     <p v-if="error" class="err">{{ error }}</p>

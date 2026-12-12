@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from "vue";
+import { ref, computed, onMounted, onUnmounted } from "vue";
 import { systemsStore } from "../stores/systems.js";
-import { MSG_SYSTEM_GONE } from "../composables/opMessages.js";
+import { hostCredentialsStore } from "../stores/hostCredentials.js";
+import { MSG_NATIVE_UNAVAILABLE, MSG_SYSTEM_GONE } from "../composables/opMessages.js";
+import { isHostApiCancelled, nativeHostApi } from "../native/host-api.js";
+import HostCredentialBar from "./HostCredentialBar.vue";
 import LoadingBar from "./LoadingBar.vue";
 import { useDelayedLoading } from "../composables/useDelayedLoading.js";
 import { paneFeatureOf } from "../paneLabels.js";
@@ -67,97 +70,120 @@ const jobUser = ref("");
 const jobType = ref("*");
 const objLibrary = ref("*LIBL");
 const objType = ref("*ALL");
-const userSelection = ref<"*USER" | "*GROUP" | "*MEMBER">("*USER");
+const userSelection = ref<"*ALL" | "*USER" | "*GROUP">("*USER");
+let activeController: AbortController | undefined;
+let loadSeq = 0;
+
+function cancelLoad(): void {
+  activeController?.abort();
+  activeController = undefined;
+}
+
+onUnmounted(() => {
+  cancelLoad();
+});
 
 const title = computed(
   () => ({ jobs: "ジョブ", objects: "オブジェクト", users: "ユーザー" })[kind.value] ?? kind.value
 );
 
-/**
- * 取得元。**選択中システムをそのまま使う**——接続元をこのペインで選び直す必要はない。
- * 一覧はコマンドサーバー経由で、装置名も画面サイズも要らないのでシステムだけで足りる。
- */
-function sourceBody(): Record<string, string> {
-  return props.system ? { system: props.system } : {};
-}
-
 async function load(): Promise<void> {
-  // **「システムを選んでください」ではない**（`20260802-tabs-own-system`）。
-  // タブは 1 つのシステムへの窓なので、ここが空なのは**設定から消えた**ときだけ。
-  // 利用者に選び直す手立ては無いので、文言は共通の定数に寄せる
   if (!props.system) {
     error.value = MSG_SYSTEM_GONE;
     return;
   }
+  let credentials;
+  try {
+    credentials = hostCredentialsStore.requireFor(props.system);
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+    return;
+  }
+  cancelLoad();
+  const controller = new AbortController();
+  activeController = controller;
+  hostCredentialsStore.trackAbort(controller);
+  const seq = ++loadSeq;
   error.value = "";
   actionResult.value = undefined;
   await run(async () => {
-  try {
-    const body: Record<string, unknown> = { source: sourceBody(), max: 200 };
-    if (kind.value === "jobs") {
-      body["jobs"] = { ...(jobUser.value ? { user: jobUser.value } : {}), type: jobType.value };
-    } else if (kind.value === "objects") {
-      body["objects"] = { library: objLibrary.value, type: objType.value };
-    } else {
-      body["users"] = { selection: userSelection.value };
-    }
-    const res = await fetch(`/api/host/list/${kind.value}`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body)
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      error.value = data.error ?? "取得に失敗しました";
+    try {
+      if (kind.value === "jobs") {
+        const mappedType =
+          jobType.value === "B" ? "batch" : jobType.value === "I" ? "interactive" : undefined;
+        const data = await nativeHostApi.listJobs(
+          props.system!,
+          credentials,
+          {
+            ...(jobUser.value.trim() ? { user: jobUser.value.trim() } : {}),
+            ...(mappedType ? { job_type: mappedType } : {}),
+            max_entries: 200
+          },
+          controller.signal
+        );
+        if (seq !== loadSeq) return;
+        rows.value = data.entries.map((j) => ({
+          name: j.name,
+          user: j.user,
+          number: j.number,
+          status: j.status ?? "",
+          type: j.job_type ?? "",
+          subtype: j.subtype ?? ""
+        }));
+      } else if (kind.value === "objects") {
+        const lib = objLibrary.value.trim() || "*LIBL";
+        const rawType = objType.value.trim().replace(/^\*/, "");
+        const data = await nativeHostApi.listObjects(
+          props.system!,
+          credentials,
+          {
+            library: lib,
+            ...(rawType && rawType !== "ALL" ? { object_type: rawType } : {}),
+            max_entries: 200
+          },
+          controller.signal
+        );
+        if (seq !== loadSeq) return;
+        rows.value = data.entries.map((o) => ({
+          name: o.name,
+          library: o.library,
+          type: o.object_type
+        }));
+      } else {
+        const mappedKind =
+          userSelection.value === "*GROUP"
+            ? "groups"
+            : userSelection.value === "*ALL"
+              ? "all"
+              : "users";
+        const data = await nativeHostApi.listUsers(
+          props.system!,
+          credentials,
+          { kind: mappedKind, max_entries: 200 },
+          controller.signal
+        );
+        if (seq !== loadSeq) return;
+        rows.value = data.entries.map((u) => ({
+          name: u.profile,
+          isGroup: u.kind === "group" || u.has_members,
+          groupProfile: u.groups.join(", "),
+          text: u.description
+        }));
+      }
+    } catch (e) {
+      if (seq !== loadSeq || isHostApiCancelled(e)) return;
+      error.value = e instanceof Error ? e.message : `取得に失敗しました: ${String(e)}`;
       rows.value = [];
-      return;
+    } finally {
+      hostCredentialsStore.untrackAbort(controller);
+      if (activeController === controller) activeController = undefined;
     }
-    rows.value = data.items ?? [];
-  } catch (e) {
-    error.value = `取得に失敗しました: ${String(e)}`;
-  }
   });
 }
 
-/**
- * **確認の文言に対象システムを入れる**（`20260802-tabs-own-system`）。
- *
- * 異なるシステムのタブを並べられるようになった以上、「どちらに対して実行するのか」が
- * 文言に無いと取り違える。色ではなく**名前を文字で**出すのが要点——
- * 確認ダイアログは OS が描くので、こちらの色は乗らない。
- */
-function askOn(text: string): boolean {
-  return window.confirm(`[${systemsStore.nameOf(props.system ?? "")}] ${text}`);
-}
-
-/** 破壊的な操作は確認を挟む */
-async function act(action: string, target: Record<string, string>, confirmText?: string): Promise<void> {
-  if (confirmText && !askOn(confirmText)) return;
-  actionResult.value = undefined;
-  await run(async () => {
-  try {
-    const res = await fetch("/api/host/action", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ source: sourceBody(), action, target })
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      actionResult.value = { ok: false, text: data.error ?? "操作に失敗しました" };
-      return;
-    }
-    const msgs = (data.messages ?? [])
-      .map((m: { id: string; text: string }) => `${m.id} ${m.text}`)
-      .join(" / ");
-    actionResult.value = {
-      ok: data.success,
-      text: data.success ? `実行しました${msgs ? `: ${msgs}` : ""}` : `失敗: ${msgs}`
-    };
-    if (data.success) await load();
-  } catch (e) {
-    actionResult.value = { ok: false, text: `操作に失敗しました: ${String(e)}` };
-  }
-  });
+/** 未結線サブ操作（/api/host/action）は旧 API へ送らず明示抑止する */
+async function act(_action: string, _target: Record<string, string>, _confirmText?: string): Promise<void> {
+  actionResult.value = { ok: false, text: MSG_NATIVE_UNAVAILABLE };
 }
 
 const jobRows = computed(() => rows.value as JobRow[]);
@@ -177,6 +203,7 @@ onMounted(() => {
 
 <template>
   <div class="host-list admin">
+    <HostCredentialBar :system="props.system" :busy="loading" @cancel="cancelLoad" />
     <header>
       <h2>{{ title }}</h2>
 
@@ -199,9 +226,10 @@ onMounted(() => {
         <label>
           対象
           <select v-model="userSelection">
+            <option value="*ALL">すべて</option>
             <option value="*USER">ユーザー</option>
             <option value="*GROUP">グループ</option>
-            <option value="*MEMBER">メンバー</option>
+            <option value="*MEMBER" disabled>メンバー（未対応）</option>
           </select>
         </label>
       </template>
@@ -224,11 +252,13 @@ onMounted(() => {
           <td>{{ j.number }}</td><td>{{ j.user }}</td><td>{{ j.name }}</td>
           <td>{{ j.status }}</td><td>{{ j.type }}{{ j.subtype }}</td>
           <td class="actions">
-            <button @click="act('job-hold', { jobName: j.name, jobUser: j.user, jobNumber: j.number })">保留</button>
-            <button @click="act('job-release', { jobName: j.name, jobUser: j.user, jobNumber: j.number })">解放</button>
+            <button disabled :title="MSG_NATIVE_UNAVAILABLE" @click="act('job-hold', { jobName: j.name, jobUser: j.user, jobNumber: j.number })">保留</button>
+            <button disabled :title="MSG_NATIVE_UNAVAILABLE" @click="act('job-release', { jobName: j.name, jobUser: j.user, jobNumber: j.number })">解放</button>
             <button
               class="danger"
-              @click="act('job-end', { jobName: j.name, jobUser: j.user, jobNumber: j.number }, `ジョブ ${j.number}/${j.user}/${j.name} を終了します。よろしいですか？`)"
+              disabled
+              :title="MSG_NATIVE_UNAVAILABLE"
+              @click="act('job-end', { jobName: j.name, jobUser: j.user, jobNumber: j.number })"
             >終了</button>
           </td>
         </tr>
@@ -243,7 +273,9 @@ onMounted(() => {
           <td class="actions">
             <button
               class="danger"
-              @click="act('object-delete', { objectName: o.name, objectLibrary: o.library, objectType: o.type }, `${o.library}/${o.name}（${o.type}）を削除します。元に戻せません。よろしいですか？`)"
+              disabled
+              :title="MSG_NATIVE_UNAVAILABLE"
+              @click="act('object-delete', { objectName: o.name, objectLibrary: o.library, objectType: o.type })"
             >削除</button>
           </td>
         </tr>

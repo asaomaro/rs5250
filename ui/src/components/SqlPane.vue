@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { MSG_SYSTEM_GONE } from "../composables/opMessages.js";
-import { ref, computed, watch, nextTick, onMounted, onUnmounted } from "vue";
+import { MSG_NATIVE_UNAVAILABLE, MSG_SYSTEM_GONE } from "../composables/opMessages.js";
+import { ref, computed, watch, nextTick, onUnmounted } from "vue";
+import { hostCredentialsStore } from "../stores/hostCredentials.js";
+import { isHostApiCancelled, nativeHostApi } from "../native/host-api.js";
+import HostCredentialBar from "./HostCredentialBar.vue";
 import LoadingBar from "./LoadingBar.vue";
 import PaneSplitter from "./PaneSplitter.vue";
 import { usePaneSplit } from "../composables/usePaneSplit.js";
@@ -10,8 +13,7 @@ import { csvBlob, csvFileName, toCsv } from "../csv.js";
 import type { LobPlaceholder } from "@ts5250/hostserver";
 import { splitSqlStatements, summarizeSql } from "@ts5250/base";
 import PlanViewer from "./PlanViewer.vue";
-import { explainSql, runSql, type CaptureMode, type IndexAdvice, type QueryPlan } from "../planApi.js";
-import { pushHistory } from "../planStore.js";
+import type { CaptureMode, IndexAdvice, QueryPlan } from "../planApi.js";
 import {
   MSG_PLAN_MODE_RUN,
   MSG_PLAN_MODE_NO_ROWS,
@@ -217,34 +219,8 @@ const planActive = computed(() => planOpen.value && activeTabId.value === PLAN_T
  * **`no-rows` を「実行しない」と呼ばない**——IBM i に文を実行せずに計画だけ得る経路は無く
  * （research F7）、行を返さないだけで文はホストで実行される。
  */
-async function explain(mode: CaptureMode): Promise<void> {
-  if (!props.system) return;
-  const statements = splitSqlStatements(sql.value);
-  // 複数文のときは**先頭の 1 文だけ**を対象にする（どれの計画か曖昧にしない）
-  const target = statements[0]?.sql ?? sql.value;
-  planBusy.value = true;
-  planError.value = "";
-  // **押した先を先に見せる**。採取はモニターの起動ぶん数秒かかるので、後から開くと
-  // それまで結果表のままで「押しても何も起きない」ように見える
-  planOpen.value = true;
-  activeTabId.value = PLAN_TAB_ID;
-  try {
-    const res = await explainSql({ source: props.system, sql: target, mode, maxRows: pageSize.value });
-    plan.value = res.plan;
-    // **主計画がどれかを選択にも反映する**。`plans` は実行順なので、
-    // 位置を合わせないと開いた瞬間に別の文が選ばれて見える
-    plans.value = res.plans ?? [];
-    // **どれが主計画かはサーバーが言う**。文テキストでは突き合わせられない
-    // （`plan` は書いた文、`plans` の要素は中のカーソルの文を名乗る）
-    planIndex.value = res.primaryIndex ?? 0;
-    pushHistory(res.plan);
-    // **警告を握り潰さない**（モニターが残った可能性など）
-    if (res.warnings?.length) planError.value = res.warnings.join(" / ");
-  } catch (e) {
-    planError.value = e instanceof Error ? e.message : String(e);
-  } finally {
-    planBusy.value = false;
-  }
+async function explain(_mode: CaptureMode): Promise<void> {
+  error.value = MSG_NATIVE_UNAVAILABLE;
 }
 
 /**
@@ -265,9 +241,8 @@ function closePlan(): void {
  * 助言の索引を作る。**専用の入口を作らず既存の SQL 経路へ送る**——
  * SQL 欄に同じ文を打てば通るので新しい権限を増やさず、監査もそのまま乗る。
  */
-async function createIndex(advice: IndexAdvice): Promise<void> {
-  if (!props.system) return;
-  await runSql({ source: props.system, sql: advice.createStatement });
+async function createIndex(_advice: IndexAdvice): Promise<void> {
+  error.value = MSG_NATIVE_UNAVAILABLE;
 }
 
 /**
@@ -328,227 +303,144 @@ function recordConnection(info: ConnectionInfo | undefined): void {
  *
  * 失敗しても実行時に開き直せばよいので、**画面には何も出さない**。
  */
-function warmUp(): void {
-  if (!props.system) return;
-  void fetch("/api/host/sql/warm", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ source: { system: props.system } })
-  })
-    .then(async (res) => {
-      // 暖機で実際に接続したなら、それもログに残す（「いつ繋がったか」が分かる）
-      recordConnection((await res.json().catch(() => ({}))).connection);
-    })
-    .catch(() => undefined);
+let activeController: AbortController | undefined;
+let execSeq = 0;
+
+function cancelExecute(): void {
+  activeController?.abort();
+  activeController = undefined;
 }
 
-onMounted(warmUp);
-/**
- * **このタブのシステムは生涯変わらない**（`20260802-tabs-own-system`）。
- * 以前はアプリ全体の選択値を見ていたため「選び直したら暖め直す」監視が要ったが、
- * いまは切り替わりようがない——暖めるのはマウント時の 1 回でよい。
- */
-
-/**
- * 保持してもらっている結果セットを手放す。
- *
- * 結果セットは**接続を掴んでいる**ので、放置するとアイドル（60 秒）まで
- * 次の実行がその接続を使い回せない。読み終わり・再実行・画面を閉じるときに返す。
- */
 async function releaseResultSets(): Promise<void> {
-  // **開いているタブぶんすべて返す**。1 つでも残すと、その接続はアイドル（60 秒）まで
-  // プールへ戻らず、次の実行が接続確立の 4〜6 秒を払うことになる
-  const ids = tabs.value.map((t) => t.resultSetId).filter(Boolean);
+  cancelExecute();
   for (const t of tabs.value) t.resultSetId = "";
-  await Promise.all(
-    ids.map((id) => fetch(`/api/host/sql/${id}`, { method: "DELETE" }).catch(() => undefined))
-  );
 }
 
-// タブを閉じたときも返す（閉じ忘れをアイドル任せにしない）
-onUnmounted(() => void releaseResultSets());
+onUnmounted(() => {
+  cancelExecute();
+});
 
-/**
- * 入力欄の SQL を `;` で分割し、**書いた順に 1 文ずつ実行**する。
- *
- * 1 文 = 1 要求（既存の `/api/host/sql`）。まとめて投げる API を作らないのは、
- * ページング・接続プール・期限切れの規律を**既存のまま**使えるため。
- *
- * **失敗したらそこで止める**（後続は実行しない）。それまでのタブは残す——
- * どこまで通ったかが分かる方が調べやすい。
- */
 async function execute(): Promise<void> {
-  // **「システムを選んでください」ではない**（`20260802-tabs-own-system`）。
-  // タブは 1 つのシステムへの窓なので、ここが空なのは**設定から消えた**ときだけ。
-  // 利用者に選び直す手立ては無いので、文言は共通の定数に寄せる
   if (!props.system) {
     error.value = MSG_SYSTEM_GONE;
     return;
   }
   const statements = splitSqlStatements(sql.value);
   if (statements.length === 0) return;
+  let credentials;
+  try {
+    credentials = hostCredentialsStore.requireFor(props.system);
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+    return;
+  }
   error.value = "";
   sqlDetail.value = "";
-  // **前の結果セットを手放し終えてから実行する**。待たずに投げると、まだ貸し出し中の
-  // 接続をサーバーがプールから拾えず、再実行のたびに 4〜6 秒かかる（実測で気づいた）
   await releaseResultSets();
   tabs.value = [];
-  // **計画タブは閉じない**が、焦点は結果へ戻す——前の計画を見たまま新しい結果が
-  // 隠れると「実行したのに変わらない」ように見える（最初の結果タブが選ばれる）
   activeTabId.value = "";
   executed.value = true;
+  const seq = ++execSeq;
 
   await run(async () => {
     for (const [i, statement] of statements.entries()) {
-      const ok = await executeOne(statement.sql, i + 1, statements.length);
-      if (!ok) return; // 失敗した時点で止める（後続は投げない）
+      if (seq !== execSeq) return;
+      const ok = await executeOne(statement.sql, i + 1, statements.length, credentials, seq);
+      if (!ok) return;
     }
   });
 }
 
-/** 1 文を実行してタブを足す。続けてよければ true */
-async function executeOne(one: string, position: number, total: number): Promise<boolean> {
+async function executeOne(
+  one: string,
+  position: number,
+  total: number,
+  credentials: ReturnType<typeof hostCredentialsStore.requireFor>,
+  seq: number
+): Promise<boolean> {
   const started = Date.now();
-  /** 何番目の文かを添える（複数文のときだけ。単一文の文言を変えないため） */
   const where = total > 1 ? `${position} 番目の文: ` : "";
+  const controller = new AbortController();
+  activeController = controller;
+  hostCredentialsStore.trackAbort(controller);
   try {
-    const res = await fetch("/api/host/sql", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        source: { system: props.system },
-        sql: one,
-        pageSize: pageSize.value,
-        ...(fetchLob.value ? { lobMaxBytes: 65536 } : {})
-      })
+    const data = await nativeHostApi.querySql(
+      props.system!,
+      credentials,
+      { sql: one, max_rows: pageSize.value },
+      controller.signal
+    );
+    if (seq !== execSeq) return false;
+    const seen = new Map<string, number>();
+    const columns: Column[] = data.columns.map((c, idx) => {
+      const base = c.name || `COL_${idx + 1}`;
+      const count = seen.get(base) ?? 0;
+      seen.set(base, count + 1);
+      return {
+        name: count === 0 ? base : `${base}_${count + 1}`,
+        typeName: String(c.type_code),
+        nullable: true
+      };
     });
-    const data = await res.json();
-    if (!res.ok) {
-      error.value = `${where}${data.error ?? "実行に失敗しました"}`;
-      // core のメッセージが既に SQLCODE を含むことがある（`prepare failed: SQLCODE=-204 …`）。
-      // その場合に併記すると二重に出る（実ブラウザ確認で判明）
-      if (data.sqlCode !== undefined && !String(error.value).includes("SQLCODE")) {
-        sqlDetail.value = `SQLCODE=${data.sqlCode} SQLSTATE=${data.sqlState}`;
+    const mappedRows: Row[] = data.rows.map((vals) => {
+      const obj: Row = {};
+      for (let i = 0; i < columns.length; i++) {
+        const v = vals[i];
+        obj[columns[i]!.name] =
+          v === null || v === undefined || typeof v === "string" || typeof v === "number" || typeof v === "boolean"
+            ? (v ?? null)
+            : JSON.stringify(v);
       }
-      recordConnection(data.connection);
-      record({
-        kind: "run",
-        sql: one,
-        status: "error",
-        ms: Date.now() - started,
-        detail: sqlDetail.value || String(error.value)
-      });
-      return false;
-    }
-    // **結果を返さない文はサーバーが `kind: "execute"` で返す。**
-    // 列の有無で見分けると「列が 0 の結果セット」と区別できない
-    const isExecute = data.kind === "execute";
+      return obj;
+    });
+    const isExecute = columns.length === 0 && data.update_count !== null;
     const tab: ResultTab = {
       id: `tab-${++tabSeq}`,
       index: position,
       sql: one,
-      columns: data.columns ?? [],
-      rows: data.rows ?? [],
-      hasMore: Boolean(data.hasMore),
-      resultSetId: data.resultSetId ?? "",
+      columns,
+      rows: mappedRows,
+      hasMore: false,
+      resultSetId: "",
       expired: false,
       ...(isExecute
         ? {
             execute: {
-              updateCount: Number(data.updateCount ?? 0),
-              hasRowCount: Boolean(data.hasRowCount),
-              ...(data.warning ? { warning: data.warning } : {}),
-              ...(Array.isArray(data.outputs) ? { outputs: data.outputs } : {}),
-              ...(typeof data.resultSets === "number" ? { resultSets: data.resultSets } : {}),
+              updateCount: Number(data.update_count ?? 0),
+              hasRowCount: true,
               ...(data.truncated ? { truncated: true } : {})
             }
           }
         : {})
     };
     tabs.value = [...tabs.value, tab];
-    // **選ぶのは最初のタブ**。書いた順に見るのが自然で、最後の文が確認用のこともある
     if (!activeTabId.value) activeTabId.value = tab.id;
-    recordConnection(data.connection);
     record({
       kind: "run",
       sql: one,
       status: "ok",
       ms: Date.now() - started,
-      // 行数の意味が無い文（DDL）では**件数を載せない**——0 と書くと「0 行に影響した」に見える
-      ...(tab.execute
-        ? tab.execute.hasRowCount
-          ? { rowCount: tab.execute.updateCount }
-          : {}
-        : { rowCount: tab.rows.length }),
-      hasMore: tab.hasMore,
-      ...(tab.execute?.warning
-        ? { detail: `SQLCODE=${tab.execute.warning.sqlCode} SQLSTATE=${tab.execute.warning.sqlState}` }
-        : {})
+      ...(tab.execute ? { rowCount: tab.execute.updateCount } : { rowCount: tab.rows.length }),
+      hasMore: false
     });
     return true;
   } catch (e) {
-    error.value = `${where}実行に失敗しました: ${String(e)}`;
-    record({ kind: "run", sql: one, status: "error", ms: Date.now() - started, detail: String(e) });
+    if (seq !== execSeq || isHostApiCancelled(e)) return false;
+    error.value = `${where}${e instanceof Error ? e.message : `実行に失敗しました: ${String(e)}`}`;
+    record({ kind: "run", sql: one, status: "error", ms: Date.now() - started, detail: String(error.value) });
     return false;
+  } finally {
+    hostCredentialsStore.untrackAbort(controller);
+    if (activeController === controller) activeController = undefined;
   }
 }
 
-/**
- * タブを選ぶ。**列幅とスクロール位置はタブごとに保たれる**——表のインスタンスを
- * KeepAlive で持っているため（スクロール位置は表側が自分で覚えている）
- */
 function selectTab(id: string): void {
   activeTabId.value = id;
 }
 
-/**
- * 続きを読み足す。**End / PageDown / スクロールのすべてがここを通る**。
- * 二重に走らせない（`loadingMore`）。
- */
 async function loadMore(): Promise<void> {
-  const tab = activeTab.value;
-  if (!tab || !tab.hasMore || loadingMore.value || !tab.resultSetId) return;
-  loadingMore.value = true;
-  const started = Date.now();
-  // **表示中のタブの文**でログを残す（複数文では入力欄と一致しない）
-  const ranSql = tab.sql;
-  try {
-    const res = await fetch(`/api/host/sql/${tab.resultSetId}/next`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ pageSize: pageSize.value })
-    });
-    const data = await res.json();
-    if (res.status === 404) {
-      // **黙って空にしない**——期限切れだと分かるようにする
-      tab.expired = true;
-      tab.hasMore = false;
-      record({
-        kind: "more", sql: ranSql, status: "error", ms: Date.now() - started,
-        detail: "結果セットの保持期限が切れました"
-      });
-      return;
-    }
-    if (!res.ok) {
-      error.value = data.error ?? "続きの取得に失敗しました";
-      tab.hasMore = false;
-      record({ kind: "more", sql: ranSql, status: "error", ms: Date.now() - started, detail: String(error.value) });
-      return;
-    }
-    const added = (data.rows ?? []).length;
-    tab.rows = [...tab.rows, ...(data.rows ?? [])];
-    tab.hasMore = Boolean(data.hasMore);
-    record({
-      kind: "more", sql: ranSql, status: "ok", ms: Date.now() - started,
-      rowCount: added, hasMore: tab.hasMore
-    });
-  } catch (e) {
-    error.value = `続きの取得に失敗しました: ${String(e)}`;
-    tab.hasMore = false;
-    record({ kind: "more", sql: ranSql, status: "error", ms: Date.now() - started, detail: String(e) });
-  } finally {
-    loadingMore.value = false;
-  }
+  // 現行 Rust `/api/host/sql/query` は単一応答（max_rows 上限付き）のためカーソル継続は未対応。
 }
 
 
@@ -922,6 +814,7 @@ function download(): void {
     </aside>
 
   <div class="sql-pane">
+    <HostCredentialBar :system="props.system" :busy="loading" @cancel="cancelExecute" />
     <header>
       <h2>SQL</h2>
       <label title="1 回の読み足しで取得する件数です（上限ではありません）">
@@ -935,12 +828,12 @@ function download(): void {
         LOB の中身も取得
       </label>
       <button :disabled="!canRun" @click="execute">{{ loading ? "実行中…" : "実行" }}</button>
-      <button :disabled="!canRun || planBusy" :title="MSG_PLAN_MODE_RUN_HINT" @click="explain('run')">
-        {{ planBusy ? "計画を取得中…" : MSG_PLAN_MODE_RUN }}
+      <button disabled :title="MSG_NATIVE_UNAVAILABLE" @click="explain('run')">
+        {{ MSG_PLAN_MODE_RUN }}
       </button>
       <button
-        :disabled="!canRun || planBusy"
-        :title="MSG_PLAN_MODE_NO_ROWS_HINT"
+        disabled
+        :title="MSG_NATIVE_UNAVAILABLE"
         @click="explain('no-rows')"
       >
         {{ MSG_PLAN_MODE_NO_ROWS }}

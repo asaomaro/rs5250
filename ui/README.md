@@ -16,6 +16,6 @@ bun typecheck.ts --noEmit -p tsconfig.json
 
 型検査には`typecheck.ts`を使います。固定版BunのCommonJS読み込みでは、`vue-tsc`の`fs.readFileSync`フックが適用されず、通常のCLI入口だけではVueファイルが検査されませんでした。公式Volarの`transformTscContent`を事前適用した一時入口をTypeScriptの標準ライブラリと同じディレクトリへ作り、公式`vue-tsc.run`で検査します。親プロセスが終了結果を検査し一時入口を削除します。独自のVueコンパイラ・型検査器は作っていません。scriptとtemplate双方へ型エラーを入れる負対照で検出を確認しています。
 
-保存された5250（通常SBCS・満杯直後終了・DBCS O/E/J/G・継続欄・Unicode・wordwrap・Reset/SysReq・ENPTUI表示/選択）・TN3270・VT・5250プリンター（SCSプレビュー/ファイル取得/明示EOJ判断）および認証・基本設定CRUDをnative APIへ結線済みです。Linux実WebViewの合成ホストでは2利用者のログイン・設定フォームからの新規セッション作成・単一AID・非表示保持・Field Exit右ゼロ寄せ・切断・ログアウトを確認しました。Windows・OS IME・実機・外観のピクセル比較・HPT WebView結合・ホストサービス/監視/マクロは未確認です。未結線の設定や機能は選択を抑止または明示拒否し、旧WS・APIへfallbackしません。既存Rust製品の通常配信先`web/`はまだ切り替えていません。
+保存された5250（通常SBCS・満杯直後終了・DBCS O/E/J/G・継続欄・Unicode・wordwrap・Reset/SysReq・ENPTUI表示/選択）・TN3270・VT・5250プリンター（SCSプレビュー/ファイル取得/明示EOJ判断）・認証・基本設定CRUD、およびホストサービス5ペイン（ホスト一覧：ジョブ/オブジェクト/ユーザー、SQL、IFS一覧/プレビュー、スプール一覧/本文、CLコマンド直接実行）をnative APIへ結線済みです。Linux実WebViewの合成ホストでは2利用者のログイン・設定フォームからの新規セッション作成・単一AID・非表示保持・Field Exit右ゼロ寄せ・切断・ログアウトを確認しました。Windows・OS IME・実機・外観のピクセル比較・HPT WebView結合・監視/マクロは未確認です。未結線の設定や機能は選択を抑止または明示拒否し、旧WS・APIへfallbackしません。既存Rust製品の通常配信先`web/`はまだ切り替えていません。
 
 旧設定や旧ブラウザー保存の移行処理を製品へ持ち込まず、現行API・認可・秘密・版付き入力へ接続します。UIを別のCanvas/画面で作り直す方針には戻しません。

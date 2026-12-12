@@ -4,8 +4,8 @@ import { hostCredentialsStore } from "../stores/hostCredentials.js";
 import { parseSettingsRef } from "../native/settings.js";
 
 const props = defineProps<{
-  system?: string;
-  busy?: boolean;
+  system?: string | undefined;
+  busy?: boolean | undefined;
 }>();
 
 const emit = defineEmits<{
