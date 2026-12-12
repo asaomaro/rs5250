@@ -8,7 +8,7 @@ T1（`settings/shared.rs` の `auto_print_printer` 追加・`validate_printer_na
       対象: `crates/server/src/settings/shared.rs`, `crates/server/src/settings/store.rs`, `crates/server/src/application/settings.rs`, `crates/server/src/application/access.rs`, `crates/server/src/printer/os_print.rs`, `crates/server/src/printer/report.rs`, `crates/server/src/printer/mod.rs`, `crates/server/src/printer/association.rs`
       依存: なし
       AC: AC1, AC2, AC3
-- [ ] T2: 合成 TN5250 プリンター対向結合試験 `crates/server/tests/auto_print.rs`（権限境界 403/200・不正プリンター名 400・個人スコープ非継承・SCS PDF 自動印刷・HPT raw 自動印刷・`Cleared` 非適用・非ゼロ終了/タイムアウト/取消/`lp`不在/`auto_pdf`併用片側失敗の fail-closed と子プロセス回収と一時ファイルゼロ残留と実パス非露出）を追加し、`cargo test -j 2 -p ts5250-server --offline --locked`・`DISPLAY=:98 aidev smoke`・独立 `cross` 点検を完了する。
+- [x] T2: 合成 TN5250 プリンター対向結合試験 `crates/server/tests/auto_print.rs`（権限境界 403/200・不正プリンター名 400・個人スコープ非継承・SCS PDF 自動印刷・HPT raw 自動印刷・`Cleared` 非適用・非ゼロ終了/タイムアウト/取消/`lp`不在/`auto_pdf`併用片側失敗の fail-closed と子プロセス回収と一時ファイルゼロ残留と実パス非露出）を追加し、`cargo test -j 2 -p ts5250-server --offline --locked`・`DISPLAY=:98 aidev smoke`・独立 `cross` 点検を完了する。
       対象: `crates/server/tests/auto_print.rs`
       依存: T1
       AC: AC1, AC2, AC3, AC4

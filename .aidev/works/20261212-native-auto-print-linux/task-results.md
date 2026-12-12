@@ -6,3 +6,12 @@
   - `cargo fmt -p ts5250-server -- --check` → exit 0
   - `cargo test -j 2 -p ts5250-server --lib printer --offline --locked` → 9 passed, 0 failed
   - 独立 `taskcheck` round 1 (`CHECK: ok`, nit 2 件修正・再検証済み)
+
+## T2 (`crates/server/tests/auto_print.rs`)
+- 対象: 合成 TN5250 プリンター対向 + 合成 `lp` 実行ファイルによる権限境界・入力検証・個人スコープ非継承・SCS PDF / HPT raw / Cleared・失敗/タイムアウト/切断取消/`lp`不在/`auto_pdf`併用片側失敗の結合検証。
+- 検証:
+  - `cargo test -j 2 -p ts5250-server --test auto_print --offline --locked` → 3 passed, 0 failed
+  - `cargo test -j 2 -p ts5250-server --offline --locked` → 全テスト pass
+  - `DISPLAY=:98 aidev smoke` → exit 0 (19/19 pass)
+  - 独立 `cross` taskcheck (`CHECK: ok`, 0 findings)
+- 未検証範囲: Windows OS プリンター自動印刷 (`T13.auto-print-windows`)、実 CUPS サーバー・物理プリンター、実 IBM i ホスト。

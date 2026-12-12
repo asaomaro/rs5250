@@ -13,7 +13,7 @@ pub(super) const DOCUMENT: &[u8] = b"server-settings";
 pub struct PrinterPolicy {
     pub auto_pdf_directory: Option<PathBuf>,
     pub auto_print: bool,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auto_print_printer: Option<String>,
 }
 
