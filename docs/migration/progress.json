@@ -1787,10 +1787,26 @@
           "environment": "windows x86_64",
           "acceptance": "公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。",
           "weight": "1/40",
-          "status": "remaining",
-          "remaining_kind": "unimplemented",
-          "note": "この条件の実装・結合検証・独立レビューが揃っていない。",
-          "evidence": {}
+          "status": "accepted",
+          "note": "native Windows x86_64 MSVC で examples ビルド・全ターゲット試験・Node なし固定対向結合検証（22 cases passed）・独立最終レビューを通過。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/client/database/workflow.rs",
+              "crates/hostserver/src/client/database/plan.rs",
+              "crates/hostserver/examples/hostserver_database_probe.rs",
+              "crates/hostserver/examples/hostserver_database_probe/workflow.rs",
+              "crates/hostserver/examples/hostserver_database_probe/plan.rs"
+            ],
+            "integration": [
+              "scripts/tests/test_hostserver_database_live.py",
+              "scripts/tests/test_hostserver_database_probe.py",
+              ".aidev/works/20261212-native-sql-workflow-plan-windows/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-sql-workflow-plan-windows/review.md"
+            ]
+          },
+          "remaining_kind": null
         },
         {
           "id": "T11.sql-workflow-live-linux",
@@ -1850,10 +1866,26 @@
           "environment": "windows x86_64",
           "acceptance": "公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。",
           "weight": "1/40",
-          "status": "remaining",
-          "remaining_kind": "unimplemented",
-          "note": "この条件の実装・結合検証・独立レビューが揃っていない。",
-          "evidence": {}
+          "status": "accepted",
+          "note": "native Windows x86_64 MSVC で examples ビルド・全ターゲット試験・Node なし固定対向結合検証（22 cases passed）・独立最終レビューを通過。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/client/database/workflow.rs",
+              "crates/hostserver/src/client/database/plan.rs",
+              "crates/hostserver/examples/hostserver_database_probe.rs",
+              "crates/hostserver/examples/hostserver_database_probe/workflow.rs",
+              "crates/hostserver/examples/hostserver_database_probe/plan.rs"
+            ],
+            "integration": [
+              "scripts/tests/test_hostserver_database_live.py",
+              "scripts/tests/test_hostserver_database_probe.py",
+              ".aidev/works/20261212-native-sql-workflow-plan-windows/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-sql-workflow-plan-windows/review.md"
+            ]
+          },
+          "remaining_kind": null
         },
         {
           "id": "T11.sql-plan-live-linux",
@@ -2709,5 +2741,7 @@
       ]
     }
   ],
-  "basis_sha256": "ae053aeb18dc95bee09b0373a73a484578e18510eb5d76df1d9c7f237fac6b07"
+  "basis_sha256": "ae053aeb18dc95bee09b0373a73a484578e18510eb5d76df1d9c7f237fac6b07",
+  "updated_at": "2026-12-12",
+  "previous_snapshot": "docs/migration/snapshots/before-20261212-sql-workflow-plan-windows.json"
 }
