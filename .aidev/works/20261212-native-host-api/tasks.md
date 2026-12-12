@@ -12,7 +12,7 @@ T1（依存・信頼境界・ライフサイクル/取消・安全エラー・at
       対象: `crates/server/src/application/host/ops.rs`, `crates/server/src/application/host/mod.rs`, `crates/server/src/application/host/error.rs`
       依存: T1
       AC: AC1, AC2, AC3, AC4, AC5
-- [ ] T3: ループバック結合試験 `crates/server/tests/host_api.rs` を追加し、認可/スコープ/ロール（401/403/404/400/413）、`use_stored_credential` 規則、TLS（正常・未設定409・非信頼CA/ホスト名不一致の平文フォールバックなし）、ログアウト/取消・サーバー終了・クライアント切断時の取消とソケット閉鎖、タイムアウト/拒否/上限飽和（429）・機密非露出、全14エンドポイントの結合実行を検証し、`cargo test -p ts5250-server --offline --locked`・`DISPLAY=:98 aidev smoke`・独立 `cross` 点検を完了する。
+- [x] T3: ループバック結合試験 `crates/server/tests/host_api.rs` を追加し、認可/スコープ/ロール（401/403/404/400/413）、`use_stored_credential` 規則、TLS（正常・未設定409・非信頼CA/ホスト名不一致の平文フォールバックなし）、ログアウト/取消・サーバー終了・クライアント切断時の取消とソケット閉鎖、タイムアウト/拒否/上限飽和（429）・機密非露出、全14エンドポイントの結合実行を検証し、`cargo test -p ts5250-server --offline --locked`・`DISPLAY=:98 aidev smoke`・独立 `cross` 点検を完了する。
       対象: `crates/server/tests/host_api.rs`
       依存: T2
       AC: AC1, AC2, AC3, AC4, AC5, AC6

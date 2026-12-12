@@ -1279,23 +1279,7 @@ pub(super) async fn ifs_read(
                         if ifs.is_open() {
                             let _ = ifs.close().await;
                         }
-                        return Err(HostApiError::Host {
-                            status: StatusCode::BAD_GATEWAY,
-                            code: "HOST_ERROR",
-                            message: "IFSファイルの読取りに失敗しました",
-                            kind: "ifs_read_failed",
-                            phase: "ifs_read",
-                            delivery: match failure.delivery() {
-                                ts5250_hostserver::client::Delivery::NotSent => "not_sent",
-                                ts5250_hostserver::client::Delivery::PossiblySent => {
-                                    "possibly_sent"
-                                }
-                                ts5250_hostserver::client::Delivery::ReplyReceived => {
-                                    "reply_received"
-                                }
-                            },
-                            host_return_code: None,
-                        });
+                        return Err(HostApiError::from(failure));
                     }
                     let raw = result.body().expose();
                     IfsReadResponse {
@@ -1321,33 +1305,25 @@ pub(super) async fn ifs_read(
                         if ifs.is_open() {
                             let _ = ifs.close().await;
                         }
-                        return Err(HostApiError::Host {
-                            status: StatusCode::BAD_GATEWAY,
-                            code: "HOST_ERROR",
-                            message: "IFSファイルの読取りに失敗しました",
-                            kind: "ifs_read_failed",
-                            phase: "ifs_read",
-                            delivery: match failure.delivery() {
-                                ts5250_hostserver::client::Delivery::NotSent => "not_sent",
-                                ts5250_hostserver::client::Delivery::PossiblySent => {
-                                    "possibly_sent"
-                                }
-                                ts5250_hostserver::client::Delivery::ReplyReceived => {
-                                    "reply_received"
-                                }
-                            },
-                            host_return_code: None,
-                        });
+                        return Err(HostApiError::from(failure));
                     }
-                    let decoded = result.text().map_err(|_| HostApiError::Host {
-                        status: StatusCode::BAD_GATEWAY,
-                        code: "HOST_ERROR",
-                        message: "IFSテキストの文字変換に失敗しました",
-                        kind: "text_encoding",
-                        phase: "ifs_read",
-                        delivery: "reply_received",
-                        host_return_code: None,
-                    })?;
+                    let decoded = match result.text() {
+                        Ok(decoded) => decoded,
+                        Err(_) => {
+                            if ifs.is_open() {
+                                let _ = ifs.close().await;
+                            }
+                            return Err(HostApiError::Host {
+                                status: StatusCode::BAD_GATEWAY,
+                                code: "HOST_ERROR",
+                                message: "IFSテキストの文字変換に失敗しました",
+                                kind: "text_encoding",
+                                phase: "ifs_read",
+                                delivery: "reply_received",
+                                host_return_code: None,
+                            });
+                        }
+                    };
                     let ccsid = match result.tag() {
                         Some(IfsContentTag::Present(c)) => Some(*c),
                         _ => req.ccsid,
@@ -1461,19 +1437,7 @@ pub(super) async fn spool_read(
             let result = print.read_spooled_file(&id, read_opts).await;
             let _ = print.close().await;
             if let SpoolTransferEnd::Failed(failure) = result.end() {
-                return Err(HostApiError::Host {
-                    status: StatusCode::BAD_GATEWAY,
-                    code: "HOST_ERROR",
-                    message: "スプールの読取りに失敗しました",
-                    kind: "spool_read_failed",
-                    phase: "print_spool_read",
-                    delivery: match failure.delivery() {
-                        ts5250_hostserver::client::Delivery::NotSent => "not_sent",
-                        ts5250_hostserver::client::Delivery::PossiblySent => "possibly_sent",
-                        ts5250_hostserver::client::Delivery::ReplyReceived => "reply_received",
-                    },
-                    host_return_code: None,
-                });
+                return Err(HostApiError::from(failure));
             }
             let cleanup = match result.cleanup() {
                 SpoolCleanup::NotOpened => "not_opened",

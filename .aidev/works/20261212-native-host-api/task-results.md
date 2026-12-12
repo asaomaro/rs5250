@@ -10,3 +10,7 @@
 - Added strict RFC 4648 base64 codec (`crates/server/src/application/host/base64.rs`) and all 12 service endpoints (`crates/server/src/application/host/services.rs`): `/api/host/command`, `/api/host/lists/{objects,users,jobs,spools}`, `/api/host/sql/query`, `/api/host/ifs/{list,read}`, `/api/host/spool/read`, `/api/host/dtaq/{attributes,send,receive}`.
 - Wired all 14 `/api/host/*` routes in `crates/server/src/application/host/mod.rs` and added `From<&DatabaseFailure> for HostApiError`.
 - Verification: `cargo test -p ts5250-server --lib -j 2 --offline --locked` (51 passed, 0 failed) + `cargo fmt -p ts5250-server -- --check`.
+
+## T3
+- Added `crates/server/tests/host_api.rs` (5 integration test functions covering auth/scope/role/missing-store/validation/stored-credentials, TLS valid + missing-trust 409 + untrusted CA / hostname mismatch without plaintext fallback, cancellation on logout + server shutdown + HTTP client disconnect, timeout 504 + host refusal 422 + 16-slot concurrency saturation 429 + secret non-disclosure, and end-to-end loopback execution of all 14 `/api/host/*` endpoints including IFS refusal 422 and `dtaq/receive` `wait_seconds > 30` 400).
+- Verification: `cargo test -p ts5250-server -j 2 --offline --locked` (51 lib + 3 account_init + 5 host_api + 52 server = 111 passed, 0 failed), `cargo fmt -p ts5250-server -- --check`, `DISPLAY=:98 aidev smoke` (pass, exit 0, 19 checks), and independent delegated `cross` taskcheck (1 MUST fixed + re-verified).

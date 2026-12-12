@@ -223,8 +223,8 @@ impl From<DatabaseFailure> for HostApiError {
     }
 }
 
-impl From<IfsFailure> for HostApiError {
-    fn from(failure: IfsFailure) -> Self {
+impl From<&IfsFailure> for HostApiError {
+    fn from(failure: &IfsFailure) -> Self {
         let phase = ifs_stage_name(failure.stage());
         let delivery = delivery_name(failure.delivery());
         match failure.kind() {
@@ -296,8 +296,14 @@ impl From<IfsFailure> for HostApiError {
     }
 }
 
-impl From<PrintFailure> for HostApiError {
-    fn from(failure: PrintFailure) -> Self {
+impl From<IfsFailure> for HostApiError {
+    fn from(failure: IfsFailure) -> Self {
+        Self::from(&failure)
+    }
+}
+
+impl From<&PrintFailure> for HostApiError {
+    fn from(failure: &PrintFailure) -> Self {
         let phase = print_stage_name(failure.stage());
         let delivery = delivery_name(failure.delivery());
         match failure.kind() {
@@ -348,6 +354,12 @@ impl From<PrintFailure> for HostApiError {
                 host_return_code: None,
             },
         }
+    }
+}
+
+impl From<PrintFailure> for HostApiError {
+    fn from(failure: PrintFailure) -> Self {
+        Self::from(&failure)
     }
 }
 
