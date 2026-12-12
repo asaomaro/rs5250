@@ -1,10 +1,11 @@
 //! WebViewと同一プロセスのRustサーバーを所有する。Nodeサイドカーは起動しない。
 //! GUIスレッドは起動待ちで止めず、workerからの画面操作をmain threadへ送る。
 mod policy;
+mod save_dialog;
 
 use std::sync::{
     Arc, Mutex,
-    atomic::{AtomicBool, Ordering},
+    atomic::{AtomicBool, AtomicUsize, Ordering},
 };
 use std::{path::PathBuf, thread, time::Duration};
 use tauri::{
@@ -385,6 +386,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             let load_session = setup_session.clone();
             let title_session = setup_session.clone();
             let download_session = setup_session.clone();
+            let pending_downloads = Arc::new(AtomicUsize::new(0));
             let window=WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("ts5250")
                 .inner_size(1100.0, 760.0)
@@ -396,25 +398,41 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 })
                 // 外部リンクと印刷windowの製品対応はT5で個別に検証する。
                 .on_new_window(|_, _| NewWindowResponse::Deny)
-                .on_download(move |_, event| {
-                    let Some(directory) = fixture_downloads.as_ref() else { return true; };
-                    match event {
-                        tauri::webview::DownloadEvent::Requested { url, destination } => {
-                            let origin = download_session.origin.lock().unwrap();
-                            if !origin.as_ref().is_some_and(|expected| expected.origin() == url.origin())
-                                || !url.path().starts_with("/api/printers/") || !url.path().ends_with("/file") {
-                                return false;
-                            }
-                            let Some(file) = destination.file_name() else { return false; };
-                            *destination = directory.join(file);
-                            println!("{}", serde_json::json!({"event":"printer-download-start","path":url.path()}));
-                        }
-                        tauri::webview::DownloadEvent::Finished { success, .. } => {
-                            println!("{}", serde_json::json!({"event":"printer-download-end","success":success}));
-                        }
-                        _ => {}
+                .on_download(move |webview, event| {
+                    #[cfg(target_os = "linux")]
+                    {
+                        let _ = &fixture_downloads;
+                        let origin = download_session.origin.lock().unwrap().clone();
+                        return save_dialog::handle_download_event(
+                            &webview,
+                            event,
+                            origin.as_ref(),
+                            &pending_downloads,
+                            smoke,
+                        );
                     }
-                    true
+                    #[cfg(not(target_os = "linux"))]
+                    {
+                        let _ = (&webview, &pending_downloads);
+                        let Some(directory) = fixture_downloads.as_ref() else { return true; };
+                        match event {
+                            tauri::webview::DownloadEvent::Requested { url, destination } => {
+                                let origin = download_session.origin.lock().unwrap();
+                                if !origin.as_ref().is_some_and(|expected| expected.origin() == url.origin())
+                                    || !url.path().starts_with("/api/printers/") || !url.path().ends_with("/file") {
+                                    return false;
+                                }
+                                let Some(file) = destination.file_name() else { return false; };
+                                *destination = directory.join(file);
+                                println!("{}", serde_json::json!({"event":"printer-download-start","path":url.path()}));
+                            }
+                            tauri::webview::DownloadEvent::Finished { success, .. } => {
+                                println!("{}", serde_json::json!({"event":"printer-download-end","success":success}));
+                            }
+                            _ => {}
+                        }
+                        true
+                    }
                 })
                 .on_page_load(move |window, payload| {
                     if payload.event() == PageLoadEvent::Finished {

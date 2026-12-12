@@ -4389,6 +4389,7 @@ name = "ts5250-desktop"
 version = "0.1.0"
 dependencies = [
  "ctrlc",
+ "gtk",
  "serde_json",
  "tauri",
  "tauri-build",

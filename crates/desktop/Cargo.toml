@@ -12,5 +12,8 @@ ts5250-server = { path = "../server" }
 serde_json.workspace = true
 ctrlc.workspace = true
 
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.18"
+
 [build-dependencies]
 tauri-build = "2.7.4"
