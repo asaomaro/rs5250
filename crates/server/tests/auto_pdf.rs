@@ -229,6 +229,8 @@ fn accept_peer(listener: &TcpListener) -> TcpStream {
     while Instant::now() < deadline {
         match listener.accept() {
             Ok((stream, _)) => {
+                // On Windows, accepted sockets inherit non-blocking mode from a non-blocking listener.
+                stream.set_nonblocking(false).unwrap();
                 stream
                     .set_read_timeout(Some(Duration::from_secs(5)))
                     .unwrap();

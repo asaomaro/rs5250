@@ -17,13 +17,17 @@ use axum::{
     http::{HeaderValue, header},
 };
 use serde_json::{Value, json};
+#[cfg(unix)]
+use std::{
+    io::IsTerminal,
+    process::{Command, Stdio},
+};
 use std::{
     ffi::OsString,
     fmt,
-    io::{self, IsTerminal, Read, Write},
+    io::{self, Read, Write},
     net::SocketAddr,
     path::PathBuf,
-    process::{Command, Stdio},
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
@@ -209,6 +213,7 @@ pub fn parse_args(input: &[OsString]) -> Result<TuiArgs, TuiArgError> {
 }
 
 struct RawTermGuard {
+    #[cfg(unix)]
     saved: Option<String>,
 }
 
@@ -262,7 +267,7 @@ impl RawTermGuard {
         }
         #[cfg(not(unix))]
         {
-            Ok(Self { saved: None })
+            Ok(Self {})
         }
     }
 }

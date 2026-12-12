@@ -499,16 +499,21 @@ fn tui_shutdown_on_sigterm_eof_and_broken_pipe() {
             vec![make_session("disp1", "sys1", SessionKind::Display)],
         );
 
-        let mut child = Command::new(server_bin())
-            .env("PATH", NODE_FREE_PATH)
+        let mut cmd = Command::new(server_bin());
+        cmd.env("PATH", NODE_FREE_PATH)
             .args(["tui", "--state-dir"])
             .arg(&state)
             .args(["--session", "disp1"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
+            .stderr(Stdio::piped());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+            cmd.creation_flags(CREATE_NEW_PROCESS_GROUP);
+        }
+        let mut child = cmd.spawn().unwrap();
         let mut stdin = Some(child.stdin.take().unwrap());
         let mut stdout = child.stdout.take().unwrap();
 
@@ -521,11 +526,24 @@ fn tui_shutdown_on_sigterm_eof_and_broken_pipe() {
 
         match mode {
             Mode::Sigterm => {
-                let kill = Command::new("/bin/kill")
-                    .args(["-TERM", &child.id().to_string()])
-                    .status()
-                    .unwrap();
-                assert!(kill.success());
+                #[cfg(unix)]
+                {
+                    let kill = Command::new("/bin/kill")
+                        .args(["-TERM", &child.id().to_string()])
+                        .status()
+                        .unwrap();
+                    assert!(kill.success());
+                }
+                #[cfg(windows)]
+                {
+                    unsafe extern "system" {
+                        fn GenerateConsoleCtrlEvent(dw_ctrl_event: u32, dw_process_group_id: u32)
+                        -> i32;
+                    }
+                    const CTRL_BREAK_EVENT: u32 = 1;
+                    let ok = unsafe { GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, child.id()) };
+                    assert_ne!(ok, 0, "GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT) failed");
+                }
             }
             Mode::Eof => {
                 let _ = stdin.take();
