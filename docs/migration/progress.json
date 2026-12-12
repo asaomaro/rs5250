@@ -5,9 +5,9 @@
     "reason": "利用経路の独立受入へ再算定。旧概算60％や親チェック8/14との実開発差を算出しない。"
   },
   "as_of": "2026-12-12",
-  "source_revision": "236f067b2c67f819da6283870153e265ca342caf",
+  "source_revision": "b8d6070b775ae0ce0465598baefe023b22888e22",
   "basis": "docs/migration/progress-basis-v1.json",
-  "previous": "docs/migration/snapshots/before-20261212-host-ui-linux.json",
+  "previous": "docs/migration/snapshots/before-20261212-cli-tui-linux.json",
   "legacy": {
     "parent_complete": 8,
     "parent_count": 14,
@@ -2392,10 +2392,22 @@
           "environment": "linux x86_64",
           "acceptance": "製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。",
           "weight": "1/28",
-          "status": "remaining",
-          "remaining_kind": "unimplemented",
-          "note": "この条件の実装・結合検証・独立レビューが揃っていない。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "ts5250-server tui（HTTP 非待受け・Authority::local()）の Linux Node 非依存サブプロセス試験および実 Linux PTY 結合試験（raw モード遷移・秘匿欄非露出・TN5250 接続/入力/切断・TLS fail-closed・SIGTERM/EOF/BrokenPipe/HostClose・settings.lock と termios 復元）と独立最終レビューを確認。TN3270/VT 実ソケット、Windows、実 IBM i・OS IME は未検証。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/tui.rs",
+              "crates/server/src/main.rs"
+            ],
+            "integration": [
+              "crates/server/tests/tui.rs",
+              ".aidev/works/20261212-native-cli-tui-linux/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-cli-tui-linux/review.md"
+            ]
+          }
         },
         {
           "id": "T13.cli-tui-windows",

@@ -16,3 +16,9 @@
   - `DISPLAY=:98 aidev smoke`: `smoke: pass (exit 0, 19 本)`
   - 独立 `cross` 点検（`531158c6-ea1e-4bf0-b4c9-e7bb018ae8df`）: 初回 `FAIL`（`Mode::BrokenPipe` の `stdin` 維持＋実書込み誘発、`Mode::HostClose` 追加、PTY テストの決定論的同期、`saturating_add`）→ 修正再点検 `VERDICT: PASS` (`MUST: 0 / SHOULD: 0 / NIT: 0`)
 - **進捗台帳への影響**: 独立最終 `review` 未完了のため T3 で更新する。
+
+## T3: 独立最終レビュー完了・移行進捗台帳の更新 (`T13.cli-tui-linux`)
+- **変更ファイル**: `docs/migration/snapshots/before-20261212-cli-tui-linux.json`, `docs/migration/progress.json`, `docs/migration/progress.md`, `.aidev/works/20261212-native-cli-tui-linux/{test-result.md,review.md,tasks.md,task-results.md}`
+- **検証**:
+  - 独立最終レビュー（`3317485f-3a6c-4d8d-81cf-f7874bf45218`）: `VERDICT: APPROVED` (`MUST: 0 / SHOULD: 0 / NIT: 0`)
+  - `python3 scripts/migration-progress.py --write && python3 scripts/migration-progress.py --check && python3 -I scripts/tests/test_migration_progress.py`: pass (`T13.cli-tui-linux` 受入済みへ更新)
