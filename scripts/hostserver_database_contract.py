@@ -4,8 +4,15 @@ from hostserver_program import contract as common
 
 InvalidReceipt = common.InvalidReceipt
 
-SCENARIOS = ("read_only", "lob", "transaction", "cancel")
-COUNTS = {"read_only": 3, "lob": 3, "transaction": 14, "cancel": 2}
+SCENARIOS = ("read_only", "lob", "transaction", "cancel", "workflow", "plan")
+COUNTS = {
+    "read_only": 3,
+    "lob": 3,
+    "transaction": 14,
+    "cancel": 2,
+    "workflow": 4,
+    "plan": 3,
+}
 SQL_ERRORS = frozenset(
     """
     invalid_frame unexpected_reply unsupported_compression invalid_input invalid_length overflow
@@ -24,6 +31,14 @@ TRANSACTION_RECEIPT_COUNTS = (1, 4, 8, 11, 12, 14)
 CANCEL_KEYS = (
     "baseline_completed", "request_acknowledged", "request_delivery", "target",
     "control_closed", "control_close_failed", "control_end_job",
+)
+WORKFLOW_KEYS = (
+    "parsed_rows", "committed_rows", "uncertain_from", "uncertain_to",
+    "batch_completed", "statement_closed", "table_dropped",
+)
+PLAN_KEYS = (
+    "availability", "summary_count", "detail_node_count", "record_count",
+    "statement_closed", "table_dropped",
 )
 BASE_KEYS = ("version", "scenario", "ok", "failure", "sql_operations")
 
@@ -87,10 +102,58 @@ def cancel(value, count, ok):
         common.require(value["target"] == "completed")
 
 
+def workflow(value, count, ok):
+    common.keys(value, WORKFLOW_KEYS)
+    common.integer(value["parsed_rows"], 0, 2)
+    common.integer(value["committed_rows"], 0, 2)
+    common.integer(value["batch_completed"], 0, 2)
+    common.boolean(value["statement_closed"])
+    common.boolean(value["table_dropped"])
+    u_from = value["uncertain_from"]
+    u_to = value["uncertain_to"]
+    if u_from is None or u_to is None:
+        common.require(u_from is None and u_to is None)
+    else:
+        common.integer(u_from, 1, 2)
+        common.integer(u_to, u_from, 2)
+    if ok:
+        common.require(
+            count == COUNTS["workflow"]
+            and value["parsed_rows"] == 2
+            and value["committed_rows"] == 2
+            and u_from is None
+            and value["batch_completed"] == 2
+            and value["statement_closed"]
+            and value["table_dropped"]
+        )
+
+
+def plan(value, count, ok):
+    common.keys(value, PLAN_KEYS)
+    common.choice(value["availability"], ("available", "unavailable", "failed"))
+    common.integer(value["summary_count"], 0, 64)
+    common.integer(value["detail_node_count"], 0, 256)
+    common.integer(value["record_count"], 0, 256)
+    common.boolean(value["statement_closed"])
+    common.boolean(value["table_dropped"])
+    if value["availability"] == "available":
+        common.require(count == 3 and value["statement_closed"] and value["table_dropped"])
+    elif value["availability"] == "unavailable":
+        common.require(
+            count == 1
+            and value["summary_count"] == 0
+            and value["detail_node_count"] == 0
+            and value["record_count"] == 0
+            and not value["table_dropped"]
+        )
+    else:
+        common.require(not ok)
+
+
 def decode(raw, scenario):
     common.choice(scenario, SCENARIOS)
     document = common.decode_document(raw)
-    details = (scenario,) if scenario in ("transaction", "cancel") else ()
+    details = (scenario,) if scenario in ("transaction", "cancel", "workflow", "plan") else ()
     common.keys(document, (*BASE_KEYS, *details))
     common.integer(document["version"], 1, 1)
     common.choice(document["scenario"], (scenario,))
@@ -99,11 +162,18 @@ def decode(raw, scenario):
     common.integer(count, 0, COUNTS[scenario])
     problem = document["failure"]
     if document["ok"]:
-        common.require(count == COUNTS[scenario] and problem is None)
+        if scenario == "plan" and document["plan"]["availability"] == "unavailable":
+            common.require(count == 1 and problem is None)
+        else:
+            common.require(count == COUNTS[scenario] and problem is None)
     else:
         failure(problem)
     if scenario == "transaction":
         transaction(document[scenario], count, document["ok"])
     elif scenario == "cancel":
         cancel(document[scenario], count, document["ok"])
+    elif scenario == "workflow":
+        workflow(document[scenario], count, document["ok"])
+    elif scenario == "plan":
+        plan(document[scenario], count, document["ok"])
     return document

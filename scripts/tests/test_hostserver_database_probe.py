@@ -474,6 +474,136 @@ def cancel_target(peer, sign_listener, db_listener, rejected):
     assert peer.recv(1) == b""
 
 
+def workflow_peer(peer, case):
+    database_bootstrap(peer)
+    conv = SqlPeer(peer)
+    integer = (497, 4, 0, 0, 0)
+    two_ints = descriptors([integer, integer])
+
+    # 1. DECLARE QTEMP.TS5250WF
+    conv.prepare(
+        b"",
+        None,
+        b"DECLARE GLOBAL TEMPORARY TABLE TS5250WF (ID INTEGER NOT NULL, V INTEGER NOT NULL) ON COMMIT PRESERVE ROWS",
+    )
+    conv.acknowledge(0x1805, [(0x3807, sqlca())])
+    conv.close_statement(False)
+
+    # 2. Prepare parameterized INSERT
+    conv.prepare(two_ints, None, b"INSERT INTO QTEMP.TS5250WF (ID, V) VALUES (?, ?)")
+    # First row: (1, 10)
+    func, corr, raw = request(peer, None, conv.correlation)
+    conv.correlation += 1
+    if func == 0x1E00:
+        peer.sendall(reply(corr))
+        func, corr, raw = request(peer, 0x1805, conv.correlation)
+        conv.correlation += 1
+    else:
+        assert func == 0x1805
+    assert dict(parameters(raw))[0x381F][-8:] == i32(1) + i32(10)
+    peer.sendall(reply(corr, parameters=[(0x3807, sqlca(0, 1, "00000"))]))
+
+    # Second row: (2, 20)
+    func, corr, raw = request(peer, None, conv.correlation)
+    conv.correlation += 1
+    if func == 0x1E00:
+        peer.sendall(reply(corr))
+        func, corr, raw = request(peer, 0x1805, conv.correlation)
+        conv.correlation += 1
+    else:
+        assert func == 0x1805
+    assert dict(parameters(raw))[0x381F][-8:] == i32(2) + i32(20)
+    if case == "timeout":
+        peer.settimeout(3.0)
+        try:
+            while peer.recv(256):
+                pass
+        except OSError:
+            pass
+        return
+    if case == "partial_insert_rejected":
+        peer.sendall(reply(corr, 7, -803, [(0x3807, sqlca(-803, 0, "23505"))]))
+        assert peer.recv(1) == b""
+        return
+    peer.sendall(reply(corr, parameters=[(0x3807, sqlca(0, 1, "00000"))]))
+
+    # Close prepared INSERT statement
+    conv.close_statement(True)
+
+    # 3. DROP TABLE QTEMP.TS5250WF cleanup
+    conv.prepare(b"", None, b"DROP TABLE QTEMP.TS5250WF")
+    conv.acknowledge(0x1805, [(0x3807, sqlca())])
+    conv.close_statement(False)
+
+    assert len(request(peer, 0x1FFF, 0)[2]) == 40
+    assert peer.recv(1) == b""
+
+
+def plan_peer(peer, case):
+    database_bootstrap(peer)
+    conv = SqlPeer(peer)
+
+    # 1. CALL QSYS2.DUMP_PLAN_CACHE_TOPN
+    conv.prepare(
+        b"",
+        None,
+        b"CALL QSYS2.DUMP_PLAN_CACHE_TOPN('QTEMP', 'TS5250PLN', 'RUNTIME', 5)",
+    )
+    corr, _ = conv.take(0x1805)
+    if case == "unauthorized":
+        peer.sendall(reply(corr, 7, -443, [(0x3807, sqlca(-443, 0, "38501"))]))
+        assert peer.recv(1) == b""
+        return
+    peer.sendall(reply(corr, parameters=[(0x3807, sqlca())]))
+    conv.close_statement(False)
+
+    # 2. SELECT monitor rows from QTEMP.TS5250PLN
+    varchar_col = (449, 18, 0, 0, 37)
+    cols = descriptors([(497, 4, 0, 0, 0), varchar_col, varchar_col, varchar_col, varchar_col])
+    conv.prepare(
+        b"",
+        cols,
+        b"SELECT QQRID, QQUCNT, QQ1000, QQTFN, QQTLN FROM QTEMP.TS5250PLN FETCH FIRST 64 ROWS ONLY",
+    )
+    conv.query(cols)
+
+    corr, _ = conv.take(0x180B)
+    if case == "timeout":
+        peer.settimeout(3.0)
+        try:
+            while peer.recv(256):
+                pass
+        except OSError:
+            pass
+        return
+    if case == "fetch_rejected":
+        peer.sendall(reply(corr, 7, -901, [(0x3807, sqlca(-901, 0, "58004"))]))
+        assert peer.recv(1) == b""
+        return
+    def vc(text):
+        enc = text.encode("cp037")
+        return u16(len(enc)) + enc + bytes(16 - len(enc))
+
+    row1 = i32(1000) + vc("1") + vc("SELECT 1") + vc("") + vc("")
+    row2 = i32(3000) + vc("1") + vc("") + vc("QCUSTCDT") + vc("QIWS")
+    peer.sendall(reply(corr, 0, 0, [(0x380E, data([0, 0, 0, 0, 0], row1))]))
+    corr2, _ = conv.take(0x180B)
+    peer.sendall(reply(corr2, 2, 701, [(0x380E, data([0, 0, 0, 0, 0], row2))]))
+
+    # Close result & statement
+    conv.acknowledge(0x180A)
+    conv.close_statement(False)
+
+    # 3. DROP TABLE QTEMP.TS5250PLN cleanup (always attempted)
+    conv.prepare(b"", None, b"DROP TABLE QTEMP.TS5250PLN")
+    conv.acknowledge(0x1805, [(0x3807, sqlca())])
+    conv.close_statement(False)
+
+    if case == "accepted":
+        assert len(request(peer, 0x1FFF, 0)[2]) == 40
+    assert peer.recv(1) == b""
+
+
 def serve(sign_listener, db_listener, scenario, case):
     signon(sign_listener)
     with accept(db_listener) as peer:
@@ -483,11 +613,16 @@ def serve(sign_listener, db_listener, scenario, case):
             lob(peer, case != "accepted")
         elif scenario == "transaction":
             transaction(peer, case)
+        elif scenario == "workflow":
+            workflow_peer(peer, case)
+        elif scenario == "plan":
+            plan_peer(peer, case)
         else:
             cancel_target(peer, sign_listener, db_listener, case != "accepted")
 
 
 def run_case(binary, scenario, case):
+    op_timeout = "400" if case == "timeout" else "4000"
     with socket.socket() as sign, socket.socket() as database, ThreadPoolExecutor(max_workers=1) as scheduler:
         for listener in (sign, database):
             listener.bind(("127.0.0.1", 0))
@@ -496,7 +631,7 @@ def run_case(binary, scenario, case):
         fixture = scheduler.submit(serve, sign, database, scenario, case)
         options = live.parser().parse_args([
             "--binary", str(binary), "--scenario", scenario, "--security", "plaintext",
-            "--repeat", "1", "--deadline-ms", "20000", "--operation-timeout-ms", "4000",
+            "--repeat", "1", "--deadline-ms", "20000", "--operation-timeout-ms", op_timeout,
             "--bootstrap-timeout-ms", "2000", "--signon-port", str(sign.getsockname()[1]),
             "--database-port", str(database.getsockname()[1]),
         ])
@@ -505,12 +640,15 @@ def run_case(binary, scenario, case):
     assert report["requested_runs"] == report["completed_runs"] == 1
     result, = report["runs"]
     assert result["child_stopped"]
-    wrong_value = case not in ("accepted", "rolled_back")
+    wrong_value = case not in ("accepted", "rolled_back", "unauthorized")
     assert result["status"] == ("probe_failed" if wrong_value else "verified"), result["status"]
     assert result["exit_code"] == int(wrong_value)
     document = result["receipt"]
     assert document["version"] == 1 and document["scenario"] == scenario
     assert document["ok"] is (not wrong_value)
+    serialized = json.dumps(document)
+    for forbidden in ("TS5250WF", "TS5250PLN", "QCUSTCDT", "SELECT 1", "VERIFY_PASSWORD"):
+        assert forbidden not in serialized, f"leaked {forbidden!r} in receipt"
     if scenario in ("read_only", "lob"):
         expected_failure = {"error": "fixture_mismatch", "phase": "database_exchange"}
         assert document["failure"] == (expected_failure if wrong_value else None)
@@ -554,6 +692,67 @@ def run_case(binary, scenario, case):
             "absence_confirmed": not wrong_value,
             "remote_unknown": wrong_value,
         }
+    elif scenario == "workflow":
+        if case == "accepted":
+            assert document["failure"] is None
+            assert document["sql_operations"] == 4
+            assert document["workflow"] == {
+                "parsed_rows": 2,
+                "committed_rows": 2,
+                "uncertain_from": None,
+                "uncertain_to": None,
+                "batch_completed": 2,
+                "statement_closed": True,
+                "table_dropped": True,
+            }
+        elif case == "partial_insert_rejected":
+            assert document["failure"]["error"] == "sql_rejected"
+            assert document["failure"]["closed"] is True
+            assert document["sql_operations"] == 2
+            assert document["workflow"] == {
+                "parsed_rows": 2,
+                "committed_rows": 1,
+                "uncertain_from": 2,
+                "uncertain_to": 2,
+                "batch_completed": 1,
+                "statement_closed": False,
+                "table_dropped": False,
+            }
+        else:
+            assert document["failure"]["error"] == "timeout"
+            assert document["workflow"]["committed_rows"] == 1
+            assert document["workflow"]["uncertain_from"] == 2
+            assert document["workflow"]["uncertain_to"] == 2
+    elif scenario == "plan":
+        if case == "accepted":
+            assert document["failure"] is None
+            assert document["sql_operations"] == 3
+            assert document["plan"] == {
+                "availability": "available",
+                "summary_count": 1,
+                "detail_node_count": 2,
+                "record_count": 2,
+                "statement_closed": True,
+                "table_dropped": True,
+            }
+        elif case == "unauthorized":
+            assert document["failure"] is None
+            assert document["sql_operations"] == 1
+            assert document["plan"] == {
+                "availability": "unavailable",
+                "summary_count": 0,
+                "detail_node_count": 0,
+                "record_count": 0,
+                "statement_closed": False,
+                "table_dropped": False,
+            }
+        elif case == "fetch_rejected":
+            assert document["failure"]["error"] == "sql_rejected"
+            assert document["failure"]["closed"] is True
+            assert document["plan"]["availability"] == "failed"
+        else:
+            assert document["failure"]["error"] == "timeout"
+            assert document["plan"]["availability"] == "failed"
     else:
         if wrong_value:
             assert document["failure"]["error"] == "sql_rejected"
@@ -582,6 +781,8 @@ def main():
                         "unclassified_declare", "declare_cleanup_lost", "drop_cleanup_lost",
                         "primary_conflict", "secondary_conflict"),
         "cancel": ("accepted", "rejected"),
+        "workflow": ("accepted", "partial_insert_rejected", "timeout"),
+        "plan": ("accepted", "unauthorized", "fetch_rejected", "timeout"),
     }
     counts = {}
     for scenario, cases in scenarios.items():

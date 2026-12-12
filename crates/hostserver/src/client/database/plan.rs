@@ -262,6 +262,7 @@ impl std::fmt::Debug for PlanCacheOutcome {
 
 /// Failure with partial record count and explicit cleanup evidence.
 pub struct PlanFailure {
+    pub dump_completed: bool,
     pub partial_records: usize,
     pub cleanup: PlanCleanup,
     pub failure: DatabaseFailure,
@@ -416,6 +417,7 @@ async fn fetch_monitor_records(
                 .await
                 .is_ok();
             return Err(PlanFailure {
+                dump_completed: true,
                 partial_records: 0,
                 cleanup: PlanCleanup {
                     result_closed: true,
@@ -442,6 +444,7 @@ async fn fetch_monitor_records(
                 .await
                 .is_ok();
             return Err(PlanFailure {
+                dump_completed: true,
                 partial_records: 0,
                 cleanup: PlanCleanup {
                     result_closed: true,
@@ -524,6 +527,7 @@ async fn fetch_monitor_records(
 
     if let Some(failure) = fetch_failure {
         return Err(PlanFailure {
+            dump_completed: true,
             partial_records: records.len(),
             cleanup,
             failure,
@@ -561,6 +565,7 @@ pub async fn list_plan_cache(
                 });
             }
             return Err(PlanFailure {
+                dump_completed: false,
                 partial_records: 0,
                 cleanup: PlanCleanup {
                     result_closed: true,
@@ -586,6 +591,7 @@ pub async fn list_plan_cache(
                     .await
                     .is_ok();
                 return Err(PlanFailure {
+                    dump_completed: true,
                     partial_records: 0,
                     cleanup: PlanCleanup {
                         result_closed: true,
@@ -598,8 +604,11 @@ pub async fn list_plan_cache(
         }
         Err(failure) => {
             if is_auth_failure(&failure) {
-                if let Err(close_err) = close_res {
+                if !failure.cleanup().local_closed()
+                    && let Err(close_err) = close_res
+                {
                     return Err(PlanFailure {
+                        dump_completed: false,
                         partial_records: 0,
                         cleanup: PlanCleanup {
                             result_closed: true,
@@ -613,12 +622,13 @@ pub async fn list_plan_cache(
                     reason: PlanUnavailableReason::InsufficientAuthority,
                     cleanup: PlanCleanup {
                         result_closed: true,
-                        statement_closed: true,
+                        statement_closed,
                         table_dropped: false,
                     },
                 });
             }
             return Err(PlanFailure {
+                dump_completed: false,
                 partial_records: 0,
                 cleanup: PlanCleanup {
                     result_closed: true,

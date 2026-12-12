@@ -24,21 +24,35 @@ use ts5250_hostserver::{
 mod cancel;
 #[path = "hostserver_database_probe/lob.rs"]
 mod lob;
+#[path = "hostserver_database_probe/plan.rs"]
+mod plan;
 #[path = "hostserver_database_probe/read_only.rs"]
 mod read_only;
 mod support;
 #[path = "hostserver_database_probe/transaction.rs"]
 mod transaction;
+#[path = "hostserver_database_probe/workflow.rs"]
+mod workflow;
 use support::{Configuration, Sensitive, Unsigned, names};
 
 names!(Field {
     Version=>"version", Config=>"config", Scenario=>"scenario", User=>"user",
     Password=>"password", Factor=>"factor", ControlFactor=>"control_factor", Timeout=>"operation_timeout_ms"
 });
-names!(Scenario { ReadOnly=>"read_only", Lob=>"lob", Transaction=>"transaction", Cancel=>"cancel" });
+names!(Scenario {
+    ReadOnly=>"read_only", Lob=>"lob", Transaction=>"transaction", Cancel=>"cancel",
+    Workflow=>"workflow", Plan=>"plan"
+});
 
 impl Scenario {
-    const ALL: [Self; 4] = [Self::ReadOnly, Self::Lob, Self::Transaction, Self::Cancel];
+    const ALL: [Self; 6] = [
+        Self::ReadOnly,
+        Self::Lob,
+        Self::Transaction,
+        Self::Cancel,
+        Self::Workflow,
+        Self::Plan,
+    ];
 
     const fn name(self) -> &'static str {
         match self {
@@ -46,6 +60,8 @@ impl Scenario {
             Self::Lob => "lob",
             Self::Transaction => "transaction",
             Self::Cancel => "cancel",
+            Self::Workflow => "workflow",
+            Self::Plan => "plan",
         }
     }
 }
@@ -131,6 +147,8 @@ enum PreparedScenario {
     Lob(lob::Fixtures),
     Transaction(transaction::Fixtures),
     Cancel(cancel::Fixtures, (Credentials, Option<AdditionalFactor>)),
+    Workflow(workflow::Fixtures),
+    Plan(plan::Fixtures),
 }
 
 impl PreparedScenario {
@@ -143,6 +161,8 @@ impl PreparedScenario {
             Scenario::Lob => lob::Fixtures::new().map(Self::Lob),
             Scenario::Transaction => transaction::Fixtures::new().map(Self::Transaction),
             Scenario::Cancel => Ok(Self::Cancel(cancel::Fixtures::new()?, control.ok_or(())?)),
+            Scenario::Workflow => workflow::Fixtures::new().map(Self::Workflow),
+            Scenario::Plan => plan::Fixtures::new().map(Self::Plan),
         }
     }
 
@@ -152,6 +172,8 @@ impl PreparedScenario {
             Self::Lob(_) => Scenario::Lob,
             Self::Transaction(_) => Scenario::Transaction,
             Self::Cancel(..) => Scenario::Cancel,
+            Self::Workflow(_) => Scenario::Workflow,
+            Self::Plan(_) => Scenario::Plan,
         }
     }
 }
@@ -237,6 +259,8 @@ fn maximum_receipt(scenario: Scenario) -> Value {
             document["transaction"] = transaction::Evidence::default().document()
         }
         Scenario::Cancel => document["cancel"] = cancel::Evidence::maximum(),
+        Scenario::Workflow => document["workflow"] = workflow::Evidence::maximum(),
+        Scenario::Plan => document["plan"] = plan::Evidence::maximum(),
         _ => {}
     }
     document
@@ -340,6 +364,8 @@ fn exchange(reader: impl Read, writer: impl Write, mut diagnostic: impl Write) -
     let mut completed = 0;
     let mut transaction = transaction::Evidence::default();
     let mut cancellation = cancel::Evidence::default();
+    let mut wf_evidence = workflow::Evidence::default();
+    let mut plan_evidence = plan::Evidence::default();
     let result = runtime.block_on(async {
         let client = Client::prepare(config).map_err(support::failure)?;
         let mut db = open(&client, credentials, factor, options, timeout).await?;
@@ -366,12 +392,30 @@ fn exchange(reader: impl Read, writer: impl Write, mut diagnostic: impl Write) -
                 )
                 .await?
             }
+            PreparedScenario::Workflow(fixtures) => {
+                workflow::run(&mut db, fixtures, timeout, &mut completed, &mut wf_evidence).await?
+            }
+            PreparedScenario::Plan(fixtures) => {
+                plan::run(
+                    &mut db,
+                    fixtures,
+                    timeout,
+                    &mut completed,
+                    &mut plan_evidence,
+                )
+                .await?
+            }
         }
         let deadline = Deadline::after(timeout)
             .map_err(|error| fixed_failure(error.kind().code(), "close"))?;
-        db.close(deadline)
-            .await
-            .map_err(|error| database_failure(&error))?;
+        if let Err(error) = db.close(deadline).await {
+            let already_closed_unauth = matches!(name, Scenario::Plan)
+                && plan_evidence.availability == "unavailable"
+                && error.cleanup().local_closed();
+            if !already_closed_unauth {
+                return Err(database_failure(&error));
+            }
+        }
         Ok::<_, Value>(())
     });
     let (ok, failure, code) = match result {
@@ -382,6 +426,8 @@ fn exchange(reader: impl Read, writer: impl Write, mut diagnostic: impl Write) -
     match name {
         Scenario::Transaction => document["transaction"] = transaction.document(),
         Scenario::Cancel => document["cancel"] = cancellation.document(),
+        Scenario::Workflow => document["workflow"] = wf_evidence.document(),
+        Scenario::Plan => document["plan"] = plan_evidence.document(),
         _ => {}
     }
     publish(writer, diagnostic, &document, output, code)
@@ -393,7 +439,9 @@ fn self_check(writer: impl Write, mut diagnostic: impl Write) -> u8 {
         && read_only::Fixtures::new().is_ok()
         && lob::Fixtures::new().is_ok()
         && transaction::Fixtures::new().is_ok()
-        && cancel::Fixtures::new().is_ok();
+        && cancel::Fixtures::new().is_ok()
+        && workflow::Fixtures::new().is_ok()
+        && plan::Fixtures::new().is_ok();
     let document = json!({
         "version":1,"scenario":"self_check","ok":ok,"network":false,
         "scenarios":Scenario::ALL.map(Scenario::name)
@@ -526,7 +574,14 @@ mod tests {
         assert_eq!(document["network"], false);
         assert_eq!(
             document["scenarios"],
-            json!(["read_only", "lob", "transaction", "cancel"])
+            json!([
+                "read_only",
+                "lob",
+                "transaction",
+                "cancel",
+                "workflow",
+                "plan"
+            ])
         );
     }
 }
