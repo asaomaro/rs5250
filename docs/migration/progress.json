@@ -5,9 +5,9 @@
     "reason": "利用経路の独立受入へ再算定。旧概算60％や親チェック8/14との実開発差を算出しない。"
   },
   "as_of": "2026-12-12",
-  "source_revision": "0685ad40f0fb1530890afd557b61fbe4bd431c3e",
+  "source_revision": "8337cf5d064542e76df791a89fb54f9307b18a73",
   "basis": "docs/migration/progress-basis-v1.json",
-  "previous": "docs/migration/snapshots/before-20261212-auto-print-linux.json",
+  "previous": "docs/migration/snapshots/before-20261212-sql-workflow-plan-linux.json",
   "legacy": {
     "parent_complete": 8,
     "parent_count": 14,
@@ -1760,10 +1760,25 @@
           "environment": "linux x86_64",
           "acceptance": "公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。",
           "weight": "1/40",
-          "status": "remaining",
-          "remaining_kind": "unimplemented",
-          "note": "この条件の実装・結合検証・独立レビューが揃っていない。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "ts5250-hostserver client::database へ有界 CSV/TSV 取込パーサー・execute_batch_insert・execute_sql_batch（確定件数と不確定範囲の分離、明示的後片付け、秘匿 Debug）および hostserver_database_probe の workflow シナリオを実装。非同期単体試験（部分完了・Future Drop 取消含む）・Node なし compiled probe の合成 TCP ループバック結合試験・受領契約異常系試験・独立最終レビュー承認を確認。実 IBM i ホスト・別接続 cancel・Windows・HTTP/MCP/UI 結線は未検証。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/client/database/workflow.rs",
+              "crates/hostserver/examples/hostserver_database_probe/workflow.rs",
+              "crates/hostserver/examples/hostserver_database_probe.rs",
+              "scripts/hostserver_database_contract.py"
+            ],
+            "integration": [
+              "scripts/tests/test_hostserver_database_probe.py",
+              "scripts/tests/test_hostserver_database_live.py",
+              ".aidev/works/20261212-native-sql-workflow-plan-linux/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-sql-workflow-plan-linux/review.md"
+            ]
+          }
         },
         {
           "id": "T11.sql-workflow-api-windows",
@@ -1808,10 +1823,25 @@
           "environment": "linux x86_64",
           "acceptance": "公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。",
           "weight": "1/40",
-          "status": "remaining",
-          "remaining_kind": "unimplemented",
-          "note": "この条件の実装・結合検証・独立レビューが揃っていない。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "ts5250-hostserver client::database へ MonitorRecord/PlanSummary/PlanDetail モデル、SQLCODE -443 / SQLSTATE 38501 厳格権限不足分類、list_plan_cache・capture_self_plan（有界 fetch、QTEMP 後片付け、秘匿 Debug）および hostserver_database_probe の plan シナリオを実装。非同期単体試験・Node なし compiled probe の合成 TCP ループバック結合試験（正常・権限不足・1 行取得後部分失敗・期限超過）・受領契約異常系試験・独立最終レビュー承認を確認。実 IBM i ホスト・別接続 cancel・Windows・HTTP/MCP/UI 結線は未検証。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/client/database/plan.rs",
+              "crates/hostserver/examples/hostserver_database_probe/plan.rs",
+              "crates/hostserver/examples/hostserver_database_probe.rs",
+              "scripts/hostserver_database_contract.py"
+            ],
+            "integration": [
+              "scripts/tests/test_hostserver_database_probe.py",
+              "scripts/tests/test_hostserver_database_live.py",
+              ".aidev/works/20261212-native-sql-workflow-plan-linux/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-sql-workflow-plan-linux/review.md"
+            ]
+          }
         },
         {
           "id": "T11.sql-plan-api-windows",

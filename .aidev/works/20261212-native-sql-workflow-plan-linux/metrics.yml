@@ -28,3 +28,6 @@ events:
   - { ts: 2026-12-12T15:12:22Z, phase: test, event: approved }
   - { ts: 2026-12-12T15:12:22Z, phase: review, event: start, metrics: { marks: 0 } }
   - { ts: 2026-12-12T15:20:45Z, phase: test, event: smoke, metrics: { result: pass, exit_code: 0, commands: 19 } }
+  - { ts: 2026-12-12T15:24:46Z, phase: review, event: approved, metrics: { ac_total: 4, ac_covered: 4, tasks_no_ac: 0, tasks_ac_none: 0 } }
+  - { ts: 2026-12-12T15:24:46Z, phase: deliver, event: start }
+  - { ts: 2026-12-12T15:24:46Z, phase: deliver, event: approved }

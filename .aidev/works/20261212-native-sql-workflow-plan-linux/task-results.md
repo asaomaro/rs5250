@@ -19,3 +19,9 @@
   - `DISPLAY=:98 aidev smoke` → exit 0 (19/19 pass)
   - 独立 `cross` taskcheck (4件) および独立最終レビュー 1 回目指摘 (MUST 3 / SHOULD 3 / NIT 2) の全件を修正・再検証済み。
 - 未検証範囲: 実 IBM i ホスト (`T11.sql-workflow-live-linux`, `T11.sql-plan-live-linux`)、別接続 `Database::cancel` 経由の `workflow`/`plan` 取消（`Future` drop による取消と `Deadline` 期限超過は検証済み）、Windows 環境、HTTP/MCP/Web UI 結線。
+
+## T3 (独立最終レビュー・進捗台帳更新)
+- 独立最終レビュー: round 2 **APPROVED** (`MUST 0 / SHOULD 0 / NIT 0`)
+- スナップショット保存: `docs/migration/snapshots/before-20261212-sql-workflow-plan-linux.json`
+- 受入追加経路: `T11.sql-workflow-api-linux` (`1/40`), `T11.sql-plan-api-linux` (`1/40`)
+- 台帳検証: `python3 scripts/migration-progress.py --write && python3 scripts/migration-progress.py --check && python3 -I scripts/tests/test_migration_progress.py`
