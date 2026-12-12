@@ -24,6 +24,7 @@ use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, oneshot};
+use ts5250_hostserver::client as hostserver;
 use ts5250_tn3270::client as tn3270;
 use ts5250_tn5250::{
     datastream::DisplayConfig,
@@ -44,6 +45,7 @@ pub(crate) struct HostTrust {
     tn5250: TlsTrust,
     tn3270: tn3270::TlsTrust,
     vt: vt::TlsTrust,
+    hostserver: hostserver::TlsTrust,
 }
 
 impl HostTrust {
@@ -53,6 +55,7 @@ impl HostTrust {
             tn5250: TlsTrust::from_der(certificates).ok()?,
             tn3270: tn3270::TlsTrust::from_der(certificates).ok()?,
             vt: vt::TlsTrust::from_der(certificates).ok()?,
+            hostserver: hostserver::TlsTrust::from_der(&[der.to_vec()]).ok()?,
         })
     }
 }
@@ -303,14 +306,14 @@ async fn limit(
     Ok(next.run(request).await)
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Selection {
     scope: Option<Lane>,
     owner: Option<Identifier>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum Lane {
     Personal,
@@ -329,6 +332,73 @@ impl Selection {
             }
         }
     }
+}
+
+pub(super) enum HostSecurity {
+    Plaintext,
+    Tls(hostserver::TlsTrust),
+}
+
+pub(super) struct HostTarget {
+    pub(super) host: hostserver::Host,
+    pub(super) security: HostSecurity,
+    pub(super) stored_password: Option<PlainSecret>,
+}
+
+/// Resolve an authorized saved system for `/api/host/*` without exposing `Endpoint.port` or leaking secrets.
+pub(super) async fn resolve_host_target(
+    api: &Api,
+    principal: &Principal,
+    selection: Selection,
+    system_id: Identifier,
+    use_stored_credential: bool,
+) -> Result<HostTarget, ApiError> {
+    let owner = api.settings.clone().ok_or(ApiError::Missing)?;
+    let access = owner.admit(principal.clone())?;
+    let authority = api.authority.clone();
+    tokio::task::spawn_blocking(move || {
+        let SettingsRequest { principal, _slot } = access;
+        let store = owner.store.lock().map_err(|_| ApiError::Unavailable)?;
+        let actor = authority.actor(&principal)?;
+        let scope = selection.scope(&actor)?;
+        if use_stored_credential && !matches!(scope, Scope::Shared) {
+            return Err(ApiError::BadRequest);
+        }
+        let configuration = store
+            .configuration(&actor, &scope)
+            .map_err(super::Error::from)?
+            .ok_or(ApiError::Missing)?;
+        let system = configuration
+            .systems
+            .iter()
+            .find(|item| item.id == system_id)
+            .ok_or(ApiError::Missing)?;
+        let host =
+            hostserver::Host::new(system.endpoint.host()).map_err(|_| ApiError::BadRequest)?;
+        let security = match owner.trust_for(&system.endpoint) {
+            Ok(None) => HostSecurity::Plaintext,
+            Ok(Some(trust)) => HostSecurity::Tls(trust.hostserver.clone()),
+            Err(readiness) => return Err(readiness_error(readiness)),
+        };
+        let stored_password = if use_stored_credential {
+            let resolved = store
+                .resolve_shared_credential(&actor, &system_id, |env_name| {
+                    std::env::var_os(env_name)
+                        .and_then(|value| PlainSecret::new(value.into_encoded_bytes()).ok())
+                })
+                .map_err(super::Error::from)?;
+            Some(resolved.ok_or(ApiError::Conflict)?)
+        } else {
+            None
+        };
+        Ok(HostTarget {
+            host,
+            security,
+            stored_password,
+        })
+    })
+    .await
+    .map_err(|_| ApiError::Unavailable)?
 }
 
 pub(super) async fn resolve_display(

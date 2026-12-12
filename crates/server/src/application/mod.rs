@@ -2,6 +2,7 @@
 //! Managed writes own their work independently of the caller's response channel.
 mod access;
 mod accounts;
+mod host;
 mod printers;
 mod settings;
 mod terminals;
@@ -40,6 +41,7 @@ pub(super) struct Api {
     settings: Option<SettingsApi>,
     terminals: Arc<Registry>,
     printers: Arc<printer::Registry>,
+    host: Arc<host::Registry>,
 }
 
 impl Api {
@@ -57,6 +59,7 @@ impl Api {
             settings,
             terminals: Arc::new(Registry::with_printers(printers.clone())),
             printers,
+            host: Arc::new(host::Registry::default()),
         }
     }
 
@@ -65,7 +68,8 @@ impl Api {
             .merge(accounts::routes(self.clone()))
             .merge(settings::routes(self.clone()))
             .merge(printers::routes(self.clone()))
-            .merge(terminals::routes(self.clone()));
+            .merge(terminals::routes(self.clone()))
+            .merge(host::routes(self.clone()));
         // Raw endpoint parameters are reserved for the trusted local form.
         if let Some(terminal) = direct_terminal.filter(|_| self.authority.is_local()) {
             routes = routes.merge(terminal.routes());
@@ -93,12 +97,17 @@ impl Api {
     }
 
     pub(super) async fn shutdown(&self) {
-        tokio::join!(self.terminals.shutdown(), self.printers.shutdown());
+        tokio::join!(
+            self.terminals.shutdown(),
+            self.printers.shutdown(),
+            self.host.shutdown(),
+        );
     }
 
     fn retire_grants(&self, ids: &[GrantId]) {
         self.terminals.retire(ids);
         self.printers.retire(ids);
+        self.host.cancel(ids);
     }
 
     async fn drain<F: Future<Output = Result<(), Error>>>(
@@ -108,6 +117,7 @@ impl Api {
     ) -> Result<(), Error> {
         self.terminals.cancel_startups(ids);
         self.printers.retire(ids);
+        self.host.cancel(ids);
         let first = tokio::time::Instant::now() + EFFECT_WAIT;
         match wait(first).await {
             Err(Error::Busy) => {

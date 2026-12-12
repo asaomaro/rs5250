@@ -1,0 +1,247 @@
+//! Authorized HTTP gateway for native IBM i Host Server operations (`/api/host/*`).
+//! Registers cancellation before `Authority::admit` and drops hostserver sockets before releasing permits.
+mod error;
+mod ops;
+
+use super::{Api, ApiError, access::Access, decode_with_limit, json, settings};
+use crate::{authority::GrantId, settings::Identifier};
+use axum::{
+    Router,
+    extract::Request,
+    http::{HeaderValue, StatusCode, header},
+    response::{IntoResponse, Response},
+    routing::post,
+};
+use error::HostApiError;
+use serde::{Serialize, de::DeserializeOwned};
+use std::{
+    collections::BTreeMap,
+    future::Future,
+    sync::{Arc, Mutex},
+};
+use tokio::sync::{Notify, OwnedSemaphorePermit, Semaphore, watch};
+
+const MAX_HOST_BODY: usize = 64 * 1024;
+const MAX_HOST_OPERATIONS: usize = 16;
+
+/// Tracks in-flight hostserver operations for bounded concurrency and grant/shutdown cancellation.
+pub(in crate::application) struct Registry {
+    slots: Arc<Semaphore>,
+    state: Mutex<RegistryState>,
+    idle: Arc<Notify>,
+}
+
+struct RegistryState {
+    next_id: u64,
+    shutdown: bool,
+    active: BTreeMap<u64, (GrantId, watch::Sender<bool>)>,
+}
+
+impl Default for Registry {
+    fn default() -> Self {
+        Self {
+            slots: Arc::new(Semaphore::new(MAX_HOST_OPERATIONS)),
+            state: Mutex::new(RegistryState {
+                next_id: 1,
+                shutdown: false,
+                active: BTreeMap::new(),
+            }),
+            idle: Arc::new(Notify::new()),
+        }
+    }
+}
+
+impl Registry {
+    fn acquire_slot(&self) -> Result<OwnedSemaphorePermit, ApiError> {
+        self.slots
+            .clone()
+            .try_acquire_owned()
+            .map_err(|_| ApiError::Capacity)
+    }
+
+    fn register(
+        self: &Arc<Self>,
+        grant: GrantId,
+    ) -> Result<(OperationGuard, watch::Receiver<bool>), ApiError> {
+        let mut state = self.state.lock().map_err(|_| ApiError::Unavailable)?;
+        if state.shutdown {
+            return Err(ApiError::Unavailable);
+        }
+        let id = state.next_id;
+        state.next_id = state.next_id.checked_add(1).ok_or(ApiError::Unavailable)?;
+        let (sender, receiver) = watch::channel(false);
+        state.active.insert(id, (grant, sender));
+        Ok((
+            OperationGuard {
+                registry: Arc::clone(self),
+                id,
+            },
+            receiver,
+        ))
+    }
+
+    /// Signal cancellation for every in-flight host operation owned by any of the given grants.
+    pub(in crate::application) fn cancel(&self, ids: &[GrantId]) {
+        if ids.is_empty() {
+            return;
+        }
+        if let Ok(state) = self.state.lock() {
+            for (grant, sender) in state.active.values() {
+                if ids.contains(grant) {
+                    let _ = sender.send(true);
+                }
+            }
+        }
+    }
+
+    /// Reject new host operations, cancel all in-flight operations, and await their settlement.
+    pub(in crate::application) async fn shutdown(&self) {
+        loop {
+            let notified = self.idle.notified();
+            tokio::pin!(notified);
+            notified.as_mut().enable();
+            {
+                let Ok(mut state) = self.state.lock() else {
+                    return;
+                };
+                state.shutdown = true;
+                for (_, sender) in state.active.values() {
+                    let _ = sender.send(true);
+                }
+                if state.active.is_empty() {
+                    return;
+                }
+            }
+            notified.await;
+        }
+    }
+
+    fn remove(&self, id: u64) {
+        if let Ok(mut state) = self.state.lock() {
+            state.active.remove(&id);
+            if state.active.is_empty() {
+                self.idle.notify_waiters();
+            }
+        }
+    }
+}
+
+struct OperationGuard {
+    registry: Arc<Registry>,
+    id: u64,
+}
+
+impl Drop for OperationGuard {
+    fn drop(&mut self) {
+        self.registry.remove(self.id);
+    }
+}
+
+pub(super) fn routes(api: Api) -> Router {
+    Router::new()
+        .route("/host/attributes", post(ops::attributes))
+        .route("/host/signon/verify", post(ops::signon_verify))
+        .with_state(api)
+}
+
+/// Common request execution pipeline enforcing auth, concurrency, target resolution,
+/// register-before-admit cancellation, inner-scope socket drop, and `Api::publish` gating.
+async fn execute_host_op<Req, Resp, F, Fut>(
+    api: Api,
+    access: Access,
+    request: Request,
+    target_info: impl FnOnce(&Req) -> Result<(Identifier, settings::Selection, bool), HostApiError>,
+    run: F,
+) -> Response
+where
+    Req: DeserializeOwned,
+    Resp: Serialize,
+    F: FnOnce(Req, settings::HostTarget) -> Fut,
+    Fut: Future<Output = Result<Resp, HostApiError>>,
+{
+    let response = execute_host_op_inner(&api, access, request, target_info, run).await;
+    no_store(response)
+}
+
+async fn execute_host_op_inner<Req, Resp, F, Fut>(
+    api: &Api,
+    access: Access,
+    request: Request,
+    target_info: impl FnOnce(&Req) -> Result<(Identifier, settings::Selection, bool), HostApiError>,
+    run: F,
+) -> Response
+where
+    Req: DeserializeOwned,
+    Resp: Serialize,
+    F: FnOnce(Req, settings::HostTarget) -> Fut,
+    Fut: Future<Output = Result<Resp, HostApiError>>,
+{
+    let principal = match access.require() {
+        Ok(principal) => principal,
+        Err(error) => return error.into_response(),
+    };
+    let _slot = match api.host.acquire_slot() {
+        Ok(slot) => slot,
+        Err(error) => return error.into_response(),
+    };
+    let body: Req = match decode_with_limit(request, MAX_HOST_BODY).await {
+        Ok(body) => body,
+        Err(error) => return error.into_response(),
+    };
+    let (system_id, selection, use_stored_credential) = match target_info(&body) {
+        Ok(info) => info,
+        Err(error) => return api.publish(&principal, error.into_response()),
+    };
+    let target = match settings::resolve_host_target(
+        api,
+        &principal,
+        selection,
+        system_id,
+        use_stored_credential,
+    )
+    .await
+    {
+        Ok(target) => target,
+        Err(error) => return api.publish(&principal, error.into_response()),
+    };
+
+    // Register cancellation BEFORE Authority::admit so drain/shutdown cannot miss an admitted operation.
+    let (_guard, mut cancel_rx) = match api.host.register(principal.grant()) {
+        Ok(pair) => pair,
+        Err(error) => return api.publish(&principal, error.into_response()),
+    };
+    let _permit = match api.authority.admit(&principal, None) {
+        Ok(permit) => permit,
+        Err(error) => return api.publish(&principal, ApiError::from(error).into_response()),
+    };
+
+    // Execute in an inner scope so the hostserver client/socket always drops BEFORE `_permit` and `_guard`.
+    let outcome: Result<Resp, HostApiError> = {
+        if *cancel_rx.borrow() {
+            Err(HostApiError::Cancelled)
+        } else {
+            tokio::select! {
+                biased;
+                _ = cancel_rx.wait_for(|&cancelled| cancelled) => Err(HostApiError::Cancelled),
+                result = run(body, target) => result,
+            }
+        }
+    };
+
+    let reply = match outcome {
+        Ok(value) => json(StatusCode::OK, value),
+        Err(error) => error.into_response(),
+    };
+    api.publish(&principal, reply)
+}
+
+fn no_store(mut response: Response) -> Response {
+    response
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    response.headers_mut().insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    response
+}
