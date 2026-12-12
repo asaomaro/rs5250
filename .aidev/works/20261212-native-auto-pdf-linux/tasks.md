@@ -8,7 +8,7 @@ T1（`crates/server/src/printer/pdf.rs` の純 Rust PDF 1.4 生成・ディレ�
       対象: `crates/server/src/printer/pdf.rs`, `crates/server/src/printer/report.rs`, `crates/server/src/printer/decision.rs`, `crates/server/src/printer/mod.rs`, `crates/server/src/application/settings.rs`
       依存: なし
       AC: AC1, AC2, AC3
-- [ ] T2: 合成 TN5250 プリンター対向結合試験 `crates/server/tests/auto_pdf.rs`（権限境界 403/200・個人スコープ非継承・`Confirm` 正常自動 PDF 出力と連番非上書きと正 EOJ 応答と実パス非露出・読取専用 `0555`/symlink/不在ディレクトリの fail-closed と部分ファイルゼロと取消応答・`HostTransformed`/`Cleared` 非適用・切断後クリーンアップ）を追加し、`cargo test -j 2 -p ts5250-server --offline --locked`・`DISPLAY=:98 aidev smoke`・独立 `cross` 点検を完了する。
+- [x] T2: 合成 TN5250 プリンター対向結合試験 `crates/server/tests/auto_pdf.rs`（権限境界 403/200・個人スコープ非継承・`Confirm` 正常自動 PDF 出力と連番非上書きと正 EOJ 応答と実パス非露出・読取専用 `0555`/symlink/不在ディレクトリの fail-closed と部分ファイルゼロと取消応答・`HostTransformed`/`Cleared` 非適用・切断後クリーンアップ）を追加し、`cargo test -j 2 -p ts5250-server --offline --locked`・`DISPLAY=:98 aidev smoke`・独立 `cross` 点検を完了する。
       対象: `crates/server/tests/auto_pdf.rs`
       依存: T1
       AC: AC1, AC2, AC3, AC4
