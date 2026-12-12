@@ -1,5 +1,5 @@
-//! Linux実OS保存ダイアログ（GTK3 `FileChooserDialog`）、書込み可能性の非破壊検査、
-//! およびダイアログ終了後のフォーカス復帰。
+//! 実OS保存ダイアログ（Linux GTK3 `FileChooserDialog` / Windows Win32 `GetSaveFileNameW`）、
+//! 書込み可能性の非破壊検査、およびダイアログ終了後のフォーカス復帰。
 
 use std::{
     fs::{self, OpenOptions},
@@ -9,7 +9,7 @@ use std::{
 
 static PROBE_SEQ: AtomicU64 = AtomicU64::new(0);
 
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "linux", target_os = "windows")), allow(dead_code))]
 /// 既定ファイル名からパス区切り・制御文字・前後空白を除き、安全なベース名へ整える。
 pub fn sanitize_filename(path: &Path) -> String {
     let Some(raw) = path.file_name() else {
@@ -29,7 +29,7 @@ pub fn sanitize_filename(path: &Path) -> String {
     }
 }
 
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "linux", target_os = "windows")), allow(dead_code))]
 /// 既存ファイルを1バイトも変更・切り詰めずに、保存先へ書込み可能かだけを検査する。
 pub fn check_destination_writable(path: &Path) -> Result<(), &'static str> {
     if path.as_os_str().is_empty() {
@@ -155,15 +155,8 @@ pub fn handle_download_event(
     }
 }
 
-#[cfg(target_os = "linux")]
-fn notify_and_restore_focus(webview: &tauri::Webview, status: &str, message: &str, smoke: bool) {
-    use gtk::prelude::*;
-
-    if let Ok(win) = webview.window().gtk_window() {
-        win.present();
-    }
-    let _ = webview.set_focus();
-
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+fn dispatch_save_dialog_event(webview: &tauri::Webview, status: &str, message: &str, smoke: bool) {
     let status_json = serde_json::to_string(status).unwrap_or_else(|_| "\"failed\"".to_string());
     let message_json =
         serde_json::to_string(message).unwrap_or_else(|_| "\"保存に失敗しました\"".to_string());
@@ -182,6 +175,208 @@ fn notify_and_restore_focus(webview: &tauri::Webview, status: &str, message: &st
             serde_json::json!({"event":"save-dialog","status":status})
         );
     }
+}
+
+#[cfg(target_os = "linux")]
+fn notify_and_restore_focus(webview: &tauri::Webview, status: &str, message: &str, smoke: bool) {
+    use gtk::prelude::*;
+
+    if let Ok(win) = webview.window().gtk_window() {
+        win.present();
+    }
+    let _ = webview.set_focus();
+    dispatch_save_dialog_event(webview, status, message, smoke);
+}
+
+#[cfg(target_os = "windows")]
+mod win32 {
+    use std::{
+        ffi::{c_void, OsString},
+        os::windows::ffi::{OsStrExt, OsStringExt},
+        path::{Path, PathBuf},
+    };
+
+    const OFN_HIDEREADONLY: u32 = 0x0000_0004;
+    const OFN_NOCHANGEDIR: u32 = 0x0000_0008;
+    const OFN_PATHMUSTEXIST: u32 = 0x0000_0800;
+    const OFN_EXPLORER: u32 = 0x0008_0000;
+
+    #[repr(C)]
+    struct OpenFileNameW {
+        l_struct_size: u32,
+        hwnd_owner: *mut c_void,
+        h_instance: *mut c_void,
+        lpstr_filter: *const u16,
+        lpstr_custom_filter: *mut u16,
+        n_max_cust_filter: u32,
+        n_filter_index: u32,
+        lpstr_file: *mut u16,
+        n_max_file: u32,
+        lpstr_file_title: *mut u16,
+        n_max_file_title: u32,
+        lpstr_initial_dir: *const u16,
+        lpstr_title: *const u16,
+        flags: u32,
+        n_file_offset: u16,
+        n_file_extension: u16,
+        lpstr_def_ext: *const u16,
+        l_cust_data: isize,
+        lpfn_hook: *const c_void,
+        lp_template_name: *const u16,
+        pv_reserved: *mut c_void,
+        dw_reserved: u32,
+        flags_ex: u32,
+    }
+
+    #[link(name = "comdlg32")]
+    unsafe extern "system" {
+        fn GetSaveFileNameW(lpofn: *mut OpenFileNameW) -> i32;
+    }
+
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn SetForegroundWindow(hwnd: *mut c_void) -> i32;
+    }
+
+    fn encode_wide_nul(s: &std::ffi::OsStr) -> Vec<u16> {
+        s.encode_wide().chain(std::iter::once(0)).collect()
+    }
+
+    /// Windows 実 OS の保存ダイアログ（`GetSaveFileNameW`）を同期モーダルで開き、選択先を返す。
+    pub(super) fn pick_save_path(
+        hwnd_owner: *mut c_void,
+        initial_dir: Option<&Path>,
+        default_name: &str,
+    ) -> Option<PathBuf> {
+        let mut file_buf = vec![0u16; 32_768];
+        let default_wide: Vec<u16> = default_name.encode_utf16().collect();
+        let copy_len = default_wide.len().min(file_buf.len().saturating_sub(1));
+        file_buf[..copy_len].copy_from_slice(&default_wide[..copy_len]);
+
+        let title_wide = encode_wide_nul(std::ffi::OsStr::new("保存先を選択"));
+        let initial_dir_wide = initial_dir.map(|p| encode_wide_nul(p.as_os_str()));
+
+        let mut ofn = OpenFileNameW {
+            l_struct_size: std::mem::size_of::<OpenFileNameW>() as u32,
+            hwnd_owner,
+            h_instance: std::ptr::null_mut(),
+            lpstr_filter: std::ptr::null(),
+            lpstr_custom_filter: std::ptr::null_mut(),
+            n_max_cust_filter: 0,
+            n_filter_index: 0,
+            lpstr_file: file_buf.as_mut_ptr(),
+            n_max_file: file_buf.len() as u32,
+            lpstr_file_title: std::ptr::null_mut(),
+            n_max_file_title: 0,
+            lpstr_initial_dir: initial_dir_wide
+                .as_ref()
+                .map_or(std::ptr::null(), |v| v.as_ptr()),
+            lpstr_title: title_wide.as_ptr(),
+            // 上書き確認は自前の非破壊書込み検査へ委ねるため OFN_OVERWRITEPROMPT は付けない。
+            flags: OFN_EXPLORER | OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY,
+            n_file_offset: 0,
+            n_file_extension: 0,
+            lpstr_def_ext: std::ptr::null(),
+            l_cust_data: 0,
+            lpfn_hook: std::ptr::null(),
+            lp_template_name: std::ptr::null(),
+            pv_reserved: std::ptr::null_mut(),
+            dw_reserved: 0,
+            flags_ex: 0,
+        };
+
+        let accepted = unsafe { GetSaveFileNameW(&mut ofn) } != 0;
+        if !accepted {
+            return None;
+        }
+        let nul_pos = file_buf.iter().position(|&c| c == 0).unwrap_or(file_buf.len());
+        if nul_pos == 0 {
+            return None;
+        }
+        Some(PathBuf::from(OsString::from_wide(&file_buf[..nul_pos])))
+    }
+
+    pub(super) fn foreground_window(hwnd: *mut c_void) {
+        if !hwnd.is_null() {
+            unsafe {
+                let _ = SetForegroundWindow(hwnd);
+            }
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
+pub fn handle_download_event(
+    webview: &tauri::Webview,
+    event: tauri::webview::DownloadEvent<'_>,
+    expected_origin: Option<&tauri::Url>,
+    pending_downloads: &std::sync::atomic::AtomicUsize,
+    smoke: bool,
+) -> bool {
+    match event {
+        tauri::webview::DownloadEvent::Requested { url, destination } => {
+            if !crate::policy::allowed_download(&url, expected_origin) {
+                notify_and_restore_focus(
+                    webview,
+                    "failed",
+                    "この保存要求は許可されていません",
+                    smoke,
+                );
+                return false;
+            }
+            let hwnd_owner = webview
+                .window()
+                .hwnd()
+                .map(|h| h.0)
+                .unwrap_or(std::ptr::null_mut());
+            let initial_dir = destination
+                .parent()
+                .filter(|p| p.is_dir())
+                .map(Path::to_path_buf)
+                .or_else(|| std::env::current_dir().ok());
+            let default_name = sanitize_filename(destination);
+
+            let Some(path) =
+                win32::pick_save_path(hwnd_owner, initial_dir.as_deref(), &default_name)
+            else {
+                notify_and_restore_focus(webview, "cancelled", "保存をキャンセルしました", smoke);
+                return false;
+            };
+            if let Err(message) = check_destination_writable(&path) {
+                notify_and_restore_focus(webview, "failed", message, smoke);
+                return false;
+            }
+            *destination = path;
+            pending_downloads.fetch_add(1, Ordering::SeqCst);
+            true
+        }
+        tauri::webview::DownloadEvent::Finished { success, .. } => {
+            // 取消・拒否で false を返した直後の cancel 由来 Finished を無視する。
+            let was_pending = pending_downloads
+                .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+                .is_ok();
+            if !was_pending {
+                return true;
+            }
+            if success {
+                notify_and_restore_focus(webview, "saved", "保存しました", smoke);
+            } else {
+                notify_and_restore_focus(webview, "failed", "保存に失敗しました", smoke);
+            }
+            true
+        }
+        _ => true,
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn notify_and_restore_focus(webview: &tauri::Webview, status: &str, message: &str, smoke: bool) {
+    if let Ok(hwnd) = webview.window().hwnd() {
+        win32::foreground_window(hwnd.0);
+    }
+    let _ = webview.window().set_focus();
+    let _ = webview.set_focus();
+    dispatch_save_dialog_event(webview, status, message, smoke);
 }
 
 #[cfg(test)]
@@ -239,6 +434,49 @@ mod tests {
         // Cleanup
         let _ = fs::set_permissions(&ro_dir, fs::Permissions::from_mode(0o755));
         let _ = fs::set_permissions(&ro_file, fs::Permissions::from_mode(0o644));
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn check_destination_writable_preserves_readonly_files_and_rejects_dirs_on_windows() {
+        let base =
+            std::env::temp_dir().join(format!("ts5250-save-dialog-win-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).unwrap();
+
+        // Writable new path
+        let new_file = base.join("fresh.txt");
+        assert!(check_destination_writable(&new_file).is_ok());
+        assert!(!new_file.exists(), "probe must not create target file");
+
+        // Read-only existing file must be rejected without modifying content
+        let ro_file = base.join("readonly.txt");
+        let original = b"KEEP-EXACT-BYTES-WIN-12345";
+        fs::write(&ro_file, original).unwrap();
+        let mut perms = fs::metadata(&ro_file).unwrap().permissions();
+        perms.set_readonly(true);
+        fs::set_permissions(&ro_file, perms).unwrap();
+        assert_eq!(
+            check_destination_writable(&ro_file),
+            Err("保存先へ書き込めません")
+        );
+        assert_eq!(fs::read(&ro_file).unwrap(), original);
+
+        // Directory itself and empty path must be rejected
+        assert_eq!(
+            check_destination_writable(&base),
+            Err("保存先へ書き込めません")
+        );
+        assert_eq!(
+            check_destination_writable(&PathBuf::new()),
+            Err("保存先へ書き込めません")
+        );
+
+        // Cleanup
+        let mut rw = fs::metadata(&ro_file).unwrap().permissions();
+        rw.set_readonly(false);
+        let _ = fs::set_permissions(&ro_file, rw);
         let _ = fs::remove_dir_all(&base);
     }
 }

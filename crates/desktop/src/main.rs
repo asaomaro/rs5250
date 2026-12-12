@@ -411,7 +411,37 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                             smoke,
                         );
                     }
-                    #[cfg(not(target_os = "linux"))]
+                    #[cfg(target_os = "windows")]
+                    {
+                        if let Some(directory) = fixture_downloads.as_ref() {
+                            match event {
+                                tauri::webview::DownloadEvent::Requested { url, destination } => {
+                                    let origin = download_session.origin.lock().unwrap();
+                                    if !origin.as_ref().is_some_and(|expected| expected.origin() == url.origin())
+                                        || !url.path().starts_with("/api/printers/") || !url.path().ends_with("/file") {
+                                        return false;
+                                    }
+                                    let Some(file) = destination.file_name() else { return false; };
+                                    *destination = directory.join(file);
+                                    println!("{}", serde_json::json!({"event":"printer-download-start","path":url.path()}));
+                                }
+                                tauri::webview::DownloadEvent::Finished { success, .. } => {
+                                    println!("{}", serde_json::json!({"event":"printer-download-end","success":success}));
+                                }
+                                _ => {}
+                            }
+                            return true;
+                        }
+                        let origin = download_session.origin.lock().unwrap().clone();
+                        return save_dialog::handle_download_event(
+                            &webview,
+                            event,
+                            origin.as_ref(),
+                            &pending_downloads,
+                            smoke,
+                        );
+                    }
+                    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
                     {
                         let _ = (&webview, &pending_downloads);
                         let Some(directory) = fixture_downloads.as_ref() else { return true; };

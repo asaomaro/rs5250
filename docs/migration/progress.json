@@ -469,10 +469,23 @@
           "environment": "windows x86_64",
           "acceptance": "実OSの保存先選択、既存データを保つ取消・失敗通知、入力フォーカス復帰まで確認する。",
           "weight": "1/15",
-          "status": "remaining",
-          "remaining_kind": "unverified",
-          "note": "ダウンロード成功は確認済み。保存先ダイアログの取消・既存ファイル保全の全条件は未確認。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows native ts5250-desktop.exe の実 Win32 GetSaveFileNameW 保存ダイアログ（タイトル「保存先を選択」）に対し、Node 非依存 PATH・Windows 11 実 WebView2 上で 2 ラウンド連続の取消（existing.txt 保全＋フォーカス復帰）・確定（saved.txt 生成＋フォーカス復帰）・書込不可失敗（NTFS (WD,AD) 拒否 E2E と FILE_ATTRIBUTE_READONLY ユニットテストによる既存バイト保全＋固定日本語通知＋フォーカス復帰）・パス／ユーザー名非漏洩・Linux 非退行・独立最終レビューを確認。macOS・印刷ダイアログ・OS IME・実 IBM i ホストは未検証。",
+          "evidence": {
+            "implementation": [
+              "crates/desktop/src/policy.rs",
+              "crates/desktop/src/save_dialog.rs",
+              "crates/desktop/src/main.rs"
+            ],
+            "integration": [
+              "scripts/save-dialog-windows-smoke.py",
+              ".aidev/works/20261212-native-save-dialog-windows/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-save-dialog-windows/review.md"
+            ]
+          }
         },
         {
           "id": "T5.print-linux",
@@ -2918,5 +2931,5 @@
   ],
   "basis_sha256": "ae053aeb18dc95bee09b0373a73a484578e18510eb5d76df1d9c7f237fac6b07",
   "updated_at": "2026-12-13",
-  "previous_snapshot": "docs/migration/snapshots/before-20261212-clipboard-windows.json"
+  "previous_snapshot": "docs/migration/snapshots/before-20261212-save-dialog-windows.json"
 }
