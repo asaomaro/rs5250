@@ -2,6 +2,7 @@
 mod association;
 pub(crate) use association::AssociatedUse;
 mod decision;
+mod os_print;
 mod pdf;
 mod report;
 
@@ -62,6 +63,7 @@ pub(crate) struct Prepared {
     pub(crate) plan: Plan,
     pub(crate) target: Target,
     pub(crate) auto_pdf_directory: Option<PathBuf>,
+    pub(crate) auto_print_printer: Option<String>,
 }
 
 #[derive(Clone)]
@@ -103,6 +105,7 @@ pub(crate) struct Entry {
     creator: Principal,
     target: Target,
     auto_pdf_directory: Option<PathBuf>,
+    auto_print_printer: Option<String>,
     managed: bool,
     device: watch::Sender<DeviceState>,
     state: Mutex<State>,
@@ -200,6 +203,7 @@ impl Registry {
             plan,
             target,
             auto_pdf_directory,
+            auto_print_printer,
         }: Prepared,
         managed: bool,
     ) -> Result<Arc<Entry>, Error> {
@@ -228,6 +232,7 @@ impl Registry {
             creator,
             target,
             auto_pdf_directory,
+            auto_print_printer,
             managed,
             device: watch::channel(DeviceState::Starting).0,
             state: Mutex::new(State {
@@ -667,29 +672,51 @@ impl Entry {
                 .auto_pdf_directory
                 .as_ref()
                 .map(|dir| (dir.clone(), self.target.session.as_str().to_string()));
-            let pdf_cancelled = Arc::new(AtomicBool::new(false));
+            let auto_print_printer = self.auto_print_printer.clone();
+            let auto_cancelled = Arc::new(AtomicBool::new(false));
+            struct CancelOnDrop(Option<Arc<AtomicBool>>);
+            impl Drop for CancelOnDrop {
+                fn drop(&mut self) {
+                    if let Some(flag) = self.0.take() {
+                        flag.store(true, Ordering::SeqCst);
+                    }
+                }
+            }
+            let mut cancel_guard = CancelOnDrop(Some(auto_cancelled.clone()));
             let report = tokio::select! {
                 biased;
                 _ = stopping.wait_for(|stop| *stop) => {
-                    pdf_cancelled.store(true, Ordering::SeqCst);
+                    auto_cancelled.store(true, Ordering::SeqCst);
                     return None;
                 }
                 _ = self.expire_unclaimed(), if !*self.claimed.borrow() => {
-                    pdf_cancelled.store(true, Ordering::SeqCst);
+                    auto_cancelled.store(true, Ordering::SeqCst);
                     return None;
                 }
-                report = Report::prepare(job, rendering.clone(), auto_pdf_target, pdf_cancelled.clone()) => report,
+                report = Report::prepare(
+                    job,
+                    rendering.clone(),
+                    auto_pdf_target,
+                    auto_print_printer,
+                    auto_cancelled.clone(),
+                ) => report,
             };
+            cancel_guard.0.take();
             if matches!(session.state(), PrinterState::Closed(_)) {
                 continue;
             }
-            let auto_choice = report.summary.auto_pdf.as_ref().map(|outcome| {
-                if outcome.status == "written" {
-                    Choice::Written
-                } else {
-                    Choice::Cancel
+            let auto_choice = match (&report.summary.auto_pdf, &report.summary.auto_print) {
+                (None, None) => None,
+                (pdf_out, print_out) => {
+                    let pdf_ok = pdf_out.as_ref().is_none_or(|o| o.status == "written");
+                    let print_ok = print_out.as_ref().is_none_or(|o| o.status == "printed");
+                    Some(if pdf_ok && print_ok {
+                        Choice::Written
+                    } else {
+                        Choice::Cancel
+                    })
                 }
-            });
+            };
             let mut report = report;
             let auto_action = if let Some(choice) = auto_choice {
                 report

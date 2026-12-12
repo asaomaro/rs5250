@@ -826,6 +826,7 @@ mod tests {
         let policy = PrinterPolicy {
             auto_pdf_directory: Some(root.join("pdf")),
             auto_print: true,
+            auto_print_printer: None,
         };
         assert_eq!(
             store.set_shared_printer_policy(&user, &session, Some(policy.clone())),

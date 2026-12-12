@@ -218,6 +218,7 @@ mod tests {
                                 PrinterOutputPolicy::Capture,
                             ),
                             auto_pdf_directory: None,
+                            auto_print_printer: None,
                         },
                     )
                     .ok()

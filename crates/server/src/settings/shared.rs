@@ -13,6 +13,18 @@ pub(super) const DOCUMENT: &[u8] = b"server-settings";
 pub struct PrinterPolicy {
     pub auto_pdf_directory: Option<PathBuf>,
     pub auto_print: bool,
+    #[serde(default)]
+    pub auto_print_printer: Option<String>,
+}
+
+/// Validates an OS printer queue name against option injection and control characters.
+pub(crate) fn validate_printer_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 128
+        && !name.starts_with('-')
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'@' | b'-'))
 }
 
 impl PrinterPolicy {
@@ -22,6 +34,11 @@ impl PrinterPolicy {
                 || !directory
                     .to_str()
                     .is_some_and(|text| text.len() <= 1024 && !text.chars().any(char::is_control)))
+        {
+            return Err(SettingsError::InvalidTrustedSetting);
+        }
+        if let Some(printer) = &self.auto_print_printer
+            && !validate_printer_name(printer)
         {
             return Err(SettingsError::InvalidTrustedSetting);
         }

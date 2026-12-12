@@ -25,6 +25,7 @@ pub(crate) use printer::SCS_LIMITS;
 pub use printer::{PrinterOutputMode, SavedPrinterOptions};
 pub use secret::{CredentialInput, PlainSecret, SecretKey};
 pub use shared::PrinterPolicy;
+pub(crate) use shared::validate_printer_name;
 pub use state::{Appearance, MacroPayload, MacroSummary, Theme};
 pub use store::SettingsStore;
 

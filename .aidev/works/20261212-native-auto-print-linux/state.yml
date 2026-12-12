@@ -1,0 +1,10 @@
+schema: 11
+slug: native-auto-print-linux
+current: tasks
+approved: [requirements, research, design, tasks]
+mode: autonomous
+profile: full
+humanGates: []
+maxSendBacks: 3
+dependsOn: []
+harnessRev: 197e65302d9d
