@@ -8,7 +8,7 @@ T1（`docs/reference/linux-distribution.md` と `scripts/package-linux.py`（POS
       対象: `docs/reference/linux-distribution.md`, `scripts/package-linux.py`
       依存: なし
       AC: AC1, AC2, AC3, AC4
-- [ ] T2: クリーン環境結合検証 (`scripts/linux-distribution-smoke.py`) を実装し、`DISPLAY=:98 /usr/bin/python3 scripts/linux-distribution-smoke.py`・`DISPLAY=:98 aidev smoke`・独立 `cross` 点検を完了する。
+- [x] T2: クリーン環境結合検証 (`scripts/linux-distribution-smoke.py`) を実装し、`DISPLAY=:98 /usr/bin/python3 scripts/linux-distribution-smoke.py`・`DISPLAY=:98 aidev smoke`・独立 `cross` 点検を完了する。
       対象: `scripts/linux-distribution-smoke.py`
       依存: T1
       AC: AC2, AC3, AC4, AC5
