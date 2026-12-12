@@ -2,14 +2,14 @@
 
 基準版 rs5250-acceptance-v1、集計日 2026-12-12、製品証拠の基準commit `8337cf5d064542e76df791a89fb54f9307b18a73`。
 
-**受入達成度 86.7％**（受入重み 10201/840／14）。
+**受入達成度 87.3％**（受入重み 10261/840／14）。
 補助の完全受入率 57.1％（全経路受入済み 8／14分類）。
 
 固定された受入範囲の達成度を示す。工数、納期、タスク・work・テスト・commit件数は計算に使用しない。
 旧概算60％、旧親チェック8／14とは基準が異なり比較不能。初版の再算定による数字の差は開発増分へ加算しない。
 
-同一基準の前回差 51/40／14（+9.1ポイント）。
-新たな受入経路 T10.association-failure-windows、T11.sql-plan-api-linux、T11.sql-plan-api-windows、T11.sql-workflow-api-linux、T11.sql-workflow-api-windows、T13.auto-pdf-windows、T13.auto-print-windows、T13.cli-tui-windows、T13.printer-hpt-windows、T14.install-windows、T14.update-windows、T5.lifecycle-windows、T6.active-windows、T6.idle-windows、T6.long-run-windows。
+同一基準の前回差 377/280／14（+9.6ポイント）。
+新たな受入経路 T10.association-failure-windows、T11.sql-plan-api-linux、T11.sql-plan-api-windows、T11.sql-workflow-api-linux、T11.sql-workflow-api-windows、T13.auto-pdf-windows、T13.auto-print-windows、T13.cli-tui-windows、T13.customization-windows、T13.host-ui-windows、T13.printer-hpt-windows、T14.install-windows、T14.update-windows、T5.lifecycle-windows、T6.active-windows、T6.idle-windows、T6.long-run-windows。
 受入の取り消し なし。
 
 前回の公表JSONを保存して比較する。初版の比較元は同じ初回スナップショットであり、差は0となる。
@@ -28,7 +28,7 @@
 | T10 | ACS原典と実機測定に基づきTN5250全領域を追加設計・実装・検証する | 5/6 | 残あり |
 | T11 | hostserverの各サービスを追加設計し、Rustで契約・認可・実機互換を検証する | 5/8 | 残あり |
 | T12 | TN3270・VTをそれぞれ追加設計し、Rustで既存契約を検証する | 1 | 済 |
-| T13 | GUI非依存のRustサーバーと全提供形態をnative APIで接続し、認可・秘密・MCP等を検証する | 11/14 | 残あり |
+| T13 | GUI非依存のRustサーバーと全提供形態をnative APIで接続し、認可・秘密・MCP等を検証する | 6/7 | 残あり |
 | T14 | OS/CPU別配布・ランタイム・新規インストール・新製品データ保全を検証し、配布の受け入れ結果を記録する | 4/5 | 残あり |
 
 ## 経路と証拠
@@ -736,9 +736,12 @@ TN5250を表示・拡張・診断・プリンター・関連失敗・実機の6�
   - implementation — [ui/src/native/host-api.ts](../../ui/src/native/host-api.ts)、[ui/src/stores/hostCredentials.ts](../../ui/src/stores/hostCredentials.ts)、[ui/src/components/HostCredentialBar.vue](../../ui/src/components/HostCredentialBar.vue)、[ui/src/components/LauncherPane.vue](../../ui/src/components/LauncherPane.vue)、[ui/src/components/HostListPane.vue](../../ui/src/components/HostListPane.vue)、[ui/src/components/SqlPane.vue](../../ui/src/components/SqlPane.vue)、[ui/src/components/IfsPane.vue](../../ui/src/components/IfsPane.vue)、[ui/src/components/SpoolPane.vue](../../ui/src/components/SpoolPane.vue)、[ui/src/components/CommandPane.vue](../../ui/src/components/CommandPane.vue)
   - integration — [ui/test/native-host-api.test.ts](../../ui/test/native-host-api.test.ts)、[scripts/host-ui-webview-smoke.py](../../scripts/host-ui-webview-smoke.py)、[.aidev/works/20261212-native-host-ui-linux/task-results.md](../../.aidev/works/20261212-native-host-ui-linux/task-results.md)
   - review — [.aidev/works/20261212-native-host-ui-linux/review.md](../../.aidev/works/20261212-native-host-ui-linux/review.md)
-- `T13.host-ui-windows` [未実装] WebViewからホスト一覧・SQL・IFS等の操作を完了する（windows x86_64、重み 1/28）
+- `T13.host-ui-windows` [受入済み] WebViewからホスト一覧・SQL・IFS等の操作を完了する（windows x86_64、重み 1/28）
   - 受入条件 — 製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。
-  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+  - 判定 — 既存 Vue（ui/dist/）を再利用し、Windows 11 x86_64 MSVC（host_api 5試験全通過）および Node無しPATH＋Microsoft Edge CDP（scripts/host-ui-webview-smoke.py）で合成Hostserver全5ペイン描画・422・TLS fail-closed 409・ログアウト消去・旧URL通信0件、Linux WebKitGTK非回帰、独立最終レビューを確認。実IBM i・通常web/切替は対象外。
+  - implementation — [ui/src/native/host-api.ts](../../ui/src/native/host-api.ts)、[ui/src/stores/hostCredentials.ts](../../ui/src/stores/hostCredentials.ts)、[ui/src/components/HostCredentialBar.vue](../../ui/src/components/HostCredentialBar.vue)、[ui/src/components/LauncherPane.vue](../../ui/src/components/LauncherPane.vue)
+  - integration — [crates/server/tests/host_api.rs](../../crates/server/tests/host_api.rs)、[scripts/host-ui-webview-smoke.py](../../scripts/host-ui-webview-smoke.py)、[.aidev/works/20261212-native-vue-windows-ui/test-result.md](../../.aidev/works/20261212-native-vue-windows-ui/test-result.md)
+  - review — [.aidev/works/20261212-native-vue-windows-ui/review.md](../../.aidev/works/20261212-native-vue-windows-ui/review.md)
 - `T13.cli-tui-linux` [受入済み] CLI/TUIで接続・端末操作・切断する（linux x86_64、重み 1/28）
   - 受入条件 — 製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。
   - 判定 — ts5250-server tui（HTTP 非待受け・Authority::local()）の Linux Node 非依存サブプロセス試験および実 Linux PTY 結合試験（raw モード遷移・秘匿欄非露出・TN5250 接続/入力/切断・TLS fail-closed・SIGTERM/EOF/BrokenPipe/HostClose・settings.lock と termios 復元）と独立最終レビューを確認。TN3270/VT 実ソケット、Windows、実 IBM i・OS IME は未検証。
@@ -775,9 +778,12 @@ TN5250を表示・拡張・診断・プリンター・関連失敗・実機の6�
   - implementation — [crates/server/src/application/macros.rs](../../crates/server/src/application/macros.rs)、[crates/server/src/application/settings.rs](../../crates/server/src/application/settings.rs)、[crates/server/src/application/terminals.rs](../../crates/server/src/application/terminals.rs)、[ui/src/composables/useTheme.ts](../../ui/src/composables/useTheme.ts)、[ui/src/stores/macros.ts](../../ui/src/stores/macros.ts)、[ui/src/session-controller.ts](../../ui/src/session-controller.ts)
   - integration — [crates/server/tests/customization.rs](../../crates/server/tests/customization.rs)、[ui/test/native-customization.test.ts](../../ui/test/native-customization.test.ts)、[scripts/customization-webview-smoke.py](../../scripts/customization-webview-smoke.py)、[.aidev/works/20261212-native-customization-linux/test-result.md](../../.aidev/works/20261212-native-customization-linux/test-result.md)
   - review — [.aidev/works/20261212-native-customization-linux/review.md](../../.aidev/works/20261212-native-customization-linux/review.md)
-- `T13.customization-windows` [未実装] 外観・キー割当・マクロを画面から保存・再利用する（windows x86_64、重み 1/28）
+- `T13.customization-windows` [受入済み] 外観・キー割当・マクロを画面から保存・再利用する（windows x86_64、重み 1/28）
   - 受入条件 — 製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。
-  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+  - 判定 — 既存 Vue（ui/dist/）を再利用し、Windows 11 x86_64 MSVC（customization 3試験全通過）および Node無しPATH＋Microsoft Edge CDP（scripts/customization-webview-smoke.py）でテーマ再起動永続化・キー割当・暗号化マクロ記録/改名/再生/削除、Linux WebKitGTK非回帰、独立最終レビューを確認。実IBM i・OS IME・通常web/切替は対象外。
+  - implementation — [crates/server/src/application/macros.rs](../../crates/server/src/application/macros.rs)、[crates/server/src/application/settings.rs](../../crates/server/src/application/settings.rs)、[ui/src/composables/useTheme.ts](../../ui/src/composables/useTheme.ts)、[ui/src/stores/macros.ts](../../ui/src/stores/macros.ts)
+  - integration — [crates/server/tests/customization.rs](../../crates/server/tests/customization.rs)、[scripts/customization-webview-smoke.py](../../scripts/customization-webview-smoke.py)、[.aidev/works/20261212-native-vue-windows-ui/test-result.md](../../.aidev/works/20261212-native-vue-windows-ui/test-result.md)
+  - review — [.aidev/works/20261212-native-vue-windows-ui/review.md](../../.aidev/works/20261212-native-vue-windows-ui/review.md)
 
 ### T14 OS/CPU別配布・ランタイム・新規インストール・新製品データ保全を検証し、配布の受け入れ結果を記録する
 
@@ -813,6 +819,6 @@ Linux/Windowsの新規導入・更新保全と、macOSの範囲確定を5独立�
 
 ## 残り経路
 
-T5.ime-linux、T5.ime-windows、T5.clipboard-windows、T5.save-dialog-windows、T5.print-windows、T5.macos-scope、T8.native-contracts、T10.live-host-linux、T10.live-host-windows、T11.sql-live-linux、T11.sql-live-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ifs-live-linux、T11.ifs-live-windows、T11.dtaq-live-linux、T11.dtaq-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T11.sql-workflow-live-linux、T11.sql-workflow-live-windows、T11.sql-plan-live-linux、T11.sql-plan-live-windows、T11.program-business-linux、T11.program-business-windows、T13.host-ui-windows、T13.vscode、T13.hllapi、T13.customization-windows、T14.macos
+T5.ime-linux、T5.ime-windows、T5.clipboard-windows、T5.save-dialog-windows、T5.print-windows、T5.macos-scope、T8.native-contracts、T10.live-host-linux、T10.live-host-windows、T11.sql-live-linux、T11.sql-live-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ifs-live-linux、T11.ifs-live-windows、T11.dtaq-live-linux、T11.dtaq-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T11.sql-workflow-live-linux、T11.sql-workflow-live-windows、T11.sql-plan-live-linux、T11.sql-plan-live-windows、T11.program-business-linux、T11.program-business-windows、T13.vscode、T13.hllapi、T14.macos
 
 [更新規約](policy.md) / [JSON台帳](progress.json) / [固定重みの基準](progress-basis-v1.json)

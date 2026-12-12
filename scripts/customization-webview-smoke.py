@@ -8,10 +8,13 @@ against a synthetic loopback TN5250 host peer, verifying:
   3. MacroMenu.vue record (normal + hidden password field), encrypted save (no plaintext on disk),
      reload persistence, rename, playback (server-side secret injection to TN5250 host), and delete.
 """
+import base64
+import hashlib
 import http.client
 import json
 import os
 from pathlib import Path
+import shutil
 import socket
 import struct
 import subprocess
@@ -19,12 +22,15 @@ import sys
 import tempfile
 import threading
 import time
+from urllib.parse import urlsplit
+import urllib.request
 
-import gi
+if sys.platform != "win32":
+    import gi
 
-gi.require_version("Gtk", "3.0")
-gi.require_version("WebKit2", "4.1")
-from gi.repository import GLib, Gtk, WebKit2  # noqa: E402
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("WebKit2", "4.1")
+    from gi.repository import GLib, Gtk, WebKit2  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 STATE_KEY_HEX = "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20"
@@ -138,10 +144,15 @@ class SyntheticTn5250Peer:
 
 
 def start_server(bin_path: Path, state_dir: Path, port: int) -> subprocess.Popen:
-    env = {
-        "PATH": "/no-node-runtime",
-        "TS5250_STATE_KEY": STATE_KEY_HEX,
-    }
+    if sys.platform == "win32":
+        env = {k: os.environ[k] for k in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP") if k in os.environ}
+        env["PATH"] = r"C:\Windows\System32;C:\Windows"
+        env["TS5250_STATE_KEY"] = STATE_KEY_HEX
+    else:
+        env = {
+            "PATH": "/no-node-runtime",
+            "TS5250_STATE_KEY": STATE_KEY_HEX,
+        }
     proc = subprocess.Popen(
         [
             str(bin_path),
@@ -155,7 +166,8 @@ def start_server(bin_path: Path, state_dir: Path, port: int) -> subprocess.Popen
         env=env,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
     )
     assert proc.stderr is not None
     listen_line = proc.stderr.readline().strip()
@@ -190,7 +202,236 @@ def http_json(port: int, method: str, path: str, body=None) -> tuple[int, dict]:
     return res.status, json.loads(raw.decode("utf-8")) if raw else {}
 
 
-class Harness:
+class _StdlibWebSocket:
+    _GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+
+    def __init__(self, url: str, timeout: float = 10.0) -> None:
+        parsed = urlsplit(url)
+        host = parsed.hostname or "127.0.0.1"
+        port = parsed.port or 80
+        path = parsed.path or "/"
+        if parsed.query:
+            path = f"{path}?{parsed.query}"
+        self._sock = socket.create_connection((host, port), timeout=timeout)
+        self._sock.settimeout(timeout)
+        key = base64.b64encode(os.urandom(16)).decode("ascii")
+        req = (
+            f"GET {path} HTTP/1.1\r\n"
+            f"Host: {host}:{port}\r\n"
+            f"Upgrade: websocket\r\n"
+            f"Connection: Upgrade\r\n"
+            f"Sec-WebSocket-Key: {key}\r\n"
+            f"Sec-WebSocket-Version: 13\r\n\r\n"
+        ).encode("ascii")
+        self._sock.sendall(req)
+        self._buf = bytearray()
+        while b"\r\n\r\n" not in self._buf:
+            chunk = self._sock.recv(4096)
+            if not chunk:
+                raise ConnectionError("WebSocket handshake closed")
+            self._buf.extend(chunk)
+        sep = self._buf.index(b"\r\n\r\n")
+        head = bytes(self._buf[:sep]).decode("latin-1")
+        del self._buf[: sep + 4]
+        lines = head.split("\r\n")
+        if lines[0].split()[1] != "101":
+            raise ConnectionError(f"WebSocket upgrade rejected: {lines[0]}")
+        expected = base64.b64encode(hashlib.sha1((key + self._GUID).encode("ascii")).digest()).decode("ascii")
+        headers = {k.strip().lower(): v.strip() for line in lines[1:] if ":" in line for k, v in [line.split(":", 1)]}
+        if headers.get("sec-websocket-accept") != expected:
+            raise ConnectionError("WebSocket accept mismatch")
+
+    def _read_exact(self, n: int) -> bytes:
+        while len(self._buf) < n:
+            chunk = self._sock.recv(max(4096, n - len(self._buf)))
+            if not chunk:
+                raise ConnectionError("WebSocket closed")
+            self._buf.extend(chunk)
+        out = bytes(self._buf[:n])
+        del self._buf[:n]
+        return out
+
+    def _send_frame(self, opcode: int, payload: bytes) -> None:
+        mask = os.urandom(4)
+        header = bytearray([0x80 | (opcode & 0x0F)])
+        n = len(payload)
+        if n < 126:
+            header.append(0x80 | n)
+        elif n < 65536:
+            header.append(0x80 | 126)
+            header.extend(n.to_bytes(2, "big"))
+        else:
+            header.append(0x80 | 127)
+            header.extend(n.to_bytes(8, "big"))
+        header.extend(mask)
+        masked = bytes(b ^ mask[i & 3] for i, b in enumerate(payload))
+        self._sock.sendall(bytes(header) + masked)
+
+    def send(self, text: str) -> None:
+        self._send_frame(0x1, text.encode("utf-8"))
+
+    def recv(self) -> str:
+        chunks = bytearray()
+        while True:
+            b1, b2 = self._read_exact(2)
+            fin = (b1 & 0x80) != 0
+            opcode = b1 & 0x0F
+            masked = (b2 & 0x80) != 0
+            length = b2 & 0x7F
+            if length == 126:
+                length = int.from_bytes(self._read_exact(2), "big")
+            elif length == 127:
+                length = int.from_bytes(self._read_exact(8), "big")
+            mask = self._read_exact(4) if masked else b""
+            payload = self._read_exact(length)
+            if masked:
+                payload = bytes(b ^ mask[i & 3] for i, b in enumerate(payload))
+            if opcode == 0x9:
+                self._send_frame(0xA, payload)
+                continue
+            if opcode == 0xA:
+                continue
+            if opcode == 0x8:
+                raise ConnectionError("WebSocket closed by peer")
+            chunks.extend(payload)
+            if fin:
+                return chunks.decode("utf-8")
+
+    def close(self) -> None:
+        try:
+            self._send_frame(0x8, b"")
+        except OSError:
+            pass
+        try:
+            self._sock.close()
+        except OSError:
+            pass
+
+
+def _find_msedge() -> str:
+    candidates = [
+        Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"))
+        / "Microsoft" / "Edge" / "Application" / "msedge.exe",
+        Path(os.environ.get("ProgramFiles", r"C:\Program Files"))
+        / "Microsoft" / "Edge" / "Application" / "msedge.exe",
+    ]
+    for c in candidates:
+        if c.is_file():
+            return str(c)
+    found = shutil.which("msedge")
+    if found:
+        return found
+    raise RuntimeError("msedge.exe not found on Windows")
+
+
+class _WindowsEdgeHarness:
+    def __init__(self, url: str) -> None:
+        self._url = url
+        self._debug_port = free_port()
+        self._profile = Path(tempfile.mkdtemp(prefix="rs5250-edge-custom-"))
+        self._proc = subprocess.Popen(
+            [
+                _find_msedge(),
+                "--headless=new",
+                "--no-first-run",
+                "--no-default-browser-check",
+                "--disable-gpu",
+                f"--user-data-dir={self._profile}",
+                f"--remote-debugging-port={self._debug_port}",
+                "--window-size=1200,760",
+                url,
+            ],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        ws_url = self._wait_target(timeout=15.0)
+        self._ws = _StdlibWebSocket(ws_url, timeout=10.0)
+        self._seq = 0
+        self._cdp("Page.enable")
+        self._wait_ready_state()
+
+    def _wait_target(self, timeout: float) -> str:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{self._debug_port}/json/list", timeout=1.0) as res:
+                    pages = json.loads(res.read().decode("utf-8"))
+                for page in pages:
+                    if page.get("type") == "page" and page.get("webSocketDebuggerUrl"):
+                        if page.get("url", "").startswith(self._url.rstrip("/")):
+                            return page["webSocketDebuggerUrl"]
+            except OSError:
+                pass
+            time.sleep(0.1)
+        raise RuntimeError("Edge CDP target page did not appear")
+
+    def _cdp(self, method: str, **params) -> dict:
+        self._seq += 1
+        req_id = self._seq
+        self._ws.send(json.dumps({"id": req_id, "method": method, "params": params}))
+        for _ in range(200):
+            msg = json.loads(self._ws.recv())
+            if msg.get("id") == req_id:
+                if "error" in msg:
+                    raise RuntimeError(f"CDP {method} error: {msg['error']}")
+                return msg.get("result", {})
+        raise RuntimeError(f"CDP {method} timed out")
+
+    def _wait_ready_state(self, timeout: float = 10.0) -> None:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            try:
+                if self.eval_js("return document.readyState === 'complete';"):
+                    return
+            except Exception:
+                pass
+            time.sleep(0.05)
+        raise RuntimeError("Edge page did not reach readyState=complete")
+
+    def pump(self, seconds: float = 0.05) -> None:
+        time.sleep(seconds)
+
+    def reload(self) -> None:
+        self._cdp("Page.reload", ignoreCache=True)
+        time.sleep(0.25)
+        self._wait_ready_state()
+        time.sleep(0.2)
+
+    def eval_js(self, script: str, timeout: float = 8.0):
+        wrapped = f"JSON.stringify((() => {{ {script} }})())"
+        res = self._cdp("Runtime.evaluate", expression=wrapped, returnByValue=True)
+        if "exceptionDetails" in res:
+            raise RuntimeError(f"JS error: {res['exceptionDetails']}")
+        val = res.get("result", {}).get("value")
+        return json.loads(val) if isinstance(val, str) else None
+
+    def wait_until(self, desc: str, predicate, timeout: float = 10.0):
+        deadline = time.monotonic() + timeout
+        last = None
+        while time.monotonic() < deadline:
+            last = predicate()
+            if last:
+                return last
+            time.sleep(0.05)
+        raise RuntimeError(f"Timed out waiting for {desc} (last={last!r})")
+
+    def close(self) -> None:
+        try:
+            self._ws.close()
+        except Exception:
+            pass
+        if self._proc.poll() is None:
+            self._proc.terminate()
+            try:
+                self._proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                self._proc.kill()
+                self._proc.wait(timeout=5)
+        shutil.rmtree(self._profile, ignore_errors=True)
+
+
+class _LinuxWebKitHarness:
     def __init__(self, url: str) -> None:
         self.win = Gtk.Window(title="customization-smoke")
         self.win.set_default_size(1200, 760)
@@ -267,8 +508,14 @@ class Harness:
         self.pump(0.05)
 
 
+Harness = _WindowsEdgeHarness if sys.platform == "win32" else _LinuxWebKitHarness
+
+
 def main() -> int:
-    bin_path = ROOT / "target/debug/ts5250-server"
+    if sys.platform == "win32":
+        bin_path = Path(tempfile.gettempdir()) / "rs5250-win-target" / "debug" / "ts5250-server.exe"
+    else:
+        bin_path = ROOT / "target/debug/ts5250-server"
     if not bin_path.is_file():
         raise RuntimeError(f"missing server binary: {bin_path}")
     peer = SyntheticTn5250Peer()
@@ -605,8 +852,12 @@ def main() -> int:
             "KeybindingsPanel opened for macro binding",
             lambda: harness.eval_js("return Boolean(document.querySelector('.kb-panel'));"),
         )
-        harness.eval_js(f"""
+        harness.eval_js("""
             document.querySelector('.kb-panel .capture').click();
+            return true;
+        """)
+        harness.pump(0.05)
+        harness.eval_js(f"""
             const panel = document.querySelector('.kb-panel');
             panel.dispatchEvent(new KeyboardEvent('keydown', {{ key: 'm', ctrlKey: true, shiftKey: true, bubbles: true }}));
             const sel = panel.querySelector('select');

@@ -2582,10 +2582,25 @@
           "environment": "windows x86_64",
           "acceptance": "製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。",
           "weight": "1/28",
-          "status": "remaining",
-          "remaining_kind": "unimplemented",
-          "note": "この条件の実装・結合検証・独立レビューが揃っていない。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "既存 Vue（ui/dist/）を再利用し、Windows 11 x86_64 MSVC（host_api 5試験全通過）および Node無しPATH＋Microsoft Edge CDP（scripts/host-ui-webview-smoke.py）で合成Hostserver全5ペイン描画・422・TLS fail-closed 409・ログアウト消去・旧URL通信0件、Linux WebKitGTK非回帰、独立最終レビューを確認。実IBM i・通常web/切替は対象外。",
+          "evidence": {
+            "implementation": [
+              "ui/src/native/host-api.ts",
+              "ui/src/stores/hostCredentials.ts",
+              "ui/src/components/HostCredentialBar.vue",
+              "ui/src/components/LauncherPane.vue"
+            ],
+            "integration": [
+              "crates/server/tests/host_api.rs",
+              "scripts/host-ui-webview-smoke.py",
+              ".aidev/works/20261212-native-vue-windows-ui/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-vue-windows-ui/review.md"
+            ]
+          }
         },
         {
           "id": "T13.cli-tui-linux",
@@ -2748,10 +2763,25 @@
           "environment": "windows x86_64",
           "acceptance": "製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。",
           "weight": "1/28",
-          "status": "remaining",
-          "remaining_kind": "unimplemented",
-          "note": "この条件の実装・結合検証・独立レビューが揃っていない。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "既存 Vue（ui/dist/）を再利用し、Windows 11 x86_64 MSVC（customization 3試験全通過）および Node無しPATH＋Microsoft Edge CDP（scripts/customization-webview-smoke.py）でテーマ再起動永続化・キー割当・暗号化マクロ記録/改名/再生/削除、Linux WebKitGTK非回帰、独立最終レビューを確認。実IBM i・OS IME・通常web/切替は対象外。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/application/macros.rs",
+              "crates/server/src/application/settings.rs",
+              "ui/src/composables/useTheme.ts",
+              "ui/src/stores/macros.ts"
+            ],
+            "integration": [
+              "crates/server/tests/customization.rs",
+              "scripts/customization-webview-smoke.py",
+              ".aidev/works/20261212-native-vue-windows-ui/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-vue-windows-ui/review.md"
+            ]
+          }
         }
       ]
     },
@@ -2875,5 +2905,5 @@
   ],
   "basis_sha256": "ae053aeb18dc95bee09b0373a73a484578e18510eb5d76df1d9c7f237fac6b07",
   "updated_at": "2026-12-13",
-  "previous_snapshot": "docs/migration/snapshots/before-20261212-webview2-windows-batch.json"
+  "previous_snapshot": "docs/migration/snapshots/before-20261212-vue-windows-ui.json"
 }
