@@ -8,7 +8,7 @@ T1（`crates/server/src/mcp_stdio.rs`・`application/mod.rs`・`lib.rs`・`main.
       対象: `crates/server/src/mcp_stdio.rs`, `crates/server/src/application/mod.rs`, `crates/server/src/lib.rs`, `crates/server/src/main.rs`
       依存: なし
       AC: AC1, AC2, AC3, AC4, AC5
-- [ ] T2: Node なしサブプロセス結合試験 `crates/server/tests/mcp_stdio.rs` を追加し、CLI 異常・`stdout` 純粋性・JSON-RPC 2.0 境界（パイプライン・改行なし EOF・不正 UTF-8・64 KiB 超過復帰・通知無出力）・MCP ライフサイクル・合成 TN5250 端末操作（秘匿欄マスク含む）・合成 Hostserver 操作（TLS fail-closed・機密非露出含む）・EOF/`SIGTERM`/`BrokenPipe` 終了と `settings.lock` 解放を検証し、`cargo test -p ts5250-server --offline --locked`・`aidev smoke`・独立 `cross` 点検を完了する。
+- [x] T2: Node なしサブプロセス結合試験 `crates/server/tests/mcp_stdio.rs` を追加し、CLI 異常・`stdout` 純粋性・JSON-RPC 2.0 境界（パイプライン・改行なし EOF・不正 UTF-8・64 KiB 超過復帰・通知無出力）・MCP ライフサイクル・合成 TN5250 端末操作（秘匿欄マスク含む）・合成 Hostserver 操作（TLS fail-closed・機密非露出含む）・EOF/`SIGTERM`/`BrokenPipe` 終了と `settings.lock` 解放を検証し、`cargo test -p ts5250-server --offline --locked`・`aidev smoke`・独立 `cross` 点検を完了する。
       対象: `crates/server/tests/mcp_stdio.rs`
       依存: T1
       AC: AC1, AC2, AC3, AC4, AC5, AC6

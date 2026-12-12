@@ -227,7 +227,9 @@ pub fn run_stdio(
 
     // Ordered teardown so terminals/host sockets close and `settings.lock` is released.
     writes.close();
-    let _ = runtime.block_on(tokio::time::timeout(Duration::from_secs(2), api.shutdown()));
+    let _ = runtime.block_on(async {
+        let _ = tokio::time::timeout(Duration::from_secs(2), api.shutdown()).await;
+    });
     drop(api);
     drop(principal);
     runtime.shutdown_timeout(Duration::from_millis(100));
