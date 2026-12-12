@@ -16,7 +16,7 @@ T1（`ui/src/native/host-api.ts`・`ui/src/stores/hostCredentials.ts`・`ui/src/
       対象: `scripts/host-ui-webview-smoke.py`
       依存: T2
       AC: AC1, AC2, AC3, AC4, AC5
-- [ ] T4: T1〜T3 の実装・結合検証・独立点検および独立最終 `review` を完了したうえで、`docs/migration/policy.md` に従い前回スナップショットを保存して `docs/migration/progress.json` の `T13.host-ui-linux` のみを受入済みへ更新し、`migration-progress.py --write` / `--check` と `test_migration_progress.py` を通過させる。
+- [x] T4: T1〜T3 の実装・結合検証・独立点検および独立最終 `review` を完了したうえで、`docs/migration/policy.md` に従い前回スナップショットを保存して `docs/migration/progress.json` の `T13.host-ui-linux` のみを受入済みへ更新し、`migration-progress.py --write` / `--check` と `test_migration_progress.py` を通過させる。
       対象: `docs/migration/snapshots/before-20261212-host-ui-linux.json`, `docs/migration/progress.json`, `docs/migration/progress.md`
       依存: T3
       AC: AC5

@@ -5,9 +5,9 @@
     "reason": "利用経路の独立受入へ再算定。旧概算60％や親チェック8/14との実開発差を算出しない。"
   },
   "as_of": "2026-12-12",
-  "source_revision": "c61dc6c21575d21cda1deedba4e208214b004c35",
+  "source_revision": "236f067b2c67f819da6283870153e265ca342caf",
   "basis": "docs/migration/progress-basis-v1.json",
-  "previous": "docs/migration/snapshots/before-20261212-mcp-stdio.json",
+  "previous": "docs/migration/snapshots/before-20261212-host-ui-linux.json",
   "legacy": {
     "parent_complete": 8,
     "parent_count": 14,
@@ -2348,10 +2348,30 @@
           "environment": "linux x86_64",
           "acceptance": "製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。",
           "weight": "1/28",
-          "status": "remaining",
-          "remaining_kind": "unimplemented",
-          "note": "この条件の実装・結合検証・独立レビューが揃っていない。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "移行元の既存Vue（LauncherPane/HostListPane/SqlPane/IfsPane/SpoolPane/CommandPane）を再利用し、新設のnative/host-api.ts・hostCredentials.ts・HostCredentialBar.vue経由で現行Rust /api/host/*へ直接結線。未結線サブ操作および暗黙の旧URL自動通信を全面抑止。NodeなしPATHでの公式vue-tsc+Viteビルド、Bun試験（19件）、Linux実WebKitGTK 4.1 WebView（Xvfb :98）でのts5250-server --web-root ui/dist＋合成Hostserver全5ペイン描画・422 HOST_REJECTED・TLS fail-closed 409 CONFLICT・ログアウト時の資格情報/タブ消去・旧URL通信0件・aidev smoke（19本）を検証。通常配信先web/切替・Windows・実IBM i実機・外観ピクセル比較は未確認。",
+          "evidence": {
+            "implementation": [
+              "ui/src/native/host-api.ts",
+              "ui/src/stores/hostCredentials.ts",
+              "ui/src/components/HostCredentialBar.vue",
+              "ui/src/components/LauncherPane.vue",
+              "ui/src/components/HostListPane.vue",
+              "ui/src/components/SqlPane.vue",
+              "ui/src/components/IfsPane.vue",
+              "ui/src/components/SpoolPane.vue",
+              "ui/src/components/CommandPane.vue"
+            ],
+            "integration": [
+              "ui/test/native-host-api.test.ts",
+              "scripts/host-ui-webview-smoke.py",
+              ".aidev/works/20261212-native-host-ui-linux/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-host-ui-linux/review.md"
+            ]
+          }
         },
         {
           "id": "T13.host-ui-windows",
