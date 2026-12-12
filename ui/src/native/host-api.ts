@@ -334,8 +334,9 @@ export class NativeHostApi {
       throw new HostApiError(0, "INVALID_PATH", "不正なホスト API パスです");
     }
     let response: Response;
+    const doFetch = this.fetcher;
     try {
-      response = await this.fetcher(`${this.baseUrl}${path}`, {
+      response = await doFetch(`${this.baseUrl}${path}`, {
         method: "POST",
         credentials: "same-origin",
         headers: { "content-type": "application/json" },

@@ -108,7 +108,7 @@
       "target": "ui/src/components/IfsPane.vue",
       "sha256": "ff4f83a03fb7da157b56e1ec5469cb3f9edbaefcf37317e3c406f9a4563f4d35",
       "kind": "source_adapted",
-      "current_sha256": "b06be15fbf745824c803f46b190ed3eea08cb2583d45dceb930cdf97f6eca979",
+      "current_sha256": "14aaa24fa732daaa218e7c081846ebdab3536f401dc1d0120d863967dcc40da1",
       "change": "既存ツリー・一覧・プレビューを保持。HostCredentialBar追加、未入力時の自動通信と未結線書込系ボタンを抑止。"
     },
     {
@@ -280,7 +280,7 @@
       "target": "ui/src/components/SqlPane.vue",
       "sha256": "959edef91a3d4f252f04428dbe54d41f592a7799e98f6ba2a62f0c1cec7de2c1",
       "kind": "source_adapted",
-      "current_sha256": "21dc6be158e131d6986f87010458bbbc49714d13518d6febfdcee30f99570a67",
+      "current_sha256": "823430a4254f08086eb61decc128a2f3479e1b23bb29a1dcad2fe07e51962e9a",
       "change": "既存エディタ・結果表・CSV出力を保持。/api/host/sql/queryへ結線、HostCredentialBar追加、warm/DELETE/next/explain/createIndexを抑止。"
     },
     {

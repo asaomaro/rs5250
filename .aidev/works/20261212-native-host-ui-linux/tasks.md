@@ -12,7 +12,7 @@ T1（`ui/src/native/host-api.ts`・`ui/src/stores/hostCredentials.ts`・`ui/src/
       対象: `ui/src/components/LauncherPane.vue`, `ui/src/components/HostListPane.vue`, `ui/src/components/SqlPane.vue`, `ui/src/sqlColumns.ts`, `ui/src/components/IfsPane.vue`, `ui/src/ifsApi.ts`, `ui/src/composables/useIfsTree.ts`, `ui/src/composables/usePreview.ts`, `ui/src/components/SpoolPane.vue`, `ui/src/components/CommandPane.vue`, `ui/provenance.json`, `ui/README.md`
       依存: T1
       AC: AC1, AC2, AC3, AC4, AC5
-- [ ] T3: Linux 実 WebView（WebKitGTK on Xvfb）でビルド済み `ui/dist/` を実 `ts5250-server`＋合成 Hostserver に対して操作する `scripts/host-ui-webview-smoke.py` を追加し、ランチャー 7 入口・未結線抑止・旧 URL 通信ゼロ・5 機能成功描画・資格情報マスク/非永続・TLS fail-closed `409` / 拒否 `422` エラー表示・ログアウト時の資格情報/タブ消去を検証し、`DISPLAY=:98 aidev smoke` と独立 `cross` 点検、および既存 Vue 比較記録を完了する。
+- [x] T3: Linux 実 WebView（WebKitGTK on Xvfb）でビルド済み `ui/dist/` を実 `ts5250-server`＋合成 Hostserver に対して操作する `scripts/host-ui-webview-smoke.py` を追加し、ランチャー 7 入口・未結線抑止・旧 URL 通信ゼロ・5 機能成功描画・資格情報マスク/非永続・TLS fail-closed `409` / 拒否 `422` エラー表示・ログアウト時の資格情報/タブ消去を検証し、`DISPLAY=:98 aidev smoke` と独立 `cross` 点検、および既存 Vue 比較記録を完了する。
       対象: `scripts/host-ui-webview-smoke.py`
       依存: T2
       AC: AC1, AC2, AC3, AC4, AC5

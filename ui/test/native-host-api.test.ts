@@ -69,14 +69,14 @@ describe("native host-api", () => {
   });
 
   test("NativeHostApi posts to native /api/host/* paths and maps AbortError to HostApiCancelledError", async () => {
-    const seen: { url: string; body: unknown }[] = [];
-    const fakeFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const seen: { url: string; body: unknown; thisVal: unknown }[] = [];
+    const fakeFetch = (async function (this: unknown, input: RequestInfo | URL, init?: RequestInit) {
       if (init?.signal?.aborted) {
         const err = new Error("aborted");
         err.name = "AbortError";
         throw err;
       }
-      seen.push({ url: String(input), body: JSON.parse(String(init?.body)) });
+      seen.push({ url: String(input), body: JSON.parse(String(init?.body)), thisVal: this });
       return new Response(JSON.stringify({ entries: [], completion: "complete", cleanup: "closed" }), {
         status: 200,
         headers: { "content-type": "application/json" }
@@ -86,6 +86,7 @@ describe("native host-api", () => {
     const api = new NativeHostApi("", fakeFetch);
     await api.listObjects("shared:sys1", { user: "U", password: "P" }, { library: "QSYS" });
     expect(seen).toHaveLength(1);
+    expect(seen[0]!.thisVal).toBeUndefined();
     expect(seen[0]!.url).toBe("/api/host/lists/objects");
     expect(seen[0]!.body).toEqual({
       system: "sys1",

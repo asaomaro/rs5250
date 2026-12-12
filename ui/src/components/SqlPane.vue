@@ -372,7 +372,11 @@ async function executeOne(
     );
     if (seq !== execSeq) return false;
     const seen = new Map<string, number>();
-    const columns: Column[] = data.columns.map((c, idx) => {
+    const rawCols =
+      data.columns.length > 0
+        ? data.columns
+        : (data.rows[0]?.map((_, i) => ({ name: `COL_${i + 1}`, type_code: 0 })) ?? []);
+    const columns: Column[] = rawCols.map((c, idx) => {
       const base = c.name || `COL_${idx + 1}`;
       const count = seen.get(base) ?? 0;
       seen.set(base, count + 1);
