@@ -419,10 +419,23 @@
           "environment": "windows x86_64",
           "acceptance": "Windows実クリップボードから貼り付け、本文・予約キー・終了を確認する。",
           "weight": "1/15",
-          "status": "remaining",
-          "remaining_kind": "unverified",
-          "note": "WebView2の合成pasteイベントはあるが、OSクリップボードの結合確認は未実施。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows 11実WebView2（ts5250-desktop.exe・既存Vue ui/dist VtPane.vue・Node無しPATH）でWin32実OSクリップボード（OpenClipboard/SetClipboardData(CF_UNICODETEXT)、JSへ本文非渡し、finally復元）からCtrl+Shift+VでVTへ貼り付け、bracketed paste（ESC[200~..ESC[201~）・予約キー（ArrowUp/Enter）・タブ閉鎖・CTRL_BREAK_EVENT通常終了とEOFを2ラウンド連続確認・独立最終レビュー承認。実機・IMEは対象外。",
+          "evidence": {
+            "implementation": [
+              "ui/src/components/VtPane.vue",
+              "ui/src/session-controller.ts"
+            ],
+            "integration": [
+              "scripts/native-clipboard-windows.py",
+              ".aidev/works/20261212-native-clipboard-windows/task-results.md",
+              ".aidev/works/20261212-native-clipboard-windows/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-clipboard-windows/review.md"
+            ]
+          }
         },
         {
           "id": "T5.save-dialog-linux",
@@ -2905,5 +2918,5 @@
   ],
   "basis_sha256": "ae053aeb18dc95bee09b0373a73a484578e18510eb5d76df1d9c7f237fac6b07",
   "updated_at": "2026-12-13",
-  "previous_snapshot": "docs/migration/snapshots/before-20261212-vue-windows-ui.json"
+  "previous_snapshot": "docs/migration/snapshots/before-20261212-clipboard-windows.json"
 }

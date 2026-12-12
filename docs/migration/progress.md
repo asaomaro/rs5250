@@ -2,14 +2,14 @@
 
 基準版 rs5250-acceptance-v1、集計日 2026-12-12、製品証拠の基準commit `8337cf5d064542e76df791a89fb54f9307b18a73`。
 
-**受入達成度 87.3％**（受入重み 10261/840／14）。
+**受入達成度 87.7％**（受入重み 3439/280／14）。
 補助の完全受入率 57.1％（全経路受入済み 8／14分類）。
 
 固定された受入範囲の達成度を示す。工数、納期、タスク・work・テスト・commit件数は計算に使用しない。
 旧概算60％、旧親チェック8／14とは基準が異なり比較不能。初版の再算定による数字の差は開発増分へ加算しない。
 
-同一基準の前回差 377/280／14（+9.6ポイント）。
-新たな受入経路 T10.association-failure-windows、T11.sql-plan-api-linux、T11.sql-plan-api-windows、T11.sql-workflow-api-linux、T11.sql-workflow-api-windows、T13.auto-pdf-windows、T13.auto-print-windows、T13.cli-tui-windows、T13.customization-windows、T13.host-ui-windows、T13.printer-hpt-windows、T14.install-windows、T14.update-windows、T5.lifecycle-windows、T6.active-windows、T6.idle-windows、T6.long-run-windows。
+同一基準の前回差 1187/840／14（+10.1ポイント）。
+新たな受入経路 T10.association-failure-windows、T11.sql-plan-api-linux、T11.sql-plan-api-windows、T11.sql-workflow-api-linux、T11.sql-workflow-api-windows、T13.auto-pdf-windows、T13.auto-print-windows、T13.cli-tui-windows、T13.customization-windows、T13.host-ui-windows、T13.printer-hpt-windows、T14.install-windows、T14.update-windows、T5.clipboard-windows、T5.lifecycle-windows、T6.active-windows、T6.idle-windows、T6.long-run-windows。
 受入の取り消し なし。
 
 前回の公表JSONを保存して比較する。初版の比較元は同じ初回スナップショットであり、差は0となる。
@@ -20,7 +20,7 @@
 | T2 | GUI非依存のsidecar所有ライブラリと寿命bootstrapを実装・単体検証する | 1 | 済 |
 | T3 | 比較CLIと実起動smoke・プロセス異常系試験を実装する | 1 | 済 |
 | T4 | Tauri候補の外枠を追加し、同一originの既存Vueをnative engineで表示する | 1 | 済 |
-| T5 | OS別の端末操作・印刷・保存とGUI寿命を検証する | 3/5 | 残あり |
+| T5 | OS別の端末操作・印刷・保存とGUI寿命を検証する | 2/3 | 残あり |
 | T6 | 全プロセスの反復計測と長時間運転を行い、採用済みTauriの実運用条件を記録する | 1 | 済 |
 | T7 | 新規設定・秘密・永続状態の保存と失敗原子性を設計・実装・検証する | 1 | 済 |
 | T8 | wireとTS公開APIの互換範囲を整理し、合成fixtureと契約を言語から独立させる | 1/2 | 残あり |
@@ -153,9 +153,12 @@
   - implementation — [scripts/terminal-webview-smoke.py](../../scripts/terminal-webview-smoke.py)
   - integration — [.aidev/works/20261120-native-multiprotocol-webview/test-result.md](../../.aidev/works/20261120-native-multiprotocol-webview/test-result.md)
   - review — [.aidev/works/20261120-native-multiprotocol-webview/review.md](../../.aidev/works/20261120-native-multiprotocol-webview/review.md)
-- `T5.clipboard-windows` [未検証] VTへOSクリップボードから貼り付ける（windows x86_64、重み 1/15）
+- `T5.clipboard-windows` [受入済み] VTへOSクリップボードから貼り付ける（windows x86_64、重み 1/15）
   - 受入条件 — Windows実クリップボードから貼り付け、本文・予約キー・終了を確認する。
-  - 判定 — WebView2の合成pasteイベントはあるが、OSクリップボードの結合確認は未実施。
+  - 判定 — Windows 11実WebView2（ts5250-desktop.exe・既存Vue ui/dist VtPane.vue・Node無しPATH）でWin32実OSクリップボード（OpenClipboard/SetClipboardData(CF_UNICODETEXT)、JSへ本文非渡し、finally復元）からCtrl+Shift+VでVTへ貼り付け、bracketed paste（ESC[200~..ESC[201~）・予約キー（ArrowUp/Enter）・タブ閉鎖・CTRL_BREAK_EVENT通常終了とEOFを2ラウンド連続確認・独立最終レビュー承認。実機・IMEは対象外。
+  - implementation — [ui/src/components/VtPane.vue](../../ui/src/components/VtPane.vue)、[ui/src/session-controller.ts](../../ui/src/session-controller.ts)
+  - integration — [scripts/native-clipboard-windows.py](../../scripts/native-clipboard-windows.py)、[.aidev/works/20261212-native-clipboard-windows/task-results.md](../../.aidev/works/20261212-native-clipboard-windows/task-results.md)、[.aidev/works/20261212-native-clipboard-windows/test-result.md](../../.aidev/works/20261212-native-clipboard-windows/test-result.md)
+  - review — [.aidev/works/20261212-native-clipboard-windows/review.md](../../.aidev/works/20261212-native-clipboard-windows/review.md)
 - `T5.save-dialog-linux` [受入済み] 保存ダイアログを確定・取消して入力へ戻る（linux x86_64、重み 1/15）
   - 受入条件 — 実OSの保存先選択、既存データを保つ取消・失敗通知、入力フォーカス復帰まで確認する。
   - 判定 — Linux native ts5250-desktop の実 GTK3 FileChooserDialog（Save）に対し、Node 非依存 PATH・Xvfb :98 上で X11/Xtst 実打鍵により取消（existing.txt 保全＋フォーカス復帰）・確定（saved.txt 生成＋フォーカス復帰）・読取専用失敗（0444 readonly.txt 保全＋固定日本語通知＋フォーカス復帰）・パス非漏洩と独立最終レビューを確認。Windows・macOS・実機・OS IME は未検証。
@@ -819,6 +822,6 @@ Linux/Windowsの新規導入・更新保全と、macOSの範囲確定を5独立�
 
 ## 残り経路
 
-T5.ime-linux、T5.ime-windows、T5.clipboard-windows、T5.save-dialog-windows、T5.print-windows、T5.macos-scope、T8.native-contracts、T10.live-host-linux、T10.live-host-windows、T11.sql-live-linux、T11.sql-live-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ifs-live-linux、T11.ifs-live-windows、T11.dtaq-live-linux、T11.dtaq-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T11.sql-workflow-live-linux、T11.sql-workflow-live-windows、T11.sql-plan-live-linux、T11.sql-plan-live-windows、T11.program-business-linux、T11.program-business-windows、T13.vscode、T13.hllapi、T14.macos
+T5.ime-linux、T5.ime-windows、T5.save-dialog-windows、T5.print-windows、T5.macos-scope、T8.native-contracts、T10.live-host-linux、T10.live-host-windows、T11.sql-live-linux、T11.sql-live-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ifs-live-linux、T11.ifs-live-windows、T11.dtaq-live-linux、T11.dtaq-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T11.sql-workflow-live-linux、T11.sql-workflow-live-windows、T11.sql-plan-live-linux、T11.sql-plan-live-windows、T11.program-business-linux、T11.program-business-windows、T13.vscode、T13.hllapi、T14.macos
 
 [更新規約](policy.md) / [JSON台帳](progress.json) / [固定重みの基準](progress-basis-v1.json)
