@@ -12,7 +12,7 @@ T1（Rust サーバーの外観 API `/api/settings/appearance`、マクロ CRUD 
       対象: `ui/src/composables/useTheme.ts`, `ui/src/stores/macros.ts`, `ui/src/native/draft.ts`, `ui/src/session-controller.ts`, `ui/provenance.json`, `ui/test/native-customization.test.ts`, `scripts/customization-webview-smoke.py`
       依存: T1
       AC: AC1, AC2, AC3, AC4, AC5
-- [ ] T3: T1〜T2 の実装・結合検証・独立点検および独立最終 `review` を完了したうえで、`docs/migration/policy.md` に従い前回スナップショットを保存して `docs/migration/progress.json` の `T13.customization-linux` のみを受入済みへ更新し、`migration-progress.py --write` / `--check` と `test_migration_progress.py` を通過させる。
+- [x] T3: T1〜T2 の実装・結合検証・独立点検および独立最終 `review` を完了したうえで、`docs/migration/policy.md` に従い前回スナップショットを保存して `docs/migration/progress.json` の `T13.customization-linux` のみを受入済みへ更新し、`migration-progress.py --write` / `--check` と `test_migration_progress.py` を通過させる。
       対象: `docs/migration/snapshots/before-20261212-customization-linux.json`, `docs/migration/progress.json`, `docs/migration/progress.md`
       依存: T2
       AC: AC5

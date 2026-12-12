@@ -17,3 +17,9 @@
   - `DISPLAY=:98 aidev smoke`: `smoke: pass (exit 0, 19 本)`
   - 独立 `cross` 点検（`14de4d57-8acd-4ae9-9d5b-9c38227a1860`）: `VERDICT: PASS` (`MUST: 0 / SHOULD: 0 / NIT: 1`)
 - **進捗台帳への影響**: 独立最終 `review` 後に T3 で更新する。
+
+## T3: 独立最終レビュー完了・移行進捗台帳の更新 (`T13.customization-linux`)
+- **変更ファイル**: `docs/migration/snapshots/before-20261212-customization-linux.json`, `docs/migration/progress.json`, `docs/migration/progress.md`, `.aidev/works/20261212-native-customization-linux/{test-result.md,review.md,tasks.md,task-results.md}`
+- **検証**:
+  - 独立最終レビュー（`2221a1dc-e043-46fa-920d-c4fbff3021c1`）: `VERDICT: APPROVED` (`MUST: 0 / SHOULD: 0 / NIT: 1`)
+  - `python3 scripts/migration-progress.py --write && python3 scripts/migration-progress.py --check && python3 -I scripts/tests/test_migration_progress.py`: pass (`T13.customization-linux` 受入済みへ更新)
