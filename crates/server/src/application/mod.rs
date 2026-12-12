@@ -6,7 +6,7 @@ mod host;
 pub(crate) mod mcp;
 mod printers;
 mod settings;
-mod terminals;
+pub(crate) mod terminals;
 mod writes;
 
 pub(super) use settings::{HostTrust, SettingsApi};

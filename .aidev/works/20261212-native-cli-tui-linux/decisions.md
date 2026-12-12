@@ -1,0 +1,6 @@
+# Decisions — `20261212-native-cli-tui-linux`
+
+- **D1 (サブコマンド形式と既存基盤再利用)**: `account-init` / `mcp-stdio` と同じ単一配布バイナリのサブコマンド `ts5250-server tui` として提供し、既存の `SettingsStore` / `HostTrust` / `Authority::local()` / `application::Api` / `application::terminals` をインプロセス再利用する。新規外部クレートを追加せず `--offline --locked` を維持する。
+- **D2 (Linux TTY raw モードの安全な保存・復元・fail-closed)**: `stdin.is_terminal()` が `true` の場合のみ、`Stdio::inherit()` で TTY fd 0 を渡して `/bin/stty -g` で元の端末設定を取得し、`/bin/stty raw -echo` を適用する。いずれかが失敗した場合は保存済み設定があれば復元したうえで固定分類エラーを `stderr` へ出し非 0 終了する（fail-closed）。成功時は RAII ガード（`Drop`）で正常終了・異常終了・パニック unwinding のいずれでも元の `stty` 設定とカーソル表示（`\x1b[?25h\x1b[0m\r\n`）を必ず復元する。非 TTY（パイプ入力）時は `stty` を呼ばずそのままバイト列を読み取る。
+- **D3 (秘匿保護の二重担保とプロトコル両対応)**: TUI は生ソケットから画面を直接描かず、既存の `application::terminals::call_snapshot` が返す秘匿マスク済み JSON（TN5250 の `View` および TN3270/VT の `VersionedFrame`）のみを描画する。これにより 5250/TN3270 の非表示フィールドが `stdout` へ漏れる経路を構造的に遮断する。
+- **D4 (即時中断と確実な後始末)**: `mcp_stdio` と同じ `AtomicBool (SeqCst)` + `tokio::sync::Notify` + `notified().enable()` + detached `stdin` 読取スレッド構造を採用し、`Ctrl+Q` / `Ctrl+C` / `SIGTERM` / `stdin` EOF / `stdout` `BrokenPipe` / 実行中切断・失敗のすべてで `call_disconnect` → `writes.close()` → `timeout(2s, api.shutdown())` → `drop(api)` → `runtime.shutdown_timeout(100ms)` → `writes.wait()` → `drop(settings)` を必ず実行し `settings.lock` を解放する。

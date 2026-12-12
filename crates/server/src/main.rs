@@ -11,6 +11,7 @@ use std::{
 };
 use ts5250_server::mcp_stdio::{self, McpStdioArgs};
 use ts5250_server::settings::{CommitStatus, Identifier, initialize_accounts};
+use ts5250_server::tui::{self, TuiArgs};
 use ts5250_server::{RunningServer, ServerError, arguments};
 
 fn main() -> ExitCode {
@@ -27,12 +28,18 @@ fn main() -> ExitCode {
     {
         return mcp_stdio_main(&input[1..]);
     }
+    if input.first().is_some_and(|argument| argument == "tui") {
+        return tui_main(&input[1..]);
+    }
     if input.len() == 1 && (input[0] == "--help" || input[0] == "-h") {
         eprintln!(
             "ts5250-server --web-root <web-directory> [--port <0..65535>] [--state-dir <directory>] [--accounts] [--host-ca-der <file>]"
         );
         eprintln!("ts5250-server account-init --state-dir <directory> --user <id>");
         eprintln!("ts5250-server mcp-stdio [--state-dir <directory>] [--host-ca-der <file>]");
+        eprintln!(
+            "ts5250-server tui --state-dir <directory> --session <id> [--scope personal|shared] [--host-ca-der <file>]"
+        );
         return std::process::ExitCode::SUCCESS;
     }
     let parsed = match arguments::parse(input, &[]) {
@@ -154,6 +161,42 @@ fn mcp_stdio_main(input: &[OsString]) -> ExitCode {
         return ExitCode::FAILURE;
     }
     match mcp_stdio::run_stdio(&options, stopped, notify) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("{error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn tui_main(input: &[OsString]) -> ExitCode {
+    let options = match tui::parse_args(input) {
+        Ok(TuiArgs::Help) => {
+            eprintln!(
+                "ts5250-server tui --state-dir <directory> --session <id> [--scope personal|shared] [--host-ca-der <file>]"
+            );
+            return ExitCode::SUCCESS;
+        }
+        Ok(TuiArgs::Run(options)) => options,
+        Err(error) => {
+            eprintln!("{error}");
+            return ExitCode::from(2);
+        }
+    };
+    let stopped = Arc::new(AtomicBool::new(false));
+    let notify = Arc::new(tokio::sync::Notify::new());
+    let signal_flag = stopped.clone();
+    let signal_notify = notify.clone();
+    if ctrlc::set_handler(move || {
+        signal_flag.store(true, Ordering::SeqCst);
+        signal_notify.notify_waiters();
+    })
+    .is_err()
+    {
+        eprintln!("終了操作を初期化できません");
+        return ExitCode::FAILURE;
+    }
+    match tui::run_tui(&options, stopped, notify) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{error}");

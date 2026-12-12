@@ -7,6 +7,7 @@ pub mod mcp_stdio;
 mod printer;
 pub mod settings;
 mod terminal;
+pub mod tui;
 
 use assets::Snapshot;
 use axum::{

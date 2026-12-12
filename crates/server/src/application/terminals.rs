@@ -49,7 +49,7 @@ pub(super) async fn call_list(api: Api, principal: Principal) -> Response {
     list(State(api), Extension(Access::from_principal(principal))).await
 }
 
-pub(super) async fn call_start(api: Api, principal: Principal, request: Request) -> Response {
+pub(crate) async fn call_start(api: Api, principal: Principal, request: Request) -> Response {
     start(
         State(api),
         Extension(Access::from_principal(principal)),
@@ -59,7 +59,7 @@ pub(super) async fn call_start(api: Api, principal: Principal, request: Request)
     .unwrap_or_else(IntoResponse::into_response)
 }
 
-pub(super) async fn call_snapshot(api: Api, principal: Principal, handle: String) -> Response {
+pub(crate) async fn call_snapshot(api: Api, principal: Principal, handle: String) -> Response {
     snapshot(
         State(api),
         Extension(Access::from_principal(principal)),
@@ -69,7 +69,7 @@ pub(super) async fn call_snapshot(api: Api, principal: Principal, handle: String
     .await
 }
 
-pub(super) async fn call_input(
+pub(crate) async fn call_input(
     api: Api,
     principal: Principal,
     handle: String,
@@ -84,7 +84,7 @@ pub(super) async fn call_input(
     .await
 }
 
-pub(super) async fn call_disconnect(api: Api, principal: Principal, handle: String) -> Response {
+pub(crate) async fn call_disconnect(api: Api, principal: Principal, handle: String) -> Response {
     disconnect(
         State(api),
         Extension(Access::from_principal(principal)),
