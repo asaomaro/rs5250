@@ -74,6 +74,7 @@ pub fn parse_delimited_import(
     let mut row: Vec<String> = Vec::new();
     let mut cell = String::new();
     let mut in_quotes = false;
+    let mut after_quote = false;
     let mut field_start = true;
     let mut chars = input.chars().peekable();
 
@@ -96,6 +97,7 @@ pub fn parse_delimited_import(
                     cell.push('"');
                 } else {
                     in_quotes = false;
+                    after_quote = true;
                 }
             } else {
                 if cell.len() + ch.len_utf8() > limits.max_cell_bytes {
@@ -109,6 +111,7 @@ pub fn parse_delimited_import(
         } else if ch == delimiter {
             push_cell(&mut row, &mut cell)?;
             field_start = true;
+            after_quote = false;
         } else if ch == '\r' || ch == '\n' {
             if ch == '\r' && chars.peek() == Some(&'\n') {
                 let _ = chars.next();
@@ -123,6 +126,9 @@ pub fn parse_delimited_import(
             }
             records.push(std::mem::take(&mut row));
             field_start = true;
+            after_quote = false;
+        } else if after_quote {
+            return Err(ImportError::UnterminatedQuote);
         } else {
             if cell.len() + ch.len_utf8() > limits.max_cell_bytes {
                 return Err(ImportError::LimitExceeded);
@@ -414,6 +420,10 @@ mod tests {
             Err(ImportError::UnterminatedQuote)
         );
         assert_eq!(
+            parse_delimited_import("a,b\n1,\"ok\"junk\n", ',', ImportLimits::default()),
+            Err(ImportError::UnterminatedQuote)
+        );
+        assert_eq!(
             parse_delimited_import("a,b\n1,2\n3\n", ',', ImportLimits::default()),
             Err(ImportError::RaggedRow {
                 row: 2,
@@ -445,5 +455,226 @@ mod tests {
             ),
             Err(ImportError::LimitExceeded)
         );
+    }
+
+    fn make_sql(text: &str) -> SqlText {
+        let limits = crate::database::limits::DatabaseLimits::default();
+        let ledger = crate::database::limits::RetainedLedger::new(&limits);
+        let mut budget = crate::database::limits::WorkBudget::new(limits);
+        let mut exec = budget.execution();
+        let mut work = exec.operation(&mut budget).unwrap();
+        SqlText::new(
+            text,
+            1208,
+            crate::database::request::TextMode::Short,
+            &ledger,
+            &mut work,
+        )
+        .unwrap()
+    }
+
+    fn make_int(value: i32) -> SqlValue {
+        let limits = crate::database::limits::DatabaseLimits::default();
+        let ledger = crate::database::limits::RetainedLedger::new(&limits);
+        let mut budget = crate::database::limits::WorkBudget::new(limits);
+        let mut exec = budget.execution();
+        let mut work = exec.operation(&mut budget).unwrap();
+        SqlValue::signed32(value, 0, &ledger, &mut work).unwrap()
+    }
+
+    fn int_marker_desc() -> Vec<u8> {
+        let mut raw = vec![0u8; 16 + 64];
+        raw[4..8].copy_from_slice(&1i32.to_be_bytes());
+        raw[12..16].copy_from_slice(&4i32.to_be_bytes());
+        let off = 16;
+        raw[off + 2..off + 4].copy_from_slice(&497u16.to_be_bytes());
+        raw[off + 4..off + 8].copy_from_slice(&4i32.to_be_bytes());
+        raw[off + 14] = 0xF0;
+        raw
+    }
+
+    #[tokio::test]
+    async fn execute_sql_batch_runs_multiple_statements_and_reports_second_failure() {
+        use super::super::{
+            open_tests::{deadline, options, request},
+            statement_tests::{full_sqlca, opened_database, response},
+        };
+        use tokio::io::AsyncWriteExt;
+
+        // 1. Two-statement success
+        let (mut db, mut peer) = opened_database(options(), 0x0007_0500).await;
+        let host = tokio::spawn(async move {
+            let mut corr = 3u32;
+            for _ in 0..2 {
+                request(&mut peer, corr, 0x1d00).await;
+                peer.write_all(&response(corr, 0, 0, &[])).await.unwrap();
+                corr += 1;
+                request(&mut peer, corr, 0x1803).await;
+                peer.write_all(&response(corr, 0, 0, &[(0x380d, &[])]))
+                    .await
+                    .unwrap();
+                corr += 1;
+                request(&mut peer, corr, 0x1805).await;
+                peer.write_all(&response(corr, 0, 0, &[(0x3807, &full_sqlca(0))]))
+                    .await
+                    .unwrap();
+                corr += 1;
+                request(&mut peer, corr, 0x1d02).await;
+                peer.write_all(&response(corr, 0, 0, &[])).await.unwrap();
+                corr += 1;
+                request(&mut peer, corr, 0x1f01).await;
+                peer.write_all(&response(corr, 0, 0, &[])).await.unwrap();
+                corr += 1;
+            }
+        });
+        let report = execute_sql_batch(
+            &mut db,
+            vec![
+                make_sql("DELETE FROM QTEMP.T1"),
+                make_sql("DELETE FROM QTEMP.T2"),
+            ],
+            deadline(),
+            deadline(),
+        )
+        .await
+        .ok()
+        .expect("two-statement batch should succeed");
+        assert_eq!(report.completed_statements, 2);
+        assert_eq!(report.uncertain_range, None);
+        assert!(report.statement_closed);
+        host.await.unwrap();
+
+        // 2. Second statement fails -> completed_statements == 1, uncertain_range == 2..=2
+        let (mut db, mut peer) = opened_database(options(), 0x0007_0500).await;
+        let host = tokio::spawn(async move {
+            let mut corr = 3u32;
+            // First succeeds
+            request(&mut peer, corr, 0x1d00).await;
+            peer.write_all(&response(corr, 0, 0, &[])).await.unwrap();
+            corr += 1;
+            request(&mut peer, corr, 0x1803).await;
+            peer.write_all(&response(corr, 0, 0, &[(0x380d, &[])]))
+                .await
+                .unwrap();
+            corr += 1;
+            request(&mut peer, corr, 0x1805).await;
+            peer.write_all(&response(corr, 0, 0, &[(0x3807, &full_sqlca(0))]))
+                .await
+                .unwrap();
+            corr += 1;
+            request(&mut peer, corr, 0x1d02).await;
+            peer.write_all(&response(corr, 0, 0, &[])).await.unwrap();
+            corr += 1;
+            request(&mut peer, corr, 0x1f01).await;
+            peer.write_all(&response(corr, 0, 0, &[])).await.unwrap();
+            corr += 1;
+            // Second rejected on execute
+            request(&mut peer, corr, 0x1d00).await;
+            peer.write_all(&response(corr, 0, 0, &[])).await.unwrap();
+            corr += 1;
+            request(&mut peer, corr, 0x1803).await;
+            peer.write_all(&response(corr, 0, 0, &[(0x380d, &[])]))
+                .await
+                .unwrap();
+            corr += 1;
+            request(&mut peer, corr, 0x1805).await;
+            peer.write_all(&response(corr, 7, -803, &[(0x3807, &full_sqlca(-803))]))
+                .await
+                .unwrap();
+        });
+        let err = execute_sql_batch(
+            &mut db,
+            vec![
+                make_sql("DELETE FROM QTEMP.T1"),
+                make_sql("DELETE FROM QTEMP.T2"),
+            ],
+            deadline(),
+            deadline(),
+        )
+        .await
+        .err()
+        .expect("second statement must fail");
+        assert_eq!(err.report.completed_statements, 1);
+        assert_eq!(err.report.uncertain_range, Some(2..=2));
+        host.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn execute_batch_insert_reports_partial_completion_and_handles_drop_cancellation() {
+        use super::super::{
+            open_tests::{closed, deadline, options, request},
+            statement_tests::{full_sqlca, opened_database, response},
+        };
+        use tokio::io::AsyncWriteExt;
+
+        // 1. 2-row insert where row 2 is rejected -> committed_rows == 1, uncertain_range == 2..=2
+        let (mut db, mut peer) = opened_database(options(), 0x0007_0500).await;
+        let desc = int_marker_desc();
+        let host = tokio::spawn(async move {
+            request(&mut peer, 3, 0x1d00).await;
+            peer.write_all(&response(3, 0, 0, &[])).await.unwrap();
+            request(&mut peer, 4, 0x1803).await;
+            peer.write_all(&response(4, 0, 0, &[(0x380d, &desc)]))
+                .await
+                .unwrap();
+            // Row 1: ChangeDescriptor + Execute
+            request(&mut peer, 5, 0x1e00).await;
+            peer.write_all(&response(5, 0, 0, &[])).await.unwrap();
+            request(&mut peer, 6, 0x1805).await;
+            peer.write_all(&response(6, 0, 0, &[(0x3807, &full_sqlca(0))]))
+                .await
+                .unwrap();
+            // Row 2: ChangeDescriptor + Execute rejected
+            request(&mut peer, 7, 0x1e00).await;
+            peer.write_all(&response(7, 0, 0, &[])).await.unwrap();
+            request(&mut peer, 8, 0x1805).await;
+            peer.write_all(&response(8, 7, -803, &[(0x3807, &full_sqlca(-803))]))
+                .await
+                .unwrap();
+            closed(&mut peer).await;
+        });
+        let err = execute_batch_insert(
+            &mut db,
+            make_sql("INSERT INTO QTEMP.T1 VALUES (?)"),
+            &[vec![make_int(1)], vec![make_int(2)]],
+            deadline(),
+            deadline(),
+        )
+        .await
+        .err()
+        .expect("second row must fail");
+        assert_eq!(err.report.committed_rows, 1);
+        assert_eq!(err.report.uncertain_range, Some(2..=2));
+        host.await.unwrap();
+
+        // 2. Future drop cancellation mid-execute closes the conversation cleanly
+        let (mut db, mut peer) = opened_database(options(), 0x0007_0500).await;
+        let desc = int_marker_desc();
+        let host = tokio::spawn(async move {
+            request(&mut peer, 3, 0x1d00).await;
+            peer.write_all(&response(3, 0, 0, &[])).await.unwrap();
+            request(&mut peer, 4, 0x1803).await;
+            peer.write_all(&response(4, 0, 0, &[(0x380d, &desc)]))
+                .await
+                .unwrap();
+            request(&mut peer, 5, 0x1e00).await;
+            peer.write_all(&response(5, 0, 0, &[])).await.unwrap();
+            request(&mut peer, 6, 0x1805).await;
+            // Hold without replying; caller will cancel by dropping the future
+            closed(&mut peer).await;
+        });
+        let rows = [vec![make_int(1)]];
+        let sql = make_sql("INSERT INTO QTEMP.T1 VALUES (?)");
+        let cancelled = tokio::time::timeout(
+            std::time::Duration::from_millis(80),
+            execute_batch_insert(&mut db, sql, &rows, deadline(), deadline()),
+        )
+        .await;
+        assert!(
+            cancelled.is_err(),
+            "future must be cancelled by timeout/drop"
+        );
+        drop(db);
+        host.await.unwrap();
     }
 }

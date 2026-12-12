@@ -576,16 +576,19 @@ def plan_peer(peer, case):
         except OSError:
             pass
         return
-    if case == "fetch_rejected":
-        peer.sendall(reply(corr, 7, -901, [(0x3807, sqlca(-901, 0, "58004"))]))
-        assert peer.recv(1) == b""
-        return
     def vc(text):
         enc = text.encode("cp037")
         return u16(len(enc)) + enc + bytes(16 - len(enc))
 
     row1 = i32(1000) + vc("1") + vc("SELECT 1") + vc("") + vc("")
     row2 = i32(3000) + vc("1") + vc("") + vc("QCUSTCDT") + vc("QIWS")
+    if case == "fetch_rejected":
+        # Return row 1 in batch 1 (FetchState::More), then fail batch 2 -> partial_records == 1
+        peer.sendall(reply(corr, 0, 0, [(0x380E, data([0, 0, 0, 0, 0], row1))]))
+        corr2, _ = conv.take(0x180B)
+        peer.sendall(reply(corr2, 7, -901, [(0x3807, sqlca(-901, 0, "58004"))]))
+        assert peer.recv(1) == b""
+        return
     peer.sendall(reply(corr, 0, 0, [(0x380E, data([0, 0, 0, 0, 0], row1))]))
     corr2, _ = conv.take(0x180B)
     peer.sendall(reply(corr2, 2, 701, [(0x380E, data([0, 0, 0, 0, 0], row2))]))
@@ -749,10 +752,24 @@ def run_case(binary, scenario, case):
         elif case == "fetch_rejected":
             assert document["failure"]["error"] == "sql_rejected"
             assert document["failure"]["closed"] is True
-            assert document["plan"]["availability"] == "failed"
+            assert document["plan"] == {
+                "availability": "failed",
+                "summary_count": 0,
+                "detail_node_count": 0,
+                "record_count": 1,
+                "statement_closed": False,
+                "table_dropped": False,
+            }
         else:
             assert document["failure"]["error"] == "timeout"
-            assert document["plan"]["availability"] == "failed"
+            assert document["plan"] == {
+                "availability": "failed",
+                "summary_count": 0,
+                "detail_node_count": 0,
+                "record_count": 0,
+                "statement_closed": False,
+                "table_dropped": False,
+            }
     else:
         if wrong_value:
             assert document["failure"]["error"] == "sql_rejected"

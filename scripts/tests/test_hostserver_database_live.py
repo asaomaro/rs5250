@@ -261,5 +261,42 @@ class DatabaseLiveTests(unittest.TestCase):
                 self.assertIsNone(row["receipt"])
 
 
+    def test_workflow_and_plan_receipt_contract_rejects_malformed_shapes(self):
+        wf_ok = {
+            "version": 1, "scenario": "workflow", "ok": True, "failure": None, "sql_operations": 4,
+            "workflow": {
+                "parsed_rows": 2, "committed_rows": 2, "uncertain_from": None, "uncertain_to": None,
+                "batch_completed": 2, "statement_closed": True, "table_dropped": True,
+            },
+        }
+        self.assertEqual(decode(json.dumps(wf_ok).encode(), "workflow"), wf_ok)
+        # Reversed uncertain range, half-None uncertain range, ok=True with table_dropped=False
+        for bad_wf in (
+            {**wf_ok, "ok": False, "failure": {"error": "sql_rejected", "phase": "database_exchange"},
+             "workflow": {**wf_ok["workflow"], "uncertain_from": 2, "uncertain_to": 1}},
+            {**wf_ok, "ok": False, "failure": {"error": "sql_rejected", "phase": "database_exchange"},
+             "workflow": {**wf_ok["workflow"], "uncertain_from": 1, "uncertain_to": None}},
+            {**wf_ok, "workflow": {**wf_ok["workflow"], "table_dropped": False}},
+        ):
+            with self.assertRaises(database.InvalidReceipt):
+                decode(json.dumps(bad_wf).encode(), "workflow")
+
+        plan_unauth = {
+            "version": 1, "scenario": "plan", "ok": True, "failure": None, "sql_operations": 1,
+            "plan": {
+                "availability": "unavailable", "summary_count": 0, "detail_node_count": 0,
+                "record_count": 0, "statement_closed": False, "table_dropped": False,
+            },
+        }
+        self.assertEqual(decode(json.dumps(plan_unauth).encode(), "plan"), plan_unauth)
+        for bad_plan in (
+            {**plan_unauth, "plan": {**plan_unauth["plan"], "summary_count": 1}},
+            {**plan_unauth, "sql_operations": 3, "plan": {**plan_unauth["plan"], "availability": "available", "table_dropped": False}},
+            {**plan_unauth, "plan": {**plan_unauth["plan"], "availability": "failed"}},
+        ):
+            with self.assertRaises(database.InvalidReceipt):
+                decode(json.dumps(bad_plan).encode(), "plan")
+
+
 if __name__ == "__main__":
     unittest.main()

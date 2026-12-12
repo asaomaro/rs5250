@@ -10,11 +10,12 @@
 ## T2 (`hostserver_database_probe/{workflow,plan}.rs`, `hostserver_database_contract.py`, `test_hostserver_database_probe.py`, `native-hostserver-database.md`)
 - 対象: `hostserver_database_probe` への `workflow`/`plan` 閉じたシナリオ追加、受領契約同期、合成 TCP ループバック結合試験（`workflow` 3 件 + `plan` 4 件）、および手順文書同期。
 - 検証:
+  - `cargo fmt -p ts5250-hostserver -- --check` → exit 0
+  - `cargo test -j 2 -p ts5250-hostserver --features client --all-targets --offline --locked` → exit 0（398 lib tests + 全 integration tests + `hostserver_database_probe` 9 tests を含む全ターゲット pass；`execute_sql_batch` 複数文/2文目失敗、`execute_batch_insert` 部分完了/Future Drop 取消、`capture_self_plan` 正常/部分失敗 `dump_completed=false` を含む）
   - `cargo build -p ts5250-hostserver --features client --examples --offline --locked` → exit 0
-  - `cargo test -j 2 -p ts5250-hostserver --features client --example hostserver_database_probe --offline --locked` → 9 passed, 0 failed
   - `/usr/bin/env PATH=/no-node-runtime target/debug/examples/hostserver_database_probe --self-check` → exit 0 (6 scenarios)
-  - `/usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_database_live.py` → 11 tests OK
-  - `/usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_database_probe.py target/debug/examples/hostserver_database_probe` → 22 cases passed (`workflow_cases: 3`, `plan_cases: 4`)
+  - `/usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_database_live.py` → 12 tests OK（`workflow`/`plan` 不正受領契約拒否試験を追加）
+  - `/usr/bin/env PATH=/no-node-runtime /usr/bin/python3 -I scripts/tests/test_hostserver_database_probe.py target/debug/examples/hostserver_database_probe` → 22 cases passed（`workflow_cases: 3`, `plan_cases: 4`；`fetch_rejected` の 1 行取得後失敗 `record_count=1` と全フィールド検証を含む）
   - `DISPLAY=:98 aidev smoke` → exit 0 (19/19 pass)
-  - 独立 `cross` taskcheck (4件) の全指摘を修正し再検証済み。
-- 未検証範囲: 実 IBM i ホスト (`T11.sql-workflow-live-linux`, `T11.sql-plan-live-linux`)、Windows 環境、HTTP/MCP/Web UI 結線。
+  - 独立 `cross` taskcheck (4件) および独立最終レビュー 1 回目指摘 (MUST 3 / SHOULD 3 / NIT 2) の全件を修正・再検証済み。
+- 未検証範囲: 実 IBM i ホスト (`T11.sql-workflow-live-linux`, `T11.sql-plan-live-linux`)、別接続 `Database::cancel` 経由の `workflow`/`plan` 取消（`Future` drop による取消と `Deadline` 期限超過は検証済み）、Windows 環境、HTTP/MCP/Web UI 結線。

@@ -407,6 +407,7 @@ async fn fetch_monitor_records(
     select_sql: SqlText,
     drop_sql: SqlText,
     max_rows: usize,
+    dump_completed: bool,
     deadline: Deadline,
     cleanup_deadline: Deadline,
 ) -> Result<(Vec<MonitorRecord>, PlanCleanup), PlanFailure> {
@@ -417,7 +418,7 @@ async fn fetch_monitor_records(
                 .await
                 .is_ok();
             return Err(PlanFailure {
-                dump_completed: true,
+                dump_completed,
                 partial_records: 0,
                 cleanup: PlanCleanup {
                     result_closed: true,
@@ -444,7 +445,7 @@ async fn fetch_monitor_records(
                 .await
                 .is_ok();
             return Err(PlanFailure {
-                dump_completed: true,
+                dump_completed,
                 partial_records: 0,
                 cleanup: PlanCleanup {
                     result_closed: true,
@@ -527,7 +528,7 @@ async fn fetch_monitor_records(
 
     if let Some(failure) = fetch_failure {
         return Err(PlanFailure {
-            dump_completed: true,
+            dump_completed,
             partial_records: records.len(),
             cleanup,
             failure,
@@ -581,11 +582,35 @@ pub async fn list_plan_cache(
         Ok(op) => op.run(deadline).await.map_err(|e| e.into_failure()),
         Err(failure) => Err(failure),
     };
+    let mut dump_result_closed = true;
+    let mut dump_result_err = None;
+    if let Ok(ref execution) = exec_res
+        && let Some(result) = execution.current_result()
+        && let Err(err) = db.close_result(result, cleanup_deadline).await
+    {
+        dump_result_closed = false;
+        dump_result_err = Some(err.into_parts().0);
+    }
     let close_res = db.close_statement(&dump_stmt, cleanup_deadline).await;
     let statement_closed = close_res.is_ok();
 
     match exec_res {
         Ok(_) => {
+            if let Some(res_err) = dump_result_err {
+                let dropped = drop_monitor_table(db, drop_sql, cleanup_deadline)
+                    .await
+                    .is_ok();
+                return Err(PlanFailure {
+                    dump_completed: true,
+                    partial_records: 0,
+                    cleanup: PlanCleanup {
+                        result_closed: dump_result_closed,
+                        statement_closed,
+                        table_dropped: dropped,
+                    },
+                    failure: res_err,
+                });
+            }
             if let Err(close_err) = close_res {
                 let dropped = drop_monitor_table(db, drop_sql, cleanup_deadline)
                     .await
@@ -645,6 +670,7 @@ pub async fn list_plan_cache(
         select_sql,
         drop_sql,
         max_rows,
+        true,
         deadline,
         cleanup_deadline,
     )
@@ -678,6 +704,7 @@ pub async fn capture_self_plan(
         select_sql,
         drop_sql,
         max_rows,
+        false,
         deadline,
         cleanup_deadline,
     )
@@ -753,5 +780,196 @@ mod tests {
         assert_eq!(detail.nodes[1].estimated_rows, Some(12));
         assert_eq!(detail.nodes[2].label, "Index Scan");
         assert!(build_plan_detail("missing", &records).is_none());
+    }
+
+    fn make_sql(text: &str) -> SqlText {
+        let limits = DatabaseLimits::default();
+        let ledger = crate::database::limits::RetainedLedger::new(&limits);
+        let mut budget = WorkBudget::new(limits);
+        let mut exec = budget.execution();
+        let mut work = exec.operation(&mut budget).unwrap();
+        SqlText::new(
+            text,
+            1208,
+            crate::database::request::TextMode::Short,
+            &ledger,
+            &mut work,
+        )
+        .unwrap()
+    }
+
+    fn monitor_columns_desc() -> Vec<u8> {
+        let specs: [(u16, i32, u16); 5] = [
+            (497, 4, 0),
+            (449, 18, 1208),
+            (449, 18, 1208),
+            (449, 18, 1208),
+            (449, 18, 1208),
+        ];
+        let total: i32 = specs.iter().map(|s| s.1).sum();
+        let mut raw = vec![0u8; 16 + 64 * specs.len()];
+        raw[4..8].copy_from_slice(&(specs.len() as i32).to_be_bytes());
+        raw[12..16].copy_from_slice(&total.to_be_bytes());
+        for (idx, (ty, width, ccsid)) in specs.into_iter().enumerate() {
+            let off = 16 + idx * 64;
+            raw[off + 2..off + 4].copy_from_slice(&ty.to_be_bytes());
+            raw[off + 4..off + 8].copy_from_slice(&width.to_be_bytes());
+            raw[off + 12..off + 14].copy_from_slice(&ccsid.to_be_bytes());
+            raw[off + 14] = 0xF0;
+        }
+        raw
+    }
+
+    fn monitor_row_frame(rec_id: i32, stmt_id: &str, sql: &str, tbl: &str, lib: &str) -> Vec<u8> {
+        let vc = |s: &str| -> Vec<u8> {
+            let raw = s.as_bytes();
+            let mut buf = Vec::with_capacity(18);
+            buf.extend_from_slice(&(raw.len() as u16).to_be_bytes());
+            buf.extend_from_slice(raw);
+            buf.resize(18, 0);
+            buf
+        };
+        let mut row = Vec::with_capacity(76);
+        row.extend_from_slice(&rec_id.to_be_bytes());
+        row.extend_from_slice(&vc(stmt_id));
+        row.extend_from_slice(&vc(sql));
+        row.extend_from_slice(&vc(tbl));
+        row.extend_from_slice(&vc(lib));
+        let mut payload = Vec::new();
+        payload.extend_from_slice(&1i32.to_be_bytes());
+        payload.extend_from_slice(&1i32.to_be_bytes());
+        payload.extend_from_slice(&5u16.to_be_bytes());
+        payload.extend_from_slice(&2u16.to_be_bytes());
+        payload.extend_from_slice(&[0; 4]);
+        payload.extend_from_slice(&(row.len() as i32).to_be_bytes());
+        for _ in 0..5 {
+            payload.extend_from_slice(&0i16.to_be_bytes());
+        }
+        payload.extend_from_slice(&row);
+        payload
+    }
+
+    #[tokio::test]
+    async fn capture_self_plan_fetches_detail_and_reports_partial_failure_without_dump() {
+        use super::super::{
+            open_tests::{closed, deadline, options, request},
+            statement_tests::{full_sqlca, opened_database, response},
+        };
+        use tokio::io::AsyncWriteExt;
+
+        // 1. Success: 2 monitor rows + DROP TABLE QTEMP.TS5250SELF
+        let (mut db, mut peer) = opened_database(options(), 0x0007_0500).await;
+        let cols = monitor_columns_desc();
+        let r1 = monitor_row_frame(1000, "1", "SELECT 1", "", "");
+        let r2 = monitor_row_frame(3000, "1", "", "QCUSTCDT", "QIWS");
+        let host = tokio::spawn(async move {
+            request(&mut peer, 3, 0x1d00).await;
+            peer.write_all(&response(3, 0, 0, &[])).await.unwrap();
+            request(&mut peer, 4, 0x1803).await;
+            peer.write_all(&response(4, 0, 0, &[(0x380d, &[]), (0x380c, &cols)]))
+                .await
+                .unwrap();
+            request(&mut peer, 5, 0x1804).await;
+            peer.write_all(&response(
+                5,
+                0,
+                0,
+                &[(0x3807, &full_sqlca(0)), (0x380c, &cols)],
+            ))
+            .await
+            .unwrap();
+            request(&mut peer, 6, 0x180b).await;
+            peer.write_all(&response(6, 0, 0, &[(0x380e, &r1)]))
+                .await
+                .unwrap();
+            request(&mut peer, 7, 0x180b).await;
+            peer.write_all(&response(7, 2, 701, &[(0x380e, &r2)]))
+                .await
+                .unwrap();
+            request(&mut peer, 8, 0x180a).await;
+            peer.write_all(&response(8, 0, 0, &[])).await.unwrap();
+            request(&mut peer, 9, 0x1d02).await;
+            peer.write_all(&response(9, 0, 0, &[])).await.unwrap();
+            request(&mut peer, 10, 0x1f01).await;
+            peer.write_all(&response(10, 0, 0, &[])).await.unwrap();
+            request(&mut peer, 11, 0x1d00).await;
+            peer.write_all(&response(11, 0, 0, &[])).await.unwrap();
+            request(&mut peer, 12, 0x1803).await;
+            peer.write_all(&response(12, 0, 0, &[(0x380d, &[])]))
+                .await
+                .unwrap();
+            request(&mut peer, 13, 0x1805).await;
+            peer.write_all(&response(13, 0, 0, &[(0x3807, &full_sqlca(0))]))
+                .await
+                .unwrap();
+            request(&mut peer, 14, 0x1d02).await;
+            peer.write_all(&response(14, 0, 0, &[])).await.unwrap();
+            request(&mut peer, 15, 0x1f01).await;
+            peer.write_all(&response(15, 0, 0, &[])).await.unwrap();
+        });
+        let captured = capture_self_plan(
+            &mut db,
+            make_sql("SELECT QQRID, QQUCNT, QQ1000, QQTFN, QQTLN FROM QTEMP.TS5250SELF"),
+            make_sql("DROP TABLE QTEMP.TS5250SELF"),
+            "1",
+            64,
+            deadline(),
+            deadline(),
+        )
+        .await
+        .ok()
+        .expect("capture_self_plan must succeed");
+        assert_eq!(captured.record_count, 2);
+        assert!(captured.cleanup.table_dropped);
+        assert!(captured.cleanup.statement_closed);
+        assert_eq!(captured.detail.as_ref().unwrap().nodes.len(), 2);
+        assert!(!format!("{captured:?}").contains("QCUSTCDT"));
+        host.await.unwrap();
+
+        // 2. Partial fetch failure -> dump_completed == false, partial_records == 1
+        let (mut db, mut peer) = opened_database(options(), 0x0007_0500).await;
+        let cols = monitor_columns_desc();
+        let r1 = monitor_row_frame(1000, "1", "SELECT 1", "", "");
+        let host = tokio::spawn(async move {
+            request(&mut peer, 3, 0x1d00).await;
+            peer.write_all(&response(3, 0, 0, &[])).await.unwrap();
+            request(&mut peer, 4, 0x1803).await;
+            peer.write_all(&response(4, 0, 0, &[(0x380d, &[]), (0x380c, &cols)]))
+                .await
+                .unwrap();
+            request(&mut peer, 5, 0x1804).await;
+            peer.write_all(&response(
+                5,
+                0,
+                0,
+                &[(0x3807, &full_sqlca(0)), (0x380c, &cols)],
+            ))
+            .await
+            .unwrap();
+            request(&mut peer, 6, 0x180b).await;
+            peer.write_all(&response(6, 0, 0, &[(0x380e, &r1)]))
+                .await
+                .unwrap();
+            request(&mut peer, 7, 0x180b).await;
+            peer.write_all(&response(7, 7, -901, &[(0x3807, &full_sqlca(-901))]))
+                .await
+                .unwrap();
+            closed(&mut peer).await;
+        });
+        let err = capture_self_plan(
+            &mut db,
+            make_sql("SELECT QQRID, QQUCNT, QQ1000, QQTFN, QQTLN FROM QTEMP.TS5250SELF"),
+            make_sql("DROP TABLE QTEMP.TS5250SELF"),
+            "1",
+            64,
+            deadline(),
+            deadline(),
+        )
+        .await
+        .err()
+        .expect("partial fetch must fail");
+        assert!(!err.dump_completed);
+        assert_eq!(err.partial_records, 1);
+        host.await.unwrap();
     }
 }

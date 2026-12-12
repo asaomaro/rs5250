@@ -61,7 +61,7 @@
 - `pub struct PlanFailure { pub partial_records: usize, pub cleanup: PlanCleanup, pub failure: DatabaseFailure }`
 - `pub async fn list_plan_cache(db: &mut Database, dump_call_sql: &SqlText, select_sql: &SqlText, drop_sql: &SqlText, max_rows: usize, deadline: Deadline, cleanup_deadline: Deadline) -> Result<PlanCacheOutcome, PlanFailure>`:
   1. `dump_call_sql`（例: `CALL QSYS2.DUMP_PLAN_CACHE_TOPN('QTEMP','TS5250PLN','RUNTIME',5)`）を `prepare` → `start_execute` → `close_statement(..., cleanup_deadline)` で実行する。
-     - 実行応答の SQLCA 診断が `is_plan_cache_auth_failure(sqlcode, sqlstate)`（`-443 / 38501`）であれば `close_statement` を実行する。`close_statement` 成功時は `Ok(PlanCacheOutcome::Unavailable { reason: InsufficientAuthority, cleanup: PlanCleanup { result_closed: true, statement_closed: true, table_dropped: false } })` を返し、`close_statement` 失敗時は fail-closed で `Err(PlanFailure)` を返す（`QTEMP` 表は未作成のため `DROP` しない）。
+     - 実行応答の SQLCA 診断が `is_plan_cache_auth_failure(sqlcode, sqlstate)`（`-443 / 38501`）であれば `close_statement` を試行する。`Database` は `SqlRejected` 時にローカル接続を fail-closed で閉じるため、`failure.cleanup().local_closed()` が `true` の場合は `statement_closed: false` のまま `Ok(PlanCacheOutcome::Unavailable { reason: InsufficientAuthority, cleanup: PlanCleanup { result_closed: true, statement_closed, table_dropped: false } })` を返す（`QTEMP` 表は未作成のため `DROP` しない）。
      - その他のエラー・期限超過・取消は `close_statement` を試みて `Err(PlanFailure)` を返す。
   2. `select_sql` を `prepare` → `start_execute` → `start_fetch` ループ（最大 `max_rows` 行まで有界取得）で読み出し、共通 `decode_monitor_row` で `Vec<MonitorRecord>` へ格納する。
   3. 取得完了・途中失敗・期限超過・取消のいずれでも、`close_result(..., cleanup_deadline)` → `close_statement(..., cleanup_deadline)` → `drop_sql`（`DROP TABLE QTEMP.TS5250PLN` を `cleanup_deadline` で実行）を必ず試みて `PlanCleanup` を記録する。
@@ -85,7 +85,7 @@
   - `workflow(value, count, ok)`: `ok == True` のときは `count == 4`, `committed_rows == 2`, `uncertain_from is None`, `uncertain_to is None`, `statement_closed is True`, `table_dropped is True` を必須とし、`ok == False` のときは部分完了整合（`0 <= count <= 4`）を検証する。
   - `plan(value, count, ok)`:
     - `availability == "available"`: `ok == True` かつ `count == 3`, `table_dropped is True`, `statement_closed is True`
-    - `availability == "unavailable"`: `ok == True` かつ `count == 1`, `summary_count == 0`, `detail_node_count == 0`, `record_count == 0`, `statement_closed is True`, `table_dropped is False`
+    - `availability == "unavailable"`: `count == 1`, `summary_count == 0`, `detail_node_count == 0`, `record_count == 0`, `table_dropped is False`（`SqlRejected` で `Database` がローカル切断した場合は `statement_closed is False`）
     - `availability == "failed"`: `ok == False` かつ `0 <= count <= 3`
 - **`scripts/hostserver-database-live.py` / `scripts/tests/test_hostserver_database_live.py` / `docs/reference/native-hostserver-database.md`**:
   - 新シナリオ 2 種を同期し、シナリオ表と手順を追記する。
@@ -94,7 +94,7 @@
 コンパイル済み `hostserver_database_probe` を Node なし PATH で起動し、ローカル合成 TCP 対向で以下を検証する。
 - **`workflow` ケース**:
   1. 正常完了（CSV 2 行取込 → DECLARE → 2 行パラメータ INSERT → DROP、`ok=true`, `sql_operations=4`, `committed_rows=2`, `statement_closed=true`, `table_dropped=true`, 秘密非出力）
-  2. 部分完了（1 行目 INSERT 成功・2 行目 SQL 拒否 → `ok=false`, `committed_rows=1`, `uncertain_from=2`, `uncertain_to=2`, `statement_closed=true`, `table_dropped=true`）
+  2. 部分完了（1 行目 INSERT 成功・2 行目 SQL 拒否 → `ok=false`, `committed_rows=1`, `uncertain_from=2`, `uncertain_to=2`, `Database` の `SqlRejected` fail-closed 切断を確認）
   3. 期限超過（対向応答遅延による deadline 超過 → `ok=false`, `failure.error == "timeout"`, 秘密非出力）
 - **`plan` ケース**:
   1. 正常取得（`DUMP_PLAN_CACHE_TOPN` 成功 → モニター 2 行返却 → `DROP TABLE` 後片付け、`ok=true`, `sql_operations=3`, `availability="available"`, `summary_count=1`, `detail_node_count=2`, `record_count=2`, `table_dropped=true`, 秘密非出力）
