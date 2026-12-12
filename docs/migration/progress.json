@@ -5,9 +5,9 @@
     "reason": "利用経路の独立受入へ再算定。旧概算60％や親チェック8/14との実開発差を算出しない。"
   },
   "as_of": "2026-12-12",
-  "source_revision": "8092e0840a5df39667f1294db5026a4970af66aa",
+  "source_revision": "dbf11faa3606b4b6639b5e7aa5343971f6a1d327",
   "basis": "docs/migration/progress-basis-v1.json",
-  "previous": "docs/migration/snapshots/before-20261212-host-api.json",
+  "previous": "docs/migration/snapshots/before-20261212-mcp-http.json",
   "legacy": {
     "parent_complete": 8,
     "parent_count": 14,
@@ -2408,10 +2408,25 @@
           "environment": "HTTP",
           "acceptance": "製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。",
           "weight": "1/14",
-          "status": "remaining",
-          "remaining_kind": "unimplemented",
-          "note": "この条件の実装・結合検証・独立レビューが揃っていない。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "ts5250-serverへ認可付きネイティブMCP HTTPエンドポイント（POST /api/mcp、JSON-RPC 2.0・MCP 2025-03-26ライフサイクルおよび既存settings/terminals/hostへインプロセス委譲する13ツール）を実装。Bearer/Cookie/Origin/Host/Content-Type/64KiB境界・id:nullおよびバッチ拒否・5250秘匿欄マスク・スコープ/ロール隔離・TLS未設定fail-closed・Bearer取消（HTTP 401）およびサーバー終了時の即時取消・機密非露出をcrates/server 116件（mcp_http 4結合試験含む）とaidev smoke（19本）で検証。実IBM i実機は未確認。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/application/mcp/mod.rs",
+              "crates/server/src/application/mcp/protocol.rs",
+              "crates/server/src/application/mod.rs",
+              "crates/server/src/application/settings.rs",
+              "crates/server/src/application/terminals.rs"
+            ],
+            "integration": [
+              "crates/server/tests/mcp_http.rs",
+              ".aidev/works/20261212-native-mcp-http/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-mcp-http/review.md"
+            ]
+          }
         },
         {
           "id": "T13.vscode",
