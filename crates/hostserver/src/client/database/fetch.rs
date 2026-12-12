@@ -94,6 +94,9 @@ impl FetchFailure {
     pub fn rows(&self) -> Option<&RowBatch> {
         self.rows.as_ref()
     }
+    pub(super) fn into_failure(self) -> DatabaseFailure {
+        self.failure
+    }
 }
 /// A subsequent CALL result owns its new local capability and exact open diagnostics.
 pub struct NextResult {

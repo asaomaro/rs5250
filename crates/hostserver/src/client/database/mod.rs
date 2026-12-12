@@ -10,12 +10,14 @@ mod lob;
 #[cfg(test)]
 mod lob_tests;
 mod options;
+mod plan;
 mod registry;
 mod result;
 mod statement;
 mod transaction;
 #[cfg(test)]
 mod transaction_tests;
+mod workflow;
 
 pub use cancel::{CancelFailure, CancelOutcome, CancelReceipt, ControlCloseOutcome};
 pub use cleanup::{
@@ -36,10 +38,20 @@ pub use lob::{
     LobWriteResult, OutputLobToken, TextReader,
 };
 pub use options::{DatabaseOptions, TransactionOptions};
+pub use plan::{
+    CapturedPlan, MonitorRecord, PLAN_CACHE_AUTH_SQLCODE, PLAN_CACHE_AUTH_SQLSTATE,
+    PlanCacheOutcome, PlanCleanup, PlanDetail, PlanFailure, PlanNode, PlanSummary,
+    PlanUnavailableReason, build_plan_detail, capture_self_plan, is_plan_cache_auth_failure,
+    list_plan_cache, summarize_monitor_records,
+};
 pub use result::{ExecutionToken, ResultToken};
 pub use statement::StatementToken;
 pub use transaction::{
     InvalidatedByTransaction, TransactionFailure, TransactionReceipt, TransactionSettingsReceipt,
+};
+pub use workflow::{
+    BatchInsertFailure, BatchInsertReport, ImportError, ImportLimits, ImportTable, SqlBatchFailure,
+    SqlBatchReport, execute_batch_insert, execute_sql_batch, parse_delimited_import,
 };
 
 use crate::database::error::{DatabaseErrorKind, Result};

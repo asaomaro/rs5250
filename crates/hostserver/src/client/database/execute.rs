@@ -169,6 +169,9 @@ impl ExecutionFailure {
     pub fn partial(&self) -> &PartialExecution {
         &self.partial
     }
+    pub(super) fn into_failure(self) -> DatabaseFailure {
+        self.failure
+    }
 }
 macro_rules! redacted { ($($ty:ty),*) => { $(impl fmt::Debug for $ty { fn fmt(&self, f:&mut fmt::Formatter<'_>)->fmt::Result { f.write_str(concat!(stringify!($ty), " { redacted }")) } })* }; }
 redacted!(
