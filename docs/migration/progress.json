@@ -582,10 +582,22 @@
           "environment": "windows x86_64",
           "acceptance": "現行Rust製品の全関連プロセスを同条件で2回以上測り、条件・運用目標・制約を記録して独立確認する。",
           "weight": "1/6",
-          "status": "remaining",
-          "remaining_kind": "unverified",
-          "note": "旧Nodeの短期値と旧Node共用の外枠比較は履歴。現行Rust版のこの測定の受入証拠は未完。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows 11 x86_64・Node無しPATH・既存Vue(ui/dist)でts5250-desktop.exe＋msedgewebview2.exe×6（計7プロセス）の起動・5秒待機を3回反復計測（vue-ui到達中央値1,301ms、最大Private Bytes 317,632kB・親8,752kB、終了後残存0）し、運用目標と制約を記録・独立確認。debug/合成対向条件。",
+          "evidence": {
+            "implementation": [
+              "scripts/native-resource-benchmark-windows.py",
+              "docs/reference/native-resource-operations-windows.md"
+            ],
+            "integration": [
+              ".aidev/works/20261212-native-resource-benchmark-windows/task-results.md",
+              ".aidev/works/20261212-native-resource-benchmark-windows/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-resource-benchmark-windows/review.md"
+            ]
+          }
         },
         {
           "id": "T6.active-linux",
@@ -617,10 +629,22 @@
           "environment": "windows x86_64",
           "acceptance": "現行Rust製品の全関連プロセスを同条件で2回以上測り、条件・運用目標・制約を記録して独立確認する。",
           "weight": "1/6",
-          "status": "remaining",
-          "remaining_kind": "unverified",
-          "note": "旧Nodeの短期値と旧Node共用の外枠比較は履歴。現行Rust版のこの測定の受入証拠は未完。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows 11 x86_64・Node無しPATH・既存Vue(ui/dist)で5250表示＋5250 SCSプリンター同時操作を2回反復計測（操作中最大Private Bytes 307,868kB、切断/ログアウト後親ハンドル回収388→380・全ホストEOF・終了後残存0）し、運用目標と制約を記録・独立確認。debug/合成対向条件。",
+          "evidence": {
+            "implementation": [
+              "scripts/native-resource-benchmark-windows.py",
+              "docs/reference/native-resource-operations-windows.md"
+            ],
+            "integration": [
+              ".aidev/works/20261212-native-resource-benchmark-windows/task-results.md",
+              ".aidev/works/20261212-native-resource-benchmark-windows/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-resource-benchmark-windows/review.md"
+            ]
+          }
         },
         {
           "id": "T6.long-run-linux",
@@ -652,10 +676,22 @@
           "environment": "windows x86_64",
           "acceptance": "現行Rust製品の全関連プロセスを同条件で2回以上測り、条件・運用目標・制約を記録して独立確認する。",
           "weight": "1/6",
-          "status": "remaining",
-          "remaining_kind": "unverified",
-          "note": "旧Nodeの短期値と旧Node共用の外枠比較は履歴。現行Rust版のこの測定の受入証拠は未完。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows 11 x86_64・Node無しPATH・既存Vue(ui/dist)で4系統（5250・TN3270・VT・5250 SCSプリンター）同時×5サイクル＝各20セッションを2回反復計測（計40セッション、サイクル1→5親ハンドル差0/-6、5秒静定後基準差-2/-3・最大Private Bytes 326,152kB、全ホストEOF・終了後残存0）し、運用目標と制約を記録・独立確認。実機数時間運転は未確認。",
+          "evidence": {
+            "implementation": [
+              "scripts/native-resource-benchmark-windows.py",
+              "docs/reference/native-resource-operations-windows.md"
+            ],
+            "integration": [
+              ".aidev/works/20261212-native-resource-benchmark-windows/task-results.md",
+              ".aidev/works/20261212-native-resource-benchmark-windows/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-resource-benchmark-windows/review.md"
+            ]
+          }
         }
       ]
     },
@@ -2766,6 +2802,6 @@
     }
   ],
   "basis_sha256": "ae053aeb18dc95bee09b0373a73a484578e18510eb5d76df1d9c7f237fac6b07",
-  "updated_at": "2026-12-12",
-  "previous_snapshot": "docs/migration/snapshots/before-20261212-distribution-windows.json"
+  "updated_at": "2026-12-13",
+  "previous_snapshot": "docs/migration/snapshots/before-20261212-resource-benchmark-windows.json"
 }

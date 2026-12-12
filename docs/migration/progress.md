@@ -2,14 +2,14 @@
 
 基準版 rs5250-acceptance-v1、集計日 2026-12-12、製品証拠の基準commit `8337cf5d064542e76df791a89fb54f9307b18a73`。
 
-**受入達成度 81.2％**（受入重み 955/84／14）。
-補助の完全受入率 50.0％（全経路受入済み 7／14分類）。
+**受入達成度 84.8％**（受入重み 997/84／14）。
+補助の完全受入率 57.1％（全経路受入済み 8／14分類）。
 
 固定された受入範囲の達成度を示す。工数、納期、タスク・work・テスト・commit件数は計算に使用しない。
 旧概算60％、旧親チェック8／14とは基準が異なり比較不能。初版の再算定による数字の差は開発増分へ加算しない。
 
-同一基準の前回差 1/2／14（+3.6ポイント）。
-新たな受入経路 T11.sql-plan-api-linux、T11.sql-plan-api-windows、T11.sql-workflow-api-linux、T11.sql-workflow-api-windows、T14.install-windows、T14.update-windows。
+同一基準の前回差 1／14（+7.1ポイント）。
+新たな受入経路 T11.sql-plan-api-linux、T11.sql-plan-api-windows、T11.sql-workflow-api-linux、T11.sql-workflow-api-windows、T14.install-windows、T14.update-windows、T6.active-windows、T6.idle-windows、T6.long-run-windows。
 受入の取り消し なし。
 
 前回の公表JSONを保存して比較する。初版の比較元は同じ初回スナップショットであり、差は0となる。
@@ -21,7 +21,7 @@
 | T3 | 比較CLIと実起動smoke・プロセス異常系試験を実装する | 1 | 済 |
 | T4 | Tauri候補の外枠を追加し、同一originの既存Vueをnative engineで表示する | 1 | 済 |
 | T5 | OS別の端末操作・印刷・保存とGUI寿命を検証する | 8/15 | 残あり |
-| T6 | 全プロセスの反復計測と長時間運転を行い、採用済みTauriの実運用条件を記録する | 1/2 | 残あり |
+| T6 | 全プロセスの反復計測と長時間運転を行い、採用済みTauriの実運用条件を記録する | 1 | 済 |
 | T7 | 新規設定・秘密・永続状態の保存と失敗原子性を設計・実装・検証する | 1 | 済 |
 | T8 | wireとTS公開APIの互換範囲を整理し、合成fixtureと契約を言語から独立させる | 1/2 | 残あり |
 | T9 | base・EBCDIC・SCSのRust移植を領域別に追加設計し、互換検証する | 1 | 済 |
@@ -197,27 +197,36 @@
   - implementation — [scripts/native-resource-benchmark-linux.py](../../scripts/native-resource-benchmark-linux.py)、[docs/reference/native-resource-operations-linux.md](../../docs/reference/native-resource-operations-linux.md)
   - integration — [.aidev/works/20261211-native-resource-benchmark-linux/task-results.md](../../.aidev/works/20261211-native-resource-benchmark-linux/task-results.md)
   - review — [.aidev/works/20261211-native-resource-benchmark-linux/review.md](../../.aidev/works/20261211-native-resource-benchmark-linux/review.md)
-- `T6.idle-windows` [未検証] 待機・起動の総資源を反復計測する（windows x86_64、重み 1/6）
+- `T6.idle-windows` [受入済み] 待機・起動の総資源を反復計測する（windows x86_64、重み 1/6）
   - 受入条件 — 現行Rust製品の全関連プロセスを同条件で2回以上測り、条件・運用目標・制約を記録して独立確認する。
-  - 判定 — 旧Nodeの短期値と旧Node共用の外枠比較は履歴。現行Rust版のこの測定の受入証拠は未完。
+  - 判定 — Windows 11 x86_64・Node無しPATH・既存Vue(ui/dist)でts5250-desktop.exe＋msedgewebview2.exe×6（計7プロセス）の起動・5秒待機を3回反復計測（vue-ui到達中央値1,301ms、最大Private Bytes 317,632kB・親8,752kB、終了後残存0）し、運用目標と制約を記録・独立確認。debug/合成対向条件。
+  - implementation — [scripts/native-resource-benchmark-windows.py](../../scripts/native-resource-benchmark-windows.py)、[docs/reference/native-resource-operations-windows.md](../../docs/reference/native-resource-operations-windows.md)
+  - integration — [.aidev/works/20261212-native-resource-benchmark-windows/task-results.md](../../.aidev/works/20261212-native-resource-benchmark-windows/task-results.md)、[.aidev/works/20261212-native-resource-benchmark-windows/test-result.md](../../.aidev/works/20261212-native-resource-benchmark-windows/test-result.md)
+  - review — [.aidev/works/20261212-native-resource-benchmark-windows/review.md](../../.aidev/works/20261212-native-resource-benchmark-windows/review.md)
 - `T6.active-linux` [受入済み] 端末・帳票操作の総資源を反復計測する（linux x86_64、重み 1/6）
   - 受入条件 — 現行Rust製品の全関連プロセスを同条件で2回以上測り、条件・運用目標・制約を記録して独立確認する。
   - 判定 — Linux x86_64・Node無しPATH・専用Xvfb上で5250表示＋5250 SCSプリンター同時操作（AID・プレビュー・ファイル取得・明示EOJ）を2回反復計測（操作中最大PSS 231,527kB、切断/ログアウト後FD回収94→92・全ホストEOF・終了後残存0）し、運用目標と制約を記録・独立確認。Windows・GPU・実機は未確認。
   - implementation — [scripts/native-resource-benchmark-linux.py](../../scripts/native-resource-benchmark-linux.py)、[docs/reference/native-resource-operations-linux.md](../../docs/reference/native-resource-operations-linux.md)
   - integration — [.aidev/works/20261211-native-resource-benchmark-linux/task-results.md](../../.aidev/works/20261211-native-resource-benchmark-linux/task-results.md)
   - review — [.aidev/works/20261211-native-resource-benchmark-linux/review.md](../../.aidev/works/20261211-native-resource-benchmark-linux/review.md)
-- `T6.active-windows` [未検証] 端末・帳票操作の総資源を反復計測する（windows x86_64、重み 1/6）
+- `T6.active-windows` [受入済み] 端末・帳票操作の総資源を反復計測する（windows x86_64、重み 1/6）
   - 受入条件 — 現行Rust製品の全関連プロセスを同条件で2回以上測り、条件・運用目標・制約を記録して独立確認する。
-  - 判定 — 旧Nodeの短期値と旧Node共用の外枠比較は履歴。現行Rust版のこの測定の受入証拠は未完。
+  - 判定 — Windows 11 x86_64・Node無しPATH・既存Vue(ui/dist)で5250表示＋5250 SCSプリンター同時操作を2回反復計測（操作中最大Private Bytes 307,868kB、切断/ログアウト後親ハンドル回収388→380・全ホストEOF・終了後残存0）し、運用目標と制約を記録・独立確認。debug/合成対向条件。
+  - implementation — [scripts/native-resource-benchmark-windows.py](../../scripts/native-resource-benchmark-windows.py)、[docs/reference/native-resource-operations-windows.md](../../docs/reference/native-resource-operations-windows.md)
+  - integration — [.aidev/works/20261212-native-resource-benchmark-windows/task-results.md](../../.aidev/works/20261212-native-resource-benchmark-windows/task-results.md)、[.aidev/works/20261212-native-resource-benchmark-windows/test-result.md](../../.aidev/works/20261212-native-resource-benchmark-windows/test-result.md)
+  - review — [.aidev/works/20261212-native-resource-benchmark-windows/review.md](../../.aidev/works/20261212-native-resource-benchmark-windows/review.md)
 - `T6.long-run-linux` [受入済み] 多接続と長時間運転の回収を計測する（linux x86_64、重み 1/6）
   - 受入条件 — 現行Rust製品の全関連プロセスを同条件で2回以上測り、条件・運用目標・制約を記録して独立確認する。
   - 判定 — Linux x86_64・Node無しPATH・専用Xvfb上で4系統（5250・TN3270・VT・5250 SCSプリンター）同時×5サイクル＝各20セッションを2回反復計測（計40セッション、サイクル1→5 FD増0・PSS増0.4MiB未満、5秒静定後最大PSS 234,499kB、全ホストEOF・終了後残存0）し、運用目標と制約を記録・独立確認。Windows・実機数時間運転は未確認。
   - implementation — [scripts/native-resource-benchmark-linux.py](../../scripts/native-resource-benchmark-linux.py)、[docs/reference/native-resource-operations-linux.md](../../docs/reference/native-resource-operations-linux.md)
   - integration — [.aidev/works/20261211-native-resource-benchmark-linux/task-results.md](../../.aidev/works/20261211-native-resource-benchmark-linux/task-results.md)
   - review — [.aidev/works/20261211-native-resource-benchmark-linux/review.md](../../.aidev/works/20261211-native-resource-benchmark-linux/review.md)
-- `T6.long-run-windows` [未検証] 多接続と長時間運転の回収を計測する（windows x86_64、重み 1/6）
+- `T6.long-run-windows` [受入済み] 多接続と長時間運転の回収を計測する（windows x86_64、重み 1/6）
   - 受入条件 — 現行Rust製品の全関連プロセスを同条件で2回以上測り、条件・運用目標・制約を記録して独立確認する。
-  - 判定 — 旧Nodeの短期値と旧Node共用の外枠比較は履歴。現行Rust版のこの測定の受入証拠は未完。
+  - 判定 — Windows 11 x86_64・Node無しPATH・既存Vue(ui/dist)で4系統（5250・TN3270・VT・5250 SCSプリンター）同時×5サイクル＝各20セッションを2回反復計測（計40セッション、サイクル1→5親ハンドル差0/-6、5秒静定後基準差-2/-3・最大Private Bytes 326,152kB、全ホストEOF・終了後残存0）し、運用目標と制約を記録・独立確認。実機数時間運転は未確認。
+  - implementation — [scripts/native-resource-benchmark-windows.py](../../scripts/native-resource-benchmark-windows.py)、[docs/reference/native-resource-operations-windows.md](../../docs/reference/native-resource-operations-windows.md)
+  - integration — [.aidev/works/20261212-native-resource-benchmark-windows/task-results.md](../../.aidev/works/20261212-native-resource-benchmark-windows/task-results.md)、[.aidev/works/20261212-native-resource-benchmark-windows/test-result.md](../../.aidev/works/20261212-native-resource-benchmark-windows/test-result.md)
+  - review — [.aidev/works/20261212-native-resource-benchmark-windows/review.md](../../.aidev/works/20261212-native-resource-benchmark-windows/review.md)
 
 ### T7 新規設定・秘密・永続状態の保存と失敗原子性を設計・実装・検証する
 
@@ -786,6 +795,6 @@ Linux/Windowsの新規導入・更新保全と、macOSの範囲確定を5独立�
 
 ## 残り経路
 
-T5.ime-linux、T5.ime-windows、T5.clipboard-windows、T5.save-dialog-windows、T5.print-windows、T5.lifecycle-windows、T5.macos-scope、T6.idle-windows、T6.active-windows、T6.long-run-windows、T8.native-contracts、T10.association-failure-windows、T10.live-host-linux、T10.live-host-windows、T11.sql-live-linux、T11.sql-live-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ifs-live-linux、T11.ifs-live-windows、T11.dtaq-live-linux、T11.dtaq-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T11.sql-workflow-live-linux、T11.sql-workflow-live-windows、T11.sql-plan-live-linux、T11.sql-plan-live-windows、T11.program-business-linux、T11.program-business-windows、T13.printer-hpt-windows、T13.auto-pdf-windows、T13.auto-print-windows、T13.host-ui-windows、T13.cli-tui-windows、T13.vscode、T13.hllapi、T13.customization-windows、T14.macos
+T5.ime-linux、T5.ime-windows、T5.clipboard-windows、T5.save-dialog-windows、T5.print-windows、T5.lifecycle-windows、T5.macos-scope、T8.native-contracts、T10.association-failure-windows、T10.live-host-linux、T10.live-host-windows、T11.sql-live-linux、T11.sql-live-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ifs-live-linux、T11.ifs-live-windows、T11.dtaq-live-linux、T11.dtaq-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T11.sql-workflow-live-linux、T11.sql-workflow-live-windows、T11.sql-plan-live-linux、T11.sql-plan-live-windows、T11.program-business-linux、T11.program-business-windows、T13.printer-hpt-windows、T13.auto-pdf-windows、T13.auto-print-windows、T13.host-ui-windows、T13.cli-tui-windows、T13.vscode、T13.hllapi、T13.customization-windows、T14.macos
 
 [更新規約](policy.md) / [JSON台帳](progress.json) / [固定重みの基準](progress-basis-v1.json)
