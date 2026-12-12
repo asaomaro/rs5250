@@ -50,6 +50,15 @@ export interface NativeFieldDraft {
   completion?: {offset: number; key: 'exit' | 'plus' | 'minus'};
   either_active?: boolean;
 }
+export type NativeMacroStepField =
+  | {draft: NativeFieldDraft}
+  | {secret: {start: number; length: number; macroId: string; step: number; field: number}};
+export interface NativeMacroStepCommand {
+  version: string;
+  aid: string;
+  cursor: number;
+  fields: NativeMacroStepField[];
+}
 
 export type NativePrinterPhase = 'connecting' | 'ready' | 'waiting_for_output' | 'resolving_output' | 'closing' | 'closed' | 'failed';
 export interface NativePrinterJob {
@@ -200,6 +209,9 @@ export class NativeApi {
   }
   async input(connection: string, version: string, action: NativeAction, signal?: AbortSignal): Promise<JsonObject> {
     return object(await this.request('POST', '/terminals/' + handle(connection) + '/input', {version, action}, signal));
+  }
+  async macroStep(connection: string, command: NativeMacroStepCommand, signal?: AbortSignal): Promise<JsonObject> {
+    return object(await this.request('POST', '/terminals/' + handle(connection) + '/macro-step', command, signal));
   }
   async close(connection: string, signal?: AbortSignal, keepalive = false): Promise<void> {
     await this.decode(await this.perform('DELETE', '/terminals/' + handle(connection), undefined, signal, {keepalive}));

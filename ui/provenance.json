@@ -522,8 +522,8 @@
       "target": "ui/src/composables/useTheme.ts",
       "sha256": "4e19bccbbae163b8439da76ae574aff83709702c5786c03f7598c16a2575665a",
       "kind": "source_adapted",
-      "current_sha256": "ada8fda63613164b7434356a8414676e4126d9b2c864ebcada4bf9d72f518b06",
-      "change": "元のUI動作を保持し、保存識別子を新製品rs5250 namespaceへ分離。旧保存値の変換やfallbackは追加しない。sha256は取り込み時の原典hash"
+      "current_sha256": "6536dd3619815c1036e910df19d3b8e352e471d5cfcb69a97ecf37ac5d8173e9",
+      "change": "Sync ThemeMode with native /api/settings/appearance on authStore.identity changes while keeping localStorage fallback."
     },
     {
       "source": "packages/web-ui/src/composables/watermark.ts",
@@ -662,8 +662,8 @@
       "target": "ui/src/session-controller.ts",
       "sha256": "1c2131ad6060732cbcefc5bcac6d6ceaa6686ae30d4a07f58f6f76cf622c736f",
       "kind": "source_adapted",
-      "current_sha256": "b4e97a51cfb63d0e34c1da75776a5c2c99a03b101531bc7cbddd28f5dd75f603",
-      "change": "元のローカル編集・送信前検査を保持。native 5250一括draft・3270逐次送信・VT入力/リサイズ・5250プリンターEOJ判断・Reset/Ack/SysReq・GUI選択・切断へ結線。sha256は取り込み時の原典hash"
+      "current_sha256": "3a57835ee2ffaec67704f6cb55da5bee825c24e1391ec47627973d6130e67029",
+      "change": "Call recordSend before native TN5250 sends, guard readOnly in sendKeyWithFields, and wire native macro playback to POST /api/terminals/{handle}/macro-step."
     },
     {
       "source": "packages/web-ui/src/session-link.ts",
@@ -745,7 +745,9 @@
       "source": "packages/web-ui/src/stores/macros.ts",
       "target": "ui/src/stores/macros.ts",
       "sha256": "8f70f1c66d56e63941c2dd2835cae473d9dd61fe5d009c889c00fffd84dbe0ae",
-      "kind": "source_copy"
+      "kind": "source_adapted",
+      "current_sha256": "67fc7e45c9d185ae683707d5ebc2958e954f16556ff8a2d454ef1a3053c232b0",
+      "change": "Clear macros synchronously on authStore.identity change, pass credentials: same-origin, and parse Rust error envelopes."
     },
     {
       "source": "packages/web-ui/src/stores/services.ts",

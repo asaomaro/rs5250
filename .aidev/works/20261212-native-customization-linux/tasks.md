@@ -8,7 +8,7 @@ T1（Rust サーバーの外観 API `/api/settings/appearance`、マクロ CRUD 
       対象: `crates/server/src/settings/store.rs`, `crates/server/src/application/mod.rs`, `crates/server/src/application/settings.rs`, `crates/server/src/application/macros.rs`, `crates/server/src/application/terminals.rs`, `crates/server/src/terminal/input.rs`, `crates/server/tests/customization.rs`
       依存: なし
       AC: AC1, AC3, AC4
-- [ ] T2: 既存 Vue UI（`useTheme.ts`・`stores/macros.ts`・`native/draft.ts`・`session-controller.ts`）を最小結線し、`ui/provenance.json` を同期、`PATH=/no-node-runtime bun ui/build.ts`・`ui/test/native-customization.test.ts`・Linux 実 WebKitGTK 4.1 結合試験 `scripts/customization-webview-smoke.py`・`DISPLAY=:98 aidev smoke`・独立 `cross` 点検を完了する。
+- [x] T2: 既存 Vue UI（`useTheme.ts`・`stores/macros.ts`・`native/draft.ts`・`session-controller.ts`）を最小結線し、`ui/provenance.json` を同期、`PATH=/no-node-runtime bun ui/build.ts`・`ui/test/native-customization.test.ts`・Linux 実 WebKitGTK 4.1 結合試験 `scripts/customization-webview-smoke.py`・`DISPLAY=:98 aidev smoke`・独立 `cross` 点検を完了する。
       対象: `ui/src/composables/useTheme.ts`, `ui/src/stores/macros.ts`, `ui/src/native/draft.ts`, `ui/src/session-controller.ts`, `ui/provenance.json`, `ui/test/native-customization.test.ts`, `scripts/customization-webview-smoke.py`
       依存: T1
       AC: AC1, AC2, AC3, AC4, AC5

@@ -1,7 +1,7 @@
 import type { SpoolReportMsg, WsKeyField, WsOpen, WsServerMessage, WsClientMessage, WsVtInput } from "@ts5250/server";
-import { nativeDraft } from "./native/draft.js";
+import { buildNativeFieldDraft, nativeDraft } from "./native/draft.js";
 import { closeNativeAcquisitions, retireNativeSession } from "./native/vue-session.js";
-import { NativeRequestError, type NativeAction } from "./native/api.js";
+import { NativeRequestError, type NativeAction, type NativeMacroStepField } from "./native/api.js";
 import { viewSettings } from "./stores/viewSettings.js";
 import type { AidKey } from "@ts5250/tn5250";
 import { WsClient, wsUrl } from "./ws-client.js";
@@ -1510,7 +1510,17 @@ export function sendKey(
   // push した窓では、**サーバーは書けるのに欄が届かない**。広い側に倒しているのは
   // 「打ちかけの値を無駄に流さない」を優先したため（`20260920-restore-screen-parity` review ラウンド 3）。
   const carryFields = !isFlagKey(key) || !inputInhibited(s);
-  if (s.client.kind === "native") { void sendNativeKey(s, key, cursor ?? s.cursor, carryFields, sysReqText); return; }
+  if (s.client.kind === "native") {
+    const isNative5250 = s.meta?.terminal !== "3270" && s.meta?.terminal !== "vt";
+    const view = s.nativeView;
+    const canRecord =
+      isNative5250 &&
+      view !== undefined &&
+      (!view.sysreq || sysReqText !== undefined || key === "SysReq");
+    if (canRecord) recordSend(sessionId, outKey, cursor ?? s.cursor, sysReqText);
+    void sendNativeKey(s, key, cursor ?? s.cursor, carryFields, sysReqText);
+    return;
+  }
   if (s.client.kind !== "websocket") return;
   const fields = carryFields
     ? [...s.edits.entries()].map(([field, value]) => ({
@@ -1557,8 +1567,18 @@ export function sendKeyWithFields(
 ): void {
   const s = sessionsStore.get(sessionId);
   if (!s || s.busy) return;
+  if (s.readOnly) {
+    s.macro = { mode: "idle", steps: [], index: 0, stopReason: "readonly", message: "閲覧のみのセッションでは再生できません" };
+    return;
+  }
   if (refuseIfDisconnected(s)) return;
   delete s.notice;
+  if (s.client.kind === "native") {
+    // Synchronously mark busy before returning so macro-engine's waitIdle never races ahead.
+    setBusy(sessionId, true);
+    void sendNativeMacroStep(s, key, cursor, fields, sysReqText);
+    return;
+  }
   if (s.client.kind !== "websocket") { s.notice = MSG_NATIVE_UNAVAILABLE; return; }
   s.client.send({
     type: "key",
@@ -1568,6 +1588,104 @@ export function sendKeyWithFields(
     ...(sysReqText !== undefined ? { sysReqText } : {})
   });
   setBusy(sessionId, true);
+}
+
+async function sendNativeMacroStep(
+  state: SessionState,
+  key: string,
+  cursor: { row: number; col: number },
+  fields: OutgoingField[],
+  sysReqText?: string
+): Promise<void> {
+  const client = state.client;
+  const stopMacro = (message: string) => {
+    const live = sessionsStore.get(state.sessionId);
+    if (live?.client !== client) return;
+    live.macro = { mode: "idle", steps: [], index: 0, stopReason: "mismatch", message };
+    live.notice = message;
+  };
+  try {
+    if (client.kind !== "native") return;
+    if (sysReqText !== undefined) {
+      if (fields.length > 0) {
+        stopMacro(MSG_NATIVE_UNAVAILABLE);
+        return;
+      }
+      await sendNativeSysReqSubmit(state, sysReqText);
+      return;
+    }
+    const view = state.nativeView;
+    const snapshot = state.snapshot;
+    const version = client.version ?? view?.version;
+    if (!view || !snapshot || !version || state.meta?.terminal === "3270" || state.meta?.terminal === "vt") {
+      stopMacro(MSG_NATIVE_UNAVAILABLE);
+      return;
+    }
+    if (cursor.row < 1 || cursor.row > view.rows || cursor.col < 1 || cursor.col > view.cols) {
+      stopMacro(MSG_NATIVE_INPUT_REJECTED);
+      return;
+    }
+    const position = (cursor.row - 1) * view.cols + cursor.col - 1;
+    const nativeFields: NativeMacroStepField[] = [];
+    for (const item of fields) {
+      const fieldRef = item.field;
+      const fieldIndex =
+        typeof fieldRef === "number"
+          ? fieldRef
+          : snapshot.fields.find((f) => f.row === fieldRef.row && f.col === fieldRef.col)?.index;
+      if (fieldIndex === undefined) {
+        stopMacro(MSG_NATIVE_DISPLAY_CHANGED);
+        return;
+      }
+      if ("secretRef" in item) {
+        const snapField = snapshot.fields.find((f) => f.index === fieldIndex);
+        if (!snapField) {
+          stopMacro(MSG_NATIVE_DISPLAY_CHANGED);
+          return;
+        }
+        const start = (snapField.row - 1) * view.cols + snapField.col - 1;
+        const nativeField = view.fields.find((f) => f.start === start && f.length === snapField.length);
+        if (!nativeField) {
+          stopMacro(MSG_NATIVE_DISPLAY_CHANGED);
+          return;
+        }
+        nativeFields.push({
+          secret: {
+            start,
+            length: nativeField.length,
+            macroId: item.secretRef.macroId,
+            step: item.secretRef.step,
+            field: item.secretRef.field,
+          },
+        });
+      } else {
+        nativeFields.push({
+          draft: buildNativeFieldDraft(view, snapshot, fieldIndex, item.value, {
+            ...(item.eitherDbcsOn === undefined ? {} : { eitherDbcsOn: item.eitherDbcsOn }),
+          }),
+        });
+      }
+    }
+    const outcome = await client.macroStep(version, key, position, nativeFields);
+    const live = sessionsStore.get(state.sessionId);
+    if (live?.client !== client) return;
+    if (outcome === "stale") stopMacro(MSG_NATIVE_DISPLAY_CHANGED);
+    else if (outcome === "rejected") stopMacro(MSG_NATIVE_INPUT_REJECTED);
+    else if (outcome === "ignored") stopMacro(MSG_NATIVE_INPUT_IGNORED);
+    else if (outcome === "interrupted") stopMacro(MSG_NATIVE_RESULT_UNKNOWN);
+  } catch (error) {
+    const message =
+      error instanceof NativeRequestError && error.code === "STALE_DISPLAY"
+        ? MSG_NATIVE_DISPLAY_CHANGED
+        : error instanceof NativeRequestError && error.code === "MISSING_KEY"
+          ? "暗号鍵が設定されていないためマクロを再生できません"
+          : error instanceof NativeRequestError && error.code === "NOT_FOUND"
+            ? "マクロが見つかりません"
+            : MSG_NATIVE_RESULT_UNKNOWN;
+    stopMacro(message);
+  } finally {
+    if (sessionsStore.get(state.sessionId)?.client === client) setBusy(state.sessionId, false);
+  }
 }
 
 /**

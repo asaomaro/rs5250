@@ -1,5 +1,6 @@
-import { reactive } from "vue";
+import { reactive, watch } from "vue";
 import type { PublicMacro } from "@ts5250/server";
+import { authStore } from "./auth.js";
 
 /**
  * マクロ（画面操作の記録・再生）のストア。**サーバー保存・単一の真実**（spec D7）。
@@ -46,12 +47,18 @@ export interface CreateMacroForm {
 
 async function readError(res: Response): Promise<string> {
   try {
-    const body = (await res.json()) as { error?: string };
-    return body.error ?? `HTTP ${res.status}`;
+    const body = (await res.json()) as { error?: string | { message?: string }; code?: string };
+    if (typeof body.error === "string" && body.error.length > 0) return body.error;
+    if (body.error && typeof body.error === "object" && typeof body.error.message === "string" && body.error.message.length > 0) {
+      return body.error.message;
+    }
+    return body.code ? `${body.code} (HTTP ${res.status})` : `HTTP ${res.status}`;
   } catch {
     return `HTTP ${res.status}`;
   }
 }
+
+let macroEpoch = 0;
 
 export const macrosStore = reactive({
   macros: [] as PublicMacro[],
@@ -59,29 +66,40 @@ export const macrosStore = reactive({
   canStoreSecrets: false,
   loaded: false,
 
+  clear(): void {
+    macroEpoch++;
+    this.macros = [];
+    this.canStoreSecrets = false;
+    this.loaded = false;
+  },
+
   get(id: string): PublicMacro | undefined {
     return this.macros.find((m) => m.id === id);
   },
 
   async refresh(): Promise<void> {
+    const epoch = macroEpoch;
     try {
-      const res = await fetch("/api/macros");
+      const res = await fetch("/api/macros", { credentials: "same-origin" });
+      if (epoch !== macroEpoch) return;
       if (!res.ok) {
         this.macros = [];
         return;
       }
       const body = (await res.json()) as { macros: PublicMacro[]; canStoreSecrets: boolean };
+      if (epoch !== macroEpoch) return;
       this.macros = body.macros;
       this.canStoreSecrets = body.canStoreSecrets;
       this.loaded = true;
     } catch {
-      this.macros = [];
+      if (epoch === macroEpoch) this.macros = [];
     }
   },
 
   async create(form: CreateMacroForm): Promise<PublicMacro> {
     const res = await fetch("/api/macros", {
       method: "POST",
+      credentials: "same-origin",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(form)
     });
@@ -94,6 +112,7 @@ export const macrosStore = reactive({
   async rename(id: string, name: string): Promise<PublicMacro> {
     const res = await fetch(`/api/macros/${encodeURIComponent(id)}`, {
       method: "PUT",
+      credentials: "same-origin",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ name })
     });
@@ -104,8 +123,20 @@ export const macrosStore = reactive({
   },
 
   async remove(id: string): Promise<void> {
-    const res = await fetch(`/api/macros/${encodeURIComponent(id)}`, { method: "DELETE" });
+    const res = await fetch(`/api/macros/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      credentials: "same-origin"
+    });
     if (!res.ok) throw new Error(await readError(res));
     await this.refresh();
   }
 });
+
+// 認証境界（ログアウト・アカウント切替）で前ユーザーのマクロ一覧を即時破棄する
+watch(
+  () => authStore.identity,
+  () => {
+    macrosStore.clear();
+  },
+  { flush: "sync" }
+);

@@ -1,5 +1,5 @@
 /** One Vue tab owns one native handle. Requests never become old WebSocket frames. */
-import {NativeApi, NativeRequestError, type NativeAction, type NativeScope} from './api.js';
+import {NativeApi, NativeRequestError, type NativeAction, type NativeMacroStepField, type NativeScope} from './api.js';
 import {nativeView, type NativeView} from './screen.js';
 import {nativeFrame, type NativeFrame} from './frame.js';
 
@@ -105,6 +105,50 @@ export class NativeTerminalClient {
         return 'rejected';
       }
       // The server might have accepted the AID. Close this owned handle without another input.
+      if (this.active(epoch)) this.events.ended('unavailable');
+      await this.close().catch(() => {});
+      throw error;
+    } finally {
+      this.mutating = false;
+      this.schedule();
+    }
+  }
+
+  /** Execute one TN5250 macro step with optional server-resolved secret references. */
+  async macroStep(
+    version: string,
+    aid: string,
+    cursor: number,
+    fields: NativeMacroStepField[]
+  ): Promise<'accepted' | 'rejected' | 'ignored' | 'stale' | 'interrupted'> {
+    if (this.phase !== 'open' || !this.handle || this.mutating) throw new NativeRequestError(0, 'INVALID_STATE');
+    if (version !== this.version) throw new NativeRequestError(409, 'STALE_DISPLAY');
+    this.mutating = true;
+    this.cancelRead();
+    const epoch = ++this.epoch;
+    try {
+      const reply = await this.api.macroStep(this.handle, {version, aid, cursor, fields}, this.lifetime.signal);
+      if (!this.active(epoch)) throw new NativeRequestError(0, 'CLOSED');
+      const outcome = reply.outcome;
+      if (typeof outcome !== 'string' || !['accepted', 'rejected', 'ignored', 'stale', 'interrupted'].includes(outcome)) {
+        throw new NativeRequestError(0, 'INVALID_REPLY');
+      }
+      this.etag = undefined;
+      if (reply.next !== null && reply.next !== undefined) this.consume(reply.next, 'input');
+      if (outcome === 'interrupted') {
+        this.events.ended('unavailable');
+        await this.close().catch(() => {});
+      }
+      return outcome as 'accepted' | 'rejected' | 'ignored' | 'stale' | 'interrupted';
+    } catch (error) {
+      if (error instanceof NativeRequestError && error.status === 409 && error.code === 'STALE_DISPLAY') {
+        this.etag = undefined;
+        return 'stale';
+      }
+      if (error instanceof NativeRequestError && (error.status === 400 || error.status === 403 || error.status === 404 || error.status === 409)) {
+        // Rejected before admitting input (invalid draft, missing macro, missing key, etc.): keep session alive.
+        throw error;
+      }
       if (this.active(epoch)) this.events.ended('unavailable');
       await this.close().catch(() => {});
       throw error;
