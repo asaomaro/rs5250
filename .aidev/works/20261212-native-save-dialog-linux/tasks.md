@@ -12,7 +12,7 @@ T1（`crates/desktop` の `policy::allowed_download`・`save_dialog.rs`・`main.
       対象: `scripts/save-dialog-linux-smoke.py`
       依存: T1
       AC: AC1, AC2, AC3, AC4
-- [ ] T3: T1〜T2 の実装・結合検証・独立点検および独立最終 `review` を完了したうえで、`docs/migration/policy.md` に従い前回スナップショットを保存して `docs/migration/progress.json` の `T5.save-dialog-linux` のみを受入済みへ更新し、`migration-progress.py --write` / `--check` と `test_migration_progress.py` を通過させる。
+- [x] T3: T1〜T2 の実装・結合検証・独立点検および独立最終 `review` を完了したうえで、`docs/migration/policy.md` に従い前回スナップショットを保存して `docs/migration/progress.json` の `T5.save-dialog-linux` のみを受入済みへ更新し、`migration-progress.py --write` / `--check` と `test_migration_progress.py` を通過させる。
       対象: `docs/migration/snapshots/before-20261212-save-dialog-linux.json`, `docs/migration/progress.json`, `docs/migration/progress.md`
       依存: T2
       AC: AC4

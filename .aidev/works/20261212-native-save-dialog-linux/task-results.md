@@ -16,3 +16,9 @@
   - `DISPLAY=:98 aidev smoke`: `smoke: pass (exit 0, 19 本)`
   - 独立 `cross` 点検（`e7b7cddd-7305-400a-bda0-1f806e94d653`）: `VERDICT: PASS` (`MUST: 0 / SHOULD: 1 / NIT: 1`)、SHOULD（`X11Driver()` の `Popen` 前初期化）と NIT（固定日本語メッセージ厳密一致検査）を即時反映・再実行通過済み
 - **進捗台帳への影響**: 独立最終 `review` 後に T3 で更新する。
+
+## T3: 独立最終レビュー完了・移行進捗台帳の更新 (`T5.save-dialog-linux`)
+- **変更ファイル**: `docs/migration/snapshots/before-20261212-save-dialog-linux.json`, `docs/migration/progress.json`, `docs/migration/progress.md`, `.aidev/works/20261212-native-save-dialog-linux/{test-result.md,review.md,tasks.md,task-results.md}`
+- **検証**:
+  - 独立最終レビュー（`354aa00a-17b5-4cb6-8bf6-46b0d32b0bdd`）: `VERDICT: APPROVED` (`MUST: 0 / SHOULD: 0 / NIT: 1`)
+  - `python3 scripts/migration-progress.py --write && python3 scripts/migration-progress.py --check && python3 -I scripts/tests/test_migration_progress.py`: pass (`T5.save-dialog-linux` 受入済みへ更新)

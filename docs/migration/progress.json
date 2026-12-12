@@ -5,9 +5,9 @@
     "reason": "利用経路の独立受入へ再算定。旧概算60％や親チェック8/14との実開発差を算出しない。"
   },
   "as_of": "2026-12-12",
-  "source_revision": "d25abe153d6e883762a0b5b1e7c549d4c88d538c",
+  "source_revision": "26aaa51ac9a96cb010440c9c491bb18e48fc2f01",
   "basis": "docs/migration/progress-basis-v1.json",
-  "previous": "docs/migration/snapshots/before-20261212-customization-linux.json",
+  "previous": "docs/migration/snapshots/before-20261212-save-dialog-linux.json",
   "legacy": {
     "parent_complete": 8,
     "parent_count": 14,
@@ -431,10 +431,23 @@
           "environment": "linux x86_64",
           "acceptance": "実OSの保存先選択、既存データを保つ取消・失敗通知、入力フォーカス復帰まで確認する。",
           "weight": "1/15",
-          "status": "remaining",
-          "remaining_kind": "unverified",
-          "note": "ダウンロード成功は確認済み。保存先ダイアログの取消・既存ファイル保全の全条件は未確認。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Linux native ts5250-desktop の実 GTK3 FileChooserDialog（Save）に対し、Node 非依存 PATH・Xvfb :98 上で X11/Xtst 実打鍵により取消（existing.txt 保全＋フォーカス復帰）・確定（saved.txt 生成＋フォーカス復帰）・読取専用失敗（0444 readonly.txt 保全＋固定日本語通知＋フォーカス復帰）・パス非漏洩と独立最終レビューを確認。Windows・macOS・実機・OS IME は未検証。",
+          "evidence": {
+            "implementation": [
+              "crates/desktop/src/policy.rs",
+              "crates/desktop/src/save_dialog.rs",
+              "crates/desktop/src/main.rs"
+            ],
+            "integration": [
+              "scripts/save-dialog-linux-smoke.py",
+              ".aidev/works/20261212-native-save-dialog-linux/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-save-dialog-linux/review.md"
+            ]
+          }
         },
         {
           "id": "T5.save-dialog-windows",
