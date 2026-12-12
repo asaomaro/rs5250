@@ -964,7 +964,8 @@ pub(crate) fn render_frame(session_label: &str, snapshot: &Value) -> String {
         for r in 0..rows {
             let start = r.saturating_mul(cols);
             for c in 0..cols {
-                let Some(cell) = cells.get(start + c).and_then(Value::as_array) else {
+                let Some(cell) = cells.get(start.saturating_add(c)).and_then(Value::as_array)
+                else {
                     out.push(' ');
                     continue;
                 };

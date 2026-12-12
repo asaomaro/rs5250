@@ -8,7 +8,7 @@ T1（`crates/server/src/tui.rs`・`application/{mod,terminals}.rs`・`lib.rs`・
       対象: `crates/server/src/tui.rs`, `crates/server/src/application/mod.rs`, `crates/server/src/application/terminals.rs`, `crates/server/src/lib.rs`, `crates/server/src/main.rs`
       依存: なし
       AC: AC1, AC2, AC3, AC4
-- [ ] T2: Node なしサブプロセスおよび Linux 実 PTY 結合試験 `crates/server/tests/tui.rs` を追加し、CLI 異常・`WrongKind`・`--scope shared`・合成 TN5250 接続/画面描画/秘匿欄非露出/キー入力 (`Enter` `0xF1`)・TLS fail-closed・ホスト切断/到達不能・`Ctrl+Q`/`SIGTERM`/EOF/`BrokenPipe`/実 PTY raw モード復元と `settings.lock` 解放を検証し、`cargo test -p ts5250-server --offline --locked`・`DISPLAY=:98 aidev smoke`・独立 `cross` 点検を完了する。
+- [x] T2: Node なしサブプロセスおよび Linux 実 PTY 結合試験 `crates/server/tests/tui.rs` を追加し、CLI 異常・`WrongKind`・`--scope shared`・合成 TN5250 接続/画面描画/秘匿欄非露出/キー入力 (`Enter` `0xF1`)・TLS fail-closed・ホスト切断/到達不能・`Ctrl+Q`/`SIGTERM`/EOF/`BrokenPipe`/実 PTY raw モード復元と `settings.lock` 解放を検証し、`cargo test -p ts5250-server --offline --locked`・`DISPLAY=:98 aidev smoke`・独立 `cross` 点検を完了する。
       対象: `crates/server/tests/tui.rs`
       依存: T1
       AC: AC1, AC2, AC3, AC4, AC5
