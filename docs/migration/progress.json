@@ -526,10 +526,23 @@
           "environment": "windows x86_64",
           "acceptance": "実端末接続中の通常終了、二重起動、サーバー異常、デスクトップクラッシュと新規保存の保全をOS上で一連に確認する。",
           "weight": "1/15",
-          "status": "remaining",
-          "remaining_kind": "unverified",
-          "note": "個別の起動・失効・正常閉鎖は合格。親AC5の全状態遷移の統合確認は残る。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows 11 WebView2実デスクトップ（既存Vue ui/dist・Node無しPATH）と同一--state-dir上で、実5250接続中のCTRL_BREAK_EVENT通常終了（待受け閉鎖・TCP閉鎖）、二重起動のsettings.lock排他と1台目継続、クラッシュ直前新規保存＋TerminateProcess後の再起動復元と新規5250 AID、異常起動（early-exit/missing-assets）を2ラウンド連続確認・独立レビュー承認。実機・電源断は対象外。",
+          "evidence": {
+            "implementation": [
+              "crates/desktop/src/main.rs",
+              "crates/server/src/settings/disk.rs"
+            ],
+            "integration": [
+              "scripts/native-lifecycle-windows.py",
+              ".aidev/works/20261212-native-lifecycle-windows/task-results.md",
+              ".aidev/works/20261212-native-lifecycle-windows/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-lifecycle-windows/review.md"
+            ]
+          }
         },
         {
           "id": "T5.macos-scope",
@@ -2836,5 +2849,5 @@
   ],
   "basis_sha256": "ae053aeb18dc95bee09b0373a73a484578e18510eb5d76df1d9c7f237fac6b07",
   "updated_at": "2026-12-13",
-  "previous_snapshot": "docs/migration/snapshots/before-20261212-server-windows-t13.json"
+  "previous_snapshot": "docs/migration/snapshots/before-20261212-lifecycle-windows.json"
 }
