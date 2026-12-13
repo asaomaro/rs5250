@@ -1499,10 +1499,21 @@
           "environment": "linux x86_64",
           "acceptance": "明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。",
           "weight": "1/40",
-          "status": "remaining",
-          "remaining_kind": "unverified",
-          "note": "一部の実機読み取り・不在応答やSQL/LOBは確認済み。タイトルの全操作、正のエントリー、transactionや変更結果の実機受入は未完。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "PUB400平文でのread_only/lob/cancel各2/2ラウンド成功（TLSは固定対向で既検証）。cancelは要求受理・両接続閉鎖・元SQL完了（target: completed）の確認であり、実機SQL途中中断およびtransaction/workflow/planは対象外。独立最終レビューAPPROVED。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/examples/hostserver_database_probe.rs",
+              "scripts/hostserver-database-live.py"
+            ],
+            "integration": [
+              ".aidev/works/20261213-native-sql-live/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261213-native-sql-live/review.md"
+            ]
+          }
         },
         {
           "id": "T11.sql-live-windows",
@@ -1511,10 +1522,21 @@
           "environment": "windows x86_64",
           "acceptance": "明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。",
           "weight": "1/40",
-          "status": "remaining",
-          "remaining_kind": "unverified",
-          "note": "一部の実機読み取り・不在応答やSQL/LOBは確認済み。タイトルの全操作、正のエントリー、transactionや変更結果の実機受入は未完。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "PUB400平文でのread_only/lob/cancel各2/2ラウンド成功（TLSは固定対向で既検証）。cancelは要求受理・両接続閉鎖・元SQL完了（target: completed）の確認であり、実機SQL途中中断およびtransaction/workflow/planは対象外。独立最終レビューAPPROVED。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/examples/hostserver_database_probe.rs",
+              "scripts/hostserver-database-live.py"
+            ],
+            "integration": [
+              ".aidev/works/20261213-native-sql-live/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261213-native-sql-live/review.md"
+            ]
+          }
         },
         {
           "id": "T11.lists-api-linux",
