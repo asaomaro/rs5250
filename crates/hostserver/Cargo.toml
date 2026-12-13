@@ -41,3 +41,7 @@ required-features = ["client"]
 [[example]]
 name = "hostserver_database_probe"
 required-features = ["client"]
+
+[[example]]
+name = "hostserver_dtaq_live_probe"
+required-features = ["client"]

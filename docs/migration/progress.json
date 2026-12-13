@@ -4,10 +4,10 @@
     "version": "rs5250-acceptance-v1",
     "reason": "利用経路の独立受入へ再算定。旧概算60％や親チェック8/14との実開発差を算出しない。"
   },
-  "as_of": "2026-12-12",
-  "source_revision": "8337cf5d064542e76df791a89fb54f9307b18a73",
+  "as_of": "2026-12-13",
+  "source_revision": "f82a981bc7045e3e708919ea64184883a62e42f2",
   "basis": "docs/migration/progress-basis-v1.json",
-  "previous": "docs/migration/snapshots/before-20261212-sql-workflow-plan-linux.json",
+  "previous": "docs/migration/snapshots/before-20261213-dtaq-live.json",
   "legacy": {
     "parent_complete": 8,
     "parent_count": 14,
@@ -1813,10 +1813,21 @@
           "environment": "linux x86_64",
           "acceptance": "明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。",
           "weight": "1/40",
-          "status": "remaining",
-          "remaining_kind": "unverified",
-          "note": "一部の実機読み取り・不在応答やSQL/LOBは確認済み。タイトルの全操作、正のエントリー、transactionや変更結果の実機受入は未完。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Linux x86_64でhostserver_dtaq_live_probeとscripts/hostserver-dtaq-live.pyを用い、PUB400実機（許可済み平文条件）のジョブ固有QTEMP/TS5250DQで作成・属性確認・送信・参照・受信・1秒待機空応答・削除・削除後不在確認(0xf001/QueueNotFound)・接続閉鎖の全10工程を連続2ラウンド検証し、独立最終レビューAPPROVED。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/examples/hostserver_dtaq_live_probe.rs",
+              "scripts/hostserver-dtaq-live.py"
+            ],
+            "integration": [
+              ".aidev/works/20261213-native-dtaq-live/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261213-native-dtaq-live/review.md"
+            ]
+          }
         },
         {
           "id": "T11.dtaq-live-windows",
@@ -1825,10 +1836,21 @@
           "environment": "windows x86_64",
           "acceptance": "明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。",
           "weight": "1/40",
-          "status": "remaining",
-          "remaining_kind": "unverified",
-          "note": "一部の実機読み取り・不在応答やSQL/LOBは確認済み。タイトルの全操作、正のエントリー、transactionや変更結果の実機受入は未完。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows 11 x86_64でhostserver_dtaq_live_probe.exeとC:\\Windows\\py.exe -3 -I scripts\\hostserver-dtaq-live.pyを用い、PUB400実機（許可済み平文条件）のジョブ固有QTEMP/TS5250DQで作成・属性確認・送信・参照・受信・1秒待機空応答・削除・削除後不在確認(0xf001/QueueNotFound)・接続閉鎖の全10工程を連続2ラウンド検証し、独立最終レビューAPPROVED。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/examples/hostserver_dtaq_live_probe.rs",
+              "scripts/hostserver-dtaq-live.py"
+            ],
+            "integration": [
+              ".aidev/works/20261213-native-dtaq-live/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261213-native-dtaq-live/review.md"
+            ]
+          }
         },
         {
           "id": "T11.ddm-api-linux",
