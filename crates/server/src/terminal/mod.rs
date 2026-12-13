@@ -302,6 +302,10 @@ pub(crate) struct Mutation {
 }
 
 impl Mutation {
+    pub(crate) fn is_accepted(&self) -> bool {
+        self.outcome == "accepted"
+    }
+
     fn new(outcome: &'static str) -> Self {
         Self {
             applied: 0,

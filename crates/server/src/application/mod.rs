@@ -2,6 +2,7 @@
 //! Managed writes own their work independently of the caller's response channel.
 mod access;
 mod accounts;
+mod hllapi;
 mod host;
 mod macros;
 pub(crate) mod mcp;
@@ -44,6 +45,7 @@ pub(super) struct Api {
     terminals: Arc<Registry>,
     printers: Arc<printer::Registry>,
     host: Arc<host::Registry>,
+    hllapi: Arc<hllapi::State>,
 }
 
 impl Api {
@@ -62,6 +64,7 @@ impl Api {
             terminals: Arc::new(Registry::with_printers(printers.clone())),
             printers,
             host: Arc::new(host::Registry::default()),
+            hllapi: Arc::new(hllapi::State::default()),
         }
     }
 
@@ -73,6 +76,7 @@ impl Api {
             .merge(printers::routes(self.clone()))
             .merge(terminals::routes(self.clone()))
             .merge(host::routes(self.clone()))
+            .merge(hllapi::routes(self.clone()))
             .merge(mcp::routes(self.clone()));
         // Raw endpoint parameters are reserved for the trusted local form.
         if let Some(terminal) = direct_terminal.filter(|_| self.authority.is_local()) {
@@ -101,6 +105,7 @@ impl Api {
     }
 
     pub(super) async fn shutdown(&self) {
+        self.hllapi.clear_all();
         tokio::join!(
             self.terminals.shutdown(),
             self.printers.shutdown(),

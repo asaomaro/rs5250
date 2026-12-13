@@ -2759,10 +2759,27 @@
           "environment": "Windows native",
           "acceptance": "製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。",
           "weight": "1/14",
-          "status": "remaining",
-          "remaining_kind": "unimplemented",
-          "note": "この条件の実装・結合検証・独立レビューが揃っていない。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "外部依存ゼロの純 Rust C ABI 共有ライブラリ crates/hllapi（ts5250hllapi.dll / libts5250hllapi.so、hllapi/HLLAPI/WinHLLAPI/hllc）とサーバー側 POST /api/hllapi（認証・所有境界、PublicScreen 秘匿マスク、11 中核機能 1/2/3/4/5/7/8/10/21/22/40、保護セル rc=5 と @R 解除、未対応機能 rc=10）を実装。Linux・Windows MSVC ビルド＆ユニット／結合テスト、Windows 11 Node 非依存 PATH 上の実 ts5250hllapi.dll（ctypes.WinDLL）利用側 E2E、全体 aidev smoke 19/19、独立最終レビューを通過。実 IBM i ホスト対向・32-bit x86・拡張機能網羅は対象外。",
+          "evidence": {
+            "implementation": [
+              "crates/hllapi/Cargo.toml",
+              "crates/hllapi/src/lib.rs",
+              "crates/hllapi/src/http.rs",
+              "crates/server/src/application/hllapi.rs",
+              "crates/server/src/application/mod.rs",
+              "crates/server/src/terminal/mod.rs"
+            ],
+            "integration": [
+              "crates/server/tests/hllapi.rs",
+              "scripts/hllapi-windows-smoke.py",
+              ".aidev/works/20261212-native-hllapi/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-hllapi/review.md"
+            ]
+          }
         },
         {
           "id": "T13.customization-linux",
@@ -2943,5 +2960,5 @@
   ],
   "basis_sha256": "ae053aeb18dc95bee09b0373a73a484578e18510eb5d76df1d9c7f237fac6b07",
   "updated_at": "2026-12-13",
-  "previous_snapshot": "docs/migration/snapshots/before-20261212-print-windows.json"
+  "previous_snapshot": "docs/migration/snapshots/before-20261212-hllapi.json"
 }
