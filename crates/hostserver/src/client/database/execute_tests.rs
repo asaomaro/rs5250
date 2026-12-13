@@ -1141,3 +1141,58 @@ async fn negative_call_classification_does_not_require_success_outputs_but_keeps
         host.await.unwrap();
     }
 }
+
+#[tokio::test]
+async fn sql_class_1_positive_warning_is_accepted_on_change() {
+    let (mut database, statement, mut peer) =
+        prepared(options(), 0x0007_0500, StatementKind::Change, vec![], false).await;
+    let host = tokio::spawn(async move {
+        request(&mut peer, 5, 0x1805).await;
+        let mut ca = sqlca(0, 0);
+        ca[12..16].copy_from_slice(&7905i32.to_be_bytes());
+        // EBCDIC "01567" (0xF0 0xF1 0xF5 0xF6 0xF7)
+        ca[131..136].copy_from_slice(&[0xF0, 0xF1, 0xF5, 0xF6, 0xF7]);
+        peer.write_all(&response(5, 1, 7905, &[(0x3807, ca.as_slice())]))
+            .await
+            .unwrap();
+        closed(&mut peer).await;
+    });
+    let executed = database
+        .start_execute(&statement, &[])
+        .unwrap()
+        .run(deadline())
+        .await
+        .unwrap();
+    let diag = executed.evidence().diagnostics().unwrap();
+    assert_eq!(diag.error_class(), 1);
+    assert_eq!(diag.return_code(), 7905);
+    drop(database);
+    host.await.unwrap();
+}
+
+#[tokio::test]
+async fn sql_class_1_negative_error_is_classified_as_sql_rejected() {
+    let (mut database, statement, mut peer) =
+        prepared(options(), 0x0007_0500, StatementKind::Call, vec![], false).await;
+    let host = tokio::spawn(async move {
+        request(&mut peer, 5, 0x1805).await;
+        let mut ca = sqlca(0, 0);
+        ca[12..16].copy_from_slice(&(-443i32).to_be_bytes());
+        // EBCDIC "38501" (0xF3 0xF8 0xF5 0xF0 0xF1)
+        ca[131..136].copy_from_slice(&[0xF3, 0xF8, 0xF5, 0xF0, 0xF1]);
+        peer.write_all(&response(5, 1, -443, &[(0x3807, ca.as_slice())]))
+            .await
+            .unwrap();
+        closed(&mut peer).await;
+    });
+    let failure = database
+        .start_execute(&statement, &[])
+        .unwrap()
+        .run(deadline())
+        .await
+        .unwrap_err();
+    assert_eq!(failure.failure().cause(), DatabaseFailureCause::SqlRejected);
+    assert_eq!(failure.failure().stage(), DatabaseStage::Execute);
+    drop(database);
+    host.await.unwrap();
+}

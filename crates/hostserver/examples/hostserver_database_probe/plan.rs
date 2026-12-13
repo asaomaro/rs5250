@@ -32,7 +32,7 @@ impl Fixtures {
 
         Ok(Self {
             dump_call_sql: encode(
-                "CALL QSYS2.DUMP_PLAN_CACHE_TOPN('QTEMP', 'TS5250PLN', 'RUNTIME', 5)",
+                "CALL QSYS2.DUMP_PLAN_CACHE_TOPN('QTEMP', 'TS5250PLN', 5, 'RUNTIME')",
             )?,
             select_sql: encode(
                 "SELECT QQRID, QQUCNT, QQ1000, QQTFN, QQTLN FROM QTEMP.TS5250PLN FETCH FIRST 64 ROWS ONLY",

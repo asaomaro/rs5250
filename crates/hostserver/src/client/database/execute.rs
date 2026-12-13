@@ -1143,15 +1143,16 @@ pub(super) fn validate_semantics(
     if short {
         return Err(DatabaseFailureCause::Local(Kind::UnsupportedCapability));
     }
+    let sql_class = matches!(diagnostics.error_class(), 1 | 7);
     let normal = diagnostics.error_class() == 0 && diagnostics.return_code() == 0;
     let warning = warnings
-        && diagnostics.error_class() == 7
+        && sql_class
         && diagnostics.return_code() > 0
         && full
         && warning_state;
     if negative || !(normal || warning) {
         return Err(
-            if diagnostics.error_class() == 7 && diagnostics.return_code() < 0 {
+            if sql_class && diagnostics.return_code() < 0 {
                 DatabaseFailureCause::SqlRejected
             } else {
                 DatabaseFailureCause::UnclassifiedSql

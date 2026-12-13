@@ -547,7 +547,7 @@ def plan_peer(peer, case):
     conv.prepare(
         b"",
         None,
-        b"CALL QSYS2.DUMP_PLAN_CACHE_TOPN('QTEMP', 'TS5250PLN', 'RUNTIME', 5)",
+        b"CALL QSYS2.DUMP_PLAN_CACHE_TOPN('QTEMP', 'TS5250PLN', 5, 'RUNTIME')",
     )
     corr, _ = conv.take(0x1805)
     if case == "unauthorized":

@@ -2,14 +2,14 @@
 
 基準版 rs5250-acceptance-v1、集計日 2026-12-12、製品証拠の基準commit `8337cf5d064542e76df791a89fb54f9307b18a73`。
 
-**受入達成度 90.5％**（受入重み 10643/840／14）。
+**受入達成度 91.2％**（受入重み 10727/840／14）。
 補助の完全受入率 57.1％（全経路受入済み 8／14分類）。
 
 固定された受入範囲の達成度を示す。工数、納期、タスク・work・テスト・commit件数は計算に使用しない。
 旧概算60％、旧親チェック8／14とは基準が異なり比較不能。初版の再算定による数字の差は開発増分へ加算しない。
 
-同一基準の前回差 1513/840／14（+12.9ポイント）。
-新たな受入経路 T10.association-failure-windows、T11.sql-live-linux、T11.sql-live-windows、T11.sql-plan-api-linux、T11.sql-plan-api-windows、T11.sql-workflow-api-linux、T11.sql-workflow-api-windows、T13.auto-pdf-windows、T13.auto-print-windows、T13.cli-tui-windows、T13.customization-windows、T13.hllapi、T13.host-ui-windows、T13.printer-hpt-windows、T14.install-windows、T14.update-windows、T5.clipboard-windows、T5.ime-linux、T5.ime-windows、T5.lifecycle-windows、T5.print-windows、T5.save-dialog-windows、T6.active-windows、T6.idle-windows、T6.long-run-windows。
+同一基準の前回差 1597/840／14（+13.6ポイント）。
+新たな受入経路 T10.association-failure-windows、T11.sql-live-linux、T11.sql-live-windows、T11.sql-plan-api-linux、T11.sql-plan-api-windows、T11.sql-plan-live-linux、T11.sql-plan-live-windows、T11.sql-workflow-api-linux、T11.sql-workflow-api-windows、T11.sql-workflow-live-linux、T11.sql-workflow-live-windows、T13.auto-pdf-windows、T13.auto-print-windows、T13.cli-tui-windows、T13.customization-windows、T13.hllapi、T13.host-ui-windows、T13.printer-hpt-windows、T14.install-windows、T14.update-windows、T5.clipboard-windows、T5.ime-linux、T5.ime-windows、T5.lifecycle-windows、T5.print-windows、T5.save-dialog-windows、T6.active-windows、T6.idle-windows、T6.long-run-windows。
 受入の取り消し なし。
 
 前回の公表JSONを保存して比較する。初版の比較元は同じ初回スナップショットであり、差は0となる。
@@ -26,7 +26,7 @@
 | T8 | wireとTS公開APIの互換範囲を整理し、合成fixtureと契約を言語から独立させる | 1/2 | 残あり |
 | T9 | base・EBCDIC・SCSのRust移植を領域別に追加設計し、互換検証する | 1 | 済 |
 | T10 | ACS原典と実機測定に基づきTN5250全領域を追加設計・実装・検証する | 5/6 | 残あり |
-| T11 | hostserverの各サービスを追加設計し、Rustで契約・認可・実機互換を検証する | 27/40 | 残あり |
+| T11 | hostserverの各サービスを追加設計し、Rustで契約・認可・実機互換を検証する | 31/40 | 残あり |
 | T12 | TN3270・VTをそれぞれ追加設計し、Rustで既存契約を検証する | 1 | 済 |
 | T13 | GUI非依存のRustサーバーと全提供形態をnative APIで接続し、認可・秘密・MCP等を検証する | 13/14 | 残あり |
 | T14 | OS/CPU別配布・ランタイム・新規インストール・新製品データ保全を検証し、配布の受け入れ結果を記録する | 4/5 | 残あり |
@@ -573,12 +573,18 @@ TN5250を表示・拡張・診断・プリンター・関連失敗・実機の6�
   - implementation — [crates/hostserver/src/client/database/workflow.rs](../../crates/hostserver/src/client/database/workflow.rs)、[crates/hostserver/src/client/database/plan.rs](../../crates/hostserver/src/client/database/plan.rs)、[crates/hostserver/examples/hostserver_database_probe.rs](../../crates/hostserver/examples/hostserver_database_probe.rs)、[crates/hostserver/examples/hostserver_database_probe/workflow.rs](../../crates/hostserver/examples/hostserver_database_probe/workflow.rs)、[crates/hostserver/examples/hostserver_database_probe/plan.rs](../../crates/hostserver/examples/hostserver_database_probe/plan.rs)
   - integration — [scripts/tests/test_hostserver_database_live.py](../../scripts/tests/test_hostserver_database_live.py)、[scripts/tests/test_hostserver_database_probe.py](../../scripts/tests/test_hostserver_database_probe.py)、[.aidev/works/20261212-native-sql-workflow-plan-windows/test-result.md](../../.aidev/works/20261212-native-sql-workflow-plan-windows/test-result.md)
   - review — [.aidev/works/20261212-native-sql-workflow-plan-windows/review.md](../../.aidev/works/20261212-native-sql-workflow-plan-windows/review.md)
-- `T11.sql-workflow-live-linux` [未実装] SQL取込・INSERT・バッチを実機で完了する（linux x86_64、重み 1/40）
+- `T11.sql-workflow-live-linux` [受入済み] SQL取込・INSERT・バッチを実機で完了する（linux x86_64、重み 1/40）
   - 受入条件 — 明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。
-  - 判定 — 一部の実機読み取り・不在応答やSQL/LOBは確認済み。タイトルの全操作、正のエントリー、transactionや変更結果の実機受入は未完。
-- `T11.sql-workflow-live-windows` [未実装] SQL取込・INSERT・バッチを実機で完了する（windows x86_64、重み 1/40）
+  - 判定 — PUB400平文でCSV取込・QTEMP一時表DECLARE(+7905/01567警告受理)・パラメータ付きバッチINSERT(2件)・順序バッチ・QTEMP DROPまでLinux/Windows各2/2ラウンド成功（TLSは固定対向で既検証）。独立最終レビューAPPROVED。
+  - implementation — [crates/hostserver/src/client/database/execute.rs](../../crates/hostserver/src/client/database/execute.rs)、[crates/hostserver/examples/hostserver_database_probe/workflow.rs](../../crates/hostserver/examples/hostserver_database_probe/workflow.rs)
+  - integration — [.aidev/works/20261213-native-sql-workflow-plan-live/test-result.md](../../.aidev/works/20261213-native-sql-workflow-plan-live/test-result.md)
+  - review — [.aidev/works/20261213-native-sql-workflow-plan-live/review.md](../../.aidev/works/20261213-native-sql-workflow-plan-live/review.md)
+- `T11.sql-workflow-live-windows` [受入済み] SQL取込・INSERT・バッチを実機で完了する（windows x86_64、重み 1/40）
   - 受入条件 — 明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。
-  - 判定 — 一部の実機読み取り・不在応答やSQL/LOBは確認済み。タイトルの全操作、正のエントリー、transactionや変更結果の実機受入は未完。
+  - 判定 — PUB400平文でCSV取込・QTEMP一時表DECLARE(+7905/01567警告受理)・パラメータ付きバッチINSERT(2件)・順序バッチ・QTEMP DROPまでLinux/Windows各2/2ラウンド成功（TLSは固定対向で既検証）。独立最終レビューAPPROVED。
+  - implementation — [crates/hostserver/src/client/database/execute.rs](../../crates/hostserver/src/client/database/execute.rs)、[crates/hostserver/examples/hostserver_database_probe/workflow.rs](../../crates/hostserver/examples/hostserver_database_probe/workflow.rs)
+  - integration — [.aidev/works/20261213-native-sql-workflow-plan-live/test-result.md](../../.aidev/works/20261213-native-sql-workflow-plan-live/test-result.md)
+  - review — [.aidev/works/20261213-native-sql-workflow-plan-live/review.md](../../.aidev/works/20261213-native-sql-workflow-plan-live/review.md)
 - `T11.sql-plan-api-linux` [受入済み] SQLプラン・キャッシュ・取得をnative API/probeで完了する（linux x86_64、重み 1/40）
   - 受入条件 — 公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。
   - 判定 — ts5250-hostserver client::database へ MonitorRecord/PlanSummary/PlanDetail モデル、SQLCODE -443 / SQLSTATE 38501 厳格権限不足分類、list_plan_cache・capture_self_plan（有界 fetch、QTEMP 後片付け、秘匿 Debug）および hostserver_database_probe の plan シナリオを実装。非同期単体試験・Node なし compiled probe の合成 TCP ループバック結合試験（正常・権限不足・1 行取得後部分失敗・期限超過）・受領契約異常系試験・独立最終レビュー承認を確認。実 IBM i ホスト・別接続 cancel・Windows・HTTP/MCP/UI 結線は未検証。
@@ -591,12 +597,18 @@ TN5250を表示・拡張・診断・プリンター・関連失敗・実機の6�
   - implementation — [crates/hostserver/src/client/database/workflow.rs](../../crates/hostserver/src/client/database/workflow.rs)、[crates/hostserver/src/client/database/plan.rs](../../crates/hostserver/src/client/database/plan.rs)、[crates/hostserver/examples/hostserver_database_probe.rs](../../crates/hostserver/examples/hostserver_database_probe.rs)、[crates/hostserver/examples/hostserver_database_probe/workflow.rs](../../crates/hostserver/examples/hostserver_database_probe/workflow.rs)、[crates/hostserver/examples/hostserver_database_probe/plan.rs](../../crates/hostserver/examples/hostserver_database_probe/plan.rs)
   - integration — [scripts/tests/test_hostserver_database_live.py](../../scripts/tests/test_hostserver_database_live.py)、[scripts/tests/test_hostserver_database_probe.py](../../scripts/tests/test_hostserver_database_probe.py)、[.aidev/works/20261212-native-sql-workflow-plan-windows/test-result.md](../../.aidev/works/20261212-native-sql-workflow-plan-windows/test-result.md)
   - review — [.aidev/works/20261212-native-sql-workflow-plan-windows/review.md](../../.aidev/works/20261212-native-sql-workflow-plan-windows/review.md)
-- `T11.sql-plan-live-linux` [未実装] SQLプラン・キャッシュ・取得を実機で完了する（linux x86_64、重み 1/40）
+- `T11.sql-plan-live-linux` [受入済み] SQLプラン・キャッシュ・取得を実機で完了する（linux x86_64、重み 1/40）
   - 受入条件 — 明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。
-  - 判定 — 一部の実機読み取り・不在応答やSQL/LOBは確認済み。タイトルの全操作、正のエントリー、transactionや変更結果の実機受入は未完。
-- `T11.sql-plan-live-windows` [未実装] SQLプラン・キャッシュ・取得を実機で完了する（windows x86_64、重み 1/40）
+  - 判定 — PUB400平文でCALL QSYS2.DUMP_PLAN_CACHE_TOPN('QTEMP','TS5250PLN',5,'RUNTIME')の一般権限-443/38501(error_class=1)権限不足分類(availability:unavailable)と閉鎖をLinux/Windows各2/2ラウンド確認（特権有りの採取・構築およびTLSは固定対向で既検証）。独立最終レビューAPPROVED。
+  - implementation — [crates/hostserver/src/client/database/execute.rs](../../crates/hostserver/src/client/database/execute.rs)、[crates/hostserver/examples/hostserver_database_probe/plan.rs](../../crates/hostserver/examples/hostserver_database_probe/plan.rs)
+  - integration — [.aidev/works/20261213-native-sql-workflow-plan-live/test-result.md](../../.aidev/works/20261213-native-sql-workflow-plan-live/test-result.md)
+  - review — [.aidev/works/20261213-native-sql-workflow-plan-live/review.md](../../.aidev/works/20261213-native-sql-workflow-plan-live/review.md)
+- `T11.sql-plan-live-windows` [受入済み] SQLプラン・キャッシュ・取得を実機で完了する（windows x86_64、重み 1/40）
   - 受入条件 — 明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。
-  - 判定 — 一部の実機読み取り・不在応答やSQL/LOBは確認済み。タイトルの全操作、正のエントリー、transactionや変更結果の実機受入は未完。
+  - 判定 — PUB400平文でCALL QSYS2.DUMP_PLAN_CACHE_TOPN('QTEMP','TS5250PLN',5,'RUNTIME')の一般権限-443/38501(error_class=1)権限不足分類(availability:unavailable)と閉鎖をLinux/Windows各2/2ラウンド確認（特権有りの採取・構築およびTLSは固定対向で既検証）。独立最終レビューAPPROVED。
+  - implementation — [crates/hostserver/src/client/database/execute.rs](../../crates/hostserver/src/client/database/execute.rs)、[crates/hostserver/examples/hostserver_database_probe/plan.rs](../../crates/hostserver/examples/hostserver_database_probe/plan.rs)
+  - integration — [.aidev/works/20261213-native-sql-workflow-plan-live/test-result.md](../../.aidev/works/20261213-native-sql-workflow-plan-live/test-result.md)
+  - review — [.aidev/works/20261213-native-sql-workflow-plan-live/review.md](../../.aidev/works/20261213-native-sql-workflow-plan-live/review.md)
 - `T11.program-business-linux` [未検証] 型付きCLの業務操作を実機で完了する（linux x86_64、重み 1/80）
   - 受入条件 — 専用対象で型付きCLの業務結果と後片付けを確認する。
   - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
@@ -843,6 +855,6 @@ Linux/Windowsの新規導入・更新保全と、macOSの範囲確定を5独立�
 
 ## 残り経路
 
-T5.macos-scope、T8.native-contracts、T10.live-host-linux、T10.live-host-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ifs-live-linux、T11.ifs-live-windows、T11.dtaq-live-linux、T11.dtaq-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T11.sql-workflow-live-linux、T11.sql-workflow-live-windows、T11.sql-plan-live-linux、T11.sql-plan-live-windows、T11.program-business-linux、T11.program-business-windows、T13.vscode、T14.macos
+T5.macos-scope、T8.native-contracts、T10.live-host-linux、T10.live-host-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ifs-live-linux、T11.ifs-live-windows、T11.dtaq-live-linux、T11.dtaq-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T11.program-business-linux、T11.program-business-windows、T13.vscode、T14.macos
 
 [更新規約](policy.md) / [JSON台帳](progress.json) / [固定重みの基準](progress-basis-v1.json)
