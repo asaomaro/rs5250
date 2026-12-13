@@ -5,9 +5,9 @@
     "reason": "利用経路の独立受入へ再算定。旧概算60％や親チェック8/14との実開発差を算出しない。"
   },
   "as_of": "2026-12-13",
-  "source_revision": "f82a981bc7045e3e708919ea64184883a62e42f2",
+  "source_revision": "8b2660a64daf0656c7349302f308cbfd7e2866f9",
   "basis": "docs/migration/progress-basis-v1.json",
-  "previous": "docs/migration/snapshots/before-20261213-dtaq-live.json",
+  "previous": "docs/migration/snapshots/before-20261213-program-business-live.json",
   "legacy": {
     "parent_complete": 8,
     "parent_count": 14,
@@ -2129,10 +2129,21 @@
           "environment": "linux x86_64",
           "acceptance": "専用対象で型付きCLの業務結果と後片付けを確認する。",
           "weight": "1/80",
-          "status": "remaining",
-          "remaining_kind": "unverified",
-          "note": "この条件の実装・結合検証・独立レビューが揃っていない。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Linux x86_64で既存hostserver_program_probe(--scenario queue)とscripts/hostserver-program-live.pyを用い、PUB400実機（許可済み平文条件）のジョブ固有QTEMP/VERIFYQで型付きCL(CHKOBJ/CRTMSGQ/DLTMSGQ)＋QMHSNDM/QMHRCVM 3サイクル＋1秒空待機＋削除・不在確認(CPF9801)の全32工程を連続2ラウンド検証し、独立最終レビューAPPROVED。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/examples/hostserver_program_probe/queue.rs",
+              "scripts/hostserver-program-live.py"
+            ],
+            "integration": [
+              ".aidev/works/20261213-native-program-business-live/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261213-native-program-business-live/review.md"
+            ]
+          }
         },
         {
           "id": "T11.program-business-windows",
@@ -2141,10 +2152,21 @@
           "environment": "windows x86_64",
           "acceptance": "専用対象で型付きCLの業務結果と後片付けを確認する。",
           "weight": "1/80",
-          "status": "remaining",
-          "remaining_kind": "unverified",
-          "note": "この条件の実装・結合検証・独立レビューが揃っていない。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows 11 x86_64で既存hostserver_program_probe.exe(--scenario queue)とC:\\Windows\\py.exe -3 -I scripts\\hostserver-program-live.pyを用い、PUB400実機（許可済み平文条件）のジョブ固有QTEMP/VERIFYQで型付きCL(CHKOBJ/CRTMSGQ/DLTMSGQ)＋QMHSNDM/QMHRCVM 3サイクル＋1秒空待機＋削除・不在確認(CPF9801)の全32工程を連続2ラウンド検証し、独立最終レビューAPPROVED。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/examples/hostserver_program_probe/queue.rs",
+              "scripts/hostserver-program-live.py"
+            ],
+            "integration": [
+              ".aidev/works/20261213-native-program-business-live/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261213-native-program-business-live/review.md"
+            ]
+          }
         }
       ]
     },

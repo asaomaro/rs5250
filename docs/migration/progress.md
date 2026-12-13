@@ -1,15 +1,15 @@
 # rs5250の利用経路別受入進捗
 
-基準版 rs5250-acceptance-v1、集計日 2026-12-13、製品証拠の基準commit `f82a981bc7045e3e708919ea64184883a62e42f2`。
+基準版 rs5250-acceptance-v1、集計日 2026-12-13、製品証拠の基準commit `8b2660a64daf0656c7349302f308cbfd7e2866f9`。
 
-**受入達成度 91.6％**（受入重み 10769/840／14）。
+**受入達成度 91.8％**（受入重み 1079/84／14）。
 補助の完全受入率 57.1％（全経路受入済み 8／14分類）。
 
 固定された受入範囲の達成度を示す。工数、納期、タスク・work・テスト・commit件数は計算に使用しない。
 旧概算60％、旧親チェック8／14とは基準が異なり比較不能。初版の再算定による数字の差は開発増分へ加算しない。
 
-同一基準の前回差 1/20／14（+0.4ポイント）。
-新たな受入経路 T11.dtaq-live-linux、T11.dtaq-live-windows。
+同一基準の前回差 1/40／14（+0.2ポイント）。
+新たな受入経路 T11.program-business-linux、T11.program-business-windows。
 受入の取り消し なし。
 
 前回の公表JSONを保存して比較する。初版の比較元は同じ初回スナップショットであり、差は0となる。
@@ -26,7 +26,7 @@
 | T8 | wireとTS公開APIの互換範囲を整理し、合成fixtureと契約を言語から独立させる | 1/2 | 残あり |
 | T9 | base・EBCDIC・SCSのRust移植を領域別に追加設計し、互換検証する | 1 | 済 |
 | T10 | ACS原典と実機測定に基づきTN5250全領域を追加設計・実装・検証する | 5/6 | 残あり |
-| T11 | hostserverの各サービスを追加設計し、Rustで契約・認可・実機互換を検証する | 33/40 | 残あり |
+| T11 | hostserverの各サービスを追加設計し、Rustで契約・認可・実機互換を検証する | 17/20 | 残あり |
 | T12 | TN3270・VTをそれぞれ追加設計し、Rustで既存契約を検証する | 1 | 済 |
 | T13 | GUI非依存のRustサーバーと全提供形態をnative APIで接続し、認可・秘密・MCP等を検証する | 13/14 | 残あり |
 | T14 | OS/CPU別配布・ランタイム・新規インストール・新製品データ保全を検証し、配布の受け入れ結果を記録する | 4/5 | 残あり |
@@ -615,12 +615,18 @@ TN5250を表示・拡張・診断・プリンター・関連失敗・実機の6�
   - implementation — [crates/hostserver/src/client/database/execute.rs](../../crates/hostserver/src/client/database/execute.rs)、[crates/hostserver/examples/hostserver_database_probe/plan.rs](../../crates/hostserver/examples/hostserver_database_probe/plan.rs)
   - integration — [.aidev/works/20261213-native-sql-workflow-plan-live/test-result.md](../../.aidev/works/20261213-native-sql-workflow-plan-live/test-result.md)
   - review — [.aidev/works/20261213-native-sql-workflow-plan-live/review.md](../../.aidev/works/20261213-native-sql-workflow-plan-live/review.md)
-- `T11.program-business-linux` [未検証] 型付きCLの業務操作を実機で完了する（linux x86_64、重み 1/80）
+- `T11.program-business-linux` [受入済み] 型付きCLの業務操作を実機で完了する（linux x86_64、重み 1/80）
   - 受入条件 — 専用対象で型付きCLの業務結果と後片付けを確認する。
-  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
-- `T11.program-business-windows` [未検証] 型付きCLの業務操作を実機で完了する（windows x86_64、重み 1/80）
+  - 判定 — Linux x86_64で既存hostserver_program_probe(--scenario queue)とscripts/hostserver-program-live.pyを用い、PUB400実機（許可済み平文条件）のジョブ固有QTEMP/VERIFYQで型付きCL(CHKOBJ/CRTMSGQ/DLTMSGQ)＋QMHSNDM/QMHRCVM 3サイクル＋1秒空待機＋削除・不在確認(CPF9801)の全32工程を連続2ラウンド検証し、独立最終レビューAPPROVED。
+  - implementation — [crates/hostserver/examples/hostserver_program_probe/queue.rs](../../crates/hostserver/examples/hostserver_program_probe/queue.rs)、[scripts/hostserver-program-live.py](../../scripts/hostserver-program-live.py)
+  - integration — [.aidev/works/20261213-native-program-business-live/test-result.md](../../.aidev/works/20261213-native-program-business-live/test-result.md)
+  - review — [.aidev/works/20261213-native-program-business-live/review.md](../../.aidev/works/20261213-native-program-business-live/review.md)
+- `T11.program-business-windows` [受入済み] 型付きCLの業務操作を実機で完了する（windows x86_64、重み 1/80）
   - 受入条件 — 専用対象で型付きCLの業務結果と後片付けを確認する。
-  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+  - 判定 — Windows 11 x86_64で既存hostserver_program_probe.exe(--scenario queue)とC:\Windows\py.exe -3 -I scripts\hostserver-program-live.pyを用い、PUB400実機（許可済み平文条件）のジョブ固有QTEMP/VERIFYQで型付きCL(CHKOBJ/CRTMSGQ/DLTMSGQ)＋QMHSNDM/QMHRCVM 3サイクル＋1秒空待機＋削除・不在確認(CPF9801)の全32工程を連続2ラウンド検証し、独立最終レビューAPPROVED。
+  - implementation — [crates/hostserver/examples/hostserver_program_probe/queue.rs](../../crates/hostserver/examples/hostserver_program_probe/queue.rs)、[scripts/hostserver-program-live.py](../../scripts/hostserver-program-live.py)
+  - integration — [.aidev/works/20261213-native-program-business-live/test-result.md](../../.aidev/works/20261213-native-program-business-live/test-result.md)
+  - review — [.aidev/works/20261213-native-program-business-live/review.md](../../.aidev/works/20261213-native-program-business-live/review.md)
 
 ### T12 TN3270・VTをそれぞれ追加設計し、Rustで既存契約を検証する
 
@@ -861,6 +867,6 @@ Linux/Windowsの新規導入・更新保全と、macOSの範囲確定を5独立�
 
 ## 残り経路
 
-T5.macos-scope、T8.native-contracts、T10.live-host-linux、T10.live-host-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ifs-live-linux、T11.ifs-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T11.program-business-linux、T11.program-business-windows、T13.vscode、T14.macos
+T5.macos-scope、T8.native-contracts、T10.live-host-linux、T10.live-host-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ifs-live-linux、T11.ifs-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T13.vscode、T14.macos
 
 [更新規約](policy.md) / [JSON台帳](progress.json) / [固定重みの基準](progress-basis-v1.json)
