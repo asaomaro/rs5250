@@ -416,7 +416,25 @@ function onGridFocusOut(ev: FocusEvent): void {
  */
 const caretTick = ref(0);
 function onSelectionChange(): void {
-  if (inputFocused.value) caretTick.value++;
+  if (!inputFocused.value) return;
+  caretTick.value++;
+  if (composing.value) return;
+  const el = document.activeElement;
+  if (!(el instanceof HTMLInputElement) || el.readOnly || !el.classList.contains("grid-input")) return;
+  if (!gridEl.value?.contains(el)) return;
+  const f = props.snapshot.fields.find((x) => x.index === Number(el.dataset["fieldIndex"]));
+  if (!f || f.protected) return;
+  if (el.selectionStart !== null && el.selectionEnd !== null && el.selectionStart < el.selectionEnd) {
+    if (isDbcsEdit(f)) {
+      const sel = dbcsSelection(f, el);
+      pendingComposeRange = sel ? { fieldIndex: f.index, ls: sel.ls, le: sel.le, dbcs: true } : null;
+    } else {
+      const base = sliceOffsetOf(f, el);
+      pendingComposeRange = { fieldIndex: f.index, ls: base + el.selectionStart, le: base + el.selectionEnd, dbcs: false };
+    }
+  } else {
+    pendingComposeRange = null;
+  }
 }
 
 /**
@@ -2259,6 +2277,9 @@ function exitedBase(f: Field, e: EditState): EditState {
 let pendingProtectedClick: { row: number; col: number } | undefined;
 let composeStart = 0; // IME 合成を開始した欄内桁（compositionend で上書き開始位置に使う）
 let composePrefixLen = 0; // 合成中の <input> に残した prefix の文字数（確定分の切り出し起点）
+let composeStarted = false; // compositionstart を経由したか（WebKitGTK+fcitx5 等で compositionend のみ届く経路の検出用）
+let composeSavedMaxLength: string | null = null; // 合成中だけ外す maxlength 属性の退避（行またぎスライス等でローマ字変換が詰まるのを防ぐ）
+let pendingComposeRange: { fieldIndex: number; ls: number; le: number; dbcs: boolean } | null = null; // compositionstart 欠落時に onSelectionChange で退避した選択範囲
 // 合成開始時に選択を削除したか。削除したなら確定文字は「挿入」で跡を埋める（上書きだと後続まで食う）
 let composeReplacedSelection = false;
 // 合成開始時に選択を消す前の編集状態（確定した 1 字目を E 欄の規則で拒否したとき、消した選択を戻すため）
@@ -4494,6 +4515,8 @@ function onCompositionStart(f: Field, ev: CompositionEvent): void {
     return;
   }
   composing.value = true;
+  composeStarted = true;
+  pendingComposeRange = null;
   const el = ev.target as HTMLInputElement;
   if (!edit || editFieldIndex !== f.index) beginEdit(f, el);
   edit = edit!;
@@ -4519,6 +4542,10 @@ function onCompositionStart(f: Field, ev: CompositionEvent): void {
   // 生のセンチネルを prefix に残すと Nerd Font で色制御文字が見え・桁が溢れる。
   const prefix = displayText(stripSentinels(edit.chars.slice(from, composeStart).join("")));
   composePrefixLen = prefix.length;
+  // 行またぎスライス等で :maxlength が小さいとローマ字未確定文字列や変換確定文字列が HTML 側で切り捨てられるため、
+  // 合成中だけ maxlength を外し、バイト容量・行またぎ制御は compositionend 側の commitInto へ一元化する。
+  composeSavedMaxLength = el.getAttribute("maxlength");
+  if (composeSavedMaxLength !== null) el.removeAttribute("maxlength");
   el.value = prefix;
   el.setSelectionRange(prefix.length, prefix.length); // 候補を入力位置（既入力の直後）に出す
 }
@@ -4531,20 +4558,48 @@ function composeLogicalStart(f: Field, el: HTMLInputElement): number {
 }
 
 function onCompositionEnd(f: Field, ev: CompositionEvent): void {
+  const hadStart = composeStarted;
+  composeStarted = false;
   composing.value = false;
+  const el = ev.target as HTMLInputElement;
+  if (composeSavedMaxLength !== null) {
+    el.setAttribute("maxlength", composeSavedMaxLength);
+    composeSavedMaxLength = null;
+  }
   if (f.protected) return;
   if (f.hidden && !f.dbcsType) return; // 伏せ字 value を読み込まない（onCompositionStart で合成自体を止めている）
-  const el = ev.target as HTMLInputElement;
   if (!edit || editFieldIndex !== f.index) beginEdit(f, el);
   edit = edit!;
+  // W3C CompositionEvent.data は確定した文字列そのもの（変換取消なら空文字 ""）。
+  // WebKitGTK + fcitx5 では compositionstart 時の el.value 書き換え後に元のパディング空白が
+  // el.value に残ることがあるため、ev.data を優先して確定分を取り出す。
+  const committed = typeof ev.data === "string" ? [...ev.data] : [...el.value].slice(composePrefixLen);
+  const savedRange = pendingComposeRange;
+  pendingComposeRange = null;
+  // WebKitGTK/wry + fcitx5 では単文節確定等で compositionstart を経ずに compositionend のみ届くことがある。
+  // その場合に前回の composeStart（既定 0）を引きずらないよう、現在の選択削除・論理カーソルを起点にする。
+  if (!hadStart) {
+    composeBeforeSelection = edit;
+    composeReplacedSelection = deleteSelection(f, el);
+    if (!composeReplacedSelection && committed.length > 0 && savedRange && savedRange.fieldIndex === f.index) {
+      const chars = [...edit.chars];
+      chars.splice(savedRange.ls, savedRange.le - savedRange.ls);
+      if (!savedRange.dbcs) {
+        while (chars.length < visLen(f)) chars.push(edit.pad ?? " ");
+      }
+      edit = { ...edit, chars, cursor: savedRange.dbcs ? savedRange.ls : Math.min(savedRange.ls, visLen(f)) };
+      composeReplacedSelection = true;
+    }
+    composeStart = edit.cursor;
+  }
   // 継続した O 欄は確定した字を 1 字ずつ鎖の打鍵として（ACS は確定した字を 1 字ずつの打鍵として処理する。選択の置き換えは区間の中の操作のまま）
   if (isOChain(f) && !composeReplacedSelection) {
-    commitIntoChain(f, [...el.value].slice(composePrefixLen), composeStart);
+    commitIntoChain(f, committed, composeStart);
     return;
   }
-  // el.value = 既入力prefix + 確定文字。prefix（composePrefixLen 文字）を除いた確定分だけを composeStart から流し込む（型フィルタ・バイト予算）。
+  // el.value = 既入力prefix + 確定文字。確定分だけを composeStart から流し込む（型フィルタ・バイト予算）。
   // 欄に入りきらない余りは、満杯で次の欄へ送るときに**次の欄へ流す**（ACS は確定した字を 1 字ずつの打鍵として処理する）
-  const rest = commitInto(f, el, [...el.value].slice(composePrefixLen), composeStart, composeReplacedSelection);
+  const rest = commitInto(f, el, committed, composeStart, composeReplacedSelection);
   composeReplacedSelection = false;
   if (rest !== undefined && rest.length > 0) void flowToNextField(f, rest);
 }

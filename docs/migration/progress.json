@@ -373,10 +373,21 @@
           "environment": "linux x86_64",
           "acceptance": "実OSの日本語IME、行跨ぎDBCS、選択置換、挿入・上書き、Enter/Escの非誤送信を一連で確認する。",
           "weight": "1/15",
-          "status": "remaining",
-          "remaining_kind": "unverified",
-          "note": "この条件の実装・結合検証・独立レビューが揃っていない。",
-          "evidence": {}
+          "status": "accepted",
+          "note": "Linux Xvfb :98上の独立dbus-run-session+fcitx5-mozcから未改造ts5250-desktop --web-root ui/dist（Node非依存PATH）へX11/Xtst実打鍵し、行跨ぎDBCS確定・変換取消（Enter/Esc非誤送信）・上書き/挿入/選択置換・CCSID 939 SO/SI電文到達を連続2ラウンド検証し、独立最終レビューAPPROVED。",
+          "evidence": {
+            "implementation": [
+              "ui/src/components/ScreenGrid.vue",
+              "scripts/ime-linux-smoke.py"
+            ],
+            "integration": [
+              ".aidev/works/20261213-native-ime-linux/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261213-native-ime-linux/review.md"
+            ]
+          },
+          "remaining_kind": null
         },
         {
           "id": "T5.ime-windows",
