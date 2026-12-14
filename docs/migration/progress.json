@@ -1262,7 +1262,7 @@
           "weight": "1/12",
           "status": "remaining",
           "remaining_kind": "unverified",
-          "note": "通常表示の実機ログインは合格。専用DSMと実機プリンターの条件は未確認。",
+          "note": "通常表示の実機ログインは合格。専用DSMと実機プリンター環境不在のため、../ts5250との6領域コードベース比較および合成試験照合を docs/reference/t10-codebase-comparison.md に記録（実機受入は未確認のまま保持）。",
           "evidence": {}
         },
         {
@@ -1274,7 +1274,7 @@
           "weight": "1/12",
           "status": "remaining",
           "remaining_kind": "unverified",
-          "note": "通常表示の実機ログインは合格。専用DSMと実機プリンターの条件は未確認。",
+          "note": "通常表示の実機ログインは合格。専用DSMと実機プリンター環境不在のため、../ts5250との6領域コードベース比較および合成試験照合を docs/reference/t10-codebase-comparison.md に記録（実機受入は未確認のまま保持）。",
           "evidence": {}
         }
       ]
