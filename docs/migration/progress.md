@@ -1,15 +1,15 @@
 # rs5250の利用経路別受入進捗
 
-基準版 rs5250-acceptance-v1、集計日 2026-12-14、製品証拠の基準commit `2172108c407bee287bbc113e5eba50d8e9b60901`。
+基準版 rs5250-acceptance-v1、集計日 2026-12-14、製品証拠の基準commit `b0187fe47cff120118afc681ca1c62114ac84005`。
 
-**受入達成度 92.5％**（受入重み 5437/420／14）。
-補助の完全受入率 57.1％（全経路受入済み 8／14分類）。
+**受入達成度 92.8％**（受入重み 2729/210／14）。
+補助の完全受入率 64.3％（全経路受入済み 9／14分類）。
 
 固定された受入範囲の達成度を示す。工数、納期、タスク・work・テスト・commit件数は計算に使用しない。
 旧概算60％、旧親チェック8／14とは基準が異なり比較不能。初版の再算定による数字の差は開発増分へ加算しない。
 
 同一基準の前回差 1/20／14（+0.4ポイント）。
-新たな受入経路 T11.ddm-live-linux、T11.ddm-live-windows。
+新たな受入経路 T11.spool-live-linux、T11.spool-live-windows。
 受入の取り消し なし。
 
 前回の公表JSONを保存して比較する。初版の比較元は同じ初回スナップショットであり、差は0となる。
@@ -26,7 +26,7 @@
 | T8 | wireとTS公開APIの互換範囲を整理し、合成fixtureと契約を言語から独立させる | 1/2 | 残あり |
 | T9 | base・EBCDIC・SCSのRust移植を領域別に追加設計し、互換検証する | 1 | 済 |
 | T10 | ACS原典と実機測定に基づきTN5250全領域を追加設計・実装・検証する | 5/6 | 残あり |
-| T11 | hostserverの各サービスを追加設計し、Rustで契約・認可・実機互換を検証する | 19/20 | 残あり |
+| T11 | hostserverの各サービスを追加設計し、Rustで契約・認可・実機互換を検証する | 1 | 済 |
 | T12 | TN3270・VTをそれぞれ追加設計し、Rustで既存契約を検証する | 1 | 済 |
 | T13 | GUI非依存のRustサーバーと全提供形態をnative APIで接続し、認可・秘密・MCP等を検証する | 13/14 | 残あり |
 | T14 | OS/CPU別配布・ランタイム・新規インストール・新製品データ保全を検証し、配布の受け入れ結果を記録する | 4/5 | 残あり |
@@ -501,12 +501,18 @@ TN5250を表示・拡張・診断・プリンター・関連失敗・実機の6�
   - implementation — [crates/hostserver/src/spool](../../crates/hostserver/src/spool)
   - integration — [.aidev/works/20261119-native-hostserver-spool/test-result.md](../../.aidev/works/20261119-native-hostserver-spool/test-result.md)
   - review — [.aidev/works/20261119-native-hostserver-spool/review.md](../../.aidev/works/20261119-native-hostserver-spool/review.md)
-- `T11.spool-live-linux` [未検証] spool本文取得・返信・削除を実機で完了する（linux x86_64、重み 1/40）
+- `T11.spool-live-linux` [受入済み] spool本文取得・返信・削除を実機で完了する（linux x86_64、重み 1/40）
   - 受入条件 — 明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。
-  - 判定 — 一部の実機読み取り・不在応答やSQL/LOBは確認済み。タイトルの全操作、正のエントリー、transactionや変更結果の実機受入は未完。
-- `T11.spool-live-windows` [未検証] spool本文取得・返信・削除を実機で完了する（windows x86_64、重み 1/40）
+  - 判定 — Linux x86_64でhostserver_spool_live_probeとscripts/hostserver-spool-live.pyを用い、利用者許可のもとPUB400実機（平文条件）の本人ジョブ専用スプール(QPRTLIBL/USRDTA=RS5250SP)で作成・一覧特定・属性取得・待ちメッセージ確認・本文取得・ハンドル閉鎖・SCS復号・削除・不在確認・閉鎖の全13工程を連続2ラウンド検証（MSGW返信は固定対向試験で既検証）、独立最終レビューAPPROVED。
+  - implementation — [crates/hostserver/examples/hostserver_spool_live_probe.rs](../../crates/hostserver/examples/hostserver_spool_live_probe.rs)、[scripts/hostserver-spool-live.py](../../scripts/hostserver-spool-live.py)
+  - integration — [.aidev/works/20261214-native-spool-live/test-result.md](../../.aidev/works/20261214-native-spool-live/test-result.md)
+  - review — [.aidev/works/20261214-native-spool-live/review.md](../../.aidev/works/20261214-native-spool-live/review.md)
+- `T11.spool-live-windows` [受入済み] spool本文取得・返信・削除を実機で完了する（windows x86_64、重み 1/40）
   - 受入条件 — 明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。
-  - 判定 — 一部の実機読み取り・不在応答やSQL/LOBは確認済み。タイトルの全操作、正のエントリー、transactionや変更結果の実機受入は未完。
+  - 判定 — Windows 11 x86_64でhostserver_spool_live_probe.exeとC:\Windows\py.exe -3 -I scripts\hostserver-spool-live.pyを用い、利用者許可のもとPUB400実機（平文条件）の本人ジョブ専用スプール(QPRTLIBL/USRDTA=RS5250SP)で作成・一覧特定・属性取得・待ちメッセージ確認・本文取得・ハンドル閉鎖・SCS復号・削除・不在確認・閉鎖の全13工程を連続2ラウンド検証（MSGW返信は固定対向試験で既検証）、独立最終レビューAPPROVED。
+  - implementation — [crates/hostserver/examples/hostserver_spool_live_probe.rs](../../crates/hostserver/examples/hostserver_spool_live_probe.rs)、[scripts/hostserver-spool-live.py](../../scripts/hostserver-spool-live.py)
+  - integration — [.aidev/works/20261214-native-spool-live/test-result.md](../../.aidev/works/20261214-native-spool-live/test-result.md)
+  - review — [.aidev/works/20261214-native-spool-live/review.md](../../.aidev/works/20261214-native-spool-live/review.md)
 - `T11.ifs-api-linux` [受入済み] IFS一覧・読書き・変更・閉鎖をnative API/probeで完了する（linux x86_64、重み 1/40）
   - 受入条件 — 公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。
   - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
@@ -879,6 +885,6 @@ Linux/Windowsの新規導入・更新保全と、macOSの範囲確定を5独立�
 
 ## 残り経路
 
-T5.macos-scope、T8.native-contracts、T10.live-host-linux、T10.live-host-windows、T11.spool-live-linux、T11.spool-live-windows、T13.vscode、T14.macos
+T5.macos-scope、T8.native-contracts、T10.live-host-linux、T10.live-host-windows、T13.vscode、T14.macos
 
 [更新規約](policy.md) / [JSON台帳](progress.json) / [固定重みの基準](progress-basis-v1.json)

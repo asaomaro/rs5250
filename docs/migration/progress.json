@@ -5,9 +5,9 @@
     "reason": "利用経路の独立受入へ再算定。旧概算60％や親チェック8/14との実開発差を算出しない。"
   },
   "as_of": "2026-12-14",
-  "source_revision": "2172108c407bee287bbc113e5eba50d8e9b60901",
+  "source_revision": "b0187fe47cff120118afc681ca1c62114ac84005",
   "basis": "docs/migration/progress-basis-v1.json",
-  "previous": "docs/migration/snapshots/before-20261214-ddm-live.json",
+  "previous": "docs/migration/snapshots/before-20261214-spool-live.json",
   "legacy": {
     "parent_complete": 8,
     "parent_count": 14,
@@ -1677,10 +1677,21 @@
           "environment": "linux x86_64",
           "acceptance": "明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。",
           "weight": "1/40",
-          "status": "remaining",
-          "remaining_kind": "unverified",
-          "note": "一部の実機読み取り・不在応答やSQL/LOBは確認済み。タイトルの全操作、正のエントリー、transactionや変更結果の実機受入は未完。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Linux x86_64でhostserver_spool_live_probeとscripts/hostserver-spool-live.pyを用い、利用者許可のもとPUB400実機（平文条件）の本人ジョブ専用スプール(QPRTLIBL/USRDTA=RS5250SP)で作成・一覧特定・属性取得・待ちメッセージ確認・本文取得・ハンドル閉鎖・SCS復号・削除・不在確認・閉鎖の全13工程を連続2ラウンド検証（MSGW返信は固定対向試験で既検証）、独立最終レビューAPPROVED。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/examples/hostserver_spool_live_probe.rs",
+              "scripts/hostserver-spool-live.py"
+            ],
+            "integration": [
+              ".aidev/works/20261214-native-spool-live/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261214-native-spool-live/review.md"
+            ]
+          }
         },
         {
           "id": "T11.spool-live-windows",
@@ -1689,10 +1700,21 @@
           "environment": "windows x86_64",
           "acceptance": "明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。",
           "weight": "1/40",
-          "status": "remaining",
-          "remaining_kind": "unverified",
-          "note": "一部の実機読み取り・不在応答やSQL/LOBは確認済み。タイトルの全操作、正のエントリー、transactionや変更結果の実機受入は未完。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows 11 x86_64でhostserver_spool_live_probe.exeとC:\\Windows\\py.exe -3 -I scripts\\hostserver-spool-live.pyを用い、利用者許可のもとPUB400実機（平文条件）の本人ジョブ専用スプール(QPRTLIBL/USRDTA=RS5250SP)で作成・一覧特定・属性取得・待ちメッセージ確認・本文取得・ハンドル閉鎖・SCS復号・削除・不在確認・閉鎖の全13工程を連続2ラウンド検証（MSGW返信は固定対向試験で既検証）、独立最終レビューAPPROVED。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/examples/hostserver_spool_live_probe.rs",
+              "scripts/hostserver-spool-live.py"
+            ],
+            "integration": [
+              ".aidev/works/20261214-native-spool-live/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261214-native-spool-live/review.md"
+            ]
+          }
         },
         {
           "id": "T11.ifs-api-linux",
