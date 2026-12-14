@@ -1,15 +1,15 @@
 # rs5250の利用経路別受入進捗
 
-基準版 rs5250-acceptance-v1、集計日 2026-12-13、製品証拠の基準commit `8b2660a64daf0656c7349302f308cbfd7e2866f9`。
+基準版 rs5250-acceptance-v1、集計日 2026-12-14、製品証拠の基準commit `2c73e7786e6ee5829d7a8e28d32c687d6fd567d7`。
 
-**受入達成度 91.8％**（受入重み 1079/84／14）。
+**受入達成度 92.1％**（受入重み 1354/105／14）。
 補助の完全受入率 57.1％（全経路受入済み 8／14分類）。
 
 固定された受入範囲の達成度を示す。工数、納期、タスク・work・テスト・commit件数は計算に使用しない。
 旧概算60％、旧親チェック8／14とは基準が異なり比較不能。初版の再算定による数字の差は開発増分へ加算しない。
 
-同一基準の前回差 1/40／14（+0.2ポイント）。
-新たな受入経路 T11.program-business-linux、T11.program-business-windows。
+同一基準の前回差 1/20／14（+0.4ポイント）。
+新たな受入経路 T11.ifs-live-linux、T11.ifs-live-windows。
 受入の取り消し なし。
 
 前回の公表JSONを保存して比較する。初版の比較元は同じ初回スナップショットであり、差は0となる。
@@ -26,7 +26,7 @@
 | T8 | wireとTS公開APIの互換範囲を整理し、合成fixtureと契約を言語から独立させる | 1/2 | 残あり |
 | T9 | base・EBCDIC・SCSのRust移植を領域別に追加設計し、互換検証する | 1 | 済 |
 | T10 | ACS原典と実機測定に基づきTN5250全領域を追加設計・実装・検証する | 5/6 | 残あり |
-| T11 | hostserverの各サービスを追加設計し、Rustで契約・認可・実機互換を検証する | 17/20 | 残あり |
+| T11 | hostserverの各サービスを追加設計し、Rustで契約・認可・実機互換を検証する | 9/10 | 残あり |
 | T12 | TN3270・VTをそれぞれ追加設計し、Rustで既存契約を検証する | 1 | 済 |
 | T13 | GUI非依存のRustサーバーと全提供形態をnative APIで接続し、認可・秘密・MCP等を検証する | 13/14 | 残あり |
 | T14 | OS/CPU別配布・ランタイム・新規インストール・新製品データ保全を検証し、配布の受け入れ結果を記録する | 4/5 | 残あり |
@@ -519,12 +519,18 @@ TN5250を表示・拡張・診断・プリンター・関連失敗・実機の6�
   - implementation — [crates/hostserver/src/ifs](../../crates/hostserver/src/ifs)
   - integration — [.aidev/works/20261119-native-hostserver-ifs/test-result.md](../../.aidev/works/20261119-native-hostserver-ifs/test-result.md)
   - review — [.aidev/works/20261119-native-hostserver-ifs/review.md](../../.aidev/works/20261119-native-hostserver-ifs/review.md)
-- `T11.ifs-live-linux` [未検証] IFS一覧・読書き・変更・閉鎖を実機で完了する（linux x86_64、重み 1/40）
+- `T11.ifs-live-linux` [受入済み] IFS一覧・読書き・変更・閉鎖を実機で完了する（linux x86_64、重み 1/40）
   - 受入条件 — 明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。
-  - 判定 — 一部の実機読み取り・不在応答やSQL/LOBは確認済み。タイトルの全操作、正のエントリー、transactionや変更結果の実機受入は未完。
-- `T11.ifs-live-windows` [未検証] IFS一覧・読書き・変更・閉鎖を実機で完了する（windows x86_64、重み 1/40）
+  - 判定 — Linux x86_64でhostserver_ifs_live_probeとscripts/hostserver-ifs-live.pyを用い、利用者許可のもとPUB400実機（平文条件）の本人ホーム配下/home/<profile>/ts5250_ifs_liveでmkdir・作成書込・一覧・読取・上書更新・改名・改名後読取・ファイル削除・ディレクトリ削除・不在確認・閉鎖の全12工程を連続2ラウンド検証し、独立最終レビューAPPROVED。
+  - implementation — [crates/hostserver/examples/hostserver_ifs_live_probe.rs](../../crates/hostserver/examples/hostserver_ifs_live_probe.rs)、[scripts/hostserver-ifs-live.py](../../scripts/hostserver-ifs-live.py)
+  - integration — [.aidev/works/20261214-native-ifs-live/test-result.md](../../.aidev/works/20261214-native-ifs-live/test-result.md)
+  - review — [.aidev/works/20261214-native-ifs-live/review.md](../../.aidev/works/20261214-native-ifs-live/review.md)
+- `T11.ifs-live-windows` [受入済み] IFS一覧・読書き・変更・閉鎖を実機で完了する（windows x86_64、重み 1/40）
   - 受入条件 — 明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。
-  - 判定 — 一部の実機読み取り・不在応答やSQL/LOBは確認済み。タイトルの全操作、正のエントリー、transactionや変更結果の実機受入は未完。
+  - 判定 — Windows 11 x86_64でhostserver_ifs_live_probe.exeとC:\Windows\py.exe -3 -I scripts\hostserver-ifs-live.pyを用い、利用者許可のもとPUB400実機（平文条件）の本人ホーム配下/home/<profile>/ts5250_ifs_liveでmkdir・作成書込・一覧・読取・上書更新・改名・改名後読取・ファイル削除・ディレクトリ削除・不在確認・閉鎖の全12工程を連続2ラウンド検証し、独立最終レビューAPPROVED。
+  - implementation — [crates/hostserver/examples/hostserver_ifs_live_probe.rs](../../crates/hostserver/examples/hostserver_ifs_live_probe.rs)、[scripts/hostserver-ifs-live.py](../../scripts/hostserver-ifs-live.py)
+  - integration — [.aidev/works/20261214-native-ifs-live/test-result.md](../../.aidev/works/20261214-native-ifs-live/test-result.md)
+  - review — [.aidev/works/20261214-native-ifs-live/review.md](../../.aidev/works/20261214-native-ifs-live/review.md)
 - `T11.dtaq-api-linux` [受入済み] DTAQ送受信・待機・作成・削除をnative API/probeで完了する（linux x86_64、重み 1/40）
   - 受入条件 — 公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。
   - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
@@ -867,6 +873,6 @@ Linux/Windowsの新規導入・更新保全と、macOSの範囲確定を5独立�
 
 ## 残り経路
 
-T5.macos-scope、T8.native-contracts、T10.live-host-linux、T10.live-host-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ifs-live-linux、T11.ifs-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T13.vscode、T14.macos
+T5.macos-scope、T8.native-contracts、T10.live-host-linux、T10.live-host-windows、T11.spool-live-linux、T11.spool-live-windows、T11.ddm-live-linux、T11.ddm-live-windows、T13.vscode、T14.macos
 
 [更新規約](policy.md) / [JSON台帳](progress.json) / [固定重みの基準](progress-basis-v1.json)
