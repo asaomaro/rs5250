@@ -5,9 +5,9 @@
     "reason": "利用経路の独立受入へ再算定。旧概算60％や親チェック8/14との実開発差を算出しない。"
   },
   "as_of": "2026-12-14",
-  "source_revision": "b0187fe47cff120118afc681ca1c62114ac84005",
+  "source_revision": "8f94ee4d6d83cc246087cee53b86b9c0c8b716e3",
   "basis": "docs/migration/progress-basis-v1.json",
-  "previous": "docs/migration/snapshots/before-20261214-spool-live.json",
+  "previous": "docs/migration/snapshots/before-20261214-vscode-extension.json",
   "legacy": {
     "parent_complete": 8,
     "parent_count": 14,
@@ -901,10 +901,24 @@
           "environment": "HTTP / WS / MCP / CLI / VS Code / HLLAPI",
           "acceptance": "対象提供形態の新契約と利用側の実装、認可・入力境界の結合を検証する。",
           "weight": "1/2",
-          "status": "remaining",
-          "remaining_kind": "unimplemented",
-          "note": "この条件の実装・結合検証・独立レビューが揃っていない。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "HTTP/WebView（旧WS置換のnative HTTP/ETag契約含む）・MCP stdio/HTTP・CLI/TUI・HLLAPI・VS Code拡張の全提供形態について、新契約と利用側実装および認可・Origin・楽観的競合・入力境界の結合検証と独立最終レビューAPPROVEDが揃った。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/application/mod.rs",
+              "crates/hllapi/src/lib.rs",
+              "vscode-extension/src/nativeClient.ts"
+            ],
+            "integration": [
+              ".aidev/works/20261214-native-vscode-extension/test-result.md",
+              ".aidev/works/20261212-native-mcp-http/task-results.md",
+              ".aidev/works/20261212-native-hllapi/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261214-native-vscode-extension/review.md"
+            ]
+          }
         }
       ]
     },
@@ -2947,10 +2961,24 @@
           "environment": "VS Code / 方式未確定",
           "acceptance": "製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。",
           "weight": "1/14",
-          "status": "remaining",
-          "remaining_kind": "unknown_scope",
-          "note": "この条件の実装・結合検証・独立レビューが揃っていない。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "vscode-extension/にnative Rust ts5250-server直接起動（Node無しPATH・0700 stateDir）・既存ビルド済みVue ui/distの厳格CSP Webviewホスト・AES-256-GCM秘密保護・.rs5250* v1スキーマ・ServiceManager複数ウィンドウ調停を実装し、実ts5250-server＋合成TN5250対向での接続/取得/切断・Origin 403・設定409競合・exit 0終了の8/8試験（59 expect）合格と独立最終レビューAPPROVEDを確認（VS Code GUI本体上での.vsix導入は未確認範囲として明記）。",
+          "evidence": {
+            "implementation": [
+              "vscode-extension/src/extension.ts",
+              "vscode-extension/src/serviceManager.ts",
+              "vscode-extension/src/nativeClient.ts",
+              "vscode-extension/src/rs5250EditorProvider.ts"
+            ],
+            "integration": [
+              "vscode-extension/test/native-integration.test.ts",
+              ".aidev/works/20261214-native-vscode-extension/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261214-native-vscode-extension/review.md"
+            ]
+          }
         },
         {
           "id": "T13.hllapi",

@@ -1,0 +1,229 @@
+import { describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { createServer, type AddressInfo, type Server } from "node:net";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { ServiceManager } from "../src/serviceManager.js";
+import { NativeHttpError, NativeServerClient } from "../src/nativeClient.js";
+import { ExtensionSecretCrypto } from "../src/secretCrypto.js";
+import { createRefCountedService, Rs5250EditorProvider } from "../src/rs5250EditorProvider.js";
+import { serializeDocument } from "../src/schema.js";
+
+const REPO_ROOT = resolve(import.meta.dir, "..", "..");
+const SERVER_BIN = join(REPO_ROOT, "target", "debug", "ts5250-server");
+const WEB_ROOT = join(REPO_ROOT, "ui", "dist");
+
+describe("native ts5250-server integration (Node-free PATH)", () => {
+  test("launches real ts5250-server, serves Vue ui/dist, enforces Origin & settings concurrency, and shuts down cleanly", async () => {
+    const scratch = mkdtempSync(join(tmpdir(), "rs5250-vscode-int-"));
+    const lockFile = join(scratch, "service.json");
+    const stateDir = join(scratch, "state");
+    const nodeFreeEnv: NodeJS.ProcessEnv = { PATH: "/no-node-runtime" };
+
+    const win1 = new ServiceManager({
+      lockFilePath: lockFile,
+      serverBinaryPath: SERVER_BIN,
+      webRootPath: WEB_ROOT,
+      stateDirPath: stateDir,
+      windowId: "window-1",
+      buildId: "test-build-1",
+      env: nodeFreeEnv,
+    });
+    const win2 = new ServiceManager({
+      lockFilePath: lockFile,
+      serverBinaryPath: SERVER_BIN,
+      webRootPath: WEB_ROOT,
+      stateDirPath: stateDir,
+      windowId: "window-2",
+      buildId: "test-build-1",
+      env: nodeFreeEnv,
+    });
+
+    try {
+      // Window 1 spawns real Rust ts5250-server with PATH=/no-node-runtime.
+      const first = await win1.acquire();
+      expect(first.port).toBeGreaterThan(0);
+      if (process.platform !== "win32") {
+        expect(statSync(stateDir).mode & 0o777).toBe(0o700);
+      }
+
+      // Window 2 arbitrates and shares the same running native server.
+      const second = await win2.acquire();
+      expect(second.port).toBe(first.port);
+      expect(second.pid).toBe(first.pid);
+
+      const client = new NativeServerClient(first.port);
+
+      // 1. Health & real built Vue UI asset delivery
+      const health = await client.healthz();
+      expect(health.status).toBe("ok");
+      const rootHtml = await client.fetchRootHtml();
+      expect(rootHtml).toContain('<div id="app">');
+
+      // 2. Loopback Origin enforcement
+      const access = await client.getAccess();
+      expect(access.mode).toBe("local");
+      let badOriginStatus = 0;
+      try {
+        await client.getAccess("https://evil.example");
+      } catch (err) {
+        if (err instanceof NativeHttpError) badOriginStatus = err.status;
+      }
+      expect(badOriginStatus).toBe(403);
+
+      // 3. Native settings CRUD & optimistic-concurrency conflict (409)
+      const initial = await client.getSettings();
+      const updated = await client.putSettings(initial.version, {
+        systems: [
+          {
+            id: "vscode-test",
+            label: "VS Code Test System",
+            endpoint: { host: "127.0.0.1", port: 23, security: "plaintext" },
+          },
+        ],
+        sessions: [],
+      });
+      expect(updated.version).not.toBe(initial.version);
+      const reloaded = await client.getSettings();
+      expect(reloaded.version).toBe(updated.version);
+      expect(reloaded.configuration.systems.length).toBe(1);
+
+      let conflictStatus = 0;
+      try {
+        await client.putSettings(initial.version, reloaded.configuration);
+      } catch (err) {
+        if (err instanceof NativeHttpError) conflictStatus = err.status;
+      }
+      expect(conflictStatus).toBe(409);
+
+      // 3b. Real local synthetic TN5250 host connect -> snapshot -> disconnect -> 404
+      const mockTn5250: Server = createServer((socket) => {
+        const IAC = 0xff, DO = 0xfd, WILL = 0xfb, SB = 0xfa, SE = 0xf0;
+        const OPT_BIN = 0x00, OPT_TTYPE = 0x18, OPT_EOR = 0x19;
+        let stage = 0;
+        socket.write(Buffer.from([IAC, DO, OPT_TTYPE]));
+        socket.on("data", () => {
+          if (stage === 0) {
+            stage = 1;
+            socket.write(Buffer.from([IAC, SB, OPT_TTYPE, 0x01, IAC, SE]));
+          } else if (stage === 1) {
+            stage = 2;
+            socket.write(Buffer.from([IAC, DO, OPT_EOR, IAC, WILL, OPT_EOR, IAC, DO, OPT_BIN, IAC, WILL, OPT_BIN]));
+          } else if (stage === 2) {
+            stage = 3;
+            // GDS opcode=2 (Put/Get): ESC Clear Unit, ESC WTD (CC2=0x08), SBA(1,1) "OK" (EBCDIC 0xd6,0xd2)
+            const wtd = Buffer.from([
+              0x00, 0x15, 0x12, 0xa0, 0x00, 0x00, 0x04, 0x00, 0x00, 0x02,
+              0x04, 0x40,
+              0x04, 0x11, 0x00, 0x08,
+              0x11, 0x01, 0x01,
+              0xd6, 0xd2,
+              IAC, 0xef,
+            ]);
+            // GDS opcode=2: ESC Read MDT Fields (0x52)
+            const readMdt = Buffer.from([
+              0x00, 0x0e, 0x12, 0xa0, 0x00, 0x00, 0x04, 0x00, 0x00, 0x02,
+              0x04, 0x52, 0x00, 0x00,
+              IAC, 0xef,
+            ]);
+            socket.write(Buffer.concat([wtd, readMdt]));
+          }
+        });
+      });
+      await new Promise<void>((resolveListen) => mockTn5250.listen(0, "127.0.0.1", resolveListen));
+      const mockPort = (mockTn5250.address() as AddressInfo).port;
+      try {
+        const started = await client.connectLocalTerminal({
+          host: "127.0.0.1",
+          port: mockPort,
+          ccsid: 37,
+          size: "normal",
+          profile: "standard",
+        });
+        expect(typeof started.handle).toBe("string");
+        expect(started.handle.length).toBeGreaterThan(0);
+
+        let snap: Record<string, unknown> = {};
+        let firstTwo = "";
+        const deadline = Date.now() + 3_000;
+        while (Date.now() < deadline) {
+          snap = await client.getLocalTerminal(started.handle);
+          const view = snap.view as { cells?: [string, ...unknown[]][] } | undefined;
+          if (snap.state === "open" && view?.cells && view.cells.length >= 2) {
+            firstTwo = `${view.cells[0]?.[0] ?? ""}${view.cells[1]?.[0] ?? ""}`;
+            if (firstTwo === "OK") break;
+          }
+          await new Promise((r) => setTimeout(r, 50));
+        }
+        expect(snap.state).toBe("open");
+        expect(firstTwo).toBe("OK");
+
+        await client.disconnectLocalTerminal(started.handle);
+        let goneStatus = 0;
+        try {
+          await client.getLocalTerminal(started.handle);
+        } catch (err) {
+          if (err instanceof NativeHttpError) goneStatus = err.status;
+        }
+        expect(goneStatus).toBe(404);
+      } finally {
+        mockTn5250.close();
+      }
+
+      // 4. Custom Editor provider hosts real loopback server in strict-CSP Webview
+      const map = new Map<string, string>();
+      const crypto = await ExtensionSecretCrypto.fromSecretStorage({
+        async get(k) { return map.get(k); },
+        async store(k, v) { map.set(k, v); },
+      });
+      const svc = createRefCountedService(
+        async () => ({ port: second.port }),
+        async () => { await win2.release(); }
+      );
+      const provider = new Rs5250EditorProvider({
+        secretCrypto: crypto,
+        acquireService: svc.acquire,
+        releaseService: svc.release,
+        log: () => {},
+      });
+      let disposePanel: (() => void) | undefined;
+      const panel = {
+        title: "",
+        webview: { options: {}, html: "" },
+        onDidDispose(cb: () => void) { disposePanel = cb; },
+      };
+      await provider.resolveCustomTextEditor(
+        {
+          uri: { fsPath: join(scratch, "demo.rs5250emu") },
+          getText: () =>
+            serializeDocument({
+              version: 1,
+              kind: "display",
+              label: "Demo 5250",
+              host: "127.0.0.1",
+              port: 23,
+              security: "plaintext",
+              protocol: "tn5250",
+            }),
+        },
+        panel
+      );
+      expect(panel.webview.html).toContain(`http://127.0.0.1:${first.port}/`);
+
+      // Disposing panel releases window 2; server MUST remain alive while window 1 still holds a ref.
+      disposePanel?.();
+      await new Promise((r) => setTimeout(r, 150));
+      expect((await client.healthz()).status).toBe("ok");
+
+      // Releasing window 1 shuts down ts5250-server cleanly (exit 0).
+      win1.heartbeat();
+      const stopped = await win1.release();
+      expect(stopped.stopped).toBe(true);
+      expect(stopped.exitCode).toBe(0);
+    } finally {
+      await win2.release().catch(() => {});
+      await win1.release().catch(() => {});
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  });
+});

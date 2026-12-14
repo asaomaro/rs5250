@@ -1,15 +1,15 @@
 # rs5250の利用経路別受入進捗
 
-基準版 rs5250-acceptance-v1、集計日 2026-12-14、製品証拠の基準commit `b0187fe47cff120118afc681ca1c62114ac84005`。
+基準版 rs5250-acceptance-v1、集計日 2026-12-14、製品証拠の基準commit `8f94ee4d6d83cc246087cee53b86b9c0c8b716e3`。
 
-**受入達成度 92.8％**（受入重み 2729/210／14）。
-補助の完全受入率 64.3％（全経路受入済み 9／14分類）。
+**受入達成度 96.9％**（受入重み 407/30／14）。
+補助の完全受入率 78.6％（全経路受入済み 11／14分類）。
 
 固定された受入範囲の達成度を示す。工数、納期、タスク・work・テスト・commit件数は計算に使用しない。
 旧概算60％、旧親チェック8／14とは基準が異なり比較不能。初版の再算定による数字の差は開発増分へ加算しない。
 
-同一基準の前回差 1/20／14（+0.4ポイント）。
-新たな受入経路 T11.spool-live-linux、T11.spool-live-windows。
+同一基準の前回差 4/7／14（+4.1ポイント）。
+新たな受入経路 T13.vscode、T8.native-contracts。
 受入の取り消し なし。
 
 前回の公表JSONを保存して比較する。初版の比較元は同じ初回スナップショットであり、差は0となる。
@@ -23,12 +23,12 @@
 | T5 | OS別の端末操作・印刷・保存とGUI寿命を検証する | 14/15 | 残あり |
 | T6 | 全プロセスの反復計測と長時間運転を行い、採用済みTauriの実運用条件を記録する | 1 | 済 |
 | T7 | 新規設定・秘密・永続状態の保存と失敗原子性を設計・実装・検証する | 1 | 済 |
-| T8 | wireとTS公開APIの互換範囲を整理し、合成fixtureと契約を言語から独立させる | 1/2 | 残あり |
+| T8 | wireとTS公開APIの互換範囲を整理し、合成fixtureと契約を言語から独立させる | 1 | 済 |
 | T9 | base・EBCDIC・SCSのRust移植を領域別に追加設計し、互換検証する | 1 | 済 |
 | T10 | ACS原典と実機測定に基づきTN5250全領域を追加設計・実装・検証する | 5/6 | 残あり |
 | T11 | hostserverの各サービスを追加設計し、Rustで契約・認可・実機互換を検証する | 1 | 済 |
 | T12 | TN3270・VTをそれぞれ追加設計し、Rustで既存契約を検証する | 1 | 済 |
-| T13 | GUI非依存のRustサーバーと全提供形態をnative APIで接続し、認可・秘密・MCP等を検証する | 13/14 | 残あり |
+| T13 | GUI非依存のRustサーバーと全提供形態をnative APIで接続し、認可・秘密・MCP等を検証する | 1 | 済 |
 | T14 | OS/CPU別配布・ランタイム・新規インストール・新製品データ保全を検証し、配布の受け入れ結果を記録する | 4/5 | 残あり |
 
 ## 経路と証拠
@@ -285,9 +285,12 @@
   - implementation — [contracts](../../contracts)
   - integration — [.aidev/works/20261114-native-api-contracts/test-result.md](../../.aidev/works/20261114-native-api-contracts/test-result.md)
   - review — [.aidev/works/20261114-native-api-contracts/review.md](../../.aidev/works/20261114-native-api-contracts/review.md)
-- `T8.native-contracts` [未実装] 全提供形態のnative公開契約を利用側から検証する（HTTP / WS / MCP / CLI / VS Code / HLLAPI、重み 1/2）
+- `T8.native-contracts` [受入済み] 全提供形態のnative公開契約を利用側から検証する（HTTP / WS / MCP / CLI / VS Code / HLLAPI、重み 1/2）
   - 受入条件 — 対象提供形態の新契約と利用側の実装、認可・入力境界の結合を検証する。
-  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+  - 判定 — HTTP/WebView（旧WS置換のnative HTTP/ETag契約含む）・MCP stdio/HTTP・CLI/TUI・HLLAPI・VS Code拡張の全提供形態について、新契約と利用側実装および認可・Origin・楽観的競合・入力境界の結合検証と独立最終レビューAPPROVEDが揃った。
+  - implementation — [crates/server/src/application/mod.rs](../../crates/server/src/application/mod.rs)、[crates/hllapi/src/lib.rs](../../crates/hllapi/src/lib.rs)、[vscode-extension/src/nativeClient.ts](../../vscode-extension/src/nativeClient.ts)
+  - integration — [.aidev/works/20261214-native-vscode-extension/test-result.md](../../.aidev/works/20261214-native-vscode-extension/test-result.md)、[.aidev/works/20261212-native-mcp-http/task-results.md](../../.aidev/works/20261212-native-mcp-http/task-results.md)、[.aidev/works/20261212-native-hllapi/test-result.md](../../.aidev/works/20261212-native-hllapi/test-result.md)
+  - review — [.aidev/works/20261214-native-vscode-extension/review.md](../../.aidev/works/20261214-native-vscode-extension/review.md)
 
 ### T9 base・EBCDIC・SCSのRust移植を領域別に追加設計し、互換検証する
 
@@ -829,9 +832,12 @@ TN5250を表示・拡張・診断・プリンター・関連失敗・実機の6�
   - implementation — [crates/server/src/application/mcp/mod.rs](../../crates/server/src/application/mcp/mod.rs)、[crates/server/src/application/mcp/protocol.rs](../../crates/server/src/application/mcp/protocol.rs)、[crates/server/src/application/mod.rs](../../crates/server/src/application/mod.rs)、[crates/server/src/application/settings.rs](../../crates/server/src/application/settings.rs)、[crates/server/src/application/terminals.rs](../../crates/server/src/application/terminals.rs)
   - integration — [crates/server/tests/mcp_http.rs](../../crates/server/tests/mcp_http.rs)、[.aidev/works/20261212-native-mcp-http/task-results.md](../../.aidev/works/20261212-native-mcp-http/task-results.md)
   - review — [.aidev/works/20261212-native-mcp-http/review.md](../../.aidev/works/20261212-native-mcp-http/review.md)
-- `T13.vscode` [範囲不明] VS Codeからnative端末・ホスト操作する（VS Code / 方式未確定、重み 1/14）
+- `T13.vscode` [受入済み] VS Codeからnative端末・ホスト操作する（VS Code / 方式未確定、重み 1/14）
   - 受入条件 — 製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。
-  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+  - 判定 — vscode-extension/にnative Rust ts5250-server直接起動（Node無しPATH・0700 stateDir）・既存ビルド済みVue ui/distの厳格CSP Webviewホスト・AES-256-GCM秘密保護・.rs5250* v1スキーマ・ServiceManager複数ウィンドウ調停を実装し、実ts5250-server＋合成TN5250対向での接続/取得/切断・Origin 403・設定409競合・exit 0終了の8/8試験（59 expect）合格と独立最終レビューAPPROVEDを確認（VS Code GUI本体上での.vsix導入は未確認範囲として明記）。
+  - implementation — [vscode-extension/src/extension.ts](../../vscode-extension/src/extension.ts)、[vscode-extension/src/serviceManager.ts](../../vscode-extension/src/serviceManager.ts)、[vscode-extension/src/nativeClient.ts](../../vscode-extension/src/nativeClient.ts)、[vscode-extension/src/rs5250EditorProvider.ts](../../vscode-extension/src/rs5250EditorProvider.ts)
+  - integration — [vscode-extension/test/native-integration.test.ts](../../vscode-extension/test/native-integration.test.ts)、[.aidev/works/20261214-native-vscode-extension/test-result.md](../../.aidev/works/20261214-native-vscode-extension/test-result.md)
+  - review — [.aidev/works/20261214-native-vscode-extension/review.md](../../.aidev/works/20261214-native-vscode-extension/review.md)
 - `T13.hllapi` [受入済み] HLLAPI利用側から端末取得・入力・終了する（Windows native、重み 1/14）
   - 受入条件 — 製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。
   - 判定 — 外部依存ゼロの純 Rust C ABI 共有ライブラリ crates/hllapi（ts5250hllapi.dll / libts5250hllapi.so、hllapi/HLLAPI/WinHLLAPI/hllc）とサーバー側 POST /api/hllapi（認証・所有境界、PublicScreen 秘匿マスク、11 中核機能 1/2/3/4/5/7/8/10/21/22/40、保護セル rc=5 と @R 解除、未対応機能 rc=10）を実装。Linux・Windows MSVC ビルド＆ユニット／結合テスト、Windows 11 Node 非依存 PATH 上の実 ts5250hllapi.dll（ctypes.WinDLL）利用側 E2E、全体 aidev smoke 19/19、独立最終レビューを通過。実 IBM i ホスト対向・32-bit x86・拡張機能網羅は対象外。
@@ -885,6 +891,6 @@ Linux/Windowsの新規導入・更新保全と、macOSの範囲確定を5独立�
 
 ## 残り経路
 
-T5.macos-scope、T8.native-contracts、T10.live-host-linux、T10.live-host-windows、T13.vscode、T14.macos
+T5.macos-scope、T10.live-host-linux、T10.live-host-windows、T14.macos
 
 [更新規約](policy.md) / [JSON台帳](progress.json) / [固定重みの基準](progress-basis-v1.json)

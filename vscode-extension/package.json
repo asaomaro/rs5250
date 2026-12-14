@@ -1,0 +1,61 @@
+{
+  "name": "rs5250-vscode",
+  "displayName": "rs5250",
+  "description": "IBM i (AS/400) native Rust 5250/3270/VT terminal, printer, spool, SQL, and IFS client for VS Code",
+  "version": "0.1.0",
+  "publisher": "asaomaro",
+  "license": "Apache-2.0",
+  "private": true,
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onCustomEditor:rs5250.editor"
+  ],
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "rs5250.editor",
+        "displayName": "rs5250",
+        "selector": [
+          { "filenamePattern": "*.rs5250emu" },
+          { "filenamePattern": "*.rs5250prt" },
+          { "filenamePattern": "*.rs5250spl" },
+          { "filenamePattern": "*.rs5250sql" },
+          { "filenamePattern": "*.rs5250ifs" }
+        ],
+        "priority": "default"
+      }
+    ],
+    "languages": [
+      {
+        "id": "rs5250",
+        "extensions": [
+          ".rs5250emu",
+          ".rs5250prt",
+          ".rs5250spl",
+          ".rs5250sql",
+          ".rs5250ifs"
+        ]
+      }
+    ],
+    "configuration": {
+      "title": "rs5250",
+      "properties": {
+        "rs5250.serverBinaryPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Optional override path to the native ts5250-server executable. Leave empty to use the bundled native binary."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "test": "bun test"
+  }
+}

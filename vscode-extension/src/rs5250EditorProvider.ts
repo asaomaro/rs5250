@@ -1,0 +1,98 @@
+/**
+ * Custom Editor provider binding `.rs5250*` documents to the native Rust
+ * `ts5250-server` and existing Vue UI (`ui/dist`) inside a VS Code Webview.
+ */
+
+import { parseDocument, serializeDocument, type Rs5250Document } from "./schema.js";
+import type { ExtensionSecretCrypto } from "./secretCrypto.js";
+import { buildWebviewHtml } from "./webviewHtml.js";
+
+export interface EditorProviderDeps {
+  secretCrypto: ExtensionSecretCrypto;
+  acquireService: () => Promise<{ port: number }>;
+  releaseService: () => Promise<void>;
+  log: (message: string) => void;
+}
+
+export interface TextDocumentLike {
+  uri: { fsPath: string };
+  getText(): string;
+}
+
+export interface WebviewPanelLike {
+  title: string;
+  webview: {
+    options: { enableScripts?: boolean };
+    html: string;
+  };
+  onDidDispose(listener: () => void): void;
+}
+
+/** Pure reference-counted wrapper ensuring failed acquire never leaks count and unmatched release is ignored. */
+export function createRefCountedService(
+  acquireRaw: () => Promise<{ port: number }>,
+  releaseRaw: () => Promise<void>
+): {
+  acquire: () => Promise<{ port: number }>;
+  release: () => Promise<void>;
+  count: () => number;
+} {
+  let localCount = 0;
+  return {
+    async acquire() {
+      localCount += 1;
+      try {
+        return await acquireRaw();
+      } catch (err) {
+        localCount -= 1;
+        throw err;
+      }
+    },
+    async release() {
+      if (localCount === 0) return;
+      localCount -= 1;
+      if (localCount === 0) {
+        await releaseRaw();
+      }
+    },
+    count: () => localCount,
+  };
+}
+
+export class Rs5250EditorProvider {
+  static readonly viewType = "rs5250.editor";
+
+  constructor(private readonly deps: EditorProviderDeps) {}
+
+  /** Open a `.rs5250*` document in a strict-CSP Webview backed by `ts5250-server` + `ui/dist`. */
+  async resolveCustomTextEditor(
+    document: TextDocumentLike,
+    webviewPanel: WebviewPanelLike
+  ): Promise<Rs5250Document> {
+    const parsed = parseDocument(document.getText());
+    const { port } = await this.deps.acquireService();
+
+    let released = false;
+    webviewPanel.onDidDispose(() => {
+      if (released) return;
+      released = true;
+      void this.deps.releaseService();
+    });
+
+    webviewPanel.webview.options = { enableScripts: true };
+    webviewPanel.title = parsed.label;
+    webviewPanel.webview.html = buildWebviewHtml({
+      port,
+      title: parsed.label,
+      initialPath: "/",
+    });
+    this.deps.log(`Opened rs5250 panel (${parsed.kind}) on loopback port ${port}`);
+    return parsed;
+  }
+
+  /** Encrypt a plaintext password and return an updated serialized native document. */
+  updateEncryptedPassword(doc: Rs5250Document, plaintextPassword: string): string {
+    const encryptedPassword = this.deps.secretCrypto.encrypt(plaintextPassword);
+    return serializeDocument({ ...doc, encryptedPassword });
+  }
+}
