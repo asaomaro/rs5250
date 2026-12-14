@@ -370,3 +370,44 @@ async fn invalid_local_size_preserves_the_session_and_correlation_exhaustion_ret
         host.await.unwrap();
     }
 }
+
+#[tokio::test]
+async fn open_feedback_accepts_trailing_s38iofb_and_rejects_unknown_trailing_object() {
+    for (trailing_cp, expect_ok) in [(0xd402u16, true), (0xd405u16, false)] {
+        let (mut client, mut socket) = connected(WireLimits::default()).await;
+        let host = tokio::spawn(async move {
+            open_request(&mut socket, 1, 2).await;
+            let fb = feedback();
+            let iofb = [0u8; 59];
+            let body_len = (4 + fb.len()) + (4 + iofb.len());
+            let mut frame = Vec::with_capacity(6 + body_len);
+            frame.extend_from_slice(&((6 + body_len) as u16).to_be_bytes());
+            frame.extend_from_slice(&[0xd0, 3, 0, 1]);
+            frame.extend_from_slice(&((4 + fb.len()) as u16).to_be_bytes());
+            frame.extend_from_slice(&0xd404u16.to_be_bytes());
+            frame.extend_from_slice(&fb);
+            frame.extend_from_slice(&((4 + iofb.len()) as u16).to_be_bytes());
+            frame.extend_from_slice(&trailing_cp.to_be_bytes());
+            frame.extend_from_slice(&iofb);
+            socket.write_all(&frame).await.unwrap();
+            if expect_ok {
+                close_request(&mut socket, 2, 1).await;
+                close_ack(&mut socket, 2).await;
+            }
+            closed(&mut socket).await;
+        });
+        let target = target();
+        let layout = layout();
+        let res = client.open_member(&target, &layout, options()).await;
+        if expect_ok {
+            let file = res.unwrap();
+            assert_eq!(file.metadata().record_bytes(), 9);
+            file.close().await.unwrap();
+            client.close().await.unwrap();
+        } else {
+            let _ = res.unwrap_err();
+            assert!(!client.is_open());
+        }
+        host.await.unwrap();
+    }
+}

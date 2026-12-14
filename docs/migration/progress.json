@@ -5,9 +5,9 @@
     "reason": "利用経路の独立受入へ再算定。旧概算60％や親チェック8/14との実開発差を算出しない。"
   },
   "as_of": "2026-12-14",
-  "source_revision": "2c73e7786e6ee5829d7a8e28d32c687d6fd567d7",
+  "source_revision": "2172108c407bee287bbc113e5eba50d8e9b60901",
   "basis": "docs/migration/progress-basis-v1.json",
-  "previous": "docs/migration/snapshots/before-20261214-ifs-live.json",
+  "previous": "docs/migration/snapshots/before-20261214-ddm-live.json",
   "legacy": {
     "parent_complete": 8,
     "parent_count": 14,
@@ -1925,10 +1925,22 @@
           "environment": "linux x86_64",
           "acceptance": "明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。",
           "weight": "1/40",
-          "status": "remaining",
-          "remaining_kind": "unverified",
-          "note": "一部の実機読み取り・不在応答やSQL/LOBは確認済み。タイトルの全操作、正のエントリー、transactionや変更結果の実機受入は未完。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Linux x86_64でhostserver_ddm_live_probeとscripts/hostserver-ddm-live.pyを用い、利用者許可のもとPUB400実機（平文条件）の本人ライブラリー上の一時PF TS5250DMで作成・DDM認証・メンバーopen（S38OPNFB後続S38IOFB実機仕様修正含む）・単一/一括レコード書込・メンバー/DDM close・PF削除・不在確認の全12工程を連続2ラウンド検証し、独立最終レビューAPPROVED。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/client/ddm/member.rs",
+              "crates/hostserver/examples/hostserver_ddm_live_probe.rs",
+              "scripts/hostserver-ddm-live.py"
+            ],
+            "integration": [
+              ".aidev/works/20261214-native-ddm-live/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261214-native-ddm-live/review.md"
+            ]
+          }
         },
         {
           "id": "T11.ddm-live-windows",
@@ -1937,10 +1949,22 @@
           "environment": "windows x86_64",
           "acceptance": "明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。",
           "weight": "1/40",
-          "status": "remaining",
-          "remaining_kind": "unverified",
-          "note": "一部の実機読み取り・不在応答やSQL/LOBは確認済み。タイトルの全操作、正のエントリー、transactionや変更結果の実機受入は未完。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows 11 x86_64でhostserver_ddm_live_probe.exeとC:\\Windows\\py.exe -3 -I scripts\\hostserver-ddm-live.pyを用い、利用者許可のもとPUB400実機（平文条件）の本人ライブラリー上の一時PF TS5250DMで作成・DDM認証・メンバーopen（S38OPNFB後続S38IOFB実機仕様修正含む）・単一/一括レコード書込・メンバー/DDM close・PF削除・不在確認の全12工程を連続2ラウンド検証し、独立最終レビューAPPROVED。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/client/ddm/member.rs",
+              "crates/hostserver/examples/hostserver_ddm_live_probe.rs",
+              "scripts/hostserver-ddm-live.py"
+            ],
+            "integration": [
+              ".aidev/works/20261214-native-ddm-live/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261214-native-ddm-live/review.md"
+            ]
+          }
         },
         {
           "id": "T11.sql-workflow-api-linux",

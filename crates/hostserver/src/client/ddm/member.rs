@@ -298,14 +298,32 @@ fn open_reply(
             return Err(invalid(Error::new(E::UnexpectedReply)));
         }
     }
-    let object = single_object(terminal, limits).map_err(invalid)?;
+    let mut objects = DdmObjects::parse(
+        terminal.body.expose(),
+        usize::from(limits.max_parameters()),
+    )
+    .map_err(invalid)?;
+    let object = objects
+        .next()
+        .ok_or_else(|| invalid(Error::new(E::MissingParameter)))?;
     // ACS OPEN selects feedback by code point across both registered DSS reply kinds (DDM F3).
+    // Live IBM i QRWTSRVR appends S38IOFB (0xd402) after S38OPNFB (0xd404) in the same Object frame.
     match (terminal.kind, object.code_point()) {
         (DssKind::Reply | DssKind::Object, packets::OPEN_FEEDBACK) => {
+            if let Some(trailing) = objects.next() {
+                if trailing.code_point() != crate::ddm::wire::write::WRITE_FEEDBACK
+                    || objects.next().is_some()
+                {
+                    return Err(invalid(Error::new(E::UnexpectedReply)));
+                }
+            }
             packets::open_feedback(object.expose_data(), selection, layout, options, limits)
                 .map_err(invalid)
         }
         (DssKind::Reply, packets::MESSAGE) => {
+            if objects.next().is_some() {
+                return Err(invalid(Error::new(E::UnexpectedReply)));
+            }
             let status = packets::message(object.expose_data(), codec, limits).map_err(invalid)?;
             if status.severity >= 8 {
                 Err(DdmMemberFailure::refused(operation, status))
