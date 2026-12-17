@@ -18,7 +18,7 @@
   - 検証: `gh run list` / `gh run watch` で `macos-latest` 実実行 `conclusion == success` を確認し、実行 ID と結果を `task-results.md` へ記録
   AC: AC2, AC3
 
-- [ ] T3: 実 CI 結果に基づき進捗台帳を更新し、整合検査と Linux `aidev smoke` 非退行を確認
+- [x] T3: 実 CI 結果に基づき進捗台帳を更新し、整合検査と Linux `aidev smoke` 非退行を確認
   - 対象: `docs/migration/{progress.json,progress.md,snapshots/before-20261217-macos-ci.json}`
   - 壊れ得る操作: 進捗台帳の整合・Linux 既存 smoke
   - 検証: `python3 scripts/migration-progress.py --write && python3 scripts/migration-progress.py --check && python3 -I scripts/tests/test_migration_progress.py`、`env -u WAYLAND_DISPLAY DISPLAY=:98 GDK_BACKEND=x11 aidev smoke`

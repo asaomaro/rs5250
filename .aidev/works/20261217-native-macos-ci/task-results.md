@@ -25,3 +25,14 @@
   - `python3 scripts/macos-ci-smoke.py`: `{"platform": "darwin", "no_node_path": true, "package_v1_v2": true, "fresh_install": true, "vue_dist_served": true, "synthetic_5250_connect_input_close": true, "upgrade_preserves_state": true, "tampered_archive_rejected": true, "uninstall_preserves_state": true}`
 - 対象外 / 未検証の境界:
   - 実 macOS GUI WebView 操作、OS IME、OS 印刷、Apple 公証 / `.dmg`、`x86_64`、IBM i 実機接続は対象外（`T5.macos-scope` は引き続き `remaining`）。
+
+## T3: 進捗台帳更新・整合検査・Linux `aidev smoke` 非退行確認
+- スナップショット保存: `docs/migration/snapshots/before-20261217-macos-ci.json`
+- 台帳更新:
+  - `T14.macos`: `accepted`（`remaining_kind: null`、Run `50171263579` と独立最終レビュー `review.md` を証跡として紐付け）
+  - `T5.macos-scope`: `remaining` 維持（`remaining_kind: "unverified"`、CI 実測と GUI/IME/印刷の未検証境界を明記）
+- 検証結果:
+  - `python3 scripts/migration-progress.py --write` — PASS（`docs/migration/progress.md` 更新）
+  - `python3 scripts/migration-progress.py --check` — `OK 98.3% / full 85.7%`（96.9% / full 78.6% → 98.3% / full 85.7%、T14 完了）
+  - `python3 -I scripts/tests/test_migration_progress.py` — 12/12 PASS
+  - `env -u WAYLAND_DISPLAY DISPLAY=:98 GDK_BACKEND=x11 aidev smoke` — 19/19 PASS（exit 0）

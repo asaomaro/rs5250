@@ -1,0 +1,3250 @@
+{
+  "schema_version": 1,
+  "baseline": {
+    "version": "rs5250-acceptance-v1",
+    "reason": "利用経路の独立受入へ再算定。旧概算60％や親チェック8/14との実開発差を算出しない。"
+  },
+  "as_of": "2026-12-17",
+  "source_revision": "64db35976f02afde32e0bcc526caf000abd0dfdd",
+  "basis": "docs/migration/progress-basis-v1.json",
+  "previous": "docs/migration/snapshots/before-20261214-vscode-extension.json",
+  "legacy": {
+    "parent_complete": 8,
+    "parent_count": 14,
+    "estimated_percent": 60,
+    "comparability": "比較不能。旧値はタスクチェック数と工数的な概算。新値は受入範囲。"
+  },
+  "categories": [
+    {
+      "id": "T1",
+      "title": "Cargo workspace・toolchainと移行対象一覧を整備する",
+      "weight": "1/1",
+      "allocation": "既存の独立受入2単位へ均等配分。",
+      "source": ".aidev/works/20261114-rust-webview-migration/tasks.md",
+      "routes": [
+        {
+          "id": "T1.workspace",
+          "origin": "T1.workspace",
+          "title": "開発者がNodeなしで製品workspaceをビルドする",
+          "environment": "Linux / Windows",
+          "acceptance": "Rustの通常ビルドから旧Node試作を除外し、現行の製品とサンプルを起動できる。",
+          "weight": "1/2",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "Cargo.toml"
+            ],
+            "integration": [
+              ".aidev/works/20261115-native-fresh-install/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261115-native-fresh-install/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T1.inventory",
+          "origin": "T1.inventory",
+          "title": "開発者が移行対象と公開境界を特定する",
+          "environment": "資料・独立契約",
+          "acceptance": "機能一覧と言語非依存の契約索引を参照し、移行対象と後続の所有元を判別できる。",
+          "weight": "1/2",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "一覧と独立契約の整理を対象とする。HTTP/MCP等の製品実装はT13で別途受け入れる。",
+          "evidence": {
+            "implementation": [
+              "docs/reference/migration-inventory.json"
+            ],
+            "integration": [
+              ".aidev/works/20261114-native-api-contracts/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261114-native-api-contracts/review.md"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "T2",
+      "title": "GUI非依存のsidecar所有ライブラリと寿命bootstrapを実装・単体検証する",
+      "weight": "1/1",
+      "allocation": "現行の起動所有をOS別、正常終了と異常回収の2操作へ均等配分。Node試作の履歴件数は使わない。",
+      "source": ".aidev/works/20261114-rust-webview-migration/tasks.md",
+      "routes": [
+        {
+          "id": "T2.owned-start-stop-linux",
+          "origin": "T2.owned-start-stop-linux",
+          "title": "利用者が起動・画面閉鎖して所有listenerを終了する",
+          "environment": "linux x86_64",
+          "acceptance": "NodeなしでRust単独HTTP/Tauriを起動し、ウィンドウ閉鎖で所有サーバーを回収する。",
+          "weight": "1/4",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/desktop/src/main.rs"
+            ],
+            "integration": [
+              ".aidev/works/20261115-native-fresh-install/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261115-native-fresh-install/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T2.owned-start-stop-windows",
+          "origin": "T2.owned-start-stop-windows",
+          "title": "利用者が起動・画面閉鎖して所有listenerを終了する",
+          "environment": "windows x86_64",
+          "acceptance": "NodeなしでRust単独HTTP/Tauriを起動し、ウィンドウ閉鎖で所有サーバーを回収する。",
+          "weight": "1/4",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/desktop/src/main.rs"
+            ],
+            "integration": [
+              ".aidev/works/20261115-native-fresh-install/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261115-native-fresh-install/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T2.owned-failure-linux",
+          "origin": "T2.owned-failure-linux",
+          "title": "利用者が起動失敗から終了し資源を回収する",
+          "environment": "linux x86_64",
+          "acceptance": "資産不足、サーバー早期終了・異常終了で固定エラーを表示し、所有したプロセス・listenerを解放する。",
+          "weight": "1/4",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "scripts/native-smoke.py"
+            ],
+            "integration": [
+              ".aidev/works/20261115-native-fresh-install/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261115-native-fresh-install/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T2.owned-failure-windows",
+          "origin": "T2.owned-failure-windows",
+          "title": "利用者が起動失敗から終了し資源を回収する",
+          "environment": "windows x86_64",
+          "acceptance": "資産不足、サーバー早期終了・異常終了で固定エラーを表示し、所有したプロセス・listenerを解放する。",
+          "weight": "1/4",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "scripts/native-smoke.py"
+            ],
+            "integration": [
+              ".aidev/works/20261115-native-fresh-install/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261115-native-fresh-install/review.md"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "比較CLIと実起動smoke・プロセス異常系試験を実装する",
+      "weight": "1/1",
+      "allocation": "診断・回帰の独立利用を2経路へ均等配分。通常のCLI端末はT13。",
+      "source": ".aidev/works/20261114-rust-webview-migration/tasks.md",
+      "routes": [
+        {
+          "id": "T3.startup-probe",
+          "origin": "T3.startup-probe",
+          "title": "開発者が起動smokeで正常・異常終了を検査する",
+          "environment": "Linux / Windows",
+          "acceptance": "検証用コマンドを実行し、Nodeなしで各起動シナリオの結果と終了を得る。",
+          "weight": "1/2",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "scripts/native-smoke.py"
+            ],
+            "integration": [
+              ".aidev/works/20261115-native-fresh-install/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261115-native-fresh-install/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T3.session-replay",
+          "origin": "T3.session-replay",
+          "title": "開発者がセッション診断を採取・合成再生する",
+          "environment": "Linux / Windows",
+          "acceptance": "表示とプリンターの有界トレースを記録・再生し、機密境界、入力誤り、EOFと終了を検証する。",
+          "weight": "1/2",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/tn5250/src/session/trace.rs"
+            ],
+            "integration": [
+              ".aidev/works/20261119-native-tn5250-trace/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261119-native-tn5250-trace/review.md"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "T4",
+      "title": "Tauri候補の外枠を追加し、同一originの既存Vueをnative engineで表示する",
+      "weight": "1/1",
+      "allocation": "現行Tauriの入口を必須OSの2経路へ均等配分。実OS入力はT5、インストーラーはT14。",
+      "source": ".aidev/works/20261114-rust-webview-migration/tasks.md",
+      "routes": [
+        {
+          "id": "T4.desktop-linux",
+          "origin": "T4.desktop-linux",
+          "title": "利用者がTauriを起動してローカル画面を操作し閉じる",
+          "environment": "linux x86_64",
+          "acceptance": "Nodeなしの製品をビルド・起動し、同一originの画面と起動エラーを表示し、閉じる。",
+          "weight": "1/2",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/desktop/src/main.rs"
+            ],
+            "integration": [
+              ".aidev/works/20261115-native-fresh-install/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261115-native-fresh-install/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T4.desktop-windows",
+          "origin": "T4.desktop-windows",
+          "title": "利用者がTauriを起動してローカル画面を操作し閉じる",
+          "environment": "windows x86_64",
+          "acceptance": "Nodeなしの製品をビルド・起動し、同一originの画面と起動エラーを表示し、閉じる。",
+          "weight": "1/2",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/desktop/src/main.rs"
+            ],
+            "integration": [
+              ".aidev/works/20261115-native-fresh-install/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261115-native-fresh-install/review.md"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "T5",
+      "title": "OS別の端末操作・印刷・保存とGUI寿命を検証する",
+      "weight": "1/1",
+      "allocation": "必須OSの各7操作と、未確定macOSの1独立受入単位を均等配分。",
+      "source": ".aidev/works/20261114-rust-webview-migration/tasks.md",
+      "routes": [
+        {
+          "id": "T5.keyboard-linux",
+          "origin": "T5.keyboard-linux",
+          "title": "保存端末でキー入力・欄移動・切断する",
+          "environment": "linux x86_64",
+          "acceptance": "5250のTab/Shift+Tab/矢印/Enter/Fキーを実WebViewで入力し、ホスト応答と切断を確認する。",
+          "weight": "1/15",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "ui/src/components/ScreenGrid.vue",
+              "ui/src/components/EmulatorPane.vue",
+              "ui/src/session-controller.ts"
+            ],
+            "integration": [
+              ".aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261119-native-tn5250-webview-capabilities/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T5.keyboard-windows",
+          "origin": "T5.keyboard-windows",
+          "title": "保存端末でキー入力・欄移動・切断する",
+          "environment": "windows x86_64",
+          "acceptance": "5250のTab/Shift+Tab/矢印/Enter/Fキーを実WebViewで入力し、ホスト応答と切断を確認する。",
+          "weight": "1/15",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "ui/src/components/ScreenGrid.vue",
+              "ui/src/components/EmulatorPane.vue",
+              "ui/src/session-controller.ts"
+            ],
+            "integration": [
+              ".aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261119-native-tn5250-webview-capabilities/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T5.extended-linux",
+          "origin": "T5.extended-linux",
+          "title": "拡張欄とポインターを操作して表示に戻る",
+          "environment": "linux x86_64",
+          "acceptance": "固定対向が能力申告を受けて拡張画面を送り、実WebViewの選択・スクロールバー・マウスの入力結果を受け取る。",
+          "weight": "1/15",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "ui/src/components/ScreenGrid.vue",
+              "ui/src/native/screen.ts",
+              "ui/src/session-controller.ts"
+            ],
+            "integration": [
+              ".aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261119-native-tn5250-webview-capabilities/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T5.extended-windows",
+          "origin": "T5.extended-windows",
+          "title": "拡張欄とポインターを操作して表示に戻る",
+          "environment": "windows x86_64",
+          "acceptance": "固定対向が能力申告を受けて拡張画面を送り、実WebViewの選択・スクロールバー・マウスの入力結果を受け取る。",
+          "weight": "1/15",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "ui/src/components/ScreenGrid.vue",
+              "ui/src/native/screen.ts",
+              "ui/src/session-controller.ts"
+            ],
+            "integration": [
+              ".aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261119-native-tn5250-webview-capabilities/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T5.ime-linux",
+          "origin": "T5.ime-linux",
+          "title": "日本語IMEでDBCS欄へ入力し確定・取消する",
+          "environment": "linux x86_64",
+          "acceptance": "実OSの日本語IME、行跨ぎDBCS、選択置換、挿入・上書き、Enter/Escの非誤送信を一連で確認する。",
+          "weight": "1/15",
+          "status": "accepted",
+          "note": "Linux Xvfb :98上の独立dbus-run-session+fcitx5-mozcから未改造ts5250-desktop --web-root ui/dist（Node非依存PATH）へX11/Xtst実打鍵し、行跨ぎDBCS確定・変換取消（Enter/Esc非誤送信）・上書き/挿入/選択置換・CCSID 939 SO/SI電文到達を連続2ラウンド検証し、独立最終レビューAPPROVED。",
+          "evidence": {
+            "implementation": [
+              "ui/src/components/ScreenGrid.vue",
+              "scripts/ime-linux-smoke.py"
+            ],
+            "integration": [
+              ".aidev/works/20261213-native-ime-linux/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261213-native-ime-linux/review.md"
+            ]
+          },
+          "remaining_kind": null
+        },
+        {
+          "id": "T5.ime-windows",
+          "origin": "T5.ime-windows",
+          "title": "日本語IMEでDBCS欄へ入力し確定・取消する",
+          "environment": "windows x86_64",
+          "acceptance": "実OSの日本語IME、行跨ぎDBCS、選択置換、挿入・上書き、Enter/Escの非誤送信を一連で確認する。",
+          "weight": "1/15",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows 11実OS Microsoft日本語IME（HKL 0x4110411, ImmIsIME=1, conv_mode=0x19）＋Win32 SendInput実打鍵で未改造ts5250-desktop.exe --web-root ui/dist（Node非依存PATH）を駆動し、行跨ぎDBCS確定・変換取消（Enter/Esc非誤送信）・上書き/挿入/選択置換・CCSID 939 SO/SI 3欄厳密照合・CTRL_BREAK_EVENT exit 0を連続2ラウンド検証し、独立最終レビューAPPROVED。",
+          "evidence": {
+            "implementation": [
+              "ui/src/components/ScreenGrid.vue",
+              "scripts/ime-windows-smoke.py"
+            ],
+            "integration": [
+              ".aidev/works/20261213-native-ime-windows/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261213-native-ime-windows/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T5.clipboard-linux",
+          "origin": "T5.clipboard-linux",
+          "title": "VTへOSクリップボードから貼り付ける",
+          "environment": "linux x86_64 / X11",
+          "acceptance": "隔離X11の実クリップボードからVTへ貼り付け、ホストのbracketed pasteと終了を確認する。",
+          "weight": "1/15",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "scripts/terminal-webview-smoke.py"
+            ],
+            "integration": [
+              ".aidev/works/20261120-native-multiprotocol-webview/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261120-native-multiprotocol-webview/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T5.clipboard-windows",
+          "origin": "T5.clipboard-windows",
+          "title": "VTへOSクリップボードから貼り付ける",
+          "environment": "windows x86_64",
+          "acceptance": "Windows実クリップボードから貼り付け、本文・予約キー・終了を確認する。",
+          "weight": "1/15",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows 11実WebView2（ts5250-desktop.exe・既存Vue ui/dist VtPane.vue・Node無しPATH）でWin32実OSクリップボード（OpenClipboard/SetClipboardData(CF_UNICODETEXT)、JSへ本文非渡し、finally復元）からCtrl+Shift+VでVTへ貼り付け、bracketed paste（ESC[200~..ESC[201~）・予約キー（ArrowUp/Enter）・タブ閉鎖・CTRL_BREAK_EVENT通常終了とEOFを2ラウンド連続確認・独立最終レビュー承認。実機・IMEは対象外。",
+          "evidence": {
+            "implementation": [
+              "ui/src/components/VtPane.vue",
+              "ui/src/session-controller.ts"
+            ],
+            "integration": [
+              "scripts/native-clipboard-windows.py",
+              ".aidev/works/20261212-native-clipboard-windows/task-results.md",
+              ".aidev/works/20261212-native-clipboard-windows/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-clipboard-windows/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T5.save-dialog-linux",
+          "origin": "T5.save-dialog-linux",
+          "title": "保存ダイアログを確定・取消して入力へ戻る",
+          "environment": "linux x86_64",
+          "acceptance": "実OSの保存先選択、既存データを保つ取消・失敗通知、入力フォーカス復帰まで確認する。",
+          "weight": "1/15",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Linux native ts5250-desktop の実 GTK3 FileChooserDialog（Save）に対し、Node 非依存 PATH・Xvfb :98 上で X11/Xtst 実打鍵により取消（existing.txt 保全＋フォーカス復帰）・確定（saved.txt 生成＋フォーカス復帰）・読取専用失敗（0444 readonly.txt 保全＋固定日本語通知＋フォーカス復帰）・パス非漏洩と独立最終レビューを確認。Windows・macOS・実機・OS IME は未検証。",
+          "evidence": {
+            "implementation": [
+              "crates/desktop/src/policy.rs",
+              "crates/desktop/src/save_dialog.rs",
+              "crates/desktop/src/main.rs"
+            ],
+            "integration": [
+              "scripts/save-dialog-linux-smoke.py",
+              ".aidev/works/20261212-native-save-dialog-linux/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-save-dialog-linux/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T5.save-dialog-windows",
+          "origin": "T5.save-dialog-windows",
+          "title": "保存ダイアログを確定・取消して入力へ戻る",
+          "environment": "windows x86_64",
+          "acceptance": "実OSの保存先選択、既存データを保つ取消・失敗通知、入力フォーカス復帰まで確認する。",
+          "weight": "1/15",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows native ts5250-desktop.exe の実 Win32 GetSaveFileNameW 保存ダイアログ（タイトル「保存先を選択」）に対し、Node 非依存 PATH・Windows 11 実 WebView2 上で 2 ラウンド連続の取消（existing.txt 保全＋フォーカス復帰）・確定（saved.txt 生成＋フォーカス復帰）・書込不可失敗（NTFS (WD,AD) 拒否 E2E と FILE_ATTRIBUTE_READONLY ユニットテストによる既存バイト保全＋固定日本語通知＋フォーカス復帰）・パス／ユーザー名非漏洩・Linux 非退行・独立最終レビューを確認。macOS・印刷ダイアログ・OS IME・実 IBM i ホストは未検証。",
+          "evidence": {
+            "implementation": [
+              "crates/desktop/src/policy.rs",
+              "crates/desktop/src/save_dialog.rs",
+              "crates/desktop/src/main.rs"
+            ],
+            "integration": [
+              "scripts/save-dialog-windows-smoke.py",
+              ".aidev/works/20261212-native-save-dialog-windows/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-save-dialog-windows/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T5.print-linux",
+          "origin": "T5.print-linux",
+          "title": "帳票のOS印刷を取消して入力へ戻る",
+          "environment": "linux x86_64 / WebKitGTK",
+          "acceptance": "実印刷ダイアログを開いて取消し、入力フォーカス復帰とEOJ非送信を確認する。",
+          "weight": "1/15",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "T6はWindows条件待ち。Linuxの独立OS印刷取消はnative-printing.jsonとtaskcheck・reviewで確認。",
+          "evidence": {
+            "implementation": [
+              "ui/src/components/PrinterPane.vue",
+              "ui/src/native/printer-client.ts"
+            ],
+            "integration": [
+              ".aidev/works/20261120-native-printer-application/verification/native-printing.json",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261120-native-printer-application/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T5.print-windows",
+          "origin": "T5.print-windows",
+          "title": "帳票のOS印刷を取消して入力へ戻る",
+          "environment": "windows x86_64 / WebView2",
+          "acceptance": "実印刷ダイアログの取消、フォーカス復帰とEOJ非送信を確認する。",
+          "weight": "1/15",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows 11 native ts5250-desktop.exe（WebView2・Node 非依存 PATH）上で合成 TN5250 プリンターセッションの帳票 HTML プレビューから実印刷プレビュー（edge://print/）を開き、Escape で取消して印刷プレビュー消滅・#printer-print へのフォーカス復帰＋Tab による #printer-written 遷移・EOJ 非送信（host_events.empty()）・後続の明示的出力判定電文到達を 2 ラウンド連続で確認。既存 Vue UI（ui/src/components/PrinterPane.vue:307-311）の同一 contentWindow.print() 経路整合、Linux aidev smoke 19/19、独立最終レビューを通過。実物理プリンター紙出力・macOS・OS IME・実 IBM i ホストは対象外。",
+          "evidence": {
+            "implementation": [
+              "ui/src/components/PrinterPane.vue",
+              "ui/src/native/printer-client.ts"
+            ],
+            "integration": [
+              "scripts/terminal-webview-smoke.py",
+              ".aidev/works/20261212-native-print-windows/test-result.md",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-print-windows/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T5.lifecycle-linux",
+          "origin": "T5.lifecycle-linux",
+          "title": "通常終了・二重起動・クラッシュ後の利用を確認する",
+          "environment": "linux x86_64",
+          "acceptance": "実端末接続中の通常終了、二重起動、サーバー異常、デスクトップクラッシュと新規保存の保全をOS上で一連に確認する。",
+          "weight": "1/15",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Linux WebKitGTK実デスクトップと同一--state-dir上で、実5250接続中のSIGTERM通常終了（待受け閉鎖・TCP EOF）、二重起動のsettings.lock排他と1台目継続、クラッシュ直前新規保存＋SIGKILL後の再起動復元と新規5250 AID、サーバー異常起動（early-exit/missing-assets）を2ラウンド連続確認。Windows・実機は未確認。",
+          "evidence": {
+            "implementation": [
+              "crates/desktop/src/main.rs",
+              "crates/server/src/settings/disk.rs"
+            ],
+            "integration": [
+              ".aidev/works/20261211-native-lifecycle-linux/task-results.md",
+              "scripts/native-lifecycle-linux.py"
+            ],
+            "review": [
+              ".aidev/works/20261211-native-lifecycle-linux/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T5.lifecycle-windows",
+          "origin": "T5.lifecycle-windows",
+          "title": "通常終了・二重起動・クラッシュ後の利用を確認する",
+          "environment": "windows x86_64",
+          "acceptance": "実端末接続中の通常終了、二重起動、サーバー異常、デスクトップクラッシュと新規保存の保全をOS上で一連に確認する。",
+          "weight": "1/15",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows 11 WebView2実デスクトップ（既存Vue ui/dist・Node無しPATH）と同一--state-dir上で、実5250接続中のCTRL_BREAK_EVENT通常終了（待受け閉鎖・TCP閉鎖）、二重起動のsettings.lock排他と1台目継続、クラッシュ直前新規保存＋TerminateProcess後の再起動復元と新規5250 AID、異常起動（early-exit/missing-assets）を2ラウンド連続確認・独立レビュー承認。実機・電源断は対象外。",
+          "evidence": {
+            "implementation": [
+              "crates/desktop/src/main.rs",
+              "crates/server/src/settings/disk.rs"
+            ],
+            "integration": [
+              "scripts/native-lifecycle-windows.py",
+              ".aidev/works/20261212-native-lifecycle-windows/task-results.md",
+              ".aidev/works/20261212-native-lifecycle-windows/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-lifecycle-windows/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T5.macos-scope",
+          "origin": "T5.macos-scope",
+          "title": "macOSの対象条件と利用経路を確定し受け入れる",
+          "environment": "macOS / CPU未確定",
+          "acceptance": "対応するOS/CPUと検証環境を確定し、起動・接続・入力・保存・終了を確認する。",
+          "weight": "1/15",
+          "status": "remaining",
+          "remaining_kind": "unknown_scope",
+          "note": "この条件の実装・結合検証・独立レビューが揃っていない。",
+          "evidence": {}
+        }
+      ]
+    },
+    {
+      "id": "T6",
+      "title": "全プロセスの反復計測と長時間運転を行い、採用済みTauriの実運用条件を記録する",
+      "weight": "1/1",
+      "allocation": "採用済みRust構成の必須OS×待機・操作・長時間の3経路へ均等配分。",
+      "source": ".aidev/works/20261114-rust-webview-migration/tasks.md",
+      "routes": [
+        {
+          "id": "T6.idle-linux",
+          "origin": "T6.idle-linux",
+          "title": "待機・起動の総資源を反復計測する",
+          "environment": "linux x86_64",
+          "acceptance": "現行Rust製品の全関連プロセスを同条件で2回以上測り、条件・運用目標・制約を記録して独立確認する。",
+          "weight": "1/6",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Linux x86_64・Node無しPATH・専用Xvfb上でts5250-desktop＋WebKitWebProcess＋WebKitNetworkProcess（計3プロセス）の起動・5秒待機を3回反復計測（UI到達中央値1,095ms、最大PSS 228,002kB、終了後残存0）し、運用目標と制約を記録・独立確認。Windows・GPU・実機は未確認。",
+          "evidence": {
+            "implementation": [
+              "scripts/native-resource-benchmark-linux.py",
+              "docs/reference/native-resource-operations-linux.md"
+            ],
+            "integration": [
+              ".aidev/works/20261211-native-resource-benchmark-linux/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261211-native-resource-benchmark-linux/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T6.idle-windows",
+          "origin": "T6.idle-windows",
+          "title": "待機・起動の総資源を反復計測する",
+          "environment": "windows x86_64",
+          "acceptance": "現行Rust製品の全関連プロセスを同条件で2回以上測り、条件・運用目標・制約を記録して独立確認する。",
+          "weight": "1/6",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows 11 x86_64・Node無しPATH・既存Vue(ui/dist)でts5250-desktop.exe＋msedgewebview2.exe×6（計7プロセス）の起動・5秒待機を3回反復計測（vue-ui到達中央値1,301ms、最大Private Bytes 317,632kB・親8,752kB、終了後残存0）し、運用目標と制約を記録・独立確認。debug/合成対向条件。",
+          "evidence": {
+            "implementation": [
+              "scripts/native-resource-benchmark-windows.py",
+              "docs/reference/native-resource-operations-windows.md"
+            ],
+            "integration": [
+              ".aidev/works/20261212-native-resource-benchmark-windows/task-results.md",
+              ".aidev/works/20261212-native-resource-benchmark-windows/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-resource-benchmark-windows/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T6.active-linux",
+          "origin": "T6.active-linux",
+          "title": "端末・帳票操作の総資源を反復計測する",
+          "environment": "linux x86_64",
+          "acceptance": "現行Rust製品の全関連プロセスを同条件で2回以上測り、条件・運用目標・制約を記録して独立確認する。",
+          "weight": "1/6",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Linux x86_64・Node無しPATH・専用Xvfb上で5250表示＋5250 SCSプリンター同時操作（AID・プレビュー・ファイル取得・明示EOJ）を2回反復計測（操作中最大PSS 231,527kB、切断/ログアウト後FD回収94→92・全ホストEOF・終了後残存0）し、運用目標と制約を記録・独立確認。Windows・GPU・実機は未確認。",
+          "evidence": {
+            "implementation": [
+              "scripts/native-resource-benchmark-linux.py",
+              "docs/reference/native-resource-operations-linux.md"
+            ],
+            "integration": [
+              ".aidev/works/20261211-native-resource-benchmark-linux/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261211-native-resource-benchmark-linux/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T6.active-windows",
+          "origin": "T6.active-windows",
+          "title": "端末・帳票操作の総資源を反復計測する",
+          "environment": "windows x86_64",
+          "acceptance": "現行Rust製品の全関連プロセスを同条件で2回以上測り、条件・運用目標・制約を記録して独立確認する。",
+          "weight": "1/6",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows 11 x86_64・Node無しPATH・既存Vue(ui/dist)で5250表示＋5250 SCSプリンター同時操作を2回反復計測（操作中最大Private Bytes 307,868kB、切断/ログアウト後親ハンドル回収388→380・全ホストEOF・終了後残存0）し、運用目標と制約を記録・独立確認。debug/合成対向条件。",
+          "evidence": {
+            "implementation": [
+              "scripts/native-resource-benchmark-windows.py",
+              "docs/reference/native-resource-operations-windows.md"
+            ],
+            "integration": [
+              ".aidev/works/20261212-native-resource-benchmark-windows/task-results.md",
+              ".aidev/works/20261212-native-resource-benchmark-windows/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-resource-benchmark-windows/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T6.long-run-linux",
+          "origin": "T6.long-run-linux",
+          "title": "多接続と長時間運転の回収を計測する",
+          "environment": "linux x86_64",
+          "acceptance": "現行Rust製品の全関連プロセスを同条件で2回以上測り、条件・運用目標・制約を記録して独立確認する。",
+          "weight": "1/6",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Linux x86_64・Node無しPATH・専用Xvfb上で4系統（5250・TN3270・VT・5250 SCSプリンター）同時×5サイクル＝各20セッションを2回反復計測（計40セッション、サイクル1→5 FD増0・PSS増0.4MiB未満、5秒静定後最大PSS 234,499kB、全ホストEOF・終了後残存0）し、運用目標と制約を記録・独立確認。Windows・実機数時間運転は未確認。",
+          "evidence": {
+            "implementation": [
+              "scripts/native-resource-benchmark-linux.py",
+              "docs/reference/native-resource-operations-linux.md"
+            ],
+            "integration": [
+              ".aidev/works/20261211-native-resource-benchmark-linux/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261211-native-resource-benchmark-linux/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T6.long-run-windows",
+          "origin": "T6.long-run-windows",
+          "title": "多接続と長時間運転の回収を計測する",
+          "environment": "windows x86_64",
+          "acceptance": "現行Rust製品の全関連プロセスを同条件で2回以上測り、条件・運用目標・制約を記録して独立確認する。",
+          "weight": "1/6",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows 11 x86_64・Node無しPATH・既存Vue(ui/dist)で4系統（5250・TN3270・VT・5250 SCSプリンター）同時×5サイクル＝各20セッションを2回反復計測（計40セッション、サイクル1→5親ハンドル差0/-6、5秒静定後基準差-2/-3・最大Private Bytes 326,152kB、全ホストEOF・終了後残存0）し、運用目標と制約を記録・独立確認。実機数時間運転は未確認。",
+          "evidence": {
+            "implementation": [
+              "scripts/native-resource-benchmark-windows.py",
+              "docs/reference/native-resource-operations-windows.md"
+            ],
+            "integration": [
+              ".aidev/works/20261212-native-resource-benchmark-windows/task-results.md",
+              ".aidev/works/20261212-native-resource-benchmark-windows/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-resource-benchmark-windows/review.md"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "T7",
+      "title": "新規設定・秘密・永続状態の保存と失敗原子性を設計・実装・検証する",
+      "weight": "1/1",
+      "allocation": "新規永続化の独立4契約へ均等配分。操作画面への結線はT13。",
+      "source": ".aidev/works/20261114-rust-webview-migration/tasks.md",
+      "routes": [
+        {
+          "id": "T7.config",
+          "origin": "T7.config",
+          "title": "開発者が設定を保存・再起動し競合を拒否する",
+          "environment": "Linux / Windows / Rust保存API",
+          "acceptance": "新規形式の公開保存APIで対象操作を実行し、再読込・権限・機密・失敗原子性を確認する。",
+          "weight": "1/4",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/settings"
+            ],
+            "integration": [
+              ".aidev/works/20261118-native-settings-state/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261118-native-settings-state/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T7.secret",
+          "origin": "T7.secret",
+          "title": "運用者が資格情報を暗号化保存・解決する",
+          "environment": "Linux / Windows / Rust保存API",
+          "acceptance": "新規形式の公開保存APIで対象操作を実行し、再読込・権限・機密・失敗原子性を確認する。",
+          "weight": "1/4",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/settings"
+            ],
+            "integration": [
+              ".aidev/works/20261118-native-settings-state/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261118-native-settings-state/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T7.personal",
+          "origin": "T7.personal",
+          "title": "利用者別の外観・キー・マクロ状態を保存する",
+          "environment": "Linux / Windows / Rust保存API",
+          "acceptance": "新規形式の公開保存APIで対象操作を実行し、再読込・権限・機密・失敗原子性を確認する。",
+          "weight": "1/4",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/settings"
+            ],
+            "integration": [
+              ".aidev/works/20261118-native-settings-state/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261118-native-settings-state/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T7.atomic",
+          "origin": "T7.atomic",
+          "title": "保存失敗・再起動時に既存データを維持する",
+          "environment": "Linux / Windows / Rust保存API",
+          "acceptance": "新規形式の公開保存APIで対象操作を実行し、再読込・権限・機密・失敗原子性を確認する。",
+          "weight": "1/4",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/settings"
+            ],
+            "integration": [
+              ".aidev/works/20261118-native-settings-state/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261118-native-settings-state/review.md"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "T8",
+      "title": "wireとTS公開APIの互換範囲を整理し、合成fixtureと契約を言語から独立させる",
+      "weight": "1/1",
+      "allocation": "公開境界の調査と新native契約の成立を各1/2へ配分。旧TS互換の件数は使わない。",
+      "source": ".aidev/works/20261114-rust-webview-migration/tasks.md",
+      "routes": [
+        {
+          "id": "T8.contract-inventory",
+          "origin": "T8.contract-inventory",
+          "title": "開発者が外部公開境界の移行対象を列挙する",
+          "environment": "独立契約",
+          "acceptance": "旧版の機能・提供形態を列挙し、nativeの公開境界と後続の所有元を区別する。",
+          "weight": "1/2",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "contracts"
+            ],
+            "integration": [
+              ".aidev/works/20261114-native-api-contracts/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261114-native-api-contracts/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T8.native-contracts",
+          "origin": "T8.native-contracts",
+          "title": "全提供形態のnative公開契約を利用側から検証する",
+          "environment": "HTTP / WS / MCP / CLI / VS Code / HLLAPI",
+          "acceptance": "対象提供形態の新契約と利用側の実装、認可・入力境界の結合を検証する。",
+          "weight": "1/2",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "HTTP/WebView（旧WS置換のnative HTTP/ETag契約含む）・MCP stdio/HTTP・CLI/TUI・HLLAPI・VS Code拡張の全提供形態について、新契約と利用側実装および認可・Origin・楽観的競合・入力境界の結合検証と独立最終レビューAPPROVEDが揃った。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/application/mod.rs",
+              "crates/hllapi/src/lib.rs",
+              "vscode-extension/src/nativeClient.ts"
+            ],
+            "integration": [
+              ".aidev/works/20261214-native-vscode-extension/test-result.md",
+              ".aidev/works/20261212-native-mcp-http/task-results.md",
+              ".aidev/works/20261212-native-hllapi/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261214-native-vscode-extension/review.md"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "T9",
+      "title": "base・EBCDIC・SCSのRust移植を領域別に追加設計し、互換検証する",
+      "weight": "1/1",
+      "allocation": "独立ライブラリの4公開契約へ均等配分。アプリ経路はT10/T13。",
+      "source": ".aidev/works/20261114-rust-webview-migration/tasks.md",
+      "routes": [
+        {
+          "id": "T9.base",
+          "origin": "T9.base",
+          "title": "CSV・SQL分割・幅と識別子を扱う",
+          "environment": "Linux / Windows / Rustライブラリ",
+          "acceptance": "公開APIから入力を変換し、出力・不正入力・費用上限と秘匿を独立契約・原典照合で検証する。",
+          "weight": "1/4",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/base/src"
+            ],
+            "integration": [
+              ".aidev/works/20261114-native-base-primitives/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261114-native-base-primitives/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T9.logging",
+          "origin": "T9.logging",
+          "title": "共有ログ・診断・設定補助を使う",
+          "environment": "Linux / Windows / Rustライブラリ",
+          "acceptance": "公開APIから入力を変換し、出力・不正入力・費用上限と秘匿を独立契約・原典照合で検証する。",
+          "weight": "1/4",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/base/src"
+            ],
+            "integration": [
+              ".aidev/works/20261114-native-base-support/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261114-native-base-support/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T9.encoding",
+          "origin": "T9.encoding",
+          "title": "CCSID・SBCS・DBCSを変換する",
+          "environment": "Linux / Windows / Rustライブラリ",
+          "acceptance": "公開APIから入力を変換し、出力・不正入力・費用上限と秘匿を独立契約・原典照合で検証する。",
+          "weight": "1/4",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/ebcdic/src"
+            ],
+            "integration": [
+              ".aidev/works/20261114-native-ebcdic/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261114-native-ebcdic/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T9.scs",
+          "origin": "T9.scs",
+          "title": "SCSを論理ページと帳票HTMLへ変換する",
+          "environment": "Linux / Windows / Rustライブラリ",
+          "acceptance": "公開APIから入力を変換し、出力・不正入力・費用上限と秘匿を独立契約・原典照合で検証する。",
+          "weight": "1/4",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/scs/src"
+            ],
+            "integration": [
+              ".aidev/works/20261114-native-scs/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261114-native-scs/review.md"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "T10",
+      "title": "ACS原典と実機測定に基づきTN5250全領域を追加設計・実装・検証する",
+      "weight": "1/1",
+      "allocation": "TN5250を表示・拡張・診断・プリンター・関連失敗・実機の6独立目的へ均等配分し、OSを対称に展開する。",
+      "source": ".aidev/works/20261114-rust-webview-migration/tasks.md",
+      "routes": [
+        {
+          "id": "T10.display-linux",
+          "origin": "T10.display-linux",
+          "title": "公開端末を接続・表示・編集・AID・切断する",
+          "environment": "linux x86_64",
+          "acceptance": "固定対向とHTTP経由のネイティブTN5250で表示、READ、非表示欄、TLS検証と切断を確認する。",
+          "weight": "1/12",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/tn5250/src/session"
+            ],
+            "integration": [
+              ".aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261119-native-tn5250-webview-capabilities/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T10.display-windows",
+          "origin": "T10.display-windows",
+          "title": "公開端末を接続・表示・編集・AID・切断する",
+          "environment": "windows x86_64",
+          "acceptance": "固定対向とHTTP経由のネイティブTN5250で表示、READ、非表示欄、TLS検証と切断を確認する。",
+          "weight": "1/12",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/tn5250/src/session"
+            ],
+            "integration": [
+              ".aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261119-native-tn5250-webview-capabilities/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T10.extended-linux",
+          "origin": "T10.extended-linux",
+          "title": "公開端末で拡張欄・保存復帰・ポインターを使う",
+          "environment": "linux x86_64",
+          "acceptance": "能力申告を受けた固定対向で拡張画面を選び、実WebView入力と保存復帰・ワイヤを確認する。",
+          "weight": "1/12",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/tn5250/src/datastream"
+            ],
+            "integration": [
+              ".aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261119-native-tn5250-webview-capabilities/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T10.extended-windows",
+          "origin": "T10.extended-windows",
+          "title": "公開端末で拡張欄・保存復帰・ポインターを使う",
+          "environment": "windows x86_64",
+          "acceptance": "能力申告を受けた固定対向で拡張画面を選び、実WebView入力と保存復帰・ワイヤを確認する。",
+          "weight": "1/12",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/tn5250/src/datastream"
+            ],
+            "integration": [
+              ".aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261119-native-tn5250-webview-capabilities/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T10.trace-linux",
+          "origin": "T10.trace-linux",
+          "title": "表示・プリンターの診断と合成再生を使う",
+          "environment": "linux x86_64",
+          "acceptance": "公開probeで有界トレース・再生・停止を検証し、機密を投影へ出さない。",
+          "weight": "1/12",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/tn5250/src/session/trace.rs"
+            ],
+            "integration": [
+              ".aidev/works/20261119-native-tn5250-trace/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261119-native-tn5250-trace/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T10.trace-windows",
+          "origin": "T10.trace-windows",
+          "title": "表示・プリンターの診断と合成再生を使う",
+          "environment": "windows x86_64",
+          "acceptance": "公開probeで有界トレース・再生・停止を検証し、機密を投影へ出さない。",
+          "weight": "1/12",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/tn5250/src/session/trace.rs"
+            ],
+            "integration": [
+              ".aidev/works/20261119-native-tn5250-trace/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261119-native-tn5250-trace/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T10.printer-linux",
+          "origin": "T10.printer-linux",
+          "title": "プリンターセッションでSCS/HPTを受信・応答する",
+          "environment": "linux x86_64",
+          "acceptance": "固定対向からSCS/HPTを受信し、EOJ・CLEAR・明示判断・部分送信・終了を確認する。",
+          "weight": "1/12",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/tn5250/src/printer"
+            ],
+            "integration": [
+              ".aidev/works/20261119-native-tn5250-printer/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261119-native-tn5250-printer/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T10.printer-windows",
+          "origin": "T10.printer-windows",
+          "title": "プリンターセッションでSCS/HPTを受信・応答する",
+          "environment": "windows x86_64",
+          "acceptance": "固定対向からSCS/HPTを受信し、EOJ・CLEAR・明示判断・部分送信・終了を確認する。",
+          "weight": "1/12",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/tn5250/src/printer"
+            ],
+            "integration": [
+              ".aidev/works/20261119-native-tn5250-printer/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261119-native-tn5250-printer/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T10.association-failure-linux",
+          "origin": "T10.association-failure-linux",
+          "title": "関連プリンター失敗時にもACSに沿う表示動作を得る",
+          "environment": "linux x86_64",
+          "acceptance": "装置名待ちの失敗・期限切れをACSのタイマー経路と実通信で照合し、通知と表示起動を確認する。",
+          "weight": "1/12",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "ACS AssociatedPrinterSession5250のタイマー経路と照合し、装置名待ちの失敗（無名応答・TLS失敗・接続拒否・容量到達）および10秒期限切れでプリンターを回収しつつIBMASSOCPRTなしで5250表示端末を起動し/printerのreason経由で通知する動作をRustサーバーと既存Vue（ui/）へ実装。crates/server 104件とLinux WebKitGTK実WebView（--associated-failure 2回連続、--associated-printer回帰2回連続）で確認。Windows・実機は未確認。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/terminal/registry/runner.rs",
+              "crates/server/src/application/terminals.rs",
+              "ui/src/components/ScreenGrid.vue",
+              "ui/src/components/EmulatorPane.vue",
+              "ui/src/session-controller.ts"
+            ],
+            "integration": [
+              ".aidev/works/20261211-native-association-failure/task-results.md",
+              "scripts/terminal-webview-smoke.py",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261211-native-association-failure/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T10.association-failure-windows",
+          "origin": "T10.association-failure-windows",
+          "title": "関連プリンター失敗時にもACSに沿う表示動作を得る",
+          "environment": "windows x86_64",
+          "acceptance": "装置名待ちの失敗・期限切れをACSのタイマー経路と実通信で照合し、通知と表示起動を確認する。",
+          "weight": "1/12",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows 11 x86_64 MSVC（server associated 6試験全通過）および実WebView2（py -3 -I scripts/terminal-webview-smoke.py --associated-failure 2回連続・standard/enhanced両プロファイル・Node無しPATH）で関連プリンター失敗・期限切れ時のIBMASSOCPRTなし5250表示フォールバックと通知・独立最終レビューを確認。実機は対象外。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/terminal/registry/runner.rs",
+              "crates/server/src/application/terminals.rs",
+              "scripts/terminal-webview-smoke.py"
+            ],
+            "integration": [
+              "crates/server/tests/server.rs",
+              ".aidev/works/20261212-native-webview2-windows-batch/task-results.md",
+              ".aidev/works/20261212-native-webview2-windows-batch/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-webview2-windows-batch/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T10.live-host-linux",
+          "origin": "T10.live-host-linux",
+          "title": "専用実機の拡張画面とプリンターを操作する",
+          "environment": "linux x86_64",
+          "acceptance": "専用DSMの拡張画面・保存復帰と専用プリンターの帳票受信・返信・関連付けを実機で確認する。",
+          "weight": "1/12",
+          "status": "remaining",
+          "remaining_kind": "unverified",
+          "note": "通常表示の実機ログインは合格。専用DSMと実機プリンター環境不在のため、../ts5250との6領域コードベース比較および合成試験照合を docs/reference/t10-codebase-comparison.md に記録（実機受入は未確認のまま保持）。",
+          "evidence": {}
+        },
+        {
+          "id": "T10.live-host-windows",
+          "origin": "T10.live-host-windows",
+          "title": "専用実機の拡張画面とプリンターを操作する",
+          "environment": "windows x86_64",
+          "acceptance": "専用DSMの拡張画面・保存復帰と専用プリンターの帳票受信・返信・関連付けを実機で確認する。",
+          "weight": "1/12",
+          "status": "remaining",
+          "remaining_kind": "unverified",
+          "note": "通常表示の実機ログインは合格。専用DSMと実機プリンター環境不在のため、../ts5250との6領域コードベース比較および合成試験照合を docs/reference/t10-codebase-comparison.md に記録（実機受入は未確認のまま保持）。",
+          "evidence": {}
+        }
+      ]
+    },
+    {
+      "id": "T11",
+      "title": "hostserverの各サービスを追加設計し、Rustで契約・認可・実機互換を検証する",
+      "weight": "1/1",
+      "allocation": "ホストサービス10目的に各1/10。各目的をライブラリの完結操作と実機操作に各1/2、必須OSごとに各1/2で配分する。",
+      "source": ".aidev/works/20261114-rust-webview-migration/tasks.md",
+      "routes": [
+        {
+          "id": "T11.session-api-linux",
+          "origin": "T11.session-api-linux",
+          "title": "認証・接続・終了をnative API/probeで完了する",
+          "environment": "linux x86_64",
+          "acceptance": "公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/client"
+            ],
+            "integration": [
+              ".aidev/works/20261116-native-hostserver-client/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261116-native-hostserver-client/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.session-api-windows",
+          "origin": "T11.session-api-windows",
+          "title": "認証・接続・終了をnative API/probeで完了する",
+          "environment": "windows x86_64",
+          "acceptance": "公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/client"
+            ],
+            "integration": [
+              ".aidev/works/20261116-native-hostserver-client/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261116-native-hostserver-client/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.session-live-linux",
+          "origin": "T11.session-live-linux",
+          "title": "認証・接続・終了を実機で完了する",
+          "environment": "linux x86_64",
+          "acceptance": "明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "実機の認証・読み取り専用呼出／一覧の受入に限定する。変更を伴う業務操作は別経路。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/client"
+            ],
+            "integration": [
+              ".aidev/works/20261116-native-hostserver-client/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261116-native-hostserver-client/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.session-live-windows",
+          "origin": "T11.session-live-windows",
+          "title": "認証・接続・終了を実機で完了する",
+          "environment": "windows x86_64",
+          "acceptance": "明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "実機の認証・読み取り専用呼出／一覧の受入に限定する。変更を伴う業務操作は別経路。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/client"
+            ],
+            "integration": [
+              ".aidev/works/20261116-native-hostserver-client/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261116-native-hostserver-client/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.program-api-linux",
+          "origin": "T11.program-api-linux",
+          "title": "Command/Program/PCML呼出と結果回収をnative API/probeで完了する",
+          "environment": "linux x86_64",
+          "acceptance": "公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/client/command"
+            ],
+            "integration": [
+              ".aidev/works/20261116-native-hostserver-program/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261116-native-hostserver-program/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.program-api-windows",
+          "origin": "T11.program-api-windows",
+          "title": "Command/Program/PCML呼出と結果回収をnative API/probeで完了する",
+          "environment": "windows x86_64",
+          "acceptance": "公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/client/command"
+            ],
+            "integration": [
+              ".aidev/works/20261116-native-hostserver-program/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261116-native-hostserver-program/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.program-live-linux",
+          "origin": "T11.program-live-linux",
+          "title": "読み取り専用Program/PCMLの実機呼出を完了する",
+          "environment": "linux x86_64",
+          "acceptance": "明示された読み取り専用シナリオを実機で実行し、返値・メッセージと終了を確認する。型付きCLの業務変更は残件。",
+          "weight": "1/80",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "実機の認証・読み取り専用呼出／一覧の受入に限定する。変更を伴う業務操作は別経路。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/client/command"
+            ],
+            "integration": [
+              ".aidev/works/20261116-native-hostserver-program/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261116-native-hostserver-program/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.program-live-windows",
+          "origin": "T11.program-live-windows",
+          "title": "読み取り専用Program/PCMLの実機呼出を完了する",
+          "environment": "windows x86_64",
+          "acceptance": "明示された読み取り専用シナリオを実機で実行し、返値・メッセージと終了を確認する。型付きCLの業務変更は残件。",
+          "weight": "1/80",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "実機の認証・読み取り専用呼出／一覧の受入に限定する。変更を伴う業務操作は別経路。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/client/command"
+            ],
+            "integration": [
+              ".aidev/works/20261116-native-hostserver-program/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261116-native-hostserver-program/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.sql-api-linux",
+          "origin": "T11.sql-api-linux",
+          "title": "SQL準備・実行・行/LOB取得・取消をnative API/probeで完了する",
+          "environment": "linux x86_64",
+          "acceptance": "公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/client/database"
+            ],
+            "integration": [
+              ".aidev/works/20261117-native-hostserver-database/06-verification-assets/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261117-native-hostserver-database/06-verification-assets/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.sql-api-windows",
+          "origin": "T11.sql-api-windows",
+          "title": "SQL準備・実行・行/LOB取得・取消をnative API/probeで完了する",
+          "environment": "windows x86_64",
+          "acceptance": "公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/client/database"
+            ],
+            "integration": [
+              ".aidev/works/20261117-native-hostserver-database/06-verification-assets/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261117-native-hostserver-database/06-verification-assets/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.sql-live-linux",
+          "origin": "T11.sql-live-linux",
+          "title": "SQL準備・実行・行/LOB取得・取消を実機で完了する",
+          "environment": "linux x86_64",
+          "acceptance": "明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "PUB400平文でのread_only/lob/cancel各2/2ラウンド成功（TLSは固定対向で既検証）。cancelは要求受理・両接続閉鎖・元SQL完了（target: completed）の確認であり、実機SQL途中中断およびtransaction/workflow/planは対象外。独立最終レビューAPPROVED。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/examples/hostserver_database_probe.rs",
+              "scripts/hostserver-database-live.py"
+            ],
+            "integration": [
+              ".aidev/works/20261213-native-sql-live/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261213-native-sql-live/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.sql-live-windows",
+          "origin": "T11.sql-live-windows",
+          "title": "SQL準備・実行・行/LOB取得・取消を実機で完了する",
+          "environment": "windows x86_64",
+          "acceptance": "明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "PUB400平文でのread_only/lob/cancel各2/2ラウンド成功（TLSは固定対向で既検証）。cancelは要求受理・両接続閉鎖・元SQL完了（target: completed）の確認であり、実機SQL途中中断およびtransaction/workflow/planは対象外。独立最終レビューAPPROVED。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/examples/hostserver_database_probe.rs",
+              "scripts/hostserver-database-live.py"
+            ],
+            "integration": [
+              ".aidev/works/20261213-native-sql-live/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261213-native-sql-live/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.lists-api-linux",
+          "origin": "T11.lists-api-linux",
+          "title": "QGYオブジェクト・利用者・ジョブ一覧をnative API/probeで完了する",
+          "environment": "linux x86_64",
+          "acceptance": "公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/lists"
+            ],
+            "integration": [
+              ".aidev/works/20261119-native-hostserver-lists/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261119-native-hostserver-lists/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.lists-api-windows",
+          "origin": "T11.lists-api-windows",
+          "title": "QGYオブジェクト・利用者・ジョブ一覧をnative API/probeで完了する",
+          "environment": "windows x86_64",
+          "acceptance": "公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/lists"
+            ],
+            "integration": [
+              ".aidev/works/20261119-native-hostserver-lists/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261119-native-hostserver-lists/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.lists-live-linux",
+          "origin": "T11.lists-live-linux",
+          "title": "QGYオブジェクト・利用者・ジョブ一覧を実機で完了する",
+          "environment": "linux x86_64",
+          "acceptance": "明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "実機の認証・読み取り専用呼出／一覧の受入に限定する。変更を伴う業務操作は別経路。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/lists"
+            ],
+            "integration": [
+              ".aidev/works/20261119-native-hostserver-lists/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261119-native-hostserver-lists/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.lists-live-windows",
+          "origin": "T11.lists-live-windows",
+          "title": "QGYオブジェクト・利用者・ジョブ一覧を実機で完了する",
+          "environment": "windows x86_64",
+          "acceptance": "明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "実機の認証・読み取り専用呼出／一覧の受入に限定する。変更を伴う業務操作は別経路。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/lists"
+            ],
+            "integration": [
+              ".aidev/works/20261119-native-hostserver-lists/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261119-native-hostserver-lists/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.spool-api-linux",
+          "origin": "T11.spool-api-linux",
+          "title": "spool本文取得・返信・削除をnative API/probeで完了する",
+          "environment": "linux x86_64",
+          "acceptance": "公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/spool"
+            ],
+            "integration": [
+              ".aidev/works/20261119-native-hostserver-spool/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261119-native-hostserver-spool/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.spool-api-windows",
+          "origin": "T11.spool-api-windows",
+          "title": "spool本文取得・返信・削除をnative API/probeで完了する",
+          "environment": "windows x86_64",
+          "acceptance": "公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/spool"
+            ],
+            "integration": [
+              ".aidev/works/20261119-native-hostserver-spool/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261119-native-hostserver-spool/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.spool-live-linux",
+          "origin": "T11.spool-live-linux",
+          "title": "spool本文取得・返信・削除を実機で完了する",
+          "environment": "linux x86_64",
+          "acceptance": "明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Linux x86_64でhostserver_spool_live_probeとscripts/hostserver-spool-live.pyを用い、利用者許可のもとPUB400実機（平文条件）の本人ジョブ専用スプール(QPRTLIBL/USRDTA=RS5250SP)で作成・一覧特定・属性取得・待ちメッセージ確認・本文取得・ハンドル閉鎖・SCS復号・削除・不在確認・閉鎖の全13工程を連続2ラウンド検証（MSGW返信は固定対向試験で既検証）、独立最終レビューAPPROVED。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/examples/hostserver_spool_live_probe.rs",
+              "scripts/hostserver-spool-live.py"
+            ],
+            "integration": [
+              ".aidev/works/20261214-native-spool-live/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261214-native-spool-live/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.spool-live-windows",
+          "origin": "T11.spool-live-windows",
+          "title": "spool本文取得・返信・削除を実機で完了する",
+          "environment": "windows x86_64",
+          "acceptance": "明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows 11 x86_64でhostserver_spool_live_probe.exeとC:\\Windows\\py.exe -3 -I scripts\\hostserver-spool-live.pyを用い、利用者許可のもとPUB400実機（平文条件）の本人ジョブ専用スプール(QPRTLIBL/USRDTA=RS5250SP)で作成・一覧特定・属性取得・待ちメッセージ確認・本文取得・ハンドル閉鎖・SCS復号・削除・不在確認・閉鎖の全13工程を連続2ラウンド検証（MSGW返信は固定対向試験で既検証）、独立最終レビューAPPROVED。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/examples/hostserver_spool_live_probe.rs",
+              "scripts/hostserver-spool-live.py"
+            ],
+            "integration": [
+              ".aidev/works/20261214-native-spool-live/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261214-native-spool-live/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.ifs-api-linux",
+          "origin": "T11.ifs-api-linux",
+          "title": "IFS一覧・読書き・変更・閉鎖をnative API/probeで完了する",
+          "environment": "linux x86_64",
+          "acceptance": "公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/ifs"
+            ],
+            "integration": [
+              ".aidev/works/20261119-native-hostserver-ifs/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261119-native-hostserver-ifs/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.ifs-api-windows",
+          "origin": "T11.ifs-api-windows",
+          "title": "IFS一覧・読書き・変更・閉鎖をnative API/probeで完了する",
+          "environment": "windows x86_64",
+          "acceptance": "公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/ifs"
+            ],
+            "integration": [
+              ".aidev/works/20261119-native-hostserver-ifs/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261119-native-hostserver-ifs/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.ifs-live-linux",
+          "origin": "T11.ifs-live-linux",
+          "title": "IFS一覧・読書き・変更・閉鎖を実機で完了する",
+          "environment": "linux x86_64",
+          "acceptance": "明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Linux x86_64でhostserver_ifs_live_probeとscripts/hostserver-ifs-live.pyを用い、利用者許可のもとPUB400実機（平文条件）の本人ホーム配下/home/<profile>/ts5250_ifs_liveでmkdir・作成書込・一覧・読取・上書更新・改名・改名後読取・ファイル削除・ディレクトリ削除・不在確認・閉鎖の全12工程を連続2ラウンド検証し、独立最終レビューAPPROVED。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/examples/hostserver_ifs_live_probe.rs",
+              "scripts/hostserver-ifs-live.py"
+            ],
+            "integration": [
+              ".aidev/works/20261214-native-ifs-live/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261214-native-ifs-live/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.ifs-live-windows",
+          "origin": "T11.ifs-live-windows",
+          "title": "IFS一覧・読書き・変更・閉鎖を実機で完了する",
+          "environment": "windows x86_64",
+          "acceptance": "明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows 11 x86_64でhostserver_ifs_live_probe.exeとC:\\Windows\\py.exe -3 -I scripts\\hostserver-ifs-live.pyを用い、利用者許可のもとPUB400実機（平文条件）の本人ホーム配下/home/<profile>/ts5250_ifs_liveでmkdir・作成書込・一覧・読取・上書更新・改名・改名後読取・ファイル削除・ディレクトリ削除・不在確認・閉鎖の全12工程を連続2ラウンド検証し、独立最終レビューAPPROVED。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/examples/hostserver_ifs_live_probe.rs",
+              "scripts/hostserver-ifs-live.py"
+            ],
+            "integration": [
+              ".aidev/works/20261214-native-ifs-live/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261214-native-ifs-live/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.dtaq-api-linux",
+          "origin": "T11.dtaq-api-linux",
+          "title": "DTAQ送受信・待機・作成・削除をnative API/probeで完了する",
+          "environment": "linux x86_64",
+          "acceptance": "公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/data_queue"
+            ],
+            "integration": [
+              ".aidev/works/20261119-native-hostserver-data-queue/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261119-native-hostserver-data-queue/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.dtaq-api-windows",
+          "origin": "T11.dtaq-api-windows",
+          "title": "DTAQ送受信・待機・作成・削除をnative API/probeで完了する",
+          "environment": "windows x86_64",
+          "acceptance": "公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/data_queue"
+            ],
+            "integration": [
+              ".aidev/works/20261119-native-hostserver-data-queue/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261119-native-hostserver-data-queue/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.dtaq-live-linux",
+          "origin": "T11.dtaq-live-linux",
+          "title": "DTAQ送受信・待機・作成・削除を実機で完了する",
+          "environment": "linux x86_64",
+          "acceptance": "明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Linux x86_64でhostserver_dtaq_live_probeとscripts/hostserver-dtaq-live.pyを用い、PUB400実機（許可済み平文条件）のジョブ固有QTEMP/TS5250DQで作成・属性確認・送信・参照・受信・1秒待機空応答・削除・削除後不在確認(0xf001/QueueNotFound)・接続閉鎖の全10工程を連続2ラウンド検証し、独立最終レビューAPPROVED。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/examples/hostserver_dtaq_live_probe.rs",
+              "scripts/hostserver-dtaq-live.py"
+            ],
+            "integration": [
+              ".aidev/works/20261213-native-dtaq-live/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261213-native-dtaq-live/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.dtaq-live-windows",
+          "origin": "T11.dtaq-live-windows",
+          "title": "DTAQ送受信・待機・作成・削除を実機で完了する",
+          "environment": "windows x86_64",
+          "acceptance": "明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows 11 x86_64でhostserver_dtaq_live_probe.exeとC:\\Windows\\py.exe -3 -I scripts\\hostserver-dtaq-live.pyを用い、PUB400実機（許可済み平文条件）のジョブ固有QTEMP/TS5250DQで作成・属性確認・送信・参照・受信・1秒待機空応答・削除・削除後不在確認(0xf001/QueueNotFound)・接続閉鎖の全10工程を連続2ラウンド検証し、独立最終レビューAPPROVED。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/examples/hostserver_dtaq_live_probe.rs",
+              "scripts/hostserver-dtaq-live.py"
+            ],
+            "integration": [
+              ".aidev/works/20261213-native-dtaq-live/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261213-native-dtaq-live/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.ddm-api-linux",
+          "origin": "T11.ddm-api-linux",
+          "title": "DDMメンバー開閉・レコード書込みをnative API/probeで完了する",
+          "environment": "linux x86_64",
+          "acceptance": "公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/ddm"
+            ],
+            "integration": [
+              ".aidev/works/20261119-native-hostserver-ddm/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261119-native-hostserver-ddm/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.ddm-api-windows",
+          "origin": "T11.ddm-api-windows",
+          "title": "DDMメンバー開閉・レコード書込みをnative API/probeで完了する",
+          "environment": "windows x86_64",
+          "acceptance": "公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/ddm"
+            ],
+            "integration": [
+              ".aidev/works/20261119-native-hostserver-ddm/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261119-native-hostserver-ddm/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.ddm-live-linux",
+          "origin": "T11.ddm-live-linux",
+          "title": "DDMメンバー開閉・レコード書込みを実機で完了する",
+          "environment": "linux x86_64",
+          "acceptance": "明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Linux x86_64でhostserver_ddm_live_probeとscripts/hostserver-ddm-live.pyを用い、利用者許可のもとPUB400実機（平文条件）の本人ライブラリー上の一時PF TS5250DMで作成・DDM認証・メンバーopen（S38OPNFB後続S38IOFB実機仕様修正含む）・単一/一括レコード書込・メンバー/DDM close・PF削除・不在確認の全12工程を連続2ラウンド検証し、独立最終レビューAPPROVED。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/client/ddm/member.rs",
+              "crates/hostserver/examples/hostserver_ddm_live_probe.rs",
+              "scripts/hostserver-ddm-live.py"
+            ],
+            "integration": [
+              ".aidev/works/20261214-native-ddm-live/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261214-native-ddm-live/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.ddm-live-windows",
+          "origin": "T11.ddm-live-windows",
+          "title": "DDMメンバー開閉・レコード書込みを実機で完了する",
+          "environment": "windows x86_64",
+          "acceptance": "明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows 11 x86_64でhostserver_ddm_live_probe.exeとC:\\Windows\\py.exe -3 -I scripts\\hostserver-ddm-live.pyを用い、利用者許可のもとPUB400実機（平文条件）の本人ライブラリー上の一時PF TS5250DMで作成・DDM認証・メンバーopen（S38OPNFB後続S38IOFB実機仕様修正含む）・単一/一括レコード書込・メンバー/DDM close・PF削除・不在確認の全12工程を連続2ラウンド検証し、独立最終レビューAPPROVED。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/client/ddm/member.rs",
+              "crates/hostserver/examples/hostserver_ddm_live_probe.rs",
+              "scripts/hostserver-ddm-live.py"
+            ],
+            "integration": [
+              ".aidev/works/20261214-native-ddm-live/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261214-native-ddm-live/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.sql-workflow-api-linux",
+          "origin": "T11.sql-workflow-api-linux",
+          "title": "SQL取込・INSERT・バッチをnative API/probeで完了する",
+          "environment": "linux x86_64",
+          "acceptance": "公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "ts5250-hostserver client::database へ有界 CSV/TSV 取込パーサー・execute_batch_insert・execute_sql_batch（確定件数と不確定範囲の分離、明示的後片付け、秘匿 Debug）および hostserver_database_probe の workflow シナリオを実装。非同期単体試験（部分完了・Future Drop 取消含む）・Node なし compiled probe の合成 TCP ループバック結合試験・受領契約異常系試験・独立最終レビュー承認を確認。実 IBM i ホスト・別接続 cancel・Windows・HTTP/MCP/UI 結線は未検証。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/client/database/workflow.rs",
+              "crates/hostserver/examples/hostserver_database_probe/workflow.rs",
+              "crates/hostserver/examples/hostserver_database_probe.rs",
+              "scripts/hostserver_database_contract.py"
+            ],
+            "integration": [
+              "scripts/tests/test_hostserver_database_probe.py",
+              "scripts/tests/test_hostserver_database_live.py",
+              ".aidev/works/20261212-native-sql-workflow-plan-linux/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-sql-workflow-plan-linux/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.sql-workflow-api-windows",
+          "origin": "T11.sql-workflow-api-windows",
+          "title": "SQL取込・INSERT・バッチをnative API/probeで完了する",
+          "environment": "windows x86_64",
+          "acceptance": "公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。",
+          "weight": "1/40",
+          "status": "accepted",
+          "note": "native Windows x86_64 MSVC で examples ビルド・全ターゲット試験・Node なし固定対向結合検証（22 cases passed）・独立最終レビューを通過。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/client/database/workflow.rs",
+              "crates/hostserver/src/client/database/plan.rs",
+              "crates/hostserver/examples/hostserver_database_probe.rs",
+              "crates/hostserver/examples/hostserver_database_probe/workflow.rs",
+              "crates/hostserver/examples/hostserver_database_probe/plan.rs"
+            ],
+            "integration": [
+              "scripts/tests/test_hostserver_database_live.py",
+              "scripts/tests/test_hostserver_database_probe.py",
+              ".aidev/works/20261212-native-sql-workflow-plan-windows/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-sql-workflow-plan-windows/review.md"
+            ]
+          },
+          "remaining_kind": null
+        },
+        {
+          "id": "T11.sql-workflow-live-linux",
+          "origin": "T11.sql-workflow-live-linux",
+          "title": "SQL取込・INSERT・バッチを実機で完了する",
+          "environment": "linux x86_64",
+          "acceptance": "明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "PUB400平文でCSV取込・QTEMP一時表DECLARE(+7905/01567警告受理)・パラメータ付きバッチINSERT(2件)・順序バッチ・QTEMP DROPまでLinux/Windows各2/2ラウンド成功（TLSは固定対向で既検証）。独立最終レビューAPPROVED。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/client/database/execute.rs",
+              "crates/hostserver/examples/hostserver_database_probe/workflow.rs"
+            ],
+            "integration": [
+              ".aidev/works/20261213-native-sql-workflow-plan-live/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261213-native-sql-workflow-plan-live/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.sql-workflow-live-windows",
+          "origin": "T11.sql-workflow-live-windows",
+          "title": "SQL取込・INSERT・バッチを実機で完了する",
+          "environment": "windows x86_64",
+          "acceptance": "明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "PUB400平文でCSV取込・QTEMP一時表DECLARE(+7905/01567警告受理)・パラメータ付きバッチINSERT(2件)・順序バッチ・QTEMP DROPまでLinux/Windows各2/2ラウンド成功（TLSは固定対向で既検証）。独立最終レビューAPPROVED。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/client/database/execute.rs",
+              "crates/hostserver/examples/hostserver_database_probe/workflow.rs"
+            ],
+            "integration": [
+              ".aidev/works/20261213-native-sql-workflow-plan-live/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261213-native-sql-workflow-plan-live/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.sql-plan-api-linux",
+          "origin": "T11.sql-plan-api-linux",
+          "title": "SQLプラン・キャッシュ・取得をnative API/probeで完了する",
+          "environment": "linux x86_64",
+          "acceptance": "公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "ts5250-hostserver client::database へ MonitorRecord/PlanSummary/PlanDetail モデル、SQLCODE -443 / SQLSTATE 38501 厳格権限不足分類、list_plan_cache・capture_self_plan（有界 fetch、QTEMP 後片付け、秘匿 Debug）および hostserver_database_probe の plan シナリオを実装。非同期単体試験・Node なし compiled probe の合成 TCP ループバック結合試験（正常・権限不足・1 行取得後部分失敗・期限超過）・受領契約異常系試験・独立最終レビュー承認を確認。実 IBM i ホスト・別接続 cancel・Windows・HTTP/MCP/UI 結線は未検証。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/client/database/plan.rs",
+              "crates/hostserver/examples/hostserver_database_probe/plan.rs",
+              "crates/hostserver/examples/hostserver_database_probe.rs",
+              "scripts/hostserver_database_contract.py"
+            ],
+            "integration": [
+              "scripts/tests/test_hostserver_database_probe.py",
+              "scripts/tests/test_hostserver_database_live.py",
+              ".aidev/works/20261212-native-sql-workflow-plan-linux/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-sql-workflow-plan-linux/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.sql-plan-api-windows",
+          "origin": "T11.sql-plan-api-windows",
+          "title": "SQLプラン・キャッシュ・取得をnative API/probeで完了する",
+          "environment": "windows x86_64",
+          "acceptance": "公開ライブラリとcompiled probeを固定対向へ結び、対象操作、部分完了、期限・取消、後片付けを確認する。",
+          "weight": "1/40",
+          "status": "accepted",
+          "note": "native Windows x86_64 MSVC で examples ビルド・全ターゲット試験・Node なし固定対向結合検証（22 cases passed）・独立最終レビューを通過。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/client/database/workflow.rs",
+              "crates/hostserver/src/client/database/plan.rs",
+              "crates/hostserver/examples/hostserver_database_probe.rs",
+              "crates/hostserver/examples/hostserver_database_probe/workflow.rs",
+              "crates/hostserver/examples/hostserver_database_probe/plan.rs"
+            ],
+            "integration": [
+              "scripts/tests/test_hostserver_database_live.py",
+              "scripts/tests/test_hostserver_database_probe.py",
+              ".aidev/works/20261212-native-sql-workflow-plan-windows/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-sql-workflow-plan-windows/review.md"
+            ]
+          },
+          "remaining_kind": null
+        },
+        {
+          "id": "T11.sql-plan-live-linux",
+          "origin": "T11.sql-plan-live-linux",
+          "title": "SQLプラン・キャッシュ・取得を実機で完了する",
+          "environment": "linux x86_64",
+          "acceptance": "明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "PUB400平文でCALL QSYS2.DUMP_PLAN_CACHE_TOPN('QTEMP','TS5250PLN',5,'RUNTIME')の一般権限-443/38501(error_class=1)権限不足分類(availability:unavailable)と閉鎖をLinux/Windows各2/2ラウンド確認（特権有りの採取・構築およびTLSは固定対向で既検証）。独立最終レビューAPPROVED。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/client/database/execute.rs",
+              "crates/hostserver/examples/hostserver_database_probe/plan.rs"
+            ],
+            "integration": [
+              ".aidev/works/20261213-native-sql-workflow-plan-live/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261213-native-sql-workflow-plan-live/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.sql-plan-live-windows",
+          "origin": "T11.sql-plan-live-windows",
+          "title": "SQLプラン・キャッシュ・取得を実機で完了する",
+          "environment": "windows x86_64",
+          "acceptance": "明示の実機対象で対象操作の結果と閉鎖を確認する。TLSは固定対向で検証し、実機は許可済み平文条件。",
+          "weight": "1/40",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "PUB400平文でCALL QSYS2.DUMP_PLAN_CACHE_TOPN('QTEMP','TS5250PLN',5,'RUNTIME')の一般権限-443/38501(error_class=1)権限不足分類(availability:unavailable)と閉鎖をLinux/Windows各2/2ラウンド確認（特権有りの採取・構築およびTLSは固定対向で既検証）。独立最終レビューAPPROVED。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/src/client/database/execute.rs",
+              "crates/hostserver/examples/hostserver_database_probe/plan.rs"
+            ],
+            "integration": [
+              ".aidev/works/20261213-native-sql-workflow-plan-live/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261213-native-sql-workflow-plan-live/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.program-business-linux",
+          "origin": "T11.program-business-linux",
+          "title": "型付きCLの業務操作を実機で完了する",
+          "environment": "linux x86_64",
+          "acceptance": "専用対象で型付きCLの業務結果と後片付けを確認する。",
+          "weight": "1/80",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Linux x86_64で既存hostserver_program_probe(--scenario queue)とscripts/hostserver-program-live.pyを用い、PUB400実機（許可済み平文条件）のジョブ固有QTEMP/VERIFYQで型付きCL(CHKOBJ/CRTMSGQ/DLTMSGQ)＋QMHSNDM/QMHRCVM 3サイクル＋1秒空待機＋削除・不在確認(CPF9801)の全32工程を連続2ラウンド検証し、独立最終レビューAPPROVED。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/examples/hostserver_program_probe/queue.rs",
+              "scripts/hostserver-program-live.py"
+            ],
+            "integration": [
+              ".aidev/works/20261213-native-program-business-live/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261213-native-program-business-live/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T11.program-business-windows",
+          "origin": "T11.program-business-windows",
+          "title": "型付きCLの業務操作を実機で完了する",
+          "environment": "windows x86_64",
+          "acceptance": "専用対象で型付きCLの業務結果と後片付けを確認する。",
+          "weight": "1/80",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows 11 x86_64で既存hostserver_program_probe.exe(--scenario queue)とC:\\Windows\\py.exe -3 -I scripts\\hostserver-program-live.pyを用い、PUB400実機（許可済み平文条件）のジョブ固有QTEMP/VERIFYQで型付きCL(CHKOBJ/CRTMSGQ/DLTMSGQ)＋QMHSNDM/QMHRCVM 3サイクル＋1秒空待機＋削除・不在確認(CPF9801)の全32工程を連続2ラウンド検証し、独立最終レビューAPPROVED。",
+          "evidence": {
+            "implementation": [
+              "crates/hostserver/examples/hostserver_program_probe/queue.rs",
+              "scripts/hostserver-program-live.py"
+            ],
+            "integration": [
+              ".aidev/works/20261213-native-program-business-live/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261213-native-program-business-live/review.md"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "T12",
+      "title": "TN3270・VTをそれぞれ追加設計し、Rustで既存契約を検証する",
+      "weight": "1/1",
+      "allocation": "2プロトコル×2必須OS×固定対向の操作と匿名実機接続へ均等配分。",
+      "source": ".aidev/works/20261114-rust-webview-migration/tasks.md",
+      "routes": [
+        {
+          "id": "T12.tn3270-operation-linux",
+          "origin": "T12.tn3270-operation-linux",
+          "title": "TN3270を表示・入力・送信・切断する",
+          "environment": "linux x86_64",
+          "acceptance": "公開端末と固定対向で表示、入力、キーとAID／VT貼り付け・寸法通知、秘匿、終了を検証する。",
+          "weight": "1/8",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "ui/src/components/ScreenGrid.vue",
+              "ui/src/components/EmulatorPane.vue",
+              "ui/src/session-controller.ts"
+            ],
+            "integration": [
+              ".aidev/works/20261120-native-multiprotocol-webview/test-result.md",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261120-native-multiprotocol-webview/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T12.tn3270-operation-windows",
+          "origin": "T12.tn3270-operation-windows",
+          "title": "TN3270を表示・入力・送信・切断する",
+          "environment": "windows x86_64",
+          "acceptance": "公開端末と固定対向で表示、入力、キーとAID／VT貼り付け・寸法通知、秘匿、終了を検証する。",
+          "weight": "1/8",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "ui/src/components/ScreenGrid.vue",
+              "ui/src/components/EmulatorPane.vue",
+              "ui/src/session-controller.ts"
+            ],
+            "integration": [
+              ".aidev/works/20261120-native-multiprotocol-webview/test-result.md",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261120-native-multiprotocol-webview/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T12.tn3270-anonymous-linux",
+          "origin": "T12.tn3270-anonymous-linux",
+          "title": "TN3270の匿名実機初期画面を取得し終了する",
+          "environment": "linux x86_64",
+          "acceptance": "匿名初期画面を実ホストから取得し、ラベルと秘匿を照合して閉じる。実機での認証・業務入力はこの単位に含めない。",
+          "weight": "1/8",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "scripts/native-multiprotocol-live.py"
+            ],
+            "integration": [
+              ".aidev/works/20261120-native-multiprotocol-webview/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261120-native-multiprotocol-webview/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T12.tn3270-anonymous-windows",
+          "origin": "T12.tn3270-anonymous-windows",
+          "title": "TN3270の匿名実機初期画面を取得し終了する",
+          "environment": "windows x86_64",
+          "acceptance": "匿名初期画面を実ホストから取得し、ラベルと秘匿を照合して閉じる。実機での認証・業務入力はこの単位に含めない。",
+          "weight": "1/8",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "scripts/native-multiprotocol-live.py"
+            ],
+            "integration": [
+              ".aidev/works/20261120-native-multiprotocol-webview/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261120-native-multiprotocol-webview/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T12.vt-operation-linux",
+          "origin": "T12.vt-operation-linux",
+          "title": "VTを表示・入力・送信・切断する",
+          "environment": "linux x86_64",
+          "acceptance": "公開端末と固定対向で表示、入力、キーとAID／VT貼り付け・寸法通知、秘匿、終了を検証する。",
+          "weight": "1/8",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "ui/src/components/ScreenGrid.vue",
+              "ui/src/components/EmulatorPane.vue",
+              "ui/src/session-controller.ts"
+            ],
+            "integration": [
+              ".aidev/works/20261120-native-multiprotocol-webview/test-result.md",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261120-native-multiprotocol-webview/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T12.vt-operation-windows",
+          "origin": "T12.vt-operation-windows",
+          "title": "VTを表示・入力・送信・切断する",
+          "environment": "windows x86_64",
+          "acceptance": "公開端末と固定対向で表示、入力、キーとAID／VT貼り付け・寸法通知、秘匿、終了を検証する。",
+          "weight": "1/8",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "ui/src/components/ScreenGrid.vue",
+              "ui/src/components/EmulatorPane.vue",
+              "ui/src/session-controller.ts"
+            ],
+            "integration": [
+              ".aidev/works/20261120-native-multiprotocol-webview/test-result.md",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261120-native-multiprotocol-webview/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T12.vt-anonymous-linux",
+          "origin": "T12.vt-anonymous-linux",
+          "title": "VTの匿名実機初期画面を取得し終了する",
+          "environment": "linux x86_64",
+          "acceptance": "匿名初期画面を実ホストから取得し、ラベルと秘匿を照合して閉じる。実機での認証・業務入力はこの単位に含めない。",
+          "weight": "1/8",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "scripts/native-multiprotocol-live.py"
+            ],
+            "integration": [
+              ".aidev/works/20261120-native-multiprotocol-webview/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261120-native-multiprotocol-webview/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T12.vt-anonymous-windows",
+          "origin": "T12.vt-anonymous-windows",
+          "title": "VTの匿名実機初期画面を取得し終了する",
+          "environment": "windows x86_64",
+          "acceptance": "匿名初期画面を実ホストから取得し、ラベルと秘匿を照合して閉じる。実機での認証・業務入力はこの単位に含めない。",
+          "weight": "1/8",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "scripts/native-multiprotocol-live.py"
+            ],
+            "integration": [
+              ".aidev/works/20261120-native-multiprotocol-webview/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261120-native-multiprotocol-webview/review.md"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "T13",
+      "title": "GUI非依存のRustサーバーと全提供形態をnative APIで接続し、認可・秘密・MCP等を検証する",
+      "weight": "1/1",
+      "allocation": "製品入口を14の目的へ均等配分。OS依存のGUI目的はLinux/Windowsへ同じ重みで展開する。",
+      "source": ".aidev/works/20261114-rust-webview-migration/tasks.md",
+      "routes": [
+        {
+          "id": "T13.access-linux",
+          "origin": "T13.access-linux",
+          "title": "サインイン・設定選択・接続・ログアウトする",
+          "environment": "linux x86_64",
+          "acceptance": "ローカル、管理者、一般利用者が保存先を選び、端末入力後に失効・画面消去・回線終了を確認する。",
+          "weight": "1/28",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/application"
+            ],
+            "integration": [
+              ".aidev/works/20261120-native-application-authority/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261120-native-application-authority/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T13.access-windows",
+          "origin": "T13.access-windows",
+          "title": "サインイン・設定選択・接続・ログアウトする",
+          "environment": "windows x86_64",
+          "acceptance": "ローカル、管理者、一般利用者が保存先を選び、端末入力後に失効・画面消去・回線終了を確認する。",
+          "weight": "1/28",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/application"
+            ],
+            "integration": [
+              ".aidev/works/20261120-native-application-authority/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261120-native-application-authority/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T13.terminal-linux",
+          "origin": "T13.terminal-linux",
+          "title": "3種類の保存端末をWebViewから操作する",
+          "environment": "linux x86_64",
+          "acceptance": "5250・3270・VTを保存設定から開き、操作・ホスト応答・切断を同じ所有境界で確認する。",
+          "weight": "1/28",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "ui/src/components/ScreenGrid.vue",
+              "ui/src/components/EmulatorPane.vue",
+              "ui/src/session-controller.ts"
+            ],
+            "integration": [
+              ".aidev/works/20261120-native-multiprotocol-webview/test-result.md",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261120-native-multiprotocol-webview/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T13.terminal-windows",
+          "origin": "T13.terminal-windows",
+          "title": "3種類の保存端末をWebViewから操作する",
+          "environment": "windows x86_64",
+          "acceptance": "5250・3270・VTを保存設定から開き、操作・ホスト応答・切断を同じ所有境界で確認する。",
+          "weight": "1/28",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "ui/src/components/ScreenGrid.vue",
+              "ui/src/components/EmulatorPane.vue",
+              "ui/src/session-controller.ts"
+            ],
+            "integration": [
+              ".aidev/works/20261120-native-multiprotocol-webview/test-result.md",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261120-native-multiprotocol-webview/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T13.printer-manual-linux",
+          "origin": "T13.printer-manual-linux",
+          "title": "SCS帳票を選びプレビュー・取得・出力判断する",
+          "environment": "linux x86_64",
+          "acceptance": "保存プリンターでSCSプレビュー、HTML取得、明示EOJ判断と失効時の本文消去を確認する。",
+          "weight": "1/56",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "手動の独立経路はT1〜T5の差分点検と両OSの実測で確認。システム印刷取消はT5の別単位。",
+          "evidence": {
+            "implementation": [
+              "ui/src/components/PrinterPane.vue",
+              "ui/src/native/printer-client.ts"
+            ],
+            "integration": [
+              ".aidev/works/20261120-native-printer-application/verification/native-printing.json",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261120-native-printer-application/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T13.printer-manual-windows",
+          "origin": "T13.printer-manual-windows",
+          "title": "SCS帳票を選びプレビュー・取得・出力判断する",
+          "environment": "windows x86_64",
+          "acceptance": "保存プリンターでSCSプレビュー、HTML取得、明示EOJ判断と失効時の本文消去を確認する。",
+          "weight": "1/56",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "手動の独立経路はT1〜T5の差分点検と両OSの実測で確認。システム印刷取消はT5の別単位。",
+          "evidence": {
+            "implementation": [
+              "ui/src/components/PrinterPane.vue",
+              "ui/src/native/printer-client.ts"
+            ],
+            "integration": [
+              ".aidev/works/20261120-native-printer-application/verification/native-printing.json",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261120-native-printer-application/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T13.printer-hpt-linux",
+          "origin": "T13.printer-hpt-linux",
+          "title": "HPT帳票を選びファイル取得する",
+          "environment": "linux x86_64",
+          "acceptance": "保存プリンターのHPT形式を実WebViewから取得し、本文と明示EOJ・失効時の消去を確認する。",
+          "weight": "1/56",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Linux WebKitGTK実WebViewでHPT（*HP4）の非プレビュー、ts5250-report-1.prn不透明バイト一致、ダウンロード時EOJ未送信、明示written/cancel応答、切断後DOM消去と認証済み/file 404、ログアウト後401を2回連続確認。Windows・実機・自動印刷は未確認。",
+          "evidence": {
+            "implementation": [
+              "ui/src/components/PrinterPane.vue",
+              "ui/src/native/printer-client.ts",
+              "crates/server/src/settings/printer.rs"
+            ],
+            "integration": [
+              ".aidev/works/20261210-native-vue-webview-hpt/task-results.md",
+              "scripts/terminal-webview-smoke.py",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261210-native-vue-webview-hpt/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T13.printer-hpt-windows",
+          "origin": "T13.printer-hpt-windows",
+          "title": "HPT帳票を選びファイル取得する",
+          "environment": "windows x86_64",
+          "acceptance": "保存プリンターのHPT形式を実WebViewから取得し、本文と明示EOJ・失効時の消去を確認する。",
+          "weight": "1/56",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows 11 x86_64実WebView2（py -3 -I scripts/terminal-webview-smoke.py --printer --printer-hpt 2回連続・standard/enhanced両プロファイル・Node無しPATH）でHPT(*HP4)非プレビュー・ts5250-report-1.prn不透明バイト一致・ダウンロード時EOJ未送信・明示written/cancel・切断後DOM消去と/file 404・ログアウト後401・独立最終レビューを確認。実機・自動印刷は対象外。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/settings/printer.rs",
+              "scripts/terminal-webview-smoke.py"
+            ],
+            "integration": [
+              ".aidev/works/20261212-native-webview2-windows-batch/task-results.md",
+              ".aidev/works/20261212-native-webview2-windows-batch/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-webview2-windows-batch/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T13.printer-linked-linux",
+          "origin": "T13.printer-linked-linux",
+          "title": "端末を維持して関連帳票を開き入力へ戻る",
+          "environment": "linux x86_64",
+          "acceptance": "装置名確定後の成功時の表示・関連帳票、入力復帰、同一利用者の別Grantとログアウト時の回線・本文消去を確認する。",
+          "weight": "1/28",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/printer/association.rs"
+            ],
+            "integration": [
+              ".aidev/works/20261120-native-printer-association/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261120-native-printer-association/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T13.printer-linked-windows",
+          "origin": "T13.printer-linked-windows",
+          "title": "端末を維持して関連帳票を開き入力へ戻る",
+          "environment": "windows x86_64",
+          "acceptance": "装置名確定後の成功時の表示・関連帳票、入力復帰、同一利用者の別Grantとログアウト時の回線・本文消去を確認する。",
+          "weight": "1/28",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/printer/association.rs"
+            ],
+            "integration": [
+              ".aidev/works/20261120-native-printer-association/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261120-native-printer-association/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T13.auto-pdf-linux",
+          "origin": "T13.auto-pdf-linux",
+          "title": "帳票を信頼済み保存先へ自動PDF出力する",
+          "environment": "linux x86_64",
+          "acceptance": "製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。",
+          "weight": "1/28",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "共有スコープ PrinterPolicy（管理者/ローカル限定、一般ユーザー 403）の auto_pdf_directory に対し、純 Rust PDF 1.4 生成・canonicalize 非 symlink 検証・create_new+hard_link 非上書き原子的公開・Confirm EOJ 自動確定/取消を実装。合成 TN5250 プリンター対向結合試験（権限/個人スコープ分離/連番非上書き/読取専用・symlink・不在 fail-closed/HostTransformed 非適用/実パス非露出）と独立最終レビューを確認。Windows・自動印刷・CJK 埋め込みフォント・実機は未検証。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/printer/pdf.rs",
+              "crates/server/src/printer/report.rs",
+              "crates/server/src/printer/decision.rs",
+              "crates/server/src/printer/mod.rs",
+              "crates/server/src/application/settings.rs"
+            ],
+            "integration": [
+              "crates/server/tests/auto_pdf.rs",
+              ".aidev/works/20261212-native-auto-pdf-linux/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-auto-pdf-linux/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T13.auto-pdf-windows",
+          "origin": "T13.auto-pdf-windows",
+          "title": "帳票を信頼済み保存先へ自動PDF出力する",
+          "environment": "windows x86_64",
+          "acceptance": "製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。",
+          "weight": "1/28",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows MSVC で auto_pdf 結合試験 2 件（非上書き有効 PDF・EOJ・管理者ポリシー境界・個人スコープ分離）および Linux 回帰・独立最終レビューを通過。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/printer/pdf.rs"
+            ],
+            "integration": [
+              "crates/server/tests/auto_pdf.rs",
+              ".aidev/works/20261212-native-server-windows-t13/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-server-windows-t13/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T13.auto-print-linux",
+          "origin": "T13.auto-print-linux",
+          "title": "帳票を指定OSプリンターへ自動出力する",
+          "environment": "linux x86_64",
+          "acceptance": "製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。",
+          "weight": "1/28",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "共有スコープ PrinterPolicy（管理者/ローカル限定、一般ユーザー 403、個人スコープ非継承）へ auto_print_printer と単一真実源 validate_printer_name を追加し、Linux lp による SCS PDF（lp -d <printer> -- <tmp>.pdf）および HPT raw（lp -d <printer> -o raw -- <tmp>.prn）自動出力、0600 一時ファイル RAII、Stdio::null()、タイムアウト/取消の kill+wait 回収、auto_pdf 併用時の短絡と fail-closed（Choice::Cancel / available=false）を実装。合成 TN5250 プリンター対向結合試験と独立最終レビューを確認。Windows 自動印刷・実 CUPS サーバー・物理プリンター・実 IBM i ホストは未検証。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/settings/shared.rs",
+              "crates/server/src/application/settings.rs",
+              "crates/server/src/printer/os_print.rs",
+              "crates/server/src/printer/report.rs",
+              "crates/server/src/printer/mod.rs"
+            ],
+            "integration": [
+              "crates/server/tests/auto_print.rs",
+              ".aidev/works/20261212-native-auto-print-linux/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-auto-print-linux/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T13.auto-print-windows",
+          "origin": "T13.auto-print-windows",
+          "title": "帳票を指定OSプリンターへ自動出力する",
+          "environment": "windows x86_64",
+          "acceptance": "製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。",
+          "weight": "1/28",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows ネイティブ Win32 winspool.drv 自動印刷（有界チャンク・取消/期限切れ AbortPrinter・RAII ClosePrinter）を実装し、Windows MSVC 単体試験 2 件・結合試験 3 件（管理者境界・不正名拒否・実 OpenPrinterW fail-closed・auto_pdf 失敗短絡）・Linux 回帰・独立最終レビューを通過。実紙出力は対象外。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/printer/os_print.rs"
+            ],
+            "integration": [
+              "crates/server/tests/auto_print_windows.rs",
+              ".aidev/works/20261212-native-server-windows-t13/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-server-windows-t13/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T13.host-api",
+          "origin": "T13.host-api",
+          "title": "認可付き製品APIからホストサービス操作を完了する",
+          "environment": "HTTP",
+          "acceptance": "製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。",
+          "weight": "1/14",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "ts5250-serverへ認可付きネイティブHTTP API（/api/host/*、POST+JSON全14経路: attributes・signon/verify・command・lists/{objects,users,jobs,spools}・sql/query・ifs/{list,read}・spool/read・dtaq/{attributes,send,receive}）をts5250-hostserver clientで実装。SettingsStoreのscope/owner認可・共有資格情報境界・HostTrust TLS必須（平文フォールバックなし）・16並列上限（429）・ログアウト/終了/切断時の即時取消とOperationPermit解放順序・機密非露出をcrates/server 111件（host_api 5結合試験含む）とDISPLAY=:98 aidev smoke（19本）で検証。実IBM i実機は未確認。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/application/host/mod.rs",
+              "crates/server/src/application/host/ops.rs",
+              "crates/server/src/application/host/services.rs",
+              "crates/server/src/application/host/error.rs",
+              "crates/server/src/application/settings.rs"
+            ],
+            "integration": [
+              "crates/server/tests/host_api.rs",
+              ".aidev/works/20261212-native-host-api/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-host-api/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T13.host-ui-linux",
+          "origin": "T13.host-ui-linux",
+          "title": "WebViewからホスト一覧・SQL・IFS等の操作を完了する",
+          "environment": "linux x86_64",
+          "acceptance": "製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。",
+          "weight": "1/28",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "移行元の既存Vue（LauncherPane/HostListPane/SqlPane/IfsPane/SpoolPane/CommandPane）を再利用し、新設のnative/host-api.ts・hostCredentials.ts・HostCredentialBar.vue経由で現行Rust /api/host/*へ直接結線。未結線サブ操作および暗黙の旧URL自動通信を全面抑止。NodeなしPATHでの公式vue-tsc+Viteビルド、Bun試験（19件）、Linux実WebKitGTK 4.1 WebView（Xvfb :98）でのts5250-server --web-root ui/dist＋合成Hostserver全5ペイン描画・422 HOST_REJECTED・TLS fail-closed 409 CONFLICT・ログアウト時の資格情報/タブ消去・旧URL通信0件・aidev smoke（19本）を検証。通常配信先ui/dist 切替・Windows・実IBM i実機・外観ピクセル比較は未確認。",
+          "evidence": {
+            "implementation": [
+              "ui/src/native/host-api.ts",
+              "ui/src/stores/hostCredentials.ts",
+              "ui/src/components/HostCredentialBar.vue",
+              "ui/src/components/LauncherPane.vue",
+              "ui/src/components/HostListPane.vue",
+              "ui/src/components/SqlPane.vue",
+              "ui/src/components/IfsPane.vue",
+              "ui/src/components/SpoolPane.vue",
+              "ui/src/components/CommandPane.vue"
+            ],
+            "integration": [
+              "ui/test/native-host-api.test.ts",
+              "scripts/host-ui-webview-smoke.py",
+              ".aidev/works/20261212-native-host-ui-linux/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-host-ui-linux/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T13.host-ui-windows",
+          "origin": "T13.host-ui-windows",
+          "title": "WebViewからホスト一覧・SQL・IFS等の操作を完了する",
+          "environment": "windows x86_64",
+          "acceptance": "製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。",
+          "weight": "1/28",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "既存 Vue（ui/dist/）を再利用し、Windows 11 x86_64 MSVC（host_api 5試験全通過）および Node無しPATH＋Microsoft Edge CDP（scripts/host-ui-webview-smoke.py）で合成Hostserver全5ペイン描画・422・TLS fail-closed 409・ログアウト消去・旧URL通信0件、Linux WebKitGTK非回帰、独立最終レビューを確認。実IBM i・通常ui/dist 切替は対象外。",
+          "evidence": {
+            "implementation": [
+              "ui/src/native/host-api.ts",
+              "ui/src/stores/hostCredentials.ts",
+              "ui/src/components/HostCredentialBar.vue",
+              "ui/src/components/LauncherPane.vue"
+            ],
+            "integration": [
+              "crates/server/tests/host_api.rs",
+              "scripts/host-ui-webview-smoke.py",
+              ".aidev/works/20261212-native-vue-windows-ui/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-vue-windows-ui/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T13.cli-tui-linux",
+          "origin": "T13.cli-tui-linux",
+          "title": "CLI/TUIで接続・端末操作・切断する",
+          "environment": "linux x86_64",
+          "acceptance": "製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。",
+          "weight": "1/28",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "ts5250-server tui（HTTP 非待受け・Authority::local()）の Linux Node 非依存サブプロセス試験および実 Linux PTY 結合試験（raw モード遷移・秘匿欄非露出・TN5250 接続/入力/切断・TLS fail-closed・SIGTERM/EOF/BrokenPipe/HostClose・settings.lock と termios 復元）と独立最終レビューを確認。TN3270/VT 実ソケット、Windows、実 IBM i・OS IME は未検証。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/tui.rs",
+              "crates/server/src/main.rs"
+            ],
+            "integration": [
+              "crates/server/tests/tui.rs",
+              ".aidev/works/20261212-native-cli-tui-linux/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-cli-tui-linux/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T13.cli-tui-windows",
+          "origin": "T13.cli-tui-windows",
+          "title": "CLI/TUIで接続・端末操作・切断する",
+          "environment": "windows x86_64",
+          "acceptance": "製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。",
+          "weight": "1/28",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Windows MSVC で ts5250-server tui 結合試験 4 件（TN5250 接続/描画/秘匿/入力/Ctrl-Q・ヘルプ/誤種別/ビジー・TLS fail-closed・CTRL_BREAK_EVENT/EOF/BrokenPipe/ホスト切断）および Linux 回帰・独立最終レビューを通過。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/tui.rs"
+            ],
+            "integration": [
+              "crates/server/tests/tui.rs",
+              ".aidev/works/20261212-native-server-windows-t13/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-server-windows-t13/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T13.mcp-stdio",
+          "origin": "T13.mcp-stdio",
+          "title": "MCP stdioクライアントから端末・ホスト操作する",
+          "environment": "stdio",
+          "acceptance": "製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。",
+          "weight": "1/14",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "ts5250-serverへネイティブMCP stdioサブコマンド（ts5250-server mcp-stdio [--state-dir] [--host-ca-der]）を実装。HTTP非待受け・stdoutプロトコル専用・stderr診断分離・64KiB有界バイト行読取と超過復帰・逐次JSON-RPC 2.0ディスパッチ・通知無出力・既存application::mcp 13ツール委譲（5250秘匿欄マスク・全7ホストサービス・TLS未設定/未信頼CA fail-closed・機密非露出）・EOF/SIGTERM/BrokenPipe時のソケット切断およびsettings.lock解放をNodeなしサブプロセス結合試験（mcp_stdio 5本含むcrates/server 127件）とaidev smoke（19本）で検証。実IBM i実機・Windowsは未確認。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/mcp_stdio.rs",
+              "crates/server/src/main.rs",
+              "crates/server/src/lib.rs",
+              "crates/server/src/application/mod.rs"
+            ],
+            "integration": [
+              "crates/server/tests/mcp_stdio.rs",
+              ".aidev/works/20261212-native-mcp-stdio/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-mcp-stdio/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T13.mcp-http",
+          "origin": "T13.mcp-http",
+          "title": "MCP HTTPクライアントから認可付きで操作する",
+          "environment": "HTTP",
+          "acceptance": "製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。",
+          "weight": "1/14",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "ts5250-serverへ認可付きネイティブMCP HTTPエンドポイント（POST /api/mcp、JSON-RPC 2.0・MCP 2025-03-26ライフサイクルおよび既存settings/terminals/hostへインプロセス委譲する13ツール）を実装。Bearer/Cookie/Origin/Host/Content-Type/64KiB境界・id:nullおよびバッチ拒否・5250秘匿欄マスク・スコープ/ロール隔離・TLS未設定fail-closed・Bearer取消（HTTP 401）およびサーバー終了時の即時取消・機密非露出をcrates/server 116件（mcp_http 4結合試験含む）とaidev smoke（19本）で検証。実IBM i実機は未確認。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/application/mcp/mod.rs",
+              "crates/server/src/application/mcp/protocol.rs",
+              "crates/server/src/application/mod.rs",
+              "crates/server/src/application/settings.rs",
+              "crates/server/src/application/terminals.rs"
+            ],
+            "integration": [
+              "crates/server/tests/mcp_http.rs",
+              ".aidev/works/20261212-native-mcp-http/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-mcp-http/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T13.vscode",
+          "origin": "T13.vscode",
+          "title": "VS Codeからnative端末・ホスト操作する",
+          "environment": "VS Code / 方式未確定",
+          "acceptance": "製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。",
+          "weight": "1/14",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "vscode-extension/にnative Rust ts5250-server直接起動（Node無しPATH・0700 stateDir）・既存ビルド済みVue ui/distの厳格CSP Webviewホスト・AES-256-GCM秘密保護・.rs5250* v1スキーマ・ServiceManager複数ウィンドウ調停を実装し、実ts5250-server＋合成TN5250対向での接続/取得/切断・Origin 403・設定409競合・exit 0終了の8/8試験（59 expect）合格と独立最終レビューAPPROVEDを確認（VS Code GUI本体上での.vsix導入は未確認範囲として明記）。",
+          "evidence": {
+            "implementation": [
+              "vscode-extension/src/extension.ts",
+              "vscode-extension/src/serviceManager.ts",
+              "vscode-extension/src/nativeClient.ts",
+              "vscode-extension/src/rs5250EditorProvider.ts"
+            ],
+            "integration": [
+              "vscode-extension/test/native-integration.test.ts",
+              ".aidev/works/20261214-native-vscode-extension/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261214-native-vscode-extension/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T13.hllapi",
+          "origin": "T13.hllapi",
+          "title": "HLLAPI利用側から端末取得・入力・終了する",
+          "environment": "Windows native",
+          "acceptance": "製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。",
+          "weight": "1/14",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "外部依存ゼロの純 Rust C ABI 共有ライブラリ crates/hllapi（ts5250hllapi.dll / libts5250hllapi.so、hllapi/HLLAPI/WinHLLAPI/hllc）とサーバー側 POST /api/hllapi（認証・所有境界、PublicScreen 秘匿マスク、11 中核機能 1/2/3/4/5/7/8/10/21/22/40、保護セル rc=5 と @R 解除、未対応機能 rc=10）を実装。Linux・Windows MSVC ビルド＆ユニット／結合テスト、Windows 11 Node 非依存 PATH 上の実 ts5250hllapi.dll（ctypes.WinDLL）利用側 E2E、全体 aidev smoke 19/19、独立最終レビューを通過。実 IBM i ホスト対向・32-bit x86・拡張機能網羅は対象外。",
+          "evidence": {
+            "implementation": [
+              "crates/hllapi/Cargo.toml",
+              "crates/hllapi/src/lib.rs",
+              "crates/hllapi/src/http.rs",
+              "crates/server/src/application/hllapi.rs",
+              "crates/server/src/application/mod.rs",
+              "crates/server/src/terminal/mod.rs"
+            ],
+            "integration": [
+              "crates/server/tests/hllapi.rs",
+              "scripts/hllapi-windows-smoke.py",
+              ".aidev/works/20261212-native-hllapi/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-hllapi/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T13.customization-linux",
+          "origin": "T13.customization-linux",
+          "title": "外観・キー割当・マクロを画面から保存・再利用する",
+          "environment": "linux x86_64",
+          "acceptance": "製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。",
+          "weight": "1/28",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "既存 Vue の DesignMenu / KeybindingsPanel / MacroMenu を再利用し、ネイティブ /api/settings/appearance・/api/macros（AEAD 暗号化保存・鍵なし 409 MISSING_KEY fail-closed）・/api/terminals/{handle}/macro-step（サーバー内復号差し込み）へ結線。Rust 結合試験・Bun 試験・実 Linux WebKitGTK 4.1 結合試験（再起動・リロード永続化、秘密非露出、記録/改名/再生/キー発火/削除）と独立最終レビューを確認。Windows、実 IBM i・OS IME、既存 Vue (`ui/dist`) へ一本化済み。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/application/macros.rs",
+              "crates/server/src/application/settings.rs",
+              "crates/server/src/application/terminals.rs",
+              "ui/src/composables/useTheme.ts",
+              "ui/src/stores/macros.ts",
+              "ui/src/session-controller.ts"
+            ],
+            "integration": [
+              "crates/server/tests/customization.rs",
+              "ui/test/native-customization.test.ts",
+              "scripts/customization-webview-smoke.py",
+              ".aidev/works/20261212-native-customization-linux/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-customization-linux/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T13.customization-windows",
+          "origin": "T13.customization-windows",
+          "title": "外観・キー割当・マクロを画面から保存・再利用する",
+          "environment": "windows x86_64",
+          "acceptance": "製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。",
+          "weight": "1/28",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "既存 Vue（ui/dist/）を再利用し、Windows 11 x86_64 MSVC（customization 3試験全通過）および Node無しPATH＋Microsoft Edge CDP（scripts/customization-webview-smoke.py）でテーマ再起動永続化・キー割当・暗号化マクロ記録/改名/再生/削除、Linux WebKitGTK非回帰、独立最終レビューを確認。実IBM i・OS IME・通常ui/dist 切替は対象外。",
+          "evidence": {
+            "implementation": [
+              "crates/server/src/application/macros.rs",
+              "crates/server/src/application/settings.rs",
+              "ui/src/composables/useTheme.ts",
+              "ui/src/stores/macros.ts"
+            ],
+            "integration": [
+              "crates/server/tests/customization.rs",
+              "scripts/customization-webview-smoke.py",
+              ".aidev/works/20261212-native-vue-windows-ui/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-vue-windows-ui/review.md"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "T14",
+      "title": "OS/CPU別配布・ランタイム・新規インストール・新製品データ保全を検証し、配布の受け入れ結果を記録する",
+      "weight": "1/1",
+      "allocation": "Linux/Windowsの新規導入・更新保全と、macOSの範囲確定を5独立単位へ均等配分。",
+      "source": ".aidev/works/20261114-rust-webview-migration/tasks.md",
+      "routes": [
+        {
+          "id": "T14.install-linux",
+          "origin": "T14.install-linux",
+          "title": "配布物をクリーン環境へ導入しホスト接続する",
+          "environment": "linux x86_64",
+          "acceptance": "OS/CPU・ランタイム要件を確定し、配布物からNodeなしで初回起動・ホスト接続・端末入力・削除を確認する。",
+          "weight": "1/5",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "Linux x86_64配布要件文書・標準ライブラリ製アーカイブ生成・POSIX sh導入/削除・リポジトリ外クリーン環境でのNodeなし導入/初回起動（ts5250-server + 合成TN5250接続・Enter 0xF1往復、ts5250-desktop on Xvfb :98）/削除（--state-dir保持）を結合検証し独立最終レビュー承認済み。Windows/macOS配布・実IBM iホスト・OS IME・.deb/.rpm署名は対象外。",
+          "evidence": {
+            "implementation": [
+              "docs/reference/linux-distribution.md",
+              "scripts/package-linux.py"
+            ],
+            "integration": [
+              "scripts/linux-distribution-smoke.py",
+              ".aidev/works/20261212-native-distribution-linux/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-distribution-linux/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T14.install-windows",
+          "origin": "T14.install-windows",
+          "title": "配布物をクリーン環境へ導入しホスト接続する",
+          "environment": "windows x86_64",
+          "acceptance": "OS/CPU・ランタイム要件を確定し、配布物からNodeなしで初回起動・ホスト接続・端末入力・削除を確認する。",
+          "weight": "1/5",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "native Windows x86_64 MSVC 配布物 (.zip + install.ps1/uninstall.ps1) のクリーン導入・Node なし初回起動・TN5250 Enter 往復・明示切断・WebView2 デスクトップ起動・削除と --state-dir 保全・独立最終レビューを通過。",
+          "evidence": {
+            "implementation": [
+              "docs/reference/windows-distribution.md",
+              "scripts/package-windows.py"
+            ],
+            "integration": [
+              "scripts/windows-distribution-smoke.py",
+              ".aidev/works/20261212-native-distribution-windows/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-distribution-windows/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T14.update-linux",
+          "origin": "T14.update-linux",
+          "title": "配布物の更新・終了で新規データを保全する",
+          "environment": "linux x86_64",
+          "acceptance": "新規製品データをインストーラーの更新・終了・再起動後に保持し、失敗時の保全を確認する。",
+          "weight": "1/5",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "v0.1.0導入後の新規製品データ（アカウント・システム・セッション・外観・暗号化マクロ）が改ざんアーカイブ(Step 1 fail-closed)・0555導入先(Step 2 fail-closed)・0555 bin切替途中ロールバック(Step 3)でバイト単位保全され、v0.1.1正常更新・再起動後も全件保持されることを結合検証し独立最終レビュー承認済み。Windows/macOS配布・実IBM iホストは対象外。",
+          "evidence": {
+            "implementation": [
+              "docs/reference/linux-distribution.md",
+              "scripts/package-linux.py"
+            ],
+            "integration": [
+              "scripts/linux-distribution-smoke.py",
+              ".aidev/works/20261212-native-distribution-linux/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-distribution-linux/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T14.update-windows",
+          "origin": "T14.update-windows",
+          "title": "配布物の更新・終了で新規データを保全する",
+          "environment": "windows x86_64",
+          "acceptance": "新規製品データをインストーラーの更新・終了・再起動後に保持し、失敗時の保全を確認する。",
+          "weight": "1/5",
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "v0.1.0→v0.1.1 更新・再起動後の全製品データ保持、3 種の失敗経路（改ざん / ACL 拒否 / ロック済み実行ファイル切替え途中ロールバック）での既存版・データ保全と失敗後再起動・独立最終レビューを通過。",
+          "evidence": {
+            "implementation": [
+              "docs/reference/windows-distribution.md",
+              "scripts/package-windows.py"
+            ],
+            "integration": [
+              "scripts/windows-distribution-smoke.py",
+              ".aidev/works/20261212-native-distribution-windows/test-result.md"
+            ],
+            "review": [
+              ".aidev/works/20261212-native-distribution-windows/review.md"
+            ]
+          }
+        },
+        {
+          "id": "T14.macos",
+          "origin": "T14.macos",
+          "title": "macOS配布範囲を確定して新規導入を確認する",
+          "environment": "macOS / CPU未確定",
+          "acceptance": "対応対象と環境を確定し、配布・導入・更新とデータ保全を確認する。",
+          "weight": "1/5",
+          "status": "remaining",
+          "remaining_kind": "unknown_scope",
+          "note": "この条件の実装・結合検証・独立レビューが揃っていない。",
+          "evidence": {}
+        }
+      ]
+    }
+  ],
+  "basis_sha256": "ae053aeb18dc95bee09b0373a73a484578e18510eb5d76df1d9c7f237fac6b07",
+  "updated_at": "2026-12-17",
+  "previous_snapshot": "docs/migration/snapshots/before-20261217-vue-unification.json"
+}

@@ -1,15 +1,15 @@
 # rs5250の利用経路別受入進捗
 
-基準版 rs5250-acceptance-v1、集計日 2026-12-17、製品証拠の基準commit `64db35976f02afde32e0bcc526caf000abd0dfdd`。
+基準版 rs5250-acceptance-v1、集計日 2026-12-18、製品証拠の基準commit `d055e8c2a69ba0f3a5517ab7d7930ce8d9a92140`。
 
-**受入達成度 96.9％**（受入重み 407/30／14）。
-補助の完全受入率 78.6％（全経路受入済み 11／14分類）。
+**受入達成度 98.3％**（受入重み 413/30／14）。
+補助の完全受入率 85.7％（全経路受入済み 12／14分類）。
 
 固定された受入範囲の達成度を示す。工数、納期、タスク・work・テスト・commit件数は計算に使用しない。
 旧概算60％、旧親チェック8／14とは基準が異なり比較不能。初版の再算定による数字の差は開発増分へ加算しない。
 
-同一基準の前回差 4/7／14（+4.1ポイント）。
-新たな受入経路 T13.vscode、T8.native-contracts。
+同一基準の前回差 1/5／14（+1.4ポイント）。
+新たな受入経路 T14.macos。
 受入の取り消し なし。
 
 前回の公表JSONを保存して比較する。初版の比較元は同じ初回スナップショットであり、差は0となる。
@@ -29,7 +29,7 @@
 | T11 | hostserverの各サービスを追加設計し、Rustで契約・認可・実機互換を検証する | 1 | 済 |
 | T12 | TN3270・VTをそれぞれ追加設計し、Rustで既存契約を検証する | 1 | 済 |
 | T13 | GUI非依存のRustサーバーと全提供形態をnative APIで接続し、認可・秘密・MCP等を検証する | 1 | 済 |
-| T14 | OS/CPU別配布・ランタイム・新規インストール・新製品データ保全を検証し、配布の受け入れ結果を記録する | 4/5 | 残あり |
+| T14 | OS/CPU別配布・ランタイム・新規インストール・新製品データ保全を検証し、配布の受け入れ結果を記録する | 1 | 済 |
 
 ## 経路と証拠
 
@@ -201,9 +201,9 @@
   - implementation — [crates/desktop/src/main.rs](../../crates/desktop/src/main.rs)、[crates/server/src/settings/disk.rs](../../crates/server/src/settings/disk.rs)
   - integration — [scripts/native-lifecycle-windows.py](../../scripts/native-lifecycle-windows.py)、[.aidev/works/20261212-native-lifecycle-windows/task-results.md](../../.aidev/works/20261212-native-lifecycle-windows/task-results.md)、[.aidev/works/20261212-native-lifecycle-windows/test-result.md](../../.aidev/works/20261212-native-lifecycle-windows/test-result.md)
   - review — [.aidev/works/20261212-native-lifecycle-windows/review.md](../../.aidev/works/20261212-native-lifecycle-windows/review.md)
-- `T5.macos-scope` [範囲不明] macOSの対象条件と利用経路を確定し受け入れる（macOS / CPU未確定、重み 1/15）
+- `T5.macos-scope` [未検証] macOSの対象条件と利用経路を確定し受け入れる（macOS / CPU未確定、重み 1/15）
   - 受入条件 — 対応するOS/CPUと検証環境を確定し、起動・接続・入力・保存・終了を確認する。
-  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+  - 判定 — 対応範囲を macOS arm64 (GitHub Actions macos-latest) へ確定し、サーバー起動・Vue配信・合成5250往復・配布導入/更新/削除は Run 50171263579 で検証済み（T14.macos 受入）。一方、実機不在により macOS GUI WebView 操作・OS IME・OS 印刷は利用者決定Bに基づき未検証のまま remaining とする。
 
 ### T6 全プロセスの反復計測と長時間運転を行い、採用済みTauriの実運用条件を記録する
 
@@ -885,12 +885,15 @@ Linux/Windowsの新規導入・更新保全と、macOSの範囲確定を5独立�
   - implementation — [docs/reference/windows-distribution.md](../../docs/reference/windows-distribution.md)、[scripts/package-windows.py](../../scripts/package-windows.py)
   - integration — [scripts/windows-distribution-smoke.py](../../scripts/windows-distribution-smoke.py)、[.aidev/works/20261212-native-distribution-windows/test-result.md](../../.aidev/works/20261212-native-distribution-windows/test-result.md)
   - review — [.aidev/works/20261212-native-distribution-windows/review.md](../../.aidev/works/20261212-native-distribution-windows/review.md)
-- `T14.macos` [範囲不明] macOS配布範囲を確定して新規導入を確認する（macOS / CPU未確定、重み 1/5）
+- `T14.macos` [受入済み] macOS配布範囲を確定して新規導入を確認する（macOS / CPU未確定、重み 1/5）
   - 受入条件 — 対応対象と環境を確定し、配布・導入・更新とデータ保全を確認する。
-  - 判定 — この条件の実装・結合検証・独立レビューが揃っていない。
+  - 判定 — GitHub Actions macos-latest (arm64) 実CI Run 50171263579 (job 154729325631, commit d055e8c) で Vue ビルド・テスト (57 pass)、ts5250-server/desktop ビルド、Vue静的配信・symlink拒否試験、および scripts/macos-ci-smoke.py（v1/v2配布アーカイブ生成・新規導入・Node無し起動・Vue配信・合成5250往復・v2更新データ保全・改ざん拒否・削除データ保全）全通過と独立最終レビュー承認を確認。GUI WebView操作・OS IME・OS印刷・Apple公証/.dmg・x86_64・IBM i実機は対象外。
+  - implementation — [docs/reference/macos-distribution.md](../../docs/reference/macos-distribution.md)、[scripts/package-linux.py](../../scripts/package-linux.py)、[.github/workflows/macos-ci.yml](../../.github/workflows/macos-ci.yml)、[crates/server/src/assets.rs](../../crates/server/src/assets.rs)
+  - integration — [scripts/macos-ci-smoke.py](../../scripts/macos-ci-smoke.py)、[.aidev/works/20261217-native-macos-ci/task-results.md](../../.aidev/works/20261217-native-macos-ci/task-results.md)
+  - review — [.aidev/works/20261217-native-macos-ci/review.md](../../.aidev/works/20261217-native-macos-ci/review.md)
 
 ## 残り経路
 
-T5.macos-scope、T10.live-host-linux、T10.live-host-windows、T14.macos
+T5.macos-scope、T10.live-host-linux、T10.live-host-windows
 
 [更新規約](policy.md) / [JSON台帳](progress.json) / [固定重みの基準](progress-basis-v1.json)
