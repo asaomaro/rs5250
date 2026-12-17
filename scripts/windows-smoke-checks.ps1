@@ -40,14 +40,14 @@ function Probe-Event([string]$Json) {
         return ,$child.Records.ToArray()
     } finally { $reader.Dispose() }
 }
-foreach ($json in @('{"event":["webview-ready"],"foundation":true,"health":true,"noticeVisible":true}', '{"event":null}', '{"event":42}')) {
+foreach ($json in @('{"event":["vue-ready"],"vue":true,"health":true}', '{"event":null}', '{"event":42}')) {
     $events = Probe-Event $json
     Assert-Check ($events.Count -eq 0) 'invalid_event_container_accepted'
 }
-$events = Probe-Event '{"event":"webview-ready","foundation":[true],"health":true,"noticeVisible":true}'
-Assert-Check ($events.Count -eq 1 -and -not $events[0].foundation) 'invalid_render_boolean_accepted'
-$events = Probe-Event '{"event":"webview-ready","foundation":true,"health":true,"noticeVisible":true}'
-Assert-Check ($events.Count -eq 1 -and $events[0].foundation) 'valid_render_boolean_rejected'
+$events = Probe-Event '{"event":"vue-ready","vue":[true],"health":true}'
+Assert-Check ($events.Count -eq 1 -and -not $events[0].vue) 'invalid_render_boolean_accepted'
+$events = Probe-Event '{"event":"vue-ready","vue":true,"health":true}'
+Assert-Check ($events.Count -eq 1 -and $events[0].vue) 'valid_render_boolean_rejected'
 foreach ($uri in @('http://localhost:1234/', 'http://user@127.0.0.1:1234/', 'http://127.0.0.1:0/', 'https://127.0.0.1:1234/')) {
     Expect-Rejected { [void](Assert-OwnedUri $uri) }
 }

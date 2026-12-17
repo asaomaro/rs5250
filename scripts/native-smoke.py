@@ -48,9 +48,9 @@ class Process:
                         event = candidate['event']
                         if event in {'window-ready', 'status-visible', 'webview-timeout'}:
                             record = {'event': event}
-                        elif event == 'webview-ready':
+                        elif event == 'vue-ready':
                             record = {'event': event, **{key: candidate.get(key) is True
-                                      for key in ('foundation', 'health', 'noticeVisible', 'terminalAvailable')}}
+                                      for key in ('vue', 'health')}}
                         elif event == 'server-ready' and isinstance(candidate.get('url'), str):
                             endpoint(candidate['url'])
                             record = {'event': event, 'url': candidate['url']}
@@ -145,7 +145,7 @@ def verify_http(url):
     assert status == 200 and json.loads(body) == {'status': 'ok'}
     assert headers['content-type'] == 'application/json'
     status, headers, html = request(url, '/')
-    assert status == 200 and b'id="foundation"' in html
+    assert status == 200 and b'id="app"' in html
     assert headers['cache-control'] == 'no-cache'
     parser = AssetReferences()
     parser.feed(html.decode('utf-8'))
@@ -203,8 +203,8 @@ def desktop(web_root, mode, state_root=None):
                 assert (state_root / 'settings.lock').is_file(), '保存先を開いていません'
             if mode != 'window-close':
                 verify_http(ready['url'])
-            rendered = child.event('webview-ready')
-            assert all(rendered.get(key) is True for key in ('foundation', 'health', 'noticeVisible', 'terminalAvailable'))
+            rendered = child.event('vue-ready')
+            assert all(rendered.get(key) is True for key in ('vue', 'health'))
             child.finish(terminate=mode != 'window-close')
         return {'scenario': mode, 'native_gui': True, 'no_node_path': True,
                 'settings_opened': state_root is not None}
@@ -216,7 +216,7 @@ def main():
     if not os.sys.platform.startswith('linux'):
         raise SystemExit('このsmokeはLinux用です。他OSの検証は未実施です')
     parser = argparse.ArgumentParser()
-    parser.add_argument('--web-root', type=Path, default=ROOT / 'web')
+    parser.add_argument('--web-root', type=Path, default=ROOT / 'ui/dist')
     parser.add_argument('--server-only', action='store_true')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='ts5250-native-smoke-') as directory:

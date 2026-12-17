@@ -3,7 +3,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string]$BinaryRoot,
-    [ValidateNotNullOrEmpty()][string]$WebRoot = (Join-Path (Split-Path $PSScriptRoot -Parent) 'web')
+    [ValidateNotNullOrEmpty()][string]$WebRoot = (Join-Path (Join-Path (Split-Path $PSScriptRoot -Parent) 'ui') 'dist')
 )
 
 Set-StrictMode -Version Latest
@@ -129,9 +129,9 @@ function Pump-Events($Child) {
                     [void](Assert-OwnedUri $url)
                     $record = [PSCustomObject]@{ event = 'server-ready'; url = $url }
                 }
-                'webview-ready' {
-                    $record = [PSCustomObject]@{ event = 'webview-ready' }
-                    foreach ($key in @('foundation', 'health', 'noticeVisible', 'terminalAvailable')) {
+                'vue-ready' {
+                    $record = [PSCustomObject]@{ event = 'vue-ready' }
+                    foreach ($key in @('vue', 'health')) {
                         $value = Read-Property $candidate $key
                         Add-Member -InputObject $record -NotePropertyName $key -NotePropertyValue ($value -is [bool] -and $value)
                     }
@@ -251,7 +251,7 @@ function Verify-Http([string]$Url) {
     $rootResponse = Invoke-OwnedRequest $Url '/'
     Assert-Check ($rootResponse.Status -eq 200 -and $rootResponse.Headers['content-type'].StartsWith('text/html') -and $rootResponse.Headers['cache-control'] -eq 'no-cache') 'html_contract_mismatch'
     $html = [Text.Encoding]::UTF8.GetString($rootResponse.Body)
-    Assert-Check ($html.Contains('id="foundation"')) 'foundation_root_missing'
+    Assert-Check ($html.Contains('id="app"')) 'vue_root_missing'
     $scriptPattern = @'
 <script\b[^>]*\bsrc\s*=\s*["']([^"']+)["']
 '@
@@ -397,8 +397,8 @@ try {
                 $ready = Wait-Event $child 'server-ready'
                 Assert-Check ([IO.File]::Exists((Join-Path $state 'settings.lock'))) 'state_not_opened'
                 if ($mode -eq 'native-close') { Verify-Http $ready.url }
-                $rendered = Wait-Event $child 'webview-ready'
-                Assert-Check ($rendered.foundation -and $rendered.health -and $rendered.noticeVisible -and $rendered.terminalAvailable) 'initial_render_mismatch'
+                $rendered = Wait-Event $child 'vue-ready'
+                Assert-Check ($rendered.vue -and $rendered.health) 'initial_render_mismatch'
                 if ($mode -eq 'window-close') { Wait-OwnedExit $child $true } else { Close-OwnedWindow $child }
             }
             Write-Result $mode 'normal' $usesSettings

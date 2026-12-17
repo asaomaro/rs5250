@@ -38,7 +38,7 @@ def server(binary, root):
            if not any(word in key.upper() for word in ('AS400', 'PUB400', 'SECRET', 'TS5250_STATE_KEY'))}
     env['PATH'] = str(Path(env['SYSTEMROOT']) / 'System32') if sys.platform == 'win32' else str(root)
     assert all(shutil.which(tool, path=env['PATH']) is None for tool in ('node', 'npm', 'npx'))
-    command = [str(binary), '--web-root', str(ROOT / 'web'), '--state-dir', str(root / 'state')]
+    command = [str(binary), '--web-root', str(ROOT / 'ui/dist'), '--state-dir', str(root / 'state')]
     with subprocess.Popen(command, env=env, stdin=subprocess.DEVNULL,
                           stdout=subprocess.DEVNULL, stderr=subprocess.PIPE) as process:
         receipt = queue.Queue()
