@@ -92,6 +92,7 @@ impl Snapshot {
 }
 
 /// root自体と途中のsymlinkも拒否し、資産の出所を明示指定の通常directoryに限定する。
+/// macOSではOS標準のroot symlink（/var -> private/var 等）のみ親経路として許容する。
 fn reject_symlink_components(path: &Path, cancelled: &AtomicBool) -> Result<(), ServerError> {
     let absolute = if path.is_absolute() {
         path.to_path_buf()
@@ -109,10 +110,30 @@ fn reject_symlink_components(path: &Path, cancelled: &AtomicBool) -> Result<(), 
             .file_type()
             .is_symlink()
         {
+            if is_macos_system_root_symlink(&part) {
+                continue;
+            }
             return Err(ServerError::InvalidAssets);
         }
     }
     Ok(())
+}
+
+/// macOS標準のroot firmlink/symlinkだけをreadlink照合付きで識別する。
+#[cfg(target_os = "macos")]
+fn is_macos_system_root_symlink(part: &Path) -> bool {
+    let expected = match part.to_str() {
+        Some("/var") => Path::new("private/var"),
+        Some("/tmp") => Path::new("private/tmp"),
+        Some("/etc") => Path::new("private/etc"),
+        _ => return false,
+    };
+    fs::read_link(part).is_ok_and(|target| target == expected)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn is_macos_system_root_symlink(_part: &Path) -> bool {
+    false
 }
 
 struct Builder<'a> {

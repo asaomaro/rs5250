@@ -4,10 +4,10 @@
     "version": "rs5250-acceptance-v1",
     "reason": "利用経路の独立受入へ再算定。旧概算60％や親チェック8/14との実開発差を算出しない。"
   },
-  "as_of": "2026-12-17",
-  "source_revision": "64db35976f02afde32e0bcc526caf000abd0dfdd",
+  "as_of": "2026-12-18",
+  "source_revision": "d055e8c2a69ba0f3a5517ab7d7930ce8d9a92140",
   "basis": "docs/migration/progress-basis-v1.json",
-  "previous": "docs/migration/snapshots/before-20261214-vscode-extension.json",
+  "previous": "docs/migration/snapshots/before-20261217-macos-ci.json",
   "legacy": {
     "parent_complete": 8,
     "parent_count": 14,
@@ -633,8 +633,8 @@
           "acceptance": "対応するOS/CPUと検証環境を確定し、起動・接続・入力・保存・終了を確認する。",
           "weight": "1/15",
           "status": "remaining",
-          "remaining_kind": "unknown_scope",
-          "note": "この条件の実装・結合検証・独立レビューが揃っていない。",
+          "remaining_kind": "unverified",
+          "note": "対応範囲を macOS arm64 (GitHub Actions macos-latest) へ確定し、サーバー起動・Vue配信・合成5250往復・配布導入/更新/削除は Run 50171263579 で検証済み（T14.macos 受入）。一方、実機不在により macOS GUI WebView 操作・OS IME・OS 印刷は利用者決定Bに基づき未検証のまま remaining とする。",
           "evidence": {}
         }
       ]
@@ -3236,15 +3236,29 @@
           "environment": "macOS / CPU未確定",
           "acceptance": "対応対象と環境を確定し、配布・導入・更新とデータ保全を確認する。",
           "weight": "1/5",
-          "status": "remaining",
-          "remaining_kind": "unknown_scope",
-          "note": "この条件の実装・結合検証・独立レビューが揃っていない。",
-          "evidence": {}
+          "status": "accepted",
+          "remaining_kind": null,
+          "note": "GitHub Actions macos-latest (arm64) 実CI Run 50171263579 (job 154729325631, commit d055e8c) で Vue ビルド・テスト (57 pass)、ts5250-server/desktop ビルド、Vue静的配信・symlink拒否試験、および scripts/macos-ci-smoke.py（v1/v2配布アーカイブ生成・新規導入・Node無し起動・Vue配信・合成5250往復・v2更新データ保全・改ざん拒否・削除データ保全）全通過と独立最終レビュー承認を確認。GUI WebView操作・OS IME・OS印刷・Apple公証/.dmg・x86_64・IBM i実機は対象外。",
+          "evidence": {
+            "implementation": [
+              "docs/reference/macos-distribution.md",
+              "scripts/package-linux.py",
+              ".github/workflows/macos-ci.yml",
+              "crates/server/src/assets.rs"
+            ],
+            "integration": [
+              "scripts/macos-ci-smoke.py",
+              ".aidev/works/20261217-native-macos-ci/task-results.md"
+            ],
+            "review": [
+              ".aidev/works/20261217-native-macos-ci/review.md"
+            ]
+          }
         }
       ]
     }
   ],
   "basis_sha256": "ae053aeb18dc95bee09b0373a73a484578e18510eb5d76df1d9c7f237fac6b07",
-  "updated_at": "2026-12-17",
-  "previous_snapshot": "docs/migration/snapshots/before-20261217-vue-unification.json"
+  "updated_at": "2026-12-18",
+  "previous_snapshot": "docs/migration/snapshots/before-20261217-macos-ci.json"
 }
