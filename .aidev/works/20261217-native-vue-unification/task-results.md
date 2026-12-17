@@ -37,3 +37,12 @@
   - `env -u WAYLAND_DISPLAY DISPLAY=:98 GDK_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 /usr/bin/python3 scripts/vue-webview-smoke.py` — PASS (`5250_keyboard`, `5250_extended`, `tn3270`, `vt_keys_paste_resize`, `printer_scs_preview_download_print_eoj`, `printer_hpt_nonpreview_download_eoj`, `associated_printer_switch_return_close`, `associated_printer_failure_fallback_notice`, `logout_revokes_access` 全 `true`, `node_free_server: true`)
   - `LD_LIBRARY_PATH=/tmp/rs5250-native-xvfb/root/usr/lib/x86_64-linux-gnu python3 scripts/native-lifecycle-linux.py --xvfb /tmp/rs5250-native-xvfb/root/usr/bin/Xvfb --rounds 1` — PASS (`ui/dist`, `no_node_path: true`, 全 5 項目 `true`)
   - `LD_LIBRARY_PATH=/tmp/rs5250-native-xvfb/root/usr/lib/x86_64-linux-gnu python3 scripts/native-resource-benchmark-linux.py --xvfb /tmp/rs5250-native-xvfb/root/usr/bin/Xvfb --idle-rounds 1 --active-rounds 1 --long-run-cycles 2` — PASS (`ui/dist`, `no_node_path: true`, `residual_processes: 0`, `all_peers_eof: true`, idle max RSS 416 MB / PSS 255 MB, active max RSS 419 MB / PSS 259 MB, long_run max settle RSS 422 MB / PSS 261 MB)
+
+## T4: Windows 実 WebView2 / Edge CDP（`ui/dist`）での Vue 全シナリオ・起動確認の再取得
+- 変更ファイル:
+  - `scripts/vue-webview-smoke.py`（Enter 後の `.busy-overlay` 解除待機、および `.grid-row` 実測矩形からのポインター座標算出で OS/DPI 非依存化）
+- 検証結果:
+  - Windows MSVC ビルド: `cargo.exe build -j 4 -p ts5250-server -p ts5250-desktop --offline --locked --target-dir "$env:TEMP\rs5250-win-target"` — PASS
+  - Windows 起動 smoke (`ui\dist`): `scripts\windows-smoke.ps1 -BinaryRoot "$env:TEMP\rs5250-win-target\debug"` — PASS (`standalone`, `native-close`, `window-close`, `early-close`, `missing-assets` 全 5 シナリオ `no_node_path: true`, `vue-ready`)
+  - Windows 実 WebView2 / Edge CDP 全 9 シナリオ: `C:\Windows\py.exe -3 -I scripts\vue-webview-smoke.py --server "$env:TEMP\rs5250-win-target\debug\ts5250-server.exe"` — PASS (`edge-cdp`, `reused-vue-dist`, `node_free_server: true`, 全 9 シナリオ `true`)
+  - Linux WebKitGTK 4.1 同一スクリプト再確認 — PASS

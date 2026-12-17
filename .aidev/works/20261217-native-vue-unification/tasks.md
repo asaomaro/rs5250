@@ -25,7 +25,7 @@
   - 検証: `cargo build -p ts5250-desktop -p ts5250-server --offline --locked`、Linux Xvfb で `terminal-webview-smoke.py` の Vue 全シナリオ、`native-lifecycle-linux.py`、`native-resource-benchmark-linux.py`
   AC: AC3
 
-- [ ] T4: Windows 実 WebView2（`ui/dist`）での Vue 全シナリオ・起動確認の再取得
+- [x] T4: Windows 実 WebView2（`ui/dist`）での Vue 全シナリオ・起動確認の再取得
   - 対象: `scripts/terminal-webview-smoke.py`（Windows 差分があれば最小調整）, `scripts/windows-smoke.ps1`
   - 壊れ得る操作: Windows WebView2 での起動・終了、5250 キー・拡張欄/スクロールバー/ポインター・TN3270・VT・5250 プリンター（SCS/HPT/OS 印刷/EOJ）・関連プリンター（切替/失敗通知）
   - 検証: Windows `cargo.exe build -p ts5250-desktop -p ts5250-server --offline --locked`、`windows-smoke.ps1`、`py.exe -3 -I scripts/terminal-webview-smoke.py` の Vue 全シナリオ

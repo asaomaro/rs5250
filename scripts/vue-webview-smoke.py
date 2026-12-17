@@ -537,7 +537,8 @@ def main() -> int:
               inp.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', code: 'Enter', bubbles: true, cancelable: true}));
             })()""")
             expect_event(ev["key"], "5250-enter-ok")
-            driver.pump(0.2)
+            wait_js(driver, "!document.querySelector('.busy-overlay')", "5250 unlocked after Enter")
+            driver.pump(0.25)
             driver.eval_js("""(() => {
               const pane = document.querySelector('.pane');
               pane.focus();
@@ -551,18 +552,13 @@ def main() -> int:
             click_launcher_session(driver, "Sys-ext", "Vue5250Ext")
             expect_event(ev["ext"], "ext-screen")
             wait_js(driver, "Boolean(document.querySelector('.gui-selection') && document.querySelector('.gui-scrollbar'))", "extended GUI controls")
-            # Send pointer click at 1-based row 9 col 18 (button region)
+            # Send pointer click at 1-based row 9 col 18 (button region, measured from rendered .grid-row)
             driver.eval_js("""(() => {
               const grid = document.querySelector('.grid');
-              const rect = grid.getBoundingClientRect();
-              const cs = getComputedStyle(grid);
-              const padX = parseFloat(cs.paddingLeft) || 0;
-              const padY = parseFloat(cs.paddingTop) || 0;
-              const ruler = grid.querySelector('.grid-ruler');
-              const ch = ruler ? ruler.getBoundingClientRect().width / 10 : parseFloat(cs.fontSize) * 0.6;
-              const lh = parseFloat(cs.fontSize) * 1.25;
-              const x = rect.left + padX + (18 - 0.5) * ch;
-              const y = rect.top + padY + (9 - 0.5) * lh;
+              const rowEl = grid.querySelectorAll('.grid-row')[8];
+              const rr = rowEl.getBoundingClientRect();
+              const x = rr.left + (18 - 0.5) * (rr.width / 80);
+              const y = rr.top + rr.height / 2;
               grid.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, detail: 1}));
             })()""")
             expect_event(ev["ext"], "ext-pointer-ok")
