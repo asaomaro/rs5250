@@ -12,7 +12,7 @@
   - 検証: ローカル Linux で `python3 scripts/macos-ci-smoke.py`（Linux 互換確認）と `python3 -m py_compile scripts/package-linux.py scripts/macos-ci-smoke.py`
   AC: AC1, AC2, AC3
 
-- [ ] T2: `feature/native-macos-ci` を push し、GitHub Actions `macos-latest` 実実行で AC2・AC3 の全通過を確認（macOS 固有のビルド・テスト失敗があれば最小修正）
+- [x] T2: `feature/native-macos-ci` を push し、GitHub Actions `macos-latest` 実実行で AC2・AC3 の全通過を確認（macOS 固有のビルド・テスト失敗があれば最小修正）
   - 対象: `.github/workflows/macos-ci.yml`, `scripts/macos-ci-smoke.py`（必要なら macOS 固有ビルド修正）
   - 壊れ得る操作: macOS arm64 での Vue ビルド・Rust ビルド・サーバー起動・配布導入/更新/削除
   - 検証: `gh run list` / `gh run watch` で `macos-latest` 実実行 `conclusion == success` を確認し、実行 ID と結果を `task-results.md` へ記録

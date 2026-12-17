@@ -9,3 +9,19 @@
 - ローカル POSIX 互換検証結果:
   - `python3 -m py_compile scripts/package-linux.py scripts/macos-ci-smoke.py` — PASS
   - `python3 scripts/macos-ci-smoke.py` (Linux) — PASS (`no_node_path`, `package_v1_v2`, `fresh_install`, `vue_dist_served`, `synthetic_5250_connect_input_close`, `upgrade_preserves_state`, `tampered_archive_rejected`, `uninstall_preserves_state` 全 `true`)
+
+## T2: GitHub Actions `macos-latest`（arm64）実実行・macOS 固有不具合修正
+- 初回実行（Run `50170188737` / commit `03f9b39`）での検知と修正:
+  - Vue ビルド・テスト（57/57）・`ts5250-server` / `ts5250-desktop` ビルドは初回から通過。
+  - `built_vue_shaped_static_assets_are_served_with_healthz` が `InvalidAssets` で失敗。原因は macOS の `TempDir`（`/var/folders/...`）に含まれる OS 標準 root symlink（`/var -> private/var`）を `crates/server/src/assets.rs::reject_symlink_components` が拒否していたこと。
+  - `crates/server/src/assets.rs` で macOS のみ `read_link` 照合付きで `/var -> private/var`・`/tmp -> private/tmp`・`/etc -> private/etc` の親経路だけを許容し、ユーザー作成 symlink や `web_root` 内 symlink の拒否は維持。併せて `crates/server/src/settings/mod.rs` の macOS 未使用 import 警告を `#[cfg(any(target_os = "linux", target_os = "windows"))]` で整理し、`.github/workflows/macos-ci.yml` に `symlinks_and_special_files_are_rejected_in_permitted_trees` を追加（commit `d055e8c`）。
+- 通過した実 CI 証跡:
+  - GitHub Actions Run: `50171263579`（Job `macos-arm64` ID `154729325631`, URL: `https://github.com/asaomaro/rs5250/actions/runs/50171263579`, commit `d055e8c2a69ba0f3a5517ab7d7930ce8d9a92140`）
+  - 結果: `conclusion == success`（6m27s）
+  - Vue ビルド（`PATH=/no-node-runtime bun ui/build.ts`）+ `bun test ui/test/`: `57 pass`
+  - Rust ビルド（`cargo build -p ts5250-server -p ts5250-desktop --locked`）: PASS
+  - `cargo test -p ts5250-server --test server built_vue_shaped_static_assets_are_served_with_healthz --locked`: `1 passed`
+  - `cargo test -p ts5250-server --test server symlinks_and_special_files_are_rejected_in_permitted_trees --locked`: `1 passed`
+  - `python3 scripts/macos-ci-smoke.py`: `{"platform": "darwin", "no_node_path": true, "package_v1_v2": true, "fresh_install": true, "vue_dist_served": true, "synthetic_5250_connect_input_close": true, "upgrade_preserves_state": true, "tampered_archive_rejected": true, "uninstall_preserves_state": true}`
+- 対象外 / 未検証の境界:
+  - 実 macOS GUI WebView 操作、OS IME、OS 印刷、Apple 公証 / `.dmg`、`x86_64`、IBM i 実機接続は対象外（`T5.macos-scope` は引き続き `remaining`）。
