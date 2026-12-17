@@ -38,8 +38,10 @@ jobs:
       - name: Build ts5250-server and ts5250-desktop on macOS arm64
         run: cargo build -p ts5250-server -p ts5250-desktop --locked
 
-      - name: Run ts5250-server static serving and healthz contract test
-        run: cargo test -p ts5250-server --test server built_vue_shaped_static_assets_are_served_with_healthz --locked
+      - name: Run ts5250-server static serving, healthz, and symlink security tests
+        run: |
+          cargo test -p ts5250-server --test server built_vue_shaped_static_assets_are_served_with_healthz --locked
+          cargo test -p ts5250-server --test server symlinks_and_special_files_are_rejected_in_permitted_trees --locked
 
       - name: Run macOS distribution, Node-free server startup, Vue serving, and synthetic 5250 smoke
         run: python3 scripts/macos-ci-smoke.py
