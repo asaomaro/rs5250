@@ -57,7 +57,7 @@ function sessionValue(id: string, system: string, scope: NativeScope, form: Sess
       : undefined;
   if (!kind ||
       form.katakanaVariant === 'katakana-ex' || form.deviceNameRetry || form.keepAlive || form.keepAliveOptions ||
-      (form.connectionHold !== undefined && form.connectionHold !== 'never') || form.enhanced ||
+      (form.connectionHold !== undefined && form.connectionHold !== 'never') ||
       form.watermark || form.pcCommand || form.webhook ||
       form.printer || form.transformTo || form.dtaqWatch || form.msgWatch ||
       (form.vtEncoding !== undefined && form.vtEncoding !== 'utf-8') ||
@@ -70,16 +70,24 @@ function sessionValue(id: string, system: string, scope: NativeScope, form: Sess
     const device = form.associatedPrinter?.trim();
     const sessionRef = form.associatedPrinterSession?.trim();
     if (device && sessionRef) throw new NativeRequestError(0, 'UNSUPPORTED_SETTINGS');
+    let associated_printer: Record<string, unknown> | undefined;
     if (sessionRef) {
       const parsed = selectedRef(sessionRef);
       if (parsed.scope !== scope) throw new NativeRequestError(0, 'UNSUPPORTED_SETTINGS');
-      display_options = {protocol: 'tn5250', associated_printer: {kind: 'session', session: parsed.id}};
+      associated_printer = {kind: 'session', session: parsed.id};
     } else if (device) {
-      display_options = {protocol: 'tn5250', associated_printer: {kind: 'device', name: device}};
+      associated_printer = {kind: 'device', name: device};
+    }
+    if (associated_printer || form.enhanced) {
+      display_options = {
+        protocol: 'tn5250',
+        ...(associated_printer ? {associated_printer} : {}),
+        ...(form.enhanced ? {enhanced: true} : {}),
+      };
     } else if (display_options?.protocol === 'tn5250') {
       display_options = undefined;
     }
-  } else if (form.associatedPrinter || form.associatedPrinterSession) {
+  } else if (form.associatedPrinter || form.associatedPrinterSession || form.enhanced) {
     throw new NativeRequestError(0, 'UNSUPPORTED_SETTINGS');
   }
   const next: NativeSession = {...previous, id, label: form.name, system, kind, ccsid: form.ccsid ?? null, device: form.deviceName || null};

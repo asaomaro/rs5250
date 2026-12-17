@@ -25,3 +25,15 @@
   - `python3 scripts/native-vue-client-smoke.py --server target/debug/ts5250-server --bun /tmp/rs5250-vue-research/bun-linux-x64/bun` — PASS (全 12 項目 `true`, `node_absent: true`)
   - Linux WebView 5250 回帰 (`terminal-webview-smoke.py --vue --web-root ui/dist`) — PASS (全 11 項目 `true`)
   - 独立 taskcheck (R1: 3 findings 修正、R2: 2 findings 修正)
+
+## T3: Linux 実 WebView 全シナリオ・寿命/資源再計測（`ui/dist`）
+- 変更ファイル:
+  - `crates/server/src/settings/model.rs`, `crates/server/src/application/settings.rs`（保存 5250 セッションの `display_options.enhanced` 対応）
+  - `ui/src/native/settings.ts`, `ui/src/stores/systems.ts`, `ui/test/native-systems.test.ts`, `ui/provenance.json`（`enhanced` 双方向マッピング）
+  - `scripts/vue-webview-smoke.py`（Linux WebKitGTK 4.1 / Windows Edge WebView2 CDP 共通の Vue 実 WebView 全 9 シナリオ試験）
+- 設計メモ: `customization-webview-smoke.py` と同一の無改変 `ts5250-server` + `ui/dist` 実 WebView 方式を採用したため、`crates/desktop/src/main.rs` へ新規テスト専用 probe を増設せず安全境界を維持した。
+- 検証結果:
+  - `PATH=/no-node-runtime /tmp/rs5250-vue-research/bun-linux-x64/bun test ui/test/` — PASS (`57 pass / 0 fail / 1172 expect`)
+  - `env -u WAYLAND_DISPLAY DISPLAY=:98 GDK_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 /usr/bin/python3 scripts/vue-webview-smoke.py` — PASS (`5250_keyboard`, `5250_extended`, `tn3270`, `vt_keys_paste_resize`, `printer_scs_preview_download_print_eoj`, `printer_hpt_nonpreview_download_eoj`, `associated_printer_switch_return_close`, `associated_printer_failure_fallback_notice`, `logout_revokes_access` 全 `true`, `node_free_server: true`)
+  - `LD_LIBRARY_PATH=/tmp/rs5250-native-xvfb/root/usr/lib/x86_64-linux-gnu python3 scripts/native-lifecycle-linux.py --xvfb /tmp/rs5250-native-xvfb/root/usr/bin/Xvfb --rounds 1` — PASS (`ui/dist`, `no_node_path: true`, 全 5 項目 `true`)
+  - `LD_LIBRARY_PATH=/tmp/rs5250-native-xvfb/root/usr/lib/x86_64-linux-gnu python3 scripts/native-resource-benchmark-linux.py --xvfb /tmp/rs5250-native-xvfb/root/usr/bin/Xvfb --idle-rounds 1 --active-rounds 1 --long-run-cycles 2` — PASS (`ui/dist`, `no_node_path: true`, `residual_processes: 0`, `all_peers_eof: true`, idle max RSS 416 MB / PSS 255 MB, active max RSS 419 MB / PSS 259 MB, long_run max settle RSS 422 MB / PSS 261 MB)

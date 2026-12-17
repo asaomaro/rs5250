@@ -166,12 +166,16 @@ impl SettingsApi {
                 ccsid,
                 device_name,
                 associated_printer,
+                enhanced,
             }) => {
                 let transport = self.prepare(endpoint)?;
                 let mut options = DisplayOptions::new(DisplayConfig {
                     ccsid,
                     alternate: ScreenSize::Size27x132,
                 });
+                if enhanced {
+                    options.profile = ts5250_tn5250::datastream::query_reply::DisplayProfile::Enhanced;
+                }
                 options.device_name = device_name;
                 let associated = match associated_printer {
                     Some(SavedAssociation::Device { name }) => {

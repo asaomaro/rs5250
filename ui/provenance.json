@@ -768,7 +768,7 @@
       "target": "ui/src/stores/systems.ts",
       "sha256": "ec0c014ea0cdc458dde1709d32c79d68cc4ee64b4c0a00499820ac718cf0e98f",
       "kind": "source_adapted",
-      "current_sha256": "1fe72524b5b5cb59726411d652828c95b50fbe133b0ce385410b8587f1545c8c",
+      "current_sha256": "bb6c4d8617de79d38444b477a846ec72020d21d13a73561c458285c0407ef236",
       "change": "native /api/settings のシステム・セッションCRUDと関連プリンター設定（display_options.associated_printer）を結線。sha256は取り込み時の原典hash"
     },
     {

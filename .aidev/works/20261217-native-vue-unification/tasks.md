@@ -19,7 +19,7 @@
   - 検証: Node 無し PATH で `bun ui/build.ts`、`bun test ui/test/`、`scripts/native-vue-client-smoke.py`、taskcheck（関連プリンター所有・EOJ 確認境界）
   AC: AC2, AC3
 
-- [ ] T3: Desktop Vue probe 拡張と Linux 実 WebView・寿命/資源再計測（`ui/dist`）
+- [x] T3: Desktop Vue probe 拡張と Linux 実 WebView・寿命/資源再計測（`ui/dist`）
   - 対象: `crates/desktop/src/main.rs`, `scripts/terminal-webview-smoke.py`
   - 壊れ得る操作: Tauri `--smoke-test` 観測境界、Linux WebKitGTK での 5250 キー・拡張欄/スクロールバー/ポインター・TN3270・VT（X11 クリップボード貼付/リサイズ）・5250 プリンター（SCS/HPT/OS 印刷/EOJ）・関連プリンター（切替/失敗通知）、Linux 寿命/資源計測
   - 検証: `cargo build -p ts5250-desktop -p ts5250-server --offline --locked`、Linux Xvfb で `terminal-webview-smoke.py` の Vue 全シナリオ、`native-lifecycle-linux.py`、`native-resource-benchmark-linux.py`
