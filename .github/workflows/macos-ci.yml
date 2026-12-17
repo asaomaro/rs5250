@@ -1,0 +1,45 @@
+name: macOS CI (Build, Vue Dist, Server & Distribution Smoke)
+
+on:
+  push:
+    branches:
+      - main
+      - feature/native-macos-ci
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos-arm64:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain (1.100.0)
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.0
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Setup Bun (1.4.5, Node-free Vue build)
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Install Vue dependencies and build ui/dist without Node in PATH
+        run: |
+          BUN_BIN="$(command -v bun)"
+          "$BUN_BIN" install --frozen-lockfile --cwd ui
+          env PATH=/no-node-runtime "$BUN_BIN" ui/build.ts
+          env PATH=/no-node-runtime "$BUN_BIN" test ui/test/
+
+      - name: Build ts5250-server and ts5250-desktop on macOS arm64
+        run: cargo build -p ts5250-server -p ts5250-desktop --locked
+
+      - name: Run ts5250-server static serving and healthz contract test
+        run: cargo test -p ts5250-server --test server built_vue_shaped_static_assets_are_served_with_healthz --locked
+
+      - name: Run macOS distribution, Node-free server startup, Vue serving, and synthetic 5250 smoke
+        run: python3 scripts/macos-ci-smoke.py

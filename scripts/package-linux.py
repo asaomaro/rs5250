@@ -110,7 +110,18 @@ if [ "$HAS_SERVER" -ne 1 ] || [ "$HAS_DESKTOP" -ne 1 ] || [ "$HAS_INDEX" -ne 1 ]
   exit 1
 fi
 
-if ! (cd "$SCRIPT_DIR" && sha256sum -c MANIFEST.sha256 >/dev/null 2>&1); then
+verify_sha256() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum -c MANIFEST.sha256 >/dev/null 2>&1
+  elif command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 -c MANIFEST.sha256 >/dev/null 2>&1
+  else
+    echo "error: neither sha256sum nor shasum is available" >&2
+    return 1
+  fi
+}
+
+if ! (cd "$SCRIPT_DIR" && verify_sha256); then
   echo "error: payload SHA-256 verification failed" >&2
   exit 1
 fi
@@ -196,7 +207,7 @@ for item in VERSION RUNTIME-REQUIREMENTS.md MANIFEST.sha256 uninstall.sh share/w
   fi
 done
 
-if ! (cd "$PREFIX" && sha256sum -c MANIFEST.sha256 >/dev/null 2>&1); then
+if ! (cd "$PREFIX" && verify_sha256); then
   rollback
   echo "error: post-install verification failed; rolled back previous version" >&2
   exit 1
