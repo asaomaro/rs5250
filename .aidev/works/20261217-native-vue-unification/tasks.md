@@ -13,7 +13,7 @@
   - 検証: `cargo test -p ts5250-server --test server --offline --locked`、Node 無し PATH で `bun ui/build.ts`、`DISPLAY=:98 aidev smoke`、Windows `powershell.exe -File scripts/windows-smoke-checks.ps1`
   AC: AC1, AC2
 
-- [ ] T2: 既存 Vue の 3 ギャップ結線（関連プリンター・5250 拡張スクロールバー/ポインター・PrinterPane 安全 UI）と provenance 更新
+- [x] T2: 既存 Vue の 3 ギャップ結線（関連プリンター・5250 拡張スクロールバー/ポインター・PrinterPane 安全 UI）と provenance 更新
   - 対象: `ui/src/native/{api.ts,printer-client.ts,terminal-client.ts,vue-session.ts,screen.ts}`, `ui/src/stores/{systems.ts,sessions.ts}`, `ui/src/session-controller.ts`, `ui/src/components/{EmulatorPane.vue,ScreenGrid.vue,PrinterPane.vue}`, `ui/test/`, `ui/provenance.json`
   - 壊れ得る操作: 5250 通常入力・保存設定 CRUD・拡張選択欄・スクロールバー操作・ポインター・プリンター SCS/HPT 出力判断・関連プリンター切替・ログアウト消去
   - 検証: Node 無し PATH で `bun ui/build.ts`、`bun test ui/test/`、`scripts/native-vue-client-smoke.py`、taskcheck（関連プリンター所有・EOJ 確認境界）

@@ -20,12 +20,19 @@ export function settingsForVue(settings: NativeSettings, scope: NativeScope): {s
       // Native stored credentials are a separate authority resource; presence is not auto-signon.
       autoSignon: false,
     })),
-    sessions: settings.configuration.sessions.map(session => ({
-      ref: ref(session.id), name: session.label, system: ref(session.system),
-      sessionType: session.kind === 'printer' ? 'printer' as const : 'display' as const,
-      ...(session.kind === 'printer' ? {} : {terminal: session.kind === 'display' ? '5250' as const : session.kind === 'tn3270' ? '3270' as const : 'vt' as const}),
-      ...(session.ccsid === null ? {} : {ccsid: session.ccsid}),
-      ...(session.device === null ? {} : {deviceName: session.device}),
-    })),
+    sessions: settings.configuration.sessions.map(session => {
+      const assoc = session.kind === 'display' && session.display_options?.protocol === 'tn5250'
+        ? session.display_options.associated_printer as {kind?: string; name?: string; session?: string} | undefined
+        : undefined;
+      return {
+        ref: ref(session.id), name: session.label, system: ref(session.system),
+        sessionType: session.kind === 'printer' ? 'printer' as const : 'display' as const,
+        ...(session.kind === 'printer' ? {} : {terminal: session.kind === 'display' ? '5250' as const : session.kind === 'tn3270' ? '3270' as const : 'vt' as const}),
+        ...(session.ccsid === null ? {} : {ccsid: session.ccsid}),
+        ...(session.device === null ? {} : {deviceName: session.device}),
+        ...(assoc?.kind === 'device' && typeof assoc.name === 'string' ? {associatedPrinter: assoc.name} : {}),
+        ...(assoc?.kind === 'session' && typeof assoc.session === 'string' ? {associatedPrinterSession: ref(assoc.session)} : {}),
+      };
+    }),
   };
 }

@@ -214,17 +214,23 @@ function projectGui(view: NativeView, point: (position: number) => {row: number;
     };
   });
   const scrollBars: GuiScrollBar[] = [];
-  for (let i = 0; i < view.scrollbars.length; i++) {
-    const bar = view.scrollbars[i]!;
+  const pushBar = (id: number, bar: NativeBar) => {
     const present = bar.cells.filter((c): c is NativeBarCell => c !== null);
-    if (present.length === 0) continue;
+    if (present.length === 0) return;
     const first = point(present[0]!.at);
     const horizontal = present.length > 1 ? point(present[1]!.at).row === first.row : false;
     const thumbIndex = present.findIndex(c => c.drag);
     scrollBars.push({
-      id: i, row: first.row, col: first.col, horizontal,
-      total: present.length, sliderPos: thumbIndex >= 0 ? thumbIndex : 0, size: present.length,
+      id, row: first.row, col: first.col, horizontal,
+      total: bar.cells.length, sliderPos: thumbIndex >= 0 ? thumbIndex : 0, size: present.length,
     });
+  };
+  for (let i = 0; i < view.scrollbars.length; i++) {
+    pushBar(i, view.scrollbars[i]!);
+  }
+  for (let i = 0; i < view.selections.length; i++) {
+    const attached = view.selections[i]!.bar;
+    if (attached) pushBar(view.scrollbars.length + i, attached);
   }
   return {gridLines, windows, selectionFields, scrollBars};
 }

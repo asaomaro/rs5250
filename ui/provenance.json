@@ -92,8 +92,8 @@
       "target": "ui/src/components/EmulatorPane.vue",
       "sha256": "78a9f060229edf479d85ab39afad38fdfad95e559487d90ffb014778be81b099",
       "kind": "source_adapted",
-      "current_sha256": "e794517a8afdd641c7f5920b6769e147e22c493e6e8d03a64a30feacabca27c1",
-      "change": "元の編集・移動・入力検証を保持。native時だけ整形前下書きと実際の欄終了キーをRAMへ記録し、Reset/SysReqをnative制御へ結線。sha256は取り込み時の原典hash"
+      "current_sha256": "90ac58314a26850b760b0e82a2b18d37f32a34cb381665500c7ae532d1245512",
+      "change": "native 5250の確定・Reset/SysReq・拡張スクロールバー/ポインター送信、および関連プリンター切替ボタンを既存ペインへ結線。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/components/HostListPane.vue",
@@ -214,8 +214,8 @@
       "target": "ui/src/components/PrinterPane.vue",
       "sha256": "c7059e62381d0005baa3cffda5f33ec1f4d01ef05258b5361798e82416570bd1",
       "kind": "source_adapted",
-      "change": "元のプリンターペインを保持。nativeプリンター時は/api/printersのジョブ一覧・SCS sandboxed iframeプレビュー・ファイル取得・明示EOJ判断へ結線。sha256は取り込み時の原典hash",
-      "current_sha256": "261dd4d7a922a06e4c6516e92e8804204396b04012622fe06586bf911ab3741e"
+      "change": "native 5250プリンターのSCSプレビュー/再読込・ファイル取得・印刷後フォーカス復帰・EOJ確認ダイアログ・状態表示・関連表示復帰を既存ペインへ結線。sha256は取り込み時の原典hash",
+      "current_sha256": "33269781deba02eb2fdc0c32f24b410baf68bc9a0098283bda17269b5810857f"
     },
     {
       "source": "packages/web-ui/src/components/ProgramPane.vue",
@@ -234,8 +234,8 @@
       "target": "ui/src/components/ScreenGrid.vue",
       "sha256": "5c5455d4750177df654e29aa15782b47c4b599cd949d53a7621eec693c3485af",
       "kind": "source_adapted",
-      "current_sha256": "9d8ed6aac748486d66a42d2790aaa2ab4873a38de03e68fa106aa28049b17cbd",
-      "change": "元の編集・IME・caret・Field Exit/符号の算法を保持。native二重整形を防ぐ整形前後/実キーの通知と、カーソル同期と実編集の区別を追加。sha256は取り込み時の原典hash"
+      "current_sha256": "7f94edfabddbe694368d9f66b0ee0a3ec0bde4e521b1e555108632cd27cee575",
+      "change": "元の編集・IME・caret・Field Exit/符号の算法を保持。native二重整形を防ぐ整形前後/実キー通知、カーソル同期と実編集の区別、および拡張スクロールバー・ポインターイベント通知を追加。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/components/ServicesPane.vue",
@@ -662,8 +662,8 @@
       "target": "ui/src/session-controller.ts",
       "sha256": "1c2131ad6060732cbcefc5bcac6d6ceaa6686ae30d4a07f58f6f76cf622c736f",
       "kind": "source_adapted",
-      "current_sha256": "3a57835ee2ffaec67704f6cb55da5bee825c24e1391ec47627973d6130e67029",
-      "change": "Call recordSend before native TN5250 sends, guard readOnly in sendKeyWithFields, and wire native macro playback to POST /api/terminals/{handle}/macro-step."
+      "current_sha256": "3c833bac8999c77bb10c7730e2491f7f0162d8cb6487bf4e267c4d1864a4ad1b",
+      "change": "native表示/3270/VT/プリンター/マクロ/拡張スクロールバー・ポインター・関連プリンターの操作をRust APIへ結線。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/session-link.ts",
@@ -760,16 +760,16 @@
       "target": "ui/src/stores/sessions.ts",
       "sha256": "4f8804eb265f5d5320523c4624eff46ff7bf443b34c04aa1d0b90d53d6691a2f",
       "kind": "source_adapted",
-      "current_sha256": "d8af306624de8ddaa0a606726b8be4f1a8cdab065b04aa75dbe8f8ef4a35e689",
-      "change": "元session/workspace管理を保持。native端末/プリンターclientと同一版表示・ジョブ情報を所有。sha256は取り込み時の原典hash"
+      "current_sha256": "aa7d22eef3f49b7af38d56725c81f4f0d28beecb6cccd73a4fc303578934c317",
+      "change": "nativeView/nativeFrame/nativePrinter（evictedJobs/abandonedDecision/uncertain）とnativeAssociatedPrinter/associatedParentIdの状態フィールドを追加。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/stores/systems.ts",
       "target": "ui/src/stores/systems.ts",
       "sha256": "ec0c014ea0cdc458dde1709d32c79d68cc4ee64b4c0a00499820ac718cf0e98f",
       "kind": "source_adapted",
-      "current_sha256": "587955468a0db18408da4314c19b23bafa8d386dca944304dc691ebecae9f2e5",
-      "change": "元の設定storeをnative scope/version資源へ結線。基本CRUD・古い応答破棄・認証境界消去・競合の非再送を追加。未結線詳細設定は明示拒否。sha256は取り込み時の原典hash"
+      "current_sha256": "1fe72524b5b5cb59726411d652828c95b50fbe133b0ce385410b8587f1545c8c",
+      "change": "native /api/settings のシステム・セッションCRUDと関連プリンター設定（display_options.associated_printer）を結線。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/stores/viewSettings.ts",

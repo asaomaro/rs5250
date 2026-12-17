@@ -2,7 +2,7 @@
 import { computed, ref, watch, onMounted } from "vue";
 import ReportText from "./ReportText.vue";
 import { sessionsStore, type SpoolReportView } from "../stores/sessions.js";
-import { setPrinterOutput, startPrinter, stopPrinter, retryPrinterOutput, cancelPrinterOutput, decideNativePrinter } from "../session-controller.js";
+import { setPrinterOutput, startPrinter, stopPrinter, retryPrinterOutput, cancelPrinterOutput, decideNativePrinter, returnToAssociatedDisplay } from "../session-controller.js";
 import {
   MSG_PRINTER_HELD,
   MSG_PRINTER_RETRY,
@@ -289,24 +289,72 @@ function spoolStyle(): Parameters<typeof renderSpoolHtml>[2] {
   };
 }
 
+const confirmDialogEl = ref<HTMLDialogElement | null>(null);
+const printBtnEl = ref<HTMLButtonElement | null>(null);
+const pendingDecision = ref<"written" | "cancel" | null>(null);
+const previewReloadKey = ref(0);
+const previewError = ref(false);
+let decisionReturnFocus: HTMLElement | null = null;
+
+const nativeOutcomeText = computed(() => {
+  if (session.value?.nativePrinterUncertain) return "応答結果を確認できませんでした（自動再送は行いません）";
+  const np = session.value?.nativePrinter;
+  if (!np) return "";
+  if (np.abandonedDecision) {
+    return `ジョブ #${np.abandonedDecision.job} の応答は中断されました`;
+  }
+  if (np.lastDecision) {
+    return `ジョブ #${np.lastDecision.job}: ホストに応答を送信しました (${np.lastDecision.decision ?? "-"})`;
+  }
+  return "";
+});
+
+function requestNativeDecision(decision: "written" | "cancel", ev?: Event): void {
+  if (!awaitingNativeJob.value) return;
+  decisionReturnFocus = (ev?.currentTarget as HTMLElement | null) ?? (document.activeElement as HTMLElement | null);
+  pendingDecision.value = decision;
+  confirmDialogEl.value?.showModal();
+}
+
+function dismissDecisionDialog(): void {
+  pendingDecision.value = null;
+  if (confirmDialogEl.value?.open) confirmDialogEl.value.close();
+  decisionReturnFocus?.focus();
+  decisionReturnFocus = null;
+}
+
+function confirmNativeDecision(): void {
+  const decision = pendingDecision.value;
+  pendingDecision.value = null;
+  if (confirmDialogEl.value?.open) confirmDialogEl.value.close();
+  if (decision) decideNative(decision);
+  decisionReturnFocus?.focus();
+  decisionReturnFocus = null;
+}
+
+function reloadNativePreview(): void {
+  previewError.value = false;
+  previewReloadKey.value += 1;
+}
+
+function onReturnToDisplay(): void {
+  returnToAssociatedDisplay(props.sessionId);
+}
+
 function decideNative(decision: "written" | "cancel"): void {
   const job = awaitingNativeJob.value;
   if (!job) return;
   void decideNativePrinter(props.sessionId, job.id, decision);
 }
 
-function downloadNativeFile(): void {
-  const url = nativeFileUrl.value;
-  if (!url) return;
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "";
-  a.click();
-}
-
 function printReport(): void {
   if (isNativePrinter.value) {
-    nativeFrameEl.value?.contentWindow?.print();
+    const win = nativeFrameEl.value?.contentWindow;
+    if (!win) return;
+    const restore = () => { printBtnEl.value?.focus(); };
+    win.addEventListener("afterprint", restore, { once: true });
+    win.print();
+    restore();
     return;
   }
   const r = selected.value;
@@ -371,8 +419,17 @@ function printReport(): void {
         自動出力: <span class="onoff">{{ outputEnabled ? "ON" : "OFF" }}</span>
       </button>
       <template v-if="isNativePrinter">
-        <button :disabled="!nativeFileUrl" @click="downloadNativeFile">ファイル取得</button>
-        <button :disabled="!nativePreviewUrl" @click="printReport">印刷</button>
+        <button v-if="session?.associatedParentId" data-native-return-display @click="onReturnToDisplay">端末に戻る</button>
+        <a
+          v-if="nativeFileUrl"
+          class="native-download-link"
+          data-native-printer-download
+          :href="nativeFileUrl"
+          download=""
+        >ファイル取得</a>
+        <button v-else disabled data-native-printer-download>ファイル取得</button>
+        <button ref="printBtnEl" data-native-printer-print :disabled="!nativePreviewUrl" @click="printReport">印刷</button>
+        <button v-if="nativePreviewUrl" data-native-printer-reload @click="reloadNativePreview">プレビュー再読込</button>
       </template>
       <template v-else>
         <button :disabled="!selected" @click="saveText">テキスト保存</button>
@@ -383,8 +440,13 @@ function printReport(): void {
     <div v-if="isNativePrinter && awaitingNativeJob" class="held-bar" role="alert">
       <span class="warn-icon">⚠</span>
       <span class="warn-msg">ジョブ #{{ awaitingNativeJob.id }} の出力判断待ちです（応答を送るまで次の帳票は届きません）</span>
-      <button class="held-btn" @click="decideNative('written')">出力完了 (written)</button>
-      <button class="held-btn" @click="decideNative('cancel')">取消 (cancel)</button>
+      <button class="held-btn" data-native-printer-written @click="requestNativeDecision('written', $event)">出力完了 (written)</button>
+      <button class="held-btn" data-native-printer-cancel @click="requestNativeDecision('cancel', $event)">取消 (cancel)</button>
+    </div>
+    <div v-if="isNativePrinter && (nativeOutcomeText || (session?.nativePrinter?.evictedJobs ?? 0) > 0 || previewError)" class="native-outcome-bar" role="status" data-native-printer-outcome>
+      <span v-if="nativeOutcomeText">{{ nativeOutcomeText }}</span>
+      <span v-if="(session?.nativePrinter?.evictedJobs ?? 0) > 0">保持上限により {{ session?.nativePrinter?.evictedJobs }} 件の古い帳票を破棄しました</span>
+      <span v-if="previewError">プレビューの読み込みに失敗しました。「プレビュー再読込」を試してください。</span>
     </div>
     <!-- 出力に失敗して応答を止めている帳票。再試行か取消を選ぶまで、ホストはスプールを印刷済みにしない -->
     <div v-if="heldStatus" class="held-bar" role="alert">
@@ -479,11 +541,14 @@ function printReport(): void {
       <div v-if="isNativePrinter" class="viewer">
         <iframe
           v-if="nativePreviewUrl"
+          :key="previewReloadKey"
           ref="nativeFrameEl"
           class="native-preview"
           sandbox="allow-same-origin allow-modals"
           :src="nativePreviewUrl"
           title="SCS 帳票プレビュー"
+          @load="previewError = false"
+          @error="previewError = true"
         ></iframe>
         <div v-else-if="selectedNativeJob && selectedNativeJob.format === 'host_transformed'" class="viewer-empty raw">
           <p><strong>ホスト変換済みの印刷データです。</strong></p>
@@ -511,6 +576,22 @@ function printReport(): void {
         <div v-else class="viewer-empty">スプールを選択すると帳票を表示します</div>
       </div>
     </div>
+    <dialog
+      ref="confirmDialogEl"
+      class="native-confirm-dialog"
+      data-native-printer-confirm
+      @cancel.prevent="dismissDecisionDialog"
+    >
+      <p>
+        {{ pendingDecision === 'written'
+          ? 'ホストへ出力完了 (written) を送信します。よろしいですか？'
+          : 'ホストへ取消 (cancel) を送信します。よろしいですか？' }}
+      </p>
+      <div class="dialog-actions">
+        <button type="button" data-native-printer-dismiss @click="dismissDecisionDialog">戻る</button>
+        <button type="button" data-native-printer-accept @click="confirmNativeDecision">送信する</button>
+      </div>
+    </dialog>
   </div>
 </template>
 
@@ -522,6 +603,37 @@ function printReport(): void {
   margin: 0 auto;
   padding: 24px 12px;
   line-height: 1.7;
+}
+.native-download-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: inherit;
+  text-decoration: none;
+  font-size: 12px;
+}
+.native-outcome-bar {
+  display: flex;
+  gap: 12px;
+  padding: 4px 10px;
+  font-size: 12px;
+  background: var(--bg-soft, rgba(128, 128, 128, 0.12));
+  border-bottom: 1px solid var(--line);
+}
+.native-confirm-dialog {
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg, #1c1f26);
+  color: var(--fg, #e6edf3);
+}
+.native-confirm-dialog .dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
 }
 .viewer-empty.raw .hint { color: var(--muted); font-size: 12px; }
 

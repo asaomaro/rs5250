@@ -1,0 +1,8 @@
+# レビュー記録: 20261217-native-vue-unification
+
+## タスク点検ログ
+- T2 (R1, findings 3): [must] `ScreenGrid.vue` `onGridClick` の `press`+`click` 同期連射による `NativeTerminalClient` single-flight 衝突を、`sendNativePointer` 内の逐次 `await` へ修正
+- T2 (R1, findings 3): [must] `decideNativePrinter` 非 409 失敗時に `clearContent` で `nativePrinter` が消去され `uncertain` 表示が出ない問題を、`SessionState.nativePrinterUncertain` へ分離して修正
+- T2 (R1, findings 3): [should] `openAssociatedPrinter` の並行二重クリックおよび `attach()` 完了前の親表示終了による孤立タブ・リークを、`attachingAssociated` と完了後の親/重複再検査で修正（併せて `ended()` での `stopAssociationPoll` と `.gui-scrollbar` の `@click.stop` も修正）
+- T2 (R2, findings 2): [should] `sendNativePointer` が `press` の戻り値（`'accepted' | 'ignored'`）を確認してから `click`/`double_click` を送るよう修正
+- T2 (R2, findings 2): [should] `openAssociatedPrinter` 完了後の再検査に `link?.state === 'connected'` と `nativeAssociatedPrinter?.state === 'ready'` を追加し、`onOpenAssociatedPrinter` に `.catch(() => {})` を付与

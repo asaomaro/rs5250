@@ -242,6 +242,9 @@ const emit = defineEmits<{
   (e: "cursor", row: number, col: number): void;
   (e: "gui-select", fieldId: number, choiceIndex: number, selected: boolean): void;
   (e: "gui-submit", fieldId: number): void;
+  (e: "gui-scrollbar-click", barId: number, offset: number): void;
+  (e: "gui-scrollbar-drag", barId: number, from: number, to: number): void;
+  (e: "gui-pointer", row: number, column: number, button: "left" | "middle" | "right", phase: "press" | "click" | "double_click", shifted: boolean): void;
   /** 欄が満杯・Field Exit・Field±・Dup で次の欄へ送る（満杯時は sync が欄外へ論理カーソルを出し input が blur されるため、
    *  index で次欄を特定する）。`viaFieldExit` は Field Exit / Field± の経路（出た後の検査を掛けない。ペインの `onFieldFull`）。
    *  `leaving` は**欄を出る操作**（Field Exit・Field±・Dup）——行き先は継続欄の鎖の後ろ（打鍵の満杯は次の区間） */
@@ -519,6 +522,55 @@ function guiPos(row: number, col: number): Record<string, string> {
 function thumbStyle(bar: { horizontal: boolean; total: number; sliderPos: number }): Record<string, string> {
   const pct = (bar.total ? (bar.sliderPos / bar.total) * 100 : 0) + "%";
   return bar.horizontal ? { left: pct } : { top: pct };
+}
+
+type GuiScrollBarLike = { id: number; horizontal: boolean; total: number; size: number };
+let activeScrollbarDrag: { barId: number; pointerId: number; from: number; horizontal: boolean; total: number; el: HTMLElement } | null = null;
+
+function scrollbarOffset(bar: GuiScrollBarLike, el: HTMLElement, ev: MouseEvent): number {
+  const rect = el.getBoundingClientRect();
+  const total = Math.max(1, bar.total);
+  const ratio = bar.horizontal
+    ? (rect.width > 0 ? (ev.clientX - rect.left) / rect.width : 0)
+    : (rect.height > 0 ? (ev.clientY - rect.top) / rect.height : 0);
+  return Math.max(0, Math.min(total - 1, Math.floor(ratio * total)));
+}
+
+function onScrollbarPointerDown(bar: GuiScrollBarLike, ev: PointerEvent): void {
+  if (ev.button !== 0 || props.snapshot.keyboardLocked) return;
+  const el = ev.currentTarget as HTMLElement | null;
+  if (!el) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  const from = scrollbarOffset(bar, el, ev);
+  activeScrollbarDrag = { barId: bar.id, pointerId: ev.pointerId, from, horizontal: bar.horizontal, total: bar.total, el };
+  try { el.setPointerCapture(ev.pointerId); } catch {}
+}
+
+function onScrollbarPointerUp(bar: GuiScrollBarLike, ev: PointerEvent): void {
+  const drag = activeScrollbarDrag;
+  if (!drag || drag.barId !== bar.id || drag.pointerId !== ev.pointerId) return;
+  activeScrollbarDrag = null;
+  ev.preventDefault();
+  ev.stopPropagation();
+  const to = scrollbarOffset(bar, drag.el, ev);
+  if (to !== drag.from) {
+    emit("gui-scrollbar-drag", bar.id, drag.from, to);
+  } else {
+    emit("gui-scrollbar-click", bar.id, to);
+  }
+}
+
+function onScrollbarPointerCancel(): void {
+  activeScrollbarDrag = null;
+}
+
+function onScrollbarWheel(bar: GuiScrollBarLike, ev: WheelEvent): void {
+  if (props.snapshot.keyboardLocked || ev.deltaY === 0) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  const offset = ev.deltaY < 0 ? 0 : Math.max(0, bar.total - 1);
+  emit("gui-scrollbar-click", bar.id, offset);
 }
 
 /**
@@ -5013,6 +5065,11 @@ function onGridClick(ev: MouseEvent): void {
   // DBCS 後半桁をクリックしたら前半へ丸める（桁間にはカーソルを置けない）
   const pos = roundToDbcsLead({ row, col }, props.snapshot.cells);
   emit("cursor", pos.row, pos.col);
+  if (gui.value && !(ev.target as HTMLElement).closest(".gui-scrollbar, .gui-choice")) {
+    const button = ev.button === 1 ? "middle" : ev.button === 2 ? "right" : "left";
+    const phase = ev.detail === 2 ? "double_click" : "click";
+    emit("gui-pointer", pos.row - 1, pos.col - 1, button, phase, ev.shiftKey);
+  }
 }
 
 // ---- フォント自動フィット（ResizeObserver。paneWidth/cols で ch を算出） ----
@@ -5454,9 +5511,14 @@ onBeforeUnmount(() => {
         :key="'b' + b.id"
         class="gui-scrollbar"
         :class="b.horizontal ? 'horizontal' : 'vertical'"
+        :data-scrollbar-id="b.id"
         :style="guiPos(b.row, b.col)"
         :title="`${b.horizontal ? 'horizontal' : 'vertical'} ${b.sliderPos}/${b.total}`"
-        aria-hidden="true"
+        @pointerdown="onScrollbarPointerDown(b, $event)"
+        @pointerup="onScrollbarPointerUp(b, $event)"
+        @pointercancel="onScrollbarPointerCancel"
+        @click.stop
+        @wheel="onScrollbarWheel(b, $event)"
       >
         <div class="gui-thumb" :style="thumbStyle(b)"></div>
       </div>
@@ -6394,7 +6456,8 @@ onBeforeUnmount(() => {
   position: absolute;
   margin: var(--grid-pad-y) 0 0 var(--grid-pad-x);
   background: color-mix(in srgb, var(--t-green) 12%, transparent);
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: pointer;
 }
 .gui-scrollbar.vertical {
   width: 1ch;

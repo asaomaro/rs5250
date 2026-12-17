@@ -1,6 +1,7 @@
 import type { SpoolReportMsg, WsKeyField, WsOpen, WsServerMessage, WsClientMessage, WsVtInput } from "@ts5250/server";
 import { buildNativeFieldDraft, nativeDraft } from "./native/draft.js";
-import { closeNativeAcquisitions, retireNativeSession } from "./native/vue-session.js";
+import { closeNativeAcquisitions, retireNativeSession, openAssociatedPrinter, returnToAssociatedDisplay } from "./native/vue-session.js";
+export { openAssociatedPrinter, returnToAssociatedDisplay };
 import { NativeRequestError, type NativeAction, type NativeMacroStepField } from "./native/api.js";
 import { viewSettings } from "./stores/viewSettings.js";
 import type { AidKey } from "@ts5250/tn5250";
@@ -139,8 +140,60 @@ export async function decideNativePrinter(sessionId: string, jobId: number, deci
     if (result === "conflict") live.notice = MSG_NATIVE_DISPLAY_CHANGED;
   } catch {
     const live = sessionsStore.get(sessionId);
-    if (live?.client === client) live.notice = MSG_NATIVE_RESULT_UNKNOWN;
+    if (live?.client === client) {
+      live.nativePrinterUncertain = true;
+      live.notice = MSG_NATIVE_RESULT_UNKNOWN;
+    }
   }
+}
+
+/** Send a native 5250 standalone scrollbar click action. */
+export function sendNativeScrollbarClick(sessionId: string, bar: number, offset: number): void {
+  const s = sessionsStore.get(sessionId);
+  if (!s || s.client.kind !== "native" || inputInhibited(s) || refuseIfDisconnected(s) || blocksManualInput(sessionId)) return;
+  noteUnrecordable(sessionId);
+  void sendNativeAction(s, {type: "scrollbar_click", bar, offset}, true);
+}
+
+/** Send a native 5250 selection-attached scrollbar scroll action. */
+export function sendNativeScrollChoice(sessionId: string, field: number, row: number): void {
+  const s = sessionsStore.get(sessionId);
+  if (!s || s.client.kind !== "native" || inputInhibited(s) || refuseIfDisconnected(s) || blocksManualInput(sessionId)) return;
+  noteUnrecordable(sessionId);
+  void sendNativeAction(s, {type: "scroll_choice", field, row}, true);
+}
+
+/** Send a native 5250 standalone or attached scrollbar drag action. */
+export function sendNativeScrollbarDrag(sessionId: string, bar: number, attached: boolean, from: number, to: number): void {
+  const s = sessionsStore.get(sessionId);
+  if (!s || s.client.kind !== "native" || inputInhibited(s) || refuseIfDisconnected(s) || blocksManualInput(sessionId)) return;
+  noteUnrecordable(sessionId);
+  void sendNativeAction(s, {type: "scrollbar_drag", bar, attached, from, to}, true);
+}
+
+/** Send a native 5250 pointer event sequence (press followed sequentially by click/double_click). */
+export function sendNativePointer(
+  sessionId: string,
+  row: number,
+  column: number,
+  button: "left" | "middle" | "right",
+  phase: "press" | "click" | "double_click",
+  shifted: boolean,
+): void {
+  const s = sessionsStore.get(sessionId);
+  if (!s || s.client.kind !== "native" || inputInhibited(s) || refuseIfDisconnected(s) || blocksManualInput(sessionId)) return;
+  if (phase === "press") {
+    void sendNativeAction(s, {type: "pointer", row, column, button, phase: "press", shifted}, false);
+    return;
+  }
+  noteUnrecordable(sessionId);
+  void (async () => {
+    const pressOutcome = await sendNativeAction(s, {type: "pointer", row, column, button, phase: "press", shifted}, false);
+    if (pressOutcome !== "accepted" && pressOutcome !== "ignored") return;
+    const live = sessionsStore.get(sessionId);
+    if (!live || live.client !== s.client || live.link?.state !== "connected") return;
+    await sendNativeAction(live, {type: "pointer", row, column, button, phase, shifted}, true);
+  })();
 }
 
 const pendingGuiActivate = new Map<string, {fieldId: number; choiceIndex: number}>();
