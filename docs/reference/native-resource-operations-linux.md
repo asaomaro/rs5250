@@ -8,7 +8,7 @@
 python3 scripts/native-resource-benchmark-linux.py \
   --desktop target/debug/ts5250-desktop \
   --server target/debug/ts5250-server \
-  --web-root web \
+  --web-root ui/dist \
   --xvfb /path/to/Xvfb
 ```
 

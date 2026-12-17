@@ -1,6 +1,6 @@
 # rs5250の利用経路別受入進捗
 
-基準版 rs5250-acceptance-v1、集計日 2026-12-14、製品証拠の基準commit `8f94ee4d6d83cc246087cee53b86b9c0c8b716e3`。
+基準版 rs5250-acceptance-v1、集計日 2026-12-17、製品証拠の基準commit `64db35976f02afde32e0bcc526caf000abd0dfdd`。
 
 **受入達成度 96.9％**（受入重み 407/30／14）。
 補助の完全受入率 78.6％（全経路受入済み 11／14分類）。
@@ -120,26 +120,26 @@
 - `T5.keyboard-linux` [受入済み] 保存端末でキー入力・欄移動・切断する（linux x86_64、重み 1/15）
   - 受入条件 — 5250のTab/Shift+Tab/矢印/Enter/Fキーを実WebViewで入力し、ホスト応答と切断を確認する。
   - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
-  - implementation — [web/assets/terminal.js](../../web/assets/terminal.js)
-  - integration — [.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md](../../.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md)
+  - implementation — [ui/src/components/ScreenGrid.vue](../../ui/src/components/ScreenGrid.vue)、[ui/src/components/EmulatorPane.vue](../../ui/src/components/EmulatorPane.vue)、[ui/src/session-controller.ts](../../ui/src/session-controller.ts)
+  - integration — [.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md](../../.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md)、[scripts/vue-webview-smoke.py](../../scripts/vue-webview-smoke.py)、[.aidev/works/20261217-native-vue-unification/task-results.md](../../.aidev/works/20261217-native-vue-unification/task-results.md)
   - review — [.aidev/works/20261119-native-tn5250-webview-capabilities/review.md](../../.aidev/works/20261119-native-tn5250-webview-capabilities/review.md)
 - `T5.keyboard-windows` [受入済み] 保存端末でキー入力・欄移動・切断する（windows x86_64、重み 1/15）
   - 受入条件 — 5250のTab/Shift+Tab/矢印/Enter/Fキーを実WebViewで入力し、ホスト応答と切断を確認する。
   - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
-  - implementation — [web/assets/terminal.js](../../web/assets/terminal.js)
-  - integration — [.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md](../../.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md)
+  - implementation — [ui/src/components/ScreenGrid.vue](../../ui/src/components/ScreenGrid.vue)、[ui/src/components/EmulatorPane.vue](../../ui/src/components/EmulatorPane.vue)、[ui/src/session-controller.ts](../../ui/src/session-controller.ts)
+  - integration — [.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md](../../.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md)、[scripts/vue-webview-smoke.py](../../scripts/vue-webview-smoke.py)、[.aidev/works/20261217-native-vue-unification/task-results.md](../../.aidev/works/20261217-native-vue-unification/task-results.md)
   - review — [.aidev/works/20261119-native-tn5250-webview-capabilities/review.md](../../.aidev/works/20261119-native-tn5250-webview-capabilities/review.md)
 - `T5.extended-linux` [受入済み] 拡張欄とポインターを操作して表示に戻る（linux x86_64、重み 1/15）
   - 受入条件 — 固定対向が能力申告を受けて拡張画面を送り、実WebViewの選択・スクロールバー・マウスの入力結果を受け取る。
   - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
-  - implementation — [web/assets/terminal-screen.js](../../web/assets/terminal-screen.js)
-  - integration — [.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md](../../.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md)
+  - implementation — [ui/src/components/ScreenGrid.vue](../../ui/src/components/ScreenGrid.vue)、[ui/src/native/screen.ts](../../ui/src/native/screen.ts)、[ui/src/session-controller.ts](../../ui/src/session-controller.ts)
+  - integration — [.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md](../../.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md)、[scripts/vue-webview-smoke.py](../../scripts/vue-webview-smoke.py)、[.aidev/works/20261217-native-vue-unification/task-results.md](../../.aidev/works/20261217-native-vue-unification/task-results.md)
   - review — [.aidev/works/20261119-native-tn5250-webview-capabilities/review.md](../../.aidev/works/20261119-native-tn5250-webview-capabilities/review.md)
 - `T5.extended-windows` [受入済み] 拡張欄とポインターを操作して表示に戻る（windows x86_64、重み 1/15）
   - 受入条件 — 固定対向が能力申告を受けて拡張画面を送り、実WebViewの選択・スクロールバー・マウスの入力結果を受け取る。
   - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
-  - implementation — [web/assets/terminal-screen.js](../../web/assets/terminal-screen.js)
-  - integration — [.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md](../../.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md)
+  - implementation — [ui/src/components/ScreenGrid.vue](../../ui/src/components/ScreenGrid.vue)、[ui/src/native/screen.ts](../../ui/src/native/screen.ts)、[ui/src/session-controller.ts](../../ui/src/session-controller.ts)
+  - integration — [.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md](../../.aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md)、[scripts/vue-webview-smoke.py](../../scripts/vue-webview-smoke.py)、[.aidev/works/20261217-native-vue-unification/task-results.md](../../.aidev/works/20261217-native-vue-unification/task-results.md)
   - review — [.aidev/works/20261119-native-tn5250-webview-capabilities/review.md](../../.aidev/works/20261119-native-tn5250-webview-capabilities/review.md)
 - `T5.ime-linux` [受入済み] 日本語IMEでDBCS欄へ入力し確定・取消する（linux x86_64、重み 1/15）
   - 受入条件 — 実OSの日本語IME、行跨ぎDBCS、選択置換、挿入・上書き、Enter/Escの非誤送信を一連で確認する。
@@ -180,14 +180,14 @@
 - `T5.print-linux` [受入済み] 帳票のOS印刷を取消して入力へ戻る（linux x86_64 / WebKitGTK、重み 1/15）
   - 受入条件 — 実印刷ダイアログを開いて取消し、入力フォーカス復帰とEOJ非送信を確認する。
   - 判定 — T6はWindows条件待ち。Linuxの独立OS印刷取消はnative-printing.jsonとtaskcheck・reviewで確認。
-  - implementation — [web/assets/printer.js](../../web/assets/printer.js)
-  - integration — [.aidev/works/20261120-native-printer-application/verification/native-printing.json](../../.aidev/works/20261120-native-printer-application/verification/native-printing.json)
+  - implementation — [ui/src/components/PrinterPane.vue](../../ui/src/components/PrinterPane.vue)、[ui/src/native/printer-client.ts](../../ui/src/native/printer-client.ts)
+  - integration — [.aidev/works/20261120-native-printer-application/verification/native-printing.json](../../.aidev/works/20261120-native-printer-application/verification/native-printing.json)、[scripts/vue-webview-smoke.py](../../scripts/vue-webview-smoke.py)、[.aidev/works/20261217-native-vue-unification/task-results.md](../../.aidev/works/20261217-native-vue-unification/task-results.md)
   - review — [.aidev/works/20261120-native-printer-application/review.md](../../.aidev/works/20261120-native-printer-application/review.md)
 - `T5.print-windows` [受入済み] 帳票のOS印刷を取消して入力へ戻る（windows x86_64 / WebView2、重み 1/15）
   - 受入条件 — 実印刷ダイアログの取消、フォーカス復帰とEOJ非送信を確認する。
   - 判定 — Windows 11 native ts5250-desktop.exe（WebView2・Node 非依存 PATH）上で合成 TN5250 プリンターセッションの帳票 HTML プレビューから実印刷プレビュー（edge://print/）を開き、Escape で取消して印刷プレビュー消滅・#printer-print へのフォーカス復帰＋Tab による #printer-written 遷移・EOJ 非送信（host_events.empty()）・後続の明示的出力判定電文到達を 2 ラウンド連続で確認。既存 Vue UI（ui/src/components/PrinterPane.vue:307-311）の同一 contentWindow.print() 経路整合、Linux aidev smoke 19/19、独立最終レビューを通過。実物理プリンター紙出力・macOS・OS IME・実 IBM i ホストは対象外。
-  - implementation — [web/assets/printer.js](../../web/assets/printer.js)、[ui/src/components/PrinterPane.vue](../../ui/src/components/PrinterPane.vue)
-  - integration — [scripts/terminal-webview-smoke.py](../../scripts/terminal-webview-smoke.py)、[.aidev/works/20261212-native-print-windows/test-result.md](../../.aidev/works/20261212-native-print-windows/test-result.md)
+  - implementation — [ui/src/components/PrinterPane.vue](../../ui/src/components/PrinterPane.vue)、[ui/src/native/printer-client.ts](../../ui/src/native/printer-client.ts)
+  - integration — [scripts/terminal-webview-smoke.py](../../scripts/terminal-webview-smoke.py)、[.aidev/works/20261212-native-print-windows/test-result.md](../../.aidev/works/20261212-native-print-windows/test-result.md)、[scripts/vue-webview-smoke.py](../../scripts/vue-webview-smoke.py)、[.aidev/works/20261217-native-vue-unification/task-results.md](../../.aidev/works/20261217-native-vue-unification/task-results.md)
   - review — [.aidev/works/20261212-native-print-windows/review.md](../../.aidev/works/20261212-native-print-windows/review.md)
 - `T5.lifecycle-linux` [受入済み] 通常終了・二重起動・クラッシュ後の利用を確認する（linux x86_64、重み 1/15）
   - 受入条件 — 実端末接続中の通常終了、二重起動、サーバー異常、デスクトップクラッシュと新規保存の保全をOS上で一連に確認する。
@@ -375,9 +375,9 @@ TN5250を表示・拡張・診断・プリンター・関連失敗・実機の6�
   - review — [.aidev/works/20261119-native-tn5250-printer/review.md](../../.aidev/works/20261119-native-tn5250-printer/review.md)
 - `T10.association-failure-linux` [受入済み] 関連プリンター失敗時にもACSに沿う表示動作を得る（linux x86_64、重み 1/12）
   - 受入条件 — 装置名待ちの失敗・期限切れをACSのタイマー経路と実通信で照合し、通知と表示起動を確認する。
-  - 判定 — ACS AssociatedPrinterSession5250のタイマー経路と照合し、装置名待ちの失敗（無名応答・TLS失敗・接続拒否・容量到達）および10秒期限切れでプリンターを回収しつつIBMASSOCPRTなしで5250表示端末を起動し/printerのreason経由で通知する動作をRustサーバーとweb/へ実装。crates/server 104件とLinux WebKitGTK実WebView（--associated-failure 2回連続、--associated-printer回帰2回連続）で確認。Windows・実機は未確認。
-  - implementation — [crates/server/src/terminal/registry/runner.rs](../../crates/server/src/terminal/registry/runner.rs)、[crates/server/src/application/terminals.rs](../../crates/server/src/application/terminals.rs)、[web/assets/terminal.js](../../web/assets/terminal.js)
-  - integration — [.aidev/works/20261211-native-association-failure/task-results.md](../../.aidev/works/20261211-native-association-failure/task-results.md)、[scripts/terminal-webview-smoke.py](../../scripts/terminal-webview-smoke.py)
+  - 判定 — ACS AssociatedPrinterSession5250のタイマー経路と照合し、装置名待ちの失敗（無名応答・TLS失敗・接続拒否・容量到達）および10秒期限切れでプリンターを回収しつつIBMASSOCPRTなしで5250表示端末を起動し/printerのreason経由で通知する動作をRustサーバーと既存Vue（ui/）へ実装。crates/server 104件とLinux WebKitGTK実WebView（--associated-failure 2回連続、--associated-printer回帰2回連続）で確認。Windows・実機は未確認。
+  - implementation — [crates/server/src/terminal/registry/runner.rs](../../crates/server/src/terminal/registry/runner.rs)、[crates/server/src/application/terminals.rs](../../crates/server/src/application/terminals.rs)、[ui/src/components/ScreenGrid.vue](../../ui/src/components/ScreenGrid.vue)、[ui/src/components/EmulatorPane.vue](../../ui/src/components/EmulatorPane.vue)、[ui/src/session-controller.ts](../../ui/src/session-controller.ts)
+  - integration — [.aidev/works/20261211-native-association-failure/task-results.md](../../.aidev/works/20261211-native-association-failure/task-results.md)、[scripts/terminal-webview-smoke.py](../../scripts/terminal-webview-smoke.py)、[scripts/vue-webview-smoke.py](../../scripts/vue-webview-smoke.py)、[.aidev/works/20261217-native-vue-unification/task-results.md](../../.aidev/works/20261217-native-vue-unification/task-results.md)
   - review — [.aidev/works/20261211-native-association-failure/review.md](../../.aidev/works/20261211-native-association-failure/review.md)
 - `T10.association-failure-windows` [受入済み] 関連プリンター失敗時にもACSに沿う表示動作を得る（windows x86_64、重み 1/12）
   - 受入条件 — 装置名待ちの失敗・期限切れをACSのタイマー経路と実通信で照合し、通知と表示起動を確認する。
@@ -656,14 +656,14 @@ TN5250を表示・拡張・診断・プリンター・関連失敗・実機の6�
 - `T12.tn3270-operation-linux` [受入済み] TN3270を表示・入力・送信・切断する（linux x86_64、重み 1/8）
   - 受入条件 — 公開端末と固定対向で表示、入力、キーとAID／VT貼り付け・寸法通知、秘匿、終了を検証する。
   - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
-  - implementation — [web/assets/terminal.js](../../web/assets/terminal.js)
-  - integration — [.aidev/works/20261120-native-multiprotocol-webview/test-result.md](../../.aidev/works/20261120-native-multiprotocol-webview/test-result.md)
+  - implementation — [ui/src/components/ScreenGrid.vue](../../ui/src/components/ScreenGrid.vue)、[ui/src/components/EmulatorPane.vue](../../ui/src/components/EmulatorPane.vue)、[ui/src/session-controller.ts](../../ui/src/session-controller.ts)
+  - integration — [.aidev/works/20261120-native-multiprotocol-webview/test-result.md](../../.aidev/works/20261120-native-multiprotocol-webview/test-result.md)、[scripts/vue-webview-smoke.py](../../scripts/vue-webview-smoke.py)、[.aidev/works/20261217-native-vue-unification/task-results.md](../../.aidev/works/20261217-native-vue-unification/task-results.md)
   - review — [.aidev/works/20261120-native-multiprotocol-webview/review.md](../../.aidev/works/20261120-native-multiprotocol-webview/review.md)
 - `T12.tn3270-operation-windows` [受入済み] TN3270を表示・入力・送信・切断する（windows x86_64、重み 1/8）
   - 受入条件 — 公開端末と固定対向で表示、入力、キーとAID／VT貼り付け・寸法通知、秘匿、終了を検証する。
   - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
-  - implementation — [web/assets/terminal.js](../../web/assets/terminal.js)
-  - integration — [.aidev/works/20261120-native-multiprotocol-webview/test-result.md](../../.aidev/works/20261120-native-multiprotocol-webview/test-result.md)
+  - implementation — [ui/src/components/ScreenGrid.vue](../../ui/src/components/ScreenGrid.vue)、[ui/src/components/EmulatorPane.vue](../../ui/src/components/EmulatorPane.vue)、[ui/src/session-controller.ts](../../ui/src/session-controller.ts)
+  - integration — [.aidev/works/20261120-native-multiprotocol-webview/test-result.md](../../.aidev/works/20261120-native-multiprotocol-webview/test-result.md)、[scripts/vue-webview-smoke.py](../../scripts/vue-webview-smoke.py)、[.aidev/works/20261217-native-vue-unification/task-results.md](../../.aidev/works/20261217-native-vue-unification/task-results.md)
   - review — [.aidev/works/20261120-native-multiprotocol-webview/review.md](../../.aidev/works/20261120-native-multiprotocol-webview/review.md)
 - `T12.tn3270-anonymous-linux` [受入済み] TN3270の匿名実機初期画面を取得し終了する（linux x86_64、重み 1/8）
   - 受入条件 — 匿名初期画面を実ホストから取得し、ラベルと秘匿を照合して閉じる。実機での認証・業務入力はこの単位に含めない。
@@ -680,14 +680,14 @@ TN5250を表示・拡張・診断・プリンター・関連失敗・実機の6�
 - `T12.vt-operation-linux` [受入済み] VTを表示・入力・送信・切断する（linux x86_64、重み 1/8）
   - 受入条件 — 公開端末と固定対向で表示、入力、キーとAID／VT貼り付け・寸法通知、秘匿、終了を検証する。
   - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
-  - implementation — [web/assets/terminal.js](../../web/assets/terminal.js)
-  - integration — [.aidev/works/20261120-native-multiprotocol-webview/test-result.md](../../.aidev/works/20261120-native-multiprotocol-webview/test-result.md)
+  - implementation — [ui/src/components/ScreenGrid.vue](../../ui/src/components/ScreenGrid.vue)、[ui/src/components/EmulatorPane.vue](../../ui/src/components/EmulatorPane.vue)、[ui/src/session-controller.ts](../../ui/src/session-controller.ts)
+  - integration — [.aidev/works/20261120-native-multiprotocol-webview/test-result.md](../../.aidev/works/20261120-native-multiprotocol-webview/test-result.md)、[scripts/vue-webview-smoke.py](../../scripts/vue-webview-smoke.py)、[.aidev/works/20261217-native-vue-unification/task-results.md](../../.aidev/works/20261217-native-vue-unification/task-results.md)
   - review — [.aidev/works/20261120-native-multiprotocol-webview/review.md](../../.aidev/works/20261120-native-multiprotocol-webview/review.md)
 - `T12.vt-operation-windows` [受入済み] VTを表示・入力・送信・切断する（windows x86_64、重み 1/8）
   - 受入条件 — 公開端末と固定対向で表示、入力、キーとAID／VT貼り付け・寸法通知、秘匿、終了を検証する。
   - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
-  - implementation — [web/assets/terminal.js](../../web/assets/terminal.js)
-  - integration — [.aidev/works/20261120-native-multiprotocol-webview/test-result.md](../../.aidev/works/20261120-native-multiprotocol-webview/test-result.md)
+  - implementation — [ui/src/components/ScreenGrid.vue](../../ui/src/components/ScreenGrid.vue)、[ui/src/components/EmulatorPane.vue](../../ui/src/components/EmulatorPane.vue)、[ui/src/session-controller.ts](../../ui/src/session-controller.ts)
+  - integration — [.aidev/works/20261120-native-multiprotocol-webview/test-result.md](../../.aidev/works/20261120-native-multiprotocol-webview/test-result.md)、[scripts/vue-webview-smoke.py](../../scripts/vue-webview-smoke.py)、[.aidev/works/20261217-native-vue-unification/task-results.md](../../.aidev/works/20261217-native-vue-unification/task-results.md)
   - review — [.aidev/works/20261120-native-multiprotocol-webview/review.md](../../.aidev/works/20261120-native-multiprotocol-webview/review.md)
 - `T12.vt-anonymous-linux` [受入済み] VTの匿名実機初期画面を取得し終了する（linux x86_64、重み 1/8）
   - 受入条件 — 匿名初期画面を実ホストから取得し、ラベルと秘匿を照合して閉じる。実機での認証・業務入力はこの単位に含めない。
@@ -721,32 +721,32 @@ TN5250を表示・拡張・診断・プリンター・関連失敗・実機の6�
 - `T13.terminal-linux` [受入済み] 3種類の保存端末をWebViewから操作する（linux x86_64、重み 1/28）
   - 受入条件 — 5250・3270・VTを保存設定から開き、操作・ホスト応答・切断を同じ所有境界で確認する。
   - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
-  - implementation — [web/assets/terminal.js](../../web/assets/terminal.js)
-  - integration — [.aidev/works/20261120-native-multiprotocol-webview/test-result.md](../../.aidev/works/20261120-native-multiprotocol-webview/test-result.md)
+  - implementation — [ui/src/components/ScreenGrid.vue](../../ui/src/components/ScreenGrid.vue)、[ui/src/components/EmulatorPane.vue](../../ui/src/components/EmulatorPane.vue)、[ui/src/session-controller.ts](../../ui/src/session-controller.ts)
+  - integration — [.aidev/works/20261120-native-multiprotocol-webview/test-result.md](../../.aidev/works/20261120-native-multiprotocol-webview/test-result.md)、[scripts/vue-webview-smoke.py](../../scripts/vue-webview-smoke.py)、[.aidev/works/20261217-native-vue-unification/task-results.md](../../.aidev/works/20261217-native-vue-unification/task-results.md)
   - review — [.aidev/works/20261120-native-multiprotocol-webview/review.md](../../.aidev/works/20261120-native-multiprotocol-webview/review.md)
 - `T13.terminal-windows` [受入済み] 3種類の保存端末をWebViewから操作する（windows x86_64、重み 1/28）
   - 受入条件 — 5250・3270・VTを保存設定から開き、操作・ホスト応答・切断を同じ所有境界で確認する。
   - 判定 — 明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。
-  - implementation — [web/assets/terminal.js](../../web/assets/terminal.js)
-  - integration — [.aidev/works/20261120-native-multiprotocol-webview/test-result.md](../../.aidev/works/20261120-native-multiprotocol-webview/test-result.md)
+  - implementation — [ui/src/components/ScreenGrid.vue](../../ui/src/components/ScreenGrid.vue)、[ui/src/components/EmulatorPane.vue](../../ui/src/components/EmulatorPane.vue)、[ui/src/session-controller.ts](../../ui/src/session-controller.ts)
+  - integration — [.aidev/works/20261120-native-multiprotocol-webview/test-result.md](../../.aidev/works/20261120-native-multiprotocol-webview/test-result.md)、[scripts/vue-webview-smoke.py](../../scripts/vue-webview-smoke.py)、[.aidev/works/20261217-native-vue-unification/task-results.md](../../.aidev/works/20261217-native-vue-unification/task-results.md)
   - review — [.aidev/works/20261120-native-multiprotocol-webview/review.md](../../.aidev/works/20261120-native-multiprotocol-webview/review.md)
 - `T13.printer-manual-linux` [受入済み] SCS帳票を選びプレビュー・取得・出力判断する（linux x86_64、重み 1/56）
   - 受入条件 — 保存プリンターでSCSプレビュー、HTML取得、明示EOJ判断と失効時の本文消去を確認する。
   - 判定 — 手動の独立経路はT1〜T5の差分点検と両OSの実測で確認。システム印刷取消はT5の別単位。
-  - implementation — [web/assets/printer.js](../../web/assets/printer.js)
-  - integration — [.aidev/works/20261120-native-printer-application/verification/native-printing.json](../../.aidev/works/20261120-native-printer-application/verification/native-printing.json)
+  - implementation — [ui/src/components/PrinterPane.vue](../../ui/src/components/PrinterPane.vue)、[ui/src/native/printer-client.ts](../../ui/src/native/printer-client.ts)
+  - integration — [.aidev/works/20261120-native-printer-application/verification/native-printing.json](../../.aidev/works/20261120-native-printer-application/verification/native-printing.json)、[scripts/vue-webview-smoke.py](../../scripts/vue-webview-smoke.py)、[.aidev/works/20261217-native-vue-unification/task-results.md](../../.aidev/works/20261217-native-vue-unification/task-results.md)
   - review — [.aidev/works/20261120-native-printer-application/review.md](../../.aidev/works/20261120-native-printer-application/review.md)
 - `T13.printer-manual-windows` [受入済み] SCS帳票を選びプレビュー・取得・出力判断する（windows x86_64、重み 1/56）
   - 受入条件 — 保存プリンターでSCSプレビュー、HTML取得、明示EOJ判断と失効時の本文消去を確認する。
   - 判定 — 手動の独立経路はT1〜T5の差分点検と両OSの実測で確認。システム印刷取消はT5の別単位。
-  - implementation — [web/assets/printer.js](../../web/assets/printer.js)
-  - integration — [.aidev/works/20261120-native-printer-application/verification/native-printing.json](../../.aidev/works/20261120-native-printer-application/verification/native-printing.json)
+  - implementation — [ui/src/components/PrinterPane.vue](../../ui/src/components/PrinterPane.vue)、[ui/src/native/printer-client.ts](../../ui/src/native/printer-client.ts)
+  - integration — [.aidev/works/20261120-native-printer-application/verification/native-printing.json](../../.aidev/works/20261120-native-printer-application/verification/native-printing.json)、[scripts/vue-webview-smoke.py](../../scripts/vue-webview-smoke.py)、[.aidev/works/20261217-native-vue-unification/task-results.md](../../.aidev/works/20261217-native-vue-unification/task-results.md)
   - review — [.aidev/works/20261120-native-printer-application/review.md](../../.aidev/works/20261120-native-printer-application/review.md)
 - `T13.printer-hpt-linux` [受入済み] HPT帳票を選びファイル取得する（linux x86_64、重み 1/56）
   - 受入条件 — 保存プリンターのHPT形式を実WebViewから取得し、本文と明示EOJ・失効時の消去を確認する。
   - 判定 — Linux WebKitGTK実WebViewでHPT（*HP4）の非プレビュー、ts5250-report-1.prn不透明バイト一致、ダウンロード時EOJ未送信、明示written/cancel応答、切断後DOM消去と認証済み/file 404、ログアウト後401を2回連続確認。Windows・実機・自動印刷は未確認。
-  - implementation — [web/assets/printer.js](../../web/assets/printer.js)、[crates/server/src/settings/printer.rs](../../crates/server/src/settings/printer.rs)
-  - integration — [.aidev/works/20261210-native-vue-webview-hpt/task-results.md](../../.aidev/works/20261210-native-vue-webview-hpt/task-results.md)、[scripts/terminal-webview-smoke.py](../../scripts/terminal-webview-smoke.py)
+  - implementation — [ui/src/components/PrinterPane.vue](../../ui/src/components/PrinterPane.vue)、[ui/src/native/printer-client.ts](../../ui/src/native/printer-client.ts)、[crates/server/src/settings/printer.rs](../../crates/server/src/settings/printer.rs)
+  - integration — [.aidev/works/20261210-native-vue-webview-hpt/task-results.md](../../.aidev/works/20261210-native-vue-webview-hpt/task-results.md)、[scripts/terminal-webview-smoke.py](../../scripts/terminal-webview-smoke.py)、[scripts/vue-webview-smoke.py](../../scripts/vue-webview-smoke.py)、[.aidev/works/20261217-native-vue-unification/task-results.md](../../.aidev/works/20261217-native-vue-unification/task-results.md)
   - review — [.aidev/works/20261210-native-vue-webview-hpt/review.md](../../.aidev/works/20261210-native-vue-webview-hpt/review.md)
 - `T13.printer-hpt-windows` [受入済み] HPT帳票を選びファイル取得する（windows x86_64、重み 1/56）
   - 受入条件 — 保存プリンターのHPT形式を実WebViewから取得し、本文と明示EOJ・失効時の消去を確認する。
@@ -798,13 +798,13 @@ TN5250を表示・拡張・診断・プリンター・関連失敗・実機の6�
   - review — [.aidev/works/20261212-native-host-api/review.md](../../.aidev/works/20261212-native-host-api/review.md)
 - `T13.host-ui-linux` [受入済み] WebViewからホスト一覧・SQL・IFS等の操作を完了する（linux x86_64、重み 1/28）
   - 受入条件 — 製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。
-  - 判定 — 移行元の既存Vue（LauncherPane/HostListPane/SqlPane/IfsPane/SpoolPane/CommandPane）を再利用し、新設のnative/host-api.ts・hostCredentials.ts・HostCredentialBar.vue経由で現行Rust /api/host/*へ直接結線。未結線サブ操作および暗黙の旧URL自動通信を全面抑止。NodeなしPATHでの公式vue-tsc+Viteビルド、Bun試験（19件）、Linux実WebKitGTK 4.1 WebView（Xvfb :98）でのts5250-server --web-root ui/dist＋合成Hostserver全5ペイン描画・422 HOST_REJECTED・TLS fail-closed 409 CONFLICT・ログアウト時の資格情報/タブ消去・旧URL通信0件・aidev smoke（19本）を検証。通常配信先web/切替・Windows・実IBM i実機・外観ピクセル比較は未確認。
+  - 判定 — 移行元の既存Vue（LauncherPane/HostListPane/SqlPane/IfsPane/SpoolPane/CommandPane）を再利用し、新設のnative/host-api.ts・hostCredentials.ts・HostCredentialBar.vue経由で現行Rust /api/host/*へ直接結線。未結線サブ操作および暗黙の旧URL自動通信を全面抑止。NodeなしPATHでの公式vue-tsc+Viteビルド、Bun試験（19件）、Linux実WebKitGTK 4.1 WebView（Xvfb :98）でのts5250-server --web-root ui/dist＋合成Hostserver全5ペイン描画・422 HOST_REJECTED・TLS fail-closed 409 CONFLICT・ログアウト時の資格情報/タブ消去・旧URL通信0件・aidev smoke（19本）を検証。通常配信先ui/dist 切替・Windows・実IBM i実機・外観ピクセル比較は未確認。
   - implementation — [ui/src/native/host-api.ts](../../ui/src/native/host-api.ts)、[ui/src/stores/hostCredentials.ts](../../ui/src/stores/hostCredentials.ts)、[ui/src/components/HostCredentialBar.vue](../../ui/src/components/HostCredentialBar.vue)、[ui/src/components/LauncherPane.vue](../../ui/src/components/LauncherPane.vue)、[ui/src/components/HostListPane.vue](../../ui/src/components/HostListPane.vue)、[ui/src/components/SqlPane.vue](../../ui/src/components/SqlPane.vue)、[ui/src/components/IfsPane.vue](../../ui/src/components/IfsPane.vue)、[ui/src/components/SpoolPane.vue](../../ui/src/components/SpoolPane.vue)、[ui/src/components/CommandPane.vue](../../ui/src/components/CommandPane.vue)
   - integration — [ui/test/native-host-api.test.ts](../../ui/test/native-host-api.test.ts)、[scripts/host-ui-webview-smoke.py](../../scripts/host-ui-webview-smoke.py)、[.aidev/works/20261212-native-host-ui-linux/task-results.md](../../.aidev/works/20261212-native-host-ui-linux/task-results.md)
   - review — [.aidev/works/20261212-native-host-ui-linux/review.md](../../.aidev/works/20261212-native-host-ui-linux/review.md)
 - `T13.host-ui-windows` [受入済み] WebViewからホスト一覧・SQL・IFS等の操作を完了する（windows x86_64、重み 1/28）
   - 受入条件 — 製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。
-  - 判定 — 既存 Vue（ui/dist/）を再利用し、Windows 11 x86_64 MSVC（host_api 5試験全通過）および Node無しPATH＋Microsoft Edge CDP（scripts/host-ui-webview-smoke.py）で合成Hostserver全5ペイン描画・422・TLS fail-closed 409・ログアウト消去・旧URL通信0件、Linux WebKitGTK非回帰、独立最終レビューを確認。実IBM i・通常web/切替は対象外。
+  - 判定 — 既存 Vue（ui/dist/）を再利用し、Windows 11 x86_64 MSVC（host_api 5試験全通過）および Node無しPATH＋Microsoft Edge CDP（scripts/host-ui-webview-smoke.py）で合成Hostserver全5ペイン描画・422・TLS fail-closed 409・ログアウト消去・旧URL通信0件、Linux WebKitGTK非回帰、独立最終レビューを確認。実IBM i・通常ui/dist 切替は対象外。
   - implementation — [ui/src/native/host-api.ts](../../ui/src/native/host-api.ts)、[ui/src/stores/hostCredentials.ts](../../ui/src/stores/hostCredentials.ts)、[ui/src/components/HostCredentialBar.vue](../../ui/src/components/HostCredentialBar.vue)、[ui/src/components/LauncherPane.vue](../../ui/src/components/LauncherPane.vue)
   - integration — [crates/server/tests/host_api.rs](../../crates/server/tests/host_api.rs)、[scripts/host-ui-webview-smoke.py](../../scripts/host-ui-webview-smoke.py)、[.aidev/works/20261212-native-vue-windows-ui/test-result.md](../../.aidev/works/20261212-native-vue-windows-ui/test-result.md)
   - review — [.aidev/works/20261212-native-vue-windows-ui/review.md](../../.aidev/works/20261212-native-vue-windows-ui/review.md)
@@ -846,13 +846,13 @@ TN5250を表示・拡張・診断・プリンター・関連失敗・実機の6�
   - review — [.aidev/works/20261212-native-hllapi/review.md](../../.aidev/works/20261212-native-hllapi/review.md)
 - `T13.customization-linux` [受入済み] 外観・キー割当・マクロを画面から保存・再利用する（linux x86_64、重み 1/28）
   - 受入条件 — 製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。
-  - 判定 — 既存 Vue の DesignMenu / KeybindingsPanel / MacroMenu を再利用し、ネイティブ /api/settings/appearance・/api/macros（AEAD 暗号化保存・鍵なし 409 MISSING_KEY fail-closed）・/api/terminals/{handle}/macro-step（サーバー内復号差し込み）へ結線。Rust 結合試験・Bun 試験・実 Linux WebKitGTK 4.1 結合試験（再起動・リロード永続化、秘密非露出、記録/改名/再生/キー発火/削除）と独立最終レビューを確認。Windows、実 IBM i・OS IME、通常 web/ 切替は未検証。
+  - 判定 — 既存 Vue の DesignMenu / KeybindingsPanel / MacroMenu を再利用し、ネイティブ /api/settings/appearance・/api/macros（AEAD 暗号化保存・鍵なし 409 MISSING_KEY fail-closed）・/api/terminals/{handle}/macro-step（サーバー内復号差し込み）へ結線。Rust 結合試験・Bun 試験・実 Linux WebKitGTK 4.1 結合試験（再起動・リロード永続化、秘密非露出、記録/改名/再生/キー発火/削除）と独立最終レビューを確認。Windows、実 IBM i・OS IME、既存 Vue (`ui/dist`) へ一本化済み。
   - implementation — [crates/server/src/application/macros.rs](../../crates/server/src/application/macros.rs)、[crates/server/src/application/settings.rs](../../crates/server/src/application/settings.rs)、[crates/server/src/application/terminals.rs](../../crates/server/src/application/terminals.rs)、[ui/src/composables/useTheme.ts](../../ui/src/composables/useTheme.ts)、[ui/src/stores/macros.ts](../../ui/src/stores/macros.ts)、[ui/src/session-controller.ts](../../ui/src/session-controller.ts)
   - integration — [crates/server/tests/customization.rs](../../crates/server/tests/customization.rs)、[ui/test/native-customization.test.ts](../../ui/test/native-customization.test.ts)、[scripts/customization-webview-smoke.py](../../scripts/customization-webview-smoke.py)、[.aidev/works/20261212-native-customization-linux/test-result.md](../../.aidev/works/20261212-native-customization-linux/test-result.md)
   - review — [.aidev/works/20261212-native-customization-linux/review.md](../../.aidev/works/20261212-native-customization-linux/review.md)
 - `T13.customization-windows` [受入済み] 外観・キー割当・マクロを画面から保存・再利用する（windows x86_64、重み 1/28）
   - 受入条件 — 製品入口からタイトルの操作を完了し、権限・失敗・取消・保存または終了まで必要な結合検証と独立レビューを揃える。
-  - 判定 — 既存 Vue（ui/dist/）を再利用し、Windows 11 x86_64 MSVC（customization 3試験全通過）および Node無しPATH＋Microsoft Edge CDP（scripts/customization-webview-smoke.py）でテーマ再起動永続化・キー割当・暗号化マクロ記録/改名/再生/削除、Linux WebKitGTK非回帰、独立最終レビューを確認。実IBM i・OS IME・通常web/切替は対象外。
+  - 判定 — 既存 Vue（ui/dist/）を再利用し、Windows 11 x86_64 MSVC（customization 3試験全通過）および Node無しPATH＋Microsoft Edge CDP（scripts/customization-webview-smoke.py）でテーマ再起動永続化・キー割当・暗号化マクロ記録/改名/再生/削除、Linux WebKitGTK非回帰、独立最終レビューを確認。実IBM i・OS IME・通常ui/dist 切替は対象外。
   - implementation — [crates/server/src/application/macros.rs](../../crates/server/src/application/macros.rs)、[crates/server/src/application/settings.rs](../../crates/server/src/application/settings.rs)、[ui/src/composables/useTheme.ts](../../ui/src/composables/useTheme.ts)、[ui/src/stores/macros.ts](../../ui/src/stores/macros.ts)
   - integration — [crates/server/tests/customization.rs](../../crates/server/tests/customization.rs)、[scripts/customization-webview-smoke.py](../../scripts/customization-webview-smoke.py)、[.aidev/works/20261212-native-vue-windows-ui/test-result.md](../../.aidev/works/20261212-native-vue-windows-ui/test-result.md)
   - review — [.aidev/works/20261212-native-vue-windows-ui/review.md](../../.aidev/works/20261212-native-vue-windows-ui/review.md)

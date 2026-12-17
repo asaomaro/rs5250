@@ -46,3 +46,12 @@
   - Windows 起動 smoke (`ui\dist`): `scripts\windows-smoke.ps1 -BinaryRoot "$env:TEMP\rs5250-win-target\debug"` — PASS (`standalone`, `native-close`, `window-close`, `early-close`, `missing-assets` 全 5 シナリオ `no_node_path: true`, `vue-ready`)
   - Windows 実 WebView2 / Edge CDP 全 9 シナリオ: `C:\Windows\py.exe -3 -I scripts\vue-webview-smoke.py --server "$env:TEMP\rs5250-win-target\debug\ts5250-server.exe"` — PASS (`edge-cdp`, `reused-vue-dist`, `node_free_server: true`, 全 9 シナリオ `true`)
   - Linux WebKitGTK 4.1 同一スクリプト再確認 — PASS
+
+## T5: 進捗台帳の Vue 証拠差替えと規約・参照文書の `ui/dist` 化
+- 変更ファイル:
+  - `docs/migration/snapshots/before-20261217-vue-unification.json`（差替え前スナップショット保存）
+  - `docs/migration/{progress.json,progress.md}`（20 経路の `web/` 実装・注記を既存 Vue `ui/src/...` および `scripts/vue-webview-smoke.py` / 本 work 証跡へ差替え、受入取消 0 件、`web/` 参照 0 件）
+  - `AGENTS.md`（起動確認記述の `ui/dist` 化。冒頭の 2026-12-05 未コミット監査依頼は保持）, `README.md`, `ui/README.md`, `docs/reference/{api-contract-coverage,native-settings-state,native-application-authority,windows-native-verification,native-resource-operations-linux}.md`
+- 検証結果:
+  - `python3 scripts/migration-progress.py --write && python3 scripts/migration-progress.py --check && python3 -I scripts/tests/test_migration_progress.py` — PASS (`OK 96.9% / full 78.6%`, `12 tests OK`, 受入取消 0 件)
+  - `progress.json` / `progress.md` の `web/` 参照検査 — 0 件

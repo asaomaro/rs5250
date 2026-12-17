@@ -31,7 +31,7 @@
   - 検証: Windows `cargo.exe build -p ts5250-desktop -p ts5250-server --offline --locked`、`windows-smoke.ps1`、`py.exe -3 -I scripts/terminal-webview-smoke.py` の Vue 全シナリオ
   AC: AC2, AC3
 
-- [ ] T5: 進捗台帳の Vue 証拠差替えと規約・参照文書の `ui/dist` 化
+- [x] T5: 進捗台帳の Vue 証拠差替えと規約・参照文書の `ui/dist` 化
   - 対象: `docs/migration/{progress.json,progress.md,snapshots/before-20261217-vue-unification.json}`, `AGENTS.md`, `README.md`, `ui/README.md`, `docs/reference/{api-contract-coverage,native-settings-state,native-application-authority,windows-native-verification,native-resource-operations-linux}.md`
   - 壊れ得る操作: 移行進捗台帳の整合・受入証拠参照（受入取消が生じる場合は本タスクで停止し `web/` 削除へ進まない）
   - 検証: `python3 scripts/migration-progress.py --write && python3 scripts/migration-progress.py --check && python3 -I scripts/tests/test_migration_progress.py`、`progress.json` の `web/` 参照 0 件確認

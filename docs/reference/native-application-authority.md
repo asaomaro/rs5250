@@ -13,7 +13,7 @@ printf '%s\n' "$ts5250_password" |
   ./target/debug/ts5250-server account-init --state-dir ./state --user admin
 unset ts5250_password
 
-./target/debug/ts5250-desktop --web-root ./web --state-dir ./state --accounts
+./target/debug/ts5250-desktop --web-root ./ui/dist --state-dir ./state --accounts
 ```
 
 ### Windows PowerShell
@@ -33,7 +33,7 @@ $state = Join-Path $env:LOCALAPPDATA 'ts5250-state'
   }
 }
 
-.\target\debug\ts5250-desktop.exe --web-root .\web --state-dir $state --accounts
+.\target\debug\ts5250-desktop.exe --web-root .\ui\dist --state-dir $state --accounts
 ```
 
 ブラウザー単独で使う場合はデスクトップの代わりに `ts5250-server` を同じ引数で起動し、標準エラーに表示される待受け URL を開きます。`--port` でポートを固定できます。状態ディレクトリは Web 資産の外に置きます。初期化は既存のアカウント文書がある場合に拒否されます。パスワードは15文字以上かつ UTF-8 で1,024バイト以下です。

@@ -7,15 +7,15 @@
 Linuxの例です。親ディレクトリーには利用者が管理する既存のディレクトリーを指定してください。
 
 ```sh
-cargo run -p ts5250-server -- --web-root web --state-dir "$HOME/.ts5250"
-cargo run -p ts5250-desktop -- --web-root web --state-dir "$HOME/.ts5250"
+cargo run -p ts5250-server -- --web-root ui/dist --state-dir "$HOME/.ts5250"
+cargo run -p ts5250-desktop -- --web-root ui/dist --state-dir "$HOME/.ts5250"
 ```
 
 WindowsのPowerShellの例です。
 
 ```powershell
-cargo run -p ts5250-server -- --web-root web --state-dir (Join-Path $env:LOCALAPPDATA 'ts5250')
-cargo run -p ts5250-desktop -- --web-root web --state-dir (Join-Path $env:LOCALAPPDATA 'ts5250')
+cargo run -p ts5250-server -- --web-root ui/dist --state-dir (Join-Path $env:LOCALAPPDATA 'ts5250')
+cargo run -p ts5250-desktop -- --web-root ui/dist --state-dir (Join-Path $env:LOCALAPPDATA 'ts5250')
 ```
 
 同じ保存先で同時に実行できるのは1インスタンスです。先に起動したインスタンスが閉じると再度開けます。固定の `settings.lock` は残るため、稼働の判定には実際のロックを使います。Linuxでは新しく作るディレクトリーに本人用の権限を設定し、広いアクセス権を持つ保存先は拒否します。Windowsでは保存先が親から継承するACLに従うため、利用者のアプリデータ領域を使います。
