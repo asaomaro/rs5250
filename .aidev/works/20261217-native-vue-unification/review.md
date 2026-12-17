@@ -6,3 +6,4 @@
 - T2 (R1, findings 3): [should] `openAssociatedPrinter` の並行二重クリックおよび `attach()` 完了前の親表示終了による孤立タブ・リークを、`attachingAssociated` と完了後の親/重複再検査で修正（併せて `ended()` での `stopAssociationPoll` と `.gui-scrollbar` の `@click.stop` も修正）
 - T2 (R2, findings 2): [should] `sendNativePointer` が `press` の戻り値（`'accepted' | 'ignored'`）を確認してから `click`/`double_click` を送るよう修正
 - T2 (R2, findings 2): [should] `openAssociatedPrinter` 完了後の再検査に `link?.state === 'connected'` と `nativeAssociatedPrinter?.state === 'ready'` を追加し、`onOpenAssociatedPrinter` に `.catch(() => {})` を付与
+- T6 (R1, findings 1): [should] `scripts/terminal-webview-smoke.py` の `main()` を Vue 既定・`--account-server` 必須へ整理し、削除済み `#foundation` 依存 CLI フラグを除去（ライブラリ関数は保持）

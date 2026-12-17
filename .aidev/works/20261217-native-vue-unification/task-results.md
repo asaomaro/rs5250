@@ -55,3 +55,19 @@
 - 検証結果:
   - `python3 scripts/migration-progress.py --write && python3 scripts/migration-progress.py --check && python3 -I scripts/tests/test_migration_progress.py` — PASS (`OK 96.9% / full 78.6%`, `12 tests OK`, 受入取消 0 件)
   - `progress.json` / `progress.md` の `web/` 参照検査 — 0 件
+
+## T6: `web/` および `#foundation` 専用コードの削除と削除後再検証
+- 変更ファイル:
+  - `web/` 配下 7 ファイル削除（`web/index.html`, `web/assets/{app.css,app.js,printer.js,terminal-screen.js,terminal.css,terminal.js}`）
+  - `crates/desktop/src/main.rs`（`#foundation` 専用 DOM_PROBE・title ハンドラ 171 行削除、`vue-ready`/`vue-ui`/`status-visible`/`webview-timeout` を保持）
+  - `scripts/terminal-webview-smoke.py`（`--web-root` 既定 `ui/dist`、`main()` を Vue 専用へ整理し `#foundation` 専用 CLI フラグを除去）
+  - `scripts/migration-progress.py`, `scripts/tests/test_migration_progress.py`（過去スナップショットの廃止済みファイルに対して安全パス・スキーマ・重み検証を維持しつつ、現行 `progress.json` の実ファイル存在検査を維持）
+- 検証結果（`web/` 削除後）:
+  - `cargo build -p ts5250-desktop -p ts5250-server --offline --locked` & `cargo test -p ts5250-server --test server built_vue_shaped_static_assets_are_served_with_healthz --offline --locked` — PASS
+  - `PATH=/no-node-runtime /tmp/rs5250-vue-research/bun-linux-x64/bun ui/build.ts` & `bun test ui/test/` — PASS (`57 pass / 0 fail`)
+  - `python3 scripts/migration-progress.py --check && python3 -I scripts/tests/test_migration_progress.py` — PASS (`OK 96.9% / full 78.6%`, `12 tests OK`)
+  - `env -u WAYLAND_DISPLAY DISPLAY=:98 GDK_BACKEND=x11 aidev smoke` — PASS (`smoke: pass (exit 0, 19 本)`)
+  - Linux `scripts/vue-webview-smoke.py` — PASS (全 9 シナリオ `true`)
+  - Linux `scripts/terminal-webview-smoke.py`（`--vue` なし既定起動） — PASS (全 11 項目 `true`)
+  - Windows `cargo.exe build -j 4 -p ts5250-desktop --offline --locked --target-dir "$env:TEMP\rs5250-win-target"` + `scripts\windows-smoke.ps1` (5/5) + `scripts\vue-webview-smoke.py` (9/9) — PASS
+  - 独立 taskcheck (R1: 1 finding 修正)

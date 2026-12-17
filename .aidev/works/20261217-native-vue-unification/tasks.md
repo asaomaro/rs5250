@@ -37,7 +37,7 @@
   - 検証: `python3 scripts/migration-progress.py --write && python3 scripts/migration-progress.py --check && python3 -I scripts/tests/test_migration_progress.py`、`progress.json` の `web/` 参照 0 件確認
   AC: AC1, AC4
 
-- [ ] T6: `web/` および `#foundation` 専用コードの削除と削除後再検証
+- [x] T6: `web/` および `#foundation` 専用コードの削除と削除後再検証
   - 対象: `web/`（7 ファイル削除）, `crates/desktop/src/main.rs`（`#foundation` 分岐削除）, `scripts/terminal-webview-smoke.py`（`web/` 専用分岐削除）
   - 壊れ得る操作: `web/` 不在環境での Rust ビルド・Node 無し Bun ビルド・`aidev smoke`・Vue 実 WebView 操作
   - 検証: `cargo build -p ts5250-desktop -p ts5250-server --offline --locked`、`cargo test -p ts5250-server --test server --offline --locked`、Node 無し `bun ui/build.ts` + `bun test ui/test/`、`DISPLAY=:98 aidev smoke`、Linux/Windows 代表 Vue WebView 再実行、taskcheck

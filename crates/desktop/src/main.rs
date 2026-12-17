@@ -115,141 +115,6 @@ const DOM_PROBE: &str = r#"(() => {
     },100);
     return;
   }
-  if(!document.getElementById('foundation')) return;
-  let attempts=0;
-  const observeAccess=() => {
-    let previous='';
-    setInterval(() => {
-      const root=document.getElementById('foundation');
-      const role=root.dataset.role;
-      if(!['guest','administrator','user'].includes(role) || role===previous) return;
-      const visible=id => {
-        const element=document.getElementById(id);
-        return element && !element.hidden && element.getBoundingClientRect().height>0;
-      };
-      const choices=document.getElementById('terminal-selection');
-      const password=document.getElementById('account-password');
-      if(visible('terminal-connect') || password.value || localStorage.length || sessionStorage.length) return;
-      if(role==='guest' && (!visible('account-signin') || visible('account-member') || visible('terminal-saved') ||
-        visible('terminal-view') || document.getElementById('terminal-text').textContent)) return;
-      if(role!=='guest' && (visible('account-signin') || !visible('account-member') || !visible('terminal-saved'))) return;
-      if(role==='user' && Array.from(choices.options).some(option=>option.value.startsWith('shared:'))) return;
-      previous=role;
-      document.title='TS5250_PROBE:'+JSON.stringify({event:'authority-ui',role,choices:choices.options.length,origin:location.origin});
-    },50);
-  };
-  const observeSize=() => {
-    let previous='';
-    setInterval(() => {
-      const panel=document.getElementById('terminal-view');
-      const canvas=document.getElementById('terminal-screen');
-      if(panel.hidden || panel.dataset.protocol!=='vt' || !canvas.width || !canvas.height) {
-        previous='';
-        return;
-      }
-      const {width,height}=canvas.getBoundingClientRect();
-      if(!Number.isInteger(width) || !Number.isInteger(height) || width<=0 || height<=0) return;
-      const geometry=width+'x'+height;
-      if(geometry===previous) return;
-      previous=geometry;
-      document.title='TS5250_PROBE:'+JSON.stringify({event:'vt-size',width,height,origin:location.origin});
-    },50);
-  };
-  const observePrinter=() => {
-    let previous='';
-    let participated=false;
-    setInterval(() => {
-      const panel=document.getElementById('printer-view');
-      if(!panel || (panel.hidden && !participated)) return;
-      if(!panel.hidden) participated=true;
-      const jobs=document.getElementById('printer-jobs');
-      const frame=panel.querySelector('iframe');
-      const print=document.getElementById('printer-print');
-      const current={
-        visible:!panel.hidden,
-        jobs:Math.max(0,jobs.options.length-1),
-        preview:Boolean(frame?.contentDocument?.querySelector('.page .pg')),
-        canPrint:!print.hidden && !print.disabled,
-        confirming:document.getElementById('printer-confirmation').open,
-        focused:document.activeElement?.id || '',
-        sent:document.getElementById('printer-outcome').textContent.includes('ホストに応答を送信しました'),
-        downloadPath:document.getElementById('printer-download').hasAttribute('href')
-          ? new URL(document.getElementById('printer-download').href).pathname : '',
-      };
-      const signature=JSON.stringify(current);
-      if(previous===signature) return;
-      previous=signature;
-      document.title='TS5250_PROBE:'+JSON.stringify({event:'printer-ui',...current,origin:location.origin});
-    },50);
-  };
-  const observeAssociation=() => {
-    let previous='';
-    let printerWasOpen=false;
-    setInterval(() => {
-      const button=document.getElementById('terminal-associated-printer');
-      const terminal=document.getElementById('terminal-view');
-      const printer=document.getElementById('printer-view');
-      if(!button || !terminal || !printer) return;
-      // The printer observer already reports focus and preview while its pane is open.
-      if(!printer.hidden) {
-        if(document.getElementById('terminal-return-from-printer').hidden) return;
-        printerWasOpen=true;
-        previous='';
-        return;
-      }
-      if(terminal.hidden && !printerWasOpen) return;
-      const statusText=document.getElementById('terminal-status')?.textContent || '';
-      const notice=statusText.includes('関連プリンターを準備できなかったため表示端末のみで接続しました')
-        ? 'failed'
-        : statusText.includes('関連プリンターの待機が期限切れになったため表示端末のみで接続しました')
-          ? 'timeout'
-          : '';
-      const current={
-        available:!button.hidden && !button.disabled,
-        terminal:!terminal.hidden && terminal.getBoundingClientRect().height>0,
-        printer:!printer.hidden && printer.getBoundingClientRect().height>0,
-        focused:document.activeElement?.id==='terminal-input',
-        cleared:!printer.querySelector('iframe') &&
-          !document.getElementById('printer-download').hasAttribute('href') &&
-          document.getElementById('terminal-return-from-printer').hidden,
-        signedOut:document.getElementById('foundation').dataset.role==='guest',
-        notice,
-      };
-      const signature=JSON.stringify(current);
-      if(previous===signature) return;
-      previous=signature;
-      document.title='TS5250_PROBE:'+JSON.stringify({event:'association-ui',...current,origin:location.origin});
-    },50);
-  };
-  const probe=async () => {
-    const root=document.getElementById('foundation');
-    const status=document.getElementById('foundation-status');
-    const notice=document.getElementById('foundation-note');
-    const open=document.getElementById('terminal-open');
-    const signin=document.getElementById('account-signin');
-    const ready=root?.dataset.access==='local' && open && !open.disabled ||
-      root?.dataset.access==='accounts' && signin && !signin.hidden;
-    if(root && root.dataset.ready==='true' && status && notice && ready &&
-       status.getBoundingClientRect().height>0 && notice.getBoundingClientRect().height>0 &&
-       status.textContent.trim() && notice.textContent.trim()) {
-      const controller=new AbortController();
-      const timeout=setTimeout(()=>controller.abort(),2000);
-      try {
-        const response=await fetch('/healthz',{signal:controller.signal,cache:'no-store'});
-        const health=await response.json();
-        if(!response.ok || !health || typeof health!=='object' || Array.isArray(health) ||
-           Object.keys(health).length!==1 || health.status!=='ok') throw new Error('health');
-        document.title='TS5250_PROBE:'+JSON.stringify({event:'webview-ready',foundation:true,health:true,noticeVisible:true,terminalAvailable:true,origin:location.origin});
-        if(root.dataset.access==='accounts') observeAccess();
-        observeSize();
-        observePrinter();
-        observeAssociation();
-        return;
-      } catch {} finally {clearTimeout(timeout);}
-    }
-    if(++attempts<100) setTimeout(probe,100);
-    else document.title='TS5250_PROBE:'+JSON.stringify({event:'webview-timeout'});
-  }; probe();
 })()"#;
 
 /// 重い起動を別スレッドに置き、UIへの要求は待たずにmain threadへ配送する。
@@ -490,11 +355,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                                 // 観測するキーを限定し、文書が作った任意JSONはログへ写さない。
                                 let event=value.get("event").and_then(serde_json::Value::as_str);
                                 let expected=title_session.origin.lock().unwrap().clone();
-                                if event==Some("webview-ready") && value["foundation"]==true && value["health"]==true && value["noticeVisible"]==true && value["terminalAvailable"]==true && expected.as_ref().is_some_and(|url| value["origin"]==url.origin().ascii_serialization()) {
-                                    println!("{}",serde_json::json!({"event":"webview-ready","foundation":true,"health":true,"noticeVisible":true,"terminalAvailable":true}));
-                                    let _=window.set_title("ts5250");
-                                    if close_on_ready { let _=window.close(); }
-                                } else if event==Some("vue-ready") && value["vue"]==true && value["health"]==true
+                                if event==Some("vue-ready") && value["vue"]==true && value["health"]==true
                                     && expected.as_ref().is_some_and(|url| value["origin"]==url.origin().ascii_serialization()) {
                                     println!("{}",serde_json::json!({"event":"vue-ready","vue":true,"health":true}));
                                     let _=window.set_title("ts5250");
@@ -513,37 +374,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                                     && expected.as_ref().is_some_and(|url| value["origin"]==url.origin().ascii_serialization()) {
                                     println!("{}",serde_json::json!({"event":"vue-ui","role":value["role"],"phase":value["phase"],"focus":value["focus"],"focused":value["focused"],"fields":value["fields"],"choices":value["choices"],"notice":value["notice"],"rows":value["rows"],"viewport":value["viewport"],"controls":value["controls"]}));
                                     let _=window.set_title("ts5250");
-                                } else if event==Some("authority-ui")
-                                    && matches!(value["role"].as_str(), Some("guest"|"administrator"|"user"))
-                                    && value["choices"].as_u64().is_some_and(|count| count<=2048)
-                                    && expected.as_ref().is_some_and(|url| value["origin"]==url.origin().ascii_serialization()) {
-                                    println!("{}",serde_json::json!({"event":"authority-ui","role":value["role"],"choices":value["choices"]}));
-                                } else if event==Some("vt-size")
-                                    && ["width","height"].into_iter().all(|key| value[key].as_u64().is_some_and(|size| (1..=8192).contains(&size)))
-                                    && expected.as_ref().is_some_and(|url| value["origin"]==url.origin().ascii_serialization()) {
-                                    println!("{}",serde_json::json!({"event":"vt-size","width":value["width"],"height":value["height"]}));
-                                } else if event==Some("printer-ui")
-                                    && value["jobs"].as_u64().is_some_and(|jobs| jobs<=4)
-                                    && ["visible","preview","canPrint","confirming","sent"].into_iter().all(|key| value[key].is_boolean())
-                                    && value["downloadPath"].as_str().is_some_and(|path| path.is_empty() || (path.starts_with("/api/printers/") && path.ends_with("/file") && path.len()<=128))
-                                    && expected.as_ref().is_some_and(|url| value["origin"]==url.origin().ascii_serialization()) {
-                                    let focused=value["focused"].as_str().filter(|id| matches!(
-                                        *id, "printer-view"|"printer-jobs"|"printer-written"|"printer-cancel"|
-                                        "printer-download"|"printer-print"|"printer-dismiss"|"printer-accept"|
-                                        "terminal-close"|"terminal-selection"
-                                    )).unwrap_or("");
-                                    println!("{}",serde_json::json!({"event":"printer-ui","focused":focused,
-                                        "visible":value["visible"],"jobs":value["jobs"],"preview":value["preview"],
-                                        "canPrint":value["canPrint"],"confirming":value["confirming"],"sent":value["sent"],
-                                        "downloadPath":value["downloadPath"]}));
-                                } else if event==Some("association-ui")
-                                    && ["available","terminal","printer","focused","cleared","signedOut"].into_iter().all(|key| value[key].is_boolean())
-                                    && value["notice"].as_str().is_some_and(|n| matches!(n, ""|"failed"|"timeout"))
-                                    && expected.as_ref().is_some_and(|url| value["origin"]==url.origin().ascii_serialization()) {
-                                    println!("{}",serde_json::json!({"event":"association-ui","available":value["available"],
-                                        "terminal":value["terminal"],"printer":value["printer"],
-                                        "focused":value["focused"],"cleared":value["cleared"],"signedOut":value["signedOut"],
-                                        "notice":value["notice"]}));
                                 } else if matches!(event,Some("status-visible"|"webview-timeout")) {
                                     println!("{}",serde_json::json!({"event":event.unwrap()}));
                                 }
