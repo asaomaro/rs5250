@@ -20,12 +20,21 @@ export function settingsForVue(settings: NativeSettings, scope: NativeScope): {s
       // Native stored credentials are a separate authority resource; presence is not auto-signon.
       autoSignon: false,
     })),
-    sessions: settings.configuration.sessions.map(session => ({
-      ref: ref(session.id), name: session.label, system: ref(session.system),
-      sessionType: session.kind === 'printer' ? 'printer' as const : 'display' as const,
-      ...(session.kind === 'printer' ? {} : {terminal: session.kind === 'display' ? '5250' as const : session.kind === 'tn3270' ? '3270' as const : 'vt' as const}),
-      ...(session.ccsid === null ? {} : {ccsid: session.ccsid}),
-      ...(session.device === null ? {} : {deviceName: session.device}),
-    })),
+    sessions: settings.configuration.sessions.map(session => {
+      const tn5250Opts = session.kind === 'display' && session.display_options?.protocol === 'tn5250'
+        ? session.display_options as {associated_printer?: {kind?: string; name?: string; session?: string}; enhanced?: boolean}
+        : undefined;
+      const assoc = tn5250Opts?.associated_printer;
+      return {
+        ref: ref(session.id), name: session.label, system: ref(session.system),
+        sessionType: session.kind === 'printer' ? 'printer' as const : 'display' as const,
+        ...(session.kind === 'printer' ? {} : {terminal: session.kind === 'display' ? '5250' as const : session.kind === 'tn3270' ? '3270' as const : 'vt' as const}),
+        ...(session.ccsid === null ? {} : {ccsid: session.ccsid}),
+        ...(session.device === null ? {} : {deviceName: session.device}),
+        ...(tn5250Opts?.enhanced ? {enhanced: true} : {}),
+        ...(assoc?.kind === 'device' && typeof assoc.name === 'string' ? {associatedPrinter: assoc.name} : {}),
+        ...(assoc?.kind === 'session' && typeof assoc.session === 'string' ? {associatedPrinterSession: ref(assoc.session)} : {}),
+      };
+    }),
   };
 }

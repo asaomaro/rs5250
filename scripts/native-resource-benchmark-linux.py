@@ -528,7 +528,8 @@ def run_idle_round(desktop_bin, server_bin, web_root, display_name):
         try:
             srv = d.wait_event(lambda e: e.get('event') == 'server-ready', 'server-ready')
             origin = srv['url']
-            ui = d.wait_event(lambda e: e.get('event') == 'authority-ui' and e.get('role') == 'guest', 'guest ui')
+            d.wait_event(lambda e: e.get('event') == 'vue-ready' and e.get('vue') is True and e.get('health') is True, 'vue-ready')
+            ui = d.wait_event(lambda e: e.get('event') == 'vue-ui' and e.get('role') == 'guest', 'guest ui')
             server_ready_ms = round((srv['_ts'] - d.started_at) * 1000)
             ui_ready_ms = round((ui['_ts'] - d.started_at) * 1000)
             after_ready = sample_process_tree(d.process.pid, observed)
@@ -570,7 +571,8 @@ def run_active_round(desktop_bin, server_bin, web_root, display_name, wire):
         d = DesktopProcess(desktop_bin, ['--web-root', web_root, '--accounts', '--state-dir', state, '--smoke-test'], env)
         try:
             origin = d.wait_event(lambda e: e.get('event') == 'server-ready', 'server-ready')['url']
-            d.wait_event(lambda e: e.get('event') == 'authority-ui' and e.get('role') == 'guest', 'guest ui')
+            d.wait_event(lambda e: e.get('event') == 'vue-ready' and e.get('vue') is True and e.get('health') is True, 'vue-ready')
+            d.wait_event(lambda e: e.get('event') == 'vue-ui' and e.get('role') == 'guest', 'guest ui')
             cookie = sign_in(origin)
             _, cur, _ = http_json(origin, 'GET', '/api/settings?scope=personal', cookie=cookie)
             cfg = {
@@ -639,7 +641,8 @@ def run_long_run_round(desktop_bin, server_bin, web_root, display_name, wire, cy
         d = DesktopProcess(desktop_bin, ['--web-root', web_root, '--accounts', '--state-dir', state, '--smoke-test'], env)
         try:
             origin = d.wait_event(lambda e: e.get('event') == 'server-ready', 'server-ready')['url']
-            d.wait_event(lambda e: e.get('event') == 'authority-ui' and e.get('role') == 'guest', 'guest ui')
+            d.wait_event(lambda e: e.get('event') == 'vue-ready' and e.get('vue') is True and e.get('health') is True, 'vue-ready')
+            d.wait_event(lambda e: e.get('event') == 'vue-ui' and e.get('role') == 'guest', 'guest ui')
             cookie = sign_in(origin)
             _, cur, _ = http_json(origin, 'GET', '/api/settings?scope=personal', cookie=cookie)
             cfg = {
@@ -709,7 +712,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--desktop', type=Path, default=ROOT / 'target/debug/ts5250-desktop')
     parser.add_argument('--server', type=Path, default=ROOT / 'target/debug/ts5250-server')
-    parser.add_argument('--web-root', type=Path, default=ROOT / 'web')
+    parser.add_argument('--web-root', type=Path, default=ROOT / 'ui/dist')
     parser.add_argument('--xvfb', default=shutil.which('Xvfb'))
     parser.add_argument('--idle-rounds', type=int, default=3)
     parser.add_argument('--active-rounds', type=int, default=2)

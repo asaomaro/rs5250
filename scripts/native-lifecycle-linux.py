@@ -224,7 +224,8 @@ def run_round(desktop_bin, server_bin, web_root, display_name, wire):
             d1 = DesktopProcess(desktop_bin, ['--web-root', web_root, '--accounts', '--state-dir', state_dir, '--smoke-test'], env)
             try:
                 origin1 = d1.wait_event(lambda e: e.get('event') == 'server-ready', 'd1 server-ready')['url']
-                d1.wait_event(lambda e: e.get('event') == 'authority-ui' and e.get('role') == 'guest', 'd1 guest ui')
+                d1.wait_event(lambda e: e.get('event') == 'vue-ready' and e.get('vue') is True and e.get('health') is True, 'd1 vue-ready')
+                d1.wait_event(lambda e: e.get('event') == 'vue-ui' and e.get('role') == 'guest', 'd1 guest ui')
                 st, _, cookie1 = http_json(origin1, 'POST', '/api/access/sessions',
                                            {'id': 'testadmin', 'password': SYNTHETIC_PASSWORD})
                 assert st in (200, 201) and cookie1
@@ -256,7 +257,8 @@ def run_round(desktop_bin, server_bin, web_root, display_name, wire):
             d2_primary = DesktopProcess(desktop_bin, ['--web-root', web_root, '--accounts', '--state-dir', state_dir, '--smoke-test'], env)
             try:
                 origin2 = d2_primary.wait_event(lambda e: e.get('event') == 'server-ready', 'd2 server-ready')['url']
-                d2_primary.wait_event(lambda e: e.get('event') == 'authority-ui' and e.get('role') == 'guest', 'd2 guest ui')
+                d2_primary.wait_event(lambda e: e.get('event') == 'vue-ready' and e.get('vue') is True and e.get('health') is True, 'd2 vue-ready')
+                d2_primary.wait_event(lambda e: e.get('event') == 'vue-ui' and e.get('role') == 'guest', 'd2 guest ui')
                 st, _, cookie2 = http_json(origin2, 'POST', '/api/access/sessions',
                                            {'id': 'testadmin', 'password': SYNTHETIC_PASSWORD})
                 assert st in (200, 201) and cookie2
@@ -318,7 +320,8 @@ def run_round(desktop_bin, server_bin, web_root, display_name, wire):
             d3 = DesktopProcess(desktop_bin, ['--web-root', web_root, '--accounts', '--state-dir', state_dir, '--smoke-test'], env)
             try:
                 origin3 = d3.wait_event(lambda e: e.get('event') == 'server-ready', 'd3 server-ready')['url']
-                d3.wait_event(lambda e: e.get('event') == 'authority-ui' and e.get('role') == 'guest', 'd3 guest ui')
+                d3.wait_event(lambda e: e.get('event') == 'vue-ready' and e.get('vue') is True and e.get('health') is True, 'd3 vue-ready')
+                d3.wait_event(lambda e: e.get('event') == 'vue-ui' and e.get('role') == 'guest', 'd3 guest ui')
                 st, _, cookie3 = http_json(origin3, 'POST', '/api/access/sessions',
                                            {'id': 'testadmin', 'password': SYNTHETIC_PASSWORD})
                 assert st in (200, 201) and cookie3
@@ -391,7 +394,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--desktop', type=Path, default=ROOT / 'target/debug/ts5250-desktop')
     parser.add_argument('--server', type=Path, default=ROOT / 'target/debug/ts5250-server')
-    parser.add_argument('--web-root', type=Path, default=ROOT / 'web')
+    parser.add_argument('--web-root', type=Path, default=ROOT / 'ui/dist')
     parser.add_argument('--xvfb', default=shutil.which('Xvfb'))
     parser.add_argument('--rounds', type=int, default=2)
     args = parser.parse_args()

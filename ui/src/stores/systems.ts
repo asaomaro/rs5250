@@ -50,22 +50,50 @@ function systemValue(id: string, form: SystemForm): NativeSystem {
 }
 
 /** Basic saved display/3270/VT/printer properties use the current Rust shape; unsupported options are rejected. */
-function sessionValue(id: string, system: string, form: SessionConfigForm, previous?: NativeSession): NativeSession {
+function sessionValue(id: string, system: string, scope: NativeScope, form: SessionConfigForm, previous?: NativeSession): NativeSession {
   const kind: NativeSession['kind'] | undefined = form.sessionType === 'printer' ? 'printer'
     : form.sessionType === 'display'
       ? (form.terminal === '3270' ? 'tn3270' : form.terminal === 'vt' ? 'vt' : 'display')
       : undefined;
   if (!kind ||
       form.katakanaVariant === 'katakana-ex' || form.deviceNameRetry || form.keepAlive || form.keepAliveOptions ||
-      (form.connectionHold !== undefined && form.connectionHold !== 'never') || form.enhanced ||
-      form.associatedPrinter || form.associatedPrinterSession || form.watermark || form.pcCommand || form.webhook ||
+      (form.connectionHold !== undefined && form.connectionHold !== 'never') ||
+      form.watermark || form.pcCommand || form.webhook ||
       form.printer || form.transformTo || form.dtaqWatch || form.msgWatch ||
       (form.vtEncoding !== undefined && form.vtEncoding !== 'utf-8') ||
       (form.model3270 !== undefined && form.model3270 !== 2) ||
       form.rescueAction !== undefined || form.autoStart === false ||
       (form.idleTimeout !== undefined && form.idleTimeout !== 'never')) throw new NativeRequestError(0, 'UNSUPPORTED_SETTINGS');
   if (previous && previous.kind !== kind) throw new NativeRequestError(0, 'UNSUPPORTED_SETTINGS');
-  return {...previous, id, label: form.name, system, kind, ccsid: form.ccsid ?? null, device: form.deviceName || null};
+  let display_options = previous?.display_options;
+  if (kind === 'display') {
+    const device = form.associatedPrinter?.trim();
+    const sessionRef = form.associatedPrinterSession?.trim();
+    if (device && sessionRef) throw new NativeRequestError(0, 'UNSUPPORTED_SETTINGS');
+    let associated_printer: Record<string, unknown> | undefined;
+    if (sessionRef) {
+      const parsed = selectedRef(sessionRef);
+      if (parsed.scope !== scope) throw new NativeRequestError(0, 'UNSUPPORTED_SETTINGS');
+      associated_printer = {kind: 'session', session: parsed.id};
+    } else if (device) {
+      associated_printer = {kind: 'device', name: device};
+    }
+    if (associated_printer || form.enhanced) {
+      display_options = {
+        protocol: 'tn5250',
+        ...(associated_printer ? {associated_printer} : {}),
+        ...(form.enhanced ? {enhanced: true} : {}),
+      };
+    } else if (display_options?.protocol === 'tn5250') {
+      display_options = undefined;
+    }
+  } else if (form.associatedPrinter || form.associatedPrinterSession || form.enhanced) {
+    throw new NativeRequestError(0, 'UNSUPPORTED_SETTINGS');
+  }
+  const next: NativeSession = {...previous, id, label: form.name, system, kind, ccsid: form.ccsid ?? null, device: form.deviceName || null};
+  if (display_options !== undefined) next.display_options = display_options;
+  else delete next.display_options;
+  return next;
 }
 
 /**
@@ -337,7 +365,7 @@ export const systemsStore = reactive({
     const {scope, id: parent} = selectedRef(form.system), id = crypto.randomUUID();
     await changeSettings(scope, config => {
       if (!config.systems.some(row => row.id === parent)) throw new NativeRequestError(0, 'STALE_SETTINGS');
-      config.sessions.push(sessionValue(id, parent, form));
+      config.sessions.push(sessionValue(id, parent, scope, form));
     });
     const result = this.sessions.find(row => row.ref === settingsRef(scope, id));
     if (!result) throw new NativeRequestError(0, 'SETTINGS_UNAVAILABLE');
@@ -350,7 +378,7 @@ export const systemsStore = reactive({
     await changeSettings(scope, config => {
       const index = config.sessions.findIndex(row => row.id === id);
       if (index < 0 || !config.systems.some(row => row.id === parent.id)) throw new NativeRequestError(0, 'STALE_SETTINGS');
-      config.sessions[index] = sessionValue(id, parent.id, form, config.sessions[index]);
+      config.sessions[index] = sessionValue(id, parent.id, scope, form, config.sessions[index]);
     });
     const result = this.sessions.find(row => row.ref === ref);
     if (!result) throw new NativeRequestError(0, 'SETTINGS_UNAVAILABLE');

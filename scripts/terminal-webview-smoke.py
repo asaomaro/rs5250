@@ -2168,52 +2168,24 @@ def check(binary, web, profile, display_name, scrollbars, account_binary=None, m
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description='Exercise ts5250-desktop with the reused Vue (ui/dist) login, saved 5250 terminal, edit, and close path. '
+                    'For full 5250 extended / TN3270 / VT / printer / associated-printer Vue WebView E2E, run scripts/vue-webview-smoke.py.'
+    )
     parser.add_argument('--binary', type=Path, required=True)
-    parser.add_argument('--web-root', type=Path, default=ROOT / 'web')
-    parser.add_argument('--profile', choices=('standard', 'enhanced', 'both'), default='both')
-    parser.add_argument('--scrollbars', action='store_true', help='exercise the enhanced 80-column pointer and scrollbar path')
+    parser.add_argument('--web-root', type=Path, default=ROOT / 'ui/dist')
     parser.add_argument('--xvfb', default=shutil.which('Xvfb'))
-    parser.add_argument('--account-server', type=Path, help='exercise native account sign-in and saved connection selection')
-    parser.add_argument('--vue', action='store_true', help='exercise the reused Vue login, saved terminal, edit and close path')
-    parser.add_argument('--multiprotocol', action='store_true', help='exercise native 3270 and VT in both roles')
-    parser.add_argument('--printer', action='store_true', help='exercise the saved native printer pane')
-    parser.add_argument('--associated-printer', action='store_true', help='switch between a saved display and its reports')
-    parser.add_argument('--associated-failure', action='store_true', help='verify ACS fallback display and notice on associated printer failure and timeout')
-    parser.add_argument('--printer-io', action='store_true', help='also save a fixture and cancel system printing')
-    parser.add_argument('--printer-download-only', action='store_true',
-                        help='save a fixture without opening native system printing')
-    parser.add_argument('--printer-hpt', action='store_true',
-                        help='exercise HPT (*HP4) opaque file download, explicit written/cancel EOJ, and close/logout clearing')
+    parser.add_argument('--account-server', type=Path, required=True,
+                        help='ts5250-server binary used to initialize synthetic accounts')
+    parser.add_argument('--vue', action='store_true', default=True,
+                        help='reused Vue mode (always enabled; kept for CLI compatibility)')
     args = parser.parse_args()
-    if args.vue and (not args.account_server or args.multiprotocol or args.printer or args.associated_printer or args.associated_failure or args.scrollbars):
-        parser.error('--vue requires its own basic --account-server run')
-    if args.multiprotocol and not args.account_server:
-        parser.error('--multiprotocol requires --account-server')
-    if args.printer and (not args.account_server or args.multiprotocol):
-        parser.error('--printer requires --account-server and its own run')
-    if args.associated_printer and (not args.account_server or args.printer or args.multiprotocol or args.associated_failure):
-        parser.error('--associated-printer requires --account-server and its own run')
-    if args.associated_failure and (not args.account_server or args.printer or args.multiprotocol or args.associated_printer):
-        parser.error('--associated-failure requires --account-server and its own run')
-    if (args.printer_io or args.printer_download_only or args.printer_hpt) and not args.printer:
-        parser.error('printer file tests require --printer')
-    if sum(bool(flag) for flag in (args.printer_io, args.printer_download_only, args.printer_hpt)) > 1:
-        parser.error('choose one printer file test mode')
     if sys.platform.startswith('linux') and not args.xvfb:
         parser.error('specify Xvfb with --xvfb')
-    if args.account_server and args.scrollbars:
-        parser.error('the account probe uses the standard saved profile')
-    options = ('standard',) if args.account_server else ('enhanced',) if args.scrollbars else (
-        ('standard', 'enhanced') if args.profile == 'both' else (args.profile,))
     with display_server(args.xvfb) as display_name:
-        for profile in options:
-            for _ in range(1 if args.vue else 2):
-                result = check(args.binary.resolve(), args.web_root.resolve(), profile, display_name, args.scrollbars,
-                               args.account_server.resolve() if args.account_server else None,
-                               args.multiprotocol, args.printer, args.printer_io, args.printer_download_only,
-                               args.associated_printer, args.vue, args.printer_hpt, args.associated_failure)
-                print(json.dumps(result), flush=True)
+        result = check(args.binary.resolve(), args.web_root.resolve(), 'standard', display_name, False,
+                       args.account_server.resolve(), False, False, False, False, False, True, False, False)
+        print(json.dumps(result), flush=True)
 
 
 if __name__ == '__main__':

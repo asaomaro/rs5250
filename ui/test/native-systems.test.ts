@@ -59,7 +59,7 @@ describe('reused settings store writes native versioned resources', () => {
     await systemsStore.refresh();
     const before = writes.length;
     await expect(systemsStore.updateSession('personal:mainframe', {name: 'Invalid', system: 'shared:existing', sessionType: 'display'})).rejects.toBeInstanceOf(NativeRequestError);
-    await expect(systemsStore.createSession({name: 'Unsupported', system: 'personal:existing', sessionType: 'display', enhanced: true})).rejects.toBeInstanceOf(NativeRequestError);
+    await expect(systemsStore.createSession({name: 'Unsupported', system: 'personal:existing', sessionType: 'display', deviceNameRetry: true})).rejects.toBeInstanceOf(NativeRequestError);
     await expect(systemsStore.createSession({name: 'Watch', system: 'personal:existing', sessionType: 'dtaqwatch'})).rejects.toBeInstanceOf(NativeRequestError);
     await expect(systemsStore.createSession({name: 'Hpt', system: 'personal:existing', sessionType: 'printer', transformTo: '*HP4'})).rejects.toBeInstanceOf(NativeRequestError);
     await expect(systemsStore.createSession({name: 'VtSjis', system: 'personal:existing', sessionType: 'display', terminal: 'vt', vtEncoding: 'shift_jis'})).rejects.toBeInstanceOf(NativeRequestError);

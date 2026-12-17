@@ -192,6 +192,8 @@ pub enum SavedDisplayOptions {
             deserialize_with = "super::accounts::deserialize_optional_object"
         )]
         associated_printer: Option<SavedAssociation>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        enhanced: bool,
     },
     Tn3270 {
         #[serde(default = "default_model")]
@@ -228,6 +230,7 @@ pub(crate) enum DisplaySpec {
         ccsid: u32,
         device_name: Option<Vec<u16>>,
         associated_printer: Option<SavedAssociation>,
+        enhanced: bool,
     },
     Tn3270(TerminalOptions),
     Vt(Config),
@@ -266,15 +269,19 @@ impl Session {
         let spec = match (self.kind, self.display_options.clone()) {
             (SessionKind::Printer, None) => return Ok(None),
             (SessionKind::Display, configured) => {
-                let associated_printer = match configured {
-                    None => None,
-                    Some(SavedDisplayOptions::Tn5250 { associated_printer }) => associated_printer,
+                let (associated_printer, enhanced) = match configured {
+                    None => (None, false),
+                    Some(SavedDisplayOptions::Tn5250 {
+                        associated_printer,
+                        enhanced,
+                    }) => (associated_printer, enhanced),
                     _ => return Err(SettingsError::InvalidDisplayOptions),
                 };
                 DisplaySpec::Tn5250 {
                     ccsid,
                     device_name: name.map(|pattern| pattern.encode_utf16().collect()),
                     associated_printer,
+                    enhanced,
                 }
             }
             (SessionKind::Tn3270, configured) => {
@@ -385,6 +392,7 @@ impl Configuration {
         for display in &self.sessions {
             let Some(SavedDisplayOptions::Tn5250 {
                 associated_printer: Some(SavedAssociation::Session { session }),
+                ..
             }) = &display.display_options
             else {
                 continue;

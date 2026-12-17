@@ -4,8 +4,8 @@
     "version": "rs5250-acceptance-v1",
     "reason": "利用経路の独立受入へ再算定。旧概算60％や親チェック8/14との実開発差を算出しない。"
   },
-  "as_of": "2026-12-14",
-  "source_revision": "8f94ee4d6d83cc246087cee53b86b9c0c8b716e3",
+  "as_of": "2026-12-17",
+  "source_revision": "64db35976f02afde32e0bcc526caf000abd0dfdd",
   "basis": "docs/migration/progress-basis-v1.json",
   "previous": "docs/migration/snapshots/before-20261214-vscode-extension.json",
   "legacy": {
@@ -290,10 +290,14 @@
           "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
           "evidence": {
             "implementation": [
-              "web/assets/terminal.js"
+              "ui/src/components/ScreenGrid.vue",
+              "ui/src/components/EmulatorPane.vue",
+              "ui/src/session-controller.ts"
             ],
             "integration": [
-              ".aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md"
+              ".aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
             ],
             "review": [
               ".aidev/works/20261119-native-tn5250-webview-capabilities/review.md"
@@ -312,10 +316,14 @@
           "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
           "evidence": {
             "implementation": [
-              "web/assets/terminal.js"
+              "ui/src/components/ScreenGrid.vue",
+              "ui/src/components/EmulatorPane.vue",
+              "ui/src/session-controller.ts"
             ],
             "integration": [
-              ".aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md"
+              ".aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
             ],
             "review": [
               ".aidev/works/20261119-native-tn5250-webview-capabilities/review.md"
@@ -334,10 +342,14 @@
           "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
           "evidence": {
             "implementation": [
-              "web/assets/terminal-screen.js"
+              "ui/src/components/ScreenGrid.vue",
+              "ui/src/native/screen.ts",
+              "ui/src/session-controller.ts"
             ],
             "integration": [
-              ".aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md"
+              ".aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
             ],
             "review": [
               ".aidev/works/20261119-native-tn5250-webview-capabilities/review.md"
@@ -356,10 +368,14 @@
           "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
           "evidence": {
             "implementation": [
-              "web/assets/terminal-screen.js"
+              "ui/src/components/ScreenGrid.vue",
+              "ui/src/native/screen.ts",
+              "ui/src/session-controller.ts"
             ],
             "integration": [
-              ".aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md"
+              ".aidev/works/20261119-native-tn5250-webview-capabilities/test-result.md",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
             ],
             "review": [
               ".aidev/works/20261119-native-tn5250-webview-capabilities/review.md"
@@ -521,10 +537,13 @@
           "note": "T6はWindows条件待ち。Linuxの独立OS印刷取消はnative-printing.jsonとtaskcheck・reviewで確認。",
           "evidence": {
             "implementation": [
-              "web/assets/printer.js"
+              "ui/src/components/PrinterPane.vue",
+              "ui/src/native/printer-client.ts"
             ],
             "integration": [
-              ".aidev/works/20261120-native-printer-application/verification/native-printing.json"
+              ".aidev/works/20261120-native-printer-application/verification/native-printing.json",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
             ],
             "review": [
               ".aidev/works/20261120-native-printer-application/review.md"
@@ -543,12 +562,14 @@
           "note": "Windows 11 native ts5250-desktop.exe（WebView2・Node 非依存 PATH）上で合成 TN5250 プリンターセッションの帳票 HTML プレビューから実印刷プレビュー（edge://print/）を開き、Escape で取消して印刷プレビュー消滅・#printer-print へのフォーカス復帰＋Tab による #printer-written 遷移・EOJ 非送信（host_events.empty()）・後続の明示的出力判定電文到達を 2 ラウンド連続で確認。既存 Vue UI（ui/src/components/PrinterPane.vue:307-311）の同一 contentWindow.print() 経路整合、Linux aidev smoke 19/19、独立最終レビューを通過。実物理プリンター紙出力・macOS・OS IME・実 IBM i ホストは対象外。",
           "evidence": {
             "implementation": [
-              "web/assets/printer.js",
-              "ui/src/components/PrinterPane.vue"
+              "ui/src/components/PrinterPane.vue",
+              "ui/src/native/printer-client.ts"
             ],
             "integration": [
               "scripts/terminal-webview-smoke.py",
-              ".aidev/works/20261212-native-print-windows/test-result.md"
+              ".aidev/works/20261212-native-print-windows/test-result.md",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
             ],
             "review": [
               ".aidev/works/20261212-native-print-windows/review.md"
@@ -1211,16 +1232,20 @@
           "weight": "1/12",
           "status": "accepted",
           "remaining_kind": null,
-          "note": "ACS AssociatedPrinterSession5250のタイマー経路と照合し、装置名待ちの失敗（無名応答・TLS失敗・接続拒否・容量到達）および10秒期限切れでプリンターを回収しつつIBMASSOCPRTなしで5250表示端末を起動し/printerのreason経由で通知する動作をRustサーバーとweb/へ実装。crates/server 104件とLinux WebKitGTK実WebView（--associated-failure 2回連続、--associated-printer回帰2回連続）で確認。Windows・実機は未確認。",
+          "note": "ACS AssociatedPrinterSession5250のタイマー経路と照合し、装置名待ちの失敗（無名応答・TLS失敗・接続拒否・容量到達）および10秒期限切れでプリンターを回収しつつIBMASSOCPRTなしで5250表示端末を起動し/printerのreason経由で通知する動作をRustサーバーと既存Vue（ui/）へ実装。crates/server 104件とLinux WebKitGTK実WebView（--associated-failure 2回連続、--associated-printer回帰2回連続）で確認。Windows・実機は未確認。",
           "evidence": {
             "implementation": [
               "crates/server/src/terminal/registry/runner.rs",
               "crates/server/src/application/terminals.rs",
-              "web/assets/terminal.js"
+              "ui/src/components/ScreenGrid.vue",
+              "ui/src/components/EmulatorPane.vue",
+              "ui/src/session-controller.ts"
             ],
             "integration": [
               ".aidev/works/20261211-native-association-failure/task-results.md",
-              "scripts/terminal-webview-smoke.py"
+              "scripts/terminal-webview-smoke.py",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
             ],
             "review": [
               ".aidev/works/20261211-native-association-failure/review.md"
@@ -2271,10 +2296,14 @@
           "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
           "evidence": {
             "implementation": [
-              "web/assets/terminal.js"
+              "ui/src/components/ScreenGrid.vue",
+              "ui/src/components/EmulatorPane.vue",
+              "ui/src/session-controller.ts"
             ],
             "integration": [
-              ".aidev/works/20261120-native-multiprotocol-webview/test-result.md"
+              ".aidev/works/20261120-native-multiprotocol-webview/test-result.md",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
             ],
             "review": [
               ".aidev/works/20261120-native-multiprotocol-webview/review.md"
@@ -2293,10 +2322,14 @@
           "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
           "evidence": {
             "implementation": [
-              "web/assets/terminal.js"
+              "ui/src/components/ScreenGrid.vue",
+              "ui/src/components/EmulatorPane.vue",
+              "ui/src/session-controller.ts"
             ],
             "integration": [
-              ".aidev/works/20261120-native-multiprotocol-webview/test-result.md"
+              ".aidev/works/20261120-native-multiprotocol-webview/test-result.md",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
             ],
             "review": [
               ".aidev/works/20261120-native-multiprotocol-webview/review.md"
@@ -2359,10 +2392,14 @@
           "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
           "evidence": {
             "implementation": [
-              "web/assets/terminal.js"
+              "ui/src/components/ScreenGrid.vue",
+              "ui/src/components/EmulatorPane.vue",
+              "ui/src/session-controller.ts"
             ],
             "integration": [
-              ".aidev/works/20261120-native-multiprotocol-webview/test-result.md"
+              ".aidev/works/20261120-native-multiprotocol-webview/test-result.md",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
             ],
             "review": [
               ".aidev/works/20261120-native-multiprotocol-webview/review.md"
@@ -2381,10 +2418,14 @@
           "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
           "evidence": {
             "implementation": [
-              "web/assets/terminal.js"
+              "ui/src/components/ScreenGrid.vue",
+              "ui/src/components/EmulatorPane.vue",
+              "ui/src/session-controller.ts"
             ],
             "integration": [
-              ".aidev/works/20261120-native-multiprotocol-webview/test-result.md"
+              ".aidev/works/20261120-native-multiprotocol-webview/test-result.md",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
             ],
             "review": [
               ".aidev/works/20261120-native-multiprotocol-webview/review.md"
@@ -2500,10 +2541,14 @@
           "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
           "evidence": {
             "implementation": [
-              "web/assets/terminal.js"
+              "ui/src/components/ScreenGrid.vue",
+              "ui/src/components/EmulatorPane.vue",
+              "ui/src/session-controller.ts"
             ],
             "integration": [
-              ".aidev/works/20261120-native-multiprotocol-webview/test-result.md"
+              ".aidev/works/20261120-native-multiprotocol-webview/test-result.md",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
             ],
             "review": [
               ".aidev/works/20261120-native-multiprotocol-webview/review.md"
@@ -2522,10 +2567,14 @@
           "note": "明示した経路の実装・検証・独立レビューを確認。実機と固定対向の範囲は受入条件に限定する。",
           "evidence": {
             "implementation": [
-              "web/assets/terminal.js"
+              "ui/src/components/ScreenGrid.vue",
+              "ui/src/components/EmulatorPane.vue",
+              "ui/src/session-controller.ts"
             ],
             "integration": [
-              ".aidev/works/20261120-native-multiprotocol-webview/test-result.md"
+              ".aidev/works/20261120-native-multiprotocol-webview/test-result.md",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
             ],
             "review": [
               ".aidev/works/20261120-native-multiprotocol-webview/review.md"
@@ -2544,10 +2593,13 @@
           "note": "手動の独立経路はT1〜T5の差分点検と両OSの実測で確認。システム印刷取消はT5の別単位。",
           "evidence": {
             "implementation": [
-              "web/assets/printer.js"
+              "ui/src/components/PrinterPane.vue",
+              "ui/src/native/printer-client.ts"
             ],
             "integration": [
-              ".aidev/works/20261120-native-printer-application/verification/native-printing.json"
+              ".aidev/works/20261120-native-printer-application/verification/native-printing.json",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
             ],
             "review": [
               ".aidev/works/20261120-native-printer-application/review.md"
@@ -2566,10 +2618,13 @@
           "note": "手動の独立経路はT1〜T5の差分点検と両OSの実測で確認。システム印刷取消はT5の別単位。",
           "evidence": {
             "implementation": [
-              "web/assets/printer.js"
+              "ui/src/components/PrinterPane.vue",
+              "ui/src/native/printer-client.ts"
             ],
             "integration": [
-              ".aidev/works/20261120-native-printer-application/verification/native-printing.json"
+              ".aidev/works/20261120-native-printer-application/verification/native-printing.json",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
             ],
             "review": [
               ".aidev/works/20261120-native-printer-application/review.md"
@@ -2588,12 +2643,15 @@
           "note": "Linux WebKitGTK実WebViewでHPT（*HP4）の非プレビュー、ts5250-report-1.prn不透明バイト一致、ダウンロード時EOJ未送信、明示written/cancel応答、切断後DOM消去と認証済み/file 404、ログアウト後401を2回連続確認。Windows・実機・自動印刷は未確認。",
           "evidence": {
             "implementation": [
-              "web/assets/printer.js",
+              "ui/src/components/PrinterPane.vue",
+              "ui/src/native/printer-client.ts",
               "crates/server/src/settings/printer.rs"
             ],
             "integration": [
               ".aidev/works/20261210-native-vue-webview-hpt/task-results.md",
-              "scripts/terminal-webview-smoke.py"
+              "scripts/terminal-webview-smoke.py",
+              "scripts/vue-webview-smoke.py",
+              ".aidev/works/20261217-native-vue-unification/task-results.md"
             ],
             "review": [
               ".aidev/works/20261210-native-vue-webview-hpt/review.md"
@@ -2804,7 +2862,7 @@
           "weight": "1/28",
           "status": "accepted",
           "remaining_kind": null,
-          "note": "移行元の既存Vue（LauncherPane/HostListPane/SqlPane/IfsPane/SpoolPane/CommandPane）を再利用し、新設のnative/host-api.ts・hostCredentials.ts・HostCredentialBar.vue経由で現行Rust /api/host/*へ直接結線。未結線サブ操作および暗黙の旧URL自動通信を全面抑止。NodeなしPATHでの公式vue-tsc+Viteビルド、Bun試験（19件）、Linux実WebKitGTK 4.1 WebView（Xvfb :98）でのts5250-server --web-root ui/dist＋合成Hostserver全5ペイン描画・422 HOST_REJECTED・TLS fail-closed 409 CONFLICT・ログアウト時の資格情報/タブ消去・旧URL通信0件・aidev smoke（19本）を検証。通常配信先web/切替・Windows・実IBM i実機・外観ピクセル比較は未確認。",
+          "note": "移行元の既存Vue（LauncherPane/HostListPane/SqlPane/IfsPane/SpoolPane/CommandPane）を再利用し、新設のnative/host-api.ts・hostCredentials.ts・HostCredentialBar.vue経由で現行Rust /api/host/*へ直接結線。未結線サブ操作および暗黙の旧URL自動通信を全面抑止。NodeなしPATHでの公式vue-tsc+Viteビルド、Bun試験（19件）、Linux実WebKitGTK 4.1 WebView（Xvfb :98）でのts5250-server --web-root ui/dist＋合成Hostserver全5ペイン描画・422 HOST_REJECTED・TLS fail-closed 409 CONFLICT・ログアウト時の資格情報/タブ消去・旧URL通信0件・aidev smoke（19本）を検証。通常配信先ui/dist 切替・Windows・実IBM i実機・外観ピクセル比較は未確認。",
           "evidence": {
             "implementation": [
               "ui/src/native/host-api.ts",
@@ -2836,7 +2894,7 @@
           "weight": "1/28",
           "status": "accepted",
           "remaining_kind": null,
-          "note": "既存 Vue（ui/dist/）を再利用し、Windows 11 x86_64 MSVC（host_api 5試験全通過）および Node無しPATH＋Microsoft Edge CDP（scripts/host-ui-webview-smoke.py）で合成Hostserver全5ペイン描画・422・TLS fail-closed 409・ログアウト消去・旧URL通信0件、Linux WebKitGTK非回帰、独立最終レビューを確認。実IBM i・通常web/切替は対象外。",
+          "note": "既存 Vue（ui/dist/）を再利用し、Windows 11 x86_64 MSVC（host_api 5試験全通過）および Node無しPATH＋Microsoft Edge CDP（scripts/host-ui-webview-smoke.py）で合成Hostserver全5ペイン描画・422・TLS fail-closed 409・ログアウト消去・旧URL通信0件、Linux WebKitGTK非回帰、独立最終レビューを確認。実IBM i・通常ui/dist 切替は対象外。",
           "evidence": {
             "implementation": [
               "ui/src/native/host-api.ts",
@@ -3018,7 +3076,7 @@
           "weight": "1/28",
           "status": "accepted",
           "remaining_kind": null,
-          "note": "既存 Vue の DesignMenu / KeybindingsPanel / MacroMenu を再利用し、ネイティブ /api/settings/appearance・/api/macros（AEAD 暗号化保存・鍵なし 409 MISSING_KEY fail-closed）・/api/terminals/{handle}/macro-step（サーバー内復号差し込み）へ結線。Rust 結合試験・Bun 試験・実 Linux WebKitGTK 4.1 結合試験（再起動・リロード永続化、秘密非露出、記録/改名/再生/キー発火/削除）と独立最終レビューを確認。Windows、実 IBM i・OS IME、通常 web/ 切替は未検証。",
+          "note": "既存 Vue の DesignMenu / KeybindingsPanel / MacroMenu を再利用し、ネイティブ /api/settings/appearance・/api/macros（AEAD 暗号化保存・鍵なし 409 MISSING_KEY fail-closed）・/api/terminals/{handle}/macro-step（サーバー内復号差し込み）へ結線。Rust 結合試験・Bun 試験・実 Linux WebKitGTK 4.1 結合試験（再起動・リロード永続化、秘密非露出、記録/改名/再生/キー発火/削除）と独立最終レビューを確認。Windows、実 IBM i・OS IME、既存 Vue (`ui/dist`) へ一本化済み。",
           "evidence": {
             "implementation": [
               "crates/server/src/application/macros.rs",
@@ -3048,7 +3106,7 @@
           "weight": "1/28",
           "status": "accepted",
           "remaining_kind": null,
-          "note": "既存 Vue（ui/dist/）を再利用し、Windows 11 x86_64 MSVC（customization 3試験全通過）および Node無しPATH＋Microsoft Edge CDP（scripts/customization-webview-smoke.py）でテーマ再起動永続化・キー割当・暗号化マクロ記録/改名/再生/削除、Linux WebKitGTK非回帰、独立最終レビューを確認。実IBM i・OS IME・通常web/切替は対象外。",
+          "note": "既存 Vue（ui/dist/）を再利用し、Windows 11 x86_64 MSVC（customization 3試験全通過）および Node無しPATH＋Microsoft Edge CDP（scripts/customization-webview-smoke.py）でテーマ再起動永続化・キー割当・暗号化マクロ記録/改名/再生/削除、Linux WebKitGTK非回帰、独立最終レビューを確認。実IBM i・OS IME・通常ui/dist 切替は対象外。",
           "evidence": {
             "implementation": [
               "crates/server/src/application/macros.rs",
@@ -3187,6 +3245,6 @@
     }
   ],
   "basis_sha256": "ae053aeb18dc95bee09b0373a73a484578e18510eb5d76df1d9c7f237fac6b07",
-  "updated_at": "2026-12-13",
-  "previous_snapshot": "docs/migration/snapshots/before-20261212-hllapi.json"
+  "updated_at": "2026-12-17",
+  "previous_snapshot": "docs/migration/snapshots/before-20261217-vue-unification.json"
 }

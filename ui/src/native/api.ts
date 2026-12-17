@@ -85,6 +85,10 @@ export interface NativePrinterSummary {
   last_decision: NativePrinterReceipt | null;
   abandoned_decision: NativePrinterReceipt | null;
 }
+export type NativeAssociatedPrinter =
+  | {state: 'none' | 'device' | 'connecting'}
+  | {state: 'unavailable'; reason?: 'failed' | 'timeout'}
+  | {state: 'ready'; handle: string; label: string};
 
 export class NativeRequestError extends Error {
   constructor(public readonly status: number, public readonly code: string) {
@@ -215,6 +219,21 @@ export class NativeApi {
   }
   async close(connection: string, signal?: AbortSignal, keepalive = false): Promise<void> {
     await this.decode(await this.perform('DELETE', '/terminals/' + handle(connection), undefined, signal, {keepalive}));
+  }
+  async associatedPrinter(connection: string, signal?: AbortSignal): Promise<NativeAssociatedPrinter> {
+    const value = object(await this.request('GET', '/terminals/' + handle(connection) + '/printer', undefined, signal));
+    const state = value.state;
+    if (state === 'none' || state === 'device' || state === 'connecting') return {state};
+    if (state === 'unavailable') {
+      const reason = value.reason;
+      if (reason === undefined || reason === null) return {state};
+      if (reason === 'failed' || reason === 'timeout') return {state, reason};
+      throw new NativeRequestError(0, 'INVALID_REPLY');
+    }
+    if (state === 'ready') {
+      return {state, handle: handle(string(value.handle)), label: string(value.label)};
+    }
+    throw new NativeRequestError(0, 'INVALID_REPLY');
   }
   async openPrinter(session: string, scope: NativeScope, signal?: AbortSignal): Promise<string> {
     const value = object(await this.request('POST', '/printers', {session, selection: {scope}}, signal));

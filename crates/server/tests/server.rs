@@ -1814,13 +1814,21 @@ fn generic_utf8_html_needs_no_framework_marker_and_invalid_roots_are_rejected() 
 }
 
 #[test]
-fn repo_foundation_assets_are_served_directly_without_a_frontend_build() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web");
-    let server = start(&root);
+fn built_vue_shaped_static_assets_are_served_with_healthz() {
+    let dir = TempDir::new().unwrap();
+    fs::create_dir_all(dir.path().join("assets")).unwrap();
+    fs::write(
+        dir.path().join("index.html"),
+        "<!doctype html><div id=\"app\"></div><script type=\"module\" src=\"/assets/main.js\"></script><link rel=\"stylesheet\" href=\"/assets/main.css\">",
+    )
+    .unwrap();
+    fs::write(dir.path().join("assets/main.js"), "console.log('ok');").unwrap();
+    fs::write(dir.path().join("assets/main.css"), "body{}").unwrap();
+    let server = start(dir.path());
     let index = request(&server, "GET", "/");
     let html = String::from_utf8(index.body).unwrap();
-    assert!(html.contains("id=\"foundation\"") && html.contains("id=\"foundation-note\""));
-    for asset in ["/assets/app.js", "/assets/app.css"] {
+    assert!(html.contains("id=\"app\""));
+    for asset in ["/assets/main.js", "/assets/main.css"] {
         let reply = request(&server, "GET", asset);
         assert_eq!(reply.status, 200);
         assert!(!reply.body.is_empty());

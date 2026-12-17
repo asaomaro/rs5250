@@ -20,7 +20,18 @@ class AcceptanceProgress(unittest.TestCase):
     def setUp(self):
         self.previous = m.load(m.ROOT / 'docs/migration/snapshots/initial.json')
         # Corruption/transition fixtures stay fixed when the live ledger advances.
+        # Remap retired `web/` paths in the working copy so file-existence checks remain active
+        # without mutating the immutable historical initial.json snapshot.
         self.data = copy.deepcopy(self.previous)
+        retired = {
+            'web/assets/terminal.js': 'ui/src/components/ScreenGrid.vue',
+            'web/assets/terminal-screen.js': 'ui/src/native/screen.ts',
+            'web/assets/printer.js': 'ui/src/components/PrinterPane.vue',
+        }
+        for category in self.data['categories']:
+            for route in category['routes']:
+                for role, paths in route.get('evidence', {}).items():
+                    route['evidence'][role] = [retired.get(p, p) for p in paths]
 
     def rejected(self, mutate, message):
         mutate(self.data)

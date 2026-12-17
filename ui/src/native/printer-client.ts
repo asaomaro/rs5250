@@ -16,6 +16,7 @@ export class NativePrinterClient {
   private reading: AbortController | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private handle: string | undefined;
+  private owned = true;
   private epoch = 0;
   private phase: 'new' | 'connecting' | 'open' | 'closed' = 'new';
   private deciding = false;
@@ -67,6 +68,30 @@ export class NativePrinterClient {
     }
   }
 
+  /** Attach to a display-owned associated printer handle without taking DELETE ownership. */
+  async attach(existingHandle: string): Promise<NativePrinterSummary> {
+    if (this.phase !== 'new') throw new NativeRequestError(0, 'INVALID_STATE');
+    this.owned = false;
+    this.phase = 'connecting';
+    this.handle = existingHandle;
+    const epoch = this.epoch;
+    try {
+      const summary = await this.api.printerSnapshot(existingHandle, this.lifetime.signal);
+      if (!this.active(epoch)) throw new NativeRequestError(0, 'CLOSED');
+      if (summary.state === 'closing' || summary.state === 'closed' || summary.state === 'failed') {
+        this.events.ended(summary.state === 'failed' ? 'failed' : 'closed');
+        throw new NativeRequestError(0, 'CONNECTION_ENDED');
+      }
+      this.phase = 'open';
+      this.events.summary(summary);
+      this.schedule();
+      return summary;
+    } catch (error) {
+      await this.close().catch(() => {});
+      throw error;
+    }
+  }
+
   /** Submit one explicit EOJ decision. 409 conflict does not retry or close the live printer. */
   async decide(job: number, decision: 'written' | 'cancel'): Promise<NativePrinterReceipt | 'conflict'> {
     if (this.phase !== 'open' || !this.handle || this.deciding) throw new NativeRequestError(0, 'INVALID_STATE');
@@ -100,7 +125,7 @@ export class NativePrinterClient {
     this.lifetime.abort();
     const handle = this.handle;
     this.handle = undefined;
-    if (handle) await this.api.closePrinter(handle, undefined, keepalive);
+    if (handle && this.owned) await this.api.closePrinter(handle, undefined, keepalive);
   }
 
   private active(epoch: number): boolean { return this.phase !== 'closed' && this.epoch === epoch; }

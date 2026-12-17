@@ -212,8 +212,18 @@ export interface SessionState {
     state: NativePrinterSummary['state'];
     failure: string | null;
     jobs: NativePrinterJob[];
+    evictedJobs: number;
     lastDecision: NativePrinterReceipt | null;
+    abandonedDecision: NativePrinterReceipt | null;
   };
+  /** 5250 プリンター EOJ 応答の到達結果が不明（5xx/通信断で自動再送抑止） */
+  nativePrinterUncertain?: boolean;
+  /** 5250 表示端末に紐づく関連プリンターの状態 */
+  nativeAssociatedPrinter?:
+    | { state: 'ready'; handle: string; label: string }
+    | { state: 'unavailable'; reason?: 'failed' | 'timeout' };
+  /** 関連プリンタータブが紐づく親表示端末の sessionId */
+  associatedParentId?: string;
   /**
    * ジョブ識別子。**接続と同時に `name`（＝装置名）だけ入ることがある**——
    * ユーザーと番号はサーバーが背後で引けたときに遅れて届く（画面には触れない）

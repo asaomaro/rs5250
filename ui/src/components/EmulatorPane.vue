@@ -28,6 +28,11 @@ import {
   sendNativeSysReqOpen,
   selectGuiChoice,
   submitGuiSelection,
+  sendNativeScrollbarClick,
+  sendNativeScrollChoice,
+  sendNativeScrollbarDrag,
+  sendNativePointer,
+  openAssociatedPrinter,
   noteActivity,
   retryReconnect,
   breakReservation as breakReservationFor
@@ -1721,6 +1726,38 @@ function onWheel(ev: WheelEvent): void {
   // 操作員エラーが次の画面まで残り、最初の打鍵が拒否される（独立点検の指摘）
   onAid(ev.deltaY > 0 ? "PageDown" : "PageUp");
 }
+
+function onGuiScrollbarClick(barId: number, offset: number): void {
+  const view = state.value?.nativeView;
+  if (!view) return;
+  if (barId < view.scrollbars.length) {
+    sendNativeScrollbarClick(props.sessionId, barId, offset);
+  } else {
+    sendNativeScrollChoice(props.sessionId, barId - view.scrollbars.length, offset);
+  }
+}
+
+function onGuiScrollbarDrag(barId: number, from: number, to: number): void {
+  const view = state.value?.nativeView;
+  if (!view) return;
+  const attached = barId >= view.scrollbars.length;
+  const index = attached ? barId - view.scrollbars.length : barId;
+  sendNativeScrollbarDrag(props.sessionId, index, attached, from, to);
+}
+
+function onGuiPointer(
+  row: number,
+  column: number,
+  button: "left" | "middle" | "right",
+  phase: "press" | "click" | "double_click",
+  shifted: boolean,
+): void {
+  sendNativePointer(props.sessionId, row, column, button, phase, shifted);
+}
+
+function onOpenAssociatedPrinter(): void {
+  void openAssociatedPrinter(props.sessionId).catch(() => {});
+}
 </script>
 
 <template>
@@ -1786,6 +1823,9 @@ function onWheel(ev: WheelEvent): void {
         @field-exited="noteFieldExited"
         @gui-select="onGuiSelect"
         @gui-submit="onGuiSubmit"
+        @gui-scrollbar-click="onGuiScrollbarClick"
+        @gui-scrollbar-drag="onGuiScrollbarDrag"
+        @gui-pointer="onGuiPointer"
         @selection-cleared="onSelectionCleared"
         @selection-start="onSelectionStart"
         @notice="onNotice"
@@ -1821,6 +1861,16 @@ function onWheel(ev: WheelEvent): void {
         LogPanel と同じく .pane 直下ではなく .screen-wrap の中に置き、フッターを覆わないようにする。
       -->
       <SysReqLine :open="sysReqOpen" @submit="onSysReqSubmit" @cancel="onSysReqCancel" />
+    </div>
+    <div v-if="state?.nativeAssociatedPrinter?.state === 'ready'" class="assoc-bar">
+      <button
+        type="button"
+        class="assoc-btn"
+        data-native-associated-printer
+        @click="onOpenAssociatedPrinter"
+      >
+        関連帳票 ({{ state.nativeAssociatedPrinter.label }})
+      </button>
     </div>
     <StatusBar
       v-if="state"

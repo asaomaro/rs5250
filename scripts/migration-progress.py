@@ -64,7 +64,7 @@ def keyed(items, label):
     return result
 
 
-def validate(data):
+def validate(data, check_evidence_files=True):
     require(data['schema_version'] == 1 and type(data['schema_version']) is int, 'unsupported schema')
     require(nonempty(data['baseline']['version']) and nonempty(data['baseline']['reason']), 'missing baseline')
     require(re.fullmatch(r'\d{4}-\d{2}-\d{2}', data['as_of']), 'invalid as_of')
@@ -111,7 +111,11 @@ def validate(data):
             for role, paths in evidence.items():
                 require(isinstance(paths, list) and bool(paths), f'{rid}: empty {role}')
                 for path in paths:
-                    repo_path(path)
+                    if check_evidence_files:
+                        repo_path(path)
+                    else:
+                        require(nonempty(path) and not Path(path).is_absolute() and '..' not in Path(path).parts,
+                                f'unsafe evidence path: {path}')
             if route['status'] == 'accepted':
                 require(route['remaining_kind'] is None, f'{rid}: accepted route has remaining reason')
                 require(set(evidence) == {'implementation', 'integration', 'review'}, f'{rid}: incomplete acceptance evidence')
@@ -137,7 +141,7 @@ def routes(data):
 def comparison(old, new):
     if old is None:
         return {'kind': 'initial', 'delta_weight': None, 'newly_accepted': [], 'revoked': []}
-    old_scores = validate(old)
+    old_scores = validate(old, check_evidence_files=False)
     if old['baseline']['version'] != new['baseline']['version']:
         return {'kind': 'incomparable', 'delta_weight': None, 'newly_accepted': [], 'revoked': []}
     require(old['basis'] == new['basis'] and old['basis_sha256'] == new['basis_sha256'] and definitions(old) == definitions(new),

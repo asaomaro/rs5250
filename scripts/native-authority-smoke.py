@@ -56,7 +56,7 @@ def stop(process):
 @contextmanager
 def server(binary, state, environment):
     with subprocess.Popen(
-        [str(binary), '--web-root', str(ROOT / 'web'), '--state-dir', str(state), '--accounts'],
+        [str(binary), '--web-root', str(ROOT / 'ui/dist'), '--state-dir', str(state), '--accounts'],
         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         env=environment,
     ) as process:

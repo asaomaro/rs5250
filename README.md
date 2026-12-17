@@ -11,7 +11,7 @@ python3 scripts/migration-progress.py --json
 python3 scripts/migration-progress.py --check
 ```
 
-既存Vueの再利用作業は [ui/README.md](ui/README.md) に記録しています。BunによるNodeなしの公式Vue型検査・Viteビルドと、5250・TN3270・VT・5250プリンター（SCSプレビュー/ファイル取得/明示EOJ判断）のnative経路結線および実HTTP合成対向検証（`scripts/native-vue-client-smoke.py`）、さらに5250回帰のLinux WebKitGTK実WebView検証（合成ホスト）を確認済みです。通常配信先 `web/` は未切替で、TN3270・VT・5250プリンターのLinux実WebView DOM結合、Windows・OS IME・実機・HPT WebView結合・ホストサービスは未確認のため受入進捗へ加点していません。
+既存Vueの再利用作業は [ui/README.md](ui/README.md) に記録しています。BunによるNodeなしの公式Vue型検査・Viteビルド（`ui/dist`）と、5250（基本・拡張選択欄/スクロールバー/ポインター）・TN3270・VT・5250プリンター（SCS/HPT/OS印刷/EOJ確認ダイアログ）・関連プリンター切替/失敗通知・認証・設定CRUD・カスタマイズ・ホストサービス5ペインのnative結線およびLinux/Windows実WebView検証（`scripts/vue-webview-smoke.py`等）を完了し、製品・開発・配布の通常配信先を既存Vue（`ui/dist`）へ一本化しました。
 
 ```sh
 # 再利用Vue（ui/dist）を配信して起動する場合
@@ -21,11 +21,11 @@ cargo run -p ts5250-desktop -- --web-root ui/dist
 
 ## 起動
 
-Rust 1.100.0を使用します。LinuxのTauri開発にはGTK/WebKitGTK開発パッケージと表示環境、WindowsにはMSVCとWebView2が必要です。静的画面はこのリポジトリの `web/` にあり、Node.jsや元リポジトリのビルドは不要です。
+Rust 1.100.0を使用します。LinuxのTauri開発にはGTK/WebKitGTK開発パッケージと表示環境、WindowsにはMSVCとWebView2が必要です。Web UIは既存Vue（`ui/`）をBunでNodeなしビルドした `ui/dist` を使用し、製品起動・通常ビルドともにNode.jsは不要です。
 
 ```sh
-cargo run -p ts5250-server -- --web-root web
-cargo run -p ts5250-desktop -- --web-root web
+cargo run -p ts5250-server -- --web-root ui/dist
+cargo run -p ts5250-desktop -- --web-root ui/dist
 ```
 
 サーバーは127.0.0.1のOS割当てポートを使い、URLをstderrへ通知します。固定する場合は `--port 3400` を指定します。単独サーバーはCtrl+C、Tauriはウィンドウを閉じて終了します。静的資産は信頼されたローカルのものだけを指定し、更新後は再起動してください。

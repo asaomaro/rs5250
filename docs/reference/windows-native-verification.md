@@ -1,6 +1,6 @@
 # Windows nativeのbuildと検証
 
-Linux/WSLとは別にWindows用Rust/MSVCとWebView2でbuild・実行します。repo内`web/`が静的foundationの入力で、旧Vue dist・旧repo・Node buildは不要です。新規ユーザー向け仕様と段階別結果は[fresh-install task-results](../../.aidev/works/20261115-native-fresh-install/task-results.md)を参照してください。
+Linux/WSLとは別にWindows用Rust/MSVCとWebView2でbuild・実行します。既存VueをNodeなしビルド（`bun ui/build.ts`）した`ui/dist`が静的配信の入力で、製品起動にNode.jsは不要です。新規ユーザー向け仕様と段階別結果は[fresh-install task-results](../../.aidev/works/20261115-native-fresh-install/task-results.md)を参照してください。
 
 ## Windows PowerShell
 
@@ -18,7 +18,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/scs-html-native.ps1 
 
 初回の依存取得は事前に必要です。`--offline`は取得済みcacheを前提とします。専用`--target-dir`を使う場合はbuild/test/examplesと全`-BinaryRoot`を同じ領域へ揃えてください。Linux用binaryをWindowsの検証へ使いません。システムPATHを変更する手順ではありません。
 
-launcherは明示`--web-root web`で起動できます。HTTPは`/healthz`と静的配信のfoundationで、旧`/api/*`は404です。native smokeはowned childの起動・正常/早期window close・assets不足・loopback待受け終了を検査します。現在の画面はhealth・準備案内とsystem/light/dark選択であり、実端末は未結線です。
+launcherは明示`--web-root ui/dist`で起動できます。HTTPは`/healthz`と既存Vue資産`ui/dist`の静的配信で、旧`/api/*`は404です。native smokeはowned childの起動・正常/早期window close・assets不足・loopback待受け終了とVue初期描画（`vue-ready`）を検査します。
 
 ## 確認済み範囲
 

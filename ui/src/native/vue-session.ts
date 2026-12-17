@@ -2,7 +2,7 @@
 import {NativeTerminalClient} from './terminal-client.js';
 import {NativePrinterClient} from './printer-client.js';
 import {watch} from 'vue';
-import {NativeRequestError} from './api.js';
+import {NativeApi, NativeRequestError} from './api.js';
 import {parseSettingsRef} from './settings.js';
 import {screenForVue} from './screen.js';
 import {screenFor3270, vtFrameForVue} from './frame.js';
@@ -11,14 +11,68 @@ import {vtStore} from '../stores/vt.js';
 import {authStore} from '../stores/auth.js';
 import {viewSettings} from '../stores/viewSettings.js';
 import {workspaceStore} from '../stores/workspace.js';
-import {MSG_CONNECTION_LOST, MSG_SESSION_ENDED, MSG_NATIVE_DISPLAY_CHANGED} from '../composables/opMessages.js';
+import {MSG_CONNECTION_LOST, MSG_SESSION_ENDED, MSG_NATIVE_DISPLAY_CHANGED, MSG_ASSOC_PRINTER_ISSUE} from '../composables/opMessages.js';
 
 const opening = new Set<NativeTerminalClient>();
 const openingPrinters = new Set<NativePrinterClient>();
+const associationPollers = new Map<string, AbortController>();
+const attachingAssociated = new Set<string>();
 
-function clearContent(state: Pick<SessionState, 'snapshot' | 'edits' | 'nativeCompletions' | 'nativeView' | 'nativeFrame' | 'nativePrinter' | 'reports' | 'selectedReportId' | 'wire' | 'eitherDbcsOn' | 'awaitingFieldExit' | 'busy' | 'loading'>): void {
+function stopAssociationPoll(displayId: string): void {
+  const controller = associationPollers.get(displayId);
+  if (controller) {
+    controller.abort();
+    associationPollers.delete(displayId);
+  }
+}
+
+/** Poll GET /api/terminals/{handle}/printer until resolved (none/device/ready/unavailable) or closed. */
+function startAssociationPoll(displayId: string, api = new NativeApi()): void {
+  stopAssociationPoll(displayId);
+  const controller = new AbortController();
+  associationPollers.set(displayId, controller);
+  void (async () => {
+    try {
+      while (!controller.signal.aborted) {
+        const state = sessionsStore.get(displayId);
+        if (!state || state.client.kind !== 'native' || state.link?.state !== 'connected') break;
+        const result = await api.associatedPrinter(displayId, controller.signal);
+        if (controller.signal.aborted) break;
+        const current = sessionsStore.get(displayId);
+        if (!current || current.client !== state.client) break;
+        if (result.state === 'none' || result.state === 'device') {
+          delete current.nativeAssociatedPrinter;
+          break;
+        }
+        if (result.state === 'unavailable') {
+          current.nativeAssociatedPrinter = {state: 'unavailable', ...(result.reason ? {reason: result.reason} : {})};
+          if (result.reason) {
+            current.notice = MSG_ASSOC_PRINTER_ISSUE[result.reason];
+          }
+          break;
+        }
+        if (result.state === 'ready') {
+          current.nativeAssociatedPrinter = {state: 'ready', handle: result.handle, label: result.label};
+          break;
+        }
+        await new Promise<void>(resolve => {
+          const timer = setTimeout(done, 250);
+          function done() { clearTimeout(timer); controller.signal.removeEventListener('abort', done); resolve(); }
+          if (controller.signal.aborted) done(); else controller.signal.addEventListener('abort', done, {once: true});
+        });
+      }
+    } catch {
+      // Transient or aborted poll does not break the live 5250 display session.
+    } finally {
+      if (associationPollers.get(displayId) === controller) associationPollers.delete(displayId);
+    }
+  })();
+}
+
+function clearContent(state: Pick<SessionState, 'snapshot' | 'edits' | 'nativeCompletions' | 'nativeView' | 'nativeFrame' | 'nativePrinter' | 'nativeAssociatedPrinter' | 'reports' | 'selectedReportId' | 'wire' | 'eitherDbcsOn' | 'awaitingFieldExit' | 'busy' | 'loading'>): void {
   state.snapshot = undefined; state.edits.clear();
   delete state.nativeCompletions; delete state.nativeView; delete state.nativeFrame; delete state.nativePrinter;
+  delete state.nativeAssociatedPrinter;
   if (state.reports) state.reports = [];
   delete state.selectedReportId;
   delete state.wire; delete state.eitherDbcsOn; delete state.awaitingFieldExit;
@@ -66,6 +120,7 @@ export async function openNativeSession(reference: string, label: string, meta?:
       // close() may already have retired the handle, so use the tab's client identity as owner.
       const state = sessionsStore.all.find(state => state.client === client);
       if (!state) return;
+      stopAssociationPoll(state.sessionId);
       sessionsStore.markLost(state.sessionId, reason === 'closed' ? 'hostEnded' : 'transport');
       clearContent(state);
       vtStore.setConnected(state.sessionId, false, reason === 'closed' ? MSG_SESSION_ENDED : MSG_CONNECTION_LOST);
@@ -85,6 +140,7 @@ export async function openNativeSession(reference: string, label: string, meta?:
         configRef: reference, ...(systemRef === undefined ? {} : {systemRef}),
         ...(meta === undefined ? {} : {meta}),
       });
+      startAssociationPoll(handle);
     } else if (payload.protocol === 'tn3270') {
       const snapshot = screenFor3270(handle, payload.frame);
       sessionsStore.add({sessionId: handle, label, snapshot, nativeFrame: payload.frame,
@@ -124,7 +180,9 @@ export async function openNativePrinter(reference: string, label: string, meta?:
         state: summary.state,
         failure: summary.failure,
         jobs: summary.jobs,
+        evictedJobs: summary.evicted_jobs,
         lastDecision: summary.last_decision,
+        abandonedDecision: summary.abandoned_decision,
       };
       const live = summary.state === 'ready' || summary.state === 'waiting_for_output' || summary.state === 'resolving_output';
       state.state = live ? 'listening' : summary.state === 'failed' ? 'error' : 'stopped';
@@ -154,7 +212,8 @@ export async function openNativePrinter(reference: string, label: string, meta?:
       resumability: 'not-resumable', readOnly: false, client,
       nativePrinter: {
         handle: summary.handle, state: summary.state, failure: summary.failure,
-        jobs: summary.jobs, lastDecision: summary.last_decision,
+        jobs: summary.jobs, evictedJobs: summary.evicted_jobs, lastDecision: summary.last_decision,
+        abandonedDecision: summary.abandoned_decision,
       },
       ...(summary.jobs.length > 0 ? {selectedReportId: String(summary.jobs[summary.jobs.length - 1]!.id)} : {}),
       configRef: reference, ...(systemRef === undefined ? {} : {systemRef}),
@@ -165,19 +224,118 @@ export async function openNativePrinter(reference: string, label: string, meta?:
   } catch (error) {
     await client.close().catch(() => {});
     throw error;
-  } finally { openingPrinters.delete(client); }
+  } finally {
+    openingPrinters.delete(client);
+  }
+}
+
+function focusTab(sessionId: string): void {
+  const group = workspaceStore.groups().find(g => g.tabs.includes(sessionId));
+  if (!group) return;
+  workspaceStore.setActiveTab(group.id, sessionId);
+  workspaceStore.focus(group.id);
+}
+
+/** Open or focus the associated 5250 printer tab linked to a live display session. */
+export async function openAssociatedPrinter(displaySessionId: string): Promise<string | undefined> {
+  const display = sessionsStore.get(displaySessionId);
+  if (!display || display.nativeAssociatedPrinter?.state !== 'ready') return undefined;
+  const {handle, label} = display.nativeAssociatedPrinter;
+  const existing = sessionsStore.get(handle);
+  if (existing) {
+    focusTab(handle);
+    return handle;
+  }
+  if (attachingAssociated.has(handle)) return undefined;
+  attachingAssociated.add(handle);
+  const parentClient = display.client;
+  const client = new NativePrinterClient({
+    summary(summary) {
+      const state = sessionsStore.get(handle);
+      if (!state || state.client !== client) return;
+      state.nativePrinter = {
+        handle: summary.handle, state: summary.state, failure: summary.failure,
+        jobs: summary.jobs, evictedJobs: summary.evicted_jobs, lastDecision: summary.last_decision,
+        abandonedDecision: summary.abandoned_decision,
+      };
+      const live = summary.state === 'ready' || summary.state === 'waiting_for_output' || summary.state === 'resolving_output';
+      state.state = live ? 'listening' : summary.state === 'failed' ? 'error' : 'stopped';
+      state.stateSeq = (state.stateSeq ?? 0) + 1;
+      if (!state.selectedReportId && summary.jobs.length > 0) {
+        state.selectedReportId = String(summary.jobs[summary.jobs.length - 1]!.id);
+      }
+    },
+    ended(reason) {
+      const state = sessionsStore.all.find(s => s.client === client);
+      if (!state) return;
+      sessionsStore.markLost(state.sessionId, reason === 'closed' ? 'hostEnded' : 'transport');
+      state.state = reason === 'closed' ? 'stopped' : 'error';
+      state.stateSeq = (state.stateSeq ?? 0) + 1;
+      clearContent(state);
+      state.notice = reason === 'closed' ? MSG_SESSION_ENDED : MSG_CONNECTION_LOST;
+    },
+  });
+  openingPrinters.add(client);
+  try {
+    const summary = await client.attach(handle);
+    const currentDisplay = sessionsStore.get(displaySessionId);
+    if (!currentDisplay || currentDisplay.client !== parentClient
+        || currentDisplay.link?.state !== 'connected'
+        || currentDisplay.nativeAssociatedPrinter?.state !== 'ready'
+        || sessionsStore.get(handle)) {
+      await client.close().catch(() => {});
+      return undefined;
+    }
+    sessionsStore.add({
+      sessionId: handle, label, snapshot: undefined, kind: 'printer', state: 'listening', stateSeq: 1,
+      reports: [], edits: new Map(), cursor: {row: 1, col: 1}, link: {state: 'connected'},
+      resumability: 'not-resumable', readOnly: false, client,
+      associatedParentId: displaySessionId,
+      nativePrinter: {
+        handle: summary.handle, state: summary.state, failure: summary.failure,
+        jobs: summary.jobs, evictedJobs: summary.evicted_jobs, lastDecision: summary.last_decision,
+        abandonedDecision: summary.abandoned_decision,
+      },
+      ...(summary.jobs.length > 0 ? {selectedReportId: String(summary.jobs[summary.jobs.length - 1]!.id)} : {}),
+      ...(display.systemRef === undefined ? {} : {systemRef: display.systemRef}),
+    });
+    workspaceStore.addSession(handle, display.systemRef);
+    return handle;
+  } catch (error) {
+    await client.close().catch(() => {});
+    throw error;
+  } finally {
+    openingPrinters.delete(client);
+    attachingAssociated.delete(handle);
+  }
+}
+
+/** Return focus from an associated printer tab back to its parent 5250 display tab. */
+export function returnToAssociatedDisplay(printerSessionId: string): void {
+  const state = sessionsStore.get(printerSessionId);
+  if (!state?.associatedParentId) return;
+  if (sessionsStore.get(state.associatedParentId)) {
+    focusTab(state.associatedParentId);
+  }
 }
 
 /** Page exit also retires acquisitions that have not yet become a workspace tab. */
 export function closeNativeAcquisitions(): void {
+  for (const controller of associationPollers.values()) controller.abort();
+  associationPollers.clear();
   for (const client of opening) void client.close(true).catch(() => {});
   for (const client of openingPrinters) void client.close(true).catch(() => {});
 }
 
 /** All native close paths retire the same tab, content and local view ownership. */
 export function retireNativeSession(id: string): void {
+  stopAssociationPoll(id);
   const state = sessionsStore.get(id);
   if (!state || (state.client.kind !== 'native' && state.client.kind !== 'native-printer')) return;
+  // Retire any attached associated printer tabs owned by this display session.
+  for (const child of sessionsStore.all.filter(s => s.associatedParentId === id)) {
+    retireNativeSession(child.sessionId);
+  }
   void state.client.close().catch(() => {});
   clearContent(state);
   vtStore.remove(id);
