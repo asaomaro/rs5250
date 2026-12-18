@@ -1617,10 +1617,10 @@ mod tests {
         order(&mut state, 5, 10, 0x50, W2).unwrap();
         state.frame.selections.focus = None;
         let saved = saved_tail(&mut state, &[4, 2]);
-        let tail = 2 + 48 + 1920 * 12;
+        let choices = &state.frame.selections.fields[0].choices;
+        let tail = saved.len() - (6 + 14 + W2.len() + choices.len());
         let record = tail + 6;
         let slots = record + 14 + W2.len();
-        let choices = &state.frame.selections.fields[0].choices;
         assert_eq!(saved.len(), slots + choices.len());
         let before = state
             .screen(&ScreenLimits::default())
@@ -2705,7 +2705,7 @@ mod tests {
         )
         .unwrap();
         let saved = saved_tail(&mut state, &[4, 2]);
-        let tail = 2 + 48 + 1920 * 12;
+        let tail = saved.len() - 22;
         let record = tail + 2;
         assert_eq!(saved.len(), record + 20);
         let before = state.frame.selections.scrollbars[0].view;

@@ -12,7 +12,7 @@
   - 検証: `cargo build -p ts5250-server --example display_session_probe --offline --locked`、`target/debug/examples/display_session_probe --self-check`、`python3 -I scripts/tests/test_tn5250_session_live.py`
   AC: AC1, AC2
 
-- [ ] T2: Linux および Windows ネイティブで PUB400 実機検証（`enhanced_live` / `printer_live`）を実行し、実測結果と制約を `task-results.md` へ記録
+- [x] T2: Linux および Windows ネイティブで PUB400 実機検証（`enhanced_live` / `printer_live`）を実行し、実測結果と制約を `task-results.md` へ記録
   - 対象: `.aidev/works/20261218-native-tn5250-pub400-live/task-results.md`（必要に応じ実測で判明したプローブ最小修正）
   - 壊れ得る操作: Linux/Windows 両 OS のネイティブ `display_session_probe` 実機接続・`SIGNOFF`・プリンター切断
   - 検証: 最小修正時は Linux `cargo build -p ts5250-server --example display_session_probe --offline --locked` および `python3 -I scripts/tests/test_tn5250_session_live.py` を再実行。環境プロバイダー経由で Linux `python3 -I scripts/tn5250-session-live.py --binary target/debug/examples/display_session_probe --scenario enhanced_live|printer_live --env-prefix PUB400 --password-level 3`、Windows `cargo.exe build -p ts5250-server --example display_session_probe --offline --locked` + `py -3 -I scripts/tn5250-session-live.py --binary <windows target>/display_session_probe.exe --scenario enhanced_live|printer_live --env-prefix PUB400 --password-level 3`、および Linux `aidev smoke`

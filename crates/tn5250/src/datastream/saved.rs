@@ -150,6 +150,7 @@ pub(super) struct Plan<'a> {
     pub(super) selected: Selected,
     pub(super) field_count: usize,
     pub(super) total: usize,
+    compact_cells: bool,
     data: &'a [u8],
     physical_bound: usize,
     ccsid: u32,
@@ -411,6 +412,149 @@ fn field_read(c: &mut Cursor<'_>, physical: usize) -> Result<FrameField, Display
         highlight: None,
     })
 }
+fn is_simple_ascii_cell(c: PhysicalCell) -> Option<u8> {
+    if c.marker.is_none()
+        && !c.input_mdt
+        && !c.field_attribute
+        && c.scrollbar.is_none()
+        && c.nls.is_none()
+        && c.dbcs == DbcsRole::None
+        && c.unicode.is_none()
+        && let Translated::Scalar(ch) = c.translated
+        && ch.is_ascii()
+    {
+        return Some(ch as u8);
+    }
+    None
+}
+
+fn encode_cells_compact(
+    cells: &[PhysicalCell],
+    region: Region,
+    cols: usize,
+) -> Result<Vec<u8>, DisplayError> {
+    let mut flat = Vec::with_capacity(region.cells()?);
+    for row in region.row..region.row + region.depth {
+        let at = row * cols + region.col;
+        flat.extend_from_slice(&cells[at..at + region.width]);
+    }
+    let mut out = Vec::with_capacity(flat.len().min(4096));
+    let mut i = 0;
+    while i < flat.len() {
+        let cell = flat[i];
+        let mut rep = 1usize;
+        while i + rep < flat.len() && rep < usize::from(u16::MAX) && flat[i + rep] == cell {
+            rep += 1;
+        }
+        if rep >= 2 {
+            out.push(0);
+            out.extend_from_slice(&(rep as u16).to_be_bytes());
+            let mut tmp = Emit::new(CELL);
+            cell_write(&mut tmp, cell)?;
+            out.extend_from_slice(&tmp.finish()?);
+            i += rep;
+            continue;
+        }
+        if let Some(first_ascii) = is_simple_ascii_cell(cell) {
+            let attr = cell.attribute.raw();
+            let mut run = vec![(cell.host, first_ascii)];
+            let mut j = i + 1;
+            while j < flat.len() && run.len() < usize::from(u8::MAX) {
+                if j + 1 < flat.len() && flat[j] == flat[j + 1] {
+                    break;
+                }
+                let next = flat[j];
+                if next.attribute.raw() != attr {
+                    break;
+                }
+                let Some(ascii) = is_simple_ascii_cell(next) else {
+                    break;
+                };
+                run.push((next.host, ascii));
+                j += 1;
+            }
+            out.push(1);
+            out.push(attr);
+            out.push(run.len() as u8);
+            for (host, ascii) in run {
+                out.push(host);
+                out.push(ascii);
+            }
+            i = j;
+            continue;
+        }
+        out.push(2);
+        let mut tmp = Emit::new(CELL);
+        cell_write(&mut tmp, cell)?;
+        out.extend_from_slice(&tmp.finish()?);
+        i += 1;
+    }
+    Ok(out)
+}
+
+fn read_cells_compact(
+    c: &mut Cursor<'_>,
+    expected: usize,
+    mut out: Option<&mut Vec<PhysicalCell>>,
+) -> Result<(), DisplayError> {
+    let mut produced = 0usize;
+    while produced < expected {
+        match c.byte()? {
+            0 => {
+                let count = usize::from(c.word()?);
+                if count < 2 || produced.checked_add(count).is_none_or(|n| n > expected) {
+                    return Err(INVALID);
+                }
+                let cell = cell_read(c)?;
+                if let Some(ref mut vec) = out {
+                    for _ in 0..count {
+                        vec.push(cell);
+                    }
+                }
+                produced += count;
+            }
+            1 => {
+                let attribute = DisplayAttribute::new(c.byte()?).map_err(|_| INVALID)?;
+                let count = usize::from(c.byte()?);
+                if count == 0 || produced.checked_add(count).is_none_or(|n| n > expected) {
+                    return Err(INVALID);
+                }
+                for _ in 0..count {
+                    let host = c.byte()?;
+                    let ascii = c.byte()?;
+                    if !ascii.is_ascii() {
+                        return Err(INVALID);
+                    }
+                    if let Some(ref mut vec) = out {
+                        vec.push(PhysicalCell {
+                            host,
+                            scrollbar: None,
+                            marker: None,
+                            attribute,
+                            input_mdt: false,
+                            field_attribute: false,
+                            nls: None,
+                            dbcs: DbcsRole::None,
+                            unicode: None,
+                            translated: Translated::Scalar(char::from(ascii)),
+                        });
+                    }
+                }
+                produced += count;
+            }
+            2 => {
+                let cell = cell_read(c)?;
+                if let Some(ref mut vec) = out {
+                    vec.push(cell);
+                }
+                produced += 1;
+            }
+            _ => return Err(INVALID),
+        }
+    }
+    Ok(())
+}
+
 /// Whole-payload validation precedes all decoded array allocations; a trailing command remains borrowed by the dispatcher.
 pub(super) fn plan<'a>(
     bytes: &'a [u8],
@@ -420,9 +564,15 @@ pub(super) fn plan<'a>(
     available_physical: usize,
 ) -> Result<Plan<'a>, DisplayError> {
     let mut c = Cursor { bytes, at: 0 };
-    if c.bytes(4)? != MAGIC || c.byte()? != 2 {
+    if c.bytes(4)? != MAGIC {
         return Err(INVALID);
     }
+    let version = c.byte()?;
+    let compact_cells = match version {
+        2 => false,
+        3 => true,
+        _ => return Err(INVALID),
+    };
     let full = match c.byte()? {
         0 => true,
         1 => false,
@@ -461,8 +611,18 @@ pub(super) fn plan<'a>(
     if field_count > 600 {
         return Err(INVALID);
     }
-    if total < size(region, field_count, limits)? {
+    if !compact_cells && total < size(region, field_count, limits)? {
         return Err(INVALID);
+    }
+    if compact_cells {
+        let min_size = limits.checked_add(
+            D::SavedBytes,
+            HEADER,
+            limits.checked_product(D::SavedBytes, field_count, FIELD)?,
+        )?;
+        if total < min_size {
+            return Err(INVALID);
+        }
     }
     let flags = c.word()?;
     if flags
@@ -525,8 +685,12 @@ pub(super) fn plan<'a>(
         },
     };
     ledger.screen.charge(R::Work, total)?;
-    for _ in 0..region.cells()? {
-        cell_read(&mut c)?;
+    if compact_cells {
+        read_cells_compact(&mut c, region.cells()?, None)?;
+    } else {
+        for _ in 0..region.cells()? {
+            cell_read(&mut c)?;
+        }
     }
     let field_table_start = c.at;
     let mut open_chain = None;
@@ -571,6 +735,7 @@ pub(super) fn plan<'a>(
         selected,
         field_count,
         total,
+        compact_cells,
         data: &bytes[..total],
         physical_bound,
         ccsid: config.ccsid,
@@ -603,8 +768,12 @@ pub(super) fn decode(
         at: HEADER,
     };
     let mut cells = Vec::with_capacity(count);
-    for _ in 0..count {
-        cells.push(cell_read(&mut c)?);
+    if plan.compact_cells {
+        read_cells_compact(&mut c, count, Some(&mut cells))?;
+    } else {
+        for _ in 0..count {
+            cells.push(cell_read(&mut c)?);
+        }
     }
     let mut fields = Vec::with_capacity(plan.field_count);
     for _ in 0..plan.field_count {
@@ -733,11 +902,16 @@ pub(super) fn encode(
     let pointer_size = pointer.size(limits)?;
     let highlight = highlight::Encoding::prepare(frame, ledger)?;
     let highlight_size = highlight.size(limits)?;
-    let total = limits.checked_add(
+    let mut snapshot = frame.scratch_standalone(limits, ledger)?;
+    super::text::translate(&mut snapshot, config.ccsid, ledger)?;
+    super::write::finalize(&mut snapshot, ledger)?;
+    let compact_cells = encode_cells_compact(&snapshot.cells, region, frame.geometry.cols())?;
+    let base_size = limits.checked_add(
         D::SavedBytes,
-        size(region, frame.fields.len(), limits)?,
-        grid.size(limits)?,
+        limits.checked_add(D::SavedBytes, HEADER, compact_cells.len())?,
+        limits.checked_product(D::SavedBytes, frame.fields.len(), FIELD)?,
     )?;
+    let total = limits.checked_add(D::SavedBytes, base_size, grid.size(limits)?)?;
     let total = limits.checked_add(D::SavedBytes, total, windows_size)?;
     let total = limits.checked_add(D::SavedBytes, total, selection_size)?;
     let total = limits.checked_add(D::SavedBytes, total, scrollbar_size)?;
@@ -753,14 +927,11 @@ pub(super) fn encode(
         .windows
         .validate(frame.geometry)
         .map_err(|_| INVALID)?;
-    let mut snapshot = frame.scratch_standalone(limits, ledger)?;
-    super::text::translate(&mut snapshot, config.ccsid, ledger)?;
-    super::write::finalize(&mut snapshot, ledger)?;
     ledger.reserve(total)?;
     ledger.screen.charge(R::Work, total)?;
     let mut e = Emit::new(total);
     e.bytes(MAGIC)?;
-    e.byte(2)?;
+    e.byte(3)?;
     e.byte(u8::from(!region.full))?;
     e.word(HEADER)?;
     e.dword(u32::try_from(total).map_err(|_| INVALID)?)?;
@@ -796,12 +967,7 @@ pub(super) fn encode(
     e.bytes(&c.pf_keys)?;
     e.byte(frame.row1_default.raw())?;
     e.word(0)?;
-    for row in region.row..region.row + region.depth {
-        let at = row * frame.geometry.cols() + region.col;
-        for cell in &snapshot.cells[at..at + region.width] {
-            cell_write(&mut e, *cell)?;
-        }
-    }
+    e.bytes(&compact_cells)?;
     for field in &snapshot.fields {
         field_write(&mut e, field)?;
     }
@@ -958,7 +1124,7 @@ mod tests {
             &mut ledger(),
         )
         .unwrap();
-        assert_eq!(bytes.len(), 48 + 1920 * 12);
+        assert!(bytes.len() < 4096);
         let mut target = native_state();
         target.frame.controls.mc = Some(500);
         target.frame.controls.read_imm = 114;
@@ -1010,17 +1176,18 @@ mod tests {
         }
         for (at, value) in [
             (0, 0),
-            (4, 3),
+            (4, 4),
             (5, 2),
             (7, 49),
             (15, 38),
             (31, 128),
             (46, 1),
-            (48 + 3, 4),
-            (48 + 4, 3),
-            (48 + 5, 10),
-            (48 + 6, 5),
-            (48 + 7, 2),
+            (48, 3),
+            (48 + 3 + 3, 4),
+            (48 + 3 + 4, 3),
+            (48 + 3 + 5, 10),
+            (48 + 3 + 6, 5),
+            (48 + 3 + 7, 2),
         ] {
             let mut bad = bytes.to_vec();
             bad[at] = value;
@@ -1030,7 +1197,7 @@ mod tests {
             );
         }
         let mut bad = bytes.to_vec();
-        bad[56..60].copy_from_slice(&0x110000u32.to_be_bytes());
+        bad[48 + 3 + 8..48 + 3 + 12].copy_from_slice(&0x110000u32.to_be_bytes());
         assert!(plan(&bad, s.config, &s.limits, &mut ledger(), 0).is_err());
     }
     /// SavedBytes zero/exact/one-less is a native payload bound, independent of GDS wrapping.
@@ -1039,7 +1206,15 @@ mod tests {
         let mut s = native_state();
         s.frame.cells[0].host = 0xc1;
         s.frame.dirty = Some((0, 1));
-        let total = 48 + 1920 * 12;
+        let total = encode(
+            &s.frame,
+            Region::full(&s.frame),
+            s.config,
+            &s.limits,
+            &mut ledger(),
+        )
+        .unwrap()
+        .len();
         for (limit, ok) in [(0, false), (total - 1, false), (total, true)] {
             let limits = DisplayLimits {
                 max_saved_bytes: limit,
@@ -1275,7 +1450,7 @@ mod ownership_tests {
             &mut l,
         )
         .unwrap();
-        assert_eq!(bytes.len(), 48 + 1920 * 12 + 17);
+        assert_eq!(bytes.len(), 48 + 15 + 17);
         let d = decode(
             plan(&bytes, config, &limits, &mut l, 0).unwrap(),
             &limits,
@@ -1291,12 +1466,13 @@ mod ownership_tests {
         assert_eq!(f.spec.max_return_bytes, Some(128));
         assert!(f.spec.unicode.is_none());
         assert_eq!(f.spec.self_check, Some(SelfCheck::Mod11));
+        let field_base = bytes.len() - FIELD;
         for at in [
-            48 + 1920 * 12 + 6,
-            48 + 1920 * 12 + 7,
-            48 + 1920 * 12 + 8,
-            48 + 1920 * 12 + 15,
-            48 + 1920 * 12 + 16,
+            field_base + 6,
+            field_base + 7,
+            field_base + 8,
+            field_base + 15,
+            field_base + 16,
         ] {
             let mut bad = bytes.to_vec();
             bad[at] = 255;
@@ -1321,7 +1497,7 @@ mod ownership_tests {
         };
         let defaults = DisplayLimits::default();
         let source = DisplayState::new(config, defaults).unwrap();
-        let payload = 48 + 1920 * 12;
+        let payload = 48 + 15;
         // A standalone canonical clone owns a Frame header, while the enclosing receive transaction separately owns its DisplayState header.
         let exact = size_of::<Frame>() + source.frame.arrays_bytes(&defaults).unwrap() + payload;
         for (max, ok) in [(exact, true), (exact - 1, false)] {
@@ -1393,7 +1569,7 @@ mod retained_tests {
             + record.len()
             + 8
             + 48
-            + 7 * 12;
+            + 15;
         for (bound, ok) in [(exact, true), (exact - 1, false)] {
             let mut state = DisplayState::new(
                 config,
@@ -2005,10 +2181,11 @@ mod continued_tests {
                 assert_eq!(target.frame.fields.len(), 2);
                 assert!(target.frame.fields.iter().all(|field| field.word_wrap));
             }
-            let flags = 2 + HEADER + source.frame.cells.len() * CELL + FIELD - 1;
             let saved = apply(&mut source, &[4, 2]);
+            let saved_wire = wire(&saved);
+            let flags = saved_wire.len() - 2 * FIELD + FIELD - 1;
             for (offset, replacement) in [(flags + FIELD, 0), (flags, FIELD_WORD_WRAP | 8)] {
-                let mut malformed = wire(&saved).to_vec();
+                let mut malformed = saved_wire.to_vec();
                 malformed[offset] = replacement;
                 let result = source.apply_record(&record(&malformed));
                 assert!(matches!(result, Err(DisplayError::InvalidSavedPayload)));
@@ -2059,9 +2236,10 @@ mod continued_tests {
         segment(&mut source, 5, 1, [0xc1; 4]);
         segment(&mut source, 8, 2, [0xc2; 4]);
         let captured = apply(&mut source, &[4, 2]);
-        let first_role = 2 + HEADER + 1920 * CELL + 7;
+        let captured_wire = wire(&captured);
+        let first_role = captured_wire.len() - 2 * FIELD + 7;
         for (offset, replacement) in [(first_role, 2), (first_role + FIELD, 1), (32, 0x08)] {
-            let mut malformed = wire(&captured).to_vec();
+            let mut malformed = captured_wire.to_vec();
             malformed[offset] = replacement;
             let mut target = state(false);
             apply(&mut target, &[4, 0x11, 0, 0, 0xc3]);

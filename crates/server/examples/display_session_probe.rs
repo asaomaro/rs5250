@@ -70,6 +70,7 @@ struct Request {
     password: Option<String>,
     password_level: Option<u8>,
 }
+#[derive(Clone)]
 struct Credentials {
     user: Zeroizing<String>,
     password: Zeroizing<String>,
@@ -79,6 +80,7 @@ struct Admitted {
     scenario: Scenario,
     credentials: Option<Credentials>,
     authentication: Option<Authentication>,
+    printer_authentication: Option<Authentication>,
     proof_prepared: Arc<AtomicBool>,
 }
 
@@ -139,32 +141,42 @@ fn admit(mut request: Request) -> Option<Admitted> {
         _ => return None,
     };
     let proof_prepared = Arc::new(AtomicBool::new(false));
-    let authentication = match (request.scenario, request.password_level) {
-        (Scenario::SeededSignon | Scenario::EnhancedLive | Scenario::PrinterLive, Some(level)) => {
-            let level = PasswordLevel::try_from(level).ok()?;
-            let kind = match level {
-                PasswordLevel::Level0 | PasswordLevel::Level1 => SubstituteKind::Des,
-                PasswordLevel::Level2 | PasswordLevel::Level3 => SubstituteKind::Sha1,
-                PasswordLevel::Level4 => SubstituteKind::Sha512,
-            };
-            let supplied = credentials.take()?;
-            let user = UserId::new(&supplied.user).ok()?;
-            let wire_user = user.expose_normalized().encode_utf16().collect();
-            let password =
-                Password::new(supplied.password.trim_end_matches(' ').to_owned()).ok()?;
-            let credentials = auth::Credentials::new(user, password);
-            Some(Authentication::new(
-                wire_user,
+    let build_auth = |supplied: &Credentials, level: u8, flag: Arc<AtomicBool>| -> Option<Authentication> {
+        let level = PasswordLevel::try_from(level).ok()?;
+        let kind = match level {
+            PasswordLevel::Level0 | PasswordLevel::Level1 => SubstituteKind::Des,
+            PasswordLevel::Level2 | PasswordLevel::Level3 => SubstituteKind::Sha1,
+            PasswordLevel::Level4 => SubstituteKind::Sha512,
+        };
+        let user = UserId::new(&supplied.user).ok()?;
+        let wire_user = user.expose_normalized().encode_utf16().collect();
+        let password =
+            Password::new(supplied.password.trim_end_matches(' ').to_owned()).ok()?;
+        let credentials = auth::Credentials::new(user, password);
+        Some(Authentication::new(
+            wire_user,
+            kind,
+            SeededProvider {
+                credentials,
+                level,
                 kind,
-                SeededProvider {
-                    credentials,
-                    level,
-                    kind,
-                    proof_prepared: proof_prepared.clone(),
-                },
-            ))
+                proof_prepared: flag,
+            },
+        ))
+    };
+    let (authentication, printer_authentication) = match (request.scenario, request.password_level) {
+        (Scenario::SeededSignon | Scenario::EnhancedLive, Some(level)) => {
+            let supplied = credentials.take()?;
+            (Some(build_auth(&supplied, level, proof_prepared.clone())?), None)
         }
-        (Scenario::Anonymous | Scenario::ManualSignon, None) => None,
+        (Scenario::PrinterLive, Some(level)) => {
+            let supplied = credentials.take()?;
+            let display_auth = build_auth(&supplied, level, proof_prepared.clone())?;
+            let printer_flag = Arc::new(AtomicBool::new(false));
+            let printer_auth = build_auth(&supplied, level, printer_flag)?;
+            (Some(display_auth), Some(printer_auth))
+        }
+        (Scenario::Anonymous | Scenario::ManualSignon, None) => (None, None),
         _ => return None,
     };
     if request.version != 1 || !request.plaintext {
@@ -183,6 +195,7 @@ fn admit(mut request: Request) -> Option<Admitted> {
         scenario: request.scenario,
         credentials,
         authentication,
+        printer_authentication,
         proof_prepared,
     })
 }
@@ -481,6 +494,7 @@ fn observe_enhanced(view: &DisplayUpdate, enhanced: &mut EnhancedEvidence) {
 
 async fn wait_for_screen_matching<F>(
     updates: &mut SessionUpdates,
+    previous_version: Option<&DisplayVersion>,
     mut enhanced: Option<&mut EnhancedEvidence>,
     mut predicate: F,
 ) -> Result<Arc<DisplayUpdate>, &'static str>
@@ -491,10 +505,11 @@ where
         let mut next = updates.latest();
         loop {
             if let Some(view) = screen(next)? {
+                let is_new = previous_version.is_none_or(|prev| view.version.as_ref() != Some(prev));
                 if let Some(ref mut obs) = enhanced {
                     observe_enhanced(&view, obs);
                 }
-                if !view.status.locked {
+                if is_new && !view.status.locked {
                     let labels = screen_labels(&view)?;
                     if predicate(&view, &labels) {
                         return Ok(view);
@@ -507,6 +522,12 @@ where
     time::timeout(STEP_TIMEOUT, step)
         .await
         .map_err(|_| "enhanced_step_timeout")?
+}
+
+fn is_authenticated_menu(view: &DisplayUpdate, labels: &str) -> bool {
+    labels.contains("MAIN MENU")
+        || (find_command_field(view).is_ok()
+            && (labels.contains("SELECTION OR COMMAND") || labels.contains("PUB400")))
 }
 
 fn rejected_signon(view: &DisplayUpdate, host_error: bool) -> Result<bool, &'static str> {
@@ -529,13 +550,22 @@ async fn wait_for_menu(
             && !view.status.locked
         {
             let labels = screen_labels(&view)?;
-            if labels.contains("MAIN MENU") {
+            if labels.contains("MAIN MENU")
+                || (find_command_field(&view).is_ok()
+                    && (labels.contains("SELECTION OR COMMAND") || labels.contains("PUB400")))
+            {
                 return Ok(view);
             }
-            if rejected_signon(&view, host_error)? {
+            if rejected_signon(&view, host_error)?
+                || (labels.contains("PASSWORD") && labels.contains("EXPIRED"))
+            {
                 return Err("signon_rejected");
             }
-            if labels.contains("DISPLAY PROGRAM MESSAGES") && acknowledgements < 2 {
+            if (labels.contains("DISPLAY PROGRAM MESSAGES")
+                || labels.contains("SIGN-ON INFORMATION")
+                || labels.contains("PRESS ENTER TO CONTINUE"))
+                && acknowledgements < 3
+            {
                 let mut token = view.version.clone().ok_or("no_input_version")?;
                 enter(session, &mut token).await?;
                 acknowledgements += 1;
@@ -607,40 +637,51 @@ async fn exercise_enhanced(
     fill(session, &mut token, &menu, &command, "DSPJOB").await?;
     send_aid(session, &mut token, AidKey::F4).await?;
 
-    let prompt = wait_for_screen_matching(&mut updates, Some(enhanced), |_, labels| {
-        labels.contains("DISPLAY JOB") || labels.contains("DSPJOB")
-    })
+    let prompt = wait_for_screen_matching(
+        &mut updates,
+        Some(&token),
+        Some(enhanced),
+        |view, labels| {
+            !is_authenticated_menu(view, labels)
+                && (labels.contains("DISPLAY JOB") || labels.contains("DSPJOB"))
+        },
+    )
     .await?;
     enhanced.prompt_opened = true;
 
     let mut prompt_token = prompt.version.clone().ok_or("no_input_version")?;
     send_aid(session, &mut prompt_token, AidKey::F1).await?;
 
-    let help = wait_for_screen_matching(&mut updates, Some(enhanced), |view, labels| {
-        !view.screen.windows().is_empty() || labels.contains("HELP")
-    })
+    let help = wait_for_screen_matching(
+        &mut updates,
+        Some(&prompt_token),
+        Some(enhanced),
+        |view, labels| !view.screen.windows().is_empty() || labels.contains("HELP"),
+    )
     .await?;
     enhanced.help_opened = true;
 
     let mut help_token = help.version.clone().ok_or("no_input_version")?;
     send_aid(session, &mut help_token, AidKey::F12).await?;
 
-    let after_help = wait_for_screen_matching(&mut updates, Some(enhanced), |view, labels| {
-        view.version != help.version
-            && (labels.contains("MAIN MENU")
+    let after_help = wait_for_screen_matching(
+        &mut updates,
+        Some(&help_token),
+        Some(enhanced),
+        |view, labels| {
+            is_authenticated_menu(view, labels)
                 || labels.contains("DISPLAY JOB")
-                || labels.contains("DSPJOB"))
-    })
+                || labels.contains("DSPJOB")
+        },
+    )
     .await?;
-    let returned_menu = if screen_labels(&after_help)?.contains("MAIN MENU") {
+    let returned_menu = if is_authenticated_menu(&after_help, &screen_labels(&after_help)?) {
         after_help
     } else {
         let mut back_token = after_help.version.clone().ok_or("no_input_version")?;
         send_aid(session, &mut back_token, AidKey::F3).await?;
-        wait_for_screen_matching(&mut updates, Some(enhanced), |_, labels| {
-            labels.contains("MAIN MENU")
-        })
-        .await?
+        wait_for_screen_matching(&mut updates, Some(&back_token), Some(enhanced), is_authenticated_menu)
+            .await?
     };
     enhanced.returned_to_menu = true;
 
@@ -701,9 +742,11 @@ async fn run_printer(
         max_held_events: NonZeroUsize::new(16).expect("non-zero"),
         max_held_bytes: NonZeroUsize::new(65536).expect("non-zero"),
     };
+    let mut printer_opts = PrinterOptions::new(37);
+    printer_opts.authentication = options.printer_authentication;
     let mut printer = match PrinterSession::connect(
         &options.transport,
-        PrinterOptions::new(37),
+        printer_opts,
         SessionTiming::default(),
         policy,
     )
@@ -818,10 +861,8 @@ async fn run_printer(
         };
 
         // Best-effort SIGNOFF on display regardless of printer job timeout.
-        if let Ok(after_cmd) = wait_for_screen_matching(&mut updates, None, |_, labels| {
-            labels.contains("MAIN MENU")
-        })
-        .await
+        if let Ok(after_cmd) =
+            wait_for_screen_matching(&mut updates, Some(&token), None, is_authenticated_menu).await
             && let Ok(signoff_cmd) = find_command_field(&after_cmd)
             && let Some(mut stoken) = after_cmd.version.clone()
             && fill(&display, &mut stoken, &after_cmd, &signoff_cmd, "SIGNOFF")
