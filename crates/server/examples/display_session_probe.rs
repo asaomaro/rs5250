@@ -3,7 +3,7 @@ use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Serialize};
 use std::{
     io::{self, Read},
-    num::NonZeroU16,
+    num::{NonZeroU16, NonZeroUsize},
     process::ExitCode,
     sync::{
         Arc,
@@ -18,6 +18,17 @@ use ts5250_tn5250::{
     datastream::{
         DisplayConfig,
         input::{InputAction, InputKey, InputOutcome},
+        query_reply::DisplayProfile,
+    },
+    printer::{
+        client::{
+            PrinterDecision, PrinterDecisionOutcome, PrinterEnd, PrinterJobReply,
+            PrinterOutputPolicy, PrinterReplyDelivery, PrinterSession, PrinterSessionError,
+            PrinterState,
+        },
+        connection::{PrinterConnectionError, PrinterOptions},
+        core::{PrinterRecordError, PrinterStartup},
+        job::PrinterContent,
     },
     screen::{field::FieldSpec, limits::ScreenLimits, model::PublicContent},
     session::{
@@ -36,6 +47,7 @@ use zeroize::Zeroizing;
 
 const INPUT_LIMIT: usize = 4096;
 const PROBE_TIMEOUT: Duration = Duration::from_secs(75);
+const STEP_TIMEOUT: Duration = Duration::from_secs(15);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -43,6 +55,8 @@ enum Scenario {
     Anonymous,
     ManualSignon,
     SeededSignon,
+    EnhancedLive,
+    PrinterLive,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -104,15 +118,21 @@ fn admit(mut request: Request) -> Option<Admitted> {
     let password = request.password.take().map(Zeroizing::new);
     let mut credentials = match (request.scenario, user, password) {
         (Scenario::Anonymous, None, None) => None,
-        (Scenario::ManualSignon | Scenario::SeededSignon, Some(user), Some(password))
-            if (1..=10).contains(&user.len())
-                && user.bytes().all(|value| {
-                    value.is_ascii_alphanumeric() || matches!(value, b'_' | b'@' | b'$' | b'#')
-                })
-                && (1..=128).contains(&password.len())
-                && password
-                    .bytes()
-                    .all(|value| value.is_ascii_graphic() || value == b' ') =>
+        (
+            Scenario::ManualSignon
+            | Scenario::SeededSignon
+            | Scenario::EnhancedLive
+            | Scenario::PrinterLive,
+            Some(user),
+            Some(password),
+        ) if (1..=10).contains(&user.len())
+            && user.bytes().all(|value| {
+                value.is_ascii_alphanumeric() || matches!(value, b'_' | b'@' | b'$' | b'#')
+            })
+            && (1..=128).contains(&password.len())
+            && password
+                .bytes()
+                .all(|value| value.is_ascii_graphic() || value == b' ') =>
         {
             Some(Credentials { user, password })
         }
@@ -120,7 +140,7 @@ fn admit(mut request: Request) -> Option<Admitted> {
     };
     let proof_prepared = Arc::new(AtomicBool::new(false));
     let authentication = match (request.scenario, request.password_level) {
-        (Scenario::SeededSignon, Some(level)) => {
+        (Scenario::SeededSignon | Scenario::EnhancedLive | Scenario::PrinterLive, Some(level)) => {
             let level = PasswordLevel::try_from(level).ok()?;
             let kind = match level {
                 PasswordLevel::Level0 | PasswordLevel::Level1 => SubstituteKind::Des,
@@ -177,6 +197,46 @@ struct Evidence {
     signoff_submitted: bool,
     signoff_confirmed: bool,
     local_stopped: bool,
+}
+
+#[derive(Default, Serialize)]
+struct EnhancedEvidence {
+    enhanced_profile: bool,
+    prompt_opened: bool,
+    help_opened: bool,
+    window_observed: bool,
+    selection_observed: bool,
+    scrollbar_observed: bool,
+    returned_to_menu: bool,
+}
+
+#[derive(Default, Serialize)]
+struct PrinterEvidence {
+    printer_ready: bool,
+    device_assigned: bool,
+    associated_display_connected: bool,
+    print_command_submitted: bool,
+    job_received: bool,
+    scs_pages_nonzero: bool,
+    reply_flushed: bool,
+    printer_closed: bool,
+}
+
+fn classify_printer_error(error: &PrinterSessionError) -> &'static str {
+    match error {
+        PrinterSessionError::Connection(PrinterConnectionError::Transport(_)) => {
+            "printer_transport"
+        }
+        PrinterSessionError::Connection(PrinterConnectionError::Timeout) => "printer_timeout",
+        PrinterSessionError::Connection(PrinterConnectionError::Record(
+            PrinterRecordError::DeviceInUse,
+        )) => "printer_device_in_use",
+        PrinterSessionError::Connection(PrinterConnectionError::Record(_)) => {
+            "printer_startup_rejected"
+        }
+        PrinterSessionError::ConfirmationTimeout => "printer_timeout",
+        _ => "printer_closed",
+    }
 }
 
 /// Derive only fixed categories from the native owner's typed results.
@@ -373,8 +433,12 @@ async fn fill(
     Ok(())
 }
 
-async fn enter(session: &DisplaySession, token: &mut DisplayVersion) -> Result<(), &'static str> {
-    let delivery = match apply(session, token, InputAction::Aid(AidKey::Enter)).await? {
+async fn send_aid(
+    session: &DisplaySession,
+    token: &mut DisplayVersion,
+    aid: AidKey,
+) -> Result<(), &'static str> {
+    let delivery = match apply(session, token, InputAction::Aid(aid)).await? {
         AidReceipt::Flushed => AidDelivery::Flushed,
         AidReceipt::Waiting(result) => result.wait().await,
         AidReceipt::None => AidDelivery::NotSent,
@@ -382,6 +446,67 @@ async fn enter(session: &DisplaySession, token: &mut DisplayVersion) -> Result<(
     (delivery == AidDelivery::Flushed)
         .then_some(())
         .ok_or("aid_not_confirmed_locally")
+}
+
+async fn enter(session: &DisplaySession, token: &mut DisplayVersion) -> Result<(), &'static str> {
+    send_aid(session, token, AidKey::Enter).await
+}
+
+fn find_command_field(view: &DisplayUpdate) -> Result<FieldSpec, &'static str> {
+    let mut candidates = view
+        .screen
+        .fields()
+        .iter()
+        .filter(|field| !field.ffw.bypass() && !field.attribute.non_display() && field.len >= 20);
+    let command = candidates.next().ok_or("command_field")?;
+    if candidates.next().is_some()
+        || !has_prompt(view, command, |line| line.trim_end().ends_with("===>"))?
+    {
+        return Err("command_field");
+    }
+    Ok(*command)
+}
+
+fn observe_enhanced(view: &DisplayUpdate, enhanced: &mut EnhancedEvidence) {
+    if !view.screen.windows().is_empty() {
+        enhanced.window_observed = true;
+    }
+    if !view.screen.selections().is_empty() {
+        enhanced.selection_observed = true;
+    }
+    if !view.screen.scrollbars().is_empty() {
+        enhanced.scrollbar_observed = true;
+    }
+}
+
+async fn wait_for_screen_matching<F>(
+    updates: &mut SessionUpdates,
+    mut enhanced: Option<&mut EnhancedEvidence>,
+    mut predicate: F,
+) -> Result<Arc<DisplayUpdate>, &'static str>
+where
+    F: FnMut(&DisplayUpdate, &str) -> bool,
+{
+    let step = async {
+        let mut next = updates.latest();
+        loop {
+            if let Some(view) = screen(next)? {
+                if let Some(ref mut obs) = enhanced {
+                    observe_enhanced(&view, obs);
+                }
+                if !view.status.locked {
+                    let labels = screen_labels(&view)?;
+                    if predicate(&view, &labels) {
+                        return Ok(view);
+                    }
+                }
+            }
+            next = updates.changed().await.ok_or("closed")?;
+        }
+    };
+    time::timeout(STEP_TIMEOUT, step)
+        .await
+        .map_err(|_| "enhanced_step_timeout")?
 }
 
 fn rejected_signon(view: &DisplayUpdate, host_error: bool) -> Result<bool, &'static str> {
@@ -447,18 +572,9 @@ async fn exercise(
         return Err("authentication_provider");
     }
     evidence.authenticated_menu = true;
-    let mut candidates =
-        menu.screen.fields().iter().filter(|field| {
-            !field.ffw.bypass() && !field.attribute.non_display() && field.len >= 20
-        });
-    let command = candidates.next().ok_or("command_field")?;
-    if candidates.next().is_some()
-        || !has_prompt(&menu, command, |line| line.trim_end().ends_with("===>"))?
-    {
-        return Err("command_field");
-    }
+    let command = find_command_field(&menu)?;
     let mut token = menu.version.clone().ok_or("no_input_version")?;
-    fill(session, &mut token, &menu, command, "SIGNOFF").await?;
+    fill(session, &mut token, &menu, &command, "SIGNOFF").await?;
     enter(session, &mut token).await?;
     evidence.signoff_submitted = true;
     match wait_for_signon(&mut updates).await {
@@ -472,28 +588,311 @@ async fn exercise(
     Ok(())
 }
 
-async fn run(options: Admitted, evidence: &mut Evidence) -> Result<(), &'static str> {
+async fn exercise_enhanced(
+    session: &DisplaySession,
+    proof_prepared: &AtomicBool,
+    evidence: &mut Evidence,
+    enhanced: &mut EnhancedEvidence,
+) -> Result<(), &'static str> {
+    let mut updates = session.subscribe();
+    let menu = wait_for_menu(session, &mut updates).await?;
+    if !proof_prepared.load(Ordering::Relaxed) {
+        return Err("authentication_provider");
+    }
+    evidence.authenticated_menu = true;
+    observe_enhanced(&menu, enhanced);
+
+    let command = find_command_field(&menu)?;
+    let mut token = menu.version.clone().ok_or("no_input_version")?;
+    fill(session, &mut token, &menu, &command, "DSPJOB").await?;
+    send_aid(session, &mut token, AidKey::F4).await?;
+
+    let prompt = wait_for_screen_matching(&mut updates, Some(enhanced), |_, labels| {
+        labels.contains("DISPLAY JOB") || labels.contains("DSPJOB")
+    })
+    .await?;
+    enhanced.prompt_opened = true;
+
+    let mut prompt_token = prompt.version.clone().ok_or("no_input_version")?;
+    send_aid(session, &mut prompt_token, AidKey::F1).await?;
+
+    let help = wait_for_screen_matching(&mut updates, Some(enhanced), |view, labels| {
+        !view.screen.windows().is_empty() || labels.contains("HELP")
+    })
+    .await?;
+    enhanced.help_opened = true;
+
+    let mut help_token = help.version.clone().ok_or("no_input_version")?;
+    send_aid(session, &mut help_token, AidKey::F12).await?;
+
+    let after_help = wait_for_screen_matching(&mut updates, Some(enhanced), |view, labels| {
+        view.version != help.version
+            && (labels.contains("MAIN MENU")
+                || labels.contains("DISPLAY JOB")
+                || labels.contains("DSPJOB"))
+    })
+    .await?;
+    let returned_menu = if screen_labels(&after_help)?.contains("MAIN MENU") {
+        after_help
+    } else {
+        let mut back_token = after_help.version.clone().ok_or("no_input_version")?;
+        send_aid(session, &mut back_token, AidKey::F3).await?;
+        wait_for_screen_matching(&mut updates, Some(enhanced), |_, labels| {
+            labels.contains("MAIN MENU")
+        })
+        .await?
+    };
+    enhanced.returned_to_menu = true;
+
+    let cmd = find_command_field(&returned_menu)?;
+    let mut signoff_token = returned_menu.version.clone().ok_or("no_input_version")?;
+    fill(session, &mut signoff_token, &returned_menu, &cmd, "SIGNOFF").await?;
+    enter(session, &mut signoff_token).await?;
+    evidence.signoff_submitted = true;
+    match time::timeout(STEP_TIMEOUT, wait_for_signon(&mut updates))
+        .await
+        .map_err(|_| "enhanced_step_timeout")?
+    {
+        Ok(_) => {
+            evidence.signon_form = true;
+            evidence.signoff_confirmed = true;
+        }
+        Err("peer_terminated") => evidence.signoff_confirmed = true,
+        Err(error) => return Err(error),
+    }
+    Ok(())
+}
+
+async fn wait_for_printer_ready(
+    printer: &PrinterSession,
+) -> Result<Vec<u16>, &'static str> {
+    let mut updates = printer.subscribe();
+    let step = async {
+        let mut state = updates.latest();
+        loop {
+            match state {
+                PrinterState::Ready(startup) => {
+                    return match startup.as_ref() {
+                        PrinterStartup::Ready { device, .. } => Ok(device.clone()),
+                        PrinterStartup::AwaitingDeviceRequest => Err("printer_startup_rejected"),
+                    };
+                }
+                PrinterState::Closed(PrinterEnd::Failure(err)) => {
+                    return Err(classify_printer_error(&err));
+                }
+                PrinterState::Closed(_) => return Err("printer_closed"),
+                _ => {}
+            }
+            state = updates.changed().await.ok_or("printer_closed")?;
+        }
+    };
+    time::timeout(STEP_TIMEOUT, step)
+        .await
+        .map_err(|_| "printer_timeout")?
+}
+
+async fn run_printer(
+    options: Admitted,
+    evidence: &mut Evidence,
+    printer_ev: &mut PrinterEvidence,
+) -> Result<(), &'static str> {
+    let policy = PrinterOutputPolicy::Confirm {
+        timeout: STEP_TIMEOUT,
+        max_held_events: NonZeroUsize::new(16).expect("non-zero"),
+        max_held_bytes: NonZeroUsize::new(65536).expect("non-zero"),
+    };
+    let mut printer = match PrinterSession::connect(
+        &options.transport,
+        PrinterOptions::new(37),
+        SessionTiming::default(),
+        policy,
+    )
+    .await
+    {
+        Ok(session) => session,
+        Err(err) => return Err(classify_printer_error(&err)),
+    };
+
+    let ready_res = wait_for_printer_ready(&printer).await;
+    let device = match ready_res {
+        Ok(device) => {
+            printer_ev.printer_ready = true;
+            if device.is_empty() {
+                printer.close().await;
+                printer_ev.printer_closed = matches!(printer.state(), PrinterState::Closed(_));
+                return Err("printer_device_missing");
+            }
+            printer_ev.device_assigned = true;
+            device
+        }
+        Err(err) => {
+            printer.close().await;
+            printer_ev.printer_closed = matches!(printer.state(), PrinterState::Closed(_));
+            return Err(err);
+        }
+    };
+
+    let mut display_opts = DisplayOptions::new(DisplayConfig {
+        ccsid: 37,
+        alternate: ScreenSize::Size24x80,
+    });
+    display_opts.profile = DisplayProfile::Enhanced;
+    display_opts.associated_printer = Some(device);
+    display_opts.authentication = options.authentication;
+    let mut display = match DisplaySession::connect(
+        &options.transport,
+        display_opts,
+        SessionTiming::default(),
+    )
+    .await
+    {
+        Ok(session) => session,
+        Err(err) => {
+            printer.close().await;
+            printer_ev.printer_closed = matches!(printer.state(), PrinterState::Closed(_));
+            return Err(classify(err));
+        }
+    };
+    evidence.connected = true;
+    printer_ev.associated_display_connected = true;
+
+    let outcome = time::timeout(PROBE_TIMEOUT, async {
+        let mut updates = display.subscribe();
+        let menu = wait_for_menu(&display, &mut updates).await?;
+        if !options.proof_prepared.load(Ordering::Relaxed) {
+            return Err("authentication_provider");
+        }
+        evidence.authenticated_menu = true;
+
+        let cmd = find_command_field(&menu)?;
+        let mut token = menu.version.clone().ok_or("no_input_version")?;
+        fill(&display, &mut token, &menu, &cmd, "DSPJOB OUTPUT(*PRINT)").await?;
+        enter(&display, &mut token).await?;
+        printer_ev.print_command_submitted = true;
+
+        let job_outcome: Result<(), &'static str> = match time::timeout(STEP_TIMEOUT, printer.next_job()).await {
+            Ok(Some(job)) => {
+                printer_ev.job_received = true;
+                let has_content = match &job.decoded.content {
+                    PrinterContent::Scs { pages, .. } => !pages.is_empty(),
+                    PrinterContent::HostTransformed { bytes, .. } => !bytes.is_empty(),
+                };
+                printer_ev.scs_pages_nonzero = has_content;
+                match job.reply {
+                    PrinterJobReply::Awaiting(reply_token) => {
+                        let decision = if has_content {
+                            PrinterDecision::Written
+                        } else {
+                            PrinterDecision::Cancel
+                        };
+                        match printer.submit_decision(reply_token, decision) {
+                            Ok(waiter) => match time::timeout(STEP_TIMEOUT, waiter.wait()).await {
+                                Ok(PrinterDecisionOutcome::Accepted {
+                                    delivery: PrinterReplyDelivery::Flushed,
+                                    ..
+                                }) => {
+                                    printer_ev.reply_flushed = true;
+                                    if has_content {
+                                        Ok(())
+                                    } else {
+                                        Err("printer_reply_failed")
+                                    }
+                                }
+                                _ => Err("printer_reply_failed"),
+                            },
+                            Err(_) => Err("printer_reply_failed"),
+                        }
+                    }
+                    PrinterJobReply::Flushed => {
+                        printer_ev.reply_flushed = true;
+                        if has_content {
+                            Ok(())
+                        } else {
+                            Err("printer_reply_failed")
+                        }
+                    }
+                }
+            }
+            Ok(None) => Err("printer_closed"),
+            Err(_) => Err("printer_job_timeout"),
+        };
+
+        // Best-effort SIGNOFF on display regardless of printer job timeout.
+        if let Ok(after_cmd) = wait_for_screen_matching(&mut updates, None, |_, labels| {
+            labels.contains("MAIN MENU")
+        })
+        .await
+            && let Ok(signoff_cmd) = find_command_field(&after_cmd)
+            && let Some(mut stoken) = after_cmd.version.clone()
+            && fill(&display, &mut stoken, &after_cmd, &signoff_cmd, "SIGNOFF")
+                .await
+                .is_ok()
+            && enter(&display, &mut stoken).await.is_ok()
+        {
+            evidence.signoff_submitted = true;
+            match time::timeout(STEP_TIMEOUT, wait_for_signon(&mut updates)).await {
+                Ok(Ok(_)) => {
+                    evidence.signon_form = true;
+                    evidence.signoff_confirmed = true;
+                }
+                Ok(Err("peer_terminated")) => evidence.signoff_confirmed = true,
+                _ => {}
+            }
+        }
+        job_outcome
+    })
+    .await;
+
+    display.close().await;
+    evidence.proof_prepared = options.proof_prepared.load(Ordering::Relaxed);
+    evidence.local_stopped = matches!(display.state(), SessionState::Closed(_));
+    printer.close().await;
+    printer_ev.printer_closed = matches!(printer.state(), PrinterState::Closed(_));
+    outcome.map_err(|_| "probe_timeout")?
+}
+
+async fn run(
+    options: Admitted,
+    evidence: &mut Evidence,
+    enhanced: &mut EnhancedEvidence,
+    printer_ev: &mut PrinterEvidence,
+) -> Result<(), &'static str> {
+    if options.scenario == Scenario::PrinterLive {
+        return run_printer(options, evidence, printer_ev).await;
+    }
     let mut display = DisplayOptions::new(DisplayConfig {
         ccsid: 37,
         alternate: ScreenSize::Size24x80,
     });
+    if options.scenario == Scenario::EnhancedLive {
+        display.profile = DisplayProfile::Enhanced;
+        enhanced.enhanced_profile = true;
+    }
     display.authentication = options.authentication;
     let mut session =
         DisplaySession::connect(&options.transport, display, SessionTiming::default())
             .await
             .map_err(classify)?;
     evidence.connected = true;
-    let result = time::timeout(
-        PROBE_TIMEOUT,
-        exercise(
-            &session,
-            options.scenario,
-            options.credentials,
-            &options.proof_prepared,
-            evidence,
-        ),
-    )
-    .await;
+    let result = if options.scenario == Scenario::EnhancedLive {
+        time::timeout(
+            PROBE_TIMEOUT,
+            exercise_enhanced(&session, &options.proof_prepared, evidence, enhanced),
+        )
+        .await
+    } else {
+        time::timeout(
+            PROBE_TIMEOUT,
+            exercise(
+                &session,
+                options.scenario,
+                options.credentials,
+                &options.proof_prepared,
+                evidence,
+            ),
+        )
+        .await
+    };
     session.close().await;
     evidence.proof_prepared = options.proof_prepared.load(Ordering::Relaxed);
     evidence.local_stopped = matches!(session.state(), SessionState::Closed(_));
@@ -531,11 +930,35 @@ async fn main() -> ExitCode {
     drop(bytes);
     let scenario = options.scenario;
     let mut evidence = Evidence::default();
-    let result = run(options, &mut evidence).await;
-    println!(
-        "{}",
-        serde_json::json!({ "version": 1, "scenario": scenario, "ok": result.is_ok(), "error": result.err(), "evidence": evidence })
-    );
+    let mut enhanced = EnhancedEvidence::default();
+    let mut printer_ev = PrinterEvidence::default();
+    let result = run(options, &mut evidence, &mut enhanced, &mut printer_ev).await;
+    let output = match scenario {
+        Scenario::EnhancedLive => serde_json::json!({
+            "version": 1,
+            "scenario": scenario,
+            "ok": result.is_ok(),
+            "error": result.err(),
+            "evidence": evidence,
+            "enhanced": enhanced
+        }),
+        Scenario::PrinterLive => serde_json::json!({
+            "version": 1,
+            "scenario": scenario,
+            "ok": result.is_ok(),
+            "error": result.err(),
+            "evidence": evidence,
+            "printer": printer_ev
+        }),
+        _ => serde_json::json!({
+            "version": 1,
+            "scenario": scenario,
+            "ok": result.is_ok(),
+            "error": result.err(),
+            "evidence": evidence
+        }),
+    };
+    println!("{output}");
     if result.is_ok() {
         ExitCode::SUCCESS
     } else {

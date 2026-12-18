@@ -13,10 +13,20 @@ from hostserver_verification import (
     ConfigurationError, Parser, native_binary, publish_main, run_repetitions,
 )
 
-SCENARIOS = ("anonymous", "manual_signon", "seeded_signon")
+SCENARIOS = ("anonymous", "manual_signon", "seeded_signon", "enhanced_live", "printer_live")
+SEEDED_SCENARIOS = ("seeded_signon", "enhanced_live", "printer_live")
 FIELDS = (
     "connected", "signon_form", "credentials_submitted", "authenticated_menu",
     "signoff_submitted", "signoff_confirmed", "local_stopped", "proof_prepared",
+)
+ENHANCED_FIELDS = (
+    "enhanced_profile", "prompt_opened", "help_opened",
+    "window_observed", "selection_observed", "scrollbar_observed", "returned_to_menu",
+)
+PRINTER_FIELDS = (
+    "printer_ready", "device_assigned", "associated_display_connected",
+    "print_command_submitted", "job_received", "scs_pages_nonzero",
+    "reply_flushed", "printer_closed",
 )
 ERRORS = {
     "transport", "unsupported_display", "invalid_order", "invalid_address", "display_limit",
@@ -24,6 +34,10 @@ ERRORS = {
     "startup_rejected", "peer_terminated", "wire", "closed", "screen_limit", "no_input_version",
     "admission", "input_refused", "field_shape", "field_position", "unexpected_auto_enter",
     "aid_not_confirmed_locally", "signon_rejected", "command_field", "probe_timeout",
+    "enhanced_step_timeout", "enhanced_navigation",
+    "printer_startup_rejected", "printer_device_in_use", "printer_device_missing",
+    "printer_transport", "printer_timeout", "printer_job_timeout", "printer_reply_failed",
+    "printer_closed",
 }
 
 
@@ -45,7 +59,7 @@ def request(options, environment):
         or not 1 <= options.port <= 65535
         or options.repeat not in (1, 2)
         or not 1000 <= options.deadline_ms <= 120_000
-        or (options.scenario == "seeded_signon") != (options.password_level is not None)
+        or (options.scenario in SEEDED_SCENARIOS) != (options.password_level is not None)
     ):
         raise ConfigurationError("invalid_arguments")
     binary = native_binary(options.binary)
@@ -63,7 +77,7 @@ def request(options, environment):
             raise ConfigurationError("invalid_configuration")
         document.update(user=user, password=password)
         sensitive.extend((user, password))
-    if options.scenario == "seeded_signon":
+    if options.scenario in SEEDED_SCENARIOS:
         document["password_level"] = options.password_level
     payload = bytearray(json.dumps(document, ensure_ascii=True, separators=(",", ":")), "ascii")
     return binary, payload, sensitive
@@ -71,7 +85,12 @@ def request(options, environment):
 
 def decode(raw, scenario):
     result = contract.decode_document(raw)
-    contract.keys(result, ("version", "scenario", "ok", "error", "evidence"))
+    expected_keys = ("version", "scenario", "ok", "error", "evidence")
+    if scenario == "enhanced_live":
+        expected_keys += ("enhanced",)
+    elif scenario == "printer_live":
+        expected_keys += ("printer",)
+    contract.keys(result, expected_keys)
     contract.integer(result["version"], 1, 1)
     contract.require(result["scenario"] == scenario)
     contract.boolean(result["ok"])
@@ -101,6 +120,34 @@ def decode(raw, scenario):
     else:
         contract.require(not evidence["credentials_submitted"])
         contract.require(not evidence["authenticated_menu"] or evidence["proof_prepared"])
+    if scenario == "enhanced_live":
+        enhanced = result["enhanced"]
+        contract.keys(enhanced, ENHANCED_FIELDS)
+        for name in ENHANCED_FIELDS:
+            contract.boolean(enhanced[name])
+        contract.require(not enhanced["prompt_opened"] or evidence["authenticated_menu"])
+        contract.require(not enhanced["help_opened"] or enhanced["prompt_opened"])
+        contract.require(not enhanced["returned_to_menu"] or enhanced["help_opened"])
+        if result["ok"]:
+            contract.require(
+                enhanced["enhanced_profile"]
+                and enhanced["prompt_opened"]
+                and enhanced["help_opened"]
+                and enhanced["returned_to_menu"]
+            )
+    elif scenario == "printer_live":
+        printer = result["printer"]
+        contract.keys(printer, PRINTER_FIELDS)
+        for name in PRINTER_FIELDS:
+            contract.boolean(printer[name])
+        contract.require(not printer["device_assigned"] or printer["printer_ready"])
+        contract.require(not printer["associated_display_connected"] or printer["device_assigned"])
+        contract.require(not printer["print_command_submitted"] or evidence["authenticated_menu"])
+        contract.require(not printer["job_received"] or printer["print_command_submitted"])
+        contract.require(not printer["scs_pages_nonzero"] or printer["job_received"])
+        contract.require(not printer["reply_flushed"] or printer["job_received"])
+        if result["ok"]:
+            contract.require(all(printer[name] for name in PRINTER_FIELDS))
     if scenario != "anonymous" and result["ok"]:
         contract.require(all(chain))
     contract.require(not result["ok"] or evidence["local_stopped"])
