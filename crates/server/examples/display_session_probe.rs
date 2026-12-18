@@ -880,7 +880,11 @@ async fn run_printer(
                 _ => {}
             }
         }
-        job_outcome
+        job_outcome?;
+        if !evidence.signoff_confirmed {
+            return Err("enhanced_step_timeout");
+        }
+        Ok(())
     })
     .await;
 

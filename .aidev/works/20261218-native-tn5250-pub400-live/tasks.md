@@ -18,7 +18,7 @@
   - 検証: 最小修正時は Linux `cargo build -p ts5250-server --example display_session_probe --offline --locked` および `python3 -I scripts/tests/test_tn5250_session_live.py` を再実行。環境プロバイダー経由で Linux `python3 -I scripts/tn5250-session-live.py --binary target/debug/examples/display_session_probe --scenario enhanced_live|printer_live --env-prefix PUB400 --password-level 3`、Windows `cargo.exe build -p ts5250-server --example display_session_probe --offline --locked` + `py -3 -I scripts/tn5250-session-live.py --binary <windows target>/display_session_probe.exe --scenario enhanced_live|printer_live --env-prefix PUB400 --password-level 3`、および Linux `aidev smoke`
   AC: AC1, AC2, AC3
 
-- [ ] T3: 実測結果と先行独立レビューに基づき `docs/reference/t10-codebase-comparison.md` および進捗台帳を更新し、整合検査を通過させる
+- [x] T3: 実測結果と先行独立レビューに基づき `docs/reference/t10-codebase-comparison.md` および進捗台帳を更新し、整合検査を通過させる
   - 対象: `docs/reference/t10-codebase-comparison.md`, `docs/migration/{progress.json,progress.md,snapshots/before-20261218-pub400-live.json}`
   - 壊れ得る操作: 進捗台帳の整合および既存経路の証拠
   - 検証: T1〜T2 完了時点で独立レビュー結果を `review.md` へ記録した後に `python3 scripts/migration-progress.py --write && python3 scripts/migration-progress.py --check && python3 -I scripts/tests/test_migration_progress.py` を実行

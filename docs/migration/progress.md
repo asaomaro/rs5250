@@ -1,6 +1,6 @@
 # rs5250の利用経路別受入進捗
 
-基準版 rs5250-acceptance-v1、集計日 2026-12-18、製品証拠の基準commit `d055e8c2a69ba0f3a5517ab7d7930ce8d9a92140`。
+基準版 rs5250-acceptance-v1、集計日 2026-12-18、製品証拠の基準commit `1876293a82183f259f74f95ca0ba056a936d0fb4`。
 
 **受入達成度 98.3％**（受入重み 413/30／14）。
 補助の完全受入率 85.7％（全経路受入済み 12／14分類）。
@@ -8,8 +8,8 @@
 固定された受入範囲の達成度を示す。工数、納期、タスク・work・テスト・commit件数は計算に使用しない。
 旧概算60％、旧親チェック8／14とは基準が異なり比較不能。初版の再算定による数字の差は開発増分へ加算しない。
 
-同一基準の前回差 1/5／14（+1.4ポイント）。
-新たな受入経路 T14.macos。
+同一基準の前回差 0／14（+0.0ポイント）。
+新たな受入経路 なし。
 受入の取り消し なし。
 
 前回の公表JSONを保存して比較する。初版の比較元は同じ初回スナップショットであり、差は0となる。
@@ -387,10 +387,10 @@ TN5250を表示・拡張・診断・プリンター・関連失敗・実機の6�
   - review — [.aidev/works/20261212-native-webview2-windows-batch/review.md](../../.aidev/works/20261212-native-webview2-windows-batch/review.md)
 - `T10.live-host-linux` [未検証] 専用実機の拡張画面とプリンターを操作する（linux x86_64、重み 1/12）
   - 受入条件 — 専用DSMの拡張画面・保存復帰と専用プリンターの帳票受信・返信・関連付けを実機で確認する。
-  - 判定 — 通常表示の実機ログインは合格。専用DSMと実機プリンター環境不在のため、../ts5250との6領域コードベース比較および合成試験照合を docs/reference/t10-codebase-comparison.md に記録（実機受入は未確認のまま保持）。
+  - 判定 — 2026-12-18 LinuxネイティブからPUB400実機へ接続し、DisplayProfile::Enhanced＋N5SF v3可逆圧縮によるDSPJOB+F4プロンプト→F1ヘルプ(SAVE SCREEN)→F12復帰(RESTORE SCREEN)→F3メニュー復帰→SIGNOFFの2/2 PASSを確認（docs/reference/t10-codebase-comparison.md）。一方、標準画面では専用DSM拡張窓/選択欄/スクロールバーは発行されず、IBM-3812-1仮想プリンターはPUB400側ポリシーによりStartupRejectedで拒否されたため、実機受入はremaining(unverified)のまま保持する。
 - `T10.live-host-windows` [未検証] 専用実機の拡張画面とプリンターを操作する（windows x86_64、重み 1/12）
   - 受入条件 — 専用DSMの拡張画面・保存復帰と専用プリンターの帳票受信・返信・関連付けを実機で確認する。
-  - 判定 — 通常表示の実機ログインは合格。専用DSMと実機プリンター環境不在のため、../ts5250との6領域コードベース比較および合成試験照合を docs/reference/t10-codebase-comparison.md に記録（実機受入は未確認のまま保持）。
+  - 判定 — 2026-12-18 Windowsネイティブ(display_session_probe.exe + py.exe -3 -I)からPUB400実機へ接続し、DisplayProfile::Enhanced＋N5SF v3可逆圧縮によるDSPJOB+F4プロンプト→F1ヘルプ(SAVE SCREEN)→F12復帰(RESTORE SCREEN)→F3メニュー復帰→SIGNOFFの2/2 PASSを確認（docs/reference/t10-codebase-comparison.md）。一方、標準画面では専用DSM拡張窓/選択欄/スクロールバーは発行されず、IBM-3812-1仮想プリンターはPUB400側ポリシーによりStartupRejectedで拒否されたため、実機受入はremaining(unverified)のまま保持する。
 
 ### T11 hostserverの各サービスを追加設計し、Rustで契約・認可・実機互換を検証する
 

@@ -5,9 +5,9 @@
     "reason": "利用経路の独立受入へ再算定。旧概算60％や親チェック8/14との実開発差を算出しない。"
   },
   "as_of": "2026-12-18",
-  "source_revision": "d055e8c2a69ba0f3a5517ab7d7930ce8d9a92140",
+  "source_revision": "1876293a82183f259f74f95ca0ba056a936d0fb4",
   "basis": "docs/migration/progress-basis-v1.json",
-  "previous": "docs/migration/snapshots/before-20261217-macos-ci.json",
+  "previous": "docs/migration/snapshots/before-20261218-pub400-live.json",
   "legacy": {
     "parent_complete": 8,
     "parent_count": 14,
@@ -1287,7 +1287,7 @@
           "weight": "1/12",
           "status": "remaining",
           "remaining_kind": "unverified",
-          "note": "通常表示の実機ログインは合格。専用DSMと実機プリンター環境不在のため、../ts5250との6領域コードベース比較および合成試験照合を docs/reference/t10-codebase-comparison.md に記録（実機受入は未確認のまま保持）。",
+          "note": "2026-12-18 LinuxネイティブからPUB400実機へ接続し、DisplayProfile::Enhanced＋N5SF v3可逆圧縮によるDSPJOB+F4プロンプト→F1ヘルプ(SAVE SCREEN)→F12復帰(RESTORE SCREEN)→F3メニュー復帰→SIGNOFFの2/2 PASSを確認（docs/reference/t10-codebase-comparison.md）。一方、標準画面では専用DSM拡張窓/選択欄/スクロールバーは発行されず、IBM-3812-1仮想プリンターはPUB400側ポリシーによりStartupRejectedで拒否されたため、実機受入はremaining(unverified)のまま保持する。",
           "evidence": {}
         },
         {
@@ -1299,7 +1299,7 @@
           "weight": "1/12",
           "status": "remaining",
           "remaining_kind": "unverified",
-          "note": "通常表示の実機ログインは合格。専用DSMと実機プリンター環境不在のため、../ts5250との6領域コードベース比較および合成試験照合を docs/reference/t10-codebase-comparison.md に記録（実機受入は未確認のまま保持）。",
+          "note": "2026-12-18 Windowsネイティブ(display_session_probe.exe + py.exe -3 -I)からPUB400実機へ接続し、DisplayProfile::Enhanced＋N5SF v3可逆圧縮によるDSPJOB+F4プロンプト→F1ヘルプ(SAVE SCREEN)→F12復帰(RESTORE SCREEN)→F3メニュー復帰→SIGNOFFの2/2 PASSを確認（docs/reference/t10-codebase-comparison.md）。一方、標準画面では専用DSM拡張窓/選択欄/スクロールバーは発行されず、IBM-3812-1仮想プリンターはPUB400側ポリシーによりStartupRejectedで拒否されたため、実機受入はremaining(unverified)のまま保持する。",
           "evidence": {}
         }
       ]
@@ -3260,5 +3260,5 @@
   ],
   "basis_sha256": "ae053aeb18dc95bee09b0373a73a484578e18510eb5d76df1d9c7f237fac6b07",
   "updated_at": "2026-12-18",
-  "previous_snapshot": "docs/migration/snapshots/before-20261217-macos-ci.json"
+  "previous_snapshot": "docs/migration/snapshots/before-20261218-pub400-live.json"
 }
