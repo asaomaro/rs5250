@@ -13,8 +13,8 @@ from hostserver_verification import (
     ConfigurationError, Parser, native_binary, publish_main, run_repetitions,
 )
 
-SCENARIOS = ("anonymous", "manual_signon", "seeded_signon", "enhanced_live", "printer_live")
-SEEDED_SCENARIOS = ("seeded_signon", "enhanced_live", "printer_live")
+SCENARIOS = ("anonymous", "manual_signon", "seeded_signon", "enhanced_live", "printer_live", "dsm_live")
+SEEDED_SCENARIOS = ("seeded_signon", "enhanced_live", "printer_live", "dsm_live")
 FIELDS = (
     "connected", "signon_form", "credentials_submitted", "authenticated_menu",
     "signoff_submitted", "signoff_confirmed", "local_stopped", "proof_prepared",
@@ -86,7 +86,7 @@ def request(options, environment):
 def decode(raw, scenario):
     result = contract.decode_document(raw)
     expected_keys = ("version", "scenario", "ok", "error", "evidence")
-    if scenario == "enhanced_live":
+    if scenario in ("enhanced_live", "dsm_live"):
         expected_keys += ("enhanced",)
     elif scenario == "printer_live":
         expected_keys += ("printer",)
@@ -120,7 +120,7 @@ def decode(raw, scenario):
     else:
         contract.require(not evidence["credentials_submitted"])
         contract.require(not evidence["authenticated_menu"] or evidence["proof_prepared"])
-    if scenario == "enhanced_live":
+    if scenario in ("enhanced_live", "dsm_live"):
         enhanced = result["enhanced"]
         contract.keys(enhanced, ENHANCED_FIELDS)
         for name in ENHANCED_FIELDS:

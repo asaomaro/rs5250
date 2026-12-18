@@ -1287,7 +1287,7 @@
           "weight": "1/12",
           "status": "remaining",
           "remaining_kind": "unverified",
-          "note": "2026-12-18 LinuxネイティブからPUB400実機へ接続し、DisplayProfile::Enhanced＋N5SF v3可逆圧縮によるDSPJOB+F4プロンプト→F1ヘルプ(SAVE SCREEN)→F12復帰(RESTORE SCREEN)→F3メニュー復帰→SIGNOFFの2/2 PASSを確認（docs/reference/t10-codebase-comparison.md）。一方、標準画面では専用DSM拡張窓/選択欄/スクロールバーは発行されず、IBM-3812-1仮想プリンターはPUB400側ポリシーによりStartupRejectedで拒否されたため、実機受入はremaining(unverified)のまま保持する。",
+          "note": "2026-12-18 LinuxネイティブからPUB400実機へ接続し、(1) enhanced_live（DisplayProfile::Enhanced＋N5SF v3可逆圧縮によるDSPJOB+F4→F1 SAVE SCREEN→F12 RESTORE SCREEN→SIGNOFF）2/2 PASS、(2) dsm_live（QTEMP一時CRTDSPF ENHDSP(*YES) RSTDSP(*YES)＋CRTBNDCLによる実機D9/51拡張窓・D9/50選択欄・保存復帰）2/2 PASSを確認（docs/reference/t10-codebase-comparison.md）。一方、IBM-3812-1仮想プリンターはPUB400からRFC 4777診断コード8925(Creation of device failed)で拒否されるため、実機プリンター帳票受信/返信/関連付けは未確認のままremaining(unverified)を保持する。",
           "evidence": {}
         },
         {
@@ -1299,7 +1299,7 @@
           "weight": "1/12",
           "status": "remaining",
           "remaining_kind": "unverified",
-          "note": "2026-12-18 Windowsネイティブ(display_session_probe.exe + py.exe -3 -I)からPUB400実機へ接続し、DisplayProfile::Enhanced＋N5SF v3可逆圧縮によるDSPJOB+F4プロンプト→F1ヘルプ(SAVE SCREEN)→F12復帰(RESTORE SCREEN)→F3メニュー復帰→SIGNOFFの2/2 PASSを確認（docs/reference/t10-codebase-comparison.md）。一方、標準画面では専用DSM拡張窓/選択欄/スクロールバーは発行されず、IBM-3812-1仮想プリンターはPUB400側ポリシーによりStartupRejectedで拒否されたため、実機受入はremaining(unverified)のまま保持する。",
+          "note": "2026-12-18 Windowsネイティブ(display_session_probe.exe + py.exe -3 -I)からPUB400実機へ接続し、(1) enhanced_live（DisplayProfile::Enhanced＋N5SF v3 SAVE/RESTORE SCREEN）2/2 PASS、(2) dsm_live（QTEMP一時CRTDSPF ENHDSP(*YES) RSTDSP(*YES)＋CRTBNDCLによる実機D9/51拡張窓・D9/50選択欄・保存復帰）2/2 PASSを確認（docs/reference/t10-codebase-comparison.md）。一方、IBM-3812-1仮想プリンターはPUB400からRFC 4777診断コード8925(Creation of device failed)で拒否されるため、実機プリンター帳票受信/返信/関連付けは未確認のままremaining(unverified)を保持する。",
           "evidence": {}
         }
       ]

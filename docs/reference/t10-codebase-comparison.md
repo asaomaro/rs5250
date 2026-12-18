@@ -29,7 +29,10 @@
   - 初回実測で `DSPJOB` + `F4` プロンプト後の `F1`（ヘルプ）送信時に PUB400 から `SAVE SCREEN (0x04 0x02)` を受信し、未圧縮 23,187 バイトの `N5SF` v2 応答直後に PUB400 が TCP 切断（EOF）することを検知。
   - `crates/tn5250/src/datastream/saved.rs` へ可逆 RLE 圧縮セル符号化（`N5SF` v3、v2 復号互換維持）を導入して応答サイズを約 16〜25 分の 1 へ縮小した結果、**Linux 2/2 PASS・Windows 2/2 PASS** で `DisplayProfile::Enhanced` 接続、`DSPJOB` + `F4` プロンプト、`F1` ヘルプ（`SAVE SCREEN`）、`F12` 復帰（`RESTORE SCREEN`）、`F3` メニュー復帰、`SIGNOFF` 終了まで完全往復することを確認。
   - なお標準の `DSPJOB` + `F4`/`F1` 画面では PUB400 から `D9/51` 拡張窓・`D9/50` 選択欄・`D9/53` スクロールバーは送信されなかった（`window_observed`/`selection_observed`/`scrollbar_observed`: `false`）。
+- **専用 DSM 拡張窓（`D9/51`）・選択欄（`D9/50`）・保存復帰の PUB400 実機検証（`dsm_live`）**:
+  - 対話ジョブ終了時に自動消滅する `QTEMP` のみを用いて、同一ジョブ内 `RUNSQL` + `CRTDSPF ENHDSP(*YES) RSTDSP(*YES)`（`WINDOW(4 10 10 48)`・`WDWTITLE`・`SNGCHCFLD` + `CHOICE`）および `CRTBNDCL` をコンパイル・実行（`CALL QTEMP/C`）し、`F3` 復帰・`SIGNOFF` まで実測。
+  - **Linux 2/2 PASS・Windows 2/2 PASS**（`window_observed: true`, `selection_observed: true`, `returned_to_menu: true`, `signoff_confirmed: true`, `local_stopped: true`）で、実 IBM i ホストから発行された `D9/51` 拡張窓＋`D9/50` 選択欄および `RSTDSP(*YES)` 保存復帰のライブ往復を確認。永続オブジェクトは一切残さない。
 - **5250 プリンター・関連付け（`printer_live`）**:
-  - `SeededProvider` 認証付きで `IBM-3812-1` 仮想プリンター接続を試行したが、Linux・Windows 双方で PUB400 側が `StartupRejected`（`printer_startup_rejected`）を返し接続を拒否することを確認。
+  - `SeededProvider` 認証付き・標準 RFC 4777 / ACS 変数（`IBM-3812-1`）で接続を試行したが、Linux・Windows 双方で PUB400 から **RFC 4777 診断コード `8925`（`Creation of device failed`）** が返却され仮想プリンター装置の作成がホスト側ポリシーにより拒否されることを確認。
 - **台帳判定**:
-  - 上記のホスト側制約により専用 DSM 拡張窓/選択欄/スクロールバーおよび実機プリンター帳票受信・返信・関連付けは PUB400 では完結できないため、`T10.live-host-linux` / `T10.live-host-windows` は過大主張せず `remaining`（`unverified`）のまま保持する。
+  - DSM 拡張窓（`D9/51`）・選択欄（`D9/50`）・`SAVE/RESTORE SCREEN`（`N5SF` v3）は PUB400 実機で Linux・Windows 両 OS とも 2/2 確認済みとなった一方、仮想プリンター装置の作成が PUB400 側で `8925` 拒否されるため実機プリンター帳票受信・返信・`IBMASSOCPRT` 関連付けは未確認のまま残る。したがって `T10.live-host-linux` / `T10.live-host-windows` は過大主張せず `remaining`（`unverified`）のまま保持する。
