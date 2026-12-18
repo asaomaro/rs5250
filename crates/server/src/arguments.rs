@@ -67,7 +67,7 @@ pub fn parse(
     }
     Ok(ParsedArguments {
         options: ServerOptions {
-            web_root: web_root.ok_or("--web-rootを指定してください")?,
+            web_root: web_root.unwrap_or_default(),
             port: port.unwrap_or(0),
             state_dir,
         },

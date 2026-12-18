@@ -109,10 +109,14 @@ impl RunningServer {
         if authentication == Authentication::Authenticated && options.state_dir.is_none() {
             return Err(ServerError::AccountStateRequired);
         }
-        if let Some(root) = options.state_dir.as_deref() {
-            reject_state_inside_assets(root, &options.web_root)?;
-        }
-        let snapshot = Snapshot::load(&options.web_root, cancelled)?;
+        let snapshot = if options.web_root.as_os_str().is_empty() {
+            Snapshot::embedded(cancelled)?
+        } else {
+            if let Some(root) = options.state_dir.as_deref() {
+                reject_state_inside_assets(root, &options.web_root)?;
+            }
+            Snapshot::load(&options.web_root, cancelled)?
+        };
         check_cancelled(cancelled)?;
         let host_trust = host_ca_der.map(open_host_trust).transpose()?;
         let store = options

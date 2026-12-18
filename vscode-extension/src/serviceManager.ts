@@ -207,8 +207,9 @@ export class ServiceManager {
   private spawnNativeServer(): Promise<{ port: number; pid: number }> {
     return new Promise((resolve, reject) => {
       const args = [
-        "--web-root",
-        this.options.webRootPath,
+        ...(this.options.webRootPath && existsSync(this.options.webRootPath)
+          ? ["--web-root", this.options.webRootPath]
+          : []),
         "--port",
         "0",
         "--state-dir",
