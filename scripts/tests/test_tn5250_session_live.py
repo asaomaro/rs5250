@@ -96,6 +96,10 @@ class NativeDisplayHarnessTests(unittest.TestCase):
         }
         decoded = live.decode(result(doc)["stdout"], "enhanced_live")
         self.assertTrue(decoded["ok"])
+        doc["scenario"] = "dsm_live"
+        doc["enhanced"]["selection_observed"] = True
+        self.assertTrue(live.decode(result(doc)["stdout"], "dsm_live")["ok"])
+        doc["scenario"] = "enhanced_live"
         doc["enhanced"]["prompt_opened"] = False
         with self.assertRaises(InvalidReceipt):
             live.decode(result(doc)["stdout"], "enhanced_live")

@@ -57,6 +57,7 @@ enum Scenario {
     SeededSignon,
     EnhancedLive,
     PrinterLive,
+    DsmLive,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -124,7 +125,8 @@ fn admit(mut request: Request) -> Option<Admitted> {
             Scenario::ManualSignon
             | Scenario::SeededSignon
             | Scenario::EnhancedLive
-            | Scenario::PrinterLive,
+            | Scenario::PrinterLive
+            | Scenario::DsmLive,
             Some(user),
             Some(password),
         ) if (1..=10).contains(&user.len())
@@ -165,7 +167,7 @@ fn admit(mut request: Request) -> Option<Admitted> {
         ))
     };
     let (authentication, printer_authentication) = match (request.scenario, request.password_level) {
-        (Scenario::SeededSignon | Scenario::EnhancedLive, Some(level)) => {
+        (Scenario::SeededSignon | Scenario::EnhancedLive | Scenario::DsmLive, Some(level)) => {
             let supplied = credentials.take()?;
             (Some(build_auth(&supplied, level, proof_prepared.clone())?), None)
         }
@@ -896,6 +898,146 @@ async fn run_printer(
     outcome.map_err(|_| "probe_timeout")?
 }
 
+async fn run_cmd(
+    session: &DisplaySession,
+    updates: &mut SessionUpdates,
+    view: &DisplayUpdate,
+    cmd_text: &str,
+    enhanced: &mut EnhancedEvidence,
+) -> Result<Arc<DisplayUpdate>, &'static str> {
+    let cmd = find_command_field(view)?;
+    let mut token = view.version.clone().ok_or("no_input_version")?;
+    fill(session, &mut token, view, &cmd, cmd_text).await?;
+    enter(session, &mut token).await?;
+    wait_for_screen_matching(updates, Some(&token), Some(enhanced), |v, _| {
+        find_command_field(v)
+            .ok()
+            .is_some_and(|f| blank_field(v, &f).unwrap_or(false))
+    })
+    .await
+}
+
+async fn exercise_dsm(
+    session: &DisplaySession,
+    proof_prepared: &AtomicBool,
+    evidence: &mut Evidence,
+    enhanced: &mut EnhancedEvidence,
+) -> Result<(), &'static str> {
+    let mut updates = session.subscribe();
+    let menu = wait_for_menu(session, &mut updates).await?;
+    if !proof_prepared.load(Ordering::Relaxed) {
+        return Err("authentication_provider");
+    }
+    evidence.authenticated_menu = true;
+    observe_enhanced(&menu, enhanced);
+
+    // Enter QCMD for a 300-char command line; all temporary objects live only in QTEMP and vanish on SIGNOFF.
+    let mut cur = run_cmd(session, &mut updates, &menu, "CALL QCMD", enhanced).await?;
+    for setup in [
+        "CRTSRCPF FILE(QTEMP/SD) RCDLEN(92)",
+        "ADDPFM FILE(QTEMP/SD) MBR(D) SRCTYPE(DSPF)",
+        "CRTSRCPF FILE(QTEMP/SC) RCDLEN(92)",
+        "ADDPFM FILE(QTEMP/SC) MBR(C) SRCTYPE(CLLE)",
+    ] {
+        cur = run_cmd(session, &mut updates, &cur, setup, enhanced).await?;
+    }
+
+    // 8-line DDS emitting real IBM i D9/51 (WINDOW + WDWTITLE), D9/50 (SNGCHCFLD), and RSTDSP(*YES) Save/Restore.
+    let dds_lines = [
+        "     A                                      DSPSIZ(24 80 *DS3)",
+        "     A                                      CA03(03)",
+        "     A          R WIN1",
+        "     A                                      WINDOW(4 10 10 48)",
+        "     A                                      WDWTITLE((*TEXT ''''DSM LIVE''''))",
+        "     A            OPT            2Y 0B  3  4SNGCHCFLD",
+        "     A                                      CHOICE(1 ''''Choice One'''')",
+        "     A                                      CHOICE(2 ''''Choice Two'''')",
+    ];
+    for (idx, line) in dds_lines.iter().enumerate() {
+        let seq = idx + 1;
+        let sql = format!(
+            "RUNSQL SQL('INSERT INTO QTEMP/SD (SRCSEQ, SRCDAT, SRCDTA) VALUES({seq}, 0, ''{line}'')') COMMIT(*NONE)"
+        );
+        cur = run_cmd(session, &mut updates, &cur, &sql, enhanced).await?;
+    }
+
+    let cl_lines = [
+        "PGM",
+        "DCLF FILE(QTEMP/D)",
+        "SNDRCVF RCDFMT(WIN1)",
+        "ENDPGM",
+    ];
+    for (idx, line) in cl_lines.iter().enumerate() {
+        let seq = idx + 1;
+        let sql = format!(
+            "RUNSQL SQL('INSERT INTO QTEMP/SC (SRCSEQ, SRCDAT, SRCDTA) VALUES({seq}, 0, ''{line}'')') COMMIT(*NONE)"
+        );
+        cur = run_cmd(session, &mut updates, &cur, &sql, enhanced).await?;
+    }
+
+    cur = run_cmd(
+        session,
+        &mut updates,
+        &cur,
+        "CRTDSPF FILE(QTEMP/D) SRCFILE(QTEMP/SD) SRCMBR(D) ENHDSP(*YES) RSTDSP(*YES)",
+        enhanced,
+    )
+    .await?;
+    cur = run_cmd(
+        session,
+        &mut updates,
+        &cur,
+        "CRTBNDCL PGM(QTEMP/C) SRCFILE(QTEMP/SC) SRCMBR(C)",
+        enhanced,
+    )
+    .await?;
+    enhanced.prompt_opened = true;
+
+    // Invoke QTEMP/C: host sends D9/51 Window + D9/50 Selection Field (and Save/Restore on F3).
+    let cmd = find_command_field(&cur)?;
+    let mut token = cur.version.clone().ok_or("no_input_version")?;
+    fill(session, &mut token, &cur, &cmd, "CALL QTEMP/C").await?;
+    enter(session, &mut token).await?;
+
+    let win_screen = wait_for_screen_matching(
+        &mut updates,
+        Some(&token),
+        Some(enhanced),
+        |view, _| !view.screen.windows().is_empty() && !view.screen.selections().is_empty(),
+    )
+    .await?;
+    enhanced.help_opened = true;
+
+    let mut win_token = win_screen.version.clone().ok_or("no_input_version")?;
+    send_aid(session, &mut win_token, AidKey::F3).await?;
+    let back = wait_for_screen_matching(
+        &mut updates,
+        Some(&win_token),
+        Some(enhanced),
+        |v, _| find_command_field(v).is_ok(),
+    )
+    .await?;
+    enhanced.returned_to_menu = true;
+
+    let signoff_cmd = find_command_field(&back)?;
+    let mut stoken = back.version.clone().ok_or("no_input_version")?;
+    fill(session, &mut stoken, &back, &signoff_cmd, "SIGNOFF").await?;
+    enter(session, &mut stoken).await?;
+    evidence.signoff_submitted = true;
+    match time::timeout(STEP_TIMEOUT, wait_for_signon(&mut updates))
+        .await
+        .map_err(|_| "enhanced_step_timeout")?
+    {
+        Ok(_) => {
+            evidence.signon_form = true;
+            evidence.signoff_confirmed = true;
+        }
+        Err("peer_terminated") => evidence.signoff_confirmed = true,
+        Err(error) => return Err(error),
+    }
+    Ok(())
+}
+
 async fn run(
     options: Admitted,
     evidence: &mut Evidence,
@@ -909,7 +1051,7 @@ async fn run(
         ccsid: 37,
         alternate: ScreenSize::Size24x80,
     });
-    if options.scenario == Scenario::EnhancedLive {
+    if matches!(options.scenario, Scenario::EnhancedLive | Scenario::DsmLive) {
         display.profile = DisplayProfile::Enhanced;
         enhanced.enhanced_profile = true;
     }
@@ -919,24 +1061,34 @@ async fn run(
             .await
             .map_err(classify)?;
     evidence.connected = true;
-    let result = if options.scenario == Scenario::EnhancedLive {
-        time::timeout(
-            PROBE_TIMEOUT,
-            exercise_enhanced(&session, &options.proof_prepared, evidence, enhanced),
-        )
-        .await
-    } else {
-        time::timeout(
-            PROBE_TIMEOUT,
-            exercise(
-                &session,
-                options.scenario,
-                options.credentials,
-                &options.proof_prepared,
-                evidence,
-            ),
-        )
-        .await
+    let result = match options.scenario {
+        Scenario::EnhancedLive => {
+            time::timeout(
+                PROBE_TIMEOUT,
+                exercise_enhanced(&session, &options.proof_prepared, evidence, enhanced),
+            )
+            .await
+        }
+        Scenario::DsmLive => {
+            time::timeout(
+                PROBE_TIMEOUT,
+                exercise_dsm(&session, &options.proof_prepared, evidence, enhanced),
+            )
+            .await
+        }
+        _ => {
+            time::timeout(
+                PROBE_TIMEOUT,
+                exercise(
+                    &session,
+                    options.scenario,
+                    options.credentials,
+                    &options.proof_prepared,
+                    evidence,
+                ),
+            )
+            .await
+        }
     };
     session.close().await;
     evidence.proof_prepared = options.proof_prepared.load(Ordering::Relaxed);
@@ -979,7 +1131,7 @@ async fn main() -> ExitCode {
     let mut printer_ev = PrinterEvidence::default();
     let result = run(options, &mut evidence, &mut enhanced, &mut printer_ev).await;
     let output = match scenario {
-        Scenario::EnhancedLive => serde_json::json!({
+        Scenario::EnhancedLive | Scenario::DsmLive => serde_json::json!({
             "version": 1,
             "scenario": scenario,
             "ok": result.is_ok(),
