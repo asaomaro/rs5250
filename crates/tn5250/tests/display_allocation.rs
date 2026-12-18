@@ -102,7 +102,7 @@ fn malformed_saved_payload_is_fully_preflighted_before_decoded_arrays() {
         })
         .unwrap();
     let mut body = parse_record(bytes).unwrap().data.to_vec();
-    let final_tag = 2 + 48 + 1919 * 12 + 7;
+    let final_tag = body.len() - 5;
     body[final_tag] = 255;
     let record = build_record(5, &body, RecordOptions::default()).unwrap();
     let (result, count) = counted(|| s.apply_record(&record));

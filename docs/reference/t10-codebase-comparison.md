@@ -20,5 +20,16 @@
 - 5250 プリンター・表示関連付け: `crates/tn5250/tests/{printer_core,printer_job,printer_connection,printer_session}.rs`、`printer_session_probe --self-check`、`crates/server/tests/server.rs`（関連付け待機・共有解放・タイムアウトフォールバック）、`auto_pdf.rs`, `auto_print.rs`, `auto_print_windows.rs`。
 
 ## 未確認範囲（実機環境不在による制約）
-- 専用 IBM i ホスト上の DSM 実プログラムが発行する拡張画面・部分保存復帰のライブ往復。
-- 専用 5250 プリンター装置での実機帳票受信・返信・表示関連付け。
+- 専用 IBM i ホスト上の DSM 実プログラムが発行する拡張窓（`D9/51`）・選択欄（`D9/50`）・スクロールバー（`D9/53`）・部分保存復帰のライブ往復。
+- 仮想 5250 プリンター装置（`IBM-3812-1`）の起動を許可する実 IBM i ホストでの帳票受信・返信・`IBMASSOCPRT` 関連付け。
+
+## PUB400 実機検証結果（2026-12-18・Linux / Windows 両 OS）
+- 2026-12-18 の利用者指示に基づき、PUB400 実機へ Linux ネイティブおよび Windows ネイティブ（`display_session_probe.exe` + Windows ネイティブ Python）から接続して `enhanced_live` / `printer_live` を実測した（`.aidev/works/20261218-native-tn5250-pub400-live/task-results.md`）。
+- **拡張 5250 表示と実機 `SAVE SCREEN` / `RESTORE SCREEN` 往復（`enhanced_live`）**:
+  - 初回実測で `DSPJOB` + `F4` プロンプト後の `F1`（ヘルプ）送信時に PUB400 から `SAVE SCREEN (0x04 0x02)` を受信し、未圧縮 23,187 バイトの `N5SF` v2 応答直後に PUB400 が TCP 切断（EOF）することを検知。
+  - `crates/tn5250/src/datastream/saved.rs` へ可逆 RLE 圧縮セル符号化（`N5SF` v3、v2 復号互換維持）を導入して応答サイズを約 16〜25 分の 1 へ縮小した結果、**Linux 2/2 PASS・Windows 2/2 PASS** で `DisplayProfile::Enhanced` 接続、`DSPJOB` + `F4` プロンプト、`F1` ヘルプ（`SAVE SCREEN`）、`F12` 復帰（`RESTORE SCREEN`）、`F3` メニュー復帰、`SIGNOFF` 終了まで完全往復することを確認。
+  - なお標準の `DSPJOB` + `F4`/`F1` 画面では PUB400 から `D9/51` 拡張窓・`D9/50` 選択欄・`D9/53` スクロールバーは送信されなかった（`window_observed`/`selection_observed`/`scrollbar_observed`: `false`）。
+- **5250 プリンター・関連付け（`printer_live`）**:
+  - `SeededProvider` 認証付きで `IBM-3812-1` 仮想プリンター接続を試行したが、Linux・Windows 双方で PUB400 側が `StartupRejected`（`printer_startup_rejected`）を返し接続を拒否することを確認。
+- **台帳判定**:
+  - 上記のホスト側制約により専用 DSM 拡張窓/選択欄/スクロールバーおよび実機プリンター帳票受信・返信・関連付けは PUB400 では完結できないため、`T10.live-host-linux` / `T10.live-host-windows` は過大主張せず `remaining`（`unverified`）のまま保持する。

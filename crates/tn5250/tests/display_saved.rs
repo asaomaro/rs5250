@@ -184,7 +184,7 @@ fn malformed_native_payload_and_saved_bound_leave_state_unchanged() {
     );
     assert_eq!(text(&s), before);
     let mut bounded = state(DisplayLimits {
-        max_saved_bytes: 48 + 1920 * 12 - 1,
+        max_saved_bytes: 48 + 15 - 1,
         ..DisplayLimits::default()
     });
     assert!(matches!(

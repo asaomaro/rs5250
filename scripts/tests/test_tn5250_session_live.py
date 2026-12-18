@@ -84,6 +84,43 @@ class NativeDisplayHarnessTests(unittest.TestCase):
         self.assertFalse(report["ok"])
         self.assertEqual(failures, [True])
 
+    def test_enhanced_live_receipt_validates_causal_chain(self):
+        with self.assertRaises(live.ConfigurationError):
+            live.request(options("enhanced_live"), ENVIRONMENT)
+        doc = receipt("seeded_signon", True)
+        doc["scenario"] = "enhanced_live"
+        doc["enhanced"] = {
+            "enhanced_profile": True, "prompt_opened": True, "help_opened": True,
+            "window_observed": True, "selection_observed": False, "scrollbar_observed": False,
+            "returned_to_menu": True,
+        }
+        decoded = live.decode(result(doc)["stdout"], "enhanced_live")
+        self.assertTrue(decoded["ok"])
+        doc["enhanced"]["prompt_opened"] = False
+        with self.assertRaises(InvalidReceipt):
+            live.decode(result(doc)["stdout"], "enhanced_live")
+
+    def test_printer_live_receipt_handles_success_and_host_rejection(self):
+        with self.assertRaises(live.ConfigurationError):
+            live.request(options("printer_live"), ENVIRONMENT)
+        ok_doc = receipt("seeded_signon", True)
+        ok_doc["scenario"] = "printer_live"
+        ok_doc["printer"] = dict.fromkeys(live.PRINTER_FIELDS, True)
+        self.assertTrue(live.decode(result(ok_doc)["stdout"], "printer_live")["ok"])
+
+        rej_doc = {
+            "version": 1, "scenario": "printer_live", "ok": False,
+            "error": "printer_startup_rejected",
+            "evidence": dict.fromkeys(live.FIELDS, False),
+            "printer": {**dict.fromkeys(live.PRINTER_FIELDS, False), "printer_closed": True},
+        }
+        self.assertFalse(live.decode(result(rej_doc)["stdout"], "printer_live")["ok"])
+
+        bad_doc = dict(ok_doc)
+        bad_doc["printer"] = {**dict.fromkeys(live.PRINTER_FIELDS, True), "device_assigned": False}
+        with self.assertRaises(InvalidReceipt):
+            live.decode(result(bad_doc)["stdout"], "printer_live")
+
 
 if __name__ == "__main__":
     unittest.main()
