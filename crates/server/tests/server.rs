@@ -1718,9 +1718,26 @@ fn native_server_refuses_invalid_state_key_without_logging_its_input() {
 }
 
 #[test]
+fn embedded_vue_assets_are_served_without_web_root() {
+    let mut server = RunningServer::start(&ServerOptions {
+        web_root: std::path::PathBuf::new(),
+        port: 0,
+        state_dir: None,
+    })
+    .unwrap();
+    let health = request(&server, "GET", "/healthz");
+    assert_eq!(health.status, 200);
+    let root = request(&server, "GET", "/");
+    assert_eq!(root.status, 200);
+    let html = String::from_utf8(root.body).unwrap();
+    assert!(html.trim_start().to_ascii_lowercase().starts_with("<!doctype html>"));
+    assert!(html.contains("/assets/"));
+    server.shutdown();
+}
+
+#[test]
 fn common_parser_rejects_unknown_duplicate_missing_and_invalid_options() {
     for input in [
-        vec![],
         vec!["--web-root"],
         vec!["--web-root", "--port", "1"],
         vec!["--web-root", "x", "--node", "node"],
@@ -1760,6 +1777,13 @@ fn common_parser_rejects_unknown_duplicate_missing_and_invalid_options() {
     );
     assert_eq!(parsed.options.web_root, Path::new("x"));
     assert!(parsed.switches.contains("--smoke-test"));
+    assert_eq!(
+        arguments::parse(Vec::<OsString>::new(), &[])
+            .unwrap()
+            .options
+            .web_root,
+        Path::new("")
+    );
     assert_eq!(
         arguments::parse(["--web-root", "x"].map(OsString::from), &[])
             .unwrap()

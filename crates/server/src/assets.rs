@@ -19,6 +19,8 @@ const ROOT_FILES: &[&str] = &[
     "apple-touch-icon.png",
 ];
 
+include!(concat!(env!("OUT_DIR"), "/embedded_assets.rs"));
+
 #[derive(Clone)]
 pub(crate) struct Asset {
     pub bytes: Bytes,
@@ -84,6 +86,46 @@ impl Snapshot {
         }
         check_cancelled(cancelled)?;
         Ok(Self(Arc::new(builder.files)))
+    }
+
+    /// コンパイル時に内蔵したビルド済みVue静的資産（ui/dist）から不変snapshotを構築する。
+    pub fn embedded(cancelled: &AtomicBool) -> Result<Self, ServerError> {
+        check_cancelled(cancelled)?;
+        if EMBEDDED_ASSETS.is_empty() {
+            return Err(ServerError::InvalidAssets);
+        }
+        let mut files = BTreeMap::new();
+        let mut total = 0u64;
+        for &(route, raw) in EMBEDDED_ASSETS {
+            check_cancelled(cancelled)?;
+            if files.len() >= MAX_FILES {
+                return Err(ServerError::AssetLimit);
+            }
+            let len = raw.len() as u64;
+            if len > MAX_BYTES.saturating_sub(total) {
+                return Err(ServerError::AssetLimit);
+            }
+            total += len;
+            let path = Path::new(route);
+            files.insert(
+                route.to_owned(),
+                Asset {
+                    bytes: Bytes::from_static(raw),
+                    mime: mime(path),
+                    html: path.extension().is_some_and(|value| value == "html"),
+                },
+            );
+        }
+        let index = files.get("/index.html").ok_or(ServerError::InvalidAssets)?;
+        let text = std::str::from_utf8(&index.bytes).map_err(|_| ServerError::InvalidAssets)?;
+        if !text
+            .trim_start()
+            .get(..15)
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case("<!doctype html>"))
+        {
+            return Err(ServerError::InvalidAssets);
+        }
+        Ok(Self(Arc::new(files)))
     }
 
     pub fn get(&self, path: &str) -> Option<&Asset> {
