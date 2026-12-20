@@ -8,6 +8,8 @@
  * 表の列もライブラリーの表も SQL を書いている最中に変わらないので、寿命はタブと同じでよい。
  */
 import type { TableRef } from "./sqlRefs.js";
+import { hostCredentialsStore } from "./stores/hostCredentials.js";
+import { nativeHostApi } from "./native/host-api.js";
 
 export interface Candidate {
   name: string;
@@ -49,9 +51,27 @@ function once(key: string, run: () => Promise<Candidate[]>): Promise<Candidate[]
   return task.then((e) => e.items);
 }
 
-/** 補完用の暗黙 SQL 自動発行は旧 `/api/host/sql` への未認可通信を防ぐため抑止する。 */
-async function rowsOf(_source: string, _sql: string): Promise<Record<string, unknown>[]> {
-  return [];
+/**
+ * 補完用の SQL を native Rust `/api/host/sql/query` で実行する。
+ * 対象システムの資格情報が既にメモリ上にある場合のみ問い合わせ、未入力時は黙って空配列を返す。
+ */
+async function rowsOf(source: string, sql: string): Promise<Record<string, unknown>[]> {
+  if (!hostCredentialsStore.isReady(source)) return [];
+  try {
+    const credentials = hostCredentialsStore.requireFor(source);
+    const res = await nativeHostApi.querySql(source, credentials, { sql, max_rows: 500 });
+    const names = res.columns.map((c) => c.name.toUpperCase());
+    return res.rows.map((vals) => {
+      const row: Record<string, unknown> = {};
+      for (let i = 0; i < names.length; i++) {
+        const col = names[i];
+        if (col) row[col] = vals[i] ?? null;
+      }
+      return row;
+    });
+  } catch {
+    return [];
+  }
 }
 
 const str = (row: Record<string, unknown>, key: string): string =>
@@ -65,6 +85,7 @@ const str = (row: Record<string, unknown>, key: string): string =>
  * （重複する列名は 1 つに畳む）。
  */
 export async function fetchColumns(source: string, ref: TableRef): Promise<Candidate[]> {
+  if (!hostCredentialsStore.isReady(source)) return [];
   const where = [`TABLE_NAME = ${quote(ref.name)}`];
   if (ref.schema) where.push(`TABLE_SCHEMA = ${quote(ref.schema)}`);
   const sql =
@@ -107,6 +128,7 @@ function tableTypeLabel(code: string): string {
  * 書く側にとっては同じ「表の候補」。種別は脇に出して見分けられるようにする。
  */
 export async function fetchTables(source: string, schema: string): Promise<Candidate[]> {
+  if (!hostCredentialsStore.isReady(source)) return [];
   const name = schema.toUpperCase();
   const sql =
     "SELECT TABLE_NAME, TABLE_TYPE, TABLE_TEXT FROM QSYS2.SYSTABLES " +

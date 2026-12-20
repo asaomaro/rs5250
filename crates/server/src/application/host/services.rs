@@ -43,7 +43,12 @@ use ts5250_hostserver::{
         Membership, NameSelection, ObjectLibraries, ObjectQuery, ProfileKind, UserQuery,
         UserSelection,
     },
-    program::{names::ObjectName, wire::MessageOption},
+    program::{
+        limits::{Budget, ProgramLimits},
+        names::ObjectName,
+        values::{Padding, Value as ProgramValue, ValueType},
+        wire::MessageOption,
+    },
     secret::SecretBytes,
     spool::{
         SpoolCreatedAt, SpoolForm, SpoolId, SpoolQuery, SpoolQueue, SpoolReadOptions, SpoolStatus,
@@ -823,6 +828,8 @@ struct SqlQueryRequest {
     #[serde(default)]
     max_rows: Option<usize>,
     #[serde(default)]
+    offset: Option<usize>,
+    #[serde(default)]
     ccsid: Option<u16>,
 }
 
@@ -837,6 +844,8 @@ struct SqlQueryResponse {
     columns: Vec<SqlColumnView>,
     rows: Vec<Vec<Value>>,
     truncated: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    next_offset: Option<usize>,
     update_count: Option<u64>,
 }
 
@@ -940,6 +949,9 @@ pub(in crate::application) async fn sql_query(
             if max_rows == 0 || max_rows > MAX_SQL_ROWS {
                 return Err(ApiError::BadRequest.into());
             }
+            if req.offset.unwrap_or(0) > 100_000 {
+                return Err(ApiError::BadRequest.into());
+            }
             let use_stored = req.credentials.validate()?;
             Ok((req.system.clone(), req.selection.clone(), use_stored))
         },
@@ -1029,16 +1041,23 @@ pub(in crate::application) async fn sql_query(
                 }
             }
 
+            let offset = req.offset.unwrap_or(0);
+            let mut skipped = 0usize;
             if let Some(result) = exec.current_result() {
                 loop {
+                    let need_skip = offset.saturating_sub(skipped);
                     let remaining = max_rows.saturating_sub(rows.len());
-                    if remaining == 0 {
+                    if need_skip == 0 && remaining == 0 {
                         truncated = true;
                         break;
                     }
-                    let fetch_count =
-                        NonZeroU32::new(u32::try_from(remaining.min(128)).unwrap_or(1))
-                            .unwrap_or(NonZeroU32::MIN);
+                    let want = if need_skip > 0 {
+                        need_skip.min(128)
+                    } else {
+                        remaining.min(128)
+                    };
+                    let fetch_count = NonZeroU32::new(u32::try_from(want).unwrap_or(1))
+                        .unwrap_or(NonZeroU32::MIN);
                     let fetch = db.start_fetch(result, fetch_count)?;
                     let batch = fetch
                         .run(deadline)
@@ -1046,6 +1065,10 @@ pub(in crate::application) async fn sql_query(
                         .map_err(|e| HostApiError::from(e.failure()))?;
                     let col_count = columns.len();
                     for r in 0..batch.row_count() {
+                        if skipped < offset {
+                            skipped += 1;
+                            continue;
+                        }
                         if rows.len() >= max_rows {
                             truncated = true;
                             break;
@@ -1069,7 +1092,7 @@ pub(in crate::application) async fn sql_query(
                     if batch.state() != FetchState::More {
                         break;
                     }
-                    if rows.len() >= max_rows {
+                    if skipped >= offset && rows.len() >= max_rows {
                         truncated = true;
                         break;
                     }
@@ -1078,10 +1101,16 @@ pub(in crate::application) async fn sql_query(
             }
             let _ = db.close_statement(&statement, deadline).await;
             let _ = db.close(deadline).await;
+            let next_offset = if truncated {
+                Some(offset.saturating_add(rows.len()))
+            } else {
+                None
+            };
             Ok(SqlQueryResponse {
                 columns,
                 rows,
                 truncated,
+                next_offset,
                 update_count,
             })
         },
@@ -1575,6 +1604,70 @@ pub(in crate::application) async fn dtaq_attributes(
     .await
 }
 
+fn encode_ebcdic_text(text: &str, ccsid: u32, max_bytes: usize) -> Result<Vec<u8>, ApiError> {
+    if text.len() > max_bytes {
+        return Err(ApiError::BadRequest);
+    }
+    let val = ProgramValue::text(text.to_owned());
+    let limits = ProgramLimits::default();
+    let max_width = text.len().saturating_mul(4).clamp(1, max_bytes);
+    // Find exact encoded byte length via StrictCodec-backed ValueType::Text with Padding::Exact.
+    // Try exact width using binary search or direct UTF-8 when ccsid == 1208.
+    if ccsid == 1208 {
+        return Ok(text.as_bytes().to_vec());
+    }
+    let mut budget = Budget::new(limits);
+    // Compute exact encoded length by probing with ValueType::Text { padding: Padding::Space }
+    // or encoding with space padding up to max_width and trimming? Better: encode with Exact width.
+    // Since `encoded_len` checks `width == codec.encoded_len(text)` for Padding::Exact, probe exact length:
+    // Fast path: ASCII-only single-byte EBCDIC has encoded_len == text.len().
+    if text.is_ascii() {
+        let vt = ValueType::Text {
+            ccsid,
+            width: text.len(),
+            padding: Padding::Exact,
+        };
+        if let Ok(encoded) = vt.encode_owned(&val, &mut budget) {
+            return Ok(encoded.expose().to_vec());
+        }
+    }
+    // General DBCS/MBCS path: encode into a padded buffer of max_width with Zero padding and trim trailing 0x00 bytes
+    // (EBCDIC/DBCS encoded text without NUL never contains 0x00 bytes; reject NUL in input text).
+    if text.contains('\0') {
+        return Err(ApiError::BadRequest);
+    }
+    let vt = ValueType::Text {
+        ccsid,
+        width: max_width,
+        padding: Padding::Zero,
+    };
+    let encoded = vt
+        .encode_owned(&val, &mut budget)
+        .map_err(|_| ApiError::BadRequest)?;
+    let bytes = encoded.expose();
+    let end = bytes.iter().rposition(|&b| b != 0).map_or(0, |i| i + 1);
+    Ok(bytes[..end].to_vec())
+}
+
+fn decode_ebcdic_text(bytes: &[u8], ccsid: u32) -> Option<String> {
+    if bytes.is_empty() {
+        return Some(String::new());
+    }
+    if ccsid == 1208 {
+        return String::from_utf8(bytes.to_vec()).ok();
+    }
+    let mut budget = Budget::new(ProgramLimits::default());
+    let vt = ValueType::Text {
+        ccsid,
+        width: bytes.len(),
+        padding: Padding::Exact,
+    };
+    match vt.decode(bytes, &mut budget).ok()? {
+        ProgramValue::Text(ref s) => Some(s.to_string()),
+        _ => None,
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DtaqSendRequest {
@@ -1589,7 +1682,12 @@ struct DtaqSendRequest {
     name: String,
     #[serde(default)]
     ccsid: Option<u32>,
-    data_base64: String,
+    #[serde(default)]
+    data_base64: Option<String>,
+    #[serde(default)]
+    text: Option<String>,
+    #[serde(default)]
+    text_ccsid: Option<u32>,
     #[serde(default)]
     key_base64: Option<String>,
 }
@@ -1597,6 +1695,19 @@ struct DtaqSendRequest {
 #[derive(Serialize)]
 struct DtaqSendResponse {
     outcome: &'static str,
+}
+
+fn resolve_dtaq_send_body(req: &DtaqSendRequest) -> Result<Vec<u8>, HostApiError> {
+    match (req.data_base64.as_deref(), req.text.as_deref()) {
+        (Some(b64), None) => {
+            base64::decode(b64, MAX_DTAQ_ENTRY_BYTES).ok_or_else(|| ApiError::BadRequest.into())
+        }
+        (None, Some(text)) => {
+            let ccsid = req.text_ccsid.or(req.ccsid).unwrap_or(DEFAULT_DTAQ_CCSID);
+            encode_ebcdic_text(text, ccsid, MAX_DTAQ_ENTRY_BYTES).map_err(Into::into)
+        }
+        _ => Err(ApiError::BadRequest.into()),
+    }
 }
 
 pub(in crate::application) async fn dtaq_send(
@@ -1613,7 +1724,7 @@ pub(in crate::application) async fn dtaq_send(
             let _ = build_dtaq_name(&req.library, &req.name)?;
             let _ = DataQueueOptions::new(req.ccsid.unwrap_or(DEFAULT_DTAQ_CCSID))
                 .map_err(|_| ApiError::BadRequest)?;
-            base64::decode(&req.data_base64, MAX_DTAQ_ENTRY_BYTES).ok_or(ApiError::BadRequest)?;
+            let _ = resolve_dtaq_send_body(req)?;
             if let Some(key) = req.key_base64.as_deref() {
                 let bytes = base64::decode(key, MAX_DTAQ_KEY_BYTES).ok_or(ApiError::BadRequest)?;
                 DataQueueKey::new(SecretBytes::new(bytes)).map_err(|_| ApiError::BadRequest)?;
@@ -1627,8 +1738,7 @@ pub(in crate::application) async fn dtaq_send(
             let opts = DataQueueOptions::new(req.ccsid.unwrap_or(DEFAULT_DTAQ_CCSID))
                 .and_then(|o| o.with_timeout(timeout))
                 .map_err(|_| ApiError::BadRequest)?;
-            let body = base64::decode(&req.data_base64, MAX_DTAQ_ENTRY_BYTES)
-                .ok_or(ApiError::BadRequest)?;
+            let body = resolve_dtaq_send_body(&req)?;
             let key = match req.key_base64.as_deref() {
                 None => None,
                 Some(k) => {
@@ -1688,6 +1798,8 @@ struct DtaqReceiveRequest {
     key_order: Option<DtaqKeyOrder>,
     #[serde(default)]
     key_base64: Option<String>,
+    #[serde(default)]
+    decode_ccsid: Option<u32>,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -1719,6 +1831,8 @@ struct DtaqReceiveResponse {
     status: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     data_base64: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    text: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     key_base64: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1804,15 +1918,23 @@ pub(in crate::application) async fn dtaq_receive(
                 DataQueueRead::Empty => Ok(DtaqReceiveResponse {
                     status: "empty",
                     data_base64: None,
+                    text: None,
                     key_base64: None,
                     sender_id_base64: None,
                 }),
-                DataQueueRead::Entry(entry) => Ok(DtaqReceiveResponse {
-                    status: "entry",
-                    data_base64: Some(base64::encode(entry.expose_body())),
-                    key_base64: entry.expose_key().map(base64::encode),
-                    sender_id_base64: entry.expose_sender().map(|s| base64::encode(s)),
-                }),
+                DataQueueRead::Entry(entry) => {
+                    let body = entry.expose_body();
+                    let text = req
+                        .decode_ccsid
+                        .and_then(|ccsid| decode_ebcdic_text(body, ccsid));
+                    Ok(DtaqReceiveResponse {
+                        status: "entry",
+                        data_base64: Some(base64::encode(body)),
+                        text,
+                        key_base64: entry.expose_key().map(base64::encode),
+                        sender_id_base64: entry.expose_sender().map(|s| base64::encode(s)),
+                    })
+                }
             }
         },
     )

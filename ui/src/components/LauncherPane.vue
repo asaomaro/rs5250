@@ -120,6 +120,7 @@ const NATIVE_HOST_FEATURES = new Set([
 ]);
 
 const NATIVE_APP_PANES = new Set([
+  "svc:services",
   "admin:sessions",
   "admin:logs",
   "admin:users"

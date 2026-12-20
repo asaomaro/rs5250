@@ -1,22 +1,55 @@
 /**
  * **サーバー側サービスの一覧**（`20260801-services-pane`）。
  *
- * ## なぜ他の store と作りが違うか
- *
- * ここが扱うのは**ブラウザが居なくても動いているもの**なので、真実は完全にサーバー側にある。
- * だから画面側に状態を持たず、**REST の一覧を丸ごと差し替える**（`sessionsStore` のように
- * push を積み上げない）。操作したら少し待って引き直す——押した結果が本当に効いたかは、
- * 画面が覚えている値ではなくサーバーに聞く。
- *
- * ## WS を 1 本だけ張る理由
- *
- * 一覧は REST だが、**開始/停止は WS にしか口が無い**（監査・認可が WS 側に揃っている）。
- * `open` を要さないメッセージだけを使うので、**セッションは増えない**——
- * 「見に行くために繋ぐ」ことをしない、というのがこのペインの要点。
+ * Rust ネイティブ REST API（`/api/printers`, `/api/watches`）のみで一覧取得・起動・停止を行う。
  */
 import { reactive } from "vue";
-import type { PrinterRow, WatchRow, WsServerMessage } from "@ts5250/server";
-import { WsClient, wsUrl } from "../ws-client.js";
+import type { PrinterRow, ServiceState, WatchKind, WatchRow } from "@ts5250/server";
+import { parseSettingsRef } from "../native/settings.js";
+
+interface NativePrinterItem {
+  handle?: string;
+  id?: string;
+  ref?: string;
+  session_ref?: string;
+  label?: string;
+  name?: string;
+  device?: string;
+  state?: string;
+  jobs?: unknown[] | number;
+  error?: string;
+  service?: boolean;
+  autoStart?: boolean;
+  hasOutput?: boolean;
+  held?: boolean;
+  stale?: boolean;
+  receivedTotal?: number;
+  buffered?: number;
+  warnings?: { at: number; message: string }[];
+}
+
+interface NativeWatchItem {
+  id: string;
+  kind: WatchKind;
+  label?: string;
+  system: string;
+  library: string;
+  name: string;
+  interval_ms: number;
+  state: string;
+  event_count: number;
+  created_at_ms: number;
+  error?: string;
+}
+
+export interface CreateWatchInput {
+  kind: WatchKind;
+  system: string;
+  library: string;
+  name: string;
+  label?: string;
+  interval_ms?: number;
+}
 
 const state = reactive({
   printers: [] as PrinterRow[],
@@ -29,46 +62,88 @@ const state = reactive({
   busy: ""
 });
 
-let client: WsClient | undefined;
-let connecting: Promise<void> | undefined;
+const watchMeta = new Map<string, NativeWatchItem>();
 let timer: ReturnType<typeof setInterval> | undefined;
 
-/** 一覧の再取得間隔。**開始は数秒かかる**ので、押した直後だけ短く引き直す */
+/** 一覧の再取得間隔。 */
 const POLL_MS = 4000;
 
-async function getJson<T>(url: string): Promise<T> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return (await res.json()) as T;
+function toServiceState(raw: string | undefined): ServiceState {
+  const s = (raw ?? "").toLowerCase();
+  if (s === "listening" || s === "running" || s === "active" || s === "connected" || s === "ready") {
+    return "listening";
+  }
+  if (s === "reconnecting" || s === "connecting" || s === "starting") {
+    return "reconnecting";
+  }
+  if (s === "error" || s === "failed") {
+    return "error";
+  }
+  return "stopped";
 }
 
-/** WS を張る（冪等）。操作を送るためだけに要る */
-async function connect(): Promise<void> {
-  if (client) return;
-  if (connecting) return connecting;
-  const c = new WsClient(
-    wsUrl(),
-    {
-      onServerMessage(msg: WsServerMessage) {
-        // **状態は一覧の引き直しで揃える**ので、ここで拾うのはエラーだけ。
-        // 操作が断られた理由（権限・設定不備）は画面に出さないと押した側が困る
-        if (msg.type === "error") state.error = msg.message;
-      }
-    },
-    "サービス"
-  );
-  connecting = c
-    .connect()
-    .then(() => {
-      client = c;
-    })
-    .catch((e: unknown) => {
-      state.error = e instanceof Error ? e.message : String(e);
-    })
-    .finally(() => {
-      connecting = undefined;
-    });
-  return connecting;
+function normalizePrinter(raw: NativePrinterItem, index: number): PrinterRow {
+  const handle = raw.handle ?? raw.id;
+  const ref = raw.ref ?? raw.session_ref ?? handle ?? `printer-${index}`;
+  const name = raw.label ?? raw.name ?? raw.device ?? ref;
+  const jobsCount = Array.isArray(raw.jobs)
+    ? raw.jobs.length
+    : typeof raw.jobs === "number"
+      ? raw.jobs
+      : raw.receivedTotal;
+  return {
+    ref,
+    name,
+    state: toServiceState(raw.state),
+    service: raw.service ?? true,
+    autoStart: raw.autoStart ?? false,
+    hasOutput: raw.hasOutput ?? false,
+    ...(handle !== undefined ? { id: handle } : {}),
+    ...(raw.error !== undefined ? { error: raw.error } : {}),
+    ...(raw.stale ? { stale: true } : {}),
+    ...(raw.held ? { held: true } : {}),
+    ...(jobsCount !== undefined ? { receivedTotal: jobsCount } : {}),
+    ...(raw.buffered !== undefined
+      ? { buffered: raw.buffered }
+      : Array.isArray(raw.jobs)
+        ? { buffered: raw.jobs.length }
+        : {}),
+    ...(raw.warnings !== undefined ? { warnings: raw.warnings } : {})
+  };
+}
+
+function normalizeWatch(raw: NativeWatchItem): WatchRow {
+  watchMeta.set(raw.id, raw);
+  const targetLabel = `${raw.library}/${raw.name}`;
+  return {
+    ref: raw.id,
+    id: raw.id,
+    name: raw.label?.trim() ? raw.label : targetLabel,
+    kind: raw.kind,
+    label: targetLabel,
+    state: toServiceState(raw.state),
+    service: true,
+    autoStart: false,
+    received: raw.event_count,
+    ...(raw.error !== undefined ? { error: raw.error } : {})
+  };
+}
+
+async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, {
+    credentials: "same-origin",
+    cache: "no-store",
+    ...init
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) {
+    const msg =
+      body && typeof body === "object" && "error" in body && typeof (body as { error?: unknown }).error === "string"
+        ? (body as { error: string }).error
+        : `HTTP ${res.status}`;
+    throw new Error(msg);
+  }
+  return body as T;
 }
 
 export const servicesStore = reactive({
@@ -94,14 +169,17 @@ export const servicesStore = reactive({
   /** 一覧を引き直す。**押した結果はここでしか確かめない** */
   async refresh(): Promise<void> {
     try {
-      const [p, w] = await Promise.all([
-        getJson<{ printers: PrinterRow[]; editable: boolean }>("/api/printers"),
-        getJson<{ watches: WatchRow[]; editable: boolean }>("/api/watches")
+      const [pRaw, wRaw] = await Promise.all([
+        fetchJson<NativePrinterItem[] | { printers?: NativePrinterItem[]; editable?: boolean }>("/api/printers"),
+        fetchJson<{ watches?: NativeWatchItem[]; editable?: boolean }>("/api/watches")
       ]);
-      state.printers = p.printers;
-      state.watches = w.watches;
-      state.editable = p.editable;
+      const printerItems = Array.isArray(pRaw) ? pRaw : (pRaw?.printers ?? []);
+      const watchItems = Array.isArray(wRaw?.watches) ? wRaw.watches : [];
+      state.printers = printerItems.map(normalizePrinter);
+      state.watches = watchItems.map(normalizeWatch);
+      state.editable = Boolean(wRaw?.editable ?? (!Array.isArray(pRaw) ? pRaw?.editable : false));
       state.loaded = true;
+      state.error = "";
     } catch (e) {
       state.error = e instanceof Error ? e.message : String(e);
     }
@@ -110,61 +188,93 @@ export const servicesStore = reactive({
   /** ペインを開いたとき。定期的に引き直す（サーバー側の変化は push で来ないため） */
   async open(): Promise<void> {
     state.error = "";
-    await Promise.all([this.refresh(), connect()]);
+    await this.refresh();
     timer ??= setInterval(() => void this.refresh(), POLL_MS);
   },
 
-  /** ペインを閉じたとき。**WS は残す**——開き直しが速いのと、監視の購読と違って軽い */
+  /** ペインを閉じたとき。定期取得を止める */
   close(): void {
     if (timer !== undefined) clearInterval(timer);
     timer = undefined;
   },
 
-  /**
-   * プリンターの待ち受けを始める。**動いていない定義にも効く**——
-   * `printer-service-start` が「定義から作って始める」ので、
-   * 一度も開いていないサービスをここから立ち上げられる。
-   */
+  /** プリンターを開始する（設定参照があれば `POST /api/printers`）。 */
   async startPrinter(row: PrinterRow): Promise<void> {
-    await this.operate(row.ref, () => ({ type: "printer-service-start", session: row.ref }));
+    const parsed = parseSettingsRef(row.ref);
+    if (!parsed) {
+      state.error = "このプリンターはランチャーから開いてください";
+      return;
+    }
+    await this.operate(row.ref, async () => {
+      await fetchJson("/api/printers", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ session: parsed.id, selection: { scope: parsed.scope } })
+      });
+    });
   },
 
+  /** 稼働中のプリンターを停止する（`DELETE /api/printers/{handle}`）。 */
   async stopPrinter(row: PrinterRow): Promise<void> {
-    if (row.id === undefined) return; // 動いていない＝止めるものが無い
-    await this.operate(row.ref, () => ({ type: "printer-stop", sessionId: row.id! }));
+    if (row.id === undefined) return;
+    const handle = encodeURIComponent(row.id);
+    await this.operate(row.ref, async () => {
+      await fetchJson(`/api/printers/${handle}`, { method: "DELETE" });
+    });
   },
 
-  /**
-   * 監視の待ち受けを始める。**動いているものがあれば再開、無ければ定義から作る**——
-   * `watch-start` を動いているものに使うと二重に掛かり、消費するエントリを取り合う。
-   */
+  /** 新規の監視を登録して開始する（`POST /api/watches`）。 */
+  async createWatch(input: CreateWatchInput): Promise<void> {
+    const key = `${input.kind}:${input.library}/${input.name}`;
+    await this.operate(key, async () => {
+      await fetchJson("/api/watches", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(input)
+      });
+    });
+  },
+
+  /** 停止中の監視を再開する（`POST /api/watches`）。 */
   async startWatch(row: WatchRow): Promise<void> {
-    await this.operate(row.ref, () =>
-      row.id !== undefined
-        ? { type: "watch-resume", watchId: row.id }
-        : { type: "watch-start", session: row.ref }
-    );
+    const meta = watchMeta.get(row.ref);
+    if (!meta) {
+      state.error = "監視の定義情報が見つかりません";
+      return;
+    }
+    await this.operate(row.ref, async () => {
+      await fetchJson("/api/watches", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          kind: meta.kind,
+          system: meta.system,
+          library: meta.library,
+          name: meta.name,
+          ...(meta.label ? { label: meta.label } : {}),
+          interval_ms: meta.interval_ms
+        })
+      });
+    });
   },
 
+  /** 稼働中の監視を停止する（`DELETE /api/watches/{id}`）。 */
   async stopWatch(row: WatchRow): Promise<void> {
     if (row.id === undefined) return;
-    await this.operate(row.ref, () => ({ type: "watch-stop", watchId: row.id! }));
+    const id = encodeURIComponent(row.id);
+    await this.operate(row.ref, async () => {
+      await fetchJson(`/api/watches/${id}`, { method: "DELETE" });
+    });
   },
 
-  /**
-   * 操作を 1 つ送って、一覧を引き直す。
-   *
-   * **少し待ってから引く**——開始はホストへ繋ぎに行くので即座には終わらない。
-   * 待ちきれなかったぶんは定期取得が拾う（`POLL_MS`）。
-   */
-  async operate(ref: string, build: () => Parameters<WsClient["send"]>[0]): Promise<void> {
+  async operate(ref: string, action: () => Promise<void>): Promise<void> {
     state.error = "";
     state.busy = ref;
     try {
-      await connect();
-      client?.send(build());
-      await new Promise((r) => setTimeout(r, 1200));
+      await action();
       await this.refresh();
+    } catch (e) {
+      state.error = e instanceof Error ? e.message : String(e);
     } finally {
       state.busy = "";
     }
@@ -178,9 +288,8 @@ export const servicesStore = reactive({
     state.loaded = false;
     state.error = "";
     state.busy = "";
+    watchMeta.clear();
     if (timer !== undefined) clearInterval(timer);
     timer = undefined;
-    client = undefined;
-    connecting = undefined;
   }
 });

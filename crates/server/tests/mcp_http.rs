@@ -820,7 +820,10 @@ fn mcp_http_terminal_end_to_end_with_hidden_field_masking_and_isolation() {
             json!({ "handle": handle }),
         );
         last = res.clone();
-        if res["isError"] == false && res["structuredContent"]["view"]["cursor"] == 249 {
+        if res["isError"] == false
+            && res["structuredContent"]["view"]["cursor"] == 249
+            && res["structuredContent"]["view"]["locked"] == false
+        {
             snap = res["structuredContent"].clone();
             break;
         }

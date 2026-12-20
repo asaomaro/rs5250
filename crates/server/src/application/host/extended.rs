@@ -57,7 +57,7 @@ use ts5250_hostserver::{
             Binding, CompiledNode, CompiledProgram, CompiledSchema, DataType, DimensionKind,
             ElementKind, InputValue, InputValues, OutputKind, OutputNode, PcmlSchema, Usage,
         },
-        values::Value as ProgramValue,
+        values::{Padding, Value as ProgramValue, ValueType},
         wire::MessageOption,
         xml::Document,
     },
@@ -1312,15 +1312,31 @@ struct ProgramCallRequest {
 #[serde(tag = "usage", rename_all = "snake_case", deny_unknown_fields)]
 enum ProgramParamSpec {
     Input {
-        data_base64: String,
+        #[serde(default)]
+        data_base64: Option<String>,
+        #[serde(default)]
+        text: Option<String>,
+        #[serde(default)]
+        ccsid: Option<u32>,
+        #[serde(default)]
+        length: Option<usize>,
     },
     Output {
         length: usize,
+        #[serde(default)]
+        decode_ccsid: Option<u32>,
     },
     InputOutput {
-        data_base64: String,
+        #[serde(default)]
+        data_base64: Option<String>,
+        #[serde(default)]
+        text: Option<String>,
+        #[serde(default)]
+        ccsid: Option<u32>,
         #[serde(default)]
         output_length: Option<usize>,
+        #[serde(default)]
+        decode_ccsid: Option<u32>,
     },
     Null,
 }
@@ -1330,6 +1346,8 @@ struct ProgramOutputView {
     index: usize,
     data_base64: String,
     length: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    text: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -1350,16 +1368,78 @@ fn parse_program_name(library: &str, program: &str) -> Result<ProgramName, HostA
     Ok(ProgramName::new(QualifiedObject::new(lib, name)))
 }
 
+fn encode_program_text(
+    text: &str,
+    ccsid: u32,
+    length: Option<usize>,
+) -> Result<Vec<u8>, HostApiError> {
+    if ccsid == 1208 {
+        let mut bytes = text.as_bytes().to_vec();
+        if let Some(len) = length {
+            if len == 0 || len > MAX_PROGRAM_ARG_BYTES || bytes.len() > len {
+                return Err(ApiError::BadRequest.into());
+            }
+            bytes.resize(len, b' ');
+        }
+        return Ok(bytes);
+    }
+    let width = length.unwrap_or_else(|| text.len().max(1));
+    if width == 0 || width > MAX_PROGRAM_ARG_BYTES {
+        return Err(ApiError::BadRequest.into());
+    }
+    let mut budget = Budget::new(ProgramLimits::default());
+    let vt = ValueType::Text {
+        ccsid,
+        width,
+        padding: Padding::Space,
+    };
+    let encoded = vt
+        .encode_owned(&ProgramValue::text(text.to_owned()), &mut budget)
+        .map_err(|_| ApiError::BadRequest)?;
+    Ok(encoded.expose().to_vec())
+}
+
+fn decode_program_text(bytes: &[u8], ccsid: u32) -> Option<String> {
+    if bytes.is_empty() {
+        return Some(String::new());
+    }
+    if ccsid == 1208 {
+        return String::from_utf8(bytes.to_vec()).ok();
+    }
+    let mut budget = Budget::new(ProgramLimits::default());
+    let vt = ValueType::Text {
+        ccsid,
+        width: bytes.len(),
+        padding: Padding::Exact,
+    };
+    match vt.decode(bytes, &mut budget).ok()? {
+        ProgramValue::Text(ref s) => Some(s.to_string()),
+        _ => None,
+    }
+}
+
 fn build_program_params(specs: &[ProgramParamSpec]) -> Result<Vec<Parameter>, HostApiError> {
     let mut out = Vec::with_capacity(specs.len());
     for spec in specs {
         match spec {
-            ProgramParamSpec::Input { data_base64 } => {
-                let bytes = base64::decode(data_base64, MAX_PROGRAM_ARG_BYTES)
-                    .ok_or(ApiError::BadRequest)?;
+            ProgramParamSpec::Input {
+                data_base64,
+                text,
+                ccsid,
+                length,
+            } => {
+                let bytes = match (data_base64.as_deref(), text.as_deref()) {
+                    (Some(b64), None) => {
+                        base64::decode(b64, MAX_PROGRAM_ARG_BYTES).ok_or(ApiError::BadRequest)?
+                    }
+                    (None, Some(t)) => {
+                        encode_program_text(t, ccsid.unwrap_or(37), *length)?
+                    }
+                    _ => return Err(ApiError::BadRequest.into()),
+                };
                 out.push(Parameter::input(SecretBytes::new(bytes)));
             }
-            ProgramParamSpec::Output { length } => {
+            ProgramParamSpec::Output { length, .. } => {
                 if *length == 0 || *length > MAX_PROGRAM_ARG_BYTES {
                     return Err(ApiError::BadRequest.into());
                 }
@@ -1367,10 +1447,20 @@ fn build_program_params(specs: &[ProgramParamSpec]) -> Result<Vec<Parameter>, Ho
             }
             ProgramParamSpec::InputOutput {
                 data_base64,
+                text,
+                ccsid,
                 output_length,
+                ..
             } => {
-                let bytes = base64::decode(data_base64, MAX_PROGRAM_ARG_BYTES)
-                    .ok_or(ApiError::BadRequest)?;
+                let bytes = match (data_base64.as_deref(), text.as_deref()) {
+                    (Some(b64), None) => {
+                        base64::decode(b64, MAX_PROGRAM_ARG_BYTES).ok_or(ApiError::BadRequest)?
+                    }
+                    (None, Some(t)) => {
+                        encode_program_text(t, ccsid.unwrap_or(37), *output_length)?
+                    }
+                    _ => return Err(ApiError::BadRequest.into()),
+                };
                 let cap = output_length.unwrap_or(bytes.len());
                 if cap == 0 || cap > MAX_PROGRAM_ARG_BYTES {
                     return Err(ApiError::BadRequest.into());
@@ -1422,16 +1512,36 @@ pub(in crate::application) async fn program_call(
                 ReplyDisposition::Closed => "closed",
             };
             let return_code = reply.reply().return_code();
+            let decode_ccsids: Vec<Option<u32>> = req
+                .parameters
+                .iter()
+                .map(|p| match p {
+                    ProgramParamSpec::Output { decode_ccsid, .. } => *decode_ccsid,
+                    ProgramParamSpec::InputOutput {
+                        decode_ccsid,
+                        ccsid,
+                        ..
+                    } => decode_ccsid.or(*ccsid),
+                    _ => None,
+                })
+                .collect();
             let mut outputs = Vec::new();
             for idx in 0..reply.reply().output_count() {
                 if let Some(output) = reply.reply().output(idx) {
                     let bytes = output
                         .expose_stored_prefix()
                         .unwrap_or_else(|_| output.expose_body());
+                    let arg_idx = output.argument_index();
+                    let text = decode_ccsids
+                        .get(arg_idx)
+                        .copied()
+                        .flatten()
+                        .and_then(|ccsid| decode_program_text(bytes, ccsid));
                     outputs.push(ProgramOutputView {
-                        index: output.argument_index(),
+                        index: arg_idx,
                         data_base64: base64::encode(bytes),
                         length: bytes.len(),
+                        text,
                     });
                 }
             }
