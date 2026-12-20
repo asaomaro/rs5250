@@ -589,7 +589,10 @@ fn mcp_stdio_terminal_end_to_end_and_missing_state_dir() {
             "terminal_snapshot",
             json!({ "handle": terminal_id }),
         );
-        if snap["isError"] == false && snap["structuredContent"]["view"]["cursor"] == 249 {
+        if snap["isError"] == false
+            && snap["structuredContent"]["view"]["cursor"] == 249
+            && snap["structuredContent"]["view"]["locked"] == false
+        {
             snapshot = snap;
             break;
         }
