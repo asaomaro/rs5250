@@ -1,8 +1,9 @@
-import { describe, expect, test } from "bun:test";
+import { describe, test } from "node:test";
+import assert from "node:assert/strict";
 import { kindFromFilename, parseDocument, serializeDocument, type Rs5250Document } from "../src/schema.js";
 import { ExtensionSecretCrypto, type SecretStorageLike } from "../src/secretCrypto.js";
 import { buildWebviewHtml } from "../src/webviewHtml.js";
-import { createRefCountedService, Rs5250EditorProvider } from "../src/rs5250EditorProvider.js";
+import { buildInitialPath, createRefCountedService, Rs5250EditorProvider } from "../src/rs5250EditorProvider.js";
 import { EXTENSION_MODE_PRODUCTION, resolveNativePaths } from "../src/paths.js";
 
 function memorySecrets(): SecretStorageLike {
@@ -15,12 +16,12 @@ function memorySecrets(): SecretStorageLike {
 
 describe("schema.ts", () => {
   test("infers native .rs5250* kinds and rejects legacy .ts5250*", () => {
-    expect(kindFromFilename("work.rs5250emu")).toBe("display");
-    expect(kindFromFilename("work.rs5250prt")).toBe("printer");
-    expect(kindFromFilename("work.rs5250spl")).toBe("spool");
-    expect(kindFromFilename("work.rs5250sql")).toBe("sql");
-    expect(kindFromFilename("work.rs5250ifs")).toBe("ifs");
-    expect(() => kindFromFilename("legacy.ts5250emu")).toThrow();
+    assert.equal(kindFromFilename("work.rs5250emu"), "display");
+    assert.equal(kindFromFilename("work.rs5250prt"), "printer");
+    assert.equal(kindFromFilename("work.rs5250spl"), "spool");
+    assert.equal(kindFromFilename("work.rs5250sql"), "sql");
+    assert.equal(kindFromFilename("work.rs5250ifs"), "ifs");
+    assert.throws(() => kindFromFilename("legacy.ts5250emu"));
   });
 
   test("roundtrips valid v1 document and rejects unknown/invalid fields", () => {
@@ -35,12 +36,12 @@ describe("schema.ts", () => {
       ccsid: 939,
     };
     const text = serializeDocument(doc);
-    expect(parseDocument(text)).toEqual(doc);
+    assert.deepEqual(parseDocument(text), doc);
 
-    expect(() => parseDocument('{"version":2,"kind":"display","label":"x","host":"127.0.0.1","port":23,"security":"plaintext"}')).toThrow();
-    expect(() => parseDocument('{"version":1,"kind":"display","label":"x","host":"127.0.0.1","port":23,"security":"plaintext","extra":1}')).toThrow();
-    expect(() => parseDocument('{"version":1,"kind":"display","label":"x","host":"127.0.0.1","port":70000,"security":"plaintext"}')).toThrow();
-    expect(() => parseDocument("not-json")).toThrow();
+    assert.throws(() => parseDocument('{"version":2,"kind":"display","label":"x","host":"127.0.0.1","port":23,"security":"plaintext"}'));
+    assert.throws(() => parseDocument('{"version":1,"kind":"display","label":"x","host":"127.0.0.1","port":23,"security":"plaintext","extra":1}'));
+    assert.throws(() => parseDocument('{"version":1,"kind":"display","label":"x","host":"127.0.0.1","port":70000,"security":"plaintext"}'));
+    assert.throws(() => parseDocument("not-json"));
   });
 });
 
@@ -48,24 +49,25 @@ describe("secretCrypto.ts", () => {
   test("encrypts/decrypts with AES-256-GCM and rejects tampered ciphertext", async () => {
     const crypto = await ExtensionSecretCrypto.fromSecretStorage(memorySecrets());
     const enc = crypto.encrypt("S3cretPass!");
-    expect(enc.startsWith("enc:v1:")).toBe(true);
-    expect(enc).not.toContain("S3cretPass!");
-    expect(crypto.decrypt(enc)).toBe("S3cretPass!");
+    assert.equal(enc.startsWith("enc:v1:"), true);
+    assert.equal(enc.includes("S3cretPass!"), false);
+    assert.equal(crypto.decrypt(enc), "S3cretPass!");
 
     const tampered = "enc:v1:" + Buffer.from(enc.slice(7), "base64").map((b, i) => (i === 20 ? b ^ 0xff : b)).toString("base64");
-    expect(() => crypto.decrypt(tampered)).toThrow();
-    expect(() => crypto.decrypt("plain:abc")).toThrow();
+    assert.throws(() => crypto.decrypt(tampered));
+    assert.throws(() => crypto.decrypt("plain:abc"));
   });
 });
 
 describe("webviewHtml.ts", () => {
-  test("enforces strict CSP and escapes HTML metacharacters", () => {
+  test("enforces strict CSP, allows downloads/modals in sandbox, and escapes HTML metacharacters", () => {
     const html = buildWebviewHtml({ port: 54321, title: '<script>alert("x")</script>' });
-    expect(html).toContain("frame-src http://127.0.0.1:54321;");
-    expect(html).toContain("default-src 'none';");
-    expect(html).toContain("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;");
-    expect(html).not.toContain('<script>alert("x")</script>');
-    expect(() => buildWebviewHtml({ port: 0, title: "bad" })).toThrow();
+    assert.ok(html.includes("frame-src http://127.0.0.1:54321;"));
+    assert.ok(html.includes("default-src 'none';"));
+    assert.ok(html.includes('sandbox="allow-scripts allow-same-origin allow-forms allow-downloads allow-modals"'));
+    assert.ok(html.includes("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;"));
+    assert.equal(html.includes('<script>alert("x")</script>'), false);
+    assert.throws(() => buildWebviewHtml({ port: 0, title: "bad" }));
   });
 });
 
@@ -84,22 +86,23 @@ describe("createRefCountedService & Rs5250EditorProvider", () => {
     );
 
     await svc.release();
-    expect(releases).toBe(0);
-    await expect(svc.acquire()).rejects.toThrow("boot failed");
-    expect(svc.count()).toBe(0);
+    assert.equal(releases, 0);
+    await assert.rejects(() => svc.acquire(), /boot failed/);
+    assert.equal(svc.count(), 0);
+    assert.equal(acquires, 1);
 
     shouldFail = false;
     await svc.acquire();
     await svc.acquire();
-    expect(svc.count()).toBe(2);
+    assert.equal(svc.count(), 2);
     await svc.release();
-    expect(releases).toBe(0);
+    assert.equal(releases, 0);
     await svc.release();
-    expect(releases).toBe(1);
-    expect(svc.count()).toBe(0);
+    assert.equal(releases, 1);
+    assert.equal(svc.count(), 0);
   });
 
-  test("provider opens webview, updates encrypted password, and releases once on dispose", async () => {
+  test("provider passes document parameters in initialPath, updates encrypted password, and releases once on dispose", async () => {
     const crypto = await ExtensionSecretCrypto.fromSecretStorage(memorySecrets());
     let released = 0;
     const provider = new Rs5250EditorProvider({
@@ -108,14 +111,25 @@ describe("createRefCountedService & Rs5250EditorProvider", () => {
       releaseService: async () => { released += 1; },
       log: () => {},
     });
-    const docText = serializeDocument({
+    const doc: Rs5250Document = {
       version: 1,
       kind: "sql",
       label: "SQL Session",
       host: "127.0.0.1",
       port: 8471,
       security: "plaintext",
-    });
+      protocol: "tn5250",
+      deviceName: "DEV01",
+      ccsid: 939,
+      systemId: "sys-1",
+      sessionId: "sess-2",
+    };
+    const docText = serializeDocument(doc);
+    assert.equal(
+      buildInitialPath(doc),
+      "/?kind=sql&systemId=sys-1&sessionId=sess-2&host=127.0.0.1&port=8471&protocol=tn5250&deviceName=DEV01&ccsid=939"
+    );
+
     let disposeCb: (() => void) | undefined;
     const panel = {
       title: "",
@@ -126,15 +140,15 @@ describe("createRefCountedService & Rs5250EditorProvider", () => {
       { uri: { fsPath: "/tmp/test.rs5250sql" }, getText: () => docText },
       panel
     );
-    expect(panel.title).toBe("SQL Session");
-    expect(panel.webview.html).toContain("http://127.0.0.1:41234/");
+    assert.equal(panel.title, "SQL Session");
+    assert.ok(panel.webview.html.includes("http://127.0.0.1:41234/?kind=sql&amp;systemId=sys-1&amp;sessionId=sess-2&amp;host=127.0.0.1&amp;port=8471&amp;protocol=tn5250&amp;deviceName=DEV01&amp;ccsid=939"));
     const updated = provider.updateEncryptedPassword(parsed, "TopSecret99");
-    expect(updated).not.toContain("TopSecret99");
-    expect(crypto.decrypt(parseDocument(updated).encryptedPassword!)).toBe("TopSecret99");
+    assert.equal(updated.includes("TopSecret99"), false);
+    assert.equal(crypto.decrypt(parseDocument(updated).encryptedPassword!), "TopSecret99");
 
     disposeCb?.();
     disposeCb?.();
-    expect(released).toBe(1);
+    assert.equal(released, 1);
   });
 });
 
@@ -145,22 +159,22 @@ describe("paths.ts (resolveNativePaths)", () => {
       undefined,
       "linux"
     );
-    expect(devLinux.serverBinaryPath).toBe("/repo/target/debug/ts5250-server");
-    expect(devLinux.webRootPath).toBe("/repo/ui/dist");
+    assert.equal(devLinux.serverBinaryPath, "/repo/target/debug/ts5250-server");
+    assert.equal(devLinux.webRootPath, "/repo/ui/dist");
 
     const prodWin = resolveNativePaths(
       { extensionMode: EXTENSION_MODE_PRODUCTION, extensionUri: { fsPath: "/ext" } },
       undefined,
       "win32"
     );
-    expect(prodWin.serverBinaryPath).toBe("/ext/native-stage/bin/ts5250-server.exe");
-    expect(prodWin.webRootPath).toBe("/ext/native-stage/ui/dist");
+    assert.equal(prodWin.serverBinaryPath, "/ext/native-stage/bin/ts5250-server.exe");
+    assert.equal(prodWin.webRootPath, "/ext/native-stage/ui/dist");
 
     const overridden = resolveNativePaths(
       { extensionMode: EXTENSION_MODE_PRODUCTION, extensionUri: { fsPath: "/ext" } },
       "/custom/bin/ts5250-server",
       "linux"
     );
-    expect(overridden.serverBinaryPath).toBe("/custom/bin/ts5250-server");
+    assert.equal(overridden.serverBinaryPath, "/custom/bin/ts5250-server");
   });
 });

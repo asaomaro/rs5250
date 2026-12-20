@@ -10,6 +10,7 @@ use std::sync::{
 use std::{path::PathBuf, thread, time::Duration};
 use tauri::{
     Manager, RunEvent, WebviewUrl, WebviewWindowBuilder,
+    menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder},
     webview::{NewWindowResponse, PageLoadEvent},
 };
 use ts5250_server::{RunningServer, ServerOptions};
@@ -208,6 +209,50 @@ fn start_worker(
     })
 }
 
+/// 標準の編集・表示・ウィンドウメニューを構築する（macOS WKWebView の Cmd+C/V/A を含む）。
+fn build_app_menu(app: &tauri::App) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    let edit_menu = SubmenuBuilder::new(app, "Edit")
+        .item(&PredefinedMenuItem::undo(app, None)?)
+        .item(&PredefinedMenuItem::redo(app, None)?)
+        .separator()
+        .item(&PredefinedMenuItem::cut(app, None)?)
+        .item(&PredefinedMenuItem::copy(app, None)?)
+        .item(&PredefinedMenuItem::paste(app, None)?)
+        .item(&PredefinedMenuItem::select_all(app, None)?)
+        .build()?;
+
+    let reload_item = MenuItemBuilder::with_id("view-reload", "Reload")
+        .accelerator("CmdOrCtrl+R")
+        .build(app)?;
+    let view_menu = SubmenuBuilder::new(app, "View").item(&reload_item).build()?;
+
+    let window_menu = SubmenuBuilder::new(app, "Window")
+        .item(&PredefinedMenuItem::minimize(app, None)?)
+        .item(&PredefinedMenuItem::close_window(app, None)?)
+        .build()?;
+
+    let builder = MenuBuilder::new(app);
+    #[cfg(target_os = "macos")]
+    let builder = {
+        let app_menu = SubmenuBuilder::new(app, "ts5250")
+            .item(&PredefinedMenuItem::about(app, None, None)?)
+            .separator()
+            .item(&PredefinedMenuItem::hide(app, None)?)
+            .item(&PredefinedMenuItem::hide_others(app, None)?)
+            .item(&PredefinedMenuItem::show_all(app, None)?)
+            .separator()
+            .item(&PredefinedMenuItem::quit(app, None)?)
+            .build()?;
+        builder.item(&app_menu)
+    };
+
+    builder
+        .item(&edit_menu)
+        .item(&view_menu)
+        .item(&window_menu)
+        .build()
+}
+
 /// Rustサーバーが状態の所有者になり、GUIを実際のloopback URLへ接続する。
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let input: Vec<_> = std::env::args_os().skip(1).collect();
@@ -246,7 +291,16 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let worker_slot = worker.clone();
     let signal_for_worker = signal.clone();
     let app = tauri::Builder::default()
+        .on_menu_event(|app, event| {
+            if event.id().as_ref() == "view-reload"
+                && let Some(window) = app.get_webview_window("main")
+            {
+                let _ = window.reload();
+            }
+        })
         .setup(move |app| {
+            let menu = build_app_menu(app)?;
+            app.set_menu(menu)?;
             let nav_session = setup_session.clone();
             let load_session = setup_session.clone();
             let title_session = setup_session.clone();
@@ -264,7 +318,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 // 外部リンクと印刷windowの製品対応はT5で個別に検証する。
                 .on_new_window(|_, _| NewWindowResponse::Deny)
                 .on_download(move |webview, event| {
-                    #[cfg(target_os = "linux")]
+                    #[cfg(any(target_os = "linux", target_os = "macos"))]
                     {
                         let _ = &fixture_downloads;
                         let origin = download_session.origin.lock().unwrap().clone();
@@ -306,7 +360,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                             smoke,
                         );
                     }
-                    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+                    #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
                     {
                         let _ = (&webview, &pending_downloads);
                         let Some(directory) = fixture_downloads.as_ref() else { return true; };

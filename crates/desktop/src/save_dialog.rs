@@ -1,4 +1,5 @@
-//! 実OS保存ダイアログ（Linux GTK3 `FileChooserDialog` / Windows Win32 `GetSaveFileNameW`）、
+//! 実OS保存ダイアログ（Linux GTK3 `FileChooserDialog` / macOS `osascript` `choose file name` /
+//! Windows Win32 `GetSaveFileNameW`）、
 //! 書込み可能性の非破壊検査、およびダイアログ終了後のフォーカス復帰。
 
 use std::{
@@ -9,7 +10,10 @@ use std::{
 
 static PROBE_SEQ: AtomicU64 = AtomicU64::new(0);
 
-#[cfg_attr(not(any(target_os = "linux", target_os = "windows")), allow(dead_code))]
+#[cfg_attr(
+    not(any(target_os = "linux", target_os = "macos", target_os = "windows")),
+    allow(dead_code)
+)]
 /// 既定ファイル名からパス区切り・制御文字・前後空白を除き、安全なベース名へ整える。
 pub fn sanitize_filename(path: &Path) -> String {
     let Some(raw) = path.file_name() else {
@@ -29,7 +33,10 @@ pub fn sanitize_filename(path: &Path) -> String {
     }
 }
 
-#[cfg_attr(not(any(target_os = "linux", target_os = "windows")), allow(dead_code))]
+#[cfg_attr(
+    not(any(target_os = "linux", target_os = "macos", target_os = "windows")),
+    allow(dead_code)
+)]
 /// 既存ファイルを1バイトも変更・切り詰めずに、保存先へ書込み可能かだけを検査する。
 pub fn check_destination_writable(path: &Path) -> Result<(), &'static str> {
     if path.as_os_str().is_empty() {
@@ -155,7 +162,7 @@ pub fn handle_download_event(
     }
 }
 
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 fn dispatch_save_dialog_event(webview: &tauri::Webview, status: &str, message: &str, smoke: bool) {
     let status_json = serde_json::to_string(status).unwrap_or_else(|_| "\"failed\"".to_string());
     let message_json =
@@ -184,6 +191,115 @@ fn notify_and_restore_focus(webview: &tauri::Webview, status: &str, message: &st
     if let Ok(win) = webview.window().gtk_window() {
         win.present();
     }
+    let _ = webview.set_focus();
+    dispatch_save_dialog_event(webview, status, message, smoke);
+}
+
+#[cfg(target_os = "macos")]
+mod macos {
+    use std::{
+        path::{Path, PathBuf},
+        process::{Command, Stdio},
+    };
+
+    const CHOOSE_FILE_NAME_SCRIPT: &str = r#"on run argv
+  set defaultName to item 1 of argv
+  if (count of argv) >= 2 then
+    set defaultDir to POSIX file (item 2 of argv)
+    set chosenFile to choose file name with prompt "保存先を選択" default name defaultName default location defaultDir
+  else
+    set chosenFile to choose file name with prompt "保存先を選択" default name defaultName
+  end if
+  return POSIX path of chosenFile
+end run"#;
+
+    /// macOS 実 OS の保存ダイアログ（`/usr/bin/osascript` `choose file name`）を同期モーダルで開き、選択先を返す。
+    pub(super) fn pick_save_path(initial_dir: Option<&Path>, default_name: &str) -> Option<PathBuf> {
+        let mut cmd = Command::new("/usr/bin/osascript");
+        cmd.arg("-e")
+            .arg(CHOOSE_FILE_NAME_SCRIPT)
+            .arg("--")
+            .arg(default_name);
+        if let Some(dir) = initial_dir.filter(|p| p.is_dir()) {
+            cmd.arg(dir.as_os_str());
+        }
+        let output = cmd
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output()
+            .ok()?;
+        if !output.status.success() {
+            return None;
+        }
+        let raw = String::from_utf8(output.stdout).ok()?;
+        let trimmed = raw.trim_end_matches(['\r', '\n']);
+        if trimmed.is_empty() {
+            return None;
+        }
+        Some(PathBuf::from(trimmed))
+    }
+}
+
+#[cfg(target_os = "macos")]
+pub fn handle_download_event(
+    webview: &tauri::Webview,
+    event: tauri::webview::DownloadEvent<'_>,
+    expected_origin: Option<&tauri::Url>,
+    pending_downloads: &std::sync::atomic::AtomicUsize,
+    smoke: bool,
+) -> bool {
+    match event {
+        tauri::webview::DownloadEvent::Requested { url, destination } => {
+            if !crate::policy::allowed_download(&url, expected_origin) {
+                notify_and_restore_focus(
+                    webview,
+                    "failed",
+                    "この保存要求は許可されていません",
+                    smoke,
+                );
+                return false;
+            }
+            let initial_dir = destination
+                .parent()
+                .filter(|p| p.is_dir())
+                .map(Path::to_path_buf)
+                .or_else(|| std::env::current_dir().ok());
+            let default_name = sanitize_filename(destination);
+
+            let Some(path) = macos::pick_save_path(initial_dir.as_deref(), &default_name) else {
+                notify_and_restore_focus(webview, "cancelled", "保存をキャンセルしました", smoke);
+                return false;
+            };
+            if let Err(message) = check_destination_writable(&path) {
+                notify_and_restore_focus(webview, "failed", message, smoke);
+                return false;
+            }
+            *destination = path;
+            pending_downloads.fetch_add(1, Ordering::SeqCst);
+            true
+        }
+        tauri::webview::DownloadEvent::Finished { success, .. } => {
+            // 取消・拒否で false を返した直後の cancel 由来 Finished を無視する。
+            let was_pending = pending_downloads
+                .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+                .is_ok();
+            if !was_pending {
+                return true;
+            }
+            if success {
+                notify_and_restore_focus(webview, "saved", "保存しました", smoke);
+            } else {
+                notify_and_restore_focus(webview, "failed", "保存に失敗しました", smoke);
+            }
+            true
+        }
+        _ => true,
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn notify_and_restore_focus(webview: &tauri::Webview, status: &str, message: &str, smoke: bool) {
+    let _ = webview.window().set_focus();
     let _ = webview.set_focus();
     dispatch_save_dialog_event(webview, status, message, smoke);
 }

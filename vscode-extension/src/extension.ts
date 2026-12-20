@@ -5,11 +5,12 @@
 
 import * as vscode from "vscode";
 import { randomUUID } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ServiceManager } from "./serviceManager.js";
 import { ExtensionSecretCrypto } from "./secretCrypto.js";
 import { createRefCountedService, Rs5250EditorProvider } from "./rs5250EditorProvider.js";
+import { parseDocument, serializeDocument } from "./schema.js";
 import { resolveNativePaths } from "./paths.js";
 
 export { resolveNativePaths };
@@ -57,6 +58,86 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   context.subscriptions.push(
     vscode.window.registerCustomEditorProvider(Rs5250EditorProvider.viewType, provider, {
       webviewOptions: { retainContextWhenHidden: true },
+    }),
+    vscode.commands.registerCommand("rs5250.setPassword", async (uriArg?: unknown) => {
+      try {
+        let targetUri: vscode.Uri | undefined =
+          uriArg && typeof uriArg === "object" && "fsPath" in uriArg
+            ? (uriArg as vscode.Uri)
+            : vscode.window.activeTextEditor?.document.uri;
+        if (!targetUri) {
+          const picked = await vscode.window.showOpenDialog({
+            canSelectMany: false,
+            title: "Select rs5250 document",
+            filters: {
+              "rs5250 Documents": ["rs5250emu", "rs5250prt", "rs5250spl", "rs5250sql", "rs5250ifs"],
+            },
+          });
+          targetUri = picked?.[0];
+        }
+        if (!targetUri) return;
+
+        const parsed = parseDocument(readFileSync(targetUri.fsPath, "utf8"));
+        const password = await vscode.window.showInputBox({
+          prompt: `Enter password for ${parsed.label}`,
+          password: true,
+          ignoreFocusOut: true,
+        });
+        if (!password) return;
+
+        const updated = provider.updateEncryptedPassword(parsed, password);
+        writeFileSync(targetUri.fsPath, updated, "utf8");
+        void vscode.window.showInformationMessage(`Encrypted password updated for ${parsed.label}.`);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        void vscode.window.showErrorMessage(`Failed to set rs5250 password: ${message}`);
+      }
+    }),
+    vscode.commands.registerCommand("rs5250.openConnection", async () => {
+      try {
+        const host = await vscode.window.showInputBox({
+          prompt: "IBM i Host",
+          placeHolder: "ibmi.example.local",
+          ignoreFocusOut: true,
+        });
+        if (!host || !host.trim()) return;
+
+        const trimmedHost = host.trim();
+        const label = await vscode.window.showInputBox({
+          prompt: "Connection Label",
+          value: trimmedHost,
+          ignoreFocusOut: true,
+        });
+        if (!label || !label.trim()) return;
+
+        const baseDir = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+        const defaultName = `${trimmedHost.replace(/[^a-zA-Z0-9._-]/g, "_")}.rs5250emu`;
+        const targetUri = await vscode.window.showSaveDialog({
+          title: "Save rs5250 Connection",
+          defaultUri: baseDir ? vscode.Uri.file(join(baseDir, defaultName)) : undefined,
+          filters: { "rs5250 Display": ["rs5250emu"] },
+        });
+        if (!targetUri) return;
+
+        const content = serializeDocument({
+          version: 1,
+          kind: "display",
+          label: label.trim(),
+          host: trimmedHost,
+          port: 992,
+          security: "tls",
+          protocol: "tn5250",
+        });
+        writeFileSync(targetUri.fsPath, content, "utf8");
+        await vscode.commands.executeCommand(
+          "vscode.openWith",
+          targetUri,
+          Rs5250EditorProvider.viewType
+        );
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        void vscode.window.showErrorMessage(`Failed to create rs5250 connection: ${message}`);
+      }
     })
   );
 }

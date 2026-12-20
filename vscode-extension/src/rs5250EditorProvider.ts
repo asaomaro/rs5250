@@ -59,6 +59,20 @@ export function createRefCountedService(
   };
 }
 
+/** Build the loopback iframe initial path with parsed `.rs5250*` document parameters. */
+export function buildInitialPath(doc: Rs5250Document): string {
+  const params = new URLSearchParams();
+  params.set("kind", doc.kind);
+  if (doc.systemId !== undefined) params.set("systemId", doc.systemId);
+  if (doc.sessionId !== undefined) params.set("sessionId", doc.sessionId);
+  params.set("host", doc.host);
+  params.set("port", String(doc.port));
+  if (doc.protocol !== undefined) params.set("protocol", doc.protocol);
+  if (doc.deviceName !== undefined) params.set("deviceName", doc.deviceName);
+  if (doc.ccsid !== undefined) params.set("ccsid", String(doc.ccsid));
+  return `/?${params.toString()}`;
+}
+
 export class Rs5250EditorProvider {
   static readonly viewType = "rs5250.editor";
 
@@ -84,7 +98,7 @@ export class Rs5250EditorProvider {
     webviewPanel.webview.html = buildWebviewHtml({
       port,
       title: parsed.label,
-      initialPath: "/",
+      initialPath: buildInitialPath(parsed),
     });
     this.deps.log(`Opened rs5250 panel (${parsed.kind}) on loopback port ${port}`);
     return parsed;

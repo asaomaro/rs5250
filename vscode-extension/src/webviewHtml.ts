@@ -45,7 +45,7 @@ export function buildWebviewHtml(options: WebviewHtmlOptions): string {
   </style>
 </head>
 <body>
-  <iframe id="rs5250-frame" src="${safeSrc}" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>
+  <iframe id="rs5250-frame" src="${safeSrc}" sandbox="allow-scripts allow-same-origin allow-forms allow-downloads allow-modals"></iframe>
 </body>
 </html>`;
 }
