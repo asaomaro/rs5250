@@ -10,6 +10,7 @@ pub(crate) mod mcp;
 mod printers;
 mod settings;
 pub(crate) mod terminals;
+mod watches;
 mod writes;
 
 pub(super) use settings::{HostTrust, SettingsApi};
@@ -48,6 +49,7 @@ pub(super) struct Api {
     host: Arc<host::Registry>,
     hllapi: Arc<hllapi::State>,
     audit: Arc<admin::AuditLog>,
+    watches: Arc<watches::Registry>,
 }
 
 impl Api {
@@ -68,6 +70,7 @@ impl Api {
             host: Arc::new(host::Registry::default()),
             hllapi: Arc::new(hllapi::State::default()),
             audit: Arc::new(admin::AuditLog::default()),
+            watches: Arc::new(watches::Registry::default()),
         }
     }
 
@@ -78,6 +81,7 @@ impl Api {
             .merge(settings::routes(self.clone()))
             .merge(macros::routes(self.clone()))
             .merge(printers::routes(self.clone()))
+            .merge(watches::routes(self.clone()))
             .merge(terminals::routes(self.clone()))
             .merge(host::routes(self.clone()))
             .merge(hllapi::routes(self.clone()))
@@ -118,6 +122,7 @@ impl Api {
 
     pub(super) async fn shutdown(&self) {
         self.hllapi.clear_all();
+        self.watches.shutdown();
         tokio::join!(
             self.terminals.shutdown(),
             self.printers.shutdown(),
