@@ -12,8 +12,16 @@
  * `syncSystem`で付加的に登録するようになった（`decisions.md` D12）。
  * 呼び出し側（`StatusBar.vue`）は`state.systemRef`が無ければこの部品自体を出さない。
  */
-import { ref, onMounted } from "vue";
+import { ref, onMounted, onUnmounted } from "vue";
+import HostCredentialBar from "./HostCredentialBar.vue";
 import { useDelayedLoading } from "../composables/useDelayedLoading.js";
+import { hostCredentialsStore } from "../stores/hostCredentials.js";
+import {
+  isHostApiCancelled,
+  nativeHostApi,
+  type HostActionResponse,
+  type HostCredentialsInput
+} from "../native/host-api.js";
 
 const props = defineProps<{ systemRef: string; defaultQueue?: string | undefined }>();
 const emit = defineEmits<{ (e: "close"): void }>();
@@ -39,62 +47,123 @@ const replies = ref<Record<string, string>>({});
 
 /** 既定はサインオン中の利用者自身の待ち行列（IBM iの標準——各ユーザー profile に
  *  同名の待ち行列が既定で紐づく）。無ければ`QSYSOPR`（`MessagePane.vue`と同じ既定）。 */
-const queue = (): string => props.defaultQueue?.trim() || "QSYSOPR";
+const queue = (): string => props.defaultQueue?.trim().toUpperCase() || "QSYSOPR";
+const defaultLibrary = (): string => (props.defaultQueue?.trim() ? "*LIBL" : "QSYS");
+let resolvedLibrary = defaultLibrary();
+let resolvedQueue = queue();
+let activeController: AbortController | undefined;
 
-async function post(path: string, body: Record<string, unknown>): Promise<Record<string, unknown> | undefined> {
-  const res = await fetch(`/api/host/messages${path}`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ source: { system: props.systemRef }, ...body })
-  });
-  const json = (await res.json()) as Record<string, unknown>;
-  if (!res.ok) {
-    error.value = `${(json["code"] as string) ?? "エラー"}: ${(json["error"] as string) ?? res.statusText}`;
-    return undefined;
-  }
-  return json;
+function cancelAll(): void {
+  activeController?.abort();
+  activeController = undefined;
 }
 
-/**
- * 取得の中身だけ（`busy`ガード無し）。**`refresh()`と`reply()`の両方から呼ぶ**——
- * `reply()`は自分の`withBusy`の中で読み直すため、ここでさらに`busy.value`を見ると
- * （`refresh()`が持つガード）外側の`withBusy`がまだ`busy`を立てたままで**常にfalseへ
- * 短絡し、読み直しが起きない**（実装時にテストで踏んだ。`MessagePane.vue`の`refresh()`/
- * `reply()`も同じ組み合わせ方をしており、同じ穴がある——直すなら合わせて）。
- */
-async function fetchMessages(): Promise<void> {
-  const r = await post("", { queue: queue(), max: 50 });
-  if (r) messages.value = (r["messages"] as Msg[]) ?? [];
+onUnmounted(() => {
+  cancelAll();
+});
+
+function beginRequest(): AbortController {
+  cancelAll();
+  const controller = new AbortController();
+  activeController = controller;
+  hostCredentialsStore.trackAbort(controller);
+  return controller;
+}
+
+function endRequest(controller: AbortController): void {
+  hostCredentialsStore.untrackAbort(controller);
+  if (activeController === controller) activeController = undefined;
+}
+
+/** ホストが返した応答を1行にする（失敗の理由をそのまま見せる。`MessagePane.vue`と同じ） */
+function hostMessage(r: HostActionResponse): string {
+  return `${r.command} が失敗しました（戻りコード ${r.return_code}）`;
+}
+
+async function fetchMessages(credentials: HostCredentialsInput, signal?: AbortSignal): Promise<void> {
+  const res = await nativeHostApi.listMessages(
+    props.systemRef,
+    credentials,
+    { library: defaultLibrary(), queue: queue(), max_entries: 50 },
+    signal
+  );
+  resolvedLibrary = res.library || defaultLibrary();
+  resolvedQueue = res.queue || queue();
+  messages.value = res.items.map((item) => ({
+    key: item.message_key,
+    id: item.message_id || null,
+    type: item.message_type || null,
+    severity: item.severity,
+    text: item.text || null,
+    secondLevel: null,
+    timestamp: item.timestamp || null,
+    fromUser: item.from_user || null,
+    fromJob: item.from_job || null
+  }));
 }
 
 async function refresh(): Promise<void> {
   if (busy.value) return;
+  let credentials: HostCredentialsInput;
+  try {
+    credentials = hostCredentialsStore.requireFor(props.systemRef);
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+    return;
+  }
   error.value = "";
-  await withBusy(fetchMessages).catch((e: unknown) => (error.value = e instanceof Error ? e.message : String(e)));
-}
-
-/** ホストが返したメッセージを1行にする（失敗の理由をそのまま見せる。`MessagePane.vue`と同じ） */
-function hostMessage(r: Record<string, unknown>): string {
-  const ms = (r["messages"] as { id?: string; text?: string }[]) ?? [];
-  return ms.map((m) => `${m.id ?? ""} ${m.text ?? ""}`).join(" / ") || "失敗しました";
+  const controller = beginRequest();
+  await withBusy(async () => {
+    try {
+      await fetchMessages(credentials, controller.signal);
+    } catch (e) {
+      if (isHostApiCancelled(e)) return;
+      error.value = e instanceof Error ? e.message : String(e);
+    } finally {
+      endRequest(controller);
+    }
+  });
 }
 
 async function reply(m: Msg): Promise<void> {
   const text = (replies.value[m.key] ?? "").trim();
   if (text === "" || busy.value) return;
+  let credentials: HostCredentialsInput;
+  try {
+    credentials = hostCredentialsStore.requireFor(props.systemRef);
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+    return;
+  }
   error.value = "";
   notice.value = "";
+  const controller = beginRequest();
   await withBusy(async () => {
-    const r = await post("/reply", { queue: queue(), key: m.key, reply: text });
-    if (r) {
-      notice.value = r["success"] === true ? "応答しました" : hostMessage(r);
+    try {
+      const r = await nativeHostApi.replyMessage(
+        props.systemRef,
+        credentials,
+        {
+          library: resolvedLibrary,
+          queue: resolvedQueue,
+          message_key_hex: m.key,
+          reply: text
+        },
+        controller.signal
+      );
+      notice.value = r.return_code === 0 ? "応答しました" : hostMessage(r);
       delete replies.value[m.key];
-      await fetchMessages(); // refresh()ではなく素の再取得（busyガードの二重掛けを避ける）
+      await fetchMessages(credentials, controller.signal);
+    } catch (e) {
+      if (isHostApiCancelled(e)) return;
+      error.value = e instanceof Error ? e.message : String(e);
+    } finally {
+      endRequest(controller);
     }
-  }).catch((e: unknown) => (error.value = e instanceof Error ? e.message : String(e)));
+  });
 }
 
-const isInquiry = (m: Msg): boolean => m.type === "INQUIRY";
+const isInquiry = (m: Msg): boolean => m.type?.toUpperCase() === "INQUIRY";
 const sevHigh = (m: Msg): boolean => m.severity !== null && m.severity >= 40;
 
 onMounted(refresh);
@@ -109,6 +178,7 @@ onMounted(refresh);
       <span class="title">メッセージ（{{ queue() }}）</span>
       <button class="fk" :disabled="busy" title="再読み込み" @click="refresh">↻</button>
     </div>
+    <HostCredentialBar :system="props.systemRef" :busy="busy" @cancel="cancelAll" />
     <p v-if="error" class="err">{{ error }}</p>
     <p v-if="notice" class="ok">{{ notice }}</p>
     <p v-if="!loading && !busy && messages.length === 0 && !error" class="dim">メッセージはありません</p>

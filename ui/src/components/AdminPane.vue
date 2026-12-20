@@ -147,10 +147,19 @@ async function refresh(): Promise<void> {
         tokenCount: a.has_bearer ? 1 : 0
       }));
     } else if (view.value === "sessions") {
-      own.value = [];
+      const ownRows = await api("/api/terminals")
+        .then(async (r) => mapTerminalRows(await r.json()))
+        .catch(() => [] as SessionRow[]);
+      own.value = ownRows.map((r) => ({
+        sessionId: r.id,
+        host: r.host,
+        origin: r.origin,
+        ...(r.host && r.host !== "-" ? { name: r.host } : {}),
+        viewers: 1
+      }));
       const adminList = await api("/api/admin/sessions")
         .then(async (r) => mapTerminalRows(await r.json()))
-        .catch(async () => mapTerminalRows(await (await api("/api/terminals")).json()));
+        .catch(() => ownRows);
       sessions.value = adminList;
     } else if (view.value === "logs") {
       const body = (await (await api("/api/admin/logs")).json()) as {

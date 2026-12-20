@@ -109,6 +109,8 @@ const NATIVE_HOST_FEATURES = new Set([
   "list:users",
   "sql:query",
   "plan:explain",
+  "transfer:data",
+  "msg:queue",
   "ifs:files",
   "dtaq:entries",
   "spool:files",

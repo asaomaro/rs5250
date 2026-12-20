@@ -10,7 +10,7 @@
  */
 import { ref, computed, onUnmounted } from "vue";
 import { hostCredentialsStore } from "../stores/hostCredentials.js";
-import { MSG_NATIVE_UNAVAILABLE, MSG_SYSTEM_GONE } from "../composables/opMessages.js";
+import { MSG_SYSTEM_GONE } from "../composables/opMessages.js";
 import { isHostApiCancelled, nativeHostApi } from "../native/host-api.js";
 import HostCredentialBar from "./HostCredentialBar.vue";
 import LoadingBar from "./LoadingBar.vue";
@@ -90,17 +90,18 @@ const missing = computed(() =>
   shown.value.filter((p) => p.required && (values.value[p.keyword] ?? "").trim() === "")
 );
 
-const canFetch = computed(() => false);
+const canFetch = computed(() => !!props.system && command.value.trim() !== "" && !busy.value);
 const canRun = computed(() => tpl.value !== undefined && missing.value.length === 0 && !busy.value);
 const canRunDirect = computed(() => !!props.system && directCommand.value.trim() !== "" && !busy.value);
 
 /**
- * 組み上がりの**下書き**。引用の規則はサーバーにしかないので、ここは「だいたいこう出る」。
- * **正確なものは「確かめる」で取る**（サーバーに組ませるだけで実行しない）。
+ * 組み上がりの**下書き**。
  */
 const preview = computed(() => {
   if (tpl.value === undefined) return "";
-  const parts = [tpl.value.name];
+  const lib = tpl.value.library.trim().toUpperCase();
+  const cmd = lib && lib !== "*LIBL" && lib !== "*CURLIB" ? `${lib}/${tpl.value.name}` : tpl.value.name;
+  const parts = [cmd];
   for (const p of shown.value) {
     const v = (values.value[p.keyword] ?? "").trim();
     if (v === "") continue;
@@ -110,15 +111,72 @@ const preview = computed(() => {
 });
 
 async function fetchTemplate(): Promise<void> {
-  error.value = MSG_NATIVE_UNAVAILABLE;
+  if (!props.system) {
+    error.value = MSG_SYSTEM_GONE;
+    return;
+  }
+  const cmdName = command.value.trim().toUpperCase();
+  if (!cmdName) return;
+  let credentials;
+  try {
+    credentials = hostCredentialsStore.requireFor(props.system);
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+    return;
+  }
+  cancelRun();
+  const controller = new AbortController();
+  activeController = controller;
+  hostCredentialsStore.trackAbort(controller);
+  const seq = ++runSeq;
+  error.value = "";
+  built.value = "";
+  result.value = undefined;
+  await withBusy(async () => {
+    try {
+      const lib = library.value.trim().toUpperCase();
+      const res = await nativeHostApi.commandTemplate(
+        props.system!,
+        credentials,
+        { command: cmdName, ...(lib ? { library: lib } : {}) },
+        controller.signal
+      );
+      if (seq !== runSeq) return;
+      tpl.value = {
+        name: res.command,
+        library: res.library,
+        maxPositional: 0,
+        parameters: res.parameters.map((p) => ({
+          keyword: p.keyword,
+          type: p.value_type,
+          required: (p.min ?? 0) > 0,
+          maxValues: p.max ?? 1,
+          restricted: (p.choices?.length ?? 0) > 0,
+          ...(p.default_value !== undefined ? { default: p.default_value } : {}),
+          specialValues: p.choices ?? []
+        }))
+      };
+      values.value = {};
+    } catch (e) {
+      if (seq !== runSeq || isHostApiCancelled(e)) return;
+      error.value = e instanceof Error ? e.message : String(e);
+    } finally {
+      hostCredentialsStore.untrackAbort(controller);
+      if (activeController === controller) activeController = undefined;
+    }
+  });
 }
 
 async function build(): Promise<void> {
-  error.value = MSG_NATIVE_UNAVAILABLE;
+  if (!tpl.value) return;
+  built.value = preview.value;
 }
 
 async function run(): Promise<void> {
-  error.value = MSG_NATIVE_UNAVAILABLE;
+  const cmdText = (built.value || preview.value).trim();
+  if (!cmdText) return;
+  directCommand.value = cmdText;
+  await runDirect();
 }
 
 /** 現行 Rust `/api/host/command` へ直接 CL コマンド文字列を送って実行する。 */
@@ -179,7 +237,7 @@ async function runDirect(): Promise<void> {
     <LoadingBar v-if="loading" />
     <div class="head">
       <b>CL コマンド実行</b>
-      <span class="note">CL コマンド文字列を直接送信して実行します（テンプレート取得は未対応）</span>
+      <span class="note">CL コマンドの直接実行、およびコマンド定義（F4）を引いて実行できます</span>
     </div>
 
     <div class="form">
@@ -199,9 +257,9 @@ async function runDirect(): Promise<void> {
     </div>
 
     <div class="form">
-      <label>コマンド <input v-model="command" size="10" placeholder="CRTLIB" disabled /></label>
-      <label>ライブラリー <input v-model="library" size="10" placeholder="*LIBL" disabled /></label>
-      <button :disabled="!canFetch || busy" :title="MSG_NATIVE_UNAVAILABLE" @click="fetchTemplate">引く（未対応）</button>
+      <label>コマンド <input v-model="command" size="10" placeholder="CRTLIB" @keydown.enter.prevent="fetchTemplate" /></label>
+      <label>ライブラリー <input v-model="library" size="10" placeholder="*LIBL" @keydown.enter.prevent="fetchTemplate" /></label>
+      <button :disabled="!canFetch || busy" @click="fetchTemplate">引く</button>
     </div>
 
     <p v-if="error" class="err">{{ error }}</p>

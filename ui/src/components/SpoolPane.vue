@@ -84,8 +84,10 @@ const { visible: slowLoading, busy: loading, run } = useDelayedLoading();
 const error = ref("");
 
 // 選択中スプールの中身
+const DEFAULT_SPOOL_MAX_BYTES = 256 * 1024;
 const selected = ref<SpoolRow | undefined>();
 const pages = ref<LogicalPage[]>([]);
+const previewHtml = ref("");
 const { busy: contentLoading, run: runContent } = useDelayedLoading();
 const contentError = ref("");
 
@@ -169,6 +171,7 @@ async function load(): Promise<void> {
   error.value = "";
   selected.value = undefined;
   pages.value = [];
+  previewHtml.value = "";
   contentError.value = "";
   clearColWidths();
   const seq = ++listSeq;
@@ -257,6 +260,7 @@ async function select(r: SpoolRow): Promise<void> {
   selected.value = r;
   contentError.value = "";
   pages.value = [];
+  previewHtml.value = "";
   contentController?.abort();
   const controller = new AbortController();
   contentController = controller;
@@ -264,6 +268,22 @@ async function select(r: SpoolRow): Promise<void> {
   const seq = ++contentSeq;
   await runContent(async () => {
     try {
+      try {
+        const htmlRes = await nativeHostApi.spoolHtml(
+          props.system!,
+          credentials,
+          spoolTargetOf(r),
+          controller.signal
+        );
+        if (seq !== contentSeq) return;
+        if (htmlRes.html) {
+          previewHtml.value = htmlRes.html;
+          return;
+        }
+      } catch (htmlErr) {
+        if (seq !== contentSeq || isHostApiCancelled(htmlErr)) return;
+        // Fall back to raw spool read if HTML rendering is unavailable.
+      }
       const data = await nativeHostApi.readSpool(
         props.system!,
         credentials,
@@ -275,7 +295,8 @@ async function select(r: SpoolRow): Promise<void> {
           job_number: r.jobNumber,
           system_name: r.systemName,
           created_date: r.dateOpened,
-          created_time: r.timeOpened
+          created_time: r.timeOpened,
+          max_bytes: DEFAULT_SPOOL_MAX_BYTES
         },
         controller.signal
       );
@@ -312,6 +333,7 @@ function spoolTargetOf(r: SpoolRow) {
     system_name: r.systemName,
     created_date: r.dateOpened,
     created_time: r.timeOpened,
+    max_bytes: DEFAULT_SPOOL_MAX_BYTES,
     ...(spoolCcsid.value !== undefined ? { ccsid: spoolCcsid.value } : {})
   };
 }
@@ -379,6 +401,7 @@ async function spoolAction(kind: "hold" | "release" | "delete"): Promise<void> {
         await nativeHostApi.spoolDelete(props.system!, credentials, spoolTargetOf(r));
         selected.value = undefined;
         pages.value = [];
+        previewHtml.value = "";
       } else {
         await nativeHostApi.hostAction(props.system!, credentials, {
           action: kind === "hold" ? "hold_spool" : "release_spool",
@@ -551,6 +574,13 @@ onMounted(() => {
       </div>
       <p v-if="contentError" class="error">{{ contentError }}</p>
       <pre v-else-if="contentLoading" class="muted">読み込んでいます…</pre>
+      <iframe
+        v-else-if="previewHtml"
+        class="spool-frame"
+        :srcdoc="previewHtml"
+        sandbox=""
+        title="スプールプレビュー"
+      />
       <!-- 本文は共用の `ReportText` へ（`⚙ 表示` のリンク化・フォントが効く）。
            カスケードの鍵はタブ ID——スプールはセッションを持たないため -->
       <ReportText v-else :session-id="tabId" :pages="pages" :ccsid="spoolCcsid" />
@@ -641,6 +671,13 @@ tbody tr.sel { background: var(--accent-soft); }
   font-family: var(--screen-mono);
   font-size: 12px;
   white-space: pre;
+}
+.spool-frame {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  border: 0;
+  background: #fff;
 }
 .muted { color: var(--muted); font-size: 12px; }
 .truncated { color: var(--muted); font-size: 12px; margin: 0 0 6px; }

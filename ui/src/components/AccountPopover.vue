@@ -20,6 +20,7 @@ const copied = ref(false);
 const serverVersion = ref("");
 
 onMounted(() => {
+  void authStore.refresh();
   void new NativeApi()
     .version()
     .then((v) => {

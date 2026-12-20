@@ -440,7 +440,7 @@ async function executeOne(
       sql: one,
       columns,
       rows: mappedRows,
-      hasMore: false,
+      hasMore: Boolean(data.truncated),
       resultSetId: "",
       expired: false,
       ...(isExecute
@@ -461,7 +461,7 @@ async function executeOne(
       status: "ok",
       ms: Date.now() - started,
       ...(tab.execute ? { rowCount: tab.execute.updateCount } : { rowCount: tab.rows.length }),
-      hasMore: false
+      hasMore: Boolean(data.truncated)
     });
     return true;
   } catch (e) {

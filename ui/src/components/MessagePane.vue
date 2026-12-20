@@ -7,9 +7,18 @@
  *
  * **消す操作は戻せない**ので、一覧を読んだだけでは消えない（明示的な操作にする）。
  */
-import { ref, computed } from "vue";
+import { ref, computed, onUnmounted } from "vue";
 import LoadingBar from "./LoadingBar.vue";
+import HostCredentialBar from "./HostCredentialBar.vue";
 import { useDelayedLoading } from "../composables/useDelayedLoading.js";
+import { MSG_SYSTEM_GONE } from "../composables/opMessages.js";
+import { hostCredentialsStore } from "../stores/hostCredentials.js";
+import {
+  isHostApiCancelled,
+  nativeHostApi,
+  type HostActionResponse,
+  type HostCredentialsInput
+} from "../native/host-api.js";
 
 const props = defineProps<{ tabId: string; active?: boolean; system?: string }>();
 
@@ -37,76 +46,169 @@ const replies = ref<Record<string, string>>({});
 const expanded = ref<Record<string, boolean>>({});
 
 const canRun = computed(() => !!props.system && queue.value.trim() !== "");
+let activeController: AbortController | undefined;
 
-async function post(path: string, body: Record<string, unknown>): Promise<Record<string, unknown> | undefined> {
-  const res = await fetch(`/api/host/messages${path}`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ source: { system: props.system }, ...body })
-  });
-  const json = (await res.json()) as Record<string, unknown>;
-  if (!res.ok) {
-    error.value = `${(json["code"] as string) ?? "エラー"}: ${(json["error"] as string) ?? res.statusText}`;
-    return undefined;
-  }
-  return json;
+function cancelAll(): void {
+  activeController?.abort();
+  activeController = undefined;
 }
 
-const target = () => ({ queue: queue.value.trim(), library: library.value.trim() || undefined });
+onUnmounted(() => {
+  cancelAll();
+});
+
+function beginRequest(): AbortController {
+  cancelAll();
+  const controller = new AbortController();
+  activeController = controller;
+  hostCredentialsStore.trackAbort(controller);
+  return controller;
+}
+
+function endRequest(controller: AbortController): void {
+  hostCredentialsStore.untrackAbort(controller);
+  if (activeController === controller) activeController = undefined;
+}
+
+function requireCredentials(): HostCredentialsInput {
+  if (!props.system) throw new Error(MSG_SYSTEM_GONE);
+  return hostCredentialsStore.requireFor(props.system);
+}
+
+const resolvedLibrary = (): string => library.value.trim().toUpperCase() || "QSYS";
+const resolvedQueue = (): string => queue.value.trim().toUpperCase() || "QSYSOPR";
+
+/** ホストが返した応答を 1 行にする（失敗の理由をそのまま見せる） */
+function hostMessage(r: HostActionResponse): string {
+  return `${r.command} が失敗しました（戻りコード ${r.return_code}）`;
+}
 
 /**
  * 取得の中身だけ（`busy`ガード無し）。**`refresh()`と`reply()`/`remove()`/`doSend()`の
  * 全部から呼ぶ**——後者3つは自分の`withBusy`の中で読み直すため、ここでさらに
  * `busy.value`を見ると（`refresh()`が持つガード）外側の`withBusy`がまだ`busy`を
- * 立てたままで**常にfalseへ短絡し、読み直しが起きない**（`20260924-vscode-extension`
- * D12で新設した`MessageQuickView.vue`のテストで踏んで発覚。同じ組み合わせ方をしていた
- * ここも合わせて直す）。
+ * 立てたままで**常にfalseへ短絡し、読み直しが起きない**。
  */
-async function fetchMessages(): Promise<void> {
-  const r = await post("", { ...target(), onlyInquiry: onlyInquiry.value, max: 200 });
-  if (r) messages.value = (r["messages"] as Msg[]) ?? [];
+async function fetchMessages(credentials: HostCredentialsInput, signal?: AbortSignal): Promise<void> {
+  const res = await nativeHostApi.listMessages(
+    props.system!,
+    credentials,
+    { library: resolvedLibrary(), queue: resolvedQueue(), max_entries: 200 },
+    signal
+  );
+  const mapped: Msg[] = res.items.map((item) => ({
+    key: item.message_key,
+    id: item.message_id || null,
+    type: item.message_type || null,
+    severity: item.severity,
+    text: item.text || null,
+    secondLevel: null,
+    timestamp: item.timestamp || null,
+    fromUser: item.from_user || null,
+    fromJob: item.from_job || null
+  }));
+  messages.value = onlyInquiry.value ? mapped.filter((m) => isInquiry(m)) : mapped;
 }
 
 async function refresh(): Promise<void> {
   if (!canRun.value || busy.value) return;
+  let credentials: HostCredentialsInput;
+  try {
+    credentials = requireCredentials();
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+    return;
+  }
   error.value = "";
-  await withBusy(fetchMessages).catch((e: unknown) => (error.value = e instanceof Error ? e.message : String(e)));
+  const controller = beginRequest();
+  await withBusy(async () => {
+    try {
+      await fetchMessages(credentials, controller.signal);
+    } catch (e) {
+      if (isHostApiCancelled(e)) return;
+      error.value = e instanceof Error ? e.message : String(e);
+    } finally {
+      endRequest(controller);
+    }
+  });
 }
 
 async function reply(m: Msg): Promise<void> {
   const text = (replies.value[m.key] ?? "").trim();
   if (text === "" || busy.value) return;
+  let credentials: HostCredentialsInput;
+  try {
+    credentials = requireCredentials();
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+    return;
+  }
   error.value = "";
   notice.value = "";
+  const controller = beginRequest();
   await withBusy(async () => {
-    const r = await post("/reply", { ...target(), key: m.key, reply: text });
-    if (r) {
-      notice.value = r["success"] === true ? "応答しました" : hostMessage(r);
+    try {
+      const r = await nativeHostApi.replyMessage(
+        props.system!,
+        credentials,
+        {
+          library: resolvedLibrary(),
+          queue: resolvedQueue(),
+          message_key_hex: m.key,
+          reply: text
+        },
+        controller.signal
+      );
+      notice.value = r.return_code === 0 ? "応答しました" : hostMessage(r);
       delete replies.value[m.key];
-      await fetchMessages(); // refresh()ではなく素の再取得（busyガードの二重掛けを避ける）
+      await fetchMessages(credentials, controller.signal);
+    } catch (e) {
+      if (isHostApiCancelled(e)) return;
+      error.value = e instanceof Error ? e.message : String(e);
+    } finally {
+      endRequest(controller);
     }
-  }).catch((e: unknown) => (error.value = e instanceof Error ? e.message : String(e)));
-}
-
-/** ホストが返したメッセージを 1 行にする（失敗の理由をそのまま見せる） */
-function hostMessage(r: Record<string, unknown>): string {
-  const ms = (r["messages"] as { id?: string; text?: string }[]) ?? [];
-  return ms.map((m) => `${m.id ?? ""} ${m.text ?? ""}`).join(" / ") || "失敗しました";
+  });
 }
 
 async function remove(m?: Msg): Promise<void> {
   // **戻せない操作**なので確かめる
   const what = m ? `このメッセージ（${m.id ?? m.type ?? ""}）` : `${queue.value} のメッセージ全部`;
   if (!window.confirm(`${what}を消します。戻せません。`)) return;
+  let credentials: HostCredentialsInput;
+  try {
+    credentials = requireCredentials();
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+    return;
+  }
   error.value = "";
   notice.value = "";
+  const controller = beginRequest();
   await withBusy(async () => {
-    const r = await post("/remove", { ...target(), ...(m ? { key: m.key } : {}) });
-    if (r) {
-      notice.value = r["success"] === true ? "消しました" : hostMessage(r);
-      await fetchMessages();
+    try {
+      const r = m
+        ? await nativeHostApi.removeMessage(
+            props.system!,
+            credentials,
+            { library: resolvedLibrary(), queue: resolvedQueue(), message_key_hex: m.key },
+            controller.signal
+          )
+        : await nativeHostApi.clearMessages(
+            props.system!,
+            credentials,
+            { library: resolvedLibrary(), queue: resolvedQueue() },
+            controller.signal
+          );
+      notice.value = r.return_code === 0 ? "消しました" : hostMessage(r);
+      await fetchMessages(credentials, controller.signal);
+    } catch (e) {
+      if (isHostApiCancelled(e)) return;
+      error.value = e instanceof Error ? e.message : String(e);
+    } finally {
+      endRequest(controller);
     }
-  }).catch((e: unknown) => (error.value = e instanceof Error ? e.message : String(e)));
+  });
 }
 
 // ---- 送信 ----
@@ -115,31 +217,51 @@ const sendOpen = ref(false);
 
 async function doSend(): Promise<void> {
   if (send.value.text.trim() === "" || busy.value) return;
+  let credentials: HostCredentialsInput;
+  try {
+    credentials = requireCredentials();
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+    return;
+  }
   error.value = "";
   notice.value = "";
+  const controller = beginRequest();
   await withBusy(async () => {
-    const to = send.value.toUser.trim()
-      ? { toUser: send.value.toUser.trim() }
-      : { toQueue: send.value.toQueue.trim() || queue.value.trim(), toLibrary: library.value.trim() || undefined };
-    const r = await post("/send", {
-      text: send.value.text,
-      ...to,
-      ...(send.value.inquiry ? { inquiry: true } : {})
-    });
-    if (r) {
-      notice.value = r["success"] === true ? "送りました" : hostMessage(r);
+    try {
+      const toUser = send.value.toUser.trim();
+      const targetQueue = toUser ? toUser.toUpperCase() : send.value.toQueue.trim().toUpperCase() || resolvedQueue();
+      const targetLib = toUser ? "*LIBL" : resolvedLibrary();
+      const r = await nativeHostApi.sendMessage(
+        props.system!,
+        credentials,
+        {
+          library: targetLib,
+          queue: targetQueue,
+          text: send.value.text,
+          ...(send.value.inquiry ? { inquiry: true } : {})
+        },
+        controller.signal
+      );
+      notice.value = r.return_code === 0 ? "送りました" : hostMessage(r);
       send.value.text = "";
-      await fetchMessages();
+      await fetchMessages(credentials, controller.signal);
+    } catch (e) {
+      if (isHostApiCancelled(e)) return;
+      error.value = e instanceof Error ? e.message : String(e);
+    } finally {
+      endRequest(controller);
     }
-  }).catch((e: unknown) => (error.value = e instanceof Error ? e.message : String(e)));
+  });
 }
 
-const isInquiry = (m: Msg): boolean => m.type === "INQUIRY";
+const isInquiry = (m: Msg): boolean => m.type?.toUpperCase() === "INQUIRY";
 const sevClass = (m: Msg): string => (m.severity !== null && m.severity >= 40 ? "sev-hi" : "");
 </script>
 
 <template>
   <div class="pane" :data-tab="props.tabId">
+    <HostCredentialBar :system="props.system" :busy="busy" @cancel="cancelAll" />
     <LoadingBar v-if="loading" />
     <div class="form">
       <label>ライブラリー <input v-model="library" size="8" placeholder="QSYS / *LIBL" /></label>
